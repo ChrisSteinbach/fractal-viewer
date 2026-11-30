@@ -155,9 +155,9 @@ more valuable property to protect.
 | `symmetry` (deprecated)                                  | `Transform.colorSpeed = (1 - symmetry) / 2`, clamped                                                                                      |
 | `<finalxform>`                                           | `finalTransform` (same rules; its weight ignored)                                                                                         |
 | palette (`<palette>` hex block or `<color>` entries)     | preserved at full entry count as a `RampPalette` (`customPalette.kind = "ramp"`); `flame.paletteId` and `rampPaletteId` become `"custom"` |
-| `brightness` / `gamma` / `vibrancy`                      | `flame.exposure` (`brightness / 4`) / `gamma` / `vibrancy`, clamped to our ranges                                                         |
+| `brightness` / `gamma` / `vibrancy`                      | `flame.exposure = (κ·brightness)^(1/gamma)`, κ from `size`/`scale` (see "Brightness" below) / `gamma` / `vibrancy`, clamped to our ranges |
 | `supersample`/`oversample`, `estimator_*`                | the matching `FlameParams` fields, clamped                                                                                                |
-| `size`/`center`/`scale`/`rotate`                         | ignored — the explorer auto-fits its own camera                                                                                           |
+| `size`/`center`/`scale`/`rotate`                         | camera ignored — the explorer auto-fits its own; `size`·`scale` feed only the brightness mapping's frame area                             |
 
 "Known variation attrs" matches any of our twenty-five `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
@@ -281,8 +281,75 @@ The export writes the system's **XY shadow**:
   as equal blocks for the `"legacy"` palette.
 - The header frames the image from a short seeded chaos probe's trimmed 2D
   bounds (`center`/`scale`), and maps the tone-map back:
-  `brightness = 4·exposure`, `gamma`, `vibrancy`, `supersample`,
-  `estimator_*`.
+  `brightness = exposure^gamma / κ` (κ from the exported frame's own
+  `size`/`scale`, so flam3 renders the file at our brightness and a
+  re-import recovers the exposure exactly), `gamma`, `vibrancy`,
+  `supersample`, `estimator_*`.
+
+## Brightness
+
+flam3 puts `brightness` INSIDE its gamma curve; our `exposure` multiplies
+AFTER ours. From `rect.c`:
+
+```
+k1    = contrast · brightness · PREFILTER_WHITE · 268/256
+k2    = 1 / (contrast · area · WHITE_LEVEL · sample_density)   (one batch)
+alpha = (k1 · log(1 + c[3]·k2) / PREFILTER_WHITE) ^ (1/gamma)
+```
+
+against `tonemapFlame`'s `exposure · (log1p(h/mean) / log1p(32)) ^ (1/gamma)`.
+Equal pixels need `exposure^gamma = κ · brightness`, so the importer writes
+`exposure = (κ · brightness)^(1/gamma)` and the exporter inverts it at the
+exported frame. The old linear `brightness / 4` ignored gamma and overexposed
+every hot genome: electricsheep.247.26977 (brightness 15, gamma 3.5) imported
+×3.75 and washed to yellow-white under per-channel clipping.
+
+κ is the ratio of the two log-density anchors. flam3's `k2` normalizes per
+WORLD-UNIT area of its frame (`area = W·H/scale²`); ours normalizes on the mean
+deposited density of our re-fit frame, so κ falls with the genome's frame
+area. The importer uses `κ = FLAM3_BRIGHTNESS_AREA_GAIN / area`
+(`flame-file.ts`), falling back to `FLAM3_BRIGHTNESS_KAPPA_FALLBACK` when
+`size` or `scale` is missing or unusable (e.g. `scale="nan"`).
+
+CALIBRATION (2026-11-30, `scripts/flame-brightness.harness.ts`, flam3-render
+3.1.1 from the distro, Electric Sheep generation 247 corpus, 20 clean
+genomes from a seeded shuffle, 15 bright enough to fit). Both sides render
+320×180 at 40 samples/px on flam3's own camera (center, scale, rotate built
+into our projection), with density estimation and supersampling off on both
+sides, flam3's `highlight_power` forced to -1 (plain clip, like ours) and its
+`gamma_threshold` set to ours. Per genome and per cell of a brightness
+{1, 4, 15, 40} × gamma {2, 3.5, 5} grid, the best exposure E* minimizes the
+L1 distance between the two images' sorted luminance. Findings:
+
+- THE FORM HOLDS. Within a genome, implied κ = E*^gamma / brightness stays
+  within about ±15% of its median across the grid (e.g. 0.85–1.06,
+  0.15–0.20), straying only at brightness 1 with gamma 5, where flam3's
+  linear-threshold blend near zero density differs from ours. A linear
+  post-gamma exposure would instead need κ to drift with brightness.
+- κ IS PER-GENOME, AND AREA EXPLAINS MOST OF IT. Across genomes κ spread
+  58× (0.033–1.94); κ·area spread about 5× (1.4–7.0) bar one outlier at
+  0.28. Median κ·area 2.31 (the shipped gain); median κ 0.44 (the fallback).
+  The median κ error is ×1.6 with the area model and ×2.3 with a constant κ;
+  at gamma 4 that is a ~13% vs ~23% exposure error.
+- ERROR. Median quantile L1 over 180 cells (0–255 luminance): 2.30 at the
+  per-cell best exposure, 18.83 at the old `brightness / 4`, 5.00 at the
+  shipped mapping.
+- 26977 itself (its waves2 swapped for linear on both sides so it imports
+  clean): κ·area 2.00 — the area model predicts it within 15%, where the
+  constant fallback would be 5× off. At brightness 15, gamma 3.5 its best
+  tone-curve exposure is 2.75; the shipped mapping imports it at 2.68 (old:
+  3.75).
+
+DENSITY ESTIMATION IS A SEPARATE RESIDUAL. With DE ON, our render is
+visibly hazier than flam3's on the same camera, and the haze biased the
+first brightness fit badly (some genomes' κ dropped 5–10×); an earlier spot
+measurement on 26977 that matched at exposure ~1.8 was taken with DE on.
+The DE gap is its own item, not part of this mapping.
+
+HIGHLIGHT POWER is not imported. flam3's `highlight_power ≥ 0` scales a
+saturating pixel toward white along its hue instead of clipping each channel;
+our tone-map clips per channel, so a very hot genome can still shift hue in
+its brightest buckets where flam3 would whiten them.
 
 ## Xaos (per-transform chaos rows)
 
@@ -406,14 +473,5 @@ c[2][1]`) and Apophysis' writer; both tools agree, y-up, no flips.
   otherwise. We prefer `color_speed` on import (order-independent) and write
   both, consistently, on export.
 - `weight` is a relative pick probability, like ours.
-- flam3's default `brightness` is 4 ↔ our default `exposure` is 1. The
-  exchange is a control convention, not a byte-exactness claim: our tone-map
-  anchors its log-density curve on the MEAN deposited density
-  (`log1p(h / mean) / log1p(32)` — `FlameHistogram.hitMass`, see `flame.ts`),
-  which is the same shape flam3's own `rect.c` computes (`k1 · log(1 + c[3] ·
-k2)` with `k2 ∝ 1/(area · sample_density)`), so an imported file's
-  `brightness` now behaves comparatively like flam3's would rather than being
-  skewed by whichever render lands the hottest bucket. The factor itself
-  (`BRIGHTNESS_PER_EXPOSURE` in `flame-file.ts`) is kept at 4 pending the
-  differential-render harness against a real flam3 build; exact per-file
-  brightness parity is not certified.
+- `brightness` maps through gamma and the frame area — see "Brightness"
+  below.

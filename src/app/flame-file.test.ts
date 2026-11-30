@@ -2,7 +2,11 @@
 import { composeAffine } from "../fractal/affine";
 import { DEFAULT_COLOR_SPEED, MAX_TRANSFORMS } from "../fractal/chaos-game";
 import { COLLECTION_CAP } from "./collection";
-import { decodeFlameFile, encodeFlameFile } from "./flame-file";
+import {
+  FLAM3_BRIGHTNESS_KAPPA_FALLBACK,
+  decodeFlameFile,
+  encodeFlameFile,
+} from "./flame-file";
 import { decodeScene, toSnapshot } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { initialState } from "./state";
@@ -493,9 +497,50 @@ describe("decodeFlameFile", () => {
   it("maps brightness/gamma/vibrancy header attributes", () => {
     const xml = `<flame brightness="8" gamma="3" vibrancy="0.5"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`;
     const snap = loadFirstScene(xml);
-    expect(snap.flame.exposure).toBeCloseTo(2, 3);
+    // No size/scale: the corpus-median κ, inside the gamma curve.
+    expect(snap.flame.exposure).toBeCloseTo(
+      (FLAM3_BRIGHTNESS_KAPPA_FALLBACK * 8) ** (1 / 3),
+      3,
+    );
     expect(snap.flame.gamma).toBeCloseTo(3, 3);
     expect(snap.flame.vibrancy).toBeCloseTo(0.5, 3);
+  });
+
+  it("imports brightness inside the gamma curve, not as a linear multiplier", () => {
+    const at = (gamma: number) =>
+      loadFirstScene(
+        `<flame size="800 600" scale="400" brightness="15" gamma="${gamma}"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+      ).flame.exposure;
+    // The same brightness flattens toward 1 as gamma rises.
+    expect(at(2)).toBeGreaterThan(at(3.5));
+    expect(at(3.5)).toBeGreaterThan(at(5));
+  });
+
+  it("imports a hot Electric Sheep header well below the old brightness/4", () => {
+    // electricsheep.247.26977's header: brightness 15, gamma 3.5.
+    const snap = loadFirstScene(
+      `<flame size="800 592" scale="658.27" brightness="15" gamma="3.5"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(snap.flame.exposure).toBeLessThan(15 / 4);
+    expect(snap.flame.exposure).toBeGreaterThan(2);
+  });
+
+  it("imports a dimmer exposure for a genome framing more world area", () => {
+    const at = (scale: number) =>
+      loadFirstScene(
+        `<flame size="800 600" scale="${scale}" brightness="4" gamma="4"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+      ).flame.exposure;
+    expect(at(400)).toBeGreaterThan(at(100));
+  });
+
+  it("falls back to the corpus-median κ when the genome's scale is unusable", () => {
+    const snap = loadFirstScene(
+      `<flame size="800 592" scale="nan" brightness="4" gamma="4"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(snap.flame.exposure).toBeCloseTo(
+      (FLAM3_BRIGHTNESS_KAPPA_FALLBACK * 4) ** (1 / 4),
+      3,
+    );
   });
 
   it("clamps brightness/gamma header attributes to our range", () => {
@@ -1404,7 +1449,7 @@ describe("encodeFlameFile warnings", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("writes the default exposure as brightness 4", () => {
+  it("round-trips exposure through the exported brightness", () => {
     const transforms: Transform[] = [
       {
         id: 0,
@@ -1414,8 +1459,11 @@ describe("encodeFlameFile warnings", () => {
       },
     ];
     const source = snapshotWith({ transforms });
-    const { xml } = encodeFlameFile(source, "default-header");
-    expect(xml).toContain('brightness="4"');
+    source.flame = { ...source.flame, exposure: 1.7, gamma: 3.5 };
+    const { xml } = encodeFlameFile(source, "round-trip-exposure");
+    const back = loadFirstScene(xml);
+    expect(back.flame.gamma).toBeCloseTo(3.5, 6);
+    expect(back.flame.exposure).toBeCloseTo(1.7, 3);
   });
 });
 

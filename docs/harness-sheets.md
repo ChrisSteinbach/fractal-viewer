@@ -916,6 +916,26 @@ winner. The five families therefore ship as one measured batch; rerun the
 sheet to regenerate its gitignored manifest rather than committing corpus
 output.
 
+### flame-brightness
+
+The flam3 `brightness` → `exposure` calibration
+(`scripts/flame-brightness.harness.ts`; flam3-render from the distro and an
+Electric Sheep corpus directory, default
+`~/src/electric_sheep_genomes/ES_gen_247`; skips and says so when either is
+missing). Renders clean genomes through flam3-render and our CPU path on
+flam3's own camera, density estimation and supersampling off on both sides,
+across a brightness × gamma grid, and fits the exposure whose sorted
+luminance matches flam3's. Prints per-genome κ (should hold steady across the
+grid), the corpus medians of κ·area and κ (the importer's
+`FLAM3_BRIGHTNESS_AREA_GAIN` and fallback), and the quantile error of the old
+and shipped mappings; writes an ours|flam3 eyeball pair per genome. Shares
+the flam3 CLI, PNG decoder and corpus extraction with flame-differential
+through `scripts/flam3-cli.ts`.
+
+MEASURED VERDICT (2026-11-30, 15 fitted of 20 clean genomes): form confirmed,
+κ·area median 2.31, κ median 0.44, median quantile L1 2.30 best / 18.83 old /
+5.00 shipped. Full record: `docs/flame-interop.md` "Brightness".
+
 ### flam3-corpus-census
 
 What Electric Sheep genomes ask of the flame renderer
