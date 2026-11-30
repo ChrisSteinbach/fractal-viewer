@@ -390,10 +390,11 @@ function variationInfo(
  * the union is empty.
  *
  * Keying the union by TYPE (rather than concatenating the two lists) is also
- * what bounds a sample's blend LENGTH at the type vocabulary's own size, so
- * even a fully disjoint pair stays inside the GPU flame Slot's fixed
- * variation lanes — `flame-gpu.ts`'s `MAX_SLOT_VARIATIONS`, whose packer
- * throws past them. */
+ * what bounds a sample's blend LENGTH at the two sides' combined size. The
+ * GPU flame Slot's sparse lanes (`flame-gpu.ts`'s `MAX_SLOT_LANES`) are
+ * sized to hold a morph between two corpus-maximum transforms; a wider
+ * sample routes that render to the CPU accumulator with a disclosed reason
+ * (`findSlotCapacityOverflow`), never a silently dropped term. */
 function lerpVariations(
   a: Variation[] | undefined,
   b: Variation[] | undefined,

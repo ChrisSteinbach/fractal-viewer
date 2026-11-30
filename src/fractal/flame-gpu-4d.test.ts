@@ -130,7 +130,7 @@ function baseSpec4(
 // flame-gpu-4d.ts's byte-layout doc comment (byte offset / 4) — independent
 // of that module's own (private) offset constants, so a mistake in the
 // implementation could not coincidentally agree with a matching mistake here.
-const F32_PER_SLOT4 = SLOT4_STRIDE_BYTES / 4; // 324
+const F32_PER_SLOT4 = SLOT4_STRIDE_BYTES / 4; // 392
 const ROW_X = 0; // byte 0
 const ROW_Y = 4; // byte 16
 const ROW_Z = 8; // byte 32
@@ -140,32 +140,41 @@ const POST_X = 20; // byte 80
 const POST_Y = 24; // byte 96
 const POST_Z = 28; // byte 112
 const POST_W = 32; // byte 128
-const VAR_WEIGHTS = 36; // byte 144, array<vec4f, 5>
-const VAR_TYPES = 56; // byte 224, array<vec4u, 5>
-const VAR_COUNT = 76; // byte 304
+// The LEGACY per-type lanes — frozen, written zero, never read.
+const LEGACY_VAR_WEIGHTS = 36; // byte 144, array<vec4f, 5>
+const LEGACY_VAR_COUNT = 76; // byte 304
+const LEGACY_FOLD_RADII = 84; // byte 336, array<vec4f, 3>
+const LEGACY_VAR_PARAMS = 292; // byte 1168, array<vec4f, 3>
+const LEGACY_VAR_WEIGHTS_EXTRA = 308; // byte 1232, array<vec4f, 2>
+const LEGACY_VAR_TYPES_EXTRA_END = 324; // byte 1296, end of varTypesExtra
 const HAS_POST = 77; // byte 308
 const CUM_WEIGHT = 78; // byte 312
 const COLOR_INDEX = 79; // byte 316
 const COLOR_SPEED = 80; // byte 320
-const VAR_WEIGHTS_EXTRA = 308; // byte 1232, array<vec4f, 2>
-const VAR_TYPES_EXTRA = 316; // byte 1264, array<vec4u, 2>
+// The sparse lane block, appended at byte 1296 — the 3D Slot's block in
+// shape, written by flame-gpu.ts's shared writeSlotLanes.
+const VAR_COUNT = 324; // byte 1296, laneCount (+3 pad)
+const VAR_WEIGHTS = 328; // byte 1312, array<vec4f, 4>
+const VAR_TYPES = 344; // byte 1376, array<vec4u, 4> — type | paramOffset << 16
+const PARAM_POOL = 360; // byte 1440, array<vec4f, 8>
+const laneCode = (type: number, paramOffset: number): number =>
+  type | (paramOffset << 16);
 
 describe("layout constants", () => {
   it("pins the byte-layout sizes documented on the module", () => {
     expect(PARAMS4_BYTES).toBe(480);
-    expect(SLOT4_STRIDE_BYTES).toBe(1296); // +64 bytes: appended extra variation weight/type blocks.
+    expect(SLOT4_STRIDE_BYTES).toBe(1568); // +272 bytes: the appended sparse lane block.
     expect(CHAIN4_STRIDE_BYTES).toBe(32);
     expect(PARAMS4_ITERS_OFFSET_BYTES).toBe(144);
     expect(WEIGHT_FIXED_POINT_SCALE).toBe(256);
   });
 
-  it("preserves the complete legacy Slot4 prefix and appends exactly 64 bytes of extra variation lanes", () => {
-    expect(VAR_WEIGHTS).toBe(36);
-    expect(VAR_TYPES).toBe(56);
-    expect(VAR_COUNT).toBe(76);
-    expect(VAR_WEIGHTS_EXTRA * 4).toBe(1232);
-    expect(VAR_TYPES_EXTRA * 4).toBe(1264);
-    expect(SLOT4_STRIDE_BYTES).toBe(1296);
+  it("appends the 272-byte sparse lane block after the complete 1296-byte legacy Slot4", () => {
+    expect(VAR_COUNT * 4).toBe(1296);
+    expect(VAR_WEIGHTS * 4).toBe(1312);
+    expect(VAR_TYPES * 4).toBe(1376);
+    expect(PARAM_POOL * 4).toBe(1440);
+    expect((PARAM_POOL + 32) * 4).toBe(SLOT4_STRIDE_BYTES);
   });
 
   it("maps every FourDRenderColor kind to the kernel's colorKind switch value", () => {
@@ -266,20 +275,13 @@ describe("packGpuSystem4 slot layout (byte-layout pinning)", () => {
     const f32 = new Float32Array(packed.slots);
     const u32 = new Uint32Array(packed.slots);
     expect(u32[VAR_COUNT]).toBe(0);
-    for (let v = 0; v < 20; v++) {
-      expect(f32[VAR_WEIGHTS + v]).toBe(0);
-      expect(u32[VAR_TYPES + v]).toBe(0);
-    }
-    expect(
-      Array.from(f32.slice(VAR_WEIGHTS_EXTRA, VAR_WEIGHTS_EXTRA + 8)),
-    ).toEqual(new Array(8).fill(0));
-    expect(Array.from(u32.slice(VAR_TYPES_EXTRA, VAR_TYPES_EXTRA + 8))).toEqual(
-      new Array(8).fill(0),
+    expect(Array.from(f32.slice(VAR_WEIGHTS, F32_PER_SLOT4))).toEqual(
+      new Array(F32_PER_SLOT4 - VAR_WEIGHTS).fill(0),
     );
   });
 
-  it("keeps lanes 0..19 in the legacy arrays and writes lanes 20..24 only in the appended arrays", () => {
-    const variations = VARIATION_TYPES.map((type, index) => ({
+  it("fills all 16 lanes through the 3D packer's shared encoding, each parameterized lane at its own pool slice", () => {
+    const variations = VARIATION_TYPES.slice(0, 16).map((type, index) => ({
       type,
       weight: index + 0.25,
     }));
@@ -291,21 +293,44 @@ describe("packGpuSystem4 slot layout (byte-layout pinning)", () => {
     const packed = packGpuSystem4(baseSpec4({ transforms4: [transform] }));
     const f32 = new Float32Array(packed.slots);
     const u32 = new Uint32Array(packed.slots);
-    expect(u32[VAR_COUNT]).toBe(25);
-    for (let v = 0; v < 20; v++) {
+    expect(u32[VAR_COUNT]).toBe(16);
+    const offsets = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 6, 9];
+    for (let v = 0; v < 16; v++) {
       expect(f32[VAR_WEIGHTS + v]).toBe(Math.fround(v + 0.25));
-      expect(u32[VAR_TYPES + v]).toBe(v);
+      expect(u32[VAR_TYPES + v]).toBe(laneCode(v, offsets[v]));
     }
-    for (let v = 20; v < 25; v++) {
-      expect(f32[VAR_WEIGHTS_EXTRA + v - 20]).toBe(Math.fround(v + 0.25));
-      expect(u32[VAR_TYPES_EXTRA + v - 20]).toBe(v);
-    }
+    expect(Array.from(f32.slice(PARAM_POOL, PARAM_POOL + 9))).toEqual([
+      0.25, 1, 1, 0.25, 1, 1, 0.25, 1, 1,
+    ]);
+  });
+
+  it("writes every legacy per-type field zero, so no old offset carries a live value", () => {
+    const transform: Transform4 = {
+      position: [0.4, 0, 0, 0],
+      scale: [1, 1, 1, 1],
+      variations: [
+        { type: "mandelbox", weight: 1, fixedRadius: 1.5 },
+        { type: "julian", weight: 1, julianPower: 3 },
+        { type: "pdj", weight: 1, pdjA: 2 },
+      ],
+    };
+    const f32 = new Float32Array(
+      packGpuSystem4(baseSpec4({ transforms4: [transform] })).slots,
+    );
     expect(
-      Array.from(f32.slice(VAR_WEIGHTS_EXTRA + 5, VAR_WEIGHTS_EXTRA + 8)),
-    ).toEqual([0, 0, 0]);
+      Array.from(f32.slice(LEGACY_VAR_WEIGHTS, LEGACY_VAR_COUNT + 1)),
+    ).toEqual(new Array(LEGACY_VAR_COUNT + 1 - LEGACY_VAR_WEIGHTS).fill(0));
     expect(
-      Array.from(u32.slice(VAR_TYPES_EXTRA + 5, VAR_TYPES_EXTRA + 8)),
-    ).toEqual([0, 0, 0]);
+      Array.from(f32.slice(LEGACY_FOLD_RADII, LEGACY_FOLD_RADII + 12)),
+    ).toEqual(new Array(12).fill(0));
+    expect(
+      Array.from(f32.slice(LEGACY_VAR_PARAMS, LEGACY_VAR_PARAMS + 12)),
+    ).toEqual(new Array(12).fill(0));
+    expect(
+      Array.from(
+        f32.slice(LEGACY_VAR_WEIGHTS_EXTRA, LEGACY_VAR_TYPES_EXTRA_END),
+      ),
+    ).toEqual(new Array(16).fill(0));
   });
 
   it("accumulates cumWeight as the running sum over weights [2, 3, 5]", () => {
@@ -398,13 +423,7 @@ describe("packGpuSystem4 variation filtering", () => {
 });
 
 describe("packGpuSystem4 fold radii", () => {
-  /** Element index of parametric type `i`'s lane in slot 0 — the module's
-   * own SLOT4_VAR_PARAMS at 292 (byte 1168, immediately after the emitter
-   * block), restated as a literal for the same reason the rest of this
-   * file restates offsets. */
-  const VAR4_PARAMS = 292;
-
-  it("packs each julia type's resolved power/dist and curl's coefficients into their type's lanes, unsquared", () => {
+  it("packs each julia type's resolved power/dist and curl's coefficients into their lanes' slices, unsquared", () => {
     const transforms4: Transform4[] = [
       {
         position: [0, 0, 0, 0],
@@ -415,38 +434,16 @@ describe("packGpuSystem4 fold radii", () => {
         ],
       },
     ];
-    const f32 = new Float32Array(
-      packGpuSystem4(baseSpec4({ transforms4 })).slots,
-    );
-    // Lane 0 = julian, lane 2 = curl — indexed by type MINUS 17.
-    expect(Array.from(f32.slice(VAR4_PARAMS, VAR4_PARAMS + 4))).toEqual([
-      3, 1.5, 0, 0,
-    ]);
-    expect(Array.from(f32.slice(VAR4_PARAMS + 8, VAR4_PARAMS + 12))).toEqual([
-      0.5, -1.25, 0, 0,
+    const packed = packGpuSystem4(baseSpec4({ transforms4 }));
+    const f32 = new Float32Array(packed.slots);
+    const u32 = new Uint32Array(packed.slots);
+    expect(u32[VAR_TYPES + 1]).toBe(laneCode(KERNEL_VARIATION_INDEX.curl, 2));
+    expect(Array.from(f32.slice(PARAM_POOL, PARAM_POOL + 5))).toEqual([
+      3, 1.5, 0.5, -1.25, 0,
     ]);
   });
 
-  it("packs the classic set for absent params and leaves lane 1 zeroed for an absent juliascope", () => {
-    const transforms4: Transform4[] = [
-      {
-        position: [0, 0, 0, 0],
-        scale: [1, 1, 1, 1],
-        variations: [{ type: "julian", weight: 1 }],
-      },
-    ];
-    const f32 = new Float32Array(
-      packGpuSystem4(baseSpec4({ transforms4 })).slots,
-    );
-    expect(Array.from(f32.slice(VAR4_PARAMS, VAR4_PARAMS + 4))).toEqual([
-      1, 1, 0, 0,
-    ]);
-    expect(Array.from(f32.slice(VAR4_PARAMS + 4, VAR4_PARAMS + 8))).toEqual([
-      0, 0, 0, 0,
-    ]);
-  });
-
-  it("packs bipolar and PDJ into the same spare varParams words as the 3D slot", () => {
+  it("packs bipolar and PDJ in consecutive slices, exactly as the 3D slot does", () => {
     const transform: Transform4 = {
       position: [0.4, 0, 0, 0.2],
       scale: [1, 1, 1, 1],
@@ -465,72 +462,71 @@ describe("packGpuSystem4 fold radii", () => {
     const f32 = new Float32Array(
       packGpuSystem4(baseSpec4({ transforms4: [transform] })).slots,
     );
-    expect(Array.from(f32.slice(VAR4_PARAMS, VAR4_PARAMS + 12))).toEqual([
-      0, 0, 0.375, 1.25, 0, 0, -0.5, 2, 0, 0, -3, 0,
+    expect(Array.from(f32.slice(PARAM_POOL, PARAM_POOL + 6))).toEqual([
+      0.375, 1.25, -0.5, 2, -3, 0,
     ]);
   });
 
-  /** Element index of fold `i`'s lane in slot 0 — the module's own
-   * SLOT4_FOLD_RADII at 84, restated as a literal for the same reason the
-   * rest of this file restates offsets. */
-  const FOLD4_RADII = 84;
-
   it("packs the fold family's authored lengths in the 3D kernel's own form, so a system and its lift agree", () => {
-    const transforms: Transform4[] = [
+    const variations = [
+      { type: "boxfold" as const, weight: 1, boxLimit: 3 },
       {
-        position: [0, 0, 0, 0],
-        scale: [1, 1, 1, 1],
-        variations: [
-          { type: "boxfold", weight: 1, boxLimit: 3 },
-          {
-            type: "mandelbox",
-            weight: 1,
-            minRadius: 0.25,
-            fixedRadius: 1.5,
-            boxLimit: 0.75,
-          },
-        ],
+        type: "mandelbox" as const,
+        weight: 1,
+        minRadius: 0.25,
+        fixedRadius: 1.5,
+        boxLimit: 0.75,
       },
     ];
     const f32 = new Float32Array(
-      packGpuSystem4(baseSpec4({ transforms4: transforms })).slots,
+      packGpuSystem4(
+        baseSpec4({
+          transforms4: [
+            { position: [0, 0, 0, 0], scale: [1, 1, 1, 1], variations },
+          ],
+        }),
+      ).slots,
     );
-    expect(Array.from(f32.slice(FOLD4_RADII, FOLD4_RADII + 3))).toEqual([
-      0.25, 1, 3,
-    ]);
-    expect(Array.from(f32.slice(FOLD4_RADII + 4, FOLD4_RADII + 7))).toEqual([
-      0, 0, 0,
-    ]);
-    expect(Array.from(f32.slice(FOLD4_RADII + 8, FOLD4_RADII + 11))).toEqual([
-      0.0625, 2.25, 0.75,
-    ]);
+    const f32In3D = new Float32Array(
+      packGpuSystem({
+        transforms: [
+          {
+            id: 0,
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            variations,
+          },
+        ],
+        finalTransform: null,
+        symmetry: { order: 1, plane: "xz" },
+        palette: "legacy",
+      }).slots,
+    );
+    const pool4 = Array.from(f32.slice(PARAM_POOL, PARAM_POOL + 32));
+    // The 3D Slot's pool sits at element 344 (byte 1376).
+    expect(pool4).toEqual(Array.from(f32In3D.slice(344, 344 + 32)));
+    expect(pool4.slice(0, 6)).toEqual([0.25, 1, 3, 0.0625, 2.25, 0.75]);
   });
 
   it("reads its lengths off the slot in the kernel rather than the classic literals", () => {
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("foldRadii: array<vec4f, 3>");
+    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("paramPool: array<vec4f, 8>");
     expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
-      "slots[slotIdx].foldRadii[fi].xyz",
+      "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx)",
     );
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
-      "slots[slotIdx].varParams[pi].xyz",
-    );
+    expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain("slots[slotIdx].foldRadii");
+    expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain("slots[slotIdx].varParams");
     expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain(
       "clamp(dot(p, p), 0.25, 1.0)",
     );
     expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain(
       "clamp(p, vec4f(-1.0), vec4f(1.0))",
     );
-    // The parametric family's classic parameters ride the varParams lane
-    // exactly as the 3D kernel's do — the shared-lane discipline, one
-    // dimension up.
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("varParams: array<vec4f, 3>");
+    // The parametric family's classic parameters ride the pool exactly as
+    // the 3D kernel's do — the shared-lane discipline, one dimension up.
     expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
-      "varWeightsExtra: array<vec4f, 2>",
+      "let vp = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));",
     );
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
-      "varTypesExtra: array<vec4u, 2>",
-    );
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("if (ty >= 17u && ty <= 19u) {");
     expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
       "slots[slotIdx].trans.x * slots[slotIdx].trans.x + FLAM3_EPS",
     );
@@ -674,7 +670,7 @@ describe("packGpuSystem4 shape emitters", () => {
         symmetry: { order: 1, plane: "xz" },
         palette: "legacy",
       });
-      expect(SLOT4_STRIDE_BYTES).toBe(1296); // +64 bytes: appended extra variation weight/type blocks.
+      expect(SLOT4_STRIDE_BYTES).toBe(1568); // +272 bytes: the appended sparse lane block.
       const f32 = new Float32Array(packed4.slots);
       const p = EMITTER_PARTS;
       expect(f32[p + EP_KIND_PARAMS0]).toBe(5);
@@ -774,7 +770,7 @@ describe("packGpuSystem4 shape emitters", () => {
       baseSpec4({ transforms4: [transform4WithEmitter(spec)] }),
     );
     expect(new Uint32Array(packed.slots)[EMITTER_FALLBACK_PART]).toBe(1);
-    expect(SLOT4_STRIDE_BYTES).toBe(1296); // +64 bytes: appended extra variation weight/type blocks.
+    expect(SLOT4_STRIDE_BYTES).toBe(1568); // +272 bytes: the appended sparse lane block.
     expect(packed.multiPartEmitters).toBe(true);
   });
 

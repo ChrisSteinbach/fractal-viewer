@@ -2544,6 +2544,79 @@ describe("FlameWorkerSession GPU accumulation backend", () => {
     expect(firstUnavailable).toBeLessThan(firstBackend);
   });
 
+  it("renders a document past the GPU slot's variation lanes on CPU, disclosed, without ratcheting the session", async () => {
+    let factoryCalls = 0;
+    const createGpuBackend = async (): Promise<FlameAccumBackend> => {
+      factoryCalls++;
+      return {
+        kind: "gpu",
+        accumulate: async (n) => n,
+        snapshot: async () => createFlameHistogram(8, 8),
+        destroy: () => {},
+      };
+    };
+    const { session, events, scheduler } = harness({ createGpuBackend });
+    const wide = sierpinskiTetrahedron().map((t, i) =>
+      i === 0
+        ? {
+            ...t,
+            variations: Array.from({ length: 17 }, () => ({
+              type: "linear" as const,
+              weight: 1 / 17,
+            })),
+          }
+        : t,
+    );
+    session.handle(
+      startCommand({
+        transforms: wide,
+        gpuPreference: "auto",
+        iterationsBudget: 500,
+      }),
+    );
+    await drainAsync(scheduler);
+
+    expect(factoryCalls).toBe(0);
+    expect(gpuUnavailableEvents(events)).toHaveLength(0);
+    expect(progressEvents(events).at(-1)!.iterationsDone).toBe(500);
+    expect(backendEvents(events)).toEqual([
+      {
+        type: "backend",
+        backend: "cpu",
+        adapter: undefined,
+        cpuReason: "variation-lanes",
+      },
+    ]);
+
+    // The next document that fits goes straight back to the GPU.
+    session.handle(
+      startCommand({ gpuPreference: "auto", iterationsBudget: 500 }),
+    );
+    await drainAsync(scheduler);
+    expect(factoryCalls).toBe(1);
+    expect(backendEvents(events).at(-1)).toEqual({
+      type: "backend",
+      backend: "gpu",
+      adapter: undefined,
+    });
+  });
+
+  it("states no lane reason when the session never offered GPU", async () => {
+    const { session, events, scheduler } = harness({});
+    const wide = sierpinskiTetrahedron().map((t) => ({
+      ...t,
+      variations: Array.from({ length: 17 }, () => ({
+        type: "linear" as const,
+        weight: 1 / 17,
+      })),
+    }));
+    session.handle(startCommand({ transforms: wide, gpuPreference: "auto" }));
+    await drainAsync(scheduler);
+    expect(backendEvents(events)).toEqual([
+      { type: "backend", backend: "cpu", adapter: undefined },
+    ]);
+  });
+
   it("emits gpuUnavailable only once even when a later restart re-attempts a session whose GPU already failed", async () => {
     let factoryCalls = 0;
     const createGpuBackend = async (): Promise<FlameAccumBackend> => {
@@ -3543,6 +3616,47 @@ describe("FlameWorkerSession GPU adaptive display", () => {
 // ---------------------------------------------------------------------------
 
 describe("FlameWorkerSession 4D flame render", () => {
+  it("renders a 4D document past the GPU slot's parameter pool on CPU, disclosed, never calling the 4D factory", async () => {
+    let factoryCalls = 0;
+    const createGpuBackend4 = async (): Promise<FlameAccumBackend> => {
+      factoryCalls++;
+      throw new Error("must not be attempted");
+    };
+    const { session, events, scheduler } = harness({ createGpuBackend4 });
+    // Nine PDJ lanes fit the lane count but need 36 pool floats; the final
+    // lens is the offending list, so the check covers it too.
+    const fourD = defaultFourD();
+    session.handle(
+      startCommand({
+        fourD: {
+          ...fourD,
+          finalTransform4: {
+            position: [0, 0, 0, 0],
+            scale: [1, 1, 1, 1],
+            variations: Array.from({ length: 9 }, () => ({
+              type: "pdj" as const,
+              weight: 0.1,
+            })),
+          },
+        },
+        gpuPreference: "auto",
+        iterationsBudget: 40,
+      }),
+    );
+    await drainAsync(scheduler);
+
+    expect(factoryCalls).toBe(0);
+    expect(gpuUnavailableEvents(events)).toHaveLength(0);
+    expect(backendEvents(events)).toEqual([
+      {
+        type: "backend",
+        backend: "cpu",
+        adapter: undefined,
+        cpuReason: "variation-lanes",
+      },
+    ]);
+  });
+
   it("setFourDView rebuilds projection/view around the retained entry centre and restarts once", async () => {
     const center: [number, number, number, number] = [0.2, -0.1, 0.3, 0.4];
     const halfExtents: [number, number, number, number] = [0.5, 1, 1.5, 2];

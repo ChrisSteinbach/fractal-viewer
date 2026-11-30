@@ -720,14 +720,13 @@ const VALID_BACKGROUND_MODES = new Set<string>(BACKGROUND_MODES);
 const VALID_BACKGROUND_SHAPES = new Set<string>(BACKGROUND_SHAPES);
 
 /**
- * Cap on variations per transform when decoding untrusted input: one lane per
+ * Cap on variations per transform when decoding untrusted input: one entry per
  * distinct warp. Every producer treats a variation list as a type -> weight map
  * (see `types.ts`'s {@link Variation}), so a longer list is either redundant or
- * hand-crafted — and it has to be exactly this tight rather than generous
- * headroom: `flame-gpu.ts`'s Slot carries `MAX_SLOT_VARIATIONS`
- * variation lanes, itself `VARIATION_TYPES.length`, and its packer throws past
- * that, so a longer blend would decode fine, render fine on every CPU path,
- * and then knock a flame session off the GPU onto its permanent CPU fallback.
+ * hand-crafted. The GPU flame Slot's sparse lanes (`flame-gpu.ts`'s
+ * `MAX_SLOT_LANES`) are a separate, smaller budget: a decoded blend wider
+ * than they hold renders on the CPU accumulator with a disclosed reason,
+ * for that document only.
  */
 const MAX_VARIATIONS = VARIATION_TYPES.length;
 

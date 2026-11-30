@@ -40,17 +40,45 @@ they say more.
   EMITTER VERDICT: bounded device samplers reproduce the CPU MEASURE rather
   than its rejection-loop draw sequence; one primary draw keeps selection
   aligned, and emitters never force CPU.
-  THE SLOT WIRE IS APPEND-ONLY: the original 20 variation lanes and every
-  old offset stay frozen; entries 20–24 ride appended `varWeightsExtra`/
-  `varTypesExtra` arrays. The existing three `varParams` lanes keep
-  julian/juliascope/curl and spend spare words on bipolar shift + PDJ a–d
-  (one word remains spare); fold radii stay the type-indexed
-  `(mR²,fR²,wall)` block. `SLOT_STRIDE_BYTES` is 1232.
+  THE SLOT WIRE IS APPEND-ONLY. SPARSE-LANE VERDICT (2026-11-30): one lane
+  PER `VariationType` (25 lanes, type-indexed `foldRadii`/`varParams`
+  blocks) could not absorb flam3's 99 variations and their parameters, so
+  the live variation wire is now a sparse block appended past the complete
+  legacy Slot at byte 1232: `laneCount` (+pad), `MAX_SLOT_LANES` = 16
+  weights, 16 codes `type | paramOffset << 16`, and a
+  `MAX_SLOT_PARAM_FLOATS` = 32 float per-slot pool. Every legacy variation
+  field (per-type lanes, `varCount`, `foldRadii`, `varParams`, the two
+  Extra arrays) keeps its offset, is written zero and is never read.
+  Parameters are per LANE (`variationLaneParams`, the one definition both
+  packers and the capacity check use), so a repeated type carries each
+  entry's own tuple. `SLOT_STRIDE_BYTES` 1232 -> 1504.
+  SIZING, measured over the local Electric Sheep archive (generations
+  242/243/244/247: 34,555 genomes, 354,443 xforms/finalxforms, flam3's
+  declared parameter counts): active variations per xform 1 for 57%, p99 =
+  p99.99 = 5, maximum 7 (one xform); parameter floats 0 for 72%, p99 = 6,
+  p99.99 = 14, maximum 20. 16 lanes and 32 floats hold a morph between two
+  worst-case transforms (`morph.ts` folds a type union: 7 + 7 lanes,
+  14 + 14 floats).
+  OVERFLOW DECISION: CPU route with disclosure, never a silent drop and
+  never a session ratchet. The flame worker runs `findSlotCapacityOverflow`
+  over the base maps and final lens at every `start`; a list past either
+  bound renders THAT document on the CPU accumulator, the `backend` event
+  carries `cpuReason: "variation-lanes"` (the panel note reads "too many
+  variations on one transform for GPU"), `gpuFailed` is untouched, and the
+  next fitting document goes back to GPU. Import is not refused: the CPU
+  path renders the blend exactly, and the corpus never reaches the bound.
+  The packer's `FlameGpuSlotCapacityError` is the backstop. Bench rows
+  `variation-pool`/`-4d` pin the pool round trip (repeated julian with two
+  tuples, a seven-float pdj/curl/bipolar slice); on the RX 7900 XTX
+  (`--display=:0`, quiet-certified) they read density TV 0.0104/0.0075
+  against 0.02, every pre-existing parameterized row unchanged in verdict.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
-  harness, with the 3D Slot's fold/parameter/extra lanes verbatim and all
-  old offsets frozen. `SLOT4_STRIDE_BYTES` is 1296: its existing
-  `postTrans` remains at 1216 and the two extra arrays append at 1232.
+  harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
+  3D Slot's sparse lane block appends at 1296 (its legacy lanes, like the
+  3D Slot's, written zero and unread; `postTrans` remains at 1216), written
+  by `flame-gpu.ts`'s shared `writeSlotLanes` so the two kernels cannot
+  disagree about a lane's encoding.
 - `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
   `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
 - `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).

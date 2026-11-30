@@ -67,6 +67,12 @@ import { prepareChaosGame4 } from "../fractal/chaos-game-4d";
 import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
 import { accumulateFlame4 } from "../fractal/flame-4d";
 import {
+  MAX_SLOT_LANES,
+  MAX_SLOT_PARAM_FLOATS,
+  findSlotCapacityOverflow,
+} from "../fractal/flame-gpu";
+import type { SlotCapacityOverflow } from "../fractal/flame-gpu";
+import {
   buildColorModeLUT,
   fourDColorNeedsAttribute,
   sameFourDRenderColorInputs,
@@ -516,6 +522,13 @@ export type FlameWorkerEvent =
        * software rasterization must not pass as a normal GPU render.
        * Absent for CPU backends. */
       software?: boolean;
+      /** Why a CPU backend runs for THIS document although GPU was
+       * eligible: `"variation-lanes"` when a transform's active variations
+       * or their parameters exceed the GPU flame slot
+       * (`findSlotCapacityOverflow`). Per document, never a session
+       * ratchet — the next `start` that fits goes back to GPU. Absent for
+       * GPU backends and for CPU renders with no such reason. */
+      cpuReason?: "variation-lanes";
     }
   | {
       /** Worker-resolved point-space tiling availability for the active
@@ -1321,6 +1334,12 @@ export class FlameWorkerSession {
    * `baseTransforms` for `GpuBackendRequest`. Empty for a 3D session. */
   private baseTransforms4: Transform4[] = [];
   private baseFinalTransform4: Transform4 | null = null;
+  /** The current document's first variation list that the GPU flame slot
+   * cannot hold, or null — resolved once per `start` over the dimension's
+   * base transforms and final transform. Non-null routes THIS document to
+   * the CPU accumulator (see {@link gpuEligible}) without touching the
+   * session's `gpuFailed` ratchet, and the `backend` event discloses it. */
+  private slotCapacityOverflow: SlotCapacityOverflow | null = null;
   /** The symmetry actually baked into `this.prepared` (or, in a 4D session,
    * `this.prepared4`) right now — lets setSymmetry no-op a repeat value
    * instead of restarting for nothing (the order slider fires "input"
@@ -1851,6 +1870,17 @@ export class FlameWorkerSession {
       this.fourDColorCenter = [0, 0, 0, 0];
       this.fourDColorHalfExtents = [0, 0, 0, 0];
     }
+    // Hybrid-schedule B slots are affine-only, so only the base maps and the
+    // final lens can carry variation lanes.
+    this.slotCapacityOverflow = this.is4D
+      ? findSlotCapacityOverflow([
+          ...this.baseTransforms4.map((t) => t.variations),
+          this.baseFinalTransform4?.variations,
+        ])
+      : findSlotCapacityOverflow([
+          ...this.baseTransforms.map((t) => t.variations),
+          this.baseFinalTransform?.variations,
+        ]);
     // Plan resolution precedes RNG construction: estimator fitting owns its
     // own fixed probe stream and must never perturb the Flame orbit.
     this.resolvePointTiling();
@@ -1895,6 +1925,15 @@ export class FlameWorkerSession {
     this.instrument = cmd.instrument ?? false;
     this.perf = this.instrument ? new FlamePerfMeter() : null;
     this.lastChunkEndAt = undefined;
+    const overflow = this.slotCapacityOverflow;
+    if (overflow !== null && this.gpuAvailable()) {
+      this.log(
+        `Flame: variation list ${overflow.index} needs ${overflow.lanes} ` +
+          `lanes and ${overflow.paramFloats} parameter floats, past the GPU ` +
+          `slot's ${MAX_SLOT_LANES}/${MAX_SLOT_PARAM_FLOATS}; this document ` +
+          `renders on CPU.`,
+      );
+    }
     this.startAccumulation(cmd.requestedSupersample);
   }
 
@@ -2002,6 +2041,12 @@ export class FlameWorkerSession {
    * choice because their WGSL twins consume the same worker-resolved inputs.
    */
   private gpuEligible(): boolean {
+    return this.gpuAvailable() && this.slotCapacityOverflow === null;
+  }
+
+  /** {@link gpuEligible} before the per-document slot-capacity check: the
+   * session would try GPU for a document that fits. */
+  private gpuAvailable(): boolean {
     return (
       this.gpuPreference === "auto" &&
       !this.gpuFailed &&
@@ -2864,6 +2909,11 @@ export class FlameWorkerSession {
         backend: created.kind,
         adapter: created.adapterLabel,
         software: created.software,
+        ...(created.kind === "cpu" &&
+        this.slotCapacityOverflow !== null &&
+        this.gpuAvailable()
+          ? { cpuReason: "variation-lanes" as const }
+          : {}),
       });
     }
     const backend = this.backend;
