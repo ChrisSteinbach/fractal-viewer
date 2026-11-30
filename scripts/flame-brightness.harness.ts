@@ -1,0 +1,508 @@
+// @vitest-environment jsdom
+/**
+ * The flam3 brightness → exposure calibration: which `flame.exposure` makes
+ * our tone-map render a genome as bright as flam3 renders it at a given
+ * `brightness` and `gamma`?
+ *
+ * WHY THE FORM. flam3's rect.c puts brightness INSIDE the log-density
+ * alpha, before gamma:
+ *
+ *   k1 = contrast · brightness · PREFILTER_WHITE · 268/256
+ *   alpha = (k1 · log(1 + c[3]·k2) / PREFILTER_WHITE) ^ (1/gamma)
+ *   pixel = vibrancy · 256 · alpha · avgColor + …
+ *
+ * while our `tonemapFlame` multiplies exposure in AFTER gamma:
+ *
+ *   pixel = vibrancy · 255 · avgColor · exposure · (log1p(h/mean)/log1p(32)) ^ (1/gamma)
+ *
+ * Equal pixels need exposure^gamma = κ · brightness, with κ the ratio of the
+ * two log-density anchors (flam3's k2 = 1/(area · sample_density) against
+ * our mean deposited density) times 268/256 · log1p(32). So the mapping is
+ * exposure = (κ · brightness)^(1/gamma), and the open number is κ. This
+ * sheet MEASURES it rather than deriving it, because the anchor ratio
+ * depends on the genome's in-frame fraction and world-unit area.
+ *
+ * THE MEASUREMENT. Clean genomes (import with an empty warning set) from the
+ * Electric Sheep corpus, each rendered by flam3-render at a GRID of
+ * brightness × gamma, with `highlight_power` forced to -1 (flam3's plain
+ * per-channel clip, which is what our tone-map does — the hue-preserving
+ * highlight path is a separate question) and `gamma_threshold` forced to our
+ * DEFAULT_GAMMA_THRESHOLD. Our side renders the SAME CAMERA: flam3's
+ * center, scale (rescaled to the sheet's width) and rotate, built into the
+ * projection matrix directly — NOT the importer's probe re-fit, which would
+ * change the in-frame density the comparison is about. One histogram per
+ * genome, tone-mapped at every grid cell over an exposure sweep; the best
+ * exposure E* minimizes the L1 distance between the two images' SORTED
+ * luminance (a quantile match — framing-sign and RNG-insensitive, and what
+ * "as bright as" means). Implied κ = E*^gamma / brightness.
+ *
+ * READ: per-genome κ spread across the grid (is the form right? κ should
+ * not drift with brightness or gamma), the corpus medians of κ·area (the
+ * importer's FLAM3_BRIGHTNESS_AREA_GAIN) and κ (its fallback when a genome
+ * has no usable size/scale), and the quantile error at the old
+ * `brightness / 4` mapping against the shipped one. Density estimation and
+ * supersampling are OFF on both sides (see rewriteForCell), so the sheet
+ * calibrates the tone curve alone; an eyeball pair (ours at E* | flam3) is
+ * written per genome at brightness 4, gamma 3.5.
+ *
+ * PROVISIONING: flam3-render from the distro (`apt install flam3`, default
+ * paths below) and an Electric Sheep corpus directory of one-genome files.
+ * Env overrides: FLAME_BRIGHT_CORPUS, FLAME_BRIGHT_GENOMES (count),
+ * FLAME_BRIGHT_FLAM3_BIN, FLAME_BRIGHT_FLAM3_LIBDIR,
+ * FLAME_BRIGHT_FLAM3_PALETTES, FLAME_BRIGHT_OUT. Absent inputs SKIP with a
+ * note.
+ *
+ * Run: npx vitest run --config scripts/vitest.harness.config.ts \
+ *        scripts/flame-brightness.harness.ts
+ * Writes: scripts/out/flame-brightness-<date>/ (manifest.json and each
+ *   flam3 run's genome + PNG)
+ */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { prepareChaosGame } from "../src/fractal/chaos-game";
+import { transformColors } from "../src/fractal/color";
+import {
+  DEFAULT_GAMMA_THRESHOLD,
+  accumulateFlame,
+  tonemapFlame,
+} from "../src/fractal/flame";
+import type { FlameHistogram, Mat4 } from "../src/fractal/flame";
+import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
+import { mulberry32 } from "../src/fractal/rng";
+import type { Vec3 } from "../src/fractal/types";
+import {
+  decodeFlameFile,
+  flam3ExposureFromBrightness,
+  flam3FrameArea,
+} from "../src/app/flame-file";
+import { decodeScene } from "../src/app/persist";
+import { encodePng } from "./de-preview";
+import type { SceneSnapshot } from "../src/app/persist";
+import {
+  decodeFlam3Png,
+  extractFlame,
+  flam3Available,
+  runFlam3,
+} from "./flam3-cli";
+import type { Flam3Install } from "./flam3-cli";
+
+const WIDTH = 320;
+const HEIGHT = 180;
+/** Samples per pixel on both sides (flam3 `quality`; ours × W × H). */
+const QUALITY = 40;
+const OUR_SEED = 0xb1a5;
+const SHUFFLE_SEED = 0xb127;
+const BRIGHTNESSES = [1, 4, 15, 40] as const;
+const GAMMAS = [2, 3.5, 5] as const;
+/** Exposure sweep: log-spaced over [EXP_LO, EXP_HI]. */
+const EXP_LO = 0.05;
+const EXP_HI = 20;
+const EXP_STEPS = 161;
+/** flam3 lit fraction below which a cell is too dark to constrain a fit. */
+const LIT_MIN = 0.05;
+
+const envStr = (key: string, fallback: string): string => {
+  const value = process.env[key];
+  return value !== undefined && value !== "" ? value : fallback;
+};
+const CORPUS_DIR = envStr(
+  "FLAME_BRIGHT_CORPUS",
+  join(homedir(), "src/electric_sheep_genomes/ES_gen_247"),
+);
+const GENOME_COUNT = Number.parseInt(envStr("FLAME_BRIGHT_GENOMES", "8"), 10);
+const FLAM3: Flam3Install = {
+  bin: envStr("FLAME_BRIGHT_FLAM3_BIN", "/usr/bin/flam3-render"),
+  libdir: envStr("FLAME_BRIGHT_FLAM3_LIBDIR", "/usr/lib/x86_64-linux-gnu"),
+  palettes: envStr(
+    "FLAME_BRIGHT_FLAM3_PALETTES",
+    "/usr/share/flam3/flam3-palettes.xml",
+  ),
+};
+const OUT_DIR = envStr(
+  "FLAME_BRIGHT_OUT",
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "out",
+    `flame-brightness-${new Date().toISOString().slice(0, 10)}`,
+  ),
+);
+
+interface Genome {
+  file: string;
+  xml: string;
+  snapshot: SceneSnapshot;
+  centerX: number;
+  centerY: number;
+  /** Pixels per unit at the sheet's width. */
+  ppu: number;
+  rotateDeg: number;
+}
+
+function attr(el: Element, name: string): number[] | null {
+  const raw = el.getAttribute(name);
+  if (raw === null) return null;
+  const parts = raw.trim().split(/\s+/).map(Number.parseFloat);
+  return parts.every(Number.isFinite) ? parts : null;
+}
+
+function loadGenome(file: string): Genome | null {
+  const { xml, flameCount } = extractFlame(readFileSync(file, "utf8"));
+  if (flameCount !== 1 || xml === "") return null;
+  const result = decodeFlameFile(xml);
+  if (result === null || result.scenes.length !== 1) return null;
+  if (result.warnings.length > 0) return null;
+  const snapshot = decodeScene(result.scenes[0].encoded);
+  if (snapshot === null) return null;
+  const el = new DOMParser()
+    .parseFromString(xml, "text/xml")
+    .getElementsByTagName("flame")[0];
+  const size = attr(el, "size");
+  const center = attr(el, "center");
+  const scale = attr(el, "scale");
+  if (size === null || center === null || scale === null) return null;
+  if (size[0] <= 0 || scale[0] <= 0) return null;
+  const rotate = attr(el, "rotate");
+  return {
+    file,
+    xml,
+    snapshot,
+    centerX: center[0],
+    centerY: center[1],
+    ppu: scale[0] * (WIDTH / size[0]),
+    rotateDeg: rotate === null ? 0 : rotate[0],
+  };
+}
+
+/** Seeded Fisher–Yates over the corpus listing. */
+function shuffled(names: string[]): string[] {
+  const rng = mulberry32(SHUFFLE_SEED);
+  const out = [...names];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * flam3's camera as our projection matrix: rect.c rotates the point about
+ * the center by `rotate` degrees (rot = [[c, -s], [s, c]]), then maps it
+ * through `ppu` with image rows running DOWN in world y.
+ */
+function flam3Projection(g: Genome): Mat4 {
+  const a = (g.rotateDeg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const sx = (2 * g.ppu) / WIDTH;
+  const sy = (-2 * g.ppu) / HEIGHT;
+  const tx = -(c * g.centerX - s * g.centerY);
+  const ty = -(s * g.centerX + c * g.centerY);
+  return [
+    sx * c,
+    -sx * s,
+    0,
+    sx * tx,
+    sy * s,
+    sy * c,
+    0,
+    sy * ty,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+  ];
+}
+
+function ourHistogram(g: Genome): FlameHistogram {
+  const snap = g.snapshot;
+  const prepared = prepareChaosGame(
+    snap.transforms,
+    snap.finalTransform ?? null,
+    snap.symmetry,
+  );
+  const lut = buildPaletteLUT(
+    resolvePalette(snap.flame.paletteId, snap.customPalette),
+  );
+  const palette: Vec3[] =
+    lut === null
+      ? transformColors(
+          snap.transforms.length,
+          snap.transforms.map((t) => t.colorIndex),
+        )
+      : [];
+  return accumulateFlame(
+    prepared,
+    flam3Projection(g),
+    WIDTH,
+    HEIGHT,
+    QUALITY * WIDTH * HEIGHT,
+    mulberry32(OUR_SEED),
+    palette,
+    undefined,
+    lut ?? undefined,
+  );
+}
+
+function rewriteForCell(
+  raw: string,
+  brightness: number,
+  gamma: number,
+): string {
+  const doc = new DOMParser().parseFromString(raw, "text/xml");
+  const flame = doc.getElementsByTagName("flame")[0];
+  const size = (flame.getAttribute("size") ?? `${WIDTH} ${HEIGHT}`)
+    .trim()
+    .split(/\s+/)
+    .map(Number.parseFloat);
+  const ratio = size[0] > 0 ? WIDTH / size[0] : 1;
+  flame.setAttribute("size", `${WIDTH} ${HEIGHT}`);
+  const scale = Number.parseFloat(flame.getAttribute("scale") ?? "240");
+  flame.setAttribute("scale", String(scale * ratio));
+  flame.setAttribute("quality", String(QUALITY));
+  flame.setAttribute("brightness", String(brightness));
+  flame.setAttribute("gamma", String(gamma));
+  flame.setAttribute("highlight_power", "-1");
+  flame.setAttribute("gamma_threshold", String(DEFAULT_GAMMA_THRESHOLD));
+  // Density estimation and supersampling OFF on both sides: they differ
+  // between the tools (flam3's estimator radius is in oversampled buckets)
+  // and their haze would bias a brightness fit. This sheet calibrates the
+  // tone curve alone.
+  flame.setAttribute("estimator_radius", "0");
+  flame.setAttribute("supersample", "1");
+  flame.setAttribute("filter", "0.5");
+  return new XMLSerializer().serializeToString(doc);
+}
+
+/** Sorted per-pixel luminance, 0..255. */
+function sortedLuminance(rgb: ArrayLike<number>, stride: number): Float64Array {
+  const n = WIDTH * HEIGHT;
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const o = i * stride;
+    out[i] = 0.299 * rgb[o] + 0.587 * rgb[o + 1] + 0.114 * rgb[o + 2];
+  }
+  return out.sort();
+}
+
+function quantileL1(a: Float64Array, b: Float64Array): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length;
+}
+
+function ourLuminance(
+  hist: FlameHistogram,
+  exposure: number,
+  gamma: number,
+  vibrancy: number,
+): Float64Array {
+  const rgba = tonemapFlame(hist, {
+    exposure,
+    gamma,
+    gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
+    vibrancy,
+  });
+  return sortedLuminance(rgba, 4);
+}
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((p, q) => p - q);
+  const m = s.length >> 1;
+  return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+interface Cell {
+  brightness: number;
+  gamma: number;
+  bestExposure: number;
+  bestErr: number;
+  kappa: number;
+  oldErr: number;
+  newErr: number;
+  /** flam3's lit fraction — a nearly-black cell constrains nothing. */
+  flam3Lit: number;
+}
+
+describe("flam3 brightness → exposure calibration", () => {
+  it("measures κ in exposure = (κ·brightness)^(1/gamma)", () => {
+    if (!flam3Available(FLAM3)) {
+      console.log(`SKIP: flam3-render not found at ${FLAM3.bin}`);
+      return;
+    }
+    let names: string[];
+    try {
+      names = readdirSync(CORPUS_DIR).filter((n) => n.endsWith(".flam3"));
+    } catch {
+      console.log(`SKIP: corpus not found at ${CORPUS_DIR}`);
+      return;
+    }
+    mkdirSync(OUT_DIR, { recursive: true });
+
+    const genomes: Genome[] = [];
+    let scanned = 0;
+    for (const name of shuffled(names)) {
+      if (genomes.length >= GENOME_COUNT) break;
+      scanned++;
+      const g = loadGenome(join(CORPUS_DIR, name));
+      if (g !== null) genomes.push(g);
+    }
+    console.log(
+      `corpus ${CORPUS_DIR}: ${genomes.length} clean genomes from ${scanned} scanned`,
+    );
+    expect(genomes.length).toBeGreaterThan(0);
+
+    const exposures = Array.from(
+      { length: EXP_STEPS },
+      (_, i) => EXP_LO * (EXP_HI / EXP_LO) ** (i / (EXP_STEPS - 1)),
+    );
+    const report: { genome: string; area: number; cells: Cell[] }[] = [];
+    for (const [gi, g] of genomes.entries()) {
+      const hist = ourHistogram(g);
+      const vibrancy = g.snapshot.flame.vibrancy;
+      const cells: Cell[] = [];
+      for (const gamma of GAMMAS) {
+        const sweep = exposures.map((e) =>
+          ourLuminance(hist, e, gamma, vibrancy),
+        );
+        for (const brightness of BRIGHTNESSES) {
+          const prefix = `g${gi}_b${brightness}_y${gamma}_`.replace(".", "p");
+          const run = runFlam3(
+            FLAM3,
+            rewriteForCell(g.xml, brightness, gamma),
+            OUT_DIR,
+            prefix,
+            QUALITY,
+          );
+          if (!run.ok) {
+            console.log(`  ${g.file} B${brightness} γ${gamma}: ${run.log}`);
+            continue;
+          }
+          const img = decodeFlam3Png(run.file);
+          const ref = sortedLuminance(img.rgb, 3);
+          let lit = 0;
+          for (const v of ref) if (v > 2) lit++;
+          let best = 0;
+          let bestErr = Infinity;
+          for (let i = 0; i < sweep.length; i++) {
+            const err = quantileL1(sweep[i], ref);
+            if (err < bestErr) {
+              bestErr = err;
+              best = i;
+            }
+          }
+          const bestExposure = exposures[best];
+          if (brightness === 4 && gamma === 3.5) {
+            // The eyeball pair: ours at E* | flam3, one PNG per genome.
+            const ours = tonemapFlame(hist, {
+              exposure: bestExposure,
+              gamma,
+              gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
+              vibrancy,
+            });
+            const pair = new Uint8Array(WIDTH * 2 * HEIGHT * 3);
+            for (let y = 0; y < HEIGHT; y++) {
+              for (let x = 0; x < WIDTH; x++) {
+                for (let ch = 0; ch < 3; ch++) {
+                  pair[(y * WIDTH * 2 + x) * 3 + ch] =
+                    ours[(y * WIDTH + x) * 4 + ch];
+                  pair[(y * WIDTH * 2 + WIDTH + x) * 3 + ch] =
+                    img.rgb[(y * WIDTH + x) * 3 + ch];
+                }
+              }
+            }
+            writeFileSync(
+              join(OUT_DIR, `pair_g${gi}.png`),
+              encodePng(WIDTH * 2, HEIGHT, pair),
+            );
+          }
+          cells.push({
+            brightness,
+            gamma,
+            bestExposure,
+            bestErr,
+            kappa: bestExposure ** gamma / brightness,
+            oldErr: quantileL1(
+              ourLuminance(hist, brightness / 4, gamma, vibrancy),
+              ref,
+            ),
+            newErr: quantileL1(
+              ourLuminance(
+                hist,
+                flam3ExposureFromBrightness(
+                  brightness,
+                  gamma,
+                  flam3FrameArea(WIDTH, HEIGHT, g.ppu),
+                ),
+                gamma,
+                vibrancy,
+              ),
+              ref,
+            ),
+            flam3Lit: lit / ref.length,
+          });
+        }
+      }
+      const area = flam3FrameArea(WIDTH, HEIGHT, g.ppu) ?? Number.NaN;
+      report.push({ genome: g.file, area, cells });
+      const ks = cells.filter((c) => c.flam3Lit > LIT_MIN).map((c) => c.kappa);
+      const kText =
+        ks.length > 0
+          ? `κ median ${median(ks).toFixed(3)} range ` +
+            `${Math.min(...ks).toFixed(3)}–${Math.max(...ks).toFixed(3)}, ` +
+            `κ·area ${(median(ks) * area).toFixed(3)}`
+          : "too dark to fit";
+      console.log(
+        `${g.file.split("/").pop()}: area ${area.toFixed(3)}, ${kText}`,
+      );
+      for (const c of cells) {
+        console.log(
+          `  B${String(c.brightness).padStart(2)} γ${c.gamma.toFixed(1)}  ` +
+            `E*=${c.bestExposure.toFixed(3)} κ=${c.kappa.toFixed(3)} ` +
+            `err*=${c.bestErr.toFixed(2)} old(B/4)=${c.oldErr.toFixed(2)} ` +
+            `new=${c.newErr.toFixed(2)} lit=${(100 * c.flam3Lit).toFixed(1)}%`,
+        );
+      }
+    }
+
+    const fitted = report
+      .map((r) => ({
+        area: r.area,
+        cells: r.cells.filter((c) => c.flam3Lit > LIT_MIN),
+      }))
+      .filter((r) => r.cells.length > 0);
+    const all = fitted.flatMap((r) => r.cells);
+    const kappas = fitted.map((r) => median(r.cells.map((c) => c.kappa)));
+    const gains = fitted.map(
+      (r) => median(r.cells.map((c) => c.kappa)) * r.area,
+    );
+    const spread = (xs: number[]): string =>
+      `${(Math.max(...xs) / Math.min(...xs)).toFixed(1)}×`;
+    console.log(
+      `\n${fitted.length} fitted genomes. κ median ${median(kappas).toFixed(3)} ` +
+        `(spread ${spread(kappas)}); κ·area median ${median(gains).toFixed(3)} ` +
+        `(spread ${spread(gains)}) — FLAM3_BRIGHTNESS_KAPPA_FALLBACK and ` +
+        `FLAM3_BRIGHTNESS_AREA_GAIN respectively`,
+    );
+    console.log(
+      `quantile L1 (0..255, medians over ${all.length} cells): ` +
+        `best ${median(all.map((c) => c.bestErr)).toFixed(2)}, ` +
+        `old B/4 ${median(all.map((c) => c.oldErr)).toFixed(2)}, ` +
+        `shipped mapping ${median(all.map((c) => c.newErr)).toFixed(2)}`,
+    );
+    writeFileSync(
+      join(OUT_DIR, "manifest.json"),
+      JSON.stringify(
+        { quality: QUALITY, width: WIDTH, height: HEIGHT, report },
+        null,
+        2,
+      ),
+    );
+  });
+});

@@ -46,7 +46,7 @@
  *   `quality` rewritten IN THE GENOME — measured: a quality=160 genome under
  *   a quality=2 env var still spent the q160 cost, so the env var does not
  *   override the attribute and the rewrite is the authoritative control. The
- *   corpus PNGs decode through the sheet's own minimal 8-bit decoder. Ours
+ *   corpus PNGs decode through the minimal 8-bit decoder in flam3-cli.ts. Ours
  *   renders the imported scene through the production CPU path:
  *   prepareChaosGame -> accumulateFlame -> adaptiveDownsampleFlame at the
  *   imported estimator params -> tonemapFlame at the imported
@@ -91,7 +91,7 @@
  * flam3 PNG output facts (verified on this corpus, flam3 3.1.1): 8-bit,
  *   non-interlaced, RGBA (color type 6), black background at alpha 255, and
  *   MANY IDAT chunks (~8 KiB each) that must be concatenated before inflate;
- *   the sheet carries the minimal PNG unfilter (filter types 0-4) needed to
+ *   flam3-cli.ts carries the minimal PNG unfilter (filter types 0-4) needed to
  *   read them. No dependency was added.
  *
  * VERDICT (2026-09-03, seed 860158, 200-genome sample + 3,697-file top-up,
@@ -124,7 +124,6 @@
  * Writes: scripts/out/flame-differential-<date>/ (paired-renders.png,
  *   manifest.json, and each flam3 run's temp genome + PNG)
  */
-import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -134,7 +133,6 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   WARMUP_ITERATIONS,
@@ -159,6 +157,13 @@ import { decodeFlameFile } from "../src/app/flame-file";
 import { decodeScene } from "../src/app/persist";
 import type { SceneSnapshot } from "../src/app/persist";
 import { encodePng } from "./de-preview";
+import {
+  decodeFlam3Png,
+  extractFlame,
+  flam3Available,
+  runFlam3,
+} from "./flam3-cli";
+import type { Flam3Install, RgbImage } from "./flam3-cli";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -186,10 +191,6 @@ const PROBE_POINTS = 4096;
 const PROBE_TRIM = 0.02;
 const PROBE_SEED = 0x5eed;
 
-const FLAM3_SEED = "1";
-const FLAM3_ISAAC_SEED = "abc";
-const FLAM3_TIMEOUT_MS = 300_000;
-
 const envStr = (key: string, fallback: string): string => {
   const value = process.env[key];
   return value !== undefined && value !== "" ? value : fallback;
@@ -211,6 +212,12 @@ const FLAM3_PALETTES = envStr(
   "FLAME_DIFF_FLAM3_PALETTES",
   "/tmp/opencode/flam3-deb/root/usr/share/flam3/flam3-palettes.xml",
 );
+const FLAM3: Flam3Install = {
+  bin: FLAM3_BIN,
+  libdir: FLAM3_LIBDIR,
+  palettes: FLAM3_PALETTES,
+};
+
 const OUT_DIR = envStr(
   "FLAME_DIFF_OUT",
   join(
@@ -237,12 +244,6 @@ const TOPUP_CAP = (() => {
 // ---------------------------------------------------------------------------
 
 /** One decoded 8-bit RGB image. */
-interface RgbImage {
-  width: number;
-  height: number;
-  /** Row-major, 3 bytes per pixel. */
-  rgb: Uint8Array;
-}
 
 /** One sampled corpus file, kept whole for the flam3 side. */
 interface SampledGenome {
@@ -311,21 +312,6 @@ const KNOWN_XFORM_ATTRS_SCAN = new Set([
 ]);
 
 /**
- * Pull the single `<flame>` element out of a corpus file (root `<pick>`
- * wrapper in this corpus), counting `<flame>` start tags along the way so a
- * multi-genome file is visible rather than silently truncated.
- */
-function extractFlame(text: string): { xml: string; flameCount: number } {
-  const opens = text.match(/<flame[\s>]/g);
-  const flameCount = opens === null ? 0 : opens.length;
-  const start = text.search(/<flame[\s>]/);
-  if (start < 0) return { xml: "", flameCount };
-  const end = text.indexOf("</flame>", start);
-  if (end < 0) return { xml: "", flameCount };
-  return { xml: text.slice(start, end + "</flame>".length), flameCount };
-}
-
-/**
  * Sheet-side per-genome scan of every xform attribute name, split into
  * variations we implement and everything the importer would ignore.
  * Occurrence counts are per genome.
@@ -392,14 +378,6 @@ function loadCleanGenome(
 // Helpers: the flam3 side
 // ---------------------------------------------------------------------------
 
-function flam3Available(): boolean {
-  return (
-    existsSync(FLAM3_BIN) &&
-    existsSync(FLAM3_LIBDIR) &&
-    existsSync(FLAM3_PALETTES)
-  );
-}
-
 /**
  * Rewrite a genome for the paired/ladder render: size to the target, scale
  * rescaled by the width ratio (pixels-per-unit is absolute — see the header),
@@ -428,145 +406,6 @@ function rewriteGenome(
   }
   flame.setAttribute("quality", String(quality));
   return new XMLSerializer().serializeToString(doc);
-}
-
-/**
- * One flam3-render invocation. Environment variables ARE the CLI (flam3 3.x
- * takes no flags); the genome rides an `in=` path and the PNG lands at
- * `<cwd>/<prefix>00000.png`. Prefixes may carry digits/underscores (verified:
- * `b00_` writes `b00_00000.png`), so unique per-genome prefixes are safe.
- */
-function runFlam3(
-  genomeText: string,
-  cwd: string,
-  prefix: string,
-  quality: number,
-): { ok: true; file: string } | { ok: false; log: string } {
-  const genomeName = `${prefix}.flam3`;
-  writeFileSync(join(cwd, genomeName), genomeText);
-  const res = spawnSync(FLAM3_BIN, [], {
-    cwd,
-    env: {
-      ...process.env,
-      LD_LIBRARY_PATH: FLAM3_LIBDIR,
-      flam3_palettes: FLAM3_PALETTES,
-      in: genomeName,
-      prefix,
-      format: "png",
-      quality: String(quality),
-      ss: "1",
-      seed: FLAM3_SEED,
-      isaac_seed: FLAM3_ISAAC_SEED,
-    },
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: FLAM3_TIMEOUT_MS,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const file = join(cwd, `${prefix}00000.png`);
-  if (res.error !== undefined || res.status !== 0 || !existsSync(file)) {
-    const why =
-      res.error !== undefined
-        ? String(res.error)
-        : res.status === null
-          ? "killed (timeout)"
-          : `exit ${res.status}`;
-    const tail = (res.stderr ?? "").split("\n").slice(-3).join(" | ");
-    return { ok: false, log: `${why}: ${tail}` };
-  }
-  return { ok: true, file };
-}
-
-/**
- * Minimal PNG decoder for flam3's own output, verified on this corpus:
- * 8-bit, non-interlaced, color type 6 (RGBA) or 2 (RGB), MANY IDAT chunks
- * that must be concatenated before inflating, per-scanline filters 0-4.
- * Throws on anything else — the caller marks that pair skipped rather than
- * faking a number.
- */
-function decodeFlam3Png(path: string): RgbImage {
-  const buf = readFileSync(path);
-  if (buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) {
-    throw new Error("not a PNG (bad signature)");
-  }
-  let off = 8;
-  const idats: Buffer[] = [];
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  let interlace = 0;
-  while (off + 8 <= buf.length) {
-    const len = buf.readUInt32BE(off);
-    const type = buf.toString("latin1", off + 4, off + 8);
-    const data = buf.subarray(off + 8, off + 8 + len);
-    if (type === "IHDR") {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-      interlace = data[12];
-    } else if (type === "IDAT") {
-      idats.push(Buffer.from(data));
-    }
-    off += 12 + len;
-    if (type === "IEND") break;
-  }
-  if (
-    bitDepth !== 8 ||
-    (colorType !== 6 && colorType !== 2) ||
-    interlace !== 0
-  ) {
-    throw new Error(
-      `unsupported IHDR (bit depth ${bitDepth}, color type ${colorType}, interlace ${interlace})`,
-    );
-  }
-  const channels = colorType === 6 ? 4 : 3;
-  const stride = width * channels;
-  const raw = inflateSync(Buffer.concat(idats));
-  if (raw.length < height * (stride + 1)) {
-    throw new Error(
-      `inflated IDAT stream too short (${raw.length} < ${height * (stride + 1)})`,
-    );
-  }
-  const pixels = Buffer.alloc(height * stride);
-  let p = 0;
-  for (let y = 0; y < height; y++) {
-    const filter = raw[p];
-    p += 1;
-    const rowStart = y * stride;
-    const cur = pixels.subarray(rowStart, rowStart + stride);
-    cur.set(raw.subarray(p, p + stride));
-    p += stride;
-    const prevStart = rowStart - stride;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= channels ? pixels[rowStart + x - channels] : 0;
-      const b = y > 0 ? pixels[prevStart + x] : 0;
-      const c = y > 0 && x >= channels ? pixels[prevStart + x - channels] : 0;
-      const v = cur[x];
-      if (filter === 1) {
-        cur[x] = (v + a) & 0xff;
-      } else if (filter === 2) {
-        cur[x] = (v + b) & 0xff;
-      } else if (filter === 3) {
-        cur[x] = (v + ((a + b) >> 1)) & 0xff;
-      } else if (filter === 4) {
-        const pp = a + b - c;
-        const pa = Math.abs(pp - a);
-        const pb = Math.abs(pp - b);
-        const pc = Math.abs(pp - c);
-        const pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-        cur[x] = (v + pred) & 0xff;
-      }
-    }
-  }
-  const rgb = new Uint8Array(width * height * 3);
-  for (let i = 0; i < width * height; i++) {
-    rgb[i * 3] = pixels[i * channels];
-    rgb[i * 3 + 1] = pixels[i * channels + 1];
-    rgb[i * 3 + 2] = pixels[i * channels + 2];
-  }
-  return { width, height, rgb };
 }
 
 // ---------------------------------------------------------------------------
@@ -802,7 +641,7 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
       return;
     }
     mkdirSync(OUT_DIR, { recursive: true });
-    const flam3 = flam3Available();
+    const flam3 = flam3Available(FLAM3);
     if (!flam3) {
       console.info(
         `flam3-render NOT FOUND (${FLAM3_BIN} with libs at ${FLAM3_LIBDIR} and ` +
@@ -1003,7 +842,7 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
           pairRows.push(row);
           continue;
         }
-        const run = runFlam3(genomeXml, OUT_DIR, prefix, QUALITY);
+        const run = runFlam3(FLAM3, genomeXml, OUT_DIR, prefix, QUALITY);
         if (!run.ok) {
           row.status = `skipped: flam3 failed (${run.log})`;
           pairRows.push(row);
@@ -1094,6 +933,7 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
         if (flam3) {
           const refQuality = LADDER_REFERENCE * QUALITY;
           const refRun = runFlam3(
+            FLAM3,
             rewriteGenome(clean[0].genome.raw, WIDTH, HEIGHT, refQuality),
             OUT_DIR,
             "lref_",
@@ -1117,6 +957,7 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
               for (const multiple of LADDER_MULTIPLES) {
                 const quality = multiple * QUALITY;
                 const run = runFlam3(
+                  FLAM3,
                   rewriteGenome(clean[0].genome.raw, WIDTH, HEIGHT, quality),
                   OUT_DIR,
                   `l${String(multiple).replace(".", "")}_`,

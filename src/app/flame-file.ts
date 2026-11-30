@@ -284,20 +284,74 @@ const DEGENERATE_COLUMN = 1e-4;
 const EXPORT_SIZE = 1024;
 const EXPORT_MARGIN = 1.15;
 
-/** flam3's default `brightness` is 4 and our default `exposure` is 1, so the
- * two tone-map scales exchange through this factor.
+/** flam3's brightness lives INSIDE its gamma curve; our exposure lives
+ * OUTSIDE ours. rect.c scales the log-density alpha by brightness before
+ * gamma (`alpha = (k1 · log(1 + c[3]·k2))^(1/gamma)`, `k1 ∝ brightness`),
+ * while `tonemapFlame` multiplies exposure into the already-gamma'd value.
+ * Equal pixels therefore need `exposure^gamma = κ · brightness`:
  *
- * KEPT AS-IS by the mean-density-anchor change (flame.ts's `tonemapFlame`):
- * our curve now normalizes on the mean deposited density — the same shape
- * flam3's own rect.c computes (`k1 * log(1 + c[3] * k2)` with
- * `k2 ∝ 1/(area * sample_density)`) — but this factor is an exchange rate
- * between the two tools' brightness CONTROLS, not a claim that the two
- * curves render a given file identically. Its honest re-derivation needs the
- * differential-render harness against a real flam3 build (the interop epic's
- * sibling item); guessing now would just be a second guess. A file imported
- * and rendered here may therefore expose differently than flam3 would render
- * it — adjust the Exposure slider. */
-const BRIGHTNESS_PER_EXPOSURE = 4;
+ *   exposure = (κ · brightness)^(1/gamma),   brightness = exposure^gamma / κ
+ *
+ * — so the old linear `brightness / 4` overexposed every hot genome
+ * (brightness 15 at gamma 3.5 asked ×3.75 where flam3's curve sits nearer
+ * ×2.7 on that genome's frame).
+ *
+ * κ is the ratio of the two tools' log-density anchors. flam3 normalizes
+ * per WORLD-UNIT area (`k2 = 1/(area · sample_density)`, `area = W·H/scale²`
+ * of ITS frame); we normalize on the mean deposited density of our own
+ * re-fit frame. So κ falls with the genome's frame area, and the importer
+ * uses `κ = FLAM3_BRIGHTNESS_AREA_GAIN / area`. MEASURED, not derived, by
+ * `scripts/flame-brightness.harness.ts` (record: docs/flame-interop.md): per
+ * genome κ held steady across a brightness × gamma grid, confirming the
+ * form; across 15 corpus genomes κ alone spread 58× while κ·area spread
+ * about 5× bar one outlier, cutting the median κ error from ×2.3 to ×1.6.
+ * A genome with no usable size/scale falls back to the corpus-median κ. */
+export const FLAM3_BRIGHTNESS_AREA_GAIN = 2.31;
+/** Corpus-median κ, for a genome whose frame area is unknown. */
+export const FLAM3_BRIGHTNESS_KAPPA_FALLBACK = 0.44;
+
+/** flam3's frame area in world units² (`W·H/scale²`), or `null` when the
+ * genome's size or scale is missing or unusable. */
+export function flam3FrameArea(
+  width: number | undefined,
+  height: number | undefined,
+  scale: number | undefined,
+): number | null {
+  if (width === undefined || height === undefined || scale === undefined) {
+    return null;
+  }
+  if (!(width > 0 && height > 0 && scale > 0)) return null;
+  const area = (width * height) / (scale * scale);
+  return Number.isFinite(area) && area > 0 ? area : null;
+}
+
+function brightnessKappa(frameArea: number | null): number {
+  return frameArea === null
+    ? FLAM3_BRIGHTNESS_KAPPA_FALLBACK
+    : FLAM3_BRIGHTNESS_AREA_GAIN / frameArea;
+}
+
+/** The exposure that renders like flam3 at `brightness` and `gamma` over a
+ * frame of `frameArea` world units² (pass the gamma this document will
+ * actually render with — the clamped one). */
+export function flam3ExposureFromBrightness(
+  brightness: number,
+  gamma: number,
+  frameArea: number | null,
+): number {
+  return Math.max(0, brightnessKappa(frameArea) * brightness) ** (1 / gamma);
+}
+
+/** The inverse: the flam3 brightness that renders like `exposure` at
+ * `gamma` over a frame of `frameArea`. Round-trips
+ * {@link flam3ExposureFromBrightness} exactly at the same area. */
+export function flam3BrightnessFromExposure(
+  exposure: number,
+  gamma: number,
+  frameArea: number | null,
+): number {
+  return exposure ** gamma / brightnessKappa(frameArea);
+}
 
 /** Seed for the export framing probe — any fixed value keeps exports stable. */
 const PROBE_SEED = 0x5eed;
@@ -837,19 +891,30 @@ function flameToScene(
     flame: { ...base.flame },
   };
 
-  // Tone-map header: flam3's brightness/gamma/vibrancy are the same knobs
-  // our flame render exposes (its tone-map is modeled on flam3's), modulo
-  // the brightness↔exposure scale. Absent attributes keep OUR defaults.
-  const brightness = attrNumber(flameEl, "brightness");
-  if (brightness !== undefined) {
-    snapshot.flame.exposure = clampToSpec(
-      PARAM.flameExposure,
-      brightness / BRIGHTNESS_PER_EXPOSURE,
-    );
-  }
+  // Tone-map header: flam3's gamma/vibrancy are the same knobs our flame
+  // render exposes (its tone-map is modeled on flam3's); brightness maps
+  // through the gamma it sits inside (flam3ExposureFromBrightness), so gamma
+  // is read first and the exposure derives against the gamma this document
+  // will render with (export inverts against the same one). Absent
+  // attributes keep OUR defaults.
   const gamma = attrNumber(flameEl, "gamma");
   if (gamma !== undefined) {
     snapshot.flame.gamma = clampToSpec(PARAM.flameGamma, gamma);
+  }
+  const brightness = attrNumber(flameEl, "brightness");
+  if (brightness !== undefined) {
+    const size = (flameEl.getAttribute("size") ?? "")
+      .trim()
+      .split(/\s+/)
+      .map(Number.parseFloat);
+    snapshot.flame.exposure = clampToSpec(
+      PARAM.flameExposure,
+      flam3ExposureFromBrightness(
+        brightness,
+        snapshot.flame.gamma,
+        flam3FrameArea(size[0], size[1], attrNumber(flameEl, "scale")),
+      ),
+    );
   }
   const vibrancy = attrNumber(flameEl, "vibrancy");
   if (vibrancy !== undefined) {
@@ -1477,13 +1542,20 @@ export function encodeFlameFile(
   }
 
   const framing = probeFraming(s, { ...s.symmetry, order });
+  const exportScale = Math.round(framing.scale * 100) / 100;
   const flameAttrs =
     `name="${escapeXml(name)}" version="fractal-explorer" ` +
     `size="${EXPORT_SIZE} ${EXPORT_SIZE}" ` +
     `center="${fmt(framing.centerX)} ${fmt(framing.centerY)}" ` +
-    `scale="${fmt(Math.round(framing.scale * 100) / 100)}" ` +
+    `scale="${fmt(exportScale)}" ` +
     `background="0 0 0" ` +
-    `brightness="${fmt(s.flame.exposure * BRIGHTNESS_PER_EXPOSURE)}" ` +
+    `brightness="${fmt(
+      flam3BrightnessFromExposure(
+        s.flame.exposure,
+        s.flame.gamma,
+        flam3FrameArea(EXPORT_SIZE, EXPORT_SIZE, exportScale),
+      ),
+    )}" ` +
     `gamma="${fmt(s.flame.gamma)}" ` +
     `vibrancy="${fmt(s.flame.vibrancy)}" ` +
     `supersample="${fmt(s.flame.supersample)}" ` +

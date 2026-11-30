@@ -102,6 +102,10 @@ they say more.
   export in raw xform order, reindex around dropped maps, and omit at unity.
   Bipolar/PDJ fields round-trip as `bipolar_shift` and `pdj_a..d`; rings has
   no parameter attribute and reads imported/exported `coefs` translation.
+  `brightness` maps to exposure INSIDE gamma and scaled by the genome's
+  frame area (`flam3ExposureFromBrightness`; calibration in
+  `docs/flame-interop.md` "Brightness"); export inverts it at the exported
+  frame.
   DOMParser-tied (jsdom tests). Pure, tested.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
