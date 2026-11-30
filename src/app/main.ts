@@ -4148,7 +4148,11 @@ async function main(): Promise<void> {
               ? fallbackReason === "no-webgpu"
                 ? "no GPU API in this browser"
                 : "GPU failed"
-              : undefined,
+              : event.cpuReason === "variation-lanes"
+                ? // This document only: a transform blends more variations
+                  // (or their parameters) than the GPU slot holds.
+                  "too many variations on one transform for GPU"
+                : undefined,
             // Software adapters escalate the note to the warning tier
             // — SwiftShader accumulation must not pass as the GPU.
             event.software === true,

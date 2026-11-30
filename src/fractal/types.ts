@@ -118,9 +118,10 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * onto a type already there, `flame-file.ts` reads one weight per (unique)
  * XML attribute name, `morph.ts` folds a union by type, and `persist.ts`
  * caps untrusted input at {@link VARIATION_TYPES}`.length`. That
- * makes the type vocabulary itself the bound on a blend's length, which is
- * what lets the GPU flame kernels give a Slot a fixed count of variation
- * lanes (`flame-gpu.ts`'s `MAX_SLOT_VARIATIONS`). Readers don't
+ * makes the type vocabulary itself the bound on a blend's length. The GPU
+ * flame kernels' sparse lanes (`flame-gpu.ts`'s `MAX_SLOT_LANES`) are sized
+ * from the measured flam3 corpus instead, far below that bound; a longer
+ * blend renders on the CPU with a disclosed reason. Readers don't
  * depend on it — a repeated type simply adds, both on the CPU
  * (`composeVariations`) and in the kernels — so it is a budget convention,
  * not a parsing rule.

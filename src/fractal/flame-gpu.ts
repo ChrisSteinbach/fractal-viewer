@@ -63,23 +63,23 @@
  *   is exact regardless of scheduling). A bucket is 8 u32s — 32 bytes,
  *   exactly `flame-worker-core.ts`'s `BYTES_PER_ACCUM_BUCKET`, so the
  *   device-aware accumulation budget transfers to VRAM unchanged.
- * - **All variation lanes.** The editor lets a transform enable every
- *   variation type at once; the spike's 4 lanes would have forced a silent
- *   CPU fallback for variation-heavy systems. Slots now carry
- *   {@link MAX_SLOT_VARIATIONS} (type, weight) lanes — one per
- *   {@link VariationType} (the Mandelbox fold family added
- *   `boxfold`/`spherefold`/`mandelbox`, `qsquare` filled the 16 lanes the
- *   arrays had always reserved, `bulb` took the count to 17 — widening both
- *   lane arrays by one `vec4`, the smallest step a `vec4` array has — and
- *   the parametric julia family and curl filled the three lanes that rode
- *   spare, landing exactly ON that capacity. The next five types use two
- *   appended vec4 arrays, preserving every legacy field offset).
+ * - **Sparse variation lanes.** The spike's 4 lanes would have forced a
+ *   silent CPU fallback for variation-heavy systems. The slot first grew
+ *   one (type, weight) lane PER {@link VariationType} (25, with type-indexed
+ *   parameter blocks), which could not scale to flam3's 99 variations and
+ *   their parameters. Slots now carry {@link MAX_SLOT_LANES} sparse
+ *   (type | paramOffset << 16, weight) lanes over the ACTIVE entries plus a
+ *   {@link MAX_SLOT_PARAM_FLOATS}-float per-slot parameter pool, both sized
+ *   from the measured Electric Sheep corpus and appended past the frozen
+ *   legacy struct. A list past either bound is found before backend choice
+ *   by {@link findSlotCapacityOverflow} and renders on the CPU, disclosed.
  */
 import type { Rng } from "./rng";
 import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
+  Variation,
   VariationType,
   Vec3,
 } from "./types";
@@ -151,13 +151,22 @@ export const COLOR_FIXED_POINT_SCALE = 256;
  * A normal hit is exactly 256, and the scale divides out on readback. */
 export const WEIGHT_FIXED_POINT_SCALE = 256;
 
-/** Variation (type, weight) lanes per slot — equal to `VARIATION_TYPES.length`
- * (`types.ts`), so a single transform can carry every {@link VariationType}
- * at once and no system's variation list can force a CPU fallback. The
- * parametric julia family and curl brought the count to the frozen prefix's
- * 20-lane capacity. The measured flam3 batch then brought it to 25, so two
- * 8-lane blocks were appended while the original arrays stayed in place. */
-export const MAX_SLOT_VARIATIONS = 25;
+/** Sparse active-variation lanes per slot. The lanes carry only the
+ * entries a transform actually blends, so the bound is a corpus measurement,
+ * not the type vocabulary: over 354,443 xforms/finalxforms in 34,555
+ * Electric Sheep genomes (generations 242/243/244/247, measured
+ * 2026-11-30), active variations per xform were 1 for 57%, at most 5 for
+ * all but two (p99 = p99.99 = 5), and 7 at the maximum. 16 holds a morph
+ * sample between two worst-case corpus transforms (7 + 7; `morph.ts` folds a
+ * TYPE union) with headroom, at 128 bytes of lanes per slot. */
+export const MAX_SLOT_LANES = 16;
+
+/** Parameter-pool floats per slot, addressed per lane by its paramOffset.
+ * Sized on the same corpus with flam3's declared parameter counts (blob 3,
+ * super_shape 6, mobius 8, ...): 72% of xforms need none, p99 = 6,
+ * p99.99 = 14, maximum 20. 32 holds a morph between two p99.99 transforms
+ * (14 + 14) and the corpus maximum with headroom, at 128 bytes per slot. */
+export const MAX_SLOT_PARAM_FLOATS = 32;
 
 /** u32 words per histogram bucket: four emulated-u64 channels —
  * [hitsLo, hitsHi, rLo, rHi, gLo, gHi, bLo, bHi]. */
@@ -223,7 +232,7 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   152 emitterOverlapAttempts u32 (the host-packed runtime loop bound,
  *   {@link EMITTER_OVERLAP_ATTEMPTS}) | 156 pad
  *
- * Slot (storage array element, {@link SLOT_STRIDE_BYTES} = 1232 stride);
+ * Slot (storage array element, {@link SLOT_STRIDE_BYTES} = 1504 stride);
  * slot count = transformCount + 1 + scheduleCount — the expanded transform
  * slots, then the final-transform lens slot (read only when hasFinal = 1,
  * never drawn by the transform pick), then the scheduled-hybrid post-word's
@@ -240,20 +249,20 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *     rotation alone otherwise; the translation rides the rows' free `.w`
  *     lanes, so the wire did not move when posts arrived. `hasPost = 0`
  *     (the zero default) means no stage at all.
- *   96 varWeights array<vec4f, 5> | 176 varTypes array<vec4u, 5> (20 lanes of
+ *   96 varWeights array<vec4f, 5> | 176 varTypes array<vec4u, 5> (LEGACY; 20 lanes of
  *   FROZEN-PREFIX storage for variation-list entries 0..19; the Mandelbox fold
  *   family added `boxfold`/`spherefold`/`mandelbox`, `qsquare` filled the
  *   16 lanes the arrays had always reserved, `bulb` took the count past the
  *   16 four vec4s held, and the parametric julia family and curl filled the
  *   three lanes that rode spare — landing exactly ON the capacity, so the
  *   struct did not widen again)
- *   256 varCount u32 | 260 hasPost u32 | 264 cumWeight f32
+ *   256 varCount u32 (LEGACY) | 260 hasPost u32 | 264 cumWeight f32
  *   268 colorIndex f32 | 272 colorSpeed f32 (the flam3 color pair,
  *   resolved per BASE map and written into EVERY kaleidoscope copy of it —
  *   exactly like cumWeight's base-map weight — so the kernel reads
  *   `slots[idx]` with no modulo) | 276..287 trailing pad (three spare words
  *   the 16-byte struct alignment demands once the pair grew the tail past 272)
- *   288 foldRadii array<vec4f, 3> — the fold family's AUTHORED
+ *   288 foldRadii array<vec4f, 3> (LEGACY) — the fold family's AUTHORED
  *   lengths, indexed by variation type MINUS 12, i.e. [boxfold, spherefold,
  *   mandelbox]: (minRadius^2, fixedRadius^2, boxLimit, unused). SQUARED for
  *   the sphere pair because that is the form `foldVariationFn`'s closure
@@ -307,7 +316,7 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   in the header. For at most eight positive-measure supported parts the
  *   fallback mass is bounded by `(7/8)^64` (about 0.0194%); degenerate
  *   authored measures still rely on the standing CPU/GPU agreement gate.
- *   1120 varParams array<vec4f, 3> — the PARAMETRIC julia family and curl's
+ *   1120 varParams array<vec4f, 3> (LEGACY) — the PARAMETRIC julia family and curl's
  *   AUTHORED parameters, indexed by variation type MINUS 17, i.e.
  *   [julian, juliascope, curl]: (power, dist, unused, unused) for the two
  *   julia types, (c1, c2, unused, unused) for curl. NOT squared — that is
@@ -319,10 +328,23 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   block) stays byte-identical. Its spare words now carry bipolar shift and
  *   PDJ a/b/c/d: lane0.z/lane0.w/lane1.z/lane1.w/lane2.z respectively;
  *   lane2.w remains spare.
- *   1168 varWeightsExtra array<vec4f, 2> | 1200 varTypesExtra
+ *   1168 varWeightsExtra array<vec4f, 2> | 1200 varTypesExtra (LEGACY)
  *   array<vec4u, 2> — variation-list entries 20..24 in the first five of
  *   eight appended lanes. Appending, instead of widening the original
  *   arrays at byte 96/176, preserves the complete old 1168-byte prefix.
+ *   1232 SPARSE LANE BLOCK — the live variation wire, appended past the
+ *   complete legacy struct so no offset above moved. Every field marked
+ *   LEGACY above (the per-type varWeights/varTypes/varCount, foldRadii,
+ *   varParams and the two Extra arrays) is now written zero and never read;
+ *   their offsets stay frozen. Layout ({@link writeSlotLanes}, shared
+ *   verbatim with Slot4):
+ *   1232 laneCount u32 | 1236..1247 pad |
+ *   1248 laneWeights array<vec4f, {@link MAX_SLOT_LANES}/4> |
+ *   1312 laneTypes array<vec4u, {@link MAX_SLOT_LANES}/4> — lane code
+ *   `type | (paramOffset << 16)` |
+ *   1376 paramPool array<vec4f, {@link MAX_SLOT_PARAM_FLOATS}/4> — each
+ *   lane's {@link variationLaneParams} tuple at its paramOffset, per LANE
+ *   (a repeated type carries each entry's own tuple). Stride 1232 -> 1504.
  *
  * Chain (storage array element, {@link CHAIN_STRIDE_BYTES} = 32 stride):
  *   0 pos vec4f (xyz orbit point, w color coordinate) | 16 aux vec4u (x rng
@@ -364,7 +386,7 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  * bucket layout as {@link HIST_U32_PER_BUCKET} describes.
  */
 export const PARAMS_BYTES = 160;
-export const SLOT_STRIDE_BYTES = 1232;
+export const SLOT_STRIDE_BYTES = 1504;
 export const CHAIN_STRIDE_BYTES = 32;
 export const COLORS_BYTES = 256 * 16;
 /** One `EmitterPart`'s stride — 6 vec4f lanes (see the Slot layout doc's
@@ -477,6 +499,19 @@ struct Slot {
   // original arrays in place (which would move every following field).
   varWeightsExtra: array<vec4f, 2>,
   varTypesExtra: array<vec4u, 2>,
+  // SPARSE LANES — appended past the complete legacy struct, which stays a
+  // frozen prefix (its per-type lanes, foldRadii and varParams are written
+  // zero and never read). laneCount active entries; lane v's weight is
+  // laneWeights[v >> 2][v & 3], its code laneTypes[...] = type |
+  // (paramOffset << 16), its parameters paramPool floats from paramOffset
+  // (writeSlotLanes; MAX_SLOT_LANES and MAX_SLOT_PARAM_FLOATS size them).
+  laneCount: u32,
+  _lanePad0: u32,
+  _lanePad1: u32,
+  _lanePad2: u32,
+  laneWeights: array<vec4f, ${MAX_SLOT_LANES / 4}>,
+  laneTypes: array<vec4u, ${MAX_SLOT_LANES / 4}>,
+  paramPool: array<vec4f, ${MAX_SLOT_PARAM_FLOATS / 4}>,
 }
 
 // "aux", not "meta": meta is a WGSL reserved identifier.
@@ -920,20 +955,25 @@ fn emitterSampleSlot(state: ptr<function, u32>, slotIdx: u32) -> vec3f {
   );
 }
 
+// One float of a slot's parameter pool — lane-relative index po + k,
+// through the storage reference (applySlot's portability note), the
+// flattened vec4 arithmetic every lane array here uses.
+fn slotParam(slotIdx: u32, i: u32) -> f32 {
+  return slots[slotIdx].paramPool[i >> 2u][i & 3u];
+}
+
 // The variation registry (variations.ts's VARIATIONS), case-indexed by
 // KERNEL_VARIATION_INDEX. Same 3-D generalization: radial warps use the
 // full 3-D radius, angular warps act in the xy-plane and carry z through.
-// fr is the fold family's own lane (type - 12), vp the parametric
-// julia/curl family's (type - 17); every type ignores the argument(s) it
-// does not read.
+// A parameterized case reads its own lane's tuple from the slot's pool at
+// po (variationLaneParams' order — fr for the fold family, vp for the
+// julia/curl family); every other case reads nothing.
 fn applyVariation(
   t: u32,
   p: vec3f,
   rng: ptr<function, vec2u>,
-  fr: vec3f,
-  vp: vec3f,
-  extra: vec4f,
-  pdjD: f32,
+  slotIdx: u32,
+  po: u32,
   ringsDx: f32,
 ) -> vec3f {
   switch t {
@@ -996,12 +1036,15 @@ fn applyVariation(
       return vec3f(rq * cos(th), rq * sin(th), p.z);
     }
     case 12u: { // boxfold — per-axis reflection off the |t| = fr.z planes.
+      let fr = vec3f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u), slotParam(slotIdx, po + 2u));
       return 2.0 * clamp(p, vec3f(-fr.z), vec3f(fr.z)) - p;
     }
     case 13u: { // spherefold — ball fold, fr = (mR2, fR2, wall).
+      let fr = vec3f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u), slotParam(slotIdx, po + 2u));
       return p * (fr.y / clamp(dot(p, p), fr.x, fr.y));
     }
     case 14u: { // mandelbox — spherefold after boxfold, one variation.
+      let fr = vec3f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u), slotParam(slotIdx, po + 2u));
       let b = 2.0 * clamp(p, vec3f(-fr.z), vec3f(fr.z)) - p;
       return b * (fr.y / clamp(dot(b, b), fr.x, fr.y));
     }
@@ -1038,6 +1081,7 @@ fn applyVariation(
       // the signed power and the radius exponent by twice it; both are
       // guarded by the resolver's |power| >= 1e-6 floor, so there is no
       // zero divisor to floor here — no EPS, flam3-verbatim.
+      let vp = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
       let t = trunc(abs(vp.x) * rand01(rng));
       let theta = (atan2(p.y, p.x) + 2.0 * PI * t) / vp.x;
       let r = pow(p.x * p.x + p.y * p.y, vp.y / (2.0 * vp.x));
@@ -1046,6 +1090,7 @@ fn applyVariation(
     case 18u: { // juliascope — julian's machinery, angle sign flipped by
       // branch parity (flam3 var33): even branches keep +atan2, odd ones
       // flip to −atan2, both divided by power. One rand01 draw, like julian.
+      let vp = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
       let t = u32(trunc(abs(vp.x) * rand01(rng)));
       let a = atan2(p.y, p.x);
       let theta = (2.0 * PI * f32(t) + select(a, -a, (t & 1u) == 1u)) / vp.x;
@@ -1057,15 +1102,17 @@ fn applyVariation(
       // floor (the spherical/horseshoe convention), taking over from flam3's
       // own 1/0 at the exact (−1, 0) the classic c1 = 1, c2 = 0 map sends
       // the divisor to zero at. No RNG.
+      let vp = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
       let re = 1.0 + vp.x * p.x + vp.y * (p.x * p.x - p.y * p.y);
       let im = vp.x * p.y + 2.0 * vp.y * p.x * p.y;
       let r = 1.0 / (re * re + im * im + EPS);
       return vec3f((p.x * re + p.y * im) * r, (p.y * re - p.x * im) * r, p.z);
     }
-    case 20u: { // bipolar — flam3 var55; extra.x is bipolar_shift.
+    case 20u: { // bipolar — flam3 var55; shift is the lane's bipolar_shift.
+      let shift = slotParam(slotIdx, po);
       let r2 = dot(p.xy, p.xy);
       let t = r2 + 1.0;
-      var y = 0.5 * atan2(2.0 * p.y, r2 - 1.0) - 0.5 * PI * extra.x;
+      var y = 0.5 * atan2(2.0 * p.y, r2 - 1.0) - 0.5 * PI * shift;
       if (y > 0.5 * PI) {
         let d = y + 0.5 * PI;
         y = -0.5 * PI + d - trunc(d / PI) * PI;
@@ -1103,10 +1150,16 @@ fn applyVariation(
       let m1 = n1 * n1 * n1 * r;
       return vec3f(m0 + m1, m0 - m1, p.z);
     }
-    case 23u: { // pdj — flam3 var24; extra.yzw = a/b/c, pdjD = d.
+    case 23u: { // pdj — flam3 var24; pdj.xzw = a/b/c, pdj.w = d.
+      let pdj = vec4f(
+        slotParam(slotIdx, po),
+        slotParam(slotIdx, po + 1u),
+        slotParam(slotIdx, po + 2u),
+        slotParam(slotIdx, po + 3u),
+      );
       return vec3f(
-        sin(extra.y * p.y) - cos(extra.z * p.x),
-        sin(extra.w * p.x) - cos(pdjD * p.y),
+        sin(pdj.x * p.y) - cos(pdj.y * p.x),
+        sin(pdj.z * p.x) - cos(pdj.w * p.y),
         p.z,
       );
     }
@@ -1156,54 +1209,23 @@ fn applySlot(slotIdx: u32, p: vec3f, rng: ptr<function, vec2u>) -> vec3f {
       dot(s.rowZ.xyz, p) + s.rowZ.w,
     );
     q = a;
-    if (s.varCount > 0u) {
+    // The sparse lanes (the appended lane block): laneCount active
+    // entries in list order, each a (type | paramOffset << 16) code and a
+    // weight, its parameters in the slot's pool at that offset. Lane reads
+    // go through the STORAGE REFERENCE (slots[slotIdx]), not the value copy
+    // in "s": dynamically indexing an array inside a let-bound composite
+    // VALUE is a spot where WGSL implementations disagree (Tint accepts it;
+    // Naga/Firefox is stricter) — indexing through a reference is
+    // unambiguously valid everywhere.
+    let laneCount = s.laneCount;
+    if (laneCount > 0u) {
+      // rings' coefficient is the slot's own affine x-translation, read once.
+      let ringsDx = slots[slotIdx].rowX.w * slots[slotIdx].rowX.w + FLAM3_EPS;
       var acc = vec3f(0.0);
-      for (var v = 0u; v < s.varCount; v++) {
-        // Lane reads go through the STORAGE REFERENCE (slots[slotIdx]), not
-        // the value copy in "s": dynamically indexing an array inside a
-        // let-bound composite VALUE is a spot where WGSL implementations
-        // disagree (Tint accepts it; Naga/Firefox is stricter) — indexing
-        // through a reference is unambiguously valid everywhere. The re-read
-        // stays in cache; "s" still serves every constant-index field.
-        var w: f32;
-        var ty: u32;
-        if (v < 20u) {
-          w = slots[slotIdx].varWeights[v >> 2u][v & 3u];
-          ty = slots[slotIdx].varTypes[v >> 2u][v & 3u];
-        } else {
-          let e = v - 20u;
-          w = slots[slotIdx].varWeightsExtra[e >> 2u][e & 3u];
-          ty = slots[slotIdx].varTypesExtra[e >> 2u][e & 3u];
-        }
-        // The fold family (12..14) reads its own authored lengths off the
-        // slot and the parametric julia/curl family (17..19) its own; every
-        // other type ignores the arguments. Explicit bounds, not unchecked
-        // subtraction: 15/16 would index past the fold lanes, and a future
-        // kind that satisfied BOTH tests would run both branches — the
-        // negative-kind mistake this guard class exists to stop.
-        var fi = 0u;
-        if (ty >= 12u && ty <= 14u) {
-          fi = ty - 12u;
-        }
-        var pi = 0u;
-        if (ty >= 17u && ty <= 19u) {
-          pi = ty - 17u;
-        }
-        acc += w * applyVariation(
-          ty,
-          a,
-          rng,
-          slots[slotIdx].foldRadii[fi].xyz,
-          slots[slotIdx].varParams[pi].xyz,
-          vec4f(
-            slots[slotIdx].varParams[0].z,
-            slots[slotIdx].varParams[0].w,
-            slots[slotIdx].varParams[1].z,
-            slots[slotIdx].varParams[1].w,
-          ),
-          slots[slotIdx].varParams[2].z,
-          slots[slotIdx].rowX.w * slots[slotIdx].rowX.w + FLAM3_EPS,
-        );
+      for (var v = 0u; v < laneCount; v++) {
+        let w = slots[slotIdx].laneWeights[v >> 2u][v & 3u];
+        let code = slots[slotIdx].laneTypes[v >> 2u][v & 3u];
+        acc += w * applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx);
       }
       q = acc;
     }
@@ -1551,26 +1573,16 @@ ${tiledEcho}
  * offsets rather than importing these, so a mistake here could not
  * coincidentally agree with a matching mistake in the test.
  */
-const F32_PER_SLOT = SLOT_STRIDE_BYTES / 4; // 308.
+const F32_PER_SLOT = SLOT_STRIDE_BYTES / 4; // 376.
 const SLOT_ROW_X = 0;
 const SLOT_ROW_Y = 4;
 const SLOT_ROW_Z = 8;
 const SLOT_POST_X = 12;
 const SLOT_POST_Y = 16;
 const SLOT_POST_Z = 20;
-/**
- * `varWeights: array<vec4f, 5>` — the frozen first 20 lanes. A storage-buffer
- * `array<vec4, N>` has no inter-element padding (each `vec4` is already
- * 16-byte aligned, exactly its own size), so 5 consecutive vec4s are 20
- * CONTIGUOUS elements and lane `v` sits at `SLOT_VAR_WEIGHTS + v` directly —
- * matching the WGSL side's `varWeights[v >> 2u][v & 3u]` (vec4 index `v / 4`,
- * component `v % 4`, which is exactly linear index `v` again once the array
- * is flattened).
- */
-const SLOT_VAR_WEIGHTS = 24;
-/** `varTypes: array<vec4u, 5>` — same contiguous-lane reasoning as {@link SLOT_VAR_WEIGHTS}. */
-const SLOT_VAR_TYPES = 44;
-const SLOT_VAR_COUNT = 64;
+// Elements 24-64 are the LEGACY per-type lanes (varWeights/varTypes/
+// varCount): frozen in place, written zero since the sparse lanes
+// ({@link SLOT_LANE_BLOCK}) replaced them, never read by the kernel.
 const SLOT_HAS_POST = 65;
 const SLOT_CUM_WEIGHT = 66;
 /** The flam3 color pair, resolved per BASE map and replicated across its
@@ -1580,13 +1592,8 @@ const SLOT_COLOR_INDEX = 67;
 const SLOT_COLOR_SPEED = 68;
 // Elements 69-71 are Slot's trailing pad, left at the ArrayBuffer's zero
 // default.
-/**
- * `foldRadii: array<vec4f, 3>` — 12 lanes, indexed by variation
- * type MINUS 12, i.e. [boxfold, spherefold, mandelbox]. The same contiguous
- * reasoning as {@link SLOT_VAR_WEIGHTS}: three consecutive vec4s are 12
- * contiguous elements, so fold `i` sits at `SLOT_FOLD_RADII + i * 4`.
- */
-const SLOT_FOLD_RADII = 72;
+// Elements 72-83 are the LEGACY type-indexed foldRadii lane — frozen, zero,
+// unread (its values now ride each fold lane's pool slice).
 /**
  * Shape-emitter (condensation) block — `writeSlotEmitter`, byte-layout
  * doc's Slot entry. `emitterFlag`/`emitterPartCount`/`emitterTotalWeight`
@@ -1613,21 +1620,26 @@ const EP_POSE_OFFSET_SCALE = 8;
 const EP_ROT0 = 12;
 const EP_ROT1 = 16;
 const EP_ROT2 = 20;
+// Elements 280-307 are the LEGACY varParams lane and the appended
+// varWeightsExtra/varTypesExtra arrays — frozen, zero, unread.
 /**
- * `varParams: array<vec4f, 3>` — the parametric julia family and curl's
- * AUTHORED parameters, 12 contiguous elements after the emitter block
- * (byte 1120, the first offset the julia family moved), indexed by
- * variation type MINUS 17, i.e. [julian, juliascope, curl]: (power, dist)
- * for the two julia types, (c1, c2) for curl. The same contiguous-lane
- * reasoning as {@link SLOT_VAR_WEIGHTS}: type `17 + i`'s lane sits at
- * `SLOT_VAR_PARAMS + i * 4`. NOT squared — that is the sphere pair's form,
- * and the julia family's closures consume the lengths themselves.
+ * The sparse lane block appended at byte 1232 (element 308), the first
+ * offset past the complete legacy Slot. Element offsets WITHIN the block
+ * are shared with the 4D Slot4 (whose block starts at its own 1296) through
+ * {@link writeSlotLanes}: `laneCount` + 3 pad words, then
+ * {@link MAX_SLOT_LANES} weights, {@link MAX_SLOT_LANES} type codes, and the
+ * {@link MAX_SLOT_PARAM_FLOATS}-float parameter pool — each array of vec4s
+ * flattened contiguously, the same lane arithmetic every vec4 array here
+ * uses (`a[i >> 2][i & 3]` is element `i`).
  */
-const SLOT_VAR_PARAMS = 280;
-/** Appended lanes for variation-list entries 20..24. The entire 1168-byte
- * pre-widening Slot remains a byte-identical prefix. */
-const SLOT_VAR_WEIGHTS_EXTRA = 292;
-const SLOT_VAR_TYPES_EXTRA = 300;
+const SLOT_LANE_BLOCK = 308;
+const LANE_COUNT = 0;
+const LANE_WEIGHTS = 4;
+const LANE_TYPES = LANE_WEIGHTS + MAX_SLOT_LANES; // 20.
+const LANE_PARAM_POOL = LANE_TYPES + MAX_SLOT_LANES; // 36.
+/** A lane code is `type | (paramOffset << 16)`: the kernel's case index in
+ * the low half, the lane's first pool float in the high half. */
+const LANE_PARAM_OFFSET_SHIFT = 16;
 
 const F32_PER_CHAIN = CHAIN_STRIDE_BYTES / 4; // 8.
 const CHAIN_POS = 0; // pos.xyzw: x, y, z, colorCoord.
@@ -1769,115 +1781,184 @@ function writeSlotPost(
 }
 
 /**
- * `composeVariations`' filter (drop non-finite or zero weight) restated over
- * a transform's raw `Variation[]`, since the kernel wants (type, weight)
- * lanes rather than `composeVariations`' compiled closure. Order is
- * preserved — matching `composeVariations`' left-to-right RNG-consumption
- * order in the kernel's `applySlot` loop — and dropped entries are
- * compacted out rather than left as gaps.
+ * The parameter floats one variation entry carries into its lane's slice of
+ * the slot's {@link MAX_SLOT_PARAM_FLOATS}-float pool, in the order the
+ * kernel's `applyVariation` case reads them (`slotParam(slotIdx, po + k)`).
+ * THE ONE DEFINITION of a variation's GPU parameter tuple: the packer writes
+ * exactly these, the capacity check counts exactly these, and the 4D packer
+ * imports both rather than restating them. Every value goes through the
+ * resolver `composeVariations` itself uses, so an absent field is the CPU
+ * oracle's classic value by construction.
  *
- * Throws `RangeError` if more than {@link MAX_SLOT_VARIATIONS} survive the
- * filter. Defensive: the lane count IS `VariationType`'s member count, and a
- * transform carries at most one entry per type (see `types.ts`'s `Variation`
- * for the convention and its enforcers — of which `morph.ts`'s type-keyed
- * union and `persist.ts`'s decode cap are the two that matter here),
- * so every legal transform already fits; this only fires if that union ever
- * grows without a matching bump to the Slot layout.
- *
- * Exported for `flame-gpu-4d.ts`: a variation list is
- * dimension-free data (`Variation[]` is shared by `Transform` and
- * `Transform4`), so the 4D packer reuses this filter/index mapping verbatim
- * rather than restating it.
+ * - fold family: (minRadius², fixedRadius², boxLimit) — SQUARED for the
+ *   sphere pair, the form `foldVariationFn` computes once;
+ * - julian/juliascope: (power, dist); curl: (c1, c2) — not squared;
+ * - bipolar: (shift); pdj: (a, b, c, d);
+ * - every other type: none (rings' coefficient is the slot's own affine
+ *   x-translation, read off the affine rows, never a parameter).
  */
-export function packVariations(variations: Transform["variations"]): {
-  types: number[];
-  weights: number[];
-} {
-  const active = (variations ?? []).filter(
+export function variationLaneParams(v: Variation): number[] {
+  if (isFoldVariationType(v.type)) {
+    const r = resolveFoldRadii(v);
+    return [
+      r.minRadius * r.minRadius,
+      r.fixedRadius * r.fixedRadius,
+      r.boxLimit,
+    ];
+  }
+  if (v.type === "curl") {
+    const c = resolveCurlParams(v);
+    return [c.c1, c.c2];
+  }
+  if (isParametricVariationType(v.type)) {
+    const p = resolveJuliaParams(v.type, v);
+    return [p.power, p.dist];
+  }
+  if (v.type === "bipolar") return [resolveBipolarShift(v)];
+  if (v.type === "pdj") {
+    const p = resolvePdjParams(v);
+    return [p.a, p.b, p.c, p.d];
+  }
+  return [];
+}
+
+/** `composeVariations`' filter (drop non-finite or zero weight), order
+ * preserved — the kernel's lane loop consumes the RNG left to right exactly
+ * as the CPU blend does, and dropped entries are compacted out. */
+function activeVariations(variations: Transform["variations"]): Variation[] {
+  return (variations ?? []).filter(
     (v) => Number.isFinite(v.weight) && v.weight !== 0,
   );
-  if (active.length > MAX_SLOT_VARIATIONS) {
-    throw new RangeError(
-      `packGpuSystem: transform has ${active.length} active variations, but a Slot carries at most MAX_SLOT_VARIATIONS (${MAX_SLOT_VARIATIONS})`,
-    );
-  }
-  return {
-    types: active.map((v) => KERNEL_VARIATION_INDEX[v.type]),
-    weights: active.map((v) => v.weight),
-  };
+}
+
+/** What one transform's variation list asks of a slot: its active lane
+ * count and the parameter floats those lanes carry. */
+export interface SlotLaneDemand {
+  lanes: number;
+  paramFloats: number;
+}
+
+/** {@link SlotLaneDemand} for one variation list — the counts
+ * {@link packVariations} would pack, without packing. */
+export function slotLaneDemand(
+  variations: Transform["variations"],
+): SlotLaneDemand {
+  const active = activeVariations(variations);
+  let paramFloats = 0;
+  for (const v of active) paramFloats += variationLaneParams(v).length;
+  return { lanes: active.length, paramFloats };
+}
+
+/** Whether a demand fits one slot's sparse lanes and parameter pool. */
+export function slotLaneDemandFits(d: SlotLaneDemand): boolean {
+  return d.lanes <= MAX_SLOT_LANES && d.paramFloats <= MAX_SLOT_PARAM_FLOATS;
 }
 
 /**
- * Write a slot's variation lanes ({@link SLOT_VAR_WEIGHTS} / {@link
- * SLOT_VAR_TYPES}, {@link SLOT_VAR_COUNT}) from a transform's raw variation
- * list — see {@link packVariations}. An empty/absent list leaves every lane
- * and `varCount` at the `ArrayBuffer`'s zero default, which the kernel's
- * `applySlot` reads as "skip the blend, keep the affine result" (guarded by
- * `s.varCount > 0u`).
+ * A system whose GPU slots cannot hold one of its variation lists — the
+ * first offending list's index in the caller's order and its demand. The
+ * flame worker checks this BEFORE choosing a backend and routes that
+ * document (and only that document — no session ratchet) to the CPU
+ * accumulator, disclosing why; the packer's own throw is the backstop.
  */
-function writeSlotVariations(
+export interface SlotCapacityOverflow extends SlotLaneDemand {
+  index: number;
+}
+
+/** The first list in `lists` that does not fit a slot, or `null` when all
+ * do. Dimension-free (`Variation[]` is shared by `Transform` and
+ * `Transform4`), so both flame kernels' callers use this one check. */
+export function findSlotCapacityOverflow(
+  lists: readonly Transform["variations"][],
+): SlotCapacityOverflow | null {
+  for (let index = 0; index < lists.length; index++) {
+    const demand = slotLaneDemand(lists[index]);
+    if (!slotLaneDemandFits(demand)) return { index, ...demand };
+  }
+  return null;
+}
+
+/** Thrown by {@link packVariations} for a list past the slot's capacity —
+ * a `RangeError`, so callers that predate the sparse lanes still classify it
+ * as an input-range failure. */
+export class FlameGpuSlotCapacityError extends RangeError {
+  constructor(readonly demand: SlotLaneDemand) {
+    super(
+      `packGpuSystem: transform needs ${demand.lanes} variation lanes and ` +
+        `${demand.paramFloats} parameter floats, but a Slot carries at most ` +
+        `MAX_SLOT_LANES (${MAX_SLOT_LANES}) and MAX_SLOT_PARAM_FLOATS ` +
+        `(${MAX_SLOT_PARAM_FLOATS})`,
+    );
+    this.name = "FlameGpuSlotCapacityError";
+  }
+}
+
+/** One slot's packed sparse lanes: per lane its `(type | paramOffset << 16)`
+ * code and weight, plus the flat parameter pool the offsets address. */
+export interface PackedSlotLanes {
+  codes: number[];
+  weights: number[];
+  pool: number[];
+}
+
+/**
+ * Pack a transform's raw variation list into sparse lanes — the active
+ * entries ({@link activeVariations}) in order, each lane's parameters
+ * ({@link variationLaneParams}) appended to the pool at the lane's own
+ * offset. Per LANE, not per type: a list that repeats a type with different
+ * parameters packs both tuples, exactly as `composeVariations` resolves
+ * each entry on its own.
+ *
+ * Throws {@link FlameGpuSlotCapacityError} past {@link MAX_SLOT_LANES} lanes
+ * or {@link MAX_SLOT_PARAM_FLOATS} pool floats. Callers gate on
+ * {@link findSlotCapacityOverflow} first; the throw is the backstop.
+ *
+ * Exported for `flame-gpu-4d.ts`, which writes the same packing at Slot4's
+ * own offsets.
+ */
+export function packVariations(
+  variations: Transform["variations"],
+): PackedSlotLanes {
+  const codes: number[] = [];
+  const weights: number[] = [];
+  const pool: number[] = [];
+  for (const v of activeVariations(variations)) {
+    codes.push(
+      KERNEL_VARIATION_INDEX[v.type] | (pool.length << LANE_PARAM_OFFSET_SHIFT),
+    );
+    weights.push(v.weight);
+    pool.push(...variationLaneParams(v));
+  }
+  const demand = { lanes: codes.length, paramFloats: pool.length };
+  if (!slotLaneDemandFits(demand)) throw new FlameGpuSlotCapacityError(demand);
+  return { codes, weights, pool };
+}
+
+/**
+ * Write packed sparse lanes at a slot's lane block — shared by both
+ * kernels' packers, which differ only in where the block starts
+ * (`laneBase` = the element index of `laneCount`). Layout from `laneBase`:
+ * `laneCount` (+3 pad), `laneWeights` ({@link MAX_SLOT_LANES} f32),
+ * `laneTypes` ({@link MAX_SLOT_LANES} u32 codes), `paramPool`
+ * ({@link MAX_SLOT_PARAM_FLOATS} f32). An empty list leaves everything at
+ * the `ArrayBuffer`'s zero default — `laneCount` 0, the kernel's "keep the
+ * affine result" case.
+ */
+export function writeSlotLanes(
   f32: Float32Array,
   u32: Uint32Array,
-  base: number,
+  laneBase: number,
   variations: Transform["variations"],
 ): void {
-  const { types, weights } = packVariations(variations);
-  for (const v of variations ?? []) {
-    // The fold family's authored lengths, in the SQUARED form
-    // `foldVariationFn`'s closure computes once — one lane per fold TYPE,
-    // which is exact because a transform carries at most one entry per
-    // type. Written straight from the raw list rather than from the
-    // filtered lanes above: a zero-weight entry is dropped from the blend
-    // either way, and keying on type means the two loops need not agree
-    // about index.
-    if (isFoldVariationType(v.type)) {
-      const r = resolveFoldRadii(v);
-      const lane =
-        base + SLOT_FOLD_RADII + (KERNEL_VARIATION_INDEX[v.type] - 12) * 4;
-      f32[lane] = r.minRadius * r.minRadius;
-      f32[lane + 1] = r.fixedRadius * r.fixedRadius;
-      f32[lane + 2] = r.boxLimit;
-      continue;
-    }
-    // The parametric julia family and curl's authored parameters, the
-    // identical raw-list walk one feature over — keyed by TYPE, NOT
-    // squared, and only the two lanes the type actually reads are written.
-    if (isParametricVariationType(v.type)) {
-      const lane =
-        base + SLOT_VAR_PARAMS + (KERNEL_VARIATION_INDEX[v.type] - 17) * 4;
-      if (v.type === "curl") {
-        const c = resolveCurlParams(v);
-        f32[lane] = c.c1;
-        f32[lane + 1] = c.c2;
-      } else {
-        const p = resolveJuliaParams(v.type, v);
-        f32[lane] = p.power;
-        f32[lane + 1] = p.dist;
-      }
-      continue;
-    }
-    if (v.type === "bipolar") {
-      f32[base + SLOT_VAR_PARAMS + 2] = resolveBipolarShift(v);
-      continue;
-    }
-    if (v.type === "pdj") {
-      const p = resolvePdjParams(v);
-      f32[base + SLOT_VAR_PARAMS + 3] = p.a;
-      f32[base + SLOT_VAR_PARAMS + 6] = p.b;
-      f32[base + SLOT_VAR_PARAMS + 7] = p.c;
-      f32[base + SLOT_VAR_PARAMS + 10] = p.d;
-    }
+  const { codes, weights, pool } = packVariations(variations);
+  u32[laneBase + LANE_COUNT] = codes.length;
+  for (let i = 0; i < codes.length; i++) {
+    f32[laneBase + LANE_WEIGHTS + i] = weights[i];
+    u32[laneBase + LANE_TYPES + i] = codes[i];
   }
-  for (let v = 0; v < types.length; v++) {
-    if (v < 20) {
-      f32[base + SLOT_VAR_WEIGHTS + v] = weights[v];
-      u32[base + SLOT_VAR_TYPES + v] = types[v];
-    } else {
-      f32[base + SLOT_VAR_WEIGHTS_EXTRA + v - 20] = weights[v];
-      u32[base + SLOT_VAR_TYPES_EXTRA + v - 20] = types[v];
-    }
+  for (let i = 0; i < pool.length; i++) {
+    f32[laneBase + LANE_PARAM_POOL + i] = pool[i];
   }
-  u32[base + SLOT_VAR_COUNT] = types.length;
 }
 
 // ------------------------------------------------------- shape emitters
@@ -2522,7 +2603,7 @@ export interface PackedGpuSystem {
  * 256-entry colors buffer — the flat-buffer restatement of `chaos-game.ts`'s
  * `prepareChaosGame` expansion and `flame.ts`'s `accumulateFlame` weight/
  * color handling (the spike's packing, ported to this module's
- * {@link MAX_SLOT_VARIATIONS}-variation-lane, 64-bit-histogram Slot layout —
+ * sparse-variation-lane, 64-bit-histogram Slot layout —
  * see the module doc for what changed and why).
  *
  * Throws `RangeError` if `transforms.length` exceeds `MAX_TRANSFORMS` — same
@@ -2692,7 +2773,12 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
             ? composeLinearAffine(rot, userPost)
             : { m: rot, t: [0, 0, 0] as const };
       writeSlotPost(slotF32, slotU32, base, stage);
-      writeSlotVariations(slotF32, slotU32, base, transforms[i].variations);
+      writeSlotLanes(
+        slotF32,
+        slotU32,
+        base + SLOT_LANE_BLOCK,
+        transforms[i].variations,
+      );
       slotF32[base + SLOT_CUM_WEIGHT] = cumWeights[s];
       slotF32[base + SLOT_COLOR_INDEX] = colorIndices[i];
       slotF32[base + SLOT_COLOR_SPEED] = colorSpeeds[i];
@@ -2719,7 +2805,12 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
     const finalBase = transformCount * F32_PER_SLOT;
     const finalAffine = composeAffine(finalTransform);
     writeSlotRows(slotF32, finalBase, finalAffine.m, finalAffine.t);
-    writeSlotVariations(slotF32, slotU32, finalBase, finalTransform.variations);
+    writeSlotLanes(
+      slotF32,
+      slotU32,
+      finalBase + SLOT_LANE_BLOCK,
+      finalTransform.variations,
+    );
     writeSlotPost(slotF32, slotU32, finalBase, finalTransform.post ?? null);
   }
 

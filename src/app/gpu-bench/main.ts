@@ -1105,6 +1105,85 @@ function exactFlam3Batch4(): Transform[] {
   ];
 }
 
+/** The sparse-lane wire's round-trip fixture: every parameterized lane
+ * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
+ * with two different (power, dist) tuples around a parameterless lane —
+ * the case the old type-indexed wire held one tuple for — map 1 packs
+ * pdj/curl/bipolar into one seven-float pool, and map 2 pairs an authored
+ * mandelbox with an authored juliascope. A linear term in each keeps the
+ * cloud bounded (400k-point probe: x [-0.45, 0.73], y [-0.95, 0.39],
+ * z [-0.15, 0.58] at the 1%-99% percentiles). */
+function variationPool(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.32, 0.14, 0.12],
+      rotation: [0.1, -0.12, 0.18],
+      scale: [0.4, 0.36, 0.38],
+      weight: 1.2,
+      variations: [
+        { type: "julian", weight: 0.22, julianPower: 3, julianDist: 1.5 },
+        { type: "linear", weight: 0.5 },
+        { type: "julian", weight: 0.2, julianPower: -4, julianDist: 0.6 },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.3, 0.26, -0.12],
+      rotation: [-0.16, 0.1, -0.14],
+      scale: [0.36, 0.38, 0.34],
+      weight: 1,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        {
+          type: "pdj",
+          weight: 0.16,
+          pdjA: 1.3,
+          pdjB: -0.7,
+          pdjC: 2.1,
+          pdjD: -1.6,
+        },
+        { type: "curl", weight: 0.18, curlC1: 0.4, curlC2: -0.3 },
+        { type: "bipolar", weight: 0.12, bipolarShift: 0.37 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.24, -0.3, 0.18],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.34, 0.36, 0.35],
+      weight: 1.4,
+      variations: [
+        { type: "linear", weight: 0.55 },
+        {
+          type: "mandelbox",
+          weight: 0.2,
+          minRadius: 0.3,
+          fixedRadius: 1.2,
+          boxLimit: 0.8,
+        },
+        {
+          type: "juliascope",
+          weight: 0.18,
+          juliascopePower: 5,
+          juliascopeDist: 0.8,
+        },
+      ],
+    },
+  ];
+}
+
+/** {@link variationPool} one dimension up, each map with its own w block,
+ * so Slot4's lane block runs over genuinely w-mixing orbits. */
+function variationPool4(): Transform[] {
+  const [t0, t1, t2] = variationPool();
+  return [
+    { ...t0, w: { position: 0.16, scale: 0.7, rotation: { xw: 0.3 } } },
+    { ...t1, w: { position: -0.2, scale: 0.62, rotation: { yw: -0.26 } } },
+    { ...t2, w: { position: 0.1, scale: 0.6, rotation: { zw: 0.28 } } },
+  ];
+}
+
 /**
  * The "fold zoo" — three contractive maps, each pairing one of the
  * Mandelbox fold family (`boxfold`/`spherefold`/`mandelbox`) with a small
@@ -1588,6 +1667,22 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "variation-pool",
+    transforms: variationPool(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [1.35, 0.42, 1.62],
+    lookAt: [0.14, -0.28, 0.22],
+    // Compact like exact-flam3-batch, so density TV is the direct ruler and
+    // that leg's 0.02 redistribution bar applies.
+    densityTvThreshold: 0.02,
+    // Uniquely pins the sparse lanes' per-LANE parameter pool: a repeated
+    // type with two tuples, nonzero pool offsets, and a seven-float slice
+    // run across one slot.
+  },
+  {
+    kind: "3d",
     name: "fold-zoo",
     transforms: foldZoo(),
     finalTransform: null,
@@ -2038,6 +2133,23 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's five cases over genuinely w-mixing orbits, including
     // Slot4's appended lanes and rings' live trans.x coefficient.
+  },
+  {
+    kind: "4d",
+    name: "variation-pool-4d",
+    system: variationPool4,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: false,
+    sliceCenter: 0,
+    sliceWidth: 0.45,
+    sliceRelativeColor: false,
+    densityTvThreshold: 0.02,
+    // The 3D pool leg one dimension up: Slot4's lane block, written by the
+    // same shared packer, read by the 4D kernel's own cases.
   },
   {
     kind: "4d",

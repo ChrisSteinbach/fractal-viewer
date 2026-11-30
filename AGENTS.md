@@ -260,8 +260,8 @@ Each is stated in full, with its evidence, in the module entry named.
   a `src/fractal/` estimator term for term and are pinned to it:
   `npm run bench:gpu` for flame, `npm run bench:surface` for Surface.
   Re-verify Surface kernel changes on `--display=:0`, not SwiftShader alone.
-- **FROZEN WIRES ARE APPEND-ONLY.** Flame slots (`SLOT_STRIDE_BYTES` 1232,
-  `SLOT4_STRIDE_BYTES` 1296) and the Surface params wire never move an
+- **FROZEN WIRES ARE APPEND-ONLY.** Flame slots (`SLOT_STRIDE_BYTES` 1504,
+  `SLOT4_STRIDE_BYTES` 1568) and the Surface params wire never move an
   existing offset. Appending to the params wire blind once corrupted
   `lens4Fold` at 560. Read the offset map in
   `docs/modules/fractal-surface-gpu.md` first.
