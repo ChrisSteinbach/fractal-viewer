@@ -153,7 +153,7 @@ export const WEIGHT_FIXED_POINT_SCALE = 256;
 
 /** Sparse active-variation lanes per slot. The lanes carry only the
  * entries a transform actually blends, so the bound is a corpus measurement,
- * not the type vocabulary: over 354,443 xforms/finalxforms in 34,555
+ * not the type vocabulary: over 354,443 xforms/finalxforms in 34,548
  * Electric Sheep genomes (generations 242/243/244/247, measured
  * 2026-11-30), active variations per xform were 1 for 57%, at most 5 for
  * all but two (p99 = p99.99 = 5), and 7 at the maximum. 16 holds a morph

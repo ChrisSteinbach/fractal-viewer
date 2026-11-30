@@ -916,6 +916,38 @@ winner. The five families therefore ship as one measured batch; rerun the
 sheet to regenerate its gitignored manifest rather than committing corpus
 output.
 
+### flam3-corpus-census
+
+What Electric Sheep genomes ask of the flame renderer
+(`scripts/flam3-corpus-census.harness.ts`; corpus `FLAM3_CENSUS_CORPUS`,
+default `~/src/electric_sheep_genomes`, a clone of
+`github.com/earthbound19/electric_sheep_genomes`; the sheet skips and says
+so when it is missing). It holds the one table of flam3 3.1.1's 99
+variations with their declared parameter attribute names. Leg 0 checks that
+table against every xform attribute in the corpus and fails on an
+unclassified one. Leg 1 measures per-xform slot demand (active variations,
+declared parameter floats) against the imported `MAX_SLOT_LANES` /
+`MAX_SLOT_PARAM_FLOATS` and fails when the maximum xform, or a morph between
+two p99.99 xforms, no longer fits. Leg 2 reports the clean fraction against
+`VARIATION_TYPES`, the greedy unlock order, raw usage and dominance. Run it
+after each flam3 variation batch.
+
+MEASURED (2026-11-30, earthbound19 tip `d14d97d8`, generations
+242/243/244/247): 34,548 genomes (34,533 with variations), 354,443
+xforms/finalxforms. Slot demand per xform: lanes p50 1, p99 = p99.99 = 5,
+max 7; pool floats p50 0, p99 6, p99.9 12, p99.99 14, max 20. No xform
+exceeds the 16-lane / 32-float slot. Coverage: 20/99 flam3 variations
+implemented, 4,327 genomes (12.5%) clean; greedy unlock 15.0% (fisheye),
+17.6 (waves), 20.6 (gaussian_blur), 25.5 (rectangles), 29.7 (blur), 32.8
+(cylinder), then hyperbolic, rings2, eyefish, radial_blur, perspective and
+exponential reach 50.4% at twelve. Leg 0 settled two table questions. First,
+flam3 3.1.1 writes oscilloscope's parameters as `oscilloscope_*` (its
+internal field names are `oscope_*`). Second, `secant` (40 genomes),
+`move`/`move_x`/`move_y` (42) and `split_shift` (120) occur only in genomes
+with no flam3 version stamp and are not flam3 3.1.1 vocabulary. flam3
+renders those genomes without them, so the sheet counts them separately and
+excludes them from demand and coverage.
+
 ### flame-estimate-progress
 
 The banded adaptive density-estimate pass's executable record: a seeded thin
