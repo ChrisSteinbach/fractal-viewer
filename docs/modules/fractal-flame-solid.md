@@ -53,12 +53,14 @@ they say more.
   packers and the capacity check use), so a repeated type carries each
   entry's own tuple. `SLOT_STRIDE_BYTES` 1232 -> 1504.
   SIZING, measured over the local Electric Sheep archive (generations
-  242/243/244/247: 34,555 genomes, 354,443 xforms/finalxforms, flam3's
+  242/243/244/247: 34,548 genomes, 354,443 xforms/finalxforms, flam3's
   declared parameter counts): active variations per xform 1 for 57%, p99 =
   p99.99 = 5, maximum 7 (one xform); parameter floats 0 for 72%, p99 = 6,
-  p99.99 = 14, maximum 20. 16 lanes and 32 floats hold a morph between two
-  worst-case transforms (`morph.ts` folds a type union: 7 + 7 lanes,
-  14 + 14 floats).
+  p99.99 = 14, maximum 20. 16 lanes hold a morph between the two widest
+  transforms (`morph.ts` folds a type union: 7 + 7), and 32 floats a morph
+  between two p99.99 transforms (14 + 14) or the single maximum. The
+  `flam3-corpus-census` harness sheet re-measures these and fails when a
+  batch's declared parameters or a corpus refresh breaks them.
   OVERFLOW DECISION: CPU route with disclosure, never a silent drop and
   never a session ratchet. The flame worker runs `findSlotCapacityOverflow`
   over the base maps and final lens at every `start`; a list past either

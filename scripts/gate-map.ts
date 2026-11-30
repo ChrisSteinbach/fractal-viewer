@@ -817,6 +817,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "finite-transport-f5-replay",
       "floor-examples",
       "sphairahedron",
+      "flam3-corpus-census",
       "flame-balloon",
       "flame-density-estimate",
       "flame-differential",
