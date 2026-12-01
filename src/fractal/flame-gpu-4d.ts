@@ -1274,6 +1274,55 @@ fn applyVariation(
       let r = sqrt(1.0 / (s * s + FLAM3_EPS));
       return vec4f(p.x * r, p.y * r, p.z, p.w);
     }
+    case 43u: { // cosine — flam3 var20.
+      let a = p.x * PI;
+      return vec4f(cos(a) * cosh(p.y), -sin(a) * sinh(p.y), p.z, p.w);
+    }
+    case 44u: { // popcorn — flam3 var17 on the slot's own pre-affine translation:
+      // c20 = trans.x, c21 = trans.y.
+      let c20 = slots[slotIdx].trans.x;
+      let c21 = slots[slotIdx].trans.y;
+      return vec4f(p.x + c20 * sin(tan(3.0 * p.y)), p.y + c21 * sin(tan(3.0 * p.x)), p.z, p.w);
+    }
+    case 45u: { // parabola — flam3 var53; pool (height, width). TWO draws,
+      // height's first.
+      let h = slotParam(slotIdx, po);
+      let wd = slotParam(slotIdx, po + 1u);
+      let r = length(p.xy);
+      let sr = sin(r);
+      let ox = h * sr * sr * rand01(rng);
+      let oy = wd * cos(r) * rand01(rng);
+      return vec4f(ox, oy, p.z, p.w);
+    }
+    case 46u: { // waves2 — flam3 var81; pool (scalex, scaley, freqx, freqy).
+      let sx = slotParam(slotIdx, po);
+      let sy = slotParam(slotIdx, po + 1u);
+      let fx = slotParam(slotIdx, po + 2u);
+      let fy = slotParam(slotIdx, po + 3u);
+      return vec4f(p.x + sx * sin(p.y * fx), p.y + sy * sin(p.x * fy), p.z, p.w);
+    }
+    case 47u: { // disc2 — flam3 var49; pool (timespi, sinadd, cosadd), the
+      // resolver's precalc. a = atan2(x, y), flam3's swapped precalc_atan;
+      // C's atan2(0, 0) = 0 is spelled out (WGSL leaves it undefined).
+      let timespi = slotParam(slotIdx, po);
+      let sinadd = slotParam(slotIdx, po + 1u);
+      let cosadd = slotParam(slotIdx, po + 2u);
+      let t = timespi * (p.x + p.y);
+      let r = select(atan2(p.x, p.y), 0.0, p.x == 0.0 && p.y == 0.0) / PI;
+      return vec4f((sin(t) + cosadd) * r, (cos(t) + sinadd) * r, p.z, p.w);
+    }
+    case 48u: { // secant2 — flam3 var46; the lane weight sits INSIDE the
+      // cosine, and the loop multiplies the returned (x, 1/cos ± 1) back.
+      let cr = cos(laneWeight * length(p.xy));
+      let icr = 1.0 / cr;
+      return vec4f(p.x, select(icr - 1.0, icr + 1.0, cr < 0.0), p.z, p.w);
+    }
+    case 49u: { // arch — flam3 var41; ONE draw scaled by the lane weight,
+      // which the loop multiplies back onto (sin a, sin²a / cos a).
+      let a = rand01(rng) * laneWeight * PI;
+      let s = sin(a);
+      return vec4f(s, s * s / cos(a), p.z, p.w);
+    }
     default: {
       return p;
     }

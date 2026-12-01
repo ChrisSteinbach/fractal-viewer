@@ -121,8 +121,14 @@ export interface MutationOptions {
  * cross) widened the wildcard pool and assigned super_shape's six
  * present-only fields to `nonlinearVariations`. Version 6 nodes refuse
  * rather than re-derive.
+ *
+ * Version 8's cause: flam3 batch 5 (cosine, popcorn, parabola, waves2,
+ * disc2, secant2, arch) widened the wildcard pool (parabola excluded — its
+ * default is the zero map) and assigned parabola's, waves2's and disc2's
+ * present-only fields to `nonlinearVariations`. Version 7 nodes refuse
+ * rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 7 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 8 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -427,9 +433,14 @@ const WILDCARD_SPREAD = 2.5;
  * only reaches into `random-system.ts` through its public exports. */
 const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
   // PDJ's flam3 default is four zero coefficients, hence a constant map,
-  // and perspective's default distance 0 is too. Wildcard swaps do not
-  // invent parameters, so neither is an honest target.
-  (type) => type !== "linear" && type !== "pdj" && type !== "perspective",
+  // and perspective's default distance 0 and parabola's zero amplitudes
+  // are too. Wildcard swaps do not invent parameters, so none is an honest
+  // target.
+  (type) =>
+    type !== "linear" &&
+    type !== "pdj" &&
+    type !== "perspective" &&
+    type !== "parabola",
 );
 
 /**
@@ -620,6 +631,15 @@ const PERSPECTIVE_DIST_CLAMP = 4;
 const SUPER_SHAPE_M_CLAMP = 12;
 const SUPER_SHAPE_EXPONENT_CLAMP = 40;
 const SUPER_SHAPE_HOLES_CLAMP = 4;
+/** flam3 batch 5, each its editor span, from the Electric Sheep corpus:
+ * parabola amplitudes and waves2 scales up to ~1.5, waves2 frequencies to
+ * 22.5, disc2 rot to ~4.2; disc2 twist spans past ±2π so both of flam3's
+ * precalc branches stay reachable. */
+const PARABOLA_AMPLITUDE_CLAMP = 2;
+const WAVES2_SCALE_CLAMP = 2;
+const WAVES2_FREQ_CLAMP = 25;
+const DISC2_ROT_CLAMP = 5;
+const DISC2_TWIST_CLAMP = 7;
 function jitterExactFlam3Coefficient(
   rng: Rng,
   value: number,
@@ -696,7 +716,10 @@ function jitterVariationEntry(
     v.type === "rings2" ||
     v.type === "radial_blur" ||
     v.type === "perspective" ||
-    v.type === "super_shape"
+    v.type === "super_shape" ||
+    v.type === "parabola" ||
+    v.type === "waves2" ||
+    v.type === "disc2"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -890,6 +913,70 @@ function jitterParametricVariationEntry(
       v.superShapeHoles,
       spread,
       SUPER_SHAPE_HOLES_CLAMP,
+    );
+  }
+  if (v.parabolaHeight !== undefined) {
+    result.parabolaHeight = jitterExactFlam3Coefficient(
+      rng,
+      v.parabolaHeight,
+      spread,
+      PARABOLA_AMPLITUDE_CLAMP,
+    );
+  }
+  if (v.parabolaWidth !== undefined) {
+    result.parabolaWidth = jitterExactFlam3Coefficient(
+      rng,
+      v.parabolaWidth,
+      spread,
+      PARABOLA_AMPLITUDE_CLAMP,
+    );
+  }
+  if (v.waves2ScaleX !== undefined) {
+    result.waves2ScaleX = jitterExactFlam3Coefficient(
+      rng,
+      v.waves2ScaleX,
+      spread,
+      WAVES2_SCALE_CLAMP,
+    );
+  }
+  if (v.waves2ScaleY !== undefined) {
+    result.waves2ScaleY = jitterExactFlam3Coefficient(
+      rng,
+      v.waves2ScaleY,
+      spread,
+      WAVES2_SCALE_CLAMP,
+    );
+  }
+  if (v.waves2FreqX !== undefined) {
+    result.waves2FreqX = jitterExactFlam3Coefficient(
+      rng,
+      v.waves2FreqX,
+      spread,
+      WAVES2_FREQ_CLAMP,
+    );
+  }
+  if (v.waves2FreqY !== undefined) {
+    result.waves2FreqY = jitterExactFlam3Coefficient(
+      rng,
+      v.waves2FreqY,
+      spread,
+      WAVES2_FREQ_CLAMP,
+    );
+  }
+  if (v.disc2Rot !== undefined) {
+    result.disc2Rot = jitterExactFlam3Coefficient(
+      rng,
+      v.disc2Rot,
+      spread,
+      DISC2_ROT_CLAMP,
+    );
+  }
+  if (v.disc2Twist !== undefined) {
+    result.disc2Twist = jitterExactFlam3Coefficient(
+      rng,
+      v.disc2Twist,
+      spread,
+      DISC2_TWIST_CLAMP,
     );
   }
   if (v.julianDist !== undefined) {

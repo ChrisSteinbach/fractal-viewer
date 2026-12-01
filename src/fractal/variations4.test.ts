@@ -465,3 +465,72 @@ describe("4D flam3 batch 3 parity", () => {
     expect(b[3]).toBe(0.8 * 0.9);
   });
 });
+
+describe("4D flam3 batch 5 parity", () => {
+  it("lifts every batch-5 warp exactly through xy with z and w carried", () => {
+    const cases: Variation[] = [
+      { type: "cosine", weight: 0.7 },
+      { type: "popcorn", weight: 0.6 },
+      {
+        type: "parabola",
+        weight: 1.1,
+        parabolaHeight: 1.2,
+        parabolaWidth: 0.7,
+      },
+      {
+        type: "waves2",
+        weight: 0.99,
+        waves2ScaleX: 0.066,
+        waves2ScaleY: 0.02,
+        waves2FreqX: -2,
+        waves2FreqY: 20,
+      },
+      { type: "disc2", weight: -0.4, disc2Rot: 0.9, disc2Twist: 7 },
+      { type: "secant2", weight: 2 },
+      { type: "arch", weight: 0.4 },
+    ];
+    for (const variation of cases) {
+      const blend3 = composeVariations([variation])!;
+      const blend4 = composeVariations4([variation])!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(variation.weight * w);
+      }
+    }
+  });
+
+  it("binds popcorn to the 4D pre-affine translation as the 3D twin does", () => {
+    const popcorn: Variation[] = [{ type: "popcorn", weight: 0.8 }];
+    const coupling3 = preAffineCoupling({
+      m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      t: [0.4, -0.25, 0.1],
+    });
+    const coupling4 = preAffineCoupling4({
+      m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      t: [0.4, -0.25, 0.1, -0.2],
+    });
+    const a = composeVariations(popcorn, coupling3)!(
+      0.3,
+      -0.2,
+      0.4,
+      Math.random,
+    );
+    const b = composeVariations4(popcorn, coupling4)!(
+      0.3,
+      -0.2,
+      0.4,
+      0.9,
+      Math.random,
+    );
+    expect([b[0], b[1], b[2]]).toEqual([a[0], a[1], a[2]]);
+    expect(b[3]).toBe(0.8 * 0.9);
+  });
+});

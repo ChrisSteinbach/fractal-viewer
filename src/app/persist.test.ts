@@ -1101,6 +1101,16 @@ describe("decodeScene transform variation fold radii", () => {
               superShapeN3: 0.7,
               superShapeHoles: 1,
             },
+            {
+              type: "waves2",
+              weight: 0.99,
+              waves2ScaleX: 0.066,
+              waves2ScaleY: 0.02,
+              waves2FreqX: -2,
+              waves2FreqY: 20,
+            },
+            { type: "parabola", weight: 0.3, parabolaHeight: 1.2 },
+            { type: "disc2", weight: 0.2, disc2Rot: 0.9, disc2Twist: 7 },
           ],
         },
       ],
@@ -1143,6 +1153,16 @@ describe("decodeScene transform variation fold radii", () => {
         superShapeN3: 0.7,
         superShapeHoles: 1,
       },
+      {
+        type: "waves2",
+        weight: 0.99,
+        waves2ScaleX: 0.066,
+        waves2ScaleY: 0.02,
+        waves2FreqX: -2,
+        waves2FreqY: 20,
+      },
+      { type: "parabola", weight: 0.3, parabolaHeight: 1.2 },
+      { type: "disc2", weight: 0.2, disc2Rot: 0.9, disc2Twist: 7 },
     ]);
   });
 

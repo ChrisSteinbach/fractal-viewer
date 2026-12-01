@@ -16,8 +16,9 @@ import { clamp } from "./vec";
  * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch, batch 1's
  * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
  * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
- * `exponential` and batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
- * `cross`) act in the
+ * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
+ * `cross` and batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
+ * `secant2`/`arch`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -498,7 +499,7 @@ export function isClassicRectanglesParams(p: RectanglesParams): boolean {
  * variations read off their own xform, in flam3's `c[col][row]` naming:
  * `tx = c00·x + c10·y + c20`, `ty = c01·x + c11·y + c21`. `rings` (var21)
  * reads `c20`; `waves` (var15) reads `c10`, `c11`, `c20` and `c21`; `fan`
- * (var22) reads `c20` and `c21`. Bound
+ * (var22) and `popcorn` (var17) read `c20` and `c21`. Bound
  * LIVE from the composed affine at compose time — never snapshotted into the
  * document — so an edited, morphed or mutated affine moves the warp with it,
  * exactly as it does in flam3. In this engine's row-major affine, `c10` is
@@ -514,7 +515,7 @@ export interface PreAffineCoupling {
 }
 
 /** The coupling of an absent/identity pre-affine — what the registry's
- * shared `rings`/`waves`/`fan` entries are bound to. */
+ * shared `rings`/`waves`/`fan`/`popcorn` entries are bound to. */
 export const NO_PRE_AFFINE_COUPLING: Readonly<PreAffineCoupling> = {
   c10: 0,
   c11: 0,
@@ -669,8 +670,95 @@ export function isClassicSuperShapeParams(p: SuperShapeParams): boolean {
   );
 }
 
+/* ---- flam3 batch 5 ------------------------------------------------ */
+
+/** parabola's resolved amplitudes (flam3's `parabola_height`/`_width`). */
+export interface ParabolaParams {
+  height: number;
+  width: number;
+}
+
+/** flam3 initializes both parabola amplitudes to 0 — the zero map. */
+export const CLASSIC_PARABOLA_PARAMS: Readonly<ParabolaParams> = {
+  height: 0,
+  width: 0,
+};
+
+/** Resolve parabola's two amplitudes (absent or non-finite ⇒ 0). */
+export function resolveParabolaParams(v: Variation): ParabolaParams {
+  const fin = (n: number | undefined) =>
+    Number.isFinite(n) ? (n as number) : 0;
+  return { height: fin(v.parabolaHeight), width: fin(v.parabolaWidth) };
+}
+
+/** waves2's resolved scales and frequencies. */
+export interface Waves2Params {
+  scaleX: number;
+  scaleY: number;
+  freqX: number;
+  freqY: number;
+}
+
+/** flam3 initializes all four waves2 parameters to 0 — the identity. */
+export const CLASSIC_WAVES2_PARAMS: Readonly<Waves2Params> = {
+  scaleX: 0,
+  scaleY: 0,
+  freqX: 0,
+  freqY: 0,
+};
+
+/** Resolve waves2's four parameters (absent or non-finite ⇒ 0). */
+export function resolveWaves2Params(v: Variation): Waves2Params {
+  const fin = (n: number | undefined) =>
+    Number.isFinite(n) ? (n as number) : 0;
+  return {
+    scaleX: fin(v.waves2ScaleX),
+    scaleY: fin(v.waves2ScaleY),
+    freqX: fin(v.waves2FreqX),
+    freqY: fin(v.waves2FreqY),
+  };
+}
+
+/** disc2's resolved rot/twist plus flam3's `disc2_precalc` terms. */
+export interface Disc2Params {
+  rot: number;
+  twist: number;
+  timespi: number;
+  sinadd: number;
+  cosadd: number;
+}
+
+/** flam3 initializes disc2's rot and twist to 0. */
+export const CLASSIC_DISC2_ROT = 0;
+export const CLASSIC_DISC2_TWIST = 0;
+
+/** Resolve disc2's two parameters and run flam3's `disc2_precalc` — the ONE
+ * place it is written: `timespi = rot·π`, `(sinadd, cosadd) = (sin, cos
+ * twist - 1)`, both scaled by `1 + twist ∓ 2π` when |twist| passes 2π. */
+export function resolveDisc2Params(v: Variation): Disc2Params {
+  const rot = Number.isFinite(v.disc2Rot)
+    ? (v.disc2Rot as number)
+    : CLASSIC_DISC2_ROT;
+  const twist = Number.isFinite(v.disc2Twist)
+    ? (v.disc2Twist as number)
+    : CLASSIC_DISC2_TWIST;
+  let sinadd = Math.sin(twist);
+  let cosadd = Math.cos(twist) - 1;
+  if (twist > TWO_PI) {
+    const k = 1 + twist - TWO_PI;
+    cosadd *= k;
+    sinadd *= k;
+  }
+  if (twist < -TWO_PI) {
+    const k = 1 + twist + TWO_PI;
+    cosadd *= k;
+    sinadd *= k;
+  }
+  return { rot, twist, timespi: rot * Math.PI, sinadd, cosadd };
+}
+
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batches 1, 2 and 3. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1, 2, 3 and 5. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -697,7 +785,14 @@ export type ExactFlam3VariationType =
   | "fan"
   | "power"
   | "bent"
-  | "cross";
+  | "cross"
+  | "cosine"
+  | "popcorn"
+  | "parabola"
+  | "waves2"
+  | "disc2"
+  | "secant2"
+  | "arch";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -726,7 +821,14 @@ export function isExactFlam3VariationType(
     type === "fan" ||
     type === "power" ||
     type === "bent" ||
-    type === "cross"
+    type === "cross" ||
+    type === "cosine" ||
+    type === "popcorn" ||
+    type === "parabola" ||
+    type === "waves2" ||
+    type === "disc2" ||
+    type === "secant2" ||
+    type === "arch"
   );
 }
 
@@ -902,6 +1004,80 @@ export function superShapeVariationFn(p: SuperShapeParams): VariationFn {
     const k =
       ((rnd * u + (1 - rnd) * r - holes) * Math.pow(t1 + t2, pneg1N1)) / r;
     return [k * x, k * y, z];
+  };
+}
+
+/** flam3 var17 (`popcorn`) bound to the live composed pre-affine
+ * translation: `(x + c20·sin(tan 3y), y + c21·sin(tan 3x))`. Non-finite
+ * coefficients read as 0, the `rings` rule. */
+export function popcornVariationFn(c20: number, c21: number): VariationFn {
+  const cx = Number.isFinite(c20) ? c20 : 0;
+  const cy = Number.isFinite(c21) ? c21 : 0;
+  return (x, y, z) => [
+    x + cx * Math.sin(Math.tan(3 * y)),
+    y + cy * Math.sin(Math.tan(3 * x)),
+    z,
+  ];
+}
+
+/** flam3 var53 (`parabola`) at resolved amplitudes: `(h·sin²r·U₁,
+ * w·cos r·U₂)` — TWO draws, height's first. */
+export function parabolaVariationFn(p: ParabolaParams): VariationFn {
+  const { height, width } = p;
+  return (x, y, z, rng) => {
+    const r = Math.hypot(x, y);
+    const sr = Math.sin(r);
+    const ox = height * sr * sr * rng();
+    const oy = width * Math.cos(r) * rng();
+    return [ox, oy, z];
+  };
+}
+
+/** flam3 var81 (`waves2`) at resolved parameters: `(x + sx·sin(y·fx),
+ * y + sy·sin(x·fy))`. */
+export function waves2VariationFn(p: Waves2Params): VariationFn {
+  const { scaleX, scaleY, freqX, freqY } = p;
+  return (x, y, z) => [
+    x + scaleX * Math.sin(y * freqX),
+    y + scaleY * Math.sin(x * freqY),
+    z,
+  ];
+}
+
+/** flam3 var49 (`disc2`) at resolved (precalc'd) parameters: `t =
+ * timespi·(x+y)`, `r = atan2(x, y)/π` (flam3's swapped precalc_atan),
+ * output `((sin t + cosadd)·r, (cos t + sinadd)·r)`. No pole: atan2(0, 0)
+ * is 0 in both C and JS. */
+export function disc2VariationFn(p: Disc2Params): VariationFn {
+  const { timespi, sinadd, cosadd } = p;
+  return (x, y, z) => {
+    const t = timespi * (x + y);
+    const r = Math.atan2(x, y) / Math.PI;
+    return [(Math.sin(t) + cosadd) * r, (Math.cos(t) + sinadd) * r, z];
+  };
+}
+
+/** flam3 var46 (`secant2`) bound to its OWN blend weight `w`: flam3 adds
+ * `w·x` and `w·(1/cos(w·r) ± 1)` (+1 where the cosine is negative), so the
+ * weight sits inside the cosine. The blend multiplies every entry by its
+ * weight, so this closure returns `(x, 1/cos(w·r) ± 1)` exactly — no
+ * division. A cosine of exactly 0 overflows; it escapes and reseeds. */
+export function secant2VariationFn(weight: number): VariationFn {
+  return (x, y, z) => {
+    const cr = Math.cos(weight * Math.hypot(x, y));
+    const icr = 1 / cr;
+    return [x, cr < 0 ? icr + 1 : icr - 1, z];
+  };
+}
+
+/** flam3 var41 (`arch`) bound to its OWN blend weight `w`: ONE draw, `a =
+ * U·w·π`, flam3 adds `w·(sin a, sin²a/cos a)`. The input point is not read
+ * at all. Returned without the weight, which the blend multiplies back. */
+export function archVariationFn(weight: number): VariationFn {
+  return (_x, _y, z, rng) => {
+    const a = rng() * weight * Math.PI;
+    const s = Math.sin(a);
+    return [s, (s * s) / Math.cos(a), z];
   };
 }
 
@@ -1401,6 +1577,30 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
     const r = Math.sqrt(1 / (s * s + FLAM3_EPS));
     return [x * r, y * r, z];
   },
+
+  // flam3 var20: (cos πx·cosh y, -sin πx·sinh y).
+  cosine: (x, y, z) => {
+    const a = x * Math.PI;
+    return [Math.cos(a) * Math.cosh(y), -Math.sin(a) * Math.sinh(y), z];
+  },
+
+  // flam3 var17 at a zero pre-affine translation (the identity). A composed
+  // blend binds its own live coupling (popcornVariationFn).
+  popcorn: popcornVariationFn(0, 0),
+
+  // flam3 var53 at its defaults (0, 0): the zero map, still two draws.
+  parabola: parabolaVariationFn(CLASSIC_PARABOLA_PARAMS),
+
+  // flam3 var81 at its defaults (all 0): the identity.
+  waves2: waves2VariationFn(CLASSIC_WAVES2_PARAMS),
+
+  // flam3 var49 at its defaults (rot 0, twist 0).
+  disc2: disc2VariationFn(resolveDisc2Params({ type: "disc2", weight: 1 })),
+
+  // flam3 var46 and var41 at unit weight. A composed blend always binds
+  // its own weight (secant2VariationFn/archVariationFn).
+  secant2: secant2VariationFn(1),
+  arch: archVariationFn(1),
 };
 
 /**
@@ -1508,6 +1708,22 @@ export function composeVariations(
         ? VARIATIONS.fan
         : fanVariationFn(coupling.c20, coupling.c21);
     }
+    if (v.type === "popcorn") {
+      return coupling.c20 === 0 && coupling.c21 === 0
+        ? VARIATIONS.popcorn
+        : popcornVariationFn(coupling.c20, coupling.c21);
+    }
+    if (v.type === "parabola") {
+      return parabolaVariationFn(resolveParabolaParams(v));
+    }
+    if (v.type === "waves2") {
+      return waves2VariationFn(resolveWaves2Params(v));
+    }
+    if (v.type === "disc2") {
+      return disc2VariationFn(resolveDisc2Params(v));
+    }
+    if (v.type === "secant2") return secant2VariationFn(v.weight);
+    if (v.type === "arch") return archVariationFn(v.weight);
     return VARIATIONS[v.type];
   });
   const weights: number[] = active.map((v) => v.weight);

@@ -9,7 +9,9 @@ import {
   CLASSIC_JULIA_POWER,
   CLASSIC_PDJ_PARAMS,
   CLASSIC_RECTANGLES_PARAMS,
+  CLASSIC_PARABOLA_PARAMS,
   CLASSIC_RINGS2_VAL,
+  CLASSIC_WAVES2_PARAMS,
   NO_PRE_AFFINE_COUPLING,
   isClassicSuperShapeParams,
   flam3IntCast,
@@ -31,6 +33,9 @@ import {
   resolveRectanglesParams,
   resolveRings2Val,
   resolveSuperShapeParams,
+  resolveDisc2Params,
+  resolveParabolaParams,
+  resolveWaves2Params,
 } from "./variations";
 import type {
   CurlParams,
@@ -43,11 +48,14 @@ import type {
   RadialBlurParams,
   RectanglesParams,
   SuperShapeParams,
+  Disc2Params,
+  ParabolaParams,
+  Waves2Params,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the forty-three nonlinear variation functions, the fourth
+ * The 4D lift of the fifty nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -56,7 +64,9 @@ import { clamp } from "./vec";
  *     batch 1's `fisheye`, `waves`, `gaussian_blur`, `rectangles`, `blur`,
  *     `cylinder`, and batch 2's `hyperbolic`, `rings2`, `eyefish`,
  *     `radial_blur`, `perspective`, `exponential`, and batch 3's `noise`,
- *     `super_shape`, `fan`, `power`, `bent`, `cross`) act in
+ *     `super_shape`, `fan`, `power`, `bent`, `cross`, and batch 5's
+ *     `cosine`, `popcorn`, `parabola`, `waves2`, `disc2`, `secant2`,
+ *     `arch`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -91,7 +101,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all forty-three; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all fifty; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -394,6 +404,70 @@ function fanVariationFn4(c20: number, c21: number): VariationFn4 {
     let a = Math.atan2(x, y);
     a += (a + dy) % dx > dx2 ? -dx2 : dx2;
     return [r * Math.cos(a), r * Math.sin(a), z, w];
+  };
+}
+
+/** flam3 var17 one dimension up on the live 4D pre-affine translation:
+ * exact xy arithmetic, z/w carried. */
+function popcornVariationFn4(c20: number, c21: number): VariationFn4 {
+  const cx = Number.isFinite(c20) ? c20 : 0;
+  const cy = Number.isFinite(c21) ? c21 : 0;
+  return (x, y, z, w) => [
+    x + cx * Math.sin(Math.tan(3 * y)),
+    y + cy * Math.sin(Math.tan(3 * x)),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var53 one dimension up: two draws, height's first; z/w carried. */
+function parabolaVariationFn4(p: ParabolaParams): VariationFn4 {
+  const { height, width } = p;
+  return (x, y, z, w, rng) => {
+    const r = Math.hypot(x, y);
+    const sr = Math.sin(r);
+    const ox = height * sr * sr * rng();
+    const oy = width * Math.cos(r) * rng();
+    return [ox, oy, z, w];
+  };
+}
+
+/** flam3 var81 one dimension up: exact xy arithmetic, z/w carried. */
+function waves2VariationFn4(p: Waves2Params): VariationFn4 {
+  const { scaleX, scaleY, freqX, freqY } = p;
+  return (x, y, z, w) => [
+    x + scaleX * Math.sin(y * freqX),
+    y + scaleY * Math.sin(x * freqY),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var49 one dimension up off the shared resolver's precalc. */
+function disc2VariationFn4(p: Disc2Params): VariationFn4 {
+  const { timespi, sinadd, cosadd } = p;
+  return (x, y, z, w) => {
+    const t = timespi * (x + y);
+    const r = Math.atan2(x, y) / Math.PI;
+    return [(Math.sin(t) + cosadd) * r, (Math.cos(t) + sinadd) * r, z, w];
+  };
+}
+
+/** flam3 var46 one dimension up, bound to its own weight as in 3D. */
+function secant2VariationFn4(weight: number): VariationFn4 {
+  return (x, y, z, w) => {
+    const cr = Math.cos(weight * Math.hypot(x, y));
+    const icr = 1 / cr;
+    return [x, cr < 0 ? icr + 1 : icr - 1, z, w];
+  };
+}
+
+/** flam3 var41 one dimension up, bound to its own weight; one draw. */
+function archVariationFn4(weight: number): VariationFn4 {
+  return (_x, _y, z, w, rng) => {
+    const a = rng() * weight * Math.PI;
+    const s = Math.sin(a);
+    return [s, (s * s) / Math.cos(a), z, w];
   };
 }
 
@@ -736,6 +810,19 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
     const r = Math.sqrt(1 / (s * s + FLAM3_EPS));
     return [x * r, y * r, z, w];
   },
+
+  // flam3 var20; z and w carried.
+  cosine: (x, y, z, w) => {
+    const a = x * Math.PI;
+    return [Math.cos(a) * Math.cosh(y), -Math.sin(a) * Math.sinh(y), z, w];
+  },
+
+  popcorn: popcornVariationFn4(0, 0),
+  parabola: parabolaVariationFn4(CLASSIC_PARABOLA_PARAMS),
+  waves2: waves2VariationFn4(CLASSIC_WAVES2_PARAMS),
+  disc2: disc2VariationFn4(resolveDisc2Params({ type: "disc2", weight: 1 })),
+  secant2: secant2VariationFn4(1),
+  arch: archVariationFn4(1),
 };
 
 /**
@@ -834,6 +921,22 @@ export function composeVariations4(
         ? VARIATIONS4.fan
         : fanVariationFn4(coupling.c20, coupling.c21);
     }
+    if (v.type === "popcorn") {
+      return coupling.c20 === 0 && coupling.c21 === 0
+        ? VARIATIONS4.popcorn
+        : popcornVariationFn4(coupling.c20, coupling.c21);
+    }
+    if (v.type === "parabola") {
+      return parabolaVariationFn4(resolveParabolaParams(v));
+    }
+    if (v.type === "waves2") {
+      return waves2VariationFn4(resolveWaves2Params(v));
+    }
+    if (v.type === "disc2") {
+      return disc2VariationFn4(resolveDisc2Params(v));
+    }
+    if (v.type === "secant2") return secant2VariationFn4(v.weight);
+    if (v.type === "arch") return archVariationFn4(v.weight);
     return VARIATIONS4[v.type];
   });
   const weights: number[] = active.map((v) => v.weight);

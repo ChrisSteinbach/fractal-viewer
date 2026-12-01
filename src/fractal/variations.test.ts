@@ -20,6 +20,7 @@ import {
   resolveRadialBlurParams,
   resolvePerspectiveParams,
   resolveSuperShapeParams,
+  resolveDisc2Params,
   flam3IntCast,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
@@ -1151,7 +1152,7 @@ describe("flam3 batch 3", () => {
   }
 
   it("keeps batch 3 append-only at project ids 37..42", () => {
-    expect(VARIATION_TYPES.slice(37)).toEqual([
+    expect(VARIATION_TYPES.slice(37, 43)).toEqual([
       "noise",
       "super_shape",
       "fan",
@@ -1336,6 +1337,198 @@ describe("flam3 batch 3", () => {
       "power",
       "bent",
       "cross",
+    ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 5", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  it("keeps batch 5 append-only at project ids 43..49", () => {
+    expect(VARIATION_TYPES.slice(43)).toEqual([
+      "cosine",
+      "popcorn",
+      "parabola",
+      "waves2",
+      "disc2",
+      "secant2",
+      "arch",
+    ]);
+  });
+
+  it("matches flam3 var20 cosine", () => {
+    const a = 0.3 * Math.PI;
+    expect(warp("cosine", 0.3, -0.7, 0.2)).toEqual([
+      Math.cos(a) * Math.cosh(-0.7),
+      -Math.sin(a) * Math.sinh(-0.7),
+      0.2,
+    ]);
+  });
+
+  it("binds popcorn to the live pre-affine translation", () => {
+    const blend = composeVariations([{ type: "popcorn", weight: 1 }], {
+      ...NO_PRE_AFFINE_COUPLING,
+      c20: 0.4,
+      c21: -0.25,
+    })!;
+    expect(blend(0.3, -0.2, 0.5, Math.random)).toEqual([
+      0.3 + 0.4 * Math.sin(Math.tan(3 * -0.2)),
+      -0.2 + -0.25 * Math.sin(Math.tan(3 * 0.3)),
+      0.5,
+    ]);
+  });
+
+  it("is the identity for popcorn at a zero translation", () => {
+    expect(warp("popcorn", 0.3, -0.2, 0.5)).toEqual([0.3, -0.2, 0.5]);
+  });
+
+  it("matches flam3 var53 parabola: height's draw first, two draws", () => {
+    const rng = scripted([0.25, 0.75]);
+    const blend = composeVariations([
+      { type: "parabola", weight: 1, parabolaHeight: 1.2, parabolaWidth: 0.7 },
+    ])!;
+    const [ox, oy, oz] = blend(0.3, 0.4, 0.1, rng);
+    const r = 0.5;
+    expect(rng.draws()).toBe(2);
+    expect(ox).toBe(1.2 * Math.sin(r) * Math.sin(r) * 0.25);
+    expect(oy).toBe(0.7 * Math.cos(r) * 0.75);
+    expect(oz).toBe(0.1);
+  });
+
+  it("is the zero map for parabola at flam3's default amplitudes", () => {
+    const [x, y] = warp("parabola", 0.3, 0.4, 0);
+    expect(Math.abs(x)).toBe(0);
+    expect(Math.abs(y)).toBe(0);
+  });
+
+  it("matches flam3 var81 waves2 at the brood genome's parameters", () => {
+    const blend = composeVariations([
+      {
+        type: "waves2",
+        weight: 1,
+        waves2ScaleX: 0.066,
+        waves2ScaleY: 0.02,
+        waves2FreqX: -2,
+        waves2FreqY: 20,
+      },
+    ])!;
+    expect(blend(0.3, -0.4, 0.2, Math.random)).toEqual([
+      0.3 + 0.066 * Math.sin(-0.4 * -2),
+      -0.4 + 0.02 * Math.sin(0.3 * 20),
+      0.2,
+    ]);
+  });
+
+  it("is the identity for waves2 at flam3's all-zero defaults", () => {
+    expect(warp("waves2", 0.3, -0.4, 0.2)).toEqual([0.3, -0.4, 0.2]);
+  });
+
+  it("runs flam3's disc2 precalc inside ±2π", () => {
+    const p = resolveDisc2Params({
+      type: "disc2",
+      weight: 1,
+      disc2Rot: 0.9,
+      disc2Twist: 0.4,
+    });
+    expect(p).toEqual({
+      rot: 0.9,
+      twist: 0.4,
+      timespi: 0.9 * Math.PI,
+      sinadd: Math.sin(0.4),
+      cosadd: Math.cos(0.4) - 1,
+    });
+  });
+
+  it("scales disc2's precalc by 1 + twist ∓ 2π past ±2π", () => {
+    const up = resolveDisc2Params({ type: "disc2", weight: 1, disc2Twist: 7 });
+    const ku = 1 + 7 - 2 * Math.PI;
+    expect(up.sinadd).toBe(Math.sin(7) * ku);
+    expect(up.cosadd).toBe((Math.cos(7) - 1) * ku);
+    const down = resolveDisc2Params({
+      type: "disc2",
+      weight: 1,
+      disc2Twist: -7,
+    });
+    const kd = 1 - 7 + 2 * Math.PI;
+    expect(down.sinadd).toBe(Math.sin(-7) * kd);
+    expect(down.cosadd).toBe((Math.cos(-7) - 1) * kd);
+  });
+
+  it("matches flam3 var49 disc2 with flam3's swapped atan2(x, y)", () => {
+    const v: Variation = {
+      type: "disc2",
+      weight: 1,
+      disc2Rot: 0.9,
+      disc2Twist: 0.4,
+    };
+    const p = resolveDisc2Params(v);
+    const t = p.timespi * (0.3 + -0.4);
+    const r = Math.atan2(0.3, -0.4) / Math.PI;
+    expect(composeVariations([v])!(0.3, -0.4, 0.6, Math.random)).toEqual([
+      (Math.sin(t) + p.cosadd) * r,
+      (Math.cos(t) + p.sinadd) * r,
+      0.6,
+    ]);
+  });
+
+  it("puts secant2's weight inside the cosine (cos > 0 branch: 1/cos - 1)", () => {
+    const weight = 0.5;
+    const r = 0.5;
+    const cr = Math.cos(weight * r);
+    expect(cr).toBeGreaterThan(0);
+    const blend = composeVariations([{ type: "secant2", weight }])!;
+    expect(blend(0.3, 0.4, 0.2, Math.random)).toEqual([
+      weight * 0.3,
+      weight * (1 / cr - 1),
+      weight * 0.2,
+    ]);
+  });
+
+  it("takes secant2's cos < 0 branch as 1/cos + 1", () => {
+    const weight = 2;
+    const r = 1;
+    const cr = Math.cos(weight * r);
+    expect(cr).toBeLessThan(0);
+    const blend = composeVariations([{ type: "secant2", weight }])!;
+    const [ox, oy] = blend(0.6, 0.8, 0, Math.random);
+    expect(ox).toBe(weight * 0.6);
+    expect(oy).toBe(weight * (1 / cr + 1));
+  });
+
+  it("scales arch's one draw by its weight and ignores the input point", () => {
+    const weight = 0.4;
+    const rng = scripted([0.3]);
+    const blend = composeVariations([{ type: "arch", weight }])!;
+    const [ox, oy, oz] = blend(5, -7, 0.5, rng);
+    const a = 0.3 * weight * Math.PI;
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBe(weight * Math.sin(a));
+    expect(oy).toBe(weight * ((Math.sin(a) * Math.sin(a)) / Math.cos(a)));
+    expect(oz).toBe(weight * 0.5);
+  });
+
+  it("names every batch-5 type as an exact flam3 warp", () => {
+    const types = [
+      "cosine",
+      "popcorn",
+      "parabola",
+      "waves2",
+      "disc2",
+      "secant2",
+      "arch",
     ] as const;
     expect(
       activeExactFlam3VariationTypes(

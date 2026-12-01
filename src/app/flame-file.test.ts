@@ -430,6 +430,86 @@ describe("decodeFlameFile", () => {
     ]);
   });
 
+  it("imports the brood genome's pure-waves2 xform with its parameters and no unsupported warning", () => {
+    // electricsheep.247.26977's weight-25 xform: the case behind the
+    // whole flam3-coverage epic.
+    const xml = `<flame><xform weight="25" waves2="0.99" waves2_scalex="0.066" waves2_scaley="0.02" waves2_freqx="-2" waves2_freqy="20" coefs="-0.9 0.4 0.3 0.8 0.1 -0.2"/><xform weight="0.5" linear="1" coefs="0.5 0 0 0.5 0 0"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      {
+        type: "waves2",
+        weight: 0.99,
+        waves2ScaleX: 0.066,
+        waves2ScaleY: 0.02,
+        waves2FreqX: -2,
+        waves2FreqY: 20,
+      },
+    ]);
+  });
+
+  it("imports flam3 batch 5 by name with its parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" disc2_twist="0.4" cosine="0.1" popcorn="0.2" parabola="0.3" parabola_height="1.2" parabola_width="0.7" disc2="0.15" disc2_rot="0.9" secant2="0.05" arch="0.08" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "cosine", weight: 0.1 },
+      { type: "popcorn", weight: 0.2 },
+      {
+        type: "parabola",
+        weight: 0.3,
+        parabolaHeight: 1.2,
+        parabolaWidth: 0.7,
+      },
+      { type: "disc2", weight: 0.15, disc2Rot: 0.9, disc2Twist: 0.4 },
+      { type: "secant2", weight: 0.05 },
+      { type: "arch", weight: 0.08 },
+    ]);
+  });
+
+  it("exports batch 5's non-default raw parameters and re-imports them; defaults write nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            { type: "parabola", weight: 0.4, parabolaHeight: 1.2 },
+            {
+              type: "waves2",
+              weight: 0.3,
+              waves2FreqY: 20,
+              waves2ScaleY: 0.02,
+            },
+            { type: "disc2", weight: 0.2, disc2Twist: -0.5 },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch5");
+    expect(exported.xml).toContain('parabola_height="1.2"');
+    expect(exported.xml).toContain('waves2_freqy="20"');
+    expect(exported.xml).toContain('disc2_twist="-0.5"');
+    expect(exported.xml).not.toContain("parabola_width");
+    expect(exported.xml).not.toContain("waves2_scalex");
+    expect(exported.xml).not.toContain("disc2_rot");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "parabola", weight: 0.4, parabolaHeight: 1.2 },
+      { type: "waves2", weight: 0.3, waves2ScaleY: 0.02, waves2FreqY: 20 },
+      { type: "disc2", weight: 0.2, disc2Twist: -0.5 },
+    ]);
+  });
+
   it("exports a non-unit rectangles size and re-imports it; a unit size writes nothing", () => {
     const scene: SceneSnapshot = {
       ...toSnapshot(initialState(false)),

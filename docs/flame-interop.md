@@ -27,33 +27,38 @@ Four facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for thirty-eight of them.** Thirty-eight of
+2. **The variations match by name — for forty-five of them.** Forty-five of
    our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
    polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
    julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
    batch 1's fisheye, waves, gaussian_blur, rectangles, blur and cylinder,
    plus batch 2's hyperbolic, rings2, eyefish, radial_blur, perspective and
    exponential, plus batch 3's noise, super_shape, fan, power, bent and
-   cross — are flam3's
+   cross, plus batch 5's cosine, popcorn, parabola, waves2, disc2, secant2
+   and arch — are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
-   ones). Ten parameter-bearing ones carry flam3's own parameters through their own
+   ones). Thirteen parameter-bearing ones carry flam3's own parameters through their own
    attribute names (`julian_power`, `julian_dist`, `juliascope_power`,
    `juliascope_dist`, `curl_c1`, `curl_c2`, `bipolar_shift`,
    `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
    `rings2_val`, `radial_blur_angle`, `perspective_angle`/
-   `perspective_dist`, and super_shape's six `super_shape_rnd`/`_m`/`_n1`/
-   `_n2`/`_n3`/`_holes`) — see the import/export notes below. flam3 precalcs
-   three of them (radial_blur's spin/zoom = sin/cos of `angle·π/2`,
-   perspective's `vsin`/`vfcos`, super_shape's `m/4` and `-1/n1`);
+   `perspective_dist`, super_shape's six `super_shape_rnd`/`_m`/`_n1`/
+   `_n2`/`_n3`/`_holes`, `parabola_height`/`_width`, the four
+   `waves2_scalex`/`_scaley`/`_freqx`/`_freqy`, and `disc2_rot`/`_twist`)
+   — see the import/export notes below. flam3 precalcs
+   four of them (radial_blur's spin/zoom = sin/cos of `angle·π/2`,
+   perspective's `vsin`/`vfcos`, super_shape's `m/4` and `-1/n1`, disc2's
+   `timespi`/`sinadd`/`cosadd`);
    `variations.ts`'s resolvers run those precalcs, so the document stores
    only flam3's raw attribute values. flam3's parser clamps
    `super_shape_rnd` to [0, 1]; the resolver applies the same clamp. Legacy `rings` is coupled to the xform's
    pre-affine x translation exactly as flam3 is, and `waves` to its y column
    and both translations (flam3's `c[1][0]`, `c[1][1]`, `c[2][0]`,
-   `c[2][1]`), and `fan` to both translations (`c[2][0]` sets its sector
-   width, `c[2][1]` its phase); none has a separate parameter attribute. `fisheye` is ported
+   `c[2][1]`), `fan` to both translations (`c[2][0]` sets its sector
+   width, `c[2][1]` its phase), and `popcorn` to both translations as its
+   two amplitudes; none has a separate parameter attribute. `fisheye` is ported
    as flam3 has it — output written `(y, x)`, swapped relative to its own
    comment and to `eyefish` — and `gaussian_blur`/`blur` draw from the orbit's
    own RNG (five and two draws), so their GPU bench rows compare density,
@@ -66,7 +71,11 @@ Four facts line the two vocabularies up better than they first appear:
    INT_MIN, which is what flam3 actually draws. `noise` draws twice (angle,
    then radius) and `super_shape` once — even at `super_shape_rnd = 0`,
    exactly as flam3 does. `fan` uses flam3's swapped `atan2(x, y)` and C's
-   `fmod` sign (the dividend's). `composeVariations` is
+   `fmod` sign (the dividend's). `secant2` and `arch` are flam3's two
+   self-declared "non-standard" users of the weight: it sits inside the
+   cosine (`cos(w·r)`) and the drawn angle (`U·w·π`), so each composed
+   closure is bound to its own weight, as radial_blur's is. `parabola`
+   draws twice (height's first) and `arch` once. `composeVariations` is
    flam3's own semantics: an unnormalized weighted sum that replaces the
    affine point. Imported maps pin `scale.z = 0` and every z field to 0, so
    the orbit lives in the `z = 0` plane and our 3D engine reproduces flam3's
@@ -108,7 +117,7 @@ Four facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Thirty-eight of our forty-three `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Forty-five of our fifty `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -179,6 +188,10 @@ more valuable property to protect.
 | `perspective_angle`/`perspective_dist` beside `perspective` | `perspectiveAngle`/`perspectiveDist` on the matched entry (exact, raw; absent ⇒ 0); vsin/vfcos precalc'd by the resolver                  |
 | `super_shape_*` (six) beside `super_shape`                  | `superShapeRnd`/`M`/`N1`/`N2`/`N3`/`Holes` (exact, raw; absent ⇒ flam3's 0/0/1/1/1/0)                                                     |
 | `fan`                                                       | fan warp; reads the imported `coefs` translations live, as flam3 var22 does                                                               |
+| `parabola_height`/`parabola_width` beside `parabola`        | `parabolaHeight`/`parabolaWidth` on the matched entry (exact; absent ⇒ 0, the zero map)                                                   |
+| `waves2_scalex`/`_scaley`/`_freqx`/`_freqy` beside `waves2` | `waves2ScaleX`/`ScaleY`/`FreqX`/`FreqY` (exact; absent ⇒ 0, the identity)                                                                 |
+| `disc2_rot`/`disc2_twist` beside `disc2`                    | `disc2Rot`/`disc2Twist` (exact, raw; absent ⇒ 0); timespi/sinadd/cosadd precalc'd by the resolver                                         |
+| `popcorn`                                                   | popcorn warp; reads the imported `coefs` translations live, as flam3 var17 does                                                           |
 | `post` on a purely affine map                               | composed into the affine (exact)                                                                                                          |
 | `post` on a nonlinear map                                   | `Transform.post` — the map's own post-affine, lifted with the identity z row/column (exact; applied before the symmetry post-rotation)    |
 | unknown variations/parameters                               | **ignored + one aggregated warning** naming the attributes                                                                                |
@@ -195,7 +208,7 @@ more valuable property to protect.
 | `supersample`/`oversample`, `estimator_*`                   | the matching `FlameParams` fields, clamped                                                                                                |
 | `size`/`center`/`scale`/`zoom`/`rotate`                     | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
-"Known variation attrs" matches any of our forty-three `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our fifty `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that
@@ -285,7 +298,8 @@ The export writes the system's **XY shadow**:
   `pdj_a="1" pdj_b="2" pdj_c="3" pdj_d="4"`, `rectangles_x="0.5"`,
   `rings2_val="0.6"`, `radial_blur_angle="0.5"`,
   `perspective_angle="0.3" perspective_dist="2.2"`,
-  `super_shape_m="6" super_shape_n1="2"` — the raw values, never
+  `super_shape_m="6" super_shape_n1="2"`, `waves2_freqy="20"`,
+  `disc2_twist="0.4"` — the raw values, never
   the precalcs) whenever they are anything but the classic
   defaults — resolved, so an out-of-domain authored value exports in the
   form the render actually uses and re-imports to the same shape. Lossless:

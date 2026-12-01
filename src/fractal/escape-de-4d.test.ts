@@ -183,6 +183,13 @@ describe("analyzeEscapeSystem4 lifts the whole render mode", () => {
       "power",
       "bent",
       "cross",
+      "cosine",
+      "popcorn",
+      "parabola",
+      "waves2",
+      "disc2",
+      "secant2",
+      "arch",
     ] as const) {
       const chain = [foldMap(0, type, 2)];
       const analysis = analyzeEscapeSystem4(chain);

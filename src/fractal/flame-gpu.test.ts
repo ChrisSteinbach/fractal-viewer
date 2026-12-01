@@ -823,6 +823,9 @@ describe("variationLaneParams", () => {
       radial_blur: 2,
       perspective: 3,
       super_shape: 6,
+      parabola: 2,
+      waves2: 4,
+      disc2: 3,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -2838,6 +2841,13 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       power: 40,
       bent: 41,
       cross: 42,
+      cosine: 43,
+      popcorn: 44,
+      parabola: 45,
+      waves2: 46,
+      disc2: 47,
+      secant2: 48,
+      arch: 49,
     });
   });
 

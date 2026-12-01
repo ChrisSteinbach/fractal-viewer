@@ -5183,6 +5183,23 @@ describe("Ui variation editor", () => {
     expect(editorSlider("Perspective distance").value).toBe("2.2");
   });
 
+  it("offers waves2's four rows at flam3's zero defaults", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      {
+        ...plain,
+        variations: [{ type: "waves2", weight: 1, waves2FreqY: 20 }],
+      },
+      0,
+      1,
+    );
+
+    const fy = editorSlider("Waves 2 y frequency");
+    expect([fy.min, fy.max, fy.value]).toEqual(["-25", "25", "20"]);
+    expect(editorSlider("Waves 2 x scale").value).toBe("0");
+  });
+
   it("offers super_shape's six rows at flam3's defaults", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

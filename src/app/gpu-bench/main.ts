@@ -1297,6 +1297,76 @@ function flam3Batch34(): Transform[] {
   ];
 }
 
+/** flam3 batch 5: cosine, popcorn, parabola, waves2, disc2, secant2 and
+ * arch beside linear contractions (batch 1's shape). parabola, waves2 and
+ * disc2 author non-default params (pool floats; disc2's twist passes 2π so
+ * the precalc's scaled branch lands); popcorn reads the slot's own
+ * translation; secant2 and arch read their own lane weight inside the
+ * formula; parabola's two draws and arch's one make this a DENSITY leg. */
+function flam3Batch5(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "cosine", weight: 0.12 },
+        {
+          type: "waves2",
+          weight: 0.25,
+          waves2ScaleX: 0.066,
+          waves2ScaleY: 0.2,
+          waves2FreqX: -2,
+          waves2FreqY: 20,
+        },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "popcorn", weight: 0.2 },
+        {
+          type: "parabola",
+          weight: 0.15,
+          parabolaHeight: 1.2,
+          parabolaWidth: 0.7,
+        },
+        { type: "arch", weight: 0.06 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.55 },
+        { type: "disc2", weight: 0.18, disc2Rot: 0.9, disc2Twist: 6.6 },
+        { type: "secant2", weight: 0.1 },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch5} one dimension up, with batch 1's w blocks. */
+function flam3Batch54(): Transform[] {
+  const [t0, t1, t2] = flam3Batch5();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** The sparse-lane wire's round-trip fixture: every parameterized lane
  * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
  * with two different (power, dist) tuples around a parameterless lane —
@@ -1903,6 +1973,20 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-5",
+    transforms: flam3Batch5(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 43..49: waves2's four-float and disc2's
+    // precalc'd pool tuples, parabola's pool pair and two draws, popcorn's
+    // live rowX.w/rowY.w read, secant2's and arch's lane-weight reads.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2420,6 +2504,23 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's six cases over w-mixing orbits, including fan's live
     // trans.x/trans.y read off Slot4.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-5-4d",
+    system: flam3Batch54,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's seven cases over w-mixing orbits, including popcorn's
+    // live trans.x/trans.y read off Slot4.
   },
   {
     kind: "4d",
