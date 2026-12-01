@@ -1113,6 +1113,17 @@ export const MAX_FLAME_GAMMA = 6;
 export const DEFAULT_FLAME_VIBRANCY = 1;
 export const MIN_FLAME_VIBRANCY = 0;
 export const MAX_FLAME_VIBRANCY = 1;
+/**
+ * The Highlight power slider's span (`FlameParams.highlightPower`). 1 is
+ * what switching the hue-keeping highlight on starts at: the value Electric
+ * Sheep genomes commonly carry. 0 keeps a clipping bucket fully saturated;
+ * by 4 nearly every clipping bucket reads white, so the slider stops there.
+ * An imported value past 4 is kept exactly (flam3 has no cap) — only a
+ * slider edit clamps.
+ */
+export const DEFAULT_FLAME_HIGHLIGHT_POWER = 1;
+export const MIN_FLAME_HIGHLIGHT_POWER = 0;
+export const MAX_FLAME_HIGHLIGHT_POWER = 4;
 /** A modest 2x2 antialiasing oversample — MIN_FLAME_SUPERSAMPLE (1) is what
  * "no supersampling, accumulate straight at display resolution" means. */
 export const DEFAULT_FLAME_SUPERSAMPLE = 2;
@@ -1529,6 +1540,11 @@ export const PARAM = defineParams({
     min: MIN_FLAME_VIBRANCY,
     max: MAX_FLAME_VIBRANCY,
     default: DEFAULT_FLAME_VIBRANCY,
+  },
+  flameHighlightPower: {
+    min: MIN_FLAME_HIGHLIGHT_POWER,
+    max: MAX_FLAME_HIGHLIGHT_POWER,
+    default: DEFAULT_FLAME_HIGHLIGHT_POWER,
   },
   flameSupersample: {
     min: MIN_FLAME_SUPERSAMPLE,
@@ -2877,6 +2893,44 @@ export function setFlameVibrancy(state: AppState, vibrancy: number): AppState {
     flame: {
       ...state.flame,
       vibrancy: clampToSpec(PARAM.flameVibrancy, vibrancy),
+    },
+  };
+}
+
+/**
+ * Switch flam3's hue-keeping highlight on or off (`FlameParams.
+ * highlightPower`). Off REMOVES the field — absent is the classic
+ * per-channel clip (ABSENT MEANS CLASSIC). On keeps an existing power and
+ * otherwise starts at {@link DEFAULT_FLAME_HIGHLIGHT_POWER}. Live-reactive,
+ * like {@link setFlameGamma}.
+ */
+export function setFlameHighlight(state: AppState, on: boolean): AppState {
+  const { highlightPower, ...rest } = state.flame;
+  if (!on) {
+    return highlightPower === undefined ? state : { ...state, flame: rest };
+  }
+  if (highlightPower !== undefined) return state;
+  return {
+    ...state,
+    flame: { ...rest, highlightPower: DEFAULT_FLAME_HIGHLIGHT_POWER },
+  };
+}
+
+/**
+ * Set the hue-keeping highlight's power, clamped to the slider's span. Only
+ * meaningful while the highlight is on: with it off this is a no-op, so a
+ * stray edit can never switch it on behind the checkbox's back.
+ */
+export function setFlameHighlightPower(
+  state: AppState,
+  power: number,
+): AppState {
+  if (state.flame.highlightPower === undefined) return state;
+  return {
+    ...state,
+    flame: {
+      ...state.flame,
+      highlightPower: clampToSpec(PARAM.flameHighlightPower, power),
     },
   };
 }

@@ -235,7 +235,7 @@ export type FlameWorkerCommand =
       gamma: number;
       vibrancy: number;
       /** See `TonemapParams.highlightPower`; absent is the classic clip.
-       * Session-lifetime: it has no live control, so no set command. */
+       * Live edits arrive as `setHighlightPower`. */
       highlightPower?: number;
       /** Initial {@link DensityEstimatorParams} — see that type's doc. */
       estimatorRadius: number;
@@ -402,6 +402,8 @@ export type FlameWorkerCommand =
   | { type: "setExposure"; exposure: number }
   | { type: "setGamma"; gamma: number }
   | { type: "setVibrancy"; vibrancy: number }
+  /** Absent `highlightPower` switches back to the classic clip. */
+  | { type: "setHighlightPower"; highlightPower?: number }
   | { type: "setSupersample"; supersample: number }
   | { type: "setEstimatorRadius"; estimatorRadius: number }
   | { type: "setEstimatorMinimumRadius"; estimatorMinimumRadius: number }
@@ -1612,6 +1614,9 @@ export class FlameWorkerSession {
         break;
       case "setVibrancy":
         this.setTonemapParam("vibrancy", command.vibrancy);
+        break;
+      case "setHighlightPower":
+        this.setTonemapParam("highlightPower", command.highlightPower);
         break;
       case "setSupersample":
         this.setSupersample(command.supersample);

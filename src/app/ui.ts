@@ -3419,6 +3419,8 @@ export class Ui {
   /** Solid's authored floor stays available while its effective Balloon
    * suppresses the horizon; detail rows depend only on authored intent. */
   private readonly solidFloorDependentRows: readonly HTMLElement[];
+  private readonly flameHighlightPowerRow: HTMLElement;
+  private readonly flameHighlightHint: HTMLElement;
   /** Solid's twin of the pentagrid detail rows. */
   private readonly solidFloorPentagridRows: readonly HTMLElement[];
 
@@ -4254,6 +4256,8 @@ export class Ui {
       "surfaceFloorPentagridPaletteRow",
       "surfaceFloorPentagridGroutRow",
     ].map((id) => this.byId(id));
+    this.flameHighlightPowerRow = this.byId("flameHighlightPowerRow");
+    this.flameHighlightHint = this.byId("flameHighlightHint");
     this.solidFloorDependentRows = [
       this.byId("solidFloorPaletteTieRow"),
       this.byId("solidFloorPatternRow"),
@@ -5698,6 +5702,14 @@ export class Ui {
    * the pentagrid details until the pattern itself is selected. The Balloon
    * precedence is renderer-side, so it never disables or clears the
    * independently persisted editor. */
+  /** Flame's highlight power is dependent detail of its switch: hidden
+   * while the hue-keeping highlight is off (absent in the document). */
+  private syncFlameHighlightRow(state: AppState): void {
+    const on = state.flame.highlightPower !== undefined;
+    this.flameHighlightPowerRow.classList.toggle("hidden", !on);
+    this.flameHighlightHint.classList.toggle("hidden", !on);
+  }
+
   private syncSolidFloorRows(state: AppState): void {
     for (const row of this.solidFloorDependentRows) {
       row.classList.toggle("hidden", !state.solid.floorEnabled);
@@ -6802,6 +6814,7 @@ export class Ui {
     // authored editor in place without clearing its document state.
     this.syncBalloonRows(panelContext);
     this.syncSolidFloorRows(state);
+    this.syncFlameHighlightRow(state);
     this.syncSurfaceFloorRows(panelContext);
     // The shape trap independently states the same forward-orbit consumer
     // set; it is not inferred from Balloon's complementary refusal. Sub-rows

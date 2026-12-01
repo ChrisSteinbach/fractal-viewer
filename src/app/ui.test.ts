@@ -1390,8 +1390,9 @@ describe("Ui table-driven exact numeric controls", () => {
     // offset XYZ, the three w-plane turns, the w offset), the eight
     // sphairahedron sliders (za, zb, z2, the inversion sphere's cx/cy/cz/
     // cw/r), and the fourteen pentagrid floor sliders (five phason shifts,
-    // rotation and grout in BOTH Floor sections).
-    expect(ranges).toHaveLength(96);
+    // rotation and grout in BOTH Floor sections), and Flame's highlight
+    // power.
+    expect(ranges).toHaveLength(97);
     for (const spec of ranges) {
       const slider = document.getElementById(spec.id);
       const number = exactInput(spec.id);
