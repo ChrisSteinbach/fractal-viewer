@@ -154,8 +154,13 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
   // perspective's default (dist 0, angle 0) is the same — flam3 renders it
   // NaN, the finite extension renders it as the origin. This generator
   // deliberately authors no variation parameters, so rolling either here
-  // would add a broken warp rather than a usable random feature.
-  (type) => type !== "linear" && type !== "pdj" && type !== "perspective",
+  // would add a broken warp rather than a usable random feature. parabola's
+  // two zero amplitudes are flam3's default too: the zero map.
+  (type) =>
+    type !== "linear" &&
+    type !== "pdj" &&
+    type !== "perspective" &&
+    type !== "parabola",
 );
 
 const FINAL_TRANSFORM_NULL_PROBABILITY = 0.75;

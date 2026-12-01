@@ -948,6 +948,13 @@ ignored-attribute list. This is the largest move on this corpus so far
 show in the implemented-presence line. The top of the ignored table is
 still pie 27, bent2 24, popcorn 24, fan2 23, wedge_sph/tangent/blob 22.
 
+FLAM3 BATCH 5 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
+skipped for want of the provisioned flam3): 16/200 clean (8.0%), up from
+13/200; importer/scan cross-check 0/1122 mismatches; no batch-5 name or
+parameter remains in any ignored-attribute list. popcorn (24 genomes) leaves
+the top of the table, which is now pie 27, bent2 24, fan2 23,
+wedge_sph/tangent/blob 22.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -1020,6 +1027,16 @@ tuple was already counted, because the census charges declared parameters
 whether or not a genome writes them, so the 32-float pool needed no
 resize. Next on the curve: flower 71.5, blob 73.2, pre_blur 74.9, ngon 76.4,
 fan2 78.3, pie 79.9 (batch 4's six).
+
+FLAM3 BATCH 5 (2026-12-01, same corpus), shipped AHEAD of batch 4 because
+waves2 is the variation behind the brood genome (electricsheep.247.26977)
+that opened the coverage epic: 45/99 implemented, 26,436 genomes (76.6%)
+clean. That is off the greedy curve by construction — the curve's 89.2% for
+these seven assumes batch 4's six first — and the reordered curve agrees:
+batch 4's six now take it to exactly 89.2 (flower 78.7, pre_blur 80.7, fan2
+82.7, ngon 84.8, blob 87.2, pie 89.2). Slot demand unchanged (lanes max 7;
+pool p99.99 14 / max 20; the p99.99 morph pair 10 lanes / 28 floats still
+fits).
 
 ### flame-estimate-progress
 

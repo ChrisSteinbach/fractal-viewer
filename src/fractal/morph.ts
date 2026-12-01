@@ -143,6 +143,10 @@ import {
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
   CLASSIC_SUPER_SHAPE_PARAMS,
+  CLASSIC_DISC2_ROT,
+  CLASSIC_DISC2_TWIST,
+  CLASSIC_PARABOLA_PARAMS,
+  CLASSIC_WAVES2_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -337,6 +341,14 @@ type VariationInfo = {
   superShapeN2?: number;
   superShapeN3?: number;
   superShapeHoles?: number;
+  parabolaHeight?: number;
+  parabolaWidth?: number;
+  waves2ScaleX?: number;
+  waves2ScaleY?: number;
+  waves2FreqX?: number;
+  waves2FreqY?: number;
+  disc2Rot?: number;
+  disc2Twist?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -382,6 +394,14 @@ function variationInfo(
         superShapeN2: v.superShapeN2,
         superShapeN3: v.superShapeN3,
         superShapeHoles: v.superShapeHoles,
+        parabolaHeight: v.parabolaHeight,
+        parabolaWidth: v.parabolaWidth,
+        waves2ScaleX: v.waves2ScaleX,
+        waves2ScaleY: v.waves2ScaleY,
+        waves2FreqX: v.waves2FreqX,
+        waves2FreqY: v.waves2FreqY,
+        disc2Rot: v.disc2Rot,
+        disc2Twist: v.disc2Twist,
       });
       continue;
     }
@@ -418,6 +438,15 @@ function variationInfo(
     if (v.superShapeN3 !== undefined) existing.superShapeN3 = v.superShapeN3;
     if (v.superShapeHoles !== undefined)
       existing.superShapeHoles = v.superShapeHoles;
+    if (v.parabolaHeight !== undefined)
+      existing.parabolaHeight = v.parabolaHeight;
+    if (v.parabolaWidth !== undefined) existing.parabolaWidth = v.parabolaWidth;
+    if (v.waves2ScaleX !== undefined) existing.waves2ScaleX = v.waves2ScaleX;
+    if (v.waves2ScaleY !== undefined) existing.waves2ScaleY = v.waves2ScaleY;
+    if (v.waves2FreqX !== undefined) existing.waves2FreqX = v.waves2FreqX;
+    if (v.waves2FreqY !== undefined) existing.waves2FreqY = v.waves2FreqY;
+    if (v.disc2Rot !== undefined) existing.disc2Rot = v.disc2Rot;
+    if (v.disc2Twist !== undefined) existing.disc2Twist = v.disc2Twist;
   }
   return info;
 }
@@ -628,6 +657,64 @@ function lerpVariations(
       t,
     );
     if (superShapeHoles !== undefined) result.superShapeHoles = superShapeHoles;
+    // flam3 batch 5: the raw values lerp through flam3's zero defaults; the
+    // disc2 resolver re-runs its precalc on the blend.
+    const parabolaHeight = lerpOptional(
+      av?.parabolaHeight,
+      bv?.parabolaHeight,
+      CLASSIC_PARABOLA_PARAMS.height,
+      t,
+    );
+    if (parabolaHeight !== undefined) result.parabolaHeight = parabolaHeight;
+    const parabolaWidth = lerpOptional(
+      av?.parabolaWidth,
+      bv?.parabolaWidth,
+      CLASSIC_PARABOLA_PARAMS.width,
+      t,
+    );
+    if (parabolaWidth !== undefined) result.parabolaWidth = parabolaWidth;
+    const waves2ScaleX = lerpOptional(
+      av?.waves2ScaleX,
+      bv?.waves2ScaleX,
+      CLASSIC_WAVES2_PARAMS.scaleX,
+      t,
+    );
+    if (waves2ScaleX !== undefined) result.waves2ScaleX = waves2ScaleX;
+    const waves2ScaleY = lerpOptional(
+      av?.waves2ScaleY,
+      bv?.waves2ScaleY,
+      CLASSIC_WAVES2_PARAMS.scaleY,
+      t,
+    );
+    if (waves2ScaleY !== undefined) result.waves2ScaleY = waves2ScaleY;
+    const waves2FreqX = lerpOptional(
+      av?.waves2FreqX,
+      bv?.waves2FreqX,
+      CLASSIC_WAVES2_PARAMS.freqX,
+      t,
+    );
+    if (waves2FreqX !== undefined) result.waves2FreqX = waves2FreqX;
+    const waves2FreqY = lerpOptional(
+      av?.waves2FreqY,
+      bv?.waves2FreqY,
+      CLASSIC_WAVES2_PARAMS.freqY,
+      t,
+    );
+    if (waves2FreqY !== undefined) result.waves2FreqY = waves2FreqY;
+    const disc2Rot = lerpOptional(
+      av?.disc2Rot,
+      bv?.disc2Rot,
+      CLASSIC_DISC2_ROT,
+      t,
+    );
+    if (disc2Rot !== undefined) result.disc2Rot = disc2Rot;
+    const disc2Twist = lerpOptional(
+      av?.disc2Twist,
+      bv?.disc2Twist,
+      CLASSIC_DISC2_TWIST,
+      t,
+    );
+    if (disc2Twist !== undefined) result.disc2Twist = disc2Twist;
     return result;
   });
 }

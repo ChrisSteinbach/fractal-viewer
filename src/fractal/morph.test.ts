@@ -420,6 +420,35 @@ describe("lerpSystem fold radii", () => {
     expect("superShapeRnd" in ss).toBe(false);
   });
 
+  it("lerps batch 5's raw parameters through flam3's zero defaults when one side omits them", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "waves2", weight: 1, waves2FreqY: 20 },
+            { type: "disc2", weight: 1, disc2Twist: 0.8 },
+          ],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "waves2", weight: 1, waves2ScaleX: 1 },
+            { type: "disc2", weight: 1 },
+          ],
+        }),
+      ],
+    });
+    const [w2, d2] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(w2.waves2FreqY).toBeCloseTo(10, 10);
+    expect(w2.waves2ScaleX).toBeCloseTo(0.5, 10);
+    expect("waves2ScaleY" in w2).toBe(false);
+    expect(d2.disc2Twist).toBeCloseTo(0.4, 10);
+    expect("disc2Rot" in d2).toBe(false);
+  });
+
   it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
     const a = system({
       transforms: [

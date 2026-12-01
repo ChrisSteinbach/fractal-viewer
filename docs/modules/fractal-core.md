@@ -144,12 +144,13 @@ they say more.
   `Variation` adds only type-owned optional fields: fold radii; julian/
   juliascope/curl params; `bipolarShift`; `pdjA/B/C/D`; and
   `rectanglesX/Y`; `rings2Val`, `radialBlurAngle`, `perspectiveAngle/Dist`;
-  `superShapeRnd/M/N1/N2/N3/Holes`.
+  `superShapeRnd/M/N1/N2/N3/Holes`; `parabolaHeight/Width`,
+  `waves2ScaleX/ScaleY/FreqX/FreqY`, `disc2Rot/Twist`.
   Shared resolvers own every absent default; bipolar shift, all PDJ
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 43 append-only types: 38 flam3 names with its formulas,
+- `variations.ts` — 50 append-only types: 45 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -195,16 +196,30 @@ vfcos·y·t)`; exponential `e^(x-1)·(cos πy, sin πy)`. Finite extensions:
   `r·(cos a, sin a)`, bound live from `PreAffineCoupling` like rings/waves;
   power `r^(x/r)·(y/r, x/r)`, planar zero at `r=0` (flam3 NaN, and the
   limit is direction-dependent); bent doubles negative x and halves
-  negative y; cross `(x,y)·√(1/((x²-y²)²+1e-10))`, no pole. All
-  Surface/escape/bulb/quaternion analyzers name these twenty-six flam3-batch
+  negative y; cross `(x,y)·√(1/((x²-y²)²+1e-10))`, no pole. Batch 5
+  (ids 43..49; batch 4 is still open, ids follow shipping order), flam3
+  3.1.1 verbatim: cosine `(cos πx·cosh y, -sin πx·sinh y)`; popcorn
+  `(x+c20·sin(tan 3y), y+c21·sin(tan 3x))`, bound live from
+  `PreAffineCoupling`; parabola `(h·sin²r·U₁, w·cos r·U₂)`, two draws,
+  height first, default the zero map (so the random generator and the
+  mutation wildcard skip it, PDJ's reason); waves2 `(x+sx·sin(y·fx),
+y+sy·sin(x·fy))`, default the identity; disc2 `t=rot·π·(x+y)`,
+  `r=atan2(x,y)/π`, `((sin t+cosadd)r, (cos t+sinadd)r)`, with
+  `resolveDisc2Params` the one definition of flam3's `disc2_precalc`
+  (`sinadd/cosadd = sin/cos twist - 1`, scaled by `1+twist∓2π` past ±2π);
+  secant2 `w·x`, `w·(1/cos(w·r) ± 1)` (+ where the cosine is negative) and
+  arch `a=U·w·π`, `w·(sin a, sin²a/cos a)` — both bound to their own weight
+  `w` (flam3's "non-standard" use), returned without it. Neither has an
+  isolated NaN pole; an exact zero cosine overflows and reseeds. All
+  Surface/escape/bulb/quaternion analyzers name these thirty-three flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
   the shared function and `sphereFoldLipschitz=fR²/mR²`. `triplexPow8`
   remains the trig-free White/Nylander form; triplex powers are not repeated
-  squaring. `composeVariations(list, coupling)` binds rings, waves and fan once,
+  squaring. `composeVariations(list, coupling)` binds rings, waves, fan and popcorn once,
   from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
-- `variations4.ts` — same 43 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 50 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

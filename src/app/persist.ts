@@ -1590,6 +1590,22 @@ function decodeVariations(raw: unknown): Variation[] | null {
     const superShapeHoles = decodeVariationParam(v.superShapeHoles);
     if (superShapeHoles !== undefined)
       decoded.superShapeHoles = superShapeHoles;
+    const parabolaHeight = decodeVariationParam(v.parabolaHeight);
+    if (parabolaHeight !== undefined) decoded.parabolaHeight = parabolaHeight;
+    const parabolaWidth = decodeVariationParam(v.parabolaWidth);
+    if (parabolaWidth !== undefined) decoded.parabolaWidth = parabolaWidth;
+    const waves2ScaleX = decodeVariationParam(v.waves2ScaleX);
+    if (waves2ScaleX !== undefined) decoded.waves2ScaleX = waves2ScaleX;
+    const waves2ScaleY = decodeVariationParam(v.waves2ScaleY);
+    if (waves2ScaleY !== undefined) decoded.waves2ScaleY = waves2ScaleY;
+    const waves2FreqX = decodeVariationParam(v.waves2FreqX);
+    if (waves2FreqX !== undefined) decoded.waves2FreqX = waves2FreqX;
+    const waves2FreqY = decodeVariationParam(v.waves2FreqY);
+    if (waves2FreqY !== undefined) decoded.waves2FreqY = waves2FreqY;
+    const disc2Rot = decodeVariationParam(v.disc2Rot);
+    if (disc2Rot !== undefined) decoded.disc2Rot = disc2Rot;
+    const disc2Twist = decodeVariationParam(v.disc2Twist);
+    if (disc2Twist !== undefined) decoded.disc2Twist = disc2Twist;
     variations.push(decoded);
   }
   return variations;
@@ -2901,6 +2917,14 @@ interface EncodedVariation {
   superShapeN2?: number;
   superShapeN3?: number;
   superShapeHoles?: number;
+  parabolaHeight?: number;
+  parabolaWidth?: number;
+  waves2ScaleX?: number;
+  waves2ScaleY?: number;
+  waves2FreqX?: number;
+  waves2FreqY?: number;
+  disc2Rot?: number;
+  disc2Twist?: number;
 }
 
 /**
@@ -3480,6 +3504,34 @@ function encodeTransform(
           geometryNumber,
         );
         if (superShapeHoles !== undefined) ev.superShapeHoles = superShapeHoles;
+        const parabolaHeight = encodeVariationParam(
+          v.parabolaHeight,
+          geometryNumber,
+        );
+        if (parabolaHeight !== undefined) ev.parabolaHeight = parabolaHeight;
+        const parabolaWidth = encodeVariationParam(
+          v.parabolaWidth,
+          geometryNumber,
+        );
+        if (parabolaWidth !== undefined) ev.parabolaWidth = parabolaWidth;
+        const waves2ScaleX = encodeVariationParam(
+          v.waves2ScaleX,
+          geometryNumber,
+        );
+        if (waves2ScaleX !== undefined) ev.waves2ScaleX = waves2ScaleX;
+        const waves2ScaleY = encodeVariationParam(
+          v.waves2ScaleY,
+          geometryNumber,
+        );
+        if (waves2ScaleY !== undefined) ev.waves2ScaleY = waves2ScaleY;
+        const waves2FreqX = encodeVariationParam(v.waves2FreqX, geometryNumber);
+        if (waves2FreqX !== undefined) ev.waves2FreqX = waves2FreqX;
+        const waves2FreqY = encodeVariationParam(v.waves2FreqY, geometryNumber);
+        if (waves2FreqY !== undefined) ev.waves2FreqY = waves2FreqY;
+        const disc2Rot = encodeVariationParam(v.disc2Rot, geometryNumber);
+        if (disc2Rot !== undefined) ev.disc2Rot = disc2Rot;
+        const disc2Twist = encodeVariationParam(v.disc2Twist, geometryNumber);
+        if (disc2Twist !== undefined) ev.disc2Twist = disc2Twist;
         return ev;
       });
     if (active.length > 0) e.variations = active;

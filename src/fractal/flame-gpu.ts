@@ -130,6 +130,9 @@ import {
   resolveRectanglesParams,
   resolveRings2Val,
   resolveSuperShapeParams,
+  resolveDisc2Params,
+  resolveParabolaParams,
+  resolveWaves2Params,
   rings2Dx,
 } from "./variations";
 import { buildPaletteLUT } from "./palette";
@@ -246,6 +249,17 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   power: 40,
   bent: 41,
   cross: 42,
+  // flam3 batch 5. parabola carries (height, width), waves2 (scalex,
+  // scaley, freqx, freqy) and disc2 (timespi, sinadd, cosadd) in the pool;
+  // popcorn reads the slot's own translation like fan; secant2 and arch
+  // read their own lane weight (applyVariation's w).
+  cosine: 43,
+  popcorn: 44,
+  parabola: 45,
+  waves2: 46,
+  disc2: 47,
+  secant2: 48,
+  arch: 49,
 };
 
 /**
@@ -1379,6 +1393,55 @@ fn applyVariation(
       let r = sqrt(1.0 / (s * s + FLAM3_EPS));
       return vec3f(p.x * r, p.y * r, p.z);
     }
+    case 43u: { // cosine — flam3 var20.
+      let a = p.x * PI;
+      return vec3f(cos(a) * cosh(p.y), -sin(a) * sinh(p.y), p.z);
+    }
+    case 44u: { // popcorn — flam3 var17 on the slot's own pre-affine translation:
+      // c20 = rowX.w, c21 = rowY.w.
+      let c20 = slots[slotIdx].rowX.w;
+      let c21 = slots[slotIdx].rowY.w;
+      return vec3f(p.x + c20 * sin(tan(3.0 * p.y)), p.y + c21 * sin(tan(3.0 * p.x)), p.z);
+    }
+    case 45u: { // parabola — flam3 var53; pool (height, width). TWO draws,
+      // height's first.
+      let h = slotParam(slotIdx, po);
+      let wd = slotParam(slotIdx, po + 1u);
+      let r = length(p.xy);
+      let sr = sin(r);
+      let ox = h * sr * sr * rand01(rng);
+      let oy = wd * cos(r) * rand01(rng);
+      return vec3f(ox, oy, p.z);
+    }
+    case 46u: { // waves2 — flam3 var81; pool (scalex, scaley, freqx, freqy).
+      let sx = slotParam(slotIdx, po);
+      let sy = slotParam(slotIdx, po + 1u);
+      let fx = slotParam(slotIdx, po + 2u);
+      let fy = slotParam(slotIdx, po + 3u);
+      return vec3f(p.x + sx * sin(p.y * fx), p.y + sy * sin(p.x * fy), p.z);
+    }
+    case 47u: { // disc2 — flam3 var49; pool (timespi, sinadd, cosadd), the
+      // resolver's precalc. a = atan2(x, y), flam3's swapped precalc_atan;
+      // C's atan2(0, 0) = 0 is spelled out (WGSL leaves it undefined).
+      let timespi = slotParam(slotIdx, po);
+      let sinadd = slotParam(slotIdx, po + 1u);
+      let cosadd = slotParam(slotIdx, po + 2u);
+      let t = timespi * (p.x + p.y);
+      let r = select(atan2(p.x, p.y), 0.0, p.x == 0.0 && p.y == 0.0) / PI;
+      return vec3f((sin(t) + cosadd) * r, (cos(t) + sinadd) * r, p.z);
+    }
+    case 48u: { // secant2 — flam3 var46; the lane weight sits INSIDE the
+      // cosine, and the loop multiplies the returned (x, 1/cos ± 1) back.
+      let cr = cos(laneWeight * length(p.xy));
+      let icr = 1.0 / cr;
+      return vec3f(p.x, select(icr - 1.0, icr + 1.0, cr < 0.0), p.z);
+    }
+    case 49u: { // arch — flam3 var41; ONE draw scaled by the lane weight,
+      // which the loop multiplies back onto (sin a, sin²a / cos a).
+      let a = rand01(rng) * laneWeight * PI;
+      let s = sin(a);
+      return vec3f(s, s * s / cos(a), p.z);
+    }
     default: {
       return p;
     }
@@ -2007,7 +2070,9 @@ function writeSlotPost(
  *   (dist, vsin, vfcos) — flam3's precalcs, run once by the resolvers;
  * - super_shape: (pm_4, n2, n3, rnd, holes, pneg1_n1) — the resolver's
  *   clamp and precalc, six floats;
- * - every other type: none (rings', waves' and fan's coefficients are the slot's
+ * - parabola: (height, width); waves2: (scalex, scaley, freqx, freqy);
+ *   disc2: (timespi, sinadd, cosadd) — flam3's precalc, run by the resolver;
+ * - every other type: none (rings', waves', fan's and popcorn's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
 export function variationLaneParams(v: Variation): number[] {
@@ -2048,6 +2113,18 @@ export function variationLaneParams(v: Variation): number[] {
   if (v.type === "super_shape") {
     const p = resolveSuperShapeParams(v);
     return [p.pm4, p.n2, p.n3, p.rnd, p.holes, p.pneg1N1];
+  }
+  if (v.type === "parabola") {
+    const p = resolveParabolaParams(v);
+    return [p.height, p.width];
+  }
+  if (v.type === "waves2") {
+    const p = resolveWaves2Params(v);
+    return [p.scaleX, p.scaleY, p.freqX, p.freqY];
+  }
+  if (v.type === "disc2") {
+    const p = resolveDisc2Params(v);
+    return [p.timespi, p.sinadd, p.cosadd];
   }
   return [];
 }

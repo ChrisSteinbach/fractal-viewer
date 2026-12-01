@@ -137,6 +137,14 @@ const VARIATION_FIELDS = {
   superShapeN2: true,
   superShapeN3: true,
   superShapeHoles: true,
+  parabolaHeight: true,
+  parabolaWidth: true,
+  waves2ScaleX: true,
+  waves2ScaleY: true,
+  waves2FreqX: true,
+  waves2FreqY: true,
+  disc2Rot: true,
+  disc2Twist: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -619,6 +627,14 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "superShapeN2", path);
   finiteOptional(entry, "superShapeN3", path);
   finiteOptional(entry, "superShapeHoles", path);
+  finiteOptional(entry, "parabolaHeight", path);
+  finiteOptional(entry, "parabolaWidth", path);
+  finiteOptional(entry, "waves2ScaleX", path);
+  finiteOptional(entry, "waves2ScaleY", path);
+  finiteOptional(entry, "waves2FreqX", path);
+  finiteOptional(entry, "waves2FreqY", path);
+  finiteOptional(entry, "disc2Rot", path);
+  finiteOptional(entry, "disc2Twist", path);
   return type;
 }
 

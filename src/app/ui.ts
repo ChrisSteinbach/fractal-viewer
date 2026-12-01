@@ -53,6 +53,10 @@ import {
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
   CLASSIC_SUPER_SHAPE_PARAMS,
+  CLASSIC_DISC2_ROT,
+  CLASSIC_DISC2_TWIST,
+  CLASSIC_PARABOLA_PARAMS,
+  CLASSIC_WAVES2_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1110,7 +1114,15 @@ type VariationParamKey =
   | "superShapeN1"
   | "superShapeN2"
   | "superShapeN3"
-  | "superShapeHoles";
+  | "superShapeHoles"
+  | "parabolaHeight"
+  | "parabolaWidth"
+  | "waves2ScaleX"
+  | "waves2ScaleY"
+  | "waves2FreqX"
+  | "waves2FreqY"
+  | "disc2Rot"
+  | "disc2Twist";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1122,7 +1134,10 @@ type EditorParametricVariationType =
   | "rings2"
   | "radial_blur"
   | "perspective"
-  | "super_shape";
+  | "super_shape"
+  | "parabola"
+  | "waves2"
+  | "disc2";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1165,6 +1180,20 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["superShapeN3", "Exponent 3"],
     ["superShapeHoles", "Holes"],
   ],
+  parabola: [
+    ["parabolaHeight", "Height"],
+    ["parabolaWidth", "Width"],
+  ],
+  waves2: [
+    ["waves2ScaleX", "X scale"],
+    ["waves2ScaleY", "Y scale"],
+    ["waves2FreqX", "X frequency"],
+    ["waves2FreqY", "Y frequency"],
+  ],
+  disc2: [
+    ["disc2Rot", "Rotation"],
+    ["disc2Twist", "Twist"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1192,7 +1221,9 @@ function isEditorParametricVariationType(
  * perspective distance `[-4, 4]` around flam3's rolled `[1, 3]`. Batch 3's
  * super_shape follows the Electric Sheep corpus: rnd `[0, 1]` (flam3's
  * parser clamp), m `[0, 12]`, the three exponents `[-2, 40]` and holes
- * `[-1, 4]`. `step` is the Arrow
+ * `[-1, 4]`. Batch 5 follows the same corpus: parabola amplitudes and
+ * waves2 scales `[-2, 2]`, waves2 frequencies `[-25, 25]`, disc2 rotation
+ * `[-5, 5]` and twist `[-7, 7]` (past ±2π, flam3's precalc branch). `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1224,6 +1255,14 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   superShapeN2: { min: -2, max: 40, step: 0.005 },
   superShapeN3: { min: -2, max: 40, step: 0.005 },
   superShapeHoles: { min: -1, max: 4, step: 0.005 },
+  parabolaHeight: { min: -2, max: 2, step: 0.005 },
+  parabolaWidth: { min: -2, max: 2, step: 0.005 },
+  waves2ScaleX: { min: -2, max: 2, step: 0.005 },
+  waves2ScaleY: { min: -2, max: 2, step: 0.005 },
+  waves2FreqX: { min: -25, max: 25, step: 0.005 },
+  waves2FreqY: { min: -25, max: 25, step: 0.005 },
+  disc2Rot: { min: -5, max: 5, step: 0.005 },
+  disc2Twist: { min: -7, max: 7, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1250,6 +1289,14 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   superShapeN2: CLASSIC_SUPER_SHAPE_PARAMS.n2,
   superShapeN3: CLASSIC_SUPER_SHAPE_PARAMS.n3,
   superShapeHoles: CLASSIC_SUPER_SHAPE_PARAMS.holes,
+  parabolaHeight: CLASSIC_PARABOLA_PARAMS.height,
+  parabolaWidth: CLASSIC_PARABOLA_PARAMS.width,
+  waves2ScaleX: CLASSIC_WAVES2_PARAMS.scaleX,
+  waves2ScaleY: CLASSIC_WAVES2_PARAMS.scaleY,
+  waves2FreqX: CLASSIC_WAVES2_PARAMS.freqX,
+  waves2FreqY: CLASSIC_WAVES2_PARAMS.freqY,
+  disc2Rot: CLASSIC_DISC2_ROT,
+  disc2Twist: CLASSIC_DISC2_TWIST,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -1999,6 +2046,9 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   rings2: "Rings 2",
   radial_blur: "Radial blur",
   super_shape: "Super shape",
+  waves2: "Waves 2",
+  disc2: "Disc 2",
+  secant2: "Secant 2",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -2055,7 +2105,15 @@ function variationsEqual(
         v.superShapeN1 === b[i].superShapeN1 &&
         v.superShapeN2 === b[i].superShapeN2 &&
         v.superShapeN3 === b[i].superShapeN3 &&
-        v.superShapeHoles === b[i].superShapeHoles,
+        v.superShapeHoles === b[i].superShapeHoles &&
+        v.parabolaHeight === b[i].parabolaHeight &&
+        v.parabolaWidth === b[i].parabolaWidth &&
+        v.waves2ScaleX === b[i].waves2ScaleX &&
+        v.waves2ScaleY === b[i].waves2ScaleY &&
+        v.waves2FreqX === b[i].waves2FreqX &&
+        v.waves2FreqY === b[i].waves2FreqY &&
+        v.disc2Rot === b[i].disc2Rot &&
+        v.disc2Twist === b[i].disc2Twist,
     )
   );
 }

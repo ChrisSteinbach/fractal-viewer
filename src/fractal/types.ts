@@ -135,6 +135,20 @@ export const VARIATION_TYPES = [
   "power",
   "bent",
   "cross",
+  // flam3 batch 5 — unlock positions 25..31 of the same measured order
+  // (batch 4 is still open; ids stay append-only in shipping order, so
+  // these take 43..49). All seven act in the xy-plane and carry z/w.
+  // `popcorn` reads the live composed pre-affine translation (c20, c21);
+  // `parabola` draws twice and `arch` once; `arch` and `secant2` read their
+  // OWN blend weight inside the formula (flam3's "non-standard" use), so
+  // their composed entries are bound to it at compose time.
+  "cosine",
+  "popcorn",
+  "parabola",
+  "waves2",
+  "disc2",
+  "secant2",
+  "arch",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -218,6 +232,14 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * `resolveSuperShapeParams` is the one definition and owns flam3's
  * precalc (`pm_4 = m/4`, `pneg1_n1 = -1/n1`) and its parser's clamp of
  * rnd to [0, 1]. `fan` has no field — it reads the live pre-affine.
+ *
+ * FLAM3 BATCH 5 adds three families: `parabolaHeight`/`parabolaWidth`
+ * (`parabola`), `waves2ScaleX`/`ScaleY`/`FreqX`/`FreqY` (`waves2`) and
+ * `disc2Rot`/`disc2Twist` (`disc2`). ABSENT MEANS flam3's own default, 0
+ * for all eight. `resolveParabolaParams`, `resolveWaves2Params` and
+ * `resolveDisc2Params` are the one definitions; the last owns flam3's
+ * `disc2_precalc` (timespi, sinadd, cosadd). `popcorn` has no field — it
+ * reads the live pre-affine.
  */
 export interface Variation {
   type: VariationType;
@@ -341,6 +363,28 @@ export interface Variation {
   /** flam3's `super_shape_holes`, subtracted from the radius. Absent or
    * non-finite ⇒ 0. `super_shape` only. */
   superShapeHoles?: number;
+  /** flam3's `parabola_height` (x amplitude). Absent or non-finite ⇒ 0.
+   * `parabola` only. */
+  parabolaHeight?: number;
+  /** flam3's `parabola_width` (y amplitude). Absent or non-finite ⇒ 0.
+   * `parabola` only. */
+  parabolaWidth?: number;
+  /** flam3's `waves2_scalex`. Absent or non-finite ⇒ 0. `waves2` only. */
+  waves2ScaleX?: number;
+  /** flam3's `waves2_scaley`. Absent or non-finite ⇒ 0. `waves2` only. */
+  waves2ScaleY?: number;
+  /** flam3's `waves2_freqx` (the frequency of the x wave, read off y).
+   * Absent or non-finite ⇒ 0. `waves2` only. */
+  waves2FreqX?: number;
+  /** flam3's `waves2_freqy` (the frequency of the y wave, read off x).
+   * Absent or non-finite ⇒ 0. `waves2` only. */
+  waves2FreqY?: number;
+  /** flam3's `disc2_rot`, in half turns (timespi = rot·π). Absent or
+   * non-finite ⇒ 0. `disc2` only. */
+  disc2Rot?: number;
+  /** flam3's `disc2_twist`, in radians. Absent or non-finite ⇒ 0.
+   * `disc2` only. */
+  disc2Twist?: number;
 }
 
 /**

@@ -17,15 +17,15 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Thirty-eight of our forty-three {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Forty-five of our fifty {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Ten parameter-bearing families carry their values through flam3's own
+ *    Thirteen parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
- *    `perspective_dist`, `super_shape_n1`, …); `rings`, `waves` and `fan`
- *    read the xform's own coefs, as
+ *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`, …);
+ *    `rings`, `waves`, `fan` and `popcorn` read the xform's own coefs, as
  *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
  *    other five — the Mandelbox fold family and the two escape-time power
@@ -110,6 +110,10 @@ import {
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
   CLASSIC_SUPER_SHAPE_PARAMS,
+  CLASSIC_DISC2_ROT,
+  CLASSIC_DISC2_TWIST,
+  CLASSIC_PARABOLA_PARAMS,
+  CLASSIC_WAVES2_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -125,6 +129,9 @@ import {
   resolveRectanglesParams,
   resolveRings2Val,
   resolveSuperShapeParams,
+  resolveDisc2Params,
+  resolveParabolaParams,
+  resolveWaves2Params,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -219,7 +226,15 @@ type ParametricParamKey =
   | "superShapeN1"
   | "superShapeN2"
   | "superShapeN3"
-  | "superShapeHoles";
+  | "superShapeHoles"
+  | "parabolaHeight"
+  | "parabolaWidth"
+  | "waves2ScaleX"
+  | "waves2ScaleY"
+  | "waves2FreqX"
+  | "waves2FreqY"
+  | "disc2Rot"
+  | "disc2Twist";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -229,7 +244,10 @@ type FlameParametricVariationType =
   | "rings2"
   | "radial_blur"
   | "perspective"
-  | "super_shape";
+  | "super_shape"
+  | "parabola"
+  | "waves2"
+  | "disc2";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -272,6 +290,20 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["super_shape_n3", "superShapeN3"],
     ["super_shape_holes", "superShapeHoles"],
   ],
+  parabola: [
+    ["parabola_height", "parabolaHeight"],
+    ["parabola_width", "parabolaWidth"],
+  ],
+  waves2: [
+    ["waves2_scalex", "waves2ScaleX"],
+    ["waves2_scaley", "waves2ScaleY"],
+    ["waves2_freqx", "waves2FreqX"],
+    ["waves2_freqy", "waves2FreqY"],
+  ],
+  disc2: [
+    ["disc2_rot", "disc2Rot"],
+    ["disc2_twist", "disc2Twist"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -299,7 +331,8 @@ function attachVariationParams(el: Element, v: Variation): void {
  * parameters — the julian/juliascope/curl fields plus `bipolar_shift`,
  * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
  * `rings2_val`, `radial_blur_angle`, `perspective_angle`/
- * `perspective_dist` and the six `super_shape_*` — which the variation branch reads
+ * `perspective_dist`, the six `super_shape_*`, `parabola_height`/`_width`,
+ * the four `waves2_*` and `disc2_rot`/`_twist` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -346,6 +379,14 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "super_shape_n2",
   "super_shape_n3",
   "super_shape_holes",
+  "parabola_height",
+  "parabola_width",
+  "waves2_scalex",
+  "waves2_scaley",
+  "waves2_freqx",
+  "waves2_freqy",
+  "disc2_rot",
+  "disc2_twist",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1449,6 +1490,30 @@ function variationAttrs(t: Transform): string {
       if (p.n2 !== d.n2) out += ` super_shape_n2="${fmt(p.n2)}"`;
       if (p.n3 !== d.n3) out += ` super_shape_n3="${fmt(p.n3)}"`;
       if (p.holes !== d.holes) out += ` super_shape_holes="${fmt(p.holes)}"`;
+      continue;
+    }
+    // flam3 batch 5: every default is 0; raw values, never disc2's precalc.
+    if (type === "parabola") {
+      const p = resolveParabolaParams(entry);
+      const d = CLASSIC_PARABOLA_PARAMS;
+      if (p.height !== d.height) out += ` parabola_height="${fmt(p.height)}"`;
+      if (p.width !== d.width) out += ` parabola_width="${fmt(p.width)}"`;
+      continue;
+    }
+    if (type === "waves2") {
+      const p = resolveWaves2Params(entry);
+      const d = CLASSIC_WAVES2_PARAMS;
+      if (p.scaleX !== d.scaleX) out += ` waves2_scalex="${fmt(p.scaleX)}"`;
+      if (p.scaleY !== d.scaleY) out += ` waves2_scaley="${fmt(p.scaleY)}"`;
+      if (p.freqX !== d.freqX) out += ` waves2_freqx="${fmt(p.freqX)}"`;
+      if (p.freqY !== d.freqY) out += ` waves2_freqy="${fmt(p.freqY)}"`;
+      continue;
+    }
+    if (type === "disc2") {
+      const p = resolveDisc2Params(entry);
+      if (p.rot !== CLASSIC_DISC2_ROT) out += ` disc2_rot="${fmt(p.rot)}"`;
+      if (p.twist !== CLASSIC_DISC2_TWIST)
+        out += ` disc2_twist="${fmt(p.twist)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;

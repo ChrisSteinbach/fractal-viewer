@@ -114,6 +114,17 @@ they say more.
   `--display=:0`, quiet-certified, 2026-12-01): density TV 0.0040/0.0029
   against 0.02. A deliberately broken kernel (fan reading atan2(y,x), bent's
   halves swapped) measured 0.47 and failed.
+  FLAM3 BATCH 5 (cases 43..49): cosine, popcorn, parabola, waves2, disc2,
+  secant2, arch. Pool floats: parabola (height, width), waves2 (scalex,
+  scaley, freqx, freqy), disc2 (timespi, sinadd, cosadd — the resolver's
+  precalc). popcorn reads the slot's own translation like fan. secant2 and
+  arch read `applyVariation`'s lane weight INSIDE their formulas (cos(w·r),
+  U·w·π) and return the unweighted value the loop multiplies back. disc2
+  spells out C's `atan2(0, 0) = 0`. Bench rows `flam3-batch-5`/`-4d` (RX
+  7900 XTX, `--display=:0`, quiet-certified, 2026-12-01): density TV
+  0.0027/0.0026 against 0.02. A deliberately broken kernel (waves2 reading
+  its own axis, secant2's weight dropped from the cosine) measured 0.60 and
+  failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
