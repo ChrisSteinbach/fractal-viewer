@@ -1445,6 +1445,84 @@ function flam3Batch44(): Transform[] {
   ];
 }
 
+/** flam3 batch 6: rays, tangent, blade, conic, split, twintrian, bent2 and
+ * wedge_sph beside linear contractions (batch 1's shape). conic, split,
+ * bent2 and wedge_sph author non-default params (pool floats; wedge_sph's
+ * count 3 and swirl make the wedge floor step); rays, blade and twintrian
+ * read their own lane weight inside the formula; the four draws (rays,
+ * blade, conic, twintrian) make this a DENSITY leg. The heavy-tailed warps
+ * (rays' 1/r², wedge_sph's 1/r) carry small weights so the cloud stays
+ * inside the escape wall. */
+function flam3Batch6(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "rays", weight: 0.05 },
+        { type: "tangent", weight: 0.12 },
+        {
+          type: "split",
+          weight: 0.25,
+          splitXSize: 0.8,
+          splitYSize: 1.5,
+        },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "blade", weight: 0.2 },
+        {
+          type: "conic",
+          weight: 0.2,
+          conicEccentricity: 0.6,
+          conicHoles: 0.2,
+        },
+        { type: "twintrian", weight: 0.04 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.45 },
+        { type: "bent2", weight: 0.2, bent2X: 2, bent2Y: -0.5 },
+        {
+          type: "wedge_sph",
+          weight: 0.05,
+          wedgeSphAngle: 0.7,
+          wedgeSphHole: 0.1,
+          wedgeSphCount: 3,
+          wedgeSphSwirl: 0.2,
+        },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch6} one dimension up, with batch 1's w blocks. */
+function flam3Batch64(): Transform[] {
+  const [t0, t1, t2] = flam3Batch6();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** The sparse-lane wire's round-trip fixture: every parameterized lane
  * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
  * with two different (power, dist) tuples around a parameterless lane —
@@ -2079,6 +2157,20 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-6",
+    transforms: flam3Batch6(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 56..63: rays', blade's and twintrian's lane-
+    // weight reads and draws, conic's draw and pool pair, split's sign
+    // bands, bent2's halves, wedge_sph's four-float tuple and wedge floor.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2630,6 +2722,22 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's cases over w-mixing orbits, off Slot4's pool and its
     // preBlurWeight word (byte 1300).
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-6-4d",
+    system: flam3Batch64,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's eight cases over w-mixing orbits, off Slot4's pool.
   },
   {
     kind: "4d",

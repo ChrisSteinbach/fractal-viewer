@@ -197,10 +197,10 @@ describe("decodeFlameFile", () => {
   });
 
   it("aggregates unknown variation attributes into one warning naming them", () => {
-    // `bent2`/`bent2_x` are still an unimplemented warp and its parameter
-    // (blob held this slot until flam3 batch 4 implemented it, as rings2
-    // and julian did before it).
-    const xml = `<flame><xform weight="1" bent2="1" bent2_x="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
+    // `escher`/`escher_beta` are still an unimplemented warp and its
+    // parameter (bent2 held this slot until flam3 batch 6 implemented it,
+    // as blob, rings2 and julian did before it).
+    const xml = `<flame><xform weight="1" escher="1" escher_beta="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
     const file = decodeFlameFile(xml);
     expect(file).not.toBeNull();
 
@@ -212,8 +212,8 @@ describe("decodeFlameFile", () => {
       /Unsupported flame features/i.test(w),
     );
     expect(unsupported).toHaveLength(1);
-    expect(unsupported[0]).toContain("bent2");
-    expect(unsupported[0]).toContain("bent2_x");
+    expect(unsupported[0]).toContain("escher");
+    expect(unsupported[0]).toContain("escher_beta");
   });
 
   it("imports a parametric julian with its params, cleanly — the genome needs no unsupported-features warning at all", () => {
@@ -527,6 +527,78 @@ describe("decodeFlameFile", () => {
       { type: "fan2", weight: 0.25, fan2X: 0.5, fan2Y: -0.1 },
       { type: "pie", weight: 0.05, pieSlices: 5, pieThickness: 0.3 },
       { type: "linear", weight: 0.4 },
+    ]);
+  });
+
+  it("imports flam3 batch 6 by name with its parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" wedge_sph_count="3" rays="0.1" tangent="0.05" blade="0.2" conic="0.3" conic_eccentricity="0.6" conic_holes="0.2" split="0.25" split_xsize="0.8" twintrian="0.15" bent2="0.4" bent2_y="-0.5" wedge_sph="0.35" wedge_sph_angle="0.7" wedge_sph_hole="0.1" wedge_sph_swirl="0.2" split_ysize="1.5" bent2_x="2" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "rays", weight: 0.1 },
+      { type: "tangent", weight: 0.05 },
+      { type: "blade", weight: 0.2 },
+      {
+        type: "conic",
+        weight: 0.3,
+        conicEccentricity: 0.6,
+        conicHoles: 0.2,
+      },
+      { type: "split", weight: 0.25, splitXSize: 0.8, splitYSize: 1.5 },
+      { type: "twintrian", weight: 0.15 },
+      { type: "bent2", weight: 0.4, bent2X: 2, bent2Y: -0.5 },
+      {
+        type: "wedge_sph",
+        weight: 0.35,
+        wedgeSphAngle: 0.7,
+        wedgeSphHole: 0.1,
+        wedgeSphCount: 3,
+        wedgeSphSwirl: 0.2,
+      },
+    ]);
+  });
+
+  it("exports batch 6's non-default raw parameters and re-imports them; defaults write nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            { type: "bent2", weight: 0.4, bent2X: 1, bent2Y: -0.5 },
+            {
+              type: "wedge_sph",
+              weight: 0.3,
+              wedgeSphCount: 1,
+              wedgeSphAngle: 0.7,
+            },
+            { type: "conic", weight: 0.2, conicEccentricity: 0.6 },
+            { type: "split", weight: 0.1, splitYSize: 1.5 },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch6");
+    expect(exported.xml).toContain('bent2_y="-0.5"');
+    expect(exported.xml).toContain('wedge_sph_angle="0.7"');
+    expect(exported.xml).toContain('conic_eccentricity="0.6"');
+    expect(exported.xml).toContain('split_ysize="1.5"');
+    expect(exported.xml).not.toContain("bent2_x");
+    expect(exported.xml).not.toContain("wedge_sph_count");
+    expect(exported.xml).not.toContain("conic_holes");
+    expect(exported.xml).not.toContain("split_xsize");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "bent2", weight: 0.4, bent2Y: -0.5 },
+      { type: "wedge_sph", weight: 0.3, wedgeSphAngle: 0.7 },
+      { type: "conic", weight: 0.2, conicEccentricity: 0.6 },
+      { type: "split", weight: 0.1, splitYSize: 1.5 },
     ]);
   });
 

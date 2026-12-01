@@ -583,3 +583,51 @@ describe("4D flam3 batch 4 parity", () => {
     expect([...blend(0.3, -0.2, 0.4, 0.9, Math.random)]).toEqual([0, 0, 0, 0]);
   });
 });
+
+describe("4D flam3 batch 6 parity", () => {
+  it("lifts every batch-6 warp exactly through xy with z and w carried", () => {
+    const cases: Variation[][] = [
+      [{ type: "rays", weight: 0.7 }],
+      [{ type: "tangent", weight: 0.4 }],
+      [{ type: "blade", weight: 0.8 }],
+      [
+        {
+          type: "conic",
+          weight: 0.5,
+          conicEccentricity: 0.6,
+          conicHoles: 0.2,
+        },
+      ],
+      [{ type: "split", weight: 0.9, splitXSize: 0.8, splitYSize: 1.5 }],
+      [{ type: "twintrian", weight: 0.6 }],
+      [{ type: "bent2", weight: 1.1, bent2X: 2, bent2Y: -0.5 }],
+      [
+        {
+          type: "wedge_sph",
+          weight: 0.5,
+          wedgeSphAngle: 0.7,
+          wedgeSphHole: 0.1,
+          wedgeSphCount: 3,
+          wedgeSphSwirl: 0.2,
+        },
+      ],
+    ];
+    for (const list of cases) {
+      const blend3 = composeVariations(list)!;
+      const blend4 = composeVariations4(list)!;
+      const summedWeight = list.reduce((s, v) => s + v.weight, 0);
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(summedWeight * w);
+      }
+    }
+  });
+});

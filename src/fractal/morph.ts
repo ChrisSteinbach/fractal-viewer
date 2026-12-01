@@ -152,6 +152,10 @@ import {
   CLASSIC_NGON_PARAMS,
   CLASSIC_FAN2_PARAMS,
   CLASSIC_PIE_PARAMS,
+  CLASSIC_BENT2_PARAMS,
+  CLASSIC_CONIC_PARAMS,
+  CLASSIC_SPLIT_PARAMS,
+  CLASSIC_WEDGE_SPH_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -368,6 +372,16 @@ type VariationInfo = {
   pieSlices?: number;
   pieRotation?: number;
   pieThickness?: number;
+  conicEccentricity?: number;
+  conicHoles?: number;
+  splitXSize?: number;
+  splitYSize?: number;
+  bent2X?: number;
+  bent2Y?: number;
+  wedgeSphAngle?: number;
+  wedgeSphHole?: number;
+  wedgeSphCount?: number;
+  wedgeSphSwirl?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -435,6 +449,16 @@ function variationInfo(
         pieSlices: v.pieSlices,
         pieRotation: v.pieRotation,
         pieThickness: v.pieThickness,
+        conicEccentricity: v.conicEccentricity,
+        conicHoles: v.conicHoles,
+        splitXSize: v.splitXSize,
+        splitYSize: v.splitYSize,
+        bent2X: v.bent2X,
+        bent2Y: v.bent2Y,
+        wedgeSphAngle: v.wedgeSphAngle,
+        wedgeSphHole: v.wedgeSphHole,
+        wedgeSphCount: v.wedgeSphCount,
+        wedgeSphSwirl: v.wedgeSphSwirl,
       });
       continue;
     }
@@ -494,6 +518,17 @@ function variationInfo(
     if (v.pieSlices !== undefined) existing.pieSlices = v.pieSlices;
     if (v.pieRotation !== undefined) existing.pieRotation = v.pieRotation;
     if (v.pieThickness !== undefined) existing.pieThickness = v.pieThickness;
+    if (v.conicEccentricity !== undefined)
+      existing.conicEccentricity = v.conicEccentricity;
+    if (v.conicHoles !== undefined) existing.conicHoles = v.conicHoles;
+    if (v.splitXSize !== undefined) existing.splitXSize = v.splitXSize;
+    if (v.splitYSize !== undefined) existing.splitYSize = v.splitYSize;
+    if (v.bent2X !== undefined) existing.bent2X = v.bent2X;
+    if (v.bent2Y !== undefined) existing.bent2Y = v.bent2Y;
+    if (v.wedgeSphAngle !== undefined) existing.wedgeSphAngle = v.wedgeSphAngle;
+    if (v.wedgeSphHole !== undefined) existing.wedgeSphHole = v.wedgeSphHole;
+    if (v.wedgeSphCount !== undefined) existing.wedgeSphCount = v.wedgeSphCount;
+    if (v.wedgeSphSwirl !== undefined) existing.wedgeSphSwirl = v.wedgeSphSwirl;
   }
   return info;
 }
@@ -851,6 +886,78 @@ function lerpVariations(
       t,
     );
     if (pieThickness !== undefined) result.pieThickness = pieThickness;
+    // flam3 batch 6: raw values lerp through flam3's own initializer.
+    const conicEccentricity = lerpOptional(
+      av?.conicEccentricity,
+      bv?.conicEccentricity,
+      CLASSIC_CONIC_PARAMS.eccentricity,
+      t,
+    );
+    if (conicEccentricity !== undefined)
+      result.conicEccentricity = conicEccentricity;
+    const conicHoles = lerpOptional(
+      av?.conicHoles,
+      bv?.conicHoles,
+      CLASSIC_CONIC_PARAMS.holes,
+      t,
+    );
+    if (conicHoles !== undefined) result.conicHoles = conicHoles;
+    const splitXSize = lerpOptional(
+      av?.splitXSize,
+      bv?.splitXSize,
+      CLASSIC_SPLIT_PARAMS.xSize,
+      t,
+    );
+    if (splitXSize !== undefined) result.splitXSize = splitXSize;
+    const splitYSize = lerpOptional(
+      av?.splitYSize,
+      bv?.splitYSize,
+      CLASSIC_SPLIT_PARAMS.ySize,
+      t,
+    );
+    if (splitYSize !== undefined) result.splitYSize = splitYSize;
+    const bent2X = lerpOptional(
+      av?.bent2X,
+      bv?.bent2X,
+      CLASSIC_BENT2_PARAMS.x,
+      t,
+    );
+    if (bent2X !== undefined) result.bent2X = bent2X;
+    const bent2Y = lerpOptional(
+      av?.bent2Y,
+      bv?.bent2Y,
+      CLASSIC_BENT2_PARAMS.y,
+      t,
+    );
+    if (bent2Y !== undefined) result.bent2Y = bent2Y;
+    const wedgeSphAngle = lerpOptional(
+      av?.wedgeSphAngle,
+      bv?.wedgeSphAngle,
+      CLASSIC_WEDGE_SPH_PARAMS.angle,
+      t,
+    );
+    if (wedgeSphAngle !== undefined) result.wedgeSphAngle = wedgeSphAngle;
+    const wedgeSphHole = lerpOptional(
+      av?.wedgeSphHole,
+      bv?.wedgeSphHole,
+      CLASSIC_WEDGE_SPH_PARAMS.hole,
+      t,
+    );
+    if (wedgeSphHole !== undefined) result.wedgeSphHole = wedgeSphHole;
+    const wedgeSphCount = lerpOptional(
+      av?.wedgeSphCount,
+      bv?.wedgeSphCount,
+      CLASSIC_WEDGE_SPH_PARAMS.count,
+      t,
+    );
+    if (wedgeSphCount !== undefined) result.wedgeSphCount = wedgeSphCount;
+    const wedgeSphSwirl = lerpOptional(
+      av?.wedgeSphSwirl,
+      bv?.wedgeSphSwirl,
+      CLASSIC_WEDGE_SPH_PARAMS.swirl,
+      t,
+    );
+    if (wedgeSphSwirl !== undefined) result.wedgeSphSwirl = wedgeSphSwirl;
     return result;
   });
 }

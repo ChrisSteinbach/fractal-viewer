@@ -134,8 +134,14 @@ export interface MutationOptions {
  * present-only fields to `nonlinearVariations`, each clamped to its editor
  * span (pie thickness to [0, 1]). Version 8 nodes refuse rather than
  * re-derive.
+ *
+ * Version 10's cause: flam3 batch 6 (rays, tangent, blade, conic, split,
+ * twintrian, bent2, wedge_sph) widened the wildcard pool (conic excluded —
+ * its default is the zero map) and assigned the conic/split/bent2/
+ * wedge_sph present-only fields to `nonlinearVariations`, each clamped to
+ * its editor span. Version 9 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 9 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 10 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -448,7 +454,9 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     type !== "pdj" &&
     type !== "perspective" &&
     type !== "parabola" &&
-    type !== "pre_blur",
+    type !== "pre_blur" &&
+    // conic's flam3 default (eccentricity 0) is the zero map.
+    type !== "conic",
 );
 
 /**
@@ -732,7 +740,11 @@ function jitterVariationEntry(
     v.type === "blob" ||
     v.type === "ngon" ||
     v.type === "fan2" ||
-    v.type === "pie"
+    v.type === "pie" ||
+    v.type === "conic" ||
+    v.type === "split" ||
+    v.type === "bent2" ||
+    v.type === "wedge_sph"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -1076,6 +1088,79 @@ function jitterParametricVariationEntry(
       jitterExactFlam3Coefficient(rng, v.pieThickness, spread, 1),
       0,
       1,
+    );
+  }
+  // flam3 batch 6, each to its editor span (the corpus's own ranges sit
+  // inside: eccentricity [0, 1], holes [0, 3], split sizes to ~3, bent2
+  // factors to ~1.5, wedge_sph angle [0, π], hole ±0.5, count 1..5).
+  if (v.conicEccentricity !== undefined) {
+    result.conicEccentricity = jitterExactFlam3Coefficient(
+      rng,
+      v.conicEccentricity,
+      spread,
+      2,
+    );
+  }
+  if (v.conicHoles !== undefined) {
+    result.conicHoles = jitterExactFlam3Coefficient(
+      rng,
+      v.conicHoles,
+      spread,
+      4,
+    );
+  }
+  if (v.splitXSize !== undefined) {
+    result.splitXSize = jitterExactFlam3Coefficient(
+      rng,
+      v.splitXSize,
+      spread,
+      3,
+    );
+  }
+  if (v.splitYSize !== undefined) {
+    result.splitYSize = jitterExactFlam3Coefficient(
+      rng,
+      v.splitYSize,
+      spread,
+      3,
+    );
+  }
+  if (v.bent2X !== undefined) {
+    result.bent2X = jitterExactFlam3Coefficient(rng, v.bent2X, spread, 2);
+  }
+  if (v.bent2Y !== undefined) {
+    result.bent2Y = jitterExactFlam3Coefficient(rng, v.bent2Y, spread, 2);
+  }
+  if (v.wedgeSphAngle !== undefined) {
+    result.wedgeSphAngle = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeSphAngle,
+      spread,
+      4,
+    );
+  }
+  if (v.wedgeSphHole !== undefined) {
+    result.wedgeSphHole = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeSphHole,
+      spread,
+      1,
+    );
+  }
+  if (v.wedgeSphCount !== undefined) {
+    result.wedgeSphCount = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeSphCount,
+      spread,
+      8,
+    );
+  }
+  if (v.wedgeSphSwirl !== undefined) {
+    result.wedgeSphSwirl = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeSphSwirl,
+      spread,
+      2,
     );
   }
   if (v.julianDist !== undefined) {

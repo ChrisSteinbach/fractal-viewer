@@ -163,7 +163,9 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     type !== "parabola" &&
     // pre_blur is a jitter stage, not a summed warp: alone it maps to the
     // origin, so rolling it as a feature is never honest.
-    type !== "pre_blur",
+    type !== "pre_blur" &&
+    // conic's flam3 default (eccentricity 0) is the zero map.
+    type !== "conic",
 );
 
 const FINAL_TRANSFORM_NULL_PROBABILITY = 0.75;

@@ -1121,6 +1121,22 @@ describe("decodeScene transform variation fold radii", () => {
               ngonCircle: 0.5,
             },
             { type: "pie", weight: 0.2, pieSlices: 5, pieThickness: 0.3 },
+            {
+              type: "conic",
+              weight: 0.3,
+              conicEccentricity: 0.6,
+              conicHoles: 0.2,
+            },
+            { type: "split", weight: 0.2, splitXSize: 0.8, splitYSize: 1.5 },
+            { type: "bent2", weight: 0.4, bent2X: 2, bent2Y: -0.5 },
+            {
+              type: "wedge_sph",
+              weight: 0.3,
+              wedgeSphAngle: 0.7,
+              wedgeSphHole: 0.1,
+              wedgeSphCount: 3,
+              wedgeSphSwirl: 0.2,
+            },
           ],
         },
       ],
@@ -1183,6 +1199,22 @@ describe("decodeScene transform variation fold radii", () => {
         ngonCircle: 0.5,
       },
       { type: "pie", weight: 0.2, pieSlices: 5, pieThickness: 0.3 },
+      {
+        type: "conic",
+        weight: 0.3,
+        conicEccentricity: 0.6,
+        conicHoles: 0.2,
+      },
+      { type: "split", weight: 0.2, splitXSize: 0.8, splitYSize: 1.5 },
+      { type: "bent2", weight: 0.4, bent2X: 2, bent2Y: -0.5 },
+      {
+        type: "wedge_sph",
+        weight: 0.3,
+        wedgeSphAngle: 0.7,
+        wedgeSphHole: 0.1,
+        wedgeSphCount: 3,
+        wedgeSphSwirl: 0.2,
+      },
     ]);
   });
 

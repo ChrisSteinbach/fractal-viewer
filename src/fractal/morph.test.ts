@@ -470,6 +470,41 @@ describe("lerpSystem fold radii", () => {
     expect("ngonPower" in ngon).toBe(false);
   });
 
+  it("lerps batch 6's raw parameters through flam3's initializer defaults", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [{ type: "wedge_sph", weight: 1, wedgeSphCount: 5 }],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [{ type: "wedge_sph", weight: 1, wedgeSphHole: 0.4 }],
+        }),
+      ],
+    });
+    const [wedge] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(wedge.wedgeSphCount).toBeCloseTo(3, 10);
+    expect(wedge.wedgeSphHole).toBeCloseTo(0.2, 10);
+    expect("wedgeSphAngle" in wedge).toBe(false);
+  });
+
+  it("lerps bent2's factors through flam3's unit default", () => {
+    const a = system({
+      transforms: [
+        transform({ variations: [{ type: "bent2", weight: 1, bent2X: 3 }] }),
+      ],
+    });
+    const b = system({
+      transforms: [transform({ variations: [{ type: "bent2", weight: 1 }] })],
+    });
+    const [bent2] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(bent2.bent2X).toBeCloseTo(2, 10);
+    expect("bent2Y" in bent2).toBe(false);
+  });
+
   it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
     const a = system({
       transforms: [

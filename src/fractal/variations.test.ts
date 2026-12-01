@@ -23,6 +23,7 @@ import {
   resolveDisc2Params,
   resolveNgonParams,
   resolvePieParams,
+  resolveWedgeSphParams,
   flam3IntCast,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
@@ -1552,7 +1553,7 @@ describe("flam3 batch 4", () => {
   }
 
   it("keeps batch 4 append-only at project ids 50..55, after batch 5", () => {
-    expect(VARIATION_TYPES.slice(50)).toEqual([
+    expect(VARIATION_TYPES.slice(50, 56)).toEqual([
       "flower",
       "blob",
       "pre_blur",
@@ -1742,6 +1743,195 @@ describe("flam3 batch 4", () => {
       "ngon",
       "fan2",
       "pie",
+    ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 6", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  /** flam3's own accumulation for one variation of weight `w`: the blend
+   * result of a one-entry list. */
+  function one(v: Variation, x: number, y: number, rng: Rng = Math.random) {
+    const [ox, oy, oz] = composeVariations([v])!(x, y, 0.25, rng);
+    return [ox, oy, oz];
+  }
+
+  it("keeps batch 6 append-only at project ids 56..63, after batch 4", () => {
+    expect(VARIATION_TYPES.slice(56)).toEqual([
+      "rays",
+      "tangent",
+      "blade",
+      "conic",
+      "split",
+      "twintrian",
+      "bent2",
+      "wedge_sph",
+    ]);
+  });
+
+  it("matches flam3 var44 rays with its weight inside the angle and the radius, one draw", () => {
+    const w = 0.7;
+    const rng = scripted([0.3]);
+    const [ox, oy, oz] = one({ type: "rays", weight: w }, 0.4, -0.6, rng);
+    const ang = w * 0.3 * Math.PI;
+    const r = w / (0.16 + 0.36 + 1e-10);
+    const tanr = w * Math.tan(ang) * r;
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBeCloseTo(tanr * Math.cos(0.4), 12);
+    expect(oy).toBeCloseTo(tanr * Math.sin(-0.6), 12);
+    expect(oz).toBe(0.25 * w);
+  });
+
+  it("matches flam3 var42 tangent", () => {
+    const [ox, oy] = one({ type: "tangent", weight: 0.5 }, 0.4, -0.6);
+    expect(ox).toBe(0.5 * (Math.sin(0.4) / Math.cos(-0.6)));
+    expect(oy).toBe(0.5 * Math.tan(-0.6));
+  });
+
+  it("matches flam3 var45 blade, both outputs reading x, one draw", () => {
+    const w = 0.8;
+    const rng = scripted([0.6]);
+    const [ox, oy] = one({ type: "blade", weight: w }, 0.4, -0.6, rng);
+    const r = 0.6 * w * Math.hypot(0.4, -0.6);
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBe(w * (0.4 * (Math.cos(r) + Math.sin(r))));
+    expect(oy).toBe(w * (0.4 * (Math.cos(r) - Math.sin(r))));
+  });
+
+  it("matches flam3 var47 twintrian, one draw", () => {
+    const w = 0.9;
+    const rng = scripted([0.45]);
+    const [ox, oy] = one({ type: "twintrian", weight: w }, 0.4, -0.6, rng);
+    const r = 0.45 * w * Math.hypot(0.4, -0.6);
+    const diff = Math.log10(Math.sin(r) ** 2) + Math.cos(r);
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBe(w * (0.4 * diff));
+    expect(oy).toBe(w * (0.4 * (diff - Math.sin(r) * Math.PI)));
+  });
+
+  it("keeps flam3's twintrian badvalue: a zero sine reads diff = -30", () => {
+    // U = 0 makes r = 0 and log10(0) = -∞, which flam3 replaces by -30.
+    const [ox, oy] = one({ type: "twintrian", weight: 1 }, 0.4, -0.6, () => 0);
+    expect(ox).toBe(0.4 * -30);
+    expect(oy).toBe(0.4 * -30);
+  });
+
+  it("matches flam3 var52 conic at authored parameters, one draw", () => {
+    const rng = scripted([0.7]);
+    const [ox, oy] = one(
+      { type: "conic", weight: 0.5, conicEccentricity: 0.6, conicHoles: 0.2 },
+      0.3,
+      0.4,
+      rng,
+    );
+    const ct = 0.3 / 0.5;
+    const r = (0.5 * (0.7 - 0.2) * 0.6) / (1 + 0.6 * ct) / 0.5;
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBeCloseTo(r * 0.3, 14);
+    expect(oy).toBeCloseTo(r * 0.4, 14);
+  });
+
+  it("extends conic to planar zero at the origin, still drawing once", () => {
+    const rng = scripted([0.7]);
+    expect(
+      one({ type: "conic", weight: 1, conicEccentricity: 0.6 }, 0, 0, rng),
+    ).toEqual([0, 0, 0.25]);
+    expect(rng.draws()).toBe(1);
+  });
+
+  it("keeps conic's flam3 default as the zero map", () => {
+    expect(warp("conic", 0.3, 0.4, 0.2)).toEqual([0, 0, 0.2]);
+  });
+
+  it("matches flam3 var74 split: x's sign off y's band, y's off x's", () => {
+    const v: Variation = {
+      type: "split",
+      weight: 1,
+      splitXSize: 0.8,
+      splitYSize: 1.5,
+    };
+    // cos(0.9·0.8·π) < 0 flips y; cos(0.2·1.5·π) > 0 keeps x.
+    expect(Math.cos(0.9 * 0.8 * Math.PI)).toBeLessThan(0);
+    expect(Math.cos(0.2 * 1.5 * Math.PI)).toBeGreaterThan(0);
+    expect(one(v, 0.9, 0.2)).toEqual([0.9, -0.2, 0.25]);
+    // cos(0.4·1.5·π) < 0 flips x; cos(0.1·0.8·π) > 0 keeps y.
+    expect(one(v, 0.1, 0.4)).toEqual([-0.1, 0.4, 0.25]);
+  });
+
+  it("keeps split's and bent2's flam3 defaults as the identity", () => {
+    expect(warp("split", -0.7, 0.3, 0.2)).toEqual([-0.7, 0.3, 0.2]);
+    expect(warp("bent2", -0.7, -0.3, 0.2)).toEqual([-0.7, -0.3, 0.2]);
+  });
+
+  it("matches flam3 var54 bent2: only the negative halves scale", () => {
+    const v: Variation = { type: "bent2", weight: 1, bent2X: 2, bent2Y: -0.5 };
+    expect(one(v, -0.4, 0.6)).toEqual([-0.8, 0.6, 0.25]);
+    expect(one(v, 0.4, -0.6)).toEqual([0.4, 0.3, 0.25]);
+  });
+
+  it("defaults wedge_sph to flam3's initializer", () => {
+    expect(resolveWedgeSphParams({ type: "wedge_sph", weight: 1 })).toEqual({
+      angle: 0,
+      hole: 0,
+      count: 1,
+      swirl: 0,
+    });
+  });
+
+  it("matches flam3 var79 wedge_sph at authored parameters", () => {
+    const [ox, oy] = one(
+      {
+        type: "wedge_sph",
+        weight: 0.5,
+        wedgeSphAngle: 0.7,
+        wedgeSphHole: 0.1,
+        wedgeSphCount: 3,
+        wedgeSphSwirl: 0.2,
+      },
+      -0.3,
+      0.4,
+    );
+    let r = 1 / (0.5 + 1e-10);
+    let a = Math.atan2(0.4, -0.3) + 0.2 * r;
+    const c = Math.floor((3 * a + Math.PI) * (1 / Math.PI) * 0.5);
+    const comp = 1 - 0.7 * 3 * (1 / Math.PI) * 0.5;
+    a = a * comp + c * 0.7;
+    r = 0.5 * (r + 0.1);
+    expect(c).not.toBe(0);
+    expect(ox).toBeCloseTo(r * Math.cos(a), 12);
+    expect(oy).toBeCloseTo(r * Math.sin(a), 12);
+  });
+
+  it("keeps wedge_sph finite at the origin through flam3's EPS", () => {
+    const [x, y] = warp("wedge_sph", 0, 0, 0);
+    expect(x).toBe(1e10);
+    expect(y).toBe(0);
+  });
+
+  it("names every batch-6 type as an exact flam3 warp", () => {
+    const types = [
+      "rays",
+      "tangent",
+      "blade",
+      "conic",
+      "split",
+      "twintrian",
+      "bent2",
+      "wedge_sph",
     ] as const;
     expect(
       activeExactFlam3VariationTypes(

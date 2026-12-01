@@ -138,6 +138,10 @@ import {
   resolveFlowerParams,
   resolveNgonParams,
   resolvePieParams,
+  resolveBent2Params,
+  resolveConicParams,
+  resolveSplitParams,
+  resolveWedgeSphParams,
   fan2Dx,
   preBlurWeight,
   rings2Dx,
@@ -278,6 +282,18 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   ngon: 53,
   fan2: 54,
   pie: 55,
+  // flam3 batch 6. conic (eccentricity, holes), split (xsize, ysize),
+  // bent2 (x, y) and wedge_sph (angle, hole, count, swirl) ride the pool;
+  // rays, blade and twintrian read their own lane weight (applyVariation's
+  // laneWeight); tangent has no parameter.
+  rays: 56,
+  tangent: 57,
+  blade: 58,
+  conic: 59,
+  split: 60,
+  twintrian: 61,
+  bent2: 62,
+  wedge_sph: 63,
 };
 
 /**
@@ -483,6 +499,8 @@ const ESCAPE_LIMIT: f32 = 50.0;
 const PI: f32 = 3.14159265358979;
 const EPS: f32 = 1e-12;
 const FLAM3_EPS: f32 = 1e-10;
+// log10(2): twintrian's log10, which WGSL lacks, as log2(x)·log10(2).
+const LOG10_2: f32 = 0.301029995663981;
 
 struct Params {
   projX: vec4f,
@@ -1536,6 +1554,70 @@ fn applyVariation(
       let r = rand01(rng);
       return vec3f(r * cos(a), r * sin(a), p.z);
     }
+    case 56u: { // rays — flam3 var44; ONE draw, the lane weight sits inside
+      // the angle AND the radius, and the loop multiplies one more back.
+      let ang = laneWeight * rand01(rng) * PI;
+      let r = laneWeight / (dot(p.xy, p.xy) + FLAM3_EPS);
+      let tanr = tan(ang) * r;
+      return vec3f(tanr * cos(p.x), tanr * sin(p.y), p.z);
+    }
+    case 57u: { // tangent — flam3 var42.
+      return vec3f(sin(p.x) / cos(p.y), tan(p.y), p.z);
+    }
+    case 58u: { // blade — flam3 var45; ONE draw scaled by the lane weight;
+      // both outputs read x, flam3's quirk.
+      let r = rand01(rng) * laneWeight * length(p.xy);
+      let s = sin(r);
+      let c = cos(r);
+      return vec3f(p.x * (c + s), p.x * (c - s), p.z);
+    }
+    case 59u: { // conic — flam3 var52; pool (eccentricity, holes). ONE draw,
+      // taken even at the pole, which is planar zero.
+      let e = slotParam(slotIdx, po);
+      let holes = slotParam(slotIdx, po + 1u);
+      let u = rand01(rng);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let k = (u - holes) * e / (1.0 + e * p.x / r) / r;
+      return vec3f(k * p.x, k * p.y, p.z);
+    }
+    case 60u: { // split — flam3 var74; pool (xsize, ysize).
+      let xs = slotParam(slotIdx, po);
+      let ys = slotParam(slotIdx, po + 1u);
+      let ox = select(-p.x, p.x, cos(p.y * ys * PI) >= 0.0);
+      let oy = select(-p.y, p.y, cos(p.x * xs * PI) >= 0.0);
+      return vec3f(ox, oy, p.z);
+    }
+    case 61u: { // twintrian — flam3 var47; ONE draw scaled by the lane
+      // weight. log10(sin²r) + cos r, flam3's badvalue (the -inf of
+      // sin r = 0, or a NaN) replaced by -30 — spelled out on sin² > 0,
+      // since WGSL's log of 0 is not guaranteed -inf.
+      let r = rand01(rng) * laneWeight * length(p.xy);
+      let s = sin(r);
+      let s2 = s * s;
+      let diff = select(-30.0, log2(s2) * LOG10_2 + cos(r), s2 > 0.0);
+      return vec3f(p.x * diff, p.x * (diff - s * PI), p.z);
+    }
+    case 62u: { // bent2 — flam3 var54; pool (x, y), the negative-half factors.
+      let bx = slotParam(slotIdx, po);
+      let by = slotParam(slotIdx, po + 1u);
+      return vec3f(select(p.x, p.x * bx, p.x < 0.0), select(p.y, p.y * by, p.y < 0.0), p.z);
+    }
+    case 63u: { // wedge_sph — flam3 var79; pool (angle, hole, count, swirl).
+      // C's atan2(0, 0) = 0 spelled out; flam3's EPS keeps r finite.
+      let angle = slotParam(slotIdx, po);
+      let hole = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let swirl = slotParam(slotIdx, po + 3u);
+      let r = 1.0 / (length(p.xy) + FLAM3_EPS);
+      var a = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0) + swirl * r;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      let rr = r + hole;
+      return vec3f(rr * cos(a), rr * sin(a), p.z);
+    }
     default: {
       return p;
     }
@@ -2181,6 +2263,9 @@ function writeSlotPost(
  * - flower: (petals, holes); blob: (low, high, waves); ngon: (sides, power,
  *   corners, circle); fan2: (dx = π(x² + EPS), y); pie: (slices, rotation,
  *   thickness);
+ * - conic: (eccentricity, holes); split: (xsize, ysize); bent2: (x, y);
+ *   wedge_sph: (angle, hole, count, swirl) — raw, the kernel derives
+ *   comp_fac;
  * - every other type: none (rings', waves', fan's and popcorn's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
@@ -2254,6 +2339,22 @@ export function variationLaneParams(v: Variation): number[] {
   if (v.type === "pie") {
     const p = resolvePieParams(v);
     return [p.slices, p.rotation, p.thickness];
+  }
+  if (v.type === "conic") {
+    const p = resolveConicParams(v);
+    return [p.eccentricity, p.holes];
+  }
+  if (v.type === "split") {
+    const p = resolveSplitParams(v);
+    return [p.xSize, p.ySize];
+  }
+  if (v.type === "bent2") {
+    const p = resolveBent2Params(v);
+    return [p.x, p.y];
+  }
+  if (v.type === "wedge_sph") {
+    const p = resolveWedgeSphParams(v);
+    return [p.angle, p.hole, p.count, p.swirl];
   }
   return [];
 }

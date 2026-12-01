@@ -17,15 +17,16 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Fifty-one of our fifty-six {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Fifty-nine of our sixty-four {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Eighteen parameter-bearing families carry their values through flam3's own
+ *    Twenty-two parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
  *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`,
- *    `ngon_sides`, `pie_slices`, …); `pre_blur` carries only its weight;
+ *    `ngon_sides`, `pie_slices`, `wedge_sph_count`, …); `pre_blur` carries
+ *    only its weight;
  *    `rings`, `waves`, `fan` and `popcorn` read the xform's own coefs, as
  *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
@@ -121,6 +122,10 @@ import {
   CLASSIC_NGON_PARAMS,
   CLASSIC_FAN2_PARAMS,
   CLASSIC_PIE_PARAMS,
+  CLASSIC_BENT2_PARAMS,
+  CLASSIC_CONIC_PARAMS,
+  CLASSIC_SPLIT_PARAMS,
+  CLASSIC_WEDGE_SPH_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -144,6 +149,10 @@ import {
   resolveNgonParams,
   resolveFan2Params,
   resolvePieParams,
+  resolveBent2Params,
+  resolveConicParams,
+  resolveSplitParams,
+  resolveWedgeSphParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -260,7 +269,17 @@ type ParametricParamKey =
   | "fan2Y"
   | "pieSlices"
   | "pieRotation"
-  | "pieThickness";
+  | "pieThickness"
+  | "conicEccentricity"
+  | "conicHoles"
+  | "splitXSize"
+  | "splitYSize"
+  | "bent2X"
+  | "bent2Y"
+  | "wedgeSphAngle"
+  | "wedgeSphHole"
+  | "wedgeSphCount"
+  | "wedgeSphSwirl";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -278,7 +297,11 @@ type FlameParametricVariationType =
   | "blob"
   | "ngon"
   | "fan2"
-  | "pie";
+  | "pie"
+  | "conic"
+  | "split"
+  | "bent2"
+  | "wedge_sph";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -359,6 +382,24 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["pie_rotation", "pieRotation"],
     ["pie_thickness", "pieThickness"],
   ],
+  conic: [
+    ["conic_eccentricity", "conicEccentricity"],
+    ["conic_holes", "conicHoles"],
+  ],
+  split: [
+    ["split_xsize", "splitXSize"],
+    ["split_ysize", "splitYSize"],
+  ],
+  bent2: [
+    ["bent2_x", "bent2X"],
+    ["bent2_y", "bent2Y"],
+  ],
+  wedge_sph: [
+    ["wedge_sph_angle", "wedgeSphAngle"],
+    ["wedge_sph_hole", "wedgeSphHole"],
+    ["wedge_sph_count", "wedgeSphCount"],
+    ["wedge_sph_swirl", "wedgeSphSwirl"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -388,7 +429,8 @@ function attachVariationParams(el: Element, v: Variation): void {
  * `rings2_val`, `radial_blur_angle`, `perspective_angle`/
  * `perspective_dist`, the six `super_shape_*`, `parabola_height`/`_width`,
  * the four `waves2_*`, `disc2_rot`/`_twist` and batch 4's `flower_*`,
- * `blob_*`, `ngon_*`, `fan2_*` and `pie_*` — which the variation branch reads
+ * `blob_*`, `ngon_*`, `fan2_*` and `pie_*`, and batch 6's `conic_*`,
+ * `split_*`, `bent2_*` and `wedge_sph_*` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -457,6 +499,16 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "pie_slices",
   "pie_rotation",
   "pie_thickness",
+  "conic_eccentricity",
+  "conic_holes",
+  "split_xsize",
+  "split_ysize",
+  "bent2_x",
+  "bent2_y",
+  "wedge_sph_angle",
+  "wedge_sph_hole",
+  "wedge_sph_count",
+  "wedge_sph_swirl",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1637,6 +1689,38 @@ function variationAttrs(t: Transform): string {
         out += ` pie_rotation="${fmt(p.rotation)}"`;
       if (p.thickness !== d.thickness)
         out += ` pie_thickness="${fmt(p.thickness)}"`;
+      continue;
+    }
+    // flam3 batch 6: each attribute only where it leaves flam3's default.
+    if (type === "conic") {
+      const p = resolveConicParams(entry);
+      const d = CLASSIC_CONIC_PARAMS;
+      if (p.eccentricity !== d.eccentricity)
+        out += ` conic_eccentricity="${fmt(p.eccentricity)}"`;
+      if (p.holes !== d.holes) out += ` conic_holes="${fmt(p.holes)}"`;
+      continue;
+    }
+    if (type === "split") {
+      const p = resolveSplitParams(entry);
+      const d = CLASSIC_SPLIT_PARAMS;
+      if (p.xSize !== d.xSize) out += ` split_xsize="${fmt(p.xSize)}"`;
+      if (p.ySize !== d.ySize) out += ` split_ysize="${fmt(p.ySize)}"`;
+      continue;
+    }
+    if (type === "bent2") {
+      const p = resolveBent2Params(entry);
+      const d = CLASSIC_BENT2_PARAMS;
+      if (p.x !== d.x) out += ` bent2_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` bent2_y="${fmt(p.y)}"`;
+      continue;
+    }
+    if (type === "wedge_sph") {
+      const p = resolveWedgeSphParams(entry);
+      const d = CLASSIC_WEDGE_SPH_PARAMS;
+      if (p.angle !== d.angle) out += ` wedge_sph_angle="${fmt(p.angle)}"`;
+      if (p.hole !== d.hole) out += ` wedge_sph_hole="${fmt(p.hole)}"`;
+      if (p.count !== d.count) out += ` wedge_sph_count="${fmt(p.count)}"`;
+      if (p.swirl !== d.swirl) out += ` wedge_sph_swirl="${fmt(p.swirl)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;
