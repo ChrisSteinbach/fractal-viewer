@@ -1577,6 +1577,19 @@ function decodeVariations(raw: unknown): Variation[] | null {
     const perspectiveDist = decodeVariationParam(v.perspectiveDist);
     if (perspectiveDist !== undefined)
       decoded.perspectiveDist = perspectiveDist;
+    const superShapeRnd = decodeVariationParam(v.superShapeRnd);
+    if (superShapeRnd !== undefined) decoded.superShapeRnd = superShapeRnd;
+    const superShapeM = decodeVariationParam(v.superShapeM);
+    if (superShapeM !== undefined) decoded.superShapeM = superShapeM;
+    const superShapeN1 = decodeVariationParam(v.superShapeN1);
+    if (superShapeN1 !== undefined) decoded.superShapeN1 = superShapeN1;
+    const superShapeN2 = decodeVariationParam(v.superShapeN2);
+    if (superShapeN2 !== undefined) decoded.superShapeN2 = superShapeN2;
+    const superShapeN3 = decodeVariationParam(v.superShapeN3);
+    if (superShapeN3 !== undefined) decoded.superShapeN3 = superShapeN3;
+    const superShapeHoles = decodeVariationParam(v.superShapeHoles);
+    if (superShapeHoles !== undefined)
+      decoded.superShapeHoles = superShapeHoles;
     variations.push(decoded);
   }
   return variations;
@@ -2882,6 +2895,12 @@ interface EncodedVariation {
   radialBlurAngle?: number;
   perspectiveAngle?: number;
   perspectiveDist?: number;
+  superShapeRnd?: number;
+  superShapeM?: number;
+  superShapeN1?: number;
+  superShapeN2?: number;
+  superShapeN3?: number;
+  superShapeHoles?: number;
 }
 
 /**
@@ -3434,6 +3453,33 @@ function encodeTransform(
           geometryNumber,
         );
         if (perspectiveDist !== undefined) ev.perspectiveDist = perspectiveDist;
+        const superShapeRnd = encodeVariationParam(
+          v.superShapeRnd,
+          geometryNumber,
+        );
+        if (superShapeRnd !== undefined) ev.superShapeRnd = superShapeRnd;
+        const superShapeM = encodeVariationParam(v.superShapeM, geometryNumber);
+        if (superShapeM !== undefined) ev.superShapeM = superShapeM;
+        const superShapeN1 = encodeVariationParam(
+          v.superShapeN1,
+          geometryNumber,
+        );
+        if (superShapeN1 !== undefined) ev.superShapeN1 = superShapeN1;
+        const superShapeN2 = encodeVariationParam(
+          v.superShapeN2,
+          geometryNumber,
+        );
+        if (superShapeN2 !== undefined) ev.superShapeN2 = superShapeN2;
+        const superShapeN3 = encodeVariationParam(
+          v.superShapeN3,
+          geometryNumber,
+        );
+        if (superShapeN3 !== undefined) ev.superShapeN3 = superShapeN3;
+        const superShapeHoles = encodeVariationParam(
+          v.superShapeHoles,
+          geometryNumber,
+        );
+        if (superShapeHoles !== undefined) ev.superShapeHoles = superShapeHoles;
         return ev;
       });
     if (active.length > 0) e.variations = active;

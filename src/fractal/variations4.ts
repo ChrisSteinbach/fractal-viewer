@@ -11,6 +11,7 @@ import {
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
   NO_PRE_AFFINE_COUPLING,
+  isClassicSuperShapeParams,
   flam3IntCast,
   rings2Dx,
   isClassicCurlParams,
@@ -29,6 +30,7 @@ import {
   resolveRadialBlurParams,
   resolveRectanglesParams,
   resolveRings2Val,
+  resolveSuperShapeParams,
 } from "./variations";
 import type {
   CurlParams,
@@ -40,11 +42,12 @@ import type {
   PreAffineCoupling,
   RadialBlurParams,
   RectanglesParams,
+  SuperShapeParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the thirty-seven nonlinear variation functions, the fourth
+ * The 4D lift of the forty-three nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -52,7 +55,8 @@ import { clamp } from "./vec";
  *     `spiral`, `julia`, `bipolar`, `diamond`, `ex`, `pdj`, `rings`, and
  *     batch 1's `fisheye`, `waves`, `gaussian_blur`, `rectangles`, `blur`,
  *     `cylinder`, and batch 2's `hyperbolic`, `rings2`, `eyefish`,
- *     `radial_blur`, `perspective`, `exponential`) act in
+ *     `radial_blur`, `perspective`, `exponential`, and batch 3's `noise`,
+ *     `super_shape`, `fan`, `power`, `bent`, `cross`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -87,7 +91,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all thirty-seven; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all forty-three; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -109,7 +113,7 @@ export type VariationFn4 = (
 const EPS = 1e-12;
 
 /** flam3's own EPS, used literally by legacy `rings`, `waves`,
- * `hyperbolic` and `rings2`. */
+ * `hyperbolic`, `rings2`, `fan` and `cross`. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π — identical to `variations.ts`'s `TWO_PI` (duplicated under the
@@ -358,6 +362,38 @@ function perspectiveVariationFn4(p: PerspectiveParams): VariationFn4 {
     if (d === 0) return [0, 0, z, w];
     const t = 1 / d;
     return [dist * x * t, vfcos * y * t, z, w];
+  };
+}
+
+/** flam3 var50 one dimension up: exact xy arithmetic off the shared
+ * resolver's precalc, one draw (taken at the pole too), z/w carried. */
+function superShapeVariationFn4(p: SuperShapeParams): VariationFn4 {
+  const { rnd, n2, n3, holes, pm4, pneg1N1 } = p;
+  return (x, y, z, w, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const theta = pm4 * Math.atan2(y, x) + Math.PI / 4;
+    const t1 = Math.pow(Math.abs(Math.cos(theta)), n2);
+    const t2 = Math.pow(Math.abs(Math.sin(theta)), n3);
+    const k =
+      ((rnd * u + (1 - rnd) * r - holes) * Math.pow(t1 + t2, pneg1N1)) / r;
+    return [k * x, k * y, z, w];
+  };
+}
+
+/** flam3 var22 one dimension up on the live 4D pre-affine translation
+ * (`preAffineCoupling4`'s c20/c21): exact xy arithmetic, z/w carried. */
+function fanVariationFn4(c20: number, c21: number): VariationFn4 {
+  const tx = Number.isFinite(c20) ? c20 : 0;
+  const dy = Number.isFinite(c21) ? c21 : 0;
+  const dx = Math.PI * (tx * tx + FLAM3_EPS);
+  const dx2 = 0.5 * dx;
+  return (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    let a = Math.atan2(x, y);
+    a += (a + dy) % dx > dx2 ? -dx2 : dx2;
+    return [r * Math.cos(a), r * Math.sin(a), z, w];
   };
 }
 
@@ -668,6 +704,38 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
     const dy = Math.PI * y;
     return [dx * Math.cos(dy), dx * Math.sin(dy), z, w];
   },
+
+  // flam3 var31: two draws, angle then radius; z and w carried.
+  noise: (x, y, z, w, rng) => {
+    const a = rng() * TWO_PI;
+    const r = rng();
+    return [x * r * Math.cos(a), y * r * Math.sin(a), z, w];
+  },
+
+  super_shape: superShapeVariationFn4(
+    resolveSuperShapeParams({ type: "super_shape", weight: 1 }),
+  ),
+
+  fan: fanVariationFn4(0, 0),
+
+  // flam3 var19; planar zero at the origin; z and w carried.
+  power: (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const sina = x / r;
+    const rr = Math.pow(r, sina);
+    return [rr * (y / r), rr * sina, z, w];
+  },
+
+  // flam3 var14; z and w carried.
+  bent: (x, y, z, w) => [x < 0 ? x * 2 : x, y < 0 ? y / 2 : y, z, w],
+
+  // flam3 var48; z and w carried.
+  cross: (x, y, z, w) => {
+    const s = x * x - y * y;
+    const r = Math.sqrt(1 / (s * s + FLAM3_EPS));
+    return [x * r, y * r, z, w];
+  },
 };
 
 /**
@@ -754,6 +822,17 @@ export function composeVariations4(
     }
     if (v.type === "perspective") {
       return perspectiveVariationFn4(resolvePerspectiveParams(v));
+    }
+    if (v.type === "super_shape") {
+      const p = resolveSuperShapeParams(v);
+      return isClassicSuperShapeParams(p)
+        ? VARIATIONS4.super_shape
+        : superShapeVariationFn4(p);
+    }
+    if (v.type === "fan") {
+      return coupling.c20 === 0 && coupling.c21 === 0
+        ? VARIATIONS4.fan
+        : fanVariationFn4(coupling.c20, coupling.c21);
     }
     return VARIATIONS4[v.type];
   });

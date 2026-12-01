@@ -5183,6 +5183,25 @@ describe("Ui variation editor", () => {
     expect(editorSlider("Perspective distance").value).toBe("2.2");
   });
 
+  it("offers super_shape's six rows at flam3's defaults", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      {
+        ...plain,
+        variations: [{ type: "super_shape", weight: 1, superShapeM: 5 }],
+      },
+      0,
+      1,
+    );
+
+    const rnd = editorSlider("Super shape randomness");
+    expect([rnd.min, rnd.max, rnd.value]).toEqual(["0", "1", "0"]);
+    expect(editorSlider("Super shape symmetry").value).toBe("5");
+    expect(editorSlider("Super shape exponent 1").value).toBe("1");
+    expect(editorSlider("Super shape holes").value).toBe("0");
+  });
+
   it("offers rectangles' width and height rows at flam3's unit default", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

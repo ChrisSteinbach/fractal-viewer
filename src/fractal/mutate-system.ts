@@ -116,8 +116,13 @@ export interface MutationOptions {
  * assigned `rings2Val`, `radialBlurAngle` and `perspectiveAngle`/
  * `perspectiveDist` to `nonlinearVariations` (present-only). Version 5
  * nodes refuse rather than re-derive.
+ *
+ * Version 7's cause: flam3 batch 3 (noise, super_shape, fan, power, bent,
+ * cross) widened the wildcard pool and assigned super_shape's six
+ * present-only fields to `nonlinearVariations`. Version 6 nodes refuse
+ * rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 6 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 7 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -609,6 +614,12 @@ const RECTANGLES_SIZE_CLAMP = 2;
 const RINGS2_VAL_CLAMP = 2;
 const BATCH2_ANGLE_CLAMP = 1;
 const PERSPECTIVE_DIST_CLAMP = 4;
+/** flam3 batch 3, super_shape — the Electric Sheep corpus's spans (m up to
+ * 10, n1 up to 40, n2/n3 up to ~34, holes up to ~4.3) with the editor's
+ * rounding; rnd clamps to [0, 1], flam3's parser clamp. */
+const SUPER_SHAPE_M_CLAMP = 12;
+const SUPER_SHAPE_EXPONENT_CLAMP = 40;
+const SUPER_SHAPE_HOLES_CLAMP = 4;
 function jitterExactFlam3Coefficient(
   rng: Rng,
   value: number,
@@ -684,7 +695,8 @@ function jitterVariationEntry(
     v.type === "rectangles" ||
     v.type === "rings2" ||
     v.type === "radial_blur" ||
-    v.type === "perspective"
+    v.type === "perspective" ||
+    v.type === "super_shape"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -831,6 +843,53 @@ function jitterParametricVariationEntry(
       v.perspectiveDist,
       spread,
       PERSPECTIVE_DIST_CLAMP,
+    );
+  }
+  if (v.superShapeRnd !== undefined) {
+    result.superShapeRnd = clamp(
+      jitterExactFlam3Coefficient(rng, v.superShapeRnd, spread, 1),
+      0,
+      1,
+    );
+  }
+  if (v.superShapeM !== undefined) {
+    result.superShapeM = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeM,
+      spread,
+      SUPER_SHAPE_M_CLAMP,
+    );
+  }
+  if (v.superShapeN1 !== undefined) {
+    result.superShapeN1 = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeN1,
+      spread,
+      SUPER_SHAPE_EXPONENT_CLAMP,
+    );
+  }
+  if (v.superShapeN2 !== undefined) {
+    result.superShapeN2 = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeN2,
+      spread,
+      SUPER_SHAPE_EXPONENT_CLAMP,
+    );
+  }
+  if (v.superShapeN3 !== undefined) {
+    result.superShapeN3 = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeN3,
+      spread,
+      SUPER_SHAPE_EXPONENT_CLAMP,
+    );
+  }
+  if (v.superShapeHoles !== undefined) {
+    result.superShapeHoles = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeHoles,
+      spread,
+      SUPER_SHAPE_HOLES_CLAMP,
     );
   }
   if (v.julianDist !== undefined) {

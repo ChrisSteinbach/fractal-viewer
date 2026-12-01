@@ -16,7 +16,8 @@ import { clamp } from "./vec";
  * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch, batch 1's
  * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
  * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
- * `exponential`) act in the
+ * `exponential` and batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
+ * `cross`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -36,7 +37,7 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
 const EPS = 1e-12;
 
 /** flam3's own `EPS` constant. Kept separate because legacy `rings`,
- * `waves`, `hyperbolic` and `rings2` put it directly into the authored
+ * `waves`, `hyperbolic`, `rings2`, `fan` and `cross` put it directly into the authored
  * formula, rather than using this module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
@@ -496,7 +497,8 @@ export function isClassicRectanglesParams(p: RectanglesParams): boolean {
  * The four composed PRE-affine coefficients flam3's transform-coupled
  * variations read off their own xform, in flam3's `c[col][row]` naming:
  * `tx = c00·x + c10·y + c20`, `ty = c01·x + c11·y + c21`. `rings` (var21)
- * reads `c20`; `waves` (var15) reads `c10`, `c11`, `c20` and `c21`. Bound
+ * reads `c20`; `waves` (var15) reads `c10`, `c11`, `c20` and `c21`; `fan`
+ * (var22) reads `c20` and `c21`. Bound
  * LIVE from the composed affine at compose time — never snapshotted into the
  * document — so an edited, morphed or mutated affine moves the warp with it,
  * exactly as it does in flam3. In this engine's row-major affine, `c10` is
@@ -512,7 +514,7 @@ export interface PreAffineCoupling {
 }
 
 /** The coupling of an absent/identity pre-affine — what the registry's
- * shared `rings`/`waves` entries are bound to. */
+ * shared `rings`/`waves`/`fan` entries are bound to. */
 export const NO_PRE_AFFINE_COUPLING: Readonly<PreAffineCoupling> = {
   c10: 0,
   c11: 0,
@@ -610,8 +612,65 @@ export function flam3IntCast(q: number): number {
   return q < 2147483648 && q >= -2147483648 ? Math.trunc(q) : -2147483648;
 }
 
+/* ---- flam3 batch 3 ------------------------------------------------ */
+
+/** super_shape's six resolved parameters plus flam3's `supershape_precalc`
+ * (`pm_4 = m/4`, `pneg1_n1 = -1/n1`). */
+export interface SuperShapeParams {
+  rnd: number;
+  m: number;
+  n1: number;
+  n2: number;
+  n3: number;
+  holes: number;
+  pm4: number;
+  pneg1N1: number;
+}
+
+/** flam3's absent/default super_shape parameters (`variations.c`'s xform
+ * initializer). */
+export const CLASSIC_SUPER_SHAPE_PARAMS: Readonly<{
+  rnd: number;
+  m: number;
+  n1: number;
+  n2: number;
+  n3: number;
+  holes: number;
+}> = { rnd: 0, m: 0, n1: 1, n2: 1, n3: 1, holes: 0 };
+
+/** Resolve super_shape's six parameters — absent or non-finite reads
+ * flam3's default, and rnd clamps to [0, 1] exactly as flam3's parser
+ * clamps `super_shape_rnd` — and run flam3's precalc. The ONE place either
+ * is written; the CPU closures, both WGSL pools, the exporter and the
+ * editor read it. */
+export function resolveSuperShapeParams(v: Variation): SuperShapeParams {
+  const d = CLASSIC_SUPER_SHAPE_PARAMS;
+  const fin = (n: number | undefined, dflt: number) =>
+    Number.isFinite(n) ? (n as number) : dflt;
+  const rnd = clamp(fin(v.superShapeRnd, d.rnd), 0, 1);
+  const m = fin(v.superShapeM, d.m);
+  const n1 = fin(v.superShapeN1, d.n1);
+  const n2 = fin(v.superShapeN2, d.n2);
+  const n3 = fin(v.superShapeN3, d.n3);
+  const holes = fin(v.superShapeHoles, d.holes);
+  return { rnd, m, n1, n2, n3, holes, pm4: m / 4, pneg1N1: -1 / n1 };
+}
+
+/** Are these resolved parameters flam3's defaults exactly? */
+export function isClassicSuperShapeParams(p: SuperShapeParams): boolean {
+  const d = CLASSIC_SUPER_SHAPE_PARAMS;
+  return (
+    p.rnd === d.rnd &&
+    p.m === d.m &&
+    p.n1 === d.n1 &&
+    p.n2 === d.n2 &&
+    p.n3 === d.n3 &&
+    p.holes === d.holes
+  );
+}
+
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batches 1 and 2. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1, 2 and 3. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -632,7 +691,13 @@ export type ExactFlam3VariationType =
   | "eyefish"
   | "radial_blur"
   | "perspective"
-  | "exponential";
+  | "exponential"
+  | "noise"
+  | "super_shape"
+  | "fan"
+  | "power"
+  | "bent"
+  | "cross";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -655,7 +720,13 @@ export function isExactFlam3VariationType(
     type === "eyefish" ||
     type === "radial_blur" ||
     type === "perspective" ||
-    type === "exponential"
+    type === "exponential" ||
+    type === "noise" ||
+    type === "super_shape" ||
+    type === "fan" ||
+    type === "power" ||
+    type === "bent" ||
+    type === "cross"
   );
 }
 
@@ -811,6 +882,44 @@ export function perspectiveVariationFn(p: PerspectiveParams): VariationFn {
     if (d === 0) return [0, 0, z];
     const t = 1 / d;
     return [dist * x * t, vfcos * y * t, z];
+  };
+}
+
+/** flam3 var50 (`super_shape`) at resolved (precalc'd) parameters:
+ * `θ = pm_4·atan2(y, x) + π/4`, `k = ((rnd·U + (1-rnd)·r) - holes) ·
+ * (|cos θ|^n2 + |sin θ|^n3)^(-1/n1) / r`, output `k·(x, y)`. ONE draw per
+ * call, taken even at rnd = 0 and at the origin, exactly as flam3 does. The
+ * `/ r` pole at the origin takes planar zero (flam3 is NaN there). */
+export function superShapeVariationFn(p: SuperShapeParams): VariationFn {
+  const { rnd, n2, n3, holes, pm4, pneg1N1 } = p;
+  return (x, y, z, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const theta = pm4 * Math.atan2(y, x) + Math.PI / 4;
+    const t1 = Math.pow(Math.abs(Math.cos(theta)), n2);
+    const t2 = Math.pow(Math.abs(Math.sin(theta)), n3);
+    const k =
+      ((rnd * u + (1 - rnd) * r - holes) * Math.pow(t1 + t2, pneg1N1)) / r;
+    return [k * x, k * y, z];
+  };
+}
+
+/** flam3 var22 (`fan`) bound to the live composed pre-affine translation
+ * ({@link PreAffineCoupling}'s `c20`, `c21` — flam3's `c[2][0]`, `c[2][1]`):
+ * `dx = π(c20² + EPS)`, `a = atan2(x, y)` (flam3's swapped `precalc_atan`),
+ * `a ± dx/2` by `fmod(a + c21, dx) > dx/2` (C's fmod, which JS `%` is), output
+ * `r·(cos a, sin a)`. Non-finite coefficients read as 0, the `rings` rule. */
+export function fanVariationFn(c20: number, c21: number): VariationFn {
+  const tx = Number.isFinite(c20) ? c20 : 0;
+  const dy = Number.isFinite(c21) ? c21 : 0;
+  const dx = Math.PI * (tx * tx + FLAM3_EPS);
+  const dx2 = 0.5 * dx;
+  return (x, y, z) => {
+    const r = Math.hypot(x, y);
+    let a = Math.atan2(x, y);
+    a += (a + dy) % dx > dx2 ? -dx2 : dx2;
+    return [r * Math.cos(a), r * Math.sin(a), z];
   };
 }
 
@@ -1253,6 +1362,45 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
     const dy = Math.PI * y;
     return [dx * Math.cos(dy), dx * Math.sin(dy), z];
   },
+
+  // flam3 var31: TWO draws, angle then radius — (x·U₂·cos 2πU₁,
+  // y·U₂·sin 2πU₁). The input scales each axis, unlike blur.
+  noise: (x, y, z, rng) => {
+    const a = rng() * TWO_PI;
+    const r = rng();
+    return [x * r * Math.cos(a), y * r * Math.sin(a), z];
+  },
+
+  // flam3 var50 at its defaults (rnd 0, m 0, n1 = n2 = n3 = 1, holes 0).
+  super_shape: superShapeVariationFn(
+    resolveSuperShapeParams({ type: "super_shape", weight: 1 }),
+  ),
+
+  // flam3 var22 at a zero pre-affine translation. A composed blend binds
+  // its own live coupling (fanVariationFn).
+  fan: fanVariationFn(0, 0),
+
+  // flam3 var19: r^sina·(cosa, sina) with flam3's sina = x/r, cosa = y/r.
+  // NaN at the origin in flam3 (and the limit depends on direction);
+  // planar zero here, the diamond/rings rule.
+  power: (x, y, z) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const sina = x / r;
+    const rr = Math.pow(r, sina);
+    return [rr * (y / r), rr * sina, z];
+  },
+
+  // flam3 var14: negative x doubles, negative y halves.
+  bent: (x, y, z) => [x < 0 ? x * 2 : x, y < 0 ? y / 2 : y, z],
+
+  // flam3 var48: (x, y)·sqrt(1/((x²-y²)² + EPS)). flam3's EPS keeps the
+  // diagonals finite, so there is no pole.
+  cross: (x, y, z) => {
+    const s = x * x - y * y;
+    const r = Math.sqrt(1 / (s * s + FLAM3_EPS));
+    return [x * r, y * r, z];
+  },
 };
 
 /**
@@ -1348,6 +1496,17 @@ export function composeVariations(
     }
     if (v.type === "perspective") {
       return perspectiveVariationFn(resolvePerspectiveParams(v));
+    }
+    if (v.type === "super_shape") {
+      const p = resolveSuperShapeParams(v);
+      return isClassicSuperShapeParams(p)
+        ? VARIATIONS.super_shape
+        : superShapeVariationFn(p);
+    }
+    if (v.type === "fan") {
+      return coupling.c20 === 0 && coupling.c21 === 0
+        ? VARIATIONS.fan
+        : fanVariationFn(coupling.c20, coupling.c21);
     }
     return VARIATIONS[v.type];
   });

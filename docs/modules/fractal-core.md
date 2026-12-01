@@ -143,11 +143,13 @@ they say more.
   IDENTITY, and the 3D→4D lift embeds the post with w untouched.
   `Variation` adds only type-owned optional fields: fold radii; julian/
   juliascope/curl params; `bipolarShift`; `pdjA/B/C/D`; and
-  `rectanglesX/Y`; `rings2Val`, `radialBlurAngle`, `perspectiveAngle/Dist`.
+  `rectanglesX/Y`; `rings2Val`, `radialBlurAngle`, `perspectiveAngle/Dist`;
+  `superShapeRnd/M/N1/N2/N3/Holes`.
   Shared resolvers own every absent default; bipolar shift, all PDJ
   coefficients and every batch-2 parameter default to 0, rectangles' cell
-  to flam3's 1. Uniform fold size remains the transform affine's job.
-- `variations.ts` — 37 append-only types: 32 flam3 names with its formulas,
+  to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
+  n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
+- `variations.ts` — 43 append-only types: 38 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -181,16 +183,28 @@ vfcos·y·t)`; exponential `e^(x-1)·(cos πy, sin πy)`. Finite extensions:
   `resolveRadialBlurParams` (`spin/zoom=sin/cos(angle·π/2)`) and
   `resolvePerspectiveParams` (`vsin=sin(angle·π/2)`,
   `vfcos=dist·cos(angle·π/2)`) are the one definitions of the defaults (all 0) and the precalcs; the random generator and the mutation wildcard skip
-  perspective, whose default is a constant map (PDJ's reason). All
-  Surface/escape/bulb/quaternion analyzers name these twenty flam3-batch
+  perspective, whose default is a constant map (PDJ's reason). Batch 3
+  (ids 37..42), flam3 3.1.1 verbatim: noise `(x·U₂·cos 2πU₁, y·U₂·sin
+2πU₁)` (two draws, angle first); super_shape `θ=m/4·atan2(y,x)+π/4`,
+  `k=((rnd·U+(1-rnd)r)-holes)·(|cos θ|^n2+|sin θ|^n3)^(-1/n1)/r`, output
+  `k·(x,y)` — ONE draw, taken even at rnd 0 and at the pole, planar zero at
+  `r=0`, `resolveSuperShapeParams` the one definition of the defaults, the
+  precalc (`pm4=m/4`, `pneg1N1=-1/n1`) and flam3's parser clamp of rnd to
+  [0,1]; fan `dx=π(c20²+1e-10)`, `a=atan2(x,y)` (flam3's swapped
+  precalc_atan) stepped `∓dx/2` by C's `fmod(a+c21,dx)>dx/2`, output
+  `r·(cos a, sin a)`, bound live from `PreAffineCoupling` like rings/waves;
+  power `r^(x/r)·(y/r, x/r)`, planar zero at `r=0` (flam3 NaN, and the
+  limit is direction-dependent); bent doubles negative x and halves
+  negative y; cross `(x,y)·√(1/((x²-y²)²+1e-10))`, no pole. All
+  Surface/escape/bulb/quaternion analyzers name these twenty-six flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
   the shared function and `sphereFoldLipschitz=fR²/mR²`. `triplexPow8`
   remains the trig-free White/Nylander form; triplex powers are not repeated
-  squaring. `composeVariations(list, coupling)` binds rings and waves once,
+  squaring. `composeVariations(list, coupling)` binds rings, waves and fan once,
   from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
-- `variations4.ts` — same 37 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 43 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

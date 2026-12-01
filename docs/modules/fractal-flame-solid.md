@@ -100,6 +100,20 @@ they say more.
   2026-12-01): density TV 0.0027/0.0026 against 0.02. A deliberately
   broken kernel (eyefish swapped, radial_blur's weight division dropped)
   measured 0.75 and failed.
+  FLAM3 BATCH 3 (cases 37..42): noise, super_shape, fan, power, bent,
+  cross. super_shape's pool tuple is six floats (pm_4, n2, n3, rnd, holes,
+  pneg1_n1), the largest so far; the corpus census still measures pool
+  demand p99.99 14 / max 20 against 32, so the pool was not resized. fan
+  reads the slot's own translation (3D `rowX.w`/`rowY.w`, Slot4
+  `trans.x`/`.y`) and spells out C's fmod. `flam3Pow` restates C's `pow`
+  for a non-negative base, which WGSL leaves undefined at 0 and computes as
+  `exp2(y·log2 x)`; C's `pow(0, y<0) = +inf` becomes the largest finite
+  f32, because a WGSL inf constant does not compile (measured: the first
+  bench run refused both kernels) and a runtime non-finite is
+  indeterminate. Bench rows `flam3-batch-3`/`-4d` (RX 7900 XTX,
+  `--display=:0`, quiet-certified, 2026-12-01): density TV 0.0040/0.0029
+  against 0.02. A deliberately broken kernel (fan reading atan2(y,x), bent's
+  halves swapped) measured 0.47 and failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the

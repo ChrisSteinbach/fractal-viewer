@@ -364,6 +364,72 @@ describe("decodeFlameFile", () => {
     ]);
   });
 
+  it("imports flam3 batch 3 by name with super_shape's parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" super_shape_holes="1" noise="0.1" super_shape="0.2" super_shape_rnd="0.3" super_shape_m="5" super_shape_n1="2" super_shape_n2="0.3" super_shape_n3="0.7" fan="0.15" power="0.25" bent="0.05" cross="0.08" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "noise", weight: 0.1 },
+      {
+        type: "super_shape",
+        weight: 0.2,
+        superShapeRnd: 0.3,
+        superShapeM: 5,
+        superShapeN1: 2,
+        superShapeN2: 0.3,
+        superShapeN3: 0.7,
+        superShapeHoles: 1,
+      },
+      { type: "fan", weight: 0.15 },
+      { type: "power", weight: 0.25 },
+      { type: "bent", weight: 0.05 },
+      { type: "cross", weight: 0.08 },
+    ]);
+  });
+
+  it("exports super_shape's non-default raw parameters and re-imports them; defaults write nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            {
+              type: "super_shape",
+              weight: 0.5,
+              superShapeM: 6,
+              superShapeN1: 1,
+              superShapeN3: 11.5,
+              superShapeHoles: -0.3,
+            },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch3");
+    expect(exported.xml).toContain('super_shape_m="6"');
+    expect(exported.xml).toContain('super_shape_n3="11.5"');
+    expect(exported.xml).toContain('super_shape_holes="-0.3"');
+    expect(exported.xml).not.toContain("super_shape_n1");
+    expect(exported.xml).not.toContain("super_shape_rnd");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      {
+        type: "super_shape",
+        weight: 0.5,
+        superShapeM: 6,
+        superShapeN3: 11.5,
+        superShapeHoles: -0.3,
+      },
+    ]);
+  });
+
   it("exports a non-unit rectangles size and re-imports it; a unit size writes nothing", () => {
     const scene: SceneSnapshot = {
       ...toSnapshot(initialState(false)),

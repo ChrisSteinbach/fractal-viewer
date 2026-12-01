@@ -395,6 +395,31 @@ describe("lerpSystem fold radii", () => {
     expect("radialBlurAngle" in persp).toBe(false);
   });
 
+  it("lerps super_shape's raw parameters through flam3's defaults when one side omits them", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "super_shape", weight: 1, superShapeN1: 3, superShapeM: 4 },
+          ],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [{ type: "super_shape", weight: 1, superShapeHoles: 1 }],
+        }),
+      ],
+    });
+    const [ss] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(ss.superShapeN1).toBeCloseTo(2, 10);
+    expect(ss.superShapeM).toBeCloseTo(2, 10);
+    expect(ss.superShapeHoles).toBeCloseTo(0.5, 10);
+    expect("superShapeN2" in ss).toBe(false);
+    expect("superShapeRnd" in ss).toBe(false);
+  });
+
   it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
     const a = system({
       transforms: [

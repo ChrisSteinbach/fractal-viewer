@@ -52,6 +52,7 @@ import {
   CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
+  CLASSIC_SUPER_SHAPE_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1103,7 +1104,13 @@ type VariationParamKey =
   | "rings2Val"
   | "radialBlurAngle"
   | "perspectiveAngle"
-  | "perspectiveDist";
+  | "perspectiveDist"
+  | "superShapeRnd"
+  | "superShapeM"
+  | "superShapeN1"
+  | "superShapeN2"
+  | "superShapeN3"
+  | "superShapeHoles";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1114,7 +1121,8 @@ type EditorParametricVariationType =
   | "rectangles"
   | "rings2"
   | "radial_blur"
-  | "perspective";
+  | "perspective"
+  | "super_shape";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1149,6 +1157,14 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["perspectiveAngle", "Angle"],
     ["perspectiveDist", "Distance"],
   ],
+  super_shape: [
+    ["superShapeRnd", "Randomness"],
+    ["superShapeM", "Symmetry"],
+    ["superShapeN1", "Exponent 1"],
+    ["superShapeN2", "Exponent 2"],
+    ["superShapeN3", "Exponent 3"],
+    ["superShapeHoles", "Holes"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1173,7 +1189,10 @@ function isEditorParametricVariationType(
  * negative mirrors the cell). Batch 2 follows flam3's randomizers: rings2's
  * value `[-2, 2]` (flam3 rolls `[0, 2]`; the band squares the sign away),
  * the radial-blur and perspective angles `[-1, 1]` quarter turns, and the
- * perspective distance `[-4, 4]` around flam3's rolled `[1, 3]`. `step` is the Arrow
+ * perspective distance `[-4, 4]` around flam3's rolled `[1, 3]`. Batch 3's
+ * super_shape follows the Electric Sheep corpus: rnd `[0, 1]` (flam3's
+ * parser clamp), m `[0, 12]`, the three exponents `[-2, 40]` and holes
+ * `[-1, 4]`. `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1199,6 +1218,12 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   radialBlurAngle: { min: -1, max: 1, step: 0.005 },
   perspectiveAngle: { min: -1, max: 1, step: 0.005 },
   perspectiveDist: { min: -4, max: 4, step: 0.005 },
+  superShapeRnd: { min: 0, max: 1, step: 0.005 },
+  superShapeM: { min: 0, max: 12, step: 0.005 },
+  superShapeN1: { min: -2, max: 40, step: 0.005 },
+  superShapeN2: { min: -2, max: 40, step: 0.005 },
+  superShapeN3: { min: -2, max: 40, step: 0.005 },
+  superShapeHoles: { min: -1, max: 4, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1219,6 +1244,12 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   radialBlurAngle: CLASSIC_RADIAL_BLUR_ANGLE,
   perspectiveAngle: CLASSIC_PERSPECTIVE_ANGLE,
   perspectiveDist: CLASSIC_PERSPECTIVE_DIST,
+  superShapeRnd: CLASSIC_SUPER_SHAPE_PARAMS.rnd,
+  superShapeM: CLASSIC_SUPER_SHAPE_PARAMS.m,
+  superShapeN1: CLASSIC_SUPER_SHAPE_PARAMS.n1,
+  superShapeN2: CLASSIC_SUPER_SHAPE_PARAMS.n2,
+  superShapeN3: CLASSIC_SUPER_SHAPE_PARAMS.n3,
+  superShapeHoles: CLASSIC_SUPER_SHAPE_PARAMS.holes,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -1967,6 +1998,7 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   gaussian_blur: "Gaussian blur",
   rings2: "Rings 2",
   radial_blur: "Radial blur",
+  super_shape: "Super shape",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -2017,7 +2049,13 @@ function variationsEqual(
         v.rings2Val === b[i].rings2Val &&
         v.radialBlurAngle === b[i].radialBlurAngle &&
         v.perspectiveAngle === b[i].perspectiveAngle &&
-        v.perspectiveDist === b[i].perspectiveDist,
+        v.perspectiveDist === b[i].perspectiveDist &&
+        v.superShapeRnd === b[i].superShapeRnd &&
+        v.superShapeM === b[i].superShapeM &&
+        v.superShapeN1 === b[i].superShapeN1 &&
+        v.superShapeN2 === b[i].superShapeN2 &&
+        v.superShapeN3 === b[i].superShapeN3 &&
+        v.superShapeHoles === b[i].superShapeHoles,
     )
   );
 }
