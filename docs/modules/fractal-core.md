@@ -55,6 +55,36 @@ they say more.
   explorer, solid render, and legend share (4D radius mode included).
   `writePositionColor` is the ONE custom-position definition `buildColors`
   and `accumulateVoxels` share.
+- `depth-lift.ts` — the depth lift's ONE definition (`types.ts`'s
+  `DepthLift`, scene-level `{z?, w?}`): plot-time offsets that pop a planar
+  flame into 3D/4D EXACTLY. z adds `z·(c − ½)`, `c` the flam3 color
+  coordinate (its recursion is a one-axis affine IFS, so the palette becomes
+  relief); w adds `w·(spread − ½)` for the producing BASE map's even spread
+  (`derivedColorIndex`), exploding `A = ∪ fᵢ(A)` into one sheet per map.
+  PLOT TIME, NEVER A MAP ROW: added after the post-word and lens, never fed
+  back — a z row would ride the variation sum, where the 3D-radius warps
+  couple it into xy and carried-z warps scale it by Σ|w| (Electric Sheep
+  p90 2.68). So the head-on (xy) histogram is UNCHANGED hit for hit
+  (asserted per genome by `flame-depth-lift.harness.ts` and by
+  `depth-lift.test.ts`). The w term is STATELESS (keyed on the base index)
+  because the 4D kernel's 32-byte Chain4 has no spare word for a carried
+  address coordinate. THE W PIN: a w-flat system on the 4D path only
+  because of its lift (`depthLiftPinsW`: every map, post and lens w-flat,
+  kaleidoscope w-free) has its maps' w rows zeroed in BOTH
+  `prepareChaosGame4` and `packGpuSystem4` (`pinAffine4W`), so it steps at
+  w = 0: `toTransform4` gives a flat map w scale = mean(|sx|, |sy|, |sz|),
+  over 1 for typical genomes, and unpinned w grew to the escape wall and
+  smeared the sheets into streaks (measured on the sheet before the pin;
+  the bench's expanding fixture: pinned vs unpinned TV 0.43). A genuinely
+  4D system keeps its own w and the sheet adds on top. Consumers: Points,
+  Flame, Solid (3D and 4D, CPU and both WGSL kernels); a nonzero w is the
+  fourth input to `systemPartsAreNonFlat`. SURFACE REFUSES: it traces the
+  transform system's estimator, never plotted points, so it passes `null`
+  to the flatness formula and the panel disables the section beside the
+  reason. ABSENT MEANS CLASSIC: absent/all-zero is byte-identical (the
+  walk gate is exactly the old `colorLUT`/`structural` one at zero),
+  `authorDepthLift` removes the block at zero, `.flame` export drops it
+  with a warning. Record: `docs/flame-interop.md` "Depth lift".
 - `inversion.ts` — sphere inversion's ONE shared identity:
   `inversionBallScale`, the Möbius factor `R²/(|c|² − r²)` that takes a
   ball to a ball exactly, returning 0 — "no information", so a caller's

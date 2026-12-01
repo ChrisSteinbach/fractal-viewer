@@ -174,6 +174,17 @@ they say more.
   2026-12-01): density TV 0.0031/0.0026 against 0.02; the batch-4/5 and
   variation-pool rows unchanged and passing. A kernel with split reading
   its own axis and blade's lane weight dropped measured 0.54 and failed.
+  DEPTH LIFT (`depth-lift.ts`): Params byte 156 (the old trailing pad) is
+  `depthZ`; zero packs byte-identically. The kernel walks the color
+  coordinate when `colorMode == 1 || depthZ != 0` (so the legacy palette
+  lifts too) and adds `depthZ·(c − ½)` to the plotted point after the
+  lens, ABOVE the point-tiling plot marker so the tiled specialization
+  inherits it. Bench row `depth-lift` (legacy palette, planar fixture;
+  RX 7900 XTX, `--display=:0`, quiet-certified, 2026-12-01): density TV
+  0.0071 / maeRGB 0.052. A kernel that dropped the `depthZ` walk gate
+  measured TV 0.87 and failed. The first fixture (spherical on map 2) failed
+  maeRGB 2.87 WITH THE LIFT OFF — an origin pile-up, not the lift — so the
+  fixture took sinusoidal instead of the cap rising.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
@@ -181,6 +192,20 @@ they say more.
   3D Slot's, written zero and unread; `postTrans` remains at 1216), written
   by `flame-gpu.ts`'s shared `writeSlotLanes` so the two kernels cannot
   disagree about a lane's encoding.
+  DEPTH LIFT: Params4 byte 380 (the old pad) is `depthZ`, and the unused
+  `colorMin.w` lane (byte 396) is the w amount; zeros pack
+  byte-identically. The kernel lifts z as the 3D kernel does and adds the
+  base map's sheet `w·(i/(n−1) − ½)` (½ for one map — `derivedColorIndex`
+  restated in WGSL) before the color/slice block, above the tiling plot
+  marker. THE W PIN rides the slot rows, not the wire: `packGpuSystem4`
+  zeroes a pinned system's w rows exactly as `prepareChaosGame4` does
+  (`depthLiftPinsW`/`pinAffine4W`). Bench rows (RX 7900 XTX,
+  `--display=:0`, quiet-certified, 2026-12-01): `depth-lift-4d` (expanding
+  planar fixture, pinned) TV 0.0113, `depth-lift-4d-mixed` (genuinely 4D,
+  unpinned, sheets on top) TV 0.0025. A packer with the pin deleted measured
+  TV 0.386 and failed; on a CONTRACTING fixture the same broken packer
+  PASSED (its unpinned w collapsed on its own), which is why the row's
+  fixture expands.
 - `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
   `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
 - `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).
