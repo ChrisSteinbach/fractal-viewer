@@ -478,8 +478,16 @@ measured with it off for that reason: with DE on, our render was visibly
 hazier than flam3's on the same camera, and the haze biased the first
 brightness fit badly (some genomes' κ dropped 5–10×; an earlier spot
 measurement on 26977 that matched at exposure ~1.8 was taken with DE on).
-The haze is now corrected — see the next section. The calibration has not
-been re-fit with DE on.
+The haze is now corrected — see the next section — and a DE-ON re-fit
+(2026-12-01, `FLAME_BRIGHT_DE=1`: flam3 at each genome's own estimator
+attributes, ours through `adaptiveDownsampleFlame` at the imported params)
+leaves the mapping alone. Paired against a DE-off control on the same 20-
+genome cohort, DE on moves a genome's κ·area by a median ×0.953 (range
+0.83–1.02), about −1.2% exposure at gamma 4. The constants stay: the same
+run's DE-off cohort reads κ·area 2.78 against the shipped 2.31 (later
+variation batches changed which genomes import clean), +4.7% exposure at
+gamma 4 and inside the measured error above — a re-fit would chase cohort
+noise. Numbers: `docs/harness-sheets.md`, flame-brightness.
 
 ## Density estimation
 

@@ -1010,6 +1010,23 @@ MEASURED VERDICT (2026-11-30, 15 fitted of 20 clean genomes): form confirmed,
 κ·area median 2.31, κ median 0.44, median quantile L1 2.30 best / 18.83 old /
 5.00 shipped. Full record: `docs/flame-interop.md` "Brightness".
 
+DE-ON RE-FIT (2026-12-01, `FLAME_BRIGHT_DE=1`, after the flam3 scatter
+replaced the hazy gather; 20 clean genomes, same seed — a DIFFERENT cohort
+from 2026-11-30's, since later variation batches made more genomes import
+clean). Run beside a DE-off control on the same cohort: DE off 17 fitted,
+κ·area median 2.78, κ 0.247, quantile L1 2.88 best / 28.86 old / 5.93
+shipped; DE on 18 fitted, κ·area 2.43, κ 0.201, L1 3.94 / 32.96 / 7.26. The
+DE-on spread (85,000×) is one degenerate genome (247.09309: too dark to fit
+with DE off; with DE on it clears the lit floor only at brightness ≥ 15,
+where every fit pins at the exposure sweep's floor, κ = 0). Paired over the
+17 genomes fitted both ways, DE ON moves κ·area by a median ×0.953 (range
+0.83-1.02): −1.2% exposure at gamma 4. VERDICT: the shipped constants stand.
+DE no longer biases the fit — the 5-10× drop that forced the DE-off
+calibration was the old gather's haze — and the cohort drift (2.78 vs the
+shipped 2.31, +4.7% exposure at gamma 4) sits inside the model's own
+measured error (κ·area spread 4.2× across genomes, median κ miss ×1.6), so
+re-fitting on it would chase cohort noise.
+
 ### flam3-corpus-census
 
 What Electric Sheep genomes ask of the flame renderer
