@@ -87,6 +87,19 @@ they say more.
   `variation-pool`'s 0.0103. A deliberately broken kernel (fisheye unswapped
   and waves reading `rowX.x`) measured 0.39 and failed, so the row
   discriminates.
+  FLAM3 BATCH 2 (cases 31..36): hyperbolic, rings2, eyefish, radial_blur,
+  perspective, exponential. Pool floats: rings2 (dx = val² + 1e-10),
+  radial_blur (spin, zoom), perspective (dist, vsin, vfcos) — the
+  resolvers' precalcs, computed once in f64. `applyVariation` takes the
+  lane weight as its last argument because radial_blur's contribution is
+  not weight-proportional (flam3 scales only its four-draw gaussian); the
+  lane returns contribution/weight and the loop multiplies it back, the
+  CPU closure's exact form. rings2 spells out x86's `(int)` overflow to
+  INT_MIN, since WGSL's own f32→i32 saturates. Bench rows
+  `flam3-batch-2`/`-4d` (RX 7900 XTX, `--display=:0`, quiet-certified,
+  2026-12-01): density TV 0.0027/0.0026 against 0.02. A deliberately
+  broken kernel (eyefish swapped, radial_blur's weight division dropped)
+  measured 0.75 and failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the

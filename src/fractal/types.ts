@@ -113,6 +113,17 @@ export const VARIATION_TYPES = [
   "rectangles",
   "blur",
   "cylinder",
+  // flam3 batch 2 — unlock positions 7..12 of the same measured order.
+  // Append-only project ids 31..36; all six act in the xy-plane and carry
+  // z/w. `radial_blur` draws four uniforms and reads its OWN blend weight
+  // (flam3 scales the pseudo-gaussian by it and never scales the output),
+  // so its composed entry is bound to that weight at compose time.
+  "hyperbolic",
+  "rings2",
+  "eyefish",
+  "radial_blur",
+  "perspective",
+  "exponential",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -182,6 +193,13 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * 0 is flam3's per-axis pass-through, kept). `resolveRectanglesParams` is
  * the one definition. `waves` has no field — like `rings`, it reads the
  * live composed pre-affine.
+ *
+ * FLAM3 BATCH 2 adds three families: `rings2Val` (`rings2`),
+ * `radialBlurAngle` (`radial_blur`) and `perspectiveAngle`/
+ * `perspectiveDist` (`perspective`). ABSENT MEANS flam3's own default, 0
+ * for all four. `resolveRings2Val`, `resolveRadialBlurParams` and
+ * `resolvePerspectiveParams` are the one definitions — the latter two also
+ * own flam3's precalcs (spin/zoom, vsin/vfcos).
  */
 export interface Variation {
   type: VariationType;
@@ -267,6 +285,23 @@ export interface Variation {
    * flam3's own default; 0 passes y through. `rectangles` only.
    */
   rectanglesY?: number;
+  /** flam3's `rings2_val`. Absent or non-finite ⇒ 0. `rings2` only. */
+  rings2Val?: number;
+  /**
+   * flam3's `radial_blur_angle`, in quarter turns (spin = sin(a·π/2),
+   * zoom = cos(a·π/2)). Absent or non-finite ⇒ 0. `radial_blur` only.
+   */
+  radialBlurAngle?: number;
+  /**
+   * flam3's `perspective_angle`, in quarter turns. Absent or non-finite ⇒
+   * 0. `perspective` only.
+   */
+  perspectiveAngle?: number;
+  /**
+   * flam3's `perspective_dist`. Absent or non-finite ⇒ 0 (flam3's default,
+   * which collapses the warp to the origin). `perspective` only.
+   */
+  perspectiveDist?: number;
 }
 
 /**

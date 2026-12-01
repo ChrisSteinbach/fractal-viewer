@@ -1566,6 +1566,17 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (rectanglesX !== undefined) decoded.rectanglesX = rectanglesX;
     const rectanglesY = decodeVariationParam(v.rectanglesY);
     if (rectanglesY !== undefined) decoded.rectanglesY = rectanglesY;
+    const rings2Val = decodeVariationParam(v.rings2Val);
+    if (rings2Val !== undefined) decoded.rings2Val = rings2Val;
+    const radialBlurAngle = decodeVariationParam(v.radialBlurAngle);
+    if (radialBlurAngle !== undefined)
+      decoded.radialBlurAngle = radialBlurAngle;
+    const perspectiveAngle = decodeVariationParam(v.perspectiveAngle);
+    if (perspectiveAngle !== undefined)
+      decoded.perspectiveAngle = perspectiveAngle;
+    const perspectiveDist = decodeVariationParam(v.perspectiveDist);
+    if (perspectiveDist !== undefined)
+      decoded.perspectiveDist = perspectiveDist;
     variations.push(decoded);
   }
   return variations;
@@ -2867,6 +2878,10 @@ interface EncodedVariation {
   pdjD?: number;
   rectanglesX?: number;
   rectanglesY?: number;
+  rings2Val?: number;
+  radialBlurAngle?: number;
+  perspectiveAngle?: number;
+  perspectiveDist?: number;
 }
 
 /**
@@ -3401,6 +3416,24 @@ function encodeTransform(
         if (rectanglesX !== undefined) ev.rectanglesX = rectanglesX;
         const rectanglesY = encodeVariationParam(v.rectanglesY, geometryNumber);
         if (rectanglesY !== undefined) ev.rectanglesY = rectanglesY;
+        const rings2Val = encodeVariationParam(v.rings2Val, geometryNumber);
+        if (rings2Val !== undefined) ev.rings2Val = rings2Val;
+        const radialBlurAngle = encodeVariationParam(
+          v.radialBlurAngle,
+          geometryNumber,
+        );
+        if (radialBlurAngle !== undefined) ev.radialBlurAngle = radialBlurAngle;
+        const perspectiveAngle = encodeVariationParam(
+          v.perspectiveAngle,
+          geometryNumber,
+        );
+        if (perspectiveAngle !== undefined)
+          ev.perspectiveAngle = perspectiveAngle;
+        const perspectiveDist = encodeVariationParam(
+          v.perspectiveDist,
+          geometryNumber,
+        );
+        if (perspectiveDist !== undefined) ev.perspectiveDist = perspectiveDist;
         return ev;
       });
     if (active.length > 0) e.variations = active;

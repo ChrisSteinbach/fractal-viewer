@@ -930,6 +930,15 @@ the importer read them; the cross-check missed it because the importer's
 warning truncates at eight names). The sheet now imports
 `flame-file.ts`'s `KNOWN_XFORM_ATTRS`.
 
+FLAM3 BATCH 2 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
+skipped for want of the provisioned flam3): 11/200 of the sample clean
+(5.5%), up from 10/200; the cohort top-up scanned 34 further files for one
+more (12 of 234, 5.1%); importer/scan cross-check 0/1410 mismatches; no
+batch-2 name or parameter remains in any ignored-attribute list. The top
+of the table is unchanged (pie 27, bent2 24, popcorn 24, fan2 23,
+wedge_sph/tangent/blob 22) — names the census ranks after batch 2 — so this
+corpus again moves by one genome while the census moves 17.6 points.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -987,6 +996,12 @@ FLAM3 BATCH 1 (2026-12-01, same corpus): 26/99 implemented, 11,334 genomes
 unchanged (rectangles' two floats sit inside the measured p99.99 of 14 and
 max of 20). Next on the curve: hyperbolic 35.5, rings2 38.1, eyefish 40.9,
 radial_blur 44.4, perspective 47.7, exponential 50.4 (batch 2's six).
+
+FLAM3 BATCH 2 (2026-12-01, same corpus): 32/99 implemented, 17,407 genomes
+(50.4%) clean — exactly the greedy curve's twelfth step. Slot demand
+unchanged (lanes max 7, pool p99.99 14 / max 20; the p99.99 morph pair 10
+lanes / 28 floats still fits; no xform over the slot). Next on the curve:
+noise 53.0, super_shape 55.7, fan 58.5, power 62.4, bent 67.2, cross 69.8.
 
 ### flame-estimate-progress
 

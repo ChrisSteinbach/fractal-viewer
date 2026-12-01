@@ -16,6 +16,10 @@ import {
   resolveBipolarShift,
   resolvePdjParams,
   resolveRectanglesParams,
+  resolveRings2Val,
+  resolveRadialBlurParams,
+  resolvePerspectiveParams,
+  flam3IntCast,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
 } from "./variations";
@@ -816,7 +820,7 @@ describe("flam3 batch 1", () => {
   }
 
   it("keeps batch 1 append-only at project ids 25..30", () => {
-    expect(VARIATION_TYPES.slice(25)).toEqual([
+    expect(VARIATION_TYPES.slice(25, 31)).toEqual([
       "fisheye",
       "waves",
       "gaussian_blur",
@@ -946,5 +950,190 @@ describe("flam3 batch 1", () => {
       NO_PRE_AFFINE_COUPLING,
     )!;
     expect(a(0.2, 0.3, 0, Math.random)).toEqual(b(0.2, 0.3, 0, Math.random));
+  });
+});
+
+describe("flam3 batch 2", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  it("keeps batch 2 append-only at project ids 31..36", () => {
+    expect(VARIATION_TYPES.slice(31)).toEqual([
+      "hyperbolic",
+      "rings2",
+      "eyefish",
+      "radial_blur",
+      "perspective",
+      "exponential",
+    ]);
+  });
+
+  it("matches flam3 var10 hyperbolic with flam3's EPS on the radius", () => {
+    const r = 5;
+    expect(warp("hyperbolic", 3, 4, 0.6)).toEqual([
+      3 / r / (r + 1e-10),
+      (4 / r) * (r + 1e-10),
+      0.6,
+    ]);
+  });
+
+  it("extends hyperbolic to planar zero at the origin, where flam3 is NaN", () => {
+    expect(warp("hyperbolic", 0, 0, 0.6)).toEqual([0, 0, 0.6]);
+  });
+
+  it("writes eyefish unswapped (x, y), unlike fisheye", () => {
+    const r = 2 / (5 + 1);
+    expect(warp("eyefish", 3, 4, 0.7)).toEqual([r * 3, r * 4, 0.7]);
+  });
+
+  it("matches flam3 var18 exponential", () => {
+    expect(warp("exponential", 0.4, -0.3, 0.2)).toEqual([
+      Math.exp(0.4 - 1) * Math.cos(Math.PI * -0.3),
+      Math.exp(0.4 - 1) * Math.sin(Math.PI * -0.3),
+      0.2,
+    ]);
+  });
+
+  it("matches flam3 var26 rings2 at an authored value", () => {
+    const blend = composeVariations([
+      { type: "rings2", weight: 1, rings2Val: 0.6 },
+    ])!;
+    const r = 5;
+    const dx = 0.36 + 1e-10;
+    const R = r - 2 * dx * Math.trunc((r + dx) / (2 * dx)) + r * (1 - dx);
+    expect(blend(3, 4, 0.1, Math.random)).toEqual([
+      (3 / r) * R,
+      (4 / r) * R,
+      0.1,
+    ]);
+  });
+
+  it("keeps rings2's x86 int-cast overflow at the default value 0", () => {
+    // dx = 1e-10, so (r + dx)/(2dx) ≈ 5e9 overflows int32: flam3 on x86
+    // reads INT_MIN, which adds 2·1e-10·2^31 ≈ 0.43 to the radius.
+    const [x, y] = warp("rings2", 1, 0, 0);
+    const dx = 1e-10;
+    expect(x).toBe(1 + 2 * dx * 2147483648 + (1 - dx));
+    expect(y).toBe(0);
+  });
+
+  it("casts like x86's cvttsd2si: in range truncates, out of range is INT_MIN", () => {
+    expect(flam3IntCast(-3.7)).toBe(-3);
+    expect(flam3IntCast(2147483647.9)).toBe(2147483647);
+    expect(flam3IntCast(2147483648)).toBe(-2147483648);
+    expect(flam3IntCast(NaN)).toBe(-2147483648);
+  });
+
+  it("extends rings2 to planar zero at the origin", () => {
+    expect(warp("rings2", 0, 0, -0.5)).toEqual([0, 0, -0.5]);
+  });
+
+  it("defaults rings2, radial_blur and perspective parameters to flam3's 0", () => {
+    expect(resolveRings2Val({ type: "rings2", weight: 1 })).toBe(0);
+    expect(resolveRadialBlurParams({ type: "radial_blur", weight: 1 })).toEqual(
+      { angle: 0, spin: 0, zoom: 1 },
+    );
+    expect(
+      resolvePerspectiveParams({
+        type: "perspective",
+        weight: 1,
+        perspectiveDist: NaN,
+      }),
+    ).toEqual({ angle: 0, dist: 0, vsin: 0, vfcos: 0 });
+  });
+
+  it("runs flam3's perspective precalc in the resolver", () => {
+    const p = resolvePerspectiveParams({
+      type: "perspective",
+      weight: 1,
+      perspectiveAngle: 0.3,
+      perspectiveDist: 2.2,
+    });
+    const ang = (0.3 * Math.PI) / 2;
+    expect(p).toEqual({
+      angle: 0.3,
+      dist: 2.2,
+      vsin: Math.sin(ang),
+      vfcos: 2.2 * Math.cos(ang),
+    });
+  });
+
+  it("matches flam3 var30 perspective at authored parameters", () => {
+    const v: Variation = {
+      type: "perspective",
+      weight: 1,
+      perspectiveAngle: 0.3,
+      perspectiveDist: 2.2,
+    };
+    const p = resolvePerspectiveParams(v);
+    const t = 1 / (p.dist - -0.4 * p.vsin);
+    expect(composeVariations([v])!(0.7, -0.4, 0.3, Math.random)).toEqual([
+      p.dist * 0.7 * t,
+      p.vfcos * -0.4 * t,
+      0.3,
+    ]);
+  });
+
+  it("extends perspective to planar zero on its pole, the whole plane at default", () => {
+    expect(warp("perspective", 0.7, -0.4, 0.3)).toEqual([0, 0, 0.3]);
+  });
+
+  it("runs flam3's radial_blur precalc in the resolver", () => {
+    const p = resolveRadialBlurParams({
+      type: "radial_blur",
+      weight: 1,
+      radialBlurAngle: 0.5,
+    });
+    expect(p.spin).toBe(Math.sin(Math.PI / 4));
+    expect(p.zoom).toBe(Math.cos(Math.PI / 4));
+  });
+
+  it("scales radial_blur's gaussian by its weight, never its output — four draws", () => {
+    const weight = 0.25;
+    const rng = scripted([0.9, 0.8, 0.7, 0.9]);
+    const blend = composeVariations([
+      { type: "radial_blur", weight, radialBlurAngle: 0.5 },
+    ])!;
+    const x = 0.6;
+    const y = -0.2;
+    const [ox, oy, oz] = blend(x, y, 0.4, rng);
+    expect(rng.draws()).toBe(4);
+    const rndG = weight * (0.9 + 0.8 + 0.7 + 0.9 - 2);
+    const a = Math.atan2(y, x) + Math.sin(Math.PI / 4) * rndG;
+    const rz = Math.cos(Math.PI / 4) * rndG - 1;
+    expect(ox).toBeCloseTo(Math.hypot(x, y) * Math.cos(a) + rz * x, 14);
+    expect(oy).toBeCloseTo(Math.hypot(x, y) * Math.sin(a) + rz * y, 14);
+    expect(oz).toBe(weight * 0.4);
+  });
+
+  it("is the zero map for radial_blur when its gaussian draws cancel", () => {
+    // rndG = 0 leaves ra·(cos, sin)(atan2) - (x, y): flam3's own zero.
+    const blend = composeVariations([{ type: "radial_blur", weight: 3 }])!;
+    const [ox, oy] = blend(0.6, -0.2, 0, scripted([0.5]));
+    expect(ox).toBeCloseTo(0, 15);
+    expect(oy).toBeCloseTo(0, 15);
+  });
+
+  it("names every batch-2 type as an exact flam3 warp", () => {
+    const types = [
+      "hyperbolic",
+      "rings2",
+      "eyefish",
+      "radial_blur",
+      "perspective",
+      "exponential",
+    ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
   });
 });

@@ -9,7 +9,10 @@ import {
   CLASSIC_JULIA_POWER,
   CLASSIC_PDJ_PARAMS,
   CLASSIC_RECTANGLES_PARAMS,
+  CLASSIC_RINGS2_VAL,
   NO_PRE_AFFINE_COUPLING,
+  flam3IntCast,
+  rings2Dx,
   isClassicCurlParams,
   isClassicRectanglesParams,
   isZeroPreAffineCoupling,
@@ -22,7 +25,10 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolvePerspectiveParams,
+  resolveRadialBlurParams,
   resolveRectanglesParams,
+  resolveRings2Val,
 } from "./variations";
 import type {
   CurlParams,
@@ -30,20 +36,23 @@ import type {
   JuliaParams,
   ParametricVariationType,
   PdjParams,
+  PerspectiveParams,
   PreAffineCoupling,
+  RadialBlurParams,
   RectanglesParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the thirty-one nonlinear variation functions, the fourth
+ * The 4D lift of the thirty-seven nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
  *   - **Angular/planar warps** (`polar`, `handkerchief`, `heart`, `disc`,
  *     `spiral`, `julia`, `bipolar`, `diamond`, `ex`, `pdj`, `rings`, and
  *     batch 1's `fisheye`, `waves`, `gaussian_blur`, `rectangles`, `blur`,
- *     `cylinder`) act in
+ *     `cylinder`, and batch 2's `hyperbolic`, `rings2`, `eyefish`,
+ *     `radial_blur`, `perspective`, `exponential`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -78,7 +87,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all thirty-one; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all thirty-seven; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -99,7 +108,8 @@ export type VariationFn4 = (
  */
 const EPS = 1e-12;
 
-/** flam3's own EPS, used literally by legacy `rings` and `waves`. */
+/** flam3's own EPS, used literally by legacy `rings`, `waves`,
+ * `hyperbolic` and `rings2`. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π — identical to `variations.ts`'s `TWO_PI` (duplicated under the
@@ -304,6 +314,51 @@ function rectanglesVariationFn4(p: RectanglesParams): VariationFn4 {
     z,
     w,
   ];
+}
+
+/** flam3 var26 one dimension up: exact xy arithmetic (the shared
+ * {@link rings2Dx} and {@link flam3IntCast}), z/w carried. */
+function rings2VariationFn4(val: number): VariationFn4 {
+  const dx = rings2Dx(val);
+  return (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const R = r - 2 * dx * flam3IntCast((r + dx) / (2 * dx)) + r * (1 - dx);
+    return [(x / r) * R, (y / r) * R, z, w];
+  };
+}
+
+/** flam3 var36 one dimension up, bound to its own blend weight exactly as
+ * the 3D closure is; four draws; z/w carried. */
+function radialBlurVariationFn4(
+  p: RadialBlurParams,
+  weight: number,
+): VariationFn4 {
+  const { spin, zoom } = p;
+  const inv = 1 / weight;
+  return (x, y, z, w, rng) => {
+    const rndG = weight * (rng() + rng() + rng() + rng() - 2);
+    const ra = Math.hypot(x, y);
+    const a = Math.atan2(y, x) + spin * rndG;
+    const rz = zoom * rndG - 1;
+    return [
+      (ra * Math.cos(a) + rz * x) * inv,
+      (ra * Math.sin(a) + rz * y) * inv,
+      z,
+      w,
+    ];
+  };
+}
+
+/** flam3 var30 one dimension up: exact xy arithmetic, z/w carried. */
+function perspectiveVariationFn4(p: PerspectiveParams): VariationFn4 {
+  const { dist, vsin, vfcos } = p;
+  return (x, y, z, w) => {
+    const d = dist - y * vsin;
+    if (d === 0) return [0, 0, z, w];
+    const t = 1 / d;
+    return [dist * x * t, vfcos * y * t, z, w];
+  };
 }
 
 /**
@@ -581,6 +636,38 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   },
 
   cylinder: (x, y, z, w) => [Math.sin(x), y, z, w],
+
+  // flam3 var10; planar zero at the origin; z and w carried.
+  hyperbolic: (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const d = r + FLAM3_EPS;
+    return [x / r / d, (y / r) * d, z, w];
+  },
+
+  rings2: rings2VariationFn4(CLASSIC_RINGS2_VAL),
+
+  // flam3 var27, unswapped (x, y); z and w carried.
+  eyefish: (x, y, z, w) => {
+    const r = 2 / (Math.hypot(x, y) + 1);
+    return [r * x, r * y, z, w];
+  },
+
+  radial_blur: radialBlurVariationFn4({ angle: 0, spin: 0, zoom: 1 }, 1),
+
+  perspective: perspectiveVariationFn4({
+    angle: 0,
+    dist: 0,
+    vsin: 0,
+    vfcos: 0,
+  }),
+
+  // flam3 var18; z and w carried.
+  exponential: (x, y, z, w) => {
+    const dx = Math.exp(x - 1);
+    const dy = Math.PI * y;
+    return [dx * Math.cos(dy), dx * Math.sin(dy), z, w];
+  },
 };
 
 /**
@@ -655,6 +742,18 @@ export function composeVariations4(
       return isClassicRectanglesParams(p)
         ? VARIATIONS4.rectangles
         : rectanglesVariationFn4(p);
+    }
+    if (v.type === "rings2") {
+      const val = resolveRings2Val(v);
+      return val === CLASSIC_RINGS2_VAL
+        ? VARIATIONS4.rings2
+        : rings2VariationFn4(val);
+    }
+    if (v.type === "radial_blur") {
+      return radialBlurVariationFn4(resolveRadialBlurParams(v), v.weight);
+    }
+    if (v.type === "perspective") {
+      return perspectiveVariationFn4(resolvePerspectiveParams(v));
     }
     return VARIATIONS4[v.type];
   });

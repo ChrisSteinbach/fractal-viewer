@@ -150,10 +150,12 @@ const VARIATION_WEIGHT_MAX = 0.9;
 const LINEAR_COMPANION_WEIGHT_MIN = 0.4;
 const LINEAR_COMPANION_WEIGHT_MAX = 0.8;
 const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
-  // PDJ's flam3 default is four zero coefficients, hence a constant map.
-  // This generator deliberately authors no variation parameters, so rolling
-  // PDJ here would add a broken warp rather than a usable random feature.
-  (type) => type !== "linear" && type !== "pdj",
+  // PDJ's flam3 default is four zero coefficients, hence a constant map;
+  // perspective's default (dist 0, angle 0) is the same — flam3 renders it
+  // NaN, the finite extension renders it as the origin. This generator
+  // deliberately authors no variation parameters, so rolling either here
+  // would add a broken warp rather than a usable random feature.
+  (type) => type !== "linear" && type !== "pdj" && type !== "perspective",
 );
 
 const FINAL_TRANSFORM_NULL_PROBABILITY = 0.75;
@@ -491,9 +493,9 @@ function randomVariationType(rng: Rng, exclude?: VariationType): VariationType {
  * surface-eligibility seam behind the user's back, and a rolled parameter
  * set is exactly that kind of unmeasured axis. `mutate-system.ts` is where
  * a document that already carries parameters gets to explore near them.
- * PDJ is the sole exception: all four absent/default coefficients are zero,
- * which is a constant map, so it stays out until this generator has an
- * authored safe-parameter policy.
+ * PDJ and perspective are the exceptions: PDJ's four absent coefficients
+ * and perspective's absent distance are zero, each a constant map, so both
+ * stay out until this generator has an authored safe-parameter policy.
  *
  * The per-transform POST-AFFINE (`Transform.post`) is never rolled either,
  * the identical stance one matrix up: it is import-only authoring this PR,

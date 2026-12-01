@@ -27,34 +27,47 @@ Four facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for twenty-six of them.** Twenty-six of
+2. **The variations match by name — for thirty-two of them.** Thirty-two of
    our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
    polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
    julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
-   batch 1's fisheye, waves, gaussian_blur, rectangles, blur and cylinder —
-   are flam3's
+   batch 1's fisheye, waves, gaussian_blur, rectangles, blur and cylinder,
+   plus batch 2's hyperbolic, rings2, eyefish, radial_blur, perspective and
+   exponential — are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
-   ones). Six parameter-bearing ones carry flam3's own parameters through their own
+   ones). Nine parameter-bearing ones carry flam3's own parameters through their own
    attribute names (`julian_power`, `julian_dist`, `juliascope_power`,
    `juliascope_dist`, `curl_c1`, `curl_c2`, `bipolar_shift`,
-   `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, and `rectangles_x`/`rectangles_y`) — see
-   the import/export notes below. Legacy `rings` is coupled to the xform's
+   `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
+   `rings2_val`, `radial_blur_angle`, and `perspective_angle`/
+   `perspective_dist`) — see the import/export notes below. flam3 precalcs
+   two of them (radial_blur's spin/zoom = sin/cos of `angle·π/2`,
+   perspective's `vsin`/`vfcos`); `variations.ts`'s resolvers run those
+   precalcs, so the document stores only flam3's raw attribute values. Legacy `rings` is coupled to the xform's
    pre-affine x translation exactly as flam3 is, and `waves` to its y column
    and both translations (flam3's `c[1][0]`, `c[1][1]`, `c[2][0]`,
    `c[2][1]`); neither has a separate parameter attribute. `fisheye` is ported
    as flam3 has it — output written `(y, x)`, swapped relative to its own
    comment and to `eyefish` — and `gaussian_blur`/`blur` draw from the orbit's
    own RNG (five and two draws), so their GPU bench rows compare density,
-   never points. `composeVariations` is
+   never points. `radial_blur` is the one entry whose contribution is not
+   proportional to its weight — flam3 scales its pseudo-gaussian (four
+   draws) by the weight and adds the result unscaled — so its composed
+   closure is bound to its own weight, and the WGSL lane reads it too.
+   `rings2` keeps flam3's x86 `(int)` overflow: at the default
+   `rings2_val = 0` the cast of `(r+dx)/(2dx)` is out of range and reads
+   INT_MIN, which is what flam3 actually draws. `composeVariations` is
    flam3's own semantics: an unnormalized weighted sum that replaces the
    affine point. Imported maps pin `scale.z = 0` and every z field to 0, so
    the orbit lives in the `z = 0` plane and our 3D engine reproduces flam3's
    ordinary planar dynamics exactly. At isolated analytic poles, the project's
    standing totality rule returns a finite extension instead of flam3's
-   NaN/Infinity (`bipolar` at `(±1,0)`, `diamond`/`rings` at the origin, and
-   the older `curl` pole). (The other five — `boxfold`, `spherefold`,
+   NaN/Infinity (`bipolar` at `(±1,0)`, `diamond`/`rings`/`hyperbolic`/
+   `rings2` at the origin, `perspective` on its pole line `y·vsin = dist` —
+   the whole plane at flam3's default `dist = 0` — and the older `curl`
+   pole), each planar zero. (The other five — `boxfold`, `spherefold`,
    `mandelbox`, `qsquare`, and `bulb` — are ours, not flam3's; see "A
    deliberate deviation" below.)
 
@@ -87,7 +100,7 @@ Four facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Twenty-six of our thirty-one `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Thirty-two of our thirty-seven `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -127,7 +140,7 @@ after the fact:
   XML the value could have come from, so a re-imported fold variation is
   always unparameterized. (`qsquare`/`bulb` carry no per-variation
   parameters of their own — this bullet is fold-only, unlike the two above.
-  The five parameter-bearing flam3 variations DO carry parameters, and theirs
+  The parameter-bearing flam3 variations DO carry parameters, and theirs
   round-trip losslessly through flam3's own attributes — see the import and
   export notes below.)
 
@@ -140,36 +153,39 @@ more valuable property to protect.
 
 ## Import (`.flame` → scene)
 
-| flame                                                    | explorer                                                                                                                                  |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `coefs`                                                  | QR → position/rotation/scale/shear (exact)                                                                                                |
-| pure `linear="w"` blend                                  | folded into the affine (`w·A`, `w·t`), list omitted (exact)                                                                               |
-| known variation attrs                                    | `variations: [{type, weight}]` by name (exact)                                                                                            |
-| `julian_power`/`julian_dist` beside `julian`             | `julianPower`/`julianDist` on the matched entry (exact; absent ⇒ classic)                                                                 |
-| `juliascope_power`/`juliascope_dist` beside `juliascope` | `juliascopePower`/`juliascopeDist` on the matched entry (exact; absent ⇒ classic)                                                         |
-| `curl_c1`/`curl_c2` beside `curl`                        | `curlC1`/`curlC2` on the matched entry (exact; absent ⇒ classic)                                                                          |
-| `bipolar_shift` beside `bipolar`                         | `bipolarShift` on the matched entry (exact; absent ⇒ 0)                                                                                   |
-| `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` beside `pdj`             | `pdjA`/`pdjB`/`pdjC`/`pdjD` on the matched entry (exact; absent ⇒ 0)                                                                      |
-| `rings`                                                  | legacy rings warp; its radius bands read the imported `coefs` x translation live (finite extension at the origin)                         |
-| `rectangles_x`/`rectangles_y` beside `rectangles`        | `rectanglesX`/`rectanglesY` on the matched entry (exact; absent ⇒ 1, flam3's default; 0 passes the axis through)                          |
-| `waves`                                                  | waves warp; reads the imported `coefs` y column and translation live, as flam3 var15 does                                                 |
-| `post` on a purely affine map                            | composed into the affine (exact)                                                                                                          |
-| `post` on a nonlinear map                                | `Transform.post` — the map's own post-affine, lifted with the identity z row/column (exact; applied before the symmetry post-rotation)    |
-| unknown variations/parameters                            | **ignored + one aggregated warning** naming the attributes                                                                                |
-| `weight`                                                 | `Transform.weight`; all-equal weights omitted (uniform)                                                                                   |
-| `weight ≤ 0` xform                                       | **skipped + warning**                                                                                                                     |
-| `chaos` (xaos)                                           | `Transform.chaos` row: sanitized, pad/truncated to the base xform count, reindexed around any dropped xform — see "Xaos" below            |
-| `opacity="0"`                                            | imported visible + warning (no per-map opacity)                                                                                           |
-| `color`                                                  | `Transform.colorIndex`, clamped to `[0, 1]`; absent ⇒ key omitted                                                                         |
-| `color_speed`                                            | `Transform.colorSpeed`, clamped to `[0, 1]`; wins over `symmetry` when both appear                                                        |
-| `symmetry` (deprecated)                                  | `Transform.colorSpeed = (1 - symmetry) / 2`, clamped                                                                                      |
-| `<finalxform>`                                           | `finalTransform` (same rules; its weight ignored)                                                                                         |
-| palette (`<palette>` hex block or `<color>` entries)     | preserved at full entry count as a `RampPalette` (`customPalette.kind = "ramp"`); `flame.paletteId` and `rampPaletteId` become `"custom"` |
-| `brightness` / `gamma` / `vibrancy`                      | `flame.exposure = (κ·brightness)^(1/gamma)`, κ from `size`/`scale` (see "Brightness" below) / `gamma` / `vibrancy`, clamped to our ranges |
-| `supersample`/`oversample`, `estimator_*`                | the matching `FlameParams` fields, clamped                                                                                                |
-| `size`/`center`/`scale`/`zoom`/`rotate`                  | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
+| flame                                                       | explorer                                                                                                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `coefs`                                                     | QR → position/rotation/scale/shear (exact)                                                                                                |
+| pure `linear="w"` blend                                     | folded into the affine (`w·A`, `w·t`), list omitted (exact)                                                                               |
+| known variation attrs                                       | `variations: [{type, weight}]` by name (exact)                                                                                            |
+| `julian_power`/`julian_dist` beside `julian`                | `julianPower`/`julianDist` on the matched entry (exact; absent ⇒ classic)                                                                 |
+| `juliascope_power`/`juliascope_dist` beside `juliascope`    | `juliascopePower`/`juliascopeDist` on the matched entry (exact; absent ⇒ classic)                                                         |
+| `curl_c1`/`curl_c2` beside `curl`                           | `curlC1`/`curlC2` on the matched entry (exact; absent ⇒ classic)                                                                          |
+| `bipolar_shift` beside `bipolar`                            | `bipolarShift` on the matched entry (exact; absent ⇒ 0)                                                                                   |
+| `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` beside `pdj`                | `pdjA`/`pdjB`/`pdjC`/`pdjD` on the matched entry (exact; absent ⇒ 0)                                                                      |
+| `rings`                                                     | legacy rings warp; its radius bands read the imported `coefs` x translation live (finite extension at the origin)                         |
+| `rectangles_x`/`rectangles_y` beside `rectangles`           | `rectanglesX`/`rectanglesY` on the matched entry (exact; absent ⇒ 1, flam3's default; 0 passes the axis through)                          |
+| `waves`                                                     | waves warp; reads the imported `coefs` y column and translation live, as flam3 var15 does                                                 |
+| `rings2_val` beside `rings2`                                | `rings2Val` on the matched entry (exact; absent ⇒ 0, flam3's default)                                                                     |
+| `radial_blur_angle` beside `radial_blur`                    | `radialBlurAngle` on the matched entry (exact, raw; absent ⇒ 0); spin/zoom precalc'd by the resolver                                      |
+| `perspective_angle`/`perspective_dist` beside `perspective` | `perspectiveAngle`/`perspectiveDist` on the matched entry (exact, raw; absent ⇒ 0); vsin/vfcos precalc'd by the resolver                  |
+| `post` on a purely affine map                               | composed into the affine (exact)                                                                                                          |
+| `post` on a nonlinear map                                   | `Transform.post` — the map's own post-affine, lifted with the identity z row/column (exact; applied before the symmetry post-rotation)    |
+| unknown variations/parameters                               | **ignored + one aggregated warning** naming the attributes                                                                                |
+| `weight`                                                    | `Transform.weight`; all-equal weights omitted (uniform)                                                                                   |
+| `weight ≤ 0` xform                                          | **skipped + warning**                                                                                                                     |
+| `chaos` (xaos)                                              | `Transform.chaos` row: sanitized, pad/truncated to the base xform count, reindexed around any dropped xform — see "Xaos" below            |
+| `opacity="0"`                                               | imported visible + warning (no per-map opacity)                                                                                           |
+| `color`                                                     | `Transform.colorIndex`, clamped to `[0, 1]`; absent ⇒ key omitted                                                                         |
+| `color_speed`                                               | `Transform.colorSpeed`, clamped to `[0, 1]`; wins over `symmetry` when both appear                                                        |
+| `symmetry` (deprecated)                                     | `Transform.colorSpeed = (1 - symmetry) / 2`, clamped                                                                                      |
+| `<finalxform>`                                              | `finalTransform` (same rules; its weight ignored)                                                                                         |
+| palette (`<palette>` hex block or `<color>` entries)        | preserved at full entry count as a `RampPalette` (`customPalette.kind = "ramp"`); `flame.paletteId` and `rampPaletteId` become `"custom"` |
+| `brightness` / `gamma` / `vibrancy`                         | `flame.exposure = (κ·brightness)^(1/gamma)`, κ from `size`/`scale` (see "Brightness" below) / `gamma` / `vibrancy`, clamped to our ranges |
+| `supersample`/`oversample`, `estimator_*`                   | the matching `FlameParams` fields, clamped                                                                                                |
+| `size`/`center`/`scale`/`zoom`/`rotate`                     | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
-"Known variation attrs" matches any of our thirty-one `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our thirty-seven `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that
@@ -256,7 +272,10 @@ The export writes the system's **XY shadow**:
   The parameter-bearing variations additionally write their RESOLVED
   parameters beside the weight (`julian_power="3" julian_dist="1"`,
   `curl_c1="0.5" curl_c2="0"`, `bipolar_shift="0.25"`,
-  `pdj_a="1" pdj_b="2" pdj_c="3" pdj_d="4"`, `rectangles_x="0.5"`) whenever they are anything but the classic
+  `pdj_a="1" pdj_b="2" pdj_c="3" pdj_d="4"`, `rectangles_x="0.5"`,
+  `rings2_val="0.6"`, `radial_blur_angle="0.5"`,
+  `perspective_angle="0.3" perspective_dist="2.2"` — the raw values, never
+  the precalcs) whenever they are anything but the classic
   defaults — resolved, so an out-of-domain authored value exports in the
   form the render actually uses and re-imports to the same shape. Lossless:
   no export-loss warning is needed, unlike the fold radii below. A

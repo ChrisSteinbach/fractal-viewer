@@ -143,9 +143,11 @@ they say more.
   IDENTITY, and the 3D→4D lift embeds the post with w untouched.
   `Variation` adds only type-owned optional fields: fold radii; julian/
   juliascope/curl params; `bipolarShift`; `pdjA/B/C/D`; and
-  `rectanglesX/Y`. Shared resolvers own every absent default; bipolar shift
-  and all PDJ coefficients default to 0, rectangles' cell to flam3's 1. Uniform fold size remains the transform affine's job.
-- `variations.ts` — 31 append-only types: 26 flam3 names with its formulas,
+  `rectanglesX/Y`; `rings2Val`, `radialBlurAngle`, `perspectiveAngle/Dist`.
+  Shared resolvers own every absent default; bipolar shift, all PDJ
+  coefficients and every batch-2 parameter default to 0, rectangles' cell
+  to flam3's 1. Uniform fold size remains the transform affine's job.
+- `variations.ts` — 37 append-only types: 32 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -165,15 +167,30 @@ they say more.
   `Σ-2`), blur angle then radius — five and two draws, the order the GPU
   lanes mirror; rectangles is `(2⌊x/X⌋+1)X-x` per axis with 0 passing the
   axis through (`resolveRectanglesParams`, default 1); cylinder is
-  `(sin x, y)`. None has a pole. All Surface/escape/bulb/quaternion
-  analyzers name these fourteen flam3-batch types when refusing them. Power maps remain escape-chain links.
+  `(sin x, y)`. None has a pole. Batch 2 (ids 31..36), flam3 3.1.1
+  verbatim, `r=hypot(x,y)`: hyperbolic `(x/r/(r+1e-10), y/r·(r+1e-10))`;
+  rings2 `dx=val²+1e-10`, `R=r+r(1-dx)-2dx·int((r+dx)/(2dx))`, output
+  `(xR/r, yR/r)`, with `int` as x86 truncates (`flam3IntCast`: out of range
+  is INT_MIN — the default look at val 0); eyefish `2/(r+1)·(x, y)`,
+  UNswapped; radial_blur `g=w·(Σ4 uniforms-2)`, `ra·(cos,sin)(atan2(y,x)+
+spin·g)+(zoom·g-1)·(x,y)`, bound to its own weight `w` and returned over
+  it (four draws); perspective `t=1/(dist-y·vsin)`, `(dist·x·t,
+vfcos·y·t)`; exponential `e^(x-1)·(cos πy, sin πy)`. Finite extensions:
+  hyperbolic/rings2 planar zero at `r=0`, perspective planar zero where
+  `dist=y·vsin` (all of it at the default dist 0). `resolveRings2Val`,
+  `resolveRadialBlurParams` (`spin/zoom=sin/cos(angle·π/2)`) and
+  `resolvePerspectiveParams` (`vsin=sin(angle·π/2)`,
+  `vfcos=dist·cos(angle·π/2)`) are the one definitions of the defaults (all 0) and the precalcs; the random generator and the mutation wildcard skip
+  perspective, whose default is a constant map (PDJ's reason). All
+  Surface/escape/bulb/quaternion analyzers name these twenty flam3-batch
+  types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
   the shared function and `sphereFoldLipschitz=fR²/mR²`. `triplexPow8`
   remains the trig-free White/Nylander form; triplex powers are not repeated
   squaring. `composeVariations(list, coupling)` binds rings and waves once,
   from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
-- `variations4.ts` — same 31 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 37 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

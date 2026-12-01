@@ -362,3 +362,40 @@ describe("4D flam3 batch 1 parity", () => {
     });
   });
 });
+
+describe("4D flam3 batch 2 parity", () => {
+  it("lifts every batch-2 warp exactly through xy with z and w carried", () => {
+    const cases: Variation[] = [
+      { type: "hyperbolic", weight: 0.7 },
+      { type: "rings2", weight: 1.1 },
+      { type: "rings2", weight: 0.4, rings2Val: 0.6 },
+      { type: "eyefish", weight: -0.4 },
+      { type: "radial_blur", weight: 0.3 },
+      { type: "radial_blur", weight: -0.6, radialBlurAngle: 0.5 },
+      { type: "perspective", weight: 0.9 },
+      {
+        type: "perspective",
+        weight: 0.5,
+        perspectiveAngle: 0.3,
+        perspectiveDist: 2.2,
+      },
+      { type: "exponential", weight: 1.3 },
+    ];
+    for (const variation of cases) {
+      const blend3 = composeVariations([variation])!;
+      const blend4 = composeVariations4([variation])!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(variation.weight * w);
+      }
+    }
+  });
+});

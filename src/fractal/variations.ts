@@ -13,8 +13,10 @@ import { clamp } from "./vec";
  * consistent scheme: the *radial* warps (`spherical`, `bubble`) and `swirl` use
  * the full 3-D radius `x²+y²+z²`, so depth genuinely participates; the *angular*
  * warps (`polar`, `handkerchief`, `heart`, `disc`, `spiral`, `julia`, plus the
- * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch and batch 1's
- * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder`) act in the
+ * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch, batch 1's
+ * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
+ * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
+ * `exponential`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -33,9 +35,9 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
  */
 const EPS = 1e-12;
 
-/** flam3's own `EPS` constant. Kept separate because legacy `rings` and
- * `waves` put it directly into the authored formula, rather than using this
- * module's newer totality floor. */
+/** flam3's own `EPS` constant. Kept separate because legacy `rings`,
+ * `waves`, `hyperbolic` and `rings2` put it directly into the authored
+ * formula, rather than using this module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π, restated here (the file carries no angle constants today) for the
@@ -533,8 +535,83 @@ export function isZeroPreAffineCoupling(c: PreAffineCoupling): boolean {
   return c.c10 === 0 && c.c11 === 0 && c.c20 === 0 && c.c21 === 0;
 }
 
+/* ---- flam3 batch 2 ------------------------------------------------ */
+
+/** flam3's absent/default `rings2_val`. */
+export const CLASSIC_RINGS2_VAL = 0;
+
+/** Resolve rings2's sole parameter once per composed blend. */
+export function resolveRings2Val(v: Variation): number {
+  return Number.isFinite(v.rings2Val)
+    ? (v.rings2Val as number)
+    : CLASSIC_RINGS2_VAL;
+}
+
+/** rings2's band width `dx = val² + EPS`, flam3's own expression — the CPU
+ * closure and the GPU lane's pool value both come from here. */
+export function rings2Dx(val: number): number {
+  return val * val + FLAM3_EPS;
+}
+
+/** radial_blur's resolved angle and flam3's precalc of it,
+ * `radialBlur_spinvar`/`_zoomvar`. */
+export interface RadialBlurParams {
+  angle: number;
+  spin: number;
+  zoom: number;
+}
+
+/** flam3's absent/default `radial_blur_angle`. */
+export const CLASSIC_RADIAL_BLUR_ANGLE = 0;
+
+/** Resolve radial_blur's angle and run flam3's `radial_blur_precalc`
+ * (`sincos(angle·π/2, &spin, &zoom)`) — the ONE place it is written. */
+export function resolveRadialBlurParams(v: Variation): RadialBlurParams {
+  const angle = Number.isFinite(v.radialBlurAngle)
+    ? (v.radialBlurAngle as number)
+    : CLASSIC_RADIAL_BLUR_ANGLE;
+  const a = (angle * Math.PI) / 2;
+  return { angle, spin: Math.sin(a), zoom: Math.cos(a) };
+}
+
+/** perspective's resolved angle and distance plus flam3's precalc'd
+ * `persp_vsin` and `persp_vfcos`. */
+export interface PerspectiveParams {
+  angle: number;
+  dist: number;
+  vsin: number;
+  vfcos: number;
+}
+
+/** flam3 initializes both perspective parameters to 0. */
+export const CLASSIC_PERSPECTIVE_ANGLE = 0;
+export const CLASSIC_PERSPECTIVE_DIST = 0;
+
+/** Resolve perspective's two parameters and run flam3's
+ * `perspective_precalc` (`ang = angle·π/2`, `vsin = sin ang`,
+ * `vfcos = dist·cos ang`) — the ONE place it is written. */
+export function resolvePerspectiveParams(v: Variation): PerspectiveParams {
+  const angle = Number.isFinite(v.perspectiveAngle)
+    ? (v.perspectiveAngle as number)
+    : CLASSIC_PERSPECTIVE_ANGLE;
+  const dist = Number.isFinite(v.perspectiveDist)
+    ? (v.perspectiveDist as number)
+    : CLASSIC_PERSPECTIVE_DIST;
+  const ang = (angle * Math.PI) / 2;
+  return { angle, dist, vsin: Math.sin(ang), vfcos: dist * Math.cos(ang) };
+}
+
+/** C's `(int)` truncation of a double as x86-64 executes it (`cvttsd2si`):
+ * an out-of-range or NaN value becomes INT_MIN. flam3's rings2 casts
+ * `(r+dx)/(2dx)` this way, and at its default `rings2_val = 0` (dx = 1e-10)
+ * every r above ~0.43 overflows — so the quirk IS the default look, and is
+ * kept. The WGSL lanes mirror it explicitly (WGSL's own f32→i32 saturates). */
+export function flam3IntCast(q: number): number {
+  return q < 2147483648 && q >= -2147483648 ? Math.trunc(q) : -2147483648;
+}
+
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batch 1. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1 and 2. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -549,7 +626,13 @@ export type ExactFlam3VariationType =
   | "gaussian_blur"
   | "rectangles"
   | "blur"
-  | "cylinder";
+  | "cylinder"
+  | "hyperbolic"
+  | "rings2"
+  | "eyefish"
+  | "radial_blur"
+  | "perspective"
+  | "exponential";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -566,7 +649,13 @@ export function isExactFlam3VariationType(
     type === "gaussian_blur" ||
     type === "rectangles" ||
     type === "blur" ||
-    type === "cylinder"
+    type === "cylinder" ||
+    type === "hyperbolic" ||
+    type === "rings2" ||
+    type === "eyefish" ||
+    type === "radial_blur" ||
+    type === "perspective" ||
+    type === "exponential"
   );
 }
 
@@ -668,6 +757,61 @@ export function rectanglesVariationFn(p: RectanglesParams): VariationFn {
     ry === 0 ? y : (2 * Math.floor(y / ry) + 1) * ry - y,
     z,
   ];
+}
+
+/** flam3 var26 (`rings2`) at an already-resolved `rings2_val`:
+ * `R = r + r(1-dx) - 2dx·(int)((r+dx)/(2dx))` with flam3's int cast
+ * ({@link flam3IntCast}), output `(x/r·R, y/r·R)`. flam3's `precalc_sina`
+ * is `x/r`, NaN at the origin; the finite extension there is planar zero
+ * (the `diamond`/`rings` rule). */
+export function rings2VariationFn(val: number): VariationFn {
+  const dx = rings2Dx(val);
+  return (x, y, z) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const R = r - 2 * dx * flam3IntCast((r + dx) / (2 * dx)) + r * (1 - dx);
+    return [(x / r) * R, (y / r) * R, z];
+  };
+}
+
+/** flam3 var36 (`radial_blur`) at resolved spin/zoom, bound to its OWN blend
+ * weight. flam3 scales the pseudo-gaussian by the weight —
+ * `rndG = w·(Σ4 uniforms - 2)` — and adds `ra·(cos, sin)(atan2(y,x) +
+ * spin·rndG) + (zoom·rndG - 1)·(x, y)` UNscaled. This engine's blend
+ * multiplies every entry by its weight, so the closure returns that
+ * contribution divided by the weight it was bound to (the composer never
+ * binds a zero weight). FOUR draws, radius terms only. */
+export function radialBlurVariationFn(
+  p: RadialBlurParams,
+  weight: number,
+): VariationFn {
+  const { spin, zoom } = p;
+  const inv = 1 / weight;
+  return (x, y, z, rng) => {
+    const rndG = weight * (rng() + rng() + rng() + rng() - 2);
+    const ra = Math.hypot(x, y);
+    const a = Math.atan2(y, x) + spin * rndG;
+    const rz = zoom * rndG - 1;
+    return [
+      (ra * Math.cos(a) + rz * x) * inv,
+      (ra * Math.sin(a) + rz * y) * inv,
+      z,
+    ];
+  };
+}
+
+/** flam3 var30 (`perspective`) at resolved (precalc'd) parameters:
+ * `t = 1/(dist - y·vsin)`, `(dist·x·t, vfcos·y·t)`. The pole `y·vsin =
+ * dist` (every point at flam3's default dist = 0, angle = 0) takes the
+ * finite extension planar zero — the dist = 0 map's own continuous value. */
+export function perspectiveVariationFn(p: PerspectiveParams): VariationFn {
+  const { dist, vsin, vfcos } = p;
+  return (x, y, z) => {
+    const d = dist - y * vsin;
+    if (d === 0) return [0, 0, z];
+    const t = 1 / d;
+    return [dist * x * t, vfcos * y * t, z];
+  };
 }
 
 /**
@@ -1071,6 +1215,44 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
 
   // flam3 var29: sin(x), y.
   cylinder: (x, y, z) => [Math.sin(x), y, z],
+
+  // flam3 var10: (sina/(r+EPS), cosa·(r+EPS)) with sina = x/r, cosa = y/r
+  // (flam3's precalc names). NaN at the origin in flam3; planar zero here.
+  hyperbolic: (x, y, z) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const d = r + FLAM3_EPS;
+    return [x / r / d, (y / r) * d, z];
+  },
+
+  // flam3 var26 at its default rings2_val = 0 (int-cast overflow included).
+  rings2: rings2VariationFn(CLASSIC_RINGS2_VAL),
+
+  // flam3 var27: radius 2r/(r+1), written (x, y) — fisheye's unswapped
+  // sibling. r + 1 >= 1, so there is no pole.
+  eyefish: (x, y, z) => {
+    const r = 2 / (Math.hypot(x, y) + 1);
+    return [r * x, r * y, z];
+  },
+
+  // flam3 var36 at angle 0 and unit weight. A composed blend always binds
+  // its own weight (radialBlurVariationFn); this entry is the unit instance.
+  radial_blur: radialBlurVariationFn({ angle: 0, spin: 0, zoom: 1 }, 1),
+
+  // flam3 var30 at its default (0, 0): the whole plane is the pole.
+  perspective: perspectiveVariationFn({
+    angle: 0,
+    dist: 0,
+    vsin: 0,
+    vfcos: 0,
+  }),
+
+  // flam3 var18: exp(x-1)·(cos πy, sin πy). Overflow escapes and reseeds.
+  exponential: (x, y, z) => {
+    const dx = Math.exp(x - 1);
+    const dy = Math.PI * y;
+    return [dx * Math.cos(dy), dx * Math.sin(dy), z];
+  },
 };
 
 /**
@@ -1154,6 +1336,18 @@ export function composeVariations(
       return isClassicRectanglesParams(p)
         ? VARIATIONS.rectangles
         : rectanglesVariationFn(p);
+    }
+    if (v.type === "rings2") {
+      const val = resolveRings2Val(v);
+      return val === CLASSIC_RINGS2_VAL
+        ? VARIATIONS.rings2
+        : rings2VariationFn(val);
+    }
+    if (v.type === "radial_blur") {
+      return radialBlurVariationFn(resolveRadialBlurParams(v), v.weight);
+    }
+    if (v.type === "perspective") {
+      return perspectiveVariationFn(resolvePerspectiveParams(v));
     }
     return VARIATIONS[v.type];
   });

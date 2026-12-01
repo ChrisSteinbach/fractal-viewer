@@ -1083,6 +1083,14 @@ describe("decodeScene transform variation fold radii", () => {
               rectanglesX: 0.25,
               rectanglesY: 0,
             },
+            { type: "rings2", weight: 0.4, rings2Val: 0.6 },
+            { type: "radial_blur", weight: 0.3, radialBlurAngle: -0.5 },
+            {
+              type: "perspective",
+              weight: 0.2,
+              perspectiveAngle: 0.3,
+              perspectiveDist: 2.2,
+            },
           ],
         },
       ],
@@ -1107,6 +1115,14 @@ describe("decodeScene transform variation fold radii", () => {
         pdjD: 4.5,
       },
       { type: "rectangles", weight: 0.5, rectanglesX: 0.25, rectanglesY: 0 },
+      { type: "rings2", weight: 0.4, rings2Val: 0.6 },
+      { type: "radial_blur", weight: 0.3, radialBlurAngle: -0.5 },
+      {
+        type: "perspective",
+        weight: 0.2,
+        perspectiveAngle: 0.3,
+        perspectiveDist: 2.2,
+      },
     ]);
   });
 

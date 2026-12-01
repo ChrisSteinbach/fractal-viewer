@@ -819,6 +819,9 @@ describe("variationLaneParams", () => {
       bipolar: 1,
       pdj: 4,
       rectangles: 2,
+      rings2: 1,
+      radial_blur: 2,
+      perspective: 3,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -834,7 +837,7 @@ describe("packGpuSystem fold radii kernel reads", () => {
     expect(FLAME_GPU_KERNEL_WGSL).toContain("laneTypes: array<vec4u, 4>");
     expect(FLAME_GPU_KERNEL_WGSL).toContain("paramPool: array<vec4f, 8>");
     expect(FLAME_GPU_KERNEL_WGSL).toContain(
-      "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx)",
+      "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx, w)",
     );
     // The legacy per-type fields stay declared (frozen offsets) but unread.
     expect(FLAME_GPU_KERNEL_WGSL).toContain("foldRadii: array<vec4f, 3>");
@@ -2822,6 +2825,12 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       rectangles: 28,
       blur: 29,
       cylinder: 30,
+      hyperbolic: 31,
+      rings2: 32,
+      eyefish: 33,
+      radial_blur: 34,
+      perspective: 35,
+      exponential: 36,
     });
   });
 

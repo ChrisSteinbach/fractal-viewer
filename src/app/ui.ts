@@ -47,7 +47,11 @@ import {
   CLASSIC_FOLD_RADII,
   CLASSIC_JULIA_PARAMS,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_PERSPECTIVE_ANGLE,
+  CLASSIC_PERSPECTIVE_DIST,
+  CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
+  CLASSIC_RINGS2_VAL,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1095,10 +1099,22 @@ type VariationParamKey =
   | "pdjC"
   | "pdjD"
   | "rectanglesX"
-  | "rectanglesY";
+  | "rectanglesY"
+  | "rings2Val"
+  | "radialBlurAngle"
+  | "perspectiveAngle"
+  | "perspectiveDist";
 
 type EditorParametricVariationType =
-  "julian" | "juliascope" | "curl" | "bipolar" | "pdj" | "rectangles";
+  | "julian"
+  | "juliascope"
+  | "curl"
+  | "bipolar"
+  | "pdj"
+  | "rectangles"
+  | "rings2"
+  | "radial_blur"
+  | "perspective";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1127,6 +1143,12 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["rectanglesX", "Width"],
     ["rectanglesY", "Height"],
   ],
+  rings2: [["rings2Val", "Value"]],
+  radial_blur: [["radialBlurAngle", "Angle"]],
+  perspective: [
+    ["perspectiveAngle", "Angle"],
+    ["perspectiveDist", "Distance"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1148,7 +1170,10 @@ function isEditorParametricVariationType(
  * comfortably). Bipolar spans its one non-duplicated period `[-1, 1]`; PDJ
  * follows flam3's `[-3, 3]` coefficient randomizer; rectangles' cell size
  * spans `[-2, 2]` around flam3's unit default (0 passes the axis through,
- * negative mirrors the cell). `step` is the Arrow
+ * negative mirrors the cell). Batch 2 follows flam3's randomizers: rings2's
+ * value `[-2, 2]` (flam3 rolls `[0, 2]`; the band squares the sign away),
+ * the radial-blur and perspective angles `[-1, 1]` quarter turns, and the
+ * perspective distance `[-4, 4]` around flam3's rolled `[1, 3]`. `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1170,6 +1195,10 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   pdjD: { min: -3, max: 3, step: 0.005 },
   rectanglesX: { min: -2, max: 2, step: 0.005 },
   rectanglesY: { min: -2, max: 2, step: 0.005 },
+  rings2Val: { min: -2, max: 2, step: 0.005 },
+  radialBlurAngle: { min: -1, max: 1, step: 0.005 },
+  perspectiveAngle: { min: -1, max: 1, step: 0.005 },
+  perspectiveDist: { min: -4, max: 4, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1186,6 +1215,10 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   pdjD: CLASSIC_PDJ_PARAMS.d,
   rectanglesX: CLASSIC_RECTANGLES_PARAMS.x,
   rectanglesY: CLASSIC_RECTANGLES_PARAMS.y,
+  rings2Val: CLASSIC_RINGS2_VAL,
+  radialBlurAngle: CLASSIC_RADIAL_BLUR_ANGLE,
+  perspectiveAngle: CLASSIC_PERSPECTIVE_ANGLE,
+  perspectiveDist: CLASSIC_PERSPECTIVE_DIST,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -1932,6 +1965,8 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   bulb: "Mandelbulb power 8",
   pdj: "PDJ",
   gaussian_blur: "Gaussian blur",
+  rings2: "Rings 2",
+  radial_blur: "Radial blur",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -1978,7 +2013,11 @@ function variationsEqual(
         v.pdjC === b[i].pdjC &&
         v.pdjD === b[i].pdjD &&
         v.rectanglesX === b[i].rectanglesX &&
-        v.rectanglesY === b[i].rectanglesY,
+        v.rectanglesY === b[i].rectanglesY &&
+        v.rings2Val === b[i].rings2Val &&
+        v.radialBlurAngle === b[i].radialBlurAngle &&
+        v.perspectiveAngle === b[i].perspectiveAngle &&
+        v.perspectiveDist === b[i].perspectiveDist,
     )
   );
 }
