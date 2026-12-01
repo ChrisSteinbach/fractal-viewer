@@ -638,17 +638,28 @@ curve is invariant under more iterations, under supersample pooling, and under
 tiling/echo deposit weights — the image converges in appearance, not just in
 detail. Supersampled buckets are boxed down each
 frame by the cheap fixed-radius `downsampleFlame`; a finished or paused render
-can also run `adaptiveDownsampleFlame`, the flam3 density-estimation filter whose
-per-cell blur radius widens where samples are sparse. Handing a previous
+can also run `adaptiveDownsampleFlame`, flam3's density estimation: every
+source bucket spreads its mass with a kernel whose width its OWN count
+selects, wide where samples are sparse and pin-sharp where they are dense.
+It was a per-OUTPUT-cell gather until the flam3 haze correction (2026-12-01):
+an empty cell beside a filament took the widest radius and pulled the
+filament into a halo, with a kernel three times flam3's besides. The scatter,
+flam3's width curve and kernel, and the measurement (lit coverage 59.5% ->
+42.5% against flam3's 41.6%) are recorded in `docs/flame-interop.md`. Handing a previous
 histogram back resumes the orbit exactly, so a render refines progressively
 rather than restarting.
 
 That finished-frame pass is a banded JOB, not a synchronous call
-(`createAdaptiveDownsampleJob`): a synchronous PLAN builds the occupancy table
-and walks every output cell once, fixing its kernel and its gather cost in
-whole-number WORK units (the clipped footprint's cell count plus one base
-unit), so the pass's denominator is exact before the first tap; the GATHER
-then executes planned cells in bounded bands across scheduler ticks. The
+(`createAdaptiveDownsampleJob`): a synchronous PLAN resolves the class map
+and walks every occupied source once, fixing the pass's total in
+whole-number WORK units (the output cells each source's kernel reaches, plus
+one base unit per output cell for the final write), so the denominator is
+exact before the first tap; the SCATTER then spreads sources in bounded
+bands across scheduler ticks into a private accumulator the display slot
+receives only when the pass finishes. (The paragraphs below describing the
+plan/gather split, the clip and its measurements are the GATHER's record,
+kept because the GPU port still walks that way; the CPU scatter has no clip
+to make — it visits occupied sources only.) The
 worker posts
 `estimateProgress` events at most once per the accumulation's own 150ms
 redisplay interval, and the readout renders the percentage on the same
@@ -722,27 +733,38 @@ DISCONTINUITY — one cell crossing it moves its normalization by a percent,
 not an ULP — so f32 GPU counts must never pick a class. The device runs an
 occupancy prepass (tile mark + two serial SAT scans) and a row-banded gather
 over the same resident emulated-u64 histogram the display downsample reads,
-with the CPU clip's own occupied-tile bounding box, bitmap walk and direct
-fully-occupied-word loop, normalized by the separable in-bounds per-axis
-weight sums (the display kernel's O(1) pattern; the CPU's flat-order memo
-exists for CPU bit-identity and stays oracle-side). One kernel and packer
+with the occupied-tile bounding box, bitmap walk and direct
+fully-occupied-word loop the CPU gather used. Since the scatter correction
+it gathers the SCATTER's sum: every cell scans the widest class's reach and
+weights each source by that source's own class (box-summed kernel times the
+source's edge renormalization, both uploaded from `adaptiveClassMap`), with
+no per-destination normalization. One kernel and packer
 pair serve 3D and 4D through the shared `GpuFlameBackend`; bands are sized
 from measured wall time toward a ~100ms target, charged through the CPU job's
 own whole-number `adaptiveGatherWork` unit (over each cell's full in-bounds
-footprint — the clipped total would need the gather's own occupancy search,
+footprint, the widest class's reach — the clipped total would need the gather's own occupancy search,
 and a determinate bar needs a total before the first band), and re-checked
 for supersession between bands via the seam's `onBand` callback. The bench's
 adaptive-display agreement leg (`src/app/gpu-bench/main.ts`) pins the GPU
 output to `adaptiveDownsampleFlame` on the same histogram and params, 3D and
 4D, at a measured f32 tolerance (1e-4 relative / 1e-2 absolute per bucket,
 1e-4 on `maxHits`/`hitMass`; measured worst-case relative errors 4.9e-6 hits
-and 5.3e-6 color on i7-1165G7 / Iris Xe). The app-level gate is
+and 5.3e-6 color on i7-1165G7 / Iris Xe; after the scatter correction,
+quiet-certified on the RX 7900 XTX at `--display=:0`: 7.2e-7 hits / 6.8e-7
+color in 3D and 6.0e-7 / 7.4e-7 in 4D, mass 1.8e-8 / 2.5e-8). The app-level gate is
 `scripts/flame-adaptive.verify.mjs`: on imported genome
 electricsheep.243.02595.flam3 at 1920x950/ss3/20M, the built app's GPU arm
 settles with a 1431ms estimate phase inside the 2000ms bar (4 determinate
 progress events), against the CPU arm's 15868ms — the port is ~11x faster on
 the machine and the genome the decision called the worst row, on both engines
-reaching a completed settle with disclosed progress.
+reaching a completed settle with disclosed progress. After the scatter correction (2026-12-01, RX
+7900 XTX at `--display=:0`, i9-9900K, quiet-certified) the same gate reads
+GPU 489ms (3 progress events) against CPU 1125ms (6): the CPU fallback now
+clears the bar on its own, because the scatter visits occupied sources only.
+The GPU gather still scans the widest class's reach for every cell (9.6G
+charged units on this genome), so a densely occupied frame costs it more
+than the old per-cell footprint did; the CPU scatter is the cheap engine
+there.
 
 **Saved scenes re-render at a different brightness — deliberately, with no
 decoder migration.** The anchor change above is a look fix, and a

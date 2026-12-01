@@ -4038,31 +4038,32 @@ export function convertGpuDisplayHistogram(
 // ---------------------------------------------------------------------------
 //
 // The GPU port of `flame.ts`'s `adaptiveDownsampleFlame` /
-// `createAdaptiveDownsampleJob`'s GATHER, run over the resident emulated-u64
+// `createAdaptiveDownsampleJob`, run over the resident emulated-u64
 // histogram exactly as the progressive display downsample above is. The CPU
 // job remains the oracle and the fallback (see `flame-worker-core.ts`'s
-// `FlameAccumBackend.adaptiveDisplay`); this kernel mirrors it in f32.
+// `FlameAccumBackend.adaptiveDisplay`); this kernel computes the same sum in
+// f32.
 //
 // The division of labor is deliberate and is the whole port's shape:
 //
+// - The CPU job SCATTERS (each source spreads with its own class's kernel);
+//   this kernel GATHERS the identical sum, because WGSL has no f32 atomics:
+//   each output cell visits every source within the WIDEST class's reach
+//   (`maxRadiusX`/`maxRadiusY`) and weights each by THAT SOURCE's class —
+//   box-summed kernel at the source-minus-block offset, times the source's
+//   edge renormalization. A source whose own kernel does not reach the cell
+//   contributes zero. There is no per-destination normalization: mass is
+//   conserved per source, as in flam3.
 // - The per-cell CLASS MAPPING is `flame.ts`'s `adaptiveClassMap`, run on the
-//   CPU and uploaded (`classOf`). A quantized radius-class boundary is a
-//   DISCONTINUITY — one cell crossing it moves its normalization by a
-//   percent, not an ULP — so it must never be picked from f32 GPU counts.
-//   With the map uploaded, only the gather arithmetic below is f32.
-// - The OCCUPIED-FOOTPRINT CLIP is NOT optional (the measured full-rectangle
-//   charged work is 27.0-34.0B taps at the 1920x950 raster while the bitmap
-//   visits ~6-14% of it), so the gather walks the same cell-resolution
-//   occupied bitmap the CPU gather walks, inside the occupied-tile bounding
-//   box the CPU's summed-area table finds — here reduced on the device from
-//   the uploaded bitmap by {@link FLAME_GPU_ADAPTIVE_WGSL}'s occupancy
-//   prepass (the first three entry points).
-// - NORMALIZATION uses the separable in-bounds per-axis weight sums (the
-//   display kernel's O(1) pattern), not the CPU's flat-order weight memo:
-//   that memo exists to keep the CPU path bit-identical to its unclipped
-//   predecessor, a claim that has no meaning on the GPU side, where every
-//   sum is f32 anyway. The agreement harness measures the resulting ULP-level
-//   divergence.
+//   CPU and uploaded (`classOf`). A quantized width-class boundary is a
+//   DISCONTINUITY, so it must never be picked from f32 GPU counts. With the
+//   map uploaded, only the per-tap arithmetic below is f32.
+// - The OCCUPIED-FOOTPRINT CLIP is NOT optional: the gather walks the
+//   cell-resolution occupied bitmap inside the occupied-tile bounding box of
+//   its footprint, reduced on the device from the uploaded bitmap by
+//   {@link FLAME_GPU_ADAPTIVE_WGSL}'s occupancy prepass (the first three
+//   entry points). Empty sources add exactly zero, so the clip changes cost,
+//   never the sum.
 //
 // The resident source is the same `array<u32>` emulated-u64 x256 histogram
 // the display downsample reads, and the output is the same interleaved f32
@@ -4088,7 +4089,7 @@ export const ADAPTIVE_SCAN_WORKGROUP_SIZE = 256;
  * padding:
  *   0 srcW | 4 srcH | 8 outW | 12 outH | 16 scaleX | 20 scaleY
  *   24 srcWords | 28 tileStride | 32 tilesX | 36 tilesY | 40 classCount
- *   44 bandRowStart | 48 bandRows | 52..63 pad
+ *   44 bandRowStart | 48 bandRows | 52 maxRadiusX | 56 maxRadiusY | 60 pad
  *
  * `bandRowStart`/`bandRows` are the ONLY live words: the driver rewrites
  * them per band (they are adjacent, so one 8-byte `writeBuffer` covers
@@ -4111,13 +4112,15 @@ const AP_TILES_Y = 9;
 const AP_CLASS_COUNT = 10;
 const AP_BAND_ROW_START = 11;
 const AP_BAND_ROWS = 12;
+const AP_MAX_RADIUS_X = 13;
+const AP_MAX_RADIUS_Y = 14;
 
 /** Byte offset of the adjacent `bandRowStart`/`bandRows` pair — one
  * `writeBuffer(new Uint32Array([start, rows]), offset)` per band. */
 export const ADAPTIVE_PARAMS_BAND_OFFSET_BYTES = AP_BAND_ROW_START * 4;
 
 /** u32 words per class-table entry (radiusX, radiusY, kernelX/kernelY/
- * xRecip/yRecip element offsets). */
+ * normX/normY element offsets). */
 export const ADAPTIVE_CLASS_U32S = 6;
 
 /**
@@ -4129,10 +4132,10 @@ export const ADAPTIVE_CLASS_U32S = 6;
  * writes — the display downsample's X/Y pair relies on the same
  * guarantee), and `adaptiveGather` runs the banded row gather.
  *
- * `TILE` is `flame.ts`'s {@link OCCUPANCY_TILE} interpolated, so the device
- * reduction and the CPU planner tile identically; the f32 weight sums and
- * the bitmap walk below are `flame.ts`'s `planAdaptiveDownsample` /
- * `runAdaptiveGather` term for term.
+ * `TILE` is `flame.ts`'s {@link OCCUPANCY_TILE} interpolated. The per-tap
+ * weight is `flame.ts`'s `runAdaptiveScatter` weight read from the other
+ * end: `kernelX[sx - baseX + radiusX] * kernelY[...] * normX[sx] *
+ * normY[sy]` of the SOURCE's class.
  */
 export const FLAME_GPU_ADAPTIVE_WGSL = /* wgsl */ `
 const TILE: u32 = ${OCCUPANCY_TILE};
@@ -4151,6 +4154,8 @@ struct AdaptiveParams {
   classCount: u32,
   bandRowStart: u32,
   bandRows: u32,
+  maxRadiusX: u32,
+  maxRadiusY: u32,
 }
 
 struct AdaptiveClass {
@@ -4158,8 +4163,8 @@ struct AdaptiveClass {
   radiusY: u32,
   kernelXOffset: u32,
   kernelYOffset: u32,
-  xRecipOffset: u32,
-  yRecipOffset: u32,
+  normXOffset: u32,
+  normYOffset: u32,
 }
 
 struct TileBox {
@@ -4310,10 +4315,29 @@ fn occupiedTileBounds(txLo: i32, tyLo: i32, txHi: i32, tyHi: i32) -> TileBox {
   return box;
 }
 
-// One output cell of one row band: class lookup -> in-bounds kernel
-// footprint -> occupied-tile bbox -> row-major walk of the cell bitmap
-// inside that box (the direct loop for fully occupied words) -> f32
-// weighted hits/RGB sums -> separable in-bounds per-axis normalization.
+// One source tap of one output cell: the SOURCE's class decides whether its
+// kernel reaches the cell and with what weight (flame.ts's scatter weight,
+// read from the receiving end). Zero when the source's own reach falls
+// short of this cell's home block.
+fn tapWeight(sx: i32, sy: i32, baseX: i32, baseY: i32) -> f32 {
+  let k = aclasses[classOf[u32(sy) / aparams.scaleY * aparams.outW + u32(sx) / aparams.scaleX]];
+  let u = sx - baseX;
+  let v = sy - baseY;
+  let rx = i32(k.radiusX);
+  let ry = i32(k.radiusY);
+  if (u < -rx || u > rx || v < -ry || v > ry) {
+    return 0.0;
+  }
+  return kernels[k.kernelXOffset + u32(u + rx)] *
+    kernels[k.kernelYOffset + u32(v + ry)] *
+    kernels[k.normXOffset + u32(sx)] *
+    kernels[k.normYOffset + u32(sy)];
+}
+
+// One output cell of one row band: the widest class's footprint ->
+// occupied-tile bbox -> row-major walk of the cell bitmap inside that box
+// (the direct loop for fully occupied words) -> f32 sums of each source
+// weighted by its own class.
 @compute @workgroup_size(${ADAPTIVE_WORKGROUP_SIZE}, ${ADAPTIVE_WORKGROUP_SIZE})
 fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
   let ox = gid.x;
@@ -4322,9 +4346,8 @@ fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
   }
   let oy = aparams.bandRowStart + gid.y;
   let cell = oy * aparams.outW + ox;
-  let klass = aclasses[classOf[cell]];
-  let radiusX = i32(klass.radiusX);
-  let radiusY = i32(klass.radiusY);
+  let radiusX = i32(aparams.maxRadiusX);
+  let radiusY = i32(aparams.maxRadiusY);
   let baseX = i32(ox * aparams.scaleX);
   let baseY = i32(oy * aparams.scaleY);
 
@@ -4371,7 +4394,6 @@ fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
   let loMask = 0xffffffffu << (u32(cx0) & 31u);
   let hiMask = (2u << (u32(cx1) & 31u)) - 1u;
   for (var sy = cy0; sy <= cy1; sy++) {
-    let wy = kernels[klass.kernelYOffset + u32(sy - baseY + radiusY)];
     let bitRow = u32(sy) * aparams.srcWords;
     let histRow = u32(sy) * aparams.srcW;
     for (var wx = wx0; wx <= wx1; wx++) {
@@ -4390,7 +4412,10 @@ fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
       let segMask = ((2u << segHi) - 1u) & (0xffffffffu << segLo);
       if (bits == segMask) {
         for (var sx = (wx << 5u) + segLo; sx <= (wx << 5u) + segHi; sx++) {
-          let weight = wy * kernels[klass.kernelXOffset + u32(i32(sx) - baseX + radiusX)];
+          let weight = tapWeight(i32(sx), sy, baseX, baseY);
+          if (weight == 0.0) {
+            continue;
+          }
           let bucket = (histRow + sx) * 8u;
           hitSum += weight * u64ToF32(srcHist[bucket], srcHist[bucket + 1u]);
           rSum += weight * u64ToF32(srcHist[bucket + 2u], srcHist[bucket + 3u]) * (1.0 / ${COLOR_FIXED_POINT_SCALE}.0);
@@ -4404,7 +4429,10 @@ fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
         let bit = rest & (0u - rest);
         let sx = (wx << 5u) + firstLeadingBit(bit);
         rest ^= bit;
-        let weight = wy * kernels[klass.kernelXOffset + u32(i32(sx) - baseX + radiusX)];
+        let weight = tapWeight(i32(sx), sy, baseX, baseY);
+        if (weight == 0.0) {
+          continue;
+        }
         let bucket = (histRow + sx) * 8u;
         hitSum += weight * u64ToF32(srcHist[bucket], srcHist[bucket + 1u]);
         rSum += weight * u64ToF32(srcHist[bucket + 2u], srcHist[bucket + 3u]) * (1.0 / ${COLOR_FIXED_POINT_SCALE}.0);
@@ -4414,12 +4442,11 @@ fn adaptiveGather(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
 
-  let norm = kernels[klass.xRecipOffset + ox] * kernels[klass.yRecipOffset + oy];
   let out = cell * 4u;
-  displayHist[out] = hitSum * norm;
-  displayHist[out + 1u] = rSum * norm;
-  displayHist[out + 2u] = gSum * norm;
-  displayHist[out + 3u] = bSum * norm;
+  displayHist[out] = hitSum;
+  displayHist[out + 1u] = rSum;
+  displayHist[out + 2u] = gSum;
+  displayHist[out + 3u] = bSum;
 }
 `;
 
@@ -4439,8 +4466,8 @@ export interface PackedGpuAdaptive {
   /** {@link ADAPTIVE_CLASS_U32S} words per class: radiusX, radiusY, then
    * element offsets into {@link kernels}. */
   classTable: Uint32Array<ArrayBuffer>;
-  /** Per class, back to back: kernelX, kernelY, xRecip[outW], yRecip[outH]
-   * — f32, narrowed from `adaptiveClassMap`'s f64 kernels. */
+  /** Per class, back to back: kernelX, kernelY, normX[srcW], normY[srcH]
+   * — f32, narrowed from `adaptiveClassMap`'s f64 tables. */
   kernels: Float32Array<ArrayBuffer>;
   /** Cell-resolution occupied bitmap, `srcWords` u32s per source row. */
   occBits: Uint32Array<ArrayBuffer>;
@@ -4450,7 +4477,8 @@ export interface PackedGpuAdaptive {
   tilesX: number;
   tilesY: number;
   /** Work charged for one output cell, in {@link adaptiveGatherWork} units
-   * over the cell's FULL in-bounds footprint, row-major. The port's
+   * over the cell's FULL in-bounds footprint (the widest class's reach,
+   * which every cell gathers over), row-major. The port's
    * progress denominator: the CLIPPED footprint would need the occupancy
    * search the gather itself runs, and a determinate bar needs a total
    * before the first band — so the harness-value denominator is the
@@ -4463,16 +4491,12 @@ export interface PackedGpuAdaptive {
 
 /**
  * Pack everything the adaptive gather binds from the SAME resident
- * histogram and params the CPU oracle consumes. The class mapping is
- * `flame.ts`'s `adaptiveClassMap` (CPU, f64 — see the section doc for why);
- * this function only narrows its kernels to f32, derives the per-class
- * separable in-bounds weight reciprocals the gather normalizes by, and
- * scans the bitmap and work units.
- *
- * The weight reciprocals are computed in f64 (the same `sum` the display
- * packer computes) and stored as f32, so the GPU's normalization is the
- * exact separable factorization of the CPU's full-footprint sum, modulo
- * f32 rounding — the measured tolerance the agreement harness pins.
+ * histogram and params the CPU oracle consumes. The class mapping, kernels
+ * and per-source edge renormalization are `flame.ts`'s `adaptiveClassMap`
+ * (CPU, f64 — see the section doc for why); this function only narrows them
+ * to f32 and scans the bitmap and work units, so the GPU's weights are the
+ * CPU scatter's modulo f32 rounding — the measured tolerance the agreement
+ * harness pins.
  *
  * `hist`'s dimensions must be an exact positive-integer multiple of
  * `outWidth`/`outHeight` (the CPU job's own contract; throws `RangeError`
@@ -4515,90 +4539,61 @@ export function packGpuAdaptive(
     }
   }
 
-  // Per-class table + flat kernels, and the per-cell progress work.
+  // Per-class table + flat kernels/norms, and the per-cell progress work.
   const classTable = new Uint32Array(classCount * ADAPTIVE_CLASS_U32S);
   let kernelFloats = 0;
   for (const klass of classMap.classes) {
     kernelFloats +=
-      2 * klass.radiusX + 1 + (2 * klass.radiusY + 1) + outWidth + outHeight;
+      klass.kernelX.length + klass.kernelY.length + srcWidth + srcHeight;
   }
   const kernels = new Float32Array(kernelFloats);
-  const outCells = outWidth * outHeight;
-  const cellWork = new Uint32Array(outCells);
-  const classRadiusX = new Int32Array(classCount);
-  const classRadiusY = new Int32Array(classCount);
   let cursor = 0;
   for (let c = 0; c < classCount; c++) {
-    const klass = classMap.classes[c];
-    const { radiusX, radiusY, kernelX, kernelY } = klass;
-    classRadiusX[c] = radiusX;
-    classRadiusY[c] = radiusY;
-    const kernelXOffset = cursor;
-    for (let i = 0; i < kernelX.length; i++) kernels[cursor++] = kernelX[i];
-    const kernelYOffset = cursor;
-    for (let i = 0; i < kernelY.length; i++) kernels[cursor++] = kernelY[i];
-    const xRecipOffset = cursor;
-    for (let ox = 0; ox < outWidth; ox++) {
-      const baseX = ox * scaleX;
-      let sum = 0;
-      for (let i = -radiusX; i <= radiusX; i++) {
-        const sx = baseX + i;
-        if (sx < 0 || sx >= srcWidth) continue;
-        sum += kernelX[i + radiusX];
-      }
-      kernels[cursor++] = 1 / sum;
-    }
-    const yRecipOffset = cursor;
-    for (let oy = 0; oy < outHeight; oy++) {
-      const baseY = oy * scaleY;
-      let sum = 0;
-      for (let j = -radiusY; j <= radiusY; j++) {
-        const sy = baseY + j;
-        if (sy < 0 || sy >= srcHeight) continue;
-        sum += kernelY[j + radiusY];
-      }
-      kernels[cursor++] = 1 / sum;
-    }
+    const { radiusX, radiusY, kernelX, kernelY, normX, normY } =
+      classMap.classes[c];
     const entry = c * ADAPTIVE_CLASS_U32S;
     classTable[entry] = radiusX;
     classTable[entry + 1] = radiusY;
-    classTable[entry + 2] = kernelXOffset;
-    classTable[entry + 3] = kernelYOffset;
-    classTable[entry + 4] = xRecipOffset;
-    classTable[entry + 5] = yRecipOffset;
+    classTable[entry + 2] = cursor;
+    kernels.set(kernelX, cursor);
+    cursor += kernelX.length;
+    classTable[entry + 3] = cursor;
+    kernels.set(kernelY, cursor);
+    cursor += kernelY.length;
+    classTable[entry + 4] = cursor;
+    kernels.set(normX, cursor);
+    cursor += normX.length;
+    classTable[entry + 5] = cursor;
+    kernels.set(normY, cursor);
+    cursor += normY.length;
   }
 
   // The progress charge: `adaptiveGatherWork` over each cell's full
-  // in-bounds footprint, charged through the same whole-number unit the CPU
-  // job's own total uses (see `PackedGpuAdaptive.cellWork`).
+  // in-bounds footprint — the widest class's reach, the box every cell
+  // gathers over — through the same whole-number unit the CPU job uses.
+  const { maxRadiusX, maxRadiusY } = classMap;
+  const outCells = outWidth * outHeight;
+  const cellWork = new Uint32Array(outCells);
   let totalWork = 0;
   for (let oy = 0; oy < outHeight; oy++) {
     const baseY = oy * scaleY;
     for (let ox = 0; ox < outWidth; ox++) {
-      const cell = oy * outWidth + ox;
-      const c = classMap.classOf[cell];
-      const radiusX = classRadiusX[c];
-      const radiusY = classRadiusY[c];
       const baseX = ox * scaleX;
-      const iLo = Math.max(-radiusX, -baseX);
-      const iHi = Math.min(radiusX, srcWidth - 1 - baseX);
-      const jLo = Math.max(-radiusY, -baseY);
-      const jHi = Math.min(radiusY, srcHeight - 1 - baseY);
       const work =
         ADAPTIVE_CELL_BASE_WORK +
         adaptiveGatherWork(
           baseX,
           baseY,
-          radiusX,
-          radiusY,
+          maxRadiusX,
+          maxRadiusY,
           srcWidth,
           srcHeight,
-          baseX + iLo,
-          baseY + jLo,
-          baseX + iHi,
-          baseY + jHi,
+          0,
+          0,
+          srcWidth - 1,
+          srcHeight - 1,
         );
-      cellWork[cell] = work;
+      cellWork[oy * outWidth + ox] = work;
       totalWork += work;
     }
   }
@@ -4620,6 +4615,8 @@ export function packGpuAdaptive(
   u32[AP_CLASS_COUNT] = classCount;
   u32[AP_BAND_ROW_START] = 0;
   u32[AP_BAND_ROWS] = outHeight;
+  u32[AP_MAX_RADIUS_X] = maxRadiusX;
+  u32[AP_MAX_RADIUS_Y] = maxRadiusY;
 
   return {
     params: paramsBuffer,

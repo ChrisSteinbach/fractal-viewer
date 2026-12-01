@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The flame density-estimate clipping sheet — the measurement behind
- * `flame.ts`'s occupied-footprint gather clip in `adaptiveDownsampleFlame`.
+ * The flame density-estimate cost sheet. It was written as the measurement
+ * behind the occupied-footprint gather clip in `adaptiveDownsampleFlame`;
+ * since the flam3 scatter replaced that gather (the haze correction — the
+ * record is in `docs/flame-interop.md`), the LIVE arm is the scatter and the
+ * frozen pre-change arm below is the pre-clip GATHER, a different algorithm:
+ * its agreement columns now report how far apart the two are, and only the
+ * timing comparison is like for like.
  *
  * WHAT IT MEASURES, per real Electric Sheep genome (decoded through
  * `decodeFlameFile` -> the app's own scene decode -> `prepareChaosGame` ->
@@ -106,6 +111,17 @@
  * exactness gate is the bench's adaptive-display agreement leg). This sheet
  * remains the CPU cost record; the narrative is in docs/architecture.md's
  * flame section.
+ *
+ * SCATTER COST (2026-12-01, Node 22.23.5, i9-9900K, 1920x950/ss3/20M,
+ * `FLAME_ESTIMATE_PRE=0`, the old clipped gather timed from a `main` worktree
+ * on the same machine): imported params 13.75 / 26.72 / 5.95 / 19.79s ->
+ * 0.88 / 1.71 / 0.24 / 0.65s (242/243/244/247, plan 0.14-0.31s of it);
+ * defaults 6/0.4/0 5.07 / 10.90 / 1.55 / 6.40s -> 0.75 / 1.32 / 0.21 /
+ * 0.45s; the 5760x2850 fully-occupied control 1614ms -> 1554ms. The scatter
+ * visits occupied sources only, and a dense source reaches one or two output
+ * cells, so the CPU pass is now 16-25x faster at the imported params and
+ * under the decision's ~2s bar on every row — the CPU fallback is no longer
+ * the 13-18x-over-bar path the GPU port was chosen to escape.
  */
 import {
   existsSync,
@@ -683,18 +699,18 @@ function measureParams(
   if (preChangeTarget !== null) {
     const comparison = compareHistograms(preChangeTarget, display);
     const toneBytes = toneBytesMismatch(preChangeTarget, display, tone);
+    // Reported, not asserted: since the flam3 scatter replaced the gather
+    // these are DIFFERENT algorithms, and the deltas measure how far apart
+    // (the exactness this arm once pinned was the clip's, gather to gather).
     agreement = { ...comparison, toneByteMismatch: toneBytes };
-    expect(comparison.hitsMismatch).toBe(0);
-    expect(comparison.rgbMismatch).toBe(0);
-    expect(toneBytes).toBe(0);
   }
 
+  // The live job's charged work: the scatter's taps (each occupied source's
+  // reached output cells), the per-cell base removed.
   const chargedWork = job.total - OUT_W * OUT_H;
   if (predictedTaps !== null && paidTaps !== null) {
-    expect(chargedWork).toBeLessThanOrEqual(predictedTaps);
-    // The charged box area is an upper bound on the bits actually visited,
-    // and the bitmap can only ever visit occupied cells.
-    expect(paidTaps).toBeLessThanOrEqual(chargedWork);
+    // The frozen gather's own bound still holds: the bitmap can only ever
+    // visit occupied cells inside the full rectangle.
     expect(paidTaps).toBeLessThanOrEqual(predictedTaps);
   }
 
@@ -834,9 +850,8 @@ describe("flame density-estimate clipping sheet", () => {
     let denseAgreement: HistogramAgreement | null = null;
     if (densePre !== null) {
       const comparison = compareHistograms(densePre.target, denseJob.result());
+      // Reported, not asserted — see measureParams.
       denseAgreement = { ...comparison, toneByteMismatch: 0 };
-      expect(comparison.hitsMismatch).toBe(0);
-      expect(comparison.rgbMismatch).toBe(0);
     }
     denseRuns.push({
       frame: `${OUT_W * SUPERSAMPLE}x${OUT_H * SUPERSAMPLE} fully occupied`,
@@ -866,20 +881,13 @@ describe("flame density-estimate clipping sheet", () => {
     console.log(JSON.stringify(report, null, 2));
     console.log(`report: ${reportPath}`);
 
-    // On a populated corpus the clip must be material: the best rows gather
-    // a small fraction of the taps the full rectangle would, both as the
-    // pass charges them (box area) and as the bitmap actually visits them.
-    // (The dense frame is not required to clip — it is the regression
-    // control. This gate needs the pre-change arm's tap instrument.)
+    // The frozen gather's clip must still be material on a populated
+    // corpus (its own instrument; the live scatter has no clip to judge).
     if (PRE && rows.length > 0) {
       const bestPaid = Math.min(
         ...rows.map((r) => r.paidTaps! / Math.max(1, r.predictedTaps!)),
       );
       expect(bestPaid).toBeLessThan(0.5);
-      const bestCharged = Math.min(
-        ...rows.map((r) => r.chargedWork / Math.max(1, r.predictedTaps!)),
-      );
-      expect(bestCharged).toBeLessThan(0.5);
     }
   }, 1_800_000);
 });

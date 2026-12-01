@@ -35,6 +35,13 @@
  * worktree on the same process, 6 rounds x 2 param sets: min delta -1.5% to
  * +1.0%).
  *
+ * SCATTER (2026-12-01, Node 22.23.5, i9-9900K): with the flam3 scatter
+ * replacing the gather the same fixture runs 21ms imported / 13ms defaults
+ * (plan 4.1 / 4.0ms; 215M / 154M taps/s), byte-identical banded vs one-shot
+ * at every budget and `done` exactly `total`. The plan/gather paragraphs
+ * above are the gather's record; the scatter keeps the same top-level,
+ * locals-bound shape.
+ *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts \
  *        scripts/flame-estimate-progress.harness.ts
  */

@@ -473,11 +473,81 @@ L1 distance between the two images' sorted luminance. Findings:
   tone-curve exposure is 2.75; the shipped mapping imports it at 2.68 (old:
   3.75).
 
-DENSITY ESTIMATION IS A SEPARATE RESIDUAL. With DE ON, our render is
-visibly hazier than flam3's on the same camera, and the haze biased the
-first brightness fit badly (some genomes' κ dropped 5–10×); an earlier spot
-measurement on 26977 that matched at exposure ~1.8 was taken with DE on.
-The DE gap is its own item, not part of this mapping.
+DENSITY ESTIMATION WAS A SEPARATE RESIDUAL, and the calibration above was
+measured with it off for that reason: with DE on, our render was visibly
+hazier than flam3's on the same camera, and the haze biased the first
+brightness fit badly (some genomes' κ dropped 5–10×; an earlier spot
+measurement on 26977 that matched at exposure ~1.8 was taken with DE on).
+The haze is now corrected — see the next section. The calibration has not
+been re-fit with DE on.
+
+## Density estimation
+
+`flame.ts`'s `adaptiveDownsampleFlame` is flam3's density estimation
+(rect.c `de_thread`, filters.c `flam3_create_de_filters`), and the importer
+maps `estimator_radius` / `estimator_minimum` / `estimator_curve` onto its
+three parameters with flam3's meanings.
+
+THE HAZE (measured 2026-12-01, `scripts/flame-differential.harness.ts` leg
+B: distro flam3 3.1.1, 12 clean Electric Sheep genomes at 320×180 on flam3's
+own camera, DE on both sides). Our side read as a soft glow where flam3 draws
+crisp filaments: lit coverage 59.5% vs flam3's 41.6% (medians), ours wider in
+11 of 12 pairs. Two differences from flam3, both structural:
+
+- GATHER VS SCATTER — the dominant one. flam3 SCATTERS: every bucket spreads
+  its own mass with a kernel whose width its OWN count selects, so a dense
+  filament spreads narrowly and nothing reaches into the dark beside it. Ours
+  GATHERED: every output cell chose a radius from its own count and averaged
+  its neighborhood, so an empty cell next to a filament took the WIDEST
+  radius and pulled the filament into itself — a halo of the widest kernel
+  around every structure.
+- KERNEL WIDTH. flam3's width `h` is where the kernel is CUT: the Gaussian
+  filter `exp(-2x²)` at `x = 1.5·d/h`, i.e. `exp(-4.5·d²/h²)`, sigma `h/3`,
+  nonzero to `ceil(h) - 1` buckets. Ours used the radius as the SIGMA and cut
+  at 3 sigma — three times flam3's kernel. flam3 also adds one bucket to both
+  widths (`comp_max_radius = estimator_radius·ss + 1`).
+
+The first hypothesis — that ours keyed the radius on density relative to
+the mean, so radii stayed wide at production quality — was REFUTED by
+reading the code: the count was already absolute.
+
+ISOLATING THEM (same leg, prototypes in the harness; lit-coverage median,
+MAD median, pairs where ours is wider; flam3 41.6%): the shipped gather
+59.5% / 26.96 / 11; no DE at all 32.7% / 25.41 / 1; flam3's kernel width
+kept as a gather 45.4% / 28.82 / 8; the flam3 scatter 42.5% / 26.27 / 6.
+The kernel fix alone gets most of the coverage back but RAISES the MAD; the
+scatter fixes both. Spreading flam3's log-scaled values (de_thread applies
+`k1·log(1 + c·k2)` before spreading) instead of linear counts moved every
+pair's MAD by at most 0.63 and lit coverage by at most 0.4 points — linear stays,
+keeping `tonemapFlame` the only tone stage.
+
+THE SHIPPED PASS is the scatter with flam3's width curve and kernel,
+fused with the supersample downsample. Leg B after: lit coverage 42.5% vs
+flam3's 41.6%, MAD median 26.27 (from 26.96), ours wider in 6 of 12. At
+flam3 quality 100 (`FLAME_DIFF_QUALITY=100`, since flam3's widths are
+count-driven) the gather read 59.5% vs flam3's 39.1% (MAD 28.29, wider in
+11 of 12) and the scatter reads 39.8% (MAD 25.17, wider in 6 of 12). The
+residual MAD is the framing and tone residuals the sheet discloses, not
+haze: the contact sheets now show flam3's filaments on our side.
+
+DELIBERATE DIFFERENCES that remain, each measured or bounded:
+
+- The kernel is a SEPARABLE square, where flam3 cuts a disc; the corners it
+  keeps carry at most `exp(-4.5)` ≈ 1% weight.
+- Widths are quantized to 0.5 output pixels (classes shared by both
+  engines); flam3 indexes by whole hit counts.
+- A source's density is its output cell's home-block sum (an aligned
+  ss × ss block); flam3 sums a centred `(2·floor(ss/2) + 1)²` window,
+  rescaled for even ss.
+- No gutter. flam3 accumulates real samples past the frame's edge and
+  spreads them back in; we have none, so a source near the edge renormalizes
+  its kernel over the cells it reaches and keeps its whole mass on the frame.
+- Linear counts, not log-scaled values, are spread (measured above).
+
+THE GPU port computes the same sum as a gather (WGSL has no f32 atomics):
+each output cell visits every source within the widest class's reach and
+weights each by that SOURCE's class. The CPU job stays the oracle;
+`npm run bench:gpu`'s adaptive leg pins the two.
 
 HIGHLIGHT POWER is not imported. flam3's `highlight_power ≥ 0` scales a
 saturating pixel toward white along its hue instead of clipping each channel;

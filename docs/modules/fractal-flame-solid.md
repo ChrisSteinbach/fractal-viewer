@@ -18,9 +18,17 @@ they say more.
   fidelity sheet; the finished adaptive pass is the banded
   `createAdaptiveDownsampleJob` (plan fixes the total; bands yield through
   the scheduler, `estimateProgress` drives the determinate bar, quick
-  passes emit none), gather clipped to the occupied footprint —
-  bit-identical, 4-55x measured imports, +4% dense
-  (`flame-density-estimate.harness.ts`).
+  passes emit none). It is flam3's density estimation as a SCATTER: each
+  source spreads with flam3's kernel (`exp(-4.5 d²/h²)`, cut at
+  `ceil(h) - 1`) at the width its own home-block count selects
+  (`h = (radius·ss + 1) / count^curve`), box-summed into output cells,
+  edge sources renormalized so no mass leaves the frame. NEVER A
+  PER-OUTPUT-CELL GATHER: that pulled every filament into a halo of the
+  widest kernel (leg B lit coverage 59.5% vs flam3's 41.6%; the scatter
+  42.5%) — record in `docs/flame-interop.md`. The class map
+  (`adaptiveClassMap`) is the one definition both engines use; the GPU
+  computes the same sum as a gather weighted by each SOURCE's class.
+  Cost: `flame-density-estimate.harness.ts`.
   Its optional balloon echo deposits one full-weight, tint-only splat into
   that SAME histogram — no separate compositing, conformal magnification
   or radial fade (`scripts/flame-balloon.harness.ts`).
