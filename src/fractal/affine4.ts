@@ -1,5 +1,7 @@
+import { depthLiftIsNonFlat } from "./depth-lift";
 import type {
   Affine,
+  DepthLift,
   Rotation4,
   Shear4,
   SymmetryParams,
@@ -595,16 +597,23 @@ export function systemIsFlat(transforms: readonly Transform[]): boolean {
  * that holds a symmetry cannot silently drop it; the identity
  * (`{ order: 1, … }`) contributes nothing, which is what makes passing one
  * safe where a call site deliberately means "the parts alone".
+ *
+ * The `depthLift` is a FOURTH input on the same footing (`depth-lift.ts`):
+ * a nonzero `w` amount spreads the plotted cloud over per-map w sheets, so
+ * the scene is 4D content even when every map is flat. Required for the
+ * symmetry's reason; `null` is the deliberate "the parts alone".
  */
 export function systemPartsAreNonFlat(
   transforms: readonly Transform[],
   finalTransform: Transform | null,
   symmetry: SymmetryParams,
+  depthLift: DepthLift | null | undefined,
 ): boolean {
   return (
     !systemIsFlat(transforms) ||
     (finalTransform !== null && !isFlatTransform(finalTransform)) ||
-    symmetryIsNonFlat(symmetry)
+    symmetryIsNonFlat(symmetry) ||
+    depthLiftIsNonFlat(depthLift)
   );
 }
 

@@ -3,6 +3,7 @@ import type { PaletteSelection } from "../fractal/palette";
 import type {
   ColorMode,
   FourDColorMode,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform,
@@ -20,6 +21,8 @@ export interface TransformEditSnapshot {
   readonly finalTransform?: Transform | null;
   readonly symmetry: SymmetryParams;
   readonly schedule?: HybridSchedule | null;
+  /** The scene's depth lift — a flatness input (`depth-lift.ts`). */
+  readonly depthLift?: DepthLift | null;
 }
 
 /**
@@ -203,7 +206,8 @@ export function classifyTransformEdit(
       finalGeometry(nextFinal),
     ) ||
     !structurallyEqual(previous.symmetry, next.symmetry) ||
-    !structurallyEqual(previous.schedule ?? null, next.schedule ?? null);
+    !structurallyEqual(previous.schedule ?? null, next.schedule ?? null) ||
+    !structurallyEqual(previous.depthLift ?? null, next.depthLift ?? null);
 
   const colorIndexTransforms = changedTransformIndices(
     previousById,
@@ -229,11 +233,13 @@ export function classifyTransformEdit(
     previous.transforms,
     previousFinal,
     previous.symmetry,
+    previous.depthLift,
   );
   const nextNonFlat = systemPartsAreNonFlat(
     next.transforms,
     nextFinal,
     next.symmetry,
+    next.depthLift,
   );
 
   return {
@@ -369,6 +375,7 @@ export function planTransformEdit(
     context.document.transforms,
     context.document.finalTransform ?? null,
     context.document.symmetry,
+    context.document.depthLift,
   );
   if (context.sphereInversionSubject === true) {
     // Nothing on screen reads the transforms (the context field's doc): the

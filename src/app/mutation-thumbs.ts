@@ -135,7 +135,7 @@ export function renderSystemThumb(
 
   // One routing formula with cloud generation: the final lens and symmetry
   // are system geometry on the same footing as the numbered transforms.
-  if (!systemPartsAreNonFlat(transforms, finalTransform, symmetry)) {
+  if (!systemPartsAreNonFlat(transforms, finalTransform, symmetry, null)) {
     const result = runChaosGame(
       transforms,
       THUMB_POINTS,

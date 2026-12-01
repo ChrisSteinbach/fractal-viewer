@@ -1,4 +1,5 @@
 import { meanContraction } from "../fractal/affine4";
+import { resolveDepthLift } from "../fractal/depth-lift";
 import { twistWIsNonTrivial } from "../fractal/twist";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
@@ -439,6 +440,10 @@ export interface UiHandlers {
    * removes the block (the classic-removal rule). Input authors live state;
    * commit settles the active renderer exactly once. */
   onScheduleDepth: (depth: number, phase: "input" | "commit") => void;
+  /** The Depth lift section's amounts moved (`depth-lift.ts`): both 0
+   * removes the block. Input authors live state; commit settles the active
+   * renderer exactly once — onScheduleDepth's contract. */
+  onDepthLift: (z: number, w: number, phase: "input" | "commit") => void;
   /**
    * The Xaos section's "+ Add as block" button was clicked: `source` is
    * `"__duplicate"` (clone the current system), `"preset:<key>"`, or
@@ -3211,6 +3216,14 @@ export class Ui {
   private readonly scheduleDepthSlider: HTMLInputElement;
   private readonly scheduleDepthNumeric: RangeNumberControl;
   private readonly scheduleDepthLabel: HTMLElement;
+  private readonly depthLiftZSlider: HTMLInputElement;
+  private readonly depthLiftWSlider: HTMLInputElement;
+  private readonly depthLiftZNumeric: RangeNumberControl;
+  private readonly depthLiftWNumeric: RangeNumberControl;
+  private readonly depthLiftZLabel: HTMLElement;
+  private readonly depthLiftWLabel: HTMLElement;
+  private readonly depthLiftEditHint: HTMLElement;
+  private readonly depthLiftDormantNote: HTMLElement;
   private readonly scheduleEditHint: HTMLElement;
   /** The Xaos section's controls — see the UiHandlers Xaos trio for the
    * contract each drives. `xaosAddSource` shares the schedule picker's
@@ -4079,6 +4092,12 @@ export class Ui {
     this.scheduleSnapshotBtn = this.byId("scheduleSnapshotBtn");
     this.scheduleDepthSlider = this.byId("scheduleDepthSlider");
     this.scheduleDepthLabel = this.byId("scheduleDepthLabel");
+    this.depthLiftZSlider = this.byId("depthLiftZSlider");
+    this.depthLiftWSlider = this.byId("depthLiftWSlider");
+    this.depthLiftZLabel = this.byId("depthLiftZLabel");
+    this.depthLiftWLabel = this.byId("depthLiftWLabel");
+    this.depthLiftEditHint = this.byId("depthLiftEditHint");
+    this.depthLiftDormantNote = this.byId("depthLiftDormantNote");
     this.scheduleEditHint = this.byId("scheduleEditHint");
     // The sentinel the picker shows while a block is installed (the
     // document stores B's MAPS, not their source, so no source name can be
@@ -4402,6 +4421,28 @@ export class Ui {
         },
         onCommit: (value) => this.handlers?.onScheduleDepth(value, "commit"),
       },
+    );
+    const depthLiftNumeric = (
+      slider: HTMLInputElement,
+      ariaLabel: string,
+    ): RangeNumberControl =>
+      enhanceRangeWithNumber(slider, {
+        min: -3,
+        max: 3,
+        step: 0.01,
+        ariaLabel,
+        onInput: (_value, source) => {
+          if (source === "number") this.emitDepthLift("input");
+        },
+        onCommit: () => this.emitDepthLift("commit"),
+      });
+    this.depthLiftZNumeric = depthLiftNumeric(
+      this.depthLiftZSlider,
+      "Depth lift relief exact value",
+    );
+    this.depthLiftWNumeric = depthLiftNumeric(
+      this.depthLiftWSlider,
+      "Depth lift 4D sheets exact value",
     );
     this.autoOrbitSpeedNumeric = enhanceRangeWithNumber(
       this.autoOrbitSpeedSlider,
@@ -4926,6 +4967,10 @@ export class Ui {
     this.scheduleDepthSlider.addEventListener("input", () => {
       handlers.onScheduleDepth(Number(this.scheduleDepthSlider.value), "input");
     });
+    for (const slider of [this.depthLiftZSlider, this.depthLiftWSlider]) {
+      slider.addEventListener("input", () => this.emitDepthLift("input"));
+      slider.addEventListener("change", () => this.emitDepthLift("commit"));
+    }
     this.scheduleDepthSlider.addEventListener("change", () => {
       handlers.onScheduleDepth(
         Number(this.scheduleDepthSlider.value),
@@ -6331,6 +6376,16 @@ export class Ui {
     );
   }
 
+  /** Report both Depth lift amounts (the sliders are the source of truth;
+   * a numeric companion has already written its range on input). */
+  private emitDepthLift(phase: "input" | "commit"): void {
+    const z = Number(this.depthLiftZSlider.value);
+    const w = Number(this.depthLiftWSlider.value);
+    this.depthLiftZLabel.textContent = z === 0 ? "off" : z.toFixed(2);
+    this.depthLiftWLabel.textContent = w === 0 ? "off" : w.toFixed(2);
+    this.handlers?.onDepthLift(z, w, phase);
+  }
+
   /**
    * Keep operational copy about the renderer the user is looking at. The
    * longer cross-renderer explanation lives in optional panel disclosures;
@@ -6354,6 +6409,8 @@ export class Ui {
         "Changes update Points; switching between 3D and 4D regenerates them.";
       this.scheduleEditHint.textContent =
         "Choosing a source copies it. Changes update Points immediately.";
+      this.depthLiftEditHint.textContent =
+        "Changes update Points; switching between 3D and 4D regenerates them.";
       this.captureSizeTimingHint.textContent = "Used by the next capture.";
     } else if (mode === "flame" || mode === "solid") {
       const label = mode === "flame" ? "Flame" : "Solid";
@@ -6373,6 +6430,9 @@ export class Ui {
           ? `Changes apply next time you enter ${label}.`
           : `Changes restart ${label} after editing stops.`
       }`;
+      this.depthLiftEditHint.textContent = deferredGeometry
+        ? `Changes apply next time you enter ${label}.`
+        : `Changes restart ${label} after editing stops.`;
       this.captureSizeTimingHint.textContent =
         mode === "flame"
           ? "Changing size restarts Flame at the new dimensions; motion clips use it too."
@@ -6388,6 +6448,7 @@ export class Ui {
         "Changes apply next time you enter Surface.";
       this.scheduleEditHint.textContent =
         "Choosing a source copies it. Changes restart Surface when supported.";
+      this.depthLiftEditHint.textContent = "Used by Points, Flame and Solid.";
       this.captureSizeTimingHint.textContent =
         "Used by the next capture or motion clip.";
     }
@@ -6753,6 +6814,22 @@ export class Ui {
       this.scheduleDepthNumeric.setValue(0);
       this.scheduleDepthLabel.textContent = "off";
     }
+
+    // The Depth lift rows reflect the DOCUMENT's block (absent = both 0).
+    // Surface traces the estimator and never the plotted points, so the
+    // section is refused there with its reason beside the controls.
+    const lift = resolveDepthLift(state.depthLift);
+    this.depthLiftZNumeric.setValue(lift.z);
+    this.depthLiftWNumeric.setValue(lift.w);
+    this.depthLiftZLabel.textContent = lift.z === 0 ? "off" : lift.z.toFixed(2);
+    this.depthLiftWLabel.textContent = lift.w === 0 ? "off" : lift.w.toFixed(2);
+    const liftRefused = state.renderMode === "surface";
+    this.depthLiftZNumeric.setDisabled(liftRefused);
+    this.depthLiftWNumeric.setDisabled(liftRefused);
+    this.depthLiftDormantNote.textContent = liftRefused
+      ? "Surface traces the estimator, not plotted points, so it ignores the depth lift."
+      : "";
+    this.depthLiftDormantNote.classList.toggle("hidden", !liftRefused);
 
     this.finalTransformToggle.checked = state.finalTransform !== undefined;
     this.sphereInversionPresent = state.sphereInversion !== undefined;

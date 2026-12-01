@@ -36,7 +36,7 @@ import {
   type SurfacePattern,
 } from "../fractal/surface-pattern";
 import { SURFACE_OPTICS_MODELS } from "../fractal/types";
-import type { SurfaceOptics } from "../fractal/types";
+import type { DepthLift, SurfaceOptics } from "../fractal/types";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
 import {
   SURFACE_LIGHTING_MAX_LIGHTS,
@@ -417,6 +417,7 @@ const SCENE_FIELDS = {
   finalTransform: true,
   schedule: true,
   condensationDepthBand: true,
+  depthLift: true,
   shapeTrap: true,
   tiling: true,
   sphereInversion: true,
@@ -932,6 +933,15 @@ function schedule(value: unknown, path: string): void {
   );
   if (new Set(ids).size !== ids.length)
     throw new TypeError(`${path}.transforms has duplicate ids`);
+}
+
+const DEPTH_LIFT_FIELDS = { z: true, w: true } satisfies Fields<DepthLift>;
+
+function depthLift(value: unknown, path: string): void {
+  const entry = object(value, path, DEPTH_LIFT_FIELDS);
+  for (const key of ["z", "w"] as const) {
+    if (entry[key] !== undefined) finite(entry[key], `${path}.${key}`);
+  }
 }
 
 function band(value: unknown, path: string): void {
@@ -1560,6 +1570,9 @@ export function assertValidEvolutionSceneSnapshot(
     schedule(scene.schedule, "snapshot.schedule");
   if (scene.condensationDepthBand !== undefined) {
     band(scene.condensationDepthBand, "snapshot.condensationDepthBand");
+  }
+  if (scene.depthLift !== undefined) {
+    depthLift(scene.depthLift, "snapshot.depthLift");
   }
   if (scene.shapeTrap !== undefined)
     trap(scene.shapeTrap, "snapshot.shapeTrap");

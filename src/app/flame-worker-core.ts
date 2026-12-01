@@ -115,6 +115,7 @@ import {
 } from "./four-d-worker-view";
 import type {
   FourDColorMode,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   SymmetryPlane,
@@ -272,6 +273,12 @@ export type FlameWorkerCommand =
        * no-post-word paths.
        */
       schedule?: HybridSchedule | null;
+      /**
+       * The depth lift (`types.ts`'s {@link DepthLift}), both dimensions:
+       * the 3D prepare reads its z amount, the 4D prepare both. Absent —
+       * every pre-feature document — is the byte-identical classic path.
+       */
+      depthLift?: DepthLift | null;
       /**
        * Authored point-space tiling. The worker resolves this raw document
        * block locally against the session geometry; active plans take the CPU
@@ -979,6 +986,9 @@ export interface GpuBackendRequest {
    * start command — `packGpuSystem` appends B's affine slots and the kernel
    * runs the plot-time post-word; absent/`null` is byte-identical. */
   schedule?: HybridSchedule | null;
+  /** The session's depth lift (`depth-lift.ts`), shared with the CPU
+   * oracle's `prepareChaosGame`. Absent/null is the classic path. */
+  depthLift?: DepthLift | null;
   /** Worker-resolved point-space tiling plan for this accumulation. `null`/
    * absent preserves the historical one-attractor kernel path. */
   pointTilingPlan?: PointTilingPlan | null;
@@ -1042,6 +1052,9 @@ export interface GpuBackendRequest4 {
    * `packGpuSystem4` lifts it exactly as `prepareSchedule4` lifts the CPU
    * oracle's; absent/`null` is byte-identical. */
   schedule?: HybridSchedule | null;
+  /** The session's depth lift (`depth-lift.ts`), both amounts — shared
+   * with the CPU oracle's `prepareChaosGame4`. */
+  depthLift?: DepthLift | null;
   /** Worker-resolved 4D point-space tiling plan. `null`/absent preserves the
    * historical one-attractor kernel path. */
   pointTilingPlan?: PointTilingPlan | null;
@@ -1332,6 +1345,8 @@ export class FlameWorkerSession {
    * dimensions — see the start command's field), retained like
    * `baseTransforms` so symmetry/supersample restarts re-prepare with it. */
   private hybridSchedule: HybridSchedule | null = null;
+  /** The session's depth lift, retained like {@link hybridSchedule}. */
+  private depthLift: DepthLift | null = null;
   /** The raw 4D transform set from the last "start"'s `fourD` block —
    * retained (alongside the composed `prepared4`) because a
    * {@link GpuBackendRequest4} carries the raw transforms; the GPU packer
@@ -1785,6 +1800,7 @@ export class FlameWorkerSession {
     this.baseTransforms = cmd.transforms;
     this.baseFinalTransform = cmd.finalTransform;
     this.hybridSchedule = cmd.schedule ?? null;
+    this.depthLift = cmd.depthLift ?? null;
     this.tilingSpec = cmd.tiling ?? null;
     this.symmetryOrder = cmd.order;
     this.symmetryPlane = cmd.plane;
@@ -1796,6 +1812,7 @@ export class FlameWorkerSession {
       cmd.finalTransform,
       this.symmetry3D(),
       this.hybridSchedule,
+      this.depthLift,
     );
     this.projection = cmd.projection;
     this.entryBalloonEcho = cmd.balloonEcho;
@@ -1826,6 +1843,7 @@ export class FlameWorkerSession {
         fourD.finalTransform4,
         this.symmetry(),
         this.hybridSchedule,
+        this.depthLift,
       );
       // Resolution-independent (NDC-based), like the 3D path's own
       // `projection` — built once here and reused across every
@@ -2399,6 +2417,7 @@ export class FlameWorkerSession {
         this.baseFinalTransform4,
         this.symmetry(),
         this.hybridSchedule,
+        this.depthLift,
       );
     } else {
       this.prepared = prepareChaosGame(
@@ -2406,6 +2425,7 @@ export class FlameWorkerSession {
         this.baseFinalTransform,
         this.symmetry3D(),
         this.hybridSchedule,
+        this.depthLift,
       );
     }
     this.resolvePointTiling();
@@ -2733,6 +2753,7 @@ export class FlameWorkerSession {
       echo: this.balloonEcho,
       echoColorLUT: this.balloonColorLUT ?? undefined,
       schedule: this.hybridSchedule,
+      depthLift: this.depthLift,
       pointTilingPlan: this.pointTilingPlan,
       width: this.accumWidth,
       height: this.accumHeight,
@@ -2760,6 +2781,7 @@ export class FlameWorkerSession {
       echo: this.balloonEcho,
       echoColorLUT: this.balloonColorLUT ?? undefined,
       schedule: this.hybridSchedule,
+      depthLift: this.depthLift,
       pointTilingPlan: this.pointTilingPlan,
       view: this.fourDView!,
       color: this.fourDColor!,

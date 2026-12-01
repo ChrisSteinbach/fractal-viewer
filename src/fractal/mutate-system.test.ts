@@ -1591,6 +1591,7 @@ describe("mutateSystemSeeded versioned domain streams", () => {
         flatMutant.transforms,
         flatMutant.finalTransform,
         flatMutant.symmetry,
+        null,
       ),
     ).toBe(false);
 
@@ -1601,6 +1602,7 @@ describe("mutateSystemSeeded versioned domain streams", () => {
         fourDMutant.transforms,
         fourDMutant.finalTransform,
         fourDMutant.symmetry,
+        null,
       ),
     ).toBe(true);
 
@@ -1623,6 +1625,7 @@ describe("mutateSystemSeeded versioned domain streams", () => {
         finalOnlyMutant.transforms,
         finalOnlyMutant.finalTransform,
         finalOnlyMutant.symmetry,
+        null,
       ),
     ).toBe(true);
   });

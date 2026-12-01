@@ -684,7 +684,14 @@ function deriveFiniteSolidEligibility(
       kind: null,
     };
   }
-  const fourD = systemPartsAreNonFlat(transforms, finalTransform, symmetry);
+  // Surface never draws the depth lift's plotted-point offsets
+  // (scene-dimension.ts), so the lift is not a dimension input here.
+  const fourD = systemPartsAreNonFlat(
+    transforms,
+    finalTransform,
+    symmetry,
+    null,
+  );
   const value = resolution.value;
   if (value.kind === "shaped") {
     // The construction names the dimension; the document must agree. A
@@ -1385,7 +1392,14 @@ export function deriveSurfaceEligibility(
   const scheduleRecords = scheduleRecordCount(schedule);
   const hasSchedule = scheduleRecords > 0;
   const hasChaos = systemHasChaos(transforms);
-  const fourD = systemPartsAreNonFlat(transforms, finalTransform, symmetry);
+  // Surface never draws the depth lift's plotted-point offsets
+  // (scene-dimension.ts), so the lift is not a dimension input here.
+  const fourD = systemPartsAreNonFlat(
+    transforms,
+    finalTransform,
+    symmetry,
+    null,
+  );
   if (
     tiling &&
     !isLatticeTilingSpec(tiling) &&

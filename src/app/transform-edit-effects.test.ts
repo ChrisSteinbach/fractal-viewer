@@ -83,6 +83,7 @@ function context(
         document.transforms,
         document.finalTransform ?? null,
         document.symmetry,
+        null,
       ),
     activeRenderNonFlat:
       patch.activeRenderNonFlat ??
@@ -90,6 +91,7 @@ function context(
         document.transforms,
         document.finalTransform ?? null,
         document.symmetry,
+        null,
       ),
     pointSupportCurrent: true,
     renderMode: "points",

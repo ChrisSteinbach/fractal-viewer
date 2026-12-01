@@ -60,6 +60,7 @@ import {
   stopFloorAlbedo,
 } from "./background";
 import { resolveCondensationDepthBand } from "../fractal/condensation-de";
+import { authorDepthLift } from "../fractal/depth-lift";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
 import type { ShapeSpec } from "../fractal/shapes";
 import { cloneSurfaceLighting } from "../fractal/surface-lighting";
@@ -73,6 +74,7 @@ import type {
 import type {
   ColorMode,
   FourDColorMode,
+  DepthLift,
   HybridSchedule,
   ShapeTrap,
   ShapeTrapMode,
@@ -539,6 +541,14 @@ export interface AppState {
    * because a finite band changes which copies belong to the displayed set.
    */
   condensationDepthBand?: CondensationDepthBand;
+  /**
+   * Optional depth lift (`types.ts`'s {@link DepthLift}): plot-time z/w
+   * offsets that pop a planar flame into 3D/4D exactly. Scene content — it
+   * persists, rides shared links and replace-loads — absent is classic.
+   * {@link setDepthLift} removes it when both amounts return to 0. A
+   * nonzero `w` is a flatness input ({@link systemIsNonFlat}).
+   */
+  depthLift?: DepthLift;
   /**
    * Optional shape-trap block (`types.ts`'s {@link ShapeTrap}):
    * Pickover shape-trapping as the escape family's second palette channel —
@@ -1962,6 +1972,16 @@ export function setCondensationDepthBand(
         ? undefined
         : normalized,
   };
+}
+
+/**
+ * Set the depth lift's two amounts (world units). Both 0 removes the block
+ * (`depth-lift.ts`'s authorDepthLift — the classic-removal rule), so a
+ * document whose user never moved the controls encodes identically to one
+ * predating the field.
+ */
+export function setDepthLift(state: AppState, z: number, w: number): AppState {
+  return { ...state, depthLift: authorDepthLift(z, w) };
 }
 
 /**
@@ -3579,6 +3599,7 @@ export function systemIsNonFlat(state: AppState): boolean {
     state.transforms,
     state.finalTransform ?? null,
     state.symmetry,
+    state.depthLift,
   );
 }
 
@@ -3594,6 +3615,9 @@ export function sceneIsNonFlat(state: AppState): boolean {
     state.transforms,
     state.finalTransform ?? null,
     state.symmetry,
+    // The Surface subject's dimension: Surface never draws the
+    // plotted-point lift (scene-dimension.ts), so it is not an input here.
+    null,
     state.sphereInversion,
     state.mengerTwist,
     state.sphairahedron,
@@ -3611,9 +3635,21 @@ export function sceneIsNonFlat(state: AppState): boolean {
  * everywhere.
  */
 export function displayedIsNonFlat(state: AppState): boolean {
-  return state.renderMode === "surface" || state.renderMode === "points"
-    ? sceneIsNonFlat(state)
-    : systemIsNonFlat(state);
+  if (state.renderMode === "surface") return sceneIsNonFlat(state);
+  if (state.renderMode === "points") {
+    // Points draws the lift: sceneIsNonFlat's subject order with the
+    // depth lift as the transform system's fourth input.
+    return scenePartsAreNonFlat(
+      state.transforms,
+      state.finalTransform ?? null,
+      state.symmetry,
+      state.depthLift,
+      state.sphereInversion,
+      state.mengerTwist,
+      state.sphairahedron,
+    );
+  }
+  return systemIsNonFlat(state);
 }
 
 /**

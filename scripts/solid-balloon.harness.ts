@@ -226,7 +226,7 @@ function pointBall(positions: Float32Array): SourceBall {
 
 function buildFixture(preset: Preset): Fixture {
   const transforms = presetTransforms(preset);
-  const fourD = systemPartsAreNonFlat(transforms, null, SYMMETRY);
+  const fourD = systemPartsAreNonFlat(transforms, null, SYMMETRY, null);
   const cloudRng = mulberry32(CLOUD_SEED);
   const cloudIterations = iterationRng(CLOUD_SEED ^ ITERATION_SEED_XOR);
   const voxelRng = mulberry32(VOXEL_SEED);
