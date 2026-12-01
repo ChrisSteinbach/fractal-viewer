@@ -367,6 +367,34 @@ describe("lerpSystem fold radii", () => {
     expect(pdj.pdjD).toBeCloseTo(-2, 10);
   });
 
+  it("lerps batch 2's raw parameters through flam3's zero default when one side omits them", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "rings2", weight: 1, rings2Val: 0.8 },
+            { type: "perspective", weight: 1, perspectiveDist: 2 },
+          ],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "rings2", weight: 1 },
+            { type: "perspective", weight: 1, perspectiveAngle: 0.4 },
+          ],
+        }),
+      ],
+    });
+    const [rings2, persp] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(rings2.rings2Val).toBeCloseTo(0.4, 10);
+    expect(persp.perspectiveDist).toBeCloseTo(1, 10);
+    expect(persp.perspectiveAngle).toBeCloseTo(0.2, 10);
+    expect("radialBlurAngle" in persp).toBe(false);
+  });
+
   it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
     const a = system({
       transforms: [

@@ -110,8 +110,14 @@ export interface MutationOptions {
  * rectangles, blur, cylinder) widened the wildcard pool again and assigned
  * rectangles' present-only `rectanglesX`/`rectanglesY` to
  * `nonlinearVariations`. Version 4 nodes refuse rather than re-derive.
+ *
+ * Version 6's cause: flam3 batch 2 (hyperbolic, rings2, eyefish,
+ * radial_blur, perspective, exponential) widened the wildcard pool and
+ * assigned `rings2Val`, `radialBlurAngle` and `perspectiveAngle`/
+ * `perspectiveDist` to `nonlinearVariations` (present-only). Version 5
+ * nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 5 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 6 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -415,9 +421,10 @@ const WILDCARD_SPREAD = 2.5;
  * from, duplicated here for the same reason {@link uniform} is: this module
  * only reaches into `random-system.ts` through its public exports. */
 const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
-  // PDJ's flam3 default is four zero coefficients, hence a constant map.
-  // Wildcard swaps do not invent parameters, so PDJ is not an honest target.
-  (type) => type !== "linear" && type !== "pdj",
+  // PDJ's flam3 default is four zero coefficients, hence a constant map,
+  // and perspective's default distance 0 is too. Wildcard swaps do not
+  // invent parameters, so neither is an honest target.
+  (type) => type !== "linear" && type !== "pdj" && type !== "perspective",
 );
 
 /**
@@ -595,6 +602,13 @@ const BIPOLAR_SHIFT_CLAMP = 1;
 const PDJ_COEFFICIENT_CLAMP = 3;
 /** rectangles' cell size: the editor's authoring span. */
 const RECTANGLES_SIZE_CLAMP = 2;
+/** flam3 batch 2, each its editor span: rings2_val follows flam3's
+ * `[0, 2]` randomizer (mirrored — the band width squares the sign away),
+ * the two angles (quarter turns) flam3's `[-1, 1]`, and perspective's
+ * distance spans flam3's `[1, 3]` randomizer with room either side. */
+const RINGS2_VAL_CLAMP = 2;
+const BATCH2_ANGLE_CLAMP = 1;
+const PERSPECTIVE_DIST_CLAMP = 4;
 function jitterExactFlam3Coefficient(
   rng: Rng,
   value: number,
@@ -667,7 +681,10 @@ function jitterVariationEntry(
     isParametricVariationType(v.type) ||
     v.type === "bipolar" ||
     v.type === "pdj" ||
-    v.type === "rectangles"
+    v.type === "rectangles" ||
+    v.type === "rings2" ||
+    v.type === "radial_blur" ||
+    v.type === "perspective"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -782,6 +799,38 @@ function jitterParametricVariationEntry(
       v.rectanglesY,
       spread,
       RECTANGLES_SIZE_CLAMP,
+    );
+  }
+  if (v.rings2Val !== undefined) {
+    result.rings2Val = jitterExactFlam3Coefficient(
+      rng,
+      v.rings2Val,
+      spread,
+      RINGS2_VAL_CLAMP,
+    );
+  }
+  if (v.radialBlurAngle !== undefined) {
+    result.radialBlurAngle = jitterExactFlam3Coefficient(
+      rng,
+      v.radialBlurAngle,
+      spread,
+      BATCH2_ANGLE_CLAMP,
+    );
+  }
+  if (v.perspectiveAngle !== undefined) {
+    result.perspectiveAngle = jitterExactFlam3Coefficient(
+      rng,
+      v.perspectiveAngle,
+      spread,
+      BATCH2_ANGLE_CLAMP,
+    );
+  }
+  if (v.perspectiveDist !== undefined) {
+    result.perspectiveDist = jitterExactFlam3Coefficient(
+      rng,
+      v.perspectiveDist,
+      spread,
+      PERSPECTIVE_DIST_CLAMP,
     );
   }
   if (v.julianDist !== undefined) {

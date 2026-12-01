@@ -197,11 +197,10 @@ describe("decodeFlameFile", () => {
   });
 
   it("aggregates unknown variation attributes into one warning naming them", () => {
-    // `rings2`/`rings2_colors` are still unimplemented warps (the drop-list
-    // shrank by exactly the parametric julia family and curl; rings2 is
-    // what took julian's place in this fixture — it was the example here
-    // before julian was implemented).
-    const xml = `<flame><xform weight="1" rings2="1" rings2_colors="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
+    // `blob`/`blob_low` are still an unimplemented warp and its parameter
+    // (rings2 held this slot until flam3 batch 2 implemented it, as julian
+    // did before it).
+    const xml = `<flame><xform weight="1" blob="1" blob_low="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
     const file = decodeFlameFile(xml);
     expect(file).not.toBeNull();
 
@@ -213,8 +212,8 @@ describe("decodeFlameFile", () => {
       /Unsupported flame features/i.test(w),
     );
     expect(unsupported).toHaveLength(1);
-    expect(unsupported[0]).toContain("rings2");
-    expect(unsupported[0]).toContain("rings2_colors");
+    expect(unsupported[0]).toContain("blob");
+    expect(unsupported[0]).toContain("blob_low");
   });
 
   it("imports a parametric julian with its params, cleanly — the genome needs no unsupported-features warning at all", () => {
@@ -310,6 +309,58 @@ describe("decodeFlameFile", () => {
     const snap = decodeScene(file.scenes[0].encoded)!;
     expect(snap.transforms[0].variations).toEqual([
       { type: "rectangles", weight: 1 },
+    ]);
+  });
+
+  it("imports flam3 batch 2 by name with its parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" perspective_dist="2.2" hyperbolic="0.1" rings2="0.2" rings2_val="0.6" eyefish="0.3" radial_blur="0.15" radial_blur_angle="0.5" perspective="0.25" perspective_angle="0.3" exponential="0.05" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "hyperbolic", weight: 0.1 },
+      { type: "rings2", weight: 0.2, rings2Val: 0.6 },
+      { type: "eyefish", weight: 0.3 },
+      { type: "radial_blur", weight: 0.15, radialBlurAngle: 0.5 },
+      {
+        type: "perspective",
+        weight: 0.25,
+        perspectiveAngle: 0.3,
+        perspectiveDist: 2.2,
+      },
+      { type: "exponential", weight: 0.05 },
+    ]);
+  });
+
+  it("exports batch 2's raw non-default parameters and re-imports them; defaults write nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            { type: "rings2", weight: 0.5, rings2Val: 0 },
+            { type: "radial_blur", weight: 0.3, radialBlurAngle: -0.5 },
+            { type: "perspective", weight: 0.2, perspectiveDist: 2.2 },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch2");
+    expect(exported.xml).toContain('radial_blur_angle="-0.5"');
+    expect(exported.xml).toContain('perspective_dist="2.2"');
+    expect(exported.xml).not.toContain("rings2_val");
+    expect(exported.xml).not.toContain("perspective_angle");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "rings2", weight: 0.5 },
+      { type: "radial_blur", weight: 0.3, radialBlurAngle: -0.5 },
+      { type: "perspective", weight: 0.2, perspectiveDist: 2.2 },
     ]);
   });
 

@@ -626,6 +626,31 @@ describe("mutateSystem exact-flam3 parameters", () => {
   });
 });
 
+describe("mutateSystem flam3 batch 2 parameters", () => {
+  it("jitters an authored perspective distance within [-4, 4] and never materializes its angle", () => {
+    const map: Transform = {
+      ...sierpinskiTetrahedron()[0],
+      variations: [
+        { type: "perspective", weight: 0.5, perspectiveDist: 3.99 },
+        { type: "linear", weight: 0.6 },
+      ],
+    };
+    const base = system({
+      transforms: [map, ...sierpinskiTetrahedron().slice(1)],
+    });
+    let sawChange = false;
+    for (let seed = 0; seed < 12; seed++) {
+      const [persp] = mutateSystem(base, mulberry32(seed)).transforms[0]
+        .variations!;
+      sawChange ||= persp.perspectiveDist !== 3.99;
+      expect(persp.perspectiveDist).toBeGreaterThanOrEqual(-4);
+      expect(persp.perspectiveDist).toBeLessThanOrEqual(4);
+      expect("perspectiveAngle" in persp, `seed ${seed}`).toBe(false);
+    }
+    expect(sawChange).toBe(true);
+  });
+});
+
 describe("mutateSystem rectangles parameters", () => {
   it("jitters an authored rectangles size within [-2, 2] and never materializes the other", () => {
     const map: Transform = {
@@ -1371,15 +1396,16 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v5 output behind the algorithm version", () => {
-    // v5's flam3 batch-1 vocabulary/parameter assignment is a deliberate
-    // versioned output change (v3 88abb300 -> v4 57a19825 -> v5). This
+  it("pins the complete v6 output behind the algorithm version", () => {
+    // v6's flam3 batch-2 vocabulary/parameter assignment is a deliberate
+    // versioned output change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022
+    // -> v6). This
     // fixture carries none of the new fields, so the movement is the
     // version-fed derived stream seed and the widened wildcard pool, not a
     // changed pre-existing jitter rule.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("d57d3022");
+    ).toBe("b2f81abe");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

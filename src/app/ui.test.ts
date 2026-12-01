@@ -5166,6 +5166,23 @@ describe("Ui variation editor", () => {
     ]);
   });
 
+  it("offers perspective's angle and distance rows at flam3's zero default", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      {
+        ...plain,
+        variations: [{ type: "perspective", weight: 1, perspectiveDist: 2.2 }],
+      },
+      0,
+      1,
+    );
+
+    const angle = editorSlider("Perspective angle");
+    expect([angle.min, angle.max, angle.value]).toEqual(["-1", "1", "0"]);
+    expect(editorSlider("Perspective distance").value).toBe("2.2");
+  });
+
   it("offers rectangles' width and height rows at flam3's unit default", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

@@ -125,7 +125,11 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolvePerspectiveParams,
+  resolveRadialBlurParams,
   resolveRectanglesParams,
+  resolveRings2Val,
+  rings2Dx,
 } from "./variations";
 import { buildPaletteLUT } from "./palette";
 import { mulberry32 } from "./rng";
@@ -221,6 +225,16 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   rectangles: 28,
   blur: 29,
   cylinder: 30,
+  // flam3 batch 2. rings2 carries (dx), radial_blur (spin, zoom) and
+  // perspective (dist, vsin, vfcos) in the pool — each family's resolver
+  // runs flam3's precalc once on the CPU. radial_blur also reads its own
+  // lane weight (applyVariation's w).
+  hyperbolic: 31,
+  rings2: 32,
+  eyefish: 33,
+  radial_blur: 34,
+  perspective: 35,
+  exponential: 36,
 };
 
 /**
@@ -984,6 +998,7 @@ fn applyVariation(
   slotIdx: u32,
   po: u32,
   ringsDx: f32,
+  laneWeight: f32,
 ) -> vec3f {
   switch t {
     case 0u: { // linear
@@ -1220,6 +1235,60 @@ fn applyVariation(
     case 30u: { // cylinder — flam3 var29.
       return vec3f(sin(p.x), p.y, p.z);
     }
+    case 31u: { // hyperbolic — flam3 var10; planar zero at the origin.
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let d = r + FLAM3_EPS;
+      return vec3f(p.x / r / d, p.y / r * d, p.z);
+    }
+    case 32u: { // rings2 — flam3 var26; pool (dx = val² + EPS). flam3's
+      // (int) cast is x86's: out of range (or NaN) is INT_MIN, which WGSL's
+      // saturating f32→i32 would not give, so it is spelled out.
+      let dx = slotParam(slotIdx, po);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let q = (r + dx) / (2.0 * dx);
+      let n = select(-2147483648.0, trunc(q), q < 2147483648.0 && q >= -2147483648.0);
+      let R = r - 2.0 * dx * n + r * (1.0 - dx);
+      return vec3f(p.x / r * R, p.y / r * R, p.z);
+    }
+    case 33u: { // eyefish — flam3 var27, unswapped (x, y).
+      let r = 2.0 / (length(p.xy) + 1.0);
+      return vec3f(r * p.x, r * p.y, p.z);
+    }
+    case 34u: { // radial_blur — flam3 var36; pool (spin, zoom). FOUR draws.
+      // flam3 scales the pseudo-gaussian by the weight and never the output,
+      // so the lane returns its contribution over laneWeight (the loop
+      // multiplies it back).
+      let spin = slotParam(slotIdx, po);
+      let zoom = slotParam(slotIdx, po + 1u);
+      let rndG = laneWeight * (rand01(rng) + rand01(rng) + rand01(rng) + rand01(rng) - 2.0);
+      let ra = length(p.xy);
+      let a = select(atan2(p.y, p.x), 0.0, ra == 0.0) + spin * rndG;
+      let rz = zoom * rndG - 1.0;
+      return vec3f((ra * cos(a) + rz * p.x) / laneWeight, (ra * sin(a) + rz * p.y) / laneWeight, p.z);
+    }
+    case 35u: { // perspective — flam3 var30; pool (dist, vsin, vfcos); the
+      // pole dist = y·vsin takes planar zero.
+      let dist = slotParam(slotIdx, po);
+      let vsin = slotParam(slotIdx, po + 1u);
+      let vfcos = slotParam(slotIdx, po + 2u);
+      let d = dist - p.y * vsin;
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 1.0 / d;
+      return vec3f(dist * p.x * t, vfcos * p.y * t, p.z);
+    }
+    case 36u: { // exponential — flam3 var18.
+      let ex = exp(p.x - 1.0);
+      let ey = PI * p.y;
+      return vec3f(ex * cos(ey), ex * sin(ey), p.z);
+    }
     default: {
       return p;
     }
@@ -1275,7 +1344,7 @@ fn applySlot(slotIdx: u32, p: vec3f, rng: ptr<function, vec2u>) -> vec3f {
       for (var v = 0u; v < laneCount; v++) {
         let w = slots[slotIdx].laneWeights[v >> 2u][v & 3u];
         let code = slots[slotIdx].laneTypes[v >> 2u][v & 3u];
-        acc += w * applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx);
+        acc += w * applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx, w);
       }
       q = acc;
     }
@@ -1844,6 +1913,8 @@ function writeSlotPost(
  *   sphere pair, the form `foldVariationFn` computes once;
  * - julian/juliascope: (power, dist); curl: (c1, c2) — not squared;
  * - bipolar: (shift); pdj: (a, b, c, d); rectangles: (x, y);
+ * - rings2: (dx = val² + EPS); radial_blur: (spin, zoom); perspective:
+ *   (dist, vsin, vfcos) — flam3's precalcs, run once by the resolvers;
  * - every other type: none (rings' and waves' coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
@@ -1872,6 +1943,15 @@ export function variationLaneParams(v: Variation): number[] {
   if (v.type === "rectangles") {
     const p = resolveRectanglesParams(v);
     return [p.x, p.y];
+  }
+  if (v.type === "rings2") return [rings2Dx(resolveRings2Val(v))];
+  if (v.type === "radial_blur") {
+    const p = resolveRadialBlurParams(v);
+    return [p.spin, p.zoom];
+  }
+  if (v.type === "perspective") {
+    const p = resolvePerspectiveParams(v);
+    return [p.dist, p.vsin, p.vfcos];
   }
   return [];
 }

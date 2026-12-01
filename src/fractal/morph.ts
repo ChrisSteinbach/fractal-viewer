@@ -137,7 +137,11 @@ import {
   CLASSIC_JULIA_DIST,
   CLASSIC_JULIA_POWER,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_PERSPECTIVE_ANGLE,
+  CLASSIC_PERSPECTIVE_DIST,
+  CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
+  CLASSIC_RINGS2_VAL,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -322,6 +326,10 @@ type VariationInfo = {
   pdjD?: number;
   rectanglesX?: number;
   rectanglesY?: number;
+  rings2Val?: number;
+  radialBlurAngle?: number;
+  perspectiveAngle?: number;
+  perspectiveDist?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -357,6 +365,10 @@ function variationInfo(
         pdjD: v.pdjD,
         rectanglesX: v.rectanglesX,
         rectanglesY: v.rectanglesY,
+        rings2Val: v.rings2Val,
+        radialBlurAngle: v.radialBlurAngle,
+        perspectiveAngle: v.perspectiveAngle,
+        perspectiveDist: v.perspectiveDist,
       });
       continue;
     }
@@ -379,6 +391,13 @@ function variationInfo(
     if (v.pdjD !== undefined) existing.pdjD = v.pdjD;
     if (v.rectanglesX !== undefined) existing.rectanglesX = v.rectanglesX;
     if (v.rectanglesY !== undefined) existing.rectanglesY = v.rectanglesY;
+    if (v.rings2Val !== undefined) existing.rings2Val = v.rings2Val;
+    if (v.radialBlurAngle !== undefined)
+      existing.radialBlurAngle = v.radialBlurAngle;
+    if (v.perspectiveAngle !== undefined)
+      existing.perspectiveAngle = v.perspectiveAngle;
+    if (v.perspectiveDist !== undefined)
+      existing.perspectiveDist = v.perspectiveDist;
   }
   return info;
 }
@@ -513,6 +532,37 @@ function lerpVariations(
       t,
     );
     if (rectanglesY !== undefined) result.rectanglesY = rectanglesY;
+    // flam3 batch 2: the RAW authored values lerp (flam3's INTERP does the
+    // same); the resolvers re-run the precalcs on the blended values.
+    const rings2Val = lerpOptional(
+      av?.rings2Val,
+      bv?.rings2Val,
+      CLASSIC_RINGS2_VAL,
+      t,
+    );
+    if (rings2Val !== undefined) result.rings2Val = rings2Val;
+    const radialBlurAngle = lerpOptional(
+      av?.radialBlurAngle,
+      bv?.radialBlurAngle,
+      CLASSIC_RADIAL_BLUR_ANGLE,
+      t,
+    );
+    if (radialBlurAngle !== undefined) result.radialBlurAngle = radialBlurAngle;
+    const perspectiveAngle = lerpOptional(
+      av?.perspectiveAngle,
+      bv?.perspectiveAngle,
+      CLASSIC_PERSPECTIVE_ANGLE,
+      t,
+    );
+    if (perspectiveAngle !== undefined)
+      result.perspectiveAngle = perspectiveAngle;
+    const perspectiveDist = lerpOptional(
+      av?.perspectiveDist,
+      bv?.perspectiveDist,
+      CLASSIC_PERSPECTIVE_DIST,
+      t,
+    );
+    if (perspectiveDist !== undefined) result.perspectiveDist = perspectiveDist;
     return result;
   });
 }

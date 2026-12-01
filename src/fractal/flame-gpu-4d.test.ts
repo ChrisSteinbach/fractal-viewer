@@ -512,7 +512,7 @@ describe("packGpuSystem4 fold radii", () => {
   it("reads its lengths off the slot in the kernel rather than the classic literals", () => {
     expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("paramPool: array<vec4f, 8>");
     expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
-      "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx)",
+      "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx, w)",
     );
     expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain("slots[slotIdx].foldRadii");
     expect(FLAME_GPU_KERNEL_4D_WGSL).not.toContain("slots[slotIdx].varParams");

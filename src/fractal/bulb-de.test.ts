@@ -176,6 +176,12 @@ describe("analyzeBulbSystem", () => {
       "rectangles",
       "blur",
       "cylinder",
+      "hyperbolic",
+      "rings2",
+      "eyefish",
+      "radial_blur",
+      "perspective",
+      "exponential",
     ] as const) {
       const analysis = analyzeBulbSystem([
         bulbSystem({ variations: [{ type, weight: 1 }] }),

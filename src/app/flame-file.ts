@@ -17,13 +17,14 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Twenty-six of our thirty-one {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Thirty-two of our thirty-seven {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Six parameter-bearing families carry their values through flam3's own
+ *    Nine parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
- *    `rectangles_x`, …); `rings` and `waves` read the xform's own coefs, as
+ *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
+ *    `perspective_dist`, …); `rings` and `waves` read the xform's own coefs, as
  *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
  *    other five — the Mandelbox fold family and the two escape-time power
@@ -102,7 +103,11 @@ import type {
 import {
   CLASSIC_BIPOLAR_SHIFT,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_PERSPECTIVE_ANGLE,
+  CLASSIC_PERSPECTIVE_DIST,
+  CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
+  CLASSIC_RINGS2_VAL,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -113,7 +118,10 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolvePerspectiveParams,
+  resolveRadialBlurParams,
   resolveRectanglesParams,
+  resolveRings2Val,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -198,10 +206,20 @@ type ParametricParamKey =
   | "pdjC"
   | "pdjD"
   | "rectanglesX"
-  | "rectanglesY";
+  | "rectanglesY"
+  | "rings2Val"
+  | "radialBlurAngle"
+  | "perspectiveAngle"
+  | "perspectiveDist";
 
 type FlameParametricVariationType =
-  ParametricVariationType | "bipolar" | "pdj" | "rectangles";
+  | ParametricVariationType
+  | "bipolar"
+  | "pdj"
+  | "rectangles"
+  | "rings2"
+  | "radial_blur"
+  | "perspective";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -230,6 +248,12 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["rectangles_x", "rectanglesX"],
     ["rectangles_y", "rectanglesY"],
   ],
+  rings2: [["rings2_val", "rings2Val"]],
+  radial_blur: [["radial_blur_angle", "radialBlurAngle"]],
+  perspective: [
+    ["perspective_angle", "perspectiveAngle"],
+    ["perspective_dist", "perspectiveDist"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -255,7 +279,9 @@ function attachVariationParams(el: Element, v: Variation): void {
  * (animation flags, editor labels, `var_color`'s per-variation color
  * weighting), or the parameterized flam3 variations' per-variation
  * parameters — the julian/juliascope/curl fields plus `bipolar_shift`,
- * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` and `rectangles_x`/`rectangles_y` — which the variation branch reads
+ * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
+ * `rings2_val`, `radial_blur_angle` and `perspective_angle`/
+ * `perspective_dist` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -292,6 +318,10 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "pdj_d",
   "rectangles_x",
   "rectangles_y",
+  "rings2_val",
+  "radial_blur_angle",
+  "perspective_angle",
+  "perspective_dist",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1361,6 +1391,27 @@ function variationAttrs(t: Transform): string {
         out += ` rectangles_x="${fmt(p.x)}"`;
       if (p.y !== CLASSIC_RECTANGLES_PARAMS.y)
         out += ` rectangles_y="${fmt(p.y)}"`;
+      continue;
+    }
+    // flam3 batch 2: every default is 0; the RAW authored values are
+    // written (flam3 re-runs its precalcs on load, as the resolvers do).
+    if (type === "rings2") {
+      const val = resolveRings2Val(entry);
+      if (val !== CLASSIC_RINGS2_VAL) out += ` rings2_val="${fmt(val)}"`;
+      continue;
+    }
+    if (type === "radial_blur") {
+      const p = resolveRadialBlurParams(entry);
+      if (p.angle !== CLASSIC_RADIAL_BLUR_ANGLE)
+        out += ` radial_blur_angle="${fmt(p.angle)}"`;
+      continue;
+    }
+    if (type === "perspective") {
+      const p = resolvePerspectiveParams(entry);
+      if (p.angle !== CLASSIC_PERSPECTIVE_ANGLE)
+        out += ` perspective_angle="${fmt(p.angle)}"`;
+      if (p.dist !== CLASSIC_PERSPECTIVE_DIST)
+        out += ` perspective_dist="${fmt(p.dist)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;
