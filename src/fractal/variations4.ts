@@ -17,6 +17,10 @@ import {
   CLASSIC_FLOWER_PARAMS,
   CLASSIC_NGON_PARAMS,
   CLASSIC_PIE_PARAMS,
+  CLASSIC_BENT2_PARAMS,
+  CLASSIC_CONIC_PARAMS,
+  CLASSIC_SPLIT_PARAMS,
+  CLASSIC_WEDGE_SPH_PARAMS,
   fan2Dx,
   preBlurWeight,
   NO_PRE_AFFINE_COUPLING,
@@ -48,6 +52,10 @@ import {
   resolveFlowerParams,
   resolveNgonParams,
   resolvePieParams,
+  resolveBent2Params,
+  resolveConicParams,
+  resolveSplitParams,
+  resolveWedgeSphParams,
 } from "./variations";
 import type {
   CurlParams,
@@ -68,11 +76,15 @@ import type {
   FlowerParams,
   NgonParams,
   PieParams,
+  Bent2Params,
+  ConicParams,
+  SplitParams,
+  WedgeSphParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the fifty-six nonlinear variation functions, the fourth
+ * The 4D lift of the sixty-four nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -84,7 +96,8 @@ import { clamp } from "./vec";
  *     `super_shape`, `fan`, `power`, `bent`, `cross`, and batch 5's
  *     `cosine`, `popcorn`, `parabola`, `waves2`, `disc2`, `secant2`,
  *     `arch`, and batch 4's `flower`, `blob`, `pre_blur`, `ngon`, `fan2`,
- *     `pie`) act in
+ *     `pie`, and batch 6's `rays`, `tangent`, `blade`, `conic`, `split`,
+ *     `twintrian`, `bent2`, `wedge_sph`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -119,7 +132,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all fifty-six; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all sixty-four; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -556,6 +569,82 @@ function pieVariationFn4(p: PieParams): VariationFn4 {
   };
 }
 
+/** flam3 var44 one dimension up, bound to its own weight; one draw. */
+function raysVariationFn4(weight: number): VariationFn4 {
+  return (x, y, z, w, rng) => {
+    const ang = weight * rng() * Math.PI;
+    const r = weight / (x * x + y * y + FLAM3_EPS);
+    const tanr = Math.tan(ang) * r;
+    return [tanr * Math.cos(x), tanr * Math.sin(y), z, w];
+  };
+}
+
+/** flam3 var45 one dimension up, bound to its own weight; one draw. */
+function bladeVariationFn4(weight: number): VariationFn4 {
+  return (x, y, z, w, rng) => {
+    const r = rng() * weight * Math.hypot(x, y);
+    const s = Math.sin(r);
+    const c = Math.cos(r);
+    return [x * (c + s), x * (c - s), z, w];
+  };
+}
+
+/** flam3 var47 one dimension up, bound to its own weight; one draw,
+ * flam3's badvalue → -30 kept. */
+function twintrianVariationFn4(weight: number): VariationFn4 {
+  return (x, y, z, w, rng) => {
+    const r = rng() * weight * Math.hypot(x, y);
+    const s = Math.sin(r);
+    let diff = Math.log10(s * s) + Math.cos(r);
+    if (!(diff >= -1e10 && diff <= 1e10)) diff = -30;
+    return [x * diff, x * (diff - s * Math.PI), z, w];
+  };
+}
+
+/** flam3 var52 one dimension up through the planar radius: one draw taken
+ * even at the pole, planar zero at r = 0; z/w carried. */
+function conicVariationFn4(p: ConicParams): VariationFn4 {
+  const { eccentricity: e, holes } = p;
+  return (x, y, z, w, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const k = ((u - holes) * e) / (1 + (e * x) / r) / r;
+    return [k * x, k * y, z, w];
+  };
+}
+
+/** flam3 var74 one dimension up: exact xy arithmetic, z/w carried. */
+function splitVariationFn4(p: SplitParams): VariationFn4 {
+  const { xSize, ySize } = p;
+  return (x, y, z, w) => [
+    Math.cos(y * ySize * Math.PI) >= 0 ? x : -x,
+    Math.cos(x * xSize * Math.PI) >= 0 ? y : -y,
+    z,
+    w,
+  ];
+}
+
+/** flam3 var54 one dimension up: exact xy arithmetic, z/w carried. */
+function bent2VariationFn4(p: Bent2Params): VariationFn4 {
+  const { x: bx, y: by } = p;
+  return (x, y, z, w) => [x < 0 ? x * bx : x, y < 0 ? y * by : y, z, w];
+}
+
+/** flam3 var79 one dimension up through the planar radius; z/w carried. */
+function wedgeSphVariationFn4(p: WedgeSphParams): VariationFn4 {
+  const { angle, hole, count, swirl } = p;
+  const compFac = 1 - angle * count * (1 / Math.PI) * 0.5;
+  return (x, y, z, w) => {
+    const r = 1 / (Math.hypot(x, y) + FLAM3_EPS);
+    let a = Math.atan2(y, x) + swirl * r;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * compFac + c * angle;
+    const rr = r + hole;
+    return [rr * Math.cos(a), rr * Math.sin(a), z, w];
+  };
+}
+
 /**
  * The 4D variation registry: every {@link VariationType} mapped to its lifted
  * warp. Typed as a total `Record`, so a name in `VARIATION_TYPES` without an
@@ -916,6 +1005,16 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   ngon: ngonVariationFn4(CLASSIC_NGON_PARAMS),
   fan2: fan2VariationFn4(CLASSIC_FAN2_PARAMS),
   pie: pieVariationFn4(CLASSIC_PIE_PARAMS),
+
+  // flam3 batch 6; z and w carried.
+  rays: raysVariationFn4(1),
+  tangent: (x, y, z, w) => [Math.sin(x) / Math.cos(y), Math.tan(y), z, w],
+  blade: bladeVariationFn4(1),
+  conic: conicVariationFn4(CLASSIC_CONIC_PARAMS),
+  split: splitVariationFn4(CLASSIC_SPLIT_PARAMS),
+  twintrian: twintrianVariationFn4(1),
+  bent2: bent2VariationFn4(CLASSIC_BENT2_PARAMS),
+  wedge_sph: wedgeSphVariationFn4(CLASSIC_WEDGE_SPH_PARAMS),
 };
 
 /**
@@ -1038,6 +1137,15 @@ export function composeVariations4(
     if (v.type === "ngon") return ngonVariationFn4(resolveNgonParams(v));
     if (v.type === "fan2") return fan2VariationFn4(resolveFan2Params(v));
     if (v.type === "pie") return pieVariationFn4(resolvePieParams(v));
+    if (v.type === "rays") return raysVariationFn4(v.weight);
+    if (v.type === "blade") return bladeVariationFn4(v.weight);
+    if (v.type === "twintrian") return twintrianVariationFn4(v.weight);
+    if (v.type === "conic") return conicVariationFn4(resolveConicParams(v));
+    if (v.type === "split") return splitVariationFn4(resolveSplitParams(v));
+    if (v.type === "bent2") return bent2VariationFn4(resolveBent2Params(v));
+    if (v.type === "wedge_sph") {
+      return wedgeSphVariationFn4(resolveWedgeSphParams(v));
+    }
     return VARIATIONS4[v.type];
   });
   const weights: number[] = summed.map((v) => v.weight);

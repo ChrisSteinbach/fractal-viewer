@@ -348,6 +348,8 @@ const ESCAPE_LIMIT: f32 = 50.0;
 const PI: f32 = 3.14159265358979;
 const EPS: f32 = 1e-12;
 const FLAM3_EPS: f32 = 1e-10;
+// log10(2): twintrian's log10, which WGSL lacks, as log2(x)·log10(2).
+const LOG10_2: f32 = 0.301029995663981;
 // The flame's ghost-context slice floor — project4.ts's SLICE_GHOST_FLOOR
 // (the point-cloud view's floor, NOT the solid render's 0), interpolated in.
 const SLICE_FLOOR: f32 = ${SLICE_GHOST_FLOOR};
@@ -1398,6 +1400,70 @@ fn applyVariation(
       let a = rotation + 2.0 * PI * (sl + rand01(rng) * thickness) / slices;
       let r = rand01(rng);
       return vec4f(r * cos(a), r * sin(a), p.z, p.w);
+    }
+    case 56u: { // rays — flam3 var44; ONE draw, the lane weight sits inside
+      // the angle AND the radius, and the loop multiplies one more back.
+      let ang = laneWeight * rand01(rng) * PI;
+      let r = laneWeight / (dot(p.xy, p.xy) + FLAM3_EPS);
+      let tanr = tan(ang) * r;
+      return vec4f(tanr * cos(p.x), tanr * sin(p.y), p.z, p.w);
+    }
+    case 57u: { // tangent — flam3 var42.
+      return vec4f(sin(p.x) / cos(p.y), tan(p.y), p.z, p.w);
+    }
+    case 58u: { // blade — flam3 var45; ONE draw scaled by the lane weight;
+      // both outputs read x, flam3's quirk.
+      let r = rand01(rng) * laneWeight * length(p.xy);
+      let s = sin(r);
+      let c = cos(r);
+      return vec4f(p.x * (c + s), p.x * (c - s), p.z, p.w);
+    }
+    case 59u: { // conic — flam3 var52; pool (eccentricity, holes). ONE draw,
+      // taken even at the pole, which is planar zero.
+      let e = slotParam(slotIdx, po);
+      let holes = slotParam(slotIdx, po + 1u);
+      let u = rand01(rng);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let k = (u - holes) * e / (1.0 + e * p.x / r) / r;
+      return vec4f(k * p.x, k * p.y, p.z, p.w);
+    }
+    case 60u: { // split — flam3 var74; pool (xsize, ysize).
+      let xs = slotParam(slotIdx, po);
+      let ys = slotParam(slotIdx, po + 1u);
+      let ox = select(-p.x, p.x, cos(p.y * ys * PI) >= 0.0);
+      let oy = select(-p.y, p.y, cos(p.x * xs * PI) >= 0.0);
+      return vec4f(ox, oy, p.z, p.w);
+    }
+    case 61u: { // twintrian — flam3 var47; ONE draw scaled by the lane
+      // weight. log10(sin²r) + cos r, flam3's badvalue (the -inf of
+      // sin r = 0, or a NaN) replaced by -30 — spelled out on sin² > 0,
+      // since WGSL's log of 0 is not guaranteed -inf.
+      let r = rand01(rng) * laneWeight * length(p.xy);
+      let s = sin(r);
+      let s2 = s * s;
+      let diff = select(-30.0, log2(s2) * LOG10_2 + cos(r), s2 > 0.0);
+      return vec4f(p.x * diff, p.x * (diff - s * PI), p.z, p.w);
+    }
+    case 62u: { // bent2 — flam3 var54; pool (x, y), the negative-half factors.
+      let bx = slotParam(slotIdx, po);
+      let by = slotParam(slotIdx, po + 1u);
+      return vec4f(select(p.x, p.x * bx, p.x < 0.0), select(p.y, p.y * by, p.y < 0.0), p.z, p.w);
+    }
+    case 63u: { // wedge_sph — flam3 var79; pool (angle, hole, count, swirl).
+      // C's atan2(0, 0) = 0 spelled out; flam3's EPS keeps r finite.
+      let angle = slotParam(slotIdx, po);
+      let hole = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let swirl = slotParam(slotIdx, po + 3u);
+      let r = 1.0 / (length(p.xy) + FLAM3_EPS);
+      var a = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0) + swirl * r;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      let rr = r + hole;
+      return vec4f(rr * cos(a), rr * sin(a), p.z, p.w);
     }
     default: {
       return p;

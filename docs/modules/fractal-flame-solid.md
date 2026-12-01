@@ -161,6 +161,19 @@ they say more.
   `blobWaves` was odd: at 6, `sin(6(π/2 - a)) = sin(6a)` and the swapped
   kernel PASSED. Even wave counts cannot pin the swap; keep the fixture
   odd.
+  FLAM3 BATCH 6 (cases 56..63): rays, tangent, blade, conic, split,
+  twintrian, bent2, wedge_sph. Pool floats: conic (eccentricity, holes),
+  split (xsize, ysize), bent2 (x, y), wedge_sph (angle, hole, count, swirl)
+  — raw, the kernel derives comp_fac. rays, blade and twintrian read
+  `laneWeight` inside the formula (flam3's non-standard weight use) and
+  draw once, as conic does (even at its pole, planar zero). WGSL has no
+  log10: twintrian computes `log2(sin²)·LOG10_2` and spells flam3's
+  badvalue → −30 as `sin² > 0`, since WGSL's log of 0 is not guaranteed
+  −∞. wedge_sph spells out C's `atan2(0, 0) = 0`. Bench rows
+  `flam3-batch-6`/`-4d` (RX 7900 XTX, `--display=:0`, quiet-certified,
+  2026-12-01): density TV 0.0031/0.0026 against 0.02; the batch-4/5 and
+  variation-pool rows unchanged and passing. A kernel with split reading
+  its own axis and blade's lane weight dropped measured 0.54 and failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the

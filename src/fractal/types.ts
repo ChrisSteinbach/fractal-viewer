@@ -161,6 +161,22 @@ export const VARIATION_TYPES = [
   "ngon",
   "fan2",
   "pie",
+  // flam3 batch 6 — the long tail's first measured slice: unlock positions
+  // 32..37 of the census order (rays, tangent, blade, conic, split,
+  // twintrian) plus the two names the flame-differential corpus ignores
+  // most (bent2, wedge_sph); ids 56..63. All act in the xy-plane and carry
+  // z/w. `rays`, `blade`, `twintrian` and `conic` draw once; `rays`,
+  // `blade` and `twintrian` read their OWN blend weight inside the formula
+  // (flam3's "non-standard" use), so their composed entries are bound to
+  // it at compose time.
+  "rays",
+  "tangent",
+  "blade",
+  "conic",
+  "split",
+  "twintrian",
+  "bent2",
+  "wedge_sph",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -261,6 +277,15 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * `resolveBlobParams`, `resolveNgonParams`, `resolveFan2Params` and
  * `resolvePieParams` are the one definitions. `pre_blur` has no field: its
  * weight is its only parameter.
+ *
+ * FLAM3 BATCH 6 adds four families: `conicEccentricity`/`conicHoles` (0, 0
+ * — the zero map), `splitXSize`/`splitYSize` (0, 0 — the identity),
+ * `bent2X`/`bent2Y` (1, 1 — the identity) and `wedgeSphAngle`/
+ * `wedgeSphHole`/`wedgeSphCount`/`wedgeSphSwirl` (0, 0, 1, 0) — ABSENT
+ * MEANS flam3's own initializer, the value in parentheses.
+ * `resolveConicParams`, `resolveSplitParams`, `resolveBent2Params` and
+ * `resolveWedgeSphParams` are the one definitions. `rays`, `tangent`,
+ * `blade` and `twintrian` have no field.
  */
 export interface Variation {
   type: VariationType;
@@ -436,6 +461,35 @@ export interface Variation {
   pieRotation?: number;
   /** flam3's `pie_thickness`. Absent or non-finite ⇒ 0.5. `pie` only. */
   pieThickness?: number;
+  /** flam3's `conic_eccentricity`. Absent or non-finite ⇒ 0. `conic`
+   * only. */
+  conicEccentricity?: number;
+  /** flam3's `conic_holes`. Absent or non-finite ⇒ 0. `conic` only. */
+  conicHoles?: number;
+  /** flam3's `split_xsize` (the x band frequency, read off x, that flips
+   * y). Absent or non-finite ⇒ 0. `split` only. */
+  splitXSize?: number;
+  /** flam3's `split_ysize` (the y band frequency, read off y, that flips
+   * x). Absent or non-finite ⇒ 0. `split` only. */
+  splitYSize?: number;
+  /** flam3's `bent2_x` (the factor on negative x). Absent or non-finite
+   * ⇒ 1. `bent2` only. */
+  bent2X?: number;
+  /** flam3's `bent2_y` (the factor on negative y). Absent or non-finite
+   * ⇒ 1. `bent2` only. */
+  bent2Y?: number;
+  /** flam3's `wedge_sph_angle`, radians. Absent or non-finite ⇒ 0.
+   * `wedge_sph` only. */
+  wedgeSphAngle?: number;
+  /** flam3's `wedge_sph_hole`. Absent or non-finite ⇒ 0. `wedge_sph`
+   * only. */
+  wedgeSphHole?: number;
+  /** flam3's `wedge_sph_count` (read as a real, never rounded). Absent or
+   * non-finite ⇒ 1. `wedge_sph` only. */
+  wedgeSphCount?: number;
+  /** flam3's `wedge_sph_swirl`. Absent or non-finite ⇒ 0. `wedge_sph`
+   * only. */
+  wedgeSphSwirl?: number;
 }
 
 /**

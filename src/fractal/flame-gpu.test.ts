@@ -880,6 +880,10 @@ describe("variationLaneParams", () => {
       ngon: 4,
       fan2: 2,
       pie: 3,
+      conic: 2,
+      split: 2,
+      bent2: 2,
+      wedge_sph: 4,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -890,6 +894,23 @@ describe("variationLaneParams", () => {
 });
 
 describe("packGpuSystem fold radii kernel reads", () => {
+  it("packs batch 6's absent parameters as flam3's initializer, never zeros", () => {
+    expect(variationLaneParams({ type: "bent2", weight: 1 })).toEqual([1, 1]);
+    expect(variationLaneParams({ type: "wedge_sph", weight: 1 })).toEqual([
+      0, 0, 1, 0,
+    ]);
+    expect(
+      variationLaneParams({
+        type: "wedge_sph",
+        weight: 1,
+        wedgeSphAngle: 0.7,
+        wedgeSphHole: 0.1,
+        wedgeSphCount: 3,
+        wedgeSphSwirl: 0.2,
+      }),
+    ).toEqual([0.7, 0.1, 3, 0.2]);
+  });
+
   it("reads every lane and its parameters off the sparse block rather than the classic literals", () => {
     expect(FLAME_GPU_KERNEL_WGSL).toContain("laneWeights: array<vec4f, 4>");
     expect(FLAME_GPU_KERNEL_WGSL).toContain("laneTypes: array<vec4u, 4>");
@@ -2945,6 +2966,14 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       ngon: 53,
       fan2: 54,
       pie: 55,
+      rays: 56,
+      tangent: 57,
+      blade: 58,
+      conic: 59,
+      split: 60,
+      twintrian: 61,
+      bent2: 62,
+      wedge_sph: 63,
     });
   });
 

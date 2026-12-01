@@ -5200,6 +5200,38 @@ describe("Ui variation editor", () => {
     expect(editorSlider("N-gon circle").value).toBe("1");
   });
 
+  it("offers wedge_sph's four rows at flam3's initializer defaults", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      {
+        ...plain,
+        variations: [{ type: "wedge_sph", weight: 1, wedgeSphAngle: 0.7 }],
+      },
+      0,
+      1,
+    );
+
+    expect(editorSlider("Wedge sph angle").value).toBe("0.7");
+    expect(editorSlider("Wedge sph hole").value).toBe("0");
+    const count = editorSlider("Wedge sph count");
+    expect([count.min, count.max, count.value]).toEqual(["-8", "8", "1"]);
+    expect(editorSlider("Wedge sph swirl").value).toBe("0");
+  });
+
+  it("offers bent2's rows at flam3's unit defaults", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      { ...plain, variations: [{ type: "bent2", weight: 1 }] },
+      0,
+      1,
+    );
+
+    expect(editorSlider("Bent 2 x").value).toBe("1");
+    expect(editorSlider("Bent 2 y").value).toBe("1");
+  });
+
   it("offers waves2's four rows at flam3's zero defaults", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

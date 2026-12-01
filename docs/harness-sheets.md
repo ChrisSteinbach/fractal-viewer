@@ -977,6 +977,20 @@ skipped for want of the provisioned flam3): 19/200 clean (9.5%), up from
 parameter remains in any ignored-attribute list. pie, fan2 and blob leave
 the top of the table, which is now bent2 24 and wedge_sph 22.
 
+FLAM3 BATCH 6 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg
+B run): 25/200 clean (12.5%), up from 19/200 — the largest move on this
+corpus so far; importer/scan cross-check 0/936 mismatches; no batch-6 name
+or parameter remains in any ignored-attribute list. bent2 (24 genomes),
+wedge_sph and tangent (22), blade (21) and conic (20) now show in the
+implemented-presence line; the top of the ignored table is now
+wedge_julia 22, log/polar2/sech 21, loonie/cell 20. Three of the 12 leg-B
+pairs are newly clean through batch 6 (seq_1572814069 wedge_sph,
+seq_1573010342 blade, seq_1572746564 bent2) and the contact sheet draws
+flam3's object in each; their MADs (35.1, 59.8, 43.2) are the disclosed
+framing residual, not a different shape. Cohort medians: lit coverage
+ours 46.4% vs flam3's 43.3%, MAD 32.5 — a different cohort from the
+scatter baseline below, so not comparable to it.
+
 LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
 the baseline): `adaptiveDownsampleFlame` now spreads each source with
 flam3's kernel at its own count's width instead of gathering per output
@@ -1107,6 +1121,15 @@ and 5 both in. Slot demand as printed is unchanged (lanes max 7; pool p99.99
 no longer spends, so the true lane demand is at most what it prints. Next
 on the curve: rays 89.9, tangent 90.7, blade 91.3, conic 91.8, then a long
 tail under 0.3 points each.
+
+FLAM3 BATCH 6 (2026-12-01, same corpus): 59/99 implemented, 31,899 genomes
+(92.4%) clean. The batch is the curve's next six (rays, tangent, blade,
+conic, split, twintrian: 92.3) plus bent2 and wedge_sph, the two names the
+flame-differential corpus ignored most. Slot demand unchanged (lanes max 7;
+pool p99.99 14 / max 20; the p99.99 morph pair 10 lanes / 28 floats still
+fits). Next on the curve: square 92.5, scry 92.6, sec 92.7, csch 92.7 —
+each of the remaining forty under 0.3 points until edisc (+0.9), and
+wedge_julia (+0.5), which the differential corpus now ignores most.
 
 ### flame-estimate-progress
 

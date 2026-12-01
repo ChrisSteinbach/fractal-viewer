@@ -62,6 +62,10 @@ import {
   CLASSIC_NGON_PARAMS,
   CLASSIC_FAN2_PARAMS,
   CLASSIC_PIE_PARAMS,
+  CLASSIC_BENT2_PARAMS,
+  CLASSIC_CONIC_PARAMS,
+  CLASSIC_SPLIT_PARAMS,
+  CLASSIC_WEDGE_SPH_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1141,7 +1145,17 @@ type VariationParamKey =
   | "fan2Y"
   | "pieSlices"
   | "pieRotation"
-  | "pieThickness";
+  | "pieThickness"
+  | "conicEccentricity"
+  | "conicHoles"
+  | "splitXSize"
+  | "splitYSize"
+  | "bent2X"
+  | "bent2Y"
+  | "wedgeSphAngle"
+  | "wedgeSphHole"
+  | "wedgeSphCount"
+  | "wedgeSphSwirl";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1161,7 +1175,11 @@ type EditorParametricVariationType =
   | "blob"
   | "ngon"
   | "fan2"
-  | "pie";
+  | "pie"
+  | "conic"
+  | "split"
+  | "bent2"
+  | "wedge_sph";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1242,6 +1260,24 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["pieRotation", "Rotation"],
     ["pieThickness", "Thickness"],
   ],
+  conic: [
+    ["conicEccentricity", "Eccentricity"],
+    ["conicHoles", "Holes"],
+  ],
+  split: [
+    ["splitXSize", "X size"],
+    ["splitYSize", "Y size"],
+  ],
+  bent2: [
+    ["bent2X", "X"],
+    ["bent2Y", "Y"],
+  ],
+  wedge_sph: [
+    ["wedgeSphAngle", "Angle"],
+    ["wedgeSphHole", "Hole"],
+    ["wedgeSphCount", "Count"],
+    ["wedgeSphSwirl", "Swirl"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1275,7 +1311,11 @@ function isEditorParametricVariationType(
  * likewise: flower petals `[0, 12]`/holes `[-1, 4]`, blob low/high `[-1, 2]`
  * and waves `[0, 16]`, ngon sides `[-4, 16]`/power `[-2, 4]`/corners
  * `[-6, 9]`/circle `[-1, 5]`, fan2 x `[-2, 2]`/y `[-10, 10]`, pie slices
- * `[-6, 12]`/rotation `[-7, 7]`/thickness `[0, 1]`. `step` is the Arrow
+ * `[-6, 12]`/rotation `[-7, 7]`/thickness `[0, 1]`. Batch 6 likewise:
+ * conic eccentricity `[0, 2]` (the corpus spans `[0, 1]`; past 1 the pole
+ * line opens)/holes `[-1, 4]`, split sizes `[-3, 3]`, bent2 factors
+ * `[-2, 2]`, wedge_sph angle `[-4, 4]`/hole `[-1, 1]`/count `[-8, 8]`/swirl
+ * `[-2, 2]`. `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1329,6 +1369,16 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   pieSlices: { min: -6, max: 12, step: 0.005 },
   pieRotation: { min: -7, max: 7, step: 0.005 },
   pieThickness: { min: 0, max: 1, step: 0.005 },
+  conicEccentricity: { min: 0, max: 2, step: 0.005 },
+  conicHoles: { min: -1, max: 4, step: 0.005 },
+  splitXSize: { min: -3, max: 3, step: 0.005 },
+  splitYSize: { min: -3, max: 3, step: 0.005 },
+  bent2X: { min: -2, max: 2, step: 0.005 },
+  bent2Y: { min: -2, max: 2, step: 0.005 },
+  wedgeSphAngle: { min: -4, max: 4, step: 0.005 },
+  wedgeSphHole: { min: -1, max: 1, step: 0.005 },
+  wedgeSphCount: { min: -8, max: 8, step: 0.005 },
+  wedgeSphSwirl: { min: -2, max: 2, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1377,6 +1427,16 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   pieSlices: CLASSIC_PIE_PARAMS.slices,
   pieRotation: CLASSIC_PIE_PARAMS.rotation,
   pieThickness: CLASSIC_PIE_PARAMS.thickness,
+  conicEccentricity: CLASSIC_CONIC_PARAMS.eccentricity,
+  conicHoles: CLASSIC_CONIC_PARAMS.holes,
+  splitXSize: CLASSIC_SPLIT_PARAMS.xSize,
+  splitYSize: CLASSIC_SPLIT_PARAMS.ySize,
+  bent2X: CLASSIC_BENT2_PARAMS.x,
+  bent2Y: CLASSIC_BENT2_PARAMS.y,
+  wedgeSphAngle: CLASSIC_WEDGE_SPH_PARAMS.angle,
+  wedgeSphHole: CLASSIC_WEDGE_SPH_PARAMS.hole,
+  wedgeSphCount: CLASSIC_WEDGE_SPH_PARAMS.count,
+  wedgeSphSwirl: CLASSIC_WEDGE_SPH_PARAMS.swirl,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -2132,6 +2192,8 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   fan2: "Fan 2",
   pre_blur: "Pre blur",
   ngon: "N-gon",
+  bent2: "Bent 2",
+  wedge_sph: "Wedge sph",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -2210,7 +2272,17 @@ function variationsEqual(
         v.fan2Y === b[i].fan2Y &&
         v.pieSlices === b[i].pieSlices &&
         v.pieRotation === b[i].pieRotation &&
-        v.pieThickness === b[i].pieThickness,
+        v.pieThickness === b[i].pieThickness &&
+        v.conicEccentricity === b[i].conicEccentricity &&
+        v.conicHoles === b[i].conicHoles &&
+        v.splitXSize === b[i].splitXSize &&
+        v.splitYSize === b[i].splitYSize &&
+        v.bent2X === b[i].bent2X &&
+        v.bent2Y === b[i].bent2Y &&
+        v.wedgeSphAngle === b[i].wedgeSphAngle &&
+        v.wedgeSphHole === b[i].wedgeSphHole &&
+        v.wedgeSphCount === b[i].wedgeSphCount &&
+        v.wedgeSphSwirl === b[i].wedgeSphSwirl,
     )
   );
 }

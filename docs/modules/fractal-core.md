@@ -153,7 +153,7 @@ they say more.
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 56 append-only types: 51 flam3 names with its formulas,
+- `variations.ts` — 64 append-only types: 59 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -228,8 +228,24 @@ sin)`, three draws, input unread. PRE_BLUR IS A STAGE, NOT A SUMMED
   affine output by `g·(cos,sin)(2πU₅)`, `g=w(U₁+…+U₄-2)`, BEFORE every
   summed term reads it, wherever pre_blur is listed. A pre_blur-only list
   maps to the origin (flam3's empty sum). The random generator and the
-  mutation wildcard skip it. All
-  Surface/escape/bulb/quaternion analyzers name these thirty-nine flam3-batch
+  mutation wildcard skip it. Batch 6 (ids 56..63), flam3 3.1.1 verbatim,
+  `r=hypot(x,y)`: rays `a=U·w·π`, `w·tan a·w/(r²+1e-10)·(cos x, sin y)`;
+  tangent `(sin x/cos y, tan y)`; blade `ρ=U·w·r`, `w·x·(cos ρ+sin ρ,
+cos ρ-sin ρ)`; twintrian `ρ=U·w·r`, `d=log10(sin²ρ)+cos ρ` (flam3's
+  badvalue — NaN or past ±1e10, so the -∞ at sin ρ = 0 — replaced by -30),
+  `w·x·(d, d-π·sin ρ)` — rays, blade and twintrian bound to their own
+  weight `w` and returned with one `w` removed, each one draw; conic `k=
+(U-holes)·e/(1+e·x/r)/r`, `k·(x,y)`, one draw taken even at the pole,
+  planar zero at `r=0`, default (0, 0) the zero map (so the random
+  generator and the mutation wildcard skip it, PDJ's reason); split flips
+  y where `cos(x·xsize·π)<0` and x where `cos(y·ysize·π)<0`, default the
+  identity; bent2 scales negative x by `bx` and negative y by `by`,
+  default (1, 1) the identity; wedge_sph `ρ=1/(r+1e-10)`, `a=atan2(y,x)+
+swirl·ρ`, `c=⌊(count·a+π)/(2π)⌋`, `a·(1-angle·count/(2π))+c·angle`,
+  output `(ρ+hole)·(cos a, sin a)`, defaults 0/0/1/0, finite at the origin
+  through flam3's EPS. `resolveConicParams`, `resolveSplitParams`,
+  `resolveBent2Params`, `resolveWedgeSphParams` are the one definitions.
+  All Surface/escape/bulb/quaternion analyzers name these forty-seven flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
@@ -237,7 +253,7 @@ sin)`, three draws, input unread. PRE_BLUR IS A STAGE, NOT A SUMMED
   remains the trig-free White/Nylander form; triplex powers are not repeated
   squaring. `composeVariations(list, coupling)` binds rings, waves, fan and popcorn once,
   from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
-- `variations4.ts` — same 56 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 64 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

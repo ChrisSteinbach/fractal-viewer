@@ -1635,6 +1635,27 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (pieRotation !== undefined) decoded.pieRotation = pieRotation;
     const pieThickness = decodeVariationParam(v.pieThickness);
     if (pieThickness !== undefined) decoded.pieThickness = pieThickness;
+    const conicEccentricity = decodeVariationParam(v.conicEccentricity);
+    if (conicEccentricity !== undefined)
+      decoded.conicEccentricity = conicEccentricity;
+    const conicHoles = decodeVariationParam(v.conicHoles);
+    if (conicHoles !== undefined) decoded.conicHoles = conicHoles;
+    const splitXSize = decodeVariationParam(v.splitXSize);
+    if (splitXSize !== undefined) decoded.splitXSize = splitXSize;
+    const splitYSize = decodeVariationParam(v.splitYSize);
+    if (splitYSize !== undefined) decoded.splitYSize = splitYSize;
+    const bent2X = decodeVariationParam(v.bent2X);
+    if (bent2X !== undefined) decoded.bent2X = bent2X;
+    const bent2Y = decodeVariationParam(v.bent2Y);
+    if (bent2Y !== undefined) decoded.bent2Y = bent2Y;
+    const wedgeSphAngle = decodeVariationParam(v.wedgeSphAngle);
+    if (wedgeSphAngle !== undefined) decoded.wedgeSphAngle = wedgeSphAngle;
+    const wedgeSphHole = decodeVariationParam(v.wedgeSphHole);
+    if (wedgeSphHole !== undefined) decoded.wedgeSphHole = wedgeSphHole;
+    const wedgeSphCount = decodeVariationParam(v.wedgeSphCount);
+    if (wedgeSphCount !== undefined) decoded.wedgeSphCount = wedgeSphCount;
+    const wedgeSphSwirl = decodeVariationParam(v.wedgeSphSwirl);
+    if (wedgeSphSwirl !== undefined) decoded.wedgeSphSwirl = wedgeSphSwirl;
     variations.push(decoded);
   }
   return variations;
@@ -2978,6 +2999,16 @@ interface EncodedVariation {
   pieSlices?: number;
   pieRotation?: number;
   pieThickness?: number;
+  conicEccentricity?: number;
+  conicHoles?: number;
+  splitXSize?: number;
+  splitYSize?: number;
+  bent2X?: number;
+  bent2Y?: number;
+  wedgeSphAngle?: number;
+  wedgeSphHole?: number;
+  wedgeSphCount?: number;
+  wedgeSphSwirl?: number;
 }
 
 /**
@@ -3619,6 +3650,42 @@ function encodeTransform(
           geometryNumber,
         );
         if (pieThickness !== undefined) ev.pieThickness = pieThickness;
+        const conicEccentricity = encodeVariationParam(
+          v.conicEccentricity,
+          geometryNumber,
+        );
+        if (conicEccentricity !== undefined)
+          ev.conicEccentricity = conicEccentricity;
+        const conicHoles = encodeVariationParam(v.conicHoles, geometryNumber);
+        if (conicHoles !== undefined) ev.conicHoles = conicHoles;
+        const splitXSize = encodeVariationParam(v.splitXSize, geometryNumber);
+        if (splitXSize !== undefined) ev.splitXSize = splitXSize;
+        const splitYSize = encodeVariationParam(v.splitYSize, geometryNumber);
+        if (splitYSize !== undefined) ev.splitYSize = splitYSize;
+        const bent2X = encodeVariationParam(v.bent2X, geometryNumber);
+        if (bent2X !== undefined) ev.bent2X = bent2X;
+        const bent2Y = encodeVariationParam(v.bent2Y, geometryNumber);
+        if (bent2Y !== undefined) ev.bent2Y = bent2Y;
+        const wedgeSphAngle = encodeVariationParam(
+          v.wedgeSphAngle,
+          geometryNumber,
+        );
+        if (wedgeSphAngle !== undefined) ev.wedgeSphAngle = wedgeSphAngle;
+        const wedgeSphHole = encodeVariationParam(
+          v.wedgeSphHole,
+          geometryNumber,
+        );
+        if (wedgeSphHole !== undefined) ev.wedgeSphHole = wedgeSphHole;
+        const wedgeSphCount = encodeVariationParam(
+          v.wedgeSphCount,
+          geometryNumber,
+        );
+        if (wedgeSphCount !== undefined) ev.wedgeSphCount = wedgeSphCount;
+        const wedgeSphSwirl = encodeVariationParam(
+          v.wedgeSphSwirl,
+          geometryNumber,
+        );
+        if (wedgeSphSwirl !== undefined) ev.wedgeSphSwirl = wedgeSphSwirl;
         return ev;
       });
     if (active.length > 0) e.variations = active;

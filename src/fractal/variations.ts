@@ -18,8 +18,9 @@ import { clamp } from "./vec";
  * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
  * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
  * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
- * `secant2`/`arch` and batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
- * `pie`) act in the
+ * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
+ * `pie` and batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
+ * `bent2`/`wedge_sph`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -39,7 +40,7 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
 const EPS = 1e-12;
 
 /** flam3's own `EPS` constant. Kept separate because legacy `rings`,
- * `waves`, `hyperbolic`, `rings2`, `fan`, `cross`, `ngon` and `fan2` put it directly into the authored
+ * `waves`, `hyperbolic`, `rings2`, `fan`, `cross`, `ngon`, `fan2`, `rays` and `wedge_sph` put it directly into the authored
  * formula, rather than using this module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
@@ -868,6 +869,82 @@ export function resolvePieParams(v: Variation): PieParams {
   };
 }
 
+/* ---- flam3 batch 6 ------------------------------------------------ */
+
+/** conic's resolved eccentricity and holes. */
+export interface ConicParams {
+  eccentricity: number;
+  holes: number;
+}
+/** flam3 leaves both conic parameters 0 — the zero map. */
+export const CLASSIC_CONIC_PARAMS: Readonly<ConicParams> = {
+  eccentricity: 0,
+  holes: 0,
+};
+/** Resolve conic's parameters (absent or non-finite ⇒ 0). */
+export function resolveConicParams(v: Variation): ConicParams {
+  return {
+    eccentricity: finiteOr(v.conicEccentricity, 0),
+    holes: finiteOr(v.conicHoles, 0),
+  };
+}
+
+/** split's resolved band sizes. */
+export interface SplitParams {
+  xSize: number;
+  ySize: number;
+}
+/** flam3 initializes both split sizes to 0 — the identity. */
+export const CLASSIC_SPLIT_PARAMS: Readonly<SplitParams> = {
+  xSize: 0,
+  ySize: 0,
+};
+/** Resolve split's parameters (absent or non-finite ⇒ 0). */
+export function resolveSplitParams(v: Variation): SplitParams {
+  return {
+    xSize: finiteOr(v.splitXSize, 0),
+    ySize: finiteOr(v.splitYSize, 0),
+  };
+}
+
+/** bent2's resolved negative-half factors. */
+export interface Bent2Params {
+  x: number;
+  y: number;
+}
+/** flam3 initializes both bent2 factors to 1 — the identity. */
+export const CLASSIC_BENT2_PARAMS: Readonly<Bent2Params> = { x: 1, y: 1 };
+/** Resolve bent2's parameters (absent or non-finite ⇒ 1). */
+export function resolveBent2Params(v: Variation): Bent2Params {
+  return { x: finiteOr(v.bent2X, 1), y: finiteOr(v.bent2Y, 1) };
+}
+
+/** wedge_sph's resolved angle, hole, count and swirl. */
+export interface WedgeSphParams {
+  angle: number;
+  hole: number;
+  count: number;
+  swirl: number;
+}
+/** flam3's wedge_sph initializer. */
+export const CLASSIC_WEDGE_SPH_PARAMS: Readonly<WedgeSphParams> = {
+  angle: 0,
+  hole: 0,
+  count: 1,
+  swirl: 0,
+};
+/** Resolve wedge_sph's parameters (absent or non-finite ⇒ flam3's
+ * default). count stays a real, as flam3 reads it. */
+export function resolveWedgeSphParams(v: Variation): WedgeSphParams {
+  const d = CLASSIC_WEDGE_SPH_PARAMS;
+  return {
+    angle: finiteOr(v.wedgeSphAngle, d.angle),
+    hole: finiteOr(v.wedgeSphHole, d.hole),
+    count: finiteOr(v.wedgeSphCount, d.count),
+    swirl: finiteOr(v.wedgeSphSwirl, d.swirl),
+  };
+}
+
 /** The summed pre_blur weight of a variation list — flam3's `has_preblur`.
  * pre_blur is not a summed term: flam3 jitters the affine output by
  * `rndG·(cos, sin)(2πU₅)`, `rndG = weight·(U₁+U₂+U₃+U₄-2)`, BEFORE every
@@ -884,7 +961,7 @@ export function preBlurWeight(
 }
 
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batches 1 to 5. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1 to 6. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -924,7 +1001,15 @@ export type ExactFlam3VariationType =
   | "pre_blur"
   | "ngon"
   | "fan2"
-  | "pie";
+  | "pie"
+  | "rays"
+  | "tangent"
+  | "blade"
+  | "conic"
+  | "split"
+  | "twintrian"
+  | "bent2"
+  | "wedge_sph";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -966,7 +1051,15 @@ export function isExactFlam3VariationType(
     type === "pre_blur" ||
     type === "ngon" ||
     type === "fan2" ||
-    type === "pie"
+    type === "pie" ||
+    type === "rays" ||
+    type === "tangent" ||
+    type === "blade" ||
+    type === "conic" ||
+    type === "split" ||
+    type === "twintrian" ||
+    type === "bent2" ||
+    type === "wedge_sph"
   );
 }
 
@@ -1297,6 +1390,97 @@ export function pieVariationFn(p: PieParams): VariationFn {
     const a = rotation + (2 * Math.PI * (sl + rng() * thickness)) / slices;
     const r = rng();
     return [r * Math.cos(a), r * Math.sin(a), z];
+  };
+}
+
+/** flam3 var44 (`rays`) bound to its OWN blend weight `w`: ONE draw, `a =
+ * U·w·π`, flam3 adds `w·tan a·w/(x²+y²+EPS)·(cos x, sin y)` — the weight
+ * twice, once inside the angle. Returned with one `w` removed, which the
+ * blend multiplies back. No pole: flam3's EPS sits in the divisor. */
+export function raysVariationFn(weight: number): VariationFn {
+  return (x, y, z, rng) => {
+    const ang = weight * rng() * Math.PI;
+    const r = weight / (x * x + y * y + FLAM3_EPS);
+    const tanr = Math.tan(ang) * r;
+    return [tanr * Math.cos(x), tanr * Math.sin(y), z];
+  };
+}
+
+/** flam3 var45 (`blade`) bound to its OWN blend weight `w`: ONE draw, `r =
+ * U·w·hypot(x, y)`, flam3 adds `w·x·(cos r + sin r, cos r - sin r)` — both
+ * outputs read x, flam3's quirk, kept. Returned without the weight. */
+export function bladeVariationFn(weight: number): VariationFn {
+  return (x, y, z, rng) => {
+    const r = rng() * weight * Math.hypot(x, y);
+    const s = Math.sin(r);
+    const c = Math.cos(r);
+    return [x * (c + s), x * (c - s), z];
+  };
+}
+
+/** flam3 var47 (`twintrian`) bound to its OWN blend weight `w`: ONE draw,
+ * `r = U·w·hypot(x, y)`, `diff = log10(sin²r) + cos r` — flam3's
+ * `badvalue` (NaN or beyond ±1e10, so the -∞ of sin r = 0) replaced by -30
+ * — then `w·x·(diff, diff - π·sin r)`. Both outputs read x, as in flam3.
+ * Returned without the weight. */
+export function twintrianVariationFn(weight: number): VariationFn {
+  return (x, y, z, rng) => {
+    const r = rng() * weight * Math.hypot(x, y);
+    const s = Math.sin(r);
+    let diff = Math.log10(s * s) + Math.cos(r);
+    if (!(diff >= -1e10 && diff <= 1e10)) diff = -30;
+    return [x * diff, x * (diff - s * Math.PI), z];
+  };
+}
+
+/** flam3 var52 (`conic`) at resolved parameters: ONE draw, `ct = x/r`,
+ * `k = (U - holes)·e/(1 + e·ct)/r`, output `k·(x, y)`. The draw is taken
+ * even at the pole; `r = 0` (flam3 NaN, a direction-dependent limit)
+ * returns planar zero. An exact zero `1 + e·ct` overflows and reseeds. */
+export function conicVariationFn(p: ConicParams): VariationFn {
+  const { eccentricity: e, holes } = p;
+  return (x, y, z, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const k = ((u - holes) * e) / (1 + (e * x) / r) / r;
+    return [k * x, k * y, z];
+  };
+}
+
+/** flam3 var74 (`split`) at resolved sizes: y keeps its sign where
+ * `cos(x·xSize·π) ≥ 0` and flips otherwise; x likewise off `cos(y·ySize·π)`.
+ * The default (0, 0) is the identity. */
+export function splitVariationFn(p: SplitParams): VariationFn {
+  const { xSize, ySize } = p;
+  return (x, y, z) => [
+    Math.cos(y * ySize * Math.PI) >= 0 ? x : -x,
+    Math.cos(x * xSize * Math.PI) >= 0 ? y : -y,
+    z,
+  ];
+}
+
+/** flam3 var54 (`bent2`): negative x scaled by `x`, negative y by `y`. The
+ * default (1, 1) is the identity. */
+export function bent2VariationFn(p: Bent2Params): VariationFn {
+  const { x: bx, y: by } = p;
+  return (x, y, z) => [x < 0 ? x * bx : x, y < 0 ? y * by : y, z];
+}
+
+/** flam3 var79 (`wedge_sph`): `ρ = 1/(r + EPS)`, `a = atan2(y, x) +
+ * swirl·ρ`, wedge `c = ⌊(count·a + π)/(2π)⌋`, `a ← a·(1 - angle·count/
+ * (2π)) + c·angle`, output `(ρ + hole)·(cos a, sin a)`. flam3's EPS keeps
+ * the origin finite (ρ = 1e10). */
+export function wedgeSphVariationFn(p: WedgeSphParams): VariationFn {
+  const { angle, hole, count, swirl } = p;
+  const compFac = 1 - angle * count * (1 / Math.PI) * 0.5;
+  return (x, y, z) => {
+    const r = 1 / (Math.hypot(x, y) + FLAM3_EPS);
+    let a = Math.atan2(y, x) + swirl * r;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * compFac + c * angle;
+    const rr = r + hole;
+    return [rr * Math.cos(a), rr * Math.sin(a), z];
   };
 }
 
@@ -1830,6 +2014,18 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   ngon: ngonVariationFn(CLASSIC_NGON_PARAMS),
   fan2: fan2VariationFn(CLASSIC_FAN2_PARAMS),
   pie: pieVariationFn(CLASSIC_PIE_PARAMS),
+
+  // flam3 batch 6. rays, blade and twintrian at unit weight — a composed
+  // blend always binds its own (raysVariationFn and its siblings).
+  rays: raysVariationFn(1),
+  // flam3 var42: (sin x / cos y, tan y).
+  tangent: (x, y, z) => [Math.sin(x) / Math.cos(y), Math.tan(y), z],
+  blade: bladeVariationFn(1),
+  conic: conicVariationFn(CLASSIC_CONIC_PARAMS),
+  split: splitVariationFn(CLASSIC_SPLIT_PARAMS),
+  twintrian: twintrianVariationFn(1),
+  bent2: bent2VariationFn(CLASSIC_BENT2_PARAMS),
+  wedge_sph: wedgeSphVariationFn(CLASSIC_WEDGE_SPH_PARAMS),
 };
 
 /**
@@ -1961,6 +2157,15 @@ export function composeVariations(
     if (v.type === "ngon") return ngonVariationFn(resolveNgonParams(v));
     if (v.type === "fan2") return fan2VariationFn(resolveFan2Params(v));
     if (v.type === "pie") return pieVariationFn(resolvePieParams(v));
+    if (v.type === "rays") return raysVariationFn(v.weight);
+    if (v.type === "blade") return bladeVariationFn(v.weight);
+    if (v.type === "twintrian") return twintrianVariationFn(v.weight);
+    if (v.type === "conic") return conicVariationFn(resolveConicParams(v));
+    if (v.type === "split") return splitVariationFn(resolveSplitParams(v));
+    if (v.type === "bent2") return bent2VariationFn(resolveBent2Params(v));
+    if (v.type === "wedge_sph") {
+      return wedgeSphVariationFn(resolveWedgeSphParams(v));
+    }
     return VARIATIONS[v.type];
   });
   const weights: number[] = summed.map((v) => v.weight);

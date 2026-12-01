@@ -159,6 +159,16 @@ const VARIATION_FIELDS = {
   pieSlices: true,
   pieRotation: true,
   pieThickness: true,
+  conicEccentricity: true,
+  conicHoles: true,
+  splitXSize: true,
+  splitYSize: true,
+  bent2X: true,
+  bent2Y: true,
+  wedgeSphAngle: true,
+  wedgeSphHole: true,
+  wedgeSphCount: true,
+  wedgeSphSwirl: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -664,6 +674,16 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "pieSlices", path);
   finiteOptional(entry, "pieRotation", path);
   finiteOptional(entry, "pieThickness", path);
+  finiteOptional(entry, "conicEccentricity", path);
+  finiteOptional(entry, "conicHoles", path);
+  finiteOptional(entry, "splitXSize", path);
+  finiteOptional(entry, "splitYSize", path);
+  finiteOptional(entry, "bent2X", path);
+  finiteOptional(entry, "bent2Y", path);
+  finiteOptional(entry, "wedgeSphAngle", path);
+  finiteOptional(entry, "wedgeSphHole", path);
+  finiteOptional(entry, "wedgeSphCount", path);
+  finiteOptional(entry, "wedgeSphSwirl", path);
   return type;
 }
 
