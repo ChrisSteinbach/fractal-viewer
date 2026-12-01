@@ -33,6 +33,7 @@ import {
   findSlotCapacityOverflow,
   slotLaneDemand,
   variationLaneParams,
+  writeSlotLanes,
 } from "./flame-gpu";
 import type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu";
 import { FLAME_GPU_KERNEL_4D_WGSL, packGpuSystem4 } from "./flame-gpu-4d";
@@ -185,7 +186,7 @@ const LEGACY_FOLD_RADII = 72; // byte 288, array<vec4f, 3>
 const LEGACY_VAR_PARAMS = 280; // byte 1120, array<vec4f, 3>
 const LEGACY_VAR_TYPES_EXTRA_END = 308; // byte 1232, end of varTypesExtra
 // The sparse lane block, appended at byte 1232.
-const VAR_COUNT = 308; // byte 1232, laneCount (+3 pad)
+const VAR_COUNT = 308; // byte 1232, laneCount (+ preBlurWeight, +2 pad)
 const VAR_WEIGHTS = 312; // byte 1248, array<vec4f, 4>
 const VAR_TYPES = 328; // byte 1312, array<vec4u, 4> — type | paramOffset << 16
 const PARAM_POOL = 344; // byte 1376, array<vec4f, 8>
@@ -807,6 +808,53 @@ describe("packGpuSystem parametric variation params", () => {
   });
 });
 
+describe("pre_blur's slot stage", () => {
+  it("lifts pre_blur out of the lanes into the lane block's first pad word", () => {
+    const buf = new ArrayBuffer(
+      4 * (4 + 2 * MAX_SLOT_LANES + MAX_SLOT_PARAM_FLOATS),
+    );
+    const f32 = new Float32Array(buf);
+    const u32 = new Uint32Array(buf);
+    writeSlotLanes(f32, u32, 0, [
+      { type: "linear", weight: 0.75 },
+      { type: "pre_blur", weight: 0.5 },
+      { type: "pre_blur", weight: 0.25 },
+    ]);
+    expect(u32[0]).toBe(1); // laneCount: linear only
+    expect(f32[1]).toBe(0.75); // preBlurWeight, repeated entries added
+    expect(f32[4]).toBe(0.75); // the linear lane's weight
+    expect(u32[4 + MAX_SLOT_LANES]).toBe(KERNEL_VARIATION_INDEX.linear);
+  });
+
+  it("leaves the pad word zero when no pre_blur is present, byte for byte", () => {
+    const buf = new ArrayBuffer(
+      4 * (4 + 2 * MAX_SLOT_LANES + MAX_SLOT_PARAM_FLOATS),
+    );
+    const f32 = new Float32Array(buf);
+    writeSlotLanes(f32, new Uint32Array(buf), 0, [
+      { type: "swirl", weight: 1 },
+    ]);
+    expect(f32[1]).toBe(0);
+  });
+
+  it("charges pre_blur no lane and no pool float", () => {
+    expect(
+      slotLaneDemand([
+        { type: "pre_blur", weight: 2 },
+        { type: "ngon", weight: 1 },
+      ]),
+    ).toEqual({ lanes: 1, paramFloats: 4 });
+  });
+
+  it("names preBlurWeight where both kernels' lane blocks had their first pad", () => {
+    for (const wgsl of [FLAME_GPU_KERNEL_WGSL, FLAME_GPU_KERNEL_4D_WGSL]) {
+      expect(wgsl).toMatch(
+        /laneCount: u32,\n(\s*\/\/.*\n)*\s*preBlurWeight: f32,\n\s*_lanePad1: u32,/,
+      );
+    }
+  });
+});
+
 describe("variationLaneParams", () => {
   it("gives every parameterless type an empty tuple and each parameterized type its kernel arity", () => {
     const arity: Partial<Record<VariationType, number>> = {
@@ -826,6 +874,11 @@ describe("variationLaneParams", () => {
       parabola: 2,
       waves2: 4,
       disc2: 3,
+      flower: 2,
+      blob: 3,
+      ngon: 4,
+      fan2: 2,
+      pie: 3,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -2848,6 +2901,12 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       disc2: 47,
       secant2: 48,
       arch: 49,
+      flower: 50,
+      blob: 51,
+      pre_blur: 52,
+      ngon: 53,
+      fan2: 54,
+      pie: 55,
     });
   });
 

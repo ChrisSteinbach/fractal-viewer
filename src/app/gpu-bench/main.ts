@@ -1367,6 +1367,84 @@ function flam3Batch54(): Transform[] {
   ];
 }
 
+/** flam3 batch 4: flower, blob, pre_blur, ngon, fan2 and pie beside
+ * linear contractions (batch 1's shape). Every parameter family authors
+ * non-default values (pool floats); pre_blur rides the slot's preBlurWeight
+ * stage on map 1, jittering what its linear and fan2 lanes read; flower's
+ * one draw, pie's three and pre_blur's five make this a DENSITY leg. */
+function flam3Batch4(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "flower", weight: 0.12, flowerPetals: 3, flowerHoles: 0.2 },
+        {
+          type: "blob",
+          weight: 0.2,
+          blobLow: 0.3,
+          blobHigh: 1.1,
+          // Odd on purpose: at an even count sin(n·(π/2 - a)) = ±sin(n·a)
+          // and flam3's swapped atan2(x, y) is indistinguishable from
+          // atan2(y, x) (measured: a swapped kernel passed at waves 6).
+          blobWaves: 5,
+        },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "pre_blur", weight: 0.08 },
+        { type: "linear", weight: 0.55 },
+        { type: "fan2", weight: 0.25, fan2X: 0.5, fan2Y: 0.3 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.55 },
+        {
+          type: "ngon",
+          weight: 0.06,
+          ngonSides: 5,
+          ngonPower: 1,
+          ngonCorners: 0.5,
+          ngonCircle: 1,
+        },
+        {
+          type: "pie",
+          weight: 0.12,
+          pieSlices: 5,
+          pieRotation: 0.3,
+          pieThickness: 0.4,
+        },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch4} one dimension up, with batch 1's w blocks. */
+function flam3Batch44(): Transform[] {
+  const [t0, t1, t2] = flam3Batch4();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** The sparse-lane wire's round-trip fixture: every parameterized lane
  * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
  * with two different (power, dist) tuples around a parameterless lane —
@@ -1987,6 +2065,20 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-4",
+    transforms: flam3Batch4(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 50..55 and the preBlurWeight stage: flower's and
+    // pie's draws, blob's swapped atan2, ngon's fold, fan2's int cast,
+    // pre_blur's five draws jittering the affine output before the lanes.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2521,6 +2613,23 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's seven cases over w-mixing orbits, including popcorn's
     // live trans.x/trans.y read off Slot4.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-4-4d",
+    system: flam3Batch44,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's cases over w-mixing orbits, off Slot4's pool and its
+    // preBlurWeight word (byte 1300).
   },
   {
     kind: "4d",

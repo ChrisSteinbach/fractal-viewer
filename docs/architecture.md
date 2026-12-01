@@ -73,7 +73,7 @@ translation, and a composed case against hand-computed values.
 Strict affine maps only ever produce self-similar, straight-edged attractors.
 **Variations** are nonlinear functions applied to a transform's point _after_
 its affine part, warping space into flowing, organic, "impossible" shapes.
-`variations.ts` holds fifty as pure `(x, y, z, rng) → [x, y, z]` functions: a
+`variations.ts` holds fifty-six as pure `(x, y, z, rng) → [x, y, z]` functions: a
 dozen classics borrowed from Draves & Reckase's _fractal flame_ algorithm
 (`spherical`, `swirl`, `bubble`, `julia`, …), the parametric julia family and
 curl — flam3's own `julian`/`juliascope`/`curl` with their per-variation
@@ -96,7 +96,11 @@ noise and super_shape draw from the RNG), flam3 batch 5's seven (`cosine`,
 `popcorn`, `parabola`, `waves2`, `disc2`, `secant2`, `arch`; parabola,
 waves2 and disc2 carry raw parameters and disc2's resolver runs flam3's
 precalc, popcorn reads the live pre-affine's translations, parabola and arch
-draw from the RNG, and secant2 and arch read their own weight), the two escape-time power maps (`qsquare` and `bulb`), plus the
+draw from the RNG, and secant2 and arch read their own weight), flam3 batch 4's
+six (`flower`, `blob`, `pre_blur`, `ngon`, `fan2`, `pie`; each but pre_blur
+carries flam3's raw parameters, flower and pie draw from the RNG, and
+pre_blur is not summed at all — the composers lift it out as a jitter of
+the affine output that every other variation then reads), the two escape-time power maps (`qsquare` and `bulb`), plus the
 Mandelbox fold family covered below.
 
 A transform carries an optional `variations: { type, weight }[]`. Its post-affine
@@ -370,9 +374,9 @@ hand-unrolled DUPLICATE rather than an n-generic abstraction over the 3D path �
 the hot loop rewards branch-predictable, register-friendly, unrolled coordinates
 over a dimension-generic one — sharing only the genuinely-common constants
 (`WARMUP_ITERATIONS`, `ESCAPE_LIMIT`, `MAX_TRANSFORMS`). `variations4.ts` lifts the
-same fifty variation functions `variations.ts` documents, by the identical
+same fifty-six variation functions `variations.ts` documents, by the identical
 convention one dimension up (angular warps carry `z` AND `w` through unchanged —
-all thirty-three exact-flam3 warps added in the six fidelity batches are xy-plane
+all thirty-nine exact-flam3 warps added in the seven fidelity batches are xy-plane
 warps and lift exactly that way; radial warps and `swirl` use the full 4D radius
 `x²+y²+z²+w²`; the fold family
 treats `w` exactly like a spatial axis, so `boxfold` reflects all four axes and

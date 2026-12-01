@@ -21,6 +21,8 @@ import {
   resolvePerspectiveParams,
   resolveSuperShapeParams,
   resolveDisc2Params,
+  resolveNgonParams,
+  resolvePieParams,
   flam3IntCast,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
@@ -1358,7 +1360,7 @@ describe("flam3 batch 5", () => {
   }
 
   it("keeps batch 5 append-only at project ids 43..49", () => {
-    expect(VARIATION_TYPES.slice(43)).toEqual([
+    expect(VARIATION_TYPES.slice(43, 50)).toEqual([
       "cosine",
       "popcorn",
       "parabola",
@@ -1529,6 +1531,217 @@ describe("flam3 batch 5", () => {
       "disc2",
       "secant2",
       "arch",
+    ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 4", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  it("keeps batch 4 append-only at project ids 50..55, after batch 5", () => {
+    expect(VARIATION_TYPES.slice(50)).toEqual([
+      "flower",
+      "blob",
+      "pre_blur",
+      "ngon",
+      "fan2",
+      "pie",
+    ]);
+  });
+
+  it("jitters the point every summed term reads by pre_blur's five draws", () => {
+    const rng = scripted([0.9, 0.8, 0.7, 0.9, 0.25]);
+    const blend = composeVariations([
+      { type: "pre_blur", weight: 0.5 },
+      { type: "linear", weight: 1 },
+    ])!;
+    const [ox, oy, oz] = blend(0.3, -0.2, 0.4, rng);
+    const g = 0.5 * (0.9 + 0.8 + 0.7 + 0.9 - 2);
+    const a = 0.25 * 2 * Math.PI;
+    expect(rng.draws()).toBe(5);
+    expect(ox).toBe(0.3 + g * Math.cos(a));
+    expect(oy).toBe(-0.2 + g * Math.sin(a));
+    expect(oz).toBe(0.4);
+  });
+
+  it("applies pre_blur before the other variations wherever it is listed", () => {
+    const values = [0.9, 0.8, 0.7, 0.9, 0.25, 0.6, 0.3];
+    const first = composeVariations([
+      { type: "pre_blur", weight: 0.5 },
+      { type: "blur", weight: 1 },
+    ])!(0.3, -0.2, 0, scripted(values));
+    const last = composeVariations([
+      { type: "blur", weight: 1 },
+      { type: "pre_blur", weight: 0.5 },
+    ])!(0.3, -0.2, 0, scripted(values));
+    expect([...last]).toEqual([...first]);
+  });
+
+  it("maps an xform carrying only pre_blur to the origin, as flam3's empty sum does", () => {
+    const blend = composeVariations([{ type: "pre_blur", weight: 2 }])!;
+    expect([...blend(0.3, -0.2, 0.4, Math.random)]).toEqual([0, 0, 0]);
+  });
+
+  it("adds repeated pre_blur entries into one stage weight", () => {
+    const values = [0.9, 0.8, 0.7, 0.9, 0.25];
+    const split = composeVariations([
+      { type: "pre_blur", weight: 0.2 },
+      { type: "pre_blur", weight: 0.3 },
+      { type: "linear", weight: 1 },
+    ])!(0.3, -0.2, 0, scripted(values));
+    const whole = composeVariations([
+      { type: "pre_blur", weight: 0.5 },
+      { type: "linear", weight: 1 },
+    ])!(0.3, -0.2, 0, scripted(values));
+    expect([...split]).toEqual([...whole]);
+  });
+
+  it("matches flam3 var51 flower at authored parameters, one draw", () => {
+    const rng = scripted([0.7]);
+    const blend = composeVariations([
+      { type: "flower", weight: 1, flowerPetals: 3, flowerHoles: 0.2 },
+    ])!;
+    const [ox, oy] = blend(0.3, 0.4, 0, rng);
+    const k = ((0.7 - 0.2) * Math.cos(3 * Math.atan2(0.4, 0.3))) / 0.5;
+    expect(rng.draws()).toBe(1);
+    expect(ox).toBe(k * 0.3);
+    expect(oy).toBe(k * 0.4);
+  });
+
+  it("extends flower to planar zero at the origin, still drawing once", () => {
+    const rng = scripted([0.7]);
+    expect(warp("flower", 0, 0, 0.3, rng)).toEqual([0, 0, 0.3]);
+    expect(rng.draws()).toBe(1);
+  });
+
+  it("matches flam3 var23 blob with flam3's swapped atan2(x, y)", () => {
+    // An odd wave count: at an even one the swap is invisible
+    // (sin(n·(π/2 - a)) = ±sin(n·a)), so it would not pin the swap.
+    const blend = composeVariations([
+      { type: "blob", weight: 1, blobLow: 0.3, blobHigh: 1.1, blobWaves: 5 },
+    ])!;
+    const r = 0.5;
+    const swapped = 0.5 + 0.5 * Math.sin(5 * Math.atan2(0.4, 0.3));
+    const R =
+      r * (0.3 + 0.8 * (0.5 + 0.5 * Math.sin(5 * Math.atan2(0.3, 0.4))));
+    expect(R).not.toBeCloseTo(r * (0.3 + 0.8 * swapped), 3);
+    expect(blend(0.3, 0.4, 0.2, Math.random)).toEqual([
+      (0.3 / r) * R,
+      (0.4 / r) * R,
+      0.2,
+    ]);
+  });
+
+  it("extends blob to planar zero at the origin", () => {
+    expect(warp("blob", 0, 0, 0.2)).toEqual([0, 0, 0.2]);
+  });
+
+  it("defaults ngon and pie to flam3's initializer", () => {
+    expect(resolveNgonParams({ type: "ngon", weight: 1 })).toEqual({
+      sides: 5,
+      power: 3,
+      corners: 2,
+      circle: 1,
+    });
+    expect(resolvePieParams({ type: "pie", weight: 1 })).toEqual({
+      slices: 6,
+      rotation: 0,
+      thickness: 0.5,
+    });
+  });
+
+  /** flam3 var38 restated for the two fold branches below. */
+  function ngonOracle(x: number, y: number) {
+    const b = (2 * Math.PI) / 5;
+    const theta = Math.atan2(y, x);
+    let phi = theta - b * Math.floor(theta / b);
+    if (phi > b / 2) phi -= b;
+    const amp =
+      (2 * (1 / (Math.cos(phi) + 1e-10) - 1) + 1) /
+      (Math.pow(x * x + y * y, 1.5) + 1e-10);
+    return { phi, out: [x * amp, y * amp] };
+  }
+
+  it("matches flam3 var38 ngon where φ stays in [0, b/2]", () => {
+    const o = ngonOracle(0.5, 0.1);
+    expect(o.phi).toBeGreaterThanOrEqual(0);
+    const [x, y] = warp("ngon", 0.5, 0.1, 0);
+    expect([x, y]).toEqual(o.out);
+  });
+
+  it("matches flam3 var38 ngon where φ folds below zero (φ > b/2)", () => {
+    // θ = 60° with b = 72°: φ = 60° > 36° folds to -12°.
+    const o = ngonOracle(0.25, 0.433);
+    expect(o.phi).toBeLessThan(0);
+    const [x, y] = warp("ngon", 0.25, 0.433, 0);
+    expect([x, y]).toEqual(o.out);
+  });
+
+  it("matches flam3 var25 fan2 at authored parameters, sine first", () => {
+    const blend = composeVariations([
+      { type: "fan2", weight: 1, fan2X: 0.5, fan2Y: 0.3 },
+    ])!;
+    const dx = Math.PI * (0.25 + 1e-10);
+    let a = Math.atan2(0.3, 0.4);
+    const t = a + 0.3 - dx * Math.trunc((a + 0.3) / dx);
+    a = t > dx / 2 ? a - dx / 2 : a + dx / 2;
+    expect(blend(0.3, 0.4, 0.1, Math.random)).toEqual([
+      0.5 * Math.sin(a),
+      0.5 * Math.cos(a),
+      0.1,
+    ]);
+  });
+
+  it("keeps fan2's x86 int-cast overflow at the default x = 0", () => {
+    // dx = π·1e-10: (a + 0)/dx overflows int32 once |a| > ~0.67, so t =
+    // a - dx·INT_MIN = a + 0.67… > dx/2 and the angle steps back.
+    const dx = Math.PI * 1e-10;
+    const a0 = Math.atan2(0.6, 0.3);
+    expect(Math.abs(a0 / dx)).toBeGreaterThan(2147483648);
+    const a = a0 - dx / 2;
+    const r = Math.hypot(0.6, 0.3);
+    expect(warp("fan2", 0.6, 0.3, 0)).toEqual([
+      r * Math.sin(a),
+      r * Math.cos(a),
+      0,
+    ]);
+  });
+
+  it("matches flam3 var37 pie: slice, thickness, radius — three draws", () => {
+    const rng = scripted([0.95, 0.4, 0.6]);
+    const blend = composeVariations([
+      { type: "pie", weight: 1, pieRotation: 0.3 },
+    ])!;
+    const [ox, oy, oz] = blend(5, -7, 0.2, rng);
+    const sl = Math.trunc(0.95 * 6 + 0.5);
+    const a = 0.3 + (2 * Math.PI * (sl + 0.4 * 0.5)) / 6;
+    expect(rng.draws()).toBe(3);
+    expect(ox).toBe(0.6 * Math.cos(a));
+    expect(oy).toBe(0.6 * Math.sin(a));
+    expect(oz).toBe(0.2);
+  });
+
+  it("names every batch-4 type as an exact flam3 warp", () => {
+    const types = [
+      "flower",
+      "blob",
+      "pre_blur",
+      "ngon",
+      "fan2",
+      "pie",
     ] as const;
     expect(
       activeExactFlam3VariationTypes(

@@ -145,6 +145,20 @@ const VARIATION_FIELDS = {
   waves2FreqY: true,
   disc2Rot: true,
   disc2Twist: true,
+  flowerPetals: true,
+  flowerHoles: true,
+  blobLow: true,
+  blobHigh: true,
+  blobWaves: true,
+  ngonSides: true,
+  ngonPower: true,
+  ngonCorners: true,
+  ngonCircle: true,
+  fan2X: true,
+  fan2Y: true,
+  pieSlices: true,
+  pieRotation: true,
+  pieThickness: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -635,6 +649,20 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "waves2FreqY", path);
   finiteOptional(entry, "disc2Rot", path);
   finiteOptional(entry, "disc2Twist", path);
+  finiteOptional(entry, "flowerPetals", path);
+  finiteOptional(entry, "flowerHoles", path);
+  finiteOptional(entry, "blobLow", path);
+  finiteOptional(entry, "blobHigh", path);
+  finiteOptional(entry, "blobWaves", path);
+  finiteOptional(entry, "ngonSides", path);
+  finiteOptional(entry, "ngonPower", path);
+  finiteOptional(entry, "ngonCorners", path);
+  finiteOptional(entry, "ngonCircle", path);
+  finiteOptional(entry, "fan2X", path);
+  finiteOptional(entry, "fan2Y", path);
+  finiteOptional(entry, "pieSlices", path);
+  finiteOptional(entry, "pieRotation", path);
+  finiteOptional(entry, "pieThickness", path);
   return type;
 }
 

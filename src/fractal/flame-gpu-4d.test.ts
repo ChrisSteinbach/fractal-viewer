@@ -153,7 +153,7 @@ const COLOR_INDEX = 79; // byte 316
 const COLOR_SPEED = 80; // byte 320
 // The sparse lane block, appended at byte 1296 — the 3D Slot's block in
 // shape, written by flame-gpu.ts's shared writeSlotLanes.
-const VAR_COUNT = 324; // byte 1296, laneCount (+3 pad)
+const VAR_COUNT = 324; // byte 1296, laneCount (+ preBlurWeight, +2 pad)
 const VAR_WEIGHTS = 328; // byte 1312, array<vec4f, 4>
 const VAR_TYPES = 344; // byte 1376, array<vec4u, 4> — type | paramOffset << 16
 const PARAM_POOL = 360; // byte 1440, array<vec4f, 8>

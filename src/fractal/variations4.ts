@@ -12,6 +12,13 @@ import {
   CLASSIC_PARABOLA_PARAMS,
   CLASSIC_RINGS2_VAL,
   CLASSIC_WAVES2_PARAMS,
+  CLASSIC_BLOB_PARAMS,
+  CLASSIC_FAN2_PARAMS,
+  CLASSIC_FLOWER_PARAMS,
+  CLASSIC_NGON_PARAMS,
+  CLASSIC_PIE_PARAMS,
+  fan2Dx,
+  preBlurWeight,
   NO_PRE_AFFINE_COUPLING,
   isClassicSuperShapeParams,
   flam3IntCast,
@@ -36,6 +43,11 @@ import {
   resolveDisc2Params,
   resolveParabolaParams,
   resolveWaves2Params,
+  resolveBlobParams,
+  resolveFan2Params,
+  resolveFlowerParams,
+  resolveNgonParams,
+  resolvePieParams,
 } from "./variations";
 import type {
   CurlParams,
@@ -51,11 +63,16 @@ import type {
   Disc2Params,
   ParabolaParams,
   Waves2Params,
+  BlobParams,
+  Fan2Params,
+  FlowerParams,
+  NgonParams,
+  PieParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the fifty nonlinear variation functions, the fourth
+ * The 4D lift of the fifty-six nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -66,7 +83,8 @@ import { clamp } from "./vec";
  *     `radial_blur`, `perspective`, `exponential`, and batch 3's `noise`,
  *     `super_shape`, `fan`, `power`, `bent`, `cross`, and batch 5's
  *     `cosine`, `popcorn`, `parabola`, `waves2`, `disc2`, `secant2`,
- *     `arch`) act in
+ *     `arch`, and batch 4's `flower`, `blob`, `pre_blur`, `ngon`, `fan2`,
+ *     `pie`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -101,7 +119,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all fifty; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all fifty-six; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -123,7 +141,7 @@ export type VariationFn4 = (
 const EPS = 1e-12;
 
 /** flam3's own EPS, used literally by legacy `rings`, `waves`,
- * `hyperbolic`, `rings2`, `fan` and `cross`. */
+ * `hyperbolic`, `rings2`, `fan`, `cross` and `ngon`. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π — identical to `variations.ts`'s `TWO_PI` (duplicated under the
@@ -468,6 +486,73 @@ function archVariationFn4(weight: number): VariationFn4 {
     const a = rng() * weight * Math.PI;
     const s = Math.sin(a);
     return [s, (s * s) / Math.cos(a), z, w];
+  };
+}
+
+/** flam3 var51 one dimension up: one draw, planar zero at the pole. */
+function flowerVariationFn4(p: FlowerParams): VariationFn4 {
+  const { petals, holes } = p;
+  return (x, y, z, w, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const k = ((u - holes) * Math.cos(petals * Math.atan2(y, x))) / r;
+    return [k * x, k * y, z, w];
+  };
+}
+
+/** flam3 var23 one dimension up: planar zero at the origin. */
+function blobVariationFn4(p: BlobParams): VariationFn4 {
+  const { low, high, waves } = p;
+  const diff = high - low;
+  return (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z, w];
+    const R =
+      r * (low + diff * (0.5 + 0.5 * Math.sin(waves * Math.atan2(x, y))));
+    return [(x / r) * R, (y / r) * R, z, w];
+  };
+}
+
+/** flam3 var38 one dimension up: exact xy arithmetic, z/w carried. */
+function ngonVariationFn4(p: NgonParams): VariationFn4 {
+  const { sides, power, corners, circle } = p;
+  const b = (2 * Math.PI) / sides;
+  const halfPower = power / 2;
+  return (x, y, z, w) => {
+    const rf = Math.pow(x * x + y * y, halfPower);
+    const theta = Math.atan2(y, x);
+    let phi = theta - b * Math.floor(theta / b);
+    if (phi > b / 2) phi -= b;
+    const amp =
+      (corners * (1 / (Math.cos(phi) + FLAM3_EPS) - 1) + circle) /
+      (rf + FLAM3_EPS);
+    return [x * amp, y * amp, z, w];
+  };
+}
+
+/** flam3 var25 one dimension up (shared {@link fan2Dx} and flam3IntCast). */
+function fan2VariationFn4(p: Fan2Params): VariationFn4 {
+  const dx = fan2Dx(p.x);
+  const dy = p.y;
+  const dx2 = 0.5 * dx;
+  return (x, y, z, w) => {
+    const r = Math.hypot(x, y);
+    let a = Math.atan2(x, y);
+    const t = a + dy - dx * flam3IntCast((a + dy) / dx);
+    a = t > dx2 ? a - dx2 : a + dx2;
+    return [r * Math.sin(a), r * Math.cos(a), z, w];
+  };
+}
+
+/** flam3 var37 one dimension up: three draws, input point unread. */
+function pieVariationFn4(p: PieParams): VariationFn4 {
+  const { slices, rotation, thickness } = p;
+  return (_x, _y, z, w, rng) => {
+    const sl = flam3IntCast(rng() * slices + 0.5);
+    const a = rotation + (2 * Math.PI * (sl + rng() * thickness)) / slices;
+    const r = rng();
+    return [r * Math.cos(a), r * Math.sin(a), z, w];
   };
 }
 
@@ -823,6 +908,14 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   disc2: disc2VariationFn4(resolveDisc2Params({ type: "disc2", weight: 1 })),
   secant2: secant2VariationFn4(1),
   arch: archVariationFn4(1),
+
+  flower: flowerVariationFn4(CLASSIC_FLOWER_PARAMS),
+  blob: blobVariationFn4(CLASSIC_BLOB_PARAMS),
+  // Never summed — composeVariations4 lifts it out, as the 3D twin does.
+  pre_blur: (_x, _y, z, w) => [0, 0, z, w],
+  ngon: ngonVariationFn4(CLASSIC_NGON_PARAMS),
+  fan2: fan2VariationFn4(CLASSIC_FAN2_PARAMS),
+  pie: pieVariationFn4(CLASSIC_PIE_PARAMS),
 };
 
 /**
@@ -863,7 +956,10 @@ export function composeVariations4(
   );
   if (active.length === 0) return null;
 
-  const fns: VariationFn4[] = active.map((v) => {
+  // pre_blur is lifted out of the sum (flam3's has_preblur stage).
+  const preBlur = preBlurWeight(active);
+  const summed = active.filter((v) => v.type !== "pre_blur");
+  const fns: VariationFn4[] = summed.map((v) => {
     if (isFoldVariationType(v.type)) {
       return foldVariationFn4(v.type, resolveFoldRadii(v));
     }
@@ -937,11 +1033,44 @@ export function composeVariations4(
     }
     if (v.type === "secant2") return secant2VariationFn4(v.weight);
     if (v.type === "arch") return archVariationFn4(v.weight);
+    if (v.type === "flower") return flowerVariationFn4(resolveFlowerParams(v));
+    if (v.type === "blob") return blobVariationFn4(resolveBlobParams(v));
+    if (v.type === "ngon") return ngonVariationFn4(resolveNgonParams(v));
+    if (v.type === "fan2") return fan2VariationFn4(resolveFan2Params(v));
+    if (v.type === "pie") return pieVariationFn4(resolvePieParams(v));
     return VARIATIONS4[v.type];
   });
-  const weights: number[] = active.map((v) => v.weight);
+  const weights: number[] = summed.map((v) => v.weight);
   const n = fns.length;
   const out: Vec4 = [0, 0, 0, 0];
+
+  if (preBlur !== 0) {
+    // flam3's pre_blur stage, the 3D composer's exact form: five draws
+    // jitter the affine output's xy before any summed term reads it.
+    return (x, y, z, w, rng) => {
+      const g = preBlur * (rng() + rng() + rng() + rng() - 2);
+      const a = rng() * TWO_PI;
+      const jx = x + g * Math.cos(a);
+      const jy = y + g * Math.sin(a);
+      let ox = 0;
+      let oy = 0;
+      let oz = 0;
+      let ow = 0;
+      for (let i = 0; i < n; i++) {
+        const [vx, vy, vz, vw] = fns[i](jx, jy, z, w, rng);
+        const wt = weights[i];
+        ox += wt * vx;
+        oy += wt * vy;
+        oz += wt * vz;
+        ow += wt * vw;
+      }
+      out[0] = ox;
+      out[1] = oy;
+      out[2] = oz;
+      out[3] = ow;
+      return out;
+    };
+  }
 
   return (x, y, z, w, rng) => {
     let ox = 0;

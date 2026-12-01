@@ -44,7 +44,9 @@ they say more.
   PER `VariationType` (25 lanes, type-indexed `foldRadii`/`varParams`
   blocks) could not absorb flam3's 99 variations and their parameters, so
   the live variation wire is now a sparse block appended past the complete
-  legacy Slot at byte 1232: `laneCount` (+pad), `MAX_SLOT_LANES` = 16
+  legacy Slot at byte 1232: `laneCount`, `preBlurWeight` (byte 1236; Slot4
+  1300 — the block's first pad word, see batch 4 below) (+pad),
+  `MAX_SLOT_LANES` = 16
   weights, 16 codes `type | paramOffset << 16`, and a
   `MAX_SLOT_PARAM_FLOATS` = 32 float per-slot pool. Every legacy variation
   field (per-type lanes, `varCount`, `foldRadii`, `varParams`, the two
@@ -125,6 +127,28 @@ they say more.
   0.0027/0.0026 against 0.02. A deliberately broken kernel (waves2 reading
   its own axis, secant2's weight dropped from the cosine) measured 0.60 and
   failed.
+  FLAM3 BATCH 4 (cases 50..55, shipped after batch 5): flower, blob,
+  pre_blur, ngon, fan2, pie. Pool floats: flower (petals, holes), blob
+  (low, high, waves), ngon (sides, power, corners, circle), fan2 (dx =
+  π(x² + EPS), y), pie (slices, rotation, thickness). fan2 and pie spell out
+  x86's `(int)` overflow to INT_MIN; blob and ngon spell out C's
+  `atan2(0, 0) = 0`. PRE_BLUR IS NOT A LANE: flam3 jitters the affine output
+  (five draws) before every variation and sums nothing for it, so the
+  packer drops it from the lanes (`activeVariations`; it costs no lane and
+  no pool float) and writes the summed weight into `preBlurWeight`, the
+  lane block's FIRST PAD WORD (3D byte 1236, Slot4 byte 1300). No offset
+  moves and the stride is unchanged; the pad's zero default is "none", so
+  every pre-batch-4 document packs byte-identically. `applySlot` jitters
+  before the lane loop and treats a nonzero weight as variational even
+  with no lanes, so a pre_blur-only map sums to the origin as in flam3.
+  Case 52 exists only to keep `KERNEL_VARIATION_INDEX` total. Bench rows
+  `flam3-batch-4`/`-4d` (RX 7900 XTX, `--display=:0`, quiet-certified,
+  2026-12-01): density TV 0.0065/0.0050 against 0.02. A kernel with the
+  jitter dropped measured 0.17 and failed. A kernel with blob's atan2
+  unswapped measured 0.25 and failed, but only once the fixture's
+  `blobWaves` was odd: at 6, `sin(6(π/2 - a)) = sin(6a)` and the swapped
+  kernel PASSED. Even wave counts cannot pin the swap; keep the fixture
+  odd.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the

@@ -270,7 +270,8 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   unchanged.
  *   1296 SPARSE LANE BLOCK — the 3D Slot's block verbatim in shape and
  *   encoding (flame-gpu.ts's `writeSlotLanes` writes both), appended past
- *   the complete legacy Slot4: 1296 laneCount u32 + pad | 1312 laneWeights
+ *   the complete legacy Slot4: 1296 laneCount u32 | 1300 preBlurWeight f32
+ *   (the first pad word, zero = none) + pad | 1312 laneWeights
  *   array<vec4f, 4> | 1376 laneTypes array<vec4u, 4> (`type | paramOffset
  *   << 16`) | 1440 paramPool array<vec4f, 8>. Every LEGACY field above is
  *   written zero and never read.
@@ -466,7 +467,9 @@ struct Slot {
   // (paramOffset << 16), its parameters paramPool floats from paramOffset
   // (writeSlotLanes; MAX_SLOT_LANES and MAX_SLOT_PARAM_FLOATS size them).
   laneCount: u32,
-  _lanePad0: u32,
+  // flam3's pre_blur stage weight (writeSlotLanes; 0 = none, the pad's
+  // old zero) — the lane block's first pad word, so no offset moves.
+  preBlurWeight: f32,
   _lanePad1: u32,
   _lanePad2: u32,
   laneWeights: array<vec4f, ${MAX_SLOT_LANES / 4}>,
@@ -1323,6 +1326,79 @@ fn applyVariation(
       let s = sin(a);
       return vec4f(s, s * s / cos(a), p.z, p.w);
     }
+    case 50u: { // flower — flam3 var51; pool (petals, holes). ONE draw, taken
+      // at the pole too; the / r pole takes planar zero.
+      let petals = slotParam(slotIdx, po);
+      let holes = slotParam(slotIdx, po + 1u);
+      let u = rand01(rng);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let k = (u - holes) * cos(petals * atan2(p.y, p.x)) / r;
+      return vec4f(k * p.x, k * p.y, p.z, p.w);
+    }
+    case 51u: { // blob — flam3 var23; pool (low, high, waves). a = atan2(x, y),
+      // flam3's swapped precalc_atan; planar zero at the origin.
+      let low = slotParam(slotIdx, po);
+      let high = slotParam(slotIdx, po + 1u);
+      let waves = slotParam(slotIdx, po + 2u);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let R = r * (low + (high - low) * (0.5 + 0.5 * sin(waves * atan2(p.x, p.y))));
+      return vec4f(p.x / r * R, p.y / r * R, p.z, p.w);
+    }
+    case 52u: { // pre_blur — never a lane: the packer lifts it into the slot's
+      // preBlurWeight stage (applySlot). Unreachable; the zero sum term.
+      return vec4f(0.0, 0.0, p.z, p.w);
+    }
+    case 53u: { // ngon — flam3 var38; pool (sides, power, corners, circle).
+      // C's atan2(0, 0) = 0 spelled out; flam3Pow for r² = 0.
+      let sides = slotParam(slotIdx, po);
+      let power = slotParam(slotIdx, po + 1u);
+      let corners = slotParam(slotIdx, po + 2u);
+      let circle = slotParam(slotIdx, po + 3u);
+      let rf = flam3Pow(dot(p.xy, p.xy), power / 2.0);
+      let theta = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0);
+      let b = 2.0 * PI / sides;
+      var phi = theta - b * floor(theta / b);
+      if (phi > b / 2.0) {
+        phi -= b;
+      }
+      let amp = (corners * (1.0 / (cos(phi) + FLAM3_EPS) - 1.0) + circle) / (rf + FLAM3_EPS);
+      return vec4f(p.x * amp, p.y * amp, p.z, p.w);
+    }
+    case 54u: { // fan2 — flam3 var25; pool (dx = π(x² + EPS), y). a =
+      // atan2(x, y) (swapped); flam3's x86 (int) cast spelled out (it
+      // overflows at the default x = 0); output sine first, unlike fan.
+      let dx = slotParam(slotIdx, po);
+      let dy = slotParam(slotIdx, po + 1u);
+      let dx2 = 0.5 * dx;
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      var a = atan2(p.x, p.y);
+      let q = (a + dy) / dx;
+      let n = select(-2147483648.0, trunc(q), q < 2147483648.0 && q >= -2147483648.0);
+      let t = a + dy - dx * n;
+      a += select(dx2, -dx2, t > dx2);
+      return vec4f(r * sin(a), r * cos(a), p.z, p.w);
+    }
+    case 55u: { // pie — flam3 var37; pool (slices, rotation, thickness).
+      // THREE draws (slice, thickness, radius); flam3's (int) cast spelled
+      // out; the input point is not read.
+      let slices = slotParam(slotIdx, po);
+      let rotation = slotParam(slotIdx, po + 1u);
+      let thickness = slotParam(slotIdx, po + 2u);
+      let q = rand01(rng) * slices + 0.5;
+      let sl = select(-2147483648.0, trunc(q), q < 2147483648.0 && q >= -2147483648.0);
+      let a = rotation + 2.0 * PI * (sl + rand01(rng) * thickness) / slices;
+      let r = rand01(rng);
+      return vec4f(r * cos(a), r * sin(a), p.z, p.w);
+    }
     default: {
       return p;
     }
@@ -1353,13 +1429,13 @@ fn applySlot(slotIdx: u32, p: vec4f, rng: ptr<function, vec2u>) -> vec4f {
       dot(s.rowW, sample),
     ) + s.trans;
   } else {
-    let a = vec4f(
+    let a0 = vec4f(
       dot(s.rowX, p),
       dot(s.rowY, p),
       dot(s.rowZ, p),
       dot(s.rowW, p),
     ) + s.trans;
-    q = a;
+    q = a0;
     // The sparse lanes (the appended lane block): laneCount active
     // entries in list order, each a (type | paramOffset << 16) code and a
     // weight, its parameters in the slot's pool at that offset. Lane reads
@@ -1369,7 +1445,16 @@ fn applySlot(slotIdx: u32, p: vec4f, rng: ptr<function, vec2u>) -> vec4f {
     // Naga/Firefox is stricter) — indexing through a reference is
     // unambiguously valid everywhere.
     let laneCount = s.laneCount;
-    if (laneCount > 0u) {
+    let preBlur = s.preBlurWeight;
+    if (laneCount > 0u || preBlur != 0.0) {
+      // flam3's pre_blur stage: five draws jitter the affine output before
+      // any lane reads it; with no lanes the sum is empty (the origin).
+      var a = a0;
+      if (preBlur != 0.0) {
+        let g = preBlur * (rand01(rng) + rand01(rng) + rand01(rng) + rand01(rng) - 2.0);
+        let ang = rand01(rng) * 2.0 * PI;
+        a = vec4f(a.x + g * cos(ang), a.y + g * sin(ang), a.z, a.w);
+      }
       // rings' coefficient is the slot's own affine x-translation, read once.
       let ringsDx = slots[slotIdx].trans.x * slots[slotIdx].trans.x + FLAM3_EPS;
       var acc = vec4f(0.0);

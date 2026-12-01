@@ -197,10 +197,10 @@ describe("decodeFlameFile", () => {
   });
 
   it("aggregates unknown variation attributes into one warning naming them", () => {
-    // `blob`/`blob_low` are still an unimplemented warp and its parameter
-    // (rings2 held this slot until flam3 batch 2 implemented it, as julian
-    // did before it).
-    const xml = `<flame><xform weight="1" blob="1" blob_low="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
+    // `bent2`/`bent2_x` are still an unimplemented warp and its parameter
+    // (blob held this slot until flam3 batch 4 implemented it, as rings2
+    // and julian did before it).
+    const xml = `<flame><xform weight="1" bent2="1" bent2_x="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
     const file = decodeFlameFile(xml);
     expect(file).not.toBeNull();
 
@@ -212,8 +212,8 @@ describe("decodeFlameFile", () => {
       /Unsupported flame features/i.test(w),
     );
     expect(unsupported).toHaveLength(1);
-    expect(unsupported[0]).toContain("blob");
-    expect(unsupported[0]).toContain("blob_low");
+    expect(unsupported[0]).toContain("bent2");
+    expect(unsupported[0]).toContain("bent2_x");
   });
 
   it("imports a parametric julian with its params, cleanly — the genome needs no unsupported-features warning at all", () => {
@@ -507,6 +507,66 @@ describe("decodeFlameFile", () => {
       { type: "parabola", weight: 0.4, parabolaHeight: 1.2 },
       { type: "waves2", weight: 0.3, waves2ScaleY: 0.02, waves2FreqY: 20 },
       { type: "disc2", weight: 0.2, disc2Twist: -0.5 },
+    ]);
+  });
+
+  it("imports flam3 batch 4 by name with its parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" pie_slices="5" pre_blur="0.5" flower="0.1" flower_petals="3" blob="0.2" blob_low="0.3" blob_waves="6" ngon="0.15" ngon_sides="4" ngon_power="2" fan2="0.25" fan2_x="0.5" fan2_y="-0.1" pie="0.05" pie_thickness="0.3" linear="0.4" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    // Attribute order is kept; pre_blur's position is immaterial (the
+    // composers apply it before every summed term).
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "pre_blur", weight: 0.5 },
+      { type: "flower", weight: 0.1, flowerPetals: 3 },
+      { type: "blob", weight: 0.2, blobLow: 0.3, blobWaves: 6 },
+      { type: "ngon", weight: 0.15, ngonSides: 4, ngonPower: 2 },
+      { type: "fan2", weight: 0.25, fan2X: 0.5, fan2Y: -0.1 },
+      { type: "pie", weight: 0.05, pieSlices: 5, pieThickness: 0.3 },
+      { type: "linear", weight: 0.4 },
+    ]);
+  });
+
+  it("keeps a pre_blur beside linear as a variation list rather than folding it into the affine", () => {
+    const xml = `<flame><xform weight="1" linear="1" pre_blur="0.2" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const snap = decodeScene(decodeFlameFile(xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "linear", weight: 1 },
+      { type: "pre_blur", weight: 0.2 },
+    ]);
+  });
+
+  it("exports batch 4's non-default raw parameters and re-imports them; defaults write nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            { type: "ngon", weight: 0.4, ngonSides: 5, ngonCorners: 1.5 },
+            { type: "pie", weight: 0.3, pieThickness: 0.5, pieRotation: 1 },
+            { type: "pre_blur", weight: 0.2 },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch4");
+    expect(exported.xml).toContain('ngon_corners="1.5"');
+    expect(exported.xml).toContain('pie_rotation="1"');
+    expect(exported.xml).toContain('pre_blur="0.2"');
+    expect(exported.xml).not.toContain("ngon_sides");
+    expect(exported.xml).not.toContain("pie_thickness");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "ngon", weight: 0.4, ngonCorners: 1.5 },
+      { type: "pie", weight: 0.3, pieRotation: 1 },
+      { type: "pre_blur", weight: 0.2 },
     ]);
   });
 

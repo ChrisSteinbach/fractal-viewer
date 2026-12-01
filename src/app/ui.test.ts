@@ -5183,6 +5183,22 @@ describe("Ui variation editor", () => {
     expect(editorSlider("Perspective distance").value).toBe("2.2");
   });
 
+  it("offers ngon's four rows at flam3's initializer defaults", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      { ...plain, variations: [{ type: "ngon", weight: 1, ngonSides: 4 }] },
+      0,
+      1,
+    );
+
+    const sides = editorSlider("N-gon sides");
+    expect([sides.min, sides.max, sides.value]).toEqual(["-4", "16", "4"]);
+    expect(editorSlider("N-gon power").value).toBe("3");
+    expect(editorSlider("N-gon corners").value).toBe("2");
+    expect(editorSlider("N-gon circle").value).toBe("1");
+  });
+
   it("offers waves2's four rows at flam3's zero defaults", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

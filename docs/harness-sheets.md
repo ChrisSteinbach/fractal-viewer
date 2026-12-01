@@ -955,6 +955,12 @@ parameter remains in any ignored-attribute list. popcorn (24 genomes) leaves
 the top of the table, which is now pie 27, bent2 24, fan2 23,
 wedge_sph/tangent/blob 22.
 
+FLAM3 BATCH 4 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
+skipped for want of the provisioned flam3): 19/200 clean (9.5%), up from
+16/200; importer/scan cross-check 0/1040 mismatches; no batch-4 name or
+parameter remains in any ignored-attribute list. pie, fan2 and blob leave
+the top of the table, which is now bent2 24 and wedge_sph 22.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -1037,6 +1043,14 @@ batch 4's six now take it to exactly 89.2 (flower 78.7, pre_blur 80.7, fan2
 82.7, ngon 84.8, blob 87.2, pie 89.2). Slot demand unchanged (lanes max 7;
 pool p99.99 14 / max 20; the p99.99 morph pair 10 lanes / 28 floats still
 fits).
+
+FLAM3 BATCH 4 (2026-12-01, same corpus): 51/99 implemented, 30,812 genomes
+(89.2%) clean — the greedy curve's thirty-first step, reached with batches 4
+and 5 both in. Slot demand as printed is unchanged (lanes max 7; pool p99.99
+14 / max 20); the sheet still charges pre_blur as a lane, which the packer
+no longer spends, so the true lane demand is at most what it prints. Next
+on the curve: rays 89.9, tangent 90.7, blade 91.3, conic 91.8, then a long
+tail under 0.3 points each.
 
 ### flame-estimate-progress
 

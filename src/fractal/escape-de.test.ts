@@ -533,6 +533,12 @@ describe("analyzeEscapeSystem eligibility, widened to chains", () => {
       "disc2",
       "secant2",
       "arch",
+      "flower",
+      "blob",
+      "pre_blur",
+      "ngon",
+      "fan2",
+      "pie",
     ] as const) {
       const analysis = analyzeEscapeSystem([
         canonicalMandelbox({ variations: [{ type, weight: 2 }] }),

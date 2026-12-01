@@ -534,3 +534,52 @@ describe("4D flam3 batch 5 parity", () => {
     expect(b[3]).toBe(0.8 * 0.9);
   });
 });
+
+describe("4D flam3 batch 4 parity", () => {
+  it("lifts every batch-4 warp exactly through xy with z and w carried", () => {
+    const cases: Variation[][] = [
+      [{ type: "flower", weight: 0.7, flowerPetals: 3, flowerHoles: 0.2 }],
+      [
+        {
+          type: "blob",
+          weight: 0.6,
+          blobLow: 0.3,
+          blobHigh: 1.1,
+          blobWaves: 6,
+        },
+      ],
+      [{ type: "ngon", weight: 1.1 }],
+      [{ type: "fan2", weight: 0.9, fan2X: 0.5, fan2Y: 0.3 }],
+      [{ type: "fan2", weight: 0.9 }],
+      [{ type: "pie", weight: -0.4, pieSlices: 5, pieRotation: 0.3 }],
+      [
+        { type: "pre_blur", weight: 0.5 },
+        { type: "linear", weight: 0.8 },
+      ],
+    ];
+    for (const list of cases) {
+      const blend3 = composeVariations(list)!;
+      const blend4 = composeVariations4(list)!;
+      const summedWeight = list
+        .filter((v) => v.type !== "pre_blur")
+        .reduce((s, v) => s + v.weight, 0);
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(summedWeight * w);
+      }
+    }
+  });
+
+  it("maps a pre_blur-only 4D xform to the origin, as the 3D twin does", () => {
+    const blend = composeVariations4([{ type: "pre_blur", weight: 2 }])!;
+    expect([...blend(0.3, -0.2, 0.4, 0.9, Math.random)]).toEqual([0, 0, 0, 0]);
+  });
+});

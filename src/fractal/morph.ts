@@ -147,6 +147,11 @@ import {
   CLASSIC_DISC2_TWIST,
   CLASSIC_PARABOLA_PARAMS,
   CLASSIC_WAVES2_PARAMS,
+  CLASSIC_FLOWER_PARAMS,
+  CLASSIC_BLOB_PARAMS,
+  CLASSIC_NGON_PARAMS,
+  CLASSIC_FAN2_PARAMS,
+  CLASSIC_PIE_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -349,6 +354,20 @@ type VariationInfo = {
   waves2FreqY?: number;
   disc2Rot?: number;
   disc2Twist?: number;
+  flowerPetals?: number;
+  flowerHoles?: number;
+  blobLow?: number;
+  blobHigh?: number;
+  blobWaves?: number;
+  ngonSides?: number;
+  ngonPower?: number;
+  ngonCorners?: number;
+  ngonCircle?: number;
+  fan2X?: number;
+  fan2Y?: number;
+  pieSlices?: number;
+  pieRotation?: number;
+  pieThickness?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -402,6 +421,20 @@ function variationInfo(
         waves2FreqY: v.waves2FreqY,
         disc2Rot: v.disc2Rot,
         disc2Twist: v.disc2Twist,
+        flowerPetals: v.flowerPetals,
+        flowerHoles: v.flowerHoles,
+        blobLow: v.blobLow,
+        blobHigh: v.blobHigh,
+        blobWaves: v.blobWaves,
+        ngonSides: v.ngonSides,
+        ngonPower: v.ngonPower,
+        ngonCorners: v.ngonCorners,
+        ngonCircle: v.ngonCircle,
+        fan2X: v.fan2X,
+        fan2Y: v.fan2Y,
+        pieSlices: v.pieSlices,
+        pieRotation: v.pieRotation,
+        pieThickness: v.pieThickness,
       });
       continue;
     }
@@ -447,6 +480,20 @@ function variationInfo(
     if (v.waves2FreqY !== undefined) existing.waves2FreqY = v.waves2FreqY;
     if (v.disc2Rot !== undefined) existing.disc2Rot = v.disc2Rot;
     if (v.disc2Twist !== undefined) existing.disc2Twist = v.disc2Twist;
+    if (v.flowerPetals !== undefined) existing.flowerPetals = v.flowerPetals;
+    if (v.flowerHoles !== undefined) existing.flowerHoles = v.flowerHoles;
+    if (v.blobLow !== undefined) existing.blobLow = v.blobLow;
+    if (v.blobHigh !== undefined) existing.blobHigh = v.blobHigh;
+    if (v.blobWaves !== undefined) existing.blobWaves = v.blobWaves;
+    if (v.ngonSides !== undefined) existing.ngonSides = v.ngonSides;
+    if (v.ngonPower !== undefined) existing.ngonPower = v.ngonPower;
+    if (v.ngonCorners !== undefined) existing.ngonCorners = v.ngonCorners;
+    if (v.ngonCircle !== undefined) existing.ngonCircle = v.ngonCircle;
+    if (v.fan2X !== undefined) existing.fan2X = v.fan2X;
+    if (v.fan2Y !== undefined) existing.fan2Y = v.fan2Y;
+    if (v.pieSlices !== undefined) existing.pieSlices = v.pieSlices;
+    if (v.pieRotation !== undefined) existing.pieRotation = v.pieRotation;
+    if (v.pieThickness !== undefined) existing.pieThickness = v.pieThickness;
   }
   return info;
 }
@@ -715,6 +762,95 @@ function lerpVariations(
       t,
     );
     if (disc2Twist !== undefined) result.disc2Twist = disc2Twist;
+    // flam3 batch 4: raw values lerp through flam3's initializer defaults.
+    const flowerPetals = lerpOptional(
+      av?.flowerPetals,
+      bv?.flowerPetals,
+      CLASSIC_FLOWER_PARAMS.petals,
+      t,
+    );
+    if (flowerPetals !== undefined) result.flowerPetals = flowerPetals;
+    const flowerHoles = lerpOptional(
+      av?.flowerHoles,
+      bv?.flowerHoles,
+      CLASSIC_FLOWER_PARAMS.holes,
+      t,
+    );
+    if (flowerHoles !== undefined) result.flowerHoles = flowerHoles;
+    const blobLow = lerpOptional(
+      av?.blobLow,
+      bv?.blobLow,
+      CLASSIC_BLOB_PARAMS.low,
+      t,
+    );
+    if (blobLow !== undefined) result.blobLow = blobLow;
+    const blobHigh = lerpOptional(
+      av?.blobHigh,
+      bv?.blobHigh,
+      CLASSIC_BLOB_PARAMS.high,
+      t,
+    );
+    if (blobHigh !== undefined) result.blobHigh = blobHigh;
+    const blobWaves = lerpOptional(
+      av?.blobWaves,
+      bv?.blobWaves,
+      CLASSIC_BLOB_PARAMS.waves,
+      t,
+    );
+    if (blobWaves !== undefined) result.blobWaves = blobWaves;
+    const ngonSides = lerpOptional(
+      av?.ngonSides,
+      bv?.ngonSides,
+      CLASSIC_NGON_PARAMS.sides,
+      t,
+    );
+    if (ngonSides !== undefined) result.ngonSides = ngonSides;
+    const ngonPower = lerpOptional(
+      av?.ngonPower,
+      bv?.ngonPower,
+      CLASSIC_NGON_PARAMS.power,
+      t,
+    );
+    if (ngonPower !== undefined) result.ngonPower = ngonPower;
+    const ngonCorners = lerpOptional(
+      av?.ngonCorners,
+      bv?.ngonCorners,
+      CLASSIC_NGON_PARAMS.corners,
+      t,
+    );
+    if (ngonCorners !== undefined) result.ngonCorners = ngonCorners;
+    const ngonCircle = lerpOptional(
+      av?.ngonCircle,
+      bv?.ngonCircle,
+      CLASSIC_NGON_PARAMS.circle,
+      t,
+    );
+    if (ngonCircle !== undefined) result.ngonCircle = ngonCircle;
+    const fan2X = lerpOptional(av?.fan2X, bv?.fan2X, CLASSIC_FAN2_PARAMS.x, t);
+    if (fan2X !== undefined) result.fan2X = fan2X;
+    const fan2Y = lerpOptional(av?.fan2Y, bv?.fan2Y, CLASSIC_FAN2_PARAMS.y, t);
+    if (fan2Y !== undefined) result.fan2Y = fan2Y;
+    const pieSlices = lerpOptional(
+      av?.pieSlices,
+      bv?.pieSlices,
+      CLASSIC_PIE_PARAMS.slices,
+      t,
+    );
+    if (pieSlices !== undefined) result.pieSlices = pieSlices;
+    const pieRotation = lerpOptional(
+      av?.pieRotation,
+      bv?.pieRotation,
+      CLASSIC_PIE_PARAMS.rotation,
+      t,
+    );
+    if (pieRotation !== undefined) result.pieRotation = pieRotation;
+    const pieThickness = lerpOptional(
+      av?.pieThickness,
+      bv?.pieThickness,
+      CLASSIC_PIE_PARAMS.thickness,
+      t,
+    );
+    if (pieThickness !== undefined) result.pieThickness = pieThickness;
     return result;
   });
 }

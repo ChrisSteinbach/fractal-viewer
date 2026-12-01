@@ -149,6 +149,18 @@ export const VARIATION_TYPES = [
   "disc2",
   "secant2",
   "arch",
+  // flam3 batch 4 — unlock positions 19..24, shipped after batch 5, so
+  // ids 50..55. All act in the xy-plane and carry z/w. `pre_blur` is NOT a
+  // summed variation: flam3 jitters the affine output by it (five draws)
+  // BEFORE every other variation reads it and adds nothing to the sum, so
+  // an xform carrying only pre_blur maps to the origin. `flower`, `pie` and
+  // `pre_blur` draw from the RNG.
+  "flower",
+  "blob",
+  "pre_blur",
+  "ngon",
+  "fan2",
+  "pie",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -240,6 +252,15 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * `resolveDisc2Params` are the one definitions; the last owns flam3's
  * `disc2_precalc` (timespi, sinadd, cosadd). `popcorn` has no field — it
  * reads the live pre-affine.
+ *
+ * FLAM3 BATCH 4 adds five families: `flowerPetals`/`flowerHoles` (0, 0),
+ * `blobLow`/`blobHigh`/`blobWaves` (0, 1, 1), `ngonSides`/`ngonPower`/
+ * `ngonCorners`/`ngonCircle` (5, 3, 2, 1), `fan2X`/`fan2Y` (0, 0) and
+ * `pieSlices`/`pieRotation`/`pieThickness` (6, 0, 0.5) — ABSENT MEANS
+ * flam3's own initializer, the value in parentheses. `resolveFlowerParams`,
+ * `resolveBlobParams`, `resolveNgonParams`, `resolveFan2Params` and
+ * `resolvePieParams` are the one definitions. `pre_blur` has no field: its
+ * weight is its only parameter.
  */
 export interface Variation {
   type: VariationType;
@@ -385,6 +406,36 @@ export interface Variation {
   /** flam3's `disc2_twist`, in radians. Absent or non-finite ⇒ 0.
    * `disc2` only. */
   disc2Twist?: number;
+  /** flam3's `flower_petals`. Absent or non-finite ⇒ 0. `flower` only. */
+  flowerPetals?: number;
+  /** flam3's `flower_holes`. Absent or non-finite ⇒ 0. `flower` only. */
+  flowerHoles?: number;
+  /** flam3's `blob_low`. Absent or non-finite ⇒ 0. `blob` only. */
+  blobLow?: number;
+  /** flam3's `blob_high`. Absent or non-finite ⇒ 1. `blob` only. */
+  blobHigh?: number;
+  /** flam3's `blob_waves`. Absent or non-finite ⇒ 1. `blob` only. */
+  blobWaves?: number;
+  /** flam3's `ngon_sides`. Absent or non-finite ⇒ 5. `ngon` only. */
+  ngonSides?: number;
+  /** flam3's `ngon_power`. Absent or non-finite ⇒ 3. `ngon` only. */
+  ngonPower?: number;
+  /** flam3's `ngon_corners`. Absent or non-finite ⇒ 2. `ngon` only. */
+  ngonCorners?: number;
+  /** flam3's `ngon_circle`. Absent or non-finite ⇒ 1. `ngon` only. */
+  ngonCircle?: number;
+  /** flam3's `fan2_x` (sector width, as π(x² + EPS)). Absent or
+   * non-finite ⇒ 0. `fan2` only. */
+  fan2X?: number;
+  /** flam3's `fan2_y` (phase). Absent or non-finite ⇒ 0. `fan2` only. */
+  fan2Y?: number;
+  /** flam3's `pie_slices`. Absent or non-finite ⇒ 6. `pie` only. */
+  pieSlices?: number;
+  /** flam3's `pie_rotation`, radians. Absent or non-finite ⇒ 0. `pie`
+   * only. */
+  pieRotation?: number;
+  /** flam3's `pie_thickness`. Absent or non-finite ⇒ 0.5. `pie` only. */
+  pieThickness?: number;
 }
 
 /**

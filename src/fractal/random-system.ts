@@ -160,7 +160,10 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     type !== "linear" &&
     type !== "pdj" &&
     type !== "perspective" &&
-    type !== "parabola",
+    type !== "parabola" &&
+    // pre_blur is a jitter stage, not a summed warp: alone it maps to the
+    // origin, so rolling it as a feature is never honest.
+    type !== "pre_blur",
 );
 
 const FINAL_TRANSFORM_NULL_PROBABILITY = 0.75;

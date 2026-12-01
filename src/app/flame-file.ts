@@ -17,14 +17,15 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Forty-five of our fifty {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Fifty-one of our fifty-six {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Thirteen parameter-bearing families carry their values through flam3's own
+ *    Eighteen parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
- *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`, …);
+ *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`,
+ *    `ngon_sides`, `pie_slices`, …); `pre_blur` carries only its weight;
  *    `rings`, `waves`, `fan` and `popcorn` read the xform's own coefs, as
  *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
@@ -114,6 +115,11 @@ import {
   CLASSIC_DISC2_TWIST,
   CLASSIC_PARABOLA_PARAMS,
   CLASSIC_WAVES2_PARAMS,
+  CLASSIC_FLOWER_PARAMS,
+  CLASSIC_BLOB_PARAMS,
+  CLASSIC_NGON_PARAMS,
+  CLASSIC_FAN2_PARAMS,
+  CLASSIC_PIE_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -132,6 +138,11 @@ import {
   resolveDisc2Params,
   resolveParabolaParams,
   resolveWaves2Params,
+  resolveFlowerParams,
+  resolveBlobParams,
+  resolveNgonParams,
+  resolveFan2Params,
+  resolvePieParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -234,7 +245,21 @@ type ParametricParamKey =
   | "waves2FreqX"
   | "waves2FreqY"
   | "disc2Rot"
-  | "disc2Twist";
+  | "disc2Twist"
+  | "flowerPetals"
+  | "flowerHoles"
+  | "blobLow"
+  | "blobHigh"
+  | "blobWaves"
+  | "ngonSides"
+  | "ngonPower"
+  | "ngonCorners"
+  | "ngonCircle"
+  | "fan2X"
+  | "fan2Y"
+  | "pieSlices"
+  | "pieRotation"
+  | "pieThickness";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -247,7 +272,12 @@ type FlameParametricVariationType =
   | "super_shape"
   | "parabola"
   | "waves2"
-  | "disc2";
+  | "disc2"
+  | "flower"
+  | "blob"
+  | "ngon"
+  | "fan2"
+  | "pie";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -304,6 +334,30 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["disc2_rot", "disc2Rot"],
     ["disc2_twist", "disc2Twist"],
   ],
+  flower: [
+    ["flower_petals", "flowerPetals"],
+    ["flower_holes", "flowerHoles"],
+  ],
+  blob: [
+    ["blob_low", "blobLow"],
+    ["blob_high", "blobHigh"],
+    ["blob_waves", "blobWaves"],
+  ],
+  ngon: [
+    ["ngon_sides", "ngonSides"],
+    ["ngon_power", "ngonPower"],
+    ["ngon_corners", "ngonCorners"],
+    ["ngon_circle", "ngonCircle"],
+  ],
+  fan2: [
+    ["fan2_x", "fan2X"],
+    ["fan2_y", "fan2Y"],
+  ],
+  pie: [
+    ["pie_slices", "pieSlices"],
+    ["pie_rotation", "pieRotation"],
+    ["pie_thickness", "pieThickness"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -332,7 +386,8 @@ function attachVariationParams(el: Element, v: Variation): void {
  * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
  * `rings2_val`, `radial_blur_angle`, `perspective_angle`/
  * `perspective_dist`, the six `super_shape_*`, `parabola_height`/`_width`,
- * the four `waves2_*` and `disc2_rot`/`_twist` — which the variation branch reads
+ * the four `waves2_*`, `disc2_rot`/`_twist` and batch 4's `flower_*`,
+ * `blob_*`, `ngon_*`, `fan2_*` and `pie_*` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -387,6 +442,20 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "waves2_freqy",
   "disc2_rot",
   "disc2_twist",
+  "flower_petals",
+  "flower_holes",
+  "blob_low",
+  "blob_high",
+  "blob_waves",
+  "ngon_sides",
+  "ngon_power",
+  "ngon_corners",
+  "ngon_circle",
+  "fan2_x",
+  "fan2_y",
+  "pie_slices",
+  "pie_rotation",
+  "pie_thickness",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1514,6 +1583,48 @@ function variationAttrs(t: Transform): string {
       if (p.rot !== CLASSIC_DISC2_ROT) out += ` disc2_rot="${fmt(p.rot)}"`;
       if (p.twist !== CLASSIC_DISC2_TWIST)
         out += ` disc2_twist="${fmt(p.twist)}"`;
+      continue;
+    }
+    // flam3 batch 4: each default is flam3's initializer; raw values.
+    if (type === "flower") {
+      const p = resolveFlowerParams(entry);
+      const d = CLASSIC_FLOWER_PARAMS;
+      if (p.petals !== d.petals) out += ` flower_petals="${fmt(p.petals)}"`;
+      if (p.holes !== d.holes) out += ` flower_holes="${fmt(p.holes)}"`;
+      continue;
+    }
+    if (type === "blob") {
+      const p = resolveBlobParams(entry);
+      const d = CLASSIC_BLOB_PARAMS;
+      if (p.low !== d.low) out += ` blob_low="${fmt(p.low)}"`;
+      if (p.high !== d.high) out += ` blob_high="${fmt(p.high)}"`;
+      if (p.waves !== d.waves) out += ` blob_waves="${fmt(p.waves)}"`;
+      continue;
+    }
+    if (type === "ngon") {
+      const p = resolveNgonParams(entry);
+      const d = CLASSIC_NGON_PARAMS;
+      if (p.sides !== d.sides) out += ` ngon_sides="${fmt(p.sides)}"`;
+      if (p.power !== d.power) out += ` ngon_power="${fmt(p.power)}"`;
+      if (p.corners !== d.corners) out += ` ngon_corners="${fmt(p.corners)}"`;
+      if (p.circle !== d.circle) out += ` ngon_circle="${fmt(p.circle)}"`;
+      continue;
+    }
+    if (type === "fan2") {
+      const p = resolveFan2Params(entry);
+      const d = CLASSIC_FAN2_PARAMS;
+      if (p.x !== d.x) out += ` fan2_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` fan2_y="${fmt(p.y)}"`;
+      continue;
+    }
+    if (type === "pie") {
+      const p = resolvePieParams(entry);
+      const d = CLASSIC_PIE_PARAMS;
+      if (p.slices !== d.slices) out += ` pie_slices="${fmt(p.slices)}"`;
+      if (p.rotation !== d.rotation)
+        out += ` pie_rotation="${fmt(p.rotation)}"`;
+      if (p.thickness !== d.thickness)
+        out += ` pie_thickness="${fmt(p.thickness)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;
