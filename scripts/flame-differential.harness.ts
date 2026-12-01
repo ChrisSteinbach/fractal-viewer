@@ -91,6 +91,7 @@
  *               ~/src/flam3_xml_output
  *
  *   Env overrides: FLAME_DIFF_CORPUS, FLAME_DIFF_SAMPLE, FLAME_DIFF_OUT,
+ *   FLAME_DIFF_QUALITY (leg B/C samples per pixel, default 10),
  *   FLAME_DIFF_TOPUP, FLAME_DIFF_FLAM3_BIN, FLAME_DIFF_FLAM3_LIBDIR,
  *   FLAME_DIFF_FLAM3_PALETTES.
  *
@@ -181,8 +182,13 @@ import type { Flam3Install, RgbImage } from "./flam3-cli";
 /** Paired-render size (both sides). */
 const WIDTH = 320;
 const HEIGHT = 180;
-/** flam3 sample_density = samples per pixel; ours = QUALITY * WIDTH * HEIGHT. */
-const QUALITY = 10;
+/** flam3 sample_density = samples per pixel; ours = QUALITY * WIDTH * HEIGHT.
+ * FLAME_DIFF_QUALITY overrides it (flam3's density-estimation width is
+ * count-driven, so the haze comparison is quality-dependent). */
+const QUALITY = (() => {
+  const parsed = Number.parseInt(process.env.FLAME_DIFF_QUALITY ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+})();
 const BASE_ITERATIONS = QUALITY * WIDTH * HEIGHT;
 /** Leg B's paired cohort cap. */
 const MAX_PAIRS = 12;

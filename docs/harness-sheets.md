@@ -977,6 +977,19 @@ skipped for want of the provisioned flam3): 19/200 clean (9.5%), up from
 parameter remains in any ignored-attribute list. pie, fan2 and blob leave
 the top of the table, which is now bent2 24 and wedge_sph 22.
 
+LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
+the baseline): `adaptiveDownsampleFlame` now spreads each source with
+flam3's kernel at its own count's width instead of gathering per output
+cell. Lit coverage ours 42.5% vs flam3's 41.6% (medians; baseline 59.5%),
+ours wider in 6 of 12 (baseline 11); median MAD 26.27 (baseline 26.96),
+range 9.17-58.23. At `FLAME_DIFF_QUALITY=100` (flam3's widths are
+count-driven, so quality matters): the gather 59.5% vs flam3's 39.1%, MAD
+28.29, wider in 11; the scatter 39.8%, MAD 25.17, wider in 6. The haze is
+gone from the contact sheet; the remaining MAD is the disclosed framing and
+tone residuals. The isolating prototypes (no DE, flam3 kernel kept as a
+gather, log-domain scatter) and what each measured are in
+`docs/flame-interop.md`'s density-estimation section.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -1093,6 +1106,13 @@ locals, which is why `planAdaptiveDownsample`/`runAdaptiveGather` are split
 out; at parity (interleaved A/B against a `main` worktree, 6 rounds x 2 param
 sets) the min delta was -1.5% to +1.0%.
 
+SCATTER (2026-12-01, Node 22.23.5, i9-9900K): with the flam3 scatter
+replacing the gather the same fixture runs 21ms imported / 13ms defaults
+(plan 4.1 / 4.0ms; 215M / 154M taps/s), byte-identical banded vs one-shot
+at every budget and `done` exactly `total`. The plan/gather paragraphs
+above are the gather's record; the scatter keeps the same top-level,
+locals-bound shape.
+
 ### flame-density-estimate
 
 The occupied-footprint clipping sheet — the measurement behind
@@ -1123,6 +1143,17 @@ imported genome with a 1431ms estimate phase inside the decision's 2000ms
 bar against the CPU arm's 15868ms, and the exactness gate is the gpu-bench
 adaptive-display agreement leg. The narrative lives in `docs/architecture.md`'s
 flame section.
+
+SCATTER COST (2026-12-01, Node 22.23.5, i9-9900K, 1920x950/ss3/20M,
+`FLAME_ESTIMATE_PRE=0`, the old clipped gather timed from a `main` worktree
+on the same machine): imported params 13.75 / 26.72 / 5.95 / 19.79s ->
+0.88 / 1.71 / 0.24 / 0.65s (242/243/244/247, plan 0.14-0.31s of it);
+defaults 6/0.4/0 5.07 / 10.90 / 1.55 / 6.40s -> 0.75 / 1.32 / 0.21 /
+0.45s; the 5760x2850 fully-occupied control 1614ms -> 1554ms. The scatter
+visits occupied sources only, and a dense source reaches one or two output
+cells, so the CPU pass is now 16-25x faster at the imported params and
+under the decision's ~2s bar on every row — the CPU fallback is no longer
+the 13-18x-over-bar path the GPU port was chosen to escape.
 
 ### spherefold-radius-sweep
 

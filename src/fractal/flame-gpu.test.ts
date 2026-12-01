@@ -50,6 +50,7 @@ import { transformColors } from "./color";
 import {
   OCCUPANCY_TILE,
   adaptiveClassMap,
+  adaptiveDownsampleFlame,
   createFlameHistogram,
 } from "./flame";
 import type { FlameHistogram, Mat4 } from "./flame";
@@ -2566,6 +2567,8 @@ describe("packGpuAdaptive", () => {
   const A_CLASS_COUNT = 10;
   const A_BAND_ROW_START = 11;
   const A_BAND_ROWS = 12;
+  const A_MAX_RADIUS_X = 13;
+  const A_MAX_RADIUS_Y = 14;
 
   const PARAMS = {
     estimatorRadius: 4,
@@ -2646,34 +2649,67 @@ describe("packGpuAdaptive", () => {
     }
   });
 
-  it("stores the separable in-bounds per-axis weight reciprocals the gather normalizes by", () => {
+  it("stores each class's per-source edge norms after its kernels", () => {
     const hist = source(16, 16);
     const packed = packGpuAdaptive(hist, 8, 8, PARAMS);
     const map = adaptiveClassMap(hist, 8, 8, PARAMS);
     for (let c = 0; c < packed.classCount; c++) {
       const klass = map.classes[c];
       const entry = c * ADAPTIVE_CLASS_U32S;
-      const xRecipOffset = packed.classTable[entry + 4];
-      const yRecipOffset = packed.classTable[entry + 5];
+      const nx = packed.classTable[entry + 4];
+      const ny = packed.classTable[entry + 5];
+      expect(Array.from(packed.kernels.subarray(nx, nx + 16))).toEqual(
+        Array.from(klass.normX, Math.fround),
+      );
+      expect(Array.from(packed.kernels.subarray(ny, ny + 16))).toEqual(
+        Array.from(klass.normY, Math.fround),
+      );
+    }
+  });
+
+  it("gathers, over the packed tables, the sum the CPU scatter spreads", () => {
+    // The WGSL gather's per-tap weight restated in TS over the packed f32
+    // tables: every source within the widest reach, weighted by ITS OWN
+    // class. Agreement with the CPU job pins the packing and the formula;
+    // `npm run bench:gpu` pins the device side.
+    const hist = source(16, 16);
+    const packed = packGpuAdaptive(hist, 8, 8, PARAMS);
+    const cpu = adaptiveDownsampleFlame(hist, 8, 8, PARAMS);
+    const u32 = new Uint32Array(packed.params);
+    const maxRX = u32[A_MAX_RADIUS_X];
+    const maxRY = u32[A_MAX_RADIUS_Y];
+    for (let oy = 0; oy < 8; oy++) {
       for (let ox = 0; ox < 8; ox++) {
         const baseX = ox * 2;
-        let sum = 0;
-        for (let i = -klass.radiusX; i <= klass.radiusX; i++) {
-          const sx = baseX + i;
-          if (sx < 0 || sx >= 16) continue;
-          sum += klass.kernelX[i + klass.radiusX];
-        }
-        expect(packed.kernels[xRecipOffset + ox]).toBeCloseTo(1 / sum, 5);
-      }
-      for (let oy = 0; oy < 8; oy++) {
         const baseY = oy * 2;
         let sum = 0;
-        for (let j = -klass.radiusY; j <= klass.radiusY; j++) {
-          const sy = baseY + j;
-          if (sy < 0 || sy >= 16) continue;
-          sum += klass.kernelY[j + klass.radiusY];
+        const y0 = Math.max(0, baseY - maxRY);
+        const y1 = Math.min(15, baseY + maxRY);
+        const x0 = Math.max(0, baseX - maxRX);
+        const x1 = Math.min(15, baseX + maxRX);
+        for (let sy = y0; sy <= y1; sy++) {
+          for (let sx = x0; sx <= x1; sx++) {
+            const h = hist.hits[sy * 16 + sx];
+            if (h <= 0) continue;
+            const e =
+              packed.classOf[(sy >> 1) * 8 + (sx >> 1)] * ADAPTIVE_CLASS_U32S;
+            const rx = packed.classTable[e];
+            const ry = packed.classTable[e + 1];
+            const u = sx - baseX;
+            const v = sy - baseY;
+            if (Math.abs(u) > rx || Math.abs(v) > ry) continue;
+            sum +=
+              h *
+              packed.kernels[packed.classTable[e + 2] + u + rx] *
+              packed.kernels[packed.classTable[e + 3] + v + ry] *
+              packed.kernels[packed.classTable[e + 4] + sx] *
+              packed.kernels[packed.classTable[e + 5] + sy];
+          }
         }
-        expect(packed.kernels[yRecipOffset + oy]).toBeCloseTo(1 / sum, 5);
+        const expected = cpu.hits[oy * 8 + ox];
+        expect(Math.abs(sum - expected)).toBeLessThanOrEqual(
+          1e-5 * Math.max(1, expected),
+        );
       }
     }
   });
@@ -2692,20 +2728,22 @@ describe("packGpuAdaptive", () => {
     expect(packed.occBits[3]).toBe(0);
   });
 
-  it("charges each cell the base work plus its full in-bounds footprint, and totals them", () => {
+  it("charges each cell the base work plus the widest class's in-bounds footprint, and totals them", () => {
     const hist = source(16, 16);
     const packed = packGpuAdaptive(hist, 8, 8, PARAMS);
     const map = adaptiveClassMap(hist, 8, 8, PARAMS);
+    const u32 = new Uint32Array(packed.params);
+    expect(u32[A_MAX_RADIUS_X]).toBe(map.maxRadiusX);
+    expect(u32[A_MAX_RADIUS_Y]).toBe(map.maxRadiusY);
     let expectedTotal = 0;
     for (let oy = 0; oy < 8; oy++) {
       for (let ox = 0; ox < 8; ox++) {
-        const klass = map.classes[map.classOf[oy * 8 + ox]];
         const baseX = ox * 2;
         const baseY = oy * 2;
-        const x0 = Math.max(0, baseX - klass.radiusX);
-        const x1 = Math.min(15, baseX + klass.radiusX);
-        const y0 = Math.max(0, baseY - klass.radiusY);
-        const y1 = Math.min(15, baseY + klass.radiusY);
+        const x0 = Math.max(0, baseX - map.maxRadiusX);
+        const x1 = Math.min(15, baseX + map.maxRadiusX);
+        const y0 = Math.max(0, baseY - map.maxRadiusY);
+        const y1 = Math.min(15, baseY + map.maxRadiusY);
         const expected = 1 + (x1 - x0 + 1) * (y1 - y0 + 1);
         expect(packed.cellWork[oy * 8 + ox]).toBe(expected);
         expectedTotal += expected;

@@ -2915,36 +2915,44 @@ describe("adaptiveClassMap", () => {
     estimatorCurve: 0.4,
   };
 
-  /** Independent restatement of the job's radius formula and kernel
-   * derivation (the docs' ALGORITHM steps 1-3), so this suite can't
-   * coincidentally agree with a matching mistake in the shared function. */
+  /** Independent restatement of flam3's width curve and kernel (rect.c /
+   * filters.c, the docs' ALGORITHM steps 2-4), box-summed over a home block,
+   * so this suite can't coincidentally agree with a matching mistake in the
+   * shared function. */
   function expectedClass(
     localCount: number,
     scale: number,
     params: DensityEstimatorParams = PARAMS,
-  ): { quantized: number; sigma: number; radius: number; kernel: number[] } {
-    const estimatorRadius = Math.max(0, params.estimatorRadius);
-    const minimum = Math.min(
-      estimatorRadius,
-      Math.max(0, params.estimatorMinimumRadius),
+  ): { quantized: number; radius: number; kernel: number[] } {
+    const max = Math.max(0, params.estimatorRadius) + 1 / scale;
+    const min =
+      Math.min(
+        Math.max(0, params.estimatorRadius),
+        Math.max(0, params.estimatorMinimumRadius),
+      ) +
+      1 / scale;
+    const width = Math.min(
+      max,
+      Math.max(min, max / Math.max(1, localCount) ** params.estimatorCurve),
     );
-    const radius = Math.min(
-      estimatorRadius,
-      Math.max(
-        minimum,
-        estimatorRadius / Math.max(1, localCount) ** params.estimatorCurve,
-      ),
-    );
-    const quantized = Math.round(radius / 0.5) * 0.5;
-    const phase = 0.5 * (scale - 1);
-    const sigma = Math.max(quantized, 0.3) * scale;
-    const kernelRadius = Math.max(1, Math.ceil(sigma * 3));
-    const kernel: number[] = [];
-    for (let k = -kernelRadius; k <= kernelRadius; k++) {
-      const d = k - phase;
-      kernel.push(Math.exp(-(d * d) / (2 * sigma * sigma)));
+    const quantized = Math.max(1 / scale, Math.round(width / 0.5) * 0.5);
+    const h = quantized * scale;
+    const cut = Math.max(0, Math.ceil(h) - 1);
+    const g = new Map<number, number>();
+    let sum = 0;
+    for (let k = -cut; k <= cut; k++) {
+      const v = Math.exp(-4.5 * (k / h) ** 2);
+      g.set(k, v);
+      sum += v;
     }
-    return { quantized, sigma, radius: kernelRadius, kernel };
+    const radius = cut + scale - 1;
+    const kernel: number[] = [];
+    for (let u = -radius; u <= radius; u++) {
+      let box = 0;
+      for (let i = 0; i < scale; i++) box += (g.get(i - u) ?? 0) / sum;
+      kernel.push(box);
+    }
+    return { quantized, radius, kernel };
   }
 
   function sourceWithHomeCounts(
@@ -2965,21 +2973,23 @@ describe("adaptiveClassMap", () => {
     return hist;
   }
 
-  it("maps a cell's home-block count to the quantized radius class the curve asks for", () => {
-    const hist = sourceWithHomeCounts(new Map([[0, 1]])); // cell (0,0): count 1.
+  it("maps a cell's home-block count to flam3's quantized width class, kernel box-summed over the block", () => {
+    const hist = sourceWithHomeCounts(new Map([[0, 3]])); // cell (0,0): count 3.
     const map = adaptiveClassMap(hist, 4, 4, PARAMS);
-    const expected = expectedClass(1, 2);
+    const expected = expectedClass(3, 2);
     const klass = map.classes[map.classOf[0]];
     expect(klass.radius).toBe(expected.quantized);
     expect(klass.radiusX).toBe(expected.radius);
     expect(klass.radiusY).toBe(expected.radius);
-    expect(Array.from(klass.kernelX)).toEqual(expected.kernel);
+    expect(klass.kernelX.length).toBe(expected.kernel.length);
+    klass.kernelX.forEach((w, i) =>
+      expect(w).toBeCloseTo(expected.kernel[i], 12),
+    );
   });
 
   it("sums the whole home block, not just its first source cell", () => {
     // Count 4 spread over four source cells of the same 2x2 home block must
-    // read as the same class as count 4 in one cell (9 vs 10 below is the
-    // control for distinct counts landing on DIFFERENT quantized classes).
+    // read as the same class as count 4 in one cell.
     const spread = createFlameHistogram(8, 8);
     spread.hits[0] = 1;
     spread.hits[1] = 1;
@@ -2993,7 +3003,7 @@ describe("adaptiveClassMap", () => {
     );
   });
 
-  it("shares one class across cells whose counts quantize to the same radius", () => {
+  it("shares one class across cells whose counts quantize to the same width", () => {
     const hist = sourceWithHomeCounts(
       new Map([
         [0, 9],
@@ -3001,41 +3011,62 @@ describe("adaptiveClassMap", () => {
       ]),
     );
     const map = adaptiveClassMap(hist, 4, 4, PARAMS);
-    // Both counts 9 and 10 land on the same quantized radius (1.5), so the
-    // two cells must reference one class instance.
+    expect(expectedClass(10, 2).quantized).toBe(expectedClass(9, 2).quantized);
     expect(map.classOf[0]).toBe(map.classOf[1]);
     expect(map.classes[map.classOf[0]].radius).toBe(
       expectedClass(9, 2).quantized,
     );
-    expect(expectedClass(10, 2).quantized).toBe(expectedClass(9, 2).quantized);
   });
 
-  it("gives an empty home block the widest radius and flags it homeEmpty", () => {
+  it("gives an empty home block the widest width, flam3's one-bucket +1 included", () => {
     const hist = sourceWithHomeCounts(new Map([[0, 2]]));
     const map = adaptiveClassMap(hist, 4, 4, PARAMS);
-    expect(Array.from(map.homeEmpty)).toEqual([
-      0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    ]);
-    expect(map.classes[map.classOf[1]].radius).toBe(PARAMS.estimatorRadius);
+    // estimatorRadius 4 + one source cell (1/2 output pixel at scale 2).
+    expect(map.classes[map.classOf[1]].radius).toBe(4.5);
+    expect(map.maxRadiusX).toBe(map.classes[map.classOf[1]].radiusX);
+    expect(map.maxRadiusY).toBe(map.classes[map.classOf[1]].radiusY);
   });
 
   it("clamps minimum above maximum to the maximum, matching the job's own clamp", () => {
-    const hist = sourceWithHomeCounts(new Map(), 8, 8);
+    const hist = sourceWithHomeCounts(new Map([[0, 10_000]]), 8, 8);
     const map = adaptiveClassMap(hist, 4, 4, {
       estimatorRadius: 4,
       estimatorMinimumRadius: 10,
       estimatorCurve: 0.4,
     });
-    expect(map.classes[map.classOf[0]].radius).toBe(4);
+    expect(map.classes[map.classOf[0]].radius).toBe(4.5);
   });
 
-  it("quantizes every class radius to a RADIUS_QUANTUM (0.5) multiple", () => {
+  it("quantizes every class width to a RADIUS_QUANTUM (0.5) multiple", () => {
     const counts = new Map<number, number>();
     for (let cell = 0; cell < 16; cell++) counts.set(cell, cell * 3 + 1);
     const map = adaptiveClassMap(sourceWithHomeCounts(counts), 4, 4, PARAMS);
     for (const klass of map.classes) {
       expect(klass.radius / 0.5).toBe(Math.round(klass.radius / 0.5));
     }
+  });
+
+  it("renormalizes a source near the edge so its whole mass stays on the frame", () => {
+    const hist = sourceWithHomeCounts(new Map([[5, 1]]), 16, 16, 2);
+    const map = adaptiveClassMap(hist, 8, 8, PARAMS);
+    const klass = map.classes[map.classOf[0]]; // an empty block: the widest class.
+    // Mass a source at column s spreads over the in-bounds output columns.
+    const spread = (s: number): number => {
+      let sum = 0;
+      for (let d = 0; d < 8; d++) {
+        const u = s - d * 2;
+        if (u >= -klass.radiusX && u <= klass.radiusX) {
+          sum += klass.kernelX[u + klass.radiusX] * klass.normX[s];
+        }
+      }
+      return sum;
+    };
+    // Every source — interior or at the edge — spreads exactly 1/scale.
+    expect(spread(0)).toBeCloseTo(0.5, 12);
+    expect(spread(8)).toBeCloseTo(0.5, 12);
+    expect(spread(15)).toBeCloseTo(0.5, 12);
+    // And the edge source's norm is larger: it was lifted, not left leaking.
+    expect(klass.normX[0]).toBeGreaterThan(klass.normX[8]);
   });
 });
 
@@ -3056,60 +3087,76 @@ describe("adaptiveDownsampleFlame", () => {
   });
 
   // -------------------------------------------------------------------------
-  // Oracle: a constant radius must reproduce downsampleFlame exactly
+  // Oracles: a zero width is a pass-through; mass is conserved
   // -------------------------------------------------------------------------
 
-  it("reproduces downsampleFlame exactly when estimatorRadius equals estimatorMinimumRadius", () => {
-    // A non-uniform, non-trivial field (several hit counts spanning orders of
-    // magnitude) so this isn't accidentally passing on a degenerate input —
-    // every cell's computed density differs, but the radius formula must
-    // still collapse to the same constant everywhere when max == min.
-    const hist = createFlameHistogram(6, 6);
-    const hot = [
-      { bucket: 0, hits: 1 },
-      { bucket: 7, hits: 50 },
-      { bucket: 14, hits: 1000 },
-      { bucket: 21, hits: 5 },
-      { bucket: 28, hits: 200_000 },
-      { bucket: 35, hits: 12 },
-    ];
-    let maxHits = 0;
-    for (const { bucket, hits } of hot) {
-      hist.hits[bucket] = hits;
-      hist.sumRGB[bucket * 3] = hits * 0.3;
-      hist.sumRGB[bucket * 3 + 1] = hits * 0.6;
-      hist.sumRGB[bucket * 3 + 2] = hits * 0.9;
-      maxHits = Math.max(maxHits, hits);
-    }
-    hist.maxHits = maxHits;
-
-    const radius = 1; // an exact multiple of RADIUS_QUANTUM (0.5) - no quantization rounding.
-    const adaptive = adaptiveDownsampleFlame(hist, 3, 3, {
-      estimatorRadius: radius,
-      estimatorMinimumRadius: radius,
-      estimatorCurve: 0.4, // irrelevant when max == min: whatever radius a count maps to is clamped to the same constant.
+  it("passes a same-size histogram through unchanged at estimatorRadius 0", () => {
+    // flam3's width at radius 0 is one source cell — a kernel that spreads
+    // nothing — so every bucket must come back exactly.
+    const hist = unevenSource();
+    const out = adaptiveDownsampleFlame(hist, 6, 6, {
+      estimatorRadius: 0,
+      estimatorMinimumRadius: 0,
+      estimatorCurve: 0.4,
     });
-    const fixed = downsampleFlame(hist, 3, 3, radius);
+    expect(Array.from(out.hits)).toEqual(Array.from(hist.hits));
+    expect(Array.from(out.sumRGB)).toEqual(Array.from(hist.sumRGB));
+  });
 
-    expect(Array.from(adaptive.hits)).toEqual(Array.from(fixed.hits));
-    expect(Array.from(adaptive.sumRGB)).toEqual(Array.from(fixed.sumRGB));
-    expect(adaptive.maxHits).toBe(fixed.maxHits);
+  it("box-averages each home block at estimatorRadius 0 under supersampling", () => {
+    const hist = unevenSource(); // 6x6 -> 3x3, home blocks of 2x2.
+    const out = adaptiveDownsampleFlame(hist, 3, 3, {
+      estimatorRadius: 0,
+      estimatorMinimumRadius: 0,
+      estimatorCurve: 0.4,
+    });
+    for (let oy = 0; oy < 3; oy++) {
+      for (let ox = 0; ox < 3; ox++) {
+        let block = 0;
+        for (let j = 0; j < 2; j++) {
+          for (let i = 0; i < 2; i++) {
+            block += hist.hits[(oy * 2 + j) * 6 + ox * 2 + i];
+          }
+        }
+        expect(out.hits[oy * 3 + ox]).toBeCloseTo(block / 4, 9);
+      }
+    }
+  });
+
+  it("conserves mass: every source's hits land somewhere on the frame, edges included", () => {
+    // Sources in the corner, on an edge and inside, at widths from widest to
+    // pin-sharp: the output's mean density must equal the input's.
+    const hist = createFlameHistogram(24, 24);
+    const hot = [
+      { b: 0, hits: 1 },
+      { b: 23, hits: 3 },
+      { b: 24 * 12, hits: 40 },
+      { b: 24 * 12 + 12, hits: 900 },
+      { b: 24 * 24 - 1, hits: 7 },
+    ];
+    let mass = 0;
+    for (const { b, hits } of hot) {
+      hist.hits[b] = hits;
+      hist.sumRGB[b * 3] = hits;
+      mass += hits;
+    }
+    const out = adaptiveDownsampleFlame(hist, 8, 8, {
+      estimatorRadius: 4,
+      estimatorMinimumRadius: 0,
+      estimatorCurve: 0.4,
+    });
+    // 24x24 -> 8x8: an output bucket is a MEAN over 9 source cells.
+    expect(out.hitMass * 9).toBeCloseTo(mass, 9);
   });
 
   // -------------------------------------------------------------------------
-  // Density -> radius mapping
+  // Density -> width mapping
   // -------------------------------------------------------------------------
 
-  // Each of these compares a cell's OWN reading (how much its raw value
-  // survives being pooled with its — empty, in every scenario below —
-  // neighbors) across two scenarios that differ only in what radius that
-  // cell's own local hit count resolves to: the WIDER the radius a cell
-  // gathers with, the more it dilutes its own peak by averaging in more
-  // (zero) neighbors. That is the directly observable effect of radius
-  // choice — not, e.g., how far a DIFFERENT cell's influence spreads (a
-  // neighboring empty cell's OWN radius depends on ITS OWN — always zero —
-  // local count, not on how dense a nearby source happens to be, so it
-  // is always the widest possible regardless of what is next to it).
+  // Each of these compares a source's OWN surviving reading — how much of
+  // its raw value stays in its own cell after it spreads — across two
+  // scenarios that differ only in what width that source's own count
+  // resolves to: the WIDER its kernel, the more of its mass leaves its cell.
 
   it("dilutes a low-count cell's own reading proportionally more than a high-count cell's", () => {
     const width = 60;
@@ -3185,10 +3232,8 @@ describe("adaptiveDownsampleFlame", () => {
   });
 
   it("keeps a heavily-sampled cell's own reading close to its raw value", () => {
-    // 200,000 hits resolves to estimatorRadius / 200_000 ** 0.4 ~= 0.08px,
-    // which quantizes below MIN_ADAPTIVE_FILTER_SIGMA's floor — but that
-    // floor does not mean the kernel is literally a 1-cell passthrough (see
-    // that constant's doc), so this checks "close to raw", not bit-exact.
+    // 200,000 hits resolves to flam3's minimum width (one source cell), a
+    // kernel that keeps the whole reading in place.
     const hist = createFlameHistogram(5, 5);
     hist.hits[12] = 200_000; // center bucket, and the histogram's only hits.
     hist.sumRGB[12 * 3] = 200_000;
@@ -3205,15 +3250,15 @@ describe("adaptiveDownsampleFlame", () => {
   });
 
   it("shapes the falloff with estimatorCurve: a lower curve dilutes a mid-count cell more than a higher curve does", () => {
-    // radius = estimatorRadius / count ** curve, so at 1000 hits a curve of
-    // 0.3 leaves 8 / 1000 ** 0.3 ~= 1.0px of blur while a curve of 3
-    // collapses to the sharp floor — the cell's own dilution should be
+    // width = (estimatorRadius + 1) / count ** curve, so at 20 hits a curve
+    // of 0.3 leaves 9 / 20 ** 0.3 ~= 3.7px of spread while a curve of 3
+    // collapses to the one-cell floor — the cell's own dilution should be
     // visibly larger at the low curve.
     const width = 30;
     const height = 4;
     const hist = createFlameHistogram(width, height);
     const midBucket = 2 * width + 5;
-    const midHits = 1000;
+    const midHits = 20;
     hist.hits[midBucket] = midHits;
     hist.sumRGB[midBucket * 3] = midHits;
     hist.maxHits = midHits;
@@ -3315,29 +3360,26 @@ describe("adaptiveDownsampleFlame", () => {
   });
 
   // -------------------------------------------------------------------------
-  // Edge handling
+  // Scatter, not gather: no halo around dense structure
   // -------------------------------------------------------------------------
 
-  it("does not darken a hit near the border for lack of off-histogram neighbors", () => {
-    // A uniform field downsamples to an equally uniform result everywhere,
-    // including at the edges, exactly like downsampleFlame's own version of
-    // this test — the density estimate is uniform too, so every cell picks
-    // the same radius, isolating the edge-renormalization behavior.
-    const hist = createFlameHistogram(6, 6);
-    for (let i = 0; i < hist.hits.length; i++) {
-      hist.hits[i] = 40;
-      hist.sumRGB[i * 3] = 40;
+  it("leaves the dark beside a dense filament dark instead of pulling it into a halo", () => {
+    // The measured haze this pass corrects: an empty cell next to a dense
+    // source used to pick the WIDEST radius from its own (zero) count and
+    // gather the source into itself. flam3 spreads by the SOURCE's density,
+    // so a well-sampled line leaves its empty neighbor empty.
+    const hist = createFlameHistogram(20, 20);
+    for (let y = 0; y < 20; y++) {
+      hist.hits[y * 20 + 10] = 5000; // a dense vertical filament at x = 10.
+      hist.sumRGB[(y * 20 + 10) * 3] = 5000;
     }
-    hist.maxHits = 40;
-
-    const out = adaptiveDownsampleFlame(hist, 3, 3, {
-      estimatorRadius: 3,
-      estimatorMinimumRadius: 1,
+    const out = adaptiveDownsampleFlame(hist, 20, 20, {
+      estimatorRadius: 9,
+      estimatorMinimumRadius: 0,
       estimatorCurve: 0.4,
     });
-    const corner = out.hits[0];
-    const center = out.hits[1 * 3 + 1];
-    expect(corner).toBeCloseTo(center, 6);
+    expect(out.hits[10 * 20 + 12]).toBe(0);
+    expect(out.hits[10 * 20 + 10]).toBeCloseTo(5000, 6);
   });
 
   // -------------------------------------------------------------------------

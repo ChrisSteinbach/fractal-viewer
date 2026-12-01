@@ -1306,97 +1306,58 @@ export function downsampleFlame(
 }
 
 /**
- * Controls for {@link adaptiveDownsampleFlame}'s per-cell blur radius —
- * flam3's "density estimation" parameters.
+ * Controls for {@link adaptiveDownsampleFlame}'s per-source kernel width —
+ * flam3's "density estimation" parameters, with flam3's meanings.
  */
 export interface DensityEstimatorParams {
-  /** Blur radius (output pixels) for a cell with ~zero local density — the
-   * widest the kernel ever gets, filling gaps in sparse/noisy regions. */
+  /** flam3's `estimator_radius`: the kernel width (output pixels, before
+   * flam3's one-bucket `+1`) a source cell with ~one hit spreads over — the
+   * widest any kernel gets, filling gaps in sparse/noisy regions. The width
+   * is where the kernel is CUT, not its sigma (see
+   * {@link adaptiveDownsampleFlame}'s ALGORITHM). */
   estimatorRadius: number;
-  /** Floor for the radius a densely-sampled cell narrows to; 0 leaves
-   * well-sampled regions pin-sharp. Clamped to `estimatorRadius` if given a
-   * larger value, so "minimum" can never exceed "maximum". */
+  /** flam3's `estimator_minimum`: the floor a densely-sampled source's width
+   * narrows to; 0 leaves well-sampled regions pin-sharp (a width of one
+   * source cell, which spreads nothing). Clamped to `estimatorRadius` if
+   * given a larger value, so "minimum" can never exceed "maximum". */
   estimatorMinimumRadius: number;
-  /** Shapes how quickly the radius narrows as a cell's own hit count grows
-   * (see {@link adaptiveDownsampleFlame}'s doc for the exact curve —
-   * `estimatorRadius / count ** estimatorCurve`, flam3's own formula and
-   * parameter). Below 1, the radius narrows gently with count, so even
-   * moderately-sampled cells keep some smoothing; above 1, it collapses to
-   * `estimatorMinimumRadius` after just a few hits. flam3-ish values sit
-   * around 0.3-0.6. */
+  /** flam3's `estimator_curve`: how quickly the width narrows as a source's
+   * own hit count grows — `width / count ** estimatorCurve`. Below 1 the
+   * width narrows gently, so moderately-sampled regions keep some
+   * smoothing; above 1 it collapses to the minimum after a few hits. flam3's
+   * default is 0.4. */
   estimatorCurve: number;
 }
 
-/** Steps (in output pixels) between distinct precomputed kernel radii in
- * {@link adaptiveDownsampleFlame} — see its doc for why radii are quantized
- * into a small cache instead of every cell building its own kernel. */
+/** Steps (in output pixels) between distinct precomputed kernel widths in
+ * {@link adaptiveDownsampleFlame} — see its doc for why widths are quantized
+ * into a small set of classes instead of every source building its own
+ * kernel. */
 const RADIUS_QUANTUM = 0.5;
 
-/** Side length (source cells) of one occupancy tile in
- * {@link adaptiveDownsampleFlame}'s occupied-footprint clipping — see the
- * summed-area-table paragraph in its doc. Small enough that a tile is a
- * fine-grained emptiness probe and the retrieved occupied bounding box hugs
- * the content, large enough that the table stays small (~1/16th of the
- * histogram's cell count). Chosen by measurement: on the imported Electric
- * Sheep corpus at 960x540 output the clipped scan is 20-40% smaller at 4
- * than at 16, and a 4-bit-per-axis corner is a generous pad around any
- * radius class the app can configure. EXPORTED because the GPU adaptive
- * port's occupancy reduction must tile the same way for its clip to select
- * the same cells — the mappings are one definition here, restated only in
- * the generated WGSL's `TILE` constant. */
+/**
+ * Side length (source cells) of one occupancy tile in the GPU adaptive
+ * port's occupied-footprint clip (`flame-gpu.ts`'s adaptive section). Small
+ * enough that a tile is a fine-grained emptiness probe and the occupied
+ * bounding box hugs the content, large enough that the table stays small
+ * (~1/16th of the histogram's cell count). Chosen by measurement on the
+ * imported Electric Sheep corpus at 960x540 output, when the CPU pass was
+ * the same clipped gather: the clipped scan was 20-40% smaller at 4 than at
+ * 16. EXPORTED because the generated WGSL interpolates it as `TILE`.
+ */
 export const OCCUPANCY_TILE = 4;
 
 /**
- * Floor for {@link adaptiveDownsampleFlame}'s kernel sigma — DELIBERATELY
- * much larger than `downsampleFlame`'s `MIN_FILTER_SIGMA`, and not shared
- * with it, for a real reason, not just belt-and-suspenders:
- * `estimatorMinimumRadius: 0` ("pin-sharp at full density") is an expected,
- * commonly-used setting here, unlike `downsampleFlame`'s `filterRadius`,
- * which is always a fixed non-zero constant in practice (0 only ever occurs
- * in that function's own pass-through unit test).
- *
- * A radius that rounds to (quantizes to) 0 combined with an EVEN supersample
- * factor (phase = 0.5, exactly between two source cells — see the phase
- * comment below) is exactly the failure mode this guards: at
- * `downsampleFlame`'s tiny `1e-3` floor, the Gaussian's weight at the
- * nearest actual grid offset (0.5 cells away, since nothing sits exactly on
- * the phase-shifted peak) underflows to precisely 0.0 in double precision —
- * `weightSum` for that output cell is then also exactly 0, and the
- * `weightSum > 0` guard silently skips writing it, leaving a BLACK HOLE at
- * exactly the densest, most important part of the image (a high sample count
- * is what maps to `estimatorMinimumRadius` in the first place). 0.3 keeps the
- * weight at a half-cell offset comfortably away from underflow (`exp(-0.25 /
- * (2 * (0.3 * 2) ** 2))` ~= 0.7, not ~0) while still being narrow enough
- * that "pin-sharp" reads as sharp — this only changes anything for a radius
- * that would otherwise have quantized below 0.3; any real, non-degenerate
- * radius is unaffected (`Math.max(radius, 0.3)` is a no-op once radius
- * clears that bar).
- */
-const MIN_ADAPTIVE_FILTER_SIGMA = 0.3;
-
-/**
- * The number of source taps one output cell's clipped gather may scan: the
- * kernel's `(2 * radiusX + 1) x (2 * radiusY + 1)` footprint clipped to the
- * source histogram's bounds and to the occupied bounding box the planner
- * found (`clipX0`..`clipY1`, inclusive source coordinates; pass the full
- * in-bounds rect for a cell that isn't clipped). This is the adaptive pass's
- * WORK unit, and it is deliberately ONE exported definition shared by the
- * planner (which sums it into {@link AdaptiveDownsampleJob.total}) and the
- * gather (which charges the same value per cell as it runs) — the two can
- * never drift, so a job's `done` reaches exactly `total`. A later change to
- * what a cell actually gathers updates this function and the loop together,
- * in one place.
- *
- * The clip box is the occupied-tile bounding box already intersected with
- * the kernel's in-bounds rectangle, so this is the area the gather's bitmap
- * scan covers — an upper bound on the bits it visits (empty regions inside
- * the box are skipped at word resolution), chosen because the planner can
- * evaluate it in O(1) and the alternative — counting the set bits — cost a
- * multi-second synchronous pre-pass on the measured corpus.
+ * The number of source taps one output cell's clipped GPU gather may scan:
+ * the `(2 * radiusX + 1) x (2 * radiusY + 1)` footprint clipped to the
+ * source histogram's bounds and to an occupied bounding box (`clipX0`..
+ * `clipY1`, inclusive source coordinates; pass the full in-bounds rect for
+ * an unclipped cell). This is the GPU adaptive port's WORK unit, the one
+ * definition its packer charges per cell (`packGpuAdaptive`'s `cellWork`)
+ * and the worker's `estimateProgress` totals report.
  *
  * `baseX`/`baseY` are the cell's home source coordinate and `radiusX`/
- * `radiusY` the (already quantized) kernel half-extents — the same numbers
- * the gather's own bounds use.
+ * `radiusY` the footprint half-extents.
  */
 export function adaptiveGatherWork(
   baseX: number,
@@ -1418,42 +1379,31 @@ export function adaptiveGatherWork(
 }
 
 /**
- * Work charged to every output cell on top of its gather taps — the
- * local-count home-block sum, radius mapping and occupancy-table query each
- * cell pays before it can gather. Keeping it nonzero also keeps
- * {@link AdaptiveDownsampleJob.total} positive for an all-empty frame (so
- * progress is always a real fraction) and makes a pass across far-field
- * skip rows advance instead of freezing at 0%. EXPORTED because the GPU
- * port's progress charges the same base unit in its own per-cell work sum —
- * one definition, not two.
+ * Work charged to every output cell on top of its taps — the GPU gather's
+ * per-cell class/footprint setup, and the CPU scatter's final write of the
+ * cell. Keeping it nonzero also keeps {@link AdaptiveDownsampleJob.total}
+ * positive for an all-empty frame (so progress is always a real fraction).
+ * EXPORTED because the GPU port's progress charges the same base unit in
+ * its own per-cell work sum — one definition, not two.
  */
 export const ADAPTIVE_CELL_BASE_WORK = 1;
 
 /**
- * Footprint size (source cells) below which the plan skips the occupied-box
- * search entirely: a kernel this small is already cheap, and the SAT probes
- * that bound a clip would cost more than the gather they prune. Above it the
- * search runs whenever the footprint isn't tile-saturated — the measured
- * imported-genome kernels are 199x199 source cells, three orders of
- * magnitude past this bar.
- */
-const ADAPTIVE_CLIP_MIN_CELLS = 64;
-
-/**
- * A resumable {@link adaptiveDownsampleFlame} pass: the same per-cell gather,
- * split into bounded {@link run} steps that report work done against a total
- * fixed before the first tap is gathered. The flame worker drives one of
+ * A resumable {@link adaptiveDownsampleFlame} pass: the same scatter, split
+ * into bounded {@link run} steps that report work done against a total
+ * fixed before the first tap is spread. The flame worker drives one of
  * these across scheduler ticks so the finished-frame density estimate can
  * report determinate progress and yield to live commands; the one-shot
  * wrapper below is the same job run to completion in a single step, so the
  * two can never render different frames.
  *
- * The split is safe for the output because every cell is computed from the
- * same inputs in the same row-major order regardless of where a step
- * boundary falls, and `maxHits`/`hitMass` are accumulated in that same
- * order. Work units are whole numbers (the per-cell base plus the clipped
- * footprint's cell count), so summing them in bands versus one pass is exact
- * in Float64 — `done` reaches `total` exactly, not approximately.
+ * The split is safe for the output because every source is spread in the
+ * same row-major order regardless of where a step boundary falls, into a
+ * private accumulator the target only receives once the pass finishes (a
+ * reused target — possibly the shared buffer the main thread tone-maps
+ * from — never shows a half-spread frame). Work units are whole numbers, so
+ * summing them in bands versus one pass is exact in Float64 — `done`
+ * reaches `total` exactly, not approximately.
  */
 export interface AdaptiveDownsampleJob {
   /** Predicted total work, fixed when the job is created. Always positive. */
@@ -1462,11 +1412,11 @@ export interface AdaptiveDownsampleJob {
    * {@link run} first returns true. */
   readonly done: number;
   /**
-   * Run output cells in row-major order until at least `workBudget` more work
+   * Run sources in row-major order until at least `workBudget` more work
    * units have been charged, or the pass completes. Returns true once the
    * pass is complete (subsequent calls are no-ops returning true). At least
-   * one cell always runs, so any budget makes progress — the caller's band
-   * can therefore never wedge.
+   * one unit of work always runs, so any budget makes progress — the
+   * caller's band can therefore never wedge.
    */
   run(workBudget: number): boolean;
   /**
@@ -1478,81 +1428,145 @@ export interface AdaptiveDownsampleJob {
 }
 
 /**
- * One distinct quantized kernel radius in {@link adaptiveClassMap}: the
- * separable Gaussian pair every output cell in that class gathers. Built in
- * SOURCE-cell units per axis, from the same `phase`/`sigma`/`Math.exp`
- * expressions {@link adaptiveDownsampleFlame}'s ALGORITHM step 3 has always
- * used, so a class's kernels are exactly what a per-cell `kernelIndexFor`
- * cache would have built for the same quantized radius.
+ * One distinct quantized kernel width in {@link adaptiveClassMap}: the
+ * separable, box-integrated scatter weights every SOURCE cell in that class
+ * spreads with, plus the per-source in-bounds renormalization. Built in
+ * SOURCE-cell units per axis.
  *
- * This is the shape BOTH consumers share: the CPU planner wraps each class
- * with its own exact-weight memo (see `planAdaptiveDownsample`), while the
- * GPU adaptive-display seam narrows `kernelX`/`kernelY` to f32 and uploads
- * them — so the two engines can never pick a different kernel for a cell.
+ * Indexing (x shown; y is the same with rows): a source at column `sx`
+ * contributes to the output cell whose home block starts at column `baseX`
+ * with weight `kernelX[sx - baseX + radiusX] * normX[sx]` (times the y
+ * pair). `kernelX` is flam3's 1-D kernel box-summed over the `scaleX`
+ * source columns of that home block — exactly "spread at source resolution,
+ * then box-average into output cells", which is what keeps a narrow kernel
+ * mass-exact under supersampling. Offsets past the kernel's reach hold 0.
+ *
+ * This is the shape BOTH engines share: the CPU job scatters with it, and
+ * the GPU adaptive seam narrows the four arrays to f32 and gathers with
+ * them — so the two can never pick a different kernel for a source.
  */
 export interface AdaptiveRadiusClass {
-  /** The quantized radius this class was created for, in output pixels — a
-   * multiple of `RADIUS_QUANTUM`. */
+  /** The quantized flam3 width this class was created for, in output pixels
+   * — a multiple of `RADIUS_QUANTUM`. */
   radius: number;
-  /** Gaussian sigma in source cells, per axis (phase-corrected by the
-   * supersample scale). */
-  sigmaX: number;
-  sigmaY: number;
-  /** Kernel half-extents in source cells: `max(1, ceil(3 * sigma))`. */
+  /** flam3's width `h` in source cells, per axis (`radius * scale`): the
+   * kernel is `exp(-4.5 d^2 / h^2)`, cut at `ceil(h) - 1` cells. */
+  widthX: number;
+  widthY: number;
+  /** Half-extents of {@link kernelX}/{@link kernelY}: the cut plus the
+   * home block's `scale - 1` (the box sum's reach). */
   radiusX: number;
   radiusY: number;
-  /** Weight of source offset `k` at `[k + radiusX]` / `[k + radiusY]`. */
+  /** Box-summed weight at source-minus-block-origin offset `u`, stored at
+   * `[u + radiusX]` / `[u + radiusY]`. */
   kernelX: Float64Array;
   kernelY: Float64Array;
+  /** Per SOURCE column/row: `1 / (scale * in-bounds kernel sum)` — the
+   * renormalization that keeps a source near the frame's edge from losing
+   * the mass its kernel would spread off-image, and folds in the box
+   * average's `1 / scale`. Length `srcWidth` / `srcHeight`. */
+  normX: Float64Array;
+  normY: Float64Array;
 }
 
 /**
- * {@link adaptiveClassMap}'s result: the per-cell kernel-CLASS assignment
- * that is the first step of {@link createAdaptiveDownsampleJob}'s plan, in
- * the one shape both engines consume.
+ * {@link adaptiveClassMap}'s result: the per-output-cell kernel-CLASS
+ * assignment, in the one shape both engines consume. A source cell's class
+ * is the class of the output cell whose home block contains it.
  *
- * Extracted so the class mapping cannot drift between the CPU planner and
+ * Extracted so the class mapping cannot drift between the CPU scatter and
  * the GPU adaptive-display seam, and — the load-bearing half — so it stays
- * CPU-side: a quantized radius-class boundary is a DISCONTINUITY in the
- * output (one cell's normalization jumps by a percent, not an ULP, when its
- * radius class flips), so the class must be chosen from f64 counts, never
- * picked by f32 GPU arithmetic. Uploading the map means only the per-cell
- * GATHER arithmetic below it is f32.
+ * CPU-side: a quantized width-class boundary is a DISCONTINUITY in the
+ * output, so the class must be chosen from f64 counts, never picked by f32
+ * GPU arithmetic. Uploading the map means only the per-tap arithmetic is
+ * f32.
  */
 export interface AdaptiveClassMap {
   /**
    * Kernel class index per output cell, row-major (`row * outWidth + col`),
    * indexing {@link classes}. Every cell gets a class — an empty home block
-   * maps to the widest radius, exactly as the unclipped gather would compute
-   * it; the empty-footprint SKIP is the planner's own `-1` on its private
-   * `plan` array, not a value here. The GPU seam has no `-1` either: it
-   * derives its skip from its own occupancy table, exactly as the CPU gather
-   * does.
+   * maps to the widest width, which no source ever spreads with (an empty
+   * block holds no source).
    */
   classOf: Int32Array<ArrayBuffer>;
-  /** Distinct classes in first-use order (row-major cell order, the order
-   * the old per-class kernel cache created them in). */
+  /** Distinct classes in first-use order (row-major cell order). */
   classes: AdaptiveRadiusClass[];
-  /** `1` for an output cell whose `scaleX x scaleY` home block holds no
-   * hits — the planner's own empty-footprint probe condition
-   * (`localCount <= 0`), shared so the class mapping and the planner cannot
-   * disagree about which cells are empty. */
-  homeEmpty: Uint8Array<ArrayBuffer>;
+  /** The widest `radiusX`/`radiusY` over {@link classes} — the footprint a
+   * GATHER must scan so that every source whose kernel reaches a cell is
+   * visited. */
+  maxRadiusX: number;
+  maxRadiusY: number;
+}
+
+/** flam3's 1-D density-estimation kernel for width `h` source cells (rect.c
+ * / filters.c `flam3_create_de_filters`: the Gaussian filter
+ * `exp(-2 x^2)` at `x = 1.5 d / h`, nonzero only out to `ceil(h) - 1`
+ * cells), normalized to unit sum. Index `k + cut` for offset `k`. */
+function flam3DeKernel(h: number): Float64Array {
+  const cut = Math.max(0, Math.ceil(h) - 1);
+  const g = new Float64Array(2 * cut + 1);
+  let sum = 0;
+  for (let k = -cut; k <= cut; k++) {
+    const d = (1.5 * k) / h;
+    const v = Math.exp(-2 * d * d);
+    g[k + cut] = v;
+    sum += v;
+  }
+  for (let k = 0; k < g.length; k++) g[k] /= sum;
+  return g;
+}
+
+/** Box-sum `g` (cut `cut`) over a `scale`-cell home block: entry
+ * `u + radius` holds `sum_{i < scale} g(i - u)`, `radius = cut + scale - 1`
+ * — see {@link AdaptiveRadiusClass}'s indexing note. */
+function boxSummedKernel(g: Float64Array, scale: number): Float64Array {
+  const cut = (g.length - 1) / 2;
+  const radius = cut + scale - 1;
+  const out = new Float64Array(2 * radius + 1);
+  for (let u = -radius; u <= radius; u++) {
+    let sum = 0;
+    for (let i = 0; i < scale; i++) {
+      const k = i - u;
+      if (k >= -cut && k <= cut) sum += g[k + cut];
+    }
+    out[u + radius] = sum;
+  }
+  return out;
+}
+
+/** Per-source renormalization for one axis: `1 / (scale * sum over
+ * in-bounds output cells of the box-summed weight)`. An interior source's
+ * sum is the whole kernel (1), so its entry is exactly the box average's
+ * `1 / scale`; a source within reach of the edge spreads its full mass over
+ * the cells it can reach instead of leaking the rest off-image. */
+function edgeNorm(
+  kernel: Float64Array,
+  radius: number,
+  srcSize: number,
+  outSize: number,
+  scale: number,
+): Float64Array {
+  const norm = new Float64Array(srcSize);
+  for (let s = 0; s < srcSize; s++) {
+    const lo = Math.max(0, Math.ceil((s - radius) / scale));
+    const hi = Math.min(outSize - 1, Math.floor((s + radius) / scale));
+    let sum = 0;
+    for (let d = lo; d <= hi; d++) sum += kernel[s - d * scale + radius];
+    norm[s] = sum > 0 ? 1 / (scale * sum) : 0;
+  }
+  return norm;
 }
 
 /**
- * Resolve one output cell's local count to its kernel class — the local-
- * count -> radius -> quantized-class first step of
- * {@link createAdaptiveDownsampleJob}'s ALGORITHM (steps 1-3), extracted as
- * THE definition both the CPU planner and the GPU adaptive-display seam
- * consume. Params are clamped here exactly as the job always clamped them
- * (`estimatorRadius >= 0`, `estimatorMinimumRadius` in
- * `[0, estimatorRadius]`), so no caller can re-derive a different radius
+ * Resolve every output cell's home-block count to its kernel class — steps
+ * 1-3 of {@link adaptiveDownsampleFlame}'s ALGORITHM, extracted as THE
+ * definition both the CPU scatter and the GPU adaptive-display seam consume.
+ * Params are clamped here (`estimatorRadius >= 0`, `estimatorMinimumRadius`
+ * in `[0, estimatorRadius]`), so no caller can re-derive a different width
  * rule.
  *
- * The walk is row-major and classes are minted on first use, which is what
- * keeps a class's index stable across both consumers and byte-identical to
- * the kernel cache this replaced.
+ * The walk is row-major and classes are minted on first use, which keeps a
+ * class's index stable across both consumers.
  */
 export function adaptiveClassMap(
   hist: FlameHistogram,
@@ -1563,24 +1577,23 @@ export function adaptiveClassMap(
   const { width: srcWidth, height: srcHeight, hits: srcHits } = hist;
   const scaleX = srcWidth / outWidth;
   const scaleY = srcHeight / outHeight;
-  // The same constant per-axis phase the cached kernels below (and
-  // downsampleFlame before them) rely on: every output cell's footprint
-  // center sits at this fixed fractional offset from its nearest source-cell
-  // grid line, regardless of which cell, so it is baked into every kernel
-  // once.
-  const phaseX = 0.5 * (scaleX - 1);
-  const phaseY = 0.5 * (scaleY - 1);
   const estimatorRadius = Math.max(0, params.estimatorRadius);
   const estimatorMinimumRadius = Math.min(
     estimatorRadius,
     Math.max(0, params.estimatorMinimumRadius),
   );
+  // flam3's `comp_max_radius = max_rad * ss + 1`: the `+1` is one SOURCE
+  // cell ("the assumed distance to the first pixel"), so in output pixels it
+  // is `1 / scale`.
+  const bucket = 1 / scaleX;
+  const widest = estimatorRadius + bucket;
+  const narrowest = estimatorMinimumRadius + bucket;
 
   const classes: AdaptiveRadiusClass[] = [];
   const classIndices = new Map<number, number>();
-  const outCells = outWidth * outHeight;
-  const classOf = new Int32Array(outCells);
-  const homeEmpty = new Uint8Array(outCells);
+  const classOf = new Int32Array(outWidth * outHeight);
+  let maxRadiusX = 0;
+  let maxRadiusY = 0;
 
   for (let oy = 0; oy < outHeight; oy++) {
     const baseY = oy * scaleY; // exact integer: the output cell's home row.
@@ -1588,7 +1601,8 @@ export function adaptiveClassMap(
       const baseX = ox * scaleX; // exact integer: the cell's home column.
 
       // Step 1: local density from this cell's home block, not a single
-      // (noisy) source cell.
+      // (noisy) source cell — flam3 sums its ss x ss neighborhood the same
+      // way.
       let localCount = 0;
       for (let j = 0; j < scaleY; j++) {
         const rowBase = (baseY + j) * srcWidth;
@@ -1596,755 +1610,250 @@ export function adaptiveClassMap(
           localCount += srcHits[rowBase + baseX + i];
         }
       }
-      const cell = oy * outWidth + ox;
-      if (localCount <= 0) homeEmpty[cell] = 1;
 
-      // Step 2: map the cell's own absolute count to a radius (see the
-      // job's ALGORITHM section for why absolute, not relative-to-peak).
-      // max(1, count) keeps an empty cell at exactly the widest radius
-      // instead of dividing by 0 ** curve.
-      const radius = Math.min(
-        estimatorRadius,
+      // Step 2: flam3's width curve on the ABSOLUTE count — `width /
+      // count ** curve`, clamped to [minimum, maximum]. max(1, count) keeps
+      // an empty block at exactly the widest width.
+      const width = Math.min(
+        widest,
         Math.max(
-          estimatorMinimumRadius,
-          estimatorRadius / Math.max(1, localCount) ** params.estimatorCurve,
+          narrowest,
+          widest / Math.max(1, localCount) ** params.estimatorCurve,
         ),
       );
 
-      // Step 3: resolve the (cached-by-quantized-radius) class.
-      const quantized = Math.round(radius / RADIUS_QUANTUM) * RADIUS_QUANTUM;
+      // Step 3: resolve the (cached-by-quantized-width) class. The floor at
+      // one source cell keeps quantization from rounding a pin-sharp width
+      // down to nothing.
+      const quantized = Math.max(
+        bucket,
+        Math.round(width / RADIUS_QUANTUM) * RADIUS_QUANTUM,
+      );
       let classIndex = classIndices.get(quantized);
       if (classIndex === undefined) {
-        const sigmaX = Math.max(quantized, MIN_ADAPTIVE_FILTER_SIGMA) * scaleX;
-        const sigmaY = Math.max(quantized, MIN_ADAPTIVE_FILTER_SIGMA) * scaleY;
-        const radiusX = Math.max(1, Math.ceil(sigmaX * 3));
-        const radiusY = Math.max(1, Math.ceil(sigmaY * 3));
-        const kernelX = new Float64Array(2 * radiusX + 1);
-        for (let k = -radiusX; k <= radiusX; k++) {
-          const d = k - phaseX;
-          kernelX[k + radiusX] = Math.exp(-(d * d) / (2 * sigmaX * sigmaX));
-        }
-        const kernelY = new Float64Array(2 * radiusY + 1);
-        for (let k = -radiusY; k <= radiusY; k++) {
-          const d = k - phaseY;
-          kernelY[k + radiusY] = Math.exp(-(d * d) / (2 * sigmaY * sigmaY));
-        }
+        const widthX = quantized * scaleX;
+        const widthY = quantized * scaleY;
+        const kernelX = boxSummedKernel(flam3DeKernel(widthX), scaleX);
+        const kernelY = boxSummedKernel(flam3DeKernel(widthY), scaleY);
+        const radiusX = (kernelX.length - 1) / 2;
+        const radiusY = (kernelY.length - 1) / 2;
         classIndex = classes.length;
         classes.push({
           radius: quantized,
-          sigmaX,
-          sigmaY,
+          widthX,
+          widthY,
           radiusX,
           radiusY,
           kernelX,
           kernelY,
+          normX: edgeNorm(kernelX, radiusX, srcWidth, outWidth, scaleX),
+          normY: edgeNorm(kernelY, radiusY, srcHeight, outHeight, scaleY),
         });
         classIndices.set(quantized, classIndex);
+        if (radiusX > maxRadiusX) maxRadiusX = radiusX;
+        if (radiusY > maxRadiusY) maxRadiusY = radiusY;
       }
-      classOf[cell] = classIndex;
+      classOf[oy * outWidth + ox] = classIndex;
     }
   }
-  return { classOf, classes, homeEmpty };
+  return { classOf, classes, maxRadiusX, maxRadiusY };
 }
 
-/** One quantized-radius class's precomputed kernels plus the planner-only
- * exact-weight memo — see {@link exactAdaptiveWeightSum}. Held by INDEX on
- * the plan so the gather never repeats quantization or `Math.exp`. */
-interface AdaptiveKernel extends AdaptiveRadiusClass {
-  /**
-   * Exact flat-order weight normalization for each (in-bounds x range,
-   * in-bounds y range) pair this class has been asked for, keyed by
-   * `xRangeId * yRangeCount + yRangeId`. The fill reproduces the gather's
-   * own term order (`sum += wy * kx`, j ascending, i ascending within a
-   * row), so a clipped cell's normalization is bit-identical to the flat
-   * loop's — unlike the separable product, which is mathematically equal
-   * but moves the Float64 result at ULP level. Bounded by the distinct
-   * range pairs actually encountered (one entry for the common interior
-   * case) and filled lazily at plan time.
-   */
-  weightMemo: Map<number, number>;
-  /** Memo key stride: the number of distinct y ranges, `2 * radiusY + 1`. */
-  yRangeCount: number;
+/** Output-cell range `[lo, hi]` (inclusive, clamped to the frame) a source
+ * at `s` reaches with half-extent `radius` — the cells whose home-block
+ * origin `d * scale` lies within `radius` of it. */
+function reachLo(s: number, radius: number, scale: number): number {
+  return Math.max(0, Math.ceil((s - radius) / scale));
 }
-
-/** The plan phase's output: one kernel choice per output cell (`-1` is the
- * empty-footprint skip), the occupied source-space bounding box each gathered
- * cell is clipped to, the exact full-footprint weight normalization for
- * clipped cells, the cell-resolution occupied bitmap the clipped gather
- * walks, plus the pass's fixed work total. */
-interface AdaptivePlan {
-  plan: Int32Array;
-  kernels: AdaptiveKernel[];
-  bounds: Int32Array;
-  weights: Float64Array;
-  rowBits: Uint32Array;
-  total: number;
-  scaleX: number;
-  scaleY: number;
-}
-
-/**
- * Resolve a clipped cell's FULL-footprint weight sum — the sum over every
- * in-bounds tap, empty cells included, in the exact order the flat gather
- * loop would accumulate it. `xRangeId`/`yRangeId` identify the clipped
- * in-bounds ranges (see `planAdaptiveDownsample`'s id scheme); the sum is
- * memoized per class so each distinct range pair pays the flat loop once and
- * every cell after it is an O(1) lookup.
- *
- * The alternative — the separable factorization (sum of in-bounds kernelX)
- * x (sum of in-bounds kernelY), proven in `flame-gpu.ts` — is exact in real
- * arithmetic but changes the Float64 summation order, and this pass's
- * contract is that a rendered look never changes silently: a summation-order
- * change would have to be measured and disclosed. Memoizing the flat order
- * instead keeps the rendered output bit-identical to the unclipped pass, so
- * the delta question never arises: the harness sheet reports zero histogram
- * difference by construction.
- */
-function exactAdaptiveWeightSum(
-  kernel: AdaptiveKernel,
-  xRangeId: number,
-  yRangeId: number,
-  iLo: number,
-  iHi: number,
-  jLo: number,
-  jHi: number,
+function reachHi(
+  s: number,
+  radius: number,
+  scale: number,
+  outSize: number,
 ): number {
-  const key = xRangeId * kernel.yRangeCount + yRangeId;
-  const cached = kernel.weightMemo.get(key);
-  if (cached !== undefined) return cached;
-  const { kernelX, kernelY, radiusX, radiusY } = kernel;
-  let sum = 0;
-  for (let j = jLo; j <= jHi; j++) {
-    const wy = kernelY[j + radiusY];
-    for (let i = iLo; i <= iHi; i++) {
-      sum += wy * kernelX[i + radiusX];
-    }
-  }
-  kernel.weightMemo.set(key, sum);
-  return sum;
+  return Math.min(outSize - 1, Math.floor((s + radius) / scale));
 }
 
-/** Occupied-tile count of the inclusive tile rectangle, from the summed-area
- * table in O(1) — the same query the empty-footprint skip uses, sharing its
- * zero-border convention. */
-function satCount(
-  occupancy: Int32Array,
-  satStride: number,
-  tx0: number,
-  ty0: number,
-  tx1: number,
-  ty1: number,
-): number {
-  return (
-    occupancy[(ty1 + 1) * satStride + tx1 + 1] -
-    occupancy[ty0 * satStride + tx1 + 1] -
-    occupancy[(ty1 + 1) * satStride + tx0] +
-    occupancy[ty0 * satStride + tx0]
-  );
-}
-
-/**
- * Bounding box (inclusive tile coordinates, written to `out` as
- * `[tx0, ty0, tx1, ty1]`) of the occupied tiles inside an already-known
- * non-empty tile rectangle, found by four binary searches over SAT counts.
- * Every probe is O(1), so the whole box costs a handful of table reads even
- * at the widest kernel instead of walking the rectangle; the box then bounds
- * the gather's cell-bitmap scan to the tiles that actually hold hits.
- *
- * Each search rides a monotone prefix/suffix predicate: "does
- * `[txLo..tx]` hold anything" turns true at the leftmost occupied column and
- * stays true, and "does `[tx..txHi]` hold anything" is true up to the
- * rightmost one. Searching with the wrong one converges to an EDGE of the
- * rectangle instead of the content — which reads as an inverted, empty box.
- */
-function occupiedTileBounds(
-  occupancy: Int32Array,
-  satStride: number,
-  txLo: number,
-  tyLo: number,
-  txHi: number,
-  tyHi: number,
-  out: Int32Array,
-): void {
-  let lo = txLo;
-  let hi = txHi;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (satCount(occupancy, satStride, txLo, tyLo, mid, tyHi) > 0) {
-      hi = mid;
-    } else {
-      lo = mid + 1;
-    }
-  }
-  out[0] = lo;
-  lo = txLo;
-  hi = txHi;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (satCount(occupancy, satStride, mid, tyLo, txHi, tyHi) > 0) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  out[2] = lo;
-  lo = tyLo;
-  hi = tyHi;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (satCount(occupancy, satStride, txLo, tyLo, txHi, mid) > 0) {
-      hi = mid;
-    } else {
-      lo = mid + 1;
-    }
-  }
-  out[1] = lo;
-  lo = tyLo;
-  hi = tyHi;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (satCount(occupancy, satStride, txLo, mid, txHi, tyHi) > 0) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  out[3] = lo;
-}
-
-/**
- * PLAN phase of {@link createAdaptiveDownsampleJob}: build the occupancy
- * table, then walk every output cell once to fix its kernel and its gather
- * cost, summing the pass's total work (see that function's doc for the
- * algorithm and the work unit).
- *
- * A TOP-LEVEL function, not inline code in the job closure, for a measured
- * reason: the gather's tap loop must read its source/output arrays from
- * locals rather than closure slots. A closure-slot read per tap measured
- * ~13% slower than the old single-function pass (which held them as locals)
- * on a thin 400x225 fixture; splitting the phases into top-level functions
- * restores that, and the plan phase gets the same treatment for symmetry.
- */
-function planAdaptiveDownsample(
-  srcHits: Float64Array,
-  srcWidth: number,
-  srcHeight: number,
-  outWidth: number,
-  outHeight: number,
-  classMap: AdaptiveClassMap,
-): AdaptivePlan {
-  const scaleX = srcWidth / outWidth;
-  const scaleY = srcHeight / outHeight;
-
-  // Wrap each shared class with the planner-only exact-weight memo — the
-  // kernel arithmetic itself is {@link adaptiveClassMap}'s, so the CPU plan
-  // and the GPU seam cannot pick different kernels. `Math.exp` still runs
-  // once per class, not per cell (see the job's ALGORITHM step 3).
-  const kernels: AdaptiveKernel[] = classMap.classes.map((klass) => ({
-    ...klass,
-    weightMemo: new Map<number, number>(),
-    yRangeCount: 2 * klass.radiusY + 1,
-  }));
-
-  // Occupancy summed-area table (see the doc's clipping paragraph): occ[(ty
-  // + 1) * satStride + (tx + 1)] holds the number of occupied (any-hits)
-  // tiles in the rectangle of tiles from (0, 0) through (tx, ty) inclusive,
-  // with a zero border row/column so queries never need edge special cases.
-  // Built in one O(srcWidth * srcHeight) scan + one O(tiles) prefix pass —
-  // trivial next to even a single widest-kernel gather row. The SAME scan
-  // also sets `rowBits`, the cell-resolution occupied bitmap the gather
-  // reads: one bit per source cell, one word per 32 columns per row, so a
-  // clipped gather can walk occupied cells word by word in row-major order
-  // instead of checking every empty cell.
-  const tilesX = Math.ceil(srcWidth / OCCUPANCY_TILE);
-  const tilesY = Math.ceil(srcHeight / OCCUPANCY_TILE);
-  const satStride = tilesX + 1;
-  const occupancy = new Int32Array(satStride * (tilesY + 1));
-  const srcWords = (srcWidth + 31) >>> 5;
-  const rowBits = new Uint32Array(srcHeight * srcWords);
-  for (let sy = 0; sy < srcHeight; sy++) {
-    const rowBase = sy * srcWidth;
-    const tileRow = (((sy / OCCUPANCY_TILE) | 0) + 1) * satStride;
-    const wordBase = sy * srcWords;
-    for (let sx = 0; sx < srcWidth; sx++) {
-      if (srcHits[rowBase + sx] > 0) {
-        occupancy[tileRow + ((sx / OCCUPANCY_TILE) | 0) + 1] = 1;
-        rowBits[wordBase + (sx >>> 5)] |= 1 << (sx & 31);
-      }
-    }
-  }
-  for (let ty = 1; ty <= tilesY; ty++) {
-    for (let tx = 1; tx <= tilesX; tx++) {
-      const i = ty * satStride + tx;
-      occupancy[i] +=
-        occupancy[i - 1] +
-        occupancy[i - satStride] -
-        occupancy[i - satStride - 1];
-    }
-  }
-
-  // Walk every output cell once, fixing its gather cost (and the pass's
-  // total) before any tap is gathered. The per-cell local count and radius
-  // are computed here once and only the kernel reference is stored (an
-  // index, not a per-cell object), so the gather reads them back instead of
-  // recomputing — no work is duplicated between the two phases, and no
-  // second cost predictor can drift from what the gather actually does.
-  const outCells = outWidth * outHeight;
-  /** `-1` = empty-footprint skip; otherwise an index into `kernels`. */
-  const plan = new Int32Array(outCells);
-  /** Per gathered cell: the occupied source-space bounding box it is clipped
-   * to, `[cx0, cy0, cx1, cy1]`, inclusive. Cells without a clip store their
-   * full in-bounds rect; skip cells leave zeros. */
-  const bounds = new Int32Array(outCells * 4);
-  /** Per gathered cell: its exact full-footprint weight sum, resolved at
-   * plan time through {@link exactAdaptiveWeightSum}. */
-  const weights = new Float64Array(outCells);
-  /** Reused fill target for {@link occupiedTileBounds}. */
-  const tileBox = new Int32Array(4);
-  let total = 0;
-  for (let oy = 0; oy < outHeight; oy++) {
-    const baseY = oy * scaleY; // exact integer: the output cell's home row.
-    for (let ox = 0; ox < outWidth; ox++) {
-      const baseX = ox * scaleX; // exact integer: the output cell's home column.
-
-      // Steps 1-3 are resolved once for the whole pass by
-      // {@link adaptiveClassMap}: this loop reads the cell's class back
-      // rather than recomputing its local count or radius, so the CPU plan
-      // and the GPU seam share one class mapping.
-      const cell = oy * outWidth + ox;
-      const kernelIndex = classMap.classOf[cell];
-      const kernel = kernels[kernelIndex];
-      const { radiusX, radiusY } = kernel;
-
-      // The cell's kernel footprint clipped only to the source bounds — the
-      // full region if no occupancy clip applies.
-      const iLo = Math.max(-radiusX, -baseX);
-      const iHi = Math.min(radiusX, srcWidth - 1 - baseX);
-      const jLo = Math.max(-radiusY, -baseY);
-      const jHi = Math.min(radiusY, srcHeight - 1 - baseY);
-      const x0 = baseX + iLo;
-      const x1 = baseX + iHi;
-      const y0 = baseY + jLo;
-      const y1 = baseY + jHi;
-      const fullCells = (x1 - x0 + 1) * (y1 - y0 + 1);
-
-      // Empty-footprint skip + occupied clip, both off the same summed-area
-      // table. A cell whose home block is nonempty has an occupied home tile
-      // inside its own footprint, so the table answer is known — the old
-      // inline loop skipped the query there, and so does this one unless the
-      // footprint is large enough that clipping is worth probing for. When
-      // every tile in the footprint is occupied the box is already maximal;
-      // otherwise four O(log tiles) SAT searches bound it.
-      let cx0 = x0;
-      let cy0 = y0;
-      let cx1 = x1;
-      let cy1 = y1;
-      let emptyFootprint = false;
-      if (
-        classMap.homeEmpty[cell] === 1 ||
-        fullCells >= ADAPTIVE_CLIP_MIN_CELLS
-      ) {
-        const txLo = (x0 / OCCUPANCY_TILE) | 0;
-        const tyLo = (y0 / OCCUPANCY_TILE) | 0;
-        const txHi = (x1 / OCCUPANCY_TILE) | 0;
-        const tyHi = (y1 / OCCUPANCY_TILE) | 0;
-        const occupied = satCount(occupancy, satStride, txLo, tyLo, txHi, tyHi);
-        if (occupied === 0) {
-          emptyFootprint = true;
-        } else if (
-          fullCells >= ADAPTIVE_CLIP_MIN_CELLS &&
-          occupied < (txHi - txLo + 1) * (tyHi - tyLo + 1)
-        ) {
-          occupiedTileBounds(
-            occupancy,
-            satStride,
-            txLo,
-            tyLo,
-            txHi,
-            tyHi,
-            tileBox,
-          );
-          cx0 = Math.max(x0, tileBox[0] * OCCUPANCY_TILE);
-          cy0 = Math.max(y0, tileBox[1] * OCCUPANCY_TILE);
-          cx1 = Math.min(x1, (tileBox[2] + 1) * OCCUPANCY_TILE - 1);
-          cy1 = Math.min(y1, (tileBox[3] + 1) * OCCUPANCY_TILE - 1);
-        }
-      }
-      const b = cell << 2;
-      if (emptyFootprint) {
-        plan[cell] = -1;
-        total += ADAPTIVE_CELL_BASE_WORK;
-        continue;
-      }
-      plan[cell] = kernelIndex;
-      bounds[b] = cx0;
-      bounds[b + 1] = cy0;
-      bounds[b + 2] = cx1;
-      bounds[b + 3] = cy1;
-      total +=
-        ADAPTIVE_CELL_BASE_WORK +
-        adaptiveGatherWork(
-          baseX,
-          baseY,
-          radiusX,
-          radiusY,
-          srcWidth,
-          srcHeight,
-          cx0,
-          cy0,
-          cx1,
-          cy1,
-        );
-      // The clip dropped empty regions from the CONTRIBUTION sums, which is
-      // exact (they add zero); normalization must still cover every
-      // in-bounds cell, so resolve the exact flat-order weight sum for this
-      // (x range, y range) pair. Range ids: 0 is the full range, 1..radiusX
-      // the left-clipped ranges, radiusX+1..2*radiusX the right-clipped
-      // ones, and likewise for y. This runs for EVERY gathered cell — the
-      // gather no longer carries a full-box loop, so the memo is the only
-      // weight normalization there is, and the interior range pair is one
-      // cache entry per radius class.
-      let xRangeId: number;
-      if (iLo === -radiusX) {
-        xRangeId = iHi === radiusX ? 0 : radiusX + 1 + (radiusX - 1 - iHi);
-      } else {
-        xRangeId = -iLo + 1;
-      }
-      let yRangeId: number;
-      if (jLo === -radiusY) {
-        yRangeId = jHi === radiusY ? 0 : radiusY + 1 + (radiusY - 1 - jHi);
-      } else {
-        yRangeId = -jLo + 1;
-      }
-      weights[cell] = exactAdaptiveWeightSum(
-        kernel,
-        xRangeId,
-        yRangeId,
-        iLo,
-        iHi,
-        jLo,
-        jHi,
-      );
-    }
-  }
-  return { plan, kernels, bounds, weights, rowBits, total, scaleX, scaleY };
-}
-
-/** Mutable resume state for one banded gather — see
- * {@link runAdaptiveGather}. Kept as one object so a run can be a top-level
- * function with local (not closure-slot) array reads, the measured reason
- * the whole job is split this way (see `planAdaptiveDownsample`'s note). */
-interface AdaptiveGatherState {
-  plan: Int32Array;
-  kernels: AdaptiveKernel[];
-  bounds: Int32Array;
-  weights: Float64Array;
-  rowBits: Uint32Array;
-  srcWords: number;
+/** Mutable resume state for one banded scatter — see
+ * {@link runAdaptiveScatter}. Kept as one object so a run can be a
+ * top-level function with local (not closure-slot) array reads: a
+ * closure-slot read per tap measured ~13% slower on the gather this
+ * replaced. */
+interface AdaptiveScatterState {
+  classOf: Int32Array;
+  classes: AdaptiveRadiusClass[];
+  /** Output column / row of each source column / row's home block. */
+  colOut: Int32Array;
+  rowOut: Int32Array;
   srcHits: Float64Array;
   srcRGB: Float64Array;
-  dstHits: Float64Array;
-  dstRGB: Float64Array;
+  /** Private `[hits, r, g, b]` per output cell. */
+  acc: Float64Array;
   srcWidth: number;
   srcHeight: number;
   outWidth: number;
   outHeight: number;
-  outCells: number;
   scaleX: number;
   scaleY: number;
   target: FlameHistogram;
-  nextCell: number;
+  nextSource: number;
   done: number;
   finished: boolean;
-  maxHits: number;
-  hitMass: number;
 }
 
 /**
- * GATHER phase of {@link createAdaptiveDownsampleJob}: execute the plan in
- * the same row-major order, charging the same work the plan predicted and
- * stopping at the band boundary. Binds every array and dimension to locals
- * for the duration of the band, so the tap loop below never pays a closure
- * read (see `planAdaptiveDownsample`'s note).
+ * Run the scatter from `state.nextSource` until `workBudget` units are
+ * charged, then (once every source has spread) write the accumulator into
+ * the target with its recomputed `maxHits`/`hitMass`.
  */
-function runAdaptiveGather(
-  state: AdaptiveGatherState,
+function runAdaptiveScatter(
+  state: AdaptiveScatterState,
   workBudget: number,
 ): boolean {
+  if (state.finished) return true;
   const {
-    plan,
-    kernels,
-    bounds,
-    weights,
-    rowBits,
-    srcWords,
+    classOf,
+    classes,
+    colOut,
+    rowOut,
     srcHits,
     srcRGB,
-    dstHits,
-    dstRGB,
+    acc,
     srcWidth,
     srcHeight,
     outWidth,
     outHeight,
-    outCells,
     scaleX,
     scaleY,
   } = state;
-  let { nextCell, done, finished, maxHits, hitMass } = state;
-  if (finished) return true;
+  const srcCells = srcWidth * srcHeight;
+  let { nextSource } = state;
   let ran = 0;
-  // Nested loops rather than a flat index: integer row/column locals keep
-  // the tap loop below measurably faster (the flat `while` plus a per-cell
-  // division measured ~5% slower on the same fixture). `nextCell` still
-  // names the resume point, so a band can break mid-row and the next `run`
-  // rejoins it exactly.
-  outer: for (let oy = (nextCell / outWidth) | 0; oy < outHeight; oy++) {
-    const baseY = oy * scaleY;
-    for (let ox = (nextCell % outWidth) | 0; ox < outWidth; ox++) {
-      const baseX = ox * scaleX;
-      const cell = oy * outWidth + ox;
-      nextCell = cell + 1;
-      const dOff = cell * 3;
-      const kernelIndex = plan[cell];
-      if (kernelIndex < 0) {
-        // Empty-footprint skip, precomputed by the plan: gathering would sum
-        // zeros anyway, but the zeros must still be WRITTEN (a reused `out`
-        // may be dirty) — see downsampleFlame.
-        dstHits[cell] = 0;
-        dstRGB[dOff] = 0;
-        dstRGB[dOff + 1] = 0;
-        dstRGB[dOff + 2] = 0;
-        ran += ADAPTIVE_CELL_BASE_WORK;
-      } else {
-        // Step 3 continued: gather the plan's kernel.
-        const { kernelX, kernelY, radiusX, radiusY } = kernels[kernelIndex];
-        const b = cell << 2;
-        const cx0 = bounds[b];
-        const cy0 = bounds[b + 1];
-        const cx1 = bounds[b + 2];
-        const cy1 = bounds[b + 3];
-        ran +=
-          ADAPTIVE_CELL_BASE_WORK +
-          adaptiveGatherWork(
-            baseX,
-            baseY,
-            radiusX,
-            radiusY,
-            srcWidth,
-            srcHeight,
-            cx0,
-            cy0,
-            cx1,
-            cy1,
-          );
-
-        // Clipped path: walk the cell-resolution occupied bitmap across the
-        // plan's box, row-major, one word per 32 columns. Skipping empty
-        // cells is exact for the contribution sums (they add zero), and
-        // `weightSum` is the plan's exact flat-order memo, so the result is
-        // the flat loop's bit for bit. A word whose covered segment is FULLY
-        // occupied runs the direct loop instead of the bit twiddling — the
-        // measured dense-frame regression (~15% without it) is exactly this
-        // case, and the direct loop's ascending-sx order is the bit loop's
-        // order, so the fast path is byte-neutral.
-        const weightSum = weights[cell];
-        let hitSum = 0;
-        let rSum = 0;
-        let gSum = 0;
-        let bSum = 0;
-        {
-          const wx0 = cx0 >>> 5;
-          const wx1 = cx1 >>> 5;
-          const loMask = 0xffffffff << (cx0 & 31);
-          const hiMask = (2 << (cx1 & 31)) - 1;
-          for (let sy = cy0; sy <= cy1; sy++) {
-            const wy = kernelY[sy - baseY + radiusY];
-            const rowBase = sy * srcWidth;
-            const wordBase = sy * srcWords;
-            for (let wx = wx0; wx <= wx1; wx++) {
-              let bits = rowBits[wordBase + wx];
-              if (wx === wx0) bits &= loMask;
-              if (wx === wx1) bits &= hiMask;
-              if (bits === 0) continue;
-              const segLo = wx === wx0 ? cx0 & 31 : 0;
-              const segHi = wx === wx1 ? cx1 & 31 : 31;
-              const segMask = ((2 << segHi) - 1) & (0xffffffff << segLo);
-              if (bits === segMask) {
-                for (
-                  let sx = (wx << 5) + segLo, end = (wx << 5) + segHi;
-                  sx <= end;
-                  sx++
-                ) {
-                  const weight = wy * kernelX[sx - baseX + radiusX];
-                  const bucket = rowBase + sx;
-                  hitSum += weight * srcHits[bucket];
-                  const so = bucket * 3;
-                  rSum += weight * srcRGB[so];
-                  gSum += weight * srcRGB[so + 1];
-                  bSum += weight * srcRGB[so + 2];
-                }
-                continue;
-              }
-              while (bits !== 0) {
-                const bit = bits & -bits;
-                const sx = (wx << 5) + (31 - Math.clz32(bit));
-                bits ^= bit;
-                const weight = wy * kernelX[sx - baseX + radiusX];
-                const bucket = rowBase + sx;
-                hitSum += weight * srcHits[bucket];
-                const so = bucket * 3;
-                rSum += weight * srcRGB[so];
-                gSum += weight * srcRGB[so + 1];
-                bSum += weight * srcRGB[so + 2];
-              }
-            }
-          }
-        }
-
-        // weightSum is always > 0 in practice (the center tap, j = i = 0, is
-        // always in-bounds since baseX/baseY are themselves in-bounds source
-        // coordinates) — guarded anyway, matching downsampleFlame and this
-        // codebase's general habit of guarding "essentially impossible" cases
-        // rather than assuming them away.
-        if (weightSum > 0) {
-          const norm = 1 / weightSum;
-          const hVal = hitSum * norm;
-          dstHits[cell] = hVal;
-          dstRGB[dOff] = rSum * norm;
-          dstRGB[dOff + 1] = gSum * norm;
-          dstRGB[dOff + 2] = bSum * norm;
-          if (hVal > maxHits) maxHits = hVal;
-          hitMass += hVal;
-        } else {
-          // Written, not skipped, for reused-out parity — see downsampleFlame.
-          dstHits[cell] = 0;
-          dstRGB[dOff] = 0;
-          dstRGB[dOff + 1] = 0;
-          dstRGB[dOff + 2] = 0;
-        }
+  while (nextSource < srcCells) {
+    const s = nextSource++;
+    const h = srcHits[s];
+    if (h <= 0) continue;
+    const sy = (s / srcWidth) | 0;
+    const sx = s - sy * srcWidth;
+    const klass = classes[classOf[rowOut[sy] * outWidth + colOut[sx]]];
+    const { kernelX, kernelY, radiusX, radiusY } = klass;
+    const mass = klass.normX[sx] * klass.normY[sy];
+    const so = s * 3;
+    const hm = h * mass;
+    const rm = srcRGB[so] * mass;
+    const gm = srcRGB[so + 1] * mass;
+    const bm = srcRGB[so + 2] * mass;
+    const dx0 = reachLo(sx, radiusX, scaleX);
+    const dx1 = reachHi(sx, radiusX, scaleX, outWidth);
+    const dy0 = reachLo(sy, radiusY, scaleY);
+    const dy1 = reachHi(sy, radiusY, scaleY, outHeight);
+    for (let dy = dy0; dy <= dy1; dy++) {
+      const wy = kernelY[sy - dy * scaleY + radiusY];
+      const rowBase = dy * outWidth;
+      for (let dx = dx0; dx <= dx1; dx++) {
+        const w = wy * kernelX[sx - dx * scaleX + radiusX];
+        const o = (rowBase + dx) << 2;
+        acc[o] += w * hm;
+        acc[o + 1] += w * rm;
+        acc[o + 2] += w * gm;
+        acc[o + 3] += w * bm;
       }
-      if (ran >= workBudget) break outer;
     }
+    ran += (dx1 - dx0 + 1) * (dy1 - dy0 + 1);
+    if (ran >= workBudget) break;
   }
-  // Every unit is a whole number of taps (or the per-cell base), so the band
-  // sums and the plan's running sum are exact in Float64 regardless of where
-  // the boundaries fall — `done` reaches `total` exactly.
-  done += ran;
-  if (nextCell >= outCells) {
-    finished = true;
-    state.target.maxHits = maxHits;
-    state.target.hitMass = hitMass;
+  state.nextSource = nextSource;
+  if (nextSource < srcCells) {
+    state.done += ran;
+    return false;
   }
-  state.nextCell = nextCell;
-  state.done = done;
-  state.finished = finished;
-  state.maxHits = maxHits;
-  state.hitMass = hitMass;
-  return finished;
+  // Final write: every bucket overwritten (a reused `out` may be dirty), and
+  // maxHits/hitMass recomputed from the written values.
+  const { hits: dstHits, sumRGB: dstRGB } = state.target;
+  const outCells = outWidth * outHeight;
+  let maxHits = 0;
+  let hitMass = 0;
+  for (let c = 0; c < outCells; c++) {
+    const o = c << 2;
+    const hv = acc[o];
+    dstHits[c] = hv;
+    dstRGB[c * 3] = acc[o + 1];
+    dstRGB[c * 3 + 1] = acc[o + 2];
+    dstRGB[c * 3 + 2] = acc[o + 3];
+    if (hv > maxHits) maxHits = hv;
+    hitMass += hv;
+  }
+  ran += outCells * ADAPTIVE_CELL_BASE_WORK;
+  state.target.maxHits = maxHits;
+  state.target.hitMass = hitMass;
+  state.done += ran;
+  state.finished = true;
+  return true;
 }
 
 /**
- * Per-cell-adaptive generalization of {@link downsampleFlame}: instead of one
- * FIXED radius for every output cell, each cell's radius is driven by its
- * OWN local sample density — sparse, noisy regions blur wide (filling gaps,
- * smoothing wispy structure into something legible); dense, well-sampled
- * regions stay pin-sharp. This is flam3's "density estimation," the classic
- * fractal-flame algorithm's signature denoising step, and the reason a
- * converging render visibly sharpens as it accumulates instead of just
- * getting less grainy in place.
+ * flam3's density estimation, fused with the supersample-to-output
+ * downsample: every source cell spreads its hits and color with a kernel
+ * whose width is driven by ITS OWN local sample density — sparse, noisy
+ * sources spread wide (filling gaps, smoothing wispy structure into
+ * something legible); dense, well-sampled sources stay pin-sharp. This is
+ * the classic fractal-flame algorithm's signature denoising step, and the
+ * reason a converging render visibly sharpens as it accumulates instead of
+ * just getting less grainy in place.
  *
- * This is the JOB constructor. The pass is split into a PLAN phase (build the
- * occupancy table, then walk every output cell once to fix its kernel and
- * gather cost, summing the pass's total work in {@link adaptiveGatherWork}
- * units) and a GATHER phase ({@link AdaptiveDownsampleJob.run}) that executes
- * planned cells in bounded steps. The plan costs no more than the old inline
- * per-cell work — it computes each cell's local count and radius exactly once
- * and hands the gather a kernel index — and it is what makes determinate
- * progress possible: the denominator is fixed before the first tap. The
- * one-shot {@link adaptiveDownsampleFlame} is this job run in a single step.
+ * SCATTER, NOT GATHER — the measured correction. The previous pass gathered:
+ * each OUTPUT cell picked a radius from its own density and averaged its
+ * neighborhood. An empty cell beside a crisp filament then took the widest
+ * radius and pulled the filament's mass into itself, so every structure
+ * wore a halo of the widest kernel — flam3 never does that, because a dense
+ * filament spreads with its own narrow kernel and nothing reaches into the
+ * dark around it. On `flame-differential.harness.ts`'s leg B (flam3 3.1.1,
+ * 12 Electric Sheep pairs on flam3's own camera) that halo read as lit
+ * coverage 59.5% vs flam3's 41.6% (medians); the scatter reads 42.5%. The
+ * kernel was also three times flam3's: the old pass used `radius` as a
+ * Gaussian SIGMA cut at 3 sigma, where flam3's width is the CUT, with
+ * sigma = width / 3. The full record is in `docs/flame-interop.md`.
  *
- * Same slot in the pipeline as `downsampleFlame` (the linear accumulation
- * domain, before {@link tonemapFlame} — see that function's doc for why),
- * the same weighted-SUM pooling / edge-renormalization discipline, and the
- * same phase-correct kernel centering. The two functions do not layer (this
- * does not run `downsampleFlame` first) — for whichever frame calls it, this
- * replaces it outright, since both do the exact same "combine an oversampled
- * neighborhood into one output cell" job and differ only in how each cell's
- * radius is chosen; see `downsampleFlame`'s own doc for why they coexist as
- * two functions rather than one merging both jobs.
+ * ALGORITHM:
+ * 1. Each output cell's local density is the hit count of its home block —
+ *    the `scaleX x scaleY` source cells it pools (flam3 sums an ss x ss
+ *    neighborhood too). Every source cell in the block shares that count.
+ * 2. flam3's width curve maps the ABSOLUTE count to a width in source
+ *    cells: `h = (estimatorRadius * scale + 1) / count ** estimatorCurve`,
+ *    clamped to `estimatorMinimumRadius * scale + 1` — rect.c's
+ *    `comp_max_radius`/`comp_min_radius`, `+1` included. Absolute, because
+ *    Monte-Carlo noise depends on the count itself, not on how much hotter
+ *    the image's hottest bucket is.
+ * 3. Widths are quantized to {@link RADIUS_QUANTUM} output pixels and cached
+ *    as classes ({@link adaptiveClassMap}), so a render builds a few dozen
+ *    kernels rather than one per source.
+ * 4. Each occupied source spreads with flam3's kernel for its class —
+ *    `exp(-4.5 d^2 / h^2)` cut at `ceil(h) - 1` cells, unit mass — applied
+ *    as a SEPARABLE square product (flam3 cuts a disc; the corners it drops
+ *    carry `exp(-4.5)` ~ 1% weight at most), box-summed over each output
+ *    cell's home block so a narrow kernel stays mass-exact under
+ *    supersampling.
+ * 5. A source near the frame's edge renormalizes over the cells it can
+ *    reach, so no mass leaks off-image (flam3 keeps a gutter of real
+ *    samples instead; ours has none to keep).
  *
- * ALGORITHM, per output cell:
- * 1. Estimate local density from the cell's own "home block" — the same
- *    `scaleX x scaleY` source-cell footprint `downsampleFlame` treats as one
- *    output cell's 1:1 region — not a single source cell, which on its own
- *    is far too noisy (Monte-Carlo shot noise) to drive a stable radius
- *    choice; summing a small neighborhood first is what flam3 does too.
- * 2. Map that count to a radius the way flam3 does — `estimatorRadius /
- *    max(1, count) ** estimatorCurve`, clamped to `[estimatorMinimumRadius,
- *    estimatorRadius]`. The count is the cell's own ABSOLUTE sample count,
- *    because that is what Monte-Carlo noise actually depends on (relative
- *    error falls as `1 / sqrt(count)`): a few hundred hits is a clean signal
- *    worth keeping sharp no matter how much hotter the image's hottest
- *    bucket happens to be. Normalizing against the histogram's peak instead
- *    puts nearly every cell of a log-distributed histogram far below the
- *    max, so the whole image — converged structure included — gets
- *    near-`estimatorRadius` blur, turning the finished frame into a
- *    featureless smear (and, since wide kernels run everywhere, taking
- *    minutes to do it).
- * 3. Gather a Gaussian kernel of THAT radius. Building one with `Math.exp`
- *    fresh for every one of `width * height` cells would dominate the cost,
- *    so radii are quantized to the nearest {@link RADIUS_QUANTUM} output
- *    pixels and cached — a real render needs at most a few dozen distinct
- *    radius classes regardless of image size, turning "exp per cell" into
- *    "array lookup per cell, exp per class".
+ * flam3 spreads LOG-SCALED densities (de_thread's `k1 * log(1 + c * k2)`);
+ * this spreads linear counts into the linear accumulation domain, keeping
+ * {@link tonemapFlame} the only tone stage. Measured indistinguishable on
+ * leg B (every pair's MAD within 0.63 and lit coverage within 0.4 points).
  *
- * Cells whose entire kernel footprint is provably empty are skipped outright
- * (their output written as zeros — exactly what gathering would produce):
- * a summed-area table over coarse {@link OCCUPANCY_TILE}-sized occupancy
- * tiles answers "any hits within this bounding box?" in O(1), so the empty
- * background — often most of a flame's frame, and always requesting the
- * widest kernel — costs a table lookup instead of a widest-kernel gather.
+ * Every output cell is a pure function of the class map and the sources, so
+ * the GPU port (`flame-gpu.ts`) computes the same sum as a GATHER — each
+ * output cell visits sources within the widest class's reach and weights
+ * each by the source's own class — differing only in summation order and
+ * f32 arithmetic, which `npm run bench:gpu`'s adaptive leg pins.
  *
- * A nonempty footprint is not gathered whole, either. The same summed-area
- * table locates the occupied-tile bounding box inside the kernel rectangle
- * (four binary searches over O(1) counts), and the gather then walks only
- * the cells that box contains, driven by a cell-resolution occupied bitmap
- * built in the occupancy scan. Contribution sums stay EXACT under the clip —
- * an empty cell adds exactly `weight * 0`, so omitting it cannot change the
- * Float64 accumulator — while normalization is NOT clipped: empty cells
- * still carry weight, so the full-footprint weight sum is resolved
- * separately. That sum is memoized per kernel class and per distinct clipped
- * range pair in the exact term order the flat loop would use. The separable
- * factorization the GPU display path proves (sum of in-bounds kernelX times
- * sum of in-bounds kernelY — `flame-gpu.ts`) is mathematically equivalent
- * but moves the Float64 result at ULP level, which this function refuses to
- * do silently: the memoized flat order keeps the clipped pass bit-identical
- * to the unclipped one, and costs one flat weights-only loop per distinct
- * edge range pair (at most `(2 * radiusX + 1) * (2 * radiusY + 1)` per
- * class, in practice a few thousand) rather than per cell.
- *
- * Deliberately NOT separable (two 1-D passes): a spatially-varying-width
- * Gaussian isn't exactly separable in the first place (a true two-pass
- * filter assumes the same width at every intermediate position), and the
- * usual "approximate it anyway, same per-cell radius both passes" shortcut
- * trades accuracy for a speed-up this function doesn't need — unlike
- * `downsampleFlame`, this runs once per finished/paused render, not on every
- * progressive frame, so the exact non-separable 2-D gather (reusing
- * `downsampleFlame`'s own proven loop shape) is worth its extra cost here.
- *
- * COST: the worst case is unchanged — O(width * height * radius^2) when a
- * footprint's occupied box spans the whole kernel (hits in every tile, so
- * nothing clips; a fully occupied test frame runs within ~5% of the old
- * pass) — but that is the pathological end, not the norm. On the measured
- * imported Electric Sheep genomes at 960x540 output, supersample 3 and 20M
- * iterations, ~96% of cells request the widest 199x199-source-cell kernel,
- * and the clipped gather visits 0.1-15% of the old taps (the per-genome
- * spread tracks how spread-out the attractor is), turning 11-70s passes
- * into 0.2-11s; the app-default params land in the same range. Numbers, the
- * pre-change comparison and the corpus are in
- * `scripts/flame-density-estimate.harness.ts`. The pass still belongs on a
- * finished/paused render, not every progressive frame; see the worker's
- * `runChunk` for how the two functions divide that work.
+ * COST: O(sum over occupied sources of the output cells their kernel
+ * reaches) — dense sources reach one or two cells, sparse ones the widest
+ * class's footprint. Plus one O(source cells) planning scan and one
+ * O(output cells) final write. Same slot in the pipeline as
+ * `downsampleFlame` (the linear accumulation domain, before
+ * {@link tonemapFlame}); for whichever frame calls it, this replaces it.
  *
  * `oversized`'s dimensions must be an exact positive-integer multiple of
  * `outWidth` / `outHeight`, exactly like `downsampleFlame`. Throws
@@ -2352,13 +1861,12 @@ function runAdaptiveGather(
  *
  * `out` reuses an existing `outWidth` x `outHeight` histogram instead of
  * allocating (throws `RangeError` on a size mismatch), with every bucket
- * fully overwritten — same contract, and same shared-memory/allocation-churn
- * reasoning, as `downsampleFlame`'s `out`. `maxHits` and
- * {@link FlameHistogram.hitMass} are recomputed from the written output for
- * the same reason `downsampleFlame`'s are — see its doc: the output buckets
- * are weighted means, per-bucket mean density survives the pooling exactly,
- * and border renormalization makes a scaled-copy mass second-order, so the
- * mass is summed from the written values in the same pass.
+ * fully overwritten when the pass finishes — same contract as
+ * `downsampleFlame`'s `out`. `maxHits` and {@link FlameHistogram.hitMass}
+ * are recomputed from the written output.
+ *
+ * This is the JOB constructor (see {@link AdaptiveDownsampleJob}); the
+ * one-shot {@link adaptiveDownsampleFlame} is this job run in a single step.
  */
 export function createAdaptiveDownsampleJob(
   oversized: FlameHistogram,
@@ -2389,57 +1897,68 @@ export function createAdaptiveDownsampleJob(
     );
   }
   const target = out ?? createFlameHistogram(outWidth, outHeight);
-  const { hits: dstHits, sumRGB: dstRGB } = target;
-
-  // The class mapping is resolved by the shared, CPU-side
-  // {@link adaptiveClassMap} — the same call the GPU adaptive-display seam
-  // makes — so the CPU plan below and the GPU port can never pick different
-  // kernels for a cell (a class boundary is a discontinuity: see that
-  // function's doc).
-  const plan = planAdaptiveDownsample(
-    srcHits,
-    srcWidth,
-    srcHeight,
+  const scaleX = srcWidth / outWidth;
+  const scaleY = srcHeight / outHeight;
+  const { classOf, classes } = adaptiveClassMap(
+    oversized,
     outWidth,
     outHeight,
-    adaptiveClassMap(oversized, outWidth, outHeight, params),
+    params,
   );
+  const colOut = new Int32Array(srcWidth);
+  for (let sx = 0; sx < srcWidth; sx++) colOut[sx] = (sx / scaleX) | 0;
+  const rowOut = new Int32Array(srcHeight);
+  for (let sy = 0; sy < srcHeight; sy++) rowOut[sy] = (sy / scaleY) | 0;
 
-  const state: AdaptiveGatherState = {
-    plan: plan.plan,
-    kernels: plan.kernels,
-    bounds: plan.bounds,
-    weights: plan.weights,
-    rowBits: plan.rowBits,
-    srcWords: (srcWidth + 31) >>> 5,
+  // PLAN: the total is fixed before the first tap — every occupied source's
+  // reach, computed by the same reach functions the scatter uses, plus the
+  // final write's per-cell base.
+  let total = outWidth * outHeight * ADAPTIVE_CELL_BASE_WORK;
+  for (let sy = 0; sy < srcHeight; sy++) {
+    const rowBase = sy * srcWidth;
+    const classRow = rowOut[sy] * outWidth;
+    for (let sx = 0; sx < srcWidth; sx++) {
+      if (srcHits[rowBase + sx] <= 0) continue;
+      const { radiusX, radiusY } = classes[classOf[classRow + colOut[sx]]];
+      total +=
+        (reachHi(sx, radiusX, scaleX, outWidth) -
+          reachLo(sx, radiusX, scaleX) +
+          1) *
+        (reachHi(sy, radiusY, scaleY, outHeight) -
+          reachLo(sy, radiusY, scaleY) +
+          1);
+    }
+  }
+
+  const state: AdaptiveScatterState = {
+    classOf,
+    classes,
+    colOut,
+    rowOut,
     srcHits,
     srcRGB,
-    dstHits,
-    dstRGB,
+    acc: new Float64Array(outWidth * outHeight * 4),
     srcWidth,
     srcHeight,
     outWidth,
     outHeight,
-    outCells: outWidth * outHeight,
-    scaleX: plan.scaleX,
-    scaleY: plan.scaleY,
+    scaleX,
+    scaleY,
     target,
-    nextCell: 0,
+    nextSource: 0,
     done: 0,
     finished: false,
-    maxHits: 0,
-    hitMass: 0,
   };
 
   return {
     get total(): number {
-      return plan.total;
+      return total;
     },
     get done(): number {
       return state.done;
     },
     run(workBudget: number): boolean {
-      return runAdaptiveGather(state, workBudget);
+      return runAdaptiveScatter(state, workBudget);
     },
     result(): FlameHistogram {
       if (!state.finished) {
@@ -2458,8 +1977,9 @@ export function createAdaptiveDownsampleJob(
  * One-shot {@link createAdaptiveDownsampleJob}: run the whole adaptive pass
  * in a single step and return the completed histogram. Every caller that
  * doesn't need progress (tests, harnesses, offline renders) uses this, and
- * the worker's banded pass runs the identical cells in the identical order
- * through the same job, so a banded result is byte-identical to this one.
+ * the worker's banded pass runs the identical sources in the identical
+ * order through the same job, so a banded result is byte-identical to this
+ * one.
  */
 export function adaptiveDownsampleFlame(
   oversized: FlameHistogram,
