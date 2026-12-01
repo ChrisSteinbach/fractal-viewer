@@ -626,6 +626,7 @@ describe("crossover-v1 field policy", () => {
         child.snapshot.transforms as Transform[],
         (child.snapshot.finalTransform as Transform | undefined) ?? null,
         child.snapshot.symmetry,
+        null,
       );
       if (isNonFlat) nonFlat = child;
       else flat = child;
@@ -663,6 +664,7 @@ describe("crossover-v1 field policy", () => {
           child.snapshot.transforms as Transform[],
           (child.snapshot.finalTransform as Transform | undefined) ?? null,
           child.snapshot.symmetry,
+          null,
         )
       ) {
         flat = child;

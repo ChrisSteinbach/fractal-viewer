@@ -44,6 +44,7 @@ export type FlameBackdropParams = Pick<
   | "fourD"
   | "meshAssets"
   | "schedule"
+  | "depthLift"
   | "tiling"
   | "balloonEchoEnabled"
 >;

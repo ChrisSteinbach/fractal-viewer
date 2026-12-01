@@ -1025,10 +1025,15 @@ describe("Plain hyper-Menger", () => {
     // The system is genuinely 4D (the w=±0.5 rows carry the fourth axis),
     // and the surface gate admits the plain affine maps.
     expect(
-      systemPartsAreNonFlat(presetTransforms("hyperMenger"), null, {
-        order: 1,
-        plane: "xz",
-      }),
+      systemPartsAreNonFlat(
+        presetTransforms("hyperMenger"),
+        null,
+        {
+          order: 1,
+          plane: "xz",
+        },
+        null,
+      ),
     ).toBe(true);
     const analysis = analyzeSurfaceSystem4(presetTransforms("hyperMenger"));
     expect(analysis.status, analysis.reasons.join("; ")).toBe("eligible");
@@ -1065,7 +1070,12 @@ describe("Surface swirl showcases", () => {
       expect(final.scale).toEqual(Array(3).fill(final.scale[0]));
       expect(final.scale[0] * final.variations![0].weight).toBeCloseTo(1, 14);
       expect(
-        systemPartsAreNonFlat(transforms, final, { order: 1, plane: "xz" }),
+        systemPartsAreNonFlat(
+          transforms,
+          final,
+          { order: 1, plane: "xz" },
+          null,
+        ),
       ).toBe(dimension === 4);
 
       const analysis =
@@ -1755,10 +1765,15 @@ describe("PRESET_TILINGS", () => {
       mirroredLattice4: { kind: "lattice", cellScale: 1.6 },
     });
     const nonFlat = (name: Preset) =>
-      systemPartsAreNonFlat(presetTransforms(name), null, {
-        order: 1,
-        plane: "xz",
-      });
+      systemPartsAreNonFlat(
+        presetTransforms(name),
+        null,
+        {
+          order: 1,
+          plane: "xz",
+        },
+        null,
+      );
     expect(nonFlat("tiledOctahedron")).toBe(false);
     expect(nonFlat("tiledPentatope")).toBe(true);
     expect(nonFlat("tiledTwentyFourCell")).toBe(true);
@@ -1954,7 +1969,7 @@ describe("the 4D escape-time presets", () => {
     // the transform list alone has to be what makes these non-flat.
     for (const build of [mandelboxBrick, mandelboxColumn, hybridChainShells]) {
       expect(
-        systemPartsAreNonFlat(build(), null, { order: 1, plane: "xz" }),
+        systemPartsAreNonFlat(build(), null, { order: 1, plane: "xz" }, null),
       ).toBe(true);
     }
   });
@@ -2349,7 +2364,12 @@ describe("the 4D flame presets", () => {
     for (const build of [hopfBloom, juliaStrata, pentatopePinwheel]) {
       const transforms = build();
       expect(
-        systemPartsAreNonFlat(transforms, null, { order: 1, plane: "xz" }),
+        systemPartsAreNonFlat(
+          transforms,
+          null,
+          { order: 1, plane: "xz" },
+          null,
+        ),
       ).toBe(true);
       const res = runChaosGame4(
         transforms.map(toTransform4),
@@ -2472,7 +2492,12 @@ describe("the second-wave 4D surface presets", () => {
       const analysis = analyzeSurfaceSystem4(transforms);
       expect(analysis.status).toBe("eligible");
       expect(
-        systemPartsAreNonFlat(transforms, null, { order: 1, plane: "xz" }),
+        systemPartsAreNonFlat(
+          transforms,
+          null,
+          { order: 1, plane: "xz" },
+          null,
+        ),
       ).toBe(true);
       const de = buildSurfaceDE4(transforms);
       // Folds in the maps are what route the session to `core:"fold4"` —

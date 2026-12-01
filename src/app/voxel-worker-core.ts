@@ -79,6 +79,7 @@ import {
 import type {
   ColorMode,
   FourDColorMode,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   SymmetryPlane,
@@ -219,6 +220,9 @@ export type VoxelWorkerCommand =
        * absent, both prepares take their byte-identical no-post-word paths.
        */
       schedule?: HybridSchedule | null;
+      /** The depth lift (`types.ts`'s {@link DepthLift}), both dimensions —
+       * the flame start command's field verbatim. Absent is classic. */
+      depthLift?: DepthLift | null;
       /** Raw authored tiling. A 4D session resolves its worker-local typed
        * array plan before constructing the seeded orbit; 3D leaves it to the
        * live material arm. */
@@ -661,6 +665,8 @@ export class VoxelWorkerSession {
    * dimensions), retained like `baseTransforms` so a symmetry restart
    * re-prepares with it — the flame session's field, verbatim. */
   private hybridSchedule: HybridSchedule | null = null;
+  /** The session's depth lift, retained like {@link hybridSchedule}. */
+  private depthLift: DepthLift | null = null;
   private baseFinalTransform: Transform | null = null;
   /** The raw 4D transform set from the last "start"'s `fourD` block —
    * retained for the same reason as the 3D pair above: setSymmetry re-runs
@@ -868,6 +874,7 @@ export class VoxelWorkerSession {
     this.baseTransforms = cmd.transforms;
     this.baseFinalTransform = cmd.finalTransform;
     this.hybridSchedule = cmd.schedule ?? null;
+    this.depthLift = cmd.depthLift ?? null;
     this.tilingSpec = cmd.tiling ?? null;
     this.balloonEchoEnabled = cmd.balloonEchoEnabled ?? false;
     this.symmetryOrder = cmd.order;
@@ -882,6 +889,7 @@ export class VoxelWorkerSession {
       cmd.finalTransform,
       this.symmetry3D(),
       this.hybridSchedule,
+      this.depthLift,
     );
     this.palette = transformColors(
       cmd.transforms.length,
@@ -911,6 +919,7 @@ export class VoxelWorkerSession {
         fourD.finalTransform4,
         this.symmetry(),
         this.hybridSchedule,
+        this.depthLift,
       );
       // Initial world-space rotor projection. `setFourDView` may replace it
       // after a settled manual edit; there is no camera to fold on top.
@@ -1220,6 +1229,7 @@ export class VoxelWorkerSession {
         this.baseFinalTransform4,
         this.symmetry(),
         this.hybridSchedule,
+        this.depthLift,
       );
     } else {
       this.prepared = prepareChaosGame(
@@ -1227,6 +1237,7 @@ export class VoxelWorkerSession {
         this.baseFinalTransform,
         this.symmetry3D(),
         this.hybridSchedule,
+        this.depthLift,
       );
     }
     this.resolvePointTiling();

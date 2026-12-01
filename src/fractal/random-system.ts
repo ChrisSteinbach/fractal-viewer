@@ -1043,6 +1043,7 @@ export function scoreSystem(
     candidate.transforms,
     candidate.finalTransform,
     symmetry,
+    null,
   );
   if (!nonFlat) {
     const { positions, count, bounds } = runChaosGame(

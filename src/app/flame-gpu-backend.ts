@@ -1656,6 +1656,7 @@ export async function createGpuFlameBackend(
     symmetry: { order: request.order, plane: request.plane },
     palette: request.palette,
     schedule: request.schedule ?? null,
+    depthLift: request.depthLift ?? null,
   });
   const pointTiling = request.pointTilingPlan
     ? packGpuPointTiling(request.pointTilingPlan, packed.gearTable, NUM_CHAINS)
@@ -1690,6 +1691,7 @@ export async function createGpuFlameBackend(
       scheduleDepth: packed.scheduleDepth,
       scheduleWeighted: packed.scheduleWeighted,
       scheduleTotalWeight: packed.scheduleTotalWeight,
+      depthZ: packed.depthZ,
       chaosEnabled: packed.chaosRows !== null,
     }),
     paramsItersOffsetBytes: PARAMS_ITERS_OFFSET_BYTES,
@@ -1740,6 +1742,7 @@ export async function createGpuFlameBackend4(
     },
     color: request.color,
     schedule: request.schedule ?? null,
+    depthLift: request.depthLift ?? null,
   });
   const pointTiling = request.pointTilingPlan
     ? packGpuPointTiling(request.pointTilingPlan, packed.gearTable, NUM_CHAINS)
@@ -1773,6 +1776,8 @@ export async function createGpuFlameBackend4(
       scheduleDepth: packed.scheduleDepth,
       scheduleWeighted: packed.scheduleWeighted,
       scheduleTotalWeight: packed.scheduleTotalWeight,
+      depthZ: packed.depthZ,
+      depthW: packed.depthW,
       chaosEnabled: packed.chaosRows !== null,
     }),
     paramsItersOffsetBytes: PARAMS4_ITERS_OFFSET_BYTES,

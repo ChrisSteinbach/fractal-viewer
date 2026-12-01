@@ -89,7 +89,7 @@ export function analyzeSwirlLensRadius(
   }
   // Match app routing. A schedule affects the raw bound but does not itself
   // switch the app to 4D; the chosen builder owns its schedule refusals.
-  const fourD = systemPartsAreNonFlat(transforms, final, symmetry);
+  const fourD = systemPartsAreNonFlat(transforms, final, symmetry, null);
   const geometry = finalAffine(final, fourD);
   if (geometry.reason) return { available: false, reason: geometry.reason };
   const analysis = fourD

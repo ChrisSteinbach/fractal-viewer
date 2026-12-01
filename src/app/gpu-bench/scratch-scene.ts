@@ -376,6 +376,7 @@ export function deriveScratchRoute(scene: ScratchScene): ScratchRoute {
         scene.transforms,
         scene.finalTransform,
         scene.symmetry,
+        null,
       );
       if (fourD) {
         const de = buildSurfaceDE4(

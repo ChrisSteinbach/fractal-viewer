@@ -107,6 +107,7 @@ function noopHandlers(): UiHandlers {
     onScheduleSource: vi.fn(),
     onScheduleSnapshot: vi.fn(),
     onScheduleDepth: vi.fn(),
+    onDepthLift: vi.fn(),
     onXaosAddBlock: vi.fn(),
     onXaosCell: vi.fn(),
     onXaosLeak: vi.fn(),
@@ -590,6 +591,31 @@ describe("shared Shape catalog roles", () => {
     ).toEqual(BUNDLED_TRAP_SHAPES.map(bundledShapeOptionLabel));
     expect(select.options[select.options.length - 1].hidden).toBe(true);
     expect(select.options[select.options.length - 2].hidden).toBe(false);
+  });
+
+  it("refuses the Depth lift in Surface beside its reason", () => {
+    const ui = new Ui(document);
+    ui.updateLabels({ ...initialState(true), renderMode: "surface" });
+
+    const z = document.getElementById("depthLiftZSlider") as HTMLInputElement;
+    const note = document.getElementById("depthLiftDormantNote")!;
+    expect([z.disabled, note.classList.contains("hidden")]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("shows the document's Depth lift amounts on its sliders", () => {
+    const ui = new Ui(document);
+    ui.updateLabels({
+      ...initialState(true),
+      depthLift: { z: 0.75, w: -1.5 },
+    });
+
+    expect([
+      (document.getElementById("depthLiftZSlider") as HTMLInputElement).value,
+      (document.getElementById("depthLiftWSlider") as HTMLInputElement).value,
+    ]).toEqual(["0.75", "-1.5"]);
   });
 
   it("keeps both role doors discoverable in an applicable Surface session", () => {

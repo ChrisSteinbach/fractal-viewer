@@ -398,6 +398,7 @@ import type {
   TransportTraceStatus,
 } from "./surface-transport-fixture";
 import type {
+  DepthLift,
   HybridSchedule,
   FourDColorMode,
   Rotation4,
@@ -742,6 +743,10 @@ interface ScenarioDef3D {
    * post-word -> lens order, and the appended B slots.
    */
   schedule?: HybridSchedule;
+  /** Optional depth lift (`depth-lift.ts`), shared by the CPU oracle's
+   * prepare and the GPU packer — pins the kernel's color walk without a
+   * LUT and its plot-time z offset. */
+  depthLift?: DepthLift;
   /** Optional plot-time image plan, shared by the CPU oracle and production
    * backend. Finite images compose with symmetry and Balloon. */
   pointTilingPlan?: PointTilingPlan;
@@ -812,6 +817,9 @@ interface ScenarioDef4D {
    * the flat 3D form both the 4D prepare and the 4D packer lift through
    * `toTransform4`. */
   schedule?: HybridSchedule;
+  /** See {@link ScenarioDef3D.depthLift}; both amounts — pins the 4D
+   * kernel's z offset, its per-map w sheet and the w pin's slot rows. */
+  depthLift?: DepthLift;
   /** True raw-xyzw point images before the frozen bench tumble/slice. */
   pointTilingPlan?: PointTilingPlan;
   /** Certified origin ball for finite Balloon agreement. This also pins the
@@ -1514,6 +1522,90 @@ function flam3Batch6(): Transform[] {
 }
 
 /** {@link flam3Batch6} one dimension up, with batch 1's w blocks. */
+/** The 3D depth-lift leg's planar flam3-import-shaped system: z pinned flat
+ * (`scale.z = 0`, as every imported genome) and authored flam3 colors with
+ * distinct speeds, so the LUT-less color walk is not the derived spread.
+ * Sinusoidal, not spherical, on map 2: with spherical, the origin pile-up
+ * (maxHits ~28k) set an equal-N maeRGB floor of 2.87 WITHOUT the lift
+ * (RX 7900 XTX, 2026-12-01), past the legacy palette's MAE cap of 1 — a
+ * fixture property, not a lift one, so the fixture changed, not the cap. */
+function depthLiftPlanar(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [-0.42, -0.3, 0],
+      rotation: [0, 0, 0.3],
+      scale: [0.55, 0.5, 0],
+      colorIndex: 0,
+      colorSpeed: 0.7,
+    },
+    {
+      id: 1,
+      position: [0.4, -0.28, 0],
+      rotation: [0, 0, -0.2],
+      scale: [0.5, 0.55, 0],
+      colorIndex: 1,
+      colorSpeed: 0.35,
+      variations: [
+        { type: "linear", weight: 0.6 },
+        { type: "julia", weight: 0.4 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0, 0.46, 0],
+      rotation: [0, 0, 0.6],
+      scale: [0.5, 0.5, 0],
+      colorIndex: 0.3,
+      variations: [
+        { type: "linear", weight: 0.7 },
+        { type: "sinusoidal", weight: 0.25 },
+      ],
+    },
+  ];
+}
+
+/** The 4D pinned leg's system: planar, every map EXPANDING in xy (scale
+ * ~1.6) and bounded by julia — flam3 genomes' own shape. `toTransform4`
+ * gives each map a w scale of ~1.07 and julia carries w, so an UNPINNED w
+ * grows to the escape wall. That is the case the depth lift's w pin
+ * exists for: measured on the CPU oracle, pinned vs unpinned density TV
+ * 0.43 (the unpinned run lost half its mass to escapes). A contracting
+ * fixture measured 0.0002, and a kernel with the pin deleted PASSED it. */
+function depthLiftExpanding(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [-0.42, -0.3, 0],
+      rotation: [0, 0, 0.3],
+      scale: [1.6, 1.44, 0],
+      colorIndex: 0,
+      colorSpeed: 0.7,
+      variations: [{ type: "julia", weight: 1 }],
+    },
+    {
+      id: 1,
+      position: [0.4, -0.28, 0],
+      rotation: [0, 0, -0.2],
+      scale: [1.6, 1.6, 0],
+      colorIndex: 1,
+      colorSpeed: 0.35,
+      variations: [{ type: "julia", weight: 1 }],
+    },
+    {
+      id: 2,
+      position: [0, 0.46, 0],
+      rotation: [0, 0, 0.6],
+      scale: [1.44, 1.6, 0],
+      colorIndex: 0.3,
+      variations: [
+        { type: "linear", weight: 0.3 },
+        { type: "julia", weight: 0.7 },
+      ],
+    },
+  ];
+}
+
 function flam3Batch64(): Transform[] {
   const [t0, t1, t2] = flam3Batch6();
   return [
@@ -2171,6 +2263,22 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "depth-lift",
+    transforms: depthLiftPlanar(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    // The legacy per-map palette: the kernel must still walk the color
+    // coordinate for the lift (colorMode 0 || depthZ != 0).
+    paletteId: "legacy",
+    cameraPos: [1.2, 0.5, 1.35],
+    lookAt: [0, 0, 0],
+    depthLift: { z: 0.8 },
+    densityTvThreshold: 0.02,
+    // Pins Params byte 156 (depthZ), the LUT-less color walk and the
+    // plot-time z offset after the lens.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2741,6 +2849,43 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "4d",
+    name: "depth-lift-4d",
+    system: depthLiftExpanding,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: false,
+    sliceCenter: 0,
+    sliceWidth: 1,
+    sliceRelativeColor: false,
+    depthLift: { z: 0.7, w: 0.9 },
+    densityTvThreshold: 0.02,
+    // A flat system on the 4D path only because of its lift: pins the w
+    // pin's zeroed slot rows (packGpuSystem4 = prepareChaosGame4), the z
+    // offset at byte 380, the per-map w sheet from colorMin.w (byte 396)
+    // and the color walk a non-structural mode now runs.
+  },
+  {
+    kind: "4d",
+    name: "depth-lift-4d-mixed",
+    system: flam3Batch64,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    depthLift: { z: -0.5, w: 0.6 },
+    densityTvThreshold: 0.02,
+    // A genuinely 4D system: the sheets ride ON TOP of its own w (no pin).
+  },
+  {
+    kind: "4d",
     name: "variation-pool-4d",
     system: variationPool4,
     finalTransform: null,
@@ -3064,6 +3209,7 @@ function toGpuBackendRequest(
     plane: def.symmetry.plane,
     palette: def.paletteId,
     schedule: def.schedule ?? null,
+    depthLift: def.depthLift ?? null,
     projection,
     width,
     height,
@@ -3150,6 +3296,7 @@ function prepare3D(
     def.finalTransform,
     def.symmetry,
     def.schedule ?? null,
+    def.depthLift ?? null,
   );
   const palette: Vec3[] = transformColors(
     def.transforms.length,
@@ -3229,6 +3376,7 @@ function prepare4D(
     final4,
     def.symmetry,
     def.schedule ?? null,
+    def.depthLift ?? null,
   );
   // Lensed cloud: the view (bounds/center/radius statistics below) derives
   // from the explorer cloud exactly the way the app's own explorer cloud
@@ -3242,8 +3390,9 @@ function prepare4D(
     def.symmetry,
     undefined,
     // The view derives from the composed cloud, exactly as the app's own
-    // explorer cloud carries the schedule.
+    // explorer cloud carries the schedule — and the depth lift.
     def.schedule ?? null,
+    def.depthLift ?? null,
   );
   const rotor = rotationMatrix4(def.rotation);
   const b = cloud.bounds;
@@ -3371,6 +3520,7 @@ function prepare4D(
         rotorProjection: balloonEcho ? rotorProjection : undefined,
         cameraProjection: balloonEcho ? camera : undefined,
         schedule: def.schedule ?? null,
+        depthLift: def.depthLift ?? null,
         pointTilingPlan: def.pointTilingPlan,
       } satisfies GpuBackendRequest4),
   };

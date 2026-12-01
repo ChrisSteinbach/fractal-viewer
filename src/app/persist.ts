@@ -11,6 +11,7 @@
 import { isIdentityAffine } from "../fractal/affine";
 import { isFlatTransform } from "../fractal/affine4";
 import { resolveHighlightPower } from "../fractal/flame";
+import { authorDepthLift, resolveDepthLift } from "../fractal/depth-lift";
 import {
   cloneSurfaceLighting,
   SURFACE_LIGHTING_MAX_LIGHTS,
@@ -52,6 +53,7 @@ import {
 } from "../fractal/shape-trap";
 import type {
   ColorMode,
+  DepthLift,
   FourDColorMode,
   HybridSchedule,
   ShapeTrap,
@@ -193,6 +195,10 @@ export interface SceneSnapshot {
   schedule?: HybridSchedule;
   /** Optional inclusive condensation word-depth band; absence means all. */
   condensationDepthBand?: CondensationDepthBand;
+  /** Optional depth lift (`types.ts`'s {@link DepthLift}); absence is the
+   * classic unlifted render, and is what a lift with both amounts 0
+   * encodes to. */
+  depthLift?: DepthLift;
   /**
    * Optional shape-trap color/geometry block (see {@link AppState.shapeTrap}).
    * Optional like {@link schedule}, and on the identical wire discipline:
@@ -517,6 +523,7 @@ export function toSnapshot(state: AppState): SceneSnapshot {
     // counts an own undefined key, and a block-less document must stay
     // identical to every document predating the field in every identity it
     // has, not only on the wire.
+    ...(state.depthLift !== undefined ? { depthLift: state.depthLift } : {}),
     ...(state.sphereInversion !== undefined
       ? { sphereInversion: state.sphereInversion }
       : {}),
@@ -623,6 +630,8 @@ export function fromSnapshot(
     // the incoming object never declares the key at all.
     schedule: snapshot.schedule,
     condensationDepthBand: snapshot.condensationDepthBand,
+    // The depth lift, for the schedule's reason exactly.
+    depthLift: snapshot.depthLift,
     // The trap block, for the schedule's reason exactly.
     shapeTrap: snapshot.shapeTrap,
     // The tiling block, for the schedule's reason exactly.
@@ -1276,6 +1285,29 @@ function decodeCondensationDepthBand(
   return band.minDepth === undefined && band.maxDepth === undefined
     ? undefined
     : band;
+}
+
+/** Decode the optional depth lift. QUIET WHOLE-BLOCK fallback: a non-object,
+ * or any present amount that is not a finite number, drops the block; an
+ * all-zero block decodes to absence (classic), so a redundant hand-authored
+ * block cannot become sticky state. */
+function decodeDepthLift(raw: unknown): DepthLift | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+  const o = raw as Record<string, unknown>;
+  for (const key of ["z", "w"] as const) {
+    if (
+      o[key] !== undefined &&
+      (typeof o[key] !== "number" || !Number.isFinite(o[key]))
+    ) {
+      return undefined;
+    }
+  }
+  return authorDepthLift(
+    typeof o.z === "number" ? o.z : 0,
+    typeof o.w === "number" ? o.w : 0,
+  );
 }
 
 /**
@@ -3822,6 +3854,7 @@ export function encodeScene(s: SceneSnapshot): string {
       depth: number;
     };
     condensationDepthBand?: CondensationDepthBand;
+    depthLift?: DepthLift;
     shapeTrap?: EncodedShapeTrap;
     tiling?:
       | {
@@ -4082,6 +4115,16 @@ export function encodeScene(s: SceneSnapshot): string {
     ) {
       payload.condensationDepthBand = encodedBand;
     }
+  }
+  // The depth lift: written only when it lifts anything, each amount only
+  // when nonzero (depth-lift.ts's authorDepthLift — the editor's own rule).
+  if (s.depthLift) {
+    const lift = resolveDepthLift(s.depthLift);
+    const encodedLift = authorDepthLift(
+      geometryNumber(lift.z),
+      geometryNumber(lift.w),
+    );
+    if (encodedLift) payload.depthLift = encodedLift;
   }
   // Written only when present, so lens-free systems keep their short URLs.
   if (s.finalTransform)
@@ -4474,6 +4517,9 @@ export function decodeScene(raw: string): SceneSnapshot | null {
       o.condensationDepthBand,
     );
 
+    // depthLift: optional — quiet whole-block fallback; see decodeDepthLift.
+    const depthLift = decodeDepthLift(o.depthLift);
+
     // shapeTrap: optional shape-trap color block — quiet whole-block
     // fallback, never rejecting the scene; see decodeShapeTrap.
     const shapeTrap = decodeShapeTrap(o.shapeTrap);
@@ -4710,6 +4756,7 @@ export function decodeScene(raw: string): SceneSnapshot | null {
       finalTransform,
       schedule,
       condensationDepthBand,
+      ...(depthLift ? { depthLift } : {}),
       shapeTrap,
       tiling,
       sphereInversion,

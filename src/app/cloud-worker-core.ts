@@ -88,6 +88,7 @@ import type {
   Bounds,
   Bounds4,
   ColorMode,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform,
@@ -137,6 +138,11 @@ export interface CloudRequest {
    * `null`/absent — every pre-feature document — runs both chaos games
    * byte-identically to before the field existed. */
   schedule: HybridSchedule | null;
+  /** The depth lift (`types.ts`'s {@link DepthLift}), both paths: the 3D
+   * chaos game reads its z amount, the 4D one both. A nonzero `w` is 4D
+   * content, so `fourD` already accounts for it. `null`/absent is the
+   * classic path, byte-identically. */
+  depthLift?: DepthLift | null;
   /** Raw, structured-clone-safe authored space-tiling block. The worker
    * resolves estimator radius, session clip pose and point-image tables in
    * its own module realm; resolved finite plans must never cross this wire. */
@@ -443,6 +449,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
         request.symmetry,
         iterRng,
         request.schedule,
+        request.depthLift ?? null,
       );
       const canonicalColorSource: PointColorSource4D = {
         positions: result.canonicalPositions,
@@ -498,6 +505,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
       request.symmetry,
       iterRng,
       request.schedule,
+      request.depthLift ?? null,
     );
     const canonicalColorSource: PointColorSource3D = {
       positions: result.canonicalPositions,
@@ -569,6 +577,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
       request.symmetry,
       iterRng,
       request.schedule,
+      request.depthLift ?? null,
     );
     const frameRadius = framingRadius4(
       result.positions,
@@ -592,6 +601,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
     request.symmetry,
     iterRng,
     request.schedule,
+    request.depthLift ?? null,
   );
   const colors = buildColors(
     result,

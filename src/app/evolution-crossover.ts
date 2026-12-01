@@ -142,6 +142,9 @@ const SCENE_FIELDS = {
   finalTransform: "finalTransform",
   schedule: "schedule",
   condensationDepthBand: "condensationDepthBand",
+  // The depth lift is one presentation of the whole scene, never mixed:
+  // it rides whole from the primary parent, like sphereInversion.
+  depthLift: "primary",
   shapeTrap: "shapeTrap",
   tiling: "tiling",
   // The sphere-inversion block is one authored subject, never mixed: it
@@ -948,6 +951,7 @@ function buildSnapshot(
   copyOptionalSceneField(snapshot, tilingParent, "tiling");
 
   copyOptionalSceneField(snapshot, primary, "sphereInversion");
+  copyOptionalSceneField(snapshot, primary, "depthLift");
   copyOptionalSceneField(snapshot, primary, "finiteSolid");
   copyOptionalSceneField(snapshot, primary, "chainTwist");
   copyOptionalSceneField(snapshot, primary, "customPalette");
@@ -979,6 +983,7 @@ function buildSnapshot(
       transforms,
       finalTransform ?? null,
       symmetry,
+      snapshot.depthLift,
       snapshot.sphereInversion,
       snapshot.mengerTwist,
       snapshot.sphairahedron,

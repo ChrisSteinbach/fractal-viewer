@@ -2100,6 +2100,58 @@
           </details>
         </details>
 
+        <!-- The depth lift (depth-lift.ts): plot-time z/w offsets that pop a
+             planar flame into 3D/4D exactly. Scene / Look; consumers Points,
+             Flame and Solid in both dimensions (a nonzero w makes the scene
+             4D); Surface REFUSED (it traces the estimator, never plotted
+             points). Document lifetime. Points live; Flame/Solid restart
+             (docs/panel-ia.md's four-property record). Both 0 removes the
+             block. -->
+        <details
+          class="panel-section"
+          id="depthLiftSection"
+          name="panel-section"
+        >
+          <summary>Depth lift</summary>
+          <p id="depthLiftDormantNote" class="flame-note-info hidden"></p>
+          <label class="select-label">
+            Relief (z): <span id="depthLiftZLabel">off</span>
+            <input
+              type="range"
+              id="depthLiftZSlider"
+              aria-describedby="depthLiftEditHint depthLiftDormantNote"
+              min="-3"
+              max="3"
+              step="0.01"
+              value="0"
+            />
+          </label>
+          <label class="select-label">
+            4D sheets (w): <span id="depthLiftWLabel">off</span>
+            <input
+              type="range"
+              id="depthLiftWSlider"
+              aria-describedby="depthLiftEditHint depthLiftDormantNote"
+              min="-3"
+              max="3"
+              step="0.01"
+              value="0"
+            />
+          </label>
+          <p id="depthLiftEditHint" class="flame-hint">
+            Changes update Points immediately.
+          </p>
+          <details class="panel-explainer">
+            <summary>How the depth lift works</summary>
+            <p>
+              Relief moves each plotted point along z by its flam3 color
+              coordinate, so palette bands become layers; seen straight on, the
+              image is unchanged. 4D sheets moves each point along w by the map
+              that produced it, splitting the fractal into one copy per map.
+            </p>
+          </details>
+        </details>
+
         <!-- Points renderer depth treatment. Glow/Bloom and Depth of Field
              reach both dimensional paths; Aerial Haze and EDL remain disabled
              for the additive 4D projection for the reasons disclosed below. -->

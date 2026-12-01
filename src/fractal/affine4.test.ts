@@ -579,9 +579,9 @@ describe("systemPartsAreNonFlat", () => {
   const noSymmetry: SymmetryParams = { order: 1, plane: "xz" };
 
   it("is false for flat transforms with no final transform", () => {
-    expect(systemPartsAreNonFlat(defaultTransforms(), null, noSymmetry)).toBe(
-      false,
-    );
+    expect(
+      systemPartsAreNonFlat(defaultTransforms(), null, noSymmetry, null),
+    ).toBe(false);
   });
 
   it("is true when any transform carries a non-trivial w block", () => {
@@ -592,6 +592,7 @@ describe("systemPartsAreNonFlat", () => {
         [nonFlat, ...transforms.slice(1)],
         null,
         noSymmetry,
+        null,
       ),
     ).toBe(true);
   });
@@ -599,25 +600,37 @@ describe("systemPartsAreNonFlat", () => {
   it("is true when the final transform carries a non-trivial w block", () => {
     const transforms = defaultTransforms();
     const lens = { ...defaultFinalTransform(), w: { position: 0.5 } };
-    expect(systemPartsAreNonFlat(transforms, lens, noSymmetry)).toBe(true);
+    expect(systemPartsAreNonFlat(transforms, lens, noSymmetry, null)).toBe(
+      true,
+    );
   });
 
   it("is true when the kaleidoscope alone turns in a w-plane", () => {
     expect(
-      systemPartsAreNonFlat(defaultTransforms(), null, {
-        order: 3,
-        plane: "zw",
-      }),
+      systemPartsAreNonFlat(
+        defaultTransforms(),
+        null,
+        {
+          order: 3,
+          plane: "zw",
+        },
+        null,
+      ),
     ).toBe(true);
   });
 
   it("is true when the kaleidoscope alone carries a twist", () => {
     expect(
-      systemPartsAreNonFlat(defaultTransforms(), null, {
-        order: 5,
-        plane: "xz",
-        twist: 2,
-      }),
+      systemPartsAreNonFlat(
+        defaultTransforms(),
+        null,
+        {
+          order: 5,
+          plane: "xz",
+          twist: 2,
+        },
+        null,
+      ),
     ).toBe(true);
   });
 });

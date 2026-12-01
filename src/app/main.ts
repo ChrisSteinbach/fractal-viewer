@@ -454,6 +454,7 @@ import {
   setRenderMode,
   setSchedule,
   setScheduleDepth,
+  setDepthLift,
   setShapeTrap,
   setSymmetryPlane,
   setSymmetryOrder,
@@ -3218,10 +3219,14 @@ async function main(): Promise<void> {
       sphereInversion: state.sphereInversion ?? null,
       mengerTwist: state.mengerTwist ?? null,
       sphairahedron: morph?.system.sphairahedron ?? state.sphairahedron ?? null,
+      // The depth lift reads the LIVE document like the schedule (it does
+      // not interpolate): a nonzero w amount is 4D content.
+      depthLift: state.depthLift ?? null,
       fourD: scenePartsAreNonFlat(
         transforms,
         finalTransform,
         symmetry,
+        state.depthLift,
         state.sphereInversion,
         state.mengerTwist,
         morph?.system.sphairahedron ?? state.sphairahedron,
@@ -4542,6 +4547,9 @@ async function main(): Promise<void> {
       // The scheduled-hybrid post-word, snapshotted like the full flame
       // session's start so the backdrop follows the same frozen plot order.
       schedule: state.schedule ?? null,
+      // The depth lift, for the schedule's reason: the backdrop draws the
+      // same plotted object the full flame session does.
+      depthLift: state.depthLift ?? null,
       // Raw authored block: the worker resolves its typed-array plan in its
       // own realm before constructing the seeded stream. Absent preserves
       // the historical backdrop command and lifecycle shape.
@@ -4687,6 +4695,9 @@ async function main(): Promise<void> {
         // transform set (document form for both dimensions — the worker's
         // 4D prepare lifts it).
         schedule: state.schedule ?? null,
+        // The depth lift, snapshotted at entry like the schedule; a nonzero
+        // w already routed this session 4D through systemIsNonFlat.
+        depthLift: state.depthLift ?? null,
         // Raw document block: the worker resolves its typed-array plan in
         // its own realm before constructing the seeded Flame stream. Absent
         // preserves the historical worker command and lifecycle shape.
@@ -5026,6 +5037,9 @@ async function main(): Promise<void> {
         // The scheduled-hybrid post-word, snapshotted at entry like the
         // transform set — the flame start's field, verbatim.
         schedule: state.schedule ?? null,
+        // The depth lift, snapshotted at entry like the schedule; a nonzero
+        // w already routed this session 4D through systemIsNonFlat.
+        depthLift: state.depthLift ?? null,
         // Raw document block: only a 4D worker consumes it, resolving its
         // typed-array plan in-realm before constructing the seeded orbit.
         // Flat Solid keeps today's material-only fold.
@@ -7440,6 +7454,8 @@ async function main(): Promise<void> {
             state.transforms,
             state.finalTransform ?? null,
             state.symmetry,
+            // Surface never draws the plotted-point lift (scene-dimension.ts).
+            null,
             state.sphereInversion,
             state.mengerTwist,
             state.sphairahedron,
@@ -9082,7 +9098,8 @@ async function main(): Promise<void> {
     );
   }
 
-  type TransformEditTarget = number | "final" | "schedule" | "xaos";
+  type TransformEditTarget =
+    number | "final" | "schedule" | "xaos" | "depthLift";
 
   // Range/canvas input is live document authoring, but an accumulating
   // renderer only restarts once at the gesture boundary. Retain the first
@@ -9099,6 +9116,7 @@ async function main(): Promise<void> {
       finalTransform: state.finalTransform ?? null,
       symmetry: state.symmetry,
       schedule: state.schedule ?? null,
+      depthLift: state.depthLift ?? null,
     };
   }
 
@@ -9231,7 +9249,7 @@ async function main(): Promise<void> {
     const document = transformEditSnapshot();
     applyActiveTransformEffect(
       transformEditPlan(previous, document),
-      target === "schedule" || target === "xaos",
+      target === "schedule" || target === "xaos" || target === "depthLift",
     );
   }
 
@@ -12252,6 +12270,24 @@ async function main(): Promise<void> {
       );
       // The depth slider is live like the tiling controls: the debounce
       // collapses the per-input requests into one backdrop render.
+      trackAutoBackground();
+    },
+    // The depth lift (depth-lift.ts): a geometry edit on the scheduled
+    // hybrid's discipline — live document authoring per input, one active-
+    // renderer settle at commit. A nonzero w is 4D content, so the
+    // classifier's flatness comparison routes a 3D<->4D crossing.
+    onDepthLift: (z, w, phase) => {
+      if (phase === "commit") {
+        commitTransformEdit("depthLift");
+        return;
+      }
+      applyTransformInput(
+        "depthLift",
+        () => {
+          state = setDepthLift(state, z, w);
+        },
+        () => ui.updateLabels(state),
+      );
       trackAutoBackground();
     },
     // The Xaos construction gesture: resolve the picked source, measure

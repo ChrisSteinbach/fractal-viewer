@@ -897,6 +897,7 @@ describe("lerpSystem symmetry", () => {
         sample.transforms,
         sample.finalTransform,
         sample.symmetry,
+        null,
       ),
     ).toBe(true);
     // Past the midpoint only b's w-free order-1 side remains: flat again.
@@ -906,6 +907,7 @@ describe("lerpSystem symmetry", () => {
         late.transforms,
         late.finalTransform,
         late.symmetry,
+        null,
       ),
     ).toBe(false);
   });

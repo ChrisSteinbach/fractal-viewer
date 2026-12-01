@@ -31,6 +31,12 @@
  * Menger block currently leaves Points on the transforms' chaos game — the
  * carve family's Points decision is disclosed beside its panel section.)
  *
+ * The depth lift (`depth-lift.ts`) is the transform system's fourth
+ * flatness input (`systemPartsAreNonFlat`), so it reaches the fallback only
+ * — a subject block's own dimension still wins. SURFACE PASSES `null`: it
+ * draws the transform system's estimator and never the plotted-point lift
+ * (disclosed beside the control), so a w lift must not flip its dimension.
+ *
  * WHAT DOES NOT ROUTE THROUGH HERE, BY DECISION: the Flame and Solid workers
  * and the transform edit guards. Flame and Solid REFUSE a document carrying a
  * block (no representation draws the same set), and the transform system the
@@ -51,7 +57,7 @@ import {
   sphairahedronAuthoredDimension,
   type SphairahedronAuthored,
 } from "./sphairahedron";
-import type { SymmetryParams, Transform } from "./types";
+import type { DepthLift, SymmetryParams, Transform } from "./types";
 
 /**
  * The Menger-carve block's dimension verdict for the SCENE derivation, or
@@ -100,6 +106,7 @@ export function scenePartsAreNonFlat(
   transforms: readonly Transform[],
   finalTransform: Transform | null,
   symmetry: SymmetryParams,
+  depthLift: DepthLift | null | undefined,
   sphereInversion: SphereInversionAuthored | null | undefined,
   mengerTwist?: MengerTwistAuthored | null,
   sphairahedron?: SphairahedronAuthored | null,
@@ -116,5 +123,5 @@ export function scenePartsAreNonFlat(
     const dim = sphairahedronSceneDimension(sphairahedron);
     if (dim !== null) return dim === 4;
   }
-  return systemPartsAreNonFlat(transforms, finalTransform, symmetry);
+  return systemPartsAreNonFlat(transforms, finalTransform, symmetry, depthLift);
 }
