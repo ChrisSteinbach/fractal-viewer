@@ -17,6 +17,23 @@ export interface Flam3Install {
   palettes: string;
 }
 
+/** The distro install (`apt install flam3-utils flam3-palette`), flam3
+ * 3.1.1 on Debian/Ubuntu — the durable default every flame sheet tries
+ * first, so a fresh session on a provisioned machine needs no setup. */
+export const SYSTEM_FLAM3_INSTALL: Readonly<Flam3Install> = {
+  bin: "/usr/bin/flam3-render",
+  libdir: "/usr/lib/x86_64-linux-gnu",
+  palettes: "/usr/share/flam3/flam3-palettes.xml",
+};
+
+/** The first available install among `candidates`, else the first one (so
+ * the sheet's SKIP note names where it looked first). */
+export function pickFlam3Install(
+  candidates: readonly Flam3Install[],
+): Flam3Install {
+  return candidates.find(flam3Available) ?? candidates[0];
+}
+
 const FLAM3_SEED = "1";
 const FLAM3_ISAAC_SEED = "abc";
 const FLAM3_TIMEOUT_MS = 300_000;

@@ -73,16 +73,22 @@
  *   both sides and never compared across them. The flam3 side rewrites the
  *   genome's quality per rung for the reason measured above.
  *
- * PROVISIONING (both EPHEMERAL under /tmp/opencode, which may be wiped
- *   between sessions — the sheet detects absence and SKIPS the affected legs
- *   with a note, never fails):
+ * PROVISIONING — DURABLE first, so a fresh session on a provisioned
+ *   machine runs every leg with no setup. The sheet detects absence and
+ *   SKIPS the affected legs with a note naming where it looked; it never
+ *   fails.
  *
- *   flam3:  cd /tmp/opencode/flam3-deb && apt-get download flam3-utils \
+ *   flam3:  the distro install (flam3-cli.ts's SYSTEM_FLAM3_INSTALL —
+ *             `sudo apt install flam3-utils flam3-palette`, 3.1.1), tried
+ *             first; else the legacy unpacked debs under /tmp/opencode:
+ *             cd /tmp/opencode/flam3-deb && apt-get download flam3-utils \
  *             libflam3-0 flam3-palette && \
- *           for f in *.deb; do dpkg-deb -x "$f" root; done
- *   corpus: git clone --depth 1 \
- *             https://github.com/Yuiry-IV/flam3_xml_output \
- *             /tmp/opencode/flam3_xml_output
+ *             for f in *.deb; do dpkg-deb -x "$f" root; done
+ *   corpus: ~/src/flam3_xml_output (persistent; the census sheet's
+ *             ~/src convention), tried first; else /tmp/opencode's copy:
+ *             git clone --depth 1 \
+ *               https://github.com/Yuiry-IV/flam3_xml_output \
+ *               ~/src/flam3_xml_output
  *
  *   Env overrides: FLAME_DIFF_CORPUS, FLAME_DIFF_SAMPLE, FLAME_DIFF_OUT,
  *   FLAME_DIFF_TOPUP, FLAME_DIFF_FLAM3_BIN, FLAME_DIFF_FLAM3_LIBDIR,
@@ -131,6 +137,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -161,7 +168,9 @@ import {
   decodeFlam3Png,
   extractFlame,
   flam3Available,
+  pickFlam3Install,
   runFlam3,
+  SYSTEM_FLAM3_INSTALL,
 } from "./flam3-cli";
 import type { Flam3Install, RgbImage } from "./flam3-cli";
 
@@ -196,26 +205,31 @@ const envStr = (key: string, fallback: string): string => {
   return value !== undefined && value !== "" ? value : fallback;
 };
 
+/** The persistent corpus clone, then the legacy ephemeral one. */
+const DURABLE_CORPUS_DIR = join(homedir(), "src/flam3_xml_output/seq");
+const LEGACY_CORPUS_DIR = "/tmp/opencode/flam3_xml_output/seq";
 const CORPUS_DIR = envStr(
   "FLAME_DIFF_CORPUS",
-  "/tmp/opencode/flam3_xml_output/seq",
+  existsSync(DURABLE_CORPUS_DIR) || !existsSync(LEGACY_CORPUS_DIR)
+    ? DURABLE_CORPUS_DIR
+    : LEGACY_CORPUS_DIR,
 );
-const FLAM3_BIN = envStr(
-  "FLAME_DIFF_FLAM3_BIN",
-  "/tmp/opencode/flam3-deb/root/usr/bin/flam3-render",
-);
-const FLAM3_LIBDIR = envStr(
-  "FLAME_DIFF_FLAM3_LIBDIR",
-  "/tmp/opencode/flam3-deb/root/usr/lib/x86_64-linux-gnu",
-);
-const FLAM3_PALETTES = envStr(
-  "FLAME_DIFF_FLAM3_PALETTES",
-  "/tmp/opencode/flam3-deb/root/usr/share/flam3/flam3-palettes.xml",
-);
+/** The legacy unpacked-deb install under /tmp/opencode. */
+const LEGACY_FLAM3_INSTALL: Flam3Install = {
+  bin: "/tmp/opencode/flam3-deb/root/usr/bin/flam3-render",
+  libdir: "/tmp/opencode/flam3-deb/root/usr/lib/x86_64-linux-gnu",
+  palettes: "/tmp/opencode/flam3-deb/root/usr/share/flam3/flam3-palettes.xml",
+};
+/** Env overrides win field by field; otherwise the distro install when it
+ * is present, else the legacy /tmp one. */
+const DEFAULT_FLAM3 = pickFlam3Install([
+  SYSTEM_FLAM3_INSTALL,
+  LEGACY_FLAM3_INSTALL,
+]);
 const FLAM3: Flam3Install = {
-  bin: FLAM3_BIN,
-  libdir: FLAM3_LIBDIR,
-  palettes: FLAM3_PALETTES,
+  bin: envStr("FLAME_DIFF_FLAM3_BIN", DEFAULT_FLAM3.bin),
+  libdir: envStr("FLAME_DIFF_FLAM3_LIBDIR", DEFAULT_FLAM3.libdir),
+  palettes: envStr("FLAME_DIFF_FLAM3_PALETTES", DEFAULT_FLAM3.palettes),
 };
 
 const OUT_DIR = envStr(
@@ -611,7 +625,8 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
     if (!existsSync(CORPUS_DIR)) {
       console.info(
         `CORPUS MISSING at ${CORPUS_DIR} — all legs SKIPPED. Provision via:\n` +
-          `  git clone --depth 1 https://github.com/Yuiry-IV/flam3_xml_output ${CORPUS_DIR}`,
+          `  git clone --depth 1 https://github.com/Yuiry-IV/flam3_xml_output ` +
+          `${dirname(DURABLE_CORPUS_DIR)}`,
       );
       return;
     }
@@ -619,9 +634,10 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
     const flam3 = flam3Available(FLAM3);
     if (!flam3) {
       console.info(
-        `flam3-render NOT FOUND (${FLAM3_BIN} with libs at ${FLAM3_LIBDIR} and ` +
-          `palettes at ${FLAM3_PALETTES}) — leg B and the flam3 side of leg C ` +
+        `flam3-render NOT FOUND (${FLAM3.bin} with libs at ${FLAM3.libdir} and ` +
+          `palettes at ${FLAM3.palettes}) — leg B and the flam3 side of leg C ` +
           `will SKIP. Provision via:\n` +
+          `  sudo apt install flam3-utils flam3-palette   (durable), or\n` +
           `  cd /tmp/opencode/flam3-deb && apt-get download flam3-utils libflam3-0 ` +
           `flam3-palette && for f in *.deb; do dpkg-deb -x "$f" root; done`,
       );
@@ -978,7 +994,7 @@ describe("flame differential: ours vs flam3 over Electric Sheep genomes", () => 
       width: WIDTH,
       height: HEIGHT,
       baseIterations: BASE_ITERATIONS,
-      flam3Bin: FLAM3_BIN,
+      flam3Bin: FLAM3.bin,
       flam3Present: flam3,
       cohort: {
         sampled: sampledCount,

@@ -86,6 +86,7 @@ import {
   extractFlame,
   flam3Available,
   runFlam3,
+  SYSTEM_FLAM3_INSTALL,
 } from "./flam3-cli";
 import type { Flam3Install } from "./flam3-cli";
 
@@ -114,11 +115,11 @@ const CORPUS_DIR = envStr(
 );
 const GENOME_COUNT = Number.parseInt(envStr("FLAME_BRIGHT_GENOMES", "8"), 10);
 const FLAM3: Flam3Install = {
-  bin: envStr("FLAME_BRIGHT_FLAM3_BIN", "/usr/bin/flam3-render"),
-  libdir: envStr("FLAME_BRIGHT_FLAM3_LIBDIR", "/usr/lib/x86_64-linux-gnu"),
+  bin: envStr("FLAME_BRIGHT_FLAM3_BIN", SYSTEM_FLAM3_INSTALL.bin),
+  libdir: envStr("FLAME_BRIGHT_FLAM3_LIBDIR", SYSTEM_FLAM3_INSTALL.libdir),
   palettes: envStr(
     "FLAME_BRIGHT_FLAM3_PALETTES",
-    "/usr/share/flam3/flam3-palettes.xml",
+    SYSTEM_FLAM3_INSTALL.palettes,
   ),
 };
 const OUT_DIR = envStr(
