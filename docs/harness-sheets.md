@@ -883,9 +883,14 @@ The compositions three flame presets were picked from.
 ### flame-differential
 
 The flame-render fidelity differential over Electric Sheep genomes
-(`scripts/flame-differential.harness.ts`, corpus + flam3-render provisioned
-ephemerally under /tmp/opencode — the sheet skips legs and says so when
-either is missing). Leg A filters a seeded genome sample through
+(`scripts/flame-differential.harness.ts`). PROVISIONING is durable: flam3
+is the distro install (`sudo apt install flam3-utils flam3-palette`, 3.1.1 —
+`flam3-cli.ts`'s `SYSTEM_FLAM3_INSTALL`, which the brightness sheet uses
+too), the corpus a one-time
+`git clone --depth 1 https://github.com/Yuiry-IV/flam3_xml_output ~/src/flam3_xml_output`.
+The older ephemeral copies under /tmp/opencode are still used when the
+durable ones are absent, and `FLAME_DIFF_*` overrides either. The sheet
+skips legs and says where it looked when something is missing. Leg A filters a seeded genome sample through
 `decodeFlameFile` (CLEAN = empty warning set, i.e. only what we implement)
 and tables the ignored-attribute frequency; leg B renders up to 12 clean
 genomes through BOTH renderers at 320x180 / flam3 quality 10 with the
@@ -938,6 +943,17 @@ batch-2 name or parameter remains in any ignored-attribute list. The top
 of the table is unchanged (pie 27, bent2 24, popcorn 24, fan2 23,
 wedge_sph/tangent/blob 22) — names the census ranks after batch 2 — so this
 corpus again moves by one genome while the census moves 17.6 points.
+
+LEG B BASELINE (2026-12-01, after flam3 batches 3, 5 and 4; distro flam3
+3.1.1, durable corpus; 19/200 clean, so no top-up; 12 pairs at 320x180,
+flam3 quality 10 vs our 576,000 iterations): median |diff| MAD 26.96 (range
+9.32-57.01). Lit coverage — the haze measured as spread — is ours 59.5%
+vs flam3's 41.6% (medians), ours wider in 11 of 12 pairs; the contact sheet
+shows our side a soft glow where flam3 draws crisp filaments, and the
+|diff| column is mostly that glow. This is the before-number for the flame
+density-estimation haze work: a fix should pull the lit-coverage gap and
+the MAD down together. Rerun this leg after any change to flame density
+estimation or tone mapping.
 
 FLAM3 BATCH 3 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
 skipped for want of the provisioned flam3): 13/200 clean (6.5%), up from
