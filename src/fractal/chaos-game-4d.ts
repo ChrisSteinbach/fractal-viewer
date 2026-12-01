@@ -1,6 +1,7 @@
 import {
   applyAffine4,
   composeAffine4,
+  symmetryIsNonFlat,
   symmetryRotation4,
   toTransform4,
 } from "./affine4";
@@ -23,6 +24,13 @@ import {
   prepareEmitters,
   resolveScheduleDepth,
 } from "./chaos-game";
+import {
+  depthLiftPinsW,
+  depthOffsetZ,
+  depthOffsetsW,
+  pinAffine4W,
+  resolveDepthLift,
+} from "./depth-lift";
 import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import type { VariationBlend4 } from "./variations4";
 import { mulberry32 } from "./rng";
@@ -35,6 +43,7 @@ import {
 import type { PointTilingPlan, PointTilingPointsState } from "./point-tiling";
 import type {
   Bounds4,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform4,
@@ -340,6 +349,15 @@ export interface PreparedChaosGame4 {
    * `DEFAULT_COLOR_SPEED`. Same indexing, same two readers.
    */
   colorSpeed: Float64Array;
+  /** The depth lift's resolved z amount — `PreparedChaosGame.depthZ`'s
+   * twin (0 = off): every plot seam adds `depthOffsetZ(depthZ, c)` to the
+   * PLOTTED point's z, walking `c` whenever this is nonzero. */
+  depthZ: number;
+  /** The depth lift's per-BASE-map w offsets (`depth-lift.ts`'s
+   * `depthOffsetsW`), or null when the w amount is 0: every plot seam adds
+   * `depthW[baseIdx]` to the PLOTTED point's w, keyed on the map that
+   * produced it. */
+  depthW: Float64Array | null;
 }
 
 /**
@@ -379,6 +397,7 @@ export function prepareChaosGame4(
   finalTransform: Transform4 | null = null,
   symmetry: SymmetryParams = NO_SYMMETRY4,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): PreparedChaosGame4 {
   if (transforms.length > MAX_TRANSFORMS) {
     throw new RangeError(
@@ -391,14 +410,28 @@ export function prepareChaosGame4(
   // entry is `null` for the existing presets, so those take the exact same
   // (RNG-identical) path as before variations existed.
   const baseTransformCount = transforms.length;
-  const baseAffines: Affine4[] = transforms.map(composeAffine4);
+  const composedAffines: Affine4[] = transforms.map(composeAffine4);
   const baseVariations: (VariationBlend4 | null)[] = transforms.map((t, i) =>
-    composeVariations4(t.variations, preAffineCoupling4(baseAffines[i])),
+    composeVariations4(t.variations, preAffineCoupling4(composedAffines[i])),
   );
   // Per-transform POST-AFFINE (Transform4.post4), or null — the common
   // case. Carried identically across the kaleidoscope copies (it applies
   // BEFORE the copy rotation), the posts layout one dimension up.
   const basePosts: (Affine4 | null)[] = transforms.map((t) => t.post4 ?? null);
+  // The depth lift's w pin (depth-lift.ts's depthLiftPinsW): a w-flat
+  // system on the 4D path only because of its lift steps at w = 0, so its
+  // xyz are the 3D renderers' and its plotted w is the sheet alone.
+  const lift = resolveDepthLift(depthLift);
+  const pinW = depthLiftPinsW(
+    lift.w,
+    composedAffines,
+    finalTransform ? composeAffine4(finalTransform) : null,
+    basePosts,
+    symmetryIsNonFlat(symmetry),
+  );
+  const baseAffines: Affine4[] = pinW
+    ? composedAffines.map(pinAffine4W)
+    : composedAffines;
 
   // The optional plot-time lens: one more affine + variation blend applied only
   // when a point is recorded, never fed back into the orbit. Both stay `null`
@@ -506,6 +539,11 @@ export function prepareChaosGame4(
     emitters: prepareEmitters(transforms),
     colorIndex,
     colorSpeed,
+    depthZ: lift.z,
+    depthW:
+      lift.w === 0
+        ? null
+        : depthOffsetsW(lift.w, baseTransformCount, derivedColorIndex),
   };
 }
 
@@ -883,6 +921,7 @@ export function runChaosGame4(
   symmetry: SymmetryParams = NO_SYMMETRY4,
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): ChaosGame4Result {
   if (transforms.length === 0 || numPoints <= 0) {
     return emptyResult();
@@ -893,6 +932,7 @@ export function runChaosGame4(
     finalTransform,
     symmetry,
     schedule,
+    depthLift,
   );
 
   const positions = new Float32Array(numPoints * 3);
@@ -956,6 +996,13 @@ export function runChaosGame4(
   // primary seed draw per emitter step (see chaos-game.ts's emitterSeed).
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
+  // Depth lift (depth-lift.ts) — runChaosGame's walk and z offset, plus
+  // the producing base map's w sheet. Both off: the classic loop.
+  const depthZ = prepared.depthZ;
+  const depthW = prepared.depthW;
+  const colorSlots = prepared.colorIndex;
+  const colorSpeeds = prepared.colorSpeed;
+  let c = 0.5;
 
   for (let i = 0; i < numPoints; i++) {
     // Sub-orbit re-fuse — runChaosGame's chi block, four coordinates (see
@@ -981,6 +1028,7 @@ export function runChaosGame4(
         w = s.w;
         prevBase = s.escaped ? -1 : s.index;
       }
+      if (depthZ !== 0) c = 0.5;
     }
     // --- inlined stepOrbit4(prepared, x, y, z, w, rng, aux) -----------------
     if (iterationRng) {
@@ -990,6 +1038,10 @@ export function runChaosGame4(
     }
     const idx = pickIndex4(prepared, rng, prevBase);
     const baseIdx = idx % baseTransformCount;
+    if (depthZ !== 0) {
+      const speed = colorSpeeds[baseIdx];
+      c = c * (1 - speed) + colorSlots[baseIdx] * speed;
+    }
     const emitter = emitters !== null ? emitters[baseIdx] : null;
     let nx: number;
     let ny: number;
@@ -1084,6 +1136,7 @@ export function runChaosGame4(
       ny = aux() - 0.5;
       nz = aux() - 0.5;
       nw = aux() - 0.5;
+      if (depthZ !== 0) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -1179,6 +1232,9 @@ export function runChaosGame4(
       }
     }
 
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
+    if (depthW !== null) pw += depthW[baseIdx];
+
     positions[i * 3] = px;
     positions[i * 3 + 1] = py;
     positions[i * 3 + 2] = pz;
@@ -1254,6 +1310,7 @@ export function runChaosGame4TiledPoints(
   symmetry: SymmetryParams = NO_SYMMETRY4,
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): TiledChaosGame4Result {
   if (pointTilingPlan.dimension !== 4) {
     throw new RangeError("4D chaos game requires a 4D point-tiling plan");
@@ -1282,6 +1339,7 @@ export function runChaosGame4TiledPoints(
     finalTransform,
     symmetry,
     schedule,
+    depthLift,
   );
   const positions = new Float32Array(numPoints * 3);
   const wBuffer = new Float32Array(numPoints);
@@ -1336,6 +1394,13 @@ export function runChaosGame4TiledPoints(
   const { baseTransformCount, schedule: preparedSchedule, emitters } = prepared;
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
+  // Depth lift (depth-lift.ts) — runChaosGame's walk and z offset, plus
+  // the producing base map's w sheet. Both off: the classic loop.
+  const depthZ = prepared.depthZ;
+  const depthW = prepared.depthW;
+  const colorSlots = prepared.colorIndex;
+  const colorSpeeds = prepared.colorSpeed;
+  let c = 0.5;
   const attemptLimit = pointTilingPointsAttemptLimit(numPoints);
 
   for (
@@ -1369,6 +1434,7 @@ export function runChaosGame4TiledPoints(
         w = s.w;
         prevBase = s.escaped ? -1 : s.index;
       }
+      if (depthZ !== 0) c = 0.5;
     }
 
     if (iterationRng) {
@@ -1380,6 +1446,10 @@ export function runChaosGame4TiledPoints(
     }
     const idx = pickIndex4(prepared, rng, prevBase);
     const baseIdx = idx % baseTransformCount;
+    if (depthZ !== 0) {
+      const speed = colorSpeeds[baseIdx];
+      c = c * (1 - speed) + colorSlots[baseIdx] * speed;
+    }
     const emitter = emitters !== null ? emitters[baseIdx] : null;
     let nx: number;
     let ny: number;
@@ -1461,6 +1531,7 @@ export function runChaosGame4TiledPoints(
       ny = aux() - 0.5;
       nz = aux() - 0.5;
       nw = aux() - 0.5;
+      if (depthZ !== 0) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -1546,6 +1617,9 @@ export function runChaosGame4TiledPoints(
         pw = fw;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
+    if (depthW !== null) pw += depthW[baseIdx];
 
     let writeIndex = pointTilingState.emitted;
     visitPointTilingPointsAttemptBounded(

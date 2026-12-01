@@ -13,8 +13,10 @@ import {
   visitPointTilingPointsAttemptBounded,
 } from "./point-tiling";
 import type { PointTilingPlan, PointTilingPointsState } from "./point-tiling";
+import { depthOffsetZ, resolveDepthLift } from "./depth-lift";
 import type {
   Bounds,
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform,
@@ -910,6 +912,14 @@ export interface PreparedChaosGame {
    * {@link DEFAULT_COLOR_SPEED}. Same indexing, same two readers.
    */
   colorSpeed: Float64Array;
+  /**
+   * The depth lift's resolved z amount (`depth-lift.ts`; 0 = off, the
+   * classic path). Every plot seam adds `depthOffsetZ(depthZ, c)` to the
+   * PLOTTED point, after the post-word and lens, and walks the color
+   * coordinate `c` whenever this is nonzero even without a palette LUT.
+   * The 3D path has no w, so a lift's `w` amount is not carried here.
+   */
+  depthZ: number;
 }
 
 /**
@@ -945,6 +955,7 @@ export function prepareChaosGame(
   finalTransform: Transform | null = null,
   symmetry: SymmetryParams = NO_SYMMETRY,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): PreparedChaosGame {
   if (transforms.length > MAX_TRANSFORMS) {
     throw new RangeError(
@@ -1077,6 +1088,7 @@ export function prepareChaosGame(
     emitters: prepareEmitters(transforms),
     colorIndex,
     colorSpeed,
+    depthZ: resolveDepthLift(depthLift).z,
   };
 }
 
@@ -1471,6 +1483,7 @@ export function runChaosGame(
   symmetry: SymmetryParams = NO_SYMMETRY,
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): ChaosGameResult {
   if (transforms.length === 0 || numPoints <= 0) {
     return {
@@ -1486,6 +1499,7 @@ export function runChaosGame(
     finalTransform,
     symmetry,
     schedule,
+    depthLift,
   );
 
   const positions = new Float32Array(numPoints * 3);
@@ -1549,6 +1563,15 @@ export function runChaosGame(
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
 
+  // Depth lift (depth-lift.ts): with a nonzero z amount the flam3 color
+  // coordinate walks here exactly as accumulateFlame's does (½ at the first
+  // plotted point, blended on each pick, reset on escape and re-fuse) and
+  // lifts the plotted point. Zero: c is never touched — the classic loop.
+  const depthZ = prepared.depthZ;
+  const colorSlots = prepared.colorIndex;
+  const colorSpeeds = prepared.colorSpeed;
+  let c = 0.5;
+
   for (let i = 0; i < numPoints; i++) {
     // Sub-orbit re-fuse (see CHAOS_SUB_ORBIT_POINTS): every K plotted points
     // under chi, reseed from the aux stream, reset to the entry pick, and
@@ -1574,6 +1597,7 @@ export function runChaosGame(
         z = s.z;
         prevBase = s.escaped ? -1 : s.index;
       }
+      if (depthZ !== 0) c = 0.5;
     }
     // --- inlined stepOrbit(prepared, x, y, z, rng, aux) ---------------------
     if (iterationRng) {
@@ -1583,6 +1607,10 @@ export function runChaosGame(
     }
     const idx = pickIndex(prepared, rng, prevBase);
     const baseIdx = idx % baseTransformCount;
+    if (depthZ !== 0) {
+      const speed = colorSpeeds[baseIdx];
+      c = c * (1 - speed) + colorSlots[baseIdx] * speed;
+    }
     const emitter = emitters !== null ? emitters[baseIdx] : null;
     let nx: number;
     let ny: number;
@@ -1666,6 +1694,7 @@ export function runChaosGame(
       nx = aux() - 0.5;
       ny = aux() - 0.5;
       nz = aux() - 0.5;
+      if (depthZ !== 0) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -1738,6 +1767,8 @@ export function runChaosGame(
       }
     }
 
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
+
     positions[i * 3] = px;
     positions[i * 3 + 1] = py;
     positions[i * 3 + 2] = pz;
@@ -1782,6 +1813,7 @@ export function runChaosGameTiledPoints(
   symmetry: SymmetryParams = NO_SYMMETRY,
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
+  depthLift: DepthLift | null = null,
 ): TiledChaosGameResult {
   if (pointTilingPlan.dimension !== 3) {
     throw new RangeError("3D chaos game requires a 3D point-tiling plan");
@@ -1804,7 +1836,14 @@ export function runChaosGameTiledPoints(
     finalTransform,
     symmetry,
     schedule,
+    depthLift,
   );
+  // Depth lift — runChaosGame's walk exactly; the lifted point is the
+  // canonical source the tiling images.
+  const depthZ = prepared.depthZ;
+  const colorSlots = prepared.colorIndex;
+  const colorSpeeds = prepared.colorSpeed;
+  let c = 0.5;
   const positions = new Float32Array(numPoints * 3);
   const canonicalPositions = new Float32Array(numPoints * 3);
   const transformIndices = new Uint8Array(numPoints);
@@ -1885,6 +1924,7 @@ export function runChaosGameTiledPoints(
         z = s.z;
         prevBase = s.escaped ? -1 : s.index;
       }
+      if (depthZ !== 0) c = 0.5;
     }
 
     if (iterationRng) {
@@ -1896,6 +1936,10 @@ export function runChaosGameTiledPoints(
     }
     const idx = pickIndex(prepared, rng, prevBase);
     const baseIdx = idx % baseTransformCount;
+    if (depthZ !== 0) {
+      const speed = colorSpeeds[baseIdx];
+      c = c * (1 - speed) + colorSlots[baseIdx] * speed;
+    }
     const emitter = emitters !== null ? emitters[baseIdx] : null;
     let nx: number;
     let ny: number;
@@ -1964,6 +2008,7 @@ export function runChaosGameTiledPoints(
       nx = aux() - 0.5;
       ny = aux() - 0.5;
       nz = aux() - 0.5;
+      if (depthZ !== 0) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -2026,6 +2071,8 @@ export function runChaosGameTiledPoints(
         pz = fz;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
 
     let writeIndex = pointTilingState.emitted;
     visitPointTilingPointsAttemptBounded(
