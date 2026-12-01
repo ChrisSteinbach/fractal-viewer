@@ -8,6 +8,7 @@ import {
   createAdaptiveDownsampleJob,
   createFlameHistogram,
   downsampleFlame,
+  resolveHighlightPower,
   tonemapFlame,
   viewFlameHistogram,
 } from "./flame";
@@ -4140,5 +4141,149 @@ describe("accumulateFlame shape emitters (correctness oracle)", () => {
     // The system genuinely emitted — an oracle over a path that never fired
     // would pass vacuously.
     expect(emitterDeposits).toBeGreaterThan(iterations / 8);
+  });
+});
+
+describe("tonemapFlame highlightPower", () => {
+  /** One hot orange bucket beside an empty one: h/mean = 2, so density =
+   * log1p(2)/log1p(32) ~= 0.317 and exposure 8 drives the red channel to
+   * ~2.5x full scale — well past the clip. */
+  function hotBucket(color: Vec3): FlameHistogram {
+    const hist = createFlameHistogram(2, 1);
+    hist.hits[0] = 100;
+    hist.sumRGB[0] = color[0] * 100;
+    hist.sumRGB[1] = color[1] * 100;
+    hist.sumRGB[2] = color[2] * 100;
+    hist.maxHits = 100;
+    hist.hitMass = 100;
+    return hist;
+  }
+  function params(
+    exposure: number,
+    highlightPower?: number,
+    vibrancy = 1,
+  ): TonemapParams {
+    return {
+      exposure,
+      gamma: 1,
+      gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
+      vibrancy,
+      ...(highlightPower !== undefined ? { highlightPower } : {}),
+    };
+  }
+
+  // flam3's own route (palettes.c flam3_calc_newrgb): rescale to the
+  // max-value color, scale HSV saturation by (255 / maxa) ** power, convert
+  // back — written with an explicit HSV round trip so the shipped closed
+  // form is pinned against it rather than against itself.
+  function rgb2hsv([r, g, b]: Vec3): Vec3 {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    const s = max > 0 ? d / max : 0;
+    let h = 0;
+    if (d > 0) {
+      if (max === r) h = (g - b) / d;
+      else if (max === g) h = 2 + (b - r) / d;
+      else h = 4 + (r - g) / d;
+      h = (h + 6) % 6;
+    }
+    return [h, s, max];
+  }
+  function hsv2rgb([h, s, v]: Vec3): Vec3 {
+    const i = Math.floor(h);
+    const f = h - i;
+    const p = v * (1 - s);
+    const q = v * (1 - s * f);
+    const t = v * (1 - s * (1 - f));
+    return (
+      [
+        [v, t, p],
+        [q, v, p],
+        [p, v, t],
+        [p, q, v],
+        [t, p, v],
+        [v, p, q],
+      ] as const
+    )[i % 6] as unknown as Vec3;
+  }
+  function flam3Highlight(vivid: Vec3, avg: Vec3, power: number): Vec3 {
+    const peak = Math.max(...vivid);
+    const maxAvg = Math.max(...avg);
+    const [h, s, v] = rgb2hsv([
+      avg[0] / maxAvg,
+      avg[1] / maxAvg,
+      avg[2] / maxAvg,
+    ]);
+    return hsv2rgb([h, s * (1 / peak) ** power, v]);
+  }
+
+  it("absent clips each channel independently (the classic hue shift)", () => {
+    const image = tonemapFlame(hotBucket([1, 0.5, 0.25]), params(8));
+    // red and green both pin at full scale: the orange reads yellow.
+    expect([image[0], image[1]]).toEqual([255, 255]);
+    expect(image[2]).toBeLessThan(255);
+  });
+
+  it("a negative power renders byte-identical to absent (flam3's off value)", () => {
+    const hist = hotBucket([1, 0.5, 0.25]);
+    expect(Array.from(tonemapFlame(hist, params(8, -1)))).toEqual(
+      Array.from(tonemapFlame(hist, params(8))),
+    );
+  });
+
+  it("power 0 keeps the saturating bucket's hue: channels stay in ratio", () => {
+    const image = tonemapFlame(hotBucket([1, 0.5, 0.25]), params(8, 0));
+    expect(Array.from(image.slice(0, 3))).toEqual([255, 128, 64]);
+  });
+
+  it("power 1 matches flam3's HSV saturation scaling", () => {
+    const avg: Vec3 = [1, 0.5, 0.25];
+    const image = tonemapFlame(hotBucket(avg), params(8, 1));
+    const density = Math.log1p(2) / Math.log1p(FLAME_DENSITY_SATURATION);
+    const glow = density * 8;
+    const expected = flam3Highlight(
+      [avg[0] * glow, avg[1] * glow, avg[2] * glow],
+      avg,
+      1,
+    );
+    expect(Array.from(image.slice(0, 3))).toEqual(
+      expected.map((c) => Math.round(c * 255)),
+    );
+    // Whitened toward white, but red still leads: the hue survives.
+    expect(image[0]).toBe(255);
+    expect(image[1]).toBeGreaterThan(128);
+    expect(image[1]).toBeGreaterThan(image[2]);
+  });
+
+  it("leaves a bucket that does not clip untouched", () => {
+    const hist = hotBucket([1, 0.5, 0.25]);
+    expect(Array.from(tonemapFlame(hist, params(1, 1)))).toEqual(
+      Array.from(tonemapFlame(hist, params(1))),
+    );
+  });
+
+  it("adds the flat (1 - vibrancy) term after the highlight, as flam3 does", () => {
+    const hist = hotBucket([1, 0.5, 0.25]);
+    const highlit = tonemapFlame(hist, params(8, 0, 0.75));
+    // vivid term rescaled to (1, 0.5, 0.25) regardless of vibrancy, then
+    // the flat term 0.25 * c * exposure(8) lands on top and clips.
+    expect(highlit[2]).toBe(
+      Math.min(255, Math.round((0.25 + 0.25 * 0.25 * 8) * 255)),
+    );
+  });
+});
+
+describe("resolveHighlightPower", () => {
+  it("keeps a finite non-negative power", () => {
+    expect(resolveHighlightPower(0)).toBe(0);
+    expect(resolveHighlightPower(1.5)).toBe(1.5);
+  });
+
+  it("reads negative, non-finite and absent values as absent (classic clip)", () => {
+    expect(resolveHighlightPower(-1)).toBeUndefined();
+    expect(resolveHighlightPower(Number.NaN)).toBeUndefined();
+    expect(resolveHighlightPower(Number.POSITIVE_INFINITY)).toBeUndefined();
+    expect(resolveHighlightPower(undefined)).toBeUndefined();
   });
 });

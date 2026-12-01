@@ -50,8 +50,14 @@
  * Env overrides: FLAME_BRIGHT_CORPUS, FLAME_BRIGHT_GENOMES (count),
  * FLAME_BRIGHT_FLAM3_BIN, FLAME_BRIGHT_FLAM3_LIBDIR,
  * FLAME_BRIGHT_FLAM3_PALETTES, FLAME_BRIGHT_OUT, FLAME_BRIGHT_DE (1 = density
- * estimation on both sides). Absent inputs SKIP with a
+ * estimation on both sides), FLAME_BRIGHT_HIGHLIGHT (1 = run the
+ * highlight_power leg, the second `it`). Absent inputs SKIP with a
  * note.
+ *
+ * HIGHLIGHT VERDICT (2026-12-01, DE on, 20 genomes, 14 with enough hot
+ * pixels): our hue-preserving clip is closer to flam3's hot pixels than
+ * the per-channel clip in 21/28 cells at each of highlight_power 0 and 1.
+ * Record: docs/flame-interop.md "Highlight power".
  *
  * DE-ON VERDICT (2026-12-01, FLAME_BRIGHT_GENOMES=20, beside a DE-off
  * control on the same cohort): paired over the 17 genomes fitted both ways,
@@ -126,6 +132,19 @@ const GENOME_COUNT = Number.parseInt(envStr("FLAME_BRIGHT_GENOMES", "8"), 10);
  * genome's own estimator attributes, ours through `adaptiveDownsampleFlame`
  * at the imported params — instead of the calibration's DE-off default. */
 const DE_ON = envStr("FLAME_BRIGHT_DE", "0") === "1";
+/** FLAME_BRIGHT_HIGHLIGHT=1 runs the highlight_power leg (see its own
+ * `it`) instead of skipping it. */
+const HIGHLIGHT_LEG = envStr("FLAME_BRIGHT_HIGHLIGHT", "0") === "1";
+/** The highlight leg's flam3 `highlight_power` values and brightnesses: 1 is
+ * the corpus's common value, 0 the pure hue-preserving rescale; brightness
+ * 15 and 40 push enough buckets past full scale to measure. */
+const HIGHLIGHT_POWERS = [0, 1] as const;
+const HIGHLIGHT_BRIGHTNESSES = [15, 40] as const;
+/** A flam3 pixel is HOT when a channel reaches this (0..255): the clip
+ * region the two clip rules disagree on. */
+const HOT_CHANNEL = 250;
+/** Cells with fewer hot pixels than this constrain nothing. */
+const HOT_MIN = 200;
 const FLAM3: Flam3Install = {
   bin: envStr("FLAME_BRIGHT_FLAM3_BIN", SYSTEM_FLAM3_INSTALL.bin),
   libdir: envStr("FLAME_BRIGHT_FLAM3_LIBDIR", SYSTEM_FLAM3_INSTALL.libdir),
@@ -273,6 +292,7 @@ function rewriteForCell(
   raw: string,
   brightness: number,
   gamma: number,
+  highlightPower = -1,
 ): string {
   const doc = new DOMParser().parseFromString(raw, "text/xml");
   const flame = doc.getElementsByTagName("flame")[0];
@@ -287,7 +307,7 @@ function rewriteForCell(
   flame.setAttribute("quality", String(QUALITY));
   flame.setAttribute("brightness", String(brightness));
   flame.setAttribute("gamma", String(gamma));
-  flame.setAttribute("highlight_power", "-1");
+  flame.setAttribute("highlight_power", String(highlightPower));
   flame.setAttribute("gamma_threshold", String(DEFAULT_GAMMA_THRESHOLD));
   // Supersampling OFF on both sides. Density estimation OFF too by default
   // (the shipped calibration measured the tone curve alone, because the old
@@ -347,6 +367,28 @@ interface Cell {
   newErr: number;
   /** flam3's lit fraction — a nearly-black cell constrains nothing. */
   flam3Lit: number;
+}
+
+/**
+ * Mean |RGB| (0..255) between our RGBA render and flam3's RGB one over the
+ * pixels `mask` selects — a paired, per-position comparison (same camera
+ * on both sides; the RNGs differ, which a converged hot pixel shrugs off).
+ */
+function maskedMad(
+  ours: Uint8ClampedArray,
+  ref: Uint8Array,
+  mask: Uint8Array,
+): number {
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] === 0) continue;
+    for (let ch = 0; ch < 3; ch++) {
+      sum += Math.abs(ours[i * 4 + ch] - ref[i * 3 + ch]);
+    }
+    n += 3;
+  }
+  return n > 0 ? sum / n : Number.NaN;
 }
 
 describe("flam3 brightness → exposure calibration", () => {
@@ -523,6 +565,162 @@ describe("flam3 brightness → exposure calibration", () => {
         null,
         2,
       ),
+    );
+  });
+
+  /**
+   * HIGHLIGHT POWER LEG (FLAME_BRIGHT_HIGHLIGHT=1). Does our port of
+   * flam3's hue-preserving clip (`TonemapParams.highlightPower`) draw the
+   * hot buckets flam3 draws? Per genome, at its own gamma and vibrancy and
+   * at each brightness × highlight_power cell: flam3 renders the genome
+   * with that highlight_power (and a -1 control, its plain clip); ours
+   * renders the same histogram twice — classic clip and highlightPower —
+   * each at ITS OWN best exposure (the quantile fit above), so neither
+   * mode is judged at an exposure tuned for the other. Metric: mean |RGB|
+   * over flam3's HOT pixels (a channel >= HOT_CHANNEL), the region the two
+   * clip rules disagree on. The control row (flam3 hp vs flam3 -1) says how
+   * much the setting changes flam3's own image there.
+   */
+  it("highlight_power: the hue-preserving clip against flam3's", () => {
+    if (!HIGHLIGHT_LEG) {
+      console.log("SKIP: set FLAME_BRIGHT_HIGHLIGHT=1 for the highlight leg");
+      return;
+    }
+    if (!flam3Available(FLAM3)) {
+      console.log(`SKIP: flam3-render not found at ${FLAM3.bin}`);
+      return;
+    }
+    let names: string[];
+    try {
+      names = readdirSync(CORPUS_DIR).filter((n) => n.endsWith(".flam3"));
+    } catch {
+      console.log(`SKIP: corpus not found at ${CORPUS_DIR}`);
+      return;
+    }
+    mkdirSync(OUT_DIR, { recursive: true });
+    const genomes: Genome[] = [];
+    for (const name of shuffled(names)) {
+      if (genomes.length >= GENOME_COUNT) break;
+      const g = loadGenome(join(CORPUS_DIR, name));
+      if (g !== null) genomes.push(g);
+    }
+    console.log(
+      `highlight leg: ${genomes.length} clean genomes; density estimation ` +
+        `${DE_ON ? "ON" : "OFF"} on both sides`,
+    );
+    const exposures = Array.from(
+      { length: EXP_STEPS },
+      (_, i) => EXP_LO * (EXP_HI / EXP_LO) ** (i / (EXP_STEPS - 1)),
+    );
+    const bestFit = (
+      hist: FlameHistogram,
+      gamma: number,
+      vibrancy: number,
+      ref: Float64Array,
+      highlightPower?: number,
+    ): Uint8ClampedArray => {
+      let best: Uint8ClampedArray | null = null;
+      let bestErr = Infinity;
+      for (const exposure of exposures) {
+        const rgba = tonemapFlame(hist, {
+          exposure,
+          gamma,
+          gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
+          vibrancy,
+          ...(highlightPower !== undefined ? { highlightPower } : {}),
+        });
+        const err = quantileL1(sortedLuminance(rgba, 4), ref);
+        if (err < bestErr) {
+          bestErr = err;
+          best = rgba;
+        }
+      }
+      return best!;
+    };
+    interface HotCell {
+      genome: string;
+      brightness: number;
+      power: number;
+      hot: number;
+      classic: number;
+      highlight: number;
+      control: number;
+    }
+    const rows: HotCell[] = [];
+    for (const [gi, g] of genomes.entries()) {
+      const hist = ourHistogram(g);
+      const { gamma, vibrancy } = g.snapshot.flame;
+      for (const brightness of HIGHLIGHT_BRIGHTNESSES) {
+        const render = (power: number): Uint8Array | null => {
+          const prefix = `h${gi}_b${brightness}_p${power}_`.replace("-", "m");
+          const run = runFlam3(
+            FLAM3,
+            rewriteForCell(g.xml, brightness, gamma, power),
+            OUT_DIR,
+            prefix,
+            QUALITY,
+          );
+          return run.ok ? decodeFlam3Png(run.file).rgb : null;
+        };
+        const plain = render(-1);
+        if (plain === null) continue;
+        for (const power of HIGHLIGHT_POWERS) {
+          const img = render(power);
+          if (img === null) continue;
+          const mask = new Uint8Array(WIDTH * HEIGHT);
+          let hot = 0;
+          for (let i = 0; i < mask.length; i++) {
+            const peak = Math.max(img[i * 3], img[i * 3 + 1], img[i * 3 + 2]);
+            if (peak >= HOT_CHANNEL) {
+              mask[i] = 1;
+              hot++;
+            }
+          }
+          if (hot < HOT_MIN) continue;
+          const ref = sortedLuminance(img, 3);
+          const classic = bestFit(hist, gamma, vibrancy, ref);
+          const highlit = bestFit(hist, gamma, vibrancy, ref, power);
+          let control = 0;
+          for (let i = 0; i < mask.length; i++) {
+            if (mask[i] === 0) continue;
+            for (let ch = 0; ch < 3; ch++) {
+              control += Math.abs(img[i * 3 + ch] - plain[i * 3 + ch]);
+            }
+          }
+          rows.push({
+            genome: g.file.split("/").pop() ?? g.file,
+            brightness,
+            power,
+            hot,
+            classic: maskedMad(classic, img, mask),
+            highlight: maskedMad(highlit, img, mask),
+            control: control / (hot * 3),
+          });
+        }
+      }
+    }
+    for (const r of rows) {
+      console.log(
+        `${r.genome} B${r.brightness} hp${r.power}: hot ${r.hot} px, ` +
+          `hot MAD classic ${r.classic.toFixed(2)} highlight ` +
+          `${r.highlight.toFixed(2)} (flam3 hp vs -1: ${r.control.toFixed(2)})`,
+      );
+    }
+    for (const power of HIGHLIGHT_POWERS) {
+      const cells = rows.filter((r) => r.power === power);
+      if (cells.length === 0) continue;
+      const better = cells.filter((r) => r.highlight < r.classic).length;
+      console.log(
+        `hp ${power}: ${cells.length} cells; hot-pixel MAD median classic ` +
+          `${median(cells.map((r) => r.classic)).toFixed(2)}, highlight ` +
+          `${median(cells.map((r) => r.highlight)).toFixed(2)}, flam3's own ` +
+          `hp-vs-clip ${median(cells.map((r) => r.control)).toFixed(2)}; ` +
+          `highlight closer in ${better}/${cells.length}`,
+      );
+    }
+    writeFileSync(
+      join(OUT_DIR, "highlight-manifest.json"),
+      JSON.stringify({ quality: QUALITY, de: DE_ON, rows }, null, 2),
     );
   });
 });

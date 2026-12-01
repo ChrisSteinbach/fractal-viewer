@@ -10,7 +10,11 @@ Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
 - `flame.ts` — CPU fractal-flame: `accumulateFlame` (2D histogram) +
-  `tonemapFlame` (exposure/gamma/vibrancy). CPU oracle for `flame-gpu.ts`.
+  `tonemapFlame` (exposure/gamma/vibrancy, and flam3's optional
+  `highlightPower`: absent is the per-channel clip, `>= 0` the
+  hue-preserving one — `docs/flame-interop.md` "Highlight power"; the
+  tone-map is CPU-only, so it has no WGSL mirror and serves 3D and 4D
+  alike). CPU oracle for `flame-gpu.ts`.
   The tone-map anchor is the MEAN deposited density (`hitMass`/buckets,
   `log1p(h/mean)/log1p(32)`), never the hottest bucket — a ratio, so
   exposure is invariant under budget, pooling and deposit weights;

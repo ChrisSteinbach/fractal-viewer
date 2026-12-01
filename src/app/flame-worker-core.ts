@@ -234,6 +234,9 @@ export type FlameWorkerCommand =
       exposure: number;
       gamma: number;
       vibrancy: number;
+      /** See `TonemapParams.highlightPower`; absent is the classic clip.
+       * Session-lifetime: it has no live control, so no set command. */
+      highlightPower?: number;
       /** Initial {@link DensityEstimatorParams} — see that type's doc. */
       estimatorRadius: number;
       estimatorMinimumRadius: number;
@@ -1910,6 +1913,9 @@ export class FlameWorkerSession {
       gamma: cmd.gamma,
       gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
       vibrancy: cmd.vibrancy,
+      ...(cmd.highlightPower !== undefined
+        ? { highlightPower: cmd.highlightPower }
+        : {}),
     };
     this.estimatorParams = {
       estimatorRadius: cmd.estimatorRadius,

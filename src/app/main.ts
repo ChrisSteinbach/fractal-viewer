@@ -4067,6 +4067,7 @@ async function main(): Promise<void> {
         gamma: state.flame.gamma,
         gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
         vibrancy: state.flame.vibrancy,
+        highlightPower: state.flame.highlightPower,
       },
     );
     scene.setFlameImage(image, width, height);
@@ -4666,6 +4667,9 @@ async function main(): Promise<void> {
         exposure: state.flame.exposure,
         gamma: state.flame.gamma,
         vibrancy: state.flame.vibrancy,
+        ...(state.flame.highlightPower !== undefined
+          ? { highlightPower: state.flame.highlightPower }
+          : {}),
         estimatorRadius: state.flame.estimatorRadius,
         estimatorMinimumRadius: state.flame.estimatorMinimumRadius,
         estimatorCurve: state.flame.estimatorCurve,

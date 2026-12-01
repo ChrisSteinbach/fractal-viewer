@@ -999,6 +999,37 @@ export interface TonemapParams {
    * collapse point — today's color exactly, scaled purely by density.
    */
   vibrancy: number;
+  /**
+   * flam3's `highlight_power`: how a bucket whose density-scaled color
+   * would clip is brought back into range. ABSENT (or negative, flam3's own
+   * "off" value and its parser default) is the classic per-channel clip — a
+   * saturating bucket's channels each clamp at 1 independently, which
+   * shifts its hue toward the brightest channels. `>= 0` is flam3's
+   * hue-preserving path (`flam3_calc_newrgb` in palettes.c): the vivid
+   * color is rescaled so its largest channel is exactly 1, then its HSV
+   * saturation is multiplied by `(1 / overshoot) ** highlightPower`, where
+   * `overshoot` is the largest channel's unclipped value — 0 keeps the hue
+   * fully saturated, larger values whiten hot buckets faster. Normalize an
+   * untrusted value through {@link resolveHighlightPower}.
+   */
+  highlightPower?: number;
+}
+
+/**
+ * The ONE reading of a flam3 `highlight_power` value for the document:
+ * `undefined` (absent, the classic per-channel clip) for anything that is
+ * not a finite number `>= 0` — flam3 treats every negative value as "off"
+ * and defaults an absent attribute to -1, so negative and absent are the
+ * same render and the document keeps only the absent form (ABSENT MEANS
+ * CLASSIC). No upper clamp: any finite power is well defined (a huge one
+ * simply whitens every clipping bucket).
+ */
+export function resolveHighlightPower(
+  value: number | undefined,
+): number | undefined {
+  return value !== undefined && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
 }
 
 /**
@@ -1044,6 +1075,7 @@ export function tonemapFlame(
   if (hitMass <= 0) return out; // Nothing accumulated yet — fully transparent.
 
   const { exposure, gamma, gammaThreshold, vibrancy } = params;
+  const highlightPower = resolveHighlightPower(params.highlightPower);
   const invGamma = 1 / gamma;
   const flatness = 1 - vibrancy;
   // Slope of the line from the origin through (gammaThreshold, gammaThreshold
@@ -1103,12 +1135,28 @@ export function tonemapFlame(
     // value (always finite) is multiplied away without affecting the result.
     // Uint8ClampedArray rounds and clamps to [0, 255] on assignment, so an
     // over-exposed (>1) or negative channel never needs a manual clamp.
-    out[oi] =
-      (vibrancy * (r * glow) + flatness * r ** invGamma * exposure) * 255;
-    out[oi + 1] =
-      (vibrancy * (g * glow) + flatness * g ** invGamma * exposure) * 255;
-    out[oi + 2] =
-      (vibrancy * (b * glow) + flatness * b ** invGamma * exposure) * 255;
+    let vr = vibrancy * (r * glow);
+    let vg = vibrancy * (g * glow);
+    let vb = vibrancy * (b * glow);
+    // flam3's hue-preserving highlight (see TonemapParams.highlightPower):
+    // only the VIVID term, before the flat term is added — flam3_calc_newrgb
+    // runs on `ls * c` and rect.c adds the `(1 - vibrancy)` term after it.
+    // The rescaled color has max channel 1, i.e. HSV value 1, where every
+    // channel is `1 - S * w(hue)`; scaling S by `k` is therefore the closed
+    // form `1 - k * (1 - c)` per channel — no HSV round trip needed.
+    if (highlightPower !== undefined) {
+      const peak = Math.max(vr, vg, vb);
+      if (peak > 1) {
+        const k = (1 / peak) ** highlightPower;
+        const maxAvg = Math.max(r, g, b);
+        vr = 1 - k * (1 - r / maxAvg);
+        vg = 1 - k * (1 - g / maxAvg);
+        vb = 1 - k * (1 - b / maxAvg);
+      }
+    }
+    out[oi] = (vr + flatness * r ** invGamma * exposure) * 255;
+    out[oi + 1] = (vg + flatness * g ** invGamma * exposure) * 255;
+    out[oi + 2] = (vb + flatness * b ** invGamma * exposure) * 255;
     out[oi + 3] = 255;
   }
   return out;

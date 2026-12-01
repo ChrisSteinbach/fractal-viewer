@@ -557,10 +557,51 @@ each output cell visits every source within the widest class's reach and
 weights each by that SOURCE's class. The CPU job stays the oracle;
 `npm run bench:gpu`'s adaptive leg pins the two.
 
-HIGHLIGHT POWER is not imported. flam3's `highlight_power ≥ 0` scales a
-saturating pixel toward white along its hue instead of clipping each channel;
-our tone-map clips per channel, so a very hot genome can still shift hue in
-its brightest buckets where flam3 would whiten them.
+## Highlight power
+
+flam3's `highlight_power` imports as the optional `flame.highlightPower`
+(`TonemapParams.highlightPower`, read through `resolveHighlightPower` in
+`flame.ts`). ABSENT is the classic per-channel clip, byte for byte; flam3
+defaults an absent attribute to -1 and treats every negative value as the
+same plain clip, so a negative import also stays absent. The export always
+writes `highlight_power` (-1 when absent), since other renderers need not
+share flam3's default.
+
+THE RULE (palettes.c `flam3_calc_newrgb`, rect.c's caller). It acts on the
+VIVID term only (`vibrancy · color · alpha · exposure`), before the flat
+`(1 - vibrancy)` term is added. When that term's largest channel `peak`
+passes full scale, the color is rescaled so its largest channel is exactly
+1, then its HSV saturation is multiplied by `(1 / peak) ^ highlight_power`.
+At value 1 every channel is `1 - S·w(hue)`, so the shipped form is the
+closed `1 - k·(1 - c / max c)` with no HSV round trip; `flame.test.ts` pins
+it against an explicit HSV round trip. Power 0 keeps the hue fully
+saturated; larger powers whiten hot buckets faster.
+
+NO GPU MIRROR IS OWED: the flame tone-map runs only on the CPU, on the
+readback histogram (`tonemapFlame` in both the worker and `main.ts`), for 3D
+and 4D alike. There is no panel control yet; only the importer writes the
+field.
+
+MEASURED (2026-12-01, `FLAME_BRIGHT_HIGHLIGHT=1 FLAME_BRIGHT_DE=1
+FLAME_BRIGHT_GENOMES=20` on `scripts/flame-brightness.harness.ts`, flam3
+3.1.1, generation 247). For each clean genome at its own gamma and
+vibrancy, with brightness 15 and 40 and `highlight_power` 0 and 1, flam3
+renders on its own camera. Our render of the same histogram is fitted twice,
+classic clip and highlight, each at its own best exposure. The metric is
+mean |RGB| over flam3's hot pixels (a channel ≥ 250). 14 of 20 genomes
+reached the 200-hot-pixel floor (28 cells per power):
+
+- power 0: median 32.64 classic → 26.15 highlight, closer in 21/28; flam3's
+  own power-0 image differs from its plain clip there by a median 19.03.
+- power 1: median 42.90 → 35.42, closer in 21/28; flam3's own change 12.62.
+- The other 7 cells per power are ties (our side barely clips there) or
+  within 1.5 of a tie. The largest gains are on hot genomes: 247.11408 at
+  B40 goes 18.80 → 1.55 at power 0 and 47.33 → 11.13 at power 1.
+
+The remaining hot-pixel error is the framing, density-estimation and
+exposure-fit residuals that the classic column shares. The power-1 residual
+is larger than power 0's because `k` depends on how far `peak` overshoots,
+so it inherits the exposure mapping's error. The power-0 rescale does not.
 
 ## Xaos (per-transform chaos rows)
 
