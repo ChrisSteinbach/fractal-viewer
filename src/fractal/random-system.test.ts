@@ -410,11 +410,14 @@ describe("randomSystem's 4D extension", () => {
       // A fresh, independent rng stream -- not a replay of the internal
       // generation-time probe -- so this genuinely re-verifies the system
       // rather than trivially repeating the check that already accepted it.
+      // WITH the system's own symmetry, as the gate probes it: a w-plane
+      // kaleidoscope is where much of a system's w-extent comes from.
       const result = runChaosGame4(
         system.transforms.map(toTransform4),
         6000,
         mulberry32(seed * 7919 + 1),
         finalTransform4,
+        system.symmetry ?? undefined,
       );
       expect(
         result.bounds.maxW - result.bounds.minW,
