@@ -105,8 +105,13 @@ export interface MutationOptions {
  * vocabulary and assigned bipolar/PDJ's present-only authored parameters to
  * `nonlinearVariations`. Version 3 nodes refuse instead of silently
  * re-deriving under either changed choice set or field assignment.
+ *
+ * Version 5's cause: flam3 batch 1 (fisheye, waves, gaussian_blur,
+ * rectangles, blur, cylinder) widened the wildcard pool again and assigned
+ * rectangles' present-only `rectanglesX`/`rectanglesY` to
+ * `nonlinearVariations`. Version 4 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 4 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 5 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -588,6 +593,8 @@ function jitterVariationCoefficient(
  * than curl's older repeated-mutation ceiling. */
 const BIPOLAR_SHIFT_CLAMP = 1;
 const PDJ_COEFFICIENT_CLAMP = 3;
+/** rectangles' cell size: the editor's authoring span. */
+const RECTANGLES_SIZE_CLAMP = 2;
 function jitterExactFlam3Coefficient(
   rng: Rng,
   value: number,
@@ -659,7 +666,8 @@ function jitterVariationEntry(
   if (
     isParametricVariationType(v.type) ||
     v.type === "bipolar" ||
-    v.type === "pdj"
+    v.type === "pdj" ||
+    v.type === "rectangles"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -758,6 +766,22 @@ function jitterParametricVariationEntry(
       v.pdjD,
       spread,
       PDJ_COEFFICIENT_CLAMP,
+    );
+  }
+  if (v.rectanglesX !== undefined) {
+    result.rectanglesX = jitterExactFlam3Coefficient(
+      rng,
+      v.rectanglesX,
+      spread,
+      RECTANGLES_SIZE_CLAMP,
+    );
+  }
+  if (v.rectanglesY !== undefined) {
+    result.rectanglesY = jitterExactFlam3Coefficient(
+      rng,
+      v.rectanglesY,
+      spread,
+      RECTANGLES_SIZE_CLAMP,
     );
   }
   if (v.julianDist !== undefined) {

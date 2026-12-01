@@ -1105,6 +1105,69 @@ function exactFlam3Batch4(): Transform[] {
   ];
 }
 
+/** flam3 batch 1: fisheye, waves, gaussian_blur, rectangles, blur and
+ * cylinder, two per map beside a linear contraction (the exact-flam3 leg's
+ * shape). Every map sits off the origin in x AND y, so waves reads a live
+ * nonzero c10/c11/c20/c21 off its own rows; rectangles authors non-unit
+ * cells; the two blurs consume five and two draws inside the lane loop, so
+ * the leg compares DENSITY (distributions), never points. */
+function flam3Batch1(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.55 },
+        { type: "fisheye", weight: 0.18 },
+        { type: "waves", weight: 0.2 },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "gaussian_blur", weight: 0.1 },
+        {
+          type: "rectangles",
+          weight: 0.22,
+          rectanglesX: 0.3,
+          rectanglesY: 0.45,
+        },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.27, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.58 },
+        { type: "blur", weight: 0.14 },
+        { type: "cylinder", weight: 0.25 },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch1} one dimension up, with the exact-flam3 4D leg's w
+ * blocks — genuinely w-mixing orbits, not a w=0 replay. */
+function flam3Batch14(): Transform[] {
+  const [t0, t1, t2] = flam3Batch1();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** The sparse-lane wire's round-trip fixture: every parameterized lane
  * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
  * with two different (power, dist) tuples around a parameterless lane —
@@ -1667,6 +1730,22 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-1",
+    transforms: flam3Batch1(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    // Compact like exact-flam3-batch: density TV is the direct ruler, and
+    // that leg's 0.02 redistribution bar applies.
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 25..30: fisheye's (y, x) write, waves' live
+    // rowX.y/rowY.y/rowX.w/rowY.w read, rectangles' pool pair, and the two
+    // in-lane RNG consumers (gaussian_blur's five draws, blur's two).
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2133,6 +2212,23 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's five cases over genuinely w-mixing orbits, including
     // Slot4's appended lanes and rings' live trans.x coefficient.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-1-4d",
+    system: flam3Batch14,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's six cases over w-mixing orbits, including waves' live
+    // rowX.y/rowY.y/trans.x/trans.y read off Slot4.
   },
   {
     kind: "4d",

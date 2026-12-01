@@ -626,6 +626,31 @@ describe("mutateSystem exact-flam3 parameters", () => {
   });
 });
 
+describe("mutateSystem rectangles parameters", () => {
+  it("jitters an authored rectangles size within [-2, 2] and never materializes the other", () => {
+    const map: Transform = {
+      ...sierpinskiTetrahedron()[0],
+      variations: [
+        { type: "rectangles", weight: 0.5, rectanglesX: 1.99 },
+        { type: "linear", weight: 0.6 },
+      ],
+    };
+    const base = system({
+      transforms: [map, ...sierpinskiTetrahedron().slice(1)],
+    });
+    let sawChange = false;
+    for (let seed = 0; seed < 12; seed++) {
+      const [rect] = mutateSystem(base, mulberry32(seed)).transforms[0]
+        .variations!;
+      sawChange ||= rect.rectanglesX !== 1.99;
+      expect(rect.rectanglesX).toBeGreaterThanOrEqual(-2);
+      expect(rect.rectanglesX).toBeLessThanOrEqual(2);
+      expect("rectanglesY" in rect, `seed ${seed}`).toBe(false);
+    }
+    expect(sawChange).toBe(true);
+  });
+});
+
 describe("mutateSystem fold radii", () => {
   it("perturbs a present fold length and keeps it within its clamped, ordered range", () => {
     const foldMap: Transform = {
@@ -1346,14 +1371,15 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v4 output behind the algorithm version", () => {
-    // v4's exact-flam3 vocabulary/parameter assignment is a deliberate
-    // versioned output change. This fixture carries none of the new fields,
-    // so its hash movement from v3's 88abb300 is the version-fed derived
-    // stream seed rather than a changed pre-existing jitter rule.
+  it("pins the complete v5 output behind the algorithm version", () => {
+    // v5's flam3 batch-1 vocabulary/parameter assignment is a deliberate
+    // versioned output change (v3 88abb300 -> v4 57a19825 -> v5). This
+    // fixture carries none of the new fields, so the movement is the
+    // version-fed derived stream seed and the widened wildcard pool, not a
+    // changed pre-existing jitter rule.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("57a19825");
+    ).toBe("d57d3022");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

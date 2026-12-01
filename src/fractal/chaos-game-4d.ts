@@ -23,7 +23,7 @@ import {
   prepareEmitters,
   resolveScheduleDepth,
 } from "./chaos-game";
-import { composeVariations4 } from "./variations4";
+import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import type { VariationBlend4 } from "./variations4";
 import { mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
@@ -393,7 +393,7 @@ export function prepareChaosGame4(
   const baseTransformCount = transforms.length;
   const baseAffines: Affine4[] = transforms.map(composeAffine4);
   const baseVariations: (VariationBlend4 | null)[] = transforms.map((t, i) =>
-    composeVariations4(t.variations, baseAffines[i].t[0]),
+    composeVariations4(t.variations, preAffineCoupling4(baseAffines[i])),
   );
   // Per-transform POST-AFFINE (Transform4.post4), or null — the common
   // case. Carried identically across the kaleidoscope copies (it applies
@@ -405,7 +405,10 @@ export function prepareChaosGame4(
   // when there is no final transform, so `plotPoint4` keeps the pre-lens path.
   const finalAffine = finalTransform ? composeAffine4(finalTransform) : null;
   const finalWarp = finalTransform
-    ? composeVariations4(finalTransform.variations, finalAffine!.t[0])
+    ? composeVariations4(
+        finalTransform.variations,
+        preAffineCoupling4(finalAffine!),
+      )
     : null;
   const finalPost = finalTransform ? (finalTransform.post4 ?? null) : null;
 

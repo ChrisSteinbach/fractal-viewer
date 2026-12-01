@@ -170,6 +170,12 @@ describe("analyzeBulbSystem", () => {
       "ex",
       "pdj",
       "rings",
+      "fisheye",
+      "waves",
+      "gaussian_blur",
+      "rectangles",
+      "blur",
+      "cylinder",
     ] as const) {
       const analysis = analyzeBulbSystem([
         bulbSystem({ variations: [{ type, weight: 1 }] }),

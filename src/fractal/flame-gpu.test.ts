@@ -818,6 +818,7 @@ describe("variationLaneParams", () => {
       curl: 2,
       bipolar: 1,
       pdj: 4,
+      rectangles: 2,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -2815,6 +2816,12 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       ex: 22,
       pdj: 23,
       rings: 24,
+      fisheye: 25,
+      waves: 26,
+      gaussian_blur: 27,
+      rectangles: 28,
+      blur: 29,
+      cylinder: 30,
     });
   });
 

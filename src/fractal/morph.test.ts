@@ -367,6 +367,26 @@ describe("lerpSystem fold radii", () => {
     expect(pdj.pdjD).toBeCloseTo(-2, 10);
   });
 
+  it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "rectangles", weight: 1, rectanglesX: 0.2, rectanglesY: 0 },
+          ],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({ variations: [{ type: "rectangles", weight: 1 }] }),
+      ],
+    });
+    const [rect] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(rect.rectanglesX).toBeCloseTo(0.6, 10);
+    expect(rect.rectanglesY).toBeCloseTo(0.5, 10);
+  });
+
   it("keeps parametric parameters absent at the midpoint when both sides omit them", () => {
     const a = system({
       transforms: [

@@ -5166,6 +5166,23 @@ describe("Ui variation editor", () => {
     ]);
   });
 
+  it("offers rectangles' width and height rows at flam3's unit default", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      {
+        ...plain,
+        variations: [{ type: "rectangles", weight: 1, rectanglesY: 0.3 }],
+      },
+      0,
+      1,
+    );
+
+    const width = editorSlider("Rectangles width");
+    expect([width.min, width.max, width.value]).toEqual(["-2", "2", "1"]);
+    expect(editorSlider("Rectangles height").value).toBe("0.3");
+  });
+
   it("widens bipolar and PDJ rows to preserve finite imported values outside the authoring bounds", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());

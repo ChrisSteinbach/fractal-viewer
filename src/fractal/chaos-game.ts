@@ -3,7 +3,7 @@ import type { Affine } from "./affine";
 import { prepareShapeSampler } from "./shapes";
 import type { ShapeSpec } from "./shapes";
 import { MissingMeshAssetError } from "./mesh-shapes";
-import { composeVariations } from "./variations";
+import { composeVariations, preAffineCoupling } from "./variations";
 import type { VariationBlend } from "./variations";
 import { mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
@@ -958,7 +958,7 @@ export function prepareChaosGame(
   // is null for the existing presets, so `stepOrbit` takes the exact same path
   // (and touches the RNG identically) as before variations existed.
   const baseVariations = transforms.map((t, i) =>
-    composeVariations(t.variations, baseAffines[i].t[0]),
+    composeVariations(t.variations, preAffineCoupling(baseAffines[i])),
   );
   // Per-transform POST-AFFINE (flam3's post=), or null — the common case,
   // every document predating the field. The post applies BEFORE the copy
@@ -971,7 +971,10 @@ export function prepareChaosGame(
   // stay null when absent, so `plotPoint` keeps the pre-feature code path.
   const finalAffine = finalTransform ? composeAffine(finalTransform) : null;
   const finalWarp = finalTransform
-    ? composeVariations(finalTransform.variations, finalAffine!.t[0])
+    ? composeVariations(
+        finalTransform.variations,
+        preAffineCoupling(finalAffine!),
+      )
     : null;
   const finalPost = finalTransform ? (finalTransform.post ?? null) : null;
 

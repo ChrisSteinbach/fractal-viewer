@@ -153,7 +153,7 @@ import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
 import { mulberry32 } from "../src/fractal/rng";
 import { VARIATION_TYPES } from "../src/fractal/types";
 import type { Vec3 } from "../src/fractal/types";
-import { decodeFlameFile } from "../src/app/flame-file";
+import { KNOWN_XFORM_ATTRS, decodeFlameFile } from "../src/app/flame-file";
 import { decodeScene } from "../src/app/persist";
 import type { SceneSnapshot } from "../src/app/persist";
 import { encodePng } from "./de-preview";
@@ -277,39 +277,14 @@ interface GenomeFilter {
 const IMPLEMENTED_VARIATIONS = new Set<string>(VARIATION_TYPES);
 
 /**
- * flame-file.ts's KNOWN_XFORM_ATTRS restated for the FREQUENCY SCAN only —
- * the filter still rides decodeFlameFile's own empty-warning answer, so a
- * drift between this copy and the module's set can only mislabel a table
- * row, never admit a genome the importer refuses. The cross-check below
- * (importer-listed names must scan as unimplemented) is what would catch it.
+ * flame-file.ts's KNOWN_XFORM_ATTRS, IMPORTED for the frequency scan. It was
+ * once a restated copy, and the copy went stale the moment a batch added
+ * parameter attributes (`rectangles_x`/`rectangles_y` scanned as
+ * "unimplemented" while the importer read them) — the cross-check below
+ * could not see it, because the importer's aggregated warning truncates at
+ * eight names. One definition, imported.
  */
-const KNOWN_XFORM_ATTRS_SCAN = new Set([
-  "weight",
-  "color",
-  "symmetry",
-  "color_speed",
-  "coefs",
-  "post",
-  "opacity",
-  "animate",
-  "name",
-  "plotmode",
-  "chaos",
-  "var_color",
-  "motion_frequency",
-  "motion_offset",
-  "julian_power",
-  "julian_dist",
-  "juliascope_power",
-  "juliascope_dist",
-  "curl_c1",
-  "curl_c2",
-  "bipolar_shift",
-  "pdj_a",
-  "pdj_b",
-  "pdj_c",
-  "pdj_d",
-]);
+const KNOWN_XFORM_ATTRS_SCAN = KNOWN_XFORM_ATTRS;
 
 /**
  * Sheet-side per-genome scan of every xform attribute name, split into

@@ -125,6 +125,8 @@ const VARIATION_FIELDS = {
   pdjB: true,
   pdjC: true,
   pdjD: true,
+  rectanglesX: true,
+  rectanglesY: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -594,6 +596,8 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "pdjB", path);
   finiteOptional(entry, "pdjC", path);
   finiteOptional(entry, "pdjD", path);
+  finiteOptional(entry, "rectanglesX", path);
+  finiteOptional(entry, "rectanglesY", path);
   return type;
 }
 

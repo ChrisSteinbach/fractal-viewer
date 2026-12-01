@@ -17,12 +17,14 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Twenty of our twenty-five {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Twenty-six of our thirty-one {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Five parameter-bearing families carry their values through flam3's own
- *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`, …); isolated
+ *    Six parameter-bearing families carry their values through flam3's own
+ *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
+ *    `rectangles_x`, …); `rings` and `waves` read the xform's own coefs, as
+ *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
  *    other five — the Mandelbox fold family and the two escape-time power
  *    maps — are ours, not flam3's; see `docs/flame-interop.md` for the
@@ -100,6 +102,7 @@ import type {
 import {
   CLASSIC_BIPOLAR_SHIFT,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_RECTANGLES_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -110,6 +113,7 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolveRectanglesParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -157,7 +161,7 @@ export interface FlameFileExport {
 const VARIATION_NAMES = new Set<string>(VARIATION_TYPES);
 
 /**
- * The five parameter-bearing flam3 families, as the wire attribute each
+ * The parameter-bearing flam3 families, as the wire attribute each
  * value rides beside its variation's own weight
  * attribute — `julian="0.5" julian_power="3" julian_dist="1"` is ONE
  * variation whose weight attribute names the type and whose params are
@@ -177,9 +181,12 @@ type ParametricParamKey =
   | "pdjA"
   | "pdjB"
   | "pdjC"
-  | "pdjD";
+  | "pdjD"
+  | "rectanglesX"
+  | "rectanglesY";
 
-type FlameParametricVariationType = ParametricVariationType | "bipolar" | "pdj";
+type FlameParametricVariationType =
+  ParametricVariationType | "bipolar" | "pdj" | "rectangles";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -203,6 +210,10 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["pdj_b", "pdjB"],
     ["pdj_c", "pdjC"],
     ["pdj_d", "pdjD"],
+  ],
+  rectangles: [
+    ["rectangles_x", "rectanglesX"],
+    ["rectangles_y", "rectanglesY"],
   ],
 };
 
@@ -228,15 +239,15 @@ function attachVariationParams(el: Element, v: Variation): void {
  * color trio `color` / `color_speed` / `symmetry`), genuinely inert for us
  * (animation flags, editor labels, `var_color`'s per-variation color
  * weighting), or the parameterized flam3 variations' per-variation
- * parameters — the julian/juliascope/curl fields plus `bipolar_shift` and
- * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` — which the variation branch reads
+ * parameters — the julian/juliascope/curl fields plus `bipolar_shift`,
+ * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` and `rectangles_x`/`rectangles_y` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
  * Anything outside this set and {@link VARIATION_NAMES} is reported as an
  * unsupported feature.
  */
-const KNOWN_XFORM_ATTRS = new Set([
+export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "weight",
   "color",
   "symmetry",
@@ -264,6 +275,8 @@ const KNOWN_XFORM_ATTRS = new Set([
   "pdj_b",
   "pdj_c",
   "pdj_d",
+  "rectangles_x",
+  "rectangles_y",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1160,6 +1173,16 @@ function variationAttrs(t: Transform): string {
       if (p.b !== CLASSIC_PDJ_PARAMS.b) out += ` pdj_b="${fmt(p.b)}"`;
       if (p.c !== CLASSIC_PDJ_PARAMS.c) out += ` pdj_c="${fmt(p.c)}"`;
       if (p.d !== CLASSIC_PDJ_PARAMS.d) out += ` pdj_d="${fmt(p.d)}"`;
+      continue;
+    }
+    if (type === "rectangles") {
+      // flam3's default is 1, not 0 — an absent attribute reads back as the
+      // unit cell, so only a non-unit size needs writing.
+      const p = resolveRectanglesParams(entry);
+      if (p.x !== CLASSIC_RECTANGLES_PARAMS.x)
+        out += ` rectangles_x="${fmt(p.x)}"`;
+      if (p.y !== CLASSIC_RECTANGLES_PARAMS.y)
+        out += ` rectangles_y="${fmt(p.y)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;

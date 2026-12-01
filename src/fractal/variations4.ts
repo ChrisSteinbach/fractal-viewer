@@ -8,7 +8,11 @@ import {
   CLASSIC_JULIA_DIST,
   CLASSIC_JULIA_POWER,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_RECTANGLES_PARAMS,
+  NO_PRE_AFFINE_COUPLING,
   isClassicCurlParams,
+  isClassicRectanglesParams,
+  isZeroPreAffineCoupling,
   isClassicFoldRadii,
   isClassicJuliaParams,
   isFoldVariationType,
@@ -18,6 +22,7 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolveRectanglesParams,
 } from "./variations";
 import type {
   CurlParams,
@@ -25,16 +30,20 @@ import type {
   JuliaParams,
   ParametricVariationType,
   PdjParams,
+  PreAffineCoupling,
+  RectanglesParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the twenty-five nonlinear variation functions, the fourth
+ * The 4D lift of the thirty-one nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
  *   - **Angular/planar warps** (`polar`, `handkerchief`, `heart`, `disc`,
- *     `spiral`, `julia`, `bipolar`, `diamond`, `ex`, `pdj`, `rings`) act in
+ *     `spiral`, `julia`, `bipolar`, `diamond`, `ex`, `pdj`, `rings`, and
+ *     batch 1's `fisheye`, `waves`, `gaussian_blur`, `rectangles`, `blur`,
+ *     `cylinder`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -69,7 +78,7 @@ import { clamp } from "./vec";
  * the sphere-fold radius ends in `+ w*w`. `bulb` carries `w` like an angular
  * warp and duplicates its x/y/z arithmetic term for term, and so do the three
  * parametric warps — all three read (x, y) alone. The equality is
- * exact (not merely close) for all twenty-five; the tests pin `toEqual`. That is what makes an
+ * exact (not merely close) for all thirty-one; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
 export type VariationFn4 = (
@@ -90,7 +99,7 @@ export type VariationFn4 = (
  */
 const EPS = 1e-12;
 
-/** flam3's own EPS, used literally by legacy `rings`. */
+/** flam3's own EPS, used literally by legacy `rings` and `waves`. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π — identical to `variations.ts`'s `TWO_PI` (duplicated under the
@@ -257,6 +266,44 @@ function ringsVariationFn4(preTranslateX: number): VariationFn4 {
     const warpedRadius = ((radius + dx) % (2 * dx)) - dx + radius * (1 - dx);
     return [(y / radius) * warpedRadius, (x / radius) * warpedRadius, z, w];
   };
+}
+
+/** `variations.ts`'s {@link PreAffineCoupling} read off a composed 4D affine
+ * (row-major 4x4 `m`, translation `t`): the same xy-plane coefficients, at
+ * the 4x4's own row stride. `chaos-game-4d.ts`'s one call shape. */
+export function preAffineCoupling4(a: {
+  m: readonly number[];
+  t: readonly number[];
+}): PreAffineCoupling {
+  return { c10: a.m[1], c11: a.m[5], c20: a.t[0], c21: a.t[1] };
+}
+
+/** flam3 var15 one dimension up: exact xy arithmetic, z/w carried. */
+function wavesVariationFn4(c: PreAffineCoupling): VariationFn4 {
+  const fin = (n: number) => (Number.isFinite(n) ? n : 0);
+  const c10 = fin(c.c10);
+  const c11 = fin(c.c11);
+  const c20 = fin(c.c20);
+  const c21 = fin(c.c21);
+  const dx2 = 1 / (c20 * c20 + FLAM3_EPS);
+  const dy2 = 1 / (c21 * c21 + FLAM3_EPS);
+  return (x, y, z, w) => [
+    x + c10 * Math.sin(y * dx2),
+    y + c11 * Math.sin(x * dy2),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var40 one dimension up: exact xy arithmetic, z/w carried. */
+function rectanglesVariationFn4(p: RectanglesParams): VariationFn4 {
+  const { x: rx, y: ry } = p;
+  return (x, y, z, w) => [
+    rx === 0 ? x : (2 * Math.floor(x / rx) + 1) * rx - x,
+    ry === 0 ? y : (2 * Math.floor(y / ry) + 1) * ry - y,
+    z,
+    w,
+  ];
 }
 
 /**
@@ -508,6 +555,32 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   pdj: pdjVariationFn4(CLASSIC_PDJ_PARAMS),
 
   rings: ringsVariationFn4(0),
+
+  // flam3 var16 as flam3 writes it: (y, x) swapped; z and w carried.
+  fisheye: (x, y, z, w) => {
+    const r = 2 / (Math.hypot(x, y) + 1);
+    return [r * y, r * x, z, w];
+  },
+
+  waves: wavesVariationFn4(NO_PRE_AFFINE_COUPLING),
+
+  // flam3 var35 — five draws in the 3D entry's order; z and w carried.
+  gaussian_blur: (_x, _y, z, w, rng) => {
+    const angle = rng() * TWO_PI;
+    const r = rng() + rng() + rng() + rng() - 2;
+    return [r * Math.cos(angle), r * Math.sin(angle), z, w];
+  },
+
+  rectangles: rectanglesVariationFn4(CLASSIC_RECTANGLES_PARAMS),
+
+  // flam3 var34 — two draws in the 3D entry's order; z and w carried.
+  blur: (_x, _y, z, w, rng) => {
+    const angle = rng() * TWO_PI;
+    const r = rng();
+    return [r * Math.cos(angle), r * Math.sin(angle), z, w];
+  },
+
+  cylinder: (x, y, z, w) => [Math.sin(x), y, z, w],
 };
 
 /**
@@ -540,7 +613,7 @@ export type VariationBlend4 = (
  */
 export function composeVariations4(
   variations: Variation[] | undefined,
-  preTranslateX = 0,
+  coupling: PreAffineCoupling = NO_PRE_AFFINE_COUPLING,
 ): VariationBlend4 | null {
   if (!variations || variations.length === 0) return null;
   const active = variations.filter(
@@ -568,9 +641,20 @@ export function composeVariations4(
         : pdjVariationFn4(p);
     }
     if (v.type === "rings") {
-      return preTranslateX === 0
+      return coupling.c20 === 0
         ? VARIATIONS4.rings
-        : ringsVariationFn4(preTranslateX);
+        : ringsVariationFn4(coupling.c20);
+    }
+    if (v.type === "waves") {
+      return isZeroPreAffineCoupling(coupling)
+        ? VARIATIONS4.waves
+        : wavesVariationFn4(coupling);
+    }
+    if (v.type === "rectangles") {
+      const p = resolveRectanglesParams(v);
+      return isClassicRectanglesParams(p)
+        ? VARIATIONS4.rectangles
+        : rectanglesVariationFn4(p);
     }
     return VARIATIONS4[v.type];
   });

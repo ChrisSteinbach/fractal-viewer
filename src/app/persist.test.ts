@@ -1076,6 +1076,12 @@ describe("decodeScene transform variation fold radii", () => {
               pdjC: -3,
               pdjD: 4.5,
             },
+            {
+              type: "rectangles",
+              weight: 0.5,
+              rectanglesX: 0.25,
+              rectanglesY: 0,
+            },
           ],
         },
       ],
@@ -1099,6 +1105,7 @@ describe("decodeScene transform variation fold radii", () => {
         pdjC: -3,
         pdjD: 4.5,
       },
+      { type: "rectangles", weight: 0.5, rectanglesX: 0.25, rectanglesY: 0 },
     ]);
   });
 

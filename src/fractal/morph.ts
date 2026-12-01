@@ -137,6 +137,7 @@ import {
   CLASSIC_JULIA_DIST,
   CLASSIC_JULIA_POWER,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_RECTANGLES_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -319,6 +320,8 @@ type VariationInfo = {
   pdjB?: number;
   pdjC?: number;
   pdjD?: number;
+  rectanglesX?: number;
+  rectanglesY?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -352,6 +355,8 @@ function variationInfo(
         pdjB: v.pdjB,
         pdjC: v.pdjC,
         pdjD: v.pdjD,
+        rectanglesX: v.rectanglesX,
+        rectanglesY: v.rectanglesY,
       });
       continue;
     }
@@ -372,6 +377,8 @@ function variationInfo(
     if (v.pdjB !== undefined) existing.pdjB = v.pdjB;
     if (v.pdjC !== undefined) existing.pdjC = v.pdjC;
     if (v.pdjD !== undefined) existing.pdjD = v.pdjD;
+    if (v.rectanglesX !== undefined) existing.rectanglesX = v.rectanglesX;
+    if (v.rectanglesY !== undefined) existing.rectanglesY = v.rectanglesY;
   }
   return info;
 }
@@ -491,6 +498,21 @@ function lerpVariations(
     if (pdjC !== undefined) result.pdjC = pdjC;
     const pdjD = lerpOptional(av?.pdjD, bv?.pdjD, CLASSIC_PDJ_PARAMS.d, t);
     if (pdjD !== undefined) result.pdjD = pdjD;
+    // rectangles resolves absence to flam3's unit cell, not zero.
+    const rectanglesX = lerpOptional(
+      av?.rectanglesX,
+      bv?.rectanglesX,
+      CLASSIC_RECTANGLES_PARAMS.x,
+      t,
+    );
+    if (rectanglesX !== undefined) result.rectanglesX = rectanglesX;
+    const rectanglesY = lerpOptional(
+      av?.rectanglesY,
+      bv?.rectanglesY,
+      CLASSIC_RECTANGLES_PARAMS.y,
+      t,
+    );
+    if (rectanglesY !== undefined) result.rectanglesY = rectanglesY;
     return result;
   });
 }
