@@ -77,7 +77,12 @@
  * as the public 4D seam even though its scale is now shared.
  */
 import type { Rng } from "./rng";
-import type { HybridSchedule, SymmetryParams, Transform4 } from "./types";
+import type {
+  DepthLift,
+  HybridSchedule,
+  SymmetryParams,
+  Transform4,
+} from "./types";
 import { createFlameHistogram } from "./flame";
 import type { FlameHistogram, Mat4 } from "./flame";
 import type { FourDRenderColor } from "./color";
@@ -98,6 +103,7 @@ import type { PackedGpuPointTiling } from "./point-tiling-gpu";
 import {
   composeAffine4,
   composeLinearAffine4,
+  symmetryIsNonFlat,
   symmetryRotation4,
   toTransform4,
 } from "./affine4";
@@ -137,6 +143,7 @@ import type {
   GearTableRegion,
   GpuFlameBalloonEchoFields,
 } from "./flame-gpu";
+import { depthLiftPinsW, pinAffine4W, resolveDepthLift } from "./depth-lift";
 import { mulberry32 } from "./rng";
 import { BIPOLAR_SAFE_TERM } from "./variations";
 import { MAX_SHAPE_PARTS } from "./shapes";
@@ -196,8 +203,11 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   368 scheduleTotalWeight f32 | 372 chaosEnabled u32 (zero = no chi
  *   rows — binding 6 is then an unread alias, the echoColors idiom) |
  *   376 emitterOverlapAttempts u32 (the host-packed runtime loop bound,
- *   `flame-gpu.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 pad
- *   384 colorMin vec4f (raw authored XYZ minima; w unused) |
+ *   `flame-gpu.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 depthZ f32
+ *   (the depth lift's z amount, `depth-lift.ts`; zero = off, the old pad's
+ *   default)
+ *   384 colorMin vec4f (raw authored XYZ minima; w = the depth lift's w
+ *   amount, zero = off — the lane was unused) |
  *   400 colorInvRangeGamma vec4f (XYZ reciprocal ranges, gamma) |
  *   416 axisX vec4f | 432 axisY | 448 axisZ (position colors, w unused) |
  *   464 uniformColor vec4f (xyz, w unused)
@@ -399,6 +409,7 @@ struct Params {
   scheduleTotalWeight: f32,
   chaosEnabled: u32,
   emitterOverlapAttempts: u32,
+  depthZ: f32,
   colorMin: vec4f,
   colorInvRangeGamma: vec4f,
   axisX: vec4f,
@@ -1667,7 +1678,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
           }
           pos = wp;
         }
-        if (params.colorKind == 0u) {
+        if (params.colorKind == 0u || params.depthZ != 0.0) {
           colorCoord = 0.5;
         }
         chiSub = 0u;
@@ -1689,7 +1700,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
     // The pair is read straight off the picked slot with no base-map fold —
     // packGpuSystem4 writes each BASE map's pair into every kaleidoscope copy
     // of it, exactly as the 3D packer does.
-    if (params.colorKind == 0u) {
+    if (params.colorKind == 0u || params.depthZ != 0.0) {
       let speed = slots[idx].colorSpeed;
       colorCoord = colorCoord * (1.0 - speed) + slots[idx].colorIndex * speed;
     }
@@ -1710,7 +1721,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         rand01(&rng) - 0.5,
         rand01(&rng) - 0.5,
       );
-      if (params.colorKind == 0u) {
+      if (params.colorKind == 0u || params.depthZ != 0.0) {
         colorCoord = 0.5;
       }
       chiPrev = 0u;
@@ -1766,6 +1777,21 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         if (all(abs(f) < vec4f(1e30))) {
           pp = f;
         }
+      }
+      // Depth lift (depth-lift.ts): the PLOTTED point, after post-word and
+      // lens, rises (c - 1/2) * depthZ in z and moves to its producing BASE
+      // map's sheet in w — depthOffsetsW's amount * (spread - 1/2), the
+      // spread chaos-game.ts's derivedColorIndex (i / (n - 1), 1/2 alone).
+      if (params.depthZ != 0.0) {
+        pp.z = pp.z + params.depthZ * (colorCoord - 0.5);
+      }
+      if (params.colorMin.w != 0.0) {
+        let liftBase = idx % params.baseTransformCount;
+        var spread = 0.5;
+        if (params.baseTransformCount > 1u) {
+          spread = f32(liftBase) / f32(params.baseTransformCount - 1u);
+        }
+        pp.w = pp.w + params.colorMin.w * (spread - 0.5);
       }
       // Color and slice weight belong to the PLOTTED source point, not to
       // whichever of its two projected splats happens to be in-frame. Compute
@@ -2182,6 +2208,7 @@ const PARAMS4_SCHEDULE_WEIGHTED = 91;
 const PARAMS4_SCHEDULE_TOTAL_WEIGHT = 92;
 const PARAMS4_CHAOS_ENABLED = 93;
 const PARAMS4_EMITTER_OVERLAP_ATTEMPTS = 94;
+const PARAMS4_DEPTH_Z = 95;
 const PARAMS4_COLOR_MIN = 96;
 const PARAMS4_COLOR_INV_RANGE_GAMMA = 100;
 const PARAMS4_AXIS_X = 104;
@@ -2212,6 +2239,10 @@ export interface GpuFlameSystemSpec4 {
    * dimensions). Absent/`null`/empty is the byte-identical no-post-word
    * path. */
   schedule?: HybridSchedule | null;
+  /** The depth lift ({@link DepthLift}): both amounts are read here.
+   * Absent/`null`/zero packs {@link PackedGpuSystem4.depthZ}/`depthW` 0,
+   * the byte-identical params block. */
+  depthLift?: DepthLift | null;
 }
 
 /**
@@ -2250,6 +2281,9 @@ export interface PackedGpuSystem4 {
   scheduleDepth: number;
   scheduleWeighted: boolean;
   scheduleTotalWeight: number;
+  /** The depth lift's resolved amounts (`depth-lift.ts`; 0 = off). */
+  depthZ: number;
+  depthW: number;
   /** The graph-directed selection rows — flame-gpu.ts's
    * `packChaosRowsTable` layout through the SAME helper, or `null` for a
    * system with no non-trivial chi row (the kernel's chi branch never
@@ -2419,6 +2453,13 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
   // the 3D packer's rule one dimension up, EMITTER slots skipping the user
   // post (a condensation set is fixed) so their stage is the rotation alone.
   const twist = symmetry.twist ?? 0;
+  const pinW = depthLiftPinsW(
+    resolveDepthLift(spec.depthLift).w,
+    transforms4.map(composeAffine4),
+    finalTransform4 === null ? null : composeAffine4(finalTransform4),
+    transforms4.map((t) => t.post4 ?? null),
+    symmetryIsNonFlat(symmetry),
+  );
   for (let k = 0; k < order; k++) {
     const rot =
       k === 0
@@ -2427,7 +2468,7 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
     for (let i = 0; i < baseTransformCount; i++) {
       const s = k * baseTransformCount + i;
       const base = s * F32_PER_SLOT4;
-      writeSlot4Affine(slotF32, base, transforms4[i]);
+      writeSlot4Affine(slotF32, base, transforms4[i], pinW);
       const userPost =
         emitters !== null && emitters[i] !== null ? null : transforms4[i].post4;
       const stage =
@@ -2532,6 +2573,8 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
     scheduleDepth,
     scheduleWeighted: scheduleTable.weighted,
     scheduleTotalWeight: scheduleTable.totalWeight,
+    depthZ: resolveDepthLift(spec.depthLift).z,
+    depthW: resolveDepthLift(spec.depthLift).w,
     chaosRows: chaos
       ? packChaosRowsTable(chaos, transformCount, baseTransformCount)
       : null,
@@ -2549,8 +2592,12 @@ function writeSlot4Affine(
   f32: Float32Array,
   base: number,
   transform: Transform4,
+  pinW = false,
 ): void {
-  const { m, t } = composeAffine4(transform);
+  const composed = composeAffine4(transform);
+  // The depth lift's w pin (depth-lift.ts's depthLiftPinsW) —
+  // prepareChaosGame4's own substitution, so the kernel steps at w = 0.
+  const { m, t } = pinW ? pinAffine4W(composed) : composed;
   for (let c = 0; c < 4; c++) {
     f32[base + SLOT4_ROW_X + c] = m[c];
     f32[base + SLOT4_ROW_Y + c] = m[4 + c];
@@ -2732,6 +2779,11 @@ export interface GpuParams4Fields {
    * path. False is the byte-identical pre-chi params block (the flag's
    * word sits in what was trailing pad). */
   chaosEnabled: boolean;
+  /** The depth lift's amounts ({@link PackedGpuSystem4.depthZ}/`depthW`).
+   * Omitted or 0 is the byte-identical params block: z rides the old pad
+   * word at 380, w the unused `colorMin.w` lane at 396. */
+  depthZ?: number;
+  depthW?: number;
 }
 
 /**
@@ -2858,6 +2910,8 @@ export function packGpuParams4(fields: GpuParams4Fields): ArrayBuffer {
   // Runtime rather than WGSL-const so software compilers keep the bounded
   // multipart overlap correction as one loop body instead of unrolling 64.
   u32[PARAMS4_EMITTER_OVERLAP_ATTEMPTS] = EMITTER_OVERLAP_ATTEMPTS;
+  f32[PARAMS4_DEPTH_Z] = fields.depthZ ?? 0;
+  f32[PARAMS4_COLOR_MIN + 3] = fields.depthW ?? 0;
 
   const echo = fields.echo;
   if (echo) {

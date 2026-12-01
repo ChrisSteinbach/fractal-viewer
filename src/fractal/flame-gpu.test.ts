@@ -2163,6 +2163,17 @@ describe("packGpuParams", () => {
     };
   }
 
+  it("packs the depth lift's z amount in the old pad word at byte 156", () => {
+    const f32 = new Float32Array(packGpuParams(fields({ depthZ: 1.5 })));
+    expect(f32[156 / 4]).toBe(1.5);
+  });
+
+  it("packs an absent depth lift byte-identically to an explicit zero", () => {
+    const absent = new Uint8Array(packGpuParams(fields()));
+    const zero = new Uint8Array(packGpuParams(fields({ depthZ: 0 })));
+    expect(zero).toEqual(absent);
+  });
+
   it("writes every field at its documented element offset", () => {
     const buf = packGpuParams(fields());
     expect(buf.byteLength).toBe(PARAMS_BYTES);
