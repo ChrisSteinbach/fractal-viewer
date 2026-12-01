@@ -117,7 +117,22 @@ import {
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
+import {
+  DEFAULT_CAMERA_FOV,
+  MAX_CAMERA_FOV,
+  MAX_RADIUS,
+  MIN_DEEP_ZOOM_FOV,
+  MIN_RADIUS,
+  normalizeRoll,
+  sphericalToCartesian,
+  type CameraPose,
+} from "./orbit";
+import {
+  CAMERA_TARGET_LIMIT,
+  decodeScene,
+  encodeScene,
+  toSnapshot,
+} from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { PARAM, clampToSpec, initialState } from "./state";
 
@@ -322,6 +337,161 @@ const EXPORT_MARGIN = 1.15;
 export const FLAM3_BRIGHTNESS_AREA_GAIN = 2.31;
 /** Corpus-median κ, for a genome whose frame area is unknown. */
 export const FLAM3_BRIGHTNESS_KAPPA_FALLBACK = 0.44;
+
+/**
+ * flam3's camera, as a genome header states it: the frame's `size` in
+ * pixels, its `center`, its pixels per world unit (`scale · 2^zoom`, the
+ * `ppux` rect.c computes) and its `rotate` in degrees. rect.c rotates each
+ * plotted point about the center by `R(rotate)` (`rot = [[c, −s], [s, c]]`),
+ * then maps it into an image whose rows run DOWN in world y:
+ *
+ *   NDC = diag(2·ppu/W, −2·ppu/H) · R(rotate) · (p − center)
+ *
+ * — measured pixel for pixel against flam3-render (docs/flame-interop.md).
+ */
+export interface Flam3Camera {
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+  pixelsPerUnit: number;
+  rotateDeg: number;
+}
+
+/** The orbit camera that looks at an imported genome's `z = 0` plane the
+ * way flam3 frames it. */
+const FLAM3_VIEW_THETA = Math.PI;
+const FLAM3_VIEW_PHI = Math.PI / 2;
+
+/**
+ * The orbit pose that shows a z-flat flame exactly as flam3 frames it.
+ *
+ * flam3's image is a MIRROR of a front view (`diag(1, −1)` above), and no
+ * proper camera mirrors — so the camera looks from BEHIND the plane (at
+ * `z < 0`, toward +z), whose unrolled screen is `diag(−1, 1)·(p − c)`.
+ * `diag(1, −1)·R(θ) = R(π − θ)·diag(−1, 1)`, and a rolled camera shows
+ * `R(−roll)` of its unrolled screen, so `roll = θ − π`. Distance: the frame's
+ * world height `H/ppu` fills the vertical field of view, so on a canvas of
+ * flam3's own aspect the crop is flam3's to the pixel; a wider canvas shows
+ * more beside it, a narrower one crops the sides (the scale — pixels per
+ * unit over the canvas height — is what is kept). A frame too small for the
+ * orbit's {@link MIN_RADIUS} narrows the lens (continuous zoom) instead, one
+ * too large for {@link MAX_RADIUS} widens it to {@link MAX_CAMERA_FOV} and
+ * then clamps.
+ */
+export function flam3CameraPose(cam: Flam3Camera): CameraPose {
+  const worldHeight = cam.height / cam.pixelsPerUnit;
+  const halfTan = Math.tan((DEFAULT_CAMERA_FOV * Math.PI) / 360);
+  let radius = worldHeight / 2 / halfTan;
+  let fov = DEFAULT_CAMERA_FOV;
+  if (radius < MIN_RADIUS) {
+    radius = MIN_RADIUS;
+    fov = Math.max(
+      MIN_DEEP_ZOOM_FOV,
+      (2 * Math.atan(worldHeight / 2 / MIN_RADIUS) * 180) / Math.PI,
+    );
+  } else if (radius > MAX_RADIUS) {
+    radius = MAX_RADIUS;
+    fov = Math.min(
+      MAX_CAMERA_FOV,
+      (2 * Math.atan(worldHeight / 2 / MAX_RADIUS) * 180) / Math.PI,
+    );
+  }
+  const roll = normalizeRoll((cam.rotateDeg * Math.PI) / 180 - Math.PI);
+  return {
+    target: [cam.centerX, cam.centerY, 0],
+    radius,
+    theta: FLAM3_VIEW_THETA,
+    phi: FLAM3_VIEW_PHI,
+    ...(fov !== DEFAULT_CAMERA_FOV ? { fov } : {}),
+    ...(fov < DEFAULT_CAMERA_FOV ? { infiniteZoom: true } : {}),
+    ...(roll !== 0 ? { roll } : {}),
+  };
+}
+
+/** How far (radians) a view may lean off the z axis and still export as a
+ * flam3 crop. */
+const FLAM3_AXIAL_TOLERANCE = 1e-4;
+
+/**
+ * The inverse of {@link flam3CameraPose}: the flam3 header that frames what
+ * `pose` shows on a canvas of `aspect` (width / height), or `null` when no
+ * flam3 header can — the view leans off the z axis (flam3 draws only the
+ * XY plane), looks from the FRONT (a mirror of everything flam3 can draw),
+ * or sits on the plane's far side. The frame's longer side is
+ * {@link EXPORT_SIZE} pixels; its scale is the `z = 0` plane's, measured at
+ * that plane's own distance from the eye.
+ */
+export function flam3CameraFromPose(
+  pose: CameraPose,
+  aspect: number,
+): Flam3Camera | null {
+  if (!(aspect > 0) || !Number.isFinite(aspect)) return null;
+  const back = sphericalToCartesian({
+    radius: 1,
+    theta: pose.theta,
+    phi: pose.phi,
+  });
+  if (back[2] > -Math.cos(FLAM3_AXIAL_TOLERANCE)) return null;
+  // The eye sits at target.z − radius·|back.z|; the plane at z = 0.
+  const eyeZ = pose.target[2] + pose.radius * back[2];
+  const distance = -eyeZ;
+  if (!(distance > 0)) return null;
+  const fov = pose.fov ?? DEFAULT_CAMERA_FOV;
+  const worldHeight = 2 * distance * Math.tan((fov * Math.PI) / 360);
+  if (!(worldHeight > 0) || !Number.isFinite(worldHeight)) return null;
+  // Where the line of sight crosses the plane: the target moved along it.
+  const t = pose.target[2] / -back[2];
+  const centerX = pose.target[0] + back[0] * t;
+  const centerY = pose.target[1] + back[1] * t;
+  const width =
+    aspect >= 1 ? EXPORT_SIZE : Math.max(1, Math.round(EXPORT_SIZE * aspect));
+  const height =
+    aspect >= 1 ? Math.max(1, Math.round(EXPORT_SIZE / aspect)) : EXPORT_SIZE;
+  const rotate = normalizeRoll((pose.roll ?? 0) + Math.PI);
+  return {
+    width,
+    height,
+    centerX,
+    centerY,
+    pixelsPerUnit: height / worldHeight,
+    rotateDeg: (rotate * 180) / Math.PI,
+  };
+}
+
+/** Read a genome header's camera, or `null` when its `size` or `scale` is
+ * missing or unusable (the importer then leaves the document pose-less and
+ * the app auto-fits, as before). `center`, `rotate` and `zoom` default as
+ * flam3's own parser does: 0 0, 0 and 0. */
+export function readFlam3Camera(flameEl: Element): Flam3Camera | null {
+  const size = (flameEl.getAttribute("size") ?? "")
+    .trim()
+    .split(/\s+/)
+    .map(Number.parseFloat);
+  const scale = attrNumber(flameEl, "scale");
+  const zoom = attrNumber(flameEl, "zoom") ?? 0;
+  const width = size[0];
+  const height = size[1];
+  if (scale === undefined || !(width > 0) || !(height > 0)) return null;
+  const pixelsPerUnit = scale * 2 ** zoom;
+  if (!(pixelsPerUnit > 0) || !Number.isFinite(pixelsPerUnit)) return null;
+  const center = (flameEl.getAttribute("center") ?? "")
+    .trim()
+    .split(/\s+/)
+    .map(Number.parseFloat);
+  const centerX = Number.isFinite(center[0]) ? center[0] : 0;
+  const centerY = Number.isFinite(center[1]) ? center[1] : 0;
+  // A center past the document's camera-target bound would be dropped by
+  // the decoder anyway; treat it as unusable here so the fallback is the fit.
+  if (
+    Math.abs(centerX) > CAMERA_TARGET_LIMIT ||
+    Math.abs(centerY) > CAMERA_TARGET_LIMIT
+  ) {
+    return null;
+  }
+  const rotateDeg = attrNumber(flameEl, "rotate") ?? 0;
+  return { width, height, centerX, centerY, pixelsPerUnit, rotateDeg };
+}
 
 /** flam3's frame area in world units² (`W·H/scale²`), or `null` when the
  * genome's size or scale is missing or unusable. */
@@ -897,11 +1067,17 @@ function flameToScene(
   }
 
   const base = toSnapshot(initialState(false));
+  // The genome's own camera rides the document's `camera` field — the
+  // saved-view pose every share link and collection entry already carries —
+  // so a batch's collection entries keep their framing too. No usable
+  // size/scale: no pose, and the app auto-fits the attractor as before.
+  const flam3Camera = readFlam3Camera(flameEl);
   const snapshot: SceneSnapshot = {
     ...base,
     transforms,
     finalTransform,
     flame: { ...base.flame },
+    ...(flam3Camera !== null ? { camera: flam3CameraPose(flam3Camera) } : {}),
   };
 
   // Tone-map header: flam3's gamma/vibrancy are the same knobs our flame
@@ -916,16 +1092,18 @@ function flameToScene(
   }
   const brightness = attrNumber(flameEl, "brightness");
   if (brightness !== undefined) {
-    const size = (flameEl.getAttribute("size") ?? "")
-      .trim()
-      .split(/\s+/)
-      .map(Number.parseFloat);
     snapshot.flame.exposure = clampToSpec(
       PARAM.flameExposure,
       flam3ExposureFromBrightness(
         brightness,
         snapshot.flame.gamma,
-        flam3FrameArea(size[0], size[1], attrNumber(flameEl, "scale")),
+        flam3Camera === null
+          ? null
+          : flam3FrameArea(
+              flam3Camera.width,
+              flam3Camera.height,
+              flam3Camera.pixelsPerUnit,
+            ),
       ),
     );
   }
@@ -1323,6 +1501,7 @@ function paletteBlock(s: SceneSnapshot, transformCount: number): string {
 export function encodeFlameFile(
   s: SceneSnapshot,
   name: string,
+  aspect = 1,
 ): FlameFileExport {
   const warnings = new Set<string>();
   const transforms = s.transforms;
@@ -1564,19 +1743,45 @@ export function encodeFlameFile(
     );
   }
 
-  const framing = probeFraming(s, { ...s.symmetry, order });
-  const exportScale = Math.round(framing.scale * 100) / 100;
+  // The header frames what the camera SHOWS when flam3 can show it (a
+  // straight-on view of the z = 0 plane from −z — every imported genome's
+  // pose, see flam3CameraFromPose); anything else re-fits the attractor from
+  // the probe, as every export did before the camera was carried.
+  const shown =
+    s.camera !== undefined ? flam3CameraFromPose(s.camera, aspect) : null;
+  if (s.camera !== undefined && shown === null) {
+    warnings.add(
+      "The view has no flam3 equivalent (flam3 draws the XY plane seen from −z) — framing re-fit",
+    );
+  }
+  let header: Flam3Camera;
+  if (shown !== null) {
+    header = shown;
+  } else {
+    const framing = probeFraming(s, { ...s.symmetry, order });
+    header = {
+      width: EXPORT_SIZE,
+      height: EXPORT_SIZE,
+      centerX: framing.centerX,
+      centerY: framing.centerY,
+      pixelsPerUnit: Math.round(framing.scale * 100) / 100,
+      rotateDeg: 0,
+    };
+  }
+  const rotateAttr =
+    fmt(header.rotateDeg) === "0" ? "" : `rotate="${fmt(header.rotateDeg)}" `;
   const flameAttrs =
     `name="${escapeXml(name)}" version="fractal-explorer" ` +
-    `size="${EXPORT_SIZE} ${EXPORT_SIZE}" ` +
-    `center="${fmt(framing.centerX)} ${fmt(framing.centerY)}" ` +
-    `scale="${fmt(exportScale)}" ` +
+    `size="${header.width} ${header.height}" ` +
+    `center="${fmt(header.centerX)} ${fmt(header.centerY)}" ` +
+    `scale="${fmt(header.pixelsPerUnit)}" ` +
+    rotateAttr +
     `background="0 0 0" ` +
     `brightness="${fmt(
       flam3BrightnessFromExposure(
         s.flame.exposure,
         s.flame.gamma,
-        flam3FrameArea(EXPORT_SIZE, EXPORT_SIZE, exportScale),
+        flam3FrameArea(header.width, header.height, header.pixelsPerUnit),
       ),
     )}" ` +
     `gamma="${fmt(s.flame.gamma)}" ` +

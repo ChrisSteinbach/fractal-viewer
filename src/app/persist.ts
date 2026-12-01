@@ -123,6 +123,7 @@ import {
   DEFAULT_CAMERA_FOV,
   clampCameraFov,
   clampPhi,
+  normalizeRoll,
   clampRadius,
   type CameraPose,
 } from "./orbit";
@@ -2740,6 +2741,14 @@ function decodeCameraPose(raw: unknown): CameraPose | undefined {
   if (infiniteZoom !== undefined && typeof infiniteZoom !== "boolean") {
     return undefined;
   }
+  const roll = c.roll;
+  if (
+    roll !== undefined &&
+    (typeof roll !== "number" || !Number.isFinite(roll))
+  ) {
+    return undefined;
+  }
+  const decodedRoll = roll === undefined ? 0 : normalizeRoll(roll);
 
   const decodedFov = clampCameraFov(fov ?? DEFAULT_CAMERA_FOV);
   return {
@@ -2751,6 +2760,8 @@ function decodeCameraPose(raw: unknown): CameraPose | undefined {
     ...(infiniteZoom === true || decodedFov < DEFAULT_CAMERA_FOV
       ? { infiniteZoom: true }
       : {}),
+    // Absent means upright; a zero roll is never written back.
+    ...(decodedRoll !== 0 ? { roll: decodedRoll } : {}),
   };
 }
 
@@ -3585,6 +3596,7 @@ export function encodeScene(s: SceneSnapshot): string {
       phi: number;
       fov?: number;
       infiniteZoom?: boolean;
+      roll?: number;
     };
     fourD?: {
       p: number[];
@@ -3964,6 +3976,11 @@ export function encodeScene(s: SceneSnapshot): string {
             fov,
             ...(deep ? { infiniteZoom: true } : {}),
           }
+        : {}),
+      // Written only when the view is actually rolled, so every upright
+      // document keeps its exact pre-roll bytes.
+      ...(s.camera.roll !== undefined && normalizeRoll(s.camera.roll) !== 0
+        ? { roll: normalizeRoll(s.camera.roll) }
         : {}),
     };
   }

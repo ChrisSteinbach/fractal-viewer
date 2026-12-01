@@ -305,6 +305,7 @@ import {
   MAX_DEEP_ZOOM_SURFACE_DEPTH,
   OrbitCamera,
   clampCameraFov,
+  normalizeRoll,
   type CameraPose,
 } from "./orbit";
 import {
@@ -3908,6 +3909,7 @@ async function main(): Promise<void> {
       phi: orbit.spherical.phi,
       ...(orbit.fov !== DEFAULT_CAMERA_FOV ? { fov: orbit.fov } : {}),
       ...(orbit.infiniteZoom ? { infiniteZoom: true } : {}),
+      ...(orbit.roll !== 0 ? { roll: orbit.roll } : {}),
     };
   }
 
@@ -3924,6 +3926,7 @@ async function main(): Promise<void> {
     orbit.spherical.radius = pose.radius;
     orbit.spherical.theta = pose.theta;
     orbit.spherical.phi = pose.phi;
+    orbit.roll = normalizeRoll(pose.roll ?? 0);
     orbit.fov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
     orbit.infiniteZoom =
       pose.infiniteZoom === true || orbit.fov < DEFAULT_CAMERA_FOV;
@@ -13230,9 +13233,12 @@ async function main(): Promise<void> {
         return;
       }
       const stamp = Date.now();
+      // The canvas aspect sizes the header's frame, so the flam3 crop is
+      // the one on screen (the camera itself rides currentDocument()).
       const { xml, warnings } = encodeFlameFile(
         currentDocument(),
         `fractal-${stamp}`,
+        scene.camera.aspect,
       );
       triggerDownload(
         new Blob([xml], { type: "application/xml" }),

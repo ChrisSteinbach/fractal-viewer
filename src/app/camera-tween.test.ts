@@ -780,3 +780,77 @@ describe("CameraTween.glideToPose", () => {
     expect(tween.poseGliding).toBe(false);
   });
 });
+
+describe("CameraTween roll", () => {
+  it("eases a roll back upright over a fit glide", () => {
+    let now = 0;
+    const orbit = new OrbitCamera([0, 0, -5]);
+    orbit.roll = 2;
+    const tween = new CameraTween(
+      orbit,
+      () => now,
+      () => false,
+    );
+    tween.fitToBounds(SAMPLE_BOUNDS, FRAMING);
+    now = CAMERA_TWEEN_MS / 2;
+    tween.advance();
+    expect(orbit.roll).toBeGreaterThan(0);
+    expect(orbit.roll).toBeLessThan(2);
+    now = CAMERA_TWEEN_MS;
+    tween.advance();
+    expect(orbit.roll).toBe(0);
+  });
+
+  it("snaps a roll upright under reduced motion", () => {
+    const orbit = new OrbitCamera([0, 0, -5]);
+    orbit.roll = -1;
+    const tween = new CameraTween(
+      orbit,
+      () => 0,
+      () => true,
+    );
+    tween.fitToBounds(SAMPLE_BOUNDS, FRAMING);
+    expect(orbit.roll).toBe(0);
+  });
+
+  it("leaves the roll alone while chasing a morph", () => {
+    let now = 0;
+    const orbit = new OrbitCamera([0, 0, -5]);
+    orbit.roll = 1.5;
+    const tween = new CameraTween(
+      orbit,
+      () => now,
+      () => false,
+    );
+    tween.track(SAMPLE_BOUNDS, FRAMING);
+    now = 500;
+    tween.advance();
+    expect(orbit.roll).toBe(1.5);
+  });
+
+  it("glides to a saved pose's roll by the nearest turn", () => {
+    let now = 0;
+    const orbit = new OrbitCamera([0, 0, -5]);
+    orbit.roll = 3;
+    const tween = new CameraTween(
+      orbit,
+      () => now,
+      () => false,
+    );
+    const pose: CameraPose = {
+      target: [0, 0, 0],
+      radius: 5,
+      theta: Math.PI,
+      phi: Math.PI / 2,
+      roll: -3,
+    };
+    tween.glideToPose(pose, 1000);
+    now = 500;
+    tween.advance();
+    // Through ±pi, not back across zero.
+    expect(Math.abs(orbit.roll)).toBeGreaterThan(3);
+    now = 1000;
+    tween.advance();
+    expect(orbit.roll).toBeCloseTo(-3, 12);
+  });
+});

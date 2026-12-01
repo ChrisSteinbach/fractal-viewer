@@ -6,7 +6,16 @@ import {
   FLAM3_BRIGHTNESS_KAPPA_FALLBACK,
   decodeFlameFile,
   encodeFlameFile,
+  flam3CameraFromPose,
+  flam3CameraPose,
+  type Flam3Camera,
 } from "./flame-file";
+import {
+  DEFAULT_CAMERA_FOV,
+  cameraUpVector,
+  sphericalToCartesian,
+  type CameraPose,
+} from "./orbit";
 import { decodeScene, toSnapshot } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { initialState } from "./state";
@@ -1734,5 +1743,227 @@ describe("encodeFlameFile and the sphere-inversion block", () => {
     expect(plain.warnings.some((w) => w.includes("sphere-inversion"))).toBe(
       false,
     );
+  });
+});
+
+/** Where our camera puts world point `p` in NDC (x right, y up) on a canvas
+ * of `aspect` — the projection Three builds from `lookAt` with
+ * `cameraUpVector`'s up, written out so the test needs no Three. */
+function ourNdc(pose: CameraPose, aspect: number, p: number[]): number[] {
+  const off = sphericalToCartesian(pose);
+  const eye = [
+    pose.target[0] + off[0],
+    pose.target[1] + off[1],
+    pose.target[2] + off[2],
+  ];
+  const len = Math.hypot(off[0], off[1], off[2]);
+  const back = [off[0] / len, off[1] / len, off[2] / len];
+  const up = cameraUpVector(
+    eye as [number, number, number],
+    pose.target,
+    pose.roll ?? 0,
+  );
+  const right = [
+    up[1] * back[2] - up[2] * back[1],
+    up[2] * back[0] - up[0] * back[2],
+    up[0] * back[1] - up[1] * back[0],
+  ];
+  const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+  const dot = (a: number[], b: number[]) =>
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const depth = -dot(v, back);
+  const halfTan = Math.tan(((pose.fov ?? DEFAULT_CAMERA_FOV) * Math.PI) / 360);
+  return [
+    dot(v, right) / (depth * halfTan * aspect),
+    dot(v, up) / (depth * halfTan),
+  ];
+}
+
+/** flam3's own NDC for a world point: rect.c's rotation about the center,
+ * then rows running down in world y. */
+function flam3Ndc(cam: Flam3Camera, p: number[]): number[] {
+  const a = (cam.rotateDeg * Math.PI) / 180;
+  const tx = p[0] - cam.centerX;
+  const ty = p[1] - cam.centerY;
+  const qx = Math.cos(a) * tx - Math.sin(a) * ty;
+  const qy = Math.sin(a) * tx + Math.cos(a) * ty;
+  return [
+    ((2 * cam.pixelsPerUnit) / cam.width) * qx,
+    ((-2 * cam.pixelsPerUnit) / cam.height) * qy,
+  ];
+}
+
+const CAMERA_PROBES = [
+  [0, 0, 0],
+  [0.7, -0.2, 0],
+  [-1.3, 0.9, 0],
+  [2.1, 1.4, 0],
+];
+
+describe("flam3 camera import", () => {
+  it("lands every z = 0 point where flam3 draws it, at flam3's own aspect", () => {
+    for (const rotateDeg of [0, 37, -120, 180, 271.5]) {
+      const cam: Flam3Camera = {
+        width: 800,
+        height: 592,
+        centerX: 0.31,
+        centerY: -0.42,
+        pixelsPerUnit: 150,
+        rotateDeg,
+      };
+      const pose = flam3CameraPose(cam);
+      for (const p of CAMERA_PROBES) {
+        const ours = ourNdc(pose, 800 / 592, p);
+        const theirs = flam3Ndc(cam, p);
+        expect(ours[0]).toBeCloseTo(theirs[0], 9);
+        expect(ours[1]).toBeCloseTo(theirs[1], 9);
+      }
+    }
+  });
+
+  it("keeps the crop exact through the lens when the frame is closer than the orbit allows", () => {
+    // electricsheep.247.26977's frame: 0.9 world units tall, which a 60°
+    // lens would need a 0.78 orbit radius for.
+    const cam: Flam3Camera = {
+      width: 800,
+      height: 592,
+      centerX: 0.1,
+      centerY: 0.2,
+      pixelsPerUnit: 658.27,
+      rotateDeg: 12,
+    };
+    const pose = flam3CameraPose(cam);
+    expect(pose.radius).toBe(1);
+    expect(pose.fov).toBeLessThan(DEFAULT_CAMERA_FOV);
+    expect(pose.infiniteZoom).toBe(true);
+    const p = [0.35, 0.05, 0];
+    const ours = ourNdc(pose, 800 / 592, p);
+    const theirs = flam3Ndc(cam, p);
+    expect(ours[0]).toBeCloseTo(theirs[0], 9);
+    expect(ours[1]).toBeCloseTo(theirs[1], 9);
+  });
+
+  it("writes the genome's camera into the imported document", () => {
+    const snap = loadFirstScene(
+      `<flame size="640 480" center="0.5 -0.25" scale="120" rotate="30"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(snap.camera).toBeDefined();
+    expect(snap.camera!.target).toEqual([0.5, -0.25, 0]);
+    const p = [0.9, 0.3, 0];
+    const ours = ourNdc(snap.camera!, 640 / 480, p);
+    const theirs = flam3Ndc(
+      {
+        width: 640,
+        height: 480,
+        centerX: 0.5,
+        centerY: -0.25,
+        pixelsPerUnit: 120,
+        rotateDeg: 30,
+      },
+      p,
+    );
+    expect(ours[0]).toBeCloseTo(theirs[0], 9);
+    expect(ours[1]).toBeCloseTo(theirs[1], 9);
+  });
+
+  it("scales the frame by flam3's zoom exponent", () => {
+    const plain = loadFirstScene(
+      `<flame size="400 400" scale="40"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    const zoomed = loadFirstScene(
+      `<flame size="400 400" scale="20" zoom="1"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(zoomed.camera!.radius).toBeCloseTo(plain.camera!.radius, 9);
+  });
+
+  it("leaves the document pose-less, for the auto-fit, without a usable size and scale", () => {
+    for (const header of [
+      'center="1 1" rotate="20"',
+      'size="800 600"',
+      'size="800 600" scale="nan"',
+    ]) {
+      const snap = loadFirstScene(
+        `<flame ${header}><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+      );
+      expect(snap.camera).toBeUndefined();
+    }
+  });
+
+  it("defaults an absent center to the origin, as flam3 does", () => {
+    const snap = loadFirstScene(
+      `<flame size="800 600" scale="200"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(snap.camera!.target).toEqual([0, 0, 0]);
+  });
+});
+
+describe("flam3 camera export", () => {
+  const AFFINE = `<xform weight="1" coefs="0.5 0 0 0.5 0 0"/><xform weight="1" coefs="0.5 0 0 0.5 0.5 0"/>`;
+
+  function headerOf(xml: string): Element {
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    return doc.getElementsByTagName("flame")[0];
+  }
+
+  it("writes back the imported genome's camera", () => {
+    const snap = loadFirstScene(
+      `<flame size="800 600" center="0.3 -0.1" scale="250" rotate="40">${AFFINE}</flame>`,
+    );
+    const { xml, warnings } = encodeFlameFile(snap, "rt", 800 / 600);
+    expect(warnings).toEqual([]);
+    const el = headerOf(xml);
+    expect(el.getAttribute("size")).toBe("1024 768");
+    const center = el.getAttribute("center")!.split(" ").map(Number);
+    expect(center[0]).toBeCloseTo(0.3, 6);
+    expect(center[1]).toBeCloseTo(-0.1, 6);
+    // 250 px/unit over 600 rows is 1024/768's 320 px/unit over 768.
+    expect(Number(el.getAttribute("scale"))).toBeCloseTo(320, 4);
+    expect(Number(el.getAttribute("rotate"))).toBeCloseTo(40, 4);
+  });
+
+  it("round-trips the camera through export and import", () => {
+    const first = loadFirstScene(
+      `<flame size="1024 768" center="-0.6 0.45" scale="333" rotate="-75">${AFFINE}</flame>`,
+    );
+    const second = loadFirstScene(encodeFlameFile(first, "rt", 1024 / 768).xml);
+    expect(second.camera!.target[0]).toBeCloseTo(first.camera!.target[0], 5);
+    expect(second.camera!.target[1]).toBeCloseTo(first.camera!.target[1], 5);
+    expect(second.camera!.radius).toBeCloseTo(first.camera!.radius, 5);
+    expect(second.camera!.roll).toBeCloseTo(first.camera!.roll!, 5);
+  });
+
+  it("omits rotate for an upright flam3 view", () => {
+    const snap = loadFirstScene(
+      `<flame size="800 800" center="0 0" scale="200">${AFFINE}</flame>`,
+    );
+    const el = headerOf(encodeFlameFile(snap, "up", 1).xml);
+    expect(el.hasAttribute("rotate")).toBe(false);
+  });
+
+  it("re-fits, with a note, when the shown view is not a flam3 crop", () => {
+    const snap = snapshotWith({
+      camera: { target: [0, 0, 0], radius: 5, theta: 0.8, phi: 1.1 },
+    });
+    const { xml, warnings } = encodeFlameFile(snap, "oblique", 1.5);
+    expect(warnings.some((w) => w.includes("no flam3 equivalent"))).toBe(true);
+    expect(headerOf(xml).getAttribute("size")).toBe("1024 1024");
+  });
+
+  it("refuses the mirrored front view", () => {
+    expect(
+      flam3CameraFromPose(
+        { target: [0, 0, 0], radius: 3, theta: 0, phi: Math.PI / 2 },
+        1,
+      ),
+    ).toBeNull();
+  });
+
+  it("sizes a portrait canvas's frame by its longer side", () => {
+    const cam = flam3CameraFromPose(
+      { target: [0, 0, 0], radius: 3, theta: Math.PI, phi: Math.PI / 2 },
+      0.5,
+    );
+    expect(cam).not.toBeNull();
+    expect([cam!.width, cam!.height]).toEqual([512, 1024]);
   });
 });
