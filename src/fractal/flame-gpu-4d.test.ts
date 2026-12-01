@@ -1415,6 +1415,21 @@ describe("packGpuParams4", () => {
     };
   }
 
+  it("packs the depth lift's z at byte 380 and w in colorMin.w at 396", () => {
+    const f32 = new Float32Array(
+      packGpuParams4(fields4({ depthZ: 1.5, depthW: -2 })),
+    );
+    expect([f32[380 / 4], f32[396 / 4]]).toEqual([1.5, -2]);
+  });
+
+  it("packs an absent depth lift byte-identically to explicit zeros", () => {
+    const absent = new Uint8Array(packGpuParams4(fields4()));
+    const zero = new Uint8Array(
+      packGpuParams4(fields4({ depthZ: 0, depthW: 0 })),
+    );
+    expect(zero).toEqual(absent);
+  });
+
   it("writes every projection row and scalar field at its documented element offset", () => {
     const projection = makeProjection();
     const buf = packGpuParams4(fields4({ projection }));

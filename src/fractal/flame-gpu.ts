@@ -76,6 +76,7 @@
  */
 import type { Rng } from "./rng";
 import type {
+  DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform,
@@ -115,6 +116,7 @@ import {
   resolveScheduleDepth,
 } from "./chaos-game";
 import type { ChaosSelection } from "./chaos-game";
+import { resolveDepthLift } from "./depth-lift";
 import { transformColors } from "./color";
 import {
   BIPOLAR_SAFE_TERM,
@@ -312,7 +314,9 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   144 scheduleTotalWeight f32 | 148 chaosEnabled u32 (zero = no chi
  *   rows — binding 6 is then an unread alias, the echoColors idiom) |
  *   152 emitterOverlapAttempts u32 (the host-packed runtime loop bound,
- *   {@link EMITTER_OVERLAP_ATTEMPTS}) | 156 pad
+ *   {@link EMITTER_OVERLAP_ATTEMPTS}) | 156 depthZ f32 (the depth lift's z
+ *   amount, `depth-lift.ts`; zero = off, the old pad's default — the kernel
+ *   then walks the color coordinate only in LUT mode and plots unlifted)
  *
  * Slot (storage array element, {@link SLOT_STRIDE_BYTES} = 1504 stride);
  * slot count = transformCount + 1 + scheduleCount — the expanded transform
@@ -527,6 +531,7 @@ struct Params {
   scheduleTotalWeight: f32,
   chaosEnabled: u32,
   emitterOverlapAttempts: u32,
+  depthZ: f32,
 }
 
 // One condensation-shape part's device data (shapes.ts's ShapePart, module
@@ -1804,7 +1809,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
           }
           pos = wp;
         }
-        if (params.colorMode == 1u) {
+        if (params.colorMode == 1u || params.depthZ != 0.0) {
           colorCoord = 0.5;
         }
         chiSub = 0u;
@@ -1830,7 +1835,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
     // the default speed 0.5 this is bit-identical to the halfway blend it
     // replaces: halving is exact in binary FP, so both forms round exactly
     // once, on the same sum.
-    if (params.colorMode == 1u) {
+    if (params.colorMode == 1u || params.depthZ != 0.0) {
       let speed = slots[idx].colorSpeed;
       colorCoord = colorCoord * (1.0 - speed) + slots[idx].colorIndex * speed;
     }
@@ -1845,7 +1850,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
     // register write and changes nothing.
     if (!(abs(np.x) <= ESCAPE_LIMIT && abs(np.y) <= ESCAPE_LIMIT && abs(np.z) <= ESCAPE_LIMIT)) {
       np = vec3f(rand01(&rng) - 0.5, rand01(&rng) - 0.5, rand01(&rng) - 0.5);
-      if (params.colorMode == 1u) {
+      if (params.colorMode == 1u || params.depthZ != 0.0) {
         colorCoord = 0.5;
       }
       chiPrev = 0u;
@@ -1905,6 +1910,11 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         if (abs(f.x) < 1e30 && abs(f.y) < 1e30 && abs(f.z) < 1e30) {
           pp = f;
         }
+      }
+      // Depth lift (depth-lift.ts's depthOffsetZ): the PLOTTED point, after
+      // post-word and lens, rises (c - 1/2) * depthZ — never fed back.
+      if (params.depthZ != 0.0) {
+        pp.z = pp.z + params.depthZ * (colorCoord - 0.5);
       }
       var ci = baseIdx;
       if (params.colorMode == 1u) {
@@ -2142,6 +2152,7 @@ const PARAMS_SCHEDULE_WEIGHTED = 35;
 const PARAMS_SCHEDULE_TOTAL_WEIGHT = 36;
 const PARAMS_CHAOS_ENABLED = 37;
 const PARAMS_EMITTER_OVERLAP_ATTEMPTS = 38;
+const PARAMS_DEPTH_Z = 39;
 
 /**
  * `chaos-game.ts`'s `symmetryRotation`, restated here (a deliberate
@@ -3087,6 +3098,10 @@ export interface GpuFlameSystemSpec {
    * byte-identical no-post-word path (zero extra slots, `scheduleDepth`
    * 0). */
   schedule?: HybridSchedule | null;
+  /** The depth lift ({@link DepthLift}); only its z amount is read here —
+   * a nonzero w makes the system 4D. Absent/`null`/zero packs
+   * {@link PackedGpuSystem.depthZ} 0, the byte-identical params block. */
+  depthLift?: DepthLift | null;
 }
 
 /**
@@ -3124,6 +3139,8 @@ export interface PackedGpuSystem {
    * table the CPU's `prepareSchedule` builds. */
   scheduleWeighted: boolean;
   scheduleTotalWeight: number;
+  /** The depth lift's resolved z amount (`depth-lift.ts`; 0 = off). */
+  depthZ: number;
   /** The graph-directed selection rows ({@link packChaosRowsTable}'s
    * layout — `buildChaosSelection`'s own numbers, transferred), or `null`
    * for a system with no non-trivial chi row — in which case the kernel's
@@ -3415,6 +3432,7 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
     scheduleDepth,
     scheduleWeighted: scheduleTable.weighted,
     scheduleTotalWeight: scheduleTable.totalWeight,
+    depthZ: resolveDepthLift(spec.depthLift).z,
     chaosRows: chaos
       ? packChaosRowsTable(chaos, transformCount, baseTransformCount)
       : null,
@@ -3564,6 +3582,9 @@ export interface GpuParamsFields {
    * path. False is the byte-identical pre-chi params block (the flag's
    * word sits in what was trailing pad). */
   chaosEnabled: boolean;
+  /** The depth lift's z amount ({@link PackedGpuSystem.depthZ}). Omitted or
+   * 0 is the byte-identical params block: the word was trailing pad. */
+  depthZ?: number;
 }
 
 /**
@@ -3610,6 +3631,7 @@ export function packGpuParams(fields: GpuParamsFields): ArrayBuffer {
   // Runtime rather than WGSL-const so software compilers keep the bounded
   // multipart overlap correction as one loop body instead of unrolling 64.
   u32[PARAMS_EMITTER_OVERLAP_ATTEMPTS] = EMITTER_OVERLAP_ATTEMPTS;
+  f32[PARAMS_DEPTH_Z] = fields.depthZ ?? 0;
   const echo = fields.echo;
   if (echo) {
     f32[PARAMS_ECHO_WEIGHT] = echo.weight;
