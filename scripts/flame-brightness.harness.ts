@@ -49,8 +49,15 @@
  * paths below) and an Electric Sheep corpus directory of one-genome files.
  * Env overrides: FLAME_BRIGHT_CORPUS, FLAME_BRIGHT_GENOMES (count),
  * FLAME_BRIGHT_FLAM3_BIN, FLAME_BRIGHT_FLAM3_LIBDIR,
- * FLAME_BRIGHT_FLAM3_PALETTES, FLAME_BRIGHT_OUT. Absent inputs SKIP with a
+ * FLAME_BRIGHT_FLAM3_PALETTES, FLAME_BRIGHT_OUT, FLAME_BRIGHT_DE (1 = density
+ * estimation on both sides). Absent inputs SKIP with a
  * note.
+ *
+ * DE-ON VERDICT (2026-12-01, FLAME_BRIGHT_GENOMES=20, beside a DE-off
+ * control on the same cohort): paired over the 17 genomes fitted both ways,
+ * density estimation ON moves κ·area by a median ×0.953 (0.83-1.02), about
+ * -1.2% exposure at gamma 4 — the shipped constants stand. The record is in
+ * docs/harness-sheets.md (flame-brightness).
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts \
  *        scripts/flame-brightness.harness.ts
@@ -67,6 +74,7 @@ import { transformColors } from "../src/fractal/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   accumulateFlame,
+  adaptiveDownsampleFlame,
   tonemapFlame,
 } from "../src/fractal/flame";
 import type { FlameHistogram, Mat4 } from "../src/fractal/flame";
@@ -114,6 +122,10 @@ const CORPUS_DIR = envStr(
   join(homedir(), "src/electric_sheep_genomes/ES_gen_247"),
 );
 const GENOME_COUNT = Number.parseInt(envStr("FLAME_BRIGHT_GENOMES", "8"), 10);
+/** FLAME_BRIGHT_DE=1: density estimation ON on both sides — flam3 at the
+ * genome's own estimator attributes, ours through `adaptiveDownsampleFlame`
+ * at the imported params — instead of the calibration's DE-off default. */
+const DE_ON = envStr("FLAME_BRIGHT_DE", "0") === "1";
 const FLAM3: Flam3Install = {
   bin: envStr("FLAME_BRIGHT_FLAM3_BIN", SYSTEM_FLAM3_INSTALL.bin),
   libdir: envStr("FLAME_BRIGHT_FLAM3_LIBDIR", SYSTEM_FLAM3_INSTALL.libdir),
@@ -238,7 +250,7 @@ function ourHistogram(g: Genome): FlameHistogram {
           snap.transforms.map((t) => t.colorIndex),
         )
       : [];
-  return accumulateFlame(
+  const hist = accumulateFlame(
     prepared,
     flam3Projection(g),
     WIDTH,
@@ -249,6 +261,12 @@ function ourHistogram(g: Genome): FlameHistogram {
     undefined,
     lut ?? undefined,
   );
+  if (!DE_ON) return hist;
+  return adaptiveDownsampleFlame(hist, WIDTH, HEIGHT, {
+    estimatorRadius: snap.flame.estimatorRadius,
+    estimatorMinimumRadius: snap.flame.estimatorMinimumRadius,
+    estimatorCurve: snap.flame.estimatorCurve,
+  });
 }
 
 function rewriteForCell(
@@ -271,11 +289,11 @@ function rewriteForCell(
   flame.setAttribute("gamma", String(gamma));
   flame.setAttribute("highlight_power", "-1");
   flame.setAttribute("gamma_threshold", String(DEFAULT_GAMMA_THRESHOLD));
-  // Density estimation and supersampling OFF on both sides: they differ
-  // between the tools (flam3's estimator radius is in oversampled buckets)
-  // and their haze would bias a brightness fit. This sheet calibrates the
-  // tone curve alone.
-  flame.setAttribute("estimator_radius", "0");
+  // Supersampling OFF on both sides. Density estimation OFF too by default
+  // (the shipped calibration measured the tone curve alone, because the old
+  // gather's haze biased the fit); FLAME_BRIGHT_DE=1 keeps the genome's own
+  // estimator attributes, which our side imports and applies.
+  if (!DE_ON) flame.setAttribute("estimator_radius", "0");
   flame.setAttribute("supersample", "1");
   flame.setAttribute("filter", "0.5");
   return new XMLSerializer().serializeToString(doc);
@@ -355,7 +373,8 @@ describe("flam3 brightness → exposure calibration", () => {
       if (g !== null) genomes.push(g);
     }
     console.log(
-      `corpus ${CORPUS_DIR}: ${genomes.length} clean genomes from ${scanned} scanned`,
+      `corpus ${CORPUS_DIR}: ${genomes.length} clean genomes from ${scanned} scanned; ` +
+        `density estimation ${DE_ON ? "ON" : "OFF"} on both sides`,
     );
     expect(genomes.length).toBeGreaterThan(0);
 
@@ -500,7 +519,7 @@ describe("flam3 brightness → exposure calibration", () => {
     writeFileSync(
       join(OUT_DIR, "manifest.json"),
       JSON.stringify(
-        { quality: QUALITY, width: WIDTH, height: HEIGHT, report },
+        { quality: QUALITY, width: WIDTH, height: HEIGHT, de: DE_ON, report },
         null,
         2,
       ),
