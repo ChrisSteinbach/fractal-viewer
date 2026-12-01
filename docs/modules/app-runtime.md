@@ -17,11 +17,17 @@ they say more.
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export
   scale (clamped to device limits + 8192px); flame accumulates at export size so
   `captureFlameFrame` reads native. Renders on demand via `needsRender` flag.
-- `orbit.ts` — spherical orbit-camera math (pure, tested).
+- `orbit.ts` — spherical orbit-camera math (pure, tested). `CameraPose.roll`
+  (optional, `(−π, π]`, absent = upright and never written for 0) turns the
+  view about its line of sight through `cameraUpVector` → Three's
+  `camera.up`; only an imported flam3 genome authors one
+  (`docs/flame-interop.md` "Camera"). Drags are un-rolled before orbiting.
 - `camera-tween.ts` — three mutually exclusive camera motions (pure, tested,
-  injected clock): smoothstep GLIDE (auto-frame on load), exponential CHASE
-  (follow morphing bounds), directed POSE GLIDE to a saved `CameraPose`
-  (moves theta/phi, nearest-turn). All honor reduced motion.
+  injected clock): smoothstep GLIDE (auto-frame on load; also eases roll
+  back to upright, the one exit from a rolled view), exponential CHASE
+  (follow morphing bounds; leaves roll alone), directed POSE GLIDE to a saved
+  `CameraPose` (moves theta/phi/roll, nearest-turn). All honor reduced
+  motion.
 - `framing-bounds.ts` — trimmed-quantile bounds (`frameBounds`/`frameRadius`)
   computed worker-side so nonlinear outliers don't inflate fits. Raw `bounds`
   still used where every point matters (color normalization, culling). Pure, tested.

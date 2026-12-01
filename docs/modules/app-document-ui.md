@@ -100,6 +100,10 @@ they say more.
   whole — see `docs/flame-interop.md`). Export writes XY
   shadow with kaleidoscope baked into explicit xforms. Xaos rows parse and
   export in raw xform order, reindex around dropped maps, and omit at unity.
+  The genome's `size`/`center`/`scale`/`zoom`/`rotate` import as the
+  document's `camera` pose (seen from −z, rolled — flam3's image is a mirror
+  of a front view); export writes back the camera shown when it is such a
+  view, else re-fits with a note (`docs/flame-interop.md` "Camera").
   Bipolar/PDJ fields round-trip as `bipolar_shift` and `pdj_a..d`; rings has
   no parameter attribute and reads imported/exported `coefs` translation.
   `brightness` maps to exposure INSIDE gamma and scaled by the genome's

@@ -12,7 +12,10 @@
  * camera pointed at empty space or buried inside the new cloud, so instead of
  * snapping we glide target/radius to frame it. theta/phi are deliberately left
  * untouched — only the distance and the point being orbited move, so the
- * fractal swaps in place and the camera glides to meet it. Never triggered by
+ * fractal swaps in place and the camera glides to meet it. The ONE angle a fit
+ * glide does move is the roll ({@link CameraPose.roll}), back to upright: no
+ * gesture can undo a roll, so a fit (a whole-system landing, Reset view) is
+ * the way out of an imported flam3 genome's rotated view. Never triggered by
  * Regenerate or a geometry edit (those would fight the user's own framing); the
  * call sites (main.ts's `fitCameraToAttractor`) gate that.
  *
@@ -30,6 +33,7 @@ import {
   boundsCenter,
   clampCameraFov,
   fitRadius,
+  normalizeRoll,
   smoothstep,
   type CameraPose,
   type OrbitCamera,
@@ -89,6 +93,8 @@ export function fourDFramingBounds(center: Vec4, radius: number): Bounds {
 /** In-flight glide: the smoothstep endpoints + the clock reading it started at. */
 interface Tween {
   startMs: number;
+  /** Roll eased to 0 over the glide (nearest turn). */
+  fromRoll: number;
   fromRadius: number;
   toRadius: number;
   fromTarget: Vec3;
@@ -121,6 +127,8 @@ interface PoseTween {
   toPhi: number;
   fromFov: number;
   toFov: number;
+  fromRoll: number;
+  toRoll: number;
   toInfiniteZoom: boolean;
 }
 
@@ -205,7 +213,8 @@ export class CameraTween {
   /** Jump the camera straight to a fit — the reduced-motion path of both
    * fit motions, clearing whichever motion (including a pose glide) was in
    * flight. */
-  private snapTo(toTarget: Vec3, toRadius: number): void {
+  private snapTo(toTarget: Vec3, toRadius: number, upright = false): void {
+    if (upright) this.orbit.roll = 0;
     this.orbit.target[0] = toTarget[0];
     this.orbit.target[1] = toTarget[1];
     this.orbit.target[2] = toTarget[2];
@@ -225,6 +234,7 @@ export class CameraTween {
     this.orbit.spherical.radius = pose.radius;
     this.orbit.spherical.theta = pose.theta;
     this.orbit.spherical.phi = pose.phi;
+    this.orbit.roll = normalizeRoll(pose.roll ?? 0);
     this.orbit.fov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
     this.orbit.infiniteZoom =
       pose.infiniteZoom === true || this.orbit.fov !== DEFAULT_CAMERA_FOV;
@@ -242,13 +252,14 @@ export class CameraTween {
   fitToBounds(bounds: Bounds, framing: CameraFraming): void {
     const { toTarget, toRadius } = this.fitFor(bounds, framing);
     if (this.reducedMotion()) {
-      this.snapTo(toTarget, toRadius);
+      this.snapTo(toTarget, toRadius, true);
       return;
     }
     this.chase = null;
     this.poseTween = null;
     this.tween = {
       startMs: this.now(),
+      fromRoll: normalizeRoll(this.orbit.roll),
       fromRadius: this.orbit.spherical.radius,
       toRadius,
       fromTarget: [
@@ -316,6 +327,10 @@ export class CameraTween {
       Math.cos(pose.theta - fromTheta),
     );
     const toTheta = fromTheta + delta;
+    // Roll steers by its nearest turn too (both ends normalized first).
+    const fromRoll = normalizeRoll(this.orbit.roll);
+    const toRoll =
+      fromRoll + normalizeRoll(normalizeRoll(pose.roll ?? 0) - fromRoll);
     const toFov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
     const toInfiniteZoom =
       pose.infiniteZoom === true || toFov !== DEFAULT_CAMERA_FOV;
@@ -344,6 +359,8 @@ export class CameraTween {
       toPhi: pose.phi,
       fromFov: this.orbit.fov,
       toFov,
+      fromRoll,
+      toRoll,
       toInfiniteZoom,
     };
     // Keep the lens-capable path armed for the duration if either endpoint
@@ -376,6 +393,8 @@ export class CameraTween {
         toPhi,
         fromFov,
         toFov,
+        fromRoll,
+        toRoll,
         toInfiniteZoom,
       } = this.poseTween;
       const t = smoothstep((this.now() - startMs) / durationMs);
@@ -386,6 +405,8 @@ export class CameraTween {
       this.orbit.spherical.theta = fromTheta + (toTheta - fromTheta) * t;
       this.orbit.spherical.phi = fromPhi + (toPhi - fromPhi) * t;
       this.orbit.fov = fromFov + (toFov - fromFov) * t;
+      this.orbit.roll =
+        t >= 1 ? normalizeRoll(toRoll) : fromRoll + (toRoll - fromRoll) * t;
       if (t >= 1) {
         this.orbit.infiniteZoom = toInfiniteZoom;
         this.poseTween = null;
@@ -393,9 +414,10 @@ export class CameraTween {
       return;
     }
     if (this.tween) {
-      const { startMs, fromRadius, toRadius, fromTarget, toTarget } =
+      const { startMs, fromRoll, fromRadius, toRadius, fromTarget, toTarget } =
         this.tween;
       const t = smoothstep((this.now() - startMs) / CAMERA_TWEEN_MS);
+      this.orbit.roll = t >= 1 ? 0 : fromRoll * (1 - t);
       this.orbit.spherical.radius = fromRadius + (toRadius - fromRadius) * t;
       this.orbit.target[0] = fromTarget[0] + (toTarget[0] - fromTarget[0]) * t;
       this.orbit.target[1] = fromTarget[1] + (toTarget[1] - fromTarget[1]) * t;
@@ -433,20 +455,28 @@ export class CameraTween {
    */
   finish(): void {
     if (this.poseTween) {
-      const { toTarget, toRadius, toTheta, toPhi, toFov, toInfiniteZoom } =
-        this.poseTween;
+      const {
+        toTarget,
+        toRadius,
+        toTheta,
+        toPhi,
+        toFov,
+        toRoll,
+        toInfiniteZoom,
+      } = this.poseTween;
       this.snapToPose({
         target: toTarget,
         radius: toRadius,
         theta: toTheta,
         phi: toPhi,
         fov: toFov,
+        roll: toRoll,
         infiniteZoom: toInfiniteZoom,
       });
       return;
     }
     const end = this.tween ?? this.chase;
     if (!end) return;
-    this.snapTo(end.toTarget, end.toRadius);
+    this.snapTo(end.toTarget, end.toRadius, this.tween !== null);
   }
 }

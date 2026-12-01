@@ -272,6 +272,7 @@ const CAMERA_FIELDS = {
   phi: true,
   fov: true,
   infiniteZoom: true,
+  roll: true,
 } satisfies Fields<CameraPose>;
 const ROTOR_FIELDS = { p: true, q: true } satisfies Fields<RotorPair>;
 const FOUR_D_FIELDS = {
@@ -1378,6 +1379,12 @@ function camera(value: unknown, path: string): void {
     const fov = finite(entry.fov, `${path}.fov`);
     if (fov < MIN_DEEP_ZOOM_FOV || fov > MAX_CAMERA_FOV) {
       throw new RangeError(`${path}.fov is outside its authored domain`);
+    }
+  }
+  if (entry.roll !== undefined) {
+    const roll = finite(entry.roll, `${path}.roll`);
+    if (roll <= -Math.PI || roll > Math.PI) {
+      throw new RangeError(`${path}.roll is outside its authored domain`);
     }
   }
   if (entry.infiniteZoom !== undefined) {

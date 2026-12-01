@@ -1,5 +1,7 @@
 import type { Bounds } from "../fractal/types";
 import {
+  cameraUpVector,
+  normalizeRoll,
   BOOT_CAMERA_POSITION,
   DEFAULT_CAMERA_FOV,
   MAX_PHI,
@@ -256,5 +258,36 @@ describe("smoothstep", () => {
 
   it("clamps above the [0, 1] range", () => {
     expect(smoothstep(10)).toBe(1);
+  });
+});
+
+describe("camera roll", () => {
+  it("leaves the unrolled up vector exactly world Y", () => {
+    expect(cameraUpVector([3, 2, 1], [0, 0, 0], 0)).toEqual([0, 1, 0]);
+  });
+
+  it("turns the up vector about the line of sight", () => {
+    // Looking down -z from +z: unrolled right is +x, up is +y. A quarter
+    // roll counter-clockwise leaves up pointing at -x.
+    const up = cameraUpVector([0, 0, 5], [0, 0, 0], Math.PI / 2);
+    expect(up[0]).toBeCloseTo(-1, 12);
+    expect(up[1]).toBeCloseTo(0, 12);
+    expect(up[2]).toBeCloseTo(0, 12);
+  });
+
+  it("folds a roll into (-pi, pi]", () => {
+    expect(normalizeRoll(-Math.PI)).toBe(Math.PI);
+    expect(normalizeRoll(3 * Math.PI)).toBeCloseTo(Math.PI, 12);
+    expect(normalizeRoll(2 * Math.PI)).toBeCloseTo(0, 12);
+  });
+
+  it("turns a drag back into the unrolled axes, so a half-turned view orbits with the finger", () => {
+    const upright = new OrbitCamera([0, 0, 5]);
+    const flipped = new OrbitCamera([0, 0, 5]);
+    flipped.roll = Math.PI;
+    upright.rotate(10, 4);
+    flipped.rotate(-10, -4);
+    expect(flipped.spherical.theta).toBeCloseTo(upright.spherical.theta, 12);
+    expect(flipped.spherical.phi).toBeCloseTo(upright.spherical.phi, 12);
   });
 });

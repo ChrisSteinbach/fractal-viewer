@@ -1640,8 +1640,8 @@ export class FractalScene {
    * its no-change fast path. `null` until the first apply ever runs.
    */
   private lastCameraPose:
-    [number, number, number, number, number, number, number, number] | null =
-    null;
+    | [number, number, number, number, number, number, number, number, number]
+    | null = null;
 
   /**
    * Adaptive-resolution scale multiplied into the base pixel ratio:
@@ -2781,15 +2781,21 @@ export class FractalScene {
       last[4] === ty &&
       last[5] === tz &&
       last[6] === orbit.fov &&
-      last[7] === near
+      last[7] === near &&
+      last[8] === orbit.roll
     ) {
       return;
     }
-    this.lastCameraPose = [x, y, z, tx, ty, tz, orbit.fov, near];
+    this.lastCameraPose = [x, y, z, tx, ty, tz, orbit.fov, near, orbit.roll];
     this.renderNeeded = true;
     // NOTE a pose change deliberately does NOT clear
     // {@link solidCapturePxCostMs} — the argument is at that field.
     this.camera.position.set(x, y, z);
+    // The roll rides Three's own up vector through lookAt, so every
+    // renderer that reads the camera's matrices (points, flame projection,
+    // both Surface tracers, picking, pan) sees it with no per-path work.
+    const [upX, upY, upZ] = orbit.up();
+    this.camera.up.set(upX, upY, upZ);
     this.camera.lookAt(tx, ty, tz);
     if (this.camera.fov !== orbit.fov || this.camera.near !== near) {
       this.camera.fov = orbit.fov;

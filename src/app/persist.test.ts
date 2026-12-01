@@ -40,6 +40,7 @@ import {
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import { VOXEL_RESOLUTION_STEP } from "../fractal/voxel";
 import { MAX_PHI, MAX_RADIUS, MIN_PHI, MIN_RADIUS } from "./orbit";
+import type { CameraPose } from "./orbit";
 import { bundledEmitterForShape } from "./bundled-shapes";
 import {
   BALLOON_PALETTE_INHERIT,
@@ -5164,6 +5165,53 @@ describe("decodeScene camera", () => {
       camera: { ...deepRaw.camera, infiniteZoom: "yes" },
     };
     const result = decodeScene("v1=" + b64url(JSON.stringify(malformed)));
+    expect(result).not.toBeNull();
+    expect(result!.camera).toBeUndefined();
+  });
+
+  it("round-trips a rolled camera exactly", () => {
+    const s: SceneSnapshot = {
+      ...baseSnapshot(),
+      camera: {
+        target: [0.3, -0.1, 0],
+        radius: 2.5,
+        theta: Math.PI,
+        phi: Math.PI / 2,
+        roll: -2.443460952792061,
+      },
+    };
+    const encoded = encodeScene(s);
+    const result = decodeScene(encoded)!;
+    expect(result.camera).toEqual(s.camera);
+    expect(encodeScene(result)).toBe(encoded);
+  });
+
+  it("writes no roll for an upright camera, so pre-roll documents keep their bytes", () => {
+    const camera: CameraPose = {
+      target: [0, 0, 0],
+      radius: 4,
+      theta: 0.2,
+      phi: 1.1,
+    };
+    const upright = decodePayload(
+      encodeScene({ ...baseSnapshot(), camera: { ...camera, roll: 0 } }),
+    ) as { camera: Record<string, unknown> };
+    expect("roll" in upright.camera).toBe(false);
+    const full = decodePayload(
+      encodeScene({
+        ...baseSnapshot(),
+        camera: { ...camera, roll: 2 * Math.PI },
+      }),
+    ) as { camera: Record<string, unknown> };
+    expect("roll" in full.camera).toBe(false);
+  });
+
+  it("drops only the camera for a malformed roll", () => {
+    const raw = {
+      ...baseSnapshot(),
+      camera: { target: [0, 0, 0], radius: 4, theta: 0, phi: 1, roll: "1" },
+    };
+    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
     expect(result).not.toBeNull();
     expect(result!.camera).toBeUndefined();
   });

@@ -167,7 +167,7 @@ more valuable property to protect.
 | palette (`<palette>` hex block or `<color>` entries)     | preserved at full entry count as a `RampPalette` (`customPalette.kind = "ramp"`); `flame.paletteId` and `rampPaletteId` become `"custom"` |
 | `brightness` / `gamma` / `vibrancy`                      | `flame.exposure = (κ·brightness)^(1/gamma)`, κ from `size`/`scale` (see "Brightness" below) / `gamma` / `vibrancy`, clamped to our ranges |
 | `supersample`/`oversample`, `estimator_*`                | the matching `FlameParams` fields, clamped                                                                                                |
-| `size`/`center`/`scale`/`rotate`                         | camera ignored — the explorer auto-fits its own; `size`·`scale` feed only the brightness mapping's frame area                             |
+| `size`/`center`/`scale`/`zoom`/`rotate`                  | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
 "Known variation attrs" matches any of our thirty-one `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
@@ -289,12 +289,78 @@ The export writes the system's **XY shadow**:
 - The 256-entry palette block is the scene's resolved gradient palette
   (`resolvePalette` → `buildPaletteLUT`), or the per-transform hues laid out
   as equal blocks for the `"legacy"` palette.
-- The header frames the image from a short seeded chaos probe's trimmed 2D
-  bounds (`center`/`scale`), and maps the tone-map back:
+- The header frames the image the camera SHOWS whenever flam3 can show it —
+  a straight-on view of the `z = 0` plane from −z, which is every imported
+  genome's pose (see "Camera" below): `center`, `scale`, `rotate` and a
+  `size` of the canvas's aspect with its longer side 1024. Any other view
+  (oblique, or from the front, which flam3 could only draw mirrored)
+  re-fits from a short seeded chaos probe's trimmed 2D bounds into a
+  1024×1024 frame, with a note. The tone-map maps back:
   `brightness = exposure^gamma / κ` (κ from the exported frame's own
   `size`/`scale`, so flam3 renders the file at our brightness and a
   re-import recovers the exposure exactly), `gamma`, `vibrancy`,
   `supersample`, `estimator_*`.
+
+## Camera
+
+flam3's camera is a 2D crop: rect.c (3.1.1) rotates each plotted point about
+`center` by `R(rotate)` (`rot = [[cos, −sin], [sin, cos]]`), and lays it into
+a `size` image at `ppu = scale · 2^zoom` pixels per unit with image rows
+running DOWN in world y:
+
+```
+NDC = diag(2·ppu/W, −2·ppu/H) · R(rotate) · (p − center)
+```
+
+That form, built into our projection matrix, reproduced flam3-render's
+framing of electricsheep.247.26977 pixel for pixel (2026-11-30), and it is
+the camera `scripts/flame-brightness.harness.ts` calibrates κ on.
+
+THE MAPPING (`flam3CameraPose` / `flam3CameraFromPose`, `flame-file.ts`).
+The `diag(1, −1)` makes flam3's image a mirror of a front view, and no proper
+camera mirrors. A camera looking from BEHIND the plane (orbit `theta = π`,
+`phi = π/2`) sees `diag(−1, 1)·(p − c)`, and
+`diag(1, −1)·R(θ) = R(π − θ)·diag(−1, 1)`, so the crop is exactly that
+camera rolled by `roll = θ − π` about its line of sight. Target = `center`
+on `z = 0`. Distance: the frame's world height `H/ppu` fills the vertical
+field of view, so a canvas of the genome's own aspect shows flam3's crop to
+the pixel. A wider canvas shows more beside it and a narrower one crops the
+sides: the vertical scale is what is kept. A frame closer than the orbit's
+minimum radius narrows the lens (continuous zoom) instead, keeping the crop
+exact. Pinned by `flame-file.test.ts`, which projects points through both
+cameras and compares NDC.
+
+DECISION: THE FRAMING LIVES IN THE DOCUMENT, not only in the initial view.
+The scene document already carries a camera: the
+optional `camera` field (`CameraPose`) that every saved / shared / collection
+document writes and undo snapshots never do. So an imported genome's pose is
+written there, and a multi-flame batch's collection entries keep their
+framing. "The scene document is not the browser's" is untouched: the pose was
+always document state, and per-browser preferences still never ride it. The
+pose gained ONE optional field, `roll` (radians, `(−π, π]`). Absent means
+upright and is never written for 0, so every pre-existing document keeps its
+bytes. No gesture changes the roll. Orbit drags are turned back into the
+unrolled axes so they still follow the finger. Pose glides interpolate roll
+by the nearest turn. A FIT GLIDE (a whole-system landing, Reset view) eases it
+back to upright: that is the way out of a rotated import. The roll rides
+Three's `camera.up` through `lookAt`, so every renderer that reads the
+camera's matrices sees it without per-path work.
+
+Rejected: baking `rotate` (and the mirror) into a synthetic final transform.
+It needs no camera change, but it rewrites the SUBJECT to express a VIEW. The
+panel would show a lens the author never wrote, a reflection would enter the
+3D cloud, and export would have to undo it.
+
+FALLBACK. No usable `size`/`scale` (or a `center` past the document's camera
+bound): no pose, so the load auto-fits the attractor exactly as before.
+`center`, `rotate` and `zoom` default as flam3's parser does (0 0, 0, 0).
+
+4D. An imported genome is z- and w-flat, so it lands in the 3D view
+(`viewIs4D` is false) and the pose above is the whole framing. A later edit
+that gives it w content opens the 4D view on the identity rotor, which
+projects xyz unchanged, so the same orbit pose frames the same crop. No 4D
+twin is owed: the mapping is a camera pose shared by both views, not a
+per-dimension kernel.
 
 ## Brightness
 
@@ -315,9 +381,10 @@ every hot genome: electricsheep.247.26977 (brightness 15, gamma 3.5) imported
 ×3.75 and washed to yellow-white under per-channel clipping.
 
 κ is the ratio of the two log-density anchors. flam3's `k2` normalizes per
-WORLD-UNIT area of its frame (`area = W·H/scale²`); ours normalizes on the mean
-deposited density of our re-fit frame, so κ falls with the genome's frame
-area. The importer uses `κ = FLAM3_BRIGHTNESS_AREA_GAIN / area`
+WORLD-UNIT area of its frame (`area = W·H/ppu²`, `ppu = scale·2^zoom`); ours
+normalizes on the mean deposited density of the frame on screen, which since
+the camera import IS flam3's frame (the one the calibration below was
+measured on). So κ falls with the genome's frame area. The importer uses `κ = FLAM3_BRIGHTNESS_AREA_GAIN / area`
 (`flame-file.ts`), falling back to `FLAM3_BRIGHTNESS_KAPPA_FALLBACK` when
 `size` or `scale` is missing or unusable (e.g. `scale="nan"`).
 
@@ -463,7 +530,10 @@ restates).
   intact, the stamped shape lost.
 - Our kaleidoscope exports as baked xforms, so re-importing an export returns
   plain maps (the symmetry metadata itself doesn't round-trip).
-- Camera pose (flame files have no 3D camera).
+- A 3D camera pose (export — **warned**): flam3 frames only a straight-on
+  view of the XY plane from −z; any other view re-fits the framing.
+- A canvas aspect unlike the genome's `size` (import): the vertical scale is
+  kept, so the crop gains or loses width (see "Camera").
 
 ## Verified conventions (for future maintainers)
 

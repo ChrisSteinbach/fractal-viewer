@@ -63,6 +63,64 @@ export interface CameraPose {
   /** Whether dolly input may continue through the lens after MIN_RADIUS.
    * Optional so legacy saved views keep their original camera contract. */
   infiniteZoom?: boolean;
+  /** Rotation of the view about its own line of sight, in radians (see
+   * {@link cameraUpVector} for the sign). Absent means 0 — the world-Y-up
+   * view every document before it was written with. Only an imported flam3
+   * genome authors one today (its `rotate`, which no yaw/pitch can express —
+   * see `flame-file.ts`'s `flam3CameraPose`); no gesture changes it. */
+  roll?: number;
+}
+
+/** A roll folded into (-π, π], so two windings of one view compare and
+ * encode alike. A whole number of turns folds to exactly 0 (the fold's own
+ * rounding residue would otherwise write a roll into an upright document). */
+export function normalizeRoll(roll: number): number {
+  const r = Math.atan2(Math.sin(roll), Math.cos(roll));
+  if (Math.abs(r) < 1e-12) return 0;
+  // Keep the half-open interval's own end.
+  return r <= -Math.PI ? Math.PI : r;
+}
+
+/**
+ * The camera's up vector for an orbit pose with this `roll`: the world-Y-up
+ * vector the unrolled orbit uses (Three's default `camera.up` through
+ * `lookAt`), turned by `roll` about the line of sight. The sign is chosen
+ * so that, on screen (x right, y up), a point the unrolled camera shows at
+ * `s` shows at `R(-roll)·s` — the camera turns counter-clockwise by `roll`,
+ * the picture clockwise. `roll = 0` returns exactly `[0, 1, 0]`, so the
+ * unrolled path stays byte-for-byte the one Three has always taken.
+ */
+export function cameraUpVector(
+  position: Vec3,
+  target: Vec3,
+  roll: number,
+): Vec3 {
+  if (roll === 0) return [0, 1, 0];
+  // Backward axis (Three's camera +z), and the unrolled right/up pair.
+  let bx = position[0] - target[0];
+  let by = position[1] - target[1];
+  let bz = position[2] - target[2];
+  const bl = Math.hypot(bx, by, bz);
+  if (!(bl > 0)) return [0, 1, 0];
+  bx /= bl;
+  by /= bl;
+  bz /= bl;
+  // right = worldUp × back
+  let rx = bz;
+  const ry = 0;
+  let rz = -bx;
+  const rl = Math.hypot(rx, rz);
+  if (!(rl > 0)) return [0, 1, 0];
+  rx /= rl;
+  rz /= rl;
+  // up0 = back × right
+  const ux = by * rz - bz * ry;
+  const uy = bz * rx - bx * rz;
+  const uz = bx * ry - by * rx;
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  // Rolled up = −sin·right + cos·up0 (the rolled right is cos·right + sin·up0).
+  return [-s * rx + c * ux, -s * ry + c * uy, -s * rz + c * uz];
 }
 
 export function clampCameraFov(fov: number): number {
@@ -149,6 +207,8 @@ export class OrbitCamera {
    * input, persistence, timelines and the Three.js projection share one pose. */
   fov = DEFAULT_CAMERA_FOV;
   infiniteZoom = false;
+  /** Rotation about the line of sight ({@link CameraPose.roll}). */
+  roll = 0;
 
   constructor(position: Vec3, target: Vec3 = [0, 0, 0]) {
     this.target = [...target];
@@ -159,10 +219,25 @@ export class OrbitCamera {
     );
   }
 
-  /** Orbit by a screen-space drag delta in pixels. */
+  /** Orbit by a screen-space drag delta in pixels (x right, y down). Under
+   * a roll the delta is first turned back into the unrolled view's axes, so
+   * a drag still tumbles the object the way the finger moves on screen. */
   rotate(dx: number, dy: number): void {
-    this.spherical.theta -= dx * ROTATE_SPEED;
-    this.spherical.phi = clampPhi(this.spherical.phi - dy * ROTATE_SPEED);
+    let ux = dx;
+    let uy = dy;
+    if (this.roll !== 0) {
+      const c = Math.cos(this.roll);
+      const s = Math.sin(this.roll);
+      ux = c * dx + s * dy;
+      uy = -s * dx + c * dy;
+    }
+    this.spherical.theta -= ux * ROTATE_SPEED;
+    this.spherical.phi = clampPhi(this.spherical.phi - uy * ROTATE_SPEED);
+  }
+
+  /** {@link cameraUpVector} for the live pose. */
+  up(): Vec3 {
+    return cameraUpVector(this.position(), this.target, this.roll);
   }
 
   /** Zoom by a multiplicative factor (> 1 moves the camera away). */
