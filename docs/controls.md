@@ -332,7 +332,15 @@ morphs into place instead of snapping (see **Presets** below).
     the density-scaled color at 100% and a flat, density-blind one at 0. The
     very lowest densities ride a straight line instead of the curve, so a
     single stray early sample can't flare into a bright speckle on an
-    unconverged frame. **Palette (restarts render)** picks the gradient
+    unconverged frame. **Keep hue in highlights** is flam3's
+    `highlight_power`: off (the default), a color brighter than full scale
+    clips channel by channel and drifts toward yellow or white; on, it is
+    scaled back along its own hue and then faded toward white. **Highlight
+    power** (0–4, shown only while it is on; switching on starts at 1, the
+    usual Electric Sheep value) sets how fast that fade goes — 0 keeps the
+    brightest areas fully colored. Both are live. An imported genome with a
+    non-negative `highlight_power` arrives with it on. **Palette (restarts
+    render)** picks the gradient
     (see **Color → Custom** for the shared editor), and it does mean the
     restart: the accumulated color sums have the old palette baked into them.
   - **Blur** — flam3's _density estimation_, which smooths sparse regions
@@ -1514,7 +1522,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   color the selected view:
   - Points: **Color Mode** (or **4D Color**), applicable ramp and contrast,
     and Position Axis Colors. Changes recolor the cached cloud immediately.
-  - Flame: Exposure, Gamma, Vibrancy, and its Palette. Tone-map controls are
+  - Flame: Exposure, Gamma, Vibrancy, Keep hue in highlights (with Highlight
+    power), and its Palette. Tone-map controls are
     live; palette changes restart accumulation.
   - Solid: the same current-dimensional **Color Mode** / **4D Color** pattern
     and applicable ramp, contrast, and Axis Color controls as Points. Its one

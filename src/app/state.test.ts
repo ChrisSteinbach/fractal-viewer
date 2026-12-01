@@ -144,6 +144,11 @@ import {
   setFlamePaletteId,
   setFlameSupersample,
   setFlameVibrancy,
+  setFlameHighlight,
+  setFlameHighlightPower,
+  DEFAULT_FLAME_HIGHLIGHT_POWER,
+  MIN_FLAME_HIGHLIGHT_POWER,
+  MAX_FLAME_HIGHLIGHT_POWER,
   setFogDensity,
   setFogTint,
   setFogTintStrength,
@@ -1076,6 +1081,45 @@ describe("setFlameVibrancy", () => {
     expect(setFlameVibrancy(initialState(true), -5).flame.vibrancy).toBe(
       MIN_FLAME_VIBRANCY,
     );
+  });
+});
+
+describe("setFlameHighlight", () => {
+  it("switching on starts at the default power", () => {
+    const next = setFlameHighlight(initialState(true), true);
+    expect(next.flame.highlightPower).toBe(DEFAULT_FLAME_HIGHLIGHT_POWER);
+  });
+
+  it("switching on keeps an existing power", () => {
+    const state = setFlameHighlightPower(
+      setFlameHighlight(initialState(true), true),
+      2.5,
+    );
+    expect(setFlameHighlight(state, true).flame.highlightPower).toBe(2.5);
+  });
+
+  it("switching off removes the field (absent is the classic clip)", () => {
+    const on = setFlameHighlight(initialState(true), true);
+    expect(setFlameHighlight(on, false).flame).not.toHaveProperty(
+      "highlightPower",
+    );
+  });
+});
+
+describe("setFlameHighlightPower", () => {
+  it("clamps into the slider span", () => {
+    const on = setFlameHighlight(initialState(true), true);
+    expect(setFlameHighlightPower(on, 9).flame.highlightPower).toBe(
+      MAX_FLAME_HIGHLIGHT_POWER,
+    );
+    expect(setFlameHighlightPower(on, -1).flame.highlightPower).toBe(
+      MIN_FLAME_HIGHLIGHT_POWER,
+    );
+  });
+
+  it("never switches the highlight on by itself", () => {
+    const state = initialState(true);
+    expect(setFlameHighlightPower(state, 2)).toBe(state);
   });
 });
 

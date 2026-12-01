@@ -579,8 +579,9 @@ saturated; larger powers whiten hot buckets faster.
 
 NO GPU MIRROR IS OWED: the flame tone-map runs only on the CPU, on the
 readback histogram (`tonemapFlame` in both the worker and `main.ts`), for 3D
-and 4D alike. There is no panel control yet; only the importer writes the
-field.
+and 4D alike. The panel's **Keep hue in highlights** switch (Flame → Scene
+color) writes or removes the field, with **Highlight power** (0–4) as its
+dependent slider; an import past 4 is kept exactly until the slider moves.
 
 MEASURED (2026-12-01, `FLAME_BRIGHT_HIGHLIGHT=1 FLAME_BRIGHT_DE=1
 FLAME_BRIGHT_GENOMES=20` on `scripts/flame-brightness.harness.ts`, flam3

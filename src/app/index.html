@@ -2198,6 +2198,28 @@
               value="1"
             />
           </label>
+          <label
+            class="checkbox-label"
+            title="Fade the brightest areas toward white along their color, as flam3 does, instead of clipping each channel"
+          >
+            <input type="checkbox" id="flameHighlightCheckbox" />
+            Keep hue in highlights
+          </label>
+          <label class="select-label hidden" id="flameHighlightPowerRow">
+            Highlight power: <span id="flameHighlightPowerLabel">1.00</span>
+            <input
+              type="range"
+              id="flameHighlightPowerSlider"
+              min="0"
+              max="4"
+              step="0.05"
+              value="1"
+            />
+          </label>
+          <p class="flame-hint hidden" id="flameHighlightHint">
+            Higher whitens the brightest areas faster; 0 keeps them fully
+            colored.
+          </p>
           <label class="select-label">
             Palette (restarts render)
             <select id="flamePalette">

@@ -114,6 +114,8 @@ import {
   setFlamePaletteId,
   setFlameSupersample,
   setFlameVibrancy,
+  setFlameHighlight,
+  setFlameHighlightPower,
   setFogDensity,
   setFogTintStrength,
   setFourDColor,
@@ -662,6 +664,23 @@ function liveTonemapEffect(
   return (state, fx) => {
     if (!fx.presentSharedFlameFrame()) fx.postFlame(command(state));
   };
+}
+
+/** The worker command carrying the document's highlight power; absent
+ * `highlightPower` is the classic clip. */
+function highlightPowerCommand(state: AppState): FlameWorkerCommand {
+  return {
+    type: "setHighlightPower",
+    ...(state.flame.highlightPower !== undefined
+      ? { highlightPower: state.flame.highlightPower }
+      : {}),
+  };
+}
+
+/** What the (hidden-while-off) power slider shows: the authored power, or
+ * the value switching the highlight on would start at. */
+function shownHighlightPower(state: AppState): number {
+  return state.flame.highlightPower ?? PARAM.flameHighlightPower.default;
 }
 
 /** Surface/lighting sliders — pure GPU uniforms, live at full frame rate. */
@@ -2507,6 +2526,40 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
       type: "setVibrancy",
       vibrancy: s.flame.vibrancy,
     })),
+  },
+  {
+    // flam3's highlight_power, as a switch plus its dependent power slider.
+    // Panel-IA record (docs/panel-ia.md): Renderer (Flame tone); consumed by
+    // Flame only, 3D and 4D alike (one CPU tone-map); document lifetime
+    // (off removes the field, so a classic scene's link is unchanged); live
+    // — it re-tone-maps the current accumulation, never restarts it.
+    kind: "checkbox",
+    id: "flameHighlightCheckbox",
+    read: (s) => s.flame.highlightPower !== undefined,
+    apply: (s, checked) => setFlameHighlight(s, checked),
+    effect: liveTonemapEffect(highlightPowerCommand),
+  },
+  {
+    // Dependent detail of flameHighlightCheckbox: hidden while it is off
+    // (ui.ts syncFlameHighlightRow). Reads the default while off so the
+    // hidden slider never shows NaN; its reducer refuses to switch it on.
+    kind: "range",
+    id: "flameHighlightPowerSlider",
+    label: {
+      id: "flameHighlightPowerLabel",
+      text: (s) => shownHighlightPower(s).toFixed(2),
+    },
+    numeric: numericControl(
+      "Flame highlight power",
+      PARAM.flameHighlightPower.min,
+      PARAM.flameHighlightPower.max,
+      0.05,
+      shownHighlightPower,
+      setFlameHighlightPower,
+    ),
+    read: (s) => String(shownHighlightPower(s)),
+    apply: (s, raw) => setFlameHighlightPower(s, Number(raw)),
+    effect: liveTonemapEffect(highlightPowerCommand),
   },
   {
     // The supersample slider restarts accumulation: the reducer clamps/
