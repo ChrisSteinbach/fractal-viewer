@@ -17,14 +17,15 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Thirty-two of our thirty-seven {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Thirty-eight of our forty-three {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Nine parameter-bearing families carry their values through flam3's own
+ *    Ten parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
- *    `perspective_dist`, …); `rings` and `waves` read the xform's own coefs, as
+ *    `perspective_dist`, `super_shape_n1`, …); `rings`, `waves` and `fan`
+ *    read the xform's own coefs, as
  *    flam3's do; isolated
  *    poles use `variations.ts`'s documented finite extensions. The
  *    other five — the Mandelbox fold family and the two escape-time power
@@ -108,6 +109,7 @@ import {
   CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
+  CLASSIC_SUPER_SHAPE_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -122,6 +124,7 @@ import {
   resolveRadialBlurParams,
   resolveRectanglesParams,
   resolveRings2Val,
+  resolveSuperShapeParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -210,7 +213,13 @@ type ParametricParamKey =
   | "rings2Val"
   | "radialBlurAngle"
   | "perspectiveAngle"
-  | "perspectiveDist";
+  | "perspectiveDist"
+  | "superShapeRnd"
+  | "superShapeM"
+  | "superShapeN1"
+  | "superShapeN2"
+  | "superShapeN3"
+  | "superShapeHoles";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -219,7 +228,8 @@ type FlameParametricVariationType =
   | "rectangles"
   | "rings2"
   | "radial_blur"
-  | "perspective";
+  | "perspective"
+  | "super_shape";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -254,6 +264,14 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["perspective_angle", "perspectiveAngle"],
     ["perspective_dist", "perspectiveDist"],
   ],
+  super_shape: [
+    ["super_shape_rnd", "superShapeRnd"],
+    ["super_shape_m", "superShapeM"],
+    ["super_shape_n1", "superShapeN1"],
+    ["super_shape_n2", "superShapeN2"],
+    ["super_shape_n3", "superShapeN3"],
+    ["super_shape_holes", "superShapeHoles"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -280,8 +298,8 @@ function attachVariationParams(el: Element, v: Variation): void {
  * weighting), or the parameterized flam3 variations' per-variation
  * parameters — the julian/juliascope/curl fields plus `bipolar_shift`,
  * `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
- * `rings2_val`, `radial_blur_angle` and `perspective_angle`/
- * `perspective_dist` — which the variation branch reads
+ * `rings2_val`, `radial_blur_angle`, `perspective_angle`/
+ * `perspective_dist` and the six `super_shape_*` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -322,6 +340,12 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "radial_blur_angle",
   "perspective_angle",
   "perspective_dist",
+  "super_shape_rnd",
+  "super_shape_m",
+  "super_shape_n1",
+  "super_shape_n2",
+  "super_shape_n3",
+  "super_shape_holes",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1412,6 +1436,19 @@ function variationAttrs(t: Transform): string {
         out += ` perspective_angle="${fmt(p.angle)}"`;
       if (p.dist !== CLASSIC_PERSPECTIVE_DIST)
         out += ` perspective_dist="${fmt(p.dist)}"`;
+      continue;
+    }
+    // flam3 batch 3: the resolved (rnd-clamped) raw values, never the
+    // pm_4/pneg1_n1 precalcs; each default is flam3's own initializer.
+    if (type === "super_shape") {
+      const p = resolveSuperShapeParams(entry);
+      const d = CLASSIC_SUPER_SHAPE_PARAMS;
+      if (p.rnd !== d.rnd) out += ` super_shape_rnd="${fmt(p.rnd)}"`;
+      if (p.m !== d.m) out += ` super_shape_m="${fmt(p.m)}"`;
+      if (p.n1 !== d.n1) out += ` super_shape_n1="${fmt(p.n1)}"`;
+      if (p.n2 !== d.n2) out += ` super_shape_n2="${fmt(p.n2)}"`;
+      if (p.n3 !== d.n3) out += ` super_shape_n3="${fmt(p.n3)}"`;
+      if (p.holes !== d.holes) out += ` super_shape_holes="${fmt(p.holes)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;

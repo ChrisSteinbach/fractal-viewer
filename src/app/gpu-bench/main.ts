@@ -1230,6 +1230,73 @@ function flam3Batch24(): Transform[] {
   ];
 }
 
+/** flam3 batch 3: noise, super_shape, fan, power, bent and cross, two per
+ * map beside a linear contraction (batch 1's shape). super_shape authors
+ * all six parameters (a six-float pool tuple, the largest yet, with rnd
+ * > 0 so its in-lane draw shapes the radius); fan reads the slot's own
+ * translation, so map 1 sits off the origin on both axes; power's map
+ * straddles x = 0 so both of its sina branches land; noise's two draws
+ * make this a DENSITY leg, never points. */
+function flam3Batch3(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.55 },
+        { type: "noise", weight: 0.2 },
+        {
+          type: "super_shape",
+          weight: 0.18,
+          superShapeRnd: 0.3,
+          superShapeM: 5,
+          superShapeN1: 2,
+          superShapeN2: 0.3,
+          superShapeN3: 0.7,
+          superShapeHoles: 0.1,
+        },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "fan", weight: 0.22 },
+        { type: "bent", weight: 0.15 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.58 },
+        { type: "power", weight: 0.16 },
+        { type: "cross", weight: 0.04 },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch3} one dimension up, with batch 1's w blocks. */
+function flam3Batch34(): Transform[] {
+  const [t0, t1, t2] = flam3Batch3();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** The sparse-lane wire's round-trip fixture: every parameterized lane
  * reads its own tuple from the slot's parameter pool. Map 0 REPEATS julian
  * with two different (power, dist) tuples around a parameterless lane —
@@ -1822,6 +1889,20 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-3",
+    transforms: flam3Batch3(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 37..42: super_shape's six-float precalc'd pool
+    // tuple and its one draw, noise's two draws, fan's live rowX.w/rowY.w
+    // read, both power branches, bent's two halves, cross.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2322,6 +2403,23 @@ const SCENARIOS: ScenarioDef[] = [
     densityTvThreshold: 0.02,
     // The 3D leg's six cases over w-mixing orbits, off Slot4's pool and
     // the 4D lane loop's weight argument.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-3-4d",
+    system: flam3Batch34,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's six cases over w-mixing orbits, including fan's live
+    // trans.x/trans.y read off Slot4.
   },
   {
     kind: "4d",

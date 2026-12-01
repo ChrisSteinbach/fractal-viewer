@@ -129,6 +129,7 @@ import {
   resolveRadialBlurParams,
   resolveRectanglesParams,
   resolveRings2Val,
+  resolveSuperShapeParams,
   rings2Dx,
 } from "./variations";
 import { buildPaletteLUT } from "./palette";
@@ -235,6 +236,16 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   radial_blur: 34,
   perspective: 35,
   exponential: 36,
+  // flam3 batch 3. super_shape carries (pm_4, n2, n3, rnd, holes,
+  // pneg1_n1) in the pool — six floats, the largest tuple so far; fan reads
+  // the slot's own translation (rowX.w/rowY.w; Slot4's trans.xy) like
+  // waves; noise draws twice and super_shape once in-lane.
+  noise: 37,
+  super_shape: 38,
+  fan: 39,
+  power: 40,
+  bent: 41,
+  cross: 42,
 };
 
 /**
@@ -985,6 +996,25 @@ fn slotParam(slotIdx: u32, i: u32) -> f32 {
   return slots[slotIdx].paramPool[i >> 2u][i & 3u];
 }
 
+// C's pow for x >= 0 (the |cos|/|sin| and radius bases of super_shape and
+// power). WGSL leaves pow(0, y <= 0) undefined and computes pow as
+// exp2(y·log2 x), so pow(1, ±inf) would be NaN; C's answers are spelled out.
+// C's pow(0, y < 0) is +inf, which WGSL cannot write (an inf constant is a
+// compile error and a runtime non-finite is indeterminate), so it is the
+// largest finite f32 — every consumer escapes or divides it away the same.
+fn flam3Pow(x: f32, y: f32) -> f32 {
+  if (x == 1.0 || y == 0.0) {
+    return 1.0;
+  }
+  if (x > 0.0) {
+    return pow(x, y);
+  }
+  if (y > 0.0) {
+    return 0.0;
+  }
+  return 0x1.fffffep+127f;
+}
+
 // The variation registry (variations.ts's VARIATIONS), case-indexed by
 // KERNEL_VARIATION_INDEX. Same 3-D generalization: radial warps use the
 // full 3-D radius, angular warps act in the xy-plane and carry z through.
@@ -1288,6 +1318,66 @@ fn applyVariation(
       let ex = exp(p.x - 1.0);
       let ey = PI * p.y;
       return vec3f(ex * cos(ey), ex * sin(ey), p.z);
+    }
+    case 37u: { // noise — flam3 var31: TWO draws, angle then radius.
+      let ang = rand01(rng) * 2.0 * PI;
+      let r = rand01(rng);
+      return vec3f(p.x * r * cos(ang), p.y * r * sin(ang), p.z);
+    }
+    case 38u: { // super_shape — flam3 var50; pool (pm_4, n2, n3, rnd, holes,
+      // pneg1_n1), flam3's precalc run once on the CPU. ONE draw, taken even
+      // at rnd 0 and at the origin; the / r pole takes planar zero.
+      let pm4 = slotParam(slotIdx, po);
+      let n2 = slotParam(slotIdx, po + 1u);
+      let n3 = slotParam(slotIdx, po + 2u);
+      let rnd = slotParam(slotIdx, po + 3u);
+      let holes = slotParam(slotIdx, po + 4u);
+      let pneg1N1 = slotParam(slotIdx, po + 5u);
+      let u = rand01(rng);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let theta = pm4 * atan2(p.y, p.x) + 0.25 * PI;
+      let t1 = flam3Pow(abs(cos(theta)), n2);
+      let t2 = flam3Pow(abs(sin(theta)), n3);
+      let k = (rnd * u + (1.0 - rnd) * r - holes) * flam3Pow(t1 + t2, pneg1N1) / r;
+      return vec3f(k * p.x, k * p.y, p.z);
+    }
+    case 39u: { // fan — flam3 var22 on the slot's own pre-affine translation:
+      // c20 = rowX.w, c21 = rowY.w. a = atan2(x, y), flam3's
+      // swapped precalc_atan; C's fmod (sign of the dividend) spelled out.
+      let c20 = slots[slotIdx].rowX.w;
+      let dy = slots[slotIdx].rowY.w;
+      let dx = PI * (c20 * c20 + FLAM3_EPS);
+      let dx2 = 0.5 * dx;
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      var a = atan2(p.x, p.y);
+      let q = a + dy;
+      let m = q - trunc(q / dx) * dx;
+      a += select(dx2, -dx2, m > dx2);
+      return vec3f(r * cos(a), r * sin(a), p.z);
+    }
+    case 40u: { // power — flam3 var19: r^sina·(cosa, sina), sina = x/r,
+      // cosa = y/r; planar zero at the origin.
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let sina = p.x / r;
+      let rr = flam3Pow(r, sina);
+      return vec3f(rr * (p.y / r), rr * sina, p.z);
+    }
+    case 41u: { // bent — flam3 var14: negative x doubles, negative y halves.
+      return vec3f(select(p.x, p.x * 2.0, p.x < 0.0), select(p.y, p.y / 2.0, p.y < 0.0), p.z);
+    }
+    case 42u: { // cross — flam3 var48; flam3's EPS keeps the diagonals finite.
+      let s = p.x * p.x - p.y * p.y;
+      let r = sqrt(1.0 / (s * s + FLAM3_EPS));
+      return vec3f(p.x * r, p.y * r, p.z);
     }
     default: {
       return p;
@@ -1915,7 +2005,9 @@ function writeSlotPost(
  * - bipolar: (shift); pdj: (a, b, c, d); rectangles: (x, y);
  * - rings2: (dx = val² + EPS); radial_blur: (spin, zoom); perspective:
  *   (dist, vsin, vfcos) — flam3's precalcs, run once by the resolvers;
- * - every other type: none (rings' and waves' coefficients are the slot's
+ * - super_shape: (pm_4, n2, n3, rnd, holes, pneg1_n1) — the resolver's
+ *   clamp and precalc, six floats;
+ * - every other type: none (rings', waves' and fan's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
 export function variationLaneParams(v: Variation): number[] {
@@ -1952,6 +2044,10 @@ export function variationLaneParams(v: Variation): number[] {
   if (v.type === "perspective") {
     const p = resolvePerspectiveParams(v);
     return [p.dist, p.vsin, p.vfcos];
+  }
+  if (v.type === "super_shape") {
+    const p = resolveSuperShapeParams(v);
+    return [p.pm4, p.n2, p.n3, p.rnd, p.holes, p.pneg1N1];
   }
   return [];
 }

@@ -840,6 +840,12 @@ describe("analyzeSurfaceSystem4 eligibility", () => {
       "radial_blur",
       "perspective",
       "exponential",
+      "noise",
+      "super_shape",
+      "fan",
+      "power",
+      "bent",
+      "cross",
     ] as const) {
       const analysis = analyzeSurfaceSystem4([
         map4({ variations: [{ type, weight: 1 }] }),

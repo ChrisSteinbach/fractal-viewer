@@ -142,6 +142,7 @@ import {
   CLASSIC_RADIAL_BLUR_ANGLE,
   CLASSIC_RECTANGLES_PARAMS,
   CLASSIC_RINGS2_VAL,
+  CLASSIC_SUPER_SHAPE_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -330,6 +331,12 @@ type VariationInfo = {
   radialBlurAngle?: number;
   perspectiveAngle?: number;
   perspectiveDist?: number;
+  superShapeRnd?: number;
+  superShapeM?: number;
+  superShapeN1?: number;
+  superShapeN2?: number;
+  superShapeN3?: number;
+  superShapeHoles?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -369,6 +376,12 @@ function variationInfo(
         radialBlurAngle: v.radialBlurAngle,
         perspectiveAngle: v.perspectiveAngle,
         perspectiveDist: v.perspectiveDist,
+        superShapeRnd: v.superShapeRnd,
+        superShapeM: v.superShapeM,
+        superShapeN1: v.superShapeN1,
+        superShapeN2: v.superShapeN2,
+        superShapeN3: v.superShapeN3,
+        superShapeHoles: v.superShapeHoles,
       });
       continue;
     }
@@ -398,6 +411,13 @@ function variationInfo(
       existing.perspectiveAngle = v.perspectiveAngle;
     if (v.perspectiveDist !== undefined)
       existing.perspectiveDist = v.perspectiveDist;
+    if (v.superShapeRnd !== undefined) existing.superShapeRnd = v.superShapeRnd;
+    if (v.superShapeM !== undefined) existing.superShapeM = v.superShapeM;
+    if (v.superShapeN1 !== undefined) existing.superShapeN1 = v.superShapeN1;
+    if (v.superShapeN2 !== undefined) existing.superShapeN2 = v.superShapeN2;
+    if (v.superShapeN3 !== undefined) existing.superShapeN3 = v.superShapeN3;
+    if (v.superShapeHoles !== undefined)
+      existing.superShapeHoles = v.superShapeHoles;
   }
   return info;
 }
@@ -563,6 +583,51 @@ function lerpVariations(
       t,
     );
     if (perspectiveDist !== undefined) result.perspectiveDist = perspectiveDist;
+    // flam3 batch 3: super_shape's six RAW values lerp (flam3's INTERP),
+    // absent reading flam3's defaults (n1 = n2 = n3 = 1); the resolver
+    // re-runs the clamp and precalc on the blend.
+    const superShapeRnd = lerpOptional(
+      av?.superShapeRnd,
+      bv?.superShapeRnd,
+      CLASSIC_SUPER_SHAPE_PARAMS.rnd,
+      t,
+    );
+    if (superShapeRnd !== undefined) result.superShapeRnd = superShapeRnd;
+    const superShapeM = lerpOptional(
+      av?.superShapeM,
+      bv?.superShapeM,
+      CLASSIC_SUPER_SHAPE_PARAMS.m,
+      t,
+    );
+    if (superShapeM !== undefined) result.superShapeM = superShapeM;
+    const superShapeN1 = lerpOptional(
+      av?.superShapeN1,
+      bv?.superShapeN1,
+      CLASSIC_SUPER_SHAPE_PARAMS.n1,
+      t,
+    );
+    if (superShapeN1 !== undefined) result.superShapeN1 = superShapeN1;
+    const superShapeN2 = lerpOptional(
+      av?.superShapeN2,
+      bv?.superShapeN2,
+      CLASSIC_SUPER_SHAPE_PARAMS.n2,
+      t,
+    );
+    if (superShapeN2 !== undefined) result.superShapeN2 = superShapeN2;
+    const superShapeN3 = lerpOptional(
+      av?.superShapeN3,
+      bv?.superShapeN3,
+      CLASSIC_SUPER_SHAPE_PARAMS.n3,
+      t,
+    );
+    if (superShapeN3 !== undefined) result.superShapeN3 = superShapeN3;
+    const superShapeHoles = lerpOptional(
+      av?.superShapeHoles,
+      bv?.superShapeHoles,
+      CLASSIC_SUPER_SHAPE_PARAMS.holes,
+      t,
+    );
+    if (superShapeHoles !== undefined) result.superShapeHoles = superShapeHoles;
     return result;
   });
 }

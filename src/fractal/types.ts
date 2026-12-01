@@ -124,6 +124,17 @@ export const VARIATION_TYPES = [
   "radial_blur",
   "perspective",
   "exponential",
+  // flam3 batch 3 — unlock positions 13..18 of the same measured order.
+  // Append-only project ids 37..42; all six act in the xy-plane and carry
+  // z/w. `noise` draws two uniforms and `super_shape` one (always, even at
+  // rnd 0, as flam3 does); `fan` reads the live composed pre-affine
+  // translation (c20, c21) like `rings`/`waves`.
+  "noise",
+  "super_shape",
+  "fan",
+  "power",
+  "bent",
+  "cross",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -200,6 +211,13 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * for all four. `resolveRings2Val`, `resolveRadialBlurParams` and
  * `resolvePerspectiveParams` are the one definitions — the latter two also
  * own flam3's precalcs (spin/zoom, vsin/vfcos).
+ *
+ * FLAM3 BATCH 3 adds one family of six: `superShapeRnd`, `superShapeM`,
+ * `superShapeN1`/`N2`/`N3` and `superShapeHoles` (`super_shape`). ABSENT
+ * MEANS flam3's own default (rnd 0, m 0, n1 = n2 = n3 = 1, holes 0).
+ * `resolveSuperShapeParams` is the one definition and owns flam3's
+ * precalc (`pm_4 = m/4`, `pneg1_n1 = -1/n1`) and its parser's clamp of
+ * rnd to [0, 1]. `fan` has no field — it reads the live pre-affine.
  */
 export interface Variation {
   type: VariationType;
@@ -302,6 +320,27 @@ export interface Variation {
    * which collapses the warp to the origin). `perspective` only.
    */
   perspectiveDist?: number;
+  /**
+   * flam3's `super_shape_rnd`: the blend between a uniform draw and the
+   * radius. Absent or non-finite ⇒ 0; clamped to [0, 1] on resolve, as
+   * flam3's parser clamps it. `super_shape` only.
+   */
+  superShapeRnd?: number;
+  /** flam3's `super_shape_m` (symmetry order). Absent or non-finite ⇒ 0.
+   * `super_shape` only. */
+  superShapeM?: number;
+  /** flam3's `super_shape_n1` (overall exponent, applied as -1/n1). Absent
+   * or non-finite ⇒ 1. `super_shape` only. */
+  superShapeN1?: number;
+  /** flam3's `super_shape_n2` (the |cos| exponent). Absent or non-finite ⇒
+   * 1. `super_shape` only. */
+  superShapeN2?: number;
+  /** flam3's `super_shape_n3` (the |sin| exponent). Absent or non-finite ⇒
+   * 1. `super_shape` only. */
+  superShapeN3?: number;
+  /** flam3's `super_shape_holes`, subtracted from the radius. Absent or
+   * non-finite ⇒ 0. `super_shape` only. */
+  superShapeHoles?: number;
 }
 
 /**

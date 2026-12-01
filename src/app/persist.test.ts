@@ -1091,6 +1091,16 @@ describe("decodeScene transform variation fold radii", () => {
               perspectiveAngle: 0.3,
               perspectiveDist: 2.2,
             },
+            {
+              type: "super_shape",
+              weight: 0.6,
+              superShapeRnd: 0.3,
+              superShapeM: 5,
+              superShapeN1: 2,
+              superShapeN2: 0.3,
+              superShapeN3: 0.7,
+              superShapeHoles: 1,
+            },
           ],
         },
       ],
@@ -1122,6 +1132,16 @@ describe("decodeScene transform variation fold radii", () => {
         weight: 0.2,
         perspectiveAngle: 0.3,
         perspectiveDist: 2.2,
+      },
+      {
+        type: "super_shape",
+        weight: 0.6,
+        superShapeRnd: 0.3,
+        superShapeM: 5,
+        superShapeN1: 2,
+        superShapeN2: 0.3,
+        superShapeN3: 0.7,
+        superShapeHoles: 1,
       },
     ]);
   });

@@ -19,6 +19,7 @@ import {
   resolveRings2Val,
   resolveRadialBlurParams,
   resolvePerspectiveParams,
+  resolveSuperShapeParams,
   flam3IntCast,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
@@ -965,7 +966,7 @@ describe("flam3 batch 2", () => {
   }
 
   it("keeps batch 2 append-only at project ids 31..36", () => {
-    expect(VARIATION_TYPES.slice(31)).toEqual([
+    expect(VARIATION_TYPES.slice(31, 37)).toEqual([
       "hyperbolic",
       "rings2",
       "eyefish",
@@ -1129,6 +1130,212 @@ describe("flam3 batch 2", () => {
       "radial_blur",
       "perspective",
       "exponential",
+    ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 3", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  it("keeps batch 3 append-only at project ids 37..42", () => {
+    expect(VARIATION_TYPES.slice(37)).toEqual([
+      "noise",
+      "super_shape",
+      "fan",
+      "power",
+      "bent",
+      "cross",
+    ]);
+  });
+
+  it("matches flam3 var31 noise: angle drawn first, radius second, two draws", () => {
+    const rng = scripted([0.3, 0.6]);
+    const [x, y, z] = warp("noise", 0.8, -0.5, 0.2, rng);
+    const a = 0.3 * 2 * Math.PI;
+    expect(rng.draws()).toBe(2);
+    expect(x).toBe(0.8 * 0.6 * Math.cos(a));
+    expect(y).toBe(-0.5 * 0.6 * Math.sin(a));
+    expect(z).toBe(0.2);
+  });
+
+  it("matches flam3 var14 bent on the non-negative branch (pass-through)", () => {
+    expect(warp("bent", 0.7, 0.4, 0.1)).toEqual([0.7, 0.4, 0.1]);
+  });
+
+  it("matches flam3 var14 bent on the negative branches: x doubles, y halves", () => {
+    expect(warp("bent", -0.7, -0.4, 0.1)).toEqual([-1.4, -0.2, 0.1]);
+  });
+
+  it("matches flam3 var19 power for positive x (sina > 0)", () => {
+    const r = 0.5;
+    const sina = 0.3 / r;
+    const rr = Math.pow(r, sina);
+    expect(warp("power", 0.3, 0.4, 0.2)).toEqual([
+      rr * (0.4 / r),
+      rr * sina,
+      0.2,
+    ]);
+  });
+
+  it("matches flam3 var19 power for negative x (sina < 0, r^sina grows)", () => {
+    const r = 0.5;
+    const sina = -0.3 / r;
+    const rr = Math.pow(r, sina);
+    expect(rr).toBeGreaterThan(1);
+    expect(warp("power", -0.3, 0.4, 0.2)).toEqual([
+      rr * (0.4 / r),
+      rr * sina,
+      0.2,
+    ]);
+  });
+
+  it("extends power to planar zero at the origin, where flam3 is NaN", () => {
+    expect(warp("power", 0, 0, -0.3)).toEqual([0, 0, -0.3]);
+  });
+
+  it("matches flam3 var48 cross, finite on the diagonal by flam3's EPS", () => {
+    const s = 0.3 * 0.3 - 0.4 * 0.4;
+    const r = Math.sqrt(1 / (s * s + 1e-10));
+    expect(warp("cross", 0.3, 0.4, 0.5)).toEqual([0.3 * r, 0.4 * r, 0.5]);
+    expect(warp("cross", 0.5, 0.5, 0)).toEqual([0.5 * 1e5, 0.5 * 1e5, 0]);
+  });
+
+  it("binds fan to the live pre-affine translation, flam3's swapped atan2(x, y)", () => {
+    const c20 = 0.5;
+    const c21 = 0.3;
+    const blend = composeVariations([{ type: "fan", weight: 1 }], {
+      ...NO_PRE_AFFINE_COUPLING,
+      c20,
+      c21,
+    })!;
+    const dx = Math.PI * (c20 * c20 + 1e-10);
+    // atan2(x, y) = 0.2 ⇒ fmod(0.5, dx) > dx/2 ⇒ the angle steps back.
+    const x = Math.sin(0.2);
+    const y = Math.cos(0.2);
+    const a = Math.atan2(x, y) - dx / 2;
+    const [ox, oy, oz] = blend(x, y, 0.4, Math.random);
+    expect(ox).toBe(Math.hypot(x, y) * Math.cos(a));
+    expect(oy).toBe(Math.hypot(x, y) * Math.sin(a));
+    expect(oz).toBe(0.4);
+  });
+
+  it("keeps C's fmod sign in fan: a negative dividend never wraps positive", () => {
+    const c20 = 0.5;
+    const c21 = 0.3;
+    const blend = composeVariations([{ type: "fan", weight: 1 }], {
+      ...NO_PRE_AFFINE_COUPLING,
+      c20,
+      c21,
+    })!;
+    const dx = Math.PI * (c20 * c20 + 1e-10);
+    // a + dy ≈ -1.07: C's fmod is ≈ -0.29 (≤ dx/2, step forward); a
+    // floored modulo would read ≈ 0.50 (> dx/2) and step back.
+    const a = Math.atan2(-1, 0.2) + dx / 2;
+    const [ox, oy] = blend(-1, 0.2, 0, Math.random);
+    expect(ox).toBe(Math.hypot(-1, 0.2) * Math.cos(a));
+    expect(oy).toBe(Math.hypot(-1, 0.2) * Math.sin(a));
+  });
+
+  it("reads fan's coupling off a composed affine's translation", () => {
+    const affine = { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0.5, 0.3, 0.9] };
+    const viaAffine = composeVariations(
+      [{ type: "fan", weight: 1 }],
+      preAffineCoupling(affine),
+    )!;
+    const viaCoupling = composeVariations([{ type: "fan", weight: 1 }], {
+      ...NO_PRE_AFFINE_COUPLING,
+      c20: 0.5,
+      c21: 0.3,
+    })!;
+    expect(viaAffine(-1, 0.2, 0, Math.random)).toEqual(
+      viaCoupling(-1, 0.2, 0, Math.random),
+    );
+  });
+
+  it("defaults super_shape to flam3's initializer and runs its precalc", () => {
+    expect(resolveSuperShapeParams({ type: "super_shape", weight: 1 })).toEqual(
+      { rnd: 0, m: 0, n1: 1, n2: 1, n3: 1, holes: 0, pm4: 0, pneg1N1: -1 },
+    );
+    const p = resolveSuperShapeParams({
+      type: "super_shape",
+      weight: 1,
+      superShapeM: 5,
+      superShapeN1: 2,
+      superShapeN2: NaN,
+    });
+    expect(p.pm4).toBe(1.25);
+    expect(p.pneg1N1).toBe(-0.5);
+    expect(p.n2).toBe(1);
+  });
+
+  it("clamps super_shape's rnd to [0, 1] as flam3's parser does", () => {
+    const at = (superShapeRnd: number) =>
+      resolveSuperShapeParams({ type: "super_shape", weight: 1, superShapeRnd })
+        .rnd;
+    expect(at(-0.4)).toBe(0);
+    expect(at(1.7)).toBe(1);
+    expect(at(0.25)).toBe(0.25);
+  });
+
+  it("matches flam3 var50 super_shape at authored parameters, one draw", () => {
+    const v: Variation = {
+      type: "super_shape",
+      weight: 1,
+      superShapeRnd: 0.3,
+      superShapeM: 5,
+      superShapeN1: 2,
+      superShapeN2: 0.3,
+      superShapeN3: 0.7,
+      superShapeHoles: 0.1,
+    };
+    const rng = scripted([0.65]);
+    const [ox, oy, oz] = composeVariations([v])!(0.3, -0.4, 0.2, rng);
+    expect(rng.draws()).toBe(1);
+    const r = 0.5;
+    const theta = 1.25 * Math.atan2(-0.4, 0.3) + Math.PI / 4;
+    const t1 = Math.pow(Math.abs(Math.cos(theta)), 0.3);
+    const t2 = Math.pow(Math.abs(Math.sin(theta)), 0.7);
+    const k = ((0.3 * 0.65 + 0.7 * r - 0.1) * Math.pow(t1 + t2, -0.5)) / r;
+    expect(ox).toBe(k * 0.3);
+    expect(oy).toBe(k * -0.4);
+    expect(oz).toBe(0.2);
+  });
+
+  it("draws once for super_shape even at rnd 0 and at the origin, which is planar zero", () => {
+    const rng = scripted([0.5]);
+    expect(warp("super_shape", 0, 0, 0.7, rng)).toEqual([0, 0, 0.7]);
+    warp("super_shape", 0.3, 0.4, 0, rng);
+    expect(rng.draws()).toBe(2);
+  });
+
+  it("scales by (2·cos² π/4)^-1 at super_shape's defaults", () => {
+    const [x, y] = warp("super_shape", 0.3, 0.4, 0);
+    const k = 1 / (2 * Math.cos(Math.PI / 4));
+    expect(x).toBeCloseTo(0.3 * k, 14);
+    expect(y).toBeCloseTo(0.4 * k, 14);
+  });
+
+  it("names every batch-3 type as an exact flam3 warp", () => {
+    const types = [
+      "noise",
+      "super_shape",
+      "fan",
+      "power",
+      "bent",
+      "cross",
     ] as const;
     expect(
       activeExactFlam3VariationTypes(

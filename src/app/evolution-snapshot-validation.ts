@@ -131,6 +131,12 @@ const VARIATION_FIELDS = {
   radialBlurAngle: true,
   perspectiveAngle: true,
   perspectiveDist: true,
+  superShapeRnd: true,
+  superShapeM: true,
+  superShapeN1: true,
+  superShapeN2: true,
+  superShapeN3: true,
+  superShapeHoles: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -607,6 +613,12 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "radialBlurAngle", path);
   finiteOptional(entry, "perspectiveAngle", path);
   finiteOptional(entry, "perspectiveDist", path);
+  finiteOptional(entry, "superShapeRnd", path);
+  finiteOptional(entry, "superShapeM", path);
+  finiteOptional(entry, "superShapeN1", path);
+  finiteOptional(entry, "superShapeN2", path);
+  finiteOptional(entry, "superShapeN3", path);
+  finiteOptional(entry, "superShapeHoles", path);
   return type;
 }
 

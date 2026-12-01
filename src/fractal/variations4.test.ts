@@ -1,4 +1,8 @@
-import { NO_PRE_AFFINE_COUPLING, composeVariations } from "./variations";
+import {
+  NO_PRE_AFFINE_COUPLING,
+  composeVariations,
+  preAffineCoupling,
+} from "./variations";
 import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import { mulberry32 } from "./rng";
 import { VARIATION_TYPES } from "./types";
@@ -397,5 +401,67 @@ describe("4D flam3 batch 2 parity", () => {
         expect(b[3]).toBe(variation.weight * w);
       }
     }
+  });
+});
+
+describe("4D flam3 batch 3 parity", () => {
+  it("lifts every batch-3 warp exactly through xy with z and w carried", () => {
+    const cases: Variation[] = [
+      { type: "noise", weight: 0.7 },
+      { type: "super_shape", weight: 1.1 },
+      {
+        type: "super_shape",
+        weight: -0.4,
+        superShapeRnd: 0.3,
+        superShapeM: 5,
+        superShapeN1: 2,
+        superShapeN2: 0.3,
+        superShapeN3: 0.7,
+        superShapeHoles: 0.1,
+      },
+      { type: "fan", weight: 0.6 },
+      { type: "power", weight: 0.9 },
+      { type: "bent", weight: -1.2 },
+      { type: "cross", weight: 0.3 },
+    ];
+    for (const variation of cases) {
+      const blend3 = composeVariations([variation])!;
+      const blend4 = composeVariations4([variation])!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(variation.weight * w);
+      }
+    }
+  });
+
+  it("binds fan to the 4D pre-affine translation exactly as the 3D twin binds its own", () => {
+    const fan: Variation[] = [{ type: "fan", weight: 0.8 }];
+    const coupling3 = preAffineCoupling({
+      m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      t: [0.5, 0.3, 0.1],
+    });
+    const coupling4 = preAffineCoupling4({
+      m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      t: [0.5, 0.3, 0.1, -0.2],
+    });
+    expect(coupling4).toEqual(coupling3);
+    const a = composeVariations(fan, coupling3)!(-1, 0.2, 0.4, Math.random);
+    const b = composeVariations4(fan, coupling4)!(
+      -1,
+      0.2,
+      0.4,
+      0.9,
+      Math.random,
+    );
+    expect([b[0], b[1], b[2]]).toEqual([a[0], a[1], a[2]]);
+    expect(b[3]).toBe(0.8 * 0.9);
   });
 });

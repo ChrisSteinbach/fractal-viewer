@@ -939,6 +939,15 @@ of the table is unchanged (pie 27, bent2 24, popcorn 24, fan2 23,
 wedge_sph/tangent/blob 22) — names the census ranks after batch 2 — so this
 corpus again moves by one genome while the census moves 17.6 points.
 
+FLAM3 BATCH 3 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
+skipped for want of the provisioned flam3): 13/200 clean (6.5%), up from
+11/200, which fills the 12-pair cohort without a top-up; importer/scan
+cross-check 0/1168 mismatches; no batch-3 name or parameter remains in any
+ignored-attribute list. This is the largest move on this corpus so far
+(+2), and super_shape (21 genomes), power (17), bent (14) and fan (10) now
+show in the implemented-presence line. The top of the ignored table is
+still pie 27, bent2 24, popcorn 24, fan2 23, wedge_sph/tangent/blob 22.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -1002,6 +1011,15 @@ FLAM3 BATCH 2 (2026-12-01, same corpus): 32/99 implemented, 17,407 genomes
 unchanged (lanes max 7, pool p99.99 14 / max 20; the p99.99 morph pair 10
 lanes / 28 floats still fits; no xform over the slot). Next on the curve:
 noise 53.0, super_shape 55.7, fan 58.5, power 62.4, bent 67.2, cross 69.8.
+
+FLAM3 BATCH 3 (2026-12-01, same corpus): 38/99 implemented, 24,117 genomes
+(69.8%) clean — exactly the greedy curve's eighteenth step. Slot demand
+unchanged (lanes max 7; pool p50 0, p99 6, p99.9 12, p99.99 14, max 20; the
+p99.99 morph pair 10 lanes / 28 floats still fits). super_shape's six-float
+tuple was already counted, because the census charges declared parameters
+whether or not a genome writes them, so the 32-float pool needed no
+resize. Next on the curve: flower 71.5, blob 73.2, pre_blur 74.9, ngon 76.4,
+fan2 78.3, pie 79.9 (batch 4's six).
 
 ### flame-estimate-progress
 

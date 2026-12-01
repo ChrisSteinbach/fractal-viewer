@@ -98,6 +98,12 @@ describe("analyzeQJuliaSystem", () => {
       "radial_blur",
       "perspective",
       "exponential",
+      "noise",
+      "super_shape",
+      "fan",
+      "power",
+      "bent",
+      "cross",
     ] as const) {
       const map: Transform = {
         id: 1,
