@@ -821,6 +821,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "flame-balloon",
       "flame-brightness",
       "flame-density-estimate",
+      "flame-depth-lift",
       "flame-differential",
       "flame-estimate-progress",
       "flame-tiling-4d",

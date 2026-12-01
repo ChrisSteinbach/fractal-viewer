@@ -690,9 +690,52 @@ restates).
   is approximated in either direction, unlike the fold radii or the schedule
   block.
 
+## Depth lift (popping a genome into 3D and 4D)
+
+An imported genome is z- and w-flat by construction (every z field 0, the
+orbit on `z = 0`). The depth lift (`depth-lift.ts`, the scene's optional
+`depthLift: {z?, w?}`, panel section **Depth lift**) gives it depth WITHOUT
+changing the image flam3 draws:
+
+- **Relief (z)** adds `z · (c − ½)` to every PLOTTED point, `c` the flam3
+  color coordinate. flam3's color update `c ← c·(1 − speed) + color·speed` is
+  itself a one-axis affine IFS, so `c` is a passenger coordinate the orbit
+  already carries: the palette's structure becomes physical layers. Seen
+  straight on (the imported camera), nothing moves.
+- **4D sheets (w)** adds `w · (spread − ½)` for the BASE map that produced
+  the point (`derivedColorIndex`'s even spread), splitting the attractor
+  into its first-level pieces `A = ∪ fᵢ(A)`, one parallel sheet per map. A
+  nonzero w makes the scene 4D.
+
+WHY NOT A Z ROW ON THE MAPS: it would ride the variation sum. The 3D-radius
+warps (`spherical` — the archive's second most common variation, ~12k of the
+13,782 local genomes' xforms — `bubble`, `swirl`) would couple z into xy,
+and carried-z warps scale z by the xform's weight sum (per-xform Σ|w|:
+median 1.0, p90 2.68), so z diverges. Plot time is the only place an offset
+cannot feed back.
+
+THE W PIN. A flat genome reaches the 4D engines only through its lift, and
+`toTransform4` gives each flat map a w scale of mean(|sx|, |sy|, |sz|) —
+above 1 for typical genomes. Unpinned, the orbit's w grew to the escape wall
+and the sheets smeared into streaks (the first `flame-depth-lift` sheet's
+x–w column, rows 07690 and 21160). So when nothing couples w to xyz, both
+4D preparers zero the maps' w rows and the orbit steps at w = 0; the plotted
+w is the sheet alone and xyz match the 3D renderers.
+
+EXACTNESS RECORD (`scripts/flame-depth-lift.harness.ts`, 2026-12-01): over
+seven generation-247 genomes through the production `accumulateFlame`, the
+z-lifted head-on histogram equals the unlifted one hit for hit (asserted).
+LOOK (owner gate, open): relief separates palette bands into readable
+layers on every genome sampled; the sheets read as distinct copies after
+the pin. Many-map genomes give many overlapping sheets in a single fixed
+x–w view; the 4D rotor is the intended way to look at them.
+
+Export: flam3 cannot store depth. The `.flame` writer drops the block with
+a warning; the file holds exactly the flat image the lift was built on.
+
 ## Known losses (by design)
 
-- z / w structure (projection — warned).
+- z / w structure (projection — warned), including the depth lift.
 - Animation/motion attributes, per-xform opacity.
 - A final xform's color blending (export — our lens doesn't recolor, so the
   export pins its `color_speed` to 0 rather than reproducing an imported

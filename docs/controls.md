@@ -113,7 +113,7 @@ Transform** sliders that appear in the panel while a transform is selected.
 ## Panel controls
 
 The panel's active editing categories — including **Transforms**, **Xaos**,
-**Hybrid schedule**, **Cloud**, **Scene color**, **Balloon**, **Atmosphere**, **Symmetry**, **Space tiling**, and the
+**Hybrid schedule**, **Depth lift**, **Cloud**, **Scene color**, **Balloon**, **Atmosphere**, **Symmetry**, **Space tiling**, and the
 contextual renderer inspector — come before the shared contextual **Quality**
 section, then **Performance** and **View**, then the always-available
 workflow sections **Systems**, **Collection**, **Timeline**, **Capture**, and **Share**.
@@ -1959,6 +1959,17 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   document replacement: those five install their tiling arm, while every
   preset without a tiling entry clears any previous tiling block.
 
+- **Depth lift** — pops a flat (for example imported `.flame`) system into 3D
+  and 4D without changing its straight-on image. **Relief (z)** moves every
+  plotted point along z by its flam3 color coordinate, so the palette's
+  bands become layers; **4D sheets (w)** moves each point along w by the map
+  that produced it, splitting the fractal into one copy per map and making
+  the scene 4D. Both sliders run −3 to 3 world units with exact-value
+  fields; both at 0 removes the block. Points updates immediately; Flame and
+  Solid restart after editing stops, and a change that crosses between 3D
+  and 4D regenerates. Surface traces the estimator rather than plotted
+  points, so the section is disabled there with its reason. The lift rides
+  scene files and shared links; a `.flame` export drops it with a warning.
 - **Hybrid schedule** — builds a finite arrangement of one attractor from a
   second transform list: choose a preset or saved scene under **System B**,
   or press **Use current system as B**, then set **Depth** from 1 to 5. Each

@@ -852,6 +852,17 @@ Companion to `qjulia-beauty` below.
 The quaternion Julia oracle's proof, and the twenty panels that demoted its
 own WGSL/GLSL cores and its 4D lift to won't-do.
 
+### flame-depth-lift
+
+The depth lift on real Electric Sheep genomes (a local archive, `GENOMES=`),
+through the production CPU flame accumulators: head-on unlifted, head-on
+z-lifted, two oblique z-lifted views, and a 4D x–w view with both amounts.
+It ASSERTS that the z-lifted head-on histogram equals the unlifted one hit
+for hit (the lift's defining property). Record (2026-12-01, seven
+generation-247 genomes): exact on all seven; the first run's x–w column
+smeared into streaks on two genomes, which found the unpinned-w bug the
+4D preparers' w pin now fixes. The look verdict is the owner's.
+
 ### flame-balloon
 
 The flame balloon echo's histogram-weight decision, measured instead of

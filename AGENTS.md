@@ -287,9 +287,10 @@ Each is stated in full, with its evidence, in the module entry named.
 Read the named file's entry before changing a module.
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
-  `chaos-game-4d`, `color`, `inversion`, `morph`, `mutate-system`, `palette`,
-  `presets` (and its side tables), `project4`, `random-system`, `rng`,
-  `shapes`, `types`, `variations`, `variations4`, `vec`.
+  `chaos-game-4d`, `color`, `depth-lift`, `inversion`, `morph`,
+  `mutate-system`, `palette`, `presets` (and its side tables), `project4`,
+  `random-system`, `rng`, `shapes`, `types`, `variations`, `variations4`,
+  `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
