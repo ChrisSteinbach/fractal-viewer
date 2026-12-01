@@ -277,6 +277,62 @@ describe("decodeFlameFile", () => {
     ).toBe(false);
   });
 
+  it("imports flam3 batch 1 by name with rectangles' parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" rectangles_y="0" fisheye="0.2" waves="0.3" gaussian_blur="0.1" rectangles="0.4" rectangles_x="0.25" blur="0.15" cylinder="0.5" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "fisheye", weight: 0.2 },
+      { type: "waves", weight: 0.3 },
+      { type: "gaussian_blur", weight: 0.1 },
+      { type: "rectangles", weight: 0.4, rectanglesX: 0.25, rectanglesY: 0 },
+      { type: "blur", weight: 0.15 },
+      { type: "cylinder", weight: 0.5 },
+    ]);
+  });
+
+  it("leaves rectangles' size absent when the file omits it — flam3's unit default", () => {
+    const file = decodeFlameFile(
+      `<flame><xform weight="1" rectangles="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    )!;
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "rectangles", weight: 1 },
+    ]);
+  });
+
+  it("exports a non-unit rectangles size and re-imports it; a unit size writes nothing", () => {
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations: [
+            {
+              type: "rectangles",
+              weight: 0.75,
+              rectanglesX: 0.4,
+              rectanglesY: 1,
+            },
+          ],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "rectangles");
+    expect(exported.xml).toContain('rectangles_x="0.4"');
+    expect(exported.xml).not.toContain("rectangles_y");
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "rectangles", weight: 0.75, rectanglesX: 0.4 },
+    ]);
+  });
+
   it("leaves a parametric variation's params absent when the file writes only the weight", () => {
     const xml = `<flame><xform weight="1" julian="1" coefs="0.5 0 0 0.5 0 0"/></flame>`;
     const file = decodeFlameFile(xml);

@@ -27,19 +27,27 @@ Four facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for twenty of them.** Twenty of our
-   `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe, polar,
-   handkerchief, heart, disc, spiral, bubble, julia, and the parametric julian,
-   juliascope, curl, plus bipolar, diamond, ex, pdj and rings — are flam3's
+2. **The variations match by name — for twenty-six of them.** Twenty-six of
+   our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
+   polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
+   julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
+   batch 1's fisheye, waves, gaussian_blur, rectangles, blur and cylinder —
+   are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
-   ones). Five parameter-bearing ones carry flam3's own parameters through their own
+   ones). Six parameter-bearing ones carry flam3's own parameters through their own
    attribute names (`julian_power`, `julian_dist`, `juliascope_power`,
-   `juliascope_dist`, `curl_c1`, `curl_c2`, `bipolar_shift`, and
-   `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`) — see the import/export notes below.
-   Legacy `rings` is coupled to the xform's pre-affine x translation exactly
-   as flam3 is; it has no separate parameter attribute. `composeVariations` is
+   `juliascope_dist`, `curl_c1`, `curl_c2`, `bipolar_shift`,
+   `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, and `rectangles_x`/`rectangles_y`) — see
+   the import/export notes below. Legacy `rings` is coupled to the xform's
+   pre-affine x translation exactly as flam3 is, and `waves` to its y column
+   and both translations (flam3's `c[1][0]`, `c[1][1]`, `c[2][0]`,
+   `c[2][1]`); neither has a separate parameter attribute. `fisheye` is ported
+   as flam3 has it — output written `(y, x)`, swapped relative to its own
+   comment and to `eyefish` — and `gaussian_blur`/`blur` draw from the orbit's
+   own RNG (five and two draws), so their GPU bench rows compare density,
+   never points. `composeVariations` is
    flam3's own semantics: an unnormalized weighted sum that replaces the
    affine point. Imported maps pin `scale.z = 0` and every z field to 0, so
    the orbit lives in the `z = 0` plane and our 3D engine reproduces flam3's
@@ -79,7 +87,7 @@ Four facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Twenty of our twenty-five `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Twenty-six of our thirty-one `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -143,6 +151,8 @@ more valuable property to protect.
 | `bipolar_shift` beside `bipolar`                         | `bipolarShift` on the matched entry (exact; absent ⇒ 0)                                                                                   |
 | `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d` beside `pdj`             | `pdjA`/`pdjB`/`pdjC`/`pdjD` on the matched entry (exact; absent ⇒ 0)                                                                      |
 | `rings`                                                  | legacy rings warp; its radius bands read the imported `coefs` x translation live (finite extension at the origin)                         |
+| `rectangles_x`/`rectangles_y` beside `rectangles`        | `rectanglesX`/`rectanglesY` on the matched entry (exact; absent ⇒ 1, flam3's default; 0 passes the axis through)                          |
+| `waves`                                                  | waves warp; reads the imported `coefs` y column and translation live, as flam3 var15 does                                                 |
 | `post` on a purely affine map                            | composed into the affine (exact)                                                                                                          |
 | `post` on a nonlinear map                                | `Transform.post` — the map's own post-affine, lifted with the identity z row/column (exact; applied before the symmetry post-rotation)    |
 | unknown variations/parameters                            | **ignored + one aggregated warning** naming the attributes                                                                                |
@@ -159,7 +169,7 @@ more valuable property to protect.
 | `supersample`/`oversample`, `estimator_*`                | the matching `FlameParams` fields, clamped                                                                                                |
 | `size`/`center`/`scale`/`rotate`                         | camera ignored — the explorer auto-fits its own; `size`·`scale` feed only the brightness mapping's frame area                             |
 
-"Known variation attrs" matches any of our twenty-five `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our thirty-one `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that
@@ -174,9 +184,9 @@ value exactly as if the attribute had never been written — flam3's own
 absent-means-default convention, resolved through `variations.ts`'s shared
 family resolvers. A parameter attribute on an xform WITHOUT its
 variation is silently skipped (it is known, so it raises no warning; it has
-nothing to attach to). `rings` has no such attribute: editing or morphing the
-pre-affine x translation changes the ring spacing immediately, so no duplicate
-snapshot can go stale.
+nothing to attach to). `rings` and `waves` have no such attribute: editing or
+morphing the pre-affine changes the ring spacing or wave frequency
+immediately, so no duplicate snapshot can go stale.
 
 Everything else about the imported scene (point count, render style, color
 mode, …) takes the app's defaults. A file with several `<flame>` elements
@@ -246,7 +256,7 @@ The export writes the system's **XY shadow**:
   The parameter-bearing variations additionally write their RESOLVED
   parameters beside the weight (`julian_power="3" julian_dist="1"`,
   `curl_c1="0.5" curl_c2="0"`, `bipolar_shift="0.25"`,
-  `pdj_a="1" pdj_b="2" pdj_c="3" pdj_d="4"`) whenever they are anything but the classic
+  `pdj_a="1" pdj_b="2" pdj_c="3" pdj_d="4"`, `rectangles_x="0.5"`) whenever they are anything but the classic
   defaults — resolved, so an out-of-domain authored value exports in the
   form the render actually uses and re-imports to the same shape. Lossless:
   no export-loss warning is needed, unlike the fold radii below. A

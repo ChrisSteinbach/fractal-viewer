@@ -916,6 +916,20 @@ winner. The five families therefore ship as one measured batch; rerun the
 sheet to regenerate its gitignored manifest rather than committing corpus
 output.
 
+FLAM3 BATCH 1 RERUN (2026-12-01, same seed, fresh 200-genome sample, no
+top-up, leg B skipped for want of the provisioned flam3): 10/200 clean
+(5.0%), up from 9/200; no batch-1 name or parameter remains in any
+ignored-attribute list. Batch 1 was ordered on the census corpus, where it
+moves 12.5% to 32.8%; this corpus is dominated by names the census ranks
+later (pie 27 genomes, bent2 24, popcorn 24, fan2 23, wedge_sph/tangent/blob
+22), so one genome is the expected movement here — the second measurement
+the epic asked for, disagreeing in size and agreeing in sign. The rerun also
+found the sheet's restated copy of the importer's known-attribute set stale
+(`rectangles_x`/`rectangles_y` scanned as unimplemented in 9 genomes while
+the importer read them; the cross-check missed it because the importer's
+warning truncates at eight names). The sheet now imports
+`flame-file.ts`'s `KNOWN_XFORM_ATTRS`.
+
 ### flame-brightness
 
 The flam3 `brightness` → `exposure` calibration
@@ -967,6 +981,12 @@ internal field names are `oscope_*`). Second, `secant` (40 genomes),
 with no flam3 version stamp and are not flam3 3.1.1 vocabulary. flam3
 renders those genomes without them, so the sheet counts them separately and
 excludes them from demand and coverage.
+
+FLAM3 BATCH 1 (2026-12-01, same corpus): 26/99 implemented, 11,334 genomes
+(32.8%) clean — exactly the greedy curve's sixth step. Slot demand is
+unchanged (rectangles' two floats sit inside the measured p99.99 of 14 and
+max of 20). Next on the curve: hyperbolic 35.5, rings2 38.1, eyefish 40.9,
+radial_blur 44.4, perspective 47.7, exponential 50.4 (batch 2's six).
 
 ### flame-estimate-progress
 

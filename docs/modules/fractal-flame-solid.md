@@ -74,6 +74,19 @@ they say more.
   tuples, a seven-float pdj/curl/bipolar slice); on the RX 7900 XTX
   (`--display=:0`, quiet-certified) they read density TV 0.0104/0.0075
   against 0.02, every pre-existing parameterized row unchanged in verdict.
+  FLAM3 BATCH 1 (cases 25..30): fisheye, waves, gaussian_blur, rectangles,
+  blur, cylinder. Only rectangles takes pool floats (x, y). Waves reads
+  its coupling LIVE off the slot's own affine rows — 3D `rowX.y`/`rowY.y`/
+  `rowX.w`/`rowY.w`, 4D `rowX.y`/`rowY.y`/`trans.x`/`trans.y` — the
+  `rings` precedent, never a parameter; kaleidoscope copies carry the base
+  rows, so the coupling is the base map's in both renderers. The two blurs
+  draw inside the lane loop in the CPU's order (gaussian_blur five, blur
+  two), so the rows compare density. Bench rows `flam3-batch-1`/`-4d`
+  (RX 7900 XTX, `--display=:0`, quiet-certified, 2026-12-01): density TV
+  0.0091/0.0062 against 0.02; the stochastic floor matches
+  `variation-pool`'s 0.0103. A deliberately broken kernel (fisheye unswapped
+  and waves reading `rowX.x`) measured 0.39 and failed, so the row
+  discriminates.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the

@@ -1561,6 +1561,10 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (pdjC !== undefined) decoded.pdjC = pdjC;
     const pdjD = decodeVariationParam(v.pdjD);
     if (pdjD !== undefined) decoded.pdjD = pdjD;
+    const rectanglesX = decodeVariationParam(v.rectanglesX);
+    if (rectanglesX !== undefined) decoded.rectanglesX = rectanglesX;
+    const rectanglesY = decodeVariationParam(v.rectanglesY);
+    if (rectanglesY !== undefined) decoded.rectanglesY = rectanglesY;
     variations.push(decoded);
   }
   return variations;
@@ -2850,6 +2854,8 @@ interface EncodedVariation {
   pdjB?: number;
   pdjC?: number;
   pdjD?: number;
+  rectanglesX?: number;
+  rectanglesY?: number;
 }
 
 /**
@@ -3380,6 +3386,10 @@ function encodeTransform(
         if (pdjC !== undefined) ev.pdjC = pdjC;
         const pdjD = encodeVariationParam(v.pdjD, geometryNumber);
         if (pdjD !== undefined) ev.pdjD = pdjD;
+        const rectanglesX = encodeVariationParam(v.rectanglesX, geometryNumber);
+        if (rectanglesX !== undefined) ev.rectanglesX = rectanglesX;
+        const rectanglesY = encodeVariationParam(v.rectanglesY, geometryNumber);
+        if (rectanglesY !== undefined) ev.rectanglesY = rectanglesY;
         return ev;
       });
     if (active.length > 0) e.variations = active;

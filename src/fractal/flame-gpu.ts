@@ -125,6 +125,7 @@ import {
   resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
+  resolveRectanglesParams,
 } from "./variations";
 import { buildPaletteLUT } from "./palette";
 import { mulberry32 } from "./rng";
@@ -212,6 +213,14 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   ex: 22,
   pdj: 23,
   rings: 24,
+  // flam3 batch 1. waves reads the slot's own affine rows (rowX.y, rowY.y,
+  // rowX.w, rowY.w); rectangles carries (x, y) in the parameter pool.
+  fisheye: 25,
+  waves: 26,
+  gaussian_blur: 27,
+  rectangles: 28,
+  blur: 29,
+  cylinder: 30,
 };
 
 /**
@@ -1170,6 +1179,47 @@ fn applyVariation(
       let invR = select(0.0, 1.0 / radius, radius > 0.0);
       return vec3f(p.y * invR * ringRadius, p.x * invR * ringRadius, p.z);
     }
+    case 25u: { // fisheye — flam3 var16, written (y, x) exactly as flam3 does.
+      let r = 2.0 / (length(p.xy) + 1.0);
+      return vec3f(r * p.y, r * p.x, p.z);
+    }
+    case 26u: { // waves — flam3 var15 on the slot's own pre-affine: c10 =
+      // rowX.y, c11 = rowY.y, c20 = rowX.w, c21 = rowY.w (rings' live-read
+      // coupling, widened to the y column and both translations).
+      let c10 = slots[slotIdx].rowX.y;
+      let c11 = slots[slotIdx].rowY.y;
+      let c20 = slots[slotIdx].rowX.w;
+      let c21 = slots[slotIdx].rowY.w;
+      let dx2 = 1.0 / (c20 * c20 + FLAM3_EPS);
+      let dy2 = 1.0 / (c21 * c21 + FLAM3_EPS);
+      return vec3f(p.x + c10 * sin(p.y * dx2), p.y + c11 * sin(p.x * dy2), p.z);
+    }
+    case 27u: { // gaussian_blur — flam3 var35: FIVE draws, angle first.
+      let ang = rand01(rng) * 2.0 * PI;
+      let r = rand01(rng) + rand01(rng) + rand01(rng) + rand01(rng) - 2.0;
+      return vec3f(r * cos(ang), r * sin(ang), p.z);
+    }
+    case 28u: { // rectangles — flam3 var40; pool (x, y), 0 passes an axis.
+      let rx = slotParam(slotIdx, po);
+      let ry = slotParam(slotIdx, po + 1u);
+      var ox = p.x;
+      var oy = p.y;
+      if (rx != 0.0) {
+        ox = (2.0 * floor(p.x / rx) + 1.0) * rx - p.x;
+      }
+      if (ry != 0.0) {
+        oy = (2.0 * floor(p.y / ry) + 1.0) * ry - p.y;
+      }
+      return vec3f(ox, oy, p.z);
+    }
+    case 29u: { // blur — flam3 var34: TWO draws, angle then radius.
+      let ang = rand01(rng) * 2.0 * PI;
+      let r = rand01(rng);
+      return vec3f(r * cos(ang), r * sin(ang), p.z);
+    }
+    case 30u: { // cylinder — flam3 var29.
+      return vec3f(sin(p.x), p.y, p.z);
+    }
     default: {
       return p;
     }
@@ -1793,9 +1843,9 @@ function writeSlotPost(
  * - fold family: (minRadius², fixedRadius², boxLimit) — SQUARED for the
  *   sphere pair, the form `foldVariationFn` computes once;
  * - julian/juliascope: (power, dist); curl: (c1, c2) — not squared;
- * - bipolar: (shift); pdj: (a, b, c, d);
- * - every other type: none (rings' coefficient is the slot's own affine
- *   x-translation, read off the affine rows, never a parameter).
+ * - bipolar: (shift); pdj: (a, b, c, d); rectangles: (x, y);
+ * - every other type: none (rings' and waves' coefficients are the slot's
+ *   own affine rows, read live, never a parameter).
  */
 export function variationLaneParams(v: Variation): number[] {
   if (isFoldVariationType(v.type)) {
@@ -1818,6 +1868,10 @@ export function variationLaneParams(v: Variation): number[] {
   if (v.type === "pdj") {
     const p = resolvePdjParams(v);
     return [p.a, p.b, p.c, p.d];
+  }
+  if (v.type === "rectangles") {
+    const p = resolveRectanglesParams(v);
+    return [p.x, p.y];
   }
   return [];
 }

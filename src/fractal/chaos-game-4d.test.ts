@@ -35,7 +35,7 @@ import { prepareShapeSampler } from "./shapes";
 import type { ShapeSpec } from "./shapes";
 import { iterationRng, mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
-import { composeVariations4 } from "./variations4";
+import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import { resolvePointTilingPlan } from "./point-tiling";
 import { foldToChamber, resolveTiling, TILING_GROUP_INFO } from "./tiling";
 import type { Bounds4, Transform, Transform4, Vec4 } from "./types";
@@ -617,13 +617,13 @@ describe("prepareChaosGame4", () => {
     const prepared = prepareChaosGame4([base], final);
     const input = [0.3, -0.8, 0.2, -0.4] as const;
     expect(prepared.variations[0]!(...input, Math.random)).toEqual(
-      composeVariations4(rings, composeAffine4(base).t[0])!(
+      composeVariations4(rings, preAffineCoupling4(composeAffine4(base)))!(
         ...input,
         Math.random,
       ),
     );
     expect(prepared.finalWarp!(...input, Math.random)).toEqual(
-      composeVariations4(rings, composeAffine4(final).t[0])!(
+      composeVariations4(rings, preAffineCoupling4(composeAffine4(final)))!(
         ...input,
         Math.random,
       ),

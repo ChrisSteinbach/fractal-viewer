@@ -101,6 +101,18 @@ export const VARIATION_TYPES = [
   "ex",
   "pdj",
   "rings",
+  // flam3 batch 1 — the first six of the measured Electric Sheep unlock
+  // order (docs/flame-interop.md). Append-only project ids 25..30. All six
+  // act in the xy-plane and carry z/w. `waves` is transform-coupled like
+  // `rings`: it reads the composed PRE-affine's y column and translation
+  // (flam3's c[1][0], c[1][1], c[2][0], c[2][1]), never an authored field.
+  // `gaussian_blur` and `blur` draw from the RNG (five and two draws).
+  "fisheye",
+  "waves",
+  "gaussian_blur",
+  "rectangles",
+  "blur",
+  "cylinder",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -164,6 +176,12 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * one definitions; every other type ignores these fields. The `rings` warp
  * has no new field: exactly like flam3 var21, it reads the transform's live
  * composed pre-affine x translation.
+ *
+ * FLAM3 BATCH 1 adds one family: `rectanglesX`/`rectanglesY` belong to
+ * `rectangles`. ABSENT MEANS flam3's own default 1 for both (and an authored
+ * 0 is flam3's per-axis pass-through, kept). `resolveRectanglesParams` is
+ * the one definition. `waves` has no field — like `rings`, it reads the
+ * live composed pre-affine.
  */
 export interface Variation {
   type: VariationType;
@@ -239,6 +257,16 @@ export interface Variation {
   pdjC?: number;
   /** PDJ coefficient `d` in `sin(c·x) - cos(d·y)`. Absent ⇒ 0. `pdj` only. */
   pdjD?: number;
+  /**
+   * The rectangles variation's x cell width. Absent or non-finite ⇒ 1,
+   * flam3's own default; 0 passes x through. `rectangles` only.
+   */
+  rectanglesX?: number;
+  /**
+   * The rectangles variation's y cell height. Absent or non-finite ⇒ 1,
+   * flam3's own default; 0 passes y through. `rectangles` only.
+   */
+  rectanglesY?: number;
 }
 
 /**

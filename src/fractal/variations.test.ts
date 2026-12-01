@@ -15,6 +15,9 @@ import {
   activeExactFlam3VariationTypes,
   resolveBipolarShift,
   resolvePdjParams,
+  resolveRectanglesParams,
+  NO_PRE_AFFINE_COUPLING,
+  preAffineCoupling,
 } from "./variations";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
@@ -36,7 +39,7 @@ function warp(
 
 describe("variation functions", () => {
   it("keeps the measured flam3 batch append-only at project ids 20..24", () => {
-    expect(VARIATION_TYPES.slice(20)).toEqual([
+    expect(VARIATION_TYPES.slice(20, 25)).toEqual([
       "bipolar",
       "diamond",
       "ex",
@@ -247,7 +250,10 @@ describe("exact flam3 variation batch", () => {
 
   it("matches flam3 var21 rings and binds the live pre-affine x translation", () => {
     const preX = 0.4;
-    const blend = composeVariations([{ type: "rings", weight: 1 }], preX)!;
+    const blend = composeVariations([{ type: "rings", weight: 1 }], {
+      ...NO_PRE_AFFINE_COUPLING,
+      c20: preX,
+    })!;
     const x = 0.3;
     const y = -0.8;
     const radius = Math.hypot(x, y);
@@ -260,12 +266,7 @@ describe("exact flam3 variation batch", () => {
     ]);
     expect(blend(0, 0, -2, Math.random)).toEqual([0, 0, -2]);
     expect(blend(x, y, 0, Math.random)).not.toEqual(
-      composeVariations([{ type: "rings", weight: 1 }], 0)!(
-        x,
-        y,
-        0,
-        Math.random,
-      ),
+      composeVariations([{ type: "rings", weight: 1 }])!(x, y, 0, Math.random),
     );
   });
 
@@ -800,5 +801,150 @@ describe("parametric julia/curl variation functions", () => {
         }
       }
     }
+  });
+});
+
+describe("flam3 batch 1", () => {
+  /** An Rng that replays `values` in order and counts its draws. */
+  function scripted(values: number[]): Rng & { draws: () => number } {
+    let i = 0;
+    const rng = (() => values[i++ % values.length]) as Rng & {
+      draws: () => number;
+    };
+    rng.draws = () => i;
+    return rng;
+  }
+
+  it("keeps batch 1 append-only at project ids 25..30", () => {
+    expect(VARIATION_TYPES.slice(25)).toEqual([
+      "fisheye",
+      "waves",
+      "gaussian_blur",
+      "rectangles",
+      "blur",
+      "cylinder",
+    ]);
+  });
+
+  it("writes fisheye's output swapped (y, x) exactly as flam3 var16 does", () => {
+    const r = 2 / (5 + 1);
+    expect(warp("fisheye", 3, 4, 0.7)).toEqual([r * 4, r * 3, 0.7]);
+    expect(warp("fisheye", 0, 0, -1)).toEqual([0, 0, -1]);
+  });
+
+  it("matches flam3 var29 cylinder", () => {
+    expect(warp("cylinder", 0.9, -0.4, 0.3)).toEqual([
+      Math.sin(0.9),
+      -0.4,
+      0.3,
+    ]);
+  });
+
+  it("binds waves to the live pre-affine coupling with flam3's EPS", () => {
+    const c = { c10: 0.4, c11: -0.3, c20: 0.6, c21: -0.2 };
+    const blend = composeVariations([{ type: "waves", weight: 1 }], c)!;
+    const x = 0.3;
+    const y = -0.8;
+    expect(blend(x, y, 0.5, Math.random)).toEqual([
+      x + c.c10 * Math.sin(y * (1 / (c.c20 * c.c20 + 1e-10))),
+      y + c.c11 * Math.sin(x * (1 / (c.c21 * c.c21 + 1e-10))),
+      0.5,
+    ]);
+  });
+
+  it("reads waves' coupling off a composed affine's y column and translation", () => {
+    const affine = {
+      m: [1, 0.4, 0, 0.2, -0.3, 0, 0, 0, 1],
+      t: [0.6, -0.2, 0.9],
+    };
+    expect(preAffineCoupling(affine)).toEqual({
+      c10: 0.4,
+      c11: -0.3,
+      c20: 0.6,
+      c21: -0.2,
+    });
+  });
+
+  it("is the xy identity for waves at a zero coupling", () => {
+    expect(warp("waves", 0.3, -0.8, 0.2)).toEqual([0.3, -0.8, 0.2]);
+  });
+
+  it("matches flam3 var40 rectangles and passes a zero-size axis through", () => {
+    const blend = composeVariations([
+      { type: "rectangles", weight: 1, rectanglesX: 0.5, rectanglesY: 0 },
+    ])!;
+    expect(blend(1.3, -0.7, 0.2, Math.random)).toEqual([
+      (2 * Math.floor(1.3 / 0.5) + 1) * 0.5 - 1.3,
+      -0.7,
+      0.2,
+    ]);
+  });
+
+  it("defaults rectangles to flam3's unit cells", () => {
+    expect(resolveRectanglesParams({ type: "rectangles", weight: 1 })).toEqual({
+      x: 1,
+      y: 1,
+    });
+    expect(
+      resolveRectanglesParams({
+        type: "rectangles",
+        weight: 1,
+        rectanglesX: NaN,
+        rectanglesY: 0,
+      }),
+    ).toEqual({ x: 1, y: 0 });
+    expect(warp("rectangles", 1.3, -0.7, 0)).toEqual([
+      2 * Math.floor(1.3) + 1 - 1.3,
+      2 * Math.floor(-0.7) + 1 - -0.7,
+      0,
+    ]);
+  });
+
+  it("draws blur's angle then radius — two draws, input ignored", () => {
+    const rng = scripted([0.25, 0.6]);
+    const [x, y, z] = warp("blur", 9, 9, 0.4, rng);
+    expect(rng.draws()).toBe(2);
+    expect(x).toBeCloseTo(0.6 * Math.cos(Math.PI / 2), 15);
+    expect(y).toBeCloseTo(0.6, 15);
+    expect(z).toBe(0.4);
+  });
+
+  it("draws gaussian_blur's angle then four radius terms — five draws", () => {
+    const rng = scripted([0.5, 0.9, 0.8, 0.7, 0.9]);
+    const [x, y, z] = warp("gaussian_blur", 9, 9, -0.3, rng);
+    expect(rng.draws()).toBe(5);
+    const r = 0.9 + 0.8 + 0.7 + 0.9 - 2;
+    expect(x).toBeCloseTo(-r, 12);
+    expect(y).toBeCloseTo(0, 12);
+    expect(z).toBe(-0.3);
+  });
+
+  it("names every batch-1 type as an exact flam3 warp", () => {
+    expect(
+      activeExactFlam3VariationTypes([
+        { type: "fisheye", weight: 1 },
+        { type: "waves", weight: 1 },
+        { type: "gaussian_blur", weight: 1 },
+        { type: "rectangles", weight: 1 },
+        { type: "blur", weight: 1 },
+        { type: "cylinder", weight: 1 },
+      ]),
+    ).toEqual([
+      "fisheye",
+      "waves",
+      "gaussian_blur",
+      "rectangles",
+      "blur",
+      "cylinder",
+    ]);
+  });
+
+  it("keeps the shared registry entry when nothing couples or is authored", () => {
+    const a = composeVariations([{ type: "waves", weight: 1 }])!;
+    const b = composeVariations(
+      [{ type: "waves", weight: 1 }],
+      NO_PRE_AFFINE_COUPLING,
+    )!;
+    expect(a(0.2, 0.3, 0, Math.random)).toEqual(b(0.2, 0.3, 0, Math.random));
   });
 });

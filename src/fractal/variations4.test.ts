@@ -1,5 +1,5 @@
-import { composeVariations } from "./variations";
-import { composeVariations4 } from "./variations4";
+import { NO_PRE_AFFINE_COUPLING, composeVariations } from "./variations";
+import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import { mulberry32 } from "./rng";
 import { VARIATION_TYPES } from "./types";
 import type { Rng } from "./rng";
@@ -147,8 +147,9 @@ describe("4D exact-flam3 batch parity", () => {
       { variation: { type: "ex", weight: 0.9 } },
     ];
     for (const { variation, preX = 0 } of cases) {
-      const blend3 = composeVariations([variation], preX)!;
-      const blend4 = composeVariations4([variation], preX)!;
+      const coupling = { ...NO_PRE_AFFINE_COUPLING, c20: preX };
+      const blend3 = composeVariations([variation], coupling)!;
+      const blend4 = composeVariations4([variation], coupling)!;
       for (const [x, y, z, w] of [
         [0.3, -0.8, 0.2, -0.4],
         [-1.1, 0.7, -0.25, 0.6],
@@ -318,5 +319,46 @@ describe("4D fold radii", () => {
         }
       }
     }
+  });
+});
+
+describe("4D flam3 batch 1 parity", () => {
+  it("lifts every batch-1 warp exactly through xy with z and w carried", () => {
+    const coupling = { c10: 0.4, c11: -0.3, c20: 0.6, c21: -0.2 };
+    const cases: Variation[] = [
+      { type: "fisheye", weight: 0.7 },
+      { type: "waves", weight: 1.1 },
+      { type: "gaussian_blur", weight: -0.4 },
+      { type: "rectangles", weight: 0.9, rectanglesX: 0.45, rectanglesY: -0.3 },
+      { type: "rectangles", weight: 0.5 },
+      { type: "blur", weight: 0.6 },
+      { type: "cylinder", weight: 1.3 },
+    ];
+    for (const variation of cases) {
+      const blend3 = composeVariations([variation], coupling)!;
+      const blend4 = composeVariations4([variation], coupling)!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0]).toBe(a[0]);
+        expect(b[1]).toBe(a[1]);
+        expect(b[2]).toBe(a[2]);
+        expect(b[3]).toBe(variation.weight * w);
+      }
+    }
+  });
+
+  it("reads the coupling off a 4x4 at its own row stride", () => {
+    const m = [1, 0.4, 0, 0, 0.2, -0.3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    expect(preAffineCoupling4({ m, t: [0.6, -0.2, 0, 0] })).toEqual({
+      c10: 0.4,
+      c11: -0.3,
+      c20: 0.6,
+      c21: -0.2,
+    });
   });
 });

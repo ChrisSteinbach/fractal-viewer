@@ -142,10 +142,10 @@ they say more.
   applied after the variation sum and before symmetry; ABSENT MEANS
   IDENTITY, and the 3D→4D lift embeds the post with w untouched.
   `Variation` adds only type-owned optional fields: fold radii; julian/
-  juliascope/curl params; `bipolarShift`; and `pdjA/B/C/D`. Shared
-  resolvers own every absent default; bipolar shift and all PDJ coefficients
-  default to 0. Uniform fold size remains the transform affine's job.
-- `variations.ts` — 25 append-only types: 20 flam3 names with its formulas,
+  juliascope/curl params; `bipolarShift`; `pdjA/B/C/D`; and
+  `rectanglesX/Y`. Shared resolvers own every absent default; bipolar shift
+  and all PDJ coefficients default to 0, rectangles' cell to flam3's 1. Uniform fold size remains the transform affine's job.
+- `variations.ts` — 31 append-only types: 26 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -157,14 +157,23 @@ they say more.
   are also frozen: bipolar replaces only non-positive `A±` by `1e-30`,
   diamond/rings return planar zero at `r=0`, and curl keeps its EPS divisor.
   `resolveBipolarShift`/`resolvePdjParams` are the shared zero-default rules.
-  All Surface/escape/bulb/quaternion analyzers name these eight flam3-batch
-  types when refusing them. Power maps remain escape-chain links.
+  Batch 1 (ids 25..30) is frozen as flam3 3.1.1 writes it: fisheye
+  `R=2/(r+1)`, output `(R·y, R·x)` — SWAPPED, flam3's quirk, kept; waves
+  binds the LIVE composed pre-affine `c10=m[0][1]`, `c11=m[1][1]`,
+  `c20=tx`, `c21=ty` and is `(x+c10·sin(y/(c20²+1e-10)), y+c11·sin(x/
+(c21²+1e-10)))`; gaussian_blur draws angle then FOUR uniforms (radius
+  `Σ-2`), blur angle then radius — five and two draws, the order the GPU
+  lanes mirror; rectangles is `(2⌊x/X⌋+1)X-x` per axis with 0 passing the
+  axis through (`resolveRectanglesParams`, default 1); cylinder is
+  `(sin x, y)`. None has a pole. All Surface/escape/bulb/quaternion
+  analyzers name these fourteen flam3-batch types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
   the shared function and `sphereFoldLipschitz=fR²/mR²`. `triplexPow8`
   remains the trig-free White/Nylander form; triplex powers are not repeated
-  squaring. `composeVariations(list,preTranslateX)` binds rings once.
-- `variations4.ts` — same 25 types, bit-exact at `w=0`; the measured five
-  apply the identical xy form and carry z/w. Fold arithmetic is twinned but
+  squaring. `composeVariations(list, coupling)` binds rings and waves once,
+  from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
+- `variations4.ts` — same 31 types, bit-exact at `w=0`; every exact-flam3
+  batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

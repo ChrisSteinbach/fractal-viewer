@@ -1100,6 +1100,46 @@ fn applyVariation(
       let invR = select(0.0, 1.0 / radius, radius > 0.0);
       return vec4f(p.y * invR * ringRadius, p.x * invR * ringRadius, p.z, p.w);
     }
+    case 25u: { // fisheye — flam3 var16, written (y, x); z and w carried.
+      let r = 2.0 / (length(p.xy) + 1.0);
+      return vec4f(r * p.y, r * p.x, p.z, p.w);
+    }
+    case 26u: { // waves — flam3 var15 on the slot's own pre-affine: c10 =
+      // rowX.y, c11 = rowY.y, c20 = trans.x, c21 = trans.y.
+      let c10 = slots[slotIdx].rowX.y;
+      let c11 = slots[slotIdx].rowY.y;
+      let c20 = slots[slotIdx].trans.x;
+      let c21 = slots[slotIdx].trans.y;
+      let dx2 = 1.0 / (c20 * c20 + FLAM3_EPS);
+      let dy2 = 1.0 / (c21 * c21 + FLAM3_EPS);
+      return vec4f(p.x + c10 * sin(p.y * dx2), p.y + c11 * sin(p.x * dy2), p.z, p.w);
+    }
+    case 27u: { // gaussian_blur — flam3 var35: FIVE draws, angle first.
+      let ang = rand01(rng) * 2.0 * PI;
+      let r = rand01(rng) + rand01(rng) + rand01(rng) + rand01(rng) - 2.0;
+      return vec4f(r * cos(ang), r * sin(ang), p.z, p.w);
+    }
+    case 28u: { // rectangles — flam3 var40; pool (x, y), 0 passes an axis.
+      let rx = slotParam(slotIdx, po);
+      let ry = slotParam(slotIdx, po + 1u);
+      var ox = p.x;
+      var oy = p.y;
+      if (rx != 0.0) {
+        ox = (2.0 * floor(p.x / rx) + 1.0) * rx - p.x;
+      }
+      if (ry != 0.0) {
+        oy = (2.0 * floor(p.y / ry) + 1.0) * ry - p.y;
+      }
+      return vec4f(ox, oy, p.z, p.w);
+    }
+    case 29u: { // blur — flam3 var34: TWO draws, angle then radius.
+      let ang = rand01(rng) * 2.0 * PI;
+      let r = rand01(rng);
+      return vec4f(r * cos(ang), r * sin(ang), p.z, p.w);
+    }
+    case 30u: { // cylinder — flam3 var29; z and w carried.
+      return vec4f(sin(p.x), p.y, p.z, p.w);
+    }
     default: {
       return p;
     }

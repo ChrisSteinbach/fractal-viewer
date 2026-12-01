@@ -28,7 +28,7 @@ import { applyAffine, composeAffine, rotationMatrixXYZ } from "./affine";
 import { rotationMatrix4 } from "./affine4";
 import { GEAR_SHAPE, prepareShapeSampler, shapeSdf } from "./shapes";
 import type { ShapeSpec } from "./shapes";
-import { composeVariations } from "./variations";
+import { composeVariations, preAffineCoupling } from "./variations";
 import { iterationRng, mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
 import { fernSpongeIsolated, sierpinskiTetrahedron } from "./presets";
@@ -514,13 +514,13 @@ describe("prepareChaosGame", () => {
     const prepared = prepareChaosGame([base], final);
     const input = [0.3, -0.8, 0.2] as const;
     expect(prepared.variations[0]!(...input, Math.random)).toEqual(
-      composeVariations(rings, composeAffine(base).t[0])!(
+      composeVariations(rings, preAffineCoupling(composeAffine(base)))!(
         ...input,
         Math.random,
       ),
     );
     expect(prepared.finalWarp!(...input, Math.random)).toEqual(
-      composeVariations(rings, composeAffine(final).t[0])!(
+      composeVariations(rings, preAffineCoupling(composeAffine(final)))!(
         ...input,
         Math.random,
       ),

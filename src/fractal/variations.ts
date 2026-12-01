@@ -13,7 +13,8 @@ import { clamp } from "./vec";
  * consistent scheme: the *radial* warps (`spherical`, `bubble`) and `swirl` use
  * the full 3-D radius `x²+y²+z²`, so depth genuinely participates; the *angular*
  * warps (`polar`, `handkerchief`, `heart`, `disc`, `spiral`, `julia`, plus the
- * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch) act in the
+ * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch and batch 1's
+ * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -32,9 +33,9 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
  */
 const EPS = 1e-12;
 
-/** flam3's own `EPS` constant. Kept separate because legacy `rings` puts it
- * directly into the authored formula, rather than using this module's newer
- * totality floor. */
+/** flam3's own `EPS` constant. Kept separate because legacy `rings` and
+ * `waves` put it directly into the authored formula, rather than using this
+ * module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
 /** 2π, restated here (the file carries no angle constants today) for the
@@ -453,11 +454,102 @@ export function resolvePdjParams(v: Variation): PdjParams {
   };
 }
 
-/** The whole measured exact-flam3 vocabulary batch, including the three
- * already-shipped types. Surface-family refusals use this broader set rather
- * than the parameter-only guard so `diamond`, `ex`, and `rings` are named. */
+/* ---- flam3 batch 1 ------------------------------------------------ */
+
+/** The rectangles cell size, flam3's `rectangles_x`/`rectangles_y`. */
+export interface RectanglesParams {
+  x: number;
+  y: number;
+}
+
+/** flam3 initializes both rectangles parameters to 1 (`variations.c`'s
+ * xform defaults), so an absent attribute — and an absent field — is 1. */
+export const CLASSIC_RECTANGLES_PARAMS: Readonly<RectanglesParams> = {
+  x: 1,
+  y: 1,
+};
+
+/** Resolve rectangles' two parameters once per composed blend. Any finite
+ * value is kept — 0 is flam3's own per-axis pass-through branch, and a
+ * negative width is a legal (mirrored) cell. */
+export function resolveRectanglesParams(v: Variation): RectanglesParams {
+  return {
+    x: Number.isFinite(v.rectanglesX)
+      ? (v.rectanglesX as number)
+      : CLASSIC_RECTANGLES_PARAMS.x,
+    y: Number.isFinite(v.rectanglesY)
+      ? (v.rectanglesY as number)
+      : CLASSIC_RECTANGLES_PARAMS.y,
+  };
+}
+
+/** Is this rectangles' flam3 default — the registry's shared entry? */
+export function isClassicRectanglesParams(p: RectanglesParams): boolean {
+  return (
+    p.x === CLASSIC_RECTANGLES_PARAMS.x && p.y === CLASSIC_RECTANGLES_PARAMS.y
+  );
+}
+
+/**
+ * The four composed PRE-affine coefficients flam3's transform-coupled
+ * variations read off their own xform, in flam3's `c[col][row]` naming:
+ * `tx = c00·x + c10·y + c20`, `ty = c01·x + c11·y + c21`. `rings` (var21)
+ * reads `c20`; `waves` (var15) reads `c10`, `c11`, `c20` and `c21`. Bound
+ * LIVE from the composed affine at compose time — never snapshotted into the
+ * document — so an edited, morphed or mutated affine moves the warp with it,
+ * exactly as it does in flam3. In this engine's row-major affine, `c10` is
+ * the x row's y coefficient and `c11` the y row's; the dimension-specific
+ * builders are {@link preAffineCoupling} and `variations4.ts`'s
+ * `preAffineCoupling4`.
+ */
+export interface PreAffineCoupling {
+  c10: number;
+  c11: number;
+  c20: number;
+  c21: number;
+}
+
+/** The coupling of an absent/identity pre-affine — what the registry's
+ * shared `rings`/`waves` entries are bound to. */
+export const NO_PRE_AFFINE_COUPLING: Readonly<PreAffineCoupling> = {
+  c10: 0,
+  c11: 0,
+  c20: 0,
+  c21: 0,
+};
+
+/** The coupling of a composed 3D affine (row-major 3x3 `m`, translation
+ * `t`) — `chaos-game.ts`'s one call shape. */
+export function preAffineCoupling(a: {
+  m: readonly number[];
+  t: readonly number[];
+}): PreAffineCoupling {
+  return { c10: a.m[1], c11: a.m[4], c20: a.t[0], c21: a.t[1] };
+}
+
+/** Does this coupling equal {@link NO_PRE_AFFINE_COUPLING} exactly? The
+ * compose branches on it to return the shared registry entries. */
+export function isZeroPreAffineCoupling(c: PreAffineCoupling): boolean {
+  return c.c10 === 0 && c.c11 === 0 && c.c20 === 0 && c.c21 === 0;
+}
+
+/** The whole measured exact-flam3 vocabulary: the parametric family, the
+ * bipolar/diamond/ex/pdj/rings batch and batch 1. Surface-family refusals
+ * use this broader set rather than the parameter-only guard so every one of
+ * them is named. */
 export type ExactFlam3VariationType =
-  ParametricVariationType | "bipolar" | "diamond" | "ex" | "pdj" | "rings";
+  | ParametricVariationType
+  | "bipolar"
+  | "diamond"
+  | "ex"
+  | "pdj"
+  | "rings"
+  | "fisheye"
+  | "waves"
+  | "gaussian_blur"
+  | "rectangles"
+  | "blur"
+  | "cylinder";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -468,7 +560,13 @@ export function isExactFlam3VariationType(
     type === "diamond" ||
     type === "ex" ||
     type === "pdj" ||
-    type === "rings"
+    type === "rings" ||
+    type === "fisheye" ||
+    type === "waves" ||
+    type === "gaussian_blur" ||
+    type === "rectangles" ||
+    type === "blur" ||
+    type === "cylinder"
   );
 }
 
@@ -529,7 +627,7 @@ export function pdjVariationFn(p: PdjParams): VariationFn {
 }
 
 /** flam3 var21 (`rings`). `preTranslateX` is the live composed pre-affine
- * x translation (`c[2][0]` on flam3's wire), deliberately not a new
+ * x translation ({@link PreAffineCoupling}'s `c20`) (`c[2][0]` on flam3's wire), deliberately not a new
  * per-variation parameter. */
 export function ringsVariationFn(preTranslateX: number): VariationFn {
   const tx = Number.isFinite(preTranslateX) ? preTranslateX : 0;
@@ -540,6 +638,36 @@ export function ringsVariationFn(preTranslateX: number): VariationFn {
     const warpedRadius = ((radius + dx) % (2 * dx)) - dx + radius * (1 - dx);
     return [(y / radius) * warpedRadius, (x / radius) * warpedRadius, z];
   };
+}
+
+/** flam3 var15 (`waves`) bound to a transform's live pre-affine coupling:
+ * `x + c10·sin(y / (c20² + EPS))`, `y + c11·sin(x / (c21² + EPS))`, with
+ * flam3's own EPS and its precalc's reciprocal form (`waves_dx2`). Non-
+ * finite coefficients read as 0, the `rings` binder's rule. */
+export function wavesVariationFn(c: PreAffineCoupling): VariationFn {
+  const fin = (n: number) => (Number.isFinite(n) ? n : 0);
+  const c10 = fin(c.c10);
+  const c11 = fin(c.c11);
+  const c20 = fin(c.c20);
+  const c21 = fin(c.c21);
+  const dx2 = 1 / (c20 * c20 + FLAM3_EPS);
+  const dy2 = 1 / (c21 * c21 + FLAM3_EPS);
+  return (x, y, z) => [
+    x + c10 * Math.sin(y * dx2),
+    y + c11 * Math.sin(x * dy2),
+    z,
+  ];
+}
+
+/** flam3 var40 (`rectangles`) at already-resolved cell sizes. A zero size
+ * passes its axis through, exactly flam3's branch. */
+export function rectanglesVariationFn(p: RectanglesParams): VariationFn {
+  const { x: rx, y: ry } = p;
+  return (x, y, z) => [
+    rx === 0 ? x : (2 * Math.floor(x / rx) + 1) * rx - x,
+    ry === 0 ? y : (2 * Math.floor(y / ry) + 1) * ry - y,
+    z,
+  ];
 }
 
 /**
@@ -908,6 +1036,41 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   // flam3 var21 at c[2][0] = 0. A composed blend replaces this shared entry
   // when its transform's live pre-affine x translation is nonzero.
   rings: ringsVariationFn(0),
+
+  // flam3 var16, ported as flam3 has it: radius 2r/(r+1) but the output
+  // written (y, x) — swapped relative to its own comment and to eyefish.
+  // r + 1 >= 1, so there is no pole.
+  fisheye: (x, y, z) => {
+    const r = 2 / (Math.hypot(x, y) + 1);
+    return [r * y, r * x, z];
+  },
+
+  // flam3 var15 at a zero coupling (the xy identity). A composed blend
+  // replaces this shared entry with its transform's live coefficients.
+  waves: wavesVariationFn(NO_PRE_AFFINE_COUPLING),
+
+  // flam3 var35: a random direction at a radius of (sum of four uniforms
+  // - 2) — an approximate gaussian ignoring the input point. FIVE draws, in
+  // flam3's order: angle first, then the four radius terms.
+  gaussian_blur: (_x, _y, z, rng) => {
+    const angle = rng() * TWO_PI;
+    const r = rng() + rng() + rng() + rng() - 2;
+    return [r * Math.cos(angle), r * Math.sin(angle), z];
+  },
+
+  // flam3 var40 at its default unit cells.
+  rectangles: rectanglesVariationFn(CLASSIC_RECTANGLES_PARAMS),
+
+  // flam3 var34: a random point of the unit disc's radial-uniform measure,
+  // ignoring the input point. TWO draws: angle, then radius.
+  blur: (_x, _y, z, rng) => {
+    const angle = rng() * TWO_PI;
+    const r = rng();
+    return [r * Math.cos(angle), r * Math.sin(angle), z];
+  },
+
+  // flam3 var29: sin(x), y.
+  cylinder: (x, y, z) => [Math.sin(x), y, z],
 };
 
 /**
@@ -941,7 +1104,7 @@ export type VariationBlend = (
  */
 export function composeVariations(
   variations: Variation[] | undefined,
-  preTranslateX = 0,
+  coupling: PreAffineCoupling = NO_PRE_AFFINE_COUPLING,
 ): VariationBlend | null {
   if (!variations || variations.length === 0) return null;
   const active = variations.filter(
@@ -977,9 +1140,20 @@ export function composeVariations(
         : pdjVariationFn(p);
     }
     if (v.type === "rings") {
-      return preTranslateX === 0
+      return coupling.c20 === 0
         ? VARIATIONS.rings
-        : ringsVariationFn(preTranslateX);
+        : ringsVariationFn(coupling.c20);
+    }
+    if (v.type === "waves") {
+      return isZeroPreAffineCoupling(coupling)
+        ? VARIATIONS.waves
+        : wavesVariationFn(coupling);
+    }
+    if (v.type === "rectangles") {
+      const p = resolveRectanglesParams(v);
+      return isClassicRectanglesParams(p)
+        ? VARIATIONS.rectangles
+        : rectanglesVariationFn(p);
     }
     return VARIATIONS[v.type];
   });

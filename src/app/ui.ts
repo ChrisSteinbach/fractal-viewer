@@ -47,6 +47,7 @@ import {
   CLASSIC_FOLD_RADII,
   CLASSIC_JULIA_PARAMS,
   CLASSIC_PDJ_PARAMS,
+  CLASSIC_RECTANGLES_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1092,10 +1093,12 @@ type VariationParamKey =
   | "pdjA"
   | "pdjB"
   | "pdjC"
-  | "pdjD";
+  | "pdjD"
+  | "rectanglesX"
+  | "rectanglesY";
 
 type EditorParametricVariationType =
-  "julian" | "juliascope" | "curl" | "bipolar" | "pdj";
+  "julian" | "juliascope" | "curl" | "bipolar" | "pdj" | "rectangles";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1120,6 +1123,10 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["pdjC", "C"],
     ["pdjD", "D"],
   ],
+  rectangles: [
+    ["rectanglesX", "Width"],
+    ["rectanglesY", "Height"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1139,7 +1146,9 @@ function isEditorParametricVariationType(
  * authoring); the dist exponent and the curl coefficients span the values
  * that actually move the shape (the classic 1 / 1 / 0 sit inside
  * comfortably). Bipolar spans its one non-duplicated period `[-1, 1]`; PDJ
- * follows flam3's `[-3, 3]` coefficient randomizer. `step` is the Arrow
+ * follows flam3's `[-3, 3]` coefficient randomizer; rectangles' cell size
+ * spans `[-2, 2]` around flam3's unit default (0 passes the axis through,
+ * negative mirrors the cell). `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1159,6 +1168,8 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   pdjB: { min: -3, max: 3, step: 0.005 },
   pdjC: { min: -3, max: 3, step: 0.005 },
   pdjD: { min: -3, max: 3, step: 0.005 },
+  rectanglesX: { min: -2, max: 2, step: 0.005 },
+  rectanglesY: { min: -2, max: 2, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1173,6 +1184,8 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   pdjB: CLASSIC_PDJ_PARAMS.b,
   pdjC: CLASSIC_PDJ_PARAMS.c,
   pdjD: CLASSIC_PDJ_PARAMS.d,
+  rectanglesX: CLASSIC_RECTANGLES_PARAMS.x,
+  rectanglesY: CLASSIC_RECTANGLES_PARAMS.y,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -1918,6 +1931,7 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   qsquare: "Quaternion square",
   bulb: "Mandelbulb power 8",
   pdj: "PDJ",
+  gaussian_blur: "Gaussian blur",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -1962,7 +1976,9 @@ function variationsEqual(
         v.pdjA === b[i].pdjA &&
         v.pdjB === b[i].pdjB &&
         v.pdjC === b[i].pdjC &&
-        v.pdjD === b[i].pdjD,
+        v.pdjD === b[i].pdjD &&
+        v.rectanglesX === b[i].rectanglesX &&
+        v.rectanglesY === b[i].rectanglesY,
     )
   );
 }
