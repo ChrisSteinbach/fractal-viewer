@@ -73,6 +73,7 @@
  */
 import { composeAffine, rotationMatrixXYZ } from "../fractal/affine";
 import { isFlatTransform, planeHasW } from "../fractal/affine4";
+import { resolveHighlightPower } from "../fractal/flame";
 import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
@@ -1275,6 +1276,17 @@ function flameToScene(
   if (vibrancy !== undefined) {
     snapshot.flame.vibrancy = clampToSpec(PARAM.flameVibrancy, vibrancy);
   }
+  // flam3's hue-preserving highlight (flame.ts TonemapParams.highlightPower).
+  // Absent or negative is flam3's per-channel clip, which is ours, so the
+  // field stays absent; base.flame never carries one into an import that
+  // lacks it.
+  delete snapshot.flame.highlightPower;
+  const highlightPower = resolveHighlightPower(
+    attrNumber(flameEl, "highlight_power"),
+  );
+  if (highlightPower !== undefined) {
+    snapshot.flame.highlightPower = highlightPower;
+  }
   const supersample =
     attrNumber(flameEl, "supersample") ?? attrNumber(flameEl, "oversample");
   if (supersample !== undefined) {
@@ -2050,6 +2062,9 @@ export function encodeFlameFile(
     )}" ` +
     `gamma="${fmt(s.flame.gamma)}" ` +
     `vibrancy="${fmt(s.flame.vibrancy)}" ` +
+    // Always written: flam3 defaults an absent attribute to -1 (our classic
+    // clip), but other renderers need not, so the file says which it is.
+    `highlight_power="${fmt(s.flame.highlightPower ?? -1)}" ` +
     `supersample="${fmt(s.flame.supersample)}" ` +
     `estimator_radius="${fmt(s.flame.estimatorRadius)}" ` +
     `estimator_minimum="${fmt(s.flame.estimatorMinimumRadius)}" ` +

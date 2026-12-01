@@ -325,6 +325,7 @@ const FLAME_FIELDS = {
   estimatorMinimumRadius: true,
   estimatorCurve: true,
   paletteId: true,
+  highlightPower: true,
 } satisfies Fields<FlameParams>;
 const SOLID_FIELDS = {
   resolution: true,
@@ -1231,6 +1232,16 @@ function flame(value: unknown, path: string, hasCustomPalette: boolean): void {
     `${path}.paletteId`,
     hasCustomPalette,
   );
+  // Optional (absent = the classic clip); when present it is the stored
+  // form resolveHighlightPower guarantees: finite and >= 0.
+  if (entry.highlightPower !== undefined) {
+    const power = finite(entry.highlightPower, `${path}.highlightPower`);
+    if (power < 0) {
+      throw new RangeError(
+        `${path}.highlightPower is outside its authored domain`,
+      );
+    }
+  }
 }
 
 function solid(value: unknown, path: string, hasCustomPalette: boolean): void {

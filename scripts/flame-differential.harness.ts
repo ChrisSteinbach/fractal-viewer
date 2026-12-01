@@ -544,6 +544,7 @@ function renderOurs(
     gamma: snapshot.flame.gamma,
     gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
     vibrancy: snapshot.flame.vibrancy,
+    highlightPower: snapshot.flame.highlightPower,
   });
   return { image: rgbaToRgb(image, WIDTH, HEIGHT), histogram: display };
 }

@@ -3211,6 +3211,37 @@ describe("decodeScene flame params", () => {
     expect(result!.flame.supersample).toBe(3);
   });
 
+  it("round-trips a flame highlightPower", () => {
+    const s: SceneSnapshot = {
+      ...baseSnapshot(),
+      flame: { ...baseSnapshot().flame, highlightPower: 1 },
+    };
+    expect(decodeScene(encodeScene(s))!.flame.highlightPower).toBe(1);
+  });
+
+  it("keeps an absent highlightPower out of the encoded link", () => {
+    const encoded = encodeScene(baseSnapshot());
+    expect(decodeScene(encoded)!.flame).not.toHaveProperty("highlightPower");
+    expect(encoded).toBe(encodeScene(decodeScene(encoded)!));
+  });
+
+  it("decodes a negative highlightPower as absent (flam3's off value)", () => {
+    const raw = {
+      ...baseSnapshot(),
+      flame: { ...baseSnapshot().flame, highlightPower: -1 },
+    };
+    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+    expect(result!.flame).not.toHaveProperty("highlightPower");
+  });
+
+  it("returns null when highlightPower is present but non-finite", () => {
+    const raw = {
+      ...baseSnapshot(),
+      flame: { ...baseSnapshot().flame, highlightPower: "hot" },
+    };
+    expect(decodeScene("v1=" + b64url(JSON.stringify(raw)))).toBeNull();
+  });
+
   it("defaults gamma/vibrancy/supersample when the flame block omits them", () => {
     // A hand-built flame block carrying only exposure/iterations.
     const raw = {

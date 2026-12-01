@@ -10,6 +10,7 @@
  */
 import { isIdentityAffine } from "../fractal/affine";
 import { isFlatTransform } from "../fractal/affine4";
+import { resolveHighlightPower } from "../fractal/flame";
 import {
   cloneSurfaceLighting,
   SURFACE_LIGHTING_MAX_LIGHTS,
@@ -2363,6 +2364,15 @@ function decodeFlameParams(
     estimatorCurve = Number(f.estimatorCurve);
     if (!Number.isFinite(estimatorCurve)) return null;
   }
+  // highlightPower: absent stays absent (the classic clip); present but
+  // non-finite rejects like every other field; a negative value is flam3's
+  // own "off" and reads as absent (resolveHighlightPower).
+  let highlightPower: number | undefined;
+  if (f.highlightPower !== undefined) {
+    const raw = Number(f.highlightPower);
+    if (!Number.isFinite(raw)) return null;
+    highlightPower = resolveHighlightPower(raw);
+  }
   // paletteId: unknown or missing quietly becomes the default (see the doc
   // above) rather than rejecting the scene. "custom" is accepted
   // only alongside a valid decoded customPalette payload.
@@ -2386,6 +2396,7 @@ function decodeFlameParams(
     ),
     estimatorCurve: clampToSpec(PARAM.estimatorCurve, estimatorCurve),
     paletteId,
+    ...(highlightPower !== undefined ? { highlightPower } : {}),
   };
 }
 
@@ -3850,6 +3861,11 @@ export function encodeScene(s: SceneSnapshot): string {
       estimatorMinimumRadius: round4(s.flame.estimatorMinimumRadius),
       estimatorCurve: round4(s.flame.estimatorCurve),
       paletteId: s.flame.paletteId,
+      // Written only when present (ABSENT MEANS CLASSIC): a document that
+      // never imported a highlight_power keeps its link byte-identical.
+      ...(s.flame.highlightPower !== undefined
+        ? { highlightPower: round4(s.flame.highlightPower) }
+        : {}),
     },
     solid: {
       resolution: Math.round(s.solid.resolution),

@@ -1010,6 +1010,16 @@ MEASURED VERDICT (2026-11-30, 15 fitted of 20 clean genomes): form confirmed,
 κ·area median 2.31, κ median 0.44, median quantile L1 2.30 best / 18.83 old /
 5.00 shipped. Full record: `docs/flame-interop.md` "Brightness".
 
+HIGHLIGHT LEG (`FLAME_BRIGHT_HIGHLIGHT=1`, a second test in the same sheet).
+flam3 renders at its own `highlight_power` 0 and 1, with brightness 15 and 40
+and a -1 control. Our same histogram is fitted twice (classic clip and
+`highlightPower`), each at its own best exposure. It prints the mean |RGB|
+over flam3's hot pixels per cell and writes `highlight-manifest.json`.
+VERDICT (2026-12-01, DE on, 20 genomes, 14 hot enough): the highlight is
+closer in 21/28 cells at each power, with median 32.64 → 26.15 (power 0) and
+42.90 → 35.42 (power 1). Full record: `docs/flame-interop.md` "Highlight
+power".
+
 DE-ON RE-FIT (2026-12-01, `FLAME_BRIGHT_DE=1`, after the flam3 scatter
 replaced the hazy gather; 20 clean genomes, same seed — a DIFFERENT cohort
 from 2026-11-30's, since later variation batches made more genomes import

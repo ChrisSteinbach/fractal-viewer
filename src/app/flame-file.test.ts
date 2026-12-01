@@ -828,6 +828,38 @@ describe("decodeFlameFile", () => {
     expect(snap.flame.vibrancy).toBeCloseTo(0.5, 3);
   });
 
+  it("imports a non-negative highlight_power as the flame's highlightPower", () => {
+    const snap = loadFirstScene(
+      `<flame highlight_power="1"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect(snap.flame.highlightPower).toBe(1);
+  });
+
+  it("leaves highlightPower absent for flam3's off value and for no attribute", () => {
+    const off = loadFirstScene(
+      `<flame highlight_power="-1"><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    const none = loadFirstScene(
+      `<flame><xform weight="1" coefs="0.5 0 0 0.5 0 0"/></flame>`,
+    );
+    expect("highlightPower" in off.flame).toBe(false);
+    expect("highlightPower" in none.flame).toBe(false);
+  });
+
+  it("round-trips highlightPower through export, and writes -1 when absent", () => {
+    const base = toSnapshot(initialState(false));
+    const lit = encodeFlameFile(
+      { ...base, flame: { ...base.flame, highlightPower: 0.5 } },
+      "lit",
+    ).xml;
+    expect(lit).toContain('highlight_power="0.5"');
+    const back = decodeScene(decodeFlameFile(lit)!.scenes[0].encoded)!;
+    expect(back.flame.highlightPower).toBe(0.5);
+    expect(encodeFlameFile(base, "plain").xml).toContain(
+      'highlight_power="-1"',
+    );
+  });
+
   it("imports brightness inside the gamma curve, not as a linear multiplier", () => {
     const at = (gamma: number) =>
       loadFirstScene(

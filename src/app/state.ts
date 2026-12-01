@@ -226,6 +226,14 @@ export interface FlameParams {
    */
   vibrancy: number;
   /**
+   * flam3's `highlight_power` (see `flame.ts`'s
+   * `TonemapParams.highlightPower`): ABSENT is the classic per-channel clip;
+   * a value `>= 0` brings a clipping bucket back along its hue instead.
+   * Written only by the `.flame` importer (no panel control yet), always
+   * through `resolveHighlightPower`, so a stored value is finite and `>= 0`.
+   */
+  highlightPower?: number;
+  /**
    * Linear supersample factor: accumulates into a `supersample`x-larger
    * histogram (in each axis), then downfilters it to display resolution
    * every frame for antialiasing (see `flame.ts`'s `downsampleFlame`).
