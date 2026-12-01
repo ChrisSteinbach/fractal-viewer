@@ -66,6 +66,7 @@ import {
   stepOrbit,
 } from "./chaos-game";
 import type { PreparedChaosGame } from "./chaos-game";
+import { depthOffsetZ } from "./depth-lift";
 import { balloonPaletteCoordinate, invertBalloon } from "./balloon-de";
 import type { Balloon } from "./balloon-de";
 import {
@@ -465,6 +466,11 @@ export function accumulateFlame(
   const colorSlots = prepared.colorIndex;
   const colorSpeeds = prepared.colorSpeed;
   let c = hist.orbitColor;
+  // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even without a
+  // LUT, and lifts every plotted point by depthOffsetZ(depthZ, c). Zero
+  // leaves `walkColor` exactly the old `colorLUT !== undefined` gate.
+  const depthZ = prepared.depthZ;
+  const walkColor = colorLUT !== undefined || depthZ !== 0;
   // Reused only on the echo path. `invertBalloon` accepts the caller-owned
   // output specifically so enabling balloon does not reintroduce two Vec3
   // allocations per iteration into this otherwise allocation-free hot loop.
@@ -604,7 +610,7 @@ export function accumulateFlame(
           z = s.z;
           prevBase = s.escaped ? -1 : s.index;
         }
-        if (colorLUT !== undefined) c = 0.5;
+        if (walkColor) c = 0.5;
         chaosLeft = CHAOS_SUB_ORBIT_POINTS;
       }
       chaosLeft--;
@@ -628,7 +634,7 @@ export function accumulateFlame(
     // forms index LUT entry 0 — so the rendered image is identical regardless.
     // No rng is consumed, so the orbit (and `hits`) stays identical to the
     // legacy path.
-    if (colorLUT !== undefined) {
+    if (walkColor) {
       const speed = colorSpeeds[baseIdx];
       c = c * (1 - speed) + colorSlots[baseIdx] * speed;
     }
@@ -712,7 +718,7 @@ export function accumulateFlame(
       ny = rng() - 0.5;
       nz = rng() - 0.5;
       // The orbit restarts, so its color coordinate does too.
-      if (colorLUT !== undefined) c = 0.5;
+      if (walkColor) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -780,6 +786,8 @@ export function accumulateFlame(
         pz = fz;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
 
     if (tilingPlan !== undefined) {
       if (colorLUT !== undefined) {

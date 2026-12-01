@@ -941,6 +941,36 @@ export interface HybridSchedule {
 }
 
 /**
+ * The depth lift — "pop a planar flame into 3D/4D" EXACTLY. Two plot-time
+ * offsets read from quantities the orbit already carries, so the xy shadow
+ * of the lifted cloud is the unlifted cloud point for point:
+ *
+ * - `z`: every plotted point moves `z · (c − ½)` along world z, `c` the
+ *   flam3 color coordinate (`c ← c·(1 − speed) + colorIndex·speed`, the
+ *   same walk the structural palette reads). flam3's color recursion is a
+ *   one-axis affine IFS, so this is a passenger depth coordinate: the
+ *   palette's structure becomes physical relief.
+ * - `w`: every plotted point moves `w · (s − ½)` along world w, `s` the
+ *   even spread (`derivedColorIndex`) of the BASE map that produced it —
+ *   the attractor's first-level decomposition `A = ∪ fᵢ(A)` exploded into
+ *   one parallel sheet per map. Nonzero `w` makes the scene 4D.
+ *
+ * The offsets are added AFTER the post-word and the final lens, never fed
+ * back into the orbit and never read by a variation (the 3D-radius
+ * variations would otherwise couple depth into xy). SCENE-LEVEL beside
+ * {@link HybridSchedule}. ABSENT MEANS CLASSIC: an absent block, or both
+ * amounts 0, renders byte-identically; the editor removes the block when
+ * both return to 0, and morphs/mutations/the random generator never add
+ * one. `depth-lift.ts` owns the consumption domain.
+ */
+export interface DepthLift {
+  /** World-units span of the color-coordinate relief along z. */
+  z?: number;
+  /** World-units span of the per-map sheets along w. */
+  w?: number;
+}
+
+/**
  * How a {@link ShapeTrap} turns its per-step candidates into ONE palette
  * coordinate: `"min"` keeps the orbit's closest weighted approach to the
  * shape (Pickover's classic), `"threshold"` keeps the FIRST weighted

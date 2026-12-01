@@ -46,6 +46,7 @@ import type { PositionAxisColors } from "./color";
 import type { PaletteSpec } from "./palette";
 import type { PointTilingCursorState } from "./point-tiling";
 import type { Rng } from "./rng";
+import { depthOffsetZ } from "./depth-lift";
 import type { Bounds, ColorMode, Vec3 } from "./types";
 
 /** World-space cube the voxel grid covers (equal extent per axis, so voxels
@@ -112,6 +113,10 @@ export function computeVoxelBounds(
   // visits every block several times over). Inert without chi rows.
   const chaosOn = prepared.chaosRows !== null;
   let prevBase = -1;
+  // Depth lift: the pilot walks the color coordinate exactly as
+  // accumulateVoxels does, so the grid encloses the LIFTED cloud.
+  const depthZ = prepared.depthZ;
+  let c = 0.5;
 
   let x = rng() - 0.5;
   let y = rng() - 0.5;
@@ -136,13 +141,23 @@ export function computeVoxelBounds(
         z = s.z;
         prevBase = s.escaped ? -1 : s.index;
       }
+      c = 0.5;
     }
     const s = stepOrbit(prepared, x, y, z, rng, rng, prevBase);
     x = s.x;
     y = s.y;
     z = s.z;
     prevBase = s.escaped ? -1 : s.index;
-    const [px, py, pz] = plotPoint(prepared, x, y, z, rng);
+    if (depthZ !== 0) {
+      if (s.escaped) {
+        c = 0.5;
+      } else {
+        const speed = prepared.colorSpeed[s.index];
+        c = c * (1 - speed) + prepared.colorIndex[s.index] * speed;
+      }
+    }
+    const [px, py, lz] = plotPoint(prepared, x, y, z, rng);
+    const pz = depthZ !== 0 ? lz + depthOffsetZ(depthZ, c) : lz;
     xs[i] = px;
     ys[i] = py;
     zs[i] = pz;
@@ -503,6 +518,9 @@ export function accumulateVoxels(
   const colorSlots = prepared.colorIndex;
   const colorSpeeds = prepared.colorSpeed;
   let c = grid.orbitColor;
+  // Depth lift (depth-lift.ts) — accumulateFlame's gate and offset exactly.
+  const depthZ = prepared.depthZ;
+  const walkColor = colorLUT !== undefined || depthZ !== 0;
 
   // Graph-directed selection state, resumed from the grid so a chunked
   // render's re-fuse cadence is independent of chunk boundaries (see
@@ -557,7 +575,7 @@ export function accumulateVoxels(
           z = s.z;
           prevBase = s.escaped ? -1 : s.index;
         }
-        if (colorLUT !== undefined) c = 0.5;
+        if (walkColor) c = 0.5;
         chaosLeft = CHAOS_SUB_ORBIT_POINTS;
       }
       chaosLeft--;
@@ -575,7 +593,7 @@ export function accumulateVoxels(
     // including its bit-for-bit reproduction of the old halfway blend at the
     // default speed 0.5. No rng is consumed, so the orbit (and `density`)
     // stays identical to the no-colorLUT path.
-    if (colorLUT !== undefined) {
+    if (walkColor) {
       const speed = colorSpeeds[baseIdx];
       c = c * (1 - speed) + colorSlots[baseIdx] * speed;
     }
@@ -658,7 +676,7 @@ export function accumulateVoxels(
       ny = rng() - 0.5;
       nz = rng() - 0.5;
       // The orbit restarts, so its color coordinate does too.
-      if (colorLUT !== undefined) c = 0.5;
+      if (walkColor) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -725,6 +743,8 @@ export function accumulateVoxels(
         pz = fz;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
 
     // --- bucket into the voxel grid ----------------------------------------
     const vx = Math.floor((px - minX) * invCellX);

@@ -48,6 +48,7 @@ import { BOUNDS_MARGIN, BOUNDS_QUANTILE, VOXEL_BOUNDS_SAMPLES } from "./voxel";
 import type { VoxelBounds, VoxelGrid } from "./voxel";
 import type { Rng } from "./rng";
 import type { Vec3 } from "./types";
+import { depthOffsetZ } from "./depth-lift";
 
 /** Color for a transform outside `palette` — shouldn't happen; mirrors
  * `flame-4d.ts`'s `FALLBACK_COLOR` and `voxel.ts`'s own fallback. */
@@ -235,6 +236,11 @@ export function computeVoxelBounds4(
   // one block and crops the rest. Inert without chi rows.
   const chaosOn = prepared.chaosRows !== null;
   let prevBase = -1;
+  // Depth lift: the pilot walks `c` and lifts z/w exactly as
+  // accumulateVoxels4 does, so the grid encloses the LIFTED cloud.
+  const depthZ = prepared.depthZ;
+  const depthW = prepared.depthW;
+  let c = 0.5;
 
   let x = rng() - 0.5;
   let y = rng() - 0.5;
@@ -263,6 +269,7 @@ export function computeVoxelBounds4(
         w = step.w;
         prevBase = step.escaped ? -1 : step.index;
       }
+      c = 0.5;
     }
     const step = stepOrbit4(prepared, x, y, z, w, rng, rng, prevBase);
     x = step.x;
@@ -270,7 +277,19 @@ export function computeVoxelBounds4(
     z = step.z;
     w = step.w;
     prevBase = step.escaped ? -1 : step.index;
-    const [px, py, pz, pw] = plotPoint4(prepared, x, y, z, w, rng);
+    if (depthZ !== 0) {
+      if (step.escaped) {
+        c = 0.5;
+      } else {
+        const speed = prepared.colorSpeed[step.index];
+        c = c * (1 - speed) + prepared.colorIndex[step.index] * speed;
+      }
+    }
+    const plotted = plotPoint4(prepared, x, y, z, w, rng);
+    const px = plotted[0];
+    const py = plotted[1];
+    const pz = depthZ !== 0 ? plotted[2] + depthOffsetZ(depthZ, c) : plotted[2];
+    const pw = depthW !== null ? plotted[3] + depthW[step.index] : plotted[3];
 
     const projX =
       rotorProj[0] * px +
@@ -481,6 +500,12 @@ export function accumulateVoxels4(
   const colorSlots = prepared.colorIndex;
   const colorSpeeds = prepared.colorSpeed;
   let c = grid.orbitColor;
+  // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even off the
+  // structural mode; z and w offsets lift every plotted point. Both off:
+  // `walkColor` is exactly the old `structural` gate.
+  const depthZ = prepared.depthZ;
+  const depthW = prepared.depthW;
+  const walkColor = structural || depthZ !== 0;
   const positionScratch =
     color.kind === "position" && color.axisColors !== undefined
       ? new Float32Array(3)
@@ -645,7 +670,7 @@ export function accumulateVoxels4(
           w = step.w;
           prevBase = step.escaped ? -1 : step.index;
         }
-        if (structural) c = 0.5;
+        if (walkColor) c = 0.5;
         chaosLeft = CHAOS_SUB_ORBIT_POINTS;
       }
       chaosLeft--;
@@ -662,7 +687,7 @@ export function accumulateVoxels4(
     // accumulateFlame4's formula and ordering exactly. No rng is consumed, so
     // the orbit (and `density`) is identical whether or not structural
     // coloring is in play.
-    if (structural) {
+    if (walkColor) {
       const speed = colorSpeeds[baseIdx];
       c = c * (1 - speed) + colorSlots[baseIdx] * speed;
     }
@@ -758,7 +783,7 @@ export function accumulateVoxels4(
       nz = rng() - 0.5;
       nw = rng() - 0.5;
       // The orbit restarts, so its color coordinate does too.
-      if (structural) c = 0.5;
+      if (walkColor) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -848,6 +873,9 @@ export function accumulateVoxels4(
         pw = fw;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
+    if (depthW !== null) pw += depthW[baseIdx];
 
     if (tiling !== undefined) {
       // Resolve canonical-source color once, before any image transform.

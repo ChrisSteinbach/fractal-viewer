@@ -93,6 +93,7 @@ import type {
 } from "./point-tiling";
 import type { Rng } from "./rng";
 import type { Vec3 } from "./types";
+import { depthOffsetZ } from "./depth-lift";
 
 /** Color for a transform/bucket outside `palette` — shouldn't happen; mirrors
  * `flame.ts`'s `FALLBACK_COLOR` and `color.ts`'s `buildColors4` fallback. */
@@ -229,6 +230,12 @@ export function accumulateFlame4(
   const colorSlots = prepared.colorIndex;
   const colorSpeeds = prepared.colorSpeed;
   let c = hist.orbitColor;
+  // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even off the
+  // structural mode; z and w offsets lift every plotted point. Both off:
+  // `walkColor` is exactly the old `structural` gate.
+  const depthZ = prepared.depthZ;
+  const depthW = prepared.depthW;
+  const walkColor = structural || depthZ !== 0;
   // Reused on the echo path: project into one 3D tuple, invert into the
   // other. The optional output on invertBalloon preserves this hot loop's
   // allocation-free contract even when every iteration gains an echo splat.
@@ -439,7 +446,7 @@ export function accumulateFlame4(
           w = step.w;
           prevBase = step.escaped ? -1 : step.index;
         }
-        if (structural) c = 0.5;
+        if (walkColor) c = 0.5;
         chaosLeft = CHAOS_SUB_ORBIT_POINTS;
       }
       chaosLeft--;
@@ -458,7 +465,7 @@ export function accumulateFlame4(
     // bit-for-bit reproduction of the older halfway blend at the default
     // speed 0.5 (see the argument there). No rng is consumed, so the orbit
     // (and `hits`) is identical whether or not structural coloring is in play.
-    if (structural) {
+    if (walkColor) {
       const speed = colorSpeeds[baseIdx];
       c = c * (1 - speed) + colorSlots[baseIdx] * speed;
     }
@@ -554,7 +561,7 @@ export function accumulateFlame4(
       nz = rng() - 0.5;
       nw = rng() - 0.5;
       // The orbit restarts, so its color coordinate does too.
-      if (structural) c = 0.5;
+      if (walkColor) c = 0.5;
       escaped = true;
     }
     x = nx;
@@ -644,6 +651,9 @@ export function accumulateFlame4(
         pw = fw;
       }
     }
+
+    if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
+    if (depthW !== null) pw += depthW[baseIdx];
 
     if (tilingPlan !== undefined) {
       // Source-owned color is resolved once, before any image transform.
