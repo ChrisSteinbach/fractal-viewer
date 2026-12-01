@@ -127,8 +127,15 @@ export interface MutationOptions {
  * default is the zero map) and assigned parabola's, waves2's and disc2's
  * present-only fields to `nonlinearVariations`. Version 7 nodes refuse
  * rather than re-derive.
+ *
+ * Version 9's cause: flam3 batch 4 (flower, blob, pre_blur, ngon, fan2,
+ * pie) widened the wildcard pool (pre_blur excluded — it is a jitter stage,
+ * not a warp to swap in) and assigned the flower/blob/ngon/fan2/pie
+ * present-only fields to `nonlinearVariations`, each clamped to its editor
+ * span (pie thickness to [0, 1]). Version 8 nodes refuse rather than
+ * re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 8 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 9 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -440,7 +447,8 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     type !== "linear" &&
     type !== "pdj" &&
     type !== "perspective" &&
-    type !== "parabola",
+    type !== "parabola" &&
+    type !== "pre_blur",
 );
 
 /**
@@ -719,7 +727,12 @@ function jitterVariationEntry(
     v.type === "super_shape" ||
     v.type === "parabola" ||
     v.type === "waves2" ||
-    v.type === "disc2"
+    v.type === "disc2" ||
+    v.type === "flower" ||
+    v.type === "blob" ||
+    v.type === "ngon" ||
+    v.type === "fan2" ||
+    v.type === "pie"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -977,6 +990,92 @@ function jitterParametricVariationEntry(
       v.disc2Twist,
       spread,
       DISC2_TWIST_CLAMP,
+    );
+  }
+  if (v.flowerPetals !== undefined) {
+    result.flowerPetals = jitterExactFlam3Coefficient(
+      rng,
+      v.flowerPetals,
+      spread,
+      12,
+    );
+  }
+  if (v.flowerHoles !== undefined) {
+    result.flowerHoles = jitterExactFlam3Coefficient(
+      rng,
+      v.flowerHoles,
+      spread,
+      4,
+    );
+  }
+  if (v.blobLow !== undefined) {
+    result.blobLow = jitterExactFlam3Coefficient(rng, v.blobLow, spread, 2);
+  }
+  if (v.blobHigh !== undefined) {
+    result.blobHigh = jitterExactFlam3Coefficient(rng, v.blobHigh, spread, 2);
+  }
+  if (v.blobWaves !== undefined) {
+    result.blobWaves = jitterExactFlam3Coefficient(
+      rng,
+      v.blobWaves,
+      spread,
+      16,
+    );
+  }
+  if (v.ngonSides !== undefined) {
+    result.ngonSides = jitterExactFlam3Coefficient(
+      rng,
+      v.ngonSides,
+      spread,
+      16,
+    );
+  }
+  if (v.ngonPower !== undefined) {
+    result.ngonPower = jitterExactFlam3Coefficient(rng, v.ngonPower, spread, 4);
+  }
+  if (v.ngonCorners !== undefined) {
+    result.ngonCorners = jitterExactFlam3Coefficient(
+      rng,
+      v.ngonCorners,
+      spread,
+      9,
+    );
+  }
+  if (v.ngonCircle !== undefined) {
+    result.ngonCircle = jitterExactFlam3Coefficient(
+      rng,
+      v.ngonCircle,
+      spread,
+      5,
+    );
+  }
+  if (v.fan2X !== undefined) {
+    result.fan2X = jitterExactFlam3Coefficient(rng, v.fan2X, spread, 2);
+  }
+  if (v.fan2Y !== undefined) {
+    result.fan2Y = jitterExactFlam3Coefficient(rng, v.fan2Y, spread, 10);
+  }
+  if (v.pieSlices !== undefined) {
+    result.pieSlices = jitterExactFlam3Coefficient(
+      rng,
+      v.pieSlices,
+      spread,
+      12,
+    );
+  }
+  if (v.pieRotation !== undefined) {
+    result.pieRotation = jitterExactFlam3Coefficient(
+      rng,
+      v.pieRotation,
+      spread,
+      7,
+    );
+  }
+  if (v.pieThickness !== undefined) {
+    result.pieThickness = clamp(
+      jitterExactFlam3Coefficient(rng, v.pieThickness, spread, 1),
+      0,
+      1,
     );
   }
   if (v.julianDist !== undefined) {

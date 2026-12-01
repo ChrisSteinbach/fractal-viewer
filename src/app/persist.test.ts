@@ -1111,6 +1111,16 @@ describe("decodeScene transform variation fold radii", () => {
             },
             { type: "parabola", weight: 0.3, parabolaHeight: 1.2 },
             { type: "disc2", weight: 0.2, disc2Rot: 0.9, disc2Twist: 7 },
+            { type: "pre_blur", weight: 0.5 },
+            {
+              type: "ngon",
+              weight: 0.3,
+              ngonSides: 4,
+              ngonPower: 2,
+              ngonCorners: 1.5,
+              ngonCircle: 0.5,
+            },
+            { type: "pie", weight: 0.2, pieSlices: 5, pieThickness: 0.3 },
           ],
         },
       ],
@@ -1163,6 +1173,16 @@ describe("decodeScene transform variation fold radii", () => {
       },
       { type: "parabola", weight: 0.3, parabolaHeight: 1.2 },
       { type: "disc2", weight: 0.2, disc2Rot: 0.9, disc2Twist: 7 },
+      { type: "pre_blur", weight: 0.5 },
+      {
+        type: "ngon",
+        weight: 0.3,
+        ngonSides: 4,
+        ngonPower: 2,
+        ngonCorners: 1.5,
+        ngonCircle: 0.5,
+      },
+      { type: "pie", weight: 0.2, pieSlices: 5, pieThickness: 0.3 },
     ]);
   });
 

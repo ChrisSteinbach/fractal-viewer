@@ -195,6 +195,12 @@ describe("analyzeBulbSystem", () => {
       "disc2",
       "secant2",
       "arch",
+      "flower",
+      "blob",
+      "pre_blur",
+      "ngon",
+      "fan2",
+      "pie",
     ] as const) {
       const analysis = analyzeBulbSystem([
         bulbSystem({ variations: [{ type, weight: 1 }] }),

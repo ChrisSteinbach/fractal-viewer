@@ -17,8 +17,9 @@ import { clamp } from "./vec";
  * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
  * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
  * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
- * `cross` and batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
- * `secant2`/`arch`) act in the
+ * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
+ * `secant2`/`arch` and batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
+ * `pie`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -38,7 +39,7 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
 const EPS = 1e-12;
 
 /** flam3's own `EPS` constant. Kept separate because legacy `rings`,
- * `waves`, `hyperbolic`, `rings2`, `fan` and `cross` put it directly into the authored
+ * `waves`, `hyperbolic`, `rings2`, `fan`, `cross`, `ngon` and `fan2` put it directly into the authored
  * formula, rather than using this module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
@@ -757,8 +758,133 @@ export function resolveDisc2Params(v: Variation): Disc2Params {
   return { rot, twist, timespi: rot * Math.PI, sinadd, cosadd };
 }
 
+/* ---- flam3 batch 4 ------------------------------------------------ */
+
+const finiteOr = (n: number | undefined, dflt: number): number =>
+  Number.isFinite(n) ? (n as number) : dflt;
+
+/** flower's resolved petals and holes. */
+export interface FlowerParams {
+  petals: number;
+  holes: number;
+}
+/** flam3's flower initializer. */
+export const CLASSIC_FLOWER_PARAMS: Readonly<FlowerParams> = {
+  petals: 0,
+  holes: 0,
+};
+/** Resolve flower's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveFlowerParams(v: Variation): FlowerParams {
+  const d = CLASSIC_FLOWER_PARAMS;
+  return {
+    petals: finiteOr(v.flowerPetals, d.petals),
+    holes: finiteOr(v.flowerHoles, d.holes),
+  };
+}
+
+/** blob's resolved low/high radii and wave count. */
+export interface BlobParams {
+  low: number;
+  high: number;
+  waves: number;
+}
+/** flam3's blob initializer. */
+export const CLASSIC_BLOB_PARAMS: Readonly<BlobParams> = {
+  low: 0,
+  high: 1,
+  waves: 1,
+};
+/** Resolve blob's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveBlobParams(v: Variation): BlobParams {
+  const d = CLASSIC_BLOB_PARAMS;
+  return {
+    low: finiteOr(v.blobLow, d.low),
+    high: finiteOr(v.blobHigh, d.high),
+    waves: finiteOr(v.blobWaves, d.waves),
+  };
+}
+
+/** ngon's resolved sides, power, corners and circle. */
+export interface NgonParams {
+  sides: number;
+  power: number;
+  corners: number;
+  circle: number;
+}
+/** flam3's ngon initializer. */
+export const CLASSIC_NGON_PARAMS: Readonly<NgonParams> = {
+  sides: 5,
+  power: 3,
+  corners: 2,
+  circle: 1,
+};
+/** Resolve ngon's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveNgonParams(v: Variation): NgonParams {
+  const d = CLASSIC_NGON_PARAMS;
+  return {
+    sides: finiteOr(v.ngonSides, d.sides),
+    power: finiteOr(v.ngonPower, d.power),
+    corners: finiteOr(v.ngonCorners, d.corners),
+    circle: finiteOr(v.ngonCircle, d.circle),
+  };
+}
+
+/** fan2's resolved x/y. */
+export interface Fan2Params {
+  x: number;
+  y: number;
+}
+/** flam3's fan2 initializer. */
+export const CLASSIC_FAN2_PARAMS: Readonly<Fan2Params> = { x: 0, y: 0 };
+/** Resolve fan2's parameters (absent or non-finite ⇒ 0). */
+export function resolveFan2Params(v: Variation): Fan2Params {
+  return { x: finiteOr(v.fan2X, 0), y: finiteOr(v.fan2Y, 0) };
+}
+/** fan2's sector width `dx = π(x² + EPS)`, flam3's own expression — the
+ * CPU closure and the GPU lane's pool value both come from here. */
+export function fan2Dx(x: number): number {
+  return Math.PI * (x * x + FLAM3_EPS);
+}
+
+/** pie's resolved slices, rotation and thickness. */
+export interface PieParams {
+  slices: number;
+  rotation: number;
+  thickness: number;
+}
+/** flam3's pie initializer. */
+export const CLASSIC_PIE_PARAMS: Readonly<PieParams> = {
+  slices: 6,
+  rotation: 0,
+  thickness: 0.5,
+};
+/** Resolve pie's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolvePieParams(v: Variation): PieParams {
+  const d = CLASSIC_PIE_PARAMS;
+  return {
+    slices: finiteOr(v.pieSlices, d.slices),
+    rotation: finiteOr(v.pieRotation, d.rotation),
+    thickness: finiteOr(v.pieThickness, d.thickness),
+  };
+}
+
+/** The summed pre_blur weight of a variation list — flam3's `has_preblur`.
+ * pre_blur is not a summed term: flam3 jitters the affine output by
+ * `rndG·(cos, sin)(2πU₅)`, `rndG = weight·(U₁+U₂+U₃+U₄-2)`, BEFORE every
+ * other variation reads it. Repeated entries add (one flam3 xform carries
+ * one weight). The CPU composers and both GPU packers read it here. */
+export function preBlurWeight(
+  variations: readonly Variation[] | undefined,
+): number {
+  let total = 0;
+  for (const v of variations ?? []) {
+    if (v.type === "pre_blur" && Number.isFinite(v.weight)) total += v.weight;
+  }
+  return total;
+}
+
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batches 1, 2, 3 and 5. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1 to 5. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -792,7 +918,13 @@ export type ExactFlam3VariationType =
   | "waves2"
   | "disc2"
   | "secant2"
-  | "arch";
+  | "arch"
+  | "flower"
+  | "blob"
+  | "pre_blur"
+  | "ngon"
+  | "fan2"
+  | "pie";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -828,7 +960,13 @@ export function isExactFlam3VariationType(
     type === "waves2" ||
     type === "disc2" ||
     type === "secant2" ||
-    type === "arch"
+    type === "arch" ||
+    type === "flower" ||
+    type === "blob" ||
+    type === "pre_blur" ||
+    type === "ngon" ||
+    type === "fan2" ||
+    type === "pie"
   );
 }
 
@@ -1078,6 +1216,87 @@ export function archVariationFn(weight: number): VariationFn {
     const a = rng() * weight * Math.PI;
     const s = Math.sin(a);
     return [s, (s * s) / Math.cos(a), z];
+  };
+}
+
+/** flam3 var51 (`flower`): ONE draw, `θ = atan2(y, x)`, `k = (U - holes)·
+ * cos(petals·θ)/r`, output `k·(x, y)`. The `/ r` pole takes planar zero
+ * (the draw is still taken there, as flam3 takes it). */
+export function flowerVariationFn(p: FlowerParams): VariationFn {
+  const { petals, holes } = p;
+  return (x, y, z, rng) => {
+    const u = rng();
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const k = ((u - holes) * Math.cos(petals * Math.atan2(y, x))) / r;
+    return [k * x, k * y, z];
+  };
+}
+
+/** flam3 var23 (`blob`): `a = atan2(x, y)` (flam3's swapped precalc_atan),
+ * `R = r·(low + (high-low)·(½ + ½·sin(waves·a)))`, output `(x/r·R, y/r·R)`
+ * (flam3's precalc_sina/cosa). Planar zero at the origin, where flam3's
+ * `x/r` is NaN. */
+export function blobVariationFn(p: BlobParams): VariationFn {
+  const { low, high, waves } = p;
+  const diff = high - low;
+  return (x, y, z) => {
+    const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0, z];
+    const R =
+      r * (low + diff * (0.5 + 0.5 * Math.sin(waves * Math.atan2(x, y))));
+    return [(x / r) * R, (y / r) * R, z];
+  };
+}
+
+/** flam3 var38 (`ngon`): `b = 2π/sides`, `φ = θ - b·⌊θ/b⌋` (θ = atan2(y,
+ * x)) folded to `(-b/2, b/2]`, `amp = (corners·(1/(cos φ + EPS) - 1) +
+ * circle)/(r^power + EPS)`, output `amp·(x, y)`. Finite at the origin
+ * (flam3's EPS); sides 0 is NaN in flam3 and here alike. */
+export function ngonVariationFn(p: NgonParams): VariationFn {
+  const { sides, power, corners, circle } = p;
+  const b = (2 * Math.PI) / sides;
+  const halfPower = power / 2;
+  return (x, y, z) => {
+    const rf = Math.pow(x * x + y * y, halfPower);
+    const theta = Math.atan2(y, x);
+    let phi = theta - b * Math.floor(theta / b);
+    if (phi > b / 2) phi -= b;
+    const amp =
+      (corners * (1 / (Math.cos(phi) + FLAM3_EPS) - 1) + circle) /
+      (rf + FLAM3_EPS);
+    return [x * amp, y * amp, z];
+  };
+}
+
+/** flam3 var25 (`fan2`): `dx = π(x² + EPS)`, `a = atan2(x, y)` (swapped),
+ * `t = a + y - dx·(int)((a + y)/dx)` with flam3's x86 int cast
+ * ({@link flam3IntCast} — it overflows at the default x = 0 for |a + y| >
+ * ~0.67), `a ∓ dx/2` by `t > dx/2`, output `r·(sin a, cos a)` — sine first,
+ * unlike fan. */
+export function fan2VariationFn(p: Fan2Params): VariationFn {
+  const dx = fan2Dx(p.x);
+  const dy = p.y;
+  const dx2 = 0.5 * dx;
+  return (x, y, z) => {
+    const r = Math.hypot(x, y);
+    let a = Math.atan2(x, y);
+    const t = a + dy - dx * flam3IntCast((a + dy) / dx);
+    a = t > dx2 ? a - dx2 : a + dx2;
+    return [r * Math.sin(a), r * Math.cos(a), z];
+  };
+}
+
+/** flam3 var37 (`pie`): THREE draws — slice `(int)(U₁·slices + ½)`
+ * (flam3's int cast), angle `rotation + 2π(slice + U₂·thickness)/slices`,
+ * radius U₃ — output `U₃·(cos, sin)(angle)`. The input point is not read. */
+export function pieVariationFn(p: PieParams): VariationFn {
+  const { slices, rotation, thickness } = p;
+  return (_x, _y, z, rng) => {
+    const sl = flam3IntCast(rng() * slices + 0.5);
+    const a = rotation + (2 * Math.PI * (sl + rng() * thickness)) / slices;
+    const r = rng();
+    return [r * Math.cos(a), r * Math.sin(a), z];
   };
 }
 
@@ -1601,6 +1820,16 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   // its own weight (secant2VariationFn/archVariationFn).
   secant2: secant2VariationFn(1),
   arch: archVariationFn(1),
+
+  // flam3 batch 4 at its defaults.
+  flower: flowerVariationFn(CLASSIC_FLOWER_PARAMS),
+  blob: blobVariationFn(CLASSIC_BLOB_PARAMS),
+  // pre_blur is never summed: the composers lift it out of the list (see
+  // composeVariations), so this entry is only the registry's totality.
+  pre_blur: (_x, _y, z) => [0, 0, z],
+  ngon: ngonVariationFn(CLASSIC_NGON_PARAMS),
+  fan2: fan2VariationFn(CLASSIC_FAN2_PARAMS),
+  pie: pieVariationFn(CLASSIC_PIE_PARAMS),
 };
 
 /**
@@ -1650,7 +1879,10 @@ export function composeVariations(
   // document runs the same functions, not merely the same numbers. Parallel
   // arrays rather than a [fn, weight] tuple list, so the hot closure below
   // indexes two flat arrays instead of destructuring a tuple on every call.
-  const fns: VariationFn[] = active.map((v) => {
+  // pre_blur is lifted out of the sum (flam3's has_preblur stage).
+  const preBlur = preBlurWeight(active);
+  const summed = active.filter((v) => v.type !== "pre_blur");
+  const fns: VariationFn[] = summed.map((v) => {
     if (isFoldVariationType(v.type)) {
       return foldVariationFn(v.type, resolveFoldRadii(v));
     }
@@ -1724,11 +1956,42 @@ export function composeVariations(
     }
     if (v.type === "secant2") return secant2VariationFn(v.weight);
     if (v.type === "arch") return archVariationFn(v.weight);
+    if (v.type === "flower") return flowerVariationFn(resolveFlowerParams(v));
+    if (v.type === "blob") return blobVariationFn(resolveBlobParams(v));
+    if (v.type === "ngon") return ngonVariationFn(resolveNgonParams(v));
+    if (v.type === "fan2") return fan2VariationFn(resolveFan2Params(v));
+    if (v.type === "pie") return pieVariationFn(resolvePieParams(v));
     return VARIATIONS[v.type];
   });
-  const weights: number[] = active.map((v) => v.weight);
+  const weights: number[] = summed.map((v) => v.weight);
   const n = fns.length;
   const out: Vec3 = [0, 0, 0];
+
+  if (preBlur !== 0) {
+    // flam3's pre_blur stage: five draws jitter the affine output before
+    // any summed term reads it. With nothing else in the list the sum is
+    // empty and the point maps to the origin, exactly as in flam3.
+    return (x, y, z, rng) => {
+      const g = preBlur * (rng() + rng() + rng() + rng() - 2);
+      const a = rng() * TWO_PI;
+      const jx = x + g * Math.cos(a);
+      const jy = y + g * Math.sin(a);
+      let ox = 0;
+      let oy = 0;
+      let oz = 0;
+      for (let i = 0; i < n; i++) {
+        const [vx, vy, vz] = fns[i](jx, jy, z, rng);
+        const w = weights[i];
+        ox += w * vx;
+        oy += w * vy;
+        oz += w * vz;
+      }
+      out[0] = ox;
+      out[1] = oy;
+      out[2] = oz;
+      return out;
+    };
+  }
 
   return (x, y, z, rng) => {
     let ox = 0;

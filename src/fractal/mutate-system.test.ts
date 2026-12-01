@@ -714,6 +714,32 @@ describe("mutateSystem flam3 batch 5 parameters", () => {
   });
 });
 
+describe("mutateSystem flam3 batch 4 parameters", () => {
+  it("jitters an authored pie thickness within [0, 1] and never materializes absent fields", () => {
+    const map: Transform = {
+      ...sierpinskiTetrahedron()[0],
+      variations: [
+        { type: "pie", weight: 0.5, pieThickness: 0.995 },
+        { type: "linear", weight: 0.6 },
+      ],
+    };
+    const base = system({
+      transforms: [map, ...sierpinskiTetrahedron().slice(1)],
+    });
+    let sawChange = false;
+    for (let seed = 0; seed < 12; seed++) {
+      const [pie] = mutateSystem(base, mulberry32(seed)).transforms[0]
+        .variations!;
+      sawChange ||= pie.pieThickness !== 0.995;
+      expect(pie.pieThickness).toBeGreaterThanOrEqual(0);
+      expect(pie.pieThickness).toBeLessThanOrEqual(1);
+      expect("pieSlices" in pie, `seed ${seed}`).toBe(false);
+      expect("pieRotation" in pie, `seed ${seed}`).toBe(false);
+    }
+    expect(sawChange).toBe(true);
+  });
+});
+
 describe("mutateSystem rectangles parameters", () => {
   it("jitters an authored rectangles size within [-2, 2] and never materializes the other", () => {
     const map: Transform = {
@@ -1459,16 +1485,16 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v8 output behind the algorithm version", () => {
-    // v8's flam3 batch-5 vocabulary/parameter assignment is a deliberate
+  it("pins the complete v9 output behind the algorithm version", () => {
+    // v9's flam3 batch-4 vocabulary/parameter assignment is a deliberate
     // versioned output change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022
-    // -> v6 b2f81abe -> v7 2b558927 -> v8). This
+    // -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9). This
     // fixture carries none of the new fields, so the movement is the
     // version-fed derived stream seed and the widened wildcard pool, not a
     // changed pre-existing jitter rule.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("ef0d54d2");
+    ).toBe("062c4ffd");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

@@ -133,6 +133,13 @@ import {
   resolveDisc2Params,
   resolveParabolaParams,
   resolveWaves2Params,
+  resolveBlobParams,
+  resolveFan2Params,
+  resolveFlowerParams,
+  resolveNgonParams,
+  resolvePieParams,
+  fan2Dx,
+  preBlurWeight,
   rings2Dx,
 } from "./variations";
 import { buildPaletteLUT } from "./palette";
@@ -260,6 +267,17 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   disc2: 47,
   secant2: 48,
   arch: 49,
+  // flam3 batch 4. flower (petals, holes), blob (low, high, waves), ngon
+  // (sides, power, corners, circle), fan2 (dx, y) and pie (slices,
+  // rotation, thickness) ride the pool. pre_blur is NEVER a lane: the
+  // packer lifts its weight into the slot's preBlurWeight stage; its index
+  // only keeps this table total (case 52 is the unreachable zero term).
+  flower: 50,
+  blob: 51,
+  pre_blur: 52,
+  ngon: 53,
+  fan2: 54,
+  pie: 55,
 };
 
 /**
@@ -386,7 +404,8 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   varParams and the two Extra arrays) is now written zero and never read;
  *   their offsets stay frozen. Layout ({@link writeSlotLanes}, shared
  *   verbatim with Slot4):
- *   1232 laneCount u32 | 1236..1247 pad |
+ *   1232 laneCount u32 | 1236 preBlurWeight f32 (flam3's pre_blur stage;
+ *   the first pad word — zero, its old value, means none) | 1240..1247 pad |
  *   1248 laneWeights array<vec4f, {@link MAX_SLOT_LANES}/4> |
  *   1312 laneTypes array<vec4u, {@link MAX_SLOT_LANES}/4> — lane code
  *   `type | (paramOffset << 16)` |
@@ -554,7 +573,9 @@ struct Slot {
   // (paramOffset << 16), its parameters paramPool floats from paramOffset
   // (writeSlotLanes; MAX_SLOT_LANES and MAX_SLOT_PARAM_FLOATS size them).
   laneCount: u32,
-  _lanePad0: u32,
+  // flam3's pre_blur stage weight (writeSlotLanes; 0 = none, the pad's
+  // old zero) — the lane block's first pad word, so no offset moves.
+  preBlurWeight: f32,
   _lanePad1: u32,
   _lanePad2: u32,
   laneWeights: array<vec4f, ${MAX_SLOT_LANES / 4}>,
@@ -1442,6 +1463,79 @@ fn applyVariation(
       let s = sin(a);
       return vec3f(s, s * s / cos(a), p.z);
     }
+    case 50u: { // flower — flam3 var51; pool (petals, holes). ONE draw, taken
+      // at the pole too; the / r pole takes planar zero.
+      let petals = slotParam(slotIdx, po);
+      let holes = slotParam(slotIdx, po + 1u);
+      let u = rand01(rng);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let k = (u - holes) * cos(petals * atan2(p.y, p.x)) / r;
+      return vec3f(k * p.x, k * p.y, p.z);
+    }
+    case 51u: { // blob — flam3 var23; pool (low, high, waves). a = atan2(x, y),
+      // flam3's swapped precalc_atan; planar zero at the origin.
+      let low = slotParam(slotIdx, po);
+      let high = slotParam(slotIdx, po + 1u);
+      let waves = slotParam(slotIdx, po + 2u);
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let R = r * (low + (high - low) * (0.5 + 0.5 * sin(waves * atan2(p.x, p.y))));
+      return vec3f(p.x / r * R, p.y / r * R, p.z);
+    }
+    case 52u: { // pre_blur — never a lane: the packer lifts it into the slot's
+      // preBlurWeight stage (applySlot). Unreachable; the zero sum term.
+      return vec3f(0.0, 0.0, p.z);
+    }
+    case 53u: { // ngon — flam3 var38; pool (sides, power, corners, circle).
+      // C's atan2(0, 0) = 0 spelled out; flam3Pow for r² = 0.
+      let sides = slotParam(slotIdx, po);
+      let power = slotParam(slotIdx, po + 1u);
+      let corners = slotParam(slotIdx, po + 2u);
+      let circle = slotParam(slotIdx, po + 3u);
+      let rf = flam3Pow(dot(p.xy, p.xy), power / 2.0);
+      let theta = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0);
+      let b = 2.0 * PI / sides;
+      var phi = theta - b * floor(theta / b);
+      if (phi > b / 2.0) {
+        phi -= b;
+      }
+      let amp = (corners * (1.0 / (cos(phi) + FLAM3_EPS) - 1.0) + circle) / (rf + FLAM3_EPS);
+      return vec3f(p.x * amp, p.y * amp, p.z);
+    }
+    case 54u: { // fan2 — flam3 var25; pool (dx = π(x² + EPS), y). a =
+      // atan2(x, y) (swapped); flam3's x86 (int) cast spelled out (it
+      // overflows at the default x = 0); output sine first, unlike fan.
+      let dx = slotParam(slotIdx, po);
+      let dy = slotParam(slotIdx, po + 1u);
+      let dx2 = 0.5 * dx;
+      let r = length(p.xy);
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      var a = atan2(p.x, p.y);
+      let q = (a + dy) / dx;
+      let n = select(-2147483648.0, trunc(q), q < 2147483648.0 && q >= -2147483648.0);
+      let t = a + dy - dx * n;
+      a += select(dx2, -dx2, t > dx2);
+      return vec3f(r * sin(a), r * cos(a), p.z);
+    }
+    case 55u: { // pie — flam3 var37; pool (slices, rotation, thickness).
+      // THREE draws (slice, thickness, radius); flam3's (int) cast spelled
+      // out; the input point is not read.
+      let slices = slotParam(slotIdx, po);
+      let rotation = slotParam(slotIdx, po + 1u);
+      let thickness = slotParam(slotIdx, po + 2u);
+      let q = rand01(rng) * slices + 0.5;
+      let sl = select(-2147483648.0, trunc(q), q < 2147483648.0 && q >= -2147483648.0);
+      let a = rotation + 2.0 * PI * (sl + rand01(rng) * thickness) / slices;
+      let r = rand01(rng);
+      return vec3f(r * cos(a), r * sin(a), p.z);
+    }
     default: {
       return p;
     }
@@ -1475,12 +1569,12 @@ fn applySlot(slotIdx: u32, p: vec3f, rng: ptr<function, vec2u>) -> vec3f {
       dot(s.rowZ.xyz, sample) + s.rowZ.w,
     );
   } else {
-    let a = vec3f(
+    let a0 = vec3f(
       dot(s.rowX.xyz, p) + s.rowX.w,
       dot(s.rowY.xyz, p) + s.rowY.w,
       dot(s.rowZ.xyz, p) + s.rowZ.w,
     );
-    q = a;
+    q = a0;
     // The sparse lanes (the appended lane block): laneCount active
     // entries in list order, each a (type | paramOffset << 16) code and a
     // weight, its parameters in the slot's pool at that offset. Lane reads
@@ -1490,7 +1584,16 @@ fn applySlot(slotIdx: u32, p: vec3f, rng: ptr<function, vec2u>) -> vec3f {
     // Naga/Firefox is stricter) — indexing through a reference is
     // unambiguously valid everywhere.
     let laneCount = s.laneCount;
-    if (laneCount > 0u) {
+    let preBlur = s.preBlurWeight;
+    if (laneCount > 0u || preBlur != 0.0) {
+      // flam3's pre_blur stage: five draws jitter the affine output before
+      // any lane reads it; with no lanes the sum is empty (the origin).
+      var a = a0;
+      if (preBlur != 0.0) {
+        let g = preBlur * (rand01(rng) + rand01(rng) + rand01(rng) + rand01(rng) - 2.0);
+        let ang = rand01(rng) * 2.0 * PI;
+        a = vec3f(a.x + g * cos(ang), a.y + g * sin(ang), a.z);
+      }
       // rings' coefficient is the slot's own affine x-translation, read once.
       let ringsDx = slots[slotIdx].rowX.w * slots[slotIdx].rowX.w + FLAM3_EPS;
       var acc = vec3f(0.0);
@@ -1906,6 +2009,9 @@ const EP_ROT2 = 20;
  */
 const SLOT_LANE_BLOCK = 308;
 const LANE_COUNT = 0;
+/** The lane block's first pad word, now flam3's pre_blur stage weight
+ * (`preBlurWeight: f32`; zero, the pad's old value, means none). */
+const LANE_PRE_BLUR = 1;
 const LANE_WEIGHTS = 4;
 const LANE_TYPES = LANE_WEIGHTS + MAX_SLOT_LANES; // 20.
 const LANE_PARAM_POOL = LANE_TYPES + MAX_SLOT_LANES; // 36.
@@ -2072,6 +2178,9 @@ function writeSlotPost(
  *   clamp and precalc, six floats;
  * - parabola: (height, width); waves2: (scalex, scaley, freqx, freqy);
  *   disc2: (timespi, sinadd, cosadd) — flam3's precalc, run by the resolver;
+ * - flower: (petals, holes); blob: (low, high, waves); ngon: (sides, power,
+ *   corners, circle); fan2: (dx = π(x² + EPS), y); pie: (slices, rotation,
+ *   thickness);
  * - every other type: none (rings', waves', fan's and popcorn's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
@@ -2126,15 +2235,36 @@ export function variationLaneParams(v: Variation): number[] {
     const p = resolveDisc2Params(v);
     return [p.timespi, p.sinadd, p.cosadd];
   }
+  if (v.type === "flower") {
+    const p = resolveFlowerParams(v);
+    return [p.petals, p.holes];
+  }
+  if (v.type === "blob") {
+    const p = resolveBlobParams(v);
+    return [p.low, p.high, p.waves];
+  }
+  if (v.type === "ngon") {
+    const p = resolveNgonParams(v);
+    return [p.sides, p.power, p.corners, p.circle];
+  }
+  if (v.type === "fan2") {
+    const p = resolveFan2Params(v);
+    return [fan2Dx(p.x), p.y];
+  }
+  if (v.type === "pie") {
+    const p = resolvePieParams(v);
+    return [p.slices, p.rotation, p.thickness];
+  }
   return [];
 }
 
 /** `composeVariations`' filter (drop non-finite or zero weight), order
  * preserved — the kernel's lane loop consumes the RNG left to right exactly
- * as the CPU blend does, and dropped entries are compacted out. */
+ * as the CPU blend does, and dropped entries are compacted out. pre_blur is
+ * dropped too: it is the slot's preBlurWeight stage, never a summed lane. */
 function activeVariations(variations: Transform["variations"]): Variation[] {
   return (variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
+    (v) => Number.isFinite(v.weight) && v.weight !== 0 && v.type !== "pre_blur",
   );
 }
 
@@ -2245,7 +2375,8 @@ export function packVariations(
  * Write packed sparse lanes at a slot's lane block — shared by both
  * kernels' packers, which differ only in where the block starts
  * (`laneBase` = the element index of `laneCount`). Layout from `laneBase`:
- * `laneCount` (+3 pad), `laneWeights` ({@link MAX_SLOT_LANES} f32),
+ * `laneCount`, `preBlurWeight` (flam3's pre_blur stage, 0 = none; +2 pad),
+ * `laneWeights` ({@link MAX_SLOT_LANES} f32),
  * `laneTypes` ({@link MAX_SLOT_LANES} u32 codes), `paramPool`
  * ({@link MAX_SLOT_PARAM_FLOATS} f32). An empty list leaves everything at
  * the `ArrayBuffer`'s zero default — `laneCount` 0, the kernel's "keep the
@@ -2259,6 +2390,7 @@ export function writeSlotLanes(
 ): void {
   const { codes, weights, pool } = packVariations(variations);
   u32[laneBase + LANE_COUNT] = codes.length;
+  f32[laneBase + LANE_PRE_BLUR] = preBlurWeight(variations);
   for (let i = 0; i < codes.length; i++) {
     f32[laneBase + LANE_WEIGHTS + i] = weights[i];
     u32[laneBase + LANE_TYPES + i] = codes[i];

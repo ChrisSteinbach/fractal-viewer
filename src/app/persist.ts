@@ -1606,6 +1606,34 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (disc2Rot !== undefined) decoded.disc2Rot = disc2Rot;
     const disc2Twist = decodeVariationParam(v.disc2Twist);
     if (disc2Twist !== undefined) decoded.disc2Twist = disc2Twist;
+    const flowerPetals = decodeVariationParam(v.flowerPetals);
+    if (flowerPetals !== undefined) decoded.flowerPetals = flowerPetals;
+    const flowerHoles = decodeVariationParam(v.flowerHoles);
+    if (flowerHoles !== undefined) decoded.flowerHoles = flowerHoles;
+    const blobLow = decodeVariationParam(v.blobLow);
+    if (blobLow !== undefined) decoded.blobLow = blobLow;
+    const blobHigh = decodeVariationParam(v.blobHigh);
+    if (blobHigh !== undefined) decoded.blobHigh = blobHigh;
+    const blobWaves = decodeVariationParam(v.blobWaves);
+    if (blobWaves !== undefined) decoded.blobWaves = blobWaves;
+    const ngonSides = decodeVariationParam(v.ngonSides);
+    if (ngonSides !== undefined) decoded.ngonSides = ngonSides;
+    const ngonPower = decodeVariationParam(v.ngonPower);
+    if (ngonPower !== undefined) decoded.ngonPower = ngonPower;
+    const ngonCorners = decodeVariationParam(v.ngonCorners);
+    if (ngonCorners !== undefined) decoded.ngonCorners = ngonCorners;
+    const ngonCircle = decodeVariationParam(v.ngonCircle);
+    if (ngonCircle !== undefined) decoded.ngonCircle = ngonCircle;
+    const fan2X = decodeVariationParam(v.fan2X);
+    if (fan2X !== undefined) decoded.fan2X = fan2X;
+    const fan2Y = decodeVariationParam(v.fan2Y);
+    if (fan2Y !== undefined) decoded.fan2Y = fan2Y;
+    const pieSlices = decodeVariationParam(v.pieSlices);
+    if (pieSlices !== undefined) decoded.pieSlices = pieSlices;
+    const pieRotation = decodeVariationParam(v.pieRotation);
+    if (pieRotation !== undefined) decoded.pieRotation = pieRotation;
+    const pieThickness = decodeVariationParam(v.pieThickness);
+    if (pieThickness !== undefined) decoded.pieThickness = pieThickness;
     variations.push(decoded);
   }
   return variations;
@@ -2925,6 +2953,20 @@ interface EncodedVariation {
   waves2FreqY?: number;
   disc2Rot?: number;
   disc2Twist?: number;
+  flowerPetals?: number;
+  flowerHoles?: number;
+  blobLow?: number;
+  blobHigh?: number;
+  blobWaves?: number;
+  ngonSides?: number;
+  ngonPower?: number;
+  ngonCorners?: number;
+  ngonCircle?: number;
+  fan2X?: number;
+  fan2Y?: number;
+  pieSlices?: number;
+  pieRotation?: number;
+  pieThickness?: number;
 }
 
 /**
@@ -3532,6 +3574,40 @@ function encodeTransform(
         if (disc2Rot !== undefined) ev.disc2Rot = disc2Rot;
         const disc2Twist = encodeVariationParam(v.disc2Twist, geometryNumber);
         if (disc2Twist !== undefined) ev.disc2Twist = disc2Twist;
+        const flowerPetals = encodeVariationParam(
+          v.flowerPetals,
+          geometryNumber,
+        );
+        if (flowerPetals !== undefined) ev.flowerPetals = flowerPetals;
+        const flowerHoles = encodeVariationParam(v.flowerHoles, geometryNumber);
+        if (flowerHoles !== undefined) ev.flowerHoles = flowerHoles;
+        const blobLow = encodeVariationParam(v.blobLow, geometryNumber);
+        if (blobLow !== undefined) ev.blobLow = blobLow;
+        const blobHigh = encodeVariationParam(v.blobHigh, geometryNumber);
+        if (blobHigh !== undefined) ev.blobHigh = blobHigh;
+        const blobWaves = encodeVariationParam(v.blobWaves, geometryNumber);
+        if (blobWaves !== undefined) ev.blobWaves = blobWaves;
+        const ngonSides = encodeVariationParam(v.ngonSides, geometryNumber);
+        if (ngonSides !== undefined) ev.ngonSides = ngonSides;
+        const ngonPower = encodeVariationParam(v.ngonPower, geometryNumber);
+        if (ngonPower !== undefined) ev.ngonPower = ngonPower;
+        const ngonCorners = encodeVariationParam(v.ngonCorners, geometryNumber);
+        if (ngonCorners !== undefined) ev.ngonCorners = ngonCorners;
+        const ngonCircle = encodeVariationParam(v.ngonCircle, geometryNumber);
+        if (ngonCircle !== undefined) ev.ngonCircle = ngonCircle;
+        const fan2X = encodeVariationParam(v.fan2X, geometryNumber);
+        if (fan2X !== undefined) ev.fan2X = fan2X;
+        const fan2Y = encodeVariationParam(v.fan2Y, geometryNumber);
+        if (fan2Y !== undefined) ev.fan2Y = fan2Y;
+        const pieSlices = encodeVariationParam(v.pieSlices, geometryNumber);
+        if (pieSlices !== undefined) ev.pieSlices = pieSlices;
+        const pieRotation = encodeVariationParam(v.pieRotation, geometryNumber);
+        if (pieRotation !== undefined) ev.pieRotation = pieRotation;
+        const pieThickness = encodeVariationParam(
+          v.pieThickness,
+          geometryNumber,
+        );
+        if (pieThickness !== undefined) ev.pieThickness = pieThickness;
         return ev;
       });
     if (active.length > 0) e.variations = active;

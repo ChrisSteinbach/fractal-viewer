@@ -57,6 +57,11 @@ import {
   CLASSIC_DISC2_TWIST,
   CLASSIC_PARABOLA_PARAMS,
   CLASSIC_WAVES2_PARAMS,
+  CLASSIC_FLOWER_PARAMS,
+  CLASSIC_BLOB_PARAMS,
+  CLASSIC_NGON_PARAMS,
+  CLASSIC_FAN2_PARAMS,
+  CLASSIC_PIE_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1122,7 +1127,21 @@ type VariationParamKey =
   | "waves2FreqX"
   | "waves2FreqY"
   | "disc2Rot"
-  | "disc2Twist";
+  | "disc2Twist"
+  | "flowerPetals"
+  | "flowerHoles"
+  | "blobLow"
+  | "blobHigh"
+  | "blobWaves"
+  | "ngonSides"
+  | "ngonPower"
+  | "ngonCorners"
+  | "ngonCircle"
+  | "fan2X"
+  | "fan2Y"
+  | "pieSlices"
+  | "pieRotation"
+  | "pieThickness";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1137,7 +1156,12 @@ type EditorParametricVariationType =
   | "super_shape"
   | "parabola"
   | "waves2"
-  | "disc2";
+  | "disc2"
+  | "flower"
+  | "blob"
+  | "ngon"
+  | "fan2"
+  | "pie";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1194,6 +1218,30 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["disc2Rot", "Rotation"],
     ["disc2Twist", "Twist"],
   ],
+  flower: [
+    ["flowerPetals", "Petals"],
+    ["flowerHoles", "Holes"],
+  ],
+  blob: [
+    ["blobLow", "Low"],
+    ["blobHigh", "High"],
+    ["blobWaves", "Waves"],
+  ],
+  ngon: [
+    ["ngonSides", "Sides"],
+    ["ngonPower", "Power"],
+    ["ngonCorners", "Corners"],
+    ["ngonCircle", "Circle"],
+  ],
+  fan2: [
+    ["fan2X", "X"],
+    ["fan2Y", "Y"],
+  ],
+  pie: [
+    ["pieSlices", "Slices"],
+    ["pieRotation", "Rotation"],
+    ["pieThickness", "Thickness"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1223,7 +1271,11 @@ function isEditorParametricVariationType(
  * parser clamp), m `[0, 12]`, the three exponents `[-2, 40]` and holes
  * `[-1, 4]`. Batch 5 follows the same corpus: parabola amplitudes and
  * waves2 scales `[-2, 2]`, waves2 frequencies `[-25, 25]`, disc2 rotation
- * `[-5, 5]` and twist `[-7, 7]` (past ±2π, flam3's precalc branch). `step` is the Arrow
+ * `[-5, 5]` and twist `[-7, 7]` (past ±2π, flam3's precalc branch). Batch 4
+ * likewise: flower petals `[0, 12]`/holes `[-1, 4]`, blob low/high `[-1, 2]`
+ * and waves `[0, 16]`, ngon sides `[-4, 16]`/power `[-2, 4]`/corners
+ * `[-6, 9]`/circle `[-1, 5]`, fan2 x `[-2, 2]`/y `[-10, 10]`, pie slices
+ * `[-6, 12]`/rotation `[-7, 7]`/thickness `[0, 1]`. `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1263,6 +1315,20 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   waves2FreqY: { min: -25, max: 25, step: 0.005 },
   disc2Rot: { min: -5, max: 5, step: 0.005 },
   disc2Twist: { min: -7, max: 7, step: 0.005 },
+  flowerPetals: { min: 0, max: 12, step: 0.005 },
+  flowerHoles: { min: -1, max: 4, step: 0.005 },
+  blobLow: { min: -1, max: 2, step: 0.005 },
+  blobHigh: { min: -1, max: 2, step: 0.005 },
+  blobWaves: { min: 0, max: 16, step: 0.005 },
+  ngonSides: { min: -4, max: 16, step: 0.005 },
+  ngonPower: { min: -2, max: 4, step: 0.005 },
+  ngonCorners: { min: -6, max: 9, step: 0.005 },
+  ngonCircle: { min: -1, max: 5, step: 0.005 },
+  fan2X: { min: -2, max: 2, step: 0.005 },
+  fan2Y: { min: -10, max: 10, step: 0.005 },
+  pieSlices: { min: -6, max: 12, step: 0.005 },
+  pieRotation: { min: -7, max: 7, step: 0.005 },
+  pieThickness: { min: 0, max: 1, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1297,6 +1363,20 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   waves2FreqY: CLASSIC_WAVES2_PARAMS.freqY,
   disc2Rot: CLASSIC_DISC2_ROT,
   disc2Twist: CLASSIC_DISC2_TWIST,
+  flowerPetals: CLASSIC_FLOWER_PARAMS.petals,
+  flowerHoles: CLASSIC_FLOWER_PARAMS.holes,
+  blobLow: CLASSIC_BLOB_PARAMS.low,
+  blobHigh: CLASSIC_BLOB_PARAMS.high,
+  blobWaves: CLASSIC_BLOB_PARAMS.waves,
+  ngonSides: CLASSIC_NGON_PARAMS.sides,
+  ngonPower: CLASSIC_NGON_PARAMS.power,
+  ngonCorners: CLASSIC_NGON_PARAMS.corners,
+  ngonCircle: CLASSIC_NGON_PARAMS.circle,
+  fan2X: CLASSIC_FAN2_PARAMS.x,
+  fan2Y: CLASSIC_FAN2_PARAMS.y,
+  pieSlices: CLASSIC_PIE_PARAMS.slices,
+  pieRotation: CLASSIC_PIE_PARAMS.rotation,
+  pieThickness: CLASSIC_PIE_PARAMS.thickness,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -2049,6 +2129,9 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   waves2: "Waves 2",
   disc2: "Disc 2",
   secant2: "Secant 2",
+  fan2: "Fan 2",
+  pre_blur: "Pre blur",
+  ngon: "N-gon",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
@@ -2113,7 +2196,21 @@ function variationsEqual(
         v.waves2FreqX === b[i].waves2FreqX &&
         v.waves2FreqY === b[i].waves2FreqY &&
         v.disc2Rot === b[i].disc2Rot &&
-        v.disc2Twist === b[i].disc2Twist,
+        v.disc2Twist === b[i].disc2Twist &&
+        v.flowerPetals === b[i].flowerPetals &&
+        v.flowerHoles === b[i].flowerHoles &&
+        v.blobLow === b[i].blobLow &&
+        v.blobHigh === b[i].blobHigh &&
+        v.blobWaves === b[i].blobWaves &&
+        v.ngonSides === b[i].ngonSides &&
+        v.ngonPower === b[i].ngonPower &&
+        v.ngonCorners === b[i].ngonCorners &&
+        v.ngonCircle === b[i].ngonCircle &&
+        v.fan2X === b[i].fan2X &&
+        v.fan2Y === b[i].fan2Y &&
+        v.pieSlices === b[i].pieSlices &&
+        v.pieRotation === b[i].pieRotation &&
+        v.pieThickness === b[i].pieThickness,
     )
   );
 }

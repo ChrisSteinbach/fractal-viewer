@@ -449,6 +449,27 @@ describe("lerpSystem fold radii", () => {
     expect("disc2Rot" in d2).toBe(false);
   });
 
+  it("lerps batch 4's raw parameters through flam3's initializer defaults", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [{ type: "ngon", weight: 1, ngonSides: 9 }],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [{ type: "ngon", weight: 1, ngonCircle: 3 }],
+        }),
+      ],
+    });
+    const [ngon] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(ngon.ngonSides).toBeCloseTo(7, 10);
+    expect(ngon.ngonCircle).toBeCloseTo(2, 10);
+    expect("ngonPower" in ngon).toBe(false);
+  });
+
   it("lerps rectangles' cell size through flam3's unit default when one side omits it", () => {
     const a = system({
       transforms: [
