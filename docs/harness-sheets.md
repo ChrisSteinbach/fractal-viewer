@@ -863,6 +863,19 @@ generation-247 genomes): exact on all seven; the first run's x–w column
 smeared into streaks on two genomes, which found the unpinned-w bug the
 4D preparers' w pin now fixes. The look verdict is the owner's.
 
+### flame-inflate
+
+The depth lift's inflate tilts on real Electric Sheep genomes (`GENOMES=`)
+through the production CPU preparers and flame accumulators: head-on flat,
+head-on and oblique at tilt 0.35, oblique at 0.7, and a 4D x–w view with
+both tilts; each tile frames its own robust extent. Its table measures, over
+60 genomes, the escape fraction at four tilts beside the same genomes flat,
+and the z extent over the xy extent. Record (2026-12-02): escapes 2.50% flat
+→ 3.43% at tilt 1.2, worse than flat on at most 2 of 60; median z/xy 0.35
+→ 0.98. The first run read z/xy 0.000, which found the flat-lens bug the
+lens pass-through now fixes. The look verdict is the owner's. Full table:
+`docs/flame-interop.md` "Inflate".
+
 ### flame-balloon
 
 The flame balloon echo's histogram-weight decision, measured instead of

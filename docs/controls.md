@@ -1970,6 +1970,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   and 4D regenerates. Surface traces the estimator rather than plotted
   points, so the section is disabled there with its reason. The lift rides
   scene files and shared links; a `.flame` export drops it with a warning.
+  **Inflate (z)** and **Inflate 4D (w)** (−1.57 to 1.57 radians) are
+  different: they tilt each map's output out of the plane, folding the
+  fractal into a genuinely 3D (or 4D) object, so they change the
+  straight-on image too. A nonzero **Inflate 4D** makes the scene 4D.
 - **Hybrid schedule** — builds a finite arrangement of one attractor from a
   second transform list: choose a preset or saved scene under **System B**,
   or press **Use current system as B**, then set **Depth** from 1 to 5. Each

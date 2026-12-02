@@ -185,6 +185,13 @@ they say more.
   measured TV 0.87 and failed. The first fixture (spherical on map 2) failed
   maeRGB 2.87 WITH THE LIFT OFF — an origin pile-up, not the lift — so the
   fixture took sinusoidal instead of the cap rising.
+  INFLATE (`depth-inflate.ts`): no wire change — `packGpuSystem` composes
+  the CPU preparer's own inflated maps and lens (`inflateTransforms`/
+  `inflateFinal`), so the tilt rides each slot's post and the contraction
+  its affine. Bench row `inflate` (planar fixture + a z-flat lens; RX 7900
+  XTX, `--display=:0`, quiet-certified, 2026-12-02): TV 0.0076 / maeRGB
+  0.052. A packer that skipped the map inflation measured TV 0.87, one
+  that skipped the lens pass-through 0.81; both failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
@@ -206,6 +213,12 @@ they say more.
   TV 0.386 and failed; on a CONTRACTING fixture the same broken packer
   PASSED (its unpinned w collapsed on its own), which is why the row's
   fixture expands.
+  INFLATE: `packGpuSystem4` composes `inflateTransforms4`/`inflateFinal4`,
+  the 4D preparer's own maps (z and `(u, w)` tilts in `post4`, the w
+  contraction replacing `toTransform4`'s expanding mean, the lens's z/w
+  pass-through). Bench row `inflate-4d` (the expanding fixture + a z-flat
+  lens, 2026-12-02): TV 0.0127. Skipping the map inflation measured TV
+  0.41, skipping the lens 0.33; both failed.
 - `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
   `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
 - `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).

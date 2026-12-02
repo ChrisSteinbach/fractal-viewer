@@ -85,6 +85,25 @@ they say more.
   walk gate is exactly the old `colorLUT`/`structural` one at zero),
   `authorDepthLift` removes the block at zero, `.flame` export drops it
   with a warning. Record: `docs/flame-interop.md` "Depth lift".
+- `depth-inflate.ts` — the depth lift's INFLATE terms' ONE definition
+  (`DepthLift.inflateZ`/`inflateW`, radians): tilt each map's OUTPUT out of
+  the plane (rotation about the in-plane axis at `i·golden angle`, sign
+  alternating; `inflateW` the same in the `(u, w)` plane), composed into
+  the map's post-affine, so a planar genome gets genuinely 3D/4D dynamics.
+  NOT exact — the orbit changes. A flat map's z (w) scale becomes
+  `min(1, sqrt|sx·sy|) · min(1, 1/Σ|v|)` (the weight-sum divisor keeps
+  carried-z warps bounded, the cap keeps an expanding affine ahead of an
+  inverting warp from expanding depth); a flat LENS gets the pass-through
+  `1/Σ|v|` — without it `.flame` import's `scale.z = 0` lens flattened every
+  plotted point back onto the plane (the first sheet's z extent read 0 on
+  most genomes). Applied to the document's maps at the top of BOTH
+  dimensions' preparers and BOTH GPU packers (`inflateTransforms`/
+  `inflateFinal` and their `4` twins), so every engine composes the same
+  maps and no kernel or wire changed. The 4D z-inflation equals the lift of
+  the 3D one (`depth-inflate.test.ts`). A nonzero `inflateW` is 4D content
+  (`depthLiftIsNonFlat`) and leaves the w pin off (the posts are no longer
+  w-flat). Surface refuses with the rest of the block. `.flame` export
+  drops it with its own warning. Record: `docs/flame-interop.md` "Inflate".
 - `inversion.ts` — sphere inversion's ONE shared identity:
   `inversionBallScale`, the Möbius factor `R²/(|c|² − r²)` that takes a
   ball to a ball exactly, returning 0 — "no information", so a caller's
