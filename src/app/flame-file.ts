@@ -91,11 +91,15 @@ import {
 import { transformColors } from "../fractal/color";
 import {
   CUSTOM_PALETTE_ID,
-  MAX_RAMP_ENTRIES,
   buildPaletteLUT,
   resolvePalette,
 } from "../fractal/palette";
-import type { RampPalette, RgbStop } from "../fractal/palette";
+import type { PaletteSpec, RampPalette, RgbStop } from "../fractal/palette";
+import {
+  RAMP_AUTHOR_ENTRIES,
+  rampEntriesFromHex,
+  rampEntriesFromIndexed,
+} from "../fractal/palette-ramp";
 import { mulberry32 } from "../fractal/rng";
 import { VARIATION_TYPES } from "../fractal/types";
 import type {
@@ -1139,64 +1143,40 @@ function xformToTransform(
  * — a 256-entry flam3 gradient keeps its narrow bright bands, hard hue jumps
  * and dark gaps, which the 8-stop point-sample this module used to take
  * flattened away (the ramp rides the scene's usual Custom palette slots;
- * see `palette.ts`'s "Ramp palettes"). Entries past {@link MAX_RAMP_ENTRIES}
+ * see `palette.ts`'s "Ramp palettes"). Entries past `MAX_RAMP_ENTRIES`
  * truncate, silently — a palette is cosmetic and never worth a warning that
  * would drown the structural ones. `null` when absent or unusable — the
  * scene simply keeps the default palette.
  */
 function parseFlamePalette(flameEl: Element): RampPalette | null {
-  const entries: RgbStop[] = [];
+  let entries: RgbStop[];
 
   const paletteEl = flameEl.getElementsByTagName("palette")[0];
   if (paletteEl?.textContent) {
-    const hex = paletteEl.textContent.replace(/\s+/g, "");
-    if (/^[0-9a-fA-F]*$/.test(hex)) {
-      for (
-        let o = 0;
-        o + 6 <= hex.length && entries.length < MAX_RAMP_ENTRIES;
-        o += 6
-      ) {
-        entries.push([
-          Number.parseInt(hex.slice(o, o + 2), 16) / 255,
-          Number.parseInt(hex.slice(o + 2, o + 4), 16) / 255,
-          Number.parseInt(hex.slice(o + 4, o + 6), 16) / 255,
-        ]);
-      }
-    }
+    entries =
+      rampEntriesFromHex(paletteEl.textContent.replace(/\s+/g, "")) ?? [];
   } else {
-    const colors = Array.from(flameEl.getElementsByTagName("color"));
-    const byIndex: RgbStop[] = [];
-    for (const el of colors) {
-      const index = attrNumber(el, "index");
-      const rgb = el
-        .getAttribute("rgb")
-        ?.trim()
-        .split(/\s+/)
-        .map(Number.parseFloat);
-      if (
-        index === undefined ||
-        index < 0 ||
-        index > 4096 ||
-        !Number.isInteger(index) ||
-        rgb === undefined ||
-        rgb.length < 3 ||
-        rgb.slice(0, 3).some((n) => !Number.isFinite(n))
-      ) {
-        continue;
-      }
-      const clamp01 = (v: number) => Math.min(1, Math.max(0, v / 255));
-      byIndex[index] = [clamp01(rgb[0]), clamp01(rgb[1]), clamp01(rgb[2])];
-    }
-    for (const stop of byIndex) {
-      if (stop !== undefined) {
-        if (entries.length >= MAX_RAMP_ENTRIES) break;
-        entries.push(stop);
-      }
-    }
+    entries = rampEntriesFromIndexed(
+      Array.from(flameEl.getElementsByTagName("color")).flatMap((el) => {
+        const index = attrNumber(el, "index");
+        const rgb = el
+          .getAttribute("rgb")
+          ?.trim()
+          .split(/\s+/)
+          .map(Number.parseFloat);
+        return index === undefined || rgb === undefined ? [] : [{ index, rgb }];
+      }),
+    );
   }
 
   if (entries.length < 2) return null;
-  return { kind: "ramp", entries };
+  // flam3's palette_mode (rect.c): "linear" blends neighbouring entries and
+  // rides the ramp's blend flag; "step" — and flam3's default when the
+  // attribute is absent — is the classic nearest-entry lookup, so the flag
+  // stays absent.
+  return flameEl.getAttribute("palette_mode")?.trim() === "linear"
+    ? { kind: "ramp", entries, blend: "linear" }
+    : { kind: "ramp", entries };
 }
 
 /**
@@ -1805,6 +1785,26 @@ function probeFraming(
   };
 }
 
+/** Whether the export writes this palette's entries verbatim: a 256-entry
+ * ramp, which is a flam3 palette as it stands. */
+function writesRampVerbatim(spec: PaletteSpec): spec is RampPalette {
+  return (
+    typeof spec !== "string" &&
+    "kind" in spec &&
+    spec.entries.length === RAMP_AUTHOR_ENTRIES
+  );
+}
+
+/** The `palette_mode` attribute: `"linear"` only for a verbatim-written
+ * linear ramp. Everything else is written as its own LUT, which every
+ * renderer here reads nearest-entry — flam3's `"step"`. */
+function exportPaletteMode(s: SceneSnapshot): "linear" | "step" {
+  const spec = resolvePalette(s.flame.paletteId, s.customPalette);
+  return writesRampVerbatim(spec) && spec.blend === "linear"
+    ? "linear"
+    : "step";
+}
+
 /** The 256-entry palette block: the scene's resolved gradient palette, or —
  * for the `"legacy"` per-transform mode, which has no gradient — the
  * per-transform hues laid out as equal blocks so each xform's `color` index
@@ -1815,13 +1815,18 @@ function probeFraming(
  * agree with the xform `color` attribute's own derived-spread fallback,
  * unchanged here). */
 function paletteBlock(s: SceneSnapshot, transformCount: number): string {
-  const lut = buildPaletteLUT(
-    resolvePalette(s.flame.paletteId, s.customPalette),
-  );
+  const spec = resolvePalette(s.flame.paletteId, s.customPalette);
   const byte = (v: number) =>
     Math.round(Math.min(1, Math.max(0, v)) * 255)
       .toString(16)
       .padStart(2, "0");
+
+  // A 256-entry ramp IS a flam3 palette: write its entries verbatim (its
+  // blend rides palette_mode, see exportPaletteMode) rather than the LUT,
+  // which for a linear ramp holds the bin means, not the entries.
+  const lut = writesRampVerbatim(spec)
+    ? new Float32Array(spec.entries.flat())
+    : buildPaletteLUT(spec);
 
   let hex = "";
   if (lut !== null) {
@@ -2169,7 +2174,8 @@ export function encodeFlameFile(
     `supersample="${fmt(s.flame.supersample)}" ` +
     `estimator_radius="${fmt(s.flame.estimatorRadius)}" ` +
     `estimator_minimum="${fmt(s.flame.estimatorMinimumRadius)}" ` +
-    `estimator_curve="${fmt(s.flame.estimatorCurve)}"`;
+    `estimator_curve="${fmt(s.flame.estimatorCurve)}" ` +
+    `palette_mode="${exportPaletteMode(s)}"`;
 
   const xml =
     `<flames name="${escapeXml(name)}">\n` +
