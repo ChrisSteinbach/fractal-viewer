@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { RampPalette, RgbStop } from "../fractal/palette";
 import { composeAffine } from "../fractal/affine";
 import { DEFAULT_COLOR_SPEED, MAX_TRANSFORMS } from "../fractal/chaos-game";
 import { COLLECTION_CAP } from "./collection";
@@ -1548,6 +1549,52 @@ describe("encodeFlameFile → decodeFlameFile round trip", () => {
     expect(last[0]).toBeCloseTo(0, 3);
     expect(last[1]).toBeCloseTo(0, 3);
     expect(last[2]).toBeCloseTo(1, 3);
+  });
+
+  it('reads palette_mode="linear" as the ramp\'s linear blend and leaves step absent', () => {
+    const hex = "ff0000".repeat(128) + "0000ff".repeat(128);
+    const flame = (mode: string) =>
+      `<flame ${mode}><xform weight="1" coefs="0.5 0 0 0.5 0 0"/><palette count="256" format="RGB">${hex}</palette></flame>`;
+
+    const linear = loadFirstScene(flame('palette_mode="linear"'))
+      .customPalette as RampPalette;
+    const step = loadFirstScene(flame('palette_mode="step"'))
+      .customPalette as RampPalette;
+    const absent = loadFirstScene(flame("")).customPalette as RampPalette;
+
+    expect(linear.blend).toBe("linear");
+    expect(step).not.toHaveProperty("blend");
+    expect(absent).not.toHaveProperty("blend");
+  });
+
+  it("round-trips a linear 256-entry ramp verbatim with its palette_mode", () => {
+    const entries = Array.from({ length: 256 }, (_, i): RgbStop => [
+      i / 255,
+      (255 - i) / 255,
+      (i % 7) / 255,
+    ]);
+    const source = snapshotWith({
+      transforms: [
+        {
+          id: 0,
+          position: [0.1, 0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+        },
+      ],
+      customPalette: { kind: "ramp", entries, blend: "linear" },
+      flame: { ...toSnapshot(initialState(false)).flame, paletteId: "custom" },
+    });
+
+    const { xml } = encodeFlameFile(source, "linear-ramp");
+    expect(xml).toContain('palette_mode="linear"');
+    const back = loadFirstScene(xml).customPalette as RampPalette;
+    expect(back).toEqual({ kind: "ramp", entries, blend: "linear" });
+  });
+
+  it('writes palette_mode="step" for a palette exported as its LUT', () => {
+    const { xml } = encodeFlameFile(toSnapshot(initialState(false)), "preset");
+    expect(xml).toContain('palette_mode="step"');
   });
 
   it("round-trips authored per-transform color index and speed", () => {

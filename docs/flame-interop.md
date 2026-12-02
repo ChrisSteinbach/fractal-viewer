@@ -272,9 +272,53 @@ renders through the same 256-wide LUT every renderer already samples, so no
 render path changes; entries past `MAX_RAMP_ENTRIES` (4096) truncate without
 a warning (a palette is cosmetic), and fewer than two usable entries leaves
 the default palette. On the wire the ramp encodes as one concatenated hex
-string (see `persist.ts`'s `encodePaletteWire`), and the gradient editor
-discloses the conversion: it displays 8 stops derived from the ramp, and the
-first edit replaces the ramp with an authored 8-stop palette.
+string (see `persist.ts`'s `encodePaletteWire`). The ramp is also the
+form the panel AUTHORS: the Custom editor (`ramp-editor.ts` over
+`palette-ramp.ts`) edits it by operations — seed from a named palette,
+paste a hex block or `<color>` list (the same entry parsers import uses),
+sample an image path, hue/saturation/brightness/offset, reverse, range fill —
+and every operation keeps an imported ramp's entry count and blend. Nothing
+converts a ramp back to the old 8-stop gradient. Shape decided with the owner
+(2026-12-02) over a free-position stop editor (electricsheep.247.26977 has
+65 hard jumps, so about 130 stops) and over keeping the stop editor
+alongside: a ramp represents any flam3 palette exactly, and the sampled
+palettes behind the flam3 look come from operations, not placed stops.
+
+### palette_mode: step is the classic lookup, linear is a ramp flag
+
+flam3's rect.c reads the color coordinate `c` two ways. **step** takes entry
+`floor(256·c)` clamped to 255; **linear** blends that entry toward the next
+by the fractional part. Every renderer here looks up the 256-wide LUT by
+`min(255, floor(256·c))`, so a 256-entry ramp has always rendered as flam3
+**step**, exactly. The local Electric Sheep corpus (generations
+242/243/244/247) writes `palette_mode="linear"` on 46,582 genomes and
+`"step"` on 1,732; the rest omit it, which flam3 reads as step. Linear is the
+common case, so it is now carried: `RampPalette.blend = "linear"`, written
+by import for `palette_mode="linear"` and by the editor's Blend control, and
+ABSENT for step (absent means classic: every ramp saved before this renders
+as it did).
+
+The blend is built INTO the LUT rather than taught to the renderers: bin
+`i` holds the exact mean of flam3's linear lookup over that bin's own `c`
+interval, which at 256 entries is `(e[i] + e[i+1]) / 2` with bin 255 =
+`e[255]` (`palette.ts`'s `buildLinearRampLUT`). A pixel's accumulated color
+is linear in the looked-up color, so this matches flam3's accumulation
+whenever the samples in a bin spread evenly across it, and it is never
+further from flam3 than the nearest-entry value, which is the bin's left
+edge, half an entry off. The cost of exactness, a wider LUT through every CPU
+loop and both frozen flame slot layouts, buys at most that half-entry
+smoothing at a hard jump; not worth paying.
+
+Export writes a 256-entry ramp's entries verbatim (not its LUT, which for a
+linear ramp holds bin means) with `palette_mode="linear"` when it carries
+the blend, so a linear genome round-trips exactly. Every other palette is
+written as its LUT with `palette_mode="step"`, which is how it renders here.
+
+### No bundled palette library
+
+flam3 ships its standard palettes as `flam3-palettes.xml`, and flam3 is
+GPL-3.0; this project is ISC, so that data is not bundled. Any palette can be
+pasted into the editor, and every imported genome carries its own.
 
 `decodeFlameFile` is a never-throwing trust boundary like `scene-file.ts`'s
 `decodeImportFile`: unusable input returns `null` (not a flame file) or drops

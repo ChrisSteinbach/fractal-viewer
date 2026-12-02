@@ -4293,6 +4293,30 @@ describe("decodeScene ramp palettes", () => {
     expect(result.rampPaletteId).toBe("custom");
   });
 
+  it("round-trips a linear blend and writes the key only for it", () => {
+    const linear = {
+      kind: "ramp" as const,
+      entries: byteRamp(4),
+      blend: "linear" as const,
+    };
+    const encoded = encodeScene({ ...baseSnapshot(), customPalette: linear });
+    expect(decodePayload(encoded).customPalette).toEqual({
+      ramp: byteRampHex(4),
+      blend: "linear",
+    });
+    expect(decodeScene(encoded)!.customPalette).toEqual(linear);
+  });
+
+  it("quietly drops a ramp whose blend is not a known value", () => {
+    const raw = {
+      ...baseSnapshot(),
+      customPalette: { ramp: byteRampHex(2), blend: "cubic" },
+    };
+    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+    expect(result).not.toBeNull();
+    expect(result!.customPalette).toBeUndefined();
+  });
+
   it("round-trips a ramp in the balloon's independent slot", () => {
     const ramp = { kind: "ramp" as const, entries: byteRamp(3) };
     const s: SceneSnapshot = {

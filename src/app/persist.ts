@@ -331,9 +331,10 @@ export interface SceneSnapshot {
    * Flame, Solid, Surface, and generated Flame background (see
    * {@link AppState.customPalette}). Optional like `finalTransform` — absent
    * until one of those palette selections first lands on Custom — unlike the
-   * always-present settings blocks above. The payload is either an
-   * authored 2–8-stop {@link CustomPalette} or a full-resolution imported
-   * {@link RampPalette} (a `.flame` import lands here; see
+   * always-present settings blocks above. The payload is a full-resolution
+   * {@link RampPalette} (authored by the ramp editor or imported from a
+   * `.flame`) or, in an older document, a legacy 2–8-stop
+   * {@link CustomPalette} (see
    * {@link encodePaletteWire} for the two wire forms). Balloon's independent
    * Custom gradient is {@link balloonCustomPalette} below.
    */
@@ -2151,9 +2152,7 @@ function decodeTransform(raw: unknown, id: number): Transform | null {
  * field; the encoder never writes both keys, and a payload that does is
  * read as the stops form it predates.
  *
- * Unlike the live gradient editor's reducer (`setCustomPaletteStops` in
- * `state.ts`), which TRIMS an overlong stop list down to
- * {@link MAX_CUSTOM_PALETTE_STOPS} rather than reject it, a hand-crafted stop
+ * A hand-crafted stop
  * count outside [{@link MIN_CUSTOM_PALETTE_STOPS}, {@link MAX_CUSTOM_PALETTE_STOPS}]
  * here drops the WHOLE payload — the quiet-fallback contract for a malformed
  * enum-ish field is "drop the field", not "repair it" (see `decodeSymmetry`'s
@@ -2187,7 +2186,7 @@ function decodeCustomPalette(
     }
     return { stops };
   }
-  return decodeRampPalette(p.ramp);
+  return decodeRampPalette(p.ramp, p.blend);
 }
 
 /**
@@ -2203,8 +2202,15 @@ function decodeCustomPalette(
  * gradient is a silently different object, exactly the thing this feature
  * exists to stop rendering.
  */
-function decodeRampPalette(raw: unknown): RampPalette | undefined {
+function decodeRampPalette(
+  raw: unknown,
+  blend: unknown,
+): RampPalette | undefined {
   if (typeof raw !== "string") return undefined;
+  // The blend key is absent (classic nearest-entry) or exactly "linear";
+  // anything else drops the palette like any other malformed part, rather
+  // than rendering the entries under a lookup the author did not choose.
+  if (blend !== undefined && blend !== "linear") return undefined;
   if (raw.length === 0 || raw.length % 6 !== 0) return undefined;
   const count = raw.length / 6;
   if (count < MIN_CUSTOM_PALETTE_STOPS || count > MAX_RAMP_ENTRIES)
@@ -2215,7 +2221,9 @@ function decodeRampPalette(raw: unknown): RampPalette | undefined {
     if (entry === null) return undefined;
     entries.push(entry);
   }
-  return { kind: "ramp", entries };
+  return blend === "linear"
+    ? { kind: "ramp", entries, blend }
+    : { kind: "ramp", entries };
 }
 
 /**
@@ -3773,11 +3781,14 @@ function encodeTransform(
  * `{ stops: string[] }` (one `#rrggbb` hex string per stop, the file's
  * per-color convention since the slot shipped), an imported
  * {@link RampPalette} rides as `{ ramp: string }` (ONE concatenated
- * lowercase-hex string, 6 characters per entry in entry order). The
+ * lowercase-hex string, 6 characters per entry in entry order), plus
+ * `blend: "linear"` only when the ramp carries flam3's linear blend (absent
+ * is the classic nearest-entry lookup). The
  * discriminator is the payload shape itself rather than an added `kind` tag,
  * so every existing `{ stops: ... }` document decodes byte-identically.
  */
-type EncodedPaletteWire = { stops: string[] } | { ramp: string };
+type EncodedPaletteWire =
+  { stops: string[] } | { ramp: string; blend?: "linear" };
 
 /**
  * Encode a palette payload slot for the wire (see {@link EncodedPaletteWire}).
@@ -3801,9 +3812,11 @@ function encodePaletteWire(
   palette: CustomPalette | RampPalette,
 ): EncodedPaletteWire {
   if ("kind" in palette) {
-    return {
-      ramp: palette.entries.map((stop) => rgbToHex(stop).slice(1)).join(""),
-    };
+    const ramp = palette.entries
+      .map((stop) => rgbToHex(stop).slice(1))
+      .join("");
+    // Absent means classic: the blend key is written only for "linear".
+    return palette.blend === "linear" ? { ramp, blend: "linear" } : { ramp };
   }
   return { stops: palette.stops.map(rgbToHex) };
 }
