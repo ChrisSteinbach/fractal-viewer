@@ -123,11 +123,23 @@ they say more.
   PDJ is excluded from wildcard type swaps because its zero-default map is
   constant, but an authored PDJ still mutates. Quality-gated by `scoreSystem`.
 - `palette.ts` — Iq cosine-gradient palettes (`buildPaletteLUT` → 256×3 LUT)
-  - user-authored `CustomPalette` (2–8 stops) and imported full-resolution
-    `RampPalette` (`{kind:"ramp"}`, up to `MAX_RAMP_ENTRIES` — the shape a
-    `.flame` palette lands in, so narrow bands and hue jumps survive; first
-    editor edit converts it forward-only, disclosed). `PaletteSelection` =
-    UI/state, `PaletteSpec` = worker/GPU wire, `resolvePalette` = bridge.
+  - full-resolution `RampPalette` (`{kind:"ramp"}`, up to `MAX_RAMP_ENTRIES`),
+    the authored AND imported form of Custom, plus the legacy 2–8-stop
+    `CustomPalette` that older documents carry (decodes and renders
+    unchanged; converted to a ramp only by an edit). `RampPalette.blend`:
+    absent = classic nearest-entry (= flam3 step at 256 entries), `"linear"`
+    = flam3 linear, baked into the LUT as each bin's exact mean
+    (`buildLinearRampLUT`; verdict in `docs/flame-interop.md`).
+    `PaletteSelection` = UI/state, `PaletteSpec` = worker/GPU wire,
+    `resolvePalette` = bridge.
+- `palette-ramp.ts` — the ramp editor's operations, pure: `seedRamp` (any
+  named palette → 256 entries), `editableRamp` (legacy stops → ramp, at edit
+  time only), adjust (hue/saturation/brightness/offset against a captured
+  base), reverse, range fill, blend, `parsePaletteText` (Apophysis hex /
+  flam3 `<color>` list), `sampleRampFromPixels` (arc-length path across an
+  RGBA buffer). `rampEntriesFromHex` / `rampEntriesFromIndexed` are the ONE
+  entry parsers; `.flame` import calls them. Every output is byte-quantized
+  and keeps the blend flag absent when it was absent.
 - `presets.ts` — default + named systems (`fourFinishes` is the FINISH
   showcase: four corner maps under a boxfold lens, three finishes and
   one deliberately UNAUTHORED control, since a showcase that authors

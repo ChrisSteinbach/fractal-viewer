@@ -22,12 +22,8 @@ import {
 } from "../fractal/color";
 import type { PositionAxisColors } from "../fractal/color";
 import {
-  buildPaletteLUT,
   CUSTOM_PALETTE_ID,
   hexToRgb,
-  MAX_CUSTOM_PALETTE_STOPS,
-  MIN_CUSTOM_PALETTE_STOPS,
-  quantizeByte,
   resolvePalette,
   rgbToHex,
 } from "../fractal/palette";
@@ -35,7 +31,6 @@ import type {
   CustomPalette,
   PaletteSelection,
   RampPalette,
-  RgbStop,
 } from "../fractal/palette";
 import { VARIATION_TYPES } from "../fractal/types";
 import {
@@ -289,7 +284,8 @@ import {
   type PanelContext,
   type SurfaceSessionKind,
 } from "./panel-applicability";
-import { deriveLegend, lutGradient } from "./legend-spec";
+import { deriveLegend } from "./legend-spec";
+import { RampEditor } from "./ramp-editor";
 import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
 import {
   MOBILE_BREAKPOINT,
@@ -733,14 +729,13 @@ export interface UiHandlers {
    * crumpled ball out to its rest size, turning the echo on first if it
    * wasn't already. */
   onBalloonInflate: () => void;
-  /** The gradient editor changed the custom palette's stop list — a
-   * recolor, an added stop, or a removed stop; `stops` is the editor's
-   * whole new list, parsed and ready for `setCustomPaletteStops`. */
-  onCustomPaletteStops: (stops: RgbStop[]) => void;
-  /** The Balloon gradient editor changed its whole independent stop
-   * list. This must never route through {@link onCustomPaletteStops}: the
-   * primary and balloon Custom slots are separate document content. */
-  onBalloonCustomPaletteStops: (stops: RgbStop[]) => void;
+  /** The ramp editor changed the shared custom palette — `ramp` is the
+   * whole new ramp, ready for `setCustomPalette`. */
+  onCustomPalette: (ramp: RampPalette) => void;
+  /** The Balloon ramp editor changed its independent ramp. This must never
+   * route through {@link onCustomPalette}: the primary and balloon Custom
+   * slots are separate document content. */
+  onBalloonCustomPalette: (ramp: RampPalette) => void;
   /** The position mode's axis-color pickers changed — `colors` is the full
    * x/y/z triple as parsed from the three inputs; the Reset button sends the
    * exact legacy identity (the reducer normalizes it to absent). */
@@ -788,6 +783,18 @@ interface TransformButtonOptions {
 
 /** Axis labels for the three rows in every editor group. */
 const AXES = ["X", "Y", "Z"] as const;
+
+/** The six rows that edit the shared `customPalette` slot (Balloon's own
+ * row is separate). */
+const CUSTOM_PALETTE_EDITOR_KINDS = [
+  "background",
+  "flame",
+  "solid",
+  "solidRamp",
+  "surface",
+  "ramp",
+] as const;
+type CustomPaletteEditorKind = (typeof CUSTOM_PALETTE_EDITOR_KINDS)[number];
 const SURFACE_FLOOR_BALLOON_REASON =
   "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
 const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
@@ -3696,39 +3703,22 @@ export class Ui {
     }
   >();
 
-  /** The gradient-stop editor rows shown under the background/flame/solid/
-   * solid-ramp/surface/ramp palette `<select>`s once set to Custom: a live
-   * gradient strip preview, one `<input type="color">` per stop, and the
-   * add/remove-stop buttons. All six editors read/write the SAME shared
-   * `AppState.customPalette`
-   * slot (see {@link syncCustomPaletteEditors}) — only which row is visible
-   * differs, keyed on that palette select's own paletteId
-   * (background/flame/solid/surface) or `rampPaletteId` (solid-ramp/ramp).
-   * `rampNote` is the conversion disclosure shown while the payload behind
-   * the editor is an imported full-resolution ramp (see
-   * {@link rampEditorSeedStops}). */
+  /** The ramp editor rows shown under the background/flame/solid/
+   * solid-ramp/surface/ramp palette `<select>`s once set to Custom: the
+   * row's strip plus one {@link RampEditor}. All six read/write the SAME
+   * shared `AppState.customPalette` slot (see
+   * {@link syncCustomPaletteEditors}) — only which row is visible differs,
+   * keyed on that palette select's own paletteId (background/flame/solid/
+   * surface) or `rampPaletteId` (solid-ramp/ramp). */
   private readonly customPaletteEditors: Record<
-    "background" | "flame" | "solid" | "solidRamp" | "surface" | "ramp",
-    {
-      row: HTMLElement;
-      disclosureId: string;
-      strip: HTMLElement;
-      stops: HTMLElement;
-      add: HTMLButtonElement;
-      remove: HTMLButtonElement;
-      rampNote: HTMLElement;
-    }
+    CustomPaletteEditorKind,
+    { row: HTMLElement; editor: RampEditor }
   >;
 
-  /** The Balloon's one Custom editor, backed by its independent stop slot. */
+  /** The Balloon's one Custom editor, backed by its independent slot. */
   private readonly balloonCustomPaletteEditor: {
     row: HTMLElement;
-    disclosureId: string;
-    strip: HTMLElement;
-    stops: HTMLElement;
-    add: HTMLButtonElement;
-    remove: HTMLButtonElement;
-    rampNote: HTMLElement;
+    editor: RampEditor;
   };
 
   /** Per-mode fallback for the accordion when the previously open section is
@@ -4614,70 +4604,17 @@ export class Ui {
     }
     this.tilingAuthoredClipOption = tilingAuthoredClipOption;
     this.customPaletteEditors = {
-      background: {
-        row: this.byId("backgroundCustomPaletteRow"),
-        disclosureId: this.byId("backgroundCustomPaletteDisclosure").id,
-        strip: this.byId("backgroundCustomPaletteStrip"),
-        stops: this.byId("backgroundCustomPaletteStops"),
-        add: this.byId("backgroundCustomPaletteAdd"),
-        remove: this.byId("backgroundCustomPaletteRemove"),
-        rampNote: this.byId("backgroundCustomPaletteRampNote"),
-      },
-      flame: {
-        row: this.byId("flameCustomPaletteRow"),
-        disclosureId: this.byId("flameCustomPaletteDisclosure").id,
-        strip: this.byId("flameCustomPaletteStrip"),
-        stops: this.byId("flameCustomPaletteStops"),
-        add: this.byId("flameCustomPaletteAdd"),
-        remove: this.byId("flameCustomPaletteRemove"),
-        rampNote: this.byId("flameCustomPaletteRampNote"),
-      },
-      solid: {
-        row: this.byId("solidCustomPaletteRow"),
-        disclosureId: this.byId("solidCustomPaletteDisclosure").id,
-        strip: this.byId("solidCustomPaletteStrip"),
-        stops: this.byId("solidCustomPaletteStops"),
-        add: this.byId("solidCustomPaletteAdd"),
-        remove: this.byId("solidCustomPaletteRemove"),
-        rampNote: this.byId("solidCustomPaletteRampNote"),
-      },
-      solidRamp: {
-        row: this.byId("solidRampCustomPaletteRow"),
-        disclosureId: this.byId("solidRampCustomPaletteDisclosure").id,
-        strip: this.byId("solidRampCustomPaletteStrip"),
-        stops: this.byId("solidRampCustomPaletteStops"),
-        add: this.byId("solidRampCustomPaletteAdd"),
-        remove: this.byId("solidRampCustomPaletteRemove"),
-        rampNote: this.byId("solidRampCustomPaletteRampNote"),
-      },
-      surface: {
-        row: this.byId("surfaceCustomPaletteRow"),
-        disclosureId: this.byId("surfaceCustomPaletteDisclosure").id,
-        strip: this.byId("surfaceCustomPaletteStrip"),
-        stops: this.byId("surfaceCustomPaletteStops"),
-        add: this.byId("surfaceCustomPaletteAdd"),
-        remove: this.byId("surfaceCustomPaletteRemove"),
-        rampNote: this.byId("surfaceCustomPaletteRampNote"),
-      },
-      ramp: {
-        row: this.byId("rampCustomPaletteRow"),
-        disclosureId: this.byId("rampCustomPaletteDisclosure").id,
-        strip: this.byId("rampCustomPaletteStrip"),
-        stops: this.byId("rampCustomPaletteStops"),
-        add: this.byId("rampCustomPaletteAdd"),
-        remove: this.byId("rampCustomPaletteRemove"),
-        rampNote: this.byId("rampCustomPaletteRampNote"),
-      },
+      background: this.mountRampEditor("background"),
+      flame: this.mountRampEditor("flame"),
+      solid: this.mountRampEditor("solid"),
+      solidRamp: this.mountRampEditor("solidRamp"),
+      surface: this.mountRampEditor("surface"),
+      ramp: this.mountRampEditor("ramp", "colorTimingHint"),
     };
-    this.balloonCustomPaletteEditor = {
-      row: this.byId("balloonCustomPaletteRow"),
-      disclosureId: this.byId("balloonCustomPaletteDisclosure").id,
-      strip: this.byId("balloonCustomPaletteStrip"),
-      stops: this.byId("balloonCustomPaletteStops"),
-      add: this.byId("balloonCustomPaletteAdd"),
-      remove: this.byId("balloonCustomPaletteRemove"),
-      rampNote: this.byId("balloonCustomPaletteRampNote"),
-    };
+    this.balloonCustomPaletteEditor = this.mountRampEditor(
+      "balloon",
+      "balloonTimingHint balloonNote",
+    );
 
     // Panel accordion: the sections are exclusive-open <details
     // name="panel-section"> groups, so the browser owns which one is open
@@ -4847,31 +4784,9 @@ export class Ui {
     return control;
   }
 
-  /**
-   * Read a gradient editor's current stop list from its `stops` container, in
-   * DOM order — shared by the delegated recolor listener and the add/remove
-   * button handlers below, all of which need "the stops as they stand right
-   * now" before computing their own edit. Returns `null` if any child color
-   * input's value fails to parse, so the delegated listener can ignore the
-   * whole event rather than act on a partial read; this can't actually happen
-   * for a real `<input type="color">`, whose value is always a well-formed
-   * `#rrggbb`.
-   */
-  private readCustomPaletteStops(container: HTMLElement): RgbStop[] | null {
-    const stops: RgbStop[] = [];
-    for (const input of Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="color"]'),
-    )) {
-      const stop = hexToRgb(input.value);
-      if (!stop) return null;
-      stops.push(stop);
-    }
-    return stops;
-  }
-
   /** Read the three axis-color pickers as a PositionAxisColors, or null if any
-   * fails to parse (can't happen for a real <input type="color"> — same
-   * defensive contract as readCustomPaletteStops). */
+   * fails to parse (can't happen for a real <input type="color">, whose
+   * value is always a well-formed `#rrggbb`). */
   private readPositionAxisColors(inputs: {
     readonly x: HTMLInputElement;
     readonly y: HTMLInputElement;
@@ -5371,56 +5286,9 @@ export class Ui {
         this.fourDSliceRelColorToggle.checked,
       ),
     );
-    // Custom palette gradient editor: the background/flame/solid/solid-ramp/
-    // surface/ramp rows share this same wiring, each against its own DOM
-    // elements. The recolor
-    // listener is delegated on the `stops` container (rather than bound per
-    // input) so it survives syncCustomPaletteEditors rebuilding the inputs on
-    // an add/remove.
-    for (const kind of [
-      "background",
-      "flame",
-      "solid",
-      "solidRamp",
-      "surface",
-      "ramp",
-    ] as const) {
-      const editor = this.customPaletteEditors[kind];
-      editor.stops.addEventListener("input", () => {
-        const stops = this.readCustomPaletteStops(editor.stops);
-        if (stops) handlers.onCustomPaletteStops(stops);
-      });
-      editor.add.addEventListener("click", () => {
-        const stops = this.readCustomPaletteStops(editor.stops);
-        if (!stops || stops.length >= MAX_CUSTOM_PALETTE_STOPS) return;
-        handlers.onCustomPaletteStops([...stops, stops[stops.length - 1]]);
-      });
-      editor.remove.addEventListener("click", () => {
-        const stops = this.readCustomPaletteStops(editor.stops);
-        if (!stops || stops.length <= MIN_CUSTOM_PALETTE_STOPS) return;
-        handlers.onCustomPaletteStops(stops.slice(0, -1));
-      });
-    }
-    // Balloon Custom has the same mechanics but an intentionally separate
-    // callback and document slot from the primary Custom gradient.
-    const balloonEditor = this.balloonCustomPaletteEditor;
-    balloonEditor.stops.addEventListener("input", () => {
-      const stops = this.readCustomPaletteStops(balloonEditor.stops);
-      if (stops) handlers.onBalloonCustomPaletteStops(stops);
-    });
-    balloonEditor.add.addEventListener("click", () => {
-      const stops = this.readCustomPaletteStops(balloonEditor.stops);
-      if (!stops || stops.length >= MAX_CUSTOM_PALETTE_STOPS) return;
-      handlers.onBalloonCustomPaletteStops([...stops, stops[stops.length - 1]]);
-    });
-    balloonEditor.remove.addEventListener("click", () => {
-      const stops = this.readCustomPaletteStops(balloonEditor.stops);
-      if (!stops || stops.length <= MIN_CUSTOM_PALETTE_STOPS) return;
-      handlers.onBalloonCustomPaletteStops(stops.slice(0, -1));
-    });
     // Position axis colors: three pickers report as one triple — the app
     // state is the triple, so a drag in any one picker re-reads all three,
-    // exactly like the gradient editor reads its whole stop list.
+    // so the whole triple is reported together.
     for (const { row, inputs, reset } of [
       {
         row: this.positionColorsRow,
@@ -5780,15 +5648,7 @@ export class Ui {
       !refused && !heldLattice && !heldSphereInversion,
     );
 
-    const editor = this.balloonCustomPaletteEditor;
-    const stopInputs = Array.from(
-      editor.stops.querySelectorAll<HTMLInputElement>('input[type="color"]'),
-    );
-    for (const input of stopInputs) input.disabled = refused;
-    editor.add.disabled =
-      refused || stopInputs.length >= MAX_CUSTOM_PALETTE_STOPS;
-    editor.remove.disabled =
-      refused || stopInputs.length <= MIN_CUSTOM_PALETTE_STOPS;
+    this.balloonCustomPaletteEditor.editor.setDisabled(refused);
   }
 
   /** Reflect the renderer's existing Balloon-over-Floor composition without
@@ -7465,79 +7325,52 @@ export class Ui {
     this.applySphereInversionDormancy();
   }
 
-  /**
-   * Derive the 8 editor-display stops shown while the document payload behind
-   * an editor is a full-resolution imported {@link RampPalette}: the ramp's
-   * own {@link buildPaletteLUT} sampled at {@link MAX_CUSTOM_PALETTE_STOPS}
-   * evenly-spaced entries — exactly {@link seedCustomStops}'s sampling shape,
-   * one level out — each channel {@link quantizeByte byte-quantized} so the
-   * displayed values survive the color inputs' `#rrggbb` round-trip exactly.
-   * These stops are a PREVIEW of the conversion, never document state: the
-   * ramp payload itself stays intact until an actual edit replaces it (see
-   * the conversion disclosure in {@link syncCustomPaletteEditors}).
-   */
-  private rampEditorSeedStops(ramp: RampPalette): RgbStop[] {
-    const lut = buildPaletteLUT(ramp);
-    if (lut === null) throw new Error("a ramp palette always has a LUT");
-    const stops: RgbStop[] = [];
-    for (let j = 0; j < MAX_CUSTOM_PALETTE_STOPS; j++) {
-      const index = Math.round(
-        (j / (MAX_CUSTOM_PALETTE_STOPS - 1)) * (lut.length / 3 - 1),
-      );
-      const o = index * 3;
-      stops.push([
-        quantizeByte(lut[o]),
-        quantizeByte(lut[o + 1]),
-        quantizeByte(lut[o + 2]),
-      ]);
-    }
-    return stops;
+  /** Build one Custom palette row's {@link RampEditor} into its
+   * `…CustomPaletteEditor` mount. Every control is described by the row's
+   * scope disclosure plus `extraDescribedBy` (the section's timing hint).
+   * The Balloon instance reports through its own callback, never the
+   * shared one. */
+  private mountRampEditor(
+    kind: CustomPaletteEditorKind | "balloon",
+    extraDescribedBy = "",
+  ): { row: HTMLElement; editor: RampEditor } {
+    const p = `${kind}CustomPalette`;
+    const disclosure = this.byId(`${p}Disclosure`).id;
+    const balloon = kind === "balloon";
+    const editor = new RampEditor({
+      doc: this.doc,
+      mount: this.byId(`${p}Editor`),
+      strip: this.byId(`${p}Strip`),
+      idPrefix: p,
+      describedBy: balloon
+        ? `${extraDescribedBy} ${disclosure}`.trim()
+        : `${disclosure} ${extraDescribedBy}`.trim(),
+      labelPrefix: balloon ? "Balloon " : "",
+      onChange: (ramp) =>
+        balloon
+          ? this.handlers?.onBalloonCustomPalette(ramp)
+          : this.handlers?.onCustomPalette(ramp),
+    });
+    return { row: this.byId(`${p}Row`), editor };
   }
 
   /**
-   * Set a ramp editor's conversion disclosure: visible prose naming the
-   * conversion, so an edit that replaces the imported gradient with an
-   * 8-stop palette is chosen with the consequence on screen (the
-   * no-silent-conversion rule this feature is judged by).
-   */
-  private syncRampNote(
-    editor: { rampNote: HTMLElement },
-    ramp: RampPalette | null,
-  ): void {
-    editor.rampNote.classList.toggle("hidden", ramp === null);
-    if (ramp !== null) {
-      this.setReasonNote(
-        editor.rampNote,
-        `Imported ${ramp.entries.length}-color ramp — editing converts it to an ${MAX_CUSTOM_PALETTE_STOPS}-stop palette`,
-      );
-    }
-  }
-
-  /**
-   * Sync the background/flame/solid/solid-ramp/surface/ramp gradient-stop
-   * editors to `state.customPalette`, called from {@link updateLabels} right
-   * after the table-driven scalar sync loop. Six rows now: the background
-   * editor shows only while the Flame backdrop owns a Custom palette;
-   * flame/solid rows show only while their OWN render's palette select is on
-   * {@link CUSTOM_PALETTE_ID}; the surface and two ramp rows additionally sit
-   * INSIDE a gated container (`#surfacePaletteRow`, hidden unless the
-   * surface colorSource is one of the four that sample the user palette —
-   * `palette`/`rings`/`sheets`/`shapeTrap`; `#rampPaletteRow`, the active
-   * Points/4D ramp-mode gate or an active Surface Height/Radius override), so
-   * {@link updateLabels}' container gating composes on top of the isCustom
-   * gating handled here — both must hold for those editors to actually show.
+   * Sync the background/flame/solid/solid-ramp/surface/ramp ramp editors to
+   * `state.customPalette`, called from {@link updateLabels} right after the
+   * table-driven scalar sync loop. The background editor shows only while
+   * the Flame backdrop owns a Custom palette; flame/solid rows show only
+   * while their OWN render's palette select is on {@link CUSTOM_PALETTE_ID};
+   * the surface and two ramp rows additionally sit INSIDE a gated container
+   * (`#surfacePaletteRow`, hidden unless the surface colorSource samples the
+   * user palette; `#rampPaletteRow`, the active Points/4D ramp-mode gate or
+   * an active Surface Height/Radius override), so {@link updateLabels}'
+   * container gating composes on top of the isCustom gating handled here.
    * All six edit the same shared slot (see `state.ts`'s
    * `AppState.customPalette`), so switching which one is "custom" never
-   * loses an in-progress edit. The stop inputs are only rebuilt when their
-   * count changes (add/remove, or a fresh seed) — an ordinary recolor
-   * instead updates each input's value in place, so it never clobbers a
-   * color picker mid-drag with a redundant write.
+   * loses an in-progress edit.
    */
   private syncCustomPaletteEditors(state: AppState): void {
-    const paletteIdByKind: Record<
-      "background" | "flame" | "solid" | "solidRamp" | "surface" | "ramp",
-      PaletteSelection
-    > = {
+    const paletteIdByKind: Record<CustomPaletteEditorKind, PaletteSelection> = {
       background: state.background.flamePaletteId ?? DEFAULT_FLAME_PALETTE,
       flame: state.flame.paletteId,
       solid: state.solid.paletteId,
@@ -7545,118 +7378,34 @@ export class Ui {
       surface: state.surface.paletteId,
       ramp: state.rampPaletteId,
     };
-    for (const kind of [
-      "background",
-      "flame",
-      "solid",
-      "solidRamp",
-      "surface",
-      "ramp",
-    ] as const) {
-      const editor = this.customPaletteEditors[kind];
+    for (const kind of CUSTOM_PALETTE_EDITOR_KINDS) {
+      const { row, editor } = this.customPaletteEditors[kind];
       const isCustom =
         paletteIdByKind[kind] === CUSTOM_PALETTE_ID &&
         (kind !== "background" || state.background.mode === "flame");
-      editor.row.classList.toggle("hidden", !isCustom);
+      row.classList.toggle("hidden", !isCustom);
       if (!isCustom) continue;
-
-      // Safe: resolvePalette always returns a CustomPalette or a RampPalette
-      // (never a bare FlamePaletteId) when the selection is
-      // CUSTOM_PALETTE_ID — see its doc. A ramp payload shows 8 derived
-      // seed stops plus the conversion disclosure instead of its full
-      // entry list, which the editor's vocabulary cannot hold.
-      const resolved = resolvePalette(
-        CUSTOM_PALETTE_ID,
-        state.customPalette,
-      ) as CustomPalette | RampPalette;
-      const isRamp = "kind" in resolved;
-      const stops: readonly RgbStop[] = isRamp
-        ? this.rampEditorSeedStops(resolved)
-        : resolved.stops;
-
-      const inputs = Array.from(
-        editor.stops.querySelectorAll<HTMLInputElement>('input[type="color"]'),
+      // Safe: resolvePalette returns a CustomPalette or RampPalette (never a
+      // bare FlamePaletteId) when the selection is CUSTOM_PALETTE_ID.
+      editor.sync(
+        resolvePalette(CUSTOM_PALETTE_ID, state.customPalette) as
+          CustomPalette | RampPalette,
       );
-      if (inputs.length !== stops.length) {
-        editor.stops.replaceChildren();
-        stops.forEach((stop, i) => {
-          const input = this.doc.createElement("input");
-          input.type = "color";
-          input.value = rgbToHex(stop);
-          // The swatch is the input's whole visible face — no room for a
-          // text label, so name it for assistive tech instead.
-          input.setAttribute("aria-label", `Color stop ${i + 1}`);
-          input.setAttribute(
-            "aria-describedby",
-            kind === "ramp"
-              ? `${editor.disclosureId} colorTimingHint`
-              : editor.disclosureId,
-          );
-          editor.stops.appendChild(input);
-        });
-      } else {
-        inputs.forEach((input, i) => {
-          const hex = rgbToHex(stops[i]);
-          if (input.value !== hex) input.value = hex;
-        });
-      }
-
-      // Safe: buildPaletteLUT only returns null for the "legacy" sentinel,
-      // never for a CustomPalette or RampPalette payload.
-      editor.strip.style.background = lutGradient(buildPaletteLUT(resolved)!);
-      editor.add.disabled = stops.length >= MAX_CUSTOM_PALETTE_STOPS;
-      editor.remove.disabled = stops.length <= MIN_CUSTOM_PALETTE_STOPS;
-      this.syncRampNote(editor, isRamp ? resolved : null);
     }
   }
 
   /**
-   * Sync the Balloon-only gradient editor. Its visibility follows only the
+   * Sync the Balloon-only ramp editor. Its visibility follows only the
    * shared palette selection — never `balloonEcho` — so a Custom look can be
    * authored while the Balloon is off.
    */
   private syncBalloonCustomPaletteEditor(state: AppState): void {
     const isCustom = state.balloonPaletteId === CUSTOM_PALETTE_ID;
-    const editor = this.balloonCustomPaletteEditor;
-    editor.row.classList.toggle("hidden", !isCustom);
+    const { row, editor } = this.balloonCustomPaletteEditor;
+    row.classList.toggle("hidden", !isCustom);
     if (!isCustom) return;
-
     // The selection check above excludes resolveBalloonPalette's null arm.
-    // A ramp payload shows 8 derived seed stops plus the conversion
-    // disclosure, exactly like the shared editors.
-    const resolved = resolveBalloonPalette(state) as
-      CustomPalette | RampPalette;
-    const isRamp = "kind" in resolved;
-    const stops: readonly RgbStop[] = isRamp
-      ? this.rampEditorSeedStops(resolved)
-      : resolved.stops;
-    const inputs = Array.from(
-      editor.stops.querySelectorAll<HTMLInputElement>('input[type="color"]'),
-    );
-    if (inputs.length !== stops.length) {
-      editor.stops.replaceChildren();
-      stops.forEach((stop, i) => {
-        const input = this.doc.createElement("input");
-        input.type = "color";
-        input.value = rgbToHex(stop);
-        input.setAttribute("aria-label", `Balloon color stop ${i + 1}`);
-        input.setAttribute(
-          "aria-describedby",
-          `balloonTimingHint balloonNote ${editor.disclosureId}`,
-        );
-        editor.stops.appendChild(input);
-      });
-    } else {
-      inputs.forEach((input, i) => {
-        const hex = rgbToHex(stops[i]);
-        if (input.value !== hex) input.value = hex;
-      });
-    }
-
-    editor.strip.style.background = lutGradient(buildPaletteLUT(resolved)!);
-    editor.add.disabled = stops.length >= MAX_CUSTOM_PALETTE_STOPS;
-    editor.remove.disabled = stops.length <= MIN_CUSTOM_PALETTE_STOPS;
-    this.syncRampNote(editor, isRamp ? resolved : null);
+    editor.sync(resolveBalloonPalette(state) as CustomPalette | RampPalette);
   }
 
   setPointCount(

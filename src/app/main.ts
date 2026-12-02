@@ -440,11 +440,11 @@ import {
   setBalloonEcho,
   setBalloonRadius,
   setBalloonTint,
-  setBalloonCustomPaletteStops,
+  setBalloonCustomPalette,
   setChaosCell,
   setChaosLeak,
   setCondensationDepthBand,
-  setCustomPaletteStops,
+  setCustomPalette,
   setFinalTransform,
   setFlamePaletteId,
   setPanelOpen,
@@ -12631,34 +12631,35 @@ async function main(): Promise<void> {
       ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
     },
     // The gradient editor is a bespoke widget like the transform
-    // sliders, not a table-driven scalar: its value is a stop LIST. Same
+    // sliders, not a table-driven scalar: its value is a whole ramp. Same
     // pipeline shape as onScalarControl — undo checkpoint + debounced save,
     // reducer, label sync, then the render-worker forward — except the
     // forward goes to whichever render(s) currently select the custom
     // palette (each post is a no-op while that worker is inactive). A drag
-    // inside a color picker fires a burst of input events; beginEdit
+    // on an Adjust slider or inside a color picker fires a burst of input
+    // events; beginEdit
     // coalesces them into one undo step exactly like a slider drag, and the
     // worker's setPalette restart re-accumulates the preview live. The live
     // point cloud's height/radius ramps can select the custom gradient too
     // — a recolor over the cached run, never a regenerate.
-    onCustomPaletteStops: (stops) => {
+    onCustomPalette: (ramp) => {
       // Notify: a gradient-editor edit, same bucket as any other
       // document edit.
       stopShows({ notify: true });
       editSession.beginEdit();
-      state = setCustomPaletteStops(state, stops);
+      state = setCustomPalette(state, ramp);
       ui.updateLabels(state);
       applyPrimaryCustomPaletteEffects(state, controlEffects);
     },
     // Balloon Custom is an entirely separate authored slot. Its rendering
     // effects mirror the shared selection: Points/Solid/Surface receive the
     // balloon-only scene LUT, Flame restarts because echo RGB is baked into
-    // accumulation. Editing dormant stops or editing while Balloon is off
+    // accumulation. Editing a dormant ramp or editing while Balloon is off
     // changes only the document, doing no renderer work.
-    onBalloonCustomPaletteStops: (stops) => {
+    onBalloonCustomPalette: (ramp) => {
       stopShows({ notify: true });
       editSession.beginEdit();
-      state = setBalloonCustomPaletteStops(state, stops);
+      state = setBalloonCustomPalette(state, ramp);
       ui.updateLabels(state);
       if (!state.balloonEcho || state.balloonPaletteId !== CUSTOM_PALETTE_ID) {
         return;

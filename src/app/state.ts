@@ -10,11 +10,11 @@ import type { PositionAxisColors } from "../fractal/color";
 import {
   CUSTOM_PALETTE_ID,
   FLAME_PALETTE_IDS,
-  MAX_CUSTOM_PALETTE_STOPS,
+  MAX_RAMP_ENTRIES,
   MIN_CUSTOM_PALETTE_STOPS,
   resolvePalette,
-  seedCustomStops,
 } from "../fractal/palette";
+import { seedRamp } from "../fractal/palette-ramp";
 import type {
   CustomPalette,
   FlamePaletteId,
@@ -796,8 +796,8 @@ export interface AppState {
    * never mutate the other. Optional until the balloon palette first selects
    * Custom, and retained while unselected so an authored gradient survives a
    * round trip through Inherit or a built-in palette. Same payload union as
-   * {@link customPalette} — an imported ramp rides here too, converted to an
-   * 8-stop palette by its first editor edit exactly like the primary slot.
+   * {@link customPalette}, edited by its own instance of the same ramp
+   * editor.
    */
   balloonCustomPalette?: CustomPalette | RampPalette;
   /**
@@ -883,22 +883,18 @@ export interface AppState {
    * `background.custom` value, and Balloon deliberately owns
    * {@link balloonCustomPalette}. Absent until one of the five primary selects
    * first lands on Custom, whose setter seeds it from the palette being
-   * replaced (see `palette.ts`'s `seedCustomStops`), so Custom starts as a
+   * replaced (see `palette.ts`'s `seedRamp`, a 256-entry ramp), so Custom starts as a
    * tweakable copy of the current look. It persists as one scene field (see
    * `persist.ts`) and survives while unselected, so switching away and back
    * never loses the authored shared gradient.
    *
-   * The payload is either an authored 2–8-stop {@link CustomPalette} or a
-   * full-resolution imported {@link RampPalette} — a `.flame` import lands
-   * here (see `flame-file.ts`'s `parseFlamePalette`). The two are kept
-   * deliberately apart: an imported ramp is NOT an 8-stop palette with more
-   * entries, and every code path that means "the stops the user edited" keeps
-   * saying so in its own type. The one conversion runs FORWARD only: the
-   * first edit through the gradient editor replaces a ramp with a plain
-   * {@link CustomPalette} ({@link setCustomPaletteStops} writes stops, and
-   * {@link sanitizeCustomPaletteStops} is the edit path's own 8-stop trim) —
-   * disclosed in the editor (see `ui.ts`), never a silent truncation on any
-   * encode or render path.
+   * The payload is a full-resolution {@link RampPalette} — the authored form
+   * (seeded at 256 entries, edited by operations in `palette-ramp.ts`) and
+   * the shape a `.flame` import lands in — or, in a document written before
+   * the ramp editor, a legacy 2–8-stop {@link CustomPalette}, which decodes
+   * and renders unchanged. The editor converts legacy stops to a ramp only
+   * when an edit lands ({@link setCustomPalette} accepts ramps alone), and
+   * nothing converts a ramp back to stops.
    */
   customPalette?: CustomPalette | RampPalette;
   /**
@@ -2698,7 +2694,7 @@ export function setColorGamma(state: AppState, colorGamma: number): AppState {
  *
  * A fresh switch TO {@link CUSTOM_PALETTE_ID} — `customPalette` not yet set
  * — seeds it from the palette being REPLACED (the previous `rampPaletteId`),
- * via `palette.ts`'s {@link seedCustomStops}, exactly like
+ * via `palette-ramp.ts`'s {@link seedRamp}, exactly like
  * {@link setFlamePaletteId} / {@link setSolidPaletteId}. Picking a preset
  * id, or re-picking Custom when a payload already exists, leaves
  * `customPalette` untouched.
@@ -2711,7 +2707,7 @@ export function setRampPaletteId(
     ...state,
     rampPaletteId: paletteId,
     ...(paletteId === CUSTOM_PALETTE_ID && state.customPalette === undefined
-      ? { customPalette: { stops: seedCustomStops(state.rampPaletteId) } }
+      ? { customPalette: seedRamp(state.rampPaletteId) }
       : {}),
   };
 }
@@ -2807,24 +2803,21 @@ export function setBalloonPaletteId(
     balloonPaletteId,
     ...(balloonPaletteId === CUSTOM_PALETTE_ID &&
     state.balloonCustomPalette === undefined
-      ? { balloonCustomPalette: { stops: seedCustomStops(seedFrom) } }
+      ? { balloonCustomPalette: seedRamp(seedFrom) }
       : {}),
   };
 }
 
 /**
- * Replace only the balloon's Custom gradient, applying the same bounds,
- * finite-value validation, copying, and channel clamping as the primary
- * custom-palette reducer. Invalid input is a no-op.
+ * Replace only the balloon's Custom gradient, applying the same validation
+ * as the primary {@link setCustomPalette}. Invalid input is a no-op.
  */
-export function setBalloonCustomPaletteStops(
+export function setBalloonCustomPalette(
   state: AppState,
-  stops: readonly RgbStop[],
+  ramp: RampPalette,
 ): AppState {
-  const cleaned = sanitizeCustomPaletteStops(stops);
-  return cleaned === null
-    ? state
-    : { ...state, balloonCustomPalette: { stops: cleaned } };
+  const cleaned = sanitizeRamp(ramp);
+  return cleaned === null ? state : { ...state, balloonCustomPalette: cleaned };
 }
 
 /**
@@ -3039,7 +3032,7 @@ export function setFlameEstimatorCurve(
  *
  * A fresh switch TO {@link CUSTOM_PALETTE_ID} — `customPalette` not
  * yet set — seeds it from the palette being REPLACED (the previous
- * `flame.paletteId`), via `palette.ts`'s {@link seedCustomStops}, so Custom
+ * `flame.paletteId`), via `palette-ramp.ts`'s {@link seedRamp}, so Custom
  * starts as a tweakable copy of the look the user was just seeing. Picking a
  * preset id, or re-picking Custom when a payload already exists, leaves
  * `customPalette` untouched — selecting a palette must never clear the one
@@ -3053,7 +3046,7 @@ export function setFlamePaletteId(
     ...state,
     flame: { ...state.flame, paletteId },
     ...(paletteId === CUSTOM_PALETTE_ID && state.customPalette === undefined
-      ? { customPalette: { stops: seedCustomStops(state.flame.paletteId) } }
+      ? { customPalette: seedRamp(state.flame.paletteId) }
       : {}),
   };
 }
@@ -3273,7 +3266,7 @@ export function setSolidFloorPaletteTie(
  *
  * A fresh switch TO {@link CUSTOM_PALETTE_ID} — `customPalette` not
  * yet set — seeds it from the palette being REPLACED (the previous
- * `solid.paletteId`), via `palette.ts`'s {@link seedCustomStops}, exactly like
+ * `solid.paletteId`), via `palette-ramp.ts`'s {@link seedRamp}, exactly like
  * {@link setFlamePaletteId}. Picking a preset id, or re-picking Custom when a
  * payload already exists, leaves `customPalette` untouched.
  */
@@ -3285,7 +3278,7 @@ export function setSolidPaletteId(
     ...state,
     solid: { ...state.solid, paletteId },
     ...(paletteId === CUSTOM_PALETTE_ID && state.customPalette === undefined
-      ? { customPalette: { stops: seedCustomStops(state.solid.paletteId) } }
+      ? { customPalette: seedRamp(state.solid.paletteId) }
       : {}),
   };
 }
@@ -3517,7 +3510,7 @@ export function setSurfaceColorSource(
  *
  * A fresh switch TO {@link CUSTOM_PALETTE_ID} — `customPalette` not
  * yet set — seeds it from the palette being REPLACED (the previous
- * `surface.paletteId`), via `palette.ts`'s {@link seedCustomStops}, exactly
+ * `surface.paletteId`), via `palette-ramp.ts`'s {@link seedRamp}, exactly
  * like {@link setFlamePaletteId}/{@link setSolidPaletteId}. Picking a preset
  * id, or re-picking Custom when a payload already exists, leaves
  * `customPalette` untouched.
@@ -3530,54 +3523,45 @@ export function setSurfacePaletteId(
     ...state,
     surface: { ...state.surface, paletteId },
     ...(paletteId === CUSTOM_PALETTE_ID && state.customPalette === undefined
-      ? { customPalette: { stops: seedCustomStops(state.surface.paletteId) } }
+      ? { customPalette: seedRamp(state.surface.paletteId) }
       : {}),
   };
 }
 
 /**
- * Replace the user-authored gradient's stops — the gradient editor's
- * add/remove/recolor/reorder edits all funnel through this one reducer,
- * passing their whole new stop list. Never throws: fewer than
- * {@link MIN_CUSTOM_PALETTE_STOPS} isn't a gradient — the UI never actually
- * sends this, so it's a defensive no-op rather than a real path — and a
- * non-finite channel (also not a value the UI's `<input type="color">` →
- * `hexToRgb` path can produce) is likewise rejected; both return `state`
- * unchanged rather than storing garbage. Anything past
- * {@link MAX_CUSTOM_PALETTE_STOPS} is silently truncated first, so a
- * non-finite channel past the limit can't reject a list that would have been
- * fine once trimmed. Every surviving stop is copied into a fresh tuple with
- * each channel clamped to `[0, 1]`. Deliberately leaves all five primary
- * palette selections untouched — editing the shared slot is live only for
- * consumers currently set to Custom and remains dormant for the others.
- * `persist.ts` re-validates
- * untrusted (URL-hash-decoded) stop data separately; this reducer only guards
- * the live-editor input path.
+ * Replace the user-authored gradient with a ramp — every editor operation
+ * (seed, paste, image sample, adjust, reverse, range fill, blend) funnels
+ * through this one reducer with its whole new ramp. Never throws: an entry
+ * count outside [2, MAX_RAMP_ENTRIES] or a non-finite channel returns
+ * `state` unchanged (the editor never sends either); every channel is
+ * clamped to `[0, 1]`. Deliberately leaves all five primary palette
+ * selections untouched — editing the shared slot is live only for consumers
+ * currently set to Custom and remains dormant for the others. `persist.ts`
+ * re-validates untrusted (URL-hash-decoded) data separately.
  */
-export function setCustomPaletteStops(
-  state: AppState,
-  stops: readonly RgbStop[],
-): AppState {
-  const cleaned = sanitizeCustomPaletteStops(stops);
-  return cleaned === null
-    ? state
-    : { ...state, customPalette: { stops: cleaned } };
+export function setCustomPalette(state: AppState, ramp: RampPalette): AppState {
+  const cleaned = sanitizeRamp(ramp);
+  return cleaned === null ? state : { ...state, customPalette: cleaned };
 }
 
-/** Shared live-editor validation for the primary and balloon custom slots. */
-function sanitizeCustomPaletteStops(
-  stops: readonly RgbStop[],
-): RgbStop[] | null {
-  if (stops.length < MIN_CUSTOM_PALETTE_STOPS) return null;
-  const trimmed = stops.slice(0, MAX_CUSTOM_PALETTE_STOPS);
-  if (trimmed.some((stop) => stop.some((channel) => !Number.isFinite(channel))))
+/** Shared live-editor validation for the primary and balloon custom slots:
+ * the entry count within [2, MAX_RAMP_ENTRIES] (the wire's own bounds),
+ * every channel finite and clamped to [0, 1], the entries copied, and the
+ * blend flag kept only when it is the one non-classic value. `null` rejects. */
+function sanitizeRamp(ramp: RampPalette): RampPalette | null {
+  const { entries } = ramp;
+  if (entries.length < MIN_CUSTOM_PALETTE_STOPS) return null;
+  if (entries.length > MAX_RAMP_ENTRIES) return null;
+  if (entries.some((stop) => stop.some((channel) => !Number.isFinite(channel))))
     return null;
-  const cleaned: RgbStop[] = trimmed.map(([r, g, b]): RgbStop => [
+  const cleaned: RgbStop[] = entries.map(([r, g, b]): RgbStop => [
     clamp(r, 0, 1),
     clamp(g, 0, 1),
     clamp(b, 0, 1),
   ]);
-  return cleaned;
+  return ramp.blend === "linear"
+    ? { kind: "ramp", entries: cleaned, blend: "linear" }
+    : { kind: "ramp", entries: cleaned };
 }
 
 /**
@@ -3860,7 +3844,7 @@ export function resolveFloorPaletteAlbedo(
  * slot from the backdrop being REPLACED (the resolved stops of the previous
  * mode, an `"auto"` predecessor's derived stops included), so
  * Custom starts as a tweakable copy of the current look: the exact
- * {@link setFlamePaletteId}/`seedCustomStops` discipline, applied to the
+ * {@link setFlamePaletteId}/`seedRamp` discipline, applied to the
  * backdrop. Picking a built-in or generated mode, or re-picking Custom when a
  * payload already exists, leaves the authored slot untouched — selecting a
  * backdrop must never clear authored colors. Since a generated image is not a
@@ -3924,7 +3908,7 @@ export function setBackgroundFlamePaletteId(
     background: { ...state.background, flamePaletteId },
     ...(flamePaletteId === CUSTOM_PALETTE_ID &&
     state.customPalette === undefined
-      ? { customPalette: { stops: seedCustomStops(previous) } }
+      ? { customPalette: seedRamp(previous) }
       : {}),
   };
 }

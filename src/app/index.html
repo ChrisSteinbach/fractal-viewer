@@ -829,39 +829,11 @@
               >
                 Shared custom gradient; Balloon has its own.
               </p>
-              <p
-                id="rampCustomPaletteRampNote"
-                class="custom-palette-ramp-note hidden"
-                aria-live="polite"
-              ></p>
               <div
                 id="rampCustomPaletteStrip"
                 class="custom-palette-strip"
               ></div>
-              <div
-                id="rampCustomPaletteStops"
-                class="custom-palette-stops"
-              ></div>
-              <div class="custom-palette-actions">
-                <button
-                  class="btn btn-ghost"
-                  id="rampCustomPaletteRemove"
-                  type="button"
-                  title="Remove the last color stop"
-                  aria-describedby="rampCustomPaletteDisclosure colorTimingHint"
-                >
-                  − Stop
-                </button>
-                <button
-                  class="btn btn-ghost"
-                  id="rampCustomPaletteAdd"
-                  type="button"
-                  title="Add a color stop"
-                  aria-describedby="rampCustomPaletteDisclosure colorTimingHint"
-                >
-                  + Stop
-                </button>
-              </div>
+              <div id="rampCustomPaletteEditor"></div>
             </div>
           </div>
 
@@ -989,39 +961,11 @@
               >
                 Balloon has its own custom gradient.
               </p>
-              <p
-                id="balloonCustomPaletteRampNote"
-                class="custom-palette-ramp-note hidden"
-                aria-live="polite"
-              ></p>
               <div
                 id="balloonCustomPaletteStrip"
                 class="custom-palette-strip"
               ></div>
-              <div
-                id="balloonCustomPaletteStops"
-                class="custom-palette-stops"
-              ></div>
-              <div class="custom-palette-actions">
-                <button
-                  class="btn btn-ghost"
-                  id="balloonCustomPaletteRemove"
-                  type="button"
-                  title="Remove the last balloon color stop"
-                  aria-describedby="balloonTimingHint balloonNote balloonCustomPaletteDisclosure"
-                >
-                  − Stop
-                </button>
-                <button
-                  class="btn btn-ghost"
-                  id="balloonCustomPaletteAdd"
-                  type="button"
-                  title="Add a balloon color stop"
-                  aria-describedby="balloonTimingHint balloonNote balloonCustomPaletteDisclosure"
-                >
-                  + Stop
-                </button>
-              </div>
+              <div id="balloonCustomPaletteEditor"></div>
             </div>
           </div>
 
@@ -1151,39 +1095,11 @@
             >
               Shared custom gradient; Balloon has its own.
             </p>
-            <p
-              id="backgroundCustomPaletteRampNote"
-              class="custom-palette-ramp-note hidden"
-              aria-live="polite"
-            ></p>
             <div
               id="backgroundCustomPaletteStrip"
               class="custom-palette-strip"
             ></div>
-            <div
-              id="backgroundCustomPaletteStops"
-              class="custom-palette-stops"
-            ></div>
-            <div class="custom-palette-actions">
-              <button
-                class="btn btn-ghost"
-                id="backgroundCustomPaletteRemove"
-                type="button"
-                title="Remove the last color stop"
-                aria-describedby="backgroundCustomPaletteDisclosure"
-              >
-                − Stop
-              </button>
-              <button
-                class="btn btn-ghost"
-                id="backgroundCustomPaletteAdd"
-                type="button"
-                title="Add a color stop"
-                aria-describedby="backgroundCustomPaletteDisclosure"
-              >
-                + Stop
-              </button>
-            </div>
+            <div id="backgroundCustomPaletteEditor"></div>
           </div>
 
           <!-- Custom backdrop stops; reuses the position-axis picker-row
@@ -2326,39 +2242,11 @@
             >
               Shared custom gradient; Balloon has its own.
             </p>
-            <p
-              id="flameCustomPaletteRampNote"
-              class="custom-palette-ramp-note hidden"
-              aria-live="polite"
-            ></p>
             <div
               id="flameCustomPaletteStrip"
               class="custom-palette-strip"
             ></div>
-            <div
-              id="flameCustomPaletteStops"
-              class="custom-palette-stops"
-            ></div>
-            <div class="custom-palette-actions">
-              <button
-                class="btn btn-ghost"
-                id="flameCustomPaletteRemove"
-                type="button"
-                title="Remove the last color stop"
-                aria-describedby="flameCustomPaletteDisclosure"
-              >
-                − Stop
-              </button>
-              <button
-                class="btn btn-ghost"
-                id="flameCustomPaletteAdd"
-                type="button"
-                title="Add a color stop"
-                aria-describedby="flameCustomPaletteDisclosure"
-              >
-                + Stop
-              </button>
-            </div>
+            <div id="flameCustomPaletteEditor"></div>
           </div>
         </details>
 
@@ -2462,39 +2350,11 @@
               >
                 Shared custom gradient; Balloon has its own.
               </p>
-              <p
-                id="solidCustomPaletteRampNote"
-                class="custom-palette-ramp-note hidden"
-                aria-live="polite"
-              ></p>
               <div
                 id="solidCustomPaletteStrip"
                 class="custom-palette-strip"
               ></div>
-              <div
-                id="solidCustomPaletteStops"
-                class="custom-palette-stops"
-              ></div>
-              <div class="custom-palette-actions">
-                <button
-                  class="btn btn-ghost"
-                  id="solidCustomPaletteRemove"
-                  type="button"
-                  title="Remove the last color stop"
-                  aria-describedby="solidCustomPaletteDisclosure"
-                >
-                  − Stop
-                </button>
-                <button
-                  class="btn btn-ghost"
-                  id="solidCustomPaletteAdd"
-                  type="button"
-                  title="Add a color stop"
-                  aria-describedby="solidCustomPaletteDisclosure"
-                >
-                  + Stop
-                </button>
-              </div>
+              <div id="solidCustomPaletteEditor"></div>
             </div>
           </div>
 
@@ -2523,39 +2383,11 @@
               >
                 Shared custom gradient; Balloon has its own.
               </p>
-              <p
-                id="solidRampCustomPaletteRampNote"
-                class="custom-palette-ramp-note hidden"
-                aria-live="polite"
-              ></p>
               <div
                 id="solidRampCustomPaletteStrip"
                 class="custom-palette-strip"
               ></div>
-              <div
-                id="solidRampCustomPaletteStops"
-                class="custom-palette-stops"
-              ></div>
-              <div class="custom-palette-actions">
-                <button
-                  class="btn btn-ghost"
-                  id="solidRampCustomPaletteRemove"
-                  type="button"
-                  title="Remove the last color stop"
-                  aria-describedby="solidRampCustomPaletteDisclosure"
-                >
-                  − Stop
-                </button>
-                <button
-                  class="btn btn-ghost"
-                  id="solidRampCustomPaletteAdd"
-                  type="button"
-                  title="Add a color stop"
-                  aria-describedby="solidRampCustomPaletteDisclosure"
-                >
-                  + Stop
-                </button>
-              </div>
+              <div id="solidRampCustomPaletteEditor"></div>
             </div>
           </div>
 
@@ -2885,39 +2717,11 @@
               >
                 Shared custom gradient; Balloon has its own.
               </p>
-              <p
-                id="surfaceCustomPaletteRampNote"
-                class="custom-palette-ramp-note hidden"
-                aria-live="polite"
-              ></p>
               <div
                 id="surfaceCustomPaletteStrip"
                 class="custom-palette-strip"
               ></div>
-              <div
-                id="surfaceCustomPaletteStops"
-                class="custom-palette-stops"
-              ></div>
-              <div class="custom-palette-actions">
-                <button
-                  class="btn btn-ghost"
-                  id="surfaceCustomPaletteRemove"
-                  type="button"
-                  title="Remove the last color stop"
-                  aria-describedby="surfaceCustomPaletteDisclosure"
-                >
-                  − Stop
-                </button>
-                <button
-                  class="btn btn-ghost"
-                  id="surfaceCustomPaletteAdd"
-                  type="button"
-                  title="Add a color stop"
-                  aria-describedby="surfaceCustomPaletteDisclosure"
-                >
-                  + Stop
-                </button>
-              </div>
+              <div id="surfaceCustomPaletteEditor"></div>
             </div>
           </div>
           <div id="surfaceColorSpeedRow" class="hidden">

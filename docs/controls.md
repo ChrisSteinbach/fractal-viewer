@@ -1553,12 +1553,33 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   Persists in the link and scene file, and the row simply hides again under a
   color mode with no ramp (By Transform, By Position, Uniform Cyan), holding
   your choice for the next time one is active.
-- **Custom** — the gradient editor, which opens under whichever
-  palette select you set to **Custom**: a preview strip of the gradient, one
-  color swatch per stop, and **+ Stop** / **− Stop**. Stops sit evenly across
-  the ramp and blend linearly between neighbors; there may be 2 to 8 of them
-  and the buttons disable at those bounds. **+ Stop** appends a copy of the
-  last color, so the gradient doesn't jump until you recolor the new swatch.
+- **Custom** — the ramp editor, which opens under whichever palette select
+  you set to **Custom**. The gradient is a ramp of colors (256 when authored
+  here; an imported `.flame` palette keeps its own count), and you edit it
+  with operations rather than by placing stops:
+  - The **strip** shows every entry as its own band. Press on it to pick an
+    entry, drag to pick a range; that fills **From** / **To**.
+  - **Start from** replaces the ramp with a named palette, sampled at full
+    resolution.
+  - **Blend** chooses how colors read between entries: **Step** takes the
+    nearest entry (flam3's `palette_mode="step"`, and how every gradient here
+    always rendered), **Linear** blends neighbours (flam3's
+    `palette_mode="linear"`, which most Electric Sheep genomes use).
+  - **Hue**, **Saturation**, **Brightness** and **Offset** shift the whole
+    ramp. A drag previews live, applies on release, then the slider returns
+    to zero for the next adjustment. Offset rotates the ramp, wrapping.
+  - **From** / **To** with two colors and **Fill range** blends that range
+    from the first color to the second (From = To edits a single entry).
+    **Reverse** runs the gradient the other way.
+  - Paste an Apophysis hex palette or a flam3 `<color index rgb>` list and
+    press **Load pasted**.
+  - **Sample an image** loads a picture and samples a path across it,
+    left to right along the middle at first; drag across the picture to draw
+    another path.
+
+  A document saved before the ramp editor carries an 8-stop gradient. It
+  still renders exactly as before; the editor names it, and the first edit
+  turns it into a 256-color ramp. Nothing turns a ramp back into stops.
   A scene has exactly ONE shared primary custom gradient, and all six selects
   offering it edit that same one: **Color ramp palette** in Points and Solid,
   Flame's **Palette**, Solid's **Orbit palette → Palette**, **Palette** in
@@ -1567,11 +1588,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   still apply: the same shared Custom edit may be live, staged, or
   re-accumulating rather than acquiring a different cost from the editor copy
   used to make it. Each editor says this directly:
-  every non-Balloon palette set to Custom uses those stops. Balloon's Custom
+  every non-Balloon palette set to Custom uses that ramp. Balloon's Custom
   gradient is explicitly Balloon-only and never changes this shared primary
   gradient. A look authored in one render is therefore one select away in the
   others. The first
-  select to reach **Custom** seeds the gradient by sampling the palette it just
+  select to reach **Custom** seeds the ramp by sampling the palette it just
   replaced, so Custom always opens as a tweakable copy of what was on screen
   rather than a blank ramp; it then survives switching back to a named palette,
   and persists in the link and scene file, so an authored gradient is never
@@ -1584,6 +1605,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   has no Classic option — it only appears for the color sources that need a
   gradient, and its **By Transform** source is a sibling choice in **Color
   source** above it.
+
 - **Axis Colors** — appears in Points or Solid when the active flat **Color
   Mode** or non-flat **4D Color**
   is **By Position**: three pickers naming the color each axis contributes, blended by

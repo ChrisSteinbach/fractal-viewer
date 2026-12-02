@@ -1596,35 +1596,50 @@ summary.editor-group-title {
   line-height: 1.45;
 }
 
-/* The conversion disclosure shown while the payload behind an editor is an
-   imported full-resolution ramp (see ui.ts's syncCustomPaletteEditors):
-   styled like the static disclosure above, hidden while the payload is an
-   ordinary authored stops palette. Same specificity trap as
-   `.custom-palette-row.hidden` — restate the hide so it wins over the row's
-   own display rules. */
-.custom-palette-ramp-note {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.custom-palette-ramp-note.hidden {
-  display: none;
-}
-
+/* Doubles as the ramp editor's range picker: press sets From, drag sets
+   To. */
 .custom-palette-strip {
   width: 100%;
   height: 14px;
   border: 1px solid var(--border);
   border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
 }
 
-.custom-palette-stops {
+/* The ramp editor (ramp-editor.ts) built into each Custom row. */
+.ramp-editor {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 6px;
 }
 
-.custom-palette-stops input[type="color"] {
+.ramp-editor-info {
+  margin: 0;
+}
+
+.ramp-editor-pair,
+.ramp-editor-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ramp-editor-range input[type="number"] {
+  width: 3.5em;
+}
+
+.ramp-editor-range {
+  flex-wrap: nowrap;
+}
+
+.ramp-editor-pair .select-label,
+.ramp-editor-range .select-label {
+  margin-bottom: 0;
+}
+
+.ramp-editor input[type="color"] {
   width: 36px;
   height: 26px;
   padding: 0;
@@ -1632,6 +1647,27 @@ summary.editor-group-title {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   cursor: pointer;
+}
+
+.ramp-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.ramp-editor-image {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ramp-editor-image.hidden {
+  display: none;
 }
 
 .custom-palette-actions {
