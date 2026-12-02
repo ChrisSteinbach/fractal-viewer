@@ -384,3 +384,55 @@ describe("hexToRgb", () => {
     expect(hexToRgb("")).toBeNull();
   });
 });
+
+describe("buildPaletteLUT with a linear-blend ramp (flam3 palette_mode=linear)", () => {
+  /** 256 entries whose red channel is the entry index / 255, so every bin
+   * mean is checkable by hand. */
+  const indexRamp = Array.from({ length: 256 }, (_, i): RgbStop => [
+    i / 255,
+    0,
+    0,
+  ]);
+
+  it("holds each bin's mean of flam3's blend: (e[i] + e[i+1]) / 2, and e[255] last", () => {
+    const lut = buildPaletteLUT({
+      kind: "ramp",
+      entries: indexRamp,
+      blend: "linear",
+    })!;
+    expect(lut[0]).toBeCloseTo(0.5 / 255, 6);
+    expect(lut[100 * 3]).toBeCloseTo(100.5 / 255, 6);
+    expect(lut[254 * 3]).toBeCloseTo(254.5 / 255, 6);
+    expect(lut[255 * 3]).toBeCloseTo(1, 6);
+  });
+
+  it("averages a hard jump across the bin it straddles", () => {
+    const entries = Array.from({ length: 256 }, (_, i): RgbStop =>
+      i < 128 ? [0, 0, 0] : [1, 1, 1],
+    );
+    const lut = buildPaletteLUT({ kind: "ramp", entries, blend: "linear" })!;
+    expect(lut[126 * 3]).toBe(0);
+    expect(lut[127 * 3]).toBeCloseTo(0.5, 6);
+    expect(lut[128 * 3]).toBe(1);
+  });
+
+  it("leaves a classic ramp (blend absent) as the nearest-entry copy", () => {
+    const lut = buildPaletteLUT({ kind: "ramp", entries: indexRamp })!;
+    expect(lut[100 * 3]).toBeCloseTo(100 / 255, 6);
+  });
+
+  it("integrates exactly at a non-256 entry count", () => {
+    // Two entries, black then white: flam3 linear is a ramp from 0 at x=0
+    // to 1 at x=1, then 1 on [1, 2). Bin 0 covers x in [0, 1/128).
+    const lut = buildPaletteLUT({
+      kind: "ramp",
+      entries: [
+        [0, 0, 0],
+        [1, 1, 1],
+      ],
+      blend: "linear",
+    })!;
+    expect(lut[0]).toBeCloseTo(1 / 256, 6);
+    expect(lut[255 * 3]).toBe(1);
+  });
+});

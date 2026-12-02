@@ -396,6 +396,7 @@ const CUSTOM_PALETTE_FIELDS = { stops: true } satisfies Fields<CustomPalette>;
 const RAMP_PALETTE_FIELDS = {
   kind: true,
   entries: true,
+  blend: true,
 } satisfies Fields<RampPalette>;
 const AXIS_COLOR_FIELDS = {
   x: true,
@@ -1182,6 +1183,8 @@ function rampPalette(value: unknown, path: string): void {
     throw new RangeError(`${path}.entries exceeds the palette cap`);
   }
   entries.forEach((stop, index) => rgb(stop, `${path}.entries[${index}]`));
+  if (entry.blend !== undefined)
+    enumeration(entry.blend, ["linear"], `${path}.blend`);
 }
 
 function axisColors(value: unknown, path: string): void {
