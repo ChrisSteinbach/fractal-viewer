@@ -1296,18 +1296,14 @@ function decodeDepthLift(raw: unknown): DepthLift | undefined {
     return undefined;
   }
   const o = raw as Record<string, unknown>;
-  for (const key of ["z", "w"] as const) {
-    if (
-      o[key] !== undefined &&
-      (typeof o[key] !== "number" || !Number.isFinite(o[key]))
-    ) {
-      return undefined;
-    }
+  const amounts: Record<string, number> = {};
+  for (const key of ["z", "w", "inflateZ", "inflateW"] as const) {
+    const v = o[key];
+    if (v === undefined) continue;
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    amounts[key] = v;
   }
-  return authorDepthLift(
-    typeof o.z === "number" ? o.z : 0,
-    typeof o.w === "number" ? o.w : 0,
-  );
+  return authorDepthLift(amounts);
 }
 
 /**
@@ -4120,10 +4116,12 @@ export function encodeScene(s: SceneSnapshot): string {
   // when nonzero (depth-lift.ts's authorDepthLift — the editor's own rule).
   if (s.depthLift) {
     const lift = resolveDepthLift(s.depthLift);
-    const encodedLift = authorDepthLift(
-      geometryNumber(lift.z),
-      geometryNumber(lift.w),
-    );
+    const encodedLift = authorDepthLift({
+      z: geometryNumber(lift.z),
+      w: geometryNumber(lift.w),
+      inflateZ: geometryNumber(lift.inflateZ),
+      inflateW: geometryNumber(lift.inflateW),
+    });
     if (encodedLift) payload.depthLift = encodedLift;
   }
   // Written only when present, so lens-free systems keep their short URLs.

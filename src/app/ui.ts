@@ -1,5 +1,6 @@
 import { meanContraction } from "../fractal/affine4";
-import { resolveDepthLift } from "../fractal/depth-lift";
+import { NO_DEPTH_LIFT, resolveDepthLift } from "../fractal/depth-lift";
+import type { ResolvedDepthLift } from "../fractal/depth-lift";
 import { twistWIsNonTrivial } from "../fractal/twist";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
@@ -443,7 +444,7 @@ export interface UiHandlers {
   /** The Depth lift section's amounts moved (`depth-lift.ts`): both 0
    * removes the block. Input authors live state; commit settles the active
    * renderer exactly once — onScheduleDepth's contract. */
-  onDepthLift: (z: number, w: number, phase: "input" | "commit") => void;
+  onDepthLift: (amounts: ResolvedDepthLift, phase: "input" | "commit") => void;
   /**
    * The Xaos section's "+ Add as block" button was clicked: `source` is
    * `"__duplicate"` (clone the current system), `"preset:<key>"`, or
@@ -3216,12 +3217,16 @@ export class Ui {
   private readonly scheduleDepthSlider: HTMLInputElement;
   private readonly scheduleDepthNumeric: RangeNumberControl;
   private readonly scheduleDepthLabel: HTMLElement;
-  private readonly depthLiftZSlider: HTMLInputElement;
-  private readonly depthLiftWSlider: HTMLInputElement;
-  private readonly depthLiftZNumeric: RangeNumberControl;
-  private readonly depthLiftWNumeric: RangeNumberControl;
-  private readonly depthLiftZLabel: HTMLElement;
-  private readonly depthLiftWLabel: HTMLElement;
+  /** The Depth lift's four amount rows, keyed like {@link ResolvedDepthLift}:
+   * the z/w offsets and the z/w inflate tilts. */
+  private readonly depthLiftRows: Record<
+    keyof ResolvedDepthLift,
+    {
+      slider: HTMLInputElement;
+      label: HTMLElement;
+      numeric: RangeNumberControl;
+    }
+  >;
   private readonly depthLiftEditHint: HTMLElement;
   private readonly depthLiftDormantNote: HTMLElement;
   private readonly scheduleEditHint: HTMLElement;
@@ -4092,10 +4097,6 @@ export class Ui {
     this.scheduleSnapshotBtn = this.byId("scheduleSnapshotBtn");
     this.scheduleDepthSlider = this.byId("scheduleDepthSlider");
     this.scheduleDepthLabel = this.byId("scheduleDepthLabel");
-    this.depthLiftZSlider = this.byId("depthLiftZSlider");
-    this.depthLiftWSlider = this.byId("depthLiftWSlider");
-    this.depthLiftZLabel = this.byId("depthLiftZLabel");
-    this.depthLiftWLabel = this.byId("depthLiftWLabel");
     this.depthLiftEditHint = this.byId("depthLiftEditHint");
     this.depthLiftDormantNote = this.byId("depthLiftDormantNote");
     this.scheduleEditHint = this.byId("scheduleEditHint");
@@ -4422,28 +4423,37 @@ export class Ui {
         onCommit: (value) => this.handlers?.onScheduleDepth(value, "commit"),
       },
     );
-    const depthLiftNumeric = (
-      slider: HTMLInputElement,
-      ariaLabel: string,
-    ): RangeNumberControl =>
-      enhanceRangeWithNumber(slider, {
-        min: -3,
-        max: 3,
-        step: 0.01,
-        ariaLabel,
-        onInput: (_value, source) => {
-          if (source === "number") this.emitDepthLift("input");
-        },
-        onCommit: () => this.emitDepthLift("commit"),
-      });
-    this.depthLiftZNumeric = depthLiftNumeric(
-      this.depthLiftZSlider,
-      "Depth lift relief exact value",
-    );
-    this.depthLiftWNumeric = depthLiftNumeric(
-      this.depthLiftWSlider,
-      "Depth lift 4D sheets exact value",
-    );
+    const depthLiftRow = (id: string, limit: number, ariaLabel: string) => {
+      const slider = this.byId<HTMLInputElement>(`${id}Slider`);
+      return {
+        slider,
+        label: this.byId(`${id}Label`),
+        numeric: enhanceRangeWithNumber(slider, {
+          min: -limit,
+          max: limit,
+          step: 0.01,
+          ariaLabel,
+          onInput: (_value, source) => {
+            if (source === "number") this.emitDepthLift("input");
+          },
+          onCommit: () => this.emitDepthLift("commit"),
+        }),
+      };
+    };
+    this.depthLiftRows = {
+      z: depthLiftRow("depthLiftZ", 3, "Depth lift relief exact value"),
+      w: depthLiftRow("depthLiftW", 3, "Depth lift 4D sheets exact value"),
+      inflateZ: depthLiftRow(
+        "depthLiftInflateZ",
+        1.57,
+        "Depth lift inflate exact value",
+      ),
+      inflateW: depthLiftRow(
+        "depthLiftInflateW",
+        1.57,
+        "Depth lift 4D inflate exact value",
+      ),
+    };
     this.autoOrbitSpeedNumeric = enhanceRangeWithNumber(
       this.autoOrbitSpeedSlider,
       {
@@ -4967,7 +4977,7 @@ export class Ui {
     this.scheduleDepthSlider.addEventListener("input", () => {
       handlers.onScheduleDepth(Number(this.scheduleDepthSlider.value), "input");
     });
-    for (const slider of [this.depthLiftZSlider, this.depthLiftWSlider]) {
+    for (const { slider } of Object.values(this.depthLiftRows)) {
       slider.addEventListener("input", () => this.emitDepthLift("input"));
       slider.addEventListener("change", () => this.emitDepthLift("commit"));
     }
@@ -6376,14 +6386,16 @@ export class Ui {
     );
   }
 
-  /** Report both Depth lift amounts (the sliders are the source of truth;
+  /** Report every Depth lift amount (the sliders are the source of truth;
    * a numeric companion has already written its range on input). */
   private emitDepthLift(phase: "input" | "commit"): void {
-    const z = Number(this.depthLiftZSlider.value);
-    const w = Number(this.depthLiftWSlider.value);
-    this.depthLiftZLabel.textContent = z === 0 ? "off" : z.toFixed(2);
-    this.depthLiftWLabel.textContent = w === 0 ? "off" : w.toFixed(2);
-    this.handlers?.onDepthLift(z, w, phase);
+    const amounts = { ...NO_DEPTH_LIFT };
+    for (const [key, row] of Object.entries(this.depthLiftRows)) {
+      const value = Number(row.slider.value);
+      amounts[key as keyof ResolvedDepthLift] = value;
+      row.label.textContent = value === 0 ? "off" : value.toFixed(2);
+    }
+    this.handlers?.onDepthLift(amounts, phase);
   }
 
   /**
@@ -6819,13 +6831,13 @@ export class Ui {
     // Surface traces the estimator and never the plotted points, so the
     // section is refused there with its reason beside the controls.
     const lift = resolveDepthLift(state.depthLift);
-    this.depthLiftZNumeric.setValue(lift.z);
-    this.depthLiftWNumeric.setValue(lift.w);
-    this.depthLiftZLabel.textContent = lift.z === 0 ? "off" : lift.z.toFixed(2);
-    this.depthLiftWLabel.textContent = lift.w === 0 ? "off" : lift.w.toFixed(2);
     const liftRefused = state.renderMode === "surface";
-    this.depthLiftZNumeric.setDisabled(liftRefused);
-    this.depthLiftWNumeric.setDisabled(liftRefused);
+    for (const [key, row] of Object.entries(this.depthLiftRows)) {
+      const value = lift[key as keyof ResolvedDepthLift];
+      row.numeric.setValue(value);
+      row.label.textContent = value === 0 ? "off" : value.toFixed(2);
+      row.numeric.setDisabled(liftRefused);
+    }
     this.depthLiftDormantNote.textContent = liftRefused
       ? "Surface traces the estimator, not plotted points, so it ignores the depth lift."
       : "";

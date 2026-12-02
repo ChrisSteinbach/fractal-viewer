@@ -12276,7 +12276,7 @@ async function main(): Promise<void> {
     // hybrid's discipline — live document authoring per input, one active-
     // renderer settle at commit. A nonzero w is 4D content, so the
     // classifier's flatness comparison routes a 3D<->4D crossing.
-    onDepthLift: (z, w, phase) => {
+    onDepthLift: (amounts, phase) => {
       if (phase === "commit") {
         commitTransformEdit("depthLift");
         return;
@@ -12284,7 +12284,7 @@ async function main(): Promise<void> {
       applyTransformInput(
         "depthLift",
         () => {
-          state = setDepthLift(state, z, w);
+          state = setDepthLift(state, amounts);
         },
         () => ui.updateLabels(state),
       );

@@ -1606,6 +1606,23 @@ function depthLiftExpanding(): Transform[] {
   ];
 }
 
+/** The inflate legs' FLAT final lens (`scale.z = 0`, as `.flame` import
+ * writes every lens): without `inflateFinal`'s pass-through it would press
+ * every plotted point back onto z = 0, so a packer that skipped the lens
+ * inflation draws a flat image against the oracle's 3D one. */
+function inflateFlatLens(): Transform {
+  return {
+    id: 99,
+    position: [0.05, -0.04, 0],
+    rotation: [0, 0, 0.15],
+    scale: [0.9, 0.9, 0],
+    variations: [
+      { type: "linear", weight: 0.8 },
+      { type: "sinusoidal", weight: 0.4 },
+    ],
+  };
+}
+
 function flam3Batch64(): Transform[] {
   const [t0, t1, t2] = flam3Batch6();
   return [
@@ -2279,6 +2296,22 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "inflate",
+    transforms: depthLiftPlanar(),
+    finalTransform: inflateFlatLens(),
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [1.2, 0.5, 1.35],
+    lookAt: [0, 0, 0],
+    depthLift: { inflateZ: 0.55 },
+    densityTvThreshold: 0.02,
+    // Pins packGpuSystem's inflation (depth-inflate.ts) against the CPU
+    // preparer's: the tilt composed into each slot's post, the flat maps'
+    // z contraction, and the flat lens's z pass-through. No kernel change
+    // — the inflated maps ride the existing post/affine lanes.
+  },
+  {
+    kind: "3d",
     name: "variation-pool",
     transforms: variationPool(),
     finalTransform: null,
@@ -2866,6 +2899,26 @@ const SCENARIOS: ScenarioDef[] = [
     // pin's zeroed slot rows (packGpuSystem4 = prepareChaosGame4), the z
     // offset at byte 380, the per-map w sheet from colorMin.w (byte 396)
     // and the color walk a non-structural mode now runs.
+  },
+  {
+    kind: "4d",
+    name: "inflate-4d",
+    system: depthLiftExpanding,
+    finalTransform: inflateFlatLens(),
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: false,
+    sliceCenter: 0,
+    sliceWidth: 1,
+    sliceRelativeColor: false,
+    depthLift: { inflateZ: 0.4, inflateW: 0.6 },
+    densityTvThreshold: 0.02,
+    // Pins packGpuSystem4's inflation against prepareChaosGame4's: the z
+    // tilt and the (u, w) tilt composed into post4, the w contraction that
+    // replaces toTransform4's expanding mean on these maps, and the lens's
+    // z/w pass-through.
   },
   {
     kind: "4d",

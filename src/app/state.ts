@@ -61,6 +61,7 @@ import {
 } from "./background";
 import { resolveCondensationDepthBand } from "../fractal/condensation-de";
 import { authorDepthLift } from "../fractal/depth-lift";
+import type { ResolvedDepthLift } from "../fractal/depth-lift";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
 import type { ShapeSpec } from "../fractal/shapes";
 import { cloneSurfaceLighting } from "../fractal/surface-lighting";
@@ -1975,13 +1976,17 @@ export function setCondensationDepthBand(
 }
 
 /**
- * Set the depth lift's two amounts (world units). Both 0 removes the block
- * (`depth-lift.ts`'s authorDepthLift — the classic-removal rule), so a
- * document whose user never moved the controls encodes identically to one
- * predating the field.
+ * Set the depth lift's amounts: the `z`/`w` offsets (world units) and the
+ * `inflateZ`/`inflateW` tilts (radians); an omitted amount is 0. All 0
+ * removes the block (`depth-lift.ts`'s authorDepthLift — the classic-removal
+ * rule), so a document whose user never moved the controls encodes
+ * identically to one predating the field.
  */
-export function setDepthLift(state: AppState, z: number, w: number): AppState {
-  return { ...state, depthLift: authorDepthLift(z, w) };
+export function setDepthLift(
+  state: AppState,
+  amounts: Partial<ResolvedDepthLift>,
+): AppState {
+  return { ...state, depthLift: authorDepthLift(amounts) };
 }
 
 /**
