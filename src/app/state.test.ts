@@ -116,7 +116,7 @@ import {
   setBackgroundFlamePaletteId,
   setBackgroundMode,
   setBackgroundShape,
-  setBalloonCustomPaletteStops,
+  setBalloonCustomPalette,
   setBalloonEcho,
   setBalloonPaletteId,
   setBalloonRadius,
@@ -126,7 +126,7 @@ import {
   setChaosLeak,
   setColorGamma,
   setCondensationDepthBand,
-  setCustomPaletteStops,
+  setCustomPalette,
   setExportScale,
   setFinalTransform,
   setSchedule,
@@ -224,8 +224,14 @@ import {
   mengerSponge,
   presetTransforms,
 } from "../fractal/presets";
-import { seedCustomStops } from "../fractal/palette";
-import type { CustomPalette } from "../fractal/palette";
+import { seedRamp } from "../fractal/palette-ramp";
+import { MAX_RAMP_ENTRIES } from "../fractal/palette";
+import type { RampPalette, RgbStop } from "../fractal/palette";
+
+/** A ramp payload over `entries`, the shape every editor operation sends. */
+function ramp(entries: readonly RgbStop[]): RampPalette {
+  return { kind: "ramp", entries };
+}
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
 import { mulberry32 } from "../fractal/rng";
 import { chaosRowIsNonTrivial, MAX_TRANSFORMS } from "../fractal/chaos-game";
@@ -602,9 +608,7 @@ describe("balloon palette document state", () => {
     const next = setBalloonPaletteId(initialState(true), "custom");
 
     expect(next.balloonPaletteId).toBe("custom");
-    expect(next.balloonCustomPalette).toEqual({
-      stops: seedCustomStops("spectrum"),
-    });
+    expect(next.balloonCustomPalette).toEqual(seedRamp("spectrum"));
     expect(next.customPalette).toBeUndefined();
   });
 
@@ -612,18 +616,16 @@ describe("balloon palette document state", () => {
     const state = setBalloonPaletteId(initialState(true), "ember");
     const next = setBalloonPaletteId(state, "custom");
 
-    expect(next.balloonCustomPalette).toEqual({
-      stops: seedCustomStops("ember"),
-    });
+    expect(next.balloonCustomPalette).toEqual(seedRamp("ember"));
   });
 
   it("preserves authored balloon stops while switching away and back", () => {
-    const authored = setBalloonCustomPaletteStops(
+    const authored = setBalloonCustomPalette(
       setBalloonPaletteId(initialState(true), "custom"),
-      [
+      ramp([
         [0.1, 0.2, 0.3],
         [0.9, 0.8, 0.7],
-      ],
+      ]),
     );
     const away = setBalloonPaletteId(authored, "lagoon");
     const back = setBalloonPaletteId(away, "custom");
@@ -639,17 +641,20 @@ describe("balloon palette document state", () => {
       ],
     } as const;
     const state = { ...initialState(true), customPalette: primaryStops };
-    const next = setBalloonCustomPaletteStops(state, [
-      [-1, 0.5, 2],
-      [0.2, -5, 1.5],
-    ]);
+    const next = setBalloonCustomPalette(
+      state,
+      ramp([
+        [-1, 0.5, 2],
+        [0.2, -5, 1.5],
+      ]),
+    );
 
-    expect(next.balloonCustomPalette).toEqual({
-      stops: [
+    expect(next.balloonCustomPalette).toEqual(
+      ramp([
         [0, 0.5, 1],
         [0.2, 0, 1],
-      ],
-    });
+      ]),
+    );
     expect(next.customPalette).toBe(primaryStops);
   });
 
@@ -661,28 +666,34 @@ describe("balloon palette document state", () => {
       ],
     } as const;
     const state = { ...initialState(true), balloonCustomPalette: balloonStops };
-    const next = setCustomPaletteStops(state, [
-      [1, 0, 0],
-      [0, 1, 0],
-    ]);
-
-    expect(next.balloonCustomPalette).toBe(balloonStops);
-    expect(next.customPalette).toEqual({
-      stops: [
+    const next = setCustomPalette(
+      state,
+      ramp([
         [1, 0, 0],
         [0, 1, 0],
-      ],
-    });
+      ]),
+    );
+
+    expect(next.balloonCustomPalette).toBe(balloonStops);
+    expect(next.customPalette).toEqual(
+      ramp([
+        [1, 0, 0],
+        [0, 1, 0],
+      ]),
+    );
   });
 
   it("rejects invalid balloon stops with the same contract as the primary slot", () => {
     const state = initialState(true);
-    expect(setBalloonCustomPaletteStops(state, [[0, 0, 0]])).toBe(state);
+    expect(setBalloonCustomPalette(state, ramp([[0, 0, 0]]))).toBe(state);
     expect(
-      setBalloonCustomPaletteStops(state, [
-        [0, 0, 0],
-        [NaN, 1, 1],
-      ]),
+      setBalloonCustomPalette(
+        state,
+        ramp([
+          [0, 0, 0],
+          [NaN, 1, 1],
+        ]),
+      ),
     ).toBe(state);
   });
 });
@@ -803,12 +814,12 @@ describe("setTransforms", () => {
   });
 
   it("preserves the document-level balloon palette and its dormant custom stops", () => {
-    const state = setBalloonCustomPaletteStops(
+    const state = setBalloonCustomPalette(
       setBalloonPaletteId(initialState(true), "custom"),
-      [
+      ramp([
         [0.1, 0.2, 0.3],
         [0.9, 0.8, 0.7],
-      ],
+      ]),
     );
     const next = setTransforms(state, mengerSponge());
 
@@ -1176,7 +1187,7 @@ describe("setFlamePaletteId", () => {
     const state = setFlamePaletteId(initialState(true), "ember");
     const next = setFlamePaletteId(state, "custom");
     expect(next.flame.paletteId).toBe("custom");
-    expect(next.customPalette).toEqual({ stops: seedCustomStops("ember") });
+    expect(next.customPalette).toEqual(seedRamp("ember"));
   });
 
   it("keeps the existing custom stops instead of re-seeding when selecting custom again", () => {
@@ -1185,9 +1196,9 @@ describe("setFlamePaletteId", () => {
       [0.1, 0.2, 0.3],
       [0.9, 0.8, 0.7],
     ] as const;
-    const withStops = setCustomPaletteStops(seeded, customStops);
+    const withStops = setCustomPalette(seeded, ramp(customStops));
     const next = setFlamePaletteId(withStops, "custom");
-    expect(next.customPalette).toEqual({ stops: customStops });
+    expect(next.customPalette).toEqual(ramp(customStops));
   });
 
   it("keeps customPalette intact when switching back to a preset id", () => {
@@ -1557,7 +1568,7 @@ describe("setSolidPaletteId", () => {
     const state = setSolidPaletteId(initialState(true), "moss");
     const next = setSolidPaletteId(state, "custom");
     expect(next.solid.paletteId).toBe("custom");
-    expect(next.customPalette).toEqual({ stops: seedCustomStops("moss") });
+    expect(next.customPalette).toEqual(seedRamp("moss"));
   });
 });
 
@@ -1743,11 +1754,11 @@ describe("setSurfacePaletteId", () => {
     const state = setSurfacePaletteId(initialState(true), "moss");
     const next = setSurfacePaletteId(state, "custom");
     expect(next.surface.paletteId).toBe("custom");
-    expect(next.customPalette).toEqual({ stops: seedCustomStops("moss") });
+    expect(next.customPalette).toEqual(seedRamp("moss"));
   });
 });
 
-describe("setCustomPaletteStops", () => {
+describe("setCustomPalette", () => {
   it("seeds once from the first primary consumer and never re-seeds for the other four", () => {
     const rampPreset = setRampPaletteId(initialState(true), "ember");
     const seeded = setRampPaletteId(rampPreset, "custom");
@@ -1761,7 +1772,7 @@ describe("setCustomPaletteStops", () => {
       "custom",
     );
 
-    expect(shared).toEqual({ stops: seedCustomStops("ember") });
+    expect(shared).toEqual(seedRamp("ember"));
     expect(everyConsumer.customPalette).toBe(shared);
     expect(everyConsumer.rampPaletteId).toBe("custom");
     expect(everyConsumer.flame.paletteId).toBe("custom");
@@ -1771,52 +1782,72 @@ describe("setCustomPaletteStops", () => {
     expect(everyConsumer.balloonCustomPalette).toBeUndefined();
   });
 
-  it("replaces the stops with clamped fresh values", () => {
+  it("replaces the ramp with clamped fresh values", () => {
     const state = initialState(true);
-    const next = setCustomPaletteStops(state, [
-      [-1, 0.5, 2],
-      [0.2, -5, 1.5],
-    ]);
-    expect(next.customPalette).toEqual({
-      stops: [
+    const next = setCustomPalette(
+      state,
+      ramp([
+        [-1, 0.5, 2],
+        [0.2, -5, 1.5],
+      ]),
+    );
+    expect(next.customPalette).toEqual(
+      ramp([
         [0, 0.5, 1],
         [0.2, 0, 1],
-      ],
-    });
+      ]),
+    );
   });
 
   it("returns the state unchanged when given fewer than the minimum stops", () => {
     const state = initialState(true);
-    const next = setCustomPaletteStops(state, [[0.1, 0.2, 0.3]]);
+    const next = setCustomPalette(state, ramp([[0.1, 0.2, 0.3]]));
     expect(next).toBe(state);
   });
 
-  it("keeps only the first 8 stops when given more than the maximum", () => {
-    const nineStops: Array<[number, number, number]> = Array.from(
-      { length: 9 },
-      (_, i) => [i / 8, i / 8, i / 8],
+  it("returns the state unchanged past the ramp entry cap", () => {
+    const state = initialState(true);
+    const tooMany = Array.from(
+      { length: MAX_RAMP_ENTRIES + 1 },
+      (): RgbStop => [0.5, 0.5, 0.5],
     );
-    const next = setCustomPaletteStops(initialState(true), nineStops);
-    // The stops reducer always writes an authored CustomPalette (never a
-    // ramp) — the cast names the contract this test pins.
-    expect((next.customPalette as CustomPalette).stops).toEqual(
-      nineStops.slice(0, 8),
-    );
+    expect(setCustomPalette(state, ramp(tooMany))).toBe(state);
+  });
+
+  it("keeps a linear blend and leaves a classic ramp's blend absent", () => {
+    const entries: RgbStop[] = [
+      [0, 0, 0],
+      [1, 1, 1],
+    ];
+    const linear = setCustomPalette(initialState(true), {
+      kind: "ramp",
+      entries,
+      blend: "linear",
+    });
+    const classic = setCustomPalette(initialState(true), ramp(entries));
+    expect((linear.customPalette as RampPalette).blend).toBe("linear");
+    expect(classic.customPalette).not.toHaveProperty("blend");
   });
 
   it("returns the state unchanged when a channel is NaN or Infinity", () => {
     const state = initialState(true);
     expect(
-      setCustomPaletteStops(state, [
-        [0, 0, 0],
-        [NaN, 1, 1],
-      ]),
+      setCustomPalette(
+        state,
+        ramp([
+          [0, 0, 0],
+          [NaN, 1, 1],
+        ]),
+      ),
     ).toBe(state);
     expect(
-      setCustomPaletteStops(state, [
-        [0, 0, 0],
-        [Infinity, 1, 1],
-      ]),
+      setCustomPalette(
+        state,
+        ramp([
+          [0, 0, 0],
+          [Infinity, 1, 1],
+        ]),
+      ),
     ).toBe(state);
   });
 });
@@ -2259,7 +2290,7 @@ describe("setRampPaletteId", () => {
     const state = setRampPaletteId(initialState(true), "ember");
     const next = setRampPaletteId(state, "custom");
     expect(next.rampPaletteId).toBe("custom");
-    expect(next.customPalette).toEqual({ stops: seedCustomStops("ember") });
+    expect(next.customPalette).toEqual(seedRamp("ember"));
   });
 
   it("keeps the existing custom stops instead of re-seeding when selecting custom again", () => {
@@ -2268,9 +2299,9 @@ describe("setRampPaletteId", () => {
       [0.1, 0.2, 0.3],
       [0.9, 0.8, 0.7],
     ] as const;
-    const withStops = setCustomPaletteStops(seeded, customStops);
+    const withStops = setCustomPalette(seeded, ramp(customStops));
     const next = setRampPaletteId(withStops, "custom");
-    expect(next.customPalette).toEqual({ stops: customStops });
+    expect(next.customPalette).toEqual(ramp(customStops));
   });
 
   it("keeps customPalette intact when switching back to a preset id", () => {
@@ -2429,9 +2460,7 @@ describe("setBackgroundFlamePaletteId", () => {
     const next = setBackgroundFlamePaletteId(authored, "custom");
 
     expect(next.background.flamePaletteId).toBe("custom");
-    expect((next.customPalette as CustomPalette).stops).toEqual(
-      seedCustomStops("sunset"),
-    );
+    expect(next.customPalette).toEqual(seedRamp("sunset"));
   });
 });
 

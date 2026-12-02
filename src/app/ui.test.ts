@@ -25,7 +25,7 @@ import {
   setBackgroundFlamePaletteId,
   setBackgroundMode,
   setBackgroundShape,
-  setBalloonCustomPaletteStops,
+  setBalloonCustomPalette,
   setBalloonPaletteId,
   setFlamePaletteId,
   setSolidPaletteId,
@@ -63,15 +63,9 @@ import {
   swirlPentatopeLens,
   swirlTetrahedronLens,
 } from "../fractal/presets";
-import {
-  buildPaletteLUT,
-  CUSTOM_PALETTE_ID,
-  FLAME_PALETTE_IDS,
-  MAX_CUSTOM_PALETTE_STOPS,
-  MIN_CUSTOM_PALETTE_STOPS,
-  rgbToHex,
-} from "../fractal/palette";
-import type { CustomPalette, RampPalette, RgbStop } from "../fractal/palette";
+import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
+import type { RampPalette, RgbStop } from "../fractal/palette";
+import { seedRamp } from "../fractal/palette-ramp";
 import {
   buildColorModeLUT,
   LEGACY_POSITION_AXIS_COLORS,
@@ -186,8 +180,8 @@ function noopHandlers(): UiHandlers {
     onFourDTumbleSpeedInput: vi.fn(),
     onWatchBuild: vi.fn(),
     onBalloonInflate: vi.fn(),
-    onCustomPaletteStops: vi.fn(),
-    onBalloonCustomPaletteStops: vi.fn(),
+    onCustomPalette: vi.fn(),
+    onBalloonCustomPalette: vi.fn(),
     onPositionAxisColors: vi.fn(),
     onBackgroundCustom: vi.fn(),
     onFogTint: vi.fn(),
@@ -1742,7 +1736,7 @@ describe("Ui shared Balloon presentation", () => {
     expect(document.querySelectorAll("#balloonEchoCheckbox")).toHaveLength(1);
     expect(document.querySelectorAll("#balloonPalette")).toHaveLength(1);
     expect(
-      document.querySelectorAll("#balloonCustomPaletteStops"),
+      document.querySelectorAll("#balloonCustomPaletteEditor"),
     ).toHaveLength(1);
     for (const id of [
       "flameBalloonCheckbox",
@@ -1834,15 +1828,11 @@ describe("Ui shared Balloon presentation", () => {
       ).toBe(true);
       expect(rowHidden("balloonPaletteRow")).toBe(false);
       expect(rowHidden("balloonCustomPaletteRow")).toBe(false);
-      expect(
-        document.querySelector<HTMLInputElement>(
-          "#balloonCustomPaletteStops input",
-        )?.disabled,
-      ).toBe(true);
       for (const id of [
         "balloonPalette",
-        "balloonCustomPaletteAdd",
-        "balloonCustomPaletteRemove",
+        "balloonCustomPaletteReverse",
+        "balloonCustomPaletteHue",
+        "balloonCustomPaletteSeed",
       ]) {
         const control = document.getElementById(id) as HTMLInputElement;
         expect(control.disabled).toBe(true);
@@ -1850,11 +1840,6 @@ describe("Ui shared Balloon presentation", () => {
           "balloonNote",
         );
       }
-      expect(
-        document
-          .querySelector<HTMLInputElement>("#balloonCustomPaletteStops input")
-          ?.getAttribute("aria-describedby"),
-      ).toContain("balloonNote");
       expect(rowHidden("balloonRadiusRow")).toBe(true);
       expect(checkbox().getAttribute("aria-describedby")).toContain(
         "balloonNote",
@@ -2245,15 +2230,16 @@ describe("Ui balloon palette", () => {
 });
 
 describe("balloon custom palette editors", () => {
-  const editors = [["shared", "balloonCustomPalette"]] as const;
-
   function authoredBalloonState(): AppState {
-    return setBalloonCustomPaletteStops(
+    return setBalloonCustomPalette(
       setBalloonPaletteId(initialState(true), "custom"),
-      [
-        [1, 0, 0],
-        [0, 0, 1],
-      ],
+      {
+        kind: "ramp",
+        entries: [
+          [1, 0, 0],
+          [0, 0, 1],
+        ],
+      },
     );
   }
 
@@ -2263,17 +2249,14 @@ describe("balloon custom palette editors", () => {
     expect(state.balloonEcho).toBe(false);
     ui.updateLabels(state);
 
-    for (const [, prefix] of editors) {
-      expect(
-        document.getElementById(`${prefix}Row`)?.classList.contains("hidden"),
-      ).toBe(false);
-      const values = Array.from(
-        document.querySelectorAll<HTMLInputElement>(
-          `#${prefix}Stops input[type='color']`,
-        ),
-      ).map((input) => input.value);
-      expect(values).toEqual(["#ff0000", "#0000ff"]);
-    }
+    expect(
+      document
+        .getElementById("balloonCustomPaletteRow")
+        ?.classList.contains("hidden"),
+    ).toBe(false);
+    expect(
+      document.getElementById("balloonCustomPaletteInfo")?.textContent,
+    ).toBe("2 colors");
   });
 
   it("discloses Balloon-only scope and associates every editor control", () => {
@@ -2286,88 +2269,44 @@ describe("balloon custom palette editors", () => {
     expect(disclosure.textContent?.replace(/\s+/g, " ").trim()).toBe(
       "Balloon has its own custom gradient.",
     );
-    for (const control of document.querySelectorAll<HTMLElement>(
-      "#balloonCustomPaletteStops input, #balloonCustomPaletteRow button",
-    )) {
+    const controls = document.querySelectorAll<HTMLElement>(
+      "#balloonCustomPaletteEditor :is(select, input, button, textarea)",
+    );
+    expect(controls.length).toBeGreaterThan(0);
+    for (const control of controls) {
       expect(control.getAttribute("aria-describedby")?.split(/\s+/)).toContain(
         disclosure.id,
       );
     }
   });
 
-  it("keeps balloon stops visually independent from the primary Custom slot", () => {
-    const ui = new Ui(document);
-    ui.updateLabels({
-      ...authoredBalloonState(),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [0, 1, 0],
-          [1, 1, 0],
-        ],
-      },
-    });
-
-    const primary = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        "#flameCustomPaletteStops input[type='color']",
-      ),
-    ).map((input) => input.value);
-    const balloon = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        "#balloonCustomPaletteStops input[type='color']",
-      ),
-    ).map((input) => input.value);
-    expect(primary).toEqual(["#00ff00", "#ffff00"]);
-    expect(balloon).toEqual(["#ff0000", "#0000ff"]);
-  });
-
-  it.each(editors)(
-    "%s editor dispatches only onBalloonCustomPaletteStops",
-    (_kind, prefix) => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.updateLabels(authoredBalloonState());
-      const first = document.querySelector<HTMLInputElement>(
-        `#${prefix}Stops input[type='color']`,
-      )!;
-
-      first.value = "#00ff00";
-      first.dispatchEvent(new Event("input", { bubbles: true }));
-
-      expect(handlers.onBalloonCustomPaletteStops).toHaveBeenCalledWith([
-        [0, 1, 0],
-        [0, 0, 1],
-      ]);
-      expect(handlers.onCustomPaletteStops).not.toHaveBeenCalled();
-    },
-  );
-
-  it("routes add/remove through the balloon callback without touching the primary callback", () => {
+  it("dispatches only onBalloonCustomPalette", () => {
     const handlers = noopHandlers();
     const ui = new Ui(document);
     ui.bind(handlers);
     ui.updateLabels(authoredBalloonState());
 
-    document.getElementById("balloonCustomPaletteAdd")?.click();
-    expect(handlers.onBalloonCustomPaletteStops).toHaveBeenCalledWith([
-      [1, 0, 0],
-      [0, 0, 1],
-      [0, 0, 1],
-    ]);
-    expect(handlers.onCustomPaletteStops).not.toHaveBeenCalled();
+    document.getElementById("balloonCustomPaletteReverse")?.click();
+
+    expect(handlers.onBalloonCustomPalette).toHaveBeenCalledWith({
+      kind: "ramp",
+      entries: [
+        [0, 0, 1],
+        [1, 0, 0],
+      ],
+    });
+    expect(handlers.onCustomPalette).not.toHaveBeenCalled();
   });
 
   it("hides the editor when a built-in is selected", () => {
     const ui = new Ui(document);
     ui.updateLabels(setBalloonPaletteId(authoredBalloonState(), "ember"));
 
-    for (const [, prefix] of editors) {
-      expect(
-        document.getElementById(`${prefix}Row`)?.classList.contains("hidden"),
-      ).toBe(true);
-    }
+    expect(
+      document
+        .getElementById("balloonCustomPaletteRow")
+        ?.classList.contains("hidden"),
+    ).toBe(true);
   });
 });
 
@@ -9530,13 +9469,9 @@ describe("Ui solid render controls", () => {
     expect(byId("solidRampCustomPaletteRow").classList.contains("hidden")).toBe(
       false,
     );
-    expect(
-      Array.from(
-        document.querySelectorAll<HTMLInputElement>(
-          "#solidRampCustomPaletteStops input[type='color']",
-        ),
-      ).map((input) => input.value),
-    ).toEqual(["#ff0000", "#00ff00"]);
+    expect(byId("solidRampCustomPaletteInfo").textContent).toBe(
+      "2-stop gradient; an edit makes it a 256-color ramp",
+    );
   });
 });
 
@@ -9731,15 +9666,8 @@ describe("custom palette editor", () => {
       expect(disclosure.textContent?.replace(/\s+/g, " ").trim()).toBe(
         sharedDisclosure,
       );
-      expect(
-        Array.from(
-          document.querySelectorAll<HTMLInputElement>(
-            `#${kind}CustomPaletteStops input[type="color"]`,
-          ),
-        ).map((input) => input.value),
-      ).toEqual(["#ff0000", "#00ff00"]);
       for (const control of document.querySelectorAll<HTMLElement>(
-        `#${kind}CustomPaletteStops input, #${kind}CustomPaletteRow button`,
+        `#${kind}CustomPaletteEditor :is(select, input, button, textarea)`,
       )) {
         expect(
           control.getAttribute("aria-describedby")?.split(/\s+/),
@@ -9755,18 +9683,11 @@ describe("custom palette editor", () => {
       const ui = new Ui(document);
       ui.bind(handlers);
       ui.updateLabels(allPrimaryPalettesCustom());
-      const input = document.querySelector<HTMLInputElement>(
-        `#${kind}CustomPaletteStops input[type="color"]`,
-      )!;
 
-      input.value = "#0000ff";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById(`${kind}CustomPaletteReverse`)?.click();
 
-      expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith([
-        [0, 0, 1],
-        [0, 1, 0],
-      ]);
-      expect(handlers.onBalloonCustomPaletteStops).not.toHaveBeenCalled();
+      expect(handlers.onCustomPalette).toHaveBeenCalledTimes(1);
+      expect(handlers.onBalloonCustomPalette).not.toHaveBeenCalled();
     },
   );
 
@@ -9820,162 +9741,6 @@ describe("custom palette editor", () => {
     ).toBe(true);
   });
 
-  it("renders one color input per stop with hex values matching the stops", () => {
-    const ui = new Ui(document);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [1, 0, 0],
-          [0, 1, 0],
-        ],
-      },
-    });
-
-    const values = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        "#flameCustomPaletteStops input[type='color']",
-      ),
-    ).map((input) => input.value);
-    expect(values).toEqual(["#ff0000", "#00ff00"]);
-  });
-
-  it("calls onCustomPaletteStops with the whole parsed stop list when a stop is recolored", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [1, 0, 0],
-          [0, 1, 0],
-        ],
-      },
-    });
-
-    const [first] = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        "#flameCustomPaletteStops input[type='color']",
-      ),
-    );
-    first.value = "#0000ff";
-    // The recolor listener is delegated on the stops container, so the event
-    // must bubble to be seen.
-    first.dispatchEvent(new Event("input", { bubbles: true }));
-
-    expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith([
-      [0, 0, 1],
-      [0, 1, 0],
-    ]);
-  });
-
-  it("calls onCustomPaletteStops with the last stop duplicated when + Stop is clicked", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [1, 0, 0],
-          [0, 1, 0],
-        ],
-      },
-    });
-
-    document.getElementById("flameCustomPaletteAdd")?.click();
-
-    expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith([
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 1, 0],
-    ]);
-  });
-
-  it("calls onCustomPaletteStops with the last stop dropped when − Stop is clicked", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [1, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1],
-        ],
-      },
-    });
-
-    document.getElementById("flameCustomPaletteRemove")?.click();
-
-    expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith([
-      [1, 0, 0],
-      [0, 1, 0],
-    ]);
-  });
-
-  it("disables + Stop once the palette already has MAX_CUSTOM_PALETTE_STOPS stops", () => {
-    const ui = new Ui(document);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: Array.from(
-          { length: MAX_CUSTOM_PALETTE_STOPS },
-          (_, i): RgbStop => [i / (MAX_CUSTOM_PALETTE_STOPS - 1), 0, 0],
-        ),
-      },
-    });
-
-    expect(
-      (document.getElementById("flameCustomPaletteAdd") as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
-
-  it("disables − Stop once the palette is down to MIN_CUSTOM_PALETTE_STOPS stops", () => {
-    const ui = new Ui(document);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: Array.from(
-          { length: MIN_CUSTOM_PALETTE_STOPS },
-          (_, i): RgbStop => [i / (MIN_CUSTOM_PALETTE_STOPS - 1), 0, 0],
-        ),
-      },
-    });
-
-    expect(
-      (document.getElementById("flameCustomPaletteRemove") as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
-
-  it("sets the strip's inline background to a CSS gradient", () => {
-    const ui = new Ui(document);
-    ui.updateLabels({
-      ...initialState(true),
-      flame: { ...initialState(true).flame, paletteId: "custom" },
-      customPalette: {
-        stops: [
-          [1, 0, 0],
-          [0, 1, 0],
-        ],
-      },
-    });
-
-    expect(
-      document.getElementById("flameCustomPaletteStrip")?.style.background,
-    ).toContain("linear-gradient");
-  });
-
   it("shows the solid custom-palette row keyed on solid.paletteId, independent of flame", () => {
     const ui = new Ui(document);
     ui.updateLabels(setSolidPaletteId(initialState(true), "custom"));
@@ -9992,27 +9757,14 @@ describe("custom palette editor", () => {
   });
 });
 
-describe("ramp-backed palette editors", () => {
-  // Every editor behaves identically behind a ramp payload — the primary
-  // five (which share AppState.customPalette) plus the Balloon's own slot —
-  // so this suite walks all seven rows over the same shapes.
-  const editorPrefixes = [
-    "ramp",
-    "background",
-    "flame",
-    "solid",
-    "surface",
-    "solidRamp",
-    "balloon",
-  ] as const;
-
-  /** A 256-entry imported ramp: black, a one-entry white band at 100, red at
-   * 200, blue at 201. The LUT (a straight copy) is what the editor's seed
-   * stops sample. */
+describe("ramp palette editor operations", () => {
+  /** A 256-entry imported linear ramp: black, a one-entry white band at
+   * 100, red at 200, blue at 201. */
   function importedRamp(): RampPalette {
     return {
       kind: "ramp",
-      entries: Array.from({ length: 256 }, (_, i) => {
+      blend: "linear",
+      entries: Array.from({ length: 256 }, (_, i): RgbStop => {
         if (i === 100) return [1, 1, 1];
         if (i === 200) return [1, 0, 0];
         if (i === 201) return [0, 0, 1];
@@ -10021,115 +9773,147 @@ describe("ramp-backed palette editors", () => {
     };
   }
 
-  /** Eight evenly-spaced, byte-quantized samples of the ramp's LUT — the
-   * derived stops the editor is expected to display (seedCustomStops's
-   * sampling shape applied to the ramp payload). */
-  function expectedSeedStops(): RgbStop[] {
-    const lut = buildPaletteLUT(importedRamp())!;
-    return Array.from({ length: MAX_CUSTOM_PALETTE_STOPS }, (_, j) => {
-      const index = Math.round((j / (MAX_CUSTOM_PALETTE_STOPS - 1)) * 255);
-      return [
-        Math.round(lut[index * 3] * 255) / 255,
-        Math.round(lut[index * 3 + 1] * 255) / 255,
-        Math.round(lut[index * 3 + 2] * 255) / 255,
-      ];
-    });
-  }
-
-  function stateWithRamp(kind: (typeof editorPrefixes)[number]): AppState {
-    void kind;
+  function flameCustom(palette: AppState["customPalette"]): AppState {
     const base = initialState(true);
-    const ramp = importedRamp();
     return {
       ...base,
-      colorMode: "height",
-      rampPaletteId: "custom",
-      background: { mode: "flame", flamePaletteId: "custom" },
       flame: { ...base.flame, paletteId: "custom" },
-      solid: { ...base.solid, paletteId: "custom" },
-      surface: { ...base.surface, colorSource: "palette", paletteId: "custom" },
-      customPalette: ramp,
-      balloonPaletteId: "custom",
-      balloonCustomPalette: ramp,
+      customPalette: palette,
     };
   }
 
-  it.each(editorPrefixes)(
-    "%s editor shows 8 derived seed stops plus the conversion note for a ramp payload",
-    (kind) => {
-      const ui = new Ui(document);
-      ui.updateLabels(stateWithRamp(kind));
+  function mounted(palette: AppState["customPalette"]) {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.updateLabels(flameCustom(palette));
+    const el = <T extends HTMLElement>(suffix: string) =>
+      document.getElementById(`flameCustomPalette${suffix}`) as T;
+    const sent = () =>
+      vi.mocked(handlers.onCustomPalette).mock.calls.at(-1)?.[0];
+    return { handlers, el, sent };
+  }
 
-      const values = Array.from(
-        document.querySelectorAll<HTMLInputElement>(
-          `#${kind}CustomPaletteStops input[type='color']`,
-        ),
-      ).map((input) => input.value);
-      expect(values).toEqual(expectedSeedStops().map(rgbToHex));
+  it("paints the strip with one hard-edged band per entry", () => {
+    // A short ramp: jsdom's CSS parser drops a gradient of a few hundred
+    // stops (Chromium takes all 256 bands; checked in the browser).
+    const { el } = mounted({
+      kind: "ramp",
+      entries: Array.from({ length: 256 }, (_, i): RgbStop =>
+        i < 128 ? [1, 0, 0] : [0, 0, 1],
+      ),
+    });
+    expect(el("Strip").style.background).toBe(
+      "linear-gradient(to right, rgb(255, 0, 0) 0%, rgb(255, 0, 0) 50%, rgb(0, 0, 255) 50%, rgb(0, 0, 255) 100%)",
+    );
+  });
 
-      const note = document.getElementById(
-        `${kind}CustomPaletteRampNote`,
-      ) as HTMLElement;
-      expect(note.classList.contains("hidden")).toBe(false);
-      expect(note.textContent?.trim()).toBe(
-        "Imported 256-color ramp — editing converts it to an 8-stop palette",
-      );
-    },
-  );
+  it("shows an imported ramp at its own entry count and blend", () => {
+    const { el } = mounted(importedRamp());
+    expect(el("Info").textContent).toBe("256 colors");
+    expect(el<HTMLSelectElement>("Blend").value).toBe("linear");
+  });
 
-  it.each(editorPrefixes)(
-    "%s editor hides the conversion note for an authored stops payload",
-    (kind) => {
-      const ui = new Ui(document);
-      ui.updateLabels({
-        ...stateWithRamp(kind),
-        customPalette: {
-          stops: [
-            [1, 0, 0],
-            [0, 0, 1],
-          ],
-        },
-        balloonCustomPalette: {
-          stops: [
-            [1, 0, 0],
-            [0, 0, 1],
-          ],
-        },
-      });
+  it("keeps an imported ramp's every entry and blend through a range edit", () => {
+    const { el, sent } = mounted(importedRamp());
+    el<HTMLInputElement>("From").value = "10";
+    el<HTMLInputElement>("To").value = "10";
+    el<HTMLInputElement>("ColorA").value = "#ff0000";
+    el<HTMLInputElement>("ColorA").dispatchEvent(new Event("input"));
+    el("Fill").click();
 
-      const note = document.getElementById(
-        `${kind}CustomPaletteRampNote`,
-      ) as HTMLElement;
-      expect(note.classList.contains("hidden")).toBe(true);
-    },
-  );
+    const out = sent()!;
+    const source = importedRamp();
+    expect(out.blend).toBe("linear");
+    expect(out.entries).toHaveLength(256);
+    expect(out.entries[10]).toEqual([1, 0, 0]);
+    out.entries.forEach((entry, i) => {
+      if (i !== 10) expect(entry).toEqual(source.entries[i]);
+    });
+  });
 
-  it.each(editorPrefixes)(
-    "%s editor converts the ramp payload on edit through the existing stops callback",
-    (kind) => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.updateLabels(stateWithRamp(kind));
-      const first = document.querySelector<HTMLInputElement>(
-        `#${kind}CustomPaletteStops input[type='color']`,
-      )!;
+  it("names a legacy stops payload and converts it only when an edit lands", () => {
+    const { el, sent, handlers } = mounted({
+      stops: [
+        [0, 0, 0],
+        [1, 1, 1],
+      ],
+    });
+    expect(el("Info").textContent).toBe(
+      "2-stop gradient; an edit makes it a 256-color ramp",
+    );
+    expect(handlers.onCustomPalette).not.toHaveBeenCalled();
 
-      first.value = "#123456";
-      first.dispatchEvent(new Event("input", { bubbles: true }));
+    el("Reverse").click();
 
-      const expected = expectedSeedStops().map((stop, i) =>
-        i === 0 ? [0x12 / 255, 0x34 / 255, 0x56 / 255] : stop,
-      );
-      if (kind === "balloon") {
-        expect(handlers.onBalloonCustomPaletteStops).toHaveBeenCalledWith(
-          expected,
-        );
-      } else {
-        expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith(expected);
-      }
-    },
-  );
+    const out = sent()!;
+    expect(out.kind).toBe("ramp");
+    expect(out.entries).toHaveLength(256);
+    expect(out.entries[0]).toEqual([1, 1, 1]);
+    expect(out.entries[255]).toEqual([0, 0, 0]);
+  });
+
+  it("seeds a 256-entry ramp from a named palette and keeps the current blend", () => {
+    const { el, sent } = mounted(importedRamp());
+    const seed = el<HTMLSelectElement>("Seed");
+    seed.value = "ember";
+    seed.dispatchEvent(new Event("change"));
+
+    expect(sent()).toEqual({ ...seedRamp("ember"), blend: "linear" });
+    expect(seed.value).toBe("");
+  });
+
+  it("switches blend back to step by removing the flag", () => {
+    const { el, sent } = mounted(importedRamp());
+    const blend = el<HTMLSelectElement>("Blend");
+    blend.value = "step";
+    blend.dispatchEvent(new Event("change"));
+
+    expect(sent()).not.toHaveProperty("blend");
+    expect(sent()!.entries).toEqual(importedRamp().entries);
+  });
+
+  it("applies an Adjust drag to the ramp captured when it began, then resets on release", () => {
+    const { el, sent } = mounted(importedRamp());
+    const offset = el<HTMLInputElement>("Offset");
+    offset.value = "1";
+    offset.dispatchEvent(new Event("input"));
+    offset.value = "2";
+    offset.dispatchEvent(new Event("input"));
+
+    // Two input events, one base: offset 2 from the original, not 1 + 2.
+    expect(sent()!.entries[102]).toEqual([1, 1, 1]);
+
+    offset.dispatchEvent(new Event("change"));
+    expect(offset.value).toBe("0");
+    expect(el("OffsetLabel").textContent).toBe("0");
+  });
+
+  it("loads a pasted Apophysis hex block", () => {
+    const { el, sent } = mounted(importedRamp());
+    el<HTMLTextAreaElement>("Paste").value = "ff0000 00ff00\n0000ff";
+    el("Load").click();
+
+    expect(sent()).toEqual({
+      kind: "ramp",
+      blend: "linear",
+      entries: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+    });
+    expect(el("PasteNote").textContent).toBe("Loaded 3 colors.");
+  });
+
+  it("refuses text that is not a palette, saying so, without an edit", () => {
+    const { el, handlers } = mounted(importedRamp());
+    el<HTMLTextAreaElement>("Paste").value = "not a palette";
+    el("Load").click();
+
+    expect(handlers.onCustomPalette).not.toHaveBeenCalled();
+    expect(el("PasteNote").classList.contains("hidden")).toBe(false);
+  });
 });
 
 describe("Ui ramp palette", () => {
@@ -10250,7 +10034,7 @@ describe("Ui ramp palette", () => {
     expect((el("colorMode") as HTMLSelectElement).disabled).toBe(true);
   });
 
-  it("shows the ramp custom-palette row once rampPaletteId is custom, with stops reflecting state.customPalette", () => {
+  it("shows the ramp custom-palette row once rampPaletteId is custom, naming the payload in state.customPalette", () => {
     const ui = new Ui(document);
     ui.updateLabels({
       ...initialState(true),
@@ -10265,12 +10049,9 @@ describe("Ui ramp palette", () => {
     });
 
     expect(el("rampCustomPaletteRow").classList.contains("hidden")).toBe(false);
-    const values = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        "#rampCustomPaletteStops input[type='color']",
-      ),
-    ).map((input) => input.value);
-    expect(values).toEqual(["#ff0000", "#00ff00"]);
+    expect(el("rampCustomPaletteInfo").textContent).toBe(
+      "2-stop gradient; an edit makes it a 256-color ramp",
+    );
   });
 
   it("keeps the ramp custom-palette row hidden while rampPaletteId is a preset id", () => {
@@ -16199,10 +15980,8 @@ describe("Ui background backdrop row", () => {
       false,
     );
     expect(
-      document.querySelectorAll(
-        '#backgroundCustomPaletteStops input[type="color"]',
-      ),
-    ).toHaveLength((state.customPalette as CustomPalette).stops.length);
+      document.getElementById("backgroundCustomPaletteInfo")?.textContent,
+    ).toBe("256 colors");
   });
 
   it("reports edits from the Flame backdrop's Custom gradient editor", () => {
@@ -16214,19 +15993,13 @@ describe("Ui background backdrop row", () => {
     );
     ui.bind(handlers);
     ui.updateLabels(state);
-    const inputs = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        '#backgroundCustomPaletteStops input[type="color"]',
-      ),
-    );
+    document.getElementById("backgroundCustomPaletteReverse")?.click();
 
-    inputs[0].value = "#010203";
-    inputs[0].dispatchEvent(new Event("input", { bubbles: true }));
-
-    expect(handlers.onCustomPaletteStops).toHaveBeenCalledWith([
-      [1 / 255, 2 / 255, 3 / 255],
-      ...(state.customPalette as CustomPalette).stops.slice(1),
-    ]);
+    const seeded = state.customPalette as RampPalette;
+    expect(handlers.onCustomPalette).toHaveBeenCalledWith({
+      kind: "ramp",
+      entries: [...seeded.entries].reverse(),
+    });
   });
 
   it("keeps the Flame palette dormant and hides its editor outside Flame mode", () => {

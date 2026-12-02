@@ -139,6 +139,15 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
+- `ramp-editor.ts` — the Custom palette ramp editor, ONE widget mounted into
+  the six shared-palette rows and Balloon's own row (`ui.ts`'s
+  `mountRampEditor`). Owns no document state: `sync` reflects the payload,
+  every operation reports a whole `RampPalette` (`onCustomPalette` /
+  `onBalloonCustomPalette`). Adjust sliders apply to the ramp captured when
+  a drag began, so a drag out and back is the exact base. The strip draws
+  every entry as its own band (`rampStripGradient`) and picks the range.
+  Image sampling reads pixels through a canvas (browser-verified; jsdom has
+  no canvas) and hands them to `palette-ramp.ts`.
 - `control-spec.ts` — declarative spec for panel scalar controls. Adding a
   setting = one spec entry + one index.html row (pure, tested).
 - `range-number-control.ts` — the exact-value companion every panel
