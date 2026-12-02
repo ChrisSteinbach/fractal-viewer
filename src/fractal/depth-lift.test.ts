@@ -67,13 +67,20 @@ const W_PROJECTION4 = new Float64Array([
 
 describe("resolveDepthLift", () => {
   it("resolves an absent block to off", () => {
-    expect(resolveDepthLift(undefined)).toEqual({ z: 0, w: 0 });
+    expect(resolveDepthLift(undefined)).toEqual({
+      z: 0,
+      w: 0,
+      inflateZ: 0,
+      inflateW: 0,
+    });
   });
 
   it("reads non-finite amounts as zero", () => {
     expect(resolveDepthLift({ z: Number.NaN, w: Infinity })).toEqual({
       z: 0,
       w: 0,
+      inflateZ: 0,
+      inflateW: 0,
     });
   });
 
@@ -90,11 +97,11 @@ describe("resolveDepthLift", () => {
 
 describe("authorDepthLift", () => {
   it("removes the block when both amounts return to zero", () => {
-    expect(authorDepthLift(0, 0)).toBeUndefined();
+    expect(authorDepthLift({ z: 0, w: 0 })).toBeUndefined();
   });
 
   it("writes only the nonzero keys", () => {
-    expect(authorDepthLift(0.5, 0)).toEqual({ z: 0.5 });
+    expect(authorDepthLift({ z: 0.5, w: 0 })).toEqual({ z: 0.5 });
   });
 });
 

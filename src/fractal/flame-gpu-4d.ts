@@ -144,6 +144,7 @@ import type {
   GpuFlameBalloonEchoFields,
 } from "./flame-gpu";
 import { depthLiftPinsW, pinAffine4W, resolveDepthLift } from "./depth-lift";
+import { inflateFinal4, inflateTransforms4 } from "./depth-inflate";
 import { mulberry32 } from "./rng";
 import { BIPOLAR_SAFE_TERM } from "./variations";
 import { MAX_SHAPE_PARTS } from "./shapes";
@@ -2364,7 +2365,10 @@ const FALLBACK_COLOR: readonly [number, number, number] = [1, 1, 1];
  * through `writeColorEntry`'s fixed-point scale.
  */
 export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
-  const { transforms4, finalTransform4, symmetry, color } = spec;
+  const { symmetry, color } = spec;
+  const finalTransform4 = inflateFinal4(spec.finalTransform4, spec.depthLift);
+  // The depth lift's inflate tilts — the CPU preparer's own definition.
+  const transforms4 = inflateTransforms4(spec.transforms4, spec.depthLift);
   if (transforms4.length > MAX_TRANSFORMS) {
     throw new RangeError(
       `IFS supports at most ${MAX_TRANSFORMS} transforms, got ${transforms4.length}`,

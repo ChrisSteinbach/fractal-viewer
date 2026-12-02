@@ -24,10 +24,19 @@ import type { DepthLift } from "./types";
 export interface ResolvedDepthLift {
   z: number;
   w: number;
+  /** Inflate tilt out of the plane into z, radians (`depth-inflate.ts`). */
+  inflateZ: number;
+  /** Inflate tilt into w, radians (`depth-inflate.ts`). */
+  inflateW: number;
 }
 
 /** The classic (off) lift — what an absent block resolves to. */
-export const NO_DEPTH_LIFT: ResolvedDepthLift = Object.freeze({ z: 0, w: 0 });
+export const NO_DEPTH_LIFT: ResolvedDepthLift = Object.freeze({
+  z: 0,
+  w: 0,
+  inflateZ: 0,
+  inflateW: 0,
+});
 
 function amount(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
@@ -40,21 +49,25 @@ export function resolveDepthLift(
   if (typeof lift !== "object" || lift === null) return NO_DEPTH_LIFT;
   const z = amount(lift.z);
   const w = amount(lift.w);
-  return z === 0 && w === 0 ? NO_DEPTH_LIFT : { z, w };
+  const inflateZ = amount(lift.inflateZ);
+  const inflateW = amount(lift.inflateW);
+  return z === 0 && w === 0 && inflateZ === 0 && inflateW === 0
+    ? NO_DEPTH_LIFT
+    : { z, w, inflateZ, inflateW };
 }
 
 /** Whether the block lifts anything at all. */
 export function depthLiftIsActive(lift: DepthLift | null | undefined): boolean {
-  const r = resolveDepthLift(lift);
-  return r.z !== 0 || r.w !== 0;
+  return resolveDepthLift(lift) !== NO_DEPTH_LIFT;
 }
 
-/** Whether the block gives the scene 4D content (a nonzero `w` lift) — the
- * depth lift's term in the scene's flatness. */
+/** Whether the block gives the scene 4D content (a nonzero `w` lift or `w`
+ * inflate) — the depth lift's term in the scene's flatness. */
 export function depthLiftIsNonFlat(
   lift: DepthLift | null | undefined,
 ): boolean {
-  return resolveDepthLift(lift).w !== 0;
+  const r = resolveDepthLift(lift);
+  return r.w !== 0 || r.inflateW !== 0;
 }
 
 /** The z offset for color coordinate `c`. */
@@ -79,13 +92,17 @@ export function depthOffsetsW(
   return out;
 }
 
-/** The block the editor should store for amounts `(z, w)`: `undefined`
- * (absent — classic) when both are 0, else only the nonzero keys. */
-export function authorDepthLift(z: number, w: number): DepthLift | undefined {
-  const zz = amount(z);
-  const ww = amount(w);
-  if (zz === 0 && ww === 0) return undefined;
-  return { ...(zz !== 0 ? { z: zz } : {}), ...(ww !== 0 ? { w: ww } : {}) };
+/** The block the editor should store for these amounts: `undefined`
+ * (absent — classic) when all are 0, else only the nonzero keys. */
+export function authorDepthLift(
+  amounts: Partial<ResolvedDepthLift>,
+): DepthLift | undefined {
+  const out: DepthLift = {};
+  for (const key of ["z", "w", "inflateZ", "inflateW"] as const) {
+    const v = amount(amounts[key]);
+    if (v !== 0) out[key] = v;
+  }
+  return Object.keys(out).length === 0 ? undefined : out;
 }
 
 /** The affine shape both 4D engines compose (`affine4.ts`'s Affine4):

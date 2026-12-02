@@ -31,6 +31,7 @@ import {
   pinAffine4W,
   resolveDepthLift,
 } from "./depth-lift";
+import { inflateFinal4, inflateTransforms4 } from "./depth-inflate";
 import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import type { VariationBlend4 } from "./variations4";
 import { mulberry32 } from "./rng";
@@ -393,12 +394,16 @@ export interface PreparedChaosGame4 {
  * (see {@link effectiveSymmetryOrder}).
  */
 export function prepareChaosGame4(
-  transforms: Transform4[],
-  finalTransform: Transform4 | null = null,
+  documentTransforms: Transform4[],
+  documentFinal: Transform4 | null = null,
   symmetry: SymmetryParams = NO_SYMMETRY4,
   schedule: HybridSchedule | null = null,
   depthLift: DepthLift | null = null,
 ): PreparedChaosGame4 {
+  // The depth lift's inflate tilts (`depth-inflate.ts`), realized as
+  // ordinary map fields; uninflated, this is the document's own array.
+  const transforms = inflateTransforms4(documentTransforms, depthLift);
+  const finalTransform = inflateFinal4(documentFinal, depthLift);
   if (transforms.length > MAX_TRANSFORMS) {
     throw new RangeError(
       `IFS supports at most ${MAX_TRANSFORMS} transforms, got ${transforms.length}`,
