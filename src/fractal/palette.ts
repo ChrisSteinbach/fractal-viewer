@@ -22,7 +22,7 @@
  * iteration.
  *
  * **Custom palettes**: alongside the built-in cosine gradients, a
- * user can author their own gradient as {@link MIN_CUSTOM_PALETTE_STOPS}–
+ * document written before the ramp editor carries its own gradient as {@link MIN_CUSTOM_PALETTE_STOPS}–
  * {@link MAX_CUSTOM_PALETTE_STOPS} sRGB {@link RgbStop}s
  * ({@link CustomPalette}), evenly spaced across `t ∈ [0, 1]` and sampled
  * piecewise-linearly by {@link buildPaletteLUT}. {@link PaletteSelection} is
@@ -40,24 +40,20 @@
  * option list (both built from that array) skip special-casing it — the app
  * layer owns the sentinel.
  *
- * **Ramp palettes**: a second document-facing payload variant,
- * {@link RampPalette}, carries a gradient at its FULL native resolution —
- * the shape a `.flame` import lands in (`flame-file.ts`'s
- * `parseFlamePalette`), where flam3/Apophysis gradients arrive as 256
- * entries and point-sampling eight stops for the {@link CustomPalette}
- * editor's benefit destroys exactly what makes them look the way they do:
- * narrow bright bands, hard hue jumps and dark gaps. The authoring gradient
- * ({@link CustomPalette}, 2–8 stops, the editor's vocabulary) and the
- * imported gradient (a ramp, up to {@link MAX_RAMP_ENTRIES} entries) are
- * deliberately different types rather than one widened list — a ramp is not
- * an 8-stop palette with more entries, and every producer that means "the
- * stops the user edited" keeps saying so in its own type. Consumers never
- * see the difference: both ride {@link PaletteSpec} into
- * {@link buildPaletteLUT} and come out as the same 256×3 LUT every renderer
- * already reads. The first edit in the gradient editor converts a ramp to a
- * plain {@link CustomPalette} (see `ui.ts`'s editor disclosure); the wire
- * forms live in `persist.ts` (hex stop strings vs one concatenated hex
- * ramp string).
+ * **Ramp palettes**: {@link RampPalette} carries a gradient at its FULL
+ * resolution — the AUTHORED form of Custom (the panel's ramp editor seeds
+ * 256 entries and edits them by operations, see `palette-ramp.ts`) and the
+ * shape a `.flame` import lands in (`flame-file.ts`'s `parseFlamePalette`),
+ * where flam3/Apophysis gradients arrive as 256 entries with narrow bright
+ * bands, hard hue jumps and dark gaps that no handful of stops can hold.
+ * {@link CustomPalette} (2–8 stops) is now the LEGACY payload: documents
+ * written before the ramp editor carry it, and it decodes and renders
+ * byte-for-byte as it always did; an edit converts it forward to a ramp and
+ * nothing converts back. Consumers never see the difference: both ride
+ * {@link PaletteSpec} into {@link buildPaletteLUT} and come out as the same
+ * 256×3 LUT every renderer reads. A ramp's optional {@link RampPalette.blend}
+ * carries flam3's `palette_mode`. The wire forms live in `persist.ts` (hex
+ * stop strings vs one concatenated hex ramp string).
  */
 
 /** A readonly RGB coefficient triple — one value per channel. */
@@ -105,7 +101,22 @@ export interface CustomPalette {
 export interface RampPalette {
   readonly kind: "ramp";
   readonly entries: readonly RgbStop[];
+  /**
+   * How the color coordinate reads between entries — flam3's
+   * `palette_mode`. ABSENT is the classic lookup every ramp shipped with:
+   * for a 256-entry ramp that is nearest-entry, `floor(256·c)` clamped to
+   * 255, which is flam3's `palette_mode="step"` exactly (rect.c). `"linear"`
+   * is flam3's `palette_mode="linear"` — blend entry `floor(256·c)` toward
+   * the next by the fractional part — baked into the shared 256-wide LUT
+   * as each bin's MEAN of that blend (see {@link buildRampLUT}), so no
+   * renderer's lookup changes. Absent means classic: only an import of a
+   * linear genome or the editor's blend control writes it.
+   */
+  readonly blend?: RampBlend;
 }
+
+/** The only non-classic {@link RampPalette.blend} value — see there. */
+export type RampBlend = "linear";
 
 /**
  * Every selectable palette, in UI order. This is the SINGLE SOURCE OF
@@ -342,6 +353,7 @@ function buildCustomPaletteLUT(palette: CustomPalette): Float32Array {
 function buildRampLUT(palette: RampPalette): Float32Array {
   const { entries } = palette;
   const count = entries.length;
+  if (palette.blend === "linear") return buildLinearRampLUT(entries);
   if (count === LUT_SIZE) {
     const lut = new Float32Array(LUT_SIZE * 3);
     for (let i = 0; i < LUT_SIZE; i++) {
@@ -377,6 +389,63 @@ function buildRampLUT(palette: RampPalette): Float32Array {
     lut[o] = clamp01(r / step);
     lut[o + 1] = clamp01(g / step);
     lut[o + 2] = clamp01(b / step);
+  }
+  return lut;
+}
+
+/**
+ * The `blend: "linear"` arm of {@link buildRampLUT}: flam3's
+ * `palette_mode="linear"` lookup (rect.c) at the ramp's own entry count
+ * `N`, reduced onto the 256-wide LUT as each bin's EXACT mean. With
+ * `x = c·N`, flam3 reads `lerp(e[k], e[k+1], x − k)` for `k = floor(x) <
+ * N − 1` and `e[N−1]` beyond; output bin `i` averages that piecewise-linear
+ * function over `x ∈ [i·N/256, (i+1)·N/256)` by the trapezoid rule on each
+ * integer cell it touches (exact, since the function is linear inside a
+ * cell). For `N = 256` this is `(e[i] + e[i+1]) / 2` with bin 255 = `e[255]`.
+ *
+ * WHY THE MEAN: every renderer looks the LUT up by `floor(256·c)`, and the
+ * accumulated color of a pixel is linear in the looked-up color, so a bin
+ * holding the mean of flam3's blend over its own `c` interval reproduces
+ * flam3's accumulation whenever the samples falling in that bin spread
+ * evenly across it — and is never further from it than the classic
+ * nearest-entry value, which is the bin's LEFT edge (a half-entry bias).
+ */
+function buildLinearRampLUT(entries: readonly RgbStop[]): Float32Array {
+  const count = entries.length;
+  const last = entries[count - 1];
+  // flam3's linear value at x (cell space), one channel.
+  const at = (x: number, ch: number): number => {
+    const k = Math.floor(x);
+    if (k >= count - 1) return last[ch];
+    const f = x - k;
+    return entries[k][ch] * (1 - f) + entries[k + 1][ch] * f;
+  };
+  const step = count / LUT_SIZE;
+  const lut = new Float32Array(LUT_SIZE * 3);
+  for (let i = 0; i < LUT_SIZE; i++) {
+    const start = i * step;
+    const end = start + step;
+    const o = i * 3;
+    for (let ch = 0; ch < 3; ch++) {
+      let sum = 0;
+      let u = start;
+      while (u < end) {
+        // Integrate up to the next integer cell boundary (or the bin end);
+        // the function is linear inside a cell, so the trapezoid is exact.
+        // The right endpoint is evaluated from inside the cell so a
+        // boundary never reads the NEXT cell's left value.
+        const cell = Math.floor(u);
+        const v = Math.min(end, cell + 1);
+        const right =
+          cell >= count - 1
+            ? last[ch]
+            : entries[cell][ch] * (1 - (v - cell)) +
+              entries[cell + 1][ch] * (v - cell);
+        sum += ((at(u, ch) + right) / 2) * (v - u);
+        u = v;
+      }
+      lut[o + ch] = clamp01(sum / step);
+    }
   }
   return lut;
 }
