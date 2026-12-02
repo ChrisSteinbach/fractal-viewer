@@ -287,7 +287,7 @@ Each is stated in full, with its evidence, in the module entry named.
 Read the named file's entry before changing a module.
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
-  `chaos-game-4d`, `color`, `depth-lift`, `inversion`, `morph`,
+  `chaos-game-4d`, `color`, `depth-lift`, `depth-inflate`, `inversion`, `morph`,
   `mutate-system`, `palette`, `presets` (and its side tables), `project4`,
   `random-system`, `rng`, `shapes`, `types`, `variations`, `variations4`,
   `vec`.

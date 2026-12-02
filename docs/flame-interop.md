@@ -733,9 +733,52 @@ x–w view; the 4D rotor is the intended way to look at them.
 Export: flam3 cannot store depth. The `.flame` writer drops the block with
 a warning; the file holds exactly the flat image the lift was built on.
 
+## Inflate (a genuinely 3D/4D genome)
+
+The depth lift's two INFLATE amounts (`depth-inflate.ts`; `inflateZ` /
+`inflateW` in the same block, sliders **Inflate (z)** and **Inflate 4D (w)**)
+change the genome itself: each map's output is tilted out of the plane by
+the amount (radians, sign alternating per map, tilt axis at `i·golden
+angle`), so each map's 2D image becomes a tilted 3D piece and the attractor
+assembles in depth. Zero is the original genome; any nonzero tilt changes
+the straight-on image too.
+
+PLACEMENT. Tilting the map's affine INPUT to the variations (the other
+placement prototyped) escaped about as often but scrambled the pieces;
+tilting the OUTPUT keeps each map's image rigid. Depth needs a contraction
+of its own: a flat map's z scale becomes `min(1, sqrt|sx·sy|) ·
+min(1, 1/Σ|v|)` — carried-z warps multiply z by the weight sum each step —
+and a flat final lens passes depth through (`1/Σ|v|`). Before the lens
+term, `.flame` import's z-flat lens pressed every plotted point back onto
+the plane: the first measurement's median z extent was 0.000.
+
+RECORD (`scripts/flame-inflate.harness.ts`, 60 generation-247 genomes,
+40k steps each, 2026-12-02):
+
+| case         | mean escape | genomes > 1% | worse than flat by > 1 pt | median z/xy extent |
+| ------------ | ----------- | ------------ | ------------------------- | ------------------ |
+| flat         | 2.50%       | 5/60         | —                         | —                  |
+| inflate 0.15 | 2.52%       | 5/60         | 1/60                      | 0.351              |
+| inflate 0.35 | 2.91%       | 5/60         | 2/60                      | 0.639              |
+| inflate 0.7  | 3.00%       | 6/60         | 2/60                      | 0.880              |
+| inflate 1.2  | 3.43%       | 6/60         | 2/60                      | 0.982              |
+
+So the contraction holds: inflation adds almost no escapes, and no genome
+was found that "does not inflate". LOOK (owner gate, open): at 0.35 the
+straight-on view stays recognizably the genome (the flower grows thick
+petals, the dipole keeps its field lines) and oblique views show real
+depth; by 0.7 most genomes are new 3D objects that share the original's
+vocabulary. Many flam3 variations warp each z-slice alike, so some genomes
+read as twisted sheets rather than solids — the bead's expected failure
+look, visible on the sheet's lattice row.
+
+Export: flam3 cannot iterate in 3D. The `.flame` writer drops the inflate
+with its own warning; the file holds the uninflated genome.
+
 ## Known losses (by design)
 
-- z / w structure (projection — warned), including the depth lift.
+- z / w structure (projection — warned), including the depth lift and
+  inflate.
 - Animation/motion attributes, per-xform opacity.
 - A final xform's color blending (export — our lens doesn't recolor, so the
   export pins its `color_speed` to 0 rather than reproducing an imported
