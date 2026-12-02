@@ -935,11 +935,16 @@ function schedule(value: unknown, path: string): void {
     throw new TypeError(`${path}.transforms has duplicate ids`);
 }
 
-const DEPTH_LIFT_FIELDS = { z: true, w: true } satisfies Fields<DepthLift>;
+const DEPTH_LIFT_FIELDS = {
+  z: true,
+  w: true,
+  inflateZ: true,
+  inflateW: true,
+} satisfies Fields<DepthLift>;
 
 function depthLift(value: unknown, path: string): void {
   const entry = object(value, path, DEPTH_LIFT_FIELDS);
-  for (const key of ["z", "w"] as const) {
+  for (const key of ["z", "w", "inflateZ", "inflateW"] as const) {
     if (entry[key] !== undefined) finite(entry[key], `${path}.${key}`);
   }
 }

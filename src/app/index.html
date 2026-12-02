@@ -2138,6 +2138,30 @@
               value="0"
             />
           </label>
+          <label class="select-label">
+            Inflate (z): <span id="depthLiftInflateZLabel">off</span>
+            <input
+              type="range"
+              id="depthLiftInflateZSlider"
+              aria-describedby="depthLiftEditHint depthLiftDormantNote"
+              min="-1.57"
+              max="1.57"
+              step="0.01"
+              value="0"
+            />
+          </label>
+          <label class="select-label">
+            Inflate 4D (w): <span id="depthLiftInflateWLabel">off</span>
+            <input
+              type="range"
+              id="depthLiftInflateWSlider"
+              aria-describedby="depthLiftEditHint depthLiftDormantNote"
+              min="-1.57"
+              max="1.57"
+              step="0.01"
+              value="0"
+            />
+          </label>
           <p id="depthLiftEditHint" class="flame-hint">
             Changes update Points immediately.
           </p>
@@ -2148,6 +2172,15 @@
               coordinate, so palette bands become layers; seen straight on, the
               image is unchanged. 4D sheets moves each point along w by the map
               that produced it, splitting the fractal into one copy per map.
+            </p>
+          </details>
+          <details class="panel-explainer">
+            <summary>How inflate works</summary>
+            <p>
+              Inflate tilts each map's output out of the flat plane, so the
+              fractal folds into a genuinely 3D (or, with 4D, a 4D) object.
+              Unlike relief and sheets it changes the shape itself, including
+              the straight-on view. Zero is the original genome.
             </p>
           </details>
         </details>

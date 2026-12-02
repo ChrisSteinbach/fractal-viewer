@@ -72,7 +72,7 @@
  * browser-tied (tests run under jsdom); that is why it lives in `src/app/`
  * and not the dependency-free `src/fractal/`.
  */
-import { depthLiftIsActive } from "../fractal/depth-lift";
+import { resolveDepthLift } from "../fractal/depth-lift";
 import { composeAffine, rotationMatrixXYZ } from "../fractal/affine";
 import { isFlatTransform, planeHasW } from "../fractal/affine4";
 import { resolveHighlightPower } from "../fractal/flame";
@@ -1886,10 +1886,18 @@ export function encodeFlameFile(
   // all.
   // The depth lift (depth-lift.ts) is plot-time z/w offsets; flam3 plots
   // the xy plane, which is exactly the lift's unchanged shadow, so the file
-  // renders the same image head-on and only the depth is lost.
-  if (depthLiftIsActive(s.depthLift)) {
+  // renders the same image head-on and only the depth is lost. Its INFLATE
+  // tilts (depth-inflate.ts) change the orbit itself into a genuinely 3D/4D
+  // one flam3 cannot iterate, so the file holds the uninflated genome.
+  const lift = resolveDepthLift(s.depthLift);
+  if (lift.z !== 0 || lift.w !== 0) {
     warnings.add(
       "The depth lift has no .flame equivalent and was dropped — the file holds the flat image it lifts",
+    );
+  }
+  if (lift.inflateZ !== 0 || lift.inflateW !== 0) {
+    warnings.add(
+      "Inflate has no .flame equivalent and was dropped — the file holds the uninflated genome",
     );
   }
   if (resolveScheduleDepth(s.schedule ?? null) > 0) {
