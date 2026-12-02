@@ -958,9 +958,10 @@ export interface HybridSchedule {
  * The offsets are added AFTER the post-word and the final lens, never fed
  * back into the orbit and never read by a variation (the 3D-radius
  * variations would otherwise couple depth into xy). SCENE-LEVEL beside
- * {@link HybridSchedule}. ABSENT MEANS CLASSIC: an absent block, or both
- * amounts 0, renders byte-identically; the editor removes the block when
- * both return to 0, and morphs/mutations/the random generator never add
+ * {@link HybridSchedule}. The block also carries the two INFLATE tilts
+ * (below), which do change the orbit. ABSENT MEANS CLASSIC: an absent block,
+ * or every amount 0, renders byte-identically; the editor removes the block
+ * when all return to 0, and morphs/mutations/the random generator never add
  * one. `depth-lift.ts` owns the consumption domain.
  */
 export interface DepthLift {
@@ -968,6 +969,16 @@ export interface DepthLift {
   z?: number;
   /** World-units span of the per-map sheets along w. */
   w?: number;
+  /**
+   * INFLATE (not exact, unlike `z`/`w`): tilt each map's output out of the
+   * plane by this many radians, giving a planar genome genuinely 3D
+   * dynamics (`depth-inflate.ts` owns the definition). Changes the orbit, so
+   * the head-on image changes too.
+   */
+  inflateZ?: number;
+  /** INFLATE into w: the same per-map tilt in each map's `(u, w)` plane.
+   * Nonzero makes the scene 4D. */
+  inflateW?: number;
 }
 
 /**

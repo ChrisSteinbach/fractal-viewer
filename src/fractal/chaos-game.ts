@@ -14,6 +14,7 @@ import {
 } from "./point-tiling";
 import type { PointTilingPlan, PointTilingPointsState } from "./point-tiling";
 import { depthOffsetZ, resolveDepthLift } from "./depth-lift";
+import { inflateFinal, inflateTransforms } from "./depth-inflate";
 import type {
   Bounds,
   DepthLift,
@@ -951,12 +952,16 @@ export interface PreparedChaosGame {
  * EXPANDED count (see {@link effectiveSymmetryOrder}).
  */
 export function prepareChaosGame(
-  transforms: Transform[],
-  finalTransform: Transform | null = null,
+  documentTransforms: Transform[],
+  documentFinal: Transform | null = null,
   symmetry: SymmetryParams = NO_SYMMETRY,
   schedule: HybridSchedule | null = null,
   depthLift: DepthLift | null = null,
 ): PreparedChaosGame {
+  // The depth lift's inflate tilt (`depth-inflate.ts`) is realized as
+  // ordinary map fields; uninflated, this is the document's own array.
+  const transforms = inflateTransforms(documentTransforms, depthLift);
+  const finalTransform = inflateFinal(documentFinal, depthLift);
   if (transforms.length > MAX_TRANSFORMS) {
     throw new RangeError(
       `IFS supports at most ${MAX_TRANSFORMS} transforms, got ${transforms.length}`,

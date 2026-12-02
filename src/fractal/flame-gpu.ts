@@ -117,6 +117,7 @@ import {
 } from "./chaos-game";
 import type { ChaosSelection } from "./chaos-game";
 import { resolveDepthLift } from "./depth-lift";
+import { inflateFinal, inflateTransforms } from "./depth-inflate";
 import { transformColors } from "./color";
 import {
   BIPOLAR_SAFE_TERM,
@@ -3211,7 +3212,10 @@ export interface PackedGpuSystem {
  * channel goes through {@link writeColorEntry}'s fixed-point scale.
  */
 export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
-  const { transforms, finalTransform, symmetry, palette } = spec;
+  const { symmetry, palette } = spec;
+  const finalTransform = inflateFinal(spec.finalTransform, spec.depthLift);
+  // The depth lift's inflate tilt — the CPU preparer's own definition.
+  const transforms = inflateTransforms(spec.transforms, spec.depthLift);
   if (transforms.length > MAX_TRANSFORMS) {
     throw new RangeError(
       `IFS supports at most ${MAX_TRANSFORMS} transforms, got ${transforms.length}`,
