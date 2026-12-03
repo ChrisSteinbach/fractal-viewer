@@ -1034,6 +1034,19 @@ equal-N budget projects 23.6 minutes: the pool is the limit again (707
 runner-minutes over 40 slots), so the per-scenario budget has to cover the
 heavy tier, not one scenario, to reach a 10-15 minute sweep.
 
+**Measured, and the replay did not hold.** The first heaviest-first sweep
+(run 47093918042) took 28.1 minutes and 736 runner-minutes, against 28.4
+and 723 for the roster-order sweep before it: no measurable gain. Two
+reasons. Actions honours row order only loosely: shard 8 (row 1) started at
+once, but rows 17, 20, 24 and 28 were among the 16 jobs that missed the
+40-job first wave. And per-scenario minutes swing about 2x between runs on
+runner speed alone: `tiling-multisystem-3d` measured 26 then 11.8 minutes,
+`emitter-menagerie-4d` 9.4 then 18.3. A one-run table is therefore a weak
+predictor. The ordering stays because it costs nothing and still guards the
+clear failure (a heavy shard starting a wave late, as shard 41 did), but it
+is not a measured win. Runner variance also means a re-measured noise floor
+needs more than one run.
+
 ## Earlier partition evidence
 
 Before impact selection, the workflow moved out of `ci.yml` because it took
