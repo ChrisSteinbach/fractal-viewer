@@ -3,6 +3,7 @@ import {
   SELECTION_MACHINERY,
   dependencyClosure,
   fullMatrix,
+  shardMinutes,
   imports,
   scenarioRoster,
   selectImpact,
@@ -348,6 +349,59 @@ describe("full scenario union", () => {
       expectIsolatedBrowserPartition(roster);
     },
   );
+  it("starts the heaviest measured scenario first", () => {
+    const roster = [{ name: "light" }, { name: "heavy" }, { name: "middle" }];
+
+    const order = fullMatrix(roster, { light: 9, heavy: 23, middle: 15 });
+
+    expect(order.map((row) => row.scenarios[0])).toEqual([
+      "heavy",
+      "middle",
+      "light",
+    ]);
+  });
+  it("starts an unmeasured scenario before every measured one", () => {
+    const roster = [{ name: "heavy" }, { name: "new-scenario" }];
+
+    const order = fullMatrix(roster, { heavy: 23 });
+
+    expect(order[0].scenarios).toEqual(["new-scenario"]);
+  });
+  it("keeps roster order between equal costs", () => {
+    const roster = [{ name: "a" }, { name: "b" }, { name: "c" }];
+
+    const order = fullMatrix(roster, { a: 10, b: 10, c: 10 });
+
+    expect(order.map((row) => row.shard)).toEqual([1, 2, 3]);
+  });
+  it("keeps each scenario's browser shard number when reordering", () => {
+    const roster = scenarioRoster(source);
+    const reversed = Object.fromEntries(roster.map((s, i) => [s.name, i]));
+
+    for (const row of fullMatrix(roster, reversed))
+      expect(row.scenarios).toEqual(
+        applyScenarioShard(roster, `${row.shard}/${row.total}`).map(
+          (s) => s.name,
+        ),
+      );
+  });
+  it("parses the committed shard-minutes table", () => {
+    const json = readFileSync(
+      new URL("./gpu-ci-shard-minutes.json", import.meta.url),
+      "utf8",
+    );
+
+    expect(Object.keys(shardMinutes(json)).length).toBeGreaterThan(0);
+  });
+  it.each([
+    "[]",
+    '{"minutes": []}',
+    '{"minutes": {"a": "fast"}}',
+    '{"minutes": {"a": -1}}',
+    "{}",
+  ])("refuses a malformed shard-minutes table: %s", (json) => {
+    expect(() => shardMinutes(json)).toThrow();
+  });
   it.each([
     "const SCENARIOS = makeScenarios();",
     'const SCENARIOS = [{name:"only",kind:"3d"}];',

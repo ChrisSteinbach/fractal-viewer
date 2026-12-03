@@ -989,6 +989,51 @@ A `skipped` check still keeps a shard from passing, so losing WebGPU in shard
 changed. Shard 1 measured 15.5 minutes of job time on the nightly with the
 checks already included, well inside the 45-minute cap.
 
+**Measured result.** PR #583's own sweep (run 47087952206, 55 shards, the
+checks in shard 1 only), against the nightly before it (47017703050) and a
+PR sweep that shared the pool with a push run (47058938829):
+
+| Sweep               | Runner-minutes | Median job | Wall     |
+| ------------------- | -------------- | ---------- | -------- |
+| Nightly, before     | 948            | 17.7 min   | 38.0 min |
+| PR, before (shared) | 965            | 17.6 min   | 56.3 min |
+| PR #583, after      | 723            | 13.3 min   | 28.4 min |
+
+## Heaviest scenarios first (2026-12-03)
+
+Actions starts queued matrix jobs roughly in row order. In the nightly above
+the 15 jobs that missed the 40-job first wave were all shards 30 and up, and
+shard 41 (`flam3-batch-1-4d`, second heaviest) started 14 minutes late and
+set the sweep's end. `fullMatrix` now orders rows by measured minutes,
+heaviest first; each row keeps its roster index as its shard number, so the
+browser partition is unchanged and only the start order moves. A scenario
+missing from the table goes first: its cost is unknown, and a light job
+started early costs nothing while a heavy one started late costs the tail.
+
+The minutes live in `scripts/gpu-ci-shard-minutes.json`, committed, so the
+plan stays deterministic and the planner makes no network call. Refresh it
+from a complete green sweep with
+`node scripts/gpu-ci-metrics.mjs RUN_ID --minutes > scripts/gpu-ci-shard-minutes.json`;
+it maps each shard back to its scenario through the roster at the run's own
+commit. A stale table only costs ordering, never correctness. Editing it
+selects a full sweep (it is a non-source file under the selection policy),
+which is also the run that measures the new order.
+
+A list-scheduling replay of real job durations at 40 slots, which reproduced
+the measured wall within half a minute (28.1 vs 28.4):
+
+| Durations from       | Roster order | Heaviest first | Longest job |
+| -------------------- | ------------ | -------------- | ----------- |
+| Nightly 47017703050  | 36.6 min     | 31.3 min       | 23.6 min    |
+| PR #583, 47087952206 | 28.1 min     | 26.4 min       | 26.4 min    |
+
+After the standalone-check change, heaviest-first reaches the floor, which is
+`tiling-multisystem-3d` alone (26 minutes; its equal-N pass ran at runner
+throughput that day). Replaying with that one scenario at a quarter of its
+equal-N budget projects 23.6 minutes: the pool is the limit again (707
+runner-minutes over 40 slots), so the per-scenario budget has to cover the
+heavy tier, not one scenario, to reach a 10-15 minute sweep.
+
 ## Earlier partition evidence
 
 Before impact selection, the workflow moved out of `ci.yml` because it took
