@@ -4570,19 +4570,71 @@ describe("Ui transform color editor", () => {
     expect(editorReadout("Color index").textContent).toBe("0.80");
   });
 
-  it("omits the Color group for the final transform", () => {
+  it("shows the final transform's Color group at its no-recolor defaults", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());
-    // The lens is applied to every plotted point and is never PICKED, so it
-    // never moves the color coordinate — a pair of sliders here would be dead.
+    // The lens recolors what it plots (flam3's finalxform color pair); a lens
+    // that authors none reads index 0, speed 0 — no recolor.
     ui.renderTransformEditor({ ...unauthored, id: 0 }, "final", 4);
 
-    expect(editorGroupTitles()).not.toContain("Color");
-    expect(
-      document.querySelector(
-        "#transformEditor input[aria-label='Color index']",
-      ),
-    ).toBeNull();
+    expect(editorGroupTitles()).toContain("Color");
+    expect(editorReadout("Color index").textContent).toBe("0.00");
+    expect(editorReadout("Color speed").textContent).toBe("0.00");
+  });
+
+  it("authors the final transform's color pair through onFinalTransformGeometry", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor({ ...unauthored, id: 0 }, "final", 4);
+
+    const speed = editorSlider("Color speed");
+    speed.value = "0.6";
+    speed.dispatchEvent(new Event("input"));
+
+    const calls = vi.mocked(handlers.onFinalTransformGeometry).mock.calls;
+    expect(calls.at(-1)![0].colorSpeed).toBe(0.6);
+    expect(calls.at(-1)![0]).not.toHaveProperty("colorIndex");
+  });
+
+  it("drops the final transform's color speed when its slider returns to 0", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(
+      { ...unauthored, id: 0, colorIndex: 0.3, colorSpeed: 0.6 },
+      "final",
+      4,
+    );
+
+    const speed = editorSlider("Color speed");
+    speed.value = "0";
+    speed.dispatchEvent(new Event("input"));
+
+    const geometry = vi.mocked(handlers.onFinalTransformGeometry).mock
+      .calls[0][0];
+    expect(geometry).not.toHaveProperty("colorSpeed");
+    expect(geometry.colorIndex).toBe(0.3);
+  });
+
+  it("keeps an imported lens's color pair through an unrelated final edit", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(
+      { ...unauthored, id: 0, colorIndex: 0.3, colorSpeed: 0.6 },
+      "final",
+      4,
+    );
+
+    const positionX = editorSlider("Position X");
+    positionX.value = "0.4";
+    positionX.dispatchEvent(new Event("input"));
+
+    const geometry = vi.mocked(handlers.onFinalTransformGeometry).mock
+      .calls[0][0];
+    expect(geometry.colorIndex).toBe(0.3);
+    expect(geometry.colorSpeed).toBe(0.6);
   });
 
   it("authors colorIndex on the transform when the Index slider moves", () => {
@@ -4732,12 +4784,14 @@ describe("Ui final transform", () => {
 
     // Same channels as a transform, but no Weight or Shape group — neither a
     // selection probability nor an emitter means anything for a lens applied
-    // to every point. The 4D group is still there: both editors get it.
+    // to every point. The 4D group is still there: both editors get it, and
+    // so is Color (the lens recolors what it plots).
     expect(editorGroupTitles()).toEqual([
       "Position",
       "Rotation",
       "Scale",
       "Shear",
+      "Color",
       "Variations",
       "4D",
       "Position W",

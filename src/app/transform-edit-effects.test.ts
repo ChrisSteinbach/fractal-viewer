@@ -52,6 +52,7 @@ function emptyDelta(
     geometry: false,
     colorIndex: false,
     colorSpeed: false,
+    finalColor: false,
     finish: false,
     pattern: false,
     dimensionChanged: false,
@@ -111,6 +112,32 @@ function nonFlatDocument(): TransformEditSnapshot {
 }
 
 describe("classifyTransformEdit", () => {
+  it("reports a final-lens color edit as appearance, not geometry", () => {
+    const previous = snapshot([transform(0)], {
+      finalTransform: transform(99),
+    });
+    const next = {
+      ...previous,
+      finalTransform: transform(99, { colorIndex: 0.2, colorSpeed: 0.6 }),
+    };
+
+    expect(classifyTransformEdit(previous, next)).toEqual(
+      emptyDelta({ finalColor: true }),
+    );
+  });
+
+  it("ignores a final-lens index move while its speed is 0", () => {
+    const previous = snapshot([transform(0)], {
+      finalTransform: transform(99, { colorIndex: 0.1 }),
+    });
+    const next = {
+      ...previous,
+      finalTransform: transform(99, { colorIndex: 0.9 }),
+    };
+
+    expect(classifyTransformEdit(previous, next).finalColor).toBe(false);
+  });
+
   it("treats a structurally equal deep clone as a complete no-op", () => {
     const previous = snapshot(
       [
@@ -553,6 +580,29 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
       ).active,
     ).toBe(active);
   });
+
+  it.each([
+    ["flame", "legacy", "none"],
+    ["flame", "spectrum", "restart-flame"],
+    ["solid", "legacy", "none"],
+    ["solid", "spectrum", "restart-solid"],
+    ["points", "spectrum", "none"],
+    ["surface", "spectrum", "none"],
+  ] as const)(
+    "gates a final-lens color edit in %s under a %s palette",
+    (renderMode, paletteId, active) => {
+      expect(
+        planTransformEdit(
+          emptyDelta({ finalColor: true }),
+          context({
+            renderMode,
+            flamePaletteId: paletteId,
+            solidPaletteId: paletteId,
+          }),
+        ).active,
+      ).toBe(active);
+    },
+  );
 
   it.each([
     [snapshot(), "legacy", "transform", "wBlueOrange", "restart-solid"],

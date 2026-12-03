@@ -10,6 +10,7 @@ import {
   MAX_TRANSFORMS,
   prepareChaosGame,
   resolveChaosEntry,
+  resolveFinalColor,
 } from "../fractal/chaos-game";
 import {
   colorModeUsesGamma,
@@ -364,20 +365,16 @@ type Geometry = Pick<
 >;
 
 /** The final transform's geometry — the same, minus the fields that only mean
- * something for a map the chaos game PICKS: the selection weight, and the two
- * structural-color fields, which move the color coordinate on each pick. A
- * lens applied to every plotted point has neither — nor a surface finish:
- * the tracers shade a hit by the SLOT that produced it, and a lens is not a
- * slot (it is applied over every slot's output), so nothing would ever read
- * one authored there. */
+ * something for a map the chaos game PICKS: the selection weight. A lens
+ * applied to every plotted point has none — nor a surface finish: the
+ * tracers shade a hit by the SLOT that produced it, and a lens is not a slot
+ * (it is applied over every slot's output), so nothing would ever read one
+ * authored there. The color pair DOES belong here: it recolors the plotted
+ * point (flam3's `<finalxform>` `color`/`color_speed`, `chaos-game.ts`'s
+ * `resolveFinalColor`), sparse — present only once authored. */
 type FinalGeometry = Omit<
   Geometry,
-  | "weight"
-  | "colorIndex"
-  | "colorSpeed"
-  | "finish"
-  | "surfacePattern"
-  | "optics"
+  "weight" | "finish" | "surfacePattern" | "optics"
 >;
 
 /** The current edit target: a transform index, the final transform, or none. */
@@ -2461,7 +2458,8 @@ interface ColorControls {
    * on every sync rather than fixed at build time, because it depends on how
    * many maps the SYSTEM has — an add or remove moves it without the
    * selection moving. (Speed's fallback is the constant
-   * {@link DEFAULT_COLOR_SPEED}, so it needs no such slot here.)
+   * {@link DEFAULT_COLOR_SPEED}, so it needs no such slot here.) For the
+   * final transform it is `resolveFinalColor`'s fixed absent index.
    */
   derivedIndex: number;
 }
@@ -9984,18 +9982,15 @@ export class Ui {
     // Color sits directly below Weight and above Variations: the two
     // per-map structural-color fields belong beside the other whole-map
     // property the chaos game reads when it PICKS this map, not among the
-    // geometry channels. Omitted for the final transform for that same
-    // reason — see buildColorControls.
-    const colorControls =
-      target === "final"
-        ? null
-        : this.buildColorControls(
-            target,
-            transformCount,
-            geometry.colorIndex,
-            geometry.colorSpeed,
-            openGroup,
-          );
+    // geometry channels. The final transform has its own reading of the
+    // pair (a plot-time recolor) — see buildColorControls.
+    const colorControls = this.buildColorControls(
+      target,
+      transformCount,
+      geometry.colorIndex,
+      geometry.colorSpeed,
+      openGroup,
+    );
     // Finish sits directly below Color: the other whole-map property a
     // RENDERER reads off this map (the surface tracers shade a hit by the
     // slot that produced it), beside the two the chaos game reads when it
@@ -10905,13 +10900,14 @@ export class Ui {
    * two-decimal readouts exactly, so the thumb never sits somewhere the
    * number doesn't say.
    *
-   * Built only for a numbered transform. The final transform is applied to
-   * every plotted point and is never PICKED, so it never moves the color
-   * coordinate — showing it a dead pair of sliders would be a lie, the same
-   * reason its editor omits the selection weight.
+   * The final transform gets the same pair with its own reading: it is never
+   * PICKED, so it never moves the orbit's coordinate, but it recolors each
+   * point it plots (flam3's `<finalxform>` `color`/`color_speed`). Its rows
+   * resolve through `chaos-game.ts`'s {@link resolveFinalColor} — absent is
+   * speed 0, no recolor — and Surface never reads it (a lens is not a slot).
    */
   private buildColorControls(
-    target: number,
+    target: number | "final",
     transformCount: number,
     colorIndex: number | undefined,
     colorSpeed: number | undefined,
@@ -10936,25 +10932,41 @@ export class Ui {
     hint.className = "flame-hint";
     hint.id = "transformColorTimingHint";
     const mode = this.panelContext.renderMode;
+    const isFinal = target === "final";
     hint.textContent =
-      mode === "points"
-        ? "Index recolors Points immediately; Speed is used by Flame and Solid."
-        : mode === "surface"
-          ? "Index restarts an IFS Surface using Palette; Speed is saved for Flame and Solid."
-          : `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`;
+      isFinal && (mode === "points" || mode === "surface")
+        ? "Final color is used by Flame and Solid gradient palettes."
+        : mode === "points"
+          ? "Index recolors Points immediately; Speed is used by Flame and Solid."
+          : mode === "surface"
+            ? "Index restarts an IFS Surface using Palette; Speed is saved for Flame and Solid."
+            : `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`;
     group.appendChild(hint);
-    this.appendPanelExplainer(
-      group,
-      "How transform color works",
-      "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Surface Palette uses Index but not Speed.",
-    );
+    if (isFinal) {
+      this.appendPanelExplainer(
+        group,
+        "How final color works",
+        "The final transform recolors each point as it is plotted, without changing the orbit. Speed 0 keeps each point's own color; 1 paints every point at Index. Flame and Solid use it with a gradient palette.",
+      );
+    } else {
+      this.appendPanelExplainer(
+        group,
+        "How transform color works",
+        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Surface Palette uses Index but not Speed.",
+      );
+    }
 
-    const derivedIndex = derivedColorIndex(target, transformCount);
+    const absentFinal = resolveFinalColor(null);
+    const derivedIndex = isFinal
+      ? absentFinal.index
+      : derivedColorIndex(target, transformCount);
     const index = this.buildColorRow(
       group,
       "Index",
       "Color index",
-      "Palette slot this map pulls the color toward. Unset ⇒ spread evenly by map order.",
+      isFinal
+        ? "Palette slot the final transform pulls plotted colors toward."
+        : "Palette slot this map pulls the color toward. Unset ⇒ spread evenly by map order.",
       colorIndex ?? derivedIndex,
       (value) => this.onColorIndexInput(value),
     );
@@ -10962,8 +10974,10 @@ export class Ui {
       group,
       "Speed",
       "Color speed",
-      "How far each pick moves the color toward this map's slot: 0 keeps the incoming color, 1 snaps to the slot.",
-      colorSpeed ?? DEFAULT_COLOR_SPEED,
+      isFinal
+        ? "How far plotted colors move toward Index: 0 keeps them (the default), 1 snaps to it."
+        : "How far each pick moves the color toward this map's slot: 0 keeps the incoming color, 1 snaps to the slot.",
+      colorSpeed ?? (isFinal ? absentFinal.speed : DEFAULT_COLOR_SPEED),
       (value) => this.onColorSpeedInput(value),
     );
 
@@ -12866,13 +12880,19 @@ export class Ui {
     // is built only for a numbered target) — and the derived slot is
     // re-resolved rather than reused, because adding or removing a map moves
     // every OTHER map's slot without moving the selection.
-    if (editor.colorControls && typeof editor.target === "number") {
+    if (editor.colorControls && editor.target !== null) {
       const color = editor.colorControls;
-      color.derivedIndex = derivedColorIndex(editor.target, transformCount);
+      const isFinal = editor.target === "final";
+      const absentFinal = resolveFinalColor(null);
+      color.derivedIndex = isFinal
+        ? absentFinal.index
+        : derivedColorIndex(editor.target as number, transformCount);
       const index = editor.geometry.colorIndex ?? color.derivedIndex;
       color.index.numeric.setValue(index);
       color.index.readout.textContent = index.toFixed(2);
-      const speed = editor.geometry.colorSpeed ?? DEFAULT_COLOR_SPEED;
+      const speed =
+        editor.geometry.colorSpeed ??
+        (isFinal ? absentFinal.speed : DEFAULT_COLOR_SPEED);
       color.speed.numeric.setValue(speed);
       color.speed.readout.textContent = speed.toFixed(2);
     }
@@ -13053,7 +13073,20 @@ export class Ui {
         : {}),
     };
     if (editor.target === "final") {
-      this.handlers?.onFinalTransformGeometry(base);
+      // The lens's color pair, sparse like the base map's below: absent until
+      // a Color slider moves. Speed returning to 0 — the lens's classic, no
+      // recolor (`resolveFinalColor`) — REMOVES the key, since
+      // setFinalTransform replaces the lens and omission is removal there.
+      const finalSpeed = editor.geometry.colorSpeed;
+      this.handlers?.onFinalTransformGeometry({
+        ...base,
+        ...(editor.geometry.colorIndex !== undefined
+          ? { colorIndex: editor.geometry.colorIndex }
+          : {}),
+        ...(finalSpeed !== undefined && finalSpeed !== 0
+          ? { colorSpeed: finalSpeed }
+          : {}),
+      });
     } else {
       this.handlers?.onTransformGeometry(editor.target, {
         ...base,
