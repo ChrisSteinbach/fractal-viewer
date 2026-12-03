@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { fullMatrix, scenarioRoster, selectImpact } from "./gpu-ci-impact.ts";
+import {
+  fullMatrix,
+  scenarioRoster,
+  selectImpact,
+  shardMinutes,
+} from "./gpu-ci-impact.ts";
 
 const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -105,7 +110,20 @@ const plan = {
   head: headRef,
   base: baseRef ?? null,
   roster,
-  matrix: { include: impact.full ? fullMatrix(roster) : [] },
+  // Heaviest first, from the committed measurements (see fullMatrix).
+  matrix: {
+    include: impact.full
+      ? fullMatrix(
+          roster,
+          shardMinutes(
+            readFileSync(
+              new URL("./gpu-ci-shard-minutes.json", import.meta.url),
+              "utf8",
+            ),
+          ),
+        )
+      : [],
+  },
 };
 writeFileSync("gpu-ci-plan.json", JSON.stringify(plan, null, 2) + "\n");
 console.log(JSON.stringify(plan, null, 2));

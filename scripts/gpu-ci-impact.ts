@@ -373,15 +373,50 @@ export function scenarioRoster(
 
 // Give each scenario its own job. A fixed shard count silently re-pairs heavy
 // scenarios when the roster grows or changes order, risking the whole-shard
-// cap (45 minutes since a single healthy scenario outgrew 20, then 30). The browser's round-robin partition at this count
-// selects exactly the scenario named in each row.
+// cap (45 minutes since a single healthy scenario outgrew 20, then 30). The
+// browser's round-robin partition at this count selects exactly the scenario
+// named in each row.
+//
+// HEAVIEST FIRST. The sweep runs more jobs than the account's runner pool
+// holds at once, and Actions starts queued matrix jobs roughly in row order,
+// so a heavy scenario in a late row starts after the first wave and sets the
+// sweep's end. Rows are therefore ordered by measured minutes, descending
+// (`gpu-ci-shard-minutes.json`, refreshed by `gpu-ci-metrics.mjs --minutes`).
+// A scenario with no measurement goes FIRST: its cost is unknown, and a light
+// job started early costs nothing while a heavy one started late costs the
+// whole tail. Ties keep roster order. Only the order moves: each row keeps
+// its roster index as its shard number, so the partition is unchanged.
 export function fullMatrix(
   roster: { name: string }[],
+  minutes: Readonly<Record<string, number>> = {},
 ): { shard: number; total: number; scenarios: string[] }[] {
   const total = roster.length;
-  return roster.map((scenario, i) => ({
-    shard: i + 1,
-    total,
-    scenarios: [scenario.name],
-  }));
+  const cost = (name: string): number =>
+    Object.hasOwn(minutes, name) ? minutes[name] : Infinity;
+  return roster
+    .map((scenario, i) => ({
+      shard: i + 1,
+      total,
+      scenarios: [scenario.name],
+    }))
+    .sort(
+      (a, b) =>
+        cost(b.scenarios[0]) - cost(a.scenarios[0]) || a.shard - b.shard,
+    );
+}
+
+/** Parse the committed `gpu-ci-shard-minutes.json`. Malformed content throws
+ * (a red selector, never a silently unordered sweep). */
+export function shardMinutes(json: string): Record<string, number> {
+  const parsed: unknown = JSON.parse(json);
+  const minutes =
+    parsed && typeof parsed === "object" && "minutes" in parsed
+      ? parsed.minutes
+      : undefined;
+  if (!minutes || typeof minutes !== "object" || Array.isArray(minutes))
+    throw new Error("shard minutes: expected { minutes: { name: number } }");
+  for (const [name, value] of Object.entries(minutes))
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+      throw new Error(`shard minutes: bad value for ${name}`);
+  return minutes as Record<string, number>;
 }
