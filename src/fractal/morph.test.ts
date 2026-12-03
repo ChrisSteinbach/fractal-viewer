@@ -745,6 +745,22 @@ describe("lerpSystem finalTransform", () => {
     });
   });
 
+  it("fades a lens's recolor in from no recolor (speed 0, index 0) when only b authors it", () => {
+    const lens: Transform = {
+      id: 1,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    };
+    const a = system({ finalTransform: lens });
+    const b = system({
+      finalTransform: { ...lens, colorIndex: 0.8, colorSpeed: 0.6 },
+    });
+    const mid = lerpSystem(a, b, 0.5).finalTransform;
+    expect(mid?.colorIndex).toBeCloseTo(0.4, 12);
+    expect(mid?.colorSpeed).toBeCloseTo(0.3, 12);
+  });
+
   it("keeps finalTransform null when both sides have none", () => {
     const a = system({ finalTransform: null });
     const b = system({ finalTransform: null });

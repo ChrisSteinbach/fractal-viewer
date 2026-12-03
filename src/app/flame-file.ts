@@ -37,7 +37,10 @@
  *    they're not the classic lengths; the flam3 parameter fields round-trip
  *    losslessly through their own attributes).
  *  - flam3's `<finalxform>` is a plot-time lens that never feeds back into
- *    the orbit — exactly our `finalTransform`.
+ *    the orbit — exactly our `finalTransform`, color included: its
+ *    `color`/`color_speed` recolor the PLOTTED point only (`chaos-game.ts`'s
+ *    `resolveFinalColor`). A lens with neither speed attribute imports at
+ *    flam3's own default speed 0.5, since our absent final speed means 0.
  *  - An xform's `color` is a palette COORDINATE, not an RGB triple: the slot
  *    a flame's structural color coordinate is pulled toward whenever the map
  *    is picked, at the map's `color_speed` (deprecated spelling: `symmetry
@@ -83,6 +86,7 @@ import {
   derivedColorIndex,
   effectiveSymmetryOrder,
   resolveChaosEntry,
+  resolveFinalColor,
   resolveScheduleDepth,
   runChaosGame,
   systemHasChaos,
@@ -1131,7 +1135,17 @@ function xformToTransform(
   const colorIndex = attrNumber(el, "color");
   if (colorIndex !== undefined) transform.colorIndex = clampUnit(colorIndex);
   const colorSpeed = xformColorSpeed(el);
-  if (colorSpeed !== undefined) transform.colorSpeed = colorSpeed;
+  if (colorSpeed !== undefined) {
+    transform.colorSpeed = colorSpeed;
+  } else if (isFinal) {
+    // A lens's ABSENT speed means 0 here (`resolveFinalColor`, no recolor),
+    // but flam3 initializes every xform, its final one included, at
+    // color_speed 0.5 (`initialize_xforms`). Write flam3's default out so the
+    // file renders as flam3 draws it. (Its absent `color` is the xform
+    // index's parity there; ours reads 0. No corpus final omits either
+    // attribute, so that case is left unmatched.)
+    transform.colorSpeed = DEFAULT_COLOR_SPEED;
+  }
 
   return { transform, weight, chaosRow };
 }
@@ -2096,14 +2110,11 @@ export function encodeFlameFile(
   }
 
   if (finalAffine !== null && s.finalTransform) {
-    // The lens does not recolor: `flame.ts` walks the color
-    // coordinate on the BASE map it picked and applies `finalTransform` at
-    // plot time only. flam3 DOES blend through its final xform, at
-    // `color_speed` — defaulting to 0.5, which would pull every plotted point
-    // halfway toward this slot and shift the whole image — so the export pins
-    // the speed to 0, the one value that makes a flam3 render agree with ours.
-    // The authored slot still rides along, inert, for tools that display it.
-    const color = s.finalTransform.colorIndex ?? 0;
+    // The lens's color pair, RESOLVED (`resolveFinalColor`): an absent
+    // speed is written as 0 — no recolor, what we draw — rather than left
+    // off, which flam3 would read as its own default 0.5 and pull every
+    // plotted point halfway toward this slot.
+    const finalColor = resolveFinalColor(s.finalTransform);
     // The lens's own post-affine rides flam3's post= the same way a base
     // map's does (the lens never carries a copy rotation — symmetry does
     // not rotate the final transform — so its post is the whole stage).
@@ -2118,7 +2129,8 @@ export function encodeFlameFile(
         }
       : null;
     xforms.push(
-      `    <finalxform color="${fmt(color)}"${colorSpeedAttrs(0)}` +
+      `    <finalxform color="${fmt(finalColor.index)}"` +
+        `${colorSpeedAttrs(finalColor.speed)}` +
         `${variationAttrs(s.finalTransform)}` +
         ` coefs="${coefsAttr(affineToCoefs(finalAffine.m, finalAffine.t))}"` +
         `${lensPost !== null ? ` post="${coefsAttr(lensPost)}"` : ""}/>`,

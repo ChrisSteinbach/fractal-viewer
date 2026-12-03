@@ -105,7 +105,11 @@ import type { Affine } from "./types";
  * exact shape. */
 const IDENTITY_POST_M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 import type { CondensationDepthBand } from "./condensation-de";
-import { DEFAULT_COLOR_SPEED, derivedColorIndex } from "./chaos-game";
+import {
+  DEFAULT_COLOR_SPEED,
+  derivedColorIndex,
+  resolveFinalColor,
+} from "./chaos-game";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { ShapePart, ShapePose, ShapeSpec } from "./shapes";
 import { isLatticeTilingSpec } from "./tiling";
@@ -1378,6 +1382,7 @@ function lerpTransformPair(
   t: number,
   id: number,
   colorIndexFallback: number,
+  colorSpeedFallback: number = DEFAULT_COLOR_SPEED,
 ): Transform {
   const result: Transform = {
     id,
@@ -1403,7 +1408,7 @@ function lerpTransformPair(
   const colorSpeed = lerpOptional(
     a.colorSpeed,
     b.colorSpeed,
-    DEFAULT_COLOR_SPEED,
+    colorSpeedFallback,
     t,
   );
   if (colorSpeed !== undefined) result.colorSpeed = colorSpeed;
@@ -1558,18 +1563,20 @@ function lerpSymmetry(
  * a lens, the other's endpoint is the identity map (carrying the present
  * side's id) so the lens fades in/out through {@link lerpTransformPair}'s
  * ordinary field rules; when both have one, they lerp directly with `b`'s
- * id. The final transform is never picked by the chaos game — it only bends
- * a point at plot time — so its `colorIndex`/`colorSpeed` pair is inert;
- * the lone-map fallback `derivedColorIndex(0, 1)` (`0.5`) is passed purely
- * to satisfy {@link lerpTransformPair}'s signature, not because any renderer
- * reads it.
+ * id. The lens's `colorIndex`/`colorSpeed` pair recolors the plotted point
+ * (`chaos-game.ts`'s `resolveFinalColor`), and its absent side resolves to
+ * index 0 / speed 0 — not a base map's derived slot and 0.5 — so those are
+ * the fallbacks here: a lens morphing in from none fades its recolor in
+ * from nothing, and both sides absent stays absent.
  */
 function lerpFinalTransform(
   a: Transform | null,
   b: Transform | null,
   t: number,
 ): Transform | null {
-  const colorIndexFallback = derivedColorIndex(0, 1);
+  const absent = resolveFinalColor(null);
+  const colorIndexFallback = absent.index;
+  const colorSpeedFallback = absent.speed;
   if (a === null) {
     return b === null
       ? null
@@ -1579,6 +1586,7 @@ function lerpFinalTransform(
           t,
           b.id,
           colorIndexFallback,
+          colorSpeedFallback,
         );
   }
   if (b === null) {
@@ -1588,9 +1596,17 @@ function lerpFinalTransform(
       t,
       a.id,
       colorIndexFallback,
+      colorSpeedFallback,
     );
   }
-  return lerpTransformPair(a, b, t, b.id, colorIndexFallback);
+  return lerpTransformPair(
+    a,
+    b,
+    t,
+    b.id,
+    colorIndexFallback,
+    colorSpeedFallback,
+  );
 }
 
 /**
