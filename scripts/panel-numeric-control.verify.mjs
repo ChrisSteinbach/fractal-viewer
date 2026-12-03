@@ -1056,9 +1056,12 @@ async function main() {
         read: (doc) => doc?.fogDensity,
       },
       {
-        label: "dynamic editor row (Position X, step 0.01)",
+        // Position X now accepts flam3's four decimals (the editor's
+        // explicit precision, matching persist.ts's round4), so the
+        // refused draft needs a fifth; the record above predates that.
+        label: "dynamic editor row (Position X, step 0.01, 4 decimals)",
         numberId: null,
-        draft: "0.375",
+        draft: "0.37515",
         read: (doc) => doc?.transforms?.[0]?.position?.[0],
       },
     ]) {

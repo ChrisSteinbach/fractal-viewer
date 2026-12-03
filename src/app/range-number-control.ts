@@ -202,7 +202,14 @@ export function enhanceRangeWithNumber(
   const formatValue =
     options.formatValue ?? ((value: number) => value.toFixed(precision));
   let allowedValues = normalizedAllowed(options.allowedValues);
-  let lastAccepted = adapter.rangeToNumber(Number(range.value));
+  // The range's position is step-snapped by the browser, and through a
+  // non-linear adapter a snapped position can map a hair past a bound the
+  // caller widened to an authored value (a log-scale weight of 25 snaps to
+  // 25.06). Seed from it clamped; callers set the exact value next.
+  let lastAccepted = Math.min(
+    bounds.max,
+    Math.max(bounds.min, adapter.rangeToNumber(Number(range.value))),
+  );
   let draftDirty = false;
   let arrowCommitPending = false;
   finite(lastAccepted, "initial semantic value");
@@ -291,15 +298,20 @@ export function enhanceRangeWithNumber(
         // is not sanitized back inside the old span by the browser. The
         // caller's next sync re-derives the span from the document the
         // write is about to land, so this local widening only bridges the
-        // gap between commit and sync.
+        // gap between commit and sync. The range lives in the ADAPTER's
+        // space (the transform weight's is logarithmic), so it widens to
+        // the mapped draft, never to the semantic number itself.
         bounds = {
           ...bounds,
           min: Math.min(bounds.min, parsed),
           max: Math.max(bounds.max, parsed),
         };
         syncAttributes();
-        range.min = String(bounds.min);
-        range.max = String(bounds.max);
+        const raw = adapter.numberToRange(parsed);
+        if (Number.isFinite(raw)) {
+          range.min = String(Math.min(Number(range.min), raw));
+          range.max = String(Math.max(Number(range.max), raw));
+        }
       } else {
         return {
           error: `Enter a value from ${String(bounds.min)} to ${String(bounds.max)}.`,

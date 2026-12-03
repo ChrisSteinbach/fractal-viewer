@@ -257,6 +257,30 @@ describe("enhanceRangeWithNumber", () => {
     );
   });
 
+  it("widenToDraft: an adapted range widens in the adapter's space, not the number's", () => {
+    const slider = range({ min: -1, max: 1, value: 0 });
+    const onInput = vi.fn();
+    const control = enhanceRangeWithNumber(slider, {
+      min: 0.1,
+      max: 10,
+      step: 0.01,
+      widenToDraft: true,
+      adapter: {
+        rangeToNumber: (raw) => 10 ** raw,
+        numberToRange: (value) => Math.log10(value),
+      },
+      onInput,
+    });
+
+    control.numberInput.value = "100";
+    control.numberInput.dispatchEvent(new Event("change"));
+
+    expect(onInput).toHaveBeenCalledWith(100, "number");
+    expect(control.numberInput.max).toBe("100");
+    expect(slider.max).toBe("2");
+    expect(slider.min).toBe("-1");
+  });
+
   it("restores the last accepted value and clears validation on Escape without callbacks", () => {
     const slider = range({ value: 2 });
     const onInput = vi.fn();
