@@ -1,4 +1,5 @@
 import { systemPartsAreNonFlat } from "../fractal/affine4";
+import { resolveFinalColor } from "../fractal/chaos-game";
 import type { PaletteSelection } from "../fractal/palette";
 import type {
   ColorMode,
@@ -40,6 +41,13 @@ export interface TransformEditDelta {
   readonly geometry: boolean;
   readonly colorIndex: boolean;
   readonly colorSpeed: boolean;
+  /**
+   * The final lens's EFFECTIVE color pair changed (`resolveFinalColor`; at
+   * speed 0 the index is unread, so an index move there is no change). The
+   * lens recolors only the structural-palette Flame/Solid walk: Points color
+   * by map identity and Surface's lens is not a slot, so neither reads it.
+   */
+  readonly finalColor: boolean;
   readonly finish: boolean;
   readonly pattern: boolean;
   readonly dimensionChanged: boolean;
@@ -147,6 +155,13 @@ function transformGeometry(transform: Transform): object {
   };
 }
 
+/** What the lens's color pair actually renders: nothing at speed 0. */
+function finalColorEffect(transform: Transform | null): object | null {
+  if (transform === null) return null;
+  const color = resolveFinalColor(transform);
+  return color.speed === 0 ? { speed: 0 } : color;
+}
+
 function finalGeometry(transform: Transform | null): object | null {
   return transform === null
     ? null
@@ -246,6 +261,10 @@ export function classifyTransformEdit(
     geometry,
     colorIndex: colorIndexTransforms.length > 0,
     colorSpeed: colorSpeedTransforms.length > 0,
+    finalColor: !structurallyEqual(
+      finalColorEffect(previousFinal),
+      finalColorEffect(nextFinal),
+    ),
     finish: finishTransforms.length > 0,
     pattern: patternTransforms.length > 0,
     dimensionChanged: previousNonFlat !== nextNonFlat,
@@ -266,7 +285,7 @@ function flameConsumesColor(
   nonFlat: boolean,
 ): boolean {
   const structural = paletteIsStructural(context.flamePaletteId);
-  if (delta.colorSpeed && structural) return true;
+  if ((delta.colorSpeed || delta.finalColor) && structural) return true;
   if (!delta.colorIndex) return false;
   if (structural) return true;
   // Flat Flame's legacy lane always shades by producing transform. In 4D,
@@ -280,7 +299,7 @@ function solidConsumesColor(
   nonFlat: boolean,
 ): boolean {
   const structural = paletteIsStructural(context.solidPaletteId);
-  if (delta.colorSpeed && structural) return true;
+  if ((delta.colorSpeed || delta.finalColor) && structural) return true;
   if (!delta.colorIndex) return false;
   if (structural) return true;
   return nonFlat
