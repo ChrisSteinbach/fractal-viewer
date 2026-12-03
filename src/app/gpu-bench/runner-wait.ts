@@ -55,8 +55,9 @@ export const BENCH_TIMEOUT_MS = 20 * 60_000;
 
 /**
  * The sharded (CI) flame run's whole-shard cap. Since the roster went to one
- * scenario per shard, this caps ONE scenario plus the standalone ss=1 and
- * adaptive-display checks, so it is still a hang detector and not an
+ * scenario per shard, this caps ONE scenario (plus, in shard 1 only, the
+ * standalone ss=1 and adaptive-display checks), so it is still a hang
+ * detector and not an
  * agreement budget. Split off {@link BENCH_TIMEOUT_MS} at 30 minutes because
  * the 20 it inherited was being tripped by a HEALTHY shard:
  * `tiling-multisystem-3d` runs its 50,331,648-iteration GPU equal-N pass at

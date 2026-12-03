@@ -61,7 +61,7 @@ import {
   surfaceScheduleKernelSpec,
   surfaceScheduleMarchAcceptance,
 } from "./schedule";
-import { applyScenarioShard } from "./shard";
+import { applyScenarioShard, shardOwnsStandaloneChecks } from "./shard";
 import {
   deriveScratchRoute,
   resolveScratchCore,
@@ -540,6 +540,17 @@ interface SkippedResult {
   skipped: string;
 }
 
+/**
+ * A standalone check this shard did not run because another shard owns it
+ * (`shardOwnsStandaloneChecks`). Distinct from {@link SkippedResult} on
+ * purpose: "skipped" means not certified and keeps the verdict from passing,
+ * while "delegated" means certified by the owning shard's own verdict,
+ * which CI's aggregate requires to be green alongside this one.
+ */
+interface DelegatedResult {
+  delegated: string;
+}
+
 interface ComparisonMetrics {
   /** Mean |Δ| over every R/G/B sample (0-255 scale) between the CPU and GPU
    * tone-mapped images. */
@@ -678,15 +689,17 @@ interface BenchResults {
    * `downsampleFlame`'s (and the GPU kernel's) scale-1 pass-through path —
    * see `runSs1DisplayDownsampleCheck`'s doc.
    */
-  ss1DisplayDownsample: DisplayDownsampleMetrics | SkippedResult;
+  ss1DisplayDownsample:
+    DisplayDownsampleMetrics | SkippedResult | DelegatedResult;
   /** The standalone adaptive density-estimate agreement check — one arm per
    * dimension (`runAdaptiveDisplayCheck`'s doc). "skipped" until a full
-   * sweep runs; a single arm can be skipped independently (e.g. a 4D
-   * backend failure's `describeError`), which the agreement rollup treats
-   * as "not certified" rather than "passed". */
+   * sweep runs, "delegated" in every shard but the owner (see
+   * `DelegatedResult`); a single arm can be skipped independently (e.g. a
+   * 4D backend failure's `describeError`), which the agreement rollup
+   * treats as "not certified" rather than "passed". */
   adaptiveDisplay: {
-    d3: AdaptiveDisplayMetrics | SkippedResult;
-    d4: AdaptiveDisplayMetrics | SkippedResult;
+    d3: AdaptiveDisplayMetrics | SkippedResult | DelegatedResult;
+    d4: AdaptiveDisplayMetrics | SkippedResult | DelegatedResult;
   };
   /** "fail" iff any scenario's `comparison.pass`/`displayDownsample.pass`, or
    * the standalone `ss1DisplayDownsample.pass`, or either adaptive-display
@@ -4219,21 +4232,24 @@ async function measureRedisplayCost(
  */
 function computeAgreement(
   scenarios: ScenarioResultRecord[],
-  ss1: DisplayDownsampleMetrics | SkippedResult,
+  ss1: BenchResults["ss1DisplayDownsample"],
   adaptive: BenchResults["adaptiveDisplay"],
 ): "pass" | "fail" | "skipped" {
   const ranImage = scenarios.filter((s) => "pass" in s.comparison);
   const ranDisplay = scenarios.filter((s) => "pass" in s.displayDownsample);
-  const ss1Ran = "pass" in ss1;
+  // A delegated check counts as covered: its owning shard ran it and gates
+  // on it (see DelegatedResult). A skipped one never does.
+  const covered = (r: object): boolean => "pass" in r || "delegated" in r;
+  const ss1Ran = covered(ss1);
   const adaptiveArms = [adaptive.d3, adaptive.d4];
-  const adaptiveRan = adaptiveArms.every((arm) => "pass" in arm);
+  const adaptiveRan = adaptiveArms.every(covered);
   const anyImageFail = ranImage.some(
     (s) => "pass" in s.comparison && !s.comparison.pass,
   );
   const anyDisplayFail = ranDisplay.some(
     (s) => "pass" in s.displayDownsample && !s.displayDownsample.pass,
   );
-  const ss1Fail = ss1Ran && !ss1.pass;
+  const ss1Fail = "pass" in ss1 && !ss1.pass;
   const adaptiveFail = adaptiveArms.some((arm) => "pass" in arm && !arm.pass);
   if (anyImageFail || anyDisplayFail || ss1Fail || adaptiveFail) {
     return "fail";
@@ -31423,6 +31439,7 @@ async function main(): Promise<void> {
         : SCENARIOS,
     params.get("shard"),
   );
+  const ownsStandaloneChecks = shardOwnsStandaloneChecks(params.get("shard"));
 
   const benchResults: BenchResults = {
     userAgent: navigator.userAgent,
@@ -31528,23 +31545,31 @@ async function main(): Promise<void> {
             await runScenario(def, dom, currentDuration(), activity),
           );
         }
-        // The standalone ss=1 display-downsample check — always run
-        // as part of a full sweep (independent of any ?scenarios= filter
-        // above), since it is the only leg that exercises the scale-1
-        // pass-through path at all (see runSs1DisplayDownsampleCheck's doc),
-        // and the headless runner's agreement verdict is meant to certify
-        // the WHOLE kernel, not just whichever named scenarios were
-        // requested.
-        window.__BENCH_ACTIVE__ = "ss1-display-downsample";
-        activity.setState("gpu", "GPU ss=1 check…");
-        benchResults.ss1DisplayDownsample =
-          await runSs1DisplayDownsampleCheck();
-        // The adaptive density-estimate agreement legs — one per dimension,
-        // both running the production backend against the CPU oracle. Same
-        // standalone, always-on rationale as the ss=1 check above.
-        window.__BENCH_ACTIVE__ = "adaptive-display";
-        activity.setState("gpu", "GPU adaptive check…");
-        benchResults.adaptiveDisplay = await runAdaptiveDisplayCheck();
+        // The standalone ss=1 display-downsample check — run once per
+        // sweep, independent of any ?scenarios= filter above, since it is
+        // the only leg that exercises the scale-1 pass-through path at all
+        // (see runSs1DisplayDownsampleCheck's doc), and the headless
+        // runner's agreement verdict is meant to certify the WHOLE kernel,
+        // not just whichever named scenarios were requested. A sharded
+        // sweep runs it and the adaptive arms in shard 1 only: repeated in
+        // every shard they cost about five SwiftShader minutes each and
+        // certified nothing new (shardOwnsStandaloneChecks).
+        if (ownsStandaloneChecks) {
+          window.__BENCH_ACTIVE__ = "ss1-display-downsample";
+          activity.setState("gpu", "GPU ss=1 check…");
+          benchResults.ss1DisplayDownsample =
+            await runSs1DisplayDownsampleCheck();
+          // The adaptive density-estimate agreement legs — one per
+          // dimension, both running the production backend against the CPU
+          // oracle. Same standalone rationale as the ss=1 check above.
+          window.__BENCH_ACTIVE__ = "adaptive-display";
+          activity.setState("gpu", "GPU adaptive check…");
+          benchResults.adaptiveDisplay = await runAdaptiveDisplayCheck();
+        } else {
+          const delegated = { delegated: "run by shard 1" };
+          benchResults.ss1DisplayDownsample = delegated;
+          benchResults.adaptiveDisplay = { d3: delegated, d4: delegated };
+        }
         activity.setState("idle", "Done");
         recomputeAgreement();
         renderResults();
