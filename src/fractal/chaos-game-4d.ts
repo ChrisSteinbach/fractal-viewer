@@ -22,6 +22,7 @@ import {
   emitterSeed,
   pickScheduleIndex,
   prepareEmitters,
+  resolveFinalColor,
   resolveScheduleDepth,
 } from "./chaos-game";
 import {
@@ -262,6 +263,15 @@ export interface PreparedChaosGame4 {
    */
   finalPost: Affine4 | null;
   /**
+   * The final lens's resolved color pair — `chaos-game.ts`'s
+   * `resolveFinalColor`, imported, so the lens recolors identically in both
+   * dimensions: plot-time only, never fed back, speed 0 (absent) is no
+   * recolor, and the depth lift keys on the orbit coordinate.
+   */
+  finalColorIndex: number;
+  /** Companion to {@link finalColorIndex}. */
+  finalColorSpeed: number;
+  /**
    * The draw range for the unweighted uniform pick in {@link pickIndex4}:
    * every rotated-copy SLOT, not just the base maps — `baseTransformCount *
    * effectiveSymmetryOrder(...)`. Equal to `baseTransformCount` at symmetry
@@ -449,6 +459,7 @@ export function prepareChaosGame4(
       )
     : null;
   const finalPost = finalTransform ? (finalTransform.post4 ?? null) : null;
+  const finalColor = resolveFinalColor(finalTransform);
 
   // Expand into one prepared SLOT per (copy, base map) pair, slot k*n+i —
   // copy 0 first (unrotated), then copy 1, etc. — so `idx % baseTransformCount`
@@ -530,6 +541,8 @@ export function prepareChaosGame4(
     finalAffine,
     finalWarp,
     finalPost,
+    finalColorIndex: finalColor.index,
+    finalColorSpeed: finalColor.speed,
     transformCount,
     baseTransformCount,
     weighted,

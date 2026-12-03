@@ -2397,3 +2397,54 @@ describe("accumulateFlame4 point-space tiling", () => {
     ).toThrow(/unavailable with Balloon/);
   });
 });
+
+describe("accumulateFlame4 final-lens recolor (the 3D blend, one dimension up)", () => {
+  function lens(color: Partial<Transform4>): Transform4 {
+    return {
+      position: [0.1, -0.05, 0, 0.05],
+      scale: [0.9, 0.9, 0.9, 0.9],
+      ...color,
+    };
+  }
+
+  function render(final: Transform4): FlameHistogram {
+    const lut = buildPaletteLUT("spectrum");
+    if (!lut) throw new Error("spectrum should have a LUT");
+    return accumulateFlame4(
+      prepareChaosGame4(weightedPentatope(), final),
+      FLAT_PROJECTION,
+      FLAT_VIEW,
+      32,
+      32,
+      4000,
+      mulberry32(31),
+      { kind: "structural", lut },
+    );
+  }
+
+  it("a lens authoring no speed renders byte-identically to one authoring none of the pair", () => {
+    const plain = render(lens({}));
+    const indexOnly = render(lens({ colorIndex: 0.9 }));
+
+    expect(Array.from(indexOnly.sumRGB)).toEqual(Array.from(plain.sumRGB));
+  });
+
+  it("speed 1 paints every plotted point at the lens's Index, and hits stay put", () => {
+    const lut = buildPaletteLUT("spectrum");
+    if (!lut) throw new Error("spectrum should have a LUT");
+    const plain = render(lens({}));
+    const hist = render(lens({ colorIndex: 0.25, colorSpeed: 1 }));
+
+    expect(Array.from(hist.hits)).toEqual(Array.from(plain.hits));
+    expect(hist.orbitColor).toBe(plain.orbitColor);
+    const li = Math.min(255, (0.25 * 256) | 0) * 3;
+    let mass = 0;
+    let sumR = 0;
+    for (let i = 0; i < hist.hits.length; i++) {
+      mass += hist.hits[i];
+      sumR += hist.sumRGB[i * 3];
+    }
+    expect(mass).toBeGreaterThan(0);
+    expect(sumR).toBeCloseTo(lut[li] * mass, 4);
+  });
+});

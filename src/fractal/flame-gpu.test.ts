@@ -1855,6 +1855,36 @@ describe("packGpuSystem color slots", () => {
     expect(f32[F32_PER_SLOT + COLOR_SPEED]).toBe(1);
   });
 
+  it("packs the final lens's color pair into its own slot's color words", () => {
+    const finalTransform: Transform = {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      colorIndex: 0.375,
+      colorSpeed: 0.625,
+    };
+    const packed = packGpuSystem(baseSpec({ finalTransform }));
+    const f32 = new Float32Array(packed.slots);
+    const base = packed.transformCount * F32_PER_SLOT;
+    expect(f32[base + COLOR_INDEX]).toBe(0.375);
+    expect(f32[base + COLOR_SPEED]).toBe(0.625);
+  });
+
+  it("packs a lens that authors no color pair at speed 0, the no-recolor value", () => {
+    const finalTransform: Transform = {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    };
+    const packed = packGpuSystem(baseSpec({ finalTransform }));
+    const f32 = new Float32Array(packed.slots);
+    const base = packed.transformCount * F32_PER_SLOT;
+    expect(f32[base + COLOR_INDEX]).toBe(0);
+    expect(f32[base + COLOR_SPEED]).toBe(0);
+  });
+
   it("falls back to the even i/(n-1) spread and the 0.5 halfway speed when a transform authors neither", () => {
     // Three maps with no color fields at all: derivedColorIndex spreads them
     // 0, 0.5, 1 across the gradient and every speed is DEFAULT_COLOR_SPEED —

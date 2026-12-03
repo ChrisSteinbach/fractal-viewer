@@ -2165,3 +2165,47 @@ describe("computeVoxelBounds4 with a shape emitter", () => {
     expect(plain.max[0]).toBeLessThan(1);
   });
 });
+
+describe("accumulateVoxels4 final-lens recolor (the 3D blend, one dimension up)", () => {
+  function render(color: Partial<Transform4>) {
+    const lut = buildPaletteLUT("spectrum");
+    if (!lut) throw new Error("spectrum should have a LUT");
+    const final: Transform4 = {
+      position: [0.1, 0, 0, 0.05],
+      scale: [0.9, 0.9, 0.9, 0.9],
+      ...color,
+    };
+    const grid = accumulateVoxels4(
+      prepareChaosGame4(weightedPentatope(), final),
+      createVoxelGrid(8, unitishBounds(2)),
+      2000,
+      mulberry32(7),
+      FLAT_ROTOR_PROJ,
+      FLAT_VIEW,
+      { kind: "structural", lut },
+    );
+    return { grid, lut };
+  }
+
+  it("a lens authoring no speed fills the grid byte-identically to one authoring none of the pair", () => {
+    const plain = render({}).grid;
+    const indexOnly = render({ colorIndex: 0.9 }).grid;
+
+    expect(Array.from(indexOnly.avgRGB)).toEqual(Array.from(plain.avgRGB));
+  });
+
+  it("speed 1 colors every occupied voxel at the lens's Index, with density untouched", () => {
+    const plain = render({}).grid;
+    const { grid, lut } = render({ colorIndex: 0.25, colorSpeed: 1 });
+
+    expect(Array.from(grid.density)).toEqual(Array.from(plain.density));
+    const li = Math.min(255, (0.25 * 256) | 0) * 3;
+    let occupied = 0;
+    for (let v = 0; v < grid.density.length; v++) {
+      if (grid.density[v] === 0) continue;
+      occupied++;
+      expect(grid.avgRGB[v * 3]).toBeCloseTo(lut[li], 5);
+    }
+    expect(occupied).toBeGreaterThan(0);
+  });
+});

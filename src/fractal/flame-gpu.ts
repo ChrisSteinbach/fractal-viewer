@@ -113,6 +113,7 @@ import {
   derivedColorIndex,
   effectiveSymmetryOrder,
   prepareEmitters,
+  resolveFinalColor,
   resolveScheduleDepth,
 } from "./chaos-game";
 import type { ChaosSelection } from "./chaos-game";
@@ -1902,6 +1903,9 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
           pp = sp;
         }
       }
+      // The palette coordinate this point PLOTS with: the orbit's own
+      // colorCoord unless the lens recolors it below (never fed back).
+      var plotColor = colorCoord;
       if (params.hasFinal == 1u) {
         // The lens bends the (possibly post-word-bent) plotted point — pp,
         // which IS pos when no schedule is present.
@@ -1910,6 +1914,14 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         // < 1e30 is the f32 stand-in (inf and NaN both fail it).
         if (abs(f.x) < 1e30 && abs(f.y) < 1e30 && abs(f.z) < 1e30) {
           pp = f;
+          // The lens's own color pair (packed into its slot's colorIndex/
+          // colorSpeed): accumulateFlame's plot-time pc blend, term for
+          // term. Speed 0 — every lens that authors none — skips it.
+          let finalSpeed = slots[params.transformCount].colorSpeed;
+          if (finalSpeed != 0.0) {
+            plotColor = colorCoord * (1.0 - finalSpeed)
+              + slots[params.transformCount].colorIndex * finalSpeed;
+          }
         }
       }
       // Depth lift (depth-lift.ts's depthOffsetZ): the PLOTTED point, after
@@ -1919,7 +1931,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
       }
       var ci = baseIdx;
       if (params.colorMode == 1u) {
-        ci = min(u32(colorCoord * 256.0), 255u);
+        ci = min(u32(plotColor * 256.0), 255u);
       }
       let rgb = colors[ci].xyz;
       depositPoint(pp, rgb, ${WEIGHT_FIXED_POINT_SCALE}u);
@@ -2003,7 +2015,7 @@ export function buildFlameGpuPointTilingKernel(
   const inserted = withBinding.length - FLAME_GPU_KERNEL_WGSL.length;
   const activePlot = /* wgsl */ `      var ci = baseIdx;
       if (params.colorMode == 1u) {
-        ci = min(u32(colorCoord * 256.0), 255u);
+        ci = min(u32(plotColor * 256.0), 255u);
       }
       let rgb = colors[ci].xyz;
       let pointTilingState = &pointTilingStates[chainIdx];
@@ -3373,6 +3385,11 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
       finalTransform.variations,
     );
     writeSlotPost(slotF32, slotU32, finalBase, finalTransform.post ?? null);
+    // The lens's color pair rides the slot's own colorIndex/colorSpeed words
+    // (no new offset): resolveFinalColor, so absent stays speed 0, no recolor.
+    const finalColor = resolveFinalColor(finalTransform);
+    slotF32[finalBase + SLOT_COLOR_INDEX] = finalColor.index;
+    slotF32[finalBase + SLOT_COLOR_SPEED] = finalColor.speed;
   }
 
   // The schedule's B slots, appended after the lens slot: affine rows +

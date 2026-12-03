@@ -464,6 +464,12 @@ export function accumulateFlame(
   // around the kaleidoscope instead of smearing continuously across copies
   // that are geometrically the same map.
   const colorSlots = prepared.colorIndex;
+  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
+  // never the orbit's `c`. Speed 0 — every lens that authors none — skips
+  // it, so the absent path is the pre-feature loop exactly.
+  const finalColorSlot = prepared.finalColorIndex;
+  const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
   let c = hist.orbitColor;
   // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even without a
@@ -756,6 +762,9 @@ export function accumulateFlame(
         pz = sz;
       }
     }
+    // The palette coordinate this point PLOTS with: the orbit's own `c`
+    // unless the lens below recolors it.
+    let pc = c;
     if (finalAffine !== null) {
       const fm = finalAffine.m;
       const ft = finalAffine.t;
@@ -784,6 +793,9 @@ export function accumulateFlame(
         px = fx;
         py = fy;
         pz = fz;
+        if (finalColorSpeed !== 0) {
+          pc = c * (1 - finalColorSpeed) + finalColorSlot * finalColorSpeed;
+        }
       }
     }
 
@@ -791,7 +803,7 @@ export function accumulateFlame(
 
     if (tilingPlan !== undefined) {
       if (colorLUT !== undefined) {
-        const li = Math.min(255, (c * 256) | 0) * 3;
+        const li = Math.min(255, (pc * 256) | 0) * 3;
         tiledR = colorLUT[li];
         tiledG = colorLUT[li + 1];
         tiledB = colorLUT[li + 2];
@@ -837,7 +849,7 @@ export function accumulateFlame(
       const o = bucket * 3;
       if (colorLUT !== undefined) {
         // c is in [0, 1]; the min guards the c === 1 edge (256 -> 255).
-        const li = Math.min(255, (c * 256) | 0) * 3;
+        const li = Math.min(255, (pc * 256) | 0) * 3;
         sumRGB[o] += colorLUT[li];
         sumRGB[o + 1] += colorLUT[li + 1];
         sumRGB[o + 2] += colorLUT[li + 2];
@@ -856,7 +868,7 @@ export function accumulateFlame(
     let g: number;
     let b: number;
     if (colorLUT !== undefined) {
-      const li = Math.min(255, (c * 256) | 0) * 3;
+      const li = Math.min(255, (pc * 256) | 0) * 3;
       r = colorLUT[li];
       g = colorLUT[li + 1];
       b = colorLUT[li + 2];

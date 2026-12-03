@@ -117,6 +117,7 @@ import {
   derivedColorIndex,
   effectiveSymmetryOrder,
   prepareEmitters,
+  resolveFinalColor,
   resolveScheduleDepth,
 } from "./chaos-game";
 import {
@@ -1769,6 +1770,9 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
           pp = sp;
         }
       }
+      // The palette coordinate this point PLOTS with: the orbit's own
+      // colorCoord unless the lens recolors it below (never fed back).
+      var plotColor = colorCoord;
       if (params.hasFinal == 1u) {
         // The lens bends the (possibly post-word-bent) plotted point — pp,
         // which IS pos when no schedule is present.
@@ -1777,6 +1781,14 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         // finite; < 1e30 is the f32 stand-in (inf and NaN both fail it).
         if (all(abs(f) < vec4f(1e30))) {
           pp = f;
+          // The lens's own color pair (packed into its slot's colorIndex/
+          // colorSpeed): accumulateFlame's plot-time pc blend, term for
+          // term. Speed 0 — every lens that authors none — skips it.
+          let finalSpeed = slots[params.transformCount].colorSpeed;
+          if (finalSpeed != 0.0) {
+            plotColor = colorCoord * (1.0 - finalSpeed)
+              + slots[params.transformCount].colorIndex * finalSpeed;
+          }
         }
       }
       // Depth lift (depth-lift.ts): the PLOTTED point, after post-word and
@@ -1808,7 +1820,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
       var rgb: vec3u;
       switch params.colorKind {
         case 0u: { // structural: the flam3 color-coordinate LUT walk.
-          let ci = min(u32(colorCoord * 256.0), 255u);
+          let ci = min(u32(plotColor * 256.0), 255u);
           rgb = colors[ci].xyz;
         }
         case 1u: { // wRamp: in-shader diverging ramp on s.
@@ -1976,7 +1988,7 @@ export function buildFlameGpuPointTilingKernel4(
       var pointTilingSourceRgb: vec3u;
       switch params.colorKind {
         case 0u: { // structural: the source orbit's flam3 color coordinate.
-          let ci = min(u32(colorCoord * 256.0), 255u);
+          let ci = min(u32(plotColor * 256.0), 255u);
           pointTilingSourceRgb = colors[ci].xyz;
         }
         case 1u: { // wRamp: recomputed from each raw 4D image below.
@@ -2517,6 +2529,11 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
       finalTransform4.variations,
     );
     writeSlot4Post(slotF32, slotU32, finalBase, finalTransform4.post4 ?? null);
+    // The lens's color pair rides the slot's own colorIndex/colorSpeed words
+    // (no new offset): resolveFinalColor, so absent stays speed 0, no recolor.
+    const finalColor = resolveFinalColor(finalTransform4);
+    slotF32[finalBase + SLOT4_COLOR_INDEX] = finalColor.index;
+    slotF32[finalBase + SLOT4_COLOR_SPEED] = finalColor.speed;
   }
 
   // The schedule's B slots, appended after the lens slot — the 3D packer's
