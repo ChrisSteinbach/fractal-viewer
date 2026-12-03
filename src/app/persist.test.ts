@@ -2357,6 +2357,48 @@ describe("decodeScene final transform", () => {
     });
   });
 
+  it("round-trips a lens's color speed of 0.5, a base map's omitted default", () => {
+    // A lens's absent speed means 0 (no recolor), so 0.5 must be written.
+    const s: SceneSnapshot = {
+      ...baseSnapshot(),
+      finalTransform: {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        colorIndex: 0.3,
+        colorSpeed: 0.5,
+      },
+    };
+    const decoded = decodeScene(encodeScene(s))!.finalTransform;
+    expect(decoded?.colorIndex).toBe(0.3);
+    expect(decoded?.colorSpeed).toBe(0.5);
+  });
+
+  it("omits a lens's color speed of 0, its no-recolor default", () => {
+    const s: SceneSnapshot = {
+      ...baseSnapshot(),
+      finalTransform: {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        colorSpeed: 0,
+      },
+    };
+    expect(encodeScene(s)).toBe(
+      encodeScene({
+        ...s,
+        finalTransform: {
+          id: 0,
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+      }),
+    );
+  });
+
   it("leaves finalTransform undefined when the payload never carried one", () => {
     expect(
       decodeScene(encodeScene(baseSnapshot()))!.finalTransform,

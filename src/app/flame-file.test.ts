@@ -1162,7 +1162,24 @@ describe("decodeFlameFile", () => {
     const xml = `<flame><xform weight="1" coefs="0.5 0 0 0.5 0 0"/><finalxform color="0.4" color_speed="0" coefs="1 0 0 1 0 0"/></flame>`;
     const snap = loadFirstScene(xml);
     expect(snap.finalTransform?.colorIndex).toBe(0.4);
-    expect(snap.finalTransform?.colorSpeed).toBe(0);
+    // Speed 0 is the lens's ABSENT value (no recolor), so the share link the
+    // import round-trips through omits it.
+    expect(snap.finalTransform?.colorSpeed).toBeUndefined();
+  });
+
+  it("imports a recoloring finalxform's legacy symmetry as its color speed", () => {
+    const xml = `<flame><xform weight="1" coefs="0.5 0 0 0.5 0 0"/><finalxform color="0.7" symmetry="0.2" coefs="1 0 0 1 0 0"/></flame>`;
+    const snap = loadFirstScene(xml);
+    expect(snap.finalTransform?.colorIndex).toBe(0.7);
+    expect(snap.finalTransform?.colorSpeed).toBeCloseTo(0.4, 12);
+  });
+
+  it("imports a finalxform with no speed attribute at flam3's default speed 0.5", () => {
+    // Our absent lens speed means 0 (no recolor); flam3 initializes every
+    // xform, its final one included, at color_speed 0.5.
+    const xml = `<flame><xform weight="1" coefs="0.5 0 0 0.5 0 0"/><finalxform color="0.7" coefs="1 0 0 1 0 0"/></flame>`;
+    const snap = loadFirstScene(xml);
+    expect(snap.finalTransform?.colorSpeed).toBe(DEFAULT_COLOR_SPEED);
   });
 });
 
@@ -1733,7 +1750,7 @@ describe("encodeFlameFile → decodeFlameFile round trip", () => {
     expect(colors).toEqual([0.1, 0.9, 0.1, 0.9, 0.1, 0.9]);
   });
 
-  it("pins the exported finalxform's color speed to 0 (our lens never recolors)", () => {
+  it("exports a lens that authors no speed at color_speed 0, the no-recolor value", () => {
     const transforms: Transform[] = [
       {
         id: 0,
@@ -1752,11 +1769,62 @@ describe("encodeFlameFile → decodeFlameFile round trip", () => {
     const source = snapshotWith({ transforms, finalTransform });
 
     const { xml } = encodeFlameFile(source, "final-color");
-    // flam3 blends through its final xform at color_speed (default 0.5),
-    // which would shift every plotted point's color; ours does not.
+    // Left off, flam3 would read its own default speed 0.5 and recolor every
+    // plotted point; ours renders this lens without recoloring.
     expect(xml).toContain(
       '<finalxform color="0.4" color_speed="0" symmetry="1"',
     );
+  });
+
+  it("exports a recoloring lens's color pair as authored", () => {
+    const transforms: Transform[] = [
+      {
+        id: 0,
+        position: [0.1, 0.1, 0],
+        rotation: [0, 0, 0],
+        scale: [0.5, 0.5, 0],
+      },
+    ];
+    const finalTransform: Transform = {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0.3],
+      scale: [0.8, 0.8, 0],
+      colorIndex: 0.4,
+      colorSpeed: 0.25,
+    };
+    const source = snapshotWith({ transforms, finalTransform });
+
+    const { xml } = encodeFlameFile(source, "final-color");
+    expect(xml).toContain(
+      '<finalxform color="0.4" color_speed="0.25" symmetry="0.5"',
+    );
+  });
+
+  it("round-trips a recoloring lens's color pair through export → import", () => {
+    const transforms: Transform[] = [
+      {
+        id: 0,
+        position: [0.1, 0.1, 0],
+        rotation: [0, 0, 0],
+        scale: [0.5, 0.5, 0],
+      },
+    ];
+    const finalTransform: Transform = {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.8, 0.8, 0],
+      colorIndex: 0.6,
+      colorSpeed: 0.75,
+    };
+    const { xml } = encodeFlameFile(
+      snapshotWith({ transforms, finalTransform }),
+      "final-color",
+    );
+    const snap = loadFirstScene(xml);
+    expect(snap.finalTransform?.colorIndex).toBe(0.6);
+    expect(snap.finalTransform?.colorSpeed).toBe(0.75);
   });
 
   it("round-trips chi rows through export → import", () => {

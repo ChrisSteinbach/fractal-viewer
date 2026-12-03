@@ -152,6 +152,7 @@ import {
   MAX_SCHEDULE_DEPTH,
   MAX_TRANSFORMS,
   chaosRowIsNonTrivial,
+  resolveFinalColor,
 } from "../fractal/chaos-game";
 import { MAX_SHAPE_PARTS } from "../fractal/shapes";
 import type { ShapePart, ShapePose, ShapeSpec } from "../fractal/shapes";
@@ -3494,6 +3495,7 @@ function encodeTransform(
   t: Transform,
   chaosBaseCount?: number,
   geometryNumber: (value: number) => number = round4,
+  colorSpeedDefault: number = DEFAULT_COLOR_SPEED,
 ): EncodedTransform {
   const e: EncodedTransform = {
     position: t.position.map(geometryNumber),
@@ -3505,11 +3507,14 @@ function encodeTransform(
   // colorIndex: always written when present — see this function's doc
   // comment for why there is no default value to omit it against.
   if (t.colorIndex !== undefined) e.colorIndex = round4(t.colorIndex);
-  // colorSpeed: omitted at DEFAULT_COLOR_SPEED, mirroring weight's
+  // colorSpeed: omitted at its absent-default, mirroring weight's
   // omit-the-default rule above — unlike colorIndex, colorSpeed's
   // absent-default IS one fixed constant, so there IS something to compare
-  // against.
-  if (t.colorSpeed !== undefined && t.colorSpeed !== DEFAULT_COLOR_SPEED) {
+  // against. That constant is DEFAULT_COLOR_SPEED for a base map but 0 for
+  // the final lens (`resolveFinalColor`: an absent lens speed is no
+  // recolor), so the lens's call passes its own; omitting a lens's 0.5
+  // would decode as 0 and silently drop its recolor.
+  if (t.colorSpeed !== undefined && t.colorSpeed !== colorSpeedDefault) {
     e.colorSpeed = round4(t.colorSpeed);
   }
   if (t.shear && t.shear.some((v) => v !== 0))
@@ -4143,6 +4148,7 @@ export function encodeScene(s: SceneSnapshot): string {
       s.finalTransform,
       undefined,
       geometryNumber,
+      resolveFinalColor(null).speed,
     );
   // The scheduled-hybrid block: written only when LIVE (depth >= 1, B
   // non-empty — state.ts's setSchedule invariant, re-checked here so a
