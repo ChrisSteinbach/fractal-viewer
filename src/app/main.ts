@@ -9278,7 +9278,9 @@ async function main(): Promise<void> {
    * whole-system-replacement semantics, the same path a boot-time
    * hash/localStorage load takes. Any active flame/solid render is exited
    * first (they are session-only overlays OF the document; the app "boots
-   * into the explorer" and so does time travel / a gallery load). View
+   * into the explorer" and so does a gallery load). Time travel exits too,
+   * but {@link restoreSnapshot} re-arms the mode it left so undo/redo lands
+   * back in the same renderer once the restored cloud arrives. View
    * state stays live except where the restored document invalidates it: the
    * selection is clamped/cleared exactly like removeTransform does, and the
    * preset scaffold is cleared (preset-load decoration, not document
@@ -9560,6 +9562,20 @@ async function main(): Promise<void> {
       authority,
     ) ?? decodeScene(snapshot)) as SceneSnapshot | null;
     evolutionReconciliationPaused = true;
+    // Undo/redo is an edit to the document, not a change of where the user
+    // is: come back to the renderer they were in. applyDecodedSnapshot drops
+    // to Points (every load's opening), so the mode is captured first and
+    // re-entered when the restored cloud lands, through the same hint a
+    // preset or .flame import uses. A Flame/Solid resume also reuses the
+    // active seed, so stepping back to a document re-renders exactly the
+    // image it had rather than a resampled one.
+    const resumeMode = state.renderMode;
+    const resumeSeed =
+      resumeMode === "flame"
+        ? activeFlameSeed
+        : resumeMode === "solid"
+          ? activeSolidSeed
+          : null;
     try {
       if (!snap) return; // can't happen: entries are encodeScene output
       if (replaced && pose) {
@@ -9571,6 +9587,11 @@ async function main(): Promise<void> {
       } else {
         applyDecodedSnapshot(snap, replaced, false);
         if (replaced) loadHints.armPose(null);
+      }
+      // Armed after the apply for the same reason as the pose above.
+      if (resumeMode !== "points") {
+        loadHints.armMode(resumeMode);
+        if (resumeSeed !== null) loadHints.armSeed(resumeSeed);
       }
     } finally {
       evolutionReconciliationPaused = false;
