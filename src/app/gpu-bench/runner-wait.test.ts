@@ -178,18 +178,18 @@ describe("benchWaitTimeoutMs", () => {
     expect(BENCH_TIMEOUT_MS).toBe(20 * 60_000);
   });
 
-  it("gives a CI shard its own 30-minute whole-shard cap", () => {
+  it("gives a CI shard its own 45-minute whole-shard cap", () => {
     expect(benchWaitTimeoutMs({ ...flame, shard: "8/34" })).toBe(
       SHARD_BENCH_TIMEOUT_MS,
     );
-    expect(SHARD_BENCH_TIMEOUT_MS).toBe(30 * 60_000);
+    expect(SHARD_BENCH_TIMEOUT_MS).toBe(45 * 60_000);
   });
 
-  it("keeps the shard cap under the workflow's 40-minute job guard with room for setup", () => {
+  it("keeps the shard cap under the workflow's 55-minute job guard with room for setup", () => {
     // Setup (checkout, npm ci, browser install, dev server) measured about
     // two minutes; the script must trip first so it names the active phase.
     expect(SHARD_BENCH_TIMEOUT_MS + 5 * 60_000).toBeLessThanOrEqual(
-      40 * 60_000,
+      55 * 60_000,
     );
   });
 

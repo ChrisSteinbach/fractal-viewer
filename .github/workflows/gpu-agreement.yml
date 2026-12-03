@@ -172,11 +172,11 @@ jobs:
     strategy:
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
       fail-fast: false
-    # The script's 30-minute whole-shard cap (SHARD_BENCH_TIMEOUT_MS in
-    # src/app/gpu-bench/runner-wait.ts) trips before this looser 40-minute job
+    # The script's 45-minute whole-shard cap (SHARD_BENCH_TIMEOUT_MS in
+    # src/app/gpu-bench/runner-wait.ts) trips before this looser 55-minute job
     # guard, so a hang names its active phase. The selector partitions the actual page roster;
     # thresholds, scenario budgets and the ss=1 check remain unchanged.
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

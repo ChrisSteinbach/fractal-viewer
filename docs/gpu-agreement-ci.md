@@ -87,9 +87,9 @@ scenario list is copied into YAML. Tests compare every generated shard with
 the browser's partition and check the exact union, including roster growth
 beyond the former 27-shard ceiling. An added scenario gets its own job instead
 of changing which expensive cases must share a deadline. Each individual
-scenario still has to fit the whole-shard cap, 30 minutes since 2026-09-22
-("The whole-shard cap outgrown by one scenario" below), under the unchanged
-40-minute job guard. The standalone ss=1 check runs in every job.
+scenario still has to fit the whole-shard cap, 45 minutes since 2026-12-03
+("The whole-shard cap outgrown by one scenario" below), under a 55-minute job
+guard. The standalone ss=1 check runs in every job.
 
 The full union runs:
 
@@ -929,6 +929,27 @@ finish within 1200000ms; active=adaptive-display; completed=1`: the scenario
   SwiftShader slowdown against a margin-sized cap, which is why the reruns
   always cleared; the cap now carries the measured worst page work instead of
   the era's typical.
+- **Third wave: 30 outgrown too (2026-12-02).** One PR that touched no flame
+  or bench code had shard 8 time out three runs in a row with
+  `benchmark did not finish within 1800000ms; active=adaptive-display;
+completed=1`. Each time the scenario had completed and the trailing checks
+  were within seconds of done. Their own leg runs about 5 minutes after the
+  equal-N pass, and the cap fired 4m47s to 5m07s after that pass ended. The
+  GPU equal-N pass alone took 23 minutes, against the 15.4 recorded above.
+  That is about 36K iterations/s, so the runner drift continued. Five
+  passing runs of the same shard the day before measured 12m11s, 20m21s,
+  23m12s, 24m38s and 29m00s of page work (waiting-line to results-written),
+  so the 10-minute margin had already shrunk to one minute. Shards 7 and 28
+  on the failing run stayed at 9 to 19 minutes, so this is still one heavy
+  leg on a variable runner, not a slow pool.
+- **Fix.** The cap goes to 45 minutes and the job guard to 55. 45 carries the
+  worst measured page work, about 31 minutes, with about 14 minutes of
+  margin. The guard keeps the script tripping first (setup is about 2
+  minutes). The equal-N budget again stays 50.3M, for the reason above.
+  Remaining cost: a twin push run's 45-minute wait for an in-flight sweep
+  (`scripts/gpu-ci-swept.mjs`, sized on a 33-minute sweep) can now expire
+  while shard 8 is still running. Expiry runs a duplicate sweep instead of
+  failing, so this costs runner minutes, never a red gate.
 
 ## Earlier partition evidence
 
