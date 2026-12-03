@@ -5,9 +5,9 @@
  * The flame agreement sweep publishes one result only after a whole scenario
  * finishes. For an unsharded local sweep, each increase in that result count
  * proves the page is still making useful progress and re-arms the same stall
- * deadline. CI shards deliberately opt out: their 30-minute deadline
+ * deadline. CI shards deliberately opt out: their 45-minute deadline
  * ({@link SHARD_BENCH_TIMEOUT_MS}) remains a cap on the whole shard so the
- * script still trips before the workflow's 40-minute runaway guard. Surface runs also opt out because their progress is
+ * script still trips before the workflow's 55-minute runaway guard. Surface runs also opt out because their progress is
  * published through `surfaceDe`, not the scenario array.
  */
 
@@ -63,11 +63,15 @@ export const BENCH_TIMEOUT_MS = 20 * 60_000;
  * about 54.5K iterations/s on SwiftShader (923 s on its own), and three of
  * its last five CI runs hit 20 minutes with the scenario already complete
  * and the standalone checks active; the passing ones measured 17m50s of page
- * work (`docs/gpu-agreement-ci.md`). 30 leaves that shard about 10 minutes of
- * margin and stays under the workflow's 40-minute job guard with setup, so
- * the script still trips first and names the active phase.
+ * work. Raised again from 30 to 45 when the same shard's page work drifted to
+ * 12-29 minutes across five passing runs (2026-12-01/02) and three runs in a
+ * row then tripped 30 seconds short of finishing, the GPU equal-N pass alone
+ * taking 23 minutes (`docs/gpu-agreement-ci.md`). 45 carries the worst
+ * measured page work (about 31 minutes) with about 14 minutes of margin and
+ * stays under the workflow's 55-minute job guard with setup, so the script
+ * still trips first and names the active phase.
  */
-export const SHARD_BENCH_TIMEOUT_MS = 30 * 60_000;
+export const SHARD_BENCH_TIMEOUT_MS = 45 * 60_000;
 
 /** Wait cap when a surface flag is present: the surface timing matrix (many
  * kernel configs, multi-pass marches, a per-config wall cap of its own) can
