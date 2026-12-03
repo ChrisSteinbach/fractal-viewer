@@ -1,4 +1,4 @@
-import { applyScenarioShard } from "./shard";
+import { applyScenarioShard, shardOwnsStandaloneChecks } from "./shard";
 
 /**
  * A FIXTURE, deliberately not the bench's own roster and deliberately not the
@@ -84,4 +84,32 @@ describe("applyScenarioShard", () => {
       expect(() => applyScenarioShard(SCENARIOS, spec)).toThrow();
     },
   );
+});
+
+describe("shardOwnsStandaloneChecks", () => {
+  it("runs the standalone checks in an unsharded sweep", () => {
+    expect(shardOwnsStandaloneChecks(null)).toBe(true);
+  });
+
+  it("runs them in shard 1 of a sharded sweep", () => {
+    expect(shardOwnsStandaloneChecks("1/55")).toBe(true);
+  });
+
+  it("delegates them from every other shard", () => {
+    expect(shardOwnsStandaloneChecks("8/55")).toBe(false);
+  });
+
+  // The property CI's fail-closed aggregate leans on: across the whole
+  // matrix the checks run exactly once, at any shard count.
+  it.each([1, 2, 7, 55])("assigns them to exactly one of %i shards", (n) => {
+    const owners = Array.from({ length: n }, (_, i) => `${i + 1}/${n}`).filter(
+      shardOwnsStandaloneChecks,
+    );
+
+    expect(owners).toHaveLength(1);
+  });
+
+  it("throws on a malformed spec rather than guessing an owner", () => {
+    expect(() => shardOwnsStandaloneChecks("0/4")).toThrow();
+  });
 });

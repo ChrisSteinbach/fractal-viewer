@@ -89,7 +89,9 @@ beyond the former 27-shard ceiling. An added scenario gets its own job instead
 of changing which expensive cases must share a deadline. Each individual
 scenario still has to fit the whole-shard cap, 45 minutes since 2026-12-03
 ("The whole-shard cap outgrown by one scenario" below), under a 55-minute job
-guard. The standalone ss=1 check runs in every job.
+guard. The standalone checks (ss=1 and both adaptive-display arms) run once
+per sweep, in shard 1; every other shard records them as `delegated` (see
+"The standalone checks run once per sweep" below).
 
 The full union runs:
 
@@ -950,6 +952,42 @@ completed=1`. Each time the scenario had completed and the trailing checks
   (`scripts/gpu-ci-swept.mjs`, sized on a 33-minute sweep) can now expire
   while shard 8 is still running. Expiry runs a duplicate sweep instead of
   failing, so this costs runner minutes, never a red gate.
+
+## The standalone checks run once per sweep (2026-12-03)
+
+A shard-8 timeout on 2026-12-01 reported `active=adaptive-display`, which
+read as the adaptive check overrunning. It was not: the check is built from
+the roster's FIRST 3D and 4D scenario at a fixed 384×216 raster and an
+8,000,000-iteration accumulate, so it costs the same in every shard. The
+time had gone to shard 8's own equal-N pass (above); the cap merely fired
+during the trailing leg.
+
+What the logs did show is that the trailing leg was a fixed tax on every
+shard. Shard timings from `[page:info] backend up` lines:
+
+| Phase (SwiftShader) | Nightly 47017703050, shard 8 | Failed 46974445500, shard 8 | Nightly, shard 28 |
+| ------------------- | ---------------------------- | --------------------------- | ----------------- |
+| GPU equal-N pass    | 15m42s                       | 23m15s                      | 9m13s             |
+| ss=1 check          | 56s                          | 1m18s                       | 55s               |
+| adaptive 3D arm     | 1m46s                        | 2m13s                       | 1m41s             |
+| adaptive 4D arm     | 1m43s                        | killed 1m26s in             | 1m42s             |
+
+The adaptive arms' own gather is 0.2-0.3 s (`gpuMs`); the rest is the
+8M-iteration accumulate. With 55 shards that was about 4.5 minutes times 54
+redundant copies, roughly 240 of the nightly sweep's 948 runner-minutes. The
+sweep peaked at 35-40 concurrent jobs (the account's runner pool, shared with
+other workflows), so the last shards QUEUED for 16-36 minutes before starting
+and wall time tracked total runner-minutes, not just the slowest shard.
+
+**Fix.** `shardOwnsStandaloneChecks` (`src/app/gpu-bench/shard.ts`) gives the
+checks to shard 1 alone; an unsharded run owns them itself. Other shards
+record `{ delegated: "run by shard 1" }`, which `computeAgreement` counts as
+covered and never as passing on its own: shard 1 exists at every shard count
+and gates on its own verdict, and the stable aggregate requires every shard.
+A `skipped` check still keeps a shard from passing, so losing WebGPU in shard
+1 still fails closed. Nothing about the checks' budgets or thresholds
+changed. Shard 1 measured 15.5 minutes of job time on the nightly with the
+checks already included, well inside the 45-minute cap.
 
 ## Earlier partition evidence
 
