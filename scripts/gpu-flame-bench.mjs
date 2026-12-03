@@ -15,6 +15,7 @@
  * Usage:
  *   node scripts/gpu-flame-bench.mjs [--duration=4] [--scenarios=a,b]
  *                                     [--shard=i/n] [--backend-smoke]
+ *     [--equal-n-calls=k] [--seed=s]   (noise-floor measurement only)
  *     [--url=https://host:port] [--headed] [--chrome=/path/to/chrome]
  *     [--swiftshader] [--out=bench-results] [--diagnostics]
  *     [--surface | --surface-only] [--display=:0]
@@ -179,6 +180,8 @@ function parseArgs(argv) {
     duration: "4",
     scenarios: undefined,
     shard: undefined,
+    equalNCalls: undefined,
+    seed: undefined,
     backendSmoke: false,
     diagnostics: false,
     url: undefined,
@@ -209,6 +212,12 @@ function parseArgs(argv) {
         break;
       case "shard":
         args.shard = value;
+        break;
+      case "equal-n-calls":
+        args.equalNCalls = value;
+        break;
+      case "seed":
+        args.seed = value;
         break;
       case "backend-smoke":
         args.backendSmoke = true;
@@ -868,6 +877,9 @@ async function main() {
     });
     if (args.scenarios) query.set("scenarios", args.scenarios);
     if (args.shard) query.set("shard", args.shard);
+    // Measurement-only overrides (noise-floor sweeps); CI passes neither.
+    if (args.equalNCalls) query.set("equalNCalls", args.equalNCalls);
+    if (args.seed) query.set("seed", args.seed);
     if (args.backendSmoke) query.set("backendSmoke", "1");
     if (args.surfaceOnly) query.set("surface", "only");
     else if (args.surface) query.set("surface", "1");

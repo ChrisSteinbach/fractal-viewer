@@ -61,6 +61,7 @@ import {
   surfaceScheduleKernelSpec,
   surfaceScheduleMarchAcceptance,
 } from "./schedule";
+import { resolveEqualNCalls, resolveSeed } from "./equal-n";
 import { applyScenarioShard, shardOwnsStandaloneChecks } from "./shard";
 import {
   deriveScratchRoute,
@@ -573,6 +574,9 @@ interface ComparisonMetrics {
    * unless the scenario overrides it (see `ScenarioDef3D.maeThreshold`);
    * recorded so results.json shows the ruler, not just the verdict. */
   maeThreshold: number;
+  /** The equal-N budget this comparison ran at (`resolveEqualNCalls`), so
+   * results.json names the N its noise floor belongs to. */
+  equalNIterations: number;
   /** `maeRGB < maeThreshold && every |biasRGB| <
    * AGREEMENT_BIAS_THRESHOLD`, plus `densityTv < densityTvThreshold` when the
    * scenario owns that optional bar — the agreement CHECK, not just a report;
@@ -681,6 +685,9 @@ interface BenchResults {
   backendSmoke?: { pass: boolean; scenarios: string[]; wallMs: number };
   userAgent: string;
   timestamp: string;
+  /** The orbit seed (`?seed=`, default 0xc0ffee): one realization of the
+   * noise floor, recorded so a measurement names its draw. */
+  seed: number;
   adapter: BenchAdapterInfo | null;
   scenarios: ScenarioResultRecord[];
   /** A standalone ss=1 (no supersample) display-downsample agreement
@@ -780,6 +787,12 @@ interface ScenarioDef3D {
    * {@link ComparisonMetrics.densityTv}: intended for a scenario whose defect
    * is a local density redistribution that the tone-map can compress away. */
   densityTvThreshold?: number;
+  /** Equal-N budget in `EQUAL_N_CALL_ITERATIONS` calls, 1..3 (absent: the
+   * calibrated 3, 50,331,648 iterations). Fewer calls only with this
+   * scenario's noise floor re-measured at the smaller budget
+   * (`resolveEqualNCalls`, docs/gpu-agreement-ci.md "Per-scenario equal-N
+   * budgets"). */
+  equalNCalls?: number;
 }
 
 /**
@@ -844,6 +857,8 @@ interface ScenarioDef4D {
   maeThreshold?: number;
   /** See {@link ScenarioDef3D.densityTvThreshold}. */
   densityTvThreshold?: number;
+  /** See {@link ScenarioDef3D.equalNCalls}. */
+  equalNCalls?: number;
 }
 
 type ScenarioDef = ScenarioDef3D | ScenarioDef4D;
@@ -1987,6 +2002,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...SIERPINSKI_CAMERA,
     kind: "3d",
     name: "sierpinski",
+    equalNCalls: 1,
     transforms: sierpinskiTetrahedron(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -1996,6 +2012,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...SIERPINSKI_CAMERA,
     kind: "3d",
     name: "tiling-finite-3d",
+    equalNCalls: 1,
     transforms: sierpinskiTetrahedron(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2062,6 +2079,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...SIERPINSKI_CAMERA,
     kind: "3d",
     name: "tiling-lattice-max-3d",
+    equalNCalls: 1,
     transforms: sierpinskiTetrahedron(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2075,6 +2093,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...SIERPINSKI_CAMERA,
     kind: "3d",
     name: "tiling-empty-3d",
+    equalNCalls: 1,
     transforms: sierpinskiTetrahedron(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2087,6 +2106,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "tiling-multisystem-3d",
+    equalNCalls: 1,
     transforms: tiledMultiSystem(),
     finalTransform: TILED_MULTI_SYSTEM_FINAL,
     symmetry: { order: 1, plane: "xz" },
@@ -2103,6 +2123,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...FERN_CAMERA,
     kind: "3d",
     name: "fern",
+    equalNCalls: 1,
     transforms: barnsleyFern(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2121,6 +2142,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...FERN_CAMERA,
     kind: "3d",
     name: "xform-color",
+    equalNCalls: 1,
     transforms: xformColorFern(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2142,6 +2164,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "swirl",
+    equalNCalls: 1,
     transforms: swirlFlame(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2161,6 +2184,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "variation-zoo",
+    equalNCalls: 1,
     transforms: variationZoo(),
     finalTransform: variationZooLens(),
     symmetry: { order: 1, plane: "xz" },
@@ -2191,6 +2215,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "exact-flam3-batch",
+    equalNCalls: 1,
     transforms: exactFlam3Batch(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2224,6 +2249,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "flam3-batch-2",
+    equalNCalls: 1,
     transforms: flam3Batch2(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2238,6 +2264,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "flam3-batch-3",
+    equalNCalls: 1,
     transforms: flam3Batch3(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2252,6 +2279,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "flam3-batch-5",
+    equalNCalls: 1,
     transforms: flam3Batch5(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2280,6 +2308,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "flam3-batch-6",
+    equalNCalls: 1,
     transforms: flam3Batch6(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2362,6 +2391,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "fold-zoo-parameterized",
+    equalNCalls: 1,
     transforms: foldZooParameterized(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2428,6 +2458,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "chi-isolated",
+    equalNCalls: 1,
     transforms: fernSpongeIsolated(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2503,6 +2534,7 @@ const SCENARIOS: ScenarioDef[] = [
     ...SIERPINSKI_CAMERA,
     kind: "3d",
     name: "emitter-gearworks",
+    equalNCalls: 1,
     transforms: gearworks(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2542,6 +2574,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "emitter-menagerie",
+    equalNCalls: 1,
     transforms: emitterMenagerie(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2608,6 +2641,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "tiling-finite-4d",
+    equalNCalls: 1,
     system: f4ChamberDust,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2626,6 +2660,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "tiling-balloon-4d",
+    equalNCalls: 1,
     system: f4ChamberDust,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2697,6 +2732,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "doublerot-wramp-slice",
+    equalNCalls: 1,
     system: doubleRotation,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2716,6 +2752,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "emitter-menagerie-4d",
+    equalNCalls: 1,
     system: emitterMenagerie,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2739,6 +2776,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "doublerot-radius",
+    equalNCalls: 1,
     system: doubleRotation,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2758,6 +2796,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "variation-zoo-4d",
+    equalNCalls: 1,
     system: variationZoo4,
     finalTransform: variationZooLens(),
     symmetry: { order: 1, plane: "xz" },
@@ -2776,6 +2815,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "exact-flam3-batch-4d",
+    equalNCalls: 1,
     system: exactFlam3Batch4,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2812,6 +2852,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-2-4d",
+    equalNCalls: 1,
     system: flam3Batch24,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2829,6 +2870,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-3-4d",
+    equalNCalls: 1,
     system: flam3Batch34,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2846,6 +2888,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-5-4d",
+    equalNCalls: 1,
     system: flam3Batch54,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2863,6 +2906,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-4-4d",
+    equalNCalls: 1,
     system: flam3Batch44,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2880,6 +2924,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-6-4d",
+    equalNCalls: 1,
     system: flam3Batch64,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2936,6 +2981,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "depth-lift-4d-mixed",
+    equalNCalls: 1,
     system: flam3Batch64,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2970,6 +3016,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "fold-zoo-4d",
+    equalNCalls: 1,
     system: foldZoo4,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2993,6 +3040,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "fold-zoo-parameterized-4d",
+    equalNCalls: 1,
     system: foldZooParameterized4,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -3021,6 +3069,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "kaleido-4d",
+    equalNCalls: 1,
     system: hyperfern,
     finalTransform: null,
     // A genuinely 4D kaleidoscope: a w-plane AND a nonzero twist, so copy k
@@ -3048,6 +3097,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "schedule-4d",
+    equalNCalls: 1,
     system: hyperfern,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -3094,6 +3144,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "chi-kaleido-4d",
+    equalNCalls: 1,
     system: () =>
       hyperfern().map((t, i): Transform => ({
         // Block-structured chi over the hyperfern's four maps — {stem,
@@ -3142,7 +3193,16 @@ const SCENARIOS: ScenarioDef[] = [
  * seed-class, not byte-identical orbits (see flame-gpu.ts's module doc for
  * why the GPU's many PCG32 chains diverge from the CPU's single mulberry32
  * orbit). */
-const SEED = 0xc0ffee;
+const SEED = resolveSeed(
+  new URLSearchParams(window.location.search).get("seed"),
+  0xc0ffee,
+);
+
+/** The measurement-only `?equalNCalls=` override (`resolveEqualNCalls`):
+ * null in CI, where each scenario runs its own budget. */
+const EQUAL_N_CALLS_OVERRIDE = new URLSearchParams(window.location.search).get(
+  "equalNCalls",
+);
 
 const BACKEND_SMOKE =
   new URLSearchParams(window.location.search).get("backendSmoke") === "1";
@@ -3178,8 +3238,6 @@ const TONEMAP_PARAMS: TonemapParams = {
  * `runGpuEqualN`), not just assumed.
  */
 const EQUAL_N_CALL_ITERATIONS = 16_777_216;
-const EQUAL_N_CALLS = 3;
-const EQUAL_N_ITERATIONS = EQUAL_N_CALL_ITERATIONS * EQUAL_N_CALLS; // 50,331,648
 
 /** Agreement thresholds: below these, CPU/GPU output is accepted as
  * the same statistical render (Monte-Carlo shot noise, not divergence) — see
@@ -3865,7 +3923,7 @@ interface GpuEqualNResult {
 
 /**
  * Equal-N comparison run: a FRESH backend (independent of `runGpuTimed`'s),
- * driven by exactly {@link EQUAL_N_CALLS} calls of
+ * driven by exactly `calls` (the scenario's resolved budget) calls of
  * {@link EQUAL_N_CALL_ITERATIONS} each. The returned actual-retired count is
  * asserted equal to the request EVERY call — not just assumed from
  * `planGpuDispatches`' documented single-dispatch behavior — because that
@@ -3885,6 +3943,7 @@ interface GpuEqualNResult {
  */
 async function runGpuEqualN(
   createBackend: ScenarioEngines["createBackend"],
+  calls: number,
   onProgress?: ProgressCallback,
 ): Promise<GpuEqualNResult | SkippedResult> {
   let backend: FlameAccumBackend;
@@ -3896,7 +3955,7 @@ async function runGpuEqualN(
   try {
     let iterations = 0;
     let ms = 0;
-    for (let i = 0; i < EQUAL_N_CALLS; i++) {
+    for (let i = 0; i < calls; i++) {
       const t0 = performance.now();
       const retired = await backend.accumulate(EQUAL_N_CALL_ITERATIONS);
       ms += performance.now() - t0;
@@ -4381,16 +4440,21 @@ async function runScenario(
     },
   );
 
+  const equalNCalls = resolveEqualNCalls(
+    def.equalNCalls,
+    EQUAL_N_CALLS_OVERRIDE,
+  );
+  const equalNIterations = equalNCalls * EQUAL_N_CALL_ITERATIONS;
   setStatus(dom, "equal-N: cpu…");
   activity.setState("cpu", accumulatingLabel("cpu", NaN));
   const cpuHist = await runCpuExactly(
     engines.cpuChunk,
-    EQUAL_N_ITERATIONS,
+    equalNIterations,
     (rate, done) => {
       activity.setState("cpu", accumulatingLabel("cpu", rate));
       setStatus(
         dom,
-        `equal-N: cpu (${formatCount(done)}/${formatCount(EQUAL_N_ITERATIONS)})…`,
+        `equal-N: cpu (${formatCount(done)}/${formatCount(equalNIterations)})…`,
       );
     },
   );
@@ -4413,9 +4477,13 @@ async function runScenario(
   } else {
     setStatus(dom, "equal-N: gpu…");
     activity.setState("gpu", accumulatingLabel("gpu", NaN));
-    const gpuEqualN = await runGpuEqualN(engines.createBackend, (rate) => {
-      activity.setState("gpu", accumulatingLabel("gpu", rate));
-    });
+    const gpuEqualN = await runGpuEqualN(
+      engines.createBackend,
+      equalNCalls,
+      (rate) => {
+        activity.setState("gpu", accumulatingLabel("gpu", rate));
+      },
+    );
     if ("skipped" in gpuEqualN) {
       comparison = { skipped: gpuEqualN.skipped };
       displayDownsample = { skipped: gpuEqualN.skipped };
@@ -4452,6 +4520,7 @@ async function runScenario(
         maxHitsCpu: cpuHist.maxHits,
         maxHitsGpu: gpuEqualN.histogram.maxHits,
         maeThreshold,
+        equalNIterations,
         pass: passesAgreement(
           diff.maeRGB,
           diff.biasRGB,
@@ -31443,6 +31512,7 @@ async function main(): Promise<void> {
 
   const benchResults: BenchResults = {
     userAgent: navigator.userAgent,
+    seed: SEED,
     timestamp: new Date().toISOString(),
     adapter: null,
     scenarios: [],
