@@ -389,6 +389,13 @@ anything but open work is a regression.
 **ALWAYS create a feature branch before making changes.** Deployment to GitHub
 Pages is manual only (`workflow_dispatch`) — not triggered by merges to `main`.
 
+**ONE OPEN PR PER SESSION: A NEW ITEM IS A COMMIT ON IT, NOT A SECOND PR.**
+Every PR pays the slow CI twice: on the PR and again on `main` after the
+merge. A second PR also leaves the first behind `main` once either one
+merges, and the rebase that follows changes its tree, which forces another
+full sweep. Open a new PR only when the open one is already merged, or when
+the owner asks for an item to ship separately.
+
 **MERGE BY REBASE, NEVER BY SQUASH.** `gh pr merge <n> --rebase`, not
 `--squash`. Merge commits are disabled on the repo, so the two buttons GitHub
 offers are rebase and squash and the wrong one is one word away.
