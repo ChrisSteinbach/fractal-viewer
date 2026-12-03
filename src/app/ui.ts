@@ -867,6 +867,8 @@ interface ChannelSpec {
   min: number;
   max: number;
   step: number;
+  /** The exact-value box's fractional digits — the domain, not the step. */
+  precision: number;
   toSlider: (model: number) => number;
   /**
    * Convert a slider reading back to a model value. `current` is the axis's
@@ -901,6 +903,44 @@ function displayDegrees(rad: number): number {
   return Math.round(wrapDegrees(radToDeg(rad)));
 }
 
+/**
+ * Fractional digits the transform editor's exact-value boxes accept. Linear
+ * channels and weight match `persist.ts`'s `round4`, so a typed value
+ * survives a link exactly; degrees keep 2, which is finer than the 4-decimal
+ * radians the document stores (0.0057°). flam3 coefficients carry about six
+ * significant digits, so an imported genome lands on these grids with no
+ * visible drift (electricsheep.247.26977: rotation 79.01°, scale 0.3705).
+ */
+const EXACT_LINEAR_PRECISION = 4;
+const EXACT_DEGREE_PRECISION = 2;
+
+/** The exact-value box's angle: {@link displayDegrees} at
+ * {@link EXACT_DEGREE_PRECISION} instead of whole degrees. */
+function exactDegrees(rad: number): number {
+  const degrees = Number(
+    wrapDegrees(radToDeg(rad)).toFixed(EXACT_DEGREE_PRECISION),
+  );
+  return degrees === 0 ? 0 : degrees;
+}
+
+/** Show an exact value at its precision without padding: trailing zeros go,
+ * down to `minDecimals` (2 for linear rows, so 0.5 still reads "0.50"). */
+function exactFormatter(
+  precision: number,
+  minDecimals: number,
+): (value: number) => string {
+  return (value) => {
+    const text = value.toFixed(precision);
+    if (!text.includes(".")) return text;
+    const [whole, fraction] = text.split(".");
+    let kept = fraction;
+    while (kept.length > minDecimals && kept.endsWith("0")) {
+      kept = kept.slice(0, -1);
+    }
+    return kept.length > 0 ? `${whole}.${kept}` : whole;
+  };
+}
+
 // Scale bounds share the guide-box clamp (MIN/MAX_GUIDE_SCALE) used in
 // interactions.ts. The scale sliders are magnitude-only; the sign lives on the
 // Mirror toggles.
@@ -910,6 +950,7 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     min: -3,
     max: 3,
     step: 0.01,
+    precision: EXACT_LINEAR_PRECISION,
     toSlider: (v) => v,
     fromSlider: (v) => v,
     format: (v) => v.toFixed(2),
@@ -919,7 +960,8 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     min: -180,
     max: 180,
     step: 1,
-    toSlider: displayDegrees,
+    precision: EXACT_DEGREE_PRECISION,
+    toSlider: exactDegrees,
     fromSlider: degToRad,
     format: (v) => `${displayDegrees(v)}°`,
   },
@@ -928,6 +970,7 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     min: MIN_GUIDE_SCALE,
     max: MAX_GUIDE_SCALE,
     step: 0.01,
+    precision: EXACT_LINEAR_PRECISION,
     toSlider: (v) => Math.abs(v),
     fromSlider: (v, current) => (current < 0 ? -v : v),
     format: (v) => v.toFixed(2),
@@ -937,6 +980,7 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     min: -2,
     max: 2,
     step: 0.01,
+    precision: EXACT_LINEAR_PRECISION,
     toSlider: (v) => v,
     fromSlider: (v) => v,
     format: (v) => v.toFixed(2),
@@ -1040,8 +1084,15 @@ const W_PLANE_LABELS = ["XW", "YW", "ZW"];
  */
 const WEIGHT_MIN = 0.05;
 const WEIGHT_MAX = 20;
+/** Only the floor clamps: weight 0 is a real inactive map the log scale
+ * cannot place. Above {@link WEIGHT_MAX} the span WIDENS to the value (an
+ * imported or typed flam3 weight of 25), the variation rows' rule. */
 function weightToSlider(weight: number): number {
-  return Math.log10(Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, weight)));
+  return Math.log10(Math.max(WEIGHT_MIN, weight));
+}
+/** The weight row's semantic span: the convenience span widened to `weight`. */
+function weightSpan(weight: number): { min: number; max: number } {
+  return { min: 0, max: Math.max(WEIGHT_MAX, weight) };
 }
 function sliderToWeight(slider: number): number {
   return 10 ** slider;
@@ -4744,7 +4795,12 @@ export class Ui {
     value: number;
     ariaLabel: string;
     adapter?: RangeNumberAdapter;
+    /** Exact-entry precision; defaults to the step's decimals. */
+    precision?: number;
     formatValue?: (value: number) => string;
+    /** See `range-number-control.ts`: typed values beyond a convenience
+     * span widen it instead of being refused. */
+    widenToDraft?: boolean;
     onNumberInput(value: number): void;
     onNumberCommit?: (value: number) => void;
   }): RangeNumberControl {
@@ -4771,6 +4827,8 @@ export class Ui {
       max: options.max,
       step: options.step,
       adapter: options.adapter,
+      precision: options.precision,
+      widenToDraft: options.widenToDraft,
       ariaLabel: `${options.ariaLabel} exact value`,
       formatValue: options.formatValue,
       onInput: (value, source) => {
@@ -9942,6 +10000,11 @@ export class Ui {
           min: Number(slider.min),
           max: Number(slider.max),
           step: spec.step,
+          precision: spec.precision,
+          formatValue: exactFormatter(
+            spec.precision,
+            spec.precision === EXACT_DEGREE_PRECISION ? 0 : 2,
+          ),
           value: spec.toSlider(model),
           ariaLabel: `${spec.title} ${axisLabel}`,
           onNumberInput: (value) => this.onAxisInput(channel, axis, value),
@@ -10099,7 +10162,7 @@ export class Ui {
     const slider = this.doc.createElement("input");
     slider.type = "range";
     slider.min = String(weightToSlider(WEIGHT_MIN));
-    slider.max = String(weightToSlider(WEIGHT_MAX));
+    slider.max = String(weightToSlider(weightSpan(weight).max));
     slider.step = "0.01";
     slider.value = String(weightToSlider(weight));
     slider.setAttribute("aria-label", "Weight");
@@ -10118,9 +10181,13 @@ export class Ui {
       readout,
       // Weight 0 is a meaningful imported/authored inactive transform even
       // though the logarithmic range itself bottoms out at WEIGHT_MIN.
-      min: 0,
-      max: WEIGHT_MAX,
+      ...weightSpan(weight),
       step: 0.01,
+      precision: EXACT_LINEAR_PRECISION,
+      formatValue: exactFormatter(EXACT_LINEAR_PRECISION, 2),
+      // WEIGHT_MAX is a convenience span, not the domain: persist.ts
+      // accepts up to 10000, and flam3 genomes author weights above 20.
+      widenToDraft: true,
       value: weight,
       ariaLabel: "Weight",
       adapter: {
@@ -12441,6 +12508,7 @@ export class Ui {
     fromSlider: (slider: number) => number,
     format: (model: number) => string,
     onModelChange: (model: number) => void,
+    precision: number = EXACT_LINEAR_PRECISION,
   ): AxisControl {
     const row = this.doc.createElement("div");
     row.className = "editor-row";
@@ -12474,6 +12542,11 @@ export class Ui {
       min: Number(slider.min),
       max: Number(slider.max),
       step,
+      precision,
+      formatValue: exactFormatter(
+        precision,
+        precision === EXACT_DEGREE_PRECISION ? 0 : 2,
+      ),
       value: toSlider(initialModel),
       ariaLabel,
       onNumberInput: (value) => {
@@ -12666,7 +12739,7 @@ export class Ui {
         maxAngleDeg,
         1,
         w?.rotation?.[plane] ?? 0,
-        displayDegrees,
+        exactDegrees,
         degToRad,
         (v) => `${displayDegrees(v)}°`,
         (model) => {
@@ -12678,6 +12751,7 @@ export class Ui {
           });
           this.emitGeometry();
         },
+        EXACT_DEGREE_PRECISION,
       ),
     );
 
@@ -12803,7 +12877,7 @@ export class Ui {
 
     W_PLANES.forEach((plane, i) => {
       const rad = w?.rotation?.[plane] ?? 0;
-      fourD.rotationW[i].numeric.setValue(displayDegrees(rad));
+      fourD.rotationW[i].numeric.setValue(exactDegrees(rad));
       fourD.rotationW[i].readout.textContent = `${displayDegrees(rad)}°`;
     });
     W_PLANES.forEach((plane, i) => {
@@ -12859,6 +12933,9 @@ export class Ui {
     });
     if (editor.weightControl) {
       const { weight } = editor.geometry;
+      const span = weightSpan(weight);
+      editor.weightControl.slider.max = String(weightToSlider(span.max));
+      editor.weightControl.numeric.setBounds({ ...span, step: 0.01 });
       editor.weightControl.numeric.setValue(weight);
       editor.weightControl.readout.textContent = weight.toFixed(2);
     }

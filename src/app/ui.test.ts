@@ -4234,6 +4234,151 @@ describe("Ui.renderTransformEditor", () => {
     expect(handlers.onTransformCommit).toHaveBeenCalledOnce();
   });
 
+  describe("exact values at flam3 precision", () => {
+    // electricsheep.247.26977 imports with these values; whole degrees and
+    // two decimals could not type any of them.
+    it("accepts a fractional rotation and stores it in radians", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
+
+      const rotationZ = editorNumber("Rotation Z");
+      rotationZ.value = "79.01";
+      rotationZ.dispatchEvent(new Event("change", { bubbles: true }));
+
+      const geometry = vi.mocked(handlers.onTransformGeometry).mock.calls[0][1];
+      expect(geometry.rotation[2]).toBeCloseTo((79.01 * Math.PI) / 180, 12);
+      expect(rotationZ.getAttribute("aria-invalid")).toBeNull();
+    });
+
+    it("shows an imported fractional rotation to two decimals", () => {
+      const ui = new Ui(document);
+      ui.bind(noopHandlers());
+      ui.renderTransformEditor(
+        {
+          id: 0,
+          position: [0, 0, 0],
+          rotation: [0, 0, (170.75 * Math.PI) / 180],
+          scale: [0.5, 0.5, 0.5],
+        },
+        0,
+        1,
+      );
+
+      expect(editorNumber("Rotation Z").value).toBe("170.75");
+    });
+
+    it("accepts four decimals on position, scale and shear", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
+
+      for (const [label, value] of [
+        ["Position X", "-0.0305"],
+        ["Scale Y", "0.3705"],
+        ["Shear XY", "-0.2436"],
+      ] as const) {
+        const input = editorNumber(label);
+        input.value = value;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        expect(input.value).toBe(value);
+      }
+
+      const calls = vi.mocked(handlers.onTransformGeometry).mock.calls;
+      const geometry = calls[calls.length - 1][1];
+      expect(geometry.position[0]).toBe(-0.0305);
+      expect(geometry.scale[1]).toBe(0.3705);
+      expect(geometry.shear![0]).toBe(-0.2436);
+    });
+
+    it("refuses a fifth decimal on position", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
+
+      const positionX = editorNumber("Position X");
+      positionX.value = "0.03051";
+      positionX.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(positionX.getAttribute("aria-invalid")).toBe("true");
+      expect(handlers.onTransformGeometry).not.toHaveBeenCalled();
+    });
+
+    it("keeps ordinary values at two displayed decimals", () => {
+      const ui = new Ui(document);
+      ui.bind(noopHandlers());
+      ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
+
+      expect(editorNumber("Scale X").value).toMatch(/^\d+\.\d{2,4}$/);
+      expect(editorNumber("Rotation X").value).toBe("0");
+    });
+
+    it("opens an imported weight above 20 at its value with the range widened", () => {
+      const ui = new Ui(document);
+      ui.bind(noopHandlers());
+      ui.renderTransformEditor({ ...defaultTransforms()[0], weight: 25 }, 0, 1);
+
+      expect(editorNumber("Weight").value).toBe("25.00");
+      expect(Number(editorSlider("Weight").max)).toBeCloseTo(Math.log10(25));
+    });
+
+    it("accepts a typed weight above 20 instead of refusing it", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.renderTransformEditor({ ...defaultTransforms()[0], weight: 1 }, 0, 1);
+
+      const weight = editorNumber("Weight");
+      weight.value = "37.125";
+      weight.dispatchEvent(new Event("change", { bubbles: true }));
+
+      const geometry = vi.mocked(handlers.onTransformGeometry).mock.calls[0][1];
+      expect(geometry.weight).toBe(37.125);
+      expect(Number(editorSlider("Weight").max)).toBeCloseTo(
+        Math.log10(37.125),
+      );
+      expect(handlers.onTransformCommit).toHaveBeenCalledOnce();
+    });
+
+    it("re-widens the weight range when a sync lands a larger weight", () => {
+      const ui = new Ui(document);
+      ui.bind(noopHandlers());
+      const transform = { ...defaultTransforms()[0], weight: 1 };
+      ui.renderTransformEditor(transform, 0, 1);
+
+      ui.renderTransformEditor({ ...transform, weight: 250 }, 0, 1);
+
+      expect(editorNumber("Weight").value).toBe("250.00");
+      expect(Number(editorSlider("Weight").max)).toBeCloseTo(Math.log10(250));
+    });
+
+    it("gives the W channels the same precision (the 4D twin)", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
+
+      const rotationXW = editorNumber("Rotation XW");
+      rotationXW.value = "12.34";
+      rotationXW.dispatchEvent(new Event("change", { bubbles: true }));
+      const positionW = editorNumber("Position W");
+      positionW.value = "0.1234";
+      positionW.dispatchEvent(new Event("change", { bubbles: true }));
+      const shearYW = editorNumber("Shear YW");
+      shearYW.value = "-0.0101";
+      shearYW.dispatchEvent(new Event("change", { bubbles: true }));
+
+      const calls = vi.mocked(handlers.onTransformGeometry).mock.calls;
+      const w = calls[calls.length - 1][1].w!;
+      expect(w.rotation!.xw).toBeCloseTo((12.34 * Math.PI) / 180, 12);
+      expect(w.position).toBe(0.1234);
+      expect(w.shear!.yw).toBe(-0.0101);
+    });
+  });
+
   it("keeps an invalid numeric draft from mutating or settling the transform", () => {
     const handlers = noopHandlers();
     const ui = new Ui(document);

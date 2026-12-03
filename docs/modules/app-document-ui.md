@@ -160,7 +160,13 @@ they say more.
   `quantize`, base AND result, because stepping commits without
   re-validating: otherwise a REFUSED draft steps into a value the control
   rejects typed and is then displayed rounded, panel and document
-  disagreeing.
+  disagreeing. `widenToDraft` widens the RANGE in the adapter's space
+  (the transform weight's is logarithmic), never to the raw number. The
+  transform editor passes explicit precision (`ui.ts`'s
+  `EXACT_LINEAR_PRECISION` 4, matching `persist.ts`'s `round4`;
+  `EXACT_DEGREE_PRECISION` 2) to its channel, weight and W rows, and its
+  weight row widens past the 20 convenience span on load, sync and typed
+  entry.
 - `legend-spec.ts` — the color legend as DATA: `deriveLegend`
   returns a plain `LegendSpec` (hidden / gradient bar + three labels /
   swatch strip of labels and color chips) and `ui.ts`'s `paintLegend` only
