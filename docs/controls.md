@@ -992,9 +992,13 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     them is byte-identical to one saved after. Importing a `.flame`
     (see [flame-interop.md](flame-interop.md)) fills them in from the file's
     own `color` / `color_speed` attributes, which is what makes an imported
-    flame keep its authored color structure. The final transform has no Color
-    group: it is applied to every plotted point rather than _picked_, so it
-    never moves the coordinate.
+    flame keep its authored color structure. The final transform's Color
+    group reads differently: the lens is never _picked_, so it never moves
+    the orbit's coordinate, but it recolors each point it plots (flam3's
+    `<finalxform>` `color` / `color_speed`). Its **Speed** starts at `0` —
+    no recolor — and `1` paints every plotted point at its **Index**. Flame
+    and Solid use it with a gradient palette; Points and Surface ignore it.
+    Returning Speed to `0` removes the field.
   - **Finish** — one group below **Color**: how this map's part of the
     surface catches light in a **◈ Surface** render, and nowhere else (the
     cloud, the flame and the solid never read it). Six sliders:

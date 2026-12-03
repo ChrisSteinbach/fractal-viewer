@@ -52,6 +52,11 @@ they say more.
   EMITTER VERDICT: bounded device samplers reproduce the CPU MEASURE rather
   than its rejection-loop draw sequence; one primary draw keeps selection
   aligned, and emitters never force CPU.
+  FINAL-LENS COLOR rides the lens slot's own `colorIndex`/`colorSpeed`
+  words (3D bytes 268/272, Slot4 316/320), which every slot already had:
+  no offset moved. The kernels blend `plotColor` only when the lensed point
+  is adopted, mirroring the CPU `pc`; `xform-color` and
+  `hyperfern-structural` carry a recolor-only lens that pins it.
   THE SLOT WIRE IS APPEND-ONLY. SPARSE-LANE VERDICT (2026-11-30): one lane
   PER `VariationType` (25 lanes, type-indexed `foldRadii`/`varParams`
   blocks) could not absorb flam3's 99 variations and their parameters, so

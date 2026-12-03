@@ -108,7 +108,23 @@ Four facts line the two vocabularies up better than they first appear:
    deliberate deviation" below.)
 
 3. **The lens matches.** flam3's `<finalxform>` is applied at plot time and
-   never fed back into the orbit — precisely our `finalTransform`.
+   never fed back into the orbit — precisely our `finalTransform`, color
+   included. Its `color` / `color_speed` blend the PLOTTED point's palette
+   coordinate (`pc = c·(1 − speed) + color·speed`), never the orbit's, so the
+   lens recolors without moving the walk (flam3's `apply_xform` on the final
+   writes `q`, and the orbit continues from `p`). `chaos-game.ts`'s
+   `resolveFinalColor` is the one definition. Its absent speed is **0, not
+   0.5**: a lens that authors none never recolored before the field was read
+   and must still render byte for byte. flam3's own absent final speed is
+   0.5 (`initialize_xforms`), so import writes 0.5 for a `<finalxform>` that
+   carries neither `color_speed` nor `symmetry`; its absent `color` is the
+   xform index's parity in flam3 and 0 here. Every one of the 23,059
+   finalxforms in the local corpus carries both attributes, so neither
+   default is reached in practice. 4,005 genomes (7.2%) recolor through the
+   final (2,256 by `color_speed > 0`, 1,749 by legacy `symmetry < 1`). The
+   depth lift keys on the orbit's coordinate, so a recoloring lens moves no
+   point. Points color by map identity and never read it; Surface's lens is
+   not a slot and never reads it either.
 
 4. **The per-xform color matches.** A flame xform's `color` is a
    palette _coordinate_, not an RGB triple: the slot the orbit's color
@@ -391,12 +407,10 @@ The export writes the system's **XY shadow**:
   parser also derives `animate` from `symmetry`, so a `color_speed="0"` map
   writes `symmetry="1"` and is left out of rotational animation — exactly as
   a flam3 symmetry xform should be.
-- `<finalxform>` is written with `color_speed="0"`. flam3 blends the color
-  coordinate _through_ its final xform (at a default speed of 0.5, which
-  would pull every plotted point halfway toward that slot and shift the whole
-  image); our lens is applied at plot time and never recolors, so speed 0 is
-  the value that makes a flam3 render agree with ours. The final map's own
-  `colorIndex` still rides along, inert, for tools that display it.
+- `<finalxform>` is written with its RESOLVED color pair
+  (`resolveFinalColor`): an authored speed as is, an absent one as
+  `color_speed="0"`. Leaving the attribute off would let flam3 read its own
+  default 0.5 and pull every plotted point halfway toward the slot.
 - The 256-entry palette block is the scene's resolved gradient palette
   (`resolvePalette` → `buildPaletteLUT`), or the per-transform hues laid out
   as equal blocks for the `"legacy"` palette.
@@ -824,9 +838,6 @@ with its own warning; the file holds the uninflated genome.
 - z / w structure (projection — warned), including the depth lift and
   inflate.
 - Animation/motion attributes, per-xform opacity.
-- A final xform's color blending (export — our lens doesn't recolor, so the
-  export pins its `color_speed` to 0 rather than reproducing an imported
-  one; see the export notes above).
 - The ~90 flam3/Apophysis variations we don't implement (import — warned,
   aggregated). The affine skeleton still imports, which often preserves the
   large-scale composition.

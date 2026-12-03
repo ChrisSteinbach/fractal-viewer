@@ -23,6 +23,13 @@ they say more.
   point-for-point correspondent. `SymmetryParams.blend` fades kaleidoscope
   weights continuously; optional multi-system layers are byte-identical
   to classic when absent.
+  FINAL-LENS COLOR: `resolveFinalColor` is the one definition of the lens's
+  `colorIndex`/`colorSpeed`, a plot-time recolor of the PLOTTED coordinate
+  only (never fed back; the depth lift keys on the orbit's). Its absent
+  speed is 0, no recolor, unlike a base map's 0.5. Every reader that walks
+  the coordinate (flame, voxel, both twins, both packers), the `.flame`
+  export, `persist.ts`'s omit-the-default and `morph.ts`'s absent side
+  resolve through it. Record: `docs/flame-interop.md` "The lens matches".
   `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
   map, entry j scales the pick of base j next, `systemHasChaos`/
   `chaosRowIsNonTrivial`/`resolveChaosEntry` the ONE definitions; picks
