@@ -1144,6 +1144,15 @@ comparison's `equalNIterations` and the run's `seed`, so a reader can tell
 which floor a number belongs to. To re-measure, run the bench with
 `--equal-n-calls=1 --seed=S` over several seeds and apply the same rule.
 
+**Measured on CI** (run 47161577553, its PR's own SwiftShader sweep, all 55
+shards green): 723 to 501 runner-minutes, median job 13.3 to 7.0 minutes,
+wall 28.4 to 23.2 minutes, against the sweep before it (47087952206). The
+longest jobs are now the full-budget scenarios (`schedule-sponge` 18.8
+minutes, then a run of 15-16 minute ones), so they set the floor. The
+heaviest-first table was refreshed from this run. Going lower means either
+two calls for some of the 19 (measure first) or a looser threshold, which
+gives up sensitivity and is a separate decision.
+
 ## Earlier partition evidence
 
 Before impact selection, the workflow moved out of `ci.yml` because it took
