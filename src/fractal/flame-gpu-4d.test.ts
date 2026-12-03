@@ -384,6 +384,22 @@ describe("packGpuSystem4 slot layout (byte-layout pinning)", () => {
     expect(f32[base + TRANS + 3]).toBe(Math.fround(t[3]));
   });
 
+  it("packs the final lens's color pair into its own slot's color words", () => {
+    const finalTransform4: Transform4 = {
+      position: [0, 0, 0, 0],
+      scale: [1, 1, 1, 1],
+      colorIndex: 0.375,
+      colorSpeed: 0.625,
+    };
+    const packed = packGpuSystem4(
+      baseSpec4({ transforms4: makeTransforms4(2), finalTransform4 }),
+    );
+    const f32 = new Float32Array(packed.slots);
+    const base = packed.transformCount * F32_PER_SLOT4;
+    expect(f32[base + COLOR_INDEX]).toBe(0.375);
+    expect(f32[base + COLOR_SPEED]).toBe(0.625);
+  });
+
   it("leaves the final slot zeroed and hasFinal false when no final transform is given", () => {
     const packed = packGpuSystem4(
       baseSpec4({ transforms4: makeTransforms4(2) }),

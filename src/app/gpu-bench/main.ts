@@ -1065,6 +1065,27 @@ function variationZooLens(): Transform {
   };
 }
 
+/** A final lens that only RECOLORS: identity geometry, no variations, so the
+ * scenario's framing and density are its lens-free ones, while every plotted
+ * point's palette coordinate blends partway (default speed 0.4) toward a
+ * slot (default 0.85) far from the orbit's own walk. Pins the kernels' plot-time final-color
+ * blend — read off the lens slot's colorIndex/colorSpeed words — against
+ * the CPU oracles' `pc` blend; no other scenario's lens authors the pair, so
+ * a kernel that ignored it would otherwise pass the whole suite. Measured
+ * on the RX 7900 XTX (`--display=:0`, quiet): with the blend, `xform-color`
+ * maeRGB 0.07 and `hyperfern-structural` 0.32; with the kernels' blend
+ * disabled, 6.25 and 2.70 — both well past the 1.0 cap. */
+function recolorLens(colorIndex = 0.85, colorSpeed = 0.4): Transform {
+  return {
+    id: 98,
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    colorIndex,
+    colorSpeed,
+  };
+}
+
 /** The zoo lifted to 4D — the same three maps with w-mixing blocks
  * (a w rotation, a w offset + rotation, an independent w scale), so the 4D
  * kernel's variations4 lanes run over genuinely 4D orbits. */
@@ -2144,7 +2165,9 @@ const SCENARIOS: ScenarioDef[] = [
     name: "xform-color",
     equalNCalls: 1,
     transforms: xformColorFern(),
-    finalTransform: null,
+    // The recolor-only lens: also pins the final transform's plot-time
+    // color blend (see recolorLens).
+    finalTransform: recolorLens(),
     symmetry: { order: 1, plane: "xz" },
     // A gradient palette is load-bearing here: the color walk only runs on
     // the structural (colorLUT / colorMode 1) path, so under "legacy" both
@@ -2618,7 +2641,13 @@ const SCENARIOS: ScenarioDef[] = [
     kind: "4d",
     name: "hyperfern-structural",
     system: hyperfern,
-    finalTransform: null,
+    // The recolor-only lens: the 4D kernel's plot-time final color blend
+    // (see recolorLens), here also feeding the balloon echo's base color.
+    // Ember's dark end and a stronger speed: at the 3D defaults the recolor
+    // sat too close to ember's own hues for a kernel that ignored it to fail
+    // decisively (maeRGB 1.003 against the 1.0 cap, measured on the RX 7900
+    // XTX).
+    finalTransform: recolorLens(0.05, 0.7),
     symmetry: { order: 1, plane: "xz" },
     rotation: BENCH_TUMBLE,
     paletteId: "ember", // non-legacy => structural LUT coloring.

@@ -4287,3 +4287,97 @@ describe("resolveHighlightPower", () => {
     expect(resolveHighlightPower(undefined)).toBeUndefined();
   });
 });
+
+describe("accumulateFlame final-lens recolor (finalTransform colorIndex/colorSpeed)", () => {
+  // A mild lens that bends every plotted point but keeps the attractor
+  // in frame, so the deposited colors are all lens-plotted points.
+  function lens(color: Partial<Transform>): Transform {
+    return {
+      id: 0,
+      position: [0.1, -0.05, 0],
+      rotation: [0, 0.2, 0],
+      scale: [0.9, 0.9, 0.9],
+      ...color,
+    };
+  }
+
+  // Screen x mixes in z, so a depth-lifted point lands in another column.
+  // prettier-ignore
+  const Z_INTO_X: Mat4 = [
+    0.7, 0, 0.7, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ];
+
+  function render(final: Transform, depthZ = 0): FlameHistogram {
+    const transforms = sierpinskiTetrahedron();
+    const colorLUT = buildPaletteLUT("spectrum");
+    if (!colorLUT) throw new Error("spectrum should have a LUT");
+    return accumulateFlame(
+      prepareChaosGame(
+        transforms,
+        final,
+        undefined,
+        null,
+        depthZ !== 0 ? { z: depthZ } : null,
+      ),
+      Z_INTO_X,
+      32,
+      32,
+      4000,
+      mulberry32(31),
+      transformColors(transforms.length),
+      undefined,
+      colorLUT,
+    );
+  }
+
+  it("a lens authoring no speed renders byte-identically to one authoring none of the pair", () => {
+    const plain = render(lens({}));
+    const indexOnly = render(lens({ colorIndex: 0.9 }));
+    const speedZero = render(lens({ colorIndex: 0.9, colorSpeed: 0 }));
+
+    expect(Array.from(indexOnly.sumRGB)).toEqual(Array.from(plain.sumRGB));
+    expect(Array.from(speedZero.sumRGB)).toEqual(Array.from(plain.sumRGB));
+  });
+
+  it("speed 1 paints every plotted point at the lens's Index", () => {
+    const colorLUT = buildPaletteLUT("spectrum");
+    if (!colorLUT) throw new Error("spectrum should have a LUT");
+    const hist = render(lens({ colorIndex: 0.25, colorSpeed: 1 }));
+
+    const li = Math.min(255, (0.25 * 256) | 0) * 3;
+    const totalHits = hist.hits.reduce((a, b) => a + b, 0);
+    expect(totalHits).toBeGreaterThan(0);
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    for (let i = 0; i < hist.hits.length; i++) {
+      sumR += hist.sumRGB[i * 3];
+      sumG += hist.sumRGB[i * 3 + 1];
+      sumB += hist.sumRGB[i * 3 + 2];
+    }
+    expect(sumR).toBeCloseTo(colorLUT[li] * totalHits, 6);
+    expect(sumG).toBeCloseTo(colorLUT[li + 1] * totalHits, 6);
+    expect(sumB).toBeCloseTo(colorLUT[li + 2] * totalHits, 6);
+  });
+
+  it("the recolor never feeds back: hits and the orbit's color coordinate match the uncolored lens", () => {
+    const plain = render(lens({}));
+    const recolored = render(lens({ colorIndex: 0.25, colorSpeed: 0.6 }));
+
+    expect(Array.from(recolored.hits)).toEqual(Array.from(plain.hits));
+    expect(recolored.orbitColor).toBe(plain.orbitColor);
+    expect(Array.from(recolored.sumRGB)).not.toEqual(Array.from(plain.sumRGB));
+  });
+
+  it("the depth lift keys on the orbit's color, so a recoloring lens moves no point", () => {
+    const unlifted = render(lens({}));
+    const plain = render(lens({}), 0.8);
+    const recolored = render(lens({ colorIndex: 0.25, colorSpeed: 1 }), 0.8);
+
+    expect(Array.from(plain.hits)).not.toEqual(Array.from(unlifted.hits));
+    expect(Array.from(recolored.hits)).toEqual(Array.from(plain.hits));
+  });
+});

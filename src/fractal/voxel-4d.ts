@@ -498,6 +498,12 @@ export function accumulateVoxels4(
   // 4D system authored for the flame colors identically here.
   const structural = color.kind === "structural";
   const colorSlots = prepared.colorIndex;
+  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
+  // never the orbit's `c`. Speed 0 — every lens that authors none — skips
+  // it, so the absent path is the pre-feature loop exactly.
+  const finalColorSlot = prepared.finalColorIndex;
+  const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
   let c = grid.orbitColor;
   // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even off the
@@ -832,6 +838,9 @@ export function accumulateVoxels4(
         pw = sw;
       }
     }
+    // The palette coordinate this point PLOTS with: the orbit's own `c`
+    // unless the lens below recolors it.
+    let pc = c;
     if (finalAffine !== null) {
       const fm = finalAffine.m;
       const ft = finalAffine.t;
@@ -871,6 +880,9 @@ export function accumulateVoxels4(
         py = fy;
         pz = fz;
         pw = fw;
+        if (finalColorSpeed !== 0) {
+          pc = c * (1 - finalColorSpeed) + finalColorSlot * finalColorSpeed;
+        }
       }
     }
 
@@ -886,7 +898,7 @@ export function accumulateVoxels4(
       tiledSourceB = 0;
       switch (color.kind) {
         case "structural": {
-          const li = Math.min(255, (c * 256) | 0) * 3;
+          const li = Math.min(255, (pc * 256) | 0) * 3;
           tiledSourceR = color.lut[li];
           tiledSourceG = color.lut[li + 1];
           tiledSourceB = color.lut[li + 2];
@@ -1020,7 +1032,7 @@ export function accumulateVoxels4(
     switch (color.kind) {
       case "structural": {
         // c is in [0, 1]; the min guards the c === 1 edge (256 -> 255).
-        const li = Math.min(255, (c * 256) | 0) * 3;
+        const li = Math.min(255, (pc * 256) | 0) * 3;
         r = color.lut[li];
         g = color.lut[li + 1];
         b = color.lut[li + 2];

@@ -111,6 +111,30 @@ const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xz" };
 export const DEFAULT_COLOR_SPEED = 0.5;
 
 /**
+ * The final transform's resolved color pair: where the plot-time lens pulls
+ * the PLOTTED point's color coordinate, and how far — flam3's `<finalxform>`
+ * `color`/`color_speed`. The lens recolors only what it plots: the blended
+ * coordinate `c·(1 − speed) + index·speed` selects the palette entry and is
+ * never written back into the orbit, exactly as the lens's position is not.
+ *
+ * ABSENT SPEED IS 0 HERE, NOT {@link DEFAULT_COLOR_SPEED}. A lens without a
+ * `colorSpeed` never recolored before the field was read, so absent must stay
+ * that behavior byte for byte (`c·1 + index·0` is `c` exactly for every
+ * finite `c`, and the hot loops skip the blend at speed 0 anyway). An absent
+ * `colorIndex` reads 0, the slot the `.flame` export has always written for
+ * a lens that authors none. This is the ONE definition: both CPU preparers,
+ * both GPU packers and the `.flame` export resolve through it.
+ */
+export function resolveFinalColor(
+  final: { colorIndex?: number; colorSpeed?: number } | null,
+): { index: number; speed: number } {
+  return {
+    index: final?.colorIndex ?? 0,
+    speed: final?.colorSpeed ?? 0,
+  };
+}
+
+/**
  * The palette slot a transform falls back on when it authors no
  * `Transform.colorIndex`: map `index` of `count` spread evenly over
  * the `[0, 1]` gradient, `0.5` for a lone map (there is no "spread" to speak
@@ -805,6 +829,17 @@ export interface PreparedChaosGame {
    */
   finalPost: Affine | null;
   /**
+   * The final lens's resolved color pair ({@link resolveFinalColor}): the
+   * plotted point's palette coordinate is `c·(1 − finalColorSpeed) +
+   * finalColorIndex·finalColorSpeed`, applied only when the lens's point is
+   * adopted and never fed back. Speed 0 (every lens that authors none, and
+   * every absent lens) is no recolor. The depth lift keeps keying on the
+   * ORBIT coordinate, so recoloring never moves a point.
+   */
+  finalColorIndex: number;
+  /** Companion to {@link finalColorIndex}. */
+  finalColorSpeed: number;
+  /**
    * The draw range for the unweighted uniform pick in `pickIndex`: every
    * rotated-copy SLOT, not just the base maps — `baseTransformCount *
    * effectiveSymmetryOrder(...)`. Equal to `baseTransformCount` at symmetry
@@ -993,6 +1028,7 @@ export function prepareChaosGame(
       )
     : null;
   const finalPost = finalTransform ? (finalTransform.post ?? null) : null;
+  const finalColor = resolveFinalColor(finalTransform);
 
   // Expand into one prepared SLOT per (copy, base map) pair, slot k*n+i —
   // copy 0 first (unrotated), then copy 1, etc. — so `idx % baseTransformCount`
@@ -1079,6 +1115,8 @@ export function prepareChaosGame(
     finalAffine,
     finalWarp,
     finalPost,
+    finalColorIndex: finalColor.index,
+    finalColorSpeed: finalColor.speed,
     transformCount,
     baseTransformCount,
     weighted,
