@@ -915,7 +915,8 @@ finish within 1200000ms; active=adaptive-display; completed=1`: the scenario
   sits under the 40-minute job guard, so the script trips first and names the
   active phase. The local unsharded runner keeps its 20-minute per-scenario
   stall deadline; surface caps and the backend smoke are unchanged.
-- **Not changed, deliberately.** The equal-N budget stays 50.3M for every
+- **Not changed, deliberately (superseded 2026-12-03, "Per-scenario
+  equal-N budgets" below).** The equal-N budget stays 50.3M for every
   scenario: the agreement thresholds were measured against that budget's
   noise floors, so shrinking it for one scenario would mean re-measuring its
   floor. Shard 28 (`emitter-menagerie-4d`, about 17 minutes) is the next
@@ -1046,6 +1047,102 @@ predictor. The ordering stays because it costs nothing and still guards the
 clear failure (a heavy shard starting a wave late, as shard 41 did), but it
 is not a measured win. Runner variance also means a re-measured noise floor
 needs more than one run.
+
+## Per-scenario equal-N budgets (2026-12-03)
+
+The sweep is bound by its runner pool (above), so its wall time follows total
+runner-minutes. Most of each shard's minutes is the GPU equal-N pass on
+SwiftShader, so shrinking that pass where the noise floor allows is the lever.
+A scenario's `equalNCalls` (1..3 calls of 16,777,216 iterations; absent is
+the calibrated 3, 50,331,648) sets its budget; `resolveEqualNCalls` in
+`src/app/gpu-bench/equal-n.ts` validates it. Calls keep N an exact multiple of
+the backend's chain count, so the "equal" in equal-N still holds exactly.
+
+**Rule.** A scenario runs 1 call only if, at 1 call, the WORST of its three
+agreement metrics as a fraction of its own threshold (MAE / `maeThreshold`,
+max |bias| / 0.3, density TV / `densityTvThreshold`) stays at or below
+**0.5 across every measured seed**: twice its observed worst, more headroom
+than the worst full-budget scenario had in CI (`tiling-symmetry-3d`, 0.64).
+Thresholds are unchanged; only budgets move. A scenario that fails the rule
+keeps 3 calls. Two calls was not measured: it saves a third of the leg where
+one call saves two thirds, and every scenario that fails at one call is
+already within 2x of its bar.
+
+**Method.** Six realizations per scenario at 1 call: the CI seed (0xc0ffee)
+and seeds 1-5, through the measurement-only page overrides `?equalNCalls=`
+and `?seed=` (runner flags `--equal-n-calls`, `--seed`; CI passes
+neither). Measured on an AMD RX 7900 XTX through `--display=:0` (renderer
+line checked; every run's quiet baseline `quiet=YES`), about 8.5 minutes per
+55-scenario pass. The floor is the CPU oracle against the GPU at equal N, a
+property of the scenario rather than the device, and SwiftShader CI is where
+it is then confirmed. The metrics scaled about as 1/sqrt(N) predicts:
+`tiling-symmetry-3d` 0.64 at 50.3M in CI to 1.18 at 16.8M (x1.84),
+`inflate-4d` 0.63 to 1.21 (x1.92); sqrt(3) is 1.73.
+Each row's metric columns are the worst over the six seeds, separately.
+
+| Scenario                    | Worst ratio | MAE  | bias | density TV | CI bench min at 50.3M | Budget  |
+| --------------------------- | ----------- | ---- | ---- | ---------- | --------------------- | ------- |
+| `tiling-empty-3d`           | 0.00        | 0.00 | 0.00 | 0.00       | 12.7                  | 1 call  |
+| `tiling-finite-4d`          | 0.00        | 0.00 | 0.00 | 0.00       | 11.8                  | 1 call  |
+| `doublerot-radius`          | 0.01        | 0.01 | 0.00 | 0.00       | 6.8                   | 1 call  |
+| `doublerot-wramp-slice`     | 0.01        | 0.01 | 0.00 | 0.00       | 13.1                  | 1 call  |
+| `schedule-4d`               | 0.01        | 0.01 | 0.00 | 0.00       | 15.9                  | 1 call  |
+| `tiling-finite-3d`          | 0.01        | 0.01 | 0.00 | 0.00       | 13.5                  | 1 call  |
+| `tiling-multisystem-3d`     | 0.01        | 0.01 | 0.01 | 0.00       | 26                    | 1 call  |
+| `tiling-balloon-4d`         | 0.02        | 0.02 | 0.01 | 0.00       | 14.3                  | 1 call  |
+| `fern`                      | 0.07        | 0.07 | 0.01 | 0.00       | 6.7                   | 1 call  |
+| `fold-zoo-parameterized-4d` | 0.07        | 0.07 | 0.01 | 0.00       | 15.6                  | 1 call  |
+| `xform-color`               | 0.07        | 0.07 | 0.03 | 0.00       | 6.3                   | 1 call  |
+| `exact-flam3-batch`         | 0.08        | 0.00 | 0.00 | 0.08       | 11.7                  | 1 call  |
+| `exact-flam3-batch-4d`      | 0.11        | 0.00 | 0.00 | 0.11       | 8.4                   | 1 call  |
+| `chi-isolated`              | 0.16        | 0.16 | 0.09 | 0.00       | 10.1                  | 1 call  |
+| `tiling-lattice-max-3d`     | 0.16        | 0.16 | 0.02 | 0.00       | 11.6                  | 1 call  |
+| `sierpinski`                | 0.17        | 0.17 | 0.13 | 0.00       | 15.2                  | 1 call  |
+| `variation-zoo-4d`          | 0.18        | 0.18 | 0.03 | 0.00       | 15.1                  | 1 call  |
+| `flam3-batch-2-4d`          | 0.22        | 0.01 | 0.00 | 0.22       | 15.9                  | 1 call  |
+| `depth-lift-4d-mixed`       | 0.23        | 0.03 | 0.01 | 0.23       | 13.2                  | 1 call  |
+| `flam3-batch-5-4d`          | 0.23        | 0.01 | 0.00 | 0.23       | 8.4                   | 1 call  |
+| `flam3-batch-5`             | 0.24        | 0.03 | 0.01 | 0.24       | 14.7                  | 1 call  |
+| `flam3-batch-6-4d`          | 0.24        | 0.04 | 0.01 | 0.24       | 16.6                  | 1 call  |
+| `fold-zoo-4d`               | 0.24        | 0.24 | 0.01 | 0.00       | 16                    | 1 call  |
+| `chi-kaleido-4d`            | 0.25        | 0.25 | 0.06 | 0.00       | 12.7                  | 1 call  |
+| `flam3-batch-2`             | 0.25        | 0.02 | 0.01 | 0.25       | 12.4                  | 1 call  |
+| `flam3-batch-3-4d`          | 0.25        | 0.02 | 0.01 | 0.25       | 16                    | 1 call  |
+| `flam3-batch-6`             | 0.28        | 0.07 | 0.01 | 0.28       | 8.1                   | 1 call  |
+| `kaleido-4d`                | 0.30        | 0.30 | 0.12 | 0.00       | 13.2                  | 1 call  |
+| `emitter-gearworks`         | 0.31        | 0.31 | 0.07 | 0.00       | 10.8                  | 1 call  |
+| `emitter-menagerie`         | 0.34        | 0.03 | 0.04 | 0.34       | 17.6                  | 1 call  |
+| `emitter-menagerie-4d`      | 0.34        | 0.03 | 0.04 | 0.34       | 9.4                   | 1 call  |
+| `flam3-batch-3`             | 0.34        | 0.07 | 0.01 | 0.34       | 11.6                  | 1 call  |
+| `fold-zoo-parameterized`    | 0.37        | 0.37 | 0.21 | 0.00       | 12.3                  | 1 call  |
+| `variation-zoo`             | 0.37        | 0.37 | 0.22 | 0.00       | 17.1                  | 1 call  |
+| `flam3-batch-4-4d`          | 0.44        | 0.08 | 0.01 | 0.44       | 16                    | 1 call  |
+| `swirl`                     | 0.49        | 0.49 | 0.03 | 0.00       | 14.3                  | 1 call  |
+| `flam3-batch-1-4d`          | 0.55        | 0.15 | 0.01 | 0.55       | 13.7                  | 3 calls |
+| `hyperfern-structural`      | 0.56        | 0.56 | 0.06 | 0.00       | 13.6                  | 3 calls |
+| `flam3-batch-4`             | 0.57        | 0.14 | 0.02 | 0.57       | 15.2                  | 3 calls |
+| `chi-leak`                  | 0.61        | 0.61 | 0.19 | 0.00       | 7.4                   | 3 calls |
+| `depth-lift`                | 0.61        | 0.08 | 0.06 | 0.61       | 12.5                  | 3 calls |
+| `fold-zoo`                  | 0.62        | 0.62 | 0.30 | 0.00       | 12.1                  | 3 calls |
+| `variation-pool-4d`         | 0.65        | 0.10 | 0.01 | 0.65       | 14                    | 3 calls |
+| `inflate`                   | 0.66        | 0.09 | 0.01 | 0.66       | 11.2                  | 3 calls |
+| `schedule-sponge`           | 0.67        | 0.67 | 0.05 | 0.00       | 12.2                  | 3 calls |
+| `tiling-lattice-4d`         | 0.69        | 0.69 | 0.19 | 0.00       | 11.5                  | 3 calls |
+| `flam3-batch-1`             | 0.79        | 0.32 | 0.02 | 0.79       | 8.7                   | 3 calls |
+| `kaleido`                   | 0.81        | 0.81 | 0.05 | 0.00       | 10.5                  | 3 calls |
+| `tiling-symmetry-4d`        | 0.81        | 0.81 | 0.28 | 0.76       | 13.6                  | 3 calls |
+| `variation-pool`            | 0.91        | 0.30 | 0.02 | 0.91       | 12                    | 3 calls |
+| `tiling-balloon-3d`         | 0.97        | 0.79 | 0.61 | 0.97       | 11.8                  | 3 calls |
+| `tiling-lattice-3d`         | 0.98        | 0.98 | 0.06 | 0.00       | 14.1                  | 3 calls |
+| `depth-lift-4d`             | 0.99        | 0.32 | 0.03 | 0.99       | 13.3                  | 3 calls |
+| `tiling-symmetry-3d`        | 1.18        | 1.18 | 0.32 | 0.00       | 10.7                  | 3 calls |
+| `inflate-4d`                | 1.21        | 1.03 | 0.06 | 1.21       | 13.6                  | 3 calls |
+
+36 scenarios run 1 call, including every heavy-tier scenario except
+`flam3-batch-4`; 19 keep the full budget. `results.json` now records each
+comparison's `equalNIterations` and the run's `seed`, so a reader can tell
+which floor a number belongs to. To re-measure, run the bench with
+`--equal-n-calls=1 --seed=S` over several seeds and apply the same rule.
 
 ## Earlier partition evidence
 
