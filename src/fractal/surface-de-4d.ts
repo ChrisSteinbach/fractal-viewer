@@ -68,6 +68,7 @@ import {
   dedupeScheduleTransforms,
   emitterOnlySurfaceBandRefusal,
   emitterOnlySurfaceScheduleRefusal,
+  pureFoldVariation,
   surfaceChaosAllows,
   surfaceFoldRadii,
 } from "./surface-de";
@@ -592,26 +593,6 @@ function hasActiveVariations(t: Transform): boolean {
  * reason as {@link hasActiveVariations}. */
 function isActive(t: Transform): boolean {
   return (t.weight ?? 1) > 0;
-}
-
-/** The fold family the 4D descent can sweep (`surface-de.ts`'s own set,
- * which cannot export a private const). `variations4.ts` folds
- * `w` exactly like every spatial axis, so the family is the same three. */
-const FOLD_VARIATION_TYPES = new Set(["boxfold", "spherefold", "mandelbox"]);
-
-/** The single fold-family entry of a PURE-FOLD map — copied from
- * `surface-de.ts` (private there) for {@link hasActiveVariations}' reason.
- * Blended lists are excluded: a weighted SUM has no branch decomposition
- * (see the 3D module doc's fold-branch sweep argument, which transfers
- * dimension-free — each fold branch is affine-or-conformal in any
- * dimension). */
-function pureFoldVariation(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
-  if (active.length !== 1) return null;
-  const v = active[0];
-  return FOLD_VARIATION_TYPES.has(v.type) ? v : null;
 }
 
 /** The named clause for a variation list the 4D fold-branch sweep cannot

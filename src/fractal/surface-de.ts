@@ -62,6 +62,7 @@ import {
   activeExactFlam3VariationTypes,
   CLASSIC_FOLD_RADII,
   foldVariationFn,
+  isFoldVariationType,
   resolveFoldRadii,
   sphereFoldLipschitz,
 } from "./variations";
@@ -981,13 +982,6 @@ export const SURFACE_FOLD_MANDELBOX = 3;
 export type SurfaceFoldKind = 0 | 1 | 2 | 3;
 /** A swirl is a one-shot lens, never an admitted recursive map. */
 export type SurfaceLensKind = SurfaceFoldKind | typeof SURFACE_LENS_SWIRL;
-
-/** The variation types the fold-branch sweep can decompose. */
-const FOLD_VARIATION_TYPES: ReadonlySet<string> = new Set([
-  "boxfold",
-  "spherefold",
-  "mandelbox",
-]);
 
 /** `prepareChaosGame`'s no-symmetry default, duplicated here because it is
  * private there; order 1 is the identity expansion for any axis. */
@@ -2039,16 +2033,18 @@ function hasActiveVariations(t: Transform): boolean {
 
 /** The single fold-family entry of a PURE-FOLD map — a variation list whose
  * ACTIVE entries (`composeVariations`' filter again) are exactly one
- * fold-family variation — or `null` for everything else. Blended lists are
- * deliberately excluded: a weighted SUM of maps is not a composition and
- * has no branch decomposition (fold-branch sweep, module doc). */
-function pureFoldVariation(t: Transform): Variation | null {
+ * fold-family variation (`variations.ts`'s `isFoldVariationType`) — or
+ * `null` for everything else. Blended lists are deliberately excluded: a
+ * weighted SUM of maps is not a composition and has no branch
+ * decomposition (fold-branch sweep, module doc). Exported for the 4D twin,
+ * whose descent sweeps the same family dimension-free. */
+export function pureFoldVariation(t: Transform): Variation | null {
   const active = (t.variations ?? []).filter(
     (v) => Number.isFinite(v.weight) && v.weight !== 0,
   );
   if (active.length !== 1) return null;
   const v = active[0];
-  return FOLD_VARIATION_TYPES.has(v.type) ? v : null;
+  return isFoldVariationType(v.type) ? v : null;
 }
 
 /** The named clause for a variation list the fold-branch sweep cannot
