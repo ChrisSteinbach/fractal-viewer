@@ -2087,6 +2087,13 @@ function decodeTransform(raw: unknown, id: number): Transform | null {
     const cs = Number(tf.colorSpeed);
     if (Number.isFinite(cs)) decoded.colorSpeed = clamp(cs, 0, 1);
   }
+  // opacity: optional, [0, 1], the same quiet per-field fallback — it only
+  // weighs the density renders' deposits, never worth losing a link over.
+  // An explicit 1 is the absent answer and stays absent.
+  if (tf.opacity !== undefined && tf.opacity !== null) {
+    const op = Number(tf.opacity);
+    if (Number.isFinite(op) && op < 1) decoded.opacity = clamp(op, 0, 1);
+  }
   // shear: optional. Present ⇒ must be a valid Vec3; absent stays undefined.
   if (tf.shear !== undefined) {
     if (!isVec3(tf.shear)) return null;
@@ -3114,6 +3121,8 @@ interface EncodedTransform {
   weight?: number;
   colorIndex?: number;
   colorSpeed?: number;
+  /** `Transform.opacity`, written only below its absent-default of 1. */
+  opacity?: number;
   shear?: number[];
   variations?: EncodedVariation[];
   /** The per-transform POST-AFFINE (`Transform.post`), as one flat
@@ -3566,6 +3575,11 @@ function encodeTransform(
   // would decode as 0 and silently drop its recolor.
   if (t.colorSpeed !== undefined && t.colorSpeed !== colorSpeedDefault) {
     e.colorSpeed = round4(t.colorSpeed);
+  }
+  // opacity: omitted at its absent-default of 1 (resolvePlotWeight), so an
+  // unauthored document encodes byte-identically to one predating the field.
+  if (t.opacity !== undefined && t.opacity !== 1) {
+    e.opacity = round4(t.opacity);
   }
   if (t.shear && t.shear.some((v) => v !== 0))
     e.shear = t.shear.map(geometryNumber);

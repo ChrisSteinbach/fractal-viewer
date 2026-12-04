@@ -1619,6 +1619,13 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
     result.emitter = base.emitter;
   }
 
+  // Plot opacity rides verbatim, consuming no draws: a hidden helper map
+  // must stay hidden in every cell (a nudge would reveal it), and an absent
+  // one is never materialized.
+  if (base.opacity !== undefined) {
+    result.opacity = base.opacity;
+  }
+
   return result;
 }
 
