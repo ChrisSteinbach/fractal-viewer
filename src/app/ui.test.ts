@@ -5263,6 +5263,41 @@ describe("Ui variation editor", () => {
     expect(shown).toEqual(["boxfold", "spherefold"]);
   });
 
+  it("re-marks the open picker from the scene as it stands after a removal", () => {
+    const handlers = noopHandlers();
+    // The host answers from the document it holds: a map that already
+    // carries a variation keeps nothing; a bare map keeps the box fold.
+    let held: Transform = {
+      ...plain,
+      variations: [{ type: "mandelbox", weight: 1 }],
+    };
+    vi.mocked(handlers.onTransformGeometry).mockImplementation((_, g) => {
+      held = { ...held, ...g };
+    });
+    vi.mocked(handlers.onProbeVariationSurface).mockImplementation(() => ({
+      eligibleNow: true,
+      reason: null,
+      keeps: new Map(
+        (held.variations ?? []).length === 0
+          ? [["boxfold", { kind: "asAdded" }] as const]
+          : [],
+      ),
+    }));
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(held, 0, 1);
+    pickerToggle().click();
+    const mark = () =>
+      tile("boxfold").querySelector(".variation-surface-mark")!;
+    expect(mark().classList.contains("hidden")).toBe(true);
+
+    document
+      .querySelector<HTMLButtonElement>("#transformEditor .variation-remove")!
+      .click();
+
+    expect(mark().classList.contains("hidden")).toBe(false);
+  });
+
   it("adds a weight-limited candidate at the weight that keeps Surface", () => {
     const handlers = noopHandlers();
     vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
