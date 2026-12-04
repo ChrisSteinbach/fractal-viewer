@@ -5229,7 +5229,10 @@ describe("Ui variation editor", () => {
     vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
       eligibleNow: true,
       reason: null,
-      keeps: new Set(["boxfold"] as const),
+      keeps: new Map([
+        ["boxfold", { kind: "asAdded" }],
+        ["spherefold", { kind: "atWeight", weight: 0.45 }],
+      ] as const),
     });
     const ui = new Ui(document);
     ui.bind(handlers);
@@ -5243,7 +5246,8 @@ describe("Ui variation editor", () => {
     );
     const mark = (type: string) =>
       tile(type).querySelector(".variation-surface-mark")!;
-    expect(mark("boxfold").classList.contains("hidden")).toBe(false);
+    expect(mark("boxfold").textContent).toBe("◆");
+    expect(mark("spherefold").textContent).toBe("◇ 0.45");
     expect(mark("swirl").classList.contains("hidden")).toBe(true);
 
     const onlySurface = document.querySelector<HTMLInputElement>(
@@ -5256,7 +5260,25 @@ describe("Ui variation editor", () => {
         "#transformEditor .variation-tile:not(.hidden)",
       ),
     ).map((b) => b.dataset.variation);
-    expect(shown).toEqual(["boxfold"]);
+    expect(shown).toEqual(["boxfold", "spherefold"]);
+  });
+
+  it("adds a weight-limited candidate at the weight that keeps Surface", () => {
+    const handlers = noopHandlers();
+    vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
+      eligibleNow: true,
+      reason: null,
+      keeps: new Map([["spherefold", { kind: "atWeight", weight: 0.45 }]]),
+    });
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(plain, 0, 1);
+    pickerToggle().click();
+    tile("spherefold").click();
+
+    expect(lastGeometry(handlers).variations).toEqual([
+      { type: "spherefold", weight: 0.45 },
+    ]);
   });
 
   it("says so once, with no filter, when every addition turns Surface off", () => {
@@ -5264,7 +5286,7 @@ describe("Ui variation editor", () => {
     vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
       eligibleNow: true,
       reason: null,
-      keeps: new Set(),
+      keeps: new Map(),
     });
     const ui = new Ui(document);
     ui.bind(handlers);

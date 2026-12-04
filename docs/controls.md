@@ -1195,7 +1195,15 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     iterated map only while the map still contracts, a fold or a swirl on
     the final transform, and never a blend. So the picker asks the Surface
     button's own check about each candidate added to **this** map, and a
-    ◆ marks the ones that pass; **Keeps Surface** filters to them. When
+    ◆ marks the ones that pass as added. A ◇ marks the ones that pass
+    after one change the tile names: **◇ 0.45** is a fold that keeps
+    Surface only at that weight or lower (its bound is weight × 4 × the
+    map's scale, so a sphere fold on a half-scale map needs < 0.5), and the
+    picker adds it at that weight; **◇ fit** is a swirl on the final
+    transform, which keeps Surface once **Fit for Surface** on its Radius
+    row brings the pre-swirl radius to 0.5. **Keeps Surface** filters to
+    both. Everything else in the flam3 set is refused by Surface outright,
+    since it has no inverse the tracer can descend. When
     nothing would pass (the map already holds a variation, say) the picker
     says once that any addition turns Surface off; when Surface is already
     off for the scene it says that instead, with the reason on hover. A 4D

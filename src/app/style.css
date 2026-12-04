@@ -1385,6 +1385,13 @@ summary.editor-group-title {
   font-size: 12px;
 }
 
+/* The adjusted mark (◇ plus a weight, or "fit") reads as a caveat, not a
+   pass: the dimmer accent, with room for its number. */
+.variation-surface-mark-adjust {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
 .variation-picker-detail {
   min-height: 1.5em;
   margin: 6px 0 0;
