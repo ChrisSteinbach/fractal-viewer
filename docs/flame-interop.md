@@ -27,7 +27,7 @@ Five facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for fifty-nine of them.** Fifty-nine of
+2. **The variations match by name — for seventy-three of them.** Seventy-three of
    our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
    polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
    julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
@@ -37,7 +37,8 @@ Five facts line the two vocabularies up better than they first appear:
    cross, plus batch 5's cosine, popcorn, parabola, waves2, disc2, secant2
    and arch, plus batch 4's flower, blob, pre_blur, ngon, fan2 and pie,
    plus batch 6's rays, tangent, blade, conic, split, twintrian, bent2 and
-   wedge_sph — are flam3's
+   wedge_sph, plus batch 7's complex functions exp, log, sin, cos, tan,
+   sec, csc, cot, sinh, cosh, tanh, sech, csch and coth — are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
@@ -94,7 +95,11 @@ Five facts line the two vocabularies up better than they first appear:
    `U·w·r`) — each bound to its own weight; all three and `conic` draw
    once. `blade` and `twintrian` read `x` in BOTH outputs, and
    `twintrian`'s `log10(sin²)` keeps flam3's `badvalue` replacement (−30)
-   where the sine is zero — flam3's quirks, kept. `composeVariations` is
+   where the sine is zero — flam3's quirks, kept. Batch 7's complex
+   functions map `x + iy` through the named function, spelled with flam3's
+   double-angle denominators; `coth` writes `+sin 2y` where the function
+   has `−sin 2y`, so flam3's (and ours) is `coth(x − iy)` — the one name of
+   the fourteen that is not its own function, kept. `composeVariations` is
    flam3's own semantics: an unnormalized weighted sum that replaces the
    affine point. Imported maps pin `scale.z = 0` and every z field to 0, so
    the orbit lives in the `z = 0` plane and our 3D engine reproduces flam3's
@@ -102,8 +107,13 @@ Five facts line the two vocabularies up better than they first appear:
    standing totality rule returns a finite extension instead of flam3's
    NaN/Infinity (`bipolar` at `(±1,0)`, `diamond`/`rings`/`hyperbolic`/
    `rings2`/`power`/`super_shape`/`flower`/`blob`/`conic` at the origin, `perspective` on its pole line `y·vsin = dist` —
-   the whole plane at flam3's default `dist = 0` — and the older `curl`
-   pole), each planar zero. (The other five — `boxfold`, `spherefold`,
+   the whole plane at flam3's default `dist = 0` — batch 7's `log` at the
+   origin and its eight quotients wherever their double-angle denominator
+   is exactly 0 (`tan`/`sec` at `(π/2 + kπ, 0)`, `csc`/`cot` at `(kπ, 0)`,
+   `tanh`/`sech` at `(0, π/2 + kπ)`, `csch`/`coth` at `(0, kπ)`) — and the
+   older `curl` pole), each planar zero. Overflow far from a pole (`exp`,
+   `sinh`, `cosh` past `|t| ≈ 355`, a quotient's `cosh 2t` past `|t| ≈
+177`) is not a pole: it escapes and reseeds, as `exponential`'s does. (The other five — `boxfold`, `spherefold`,
    `mandelbox`, `qsquare`, and `bulb` — are ours, not flam3's; see "A
    deliberate deviation" below.)
 
@@ -190,7 +200,7 @@ Five facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Fifty-nine of our sixty-four `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Seventy-three of our seventy-eight `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -285,7 +295,7 @@ more valuable property to protect.
 | `supersample`/`oversample`, `estimator_*`                   | the matching `FlameParams` fields, clamped                                                                                                |
 | `size`/`center`/`scale`/`zoom`/`rotate`                     | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
-"Known variation attrs" matches any of our sixty-four `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our seventy-eight `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that

@@ -20,7 +20,7 @@ import {
 import { decodeScene, toSnapshot } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { initialState } from "./state";
-import type { Transform } from "../fractal/types";
+import type { Transform, Variation } from "../fractal/types";
 
 /** Load one decoded flame's first scene as a SceneSnapshot, asserting the
  * chain the module promises: flame XML → encoded string → decodeScene. */
@@ -529,6 +529,66 @@ describe("decodeFlameFile", () => {
       { type: "pie", weight: 0.05, pieSlices: 5, pieThickness: 0.3 },
       { type: "linear", weight: 0.4 },
     ]);
+  });
+
+  it("imports flam3 batch 7's complex functions by name with no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" exp="0.01" log="0.02" sin="0.03" cos="0.04" tan="0.05" sec="0.06" csc="0.07" cot="0.08" sinh="0.09" cosh="0.1" tanh="0.11" sech="0.12" csch="0.13" coth="0.14" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "exp", weight: 0.01 },
+      { type: "log", weight: 0.02 },
+      { type: "sin", weight: 0.03 },
+      { type: "cos", weight: 0.04 },
+      { type: "tan", weight: 0.05 },
+      { type: "sec", weight: 0.06 },
+      { type: "csc", weight: 0.07 },
+      { type: "cot", weight: 0.08 },
+      { type: "sinh", weight: 0.09 },
+      { type: "cosh", weight: 0.1 },
+      { type: "tanh", weight: 0.11 },
+      { type: "sech", weight: 0.12 },
+      { type: "csch", weight: 0.13 },
+      { type: "coth", weight: 0.14 },
+    ]);
+  });
+
+  it("exports batch 7's complex functions by their flam3 names and re-imports them", () => {
+    const variations: Variation[] = [
+      { type: "exp", weight: 0.01 },
+      { type: "log", weight: 0.02 },
+      { type: "sin", weight: 0.03 },
+      { type: "cos", weight: 0.04 },
+      { type: "tan", weight: 0.05 },
+      { type: "sec", weight: 0.06 },
+      { type: "csc", weight: 0.07 },
+      { type: "cot", weight: 0.08 },
+      { type: "sinh", weight: 0.09 },
+      { type: "cosh", weight: 0.1 },
+      { type: "tanh", weight: 0.11 },
+      { type: "sech", weight: 0.12 },
+      { type: "csch", weight: 0.13 },
+      { type: "coth", weight: 0.14 },
+    ];
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations,
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch7");
+    expect(exported.xml).toContain('coth="0.14"');
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual(variations);
   });
 
   it("imports flam3 batch 6 by name with its parameters and no unsupported warning", () => {

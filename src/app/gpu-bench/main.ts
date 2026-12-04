@@ -1570,6 +1570,62 @@ function flam3Batch6(): Transform[] {
   ];
 }
 
+/** flam3 batch 7, the complex-function family: all fourteen beside linear
+ * contractions (batch 6's shape), spread over three maps so each case is
+ * live. Draw-free and parameterless, so the only things pinned are the
+ * cases' own arithmetic and their pole guards: the pole-at-the-origin
+ * quotients (csc, cot, csch, coth) and log carry the smallest weights, the
+ * growing ones (exp, cosh, sinh) small ones, so the cloud stays inside the
+ * escape wall and a near-pole point escapes on both backends alike. */
+function flam3Batch7(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "exp", weight: 0.06 },
+        { type: "log", weight: 0.03 },
+        { type: "sin", weight: 0.12 },
+        { type: "cos", weight: 0.08 },
+        { type: "tan", weight: 0.06 },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "sec", weight: 0.06 },
+        { type: "csc", weight: 0.02 },
+        { type: "cot", weight: 0.02 },
+        { type: "sinh", weight: 0.1 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.45 },
+        { type: "cosh", weight: 0.06 },
+        { type: "tanh", weight: 0.1 },
+        { type: "sech", weight: 0.06 },
+        { type: "csch", weight: 0.02 },
+        { type: "coth", weight: 0.02 },
+      ],
+    },
+  ];
+}
+
 /** {@link flam3Batch6} one dimension up, with batch 1's w blocks. */
 /** The 3D depth-lift leg's planar flam3-import-shaped system: z pinned flat
  * (`scale.z = 0`, as every imported genome) and authored flam3 colors with
@@ -1674,6 +1730,16 @@ function inflateFlatLens(): Transform {
 
 function flam3Batch64(): Transform[] {
   const [t0, t1, t2] = flam3Batch6();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
+/** {@link flam3Batch7} one dimension up, with batch 6's w blocks. */
+function flam3Batch74(): Transform[] {
+  const [t0, t1, t2] = flam3Batch7();
   return [
     { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
     { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
@@ -2372,6 +2438,20 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-7",
+    equalNCalls: 1,
+    transforms: flam3Batch7(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 64..77: the complex-function family's arithmetic
+    // (coth's flam3 sign quirk included) and its pole guards.
+  },
+  {
+    kind: "3d",
     name: "depth-lift",
     transforms: depthLiftPlanar(),
     finalTransform: null,
@@ -2995,6 +3075,23 @@ const SCENARIOS: ScenarioDef[] = [
     sliceRelativeColor: true,
     densityTvThreshold: 0.02,
     // The 3D leg's eight cases over w-mixing orbits, off Slot4's pool.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-7-4d",
+    equalNCalls: 1,
+    system: flam3Batch74,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's fourteen cases over w-mixing orbits.
   },
   {
     kind: "4d",

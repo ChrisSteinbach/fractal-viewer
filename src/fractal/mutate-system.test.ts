@@ -1533,17 +1533,16 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v10 output behind the algorithm version", () => {
-    // v10's flam3 batch-6 vocabulary/parameter assignment is a deliberate
-    // versioned output change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022
-    // -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd ->
-    // v10). This
-    // fixture carries none of the new fields, so the movement is the
-    // version-fed derived stream seed and the widened wildcard pool, not a
-    // changed pre-existing jitter rule.
+  it("pins the complete v11 output behind the algorithm version", () => {
+    // v11's flam3 batch-7 vocabulary is a deliberate versioned output
+    // change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022 -> v6 b2f81abe ->
+    // v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd -> v10 1607b43a -> v11).
+    // Batch 7 adds no field, so the movement is the version-fed derived
+    // stream seed and the widened wildcard pool, not a changed pre-existing
+    // jitter rule.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("1607b43a");
+    ).toBe("4d753e23");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

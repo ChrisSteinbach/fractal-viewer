@@ -19,8 +19,9 @@ import { clamp } from "./vec";
  * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
  * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
  * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
- * `pie` and batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
- * `bent2`/`wedge_sph`) act in the
+ * `pie`, batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
+ * `bent2`/`wedge_sph` and batch 7's complex-function family `exp` …
+ * `coth`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -961,7 +962,7 @@ export function preBlurWeight(
 }
 
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
- * bipolar/diamond/ex/pdj/rings batch and batches 1 to 6. Surface-family refusals
+ * bipolar/diamond/ex/pdj/rings batch and batches 1 to 7. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of
  * them is named. */
 export type ExactFlam3VariationType =
@@ -1009,7 +1010,21 @@ export type ExactFlam3VariationType =
   | "split"
   | "twintrian"
   | "bent2"
-  | "wedge_sph";
+  | "wedge_sph"
+  | "exp"
+  | "log"
+  | "sin"
+  | "cos"
+  | "tan"
+  | "sec"
+  | "csc"
+  | "cot"
+  | "sinh"
+  | "cosh"
+  | "tanh"
+  | "sech"
+  | "csch"
+  | "coth";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -1059,8 +1074,40 @@ export function isExactFlam3VariationType(
     type === "split" ||
     type === "twintrian" ||
     type === "bent2" ||
-    type === "wedge_sph"
+    type === "wedge_sph" ||
+    isComplexFunctionVariationType(type)
   );
+}
+
+/** flam3 batch 7, the complex-function family (var82..var95), in flam3's
+ * own order. Parameterless and draw-free; listed once here so the analyzer
+ * refusals and tests name the same fourteen. */
+export const COMPLEX_FUNCTION_VARIATION_TYPES = [
+  "exp",
+  "log",
+  "sin",
+  "cos",
+  "tan",
+  "sec",
+  "csc",
+  "cot",
+  "sinh",
+  "cosh",
+  "tanh",
+  "sech",
+  "csch",
+  "coth",
+] as const satisfies readonly VariationType[];
+
+export type ComplexFunctionVariationType =
+  (typeof COMPLEX_FUNCTION_VARIATION_TYPES)[number];
+
+export function isComplexFunctionVariationType(
+  type: VariationType,
+): type is ComplexFunctionVariationType {
+  return (
+    COMPLEX_FUNCTION_VARIATION_TYPES as readonly VariationType[]
+  ).includes(type);
 }
 
 /** Active exact-flam3 batch entries in document order, deduplicated. */
@@ -2026,6 +2073,102 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   twintrian: twintrianVariationFn(1),
   bent2: bent2VariationFn(CLASSIC_BENT2_PARAMS),
   wedge_sph: wedgeSphVariationFn(CLASSIC_WEDGE_SPH_PARAMS),
+
+  // flam3 batch 7, the complex-function family (var82..var95): z = x + iy
+  // through a complex elementary function, spelled exactly as flam3 does
+  // (its double-angle denominators included). A quotient whose denominator
+  // is exactly 0 — the isolated poles, and log's at the origin — takes the
+  // finite extension, planar zero, where flam3 writes Inf/NaN. Overflow of
+  // exp/sinh/cosh far from the origin is not a pole: it escapes and
+  // reseeds, as exponential's does.
+  exp: (x, y, z) => {
+    const e = Math.exp(x);
+    return [e * Math.cos(y), e * Math.sin(y), z];
+  },
+  log: (x, y, z) => {
+    const r2 = x * x + y * y;
+    if (r2 === 0) return [0, 0, z];
+    return [0.5 * Math.log(r2), Math.atan2(y, x), z];
+  },
+  sin: (x, y, z) => [Math.sin(x) * Math.cosh(y), Math.cos(x) * Math.sinh(y), z],
+  cos: (x, y, z) => [
+    Math.cos(x) * Math.cosh(y),
+    -(Math.sin(x) * Math.sinh(y)),
+    z,
+  ],
+  tan: (x, y, z) => {
+    const d = Math.cos(2 * x) + Math.cosh(2 * y);
+    if (d === 0) return [0, 0, z];
+    const t = 1 / d;
+    return [t * Math.sin(2 * x), t * Math.sinh(2 * y), z];
+  },
+  sec: (x, y, z) => {
+    const d = Math.cos(2 * x) + Math.cosh(2 * y);
+    if (d === 0) return [0, 0, z];
+    const t = 2 / d;
+    return [t * Math.cos(x) * Math.cosh(y), t * Math.sin(x) * Math.sinh(y), z];
+  },
+  csc: (x, y, z) => {
+    const d = Math.cosh(2 * y) - Math.cos(2 * x);
+    if (d === 0) return [0, 0, z];
+    const t = 2 / d;
+    return [
+      t * Math.sin(x) * Math.cosh(y),
+      -(t * Math.cos(x) * Math.sinh(y)),
+      z,
+    ];
+  },
+  cot: (x, y, z) => {
+    const d = Math.cosh(2 * y) - Math.cos(2 * x);
+    if (d === 0) return [0, 0, z];
+    const t = 1 / d;
+    return [t * Math.sin(2 * x), t * -1 * Math.sinh(2 * y), z];
+  },
+  sinh: (x, y, z) => [
+    Math.sinh(x) * Math.cos(y),
+    Math.cosh(x) * Math.sin(y),
+    z,
+  ],
+  cosh: (x, y, z) => [
+    Math.cosh(x) * Math.cos(y),
+    Math.sinh(x) * Math.sin(y),
+    z,
+  ],
+  tanh: (x, y, z) => {
+    const d = Math.cos(2 * y) + Math.cosh(2 * x);
+    if (d === 0) return [0, 0, z];
+    const t = 1 / d;
+    return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z];
+  },
+  sech: (x, y, z) => {
+    const d = Math.cos(2 * y) + Math.cosh(2 * x);
+    if (d === 0) return [0, 0, z];
+    const t = 2 / d;
+    return [
+      t * Math.cos(y) * Math.cosh(x),
+      -(t * Math.sin(y) * Math.sinh(x)),
+      z,
+    ];
+  },
+  csch: (x, y, z) => {
+    const d = Math.cosh(2 * x) - Math.cos(2 * y);
+    if (d === 0) return [0, 0, z];
+    const t = 2 / d;
+    return [
+      t * Math.sinh(x) * Math.cos(y),
+      -(t * Math.cosh(x) * Math.sin(y)),
+      z,
+    ];
+  },
+  // flam3's quirk, kept: +sin 2y where coth has −sin 2y, so this is
+  // coth(x − iy), the conjugate's — the one name of the fourteen that is not
+  // its own function.
+  coth: (x, y, z) => {
+    const d = Math.cosh(2 * x) - Math.cos(2 * y);
+    if (d === 0) return [0, 0, z];
+    const t = 1 / d;
+    return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z];
+  },
 };
 
 /**

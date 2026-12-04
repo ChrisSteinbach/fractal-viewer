@@ -192,6 +192,20 @@ they say more.
   2026-12-01): density TV 0.0031/0.0026 against 0.02; the batch-4/5 and
   variation-pool rows unchanged and passing. A kernel with split reading
   its own axis and blade's lane weight dropped measured 0.54 and failed.
+  FLAM3 BATCH 7 (cases 64..77): the complex-function family exp … coth,
+  parameterless and draw-free — no pool tuple, no lane-weight read. Each
+  quotient guards `d == 0.0` and log guards `r² == 0.0` to the CPU's planar
+  zero: WGSL's `1/0` and `log(0)` are indeterminate, so the guard is
+  required, not just matched. In f32 the guarded neighbourhood is wider
+  (`cos 2t` rounds to 1 within ~2e-4 of a pole where f64 needs ~1e-8),
+  and the CPU maps that neighbourhood to magnitudes past ~5000 (the pole's
+  `1/|z−z₀|`) — past the escape wall at any weight above 0.01 — so the
+  difference is a reseed against a plotted origin on a set of negligible
+  measure. Bench rows `flam3-batch-7`/`-4d` (RX 7900 XTX, `--display=:0`,
+  quiet-certified, 2026-12-05): density TV 0.0018/0.0021 against 0.02; the
+  batch-6 and variation-pool (-4d) rows unchanged and passing. A kernel
+  with coth's flam3 sign "fixed" and tan's denominator offset by 0.5
+  measured 0.93/0.89 and failed.
   DEPTH LIFT (`depth-lift.ts`): Params byte 156 (the old trailing pad) is
   `depthZ`; zero packs byte-identically. The kernel walks the color
   coordinate when `colorMode == 1 || depthZ != 0` (so the legacy palette

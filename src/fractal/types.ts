@@ -177,6 +177,25 @@ export const VARIATION_TYPES = [
   "twintrian",
   "bent2",
   "wedge_sph",
+  // flam3 batch 7 — the complex-function family, flam3 var82..var95: z =
+  // x + iy through a complex elementary function, ids 64..77 in flam3's
+  // own order. Parameterless, draw-free and planar; z/w carried. The
+  // trigonometric/hyperbolic quotients have isolated poles (and `log` one
+  // at the origin), each the finite-extension rule's planar zero.
+  "exp",
+  "log",
+  "sin",
+  "cos",
+  "tan",
+  "sec",
+  "csc",
+  "cot",
+  "sinh",
+  "cosh",
+  "tanh",
+  "sech",
+  "csch",
+  "coth",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -286,6 +305,9 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * `resolveConicParams`, `resolveSplitParams`, `resolveBent2Params` and
  * `resolveWedgeSphParams` are the one definitions. `rays`, `tangent`,
  * `blade` and `twintrian` have no field.
+ *
+ * FLAM3 BATCH 7 (the complex-function family `exp` … `coth`) adds no
+ * field: flam3 declares no parameter for any of the fourteen.
  */
 export interface Variation {
   type: VariationType;

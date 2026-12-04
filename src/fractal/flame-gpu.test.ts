@@ -3056,6 +3056,20 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       twintrian: 61,
       bent2: 62,
       wedge_sph: 63,
+      exp: 64,
+      log: 65,
+      sin: 66,
+      cos: 67,
+      tan: 68,
+      sec: 69,
+      csc: 70,
+      cot: 71,
+      sinh: 72,
+      cosh: 73,
+      tanh: 74,
+      sech: 75,
+      csch: 76,
+      coth: 77,
     });
   });
 

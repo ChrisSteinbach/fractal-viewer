@@ -84,7 +84,7 @@ import type {
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the sixty-four nonlinear variation functions, the fourth
+ * The 4D lift of the seventy-eight nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -97,7 +97,8 @@ import { clamp } from "./vec";
  *     `cosine`, `popcorn`, `parabola`, `waves2`, `disc2`, `secant2`,
  *     `arch`, and batch 4's `flower`, `blob`, `pre_blur`, `ngon`, `fan2`,
  *     `pie`, and batch 6's `rays`, `tangent`, `blade`, `conic`, `split`,
- *     `twintrian`, `bent2`, `wedge_sph`) act in
+ *     `twintrian`, `bent2`, `wedge_sph`, and batch 7's complex-function
+ *     family `exp` … `coth`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -1015,6 +1016,111 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   twintrian: twintrianVariationFn4(1),
   bent2: bent2VariationFn4(CLASSIC_BENT2_PARAMS),
   wedge_sph: wedgeSphVariationFn4(CLASSIC_WEDGE_SPH_PARAMS),
+
+  // flam3 batch 7, the complex-function family: the 3D twin's arithmetic
+  // in the xy-plane, z and w carried; the same planar zero at every pole.
+  exp: (x, y, z, w) => {
+    const e = Math.exp(x);
+    return [e * Math.cos(y), e * Math.sin(y), z, w];
+  },
+  log: (x, y, z, w) => {
+    const r2 = x * x + y * y;
+    if (r2 === 0) return [0, 0, z, w];
+    return [0.5 * Math.log(r2), Math.atan2(y, x), z, w];
+  },
+  sin: (x, y, z, w) => [
+    Math.sin(x) * Math.cosh(y),
+    Math.cos(x) * Math.sinh(y),
+    z,
+    w,
+  ],
+  cos: (x, y, z, w) => [
+    Math.cos(x) * Math.cosh(y),
+    -(Math.sin(x) * Math.sinh(y)),
+    z,
+    w,
+  ],
+  tan: (x, y, z, w) => {
+    const d = Math.cos(2 * x) + Math.cosh(2 * y);
+    if (d === 0) return [0, 0, z, w];
+    const t = 1 / d;
+    return [t * Math.sin(2 * x), t * Math.sinh(2 * y), z, w];
+  },
+  sec: (x, y, z, w) => {
+    const d = Math.cos(2 * x) + Math.cosh(2 * y);
+    if (d === 0) return [0, 0, z, w];
+    const t = 2 / d;
+    return [
+      t * Math.cos(x) * Math.cosh(y),
+      t * Math.sin(x) * Math.sinh(y),
+      z,
+      w,
+    ];
+  },
+  csc: (x, y, z, w) => {
+    const d = Math.cosh(2 * y) - Math.cos(2 * x);
+    if (d === 0) return [0, 0, z, w];
+    const t = 2 / d;
+    return [
+      t * Math.sin(x) * Math.cosh(y),
+      -(t * Math.cos(x) * Math.sinh(y)),
+      z,
+      w,
+    ];
+  },
+  cot: (x, y, z, w) => {
+    const d = Math.cosh(2 * y) - Math.cos(2 * x);
+    if (d === 0) return [0, 0, z, w];
+    const t = 1 / d;
+    return [t * Math.sin(2 * x), t * -1 * Math.sinh(2 * y), z, w];
+  },
+  sinh: (x, y, z, w) => [
+    Math.sinh(x) * Math.cos(y),
+    Math.cosh(x) * Math.sin(y),
+    z,
+    w,
+  ],
+  cosh: (x, y, z, w) => [
+    Math.cosh(x) * Math.cos(y),
+    Math.sinh(x) * Math.sin(y),
+    z,
+    w,
+  ],
+  tanh: (x, y, z, w) => {
+    const d = Math.cos(2 * y) + Math.cosh(2 * x);
+    if (d === 0) return [0, 0, z, w];
+    const t = 1 / d;
+    return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z, w];
+  },
+  sech: (x, y, z, w) => {
+    const d = Math.cos(2 * y) + Math.cosh(2 * x);
+    if (d === 0) return [0, 0, z, w];
+    const t = 2 / d;
+    return [
+      t * Math.cos(y) * Math.cosh(x),
+      -(t * Math.sin(y) * Math.sinh(x)),
+      z,
+      w,
+    ];
+  },
+  csch: (x, y, z, w) => {
+    const d = Math.cosh(2 * x) - Math.cos(2 * y);
+    if (d === 0) return [0, 0, z, w];
+    const t = 2 / d;
+    return [
+      t * Math.sinh(x) * Math.cos(y),
+      -(t * Math.cosh(x) * Math.sin(y)),
+      z,
+      w,
+    ];
+  },
+  // flam3's quirk, kept (the 3D twin's note): coth(x − iy).
+  coth: (x, y, z, w) => {
+    const d = Math.cosh(2 * x) - Math.cos(2 * y);
+    if (d === 0) return [0, 0, z, w];
+    const t = 1 / d;
+    return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z, w];
+  },
 };
 
 /**
