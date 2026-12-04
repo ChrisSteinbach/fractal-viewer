@@ -172,10 +172,15 @@ Five facts line the two vocabularies up better than they first appear:
    corpus genomes (1.8%) use an xform opacity below 1: 569 at 0, 436
    fractional (a genome can do both).
 
-   Only the density renders read it: Flame and Solid, in 3D and 4D, under
-   every color mode. The point cloud has no deposit to weigh and Surface
-   descends maps rather than plotting them, so both ignore it (a hidden
-   helper map shows in Points).
+   The density renders read it as a deposit weight: Flame and Solid, in 3D
+   and 4D, under every color mode. The point cloud has no deposit to weigh,
+   so it draws that FRACTION of the map's points instead: point `i` shows
+   iff a fixed hash of `i` falls below the weight (`visiblePointIndices`,
+   applied by the cloud worker in 3D, 4D and tiled). A hidden helper map's
+   points vanish from Points as from Flame, and a half-visible map keeps a
+   tenth of its dots. The hash draws no rng, so the orbit and the morph's
+   pinned-seed correspondence are untouched. Surface descends maps rather
+   than plotting them and ignores it.
 
    A `<finalxform>`'s `opacity` is something else in flam3: the probability
    of applying the lens at all (`flam3_iterate`), with the plotted sample

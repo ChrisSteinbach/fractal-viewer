@@ -50,8 +50,9 @@ export interface TransformEditDelta {
   readonly finalColor: boolean;
   /**
    * Some surviving map's EFFECTIVE plot weight changed (`resolvePlotWeight`:
-   * absent and 1 are the same weight). Only the density renders read it —
-   * Flame and Solid, under every color mode — never Points or Surface.
+   * absent and 1 are the same weight). Flame and Solid read it under every
+   * color mode; Points culls its cloud by it, so it regenerates (a recolor
+   * cannot add or remove dots); Surface never reads it.
    */
   readonly opacity: boolean;
   readonly finish: boolean;
@@ -434,7 +435,9 @@ export function planTransformEdit(
     };
   }
   let points: PointsTransformEditEffect = "none";
-  if (delta.geometry) {
+  if (delta.geometry || delta.opacity) {
+    // Opacity culls the cloud in the worker (cloud-worker-core.ts's
+    // cullHiddenPoints), so it needs a fresh one exactly like geometry.
     if (context.autoUpdate) points = "regenerate";
   } else if (delta.colorIndex) {
     if (context.displayedNonFlat && context.fourDColor === "transform") {

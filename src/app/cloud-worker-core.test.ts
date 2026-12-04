@@ -1179,3 +1179,90 @@ describe("generateCloud sphere-inversion block", () => {
     expect(result.count).toBe(500);
   });
 });
+
+describe("generateCloud plot opacity (Transform.opacity in Points)", () => {
+  const hideMap = (transforms: Transform[], map: number, opacity: number) =>
+    transforms.map((t, i) => (i === map ? { ...t, opacity } : t));
+
+  it.each([false, true])(
+    "an opacity of 1 everywhere returns the opacity-free cloud exactly (fourD %s)",
+    (fourD) => {
+      const transforms = fourD ? pentatope() : sierpinskiTetrahedron();
+      const plain = generateCloud(cloudRequest({ fourD, transforms }));
+      const ones = generateCloud(
+        cloudRequest({
+          fourD,
+          transforms: transforms.map((t) => ({ ...t, opacity: 1 })),
+        }),
+      );
+      expect(ones).toEqual(plain);
+    },
+  );
+
+  it.each([false, true])(
+    "drops every point a hidden map produced and keeps the rest in orbit order (fourD %s)",
+    (fourD) => {
+      const transforms = fourD ? pentatope() : sierpinskiTetrahedron();
+      const plain = generateCloud(cloudRequest({ fourD, transforms }));
+      const hidden = generateCloud(
+        cloudRequest({ fourD, transforms: hideMap(transforms, 0, 0) }),
+      );
+      const keptPlain: number[] = [];
+      for (let i = 0; i < plain.count; i++) {
+        if (plain.transformIndices[i] !== 0) keptPlain.push(i);
+      }
+      expect(hidden.count).toBe(keptPlain.length);
+      expect(Array.from(hidden.transformIndices)).not.toContain(0);
+      // Same orbit: the survivors are the opacity-free cloud's own points.
+      const k = keptPlain[3];
+      expect(Array.from(hidden.positions.subarray(9, 12))).toEqual(
+        Array.from(plain.positions.subarray(k * 3, k * 3 + 3)),
+      );
+      if (fourD) {
+        expect(as4D(hidden).w).toHaveLength(hidden.count);
+        expect(as4D(hidden).w[3]).toBe(as4D(plain).w[k]);
+      } else {
+        expect(as3D(hidden).colors).toHaveLength(hidden.count * 3);
+      }
+    },
+  );
+
+  it("thins a half-visible map to about a tenth of its points (flam3's curve)", () => {
+    const transforms = sierpinskiTetrahedron();
+    const request = (t: Transform[]) =>
+      cloudRequest({ transforms: t, numPoints: 40000 });
+    const plain = generateCloud(request(transforms));
+    const half = generateCloud(request(hideMap(transforms, 1, 0.5)));
+    const countMap = (r: CloudResult, map: number) =>
+      Array.from(r.transformIndices).filter((m) => m === map).length;
+    const ratio = countMap(half, 1) / countMap(plain, 1);
+    expect(ratio).toBeGreaterThan(0.08);
+    expect(ratio).toBeLessThan(0.12);
+    expect(countMap(half, 2)).toBe(countMap(plain, 2));
+  });
+
+  it.each([false, true])(
+    "reports a tiled cloud's fill before the cull, so a hidden map is not an underfill (fourD %s)",
+    (fourD) => {
+      const fixture = pointTilingFixture(fourD);
+      const requested = fourD ? 240 : 96;
+      const result = generateCloud(
+        cloudRequest({
+          ...fixture,
+          // Every map hidden: a fixture's few accepted tiling sources can
+          // all descend from one map, so hiding just one is not robust.
+          transforms: fixture.transforms.map((t) => ({ ...t, opacity: 0 })),
+          fourD,
+          numPoints: requested,
+        }),
+      );
+      expect(result.count).toBe(0);
+      expect(result.pointTiling).toEqual(
+        expect.objectContaining({ availability: "active", fill: "complete" }),
+      );
+      expect(result.canonicalColorSource!.positions).toHaveLength(
+        result.count * 3,
+      );
+    },
+  );
+});

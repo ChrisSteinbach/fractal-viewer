@@ -697,9 +697,11 @@ export interface Transform {
    * the attractor is the same set at every opacity. Omitted ⇒ `1`, byte for
    * byte the deposit every flame made before this field existed. Read by
    * the two density renders — the flame (`flame.ts`/`flame-4d.ts` and their
-   * WGSL twins) and the solid voxel grid (`voxel.ts`/`voxel-4d.ts`); the
-   * point cloud and the surface tracer have no deposit to weigh and ignore
-   * it. Keyed on the BASE map, so every kaleidoscope copy plots as its map.
+   * WGSL twins) and the solid voxel grid (`voxel.ts`/`voxel-4d.ts`) — and by
+   * the point cloud, which has no deposit to weigh and instead draws that
+   * fraction of the map's points (`chaos-game.ts`'s `visiblePointIndices`,
+   * applied by the cloud worker). The surface tracer ignores it. Keyed on
+   * the BASE map, so every kaleidoscope copy plots as its map.
    */
   opacity?: number;
   /**

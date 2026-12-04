@@ -646,6 +646,21 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
   );
 
   it.each([
+    [true, "regenerate"],
+    [false, "none"],
+  ] as const)(
+    "regenerates the Points cloud for an opacity edit when auto-update is %s",
+    (autoUpdate, points) => {
+      expect(
+        planTransformEdit(
+          emptyDelta({ opacity: true }),
+          context({ renderMode: "points", autoUpdate }),
+        ),
+      ).toMatchObject({ points, active: "none" });
+    },
+  );
+
+  it.each([
     [snapshot(), "legacy", "transform", "wBlueOrange", "restart-solid"],
     [snapshot(), "legacy", "height", "transform", "none"],
     [nonFlatDocument(), "legacy", "height", "transform", "restart-solid"],

@@ -101,6 +101,24 @@ describe("renderSystemThumb", () => {
     expect(countNonBackground(buffer, size)).toBeGreaterThan(100);
   });
 
+  it("draws nothing for a system whose every map is hidden, and is unchanged by an opacity of 1", () => {
+    const size = 48;
+    const system = (opacity: number | undefined): MorphSystem => ({
+      transforms: sierpinskiTetrahedron().map((t) =>
+        opacity === undefined ? t : { ...t, opacity },
+      ),
+      finalTransform: null,
+      symmetry: { order: 1, plane: "xz" },
+    });
+
+    const plain = renderSystemThumb(system(undefined), size, mulberry32(3));
+    const ones = renderSystemThumb(system(1), size, mulberry32(3));
+    const hidden = renderSystemThumb(system(0), size, mulberry32(3));
+
+    expect(Array.from(ones)).toEqual(Array.from(plain));
+    expect(countNonBackground(hidden, size)).toBe(0);
+  });
+
   it("renders visibly different images for different systems", () => {
     const size = 48;
     const a: MorphSystem = {
