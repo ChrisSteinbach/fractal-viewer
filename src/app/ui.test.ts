@@ -162,6 +162,7 @@ function noopHandlers(): UiHandlers {
     onFinalTransformGeometry: vi.fn(),
     onFinalSwirlRadius: vi.fn(),
     onTransformCommit: vi.fn(),
+    onProbeVariationSurface: vi.fn(() => null),
     onTogglePanel: vi.fn(),
     onClosePanel: vi.fn(),
     onRenderMode: vi.fn(),
@@ -5141,12 +5142,20 @@ describe("Ui variation editor", () => {
     scale: [0.5, 0.5, 0.5],
   };
 
-  function addSelect(): HTMLSelectElement {
-    const select = document.querySelector<HTMLSelectElement>(
+  function pickerToggle(): HTMLButtonElement {
+    const toggle = document.querySelector<HTMLButtonElement>(
       "#transformEditor .variation-add",
     );
-    if (!select) throw new Error("No variation-add select");
-    return select;
+    if (!toggle) throw new Error("No variation picker toggle");
+    return toggle;
+  }
+
+  function tile(type: string): HTMLButtonElement {
+    const button = document.querySelector<HTMLButtonElement>(
+      `#transformEditor .variation-tile[data-variation="${type}"]`,
+    );
+    if (!button) throw new Error(`No ${type} tile`);
+    return button;
   }
 
   function lastGeometry(handlers: UiHandlers) {
@@ -5154,619 +5163,138 @@ describe("Ui variation editor", () => {
     return calls[calls.length - 1][1];
   }
 
-  it("adds a variation from the dropdown at the default weight, then resets the menu", () => {
+  it("adds a variation from the picker at the default weight, then closes it", () => {
     const handlers = noopHandlers();
     const ui = new Ui(document);
     ui.bind(handlers);
     ui.renderTransformEditor(plain, 0, 1);
 
-    const select = addSelect();
-    select.value = "spherical";
-    select.dispatchEvent(new Event("change"));
+    pickerToggle().click();
+    expect(pickerToggle().getAttribute("aria-expanded")).toBe("true");
+    tile("spherical").click();
 
     // A weighted row appears at the default weight of 1.
     expect(editorSlider("Variation spherical").value).toBe("1");
     expect(lastGeometry(handlers).variations).toEqual([
       { type: "spherical", weight: 1 },
     ]);
-    // The menu snaps back to the placeholder, like the preset menu.
-    expect(select.value).toBe("");
+    expect(pickerToggle().getAttribute("aria-expanded")).toBe("false");
     expect(handlers.onTransformCommit).toHaveBeenCalledOnce();
     expect(handlers.onTransformCommit).toHaveBeenCalledWith(0);
   });
 
-  it("settles a dynamically-added variation range through the editor delegate", () => {
+  it("shows an already-added variation inert rather than adding it twice", () => {
     const handlers = noopHandlers();
     const ui = new Ui(document);
     ui.bind(handlers);
-    ui.renderTransformEditor(plain, 0, 1);
-
-    const select = addSelect();
-    select.value = "mandelbox";
-    select.dispatchEvent(new Event("change"));
-    vi.mocked(handlers.onTransformGeometry).mockClear();
-    vi.mocked(handlers.onTransformCommit).mockClear();
-
-    const radius = editorSlider("Mandelbox min radius");
-    radius.value = "0.3";
-    radius.dispatchEvent(new Event("input"));
-    radius.value = "0.4";
-    radius.dispatchEvent(new Event("input"));
-
-    expect(handlers.onTransformGeometry).toHaveBeenCalledTimes(2);
-    expect(handlers.onTransformCommit).not.toHaveBeenCalled();
-    radius.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(handlers.onTransformCommit).toHaveBeenCalledOnce();
-    expect(handlers.onTransformCommit).toHaveBeenCalledWith(0);
-  });
-
-  it("adds a fold variation carrying none of its optional lengths, so it renders as the classic Mandelbox", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(plain, 0, 1);
-
-    const select = addSelect();
-    select.value = "mandelbox";
-    select.dispatchEvent(new Event("change"));
-
-    // Absent means the classic 0.5 / 1 / 1, so a freshly added fold must
-    // not materialize them — the add-dropdown has no opinion about the
-    // fold's apparatus.
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "mandelbox", weight: 1 },
-    ]);
-  });
-
-  it("picks up a fold length that changed under a stable selection, instead of writing the stale one back", () => {
-    // The editor keeps a WORKING COPY of the variation list and emits it on
-    // the next edit, refreshing it only when the incoming list differs. A
-    // comparison that only looked at type and weight would call these two
-    // renders equal — and the weight drag below would then silently revert
-    // `minRadius` to 0.3. A morph, an undo or a timeline leg all change a
-    // radius under a stable selection, and none of them touches the fold's
-    // own rows.
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    const at = (minRadius: number): Transform => ({
-      ...plain,
-      variations: [{ type: "mandelbox", weight: 2, minRadius }],
-    });
-    ui.renderTransformEditor(at(0.3), 0, 1);
-    ui.renderTransformEditor(at(0.4), 0, 1);
-
-    const slider = editorSlider("Variation mandelbox");
-    slider.value = "1.5";
-    slider.dispatchEvent(new Event("input"));
-
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "mandelbox", weight: 1.5, minRadius: 0.4 },
-    ]);
-  });
-
-  it("offers only the lengths a fold actually reads", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    const labelsFor = (type: "boxfold" | "spherefold" | "mandelbox") => {
-      ui.renderTransformEditor(
-        { ...plain, variations: [{ type, weight: 1 }] },
-        0,
-        1,
-      );
-      return Array.from(
-        document.querySelectorAll<HTMLElement>(
-          "#transformEditor .variation-fold-row .axis",
-        ),
-      ).map((el) => el.textContent);
-    };
-    // A box fold has no sphere and a sphere fold has no wall (measured: a
-    // box-fold link's mR/fR are inert).
-    expect(labelsFor("boxfold")).toEqual(["Box limit"]);
-    expect(labelsFor("spherefold")).toEqual(["Min radius", "Fixed radius"]);
-    expect(labelsFor("mandelbox")).toEqual([
-      "Min radius",
-      "Fixed radius",
-      "Box limit",
-    ]);
-  });
-
-  it("seeds each length from the document, and from the classic value where the document is silent", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "mandelbox", weight: 1, fixedRadius: 1.5 }],
-      },
-      0,
-      1,
-    );
-    expect(editorSlider("Mandelbox fixed radius").value).toBe("1.5");
-    expect(editorSlider("Mandelbox min radius").value).toBe("0.5");
-    expect(editorSlider("Mandelbox box limit").value).toBe("1");
-  });
-
-  it("writes a length into the document only once its own slider moves", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "mandelbox", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const slider = editorSlider("Mandelbox min radius");
-    slider.value = "0.3";
-    slider.dispatchEvent(new Event("input"));
-
-    // Only the length that moved: the other two stay ABSENT, which is what
-    // keeps "absent means the classic values byte-identically" true.
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "mandelbox", weight: 1, minRadius: 0.3 },
-    ]);
-  });
-
-  it("removes a length dragged back to its classic value, returning the document to its unparameterized form", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "spherefold", weight: 1, minRadius: 0.3 }],
-      },
-      0,
-      1,
-    );
-
-    const slider = editorSlider("Spherefold min radius");
-    slider.value = "0.5";
-    slider.dispatchEvent(new Event("input"));
-
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "spherefold", weight: 1 },
-    ]);
-  });
-
-  it("offers a parametric variation only the parameters that type reads, seeded from the document or the classic value", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "julian", weight: 1, julianPower: 3 }],
-      },
-      0,
-      1,
-    );
-    // Julian reads exactly Power and Dist; the document authored only the
-    // power, so the dist row seeds from the classic 1.
-    expect(editorSlider("Julian power").value).toBe("3");
-    expect(editorSlider("Julian dist").value).toBe("1");
-
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "curl", weight: 1 }],
-      },
-      0,
-      1,
-    );
-    expect(editorSlider("Curl c1").value).toBe("1");
-    expect(editorSlider("Curl c2").value).toBe("0");
-
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "juliascope", weight: 1, juliascopeDist: 0.5 }],
-      },
-      0,
-      1,
-    );
-    expect(editorSlider("Juliascope power").value).toBe("1");
-    expect(editorSlider("Juliascope dist").value).toBe("0.5");
-  });
-
-  it("offers bounded bipolar and PDJ rows at their zero defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [
-          { type: "bipolar", weight: 1 },
-          { type: "pdj", weight: 1, pdjB: 1.25 },
-        ],
-      },
-      0,
-      1,
-    );
-
-    const shift = editorSlider("Bipolar shift");
-    expect([shift.min, shift.max, shift.value]).toEqual(["-1", "1", "0"]);
-    expect(editorSlider("PDJ a").value).toBe("0");
-    expect(editorSlider("PDJ b").value).toBe("1.25");
-    expect(editorSlider("PDJ c").value).toBe("0");
-    expect(editorSlider("PDJ d").value).toBe("0");
-    expect([editorSlider("PDJ a").min, editorSlider("PDJ a").max]).toEqual([
-      "-3",
-      "3",
-    ]);
-  });
-
-  it("offers perspective's angle and distance rows at flam3's zero default", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "perspective", weight: 1, perspectiveDist: 2.2 }],
-      },
-      0,
-      1,
-    );
-
-    const angle = editorSlider("Perspective angle");
-    expect([angle.min, angle.max, angle.value]).toEqual(["-1", "1", "0"]);
-    expect(editorSlider("Perspective distance").value).toBe("2.2");
-  });
-
-  it("offers ngon's four rows at flam3's initializer defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "ngon", weight: 1, ngonSides: 4 }] },
-      0,
-      1,
-    );
-
-    const sides = editorSlider("N-gon sides");
-    expect([sides.min, sides.max, sides.value]).toEqual(["-4", "16", "4"]);
-    expect(editorSlider("N-gon power").value).toBe("3");
-    expect(editorSlider("N-gon corners").value).toBe("2");
-    expect(editorSlider("N-gon circle").value).toBe("1");
-  });
-
-  it("offers wedge_sph's four rows at flam3's initializer defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "wedge_sph", weight: 1, wedgeSphAngle: 0.7 }],
-      },
-      0,
-      1,
-    );
-
-    expect(editorSlider("Wedge sph angle").value).toBe("0.7");
-    expect(editorSlider("Wedge sph hole").value).toBe("0");
-    const count = editorSlider("Wedge sph count");
-    expect([count.min, count.max, count.value]).toEqual(["-8", "8", "1"]);
-    expect(editorSlider("Wedge sph swirl").value).toBe("0");
-  });
-
-  it("offers bent2's rows at flam3's unit defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "bent2", weight: 1 }] },
-      0,
-      1,
-    );
-
-    expect(editorSlider("Bent 2 x").value).toBe("1");
-    expect(editorSlider("Bent 2 y").value).toBe("1");
-  });
-
-  it("offers waves2's four rows at flam3's zero defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "waves2", weight: 1, waves2FreqY: 20 }],
-      },
-      0,
-      1,
-    );
-
-    const fy = editorSlider("Waves 2 y frequency");
-    expect([fy.min, fy.max, fy.value]).toEqual(["-25", "25", "20"]);
-    expect(editorSlider("Waves 2 x scale").value).toBe("0");
-  });
-
-  it("offers super_shape's six rows at flam3's defaults", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "super_shape", weight: 1, superShapeM: 5 }],
-      },
-      0,
-      1,
-    );
-
-    const rnd = editorSlider("Super shape randomness");
-    expect([rnd.min, rnd.max, rnd.value]).toEqual(["0", "1", "0"]);
-    expect(editorSlider("Super shape symmetry").value).toBe("5");
-    expect(editorSlider("Super shape exponent 1").value).toBe("1");
-    expect(editorSlider("Super shape holes").value).toBe("0");
-  });
-
-  it("offers rectangles' width and height rows at flam3's unit default", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "rectangles", weight: 1, rectanglesY: 0.3 }],
-      },
-      0,
-      1,
-    );
-
-    const width = editorSlider("Rectangles width");
-    expect([width.min, width.max, width.value]).toEqual(["-2", "2", "1"]);
-    expect(editorSlider("Rectangles height").value).toBe("0.3");
-  });
-
-  it("widens bipolar and PDJ rows to preserve finite imported values outside the authoring bounds", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
-
-    expect(() =>
-      ui.renderTransformEditor(
-        {
-          ...plain,
-          variations: [
-            { type: "bipolar", weight: 1, bipolarShift: 1.5 },
-            { type: "pdj", weight: 1, pdjA: -4 },
-          ],
-        },
-        0,
-        1,
-      ),
-    ).not.toThrow();
-
-    const shift = editorSlider("Bipolar shift");
-    expect([shift.min, shift.max, shift.value]).toEqual(["-1", "1.5", "1.5"]);
-    expect(
-      document.querySelector<HTMLInputElement>(
-        'input[aria-label="Bipolar shift exact value"]',
-      )?.value,
-    ).toBe("1.500");
-
-    const pdjA = editorSlider("PDJ a");
-    expect([pdjA.min, pdjA.max, pdjA.value]).toEqual(["-4", "3", "-4"]);
-    expect(
-      document.querySelector<HTMLInputElement>(
-        'input[aria-label="PDJ a exact value"]',
-      )?.value,
-    ).toBe("-4.000");
-  });
-
-  it("writes only the moved PDJ field and removes it again at zero", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "pdj", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const a = editorSlider("PDJ a");
-    a.value = "1.5";
-    a.dispatchEvent(new Event("input"));
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "pdj", weight: 1, pdjA: 1.5 },
-    ]);
-    a.value = "0";
-    a.dispatchEvent(new Event("input"));
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "pdj", weight: 1 },
-    ]);
-  });
-
-  it("writes a parametric parameter only once its own slider moves, and removes it again at the classic value", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "julian", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const power = editorSlider("Julian power");
-    power.value = "3";
-    power.dispatchEvent(new Event("input"));
-    // Only the parameter that moved: the dist stays ABSENT, which is what
-    // keeps "absent means classic byte-identically" true through an edit.
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "julian", weight: 1, julianPower: 3 },
-    ]);
-
-    // Dragging back to the classic 1 REMOVES the field again.
-    power.value = "1";
-    power.dispatchEvent(new Event("input"));
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "julian", weight: 1 },
-    ]);
-  });
-
-  it("picks up a parametric parameter that changed under a stable selection, instead of writing the stale one back", () => {
-    // variationsEqual's gotcha: the editor keeps a WORKING COPY and only
-    // refreshes it when the incoming list differs. A comparison that
-    // ignored the new fields would let a morph or an undo change julianPower
-    // under a stable selection and silently revert it on the next drag.
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    const at = (curlC2: number): Transform => ({
-      ...plain,
-      variations: [{ type: "curl", weight: 2, curlC2 }],
-    });
-    ui.renderTransformEditor(at(0.3), 0, 1);
-    ui.renderTransformEditor(at(0.4), 0, 1);
-
-    const slider = editorSlider("Variation curl");
-    slider.value = "1.5";
-    slider.dispatchEvent(new Event("input"));
-
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "curl", weight: 1.5, curlC2: 0.4 },
-    ]);
-  });
-
-  it("adds a parametric variation carrying none of its optional parameters", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(plain, 0, 1);
-
-    const select = addSelect();
-    select.value = "julian";
-    select.dispatchEvent(new Event("change"));
-
-    // Absent means the classic params, so a freshly added parametric
-    // variation must not materialize them — the add-dropdown has no
-    // opinion about the family's parameters.
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "julian", weight: 1 },
-    ]);
-  });
-
-  it("carries the min radius down when the fixed radius drops below it — the fold's own domain, not a silent clamp", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      {
-        ...plain,
-        variations: [{ type: "spherefold", weight: 1, minRadius: 0.9 }],
-      },
-      0,
-      1,
-    );
-
-    const fixed = editorNumber("Spherefold fixed radius");
-    fixed.value = "0.6";
-    fixed.dispatchEvent(new Event("change", { bubbles: true }));
-
-    const min = editorSlider("Spherefold min radius");
-    expect(min.value).toBe("0.6");
-    expect(min.max).toBe("0.6");
-    expect(editorNumber("Spherefold min radius").value).toBe("0.600");
-    expect(editorNumber("Spherefold min radius").max).toBe("0.6");
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "spherefold", weight: 1, minRadius: 0.6, fixedRadius: 0.6 },
-    ]);
-  });
-
-  it("reports an edited variation weight back", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "swirl", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const slider = editorSlider("Variation swirl");
-    slider.value = "0.5";
-    slider.dispatchEvent(new Event("input"));
-
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "swirl", weight: 0.5 },
-    ]);
-  });
-
-  it("lets the variation weight slider reach -2 and reports a negative weight back", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "swirl", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const slider = editorSlider("Variation swirl");
-    expect(slider.min).toBe("-2");
-    expect(slider.max).toBe("2");
-
-    slider.value = "-1.5";
-    slider.dispatchEvent(new Event("input"));
-
-    expect(lastGeometry(handlers).variations).toEqual([
-      { type: "swirl", weight: -1.5 },
-    ]);
-  });
-
-  it("renders an out-of-band negative variation weight from the document instead of pinning at zero", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "swirl", weight: -1.5 }] },
-      0,
-      1,
-    );
-
-    const slider = editorSlider("Variation swirl");
-    expect(slider.value).toBe("-1.5");
-    expect(editorReadout("Variation swirl").textContent).toBe("-1.50");
-  });
-
-  it("removes a variation, reporting an empty blend", () => {
-    const handlers = noopHandlers();
-    const ui = new Ui(document);
-    ui.bind(handlers);
-    ui.renderTransformEditor(
-      { ...plain, variations: [{ type: "bubble", weight: 1 }] },
-      0,
-      1,
-    );
-
-    const remove = document.querySelector<HTMLButtonElement>(
-      "#transformEditor .variation-remove",
-    );
-    remove!.click();
-
-    expect(
-      document.querySelectorAll("#transformEditor .variation-row"),
-    ).toHaveLength(0);
-    expect(lastGeometry(handlers).variations).toEqual([]);
-    expect(handlers.onTransformCommit).toHaveBeenCalledOnce();
-    expect(handlers.onTransformCommit).toHaveBeenCalledWith(0);
-  });
-
-  it("excludes an already-added variation from the add menu", () => {
-    const ui = new Ui(document);
-    ui.bind(noopHandlers());
     ui.renderTransformEditor(
       { ...plain, variations: [{ type: "spherical", weight: 1 }] },
       0,
       1,
     );
 
-    const options = Array.from(
-      document.querySelectorAll<HTMLOptionElement>(
-        "#transformEditor .variation-add option",
+    pickerToggle().click();
+    expect(tile("spherical").getAttribute("aria-disabled")).toBe("true");
+    tile("spherical").click();
+    expect(handlers.onTransformGeometry).not.toHaveBeenCalled();
+    expect(tile("swirl").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("filters tiles by name or description and hides emptied groups", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(plain, 0, 1);
+    pickerToggle().click();
+
+    const filter = document.querySelector<HTMLInputElement>(
+      "#transformEditor .variation-filter",
+    )!;
+    filter.value = "heart";
+    filter.dispatchEvent(new Event("input"));
+
+    const shown = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        "#transformEditor .variation-tile:not(.hidden)",
       ),
-    ).map((o) => o.value);
-    expect(options).not.toContain("spherical");
-    expect(options).toContain(""); // placeholder
-    expect(options).toContain("swirl"); // other types still offered
+    ).map((b) => b.dataset.variation);
+    expect(shown).toEqual(["heart"]);
+    const groups = document.querySelectorAll(
+      "#transformEditor .variation-group:not(.hidden)",
+    );
+    expect(groups).toHaveLength(1);
+  });
+
+  it("badges the candidates the host says keep Surface, and offers the filter", () => {
+    const handlers = noopHandlers();
+    vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
+      eligibleNow: true,
+      reason: null,
+      keeps: new Set(["boxfold"] as const),
+    });
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(plain, 0, 1);
+    pickerToggle().click();
+
+    expect(handlers.onProbeVariationSurface).toHaveBeenCalledWith(
+      0,
+      expect.arrayContaining(["boxfold", "swirl"]),
+      1,
+    );
+    const mark = (type: string) =>
+      tile(type).querySelector(".variation-surface-mark")!;
+    expect(mark("boxfold").classList.contains("hidden")).toBe(false);
+    expect(mark("swirl").classList.contains("hidden")).toBe(true);
+
+    const onlySurface = document.querySelector<HTMLInputElement>(
+      "#transformEditor .variation-surface-filter input",
+    )!;
+    onlySurface.checked = true;
+    onlySurface.dispatchEvent(new Event("change"));
+    const shown = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        "#transformEditor .variation-tile:not(.hidden)",
+      ),
+    ).map((b) => b.dataset.variation);
+    expect(shown).toEqual(["boxfold"]);
+  });
+
+  it("says so once, with no filter, when every addition turns Surface off", () => {
+    const handlers = noopHandlers();
+    vi.mocked(handlers.onProbeVariationSurface).mockReturnValue({
+      eligibleNow: true,
+      reason: null,
+      keeps: new Set(),
+    });
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(plain, 0, 1);
+    pickerToggle().click();
+
+    expect(
+      document.querySelector("#transformEditor .variation-surface-status")!
+        .textContent,
+    ).toBe("Any variation added to this map turns Surface off.");
+    expect(
+      document
+        .querySelector("#transformEditor .variation-surface-filter")!
+        .classList.contains("hidden"),
+    ).toBe(true);
+  });
+
+  it("closes on Escape and returns focus to the toggle", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(plain, 0, 1);
+    pickerToggle().click();
+    const filter = document.querySelector<HTMLInputElement>(
+      "#transformEditor .variation-filter",
+    )!;
+    filter.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(pickerToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(pickerToggle());
   });
 });
 

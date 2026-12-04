@@ -1049,9 +1049,9 @@ select {
   color: var(--text);
 }
 
-/* Every select inside the panel gets the dark theme — including the
-   dynamically created .variation-add, which lives in #panel too, so a
-   single tag-scoped rule covers it without a separate class entry. */
+/* Every select inside the panel gets the dark theme — including the ones
+   the transform editor creates at runtime, which live in #panel too, so a
+   single tag-scoped rule covers them without a separate class entry. */
 #panel select {
   width: 100%;
   margin-top: 5px;
@@ -1249,6 +1249,159 @@ summary.editor-group-title {
 
 .variation-row .value {
   width: 40px;
+}
+
+/* The variation picker (variation-picker.ts): an in-flow region under the
+   "Add variation…" toggle, not a popover, so the panel's own scrolling and
+   the phone bottom sheet carry it with no positioning. Tiles are touch-sized
+   (72px thumbnail + name, at least 44px tall); the grid scrolls inside a
+   capped height so the Post group below stays reachable. */
+.variation-add {
+  margin-top: 6px;
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.variation-picker-panel {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.variation-filter {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2-solid);
+  color: var(--text);
+  font: inherit;
+}
+
+.variation-surface-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.variation-surface-row .variation-surface-status {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.variation-surface-filter {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.variation-grid-scroll {
+  max-height: min(52vh, 420px);
+  margin-top: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.variation-group-title {
+  margin: 8px 0 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.variation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 4px;
+}
+
+.variation-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #0b0c12;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.variation-tile:hover,
+.variation-tile:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.variation-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.variation-thumb {
+  width: 64px;
+  height: 64px;
+}
+
+.variation-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An already-applied variation stays in its place in the grid, dimmed and
+   inert, so the grid never reflows under the pointer as the list grows. */
+.variation-tile-used {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.variation-tile-used:hover {
+  border-color: transparent;
+}
+
+.variation-surface-mark {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: var(--good);
+  font-size: 12px;
+}
+
+.variation-picker-detail {
+  min-height: 1.5em;
+  margin: 6px 0 0;
+}
+
+.variation-picker-empty {
+  margin: 8px 0 0;
+}
+
+/* The applied row's small copy of its picker thumbnail. */
+.variation-row-thumb {
+  width: 24px;
+  height: 24px;
+  margin-right: 5px;
+  border-radius: 3px;
+  background: #0b0c12;
+  vertical-align: middle;
 }
 
 /* The fold family's authored lengths sit under their own variation's
