@@ -118,6 +118,7 @@ import {
   effectiveSymmetryOrder,
   prepareEmitters,
   resolveFinalColor,
+  resolvePlotWeight,
   resolveScheduleDepth,
 } from "./chaos-game";
 import {
@@ -246,7 +247,10 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   316 colorIndex f32 | 320 colorSpeed f32 (the flam3 color pair,
  *   resolved per BASE map and written into EVERY kaleidoscope copy of it —
  *   exactly like cumWeight's base-map weight — so the kernel reads
- *   `slots[idx]` with no modulo) | 324..335 trailing pad
+ *   `slots[idx]` with no modulo) | 324 plotHide f32 (the 3D Slot's
+ *   276 word verbatim: `1 − resolvePlotWeight(opacity)` of the BASE map,
+ *   zero = fully visible; the first trailing pad word, no offset moved) |
+ *   328..335 trailing pad
  *   336 foldRadii array<vec4f, 3> (LEGACY) — the 3D Slot's lane verbatim:
  *   the fold family's AUTHORED lengths indexed by variation type MINUS 12
  *   ([boxfold, spherefold, mandelbox]), (minRadius^2, fixedRadius^2,
@@ -448,7 +452,9 @@ struct Slot {
   cumWeight: f32,
   colorIndex: f32,
   colorSpeed: f32,
-  _pad0: f32,
+  // 1 - the map's plot weight — the 3D Slot's plotHide verbatim: the
+  // complement, so the zero default reads as fully visible.
+  plotHide: f32,
   _pad1: f32,
   _pad2: f32,
   // The 3D Slot's fold lane verbatim — the fold family's authored
@@ -1806,15 +1812,19 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
         }
         pp.w = pp.w + params.colorMin.w * (spread - 0.5);
       }
+      // The map's plot opacity (accumulateFlame4's vis): 1 - plotHide,
+      // exactly 1.0 for every slot that authors none, so each weight it
+      // multiplies below is unchanged there.
+      let plotVis = 1.0 - slots[idx].plotHide;
       // Color and slice weight belong to the PLOTTED source point, not to
       // whichever of its two projected splats happens to be in-frame. Compute
       // them once, then feed primary and echo into the same histogram.
       let sRaw = dot(params.projS, pp) + params.projC.w;
       let s = clamp(sRaw * params.invWAmp, -1.0, 1.0);
-      var weight = 1.0;
+      var weight = plotVis;
       if (params.sliceOn == 1u) {
         let d = (s - params.sliceCenter) / params.sliceWidth;
-        weight = SLICE_FLOOR + (1.0 - SLICE_FLOOR) * exp(-0.5 * d * d);
+        weight = (SLICE_FLOOR + (1.0 - SLICE_FLOOR) * exp(-0.5 * d * d)) * plotVis;
       }
 
       var rgb: vec3u;
@@ -1976,7 +1986,10 @@ export function buildFlameGpuPointTilingKernel4(
   const tiledEcho = FLAME_GPU_KERNEL_4D_WGSL.slice(echoStart, plotEnd)
     .replace(/\bpp\b/g, "pointTilingImage.point")
     .replace(/\brgb\b/g, "pointTilingRgb")
-    .replace(/\bweight\b/g, "pointTilingImage.weight * pointTilingSliceWeight")
+    .replace(
+      /\bweight\b/g,
+      "pointTilingImage.weight * pointTilingSliceWeight * plotVis",
+    )
     .replace(/^ {6}/gm, "          ");
 
   const activePlot = /* wgsl */ `      let pointTilingState = &pointTilingStates[chainIdx];
@@ -2069,7 +2082,7 @@ export function buildFlameGpuPointTilingKernel4(
           }
 
           let pointTilingWeightFix = u32(round(
-            pointTilingImage.weight * pointTilingSliceWeight
+            pointTilingImage.weight * pointTilingSliceWeight * plotVis
               * ${WEIGHT_FIXED_POINT_SCALE}.0,
           ));
           depositPrimary(
@@ -2131,8 +2144,11 @@ const SLOT4_CUM_WEIGHT = 78;
  * structural walk reads them straight off the picked slot. */
 const SLOT4_COLOR_INDEX = 79;
 const SLOT4_COLOR_SPEED = 80;
-// Elements 81-83 are Slot4's trailing pad, left at the ArrayBuffer's zero
-// default.
+/** `1 − plot weight` of the BASE map — the 3D Slot's `SLOT_PLOT_HIDE`
+ * verbatim, in the first trailing pad word: zero is fully visible. */
+const SLOT4_PLOT_HIDE = 81;
+// Elements 82-83 are Slot4's remaining trailing pad, left at the
+// ArrayBuffer's zero default.
 // Elements 84-95 are the LEGACY type-indexed foldRadii lane — frozen,
 // zero, unread.
 /** Shape-emitter (condensation) block — the 3D Slot's entry one dimension
@@ -2444,6 +2460,8 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
   const colorSpeeds = transforms4.map(
     (t) => t.colorSpeed ?? DEFAULT_COLOR_SPEED,
   );
+  // Plot opacity per BASE map, through the CPU oracle's one definition.
+  const plotWeights = transforms4.map((t) => resolvePlotWeight(t.opacity));
 
   // Shape emitters (condensation): flame-gpu.ts's writeSlotEmitter doc —
   // prepareEmitters is the ONE definition of which BASE transforms are
@@ -2503,6 +2521,10 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
       slotF32[base + SLOT4_CUM_WEIGHT] = cumWeights[s];
       slotF32[base + SLOT4_COLOR_INDEX] = colorIndices[i];
       slotF32[base + SLOT4_COLOR_SPEED] = colorSpeeds[i];
+      // Written only below 1, so an opacity-free slot keeps its zero word.
+      if (plotWeights[i] !== 1) {
+        slotF32[base + SLOT4_PLOT_HIDE] = 1 - plotWeights[i];
+      }
       writeSlot4Emitter(
         slotF32,
         slotU32,

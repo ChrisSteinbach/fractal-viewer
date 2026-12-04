@@ -4381,3 +4381,64 @@ describe("accumulateFlame final-lens recolor (finalTransform colorIndex/colorSpe
     expect(Array.from(recolored.hits)).toEqual(Array.from(plain.hits));
   });
 });
+
+describe("accumulateFlame plot opacity (Transform.opacity)", () => {
+  function render(
+    opacity: (i: number) => number | undefined,
+    symmetry?: { order: number; plane: "xz" },
+  ): FlameHistogram {
+    const transforms = sierpinskiTetrahedron().map((t, i) => {
+      const o = opacity(i);
+      return o === undefined ? t : { ...t, opacity: o };
+    });
+    const colorLUT = buildPaletteLUT("spectrum");
+    if (!colorLUT) throw new Error("spectrum should have a LUT");
+    return accumulateFlame(
+      prepareChaosGame(transforms, null, symmetry),
+      ORTHOGRAPHIC,
+      32,
+      32,
+      4000,
+      mulberry32(31),
+      transformColors(transforms.length),
+      undefined,
+      colorLUT,
+    );
+  }
+
+  it("opacity 1 everywhere is byte-identical to no opacity at all", () => {
+    const plain = render(() => undefined);
+    const ones = render(() => 1);
+    expect(Array.from(ones.hits)).toEqual(Array.from(plain.hits));
+    expect(Array.from(ones.sumRGB)).toEqual(Array.from(plain.sumRGB));
+    expect(ones.hitMass).toBe(plain.hitMass);
+  });
+
+  it("a hidden map leaves the orbit and its color walk exactly where they were", () => {
+    const plain = render(() => undefined);
+    const hidden = render((i) => (i === 0 ? 0 : undefined));
+    expect(hidden.orbit).toEqual(plain.orbit);
+    expect(hidden.orbitColor).toBe(plain.orbitColor);
+    // Roughly a quarter of the deposits were map 0's.
+    expect(hidden.hitMass).toBeLessThan(plain.hitMass * 0.85);
+    expect(hidden.hitMass).toBeGreaterThan(plain.hitMass * 0.6);
+  });
+
+  it("half opacity on every map deposits a tenth of the mass, in the same buckets and colors", () => {
+    const plain = render(() => undefined);
+    const half = render(() => 0.5);
+    expect(half.hitMass).toBeCloseTo(plain.hitMass * 0.1, 6);
+    for (let i = 0; i < plain.hits.length; i++) {
+      expect(half.hits[i]).toBeCloseTo(plain.hits[i] * 0.1, 9);
+      expect(half.sumRGB[i * 3]).toBeCloseTo(plain.sumRGB[i * 3] * 0.1, 6);
+    }
+  });
+
+  it("keys on the base map, so a kaleidoscope copy of a hidden map is hidden too", () => {
+    const sym = { order: 3, plane: "xz" as const };
+    const plain = render(() => undefined, sym);
+    const allHidden = render(() => 0, sym);
+    expect(plain.hitMass).toBeGreaterThan(0);
+    expect(allHidden.hitMass).toBe(0);
+  });
+});

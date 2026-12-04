@@ -2209,3 +2209,47 @@ describe("accumulateVoxels4 final-lens recolor (the 3D blend, one dimension up)"
     expect(occupied).toBeGreaterThan(0);
   });
 });
+
+describe("accumulateVoxels4 plot opacity (the 3D weight, one dimension up)", () => {
+  function render(opacity: (i: number) => number | undefined) {
+    const lut = buildPaletteLUT("spectrum");
+    if (!lut) throw new Error("spectrum should have a LUT");
+    const transforms = weightedPentatope().map((t, i) => {
+      const o = opacity(i);
+      return o === undefined ? t : { ...t, opacity: o };
+    });
+    return accumulateVoxels4(
+      prepareChaosGame4(transforms),
+      createVoxelGrid(8, unitishBounds(2)),
+      2000,
+      mulberry32(7),
+      FLAT_ROTOR_PROJ,
+      FLAT_VIEW,
+      { kind: "structural", lut },
+    );
+  }
+
+  it("opacity 1 everywhere fills the grid byte-identically to no opacity at all", () => {
+    const plain = render(() => undefined);
+    const ones = render(() => 1);
+    expect(Array.from(ones.density)).toEqual(Array.from(plain.density));
+    expect(Array.from(ones.avgRGB)).toEqual(Array.from(plain.avgRGB));
+  });
+
+  it("a hidden map leaves the orbit untouched and drops only its own density", () => {
+    const plain = render(() => undefined);
+    const hidden = render((i) => (i === 0 ? 0 : undefined));
+    expect(hidden.orbit).toEqual(plain.orbit);
+    const sum = (a: Float32Array) => a.reduce((x, y) => x + y, 0);
+    expect(sum(hidden.density)).toBeLessThan(sum(plain.density));
+    expect(sum(hidden.density)).toBeGreaterThan(0);
+  });
+
+  it("half opacity on every map scales density by a tenth", () => {
+    const plain = render(() => undefined);
+    const half = render(() => 0.5);
+    for (let v = 0; v < plain.density.length; v++) {
+      expect(half.density[v]).toBeCloseTo(plain.density[v] * 0.1, 2);
+    }
+  });
+});

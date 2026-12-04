@@ -520,6 +520,8 @@ export function embedTransform3(t: Transform): Transform4 {
   // stays absent, so a 4D render derives the same slot the 3D one does.
   if (t.colorIndex !== undefined) embedded.colorIndex = t.colorIndex;
   if (t.colorSpeed !== undefined) embedded.colorSpeed = t.colorSpeed;
+  // Plot opacity rides the same way: a hidden helper map stays hidden in 4D.
+  if (t.opacity !== undefined) embedded.opacity = t.opacity;
   // The chaos row rides the lift verbatim (selection is dimension-agnostic —
   // see Transform4.chaos): a fresh array, like `variations`, so later edits
   // to either transform can't alias through.

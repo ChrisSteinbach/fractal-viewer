@@ -221,6 +221,7 @@ const TRANSFORM_FIELDS = {
   weight: true,
   colorIndex: true,
   colorSpeed: true,
+  opacity: true,
   shear: true,
   variations: true,
   post: true,
@@ -897,7 +898,7 @@ function transform(
     }
     return value as Transform;
   }
-  for (const key of ["colorIndex", "colorSpeed"] as const) {
+  for (const key of ["colorIndex", "colorSpeed", "opacity"] as const) {
     if (entry[key] === undefined) continue;
     const number = finite(entry[key], `${path}.${key}`);
     if (number < 0 || number > 1) {

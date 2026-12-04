@@ -2448,3 +2448,47 @@ describe("accumulateFlame4 final-lens recolor (the 3D blend, one dimension up)",
     expect(sumR).toBeCloseTo(lut[li] * mass, 4);
   });
 });
+
+describe("accumulateFlame4 plot opacity (the 3D weight, one dimension up)", () => {
+  function render(opacity: (i: number) => number | undefined): FlameHistogram {
+    const lut = buildPaletteLUT("spectrum");
+    if (!lut) throw new Error("spectrum should have a LUT");
+    const transforms = weightedPentatope().map((t, i) => {
+      const o = opacity(i);
+      return o === undefined ? t : { ...t, opacity: o };
+    });
+    return accumulateFlame4(
+      prepareChaosGame4(transforms),
+      FLAT_PROJECTION,
+      FLAT_VIEW,
+      32,
+      32,
+      4000,
+      mulberry32(31),
+      { kind: "structural", lut },
+    );
+  }
+
+  it("opacity 1 everywhere is byte-identical to no opacity at all", () => {
+    const plain = render(() => undefined);
+    const ones = render(() => 1);
+    expect(Array.from(ones.hits)).toEqual(Array.from(plain.hits));
+    expect(Array.from(ones.sumRGB)).toEqual(Array.from(plain.sumRGB));
+  });
+
+  it("a hidden map leaves the orbit untouched and drops only its own deposits", () => {
+    const plain = render(() => undefined);
+    const hidden = render((i) => (i === 0 ? 0 : undefined));
+    expect(hidden.orbit).toEqual(plain.orbit);
+    expect(hidden.orbitW).toBe(plain.orbitW);
+    expect(hidden.orbitColor).toBe(plain.orbitColor);
+    expect(hidden.hitMass).toBeLessThan(plain.hitMass);
+    expect(hidden.hitMass).toBeGreaterThan(0);
+  });
+
+  it("half opacity on every map deposits a tenth of the mass", () => {
+    const plain = render(() => undefined);
+    const half = render(() => 0.5);
+    expect(half.hitMass).toBeCloseTo(plain.hitMass * 0.1, 6);
+  });
+});

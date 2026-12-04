@@ -1908,7 +1908,34 @@ const XFORM_COLOR_PAIRS: ReadonlyArray<
  * the two entries a controlled pair, differing in the color authoring and
  * nothing else. */
 function xformColorFern(): Transform[] {
-  return barnsleyFern().map((t, i) => ({ ...t, ...XFORM_COLOR_PAIRS[i] }));
+  return barnsleyFern().map((t, i) => ({
+    ...t,
+    ...XFORM_COLOR_PAIRS[i],
+    ...FERN_OPACITY[i],
+  }));
+}
+
+/**
+ * Plot opacity on two of the fern's maps (`Transform.opacity`, flam3's
+ * per-xform `opacity`), in {@link XFORM_COLOR_PAIRS}' order: the LEFT
+ * leaflet hidden (0 — its top-level piece vanishes while its images under
+ * the frond still plot) and the RIGHT leaflet at 0.5 (flam3's curve: a
+ * tenth of the deposit). Pins the kernels' `plotHide` slot word and the
+ * weighted deposit against the CPU oracles' `vis`; no other scenario
+ * authors an opacity, so a kernel that ignored it would otherwise pass.
+ * Shared by `xform-color` and, lifted, `hyperfern-structural`.
+ */
+const FERN_OPACITY: ReadonlyArray<Pick<Transform, "opacity">> = [
+  {},
+  {},
+  { opacity: 0 },
+  { opacity: 0.5 },
+];
+
+/** {@link hyperfern} with {@link FERN_OPACITY} on the same two maps — the
+ * 4D kernel's plot-opacity leg. */
+function hyperfernWithOpacity(): Transform[] {
+  return hyperfern().map((t, i) => ({ ...t, ...FERN_OPACITY[i] }));
 }
 
 /**
@@ -2640,7 +2667,9 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "hyperfern-structural",
-    system: hyperfern,
+    // Two maps carry a plot opacity (FERN_OPACITY): the 4D kernel's
+    // plotHide word and weighted deposit, against accumulateFlame4's vis.
+    system: hyperfernWithOpacity,
     // The recolor-only lens: the 4D kernel's plot-time final color blend
     // (see recolorLens), here also feeding the balloon echo's base color.
     // Ember's dark end and a stronger speed: at the 3D defaults the recolor

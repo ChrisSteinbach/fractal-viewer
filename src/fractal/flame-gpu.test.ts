@@ -183,6 +183,7 @@ const HAS_POST = 65; // byte 260
 const CUM_WEIGHT = 66; // byte 264
 const COLOR_INDEX = 67; // byte 268
 const COLOR_SPEED = 68; // byte 272
+const PLOT_HIDE = 69; // byte 276, the first trailing pad word
 const LEGACY_FOLD_RADII = 72; // byte 288, array<vec4f, 3>
 const LEGACY_VAR_PARAMS = 280; // byte 1120, array<vec4f, 3>
 const LEGACY_VAR_TYPES_EXTRA_END = 308; // byte 1232, end of varTypesExtra
@@ -1828,6 +1829,46 @@ describe("packGpuSystem colors", () => {
 // kaleidoscope copies.
 // ---------------------------------------------------------------------------
 
+describe("packGpuSystem plot opacity", () => {
+  it("writes 1 - the flam3-curved plot weight into the 276 word, zero for a map that authors none", () => {
+    const transforms: Transform[] = [
+      {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        opacity: 0.5, // adjust_percentage(0.5) = 10^-1 = 0.1
+      },
+      { id: 1, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+    ];
+    const f32 = new Float32Array(packGpuSystem(baseSpec({ transforms })).slots);
+    expect(f32[PLOT_HIDE]).toBeCloseTo(0.9, 6);
+    expect(f32[F32_PER_SLOT + PLOT_HIDE]).toBe(0);
+  });
+
+  it("writes the BASE map's opacity into every kaleidoscope copy of it", () => {
+    const transforms: Transform[] = [
+      {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        opacity: 0,
+      },
+      { id: 1, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+    ];
+    const f32 = new Float32Array(
+      packGpuSystem(
+        baseSpec({ transforms, symmetry: { order: 2, plane: "xz" } }),
+      ).slots,
+    );
+    // Slots 0, 1 are copy 0; slots 2, 3 are the rotated copy of each.
+    expect([0, 1, 2, 3].map((k) => f32[k * F32_PER_SLOT + PLOT_HIDE])).toEqual([
+      1, 0, 1, 0,
+    ]);
+  });
+});
+
 describe("packGpuSystem color slots", () => {
   it("packs a transform's authored colorIndex and colorSpeed verbatim", () => {
     const transforms: Transform[] = [
@@ -2900,7 +2941,7 @@ describe("FLAME_GPU_KERNEL_WGSL balloon echo", () => {
   it("deposits primary and echo through one histogram helper with the f32 centre floor", () => {
     expect(FLAME_GPU_KERNEL_WGSL).toContain("fn depositPoint(");
     expect(FLAME_GPU_KERNEL_WGSL).toContain(
-      `depositPoint(pp, rgb, ${WEIGHT_FIXED_POINT_SCALE}u);`,
+      `depositPoint(pp, rgb, u32(round(plotVis * ${WEIGHT_FIXED_POINT_SCALE}.0)));`,
     );
     expect(FLAME_GPU_KERNEL_WGSL).toContain(
       "let centerFloor = 1e-6 * params.echoRho;",

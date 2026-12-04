@@ -417,6 +417,11 @@ describe("embedTransform3", () => {
     expect(embedTransform3(transform({})).weight).toBeUndefined();
   });
 
+  it("carries a plot opacity through when present and leaves it absent otherwise", () => {
+    expect(embedTransform3(transform({ opacity: 0 })).opacity).toBe(0);
+    expect(embedTransform3(transform({})).opacity).toBeUndefined();
+  });
+
   it("carries a non-zero shear into { xy, xz, yz } with the w-column entries absent", () => {
     const embedded = embedTransform3(transform({ shear: [0.5, -0.3, 0.2] }));
     expect(embedded.shear).toEqual({ xy: 0.5, xz: -0.3, yz: 0.2 });

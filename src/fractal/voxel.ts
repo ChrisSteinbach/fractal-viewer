@@ -523,6 +523,10 @@ export function accumulateVoxels(
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
+  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights): null is
+  // weight 1 everywhere, and the weighted update below is then the old
+  // `+ 1` / `1 / d` update exactly.
+  const plotWeights = prepared.plotWeight;
   let c = grid.orbitColor;
   // Depth lift (depth-lift.ts) — accumulateFlame's gate and offset exactly.
   const depthZ = prepared.depthZ;
@@ -758,6 +762,11 @@ export function accumulateVoxels(
 
     if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
 
+    // This map's deposit weight; a hidden map (weight 0) deposits nothing
+    // (and would otherwise divide 0 by an empty voxel's 0 below).
+    const vis = plotWeights === null ? 1 : plotWeights[baseIdx];
+    if (vis === 0) continue;
+
     // --- bucket into the voxel grid ----------------------------------------
     const vx = Math.floor((px - minX) * invCellX);
     if (vx < 0 || vx >= size) continue;
@@ -767,7 +776,7 @@ export function accumulateVoxels(
     if (vz < 0 || vz >= size) continue;
 
     const bucket = vz * sizeSq + vy * size + vx;
-    const d = density[bucket] + 1;
+    const d = density[bucket] + vis;
     density[bucket] = d;
     if (d > maxDensity) maxDensity = d;
 
@@ -835,7 +844,8 @@ export function accumulateVoxels(
       b = uniB;
     }
     const o = bucket * 3;
-    const inv = 1 / d;
+    // Weighted running mean: `vis / d` is `1 / d` exactly at weight 1.
+    const inv = vis / d;
     avgRGB[o] += (r - avgRGB[o]) * inv;
     avgRGB[o + 1] += (g - avgRGB[o + 1]) * inv;
     avgRGB[o + 2] += (b - avgRGB[o + 2]) * inv;

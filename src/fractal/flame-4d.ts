@@ -235,6 +235,10 @@ export function accumulateFlame4(
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
+  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights), the 3D
+  // accumulateFlame's term exactly: null is weight 1 everywhere, and every
+  // weight below then multiplies by 1, which is exact.
+  const plotWeights = prepared.plotWeight;
   let c = hist.orbitColor;
   // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even off the
   // structural mode; z and w offsets lift every plotted point. Both off:
@@ -319,6 +323,8 @@ export function accumulateFlame4(
   let tiledSourceR = 0;
   let tiledSourceG = 0;
   let tiledSourceB = 0;
+  // The source map's plot weight, loaded beside the color lanes.
+  let tiledSourceVis = 1;
   const tiledVisitor =
     tilingPlan === undefined
       ? undefined
@@ -354,7 +360,8 @@ export function accumulateFlame4(
             imageWeight *
             (sliceOn
               ? sliceWeight(s, sliceCenter, sliceWidth, SLICE_GHOST_FLOOR)
-              : 1);
+              : 1) *
+            tiledSourceVis;
           let r = tiledSourceR;
           let g = tiledSourceG;
           let b = tiledSourceB;
@@ -667,6 +674,12 @@ export function accumulateFlame4(
     if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
     if (depthW !== null) pw += depthW[baseIdx];
 
+    // This map's deposit weight. A hidden map (weight 0) plots nothing, so
+    // its point is dropped here — after the lens and post-word have drawn
+    // their rng, so the stream every later point sees is unchanged.
+    const vis = plotWeights === null ? 1 : plotWeights[baseIdx];
+    if (vis === 0) continue;
+
     if (tilingPlan !== undefined) {
       // Source-owned color is resolved once, before any image transform.
       // wRamp is the deliberate exception: its coordinate is the image's raw
@@ -745,6 +758,7 @@ export function accumulateFlame4(
           [tiledSourceR, tiledSourceG, tiledSourceB] = color.color;
           break;
       }
+      tiledSourceVis = vis;
       visitPointTilingAttemptBounded(
         tilingPlan,
         px,
@@ -784,9 +798,10 @@ export function accumulateFlame4(
       // The flame renders the CURRENT VIEW, ghost context included — see this
       // module's doc for why the floor matches the point cloud's (0.06), not
       // the solid render's (0).
-      const weight = sliceOn
-        ? sliceWeight(s, sliceCenter, sliceWidth, SLICE_GHOST_FLOOR)
-        : 1;
+      const weight =
+        (sliceOn
+          ? sliceWeight(s, sliceCenter, sliceWidth, SLICE_GHOST_FLOOR)
+          : 1) * vis;
 
       const bucket = row * width + col;
       const hit = (hits[bucket] += weight);
@@ -891,9 +906,10 @@ export function accumulateFlame4(
     const sRaw = rs0 * px + rs1 * py + rs2 * pz + rs3 * pw + rs4;
     const sScaled = sRaw * invWAmp;
     const s = sScaled < -1 ? -1 : sScaled > 1 ? 1 : sScaled;
-    const sourceWeight = sliceOn
-      ? sliceWeight(s, sliceCenter, sliceWidth, SLICE_GHOST_FLOOR)
-      : 1;
+    const sourceWeight =
+      (sliceOn
+        ? sliceWeight(s, sliceCenter, sliceWidth, SLICE_GHOST_FLOOR)
+        : 1) * vis;
 
     // Initialized for TypeScript's definite-assignment analysis; the total
     // FourDRenderColor switch below overwrites all three lanes.

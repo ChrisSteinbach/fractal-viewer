@@ -505,6 +505,10 @@ export function accumulateVoxels4(
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
+  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights), the
+  // flame's term exactly: null is weight 1 everywhere, and multiplying the
+  // slice weight by 1 is exact, so the opacity-free bake is unchanged.
+  const plotWeights = prepared.plotWeight;
   let c = grid.orbitColor;
   // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even off the
   // structural mode; z and w offsets lift every plotted point. Both off:
@@ -571,6 +575,8 @@ export function accumulateVoxels4(
   let tiledSourceR = 0;
   let tiledSourceG = 0;
   let tiledSourceB = 0;
+  // The source map's plot weight, loaded beside the color lanes.
+  let tiledSourceVis = 1;
   const tiledVisitor =
     tiling === undefined
       ? undefined
@@ -610,7 +616,7 @@ export function accumulateVoxels4(
           const slice = sliceOn
             ? sliceWeight(s, sliceCenter, sliceWidth, 0)
             : 1;
-          const weight = imageWeight * slice;
+          const weight = imageWeight * slice * tiledSourceVis;
           if (tiling.plan.kind === "lattice") {
             // The lattice oracle applies the contribution gate BEFORE
             // importance reweighting. A cell omitted by the proposal has
@@ -889,6 +895,12 @@ export function accumulateVoxels4(
     if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
     if (depthW !== null) pw += depthW[baseIdx];
 
+    // This map's deposit weight; a hidden map (weight 0) deposits nothing.
+    // Dropped after the lens and post-word drew their rng, so the stream is
+    // unchanged for every later point.
+    const vis = plotWeights === null ? 1 : plotWeights[baseIdx];
+    if (vis === 0) continue;
+
     if (tiling !== undefined) {
       // Resolve canonical-source color once, before any image transform.
       // W-ramp is the deliberate exception and reads the image in the
@@ -967,6 +979,7 @@ export function accumulateVoxels4(
           [tiledSourceR, tiledSourceG, tiledSourceB] = color.color;
           break;
       }
+      tiledSourceVis = vis;
       visitPointTilingAttemptBounded(
         tiling.plan,
         px,
@@ -1010,7 +1023,8 @@ export function accumulateVoxels4(
     const sScaled = sRaw * invWAmp;
     const s = sScaled < -1 ? -1 : sScaled > 1 ? 1 : sScaled;
     // Floor 0 — UNLIKE the flame's 0.06 ghost floor. See this function's doc.
-    const weight = sliceOn ? sliceWeight(s, sliceCenter, sliceWidth, 0) : 1;
+    const weight =
+      (sliceOn ? sliceWeight(s, sliceCenter, sliceWidth, 0) : 1) * vis;
     if (weight < VOXEL4_SKIP_WEIGHT) continue;
 
     // --- bucket into the voxel grid ----------------------------------------

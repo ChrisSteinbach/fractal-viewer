@@ -686,6 +686,23 @@ export interface Transform {
    */
   colorSpeed?: number;
   /**
+   * Optional plot opacity in `[0, 1]` — flam3's per-xform `opacity`. The map
+   * still iterates and still walks the color coordinate exactly as before;
+   * only the DEPOSIT of a point it produced is weighted, by
+   * `chaos-game.ts`'s `resolvePlotWeight` (flam3's `adjust_percentage`
+   * curve, `10^log2(opacity)`: 0.5 deposits at 0.1, 0 deposits nothing).
+   * `0` is the "helper map" that steers the orbit without showing up: its
+   * top-level piece `f(A)` vanishes while its images under the other maps
+   * still plot. Unlike `weight`, it never changes which maps are picked, so
+   * the attractor is the same set at every opacity. Omitted ⇒ `1`, byte for
+   * byte the deposit every flame made before this field existed. Read by
+   * the two density renders — the flame (`flame.ts`/`flame-4d.ts` and their
+   * WGSL twins) and the solid voxel grid (`voxel.ts`/`voxel-4d.ts`); the
+   * point cloud and the surface tracer have no deposit to weigh and ignore
+   * it. Keyed on the BASE map, so every kaleidoscope copy plots as its map.
+   */
+  opacity?: number;
+  /**
    * Optional shear `[xy, xz, yz]`, a unit upper-triangular factor `U` applied as
    * `M = R · diag(scale) · U`. Rotation + per-axis scale alone can only produce
    * orthogonal-column maps; shear supplies the remaining 3 degrees of freedom,
@@ -1327,6 +1344,13 @@ export interface Transform4 {
    * `DEFAULT_COLOR_SPEED`.
    */
   colorSpeed?: number;
+  /**
+   * Plot opacity for the 4D density renders, mirroring
+   * {@link Transform.opacity} exactly (`chaos-game.ts`'s
+   * `resolvePlotWeight` is the one definition). Omitted ⇒ `1`. Carried
+   * across the 3D → 4D lift by `affine4.ts`'s `embedTransform3`.
+   */
+  opacity?: number;
   /**
    * Chaos row for graph-directed selection, mirroring
    * {@link Transform.chaos} exactly — selection is dimension-agnostic, so
