@@ -1442,6 +1442,12 @@ function lerpTransformPair(
   );
   if (colorSpeed !== undefined) result.colorSpeed = colorSpeed;
 
+  // Plot opacity: the raw authored value lerps (its absent side is 1, fully
+  // visible), and the renders' flam3 curve maps each frame's value — so a
+  // map fades in or out through the same curve an authored value plots on.
+  const opacity = lerpOptional(a.opacity, b.opacity, 1, t);
+  if (opacity !== undefined) result.opacity = opacity;
+
   const variations = lerpVariations(a.variations, b.variations, t);
   if (variations !== undefined) result.variations = variations;
 

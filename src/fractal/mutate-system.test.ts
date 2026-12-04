@@ -1328,6 +1328,28 @@ describe("chaos row mutation", () => {
   });
 });
 
+describe("mutateSystem plot opacity", () => {
+  it("keeps a hidden map hidden in every cell, never invents an opacity, and draws nothing for it", () => {
+    const plain = system({ transforms: sierpinskiTetrahedron() });
+    const hidden = system({
+      transforms: sierpinskiTetrahedron().map((t, i) =>
+        i === 2 ? { ...t, opacity: 0 } : t,
+      ),
+    });
+    for (let seed = 0; seed < 10; seed++) {
+      const a = mutateSystem(plain, mulberry32(seed), { wildcard: true });
+      const b = mutateSystem(hidden, mulberry32(seed), { wildcard: true });
+      expect(b.transforms[2].opacity).toBe(0);
+      for (const [i, t] of b.transforms.entries()) {
+        if (i !== 2)
+          expect("opacity" in t, `seed ${seed} map ${i}`).toBe(false);
+        const { opacity: _o, ...rest } = t;
+        expect(rest).toEqual(a.transforms[i]);
+      }
+    }
+  });
+});
+
 describe("mutateSystem shape emitters", () => {
   const EMITTER = {
     parts: [

@@ -3049,6 +3049,60 @@ describe("decodeScene transform w (4D extension)", () => {
 // decodeTransform's colorIndex/colorSpeed block).
 // ---------------------------------------------------------------------------
 
+describe("decodeScene transform opacity", () => {
+  function withOpacity(opacity: unknown): SceneSnapshot {
+    return {
+      ...baseSnapshot(),
+      transforms: [
+        {
+          id: 0,
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0.5],
+          opacity: opacity as number,
+        },
+      ],
+    };
+  }
+
+  it("round-trips a fractional opacity and a hidden map's 0", () => {
+    expect(
+      decodeScene(encodeScene(withOpacity(0.35)))!.transforms[0].opacity,
+    ).toBeCloseTo(0.35, 4);
+    expect(
+      decodeScene(encodeScene(withOpacity(0)))!.transforms[0].opacity,
+    ).toBe(0);
+  });
+
+  it("never writes an opacity of 1 or an absent one, so the link is unchanged", () => {
+    expect(encodeScene(withOpacity(1))).toBe(encodeScene(baseSnapshot()));
+    const encoded = decodePayload(encodeScene(baseSnapshot()))
+      .transforms as Record<string, unknown>[];
+    expect("opacity" in encoded[0]).toBe(false);
+  });
+
+  it("clamps a negative opacity to 0 and leaves garbage absent without rejecting the scene", () => {
+    const raw = (opacity: unknown) =>
+      "v1=" +
+      b64url(
+        JSON.stringify({
+          ...baseSnapshot(),
+          transforms: [
+            {
+              position: [0, 0, 0],
+              rotation: [0, 0, 0],
+              scale: [0.5, 0.5, 0.5],
+              opacity,
+            },
+          ],
+        }),
+      );
+    expect(decodeScene(raw(-2))!.transforms[0].opacity).toBe(0);
+    expect(decodeScene(raw("ghost"))!.transforms[0].opacity).toBeUndefined();
+    expect(decodeScene(raw(4))!.transforms[0].opacity).toBeUndefined();
+  });
+});
+
 describe("decodeScene transform colorIndex / colorSpeed", () => {
   it("round-trips both fields with their exact authored values", () => {
     const s: SceneSnapshot = {

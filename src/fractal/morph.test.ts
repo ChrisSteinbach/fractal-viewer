@@ -973,6 +973,20 @@ describe("lerpSystem shear", () => {
   });
 });
 
+describe("lerpSystem opacity", () => {
+  it("keeps opacity absent when both sides omit it", () => {
+    const a = system({ transforms: [transform()] });
+    const b = system({ transforms: [transform({ position: [1, 1, 1] })] });
+    expect(lerpSystem(a, b, 0.5).transforms[0].opacity).toBeUndefined();
+  });
+
+  it("fades a hidden map in from its absent (fully visible) side's 1", () => {
+    const a = system({ transforms: [transform({ opacity: 0 })] });
+    const b = system({ transforms: [transform()] });
+    expect(lerpSystem(a, b, 0.25).transforms[0].opacity).toBeCloseTo(0.25, 12);
+  });
+});
+
 describe("lerpSystem colorIndex/colorSpeed", () => {
   it("keeps both fields absent when both sides omit them", () => {
     const a = system({ transforms: [transform()] });

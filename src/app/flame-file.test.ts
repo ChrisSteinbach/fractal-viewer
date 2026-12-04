@@ -812,16 +812,61 @@ describe("decodeFlameFile", () => {
     expect(snap!.transforms[0].chaos).toBeUndefined();
   });
 
-  it("warns on a hidden (opacity 0) transform but not on an opaque one", () => {
-    const xml = `<flame><xform weight="1" opacity="0" coefs="0.5 0 0 0.5 0 0"/><xform weight="1" opacity="1" coefs="0.4 0 0 0.4 0.2 0.2"/></flame>`;
+  it("imports a hidden and a half-visible map's opacity without a warning, and leaves an opaque one absent", () => {
+    const xml = `<flame><xform weight="1" opacity="0" coefs="0.5 0 0 0.5 0 0"/><xform weight="1" opacity="0.5" coefs="0.4 0 0 0.4 0.2 0.2"/><xform weight="1" opacity="1" coefs="0.4 0 0 0.4 -0.2 0.2"/></flame>`;
     const file = decodeFlameFile(xml);
     expect(file).not.toBeNull();
-    const opacityWarnings = file!.warnings.filter((w) => /opacity/i.test(w));
-    expect(opacityWarnings).toHaveLength(1);
+    expect(file!.warnings.filter((w) => /opacity/i.test(w))).toEqual([]);
 
     const snap = decodeScene(file!.scenes[0].encoded);
     expect(snap).not.toBeNull();
-    expect(snap!.transforms).toHaveLength(2);
+    expect(snap!.transforms.map((t) => t.opacity)).toEqual([0, 0.5, undefined]);
+  });
+
+  it("clamps an out-of-range opacity into [0, 1]", () => {
+    const xml = `<flame><xform weight="1" opacity="-1" coefs="0.5 0 0 0.5 0 0"/><xform weight="1" opacity="7" coefs="0.4 0 0 0.4 0.2 0.2"/></flame>`;
+    const snap = decodeScene(decodeFlameFile(xml)!.scenes[0].encoded)!;
+    expect(snap.transforms.map((t) => t.opacity)).toEqual([0, undefined]);
+  });
+
+  it("warns that a final xform's partial opacity is ignored, and stores none on the lens", () => {
+    const xml = `<flame><xform weight="1" coefs="0.5 0 0 0.5 0 0"/><finalxform opacity="0.5" color_speed="0" coefs="0.9 0 0 0.9 0 0"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(file.warnings.filter((w) => /opacity/i.test(w))).toHaveLength(1);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.finalTransform?.opacity).toBeUndefined();
+  });
+
+  it("exports a map's opacity onto every kaleidoscope copy and reads it back", () => {
+    const scene = {
+      ...toSnapshot(initialState(false)),
+      symmetry: { order: 2, plane: "xy" as const },
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0] as [number, number, number],
+          rotation: [0, 0, 0] as [number, number, number],
+          scale: [0.5, 0.5, 0] as [number, number, number],
+          opacity: 0.25,
+        },
+        {
+          id: 1,
+          position: [-0.2, 0.1, 0] as [number, number, number],
+          rotation: [0, 0, 0] as [number, number, number],
+          scale: [0.5, 0.5, 0] as [number, number, number],
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "opacity");
+    expect(exported.xml.match(/opacity="0.25"/g)).toHaveLength(2);
+    expect(exported.xml.match(/opacity=/g)).toHaveLength(2);
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms.map((t) => t.opacity)).toEqual([
+      0.25,
+      undefined,
+      0.25,
+      undefined,
+    ]);
   });
 
   it("imports an Apophysis-style <palette> hex block as a full-resolution ramp", () => {

@@ -48,6 +48,12 @@
  *    `Transform.colorSpeed` — same `[0, 1]` range, same blend
  *    `c ← c·(1 - speed) + color·speed` (`flame.ts`'s `accumulateFlame`) — so
  *    a file's authored color structure crosses in both directions.
+ *  - An xform's `opacity` is `Transform.opacity`: the map still iterates,
+ *    and only its deposit is weighted, through flam3's own
+ *    `adjust_percentage` curve (`chaos-game.ts`'s `resolvePlotWeight`), so
+ *    a helper map at 0 stays hidden and a half-visible one plots as dimly as
+ *    flam3 draws it. A `<finalxform>`'s `opacity` is flam3's probability of
+ *    applying the lens at all; ours always applies, so a partial one warns.
  *
  * Import (`decodeFlameFile`) is a never-throwing trust boundary in the same
  * mold as `scene-file.ts`'s `decodeImportFile`: anything unusable becomes
@@ -1047,8 +1053,13 @@ function xformToTransform(
             .map((tok) => resolveChaosEntry(Number.parseFloat(tok)));
         }
       }
-      if (name === "opacity" && attrNumber(el, "opacity") === 0) {
-        warnings.add("A hidden (opacity 0) transform was imported visible");
+      if (name === "opacity" && isFinal) {
+        // flam3 applies a final xform with probability `opacity` (flam3.c's
+        // flam3_iterate); our lens always applies, so a partial one is lost.
+        const o = attrNumber(el, "opacity");
+        if (o !== undefined && o < 1) {
+          warnings.add("A final transform's partial opacity was ignored");
+        }
       }
       continue;
     }
@@ -1145,6 +1156,16 @@ function xformToTransform(
     // index's parity there; ours reads 0. No corpus final omits either
     // attribute, so that case is left unmatched.)
     transform.colorSpeed = DEFAULT_COLOR_SPEED;
+  }
+
+  // Per-xform opacity: `Transform.opacity` outright (flam3's deposit weight
+  // through the same adjust_percentage curve, `chaos-game.ts`'s
+  // resolvePlotWeight). Stored only below 1, so a fully visible map stays
+  // absent and renders exactly as before the attribute was read. A final
+  // xform's opacity means something else in flam3 (see the loop above).
+  const opacity = isFinal ? undefined : attrNumber(el, "opacity");
+  if (opacity !== undefined && Number.isFinite(opacity) && opacity < 1) {
+    transform.opacity = clampUnit(opacity);
   }
 
   return { transform, weight, chaosRow };
@@ -2040,6 +2061,12 @@ export function encodeFlameFile(
       // expressed in flam3's vocabulary.
       const color = t.colorIndex ?? derivedColorIndex(i, n);
       const colorSpeed = t.colorSpeed ?? DEFAULT_COLOR_SPEED;
+      // Plot opacity, flam3's own attribute and curve: written only below
+      // 1 (flam3 reads an absent one as 1), and onto every copy of the map.
+      const opacity =
+        t.opacity !== undefined && t.opacity < 1
+          ? ` opacity="${fmt(Math.max(0, t.opacity))}"`
+          : "";
 
       let coefs: Coefs2D;
       let post = "";
@@ -2102,7 +2129,7 @@ export function encodeFlameFile(
 
       xforms.push(
         `    <xform weight="${fmt(weight)}" color="${fmt(color)}"` +
-          `${colorSpeedAttrs(colorSpeed)}` +
+          `${colorSpeedAttrs(colorSpeed)}${opacity}` +
           `${hasChaos ? chaosAttrs[i] : ""}` +
           `${variationAttrs(t)} coefs="${coefsAttr(coefs)}"${post}/>`,
       );
