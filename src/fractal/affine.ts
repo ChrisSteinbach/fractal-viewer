@@ -67,7 +67,9 @@ export function rotationMatrixXYZ(x: number, y: number, z: number): number[] {
 }
 
 /** Compose a {@link Transform} into an {@link Affine} (`M = T · R · S`). */
-export function composeAffine(transform: Transform): Affine {
+export function composeAffine(
+  transform: Pick<Transform, "position" | "rotation" | "scale" | "shear">,
+): Affine {
   const r = rotationMatrixXYZ(
     transform.rotation[0],
     transform.rotation[1],
@@ -105,6 +107,140 @@ export function composeAffine(transform: Transform): Affine {
     m[7] += a * m[6];
   }
   return { m, t: [...transform.position] };
+}
+
+/** The pre-affine channels {@link composeAffine} reads, as plain values —
+ * what {@link decomposeAffine} recovers from a general {@link Affine}. */
+export interface AffineParts {
+  position: Vec3;
+  rotation: Vec3;
+  scale: Vec3;
+  shear: Vec3;
+}
+
+/** Below this length a Gram-Schmidt column carries no direction, so the
+ * decomposition picks an orthogonal one instead (the scale it pairs with
+ * is then ~0, so the choice cannot move the recomposed matrix). */
+const DEGENERATE_LENGTH = 1e-12;
+
+function dot3(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function cross3(a: Vec3, b: Vec3): Vec3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function unit3(v: Vec3): Vec3 | null {
+  const len = Math.hypot(v[0], v[1], v[2]);
+  return len < DEGENERATE_LENGTH ? null : [v[0] / len, v[1] / len, v[2] / len];
+}
+
+/** A unit vector orthogonal to `v` (unit), for the degenerate fallbacks. */
+function anyPerpendicular(v: Vec3): Vec3 {
+  const axis: Vec3 = Math.abs(v[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  return unit3(cross3(v, axis)) as Vec3;
+}
+
+/** `-0` reads as `0`: an identity decomposes to plain zeros. */
+function plain(v: number): number {
+  return v === 0 ? 0 : v;
+}
+
+/**
+ * The exact inverse of {@link composeAffine}: QR-decompose a general affine
+ * into `T · R · diag(scale) · U`, so a matrix-stored affine (a
+ * {@link Transform.post}) can be shown and edited through the very
+ * Position / Rotation / Scale / Shear channels the pre-affine uses, and
+ * `composeAffine(decomposeAffine(a))` reproduces `a` to rounding.
+ *
+ * Gram-Schmidt on the columns gives the rotation and the upper-triangular
+ * remainder; `scale` is that remainder's diagonal and `shear` its
+ * off-diagonal over the diagonal (`[xy, xz, yz]`, {@link shearMatrix}'s
+ * layout). The rotation is kept proper: a reflection rides the sign of
+ * `scale[1]` (the Mirror Y toggle), never `scale[2]`, so the 3D lift of a
+ * flam3 2D post decomposes exactly as `flame-file.ts`'s `decomposeCoefs`
+ * does its pre-affine — rotation about Z only, `scale[0] = |col0|`,
+ * `scale[1] = det/|col0|`, `shear = [k, 0, 0]`, `scale[2] = 1`. Euler
+ * angles are recovered in `rotationMatrixXYZ`'s XYZ order (Three.js's
+ * `setFromRotationMatrix`), with Z zeroed at gimbal lock.
+ */
+export function decomposeAffine(a: Affine): AffineParts {
+  const { m } = a;
+  const c0: Vec3 = [m[0], m[3], m[6]];
+  const c1: Vec3 = [m[1], m[4], m[7]];
+  const c2: Vec3 = [m[2], m[5], m[8]];
+
+  // q0: column 0's direction, or (degenerate) a direction orthogonal to
+  // both other columns, so s0 = 0 leaves them representable.
+  const q0 =
+    unit3(c0) ??
+    unit3(cross3(c1, c2)) ??
+    (unit3(c1) ? anyPerpendicular(unit3(c1) as Vec3) : null) ??
+    (unit3(c2) ? anyPerpendicular(unit3(c2) as Vec3) : null) ??
+    ([1, 0, 0] as Vec3);
+  const s0 = dot3(q0, c0);
+  const r01 = dot3(q0, c1);
+  const r02 = dot3(q0, c2);
+
+  // q1: column 1 minus its q0 part, or (degenerate) the direction
+  // orthogonal to q0 and to column 2's residual.
+  const v1: Vec3 = [
+    c1[0] - r01 * q0[0],
+    c1[1] - r01 * q0[1],
+    c1[2] - r01 * q0[2],
+  ];
+  const res2: Vec3 = [
+    c2[0] - r02 * q0[0],
+    c2[1] - r02 * q0[1],
+    c2[2] - r02 * q0[2],
+  ];
+  let q1 = unit3(v1) ?? unit3(cross3(q0, res2)) ?? anyPerpendicular(q0);
+  // Keep the rotation proper with the reflection on Y: flip q1 when
+  // q0 × q1 points away from column 2's residual (det < 0).
+  let q2 = cross3(q0, q1);
+  if (dot3(q2, c2) < 0) {
+    q1 = [-q1[0], -q1[1], -q1[2]];
+    q2 = cross3(q0, q1);
+  }
+  const s1 = dot3(q1, c1);
+  const r12 = dot3(q1, c2);
+  const s2 = dot3(q2, c2);
+
+  // Euler XYZ from the proper rotation Q = [q0 q1 q2] (row r, column c is
+  // q_c[r]) — Three.js's setFromRotationMatrix, order "XYZ".
+  const m11 = q0[0];
+  const m12 = q1[0];
+  const m13 = q2[0];
+  const m22 = q1[1];
+  const m23 = q2[1];
+  const m32 = q1[2];
+  const m33 = q2[2];
+  const ry = Math.asin(Math.min(1, Math.max(-1, m13)));
+  let rx: number;
+  let rz: number;
+  if (Math.abs(m13) < 0.9999999) {
+    rx = Math.atan2(-m23, m33);
+    rz = Math.atan2(-m12, m11);
+  } else {
+    rx = Math.atan2(m32, m22);
+    rz = 0;
+  }
+
+  return {
+    position: [plain(a.t[0]), plain(a.t[1]), plain(a.t[2])],
+    rotation: [plain(rx), plain(ry), plain(rz)],
+    scale: [plain(s0), plain(s1), plain(s2)],
+    shear: [
+      plain(s0 === 0 ? 0 : r01 / s0),
+      plain(s0 === 0 ? 0 : r02 / s0),
+      plain(s1 === 0 ? 0 : r12 / s1),
+    ],
+  };
 }
 
 /**

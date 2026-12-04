@@ -14,10 +14,26 @@ they say more.
   `isIdentityAffine`/`composeLinearAffine` arithmetic. `composeAffine`
   STAYS PRE-POST: its callers ask for the transform's own affine, while
   each engine applies `Transform.post` at its explicit post stage.
+  `decomposeAffine` is its exact inverse (QR: `T·R·diag(s)·U`, reflection
+  on `scale[1]`, so a lifted flam3 2D post reads as `flame-file.ts`'s
+  `decomposeCoefs` does): the panel's Post group edits a matrix-stored
+  post through the pre-affine's channels with it.
 - `affine4.ts` — 4D affine group (4×4 + translation), the
   `multiply4x4`/`composeLinearAffine4` twins and `liftPostToPost4`
   (upper-left 3×3, identity w row/column); `toTransform4` (lift 3D→4D),
   `systemIsFlat`/`systemPartsAreNonFlat` derive dimensionality.
+  POST W-PLANE TERMS SHIPPED, NOT REFUSED: `WExtension.post`
+  (`WPostExtension`: position/scale/rotation/shear in w) composes AFTER
+  the lifted 3D post, `post4 = W · lift(post)` (`composePost4`), with its
+  scale's identity 1, not the pre-affine's derived mean. Why ship: a post
+  on a nonlinear map is absorbed by neither the pre-affine (the variations
+  sit between) nor the final lens (never fed back), plane for plane in 4D
+  as in 3D. Cost was document-only: every 4D consumer (chaos game, both
+  flame packers' slot post block, the Surface descents and their WGSL
+  `mapUnpost4`, finite solid, escape chain) already read a general 4×4
+  `post4`, so no frozen wire moved. A non-identity block makes the map
+  non-flat (`wPostIsIdentity`); morph fades it against the identity;
+  mutation carries it verbatim (no draws, so every stream is unchanged).
 - `chaos-game.ts` — IFS iterator: warm-up, escape-reset, bounds tracking.
   Injected RNG for reproducibility; optional `IterationRng` keeps morphs
   point-for-point correspondent. `SymmetryParams.blend` fades kaleidoscope

@@ -10,6 +10,7 @@ import type {
   Transform4,
   Vec3,
   Vec4,
+  WPostExtension,
 } from "./types";
 
 /**
@@ -333,6 +334,60 @@ export function liftPostToPost4(post: Affine): Affine4 {
 }
 
 /**
+ * Whether a post's w-plane block ({@link WPostExtension}) is the identity:
+ * every present field at its identity (position 0, scale 1, every plane 0).
+ * The one test the lift and the flatness rule share.
+ */
+export function wPostIsIdentity(p: WPostExtension | undefined): boolean {
+  if (!p) return true;
+  if (p.position !== undefined && p.position !== 0) return false;
+  if (p.scale !== undefined && p.scale !== 1) return false;
+  for (const planes of [p.rotation, p.shear]) {
+    if (!planes) continue;
+    for (const key of ["xw", "yw", "zw"] as const) {
+      const v = planes[key];
+      if (v !== undefined && v !== 0) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The 4D post a lifted map carries: `W · lift(post)`, with `W` the
+ * post's w-plane block composed exactly as `composeAffine4` composes a
+ * pre-affine whose only terms are those (see {@link WPostExtension} for
+ * the order and why scale defaults to 1). An identity block returns the
+ * plain w-identity lift ({@link liftPostToPost4}) untouched, and an
+ * absent 3D post lifts as the identity, so a map may author a post's w
+ * terms with no 3D post at all.
+ */
+export function composePost4(
+  post: Affine | undefined,
+  wPost: WPostExtension | undefined,
+): Affine4 | undefined {
+  const lifted = post !== undefined ? liftPostToPost4(post) : undefined;
+  if (wPostIsIdentity(wPost)) return lifted;
+  const p = wPost as WPostExtension;
+  const w = composeAffine4({
+    position: [0, 0, 0, p.position ?? 0],
+    scale: [1, 1, 1, p.scale ?? 1],
+    rotation: { ...p.rotation },
+    shear: { ...p.shear },
+  });
+  if (lifted === undefined) return w;
+  const composed = composeLinearAffine4(w.m, lifted);
+  return {
+    m: composed.m,
+    t: [
+      composed.t[0] + w.t[0],
+      composed.t[1] + w.t[1],
+      composed.t[2] + w.t[2],
+      composed.t[3] + w.t[3],
+    ],
+  };
+}
+
+/**
  * The 4D forward POST stage of one kaleidoscope copy: a linear-only 4x4
  * (the copy's rotation, applied AFTER the post) composed with a general
  * {@link Affine4} — the one-dimension-up twin of `affine.ts`'s
@@ -517,6 +572,12 @@ export function toTransform4(t: Transform): Transform4 {
     }
   }
 
+  // The post's own w-plane terms compose after the 3D post's lift
+  // (composePost4); an identity block leaves the lift's post4 as it was.
+  if (!wPostIsIdentity(w.post)) {
+    embedded.post4 = composePost4(t.post, w.post);
+  }
+
   if (w.shear) {
     const { xw, yw, zw } = w.shear;
     if (xw !== undefined || yw !== undefined || zw !== undefined) {
@@ -559,6 +620,9 @@ export function isFlatTransform(t: Transform): boolean {
     if (yw !== undefined && yw !== 0) return false;
     if (zw !== undefined && zw !== 0) return false;
   }
+  // The post's w-plane block is non-flat once any term leaves its identity
+  // (scale's identity is 1 there, not 0 — see WPostExtension).
+  if (!wPostIsIdentity(w.post)) return false;
   return true;
 }
 

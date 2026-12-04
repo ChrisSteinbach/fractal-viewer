@@ -2,6 +2,7 @@ import { rotationMatrixXYZ, composeAffine } from "./affine";
 import {
   applyAffine4,
   composeAffine4,
+  composePost4,
   embedTransform3,
   isFlatTransform,
   meanContraction,
@@ -12,6 +13,7 @@ import {
   systemIsFlat,
   systemPartsAreNonFlat,
   toTransform4,
+  wPostIsIdentity,
 } from "./affine4";
 import { symmetryRotation } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
@@ -791,6 +793,69 @@ describe("toTransform4 end-to-end (runChaosGame4 equivalence)", () => {
     expect(Array.from(a.w)).toEqual(Array.from(b.w));
     expect(Array.from(a.transformIndices)).toEqual(
       Array.from(b.transformIndices),
+    );
+  });
+});
+
+describe("the post's w-plane block (WExtension.post)", () => {
+  const post3 = {
+    m: [0.9, -0.2, 0, 0.2, 0.9, 0, 0, 0, 1],
+    t: [0.1, -0.3, 0.2] as [number, number, number],
+  };
+
+  function map(w?: Transform["w"], post = true): Transform {
+    return {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.5, 0.5, 0.5],
+      variations: [{ type: "sinusoidal", weight: 1 }],
+      ...(post ? { post: post3 } : {}),
+      ...(w ? { w } : {}),
+    };
+  }
+
+  it("reads a block at its identity as identity, scale 1 included", () => {
+    expect(
+      wPostIsIdentity({ scale: 1, rotation: { xw: 0 }, position: 0 }),
+    ).toBe(true);
+    expect(wPostIsIdentity({ scale: 0.5 })).toBe(false);
+  });
+
+  it("lifts exactly as before when the block is the identity", () => {
+    const plain = toTransform4(map());
+    const withIdentity = toTransform4(map({ post: { scale: 1 } }));
+    expect(withIdentity.post4).toEqual(plain.post4);
+  });
+
+  it("applies the w block after the 3D post", () => {
+    const wPost = { rotation: { xw: 0.4 }, scale: 0.7, position: 0.25 };
+    const post4 = toTransform4(map({ post: wPost })).post4 as Affine4;
+    const p: [number, number, number, number] = [0.3, -0.6, 0.2, 0.15];
+    const lifted = applyAffine4(
+      composePost4(post3, undefined) as Affine4,
+      ...p,
+    );
+    const block = composeAffine4({
+      position: [0, 0, 0, 0.25],
+      scale: [1, 1, 1, 0.7],
+      rotation: { xw: 0.4 },
+    });
+    const expected = applyAffine4(block, ...lifted);
+    applyAffine4(post4, ...p).forEach((v, i) =>
+      expect(v).toBeCloseTo(expected[i], 12),
+    );
+  });
+
+  it("authors a 4D post on a map with no 3D post", () => {
+    const post4 = toTransform4(map({ post: { position: 0.5 } }, false)).post4;
+    expect(post4?.t).toEqual([0, 0, 0, 0.5]);
+  });
+
+  it("makes a map non-flat once a term leaves the identity", () => {
+    expect(isFlatTransform(map({ post: { scale: 1 } }))).toBe(true);
+    expect(isFlatTransform(map({ post: { rotation: { yw: 0.1 } } }))).toBe(
+      false,
     );
   });
 });

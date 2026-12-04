@@ -9,7 +9,7 @@
  * module stays fully testable without a real DOM.
  */
 import { isIdentityAffine } from "../fractal/affine";
-import { isFlatTransform } from "../fractal/affine4";
+import { isFlatTransform, wPostIsIdentity } from "../fractal/affine4";
 import { resolveHighlightPower } from "../fractal/flame";
 import { authorDepthLift, resolveDepthLift } from "../fractal/depth-lift";
 import {
@@ -68,6 +68,7 @@ import type {
   VariationType,
   Vec3,
   WExtension,
+  WPostExtension,
 } from "../fractal/types";
 import {
   BALLOON_PALETTE_IDS,
@@ -1938,6 +1939,76 @@ function decodeWPlanes(
 }
 
 /**
+ * Encode the four channels a `w` block and its post's w-plane block share,
+ * dropping zero entries (an explicit scale is always kept: its absence
+ * means something different from any value).
+ */
+function encodeWChannels(
+  tw: WPostExtension,
+  geometryNumber: (value: number) => number,
+): WExtension {
+  const w: WExtension = {};
+  if (tw.position !== undefined && tw.position !== 0) {
+    w.position = geometryNumber(tw.position);
+  }
+  if (tw.scale !== undefined) w.scale = geometryNumber(tw.scale);
+  if (tw.rotation) {
+    const { xw, yw, zw } = tw.rotation;
+    const rotation: NonNullable<WExtension["rotation"]> = {};
+    if (xw !== undefined && xw !== 0) rotation.xw = geometryNumber(xw);
+    if (yw !== undefined && yw !== 0) rotation.yw = geometryNumber(yw);
+    if (zw !== undefined && zw !== 0) rotation.zw = geometryNumber(zw);
+    if (Object.keys(rotation).length > 0) w.rotation = rotation;
+  }
+  if (tw.shear) {
+    const { xw, yw, zw } = tw.shear;
+    const shear: NonNullable<WExtension["shear"]> = {};
+    if (xw !== undefined && xw !== 0) shear.xw = geometryNumber(xw);
+    if (yw !== undefined && yw !== 0) shear.yw = geometryNumber(yw);
+    if (zw !== undefined && zw !== 0) shear.zw = geometryNumber(zw);
+    if (Object.keys(shear).length > 0) w.shear = shear;
+  }
+  return w;
+}
+
+/**
+ * Decode the four channels a `w` block and its post's w-plane block share
+ * (position, scale, rotation, shear — see {@link WExtension} and
+ * {@link WPostExtension}). `null` rejects the whole scene; absent entries
+ * stay absent.
+ */
+function decodeWChannels(raw: Record<string, unknown>): WExtension | null {
+  const wExt: WExtension = {};
+  if (raw.position !== undefined) {
+    const position = decodeWField(raw.position, MIN_W_POSITION, MAX_W_POSITION);
+    if (position === null) return null;
+    wExt.position = position;
+  }
+  // scale: absent means DERIVED on the map's own block (see
+  // WExtension.scale's doc) and 1 on the post's, so this only
+  // fires when the field actually arrived — an explicit value (even one
+  // that happens to equal what would have been derived) is preserved. This
+  // field is signed (a negative scale is a 4D reflection) and clamped by
+  // magnitude, not by range — see decodeWScale.
+  if (raw.scale !== undefined) {
+    const scale = decodeWScale(raw.scale);
+    if (scale === null) return null;
+    wExt.scale = scale;
+  }
+  if (raw.rotation !== undefined) {
+    const rotation = decodeWPlanes(raw.rotation, MIN_W_ANGLE, MAX_W_ANGLE);
+    if (rotation === null) return null;
+    if (Object.keys(rotation).length > 0) wExt.rotation = rotation;
+  }
+  if (raw.shear !== undefined) {
+    const shear = decodeWPlanes(raw.shear, MIN_W_SHEAR, MAX_W_SHEAR);
+    if (shear === null) return null;
+    if (Object.keys(shear).length > 0) wExt.shear = shear;
+  }
+  return wExt;
+}
+
+/**
  * Decode one untrusted transform's optional `post` (the per-transform
  * POST-AFFINE, `Transform.post`). The wire is the flat 12-number array
  * `[m0..m8, tx, ty, tz]` the encoder writes — `isVec3`'s strict
@@ -2079,36 +2150,15 @@ function decodeTransform(raw: unknown, id: number): Transform | null {
     // Named `wExt`, not `w` — this function already uses `w` as the local for
     // the coerced `weight` value a few lines up (a different block scope, so
     // it wouldn't collide, but a distinct name keeps the two unmistakable).
-    const wExt: WExtension = {};
-
-    if (rawW.position !== undefined) {
-      const position = decodeWField(
-        rawW.position,
-        MIN_W_POSITION,
-        MAX_W_POSITION,
-      );
-      if (position === null) return null;
-      wExt.position = position;
-    }
-    // scale: absent means DERIVED (see WExtension.scale's doc), so this only
-    // fires when the field actually arrived — an explicit value (even one
-    // that happens to equal what would have been derived) is preserved. This
-    // field is signed (a negative scale is a 4D reflection) and clamped by
-    // magnitude, not by range — see decodeWScale.
-    if (rawW.scale !== undefined) {
-      const scale = decodeWScale(rawW.scale);
-      if (scale === null) return null;
-      wExt.scale = scale;
-    }
-    if (rawW.rotation !== undefined) {
-      const rotation = decodeWPlanes(rawW.rotation, MIN_W_ANGLE, MAX_W_ANGLE);
-      if (rotation === null) return null;
-      if (Object.keys(rotation).length > 0) wExt.rotation = rotation;
-    }
-    if (rawW.shear !== undefined) {
-      const shear = decodeWPlanes(rawW.shear, MIN_W_SHEAR, MAX_W_SHEAR);
-      if (shear === null) return null;
-      if (Object.keys(shear).length > 0) wExt.shear = shear;
+    const wExt = decodeWChannels(rawW);
+    if (wExt === null) return null;
+    // The post's w-plane block (WExtension.post): the same four channels
+    // and domains, one stage later. An empty block is omitted.
+    if (rawW.post !== undefined) {
+      if (typeof rawW.post !== "object" || rawW.post === null) return null;
+      const post = decodeWChannels(rawW.post as Record<string, unknown>);
+      if (post === null) return null;
+      if (Object.keys(post).length > 0) wExt.post = post;
     }
 
     if (Object.keys(wExt).length > 0) decoded.w = wExt;
@@ -3745,27 +3795,11 @@ function encodeTransform(
     // Safe: isFlatTransform only returns false when `t.w` is present (an
     // absent block is always flat — see its doc).
     const tw = t.w as WExtension;
-    const w: WExtension = {};
-    if (tw.position !== undefined && tw.position !== 0) {
-      w.position = geometryNumber(tw.position);
-    }
-    if (tw.scale !== undefined) w.scale = geometryNumber(tw.scale);
-    if (tw.rotation) {
-      const { xw, yw, zw } = tw.rotation;
-      const rotation: NonNullable<WExtension["rotation"]> = {};
-      if (xw !== undefined && xw !== 0) rotation.xw = geometryNumber(xw);
-      if (yw !== undefined && yw !== 0) rotation.yw = geometryNumber(yw);
-      if (zw !== undefined && zw !== 0) rotation.zw = geometryNumber(zw);
-      if (Object.keys(rotation).length > 0) w.rotation = rotation;
-    }
-    if (tw.shear) {
-      const { xw, yw, zw } = tw.shear;
-      const shear: NonNullable<WExtension["shear"]> = {};
-      if (xw !== undefined && xw !== 0) shear.xw = geometryNumber(xw);
-      if (yw !== undefined && yw !== 0) shear.yw = geometryNumber(yw);
-      if (zw !== undefined && zw !== 0) shear.zw = geometryNumber(zw);
-      if (Object.keys(shear).length > 0) w.shear = shear;
-    }
+    const w = encodeWChannels(tw, geometryNumber);
+    // The post's w-plane block: written only while it is not the identity
+    // (wPostIsIdentity), so an untouched block encodes as nothing at all.
+    if (tw.post && !wPostIsIdentity(tw.post))
+      w.post = encodeWChannels(tw.post, geometryNumber);
     e.w = w;
   }
   const finish = encodeFinish(t.finish);

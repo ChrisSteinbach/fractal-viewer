@@ -21,6 +21,7 @@ import {
   type Transform,
   type Variation,
   type WExtension,
+  type WPostExtension,
 } from "../fractal/types";
 import {
   MAX_SHAPE_PARTS,
@@ -195,7 +196,14 @@ const W_FIELDS = {
   scale: true,
   rotation: true,
   shear: true,
+  post: true,
 } satisfies Fields<WExtension>;
+const W_POST_FIELDS = {
+  position: true,
+  scale: true,
+  rotation: true,
+  shear: true,
+} satisfies Fields<WPostExtension>;
 const W_PLANE_FIELDS = {
   xw: true,
   yw: true,
@@ -734,6 +742,14 @@ function wPlanes(value: unknown, path: string, min: number, max: number): void {
 
 function wExtension(value: unknown, path: string): void {
   const w = object(value, path, W_FIELDS);
+  wChannels(w, path);
+  // The post's w-plane block shares the four channels' domains.
+  if (w.post !== undefined) {
+    wChannels(object(w.post, `${path}.post`, W_POST_FIELDS), `${path}.post`);
+  }
+}
+
+function wChannels(w: Record<string, unknown>, path: string): void {
   if (w.position !== undefined) {
     const position = finite(w.position, `${path}.position`);
     if (position < MIN_W_POSITION || position > MAX_W_POSITION) {

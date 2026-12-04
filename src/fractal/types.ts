@@ -719,10 +719,11 @@ export interface Transform {
    * import predating this field renders exactly as it did, and an
    * identity-shaped post is indistinguishable from an absent one
    * (`persist.ts` omits it on encode; the mirrors identity-skip it).
-   * Authored today by `.flame` import only (`flame-file.ts`), which is why
-   * there is no editing UI: an imported post must SURVIVE editing sessions
-   * (the transform-list equality carries it) rather than be silently
-   * dropped on the next knob turn.
+   * Authored by `.flame` import (`flame-file.ts`) and by the panel's Post
+   * group, which edits it through `affine.ts`'s `decomposeAffine` and
+   * writes it only once a Post row moves; an untouched post SURVIVES
+   * every other edit verbatim (the transform-list equality carries it).
+   * Its 4D w-plane terms are {@link WExtension.post}.
    *
    * Read by every chaos-game consumer (points, both Flame backends, solid,
    * and their WGSL twins — where the post composes with the copy rotation
@@ -1222,6 +1223,44 @@ export interface WExtension {
    * A missing field is exactly 0, matching {@link Shear4} itself.
    */
   shear?: Pick<Shear4, "xw" | "yw" | "zw">;
+  /**
+   * Optional w-plane terms of the map's POST-AFFINE ({@link Transform.post})
+   * — the post's own 4D degrees of freedom, as the fields above are the
+   * pre-affine's. See {@link WPostExtension}. Absent ⇒ the 3D post lifts
+   * w-identity (`affine4.ts`'s `liftPostToPost4`), byte-identically.
+   */
+  post?: WPostExtension;
+}
+
+/**
+ * The post-affine's w-plane terms ({@link WExtension.post}): the four
+ * {@link WExtension} channels, one stage later in the step. The lift
+ * (`affine4.ts`'s `toTransform4`) composes them AFTER the 3D post as
+ *
+ *     post4 = W · lift(post),   W = T_w · R_w · diag(1, 1, 1, scale) · U_w
+ *
+ * — `composeAffine4` of a map whose only terms are these — so the 3D post
+ * keeps its meaning on the `w = 0` slice and these add the mixing a 3D
+ * matrix cannot. A post on a nonlinear map cannot be absorbed into the
+ * pre-affine (the variations sit between them) or the final lens (which
+ * never feeds the orbit); in 4D that holds plane for plane, so the post's
+ * w terms are their own degrees of freedom, not a restatement of the
+ * pre-affine's.
+ *
+ * Every field absent ⇒ its IDENTITY — including `scale`, which is `1`, NOT
+ * the pre-affine's derived mean contraction: the lift's w-identity verdict
+ * (`liftPostToPost4`) is that a post never contracts `w` at a rate it has
+ * no authored reason to know.
+ */
+export interface WPostExtension {
+  /** The post's `w` translation. Absent ⇒ `0`. */
+  position?: number;
+  /** The post's `w` scale. Absent ⇒ `1`. */
+  scale?: number;
+  /** The post's w-mixing rotation planes; a missing plane is 0. */
+  rotation?: Pick<Rotation4, "xw" | "yw" | "zw">;
+  /** The post's w-column shear entries; a missing entry is 0. */
+  shear?: Pick<Shear4, "xw" | "yw" | "zw">;
 }
 
 /**
@@ -1265,8 +1304,8 @@ export interface Transform4 {
    * 3x3 rides the upper-left block, the `w` row/column stay the identity
    * and the `w` translation 0 (the choice is documented there) — so a 3D
    * map that authors one keeps it in every 4D render rather than being
-   * silently dropped. Authored today by `.flame` import on the 3D side
-   * only; a native-4D document may author one directly.
+   * silently dropped. A map's {@link WExtension.post} block composes its
+   * w-plane terms after that lift (`affine4.ts`'s `composePost4`).
    */
   post4?: Affine4;
   /**

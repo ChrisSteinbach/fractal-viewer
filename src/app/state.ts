@@ -1842,6 +1842,7 @@ export function updateTransform(
     | "finish"
     | "surfacePattern"
     | "optics"
+    | "post"
   >,
 ): AppState {
   const transforms = state.transforms.map((t, i) =>

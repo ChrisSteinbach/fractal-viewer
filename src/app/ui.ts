@@ -1,3 +1,9 @@
+import {
+  composeAffine,
+  decomposeAffine,
+  isIdentityAffine,
+} from "../fractal/affine";
+import type { AffineParts } from "../fractal/affine";
 import { meanContraction } from "../fractal/affine4";
 import { NO_DEPTH_LIFT, resolveDepthLift } from "../fractal/depth-lift";
 import type { ResolvedDepthLift } from "../fractal/depth-lift";
@@ -105,6 +111,7 @@ import type {
   VariationType,
   Vec3,
   WExtension,
+  WPostExtension,
   Affine,
 } from "../fractal/types";
 import { clone3, to255 } from "../fractal/vec";
@@ -362,6 +369,7 @@ type Geometry = Pick<
   | "finish"
   | "surfacePattern"
   | "optics"
+  | "post"
 >;
 
 /** The final transform's geometry — the same, minus the fields that only mean
@@ -1014,7 +1022,35 @@ function cloneW(w: WExtension | undefined): WExtension | undefined {
   if (w.scale !== undefined) clone.scale = w.scale;
   if (w.rotation) clone.rotation = { ...w.rotation };
   if (w.shear) clone.shear = { ...w.shear };
+  if (w.post) {
+    const post: WPostExtension = { ...w.post };
+    if (w.post.rotation) post.rotation = { ...w.post.rotation };
+    if (w.post.shear) post.shear = { ...w.post.shear };
+    clone.post = post;
+  }
   return clone;
+}
+
+/** The Post rows' channels for a post (identity channels when absent):
+ * `affine.ts`'s {@link decomposeAffine}, the exact inverse of the
+ * `composeAffine` the rows recompose through. */
+function postPartsOf(post: Affine | undefined): AffineParts {
+  return post
+    ? decomposeAffine(post)
+    : {
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        shear: [0, 0, 0],
+      };
+}
+
+/** Whether two posts (absent = identity) are the same map, exactly. */
+function samePost(a: Affine | undefined, b: Affine | undefined): boolean {
+  const x = a && !isIdentityAffine(a) ? a : undefined;
+  const y = b && !isIdentityAffine(b) ? b : undefined;
+  if (!x || !y) return x === y;
+  return x.m.every((v, i) => v === y.m[i]) && x.t.every((v, i) => v === y.t[i]);
 }
 
 /** Sparse clone of a transform's optional finish — {@link cloneW}'s
@@ -2486,6 +2522,35 @@ interface FourDControls {
   mirrorW: HTMLButtonElement;
   rotationW: AxisControl[];
   shearW: AxisControl[];
+  /** The post's w-plane rows (`WExtension.post`), the same four channels
+   * one stage later: Position W, Scale W (+ its mirror), Rotation and
+   * Shear XW/YW/ZW. Scale W reads 1 while absent, the post's identity. */
+  post: {
+    positionW: AxisControl;
+    scaleW: AxisControl;
+    mirrorW: HTMLButtonElement;
+    rotationW: AxisControl[];
+    shearW: AxisControl[];
+  };
+}
+
+/**
+ * Live handles into the "Post" group: the post-affine's
+ * Position/Rotation/Scale/Shear rows (the pre-affine's channels, decomposed
+ * by `affine.ts`'s `decomposeAffine`), its Scale mirror toggles, the
+ * identity reset and the applicability note.
+ *
+ * Panel IA record (docs/panel-ia.md): Scene / Look. Consumers: every
+ * renderer (Points, Flame, Solid, Surface IFS/escape) in 3D and on every 4D
+ * route through the w-identity lift; shape-emitter steps skip it.
+ * Lifetime: document (`Transform.post`). Edit behavior: live, exactly as
+ * the pre-affine rows beside it.
+ */
+interface PostControls {
+  channels: Record<Channel, AxisControl[]>;
+  mirror: HTMLButtonElement[];
+  reset: HTMLButtonElement;
+  note: HTMLElement;
 }
 
 /** The automatic scale may follow XYZ outside the explicit W wire domain. */
@@ -2625,12 +2690,30 @@ interface EditorState {
      * {@link Ui.writeOpticsField}). */
     optics: SurfaceOptics | undefined;
     /** Working copy of the transform's optional POST-AFFINE (flam3's
-     * `post=`, import-only this PR) — a CLONE of the document's object,
-     * `undefined` exactly when the map authors none. No rows render for
-     * it; the working copy exists purely so an imported post SURVIVES
-     * every emitted edit (see {@link Ui.emitGeometry}). */
+     * `post=`) — a CLONE of the document's object, `undefined` exactly
+     * when the map authors none (or the Post rows have returned it to the
+     * identity). An untouched post rides every emitted edit verbatim; the
+     * Post rows recompose it from {@link EditorState.postParts}. */
     post: Affine | undefined;
   };
+  /**
+   * The Post rows' channel values. Decomposed from the document's post
+   * only when that post changes from outside (selection, undo, import);
+   * across the editor's own edits they are kept, so a drag past 90° or a
+   * Mirror X toggle is not re-expressed as an equivalent Euler branch or a
+   * Y mirror mid-gesture (see {@link Ui.syncPostParts}).
+   */
+  postParts: AffineParts;
+  /**
+   * The post counterpart of {@link finishTouched}: once a Post row moves,
+   * an identity post is emitted as an explicit `post: undefined`, the only
+   * way `state.ts`'s merging `updateTransform` can REMOVE the document's
+   * key. Reset on sync.
+   */
+  postTouched: boolean;
+  /** Whether the edited map is a shape emitter, which skips the post. */
+  postEmitter: boolean;
+  postControls: PostControls;
   /**
    * Has the user moved a finish slider or picked a bundle since this
    * editor was built or last synced? Until then the emitted geometry
@@ -9944,12 +10027,11 @@ export class Ui {
       // presence discipline: the rows edit this object in place and the
       // document's own stays untouched until the edit is emitted.
       optics: cloneSurfaceOptics(transform.optics),
-      // The per-transform POST-AFFINE (flam3's post=, import-only): cloned
-      // deep and RAW-presence like the color pair, so an imported post
-      // SURVIVES an editing session — every emitted edit carries it back —
-      // while a map that authors none emits geometry with no `post` key at
-      // all. No rows render for it (there is no editing surface this PR);
-      // survival through unrelated edits is the whole contract.
+      // The per-transform POST-AFFINE (flam3's post=): cloned deep and
+      // RAW-presence like the color pair, so an imported post SURVIVES an
+      // editing session — every emitted edit carries it back — while a map
+      // that authors none emits geometry with no `post` key at all until a
+      // Post row moves.
       post: transform.post
         ? { m: [...transform.post.m], t: clone3(transform.post.t) }
         : undefined,
@@ -10078,6 +10160,13 @@ export class Ui {
         ? null
         : this.buildPatternControls(geometry.surfacePattern, openGroup);
     const { list, add } = this.buildVariationsGroup(openGroup);
+    // Post sits directly below Variations: the pipeline order a step runs
+    // (affine -> variations -> POST), and the group whose note depends on
+    // whether the Variations above are empty.
+    const postParts = postPartsOf(geometry.post);
+    const postControls = this.buildPostGroup(postParts, openGroup);
+    // Nothing to reset on a map that authors no post.
+    postControls.reset.disabled = geometry.post === undefined;
     // Placed last (after Variations): a deliberate choice to leave the
     // existing layout for every ordinary (flat) transform undisturbed — this
     // is purely an opt-in extension appended at the end, always built (never
@@ -10091,6 +10180,10 @@ export class Ui {
       finishTouched: false,
       patternTouched: false,
       opticsTouched: false,
+      postParts,
+      postTouched: false,
+      postEmitter: transform.emitter !== undefined,
+      postControls,
       controls,
       mirror,
       weightControl,
@@ -12084,6 +12177,9 @@ export class Ui {
   private renderVariationRows(): void {
     const editor = this.editor;
     if (!editor) return;
+    // The Post note reads the variation count; every add/remove/sync
+    // lands here.
+    this.updatePostNote();
     editor.variationList.replaceChildren();
     editor.variationControls = [];
     editor.swirlRadius = null;
@@ -12489,6 +12585,182 @@ export class Ui {
   }
 
   /**
+   * Build the "Post" group: the post-affine (`Transform.post`, flam3's
+   * `post=`) through the pre-affine's own Position/Rotation/Scale/Shear
+   * channels and ranges, plus a reset to the identity. The rows edit
+   * {@link EditorState.postParts}; every move recomposes the matrix, and an
+   * identity result removes the key (absent means classic). Record:
+   * {@link PostControls}.
+   */
+  private buildPostGroup(parts: AffineParts, openGroup: string): PostControls {
+    const group = this.createEditorGroup("Post", openGroup);
+    const note = this.doc.createElement("p");
+    note.id = "transformPostNote";
+    note.className = "flame-hint";
+    note.setAttribute("aria-live", "polite");
+    group.appendChild(note);
+
+    const channels: Record<Channel, AxisControl[]> = {
+      position: [],
+      rotation: [],
+      scale: [],
+      shear: [],
+    };
+    let mirror: HTMLButtonElement[] = [];
+    for (const channel of CHANNEL_ORDER) {
+      const spec = CHANNELS[channel];
+      const sub = this.appendFourDSubGroup(group, spec.title);
+      (spec.axisLabels ?? AXES).forEach((axisLabel, axis) => {
+        const control = this.buildFourDRow(
+          sub,
+          axisLabel,
+          `Post ${spec.title} ${axisLabel}`,
+          spec.min,
+          spec.max,
+          spec.step,
+          parts[channel][axis],
+          spec.toSlider,
+          // Read the CURRENT model at input time: the Scale channel's
+          // magnitude-only slider re-applies its sign (CHANNELS.scale).
+          (slider) =>
+            spec.fromSlider(slider, this.editor?.postParts[channel][axis] ?? 1),
+          spec.format,
+          (model) => this.onPostInput(channel, axis, model),
+          spec.precision,
+        );
+        for (const input of [control.slider, control.numeric.numberInput]) {
+          input.setAttribute(
+            "aria-describedby",
+            [input.getAttribute("aria-describedby"), note.id]
+              .filter(Boolean)
+              .join(" "),
+          );
+        }
+        channels[channel].push(control);
+      });
+      if (channel === "scale") {
+        mirror = this.buildMirrorRow(
+          sub,
+          AXES.map((axisLabel, axis) => ({
+            label: axisLabel,
+            ariaLabel: `Mirror Post Scale ${axisLabel}`,
+            pressed: parts.scale[axis] < 0,
+            onToggle: () => this.onPostMirrorToggle(axis),
+          })),
+        );
+      }
+    }
+
+    const reset = this.doc.createElement("button");
+    reset.type = "button";
+    reset.className = "btn btn-ghost post-reset";
+    reset.textContent = "Reset post";
+    reset.setAttribute("aria-label", "Reset post to identity");
+    reset.addEventListener("click", () => this.onPostReset());
+    group.appendChild(reset);
+
+    this.transformEditor.appendChild(group);
+    return { channels, mirror, reset, note };
+  }
+
+  /** Recompose the working post from {@link EditorState.postParts}; an
+   * exact identity becomes absence. */
+  private recomposePost(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    // `+ 0` folds the -0 a zero angle leaves in rotationMatrixXYZ.
+    const composed = composeAffine(editor.postParts);
+    const post: Affine = {
+      m: composed.m.map((v) => v + 0),
+      t: [composed.t[0] + 0, composed.t[1] + 0, composed.t[2] + 0],
+    };
+    editor.geometry.post = isIdentityAffine(post) ? undefined : post;
+    editor.postTouched = true;
+    editor.postControls.reset.disabled = editor.geometry.post === undefined;
+  }
+
+  private onPostInput(channel: Channel, axis: number, model: number): void {
+    const editor = this.editor;
+    if (!editor) return;
+    editor.postParts[channel][axis] = model;
+    this.recomposePost();
+    this.emitGeometry();
+  }
+
+  /** Flip one post scale axis's sign — {@link onMirrorToggle}'s twin. */
+  private onPostMirrorToggle(axis: number): void {
+    const editor = this.editor;
+    if (!editor) return;
+    const model = -editor.postParts.scale[axis];
+    editor.postParts.scale[axis] = model;
+    editor.postControls.channels.scale[axis].readout.textContent =
+      CHANNELS.scale.format(model);
+    editor.postControls.mirror[axis].setAttribute(
+      "aria-pressed",
+      String(model < 0),
+    );
+    this.recomposePost();
+    this.emitGeometryAndCommit();
+  }
+
+  /** Return the post to the identity: the key leaves the document. */
+  private onPostReset(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    editor.postParts = postPartsOf(undefined);
+    this.recomposePost();
+    this.syncPostControls();
+    this.emitGeometryAndCommit();
+  }
+
+  /**
+   * Re-derive the Post rows after a sync — but only when the document's
+   * post is no longer what the rows compose to. The editor's own edits
+   * come back through here as the very matrix the rows composed, and
+   * re-decomposing that would re-express a 100° rotation as its 80° Euler
+   * twin or move a Mirror X onto Y while the user is mid-drag.
+   */
+  private syncPostParts(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    if (!samePost(composeAffine(editor.postParts), editor.geometry.post)) {
+      editor.postParts = postPartsOf(editor.geometry.post);
+    }
+    this.syncPostControls();
+    this.updatePostNote();
+  }
+
+  private syncPostControls(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    const { postParts, postControls } = editor;
+    for (const channel of CHANNEL_ORDER) {
+      const spec = CHANNELS[channel];
+      postControls.channels[channel].forEach((control, axis) => {
+        const model = postParts[channel][axis];
+        syncLinearEditorValue(control, spec.toSlider(model), spec);
+        control.readout.textContent = spec.format(model);
+      });
+    }
+    postControls.mirror.forEach((button, axis) => {
+      button.setAttribute("aria-pressed", String(postParts.scale[axis] < 0));
+    });
+    postControls.reset.disabled = editor.geometry.post === undefined;
+  }
+
+  /** The Post group's applicability note: a shape emitter skips the post,
+   * and with no variations the post only composes into the affine. */
+  private updatePostNote(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    editor.postControls.note.textContent = editor.postEmitter
+      ? "Shape emitters skip the post. Set Shape to None to use it."
+      : editor.variations.length === 0
+        ? "Without variations, the post just composes into the affine above."
+        : "Applied after the variations.";
+  }
+
+  /**
    * Build one row of the 4D group: the same shape as the per-axis rows the
    * Position/Rotation/Scale/Shear loop and {@link buildWeightControl} build
    * (axis label, slider, live readout) — factored out here because each of
@@ -12779,8 +13051,136 @@ export class Ui {
       ),
     );
 
+    const post = this.buildPostWRows(details, w?.post);
+
     this.transformEditor.appendChild(details);
-    return { positionW, scaleW, scaleWNote, mirrorW, rotationW, shearW };
+    return { positionW, scaleW, scaleWNote, mirrorW, rotationW, shearW, post };
+  }
+
+  /**
+   * The 4D group's "Post W" rows: the post-affine's own w-plane terms
+   * (`WExtension.post`, see `types.ts`'s `WPostExtension`). They live in
+   * the 4D group, the editor's one home for `w` fields, rather than in
+   * Post, whose rows are the 3D matrix. Writes are sparse through
+   * {@link mutateWPost}; returning a row to its identity leaves an
+   * identity entry that persist and the flatness rule both read as absent.
+   */
+  private buildPostWRows(
+    details: HTMLElement,
+    wPost: WPostExtension | undefined,
+  ): FourDControls["post"] {
+    const positionGroup = this.appendFourDSubGroup(details, "Post Position W");
+    const positionW = this.buildFourDRow(
+      positionGroup,
+      "W",
+      "Post Position W",
+      MIN_W_POSITION,
+      MAX_W_POSITION,
+      0.01,
+      wPost?.position ?? 0,
+      (v) => v,
+      (v) => v,
+      (v) => v.toFixed(2),
+      (model) => {
+        this.mutateWPost((p) => {
+          p.position = model;
+        });
+        this.emitGeometry();
+      },
+    );
+
+    const scaleGroup = this.appendFourDSubGroup(details, "Post Scale W");
+    const scaleInitial = wPost?.scale ?? 1;
+    const scaleW = this.buildFourDRow(
+      scaleGroup,
+      "W",
+      "Post Scale W",
+      MIN_W_SCALE,
+      MAX_W_SCALE,
+      0.01,
+      scaleInitial,
+      (v) => Math.abs(v),
+      // Magnitude-only, like Scale W: keep the current sign.
+      (v) => ((this.editor?.geometry.w?.post?.scale ?? 1) < 0 ? -v : v),
+      (v) => v.toFixed(2),
+      (model) => {
+        this.mutateWPost((p) => {
+          p.scale = model;
+        });
+        this.emitGeometry();
+      },
+    );
+    const [mirrorW] = this.buildMirrorRow(scaleGroup, [
+      {
+        label: "W",
+        ariaLabel: "Mirror Post Scale W",
+        pressed: scaleInitial < 0,
+        onToggle: () => {
+          const model = -(this.editor?.geometry.w?.post?.scale ?? 1);
+          this.mutateWPost((p) => {
+            p.scale = model;
+          });
+          this.syncFourDControls();
+          this.emitGeometryAndCommit();
+        },
+      },
+    ]);
+
+    const rotationGroup = this.appendFourDSubGroup(details, "Post Rotation W");
+    const rotationW = W_PLANES.map((plane, i) =>
+      this.buildFourDRow(
+        rotationGroup,
+        W_PLANE_LABELS[i],
+        `Post Rotation ${W_PLANE_LABELS[i]}`,
+        radToDeg(MIN_W_ANGLE),
+        radToDeg(MAX_W_ANGLE),
+        1,
+        wPost?.rotation?.[plane] ?? 0,
+        exactDegrees,
+        degToRad,
+        (v) => `${displayDegrees(v)}°`,
+        (model) => {
+          this.mutateWPost((p) => {
+            p.rotation = { ...p.rotation, [plane]: model };
+          });
+          this.emitGeometry();
+        },
+        EXACT_DEGREE_PRECISION,
+      ),
+    );
+
+    const shearGroup = this.appendFourDSubGroup(details, "Post Shear W");
+    const shearW = W_PLANES.map((plane, i) =>
+      this.buildFourDRow(
+        shearGroup,
+        W_PLANE_LABELS[i],
+        `Post Shear ${W_PLANE_LABELS[i]}`,
+        MIN_W_SHEAR,
+        MAX_W_SHEAR,
+        0.01,
+        wPost?.shear?.[plane] ?? 0,
+        (v) => v,
+        (v) => v,
+        (v) => v.toFixed(2),
+        (model) => {
+          this.mutateWPost((p) => {
+            p.shear = { ...p.shear, [plane]: model };
+          });
+          this.emitGeometry();
+        },
+      ),
+    );
+    return { positionW, scaleW, mirrorW, rotationW, shearW };
+  }
+
+  /** {@link mutateW} for the post's w-plane block: materializes `w` and
+   * `w.post` only as the fired row needs them. */
+  private mutateWPost(mutate: (p: WPostExtension) => void): void {
+    this.mutateW((block) => {
+      const post: WPostExtension = block.post ?? {};
+      mutate(post);
+      block.post = post;
+    });
   }
 
   /**
@@ -12885,6 +13285,31 @@ export class Ui {
       fourD.shearW[i].numeric.setValue(val);
       fourD.shearW[i].readout.textContent = val.toFixed(2);
     });
+
+    const post = w?.post;
+    const postPos = post?.position ?? 0;
+    syncLinearEditorValue(fourD.post.positionW, postPos, {
+      min: MIN_W_POSITION,
+      max: MAX_W_POSITION,
+      step: 0.01,
+    });
+    fourD.post.positionW.readout.textContent = postPos.toFixed(2);
+    const postScale = post?.scale ?? 1;
+    syncLinearEditorValue(fourD.post.scaleW, Math.abs(postScale), {
+      min: MIN_W_SCALE,
+      max: MAX_W_SCALE,
+      step: 0.01,
+    });
+    fourD.post.scaleW.readout.textContent = postScale.toFixed(2);
+    fourD.post.mirrorW.setAttribute("aria-pressed", String(postScale < 0));
+    W_PLANES.forEach((plane, i) => {
+      const rad = post?.rotation?.[plane] ?? 0;
+      fourD.post.rotationW[i].numeric.setValue(exactDegrees(rad));
+      fourD.post.rotationW[i].readout.textContent = `${displayDegrees(rad)}°`;
+      const val = post?.shear?.[plane] ?? 0;
+      fourD.post.shearW[i].numeric.setValue(val);
+      fourD.post.shearW[i].readout.textContent = val.toFixed(2);
+    });
   }
 
   private syncEditor(transform: Transform, transformCount: number): void {
@@ -12898,7 +13323,8 @@ export class Ui {
       weight: transform.weight ?? 1,
       w: cloneW(transform.w),
       // The post rides the sync too (raw presence, cloned deep) — an
-      // undo/preset landing under a stable selection still carries it.
+      // undo/preset landing under a stable selection still carries it; its
+      // rows follow in syncPostParts below.
       post: transform.post
         ? { m: [...transform.post.m], t: clone3(transform.post.t) }
         : undefined,
@@ -12917,6 +13343,9 @@ export class Ui {
     editor.finishTouched = false;
     editor.patternTouched = false;
     editor.opticsTouched = false;
+    editor.postTouched = false;
+    editor.postEmitter = transform.emitter !== undefined;
+    this.syncPostParts();
     for (const channel of CHANNEL_ORDER) {
       const spec = CHANNELS[channel];
       editor.controls[channel].forEach((control, axis) => {
@@ -13140,6 +13569,9 @@ export class Ui {
       // The post, sparse exactly like `w`: present-only, cloned, so an
       // imported post rides every edit and an unauthored one emits no key
       // (state.ts's updateTransform merges — absence preserves absence).
+      // Once a Post row has moved, an identity post is emitted as an
+      // explicit `post: undefined` — the finish idiom: omission would
+      // leave the document's old post in place under the merge.
       ...(editor.geometry.post !== undefined
         ? {
             post: {
@@ -13147,7 +13579,9 @@ export class Ui {
               t: clone3(editor.geometry.post.t),
             },
           }
-        : {}),
+        : editor.postTouched
+          ? { post: undefined }
+          : {}),
     };
     if (editor.target === "final") {
       // The lens's color pair, sparse like the base map's below: absent until

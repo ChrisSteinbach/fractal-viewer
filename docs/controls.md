@@ -973,6 +973,17 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     one-step shortcut, **Transforms → Add emitter shape** creates and selects
     a new shaped map with this group already open. The final-transform
     lens has no Shape group because it is never picked.
+  - **Post** — the map's post-affine (flam3's `post=`), applied after the
+    variation sum and before symmetry, through the same Position / Rotation
+    / Scale (with Mirror) / Shear rows as the pre-affine. An imported post
+    shows as its exact decomposition (`affine.ts`'s `decomposeAffine`), and
+    **Reset post** returns it to the identity, which removes it from the
+    document. The rows keep the values you typed across your own edits; they
+    are re-derived only when the post changes from outside (selection, undo,
+    import). A map with no variations still applies a post, but it only
+    composes into the affine above, which the group's note says; shape
+    emitters skip it. The final lens has the group too. Its 4D terms are the
+    **Post Position / Scale / Rotation / Shear W** rows in the **4D** group.
   - **Color → Index / Speed** — the flam3 per-xform color pair, one
     group below **Weight**. **Index** sets this map's **By Transform** hue in
     Points, Flame, Solid, and Surface. It also sets the gradient coordinate
@@ -2132,7 +2143,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   group, with **Position W**, **Scale W** (tracks the map's live mean 3D
   contraction with an "(auto)" marker until set explicitly), and the
   **Rotation XW/YW/ZW** and **Shear XW/YW/ZW** planes editable exactly like
-  the 3D sliders — zero every field in the group and the system drops back to
+  the 3D sliders, then the same four as **Post … W** rows for the post-affine's
+  own w-plane terms (Post Scale W reads 1 while unset, the post's identity) —
+  zero every field in the group and the system drops back to
   the 3D path live. **Auto-tumble (XY+ZW)** pauses/resumes the rotation
   (starting paused when the OS asks for reduced motion, though the
   Shift-drag/Shift-wheel gestures above always work regardless) and **Tumble
