@@ -7,7 +7,7 @@ through the same panel buttons and drag-drop as the JSON scene files.
 
 ## Why the mapping is mostly exact
 
-Four facts line the two vocabularies up better than they first appear:
+Five facts line the two vocabularies up better than they first appear:
 
 1. **The affine group matches.** A flame xform's `coefs="a b c d e f"` is an
    arbitrary 2D affine map (`x' = a·x + c·y + e`, `y' = b·x + d·y + f` —
@@ -150,6 +150,39 @@ Four facts line the two vocabularies up better than they first appear:
    (`derivedColorIndex`) and `DEFAULT_COLOR_SPEED` apply and the file renders
    as it always did.
 
+5. **The per-xform opacity matches.** An xform's `opacity` in `[0, 1]` is
+   `Transform.opacity`. The map still iterates and still walks the color
+   coordinate; only the deposit of each point it plots is weighted. flam3
+   does not weight it linearly: `xform_precalc` stores
+   `vis_adjusted = adjust_percentage(opacity)` (interpolation.c),
+   `10^(−log2(1/opacity))` = `10^log2(opacity)`, as the sample's fourth
+   component, and rect.c scales BOTH the bucket's color and its count by it
+   (skipping the bucket outright at exactly 0). So 0.5 deposits at 0.1 and
+   0.25 at 0.01. `chaos-game.ts`'s `resolvePlotWeight` is that curve and the
+   one definition; the CPU accumulators and both GPU packers resolve through
+   it. Keyed on the base map, so every kaleidoscope copy plots as its map.
+   Absent is 1 and the deposit is the pre-feature one bit for bit.
+
+   Weight cannot stand in for it. Weight changes how often a map is picked,
+   which reshapes the attractor at every scale (weight 0 removes the map:
+   Sierpinski minus one map collapses to a segment). Opacity leaves the
+   orbit alone: it hides the top-level piece `f_k(A)` while that piece's
+   images under the other maps still plot. Authors use opacity 0 for helper
+   maps that steer the orbit without showing up. 969 of the 55,288 local
+   corpus genomes (1.8%) use an xform opacity below 1: 569 at 0, 436
+   fractional (a genome can do both).
+
+   Only the density renders read it: Flame and Solid, in 3D and 4D, under
+   every color mode. The point cloud has no deposit to weigh and Surface
+   descends maps rather than plotting them, so both ignore it (a hidden
+   helper map shows in Points).
+
+   A `<finalxform>`'s `opacity` is something else in flam3: the probability
+   of applying the lens at all (`flam3_iterate`), with the plotted sample
+   keeping the picked xform's visibility. Our lens always applies, so import
+   warns on a final opacity below 1 and stores none. 39 of the 23,059
+   corpus finalxforms (0.07% of genomes) carry one.
+
 ## A deliberate deviation: the fold family isn't flam3's
 
 Fact 2 above has a carve-out. Fifty-nine of our sixty-four `VARIATION_TYPES` are
@@ -236,7 +269,8 @@ more valuable property to protect.
 | `weight`                                                    | `Transform.weight`; all-equal weights omitted (uniform)                                                                                   |
 | `weight ≤ 0` xform                                          | **skipped + warning**                                                                                                                     |
 | `chaos` (xaos)                                              | `Transform.chaos` row: sanitized, pad/truncated to the base xform count, reindexed around any dropped xform — see "Xaos" below            |
-| `opacity="0"`                                               | imported visible + warning (no per-map opacity)                                                                                           |
+| `opacity`                                                   | `Transform.opacity`, clamped to `[0, 1]`; `1` or absent ⇒ key omitted (fact 5)                                                            |
+| `opacity` on `<finalxform>` below 1                         | **ignored + warning** (flam3's lens-application probability; ours always applies)                                                         |
 | `color`                                                     | `Transform.colorIndex`, clamped to `[0, 1]`; absent ⇒ key omitted                                                                         |
 | `color_speed`                                               | `Transform.colorSpeed`, clamped to `[0, 1]`; wins over `symmetry` when both appear                                                        |
 | `symmetry` (deprecated)                                     | `Transform.colorSpeed = (1 - symmetry) / 2`, clamped                                                                                      |
@@ -407,6 +441,8 @@ The export writes the system's **XY shadow**:
   parser also derives `animate` from `symmetry`, so a `color_speed="0"` map
   writes `symmetry="1"` and is left out of rotational animation — exactly as
   a flam3 symmetry xform should be.
+- A map's `opacity` is written when it is below 1, onto every baked
+  kaleidoscope copy of the map; flam3 reads an absent one as 1.
 - `<finalxform>` is written with its RESOLVED color pair
   (`resolveFinalColor`): an authored speed as is, an absent one as
   `color_speed="0"`. Leaving the attribute off would let flam3 read its own
@@ -837,7 +873,8 @@ with its own warning; the file holds the uninflated genome.
 
 - z / w structure (projection — warned), including the depth lift and
   inflate.
-- Animation/motion attributes, per-xform opacity.
+- Animation/motion attributes.
+- A final xform's opacity (import — warned; see fact 5).
 - The ~90 flam3/Apophysis variations we don't implement (import — warned,
   aggregated). The affine skeleton still imports, which often preserves the
   large-scale composition.

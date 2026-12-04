@@ -57,6 +57,19 @@ they say more.
   no offset moved. The kernels blend `plotColor` only when the lensed point
   is adopted, mirroring the CPU `pc`; `xform-color` and
   `hyperfern-structural` carry a recolor-only lens that pins it.
+  PLOT OPACITY rides the first trailing pad word after the color pair
+  (3D byte 276, Slot4 324) as `plotHide = 1 − resolvePlotWeight(opacity)`,
+  the complement so the zero default (lens slot, B slots, every slot
+  before the field) reads fully visible; no offset moved and two pad words
+  remain. Replicated across kaleidoscope copies like the color pair. The
+  kernels scale the fixed-point deposit (and the echo's and every tiled
+  image's) by `1 − plotHide`, exactly 1.0 for a map without one. The CPU
+  accumulators (flame, voxel, both twins) drop a weight-0 point after the
+  lens and post-word drew their rng, and otherwise multiply every deposit
+  by it (`* 1` is exact, so the absent path is the old bits). The voxel
+  running mean becomes `vis / d`, which is `1 / d` exactly at weight 1.
+  `xform-color` and `hyperfern-structural` carry a hidden and a
+  half-visible map (`FERN_OPACITY`) that pin it.
   THE SLOT WIRE IS APPEND-ONLY. SPARSE-LANE VERDICT (2026-11-30): one lane
   PER `VariationType` (25 lanes, type-indexed `foldRadii`/`varParams`
   blocks) could not absorb flam3's 99 variations and their parameters, so

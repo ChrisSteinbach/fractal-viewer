@@ -1014,6 +1014,18 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     no recolor — and `1` paints every plotted point at its **Index**. Flame
     and Solid use it with a gradient palette; Points and Surface ignore it.
     Returning Speed to `0` removes the field.
+  - **Color → Opacity** — a base map's plot opacity (flam3's per-xform
+    `opacity`), the third row of the same group. It dims what this map
+    plots in Flame and Solid, through flam3's own curve (`0.5` deposits a
+    tenth as strongly), under every color mode, not just a gradient palette.
+    It never moves the orbit: at `0` the map still shapes the fractal but
+    none of its own points show, which is how flam3 authors build helper
+    maps. Points and Surface ignore it. An edit restarts a Flame or Solid
+    render once it settles, reusing the seed. The row shows `1.00` for a map
+    that authors none, stays unset until it moves, and returning it to `1`
+    removes the field. The final transform has no Opacity row: flam3's final
+    `opacity` means the chance of applying the lens, which this document
+    does not model.
   - **Finish** — one group below **Color**: how this map's part of the
     surface catches light in a **◈ Surface** render, and nowhere else (the
     cloud, the flame and the solid never read it). Six sliders:

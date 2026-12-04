@@ -46,6 +46,15 @@ they say more.
   the coordinate (flame, voxel, both twins, both packers), the `.flame`
   export, `persist.ts`'s omit-the-default and `morph.ts`'s absent side
   resolve through it. Record: `docs/flame-interop.md` "The lens matches".
+  PLOT OPACITY: `resolvePlotWeight` is the one definition of
+  `Transform.opacity`'s deposit weight, flam3's `adjust_percentage` curve
+  (`10^log2(opacity)`; absent and 1 are 1, exactly 0 is 0), and
+  `preparePlotWeights` the per-BASE-map array both preparers carry as
+  `plotWeight` (`null` when every map is at 1, so the hot loops run the
+  pre-feature deposit). It weighs deposits only, never the orbit, the pick
+  or the color walk. Morph lerps the raw value (absent side 1); mutation
+  carries it verbatim, drawing nothing, so a hidden map stays hidden.
+  Record: `docs/flame-interop.md` fact 5.
   `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
   map, entry j scales the pick of base j next, `systemHasChaos`/
   `chaosRowIsNonTrivial`/`resolveChaosEntry` the ONE definitions; picks
