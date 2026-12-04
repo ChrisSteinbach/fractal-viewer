@@ -3482,16 +3482,16 @@ describe("Ui.renderTransformEditor", () => {
       "Post Rotation W",
       "Post Shear W",
     ]);
-    // 12 axis sliders (4 channels × 3) + 1 weight slider + 2 color sliders
-    // (Index, Speed) + 6 finish sliders + 2 pattern sliders (Scale,
+    // 12 axis sliders (4 channels × 3) + 1 weight slider + 3 color sliders
+    // (Index, Speed, Opacity) + 6 finish sliders + 2 pattern sliders (Scale,
     // Strength) + 8 in the 4D group (Position W, Scale W, 3 Rotation W,
     // 3 Shear W — always built, just collapsed for a w-less transform like
     // this one); a plain transform has no variations, so the Variations
     // group adds no range sliders (just a menu).
-    // 31 classic rows + the three optics rows (glass index, distortion,
-    // optical scale) + the Post group's 12 channel rows + the 4D group's
-    // 8 Post W rows.
-    expect(editorSliders()).toHaveLength(54);
+    // 32 classic rows (Opacity among them) + the three optics rows (glass
+    // index, distortion, optical scale) + the Post group's 12 channel rows +
+    // the 4D group's 8 Post W rows.
+    expect(editorSliders()).toHaveLength(55);
   });
 
   it("pairs every rendered dynamic range and retains formatted/unit readouts", () => {
@@ -4670,10 +4670,10 @@ describe("Ui.renderTransformEditor", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());
     ui.renderTransformEditor(transforms[0], 0, transforms.length);
-    // 31 classic rows + the three optics rows (glass index, distortion,
-    // optical scale) + the Post group's 12 channel rows + the 4D group's
-    // 8 Post W rows.
-    expect(editorSliders()).toHaveLength(54);
+    // 32 classic rows (Opacity among them) + the three optics rows (glass
+    // index, distortion, optical scale) + the Post group's 12 channel rows +
+    // the 4D group's 8 Post W rows.
+    expect(editorSliders()).toHaveLength(55);
 
     ui.renderTransformEditor(null, null, 1);
     expect(document.getElementById("transformEditor")?.children).toHaveLength(
@@ -4842,6 +4842,53 @@ describe("Ui transform color editor", () => {
     const geometry = vi.mocked(handlers.onTransformGeometry).mock.calls[0][1];
     expect(geometry).not.toHaveProperty("colorIndex");
     expect(geometry).not.toHaveProperty("colorSpeed");
+  });
+
+  it("shows a map's Opacity row at 1.00 when it authors none, and none on the final", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(unauthored, 1, 4);
+    expect(editorReadout("Plot opacity").textContent).toBe("1.00");
+
+    ui.renderTransformEditor({ ...unauthored, id: 0 }, "final", 4);
+    expect(
+      document.querySelector('#transformEditor [aria-label="Plot opacity"]'),
+    ).toBeNull();
+  });
+
+  it("authors opacity when its row moves, and leaves it absent through other edits", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(unauthored, 1, 4);
+
+    const positionX = editorSlider("Position X");
+    positionX.value = "0.4";
+    positionX.dispatchEvent(new Event("input"));
+    const opacity = editorSlider("Plot opacity");
+    opacity.value = "0.25";
+    opacity.dispatchEvent(new Event("input"));
+
+    const calls = vi.mocked(handlers.onTransformGeometry).mock.calls;
+    expect(calls[0][1]).not.toHaveProperty("opacity");
+    expect(calls.at(-1)![1].opacity).toBe(0.25);
+    expect(calls.at(-1)![1]).not.toHaveProperty("colorIndex");
+  });
+
+  it("removes an authored opacity when its row returns to 1", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor({ ...unauthored, opacity: 0 }, 1, 4);
+    expect(editorReadout("Plot opacity").textContent).toBe("0.00");
+
+    const opacity = editorSlider("Plot opacity");
+    opacity.value = "1";
+    opacity.dispatchEvent(new Event("input"));
+
+    const geometry = vi.mocked(handlers.onTransformGeometry).mock.calls[0][1];
+    expect(geometry).toHaveProperty("opacity");
+    expect(geometry.opacity).toBeUndefined();
   });
 
   it("emits nothing when a transform is merely selected and deselected", () => {

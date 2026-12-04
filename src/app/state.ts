@@ -1839,6 +1839,7 @@ export function updateTransform(
     | "w"
     | "colorIndex"
     | "colorSpeed"
+    | "opacity"
     | "finish"
     | "surfacePattern"
     | "optics"

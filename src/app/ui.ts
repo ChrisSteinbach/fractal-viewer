@@ -366,6 +366,7 @@ type Geometry = Pick<
   | "w"
   | "colorIndex"
   | "colorSpeed"
+  | "opacity"
   | "finish"
   | "surfacePattern"
   | "optics"
@@ -2445,6 +2446,11 @@ function colorSummary(t: Transform): string[] {
   if (t.colorSpeed !== undefined) {
     lines.push(`Color speed: ${t.colorSpeed.toFixed(2)}`);
   }
+  // Opacity's absent default IS a constant (1), and the document never
+  // stores it, so presence is the test here too.
+  if (t.opacity !== undefined) {
+    lines.push(`Opacity: ${t.opacity.toFixed(2)}`);
+  }
   return lines;
 }
 
@@ -2568,6 +2574,10 @@ interface ColorControls {
   index: AxisControl;
   /** The blend-fraction row — `Transform.colorSpeed`. */
   speed: AxisControl;
+  /** The plot-opacity row — `Transform.opacity` — or `null` for the final
+   * transform, whose flam3 opacity means something else (see
+   * `flame-file.ts`) and which this document does not carry. */
+  opacity: AxisControl | null;
   /**
    * What the Index row shows while `colorIndex` is absent: `chaos-game.ts`'s
    * {@link derivedColorIndex} for this map's slot in the system. Re-resolved
@@ -2663,6 +2673,9 @@ interface EditorState {
     /** Working copy of the transform's optional color speed —
      * {@link colorIndex}'s twin in every respect. */
     colorSpeed: number | undefined;
+    /** Working copy of the transform's optional plot opacity — the same
+     * sparse discipline; `undefined` also once the row returns to 1. */
+    opacity: number | undefined;
     /** Working copy of the transform's optional surface finish — a CLONE
      * of the document's object (the finish rows mutate it in place, and
      * the document's transform must never be), `undefined` exactly when
@@ -2747,6 +2760,13 @@ interface EditorState {
    * `finishTouched`.
    */
   opticsTouched: boolean;
+  /**
+   * The opacity counterpart of {@link finishTouched}: once the Opacity row
+   * moves, a return to 1 (fully visible, the classic) is emitted as an
+   * explicit `opacity: undefined`, the only way the merging
+   * `updateTransform` can REMOVE the document's key. Reset on sync.
+   */
+  opacityTouched: boolean;
   controls: Record<Channel, AxisControl[]>;
   /** The Scale group's per-axis mirror toggles: pressed ⇔ that axis's
    * scale is negative (a reflection). */
@@ -10017,6 +10037,7 @@ export class Ui {
       // buildColorControls.
       colorIndex: transform.colorIndex,
       colorSpeed: transform.colorSpeed,
+      opacity: transform.opacity,
       // Raw presence like the color pair, but CLONED: the finish rows edit
       // this object in place, and the document's own must stay untouched
       // until the edit is emitted through the handler.
@@ -10134,6 +10155,7 @@ export class Ui {
       transformCount,
       geometry.colorIndex,
       geometry.colorSpeed,
+      geometry.opacity,
       openGroup,
     );
     // Finish sits directly below Color: the other whole-map property a
@@ -10180,6 +10202,7 @@ export class Ui {
       finishTouched: false,
       patternTouched: false,
       opticsTouched: false,
+      opacityTouched: false,
       postParts,
       postTouched: false,
       postEmitter: transform.emitter !== undefined,
@@ -11065,12 +11088,21 @@ export class Ui {
    * point it plots (flam3's `<finalxform>` `color`/`color_speed`). Its rows
    * resolve through `chaos-game.ts`'s {@link resolveFinalColor} — absent is
    * speed 0, no recolor — and Surface never reads it (a lens is not a slot).
+   *
+   * A base map also gets an Opacity row (`Transform.opacity`, flam3's
+   * per-xform `opacity`): how strongly the points this map plots are
+   * deposited, through flam3's own curve (`chaos-game.ts`'s
+   * resolvePlotWeight). It lives here because it is the same kind of thing
+   * — how the map LOOKS in a density render, never where its points go —
+   * and, unlike Index/Speed, it applies under every Flame or Solid color
+   * mode, not just a gradient palette. Absent displays as 1.00.
    */
   private buildColorControls(
     target: number | "final",
     transformCount: number,
     colorIndex: number | undefined,
     colorSpeed: number | undefined,
+    opacity: number | undefined,
     openGroup: string,
   ): ColorControls {
     const group = this.createEditorGroup("Color", openGroup);
@@ -11097,10 +11129,12 @@ export class Ui {
       isFinal && (mode === "points" || mode === "surface")
         ? "Final color is used by Flame and Solid gradient palettes."
         : mode === "points"
-          ? "Index recolors Points immediately; Speed is used by Flame and Solid."
+          ? "Index recolors Points immediately; Speed and Opacity are used by Flame and Solid."
           : mode === "surface"
-            ? "Index restarts an IFS Surface using Palette; Speed is saved for Flame and Solid."
-            : `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`;
+            ? "Index restarts an IFS Surface using Palette; Speed and Opacity wait for Flame or Solid."
+            : isFinal
+              ? `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`
+              : `Changes restart ${mode === "flame" ? "Flame" : "Solid"}; Index and Speed need a gradient palette.`;
     group.appendChild(hint);
     if (isFinal) {
       this.appendPanelExplainer(
@@ -11112,7 +11146,7 @@ export class Ui {
       this.appendPanelExplainer(
         group,
         "How transform color works",
-        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Surface Palette uses Index but not Speed.",
+        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Opacity dims what this map plots in Flame and Solid; at 0 it still shapes the fractal but never shows. Surface Palette uses Index only.",
       );
     }
 
@@ -11140,9 +11174,19 @@ export class Ui {
       colorSpeed ?? (isFinal ? absentFinal.speed : DEFAULT_COLOR_SPEED),
       (value) => this.onColorSpeedInput(value),
     );
+    const opacityRow = isFinal
+      ? null
+      : this.buildColorRow(
+          group,
+          "Opacity",
+          "Plot opacity",
+          "How strongly this map's points show in Flame and Solid. 0 hides them; the fractal keeps its shape.",
+          opacity ?? 1,
+          (value) => this.onOpacityInput(value),
+        );
 
     this.transformEditor.appendChild(group);
-    return { index, speed, derivedIndex };
+    return { index, speed, opacity: opacityRow, derivedIndex };
   }
 
   /**
@@ -13333,6 +13377,7 @@ export class Ui {
       // forget them too or the next unrelated edit would write them back.
       colorIndex: transform.colorIndex,
       colorSpeed: transform.colorSpeed,
+      opacity: transform.opacity,
       finish: cloneFinish(transform.finish),
       surfacePattern: cloneSurfacePattern(transform.surfacePattern),
       optics: cloneSurfaceOptics(transform.optics),
@@ -13343,6 +13388,7 @@ export class Ui {
     editor.finishTouched = false;
     editor.patternTouched = false;
     editor.opticsTouched = false;
+    editor.opacityTouched = false;
     editor.postTouched = false;
     editor.postEmitter = transform.emitter !== undefined;
     this.syncPostParts();
@@ -13401,6 +13447,11 @@ export class Ui {
         (isFinal ? absentFinal.speed : DEFAULT_COLOR_SPEED);
       color.speed.numeric.setValue(speed);
       color.speed.readout.textContent = speed.toFixed(2);
+      if (color.opacity !== null) {
+        const opacity = editor.geometry.opacity ?? 1;
+        color.opacity.numeric.setValue(opacity);
+        color.opacity.readout.textContent = opacity.toFixed(2);
+      }
     }
     this.syncFinishControls();
     this.syncPatternControls();
@@ -13526,6 +13577,19 @@ export class Ui {
     this.emitGeometry();
   }
 
+  /** Author this map's plot opacity. Like the pair above, moving the row is
+   * what materializes the key; returning it to 1 (fully visible) clears the
+   * working copy, and {@link emitGeometry} then REMOVES the document's key
+   * (see EditorState.opacityTouched). */
+  private onOpacityInput(value: number): void {
+    const editor = this.editor;
+    if (!editor || !editor.colorControls?.opacity) return;
+    editor.geometry.opacity = value < 1 ? value : undefined;
+    editor.opacityTouched = true;
+    editor.colorControls.opacity.readout.textContent = value.toFixed(2);
+    this.emitGeometry();
+  }
+
   /** Emit one discrete editor mutation and then settle the target that owned
    * it. Capture before the mutation callback: an application handler may
    * synchronously refresh or clear the editor after accepting the geometry,
@@ -13616,6 +13680,13 @@ export class Ui {
         ...(editor.geometry.colorSpeed !== undefined
           ? { colorSpeed: editor.geometry.colorSpeed }
           : {}),
+        // Opacity, sparse like the pair, plus the finish idiom's explicit
+        // removal once touched: the row back at 1 must DELETE the key.
+        ...(editor.geometry.opacity !== undefined
+          ? { opacity: editor.geometry.opacity }
+          : editor.opacityTouched
+            ? { opacity: undefined }
+            : {}),
         // Sparse like the pair above while the group is untouched. Once a
         // finish slider or the bundle select has fired, the working copy is
         // the truth — and an EMPTY one is emitted as an explicit
