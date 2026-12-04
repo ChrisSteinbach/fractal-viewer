@@ -1173,8 +1173,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     away from them).
   - **Variations → Add variation…** — opens a picker under the button
     instead of a dropdown: a **Filter variations** box, the variations in
-    six groups (Folds & 3D, Bends & grids, Inversions & lenses, Polar &
-    radial, Swirls & waves, Blurs & scatter) and a thumbnail on every tile.
+    seven groups (Folds & 3D, Bends & grids, Inversions & lenses, Polar &
+    radial, Swirls & waves, Blurs & scatter, Complex functions — flam3's
+    exp … coth, labeled "Complex …") and a thumbnail on every tile.
     A thumbnail is the variation applied to a test pattern (a ±2 grid and
     the unit circle) colored by where each point **started**, so a fold, a
     tear, an inversion or a scatter shows as scrambled color. It is drawn

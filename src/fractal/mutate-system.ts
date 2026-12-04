@@ -141,8 +141,14 @@ export interface MutationOptions {
  * its default is the zero map) and assigned the conic/split/bent2/
  * wedge_sph present-only fields to `nonlinearVariations`, each clamped to
  * its editor span. Version 9 nodes refuse rather than re-derive.
+ *
+ * Version 11's cause: flam3 batch 7, the complex-function family (exp,
+ * log, sin, cos, tan, sec, csc, cot, sinh, cosh, tanh, sech, csch, coth),
+ * widened the wildcard pool by fourteen parameterless names — none is a
+ * zero or constant map, so none is excluded. No field was added. Version
+ * 10 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 10 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 11 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 

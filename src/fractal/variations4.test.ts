@@ -631,3 +631,25 @@ describe("4D flam3 batch 6 parity", () => {
     }
   });
 });
+
+describe("4D flam3 batch 7 parity", () => {
+  it("lifts every complex-function warp exactly through xy with z and w carried", () => {
+    for (const type of VARIATION_TYPES.slice(64)) {
+      const list: Variation[] = [{ type, weight: 0.6 }];
+      const blend3 = composeVariations(list)!;
+      const blend4 = composeVariations4(list)!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0], type).toBe(a[0]);
+        expect(b[1], type).toBe(a[1]);
+        expect(b[2], type).toBe(a[2]);
+        expect(b[3], type).toBe(0.6 * w);
+      }
+    }
+  });
+});

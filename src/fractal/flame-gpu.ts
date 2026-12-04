@@ -299,6 +299,22 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   twintrian: 61,
   bent2: 62,
   wedge_sph: 63,
+  // flam3 batch 7, the complex-function family: parameterless and
+  // draw-free, so no pool tuple and no lane-weight read.
+  exp: 64,
+  log: 65,
+  sin: 66,
+  cos: 67,
+  tan: 68,
+  sec: 69,
+  csc: 70,
+  cot: 71,
+  sinh: 72,
+  cosh: 73,
+  tanh: 74,
+  sech: 75,
+  csch: 76,
+  coth: 77,
 };
 
 /**
@@ -1632,6 +1648,97 @@ fn applyVariation(
       a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
       let rr = r + hole;
       return vec3f(rr * cos(a), rr * sin(a), p.z);
+    }
+    // flam3 batch 7, the complex-function family (var82..var95), spelled
+    // as flam3 spells it. A denominator of exactly 0 (the isolated poles,
+    // log's origin) takes the CPU's planar zero; WGSL's 1/0 and log(0) are
+    // indeterminate, so the guard is required, not just matched.
+    case 64u: { // exp — flam3 var82.
+      let e = exp(p.x);
+      return vec3f(e * cos(p.y), e * sin(p.y), p.z);
+    }
+    case 65u: { // log — flam3 var83; flam3's atan2(y, x).
+      let r2 = dot(p.xy, p.xy);
+      if (r2 == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      return vec3f(0.5 * log(r2), atan2(p.y, p.x), p.z);
+    }
+    case 66u: { // sin — flam3 var84.
+      return vec3f(sin(p.x) * cosh(p.y), cos(p.x) * sinh(p.y), p.z);
+    }
+    case 67u: { // cos — flam3 var85.
+      return vec3f(cos(p.x) * cosh(p.y), -(sin(p.x) * sinh(p.y)), p.z);
+    }
+    case 68u: { // tan — flam3 var86.
+      let d = cos(2.0 * p.x) + cosh(2.0 * p.y);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 1.0 / d;
+      return vec3f(t * sin(2.0 * p.x), t * sinh(2.0 * p.y), p.z);
+    }
+    case 69u: { // sec — flam3 var87.
+      let d = cos(2.0 * p.x) + cosh(2.0 * p.y);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 2.0 / d;
+      return vec3f(t * cos(p.x) * cosh(p.y), t * sin(p.x) * sinh(p.y), p.z);
+    }
+    case 70u: { // csc — flam3 var88.
+      let d = cosh(2.0 * p.y) - cos(2.0 * p.x);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 2.0 / d;
+      return vec3f(t * sin(p.x) * cosh(p.y), -(t * cos(p.x) * sinh(p.y)), p.z);
+    }
+    case 71u: { // cot — flam3 var89.
+      let d = cosh(2.0 * p.y) - cos(2.0 * p.x);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 1.0 / d;
+      return vec3f(t * sin(2.0 * p.x), -(t * sinh(2.0 * p.y)), p.z);
+    }
+    case 72u: { // sinh — flam3 var90.
+      return vec3f(sinh(p.x) * cos(p.y), cosh(p.x) * sin(p.y), p.z);
+    }
+    case 73u: { // cosh — flam3 var91.
+      return vec3f(cosh(p.x) * cos(p.y), sinh(p.x) * sin(p.y), p.z);
+    }
+    case 74u: { // tanh — flam3 var92.
+      let d = cos(2.0 * p.y) + cosh(2.0 * p.x);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 1.0 / d;
+      return vec3f(t * sinh(2.0 * p.x), t * sin(2.0 * p.y), p.z);
+    }
+    case 75u: { // sech — flam3 var93.
+      let d = cos(2.0 * p.y) + cosh(2.0 * p.x);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 2.0 / d;
+      return vec3f(t * cos(p.y) * cosh(p.x), -(t * sin(p.y) * sinh(p.x)), p.z);
+    }
+    case 76u: { // csch — flam3 var94.
+      let d = cosh(2.0 * p.x) - cos(2.0 * p.y);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 2.0 / d;
+      return vec3f(t * sinh(p.x) * cos(p.y), -(t * cosh(p.x) * sin(p.y)), p.z);
+    }
+    case 77u: { // coth — flam3 var95; +sin 2y, flam3's quirk: coth(x − iy).
+      let d = cosh(2.0 * p.x) - cos(2.0 * p.y);
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let t = 1.0 / d;
+      return vec3f(t * sinh(2.0 * p.x), t * sin(2.0 * p.y), p.z);
     }
     default: {
       return p;

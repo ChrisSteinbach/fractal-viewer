@@ -1484,6 +1484,97 @@ fn applyVariation(
       let rr = r + hole;
       return vec4f(rr * cos(a), rr * sin(a), p.z, p.w);
     }
+    // flam3 batch 7, the complex-function family (var82..var95), spelled
+    // as flam3 spells it. A denominator of exactly 0 (the isolated poles,
+    // log's origin) takes the CPU's planar zero; WGSL's 1/0 and log(0) are
+    // indeterminate, so the guard is required, not just matched.
+    case 64u: { // exp — flam3 var82.
+      let e = exp(p.x);
+      return vec4f(e * cos(p.y), e * sin(p.y), p.z, p.w);
+    }
+    case 65u: { // log — flam3 var83; flam3's atan2(y, x).
+      let r2 = dot(p.xy, p.xy);
+      if (r2 == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      return vec4f(0.5 * log(r2), atan2(p.y, p.x), p.z, p.w);
+    }
+    case 66u: { // sin — flam3 var84.
+      return vec4f(sin(p.x) * cosh(p.y), cos(p.x) * sinh(p.y), p.z, p.w);
+    }
+    case 67u: { // cos — flam3 var85.
+      return vec4f(cos(p.x) * cosh(p.y), -(sin(p.x) * sinh(p.y)), p.z, p.w);
+    }
+    case 68u: { // tan — flam3 var86.
+      let d = cos(2.0 * p.x) + cosh(2.0 * p.y);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 1.0 / d;
+      return vec4f(t * sin(2.0 * p.x), t * sinh(2.0 * p.y), p.z, p.w);
+    }
+    case 69u: { // sec — flam3 var87.
+      let d = cos(2.0 * p.x) + cosh(2.0 * p.y);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 2.0 / d;
+      return vec4f(t * cos(p.x) * cosh(p.y), t * sin(p.x) * sinh(p.y), p.z, p.w);
+    }
+    case 70u: { // csc — flam3 var88.
+      let d = cosh(2.0 * p.y) - cos(2.0 * p.x);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 2.0 / d;
+      return vec4f(t * sin(p.x) * cosh(p.y), -(t * cos(p.x) * sinh(p.y)), p.z, p.w);
+    }
+    case 71u: { // cot — flam3 var89.
+      let d = cosh(2.0 * p.y) - cos(2.0 * p.x);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 1.0 / d;
+      return vec4f(t * sin(2.0 * p.x), -(t * sinh(2.0 * p.y)), p.z, p.w);
+    }
+    case 72u: { // sinh — flam3 var90.
+      return vec4f(sinh(p.x) * cos(p.y), cosh(p.x) * sin(p.y), p.z, p.w);
+    }
+    case 73u: { // cosh — flam3 var91.
+      return vec4f(cosh(p.x) * cos(p.y), sinh(p.x) * sin(p.y), p.z, p.w);
+    }
+    case 74u: { // tanh — flam3 var92.
+      let d = cos(2.0 * p.y) + cosh(2.0 * p.x);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 1.0 / d;
+      return vec4f(t * sinh(2.0 * p.x), t * sin(2.0 * p.y), p.z, p.w);
+    }
+    case 75u: { // sech — flam3 var93.
+      let d = cos(2.0 * p.y) + cosh(2.0 * p.x);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 2.0 / d;
+      return vec4f(t * cos(p.y) * cosh(p.x), -(t * sin(p.y) * sinh(p.x)), p.z, p.w);
+    }
+    case 76u: { // csch — flam3 var94.
+      let d = cosh(2.0 * p.x) - cos(2.0 * p.y);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 2.0 / d;
+      return vec4f(t * sinh(p.x) * cos(p.y), -(t * cosh(p.x) * sin(p.y)), p.z, p.w);
+    }
+    case 77u: { // coth — flam3 var95; +sin 2y, flam3's quirk: coth(x − iy).
+      let d = cosh(2.0 * p.x) - cos(2.0 * p.y);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 1.0 / d;
+      return vec4f(t * sinh(2.0 * p.x), t * sin(2.0 * p.y), p.z, p.w);
+    }
     default: {
       return p;
     }

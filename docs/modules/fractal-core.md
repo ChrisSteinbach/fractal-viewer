@@ -249,7 +249,7 @@ they say more.
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 64 append-only types: 59 flam3 names with its formulas,
+- `variations.ts` — 78 append-only types: 73 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -341,7 +341,20 @@ swirl·ρ`, `c=⌊(count·a+π)/(2π)⌋`, `a·(1-angle·count/(2π))+c·angle`,
   output `(ρ+hole)·(cos a, sin a)`, defaults 0/0/1/0, finite at the origin
   through flam3's EPS. `resolveConicParams`, `resolveSplitParams`,
   `resolveBent2Params`, `resolveWedgeSphParams` are the one definitions.
-  All Surface/escape/bulb/quaternion analyzers name these forty-seven flam3-batch
+  Batch 7 (ids 64..77, flam3 var82..var95, in flam3's order), the
+  complex-function family: `x + iy` through exp, log, sin, cos, tan, sec,
+  csc, cot, sinh, cosh, tanh, sech, csch, coth, spelled as flam3 spells
+  them (`log` = `(½ ln r², atan2(y, x))`; the quotients over `cos 2x +
+cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
+  draw-free; an exactly-zero denominator (and `log`'s origin) is planar
+  zero. FLAM3'S `coth` QUIRK IS KEPT: `+sin 2y` makes it `coth(x − iy)`;
+  the tests pin the other thirteen to an independent exp/log complex
+  oracle and coth to the conjugate's. `COMPLEX_FUNCTION_VARIATION_TYPES`
+  lists the fourteen once. None is a zero/constant map, so the random
+  generator and the mutation wildcard roll all of them; the picker groups
+  them as "Complex functions" with "Complex …" labels (`cos` alone would
+  read as flam3's older `cosine`).
+  All Surface/escape/bulb/quaternion analyzers name these sixty-one flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
@@ -364,7 +377,7 @@ swirl·ρ`, `c=⌊(count·a+π)/(2π)⌋`, `a·(1-angle·count/(2π))+c·angle`,
   because the folds are the identity inside the unit cube. The tile is a
   planar slice for both dimensions (`variations4.ts` agrees at `z = w = 0`);
   the triplex power's xy slice is honestly empty, so the catalog asks xz.
-- `variations4.ts` — same 64 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 78 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

@@ -2306,6 +2306,21 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   ngon: "N-gon",
   bent2: "Bent 2",
   wedge_sph: "Wedge sph",
+  // flam3 batch 7: "Cos" alone would read as flam3's older `cosine` warp.
+  exp: "Complex exp",
+  log: "Complex log",
+  sin: "Complex sin",
+  cos: "Complex cos",
+  tan: "Complex tan",
+  sec: "Complex sec",
+  csc: "Complex csc",
+  cot: "Complex cot",
+  sinh: "Complex sinh",
+  cosh: "Complex cosh",
+  tanh: "Complex tanh",
+  sech: "Complex sech",
+  csch: "Complex csch",
+  coth: "Complex coth",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */

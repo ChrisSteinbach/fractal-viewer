@@ -1771,7 +1771,7 @@ describe("flam3 batch 6", () => {
   }
 
   it("keeps batch 6 append-only at project ids 56..63, after batch 4", () => {
-    expect(VARIATION_TYPES.slice(56)).toEqual([
+    expect(VARIATION_TYPES.slice(56, 64)).toEqual([
       "rays",
       "tangent",
       "blade",
@@ -1933,6 +1933,136 @@ describe("flam3 batch 6", () => {
       "bent2",
       "wedge_sph",
     ] as const;
+    expect(
+      activeExactFlam3VariationTypes(
+        types.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 7, the complex-function family", () => {
+  /** An independent complex oracle: every function built from exp and log
+   * of a complex number, never from flam3's real/imaginary expansions. */
+  type C = [number, number];
+  const add = (a: C, b: C): C => [a[0] + b[0], a[1] + b[1]];
+  const sub = (a: C, b: C): C => [a[0] - b[0], a[1] - b[1]];
+  const mul = (a: C, b: C): C => [
+    a[0] * b[0] - a[1] * b[1],
+    a[0] * b[1] + a[1] * b[0],
+  ];
+  const div = (a: C, b: C): C => {
+    const d = b[0] * b[0] + b[1] * b[1];
+    return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
+  };
+  const cexp = (a: C): C => [
+    Math.exp(a[0]) * Math.cos(a[1]),
+    Math.exp(a[0]) * Math.sin(a[1]),
+  ];
+  const I: C = [0, 1];
+  const ONE: C = [1, 0];
+  const half = (a: C): C => [a[0] / 2, a[1] / 2];
+  const neg = (a: C): C => [-a[0], -a[1]];
+  const csinh = (a: C) => half(sub(cexp(a), cexp(neg(a))));
+  const ccosh = (a: C) => half(add(cexp(a), cexp(neg(a))));
+  const csin = (a: C) =>
+    div(sub(cexp(mul(I, a)), cexp(neg(mul(I, a)))), [0, 2]);
+  const ccos = (a: C) => half(add(cexp(mul(I, a)), cexp(neg(mul(I, a)))));
+  const ORACLE: Record<string, (a: C) => C> = {
+    exp: cexp,
+    log: (a) => [Math.log(Math.hypot(a[0], a[1])), Math.atan2(a[1], a[0])],
+    sin: csin,
+    cos: ccos,
+    tan: (a) => div(csin(a), ccos(a)),
+    sec: (a) => div(ONE, ccos(a)),
+    csc: (a) => div(ONE, csin(a)),
+    cot: (a) => div(ccos(a), csin(a)),
+    sinh: csinh,
+    cosh: ccosh,
+    tanh: (a) => div(csinh(a), ccosh(a)),
+    sech: (a) => div(ONE, ccosh(a)),
+    csch: (a) => div(ONE, csinh(a)),
+    // flam3's quirk, kept: var95 writes +sin 2y where coth has −sin 2y, so
+    // it computes coth of the CONJUGATE, coth(x − iy).
+    coth: (a) => div(ccosh([a[0], -a[1]]), csinh([a[0], -a[1]])),
+  };
+
+  it("keeps batch 7 append-only at project ids 64..77 in flam3's own order", () => {
+    expect(VARIATION_TYPES.slice(64)).toEqual([
+      "exp",
+      "log",
+      "sin",
+      "cos",
+      "tan",
+      "sec",
+      "csc",
+      "cot",
+      "sinh",
+      "cosh",
+      "tanh",
+      "sech",
+      "csch",
+      "coth",
+    ]);
+  });
+
+  it("maps x + iy through each named complex function, weighted, z carried", () => {
+    const w = 0.7;
+    for (const type of VARIATION_TYPES.slice(64)) {
+      for (const [x, y] of [
+        [0.4, -0.6],
+        [-1.3, 0.9],
+        [2.1, 0.35],
+      ] as const) {
+        const [ox, oy, oz] = composeVariations([{ type, weight: w }])!(
+          x,
+          y,
+          0.25,
+          Math.random,
+        );
+        const [ex, ey] = ORACLE[type]([x, y]);
+        expect(ox, `${type} re at ${x},${y}`).toBeCloseTo(w * ex, 10);
+        expect(oy, `${type} im at ${x},${y}`).toBeCloseTo(w * ey, 10);
+        expect(oz).toBe(w * 0.25);
+      }
+    }
+  });
+
+  it("draws nothing from the rng", () => {
+    let draws = 0;
+    const rng: Rng = () => {
+      draws++;
+      return 0.5;
+    };
+    for (const type of VARIATION_TYPES.slice(64)) warp(type, 0.3, 0.2, 0, rng);
+    expect(draws).toBe(0);
+  });
+
+  it("takes planar zero at every exact pole flam3 renders non-finite", () => {
+    const poles: [Variation["type"], number, number][] = [
+      ["log", 0, 0],
+      ["tan", Math.PI / 2, 0],
+      ["sec", Math.PI / 2, 0],
+      ["csc", 0, 0],
+      ["cot", 0, 0],
+      ["tanh", 0, Math.PI / 2],
+      ["sech", 0, Math.PI / 2],
+      ["csch", 0, 0],
+      ["coth", 0, 0],
+    ];
+    for (const [type, x, y] of poles) {
+      expect(warp(type, x, y, 0.5), type).toEqual([0, 0, 0.5]);
+    }
+  });
+
+  it("stays finite just beside a pole, where the escape check owns the orbit", () => {
+    const [x, y] = warp("cot", 1e-3, 0, 0);
+    expect(x).toBeCloseTo(1000, 3);
+    expect(y).toBeCloseTo(0, 12);
+  });
+
+  it("names every batch-7 type as an exact flam3 warp", () => {
+    const types = VARIATION_TYPES.slice(64);
     expect(
       activeExactFlam3VariationTypes(
         types.map((type) => ({ type, weight: 1 })),

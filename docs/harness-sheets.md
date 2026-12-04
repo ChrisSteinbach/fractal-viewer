@@ -1015,6 +1015,20 @@ framing residual, not a different shape. Cohort medians: lit coverage
 ours 46.4% vs flam3's 43.3%, MAD 32.5 — a different cohort from the
 scatter baseline below, so not comparable to it.
 
+FLAM3 BATCH 7 RERUN (2026-12-05, same seed, fresh 200-genome sample, leg
+B run): 44/200 clean (22.0%), up from 25/200 — the complex-function family
+was the corpus's densest missing cluster (log and sech 21 genomes each,
+sinh 18, sec/tan/csc 17); importer/scan cross-check 0/828 mismatches; no
+batch-7 name remains in any ignored-attribute list. The top of the
+ignored table is now wedge_julia 22, polar2 21, loonie and cell 20. Five
+of the 12 leg-B pairs are newly clean through batch 7 (seq_1573173702 sec
+and csch, seq_1572361465 log, seq_1573144356 sinh, seq_1573202053 cot,
+seq_1572653442 exp) and the contact sheet draws flam3's object in each;
+the log pair's MAD (46.3) is mostly the disclosed framing re-fit, the
+same strands shifted. Cohort medians: lit coverage ours 50.9% vs flam3's
+50.8%, MAD 32.6 — again a different cohort, not comparable to earlier
+rows.
+
 LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
 the baseline): `adaptiveDownsampleFlame` now spreads each source with
 flam3's kernel at its own count's width instead of gathering per output
@@ -1154,6 +1168,14 @@ pool p99.99 14 / max 20; the p99.99 morph pair 10 lanes / 28 floats still
 fits). Next on the curve: square 92.5, scry 92.6, sec 92.7, csch 92.7 —
 each of the remaining forty under 0.3 points until edisc (+0.9), and
 wedge_julia (+0.5), which the differential corpus now ignores most.
+
+FLAM3 BATCH 7 (2026-12-05, same corpus): 73/99 implemented, 32,235 genomes
+(93.3%) clean — the complex-function family's fourteen (exp … coth) as one
+batch. Slot demand unchanged (lanes max 7; pool p99.99 14 / max 20; the
+p99.99 morph pair 10 lanes / 28 floats still fits; the family declares no
+parameter). Next on the curve: loonie 93.8, curve 94.0, scry 94.2,
+butterfly 94.3, boarders 94.5, auger 94.7, wedge 95.0, then edisc (+0.9 at
+twelfth) and wedge_julia (+0.5 at twentieth).
 
 ### flame-estimate-progress
 

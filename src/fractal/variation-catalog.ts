@@ -32,6 +32,7 @@ export const VARIATION_GROUPS = [
   "Polar & radial",
   "Swirls & waves",
   "Blurs & scatter",
+  "Complex functions",
 ] as const;
 
 export type VariationGroup = (typeof VARIATION_GROUPS)[number];
@@ -387,6 +388,76 @@ export const VARIATION_CATALOG: Readonly<
     group: "Blurs & scatter",
     description: "Random points under a sine and cosine parabola.",
     example: { params: { parabolaHeight: 1, parabolaWidth: 1 } },
+  },
+
+  exp: {
+    group: "Complex functions",
+    description: "Complex exponential: x sets the radius, y the angle.",
+  },
+  log: {
+    group: "Complex functions",
+    description:
+      "Complex logarithm: the plane unrolls into a strip of log-radius and angle.",
+  },
+  sin: {
+    group: "Complex functions",
+    description:
+      "Complex sine: vertical lines bend into ellipses and hyperbolas.",
+  },
+  cos: {
+    group: "Complex functions",
+    description:
+      "Complex cosine: the complex sine shifted by a quarter period.",
+  },
+  tan: {
+    group: "Complex functions",
+    description:
+      "Complex tangent: real-axis poles; far points crowd toward plus or minus i.",
+  },
+  sec: {
+    group: "Complex functions",
+    description:
+      "Complex secant: one over cosine, with poles along the real axis.",
+  },
+  csc: {
+    group: "Complex functions",
+    description:
+      "Complex cosecant: one over sine, with poles along the real axis.",
+  },
+  cot: {
+    group: "Complex functions",
+    description:
+      "Complex cotangent: one over tangent, with a pole at the origin.",
+  },
+  sinh: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic sine: the complex sine with both planes turned a quarter turn.",
+  },
+  cosh: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic cosine: horizontal lines bend into ellipses and hyperbolas.",
+  },
+  tanh: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic tangent: imaginary-axis poles; far points crowd toward plus or minus one.",
+  },
+  sech: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic secant: one over cosh, with poles along the imaginary axis.",
+  },
+  csch: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic cosecant: one over sinh, with a pole at the origin.",
+  },
+  coth: {
+    group: "Complex functions",
+    description:
+      "Hyperbolic cotangent: one over tanh, with a pole at the origin.",
   },
 };
 
