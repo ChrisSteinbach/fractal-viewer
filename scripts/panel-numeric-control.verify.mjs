@@ -81,6 +81,15 @@
  * width. An earlier build measured 80 states / 86 ranges, smallest 61x44 px
  * at 320x568, before the sphere-inversion walk existed.
  *
+ * RE-MEASURED 2026-12-04, 393x727: 111 states, 206 distinct paired ranges,
+ * 0 unpaired, smallest companion still 86x44 px. Before that build two
+ * verdicts had been failing on main: the Custom palette ramp editor's four
+ * Adjust sliders shipped with no companion (3108 unpaired sightings over
+ * 111 states, seven mounts each), and the release check read the depth
+ * lift's standing depthLiftDormantNote as the block's reason lingering (8
+ * elements: four sliders and their companions). The editor now pairs its
+ * Adjust sliders; the release check names the block's four notes by id.
+ *
  * Usage (build + `npm run preview` first — this measures a real build):
  *   npm run build && npm run preview &
  *   node scripts/panel-numeric-control.verify.mjs
@@ -797,13 +806,29 @@ async function main() {
       );
       await toggledInversion(false);
       await sleep(1500);
-      const released = await page.evaluate(() => ({
-        marked: document.querySelectorAll("[data-sphere-inversion-dormant]")
-          .length,
-        described: [...document.querySelectorAll("[aria-describedby]")].filter(
-          (e) => /DormantNote/.test(e.getAttribute("aria-describedby") ?? ""),
-        ).length,
-      }));
+      // The block's own four notes, by id: other sections carry a
+      // standing *DormantNote of their own (the depth lift's sliders name
+      // depthLiftDormantNote permanently), which a substring match counted
+      // as the block's reason lingering.
+      const released = await page.evaluate(() => {
+        const notes = new Set([
+          "transformsDormantNote",
+          "xaosDormantNote",
+          "symmetryDormantNote",
+          "scheduleDormantNote",
+        ]);
+        return {
+          marked: document.querySelectorAll("[data-sphere-inversion-dormant]")
+            .length,
+          described: [
+            ...document.querySelectorAll("[aria-describedby]"),
+          ].filter((e) =>
+            (e.getAttribute("aria-describedby") ?? "")
+              .split(/\s+/)
+              .some((id) => notes.has(id)),
+          ).length,
+        };
+      });
       check(
         "availability: removing the block re-enables the replaced system's sections",
         released.marked === 0 && released.described === 0,

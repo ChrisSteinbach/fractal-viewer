@@ -11,7 +11,10 @@
  *   path by arc length.
  * - **Adjust**: hue / saturation / brightness / offset sliders applied to
  *   the ramp captured when a drag began, committed on release, then
- *   returned to zero — so a drag out and back is exactly the base.
+ *   returned to zero — so a drag out and back is exactly the base. Each
+ *   slider carries the panel's exact-value companion: a typed amount is
+ *   one adjustment of the current ramp, then the pair returns to zero like
+ *   a release; Arrow keys adjust live and settle on keyup.
  * - **Reverse**, and **Range**: fill entries From–To with a blend from one
  *   color to another (a single entry when From = To). Dragging on the strip
  *   picks the range.
@@ -25,6 +28,10 @@
  * keeps its entry count and blend through every edit.
  */
 
+import {
+  enhanceRangeWithNumber,
+  type RangeNumberControl,
+} from "./range-number-control";
 import {
   buildPaletteLUT,
   FLAME_PALETTE_IDS,
@@ -105,6 +112,7 @@ interface Slider {
   readonly input: HTMLInputElement;
   readonly value: HTMLSpanElement;
   readonly format: (v: number) => string;
+  readonly numeric: RangeNumberControl;
 }
 
 export class RampEditor {
@@ -174,10 +182,11 @@ export class RampEditor {
     const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
     const ints = (v: number) => `${v > 0 ? "+" : ""}${v}`;
     this.sliders = {
-      hue: this.slider(mount, `${p}Hue`, "Hue", -180, 180, 1, deg),
+      hue: this.slider(mount, `${p}Hue`, name, "Hue", -180, 180, 1, deg),
       saturation: this.slider(
         mount,
         `${p}Saturation`,
+        name,
         "Saturation",
         -1,
         1,
@@ -187,13 +196,23 @@ export class RampEditor {
       brightness: this.slider(
         mount,
         `${p}Brightness`,
+        name,
         "Brightness",
         -1,
         1,
         0.01,
         signed,
       ),
-      offset: this.slider(mount, `${p}Offset`, "Offset", -128, 128, 1, ints),
+      offset: this.slider(
+        mount,
+        `${p}Offset`,
+        name,
+        "Offset",
+        -128,
+        128,
+        1,
+        ints,
+      ),
     };
     const hint = this.el("p", {
       id: `${p}AdjustHint`,
@@ -260,7 +279,15 @@ export class RampEditor {
     for (const control of mount.querySelectorAll(
       "select, input, button, textarea, canvas",
     )) {
-      control.setAttribute("aria-describedby", opts.describedBy);
+      // Append, never replace: an Adjust companion already names its own
+      // validation message here.
+      const ids = (control.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
+      for (const id of opts.describedBy.split(/\s+/).filter(Boolean)) {
+        if (!ids.includes(id)) ids.push(id);
+      }
+      control.setAttribute("aria-describedby", ids.join(" "));
     }
     this.wire();
   }
@@ -304,13 +331,15 @@ export class RampEditor {
     }
   }
 
+  /** Report one operation's ramp. Every operation clears the last
+   * paste/image status line; Load sets its own after emitting. */
+  private readonly emitOperation = (ramp: RampPalette): void => {
+    this.setStatus(null);
+    this.opts.onChange(ramp);
+  };
+
   private wire(): void {
-    // Every operation clears the last paste/image status line; Load sets
-    // its own after emitting.
-    const emit = (ramp: RampPalette) => {
-      this.setStatus(null);
-      this.opts.onChange(ramp);
-    };
+    const emit = this.emitOperation;
     const cur = () => this.current;
 
     this.seed.addEventListener("change", () => {
@@ -327,17 +356,8 @@ export class RampEditor {
     });
 
     for (const slider of Object.values(this.sliders)) {
-      slider.input.addEventListener("input", () => {
-        if (this.adjustBase === null) this.adjustBase = cur();
-        if (this.adjustBase === null) return;
-        this.showSliderValues();
-        emit(adjustRamp(this.adjustBase, this.readAdjust()));
-      });
-      slider.input.addEventListener("change", () => {
-        this.adjustBase = null;
-        for (const s of Object.values(this.sliders)) s.input.value = "0";
-        this.showSliderValues();
-      });
+      slider.input.addEventListener("input", () => this.adjustLive(emit));
+      slider.input.addEventListener("change", () => this.settleAdjust());
     }
 
     this.reverse.addEventListener("click", () => {
@@ -530,6 +550,27 @@ export class RampEditor {
     ];
   }
 
+  /** One live Adjust tick, from a drag, a typed amount or an Arrow step:
+   * the slider values are read against the ramp captured at the first
+   * tick, so the gesture never compounds. */
+  private adjustLive(emit: (ramp: RampPalette) => void): void {
+    if (this.adjustBase === null) this.adjustBase = this.current;
+    if (this.adjustBase === null) return;
+    this.showSliderValues();
+    emit(adjustRamp(this.adjustBase, this.readAdjust()));
+  }
+
+  /** End an Adjust gesture: forget the base and return every slider and
+   * its companion to zero. */
+  private settleAdjust(): void {
+    this.adjustBase = null;
+    for (const s of Object.values(this.sliders)) {
+      s.input.value = "0";
+      s.numeric.setValue(0, { force: true });
+    }
+    this.showSliderValues();
+  }
+
   private readAdjust(): RampAdjust {
     const v = (key: keyof RampAdjust) =>
       Number(this.sliders[key].input.value) || 0;
@@ -592,6 +633,7 @@ export class RampEditor {
   private slider(
     mount: HTMLElement,
     id: string,
+    namePrefix: string,
     text: string,
     min: number,
     max: number,
@@ -609,6 +651,20 @@ export class RampEditor {
     value.textContent = format(0);
     label.append(`${text}: `, value, input);
     mount.append(label);
-    return { input, value, format };
+    // The companion edits the SAME relative amount the slider does. Its
+    // live edits ride the slider's position (the control moves the range
+    // before calling back), so one path computes every Adjust tick; a
+    // commit settles exactly like the slider's release.
+    const numeric = enhanceRangeWithNumber(input, {
+      min,
+      max,
+      step,
+      ariaLabel: `${namePrefix}${text} exact amount`,
+      onInput: (_value, source) => {
+        if (source === "number") this.adjustLive(this.emitOperation);
+      },
+      onCommit: () => this.settleAdjust(),
+    });
+    return { input, value, format, numeric };
   }
 }

@@ -1576,6 +1576,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   - **Hue**, **Saturation**, **Brightness** and **Offset** shift the whole
     ramp. A drag previews live, applies on release, then the slider returns
     to zero for the next adjustment. Offset rotates the ramp, wrapping.
+    Each has an exact-amount box: a typed amount applies once (+180 flips
+    the hue), Arrow keys adjust live, and the box returns to zero too.
   - **From** / **To** with two colors and **Fill range** blends that range
     from the first color to the second (From = To edits a single entry).
     **Reverse** runs the gradient the other way.
