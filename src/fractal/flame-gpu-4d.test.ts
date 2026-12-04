@@ -151,6 +151,7 @@ const HAS_POST = 77; // byte 308
 const CUM_WEIGHT = 78; // byte 312
 const COLOR_INDEX = 79; // byte 316
 const COLOR_SPEED = 80; // byte 320
+const PLOT_HIDE = 81; // byte 324, the first trailing pad word
 // The sparse lane block, appended at byte 1296 — the 3D Slot's block in
 // shape, written by flame-gpu.ts's shared writeSlotLanes.
 const VAR_COUNT = 324; // byte 1296, laneCount (+ preBlurWeight, +2 pad)
@@ -1200,6 +1201,22 @@ describe("packGpuSystem4 colors", () => {
 // block, minus the kaleidoscope replication 4D has no copies for).
 // ---------------------------------------------------------------------------
 
+describe("packGpuSystem4 plot opacity", () => {
+  it("writes 1 - the flam3-curved plot weight into the 324 word, zero for a map that authors none", () => {
+    const transforms4: Transform4[] = [
+      { position: [0, 0, 0, 0], scale: [1, 1, 1, 1], opacity: 0.5 },
+      { position: [0, 0, 0, 0], scale: [1, 1, 1, 1] },
+      { position: [0, 0, 0, 0], scale: [1, 1, 1, 1], opacity: 0 },
+    ];
+    const f32 = new Float32Array(
+      packGpuSystem4(baseSpec4({ transforms4 })).slots,
+    );
+    expect(f32[PLOT_HIDE]).toBeCloseTo(0.9, 6);
+    expect(f32[F32_PER_SLOT4 + PLOT_HIDE]).toBe(0);
+    expect(f32[2 * F32_PER_SLOT4 + PLOT_HIDE]).toBe(1);
+  });
+});
+
 describe("packGpuSystem4 color slots", () => {
   it("packs a transform's authored colorIndex and colorSpeed verbatim", () => {
     const transforms4: Transform4[] = [
@@ -1893,7 +1910,7 @@ describe("FLAME_GPU_KERNEL_4D_WGSL", () => {
     expect(active).toContain("depositEcho(inv, echoRgb, echoWeightFix);");
     expect(active).toContain("dot(params.echoProjX, pointTilingImage.point)");
     expect(active).toContain(
-      "pointTilingImage.weight * pointTilingSliceWeight * params.echoWeight",
+      "pointTilingImage.weight * pointTilingSliceWeight * plotVis * params.echoWeight",
     );
   });
 

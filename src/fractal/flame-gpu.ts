@@ -114,6 +114,7 @@ import {
   effectiveSymmetryOrder,
   prepareEmitters,
   resolveFinalColor,
+  resolvePlotWeight,
   resolveScheduleDepth,
 } from "./chaos-game";
 import type { ChaosSelection } from "./chaos-game";
@@ -348,8 +349,12 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  *   268 colorIndex f32 | 272 colorSpeed f32 (the flam3 color pair,
  *   resolved per BASE map and written into EVERY kaleidoscope copy of it —
  *   exactly like cumWeight's base-map weight — so the kernel reads
- *   `slots[idx]` with no modulo) | 276..287 trailing pad (three spare words
- *   the 16-byte struct alignment demands once the pair grew the tail past 272)
+ *   `slots[idx]` with no modulo) | 276 plotHide f32 (`1 − resolvePlotWeight
+ *   (opacity)` of the BASE map, replicated across its copies like the color
+ *   pair; the complement so the ArrayBuffer's zero default — the lens slot,
+ *   the B slots, every pre-opacity slot — is fully visible: the first of the
+ *   three trailing pad words, no offset moved) | 280..287 trailing pad (the
+ *   two spare words left of the 16-byte struct alignment's three)
  *   288 foldRadii array<vec4f, 3> (LEGACY) — the fold family's AUTHORED
  *   lengths, indexed by variation type MINUS 12, i.e. [boxfold, spherefold,
  *   mandelbox]: (minRadius^2, fixedRadius^2, boxLimit, unused). SQUARED for
@@ -564,7 +569,10 @@ struct Slot {
   cumWeight: f32,
   colorIndex: f32,
   colorSpeed: f32,
-  _pad0: f32,
+  // 1 - the map's plot weight (chaos-game.ts's resolvePlotWeight), stored
+  // as its complement so the zero default (the lens slot, the B slots, and
+  // every slot before the field) reads as fully visible.
+  plotHide: f32,
   _pad1: f32,
   _pad2: f32,
   // The fold family's authored lengths, indexed by type - 12
@@ -1929,12 +1937,16 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
       if (params.depthZ != 0.0) {
         pp.z = pp.z + params.depthZ * (colorCoord - 0.5);
       }
+      // The map's plot opacity (accumulateFlame's vis): 1 - plotHide,
+      // which is exactly 1.0 for every slot that authors none, so the
+      // fixed-point weight below is the old constant there.
+      let plotVis = 1.0 - slots[idx].plotHide;
       var ci = baseIdx;
       if (params.colorMode == 1u) {
         ci = min(u32(plotColor * 256.0), 255u);
       }
       let rgb = colors[ci].xyz;
-      depositPoint(pp, rgb, ${WEIGHT_FIXED_POINT_SCALE}u);
+      depositPoint(pp, rgb, u32(round(plotVis * ${WEIGHT_FIXED_POINT_SCALE}.0)));
 
       if (params.echoWeight > 0.0) {
         let d = pp - params.echoCenterR2.xyz;
@@ -1954,7 +1966,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
           params.echoTintStrength.xyz * ${COLOR_FIXED_POINT_SCALE}.0,
           params.echoTintStrength.w,
         )));
-        let echoWeightFix = u32(round(params.echoWeight * ${WEIGHT_FIXED_POINT_SCALE}.0));
+        let echoWeightFix = u32(round(params.echoWeight * plotVis * ${WEIGHT_FIXED_POINT_SCALE}.0));
         depositPoint(inv, echoRgb, echoWeightFix);
       }
     }
@@ -2030,7 +2042,7 @@ export function buildFlameGpuPointTilingKernel(
         );
         if (pointTilingImage.emitted == 1u) {
           let pointTilingWeightFix = u32(round(
-            pointTilingImage.weight * ${WEIGHT_FIXED_POINT_SCALE}.0,
+            pointTilingImage.weight * plotVis * ${WEIGHT_FIXED_POINT_SCALE}.0,
           ));
           depositPoint(pointTilingImage.point.xyz, rgb, pointTilingWeightFix);
 ${tiledEcho}
@@ -2070,8 +2082,11 @@ const SLOT_CUM_WEIGHT = 66;
  * walk reads them straight off the picked slot. */
 const SLOT_COLOR_INDEX = 67;
 const SLOT_COLOR_SPEED = 68;
-// Elements 69-71 are Slot's trailing pad, left at the ArrayBuffer's zero
-// default.
+/** `1 − plot weight` of the BASE map (`chaos-game.ts`'s resolvePlotWeight),
+ * in the first trailing pad word: zero, the default, is fully visible. */
+const SLOT_PLOT_HIDE = 69;
+// Elements 70-71 are Slot's remaining trailing pad, left at the
+// ArrayBuffer's zero default.
 // Elements 72-83 are the LEGACY type-indexed foldRadii lane — frozen, zero,
 // unread (its values now ride each fold lane's pool slice).
 /**
@@ -3301,6 +3316,8 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
   const colorSpeeds = transforms.map(
     (t) => t.colorSpeed ?? DEFAULT_COLOR_SPEED,
   );
+  // Plot opacity per BASE map, through the CPU oracle's one definition.
+  const plotWeights = transforms.map((t) => resolvePlotWeight(t.opacity));
 
   // Shape emitters (condensation): chaos-game.ts's prepareEmitters is the
   // ONE definition of which BASE transforms are (samplable) emitters — the
@@ -3355,6 +3372,10 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
       slotF32[base + SLOT_CUM_WEIGHT] = cumWeights[s];
       slotF32[base + SLOT_COLOR_INDEX] = colorIndices[i];
       slotF32[base + SLOT_COLOR_SPEED] = colorSpeeds[i];
+      // Written only below 1, so an opacity-free slot keeps its zero word.
+      if (plotWeights[i] !== 1) {
+        slotF32[base + SLOT_PLOT_HIDE] = 1 - plotWeights[i];
+      }
       writeSlotEmitter(
         slotF32,
         slotU32,

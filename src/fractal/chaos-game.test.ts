@@ -15,6 +15,8 @@ import {
   plotPoint,
   prepareChaosGame,
   prepareEmitters,
+  preparePlotWeights,
+  resolvePlotWeight,
   runChaosGame,
   runChaosGameTiledPoints,
   stepOrbit,
@@ -2654,5 +2656,57 @@ describe("shape emitters (condensation)", () => {
     expect(seed).toBeLessThanOrEqual(0xffffffff);
     expect(Number.isInteger(seed)).toBe(true);
     expect(emitterSeed(() => 0)).toBe(0);
+  });
+});
+
+describe("resolvePlotWeight (flam3's adjust_percentage)", () => {
+  it("reads absent and 1 as fully visible", () => {
+    expect(resolvePlotWeight(undefined)).toBe(1);
+    expect(resolvePlotWeight(1)).toBe(1);
+  });
+
+  it("follows flam3's 10^log2(opacity) curve, so half opacity deposits a tenth", () => {
+    expect(resolvePlotWeight(0.5)).toBeCloseTo(0.1, 15);
+    expect(resolvePlotWeight(0.25)).toBeCloseTo(0.01, 15);
+    // flam3: pow(10.0, -log(1.0/in)/log(2))
+    expect(resolvePlotWeight(0.8)).toBeCloseTo(
+      Math.pow(10, -Math.log(1 / 0.8) / Math.log(2)),
+      15,
+    );
+  });
+
+  it("deposits nothing at exactly 0", () => {
+    expect(resolvePlotWeight(0)).toBe(0);
+  });
+
+  it("clamps out-of-range values and reads NaN as the absent answer", () => {
+    expect(resolvePlotWeight(-0.5)).toBe(0);
+    expect(resolvePlotWeight(3)).toBe(1);
+    expect(resolvePlotWeight(Number.NaN)).toBe(1);
+  });
+});
+
+describe("preparePlotWeights", () => {
+  it("is null when no base map authors an opacity below 1", () => {
+    expect(preparePlotWeights([{}, { opacity: 1 }], 2)).toBeNull();
+  });
+
+  it("resolves each base map, defaulting the rest to 1", () => {
+    const w = preparePlotWeights([{}, { opacity: 0 }, { opacity: 0.5 }], 3);
+    expect(w).not.toBeNull();
+    expect(w![0]).toBe(1);
+    expect(w![1]).toBe(0);
+    expect(w![2]).toBeCloseTo(0.1, 15);
+  });
+
+  it("is what prepareChaosGame carries as plotWeight", () => {
+    const transforms = sierpinskiTetrahedron();
+    expect(prepareChaosGame(transforms).plotWeight).toBeNull();
+    const hidden = transforms.map((t, i) =>
+      i === 0 ? { ...t, opacity: 0 } : t,
+    );
+    expect(Array.from(prepareChaosGame(hidden).plotWeight!)).toEqual([
+      0, 1, 1, 1,
+    ]);
   });
 });

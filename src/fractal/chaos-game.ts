@@ -135,6 +135,51 @@ export function resolveFinalColor(
 }
 
 /**
+ * The deposit weight a map's `opacity` (flam3's per-xform `opacity`) puts on
+ * every point it plots: flam3's `adjust_percentage` (interpolation.c),
+ * `10^(−log2(1/opacity))`, i.e. `10^log2(opacity)` — so 1 stays 1, 0.5
+ * deposits at 0.1, 0.25 at 0.01, and exactly 0 deposits nothing. flam3
+ * stores this as the sample's `vis_adjusted` and scales BOTH the bucket's
+ * color and its count by it (rect.c), which is what the density renders
+ * here do with their per-deposit weight. The curve is flam3's, not linear,
+ * so an imported genome plots its half-visible maps as dimly as flam3 does.
+ *
+ * Absent is 1, byte for byte: the renders multiply nothing when no map
+ * authors one (see {@link preparePlotWeights}). Out-of-range or non-finite
+ * values clamp to `[0, 1]` (NaN reads as fully visible, the absent answer).
+ * This is the ONE definition: both CPU preparers and both GPU packers
+ * resolve through it.
+ */
+export function resolvePlotWeight(opacity: number | undefined): number {
+  if (opacity === undefined || !(opacity < 1)) return 1;
+  if (!(opacity > 0)) return 0;
+  return Math.pow(10, Math.log2(opacity));
+}
+
+/**
+ * Per-BASE-map plot weights ({@link resolvePlotWeight}), or `null` when every
+ * map plots at weight 1 — the "no opacity anywhere" answer the hot loops test
+ * once, so an opacity-free document runs the pre-feature deposit exactly.
+ * Indexed like `PreparedChaosGame.colorIndex` (`idx % baseTransformCount`),
+ * so every kaleidoscope copy plots as the map it copies. Shared by
+ * `prepareChaosGame` and `chaos-game-4d.ts`'s `prepareChaosGame4`.
+ */
+export function preparePlotWeights(
+  transforms: readonly { opacity?: number }[],
+  baseTransformCount: number,
+): Float64Array | null {
+  let weights: Float64Array | null = null;
+  for (let i = 0; i < baseTransformCount; i++) {
+    const w = resolvePlotWeight(transforms[i].opacity);
+    if (w === 1) continue;
+    if (weights === null)
+      weights = new Float64Array(baseTransformCount).fill(1);
+    weights[i] = w;
+  }
+  return weights;
+}
+
+/**
  * The palette slot a transform falls back on when it authors no
  * `Transform.colorIndex`: map `index` of `count` spread evenly over
  * the `[0, 1]` gradient, `0.5` for a lone map (there is no "spread" to speak
@@ -949,6 +994,15 @@ export interface PreparedChaosGame {
    */
   colorSpeed: Float64Array;
   /**
+   * Per-BASE-map deposit weight ({@link preparePlotWeights}): every point
+   * the map produces deposits at this weight in the density renders
+   * (`accumulateFlame`, `accumulateVoxels`). `null` — every document whose
+   * maps author no `opacity` below 1 — is weight 1 everywhere, and the loops
+   * then deposit exactly as before the field existed. Never touches the
+   * orbit, the pick or the color walk.
+   */
+  plotWeight: Float64Array | null;
+  /**
    * The depth lift's resolved z amount (`depth-lift.ts`; 0 = off, the
    * classic path). Every plot seam adds `depthOffsetZ(depthZ, c)` to the
    * PLOTTED point, after the post-word and lens, and walks the color
@@ -1131,6 +1185,7 @@ export function prepareChaosGame(
     emitters: prepareEmitters(transforms),
     colorIndex,
     colorSpeed,
+    plotWeight: preparePlotWeights(transforms, baseTransformCount),
     depthZ: resolveDepthLift(depthLift).z,
   };
 }

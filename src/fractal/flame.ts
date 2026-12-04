@@ -471,6 +471,10 @@ export function accumulateFlame(
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
+  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights): null when
+  // no map authors one, and then every deposit below is weight 1 exactly as
+  // before the field existed. Never touches the orbit or the color walk.
+  const plotWeights = prepared.plotWeight;
   let c = hist.orbitColor;
   // Depth lift (depth-lift.ts): a nonzero z amount walks `c` even without a
   // LUT, and lifts every plotted point by depthOffsetZ(depthZ, c). Zero
@@ -534,6 +538,8 @@ export function accumulateFlame(
   let tiledR = 0;
   let tiledG = 0;
   let tiledB = 0;
+  // The source map's plot weight, loaded beside the color lanes.
+  let tiledVis = 1;
   let tiledImageVisitor: PointTilingImageVisitor | undefined;
   if (tilingPlan !== undefined) {
     const depositTiled = (
@@ -562,7 +568,8 @@ export function accumulateFlame(
       sumRGB[o + 1] += g * weight;
       sumRGB[o + 2] += b * weight;
     };
-    tiledImageVisitor = (imageX, imageY, imageZ, _w, weight) => {
+    tiledImageVisitor = (imageX, imageY, imageZ, _w, imageWeight) => {
+      const weight = imageWeight * tiledVis;
       depositTiled(imageX, imageY, imageZ, weight, tiledR, tiledG, tiledB);
       if (echo === undefined) return;
 
@@ -801,6 +808,12 @@ export function accumulateFlame(
 
     if (depthZ !== 0) pz += depthOffsetZ(depthZ, c);
 
+    // This map's deposit weight. A hidden map (weight 0) plots nothing, so
+    // its point is dropped here — after the lens and post-word have drawn
+    // their rng, so the stream every later point sees is unchanged.
+    const vis = plotWeights === null ? 1 : plotWeights[baseIdx];
+    if (vis === 0) continue;
+
     if (tilingPlan !== undefined) {
       if (colorLUT !== undefined) {
         const li = Math.min(255, (pc * 256) | 0) * 3;
@@ -813,6 +826,7 @@ export function accumulateFlame(
         tiledG = rgb[1];
         tiledB = rgb[2];
       }
+      tiledVis = vis;
       visitPointTilingAttemptBounded(
         tilingPlan,
         px,
@@ -843,21 +857,23 @@ export function accumulateFlame(
       if (col < 0 || col >= width || row < 0 || row >= height) continue;
 
       const bucket = row * width + col;
-      const hit = ++hits[bucket];
+      // `vis` is 1 for every map without an opacity, and `+= 1`/`* 1` are
+      // exact, so the opacity-free deposit is the old `++` bit for bit.
+      const hit = (hits[bucket] += vis);
       if (hit > maxHits) maxHits = hit;
-      hitMass += 1;
+      hitMass += vis;
       const o = bucket * 3;
       if (colorLUT !== undefined) {
         // c is in [0, 1]; the min guards the c === 1 edge (256 -> 255).
         const li = Math.min(255, (pc * 256) | 0) * 3;
-        sumRGB[o] += colorLUT[li];
-        sumRGB[o + 1] += colorLUT[li + 1];
-        sumRGB[o + 2] += colorLUT[li + 2];
+        sumRGB[o] += colorLUT[li] * vis;
+        sumRGB[o + 1] += colorLUT[li + 1] * vis;
+        sumRGB[o + 2] += colorLUT[li + 2] * vis;
       } else {
         const rgb = palette[baseIdx] ?? FALLBACK_COLOR;
-        sumRGB[o] += rgb[0];
-        sumRGB[o + 1] += rgb[1];
-        sumRGB[o + 2] += rgb[2];
+        sumRGB[o] += rgb[0] * vis;
+        sumRGB[o + 1] += rgb[1] * vis;
+        sumRGB[o + 2] += rgb[2] * vis;
       }
       continue;
     }
@@ -889,13 +905,13 @@ export function accumulateFlame(
       const row = Math.floor((1 - cy / cw) * 0.5 * height);
       if (col >= 0 && col < width && row >= 0 && row < height) {
         const bucket = row * width + col;
-        const hit = ++hits[bucket];
+        const hit = (hits[bucket] += vis);
         if (hit > maxHits) maxHits = hit;
-        hitMass += 1;
+        hitMass += vis;
         const o = bucket * 3;
-        sumRGB[o] += r;
-        sumRGB[o + 1] += g;
-        sumRGB[o + 2] += b;
+        sumRGB[o] += r * vis;
+        sumRGB[o + 1] += g * vis;
+        sumRGB[o + 2] += b * vis;
       }
     }
 
@@ -923,14 +939,15 @@ export function accumulateFlame(
       const row = Math.floor((1 - ecy / ecw) * 0.5 * height);
       if (col >= 0 && col < width && row >= 0 && row < height) {
         const bucket = row * width + col;
-        const hit = (hits[bucket] += echo.weight);
+        const ew = echo.weight * vis;
+        const hit = (hits[bucket] += ew);
         if (hit > maxHits) maxHits = hit;
-        hitMass += echo.weight;
+        hitMass += ew;
         const o = bucket * 3;
         const t = echo.tintStrength;
-        sumRGB[o] += (er + (echo.tint[0] - er) * t) * echo.weight;
-        sumRGB[o + 1] += (eg + (echo.tint[1] - eg) * t) * echo.weight;
-        sumRGB[o + 2] += (eb + (echo.tint[2] - eb) * t) * echo.weight;
+        sumRGB[o] += (er + (echo.tint[0] - er) * t) * ew;
+        sumRGB[o + 1] += (eg + (echo.tint[1] - eg) * t) * ew;
+        sumRGB[o + 2] += (eb + (echo.tint[2] - eb) * t) * ew;
       }
     }
   }

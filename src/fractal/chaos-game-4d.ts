@@ -22,6 +22,7 @@ import {
   emitterSeed,
   pickScheduleIndex,
   prepareEmitters,
+  preparePlotWeights,
   resolveFinalColor,
   resolveScheduleDepth,
 } from "./chaos-game";
@@ -360,6 +361,13 @@ export interface PreparedChaosGame4 {
    * `DEFAULT_COLOR_SPEED`. Same indexing, same two readers.
    */
   colorSpeed: Float64Array;
+  /**
+   * Per-BASE-map deposit weight — `PreparedChaosGame.plotWeight`'s twin,
+   * built by the same `chaos-game.ts` `preparePlotWeights`. `null` is
+   * weight 1 everywhere, the pre-feature deposit exactly. Read by
+   * `accumulateFlame4` and `accumulateVoxels4`.
+   */
+  plotWeight: Float64Array | null;
   /** The depth lift's resolved z amount — `PreparedChaosGame.depthZ`'s
    * twin (0 = off): every plot seam adds `depthOffsetZ(depthZ, c)` to the
    * PLOTTED point's z, walking `c` whenever this is nonzero. */
@@ -557,6 +565,7 @@ export function prepareChaosGame4(
     emitters: prepareEmitters(transforms),
     colorIndex,
     colorSpeed,
+    plotWeight: preparePlotWeights(transforms, baseTransformCount),
     depthZ: lift.z,
     depthW:
       lift.w === 0

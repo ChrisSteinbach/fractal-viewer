@@ -126,6 +126,7 @@ const TRANSFORM_FIELDS = {
   weight: "selectionWeight",
   colorIndex: "appearance",
   colorSpeed: "appearance",
+  opacity: "appearance",
   shear: "geometry",
   variations: "variations",
   post: "geometry",
@@ -733,6 +734,7 @@ function buildBaseTransform(
   const appearance = donor(prepared, coordinates, "appearance", index);
   copyOptionalTransformField(result, appearance, "colorIndex");
   copyOptionalTransformField(result, appearance, "colorSpeed");
+  copyOptionalTransformField(result, appearance, "opacity");
   copyOptionalTransformField(result, appearance, "finish");
   copyOptionalTransformField(result, appearance, "surfacePattern");
   copyOptionalTransformField(result, appearance, "optics");
