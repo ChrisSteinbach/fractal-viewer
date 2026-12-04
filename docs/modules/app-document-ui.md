@@ -139,6 +139,20 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
+- `variation-picker.ts` — Edit Transform's "Add variation…" picker,
+  replacing the native select once the catalog outgrew a dropdown: inline
+  region (no popover), filter box, catalog groups, roving-tabindex tiles.
+  Thumbnails paint when a tile scrolls into view (IntersectionObserver) and
+  are cached per session; without an observer (jsdom) nothing paints. Its
+  panel-ia record is in the header.
+- `variation-surface-probe.ts` — the picker's Surface badge. Compatibility
+  is CONTEXTUAL (lone fold while the map still contracts, fold/swirl on the
+  final, chain links, never a blend), so there is no static per-variation
+  flag: `main.ts` hands it `surfaceEligibilityWith` — the Surface button's
+  own `deriveSurfaceEligibility` call with only transforms/final swapped —
+  and it derives one trial document per candidate. The badge therefore
+  cannot disagree with the button, 4D documents get the 4D answer, and a
+  future lift shows up with no change here.
 - `ramp-editor.ts` — the Custom palette ramp editor, ONE widget mounted into
   the six shared-palette rows and Balloon's own row (`ui.ts`'s
   `mountRampEditor`). Owns no document state: `sync` reflects the payload,
