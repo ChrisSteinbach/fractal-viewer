@@ -53,6 +53,7 @@ function emptyDelta(
     colorIndex: false,
     colorSpeed: false,
     finalColor: false,
+    opacity: false,
     finish: false,
     pattern: false,
     dimensionChanged: false,
@@ -124,6 +125,25 @@ describe("classifyTransformEdit", () => {
     expect(classifyTransformEdit(previous, next)).toEqual(
       emptyDelta({ finalColor: true }),
     );
+  });
+
+  it("reports a map's opacity edit as appearance, not geometry", () => {
+    const previous = snapshot([transform(0), transform(1)]);
+    const next = {
+      ...previous,
+      transforms: [transform(0), transform(1, { opacity: 0 })],
+    };
+
+    expect(classifyTransformEdit(previous, next)).toEqual(
+      emptyDelta({ opacity: true }),
+    );
+  });
+
+  it("treats an explicit opacity of 1 as the same weight as an absent one", () => {
+    const previous = snapshot([transform(0)]);
+    const next = { ...previous, transforms: [transform(0, { opacity: 1 })] };
+
+    expect(classifyTransformEdit(previous, next).opacity).toBe(false);
   });
 
   it("ignores a final-lens index move while its speed is 0", () => {
@@ -594,6 +614,27 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
       expect(
         planTransformEdit(
           emptyDelta({ finalColor: true }),
+          context({
+            renderMode,
+            flamePaletteId: paletteId,
+            solidPaletteId: paletteId,
+          }),
+        ).active,
+      ).toBe(active);
+    },
+  );
+
+  it.each([
+    ["flame", "legacy", "restart-flame"],
+    ["solid", "legacy", "restart-solid"],
+    ["points", "spectrum", "none"],
+    ["surface", "spectrum", "none"],
+  ] as const)(
+    "restarts only the density renders for an opacity edit in %s, whatever the %s palette",
+    (renderMode, paletteId, active) => {
+      expect(
+        planTransformEdit(
+          emptyDelta({ opacity: true }),
           context({
             renderMode,
             flamePaletteId: paletteId,
