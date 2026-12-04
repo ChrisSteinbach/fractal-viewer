@@ -72,7 +72,8 @@ import {
 } from "../fractal/color";
 import { to255 } from "../fractal/vec";
 import { FOUR_D_COLOR_MODES, SYMMETRY_PLANES } from "../fractal/types";
-import type { Transform } from "../fractal/types";
+import type { Transform, Vec3 } from "../fractal/types";
+import { bundledEmitterShape } from "./bundled-shapes";
 import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
 import { resolveTiling, type TilingSpec } from "../fractal/tiling";
 import {
@@ -3466,11 +3467,20 @@ describe("Ui.renderTransformEditor", () => {
       "Finish",
       "Pattern",
       "Variations",
+      "Post",
+      "Position",
+      "Rotation",
+      "Scale",
+      "Shear",
       "4D",
       "Position W",
       "Scale W",
       "Rotation W",
       "Shear W",
+      "Post Position W",
+      "Post Scale W",
+      "Post Rotation W",
+      "Post Shear W",
     ]);
     // 12 axis sliders (4 channels × 3) + 1 weight slider + 2 color sliders
     // (Index, Speed) + 6 finish sliders + 2 pattern sliders (Scale,
@@ -3479,8 +3489,9 @@ describe("Ui.renderTransformEditor", () => {
     // this one); a plain transform has no variations, so the Variations
     // group adds no range sliders (just a menu).
     // 31 classic rows + the three optics rows (glass index, distortion,
-    // optical scale).
-    expect(editorSliders()).toHaveLength(34);
+    // optical scale) + the Post group's 12 channel rows + the 4D group's
+    // 8 Post W rows.
+    expect(editorSliders()).toHaveLength(54);
   });
 
   it("pairs every rendered dynamic range and retains formatted/unit readouts", () => {
@@ -4062,15 +4073,15 @@ describe("Ui.renderTransformEditor", () => {
     ui.bind(noopHandlers());
     ui.renderTransformEditor(transforms[0], 0, transforms.length);
 
-    // The eleven top-level groups; the 4D sub-groups stay plain divs, since a
-    // second level of exclusivity inside 4D would close Position W to read
-    // Rotation W.
+    // The twelve top-level groups; the 4D and Post sub-groups stay plain
+    // divs, since a second level of exclusivity inside 4D would close
+    // Position W to read Rotation W.
     const names = [
       ...document.querySelectorAll<HTMLDetailsElement>(
         "#transformEditor > details",
       ),
     ].map((d) => d.getAttribute("name"));
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(12);
     expect(new Set(names).size).toBe(1);
   });
 
@@ -4660,8 +4671,9 @@ describe("Ui.renderTransformEditor", () => {
     ui.bind(noopHandlers());
     ui.renderTransformEditor(transforms[0], 0, transforms.length);
     // 31 classic rows + the three optics rows (glass index, distortion,
-    // optical scale).
-    expect(editorSliders()).toHaveLength(34);
+    // optical scale) + the Post group's 12 channel rows + the 4D group's
+    // 8 Post W rows.
+    expect(editorSliders()).toHaveLength(54);
 
     ui.renderTransformEditor(null, null, 1);
     expect(document.getElementById("transformEditor")?.children).toHaveLength(
@@ -4938,11 +4950,20 @@ describe("Ui final transform", () => {
       "Shear",
       "Color",
       "Variations",
+      "Post",
+      "Position",
+      "Rotation",
+      "Scale",
+      "Shear",
       "4D",
       "Position W",
       "Scale W",
       "Rotation W",
       "Shear W",
+      "Post Position W",
+      "Post Scale W",
+      "Post Rotation W",
+      "Post Shear W",
     ]);
   });
 
@@ -17294,5 +17315,214 @@ describe("panel dark color scheme", () => {
     expect(readCss()).toMatch(
       /(^|\n)select\s*\{[^}]*background:\s*var\(--surface-2-solid\)/,
     );
+  });
+});
+
+describe("Ui transform editor — Post group", () => {
+  // electricsheep.247.26977's dominant waves2 xform carries this post=
+  // ("1.01425 0.0222738 -0.0222738 1.01425 -0.235982 -0.00124673"), lifted
+  // into our row-major 3x3 as flame-file.ts imports it.
+  const waves2Post = {
+    m: [1.01425, -0.0222738, 0, 0.0222738, 1.01425, 0, 0, 0, 1],
+    t: [-0.235982, -0.00124673, 0] as Vec3,
+  };
+
+  function waves2Map(): Transform {
+    return {
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.5, 0.5, 0.5],
+      variations: [{ type: "waves2", weight: 1 }],
+      post: { m: [...waves2Post.m], t: [...waves2Post.t] as Vec3 },
+    };
+  }
+
+  function moveSlider(label: string, value: number): void {
+    const slider = editorSlider(label);
+    slider.value = String(value);
+    slider.dispatchEvent(new Event("input"));
+  }
+
+  function lastGeometry(handlers: UiHandlers) {
+    const calls = vi.mocked(handlers.onTransformGeometry).mock.calls;
+    return calls[calls.length - 1][1];
+  }
+
+  it("shows an imported post through the pre-affine's channels", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(waves2Map(), 0, 1);
+
+    expect(Number(editorNumber("Post Scale X").value)).toBeCloseTo(1.0145, 4);
+    expect(Number(editorNumber("Post Position X").value)).toBe(-0.236);
+    expect(Number(editorNumber("Post Rotation Z").value)).toBeCloseTo(1.26, 2);
+  });
+
+  it("carries an imported post verbatim through an unrelated edit", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(waves2Map(), 0, 1);
+
+    moveSlider("Position X", 0.25);
+
+    expect(lastGeometry(handlers).post).toEqual(waves2Post);
+  });
+
+  it("authors a post on a map that had none once a Post row moves", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor({ ...waves2Map(), post: undefined }, 0, 1);
+
+    moveSlider("Post Position Y", 0.5);
+
+    expect(lastGeometry(handlers).post).toEqual({
+      m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      t: [0, 0.5, 0],
+    });
+  });
+
+  it("emits no post key for an unauthored map's unrelated edits", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    const { post: _omitted, ...plainMap } = waves2Map();
+    ui.renderTransformEditor(plainMap, 0, 1);
+
+    moveSlider("Position X", 0.25);
+
+    expect("post" in lastGeometry(handlers)).toBe(false);
+  });
+
+  it("removes the post when its rows return to the identity", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor({ ...waves2Map(), post: undefined }, 0, 1);
+
+    moveSlider("Post Shear XY", 0.4);
+    moveSlider("Post Shear XY", 0);
+
+    const geometry = lastGeometry(handlers);
+    expect("post" in geometry).toBe(true);
+    expect(geometry.post).toBeUndefined();
+  });
+
+  it("disables Reset post on a map with no post", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor({ ...waves2Map(), post: undefined }, 0, 1);
+
+    const reset = document.querySelector<HTMLButtonElement>(
+      '#transformEditor button[aria-label="Reset post to identity"]',
+    );
+    expect(reset?.disabled).toBe(true);
+  });
+
+  it("resets a post to the identity and settles the edit", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(waves2Map(), 0, 1);
+
+    const reset = document.querySelector<HTMLButtonElement>(
+      '#transformEditor button[aria-label="Reset post to identity"]',
+    );
+    reset?.click();
+
+    const geometry = lastGeometry(handlers);
+    expect("post" in geometry).toBe(true);
+    expect(geometry.post).toBeUndefined();
+    expect(handlers.onTransformCommit).toHaveBeenCalledWith(0);
+    expect(editorNumber("Post Scale X").value).toBe("1.00");
+  });
+
+  it("keeps a Mirror X on X when its own edit syncs back", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    const map = { ...waves2Map(), post: undefined };
+    ui.renderTransformEditor(map, 0, 1);
+
+    document
+      .querySelector<HTMLButtonElement>(
+        '#transformEditor button[aria-label="Mirror Post Scale X"]',
+      )
+      ?.click();
+    ui.renderTransformEditor(
+      { ...map, post: lastGeometry(handlers).post },
+      0,
+      1,
+    );
+
+    const mirrorX = document.querySelector(
+      '#transformEditor button[aria-label="Mirror Post Scale X"]',
+    );
+    expect(mirrorX?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("re-derives the rows when the post changes from outside", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor({ ...waves2Map(), post: undefined }, 0, 1);
+
+    ui.renderTransformEditor(waves2Map(), 0, 1);
+
+    expect(Number(editorNumber("Post Scale X").value)).toBeCloseTo(1.0145, 4);
+  });
+
+  it("says a post on a map without variations composes into the affine", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor({ ...waves2Map(), variations: [] }, 0, 1);
+
+    expect(document.getElementById("transformPostNote")?.textContent).toMatch(
+      /composes into the affine/,
+    );
+  });
+
+  it("says a shape emitter skips the post", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTransformEditor(
+      { ...waves2Map(), emitter: bundledEmitterShape("gear") },
+      0,
+      1,
+    );
+
+    expect(document.getElementById("transformPostNote")?.textContent).toMatch(
+      /skip the post/,
+    );
+  });
+
+  it("authors the post's w-plane terms from the 4D group's Post W rows", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(waves2Map(), 0, 1);
+
+    moveSlider("Post Rotation XW", 30);
+
+    const geometry = lastGeometry(handlers);
+    expect(geometry.w).toEqual({ post: { rotation: { xw: Math.PI / 6 } } });
+    expect(geometry.post).toEqual(waves2Post);
+  });
+
+  it("offers the Post group on the final transform too", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(waves2Map(), "final", 1);
+
+    moveSlider("Post Position Z", 0.5);
+
+    const calls = vi.mocked(handlers.onFinalTransformGeometry).mock.calls;
+    expect(calls[calls.length - 1][0].post?.t).toEqual([
+      expect.closeTo(-0.235982, 10),
+      expect.closeTo(-0.00124673, 10),
+      0.5,
+    ]);
   });
 });

@@ -314,7 +314,16 @@ function wScaleOnly(t: Transform): boolean {
     zeroish(w.rotation?.zw) &&
     zeroish(w.shear?.xw) &&
     zeroish(w.shear?.yw) &&
-    zeroish(w.shear?.zw)
+    zeroish(w.shear?.zw) &&
+    // The post's w-plane block (WExtension.post) obeys the same rule: its
+    // scale fixes w = 0, every other term moves a flat off it.
+    zeroish(w.post?.position) &&
+    zeroish(w.post?.rotation?.xw) &&
+    zeroish(w.post?.rotation?.yw) &&
+    zeroish(w.post?.rotation?.zw) &&
+    zeroish(w.post?.shear?.xw) &&
+    zeroish(w.post?.shear?.yw) &&
+    zeroish(w.post?.shear?.zw)
   );
 }
 

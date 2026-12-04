@@ -676,6 +676,18 @@ describe("lerpSystem flat/4D continuity", () => {
     expect(mid.transforms[0].w?.scale).toBeCloseTo(0.4, 10);
   });
 
+  it("fades a one-sided post w-plane block from the identity", () => {
+    const a = system({ transforms: [transform()] });
+    const b = system({
+      transforms: [
+        transform({ w: { post: { scale: 0.5, rotation: { xw: 0.4 } } } }),
+      ],
+    });
+    const mid = lerpSystem(a, b, 0.5);
+    expect(mid.transforms[0].w?.post?.scale).toBeCloseTo(0.75, 12);
+    expect(mid.transforms[0].w?.post?.rotation?.xw).toBeCloseTo(0.2, 12);
+  });
+
   it("stays w-less when neither side carries a w block", () => {
     const a = system({ transforms: [transform()] });
     const b = system({

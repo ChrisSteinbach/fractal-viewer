@@ -1723,3 +1723,24 @@ describe("mutateSphereInversionBlock", () => {
     );
   });
 });
+
+describe("mutateSystem post w-plane block", () => {
+  it("carries a map's WExtension.post verbatim and unaliased", () => {
+    const wPost = { rotation: { xw: 0.3 }, scale: 0.8 };
+    const map: Transform = {
+      ...sierpinskiTetrahedron()[0],
+      w: { rotation: { yw: 0.1 }, post: wPost },
+    };
+    const base = system({
+      transforms: [map, ...sierpinskiTetrahedron().slice(1)],
+    });
+
+    for (let seed = 0; seed < 6; seed++) {
+      const mutant = mutateSystem(base, mulberry32(seed));
+      const post = mutant.transforms[0].w?.post;
+      expect(post, `seed ${seed}`).toEqual(wPost);
+      expect(post).not.toBe(wPost);
+      expect(post?.rotation).not.toBe(wPost.rotation);
+    }
+  });
+});

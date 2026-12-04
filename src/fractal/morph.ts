@@ -132,6 +132,7 @@ import type {
   VariationType,
   Vec3,
   WExtension,
+  WPostExtension,
 } from "./types";
 import {
   BOX_FOLD_LIMIT,
@@ -1187,7 +1188,35 @@ function lerpW(a: Transform, b: Transform, t: number): WExtension | undefined {
   const shear = lerpWPlanes(a.w?.shear, b.w?.shear, t);
   if (shear !== undefined) result.shear = shear;
 
+  const post = lerpWPost(a.w?.post, b.w?.post, t);
+  if (post !== undefined) result.post = post;
+
   return result;
+}
+
+/**
+ * `WExtension.post` (the post's w-plane block) for a pair: each field
+ * lerps against its IDENTITY when one side lacks it — position 0, scale 1
+ * (not the pre-affine's derived mean; see `WPostExtension`), planes 0 —
+ * so a one-sided block fades from and to what absence renders. Both sides
+ * absent stays absent, and the block is omitted when nothing is emitted.
+ */
+function lerpWPost(
+  a: WPostExtension | undefined,
+  b: WPostExtension | undefined,
+  t: number,
+): WPostExtension | undefined {
+  if (a === undefined && b === undefined) return undefined;
+  const result: WPostExtension = {};
+  const position = lerpOptional(a?.position, b?.position, 0, t);
+  if (position !== undefined) result.position = position;
+  const scale = lerpOptional(a?.scale, b?.scale, 1, t);
+  if (scale !== undefined) result.scale = scale;
+  const rotation = lerpWPlanes(a?.rotation, b?.rotation, t);
+  if (rotation !== undefined) result.rotation = rotation;
+  const shear = lerpWPlanes(a?.shear, b?.shear, t);
+  if (shear !== undefined) result.shear = shear;
+  return Object.keys(result).length === 0 ? undefined : result;
 }
 
 /**

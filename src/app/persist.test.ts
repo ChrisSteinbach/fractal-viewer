@@ -2749,6 +2749,29 @@ describe("decodeScene transform w (4D extension)", () => {
     expect(result!.transforms[3]).not.toHaveProperty("w");
   });
 
+  it("round-trips the post's w-plane block and drops an identity one", () => {
+    const map = (w: Transform["w"]): Transform => ({
+      id: 0,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.5, 0.5, 0.5],
+      w,
+    });
+    const s: SceneSnapshot = {
+      ...baseSnapshot(),
+      transforms: [
+        map({ post: { position: 0.2, scale: -0.6, shear: { zw: 0.4 } } }),
+        { ...map({ post: { scale: 1, rotation: { xw: 0 } } }), id: 1 },
+      ],
+    };
+    const result = decodeScene(encodeScene(s));
+
+    expect(result!.transforms[0].w).toStrictEqual({
+      post: { position: 0.2, scale: -0.6, shear: { zw: 0.4 } },
+    });
+    expect(result!.transforms[1]).not.toHaveProperty("w");
+  });
+
   it("decodes a pre-4D payload (no w on any transform) with no w key at all", () => {
     // baseSnapshot() has no `w` on its transform — exactly today's wire
     // format, predating this feature entirely.

@@ -53,6 +53,7 @@ import type {
   Variation,
   Vec3,
   WExtension,
+  WPostExtension,
 } from "./types";
 import {
   CLASSIC_FOLD_RADII,
@@ -1251,7 +1252,20 @@ function jitterW(rng: Rng, base: WExtension, spread: number): WExtension {
   if (base.shear) {
     w.shear = jitterWPlanes(rng, base.shear, spread, jitterWShearComponent);
   }
+  // The post's w-plane block rides VERBATIM (deep-cloned, never jittered,
+  // never materialized): it draws nothing from `rng`, so every existing
+  // mutation stream is unchanged, and a grid keeps the post you brought.
+  if (base.post !== undefined) w.post = cloneWPost(base.post);
   return w;
+}
+
+/** Deep clone of a post's w-plane block (`WExtension.post`). */
+function cloneWPost(p: WPostExtension): WPostExtension {
+  return {
+    ...p,
+    ...(p.rotation !== undefined ? { rotation: { ...p.rotation } } : {}),
+    ...(p.shear !== undefined ? { shear: { ...p.shear } } : {}),
+  };
 }
 
 /** Jitter a present `finish.specular`: multiplicative like a fold radius
@@ -1884,6 +1898,7 @@ function cloneTransformForMutation(base: Transform): Transform {
         ? { rotation: { ...base.w.rotation } }
         : {}),
       ...(base.w.shear !== undefined ? { shear: { ...base.w.shear } } : {}),
+      ...(base.w.post !== undefined ? { post: cloneWPost(base.w.post) } : {}),
     };
   }
   if (base.chaos !== undefined) result.chaos = [...base.chaos];
@@ -1988,8 +2003,7 @@ function mutateFourDExtension(
 
 /**
  * The post-affine's jitter arm — PRESENT-ONLY (the fold lengths' verdict,
- * one feature over): a post is import-only authoring this PR, so
- * materializing one on an unauthored map would move a system the user
+ * one feature over): materializing one on an unauthored map would move a system the user
  * never parameterized, and a mutation grid must stay a grid of the system
  * you brought it. A present post's matrix entries and translation
  * components each take a small additive nudge (±`POST_JITTER` scaled), no

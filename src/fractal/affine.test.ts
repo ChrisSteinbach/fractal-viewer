@@ -1,6 +1,7 @@
 import {
   applyAffine,
   composeAffine,
+  decomposeAffine,
   rotationMatrixXYZ,
   shearMatrix,
 } from "./affine";
@@ -136,5 +137,74 @@ describe("shearMatrix", () => {
     // exactly U — the same convention, encoded two ways, pinned to agree.
     const shear: Vec3 = [0.3, -0.5, 0.7];
     expectVecClose(composeAffine(transform({ shear })).m, shearMatrix(shear));
+  });
+});
+
+describe("decomposeAffine", () => {
+  it("decomposes the identity to plain zeros and unit scale", () => {
+    const parts = decomposeAffine({
+      m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      t: [0, 0, 0],
+    });
+    expect(parts).toEqual({
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      shear: [0, 0, 0],
+    });
+    expect(Object.is(parts.rotation[2], -0)).toBe(false);
+  });
+
+  it("recovers the channels a sheared, rotated, mirrored map was composed from", () => {
+    const source = {
+      position: [0.3, -1.2, 0.5] as Vec3,
+      rotation: [0.4, -0.7, 1.1] as Vec3,
+      scale: [0.8, -0.45, 1.3] as Vec3,
+      shear: [0.25, -0.6, 0.9] as Vec3,
+    };
+    const parts = decomposeAffine(composeAffine(source));
+    expectVecClose(parts.position, source.position);
+    expectVecClose(parts.rotation, source.rotation);
+    expectVecClose(parts.scale, source.scale);
+    expectVecClose(parts.shear, source.shear);
+  });
+
+  it("round-trips arbitrary matrices through composeAffine", () => {
+    // A fixed spread of general 3x3s, both determinant signs.
+    const samples = [
+      [0.9, -0.3, 0.2, 0.4, 1.1, -0.5, -0.2, 0.6, 0.7],
+      [-0.5, 0.2, 0.1, 0.3, 0.4, 0.9, 0.8, -0.6, 0.05],
+      [2, 0.1, -1, 0, -0.3, 0.2, 0.5, 0.5, 0.5],
+    ];
+    for (const m of samples) {
+      const recomposed = composeAffine(decomposeAffine({ m, t: [1, 2, 3] }));
+      expectVecClose(recomposed.m, m);
+      expectVecClose(recomposed.t, [1, 2, 3]);
+    }
+  });
+
+  it("decomposes a lifted flam3 2D post as a Z rotation with the mirror on Y", () => {
+    // electricsheep.247.26977's waves2 post, transposed into our row-major
+    // [[a c] [b d]] layout with z left alone, then mirrored.
+    const a = 1.01425;
+    const b = 0.0222738;
+    const parts = decomposeAffine({
+      m: [a, b, 0, -b, -a, 0, 0, 0, 1],
+      t: [-0.235982, -0.00124673, 0],
+    });
+    expect(parts.rotation[0]).toBeCloseTo(0, 12);
+    expect(parts.rotation[1]).toBeCloseTo(0, 12);
+    expect(parts.rotation[2]).toBeCloseTo(Math.atan2(-b, a), 12);
+    expect(parts.scale[0]).toBeCloseTo(Math.hypot(a, b), 12);
+    expect(parts.scale[1]).toBeLessThan(0);
+    expect(parts.scale[2]).toBeCloseTo(1, 12);
+    expect(parts.shear[1]).toBeCloseTo(0, 12);
+    expect(parts.shear[2]).toBeCloseTo(0, 12);
+  });
+
+  it("round-trips a matrix whose first column is zero", () => {
+    const m = [0, 0.5, 0.2, 0, -0.3, 0.4, 0, 0.1, 0.9];
+    const recomposed = composeAffine(decomposeAffine({ m, t: [0, 0, 0] }));
+    expectVecClose(recomposed.m, m);
   });
 });
