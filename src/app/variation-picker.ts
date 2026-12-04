@@ -362,22 +362,15 @@ export function buildVariationPicker(
     } else {
       surfaceRow.classList.remove("hidden");
       const anyKeeps = outlook.keeps.size > 0;
-      const anyAdjust = [...outlook.keeps.values()].some(
-        (k) => k.kind !== "asAdded",
-      );
-      if (outlook.eligibleNow) {
-        surfaceStatus.textContent = !anyKeeps
+      // A sentence only when no tile is marked, so it never sits beside the
+      // checkbox: the marks themselves are explained by each tile's tooltip.
+      surfaceStatus.textContent = anyKeeps
+        ? ""
+        : outlook.eligibleNow
           ? "Any variation added to this map turns Surface off."
-          : anyAdjust
-            ? `${SURFACE_KEEP_MARK} keeps Surface as added; ${SURFACE_ADJUST_MARK} keeps it after the change its tile shows.`
-            : `${SURFACE_KEEP_MARK} marks variations that keep Surface available on this map.`;
-        surfaceStatus.title = "";
-      } else {
-        surfaceStatus.textContent = anyKeeps
-          ? `Surface is off; ${SURFACE_KEEP_MARK} marks variations that turn it on.`
           : "Surface is already off for this scene.";
-        surfaceStatus.title = outlook.reason ?? "";
-      }
+      surfaceStatus.title = outlook.eligibleNow ? "" : (outlook.reason ?? "");
+      surfaceStatus.classList.toggle("hidden", anyKeeps);
       surfaceFilterLabel.classList.toggle("hidden", !anyKeeps);
       if (!anyKeeps) surfaceFilter.checked = false;
     }
