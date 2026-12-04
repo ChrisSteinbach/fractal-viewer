@@ -326,7 +326,11 @@ async function authorCase(browser, fixture) {
       await openDetails(page, "#transformsSection");
       await page.locator("#finalTransformToggle").check();
       await openFinal(page);
-      await page.selectOption("#transformEditor .variation-add", "swirl");
+      // The variation picker: open it, then press the swirl tile.
+      await page.click("#transformEditor .variation-add");
+      await page.click(
+        '#transformEditor .variation-tile[data-variation="swirl"]',
+      );
       await page.locator(NUMBER).waitFor({ state: "visible" });
       assert.ok(
         Number(await page.locator(NUMBER).inputValue()) > 0.5,

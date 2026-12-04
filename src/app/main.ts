@@ -145,6 +145,7 @@ import {
 } from "./surface-optics-backend";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
+import { probeVariationSurface } from "./variation-surface-probe";
 import {
   MENGER_BALLOON_REFUSAL,
   chainTwistGate,
@@ -9028,9 +9029,22 @@ async function main(): Promise<void> {
    * render-failure toast.
    */
   function currentSurfaceEligibility(): SurfaceEligibilityResult {
-    return deriveSurfaceEligibility(
+    return surfaceEligibilityWith(
       state.transforms,
       state.finalTransform ?? null,
+    );
+  }
+
+  /** {@link currentSurfaceEligibility} with the two inputs a variation
+   * candidate changes swapped in — the picker's Surface probe asks this so
+   * its badge and the button share one derivation call. */
+  function surfaceEligibilityWith(
+    transforms: Transform[],
+    finalTransform: Transform | null,
+  ): SurfaceEligibilityResult {
+    return deriveSurfaceEligibility(
+      transforms,
+      finalTransform,
       state.symmetry,
       { computeAvailable: surfaceComputeAvailable() },
       state.schedule ?? null,
@@ -13406,6 +13420,17 @@ async function main(): Promise<void> {
       });
     },
     onTransformCommit: commitTransformEdit,
+    // The picker's Surface badge: the button's own derivation
+    // (surfaceEligibilityWith), per candidate.
+    onProbeVariationSurface: (target, candidates, weight) =>
+      probeVariationSurface(
+        state.transforms,
+        state.finalTransform ?? null,
+        target,
+        candidates,
+        weight,
+        surfaceEligibilityWith,
+      ),
     onTransformEmitter: (index, kind) => {
       applyDiscreteTransformEdit(() => {
         state = setTransformEmitter(

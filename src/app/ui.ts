@@ -41,6 +41,12 @@ import type {
 } from "../fractal/palette";
 import { VARIATION_TYPES } from "../fractal/types";
 import {
+  buildVariationPicker,
+  paintVariationThumbnail,
+} from "./variation-picker";
+import type { VariationPicker } from "./variation-picker";
+import type { VariationSurfaceOutlook } from "./variation-surface-probe";
+import {
   MAX_SHAPE_PARTS,
   shapeMeshIds,
   type ShapeSpec,
@@ -670,6 +676,14 @@ export interface UiHandlers {
    * editor's delegated bubbling `change` listener; discrete editor actions
    * emit their one geometry mutation and then call this once directly. */
   onTransformCommit: (target: number | "final") => void;
+  /** The variation picker opened or changed: report, per candidate type,
+   * whether adding it at `weight` to `target` keeps Surface available
+   * (`variation-surface-probe.ts`). `null` when there is no verdict. */
+  onProbeVariationSurface: (
+    target: number | "final",
+    candidates: readonly VariationType[],
+    weight: number,
+  ) => VariationSurfaceOutlook | null;
   onTogglePanel: () => void;
   onClosePanel: () => void;
   /**
@@ -2794,8 +2808,8 @@ interface EditorState {
     (AxisControl & { note: HTMLElement; fit: HTMLButtonElement }) | null;
   /** Container the variation rows are (re)built into on add/remove. */
   variationList: HTMLElement;
-  /** The "add variation" dropdown, whose options exclude already-added types. */
-  variationAdd: HTMLSelectElement;
+  /** The "Add variation…" picker: thumbnails, filter and Surface badges. */
+  variationPicker: VariationPicker;
   /** The collapsed "4D" group's row controls — always built, whether
    * or not this transform currently carries a `w` block. */
   fourD: FourDControls;
@@ -10181,7 +10195,7 @@ export class Ui {
       target === "final"
         ? null
         : this.buildPatternControls(geometry.surfacePattern, openGroup);
-    const { list, add } = this.buildVariationsGroup(openGroup);
+    const { list, picker } = this.buildVariationsGroup(openGroup, target);
     // Post sits directly below Variations: the pipeline order a step runs
     // (affine -> variations -> POST), and the group whose note depends on
     // whether the Variations above are empty.
@@ -10219,7 +10233,7 @@ export class Ui {
       variationControls: [],
       swirlRadius: null,
       variationList: list,
-      variationAdd: add,
+      variationPicker: picker,
       fourD,
     };
     this.renderVariationRows();
@@ -12193,9 +12207,12 @@ export class Ui {
    * the add-variation dropdown. Rows themselves are filled by
    * {@link renderVariationRows} once the editor state exists.
    */
-  private buildVariationsGroup(openGroup: string): {
+  private buildVariationsGroup(
+    openGroup: string,
+    target: number | "final",
+  ): {
     list: HTMLElement;
-    add: HTMLSelectElement;
+    picker: VariationPicker;
   } {
     const group = this.createEditorGroup("Variations", openGroup);
 
@@ -12203,20 +12220,25 @@ export class Ui {
     list.className = "variation-list";
     group.appendChild(list);
 
-    // Acts as a one-shot action like the preset menu: pick a type to add it,
-    // then snap back to the placeholder.
-    const add = this.doc.createElement("select");
-    add.className = "variation-add";
-    add.setAttribute("aria-label", "Add variation");
-    add.addEventListener("change", () => {
-      const type = add.value;
-      add.value = "";
-      if (type) this.addVariation(type as VariationType);
+    // The picker replaced a native select once the catalog outgrew a
+    // dropdown (variation-picker.ts). Already-added types stay visible but
+    // inert; the Surface outlook is main.ts's, asked fresh on every open.
+    const picker = buildVariationPicker({
+      doc: this.doc,
+      label: variationLabel,
+      used: () => new Set(this.editor?.variations.map((v) => v.type) ?? []),
+      surfaceOutlook: () =>
+        this.handlers?.onProbeVariationSurface(
+          target,
+          VARIATION_TYPES,
+          DEFAULT_VARIATION_WEIGHT,
+        ) ?? null,
+      pick: (type) => this.addVariation(type),
     });
-    group.appendChild(add);
+    group.appendChild(picker.root);
 
     this.transformEditor.appendChild(group);
-    return { list, add };
+    return { list, picker };
   }
 
   /** Rebuild the variation rows from `editor.variations` (called on add/remove). */
@@ -12235,7 +12257,13 @@ export class Ui {
 
       const name = this.doc.createElement("span");
       name.className = "axis";
-      name.textContent = variationLabel(variation.type);
+      // The picker's thumbnail, small, so applied rows stay recognisable
+      // after the picker closes.
+      const icon = this.doc.createElement("canvas");
+      icon.className = "variation-row-thumb";
+      icon.setAttribute("aria-hidden", "true");
+      paintVariationThumbnail(icon, variation.type);
+      name.append(icon, variationLabel(variation.type));
 
       const slider = this.doc.createElement("input");
       slider.type = "range";
@@ -12590,26 +12618,10 @@ export class Ui {
     }
   }
 
-  /** Repopulate the add-dropdown with the variation types not already applied. */
+  /** Re-read the picker's used set and Surface outlook after the variation
+   * list changed. */
   private refreshAddOptions(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const used = new Set(editor.variations.map((v) => v.type));
-    editor.variationAdd.replaceChildren();
-
-    const placeholder = this.doc.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Add variation…";
-    editor.variationAdd.appendChild(placeholder);
-
-    for (const type of VARIATION_TYPES) {
-      if (used.has(type)) continue;
-      const option = this.doc.createElement("option");
-      option.value = type;
-      option.textContent = variationLabel(type);
-      editor.variationAdd.appendChild(option);
-    }
-    editor.variationAdd.value = "";
+    this.editor?.variationPicker.refresh();
   }
 
   private addVariation(type: VariationType): void {

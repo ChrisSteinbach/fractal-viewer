@@ -592,11 +592,16 @@ async function main() {
       "pdj",
     ]) {
       await page.evaluate((type) => {
-        const add = document.querySelector("#transformEditor .variation-add");
-        if (add) {
-          add.value = type;
-          add.dispatchEvent(new Event("change", { bubbles: true }));
-        }
+        // The variation picker: open it, then press the type's tile.
+        const toggle = document.querySelector(
+          "#transformEditor .variation-add",
+        );
+        if (toggle?.getAttribute("aria-expanded") !== "true") toggle?.click();
+        document
+          .querySelector(
+            `#transformEditor .variation-tile[data-variation="${type}"]`,
+          )
+          ?.click();
       }, variationType);
       await sleep(100);
     }
