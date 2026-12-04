@@ -1020,8 +1020,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     tenth as strongly), under every color mode, not just a gradient palette.
     It never moves the orbit: at `0` the map still shapes the fractal but
     none of its own points show, which is how flam3 authors build helper
-    maps. Points and Surface ignore it. An edit restarts a Flame or Solid
-    render once it settles, reusing the seed. The row shows `1.00` for a map
+    maps. **Points** draws that fraction of the map's dots instead (a hidden
+    map's dots vanish; `0.5` keeps a tenth), and an edit regenerates the
+    cloud when auto-update is on. Surface ignores it. An edit restarts a
+    Flame or Solid render once it settles, reusing the seed. The row shows `1.00` for a map
     that authors none, stays unset until it moves, and returning it to `1`
     removes the field. The final transform has no Opacity row: flam3's final
     `opacity` means the chance of applying the lens, which this document

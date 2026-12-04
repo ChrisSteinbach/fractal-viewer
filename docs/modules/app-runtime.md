@@ -113,7 +113,11 @@ they say more.
 - `regen-scheduler.ts` — rAF coalescer: one generation request per frame.
 - `cloud-worker.ts` / `cloud-worker-core.ts` — point cloud generation worker:
   one-shot request/response, seeded chaos game, colors + 4D transforms
-  baked worker-side.
+  baked worker-side. `cullHiddenPoints` applies `Transform.opacity` to
+  every IFS cloud (3D, 4D, tiled) before colors and framing: per-point
+  arrays compact together, while bounds, centre and radii stay the whole
+  orbit's (4D Flame/Solid support and the balloon ball read them), and a
+  tiling's fill disclosure reads the pre-cull count.
 - `cloud-generator.ts` — main-thread cloud worker client: at most one request
   in flight, latest wins, OR-merges coalesced flags. Synchronous fallback if
   worker crashes. `settle()` for offline export. Pure, tested.

@@ -28,7 +28,12 @@
  * {@link THUMB_POINTS} points and a handful of dozen pixels across.
  */
 import { systemPartsAreNonFlat, toTransform4 } from "../fractal/affine4";
-import { runChaosGame } from "../fractal/chaos-game";
+import {
+  compactPoints,
+  preparePlotWeights,
+  runChaosGame,
+  visiblePointIndices,
+} from "../fractal/chaos-game";
 import { runChaosGame4 } from "../fractal/chaos-game-4d";
 import { transformColors } from "../fractal/color";
 import type { MorphSystem } from "../fractal/morph";
@@ -165,6 +170,20 @@ export function renderSystemThumb(
     positions = result.positions;
     transformIndices = result.transformIndices;
     count = result.count;
+  }
+
+  // Plot opacity: a thumbnail draws what the Points view draws, so a hidden
+  // helper map's points drop and a fractional one's thin by the same keep
+  // hash (`cloud-worker-core.ts`'s cullHiddenPoints).
+  const kept = visiblePointIndices(
+    transformIndices,
+    count,
+    preparePlotWeights(transforms, transforms.length),
+  );
+  if (kept !== null) {
+    positions = compactPoints(positions, 3, kept);
+    transformIndices = compactPoints(transformIndices, 1, kept);
+    count = kept.length;
   }
 
   const pixelCount = size * size;

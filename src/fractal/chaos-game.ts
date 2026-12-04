@@ -180,6 +180,66 @@ export function preparePlotWeights(
 }
 
 /**
+ * A fixed hash of a point's index into `[0, 1)` — murmur3's 32-bit
+ * finalizer — the Points cloud's stand-in for a deposit weight. A cloud has
+ * no deposit to weigh, so a map's plot weight becomes the FRACTION of its
+ * points drawn: point `i` shows iff `pointKeepHash(i) < weight`
+ * ({@link visiblePointIndices}), which thins the map's dots exactly as the
+ * density renders dim its deposits. A hash rather than a draw: it consumes
+ * no rng, so the orbit and every pinned-seed correspondence are untouched,
+ * and the same index keeps or drops the same way every regeneration.
+ */
+export function pointKeepHash(i: number): number {
+  let h = i >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * Which of a cloud's `count` points a Points render draws under the maps'
+ * plot weights ({@link preparePlotWeights}, indexed by the BASE map each
+ * point records in `transformIndices`): the ascending indices of the points
+ * kept, or `null` when every point is kept — always for a `null` weight
+ * table, so an opacity-free cloud is passed through untouched. A weight-0
+ * (hidden) map keeps none of its points, a weight-1 map all of them, and a
+ * fractional one the points whose {@link pointKeepHash} falls below it.
+ */
+export function visiblePointIndices(
+  transformIndices: Uint8Array,
+  count: number,
+  plotWeight: Float64Array | null,
+): Uint32Array | null {
+  if (plotWeight === null) return null;
+  const kept = new Uint32Array(count);
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const w = plotWeight[transformIndices[i]] ?? 1;
+    if (w >= 1 || pointKeepHash(i) < w) kept[n++] = i;
+  }
+  return n === count ? null : kept.slice(0, n);
+}
+
+/** Gather the `kept` elements (each `stride` wide) of a per-point array into
+ * a fresh array of the same type — the compaction every parallel per-point
+ * array of a culled cloud goes through together. */
+export function compactPoints<T extends Float32Array | Uint8Array>(
+  source: T,
+  stride: number,
+  kept: Uint32Array,
+): T {
+  const out = new (source.constructor as new (n: number) => T)(
+    kept.length * stride,
+  );
+  for (let k = 0; k < kept.length; k++) {
+    const from = kept[k] * stride;
+    for (let c = 0; c < stride; c++) out[k * stride + c] = source[from + c];
+  }
+  return out;
+}
+
+/**
  * The palette slot a transform falls back on when it authors no
  * `Transform.colorIndex`: map `index` of `count` spread evenly over
  * the `[0, 1]` gradient, `0.5` for a lone map (there is no "spread" to speak

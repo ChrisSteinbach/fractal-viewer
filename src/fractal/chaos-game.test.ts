@@ -15,8 +15,11 @@ import {
   plotPoint,
   prepareChaosGame,
   prepareEmitters,
+  compactPoints,
+  pointKeepHash,
   preparePlotWeights,
   resolvePlotWeight,
+  visiblePointIndices,
   runChaosGame,
   runChaosGameTiledPoints,
   stepOrbit,
@@ -2708,5 +2711,52 @@ describe("preparePlotWeights", () => {
     expect(Array.from(prepareChaosGame(hidden).plotWeight!)).toEqual([
       0, 1, 1, 1,
     ]);
+  });
+});
+
+describe("pointKeepHash", () => {
+  it("maps indices into [0, 1), spread evenly", () => {
+    let below = 0;
+    for (let i = 0; i < 100000; i++) {
+      const h = pointKeepHash(i);
+      expect(h).toBeGreaterThanOrEqual(0);
+      expect(h).toBeLessThan(1);
+      if (h < 0.1) below++;
+    }
+    expect(below / 100000).toBeCloseTo(0.1, 2);
+  });
+});
+
+describe("visiblePointIndices", () => {
+  it("keeps everything (null) without a weight table", () => {
+    expect(visiblePointIndices(new Uint8Array([0, 1, 2]), 3, null)).toBeNull();
+  });
+
+  it("drops a hidden map's points and keeps a visible map's, in order", () => {
+    const maps = new Uint8Array([0, 1, 0, 1, 1]);
+    const kept = visiblePointIndices(maps, 5, new Float64Array([1, 0]));
+    expect(Array.from(kept!)).toEqual([0, 2]);
+  });
+
+  it("keeps exactly the points whose hash falls below a fractional weight", () => {
+    const maps = new Uint8Array(1000);
+    const kept = visiblePointIndices(maps, 1000, new Float64Array([0.3]))!;
+    const expected: number[] = [];
+    for (let i = 0; i < 1000; i++) if (pointKeepHash(i) < 0.3) expected.push(i);
+    expect(Array.from(kept)).toEqual(expected);
+  });
+
+  it("returns null when the weights drop nothing", () => {
+    const maps = new Uint8Array([1, 1]);
+    expect(visiblePointIndices(maps, 2, new Float64Array([0, 1]))).toBeNull();
+  });
+});
+
+describe("compactPoints", () => {
+  it("gathers strided elements into a fresh array of the same type", () => {
+    const xyz = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const out = compactPoints(xyz, 3, new Uint32Array([0, 2]));
+    expect(out).toBeInstanceOf(Float32Array);
+    expect(Array.from(out)).toEqual([0, 1, 2, 6, 7, 8]);
   });
 });

@@ -54,6 +54,9 @@ they say more.
   pre-feature deposit). It weighs deposits only, never the orbit, the pick
   or the color walk. Morph lerps the raw value (absent side 1); mutation
   carries it verbatim, drawing nothing, so a hidden map stays hidden.
+  Points reads it as a keep fraction: `visiblePointIndices` keeps point
+  `i` iff `pointKeepHash(i)` is below its map's weight (no rng drawn), and
+  `compactPoints` gathers the parallel per-point arrays.
   Record: `docs/flame-interop.md` fact 5.
   `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
   map, entry j scales the pick of base j next, `systemHasChaos`/

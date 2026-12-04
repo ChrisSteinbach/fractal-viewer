@@ -18,7 +18,13 @@
  * drag frame at high point counts). The at-most-one-in-flight policy lives in
  * `cloud-generator.ts`, so this module never sees overlapping requests.
  */
-import { runChaosGame, runChaosGameTiledPoints } from "../fractal/chaos-game";
+import {
+  compactPoints,
+  preparePlotWeights,
+  runChaosGame,
+  runChaosGameTiledPoints,
+  visiblePointIndices,
+} from "../fractal/chaos-game";
 import type { ChaosGameResult } from "../fractal/chaos-game";
 import {
   runChaosGame4,
@@ -387,6 +393,54 @@ function installRequestMeshAssets(
  * transform pick and re-rolled the entire remaining cloud; the morph
  * visibly boiled.
  */
+/** The per-point arrays a culled cloud compacts together (`w` and the
+ * canonical colour sources exist only on the 4D / tiled results). */
+interface CullablePoints {
+  positions: Float32Array;
+  transformIndices: Uint8Array;
+  count: number;
+  w?: Float32Array;
+  canonicalPositions?: Float32Array;
+  canonicalW?: Float32Array;
+}
+
+/**
+ * Drop the points a Points render does not draw under the maps' plot
+ * opacity (`Transform.opacity`; `chaos-game.ts`'s `visiblePointIndices`):
+ * a hidden helper map's points vanish, a fractional one's thin by its plot
+ * weight — the point-cloud reading of the density renders' weighted
+ * deposits. Every parallel per-point array compacts together; bounds,
+ * centre and radii stay those of the whole orbit (the attractor the hidden
+ * maps still shape), while framing, computed afterwards, sees only what is
+ * drawn. An opacity-free system returns `result` itself, untouched.
+ */
+function cullHiddenPoints<R extends CullablePoints>(
+  result: R,
+  transforms: readonly Transform[],
+): R {
+  const kept = visiblePointIndices(
+    result.transformIndices,
+    result.count,
+    preparePlotWeights(transforms, transforms.length),
+  );
+  if (kept === null) return result;
+  return {
+    ...result,
+    positions: compactPoints(result.positions, 3, kept),
+    transformIndices: compactPoints(result.transformIndices, 1, kept),
+    count: kept.length,
+    ...(result.w ? { w: compactPoints(result.w, 1, kept) } : {}),
+    ...(result.canonicalPositions
+      ? {
+          canonicalPositions: compactPoints(result.canonicalPositions, 3, kept),
+        }
+      : {}),
+    ...(result.canonicalW
+      ? { canonicalW: compactPoints(result.canonicalW, 1, kept) }
+      : {}),
+  };
+}
+
 export function generateCloud(request: CloudRequest): CloudResult {
   // A sphere-inversion block replaces the transform system as the subject:
   // no mesh, tiling plan or chaos-game stream is built for it.
@@ -440,7 +494,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
       const final4 = request.finalTransform
         ? toTransform4(request.finalTransform)
         : null;
-      const result = runChaosGame4TiledPoints(
+      const emitted = runChaosGame4TiledPoints(
         transforms4,
         request.numPoints,
         pointTiling.plan,
@@ -451,6 +505,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
         request.schedule,
         request.depthLift ?? null,
       );
+      const result = cullHiddenPoints(emitted, request.transforms);
       const canonicalColorSource: PointColorSource4D = {
         positions: result.canonicalPositions,
         w: result.canonicalW,
@@ -471,7 +526,9 @@ export function generateCloud(request: CloudRequest): CloudResult {
       const outcome: PointTilingOutcome = {
         availability: "active",
         kind: pointTiling.plan.kind,
-        fill: pointTilingStatus(request.numPoints, result.count),
+        // The tiling's own fill, before any opacity cull: a hidden map is
+        // not an underfilled tiling.
+        fill: pointTilingStatus(request.numPoints, emitted.count),
         requested: request.numPoints,
         attempts: result.pointTilingState.attempts,
         accepted: result.pointTilingState.accepted,
@@ -496,7 +553,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
       };
     }
 
-    const result = runChaosGameTiledPoints(
+    const emitted = runChaosGameTiledPoints(
       request.transforms,
       request.numPoints,
       pointTiling.plan,
@@ -507,6 +564,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
       request.schedule,
       request.depthLift ?? null,
     );
+    const result = cullHiddenPoints(emitted, request.transforms);
     const canonicalColorSource: PointColorSource3D = {
       positions: result.canonicalPositions,
       bounds: result.canonicalBounds,
@@ -530,7 +588,7 @@ export function generateCloud(request: CloudRequest): CloudResult {
     const outcome: PointTilingOutcome = {
       availability: "active",
       kind: pointTiling.plan.kind,
-      fill: pointTilingStatus(request.numPoints, result.count),
+      fill: pointTilingStatus(request.numPoints, emitted.count),
       requested: request.numPoints,
       attempts: result.pointTilingState.attempts,
       accepted: result.pointTilingState.accepted,
@@ -569,15 +627,18 @@ export function generateCloud(request: CloudRequest): CloudResult {
     const final4 = request.finalTransform
       ? toTransform4(request.finalTransform)
       : null;
-    const result = runChaosGame4(
-      transforms4,
-      request.numPoints,
-      rng,
-      final4,
-      request.symmetry,
-      iterRng,
-      request.schedule,
-      request.depthLift ?? null,
+    const result = cullHiddenPoints(
+      runChaosGame4(
+        transforms4,
+        request.numPoints,
+        rng,
+        final4,
+        request.symmetry,
+        iterRng,
+        request.schedule,
+        request.depthLift ?? null,
+      ),
+      request.transforms,
     );
     const frameRadius = framingRadius4(
       result.positions,
@@ -593,15 +654,18 @@ export function generateCloud(request: CloudRequest): CloudResult {
       ...(refusedOutcome ? { pointTiling: refusedOutcome } : {}),
     };
   }
-  const result = runChaosGame(
+  const result = cullHiddenPoints(
+    runChaosGame(
+      request.transforms,
+      request.numPoints,
+      rng,
+      request.finalTransform,
+      request.symmetry,
+      iterRng,
+      request.schedule,
+      request.depthLift ?? null,
+    ),
     request.transforms,
-    request.numPoints,
-    rng,
-    request.finalTransform,
-    request.symmetry,
-    iterRng,
-    request.schedule,
-    request.depthLift ?? null,
   );
   const colors = buildColors(
     result,

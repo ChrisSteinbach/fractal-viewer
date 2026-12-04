@@ -11093,9 +11093,11 @@ export class Ui {
    * per-xform `opacity`): how strongly the points this map plots are
    * deposited, through flam3's own curve (`chaos-game.ts`'s
    * resolvePlotWeight). It lives here because it is the same kind of thing
-   * — how the map LOOKS in a density render, never where its points go —
-   * and, unlike Index/Speed, it applies under every Flame or Solid color
-   * mode, not just a gradient palette. Absent displays as 1.00.
+   * — how the map LOOKS, never where its points go — and, unlike
+   * Index/Speed, it applies under every Flame or Solid color mode, not just
+   * a gradient palette. Points reads it too, drawing that fraction of the
+   * map's dots (`cloud-worker-core.ts`'s cullHiddenPoints). Absent displays
+   * as 1.00.
    */
   private buildColorControls(
     target: number | "final",
@@ -11129,9 +11131,9 @@ export class Ui {
       isFinal && (mode === "points" || mode === "surface")
         ? "Final color is used by Flame and Solid gradient palettes."
         : mode === "points"
-          ? "Index recolors Points immediately; Speed and Opacity are used by Flame and Solid."
+          ? "Index recolors Points immediately and Opacity regenerates it; Speed is used by Flame and Solid."
           : mode === "surface"
-            ? "Index restarts an IFS Surface using Palette; Speed and Opacity wait for Flame or Solid."
+            ? "Index restarts an IFS Surface using Palette; Speed and Opacity are saved for other views."
             : isFinal
               ? `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`
               : `Changes restart ${mode === "flame" ? "Flame" : "Solid"}; Index and Speed need a gradient palette.`;
@@ -11146,7 +11148,7 @@ export class Ui {
       this.appendPanelExplainer(
         group,
         "How transform color works",
-        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Opacity dims what this map plots in Flame and Solid; at 0 it still shapes the fractal but never shows. Surface Palette uses Index only.",
+        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Opacity dims this map's own points (Points draws fewer of them); at 0 it still shapes the fractal but never shows. Surface uses Index only.",
       );
     }
 
@@ -11180,7 +11182,7 @@ export class Ui {
           group,
           "Opacity",
           "Plot opacity",
-          "How strongly this map's points show in Flame and Solid. 0 hides them; the fractal keeps its shape.",
+          "How strongly this map's own points show; Points draws fewer. 0 hides them; the fractal keeps its shape.",
           opacity ?? 1,
           (value) => this.onOpacityInput(value),
         );
