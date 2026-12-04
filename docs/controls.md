@@ -1171,6 +1171,36 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     group, and the transform list names an authored pattern on its row
     (`Pattern: Wood` at the family's defaults, `Pattern: custom` once tuned
     away from them).
+  - **Variations → Add variation…** — opens a picker under the button
+    instead of a dropdown: a **Filter variations** box, the variations in
+    six groups (Folds & 3D, Bends & grids, Inversions & lenses, Polar &
+    radial, Swirls & waves, Blurs & scatter) and a thumbnail on every tile.
+    A thumbnail is the variation applied to a test pattern (a ±2 grid and
+    the unit circle) colored by where each point **started**, so a fold, a
+    tear, an inversion or a scatter shows as scrambled color. It is drawn
+    from the same function the renderers run, at weight 1. A few warps do
+    nothing visible at their flam3 defaults, so their thumbnails use example
+    parameters (or, for `rings`, `waves`, `fan` and `popcorn`, an example
+    offset in place of the map's own affine); the tile's tooltip says so,
+    and the variation is still added at its defaults. The Mandelbulb power
+    shows its xz slice, because it flattens the xy plane onto an axis.
+    Hovering or focusing a tile names it and says what it does under the
+    grid; clicking it (or Enter) adds it at weight 1 and closes the picker.
+    A variation already on the map stays in place, dimmed and inert.
+    Arrow keys move between tiles, Enter in the filter adds a lone match,
+    and Escape closes. Applied rows carry a small copy of their thumbnail.
+
+    **Keeps Surface.** Whether a variation leaves Surface available depends
+    on the map it lands on, not on the variation: a lone fold on an
+    iterated map only while the map still contracts, a fold or a swirl on
+    the final transform, and never a blend. So the picker asks the Surface
+    button's own check about each candidate added to **this** map, and a
+    ◆ marks the ones that pass; **Keeps Surface** filters to them. When
+    nothing would pass (the map already holds a variation, say) the picker
+    says once that any addition turns Surface off; when Surface is already
+    off for the scene it says that instead, with the reason on hover. A 4D
+    scene gets the 4D check's answer.
+
   - **Variations → a fold's own lengths** — a `boxfold`,
     `spherefold` or `mandelbox` row carries the Mandelbox apparatus's three
     lengths nested under its weight slider: **Min radius** and **Fixed

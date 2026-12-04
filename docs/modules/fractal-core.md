@@ -349,6 +349,21 @@ swirl·ρ`, `c=⌊(count·a+π)/(2π)⌋`, `a·(1-angle·count/(2π))+c·angle`,
   remains the trig-free White/Nylander form; triplex powers are not repeated
   squaring. `composeVariations(list, coupling)` binds rings, waves, fan and popcorn once,
   from `PreAffineCoupling` (`preAffineCoupling` / `-4`'s row-stride twin).
+- `variation-catalog.ts` — the variation picker's vocabulary: a TOTAL
+  `Record` over `VARIATION_TYPES` (group, one-line description of at most 14
+  words, preview-only example), so a new variation without an entry fails
+  to compile. EXAMPLES ARE PREVIEW-ONLY: params, a stand-in pre-affine
+  coupling for the coupled warps, a `linear` companion for `pre_blur`, an
+  xz slice for `bulb` and a tighter frame for `arch`/`secant2`. Adding from
+  the picker still writes `{ type, weight }` alone (absent means classic).
+- `variation-preview.ts` — thumbnail math, pure: a ±2 grid plus the unit
+  circle pushed through `composeVariations` (the chaos game's own blend),
+  seeded, non-finite outputs dropped, framed per tile on a quantile window
+  and rasterized as 2×2 points colored by SOURCE position. Points, never a
+  warped mesh, so tears and scatters need no special case. ±2, not ±1,
+  because the folds are the identity inside the unit cube. The tile is a
+  planar slice for both dimensions (`variations4.ts` agrees at `z = w = 0`);
+  the triplex power's xy slice is honestly empty, so the catalog asks xz.
 - `variations4.ts` — same 64 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
