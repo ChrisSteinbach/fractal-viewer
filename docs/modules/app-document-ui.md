@@ -144,7 +144,12 @@ they say more.
   `mountRampEditor`). Owns no document state: `sync` reflects the payload,
   every operation reports a whole `RampPalette` (`onCustomPalette` /
   `onBalloonCustomPalette`). Adjust sliders apply to the ramp captured when
-  a drag began, so a drag out and back is the exact base. The strip draws
+  a drag began, so a drag out and back is the exact base. Each carries the
+  panel's exact-value companion editing the SAME relative amount: number
+  edits ride the slider's position into one `adjustLive` path, and a
+  commit settles exactly like a release (base forgotten, pair to zero).
+  The mount's shared `describedBy` is APPENDED, so the companion keeps its
+  own validation message. The strip draws
   every entry as its own band (`rampStripGradient`) and picks the range.
   Image sampling reads pixels through a canvas (browser-verified; jsdom has
   no canvas) and hands them to `palette-ramp.ts`.

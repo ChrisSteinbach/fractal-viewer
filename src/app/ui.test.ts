@@ -65,7 +65,7 @@ import {
 } from "../fractal/presets";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
 import type { RampPalette, RgbStop } from "../fractal/palette";
-import { seedRamp } from "../fractal/palette-ramp";
+import { adjustRamp, NO_RAMP_ADJUST, seedRamp } from "../fractal/palette-ramp";
 import {
   buildColorModeLUT,
   LEGACY_POSITION_AXIS_COLORS,
@@ -10251,6 +10251,95 @@ describe("Ui ramp palette", () => {
     expect(el("rampCustomPaletteInfo").textContent).toBe(
       "2-stop gradient; an edit makes it a 256-color ramp",
     );
+  });
+
+  describe("ramp Adjust exact amounts", () => {
+    const rampState = () => ({
+      ...initialState(true),
+      colorMode: "height" as const,
+      rampPaletteId: "custom" as const,
+      customPalette: seedRamp("spectrum"),
+    });
+
+    it("applies a typed amount once to the current ramp, then returns the pair to zero", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.updateLabels(rampState());
+
+      const hue = el("rampCustomPaletteHueNumber") as HTMLInputElement;
+      hue.value = "180";
+      hue.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(handlers.onCustomPalette).toHaveBeenCalledOnce();
+      expect(vi.mocked(handlers.onCustomPalette).mock.calls[0][0]).toEqual(
+        adjustRamp(seedRamp("spectrum"), { ...NO_RAMP_ADJUST, hue: 180 }),
+      );
+      expect(hue.value).toBe("0");
+      expect((el("rampCustomPaletteHue") as HTMLInputElement).value).toBe("0");
+    });
+
+    it("refuses an amount outside the slider's span without editing the ramp", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.updateLabels(rampState());
+
+      const offset = el("rampCustomPaletteOffsetNumber") as HTMLInputElement;
+      offset.value = "300";
+      offset.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(offset.getAttribute("aria-invalid")).toBe("true");
+      expect(handlers.onCustomPalette).not.toHaveBeenCalled();
+    });
+
+    it("adjusts live from one base on Arrow repeats and settles to zero on keyup", () => {
+      const handlers = noopHandlers();
+      const ui = new Ui(document);
+      ui.bind(handlers);
+      ui.updateLabels(rampState());
+
+      const saturation = el(
+        "rampCustomPaletteSaturationNumber",
+      ) as HTMLInputElement;
+      const down = () =>
+        saturation.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ArrowDown",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      down();
+      down();
+
+      const calls = vi.mocked(handlers.onCustomPalette).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[1][0]).toEqual(
+        adjustRamp(seedRamp("spectrum"), {
+          ...NO_RAMP_ADJUST,
+          saturation: -0.02,
+        }),
+      );
+
+      saturation.dispatchEvent(
+        new KeyboardEvent("keyup", { key: "ArrowDown", bubbles: true }),
+      );
+      expect(saturation.value).toBe("0.00");
+    });
+
+    it("keeps the row's shared description beside the companion's own message", () => {
+      const ui = new Ui(document);
+      ui.updateLabels(rampState());
+
+      const ids = (
+        el("rampCustomPaletteBrightnessNumber").getAttribute(
+          "aria-describedby",
+        ) ?? ""
+      ).split(/\s+/);
+      expect(ids).toContain("rampCustomPaletteBrightness-number-error");
+      expect(ids.length).toBeGreaterThan(1);
+    });
   });
 
   it("keeps the ramp custom-palette row hidden while rampPaletteId is a preset id", () => {
