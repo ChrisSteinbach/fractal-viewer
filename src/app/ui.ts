@@ -12618,8 +12618,11 @@ export class Ui {
     }
   }
 
-  /** Re-read the picker's used set and Surface outlook after the variation
-   * list changed. */
+  /** Re-read the picker's used set and Surface outlook. The outlook probes
+   * the APP's document, so call this only after an edit has been emitted:
+   * called before, it re-reads the pre-edit scene (a removed fold kept the
+   * picker's marks hidden). Commits refresh it, so a settled scale or weight
+   * edit re-marks too. */
   private refreshAddOptions(): void {
     this.editor?.variationPicker.refresh();
   }
@@ -12632,7 +12635,6 @@ export class Ui {
     if (!editor) return;
     editor.variations.push({ type, weight });
     this.renderVariationRows();
-    this.refreshAddOptions();
     this.emitGeometryAndCommit();
   }
 
@@ -12641,7 +12643,6 @@ export class Ui {
     if (!editor) return;
     editor.variations.splice(index, 1);
     this.renderVariationRows();
-    this.refreshAddOptions();
     this.emitGeometryAndCommit();
   }
 
@@ -13616,6 +13617,7 @@ export class Ui {
     if (target === undefined) return;
     this.emitGeometry();
     this.handlers?.onTransformCommit(target);
+    this.refreshAddOptions();
   }
 
   /** Commit whichever transform the current editor represents. Used only by
@@ -13624,6 +13626,7 @@ export class Ui {
     const target = this.editor?.target;
     if (target === undefined) return;
     this.handlers?.onTransformCommit(target);
+    this.refreshAddOptions();
   }
 
   /** Push the editor's current geometry back to the matching handler — the final
