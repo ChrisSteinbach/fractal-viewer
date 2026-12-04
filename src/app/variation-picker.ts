@@ -48,13 +48,19 @@ import {
   rasterizeVariationPreview,
   sampleVariationPreview,
 } from "../fractal/variation-preview";
-import type { VariationSurfaceOutlook } from "./variation-surface-probe";
+import type {
+  SurfaceKeep,
+  VariationSurfaceOutlook,
+} from "./variation-surface-probe";
 
 /** Thumbnail raster size in device pixels (shown at half that in CSS px). */
 export const VARIATION_THUMB_SIZE = 128;
 
 /** The symbol a tile wears when adding it keeps Surface available. */
 export const SURFACE_KEEP_MARK = "◆";
+/** The symbol a tile wears when it keeps Surface after one named change:
+ * a lower weight (the tile shows it, and adds at it) or a Radius fit. */
+export const SURFACE_ADJUST_MARK = "◇";
 
 const thumbCache = new Map<VariationType, Uint8ClampedArray<ArrayBuffer>>();
 
@@ -138,8 +144,9 @@ export interface VariationPickerHost {
   used(): ReadonlySet<VariationType>;
   /** The Surface outlook for every candidate, or null when unknown. */
   surfaceOutlook(): VariationSurfaceOutlook | null;
-  /** Add `type` to the edited map. */
-  pick(type: VariationType): void;
+  /** Add `type` to the edited map, at `weight` when the Surface probe found
+   * a lower weight that keeps Surface (otherwise the default). */
+  pick(type: VariationType, weight?: number): void;
 }
 
 export interface VariationPicker {
@@ -158,7 +165,7 @@ interface Tile {
 function tileText(
   label: string,
   type: VariationType,
-  keeps: boolean,
+  keep: SurfaceKeep | undefined,
   used: boolean,
 ): string {
   const parts = [`${label}: ${VARIATION_CATALOG[type].description}`];
@@ -175,7 +182,14 @@ function tileText(
   if (VARIATION_CATALOG[type].example?.plane === "xz") {
     parts.push("Thumbnail shows the xz slice.");
   }
-  if (keeps) parts.push("Keeps Surface available.");
+  if (keep?.kind === "asAdded") parts.push("Keeps Surface available.");
+  else if (keep?.kind === "atWeight") {
+    parts.push(
+      `Keeps Surface at weight ${keep.weight.toFixed(2)} or less; added at ${keep.weight.toFixed(2)}.`,
+    );
+  } else if (keep?.kind === "afterRadiusFit") {
+    parts.push("Keeps Surface after Fit for Surface on its Radius row.");
+  }
   if (used) parts.push("Already on this map.");
   return parts.join(" ");
 }
@@ -322,12 +336,24 @@ export function buildVariationPicker(
     outlook = open ? host.surfaceOutlook() : null;
     for (const tile of tiles) {
       const isUsed = used.has(tile.type);
-      const keeps = outlook?.keeps.has(tile.type) ?? false;
+      const keep = outlook?.keeps.get(tile.type);
       tile.button.classList.toggle("variation-tile-used", isUsed);
       tile.button.setAttribute("aria-disabled", String(isUsed));
       const mark = tile.button.querySelector(".variation-surface-mark");
-      mark?.classList.toggle("hidden", !keeps);
-      const text = tileText(host.label(tile.type), tile.type, keeps, isUsed);
+      if (mark) {
+        mark.classList.toggle("hidden", keep === undefined);
+        mark.classList.toggle(
+          "variation-surface-mark-adjust",
+          keep !== undefined && keep.kind !== "asAdded",
+        );
+        mark.textContent =
+          keep?.kind === "atWeight"
+            ? `${SURFACE_ADJUST_MARK} ${keep.weight.toFixed(2)}`
+            : keep?.kind === "afterRadiusFit"
+              ? `${SURFACE_ADJUST_MARK} fit`
+              : SURFACE_KEEP_MARK;
+      }
+      const text = tileText(host.label(tile.type), tile.type, keep, isUsed);
       tile.button.title = text;
       tile.button.setAttribute("aria-label", text);
     }
@@ -336,10 +362,15 @@ export function buildVariationPicker(
     } else {
       surfaceRow.classList.remove("hidden");
       const anyKeeps = outlook.keeps.size > 0;
+      const anyAdjust = [...outlook.keeps.values()].some(
+        (k) => k.kind !== "asAdded",
+      );
       if (outlook.eligibleNow) {
-        surfaceStatus.textContent = anyKeeps
-          ? `${SURFACE_KEEP_MARK} marks variations that keep Surface available on this map.`
-          : "Any variation added to this map turns Surface off.";
+        surfaceStatus.textContent = !anyKeeps
+          ? "Any variation added to this map turns Surface off."
+          : anyAdjust
+            ? `${SURFACE_KEEP_MARK} keeps Surface as added; ${SURFACE_ADJUST_MARK} keeps it after the change its tile shows.`
+            : `${SURFACE_KEEP_MARK} marks variations that keep Surface available on this map.`;
         surfaceStatus.title = "";
       } else {
         surfaceStatus.textContent = anyKeeps
@@ -374,7 +405,8 @@ export function buildVariationPicker(
 
   function choose(tile: Tile): void {
     if (used.has(tile.type)) return;
-    host.pick(tile.type);
+    const keep = outlook?.keeps.get(tile.type);
+    host.pick(tile.type, keep?.kind === "atWeight" ? keep.weight : undefined);
     setOpen(false);
     filter.value = "";
     toggle.focus();

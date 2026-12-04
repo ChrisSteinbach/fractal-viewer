@@ -12233,7 +12233,7 @@ export class Ui {
           VARIATION_TYPES,
           DEFAULT_VARIATION_WEIGHT,
         ) ?? null,
-      pick: (type) => this.addVariation(type),
+      pick: (type, weight) => this.addVariation(type, weight),
     });
     group.appendChild(picker.root);
 
@@ -12624,10 +12624,13 @@ export class Ui {
     this.editor?.variationPicker.refresh();
   }
 
-  private addVariation(type: VariationType): void {
+  private addVariation(
+    type: VariationType,
+    weight: number = DEFAULT_VARIATION_WEIGHT,
+  ): void {
     const editor = this.editor;
     if (!editor) return;
-    editor.variations.push({ type, weight: DEFAULT_VARIATION_WEIGHT });
+    editor.variations.push({ type, weight });
     this.renderVariationRows();
     this.refreshAddOptions();
     this.emitGeometryAndCommit();

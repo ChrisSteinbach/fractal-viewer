@@ -152,7 +152,15 @@ they say more.
   own `deriveSurfaceEligibility` call with only transforms/final swapped —
   and it derives one trial document per candidate. The badge therefore
   cannot disagree with the button, 4D documents get the 4D answer, and a
-  future lift shows up with no change here.
+  future lift shows up with no change here. A candidate refused at the
+  default weight is retried at the slider's smallest step; if that passes
+  (the fold gate is a contraction bound, monotone in `|w|`), a bisection
+  over the 0.05 grid finds the largest admitted weight, which the picker
+  shows (◇ 0.45) and adds at. On the final transform the host also offers
+  one structured repair, the swirl Radius fit (`prepareFinalSwirlRadiusEdit`
+  to `SWIRL_LENS_MAX_RADIUS`); the fitted document is re-derived before it
+  is advertised (◇ fit). The first release marked Boxfold alone on every
+  shipped half-scale preset because it asked only "as added at weight 1".
 - `ramp-editor.ts` — the Custom palette ramp editor, ONE widget mounted into
   the six shared-palette rows and Balloon's own row (`ui.ts`'s
   `mountRampEditor`). Owns no document state: `sync` reflects the payload,

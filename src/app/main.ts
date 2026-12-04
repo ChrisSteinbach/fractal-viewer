@@ -121,7 +121,10 @@ import {
   slabSupported4,
   type SurfaceDE4,
 } from "../fractal/surface-de-4d";
-import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
+import {
+  SURFACE_LENS_SWIRL,
+  SWIRL_LENS_MAX_RADIUS,
+} from "../fractal/swirl-lens";
 import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,
@@ -13430,6 +13433,19 @@ async function main(): Promise<void> {
         candidates,
         weight,
         surfaceEligibilityWith,
+        // The one structured repair the picker may advertise: a swirl
+        // final's Radius fitted to the lens cap — the same edit the
+        // Radius row's Fit makes.
+        (transforms, trialFinal) => {
+          const edit = prepareFinalSwirlRadiusEdit(
+            transforms,
+            trialFinal,
+            SWIRL_LENS_MAX_RADIUS,
+            state.symmetry,
+            state.schedule,
+          );
+          return edit.ok ? edit.transform : null;
+        },
       ),
     onTransformEmitter: (index, kind) => {
       applyDiscreteTransformEdit(() => {
