@@ -5249,6 +5249,12 @@ describe("Ui variation editor", () => {
     expect(mark("boxfold").textContent).toBe("◆");
     expect(mark("spherefold").textContent).toBe("◇ 0.45");
     expect(mark("swirl").classList.contains("hidden")).toBe(true);
+    // The checkbox stands alone: no legend sentence beside it.
+    const status = document.querySelector(
+      "#transformEditor .variation-surface-status",
+    )!;
+    expect(status.classList.contains("hidden")).toBe(true);
+    expect(status.textContent).toBe("");
 
     const onlySurface = document.querySelector<HTMLInputElement>(
       "#transformEditor .variation-surface-filter input",

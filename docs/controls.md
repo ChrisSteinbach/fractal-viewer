@@ -1201,7 +1201,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     map's scale, so a sphere fold on a half-scale map needs < 0.5), and the
     picker adds it at that weight; **◇ fit** is a swirl on the final
     transform, which keeps Surface once **Fit for Surface** on its Radius
-    row brings the pre-swirl radius to 0.5. **Keeps Surface** filters to
+    row brings the pre-swirl radius to 0.5. A tile's tooltip spells out its
+    mark, and the **Keeps Surface** checkbox, alone on its row, filters to
     both. Everything else in the flam3 set is refused by Surface outright,
     since it has no inverse the tracer can descend. When
     nothing would pass (the map already holds a variation, say) the picker
