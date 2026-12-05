@@ -131,7 +131,8 @@ run preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
 flagged two-Flame-keyframe block through the panel in 3D (geometry + palette
 leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
 the authored frame count, ONE flame session start, exactly one `setSystem`
-per block frame with one reseed value, a pose that moves every frame, and
-the look/map blend. Its header records the measured run and the
+per block frame with one reseed value, a pose that moves every frame, the
+look/map blend, and that THE FILE PLAYS: SPS colour BT.709 limited range
+and a decode, on a plain origin, that is a picture and not one flat colour. Its header records the measured run and the
 non-vacuity case. Record: `docs/modules/app-runtime.md` (`offline-export`,
 `block-motion`).

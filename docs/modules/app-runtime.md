@@ -237,6 +237,19 @@ they say more.
   at the leg's midpoint (the worker drops `lerpSymmetry`'s crossfade
   `blend`). Live playback commits at most every 150 ms and shows the
   partial accumulation.
+  THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
+  canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
+  over as a buffer frame declaring that colour space; `mp4-mux.ts` writes
+  the matching `colr` nclx box. Two field failures forced it: a canvas
+  frame's sRGB colour space reached the SPS as transfer 13, which players
+  reject or mishandle, and on the owner's machine a hardware encoder fed
+  the GPU-backed canvas frame encoded ZERO planes (every frame decoded to
+  RGB 0,77,0). A session opens only on a config that round-trips a probe
+  pattern through `VideoDecoder` (`encoderRoundTrips`), trying the default
+  acceleration then `prefer-software`; none passing = no frame-exact
+  encoder. Both video exports show a status card (frame N of M, a bar,
+  Stop) that stays up after the run naming the saved file. Gated by
+  `scripts/timeline-motion-block.verify.mjs`'s playability rows.
 - `motion-export.ts` — the motion-clip export's pure plan: the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space

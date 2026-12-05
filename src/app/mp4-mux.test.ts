@@ -297,6 +297,25 @@ describe("buildMp4Header", () => {
     expect(tkhd.getUint32(80)).toBe(720 * 0x10000); // height, 16.16 fixed
   });
 
+  it("declares BT.709 limited-range colour in an nclx colr box beside avcC", () => {
+    const header = buildMp4Header({
+      width: 1280,
+      height: 720,
+      fps: 30,
+      avcC: Uint8Array.from([1]),
+      samples: [{ size: 10, keyframe: true, timestampUs: gridUs(0) }],
+    });
+
+    const colr = findBox(header, [...STBL_PATH, "stsd", "avc1", "colr"]);
+    const bytes = header.slice(
+      colr.payloadStart,
+      colr.payloadStart + colr.size - 8,
+    );
+    expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("nclx");
+    // primaries 1, transfer 1 (BT.709 — never 13, sRGB), matrix 1, limited range.
+    expect(Array.from(bytes.slice(4))).toEqual([0, 1, 0, 1, 0, 1, 0]);
+  });
+
   it("produces a well-formed header for zero samples, with every sample table's entry_count at 0", () => {
     const header = buildMp4Header({
       width: 320,

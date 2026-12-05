@@ -24,9 +24,38 @@
  * timestamp and `mp4-mux.ts` writes the ctts/elst boxes that represent the
  * reordering.
  *
+ * THE ENCODER NEVER SEES THE CANVAS. Each frame is read back through a 2D
+ * canvas (`getImageData`), converted HERE to I420 with the BT.709
+ * limited-range matrix ({@link rgbaToI420}), and handed over as a CPU
+ * buffer frame that DECLARES that colour space ({@link BT709_LIMITED}).
+ * Two field failures forced this, both on clips that played as nothing:
+ *
+ *  1. THE COLOUR TAG. A `VideoFrame` built straight from the canvas carries
+ *     the canvas's sRGB colour space, and Chrome's encoder wrote it into
+ *     the SPS: transfer_characteristics 13 (sRGB), which Shotcut reports as
+ *     "unknown (13)" and players mishandle. Video is BT.709 (transfer 1);
+ *     declaring it on a buffer frame is the only colour space WebCodecs
+ *     lets the caller state, and the `colr` box `mp4-mux.ts` writes says
+ *     the same thing at the container level.
+ *  2. THE EMPTY FRAMES. A user's 24 s clip decoded to RGB (0, 77, 0) on
+ *     every frame in Chrome and Firefox alike — Y = U = V = 0, a value no
+ *     RGB conversion produces (black is Y 16). The encoder had received
+ *     ZERO planes: its import of the GPU-backed canvas frame failed
+ *     silently (that clip's SPS read limited range where SwiftShader's
+ *     reads full, i.e. a different, hardware, path). A CPU buffer has no
+ *     import step to fail.
+ *
+ * And because an encoder can still fail in ways no code here can see, a
+ * session is only opened on a config that passes {@link encoderRoundTrips}:
+ * a test pattern encoded, decoded back through `VideoDecoder`, and compared.
+ * The probe tries each codec with the browser's default acceleration and
+ * then with `prefer-software`, so a broken hardware path is stepped past
+ * rather than shipped; when nothing round-trips the export refuses (null)
+ * instead of saving a clip of nothing.
+ *
  * Like `recorder.ts`, the `VideoEncoder` glue is verified in-browser; the
  * pure pieces (level ladder, codec candidates, even-dimension crop,
- * timestamp/keyframe math) are unit-tested.
+ * timestamp/keyframe math, the RGB->I420 matrix) are unit-tested.
  */
 import { buildMp4Header, type Mp4Sample } from "./mp4-mux";
 import { recordingBitsPerSecond } from "./recorder";
@@ -109,6 +138,250 @@ export function isKeyFrameIndex(index: number, fps: number): boolean {
   return index % (fps * KEYFRAME_INTERVAL_S) === 0;
 }
 
+/** The colour space every exported frame declares: BT.709 primaries,
+ * transfer and matrix, limited ("TV") range — what every player assumes of
+ * untagged HD video, so the tag and the assumption agree. */
+export const BT709_LIMITED: VideoColorSpaceInit = {
+  primaries: "bt709",
+  transfer: "bt709",
+  matrix: "bt709",
+  fullRange: false,
+};
+
+/**
+ * Convert RGBA pixels (`getImageData` order, sRGB-encoded 8-bit values
+ * taken as the BT.709 gamma-encoded signal, the universal web-video
+ * convention) to a packed I420 buffer: the Y plane, then U, then V at half
+ * resolution, each chroma sample from its 2x2 block's averaged RGB. BT.709
+ * limited range: Y 16..235, Cb/Cr 16..240 centred on 128. `width` and
+ * `height` must be even (the session's {@link evenDims} guarantee).
+ */
+export function rgbaToI420(
+  rgba: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number,
+  out: Uint8Array = new Uint8Array((width * height * 3) / 2),
+): Uint8Array {
+  const ySize = width * height;
+  const cw = width >> 1;
+  const uOff = ySize;
+  const vOff = ySize + cw * (height >> 1);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const i = (row + x) * 4;
+      out[row + x] = Math.round(
+        16 +
+          0.182586 * rgba[i] +
+          0.614231 * rgba[i + 1] +
+          0.062007 * rgba[i + 2],
+      );
+    }
+  }
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const a = (y * width + x) * 4;
+      const b = a + width * 4;
+      const r = (rgba[a] + rgba[a + 4] + rgba[b] + rgba[b + 4]) / 4;
+      const g = (rgba[a + 1] + rgba[a + 5] + rgba[b + 1] + rgba[b + 5]) / 4;
+      const bl = (rgba[a + 2] + rgba[a + 6] + rgba[b + 2] + rgba[b + 6]) / 4;
+      const c = (y >> 1) * cw + (x >> 1);
+      out[uOff + c] = Math.round(
+        128 - 0.100644 * r - 0.338572 * g + 0.439216 * bl,
+      );
+      out[vOff + c] = Math.round(
+        128 + 0.439216 * r - 0.398942 * g - 0.040274 * bl,
+      );
+    }
+  }
+  return out;
+}
+
+/** The round-trip probe's pattern: left half dark grey, right half light
+ * grey — two levels an all-zero (green) or all-white decode both miss. */
+const PROBE_LEVELS = [32, 224] as const;
+/** How far a decoded probe half may sit from its authored level (8-bit,
+ * after a lossy encode and two colour conversions). */
+const PROBE_TOLERANCE = 24;
+/** A probe that has not answered by now counts as a failure. */
+const PROBE_TIMEOUT_MS = 10_000;
+
+/** Two-level probe pattern as RGBA, `width`x`height`. */
+function probePattern(width: number, height: number): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const v = PROBE_LEVELS[x < width / 2 ? 0 : 1];
+      const i = (y * width + x) * 4;
+      rgba[i] = rgba[i + 1] = rgba[i + 2] = v;
+      rgba[i + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
+/**
+ * Whether a decoded probe frame's RGBA reproduces the pattern: each half's
+ * central region averages within {@link PROBE_TOLERANCE} of its level on
+ * every channel. Exported for the unit suite.
+ */
+export function probeMatches(
+  rgba: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number,
+): boolean {
+  for (const [half, level] of PROBE_LEVELS.entries()) {
+    const x0 = Math.floor((half * width) / 2 + width / 8);
+    const x1 = Math.floor((half * width) / 2 + (3 * width) / 8);
+    const sums = [0, 0, 0];
+    let n = 0;
+    for (
+      let y = Math.floor(height / 4);
+      y < Math.floor((3 * height) / 4);
+      y++
+    ) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * width + x) * 4;
+        sums[0] += rgba[i];
+        sums[1] += rgba[i + 1];
+        sums[2] += rgba[i + 2];
+        n++;
+      }
+    }
+    if (n === 0) return false;
+    if (sums.some((sum) => Math.abs(sum / n - level) > PROBE_TOLERANCE)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** A 2D context sized to the session, for canvas readback and probe
+ * readout. `willReadFrequently` keeps it CPU-backed, so `getImageData` is a
+ * copy, not a GPU readback per call. */
+function readbackContext(
+  width: number,
+  height: number,
+): OffscreenCanvasRenderingContext2D {
+  const ctx = new OffscreenCanvas(width, height).getContext("2d", {
+    willReadFrequently: true,
+  });
+  if (ctx === null) throw new Error("no 2D context for frame readback");
+  return ctx;
+}
+
+/** A packed-I420 buffer frame declaring {@link BT709_LIMITED}. */
+function i420Frame(
+  i420: Uint8Array,
+  width: number,
+  height: number,
+  timestamp: number,
+  duration?: number,
+): VideoFrame {
+  return new VideoFrame(i420, {
+    format: "I420",
+    codedWidth: width,
+    codedHeight: height,
+    timestamp,
+    ...(duration === undefined ? {} : { duration }),
+    colorSpace: BT709_LIMITED,
+  });
+}
+
+/**
+ * Does `config` really encode? One probe frame is encoded, decoded back
+ * through `VideoDecoder` with the encoder's own avcC, drawn to a 2D canvas
+ * and compared with {@link probeMatches}. False on any error, mismatch or
+ * timeout. A browser with no `VideoDecoder` for the codec cannot check, and
+ * passes: refusing there would refuse every export on it.
+ */
+export async function encoderRoundTrips(
+  config: VideoEncoderConfig,
+): Promise<boolean> {
+  if (typeof VideoDecoder === "undefined") return true;
+  const { width, height } = config;
+  let encoder: VideoEncoder | null = null;
+  let decoder: VideoDecoder | null = null;
+  const work = async (): Promise<boolean> => {
+    let chunk: EncodedVideoChunk | null = null;
+    let description: AllowSharedBufferSource | undefined;
+    let failed = false;
+    encoder = new VideoEncoder({
+      output: (c, meta) => {
+        chunk ??= c;
+        description ??= meta?.decoderConfig?.description;
+      },
+      error: () => {
+        failed = true;
+      },
+    });
+    encoder.configure(config);
+    const frame = i420Frame(
+      rgbaToI420(probePattern(width, height), width, height),
+      width,
+      height,
+      0,
+    );
+    try {
+      encoder.encode(frame, { keyFrame: true });
+    } finally {
+      frame.close();
+    }
+    await encoder.flush();
+    const encoded: EncodedVideoChunk | null = chunk;
+    if (failed || encoded === null) return false;
+    const decoderConfig: VideoDecoderConfig = {
+      codec: config.codec,
+      codedWidth: width,
+      codedHeight: height,
+      ...(description === undefined ? {} : { description }),
+    };
+    const support = await VideoDecoder.isConfigSupported(decoderConfig);
+    if (support.supported !== true) return true;
+    let matched = false;
+    const ctx = readbackContext(width, height);
+    decoder = new VideoDecoder({
+      output: (decoded) => {
+        try {
+          ctx.drawImage(decoded, 0, 0, width, height);
+          matched = probeMatches(
+            ctx.getImageData(0, 0, width, height).data,
+            width,
+            height,
+          );
+        } finally {
+          decoded.close();
+        }
+      },
+      error: () => {
+        failed = true;
+      },
+    });
+    decoder.configure(decoderConfig);
+    decoder.decode(encoded);
+    await decoder.flush();
+    return !failed && matched;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work(),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), PROBE_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    for (const codec of [encoder, decoder] as (
+      VideoEncoder | VideoDecoder | null
+    )[]) {
+      if (codec !== null && codec.state !== "closed") codec.close();
+    }
+  }
+}
+
 export interface OfflineEncoderSession {
   /** Encode the just-painted canvas as frame `index`. Resolves once the
    * encoder has accepted it and its queue is back under the backpressure
@@ -121,6 +394,9 @@ export interface OfflineEncoderSession {
   abort(): void;
   /** The first failure's human-readable reason, or null. */
   readonly error: string | null;
+  /** Frames the encoder has returned so far (the clip's length once
+   * {@link finish} resolves). */
+  readonly frames: number;
 }
 
 /**
@@ -139,28 +415,44 @@ export async function createOfflineEncoder(opts: {
   const { width, height } = evenDims(opts.width, opts.height);
   const { fps } = opts;
   let config: VideoEncoderConfig | null = null;
-  for (const codec of h264CodecCandidates(width, height, fps)) {
-    const candidate: VideoEncoderConfig = {
-      codec,
-      width,
-      height,
-      framerate: fps,
-      bitrate: recordingBitsPerSecond(width, height, fps),
-      // Length-prefixed samples + out-of-band avcC — MP4's native shape.
-      avc: { format: "avc" },
-    };
-    try {
-      const support = await VideoEncoder.isConfigSupported(candidate);
-      if (support.supported === true) {
-        config = candidate;
-        break;
+  probe: for (const codec of h264CodecCandidates(width, height, fps)) {
+    // The browser's own choice first, then software: a hardware path that
+    // reports support but encodes nothing (the empty-frames failure in the
+    // module doc) is stepped past by the round trip, not shipped.
+    for (const hardwareAcceleration of [
+      "no-preference",
+      "prefer-software",
+    ] as const) {
+      const candidate: VideoEncoderConfig = {
+        codec,
+        width,
+        height,
+        framerate: fps,
+        bitrate: recordingBitsPerSecond(width, height, fps),
+        hardwareAcceleration,
+        // Length-prefixed samples + out-of-band avcC — MP4's native shape.
+        avc: { format: "avc" },
+      };
+      try {
+        const support = await VideoEncoder.isConfigSupported(candidate);
+        if (support.supported !== true) continue;
+      } catch {
+        // An unparseable codec string rejects rather than reporting
+        // unsupported — treat it the same and try the next candidate.
+        continue;
       }
-    } catch {
-      // An unparseable codec string rejects rather than reporting
-      // unsupported — treat it the same and try the next candidate.
+      if (await encoderRoundTrips(candidate)) {
+        config = candidate;
+        break probe;
+      }
+      console.warn(
+        `[video-encode] ${codec} (${hardwareAcceleration}) failed the encode/decode round trip; trying the next encoder`,
+      );
     }
   }
   if (config === null) return null;
+  const readback = readbackContext(width, height);
+  const i420 = new Uint8Array((width * height * 3) / 2);
 
   const samples: Mp4Sample[] = [];
   const parts: Blob[] = [];
@@ -210,25 +502,33 @@ export async function createOfflineEncoder(opts: {
     get error(): string | null {
       return error;
     },
+    get frames(): number {
+      return samples.length;
+    },
     async encodeFrame(canvas: HTMLCanvasElement, index: number): Promise<void> {
       if (error !== null || encoder.state === "closed") {
         throw new Error(error ?? "encoder closed");
       }
-      let frame = new VideoFrame(canvas, {
-        timestamp: frameTimestampUs(index, fps),
-        duration:
-          frameTimestampUs(index + 1, fps) - frameTimestampUs(index, fps),
-      });
-      if (frame.codedWidth !== width || frame.codedHeight !== height) {
-        // Odd canvas: crop to the configured even dimensions (or fail
-        // upstream if the canvas resized — the export stops on resize, but
-        // a racing frame must not feed the encoder mismatched sizes).
-        const cropped = new VideoFrame(frame, {
-          visibleRect: { x: 0, y: 0, width, height },
-        });
-        frame.close();
-        frame = cropped;
-      }
+      // Read the just-painted canvas synchronously (the drawing-buffer
+      // rule: nothing may yield between the paint and this copy). The
+      // source rect crops an odd canvas to the even session size; a canvas
+      // that resized mid-run is caught upstream (the export stops on
+      // resize) and this crop keeps a racing frame the configured size.
+      readback.clearRect(0, 0, width, height);
+      readback.drawImage(canvas, 0, 0, width, height, 0, 0, width, height);
+      rgbaToI420(
+        readback.getImageData(0, 0, width, height).data,
+        width,
+        height,
+        i420,
+      );
+      const frame = i420Frame(
+        i420,
+        width,
+        height,
+        frameTimestampUs(index, fps),
+        frameTimestampUs(index + 1, fps) - frameTimestampUs(index, fps),
+      );
       try {
         encoder.encode(frame, { keyFrame: isKeyFrameIndex(index, fps) });
       } finally {

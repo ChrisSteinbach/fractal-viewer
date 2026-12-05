@@ -28,7 +28,23 @@
  *     the lifted maps present on every commit and no 3D projection);
  *   - 3D: the look passes spectrum -> blended ramp -> sunset;
  *   - 4D: the map count moves from the pentatope's 5 to the 16-cell's 8;
+ *   - THE FILE PLAYS: the SPS colour description is BT.709 limited range
+ *     (primaries/transfer/matrix 1/1/1, full_range 0), and the clip decodes
+ *     in a <video> element to a PICTURE — frames with real luma spread,
+ *     never the one flat colour a dead encoder yields;
  *   - no page errors.
+ *
+ * THE PLAYABILITY ROWS exist because a clip passed every row above and
+ * played as nothing. Its SPS carried transfer_characteristics 13 (sRGB,
+ * copied from the canvas frame's colour space — Shotcut: "unknown (13)"),
+ * and on the owner's machine every frame decoded to RGB (0, 77, 0): the
+ * encoder had been fed all-zero planes. `video-encode.ts`'s header holds
+ * the diagnosis; MEASURED on the pre-fix build here (SwiftShader), the SPS
+ * row reads 1/13/1 full_range 1 and fails. The flat-picture row could not
+ * be reproduced on SwiftShader (its encoder imported the canvas fine); it
+ * is the check that would have caught the owner's clip, whose decode has
+ * luma spread 0. On the fixed build, same box: SPS 1/1/1 full_range 0;
+ * decoded luma spread 20 (3D) and 13 (4D); 120 samples each.
  *
  * NON-VACUITY, measured while building the feature: with the inside-leg
  * eligibility check still requiring the session's first-frame flag (which
@@ -45,6 +61,7 @@
  * Serve a production build first (`npm run build && npm run preview`); the
  * dev server works too. Exit 0 = every assertion held. Exit 1 = a failure.
  */
+import http from "node:http";
 import { chromium } from "playwright-core";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
@@ -145,17 +162,24 @@ async function runCase(page, { first, second, secondPalette }) {
         r.classList.contains("in-motion-block"),
       );
 
-      window.__frames = [];
       window.__posts = [];
       window.__clip = null;
+      // Per encoder instance: the export's own round-trip probe encodes one
+      // frame on a separate encoder first, so only the instance that
+      // encoded the most frames (the clip's session) is the clip.
+      const encodes = new Map();
       const encode = VideoEncoder.prototype.encode;
       VideoEncoder.prototype.encode = function (...a) {
-        window.__frames.push(window.__posts.length);
+        if (!encodes.has(this)) encodes.set(this, []);
+        encodes.get(this).push(window.__posts.length);
         return encode.apply(this, a);
       };
       const create = URL.createObjectURL;
       URL.createObjectURL = function (b) {
-        if (b instanceof Blob && /video/.test(b.type)) window.__clip = b.size;
+        if (b instanceof Blob && /video/.test(b.type)) {
+          window.__clip = b.size;
+          window.__clipBlob = b;
+        }
         return create.call(this, b);
       };
       const post = Worker.prototype.postMessage;
@@ -186,17 +210,184 @@ async function runCase(page, { first, second, secondPalette }) {
       while (window.__clip === null && performance.now() - t0 < 900000) {
         await wait(1000);
       }
+      // The downloaded bytes, for the playability rows (decoded outside
+      // this page: the app's isolated page refuses blob media).
+      let clipB64 = "";
+      if (window.__clipBlob) {
+        const bytes = new Uint8Array(await window.__clipBlob.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        clipB64 = btoa(bin);
+      }
       return {
+        clipB64,
         converged: c1 && c2,
         flagged,
         secs: Math.round((performance.now() - t0) / 1000),
         clip: window.__clip,
-        frames: window.__frames,
+        frames: [...encodes.values()].reduce(
+          (a, b) => (b.length > a.length ? b : a),
+          [],
+        ),
+        encoders: encodes.size,
         posts: window.__posts,
       };
     },
     { first, second, secondPalette },
   );
+}
+
+/**
+ * Decode `clip` the way a player does: served from a plain local HTTP
+ * origin into a fresh page's <video>, three frames drawn and measured
+ * (mean and spread of luma, and the corner pixel).
+ */
+async function decodeClip(clip) {
+  const server = http.createServer((req, res) => {
+    if (req.url === "/clip.mp4") {
+      res.writeHead(200, { "content-type": "video/mp4" });
+      res.end(clip);
+    } else {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end("<!DOCTYPE html><video id=v muted src=/clip.mp4></video>");
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const page = await browser.newPage();
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    return await page.evaluate(async () => {
+      const video = document.getElementById("v");
+      if (video.readyState < 2) {
+        await new Promise((resolve, reject) => {
+          video.onloadeddata = resolve;
+          video.onerror = () =>
+            reject(new Error(`video error ${video.error?.code}`));
+        });
+      }
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 90;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      const frames = [];
+      for (const t of [0.5, 2.0, 3.5]) {
+        video.currentTime = t;
+        await new Promise((resolve) => (video.onseeked = resolve));
+        g.drawImage(video, 0, 0, 160, 90);
+        const d = g.getImageData(0, 0, 160, 90).data;
+        let sum = 0;
+        let sq = 0;
+        const n = d.length / 4;
+        for (let i = 0; i < d.length; i += 4) {
+          const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          sum += y;
+          sq += y * y;
+        }
+        const mean = sum / n;
+        frames.push({
+          t,
+          mean: Math.round(mean),
+          spread: Math.round(Math.sqrt(Math.max(0, sq / n - mean * mean))),
+          corner: [d[0], d[1], d[2]],
+        });
+      }
+      return { duration: video.duration, frames };
+    });
+  } catch (e) {
+    return { error: String(e) };
+  } finally {
+    await page.close();
+    server.close();
+  }
+}
+
+/**
+ * The colour description in the clip's SPS: walk the MP4 head to avcC, then
+ * Exp-Golomb through the SPS to its VUI (the same fields ffprobe reports).
+ */
+function spsColour(buf) {
+  const at = buf.indexOf(Buffer.from("avcC"));
+  if (at < 0) return { error: "no avcC" };
+  const spsLen = buf.readUInt16BE(at + 4 + 6);
+  const nal = buf.subarray(at + 4 + 8, at + 4 + 8 + spsLen);
+  const rbsp = [];
+  let zeros = 0;
+  for (const b of nal.subarray(1)) {
+    if (zeros >= 2 && b === 3) {
+      zeros = 0;
+      continue;
+    }
+    rbsp.push(b);
+    zeros = b === 0 ? zeros + 1 : 0;
+  }
+  let pos = 0;
+  const bit = () => (rbsp[pos >> 3] >> (7 - (pos++ & 7))) & 1;
+  const u = (n) => {
+    let v = 0;
+    for (let i = 0; i < n; i++) v = v * 2 + bit();
+    return v;
+  };
+  const ue = () => {
+    let lz = 0;
+    while (bit() === 0) lz++;
+    return 2 ** lz - 1 + u(lz);
+  };
+  const se = () => {
+    const k = ue();
+    return k % 2 ? (k + 1) / 2 : -(k / 2);
+  };
+  const profile = u(8);
+  u(16);
+  ue();
+  if ([100, 110, 122, 244, 44, 83, 86, 118, 128].includes(profile)) {
+    const cf = ue();
+    if (cf === 3) u(1);
+    ue();
+    ue();
+    u(1);
+    if (u(1)) {
+      for (let i = 0; i < (cf === 3 ? 12 : 8); i++) {
+        if (!u(1)) continue;
+        let last = 8;
+        let next = 8;
+        for (let j = 0; j < (i < 6 ? 16 : 64); j++) {
+          if (next) next = (last + se() + 256) % 256;
+          last = next || last;
+        }
+      }
+    }
+  }
+  ue();
+  const poc = ue();
+  if (poc === 0) ue();
+  else if (poc === 1) {
+    u(1);
+    se();
+    se();
+    for (let n = ue(); n > 0; n--) se();
+  }
+  ue();
+  u(1);
+  ue();
+  ue();
+  if (!u(1)) u(1);
+  u(1);
+  if (u(1)) {
+    ue();
+    ue();
+    ue();
+    ue();
+  }
+  if (!u(1)) return { error: "no VUI" };
+  if (u(1) && u(8) === 255) u(32);
+  if (u(1)) u(1);
+  if (!u(1)) return { error: "no video_signal_type" };
+  u(3);
+  const fullRange = u(1);
+  if (!u(1)) return { error: "no colour description" };
+  return { primaries: u(8), transfer: u(8), matrix: u(8), fullRange };
 }
 
 try {
@@ -235,6 +426,23 @@ try {
     check(
       r.frames.length === 120,
       `${tag} 120 frames encoded for the authored 4 s (got ${r.frames.length})`,
+    );
+    const clip = Buffer.from(r.clipB64, "base64");
+    const stsz = clip.indexOf(Buffer.from("stsz"));
+    const samples = stsz < 0 ? -1 : clip.readUInt32BE(stsz + 12);
+    check(samples === 120, `${tag} the MP4 holds 120 samples (got ${samples})`);
+    const colour = clip.length > 0 ? spsColour(clip) : { error: "no clip" };
+    check(
+      colour.primaries === 1 &&
+        colour.transfer === 1 &&
+        colour.matrix === 1 &&
+        colour.fullRange === 0,
+      `${tag} SPS colour is BT.709 limited range (${JSON.stringify(colour)})`,
+    );
+    const pb = clip.length > 0 ? await decodeClip(clip) : { error: "no clip" };
+    check(
+      pb.error === undefined && pb.frames.every((f) => f.spread >= 8),
+      `${tag} the clip decodes to a picture, not a flat colour (${JSON.stringify(pb)})`,
     );
     const starts = r.posts.filter((p) => p.type === "start");
     check(

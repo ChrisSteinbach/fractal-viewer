@@ -285,6 +285,20 @@ function buildAvc1(spec: Mp4HeaderSpec): Uint8Array {
       u16(0x0018), // depth
       u16(0xffff), // pre_defined
       box("avcC", spec.avcC),
+      // nclx colour: BT.709 primaries/transfer/matrix, limited range — the
+      // colour space `video-encode.ts` converts every frame into and
+      // declares to the encoder, stated again at the container level for
+      // players that read the sample entry rather than the SPS.
+      box(
+        "colr",
+        concatBytes([
+          ascii("nclx"),
+          u16(1),
+          u16(1),
+          u16(1),
+          new Uint8Array([0]),
+        ]),
+      ),
     ]),
   );
 }
