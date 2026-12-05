@@ -3106,10 +3106,23 @@ export type VariationBlend = (
 ) => Vec3;
 
 /**
+ * Whether one list entry takes part in a blend: a finite, nonzero weight.
+ * The ONE filter {@link composeVariations} and `variations4.ts`'s
+ * `composeVariations4` apply. A list with no such entry composes to `null`
+ * and its map stays AFFINE, which renders as an implicit `[linear 1]`, not
+ * as "no output". `morph.ts`'s variation lerp relies on that reading when it
+ * fades a one-sided list in or out.
+ */
+export function isActiveVariation(v: Variation): boolean {
+  return Number.isFinite(v.weight) && v.weight !== 0;
+}
+
+/**
  * Compile a transform's {@link Variation} list into a single blend function, or
  * `null` when there is nothing to apply — no list, an empty list, or every
- * weight zero/non-finite. A `null` return is the fast path the chaos game uses
- * to keep purely-affine systems byte-for-byte identical to before.
+ * weight zero/non-finite ({@link isActiveVariation}). A `null` return is the
+ * fast path the chaos game uses to keep purely-affine systems byte-for-byte
+ * identical to before.
  *
  * The blend is the weighted sum `Σ weight · V(type)` (flame semantics — weights
  * are free strengths, never normalised), evaluated left to right so a stochastic
@@ -3126,9 +3139,7 @@ export function composeVariations(
   coupling: PreAffineCoupling = NO_PRE_AFFINE_COUPLING,
 ): VariationBlend | null {
   if (!variations || variations.length === 0) return null;
-  const active = variations.filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = variations.filter(isActiveVariation);
   if (active.length === 0) return null;
 
   // The fold family reads its three lengths off the entry and the

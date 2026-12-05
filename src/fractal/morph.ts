@@ -34,6 +34,11 @@
  *   never flips `systemIsFlat` mid-morph for no visual gain.
  * - Negative scale lerps straight through zero on purpose: the momentary
  *   planar collapse is the correct mirror fold-through, not a case to dodge.
+ * - A variation list present on only one side (a lens fading in, a map
+ *   gaining its first variation) fades against the other side's IMPLICIT
+ *   `[linear 1]`: an absent or all-inactive list leaves the map affine, and
+ *   that is what it renders. Fading from nothing instead shrank the attractor
+ *   toward a point near the empty end. See {@link lerpVariations}.
  * - `symmetry`'s order/plane/twist are discrete and cannot interpolate, but its
  *   VISUAL WEIGHT can: when the two sides' kaleidoscopes differ —
  *   the identity tuple is (order, plane, twist), see {@link lerpSymmetry} —
@@ -180,6 +185,7 @@ import {
   CLASSIC_MOBIUS_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
+  isActiveVariation,
 } from "./variations";
 
 /**
@@ -742,8 +748,21 @@ function variationInfo(
  * `a`'s order, then `b`'s remaining types in `b`'s order. `undefined` when
  * the union is empty.
  *
+ * A side with NO active entry (absent, empty, or every weight zero or
+ * non-finite — `variations.ts`'s `isActiveVariation`) is an AFFINE map,
+ * which renders as an implicit `[linear 1]`. When the other side IS active,
+ * that implicit linear joins the union at weight 1, so a one-sided list
+ * crossfades from the shape actually shown, `(1-t)·p + t·V(p)`. Without it
+ * the leg would be `t·V(p)` alone, scaling every point toward the origin
+ * near the empty end. Measured: a butterfly final fading in over a
+ * Sierpinski tetrahedron dropped the attractor's radius from 1.68 to 0.03
+ * at t = 0.02. Two active sides and two affine sides are unchanged, and
+ * endpoints stay by reference ({@link lerpSystem}), so only intermediates
+ * change.
+ *
  * Keying the union by TYPE (rather than concatenating the two lists) is also
- * what bounds a sample's blend LENGTH at the two sides' combined size. The
+ * what bounds a sample's blend LENGTH at the two sides' combined size (plus
+ * the one implicit linear lane). The
  * GPU flame Slot's sparse lanes (`flame-gpu.ts`'s `MAX_SLOT_LANES`) are
  * sized to hold a morph between two corpus-maximum transforms; a wider
  * sample routes that render to the CPU accumulator with a disclosed reason
@@ -755,6 +774,17 @@ function lerpVariations(
 ): Variation[] | undefined {
   const aInfo = variationInfo(a);
   const bInfo = variationInfo(b);
+  const aActive = (a ?? []).some(isActiveVariation);
+  const bActive = (b ?? []).some(isActiveVariation);
+  if (aActive !== bActive) {
+    // The affine side's implicit [linear 1] (see above). A present linear
+    // entry there is inactive by definition, so it is overwritten rather
+    // than added to.
+    const affineSide = aActive ? bInfo : aInfo;
+    const linear = affineSide.get("linear");
+    if (linear === undefined) affineSide.set("linear", { weight: 1 });
+    else linear.weight = 1;
+  }
   if (aInfo.size === 0 && bInfo.size === 0) return undefined;
 
   const order: VariationType[] = [...aInfo.keys()];
