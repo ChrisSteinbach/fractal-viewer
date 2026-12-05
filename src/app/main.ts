@@ -23,8 +23,24 @@ import {
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
 import { wSupport } from "./rotor4";
+import type { RotorPair } from "./rotor4";
 import { installColorPickerAnchor } from "./color-picker-anchor";
-import { FourDTween, FourDView, viewTransition } from "./four-d-view";
+import {
+  AUTO_ORBIT_RATE,
+  blockSegments,
+  motionDistance,
+  orbitThetaOffset,
+} from "./block-motion";
+import type { MotionSegment } from "./block-motion";
+import { flameLookMorph } from "../fractal/flame-look-morph";
+import type { FlameLook } from "../fractal/flame-look-morph";
+import { lerpSystem } from "../fractal/morph";
+import {
+  FourDTween,
+  FourDView,
+  tumbleRotor,
+  viewTransition,
+} from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
   fourDWorkerViewNeedsRebuild,
@@ -310,6 +326,7 @@ import {
   OrbitCamera,
   clampCameraFov,
   normalizeRoll,
+  smoothstep,
   type CameraPose,
 } from "./orbit";
 import {
@@ -534,7 +551,9 @@ import {
 } from "./drift";
 import { DriftPolicy } from "./drift-policy";
 import {
+  inheritedMotionSpeed,
   legSeed,
+  motionLegKind,
   TIMELINE_CAP,
   timelineDurationMs,
   TimelineStore,
@@ -770,16 +789,6 @@ declare global {
     __surfaceTraceLog?: string[];
   }
 }
-
-/**
- * Auto-orbit BASE rate for the 3D view: camera theta in rad/s at the
- * default 1× orbit speed (the user's speed slider multiplies it — see
- * `autoOrbitSpeed`). One revolution every ~52 s — stately, not a spinner —
- * and in the same family as the 4D tumble rates (see `four-d-view.ts`).
- * Negative-theta direction, matching a slow rightward drag (see
- * OrbitCamera.rotate).
- */
-const AUTO_ORBIT_RATE = 0.12;
 
 /**
  * Ceiling for the SYNCHRONOUS boot generation. Boot generates inline so the
@@ -1811,7 +1820,21 @@ async function main(): Promise<void> {
     renderCoverage[mode] = budget > 0 ? Math.min(1, done / budget) : 0;
     if (done >= budget) {
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
-      if (state.renderMode === mode) timelinePlayer.resume();
+      if (state.renderMode === mode) {
+        const wasHolding = timelinePlayer.holding;
+        timelinePlayer.resume();
+        // A continuous-motion block's entry keyframe just converged: its
+        // motion starts at the resume instant (the virtual clock's parked
+        // reading in an offline export), the hold's first moment.
+        if (
+          mode === "flame" &&
+          pendingMotionBlock !== null &&
+          wasHolding &&
+          !timelinePlayer.holding
+        ) {
+          activateMotionBlock(nowMs());
+        }
+      }
     }
     // An offline export parked on this render re-checks on every
     // progress event: a budget-met resume above unparks it (the schedule is
@@ -1855,6 +1878,7 @@ async function main(): Promise<void> {
     show: timelinePlayer,
     reducedMotion: prefersReducedMotion,
     onStopped: (notify) => {
+      endMotionBlock();
       timelinePlaybackMeshRelease?.();
       timelinePlaybackMeshRelease = null;
       ui.setTimelineActive(false);
@@ -1931,11 +1955,262 @@ async function main(): Promise<void> {
    * session start, so the converged still — not just the morph into it — is
    * identical run to run, residual noise included.
    */
+  // ── Continuous-motion blocks ──────────────────────────────────────────
+  // A contiguous run of flagged Flame keyframes (timeline.ts's
+  // motionLegKind) plays with the automatic view motion running and the
+  // legs between them morphing IN FLAME: every frame commits the motion
+  // clock's pose (block-motion.ts) and the leg's interpolated system + look
+  // to the live flame session in place (the worker's setSystem), reseeded
+  // to the block's one seed so residual noise holds still. The offline
+  // export awaits each frame's convergence (motion-export's two-phase
+  // wait); live playback commits on a throttle and shows whatever has
+  // accumulated — the honest cheap preview.
+
+  /** The block's entry leg has launched; the block's motion starts once
+   * that keyframe's flame has converged and the schedule resumes. */
+  let pendingMotionBlock: { first: number } | null = null;
+  interface ActiveMotionBlock {
+    segments: MotionSegment[];
+    startMs: number;
+    nonFlat: boolean;
+    baseTheta: number;
+    basePair: RotorPair | null;
+    seed: number;
+    /** The in-flight inside leg, or null during a hold. */
+    leg: {
+      from: MorphSystem;
+      to: MorphSystem;
+      look: (t: number) => FlameLook;
+      fromSchedule: AppState["schedule"];
+      fromDepthLift: AppState["depthLift"];
+      startMs: number;
+      ms: number;
+    } | null;
+  }
+  let motionBlock: ActiveMotionBlock | null = null;
+  /** Set by a block frame's commit; the offline export awaits that frame's
+   * convergence before it renders and encodes. */
+  let motionBlockFrameAwait = false;
+  let motionBlockLastLiveCommitMs = -Infinity;
+  /** Live playback commits a block frame at most this often: each commit
+   * restarts the accumulation, so a per-rAF commit would never show
+   * anything but the first chunk. */
+  const MOTION_BLOCK_LIVE_COMMIT_MS = 150;
+  /** The look a block leg is blending through, read by the shared-mode
+   * tonemap (presentSharedFrame) in place of the document's own settings;
+   * null outside a blending leg. */
+  let flameLookOverride: FlameLook | null = null;
+
+  /** The flame look a document renders with — the worker `start`'s own
+   * palette/tonemap/estimator fields. */
+  function flameLookOf(s: AppState): FlameLook {
+    return {
+      palette: resolvePalette(s.flame.paletteId, s.customPalette),
+      exposure: s.flame.exposure,
+      gamma: s.flame.gamma,
+      vibrancy: s.flame.vibrancy,
+      ...(s.flame.highlightPower !== undefined
+        ? { highlightPower: s.flame.highlightPower }
+        : {}),
+      estimatorRadius: s.flame.estimatorRadius,
+      estimatorMinimumRadius: s.flame.estimatorMinimumRadius,
+      estimatorCurve: s.flame.estimatorCurve,
+    };
+  }
+
+  function endMotionBlock(): void {
+    pendingMotionBlock = null;
+    motionBlock = null;
+    motionBlockFrameAwait = false;
+    motionBlockLastLiveCommitMs = -Infinity;
+    flameLookOverride = null;
+  }
+
+  /** The block's entry keyframe converged and the schedule resumed: start
+   * the motion clock from the pose that keyframe glided to, reseeding every
+   * later frame to the seed its converged still was drawn with. */
+  function activateMotionBlock(now: number): void {
+    const pending = pendingMotionBlock;
+    pendingMotionBlock = null;
+    if (pending === null || activeFlameSeed === null) return;
+    motionBlock = {
+      segments: blockSegments(timeline.all(), pending.first),
+      startMs: now,
+      nonFlat: activeFlameNonFlat,
+      baseTheta: orbit.spherical.theta,
+      basePair: activeFlameNonFlat ? fourDView.pose().pair : null,
+      seed: activeFlameSeed,
+      leg: null,
+    };
+    motionBlockLastLiveCommitMs = -Infinity;
+  }
+
+  /**
+   * Whether the arriving document can morph inside the live flame session
+   * by setSystem alone: same dimension, tiling, mesh assets and balloon as
+   * the session was started with. Anything else re-enters the render — the
+   * leg plays classically and the block restarts its motion from there.
+   */
+  function canMorphInBlock(next: AppState): boolean {
+    // No first-frame check: every block commit restarts the accumulation
+    // and so clears it; the worker itself ignores setSystem without a
+    // session.
+    if (motionBlock === null || state.renderMode !== "flame") return false;
+    if (systemIsNonFlat(next) !== activeFlameNonFlat) return false;
+    if (viewIs4D !== activeFlameNonFlat) return false;
+    if (
+      JSON.stringify(next.tiling ?? null) !==
+      JSON.stringify(state.tiling ?? null)
+    ) {
+      return false;
+    }
+    if (next.balloonEcho !== state.balloonEcho) return false;
+    const ids = (s: AppState): string =>
+      JSON.stringify([...sceneCustomMeshIds(toSnapshot(s))].sort());
+    return ids(next) === ids(state);
+  }
+
+  /** An inside leg: adopt the arriving document now (a classic leg's own
+   * stance — the document jumps, the display morphs) and let the block's
+   * per-frame commit blend system and look across `morphMs`. No Points
+   * morph, no pose glide, no render exit, no hold. */
+  function launchMotionBlockLeg(next: AppState, morphMs: number): void {
+    const block = motionBlock;
+    if (block === null) return;
+    editSession.beginEdit("replace");
+    const from = currentMorphSystem();
+    const fromLook = flameLookOf(state);
+    const fromSchedule = state.schedule;
+    const fromDepthLift = state.depthLift;
+    state = next;
+    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
+    dropStaleSelection();
+    startBackgroundMorph(morphMs);
+    block.leg = {
+      from,
+      to: currentMorphSystem(),
+      look: flameLookMorph(fromLook, flameLookOf(state)),
+      fromSchedule,
+      fromDepthLift,
+      startMs: nowMs(),
+      ms: morphMs,
+    };
+    refreshUi();
+  }
+
+  /**
+   * One block frame: the motion clock's pose and the leg's interpolated
+   * system/look, committed to the flame session as an in-place restart.
+   * Polled from tickLogic every frame; live playback throttles commits,
+   * the offline export commits every frame and awaits its convergence.
+   */
+  function tickMotionBlock(now: number): void {
+    const block = motionBlock;
+    if (block === null) return;
+    if (
+      !timelinePlayer.active ||
+      state.renderMode !== "flame" ||
+      activeFlameNonFlat !== block.nonFlat
+    ) {
+      endMotionBlock();
+      return;
+    }
+    let system = currentMorphSystem();
+    let look = flameLookOf(state);
+    let schedule = state.schedule ?? null;
+    let depthLift = state.depthLift ?? null;
+    let legDone = false;
+    const leg = block.leg;
+    if (leg !== null) {
+      const t = leg.ms > 0 ? (now - leg.startMs) / leg.ms : 1;
+      const eased = smoothstep(t);
+      system = lerpSystem(leg.from, leg.to, eased);
+      look = leg.look(eased);
+      if (eased < 0.5) {
+        schedule = leg.fromSchedule ?? null;
+        depthLift = leg.fromDepthLift ?? null;
+      }
+      legDone = t >= 1;
+    }
+    if (
+      offlineExport === null &&
+      !legDone &&
+      now - motionBlockLastLiveCommitMs < MOTION_BLOCK_LIVE_COMMIT_MS
+    ) {
+      return;
+    }
+    motionBlockLastLiveCommitMs = now;
+    if (legDone) block.leg = null;
+    flameLookOverride = block.leg !== null ? look : null;
+    // The pose rides the SAME setSystem restart (one restart per frame, so
+    // no stale budget-met chunk from a separate pose restart can satisfy
+    // the export's frame wait).
+    const distance = motionDistance(block.segments, now - block.startMs);
+    let pose:
+      | { fourDView: ReturnType<typeof fourDWorkerView> }
+      | { projection: ReturnType<typeof scene.flameProjectionMatrix> };
+    if (block.nonFlat && block.basePair !== null) {
+      fourDView.applyPose({
+        ...fourDView.pose(),
+        pair: tumbleRotor(block.basePair, distance),
+      });
+      pose = { fourDView: fourDWorkerView() };
+    } else {
+      orbit.spherical.theta = block.baseTheta + orbitThetaOffset(distance);
+      scene.applyCamera(orbit);
+      pose = { projection: scene.flameProjectionMatrix() };
+    }
+    flameSession.post({
+      ...pose,
+      type: "setSystem",
+      transforms: system.transforms,
+      finalTransform: system.finalTransform,
+      order: system.symmetry.order,
+      plane: system.symmetry.plane,
+      ...(system.symmetry.twist !== undefined
+        ? { twist: system.symmetry.twist }
+        : {}),
+      schedule,
+      depthLift,
+      ...(block.nonFlat
+        ? {
+            fourD: {
+              transforms4: system.transforms.map(toTransform4),
+              finalTransform4: system.finalTransform
+                ? toTransform4(system.finalTransform)
+                : null,
+            },
+          }
+        : {}),
+      look,
+      seed: block.seed,
+    });
+    motionBlockFrameAwait = true;
+  }
+
   function launchTimelineLeg(index: number): boolean {
-    const step = timeline.all()[index];
+    const steps = timeline.all();
+    const step = steps[index];
     if (!step) return false;
     const snap = decodeScene(step.encoded);
     if (!snap) return false;
+    const motion = motionLegKind(steps, index);
+    if (motion === "inside") {
+      const next = fromSnapshot(snap, state);
+      if (canMorphInBlock(next)) {
+        launchMotionBlockLeg(next, step.morphMs);
+        return true;
+      }
+      // Not swappable in place (see canMorphInBlock): play the leg
+      // classically and restart the block's motion from its arrival.
+      console.info(
+        "Timeline: continuous-motion leg re-enters the render (dimension, tiling, balloon or mesh assets changed).",
+      );
+    }
+    endMotionBlock();
+    if (motion === "enter" || motion === "inside") {
+      pendingMotionBlock = { first: index };
+    }
     editSession.beginEdit("replace");
     const pose = snap.camera;
     const seed = legSeed(timeline.seed, index);
@@ -1970,6 +2245,7 @@ async function main(): Promise<void> {
    * panel closed when playback started, so nothing else on screen says so.
    */
   function finishTimelinePlayback(): void {
+    endMotionBlock();
     timelinePlaybackMeshRelease?.();
     timelinePlaybackMeshRelease = null;
     ui.setTimelineActive(false);
@@ -2161,6 +2437,16 @@ async function main(): Promise<void> {
           // surface frame to the same (grid-assisted, deterministically
           // built) march.
           if (state.renderMode === "surface") await surfaceGrid.settle();
+          // A continuous-motion block frame: this step committed a new pose
+          // + system to the flame session; capture it converged.
+          if (motionBlockFrameAwait) {
+            motionBlockFrameAwait = false;
+            await waitForFrameRestart(
+              () => renderComplete.flame,
+              nextRenderSignal,
+              () => !timelinePlayer.active || state.renderMode !== "flame",
+            );
+          }
         },
         running: () => timelinePlayer.active,
         // Parked while a render keyframe converges: the player is
@@ -4062,6 +4348,9 @@ async function main(): Promise<void> {
     if (!flameShared?.last) return;
     const { frames, width, height, last } = flameShared;
     const frame = frames[last.slot];
+    // A continuous-motion leg blends the tonemap with the system; the
+    // document already holds the arrival's settings.
+    const tonemapLook = flameLookOverride ?? state.flame;
     const image = tonemapFlame(
       viewFlameHistogram(
         width,
@@ -4072,11 +4361,11 @@ async function main(): Promise<void> {
         last.hitMass,
       ),
       {
-        exposure: state.flame.exposure,
-        gamma: state.flame.gamma,
+        exposure: tonemapLook.exposure,
+        gamma: tonemapLook.gamma,
         gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
-        vibrancy: state.flame.vibrancy,
-        highlightPower: state.flame.highlightPower,
+        vibrancy: tonemapLook.vibrancy,
+        highlightPower: tonemapLook.highlightPower,
       },
     );
     scene.setFlameImage(image, width, height);
@@ -9324,6 +9613,47 @@ async function main(): Promise<void> {
    * pins the morph's generation seed for a timeline playback leg (see
    * regenerateReplaced).
    */
+  /** A just-replaced document may have fewer maps (or no final lens) than
+   * the selection points at: clear a selection that no longer exists. */
+  function dropStaleSelection(): void {
+    if (
+      typeof state.selectedTransform === "number" &&
+      state.selectedTransform >= state.transforms.length
+    ) {
+      state = selectTransform(state, null);
+    }
+    if (state.selectedTransform === "final" && !state.finalTransform) {
+      state = selectTransform(state, null);
+    }
+  }
+
+  /** Move the backdrop to the just-replaced document's over a morph's
+   * duration: shared by a replace-load morph and a continuous-motion leg. */
+  function startBackgroundMorph(morphMs: number | undefined): void {
+    const target = resolveSceneBackground(state);
+    if (
+      backgroundMorphHeld ||
+      liveBackgroundSource === "flame" ||
+      state.background.mode === "flame"
+    ) {
+      backgroundTween.cancel();
+      backgroundMorphHeld = true;
+      flameBackdropGenerator.suspend();
+    } else if (
+      prefersReducedMotion() ||
+      backgroundGradientsEqual(liveBackground, target)
+    ) {
+      applyBackgroundNow();
+    } else {
+      backgroundTween.start(
+        liveBackground,
+        target,
+        morphMs ?? MORPH_TWEEN_MS,
+        nowMs(),
+      );
+    }
+  }
+
   function applyDecodedSnapshot(
     snap: SceneSnapshot,
     refit: boolean,
@@ -9372,15 +9702,7 @@ async function main(): Promise<void> {
     // The display morph may not post its first request until the next rAF; the
     // target must still survive that gap after a load/undo lease is released.
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-    if (
-      typeof state.selectedTransform === "number" &&
-      state.selectedTransform >= state.transforms.length
-    ) {
-      state = selectTransform(state, null);
-    }
-    if (state.selectedTransform === "final" && !state.finalTransform) {
-      state = selectTransform(state, null);
-    }
+    dropStaleSelection();
     if (morph) {
       regenerateReplaced(morphFrom, refit, morphMs, morphSeed);
       // The backdrop crossfade: fade from the on-screen backdrop to the
@@ -9393,28 +9715,7 @@ async function main(): Promise<void> {
       // two scenes' derived backdrops; a leg that also switches render mode
       // re-derives when that mode lands (trackAutoBackground via the
       // session's activate).
-      const target = resolveSceneBackground(state);
-      if (
-        backgroundMorphHeld ||
-        liveBackgroundSource === "flame" ||
-        state.background.mode === "flame"
-      ) {
-        backgroundTween.cancel();
-        backgroundMorphHeld = true;
-        flameBackdropGenerator.suspend();
-      } else if (
-        prefersReducedMotion() ||
-        backgroundGradientsEqual(liveBackground, target)
-      ) {
-        applyBackgroundNow();
-      } else {
-        backgroundTween.start(
-          liveBackground,
-          target,
-          morphMs ?? MORPH_TWEEN_MS,
-          nowMs(),
-        );
-      }
+      startBackgroundMorph(morphMs);
     } else {
       morphTween.finish();
       regenerate(true, refit);
@@ -13189,6 +13490,17 @@ async function main(): Promise<void> {
       timeline.setTiming(id, timing);
       refreshTimelineUi();
     },
+    onTimelineStepMotion: (id, enabled, speed) => {
+      timelinePolicy.stop({ notify: true });
+      const steps = timeline.all();
+      const index = steps.findIndex((s) => s.id === id);
+      if (index === -1) return;
+      timeline.setMotion(
+        id,
+        enabled ? (speed ?? inheritedMotionSpeed(steps, index)) : undefined,
+      );
+      refreshTimelineUi();
+    },
     onLoadFromCollection: (id) => {
       const entry = collection.all().find((s) => s.id === id);
       if (!entry) return; // deleted between render and click — nothing to load.
@@ -14149,6 +14461,7 @@ async function main(): Promise<void> {
         finishTimelinePlayback();
       }
     }
+    tickMotionBlock(now);
     // The balloon's "Inflate" replay: while a sweep is running, ease its
     // radius from MIN_BALLOON_RADIUS up to the rest target over
     // BALLOON_SWEEP_MS. Lives HERE rather than in tickRender because it keys
@@ -14597,7 +14910,10 @@ async function main(): Promise<void> {
       // further orbit input while the flame render is active) until the
       // worker's first image lands, then switch over — avoids a flash of the
       // flame canvas's stale contents during the worker startup gap.
-      if (flameSession.hasFirstFrame) {
+      // A continuous-motion block restarts the accumulation every frame;
+      // keep showing the last flame image rather than flashing the
+      // explorer between a restart and its first chunk.
+      if (flameSession.hasFirstFrame || motionBlock !== null) {
         if (scene.needsRender || recorderActive || force) scene.renderFlame();
       } else {
         if (scene.needsRender || recorderActive || force) scene.render();

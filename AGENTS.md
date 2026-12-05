@@ -209,6 +209,8 @@ touched; `npm run gate:affected` maps a diff onto them.
 - `scripts/surface-teardown.verify.mjs`, `scripts/flame-teardown.verify.mjs`
   — WebGPU session teardown on real Firefox.
 - `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
+- `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
+  blocks export as converged moving flames, 3D and 4D.
 
 **Harness sheets** (`scripts/*.harness.ts`) are the executable measurement
 records. They share ONE CPU marcher (`scripts/de-preview.ts`, parallelised
@@ -287,7 +289,7 @@ Each is stated in full, with its evidence, in the module entry named.
 Read the named file's entry before changing a module.
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
-  `chaos-game-4d`, `color`, `depth-lift`, `depth-inflate`, `inversion`, `morph`,
+  `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `morph`,
   `mutate-system`, `palette`, `palette-ramp`, `presets` (and its side tables), `project4`,
   `random-system`, `rng`, `shapes`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
@@ -315,7 +317,7 @@ Read the named file's entry before changing a module.
   `constants`, `interactions`, `slider-scroll-guard`, `color-picker-anchor`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
-  `drift`, `drift-policy`, `build-replay`, `exposure`,
+  `block-motion`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`,

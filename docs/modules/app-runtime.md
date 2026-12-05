@@ -45,6 +45,14 @@ they say more.
 - `drift.ts` — ambient "Drift" show: dwell/advance state machine (injected
   clock), fires Surprise-Me rolls or saved-scene legs. Can HOLD awaiting an
   external signal (render convergence). Session-only, stops on user edits.
+- `block-motion.ts` — the timeline's continuous-motion clock: a block's
+  motion as segments (each flagged step's hold, each inside morph with its
+  speed lerping linearly), reported as DISTANCE (seconds × speed) in closed
+  form so live playback and the offline export land every frame on one
+  pose. Owns `AUTO_ORBIT_RATE` (explorer orbit, motion clip and block
+  clock read it here); the 4D tumble is `four-d-view.ts`'s `tumbleRotor`,
+  whose XY/ZW planes commute so one composition of the distance equals
+  any stepped history. Pure, tested.
 - `drift-policy.ts` — show stop/advance conductor: guarded `stop()` (no-op
   during own leg or while idle) + `advance(launchLeg)` with own-leg guard.
   `ConductableShow` surface shared by drift and timeline player. Pure, tested.
@@ -161,7 +169,13 @@ they say more.
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
   accepts a settled `setFourDView` rotor/slice endpoint and restarts its
-  accumulation. GPU failure recovery ladder: retry smaller -> fresh device ->
+  accumulation. `setSystem` swaps the system (maps, symmetry, schedule,
+  depth lift, 4D lifted maps), optionally the look, and optionally RESEEDS
+  the orbit stream, then restarts in place — one continuous-motion leg
+  frame, never a new worker. Same dimension only (refused, logged,
+  otherwise); view, size, tiling and mesh assets stay. Pinned: a swap
+  converges to the image a fresh `start` of that system and seed gives
+  (3D and 4D). GPU failure recovery ladder: retry smaller -> fresh device ->
   CPU fallback.
 - `flame-perf.ts` — opt-in flame throughput diagnostics (`?flameperf`).
 - `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
@@ -209,7 +223,20 @@ they say more.
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
-  converged still — authored clip length.
+  converged still — authored clip length. Inside a continuous-motion
+  block (`timeline.ts`'s `motionLegKind`) every frame instead commits the
+  block clock's pose plus the leg's `lerpSystem`/`flameLookMorph` sample
+  as ONE `setSystem` restart (pose staged in, reseeded to the entry
+  keyframe's flame seed) and awaits its convergence (`waitForFrameRestart`)
+  before encoding. The block's motion starts at its entry keyframe's
+  resume; an inside leg adopts the arriving document at launch and never
+  leaves Flame. A leg that changes dimension, tiling, balloon or mesh
+  assets re-enters the render instead and restarts the block's motion
+  there. 4D entry normalization (w-support, colour bounds) stays the
+  entry keyframe's for the whole block, and a kaleidoscope change switches
+  at the leg's midpoint (the worker drops `lerpSymmetry`'s crossfade
+  `blend`). Live playback commits at most every 150 ms and shows the
+  partial accumulation.
 - `motion-export.ts` — the motion-clip export's pure plan: the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space

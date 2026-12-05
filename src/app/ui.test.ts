@@ -150,6 +150,7 @@ function noopHandlers(): UiHandlers {
     onTimelineRemoveStep: vi.fn(),
     onTimelineMoveStep: vi.fn(),
     onTimelineStepTiming: vi.fn(),
+    onTimelineStepMotion: vi.fn(),
     onCopyLink: vi.fn(),
     onExportCollection: vi.fn(),
     onImportFile: vi.fn(),
@@ -13439,6 +13440,80 @@ describe("Ui timeline section", () => {
     expect(status().classList.contains("hidden")).toBe(false);
     expect(status().textContent).toBe("2 keyframes · 0:12");
     expect(playBtn().disabled).toBe(false);
+  });
+
+  function motionToggle(row: HTMLElement): HTMLButtonElement {
+    return row.querySelector<HTMLButtonElement>(
+      ".timeline-step-motion-toggle",
+    )!;
+  }
+
+  it("offers the continuous-motion toggle on a Flame keyframe", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline([{ ...step("a"), mode: "flame" as const }], "0:06");
+
+    motionToggle(rows()[0]).click();
+
+    expect(motionToggle(rows()[0]).disabled).toBe(false);
+    expect(handlers.onTimelineStepMotion).toHaveBeenCalledWith("a", true);
+  });
+
+  it("disables the continuous-motion toggle beside its reason on a non-Flame keyframe", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTimeline([step("a")], "0:06");
+
+    const toggle = motionToggle(rows()[0]);
+
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.title).toBe("Continuous motion needs a Flame keyframe");
+  });
+
+  it("marks a flagged row as in a motion block and shows its speed", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTimeline(
+      [{ ...step("a"), mode: "flame" as const, motionSpeed: 1.5 }],
+      "0:06",
+    );
+
+    const [, , speedInput] = timingInputs(rows()[0]);
+
+    expect(rows()[0].classList.contains("in-motion-block")).toBe(true);
+    expect(motionToggle(rows()[0]).getAttribute("aria-pressed")).toBe("true");
+    expect(speedInput.value).toBe("1.5");
+  });
+
+  it("commits an edited motion speed", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline(
+      [{ ...step("a"), mode: "flame" as const, motionSpeed: 1 }],
+      "0:06",
+    );
+
+    const [, , speedInput] = timingInputs(rows()[0]);
+    speedInput.value = "2";
+    speedInput.dispatchEvent(new Event("change"));
+
+    expect(handlers.onTimelineStepMotion).toHaveBeenCalledWith("a", true, 2);
+  });
+
+  it("turns a flagged keyframe's motion off from its toggle", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline(
+      [{ ...step("a"), mode: "flame" as const, motionSpeed: 1 }],
+      "0:06",
+    );
+
+    motionToggle(rows()[0]).click();
+
+    expect(handlers.onTimelineStepMotion).toHaveBeenCalledWith("a", false);
   });
 
   it("fires onTimelineAddKeyframe when the Add button is clicked", () => {

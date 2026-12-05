@@ -91,6 +91,7 @@ import {
 } from "../fractal/project4";
 import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import { buildPaletteLUT } from "../fractal/palette";
+import type { FlameLook } from "../fractal/flame-look-morph";
 import type { PaletteSpec } from "../fractal/palette";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
@@ -449,6 +450,46 @@ export type FlameWorkerCommand =
       plane: SymmetryPlane;
       /** See the `start` command's own `twist`. */
       twist?: number;
+    }
+  /**
+   * Swap the session's SYSTEM in place and restart the accumulation — one
+   * sample of a continuous-motion timeline leg, where every exported frame
+   * is a converged flame of an interpolated system and a full session
+   * restart (`start` on a fresh worker) per frame is out of the question.
+   * Geometry, symmetry, the hybrid schedule and the depth lift are the
+   * `start` command's fields with its meanings; `fourD` carries the 4D
+   * twin's lifted maps and must be present exactly when the session is 4D
+   * (a dimension change is refused — the main thread re-enters instead).
+   * `look` optionally replaces the palette and tonemap/estimator settings
+   * in the same restart. `seed`, when present, reseeds the orbit stream
+   * before the restart, so every frame of a block draws the same samples
+   * and residual noise does not shimmer frame to frame. Emits `restarted`
+   * like every in-place restart, so `motion-export.ts`'s two-phase wait
+   * applies unchanged. View, size, tiling and mesh assets are untouched.
+   */
+  | {
+      type: "setSystem";
+      transforms: Transform[];
+      finalTransform: Transform | null;
+      order: number;
+      plane: SymmetryPlane;
+      twist?: number;
+      schedule?: HybridSchedule | null;
+      depthLift?: DepthLift | null;
+      fourD?: {
+        transforms4: Transform4[];
+        finalTransform4: Transform4 | null;
+      };
+      look?: FlameLook;
+      seed?: number;
+      /** Optional camera projection (`start`'s meaning), staged into the
+       * SAME restart — a continuous-motion frame moves the view and the
+       * system together, and two separate restarts would let a stale
+       * budget-met chunk between them satisfy a frame waiter. */
+      projection?: Mat4;
+      /** Optional 4D view endpoint (`setFourDView`'s meaning), staged into
+       * the same restart; ignored by a 3D session. */
+      fourDView?: FourDWorkerView;
     };
 
 /** Worker → main thread. */
@@ -1666,6 +1707,9 @@ export class FlameWorkerSession {
       case "setSymmetry":
         this.setSymmetry(command.order, command.plane, command.twist ?? 0);
         break;
+      case "setSystem":
+        this.setSystem(command);
+        break;
     }
   }
 
@@ -2435,6 +2479,92 @@ export class FlameWorkerSession {
     // existing accumulation; it has to accumulate afresh. Same restart path
     // setSupersample/setPalette use (the display size is unchanged, so this
     // reallocates an identical-size histogram).
+    this.startAccumulation(
+      this.lastRequestedSupersample ?? this.effectiveSupersample,
+    );
+  }
+
+  /** See the `setSystem` command's doc. Re-runs exactly the geometry half
+   * of {@link start} (prepare, per-transform colors, GPU slot capacity,
+   * point-tiling resolution) against the retained view, then restarts. */
+  private setSystem(
+    cmd: Extract<FlameWorkerCommand, { type: "setSystem" }>,
+  ): void {
+    if (!this.hasGeometry()) return; // no active session yet.
+    if ((cmd.fourD !== undefined) !== this.is4D) {
+      this.log(
+        "Flame: setSystem refused — the system's dimension differs from the " +
+          "session's; the main thread must re-enter the render.",
+      );
+      return;
+    }
+    this.baseTransforms = cmd.transforms;
+    this.baseFinalTransform = cmd.finalTransform;
+    this.symmetryOrder = cmd.order;
+    this.symmetryPlane = cmd.plane;
+    this.symmetryTwist = cmd.twist ?? 0;
+    this.hybridSchedule = cmd.schedule ?? null;
+    this.depthLift = cmd.depthLift ?? null;
+    this.prepared = prepareChaosGame(
+      cmd.transforms,
+      cmd.finalTransform,
+      this.symmetry3D(),
+      this.hybridSchedule,
+      this.depthLift,
+    );
+    if (cmd.fourD) {
+      this.baseTransforms4 = cmd.fourD.transforms4;
+      this.baseFinalTransform4 = cmd.fourD.finalTransform4;
+      this.prepared4 = prepareChaosGame4(
+        cmd.fourD.transforms4,
+        cmd.fourD.finalTransform4,
+        this.symmetry(),
+        this.hybridSchedule,
+        this.depthLift,
+      );
+    }
+    this.palette = transformColors(
+      cmd.transforms.length,
+      cmd.transforms.map((t) => t.colorIndex),
+    );
+    this.slotCapacityOverflow = this.is4D
+      ? findSlotCapacityOverflow([
+          ...this.baseTransforms4.map((t) => t.variations),
+          this.baseFinalTransform4?.variations,
+        ])
+      : findSlotCapacityOverflow([
+          ...this.baseTransforms.map((t) => t.variations),
+          this.baseFinalTransform?.variations,
+        ]);
+    if (cmd.projection) this.projection = cmd.projection;
+    if (cmd.fourDView && this.is4D) {
+      this.fourDWorkerView = {
+        ...cmd.fourDView,
+        rotor: [...cmd.fourDView.rotor],
+      };
+    }
+    if (cmd.look) {
+      const look = cmd.look;
+      this.colorLUT = buildPaletteLUT(look.palette);
+      this.paletteSpec = look.palette;
+      this.tonemapParams = {
+        ...this.tonemapParams,
+        exposure: look.exposure,
+        gamma: look.gamma,
+        vibrancy: look.vibrancy,
+        highlightPower: look.highlightPower,
+      };
+      if (look.highlightPower === undefined) {
+        delete this.tonemapParams.highlightPower;
+      }
+      this.estimatorParams = {
+        estimatorRadius: look.estimatorRadius,
+        estimatorMinimumRadius: look.estimatorMinimumRadius,
+        estimatorCurve: look.estimatorCurve,
+      };
+    }
+    this.resolvePointTiling();
+    if (cmd.seed !== undefined) this.rng = mulberry32(cmd.seed);
     this.startAccumulation(
       this.lastRequestedSupersample ?? this.effectiveSupersample,
     );

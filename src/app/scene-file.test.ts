@@ -474,6 +474,57 @@ describe("scene-file: timeline file", () => {
     expect(decoded.steps[1].encoded).toBe(encodedB);
   });
 
+  it("round-trips a Flame keyframe's continuous-motion speed", () => {
+    const encoded = encodeScene(baseSnapshot());
+    const file = encodeTimelineFile(
+      [
+        {
+          id: "step-1",
+          encoded,
+          thumbnail: "",
+          morphMs: 1000,
+          holdMs: 500,
+          mode: "flame",
+          motionSpeed: 1.7,
+        },
+      ],
+      1,
+      2,
+    );
+
+    const decoded = decodeImportFile(file);
+    if (decoded === null || decoded.kind !== "timeline") {
+      throw new Error("expected a decoded timeline file");
+    }
+
+    expect(decoded.steps[0].motionSpeed).toBe(1.7);
+  });
+
+  it("drops a continuous-motion speed on an imported non-Flame step", () => {
+    const encoded = encodeScene(baseSnapshot());
+    const file = encodeTimelineFile(
+      [
+        {
+          id: "step-1",
+          encoded,
+          thumbnail: "",
+          morphMs: 1000,
+          holdMs: 500,
+          motionSpeed: 1.7,
+        },
+      ],
+      1,
+      2,
+    );
+
+    const decoded = decodeImportFile(file);
+    if (decoded === null || decoded.kind !== "timeline") {
+      throw new Error("expected a decoded timeline file");
+    }
+
+    expect("motionSpeed" in decoded.steps[0]).toBe(false);
+  });
+
   it("omits id from every step in an exported timeline file", () => {
     const file = encodeTimelineFile(
       [
