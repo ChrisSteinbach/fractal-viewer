@@ -1,5 +1,8 @@
 {
   "src/**/*.ts": ["eslint --fix", "prettier --write"],
   "src/**/*.css": ["stylelint --fix", "prettier --write"],
-  "*": "prettier --ignore-unknown --write"
+  "*": [
+    "prettier --ignore-unknown --write",
+    "node scripts/check-tracker-citations.mjs"
+  ]
 }
