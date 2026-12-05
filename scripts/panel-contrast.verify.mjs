@@ -98,7 +98,12 @@
  *   npm run build && npm run preview &
  *   node scripts/panel-contrast.verify.mjs
  *
- *   --url      app origin (default https://localhost:4173)
+ *   --url      app origin (default https://localhost:4173). Keep it the
+ *              HTTPS preview for Firefox: against a plain-HTTP static
+ *              server (python http.server, 2026-12-05) Firefox booted,
+ *              headless and headed alike, but the panel never opened
+ *              (exit 2), while the same build on `vite preview` walked
+ *              clean. Chromium walks either.
  *   --viewport WxH (default 393x727, the phone width the panel is
  *              designed against)
  *   --engine   both (default) | chromium | firefox
