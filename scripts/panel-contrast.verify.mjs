@@ -8,7 +8,9 @@
  * the status notes, every accordion section, the transform editor's
  * dynamically built rows — Finish/Pattern/Variation/Shape groups — the
  * custom palette ramp editor under Flame's and Balloon's Custom rows, its
- * paste note in both its hint and its warning style) must meet
+ * paste note in both its hint and its warning style, and the Undo/Redo row
+ * pinned over a scrolled panel, which must also clear the corner menu
+ * toggle) must meet
  * WCAG AA contrast against its EFFECTIVE background: 4.5:1 normally, 3.0:1
  * for large text (fontSize >= 24px, or >= 18.66px at fontWeight >= 700).
  * Every visible `select` — anywhere in the document, so the evolution
@@ -815,10 +817,59 @@ async function walkPage(page, engine, dimension) {
     harnessFail(`Transforms section not reachable (${engine}/${dimension})`);
   }
 
+  audits.push(...(await auditPinnedUndoRedo(page, engine, dimension)));
   // The ramp editor exists only under a palette select that reads Custom,
   // which no section walk above ever selects.
   audits.push(...(await walkCustomPalettes(page, engine, dimension)));
   return { audits, entered };
+}
+
+/** The pinned Undo/Redo strip (style.css "Undo/Redo, pinned"). Transforms,
+ * open, gives the panel room to scroll, and scrolling it to the bottom pins
+ * the row: its opaque backing is then in each pinned button's ancestor
+ * chain, so the audit measures the strip as it is seen. Pinned, the row
+ * sits level with the corner menu toggle, so Redo must end before the
+ * toggle begins. A row that never pins is a CHECKING failure. */
+async function auditPinnedUndoRedo(page, engine, dimension) {
+  const where = `${engine}/${dimension}/pinned-undo-redo`;
+  await enterMode(page, "modePointsBtn", "points");
+  if (!(await openSection(page, "transformsSection"))) {
+    harnessFail(`${where}: the Transforms section is not shown`);
+    return [];
+  }
+  const strip = await page.evaluate(async () => {
+    const panel = document.getElementById("panel");
+    panel.scrollTop = panel.scrollHeight;
+    await new Promise((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(r)),
+    );
+    const redo = document.getElementById("redoBtn").getBoundingClientRect();
+    const toggle = document
+      .getElementById("menuToggle")
+      .getBoundingClientRect();
+    return {
+      pinned: document
+        .getElementById("undoRedoRow")
+        .classList.contains("pinned"),
+      redoRight: redo.right,
+      toggleLeft: toggle.left,
+      level: redo.top < toggle.bottom && redo.bottom > toggle.top,
+    };
+  });
+  if (!strip.pinned) {
+    harnessFail(`${where}: scrolling the panel did not pin Undo/Redo`);
+    return [];
+  }
+  check(
+    `pinned Undo/Redo clears the menu toggle (${engine}/${dimension})`,
+    !strip.level || strip.redoRight <= strip.toggleLeft,
+    `Redo ends at x=${strip.redoRight.toFixed(1)}, the toggle starts at x=${strip.toggleLeft.toFixed(1)}${strip.level ? ", on the same line" : ", not level with it"}`,
+  );
+  const audit = await page.evaluate(auditSource(where));
+  await page.evaluate(() => {
+    document.getElementById("panel").scrollTop = 0;
+  });
+  return [audit];
 }
 
 /** The Custom palette rows: Flame's (its Tone section, so in Flame) and

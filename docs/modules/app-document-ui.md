@@ -123,6 +123,9 @@ they say more.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
   render mode. Mode content above the accordion (undo row, render progress).
+  The undo row pins to the top of the scrolling panel: sticky in CSS, and
+  `trackUndoRedoPin` sets `.pinned` from the row's position on each panel
+  scroll, the one state CSS cannot see (record: `docs/panel-ia.md`).
   A FOLD variation's weight row carries the lengths that fold actually
   reads nested under it (box limit for a box fold, the sphere pair for a
   sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`

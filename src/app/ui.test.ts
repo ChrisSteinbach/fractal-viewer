@@ -3405,6 +3405,43 @@ describe("Ui undo/redo controls", () => {
     redoBtn().click();
     expect(handlers.onRedo).toHaveBeenCalledOnce();
   });
+
+  // The row is position: sticky (style.css). jsdom lays nothing out, so this
+  // reports what a browser would: the panel at the viewport top with the
+  // stylesheet's 20px top padding, scrolled to `scrollTop`, and the row's
+  // top at `rowTop`. A pinned row sits exactly at the content edge (20).
+  function scrollPanel(rowTop: number, scrollTop: number): HTMLElement {
+    const panel = document.getElementById("panel")!;
+    const row = document.getElementById("undoRedoRow")!;
+    panel.style.paddingTop = "20px";
+    Object.defineProperty(panel, "scrollTop", {
+      configurable: true,
+      value: scrollTop,
+    });
+    panel.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    row.getBoundingClientRect = () => ({ top: rowTop }) as DOMRect;
+    panel.dispatchEvent(new Event("scroll"));
+    return row;
+  }
+
+  it("marks Undo/Redo pinned once the panel scrolls it to the content edge", () => {
+    new Ui(document);
+    const row = scrollPanel(20, 400);
+    expect(row.classList.contains("pinned")).toBe(true);
+  });
+
+  it("leaves Undo/Redo unpinned while it still scrolls with the content", () => {
+    new Ui(document);
+    const row = scrollPanel(60, 77);
+    expect(row.classList.contains("pinned")).toBe(false);
+  });
+
+  it("unpins Undo/Redo when the panel scrolls back to the top", () => {
+    new Ui(document);
+    scrollPanel(20, 400);
+    const row = scrollPanel(137, 0);
+    expect(row.classList.contains("pinned")).toBe(false);
+  });
 });
 
 describe("Ui.setPointCount", () => {
