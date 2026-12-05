@@ -1805,21 +1805,26 @@ fn applyVariation(
       return vec3f(atan2(a, sb) / (PI * 0.5), select(-l, l, p.y > 0.0), p.z);
     }
     case 83u: { // foci — flam3 var64; poles (0, 2kπ) are planar zero.
-      // e^-x is spelled exp(-x)/2 rather than flam3's 0.25/e^x (equal; no
-      // 1/0 when f32 e^x underflows). Past |x| = 40 the CPU's double
-      // value is (sign x, 0) to far below f32's precision, written so
-      // directly rather than through f32's exp overflow at |x| ≈ 88.
+      // flam3's denominator e^x/2 + e^-x/2 - cos y IS cosh x - cos y,
+      // computed here as 2·sinh²(x/2) + 2·sin²(y/2): the same value with
+      // no cancellation. Spelled flam3's way, near the pole it subtracts
+      // two numbers within f32 rounding of 1, and SwiftShader's cos
+      // (absolute error up to 2^-11, as Vulkan allows) moved bench density
+      // TV from 0.007 to 0.029 by itself. The numerators flam3's way,
+      // e^x/2 - e^-x/2 = sinh x. Past |x| = 40 the CPU's double value is
+      // (sign x, 0) to far below f32's precision, written so directly
+      // rather than through f32's sinh overflow near 89.
       if (abs(p.x) > 40.0) {
         return vec3f(sign(p.x), 0.0, p.z);
       }
-      let expx = exp(p.x) * 0.5;
-      let expnx = exp(-p.x) * 0.5;
-      let d = expx + expnx - cos(p.y);
+      let sh = sinh(0.5 * p.x);
+      let sn = sin(0.5 * p.y);
+      let d = 2.0 * (sh * sh + sn * sn);
       if (d == 0.0) {
         return vec3f(0.0, 0.0, p.z);
       }
       let t = 1.0 / d;
-      return vec3f(t * (expx - expnx), t * sin(p.y), p.z);
+      return vec3f(t * sinh(p.x), t * sin(p.y), p.z);
     }
     case 84u: { // loonie — flam3 var66; the lane weight sets the circle,
       // and the contribution comes back over it.

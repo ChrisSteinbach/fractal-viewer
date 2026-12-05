@@ -213,10 +213,17 @@ they say more.
   scry read `laneWeight` (scry's lane returns its value over it, as
   radial_blur's does). Every exact-zero divisor and log(0) is guarded to
   planar zero; edisc/elliptic clamp their radicands and `acos` argument
-  (undefined, not merely NaN, outside the domain in WGSL). foci spells
-  e^-x as `exp(-x)/2` (no 1/0 when f32 e^x underflows) and returns
-  `(sign x, 0)` past |x| = 40, where the CPU's f64 value is that to far
-  below f32 precision and f32's `exp` would overflow near 88. Bench rows
+  (undefined, not merely NaN, outside the domain in WGSL). foci computes
+  flam3's denominator `eˣ/2 + e⁻ˣ/2 − cos y` (= `cosh x − cos y`) as
+  `2·sinh²(x/2) + 2·sin²(y/2)`, the same value without cancellation, and
+  its numerators as `sinh x`, `sin y`. MEASURED: spelled flam3's way the
+  pole's neighbourhood subtracts two numbers within f32 rounding of 1, and
+  SwiftShader's `cos` (absolute error up to 2⁻¹¹, as Vulkan allows) took
+  the row to density TV 0.029 on CI against 0.0079 on the RX 7900 XTX; a
+  bisect dropping one warp at a time isolated foci (0.0071 without it) and
+  the stable form measures 0.0083/0.0049 on SwiftShader. Past |x| = 40 it
+  returns `(sign x, 0)`, the CPU's f64 value to far below f32 precision,
+  rather than overflowing f32's `sinh`. Bench rows
   `flam3-batch-8`/`-4d` (RX 7900 XTX, `--display=:0`, quiet-certified,
   2026-12-05): density TV 0.0079/0.0048 against 0.02; batch-7 and
   variation-pool (-4d) rows unchanged and passing (0.0018/0.0021,
