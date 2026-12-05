@@ -45,7 +45,7 @@ import {
   sanitizeThumbnailDataUrl,
 } from "./collection";
 import type { ImportableScene, SavedScene, SavedSceneMode } from "./collection";
-import { TIMELINE_CAP } from "./timeline";
+import { sanitizeMotionSpeed, TIMELINE_CAP } from "./timeline";
 import type { ImportableTimelineStep, TimelineStep } from "./timeline";
 import { sanitizeSampledSolidStatus } from "./solid-render-status";
 import {
@@ -234,6 +234,7 @@ export function encodeTimelineFile(
         thumbnail: s.thumbnail,
         morphMs: s.morphMs,
         holdMs: s.holdMs,
+        motionSpeed: s.motionSpeed,
       })),
       assets,
     },
@@ -305,7 +306,15 @@ function sanitizeImportedScene(v: unknown): ImportableScene | null {
 function sanitizeImportedStep(v: unknown): ImportableTimelineStep | null {
   if (typeof v !== "object" || v === null) return null;
   const o = v as Record<string, unknown>;
-  const { encoded, morphMs, holdMs, mode, solidStatus, thumbnail } = o;
+  const {
+    encoded,
+    morphMs,
+    holdMs,
+    mode,
+    solidStatus,
+    thumbnail,
+    motionSpeed,
+  } = o;
 
   if (typeof encoded !== "string" || decodeScene(encoded) === null) {
     return null;
@@ -317,12 +326,14 @@ function sanitizeImportedStep(v: unknown): ImportableTimelineStep | null {
     sanitizedMode === "solid"
       ? sanitizeSampledSolidStatus(solidStatus)
       : undefined;
+  const speed = sanitizeMotionSpeed(sanitizedMode, motionSpeed);
   return {
     encoded,
     morphMs,
     holdMs,
     mode: sanitizedMode,
     ...(sampledStatus ? { solidStatus: sampledStatus } : {}),
+    ...(speed !== undefined ? { motionSpeed: speed } : {}),
     thumbnail: sanitizeThumbnailDataUrl(thumbnail),
   };
 }
@@ -409,7 +420,7 @@ function decodePortableImportFile(
         !hasExactKeys(
           raw as Record<string, unknown>,
           ["encoded", "holdMs", "morphMs", "thumbnail"],
-          ["mode", "solidStatus"],
+          ["mode", "motionSpeed", "solidStatus"],
         )
       ) {
         return null;

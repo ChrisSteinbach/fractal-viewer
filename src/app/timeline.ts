@@ -69,6 +69,13 @@ export interface TimelineStep {
   /** Sampled-Solid status captured with this keyframe; absent for old steps
    * and every independently routed Surface/Flame/Points step. */
   solidStatus?: SampledSolidStatus;
+  /** Continuous-motion flag + speed: PRESENT marks this Flame keyframe as a
+   * member of a continuous-motion block (see {@link motionLegKind}); the
+   * value is the orbit (3D) / tumble (4D) speed multiplier, in the session
+   * speed sliders' units ({@link MOTION_SPEED_MIN}..{@link MOTION_SPEED_MAX}).
+   * Absent = classic playback, byte for byte. Only ever present on a
+   * `mode: "flame"` step: every write path drops it elsewhere. */
+  motionSpeed?: number;
 }
 
 /**
@@ -98,6 +105,36 @@ export const DEFAULT_STEP_HOLD_MS = 2000;
 /** Per-field ceiling for `morphMs`/`holdMs` — both are clamped to
  * `[0, MAX_STEP_MS]` wherever they're set (load, `setTiming`). */
 export const MAX_STEP_MS = 30_000;
+
+/** Continuous-motion speed bounds and default — the auto-orbit and 4D
+ * tumble speed sliders' own domain (index.html), so a stored speed means
+ * exactly what that slider would. */
+export const MOTION_SPEED_MIN = 0.1;
+export const MOTION_SPEED_MAX = 3;
+export const DEFAULT_MOTION_SPEED = 1;
+
+/**
+ * The stored `motionSpeed` for a step in `mode`, or `undefined` to drop it:
+ * only a Flame step may carry one, and only a finite number survives
+ * (clamped into the slider domain). The one sanitizer the storage load, the
+ * whole-timeline replace and the file import share.
+ */
+export function sanitizeMotionSpeed(
+  mode: SavedSceneMode | undefined,
+  value: unknown,
+): number | undefined {
+  if (mode !== "flame") return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.min(Math.max(value, MOTION_SPEED_MIN), MOTION_SPEED_MAX);
+}
+
+function motionSpeedFields(
+  mode: SavedSceneMode | undefined,
+  value: unknown,
+): { motionSpeed?: number } {
+  const speed = sanitizeMotionSpeed(mode, value);
+  return speed === undefined ? {} : { motionSpeed: speed };
+}
 
 /** Injectable dependencies; all default to browser/runtime globals. */
 export interface TimelineDeps {
@@ -214,6 +251,10 @@ function loadTimeline(
             ...sanitizedSolidStatusFields(
               sanitizedMode(s.mode),
               (s as TimelineStep & { solidStatus?: unknown }).solidStatus,
+            ),
+            ...motionSpeedFields(
+              sanitizedMode(s.mode),
+              (s as TimelineStep & { motionSpeed?: unknown }).motionSpeed,
             ),
           }))
       : [];
@@ -367,6 +408,28 @@ export class TimelineStore {
   }
 
   /**
+   * Flag (a finite `speed`) or unflag (`undefined`) one step as a
+   * continuous-motion block member. Refuses — returns `false` without
+   * persisting — on an unknown id, a non-Flame step, or a non-finite speed
+   * (a momentarily-cleared number input). A finite speed is clamped into
+   * the slider domain. Unflagging deletes the field, so the step returns to
+   * classic byte for byte. Persists on success.
+   */
+  setMotion(id: string, speed: number | undefined): boolean {
+    const step = this.steps.find((s) => s.id === id);
+    if (!step) return false;
+    if (speed === undefined) {
+      delete step.motionSpeed;
+    } else {
+      const clamped = sanitizeMotionSpeed(step.mode, speed);
+      if (clamped === undefined) return false;
+      step.motionSpeed = clamped;
+    }
+    this.persist();
+    return true;
+  }
+
+  /**
    * Replace one step's thumbnail, leaving everything else — `id`, `encoded`,
    * `mode`, both timings, and its place in the sequence — exactly as it was.
    * `SceneCollection.setThumbnail`'s twin, for the same reason: a
@@ -422,6 +485,7 @@ export class TimelineStore {
         : {}),
       morphMs: clampMs(s.morphMs),
       holdMs: clampMs(s.holdMs),
+      ...motionSpeedFields(s.mode, s.motionSpeed),
     }));
     this.seedValue = isFiniteNumber(seed) ? seed : this.rollSeed();
     this.persist();
@@ -488,6 +552,50 @@ export function timelineDurationMs(
   steps: readonly Pick<TimelineStep, "morphMs" | "holdMs">[],
 ): number {
   return steps.reduce((total, step) => total + step.morphMs + step.holdMs, 0);
+}
+
+/**
+ * What leg `index` (the morph INTO step `index`, from step `index - 1` or,
+ * for the first step, from the live scene) does under continuous motion:
+ *
+ * - `"classic"` — neither end is flagged: today's leg exactly.
+ * - `"enter"` — only the arrival is flagged: the block's FIRST step. The
+ *   leg itself is classic (Points morph, glide to the saved pose, Flame on
+ *   arrival); the automatic motion starts from that pose once it lands.
+ * - `"inside"` — both ends flagged: the morph renders in Flame while the
+ *   motion runs on, and the arrival's saved pose is ignored.
+ * - `"leave"` — only the departure is flagged: the motion stops and the
+ *   leg glides from wherever it ended to the arrival's saved pose.
+ *
+ * The hold AFTER leg `index` runs the motion exactly when step `index` is
+ * flagged — i.e. after an `"enter"` or `"inside"` leg.
+ */
+export type MotionLegKind = "classic" | "enter" | "inside" | "leave";
+
+export function motionLegKind(
+  steps: readonly Pick<TimelineStep, "motionSpeed">[],
+  index: number,
+): MotionLegKind {
+  const arrives = steps[index]?.motionSpeed !== undefined;
+  const departs = index > 0 && steps[index - 1]?.motionSpeed !== undefined;
+  if (arrives) return departs ? "inside" : "enter";
+  return departs ? "leave" : "classic";
+}
+
+/**
+ * The speed a newly flagged step `index` starts with: the nearest flagged
+ * step BEFORE it, so a block authored left to right keeps one speed unless
+ * the author changes it; {@link DEFAULT_MOTION_SPEED} when none precedes.
+ */
+export function inheritedMotionSpeed(
+  steps: readonly Pick<TimelineStep, "motionSpeed">[],
+  index: number,
+): number {
+  for (let i = Math.min(index, steps.length) - 1; i >= 0; i--) {
+    const speed = steps[i].motionSpeed;
+    if (speed !== undefined) return speed;
+  }
+  return DEFAULT_MOTION_SPEED;
 }
 
 /** localStorage access throws in some private-browsing / sandboxed contexts,
