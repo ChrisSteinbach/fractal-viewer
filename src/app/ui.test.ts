@@ -145,6 +145,7 @@ function noopHandlers(): UiHandlers {
     onTimelinePlayToggle: vi.fn(),
     onTimelineExport: vi.fn(),
     onExportCancel: vi.fn(),
+    onClipExportStop: vi.fn(),
     onExportDeliverEarly: vi.fn(),
     onExportTimeline: vi.fn(),
     onTimelineRemoveStep: vi.fn(),
@@ -15869,6 +15870,84 @@ describe("Ui modal focus trap", () => {
     expect(document.activeElement).toBe(cardButtons()[0]);
 
     ui.closeGallery();
+  });
+});
+
+describe("Ui clip-export status card", () => {
+  const card = (): HTMLElement =>
+    document.getElementById("clipExportStatus") as HTMLElement;
+  const text = (): string =>
+    document.getElementById("clipExportText")?.textContent ?? "";
+  const stopBtn = (): HTMLButtonElement =>
+    document.getElementById("clipExportStopBtn") as HTMLButtonElement;
+  const dismissBtn = (): HTMLButtonElement =>
+    document.getElementById("clipExportDismissBtn") as HTMLButtonElement;
+
+  it("starts hidden", () => {
+    new Ui(document);
+    expect(card().classList.contains("hidden")).toBe(true);
+  });
+
+  it("shows a running export's frame count, percentage and bar", () => {
+    const ui = new Ui(document);
+    ui.setClipExportStatus({ phase: "running", done: 30, total: 120 });
+    expect(card().classList.contains("hidden")).toBe(false);
+    expect(text()).toBe("Exporting clip — frame 30 of 120 (25%)");
+    expect(
+      document
+        .getElementById("clipExportBar")
+        ?.style.getPropertyValue("--progress"),
+    ).toBe("25%");
+  });
+
+  it("offers Stop while running and Dismiss only once finished", () => {
+    const ui = new Ui(document);
+    ui.setClipExportStatus({ phase: "running", done: 1, total: 10 });
+    expect([stopBtn().hidden, dismissBtn().hidden]).toEqual([false, true]);
+    ui.setClipExportStatus({
+      phase: "saved",
+      partial: false,
+      frames: 10,
+      fileName: "fractal-1.mp4",
+    });
+    expect([stopBtn().hidden, dismissBtn().hidden]).toEqual([true, false]);
+  });
+
+  it("stays up after the run, naming the saved file", () => {
+    const ui = new Ui(document);
+    ui.setClipExportStatus({
+      phase: "saved",
+      partial: true,
+      frames: 42,
+      fileName: "fractal-1.mp4",
+    });
+    expect(card().classList.contains("hidden")).toBe(false);
+    expect(text()).toBe("Partial clip saved — 42 frames · fractal-1.mp4");
+  });
+
+  it("says why when the export failed", () => {
+    const ui = new Ui(document);
+    ui.setClipExportStatus({ phase: "failed", message: "encoder closed" });
+    expect(text()).toBe("Export failed — encoder closed");
+  });
+
+  it("Stop routes to onClipExportStop", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.setClipExportStatus({ phase: "running", done: 1, total: 10 });
+    stopBtn().click();
+    expect(handlers.onClipExportStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("Dismiss hides the finished card without calling the app", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.setClipExportStatus({ phase: "failed", message: "x" });
+    dismissBtn().click();
+    expect(card().classList.contains("hidden")).toBe(true);
+    expect(handlers.onClipExportStop).not.toHaveBeenCalled();
   });
 });
 

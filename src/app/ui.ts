@@ -413,6 +413,12 @@ type FinalGeometry = Omit<
 /** The current edit target: a transform index, the final transform, or none. */
 type EditTarget = number | "final" | null;
 
+/** What the clip-export status card shows ({@link Ui.setClipExportStatus}). */
+export type ClipExportStatus =
+  | { phase: "running"; done: number; total: number; detail?: string }
+  | { phase: "saved"; partial: boolean; frames: number; fileName: string }
+  | { phase: "failed"; message: string };
+
 export interface UiHandlers {
   onAdd: () => void;
   /** Add and select a new transform carrying the chosen built-in shape. */
@@ -626,6 +632,9 @@ export interface UiHandlers {
    * the modal has no ✕ or backdrop close, since an accidental dismissal must
    * not silently abandon a multi-minute export. */
   onExportCancel: () => void;
+  /** The clip-export status card's "Stop and save" was clicked: end the
+   * running frame-exact video export; the partial clip still saves. */
+  onClipExportStop: () => void;
   /** The export progress modal's second action was clicked: stop waiting for
    * the render to finish and save the picture as it stands. Shown only for a
    * run that offered it — see {@link Ui.showExportProgress}'s `deliverEarly`
@@ -3608,6 +3617,14 @@ export class Ui {
   // (open button, backdrop, close button). aboutWatchBtn and watchBuildBtn
   // are the two "▶ Watch it build" entry points — the About dialog and the
   // Cloud section — both firing the same onWatchBuild handler;
+  // The clip-export status card (index.html's comment), driven by
+  // setClipExportStatus for both frame-exact video exports.
+  private readonly clipExportStatus: HTMLElement;
+  private readonly clipExportText: HTMLElement;
+  private readonly clipExportBar: HTMLElement;
+  private readonly clipExportStopBtn: HTMLButtonElement;
+  private readonly clipExportDismissBtn: HTMLButtonElement;
+
   // replayCaption is the narration pill main.ts drives during the replay
   // via setReplayCaption.
   private readonly aboutBtn: HTMLButtonElement;
@@ -4556,6 +4573,13 @@ export class Ui {
     this.aboutWatchBtn = this.byId("aboutWatchBtn");
     this.watchBuildBtn = this.byId("watchBuildBtn");
     this.replayCaption = this.byId("replayCaption");
+    this.clipExportStatus = this.byId("clipExportStatus");
+    this.clipExportText = this.byId("clipExportText");
+    this.clipExportBar = this.byId("clipExportBar");
+    this.clipExportStopBtn = this.byId<HTMLButtonElement>("clipExportStopBtn");
+    this.clipExportDismissBtn = this.byId<HTMLButtonElement>(
+      "clipExportDismissBtn",
+    );
     this.exportModal = this.byId("exportModal");
     this.exportTitle = this.byId("exportTitle");
     this.exportDetail = this.byId("exportDetail");
@@ -5655,6 +5679,14 @@ export class Ui {
     // hideExportProgress() call.
     this.exportCancelBtn.addEventListener("click", () =>
       handlers.onExportCancel(),
+    );
+    // The clip card's Stop ends real work, so it routes through the app;
+    // Dismiss only hides a finished card — a pure view concern.
+    this.clipExportStopBtn.addEventListener("click", () =>
+      handlers.onClipExportStop(),
+    );
+    this.clipExportDismissBtn.addEventListener("click", () =>
+      this.setClipExportStatus(null),
     );
     // Same reasoning for the second action: it ends a real wait and commits
     // to a file, so it routes through the app rather than the view.
@@ -8834,6 +8866,41 @@ export class Ui {
       );
     }
     return canvas;
+  }
+
+  /**
+   * Drive the clip-export status card: a running export's frame count and
+   * bar (with Stop), a finished one's outcome (with Dismiss), or null to
+   * hide it. `detail` rides after the count (a solid keyframe's sampling).
+   */
+  setClipExportStatus(status: ClipExportStatus | null): void {
+    if (status === null) {
+      this.clipExportStatus.classList.add("hidden");
+      return;
+    }
+    const running = status.phase === "running";
+    let fraction = 1;
+    if (status.phase === "running") {
+      fraction = status.total > 0 ? Math.min(1, status.done / status.total) : 0;
+      this.clipExportText.textContent = `Exporting clip — frame ${String(
+        Math.min(status.done, status.total),
+      )} of ${String(status.total)} (${String(Math.round(fraction * 100))}%)${
+        status.detail === undefined ? "" : ` · ${status.detail}`
+      }`;
+    } else if (status.phase === "saved") {
+      this.clipExportText.textContent = `${
+        status.partial ? "Partial clip saved" : "Clip saved"
+      } — ${String(status.frames)} frames · ${status.fileName}`;
+    } else {
+      this.clipExportText.textContent = `Export failed — ${status.message}`;
+    }
+    this.clipExportBar.style.setProperty(
+      "--progress",
+      `${String(fraction * 100)}%`,
+    );
+    this.clipExportStopBtn.hidden = !running;
+    this.clipExportDismissBtn.hidden = running;
+    this.clipExportStatus.classList.remove("hidden");
   }
 
   /** Show the "Watch it build" narration pill, or hide it with null. */

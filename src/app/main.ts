@@ -2299,9 +2299,29 @@ async function main(): Promise<void> {
    * encoder died — the session-error report keeps its own inline wording on
    * purpose, carrying the session's message. */
   function exportFailedToast(err: unknown): void {
-    ui.flashToast(
-      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    const message = err instanceof Error ? err.message : String(err);
+    ui.flashToast(`Export failed: ${message}`);
+    ui.setClipExportStatus({ phase: "failed", message });
+  }
+
+  /** Download a finished frame-exact clip and leave the status card saying
+   * so — the bookend that outlasts the toast (index.html's comment). */
+  function saveExportedClip(
+    clip: Blob,
+    frames: number,
+    partial: boolean,
+  ): void {
+    const fileName = recordingFileName("video/mp4", Date.now());
+    triggerDownload(clip, fileName);
+    ui.setClipExportStatus({ phase: "saved", partial, frames, fileName });
+  }
+
+  /** The status card's "no clip" outcome: the encoder's reason, or none. */
+  function noClipStatus(error: string | null): void {
+    ui.setClipExportStatus({
+      phase: "failed",
+      message: error ?? "the export produced no data",
+    });
   }
 
   async function startOfflineExport(signature: string): Promise<void> {
@@ -2404,6 +2424,7 @@ async function main(): Promise<void> {
     scene.setRightInset(sceneRightInset);
     offlineExport = { completed: false };
     ui.setTimelineExportProgress("0%");
+    ui.setClipExportStatus({ phase: "running", done: 0, total: totalFrames });
     // The panel just closed over the progress readout, so say the run is
     // rolling — the finish/stop toast is the other bookend.
     ui.flashToast("Exporting frame-exact clip…");
@@ -2487,6 +2508,14 @@ async function main(): Promise<void> {
           ui.setTimelineExportProgress(
             `${String(Math.min(100, Math.round((done / total) * 100)))}%${state.renderMode === "solid" ? ` · ${sampledSolidStatusText(sampledSolidStatus)}` : ""}`,
           );
+          ui.setClipExportStatus({
+            phase: "running",
+            done,
+            total,
+            ...(state.renderMode === "solid"
+              ? { detail: sampledSolidStatusText(sampledSolidStatus) }
+              : {}),
+          });
         },
         yieldToUi: () =>
           new Promise((resolve) => {
@@ -2502,13 +2531,14 @@ async function main(): Promise<void> {
       const completed = offlineExport.completed;
       const clip = await session.finish();
       if (clip !== null) {
-        triggerDownload(clip, recordingFileName("video/mp4", Date.now()));
+        saveExportedClip(clip, run.frames, !completed);
         ui.flashToast(
           completed
             ? "Timeline finished — clip saved"
             : "Export stopped — partial clip saved",
         );
       } else {
+        noClipStatus(session.error);
         ui.flashToast(
           session.error !== null
             ? `Export failed: ${session.error}`
@@ -2747,6 +2777,7 @@ async function main(): Promise<void> {
     const onResize = (): void => stopRun();
     window.addEventListener("resize", onResize);
     ui.setRecordMotionState("0%");
+    ui.setClipExportStatus({ phase: "running", done: 0, total: totalFrames });
     const yieldChannel = new MessageChannel();
     try {
       const run = await runOfflineExport({
@@ -2898,6 +2929,7 @@ async function main(): Promise<void> {
           ui.setRecordMotionState(
             `${String(Math.min(100, Math.round((done / total) * 100)))}%`,
           );
+          ui.setClipExportStatus({ phase: "running", done, total });
         },
         yieldToUi: () =>
           new Promise((resolve) => {
@@ -2910,13 +2942,14 @@ async function main(): Promise<void> {
       const completed = running && run.frames >= totalFrames;
       const clip = await session.finish();
       if (clip !== null) {
-        triggerDownload(clip, recordingFileName("video/mp4", Date.now()));
+        saveExportedClip(clip, run.frames, !completed);
         ui.flashToast(
           completed
             ? "Motion clip saved"
             : "Recording stopped — partial clip saved",
         );
       } else {
+        noClipStatus(session.error);
         ui.flashToast(
           session.error !== null
             ? `Export failed: ${session.error}`
@@ -2933,9 +2966,10 @@ async function main(): Promise<void> {
         try {
           const clip = await session.finish();
           if (clip !== null) {
-            triggerDownload(clip, recordingFileName("video/mp4", Date.now()));
+            saveExportedClip(clip, session.frames, true);
             ui.flashToast(`Recording stopped — ${err.message}`);
           } else {
+            noClipStatus(err.message);
             ui.flashToast(err.message);
           }
         } catch {
@@ -13716,6 +13750,11 @@ async function main(): Promise<void> {
     },
     onExportCancel: () => {
       exportProgress.requestCancel();
+    },
+    onClipExportStop: () => {
+      // Whichever frame-exact export is running ends; its partial clip saves.
+      if (offlineExport !== null) timelinePolicy.stop();
+      else stopMotionExportIfRunning();
     },
     onExportDeliverEarly: () => {
       exportProgress.requestDeliverEarly();
