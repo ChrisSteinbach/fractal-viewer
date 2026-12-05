@@ -147,6 +147,12 @@ export const GATES = {
     pinnedMode: "sw",
     urlFlag: "positional",
   },
+  "timeline-motion-block": {
+    script: "timeline-motion-block.verify.mjs",
+    modeFlag: null,
+    pinnedMode: "sw",
+    urlFlag: "positional",
+  },
   "swirl-glsl": {
     script: "swirl-glsl.verify.mjs",
     modeFlag: "--display",

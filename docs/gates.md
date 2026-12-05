@@ -124,3 +124,14 @@ downloaded IMAGE contains, which no unit test reaches):
 PNG is asked only which pinned reference it is closer to (the POINTS cloud
 or the converged FLAME; SOLID's phase, the TRACE) and whether it landed only
 once the accumulation FINISHED. Record and figures: `docs/architecture.md`.
+
+The continuous-motion timeline gate (not an npm script — it asserts what the
+frame-exact export hands the worker and the encoder): `npm run build && npm
+run preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
+flagged two-Flame-keyframe block through the panel in 3D (geometry + palette
+leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
+the authored frame count, ONE flame session start, exactly one `setSystem`
+per block frame with one reseed value, a pose that moves every frame, and
+the look/map blend. Its header records the measured run and the
+non-vacuity case. Record: `docs/modules/app-runtime.md` (`offline-export`,
+`block-motion`).
