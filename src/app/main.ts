@@ -551,6 +551,7 @@ import {
 } from "./drift";
 import { DriftPolicy } from "./drift-policy";
 import {
+  inheritedMotionSpeed,
   legSeed,
   motionLegKind,
   TIMELINE_CAP,
@@ -2051,8 +2052,10 @@ async function main(): Promise<void> {
    * leg plays classically and the block restarts its motion from there.
    */
   function canMorphInBlock(next: AppState): boolean {
+    // No first-frame check: every block commit restarts the accumulation
+    // and so clears it; the worker itself ignores setSystem without a
+    // session.
     if (motionBlock === null || state.renderMode !== "flame") return false;
-    if (!flameSession.hasFirstFrame) return false;
     if (systemIsNonFlat(next) !== activeFlameNonFlat) return false;
     if (viewIs4D !== activeFlameNonFlat) return false;
     if (
@@ -13485,6 +13488,17 @@ async function main(): Promise<void> {
     onTimelineStepTiming: (id, timing) => {
       timelinePolicy.stop({ notify: true });
       timeline.setTiming(id, timing);
+      refreshTimelineUi();
+    },
+    onTimelineStepMotion: (id, enabled, speed) => {
+      timelinePolicy.stop({ notify: true });
+      const steps = timeline.all();
+      const index = steps.findIndex((s) => s.id === id);
+      if (index === -1) return;
+      timeline.setMotion(
+        id,
+        enabled ? (speed ?? inheritedMotionSpeed(steps, index)) : undefined,
+      );
       refreshTimelineUi();
     },
     onLoadFromCollection: (id) => {
