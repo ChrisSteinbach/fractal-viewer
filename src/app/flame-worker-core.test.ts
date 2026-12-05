@@ -4746,6 +4746,75 @@ describe("FlameWorkerSession setSystem", () => {
     expect(second.seed).toBe(first.seed);
   });
 
+  it("stages a 3D camera into its one restart like a separate setProjection", () => {
+    // prettier-ignore
+    const moved: Mat4 = [
+      0.8, 0, 0.6, 0,
+      0, 1, 0, 0,
+      -0.6, 0, 0.8, 0,
+      0, 0, 0, 1,
+    ];
+    const system = {
+      type: "setSystem" as const,
+      transforms: shiftedTetrahedron(),
+      finalTransform: null,
+      order: 1,
+      plane: "xz" as const,
+      seed: 9,
+    };
+    const staged = harness();
+    staged.session.handle(startCommand({ iterationsBudget: 300 }));
+    staged.scheduler.drain();
+    const before = restartedEvents(staged.events).length;
+    staged.session.handle({ ...system, projection: moved });
+    staged.scheduler.drain();
+
+    const separate = harness();
+    separate.session.handle(startCommand({ iterationsBudget: 300 }));
+    separate.scheduler.drain();
+    separate.session.handle({ type: "setProjection", projection: moved });
+    separate.session.handle(system);
+    separate.scheduler.drain();
+
+    expect(restartedEvents(staged.events)).toHaveLength(before + 1);
+    expect(Array.from(progressEvents(staged.events).at(-1)!.image)).toEqual(
+      Array.from(progressEvents(separate.events).at(-1)!.image),
+    );
+  });
+
+  it("stages a 4D view into its one restart like a separate setFourDView", () => {
+    const view = fourDWorkerView({ rotor: XW_QUARTER_TURN });
+    const system = {
+      type: "setSystem" as const,
+      transforms: sierpinskiTetrahedron(),
+      finalTransform: null,
+      order: 1,
+      plane: "xz" as const,
+      fourD: { transforms4: makeTransforms4(4), finalTransform4: null },
+      seed: 9,
+    };
+    const staged = harness();
+    staged.session.handle(
+      startCommand({ iterationsBudget: 300, fourD: defaultFourD() }),
+    );
+    staged.scheduler.drain();
+    staged.session.handle({ ...system, fourDView: view });
+    staged.scheduler.drain();
+
+    const separate = harness();
+    separate.session.handle(
+      startCommand({ iterationsBudget: 300, fourD: defaultFourD() }),
+    );
+    separate.scheduler.drain();
+    separate.session.handle({ type: "setFourDView", view });
+    separate.session.handle(system);
+    separate.scheduler.drain();
+
+    expect(Array.from(progressEvents(staged.events).at(-1)!.image)).toEqual(
+      Array.from(progressEvents(separate.events).at(-1)!.image),
+    );
+  });
+
   it("refuses a system whose dimension differs from the session's", () => {
     const logs: string[] = [];
     const { session, events, scheduler } = harness({

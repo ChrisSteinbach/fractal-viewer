@@ -482,6 +482,14 @@ export type FlameWorkerCommand =
       };
       look?: FlameLook;
       seed?: number;
+      /** Optional camera projection (`start`'s meaning), staged into the
+       * SAME restart — a continuous-motion frame moves the view and the
+       * system together, and two separate restarts would let a stale
+       * budget-met chunk between them satisfy a frame waiter. */
+      projection?: Mat4;
+      /** Optional 4D view endpoint (`setFourDView`'s meaning), staged into
+       * the same restart; ignored by a 3D session. */
+      fourDView?: FourDWorkerView;
     };
 
 /** Worker → main thread. */
@@ -2528,6 +2536,13 @@ export class FlameWorkerSession {
           ...this.baseTransforms.map((t) => t.variations),
           this.baseFinalTransform?.variations,
         ]);
+    if (cmd.projection) this.projection = cmd.projection;
+    if (cmd.fourDView && this.is4D) {
+      this.fourDWorkerView = {
+        ...cmd.fourDView,
+        rotor: [...cmd.fourDView.rotor],
+      };
+    }
     if (cmd.look) {
       const look = cmd.look;
       this.colorLUT = buildPaletteLUT(look.palette);
