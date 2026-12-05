@@ -57,10 +57,15 @@
  * THE EFFECTIVE-BACKGROUND RULE. A computed `background-color` is often
  * translucent (`--surface` is `rgb(20 22 33 / 82%)`), so the gate walks
  * from the text element up through its ancestors to `document.documentElement`,
- * compositing child-over-parent in sRGB byte space (the app authors sRGB):
- * per channel `out = bg*a + parent*(1-a)`, with the standard alpha
- * accumulation `aOut = a + parentA*(1-a)`. A fully opaque layer ends the
- * walk. If the root is reached with alpha remaining, the remainder is
+ * compositing child-over-parent in sRGB byte space (the app authors sRGB)
+ * with the straight-alpha "over": `aOut = a + parentA*(1-a)` and, per
+ * channel, `out = (c*a + parent*parentA*(1-a)) / aOut`, so a transparent
+ * wrapper between two layers changes nothing. (The first cut's
+ * `c*a + parent*(1-a)` holds only over an OPAQUE parent: every transparent
+ * wrapper multiplied the color by its alpha again, darkening each
+ * translucent layer under it, so the walk reported the panel's worst text
+ * at 5.36:1 while the disabled Undo, at rest on the default phone viewport,
+ * is 4.63:1.) A fully opaque layer ends the walk. If the root is reached with alpha remaining, the remainder is
  * composited over the page's root background (read from computed style;
  * if THAT is transparent too, `#000` is used and disclosed in the state
  * summary). Never an `elementFromPoint` trick: the ancestor chain is the
@@ -263,14 +268,19 @@ const AUDIT_SOURCE = (stateLabel) => {
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  /* Child-over-parent compositing in sRGB byte space: `out = bg*a +
-   * parent*(1-a)` per channel, `aOut = a + parentA*(1-a)`. */
+  /* Child-over-parent compositing in sRGB byte space, straight (not
+   * premultiplied) alpha: `aOut = a + parentA*(1-a)` and, per channel,
+   * `out = (c*a + parent*parentA*(1-a)) / aOut` (the header's
+   * EFFECTIVE-BACKGROUND RULE). Two transparent layers stay transparent. */
   function composite(child, parent) {
+    const a = child.a + parent.a * (1 - child.a);
+    if (a <= 1e-9) return { r: 0, g: 0, b: 0, a: 0 };
+    const mix = (c, p) => (c * child.a + p * parent.a * (1 - child.a)) / a;
     return {
-      r: child.r * child.a + parent.r * (1 - child.a),
-      g: child.g * child.a + parent.g * (1 - child.a),
-      b: child.b * child.a + parent.b * (1 - child.a),
-      a: child.a + parent.a * (1 - child.a),
+      r: mix(child.r, parent.r),
+      g: mix(child.g, parent.g),
+      b: mix(child.b, parent.b),
+      a,
     };
   }
 
