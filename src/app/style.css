@@ -2319,6 +2319,26 @@ summary.editor-group-title {
   text-align: center;
 }
 
+.timeline-step.in-motion-block {
+  border-left: 3px solid var(--accent);
+}
+
+.timeline-step-motion-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.timeline-step-motion-toggle[aria-pressed="true"] {
+  border-color: var(--accent-strong);
+  background: linear-gradient(
+    180deg,
+    var(--accent-fill),
+    var(--accent-fill-strong)
+  );
+  color: #fff;
+}
+
 .timeline-step-actions {
   display: flex;
   flex: 0 0 auto;

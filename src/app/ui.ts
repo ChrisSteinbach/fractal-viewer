@@ -148,6 +148,7 @@ import {
 import type { MutationDomain } from "../fractal/mutate-system";
 import type { EvolutionComparisonSlot } from "./evolution-comparison";
 import type { SavedScene } from "./collection";
+import { MOTION_SPEED_MAX, MOTION_SPEED_MIN } from "./timeline";
 import type { TimelineStep } from "./timeline";
 import {
   beginSampledSolidStatus,
@@ -646,6 +647,10 @@ export interface UiHandlers {
     id: string,
     timing: { morphMs?: number; holdMs?: number },
   ) => void;
+  /** A Flame timeline row's continuous-motion toggle or speed changed:
+   * `enabled` false unflags the step; true flags it, with `speed` the
+   * row's committed speed or undefined for "inherit" (main.ts resolves). */
+  onTimelineStepMotion: (id: string, enabled: boolean, speed?: number) => void;
   /** "🔗 Copy link" was clicked: copy a shareable URL of the current scene. */
   onCopyLink: () => void;
   /** "✍️ Describe" was clicked: open the scene-description dialog with a
@@ -9062,6 +9067,9 @@ export class Ui {
       ),
     );
 
+    row.appendChild(this.timelineMotionControl(step, n));
+    if (step.motionSpeed !== undefined) row.classList.add("in-motion-block");
+
     const actions = this.doc.createElement("div");
     actions.className = "timeline-step-actions";
 
@@ -9099,6 +9107,63 @@ export class Ui {
 
     row.appendChild(actions);
     return row;
+  }
+
+  /**
+   * A row's continuous-motion control: a toggle that makes this keyframe a
+   * member of a continuous-motion block (contiguous flagged rows play with
+   * the orbit/tumble running and morph in Flame), and — while on — its
+   * speed in the orbit/tumble speed sliders' units. Flame keyframes only:
+   * any other row shows the toggle disabled beside its reason.
+   */
+  private timelineMotionControl(step: TimelineStep, n: number): HTMLElement {
+    const wrapper = this.doc.createElement("div");
+    wrapper.className = "timeline-step-timing timeline-step-motion";
+    wrapper.appendChild(this.doc.createTextNode("motion"));
+
+    const controls = this.doc.createElement("div");
+    controls.className = "timeline-step-motion-controls";
+    const on = step.motionSpeed !== undefined;
+    const toggle = this.doc.createElement("button");
+    toggle.type = "button";
+    toggle.className = "timeline-step-btn timeline-step-motion-toggle";
+    toggle.textContent = "↻";
+    toggle.setAttribute("aria-pressed", String(on));
+    toggle.setAttribute("aria-label", `Continuous motion from keyframe ${n}`);
+    if (step.mode === "flame") {
+      toggle.title = on
+        ? "Continuous motion: orbits while morphing in Flame — click to turn off"
+        : "Keep orbiting through this keyframe, morphing in Flame";
+      toggle.addEventListener("click", () =>
+        this.handlers?.onTimelineStepMotion(step.id, !on),
+      );
+    } else {
+      toggle.disabled = true;
+      toggle.title = "Continuous motion needs a Flame keyframe";
+    }
+    controls.appendChild(toggle);
+
+    if (on) {
+      const speed = this.doc.createElement("input");
+      speed.type = "number";
+      speed.min = String(MOTION_SPEED_MIN);
+      speed.max = String(MOTION_SPEED_MAX);
+      speed.step = "0.1";
+      speed.value = String(step.motionSpeed);
+      speed.title = "Orbit or tumble speed through this keyframe";
+      speed.setAttribute("aria-label", `Motion speed at keyframe ${n}`);
+      speed.addEventListener("change", () => {
+        const value = Number(speed.value);
+        if (speed.value === "" || !Number.isFinite(value)) {
+          speed.value = String(step.motionSpeed);
+          return;
+        }
+        this.handlers?.onTimelineStepMotion(step.id, true, value);
+      });
+      controls.appendChild(speed);
+    }
+    wrapper.appendChild(controls);
+    return wrapper;
   }
 
   /** One morph/hold `<input type="number">`, wrapped in its labeled
