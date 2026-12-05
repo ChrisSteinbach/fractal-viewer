@@ -5,8 +5,10 @@
  * PHONE width.
  *
  * WHAT IT ASSERTS. Every visible text node inside `#panel` (the mode switch,
- * the status notes, every accordion section, and the transform editor's
- * dynamically built rows — Finish/Pattern/Variation/Shape groups) must meet
+ * the status notes, every accordion section, the transform editor's
+ * dynamically built rows — Finish/Pattern/Variation/Shape groups — the
+ * custom palette ramp editor under Flame's and Balloon's Custom rows, its
+ * paste note in both its hint and its warning style) must meet
  * WCAG AA contrast against its EFFECTIVE background: 4.5:1 normally, 3.0:1
  * for large text (fontSize >= 24px, or >= 18.66px at fontWeight >= 700).
  * Every visible `select` — anywhere in the document, so the evolution
@@ -802,7 +804,106 @@ async function walkPage(page, engine, dimension) {
   } else {
     harnessFail(`Transforms section not reachable (${engine}/${dimension})`);
   }
+
+  // The ramp editor exists only under a palette select that reads Custom,
+  // which no section walk above ever selects.
+  audits.push(...(await walkCustomPalettes(page, engine, dimension)));
   return { audits, entered };
+}
+
+/** The Custom palette rows: Flame's (its Tone section, so in Flame) and
+ * Balloon's own instance (in Points, where Balloon is never refused). Each
+ * select is set to Custom, so `ramp-editor.ts` builds its info line, Start
+ * from / Blend selects, Adjust sliders, range inputs, paste box and status
+ * note, and each editor is audited three times over: as opened, after a
+ * paste that loads (the note in its hint style) and after one that is
+ * refused (its warning style). An editor that never shows, or a note that
+ * never takes the style asked of it, is a CHECKING failure: the verdicts
+ * would otherwise claim rows the walk never saw. */
+const CUSTOM_PALETTE_ROWS = [
+  {
+    name: "flame",
+    select: "flamePalette",
+    section: "flameToneSection",
+    mode: ["modeFlameBtn", "flame"],
+  },
+  {
+    name: "balloon",
+    select: "balloonPalette",
+    section: "balloonSection",
+    mode: ["modePointsBtn", "points"],
+  },
+];
+const CUSTOM_PALETTE_PASTES = [
+  // An Apophysis hex block (bare hex, whitespace ignored): four colours.
+  ["paste loaded", "ff0000 00ff00 0000ff ffff00", "flame-hint"],
+  ["paste refused", "not a palette", "flame-note"],
+];
+
+async function walkCustomPalettes(page, engine, dimension) {
+  const audits = [];
+  for (const row of CUSTOM_PALETTE_ROWS) {
+    const where = `${engine}/${dimension}/custom/${row.name}`;
+    const prefix = `${row.name}CustomPalette`;
+    if (!(await enterMode(page, ...row.mode))) {
+      harnessFail(`${where}: the ${row.mode[1]} renderer was not offered`);
+      continue;
+    }
+    if (!(await openSection(page, row.section))) {
+      harnessFail(`${where}: #${row.section} is not shown`);
+      continue;
+    }
+    await page.evaluate((id) => {
+      const select = document.getElementById(id);
+      select.value = "custom";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }, row.select);
+    await sleep(600);
+    const shown = await page.evaluate((p) => {
+      const host = document.getElementById(`${p}Row`);
+      const paste = document.getElementById(`${p}Paste`);
+      return (
+        !!host &&
+        !host.classList.contains("hidden") &&
+        !!paste &&
+        paste.getClientRects().length > 0 &&
+        !paste.disabled
+      );
+    }, prefix);
+    if (!shown) {
+      harnessFail(`${where}: Custom did not show an enabled ramp editor`);
+      continue;
+    }
+    audits.push(await page.evaluate(auditSource(`${where}/opened`)));
+    for (const [label, text, style] of CUSTOM_PALETTE_PASTES) {
+      await page.evaluate(
+        ({ p, value }) => {
+          const paste = document.getElementById(`${p}Paste`);
+          paste.value = value;
+          paste.dispatchEvent(new Event("input", { bubbles: true }));
+          document.getElementById(`${p}Load`).click();
+        },
+        { p: prefix, value: text },
+      );
+      await sleep(400);
+      const note = await page.evaluate((p) => {
+        const el = document.getElementById(`${p}PasteNote`);
+        return {
+          classes: [...el.classList],
+          text: el.textContent,
+          shown: el.getClientRects().length > 0,
+        };
+      }, prefix);
+      if (!note.shown || !note.classes.includes(style)) {
+        harnessFail(
+          `${where}: a ${label} left the status note ${JSON.stringify(note)}, not shown as .${style}`,
+        );
+        continue;
+      }
+      audits.push(await page.evaluate(auditSource(`${where}/${label}`)));
+    }
+  }
+  return audits;
 }
 
 /* ── the run ────────────────────────────────────────────────────────────── */
