@@ -161,6 +161,13 @@ import {
   CLASSIC_CONIC_PARAMS,
   CLASSIC_SPLIT_PARAMS,
   CLASSIC_WEDGE_SPH_PARAMS,
+  CLASSIC_CELL_PARAMS,
+  CLASSIC_ESCHER_PARAMS,
+  CLASSIC_FLUX_PARAMS,
+  CLASSIC_MODULUS_PARAMS,
+  CLASSIC_SPLITS_PARAMS,
+  CLASSIC_STRIPES_PARAMS,
+  CLASSIC_WHORL_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -387,6 +394,17 @@ type VariationInfo = {
   wedgeSphHole?: number;
   wedgeSphCount?: number;
   wedgeSphSwirl?: number;
+  cellSize?: number;
+  escherBeta?: number;
+  modulusX?: number;
+  modulusY?: number;
+  splitsX?: number;
+  splitsY?: number;
+  stripesSpace?: number;
+  stripesWarp?: number;
+  whorlInside?: number;
+  whorlOutside?: number;
+  fluxSpread?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -464,6 +482,17 @@ function variationInfo(
         wedgeSphHole: v.wedgeSphHole,
         wedgeSphCount: v.wedgeSphCount,
         wedgeSphSwirl: v.wedgeSphSwirl,
+        cellSize: v.cellSize,
+        escherBeta: v.escherBeta,
+        modulusX: v.modulusX,
+        modulusY: v.modulusY,
+        splitsX: v.splitsX,
+        splitsY: v.splitsY,
+        stripesSpace: v.stripesSpace,
+        stripesWarp: v.stripesWarp,
+        whorlInside: v.whorlInside,
+        whorlOutside: v.whorlOutside,
+        fluxSpread: v.fluxSpread,
       });
       continue;
     }
@@ -534,6 +563,17 @@ function variationInfo(
     if (v.wedgeSphHole !== undefined) existing.wedgeSphHole = v.wedgeSphHole;
     if (v.wedgeSphCount !== undefined) existing.wedgeSphCount = v.wedgeSphCount;
     if (v.wedgeSphSwirl !== undefined) existing.wedgeSphSwirl = v.wedgeSphSwirl;
+    if (v.cellSize !== undefined) existing.cellSize = v.cellSize;
+    if (v.escherBeta !== undefined) existing.escherBeta = v.escherBeta;
+    if (v.modulusX !== undefined) existing.modulusX = v.modulusX;
+    if (v.modulusY !== undefined) existing.modulusY = v.modulusY;
+    if (v.splitsX !== undefined) existing.splitsX = v.splitsX;
+    if (v.splitsY !== undefined) existing.splitsY = v.splitsY;
+    if (v.stripesSpace !== undefined) existing.stripesSpace = v.stripesSpace;
+    if (v.stripesWarp !== undefined) existing.stripesWarp = v.stripesWarp;
+    if (v.whorlInside !== undefined) existing.whorlInside = v.whorlInside;
+    if (v.whorlOutside !== undefined) existing.whorlOutside = v.whorlOutside;
+    if (v.fluxSpread !== undefined) existing.fluxSpread = v.fluxSpread;
   }
   return info;
 }
@@ -963,6 +1003,83 @@ function lerpVariations(
       t,
     );
     if (wedgeSphSwirl !== undefined) result.wedgeSphSwirl = wedgeSphSwirl;
+    const cellSize = lerpOptional(
+      av?.cellSize,
+      bv?.cellSize,
+      CLASSIC_CELL_PARAMS.size,
+      t,
+    );
+    if (cellSize !== undefined) result.cellSize = cellSize;
+    const escherBeta = lerpOptional(
+      av?.escherBeta,
+      bv?.escherBeta,
+      CLASSIC_ESCHER_PARAMS.beta,
+      t,
+    );
+    if (escherBeta !== undefined) result.escherBeta = escherBeta;
+    const modulusX = lerpOptional(
+      av?.modulusX,
+      bv?.modulusX,
+      CLASSIC_MODULUS_PARAMS.x,
+      t,
+    );
+    if (modulusX !== undefined) result.modulusX = modulusX;
+    const modulusY = lerpOptional(
+      av?.modulusY,
+      bv?.modulusY,
+      CLASSIC_MODULUS_PARAMS.y,
+      t,
+    );
+    if (modulusY !== undefined) result.modulusY = modulusY;
+    const splitsX = lerpOptional(
+      av?.splitsX,
+      bv?.splitsX,
+      CLASSIC_SPLITS_PARAMS.x,
+      t,
+    );
+    if (splitsX !== undefined) result.splitsX = splitsX;
+    const splitsY = lerpOptional(
+      av?.splitsY,
+      bv?.splitsY,
+      CLASSIC_SPLITS_PARAMS.y,
+      t,
+    );
+    if (splitsY !== undefined) result.splitsY = splitsY;
+    const stripesSpace = lerpOptional(
+      av?.stripesSpace,
+      bv?.stripesSpace,
+      CLASSIC_STRIPES_PARAMS.space,
+      t,
+    );
+    if (stripesSpace !== undefined) result.stripesSpace = stripesSpace;
+    const stripesWarp = lerpOptional(
+      av?.stripesWarp,
+      bv?.stripesWarp,
+      CLASSIC_STRIPES_PARAMS.warp,
+      t,
+    );
+    if (stripesWarp !== undefined) result.stripesWarp = stripesWarp;
+    const whorlInside = lerpOptional(
+      av?.whorlInside,
+      bv?.whorlInside,
+      CLASSIC_WHORL_PARAMS.inside,
+      t,
+    );
+    if (whorlInside !== undefined) result.whorlInside = whorlInside;
+    const whorlOutside = lerpOptional(
+      av?.whorlOutside,
+      bv?.whorlOutside,
+      CLASSIC_WHORL_PARAMS.outside,
+      t,
+    );
+    if (whorlOutside !== undefined) result.whorlOutside = whorlOutside;
+    const fluxSpread = lerpOptional(
+      av?.fluxSpread,
+      bv?.fluxSpread,
+      CLASSIC_FLUX_PARAMS.spread,
+      t,
+    );
+    if (fluxSpread !== undefined) result.fluxSpread = fluxSpread;
     return result;
   });
 }

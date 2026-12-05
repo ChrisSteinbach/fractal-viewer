@@ -496,6 +496,13 @@ describe("analyzeSurfaceSystem eligibility", () => {
       "loonie",
       "polar2",
       "scry",
+      "cell",
+      "escher",
+      "modulus",
+      "splits",
+      "stripes",
+      "whorl",
+      "flux",
     ] as const) {
       const analysis = analyzeSurfaceSystem([
         map({ variations: [{ type, weight: 1 }] }),

@@ -27,7 +27,7 @@ Five facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for eighty-two of them.** Eighty-two of
+2. **The variations match by name — for eighty-nine of them.** Eighty-nine of
    our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
    polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
    julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
@@ -40,11 +40,12 @@ Five facts line the two vocabularies up better than they first appear:
    wedge_sph, plus batch 7's complex functions exp, log, sin, cos, tan,
    sec, csc, cot, sinh, cosh, tanh, sech, csch and coth, plus batch 8's
    square, boarders, butterfly, edisc, elliptic, foci, loonie, polar2 and
-   scry — are flam3's
+   scry, plus batch 9's cell, escher, modulus, splits, stripes, whorl and
+   flux — are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
-   ones). Twenty-two parameter-bearing ones carry flam3's own parameters through their own
+   ones). Twenty-nine parameter-bearing ones carry flam3's own parameters through their own
    attribute names (`julian_power`, `julian_dist`, `juliascope_power`,
    `juliascope_dist`, `curl_c1`, `curl_c2`, `bipolar_shift`,
    `pdj_a`/`pdj_b`/`pdj_c`/`pdj_d`, `rectangles_x`/`rectangles_y`,
@@ -213,7 +214,7 @@ Five facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Eighty-two of our eighty-seven `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Eighty-nine of our ninety-four `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -308,7 +309,7 @@ more valuable property to protect.
 | `supersample`/`oversample`, `estimator_*`                   | the matching `FlameParams` fields, clamped                                                                                                |
 | `size`/`center`/`scale`/`zoom`/`rotate`                     | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
-"Known variation attrs" matches any of our eighty-seven `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our ninety-four `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that

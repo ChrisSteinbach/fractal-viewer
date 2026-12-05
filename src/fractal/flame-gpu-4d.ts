@@ -1680,6 +1680,82 @@ fn applyVariation(
       let r = 1.0 / d / laneWeight;
       return vec4f(p.x * r, p.y * r, p.z, p.w);
     }
+    // flam3 batch 9, the light-parameter warps (var58, 63, 68, 75, 76, 80,
+    // 97), each reading its own pool tuple; whorl and flux also read the
+    // lane weight. Every exact-zero divisor and log(0) takes the CPU's
+    // planar zero, and atan2(0, 0) (undefined in WGSL) is C's 0 spelled out.
+    case 87u: { // cell — flam3 var58; pool (size). The cell index stays
+      // f32 (flam3's int cast only differs past 2^31 cells); y negated, as
+      // flam3 writes it.
+      let size = slotParam(slotIdx, po);
+      if (size == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      var c = floor(p.xy / size);
+      let dxy = p.xy - c * size;
+      c = select(-(2.0 * c + 1.0), c * 2.0, c >= vec2f(0.0));
+      return vec4f(dxy.x + c.x * size, -(dxy.y + c.y * size), p.z, p.w);
+    }
+    case 88u: { // escher — flam3 var63; pool (beta). z^(vc + i·vd).
+      let beta = slotParam(slotIdx, po);
+      let vc = 0.5 * (1.0 + cos(beta));
+      let vd = 0.5 * sin(beta);
+      let r2 = dot(p.xy, p.xy);
+      if (r2 == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let a = atan2(p.y, p.x);
+      let lnr = 0.5 * log(r2);
+      let m = exp(vc * lnr - vd * a);
+      let n = vc * a + vd * lnr;
+      return vec4f(m * cos(n), m * sin(n), p.z, p.w);
+    }
+    case 89u: { // modulus — flam3 var68; pool (x, y). WGSL's f32 % is C's
+      // truncated fmod; a zero half-width is the CPU's 0.
+      let m = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      let r = 2.0 * m;
+      let hi = select(-m + (p.xy + m) % r, vec2f(0.0), r == vec2f(0.0));
+      let lo = select(m - (m - p.xy) % r, vec2f(0.0), r == vec2f(0.0));
+      let q = select(select(p.xy, lo, p.xy < -m), hi, p.xy > m);
+      return vec4f(q, p.z, p.w);
+    }
+    case 90u: { // splits — flam3 var75; pool (x, y).
+      let s = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      return vec4f(select(p.xy - s, p.xy + s, p.xy >= vec2f(0.0)), p.z, p.w);
+    }
+    case 91u: { // stripes — flam3 var76; pool (space, warp).
+      let space = slotParam(slotIdx, po);
+      let warp = slotParam(slotIdx, po + 1u);
+      let roundx = floor(p.x + 0.5);
+      let offsetx = p.x - roundx;
+      return vec4f(offsetx * (1.0 - space) + roundx, p.y + offsetx * offsetx * warp, p.z, p.w);
+    }
+    case 92u: { // whorl — flam3 var80; pool (inside, outside); the lane
+      // weight sets the circle and the contribution comes back over it.
+      let inside = slotParam(slotIdx, po);
+      let outside = slotParam(slotIdx, po + 1u);
+      let r = length(p.xy);
+      let d = laneWeight - r;
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let a = select(atan2(p.y, p.x), 0.0, r == 0.0) + select(outside, inside, r < laneWeight) / d;
+      return vec4f(r * cos(a), r * sin(a), p.z, p.w);
+    }
+    case 93u: { // flux — flam3 var97; pool (spread); bipolar about
+      // (±laneWeight, 0), the contribution back over the lane weight.
+      let k = 2.0 + slotParam(slotIdx, po);
+      let xpw = p.x + laneWeight;
+      let xmw = p.x - laneWeight;
+      let den = sqrt(p.y * p.y + xmw * xmw);
+      if (den == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let avgr = k * sqrt(sqrt(p.y * p.y + xpw * xpw) / den);
+      let ap = select(atan2(p.y, xpw), 0.0, p.y == 0.0 && xpw == 0.0);
+      let avga = (atan2(p.y, xmw) - ap) * 0.5;
+      return vec4f(avgr * cos(avga), avgr * sin(avga), p.z, p.w);
+    }
     default: {
       return p;
     }

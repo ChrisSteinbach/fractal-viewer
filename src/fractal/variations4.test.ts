@@ -656,7 +656,7 @@ describe("4D flam3 batch 7 parity", () => {
 
 describe("4D flam3 batch 8 parity", () => {
   it("lifts every batch-8 warp exactly through xy with z and w carried, its own weight bound", () => {
-    for (const type of VARIATION_TYPES.slice(78)) {
+    for (const type of VARIATION_TYPES.slice(78, 87)) {
       for (const weight of [0.6, -1.2]) {
         const list: Variation[] = [{ type, weight }];
         const blend3 = composeVariations(list)!;
@@ -674,6 +674,39 @@ describe("4D flam3 batch 8 parity", () => {
           expect(b[2], type).toBe(a[2]);
           expect(b[3], type).toBe(weight * w);
         }
+      }
+    }
+  });
+});
+
+describe("4D flam3 batch 9 parity", () => {
+  it("lifts every batch-9 warp exactly through xy at authored parameters, z and w carried", () => {
+    const cases: Variation[] = [
+      { type: "cell", weight: 0.6, cellSize: 0.7 },
+      { type: "escher", weight: 0.6, escherBeta: 0.9 },
+      { type: "modulus", weight: 0.6, modulusX: 0.6, modulusY: -0.35 },
+      { type: "splits", weight: 0.6, splitsX: 0.4, splitsY: -0.7 },
+      { type: "stripes", weight: 0.6, stripesSpace: 0.3, stripesWarp: 2.5 },
+      { type: "whorl", weight: 0.6, whorlInside: 0.4, whorlOutside: 0.8 },
+      { type: "whorl", weight: -1.2, whorlInside: 0.4, whorlOutside: 0.8 },
+      { type: "flux", weight: 0.6, fluxSpread: 0.6 },
+      { type: "flux", weight: -1.2 },
+    ];
+    for (const v of cases) {
+      const blend3 = composeVariations([v])!;
+      const blend4 = composeVariations4([v])!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0.2, 0.1, 1, 2],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0], v.type).toBe(a[0]);
+        expect(b[1], v.type).toBe(a[1]);
+        expect(b[2], v.type).toBe(a[2]);
+        expect(b[3], v.type).toBe(v.weight * w);
       }
     }
   });

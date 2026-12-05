@@ -491,6 +491,36 @@ describe("lerpSystem fold radii", () => {
     expect("wedgeSphAngle" in wedge).toBe(false);
   });
 
+  it("lerps batch 9's parameters through flam3's initializer defaults", () => {
+    const a = system({
+      transforms: [
+        transform({ variations: [{ type: "cell", weight: 1, cellSize: 2 }] }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [{ type: "cell", weight: 1 }],
+        }),
+      ],
+    });
+    // cell's absent size is flam3's 1, so the midpoint is 1.5, not 1.
+    const [cell] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(cell.cellSize).toBeCloseTo(1.5, 10);
+    const c = system({
+      transforms: [
+        transform({
+          variations: [{ type: "whorl", weight: 1, whorlOutside: 0.8 }],
+        }),
+      ],
+    });
+    const [whorl] = lerpSystem(c, b, 0.5).transforms[0].variations!.filter(
+      (v) => v.type === "whorl",
+    );
+    expect(whorl.whorlOutside).toBeCloseTo(0.4, 10);
+    expect("whorlInside" in whorl).toBe(false);
+  });
+
   it("lerps bent2's factors through flam3's unit default", () => {
     const a = system({
       transforms: [

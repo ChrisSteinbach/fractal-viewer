@@ -170,6 +170,17 @@ const VARIATION_FIELDS = {
   wedgeSphHole: true,
   wedgeSphCount: true,
   wedgeSphSwirl: true,
+  cellSize: true,
+  escherBeta: true,
+  modulusX: true,
+  modulusY: true,
+  splitsX: true,
+  splitsY: true,
+  stripesSpace: true,
+  stripesWarp: true,
+  whorlInside: true,
+  whorlOutside: true,
+  fluxSpread: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -695,6 +706,17 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "wedgeSphHole", path);
   finiteOptional(entry, "wedgeSphCount", path);
   finiteOptional(entry, "wedgeSphSwirl", path);
+  finiteOptional(entry, "cellSize", path);
+  finiteOptional(entry, "escherBeta", path);
+  finiteOptional(entry, "modulusX", path);
+  finiteOptional(entry, "modulusY", path);
+  finiteOptional(entry, "splitsX", path);
+  finiteOptional(entry, "splitsY", path);
+  finiteOptional(entry, "stripesSpace", path);
+  finiteOptional(entry, "stripesWarp", path);
+  finiteOptional(entry, "whorlInside", path);
+  finiteOptional(entry, "whorlOutside", path);
+  finiteOptional(entry, "fluxSpread", path);
   return type;
 }
 

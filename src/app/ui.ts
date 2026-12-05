@@ -76,6 +76,13 @@ import {
   CLASSIC_CONIC_PARAMS,
   CLASSIC_SPLIT_PARAMS,
   CLASSIC_WEDGE_SPH_PARAMS,
+  CLASSIC_CELL_PARAMS,
+  CLASSIC_ESCHER_PARAMS,
+  CLASSIC_MODULUS_PARAMS,
+  CLASSIC_SPLITS_PARAMS,
+  CLASSIC_STRIPES_PARAMS,
+  CLASSIC_WHORL_PARAMS,
+  CLASSIC_FLUX_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1267,7 +1274,18 @@ type VariationParamKey =
   | "wedgeSphAngle"
   | "wedgeSphHole"
   | "wedgeSphCount"
-  | "wedgeSphSwirl";
+  | "wedgeSphSwirl"
+  | "cellSize"
+  | "escherBeta"
+  | "modulusX"
+  | "modulusY"
+  | "splitsX"
+  | "splitsY"
+  | "stripesSpace"
+  | "stripesWarp"
+  | "whorlInside"
+  | "whorlOutside"
+  | "fluxSpread";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1291,7 +1309,14 @@ type EditorParametricVariationType =
   | "conic"
   | "split"
   | "bent2"
-  | "wedge_sph";
+  | "wedge_sph"
+  | "cell"
+  | "escher"
+  | "modulus"
+  | "splits"
+  | "stripes"
+  | "whorl"
+  | "flux";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1390,6 +1415,25 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["wedgeSphCount", "Count"],
     ["wedgeSphSwirl", "Swirl"],
   ],
+  cell: [["cellSize", "Size"]],
+  escher: [["escherBeta", "Beta"]],
+  modulus: [
+    ["modulusX", "X"],
+    ["modulusY", "Y"],
+  ],
+  splits: [
+    ["splitsX", "X"],
+    ["splitsY", "Y"],
+  ],
+  stripes: [
+    ["stripesSpace", "Space"],
+    ["stripesWarp", "Warp"],
+  ],
+  whorl: [
+    ["whorlInside", "Inside"],
+    ["whorlOutside", "Outside"],
+  ],
+  flux: [["fluxSpread", "Spread"]],
 };
 
 function isEditorParametricVariationType(
@@ -1427,7 +1471,13 @@ function isEditorParametricVariationType(
  * conic eccentricity `[0, 2]` (the corpus spans `[0, 1]`; past 1 the pole
  * line opens)/holes `[-1, 4]`, split sizes `[-3, 3]`, bent2 factors
  * `[-2, 2]`, wedge_sph angle `[-4, 4]`/hole `[-1, 1]`/count `[-8, 8]`/swirl
- * `[-2, 2]`. `step` is the Arrow
+ * `[-2, 2]`. Batch 9 follows the Electric Sheep corpus (measured
+ * 2026-12-05, its observed span in brackets): cell size `[0, 3]`
+ * (`[0.53, 2.49]`; 0 is the planar-zero edge), escher beta `[-3.2, 3.2]`
+ * (one turn), modulus half-widths `[-1, 1]` (`[-1, 0.99]`), splits offsets
+ * `[-2, 2]` (±1 only), stripes space `[0, 1]` and warp `[-5, 5]` (`[0,
+ * 5]`), whorl twists `[-1, 1]` (`[0, 1]`), flux spread `[0, 1]` (`[0.5,
+ * 1]`). `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1491,6 +1541,17 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   wedgeSphHole: { min: -1, max: 1, step: 0.005 },
   wedgeSphCount: { min: -8, max: 8, step: 0.005 },
   wedgeSphSwirl: { min: -2, max: 2, step: 0.005 },
+  cellSize: { min: 0, max: 3, step: 0.005 },
+  escherBeta: { min: -3.2, max: 3.2, step: 0.005 },
+  modulusX: { min: -1, max: 1, step: 0.005 },
+  modulusY: { min: -1, max: 1, step: 0.005 },
+  splitsX: { min: -2, max: 2, step: 0.005 },
+  splitsY: { min: -2, max: 2, step: 0.005 },
+  stripesSpace: { min: 0, max: 1, step: 0.005 },
+  stripesWarp: { min: -5, max: 5, step: 0.005 },
+  whorlInside: { min: -1, max: 1, step: 0.005 },
+  whorlOutside: { min: -1, max: 1, step: 0.005 },
+  fluxSpread: { min: 0, max: 1, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1549,6 +1610,17 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   wedgeSphHole: CLASSIC_WEDGE_SPH_PARAMS.hole,
   wedgeSphCount: CLASSIC_WEDGE_SPH_PARAMS.count,
   wedgeSphSwirl: CLASSIC_WEDGE_SPH_PARAMS.swirl,
+  cellSize: CLASSIC_CELL_PARAMS.size,
+  escherBeta: CLASSIC_ESCHER_PARAMS.beta,
+  modulusX: CLASSIC_MODULUS_PARAMS.x,
+  modulusY: CLASSIC_MODULUS_PARAMS.y,
+  splitsX: CLASSIC_SPLITS_PARAMS.x,
+  splitsY: CLASSIC_SPLITS_PARAMS.y,
+  stripesSpace: CLASSIC_STRIPES_PARAMS.space,
+  stripesWarp: CLASSIC_STRIPES_PARAMS.warp,
+  whorlInside: CLASSIC_WHORL_PARAMS.inside,
+  whorlOutside: CLASSIC_WHORL_PARAMS.outside,
+  fluxSpread: CLASSIC_FLUX_PARAMS.spread,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -2410,7 +2482,18 @@ function variationsEqual(
         v.wedgeSphAngle === b[i].wedgeSphAngle &&
         v.wedgeSphHole === b[i].wedgeSphHole &&
         v.wedgeSphCount === b[i].wedgeSphCount &&
-        v.wedgeSphSwirl === b[i].wedgeSphSwirl,
+        v.wedgeSphSwirl === b[i].wedgeSphSwirl &&
+        v.cellSize === b[i].cellSize &&
+        v.escherBeta === b[i].escherBeta &&
+        v.modulusX === b[i].modulusX &&
+        v.modulusY === b[i].modulusY &&
+        v.splitsX === b[i].splitsX &&
+        v.splitsY === b[i].splitsY &&
+        v.stripesSpace === b[i].stripesSpace &&
+        v.stripesWarp === b[i].stripesWarp &&
+        v.whorlInside === b[i].whorlInside &&
+        v.whorlOutside === b[i].whorlOutside &&
+        v.fluxSpread === b[i].fluxSpread,
     )
   );
 }

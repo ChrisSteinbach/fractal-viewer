@@ -17,11 +17,11 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Eighty-two of our eighty-seven {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Eighty-nine of our ninety-four {@link VARIATION_TYPES} ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Twenty-two parameter-bearing families carry their values through flam3's own
+ *    Twenty-nine parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
  *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`,
@@ -141,6 +141,13 @@ import {
   CLASSIC_CONIC_PARAMS,
   CLASSIC_SPLIT_PARAMS,
   CLASSIC_WEDGE_SPH_PARAMS,
+  CLASSIC_CELL_PARAMS,
+  CLASSIC_ESCHER_PARAMS,
+  CLASSIC_MODULUS_PARAMS,
+  CLASSIC_SPLITS_PARAMS,
+  CLASSIC_STRIPES_PARAMS,
+  CLASSIC_WHORL_PARAMS,
+  CLASSIC_FLUX_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -168,6 +175,13 @@ import {
   resolveConicParams,
   resolveSplitParams,
   resolveWedgeSphParams,
+  resolveCellParams,
+  resolveEscherParams,
+  resolveModulusParams,
+  resolveSplitsParams,
+  resolveStripesParams,
+  resolveWhorlParams,
+  resolveFluxParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -294,7 +308,18 @@ type ParametricParamKey =
   | "wedgeSphAngle"
   | "wedgeSphHole"
   | "wedgeSphCount"
-  | "wedgeSphSwirl";
+  | "wedgeSphSwirl"
+  | "cellSize"
+  | "escherBeta"
+  | "modulusX"
+  | "modulusY"
+  | "splitsX"
+  | "splitsY"
+  | "stripesSpace"
+  | "stripesWarp"
+  | "whorlInside"
+  | "whorlOutside"
+  | "fluxSpread";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -316,7 +341,14 @@ type FlameParametricVariationType =
   | "conic"
   | "split"
   | "bent2"
-  | "wedge_sph";
+  | "wedge_sph"
+  | "cell"
+  | "escher"
+  | "modulus"
+  | "splits"
+  | "stripes"
+  | "whorl"
+  | "flux";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -415,6 +447,25 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["wedge_sph_count", "wedgeSphCount"],
     ["wedge_sph_swirl", "wedgeSphSwirl"],
   ],
+  cell: [["cell_size", "cellSize"]],
+  escher: [["escher_beta", "escherBeta"]],
+  modulus: [
+    ["modulus_x", "modulusX"],
+    ["modulus_y", "modulusY"],
+  ],
+  splits: [
+    ["splits_x", "splitsX"],
+    ["splits_y", "splitsY"],
+  ],
+  stripes: [
+    ["stripes_space", "stripesSpace"],
+    ["stripes_warp", "stripesWarp"],
+  ],
+  whorl: [
+    ["whorl_inside", "whorlInside"],
+    ["whorl_outside", "whorlOutside"],
+  ],
+  flux: [["flux_spread", "fluxSpread"]],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -445,7 +496,9 @@ function attachVariationParams(el: Element, v: Variation): void {
  * `perspective_dist`, the six `super_shape_*`, `parabola_height`/`_width`,
  * the four `waves2_*`, `disc2_rot`/`_twist` and batch 4's `flower_*`,
  * `blob_*`, `ngon_*`, `fan2_*` and `pie_*`, and batch 6's `conic_*`,
- * `split_*`, `bent2_*` and `wedge_sph_*` — which the variation branch reads
+ * `split_*`, `bent2_*` and `wedge_sph_*`, and batch 9's `cell_size`,
+ * `escher_beta`, `modulus_*`, `splits_*`, `stripes_*`, `whorl_*` and
+ * `flux_spread` — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -524,6 +577,17 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "wedge_sph_hole",
   "wedge_sph_count",
   "wedge_sph_swirl",
+  "cell_size",
+  "escher_beta",
+  "modulus_x",
+  "modulus_y",
+  "splits_x",
+  "splits_y",
+  "stripes_space",
+  "stripes_warp",
+  "whorl_inside",
+  "whorl_outside",
+  "flux_spread",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1737,6 +1801,52 @@ function variationAttrs(t: Transform): string {
       if (p.hole !== d.hole) out += ` wedge_sph_hole="${fmt(p.hole)}"`;
       if (p.count !== d.count) out += ` wedge_sph_count="${fmt(p.count)}"`;
       if (p.swirl !== d.swirl) out += ` wedge_sph_swirl="${fmt(p.swirl)}"`;
+      continue;
+    }
+    if (type === "cell") {
+      const p = resolveCellParams(entry);
+      const d = CLASSIC_CELL_PARAMS;
+      if (p.size !== d.size) out += ` cell_size="${fmt(p.size)}"`;
+      continue;
+    }
+    if (type === "escher") {
+      const p = resolveEscherParams(entry);
+      const d = CLASSIC_ESCHER_PARAMS;
+      if (p.beta !== d.beta) out += ` escher_beta="${fmt(p.beta)}"`;
+      continue;
+    }
+    if (type === "modulus") {
+      const p = resolveModulusParams(entry);
+      const d = CLASSIC_MODULUS_PARAMS;
+      if (p.x !== d.x) out += ` modulus_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` modulus_y="${fmt(p.y)}"`;
+      continue;
+    }
+    if (type === "splits") {
+      const p = resolveSplitsParams(entry);
+      const d = CLASSIC_SPLITS_PARAMS;
+      if (p.x !== d.x) out += ` splits_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` splits_y="${fmt(p.y)}"`;
+      continue;
+    }
+    if (type === "stripes") {
+      const p = resolveStripesParams(entry);
+      const d = CLASSIC_STRIPES_PARAMS;
+      if (p.space !== d.space) out += ` stripes_space="${fmt(p.space)}"`;
+      if (p.warp !== d.warp) out += ` stripes_warp="${fmt(p.warp)}"`;
+      continue;
+    }
+    if (type === "whorl") {
+      const p = resolveWhorlParams(entry);
+      const d = CLASSIC_WHORL_PARAMS;
+      if (p.inside !== d.inside) out += ` whorl_inside="${fmt(p.inside)}"`;
+      if (p.outside !== d.outside) out += ` whorl_outside="${fmt(p.outside)}"`;
+      continue;
+    }
+    if (type === "flux") {
+      const p = resolveFluxParams(entry);
+      const d = CLASSIC_FLUX_PARAMS;
+      if (p.spread !== d.spread) out += ` flux_spread="${fmt(p.spread)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;

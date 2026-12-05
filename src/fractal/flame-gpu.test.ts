@@ -885,6 +885,13 @@ describe("variationLaneParams", () => {
       split: 2,
       bent2: 2,
       wedge_sph: 4,
+      cell: 1,
+      escher: 1,
+      modulus: 2,
+      splits: 2,
+      stripes: 2,
+      whorl: 2,
+      flux: 1,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -895,6 +902,22 @@ describe("variationLaneParams", () => {
 });
 
 describe("packGpuSystem fold radii kernel reads", () => {
+  it("packs batch 9's tuples raw, absent ones as flam3's initializer", () => {
+    expect(variationLaneParams({ type: "cell", weight: 1 })).toEqual([1]);
+    expect(variationLaneParams({ type: "modulus", weight: 1 })).toEqual([0, 0]);
+    expect(
+      variationLaneParams({
+        type: "whorl",
+        weight: 1,
+        whorlInside: 0.25,
+        whorlOutside: -0.5,
+      }),
+    ).toEqual([0.25, -0.5]);
+    expect(
+      variationLaneParams({ type: "stripes", weight: 1, stripesWarp: 2 }),
+    ).toEqual([0, 2]);
+  });
+
   it("packs batch 6's absent parameters as flam3's initializer, never zeros", () => {
     expect(variationLaneParams({ type: "bent2", weight: 1 })).toEqual([1, 1]);
     expect(variationLaneParams({ type: "wedge_sph", weight: 1 })).toEqual([
@@ -3079,6 +3102,13 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       loonie: 84,
       polar2: 85,
       scry: 86,
+      cell: 87,
+      escher: 88,
+      modulus: 89,
+      splits: 90,
+      stripes: 91,
+      whorl: 92,
+      flux: 93,
     });
   });
 

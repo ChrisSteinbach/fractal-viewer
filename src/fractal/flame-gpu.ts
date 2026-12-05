@@ -147,6 +147,13 @@ import {
   resolveConicParams,
   resolveSplitParams,
   resolveWedgeSphParams,
+  resolveCellParams,
+  resolveEscherParams,
+  resolveModulusParams,
+  resolveSplitsParams,
+  resolveStripesParams,
+  resolveWhorlParams,
+  resolveFluxParams,
   fan2Dx,
   preBlurWeight,
   rings2Dx,
@@ -326,6 +333,16 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   loonie: 84,
   polar2: 85,
   scry: 86,
+  // flam3 batch 9, each with its pool tuple (cell (size), escher (beta),
+  // modulus/splits (x, y), stripes (space, warp), whorl (inside, outside),
+  // flux (spread)); whorl and flux read the lane weight.
+  cell: 87,
+  escher: 88,
+  modulus: 89,
+  splits: 90,
+  stripes: 91,
+  whorl: 92,
+  flux: 93,
 };
 
 /**
@@ -1856,6 +1873,82 @@ fn applyVariation(
       let r = 1.0 / d / laneWeight;
       return vec3f(p.x * r, p.y * r, p.z);
     }
+    // flam3 batch 9, the light-parameter warps (var58, 63, 68, 75, 76, 80,
+    // 97), each reading its own pool tuple; whorl and flux also read the
+    // lane weight. Every exact-zero divisor and log(0) takes the CPU's
+    // planar zero, and atan2(0, 0) (undefined in WGSL) is C's 0 spelled out.
+    case 87u: { // cell — flam3 var58; pool (size). The cell index stays
+      // f32 (flam3's int cast only differs past 2^31 cells); y negated, as
+      // flam3 writes it.
+      let size = slotParam(slotIdx, po);
+      if (size == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      var c = floor(p.xy / size);
+      let dxy = p.xy - c * size;
+      c = select(-(2.0 * c + 1.0), c * 2.0, c >= vec2f(0.0));
+      return vec3f(dxy.x + c.x * size, -(dxy.y + c.y * size), p.z);
+    }
+    case 88u: { // escher — flam3 var63; pool (beta). z^(vc + i·vd).
+      let beta = slotParam(slotIdx, po);
+      let vc = 0.5 * (1.0 + cos(beta));
+      let vd = 0.5 * sin(beta);
+      let r2 = dot(p.xy, p.xy);
+      if (r2 == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let a = atan2(p.y, p.x);
+      let lnr = 0.5 * log(r2);
+      let m = exp(vc * lnr - vd * a);
+      let n = vc * a + vd * lnr;
+      return vec3f(m * cos(n), m * sin(n), p.z);
+    }
+    case 89u: { // modulus — flam3 var68; pool (x, y). WGSL's f32 % is C's
+      // truncated fmod; a zero half-width is the CPU's 0.
+      let m = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      let r = 2.0 * m;
+      let hi = select(-m + (p.xy + m) % r, vec2f(0.0), r == vec2f(0.0));
+      let lo = select(m - (m - p.xy) % r, vec2f(0.0), r == vec2f(0.0));
+      let q = select(select(p.xy, lo, p.xy < -m), hi, p.xy > m);
+      return vec3f(q, p.z);
+    }
+    case 90u: { // splits — flam3 var75; pool (x, y).
+      let s = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      return vec3f(select(p.xy - s, p.xy + s, p.xy >= vec2f(0.0)), p.z);
+    }
+    case 91u: { // stripes — flam3 var76; pool (space, warp).
+      let space = slotParam(slotIdx, po);
+      let warp = slotParam(slotIdx, po + 1u);
+      let roundx = floor(p.x + 0.5);
+      let offsetx = p.x - roundx;
+      return vec3f(offsetx * (1.0 - space) + roundx, p.y + offsetx * offsetx * warp, p.z);
+    }
+    case 92u: { // whorl — flam3 var80; pool (inside, outside); the lane
+      // weight sets the circle and the contribution comes back over it.
+      let inside = slotParam(slotIdx, po);
+      let outside = slotParam(slotIdx, po + 1u);
+      let r = length(p.xy);
+      let d = laneWeight - r;
+      if (d == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let a = select(atan2(p.y, p.x), 0.0, r == 0.0) + select(outside, inside, r < laneWeight) / d;
+      return vec3f(r * cos(a), r * sin(a), p.z);
+    }
+    case 93u: { // flux — flam3 var97; pool (spread); bipolar about
+      // (±laneWeight, 0), the contribution back over the lane weight.
+      let k = 2.0 + slotParam(slotIdx, po);
+      let xpw = p.x + laneWeight;
+      let xmw = p.x - laneWeight;
+      let den = sqrt(p.y * p.y + xmw * xmw);
+      if (den == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let avgr = k * sqrt(sqrt(p.y * p.y + xpw * xpw) / den);
+      let ap = select(atan2(p.y, xpw), 0.0, p.y == 0.0 && xpw == 0.0);
+      let avga = (atan2(p.y, xmw) - ap) * 0.5;
+      return vec3f(avgr * cos(avga), avgr * sin(avga), p.z);
+    }
     default: {
       return p;
     }
@@ -2528,6 +2621,8 @@ function writeSlotPost(
  * - conic: (eccentricity, holes); split: (xsize, ysize); bent2: (x, y);
  *   wedge_sph: (angle, hole, count, swirl) — raw, the kernel derives
  *   comp_fac;
+ * - cell: (size); escher: (beta); modulus: (x, y); splits: (x, y);
+ *   stripes: (space, warp); whorl: (inside, outside); flux: (spread) — raw;
  * - every other type: none (rings', waves', fan's and popcorn's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
@@ -2618,6 +2713,25 @@ export function variationLaneParams(v: Variation): number[] {
     const p = resolveWedgeSphParams(v);
     return [p.angle, p.hole, p.count, p.swirl];
   }
+  if (v.type === "cell") return [resolveCellParams(v).size];
+  if (v.type === "escher") return [resolveEscherParams(v).beta];
+  if (v.type === "modulus") {
+    const p = resolveModulusParams(v);
+    return [p.x, p.y];
+  }
+  if (v.type === "splits") {
+    const p = resolveSplitsParams(v);
+    return [p.x, p.y];
+  }
+  if (v.type === "stripes") {
+    const p = resolveStripesParams(v);
+    return [p.space, p.warp];
+  }
+  if (v.type === "whorl") {
+    const p = resolveWhorlParams(v);
+    return [p.inside, p.outside];
+  }
+  if (v.type === "flux") return [resolveFluxParams(v).spread];
   return [];
 }
 

@@ -503,6 +503,45 @@ export const VARIATION_CATALOG: Readonly<
     description:
       "Inverts the plane: distant points fall inward, the center spreads to a ring.",
   },
+
+  cell: {
+    group: "Bends & grids",
+    description:
+      "Shuffles grid cells so the four quadrants interleave, flipped upside down.",
+  },
+  escher: {
+    group: "Polar & radial",
+    description:
+      "A complex power that rolls the plane into Escher-like spirals.",
+    example: { params: { escherBeta: 0.6 } },
+  },
+  modulus: {
+    group: "Bends & grids",
+    description: "Wraps the plane into a repeating rectangle of the set size.",
+    example: { params: { modulusX: 0.6, modulusY: 0.4 } },
+  },
+  splits: {
+    group: "Bends & grids",
+    description:
+      "Pushes the four quadrants apart, leaving gaps along both axes.",
+    example: { params: { splitsX: 0.3, splitsY: 0.3 } },
+  },
+  stripes: {
+    group: "Bends & grids",
+    description: "Squeezes the plane into vertical stripes and bends each one.",
+    example: { params: { stripesSpace: 0.5, stripesWarp: 1.5 } },
+  },
+  whorl: {
+    group: "Swirls & waves",
+    description:
+      "Twists inside and outside a circle sized by its weight, fastest at the rim.",
+    example: { params: { whorlInside: 0.5, whorlOutside: 0.5 } },
+  },
+  flux: {
+    group: "Inversions & lenses",
+    description: "Bipolar flow between two poles set by its weight.",
+    example: { params: { fluxSpread: 0.75 } },
+  },
 };
 
 /** The variation list a thumbnail is drawn from: the variation at weight 1

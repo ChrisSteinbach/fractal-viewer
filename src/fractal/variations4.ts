@@ -2,6 +2,21 @@ import type { Rng } from "./rng";
 import type { Variation, VariationType, Vec4 } from "./types";
 import {
   BIPOLAR_SAFE_TERM,
+  CLASSIC_CELL_PARAMS,
+  CLASSIC_ESCHER_PARAMS,
+  CLASSIC_MODULUS_PARAMS,
+  CLASSIC_SPLITS_PARAMS,
+  CLASSIC_STRIPES_PARAMS,
+  CLASSIC_WHORL_PARAMS,
+  CLASSIC_FLUX_PARAMS,
+  modulusAxis,
+  resolveCellParams,
+  resolveEscherParams,
+  resolveModulusParams,
+  resolveSplitsParams,
+  resolveStripesParams,
+  resolveWhorlParams,
+  resolveFluxParams,
   BUTTERFLY_SCALE,
   EDISC_DIVISOR,
   rintHalfEven,
@@ -83,11 +98,18 @@ import type {
   ConicParams,
   SplitParams,
   WedgeSphParams,
+  CellParams,
+  EscherParams,
+  ModulusParams,
+  SplitsParams,
+  StripesParams,
+  WhorlParams,
+  FluxParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the eighty-seven nonlinear variation functions, the fourth
+ * The 4D lift of the ninety-four nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -103,7 +125,8 @@ import { clamp } from "./vec";
  *     `twintrian`, `bent2`, `wedge_sph`, and batch 7's complex-function
  *     family `exp` … `coth`, and batch 8's `square`, `boarders`,
  *     `butterfly`, `edisc`, `elliptic`, `foci`, `loonie`, `polar2`,
- *     `scry`) act in
+ *     `scry`, and batch 9's `cell`, `escher`, `modulus`, `splits`,
+ *     `stripes`, `whorl`, `flux`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -791,6 +814,98 @@ function scryVariationFn4(weight: number): VariationFn4 {
   };
 }
 
+/* ---- flam3 batch 9 one dimension up: the 3D twin's arithmetic in the
+ * xy-plane (its resolvers and modulusAxis imported), z/w carried, the
+ * same planar zero at every pole. ---------------------------------------- */
+
+/** flam3 var58: interleaved cells, flam3's y negation kept; size 0 is
+ * planar zero. */
+function cellVariationFn4(p: CellParams): VariationFn4 {
+  const size = p.size;
+  const inv = 1 / size;
+  return (x, y, z, w) => {
+    if (size === 0) return [0, 0, z, w];
+    let cx = flam3IntCast(Math.floor(x * inv));
+    let cy = flam3IntCast(Math.floor(y * inv));
+    const dx = x - cx * size;
+    const dy = y - cy * size;
+    cy = cy >= 0 ? cy * 2 : -(2 * cy + 1);
+    cx = cx >= 0 ? cx * 2 : -(2 * cx + 1);
+    return [dx + cx * size, -(dy + cy * size), z, w];
+  };
+}
+
+/** flam3 var63: the complex power z^(vc + i·vd); the origin is planar
+ * zero. */
+function escherVariationFn4(p: EscherParams): VariationFn4 {
+  const vc = 0.5 * (1 + Math.cos(p.beta));
+  const vd = 0.5 * Math.sin(p.beta);
+  return (x, y, z, w) => {
+    const r2 = x * x + y * y;
+    if (r2 === 0) return [0, 0, z, w];
+    const a = Math.atan2(y, x);
+    const lnr = 0.5 * Math.log(r2);
+    const m = Math.exp(vc * lnr - vd * a);
+    const n = vc * a + vd * lnr;
+    return [m * Math.cos(n), m * Math.sin(n), z, w];
+  };
+}
+
+/** flam3 var68 through the shared {@link modulusAxis}. */
+function modulusVariationFn4(p: ModulusParams): VariationFn4 {
+  const { x: mx, y: my } = p;
+  return (x, y, z, w) => [modulusAxis(x, mx), modulusAxis(y, my), z, w];
+}
+
+/** flam3 var75: each coordinate pushed off its axis by its offset. */
+function splitsVariationFn4(p: SplitsParams): VariationFn4 {
+  const { x: sx, y: sy } = p;
+  return (x, y, z, w) => [
+    x >= 0 ? x + sx : x - sx,
+    y >= 0 ? y + sy : y - sy,
+    z,
+    w,
+  ];
+}
+
+/** flam3 var76: stripes narrowed by space and bent by warp. */
+function stripesVariationFn4(p: StripesParams): VariationFn4 {
+  const { space, warp } = p;
+  return (x, y, z, w) => {
+    const roundx = Math.floor(x + 0.5);
+    const offsetx = x - roundx;
+    return [offsetx * (1 - space) + roundx, y + offsetx * offsetx * warp, z, w];
+  };
+}
+
+/** flam3 var80 through the planar radius, bound to its own weight and
+ * returned without it; the circle r = weight is planar zero. */
+function whorlVariationFn4(p: WhorlParams, weight: number): VariationFn4 {
+  const { inside, outside } = p;
+  return (x, y, z, w) => {
+    const r = Math.sqrt(x * x + y * y);
+    const d = weight - r;
+    if (d === 0) return [0, 0, z, w];
+    const a = Math.atan2(y, x) + (r < weight ? inside : outside) / d;
+    return [r * Math.cos(a), r * Math.sin(a), z, w];
+  };
+}
+
+/** flam3 var97, bound to its own weight and returned without it; the pole
+ * (weight, 0) is planar zero. */
+function fluxVariationFn4(p: FluxParams, weight: number): VariationFn4 {
+  const k = 2 + p.spread;
+  return (x, y, z, w) => {
+    const xpw = x + weight;
+    const xmw = x - weight;
+    const den = Math.sqrt(y * y + xmw * xmw);
+    if (den === 0) return [0, 0, z, w];
+    const avgr = k * Math.sqrt(Math.sqrt(y * y + xpw * xpw) / den);
+    const avga = (Math.atan2(y, xmw) - Math.atan2(y, xpw)) * 0.5;
+    return [avgr * Math.cos(avga), avgr * Math.sin(avga), z, w];
+  };
+}
+
 /**
  * The 4D variation registry: every {@link VariationType} mapped to its lifted
  * warp. Typed as a total `Record`, so a name in `VARIATION_TYPES` without an
@@ -1278,6 +1393,15 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   loonie: loonieVariationFn4(1),
   polar2: polar24,
   scry: scryVariationFn4(1),
+
+  // flam3 batch 9 at its defaults; whorl and flux at unit weight.
+  cell: cellVariationFn4(CLASSIC_CELL_PARAMS),
+  escher: escherVariationFn4(CLASSIC_ESCHER_PARAMS),
+  modulus: modulusVariationFn4(CLASSIC_MODULUS_PARAMS),
+  splits: splitsVariationFn4(CLASSIC_SPLITS_PARAMS),
+  stripes: stripesVariationFn4(CLASSIC_STRIPES_PARAMS),
+  whorl: whorlVariationFn4(CLASSIC_WHORL_PARAMS, 1),
+  flux: fluxVariationFn4(CLASSIC_FLUX_PARAMS, 1),
 };
 
 /**
@@ -1405,6 +1529,21 @@ export function composeVariations4(
     if (v.type === "twintrian") return twintrianVariationFn4(v.weight);
     if (v.type === "loonie") return loonieVariationFn4(v.weight);
     if (v.type === "scry") return scryVariationFn4(v.weight);
+    if (v.type === "cell") return cellVariationFn4(resolveCellParams(v));
+    if (v.type === "escher") return escherVariationFn4(resolveEscherParams(v));
+    if (v.type === "modulus") {
+      return modulusVariationFn4(resolveModulusParams(v));
+    }
+    if (v.type === "splits") return splitsVariationFn4(resolveSplitsParams(v));
+    if (v.type === "stripes") {
+      return stripesVariationFn4(resolveStripesParams(v));
+    }
+    if (v.type === "whorl") {
+      return whorlVariationFn4(resolveWhorlParams(v), v.weight);
+    }
+    if (v.type === "flux") {
+      return fluxVariationFn4(resolveFluxParams(v), v.weight);
+    }
     if (v.type === "conic") return conicVariationFn4(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn4(resolveSplitParams(v));
     if (v.type === "bent2") return bent2VariationFn4(resolveBent2Params(v));

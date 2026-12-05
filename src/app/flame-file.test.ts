@@ -198,10 +198,10 @@ describe("decodeFlameFile", () => {
   });
 
   it("aggregates unknown variation attributes into one warning naming them", () => {
-    // `escher`/`escher_beta` are still an unimplemented warp and its
-    // parameter (bent2 held this slot until flam3 batch 6 implemented it,
-    // as blob, rings2 and julian did before it).
-    const xml = `<flame><xform weight="1" escher="1" escher_beta="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
+    // `crop`/`crop_left` are an Apophysis plugin warp and its parameter,
+    // outside flam3 3.1.1's 99 — once the flam3 batches implement every
+    // flam3 name, only foreign names like these still reach this warning.
+    const xml = `<flame><xform weight="1" crop="1" crop_left="2" coefs="0.5 0 0 0.5 0.1 0.2"/></flame>`;
     const file = decodeFlameFile(xml);
     expect(file).not.toBeNull();
 
@@ -213,8 +213,8 @@ describe("decodeFlameFile", () => {
       /Unsupported flame features/i.test(w),
     );
     expect(unsupported).toHaveLength(1);
-    expect(unsupported[0]).toContain("escher");
-    expect(unsupported[0]).toContain("escher_beta");
+    expect(unsupported[0]).toContain("crop");
+    expect(unsupported[0]).toContain("crop_left");
   });
 
   it("imports a parametric julian with its params, cleanly — the genome needs no unsupported-features warning at all", () => {
@@ -589,6 +589,57 @@ describe("decodeFlameFile", () => {
     expect(exported.xml).toContain('coth="0.14"');
     const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
     expect(snap.transforms[0].variations).toEqual(variations);
+  });
+
+  it("imports flam3 batch 9 by name with its parameters and no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" whorl_outside="0.7" cell="0.1" cell_size="1.5" escher="0.2" escher_beta="0.8" modulus="0.3" modulus_x="0.6" modulus_y="-0.3" splits="0.2" splits_x="1" splits_y="-1" stripes="0.3" stripes_space="0.5" stripes_warp="2" whorl="0.6" whorl_inside="0.5" flux="0.25" flux_spread="0.75" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "cell", weight: 0.1, cellSize: 1.5 },
+      { type: "escher", weight: 0.2, escherBeta: 0.8 },
+      { type: "modulus", weight: 0.3, modulusX: 0.6, modulusY: -0.3 },
+      { type: "splits", weight: 0.2, splitsX: 1, splitsY: -1 },
+      { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
+      { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
+      { type: "flux", weight: 0.25, fluxSpread: 0.75 },
+    ]);
+  });
+
+  it("exports batch 9's parameters by flam3's names only where they leave its defaults", () => {
+    const variations: Variation[] = [
+      { type: "cell", weight: 0.1, cellSize: 1 },
+      { type: "escher", weight: 0.2, escherBeta: 0.8 },
+      { type: "modulus", weight: 0.3, modulusX: 0.6, modulusY: -0.3 },
+      { type: "splits", weight: 0.2, splitsX: 1, splitsY: -1 },
+      { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
+      { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
+      { type: "flux", weight: 0.25, fluxSpread: 0.75 },
+    ];
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations,
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch9");
+    expect(exported.xml).not.toContain("cell_size");
+    expect(exported.xml).toContain('escher_beta="0.8"');
+    expect(exported.xml).toContain('whorl_outside="0.7"');
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "cell", weight: 0.1 },
+      ...variations.slice(1),
+    ]);
   });
 
   it("imports flam3 batch 8's geometric warps by name with no unsupported warning", () => {

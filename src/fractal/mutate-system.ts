@@ -153,8 +153,15 @@ export interface MutationOptions {
  * parameterless names — none is a zero or constant map (square ignores its
  * input but scatters, as pie does), so none is excluded. No field was
  * added. Version 11 nodes refuse rather than re-derive.
+ *
+ * Version 13's cause: flam3 batch 9 (cell, escher, modulus, splits,
+ * stripes, whorl, flux) widened the wildcard pool (modulus excluded — its
+ * default is the zero map) and assigned the eleven cell/escher/modulus/
+ * splits/stripes/whorl/flux present-only fields to `nonlinearVariations`,
+ * each clamped to its editor span. Version 12 nodes refuse rather than
+ * re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 12 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 13 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -469,7 +476,9 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     type !== "parabola" &&
     type !== "pre_blur" &&
     // conic's flam3 default (eccentricity 0) is the zero map.
-    type !== "conic",
+    type !== "conic" &&
+    // so is modulus's (half-widths 0, 0).
+    type !== "modulus",
 );
 
 /**
@@ -757,7 +766,14 @@ function jitterVariationEntry(
     v.type === "conic" ||
     v.type === "split" ||
     v.type === "bent2" ||
-    v.type === "wedge_sph"
+    v.type === "wedge_sph" ||
+    v.type === "cell" ||
+    v.type === "escher" ||
+    v.type === "modulus" ||
+    v.type === "splits" ||
+    v.type === "stripes" ||
+    v.type === "whorl" ||
+    v.type === "flux"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -1174,6 +1190,73 @@ function jitterParametricVariationEntry(
       v.wedgeSphSwirl,
       spread,
       2,
+    );
+  }
+  // flam3 batch 9, each to its editor span (the corpus's own ranges sit
+  // inside — see ui.ts's PARAMETRIC_PARAM_BOUNDS).
+  if (v.cellSize !== undefined) {
+    result.cellSize = clamp(
+      jitterExactFlam3Coefficient(rng, v.cellSize, spread, 3),
+      0,
+      3,
+    );
+  }
+  if (v.escherBeta !== undefined) {
+    result.escherBeta = jitterExactFlam3Coefficient(
+      rng,
+      v.escherBeta,
+      spread,
+      3.2,
+    );
+  }
+  if (v.modulusX !== undefined) {
+    result.modulusX = jitterExactFlam3Coefficient(rng, v.modulusX, spread, 1);
+  }
+  if (v.modulusY !== undefined) {
+    result.modulusY = jitterExactFlam3Coefficient(rng, v.modulusY, spread, 1);
+  }
+  if (v.splitsX !== undefined) {
+    result.splitsX = jitterExactFlam3Coefficient(rng, v.splitsX, spread, 2);
+  }
+  if (v.splitsY !== undefined) {
+    result.splitsY = jitterExactFlam3Coefficient(rng, v.splitsY, spread, 2);
+  }
+  if (v.stripesSpace !== undefined) {
+    result.stripesSpace = clamp(
+      jitterExactFlam3Coefficient(rng, v.stripesSpace, spread, 1),
+      0,
+      1,
+    );
+  }
+  if (v.stripesWarp !== undefined) {
+    result.stripesWarp = jitterExactFlam3Coefficient(
+      rng,
+      v.stripesWarp,
+      spread,
+      5,
+    );
+  }
+  if (v.whorlInside !== undefined) {
+    result.whorlInside = jitterExactFlam3Coefficient(
+      rng,
+      v.whorlInside,
+      spread,
+      1,
+    );
+  }
+  if (v.whorlOutside !== undefined) {
+    result.whorlOutside = jitterExactFlam3Coefficient(
+      rng,
+      v.whorlOutside,
+      spread,
+      1,
+    );
+  }
+  if (v.fluxSpread !== undefined) {
+    result.fluxSpread = clamp(
+      jitterExactFlam3Coefficient(rng, v.fluxSpread, spread, 1),
+      0,
+      1,
     );
   }
   if (v.julianDist !== undefined) {
