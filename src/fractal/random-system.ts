@@ -167,7 +167,9 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     // conic's flam3 default (eccentricity 0) is the zero map, and so is
     // modulus's (half-widths 0, 0).
     type !== "conic" &&
-    type !== "modulus",
+    type !== "modulus" &&
+    // so is mobius' (all eight coefficients 0).
+    type !== "mobius",
 );
 
 const FINAL_TRANSFORM_NULL_PROBABILITY = 0.75;

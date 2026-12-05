@@ -181,6 +181,49 @@ const VARIATION_FIELDS = {
   whorlInside: true,
   whorlOutside: true,
   fluxSpread: true,
+  cpowR: true,
+  cpowI: true,
+  cpowPower: true,
+  curveXAmp: true,
+  curveYAmp: true,
+  curveXLength: true,
+  curveYLength: true,
+  lazysusanSpace: true,
+  lazysusanTwist: true,
+  lazysusanSpin: true,
+  lazysusanX: true,
+  lazysusanY: true,
+  oscilloscopeSeparation: true,
+  oscilloscopeFrequency: true,
+  oscilloscopeAmplitude: true,
+  oscilloscopeDamping: true,
+  popcorn2X: true,
+  popcorn2Y: true,
+  popcorn2C: true,
+  separationX: true,
+  separationXInside: true,
+  separationY: true,
+  separationYInside: true,
+  wedgeAngle: true,
+  wedgeHole: true,
+  wedgeCount: true,
+  wedgeSwirl: true,
+  wedgeJuliaPower: true,
+  wedgeJuliaDist: true,
+  wedgeJuliaCount: true,
+  wedgeJuliaAngle: true,
+  augerFreq: true,
+  augerWeight: true,
+  augerSym: true,
+  augerScale: true,
+  mobiusReA: true,
+  mobiusImA: true,
+  mobiusReB: true,
+  mobiusImB: true,
+  mobiusReC: true,
+  mobiusImC: true,
+  mobiusReD: true,
+  mobiusImD: true,
 } satisfies Fields<Variation>;
 const FINISH_FIELDS = {
   specular: true,
@@ -717,6 +760,49 @@ function variation(value: unknown, path: string): string {
   finiteOptional(entry, "whorlInside", path);
   finiteOptional(entry, "whorlOutside", path);
   finiteOptional(entry, "fluxSpread", path);
+  finiteOptional(entry, "cpowR", path);
+  finiteOptional(entry, "cpowI", path);
+  finiteOptional(entry, "cpowPower", path);
+  finiteOptional(entry, "curveXAmp", path);
+  finiteOptional(entry, "curveYAmp", path);
+  finiteOptional(entry, "curveXLength", path);
+  finiteOptional(entry, "curveYLength", path);
+  finiteOptional(entry, "lazysusanSpace", path);
+  finiteOptional(entry, "lazysusanTwist", path);
+  finiteOptional(entry, "lazysusanSpin", path);
+  finiteOptional(entry, "lazysusanX", path);
+  finiteOptional(entry, "lazysusanY", path);
+  finiteOptional(entry, "oscilloscopeSeparation", path);
+  finiteOptional(entry, "oscilloscopeFrequency", path);
+  finiteOptional(entry, "oscilloscopeAmplitude", path);
+  finiteOptional(entry, "oscilloscopeDamping", path);
+  finiteOptional(entry, "popcorn2X", path);
+  finiteOptional(entry, "popcorn2Y", path);
+  finiteOptional(entry, "popcorn2C", path);
+  finiteOptional(entry, "separationX", path);
+  finiteOptional(entry, "separationXInside", path);
+  finiteOptional(entry, "separationY", path);
+  finiteOptional(entry, "separationYInside", path);
+  finiteOptional(entry, "wedgeAngle", path);
+  finiteOptional(entry, "wedgeHole", path);
+  finiteOptional(entry, "wedgeCount", path);
+  finiteOptional(entry, "wedgeSwirl", path);
+  finiteOptional(entry, "wedgeJuliaPower", path);
+  finiteOptional(entry, "wedgeJuliaDist", path);
+  finiteOptional(entry, "wedgeJuliaCount", path);
+  finiteOptional(entry, "wedgeJuliaAngle", path);
+  finiteOptional(entry, "augerFreq", path);
+  finiteOptional(entry, "augerWeight", path);
+  finiteOptional(entry, "augerSym", path);
+  finiteOptional(entry, "augerScale", path);
+  finiteOptional(entry, "mobiusReA", path);
+  finiteOptional(entry, "mobiusImA", path);
+  finiteOptional(entry, "mobiusReB", path);
+  finiteOptional(entry, "mobiusImB", path);
+  finiteOptional(entry, "mobiusReC", path);
+  finiteOptional(entry, "mobiusImC", path);
+  finiteOptional(entry, "mobiusReD", path);
+  finiteOptional(entry, "mobiusImD", path);
   return type;
 }
 

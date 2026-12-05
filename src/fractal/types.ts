@@ -223,6 +223,21 @@ export const VARIATION_TYPES = [
   "stripes",
   "whorl",
   "flux",
+  // flam3 batch 10 — the heavy-parameter warps, ids 94..103 in flam3's
+  // own order (var59, 60, 65, 69, 71, 73, 77, 78, 96, 98). Planar; z/w
+  // carried. Each carries three to eight flam3 parameters; `cpow` and
+  // `wedge_julia` draw once per application, and `lazysusan` reads its OWN
+  // blend weight inside the formula, so its composed entry is bound to it.
+  "cpow",
+  "curve",
+  "lazysusan",
+  "oscilloscope",
+  "popcorn2",
+  "separation",
+  "wedge",
+  "wedge_julia",
+  "auger",
+  "mobius",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -347,6 +362,24 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * `resolveCellParams`, `resolveEscherParams`, `resolveModulusParams`,
  * `resolveSplitsParams`, `resolveStripesParams`, `resolveWhorlParams` and
  * `resolveFluxParams` are the one definitions.
+ *
+ * FLAM3 BATCH 10's fields, each read only by its own type and each absent
+ * * or non-finite ⇒ flam3's initialize_xforms default:
+ * `cpowR`/`cpowI`/`cpowPower` (1, 0, 1);
+ * `curveXAmp`/`curveYAmp`/`curveXLength`/`curveYLength` (0, 0, 1, 1); `laz
+ * ysusanSpace`/`lazysusanTwist`/`lazysusanSpin`/`lazysusanX`/`lazysusanY`
+ * (0, 0, 0, 0, 0); `oscilloscopeSeparation`/`oscilloscopeFrequency`/`oscil
+ * loscopeAmplitude`/`oscilloscopeDamping` (1, π, 1, 0);
+ * `popcorn2X`/`popcorn2Y`/`popcorn2C` (0, 0, 0);
+ * `separationX`/`separationXInside`/`separationY`/`separationYInside` (0,
+ * 0, 0, 0); `wedgeAngle`/`wedgeHole`/`wedgeCount`/`wedgeSwirl` (0, 0, 1,
+ * 0);
+ * `wedgeJuliaPower`/`wedgeJuliaDist`/`wedgeJuliaCount`/`wedgeJuliaAngle`
+ * (1, 0, 1, 0); `augerFreq`/`augerWeight`/`augerSym`/`augerScale` (1, 0.5,
+ * 0, 1); `mobiusReA`/`mobiusImA`/`mobiusReB`/`mobiusImB`/`mobiusReC`/`mobi
+ * usImC`/`mobiusReD`/`mobiusImD` (0, 0, 0, 0, 0, 0, 0, 0). mobius' all-
+ * zero default is the zero map. `resolveCpowParams` …
+ * `resolveMobiusParams` are the one definitions.
  */
 export interface Variation {
   type: VariationType;
@@ -578,6 +611,92 @@ export interface Variation {
   whorlOutside?: number;
   /** flam3's `flux_spread`. Absent or non-finite ⇒ 0. `flux` only. */
   fluxSpread?: number;
+  /** flam3's `cpow_r`. Absent or non-finite ⇒ 1. `cpow` only. */
+  cpowR?: number;
+  /** flam3's `cpow_i`. Absent or non-finite ⇒ 0. `cpow` only. */
+  cpowI?: number;
+  /** flam3's `cpow_power`. Absent or non-finite ⇒ 1. `cpow` only. */
+  cpowPower?: number;
+  /** flam3's `curve_xamp`. Absent or non-finite ⇒ 0. `curve` only. */
+  curveXAmp?: number;
+  /** flam3's `curve_yamp`. Absent or non-finite ⇒ 0. `curve` only. */
+  curveYAmp?: number;
+  /** flam3's `curve_xlength`. Absent or non-finite ⇒ 1. `curve` only. */
+  curveXLength?: number;
+  /** flam3's `curve_ylength`. Absent or non-finite ⇒ 1. `curve` only. */
+  curveYLength?: number;
+  /** flam3's `lazysusan_space`. Absent or non-finite ⇒ 0. `lazysusan` only. */
+  lazysusanSpace?: number;
+  /** flam3's `lazysusan_twist`. Absent or non-finite ⇒ 0. `lazysusan` only. */
+  lazysusanTwist?: number;
+  /** flam3's `lazysusan_spin`. Absent or non-finite ⇒ 0. `lazysusan` only. */
+  lazysusanSpin?: number;
+  /** flam3's `lazysusan_x`. Absent or non-finite ⇒ 0. `lazysusan` only. */
+  lazysusanX?: number;
+  /** flam3's `lazysusan_y`. Absent or non-finite ⇒ 0. `lazysusan` only. */
+  lazysusanY?: number;
+  /** flam3's `oscilloscope_separation`. Absent or non-finite ⇒ 1. `oscilloscope` only. */
+  oscilloscopeSeparation?: number;
+  /** flam3's `oscilloscope_frequency`. Absent or non-finite ⇒ π. `oscilloscope` only. */
+  oscilloscopeFrequency?: number;
+  /** flam3's `oscilloscope_amplitude`. Absent or non-finite ⇒ 1. `oscilloscope` only. */
+  oscilloscopeAmplitude?: number;
+  /** flam3's `oscilloscope_damping`. Absent or non-finite ⇒ 0. `oscilloscope` only. */
+  oscilloscopeDamping?: number;
+  /** flam3's `popcorn2_x`. Absent or non-finite ⇒ 0. `popcorn2` only. */
+  popcorn2X?: number;
+  /** flam3's `popcorn2_y`. Absent or non-finite ⇒ 0. `popcorn2` only. */
+  popcorn2Y?: number;
+  /** flam3's `popcorn2_c`. Absent or non-finite ⇒ 0. `popcorn2` only. */
+  popcorn2C?: number;
+  /** flam3's `separation_x`. Absent or non-finite ⇒ 0. `separation` only. */
+  separationX?: number;
+  /** flam3's `separation_xinside`. Absent or non-finite ⇒ 0. `separation` only. */
+  separationXInside?: number;
+  /** flam3's `separation_y`. Absent or non-finite ⇒ 0. `separation` only. */
+  separationY?: number;
+  /** flam3's `separation_yinside`. Absent or non-finite ⇒ 0. `separation` only. */
+  separationYInside?: number;
+  /** flam3's `wedge_angle`. Absent or non-finite ⇒ 0. `wedge` only. */
+  wedgeAngle?: number;
+  /** flam3's `wedge_hole`. Absent or non-finite ⇒ 0. `wedge` only. */
+  wedgeHole?: number;
+  /** flam3's `wedge_count`. Absent or non-finite ⇒ 1. `wedge` only. */
+  wedgeCount?: number;
+  /** flam3's `wedge_swirl`. Absent or non-finite ⇒ 0. `wedge` only. */
+  wedgeSwirl?: number;
+  /** flam3's `wedge_julia_power`. Absent or non-finite ⇒ 1. `wedge_julia` only. */
+  wedgeJuliaPower?: number;
+  /** flam3's `wedge_julia_dist`. Absent or non-finite ⇒ 0. `wedge_julia` only. */
+  wedgeJuliaDist?: number;
+  /** flam3's `wedge_julia_count`. Absent or non-finite ⇒ 1. `wedge_julia` only. */
+  wedgeJuliaCount?: number;
+  /** flam3's `wedge_julia_angle`. Absent or non-finite ⇒ 0. `wedge_julia` only. */
+  wedgeJuliaAngle?: number;
+  /** flam3's `auger_freq`. Absent or non-finite ⇒ 1. `auger` only. */
+  augerFreq?: number;
+  /** flam3's `auger_weight`. Absent or non-finite ⇒ 0.5. `auger` only. */
+  augerWeight?: number;
+  /** flam3's `auger_sym`. Absent or non-finite ⇒ 0. `auger` only. */
+  augerSym?: number;
+  /** flam3's `auger_scale`. Absent or non-finite ⇒ 1. `auger` only. */
+  augerScale?: number;
+  /** flam3's `mobius_re_a`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusReA?: number;
+  /** flam3's `mobius_im_a`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusImA?: number;
+  /** flam3's `mobius_re_b`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusReB?: number;
+  /** flam3's `mobius_im_b`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusImB?: number;
+  /** flam3's `mobius_re_c`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusReC?: number;
+  /** flam3's `mobius_im_c`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusImC?: number;
+  /** flam3's `mobius_re_d`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusReD?: number;
+  /** flam3's `mobius_im_d`. Absent or non-finite ⇒ 0. `mobius` only. */
+  mobiusImD?: number;
 }
 
 /**

@@ -240,6 +240,19 @@ they say more.
   0.0122/0.0061 on SwiftShader, against 0.02; variation-pool (-4d)
   unchanged. A kernel with whorl's twists swapped and escher's `vd`
   negated measured 0.72/0.58 and failed.
+  FLAM3 BATCH 10 (cases 94..103): cpow (r, i, power), curve (xamp, yamp,
+  xlength, ylength), lazysusan (space, twist, spin, x, y), oscilloscope
+  (separation, frequency, amplitude, damping), popcorn2 (x, y, c),
+  separation (x, xinside, y, yinside), wedge and wedge_julia (four each)
+  and auger (freq, weight, sym, scale) off the pool raw, flam3's precalcs
+  derived in the kernel; mobius reads eight floats, the widest tuple.
+  cpow and wedge_julia take ONE `rand01` draw before any pole, as the CPU
+  closure does; lazysusan reads `laneWeight`. `pow(0, y)` (undefined in
+  WGSL for y ≤ 0) and `atan2(0, 0)` are spelled as C's. Bench rows
+  `flam3-batch-10`/`-4d` (2026-12-05): density TV 0.0075/0.0058 on the RX
+  7900 XTX (`--display=:0`, quiet-certified) and 0.0079/0.0059 on
+  SwiftShader, against 0.02. A kernel with lazysusan's spin negated and
+  mobius' `d` re/im swapped measured 0.78/0.55 and failed.
   DEPTH LIFT (`depth-lift.ts`): Params byte 156 (the old trailing pad) is
   `depthZ`; zero packs byte-identically. The kernel walks the color
   coordinate when `colorMode == 1 || depthZ != 0` (so the legacy palette

@@ -17,6 +17,26 @@ import {
   resolveStripesParams,
   resolveWhorlParams,
   resolveFluxParams,
+  resolveCpowParams,
+  CLASSIC_CPOW_PARAMS,
+  resolveCurveParams,
+  CLASSIC_CURVE_PARAMS,
+  resolveLazysusanParams,
+  CLASSIC_LAZYSUSAN_PARAMS,
+  resolveOscilloscopeParams,
+  CLASSIC_OSCILLOSCOPE_PARAMS,
+  resolvePopcorn2Params,
+  CLASSIC_POPCORN2_PARAMS,
+  resolveSeparationParams,
+  CLASSIC_SEPARATION_PARAMS,
+  resolveWedgeParams,
+  CLASSIC_WEDGE_PARAMS,
+  resolveWedgeJuliaParams,
+  CLASSIC_WEDGE_JULIA_PARAMS,
+  resolveAugerParams,
+  CLASSIC_AUGER_PARAMS,
+  resolveMobiusParams,
+  CLASSIC_MOBIUS_PARAMS,
   BUTTERFLY_SCALE,
   EDISC_DIVISOR,
   rintHalfEven,
@@ -105,11 +125,21 @@ import type {
   StripesParams,
   WhorlParams,
   FluxParams,
+  CpowParams,
+  CurveParams,
+  LazysusanParams,
+  OscilloscopeParams,
+  Popcorn2Params,
+  SeparationParams,
+  WedgeParams,
+  WedgeJuliaParams,
+  AugerParams,
+  MobiusParams,
 } from "./variations";
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the ninety-four nonlinear variation functions, the fourth
+ * The 4D lift of the one hundred and four nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -126,7 +156,9 @@ import { clamp } from "./vec";
  *     family `exp` … `coth`, and batch 8's `square`, `boarders`,
  *     `butterfly`, `edisc`, `elliptic`, `foci`, `loonie`, `polar2`,
  *     `scry`, and batch 9's `cell`, `escher`, `modulus`, `splits`,
- *     `stripes`, `whorl`, `flux`) act in
+ *     `stripes`, `whorl`, `flux`, and batch 10's
+ *     `cpow`, `curve`, `lazysusan`, `oscilloscope`, `popcorn2`,
+ *     `separation`, `wedge`, `wedge_julia`, `auger`, `mobius`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -906,6 +938,173 @@ function fluxVariationFn4(p: FluxParams, weight: number): VariationFn4 {
   };
 }
 
+/* ---- flam3 batch 10, the heavy-parameter warps: xy-plane, z and w
+ * carried; cpow and wedge_julia draw once, before any pole. ---------- */
+
+/** flam3 var59 (cpow); see `cpowVariationFn`. */
+function cpowVariationFn4(p: CpowParams): VariationFn4 {
+  const { r: cr, i: ci, power } = p;
+  const va = (2 * Math.PI) / power;
+  const vc = cr / power;
+  const vd = ci / power;
+  return (x, y, z, w, rng) => {
+    const u = rng();
+    const sumsq = x * x + y * y;
+    if (power === 0 || sumsq === 0) return [0, 0, z, w];
+    const a = Math.atan2(y, x);
+    const lnr = 0.5 * Math.log(sumsq);
+    const ang = vc * a + vd * lnr + va * Math.floor(power * u);
+    const m = Math.exp(vc * lnr - vd * a);
+    return [m * Math.cos(ang), m * Math.sin(ang), z, w];
+  };
+}
+
+/** flam3 var60 (curve); see `curveVariationFn`. */
+function curveVariationFn4(p: CurveParams): VariationFn4 {
+  const { xAmp, yAmp } = p;
+  let xl = p.xLength * p.xLength;
+  let yl = p.yLength * p.yLength;
+  if (xl < 1e-20) xl = 1e-20;
+  if (yl < 1e-20) yl = 1e-20;
+  return (x, y, z, w) => [
+    x + xAmp * Math.exp((-y * y) / xl),
+    y + yAmp * Math.exp((-x * x) / yl),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var65 (lazysusan); see `lazysusanVariationFn`. */
+function lazysusanVariationFn4(
+  p: LazysusanParams,
+  weight: number,
+): VariationFn4 {
+  const { space, twist, spin, x: lx, y: ly } = p;
+  if (weight === 0) return (_x, _y, z, w) => [0, 0, z, w];
+  const ox = lx / weight;
+  const oy = ly / weight;
+  return (x, y, z, w) => {
+    const px = x - lx;
+    const py = y + ly;
+    const r = Math.sqrt(px * px + py * py);
+    if (r < weight) {
+      const a = Math.atan2(py, px) + spin + twist * (weight - r);
+      return [r * Math.cos(a) + ox, r * Math.sin(a) - oy, z, w];
+    }
+    if (r === 0) return [0, 0, z, w];
+    const k = 1 + space / r;
+    return [k * px + ox, k * py - oy, z, w];
+  };
+}
+
+/** flam3 var69 (oscilloscope); see `oscilloscopeVariationFn`. */
+function oscilloscopeVariationFn4(p: OscilloscopeParams): VariationFn4 {
+  const { separation, amplitude, damping } = p;
+  const tpf = 2 * Math.PI * p.frequency;
+  return (x, y, z, w) => {
+    const t =
+      damping === 0
+        ? amplitude * Math.cos(tpf * x) + separation
+        : amplitude * Math.exp(-Math.abs(x) * damping) * Math.cos(tpf * x) +
+          separation;
+    return Math.abs(y) <= t ? [x, -y, z, w] : [x, y, z, w];
+  };
+}
+
+/** flam3 var71 (popcorn2); see `popcorn2VariationFn`. */
+function popcorn2VariationFn4(p: Popcorn2Params): VariationFn4 {
+  const { x: px, y: py, c } = p;
+  return (x, y, z, w) => [
+    x + px * Math.sin(Math.tan(y * c)),
+    y + py * Math.sin(Math.tan(x * c)),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var73 (separation); see `separationVariationFn`. */
+function separationVariationFn4(p: SeparationParams): VariationFn4 {
+  const sx2 = p.x * p.x;
+  const sy2 = p.y * p.y;
+  const { xInside, yInside } = p;
+  return (x, y, z, w) => [
+    x > 0
+      ? Math.sqrt(x * x + sx2) - x * xInside
+      : -(Math.sqrt(x * x + sx2) + x * xInside),
+    y > 0
+      ? Math.sqrt(y * y + sy2) - y * yInside
+      : -(Math.sqrt(y * y + sy2) + y * yInside),
+    z,
+    w,
+  ];
+}
+
+/** flam3 var77 (wedge); see `wedgeVariationFn`. */
+function wedgeVariationFn4(p: WedgeParams): VariationFn4 {
+  const { angle, hole, count, swirl } = p;
+  const compFac = 1 - angle * count * (1 / Math.PI) * 0.5;
+  return (x, y, z, w) => {
+    const r = Math.sqrt(x * x + y * y);
+    let a = Math.atan2(y, x) + swirl * r;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * compFac + c * angle;
+    const rr = r + hole;
+    return [rr * Math.cos(a), rr * Math.sin(a), z, w];
+  };
+}
+
+/** flam3 var78 (wedge_julia); see `wedgeJuliaVariationFn`. */
+function wedgeJuliaVariationFn4(p: WedgeJuliaParams): VariationFn4 {
+  const { power, count, angle } = p;
+  const cf = 1 - angle * count * (1 / Math.PI) * 0.5;
+  const rN = Math.abs(power);
+  const cn = p.dist / power / 2;
+  return (x, y, z, w, rng) => {
+    const u = rng();
+    if (power === 0) return [0, 0, z, w];
+    const sumsq = x * x + y * y;
+    if (sumsq === 0 && cn < 0) return [0, 0, z, w];
+    const r = Math.pow(sumsq, cn);
+    const tRnd = flam3IntCast(rN * u);
+    let a = (Math.atan2(y, x) + 2 * Math.PI * tRnd) / power;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * cf + c * angle;
+    return [r * Math.cos(a), r * Math.sin(a), z, w];
+  };
+}
+
+/** flam3 var96 (auger); see `augerVariationFn`. */
+function augerVariationFn4(p: AugerParams): VariationFn4 {
+  const { freq, weight: aw, sym, scale } = p;
+  return (x, y, z, w) => {
+    const s = Math.sin(freq * x);
+    const t = Math.sin(freq * y);
+    const dy = y + aw * ((scale * s) / 2.0 + Math.abs(y) * s);
+    const dx = x + aw * ((scale * t) / 2.0 + Math.abs(x) * t);
+    return [x + sym * (dx - x), dy, z, w];
+  };
+}
+
+/** flam3 var98 (mobius); see `mobiusVariationFn`. */
+function mobiusVariationFn4(p: MobiusParams): VariationFn4 {
+  const { reA, imA, reB, imB, reC, imC, reD, imD } = p;
+  return (x, y, z, w) => {
+    const reU = reA * x - imA * y + reB;
+    const imU = reA * y + imA * x + imB;
+    const reV = reC * x - imC * y + reD;
+    const imV = reC * y + imC * x + imD;
+    const d = reV * reV + imV * imV;
+    if (d === 0) return [0, 0, z, w];
+    const radV = 1 / d;
+    return [
+      radV * (reU * reV + imU * imV),
+      radV * (imU * reV - reU * imV),
+      z,
+      w,
+    ];
+  };
+}
+
 /**
  * The 4D variation registry: every {@link VariationType} mapped to its lifted
  * warp. Typed as a total `Record`, so a name in `VARIATION_TYPES` without an
@@ -1402,6 +1601,18 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
   stripes: stripesVariationFn4(CLASSIC_STRIPES_PARAMS),
   whorl: whorlVariationFn4(CLASSIC_WHORL_PARAMS, 1),
   flux: fluxVariationFn4(CLASSIC_FLUX_PARAMS, 1),
+
+  // flam3 batch 10 at its defaults; lazysusan at unit weight.
+  cpow: cpowVariationFn4(CLASSIC_CPOW_PARAMS),
+  curve: curveVariationFn4(CLASSIC_CURVE_PARAMS),
+  lazysusan: lazysusanVariationFn4(CLASSIC_LAZYSUSAN_PARAMS, 1),
+  oscilloscope: oscilloscopeVariationFn4(CLASSIC_OSCILLOSCOPE_PARAMS),
+  popcorn2: popcorn2VariationFn4(CLASSIC_POPCORN2_PARAMS),
+  separation: separationVariationFn4(CLASSIC_SEPARATION_PARAMS),
+  wedge: wedgeVariationFn4(CLASSIC_WEDGE_PARAMS),
+  wedge_julia: wedgeJuliaVariationFn4(CLASSIC_WEDGE_JULIA_PARAMS),
+  auger: augerVariationFn4(CLASSIC_AUGER_PARAMS),
+  mobius: mobiusVariationFn4(CLASSIC_MOBIUS_PARAMS),
 };
 
 /**
@@ -1543,6 +1754,36 @@ export function composeVariations4(
     }
     if (v.type === "flux") {
       return fluxVariationFn4(resolveFluxParams(v), v.weight);
+    }
+    if (v.type === "cpow") {
+      return cpowVariationFn4(resolveCpowParams(v));
+    }
+    if (v.type === "curve") {
+      return curveVariationFn4(resolveCurveParams(v));
+    }
+    if (v.type === "lazysusan") {
+      return lazysusanVariationFn4(resolveLazysusanParams(v), v.weight);
+    }
+    if (v.type === "oscilloscope") {
+      return oscilloscopeVariationFn4(resolveOscilloscopeParams(v));
+    }
+    if (v.type === "popcorn2") {
+      return popcorn2VariationFn4(resolvePopcorn2Params(v));
+    }
+    if (v.type === "separation") {
+      return separationVariationFn4(resolveSeparationParams(v));
+    }
+    if (v.type === "wedge") {
+      return wedgeVariationFn4(resolveWedgeParams(v));
+    }
+    if (v.type === "wedge_julia") {
+      return wedgeJuliaVariationFn4(resolveWedgeJuliaParams(v));
+    }
+    if (v.type === "auger") {
+      return augerVariationFn4(resolveAugerParams(v));
+    }
+    if (v.type === "mobius") {
+      return mobiusVariationFn4(resolveMobiusParams(v));
     }
     if (v.type === "conic") return conicVariationFn4(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn4(resolveSplitParams(v));

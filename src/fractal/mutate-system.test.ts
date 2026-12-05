@@ -740,6 +740,35 @@ describe("mutateSystem flam3 batch 4 parameters", () => {
   });
 });
 
+describe("mutateSystem flam3 batch 10 parameters", () => {
+  it("jitters authored batch-10 fields within their editor spans and never materializes absent ones", () => {
+    const map: Transform = {
+      ...sierpinskiTetrahedron()[0],
+      variations: [
+        { type: "oscilloscope", weight: 0.5, oscilloscopeDamping: 0.99 },
+        { type: "mobius", weight: 0.3, mobiusReA: 0.99, mobiusReD: 1 },
+        { type: "linear", weight: 0.6 },
+      ],
+    };
+    const base = system({
+      transforms: [map, ...sierpinskiTetrahedron().slice(1)],
+    });
+    let sawChange = false;
+    for (let seed = 0; seed < 12; seed++) {
+      const vs = mutateSystem(base, mulberry32(seed)).transforms[0].variations!;
+      const osc = vs.find((v) => v.type === "oscilloscope")!;
+      const mob = vs.find((v) => v.type === "mobius")!;
+      sawChange ||= osc.oscilloscopeDamping !== 0.99;
+      expect(osc.oscilloscopeDamping!).toBeGreaterThanOrEqual(0);
+      expect(osc.oscilloscopeDamping!).toBeLessThanOrEqual(1);
+      expect(Math.abs(mob.mobiusReA!)).toBeLessThanOrEqual(1);
+      expect("oscilloscopeAmplitude" in osc, `seed ${seed}`).toBe(false);
+      expect("mobiusImB" in mob, `seed ${seed}`).toBe(false);
+    }
+    expect(sawChange).toBe(true);
+  });
+});
+
 describe("mutateSystem flam3 batch 9 parameters", () => {
   it("jitters an authored cell size within [0, 3] and never materializes absent fields", () => {
     const map: Transform = {
@@ -1561,16 +1590,17 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v13 output behind the algorithm version", () => {
-    // v13's flam3 batch-9 vocabulary is a deliberate versioned output
+  it("pins the complete v14 output behind the algorithm version", () => {
+    // v14's flam3 batch-10 vocabulary is a deliberate versioned output
     // change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022 -> v6 b2f81abe ->
     // v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd -> v10 1607b43a -> v11
-    // 4d753e23 -> v12 3bf8d33e -> v13). This fixture carries none of batch
-    // 9's fields, so the movement is the version-fed derived stream seed
-    // and the widened wildcard pool, not a changed pre-existing jitter rule.
+    // 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14). This fixture
+    // carries none of batch 10's fields, so the movement is the
+    // version-fed derived stream seed and the widened wildcard pool, not a
+    // changed pre-existing jitter rule.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("82ff4808");
+    ).toBe("f65353ab");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

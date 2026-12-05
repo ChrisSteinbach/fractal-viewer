@@ -160,8 +160,15 @@ export interface MutationOptions {
  * splits/stripes/whorl/flux present-only fields to `nonlinearVariations`,
  * each clamped to its editor span. Version 12 nodes refuse rather than
  * re-derive.
+ *
+ * Version 14's cause: flam3 batch 10 (cpow, curve, lazysusan,
+ * oscilloscope, popcorn2, separation, wedge, wedge_julia, auger, mobius)
+ * widened the wildcard pool (mobius excluded — its default is the zero
+ * map) and assigned the forty-three batch-10 present-only fields to
+ * `nonlinearVariations`, each clamped to its editor span. Version 13 nodes
+ * refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 13 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 14 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -478,7 +485,9 @@ const NON_LINEAR_VARIATION_TYPES = VARIATION_TYPES.filter(
     // conic's flam3 default (eccentricity 0) is the zero map.
     type !== "conic" &&
     // so is modulus's (half-widths 0, 0).
-    type !== "modulus",
+    type !== "modulus" &&
+    // so is mobius' (all eight coefficients 0).
+    type !== "mobius",
 );
 
 /**
@@ -773,7 +782,17 @@ function jitterVariationEntry(
     v.type === "splits" ||
     v.type === "stripes" ||
     v.type === "whorl" ||
-    v.type === "flux"
+    v.type === "flux" ||
+    v.type === "cpow" ||
+    v.type === "curve" ||
+    v.type === "lazysusan" ||
+    v.type === "oscilloscope" ||
+    v.type === "popcorn2" ||
+    v.type === "separation" ||
+    v.type === "wedge" ||
+    v.type === "wedge_julia" ||
+    v.type === "auger" ||
+    v.type === "mobius"
   ) {
     return jitterParametricVariationEntry(rng, v, spread);
   }
@@ -1258,6 +1277,261 @@ function jitterParametricVariationEntry(
       0,
       1,
     );
+  }
+  // flam3 batch 10, each to its editor span (ui.ts's PARAMETRIC_PARAM_BOUNDS).
+  if (v.cpowR !== undefined) {
+    result.cpowR = jitterExactFlam3Coefficient(rng, v.cpowR, spread, 3);
+  }
+  if (v.cpowI !== undefined) {
+    result.cpowI = jitterExactFlam3Coefficient(rng, v.cpowI, spread, 1);
+  }
+  if (v.cpowPower !== undefined) {
+    result.cpowPower = jitterExactFlam3Coefficient(rng, v.cpowPower, spread, 6);
+  }
+  if (v.curveXAmp !== undefined) {
+    result.curveXAmp = jitterExactFlam3Coefficient(rng, v.curveXAmp, spread, 3);
+  }
+  if (v.curveYAmp !== undefined) {
+    result.curveYAmp = jitterExactFlam3Coefficient(rng, v.curveYAmp, spread, 3);
+  }
+  if (v.curveXLength !== undefined) {
+    result.curveXLength = clamp(
+      jitterExactFlam3Coefficient(rng, v.curveXLength, spread, 3),
+      0,
+      3,
+    );
+  }
+  if (v.curveYLength !== undefined) {
+    result.curveYLength = clamp(
+      jitterExactFlam3Coefficient(rng, v.curveYLength, spread, 3),
+      0,
+      3,
+    );
+  }
+  if (v.lazysusanSpace !== undefined) {
+    result.lazysusanSpace = jitterExactFlam3Coefficient(
+      rng,
+      v.lazysusanSpace,
+      spread,
+      2,
+    );
+  }
+  if (v.lazysusanTwist !== undefined) {
+    result.lazysusanTwist = jitterExactFlam3Coefficient(
+      rng,
+      v.lazysusanTwist,
+      spread,
+      2,
+    );
+  }
+  if (v.lazysusanSpin !== undefined) {
+    result.lazysusanSpin = jitterExactFlam3Coefficient(
+      rng,
+      v.lazysusanSpin,
+      spread,
+      3.2,
+    );
+  }
+  if (v.lazysusanX !== undefined) {
+    result.lazysusanX = jitterExactFlam3Coefficient(
+      rng,
+      v.lazysusanX,
+      spread,
+      2,
+    );
+  }
+  if (v.lazysusanY !== undefined) {
+    result.lazysusanY = jitterExactFlam3Coefficient(
+      rng,
+      v.lazysusanY,
+      spread,
+      2,
+    );
+  }
+  if (v.oscilloscopeSeparation !== undefined) {
+    result.oscilloscopeSeparation = clamp(
+      jitterExactFlam3Coefficient(rng, v.oscilloscopeSeparation, spread, 2),
+      0,
+      2,
+    );
+  }
+  if (v.oscilloscopeFrequency !== undefined) {
+    result.oscilloscopeFrequency = jitterExactFlam3Coefficient(
+      rng,
+      v.oscilloscopeFrequency,
+      spread,
+      3.2,
+    );
+  }
+  if (v.oscilloscopeAmplitude !== undefined) {
+    result.oscilloscopeAmplitude = clamp(
+      jitterExactFlam3Coefficient(rng, v.oscilloscopeAmplitude, spread, 3),
+      0,
+      3,
+    );
+  }
+  if (v.oscilloscopeDamping !== undefined) {
+    result.oscilloscopeDamping = clamp(
+      jitterExactFlam3Coefficient(rng, v.oscilloscopeDamping, spread, 1),
+      0,
+      1,
+    );
+  }
+  if (v.popcorn2X !== undefined) {
+    result.popcorn2X = jitterExactFlam3Coefficient(
+      rng,
+      v.popcorn2X,
+      spread,
+      0.5,
+    );
+  }
+  if (v.popcorn2Y !== undefined) {
+    result.popcorn2Y = jitterExactFlam3Coefficient(
+      rng,
+      v.popcorn2Y,
+      spread,
+      0.5,
+    );
+  }
+  if (v.popcorn2C !== undefined) {
+    result.popcorn2C = jitterExactFlam3Coefficient(rng, v.popcorn2C, spread, 5);
+  }
+  if (v.separationX !== undefined) {
+    result.separationX = jitterExactFlam3Coefficient(
+      rng,
+      v.separationX,
+      spread,
+      2,
+    );
+  }
+  if (v.separationXInside !== undefined) {
+    result.separationXInside = jitterExactFlam3Coefficient(
+      rng,
+      v.separationXInside,
+      spread,
+      2,
+    );
+  }
+  if (v.separationY !== undefined) {
+    result.separationY = jitterExactFlam3Coefficient(
+      rng,
+      v.separationY,
+      spread,
+      2,
+    );
+  }
+  if (v.separationYInside !== undefined) {
+    result.separationYInside = jitterExactFlam3Coefficient(
+      rng,
+      v.separationYInside,
+      spread,
+      2,
+    );
+  }
+  if (v.wedgeAngle !== undefined) {
+    result.wedgeAngle = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeAngle,
+      spread,
+      3.2,
+    );
+  }
+  if (v.wedgeHole !== undefined) {
+    result.wedgeHole = jitterExactFlam3Coefficient(rng, v.wedgeHole, spread, 1);
+  }
+  if (v.wedgeCount !== undefined) {
+    result.wedgeCount = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeCount,
+      spread,
+      8,
+    );
+  }
+  if (v.wedgeSwirl !== undefined) {
+    result.wedgeSwirl = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeSwirl,
+      spread,
+      2,
+    );
+  }
+  if (v.wedgeJuliaPower !== undefined) {
+    result.wedgeJuliaPower = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeJuliaPower,
+      spread,
+      8,
+    );
+  }
+  if (v.wedgeJuliaDist !== undefined) {
+    result.wedgeJuliaDist = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeJuliaDist,
+      spread,
+      3,
+    );
+  }
+  if (v.wedgeJuliaCount !== undefined) {
+    result.wedgeJuliaCount = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeJuliaCount,
+      spread,
+      8,
+    );
+  }
+  if (v.wedgeJuliaAngle !== undefined) {
+    result.wedgeJuliaAngle = jitterExactFlam3Coefficient(
+      rng,
+      v.wedgeJuliaAngle,
+      spread,
+      3.2,
+    );
+  }
+  if (v.augerFreq !== undefined) {
+    result.augerFreq = jitterExactFlam3Coefficient(rng, v.augerFreq, spread, 6);
+  }
+  if (v.augerWeight !== undefined) {
+    result.augerWeight = jitterExactFlam3Coefficient(
+      rng,
+      v.augerWeight,
+      spread,
+      1,
+    );
+  }
+  if (v.augerSym !== undefined) {
+    result.augerSym = jitterExactFlam3Coefficient(rng, v.augerSym, spread, 1);
+  }
+  if (v.augerScale !== undefined) {
+    result.augerScale = jitterExactFlam3Coefficient(
+      rng,
+      v.augerScale,
+      spread,
+      1,
+    );
+  }
+  if (v.mobiusReA !== undefined) {
+    result.mobiusReA = jitterExactFlam3Coefficient(rng, v.mobiusReA, spread, 1);
+  }
+  if (v.mobiusImA !== undefined) {
+    result.mobiusImA = jitterExactFlam3Coefficient(rng, v.mobiusImA, spread, 1);
+  }
+  if (v.mobiusReB !== undefined) {
+    result.mobiusReB = jitterExactFlam3Coefficient(rng, v.mobiusReB, spread, 1);
+  }
+  if (v.mobiusImB !== undefined) {
+    result.mobiusImB = jitterExactFlam3Coefficient(rng, v.mobiusImB, spread, 1);
+  }
+  if (v.mobiusReC !== undefined) {
+    result.mobiusReC = jitterExactFlam3Coefficient(rng, v.mobiusReC, spread, 1);
+  }
+  if (v.mobiusImC !== undefined) {
+    result.mobiusImC = jitterExactFlam3Coefficient(rng, v.mobiusImC, spread, 1);
+  }
+  if (v.mobiusReD !== undefined) {
+    result.mobiusReD = jitterExactFlam3Coefficient(rng, v.mobiusReD, spread, 1);
+  }
+  if (v.mobiusImD !== undefined) {
+    result.mobiusImD = jitterExactFlam3Coefficient(rng, v.mobiusImD, spread, 1);
   }
   if (v.julianDist !== undefined) {
     result.julianDist = jitterVariationCoefficient(rng, v.julianDist, spread);

@@ -892,6 +892,16 @@ describe("variationLaneParams", () => {
       stripes: 2,
       whorl: 2,
       flux: 1,
+      cpow: 3,
+      curve: 4,
+      lazysusan: 5,
+      oscilloscope: 4,
+      popcorn2: 3,
+      separation: 4,
+      wedge: 4,
+      wedge_julia: 4,
+      auger: 4,
+      mobius: 8,
     };
     for (const type of VARIATION_TYPES) {
       expect(variationLaneParams({ type, weight: 1 })).toHaveLength(
@@ -3109,6 +3119,16 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       stripes: 91,
       whorl: 92,
       flux: 93,
+      cpow: 94,
+      curve: 95,
+      lazysusan: 96,
+      oscilloscope: 97,
+      popcorn2: 98,
+      separation: 99,
+      wedge: 100,
+      wedge_julia: 101,
+      auger: 102,
+      mobius: 103,
     });
   });
 

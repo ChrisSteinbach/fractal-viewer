@@ -1,4 +1,5 @@
 import { MAX_TRANSFORMS } from "../fractal/chaos-game";
+import { VARIATION_TYPES } from "../fractal/types";
 import { sierpinskiTetrahedron } from "../fractal/presets";
 import { MAX_SHAPE_PARTS } from "../fractal/shapes";
 import {
@@ -642,10 +643,14 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
     [
       "too many variations",
       (s) => {
-        s.transforms[0].variations = Array.from({ length: 100 }, () => ({
-          type: "linear" as const,
-          weight: 1,
-        }));
+        // One past the cap (one entry per known type).
+        s.transforms[0].variations = Array.from(
+          { length: VARIATION_TYPES.length + 1 },
+          () => ({
+            type: "linear" as const,
+            weight: 1,
+          }),
+        );
       },
     ],
   ])("rejects document cap violations: %s", (_name, change) => {

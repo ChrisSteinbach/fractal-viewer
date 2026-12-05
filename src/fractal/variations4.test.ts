@@ -711,3 +711,65 @@ describe("4D flam3 batch 9 parity", () => {
     }
   });
 });
+
+describe("4D flam3 batch 10 parity", () => {
+  it("lifts every batch-10 warp exactly through xy at authored parameters, z and w carried", () => {
+    const cases: Variation[] = [
+      { type: "cpow", weight: 0.6, cpowR: 1.4, cpowI: 0.3, cpowPower: 3 },
+      { type: "curve", weight: 0.6, curveXAmp: 1.5, curveYAmp: -0.9 },
+      {
+        type: "lazysusan",
+        weight: 0.6,
+        lazysusanSpace: 0.6,
+        lazysusanTwist: -1.2,
+        lazysusanSpin: 0.8,
+        lazysusanX: 0.3,
+        lazysusanY: -0.25,
+      },
+      { type: "lazysusan", weight: -1.2, lazysusanSpace: 0.6 },
+      { type: "oscilloscope", weight: 0.6, oscilloscopeDamping: 0.6 },
+      { type: "popcorn2", weight: 0.6, popcorn2X: 0.15, popcorn2C: 2.5 },
+      {
+        type: "separation",
+        weight: 0.6,
+        separationX: 0.5,
+        separationYInside: 0.7,
+      },
+      { type: "wedge", weight: 0.6, wedgeAngle: 1.8, wedgeCount: 3 },
+      {
+        type: "wedge_julia",
+        weight: 0.6,
+        wedgeJuliaPower: 4,
+        wedgeJuliaDist: 1,
+        wedgeJuliaCount: 2,
+        wedgeJuliaAngle: 1.6,
+      },
+      { type: "auger", weight: 0.6, augerFreq: 3, augerSym: 0.4 },
+      {
+        type: "mobius",
+        weight: 0.6,
+        mobiusReA: -0.6,
+        mobiusImA: 0.45,
+        mobiusReC: -0.8,
+        mobiusReD: 0.71,
+      },
+    ];
+    for (const v of cases) {
+      const blend3 = composeVariations([v])!;
+      const blend4 = composeVariations4([v])!;
+      for (const [x, y, z, w] of [
+        [0.3, -0.8, 0.2, -0.4],
+        [-1.1, 0.7, -0.25, 0.6],
+        [0.2, 0.1, 1, 2],
+        [0, 0, 2, -3],
+      ] as const) {
+        const a = blend3(x, y, z, mulberry32(17));
+        const b = blend4(x, y, z, w, mulberry32(17));
+        expect(b[0], v.type).toBe(a[0]);
+        expect(b[1], v.type).toBe(a[1]);
+        expect(b[2], v.type).toBe(a[2]);
+        expect(b[3], v.type).toBe(v.weight * w);
+      }
+    }
+  });
+});

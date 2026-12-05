@@ -897,6 +897,16 @@ describe("analyzeSurfaceSystem4 eligibility", () => {
       "stripes",
       "whorl",
       "flux",
+      "cpow",
+      "curve",
+      "lazysusan",
+      "oscilloscope",
+      "popcorn2",
+      "separation",
+      "wedge",
+      "wedge_julia",
+      "auger",
+      "mobius",
     ] as const) {
       const analysis = analyzeSurfaceSystem4([
         map4({ variations: [{ type, weight: 1 }] }),

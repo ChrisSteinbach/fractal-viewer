@@ -168,6 +168,16 @@ import {
   CLASSIC_SPLITS_PARAMS,
   CLASSIC_STRIPES_PARAMS,
   CLASSIC_WHORL_PARAMS,
+  CLASSIC_CPOW_PARAMS,
+  CLASSIC_CURVE_PARAMS,
+  CLASSIC_LAZYSUSAN_PARAMS,
+  CLASSIC_OSCILLOSCOPE_PARAMS,
+  CLASSIC_POPCORN2_PARAMS,
+  CLASSIC_SEPARATION_PARAMS,
+  CLASSIC_WEDGE_PARAMS,
+  CLASSIC_WEDGE_JULIA_PARAMS,
+  CLASSIC_AUGER_PARAMS,
+  CLASSIC_MOBIUS_PARAMS,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
 } from "./variations";
@@ -405,6 +415,49 @@ type VariationInfo = {
   whorlInside?: number;
   whorlOutside?: number;
   fluxSpread?: number;
+  cpowR?: number;
+  cpowI?: number;
+  cpowPower?: number;
+  curveXAmp?: number;
+  curveYAmp?: number;
+  curveXLength?: number;
+  curveYLength?: number;
+  lazysusanSpace?: number;
+  lazysusanTwist?: number;
+  lazysusanSpin?: number;
+  lazysusanX?: number;
+  lazysusanY?: number;
+  oscilloscopeSeparation?: number;
+  oscilloscopeFrequency?: number;
+  oscilloscopeAmplitude?: number;
+  oscilloscopeDamping?: number;
+  popcorn2X?: number;
+  popcorn2Y?: number;
+  popcorn2C?: number;
+  separationX?: number;
+  separationXInside?: number;
+  separationY?: number;
+  separationYInside?: number;
+  wedgeAngle?: number;
+  wedgeHole?: number;
+  wedgeCount?: number;
+  wedgeSwirl?: number;
+  wedgeJuliaPower?: number;
+  wedgeJuliaDist?: number;
+  wedgeJuliaCount?: number;
+  wedgeJuliaAngle?: number;
+  augerFreq?: number;
+  augerWeight?: number;
+  augerSym?: number;
+  augerScale?: number;
+  mobiusReA?: number;
+  mobiusImA?: number;
+  mobiusReB?: number;
+  mobiusImB?: number;
+  mobiusReC?: number;
+  mobiusImC?: number;
+  mobiusReD?: number;
+  mobiusImD?: number;
 };
 
 /** Sum a variation list into a type -> {@link VariationInfo} map (duplicate
@@ -493,6 +546,49 @@ function variationInfo(
         whorlInside: v.whorlInside,
         whorlOutside: v.whorlOutside,
         fluxSpread: v.fluxSpread,
+        cpowR: v.cpowR,
+        cpowI: v.cpowI,
+        cpowPower: v.cpowPower,
+        curveXAmp: v.curveXAmp,
+        curveYAmp: v.curveYAmp,
+        curveXLength: v.curveXLength,
+        curveYLength: v.curveYLength,
+        lazysusanSpace: v.lazysusanSpace,
+        lazysusanTwist: v.lazysusanTwist,
+        lazysusanSpin: v.lazysusanSpin,
+        lazysusanX: v.lazysusanX,
+        lazysusanY: v.lazysusanY,
+        oscilloscopeSeparation: v.oscilloscopeSeparation,
+        oscilloscopeFrequency: v.oscilloscopeFrequency,
+        oscilloscopeAmplitude: v.oscilloscopeAmplitude,
+        oscilloscopeDamping: v.oscilloscopeDamping,
+        popcorn2X: v.popcorn2X,
+        popcorn2Y: v.popcorn2Y,
+        popcorn2C: v.popcorn2C,
+        separationX: v.separationX,
+        separationXInside: v.separationXInside,
+        separationY: v.separationY,
+        separationYInside: v.separationYInside,
+        wedgeAngle: v.wedgeAngle,
+        wedgeHole: v.wedgeHole,
+        wedgeCount: v.wedgeCount,
+        wedgeSwirl: v.wedgeSwirl,
+        wedgeJuliaPower: v.wedgeJuliaPower,
+        wedgeJuliaDist: v.wedgeJuliaDist,
+        wedgeJuliaCount: v.wedgeJuliaCount,
+        wedgeJuliaAngle: v.wedgeJuliaAngle,
+        augerFreq: v.augerFreq,
+        augerWeight: v.augerWeight,
+        augerSym: v.augerSym,
+        augerScale: v.augerScale,
+        mobiusReA: v.mobiusReA,
+        mobiusImA: v.mobiusImA,
+        mobiusReB: v.mobiusReB,
+        mobiusImB: v.mobiusImB,
+        mobiusReC: v.mobiusReC,
+        mobiusImC: v.mobiusImC,
+        mobiusReD: v.mobiusReD,
+        mobiusImD: v.mobiusImD,
       });
       continue;
     }
@@ -574,6 +670,61 @@ function variationInfo(
     if (v.whorlInside !== undefined) existing.whorlInside = v.whorlInside;
     if (v.whorlOutside !== undefined) existing.whorlOutside = v.whorlOutside;
     if (v.fluxSpread !== undefined) existing.fluxSpread = v.fluxSpread;
+    if (v.cpowR !== undefined) existing.cpowR = v.cpowR;
+    if (v.cpowI !== undefined) existing.cpowI = v.cpowI;
+    if (v.cpowPower !== undefined) existing.cpowPower = v.cpowPower;
+    if (v.curveXAmp !== undefined) existing.curveXAmp = v.curveXAmp;
+    if (v.curveYAmp !== undefined) existing.curveYAmp = v.curveYAmp;
+    if (v.curveXLength !== undefined) existing.curveXLength = v.curveXLength;
+    if (v.curveYLength !== undefined) existing.curveYLength = v.curveYLength;
+    if (v.lazysusanSpace !== undefined)
+      existing.lazysusanSpace = v.lazysusanSpace;
+    if (v.lazysusanTwist !== undefined)
+      existing.lazysusanTwist = v.lazysusanTwist;
+    if (v.lazysusanSpin !== undefined) existing.lazysusanSpin = v.lazysusanSpin;
+    if (v.lazysusanX !== undefined) existing.lazysusanX = v.lazysusanX;
+    if (v.lazysusanY !== undefined) existing.lazysusanY = v.lazysusanY;
+    if (v.oscilloscopeSeparation !== undefined)
+      existing.oscilloscopeSeparation = v.oscilloscopeSeparation;
+    if (v.oscilloscopeFrequency !== undefined)
+      existing.oscilloscopeFrequency = v.oscilloscopeFrequency;
+    if (v.oscilloscopeAmplitude !== undefined)
+      existing.oscilloscopeAmplitude = v.oscilloscopeAmplitude;
+    if (v.oscilloscopeDamping !== undefined)
+      existing.oscilloscopeDamping = v.oscilloscopeDamping;
+    if (v.popcorn2X !== undefined) existing.popcorn2X = v.popcorn2X;
+    if (v.popcorn2Y !== undefined) existing.popcorn2Y = v.popcorn2Y;
+    if (v.popcorn2C !== undefined) existing.popcorn2C = v.popcorn2C;
+    if (v.separationX !== undefined) existing.separationX = v.separationX;
+    if (v.separationXInside !== undefined)
+      existing.separationXInside = v.separationXInside;
+    if (v.separationY !== undefined) existing.separationY = v.separationY;
+    if (v.separationYInside !== undefined)
+      existing.separationYInside = v.separationYInside;
+    if (v.wedgeAngle !== undefined) existing.wedgeAngle = v.wedgeAngle;
+    if (v.wedgeHole !== undefined) existing.wedgeHole = v.wedgeHole;
+    if (v.wedgeCount !== undefined) existing.wedgeCount = v.wedgeCount;
+    if (v.wedgeSwirl !== undefined) existing.wedgeSwirl = v.wedgeSwirl;
+    if (v.wedgeJuliaPower !== undefined)
+      existing.wedgeJuliaPower = v.wedgeJuliaPower;
+    if (v.wedgeJuliaDist !== undefined)
+      existing.wedgeJuliaDist = v.wedgeJuliaDist;
+    if (v.wedgeJuliaCount !== undefined)
+      existing.wedgeJuliaCount = v.wedgeJuliaCount;
+    if (v.wedgeJuliaAngle !== undefined)
+      existing.wedgeJuliaAngle = v.wedgeJuliaAngle;
+    if (v.augerFreq !== undefined) existing.augerFreq = v.augerFreq;
+    if (v.augerWeight !== undefined) existing.augerWeight = v.augerWeight;
+    if (v.augerSym !== undefined) existing.augerSym = v.augerSym;
+    if (v.augerScale !== undefined) existing.augerScale = v.augerScale;
+    if (v.mobiusReA !== undefined) existing.mobiusReA = v.mobiusReA;
+    if (v.mobiusImA !== undefined) existing.mobiusImA = v.mobiusImA;
+    if (v.mobiusReB !== undefined) existing.mobiusReB = v.mobiusReB;
+    if (v.mobiusImB !== undefined) existing.mobiusImB = v.mobiusImB;
+    if (v.mobiusReC !== undefined) existing.mobiusReC = v.mobiusReC;
+    if (v.mobiusImC !== undefined) existing.mobiusImC = v.mobiusImC;
+    if (v.mobiusReD !== undefined) existing.mobiusReD = v.mobiusReD;
+    if (v.mobiusImD !== undefined) existing.mobiusImD = v.mobiusImD;
   }
   return info;
 }
@@ -1080,6 +1231,303 @@ function lerpVariations(
       t,
     );
     if (fluxSpread !== undefined) result.fluxSpread = fluxSpread;
+    const cpowR = lerpOptional(av?.cpowR, bv?.cpowR, CLASSIC_CPOW_PARAMS.r, t);
+    if (cpowR !== undefined) result.cpowR = cpowR;
+    const cpowI = lerpOptional(av?.cpowI, bv?.cpowI, CLASSIC_CPOW_PARAMS.i, t);
+    if (cpowI !== undefined) result.cpowI = cpowI;
+    const cpowPower = lerpOptional(
+      av?.cpowPower,
+      bv?.cpowPower,
+      CLASSIC_CPOW_PARAMS.power,
+      t,
+    );
+    if (cpowPower !== undefined) result.cpowPower = cpowPower;
+    const curveXAmp = lerpOptional(
+      av?.curveXAmp,
+      bv?.curveXAmp,
+      CLASSIC_CURVE_PARAMS.xAmp,
+      t,
+    );
+    if (curveXAmp !== undefined) result.curveXAmp = curveXAmp;
+    const curveYAmp = lerpOptional(
+      av?.curveYAmp,
+      bv?.curveYAmp,
+      CLASSIC_CURVE_PARAMS.yAmp,
+      t,
+    );
+    if (curveYAmp !== undefined) result.curveYAmp = curveYAmp;
+    const curveXLength = lerpOptional(
+      av?.curveXLength,
+      bv?.curveXLength,
+      CLASSIC_CURVE_PARAMS.xLength,
+      t,
+    );
+    if (curveXLength !== undefined) result.curveXLength = curveXLength;
+    const curveYLength = lerpOptional(
+      av?.curveYLength,
+      bv?.curveYLength,
+      CLASSIC_CURVE_PARAMS.yLength,
+      t,
+    );
+    if (curveYLength !== undefined) result.curveYLength = curveYLength;
+    const lazysusanSpace = lerpOptional(
+      av?.lazysusanSpace,
+      bv?.lazysusanSpace,
+      CLASSIC_LAZYSUSAN_PARAMS.space,
+      t,
+    );
+    if (lazysusanSpace !== undefined) result.lazysusanSpace = lazysusanSpace;
+    const lazysusanTwist = lerpOptional(
+      av?.lazysusanTwist,
+      bv?.lazysusanTwist,
+      CLASSIC_LAZYSUSAN_PARAMS.twist,
+      t,
+    );
+    if (lazysusanTwist !== undefined) result.lazysusanTwist = lazysusanTwist;
+    const lazysusanSpin = lerpOptional(
+      av?.lazysusanSpin,
+      bv?.lazysusanSpin,
+      CLASSIC_LAZYSUSAN_PARAMS.spin,
+      t,
+    );
+    if (lazysusanSpin !== undefined) result.lazysusanSpin = lazysusanSpin;
+    const lazysusanX = lerpOptional(
+      av?.lazysusanX,
+      bv?.lazysusanX,
+      CLASSIC_LAZYSUSAN_PARAMS.x,
+      t,
+    );
+    if (lazysusanX !== undefined) result.lazysusanX = lazysusanX;
+    const lazysusanY = lerpOptional(
+      av?.lazysusanY,
+      bv?.lazysusanY,
+      CLASSIC_LAZYSUSAN_PARAMS.y,
+      t,
+    );
+    if (lazysusanY !== undefined) result.lazysusanY = lazysusanY;
+    const oscilloscopeSeparation = lerpOptional(
+      av?.oscilloscopeSeparation,
+      bv?.oscilloscopeSeparation,
+      CLASSIC_OSCILLOSCOPE_PARAMS.separation,
+      t,
+    );
+    if (oscilloscopeSeparation !== undefined)
+      result.oscilloscopeSeparation = oscilloscopeSeparation;
+    const oscilloscopeFrequency = lerpOptional(
+      av?.oscilloscopeFrequency,
+      bv?.oscilloscopeFrequency,
+      CLASSIC_OSCILLOSCOPE_PARAMS.frequency,
+      t,
+    );
+    if (oscilloscopeFrequency !== undefined)
+      result.oscilloscopeFrequency = oscilloscopeFrequency;
+    const oscilloscopeAmplitude = lerpOptional(
+      av?.oscilloscopeAmplitude,
+      bv?.oscilloscopeAmplitude,
+      CLASSIC_OSCILLOSCOPE_PARAMS.amplitude,
+      t,
+    );
+    if (oscilloscopeAmplitude !== undefined)
+      result.oscilloscopeAmplitude = oscilloscopeAmplitude;
+    const oscilloscopeDamping = lerpOptional(
+      av?.oscilloscopeDamping,
+      bv?.oscilloscopeDamping,
+      CLASSIC_OSCILLOSCOPE_PARAMS.damping,
+      t,
+    );
+    if (oscilloscopeDamping !== undefined)
+      result.oscilloscopeDamping = oscilloscopeDamping;
+    const popcorn2X = lerpOptional(
+      av?.popcorn2X,
+      bv?.popcorn2X,
+      CLASSIC_POPCORN2_PARAMS.x,
+      t,
+    );
+    if (popcorn2X !== undefined) result.popcorn2X = popcorn2X;
+    const popcorn2Y = lerpOptional(
+      av?.popcorn2Y,
+      bv?.popcorn2Y,
+      CLASSIC_POPCORN2_PARAMS.y,
+      t,
+    );
+    if (popcorn2Y !== undefined) result.popcorn2Y = popcorn2Y;
+    const popcorn2C = lerpOptional(
+      av?.popcorn2C,
+      bv?.popcorn2C,
+      CLASSIC_POPCORN2_PARAMS.c,
+      t,
+    );
+    if (popcorn2C !== undefined) result.popcorn2C = popcorn2C;
+    const separationX = lerpOptional(
+      av?.separationX,
+      bv?.separationX,
+      CLASSIC_SEPARATION_PARAMS.x,
+      t,
+    );
+    if (separationX !== undefined) result.separationX = separationX;
+    const separationXInside = lerpOptional(
+      av?.separationXInside,
+      bv?.separationXInside,
+      CLASSIC_SEPARATION_PARAMS.xInside,
+      t,
+    );
+    if (separationXInside !== undefined)
+      result.separationXInside = separationXInside;
+    const separationY = lerpOptional(
+      av?.separationY,
+      bv?.separationY,
+      CLASSIC_SEPARATION_PARAMS.y,
+      t,
+    );
+    if (separationY !== undefined) result.separationY = separationY;
+    const separationYInside = lerpOptional(
+      av?.separationYInside,
+      bv?.separationYInside,
+      CLASSIC_SEPARATION_PARAMS.yInside,
+      t,
+    );
+    if (separationYInside !== undefined)
+      result.separationYInside = separationYInside;
+    const wedgeAngle = lerpOptional(
+      av?.wedgeAngle,
+      bv?.wedgeAngle,
+      CLASSIC_WEDGE_PARAMS.angle,
+      t,
+    );
+    if (wedgeAngle !== undefined) result.wedgeAngle = wedgeAngle;
+    const wedgeHole = lerpOptional(
+      av?.wedgeHole,
+      bv?.wedgeHole,
+      CLASSIC_WEDGE_PARAMS.hole,
+      t,
+    );
+    if (wedgeHole !== undefined) result.wedgeHole = wedgeHole;
+    const wedgeCount = lerpOptional(
+      av?.wedgeCount,
+      bv?.wedgeCount,
+      CLASSIC_WEDGE_PARAMS.count,
+      t,
+    );
+    if (wedgeCount !== undefined) result.wedgeCount = wedgeCount;
+    const wedgeSwirl = lerpOptional(
+      av?.wedgeSwirl,
+      bv?.wedgeSwirl,
+      CLASSIC_WEDGE_PARAMS.swirl,
+      t,
+    );
+    if (wedgeSwirl !== undefined) result.wedgeSwirl = wedgeSwirl;
+    const wedgeJuliaPower = lerpOptional(
+      av?.wedgeJuliaPower,
+      bv?.wedgeJuliaPower,
+      CLASSIC_WEDGE_JULIA_PARAMS.power,
+      t,
+    );
+    if (wedgeJuliaPower !== undefined) result.wedgeJuliaPower = wedgeJuliaPower;
+    const wedgeJuliaDist = lerpOptional(
+      av?.wedgeJuliaDist,
+      bv?.wedgeJuliaDist,
+      CLASSIC_WEDGE_JULIA_PARAMS.dist,
+      t,
+    );
+    if (wedgeJuliaDist !== undefined) result.wedgeJuliaDist = wedgeJuliaDist;
+    const wedgeJuliaCount = lerpOptional(
+      av?.wedgeJuliaCount,
+      bv?.wedgeJuliaCount,
+      CLASSIC_WEDGE_JULIA_PARAMS.count,
+      t,
+    );
+    if (wedgeJuliaCount !== undefined) result.wedgeJuliaCount = wedgeJuliaCount;
+    const wedgeJuliaAngle = lerpOptional(
+      av?.wedgeJuliaAngle,
+      bv?.wedgeJuliaAngle,
+      CLASSIC_WEDGE_JULIA_PARAMS.angle,
+      t,
+    );
+    if (wedgeJuliaAngle !== undefined) result.wedgeJuliaAngle = wedgeJuliaAngle;
+    const augerFreq = lerpOptional(
+      av?.augerFreq,
+      bv?.augerFreq,
+      CLASSIC_AUGER_PARAMS.freq,
+      t,
+    );
+    if (augerFreq !== undefined) result.augerFreq = augerFreq;
+    const augerWeight = lerpOptional(
+      av?.augerWeight,
+      bv?.augerWeight,
+      CLASSIC_AUGER_PARAMS.weight,
+      t,
+    );
+    if (augerWeight !== undefined) result.augerWeight = augerWeight;
+    const augerSym = lerpOptional(
+      av?.augerSym,
+      bv?.augerSym,
+      CLASSIC_AUGER_PARAMS.sym,
+      t,
+    );
+    if (augerSym !== undefined) result.augerSym = augerSym;
+    const augerScale = lerpOptional(
+      av?.augerScale,
+      bv?.augerScale,
+      CLASSIC_AUGER_PARAMS.scale,
+      t,
+    );
+    if (augerScale !== undefined) result.augerScale = augerScale;
+    const mobiusReA = lerpOptional(
+      av?.mobiusReA,
+      bv?.mobiusReA,
+      CLASSIC_MOBIUS_PARAMS.reA,
+      t,
+    );
+    if (mobiusReA !== undefined) result.mobiusReA = mobiusReA;
+    const mobiusImA = lerpOptional(
+      av?.mobiusImA,
+      bv?.mobiusImA,
+      CLASSIC_MOBIUS_PARAMS.imA,
+      t,
+    );
+    if (mobiusImA !== undefined) result.mobiusImA = mobiusImA;
+    const mobiusReB = lerpOptional(
+      av?.mobiusReB,
+      bv?.mobiusReB,
+      CLASSIC_MOBIUS_PARAMS.reB,
+      t,
+    );
+    if (mobiusReB !== undefined) result.mobiusReB = mobiusReB;
+    const mobiusImB = lerpOptional(
+      av?.mobiusImB,
+      bv?.mobiusImB,
+      CLASSIC_MOBIUS_PARAMS.imB,
+      t,
+    );
+    if (mobiusImB !== undefined) result.mobiusImB = mobiusImB;
+    const mobiusReC = lerpOptional(
+      av?.mobiusReC,
+      bv?.mobiusReC,
+      CLASSIC_MOBIUS_PARAMS.reC,
+      t,
+    );
+    if (mobiusReC !== undefined) result.mobiusReC = mobiusReC;
+    const mobiusImC = lerpOptional(
+      av?.mobiusImC,
+      bv?.mobiusImC,
+      CLASSIC_MOBIUS_PARAMS.imC,
+      t,
+    );
+    if (mobiusImC !== undefined) result.mobiusImC = mobiusImC;
+    const mobiusReD = lerpOptional(
+      av?.mobiusReD,
+      bv?.mobiusReD,
+      CLASSIC_MOBIUS_PARAMS.reD,
+      t,
+    );
+    if (mobiusReD !== undefined) result.mobiusReD = mobiusReD;
+    const mobiusImD = lerpOptional(
+      av?.mobiusImD,
+      bv?.mobiusImD,
+      CLASSIC_MOBIUS_PARAMS.imD,
+      t,
+    );
+    if (mobiusImD !== undefined) result.mobiusImD = mobiusImD;
     return result;
   });
 }

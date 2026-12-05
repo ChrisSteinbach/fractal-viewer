@@ -591,6 +591,82 @@ describe("decodeFlameFile", () => {
     expect(snap.transforms[0].variations).toEqual(variations);
   });
 
+  it("imports flam3 batch 10 by name with its parameters, flam3's alias spellings included", () => {
+    const xml = `<flame><xform weight="1" cpow="0.1" cpow_r="1.4" cpow_i="0.3" cpow_power="3" curve="0.1" curve_xamp="1.5" curve_ylength="2" lazysusan="0.2" lazysusan_spin="0.8" lazysusan_x="0.3" oscilloscope="0.1" oscope_frequency="2" oscilloscope_damping="0.6" popcorn2="0.1" popcorn2_c="2.5" separation="0.1" separation_x="0.5" wedge="0.1" wedge_count="3" wedge_julia="0.1" wedge_julia_power="4" wedge_julia_dist="1" auger="0.1" auger_freq="3" mobius="0.1" Re_A="1" mobius_im_a="0.4" Im_D="-0.2" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "cpow", weight: 0.1, cpowR: 1.4, cpowI: 0.3, cpowPower: 3 },
+      { type: "curve", weight: 0.1, curveXAmp: 1.5, curveYLength: 2 },
+      { type: "lazysusan", weight: 0.2, lazysusanSpin: 0.8, lazysusanX: 0.3 },
+      {
+        type: "oscilloscope",
+        weight: 0.1,
+        oscilloscopeFrequency: 2,
+        oscilloscopeDamping: 0.6,
+      },
+      { type: "popcorn2", weight: 0.1, popcorn2C: 2.5 },
+      { type: "separation", weight: 0.1, separationX: 0.5 },
+      { type: "wedge", weight: 0.1, wedgeCount: 3 },
+      {
+        type: "wedge_julia",
+        weight: 0.1,
+        wedgeJuliaPower: 4,
+        wedgeJuliaDist: 1,
+      },
+      { type: "auger", weight: 0.1, augerFreq: 3 },
+      {
+        type: "mobius",
+        weight: 0.1,
+        mobiusReA: 1,
+        mobiusImA: 0.4,
+        mobiusImD: -0.2,
+      },
+    ]);
+  });
+
+  it("exports batch 10's parameters by the names flam3 writes, only where they leave its defaults", () => {
+    const variations: Variation[] = [
+      { type: "cpow", weight: 0.1, cpowR: 1.4, cpowPower: 1 },
+      {
+        type: "oscilloscope",
+        weight: 0.1,
+        oscilloscopeSeparation: 0.7,
+        oscilloscopeFrequency: Math.PI,
+      },
+      { type: "auger", weight: 0.1, augerWeight: 0.8 },
+      { type: "mobius", weight: 0.1, mobiusReA: 1, mobiusImD: -0.2 },
+    ];
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations,
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch10");
+    expect(exported.xml).toContain('cpow_r="1.4"');
+    expect(exported.xml).not.toContain("cpow_power");
+    expect(exported.xml).toContain('oscilloscope_separation="0.7"');
+    expect(exported.xml).not.toContain("frequency");
+    expect(exported.xml).toContain('mobius_re_a="1"');
+    expect(exported.xml).toContain('mobius_im_d="-0.2"');
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "cpow", weight: 0.1, cpowR: 1.4 },
+      { type: "oscilloscope", weight: 0.1, oscilloscopeSeparation: 0.7 },
+      ...variations.slice(2),
+    ]);
+  });
+
   it("imports flam3 batch 9 by name with its parameters and no unsupported warning", () => {
     const xml = `<flame><xform weight="1" whorl_outside="0.7" cell="0.1" cell_size="1.5" escher="0.2" escher_beta="0.8" modulus="0.3" modulus_x="0.6" modulus_y="-0.3" splits="0.2" splits_x="1" splits_y="-1" stripes="0.3" stripes_space="0.5" stripes_warp="2" whorl="0.6" whorl_inside="0.5" flux="0.25" flux_spread="0.75" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
     const file = decodeFlameFile(xml)!;

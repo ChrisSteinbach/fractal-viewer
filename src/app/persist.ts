@@ -1709,6 +1709,103 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (whorlOutside !== undefined) decoded.whorlOutside = whorlOutside;
     const fluxSpread = decodeVariationParam(v.fluxSpread);
     if (fluxSpread !== undefined) decoded.fluxSpread = fluxSpread;
+    const cpowR = decodeVariationParam(v.cpowR);
+    if (cpowR !== undefined) decoded.cpowR = cpowR;
+    const cpowI = decodeVariationParam(v.cpowI);
+    if (cpowI !== undefined) decoded.cpowI = cpowI;
+    const cpowPower = decodeVariationParam(v.cpowPower);
+    if (cpowPower !== undefined) decoded.cpowPower = cpowPower;
+    const curveXAmp = decodeVariationParam(v.curveXAmp);
+    if (curveXAmp !== undefined) decoded.curveXAmp = curveXAmp;
+    const curveYAmp = decodeVariationParam(v.curveYAmp);
+    if (curveYAmp !== undefined) decoded.curveYAmp = curveYAmp;
+    const curveXLength = decodeVariationParam(v.curveXLength);
+    if (curveXLength !== undefined) decoded.curveXLength = curveXLength;
+    const curveYLength = decodeVariationParam(v.curveYLength);
+    if (curveYLength !== undefined) decoded.curveYLength = curveYLength;
+    const lazysusanSpace = decodeVariationParam(v.lazysusanSpace);
+    if (lazysusanSpace !== undefined) decoded.lazysusanSpace = lazysusanSpace;
+    const lazysusanTwist = decodeVariationParam(v.lazysusanTwist);
+    if (lazysusanTwist !== undefined) decoded.lazysusanTwist = lazysusanTwist;
+    const lazysusanSpin = decodeVariationParam(v.lazysusanSpin);
+    if (lazysusanSpin !== undefined) decoded.lazysusanSpin = lazysusanSpin;
+    const lazysusanX = decodeVariationParam(v.lazysusanX);
+    if (lazysusanX !== undefined) decoded.lazysusanX = lazysusanX;
+    const lazysusanY = decodeVariationParam(v.lazysusanY);
+    if (lazysusanY !== undefined) decoded.lazysusanY = lazysusanY;
+    const oscilloscopeSeparation = decodeVariationParam(
+      v.oscilloscopeSeparation,
+    );
+    if (oscilloscopeSeparation !== undefined)
+      decoded.oscilloscopeSeparation = oscilloscopeSeparation;
+    const oscilloscopeFrequency = decodeVariationParam(v.oscilloscopeFrequency);
+    if (oscilloscopeFrequency !== undefined)
+      decoded.oscilloscopeFrequency = oscilloscopeFrequency;
+    const oscilloscopeAmplitude = decodeVariationParam(v.oscilloscopeAmplitude);
+    if (oscilloscopeAmplitude !== undefined)
+      decoded.oscilloscopeAmplitude = oscilloscopeAmplitude;
+    const oscilloscopeDamping = decodeVariationParam(v.oscilloscopeDamping);
+    if (oscilloscopeDamping !== undefined)
+      decoded.oscilloscopeDamping = oscilloscopeDamping;
+    const popcorn2X = decodeVariationParam(v.popcorn2X);
+    if (popcorn2X !== undefined) decoded.popcorn2X = popcorn2X;
+    const popcorn2Y = decodeVariationParam(v.popcorn2Y);
+    if (popcorn2Y !== undefined) decoded.popcorn2Y = popcorn2Y;
+    const popcorn2C = decodeVariationParam(v.popcorn2C);
+    if (popcorn2C !== undefined) decoded.popcorn2C = popcorn2C;
+    const separationX = decodeVariationParam(v.separationX);
+    if (separationX !== undefined) decoded.separationX = separationX;
+    const separationXInside = decodeVariationParam(v.separationXInside);
+    if (separationXInside !== undefined)
+      decoded.separationXInside = separationXInside;
+    const separationY = decodeVariationParam(v.separationY);
+    if (separationY !== undefined) decoded.separationY = separationY;
+    const separationYInside = decodeVariationParam(v.separationYInside);
+    if (separationYInside !== undefined)
+      decoded.separationYInside = separationYInside;
+    const wedgeAngle = decodeVariationParam(v.wedgeAngle);
+    if (wedgeAngle !== undefined) decoded.wedgeAngle = wedgeAngle;
+    const wedgeHole = decodeVariationParam(v.wedgeHole);
+    if (wedgeHole !== undefined) decoded.wedgeHole = wedgeHole;
+    const wedgeCount = decodeVariationParam(v.wedgeCount);
+    if (wedgeCount !== undefined) decoded.wedgeCount = wedgeCount;
+    const wedgeSwirl = decodeVariationParam(v.wedgeSwirl);
+    if (wedgeSwirl !== undefined) decoded.wedgeSwirl = wedgeSwirl;
+    const wedgeJuliaPower = decodeVariationParam(v.wedgeJuliaPower);
+    if (wedgeJuliaPower !== undefined)
+      decoded.wedgeJuliaPower = wedgeJuliaPower;
+    const wedgeJuliaDist = decodeVariationParam(v.wedgeJuliaDist);
+    if (wedgeJuliaDist !== undefined) decoded.wedgeJuliaDist = wedgeJuliaDist;
+    const wedgeJuliaCount = decodeVariationParam(v.wedgeJuliaCount);
+    if (wedgeJuliaCount !== undefined)
+      decoded.wedgeJuliaCount = wedgeJuliaCount;
+    const wedgeJuliaAngle = decodeVariationParam(v.wedgeJuliaAngle);
+    if (wedgeJuliaAngle !== undefined)
+      decoded.wedgeJuliaAngle = wedgeJuliaAngle;
+    const augerFreq = decodeVariationParam(v.augerFreq);
+    if (augerFreq !== undefined) decoded.augerFreq = augerFreq;
+    const augerWeight = decodeVariationParam(v.augerWeight);
+    if (augerWeight !== undefined) decoded.augerWeight = augerWeight;
+    const augerSym = decodeVariationParam(v.augerSym);
+    if (augerSym !== undefined) decoded.augerSym = augerSym;
+    const augerScale = decodeVariationParam(v.augerScale);
+    if (augerScale !== undefined) decoded.augerScale = augerScale;
+    const mobiusReA = decodeVariationParam(v.mobiusReA);
+    if (mobiusReA !== undefined) decoded.mobiusReA = mobiusReA;
+    const mobiusImA = decodeVariationParam(v.mobiusImA);
+    if (mobiusImA !== undefined) decoded.mobiusImA = mobiusImA;
+    const mobiusReB = decodeVariationParam(v.mobiusReB);
+    if (mobiusReB !== undefined) decoded.mobiusReB = mobiusReB;
+    const mobiusImB = decodeVariationParam(v.mobiusImB);
+    if (mobiusImB !== undefined) decoded.mobiusImB = mobiusImB;
+    const mobiusReC = decodeVariationParam(v.mobiusReC);
+    if (mobiusReC !== undefined) decoded.mobiusReC = mobiusReC;
+    const mobiusImC = decodeVariationParam(v.mobiusImC);
+    if (mobiusImC !== undefined) decoded.mobiusImC = mobiusImC;
+    const mobiusReD = decodeVariationParam(v.mobiusReD);
+    if (mobiusReD !== undefined) decoded.mobiusReD = mobiusReD;
+    const mobiusImD = decodeVariationParam(v.mobiusImD);
+    if (mobiusImD !== undefined) decoded.mobiusImD = mobiusImD;
     variations.push(decoded);
   }
   return variations;
@@ -3136,6 +3233,49 @@ interface EncodedVariation {
   whorlInside?: number;
   whorlOutside?: number;
   fluxSpread?: number;
+  cpowR?: number;
+  cpowI?: number;
+  cpowPower?: number;
+  curveXAmp?: number;
+  curveYAmp?: number;
+  curveXLength?: number;
+  curveYLength?: number;
+  lazysusanSpace?: number;
+  lazysusanTwist?: number;
+  lazysusanSpin?: number;
+  lazysusanX?: number;
+  lazysusanY?: number;
+  oscilloscopeSeparation?: number;
+  oscilloscopeFrequency?: number;
+  oscilloscopeAmplitude?: number;
+  oscilloscopeDamping?: number;
+  popcorn2X?: number;
+  popcorn2Y?: number;
+  popcorn2C?: number;
+  separationX?: number;
+  separationXInside?: number;
+  separationY?: number;
+  separationYInside?: number;
+  wedgeAngle?: number;
+  wedgeHole?: number;
+  wedgeCount?: number;
+  wedgeSwirl?: number;
+  wedgeJuliaPower?: number;
+  wedgeJuliaDist?: number;
+  wedgeJuliaCount?: number;
+  wedgeJuliaAngle?: number;
+  augerFreq?: number;
+  augerWeight?: number;
+  augerSym?: number;
+  augerScale?: number;
+  mobiusReA?: number;
+  mobiusImA?: number;
+  mobiusReB?: number;
+  mobiusImB?: number;
+  mobiusReC?: number;
+  mobiusImC?: number;
+  mobiusReD?: number;
+  mobiusImD?: number;
 }
 
 /**
@@ -3852,6 +3992,143 @@ function encodeTransform(
         if (whorlOutside !== undefined) ev.whorlOutside = whorlOutside;
         const fluxSpread = encodeVariationParam(v.fluxSpread, geometryNumber);
         if (fluxSpread !== undefined) ev.fluxSpread = fluxSpread;
+        const cpowR = encodeVariationParam(v.cpowR, geometryNumber);
+        if (cpowR !== undefined) ev.cpowR = cpowR;
+        const cpowI = encodeVariationParam(v.cpowI, geometryNumber);
+        if (cpowI !== undefined) ev.cpowI = cpowI;
+        const cpowPower = encodeVariationParam(v.cpowPower, geometryNumber);
+        if (cpowPower !== undefined) ev.cpowPower = cpowPower;
+        const curveXAmp = encodeVariationParam(v.curveXAmp, geometryNumber);
+        if (curveXAmp !== undefined) ev.curveXAmp = curveXAmp;
+        const curveYAmp = encodeVariationParam(v.curveYAmp, geometryNumber);
+        if (curveYAmp !== undefined) ev.curveYAmp = curveYAmp;
+        const curveXLength = encodeVariationParam(
+          v.curveXLength,
+          geometryNumber,
+        );
+        if (curveXLength !== undefined) ev.curveXLength = curveXLength;
+        const curveYLength = encodeVariationParam(
+          v.curveYLength,
+          geometryNumber,
+        );
+        if (curveYLength !== undefined) ev.curveYLength = curveYLength;
+        const lazysusanSpace = encodeVariationParam(
+          v.lazysusanSpace,
+          geometryNumber,
+        );
+        if (lazysusanSpace !== undefined) ev.lazysusanSpace = lazysusanSpace;
+        const lazysusanTwist = encodeVariationParam(
+          v.lazysusanTwist,
+          geometryNumber,
+        );
+        if (lazysusanTwist !== undefined) ev.lazysusanTwist = lazysusanTwist;
+        const lazysusanSpin = encodeVariationParam(
+          v.lazysusanSpin,
+          geometryNumber,
+        );
+        if (lazysusanSpin !== undefined) ev.lazysusanSpin = lazysusanSpin;
+        const lazysusanX = encodeVariationParam(v.lazysusanX, geometryNumber);
+        if (lazysusanX !== undefined) ev.lazysusanX = lazysusanX;
+        const lazysusanY = encodeVariationParam(v.lazysusanY, geometryNumber);
+        if (lazysusanY !== undefined) ev.lazysusanY = lazysusanY;
+        const oscilloscopeSeparation = encodeVariationParam(
+          v.oscilloscopeSeparation,
+          geometryNumber,
+        );
+        if (oscilloscopeSeparation !== undefined)
+          ev.oscilloscopeSeparation = oscilloscopeSeparation;
+        const oscilloscopeFrequency = encodeVariationParam(
+          v.oscilloscopeFrequency,
+          geometryNumber,
+        );
+        if (oscilloscopeFrequency !== undefined)
+          ev.oscilloscopeFrequency = oscilloscopeFrequency;
+        const oscilloscopeAmplitude = encodeVariationParam(
+          v.oscilloscopeAmplitude,
+          geometryNumber,
+        );
+        if (oscilloscopeAmplitude !== undefined)
+          ev.oscilloscopeAmplitude = oscilloscopeAmplitude;
+        const oscilloscopeDamping = encodeVariationParam(
+          v.oscilloscopeDamping,
+          geometryNumber,
+        );
+        if (oscilloscopeDamping !== undefined)
+          ev.oscilloscopeDamping = oscilloscopeDamping;
+        const popcorn2X = encodeVariationParam(v.popcorn2X, geometryNumber);
+        if (popcorn2X !== undefined) ev.popcorn2X = popcorn2X;
+        const popcorn2Y = encodeVariationParam(v.popcorn2Y, geometryNumber);
+        if (popcorn2Y !== undefined) ev.popcorn2Y = popcorn2Y;
+        const popcorn2C = encodeVariationParam(v.popcorn2C, geometryNumber);
+        if (popcorn2C !== undefined) ev.popcorn2C = popcorn2C;
+        const separationX = encodeVariationParam(v.separationX, geometryNumber);
+        if (separationX !== undefined) ev.separationX = separationX;
+        const separationXInside = encodeVariationParam(
+          v.separationXInside,
+          geometryNumber,
+        );
+        if (separationXInside !== undefined)
+          ev.separationXInside = separationXInside;
+        const separationY = encodeVariationParam(v.separationY, geometryNumber);
+        if (separationY !== undefined) ev.separationY = separationY;
+        const separationYInside = encodeVariationParam(
+          v.separationYInside,
+          geometryNumber,
+        );
+        if (separationYInside !== undefined)
+          ev.separationYInside = separationYInside;
+        const wedgeAngle = encodeVariationParam(v.wedgeAngle, geometryNumber);
+        if (wedgeAngle !== undefined) ev.wedgeAngle = wedgeAngle;
+        const wedgeHole = encodeVariationParam(v.wedgeHole, geometryNumber);
+        if (wedgeHole !== undefined) ev.wedgeHole = wedgeHole;
+        const wedgeCount = encodeVariationParam(v.wedgeCount, geometryNumber);
+        if (wedgeCount !== undefined) ev.wedgeCount = wedgeCount;
+        const wedgeSwirl = encodeVariationParam(v.wedgeSwirl, geometryNumber);
+        if (wedgeSwirl !== undefined) ev.wedgeSwirl = wedgeSwirl;
+        const wedgeJuliaPower = encodeVariationParam(
+          v.wedgeJuliaPower,
+          geometryNumber,
+        );
+        if (wedgeJuliaPower !== undefined) ev.wedgeJuliaPower = wedgeJuliaPower;
+        const wedgeJuliaDist = encodeVariationParam(
+          v.wedgeJuliaDist,
+          geometryNumber,
+        );
+        if (wedgeJuliaDist !== undefined) ev.wedgeJuliaDist = wedgeJuliaDist;
+        const wedgeJuliaCount = encodeVariationParam(
+          v.wedgeJuliaCount,
+          geometryNumber,
+        );
+        if (wedgeJuliaCount !== undefined) ev.wedgeJuliaCount = wedgeJuliaCount;
+        const wedgeJuliaAngle = encodeVariationParam(
+          v.wedgeJuliaAngle,
+          geometryNumber,
+        );
+        if (wedgeJuliaAngle !== undefined) ev.wedgeJuliaAngle = wedgeJuliaAngle;
+        const augerFreq = encodeVariationParam(v.augerFreq, geometryNumber);
+        if (augerFreq !== undefined) ev.augerFreq = augerFreq;
+        const augerWeight = encodeVariationParam(v.augerWeight, geometryNumber);
+        if (augerWeight !== undefined) ev.augerWeight = augerWeight;
+        const augerSym = encodeVariationParam(v.augerSym, geometryNumber);
+        if (augerSym !== undefined) ev.augerSym = augerSym;
+        const augerScale = encodeVariationParam(v.augerScale, geometryNumber);
+        if (augerScale !== undefined) ev.augerScale = augerScale;
+        const mobiusReA = encodeVariationParam(v.mobiusReA, geometryNumber);
+        if (mobiusReA !== undefined) ev.mobiusReA = mobiusReA;
+        const mobiusImA = encodeVariationParam(v.mobiusImA, geometryNumber);
+        if (mobiusImA !== undefined) ev.mobiusImA = mobiusImA;
+        const mobiusReB = encodeVariationParam(v.mobiusReB, geometryNumber);
+        if (mobiusReB !== undefined) ev.mobiusReB = mobiusReB;
+        const mobiusImB = encodeVariationParam(v.mobiusImB, geometryNumber);
+        if (mobiusImB !== undefined) ev.mobiusImB = mobiusImB;
+        const mobiusReC = encodeVariationParam(v.mobiusReC, geometryNumber);
+        if (mobiusReC !== undefined) ev.mobiusReC = mobiusReC;
+        const mobiusImC = encodeVariationParam(v.mobiusImC, geometryNumber);
+        if (mobiusImC !== undefined) ev.mobiusImC = mobiusImC;
+        const mobiusReD = encodeVariationParam(v.mobiusReD, geometryNumber);
+        if (mobiusReD !== undefined) ev.mobiusReD = mobiusReD;
+        const mobiusImD = encodeVariationParam(v.mobiusImD, geometryNumber);
+        if (mobiusImD !== undefined) ev.mobiusImD = mobiusImD;
         return ev;
       });
     if (active.length > 0) e.variations = active;

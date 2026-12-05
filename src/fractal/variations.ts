@@ -1045,6 +1045,268 @@ export function resolveFluxParams(v: Variation): FluxParams {
   return { spread: finiteOr(v.fluxSpread, 0) };
 }
 
+/* ---- flam3 batch 10's parameters: each absent or non-finite ⇒ flam3's
+ * initialize_xforms default (wedge_julia's precalcs run in its closure). - */
+
+/** cpow's resolved parameters (flam3's cpow_r, cpow_i, cpow_power). */
+export interface CpowParams {
+  r: number;
+  i: number;
+  power: number;
+}
+/** flam3's initialize_xforms defaults for cpow. */
+export const CLASSIC_CPOW_PARAMS: Readonly<CpowParams> = {
+  r: 1,
+  i: 0,
+  power: 1,
+};
+/** Resolve cpow's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveCpowParams(v: Variation): CpowParams {
+  const d = CLASSIC_CPOW_PARAMS;
+  return {
+    r: finiteOr(v.cpowR, d.r),
+    i: finiteOr(v.cpowI, d.i),
+    power: finiteOr(v.cpowPower, d.power),
+  };
+}
+
+/** curve's resolved parameters (flam3's curve_xamp, curve_yamp, curve_xlength, curve_ylength). */
+export interface CurveParams {
+  xAmp: number;
+  yAmp: number;
+  xLength: number;
+  yLength: number;
+}
+/** flam3's initialize_xforms defaults for curve. */
+export const CLASSIC_CURVE_PARAMS: Readonly<CurveParams> = {
+  xAmp: 0,
+  yAmp: 0,
+  xLength: 1,
+  yLength: 1,
+};
+/** Resolve curve's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveCurveParams(v: Variation): CurveParams {
+  const d = CLASSIC_CURVE_PARAMS;
+  return {
+    xAmp: finiteOr(v.curveXAmp, d.xAmp),
+    yAmp: finiteOr(v.curveYAmp, d.yAmp),
+    xLength: finiteOr(v.curveXLength, d.xLength),
+    yLength: finiteOr(v.curveYLength, d.yLength),
+  };
+}
+
+/** lazysusan's resolved parameters (flam3's lazysusan_space, lazysusan_twist, lazysusan_spin, lazysusan_x, lazysusan_y). */
+export interface LazysusanParams {
+  space: number;
+  twist: number;
+  spin: number;
+  x: number;
+  y: number;
+}
+/** flam3's initialize_xforms defaults for lazysusan. */
+export const CLASSIC_LAZYSUSAN_PARAMS: Readonly<LazysusanParams> = {
+  space: 0,
+  twist: 0,
+  spin: 0,
+  x: 0,
+  y: 0,
+};
+/** Resolve lazysusan's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveLazysusanParams(v: Variation): LazysusanParams {
+  const d = CLASSIC_LAZYSUSAN_PARAMS;
+  return {
+    space: finiteOr(v.lazysusanSpace, d.space),
+    twist: finiteOr(v.lazysusanTwist, d.twist),
+    spin: finiteOr(v.lazysusanSpin, d.spin),
+    x: finiteOr(v.lazysusanX, d.x),
+    y: finiteOr(v.lazysusanY, d.y),
+  };
+}
+
+/** oscilloscope's resolved parameters (flam3's oscilloscope_separation, oscilloscope_frequency, oscilloscope_amplitude, oscilloscope_damping). */
+export interface OscilloscopeParams {
+  separation: number;
+  frequency: number;
+  amplitude: number;
+  damping: number;
+}
+/** flam3's initialize_xforms defaults for oscilloscope. */
+export const CLASSIC_OSCILLOSCOPE_PARAMS: Readonly<OscilloscopeParams> = {
+  separation: 1,
+  frequency: Math.PI,
+  amplitude: 1,
+  damping: 0,
+};
+/** Resolve oscilloscope's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveOscilloscopeParams(v: Variation): OscilloscopeParams {
+  const d = CLASSIC_OSCILLOSCOPE_PARAMS;
+  return {
+    separation: finiteOr(v.oscilloscopeSeparation, d.separation),
+    frequency: finiteOr(v.oscilloscopeFrequency, d.frequency),
+    amplitude: finiteOr(v.oscilloscopeAmplitude, d.amplitude),
+    damping: finiteOr(v.oscilloscopeDamping, d.damping),
+  };
+}
+
+/** popcorn2's resolved parameters (flam3's popcorn2_x, popcorn2_y, popcorn2_c). */
+export interface Popcorn2Params {
+  x: number;
+  y: number;
+  c: number;
+}
+/** flam3's initialize_xforms defaults for popcorn2. */
+export const CLASSIC_POPCORN2_PARAMS: Readonly<Popcorn2Params> = {
+  x: 0,
+  y: 0,
+  c: 0,
+};
+/** Resolve popcorn2's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolvePopcorn2Params(v: Variation): Popcorn2Params {
+  const d = CLASSIC_POPCORN2_PARAMS;
+  return {
+    x: finiteOr(v.popcorn2X, d.x),
+    y: finiteOr(v.popcorn2Y, d.y),
+    c: finiteOr(v.popcorn2C, d.c),
+  };
+}
+
+/** separation's resolved parameters (flam3's separation_x, separation_xinside, separation_y, separation_yinside). */
+export interface SeparationParams {
+  x: number;
+  xInside: number;
+  y: number;
+  yInside: number;
+}
+/** flam3's initialize_xforms defaults for separation. */
+export const CLASSIC_SEPARATION_PARAMS: Readonly<SeparationParams> = {
+  x: 0,
+  xInside: 0,
+  y: 0,
+  yInside: 0,
+};
+/** Resolve separation's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveSeparationParams(v: Variation): SeparationParams {
+  const d = CLASSIC_SEPARATION_PARAMS;
+  return {
+    x: finiteOr(v.separationX, d.x),
+    xInside: finiteOr(v.separationXInside, d.xInside),
+    y: finiteOr(v.separationY, d.y),
+    yInside: finiteOr(v.separationYInside, d.yInside),
+  };
+}
+
+/** wedge's resolved parameters (flam3's wedge_angle, wedge_hole, wedge_count, wedge_swirl). */
+export interface WedgeParams {
+  angle: number;
+  hole: number;
+  count: number;
+  swirl: number;
+}
+/** flam3's initialize_xforms defaults for wedge. */
+export const CLASSIC_WEDGE_PARAMS: Readonly<WedgeParams> = {
+  angle: 0,
+  hole: 0,
+  count: 1,
+  swirl: 0,
+};
+/** Resolve wedge's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveWedgeParams(v: Variation): WedgeParams {
+  const d = CLASSIC_WEDGE_PARAMS;
+  return {
+    angle: finiteOr(v.wedgeAngle, d.angle),
+    hole: finiteOr(v.wedgeHole, d.hole),
+    count: finiteOr(v.wedgeCount, d.count),
+    swirl: finiteOr(v.wedgeSwirl, d.swirl),
+  };
+}
+
+/** wedge_julia's resolved parameters (flam3's wedge_julia_power, wedge_julia_dist, wedge_julia_count, wedge_julia_angle). */
+export interface WedgeJuliaParams {
+  power: number;
+  dist: number;
+  count: number;
+  angle: number;
+}
+/** flam3's initialize_xforms defaults for wedge_julia. */
+export const CLASSIC_WEDGE_JULIA_PARAMS: Readonly<WedgeJuliaParams> = {
+  power: 1,
+  dist: 0,
+  count: 1,
+  angle: 0,
+};
+/** Resolve wedge_julia's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveWedgeJuliaParams(v: Variation): WedgeJuliaParams {
+  const d = CLASSIC_WEDGE_JULIA_PARAMS;
+  return {
+    power: finiteOr(v.wedgeJuliaPower, d.power),
+    dist: finiteOr(v.wedgeJuliaDist, d.dist),
+    count: finiteOr(v.wedgeJuliaCount, d.count),
+    angle: finiteOr(v.wedgeJuliaAngle, d.angle),
+  };
+}
+
+/** auger's resolved parameters (flam3's auger_freq, auger_weight, auger_sym, auger_scale). */
+export interface AugerParams {
+  freq: number;
+  weight: number;
+  sym: number;
+  scale: number;
+}
+/** flam3's initialize_xforms defaults for auger. */
+export const CLASSIC_AUGER_PARAMS: Readonly<AugerParams> = {
+  freq: 1,
+  weight: 0.5,
+  sym: 0,
+  scale: 1,
+};
+/** Resolve auger's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveAugerParams(v: Variation): AugerParams {
+  const d = CLASSIC_AUGER_PARAMS;
+  return {
+    freq: finiteOr(v.augerFreq, d.freq),
+    weight: finiteOr(v.augerWeight, d.weight),
+    sym: finiteOr(v.augerSym, d.sym),
+    scale: finiteOr(v.augerScale, d.scale),
+  };
+}
+
+/** mobius's resolved parameters (flam3's mobius_re_a, mobius_im_a, mobius_re_b, mobius_im_b, mobius_re_c, mobius_im_c, mobius_re_d, mobius_im_d). */
+export interface MobiusParams {
+  reA: number;
+  imA: number;
+  reB: number;
+  imB: number;
+  reC: number;
+  imC: number;
+  reD: number;
+  imD: number;
+}
+/** flam3's initialize_xforms defaults for mobius. */
+export const CLASSIC_MOBIUS_PARAMS: Readonly<MobiusParams> = {
+  reA: 0,
+  imA: 0,
+  reB: 0,
+  imB: 0,
+  reC: 0,
+  imC: 0,
+  reD: 0,
+  imD: 0,
+};
+/** Resolve mobius's parameters (absent or non-finite ⇒ flam3's default). */
+export function resolveMobiusParams(v: Variation): MobiusParams {
+  const d = CLASSIC_MOBIUS_PARAMS;
+  return {
+    reA: finiteOr(v.mobiusReA, d.reA),
+    imA: finiteOr(v.mobiusImA, d.imA),
+    reB: finiteOr(v.mobiusReB, d.reB),
+    imB: finiteOr(v.mobiusImB, d.imB),
+    reC: finiteOr(v.mobiusReC, d.reC),
+    imC: finiteOr(v.mobiusImC, d.imC),
+    reD: finiteOr(v.mobiusReD, d.reD),
+    imD: finiteOr(v.mobiusImD, d.imD),
+  };
+}
+
 /** The summed pre_blur weight of a variation list — flam3's `has_preblur`.
  * pre_blur is not a summed term: flam3 jitters the affine output by
  * `rndG·(cos, sin)(2πU₅)`, `rndG = weight·(U₁+U₂+U₃+U₄-2)`, BEFORE every
@@ -1139,7 +1401,17 @@ export type ExactFlam3VariationType =
   | "splits"
   | "stripes"
   | "whorl"
-  | "flux";
+  | "flux"
+  | "cpow"
+  | "curve"
+  | "lazysusan"
+  | "oscilloscope"
+  | "popcorn2"
+  | "separation"
+  | "wedge"
+  | "wedge_julia"
+  | "auger"
+  | "mobius";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -1206,7 +1478,17 @@ export function isExactFlam3VariationType(
     type === "splits" ||
     type === "stripes" ||
     type === "whorl" ||
-    type === "flux"
+    type === "flux" ||
+    type === "cpow" ||
+    type === "curve" ||
+    type === "lazysusan" ||
+    type === "oscilloscope" ||
+    type === "popcorn2" ||
+    type === "separation" ||
+    type === "wedge" ||
+    type === "wedge_julia" ||
+    type === "auger" ||
+    type === "mobius"
   );
 }
 
@@ -2109,6 +2391,194 @@ export function fluxVariationFn(p: FluxParams, weight: number): VariationFn {
   };
 }
 
+/* ---- flam3 batch 10: the heavy-parameter warps ----------------------- */
+
+/** flam3 var59 (`cpow`) at resolved `(r, i, power)`: `z^((r + i·i)/power)`
+ * on a random branch — `ang = vc·θ + vd·ln ρ + (2π/power)·⌊power·U⌋`,
+ * `m = exp(vc·ln ρ − vd·θ)` (`vc = r/power`, `vd = i/power`). ONE draw
+ * per application, taken before any pole so the stream shape never
+ * changes. The origin (`log 0`) and `power = 0` (flam3's `x/0`) are planar
+ * zero. */
+export function cpowVariationFn(p: CpowParams): VariationFn {
+  const { r: cr, i: ci, power } = p;
+  const va = (2 * Math.PI) / power;
+  const vc = cr / power;
+  const vd = ci / power;
+  return (x, y, z, rng) => {
+    const u = rng();
+    const sumsq = x * x + y * y;
+    if (power === 0 || sumsq === 0) return [0, 0, z];
+    const a = Math.atan2(y, x);
+    const lnr = 0.5 * Math.log(sumsq);
+    const ang = vc * a + vd * lnr + va * Math.floor(power * u);
+    const m = Math.exp(vc * lnr - vd * a);
+    return [m * Math.cos(ang), m * Math.sin(ang), z];
+  };
+}
+
+/** flam3 var60 (`curve`) at resolved amplitudes and lengths: `x + xamp·
+ * e^(−y²/xlength²)`, `y + yamp·e^(−x²/ylength²)`, each squared length
+ * floored at flam3's 1e-20. */
+export function curveVariationFn(p: CurveParams): VariationFn {
+  const { xAmp, yAmp } = p;
+  let xl = p.xLength * p.xLength;
+  let yl = p.yLength * p.yLength;
+  if (xl < 1e-20) xl = 1e-20;
+  if (yl < 1e-20) yl = 1e-20;
+  return (x, y, z) => [
+    x + xAmp * Math.exp((-y * y) / xl),
+    y + yAmp * Math.exp((-x * x) / yl),
+    z,
+  ];
+}
+
+/** flam3 var65 (`lazysusan`) bound to its OWN blend weight `w`: about the
+ * centre `(lx, −ly)`, a point within `r < w` turns by `spin + twist·(w −
+ * r)` and scales by `w`; outside it is pushed out by `w·(1 + space/r)`.
+ * flam3 adds the centre offset WITHOUT the weight, so the value comes back
+ * over `w`. The centre itself outside the disc (`r = 0`, only for `w ≤ 0`)
+ * is planar zero. */
+export function lazysusanVariationFn(
+  p: LazysusanParams,
+  weight: number,
+): VariationFn {
+  const { space, twist, spin, x: lx, y: ly } = p;
+  if (weight === 0) return (_x, _y, z) => [0, 0, z];
+  const ox = lx / weight;
+  const oy = ly / weight;
+  return (x, y, z) => {
+    const px = x - lx;
+    const py = y + ly;
+    const r = Math.sqrt(px * px + py * py);
+    if (r < weight) {
+      const a = Math.atan2(py, px) + spin + twist * (weight - r);
+      return [r * Math.cos(a) + ox, r * Math.sin(a) - oy, z];
+    }
+    if (r === 0) return [0, 0, z];
+    const k = 1 + space / r;
+    return [k * px + ox, k * py - oy, z];
+  };
+}
+
+/** flam3 var69 (`oscilloscope`, flam3's `oscope_*` fields) at resolved
+ * parameters: `t = amplitude·[e^(−|x|·damping)]·cos(2π·frequency·x) +
+ * separation` (the exponential only when damping ≠ 0, as flam3 branches);
+ * `y` is mirrored where `|y| ≤ t`. */
+export function oscilloscopeVariationFn(p: OscilloscopeParams): VariationFn {
+  const { separation, amplitude, damping } = p;
+  const tpf = 2 * Math.PI * p.frequency;
+  return (x, y, z) => {
+    const t =
+      damping === 0
+        ? amplitude * Math.cos(tpf * x) + separation
+        : amplitude * Math.exp(-Math.abs(x) * damping) * Math.cos(tpf * x) +
+          separation;
+    return Math.abs(y) <= t ? [x, -y, z] : [x, y, z];
+  };
+}
+
+/** flam3 var71 (`popcorn2`) at resolved `(x, y, c)`: `x + px·sin(tan(c·y))`,
+ * `y + py·sin(tan(c·x))`. */
+export function popcorn2VariationFn(p: Popcorn2Params): VariationFn {
+  const { x: px, y: py, c } = p;
+  return (x, y, z) => [
+    x + px * Math.sin(Math.tan(y * c)),
+    y + py * Math.sin(Math.tan(x * c)),
+    z,
+  ];
+}
+
+/** flam3 var73 (`separation`) at resolved offsets: per axis, `√(t² + s²) −
+ * t·inside` for `t > 0`, `−(√(t² + s²) + t·inside)` otherwise. */
+export function separationVariationFn(p: SeparationParams): VariationFn {
+  const sx2 = p.x * p.x;
+  const sy2 = p.y * p.y;
+  const { xInside, yInside } = p;
+  return (x, y, z) => [
+    x > 0
+      ? Math.sqrt(x * x + sx2) - x * xInside
+      : -(Math.sqrt(x * x + sx2) + x * xInside),
+    y > 0
+      ? Math.sqrt(y * y + sy2) - y * yInside
+      : -(Math.sqrt(y * y + sy2) + y * yInside),
+    z,
+  ];
+}
+
+/** flam3 var77 (`wedge`) at resolved `(angle, hole, count, swirl)`:
+ * {@link wedgeSphVariationFn}'s wedge on the plain radius — `a = θ +
+ * swirl·r`, `c = ⌊(count·a + π)/(2π)⌋`, `a ← a·(1 − angle·count/(2π)) +
+ * c·angle`, output `(r + hole)·(cos a, sin a)`. */
+export function wedgeVariationFn(p: WedgeParams): VariationFn {
+  const { angle, hole, count, swirl } = p;
+  const compFac = 1 - angle * count * (1 / Math.PI) * 0.5;
+  return (x, y, z) => {
+    const r = Math.sqrt(x * x + y * y);
+    let a = Math.atan2(y, x) + swirl * r;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * compFac + c * angle;
+    const rr = r + hole;
+    return [rr * Math.cos(a), rr * Math.sin(a), z];
+  };
+}
+
+/** flam3 var78 (`wedge_julia`) at resolved `(power, dist, count, angle)`
+ * with flam3's precalcs (`cf = 1 − angle·count/(2π)`, `rN = |power|`, `cn
+ * = dist/power/2`): `r = ρ²ⁿ` on branch `⌊rN·U⌋` (flam3's int cast), `a =
+ * (θ + 2π·branch)/power`, wedged as {@link wedgeVariationFn}. ONE draw per
+ * application, before any pole. `power = 0` and the origin under a
+ * negative `cn` (flam3's `x/0`) are planar zero. */
+export function wedgeJuliaVariationFn(p: WedgeJuliaParams): VariationFn {
+  const { power, count, angle } = p;
+  const cf = 1 - angle * count * (1 / Math.PI) * 0.5;
+  const rN = Math.abs(power);
+  const cn = p.dist / power / 2;
+  return (x, y, z, rng) => {
+    const u = rng();
+    if (power === 0) return [0, 0, z];
+    const sumsq = x * x + y * y;
+    if (sumsq === 0 && cn < 0) return [0, 0, z];
+    const r = Math.pow(sumsq, cn);
+    const tRnd = flam3IntCast(rN * u);
+    let a = (Math.atan2(y, x) + 2 * Math.PI * tRnd) / power;
+    const c = Math.floor((count * a + Math.PI) * (1 / Math.PI) * 0.5);
+    a = a * cf + c * angle;
+    return [r * Math.cos(a), r * Math.sin(a), z];
+  };
+}
+
+/** flam3 var96 (`auger`) at resolved `(freq, weight, sym, scale)` (its own
+ * `weight` parameter, not the blend's): `s = sin(freq·x)`, `t = sin(freq·
+ * y)`, `dy = y + weight·(scale·s/2 + |y|·s)`, `dx = x + weight·(scale·t/2
+ * + |x|·t)`, output `(x + sym·(dx − x), dy)`. */
+export function augerVariationFn(p: AugerParams): VariationFn {
+  const { freq, weight: aw, sym, scale } = p;
+  return (x, y, z) => {
+    const s = Math.sin(freq * x);
+    const t = Math.sin(freq * y);
+    const dy = y + aw * ((scale * s) / 2.0 + Math.abs(y) * s);
+    const dx = x + aw * ((scale * t) / 2.0 + Math.abs(x) * t);
+    return [x + sym * (dx - x), dy, z];
+  };
+}
+
+/** flam3 var98 (`mobius`) at resolved complex `a, b, c, d`: `(a·z + b)/(c·z
+ * + d)`. A zero denominator — everywhere at flam3's all-zero default, so
+ * the default is the zero map — is planar zero. */
+export function mobiusVariationFn(p: MobiusParams): VariationFn {
+  const { reA, imA, reB, imB, reC, imC, reD, imD } = p;
+  return (x, y, z) => {
+    const reU = reA * x - imA * y + reB;
+    const imU = reA * y + imA * x + imB;
+    const reV = reC * x - imC * y + reD;
+    const imV = reC * y + imC * x + imD;
+    const d = reV * reV + imV * imV;
+    if (d === 0) return [0, 0, z];
+    const radV = 1 / d;
+    return [radV * (reU * reV + imU * imV), radV * (imU * reV - reU * imV), z];
+  };
+}
+
 /**
  * The variation registry: every {@link VariationType} mapped to its warp. Typed
  * as a total `Record`, so adding a name to `VARIATION_TYPES` without an
@@ -2608,6 +3078,18 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   stripes: stripesVariationFn(CLASSIC_STRIPES_PARAMS),
   whorl: whorlVariationFn(CLASSIC_WHORL_PARAMS, 1),
   flux: fluxVariationFn(CLASSIC_FLUX_PARAMS, 1),
+
+  // flam3 batch 10 at its defaults (lazysusan at unit weight).
+  cpow: cpowVariationFn(CLASSIC_CPOW_PARAMS),
+  curve: curveVariationFn(CLASSIC_CURVE_PARAMS),
+  lazysusan: lazysusanVariationFn(CLASSIC_LAZYSUSAN_PARAMS, 1),
+  oscilloscope: oscilloscopeVariationFn(CLASSIC_OSCILLOSCOPE_PARAMS),
+  popcorn2: popcorn2VariationFn(CLASSIC_POPCORN2_PARAMS),
+  separation: separationVariationFn(CLASSIC_SEPARATION_PARAMS),
+  wedge: wedgeVariationFn(CLASSIC_WEDGE_PARAMS),
+  wedge_julia: wedgeJuliaVariationFn(CLASSIC_WEDGE_JULIA_PARAMS),
+  auger: augerVariationFn(CLASSIC_AUGER_PARAMS),
+  mobius: mobiusVariationFn(CLASSIC_MOBIUS_PARAMS),
 };
 
 /**
@@ -2758,6 +3240,36 @@ export function composeVariations(
     }
     if (v.type === "flux")
       return fluxVariationFn(resolveFluxParams(v), v.weight);
+    if (v.type === "cpow") {
+      return cpowVariationFn(resolveCpowParams(v));
+    }
+    if (v.type === "curve") {
+      return curveVariationFn(resolveCurveParams(v));
+    }
+    if (v.type === "lazysusan") {
+      return lazysusanVariationFn(resolveLazysusanParams(v), v.weight);
+    }
+    if (v.type === "oscilloscope") {
+      return oscilloscopeVariationFn(resolveOscilloscopeParams(v));
+    }
+    if (v.type === "popcorn2") {
+      return popcorn2VariationFn(resolvePopcorn2Params(v));
+    }
+    if (v.type === "separation") {
+      return separationVariationFn(resolveSeparationParams(v));
+    }
+    if (v.type === "wedge") {
+      return wedgeVariationFn(resolveWedgeParams(v));
+    }
+    if (v.type === "wedge_julia") {
+      return wedgeJuliaVariationFn(resolveWedgeJuliaParams(v));
+    }
+    if (v.type === "auger") {
+      return augerVariationFn(resolveAugerParams(v));
+    }
+    if (v.type === "mobius") {
+      return mobiusVariationFn(resolveMobiusParams(v));
+    }
     if (v.type === "conic") return conicVariationFn(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn(resolveSplitParams(v));
     if (v.type === "bent2") return bent2VariationFn(resolveBent2Params(v));

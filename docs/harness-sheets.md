@@ -1050,6 +1050,18 @@ ignored-attribute list. The top of the ignored table is now wedge_julia
 flam3's object in both. Cohort medians: lit coverage ours 58.3% vs
 flam3's 60.8%, MAD 30.8 — a different cohort again.
 
+FLAM3 BATCH 10 RERUN (2026-12-05, same seed, fresh 200-genome sample, leg
+B run): 200/200 clean (100%), up from 101/200; nothing is ignored, so the
+importer/scan cross-check has nothing to compare (0/0). Four of the 12
+leg-B pairs carry a batch-10 name: seq_1572387634 (lazysusan),
+seq_1572872655 (wedge) and seq_1572520882 (wedge_julia) draw flam3's
+object at flam3's composition; seq_1572996953 (curve, wedge_julia) draws
+the same five-lobed flower, arc and dashed trail but REFRAMED, ours 31.0%
+lit against flam3's 16.4% — disclosed residual (1), our probe-fit framing
+against the genome's own centre/scale, not a formula difference (both
+warps are pinned to flam3's C in the unit tests). Cohort medians: lit
+coverage ours 59.7% vs flam3's 62.7%, MAD 23.0.
+
 LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
 the baseline): `adaptiveDownsampleFlame` now spreads each source with
 flam3's kernel at its own count's width instead of gathering per output
@@ -1216,6 +1228,16 @@ lanes / 28 floats still fits). The ten left, greedy: mobius 96.2, auger
 97.2, oscilloscope 97.6, curve 98.2, wedge_julia 98.7, wedge 99.1,
 popcorn2 99.4, lazysusan 99.7, cpow 100.0, separation (no further
 genome).
+
+FLAM3 BATCH 10 (2026-12-05, same corpus): 99/99 implemented — every
+variation flam3 3.1.1 defines — and all 34,533 genomes that carry a
+variation (100.0%) clean; the greedy unlock list is empty. Slot demand is
+unchanged and was always charged for these parameters: lanes max 7; pool
+p99.99 14 / max 20 of 32 (mobius' eight floats included); no xform over
+the slot; the p99.99 morph pair 10 lanes / 28 floats still fits. The only
+attributes the corpus still carries that the importer ignores are
+non-flam3 ones (split_shift 120 genomes, move/move_x/move_y 42, secant
+40).
 
 ### flame-estimate-progress
 
