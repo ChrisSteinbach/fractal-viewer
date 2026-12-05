@@ -2658,6 +2658,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "flam3-batch-4",
+    equalNCalls: 2,
     transforms: flam3Batch4(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2746,6 +2747,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "depth-lift",
+    equalNCalls: 2,
     transforms: depthLiftPlanar(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2762,6 +2764,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "inflate",
+    equalNCalls: 2,
     transforms: depthLiftPlanar(),
     finalTransform: inflateFlatLens(),
     symmetry: { order: 1, plane: "xz" },
@@ -2794,6 +2797,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "fold-zoo",
+    equalNCalls: 2,
     transforms: foldZoo(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2846,6 +2850,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "schedule-sponge",
+    equalNCalls: 2,
     transforms: barnsleyFern(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -2928,6 +2933,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "3d",
     name: "chi-leak",
+    equalNCalls: 2,
     transforms: fernSpongeLeak(),
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -3040,6 +3046,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "hyperfern-structural",
+    equalNCalls: 2,
     // Two maps carry a plot opacity (FERN_OPACITY): the 4D kernel's
     // plotHide word and weighted deposit, against accumulateFlame4's vis.
     system: hyperfernWithOpacity,
@@ -3117,6 +3124,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "tiling-lattice-4d",
+    equalNCalls: 2,
     system: hyperfern,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -3266,6 +3274,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "flam3-batch-1-4d",
+    equalNCalls: 2,
     system: flam3Batch14,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
@@ -3498,6 +3507,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     kind: "4d",
     name: "variation-pool-4d",
+    equalNCalls: 2,
     system: variationPool4,
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
