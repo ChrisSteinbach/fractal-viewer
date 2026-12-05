@@ -1653,7 +1653,11 @@ export async function createGpuFlameBackend(
   const packed = packGpuSystem({
     transforms: request.transforms,
     finalTransform: request.finalTransform,
-    symmetry: { order: request.order, plane: request.plane },
+    symmetry: {
+      order: request.order,
+      plane: request.plane,
+      ...(request.blend !== undefined ? { blend: request.blend } : {}),
+    },
     palette: request.palette,
     schedule: request.schedule ?? null,
     depthLift: request.depthLift ?? null,
@@ -1739,6 +1743,7 @@ export async function createGpuFlameBackend4(
       order: request.order,
       plane: request.plane,
       twist: request.twist,
+      ...(request.blend !== undefined ? { blend: request.blend } : {}),
     },
     color: request.color,
     schedule: request.schedule ?? null,

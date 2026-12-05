@@ -116,6 +116,7 @@ import {
   buildScheduleTable,
   derivedColorIndex,
   effectiveSymmetryOrder,
+  expandedSlotWeights,
   prepareEmitters,
   resolveFinalColor,
   resolvePlotWeight,
@@ -2769,18 +2770,16 @@ const FALLBACK_COLOR: readonly [number, number, number] = [1, 1, 1];
  * its own copies by, imported rather than restated. `hasPost` is set only in
  * the latter case.
  *
- * **Weights**: at the default symmetry blend, this matches
- * `prepareChaosGame4`'s expanded table — slot `s`'s weight is
+ * **Weights**: `prepareChaosGame4`'s own expanded table, through the ONE
+ * shared `chaos-game.ts` `expandedSlotWeights` — slot `s`'s weight is
  * `transforms4[s % baseTransformCount].weight ?? 1` (every copy of a base map
- * shares its weight), `cumWeight` the running sum, and `weighted` true under
- * the identical `some(w !== 1) && total > 0 && finite` condition.
- * `prepareChaosGame4` additionally scales rotated copies by
- * `symmetry.blend` clamped to [0, 1]; this packer deliberately does not. That
- * field exists only on in-flight morph samples, whose legs render as point
- * clouds, and the flame-worker command carries no such field. Before a flame
- * session packs, state is already the endpoint: a manual mode switch snaps
- * the tween first, while a saved-mode hint enters when the terminal request
- * lands. Thus no partial blend reaches this packer through the render path.
+ * shares its weight), with every ROTATED copy scaled by `symmetry.blend`
+ * clamped to [0, 1] — `cumWeight` the running sum, and `weighted` true under
+ * the identical `some(w !== 1) && total > 0 && finite` condition. `blend`
+ * reaches a flame session only on a continuous-motion leg's interpolated
+ * sample (the worker's `setSystem`), where a kaleidoscope change crossfades
+ * exactly as the Points morph does; absent, the table is the plain base
+ * weights.
  *
  * **Color slots**: each slot also carries the flam3 pair the
  * kernel's structural walk blends with — `colorIndex` (the transform's own, or
@@ -2837,14 +2836,8 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
   const slotU32 = new Uint32Array(slots);
 
   // Selection weights over the EXPANDED slots (never the final slot, which
-  // the pick never draws): each slot inherits its base map's weight,
-  // defaulting to 1. Unlike prepareChaosGame4, this deliberately does not
-  // scale rotated copies by symmetry.blend; the function doc above records
-  // the render-path boundary that makes that safe.
-  const weights = new Array<number>(transformCount);
-  for (let s = 0; s < transformCount; s++) {
-    weights[s] = transforms4[s % baseTransformCount].weight ?? 1;
-  }
+  // the pick never draws): prepareChaosGame4's own table, blend included.
+  const weights = expandedSlotWeights(transforms4, transformCount, symmetry);
   let totalWeight = 0;
   const cumWeights = new Float64Array(transformCount);
   for (let s = 0; s < transformCount; s++) {

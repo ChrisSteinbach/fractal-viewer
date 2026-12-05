@@ -845,7 +845,7 @@ describe("packGpuSystem4 shape emitters", () => {
   });
 });
 
-describe("packGpuSystem4 agreement with prepareChaosGame4 at default blend", () => {
+describe("packGpuSystem4 agreement with prepareChaosGame4", () => {
   it("matches transformCount, weighted, totalWeight, and cumWeight lanes", () => {
     const transforms4: Transform4[] = [
       { position: [0.2, 0, 0, 0], scale: [0.5, 0.5, 0.5, 0.5], weight: 2 },
@@ -1020,7 +1020,7 @@ describe("packGpuSystem4 symmetry expansion", () => {
     }
   });
 
-  it("deliberately ignores the in-flight morph blend that prepareChaosGame4 applies to rotated copies", () => {
+  it("thins rotated copies by symmetry.blend exactly as prepareChaosGame4 does", () => {
     const transforms4 = makeTransforms4(1);
     const symmetry: SymmetryParams = { order: 3, plane: "xw", blend: 0.25 };
     const prepared = prepareChaosGame4(transforms4, null, symmetry);
@@ -1031,12 +1031,10 @@ describe("packGpuSystem4 symmetry expansion", () => {
       (_, s) => f32[s * F32_PER_SLOT4 + CUM_WEIGHT],
     );
 
+    expect(packedCumulative).toEqual(Array.from(prepared.cumulative));
     expect(Array.from(prepared.cumulative)).toEqual([1, 1.25, 1.5]);
-    expect(prepared.weighted).toBe(true);
-    expect(prepared.totalWeight).toBe(1.5);
-    expect(packedCumulative).toEqual([1, 2, 3]);
-    expect(packed.weighted).toBe(false);
-    expect(packed.totalWeight).toBe(3);
+    expect(packed.weighted).toBe(true);
+    expect(packed.totalWeight).toBe(prepared.totalWeight);
   });
 
   it("replicates each BASE map's color pair across every copy of it, so the kernel needs no modulo", () => {

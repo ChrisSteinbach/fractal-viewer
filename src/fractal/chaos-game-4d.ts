@@ -19,6 +19,7 @@ import {
   createEmitterStream,
   derivedColorIndex,
   effectiveSymmetryOrder,
+  expandedSlotWeights,
   emitterSeed,
   pickScheduleIndex,
   prepareEmitters,
@@ -509,12 +510,8 @@ export function prepareChaosGame4(
   // untouched, and at 0 the copies' zero-width cumulative segments can never
   // win a draw, rendering bit-identically to order 1 (the lower-bound search
   // over uniform base weights lands exactly where the uniform draw does).
-  const copyBlend = Math.min(1, Math.max(0, symmetry.blend ?? 1));
-  const weights = new Array<number>(transformCount);
-  for (let s = 0; s < transformCount; s++) {
-    const base = transforms[s % baseTransformCount].weight ?? 1;
-    weights[s] = s < baseTransformCount ? base : base * copyBlend;
-  }
+  // The table is chaos-game.ts's shared expandedSlotWeights.
+  const weights = expandedSlotWeights(transforms, transformCount, symmetry);
   let totalWeight = 0;
   const cumulative = new Float64Array(transformCount);
   for (let s = 0; s < transformCount; s++) {

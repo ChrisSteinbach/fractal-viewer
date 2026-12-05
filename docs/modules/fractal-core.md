@@ -37,8 +37,9 @@ they say more.
 - `chaos-game.ts` — IFS iterator: warm-up, escape-reset, bounds tracking.
   Injected RNG for reproducibility; optional `IterationRng` keeps morphs
   point-for-point correspondent. `SymmetryParams.blend` fades kaleidoscope
-  weights continuously; optional multi-system layers are byte-identical
-  to classic when absent.
+  weights continuously through `expandedSlotWeights`, the ONE expanded
+  weight table the 4D preparer and both GPU flame packers also build;
+  optional multi-system layers are byte-identical to classic when absent.
   FINAL-LENS COLOR: `resolveFinalColor` is the one definition of the lens's
   `colorIndex`/`colorSpeed`, a plot-time recolor of the PLOTTED coordinate
   only (never fed back; the depth lift keys on the orbit's). Its absent

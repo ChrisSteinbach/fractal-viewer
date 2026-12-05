@@ -112,6 +112,7 @@ import {
   buildScheduleTable,
   derivedColorIndex,
   effectiveSymmetryOrder,
+  expandedSlotWeights,
   prepareEmitters,
   resolveFinalColor,
   resolvePlotWeight,
@@ -3757,9 +3758,13 @@ export interface PackedGpuSystem {
  * .weight ?? 1` (every copy of a base map shares its weight), `cumWeight` is
  * the running sum, and `weighted` uses the same
  * `some(weight !== 1) && totalWeight > 0 && Number.isFinite(totalWeight)`
- * test as `prepareChaosGame`. The one deliberate divergence is documented
- * beside the table below: this packer does not apply `symmetry.blend` to
- * rotated copies.
+ * test as `prepareChaosGame`. Every ROTATED copy is further scaled by
+ * `symmetry.blend` clamped to [0, 1], through the ONE shared
+ * `expandedSlotWeights` the CPU oracle builds its table with. `blend`
+ * reaches a flame session only on a continuous-motion leg's interpolated
+ * sample (the worker's `setSystem`), where a kaleidoscope change crossfades
+ * exactly as the Points morph does; absent, the table is the plain base
+ * weights.
  *
  * **Color slots**: every slot also carries the flam3 pair the
  * kernel's structural walk blends with — `colorIndex` (the transform's own, or
@@ -3818,21 +3823,10 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
   const slotU32 = new Uint32Array(slots);
 
   // Selection weights over the EXPANDED slots (never the final slot, which
-  // pickIndex never draws): every slot inherits its base map's weight,
-  // defaulting to 1. This deliberately differs from prepareChaosGame only
-  // when symmetry.blend is present: the CPU clamps that field to [0, 1] and
-  // scales every ROTATED copy, while this table leaves all copies at full
-  // weight. `blend` exists only on intermediate morph samples, which render
-  // as points, and the flame-worker command carries no such field. A manual
-  // flame switch snaps that display tween and immediately packs the document,
-  // which was already replaced with the blend-less endpoint; a saved
-  // flame-mode hint enters only when the terminal cloud request lands. Thus
-  // every system on the shipped GPU-flame path has blend's default 1, where
-  // the two tables agree exactly.
-  const weights = new Array<number>(transformCount);
-  for (let s = 0; s < transformCount; s++) {
-    weights[s] = transforms[s % baseTransformCount].weight ?? 1;
-  }
+  // pickIndex never draws): prepareChaosGame's own table, through the shared
+  // expandedSlotWeights — every slot inherits its base map's weight
+  // (default 1) and every rotated copy is scaled by symmetry.blend.
+  const weights = expandedSlotWeights(transforms, transformCount, symmetry);
   let totalWeight = 0;
   const cumWeights = new Float64Array(transformCount);
   for (let s = 0; s < transformCount; s++) {

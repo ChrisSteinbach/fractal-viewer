@@ -169,14 +169,17 @@ they say more.
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
   accepts a settled `setFourDView` rotor/slice endpoint and restarts its
-  accumulation. `setSystem` swaps the system (maps, symmetry, schedule,
-  depth lift, 4D lifted maps), optionally the look, and optionally RESEEDS
+  accumulation. `setSystem` swaps the system (maps, symmetry and a morph
+  sample's crossfade `blend`, schedule, depth lift, 4D lifted maps),
+  optionally the look, and optionally RESEEDS
   the orbit stream, then restarts in place — one continuous-motion leg
   frame, never a new worker. Same dimension only (refused, logged,
   otherwise); view, size, tiling and mesh assets stay. Pinned: a swap
   converges to the image a fresh `start` of that system and seed gives
-  (3D and 4D). GPU failure recovery ladder: retry smaller -> fresh device ->
-  CPU fallback.
+  (3D and 4D), and a blend-0 sample renders exactly like order 1. A live
+  `setSymmetry` is the document's own kaleidoscope, so it clears any
+  sample's `blend`. GPU failure recovery ladder: retry smaller -> fresh
+  device -> CPU fallback.
 - `flame-perf.ts` — opt-in flame throughput diagnostics (`?flameperf`).
 - `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
   only). Its non-flat session shares Flame's retained-geometry,
@@ -233,10 +236,12 @@ they say more.
   leaves Flame. A leg that changes dimension, tiling, balloon or mesh
   assets re-enters the render instead and restarts the block's motion
   there. 4D entry normalization (w-support, colour bounds) stays the
-  entry keyframe's for the whole block, and a kaleidoscope change switches
-  at the leg's midpoint (the worker drops `lerpSymmetry`'s crossfade
-  `blend`). Live playback commits at most every 150 ms and shows the
-  partial accumulation.
+  entry keyframe's for the whole block, and a kaleidoscope change
+  crossfades through `lerpSymmetry`'s `blend` exactly as the Points morph
+  does (`setSystem` carries it; both GPU packers thin rotated copies through
+  `chaos-game.ts`'s shared `expandedSlotWeights`, the CPU oracle's table).
+  Live playback commits at most every 150 ms and shows the partial
+  accumulation.
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
   canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
   over as a buffer frame declaring that colour space; `mp4-mux.ts` writes
