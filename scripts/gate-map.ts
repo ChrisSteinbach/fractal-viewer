@@ -582,6 +582,8 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/timeline-player.ts",
       "src/app/block-motion.ts",
       "src/app/offline-export.ts",
+      "src/app/video-encode.ts",
+      "src/app/mp4-mux.ts",
       "src/app/motion-export.ts",
       "src/app/four-d-view.ts",
       "src/app/flame-worker-core.ts",
