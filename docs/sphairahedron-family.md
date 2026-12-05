@@ -252,8 +252,10 @@ guard; the fudge/step scale is measured on OUR marcher (0.2 at the knee of
 the cost curve), not derived; J selection and framing are measured stances.
 
 OPEN FOR THE OWNER: judge the sheets against sphairahedron.net's gallery.
-The promotion gate (fr-l0ma.1's verdict) decides whether the epic proceeds
-to the vocabulary child (fr-l0ma.2) or closes with this record.
+The promotion gate (the owner's look-study verdict) decides whether the
+family proceeds to an authored vocabulary or closes with this record. It
+PROMOTED: the owner judged the six sheets against the gallery, and the
+vocabulary below followed.
 
 ## The production vocabulary (post-promotion)
 
@@ -496,7 +498,8 @@ every prior surfacegl measurement on this machine measured the empty arm.
 
 ## The wiring (panel, persistence, Points, and the mode doors)
 
-**Per-face finishes** (the fr-l0ma.6 accept, 2026-10-11). The block's own
+**Per-face finishes** (the owner's accept of the per-face design,
+2026-10-11). The block's own
 `finishes?: readonly (SurfaceFinish | null)[]` — a DENSE per-face list
 keyed on the construction's SCAN ORDER, entry `f` shading face `f`, the
 SAME attribution as the face colors (the surface hit-info's last-move
@@ -609,7 +612,8 @@ on the construction itself:
   resolved face count, the By-Transform channel; no parallel color mode).
   Measured: the walk lands on the zero set at mean |de| 1.2e-17 (f64, the
   study's points-sheet subject).
-- **INFINITE constructions — the column sweep** (the fr-l0ma.7 fix). The
+- **INFINITE constructions — the column sweep** (the fix for the infinite
+  families' Points gap). The
   walk keeps NOTHING on the sphere-less tetra/tetra4/prism constructions
   (greedy fold depths 0–4 on either RNG stream) and on the sphere-less
   cube1 draws a DEGENERATE SPECK — 97% of a 40k-step budget kept with

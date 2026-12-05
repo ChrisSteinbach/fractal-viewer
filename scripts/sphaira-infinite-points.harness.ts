@@ -1,5 +1,6 @@
 /**
- * The fr-l0ma.7 record: HOW POINTS DRAWS THE INFINITE SPHAIRA FAMILIES'
+ * The infinite-families Points record: HOW POINTS DRAWS THE INFINITE
+ * SPHAIRA FAMILIES'
  * LIMIT SETS, and why the shipped sampler is the WALK for finite
  * constructions and the COLUMN SWEEP for infinite ones.
  *

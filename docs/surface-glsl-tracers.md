@@ -1373,7 +1373,8 @@ enabled level otherwise, the same term the beam's own children fold at
 generation. A stamp at the query through an in-ball chain folds negative,
 so the adversary keeps its hit signal, now through the C0 term; the
 two-cluster fixture moves to `+0.00066` plain / `+0.062` refined at the
-void probe, and the fr-ihnb first-level-1 regression is bit-identical.
+void probe, and the evicted-subtree terminal gate's first-level-1
+regression is bit-identical.
 The expansion is one level deep on purpose: a full tree to the band is
 exponential (the band sliders run to 24), so a band opening THREE OR MORE
 levels past the schedule prefix keeps bare terminals at its shallower

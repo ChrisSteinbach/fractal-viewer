@@ -6311,8 +6311,8 @@ function descendFold4(
   const R = de.boundingRadius;
   const condensation = de.condensation;
   // The affine bodies' `firstCondensationDepth` gate — descendFold4 had
-  // missed it when fr-ihnb gated the evicted-subtree terminal, so its
-  // in-ball eviction folded the enclosure ball at band-open levels too.
+  // missed it when the affine bodies gated the evicted-subtree terminal,
+  // so its in-ball eviction folded the enclosure ball at band-open levels too.
   const firstCondensationDepth = condensation
     ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
     : Infinity;
@@ -7085,8 +7085,9 @@ function descendFold4(
                 }
               } else if (futureCondensation) {
                 // The evicted in-ball terminal, gated like the 3D fold
-                // frontier's (fr-ihnb's rule, which descendFold4 had
-                // missed): once the band is open at the candidate's own
+                // frontier's (the evicted-subtree terminal gate, which
+                // descendFold4 had missed): once the band is open at the
+                // candidate's own
                 // level its C0 term has already been folded, so the
                 // enclosure ball must not double as a hit. One level short
                 // of the band's opening the stamp expansion folds the

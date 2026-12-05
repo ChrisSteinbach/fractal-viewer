@@ -293,7 +293,8 @@ band union's 0.252 at a Sierpinski corner vertex). The rule is mirrored in
 the CPU descents, both GLSL arms (value and hit-info) and the WGSL
 affine/affine4 value and hit-info bodies, gated on the emitted condensation
 text. Unbounded bands and emitter-only systems never reach it. The fold
-frontier's port is owed (fr-kg89).
+frontier carries the same rule (descendFold/descendFold4, the GLSL
+SURFACE_FOLDS value form, the WGSL fold/fold4 cores).
 THE EVICTED-SUBTREE BALL TERMINAL is gated the same way and for the
 complementary reason: it folds only before the band opens at the
 candidate's level, where no C0 term can speak for the subtree. Once the
@@ -307,7 +308,8 @@ affine4 cores (`condensationExpandStamps`, the (sector, map) grandchild
 sweep — the two-cluster fixture's measured `-0.131` to positive and the
 bench's emitter-only/agreement rows all green on the real driver), while
 the fold and fold4 cores carry the gate only: their evicted terminals are
-now gated (fr-ihnb's rule, which these two bodies had missed) but the
+now gated (the evicted-subtree terminal gate, which these two bodies had
+missed) but the
 expansion's branch-decode second copy is owed with its own bench legs.
 The deep-band admission bound (`condensationDeepBandRefusal`, the CPU
 analyzers') refuses bands opening 3+ past the schedule prefix whose first

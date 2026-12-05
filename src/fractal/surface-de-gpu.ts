@@ -15682,7 +15682,8 @@ ${chaos ? "              fnState[frontierIx(slot, li)] = childState;\n" : ""}
                 condensationShapes
                   ? ` else if (futureCondensation && !condensationBandOpenAtNextDepth(depth)) {
                 // The evicted in-ball terminal, gated like the affine
-                // cores (fr-ihnb's rule, which this core had missed):
+                // cores (the evicted-subtree terminal gate, which this
+                // core had missed):
                 // once the band is open at the candidate's own level its
                 // C0 term has already been folded and the enclosure ball
                 // must not double as a hit. The stamp expansion is not
@@ -17544,7 +17545,8 @@ ${chaos ? "              fnState[slot] = childState;\n" : ""}
                 condensationShapes
                   ? ` else if (futureCondensation && !condensationBandOpenAtNextDepth(depth)) {
                 // The evicted in-ball terminal, gated like the affine
-                // cores (fr-ihnb's rule, which this core had missed):
+                // cores (the evicted-subtree terminal gate, which this
+                // core had missed):
                 // once the band is open at the candidate's own level its
                 // C0 term has already been folded and the enclosure ball
                 // must not double as a hit. The stamp expansion is not

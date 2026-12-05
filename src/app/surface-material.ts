@@ -835,7 +835,8 @@ const foldDescentGlsl = (fnName: string, width: string): string =>
                   futureCondensation && !condensationBandOpenAtNextDepth(depth)
                 ) {
                   // The evicted in-ball terminal, gated like the affine
-                  // arms (fr-ihnb's rule, which this arm had missed): once
+                  // arms (the evicted-subtree terminal gate, which this
+                  // arm had missed): once
                   // the band is open at the candidate's own level its C0
                   // term has already been folded and the enclosure ball
                   // must not double as a hit. The stamp expansion is not

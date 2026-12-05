@@ -4588,7 +4588,8 @@ describe("analyzeSurfaceSystem shape emitters", () => {
     });
     expect(estimateDistance(de2, probe)).toBeGreaterThan(0);
     expect(estimateDistanceRefined(de2, probe)).toBeGreaterThan(0);
-    // The fr-ihnb neighbor is untouched: first level 1 stays positive.
+    // The evicted-subtree terminal gate's neighbor is untouched: first
+    // level 1 stays positive.
     const de1 = buildSurfaceDE(transforms, null, symmetry, {
       condensationDepthBand: { minDepth: 1, maxDepth: 24 },
     });

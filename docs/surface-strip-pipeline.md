@@ -860,7 +860,7 @@ to the section that carries its full context:
 
 ## The lost-context frame is not a census (SwiftShader balloon, 2026-10-04)
 
-Diagnosing `fr-za0f` — "SwiftShader renders the balloon Surface fixtures
+Diagnosing "SwiftShader renders the balloon Surface fixtures
 empty through both engines, WebGL 100% miss" — with per-strip
 `isContextLost()` telemetry on the gate's SwiftShader stack
 (`--use-webgpu-adapter=swiftshader --use-vulkan=swiftshader`, built app):

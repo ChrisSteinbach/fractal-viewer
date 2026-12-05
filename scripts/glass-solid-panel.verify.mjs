@@ -54,7 +54,7 @@
  *   Legs 6-8 are MIXED blocks, so each asserts the COMPOSITE route
  *   (`finiteComposite` on the probe): the opaque maps render as the true
  *   attractor under the glass cells (finite-composite-route.ts).
- *   9. The authored glass index (fr-jd5c.24), 3D and 4D: Glass on the
+ *   9. The authored per-map glass index, 3D and 4D: Glass on the
  *      listed maps with the index maps' Glass index row dragged to 1.7
  *      from the panel, then back to 1.45 (the field's removal rule, which
  *      merges the two media). The bent settle reads the two distinct
@@ -982,7 +982,8 @@ try {
   }
 
   // ——— Leg 9: the authored glass index bends a glass-glass crossing ———
-  // fr-jd5c.24's gate, both dimensions. Glass on the listed maps with the
+  // The authored glass index's gate, both dimensions. Glass on the listed
+  // maps with the
   // index maps' Glass index row dragged to 1.7 FROM THE PANEL (the Finish
   // group's optics row — the whole authoring chain), then the SAME maps
   // dragged back to 1.45, the field's own classic value whose removal
@@ -1290,9 +1291,10 @@ try {
   // it) at depth 2 — glass on maps 1-3, index 1.7 on maps 2 and 3 (the
   // bench's measured two-glass shape [1,2,2,0]; the CPU fixture's own
   // probes cross 1<->2 interfaces at this depth). Depth 2 rather than the
-  // boot leg's 3: the depth-3 word tree currently leaves a 1-3 ray
-  // inside-miss residue per settle sample (fr-jpjl, filed off this gate's
-  // own leg 6), which would fail the strict completion for a defect that
+  // boot leg's 3: the depth-3 word tree left a 1-3 ray inside-miss
+  // residue per settle sample when this leg was written (measured on this
+  // gate's own leg 6, RX 7900 XTX, 2026-09-26/27), which would fail the
+  // strict completion for a defect that
   // is not this leg's subject.
   if (want("glass-index-default-3d")) {
     await glassIndexLeg(

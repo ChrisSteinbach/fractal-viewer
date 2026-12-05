@@ -1991,7 +1991,8 @@ the existing number more accurate.
 
 **THE MARCH LANE'S SIZING HAD NO WATCHDOG BOUND AT ALL, AND THE CLASS IT
 COULD SIZE REACHED 3 s OF TRUE WORK.** The trigger, MEASURED 2026-10-05
-pricing the progressive-present wall share (fr-p3x3's baseline session): a
+pricing the progressive-present wall share (the baseline session of the
+pane-scale 4D fold watchdog investigation): a
 hyperkifs — 16-map fold4 — Surface entry at the 1920x1080 pane (2.07M rays,
 8-sample settles, `?surfacetrace`, real driver) lost its device ~19 s in five
 times one evening with `ring gfx_0.0.0 timeout`, each time exiting compute for
