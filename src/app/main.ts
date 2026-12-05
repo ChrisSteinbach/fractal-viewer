@@ -422,7 +422,7 @@ import {
   MAX_RECORDING_SECONDS,
   recordingFileName,
 } from "./recorder";
-import { OFFLINE_EXPORT_FPS, runOfflineExport } from "./offline-export";
+import { runOfflineExport } from "./offline-export";
 import {
   MOTION_CLIP_DEFAULT_SECONDS,
   MOTION_CLIP_MAX_FPS,
@@ -2338,10 +2338,11 @@ async function main(): Promise<void> {
       // skipped for the run's forced renders; see tickRender).
       resolutionGovernor.reset();
       scene.setResolutionScale(1);
+      const fps = timelineExportFps;
       const session = await createOfflineEncoder({
         width: scene.canvas.width,
         height: scene.canvas.height,
-        fps: OFFLINE_EXPORT_FPS,
+        fps,
       });
       // The probe awaited: a raced show start (or a timeline emptied by
       // edits) wins — abandon the export rather than double-starting a run,
@@ -2366,7 +2367,7 @@ async function main(): Promise<void> {
         if (!recorderActive) recorder.toggle();
         return;
       }
-      await driveOfflineExport(session);
+      await driveOfflineExport(session, fps);
     } catch (err) {
       // A rejecting encoder probe must land in a toast, not an unhandled
       // rejection — onTimelineExport fire-and-forgets this promise.
@@ -2404,9 +2405,10 @@ async function main(): Promise<void> {
    */
   async function driveOfflineExport(
     session: OfflineEncoderSession,
+    fps: number,
   ): Promise<void> {
-    const frameMs = 1000 / OFFLINE_EXPORT_FPS;
-    const capFrames = MAX_RECORDING_SECONDS * OFFLINE_EXPORT_FPS;
+    const frameMs = 1000 / fps;
+    const capFrames = MAX_RECORDING_SECONDS * fps;
     const totalFrames = Math.max(
       1,
       Math.min(
@@ -2601,6 +2603,15 @@ async function main(): Promise<void> {
    * same session-only pattern. A `?motionfps` override wins over it at
    * clip time; the knob is what a user without the override records at. */
   let motionClipFps = MOTION_EXPORT_FPS;
+  /** The frame-exact TIMELINE export's session frame rate — the Timeline
+   * section's own Clip rate slider, in the motion clip's bounds and units
+   * (motion-export.ts) but a separate value: the two exports' buttons sit
+   * in different sections of an exclusive-open accordion. Read ONCE per
+   * export (startOfflineExport), so the encoder and the frame clock agree
+   * even if the slider moves mid-run. Clip timing stays authored: a leg's
+   * morphMs/holdMs and the block motion clock are milliseconds, so the rate
+   * changes only how many frames sample the same clip. */
+  let timelineExportFps = MOTION_EXPORT_FPS;
   // The camera projection the running orbit clip last posted — the
   // setProjection commit's unchanged-pose guard (the tumble branch's
   // commitKey guard, one family over). Plain number[] so
@@ -13287,6 +13298,14 @@ async function main(): Promise<void> {
         Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
       );
       ui.setMotionClipFps(motionClipFps);
+    },
+    onTimelineExportFpsInput: (rawFps) => {
+      // The same band clamp as the motion clip's knob, one section over.
+      timelineExportFps = Math.min(
+        MOTION_CLIP_MAX_FPS,
+        Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
+      );
+      ui.setTimelineExportFps(timelineExportFps);
     },
     // Saved-scene collection. Save/copy act on the CURRENT document (the same
     // encodeScene(currentDocument()) the autosave uses — camera and non-flat

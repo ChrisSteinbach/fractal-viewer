@@ -3770,6 +3770,30 @@
           >
             ▶ Play timeline
           </button>
+          <!-- The frame-exact export's rate: Workflow, session-only, next
+             export (docs/panel-ia.md's Timeline export rate row). Its own
+             knob, not Capture's Clip rate: the accordion is exclusive-open,
+             so a shared knob would sit a section away from this button.
+             Bounds, default and units are motion-export.ts's. -->
+          <label class="select-label">
+            <span class="control-label-line">
+              <span
+                >Clip rate: <span id="timelineExportFpsLabel">30fps</span></span
+              >
+            </span>
+            <input
+              type="range"
+              id="timelineExportFpsSlider"
+              min="1"
+              max="60"
+              step="1"
+              value="30"
+              aria-describedby="timelineExportFpsHint"
+            />
+          </label>
+          <p id="timelineExportFpsHint" class="flame-note-info">
+            Used by the next frame-exact Export clip.
+          </p>
           <button
             class="btn btn-ghost"
             id="timelineExportBtn"

@@ -594,6 +594,10 @@ export interface UiHandlers {
   /** The motion-clip rate slider moved: session-only frames/second, the
    * same session-only pattern. */
   onMotionClipFpsInput: (fps: number) => void;
+  /** The Timeline section's Clip rate slider moved: the frame-exact timeline
+   * export's session-only frames/second, its own knob (the motion clip's
+   * bounds and units, not its value). */
+  onTimelineExportFpsInput: (fps: number) => void;
   /** "⤓ Save scene file" was clicked: download the current scene document as
    * a JSON file — the file counterpart of "🔗 Copy link". */
   onSaveSceneFile: () => void;
@@ -3477,6 +3481,9 @@ export class Ui {
   private readonly motionClipFpsSlider: HTMLInputElement;
   private readonly motionClipFpsNumeric: RangeNumberControl;
   private readonly motionClipFpsLabel: HTMLElement;
+  private readonly timelineExportFpsSlider: HTMLInputElement;
+  private readonly timelineExportFpsNumeric: RangeNumberControl;
+  private readonly timelineExportFpsLabel: HTMLElement;
   private readonly saveSceneFileBtn: HTMLButtonElement;
   private readonly saveSceneFileTitle: string;
   private readonly saveFlameFileBtn: HTMLButtonElement;
@@ -4458,6 +4465,8 @@ export class Ui {
     this.motionClipDurationLabel = this.byId("motionClipDurationLabel");
     this.motionClipFpsSlider = this.byId("motionClipFpsSlider");
     this.motionClipFpsLabel = this.byId("motionClipFpsLabel");
+    this.timelineExportFpsSlider = this.byId("timelineExportFpsSlider");
+    this.timelineExportFpsLabel = this.byId("timelineExportFpsLabel");
     this.saveSceneFileBtn = this.byId("saveSceneFileBtn");
     this.saveSceneFileTitle = this.saveSceneFileBtn.title;
     this.saveFlameFileBtn = this.byId("saveFlameFileBtn");
@@ -5080,6 +5089,23 @@ export class Ui {
         },
       },
     );
+    this.timelineExportFpsNumeric = enhanceRangeWithNumber(
+      this.timelineExportFpsSlider,
+      {
+        min: MOTION_CLIP_MIN_FPS,
+        max: MOTION_CLIP_MAX_FPS,
+        step: 1,
+        ariaLabel: "Timeline clip rate exact value",
+        // The FIELD reads the bare number; the "fps" unit is the label's.
+        formatValue: (value) => String(Math.round(value)),
+        onInput: (value, source) => {
+          if (source !== "number") return;
+          const fps = Math.round(value);
+          this.timelineExportFpsLabel.textContent = `${String(fps)}fps`;
+          this.handlers?.onTimelineExportFpsInput(fps);
+        },
+      },
+    );
     this.fourDSliceThicknessNumeric = enhanceRangeWithNumber(
       this.fourDSliceThicknessSlider,
       {
@@ -5502,6 +5528,12 @@ export class Ui {
       const value = Number(this.motionClipFpsSlider.value);
       if (Number.isFinite(value)) {
         handlers.onMotionClipFpsInput(value);
+      }
+    });
+    this.timelineExportFpsSlider.addEventListener("input", () => {
+      const value = Number(this.timelineExportFpsSlider.value);
+      if (Number.isFinite(value)) {
+        handlers.onTimelineExportFpsInput(value);
       }
     });
     this.saveSceneFileBtn.addEventListener("click", () =>
@@ -8070,6 +8102,12 @@ export class Ui {
   setMotionClipFps(fps: number): void {
     this.motionClipFpsLabel.textContent = `${String(Math.round(fps))}fps`;
     this.motionClipFpsNumeric.setValue(Math.round(fps), { force: true });
+  }
+
+  /** Sync the timeline export's rate readout (session-only, same pattern). */
+  setTimelineExportFps(fps: number): void {
+    this.timelineExportFpsLabel.textContent = `${String(Math.round(fps))}fps`;
+    this.timelineExportFpsNumeric.setValue(Math.round(fps), { force: true });
   }
 
   /**

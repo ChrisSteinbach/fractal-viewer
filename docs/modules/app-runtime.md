@@ -223,6 +223,11 @@ they say more.
 - `offline-export.ts` / `video-encode.ts` / `mp4-mux.ts` — offline
   frame-exact timeline export: steps playback on a VIRTUAL clock (main.ts's
   `nowMs()`), awaits `CloudGenerator.settle()` per frame for determinism.
+  The rate is the caller's: the timeline export reads its own session Clip
+  rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
+  encoder and the frame clock agree; clip timing is authored milliseconds,
+  so frame count = duration x fps and poses at equal times match across
+  rates.
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
