@@ -9,6 +9,7 @@ import {
   derivedColorIndex,
   emitterSamplerCapability,
   effectiveSymmetryOrder,
+  expandedSlotWeights,
   emitterSeed,
   pickIndex,
   pickScheduleIndex,
@@ -1562,6 +1563,31 @@ describe("symmetry blend", () => {
     });
     const off = runChaosGame(offAxisSystem(), 2000, mulberry32(7));
     expect(under.positions).toEqual(off.positions);
+  });
+});
+
+describe("expandedSlotWeights (the one table every engine draws from)", () => {
+  const maps = [{ weight: 2 }, {}, { weight: 0.5 }];
+
+  it("copies each base map's weight into every copy at the default blend", () => {
+    expect(expandedSlotWeights(maps, 6, { order: 2, plane: "xz" })).toEqual([
+      2, 1, 0.5, 2, 1, 0.5,
+    ]);
+  });
+
+  it("scales only the rotated copies by blend", () => {
+    expect(
+      expandedSlotWeights(maps, 6, { order: 2, plane: "xz", blend: 0.25 }),
+    ).toEqual([2, 1, 0.5, 0.5, 0.25, 0.125]);
+  });
+
+  it("clamps blend to 0..1", () => {
+    expect(
+      expandedSlotWeights(maps, 6, { order: 2, plane: "xz", blend: -1 }),
+    ).toEqual([2, 1, 0.5, 0, 0, 0]);
+    expect(
+      expandedSlotWeights(maps, 6, { order: 2, plane: "xz", blend: 3 }),
+    ).toEqual([2, 1, 0.5, 2, 1, 0.5]);
   });
 });
 

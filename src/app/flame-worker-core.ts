@@ -293,6 +293,10 @@ export type FlameWorkerCommand =
       order: number;
       plane: SymmetryPlane;
       twist?: number;
+      /** The rotated copies' crossfade strength (`SymmetryParams.blend`):
+       * only a morph's interpolated sample carries one, and a document never
+       * does. Absent is the full kaleidoscope. */
+      blend?: number;
       /**
        * Optional 4D flame render: present when the explorer was in
        * 4D mode when the render was entered. When present, the session
@@ -445,6 +449,8 @@ export type FlameWorkerCommand =
       projection: Mat4;
     }
   | {
+      /** A live kaleidoscope edit: always the document's own, so it also
+       * clears any crossfade `blend` a `setSystem` sample left behind. */
       type: "setSymmetry";
       order: number;
       plane: SymmetryPlane;
@@ -474,6 +480,10 @@ export type FlameWorkerCommand =
       order: number;
       plane: SymmetryPlane;
       twist?: number;
+      /** See the `start` command's own `blend`: a leg's sample crossfades a
+       * kaleidoscope change through it instead of switching at the
+       * midpoint. */
+      blend?: number;
       schedule?: HybridSchedule | null;
       depthLift?: DepthLift | null;
       fourD?: {
@@ -1015,6 +1025,10 @@ export interface GpuBackendRequest {
   /** Kaleidoscope symmetry — see `chaos-game.ts`'s `prepareChaosGame`. */
   order: number;
   plane: SymmetryPlane;
+  /** The rotated copies' crossfade strength (`SymmetryParams.blend`),
+   * absent for the full kaleidoscope — the same value the CPU oracle's
+   * prepare received. */
+  blend?: number;
   /** Structural-coloring palette; `"legacy"` = per-transform hue, and it
    * may also be a self-contained `CustomPalette` payload. */
   palette: PaletteSpec;
@@ -1078,6 +1092,8 @@ export interface GpuBackendRequest4 {
   order: number;
   plane: SymmetryPlane;
   twist: number;
+  /** See {@link GpuBackendRequest}'s own `blend`. */
+  blend?: number;
   /** The 20-coefficient composed rotor+camera affine (`project4.ts`'s
    * `composeFlameProjection4`), row-major 4x5 — the same array
    * `accumulateFlame4` takes. */
@@ -1412,6 +1428,10 @@ export class FlameWorkerSession {
   /** The second angle of a 4D double rotation — 0 for every 3D
    * session, which cannot express one. */
   private symmetryTwist = 0;
+  /** The rotated copies' crossfade strength a continuous-motion leg's sample
+   * carries (`SymmetryParams.blend`); `undefined` — every document — is the
+   * full kaleidoscope, and {@link symmetry} then omits the field. */
+  private symmetryBlend: number | undefined = undefined;
   private rng: Rng = Math.random;
 
   /** The current accumulation's engine — `null` between a
@@ -1722,6 +1742,9 @@ export class FlameWorkerSession {
       order: this.symmetryOrder,
       plane: this.symmetryPlane,
       twist: this.symmetryTwist,
+      ...(this.symmetryBlend !== undefined
+        ? { blend: this.symmetryBlend }
+        : {}),
     };
   }
 
@@ -1849,6 +1872,7 @@ export class FlameWorkerSession {
     this.symmetryOrder = cmd.order;
     this.symmetryPlane = cmd.plane;
     this.symmetryTwist = cmd.twist ?? 0;
+    this.symmetryBlend = cmd.blend;
     // Built unconditionally (see `symmetry3D` for the 4D-kaleidoscope case):
     // even in a 4D session this still arrives, and is simply unused.
     this.prepared = prepareChaosGame(
@@ -2448,13 +2472,15 @@ export class FlameWorkerSession {
     if (
       order === this.symmetryOrder &&
       plane === this.symmetryPlane &&
-      twist === this.symmetryTwist
+      twist === this.symmetryTwist &&
+      this.symmetryBlend === undefined
     ) {
       return;
     }
     this.symmetryOrder = order;
     this.symmetryPlane = plane;
     this.symmetryTwist = twist;
+    this.symmetryBlend = undefined;
     if (this.is4D) {
       this.prepared4 = prepareChaosGame4(
         this.baseTransforms4,
@@ -2503,6 +2529,7 @@ export class FlameWorkerSession {
     this.symmetryOrder = cmd.order;
     this.symmetryPlane = cmd.plane;
     this.symmetryTwist = cmd.twist ?? 0;
+    this.symmetryBlend = cmd.blend;
     this.hybridSchedule = cmd.schedule ?? null;
     this.depthLift = cmd.depthLift ?? null;
     this.prepared = prepareChaosGame(
@@ -2878,6 +2905,7 @@ export class FlameWorkerSession {
       finalTransform: this.baseFinalTransform,
       order: symmetry.order,
       plane: symmetry.plane,
+      ...(symmetry.blend !== undefined ? { blend: symmetry.blend } : {}),
       palette: this.paletteSpec,
       projection: this.projection!,
       echo: this.balloonEcho,
@@ -2905,6 +2933,9 @@ export class FlameWorkerSession {
       order: this.symmetryOrder,
       plane: this.symmetryPlane,
       twist: this.symmetryTwist,
+      ...(this.symmetryBlend !== undefined
+        ? { blend: this.symmetryBlend }
+        : {}),
       projection: this.projection4!,
       rotorProjection: this.balloonEcho ? this.rotorProjection4! : undefined,
       cameraProjection: this.balloonEcho ? this.projection! : undefined,

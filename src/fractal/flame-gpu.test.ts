@@ -1729,7 +1729,7 @@ describe("packGpuSystem compared with prepareChaosGame", () => {
     }
   });
 
-  it("deliberately leaves morph-only symmetry.blend out of the packed weight table", () => {
+  it("thins rotated copies by symmetry.blend exactly as prepareChaosGame does", () => {
     const transforms = makeTransforms(1);
     const symmetry: SymmetryParams = {
       order: 3,
@@ -1744,23 +1744,37 @@ describe("packGpuSystem compared with prepareChaosGame", () => {
       palette: "legacy",
     });
 
-    // CPU point-cloud morph samples thin rotated copies; the GPU packer keeps
-    // every copy at the base map's full default weight. Production flame
-    // sessions pack the already-terminal document after a manual tween snap,
-    // or enter from a saved mode hint when the terminal cloud request lands.
-    expect(Array.from(prepared.cumulative)).toEqual([1, 1.25, 1.5]);
-    expect(prepared.totalWeight).toBe(1.5);
-    expect(prepared.weighted).toBe(true);
-
+    // A continuous-motion leg's sample crossfades a kaleidoscope through
+    // blend, and the flame worker carries it to this packer, so the kernel's
+    // table must be the CPU oracle's.
     const f32 = new Float32Array(packed.slots);
     expect(
       Array.from(
         { length: packed.transformCount },
         (_, s) => f32[s * F32_PER_SLOT + CUM_WEIGHT],
       ),
-    ).toEqual([1, 2, 3]);
-    expect(packed.totalWeight).toBe(3);
-    expect(packed.weighted).toBe(false);
+    ).toEqual(Array.from(prepared.cumulative));
+    expect(Array.from(prepared.cumulative)).toEqual([1, 1.25, 1.5]);
+    expect(packed.totalWeight).toBe(prepared.totalWeight);
+    expect(packed.weighted).toBe(true);
+  });
+
+  it("gives every rotated copy a zero-width segment at blend 0", () => {
+    const transforms = makeTransforms(2);
+    const packed = packGpuSystem({
+      transforms,
+      finalTransform: null,
+      symmetry: { order: 3, plane: "xy", blend: 0 },
+      palette: "legacy",
+    });
+    const f32 = new Float32Array(packed.slots);
+    expect(
+      Array.from(
+        { length: packed.transformCount },
+        (_, s) => f32[s * F32_PER_SLOT + CUM_WEIGHT],
+      ),
+    ).toEqual([1, 2, 2, 2, 2, 2]);
+    expect(packed.totalWeight).toBe(2);
   });
 
   it("resolves every slot's color pair to the value prepareChaosGame resolved for that BASE map", () => {

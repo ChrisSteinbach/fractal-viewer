@@ -4815,6 +4815,162 @@ describe("FlameWorkerSession setSystem", () => {
     );
   });
 
+  it("renders a blend-0 kaleidoscope sample exactly like order 1 (the crossfade's midpoint)", () => {
+    const sample = harness();
+    sample.session.handle(startCommand({ seed: 1, iterationsBudget: 300 }));
+    sample.scheduler.drain();
+    sample.session.handle({
+      type: "setSystem",
+      transforms: shiftedTetrahedron(),
+      finalTransform: null,
+      order: 3,
+      plane: "xz",
+      blend: 0,
+      seed: 9,
+    });
+    sample.scheduler.drain();
+
+    const plain = harness();
+    plain.session.handle(
+      startCommand({
+        seed: 9,
+        iterationsBudget: 300,
+        transforms: shiftedTetrahedron(),
+      }),
+    );
+    plain.scheduler.drain();
+
+    expect(Array.from(progressEvents(sample.events).at(-1)!.image)).toEqual(
+      Array.from(progressEvents(plain.events).at(-1)!.image),
+    );
+  });
+
+  it("renders a 4D session's blend-0 kaleidoscope sample exactly like order 1", () => {
+    const sample = harness();
+    sample.session.handle(
+      startCommand({ seed: 1, iterationsBudget: 300, fourD: defaultFourD() }),
+    );
+    sample.scheduler.drain();
+    sample.session.handle({
+      type: "setSystem",
+      transforms: sierpinskiTetrahedron(),
+      finalTransform: null,
+      order: 3,
+      plane: "xw",
+      blend: 0,
+      fourD: { transforms4: makeTransforms4(4), finalTransform4: null },
+      seed: 9,
+    });
+    sample.scheduler.drain();
+
+    const plain = harness();
+    plain.session.handle(
+      startCommand({ seed: 9, iterationsBudget: 300, fourD: defaultFourD() }),
+    );
+    plain.scheduler.drain();
+
+    expect(Array.from(progressEvents(sample.events).at(-1)!.image)).toEqual(
+      Array.from(progressEvents(plain.events).at(-1)!.image),
+    );
+  });
+
+  it("hands the GPU backends a sample's crossfade blend, 3D and 4D", async () => {
+    const requests3: GpuBackendRequest[] = [];
+    const requests4: GpuBackendRequest4[] = [];
+    const fake = (width: number, height: number): FlameAccumBackend => ({
+      kind: "gpu",
+      accumulate: async (n) => n,
+      snapshot: async () => createFlameHistogram(width, height),
+      destroy: () => {},
+    });
+    const three = harness({
+      createGpuBackend: async (request) => {
+        requests3.push(request);
+        return fake(request.width, request.height);
+      },
+    });
+    three.session.handle(
+      startCommand({ gpuPreference: "auto", iterationsBudget: 80 }),
+    );
+    await drainAsync(three.scheduler);
+    three.session.handle({
+      type: "setSystem",
+      transforms: shiftedTetrahedron(),
+      finalTransform: null,
+      order: 3,
+      plane: "xz",
+      blend: 0.25,
+    });
+    await drainAsync(three.scheduler);
+
+    const four = harness({
+      createGpuBackend4: async (request) => {
+        requests4.push(request);
+        return fake(request.width, request.height);
+      },
+    });
+    four.session.handle(
+      startCommand({
+        gpuPreference: "auto",
+        iterationsBudget: 80,
+        fourD: defaultFourD(),
+      }),
+    );
+    await drainAsync(four.scheduler);
+    four.session.handle({
+      type: "setSystem",
+      transforms: sierpinskiTetrahedron(),
+      finalTransform: null,
+      order: 3,
+      plane: "xw",
+      blend: 0.25,
+      fourD: { transforms4: makeTransforms4(4), finalTransform4: null },
+    });
+    await drainAsync(four.scheduler);
+
+    expect(requests3[0]).not.toHaveProperty("blend");
+    expect(requests3.at(-1)).toMatchObject({ order: 3, blend: 0.25 });
+    expect(requests4[0]).not.toHaveProperty("blend");
+    expect(requests4.at(-1)).toMatchObject({ order: 3, blend: 0.25 });
+  });
+
+  it("clears a sample's blend on a live setSymmetry, even to the same kaleidoscope", async () => {
+    const requests: GpuBackendRequest[] = [];
+    const { session, scheduler } = harness({
+      createGpuBackend: async (request) => {
+        requests.push(request);
+        return {
+          kind: "gpu",
+          accumulate: async (n) => n,
+          snapshot: async () =>
+            createFlameHistogram(request.width, request.height),
+          destroy: () => {},
+        };
+      },
+    });
+    session.handle(
+      startCommand({ gpuPreference: "auto", iterationsBudget: 80 }),
+    );
+    await drainAsync(scheduler);
+    session.handle({
+      type: "setSystem",
+      transforms: shiftedTetrahedron(),
+      finalTransform: null,
+      order: 3,
+      plane: "xz",
+      blend: 0.5,
+    });
+    await drainAsync(scheduler);
+    const beforeEdit = requests.length;
+
+    session.handle({ type: "setSymmetry", order: 3, plane: "xz" });
+    await drainAsync(scheduler);
+
+    expect(requests).toHaveLength(beforeEdit + 1);
+    expect(requests.at(-1)).toMatchObject({ order: 3 });
+    expect(requests.at(-1)).not.toHaveProperty("blend");
+  });
+
   it("refuses a system whose dimension differs from the session's", () => {
     const logs: string[] = [];
     const { session, events, scheduler } = harness({

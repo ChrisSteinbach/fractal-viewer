@@ -2170,6 +2170,11 @@ async function main(): Promise<void> {
       ...(system.symmetry.twist !== undefined
         ? { twist: system.symmetry.twist }
         : {}),
+      // A kaleidoscope change crossfades through the leg's blend (morph.ts's
+      // symmetry rule), exactly as the Points morph shows it.
+      ...(system.symmetry.blend !== undefined
+        ? { blend: system.symmetry.blend }
+        : {}),
       schedule,
       depthLift,
       ...(block.nonFlat

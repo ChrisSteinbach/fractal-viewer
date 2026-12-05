@@ -830,6 +830,38 @@ export function effectiveSymmetryOrder(
 }
 
 /**
+ * The selection weight of every EXPANDED slot: `transformCount` slots, copy
+ * major, so slot `s` is a copy of base map `s % transforms.length` and the
+ * first `transforms.length` slots are the unrotated copy 0. Each slot
+ * inherits its base map's weight (absent = 1), and every ROTATED copy is
+ * further scaled by `symmetry.blend` clamped to [0, 1] (absent = 1, the full
+ * kaleidoscope).
+ *
+ * The ONE table {@link prepareChaosGame}, `chaos-game-4d.ts`'s
+ * `prepareChaosGame4` and both GPU flame packers (`flame-gpu.ts`,
+ * `flame-gpu-4d.ts`) build, so a crossfading kaleidoscope (`morph.ts`'s
+ * symmetry rule) thins identically on every engine. At the default blend the
+ * result is exactly the base weights (`x * 1 === x`), so a document without
+ * a blend draws byte for byte as before; at 0 the copies' zero-width
+ * cumulative segments can never win a lower-bound draw, rendering like
+ * order 1.
+ */
+export function expandedSlotWeights(
+  transforms: readonly { weight?: number }[],
+  transformCount: number,
+  symmetry: SymmetryParams,
+): number[] {
+  const baseTransformCount = transforms.length;
+  const copyBlend = Math.min(1, Math.max(0, symmetry.blend ?? 1));
+  const weights = new Array<number>(transformCount);
+  for (let s = 0; s < transformCount; s++) {
+    const base = transforms[s % baseTransformCount].weight ?? 1;
+    weights[s] = s < baseTransformCount ? base : base * copyBlend;
+  }
+  return weights;
+}
+
+/**
  * Row-major 3x3 rotation by `angle` radians in one of the three w-free
  * coordinate planes — one nonzero Euler angle into {@link rotationMatrixXYZ}
  * gives exactly that, since the other two axes' sin/cos terms all collapse to
@@ -1184,13 +1216,9 @@ export function prepareChaosGame(
   // win a draw, rendering bit-identically to order 1 (the lower-bound search
   // over uniform base weights lands exactly where the uniform draw does).
   // That continuity is what lets a morph crossfade a kaleidoscope instead of
-  // snapping its discrete order (morph.ts).
-  const copyBlend = Math.min(1, Math.max(0, symmetry.blend ?? 1));
-  const weights = new Array<number>(transformCount);
-  for (let s = 0; s < transformCount; s++) {
-    const base = transforms[s % baseTransformCount].weight ?? 1;
-    weights[s] = s < baseTransformCount ? base : base * copyBlend;
-  }
+  // snapping its discrete order (morph.ts). The table is the shared
+  // expandedSlotWeights, which both GPU flame packers build too.
+  const weights = expandedSlotWeights(transforms, transformCount, symmetry);
   let totalWeight = 0;
   const cumulative = new Float64Array(transformCount);
   for (let s = 0; s < transformCount; s++) {
