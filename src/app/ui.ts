@@ -5258,6 +5258,39 @@ export class Ui {
     // slider-scroll-guard.ts for the full story, including why the obvious
     // preventDefault does not work.
     installSliderScrollGuard(this.panel);
+
+    // Undo/Redo sticks to the top of the scrolling panel (style.css,
+    // "Undo/Redo, pinned"); its pinned look hangs on a class CSS cannot set.
+    this.trackUndoRedoPin();
+  }
+
+  /** Mark `#undoRedoRow` `.pinned` while it is stuck: the panel is scrolled
+   * and the row's top sits at its sticky inset from the panel's content
+   * edge, which is where both engines pin it. Read on each panel scroll, the
+   * event that pins and unpins it (a layout change above the row is picked
+   * up by the next one). The class is a look only: no app code reads it
+   * (the panel contrast gate does, to find the pinned state). */
+  private trackUndoRedoPin(): void {
+    const view = this.doc.defaultView;
+    if (view === null) return;
+    const panel = this.panel;
+    const row = this.byId("undoRedoRow");
+    panel.addEventListener(
+      "scroll",
+      () => {
+        const pinTop =
+          panel.getBoundingClientRect().top +
+          panel.clientTop +
+          (Number.parseFloat(view.getComputedStyle(panel).paddingTop) || 0) +
+          (Number.parseFloat(view.getComputedStyle(row).top) || 0);
+        row.classList.toggle(
+          "pinned",
+          panel.scrollTop > 0 &&
+            row.getBoundingClientRect().top <= pinTop + 0.5,
+        );
+      },
+      { passive: true },
+    );
   }
 
   /** The live input element behind a table-driven control, for the few spots

@@ -171,13 +171,14 @@ are exact:
 
 Contrast is WCAG AA for every visible panel text node against its effective
 background, in Chromium and Firefox:
-`node scripts/panel-contrast.verify.mjs` against a production build (227
+`node scripts/panel-contrast.verify.mjs` against a production build (229
 states per engine, measured 2026-12-05; `--engine=chromium|firefox` runs one).
 Beyond every section in every renderer, flat and 4D, and the transform
 editor's generated rows, the walk sets Flame's and Balloon's palettes to
 Custom and audits the ramp editor as opened, after a paste that loads and
 after one that is refused (the status note in its hint and its warning
-style). It also asserts
+style). It audits Undo/Redo pinned over a scrolled panel, and checks there
+that Redo clears the corner menu toggle. It also asserts
 that selects resolve `color-scheme: dark` AND an opaque background-color —
 Chrome paints the native dropdown popup with the select's own
 background-color, composited over the popup's canvas, so a translucent value
@@ -207,6 +208,21 @@ associated text only) sit above the accordion rather than pretending to be a
 fifth family, and nothing but a labeled control may live between the selector
 and Undo/Redo. A section may be absent when it has no rows at
 all, but switching modes must not reorder the families that remain.
+
+Undo/Redo stays in reach while the accordion scrolls: the row is sticky in the
+panel, and once pinned it narrows clear of the corner ✕ toggle and takes an
+opaque backing up to the panel's top edge (style.css "Undo/Redo, pinned";
+`ui.ts` sets `.pinned`). At rest it looks as it always did. Only Undo/Redo
+sticks, not the mode selector above it. The selector is a choice made between
+edits; Undo is reached for in the middle of one, deep in a section, and it is
+the only way back from a ramp Adjust slide, which springs back to zero. A
+sticky header carrying both rows would take twice the height on a phone. The
+panel's `scroll-padding-top` keeps a re-anchored summary or a focused control
+below the pinned strip. Touch: a vertical drag that starts on the pinned
+buttons pans the panel and does not press them, a tap presses them (measured
+under CDP touch input, Chromium). The panel contrast gate audits the pinned
+state, with the strip's backing in the chain, and checks that Redo clears the
+toggle.
 
 Sharing a source vocabulary does not make three system gestures one mode.
 **Replace with preset** discards A and applies immediately; **Add isolated

@@ -6,6 +6,12 @@
 
   --bg: #0f1018;
   --surface: rgb(20 22 33 / 82%);
+
+  /* --surface's 82% dark composited over --bg: the panel's own tone, OPAQUE,
+     for the one strip that must hide the content scrolling beneath it (the
+     pinned Undo/Redo row, below). The phone block re-derives it for the
+     thinner panel there. */
+  --surface-solid: #13151f;
   --surface-2: rgb(255 255 255 / 6%);
 
   /* --surface-2's 6% white composited over --surface's 82% dark over --bg:
@@ -513,6 +519,11 @@ body {
     visibility 0s 0.32s;
   overflow-y: auto;
 
+  /* Scroll-into-view (a section summary's re-anchor, keyboard focus) stops
+     below the pinned Undo/Redo strip, which covers the top 70px (20px
+     padding + the 49px row + its 1px rule; measured), with a margin. */
+  scroll-padding-top: 80px;
+
   /* Don't chain an overshooting panel scroll to the viewport — on mobile
      that gesture becomes pull-to-refresh and reloads the app. */
   overscroll-behavior: contain;
@@ -784,6 +795,41 @@ body {
 
 .btn-row .btn {
   flex: 1;
+}
+
+/* ── Undo/Redo, pinned ────────────────────────────────────────────────────
+   Edits happen far down the accordion, and Undo is the only way back from
+   a ramp Adjust slide (those sliders spring back to zero), so the row
+   sticks to the top of the #panel scroller instead of scrolling away. Both
+   engines pin a `top: 0` sticky box at the scroller's CONTENT edge (inside
+   its 20px top padding; measured in Chromium and Firefox), which puts the
+   pinned buttons level with the corner #menuToggle — under it, Redo's
+   right end would be the ✕. So ui.ts marks the pinned state `.pinned`
+   (CSS cannot see it), and only then does the row narrow clear of the
+   toggle and take an opaque backing that runs edge to edge and up through
+   the panel's top padding (the shadow), so the content scrolling beneath
+   never shows through, on phones too, where the panel itself is 52%
+   translucent. Neither change moves the row's height, so pinning never
+   shifts the content. At rest the row looks exactly as it did; only the
+   inline margin/padding pair (which cancel) are always on, so the backing
+   can reach the panel's edges. #panel's scroll-padding-top keeps a focused
+   or re-anchored control from landing under the pinned strip. */
+#undoRedoRow {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-inline: -18px;
+  padding-inline: 18px;
+}
+
+#undoRedoRow.pinned {
+  /* The toggle's footprint from the panel's right edge (16px inset + 46px)
+     plus an 8px gap, measured from this row's own right edge. */
+  padding-right: calc(16px + 46px + 8px + env(safe-area-inset-right, 0px));
+  background: var(--surface-solid);
+  box-shadow:
+    0 -20px 0 var(--surface-solid),
+    0 1px 0 var(--border);
 }
 
 .continuous-zoom-controls .btn {
@@ -2008,6 +2054,10 @@ summary.editor-group-title {
    match MOBILE_BREAKPOINT in constants.ts. */
 @media (width <= 640px) {
   #panel {
+    /* The pinned Undo/Redo strip's opaque tone follows this thinner
+       surface: 52% of the panel's colour over --bg (82% above). */
+    --surface-solid: #12131d;
+
     background: rgb(20 22 33 / 52%);
     backdrop-filter: blur(7px);
   }
