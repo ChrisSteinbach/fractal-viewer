@@ -145,6 +145,14 @@ they say more.
   bound degrades conservatively — when the region swallows the centre.
   `signedInversionBallScale` keeps the sign for generalized balls (a ball
   holding the centre maps to a complement).
+- `flame-look-morph.ts` — the non-geometry half of a continuous-motion
+  timeline leg: palette + tonemap/estimator blend beside `lerpSystem`
+  (which leaves colour to the app). Palettes blend as their shared 256×3
+  LUTs, handed on as a 256-entry classic ramp (whose LUT is its entries);
+  `"legacy"` (per-transform hue, no gradient) and `highlightPower`
+  absent-vs-present are different code paths, so they SWITCH at t = 0.5
+  rather than lerp. Endpoints by reference. Shared by 3D and 4D. Pure,
+  tested.
 - `morph.ts` — pure interpolation (`lerpSystem`): endpoint-exact at t=0/1,
   rotation lerped nearest-turn, transform-count mismatches fade surplus by
   weight, flat↔4D continuous via derived w-scale, kaleidoscope crossfade
