@@ -169,7 +169,13 @@ they say more.
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
   accepts a settled `setFourDView` rotor/slice endpoint and restarts its
-  accumulation. GPU failure recovery ladder: retry smaller -> fresh device ->
+  accumulation. `setSystem` swaps the system (maps, symmetry, schedule,
+  depth lift, 4D lifted maps), optionally the look, and optionally RESEEDS
+  the orbit stream, then restarts in place — one continuous-motion leg
+  frame, never a new worker. Same dimension only (refused, logged,
+  otherwise); view, size, tiling and mesh assets stay. Pinned: a swap
+  converges to the image a fresh `start` of that system and seed gives
+  (3D and 4D). GPU failure recovery ladder: retry smaller -> fresh device ->
   CPU fallback.
 - `flame-perf.ts` — opt-in flame throughput diagnostics (`?flameperf`).
 - `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
