@@ -1575,6 +1575,106 @@ fn applyVariation(
       let t = 1.0 / d;
       return vec4f(t * sinh(2.0 * p.x), t * sin(2.0 * p.y), p.z, p.w);
     }
+    // flam3 batch 8, the parameterless geometric warps (var43, 56, 57, 61,
+    // 62, 64, 66, 70, 72). Every exactly-zero divisor and log(0) takes the
+    // CPU's planar zero, guarded because WGSL's 1/0 and log(0) are
+    // indeterminate.
+    case 78u: { // square — flam3 var43; TWO draws, the input unread.
+      let u = rand01(rng) - 0.5;
+      return vec4f(u, rand01(rng) - 0.5, p.z, p.w);
+    }
+    case 79u: { // boarders — flam3 var56; ONE draw, taken first. WGSL's
+      // round() is C's rint (ties to even). A lattice point on the shear
+      // branch (flam3's 0/0) is planar zero.
+      let rnd = round(p.xy);
+      let o = p.xy - rnd;
+      let u = rand01(rng);
+      if (u >= 0.75) {
+        return vec4f(o * 0.5 + rnd, p.z, p.w);
+      }
+      if (abs(o.x) >= abs(o.y)) {
+        if (o.x == 0.0) {
+          return vec4f(0.0, 0.0, p.z, p.w);
+        }
+        let sx = select(-0.25, 0.25, o.x >= 0.0);
+        return vec4f(o.x * 0.5 + rnd.x + sx, o.y * 0.5 + rnd.y + sx * o.y / o.x, p.z, p.w);
+      }
+      let sy = select(-0.25, 0.25, o.y >= 0.0);
+      return vec4f(o.x * 0.5 + rnd.x + o.x / o.y * sy, o.y * 0.5 + rnd.y + sy, p.z, p.w);
+    }
+    case 80u: { // butterfly — flam3 var57; flam3's EPS keeps the origin finite.
+      let y2 = p.y * 2.0;
+      let r = 1.3029400317411197 * sqrt(abs(p.x * p.y) / (FLAM3_EPS + p.x * p.x + y2 * y2));
+      return vec4f(r * p.x, r * y2, p.z, p.w);
+    }
+    case 81u: { // edisc — flam3 var61; the CPU's rounding clamps (sqrt and
+      // acos are undefined outside their domains here, not merely NaN).
+      let tmp = dot(p.xy, p.xy) + 1.0;
+      let tmp2 = 2.0 * p.x;
+      let xmax = (sqrt(max(0.0, tmp + tmp2)) + sqrt(max(0.0, tmp - tmp2))) * 0.5;
+      let a1 = log(xmax + sqrt(max(0.0, xmax - 1.0)));
+      let a2 = -acos(clamp(p.x / xmax, -1.0, 1.0));
+      let snv = select(sin(a1), -sin(a1), p.y > 0.0);
+      return vec4f(cosh(a2) * cos(a1) / 11.57034632, sinh(a2) * snv / 11.57034632, p.z, p.w);
+    }
+    case 82u: { // elliptic — flam3 var62; flam3's own radicand clamps, plus
+      // the CPU's rounding clamps on the focal radicands.
+      let tmp = dot(p.xy, p.xy) + 1.0;
+      let x2 = 2.0 * p.x;
+      let xmax = 0.5 * (sqrt(max(0.0, tmp + x2)) + sqrt(max(0.0, tmp - x2)));
+      let a = p.x / xmax;
+      let sb = sqrt(max(0.0, 1.0 - a * a));
+      let sx = sqrt(max(0.0, xmax - 1.0));
+      let l = log(xmax + sx) / (PI * 0.5);
+      return vec4f(atan2(a, sb) / (PI * 0.5), select(-l, l, p.y > 0.0), p.z, p.w);
+    }
+    case 83u: { // foci — flam3 var64; poles (0, 2kπ) are planar zero.
+      // e^-x is spelled exp(-x)/2 rather than flam3's 0.25/e^x (equal; no
+      // 1/0 when f32 e^x underflows). Past |x| = 40 the CPU's double
+      // value is (sign x, 0) to far below f32's precision, written so
+      // directly rather than through f32's exp overflow at |x| ≈ 88.
+      if (abs(p.x) > 40.0) {
+        return vec4f(sign(p.x), 0.0, p.z, p.w);
+      }
+      let expx = exp(p.x) * 0.5;
+      let expnx = exp(-p.x) * 0.5;
+      let d = expx + expnx - cos(p.y);
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let t = 1.0 / d;
+      return vec4f(t * (expx - expnx), t * sin(p.y), p.z, p.w);
+    }
+    case 84u: { // loonie — flam3 var66; the lane weight sets the circle,
+      // and the contribution comes back over it.
+      let r2 = dot(p.xy, p.xy);
+      let w2 = laneWeight * laneWeight;
+      if (r2 >= w2) {
+        return p;
+      }
+      if (r2 == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let r = sqrt(w2 / r2 - 1.0);
+      return vec4f(r * p.x, r * p.y, p.z, p.w);
+    }
+    case 85u: { // polar2 — flam3 var70; flam3's swapped atan2(x, y).
+      let r2 = dot(p.xy, p.xy);
+      if (r2 == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      return vec4f(atan2(p.x, p.y) / PI, log(r2) / (2.0 * PI), p.z, p.w);
+    }
+    case 86u: { // scry — flam3 var72; flam3 never multiplies by the weight,
+      // so the lane returns its value over laneWeight.
+      let t = dot(p.xy, p.xy);
+      let d = sqrt(t) * (t + 1.0 / (laneWeight + FLAM3_EPS));
+      if (d == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let r = 1.0 / d / laneWeight;
+      return vec4f(p.x * r, p.y * r, p.z, p.w);
+    }
     default: {
       return p;
     }

@@ -1626,6 +1626,57 @@ function flam3Batch7(): Transform[] {
   ];
 }
 
+/** flam3 batch 8, the parameterless geometric warps: all nine beside
+ * linear contractions, spread over three maps so each case is live.
+ * square (two draws) and boarders (one draw, taken before its branch)
+ * make this a DENSITY leg; loonie and scry read the lane weight, so they
+ * carry weights where it shapes the map (loonie's circle radius 0.35,
+ * scry's ring). foci (a pole at the origin) and polar2 (log there) carry
+ * small weights, so a near-pole point escapes on both backends alike. */
+function flam3Batch8(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "square", weight: 0.08 },
+        { type: "boarders", weight: 0.15 },
+        { type: "butterfly", weight: 0.15 },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "edisc", weight: 0.4 },
+        { type: "elliptic", weight: 0.12 },
+        { type: "foci", weight: 0.04 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.45 },
+        { type: "loonie", weight: 0.35 },
+        { type: "polar2", weight: 0.05 },
+        { type: "scry", weight: 0.12 },
+      ],
+    },
+  ];
+}
+
 /** {@link flam3Batch6} one dimension up, with batch 1's w blocks. */
 /** The 3D depth-lift leg's planar flam3-import-shaped system: z pinned flat
  * (`scale.z = 0`, as every imported genome) and authored flam3 colors with
@@ -1740,6 +1791,16 @@ function flam3Batch64(): Transform[] {
 /** {@link flam3Batch7} one dimension up, with batch 6's w blocks. */
 function flam3Batch74(): Transform[] {
   const [t0, t1, t2] = flam3Batch7();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
+/** {@link flam3Batch8} one dimension up, with batch 6's w blocks. */
+function flam3Batch84(): Transform[] {
+  const [t0, t1, t2] = flam3Batch8();
   return [
     { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
     { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
@@ -2452,6 +2513,21 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-8",
+    equalNCalls: 1,
+    transforms: flam3Batch8(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 78..86: square's and boarders' draws (boarders'
+    // ties-to-even snap), loonie's and scry's lane-weight reads, the
+    // elliptic pair's clamps and foci's and polar2's pole guards.
+  },
+  {
+    kind: "3d",
     name: "depth-lift",
     transforms: depthLiftPlanar(),
     finalTransform: null,
@@ -3092,6 +3168,23 @@ const SCENARIOS: ScenarioDef[] = [
     sliceRelativeColor: true,
     densityTvThreshold: 0.02,
     // The 3D leg's fourteen cases over w-mixing orbits.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-8-4d",
+    equalNCalls: 1,
+    system: flam3Batch84,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's nine cases over w-mixing orbits.
   },
   {
     kind: "4d",

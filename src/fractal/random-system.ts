@@ -307,7 +307,7 @@ const FOUR_D_FORCE_POSITION_MAX = 0.5;
  * was tried for the 4D branch during tuning and didn't meaningfully change the
  * gate's tail behavior (see {@link FOUR_D_RADIUS_CAP}'s doc for why), so
  * there was nothing 4D-specific to justify a separate budget here. */
-const PROBE_POINTS = 4000;
+export const PROBE_POINTS = 4000;
 /** Total candidates tried before giving up and returning the best-scoring
  * one seen (see {@link scoreSystem}), rather than an arbitrary last-rolled
  * one. Measured over 20000 seeded rolls — with the

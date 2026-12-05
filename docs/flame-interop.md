@@ -27,7 +27,7 @@ Five facts line the two vocabularies up better than they first appear:
    spans those rank-deficient matrices exactly.) Round-trip error is only
    `persist.ts`'s 4-decimal rounding.
 
-2. **The variations match by name — for seventy-three of them.** Seventy-three of
+2. **The variations match by name — for eighty-two of them.** Eighty-two of
    our `VARIATION_TYPES` — linear, sinusoidal, spherical, swirl, horseshoe,
    polar, handkerchief, heart, disc, spiral, bubble, julia, and the parametric
    julian, juliascope, curl, plus bipolar, diamond, ex, pdj and rings, plus
@@ -38,7 +38,9 @@ Five facts line the two vocabularies up better than they first appear:
    and arch, plus batch 4's flower, blob, pre_blur, ngon, fan2 and pie,
    plus batch 6's rays, tangent, blade, conic, split, twintrian, bent2 and
    wedge_sph, plus batch 7's complex functions exp, log, sin, cos, tan,
-   sec, csc, cot, sinh, cosh, tanh, sech, csch and coth — are flam3's
+   sec, csc, cot, sinh, cosh, tanh, sech, csch and coth, plus batch 8's
+   square, boarders, butterfly, edisc, elliptic, foci, loonie, polar2 and
+   scry — are flam3's
    variation _attribute names_, with the same formulas at nonsingular `z = 0`
    points (`variations.ts` lifts the radial ones through the 3D radius, which
    equals the planar radius at `z = 0`, and carries `z` through the angular
@@ -99,7 +101,15 @@ Five facts line the two vocabularies up better than they first appear:
    functions map `x + iy` through the named function, spelled with flam3's
    double-angle denominators; `coth` writes `+sin 2y` where the function
    has `−sin 2y`, so flam3's (and ours) is `coth(x − iy)` — the one name of
-   the fourteen that is not its own function, kept. `composeVariations` is
+   the fourteen that is not its own function, kept. Batch 8 is
+   parameterless: `square` draws twice and ignores its input; `boarders`
+   draws once, BEFORE its branch, and snaps with C's `rint` (ties to even,
+   `rintHalfEven` — `Math.round` would send `2.5` the other way); `loonie`
+   (its circle is `r < w`) and `scry` (flam3 never multiplies it by the
+   weight, so it is returned over it) are each bound to their own weight.
+   `edisc` and `elliptic` clamp their focal radicands and `x/xmax` back into
+   range where rounding crosses `xmax ≥ 1` on the focal segment — flam3's
+   own value there is NaN by an ulp, not by the formula. `composeVariations` is
    flam3's own semantics: an unnormalized weighted sum that replaces the
    affine point. Imported maps pin `scale.z = 0` and every z field to 0, so
    the orbit lives in the `z = 0` plane and our 3D engine reproduces flam3's
@@ -111,7 +121,10 @@ Five facts line the two vocabularies up better than they first appear:
    origin and its eight quotients wherever their double-angle denominator
    is exactly 0 (`tan`/`sec` at `(π/2 + kπ, 0)`, `csc`/`cot` at `(kπ, 0)`,
    `tanh`/`sech` at `(0, π/2 + kπ)`, `csch`/`coth` at `(0, kπ)`) — and the
-   older `curl` pole), each planar zero. Overflow far from a pole (`exp`,
+   older `curl` pole, and batch 8's: `boarders` at a lattice point on its
+   shear branch (`0/0`), `foci` at `(0, 2kπ)`, `loonie`, `polar2` and `scry`
+   at the origin, and `scry` on the circle `r² = −1/(w + EPS)` for a
+   negative weight), each planar zero. Overflow far from a pole (`exp`,
    `sinh`, `cosh` past `|t| ≈ 355`, a quotient's `cosh 2t` past `|t| ≈
 177`) is not a pole: it escapes and reseeds, as `exponential`'s does. (The other five — `boxfold`, `spherefold`,
    `mandelbox`, `qsquare`, and `bulb` — are ours, not flam3's; see "A
@@ -200,7 +213,7 @@ Five facts line the two vocabularies up better than they first appear:
 
 ## A deliberate deviation: the fold family isn't flam3's
 
-Fact 2 above has a carve-out. Seventy-three of our seventy-eight `VARIATION_TYPES` are
+Fact 2 above has a carve-out. Eighty-two of our eighty-seven `VARIATION_TYPES` are
 flam3's own attribute names; five are ours — the Mandelbox fold family,
 `boxfold`/`spherefold`/`mandelbox`, and the two escape-time power
 maps, `qsquare` and `bulb`. flam3 and Apophysis have
@@ -295,7 +308,7 @@ more valuable property to protect.
 | `supersample`/`oversample`, `estimator_*`                   | the matching `FlameParams` fields, clamped                                                                                                |
 | `size`/`center`/`scale`/`zoom`/`rotate`                     | the document's `camera` pose: flam3's own crop, seen from −z with a roll (see "Camera" below); absent `size`/`scale` ⇒ no pose, auto-fit  |
 
-"Known variation attrs" matches any of our seventy-eight `VARIATION_TYPES` by name
+"Known variation attrs" matches any of our eighty-seven `VARIATION_TYPES` by name
 — the fold family and the two power maps included, per the deviation above.
 A genuine flam3/Apophysis file essentially never carries a
 `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb` attribute, but one that

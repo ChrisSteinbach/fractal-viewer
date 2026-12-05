@@ -2,6 +2,9 @@ import type { Rng } from "./rng";
 import type { Variation, VariationType, Vec4 } from "./types";
 import {
   BIPOLAR_SAFE_TERM,
+  BUTTERFLY_SCALE,
+  EDISC_DIVISOR,
+  rintHalfEven,
   CLASSIC_CURL_C1,
   CLASSIC_CURL_C2,
   CLASSIC_BIPOLAR_SHIFT,
@@ -84,7 +87,7 @@ import type {
 import { clamp } from "./vec";
 
 /**
- * The 4D lift of the seventy-eight nonlinear variation functions, the fourth
+ * The 4D lift of the eighty-seven nonlinear variation functions, the fourth
  * dimension raised over `variations.ts` by the SAME convention that file already
  * documents for its 2D → 3D lift — read that header first. One dimension up:
  *
@@ -98,7 +101,9 @@ import { clamp } from "./vec";
  *     `arch`, and batch 4's `flower`, `blob`, `pre_blur`, `ngon`, `fan2`,
  *     `pie`, and batch 6's `rays`, `tangent`, `blade`, `conic`, `split`,
  *     `twintrian`, `bent2`, `wedge_sph`, and batch 7's complex-function
- *     family `exp` … `coth`) act in
+ *     family `exp` … `coth`, and batch 8's `square`, `boarders`,
+ *     `butterfly`, `edisc`, `elliptic`, `foci`, `loonie`, `polar2`,
+ *     `scry`) act in
  *     the xy-plane — retaining each flam3 warp's own angle convention — and
  *     carry `z` AND `w` through unchanged, warping every
  *     (z, w)-slice the same way.
@@ -646,6 +651,146 @@ function wedgeSphVariationFn4(p: WedgeSphParams): VariationFn4 {
   };
 }
 
+/* ---- flam3 batch 8 one dimension up: the 3D twin's arithmetic in the
+ * xy-plane (its rintHalfEven and constants imported), z/w carried, the
+ * same planar zero at every pole. ---------------------------------------- */
+
+/** flam3 var43: two draws, a unit square of noise. */
+const square4: VariationFn4 = (_x, _y, z, w, rng) => {
+  const u = rng() - 0.5;
+  return [u, rng() - 0.5, z, w];
+};
+
+/** flam3 var56: one draw taken first; a lattice point on the shear branch
+ * (flam3's 0/0) is planar zero. */
+const boarders4: VariationFn4 = (x, y, z, w, rng) => {
+  const roundX = rintHalfEven(x);
+  const roundY = rintHalfEven(y);
+  const offsetX = x - roundX;
+  const offsetY = y - roundY;
+  if (rng() >= 0.75) {
+    return [offsetX * 0.5 + roundX, offsetY * 0.5 + roundY, z, w];
+  }
+  if (Math.abs(offsetX) >= Math.abs(offsetY)) {
+    if (offsetX === 0) return [0, 0, z, w];
+    if (offsetX >= 0) {
+      return [
+        offsetX * 0.5 + roundX + 0.25,
+        offsetY * 0.5 + roundY + (0.25 * offsetY) / offsetX,
+        z,
+        w,
+      ];
+    }
+    return [
+      offsetX * 0.5 + roundX - 0.25,
+      offsetY * 0.5 + roundY - (0.25 * offsetY) / offsetX,
+      z,
+      w,
+    ];
+  }
+  if (offsetY >= 0) {
+    return [
+      offsetX * 0.5 + roundX + (offsetX / offsetY) * 0.25,
+      offsetY * 0.5 + roundY + 0.25,
+      z,
+      w,
+    ];
+  }
+  return [
+    offsetX * 0.5 + roundX - (offsetX / offsetY) * 0.25,
+    offsetY * 0.5 + roundY - 0.25,
+    z,
+    w,
+  ];
+};
+
+/** flam3 var57: flam3's EPS keeps the origin finite. */
+const butterfly4: VariationFn4 = (x, y, z, w) => {
+  const y2 = y * 2;
+  const r =
+    BUTTERFLY_SCALE *
+    Math.sqrt(Math.abs(x * y) / (FLAM3_EPS + x * x + y2 * y2));
+  return [r * x, r * y2, z, w];
+};
+
+/** flam3 var61, with the 3D twin's rounding clamps. */
+const edisc4: VariationFn4 = (x, y, z, w) => {
+  const tmp = x * x + y * y + 1;
+  const tmp2 = 2 * x;
+  const r1 = Math.sqrt(Math.max(0, tmp + tmp2));
+  const r2 = Math.sqrt(Math.max(0, tmp - tmp2));
+  const xmax = (r1 + r2) * 0.5;
+  const a1 = Math.log(xmax + Math.sqrt(Math.max(0, xmax - 1)));
+  const a2 = -Math.acos(clamp(x / xmax, -1, 1));
+  const snv = y > 0 ? -Math.sin(a1) : Math.sin(a1);
+  return [
+    (Math.cosh(a2) * Math.cos(a1)) / EDISC_DIVISOR,
+    (Math.sinh(a2) * snv) / EDISC_DIVISOR,
+    z,
+    w,
+  ];
+};
+
+/** flam3 var62, with the 3D twin's rounding clamps. */
+const elliptic4: VariationFn4 = (x, y, z, w) => {
+  const tmp = x * x + y * y + 1;
+  const x2 = 2 * x;
+  const xmax =
+    0.5 * (Math.sqrt(Math.max(0, tmp + x2)) + Math.sqrt(Math.max(0, tmp - x2)));
+  const a = x / xmax;
+  const b = 1 - a * a;
+  const ssx = xmax - 1;
+  const sb = b < 0 ? 0 : Math.sqrt(b);
+  const sx = ssx < 0 ? 0 : Math.sqrt(ssx);
+  const k = 1 / (Math.PI / 2);
+  const l = k * Math.log(xmax + sx);
+  return [k * Math.atan2(a, sb), y > 0 ? l : -l, z, w];
+};
+
+/** flam3 var64: poles at (0, 2kπ) are planar zero. */
+const foci4: VariationFn4 = (x, y, z, w) => {
+  const expx = Math.exp(x) * 0.5;
+  const expnx = 0.25 / expx;
+  const d = expx + expnx - Math.cos(y);
+  if (d === 0) return [0, 0, z, w];
+  const t = 1 / d;
+  return [t * (expx - expnx), t * Math.sin(y), z, w];
+};
+
+/** flam3 var70: the origin is planar zero. */
+const polar24: VariationFn4 = (x, y, z, w) => {
+  const r2 = x * x + y * y;
+  if (r2 === 0) return [0, 0, z, w];
+  return [Math.atan2(x, y) / Math.PI, Math.log(r2) / (2 * Math.PI), z, w];
+};
+
+/** flam3 var66 one dimension up through the planar radius, bound to its own
+ * weight; returned without it. */
+function loonieVariationFn4(weight: number): VariationFn4 {
+  const w2 = weight * weight;
+  return (x, y, z, w) => {
+    const r2 = x * x + y * y;
+    if (r2 >= w2) return [x, y, z, w];
+    if (r2 === 0) return [0, 0, z, w];
+    const r = Math.sqrt(w2 / r2 - 1);
+    return [r * x, r * y, z, w];
+  };
+}
+
+/** flam3 var72 one dimension up through the planar radius, bound to its own
+ * weight; flam3 never multiplies it by the weight, so it is returned over
+ * it. */
+function scryVariationFn4(weight: number): VariationFn4 {
+  const inv = 1 / (weight + FLAM3_EPS);
+  return (x, y, z, w) => {
+    const t = x * x + y * y;
+    const d = Math.sqrt(t) * (t + inv);
+    if (d === 0) return [0, 0, z, w];
+    const r = 1 / d / weight;
+    return [x * r, y * r, z, w];
+  };
+}
+
 /**
  * The 4D variation registry: every {@link VariationType} mapped to its lifted
  * warp. Typed as a total `Record`, so a name in `VARIATION_TYPES` without an
@@ -1121,6 +1266,18 @@ const VARIATIONS4: Record<VariationType, VariationFn4> = {
     const t = 1 / d;
     return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z, w];
   },
+
+  // flam3 batch 8; loonie and scry at unit weight — a composed blend
+  // always binds its own.
+  square: square4,
+  boarders: boarders4,
+  butterfly: butterfly4,
+  edisc: edisc4,
+  elliptic: elliptic4,
+  foci: foci4,
+  loonie: loonieVariationFn4(1),
+  polar2: polar24,
+  scry: scryVariationFn4(1),
 };
 
 /**
@@ -1246,6 +1403,8 @@ export function composeVariations4(
     if (v.type === "rays") return raysVariationFn4(v.weight);
     if (v.type === "blade") return bladeVariationFn4(v.weight);
     if (v.type === "twintrian") return twintrianVariationFn4(v.weight);
+    if (v.type === "loonie") return loonieVariationFn4(v.weight);
+    if (v.type === "scry") return scryVariationFn4(v.weight);
     if (v.type === "conic") return conicVariationFn4(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn4(resolveSplitParams(v));
     if (v.type === "bent2") return bent2VariationFn4(resolveBent2Params(v));

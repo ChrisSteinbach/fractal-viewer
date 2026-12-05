@@ -3,6 +3,7 @@ import {
   isAcceptableSystem4,
   MIN_OCCUPIED_CELLS,
   occupiedCellCount,
+  PROBE_POINTS,
   randomSystem,
   scoreSystem,
 } from "./random-system";
@@ -411,10 +412,17 @@ describe("randomSystem's 4D extension", () => {
       // generation-time probe -- so this genuinely re-verifies the system
       // rather than trivially repeating the check that already accepted it.
       // WITH the system's own symmetry, as the gate probes it: a w-plane
-      // kaleidoscope is where much of a system's w-extent comes from.
+      // kaleidoscope is where much of a system's w-extent comes from. And
+      // at the gate's own PROBE_POINTS: the radius is a sample MAXIMUM, so
+      // a larger re-probe reaches further into a marginal system's tail
+      // and asks more than the gate promised. Measured over 600 seeds
+      // after flam3 batch 8 widened the pool: at 4000 points 0 of 164
+      // non-flat systems re-fail; at the 6000 this used before, seed 170
+      // (spiral + wedge_sph, waves2, heart + butterfly) failed its stream
+      // here at radius 28 against the cap of 25, and 1 of 6 other streams.
       const result = runChaosGame4(
         system.transforms.map(toTransform4),
-        6000,
+        PROBE_POINTS,
         mulberry32(seed * 7919 + 1),
         finalTransform4,
         system.symmetry ?? undefined,

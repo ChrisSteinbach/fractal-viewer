@@ -196,6 +196,21 @@ export const VARIATION_TYPES = [
   "sech",
   "csch",
   "coth",
+  // flam3 batch 8 — the parameterless geometric warps, ids 78..86 in
+  // flam3's own order (var43, 56, 57, 61, 62, 64, 66, 70, 72). Planar;
+  // z/w carried. `square` draws twice and `boarders` once; `loonie` and
+  // `scry` read their OWN blend weight inside the formula (flam3's
+  // "non-standard" use), so their composed entries are bound to it at
+  // compose time.
+  "square",
+  "boarders",
+  "butterfly",
+  "edisc",
+  "elliptic",
+  "foci",
+  "loonie",
+  "polar2",
+  "scry",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -308,6 +323,9 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  *
  * FLAM3 BATCH 7 (the complex-function family `exp` … `coth`) adds no
  * field: flam3 declares no parameter for any of the fourteen.
+ *
+ * FLAM3 BATCH 8 (`square`, `boarders`, `butterfly`, `edisc`, `elliptic`,
+ * `foci`, `loonie`, `polar2`, `scry`) adds no field either.
  */
 export interface Variation {
   type: VariationType;

@@ -147,8 +147,14 @@ export interface MutationOptions {
  * widened the wildcard pool by fourteen parameterless names — none is a
  * zero or constant map, so none is excluded. No field was added. Version
  * 10 nodes refuse rather than re-derive.
+ *
+ * Version 12's cause: flam3 batch 8 (square, boarders, butterfly, edisc,
+ * elliptic, foci, loonie, polar2, scry) widened the wildcard pool by nine
+ * parameterless names — none is a zero or constant map (square ignores its
+ * input but scatters, as pie does), so none is excluded. No field was
+ * added. Version 11 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 11 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 12 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
