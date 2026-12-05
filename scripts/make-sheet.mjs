@@ -1,5 +1,6 @@
 /**
- * Contact-sheet builder for the twistedSponge comparison (fr-dpie): composes
+ * Contact-sheet builder for the twistedSponge comparison (tuning its lens
+ * toward the README image's shape): composes
  * reference + candidate renders into labeled side-by-side sheets under
  * scripts/out/. Usage: node scripts/make-sheet.mjs <out.png> <img> "<label>"
  * [<img> "<label>" ...]

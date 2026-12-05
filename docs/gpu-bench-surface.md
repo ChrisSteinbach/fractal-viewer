@@ -1055,7 +1055,7 @@ agreement rows empty (the run died before any row landed; the CPU-only
 systems loops, the menger twins' noise figures included, still ran). The
 same commit's PRE-menger worktree reproduced it, so it is not the carve
 family's regression; and the run that FINISHED the escape/escape4 rows the
-same morning (the fr-u3uw.1 record above) was a REAL-DRIVER run — the
+same morning (the chain-twist bench record above) was a REAL-DRIVER run — the
 distinction matters exactly as the known-SwiftShader record two sections
 up says it does. The REAL-DRIVER verdict for the menger legs is the
 --display=:0 run's (`verdict=pass`, the menger paragraph above; the

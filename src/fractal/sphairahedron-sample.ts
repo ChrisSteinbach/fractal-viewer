@@ -19,7 +19,8 @@
  *   collapses to a single limit-set speck (measured on the sphere-less
  *   cube1: 97% of a 40k-step budget kept, every point inside a ~0.1 box —
  *   an absorbing deep-fold region, not a sample of the set). Both were the
- *   disclosed fr-l0ma.7 gap; the sweep is the measured fix.
+ *   disclosed infinite-families Points gap; the sweep is the measured
+ *   fix.
  *
  * THE COLUMN SWEEP. The union of the group's tile images fills one side of
  * its boundary; the estimate `tileSDF(folded)/|λ|·fudge` is positive

@@ -1794,7 +1794,8 @@ untouched, byte for byte.
   two media, and their shared boundary refracts with both indices; the
   panel's Glass index row authors it, the per-map media codes key the
   resolved lanes (equal-index maps merge into one silent medium), and the
-  app gate's fr-jd5c.24 leg witnesses the bend in both dimensions. The
+  app gate's authored-glass-index leg (leg 9) witnesses the bend in both
+  dimensions. The
   per-channel ABSORPTION is still the qualified constant — authoring it
   remains open. (2) An opaque terminal seen through glass is not fogged
   (its radiance already rides the glass path's attenuation), and under
@@ -2971,7 +2972,9 @@ Two findings shaped the starters, both measured in the built app:
   section); the display estimator is then never above the solid field,
   agrees with its sign everywhere, and sits within 0.3x of it on the
   refined estimator (`condensation-solid.test.ts`, both dimensions). The
-  fold frontier's port is owed (fr-kg89).
+  fold frontier carries the same last-level rule (descendFold/descendFold4,
+  the GLSL SURFACE_FOLDS value form, the WGSL fold/fold4 cores), pinned on
+  boxfold+emitter fixtures in both dimensions.
 - MATERIAL FOLLOWS ATTRIBUTION. A hit's optical material is read from the
   descent's attribution, which names the first map wherever that map's ball
   certificate beats the emitter's own term. With glass on the emitter
@@ -3081,8 +3084,11 @@ The gate's `--min-resolved` is now 0.97, below the rings' floor with a
 margin. The closed-solid bench legs agree after the change
 (`docs/gpu-bench-surface.md`). The 4D beads' cost was mostly those capped
 orbits: they now settle in 7.9 s against 6.3 s for 3D, where the pre-fix
-record was 43.1 s against 10.4 s. What remains of the 4D cost question is
-open work (fr-7y60).
+record was 43.1 s against 10.4 s. The canonical-pose fast path
+(2026-10-16: the 4D closed-solid kernel emits the canonical pose's own word
+search beside the general one, dispatched by the live transport word when
+the pose admission passes) closed the 4D cost question; the remaining
+ratio is a measurement at the shipped settle.
 
 ### The owned primary reaches the other signed backends (2026-10-14)
 
