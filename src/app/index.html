@@ -4515,6 +4515,33 @@
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+    <!-- Clip-export status: a frame-exact video export (the timeline's or
+         the motion clip's) can take minutes, and the timeline export closes
+         the panel over its own button readout. This card stays on screen for
+         the whole run — frame N of M and a bar — and STAYS after it, saying
+         the clip saved (or why not) until dismissed, so the end of a long
+         export is not one fading toast. It is DOM over the canvas: the
+         encoder reads only the WebGL canvas, so it never lands in the clip.
+         Not a live region (it updates every frame); the start and finish
+         toasts are the announcements. -->
+    <div
+      id="clipExportStatus"
+      class="clip-export-status hidden"
+      role="group"
+      aria-label="Clip export"
+    >
+      <p id="clipExportText" class="clip-export-text"></p>
+      <div id="clipExportBar" class="flame-progress clip-export-bar"></div>
+      <div class="clip-export-actions">
+        <button id="clipExportStopBtn" class="btn btn-ghost" type="button">
+          Stop and save
+        </button>
+        <button id="clipExportDismissBtn" class="btn btn-ghost" type="button">
+          Dismiss
+        </button>
+      </div>
+    </div>
+
     <div
       id="replayCaption"
       class="replay-caption hidden"

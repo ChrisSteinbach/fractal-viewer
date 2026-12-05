@@ -2992,6 +2992,44 @@ summary.editor-group-title {
   }
 }
 
+/* The clip-export status card (index.html's comment): top-centre, clear of
+   the bottom-band toast and caption, above the canvas but below modals. */
+.clip-export-status {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 240;
+  width: min(90vw, 420px);
+  padding: 12px 16px 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.clip-export-text {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The shared progress underline, minus its readout text and spacing. */
+.clip-export-bar {
+  margin: 8px 0;
+  padding-bottom: 3px;
+}
+
+.clip-export-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* ── Replay caption ───────────────────────────────────────────────────────
    Narrates the "Watch it build" replay in a pill styled like .toast, but
    pinned higher so the two can never collide if a toast fires mid-replay,
