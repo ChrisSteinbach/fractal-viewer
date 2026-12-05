@@ -249,7 +249,7 @@ they say more.
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 78 append-only types: 73 flam3 names with its formulas,
+- `variations.ts` — 87 append-only types: 82 flam3 names with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -354,7 +354,22 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   generator and the mutation wildcard roll all of them; the picker groups
   them as "Complex functions" with "Complex …" labels (`cos` alone would
   read as flam3's older `cosine`).
-  All Surface/escape/bulb/quaternion analyzers name these sixty-one flam3-batch
+  Batch 8 (ids 78..86, flam3 var43/56/57/61/62/64/66/70/72, in flam3's
+  order), the parameterless geometric warps: `square` (two draws, input
+  unread), `boarders` (one draw taken before its branch; C's ties-to-even
+  `rint` as `rintHalfEven`, which WGSL's `round` matches), `butterfly`,
+  `edisc` and `elliptic` (elliptic coordinates about (±1, 0), focal
+  radicands and `x/xmax` clamped where rounding crosses their bounds by an
+  ulp), `foci` (= conj coth(z/2)), `polar2` (flam3's swapped
+  `atan2(x, y)`), and `loonie`/`scry`, each bound to its own weight
+  (`loonieVariationFn`, `scryVariationFn`; scry is returned over it, since
+  flam3 never multiplies it in). Poles — boarders' lattice points on the
+  shear branch, foci's `(0, 2kπ)`, the origin for loonie/polar2/scry, scry's
+  negative-weight circle — are planar zero. The tests pin all nine to a
+  literal transcription of flam3's C at three weights. None is a
+  zero/constant map (square scatters, as pie does), so the random generator
+  and the mutation wildcard roll all nine.
+  All Surface/escape/bulb/quaternion analyzers name these seventy flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
@@ -377,7 +392,7 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   because the folds are the identity inside the unit cube. The tile is a
   planar slice for both dimensions (`variations4.ts` agrees at `z = w = 0`);
   the triplex power's xy slice is honestly empty, so the catalog asks xz.
-- `variations4.ts` — same 78 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 87 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

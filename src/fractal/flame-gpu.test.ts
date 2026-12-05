@@ -3070,6 +3070,15 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
       sech: 75,
       csch: 76,
       coth: 77,
+      square: 78,
+      boarders: 79,
+      butterfly: 80,
+      edisc: 81,
+      elliptic: 82,
+      foci: 83,
+      loonie: 84,
+      polar2: 85,
+      scry: 86,
     });
   });
 

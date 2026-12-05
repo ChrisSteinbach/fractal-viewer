@@ -25,6 +25,7 @@ import {
   resolvePieParams,
   resolveWedgeSphParams,
   flam3IntCast,
+  rintHalfEven,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
 } from "./variations";
@@ -1988,7 +1989,7 @@ describe("flam3 batch 7, the complex-function family", () => {
   };
 
   it("keeps batch 7 append-only at project ids 64..77 in flam3's own order", () => {
-    expect(VARIATION_TYPES.slice(64)).toEqual([
+    expect(VARIATION_TYPES.slice(64, 78)).toEqual([
       "exp",
       "log",
       "sin",
@@ -2008,7 +2009,7 @@ describe("flam3 batch 7, the complex-function family", () => {
 
   it("maps x + iy through each named complex function, weighted, z carried", () => {
     const w = 0.7;
-    for (const type of VARIATION_TYPES.slice(64)) {
+    for (const type of VARIATION_TYPES.slice(64, 78)) {
       for (const [x, y] of [
         [0.4, -0.6],
         [-1.3, 0.9],
@@ -2034,7 +2035,8 @@ describe("flam3 batch 7, the complex-function family", () => {
       draws++;
       return 0.5;
     };
-    for (const type of VARIATION_TYPES.slice(64)) warp(type, 0.3, 0.2, 0, rng);
+    for (const type of VARIATION_TYPES.slice(64, 78))
+      warp(type, 0.3, 0.2, 0, rng);
     expect(draws).toBe(0);
   });
 
@@ -2062,11 +2064,268 @@ describe("flam3 batch 7, the complex-function family", () => {
   });
 
   it("names every batch-7 type as an exact flam3 warp", () => {
-    const types = VARIATION_TYPES.slice(64);
+    const types = VARIATION_TYPES.slice(64, 78);
     expect(
       activeExactFlam3VariationTypes(
         types.map((type) => ({ type, weight: 1 })),
       ),
     ).toEqual(types);
+  });
+});
+
+describe("flam3 batch 8, the parameterless geometric warps", () => {
+  const BATCH8 = [
+    "square",
+    "boarders",
+    "butterfly",
+    "edisc",
+    "elliptic",
+    "foci",
+    "loonie",
+    "polar2",
+    "scry",
+  ] as const;
+
+  /** C's rint, restated independently of rintHalfEven: floor, then the
+   * tie to the even neighbour. */
+  const cRint = (t: number) => {
+    const f = Math.floor(t);
+    const d = t - f;
+    if (d < 0.5) return f;
+    if (d > 0.5) return f + 1;
+    return f % 2 === 0 ? f : f + 1;
+  };
+
+  /** flam3 3.1.1 variations.c transcribed literally: each returns what the
+   * C adds to (p0, p1) at weight w, the weight where flam3 puts it. */
+  const FLAM3: Record<
+    (typeof BATCH8)[number],
+    (x: number, y: number, w: number, rng: Rng) => [number, number]
+  > = {
+    square: (_x, _y, w, rng) => {
+      const p0 = w * (rng() - 0.5);
+      return [p0, w * (rng() - 0.5)];
+    },
+    boarders: (tx, ty, w, rng) => {
+      const roundX = cRint(tx);
+      const roundY = cRint(ty);
+      const offsetX = tx - roundX;
+      const offsetY = ty - roundY;
+      if (rng() >= 0.75) {
+        return [w * (offsetX * 0.5 + roundX), w * (offsetY * 0.5 + roundY)];
+      }
+      if (Math.abs(offsetX) >= Math.abs(offsetY)) {
+        if (offsetX >= 0.0) {
+          return [
+            w * (offsetX * 0.5 + roundX + 0.25),
+            w * (offsetY * 0.5 + roundY + (0.25 * offsetY) / offsetX),
+          ];
+        }
+        return [
+          w * (offsetX * 0.5 + roundX - 0.25),
+          w * (offsetY * 0.5 + roundY - (0.25 * offsetY) / offsetX),
+        ];
+      }
+      if (offsetY >= 0.0) {
+        return [
+          w * (offsetX * 0.5 + roundX + (offsetX / offsetY) * 0.25),
+          w * (offsetY * 0.5 + roundY + 0.25),
+        ];
+      }
+      return [
+        w * (offsetX * 0.5 + roundX - (offsetX / offsetY) * 0.25),
+        w * (offsetY * 0.5 + roundY - 0.25),
+      ];
+    },
+    butterfly: (tx, ty, w) => {
+      // flam3's 1.3029400317411197908970256609023, the same double.
+      const wx = w * 1.3029400317411197;
+      const y2 = ty * 2.0;
+      const r = wx * Math.sqrt(Math.abs(ty * tx) / (1e-10 + tx * tx + y2 * y2));
+      return [r * tx, r * y2];
+    },
+    edisc: (tx, ty, weight) => {
+      const tmp = tx * tx + ty * ty + 1.0;
+      const tmp2 = 2.0 * tx;
+      const r1 = Math.sqrt(tmp + tmp2);
+      const r2 = Math.sqrt(tmp - tmp2);
+      const xmax = (r1 + r2) * 0.5;
+      const a1 = Math.log(xmax + Math.sqrt(xmax - 1.0));
+      const a2 = -Math.acos(tx / xmax);
+      const w = weight / 11.57034632;
+      let snv = Math.sin(a1);
+      const csv = Math.cos(a1);
+      if (ty > 0.0) snv = -snv;
+      return [w * Math.cosh(a2) * csv, w * Math.sinh(a2) * snv];
+    },
+    elliptic: (tx, ty, weight) => {
+      const tmp = tx * tx + ty * ty + 1.0;
+      const x2 = 2.0 * tx;
+      const xmax = 0.5 * (Math.sqrt(tmp + x2) + Math.sqrt(tmp - x2));
+      const a = tx / xmax;
+      let b = 1.0 - a * a;
+      let ssx = xmax - 1.0;
+      const w = weight / (Math.PI / 2);
+      b = b < 0 ? 0 : Math.sqrt(b);
+      ssx = ssx < 0 ? 0 : Math.sqrt(ssx);
+      const p1 = w * Math.log(xmax + ssx);
+      return [w * Math.atan2(a, b), ty > 0 ? p1 : -p1];
+    },
+    foci: (tx, ty, weight) => {
+      const expx = Math.exp(tx) * 0.5;
+      const expnx = 0.25 / expx;
+      const tmp = weight / (expx + expnx - Math.cos(ty));
+      return [tmp * (expx - expnx), tmp * Math.sin(ty)];
+    },
+    loonie: (tx, ty, weight) => {
+      const r2 = tx * tx + ty * ty;
+      const w2 = weight * weight;
+      if (r2 < w2) {
+        const r = weight * Math.sqrt(w2 / r2 - 1.0);
+        return [r * tx, r * ty];
+      }
+      return [weight * tx, weight * ty];
+    },
+    polar2: (tx, ty, weight) => {
+      const p2v = weight / Math.PI;
+      return [
+        p2v * Math.atan2(tx, ty),
+        (p2v / 2.0) * Math.log(tx * tx + ty * ty),
+      ];
+    },
+    scry: (tx, ty, weight) => {
+      const t = tx * tx + ty * ty;
+      const r = 1.0 / (Math.sqrt(t) * (t + 1.0 / (weight + 1e-10)));
+      return [tx * r, ty * r];
+    },
+  };
+
+  it("keeps batch 8 append-only at project ids 78..86 in flam3's own order", () => {
+    expect(VARIATION_TYPES.slice(78)).toEqual([...BATCH8]);
+  });
+
+  it("matches flam3's own arithmetic at each weight, z scaled by the weight", () => {
+    for (const type of BATCH8) {
+      for (const weight of [0.7, 1.3, -0.45]) {
+        for (const [x, y] of [
+          [0.3, -0.2],
+          [-1.3, 0.9],
+          [2.1, 0.35],
+          [0.05, 0.6],
+          [-0.62, -1.7],
+        ] as const) {
+          const got = composeVariations([{ type, weight }])!(
+            x,
+            y,
+            0.25,
+            mulberry32(5),
+          );
+          const want = FLAM3[type](x, y, weight, mulberry32(5));
+          const at = `${type} w=${weight} at ${x},${y}`;
+          expect(got[0], at).toBeCloseTo(want[0], 12);
+          expect(got[1], at).toBeCloseTo(want[1], 12);
+          expect(got[2], at).toBe(weight * 0.25);
+        }
+      }
+    }
+  });
+
+  it("rounds C's way: rint sends ties to the even neighbour", () => {
+    for (const t of [2.5, 3.5, -2.5, -3.5, 0.5, -0.5, 1.4999, 7.2, -7.7]) {
+      // + 0 folds C's -0 (rint(-0.5)) onto the restatement's +0.
+      expect(rintHalfEven(t) + 0, String(t)).toBe(cRint(t) + 0);
+    }
+  });
+
+  it("snaps boarders' half-integer points the way flam3's rint does", () => {
+    // rint(2.5) = 2, so the offset is +0.5 and the edge push is +0.25;
+    // Math.round would give 3, offset -0.5 and the opposite push.
+    const rng: Rng = () => 0;
+    expect(warp("boarders", 2.5, 0.1, 0, rng)).toEqual(
+      FLAM3.boarders(2.5, 0.1, 1, () => 0).concat(0),
+    );
+  });
+
+  it("draws twice for square and once for boarders, even off the ¾ branch", () => {
+    const counts: Record<string, number> = {};
+    for (const type of BATCH8) {
+      let draws = 0;
+      const rng: Rng = () => {
+        draws++;
+        return 0.9;
+      };
+      warp(type, 0.3, 0.2, 0, rng);
+      counts[type] = draws;
+    }
+    expect(counts).toEqual({
+      square: 2,
+      boarders: 1,
+      butterfly: 0,
+      edisc: 0,
+      elliptic: 0,
+      foci: 0,
+      loonie: 0,
+      polar2: 0,
+      scry: 0,
+    });
+  });
+
+  it("takes planar zero at every exact pole flam3 renders non-finite", () => {
+    const poles: [Variation["type"], number, number][] = [
+      ["boarders", 0, 0],
+      ["boarders", 3, -2],
+      ["foci", 0, 0],
+      ["foci", 0, 2 * Math.PI],
+      ["loonie", 0, 0],
+      ["polar2", 0, 0],
+      ["scry", 0, 0],
+    ];
+    for (const [type, x, y] of poles) {
+      expect(
+        warp(type, x, y, 0.5, () => 0),
+        `${type} ${x},${y}`,
+      ).toEqual([0, 0, 0.5]);
+    }
+  });
+
+  it("puts scry's negative-weight pole circle t = -1/w at planar zero", () => {
+    // weight -0.25 → the circle x² + y² = 4 (up to flam3's EPS).
+    const blend = composeVariations([{ type: "scry", weight: -0.25 }])!;
+    const r = Math.sqrt(-1 / (-0.25 + 1e-10));
+    expect(blend(r, 0, 1, Math.random)).toEqual([0, 0, -0.25]);
+  });
+
+  it("keeps edisc and elliptic finite on the focal segment, where rounding crosses xmax ≥ 1", () => {
+    for (let i = -100; i <= 100; i++) {
+      const x = i / 100;
+      for (const type of ["edisc", "elliptic"] as const) {
+        const [ox, oy] = warp(type, x, 0, 0);
+        expect(Number.isFinite(ox) && Number.isFinite(oy), `${type} ${x}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("draws foci as the conjugate of coth(z/2), an independent identity", () => {
+    for (const [x, y] of [
+      [0.4, 1.1],
+      [-0.9, -2.3],
+      [1.7, 0.2],
+    ] as const) {
+      // coth(z/2) = (sinh x - i sin y)/(cosh x - cos y).
+      const d = Math.cosh(x) - Math.cos(y);
+      const [ox, oy] = warp("foci", x, y, 0);
+      expect(ox).toBeCloseTo(Math.sinh(x) / d, 12);
+      expect(oy).toBeCloseTo(Math.sin(y) / d, 12);
+    }
+  });
+
+  it("names every batch-8 type as an exact flam3 warp", () => {
+    expect(
+      activeExactFlam3VariationTypes(
+        BATCH8.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual([...BATCH8]);
   });
 });

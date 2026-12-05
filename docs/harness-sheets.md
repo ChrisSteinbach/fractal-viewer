@@ -1029,6 +1029,18 @@ same strands shifted. Cohort medians: lit coverage ours 50.9% vs flam3's
 50.8%, MAD 32.6 — again a different cohort, not comparable to earlier
 rows.
 
+FLAM3 BATCH 8 RERUN (2026-12-05, same seed, fresh 200-genome sample, leg
+B run): 73/200 clean (36.5%), up from 44/200; importer/scan cross-check
+0/750 mismatches; no batch-8 name remains in any ignored-attribute list.
+The top of the ignored table is now wedge_julia 22, cell 20, modulus 19,
+escher 17, whorl and cpow 16. Five of the 12 leg-B pairs carry a batch-8
+name (seq_1573196615 butterfly, seq_1572604155 loonie, seq_1572654757 and
+seq_1572505305 elliptic, seq_1572805250 polar2) and the contact sheet
+draws flam3's object in each; the loonie and polar2 pairs' residual is
+the disclosed framing re-fit. Cohort medians: lit coverage ours 53.5% vs
+flam3's 54.1%, MAD 29.0 — a different cohort again, not comparable to
+earlier rows.
+
 LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
 the baseline): `adaptiveDownsampleFlame` now spreads each source with
 flam3's kernel at its own count's width instead of gathering per output
@@ -1176,6 +1188,16 @@ p99.99 morph pair 10 lanes / 28 floats still fits; the family declares no
 parameter). Next on the curve: loonie 93.8, curve 94.0, scry 94.2,
 butterfly 94.3, boarders 94.5, auger 94.7, wedge 95.0, then edisc (+0.9 at
 twelfth) and wedge_julia (+0.5 at twentieth).
+
+FLAM3 BATCH 8 (2026-12-05, same corpus): 82/99 implemented, 32,744 genomes
+(94.8%) clean — square, boarders, butterfly, edisc, elliptic, foci,
+loonie, polar2 and scry as one batch. Slot demand unchanged (lanes max 7;
+pool p99.99 14 / max 20; the p99.99 morph pair 10 lanes / 28 floats still
+fits; the nine declare no parameter). The seventeen left, greedy: mobius
+95.3, auger 96.2, curve 96.4, wedge 96.7, popcorn2 96.9, whorl 97.0,
+escher 97.2, oscilloscope 97.8, modulus 98.1, stripes 98.3, cell 98.6,
+wedge_julia 99.0, flux 99.4, lazysusan 99.7, cpow 100.0, then splits and
+separation (no further genome).
 
 ### flame-estimate-progress
 

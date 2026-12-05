@@ -459,6 +459,50 @@ export const VARIATION_CATALOG: Readonly<
     description:
       "Hyperbolic cotangent: one over tanh, with a pole at the origin.",
   },
+
+  square: {
+    group: "Blurs & scatter",
+    description: "A random point in a unit square; ignores the input.",
+  },
+  boarders: {
+    group: "Bends & grids",
+    description:
+      "Shrinks each unit cell's contents, pushing most toward its borders: bordered tiles.",
+  },
+  butterfly: {
+    group: "Bends & grids",
+    description: "Folds the plane into a pair of butterfly wings.",
+  },
+  edisc: {
+    group: "Bends & grids",
+    description:
+      "Elliptic coordinates about two foci, rolled into a small disc.",
+  },
+  elliptic: {
+    group: "Bends & grids",
+    description:
+      "Elliptic coordinates: confocal ellipses unroll into a flat strip.",
+  },
+  foci: {
+    group: "Bends & grids",
+    description:
+      "Half-angle hyperbolic cotangent: far points crowd toward plus or minus one.",
+  },
+  loonie: {
+    group: "Inversions & lenses",
+    description:
+      "Inside a circle sized by its weight, points near the center fly outward.",
+  },
+  polar2: {
+    group: "Polar & radial",
+    description:
+      "Polar coordinates on a log-radius strip, with angle measured from y.",
+  },
+  scry: {
+    group: "Inversions & lenses",
+    description:
+      "Inverts the plane: distant points fall inward, the center spreads to a ring.",
+  },
 };
 
 /** The variation list a thumbnail is drawn from: the variation at weight 1

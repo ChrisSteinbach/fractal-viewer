@@ -2321,6 +2321,7 @@ const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
   sech: "Complex sech",
   csch: "Complex csch",
   coth: "Complex coth",
+  polar2: "Polar 2",
 };
 
 /** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */

@@ -206,6 +206,22 @@ they say more.
   batch-6 and variation-pool (-4d) rows unchanged and passing. A kernel
   with coth's flam3 sign "fixed" and tan's denominator offset by 0.5
   measured 0.93/0.89 and failed.
+  FLAM3 BATCH 8 (cases 78..86): square, boarders, butterfly, edisc,
+  elliptic, foci, loonie, polar2, scry — no pool tuple. square draws twice,
+  boarders once (before its branch); boarders' snap is WGSL's `round`,
+  which is C's ties-to-even `rint` (the CPU's `rintHalfEven`). loonie and
+  scry read `laneWeight` (scry's lane returns its value over it, as
+  radial_blur's does). Every exact-zero divisor and log(0) is guarded to
+  planar zero; edisc/elliptic clamp their radicands and `acos` argument
+  (undefined, not merely NaN, outside the domain in WGSL). foci spells
+  e^-x as `exp(-x)/2` (no 1/0 when f32 e^x underflows) and returns
+  `(sign x, 0)` past |x| = 40, where the CPU's f64 value is that to far
+  below f32 precision and f32's `exp` would overflow near 88. Bench rows
+  `flam3-batch-8`/`-4d` (RX 7900 XTX, `--display=:0`, quiet-certified,
+  2026-12-05): density TV 0.0079/0.0048 against 0.02; batch-7 and
+  variation-pool (-4d) rows unchanged and passing (0.0018/0.0021,
+  0.0103/0.0075). A kernel with scry's weight division dropped and
+  boarders' quarter push flipped measured 0.76/0.76 and failed.
   DEPTH LIFT (`depth-lift.ts`): Params byte 156 (the old trailing pad) is
   `depthZ`; zero packs byte-identically. The kernel walks the color
   coordinate when `colorMode == 1 || depthZ != 0` (so the legacy palette

@@ -20,8 +20,9 @@ import { clamp } from "./vec";
  * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
  * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
  * `pie`, batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
- * `bent2`/`wedge_sph` and batch 7's complex-function family `exp` …
- * `coth`) act in the
+ * `bent2`/`wedge_sph`, batch 7's complex-function family `exp` … `coth`
+ * and batch 8's `square`/`boarders`/`butterfly`/`edisc`/`elliptic`/
+ * `foci`/`loonie`/`polar2`/`scry`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -41,7 +42,8 @@ export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
 const EPS = 1e-12;
 
 /** flam3's own `EPS` constant. Kept separate because legacy `rings`,
- * `waves`, `hyperbolic`, `rings2`, `fan`, `cross`, `ngon`, `fan2`, `rays` and `wedge_sph` put it directly into the authored
+ * `waves`, `hyperbolic`, `rings2`, `fan`, `cross`, `ngon`, `fan2`, `rays`,
+ * `wedge_sph`, `butterfly` and `scry` put it directly into the authored
  * formula, rather than using this module's newer totality floor. */
 const FLAM3_EPS = 1e-10;
 
@@ -1024,7 +1026,16 @@ export type ExactFlam3VariationType =
   | "tanh"
   | "sech"
   | "csch"
-  | "coth";
+  | "coth"
+  | "square"
+  | "boarders"
+  | "butterfly"
+  | "edisc"
+  | "elliptic"
+  | "foci"
+  | "loonie"
+  | "polar2"
+  | "scry";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -1075,7 +1086,16 @@ export function isExactFlam3VariationType(
     type === "twintrian" ||
     type === "bent2" ||
     type === "wedge_sph" ||
-    isComplexFunctionVariationType(type)
+    isComplexFunctionVariationType(type) ||
+    type === "square" ||
+    type === "boarders" ||
+    type === "butterfly" ||
+    type === "edisc" ||
+    type === "elliptic" ||
+    type === "foci" ||
+    type === "loonie" ||
+    type === "polar2" ||
+    type === "scry"
   );
 }
 
@@ -1693,6 +1713,179 @@ export function triplexPow8(x: number, y: number, z: number): Vec3 {
   return [rho * s * u8, rho * s * v8, zOut];
 }
 
+/* ---- flam3 batch 8: the parameterless geometric warps ----------------- */
+
+/** C's `rint` under the default rounding mode: the nearest integer, ties
+ * to EVEN (`rint(2.5) = 2`), where `Math.round` sends ties up. flam3's
+ * `boarders` snaps to the lattice with it, and WGSL's `round` is the same
+ * ties-to-even rule, so CPU and GPU agree on the half-integer lines. */
+export function rintHalfEven(t: number): number {
+  const r = Math.round(t);
+  return r - t === 0.5 && r % 2 !== 0 ? r - 1 : r;
+}
+
+/** flam3 var57 (`butterfly`)'s constant `4/√(3π)`: flam3 writes
+ * 1.3029400317411197908970256609023, which denotes exactly this double. */
+export const BUTTERFLY_SCALE = 1.3029400317411197;
+
+/** flam3 var61 (`edisc`)'s output divisor, as flam3 writes it. */
+export const EDISC_DIVISOR = 11.57034632;
+
+/** flam3 var43 (`square`): TWO draws, `(U₁ - ½, U₂ - ½)` — a unit square
+ * of noise. The input point is not read. */
+const square: VariationFn = (_x, _y, z, rng) => {
+  const u = rng() - 0.5;
+  return [u, rng() - 0.5, z];
+};
+
+/** flam3 var56 (`boarders`): ONE draw, taken first. The point snaps to its
+ * nearest lattice point ({@link rintHalfEven}) with its offset halved; with
+ * probability ¼ that is all, otherwise it is pushed a quarter toward the
+ * cell edge its larger offset faces, sheared by the offset ratio. A
+ * lattice point on that branch reads `0/0` (flam3's NaN, a
+ * direction-dependent limit) and takes the finite extension, planar zero. */
+const boarders: VariationFn = (x, y, z, rng) => {
+  const roundX = rintHalfEven(x);
+  const roundY = rintHalfEven(y);
+  const offsetX = x - roundX;
+  const offsetY = y - roundY;
+  if (rng() >= 0.75) {
+    return [offsetX * 0.5 + roundX, offsetY * 0.5 + roundY, z];
+  }
+  if (Math.abs(offsetX) >= Math.abs(offsetY)) {
+    if (offsetX === 0) return [0, 0, z];
+    if (offsetX >= 0) {
+      return [
+        offsetX * 0.5 + roundX + 0.25,
+        offsetY * 0.5 + roundY + (0.25 * offsetY) / offsetX,
+        z,
+      ];
+    }
+    return [
+      offsetX * 0.5 + roundX - 0.25,
+      offsetY * 0.5 + roundY - (0.25 * offsetY) / offsetX,
+      z,
+    ];
+  }
+  if (offsetY >= 0) {
+    return [
+      offsetX * 0.5 + roundX + (offsetX / offsetY) * 0.25,
+      offsetY * 0.5 + roundY + 0.25,
+      z,
+    ];
+  }
+  return [
+    offsetX * 0.5 + roundX - (offsetX / offsetY) * 0.25,
+    offsetY * 0.5 + roundY - 0.25,
+    z,
+  ];
+};
+
+/** flam3 var57 (`butterfly`): `r = c·√(|xy|/(EPS + x² + 4y²))` with `c =`
+ * {@link BUTTERFLY_SCALE}, output `r·(x, 2y)`. flam3's EPS keeps the origin
+ * finite. */
+const butterfly: VariationFn = (x, y, z) => {
+  const y2 = y * 2;
+  const r =
+    BUTTERFLY_SCALE *
+    Math.sqrt(Math.abs(x * y) / (FLAM3_EPS + x * x + y2 * y2));
+  return [r * x, r * y2, z];
+};
+
+/** flam3 var61 (`edisc`): elliptic coordinates about the foci (±1, 0) —
+ * `xmax` the mean focal distance, `a1 = ln(xmax + √(xmax - 1))`, `a2 =
+ * -acos(x/xmax)` — then `(cosh a2·cos a1, sinh a2·sin a1)/`
+ * {@link EDISC_DIVISOR}, the sine negated where `y > 0`. Mathematically
+ * `xmax ≥ 1`, `|x/xmax| ≤ 1` and both focal radicands are `≥ 0`; on the
+ * focal segment rounding can cross those bounds by an ulp, where flam3
+ * writes NaN — clamped back here (the formula's own value, not a fix). */
+const edisc: VariationFn = (x, y, z) => {
+  const tmp = x * x + y * y + 1;
+  const tmp2 = 2 * x;
+  const r1 = Math.sqrt(Math.max(0, tmp + tmp2));
+  const r2 = Math.sqrt(Math.max(0, tmp - tmp2));
+  const xmax = (r1 + r2) * 0.5;
+  const a1 = Math.log(xmax + Math.sqrt(Math.max(0, xmax - 1)));
+  const a2 = -Math.acos(clamp(x / xmax, -1, 1));
+  const snv = y > 0 ? -Math.sin(a1) : Math.sin(a1);
+  return [
+    (Math.cosh(a2) * Math.cos(a1)) / EDISC_DIVISOR,
+    (Math.sinh(a2) * snv) / EDISC_DIVISOR,
+    z,
+  ];
+};
+
+/** flam3 var62 (`elliptic`): the same elliptic coordinates as `edisc` —
+ * `a = x/xmax` — output `(atan2(a, √(1 - a²)), ±ln(xmax + √(xmax - 1)))·2/π`,
+ * the second positive where `y > 0`. flam3 clamps both radicands at 0
+ * itself; the focal radicands get the same rounding clamp as `edisc`. */
+const elliptic: VariationFn = (x, y, z) => {
+  const tmp = x * x + y * y + 1;
+  const x2 = 2 * x;
+  const xmax =
+    0.5 * (Math.sqrt(Math.max(0, tmp + x2)) + Math.sqrt(Math.max(0, tmp - x2)));
+  const a = x / xmax;
+  const b = 1 - a * a;
+  const ssx = xmax - 1;
+  const sb = b < 0 ? 0 : Math.sqrt(b);
+  const sx = ssx < 0 ? 0 : Math.sqrt(ssx);
+  const w = 1 / (Math.PI / 2);
+  const l = w * Math.log(xmax + sx);
+  return [w * Math.atan2(a, sb), y > 0 ? l : -l, z];
+};
+
+/** flam3 var64 (`foci`): `e = eˣ/2`, `t = 1/(e + 1/(4e) - cos y)` (= 1/(cosh
+ * x - cos y)), output `t·(e - 1/(4e), sin y)`. The denominator is 0 at the
+ * poles (0, 2kπ), the origin among them — planar zero. Overflow of `eˣ`
+ * far out is not a pole: it escapes and reseeds. */
+const foci: VariationFn = (x, y, z) => {
+  const expx = Math.exp(x) * 0.5;
+  const expnx = 0.25 / expx;
+  const d = expx + expnx - Math.cos(y);
+  if (d === 0) return [0, 0, z];
+  const t = 1 / d;
+  return [t * (expx - expnx), t * Math.sin(y), z];
+};
+
+/** flam3 var70 (`polar2`): `(atan2(x, y), ½·ln(x² + y²))/π` — flam3's
+ * swapped `precalc_atan`. The origin (ln 0) is planar zero. */
+const polar2: VariationFn = (x, y, z) => {
+  const r2 = x * x + y * y;
+  if (r2 === 0) return [0, 0, z];
+  return [Math.atan2(x, y) / Math.PI, Math.log(r2) / (2 * Math.PI), z];
+};
+
+/** flam3 var66 (`loonie`) bound to its OWN blend weight `w`: inside the
+ * circle `r² < w²` flam3 adds `w·√(w²/r² - 1)·(x, y)`, outside `w·(x, y)`.
+ * Returned without the weight. The origin (`w²/0`, a direction-dependent
+ * limit of length `w`) is planar zero. */
+export function loonieVariationFn(weight: number): VariationFn {
+  const w2 = weight * weight;
+  return (x, y, z) => {
+    const r2 = x * x + y * y;
+    if (r2 >= w2) return [x, y, z];
+    if (r2 === 0) return [0, 0, z];
+    const r = Math.sqrt(w2 / r2 - 1);
+    return [r * x, r * y, z];
+  };
+}
+
+/** flam3 var72 (`scry`) bound to its OWN blend weight `w`: `r = 1/(√t·(t +
+ * 1/(w + EPS)))`, `t = x² + y²`, and flam3 adds `r·(x, y)` WITHOUT the
+ * weight — so it is returned over `w`, which the blend multiplies back. A
+ * zero denominator (the origin, and for a negative weight the circle `t =
+ * -1/(w + EPS)`) is planar zero. */
+export function scryVariationFn(weight: number): VariationFn {
+  const inv = 1 / (weight + FLAM3_EPS);
+  return (x, y, z) => {
+    const t = x * x + y * y;
+    const d = Math.sqrt(t) * (t + inv);
+    if (d === 0) return [0, 0, z];
+    const r = 1 / d / weight;
+    return [x * r, y * r, z];
+  };
+}
+
 /**
  * The variation registry: every {@link VariationType} mapped to its warp. Typed
  * as a total `Record`, so adding a name to `VARIATION_TYPES` without an
@@ -2169,6 +2362,19 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
     const t = 1 / d;
     return [t * Math.sinh(2 * x), t * Math.sin(2 * y), z];
   },
+
+  // flam3 batch 8, the parameterless geometric warps, in flam3's order.
+  // loonie and scry at unit weight — a composed blend always binds its own
+  // (loonieVariationFn, scryVariationFn).
+  square,
+  boarders,
+  butterfly,
+  edisc,
+  elliptic,
+  foci,
+  loonie: loonieVariationFn(1),
+  polar2,
+  scry: scryVariationFn(1),
 };
 
 /**
@@ -2303,6 +2509,8 @@ export function composeVariations(
     if (v.type === "rays") return raysVariationFn(v.weight);
     if (v.type === "blade") return bladeVariationFn(v.weight);
     if (v.type === "twintrian") return twintrianVariationFn(v.weight);
+    if (v.type === "loonie") return loonieVariationFn(v.weight);
+    if (v.type === "scry") return scryVariationFn(v.weight);
     if (v.type === "conic") return conicVariationFn(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn(resolveSplitParams(v));
     if (v.type === "bent2") return bent2VariationFn(resolveBent2Params(v));

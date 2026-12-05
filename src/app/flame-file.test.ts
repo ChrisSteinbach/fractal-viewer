@@ -591,6 +591,57 @@ describe("decodeFlameFile", () => {
     expect(snap.transforms[0].variations).toEqual(variations);
   });
 
+  it("imports flam3 batch 8's geometric warps by name with no unsupported warning", () => {
+    const xml = `<flame><xform weight="1" square="0.01" boarders="0.02" butterfly="0.03" edisc="0.04" elliptic="0.05" foci="0.06" loonie="0.07" polar2="0.08" scry="0.09" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
+    const file = decodeFlameFile(xml)!;
+    expect(
+      file.warnings.some((w) => /Unsupported flame features/i.test(w)),
+    ).toBe(false);
+    const snap = decodeScene(file.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual([
+      { type: "square", weight: 0.01 },
+      { type: "boarders", weight: 0.02 },
+      { type: "butterfly", weight: 0.03 },
+      { type: "edisc", weight: 0.04 },
+      { type: "elliptic", weight: 0.05 },
+      { type: "foci", weight: 0.06 },
+      { type: "loonie", weight: 0.07 },
+      { type: "polar2", weight: 0.08 },
+      { type: "scry", weight: 0.09 },
+    ]);
+  });
+
+  it("exports batch 8's geometric warps by their flam3 names and re-imports them", () => {
+    const variations: Variation[] = [
+      { type: "square", weight: 0.01 },
+      { type: "boarders", weight: 0.02 },
+      { type: "butterfly", weight: 0.03 },
+      { type: "edisc", weight: 0.04 },
+      { type: "elliptic", weight: 0.05 },
+      { type: "foci", weight: 0.06 },
+      { type: "loonie", weight: 0.07 },
+      { type: "polar2", weight: 0.08 },
+      { type: "scry", weight: 0.09 },
+    ];
+    const scene: SceneSnapshot = {
+      ...toSnapshot(initialState(false)),
+      transforms: [
+        {
+          id: 0,
+          position: [0.2, -0.1, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0],
+          variations,
+        },
+      ],
+    };
+    const exported = encodeFlameFile(scene, "batch8");
+    expect(exported.xml).toContain('polar2="0.08"');
+    expect(exported.xml).toContain('scry="0.09"');
+    const snap = decodeScene(decodeFlameFile(exported.xml)!.scenes[0].encoded)!;
+    expect(snap.transforms[0].variations).toEqual(variations);
+  });
+
   it("imports flam3 batch 6 by name with its parameters and no unsupported warning", () => {
     const xml = `<flame><xform weight="1" wedge_sph_count="3" rays="0.1" tangent="0.05" blade="0.2" conic="0.3" conic_eccentricity="0.6" conic_holes="0.2" split="0.25" split_xsize="0.8" twintrian="0.15" bent2="0.4" bent2_y="-0.5" wedge_sph="0.35" wedge_sph_angle="0.7" wedge_sph_hole="0.1" wedge_sph_swirl="0.2" split_ysize="1.5" bent2_x="2" coefs="0.5 0 0 0.5 0.2 -0.1"/></flame>`;
     const file = decodeFlameFile(xml)!;
