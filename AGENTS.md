@@ -377,12 +377,13 @@ contract", "the kernel-confirmed i915 preemption hang"). Writing ABOUT the
 practice is fine — "filing a 4D-lift bead and closing the epic" names the
 standing failure mode two sections up — but citing an item's contents is
 not. The ONE exception is OPEN work: a comment may
-name the id it waits on; deleting that reference is
-part of closing it. Commit messages may cite freely — git history is
-immutable and never loaded into a session's context. A sweep removed
-~7,500 ids and ~130 citations, so
-`grep -rE 'fr-[a-z0-9]{3,6}' src docs scripts AGENTS.md CLAUDE.md` finding
-anything but open work is a regression.
+name the id it waits on, spelled `open: fr-xxxx`; deleting that reference
+is part of closing it. Commit messages may cite freely — git history is
+immutable and never loaded into a session's context. GATED:
+`scripts/tracker-citations.test.ts` (`npm test`, CI) fails on any id in a
+tracked file not spelled as open work, and lint-staged runs
+`scripts/check-tracker-citations.mjs` on staged files, which also fails an
+`open:` id the tracker reports closed (`--all` checks the whole tree).
 
 ## Branching & Deployment
 
