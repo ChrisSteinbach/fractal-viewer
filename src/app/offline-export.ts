@@ -87,11 +87,6 @@
  * loop that OWNS its frames, because frame-exactness is the point.
  */
 
-/** Frame rate of the offline export. 30 halves the per-clip generation work
- * of 60 while staying a standard smooth video rate — and unlike the realtime
- * capture the rate is exact: every frame is authored, none are dropped. */
-export const OFFLINE_EXPORT_FPS = 30;
-
 export interface OfflineExportDeps {
   /** Virtual clock reading of frame 0 — `performance.now()` at export
    * start, so tweens already in flight continue seamlessly onto the

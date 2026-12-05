@@ -1522,8 +1522,12 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   and frame-exact: the whole pipeline steps on a virtual clock —
   each frame's morph sample generated at its exact time, at the scene's full
   point count (no need to touch **Morph Detail**), rendered, and encoded to
-  a 30 fps MP4 — so a hitch can't drop a frame, the same timeline exports
-  the same clip on the same device, and a background tab keeps exporting.
+  an MP4 at the section's own **Clip rate** (1–60 fps, 30 by default,
+  session-only, used by the next export) — so a hitch can't drop a frame, the
+  same timeline exports the same clip on the same device, and a background
+  tab keeps exporting. The rate changes how many frames sample the clip,
+  never its length or motion: holds, morphs and a continuous-motion block's
+  speed are all clock time.
   Render keyframes PARK the virtual clock while their render converges (no
   convergence footage), then dwell the authored hold on the converged still,
   so the clip comes out exactly the authored length. The button

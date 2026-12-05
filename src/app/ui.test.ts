@@ -134,6 +134,7 @@ function noopHandlers(): UiHandlers {
     onRecordMotionToggle: vi.fn(),
     onMotionClipDurationInput: vi.fn(),
     onMotionClipFpsInput: vi.fn(),
+    onTimelineExportFpsInput: vi.fn(),
     onSaveSceneFile: vi.fn(),
     onSaveFlameFile: vi.fn(),
     onSaveToCollection: vi.fn(),
@@ -1617,6 +1618,52 @@ describe("Ui motion-clip rate slider", () => {
     // PRECISION IS THE DOMAIN, not the number field's step attribute.
     expect(field.step).toBe("any");
     expect(field.getAttribute("aria-label")).toBe("Clip rate exact value");
+  });
+});
+
+describe("Ui timeline export rate slider", () => {
+  it("reports the slider's rate through onTimelineExportFpsInput", () => {
+    const onTimelineExportFpsInput = vi.fn();
+    const onMotionClipFpsInput = vi.fn();
+    const ui = new Ui(document);
+    ui.bind({
+      ...noopHandlers(),
+      onTimelineExportFpsInput,
+      onMotionClipFpsInput,
+    });
+    const slider = document.getElementById(
+      "timelineExportFpsSlider",
+    ) as HTMLInputElement;
+
+    slider.value = "15";
+    slider.dispatchEvent(new Event("input"));
+
+    expect(onTimelineExportFpsInput).toHaveBeenCalledWith(15);
+    // Its own knob: the Capture section's motion-clip rate is untouched.
+    expect(onMotionClipFpsInput).not.toHaveBeenCalled();
+  });
+
+  it("setTimelineExportFps syncs the readout and the exact-value companion", () => {
+    const ui = new Ui(document);
+    ui.setTimelineExportFps(60);
+
+    expect(document.getElementById("timelineExportFpsLabel")?.textContent).toBe(
+      "60fps",
+    );
+    expect(exactInput("timelineExportFpsSlider").value).toBe("60");
+    expect(document.getElementById("motionClipFpsLabel")?.textContent).toBe(
+      "30fps",
+    );
+  });
+
+  it("shares the motion clip's domain and names its companion apart", () => {
+    new Ui(document);
+    const field = exactInput("timelineExportFpsSlider");
+    expect(field.min).toBe("1");
+    expect(field.max).toBe("60");
+    expect(field.getAttribute("aria-label")).toBe(
+      "Timeline clip rate exact value",
+    );
   });
 });
 

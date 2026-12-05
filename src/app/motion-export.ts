@@ -29,13 +29,17 @@
  * paint with no worker commit at all.
  */
 
-/** Frame rate of the motion clip — the offline export's own constant, so
- * "30 fps" has one meaning on every machine. Also the rate slider's
- * session default (below). */
+/** Default frame rate of BOTH frame-exact exports — this motion clip and
+ * the timeline's Export clip (`offline-export.ts`'s loop drives both) — so
+ * "30 fps" has one meaning on every machine. Each export's own session
+ * rate slider starts here. 30 halves the per-clip generation work of 60
+ * while staying a standard smooth video rate, and unlike the realtime
+ * capture the rate is exact: every frame is authored, none are dropped. */
 export const MOTION_EXPORT_FPS = 30;
 
-/** The rate slider's domain — `resolveMotionExportFps`'s validation band,
- * so a slider-driven clip and a `?motionfps` override obey ONE bound. */
+/** The rate sliders' domain (both exports' — the Capture section's and the
+ * Timeline section's) and `resolveMotionExportFps`'s validation band, so a
+ * slider-driven clip and a `?motionfps` override obey ONE bound. */
 export const MOTION_CLIP_MIN_FPS = 1;
 export const MOTION_CLIP_MAX_FPS = 60;
 

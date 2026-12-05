@@ -126,13 +126,19 @@ or the converged FLAME; SOLID's phase, the TRACE) and whether it landed only
 once the accumulation FINISHED. Record and figures: `docs/architecture.md`.
 
 The continuous-motion timeline gate (not an npm script — it asserts what the
-frame-exact export hands the worker and the encoder): `npm run build && npm
-run preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
+frame-exact export hands the worker and the encoder): `npm run build && npm run
+preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
 flagged two-Flame-keyframe block through the panel in 3D (geometry + palette
 leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
-the authored frame count, ONE flame session start, exactly one `setSystem`
-per block frame with one reseed value, a pose that moves every frame, the
-look/map blend, and that THE FILE PLAYS: SPS colour BT.709 limited range
-and a decode, on a plain origin, that is a picture and not one flat colour. Its header records the measured run and the
+the authored frame count, ONE flame session start, exactly one `setSystem` per
+block frame with one reseed value, a pose that moves every frame, the look/map
+blend, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
+on a plain origin, that is a picture and not one flat colour lasting the
+authored 4 s. The 3D timeline is then re-exported at 15 and at 60 fps through
+the Timeline section's own Clip rate: 60 and 240 frames and samples over the
+same 4 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
+at the same virtual time. It must be the SAME authored timeline: a fresh
+authoring saves the keyframes' camera wherever the turntable had got to, so two
+authorings never share poses. Its header records the measured run and the
 non-vacuity case. Record: `docs/modules/app-runtime.md` (`offline-export`,
 `block-motion`).

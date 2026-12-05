@@ -17,7 +17,12 @@
  * URL.createObjectURL — observers only, nothing can make a broken build
  * look fixed):
  *
- *   - the clip is the AUTHORED length: 4 s x 30 fps = 120 encoded frames;
+ *   - the clip is the AUTHORED length: 4 s x 30 fps = 120 encoded frames,
+ *     and the decoded file lasts 4 s;
+ *   - THE RATE ROWS: the same authored 3D timeline re-exported at 15 and
+ *     at 60 fps through the Timeline section's own Clip rate is 60 / 240
+ *     frames and samples over the same 4 s, and every block frame's pose
+ *     equals (to 1e-6) the 30 fps export's at the same virtual time;
  *   - the export starts exactly ONE flame session (the entry keyframe's):
  *     the inside leg swaps the system in place, never re-enters the render;
  *   - every block frame carries exactly ONE setSystem — the pose rides the
@@ -50,11 +55,17 @@
  * eligibility check still requiring the session's first-frame flag (which
  * every block commit clears), live playback posted a SECOND `start` and the
  * palette snapped straight to the target — exactly what the one-start and
- * blended-ramp rows fail on.
+ * blended-ramp rows fail on. The rate rows' own case, measured when they
+ * were added (with the 15 fps row alone): a block clock that scales its
+ * elapsed time by the export rate fails the pose row, worst |diff| 0.50,
+ * and no other row. Their first cut authored a fresh timeline per rate and
+ * differed by 1.13 on a correct build, hence one timeline, re-exported.
  *
  * MEASURED at introduction (SwiftShader, CPU flame backend, 1M-iteration
  * floor): 3D 120 frames in 23 s, 89 block frames at ~230 ms each; 4D 120
- * frames in 28 s, 89 block frames.
+ * frames in 28 s, 89 block frames. The rate rows, same box: 15 fps 60
+ * frames in 10 s (44 block frames compared, worst pose |diff| 1.5e-15),
+ * 60 fps 240 frames in 37 s (89 compared, worst 1.5e-15).
  *
  *   node scripts/timeline-motion-block.verify.mjs [url]     # default :4173
  *
@@ -89,13 +100,14 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
 
-/** Build a flagged two-keyframe block through the panel and export it. */
+/** Build a flagged two-keyframe block through the panel, install the
+ * pass-through hooks, and export it at 30 fps. */
 async function runCase(page, { first, second, secondPalette }) {
   await page.goto(`${url}/`);
   await page.evaluate(() => localStorage.removeItem("fractal-viewer:timeline"));
   await page.reload();
   await page.waitForFunction(() => document.getElementById("timelineAddBtn"));
-  return page.evaluate(
+  const authored = await page.evaluate(
     async ({ first, second, secondPalette }) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const converge = async () => {
@@ -162,16 +174,16 @@ async function runCase(page, { first, second, secondPalette }) {
         r.classList.contains("in-motion-block"),
       );
 
-      window.__posts = [];
-      window.__clip = null;
+      // Pass-through observers, installed once per page load; exportClip
+      // resets what they collect before each export.
       // Per encoder instance: the export's own round-trip probe encodes one
       // frame on a separate encoder first, so only the instance that
       // encoded the most frames (the clip's session) is the clip.
-      const encodes = new Map();
+      window.__encodes = new Map();
       const encode = VideoEncoder.prototype.encode;
       VideoEncoder.prototype.encode = function (...a) {
-        if (!encodes.has(this)) encodes.set(this, []);
-        encodes.get(this).push(window.__posts.length);
+        if (!window.__encodes.has(this)) window.__encodes.set(this, []);
+        window.__encodes.get(this).push(window.__posts.length);
         return encode.apply(this, a);
       };
       const create = URL.createObjectURL;
@@ -205,38 +217,65 @@ async function runCase(page, { first, second, secondPalette }) {
         }
         return post.call(this, m, ...rest);
       };
-      const t0 = performance.now();
-      document.getElementById("timelineExportBtn").click();
-      while (window.__clip === null && performance.now() - t0 < 900000) {
-        await wait(1000);
-      }
-      // The downloaded bytes, for the playability rows (decoded outside
-      // this page: the app's isolated page refuses blob media).
-      let clipB64 = "";
-      if (window.__clipBlob) {
-        const bytes = new Uint8Array(await window.__clipBlob.arrayBuffer());
-        let bin = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) {
-          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        }
-        clipB64 = btoa(bin);
-      }
-      return {
-        clipB64,
-        converged: c1 && c2,
-        flagged,
-        secs: Math.round((performance.now() - t0) / 1000),
-        clip: window.__clip,
-        frames: [...encodes.values()].reduce(
-          (a, b) => (b.length > a.length ? b : a),
-          [],
-        ),
-        encoders: encodes.size,
-        posts: window.__posts,
-      };
+      return { converged: c1 && c2, flagged };
     },
     { first, second, secondPalette },
   );
+  return { ...authored, ...(await exportClip(page, 30)) };
+}
+
+/** Export the page's already-authored timeline at `fps`, set through the
+ * Timeline section's own Clip rate slider as a user sets it, and collect
+ * what the worker and the encoder were handed. */
+async function exportClip(page, fps) {
+  return page.evaluate(async (fps) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__posts = [];
+    window.__clip = null;
+    window.__clipBlob = null;
+    window.__encodes.clear();
+    const rate = document.getElementById("timelineExportFpsSlider");
+    rate.value = String(fps);
+    rate.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(100);
+    const t0 = performance.now();
+    document.getElementById("timelineExportBtn").click();
+    while (window.__clip === null && performance.now() - t0 < 900000) {
+      await wait(1000);
+    }
+    // The downloaded bytes, for the playability rows (decoded outside
+    // this page: the app's isolated page refuses blob media).
+    let clipB64 = "";
+    if (window.__clipBlob) {
+      const bytes = new Uint8Array(await window.__clipBlob.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      clipB64 = btoa(bin);
+    }
+    return {
+      clipB64,
+      secs: Math.round((performance.now() - t0) / 1000),
+      clip: window.__clip,
+      frames: [...window.__encodes.values()].reduce(
+        (a, b) => (b.length > a.length ? b : a),
+        [],
+      ),
+      encoders: window.__encodes.size,
+      posts: window.__posts,
+    };
+  }, fps);
+}
+
+/** Each encoded frame's committed pose: the last setSystem posted before
+ * that frame's encode (null before the block starts), parsed to numbers. */
+function framePoses(r) {
+  return r.frames.map((n) => {
+    const sys = r.posts.slice(0, n).filter((p) => p.type === "setSystem");
+    const pose = sys.at(-1)?.pose ?? null;
+    return pose === null ? null : pose.split(",").map(Number);
+  });
 }
 
 /**
@@ -398,39 +437,24 @@ try {
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
 
-  for (const c of [
-    {
-      name: "3D",
-      first: "default",
-      second: "sierpinski",
-      secondPalette: "sunset",
-    },
-    {
-      name: "4D",
-      first: "pentatope",
-      second: "sixteenCell",
-      secondPalette: "sunset",
-    },
-  ]) {
-    const r = await runCase(page, c);
-    const tag = `${c.name}:`;
-    check(
-      r.converged,
-      `${tag} both keyframes converged in Flame before capture`,
-    );
-    check(r.flagged, `${tag} both rows show as a motion block`);
+  /** The rows every exported clip must pass. */
+  async function checkClip(tag, r, { fps, dim }) {
+    const expected = 4 * fps;
     check(
       r.clip !== null && r.clip > 0,
       `${tag} a clip downloaded (${String(r.clip)} bytes, ${r.secs} s)`,
     );
     check(
-      r.frames.length === 120,
-      `${tag} 120 frames encoded for the authored 4 s (got ${r.frames.length})`,
+      r.frames.length === expected,
+      `${tag} ${expected} frames encoded for the authored 4 s at ${fps} fps (got ${r.frames.length})`,
     );
     const clip = Buffer.from(r.clipB64, "base64");
     const stsz = clip.indexOf(Buffer.from("stsz"));
     const samples = stsz < 0 ? -1 : clip.readUInt32BE(stsz + 12);
-    check(samples === 120, `${tag} the MP4 holds 120 samples (got ${samples})`);
+    check(
+      samples === expected,
+      `${tag} the MP4 holds ${expected} samples (got ${samples})`,
+    );
     const colour = clip.length > 0 ? spsColour(clip) : { error: "no clip" };
     check(
       colour.primaries === 1 &&
@@ -443,6 +467,10 @@ try {
     check(
       pb.error === undefined && pb.frames.every((f) => f.spread >= 8),
       `${tag} the clip decodes to a picture, not a flat colour (${JSON.stringify(pb)})`,
+    );
+    check(
+      pb.error === undefined && Math.abs(pb.duration - 4) <= 1 / fps + 1e-3,
+      `${tag} the decoded clip lasts the authored 4 s (${String(pb.duration)} s)`,
     );
     const starts = r.posts.filter((p) => p.type === "start");
     check(
@@ -472,7 +500,7 @@ try {
       poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
       `${tag} the pose moves on every block frame`,
     );
-    if (c.name === "3D") {
+    if (dim === "3D") {
       check(
         sys.every((p) => !p.fourD && p.projection),
         `${tag} every commit carries a 3D projection`,
@@ -492,6 +520,63 @@ try {
       check(
         sys[0]?.maps === 5 && sys.at(-1)?.maps === 8,
         `${tag} the map count moves 5 -> 8 (${sys[0]?.maps} -> ${sys.at(-1)?.maps})`,
+      );
+    }
+  }
+
+  for (const c of [
+    {
+      name: "3D",
+      first: "default",
+      second: "sierpinski",
+      secondPalette: "sunset",
+    },
+    {
+      name: "4D",
+      first: "pentatope",
+      second: "sixteenCell",
+      secondPalette: "sunset",
+    },
+  ]) {
+    const r = await runCase(page, c);
+    const tag = `${c.name}:`;
+    check(
+      r.converged,
+      `${tag} both keyframes converged in Flame before capture`,
+    );
+    check(r.flagged, `${tag} both rows show as a motion block`);
+    await checkClip(tag, r, { fps: 30, dim: c.name });
+    if (c.name !== "3D") continue;
+
+    // The rate rows: the SAME authored 3D timeline re-exported through the
+    // Timeline section's own Clip rate, at 15 and at 60 fps. (A fresh
+    // authoring would not do: each one saves the keyframes' camera wherever
+    // the turntable had got to.) Clip timing is authored milliseconds, so
+    // every rate encodes 4 s, and frame j at `fps` sits at the virtual time
+    // of 30 fps frame j*30/fps whenever that is a whole frame: 1000/15 and
+    // 1000/60 are exactly twice and half 1000/30 in binary, so those times
+    // are the same doubles up to the export's own origin, and the block
+    // clock must give the same pose there. Only the exports' real-time
+    // origins differ; the tolerance covers rounding at that magnitude.
+    const at30 = framePoses(r);
+    for (const fps of [15, 60]) {
+      const tag = `3D@${fps}fps:`;
+      const rf = await exportClip(page, fps);
+      await checkClip(tag, rf, { fps, dim: "3D" });
+      let compared = 0;
+      let worst = 0;
+      framePoses(rf).forEach((pose, j) => {
+        if ((j * 30) % fps !== 0) return;
+        const other = at30[(j * 30) / fps];
+        if (pose === null || other === undefined || other === null) return;
+        compared++;
+        for (let i = 0; i < pose.length; i++) {
+          worst = Math.max(worst, Math.abs(pose[i] - other[i]));
+        }
+      });
+      check(
+        compared >= 30 && worst < 1e-6,
+        `${tag} each block frame's pose matches the 30 fps export at the same time (${compared} frames, worst |diff| ${worst.toExponential(2)})`,
       );
     }
   }
