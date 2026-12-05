@@ -1,5 +1,8 @@
-import { systemPartsAreNonFlat } from "./affine4";
-import { derivedColorIndex } from "./chaos-game";
+import { systemPartsAreNonFlat, toTransform4 } from "./affine4";
+import { derivedColorIndex, runChaosGame } from "./chaos-game";
+import { runChaosGame4 } from "./chaos-game-4d";
+import { sierpinskiTetrahedron } from "./presets";
+import { mulberry32 } from "./rng";
 import { DIELECTRIC_IOR } from "./surface-dielectric";
 import type { MeshAssetId } from "./mesh-shapes";
 import {
@@ -204,6 +207,199 @@ describe("lerpSystem variations", () => {
     // the bound `flame-gpu.ts`'s fixed-count variation lanes rely on.
     expect(types).toHaveLength(VARIATION_TYPES.length);
     expect(new Set(types).size).toBe(VARIATION_TYPES.length);
+  });
+});
+
+describe("lerpSystem implicit linear (a one-sided variation list)", () => {
+  it("fades a list in from the affine side's implicit linear, not from nothing", () => {
+    const a = system({ transforms: [transform()] });
+    const b = system({
+      transforms: [transform({ variations: [{ type: "swirl", weight: 1 }] })],
+    });
+    expect(lerpSystem(a, b, 0.25).transforms[0].variations).toEqual([
+      { type: "linear", weight: 0.75 },
+      { type: "swirl", weight: 0.25 },
+    ]);
+  });
+
+  it("fades a list out to the affine side's implicit linear", () => {
+    const a = system({
+      transforms: [transform({ variations: [{ type: "swirl", weight: 1 }] })],
+    });
+    const b = system({ transforms: [transform()] });
+    expect(lerpSystem(a, b, 0.25).transforms[0].variations).toEqual([
+      { type: "swirl", weight: 0.75 },
+      { type: "linear", weight: 0.25 },
+    ]);
+  });
+
+  it("reads an all-zero-weight list as affine, the way composeVariations does", () => {
+    const a = system({
+      transforms: [transform({ variations: [{ type: "julia", weight: 0 }] })],
+    });
+    const b = system({
+      transforms: [transform({ variations: [{ type: "julia", weight: 1 }] })],
+    });
+    expect(lerpSystem(a, b, 0.5).transforms[0].variations).toEqual([
+      { type: "julia", weight: 0.5 },
+      { type: "linear", weight: 0.5 },
+    ]);
+  });
+
+  it("raises an inactive linear entry on the affine side to weight 1", () => {
+    const a = system({
+      transforms: [transform({ variations: [{ type: "linear", weight: 0 }] })],
+    });
+    const b = system({
+      transforms: [transform({ variations: [{ type: "swirl", weight: 1 }] })],
+    });
+    expect(lerpSystem(a, b, 0.5).transforms[0].variations).toEqual([
+      { type: "linear", weight: 0.5 },
+      { type: "swirl", weight: 0.5 },
+    ]);
+  });
+
+  it("lerps the implicit linear against an explicit linear on the active side", () => {
+    const a = system({ transforms: [transform()] });
+    const b = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "linear", weight: 0.5 },
+            { type: "swirl", weight: 1 },
+          ],
+        }),
+      ],
+    });
+    expect(lerpSystem(a, b, 0.5).transforms[0].variations).toEqual([
+      { type: "linear", weight: 0.75 },
+      { type: "swirl", weight: 0.5 },
+    ]);
+  });
+
+  it("adds no linear when both sides are affine", () => {
+    const a = system({ transforms: [transform()] });
+    const b = system({
+      transforms: [transform({ variations: [{ type: "swirl", weight: 0 }] })],
+    });
+    expect(lerpSystem(a, b, 0.5).transforms[0].variations).toEqual([
+      { type: "swirl", weight: 0 },
+    ]);
+  });
+
+  it("adds no linear when both sides carry active lists", () => {
+    const a = system({
+      transforms: [transform({ variations: [{ type: "swirl", weight: 1 }] })],
+    });
+    const b = system({
+      transforms: [
+        transform({ variations: [{ type: "spherical", weight: 1 }] }),
+      ],
+    });
+    expect(
+      lerpSystem(a, b, 0.5).transforms[0].variations?.map((v) => v.type),
+    ).toEqual(["swirl", "spherical"]);
+  });
+});
+
+/** The owner-reported timeline (four Flame keyframes over the Sierpinski
+ * tetrahedron's four corner maps, differing only in their final lens):
+ * none, then an identity-affine lens with [butterfly 1], then one with
+ * [mandelbox 1], then none. Before the implicit-linear rule, the leg that
+ * faded a lens in or out shrank the attractor toward a point near the
+ * lens-less end (radius 1.68 -> 0.033 at t = 0.02). */
+describe("lerpSystem keeps a lens fade from collapsing the attractor", () => {
+  const lens = (type: VariationType): Transform => ({
+    id: 4,
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    variations: [{ type, weight: 1 }],
+  });
+  const keyframe = (finalTransform: Transform | null): MorphSystem =>
+    system({ transforms: sierpinskiTetrahedron(), finalTransform });
+  const SAMPLES = [0.02, 0.1, 0.5, 0.9, 0.98];
+
+  function radius3(sample: MorphSystem): number {
+    const { positions, count } = runChaosGame(
+      sample.transforms,
+      20_000,
+      mulberry32(7),
+      sample.finalTransform,
+      sample.symmetry,
+    );
+    let max = 0;
+    for (let i = 0; i < count; i++) {
+      const x = positions[3 * i];
+      const y = positions[3 * i + 1];
+      const z = positions[3 * i + 2];
+      max = Math.max(max, Math.hypot(x, y, z));
+    }
+    return max;
+  }
+
+  function radius4(sample: MorphSystem): number {
+    const { positions, w, count } = runChaosGame4(
+      sample.transforms.map(toTransform4),
+      20_000,
+      mulberry32(7),
+      sample.finalTransform ? toTransform4(sample.finalTransform) : null,
+    );
+    let max = 0;
+    for (let i = 0; i < count; i++) {
+      const x = positions[3 * i];
+      const y = positions[3 * i + 1];
+      const z = positions[3 * i + 2];
+      max = Math.max(max, Math.hypot(x, y, z, w[i]));
+    }
+    return max;
+  }
+
+  function smallestSampleRatio(
+    from: MorphSystem,
+    to: MorphSystem,
+    radius: (s: MorphSystem) => number,
+  ): number {
+    const floor = Math.min(radius(from), radius(to));
+    return Math.min(
+      ...SAMPLES.map((t) => radius(lerpSystem(from, to, t)) / floor),
+    );
+  }
+
+  it("a butterfly lens fading in keeps the 3D attractor's size", () => {
+    const ratio = smallestSampleRatio(
+      keyframe(null),
+      keyframe(lens("butterfly")),
+      radius3,
+    );
+    expect(ratio).toBeGreaterThan(0.5);
+  });
+
+  it("a mandelbox lens fading out keeps the 3D attractor's size", () => {
+    const ratio = smallestSampleRatio(
+      keyframe(lens("mandelbox")),
+      keyframe(null),
+      radius3,
+    );
+    expect(ratio).toBeGreaterThan(0.5);
+  });
+
+  it("a butterfly lens fading in keeps the lifted 4D attractor's size", () => {
+    const ratio = smallestSampleRatio(
+      keyframe(null),
+      keyframe(lens("butterfly")),
+      radius4,
+    );
+    expect(ratio).toBeGreaterThan(0.5);
+  });
+
+  it("a mandelbox lens fading out keeps the lifted 4D attractor's size", () => {
+    const ratio = smallestSampleRatio(
+      keyframe(lens("mandelbox")),
+      keyframe(null),
+      radius4,
+    );
+    expect(ratio).toBeGreaterThan(0.5);
   });
 });
 
@@ -780,12 +976,17 @@ describe("lerpSystem finalTransform", () => {
       },
     });
     const mid = lerpSystem(a, b, 0.5);
+    // The identity side's absent list is an implicit [linear 1], so the
+    // lens's variations crossfade from it rather than from nothing.
     expect(mid.finalTransform).toEqual({
       id: 7,
       position: [0.5, 0, 0],
       rotation: [0, 0, 0],
       scale: [1.5, 1, 1],
-      variations: [{ type: "julia", weight: 0.4 }],
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "julia", weight: 0.4 },
+      ],
     });
   });
 

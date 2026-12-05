@@ -159,6 +159,10 @@ they say more.
   (identity tuple = order/plane/twist; twist never interpolates). Optional
   fold lengths lerp against their CLASSIC defaults; `Transform.post` lerps
   entrywise against IDENTITY. In both families both-absent stays absent.
+  A variation list active on one side only fades against the other side's
+  implicit `[linear 1]` (an affine map), never from nothing. Fading from
+  nothing shrank a lens fade-in to 2% of the attractor's radius at t = 0.02;
+  `variations.ts`'s `isActiveVariation` is the shared test.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
   nudge of every field, clamps mirror sliders, optional keys preserved;
   `wildcard` adds structural kicks. `SEEDED_MUTATION_ALGORITHM_VERSION` is

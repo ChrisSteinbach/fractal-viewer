@@ -70,6 +70,7 @@ import {
   isZeroPreAffineCoupling,
   isClassicFoldRadii,
   isClassicJuliaParams,
+  isActiveVariation,
   isFoldVariationType,
   isParametricVariationType,
   resolveCurlParams,
@@ -1648,9 +1649,7 @@ export function composeVariations4(
   coupling: PreAffineCoupling = NO_PRE_AFFINE_COUPLING,
 ): VariationBlend4 | null {
   if (!variations || variations.length === 0) return null;
-  const active = variations.filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = variations.filter(isActiveVariation);
   if (active.length === 0) return null;
 
   // pre_blur is lifted out of the sum (flam3's has_preblur stage).
