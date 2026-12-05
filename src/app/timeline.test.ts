@@ -5,7 +5,12 @@ import {
   TIMELINE_CAP,
   TIMELINE_STORAGE_KEY,
   TimelineStore,
+  DEFAULT_MOTION_SPEED,
+  MOTION_SPEED_MAX,
+  MOTION_SPEED_MIN,
+  inheritedMotionSpeed,
   legSeed,
+  motionLegKind,
   timelineDurationMs,
 } from "./timeline";
 import type { SampledSolidStatus } from "./solid-render-status";
@@ -951,5 +956,215 @@ describe("TimelineStore with an encoded tiled scene", () => {
     const reloaded = new TimelineStore({ storage, rollSeed: () => 43 });
     expect(reloaded.all()[0].encoded).toBe(encoded);
     expect(reloaded.all()[0].morphMs).toBe(DEFAULT_STEP_MORPH_MS);
+  });
+});
+
+describe("TimelineStore setMotion", () => {
+  it("flags a Flame step with the given speed", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "flame");
+
+    expect(timeline.setMotion(step!.id, 1.5)).toBe(true);
+    expect(timeline.all()[0].motionSpeed).toBe(1.5);
+  });
+
+  it("refuses to flag a step that is not a Flame keyframe", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const points = timeline.add("v1=a", "");
+    const solid = timeline.add("v1=b", "", "solid");
+
+    expect(timeline.setMotion(points!.id, 1)).toBe(false);
+    expect(timeline.setMotion(solid!.id, 1)).toBe(false);
+    expect(timeline.all().every((s) => !("motionSpeed" in s))).toBe(true);
+  });
+
+  it("clamps a speed into the speed sliders' domain", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const a = timeline.add("v1=a", "", "flame");
+    const b = timeline.add("v1=b", "", "flame");
+
+    timeline.setMotion(a!.id, 99);
+    timeline.setMotion(b!.id, 0);
+
+    expect(timeline.all().map((s) => s.motionSpeed)).toEqual([
+      MOTION_SPEED_MAX,
+      MOTION_SPEED_MIN,
+    ]);
+  });
+
+  it("leaves the speed alone on a non-finite value", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "flame");
+    timeline.setMotion(step!.id, 2);
+
+    expect(timeline.setMotion(step!.id, Number.NaN)).toBe(false);
+    expect(timeline.all()[0].motionSpeed).toBe(2);
+  });
+
+  it("unflagging removes the field so the stored step is classic again", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    const step = timeline.add("v1=a", "", "flame");
+    const classic = storage.store[TIMELINE_STORAGE_KEY];
+
+    timeline.setMotion(step!.id, 2);
+    timeline.setMotion(step!.id, undefined);
+
+    expect(storage.store[TIMELINE_STORAGE_KEY]).toBe(classic);
+  });
+
+  it("survives a reload from storage", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    const step = timeline.add("v1=a", "", "flame");
+    timeline.setMotion(step!.id, 0.5);
+
+    const reloaded = new TimelineStore({ storage });
+
+    expect(reloaded.all()[0].motionSpeed).toBe(0.5);
+  });
+});
+
+describe("TimelineStore motionSpeed load sanitizing", () => {
+  it("drops a stored speed on a step that is not Flame", () => {
+    const storage = memoryStorage({
+      [TIMELINE_STORAGE_KEY]: JSON.stringify({
+        seed: 1,
+        steps: [
+          {
+            id: "a",
+            encoded: "v1=a",
+            thumbnail: "",
+            morphMs: 1,
+            holdMs: 1,
+            mode: "solid",
+            motionSpeed: 2,
+          },
+        ],
+      }),
+    });
+
+    const timeline = new TimelineStore({ storage });
+
+    expect("motionSpeed" in timeline.all()[0]).toBe(false);
+  });
+
+  it("drops a non-numeric stored speed but keeps the step", () => {
+    const storage = memoryStorage({
+      [TIMELINE_STORAGE_KEY]: JSON.stringify({
+        seed: 1,
+        steps: [
+          {
+            id: "a",
+            encoded: "v1=a",
+            thumbnail: "",
+            morphMs: 1,
+            holdMs: 1,
+            mode: "flame",
+            motionSpeed: "fast",
+          },
+        ],
+      }),
+    });
+
+    const timeline = new TimelineStore({ storage });
+
+    expect(timeline.size).toBe(1);
+    expect("motionSpeed" in timeline.all()[0]).toBe(false);
+  });
+
+  it("clamps an out-of-range stored speed", () => {
+    const storage = memoryStorage({
+      [TIMELINE_STORAGE_KEY]: JSON.stringify({
+        seed: 1,
+        steps: [
+          {
+            id: "a",
+            encoded: "v1=a",
+            thumbnail: "",
+            morphMs: 1,
+            holdMs: 1,
+            mode: "flame",
+            motionSpeed: 40,
+          },
+        ],
+      }),
+    });
+
+    const timeline = new TimelineStore({ storage });
+
+    expect(timeline.all()[0].motionSpeed).toBe(MOTION_SPEED_MAX);
+  });
+
+  it("replaceAll keeps a Flame step's speed and drops a Points step's", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+
+    timeline.replaceAll([
+      {
+        encoded: "v1=a",
+        thumbnail: "",
+        morphMs: 1,
+        holdMs: 1,
+        mode: "flame",
+        motionSpeed: 2,
+      },
+      { encoded: "v1=b", thumbnail: "", morphMs: 1, holdMs: 1, motionSpeed: 2 },
+    ]);
+
+    expect(timeline.all().map((s) => s.motionSpeed)).toEqual([2, undefined]);
+  });
+});
+
+describe("motionLegKind", () => {
+  const flagged = { motionSpeed: 1 };
+  const plain = {};
+
+  it("is classic when neither end of the leg is flagged", () => {
+    expect(motionLegKind([plain, plain], 1)).toBe("classic");
+  });
+
+  it("enters a block on the leg into its first flagged step", () => {
+    expect(motionLegKind([plain, flagged, flagged], 1)).toBe("enter");
+  });
+
+  it("treats the first step of the timeline as entering when flagged", () => {
+    expect(motionLegKind([flagged, flagged], 0)).toBe("enter");
+  });
+
+  it("is inside when both ends are flagged", () => {
+    expect(motionLegKind([plain, flagged, flagged], 2)).toBe("inside");
+  });
+
+  it("leaves the block at the first unflagged step", () => {
+    expect(motionLegKind([flagged, flagged, plain], 2)).toBe("leave");
+  });
+
+  it("starts a fresh block after an unflagged step splits two runs", () => {
+    const steps = [flagged, plain, flagged, flagged];
+
+    expect(steps.map((_, i) => motionLegKind(steps, i))).toEqual([
+      "enter",
+      "leave",
+      "enter",
+      "inside",
+    ]);
+  });
+});
+
+describe("inheritedMotionSpeed", () => {
+  it("is the default when no earlier step is flagged", () => {
+    expect(inheritedMotionSpeed([{}, {}], 1)).toBe(DEFAULT_MOTION_SPEED);
+  });
+
+  it("copies the nearest earlier flagged step's speed", () => {
+    const steps = [{ motionSpeed: 0.5 }, { motionSpeed: 2 }, {}, {}];
+
+    expect(inheritedMotionSpeed(steps, 3)).toBe(2);
+  });
+
+  it("ignores flagged steps after the index", () => {
+    expect(inheritedMotionSpeed([{}, { motionSpeed: 2 }], 0)).toBe(
+      DEFAULT_MOTION_SPEED,
+    );
   });
 });
