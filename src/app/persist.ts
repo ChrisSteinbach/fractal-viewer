@@ -1687,6 +1687,28 @@ function decodeVariations(raw: unknown): Variation[] | null {
     if (wedgeSphCount !== undefined) decoded.wedgeSphCount = wedgeSphCount;
     const wedgeSphSwirl = decodeVariationParam(v.wedgeSphSwirl);
     if (wedgeSphSwirl !== undefined) decoded.wedgeSphSwirl = wedgeSphSwirl;
+    const cellSize = decodeVariationParam(v.cellSize);
+    if (cellSize !== undefined) decoded.cellSize = cellSize;
+    const escherBeta = decodeVariationParam(v.escherBeta);
+    if (escherBeta !== undefined) decoded.escherBeta = escherBeta;
+    const modulusX = decodeVariationParam(v.modulusX);
+    if (modulusX !== undefined) decoded.modulusX = modulusX;
+    const modulusY = decodeVariationParam(v.modulusY);
+    if (modulusY !== undefined) decoded.modulusY = modulusY;
+    const splitsX = decodeVariationParam(v.splitsX);
+    if (splitsX !== undefined) decoded.splitsX = splitsX;
+    const splitsY = decodeVariationParam(v.splitsY);
+    if (splitsY !== undefined) decoded.splitsY = splitsY;
+    const stripesSpace = decodeVariationParam(v.stripesSpace);
+    if (stripesSpace !== undefined) decoded.stripesSpace = stripesSpace;
+    const stripesWarp = decodeVariationParam(v.stripesWarp);
+    if (stripesWarp !== undefined) decoded.stripesWarp = stripesWarp;
+    const whorlInside = decodeVariationParam(v.whorlInside);
+    if (whorlInside !== undefined) decoded.whorlInside = whorlInside;
+    const whorlOutside = decodeVariationParam(v.whorlOutside);
+    if (whorlOutside !== undefined) decoded.whorlOutside = whorlOutside;
+    const fluxSpread = decodeVariationParam(v.fluxSpread);
+    if (fluxSpread !== undefined) decoded.fluxSpread = fluxSpread;
     variations.push(decoded);
   }
   return variations;
@@ -3103,6 +3125,17 @@ interface EncodedVariation {
   wedgeSphHole?: number;
   wedgeSphCount?: number;
   wedgeSphSwirl?: number;
+  cellSize?: number;
+  escherBeta?: number;
+  modulusX?: number;
+  modulusY?: number;
+  splitsX?: number;
+  splitsY?: number;
+  stripesSpace?: number;
+  stripesWarp?: number;
+  whorlInside?: number;
+  whorlOutside?: number;
+  fluxSpread?: number;
 }
 
 /**
@@ -3791,6 +3824,34 @@ function encodeTransform(
           geometryNumber,
         );
         if (wedgeSphSwirl !== undefined) ev.wedgeSphSwirl = wedgeSphSwirl;
+        const cellSize = encodeVariationParam(v.cellSize, geometryNumber);
+        if (cellSize !== undefined) ev.cellSize = cellSize;
+        const escherBeta = encodeVariationParam(v.escherBeta, geometryNumber);
+        if (escherBeta !== undefined) ev.escherBeta = escherBeta;
+        const modulusX = encodeVariationParam(v.modulusX, geometryNumber);
+        if (modulusX !== undefined) ev.modulusX = modulusX;
+        const modulusY = encodeVariationParam(v.modulusY, geometryNumber);
+        if (modulusY !== undefined) ev.modulusY = modulusY;
+        const splitsX = encodeVariationParam(v.splitsX, geometryNumber);
+        if (splitsX !== undefined) ev.splitsX = splitsX;
+        const splitsY = encodeVariationParam(v.splitsY, geometryNumber);
+        if (splitsY !== undefined) ev.splitsY = splitsY;
+        const stripesSpace = encodeVariationParam(
+          v.stripesSpace,
+          geometryNumber,
+        );
+        if (stripesSpace !== undefined) ev.stripesSpace = stripesSpace;
+        const stripesWarp = encodeVariationParam(v.stripesWarp, geometryNumber);
+        if (stripesWarp !== undefined) ev.stripesWarp = stripesWarp;
+        const whorlInside = encodeVariationParam(v.whorlInside, geometryNumber);
+        if (whorlInside !== undefined) ev.whorlInside = whorlInside;
+        const whorlOutside = encodeVariationParam(
+          v.whorlOutside,
+          geometryNumber,
+        );
+        if (whorlOutside !== undefined) ev.whorlOutside = whorlOutside;
+        const fluxSpread = encodeVariationParam(v.fluxSpread, geometryNumber);
+        if (fluxSpread !== undefined) ev.fluxSpread = fluxSpread;
         return ev;
       });
     if (active.length > 0) e.variations = active;

@@ -21,8 +21,9 @@ import { clamp } from "./vec";
  * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
  * `pie`, batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
  * `bent2`/`wedge_sph`, batch 7's complex-function family `exp` … `coth`
- * and batch 8's `square`/`boarders`/`butterfly`/`edisc`/`elliptic`/
- * `foci`/`loonie`/`polar2`/`scry`) act in the
+ * batch 8's `square`/`boarders`/`butterfly`/`edisc`/`elliptic`/
+ * `foci`/`loonie`/`polar2`/`scry` and batch 9's `cell`/`escher`/
+ * `modulus`/`splits`/`stripes`/`whorl`/`flux`) act in the
  * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
  * through unchanged, warping every z-slice the same way. The *fold* warps
  * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
@@ -948,6 +949,102 @@ export function resolveWedgeSphParams(v: Variation): WedgeSphParams {
   };
 }
 
+/* ---- flam3 batch 9's parameters: each absent or non-finite ⇒ flam3's
+ * initialize_xforms default. ------------------------------------------- */
+
+/** cell's resolved cell size. */
+export interface CellParams {
+  size: number;
+}
+/** flam3 initializes cell_size to 1. */
+export const CLASSIC_CELL_PARAMS: Readonly<CellParams> = { size: 1 };
+/** Resolve cell's parameter (absent or non-finite ⇒ 1). */
+export function resolveCellParams(v: Variation): CellParams {
+  return { size: finiteOr(v.cellSize, 1) };
+}
+
+/** escher's resolved beta. */
+export interface EscherParams {
+  beta: number;
+}
+/** flam3 initializes escher_beta to 0. */
+export const CLASSIC_ESCHER_PARAMS: Readonly<EscherParams> = { beta: 0 };
+/** Resolve escher's parameter (absent or non-finite ⇒ 0). */
+export function resolveEscherParams(v: Variation): EscherParams {
+  return { beta: finiteOr(v.escherBeta, 0) };
+}
+
+/** modulus's resolved half-widths. */
+export interface ModulusParams {
+  x: number;
+  y: number;
+}
+/** flam3 initializes both modulus half-widths to 0 — the zero map. */
+export const CLASSIC_MODULUS_PARAMS: Readonly<ModulusParams> = { x: 0, y: 0 };
+/** Resolve modulus's parameters (absent or non-finite ⇒ 0). */
+export function resolveModulusParams(v: Variation): ModulusParams {
+  return { x: finiteOr(v.modulusX, 0), y: finiteOr(v.modulusY, 0) };
+}
+
+/** splits' resolved offsets. */
+export interface SplitsParams {
+  x: number;
+  y: number;
+}
+/** flam3 initializes both splits offsets to 0 — the identity. */
+export const CLASSIC_SPLITS_PARAMS: Readonly<SplitsParams> = { x: 0, y: 0 };
+/** Resolve splits' parameters (absent or non-finite ⇒ 0). */
+export function resolveSplitsParams(v: Variation): SplitsParams {
+  return { x: finiteOr(v.splitsX, 0), y: finiteOr(v.splitsY, 0) };
+}
+
+/** stripes' resolved space and warp. */
+export interface StripesParams {
+  space: number;
+  warp: number;
+}
+/** flam3 initializes stripes space and warp to 0 — the identity. */
+export const CLASSIC_STRIPES_PARAMS: Readonly<StripesParams> = {
+  space: 0,
+  warp: 0,
+};
+/** Resolve stripes' parameters (absent or non-finite ⇒ 0). */
+export function resolveStripesParams(v: Variation): StripesParams {
+  return {
+    space: finiteOr(v.stripesSpace, 0),
+    warp: finiteOr(v.stripesWarp, 0),
+  };
+}
+
+/** whorl's resolved inside and outside twists. */
+export interface WhorlParams {
+  inside: number;
+  outside: number;
+}
+/** flam3 initializes both whorl twists to 0. */
+export const CLASSIC_WHORL_PARAMS: Readonly<WhorlParams> = {
+  inside: 0,
+  outside: 0,
+};
+/** Resolve whorl's parameters (absent or non-finite ⇒ 0). */
+export function resolveWhorlParams(v: Variation): WhorlParams {
+  return {
+    inside: finiteOr(v.whorlInside, 0),
+    outside: finiteOr(v.whorlOutside, 0),
+  };
+}
+
+/** flux's resolved spread. */
+export interface FluxParams {
+  spread: number;
+}
+/** flam3 initializes flux_spread to 0. */
+export const CLASSIC_FLUX_PARAMS: Readonly<FluxParams> = { spread: 0 };
+/** Resolve flux's parameter (absent or non-finite ⇒ 0). */
+export function resolveFluxParams(v: Variation): FluxParams {
+  return { spread: finiteOr(v.fluxSpread, 0) };
+}
+
 /** The summed pre_blur weight of a variation list — flam3's `has_preblur`.
  * pre_blur is not a summed term: flam3 jitters the affine output by
  * `rndG·(cos, sin)(2πU₅)`, `rndG = weight·(U₁+U₂+U₃+U₄-2)`, BEFORE every
@@ -1035,7 +1132,14 @@ export type ExactFlam3VariationType =
   | "foci"
   | "loonie"
   | "polar2"
-  | "scry";
+  | "scry"
+  | "cell"
+  | "escher"
+  | "modulus"
+  | "splits"
+  | "stripes"
+  | "whorl"
+  | "flux";
 
 export function isExactFlam3VariationType(
   type: VariationType,
@@ -1095,7 +1199,14 @@ export function isExactFlam3VariationType(
     type === "foci" ||
     type === "loonie" ||
     type === "polar2" ||
-    type === "scry"
+    type === "scry" ||
+    type === "cell" ||
+    type === "escher" ||
+    type === "modulus" ||
+    type === "splits" ||
+    type === "stripes" ||
+    type === "whorl" ||
+    type === "flux"
   );
 }
 
@@ -1886,6 +1997,118 @@ export function scryVariationFn(weight: number): VariationFn {
   };
 }
 
+/* ---- flam3 batch 9: the light-parameter warps ------------------------- */
+
+/** flam3 var58 (`cell`) at a resolved size `s`: the input cell `(⌊x/s⌋,
+ * ⌊y/s⌋)` (flam3's int cast) is re-indexed so the four quadrants
+ * interleave — non-negative `n → 2n`, negative `n → -(2n + 1)` — and the
+ * point keeps its offset inside it; flam3 NEGATES the y output (`p1 -=`),
+ * kept. Size 0 (flam3's `1/0`, a NaN map) is planar zero. */
+export function cellVariationFn(p: CellParams): VariationFn {
+  const size = p.size;
+  const inv = 1 / size;
+  return (x, y, z) => {
+    if (size === 0) return [0, 0, z];
+    let cx = flam3IntCast(Math.floor(x * inv));
+    let cy = flam3IntCast(Math.floor(y * inv));
+    const dx = x - cx * size;
+    const dy = y - cy * size;
+    cy = cy >= 0 ? cy * 2 : -(2 * cy + 1);
+    cx = cx >= 0 ? cx * 2 : -(2 * cx + 1);
+    return [dx + cx * size, -(dy + cy * size), z];
+  };
+}
+
+/** flam3 var63 (`escher`) at a resolved beta: `vc = (1 + cos β)/2`, `vd =
+ * sin β/2`, `m = exp(vc·ln r - vd·θ)`, `n = vc·θ + vd·ln r` (θ = atan2(y,
+ * x)), output `m·(cos n, sin n)` — the complex power `z^(vc + i·vd)`. The
+ * origin (`ln 0`) is planar zero, the limit wherever `vc > 0`. */
+export function escherVariationFn(p: EscherParams): VariationFn {
+  const vc = 0.5 * (1 + Math.cos(p.beta));
+  const vd = 0.5 * Math.sin(p.beta);
+  return (x, y, z) => {
+    const r2 = x * x + y * y;
+    if (r2 === 0) return [0, 0, z];
+    const a = Math.atan2(y, x);
+    const lnr = 0.5 * Math.log(r2);
+    const m = Math.exp(vc * lnr - vd * a);
+    const n = vc * a + vd * lnr;
+    return [m * Math.cos(n), m * Math.sin(n), z];
+  };
+}
+
+/** One axis of flam3 var68 (`modulus`): beyond `±m` the coordinate wraps
+ * into `[-m, m)` by C's `fmod` (JS `%` is the same truncated remainder);
+ * inside it passes through. A zero half-width (flam3's default: `fmod(t,
+ * 0)` is NaN) is 0, the band's own limit as it closes. */
+export function modulusAxis(t: number, m: number): number {
+  const r = 2 * m;
+  if (t > m) return r === 0 ? 0 : -m + ((t + m) % r);
+  if (t < -m) return r === 0 ? 0 : m - ((m - t) % r);
+  return t;
+}
+
+/** flam3 var68 (`modulus`) at resolved half-widths: {@link modulusAxis} on
+ * each of x and y. At flam3's default (0, 0) it is the zero map. */
+export function modulusVariationFn(p: ModulusParams): VariationFn {
+  const { x: mx, y: my } = p;
+  return (x, y, z) => [modulusAxis(x, mx), modulusAxis(y, my), z];
+}
+
+/** flam3 var75 (`splits`) at resolved offsets: each coordinate pushed
+ * away from its axis by its offset (`x ≥ 0` → `x + sx`, else `x - sx`;
+ * likewise y). The default (0, 0) is the identity. */
+export function splitsVariationFn(p: SplitsParams): VariationFn {
+  const { x: sx, y: sy } = p;
+  return (x, y, z) => [x >= 0 ? x + sx : x - sx, y >= 0 ? y + sy : y - sy, z];
+}
+
+/** flam3 var76 (`stripes`) at resolved space and warp: `o = x - ⌊x + ½⌋`,
+ * output `(o·(1 - space) + ⌊x + ½⌋, y + o²·warp)` — vertical stripes
+ * narrowed by `space` and bent by `warp`. The default (0, 0) is the
+ * identity. */
+export function stripesVariationFn(p: StripesParams): VariationFn {
+  const { space, warp } = p;
+  return (x, y, z) => {
+    const roundx = Math.floor(x + 0.5);
+    const offsetx = x - roundx;
+    return [offsetx * (1 - space) + roundx, y + offsetx * offsetx * warp, z];
+  };
+}
+
+/** flam3 var80 (`whorl`) bound to its OWN blend weight `w` at resolved
+ * twists: `θ' = θ + inside/(w - r)` where `r < w`, `θ + outside/(w - r)`
+ * otherwise, flam3 adds `w·r·(cos θ', sin θ')`. Returned without the
+ * weight. The circle `r = w` (flam3's `x/0`) is planar zero. */
+export function whorlVariationFn(p: WhorlParams, weight: number): VariationFn {
+  const { inside, outside } = p;
+  return (x, y, z) => {
+    const r = Math.sqrt(x * x + y * y);
+    const d = weight - r;
+    if (d === 0) return [0, 0, z];
+    const a = Math.atan2(y, x) + (r < weight ? inside : outside) / d;
+    return [r * Math.cos(a), r * Math.sin(a), z];
+  };
+}
+
+/** flam3 var97 (`flux`) bound to its OWN blend weight `w` at a resolved
+ * spread: bipolar about `(±w, 0)` — `R = w·(2 + spread)·√(ρ₊/ρ₋)` (ρ± the
+ * distances to `(∓w, 0)`), `θ = (atan2(y, x - w) - atan2(y, x + w))/2`,
+ * flam3 adds `R·(cos θ, sin θ)` (the weight once, inside R). Returned
+ * without the weight. The pole `(w, 0)` (ρ₋ = 0) is planar zero. */
+export function fluxVariationFn(p: FluxParams, weight: number): VariationFn {
+  const k = 2 + p.spread;
+  return (x, y, z) => {
+    const xpw = x + weight;
+    const xmw = x - weight;
+    const den = Math.sqrt(y * y + xmw * xmw);
+    if (den === 0) return [0, 0, z];
+    const avgr = k * Math.sqrt(Math.sqrt(y * y + xpw * xpw) / den);
+    const avga = (Math.atan2(y, xmw) - Math.atan2(y, xpw)) * 0.5;
+    return [avgr * Math.cos(avga), avgr * Math.sin(avga), z];
+  };
+}
+
 /**
  * The variation registry: every {@link VariationType} mapped to its warp. Typed
  * as a total `Record`, so adding a name to `VARIATION_TYPES` without an
@@ -2375,6 +2598,16 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   loonie: loonieVariationFn(1),
   polar2,
   scry: scryVariationFn(1),
+
+  // flam3 batch 9 at its defaults (whorl and flux at unit weight — a
+  // composed blend always binds its own).
+  cell: cellVariationFn(CLASSIC_CELL_PARAMS),
+  escher: escherVariationFn(CLASSIC_ESCHER_PARAMS),
+  modulus: modulusVariationFn(CLASSIC_MODULUS_PARAMS),
+  splits: splitsVariationFn(CLASSIC_SPLITS_PARAMS),
+  stripes: stripesVariationFn(CLASSIC_STRIPES_PARAMS),
+  whorl: whorlVariationFn(CLASSIC_WHORL_PARAMS, 1),
+  flux: fluxVariationFn(CLASSIC_FLUX_PARAMS, 1),
 };
 
 /**
@@ -2511,6 +2744,20 @@ export function composeVariations(
     if (v.type === "twintrian") return twintrianVariationFn(v.weight);
     if (v.type === "loonie") return loonieVariationFn(v.weight);
     if (v.type === "scry") return scryVariationFn(v.weight);
+    if (v.type === "cell") return cellVariationFn(resolveCellParams(v));
+    if (v.type === "escher") return escherVariationFn(resolveEscherParams(v));
+    if (v.type === "modulus") {
+      return modulusVariationFn(resolveModulusParams(v));
+    }
+    if (v.type === "splits") return splitsVariationFn(resolveSplitsParams(v));
+    if (v.type === "stripes") {
+      return stripesVariationFn(resolveStripesParams(v));
+    }
+    if (v.type === "whorl") {
+      return whorlVariationFn(resolveWhorlParams(v), v.weight);
+    }
+    if (v.type === "flux")
+      return fluxVariationFn(resolveFluxParams(v), v.weight);
     if (v.type === "conic") return conicVariationFn(resolveConicParams(v));
     if (v.type === "split") return splitVariationFn(resolveSplitParams(v));
     if (v.type === "bent2") return bent2VariationFn(resolveBent2Params(v));

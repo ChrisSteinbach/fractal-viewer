@@ -1137,6 +1137,13 @@ describe("decodeScene transform variation fold radii", () => {
               wedgeSphCount: 3,
               wedgeSphSwirl: 0.2,
             },
+            { type: "cell", weight: 0.3, cellSize: 1.5 },
+            { type: "escher", weight: 0.2, escherBeta: 0.8 },
+            { type: "modulus", weight: 0.4, modulusX: 0.6, modulusY: -0.3 },
+            { type: "splits", weight: 0.2, splitsX: 1, splitsY: -1 },
+            { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
+            { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
+            { type: "flux", weight: 0.25, fluxSpread: 0.75 },
           ],
         },
       ],
@@ -1215,6 +1222,13 @@ describe("decodeScene transform variation fold radii", () => {
         wedgeSphCount: 3,
         wedgeSphSwirl: 0.2,
       },
+      { type: "cell", weight: 0.3, cellSize: 1.5 },
+      { type: "escher", weight: 0.2, escherBeta: 0.8 },
+      { type: "modulus", weight: 0.4, modulusX: 0.6, modulusY: -0.3 },
+      { type: "splits", weight: 0.2, splitsX: 1, splitsY: -1 },
+      { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
+      { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
+      { type: "flux", weight: 0.25, fluxSpread: 0.75 },
     ]);
   });
 

@@ -2201,7 +2201,7 @@ describe("flam3 batch 8, the parameterless geometric warps", () => {
   };
 
   it("keeps batch 8 append-only at project ids 78..86 in flam3's own order", () => {
-    expect(VARIATION_TYPES.slice(78)).toEqual([...BATCH8]);
+    expect(VARIATION_TYPES.slice(78, 87)).toEqual([...BATCH8]);
   });
 
   it("matches flam3's own arithmetic at each weight, z scaled by the weight", () => {
@@ -2327,5 +2327,247 @@ describe("flam3 batch 8, the parameterless geometric warps", () => {
         BATCH8.map((type) => ({ type, weight: 1 })),
       ),
     ).toEqual([...BATCH8]);
+  });
+});
+
+describe("flam3 batch 9, the light-parameter warps", () => {
+  const BATCH9 = [
+    "cell",
+    "escher",
+    "modulus",
+    "splits",
+    "stripes",
+    "whorl",
+    "flux",
+  ] as const;
+  type B9 = (typeof BATCH9)[number];
+  type P = Record<string, number>;
+
+  /** C's (int) on an x86 double, restated: truncation, INT_MIN outside. */
+  const cInt = (q: number) =>
+    q < 2147483648 && q >= -2147483648 ? Math.trunc(q) : -2147483648;
+  /** C's fmod, restated without JS %: x - trunc(x/y)·y. */
+  const cFmod = (x: number, y: number) => x - Math.trunc(x / y) * y;
+
+  /** flam3 3.1.1 variations.c transcribed literally, the weight where
+   * flam3 puts it, parameters by flam3's own names. */
+  const FLAM3: Record<B9, (x: number, y: number, w: number, p: P) => number[]> =
+    {
+      cell: (tx, ty, weight, p) => {
+        const invCellSize = 1.0 / p.cell_size;
+        let x = cInt(Math.floor(tx * invCellSize));
+        let y = cInt(Math.floor(ty * invCellSize));
+        const dx = tx - x * p.cell_size;
+        const dy = ty - y * p.cell_size;
+        if (y >= 0) {
+          if (x >= 0) {
+            y *= 2;
+            x *= 2;
+          } else {
+            y *= 2;
+            x = -(2 * x + 1);
+          }
+        } else {
+          if (x >= 0) {
+            y = -(2 * y + 1);
+            x *= 2;
+          } else {
+            y = -(2 * y + 1);
+            x = -(2 * x + 1);
+          }
+        }
+        return [
+          weight * (dx + x * p.cell_size),
+          -(weight * (dy + y * p.cell_size)),
+        ];
+      },
+      escher: (tx, ty, weight, p) => {
+        const a = Math.atan2(ty, tx);
+        const lnr = 0.5 * Math.log(tx * tx + ty * ty);
+        const seb = Math.sin(p.escher_beta);
+        const ceb = Math.cos(p.escher_beta);
+        const vc = 0.5 * (1.0 + ceb);
+        const vd = 0.5 * seb;
+        const m = weight * Math.exp(vc * lnr - vd * a);
+        const n = vc * a + vd * lnr;
+        return [m * Math.cos(n), m * Math.sin(n)];
+      },
+      modulus: (tx, ty, weight, p) => {
+        const xr = 2 * p.modulus_x;
+        const yr = 2 * p.modulus_y;
+        let p0: number;
+        let p1: number;
+        if (tx > p.modulus_x)
+          p0 = weight * (-p.modulus_x + cFmod(tx + p.modulus_x, xr));
+        else if (tx < -p.modulus_x)
+          p0 = weight * (p.modulus_x - cFmod(p.modulus_x - tx, xr));
+        else p0 = weight * tx;
+        if (ty > p.modulus_y)
+          p1 = weight * (-p.modulus_y + cFmod(ty + p.modulus_y, yr));
+        else if (ty < -p.modulus_y)
+          p1 = weight * (p.modulus_y - cFmod(p.modulus_y - ty, yr));
+        else p1 = weight * ty;
+        return [p0, p1];
+      },
+      splits: (tx, ty, weight, p) => [
+        tx >= 0 ? weight * (tx + p.splits_x) : weight * (tx - p.splits_x),
+        ty >= 0 ? weight * (ty + p.splits_y) : weight * (ty - p.splits_y),
+      ],
+      stripes: (tx, ty, weight, p) => {
+        const roundx = Math.floor(tx + 0.5);
+        const offsetx = tx - roundx;
+        return [
+          weight * (offsetx * (1.0 - p.stripes_space) + roundx),
+          weight * (ty + offsetx * offsetx * p.stripes_warp),
+        ];
+      },
+      whorl: (tx, ty, weight, p) => {
+        const r = Math.sqrt(tx * tx + ty * ty);
+        const a =
+          r < weight
+            ? Math.atan2(ty, tx) + p.whorl_inside / (weight - r)
+            : Math.atan2(ty, tx) + p.whorl_outside / (weight - r);
+        return [weight * r * Math.cos(a), weight * r * Math.sin(a)];
+      },
+      flux: (tx, ty, weight, p) => {
+        const xpw = tx + weight;
+        const xmw = tx - weight;
+        const avgr =
+          weight *
+          (2 + p.flux_spread) *
+          Math.sqrt(
+            Math.sqrt(ty * ty + xpw * xpw) / Math.sqrt(ty * ty + xmw * xmw),
+          );
+        const avga = (Math.atan2(ty, xmw) - Math.atan2(ty, xpw)) * 0.5;
+        return [avgr * Math.cos(avga), avgr * Math.sin(avga)];
+      },
+    };
+
+  /** Each type at a non-default parameter set: [our fields, flam3's]. */
+  const PARAMS: Record<B9, [Partial<Variation>, P]> = {
+    cell: [{ cellSize: 0.7 }, { cell_size: 0.7 }],
+    escher: [{ escherBeta: 0.9 }, { escher_beta: 0.9 }],
+    modulus: [
+      { modulusX: 0.6, modulusY: -0.35 },
+      { modulus_x: 0.6, modulus_y: -0.35 },
+    ],
+    splits: [
+      { splitsX: 0.4, splitsY: -0.7 },
+      { splits_x: 0.4, splits_y: -0.7 },
+    ],
+    stripes: [
+      { stripesSpace: 0.3, stripesWarp: 2.5 },
+      { stripes_space: 0.3, stripes_warp: 2.5 },
+    ],
+    whorl: [
+      { whorlInside: 0.4, whorlOutside: 0.8 },
+      { whorl_inside: 0.4, whorl_outside: 0.8 },
+    ],
+    flux: [{ fluxSpread: 0.6 }, { flux_spread: 0.6 }],
+  };
+
+  /** flam3's initialize_xforms defaults, by flam3's names. */
+  const DEFAULTS: Record<B9, P> = {
+    cell: { cell_size: 1 },
+    escher: { escher_beta: 0 },
+    modulus: { modulus_x: 0, modulus_y: 0 },
+    splits: { splits_x: 0, splits_y: 0 },
+    stripes: { stripes_space: 0, stripes_warp: 0 },
+    whorl: { whorl_inside: 0, whorl_outside: 0 },
+    flux: { flux_spread: 0 },
+  };
+
+  const POINTS = [
+    [0.3, -0.2],
+    [-1.3, 0.9],
+    [2.1, 0.35],
+    [0.05, 0.6],
+    [-0.62, -1.7],
+  ] as const;
+
+  it("keeps batch 9 append-only at project ids 87..93 in flam3's own order", () => {
+    expect(VARIATION_TYPES.slice(87)).toEqual([...BATCH9]);
+  });
+
+  it("matches flam3's own arithmetic at authored parameters and each weight", () => {
+    for (const type of BATCH9) {
+      const [ours, theirs] = PARAMS[type];
+      for (const weight of [0.7, 1.3, -0.45]) {
+        for (const [x, y] of POINTS) {
+          const got = composeVariations([{ type, weight, ...ours }])!(
+            x,
+            y,
+            0.25,
+            Math.random,
+          );
+          const want = FLAM3[type](x, y, weight, theirs);
+          const at = `${type} w=${weight} at ${x},${y}`;
+          expect(got[0], at).toBeCloseTo(want[0], 12);
+          expect(got[1], at).toBeCloseTo(want[1], 12);
+          expect(got[2], at).toBe(weight * 0.25);
+        }
+      }
+    }
+  });
+
+  it("reads absent parameters as flam3's initializer defaults", () => {
+    for (const type of BATCH9) {
+      if (type === "modulus") continue; // flam3's default is NaN: below
+      for (const [x, y] of POINTS) {
+        const got = warp(type, x, y, 0);
+        const want = FLAM3[type](x, y, 1, DEFAULTS[type]);
+        expect(got[0], `${type} ${x},${y}`).toBeCloseTo(want[0], 12);
+        expect(got[1], `${type} ${x},${y}`).toBeCloseTo(want[1], 12);
+      }
+    }
+  });
+
+  it("takes modulus's zero half-width (flam3's fmod(t, 0) NaN) as its closing limit, 0", () => {
+    expect(warp("modulus", 0.7, -0.4, 0.5)).toEqual([0, 0, 0.5]);
+    const blend = composeVariations([
+      { type: "modulus", weight: 1, modulusX: 1e-9, modulusY: 1e-9 },
+    ])!;
+    const [x, y] = blend(0.7, -0.4, 0, Math.random);
+    expect(Math.abs(x)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(y)).toBeLessThanOrEqual(1e-9);
+  });
+
+  it("takes planar zero at every exact pole flam3 renders non-finite", () => {
+    const poles: [Variation, number, number][] = [
+      [{ type: "cell", weight: 1, cellSize: 0 }, 0.3, 0.4],
+      [{ type: "escher", weight: 1, escherBeta: 0.5 }, 0, 0],
+      [{ type: "whorl", weight: 0.5, whorlOutside: 0.3 }, 0.3, 0.4],
+      [{ type: "flux", weight: 0.5 }, 0.5, 0],
+    ];
+    for (const [v, x, y] of poles) {
+      expect(composeVariations([v])!(x, y, 0.5, Math.random), v.type).toEqual([
+        0,
+        0,
+        0.5 * v.weight,
+      ]);
+    }
+  });
+
+  it("keeps cell's y negation, flam3's p1 -= quirk", () => {
+    // In cell (0, 0) at size 1 the point keeps its offset; y comes back negated.
+    expect(warp("cell", 0.25, 0.5, 0)).toEqual([0.25, -0.5, 0]);
+  });
+
+  it("draws nothing from the rng", () => {
+    let draws = 0;
+    const rng: Rng = () => {
+      draws++;
+      return 0.5;
+    };
+    for (const type of BATCH9) warp(type, 0.3, 0.2, 0, rng);
+    expect(draws).toBe(0);
+  });
+
+  it("names every batch-9 type as an exact flam3 warp", () => {
+    expect(
+      activeExactFlam3VariationTypes(
+        BATCH9.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual([...BATCH9]);
   });
 });

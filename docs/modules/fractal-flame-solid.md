@@ -229,6 +229,17 @@ they say more.
   variation-pool (-4d) rows unchanged and passing (0.0018/0.0021,
   0.0103/0.0075). A kernel with scry's weight division dropped and
   boarders' quarter push flipped measured 0.76/0.76 and failed.
+  FLAM3 BATCH 9 (cases 87..93): cell (size), escher (beta), modulus and
+  splits (x, y), stripes (space, warp), whorl (inside, outside), flux
+  (spread), each read off the slot's pool raw; whorl and flux also read
+  `laneWeight` and return their value over it. cell keeps its cell index
+  in f32 (flam3's int cast differs only past 2^31 cells); modulus uses
+  WGSL's truncated f32 `%` (C's `fmod`) with the CPU's 0 at a zero
+  half-width; escher's and whorl's/flux's `atan2(0, 0)` is spelled as C's 0. Bench rows `flam3-batch-9`/`-4d` (2026-12-05): density TV
+  0.0080/0.0058 on the RX 7900 XTX (`--display=:0`, quiet-certified) and
+  0.0122/0.0061 on SwiftShader, against 0.02; variation-pool (-4d)
+  unchanged. A kernel with whorl's twists swapped and escher's `vd`
+  negated measured 0.72/0.58 and failed.
   DEPTH LIFT (`depth-lift.ts`): Params byte 156 (the old trailing pad) is
   `depthZ`; zero packs byte-identically. The kernel walks the color
   coordinate when `colorMode == 1 || depthZ != 0` (so the legacy palette

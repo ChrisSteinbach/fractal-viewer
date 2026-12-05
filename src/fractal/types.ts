@@ -211,6 +211,18 @@ export const VARIATION_TYPES = [
   "loonie",
   "polar2",
   "scry",
+  // flam3 batch 9 — the light-parameter warps, ids 87..93 in flam3's own
+  // order (var58, 63, 68, 75, 76, 80, 97). Planar; z/w carried. Each
+  // carries one or two flam3 parameters; `whorl` and `flux` read their
+  // OWN blend weight inside the formula, so their composed entries are
+  // bound to it at compose time.
+  "cell",
+  "escher",
+  "modulus",
+  "splits",
+  "stripes",
+  "whorl",
+  "flux",
 ] as const;
 
 /** One nonlinear warp a transform can apply after its affine part. */
@@ -326,6 +338,15 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  *
  * FLAM3 BATCH 8 (`square`, `boarders`, `butterfly`, `edisc`, `elliptic`,
  * `foci`, `loonie`, `polar2`, `scry`) adds no field either.
+ *
+ * FLAM3 BATCH 9's fields, each read only by its own type and each absent
+ * or non-finite ⇒ flam3's default: `cellSize` (1), `escherBeta` (0),
+ * `modulusX`/`modulusY` (0, 0 — the zero map), `splitsX`/`splitsY` (0, 0 —
+ * the identity), `stripesSpace`/`stripesWarp` (0, 0 — the identity),
+ * `whorlInside`/`whorlOutside` (0, 0), `fluxSpread` (0).
+ * `resolveCellParams`, `resolveEscherParams`, `resolveModulusParams`,
+ * `resolveSplitsParams`, `resolveStripesParams`, `resolveWhorlParams` and
+ * `resolveFluxParams` are the one definitions.
  */
 export interface Variation {
   type: VariationType;
@@ -530,6 +551,33 @@ export interface Variation {
   /** flam3's `wedge_sph_swirl`. Absent or non-finite ⇒ 0. `wedge_sph`
    * only. */
   wedgeSphSwirl?: number;
+  /** flam3's `cell_size`. Absent or non-finite ⇒ 1. `cell` only. */
+  cellSize?: number;
+  /** flam3's `escher_beta`. Absent or non-finite ⇒ 0. `escher` only. */
+  escherBeta?: number;
+  /** flam3's `modulus_x` (the x half-width). Absent or non-finite ⇒ 0.
+   * `modulus` only. */
+  modulusX?: number;
+  /** flam3's `modulus_y` (the y half-width). Absent or non-finite ⇒ 0.
+   * `modulus` only. */
+  modulusY?: number;
+  /** flam3's `splits_x` (the x offset). Absent or non-finite ⇒ 0.
+   * `splits` only. */
+  splitsX?: number;
+  /** flam3's `splits_y` (the y offset). Absent or non-finite ⇒ 0.
+   * `splits` only. */
+  splitsY?: number;
+  /** flam3's `stripes_space`. Absent or non-finite ⇒ 0. `stripes` only. */
+  stripesSpace?: number;
+  /** flam3's `stripes_warp`. Absent or non-finite ⇒ 0. `stripes` only. */
+  stripesWarp?: number;
+  /** flam3's `whorl_inside` (the twist inside `r < weight`). Absent or
+   * non-finite ⇒ 0. `whorl` only. */
+  whorlInside?: number;
+  /** flam3's `whorl_outside`. Absent or non-finite ⇒ 0. `whorl` only. */
+  whorlOutside?: number;
+  /** flam3's `flux_spread`. Absent or non-finite ⇒ 0. `flux` only. */
+  fluxSpread?: number;
 }
 
 /**

@@ -1041,6 +1041,15 @@ the disclosed framing re-fit. Cohort medians: lit coverage ours 53.5% vs
 flam3's 54.1%, MAD 29.0 — a different cohort again, not comparable to
 earlier rows.
 
+FLAM3 BATCH 9 RERUN (2026-12-05, same seed, fresh 200-genome sample, leg
+B run): 101/200 clean (50.5%), up from 73/200; importer/scan cross-check
+0/592 mismatches; no batch-9 name or parameter remains in any
+ignored-attribute list. The top of the ignored table is now wedge_julia
+22, cpow 16, wedge 15. Two of the 12 leg-B pairs carry a batch-9 name
+(seq_1572534557 modulus, seq_1572664050 whorl) and the contact sheet draws
+flam3's object in both. Cohort medians: lit coverage ours 58.3% vs
+flam3's 60.8%, MAD 30.8 — a different cohort again.
+
 LEG B AFTER THE FLAM3 SCATTER (2026-12-01, same seed, cohort and flam3 as
 the baseline): `adaptiveDownsampleFlame` now spreads each source with
 flam3's kernel at its own count's width instead of gathering per output
@@ -1198,6 +1207,15 @@ fits; the nine declare no parameter). The seventeen left, greedy: mobius
 escher 97.2, oscilloscope 97.8, modulus 98.1, stripes 98.3, cell 98.6,
 wedge_julia 99.0, flux 99.4, lazysusan 99.7, cpow 100.0, then splits and
 separation (no further genome).
+
+FLAM3 BATCH 9 (2026-12-05, same corpus): 89/99 implemented, 33,030 genomes
+(95.6%) clean — cell, escher, modulus, splits, stripes, whorl and flux.
+Slot demand unchanged: the sheet already charged their declared
+parameters (lanes max 7; pool p99.99 14 / max 20; the p99.99 morph pair 10
+lanes / 28 floats still fits). The ten left, greedy: mobius 96.2, auger
+97.2, oscilloscope 97.6, curve 98.2, wedge_julia 98.7, wedge 99.1,
+popcorn2 99.4, lazysusan 99.7, cpow 100.0, separation (no further
+genome).
 
 ### flame-estimate-progress
 

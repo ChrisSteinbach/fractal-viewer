@@ -1677,6 +1677,55 @@ function flam3Batch8(): Transform[] {
   ];
 }
 
+/** flam3 batch 9, the light-parameter warps: all seven beside linear
+ * contractions with authored (non-default) parameters, so every pool tuple
+ * is read: cell's size, escher's beta, modulus' and splits' pairs, stripes'
+ * space/warp, whorl's twists and flux's spread. whorl and flux read the
+ * lane weight (whorl's circle, flux's poles at ±w). Draw-free, but the
+ * cell/modulus/splits/stripes seams make the cloud's fine structure
+ * sensitive to f32, so this is judged as a DENSITY leg like the others. */
+function flam3Batch9(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "cell", weight: 0.12, cellSize: 0.7 },
+        { type: "escher", weight: 0.15, escherBeta: 0.8 },
+        { type: "modulus", weight: 0.2, modulusX: 0.6, modulusY: 0.45 },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "splits", weight: 0.15, splitsX: 0.3, splitsY: -0.2 },
+        { type: "stripes", weight: 0.2, stripesSpace: 0.4, stripesWarp: 1.5 },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.45 },
+        { type: "whorl", weight: 0.35, whorlInside: 0.3, whorlOutside: 0.5 },
+        { type: "flux", weight: 0.05, fluxSpread: 0.7 },
+      ],
+    },
+  ];
+}
+
 /** {@link flam3Batch6} one dimension up, with batch 1's w blocks. */
 /** The 3D depth-lift leg's planar flam3-import-shaped system: z pinned flat
  * (`scale.z = 0`, as every imported genome) and authored flam3 colors with
@@ -1801,6 +1850,16 @@ function flam3Batch74(): Transform[] {
 /** {@link flam3Batch8} one dimension up, with batch 6's w blocks. */
 function flam3Batch84(): Transform[] {
   const [t0, t1, t2] = flam3Batch8();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
+/** {@link flam3Batch9} one dimension up, with batch 6's w blocks. */
+function flam3Batch94(): Transform[] {
+  const [t0, t1, t2] = flam3Batch9();
   return [
     { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
     { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
@@ -2528,6 +2587,21 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-9",
+    equalNCalls: 1,
+    transforms: flam3Batch9(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 87..93: each pool tuple's read order (cell,
+    // escher, modulus, splits, stripes, whorl, flux) and whorl's and
+    // flux's lane-weight reads.
+  },
+  {
+    kind: "3d",
     name: "depth-lift",
     transforms: depthLiftPlanar(),
     finalTransform: null,
@@ -3185,6 +3259,23 @@ const SCENARIOS: ScenarioDef[] = [
     sliceRelativeColor: true,
     densityTvThreshold: 0.02,
     // The 3D leg's nine cases over w-mixing orbits.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-9-4d",
+    equalNCalls: 1,
+    system: flam3Batch94,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's seven cases over w-mixing orbits, off Slot4's pool.
   },
   {
     kind: "4d",

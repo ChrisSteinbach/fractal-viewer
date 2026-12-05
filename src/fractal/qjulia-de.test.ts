@@ -148,6 +148,13 @@ describe("analyzeQJuliaSystem", () => {
       "loonie",
       "polar2",
       "scry",
+      "cell",
+      "escher",
+      "modulus",
+      "splits",
+      "stripes",
+      "whorl",
+      "flux",
     ] as const) {
       const map: Transform = {
         id: 1,
