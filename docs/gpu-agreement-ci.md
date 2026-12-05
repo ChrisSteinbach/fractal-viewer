@@ -1064,9 +1064,8 @@ max |bias| / 0.3, density TV / `densityTvThreshold`) stays at or below
 **0.5 across every measured seed**: twice its observed worst, more headroom
 than the worst full-budget scenario had in CI (`tiling-symmetry-3d`, 0.64).
 Thresholds are unchanged; only budgets move. A scenario that fails the rule
-keeps 3 calls. Two calls was not measured: it saves a third of the leg where
-one call saves two thirds, and every scenario that fails at one call is
-already within 2x of its bar.
+at one call is measured at two calls under the same rule, and runs 2 if it
+passes there (the two-call record below); otherwise it keeps 3.
 
 **Method.** Six realizations per scenario at 1 call: the CI seed (0xc0ffee)
 and seeds 1-5, through the measurement-only page overrides `?equalNCalls=`
@@ -1118,16 +1117,16 @@ Each row's metric columns are the worst over the six seeds, separately.
 | `variation-zoo`             | 0.37        | 0.37 | 0.22 | 0.00       | 17.1                  | 1 call  |
 | `flam3-batch-4-4d`          | 0.44        | 0.08 | 0.01 | 0.44       | 16                    | 1 call  |
 | `swirl`                     | 0.49        | 0.49 | 0.03 | 0.00       | 14.3                  | 1 call  |
-| `flam3-batch-1-4d`          | 0.55        | 0.15 | 0.01 | 0.55       | 13.7                  | 3 calls |
-| `hyperfern-structural`      | 0.56        | 0.56 | 0.06 | 0.00       | 13.6                  | 3 calls |
-| `flam3-batch-4`             | 0.57        | 0.14 | 0.02 | 0.57       | 15.2                  | 3 calls |
-| `chi-leak`                  | 0.61        | 0.61 | 0.19 | 0.00       | 7.4                   | 3 calls |
-| `depth-lift`                | 0.61        | 0.08 | 0.06 | 0.61       | 12.5                  | 3 calls |
-| `fold-zoo`                  | 0.62        | 0.62 | 0.30 | 0.00       | 12.1                  | 3 calls |
-| `variation-pool-4d`         | 0.65        | 0.10 | 0.01 | 0.65       | 14                    | 3 calls |
-| `inflate`                   | 0.66        | 0.09 | 0.01 | 0.66       | 11.2                  | 3 calls |
-| `schedule-sponge`           | 0.67        | 0.67 | 0.05 | 0.00       | 12.2                  | 3 calls |
-| `tiling-lattice-4d`         | 0.69        | 0.69 | 0.19 | 0.00       | 11.5                  | 3 calls |
+| `flam3-batch-1-4d`          | 0.55        | 0.15 | 0.01 | 0.55       | 13.7                  | 2 calls |
+| `hyperfern-structural`      | 0.56        | 0.56 | 0.06 | 0.00       | 13.6                  | 2 calls |
+| `flam3-batch-4`             | 0.57        | 0.14 | 0.02 | 0.57       | 15.2                  | 2 calls |
+| `chi-leak`                  | 0.61        | 0.61 | 0.19 | 0.00       | 7.4                   | 2 calls |
+| `depth-lift`                | 0.61        | 0.08 | 0.06 | 0.61       | 12.5                  | 2 calls |
+| `fold-zoo`                  | 0.62        | 0.62 | 0.30 | 0.00       | 12.1                  | 2 calls |
+| `variation-pool-4d`         | 0.65        | 0.10 | 0.01 | 0.65       | 14                    | 2 calls |
+| `inflate`                   | 0.66        | 0.09 | 0.01 | 0.66       | 11.2                  | 2 calls |
+| `schedule-sponge`           | 0.67        | 0.67 | 0.05 | 0.00       | 12.2                  | 2 calls |
+| `tiling-lattice-4d`         | 0.69        | 0.69 | 0.19 | 0.00       | 11.5                  | 2 calls |
 | `flam3-batch-1`             | 0.79        | 0.32 | 0.02 | 0.79       | 8.7                   | 3 calls |
 | `kaleido`                   | 0.81        | 0.81 | 0.05 | 0.00       | 10.5                  | 3 calls |
 | `tiling-symmetry-4d`        | 0.81        | 0.81 | 0.28 | 0.76       | 13.6                  | 3 calls |
@@ -1139,7 +1138,8 @@ Each row's metric columns are the worst over the six seeds, separately.
 | `inflate-4d`                | 1.21        | 1.03 | 0.06 | 1.21       | 13.6                  | 3 calls |
 
 36 scenarios run 1 call, including every heavy-tier scenario except
-`flam3-batch-4`; 19 keep the full budget. `results.json` now records each
+`flam3-batch-4`; of the other 19, 10 run 2 calls and 9 keep the full
+budget (the two-call record below). `results.json` now records each
 comparison's `equalNIterations` and the run's `seed`, so a reader can tell
 which floor a number belongs to. To re-measure, run the bench with
 `--equal-n-calls=1 --seed=S` over several seeds and apply the same rule.
@@ -1152,6 +1152,49 @@ minutes, then a run of 15-16 minute ones), so they set the floor. The
 heaviest-first table was refreshed from this run. Going lower means either
 two calls for some of the 19 (measure first) or a looser threshold, which
 gives up sensitivity and is a separate decision.
+
+### Two calls for the full-budget scenarios (2026-12-05)
+
+The 19 scenarios that kept the full budget were measured again at two calls
+(33,554,432 iterations) under the same rule and method: the CI seed and seeds
+1-5 (`--equal-n-calls=2 --seed=S`), the same RX 7900 XTX through
+`--display=:0`, renderer line checked and every run `quiet=YES`, about 5 to 9
+minutes per 19-scenario pass. Every worst ratio fell from one call to two by
+x1.38 to x1.53, against sqrt(2) = 1.41, so the floor kept scaling as
+1/sqrt(N). Each row's metric columns are the worst over the six seeds,
+separately.
+
+| Scenario               | Worst at 1 call | Worst at 2 calls | MAE  | bias | density TV | 1-to-2 call ratio | Budget  |
+| ---------------------- | --------------- | ---------------- | ---- | ---- | ---------- | ----------------- | ------- |
+| `hyperfern-structural` | 0.56            | 0.37             | 0.37 | 0.08 | 0.00       | x1.53             | 2 calls |
+| `flam3-batch-1-4d`     | 0.55            | 0.39             | 0.11 | 0.02 | 0.39       | x1.41             | 2 calls |
+| `flam3-batch-4`        | 0.57            | 0.40             | 0.11 | 0.02 | 0.40       | x1.43             | 2 calls |
+| `depth-lift`           | 0.61            | 0.44             | 0.06 | 0.06 | 0.44       | x1.40             | 2 calls |
+| `fold-zoo`             | 0.62            | 0.44             | 0.44 | 0.32 | 0.00       | x1.41             | 2 calls |
+| `chi-leak`             | 0.61            | 0.44             | 0.44 | 0.21 | 0.00       | x1.38             | 2 calls |
+| `variation-pool-4d`    | 0.65            | 0.46             | 0.07 | 0.01 | 0.46       | x1.41             | 2 calls |
+| `schedule-sponge`      | 0.67            | 0.47             | 0.47 | 0.06 | 0.00       | x1.43             | 2 calls |
+| `inflate`              | 0.66            | 0.47             | 0.06 | 0.01 | 0.47       | x1.40             | 2 calls |
+| `tiling-lattice-4d`    | 0.69            | 0.50             | 0.50 | 0.18 | 0.00       | x1.38             | 2 calls |
+| `flam3-batch-1`        | 0.79            | 0.56             | 0.23 | 0.03 | 0.56       | x1.41             | 3 calls |
+| `kaleido`              | 0.81            | 0.57             | 0.57 | 0.05 | 0.00       | x1.42             | 3 calls |
+| `tiling-symmetry-4d`   | 0.81            | 0.58             | 0.58 | 0.27 | 0.54       | x1.39             | 3 calls |
+| `variation-pool`       | 0.91            | 0.64             | 0.21 | 0.02 | 0.64       | x1.43             | 3 calls |
+| `tiling-balloon-3d`    | 0.97            | 0.65             | 0.57 | 0.28 | 0.65       | x1.50             | 3 calls |
+| `tiling-lattice-3d`    | 0.98            | 0.68             | 0.68 | 0.04 | 0.00       | x1.43             | 3 calls |
+| `depth-lift-4d`        | 0.99            | 0.70             | 0.23 | 0.03 | 0.70       | x1.41             | 3 calls |
+| `tiling-symmetry-3d`   | 1.18            | 0.80             | 0.80 | 0.14 | 0.00       | x1.47             | 3 calls |
+| `inflate-4d`           | 1.21            | 0.85             | 0.75 | 0.06 | 0.85       | x1.42             | 3 calls |
+
+10 scenarios run 2 calls; 9 keep 3. `tiling-lattice-4d` is the closest call:
+its MAE sat at 0.497 to 0.499 of its bar on all six seeds, a floor rather than
+seed noise, inside the rule by 0.001. The nine that keep three calls all
+measured 0.56 or more.
+
+The two-call budgets were checked against CI's own SwiftShader floor before
+the change: the scheduled sweep 47516840009 had the 10 at 0.29 to 0.41 at
+three calls, which sqrt(3/2) takes to 0.36 to 0.50 at two, the same floor the
+real driver measured. The floor belongs to the scenario, not the device.
 
 ## Earlier partition evidence
 
