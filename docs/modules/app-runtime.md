@@ -45,6 +45,14 @@ they say more.
 - `drift.ts` — ambient "Drift" show: dwell/advance state machine (injected
   clock), fires Surprise-Me rolls or saved-scene legs. Can HOLD awaiting an
   external signal (render convergence). Session-only, stops on user edits.
+- `block-motion.ts` — the timeline's continuous-motion clock: a block's
+  motion as segments (each flagged step's hold, each inside morph with its
+  speed lerping linearly), reported as DISTANCE (seconds × speed) in closed
+  form so live playback and the offline export land every frame on one
+  pose. Owns `AUTO_ORBIT_RATE` (explorer orbit, motion clip and block
+  clock read it here); the 4D tumble is `four-d-view.ts`'s `tumbleRotor`,
+  whose XY/ZW planes commute so one composition of the distance equals
+  any stepped history. Pure, tested.
 - `drift-policy.ts` — show stop/advance conductor: guarded `stop()` (no-op
   during own leg or while idle) + `advance(launchLeg)` with own-leg guard.
   `ConductableShow` surface shared by drift and timeline player. Pure, tested.
