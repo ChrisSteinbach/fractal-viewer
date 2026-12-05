@@ -1196,6 +1196,21 @@ the change: the scheduled sweep 47516840009 had the 10 at 0.29 to 0.41 at
 three calls, which sqrt(3/2) takes to 0.36 to 0.50 at two, the same floor the
 real driver measured. The floor belongs to the scenario, not the device.
 
+**Measured on CI** (run 47581657881, this change's own SwiftShader sweep, all
+63 shards green), against the sweep before it (47576221762, the same roster):
+676 to 644 runner-minutes, median job 9.9 to 9.0 minutes. Single jobs vary
+widely between runners (`depth-lift-4d`, whose budget did not change, took
+19.0 minutes in one and 11.2 in the other), so a scenario's minutes are one
+sample each. Wall time rose, 27.6 to 33.6 minutes, and not from the budgets:
+the heaviest-first table still held the 2026-12-03 minutes, which ranked
+`variation-pool` 22nd (7.9 minutes then, 20.2 here), so it started nine
+minutes after the first wave and its 20.4-minute job ended the sweep. The
+table was refreshed from this run, which ranks it first. The slowest jobs were
+three-call scenarios (`variation-pool` 20.2, `tiling-symmetry-4d` 19.3,
+`tiling-symmetry-3d` 19.1 minutes of bench work), with one two-call scenario
+among them (`flam3-batch-1-4d` 18.4) and two three-call ones well below them
+(`depth-lift-4d` 11.2, `inflate-4d` 11.0).
+
 ## Earlier partition evidence
 
 Before impact selection, the workflow moved out of `ci.yml` because it took
