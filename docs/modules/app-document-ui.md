@@ -82,13 +82,22 @@ they say more.
 - `timeline.ts` — animation timeline document: ordered keyframe steps (frozen
   encoded scene + thumbnail + `morphMs`/`holdMs` + optional render mode).
   20-step cap (refuses, never evicts). `legSeed(seed, i)` for deterministic
-  playback. Not references into the collection. Pure, tested.
+  playback. Not references into the collection. Optional `motionSpeed`
+  (Flame steps only; absent = classic; one sanitizer for storage, replace
+  and file import) flags a continuous-motion block: `motionLegKind` reads a
+  leg as classic / enter / inside / leave from its two ends' flags, and
+  `inheritedMotionSpeed` gives a newly flagged step the nearest earlier
+  flagged speed. Pure, tested.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
   start, catch-up fires only LATEST due leg. `hold()`/`resume()` suspend for
   render keyframes (content-dependent realtime clip length). main.ts's
   `launchTimelineLeg` wires the morph + camera pose glide + 4D rotor/slice
   glide per leg. A second `DriftPolicy` conducts it. Export = same run with
-  recorder rolling, or the offline path. Pure, tested.
+  recorder rolling, or the offline path. Continuous-motion blocks: the
+  entry leg holds like any render keyframe; inside legs never hold —
+  `launchTimelineLeg` routes them to an in-Flame `setSystem` morph driven
+  per frame by `block-motion.ts`'s clock (see `offline-export` in
+  `app-runtime.md`). Pure, tested.
 - `scene-file.ts` — JSON import/export: single-scene + collection backup +
   timeline backup sharing `{app, kind, version}` envelope. `decodeImportFile`
   is the never-throwing trust boundary (entries keep ORIGINAL encoded
