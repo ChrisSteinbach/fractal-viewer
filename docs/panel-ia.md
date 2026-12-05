@@ -171,8 +171,13 @@ are exact:
 
 Contrast is WCAG AA for every visible panel text node against its effective
 background, in Chromium and Firefox:
-`node scripts/panel-contrast.verify.mjs` against a production build (189
-states per engine; `--engine=chromium|firefox` runs one). It also asserts
+`node scripts/panel-contrast.verify.mjs` against a production build (227
+states per engine, measured 2026-12-05; `--engine=chromium|firefox` runs one).
+Beyond every section in every renderer, flat and 4D, and the transform
+editor's generated rows, the walk sets Flame's and Balloon's palettes to
+Custom and audits the ramp editor as opened, after a paste that loads and
+after one that is refused (the status note in its hint and its warning
+style). It also asserts
 that selects resolve `color-scheme: dark` AND an opaque background-color —
 Chrome paints the native dropdown popup with the select's own
 background-color, composited over the popup's canvas, so a translucent value
@@ -180,10 +185,10 @@ washes the light text out over white (the field-reported defect of
 2026-10-01, fixed by the `--surface-2-solid` token) — and that
 option/optgroup carry a readable colour pair. What the gate cannot see is
 the popup's own pixels: `node scripts/select-popup-capture.mjs` opens the
-preset dropdown headed on a real display and measures them. CI runs the
-Chromium leg in its `panel-contrast` job; the Firefox leg is hand-run beside
-the other panel gates, because the ubuntu runner ships xvfb but no Mesa GL
-driver, leaving Firefox there without the WebGL the app requires to boot.
+preset dropdown headed on a real display and measures them. CI runs both
+legs in its `panel-contrast` job: Chromium on SwiftShader, then Firefox headed
+under Xvfb, with Mesa's software driver installed for it (the runner image
+ships none, and the app does not boot without WebGL).
 
 ## Stable order
 
