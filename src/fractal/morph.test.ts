@@ -491,6 +491,27 @@ describe("lerpSystem fold radii", () => {
     expect("wedgeSphAngle" in wedge).toBe(false);
   });
 
+  it("lerps batch 10's parameters through flam3's initializer defaults", () => {
+    const a = system({
+      transforms: [
+        transform({
+          variations: [
+            { type: "oscilloscope", weight: 1, oscilloscopeAmplitude: 3 },
+          ],
+        }),
+      ],
+    });
+    const b = system({
+      transforms: [
+        transform({ variations: [{ type: "oscilloscope", weight: 1 }] }),
+      ],
+    });
+    // oscilloscope's absent amplitude is flam3's 1, so the midpoint is 2.
+    const [osc] = lerpSystem(a, b, 0.5).transforms[0].variations!;
+    expect(osc.oscilloscopeAmplitude).toBeCloseTo(2, 10);
+    expect("oscilloscopeFrequency" in osc).toBe(false);
+  });
+
   it("lerps batch 9's parameters through flam3's initializer defaults", () => {
     const a = system({
       transforms: [

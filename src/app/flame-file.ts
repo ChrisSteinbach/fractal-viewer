@@ -17,11 +17,12 @@
  *    `scale.z = 0` (and every z field to 0), so the orbit lives in the
  *    `z = 0` plane where our 3D variation lifts reproduce flam3's planar
  *    formulas bit-for-bit.
- *  - Eighty-nine of our ninety-four {@link VARIATION_TYPES} ARE flam3 variation
+ *  - Ninety-nine of our one hundred and four {@link VARIATION_TYPES} — every
+ *    variation flam3 3.1.1 defines — ARE flam3 variation
  *    names, with matching formulas at nonsingular `z = 0` points and the same
  *    unnormalized weighted-sum blend (`variations.ts`'s `composeVariations` ≡
  *    flam3's variation sum), so those pass through by name in both directions.
- *    Twenty-nine parameter-bearing families carry their values through flam3's own
+ *    Thirty-nine parameter-bearing families carry their values through flam3's own
  *    names (`julian_power`, `curl_c1`, `bipolar_shift`, `pdj_a`,
  *    `rectangles_x`, `rings2_val`, `radial_blur_angle`,
  *    `perspective_dist`, `super_shape_n1`, `waves2_freqx`, `disc2_rot`,
@@ -148,6 +149,16 @@ import {
   CLASSIC_STRIPES_PARAMS,
   CLASSIC_WHORL_PARAMS,
   CLASSIC_FLUX_PARAMS,
+  CLASSIC_CPOW_PARAMS,
+  CLASSIC_CURVE_PARAMS,
+  CLASSIC_LAZYSUSAN_PARAMS,
+  CLASSIC_OSCILLOSCOPE_PARAMS,
+  CLASSIC_POPCORN2_PARAMS,
+  CLASSIC_SEPARATION_PARAMS,
+  CLASSIC_WEDGE_PARAMS,
+  CLASSIC_WEDGE_JULIA_PARAMS,
+  CLASSIC_AUGER_PARAMS,
+  CLASSIC_MOBIUS_PARAMS,
   isClassicCurlParams,
   isClassicFoldRadii,
   isClassicJuliaParams,
@@ -182,6 +193,16 @@ import {
   resolveStripesParams,
   resolveWhorlParams,
   resolveFluxParams,
+  resolveCpowParams,
+  resolveCurveParams,
+  resolveLazysusanParams,
+  resolveOscilloscopeParams,
+  resolvePopcorn2Params,
+  resolveSeparationParams,
+  resolveWedgeParams,
+  resolveWedgeJuliaParams,
+  resolveAugerParams,
+  resolveMobiusParams,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { COLLECTION_CAP } from "./collection";
@@ -319,7 +340,50 @@ type ParametricParamKey =
   | "stripesWarp"
   | "whorlInside"
   | "whorlOutside"
-  | "fluxSpread";
+  | "fluxSpread"
+  | "cpowR"
+  | "cpowI"
+  | "cpowPower"
+  | "curveXAmp"
+  | "curveYAmp"
+  | "curveXLength"
+  | "curveYLength"
+  | "lazysusanSpace"
+  | "lazysusanTwist"
+  | "lazysusanSpin"
+  | "lazysusanX"
+  | "lazysusanY"
+  | "oscilloscopeSeparation"
+  | "oscilloscopeFrequency"
+  | "oscilloscopeAmplitude"
+  | "oscilloscopeDamping"
+  | "popcorn2X"
+  | "popcorn2Y"
+  | "popcorn2C"
+  | "separationX"
+  | "separationXInside"
+  | "separationY"
+  | "separationYInside"
+  | "wedgeAngle"
+  | "wedgeHole"
+  | "wedgeCount"
+  | "wedgeSwirl"
+  | "wedgeJuliaPower"
+  | "wedgeJuliaDist"
+  | "wedgeJuliaCount"
+  | "wedgeJuliaAngle"
+  | "augerFreq"
+  | "augerWeight"
+  | "augerSym"
+  | "augerScale"
+  | "mobiusReA"
+  | "mobiusImA"
+  | "mobiusReB"
+  | "mobiusImB"
+  | "mobiusReC"
+  | "mobiusImC"
+  | "mobiusReD"
+  | "mobiusImD";
 
 type FlameParametricVariationType =
   | ParametricVariationType
@@ -348,7 +412,17 @@ type FlameParametricVariationType =
   | "splits"
   | "stripes"
   | "whorl"
-  | "flux";
+  | "flux"
+  | "cpow"
+  | "curve"
+  | "lazysusan"
+  | "oscilloscope"
+  | "popcorn2"
+  | "separation"
+  | "wedge"
+  | "wedge_julia"
+  | "auger"
+  | "mobius";
 
 const PARAMETRIC_PARAM_ATTRS: Record<
   FlameParametricVariationType,
@@ -466,6 +540,81 @@ const PARAMETRIC_PARAM_ATTRS: Record<
     ["whorl_outside", "whorlOutside"],
   ],
   flux: [["flux_spread", "fluxSpread"]],
+  cpow: [
+    ["cpow_r", "cpowR"],
+    ["cpow_i", "cpowI"],
+    ["cpow_power", "cpowPower"],
+  ],
+  curve: [
+    ["curve_xamp", "curveXAmp"],
+    ["curve_yamp", "curveYAmp"],
+    ["curve_xlength", "curveXLength"],
+    ["curve_ylength", "curveYLength"],
+  ],
+  lazysusan: [
+    ["lazysusan_space", "lazysusanSpace"],
+    ["lazysusan_twist", "lazysusanTwist"],
+    ["lazysusan_spin", "lazysusanSpin"],
+    ["lazysusan_x", "lazysusanX"],
+    ["lazysusan_y", "lazysusanY"],
+  ],
+  oscilloscope: [
+    ["oscope_separation", "oscilloscopeSeparation"],
+    ["oscilloscope_separation", "oscilloscopeSeparation"],
+    ["oscope_frequency", "oscilloscopeFrequency"],
+    ["oscilloscope_frequency", "oscilloscopeFrequency"],
+    ["oscope_amplitude", "oscilloscopeAmplitude"],
+    ["oscilloscope_amplitude", "oscilloscopeAmplitude"],
+    ["oscope_damping", "oscilloscopeDamping"],
+    ["oscilloscope_damping", "oscilloscopeDamping"],
+  ],
+  popcorn2: [
+    ["popcorn2_x", "popcorn2X"],
+    ["popcorn2_y", "popcorn2Y"],
+    ["popcorn2_c", "popcorn2C"],
+  ],
+  separation: [
+    ["separation_x", "separationX"],
+    ["separation_xinside", "separationXInside"],
+    ["separation_y", "separationY"],
+    ["separation_yinside", "separationYInside"],
+  ],
+  wedge: [
+    ["wedge_angle", "wedgeAngle"],
+    ["wedge_hole", "wedgeHole"],
+    ["wedge_count", "wedgeCount"],
+    ["wedge_swirl", "wedgeSwirl"],
+  ],
+  wedge_julia: [
+    ["wedge_julia_power", "wedgeJuliaPower"],
+    ["wedge_julia_dist", "wedgeJuliaDist"],
+    ["wedge_julia_count", "wedgeJuliaCount"],
+    ["wedge_julia_angle", "wedgeJuliaAngle"],
+  ],
+  auger: [
+    ["auger_freq", "augerFreq"],
+    ["auger_weight", "augerWeight"],
+    ["auger_sym", "augerSym"],
+    ["auger_scale", "augerScale"],
+  ],
+  mobius: [
+    ["Re_A", "mobiusReA"],
+    ["mobius_re_a", "mobiusReA"],
+    ["Im_A", "mobiusImA"],
+    ["mobius_im_a", "mobiusImA"],
+    ["Re_B", "mobiusReB"],
+    ["mobius_re_b", "mobiusReB"],
+    ["Im_B", "mobiusImB"],
+    ["mobius_im_b", "mobiusImB"],
+    ["Re_C", "mobiusReC"],
+    ["mobius_re_c", "mobiusReC"],
+    ["Im_C", "mobiusImC"],
+    ["mobius_im_c", "mobiusImC"],
+    ["Re_D", "mobiusReD"],
+    ["mobius_re_d", "mobiusReD"],
+    ["Im_D", "mobiusImD"],
+    ["mobius_im_d", "mobiusImD"],
+  ],
 };
 
 /** Attach a parametric variation's authored parameters, read off the same
@@ -498,7 +647,10 @@ function attachVariationParams(el: Element, v: Variation): void {
  * `blob_*`, `ngon_*`, `fan2_*` and `pie_*`, and batch 6's `conic_*`,
  * `split_*`, `bent2_*` and `wedge_sph_*`, and batch 9's `cell_size`,
  * `escher_beta`, `modulus_*`, `splits_*`, `stripes_*`, `whorl_*` and
- * `flux_spread` — which the variation branch reads
+ * `flux_spread`, and batch 10's `cpow_*`, `curve_*`, `lazysusan_*`,
+ * `oscilloscope_*` (and flam3's own `oscope_*` spelling), `popcorn2_*`,
+ * `separation_*`, `wedge_*`, `wedge_julia_*`, `auger_*` and `mobius_*`
+ * (and Apophysis' `Re_A` … `Im_D`) — which the variation branch reads
  * by name beside their own variation's weight, and which must be KNOWN even
  * out of order (or without their variation) so a corpus genome carrying
  * only these variations imports with NO aggregated-unsupported warning.
@@ -588,6 +740,61 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
   "whorl_inside",
   "whorl_outside",
   "flux_spread",
+  "cpow_r",
+  "cpow_i",
+  "cpow_power",
+  "curve_xamp",
+  "curve_yamp",
+  "curve_xlength",
+  "curve_ylength",
+  "lazysusan_space",
+  "lazysusan_twist",
+  "lazysusan_spin",
+  "lazysusan_x",
+  "lazysusan_y",
+  "oscope_separation",
+  "oscilloscope_separation",
+  "oscope_frequency",
+  "oscilloscope_frequency",
+  "oscope_amplitude",
+  "oscilloscope_amplitude",
+  "oscope_damping",
+  "oscilloscope_damping",
+  "popcorn2_x",
+  "popcorn2_y",
+  "popcorn2_c",
+  "separation_x",
+  "separation_xinside",
+  "separation_y",
+  "separation_yinside",
+  "wedge_angle",
+  "wedge_hole",
+  "wedge_count",
+  "wedge_swirl",
+  "wedge_julia_power",
+  "wedge_julia_dist",
+  "wedge_julia_count",
+  "wedge_julia_angle",
+  "auger_freq",
+  "auger_weight",
+  "auger_sym",
+  "auger_scale",
+  "Re_A",
+  "mobius_re_a",
+  "Im_A",
+  "mobius_im_a",
+  "Re_B",
+  "mobius_re_b",
+  "Im_B",
+  "mobius_im_b",
+  "Re_C",
+  "mobius_re_c",
+  "Im_C",
+  "mobius_im_c",
+  "Re_D",
+  "mobius_re_d",
+  "Im_D",
+  "mobius_im_d",
 ]);
 
 /** Mirror of `persist.ts`'s variation-weight clamp, applied at build time so
@@ -1847,6 +2054,105 @@ function variationAttrs(t: Transform): string {
       const p = resolveFluxParams(entry);
       const d = CLASSIC_FLUX_PARAMS;
       if (p.spread !== d.spread) out += ` flux_spread="${fmt(p.spread)}"`;
+      continue;
+    }
+    if (type === "cpow") {
+      const p = resolveCpowParams(entry);
+      const d = CLASSIC_CPOW_PARAMS;
+      if (p.r !== d.r) out += ` cpow_r="${fmt(p.r)}"`;
+      if (p.i !== d.i) out += ` cpow_i="${fmt(p.i)}"`;
+      if (p.power !== d.power) out += ` cpow_power="${fmt(p.power)}"`;
+      continue;
+    }
+    if (type === "curve") {
+      const p = resolveCurveParams(entry);
+      const d = CLASSIC_CURVE_PARAMS;
+      if (p.xAmp !== d.xAmp) out += ` curve_xamp="${fmt(p.xAmp)}"`;
+      if (p.yAmp !== d.yAmp) out += ` curve_yamp="${fmt(p.yAmp)}"`;
+      if (p.xLength !== d.xLength) out += ` curve_xlength="${fmt(p.xLength)}"`;
+      if (p.yLength !== d.yLength) out += ` curve_ylength="${fmt(p.yLength)}"`;
+      continue;
+    }
+    if (type === "lazysusan") {
+      const p = resolveLazysusanParams(entry);
+      const d = CLASSIC_LAZYSUSAN_PARAMS;
+      if (p.space !== d.space) out += ` lazysusan_space="${fmt(p.space)}"`;
+      if (p.twist !== d.twist) out += ` lazysusan_twist="${fmt(p.twist)}"`;
+      if (p.spin !== d.spin) out += ` lazysusan_spin="${fmt(p.spin)}"`;
+      if (p.x !== d.x) out += ` lazysusan_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` lazysusan_y="${fmt(p.y)}"`;
+      continue;
+    }
+    if (type === "oscilloscope") {
+      const p = resolveOscilloscopeParams(entry);
+      const d = CLASSIC_OSCILLOSCOPE_PARAMS;
+      if (p.separation !== d.separation)
+        out += ` oscilloscope_separation="${fmt(p.separation)}"`;
+      if (p.frequency !== d.frequency)
+        out += ` oscilloscope_frequency="${fmt(p.frequency)}"`;
+      if (p.amplitude !== d.amplitude)
+        out += ` oscilloscope_amplitude="${fmt(p.amplitude)}"`;
+      if (p.damping !== d.damping)
+        out += ` oscilloscope_damping="${fmt(p.damping)}"`;
+      continue;
+    }
+    if (type === "popcorn2") {
+      const p = resolvePopcorn2Params(entry);
+      const d = CLASSIC_POPCORN2_PARAMS;
+      if (p.x !== d.x) out += ` popcorn2_x="${fmt(p.x)}"`;
+      if (p.y !== d.y) out += ` popcorn2_y="${fmt(p.y)}"`;
+      if (p.c !== d.c) out += ` popcorn2_c="${fmt(p.c)}"`;
+      continue;
+    }
+    if (type === "separation") {
+      const p = resolveSeparationParams(entry);
+      const d = CLASSIC_SEPARATION_PARAMS;
+      if (p.x !== d.x) out += ` separation_x="${fmt(p.x)}"`;
+      if (p.xInside !== d.xInside)
+        out += ` separation_xinside="${fmt(p.xInside)}"`;
+      if (p.y !== d.y) out += ` separation_y="${fmt(p.y)}"`;
+      if (p.yInside !== d.yInside)
+        out += ` separation_yinside="${fmt(p.yInside)}"`;
+      continue;
+    }
+    if (type === "wedge") {
+      const p = resolveWedgeParams(entry);
+      const d = CLASSIC_WEDGE_PARAMS;
+      if (p.angle !== d.angle) out += ` wedge_angle="${fmt(p.angle)}"`;
+      if (p.hole !== d.hole) out += ` wedge_hole="${fmt(p.hole)}"`;
+      if (p.count !== d.count) out += ` wedge_count="${fmt(p.count)}"`;
+      if (p.swirl !== d.swirl) out += ` wedge_swirl="${fmt(p.swirl)}"`;
+      continue;
+    }
+    if (type === "wedge_julia") {
+      const p = resolveWedgeJuliaParams(entry);
+      const d = CLASSIC_WEDGE_JULIA_PARAMS;
+      if (p.power !== d.power) out += ` wedge_julia_power="${fmt(p.power)}"`;
+      if (p.dist !== d.dist) out += ` wedge_julia_dist="${fmt(p.dist)}"`;
+      if (p.count !== d.count) out += ` wedge_julia_count="${fmt(p.count)}"`;
+      if (p.angle !== d.angle) out += ` wedge_julia_angle="${fmt(p.angle)}"`;
+      continue;
+    }
+    if (type === "auger") {
+      const p = resolveAugerParams(entry);
+      const d = CLASSIC_AUGER_PARAMS;
+      if (p.freq !== d.freq) out += ` auger_freq="${fmt(p.freq)}"`;
+      if (p.weight !== d.weight) out += ` auger_weight="${fmt(p.weight)}"`;
+      if (p.sym !== d.sym) out += ` auger_sym="${fmt(p.sym)}"`;
+      if (p.scale !== d.scale) out += ` auger_scale="${fmt(p.scale)}"`;
+      continue;
+    }
+    if (type === "mobius") {
+      const p = resolveMobiusParams(entry);
+      const d = CLASSIC_MOBIUS_PARAMS;
+      if (p.reA !== d.reA) out += ` mobius_re_a="${fmt(p.reA)}"`;
+      if (p.imA !== d.imA) out += ` mobius_im_a="${fmt(p.imA)}"`;
+      if (p.reB !== d.reB) out += ` mobius_re_b="${fmt(p.reB)}"`;
+      if (p.imB !== d.imB) out += ` mobius_im_b="${fmt(p.imB)}"`;
+      if (p.reC !== d.reC) out += ` mobius_re_c="${fmt(p.reC)}"`;
+      if (p.imC !== d.imC) out += ` mobius_im_c="${fmt(p.imC)}"`;
+      if (p.reD !== d.reD) out += ` mobius_re_d="${fmt(p.reD)}"`;
+      if (p.imD !== d.imD) out += ` mobius_im_d="${fmt(p.imD)}"`;
       continue;
     }
     if (!isParametricVariationType(type)) continue;

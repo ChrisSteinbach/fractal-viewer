@@ -83,6 +83,16 @@ import {
   CLASSIC_STRIPES_PARAMS,
   CLASSIC_WHORL_PARAMS,
   CLASSIC_FLUX_PARAMS,
+  CLASSIC_CPOW_PARAMS,
+  CLASSIC_CURVE_PARAMS,
+  CLASSIC_LAZYSUSAN_PARAMS,
+  CLASSIC_OSCILLOSCOPE_PARAMS,
+  CLASSIC_POPCORN2_PARAMS,
+  CLASSIC_SEPARATION_PARAMS,
+  CLASSIC_WEDGE_PARAMS,
+  CLASSIC_WEDGE_JULIA_PARAMS,
+  CLASSIC_AUGER_PARAMS,
+  CLASSIC_MOBIUS_PARAMS,
   isFoldVariationType,
 } from "../fractal/variations";
 import {
@@ -1285,7 +1295,50 @@ type VariationParamKey =
   | "stripesWarp"
   | "whorlInside"
   | "whorlOutside"
-  | "fluxSpread";
+  | "fluxSpread"
+  | "cpowR"
+  | "cpowI"
+  | "cpowPower"
+  | "curveXAmp"
+  | "curveYAmp"
+  | "curveXLength"
+  | "curveYLength"
+  | "lazysusanSpace"
+  | "lazysusanTwist"
+  | "lazysusanSpin"
+  | "lazysusanX"
+  | "lazysusanY"
+  | "oscilloscopeSeparation"
+  | "oscilloscopeFrequency"
+  | "oscilloscopeAmplitude"
+  | "oscilloscopeDamping"
+  | "popcorn2X"
+  | "popcorn2Y"
+  | "popcorn2C"
+  | "separationX"
+  | "separationXInside"
+  | "separationY"
+  | "separationYInside"
+  | "wedgeAngle"
+  | "wedgeHole"
+  | "wedgeCount"
+  | "wedgeSwirl"
+  | "wedgeJuliaPower"
+  | "wedgeJuliaDist"
+  | "wedgeJuliaCount"
+  | "wedgeJuliaAngle"
+  | "augerFreq"
+  | "augerWeight"
+  | "augerSym"
+  | "augerScale"
+  | "mobiusReA"
+  | "mobiusImA"
+  | "mobiusReB"
+  | "mobiusImB"
+  | "mobiusReC"
+  | "mobiusImC"
+  | "mobiusReD"
+  | "mobiusImD";
 
 type EditorParametricVariationType =
   | "julian"
@@ -1316,7 +1369,17 @@ type EditorParametricVariationType =
   | "splits"
   | "stripes"
   | "whorl"
-  | "flux";
+  | "flux"
+  | "cpow"
+  | "curve"
+  | "lazysusan"
+  | "oscilloscope"
+  | "popcorn2"
+  | "separation"
+  | "wedge"
+  | "wedge_julia"
+  | "auger"
+  | "mobius";
 
 const PARAMETRIC_PARAM_FIELDS: Record<
   EditorParametricVariationType,
@@ -1434,6 +1497,69 @@ const PARAMETRIC_PARAM_FIELDS: Record<
     ["whorlOutside", "Outside"],
   ],
   flux: [["fluxSpread", "Spread"]],
+  cpow: [
+    ["cpowR", "Real"],
+    ["cpowI", "Imaginary"],
+    ["cpowPower", "Power"],
+  ],
+  curve: [
+    ["curveXAmp", "X amp"],
+    ["curveYAmp", "Y amp"],
+    ["curveXLength", "X length"],
+    ["curveYLength", "Y length"],
+  ],
+  lazysusan: [
+    ["lazysusanSpace", "Space"],
+    ["lazysusanTwist", "Twist"],
+    ["lazysusanSpin", "Spin"],
+    ["lazysusanX", "X"],
+    ["lazysusanY", "Y"],
+  ],
+  oscilloscope: [
+    ["oscilloscopeSeparation", "Separation"],
+    ["oscilloscopeFrequency", "Frequency"],
+    ["oscilloscopeAmplitude", "Amplitude"],
+    ["oscilloscopeDamping", "Damping"],
+  ],
+  popcorn2: [
+    ["popcorn2X", "X"],
+    ["popcorn2Y", "Y"],
+    ["popcorn2C", "C"],
+  ],
+  separation: [
+    ["separationX", "X"],
+    ["separationXInside", "X inside"],
+    ["separationY", "Y"],
+    ["separationYInside", "Y inside"],
+  ],
+  wedge: [
+    ["wedgeAngle", "Angle"],
+    ["wedgeHole", "Hole"],
+    ["wedgeCount", "Count"],
+    ["wedgeSwirl", "Swirl"],
+  ],
+  wedge_julia: [
+    ["wedgeJuliaPower", "Power"],
+    ["wedgeJuliaDist", "Dist"],
+    ["wedgeJuliaCount", "Count"],
+    ["wedgeJuliaAngle", "Angle"],
+  ],
+  auger: [
+    ["augerFreq", "Freq"],
+    ["augerWeight", "Weight"],
+    ["augerSym", "Sym"],
+    ["augerScale", "Scale"],
+  ],
+  mobius: [
+    ["mobiusReA", "Re A"],
+    ["mobiusImA", "Im A"],
+    ["mobiusReB", "Re B"],
+    ["mobiusImB", "Im B"],
+    ["mobiusReC", "Re C"],
+    ["mobiusImC", "Im C"],
+    ["mobiusReD", "Re D"],
+    ["mobiusImD", "Im D"],
+  ],
 };
 
 function isEditorParametricVariationType(
@@ -1477,7 +1603,17 @@ function isEditorParametricVariationType(
  * (one turn), modulus half-widths `[-1, 1]` (`[-1, 0.99]`), splits offsets
  * `[-2, 2]` (±1 only), stripes space `[0, 1]` and warp `[-5, 5]` (`[0,
  * 5]`), whorl twists `[-1, 1]` (`[0, 1]`), flux spread `[0, 1]` (`[0.5,
- * 1]`). `step` is the Arrow
+ * 1]`). Batch 10 likewise (2026-12-05): cpow real `[-3, 3]` (`[0.03,
+ * 2.96]`)/imaginary `[-1, 1]` (±0.49)/power `[-6, 6]` (`[1, 4]`; 0 is the
+ * planar-zero pole), curve amps `[-3, 3]` (±2.5)/lengths `[0, 3]` (`[1.01,
+ * 3]`), lazysusan space/twist/x/y `[-2, 2]` (±2)/spin `[-3.2, 3.2]`,
+ * oscilloscope separation `[0, 2]`/frequency `[-3.2, 3.2]`/amplitude `[0,
+ * 3]` (`[1, 2.98]`)/damping `[0, 1]`, popcorn2 x/y `[-0.5, 0.5]` (`[0,
+ * 0.2]`)/c `[-5, 5]` (`[0.02, 4.99]`), separation `[-2, 2]` (the corpus
+ * writes none), wedge as wedge_sph's span but angle `[-3.2, 3.2]` and hole
+ * `[-1, 1]` (±0.49), wedge_julia power/count `[-8, 8]` (`[2, 6]`, `[1,
+ * 3]`)/dist `[-3, 3]` (1)/angle `[-3.2, 3.2]`, auger freq `[-6, 6]` (`[1,
+ * 5]`)/weight, sym, scale `[-1, 1]`, mobius' eight `[-1, 1]` (±1). `step` is the Arrow
  * increment only — the exact-value companions keep PRECISION the domain,
  * never the step. An imported value outside these authoring bounds widens
  * its own row just far enough to remain visible and editable without clamp.
@@ -1552,6 +1688,49 @@ const PARAMETRIC_PARAM_BOUNDS: Record<
   whorlInside: { min: -1, max: 1, step: 0.005 },
   whorlOutside: { min: -1, max: 1, step: 0.005 },
   fluxSpread: { min: 0, max: 1, step: 0.005 },
+  cpowR: { min: -3, max: 3, step: 0.005 },
+  cpowI: { min: -1, max: 1, step: 0.005 },
+  cpowPower: { min: -6, max: 6, step: 0.05 },
+  curveXAmp: { min: -3, max: 3, step: 0.005 },
+  curveYAmp: { min: -3, max: 3, step: 0.005 },
+  curveXLength: { min: 0, max: 3, step: 0.005 },
+  curveYLength: { min: 0, max: 3, step: 0.005 },
+  lazysusanSpace: { min: -2, max: 2, step: 0.005 },
+  lazysusanTwist: { min: -2, max: 2, step: 0.005 },
+  lazysusanSpin: { min: -3.2, max: 3.2, step: 0.005 },
+  lazysusanX: { min: -2, max: 2, step: 0.005 },
+  lazysusanY: { min: -2, max: 2, step: 0.005 },
+  oscilloscopeSeparation: { min: 0, max: 2, step: 0.005 },
+  oscilloscopeFrequency: { min: -3.2, max: 3.2, step: 0.005 },
+  oscilloscopeAmplitude: { min: 0, max: 3, step: 0.005 },
+  oscilloscopeDamping: { min: 0, max: 1, step: 0.005 },
+  popcorn2X: { min: -0.5, max: 0.5, step: 0.001 },
+  popcorn2Y: { min: -0.5, max: 0.5, step: 0.001 },
+  popcorn2C: { min: -5, max: 5, step: 0.005 },
+  separationX: { min: -2, max: 2, step: 0.005 },
+  separationXInside: { min: -2, max: 2, step: 0.005 },
+  separationY: { min: -2, max: 2, step: 0.005 },
+  separationYInside: { min: -2, max: 2, step: 0.005 },
+  wedgeAngle: { min: -3.2, max: 3.2, step: 0.005 },
+  wedgeHole: { min: -1, max: 1, step: 0.005 },
+  wedgeCount: { min: -8, max: 8, step: 0.05 },
+  wedgeSwirl: { min: -2, max: 2, step: 0.005 },
+  wedgeJuliaPower: { min: -8, max: 8, step: 0.05 },
+  wedgeJuliaDist: { min: -3, max: 3, step: 0.005 },
+  wedgeJuliaCount: { min: -8, max: 8, step: 0.05 },
+  wedgeJuliaAngle: { min: -3.2, max: 3.2, step: 0.005 },
+  augerFreq: { min: -6, max: 6, step: 0.005 },
+  augerWeight: { min: -1, max: 1, step: 0.005 },
+  augerSym: { min: -1, max: 1, step: 0.005 },
+  augerScale: { min: -1, max: 1, step: 0.005 },
+  mobiusReA: { min: -1, max: 1, step: 0.005 },
+  mobiusImA: { min: -1, max: 1, step: 0.005 },
+  mobiusReB: { min: -1, max: 1, step: 0.005 },
+  mobiusImB: { min: -1, max: 1, step: 0.005 },
+  mobiusReC: { min: -1, max: 1, step: 0.005 },
+  mobiusImC: { min: -1, max: 1, step: 0.005 },
+  mobiusReD: { min: -1, max: 1, step: 0.005 },
+  mobiusImD: { min: -1, max: 1, step: 0.005 },
 };
 
 const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
@@ -1621,6 +1800,49 @@ const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
   whorlInside: CLASSIC_WHORL_PARAMS.inside,
   whorlOutside: CLASSIC_WHORL_PARAMS.outside,
   fluxSpread: CLASSIC_FLUX_PARAMS.spread,
+  cpowR: CLASSIC_CPOW_PARAMS.r,
+  cpowI: CLASSIC_CPOW_PARAMS.i,
+  cpowPower: CLASSIC_CPOW_PARAMS.power,
+  curveXAmp: CLASSIC_CURVE_PARAMS.xAmp,
+  curveYAmp: CLASSIC_CURVE_PARAMS.yAmp,
+  curveXLength: CLASSIC_CURVE_PARAMS.xLength,
+  curveYLength: CLASSIC_CURVE_PARAMS.yLength,
+  lazysusanSpace: CLASSIC_LAZYSUSAN_PARAMS.space,
+  lazysusanTwist: CLASSIC_LAZYSUSAN_PARAMS.twist,
+  lazysusanSpin: CLASSIC_LAZYSUSAN_PARAMS.spin,
+  lazysusanX: CLASSIC_LAZYSUSAN_PARAMS.x,
+  lazysusanY: CLASSIC_LAZYSUSAN_PARAMS.y,
+  oscilloscopeSeparation: CLASSIC_OSCILLOSCOPE_PARAMS.separation,
+  oscilloscopeFrequency: CLASSIC_OSCILLOSCOPE_PARAMS.frequency,
+  oscilloscopeAmplitude: CLASSIC_OSCILLOSCOPE_PARAMS.amplitude,
+  oscilloscopeDamping: CLASSIC_OSCILLOSCOPE_PARAMS.damping,
+  popcorn2X: CLASSIC_POPCORN2_PARAMS.x,
+  popcorn2Y: CLASSIC_POPCORN2_PARAMS.y,
+  popcorn2C: CLASSIC_POPCORN2_PARAMS.c,
+  separationX: CLASSIC_SEPARATION_PARAMS.x,
+  separationXInside: CLASSIC_SEPARATION_PARAMS.xInside,
+  separationY: CLASSIC_SEPARATION_PARAMS.y,
+  separationYInside: CLASSIC_SEPARATION_PARAMS.yInside,
+  wedgeAngle: CLASSIC_WEDGE_PARAMS.angle,
+  wedgeHole: CLASSIC_WEDGE_PARAMS.hole,
+  wedgeCount: CLASSIC_WEDGE_PARAMS.count,
+  wedgeSwirl: CLASSIC_WEDGE_PARAMS.swirl,
+  wedgeJuliaPower: CLASSIC_WEDGE_JULIA_PARAMS.power,
+  wedgeJuliaDist: CLASSIC_WEDGE_JULIA_PARAMS.dist,
+  wedgeJuliaCount: CLASSIC_WEDGE_JULIA_PARAMS.count,
+  wedgeJuliaAngle: CLASSIC_WEDGE_JULIA_PARAMS.angle,
+  augerFreq: CLASSIC_AUGER_PARAMS.freq,
+  augerWeight: CLASSIC_AUGER_PARAMS.weight,
+  augerSym: CLASSIC_AUGER_PARAMS.sym,
+  augerScale: CLASSIC_AUGER_PARAMS.scale,
+  mobiusReA: CLASSIC_MOBIUS_PARAMS.reA,
+  mobiusImA: CLASSIC_MOBIUS_PARAMS.imA,
+  mobiusReB: CLASSIC_MOBIUS_PARAMS.reB,
+  mobiusImB: CLASSIC_MOBIUS_PARAMS.imB,
+  mobiusReC: CLASSIC_MOBIUS_PARAMS.reC,
+  mobiusImC: CLASSIC_MOBIUS_PARAMS.imC,
+  mobiusReD: CLASSIC_MOBIUS_PARAMS.reD,
+  mobiusImD: CLASSIC_MOBIUS_PARAMS.imD,
 };
 
 /** The surface finish's six authored fields, in row order. */
@@ -2493,7 +2715,50 @@ function variationsEqual(
         v.stripesWarp === b[i].stripesWarp &&
         v.whorlInside === b[i].whorlInside &&
         v.whorlOutside === b[i].whorlOutside &&
-        v.fluxSpread === b[i].fluxSpread,
+        v.fluxSpread === b[i].fluxSpread &&
+        v.cpowR === b[i].cpowR &&
+        v.cpowI === b[i].cpowI &&
+        v.cpowPower === b[i].cpowPower &&
+        v.curveXAmp === b[i].curveXAmp &&
+        v.curveYAmp === b[i].curveYAmp &&
+        v.curveXLength === b[i].curveXLength &&
+        v.curveYLength === b[i].curveYLength &&
+        v.lazysusanSpace === b[i].lazysusanSpace &&
+        v.lazysusanTwist === b[i].lazysusanTwist &&
+        v.lazysusanSpin === b[i].lazysusanSpin &&
+        v.lazysusanX === b[i].lazysusanX &&
+        v.lazysusanY === b[i].lazysusanY &&
+        v.oscilloscopeSeparation === b[i].oscilloscopeSeparation &&
+        v.oscilloscopeFrequency === b[i].oscilloscopeFrequency &&
+        v.oscilloscopeAmplitude === b[i].oscilloscopeAmplitude &&
+        v.oscilloscopeDamping === b[i].oscilloscopeDamping &&
+        v.popcorn2X === b[i].popcorn2X &&
+        v.popcorn2Y === b[i].popcorn2Y &&
+        v.popcorn2C === b[i].popcorn2C &&
+        v.separationX === b[i].separationX &&
+        v.separationXInside === b[i].separationXInside &&
+        v.separationY === b[i].separationY &&
+        v.separationYInside === b[i].separationYInside &&
+        v.wedgeAngle === b[i].wedgeAngle &&
+        v.wedgeHole === b[i].wedgeHole &&
+        v.wedgeCount === b[i].wedgeCount &&
+        v.wedgeSwirl === b[i].wedgeSwirl &&
+        v.wedgeJuliaPower === b[i].wedgeJuliaPower &&
+        v.wedgeJuliaDist === b[i].wedgeJuliaDist &&
+        v.wedgeJuliaCount === b[i].wedgeJuliaCount &&
+        v.wedgeJuliaAngle === b[i].wedgeJuliaAngle &&
+        v.augerFreq === b[i].augerFreq &&
+        v.augerWeight === b[i].augerWeight &&
+        v.augerSym === b[i].augerSym &&
+        v.augerScale === b[i].augerScale &&
+        v.mobiusReA === b[i].mobiusReA &&
+        v.mobiusImA === b[i].mobiusImA &&
+        v.mobiusReB === b[i].mobiusReB &&
+        v.mobiusImB === b[i].mobiusImB &&
+        v.mobiusReC === b[i].mobiusReC &&
+        v.mobiusImC === b[i].mobiusImC &&
+        v.mobiusReD === b[i].mobiusReD &&
+        v.mobiusImD === b[i].mobiusImD,
     )
   );
 }

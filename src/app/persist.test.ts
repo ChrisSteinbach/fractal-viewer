@@ -1144,6 +1144,21 @@ describe("decodeScene transform variation fold radii", () => {
             { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
             { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
             { type: "flux", weight: 0.25, fluxSpread: 0.75 },
+            { type: "cpow", weight: 0.3, cpowR: 1.4, cpowI: 0.3, cpowPower: 3 },
+            {
+              type: "lazysusan",
+              weight: 0.2,
+              lazysusanSpin: 0.8,
+              lazysusanY: -0.25,
+            },
+            { type: "oscilloscope", weight: 0.2, oscilloscopeDamping: 0.6 },
+            {
+              type: "wedge_julia",
+              weight: 0.2,
+              wedgeJuliaPower: 4,
+              wedgeJuliaAngle: 1.6,
+            },
+            { type: "mobius", weight: 0.1, mobiusReA: 1, mobiusImD: -0.2 },
           ],
         },
       ],
@@ -1229,6 +1244,16 @@ describe("decodeScene transform variation fold radii", () => {
       { type: "stripes", weight: 0.3, stripesSpace: 0.5, stripesWarp: 2 },
       { type: "whorl", weight: 0.6, whorlInside: 0.5, whorlOutside: 0.7 },
       { type: "flux", weight: 0.25, fluxSpread: 0.75 },
+      { type: "cpow", weight: 0.3, cpowR: 1.4, cpowI: 0.3, cpowPower: 3 },
+      { type: "lazysusan", weight: 0.2, lazysusanSpin: 0.8, lazysusanY: -0.25 },
+      { type: "oscilloscope", weight: 0.2, oscilloscopeDamping: 0.6 },
+      {
+        type: "wedge_julia",
+        weight: 0.2,
+        wedgeJuliaPower: 4,
+        wedgeJuliaAngle: 1.6,
+      },
+      { type: "mobius", weight: 0.1, mobiusReA: 1, mobiusImD: -0.2 },
     ]);
   });
 

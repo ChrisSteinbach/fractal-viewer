@@ -542,6 +542,112 @@ export const VARIATION_CATALOG: Readonly<
     description: "Bipolar flow between two poles set by its weight.",
     example: { params: { fluxSpread: 0.75 } },
   },
+  cpow: {
+    group: "Polar & radial",
+    description: "Raises the plane to a complex power on a random branch.",
+    example: { params: { cpowR: 1.5, cpowI: 0.2, cpowPower: 2 } },
+  },
+  curve: {
+    group: "Swirls & waves",
+    description: "Bends each axis by a Gaussian bump across the other.",
+    example: {
+      params: {
+        curveXAmp: 1.5,
+        curveYAmp: 1,
+        curveXLength: 1.5,
+        curveYLength: 1.5,
+      },
+    },
+  },
+  lazysusan: {
+    group: "Swirls & waves",
+    description: "Spins a disc sized by its weight and pushes the outside out.",
+    example: {
+      params: { lazysusanSpin: 0.7, lazysusanTwist: 1, lazysusanSpace: 0.5 },
+    },
+  },
+  oscilloscope: {
+    group: "Bends & grids",
+    description: "Mirrors the plane vertically inside a damped cosine band.",
+    example: {
+      params: {
+        oscilloscopeSeparation: 0.5,
+        oscilloscopeFrequency: 0.5,
+        oscilloscopeAmplitude: 1,
+        oscilloscopeDamping: 0.3,
+      },
+      // Alone the mirror is invisible on the y-symmetric grid; a half
+      // linear beside it squeezes the band, so its cosine edge shows.
+      companions: [{ type: "linear", weight: 0.5 }],
+    },
+  },
+  popcorn2: {
+    group: "Swirls & waves",
+    description: "Ripples each axis by the sine of a tangent of the other.",
+    example: { params: { popcorn2X: 0.2, popcorn2Y: 0.2, popcorn2C: 3 } },
+  },
+  separation: {
+    group: "Bends & grids",
+    description: "Pushes the plane away from both axes, opening a cross gap.",
+    example: {
+      params: {
+        separationX: 0.5,
+        separationXInside: 0.2,
+        separationY: 0.5,
+        separationYInside: 0.2,
+      },
+    },
+  },
+  wedge: {
+    group: "Polar & radial",
+    description: "Cuts the plane into turned wedges with a hole and swirl.",
+    example: {
+      params: {
+        wedgeAngle: 1.8,
+        wedgeHole: 0.1,
+        wedgeCount: 3,
+        wedgeSwirl: 0.3,
+      },
+    },
+  },
+  wedge_julia: {
+    group: "Polar & radial",
+    description: "Julian's random branches, cut into turned wedges.",
+    example: {
+      params: {
+        wedgeJuliaPower: 4,
+        wedgeJuliaDist: 1,
+        wedgeJuliaCount: 2,
+        wedgeJuliaAngle: 1.6,
+      },
+    },
+  },
+  auger: {
+    group: "Swirls & waves",
+    description: "Drills a sine auger along each axis, scaled by distance.",
+    example: {
+      params: {
+        augerFreq: 2,
+        augerWeight: 0.8,
+        augerSym: 0.5,
+        augerScale: 0.5,
+      },
+    },
+  },
+  mobius: {
+    group: "Inversions & lenses",
+    description: "A Möbius map (az + b)/(cz + d) of the complex plane.",
+    example: {
+      params: {
+        mobiusReA: 1,
+        mobiusImA: 0.3,
+        mobiusReB: 0.2,
+        mobiusReC: 0.4,
+        mobiusImC: -0.3,
+        mobiusReD: 1,
+      },
+    },
+  },
 };
 
 /** The variation list a thumbnail is drawn from: the variation at weight 1

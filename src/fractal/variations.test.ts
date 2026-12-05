@@ -2486,7 +2486,7 @@ describe("flam3 batch 9, the light-parameter warps", () => {
   ] as const;
 
   it("keeps batch 9 append-only at project ids 87..93 in flam3's own order", () => {
-    expect(VARIATION_TYPES.slice(87)).toEqual([...BATCH9]);
+    expect(VARIATION_TYPES.slice(87, 94)).toEqual([...BATCH9]);
   });
 
   it("matches flam3's own arithmetic at authored parameters and each weight", () => {
@@ -2569,5 +2569,404 @@ describe("flam3 batch 9, the light-parameter warps", () => {
         BATCH9.map((type) => ({ type, weight: 1 })),
       ),
     ).toEqual([...BATCH9]);
+  });
+});
+
+describe("flam3 batch 10, the heavy-parameter warps", () => {
+  const BATCH10 = [
+    "cpow",
+    "curve",
+    "lazysusan",
+    "oscilloscope",
+    "popcorn2",
+    "separation",
+    "wedge",
+    "wedge_julia",
+    "auger",
+    "mobius",
+  ] as const;
+  type B10 = (typeof BATCH10)[number];
+  type P = Record<string, number>;
+
+  /** C's (int) on an x86 double, restated: truncation, INT_MIN outside. */
+  const cInt = (q: number) =>
+    q < 2147483648 && q >= -2147483648 ? Math.trunc(q) : -2147483648;
+  const M_1_PI = 0.3183098861837907;
+
+  /** flam3 3.1.1 variations.c transcribed literally — the weight where
+   * flam3 puts it, `u` the one isaac draw for the two drawing warps,
+   * parameters by flam3's own names (wedge_julia's precalcs as
+   * wedgeJulia_precalc writes them). */
+  const FLAM3: Record<
+    B10,
+    (x: number, y: number, w: number, p: P, u: number) => number[]
+  > = {
+    cpow: (tx, ty, weight, p, u) => {
+      const a = Math.atan2(ty, tx);
+      const lnr = 0.5 * Math.log(tx * tx + ty * ty);
+      const va = (2.0 * Math.PI) / p.cpow_power;
+      const vc = p.cpow_r / p.cpow_power;
+      const vd = p.cpow_i / p.cpow_power;
+      const ang = vc * a + vd * lnr + va * Math.floor(p.cpow_power * u);
+      const m = weight * Math.exp(vc * lnr - vd * a);
+      return [m * Math.cos(ang), m * Math.sin(ang)];
+    },
+    curve: (tx, ty, weight, p) => {
+      let pcXlen = p.curve_xlength * p.curve_xlength;
+      let pcYlen = p.curve_ylength * p.curve_ylength;
+      if (pcXlen < 1e-20) pcXlen = 1e-20;
+      if (pcYlen < 1e-20) pcYlen = 1e-20;
+      return [
+        weight * (tx + p.curve_xamp * Math.exp((-ty * ty) / pcXlen)),
+        weight * (ty + p.curve_yamp * Math.exp((-tx * tx) / pcYlen)),
+      ];
+    },
+    lazysusan: (tx, ty, weight, p) => {
+      const x = tx - p.lazysusan_x;
+      const y = ty + p.lazysusan_y;
+      let r = Math.sqrt(x * x + y * y);
+      if (r < weight) {
+        const a =
+          Math.atan2(y, x) +
+          p.lazysusan_spin +
+          p.lazysusan_twist * (weight - r);
+        r = weight * r;
+        return [
+          r * Math.cos(a) + p.lazysusan_x,
+          r * Math.sin(a) - p.lazysusan_y,
+        ];
+      }
+      r = weight * (1.0 + p.lazysusan_space / r);
+      return [r * x + p.lazysusan_x, r * y - p.lazysusan_y];
+    },
+    oscilloscope: (tx, ty, weight, p) => {
+      const tpf = 2 * Math.PI * p.oscope_frequency;
+      const t =
+        p.oscope_damping === 0.0
+          ? p.oscope_amplitude * Math.cos(tpf * tx) + p.oscope_separation
+          : p.oscope_amplitude *
+              Math.exp(-Math.abs(tx) * p.oscope_damping) *
+              Math.cos(tpf * tx) +
+            p.oscope_separation;
+      return Math.abs(ty) <= t
+        ? [weight * tx, -(weight * ty)]
+        : [weight * tx, weight * ty];
+    },
+    popcorn2: (tx, ty, weight, p) => [
+      weight * (tx + p.popcorn2_x * Math.sin(Math.tan(ty * p.popcorn2_c))),
+      weight * (ty + p.popcorn2_y * Math.sin(Math.tan(tx * p.popcorn2_c))),
+    ],
+    separation: (tx, ty, weight, p) => {
+      const sx2 = p.separation_x * p.separation_x;
+      const sy2 = p.separation_y * p.separation_y;
+      return [
+        tx > 0.0
+          ? weight * (Math.sqrt(tx * tx + sx2) - tx * p.separation_xinside)
+          : -(weight * (Math.sqrt(tx * tx + sx2) + tx * p.separation_xinside)),
+        ty > 0.0
+          ? weight * (Math.sqrt(ty * ty + sy2) - ty * p.separation_yinside)
+          : -(weight * (Math.sqrt(ty * ty + sy2) + ty * p.separation_yinside)),
+      ];
+    },
+    wedge: (tx, ty, weight, p) => {
+      let r = Math.sqrt(tx * tx + ty * ty);
+      let a = Math.atan2(ty, tx) + p.wedge_swirl * r;
+      const c = Math.floor((p.wedge_count * a + Math.PI) * M_1_PI * 0.5);
+      const compFac = 1 - p.wedge_angle * p.wedge_count * M_1_PI * 0.5;
+      a = a * compFac + c * p.wedge_angle;
+      r = weight * (r + p.wedge_hole);
+      return [r * Math.cos(a), r * Math.sin(a)];
+    },
+    wedge_julia: (tx, ty, weight, p, u) => {
+      const cf = 1.0 - p.wedge_julia_angle * p.wedge_julia_count * M_1_PI * 0.5;
+      const rN = Math.abs(p.wedge_julia_power);
+      const cn = p.wedge_julia_dist / p.wedge_julia_power / 2.0;
+      const r = weight * Math.pow(tx * tx + ty * ty, cn);
+      const tRnd = cInt(rN * u);
+      let a = (Math.atan2(ty, tx) + 2 * Math.PI * tRnd) / p.wedge_julia_power;
+      const c = Math.floor((p.wedge_julia_count * a + Math.PI) * M_1_PI * 0.5);
+      a = a * cf + c * p.wedge_julia_angle;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    },
+    auger: (tx, ty, weight, p) => {
+      const s = Math.sin(p.auger_freq * tx);
+      const t = Math.sin(p.auger_freq * ty);
+      const dy =
+        ty + p.auger_weight * ((p.auger_scale * s) / 2.0 + Math.abs(ty) * s);
+      const dx =
+        tx + p.auger_weight * ((p.auger_scale * t) / 2.0 + Math.abs(tx) * t);
+      return [weight * (tx + p.auger_sym * (dx - tx)), weight * dy];
+    },
+    mobius: (tx, ty, weight, p) => {
+      const reU = p.mobius_re_a * tx - p.mobius_im_a * ty + p.mobius_re_b;
+      const imU = p.mobius_re_a * ty + p.mobius_im_a * tx + p.mobius_im_b;
+      const reV = p.mobius_re_c * tx - p.mobius_im_c * ty + p.mobius_re_d;
+      const imV = p.mobius_re_c * ty + p.mobius_im_c * tx + p.mobius_im_d;
+      const radV = weight / (reV * reV + imV * imV);
+      return [radV * (reU * reV + imU * imV), radV * (imU * reV - reU * imV)];
+    },
+  };
+
+  /** Each type at a non-default parameter set: [our fields, flam3's]. */
+  const PARAMS: Record<B10, [Partial<Variation>, P]> = {
+    cpow: [
+      { cpowR: 1.4, cpowI: 0.3, cpowPower: 3 },
+      { cpow_r: 1.4, cpow_i: 0.3, cpow_power: 3 },
+    ],
+    curve: [
+      { curveXAmp: 1.5, curveYAmp: -0.9, curveXLength: 2.2, curveYLength: 1.1 },
+      {
+        curve_xamp: 1.5,
+        curve_yamp: -0.9,
+        curve_xlength: 2.2,
+        curve_ylength: 1.1,
+      },
+    ],
+    lazysusan: [
+      {
+        lazysusanSpace: 0.6,
+        lazysusanTwist: -1.2,
+        lazysusanSpin: 0.8,
+        lazysusanX: 0.3,
+        lazysusanY: -0.25,
+      },
+      {
+        lazysusan_space: 0.6,
+        lazysusan_twist: -1.2,
+        lazysusan_spin: 0.8,
+        lazysusan_x: 0.3,
+        lazysusan_y: -0.25,
+      },
+    ],
+    oscilloscope: [
+      {
+        oscilloscopeSeparation: 0.7,
+        oscilloscopeFrequency: -1.6,
+        oscilloscopeAmplitude: 2,
+        oscilloscopeDamping: 0.6,
+      },
+      {
+        oscope_separation: 0.7,
+        oscope_frequency: -1.6,
+        oscope_amplitude: 2,
+        oscope_damping: 0.6,
+      },
+    ],
+    popcorn2: [
+      { popcorn2X: 0.15, popcorn2Y: -0.1, popcorn2C: 2.5 },
+      { popcorn2_x: 0.15, popcorn2_y: -0.1, popcorn2_c: 2.5 },
+    ],
+    separation: [
+      {
+        separationX: 0.5,
+        separationXInside: 0.2,
+        separationY: -0.4,
+        separationYInside: 0.7,
+      },
+      {
+        separation_x: 0.5,
+        separation_xinside: 0.2,
+        separation_y: -0.4,
+        separation_yinside: 0.7,
+      },
+    ],
+    wedge: [
+      { wedgeAngle: 1.8, wedgeHole: -0.2, wedgeCount: 3, wedgeSwirl: 0.55 },
+      { wedge_angle: 1.8, wedge_hole: -0.2, wedge_count: 3, wedge_swirl: 0.55 },
+    ],
+    wedge_julia: [
+      {
+        wedgeJuliaPower: 4,
+        wedgeJuliaDist: 1,
+        wedgeJuliaCount: 2,
+        wedgeJuliaAngle: 1.6,
+      },
+      {
+        wedge_julia_power: 4,
+        wedge_julia_dist: 1,
+        wedge_julia_count: 2,
+        wedge_julia_angle: 1.6,
+      },
+    ],
+    auger: [
+      { augerFreq: 3, augerWeight: 0.8, augerSym: 0.4, augerScale: 0.5 },
+      { auger_freq: 3, auger_weight: 0.8, auger_sym: 0.4, auger_scale: 0.5 },
+    ],
+    mobius: [
+      {
+        mobiusReA: -0.6,
+        mobiusImA: 0.45,
+        mobiusReB: 0.06,
+        mobiusImB: -0.27,
+        mobiusReC: -0.8,
+        mobiusImC: 0.77,
+        mobiusReD: 0.71,
+        mobiusImD: 0.13,
+      },
+      {
+        mobius_re_a: -0.6,
+        mobius_im_a: 0.45,
+        mobius_re_b: 0.06,
+        mobius_im_b: -0.27,
+        mobius_re_c: -0.8,
+        mobius_im_c: 0.77,
+        mobius_re_d: 0.71,
+        mobius_im_d: 0.13,
+      },
+    ],
+  };
+
+  /** flam3's initialize_xforms defaults, by flam3's names. */
+  const DEFAULTS: Record<Exclude<B10, "mobius">, P> = {
+    cpow: { cpow_r: 1, cpow_i: 0, cpow_power: 1 },
+    curve: { curve_xamp: 0, curve_yamp: 0, curve_xlength: 1, curve_ylength: 1 },
+    lazysusan: {
+      lazysusan_space: 0,
+      lazysusan_twist: 0,
+      lazysusan_spin: 0,
+      lazysusan_x: 0,
+      lazysusan_y: 0,
+    },
+    oscilloscope: {
+      oscope_separation: 1,
+      oscope_frequency: Math.PI,
+      oscope_amplitude: 1,
+      oscope_damping: 0,
+    },
+    popcorn2: { popcorn2_x: 0, popcorn2_y: 0, popcorn2_c: 0 },
+    separation: {
+      separation_x: 0,
+      separation_xinside: 0,
+      separation_y: 0,
+      separation_yinside: 0,
+    },
+    wedge: { wedge_angle: 0, wedge_hole: 0, wedge_count: 1, wedge_swirl: 0 },
+    wedge_julia: {
+      wedge_julia_power: 1,
+      wedge_julia_dist: 0,
+      wedge_julia_count: 1,
+      wedge_julia_angle: 0,
+    },
+    auger: { auger_freq: 1, auger_weight: 0.5, auger_sym: 0, auger_scale: 1 },
+  };
+
+  const POINTS = [
+    [0.3, -0.2],
+    [-1.3, 0.9],
+    [2.1, 0.35],
+    [0.05, 0.6],
+    [-0.62, -1.7],
+  ] as const;
+
+  it("keeps batch 10 append-only at project ids 94..103 in flam3's own order", () => {
+    expect(VARIATION_TYPES.slice(94)).toEqual([...BATCH10]);
+  });
+
+  it("matches flam3's own arithmetic at authored parameters, each weight and each draw", () => {
+    for (const type of BATCH10) {
+      const [ours, theirs] = PARAMS[type];
+      for (const weight of [0.7, 1.3, -0.45]) {
+        for (const u of [0.13, 0.62, 0.97]) {
+          for (const [x, y] of POINTS) {
+            const got = composeVariations([{ type, weight, ...ours }])!(
+              x,
+              y,
+              0.25,
+              () => u,
+            );
+            const want = FLAM3[type](x, y, weight, theirs, u);
+            const at = `${type} w=${weight} u=${u} at ${x},${y}`;
+            expect(got[0], at).toBeCloseTo(want[0], 11);
+            expect(got[1], at).toBeCloseTo(want[1], 11);
+            expect(got[2], at).toBe(weight * 0.25);
+          }
+        }
+      }
+    }
+  });
+
+  it("reads absent parameters as flam3's initializer defaults", () => {
+    for (const type of BATCH10) {
+      if (type === "mobius") continue; // the zero map: below
+      for (const [x, y] of POINTS) {
+        const got = warp(type, x, y, 0, () => 0.4);
+        const want = FLAM3[type](x, y, 1, DEFAULTS[type], 0.4);
+        expect(got[0], `${type} ${x},${y}`).toBeCloseTo(want[0], 12);
+        expect(got[1], `${type} ${x},${y}`).toBeCloseTo(want[1], 12);
+      }
+    }
+  });
+
+  it("takes mobius' all-zero default (flam3's 0/0 everywhere) as the zero map", () => {
+    for (const [x, y] of POINTS) {
+      expect(warp("mobius", x, y, 0.5)).toEqual([0, 0, 0.5]);
+    }
+  });
+
+  it("takes planar zero at every exact pole flam3 renders non-finite", () => {
+    const poles: [Variation, number, number][] = [
+      [{ type: "cpow", weight: 1 }, 0, 0],
+      [{ type: "cpow", weight: 1, cpowPower: 0 }, 0.3, 0.4],
+      [{ type: "wedge_julia", weight: 1, wedgeJuliaPower: 0 }, 0.3, 0.4],
+      [
+        {
+          type: "wedge_julia",
+          weight: 1,
+          wedgeJuliaPower: 2,
+          wedgeJuliaDist: -1,
+        },
+        0,
+        0,
+      ],
+      [{ type: "lazysusan", weight: -0.5, lazysusanSpace: 0.3 }, 0, 0],
+      [
+        {
+          type: "mobius",
+          weight: 1,
+          mobiusReA: 1,
+          mobiusReC: 1,
+          mobiusReD: -0.5,
+        },
+        0.5,
+        0,
+      ],
+    ];
+    for (const [v, x, y] of poles) {
+      expect(
+        composeVariations([v])!(x, y, 0.5, () => 0.3),
+        v.type,
+      ).toEqual([0, 0, 0.5 * v.weight]);
+    }
+  });
+
+  it("draws exactly once per application for cpow and wedge_julia, poles included, and never otherwise", () => {
+    for (const type of BATCH10) {
+      for (const [x, y] of [
+        [0.3, 0.2],
+        [0, 0],
+      ] as const) {
+        let draws = 0;
+        const rng: Rng = () => {
+          draws++;
+          return 0.5;
+        };
+        composeVariations([{ type, weight: 1, wedgeJuliaDist: -1 }])!(
+          x,
+          y,
+          0,
+          rng,
+        );
+        const expected = type === "cpow" || type === "wedge_julia" ? 1 : 0;
+        expect(draws, `${type} at ${x},${y}`).toBe(expected);
+      }
+    }
+  });
+
+  it("names every batch-10 type as an exact flam3 warp", () => {
+    expect(
+      activeExactFlam3VariationTypes(
+        BATCH10.map((type) => ({ type, weight: 1 })),
+      ),
+    ).toEqual([...BATCH10]);
   });
 });

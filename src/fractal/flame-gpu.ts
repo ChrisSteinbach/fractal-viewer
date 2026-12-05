@@ -154,6 +154,16 @@ import {
   resolveStripesParams,
   resolveWhorlParams,
   resolveFluxParams,
+  resolveCpowParams,
+  resolveCurveParams,
+  resolveLazysusanParams,
+  resolveOscilloscopeParams,
+  resolvePopcorn2Params,
+  resolveSeparationParams,
+  resolveWedgeParams,
+  resolveWedgeJuliaParams,
+  resolveAugerParams,
+  resolveMobiusParams,
   fan2Dx,
   preBlurWeight,
   rings2Dx,
@@ -343,6 +353,18 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
   stripes: 91,
   whorl: 92,
   flux: 93,
+  // flam3 batch 10, each with its pool tuple (3 to 8 floats); cpow and
+  // wedge_julia draw once, lazysusan reads the lane weight.
+  cpow: 94,
+  curve: 95,
+  lazysusan: 96,
+  oscilloscope: 97,
+  popcorn2: 98,
+  separation: 99,
+  wedge: 100,
+  wedge_julia: 101,
+  auger: 102,
+  mobius: 103,
 };
 
 /**
@@ -1949,6 +1971,148 @@ fn applyVariation(
       let avga = (atan2(p.y, xmw) - ap) * 0.5;
       return vec3f(avgr * cos(avga), avgr * sin(avga), p.z);
     }
+    // flam3 batch 10, the heavy-parameter warps (var59, 60, 65, 69, 71, 73,
+    // 77, 78, 96, 98), each reading its own pool tuple; cpow and
+    // wedge_julia take ONE rand01 draw before any pole (the CPU closure's
+    // single rng() call), lazysusan reads the lane weight. A zero
+    // denominator or log(0) takes the CPU's planar zero.
+    case 94u: { // cpow — flam3 var59; pool (r, i, power).
+      let cr = slotParam(slotIdx, po);
+      let ci = slotParam(slotIdx, po + 1u);
+      let power = slotParam(slotIdx, po + 2u);
+      let u = rand01(rng);
+      let sumsq = dot(p.xy, p.xy);
+      if (power == 0.0 || sumsq == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let vc = cr / power;
+      let vd = ci / power;
+      let a = atan2(p.y, p.x);
+      let lnr = 0.5 * log(sumsq);
+      let ang = vc * a + vd * lnr + (2.0 * PI / power) * floor(power * u);
+      let m = exp(vc * lnr - vd * a);
+      return vec3f(m * cos(ang), m * sin(ang), p.z);
+    }
+    case 95u: { // curve — flam3 var60; pool (xamp, yamp, xlength, ylength).
+      let xamp = slotParam(slotIdx, po);
+      let yamp = slotParam(slotIdx, po + 1u);
+      let xl = max(slotParam(slotIdx, po + 2u) * slotParam(slotIdx, po + 2u), 1e-20);
+      let yl = max(slotParam(slotIdx, po + 3u) * slotParam(slotIdx, po + 3u), 1e-20);
+      return vec3f(p.x + xamp * exp(-p.y * p.y / xl), p.y + yamp * exp(-p.x * p.x / yl), p.z);
+    }
+    case 96u: { // lazysusan — flam3 var65; pool (space, twist, spin, x, y);
+      // the lane weight sets the disc, the value comes back over it.
+      let space = slotParam(slotIdx, po);
+      let twist = slotParam(slotIdx, po + 1u);
+      let spin = slotParam(slotIdx, po + 2u);
+      let lx = slotParam(slotIdx, po + 3u);
+      let ly = slotParam(slotIdx, po + 4u);
+      let px = p.x - lx;
+      let py = p.y + ly;
+      let r = sqrt(px * px + py * py);
+      if (r < laneWeight) {
+        let a = select(atan2(py, px), 0.0, r == 0.0) + spin + twist * (laneWeight - r);
+        return vec3f(r * cos(a) + lx / laneWeight, r * sin(a) - ly / laneWeight, p.z);
+      }
+      if (r == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let k = 1.0 + space / r;
+      return vec3f(k * px + lx / laneWeight, k * py - ly / laneWeight, p.z);
+    }
+    case 97u: { // oscilloscope — flam3 var69; pool (separation, frequency,
+      // amplitude, damping); flam3 branches on damping == 0.
+      let sep = slotParam(slotIdx, po);
+      let tpf = 2.0 * PI * slotParam(slotIdx, po + 1u);
+      let amp = slotParam(slotIdx, po + 2u);
+      let damp = slotParam(slotIdx, po + 3u);
+      let env = select(exp(-abs(p.x) * damp), 1.0, damp == 0.0);
+      let t = amp * env * cos(tpf * p.x) + sep;
+      return vec3f(p.x, select(p.y, -p.y, abs(p.y) <= t), p.z);
+    }
+    case 98u: { // popcorn2 — flam3 var71; pool (x, y, c).
+      let px = slotParam(slotIdx, po);
+      let py = slotParam(slotIdx, po + 1u);
+      let c = slotParam(slotIdx, po + 2u);
+      return vec3f(p.x + px * sin(tan(p.y * c)), p.y + py * sin(tan(p.x * c)), p.z);
+    }
+    case 99u: { // separation — flam3 var73; pool (x, xinside, y, yinside).
+      let sx = slotParam(slotIdx, po);
+      let xin = slotParam(slotIdx, po + 1u);
+      let sy = slotParam(slotIdx, po + 2u);
+      let yin = slotParam(slotIdx, po + 3u);
+      let hx = sqrt(p.x * p.x + sx * sx);
+      let hy = sqrt(p.y * p.y + sy * sy);
+      return vec3f(
+        select(-(hx + p.x * xin), hx - p.x * xin, p.x > 0.0),
+        select(-(hy + p.y * yin), hy - p.y * yin, p.y > 0.0),
+        p.z,
+      );
+    }
+    case 100u: { // wedge — flam3 var77; pool (angle, hole, count, swirl);
+      // C's atan2(0, 0) = 0 spelled out.
+      let angle = slotParam(slotIdx, po);
+      let hole = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let swirl = slotParam(slotIdx, po + 3u);
+      let r = length(p.xy);
+      var a = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0) + swirl * r;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      let rr = r + hole;
+      return vec3f(rr * cos(a), rr * sin(a), p.z);
+    }
+    case 101u: { // wedge_julia — flam3 var78; pool (power, dist, count,
+      // angle), flam3's precalcs derived here. pow(0, y) is spelled out:
+      // WGSL leaves it undefined for y <= 0.
+      let power = slotParam(slotIdx, po);
+      let dist = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let angle = slotParam(slotIdx, po + 3u);
+      let u = rand01(rng);
+      if (power == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let cn = dist / power / 2.0;
+      let sumsq = dot(p.xy, p.xy);
+      if (sumsq == 0.0 && cn < 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let r = select(pow(sumsq, cn), select(0.0, 1.0, cn == 0.0), sumsq == 0.0);
+      let t = trunc(abs(power) * u);
+      var a = (select(atan2(p.y, p.x), 0.0, sumsq == 0.0) + 2.0 * PI * t) / power;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      return vec3f(r * cos(a), r * sin(a), p.z);
+    }
+    case 102u: { // auger — flam3 var96; pool (freq, weight, sym, scale).
+      let freq = slotParam(slotIdx, po);
+      let aw = slotParam(slotIdx, po + 1u);
+      let sym = slotParam(slotIdx, po + 2u);
+      let scale = slotParam(slotIdx, po + 3u);
+      let s = sin(freq * p.x);
+      let t = sin(freq * p.y);
+      let dy = p.y + aw * (scale * s / 2.0 + abs(p.y) * s);
+      let dx = p.x + aw * (scale * t / 2.0 + abs(p.x) * t);
+      return vec3f(p.x + sym * (dx - p.x), dy, p.z);
+    }
+    case 103u: { // mobius — flam3 var98; pool (re_a, im_a, re_b, im_b,
+      // re_c, im_c, re_d, im_d).
+      let a = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      let b = vec2f(slotParam(slotIdx, po + 2u), slotParam(slotIdx, po + 3u));
+      let c = vec2f(slotParam(slotIdx, po + 4u), slotParam(slotIdx, po + 5u));
+      let d = vec2f(slotParam(slotIdx, po + 6u), slotParam(slotIdx, po + 7u));
+      let reU = a.x * p.x - a.y * p.y + b.x;
+      let imU = a.x * p.y + a.y * p.x + b.y;
+      let reV = c.x * p.x - c.y * p.y + d.x;
+      let imV = c.x * p.y + c.y * p.x + d.y;
+      let den = reV * reV + imV * imV;
+      if (den == 0.0) {
+        return vec3f(0.0, 0.0, p.z);
+      }
+      let radV = 1.0 / den;
+      return vec3f(radV * (reU * reV + imU * imV), radV * (imU * reV - reU * imV), p.z);
+    }
     default: {
       return p;
     }
@@ -2623,6 +2787,13 @@ function writeSlotPost(
  *   comp_fac;
  * - cell: (size); escher: (beta); modulus: (x, y); splits: (x, y);
  *   stripes: (space, warp); whorl: (inside, outside); flux: (spread) — raw;
+ * - cpow: (r, i, power); curve: (xamp, yamp, xlength, ylength); lazysusan:
+ *   (space, twist, spin, x, y); oscilloscope: (separation, frequency,
+ *   amplitude, damping); popcorn2: (x, y, c); separation: (x, xinside, y,
+ *   yinside); wedge: (angle, hole, count, swirl); wedge_julia: (power,
+ *   dist, count, angle); auger: (freq, weight, sym, scale); mobius: (re_a,
+ *   im_a, re_b, im_b, re_c, im_c, re_d, im_d) — raw, flam3's precalcs
+ *   derived in the kernel;
  * - every other type: none (rings', waves', fan's and popcorn's coefficients are the slot's
  *   own affine rows, read live, never a parameter).
  */
@@ -2732,6 +2903,46 @@ export function variationLaneParams(v: Variation): number[] {
     return [p.inside, p.outside];
   }
   if (v.type === "flux") return [resolveFluxParams(v).spread];
+  if (v.type === "cpow") {
+    const p = resolveCpowParams(v);
+    return [p.r, p.i, p.power];
+  }
+  if (v.type === "curve") {
+    const p = resolveCurveParams(v);
+    return [p.xAmp, p.yAmp, p.xLength, p.yLength];
+  }
+  if (v.type === "lazysusan") {
+    const p = resolveLazysusanParams(v);
+    return [p.space, p.twist, p.spin, p.x, p.y];
+  }
+  if (v.type === "oscilloscope") {
+    const p = resolveOscilloscopeParams(v);
+    return [p.separation, p.frequency, p.amplitude, p.damping];
+  }
+  if (v.type === "popcorn2") {
+    const p = resolvePopcorn2Params(v);
+    return [p.x, p.y, p.c];
+  }
+  if (v.type === "separation") {
+    const p = resolveSeparationParams(v);
+    return [p.x, p.xInside, p.y, p.yInside];
+  }
+  if (v.type === "wedge") {
+    const p = resolveWedgeParams(v);
+    return [p.angle, p.hole, p.count, p.swirl];
+  }
+  if (v.type === "wedge_julia") {
+    const p = resolveWedgeJuliaParams(v);
+    return [p.power, p.dist, p.count, p.angle];
+  }
+  if (v.type === "auger") {
+    const p = resolveAugerParams(v);
+    return [p.freq, p.weight, p.sym, p.scale];
+  }
+  if (v.type === "mobius") {
+    const p = resolveMobiusParams(v);
+    return [p.reA, p.imA, p.reB, p.imB, p.reC, p.imC, p.reD, p.imD];
+  }
   return [];
 }
 

@@ -1756,6 +1756,148 @@ fn applyVariation(
       let avga = (atan2(p.y, xmw) - ap) * 0.5;
       return vec4f(avgr * cos(avga), avgr * sin(avga), p.z, p.w);
     }
+    // flam3 batch 10, the heavy-parameter warps (var59, 60, 65, 69, 71, 73,
+    // 77, 78, 96, 98), each reading its own pool tuple; cpow and
+    // wedge_julia take ONE rand01 draw before any pole (the CPU closure's
+    // single rng() call), lazysusan reads the lane weight. A zero
+    // denominator or log(0) takes the CPU's planar zero.
+    case 94u: { // cpow — flam3 var59; pool (r, i, power).
+      let cr = slotParam(slotIdx, po);
+      let ci = slotParam(slotIdx, po + 1u);
+      let power = slotParam(slotIdx, po + 2u);
+      let u = rand01(rng);
+      let sumsq = dot(p.xy, p.xy);
+      if (power == 0.0 || sumsq == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let vc = cr / power;
+      let vd = ci / power;
+      let a = atan2(p.y, p.x);
+      let lnr = 0.5 * log(sumsq);
+      let ang = vc * a + vd * lnr + (2.0 * PI / power) * floor(power * u);
+      let m = exp(vc * lnr - vd * a);
+      return vec4f(m * cos(ang), m * sin(ang), p.z, p.w);
+    }
+    case 95u: { // curve — flam3 var60; pool (xamp, yamp, xlength, ylength).
+      let xamp = slotParam(slotIdx, po);
+      let yamp = slotParam(slotIdx, po + 1u);
+      let xl = max(slotParam(slotIdx, po + 2u) * slotParam(slotIdx, po + 2u), 1e-20);
+      let yl = max(slotParam(slotIdx, po + 3u) * slotParam(slotIdx, po + 3u), 1e-20);
+      return vec4f(p.x + xamp * exp(-p.y * p.y / xl), p.y + yamp * exp(-p.x * p.x / yl), p.z, p.w);
+    }
+    case 96u: { // lazysusan — flam3 var65; pool (space, twist, spin, x, y);
+      // the lane weight sets the disc, the value comes back over it.
+      let space = slotParam(slotIdx, po);
+      let twist = slotParam(slotIdx, po + 1u);
+      let spin = slotParam(slotIdx, po + 2u);
+      let lx = slotParam(slotIdx, po + 3u);
+      let ly = slotParam(slotIdx, po + 4u);
+      let px = p.x - lx;
+      let py = p.y + ly;
+      let r = sqrt(px * px + py * py);
+      if (r < laneWeight) {
+        let a = select(atan2(py, px), 0.0, r == 0.0) + spin + twist * (laneWeight - r);
+        return vec4f(r * cos(a) + lx / laneWeight, r * sin(a) - ly / laneWeight, p.z, p.w);
+      }
+      if (r == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let k = 1.0 + space / r;
+      return vec4f(k * px + lx / laneWeight, k * py - ly / laneWeight, p.z, p.w);
+    }
+    case 97u: { // oscilloscope — flam3 var69; pool (separation, frequency,
+      // amplitude, damping); flam3 branches on damping == 0.
+      let sep = slotParam(slotIdx, po);
+      let tpf = 2.0 * PI * slotParam(slotIdx, po + 1u);
+      let amp = slotParam(slotIdx, po + 2u);
+      let damp = slotParam(slotIdx, po + 3u);
+      let env = select(exp(-abs(p.x) * damp), 1.0, damp == 0.0);
+      let t = amp * env * cos(tpf * p.x) + sep;
+      return vec4f(p.x, select(p.y, -p.y, abs(p.y) <= t), p.z, p.w);
+    }
+    case 98u: { // popcorn2 — flam3 var71; pool (x, y, c).
+      let px = slotParam(slotIdx, po);
+      let py = slotParam(slotIdx, po + 1u);
+      let c = slotParam(slotIdx, po + 2u);
+      return vec4f(p.x + px * sin(tan(p.y * c)), p.y + py * sin(tan(p.x * c)), p.z, p.w);
+    }
+    case 99u: { // separation — flam3 var73; pool (x, xinside, y, yinside).
+      let sx = slotParam(slotIdx, po);
+      let xin = slotParam(slotIdx, po + 1u);
+      let sy = slotParam(slotIdx, po + 2u);
+      let yin = slotParam(slotIdx, po + 3u);
+      let hx = sqrt(p.x * p.x + sx * sx);
+      let hy = sqrt(p.y * p.y + sy * sy);
+      return vec4f(
+        select(-(hx + p.x * xin), hx - p.x * xin, p.x > 0.0),
+        select(-(hy + p.y * yin), hy - p.y * yin, p.y > 0.0),
+        p.z, p.w,
+      );
+    }
+    case 100u: { // wedge — flam3 var77; pool (angle, hole, count, swirl);
+      // C's atan2(0, 0) = 0 spelled out.
+      let angle = slotParam(slotIdx, po);
+      let hole = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let swirl = slotParam(slotIdx, po + 3u);
+      let r = length(p.xy);
+      var a = select(atan2(p.y, p.x), 0.0, p.x == 0.0 && p.y == 0.0) + swirl * r;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      let rr = r + hole;
+      return vec4f(rr * cos(a), rr * sin(a), p.z, p.w);
+    }
+    case 101u: { // wedge_julia — flam3 var78; pool (power, dist, count,
+      // angle), flam3's precalcs derived here. pow(0, y) is spelled out:
+      // WGSL leaves it undefined for y <= 0.
+      let power = slotParam(slotIdx, po);
+      let dist = slotParam(slotIdx, po + 1u);
+      let count = slotParam(slotIdx, po + 2u);
+      let angle = slotParam(slotIdx, po + 3u);
+      let u = rand01(rng);
+      if (power == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let cn = dist / power / 2.0;
+      let sumsq = dot(p.xy, p.xy);
+      if (sumsq == 0.0 && cn < 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let r = select(pow(sumsq, cn), select(0.0, 1.0, cn == 0.0), sumsq == 0.0);
+      let t = trunc(abs(power) * u);
+      var a = (select(atan2(p.y, p.x), 0.0, sumsq == 0.0) + 2.0 * PI * t) / power;
+      let c = floor((count * a + PI) / PI * 0.5);
+      a = a * (1.0 - angle * count / PI * 0.5) + c * angle;
+      return vec4f(r * cos(a), r * sin(a), p.z, p.w);
+    }
+    case 102u: { // auger — flam3 var96; pool (freq, weight, sym, scale).
+      let freq = slotParam(slotIdx, po);
+      let aw = slotParam(slotIdx, po + 1u);
+      let sym = slotParam(slotIdx, po + 2u);
+      let scale = slotParam(slotIdx, po + 3u);
+      let s = sin(freq * p.x);
+      let t = sin(freq * p.y);
+      let dy = p.y + aw * (scale * s / 2.0 + abs(p.y) * s);
+      let dx = p.x + aw * (scale * t / 2.0 + abs(p.x) * t);
+      return vec4f(p.x + sym * (dx - p.x), dy, p.z, p.w);
+    }
+    case 103u: { // mobius — flam3 var98; pool (re_a, im_a, re_b, im_b,
+      // re_c, im_c, re_d, im_d).
+      let a = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));
+      let b = vec2f(slotParam(slotIdx, po + 2u), slotParam(slotIdx, po + 3u));
+      let c = vec2f(slotParam(slotIdx, po + 4u), slotParam(slotIdx, po + 5u));
+      let d = vec2f(slotParam(slotIdx, po + 6u), slotParam(slotIdx, po + 7u));
+      let reU = a.x * p.x - a.y * p.y + b.x;
+      let imU = a.x * p.y + a.y * p.x + b.y;
+      let reV = c.x * p.x - c.y * p.y + d.x;
+      let imV = c.x * p.y + c.y * p.x + d.y;
+      let den = reV * reV + imV * imV;
+      if (den == 0.0) {
+        return vec4f(0.0, 0.0, p.z, p.w);
+      }
+      let radV = 1.0 / den;
+      return vec4f(radV * (reU * reV + imU * imV), radV * (imU * reV - reU * imV), p.z, p.w);
+    }
     default: {
       return p;
     }

@@ -249,7 +249,8 @@ they say more.
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 94 append-only types: 89 flam3 names with its formulas,
+- `variations.ts` — 104 append-only types: 99 flam3 names (all of flam3
+  3.1.1's) with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
   `(.5/π·ln(A+/A-), 2/π·wrapπ(.5·atan2(2y,r²-1)-π·shift/2))`,
@@ -385,7 +386,32 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   its own weight (the circle `r = w` and the pole `(w, 0)` are planar
   zero). The tests pin all seven to a literal transcription of flam3's C
   at authored parameters and three weights.
-  All Surface/escape/bulb/quaternion analyzers name these seventy-seven flam3-batch
+  Batch 10 (ids 94..103, flam3 var59/60/65/69/71/73/77/78/96/98), the
+  heavy-parameter warps, on batch 9's pattern (`resolveCpowParams` …
+  `resolveMobiusParams` the one definitions; absent ⇒ `initialize_xforms`'
+  default): `cpow` (`cpowR`/`I`/`Power`, 1/0/1) and `wedge_julia`
+  (`wedgeJuliaPower`/`Dist`/`Count`/`Angle`, 1/0/1/0; flam3's
+  `wedgeJulia_precalc` run in the closure) each take ONE draw per
+  application, before any pole, so the stream shape never varies; `curve`
+  (`curveXAmp`/`YAmp`/`XLength`/`YLength`, 0/0/1/1, lengths² floored at
+  1e-20), `lazysusan` (`lazysusanSpace`/`Twist`/`Spin`/`X`/`Y`, all 0;
+  bound to its own weight and returned over it, since flam3 adds the centre
+  offset unweighted), `oscilloscope` (`oscilloscopeSeparation`/`Frequency`/
+  `Amplitude`/`Damping`, 1/π/1/0 — flam3's fields are `oscope_*` and it
+  READS both spellings but WRITES `oscilloscope_*`, as the importer and
+  exporter do), `popcorn2` (`popcorn2X`/`Y`/`C`, 0), `separation`
+  (`separationX`/`XInside`/`Y`/`YInside`, 0), `wedge` (`wedgeAngle`/
+  `Hole`/`Count`/`Swirl`, 0/0/1/0), `auger` (`augerFreq`/`Weight`/`Sym`/
+  `Scale`, 1/0.5/0/1; its own `weight` parameter, not the blend's) and
+  `mobius` (`mobiusReA` … `mobiusImD`, all 0; Apophysis' `Re_A` … `Im_D`
+  import too). Poles — cpow's origin and `power = 0`, wedge_julia's
+  `power = 0` and its origin under a negative exponent, lazysusan's centre
+  outside a non-positive-weight disc, mobius' zero denominator — are
+  planar zero. mobius' default is therefore the zero map and the random
+  generator and mutation wildcard exclude it. The tests pin all ten to a
+  literal transcription of flam3's C at authored parameters, three weights
+  and three draws.
+  All Surface/escape/bulb/quaternion analyzers name these eighty-seven flam3-batch
   types when refusing them. Power maps remain escape-chain links.
   Fold authoring is still governed solely by `resolveFoldRadii`: defaults
   `mR/fR/wall=.5/1/1`, `mR∈[fR·1e-6,fR]`, wall 0 kept; classic params return
@@ -408,7 +434,7 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   because the folds are the identity inside the unit cube. The tile is a
   planar slice for both dimensions (`variations4.ts` agrees at `z = w = 0`);
   the triplex power's xy slice is honestly empty, so the catalog asks xz.
-- `variations4.ts` — same 94 types, bit-exact at `w=0`; every exact-flam3
+- `variations4.ts` — same 104 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
 - `vec.ts` — `clamp`, `clone3`, `to255` helpers.

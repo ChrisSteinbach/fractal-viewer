@@ -1857,6 +1857,134 @@ function flam3Batch84(): Transform[] {
   ];
 }
 
+/** flam3 batch 10, the heavy-parameter warps: all ten beside linear
+ * contractions with authored (non-default) parameters, so every pool tuple
+ * is read in full — mobius' eight floats included — and each map stays
+ * under the slot's pool (12, 15 and 16 floats). cpow and wedge_julia draw
+ * once per application; lazysusan reads the lane weight. Judged as a
+ * DENSITY leg like the others. */
+function flam3Batch10(): Transform[] {
+  return [
+    {
+      id: 0,
+      position: [0.36, 0.22, 0.14],
+      rotation: [0.12, -0.08, 0.35],
+      scale: [0.38, 0.34, 0.36],
+      weight: 1.2,
+      variations: [
+        { type: "linear", weight: 0.5 },
+        { type: "cpow", weight: 0.12, cpowR: 1.4, cpowI: 0.2, cpowPower: 2 },
+        {
+          type: "curve",
+          weight: 0.12,
+          curveXAmp: 0.8,
+          curveYAmp: -0.6,
+          curveXLength: 1.5,
+          curveYLength: 1.2,
+        },
+        {
+          type: "lazysusan",
+          weight: 0.2,
+          lazysusanSpace: 0.3,
+          lazysusanTwist: 1.1,
+          lazysusanSpin: 0.7,
+          lazysusanX: 0.1,
+          lazysusanY: -0.15,
+        },
+      ],
+    },
+    {
+      id: 1,
+      position: [-0.34, 0.28, -0.14],
+      rotation: [-0.18, 0.11, -0.16],
+      scale: [0.35, 0.39, 0.33],
+      weight: 0.9,
+      variations: [
+        { type: "linear", weight: 0.4 },
+        {
+          type: "oscilloscope",
+          weight: 0.15,
+          oscilloscopeSeparation: 0.3,
+          oscilloscopeFrequency: 1.7,
+          oscilloscopeAmplitude: 0.8,
+          oscilloscopeDamping: 0.6,
+        },
+        {
+          type: "popcorn2",
+          weight: 0.1,
+          popcorn2X: 0.15,
+          popcorn2Y: 0.1,
+          popcorn2C: 2.5,
+        },
+        {
+          type: "separation",
+          weight: 0.1,
+          separationX: 0.3,
+          separationXInside: 0.2,
+          separationY: 0.25,
+          separationYInside: -0.3,
+        },
+        {
+          type: "wedge",
+          weight: 0.15,
+          wedgeAngle: 1.2,
+          wedgeHole: 0.1,
+          wedgeCount: 3,
+          wedgeSwirl: 0.4,
+        },
+      ],
+    },
+    {
+      id: 2,
+      position: [0.05, -0.32, 0.2],
+      rotation: [0.14, 0.2, -0.1],
+      scale: [0.32, 0.36, 0.35],
+      weight: 1.5,
+      variations: [
+        { type: "linear", weight: 0.45 },
+        {
+          type: "wedge_julia",
+          weight: 0.12,
+          wedgeJuliaPower: 3,
+          wedgeJuliaDist: 1,
+          wedgeJuliaCount: 2,
+          wedgeJuliaAngle: 1.3,
+        },
+        {
+          type: "auger",
+          weight: 0.15,
+          augerFreq: 3,
+          augerWeight: 0.8,
+          augerSym: 0.4,
+          augerScale: 0.5,
+        },
+        {
+          type: "mobius",
+          weight: 0.1,
+          mobiusReA: 0.9,
+          mobiusImA: 0.3,
+          mobiusReB: 0.1,
+          mobiusImB: -0.2,
+          mobiusReC: 0.3,
+          mobiusImC: -0.25,
+          mobiusReD: 1.1,
+          mobiusImD: 0.15,
+        },
+      ],
+    },
+  ];
+}
+
+/** {@link flam3Batch10} one dimension up, with batch 6's w blocks. */
+function flam3Batch104(): Transform[] {
+  const [t0, t1, t2] = flam3Batch10();
+  return [
+    { ...t0, w: { position: 0.18, scale: 0.72, rotation: { xw: 0.34 } } },
+    { ...t1, w: { position: -0.22, scale: 0.64, rotation: { yw: -0.28 } } },
+    { ...t2, w: { position: 0.12, scale: 0.58, rotation: { zw: 0.31 } } },
+  ];
+}
+
 /** {@link flam3Batch9} one dimension up, with batch 6's w blocks. */
 function flam3Batch94(): Transform[] {
   const [t0, t1, t2] = flam3Batch9();
@@ -2602,6 +2730,21 @@ const SCENARIOS: ScenarioDef[] = [
   },
   {
     kind: "3d",
+    name: "flam3-batch-10",
+    equalNCalls: 1,
+    transforms: flam3Batch10(),
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    paletteId: "spectrum",
+    cameraPos: [0.95, 0.57, 1.1],
+    lookAt: [0, 0, 0.08],
+    densityTvThreshold: 0.02,
+    // Uniquely pins cases 94..103: each pool tuple's read order (mobius'
+    // eight floats the widest), cpow's and wedge_julia's single draws and
+    // lazysusan's lane-weight read.
+  },
+  {
+    kind: "3d",
     name: "depth-lift",
     transforms: depthLiftPlanar(),
     finalTransform: null,
@@ -3276,6 +3419,23 @@ const SCENARIOS: ScenarioDef[] = [
     sliceRelativeColor: true,
     densityTvThreshold: 0.02,
     // The 3D leg's seven cases over w-mixing orbits, off Slot4's pool.
+  },
+  {
+    kind: "4d",
+    name: "flam3-batch-10-4d",
+    equalNCalls: 1,
+    system: flam3Batch104,
+    finalTransform: null,
+    symmetry: { order: 1, plane: "xz" },
+    rotation: BENCH_TUMBLE,
+    paletteId: "spectrum",
+    colorMode: "wBlueOrange",
+    sliceOn: true,
+    sliceCenter: 0.05,
+    sliceWidth: 0.45,
+    sliceRelativeColor: true,
+    densityTvThreshold: 0.02,
+    // The 3D leg's ten cases over w-mixing orbits, off Slot4's pool.
   },
   {
     kind: "4d",
