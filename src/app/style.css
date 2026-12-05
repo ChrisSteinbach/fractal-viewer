@@ -3030,6 +3030,12 @@ summary.editor-group-title {
   gap: 8px;
 }
 
+/* `.btn` sets display: block, which would beat the hidden attribute
+   setClipExportStatus toggles (Stop while running, Dismiss after). */
+.clip-export-actions > [hidden] {
+  display: none;
+}
+
 /* ── Replay caption ───────────────────────────────────────────────────────
    Narrates the "Watch it build" replay in a pill styled like .toast, but
    pinned higher so the two can never collide if a toast fires mid-replay,
