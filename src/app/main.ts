@@ -24,6 +24,7 @@ import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
 import { wSupport } from "./rotor4";
 import { installColorPickerAnchor } from "./color-picker-anchor";
+import { AUTO_ORBIT_RATE } from "./block-motion";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
@@ -770,16 +771,6 @@ declare global {
     __surfaceTraceLog?: string[];
   }
 }
-
-/**
- * Auto-orbit BASE rate for the 3D view: camera theta in rad/s at the
- * default 1× orbit speed (the user's speed slider multiplies it — see
- * `autoOrbitSpeed`). One revolution every ~52 s — stately, not a spinner —
- * and in the same family as the 4D tumble rates (see `four-d-view.ts`).
- * Negative-theta direction, matching a slow rightward drag (see
- * OrbitCamera.rotate).
- */
-const AUTO_ORBIT_RATE = 0.12;
 
 /**
  * Ceiling for the SYNCHRONOUS boot generation. Boot generates inline so the

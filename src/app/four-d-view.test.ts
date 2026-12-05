@@ -1,4 +1,9 @@
-import { FourDView, FourDTween, viewTransition } from "./four-d-view";
+import {
+  FourDView,
+  FourDTween,
+  tumbleRotor,
+  viewTransition,
+} from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
 
@@ -733,5 +738,22 @@ describe("FourDView world slice plane", () => {
     view.reset(false);
 
     expect(view.sliceW).toBeUndefined();
+  });
+});
+
+describe("tumbleRotor", () => {
+  it("reaches the stepped tumble's rotor in one composition of the distance", () => {
+    const view = new FourDView();
+    view.rotate(0.4, 0, 0);
+    const start = view.pose().pair;
+    let distance = 0;
+    for (let i = 0; i < 200; i++) {
+      view.tumbleSpeed = 0.5 + (i % 7) * 0.3;
+      view.step(1 / 30);
+      distance += view.tumbleSpeed / 30;
+    }
+
+    const closed = rotorMatrix(tumbleRotor(start, distance));
+    view.matrix().forEach((v, k) => expect(v).toBeCloseTo(closed[k], 9));
   });
 });

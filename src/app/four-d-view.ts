@@ -53,6 +53,20 @@ import { smoothstep } from "./orbit";
 const FOUR_D_XY_RATE = 0.13;
 const FOUR_D_ZW_RATE = 0.21;
 
+/**
+ * The tumble's two-plane composition for a DISTANCE travelled — seconds ×
+ * speed multiplier — the one definition {@link FourDView.step} and the
+ * timeline's continuous-motion clock (`block-motion.ts`) share. The XY and
+ * ZW planes are disjoint, so the two rotations commute and any speed
+ * history reaches the same rotor as one composition of its integral:
+ * that is what lets an export frame be computed in closed form from the
+ * block's start instead of summed frame by frame.
+ */
+export function tumbleRotor(pair: RotorPair, distance: number): RotorPair {
+  const xy = rotateInPlane(pair, "xy", distance * FOUR_D_XY_RATE);
+  return rotateInPlane(xy, "zw", distance * FOUR_D_ZW_RATE);
+}
+
 /** Result of the reset-trigger decision (see viewTransition). */
 export interface ViewTransition {
   /** Reset the 4D view to its "fresh visit" baseline (FourDView.reset). */
@@ -248,16 +262,7 @@ export class FourDView {
    * the ambient tumble is paused; the speed slider remains the motion's own
    * rate knob. */
   step(dt: number): void {
-    this.pair = rotateInPlane(
-      this.pair,
-      "xy",
-      dt * FOUR_D_XY_RATE * this.tumbleSpeed,
-    );
-    this.pair = rotateInPlane(
-      this.pair,
-      "zw",
-      dt * FOUR_D_ZW_RATE * this.tumbleSpeed,
-    );
+    this.pair = tumbleRotor(this.pair, dt * this.tumbleSpeed);
   }
 
   /** Compose the given w-plane drag/wheel deltas (radians) onto the rotor;
