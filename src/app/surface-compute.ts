@@ -4398,6 +4398,11 @@ export function surfaceComputeSessionShapeMismatch(
 const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
   new Set(["ifs", "ifs4", "escape", "escape4", "bulb"]);
 
+/** The last {@link SurfaceComputeRenderer.targetRevision} handed out. One
+ * counter for the whole page, so no session ever repeats a revision an
+ * earlier session used. */
+let lastSurfaceComputeTargetRevision = 0;
+
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
    * never even attempts {@link create}. */
@@ -5214,6 +5219,8 @@ export class SurfaceComputeRenderer {
   /** The system's target — replaced in place only by {@link setSystem},
    * whose admission keeps every pipeline and buffer below valid for it. */
   private target: SurfaceComputeAnyTarget;
+  /** See {@link targetRevision}. */
+  private targetRevisionValue = ++lastSurfaceComputeTargetRevision;
   /** See {@link SurfaceComputeRendererInit.settings}. */
   private readonly sessionSettings: SurfaceComputeSessionSettings | null;
   private readonly sessionShape: SurfaceComputeSessionShape | null;
@@ -5695,6 +5702,19 @@ export class SurfaceComputeRenderer {
     if (next.h === current.h) return;
     this.cancel();
     this.target.tiling = next;
+    this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
+  }
+
+  /**
+   * Which geometry the session traces. Fresh for every session, and bumped
+   * by each in-place change to the target: an accepted {@link setSystem}, or
+   * a {@link setLatticeScale} that moves `h`. A refused swap keeps it. The
+   * frame spec carries none of that state, so the offline-export force-frame
+   * memo (`surface-force-frame-key.ts`) keys this number. Without it, a swap
+   * under a parked camera would re-present the previous system's frame.
+   */
+  get targetRevision(): number {
+    return this.targetRevisionValue;
   }
 
   /**
@@ -5721,8 +5741,9 @@ export class SurfaceComputeRenderer {
    * from the live target every frame already. The frame loop's own state —
    * fence calibration, cost models, LUT uploads — survives: none of it
    * describes the system, and a morph's cost moves smoothly. Returns null
-   * when the swap happened, or the refusal's reason with the session
-   * untouched; the caller then re-enters the session classically.
+   * when the swap happened (bumping {@link targetRevision}), or the
+   * refusal's reason with the session untouched; the caller then re-enters
+   * the session classically.
    */
   setSystem(system: SurfaceComputeSessionSystem): string | null {
     const planned = this.planSystem(system);
@@ -5736,6 +5757,7 @@ export class SurfaceComputeRenderer {
       queue.writeBuffer(this.opticsMapsBuf, 0, plan.opticsMapsData);
     }
     this.target = system.target;
+    this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
     this.condensationSolid4 = plan.condensationSolidParts?.solid4 ?? null;
     // The speculative replay's prediction describes the old geometry's
     // pending pixels: stale, it would only cost speculation, but nothing
