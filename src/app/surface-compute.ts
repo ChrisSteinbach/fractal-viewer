@@ -137,6 +137,7 @@ import {
 import type {
   SurfaceGpu4View,
   SurfaceGpuGroundPlane,
+  SurfaceGpuKernelOptions,
   SurfaceGpuRunParams,
   SurfaceGpuShadeParams,
 } from "../fractal/surface-de-gpu";
@@ -3415,9 +3416,18 @@ const WHITE_LUT = new Uint8Array(256 * 4).fill(255);
  */
 export interface SurfaceComputeRendererInit {
   device: GPUDevice;
-  /** Frozen at enter — a system edit re-enters the session rather than
-   * retargeting a live renderer (see {@link SurfaceComputeRenderer.create}). */
+  /** The system's target at enter. A system EDIT re-enters the session (see
+   * {@link SurfaceComputeRenderer.create}); the one in-place retarget is
+   * {@link SurfaceComputeRenderer.setSystem}, within this session's
+   * {@link shape}. */
   target: SurfaceComputeAnyTarget;
+  /** The settings and shape {@link SurfaceComputeRenderer.create} built the
+   * session from ({@link surfaceComputeSessionPlan}): what
+   * {@link SurfaceComputeRenderer.setSystem} plans a new system under and
+   * compares it against. Absent on a hand-built renderer, which then
+   * refuses every swap. */
+  settings?: SurfaceComputeSessionSettings | null;
+  shape?: SurfaceComputeSessionShape | null;
   marchPipeline: GPUComputePipeline;
   marchLayout: GPUBindGroupLayout;
   shadePipeline: GPUComputePipeline;
@@ -3602,6 +3612,792 @@ interface FrameBuffers extends FrameBindGroups {
   transportLogData?: GPUBuffer;
 }
 
+/**
+ * The create-time settings of a session other than the system it draws:
+ * the shade probe width, the lighting and optics gates' engine choices, and
+ * the diagnostics' scheduling pins. A session keeps its own copy, so
+ * {@link SurfaceComputeRenderer.setSystem} plans the next system under
+ * exactly the settings the live pipelines were compiled with.
+ */
+export interface SurfaceComputeSessionSettings {
+  shadeDeWidth: number;
+  lighting: boolean;
+  opticsBackend:
+    "estimator" | "closedSolid" | "finiteSolid" | "sphereInversion" | undefined;
+  finiteTransportChunkPaths: number | undefined;
+  transportMaxPaths: number | undefined;
+  finiteCacheCrossings: boolean | undefined;
+  sphereInversionTransportChunkPaths: number | undefined;
+  sphereInversionExactNormal: boolean;
+  transportDump: boolean;
+  transportLogOff: boolean;
+}
+
+/** The system a session draws: {@link SurfaceComputeRenderer.create}'s
+ * target, per-slot colors and trap indices, and the unified materials —
+ * exactly what {@link SurfaceComputeRenderer.setSystem} swaps in place. */
+export interface SurfaceComputeSessionSystem {
+  target: SurfaceComputeAnyTarget;
+  colors: Vec3[];
+  trapIndices: number[];
+  materials: SurfaceMaterialSlots | null;
+}
+
+/**
+ * Everything a session derives from (system, settings) before it touches
+ * the device: the transport schedule's create-time decisions, the compile
+ * flags, the generated WGSL of every kernel entry it compiles, the uniform
+ * sizes, and the contents of the per-system storage buffers. ONE
+ * derivation: {@link SurfaceComputeRenderer.create} builds the session from
+ * it, and {@link surfaceComputeSessionShapeMismatch} decides from two of
+ * their shapes whether a new system fits a live session's pipelines and
+ * buffers — by the codegen's own output rather than by a hand-kept list of
+ * gates that could drift from it.
+ */
+export interface SurfaceComputeSessionPlan {
+  kind: SurfaceComputeAnyTarget["kind"];
+  finiteChunkPaths: number;
+  siChunkPaths: number;
+  siAdaptiveSchedule: boolean;
+  transportLogOn: boolean;
+  transportDumpOn: boolean;
+  condensationSolidParts: ReturnType<typeof condensationSolidFor>;
+  targetHasBalloon: boolean;
+  targetMeshIds: MeshAssetId[];
+  targetHasMesh: boolean;
+  /** The generated WGSL per compiled entry; the slab-free pair is null
+   * wherever the session compiles none (every kind but a slab-capable
+   * ifs4). */
+  sources: {
+    march: string;
+    shade: string;
+    marchNoSlab: string | null;
+    shadeNoSlab: string | null;
+  };
+  paramsBufferSize: number;
+  shadeBufferSize: number;
+  mapsData: Float32Array<ArrayBuffer>;
+  shadeMapsData: Float32Array<ArrayBuffer>;
+  opticsMapsData: Float32Array<ArrayBuffer> | null;
+}
+
+/** Derive a session's {@link SurfaceComputeSessionPlan} — pure, no device:
+ * `limits` is the one device fact the codegen reads (the sphere-inversion
+ * workgroup table's ceiling). */
+export function surfaceComputeSessionPlan(
+  system: SurfaceComputeSessionSystem,
+  settings: SurfaceComputeSessionSettings,
+  limits: Pick<GPUSupportedLimits, "maxComputeWorkgroupStorageSize">,
+): SurfaceComputeSessionPlan {
+  const { target, colors, trapIndices, materials } = system;
+  const {
+    shadeDeWidth,
+    lighting,
+    opticsBackend,
+    finiteTransportChunkPaths,
+    transportMaxPaths,
+    finiteCacheCrossings,
+    sphereInversionTransportChunkPaths,
+    sphereInversionExactNormal,
+    transportDump,
+    transportLogOff,
+  } = settings;
+  // A general word tree's processed path is a pruned tree walk, not a
+  // grid step: its production quantum is the small per-submission base
+  // (FINITE_GENERAL_TRANSPORT_CHUNK_PATHS's doc).
+  const finiteChunkPaths =
+    isFiniteSolidTarget(target) &&
+    materials?.optics &&
+    opticsBackend === "finiteSolid"
+      ? resolveFiniteTransportChunkPaths(
+          finiteTransportChunkPaths ??
+            (target.general !== undefined
+              ? FINITE_GENERAL_TRANSPORT_CHUNK_PATHS
+              : undefined),
+        )
+      : 0;
+  // The sphere-inversion glass continuation: an optics session on these
+  // cores IS this backend (the codegen refuses any other).
+  const siChunkPaths =
+    isSphereInversionTarget(target) && materials?.optics
+      ? resolveSphereInversionTransportChunkPaths(
+          sphereInversionTransportChunkPaths,
+        )
+      : 0;
+  const siAdaptiveSchedule =
+    siChunkPaths > 0 && sphereInversionTransportChunkPaths === undefined;
+  // The pending chain's replay log: si-glass shade sessions, off by the
+  // pin or the create opt (the A/B arm). The kernel's own default is on
+  // for every si chunk session, so only the OFF arm passes the option.
+  const transportLogOn = siChunkPaths > 0 && !transportLogOff;
+  // The inside-miss replay dump: finite optics sessions only (the WGSL
+  // gate re-checks the backend), shade mode only.
+  const transportDumpOn = transportDump && materials?.optics === true;
+  // THE GENERAL CURVED SOLID: a closed-solid glass session whose
+  // document carries recursive maps (routing admitted it through
+  // surfaceCondensationSolidAdmitted) traces the depth band's word tree
+  // instead of the root term. The wire is derived here from the
+  // session's frozen DE, so the routing never carries it; the 4D
+  // branch's built solid rides the session for the canonical-pose
+  // fast body's per-pass gate.
+  const condensationSolidParts =
+    materials?.optics === true && opticsBackend === "closedSolid"
+      ? condensationSolidFor(target)
+      : null;
+
+  // TWO pipelines (the measured v2 split — see the module doc): the
+  // march kernel is the bench's proven register-light shape with only
+  // the ray derivation swapped to the app's unproject, and the shade
+  // kernel runs over host-sized batches of terminal rays so no shading
+  // submission is ever unbounded.
+  const targetHasLensPost =
+    isDescentTarget(target) && (target.de.foldFinal?.postInvM ?? null) !== null;
+  // The per-map STATE-BOUND lane (surface-de-gpu.ts): an xaos descent's
+  // per-component balls, live for the affine ladders the CPU's
+  // `descend`/`descend4` mirror. Same routing as the core pick below —
+  // fold frontiers' oracle reads no state ball, and a hybrid schedule's
+  // level bounds govern instead — so kernel and maps packer agree by
+  // one derivation.
+  const targetStateBounds =
+    (target.kind === "ifs" || target.kind === "ifs4") &&
+    target.de.chaos !== undefined &&
+    (target.de.schedule?.depth ?? 0) === 0 &&
+    (target.kind === "ifs4" ? !deHasFolds4(target.de) : !deHasFolds(target.de));
+  const targetHasBalloon =
+    (target.kind === "ifs" || target.kind === "ifs4") &&
+    target.balloon === true;
+  const targetHasCondensation =
+    (target.kind === "ifs" || target.kind === "ifs4") &&
+    (target.de.condensation?.emitters.length ?? 0) > 0;
+  const targetHasSchedule =
+    (target.kind === "ifs" || target.kind === "ifs4") &&
+    (target.de.schedule?.depth ?? 0) > 0 &&
+    (target.de.schedule?.maps.length ?? 0) > 0;
+  const targetHasChaos =
+    (target.kind === "ifs" || target.kind === "ifs4") &&
+    (target.de.chaos?.activeStateCount ?? 0) > 0;
+  // An ifs4 target compiles a SECOND, slab-free kernel pair beside the
+  // full one: the shipped slider position is sliceHalfW 0, where the
+  // slab pair's ext registers are pure occupancy tax. Both pairs share
+  // the explicit bind group layouts below, so bind groups stay
+  // variant-agnostic and runFrame's pick is a pipeline handle. A tiled
+  // 4D system takes a slab wherever the CPU entries answer one: a
+  // segment-exact fold set through the finite wall split (the exact
+  // ext-transport kernel), a nonlinear fold set (spherefold/mandelbox,
+  // recursive or in the final lens) through the split-plus-cover
+  // composition — the finite kernel generated with `slabCover: true`
+  // beside its baked walls — and the lattice arm keeps the single
+  // slab-free pair (the packer's own throws refuse any sliceHalfW
+  // nothing can answer). An untiled nonlinear system takes the full
+  // pair generated with `slabCover` (the bounded midpoint cover IS its
+  // slab answer), and its slab-free twin is the shipped h=0 kernel.
+  const targetTiling = target.tiling ?? null;
+  const canSlab =
+    target.kind !== "ifs4" ||
+    (slabSupported4(target.de) &&
+      (targetTiling === null || !isResolvedLatticeTiling(targetTiling)));
+  const slabCover = target.kind === "ifs4" && canSlab && !slabExact4(target.de);
+  const wantNoSlab = target.kind === "ifs4" && canSlab;
+  const targetMeshIds = surfaceComputeTargetMeshIds(target);
+  const targetHasMesh = targetMeshIds.length > 0;
+  const baseParamsBufferSize = isFourDTarget(target)
+    ? targetHasSchedule
+      ? targetHasCondensation
+        ? targetHasBalloon
+          ? SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_CONDENSATION_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_CONDENSATION_BYTES
+            : SURFACE_GPU_PARAMS4_SCHEDULE_CONDENSATION_BYTES
+        : targetHasBalloon
+          ? SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_BYTES
+            : SURFACE_GPU_PARAMS4_SCHEDULE_BYTES
+      : targetHasCondensation
+        ? targetHasBalloon
+          ? SURFACE_GPU_PARAMS4_BALLOON_CONDENSATION_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS4_PLANE_CONDENSATION_BYTES
+            : SURFACE_GPU_PARAMS4_CONDENSATION_BYTES
+        : target.kind === "ifs4" && target.balloon === true
+          ? SURFACE_GPU_PARAMS4_BALLOON_BYTES
+          : target.kind === "escape4" && target.shapeTrap !== undefined
+            ? // The trap block at the frozen 624, past the
+              // unconditionally declared plane region — the 3D trap
+              // sizing one dimension up.
+              SURFACE_GPU_PARAMS4_TRAP_BYTES
+            : target.kind === "finite4"
+              ? // The finite block ends the plain struct at 480; a
+                // floor bridges to the shared 4D plane region (576);
+                // a composite appends its opaque-descent block past
+                // that region (624), floor or not.
+                target.composite !== undefined
+                ? SURFACE_GPU_PARAMS4_FINITE_COMPOSITE_BYTES
+                : target.groundPlane === true
+                  ? SURFACE_GPU_PARAMS4_PLANE_BYTES
+                  : SURFACE_GPU_PARAMS4_FINITE_BYTES
+              : target.groundPlane === true
+                ? SURFACE_GPU_PARAMS4_PLANE_BYTES
+                : target.kind === "sphereInversion4"
+                  ? // The sphere-inversion header sits inside the lens4
+                    // block's region, padded to it (576).
+                    SURFACE_GPU_PARAMS4_SPHERE_INV_BYTES
+                  : target.kind === "escape4"
+                    ? // The escape4 variant block is the lens4
+                      // block's own region, so its size is the lens size.
+                      SURFACE_GPU_PARAMS4_ESCAPE_BYTES
+                    : target.kind === "menger4"
+                      ? // The menger4 variant block is that same
+                        // region (the construction word + the twist's
+                        // SO(4) rows), so its size is the lens size.
+                        SURFACE_GPU_PARAMS4_ESCAPE_BYTES
+                      : target.kind === "sphairahedron4"
+                        ? // The sphaira4 variant block is that same
+                          // region (the counts word, the rest pad), so
+                          // its size is the lens size — the sphereInv4
+                          // shape one core over.
+                          SURFACE_GPU_PARAMS4_SPHAIRA_BYTES
+                        : target.de.foldFinal !== null || targetHasChaos
+                          ? // A fold FINAL grows the params with
+                            // the lens block past the 4D tail; a chaos
+                            // session shares that base because its masks
+                            // append after the unconditionally declared
+                            // lens4 region (chaos bytes added below).
+                            SURFACE_GPU_PARAMS4_LENS_BYTES
+                          : SURFACE_GPU_PARAMS4_BYTES
+    : targetHasSchedule
+      ? targetHasCondensation
+        ? targetHasBalloon
+          ? SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_CONDENSATION_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS_PLANE_SCHEDULE_CONDENSATION_BYTES
+            : SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES
+        : targetHasBalloon
+          ? SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS_PLANE_SCHEDULE_BYTES
+            : SURFACE_GPU_PARAMS_SCHEDULE_BYTES
+      : targetHasCondensation
+        ? targetHasBalloon
+          ? SURFACE_GPU_PARAMS_BALLOON_CONDENSATION_BYTES
+          : target.groundPlane === true
+            ? SURFACE_GPU_PARAMS_PLANE_CONDENSATION_BYTES
+            : SURFACE_GPU_PARAMS_CONDENSATION_BYTES
+        : target.kind === "ifs" && target.balloon === true
+          ? // The balloon kernel's params struct appends the balloon
+            // block at the frozen offset 288 (272 before the lens-fold
+            // quartet took that slot).
+            SURFACE_GPU_PARAMS_BALLOON_BYTES
+          : isForwardTarget(target) && target.shapeTrap !== undefined
+            ? // A trap kernel's struct appends the trap block past the
+              // (unconditionally declared) plane region — one size
+              // whether or not the session has a floor.
+              SURFACE_GPU_PARAMS_TRAP_BYTES
+            : target.kind === "finite"
+              ? // The finite block ends the plain struct at 224; a
+                // floor bridges to the shared plane region (288); a
+                // composite appends its opaque-descent block past that
+                // region (336), floor or not.
+                target.composite !== undefined
+                ? SURFACE_GPU_PARAMS_FINITE_COMPOSITE_BYTES
+                : target.groundPlane === true
+                  ? SURFACE_GPU_PARAMS_PLANE_BYTES
+                  : SURFACE_GPU_PARAMS_FINITE_BYTES
+              : target.groundPlane === true
+                ? // The plane kernel's struct appends the
+                  // plane block at the same frozen offset (the two are
+                  // mutually exclusive by the codegen throw).
+                  SURFACE_GPU_PARAMS_PLANE_BYTES
+                : SURFACE_GPU_PARAMS_BYTES;
+  const paramsBufferSize =
+    baseParamsBufferSize +
+    (targetHasChaos ? SURFACE_GPU_CHAOS_BYTES : 0) +
+    (target.tiling ? SURFACE_GPU_TILING_BYTES : 0) +
+    (targetHasLensPost
+      ? isFourDTarget(target)
+        ? SURFACE_GPU_LENS4_POST_BYTES
+        : SURFACE_GPU_LENS_POST_BYTES
+      : 0);
+  // A patterned session's shade struct declares the calibration quartet
+  // at 224 (SURFACE_GPU_SHADE_PATTERN_BYTES); the march struct still
+  // ends at 224, and one buffer serves both pipelines of the pair — a
+  // struct never reads past its own size, so binding the larger buffer
+  // to the march pipeline is valid.
+  //
+  // An OPTICS session's per-frame pack carries the transport member
+  // the same way: at 224 when optics is alone (240 — the size the
+  // pattern quartet would take), after the quartet at 240 when both
+  // gates are live (SURFACE_GPU_SHADE_OPTICS_BYTES). Allocate the
+  // optics top either way — the renderer-envelope leg caught the
+  // missing growth as a failed queue.writeBuffer that left the
+  // uniform un-staged, silently invalidating EVERY dispatch that
+  // binds it (all rays stay ACTIVE, the budget exhausts them, the
+  // frame renders its seed backdrop).
+  // The pentagrid floor's tail: a floor session's shade struct declares
+  // the gated floor tail AFTER every other conditional member, so the
+  // shade buffer allocates it past the lighting/optics top either way —
+  // the optics top's own measured failure (the missing growth left the
+  // uniform un-staged) is the reason the term is here.
+  const shadeBufferSize =
+    (lighting
+      ? SURFACE_GPU_SHADE_LIGHTING_BYTES
+      : materials?.optics
+        ? SURFACE_GPU_SHADE_OPTICS_BYTES
+        : materials?.pattern
+          ? SURFACE_GPU_SHADE_PATTERN_BYTES
+          : SURFACE_GPU_SHADE_BYTES) +
+    (target.groundPlane === true ? SURFACE_GPU_SHADE_FLOOR_TAIL_BYTES : 0);
+  // Re-wrapped copies: the kernel packers' bare Float32Array types
+  // (ArrayBufferLike-backed) don't satisfy writeBuffer's non-shared
+  // buffer requirement — the bench's own idiom. The BULB kernel never
+  // DECLARES the maps binding, but the explicit bind group layouts
+  // below keep entry 1 (a layout may carry entries a shader ignores),
+  // so that target binds one zero stride there rather than forking
+  // every layout/bind-group path. The ESCAPE kernel DOES read it (one
+  // GpuMap per chain link, the document's transform list being the
+  // formula sequence). A 4D target packs the GpuMap4 layout (144-byte
+  // stride: eight vec4s for the fold lanes, nine with the authored fold
+  // radii; its own field contract).
+  const mapsData = isSphereInversionTarget(target)
+    ? // The sphere-inversion table wire re-types binding 1 as
+      // array<vec4f> — the same buffer and layout entry every kind binds.
+      new Float32Array(sphereInversionGpuTablesFor(target.de).data)
+    : target.kind === "escape"
+      ? new Float32Array(packEscapeGpuMaps(target.de))
+      : target.kind === "escape4"
+        ? // The same chain one dimension up, in the GpuMap4
+          // layout — named BEFORE isForwardTarget, which no longer
+          // implies "bindingless".
+          new Float32Array(packEscape4GpuMaps(target.de))
+        : isSphairahedronTarget(target)
+          ? // The sphaira cores re-type binding 1 as the face/term/piece
+            // table wire (the sphereInversion convention).
+            new Float32Array(packSphairaGpuTables(target.de))
+          : isMengerTarget(target)
+            ? // The menger cores never declare the maps binding —
+              // zero stride, the bulb/sphereInversion convention.
+              new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
+            : isForwardTarget(target)
+              ? new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
+              : isFiniteSolidTarget(target)
+                ? // The finite cores never declare the maps binding —
+                  // zero stride, the bulb/sphereInversion convention.
+                  new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
+                : target.kind === "ifs4"
+                  ? new Float32Array(
+                      packSurfaceGpuMaps4(target.de, {
+                        stateBounds: targetStateBounds,
+                      }),
+                    )
+                  : new Float32Array(
+                      packSurfaceGpuMaps(target.de, {
+                        stateBounds: targetStateBounds,
+                      }),
+                    );
+  // The shadeMaps stride contract: the packer's `materials` argument is
+  // present exactly when the kernel was generated with finish OR pattern
+  // true (the two gates just above), so an optics-only wire must NOT reach
+  // it — its slots would mint stride-3 bytes for a stride-1 kernel. The
+  // optical model rides its OWN frozen buffer below.
+  const shadeMaterialSlots =
+    materials && (materials.finish || materials.pattern)
+      ? materials.slots
+      : undefined;
+  const shadeMapsData = new Float32Array(
+    packSurfaceGpuShadeMaps(colors, trapIndices, shadeMaterialSlots),
+  );
+  // The optical transport's lane buffer: the frozen opticsMaps layout,
+  // adopted now that the kernel declares binding 13. Created only under
+  // the wire's optics gate — a classic session allocates nothing and
+  // binds nothing at 13/14/15 (the invariant "packer presence == codegen
+  // gates", the shadeMaps gate's own rule one buffer over).
+  // The sphere-inversion glass sessions append the joint pool's
+  // per-sample jitter tail (finite-transport-work.ts), zero until a joint
+  // frame writes it; the lanes above it keep their frozen offsets.
+  const opticsLanes = materials?.optics
+    ? packSurfaceGpuOpticsMaps(materials.slots)
+    : null;
+  const opticsMapsData = opticsLanes
+    ? siChunkPaths > 0
+      ? (() => {
+          const out = new Float32Array(
+            opticsLanes.length + SPHERE_INVERSION_JOINT_SAMPLES_MAX * 4,
+          );
+          out.set(opticsLanes);
+          return out;
+        })()
+      : new Float32Array(opticsLanes)
+    : null;
+  const kernelOptions = (
+    mode: "march" | "shade",
+    slabExt: boolean,
+    /** The nonlinear slab cover (surface-de-gpu.ts, THE SLAB COVER):
+     * meaningful only under a 4D descent pair with `slabExt` on — the
+     * pair for a system `slabExact4` refuses. The slab-free twin is
+     * generated with it off (the h=0 point kernel is the same body). */
+    slabCover: boolean,
+  ): SurfaceGpuKernelOptions => ({
+    mode,
+    rays: mode === "march" ? "unproject" : undefined,
+    // The march writes each dispatched ray's post-pass status to
+    // its own ACTIVE-LIST SLOT, which is the only field the sweep's
+    // rebuild reads — 4 B per active ray in place of the whole 16
+    // B/ray states buffer.
+    statusOut: mode === "march",
+    // The DE picks the descent core exactly as the CPU estimators
+    // route — fold base maps march the wide frontier, fold-free
+    // ones the width-4 refined ladder (width/shadeDeWidth are inert
+    // there) — and a fold FINAL lens wraps either core in
+    // descendLens's branch sweep. An escape target takes the
+    // forward-orbit core instead (no lens — the escape gate refuses
+    // final transforms). A 4D target routes the SAME way one
+    // dimension up — fold base maps the fold4 frontier, fold-free
+    // ones the affine4 ladder, and a 4D fold FINAL wraps either in
+    // descendLens4's sweep.
+    core:
+      target.kind === "sphereInversion"
+        ? "sphereInv"
+        : target.kind === "sphereInversion4"
+          ? "sphereInv4"
+          : target.kind === "menger"
+            ? // The twisted mod-Menger carve — bindingless, the whole
+              // construction on the params variant block.
+              "menger"
+            : target.kind === "menger4"
+              ? // The carve one dimension up, behind the 4D cores'
+                // view lift — no fragment mirror exists (the escape4
+                // verdict), so this kind is compute-only.
+                "menger4"
+              : target.kind === "sphairahedron"
+                ? // The sphairahedron fold — the face/term/piece
+                  // tables ride binding 1, the counts the params
+                  // variant block.
+                  "sphaira"
+                : target.kind === "sphairahedron4"
+                  ? // The fold one dimension up, behind the 4D cores'
+                    // view lift — no fragment mirror exists (the
+                    // escape4 verdict, three families running), so
+                    // this kind is compute-only.
+                    "sphaira4"
+                  : target.kind === "finite"
+                    ? // The finite-solid family's cores — bindingless like bulb,
+                      // the construction riding the params tail.
+                      "finite"
+                    : target.kind === "finite4"
+                      ? "finite4"
+                      : target.kind === "escape"
+                        ? "escape"
+                        : target.kind === "escape4"
+                          ? // The escape orbit one dimension up — 4D tail
+                            // and GpuMap4 maps, forward orbit and no frontier.
+                            "escape4"
+                          : target.kind === "bulb"
+                            ? // The Mandelbulb's forward triplex-power orbit
+                              // — the escape core's sibling, and a CORE of its own
+                              // rather than a fourth foldKind (surface-de-gpu.ts's
+                              // own reasoning: the escape bodies dispatch on
+                              // `kind != 2`/`kind != 1`, so an unrecognized kind
+                              // would silently run both folds).
+                              "bulb"
+                            : target.kind === "ifs4"
+                              ? deHasFolds4(target.de)
+                                ? "fold4"
+                                : "affine4"
+                              : deHasFolds(target.de)
+                                ? "fold"
+                                : "affine",
+    lens: isDescentTarget(target) && target.de.foldFinal !== null,
+    lensPost: targetHasLensPost,
+    // A balloon ifs/ifs4 target compiles the inverted-union wrapper
+    // over whichever core+lens the DE picked; the FORWARD kinds
+    // never set the flag (their codegen throws are the backstop).
+    balloon:
+      (target.kind === "ifs" || target.kind === "ifs4") &&
+      target.balloon === true,
+    // The ground plane compiles into every kind — the classic
+    // Mandelbox/Mandelbulb floor, and the floor under a w-slice —
+    // and a balloon+plane target is a caller bug the codegen
+    // rejects loudly.
+    groundPlane: target.groundPlane === true,
+    // The floor pattern's look field rides the plane arm's gate —
+    // the kernel compiles the 32-float tail + the WGSL body exactly
+    // when the plane arm is on, so a LIVE pattern edit (a look
+    // change, shading only) never regenerates kernels. The codegen
+    // scopes the flag to shade mode itself; the march stays
+    // byte-identical.
+    floorPattern: target.groundPlane === true,
+    // Tiling KIND and CLIP are frozen with the session like the
+    // estimator core. A lattice scale may change live afterward: it
+    // alters only h in the params tail, while this generated source
+    // depends on the lattice discriminator and baked clip alone.
+    tiling: target.tiling ?? null,
+    // The shape-trap channel — FORWARD kinds only (the target union
+    // carries the field nowhere else). Baked geometry: the create-time
+    // decision, so a shape edit re-enters the session with fresh
+    // kernels while pose/mode edits ride the live params block.
+    shapeTrap: isForwardTarget(target) ? (target.shapeTrap ?? null) : null,
+    shapeTrapGeometry: isForwardTarget(target)
+      ? (target.shapeTrapGeometry ?? null)
+      : null,
+    // Condensation geometry belongs to the inverse-descent family.
+    // Pass the analyzer's already-expanded emitter records straight
+    // through so codegen, params packing, and map packing validate one
+    // wire contract and bake one SDF per unique shade suffix.
+    condensation: isDescentTarget(target)
+      ? target.de.condensation
+        ? {
+            mapCount: target.de.maps.length,
+            emitters: target.de.condensation.emitters,
+          }
+        : null
+      : null,
+    // A hybrid surface packs the scheduled affine B suffix directly
+    // after the recursive A maps. The live depth and per-level bounds
+    // stay in params, while these creation-time counts select the
+    // scheduled descent source and its physical map ranges.
+    schedule: isDescentTarget(target)
+      ? target.de.schedule &&
+        target.de.schedule.depth > 0 &&
+        target.de.schedule.maps.length > 0
+        ? {
+            mapCount: target.de.maps.length,
+            scheduleMapCount: target.de.schedule.maps.length,
+          }
+        : null
+      : null,
+    chaos: isDescentTarget(target)
+      ? target.de.chaos
+        ? {
+            activeStateCount: target.de.chaos.activeStateCount,
+            predecessorMasks: target.de.chaos.predecessorMasks,
+          }
+        : null
+      : null,
+    stateBounds: targetStateBounds,
+    width: SURFACE_FOLD_BEAM_WIDTH,
+    shadeDeWidth: mode === "shade" ? shadeDeWidth : undefined,
+    workgroupSize: SURFACE_COMPUTE_WORKGROUP_SIZE,
+    sharedFrontier: false,
+    bnbStage2: false,
+    // The slab half-extent registers cost the affine4 kernel a
+    // measured 2.2-2.4x at EVERY kaleidoscope order on Iris
+    // (occupancy — they are live whether or not the slab is on), so
+    // an ifs4 session compiles BOTH variants and runFrame picks per
+    // frame by the live sliceHalfW. Inert for every other core. A
+    // system `slabExact4` refuses takes the cover in the slab
+    // variant instead of the exact ext transport; its slab-free
+    // twin stays the shipped point kernel.
+    slabExt,
+    slabCover,
+    // Independent per-slot material gates made real on this engine
+    // (create()'s opts doc). Structurally inert in march mode
+    // — the march never reads shadeMaps — so one flag serves both
+    // kernels of the pair.
+    finish: materials?.finish ?? false,
+    lighting,
+    pattern: materials?.pattern ?? false,
+    // The optical transport gate (create()'s opts doc): the wire's
+    // own `optics` flag, frozen with the materials it derives from.
+    // Structurally inert in march mode — one flag serves both
+    // kernels of the pair. The backend rides the same way; the
+    // codegen refuses compositions the signed field cannot follow.
+    optics: materials?.optics ?? false,
+    opticsBackend,
+    ...(transportMaxPaths !== undefined ? { transportMaxPaths } : {}),
+    ...(mode === "shade" && finiteChunkPaths > 0
+      ? { finiteTransportChunkPaths: finiteChunkPaths }
+      : {}),
+    ...(mode === "shade" && siChunkPaths > 0
+      ? { sphereInversionTransportChunkPaths: siChunkPaths }
+      : {}),
+    ...(mode === "shade" && siChunkPaths > 0 && !transportLogOn
+      ? { transportLog: false }
+      : {}),
+    ...(mode === "shade" && transportDumpOn ? { transportDump: true } : {}),
+    // THE SESSION-SHAPED ESTIMATOR: the sphere-inversion cores size
+    // their per-evaluation private arrays to this session's frozen
+    // construction, and read a small table from workgroup memory
+    // (the two kernel options' docs). `?surfacesishape=0` keeps the
+    // registry maxima and the storage binding.
+    ...(isSphereInversionTarget(target) && !surfaceComputeSiShapeOffPin
+      ? {
+          sphereInversionShape: {
+            generators: sphereInversionGpuTablesFor(target.de).generatorCount,
+            depth: sphereInversionGpuTablesFor(target.de).depth,
+          },
+          ...(sphereInversionGpuTablesFor(target.de).data.length / 4 <=
+          Math.min(
+            SURFACE_COMPUTE_SI_WORKGROUP_TABLE_MAX_VEC4,
+            Math.floor(limits.maxComputeWorkgroupStorageSize / 16),
+          )
+            ? {
+                sphereInversionWorkgroupTable:
+                  sphereInversionGpuTablesFor(target.de).data.length / 4,
+              }
+            : {}),
+        }
+      : {}),
+    ...(mode === "shade" &&
+    sphereInversionExactNormal &&
+    isSphereInversionTarget(target) &&
+    materials?.optics &&
+    opticsBackend === "sphereInversion"
+      ? { sphereInversionExactNormal: true }
+      : {}),
+    ...(isFiniteSolidTarget(target) && finiteCacheCrossings !== undefined
+      ? { finiteCacheCrossings }
+      : {}),
+    // The finite cores' authored construction (the kernel option
+    // doc): `general` present bakes the document's own maps into the
+    // source; null for every other kind, whose packers and codegen
+    // never read it.
+    finiteSolid: isFiniteSolidTarget(target)
+      ? {
+          level: target.level,
+          ...(target.general ? { general: target.general } : {}),
+          ...(target.composite
+            ? {
+                composite: {
+                  maps:
+                    target.kind === "finite4"
+                      ? packSurfaceGpuMaps4(target.composite.de)
+                      : packSurfaceGpuMaps(target.composite.de),
+                  branches: target.composite.branches,
+                },
+              }
+            : {}),
+        }
+      : null,
+    // THE GENERAL CURVED SOLID: a closed-solid glass session whose
+    // document carries recursive maps (routing admitted it through
+    // surfaceCondensationSolidAdmitted) traces the depth band's word
+    // tree instead of the root term; the shade kernel alone carries
+    // it, and the 4D shade kernel with a w-untouched composition
+    // also carries the canonical-pose fast body (`transport.z`'s
+    // per-pass gate decides which body a pass runs).
+    condensationSolid:
+      mode === "shade" && condensationSolidParts !== null
+        ? condensationSolidParts.wire
+        : null,
+    condensationSolidFast:
+      mode === "shade" && condensationSolidParts !== null
+        ? condensationSolidParts.fast
+        : false,
+  });
+  return {
+    kind: target.kind,
+    finiteChunkPaths,
+    siChunkPaths,
+    siAdaptiveSchedule,
+    transportLogOn,
+    transportDumpOn,
+    condensationSolidParts,
+    targetHasBalloon,
+    targetMeshIds,
+    targetHasMesh,
+    sources: {
+      march: surfaceDeKernelWgsl(kernelOptions("march", canSlab, slabCover)),
+      shade: surfaceDeKernelWgsl(kernelOptions("shade", canSlab, slabCover)),
+      marchNoSlab: wantNoSlab
+        ? surfaceDeKernelWgsl(kernelOptions("march", false, false))
+        : null,
+      shadeNoSlab: wantNoSlab
+        ? surfaceDeKernelWgsl(kernelOptions("shade", false, false))
+        : null,
+    },
+    paramsBufferSize,
+    shadeBufferSize,
+    mapsData,
+    shadeMapsData,
+    opticsMapsData,
+  };
+}
+
+/**
+ * What a live session is FROZEN to: the part of its
+ * {@link SurfaceComputeSessionPlan} that pipelines, bind group layouts and
+ * buffer allocations were built from. Two systems with equal shapes run on
+ * the same session — the kernels' text is identical and every buffer the
+ * new system fills is exactly the size the old one was given — which is
+ * the whole admission rule of {@link SurfaceComputeRenderer.setSystem}.
+ */
+export interface SurfaceComputeSessionShape {
+  kind: SurfaceComputeAnyTarget["kind"];
+  sources: SurfaceComputeSessionPlan["sources"];
+  paramsBufferSize: number;
+  shadeBufferSize: number;
+  mapsBytes: number;
+  shadeMapsBytes: number;
+  /** Null when the session allocates no opticsMaps lane buffer. */
+  opticsMapsBytes: number | null;
+  meshIds: readonly MeshAssetId[];
+}
+
+export function surfaceComputeSessionShape(
+  plan: SurfaceComputeSessionPlan,
+): SurfaceComputeSessionShape {
+  return {
+    kind: plan.kind,
+    sources: plan.sources,
+    paramsBufferSize: plan.paramsBufferSize,
+    shadeBufferSize: plan.shadeBufferSize,
+    mapsBytes: plan.mapsData.byteLength,
+    shadeMapsBytes: plan.shadeMapsData.byteLength,
+    opticsMapsBytes: plan.opticsMapsData?.byteLength ?? null,
+    meshIds: plan.targetMeshIds,
+  };
+}
+
+/** Why `next` cannot run on a session frozen to `live`, or null when the
+ * two shapes are equal. The reason names the first difference found — the
+ * route kind, then the kernel text, then the buffers — for a caller's
+ * disclosure; it is not a ranking of how far apart the two are. */
+export function surfaceComputeSessionShapeMismatch(
+  live: SurfaceComputeSessionShape,
+  next: SurfaceComputeSessionShape,
+): string | null {
+  if (live.kind !== next.kind) {
+    return `the route kind changes (${live.kind} to ${next.kind})`;
+  }
+  const entries = ["march", "shade", "marchNoSlab", "shadeNoSlab"] as const;
+  for (const entry of entries) {
+    if (live.sources[entry] !== next.sources[entry]) {
+      return `the ${entry} kernel's source changes`;
+    }
+  }
+  const sizes = [
+    ["params uniform", live.paramsBufferSize, next.paramsBufferSize],
+    ["shade uniform", live.shadeBufferSize, next.shadeBufferSize],
+    ["maps buffer", live.mapsBytes, next.mapsBytes],
+    ["shadeMaps buffer", live.shadeMapsBytes, next.shadeMapsBytes],
+    ["opticsMaps buffer", live.opticsMapsBytes, next.opticsMapsBytes],
+  ] as const;
+  for (const [name, a, b] of sizes) {
+    if (a !== b) {
+      return `the ${name} changes size (${String(a)} to ${String(b)} bytes)`;
+    }
+  }
+  if (
+    live.meshIds.length !== next.meshIds.length ||
+    live.meshIds.some((id, i) => id !== next.meshIds[i])
+  ) {
+    return "the mesh atlas changes";
+  }
+  return null;
+}
+
+/** The route kinds {@link SurfaceComputeRenderer.setSystem} retargets in
+ * place: the document's own transform system, drawn by a descent (ifs,
+ * ifs4) or by a forward orbit (escape, escape4, bulb). These are the kinds
+ * the swap is pinned for — its buffers equal a fresh create's. The subject
+ * kinds (sphere inversion, finite solid, Menger carve, sphairahedron)
+ * refuse: their sessions also carry construction-shaped state outside the
+ * plan (the glass continuation's schedule and speculative pool, the finite
+ * cell decomposition's chunk backend), and widening this set owes the same
+ * pin for each. */
+const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
+  new Set(["ifs", "ifs4", "escape", "escape4", "bulb"]);
+
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
    * never even attempts {@link create}. */
@@ -3636,9 +4432,10 @@ export class SurfaceComputeRenderer {
       .catch(() => false);
   } /**
    * Acquire a device and build the session pipeline for `target` (frozen
-   * — a system edit re-enters the session, never retargets a live
-   * renderer; an ifs4 target's rotor/slice view is per-frame SPEC state,
-   * the one deliberately live input). `colors[j]`/`trapIndices[j]` shade
+   * — a system edit re-enters the session; the one in-place retarget is a
+   * continuous-motion block's {@link setSystem}, admitted only within the
+   * session's shape; an ifs4 target's rotor/slice view is per-frame SPEC
+   * state, the one deliberately live input). `colors[j]`/`trapIndices[j]` shade
    * `de.maps[j]` for the IFS kinds (3D and 4D alike) — the same per-slot
    * inputs the GLSL packers take — and slot 0 alone for the escape kind
    * (one map, the GLSL `setEscapeSystem` shape). `opts.shadeDeWidth` overrides the shipped shade probe width
@@ -3832,334 +4629,44 @@ export class SurfaceComputeRenderer {
     // mid-render with a message naming the wrong thing.
     device.pushErrorScope("out-of-memory");
     device.pushErrorScope("validation");
-    // A general word tree's processed path is a pruned tree walk, not a
-    // grid step: its production quantum is the small per-submission base
-    // (FINITE_GENERAL_TRANSPORT_CHUNK_PATHS's doc).
-    const finiteChunkPaths =
-      isFiniteSolidTarget(target) &&
-      materials?.optics &&
-      opticsBackend === "finiteSolid"
-        ? resolveFiniteTransportChunkPaths(
-            finiteTransportChunkPaths ??
-              (target.general !== undefined
-                ? FINITE_GENERAL_TRANSPORT_CHUNK_PATHS
-                : undefined),
-          )
-        : 0;
-    // The sphere-inversion glass continuation: an optics session on these
-    // cores IS this backend (the codegen refuses any other).
-    const siChunkPaths =
-      isSphereInversionTarget(target) && materials?.optics
-        ? resolveSphereInversionTransportChunkPaths(
-            sphereInversionTransportChunkPaths,
-          )
-        : 0;
-    const siAdaptiveSchedule =
-      siChunkPaths > 0 && sphereInversionTransportChunkPaths === undefined;
-    // The pending chain's replay log: si-glass shade sessions, off by the
-    // pin or the create opt (the A/B arm). The kernel's own default is on
-    // for every si chunk session, so only the OFF arm passes the option.
-    const transportLogOn = siChunkPaths > 0 && !transportLogOff;
-    // The inside-miss replay dump: finite optics sessions only (the WGSL
-    // gate re-checks the backend), shade mode only.
-    const transportDumpOn = transportDump && materials?.optics === true;
-    // THE GENERAL CURVED SOLID: a closed-solid glass session whose
-    // document carries recursive maps (routing admitted it through
-    // surfaceCondensationSolidAdmitted) traces the depth band's word tree
-    // instead of the root term. The wire is derived here from the
-    // session's frozen DE, so the routing never carries it; the 4D
-    // branch's built solid rides the session for the canonical-pose
-    // fast body's per-pass gate.
-    const condensationSolidParts =
-      materials?.optics === true && opticsBackend === "closedSolid"
-        ? condensationSolidFor(target)
-        : null;
-
-    // TWO pipelines (the measured v2 split — see the module doc): the
-    // march kernel is the bench's proven register-light shape with only
-    // the ray derivation swapped to the app's unproject, and the shade
-    // kernel runs over host-sized batches of terminal rays so no shading
-    // submission is ever unbounded.
-    const targetHasLensPost =
-      isDescentTarget(target) &&
-      (target.de.foldFinal?.postInvM ?? null) !== null;
-    // The per-map STATE-BOUND lane (surface-de-gpu.ts): an xaos descent's
-    // per-component balls, live for the affine ladders the CPU's
-    // `descend`/`descend4` mirror. Same routing as the core pick below —
-    // fold frontiers' oracle reads no state ball, and a hybrid schedule's
-    // level bounds govern instead — so kernel and maps packer agree by
-    // one derivation.
-    const targetStateBounds =
-      (target.kind === "ifs" || target.kind === "ifs4") &&
-      target.de.chaos !== undefined &&
-      (target.de.schedule?.depth ?? 0) === 0 &&
-      (target.kind === "ifs4"
-        ? !deHasFolds4(target.de)
-        : !deHasFolds(target.de));
+    const settings: SurfaceComputeSessionSettings = {
+      shadeDeWidth,
+      lighting,
+      opticsBackend,
+      finiteTransportChunkPaths,
+      transportMaxPaths,
+      finiteCacheCrossings,
+      sphereInversionTransportChunkPaths,
+      sphereInversionExactNormal,
+      transportDump,
+      transportLogOff,
+    };
+    const plan = surfaceComputeSessionPlan(
+      { target, colors, trapIndices, materials },
+      settings,
+      device.limits,
+    );
+    const {
+      finiteChunkPaths,
+      siChunkPaths,
+      siAdaptiveSchedule,
+      transportLogOn,
+      transportDumpOn,
+      condensationSolidParts,
+      targetHasBalloon,
+      targetMeshIds,
+      targetHasMesh,
+      paramsBufferSize,
+      shadeBufferSize,
+      mapsData,
+      shadeMapsData,
+      opticsMapsData,
+    } = plan;
     const compileEntry = async (
       mode: "march" | "shade",
-      slabExt: boolean,
-      /** The nonlinear slab cover (surface-de-gpu.ts, THE SLAB COVER):
-       * meaningful only under a 4D descent pair with `slabExt` on — the
-       * pair for a system `slabExact4` refuses. The slab-free twin is
-       * generated with it off (the h=0 point kernel is the same body). */
-      slabCover: boolean,
+      code: string,
     ): Promise<GPUShaderModule> => {
-      const module = device.createShaderModule({
-        code: surfaceDeKernelWgsl({
-          mode,
-          rays: mode === "march" ? "unproject" : undefined,
-          // The march writes each dispatched ray's post-pass status to
-          // its own ACTIVE-LIST SLOT, which is the only field the sweep's
-          // rebuild reads — 4 B per active ray in place of the whole 16
-          // B/ray states buffer.
-          statusOut: mode === "march",
-          // The DE picks the descent core exactly as the CPU estimators
-          // route — fold base maps march the wide frontier, fold-free
-          // ones the width-4 refined ladder (width/shadeDeWidth are inert
-          // there) — and a fold FINAL lens wraps either core in
-          // descendLens's branch sweep. An escape target takes the
-          // forward-orbit core instead (no lens — the escape gate refuses
-          // final transforms). A 4D target routes the SAME way one
-          // dimension up — fold base maps the fold4 frontier, fold-free
-          // ones the affine4 ladder, and a 4D fold FINAL wraps either in
-          // descendLens4's sweep.
-          core:
-            target.kind === "sphereInversion"
-              ? "sphereInv"
-              : target.kind === "sphereInversion4"
-                ? "sphereInv4"
-                : target.kind === "menger"
-                  ? // The twisted mod-Menger carve — bindingless, the whole
-                    // construction on the params variant block.
-                    "menger"
-                  : target.kind === "menger4"
-                    ? // The carve one dimension up, behind the 4D cores'
-                      // view lift — no fragment mirror exists (the escape4
-                      // verdict), so this kind is compute-only.
-                      "menger4"
-                    : target.kind === "sphairahedron"
-                      ? // The sphairahedron fold — the face/term/piece
-                        // tables ride binding 1, the counts the params
-                        // variant block.
-                        "sphaira"
-                      : target.kind === "sphairahedron4"
-                        ? // The fold one dimension up, behind the 4D cores'
-                          // view lift — no fragment mirror exists (the
-                          // escape4 verdict, three families running), so
-                          // this kind is compute-only.
-                          "sphaira4"
-                        : target.kind === "finite"
-                          ? // The finite-solid family's cores — bindingless like bulb,
-                            // the construction riding the params tail.
-                            "finite"
-                          : target.kind === "finite4"
-                            ? "finite4"
-                            : target.kind === "escape"
-                              ? "escape"
-                              : target.kind === "escape4"
-                                ? // The escape orbit one dimension up — 4D tail
-                                  // and GpuMap4 maps, forward orbit and no frontier.
-                                  "escape4"
-                                : target.kind === "bulb"
-                                  ? // The Mandelbulb's forward triplex-power orbit
-                                    // — the escape core's sibling, and a CORE of its own
-                                    // rather than a fourth foldKind (surface-de-gpu.ts's
-                                    // own reasoning: the escape bodies dispatch on
-                                    // `kind != 2`/`kind != 1`, so an unrecognized kind
-                                    // would silently run both folds).
-                                    "bulb"
-                                  : target.kind === "ifs4"
-                                    ? deHasFolds4(target.de)
-                                      ? "fold4"
-                                      : "affine4"
-                                    : deHasFolds(target.de)
-                                      ? "fold"
-                                      : "affine",
-          lens: isDescentTarget(target) && target.de.foldFinal !== null,
-          lensPost: targetHasLensPost,
-          // A balloon ifs/ifs4 target compiles the inverted-union wrapper
-          // over whichever core+lens the DE picked; the FORWARD kinds
-          // never set the flag (their codegen throws are the backstop).
-          balloon:
-            (target.kind === "ifs" || target.kind === "ifs4") &&
-            target.balloon === true,
-          // The ground plane compiles into every kind — the classic
-          // Mandelbox/Mandelbulb floor, and the floor under a w-slice —
-          // and a balloon+plane target is a caller bug the codegen
-          // rejects loudly.
-          groundPlane: target.groundPlane === true,
-          // The floor pattern's look field rides the plane arm's gate —
-          // the kernel compiles the 32-float tail + the WGSL body exactly
-          // when the plane arm is on, so a LIVE pattern edit (a look
-          // change, shading only) never regenerates kernels. The codegen
-          // scopes the flag to shade mode itself; the march stays
-          // byte-identical.
-          floorPattern: target.groundPlane === true,
-          // Tiling KIND and CLIP are frozen with the session like the
-          // estimator core. A lattice scale may change live afterward: it
-          // alters only h in the params tail, while this generated source
-          // depends on the lattice discriminator and baked clip alone.
-          tiling: target.tiling ?? null,
-          // The shape-trap channel — FORWARD kinds only (the target union
-          // carries the field nowhere else). Baked geometry: the create-time
-          // decision, so a shape edit re-enters the session with fresh
-          // kernels while pose/mode edits ride the live params block.
-          shapeTrap: isForwardTarget(target)
-            ? (target.shapeTrap ?? null)
-            : null,
-          shapeTrapGeometry: isForwardTarget(target)
-            ? (target.shapeTrapGeometry ?? null)
-            : null,
-          // Condensation geometry belongs to the inverse-descent family.
-          // Pass the analyzer's already-expanded emitter records straight
-          // through so codegen, params packing, and map packing validate one
-          // wire contract and bake one SDF per unique shade suffix.
-          condensation: isDescentTarget(target)
-            ? target.de.condensation
-              ? {
-                  mapCount: target.de.maps.length,
-                  emitters: target.de.condensation.emitters,
-                }
-              : null
-            : null,
-          // A hybrid surface packs the scheduled affine B suffix directly
-          // after the recursive A maps. The live depth and per-level bounds
-          // stay in params, while these creation-time counts select the
-          // scheduled descent source and its physical map ranges.
-          schedule: isDescentTarget(target)
-            ? target.de.schedule &&
-              target.de.schedule.depth > 0 &&
-              target.de.schedule.maps.length > 0
-              ? {
-                  mapCount: target.de.maps.length,
-                  scheduleMapCount: target.de.schedule.maps.length,
-                }
-              : null
-            : null,
-          chaos: isDescentTarget(target)
-            ? target.de.chaos
-              ? {
-                  activeStateCount: target.de.chaos.activeStateCount,
-                  predecessorMasks: target.de.chaos.predecessorMasks,
-                }
-              : null
-            : null,
-          stateBounds: targetStateBounds,
-          width: SURFACE_FOLD_BEAM_WIDTH,
-          shadeDeWidth: mode === "shade" ? shadeDeWidth : undefined,
-          workgroupSize: SURFACE_COMPUTE_WORKGROUP_SIZE,
-          sharedFrontier: false,
-          bnbStage2: false,
-          // The slab half-extent registers cost the affine4 kernel a
-          // measured 2.2-2.4x at EVERY kaleidoscope order on Iris
-          // (occupancy — they are live whether or not the slab is on), so
-          // an ifs4 session compiles BOTH variants and runFrame picks per
-          // frame by the live sliceHalfW. Inert for every other core. A
-          // system `slabExact4` refuses takes the cover in the slab
-          // variant instead of the exact ext transport; its slab-free
-          // twin stays the shipped point kernel.
-          slabExt,
-          slabCover,
-          // Independent per-slot material gates made real on this engine
-          // (create()'s opts doc). Structurally inert in march mode
-          // — the march never reads shadeMaps — so one flag serves both
-          // kernels of the pair.
-          finish: materials?.finish ?? false,
-          lighting,
-          pattern: materials?.pattern ?? false,
-          // The optical transport gate (create()'s opts doc): the wire's
-          // own `optics` flag, frozen with the materials it derives from.
-          // Structurally inert in march mode — one flag serves both
-          // kernels of the pair. The backend rides the same way; the
-          // codegen refuses compositions the signed field cannot follow.
-          optics: materials?.optics ?? false,
-          opticsBackend,
-          ...(transportMaxPaths !== undefined ? { transportMaxPaths } : {}),
-          ...(mode === "shade" && finiteChunkPaths > 0
-            ? { finiteTransportChunkPaths: finiteChunkPaths }
-            : {}),
-          ...(mode === "shade" && siChunkPaths > 0
-            ? { sphereInversionTransportChunkPaths: siChunkPaths }
-            : {}),
-          ...(mode === "shade" && siChunkPaths > 0 && !transportLogOn
-            ? { transportLog: false }
-            : {}),
-          ...(mode === "shade" && transportDumpOn
-            ? { transportDump: true }
-            : {}),
-          // THE SESSION-SHAPED ESTIMATOR: the sphere-inversion cores size
-          // their per-evaluation private arrays to this session's frozen
-          // construction, and read a small table from workgroup memory
-          // (the two kernel options' docs). `?surfacesishape=0` keeps the
-          // registry maxima and the storage binding.
-          ...(isSphereInversionTarget(target) && !surfaceComputeSiShapeOffPin
-            ? {
-                sphereInversionShape: {
-                  generators: sphereInversionGpuTablesFor(target.de)
-                    .generatorCount,
-                  depth: sphereInversionGpuTablesFor(target.de).depth,
-                },
-                ...(sphereInversionGpuTablesFor(target.de).data.length / 4 <=
-                Math.min(
-                  SURFACE_COMPUTE_SI_WORKGROUP_TABLE_MAX_VEC4,
-                  Math.floor(device.limits.maxComputeWorkgroupStorageSize / 16),
-                )
-                  ? {
-                      sphereInversionWorkgroupTable:
-                        sphereInversionGpuTablesFor(target.de).data.length / 4,
-                    }
-                  : {}),
-              }
-            : {}),
-          ...(mode === "shade" &&
-          sphereInversionExactNormal &&
-          isSphereInversionTarget(target) &&
-          materials?.optics &&
-          opticsBackend === "sphereInversion"
-            ? { sphereInversionExactNormal: true }
-            : {}),
-          ...(isFiniteSolidTarget(target) && finiteCacheCrossings !== undefined
-            ? { finiteCacheCrossings }
-            : {}),
-          // The finite cores' authored construction (the kernel option
-          // doc): `general` present bakes the document's own maps into the
-          // source; null for every other kind, whose packers and codegen
-          // never read it.
-          finiteSolid: isFiniteSolidTarget(target)
-            ? {
-                level: target.level,
-                ...(target.general ? { general: target.general } : {}),
-                ...(target.composite
-                  ? {
-                      composite: {
-                        maps:
-                          target.kind === "finite4"
-                            ? packSurfaceGpuMaps4(target.composite.de)
-                            : packSurfaceGpuMaps(target.composite.de),
-                        branches: target.composite.branches,
-                      },
-                    }
-                  : {}),
-              }
-            : null,
-          // THE GENERAL CURVED SOLID: a closed-solid glass session whose
-          // document carries recursive maps (routing admitted it through
-          // surfaceCondensationSolidAdmitted) traces the depth band's word
-          // tree instead of the root term; the shade kernel alone carries
-          // it, and the 4D shade kernel with a w-untouched composition
-          // also carries the canonical-pose fast body (`transport.z`'s
-          // per-pass gate decides which body a pass runs).
-          condensationSolid:
-            mode === "shade" && condensationSolidParts !== null
-              ? condensationSolidParts.wire
-              : null,
-          condensationSolidFast:
-            mode === "shade" && condensationSolidParts !== null
-              ? condensationSolidParts.fast
-              : false,
-        }),
-      });
+      const module = device.createShaderModule({ code });
       const info = await module.getCompilationInfo();
       const errors = info.messages.filter((m) => m.type === "error");
       if (errors.length > 0) {
@@ -4182,8 +4689,6 @@ export class SurfaceComputeRenderer {
       visibility: GPUShaderStage.COMPUTE,
       buffer: { type },
     });
-    const targetMeshIds = surfaceComputeTargetMeshIds(target);
-    const targetHasMesh = targetMeshIds.length > 0;
     const meshTextureLayoutEntry: GPUBindGroupLayoutEntry = {
       binding: 11,
       visibility: GPUShaderStage.COMPUTE,
@@ -4203,19 +4708,6 @@ export class SurfaceComputeRenderer {
         ...(targetHasMesh ? [meshTextureLayoutEntry] : []),
       ],
     });
-    const targetHasBalloon =
-      (target.kind === "ifs" || target.kind === "ifs4") &&
-      target.balloon === true;
-    const targetHasCondensation =
-      (target.kind === "ifs" || target.kind === "ifs4") &&
-      (target.de.condensation?.emitters.length ?? 0) > 0;
-    const targetHasSchedule =
-      (target.kind === "ifs" || target.kind === "ifs4") &&
-      (target.de.schedule?.depth ?? 0) > 0 &&
-      (target.de.schedule?.maps.length ?? 0) > 0;
-    const targetHasChaos =
-      (target.kind === "ifs" || target.kind === "ifs4") &&
-      (target.de.chaos?.activeStateCount ?? 0) > 0;
     const shadeLayout = device.createBindGroupLayout({
       entries: [
         bufferEntry(0, "uniform"),
@@ -4276,35 +4768,16 @@ export class SurfaceComputeRenderer {
         ...(targetHasMesh ? [meshTextureLayoutEntry] : []),
       ],
     });
-    // An ifs4 target compiles a SECOND, slab-free kernel pair beside the
-    // full one: the shipped slider position is sliceHalfW 0, where the
-    // slab pair's ext registers are pure occupancy tax. Both pairs share
-    // the explicit bind group layouts below, so bind groups stay
-    // variant-agnostic and runFrame's pick is a pipeline handle. A tiled
-    // 4D system takes a slab wherever the CPU entries answer one: a
-    // segment-exact fold set through the finite wall split (the exact
-    // ext-transport kernel), a nonlinear fold set (spherefold/mandelbox,
-    // recursive or in the final lens) through the split-plus-cover
-    // composition — the finite kernel generated with `slabCover: true`
-    // beside its baked walls — and the lattice arm keeps the single
-    // slab-free pair (the packer's own throws refuse any sliceHalfW
-    // nothing can answer). An untiled nonlinear system takes the full
-    // pair generated with `slabCover` (the bounded midpoint cover IS its
-    // slab answer), and its slab-free twin is the shipped h=0 kernel.
-    const targetTiling = target.tiling ?? null;
-    const canSlab =
-      target.kind !== "ifs4" ||
-      (slabSupported4(target.de) &&
-        (targetTiling === null || !isResolvedLatticeTiling(targetTiling)));
-    const slabCover =
-      target.kind === "ifs4" && canSlab && !slabExact4(target.de);
-    const wantNoSlab = target.kind === "ifs4" && canSlab;
     const [marchModule, shadeModule, marchModuleNoSlab, shadeModuleNoSlab] =
       await Promise.all([
-        compileEntry("march", canSlab, slabCover),
-        compileEntry("shade", canSlab, slabCover),
-        wantNoSlab ? compileEntry("march", false, false) : null,
-        wantNoSlab ? compileEntry("shade", false, false) : null,
+        compileEntry("march", plan.sources.march),
+        compileEntry("shade", plan.sources.shade),
+        plan.sources.marchNoSlab === null
+          ? null
+          : compileEntry("march", plan.sources.marchNoSlab),
+        plan.sources.shadeNoSlab === null
+          ? null
+          : compileEntry("shade", plan.sources.shadeNoSlab),
       ]);
     const marchPipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [marchLayout],
@@ -4405,124 +4878,6 @@ export class SurfaceComputeRenderer {
       compute: { module: seedModule, entryPoint: "seedFrame" },
     });
 
-    const baseParamsBufferSize = isFourDTarget(target)
-      ? targetHasSchedule
-        ? targetHasCondensation
-          ? targetHasBalloon
-            ? SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_CONDENSATION_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_CONDENSATION_BYTES
-              : SURFACE_GPU_PARAMS4_SCHEDULE_CONDENSATION_BYTES
-          : targetHasBalloon
-            ? SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_BYTES
-              : SURFACE_GPU_PARAMS4_SCHEDULE_BYTES
-        : targetHasCondensation
-          ? targetHasBalloon
-            ? SURFACE_GPU_PARAMS4_BALLOON_CONDENSATION_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS4_PLANE_CONDENSATION_BYTES
-              : SURFACE_GPU_PARAMS4_CONDENSATION_BYTES
-          : target.kind === "ifs4" && target.balloon === true
-            ? SURFACE_GPU_PARAMS4_BALLOON_BYTES
-            : target.kind === "escape4" && target.shapeTrap !== undefined
-              ? // The trap block at the frozen 624, past the
-                // unconditionally declared plane region — the 3D trap
-                // sizing one dimension up.
-                SURFACE_GPU_PARAMS4_TRAP_BYTES
-              : target.kind === "finite4"
-                ? // The finite block ends the plain struct at 480; a
-                  // floor bridges to the shared 4D plane region (576);
-                  // a composite appends its opaque-descent block past
-                  // that region (624), floor or not.
-                  target.composite !== undefined
-                  ? SURFACE_GPU_PARAMS4_FINITE_COMPOSITE_BYTES
-                  : target.groundPlane === true
-                    ? SURFACE_GPU_PARAMS4_PLANE_BYTES
-                    : SURFACE_GPU_PARAMS4_FINITE_BYTES
-                : target.groundPlane === true
-                  ? SURFACE_GPU_PARAMS4_PLANE_BYTES
-                  : target.kind === "sphereInversion4"
-                    ? // The sphere-inversion header sits inside the lens4
-                      // block's region, padded to it (576).
-                      SURFACE_GPU_PARAMS4_SPHERE_INV_BYTES
-                    : target.kind === "escape4"
-                      ? // The escape4 variant block is the lens4
-                        // block's own region, so its size is the lens size.
-                        SURFACE_GPU_PARAMS4_ESCAPE_BYTES
-                      : target.kind === "menger4"
-                        ? // The menger4 variant block is that same
-                          // region (the construction word + the twist's
-                          // SO(4) rows), so its size is the lens size.
-                          SURFACE_GPU_PARAMS4_ESCAPE_BYTES
-                        : target.kind === "sphairahedron4"
-                          ? // The sphaira4 variant block is that same
-                            // region (the counts word, the rest pad), so
-                            // its size is the lens size — the sphereInv4
-                            // shape one core over.
-                            SURFACE_GPU_PARAMS4_SPHAIRA_BYTES
-                          : target.de.foldFinal !== null || targetHasChaos
-                            ? // A fold FINAL grows the params with
-                              // the lens block past the 4D tail; a chaos
-                              // session shares that base because its masks
-                              // append after the unconditionally declared
-                              // lens4 region (chaos bytes added below).
-                              SURFACE_GPU_PARAMS4_LENS_BYTES
-                            : SURFACE_GPU_PARAMS4_BYTES
-      : targetHasSchedule
-        ? targetHasCondensation
-          ? targetHasBalloon
-            ? SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_CONDENSATION_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS_PLANE_SCHEDULE_CONDENSATION_BYTES
-              : SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES
-          : targetHasBalloon
-            ? SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS_PLANE_SCHEDULE_BYTES
-              : SURFACE_GPU_PARAMS_SCHEDULE_BYTES
-        : targetHasCondensation
-          ? targetHasBalloon
-            ? SURFACE_GPU_PARAMS_BALLOON_CONDENSATION_BYTES
-            : target.groundPlane === true
-              ? SURFACE_GPU_PARAMS_PLANE_CONDENSATION_BYTES
-              : SURFACE_GPU_PARAMS_CONDENSATION_BYTES
-          : target.kind === "ifs" && target.balloon === true
-            ? // The balloon kernel's params struct appends the balloon
-              // block at the frozen offset 288 (272 before the lens-fold
-              // quartet took that slot).
-              SURFACE_GPU_PARAMS_BALLOON_BYTES
-            : isForwardTarget(target) && target.shapeTrap !== undefined
-              ? // A trap kernel's struct appends the trap block past the
-                // (unconditionally declared) plane region — one size
-                // whether or not the session has a floor.
-                SURFACE_GPU_PARAMS_TRAP_BYTES
-              : target.kind === "finite"
-                ? // The finite block ends the plain struct at 224; a
-                  // floor bridges to the shared plane region (288); a
-                  // composite appends its opaque-descent block past that
-                  // region (336), floor or not.
-                  target.composite !== undefined
-                  ? SURFACE_GPU_PARAMS_FINITE_COMPOSITE_BYTES
-                  : target.groundPlane === true
-                    ? SURFACE_GPU_PARAMS_PLANE_BYTES
-                    : SURFACE_GPU_PARAMS_FINITE_BYTES
-                : target.groundPlane === true
-                  ? // The plane kernel's struct appends the
-                    // plane block at the same frozen offset (the two are
-                    // mutually exclusive by the codegen throw).
-                    SURFACE_GPU_PARAMS_PLANE_BYTES
-                  : SURFACE_GPU_PARAMS_BYTES;
-    const paramsBufferSize =
-      baseParamsBufferSize +
-      (targetHasChaos ? SURFACE_GPU_CHAOS_BYTES : 0) +
-      (target.tiling ? SURFACE_GPU_TILING_BYTES : 0) +
-      (targetHasLensPost
-        ? isFourDTarget(target)
-          ? SURFACE_GPU_LENS4_POST_BYTES
-          : SURFACE_GPU_LENS_POST_BYTES
-        : 0);
     const paramsBuf = device.createBuffer({
       // Hybrid schedules append their live depth/map-range/bound block after
       // the legacy variant regions. Use the matching host allocation for
@@ -4532,128 +4887,21 @@ export class SurfaceComputeRenderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const shadeBuf = device.createBuffer({
-      // A patterned session's shade struct declares the calibration quartet
-      // at 224 (SURFACE_GPU_SHADE_PATTERN_BYTES); the march struct still
-      // ends at 224, and one buffer serves both pipelines of the pair — a
-      // struct never reads past its own size, so binding the larger buffer
-      // to the march pipeline is valid.
-      //
-      // An OPTICS session's per-frame pack carries the transport member
-      // the same way: at 224 when optics is alone (240 — the size the
-      // pattern quartet would take), after the quartet at 240 when both
-      // gates are live (SURFACE_GPU_SHADE_OPTICS_BYTES). Allocate the
-      // optics top either way — the renderer-envelope leg caught the
-      // missing growth as a failed queue.writeBuffer that left the
-      // uniform un-staged, silently invalidating EVERY dispatch that
-      // binds it (all rays stay ACTIVE, the budget exhausts them, the
-      // frame renders its seed backdrop).
-      // The pentagrid floor's tail: a floor session's shade struct declares
-      // the gated floor tail AFTER every other conditional member, so the
-      // shade buffer allocates it past the lighting/optics top either way —
-      // the optics top's own measured failure (the missing growth left the
-      // uniform un-staged) is the reason the term is here.
-      size:
-        (lighting
-          ? SURFACE_GPU_SHADE_LIGHTING_BYTES
-          : materials?.optics
-            ? SURFACE_GPU_SHADE_OPTICS_BYTES
-            : materials?.pattern
-              ? SURFACE_GPU_SHADE_PATTERN_BYTES
-              : SURFACE_GPU_SHADE_BYTES) +
-        (target.groundPlane === true ? SURFACE_GPU_SHADE_FLOOR_TAIL_BYTES : 0),
+      // The size is the session plan's (surfaceComputeSessionPlan):
+      // the per-gate top every frame's shade spec packs into.
+      size: shadeBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    // Re-wrapped copies: the kernel packers' bare Float32Array types
-    // (ArrayBufferLike-backed) don't satisfy writeBuffer's non-shared
-    // buffer requirement — the bench's own idiom. The BULB kernel never
-    // DECLARES the maps binding, but the explicit bind group layouts
-    // below keep entry 1 (a layout may carry entries a shader ignores),
-    // so that target binds one zero stride there rather than forking
-    // every layout/bind-group path. The ESCAPE kernel DOES read it (one
-    // GpuMap per chain link, the document's transform list being the
-    // formula sequence). A 4D target packs the GpuMap4 layout (144-byte
-    // stride: eight vec4s for the fold lanes, nine with the authored fold
-    // radii; its own field contract).
-    const mapsData = isSphereInversionTarget(target)
-      ? // The sphere-inversion table wire re-types binding 1 as
-        // array<vec4f> — the same buffer and layout entry every kind binds.
-        new Float32Array(sphereInversionGpuTablesFor(target.de).data)
-      : target.kind === "escape"
-        ? new Float32Array(packEscapeGpuMaps(target.de))
-        : target.kind === "escape4"
-          ? // The same chain one dimension up, in the GpuMap4
-            // layout — named BEFORE isForwardTarget, which no longer
-            // implies "bindingless".
-            new Float32Array(packEscape4GpuMaps(target.de))
-          : isSphairahedronTarget(target)
-            ? // The sphaira cores re-type binding 1 as the face/term/piece
-              // table wire (the sphereInversion convention).
-              new Float32Array(packSphairaGpuTables(target.de))
-            : isMengerTarget(target)
-              ? // The menger cores never declare the maps binding —
-                // zero stride, the bulb/sphereInversion convention.
-                new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
-              : isForwardTarget(target)
-                ? new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
-                : isFiniteSolidTarget(target)
-                  ? // The finite cores never declare the maps binding —
-                    // zero stride, the bulb/sphereInversion convention.
-                    new Float32Array(SURFACE_GPU_MAP_VEC4 * 4)
-                  : target.kind === "ifs4"
-                    ? new Float32Array(
-                        packSurfaceGpuMaps4(target.de, {
-                          stateBounds: targetStateBounds,
-                        }),
-                      )
-                    : new Float32Array(
-                        packSurfaceGpuMaps(target.de, {
-                          stateBounds: targetStateBounds,
-                        }),
-                      );
     const mapsBuf = device.createBuffer({
       size: mapsData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(mapsBuf, 0, mapsData);
-    // The shadeMaps stride contract: the packer's `materials` argument is
-    // present exactly when the kernel was generated with finish OR pattern
-    // true (the two gates just above), so an optics-only wire must NOT reach
-    // it — its slots would mint stride-3 bytes for a stride-1 kernel. The
-    // optical model rides its OWN frozen buffer below.
-    const shadeMaterialSlots =
-      materials && (materials.finish || materials.pattern)
-        ? materials.slots
-        : undefined;
-    const shadeMapsData = new Float32Array(
-      packSurfaceGpuShadeMaps(colors, trapIndices, shadeMaterialSlots),
-    );
     const shadeMapsBuf = device.createBuffer({
       size: shadeMapsData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(shadeMapsBuf, 0, shadeMapsData);
-    // The optical transport's lane buffer: the frozen opticsMaps layout,
-    // adopted now that the kernel declares binding 13. Created only under
-    // the wire's optics gate — a classic session allocates nothing and
-    // binds nothing at 13/14/15 (the invariant "packer presence == codegen
-    // gates", the shadeMaps gate's own rule one buffer over).
-    // The sphere-inversion glass sessions append the joint pool's
-    // per-sample jitter tail (finite-transport-work.ts), zero until a joint
-    // frame writes it; the lanes above it keep their frozen offsets.
-    const opticsLanes = materials?.optics
-      ? packSurfaceGpuOpticsMaps(materials.slots)
-      : null;
-    const opticsMapsData = opticsLanes
-      ? siChunkPaths > 0
-        ? (() => {
-            const out = new Float32Array(
-              opticsLanes.length + SPHERE_INVERSION_JOINT_SAMPLES_MAX * 4,
-            );
-            out.set(opticsLanes);
-            return out;
-          })()
-        : new Float32Array(opticsLanes)
-      : null;
     const opticsMapsBuf = opticsMapsData
       ? device.createBuffer({
           size: opticsMapsData.byteLength,
@@ -4785,6 +5033,8 @@ export class SurfaceComputeRenderer {
     return new SurfaceComputeRenderer({
       device,
       target,
+      settings,
+      shape: surfaceComputeSessionShape(plan),
       marchPipeline,
       marchLayout,
       shadePipeline,
@@ -4961,7 +5211,12 @@ export class SurfaceComputeRenderer {
   private uploadedLutVersion: number | null = null;
   private uploadedBalloonLutVersion: number | null = null;
   private readonly device: GPUDevice;
-  private readonly target: SurfaceComputeAnyTarget;
+  /** The system's target — replaced in place only by {@link setSystem},
+   * whose admission keeps every pipeline and buffer below valid for it. */
+  private target: SurfaceComputeAnyTarget;
+  /** See {@link SurfaceComputeRendererInit.settings}. */
+  private readonly sessionSettings: SurfaceComputeSessionSettings | null;
+  private readonly sessionShape: SurfaceComputeSessionShape | null;
   private readonly marchPipeline: GPUComputePipeline;
   private readonly marchLayout: GPUBindGroupLayout;
   private readonly shadePipeline: GPUComputePipeline;
@@ -5028,8 +5283,9 @@ export class SurfaceComputeRenderer {
   private readonly transportDump: boolean;
   /** The 4D closed-solid session's built solid (init.condensationSolid4):
    * the canonical-pose fast body's per-pass gate reads the LIVE pose
-   * against it every spec assembly. Null elsewhere. */
-  private readonly condensationSolid4: CondensationSolid4 | null;
+   * against it every spec assembly. Null elsewhere; {@link setSystem}
+   * re-derives it with the target it swaps in. */
+  private condensationSolid4: CondensationSolid4 | null;
 
   /** Public over a NAMED init object rather than private over sixteen
    * positional GPU resources — see {@link SurfaceComputeRendererInit} for
@@ -5039,6 +5295,8 @@ export class SurfaceComputeRenderer {
   constructor(init: SurfaceComputeRendererInit) {
     this.device = init.device;
     this.target = init.target;
+    this.sessionSettings = init.settings ?? null;
+    this.sessionShape = init.shape ?? null;
     this.marchPipeline = init.marchPipeline;
     this.marchLayout = init.marchLayout;
     this.shadePipeline = init.shadePipeline;
@@ -5437,6 +5695,92 @@ export class SurfaceComputeRenderer {
     if (next.h === current.h) return;
     this.cancel();
     this.target.tiling = next;
+  }
+
+  /**
+   * Whether {@link setSystem} would accept `system`: null when it would,
+   * else the refusal's reason. Plans the system under this session's own
+   * settings and compares the shapes, touching no device state — the exact
+   * predicate the swap applies, so a caller can pre-flight a morph path
+   * against it.
+   */
+  systemMismatch(system: SurfaceComputeSessionSystem): string | null {
+    const planned = this.planSystem(system);
+    return planned.ok ? null : planned.reason;
+  }
+
+  /**
+   * Retarget the LIVE session at `system` without a new device, pipeline or
+   * buffer: the continuous-motion block's in-place morph. Admitted only for
+   * a route kind in {@link SURFACE_COMPUTE_SWAP_KINDS} whose
+   * {@link SurfaceComputeSessionShape} equals the session's — the same
+   * kernel text and the same buffer sizes. Cancels any in-flight or queued
+   * frame first (they resolve null, so no frame presents a mix of two
+   * systems), then rewrites the per-system storage buffers create() filled
+   * (maps, shadeMaps, opticsMaps); the params and shade uniforms are packed
+   * from the live target every frame already. The frame loop's own state —
+   * fence calibration, cost models, LUT uploads — survives: none of it
+   * describes the system, and a morph's cost moves smoothly. Returns null
+   * when the swap happened, or the refusal's reason with the session
+   * untouched; the caller then re-enters the session classically.
+   */
+  setSystem(system: SurfaceComputeSessionSystem): string | null {
+    const planned = this.planSystem(system);
+    if (!planned.ok) return planned.reason;
+    const { plan } = planned;
+    this.cancel();
+    const queue = this.device.queue;
+    queue.writeBuffer(this.mapsBuf, 0, plan.mapsData);
+    queue.writeBuffer(this.shadeMapsBuf, 0, plan.shadeMapsData);
+    if (this.opticsMapsBuf !== null && plan.opticsMapsData !== null) {
+      queue.writeBuffer(this.opticsMapsBuf, 0, plan.opticsMapsData);
+    }
+    this.target = system.target;
+    this.condensationSolid4 = plan.condensationSolidParts?.solid4 ?? null;
+    // The speculative replay's prediction describes the old geometry's
+    // pending pixels: stale, it would only cost speculation, but nothing
+    // in it carries over to the new system.
+    this.transportPendingPrediction = null;
+    return null;
+  }
+
+  private planSystem(
+    system: SurfaceComputeSessionSystem,
+  ):
+    | { ok: true; plan: SurfaceComputeSessionPlan }
+    | { ok: false; reason: string } {
+    if (this.destroyed || this.isLost) {
+      return { ok: false, reason: "the session is gone" };
+    }
+    if (this.sessionSettings === null || this.sessionShape === null) {
+      return { ok: false, reason: "the session was built without a plan" };
+    }
+    if (!SURFACE_COMPUTE_SWAP_KINDS.has(system.target.kind)) {
+      return {
+        ok: false,
+        reason: `a ${system.target.kind} session is never retargeted in place`,
+      };
+    }
+    let plan: SurfaceComputeSessionPlan;
+    try {
+      plan = surfaceComputeSessionPlan(
+        system,
+        this.sessionSettings,
+        this.device.limits,
+      );
+    } catch (e) {
+      return {
+        ok: false,
+        reason: `the system cannot be planned: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      };
+    }
+    const reason = surfaceComputeSessionShapeMismatch(
+      this.sessionShape,
+      surfaceComputeSessionShape(plan),
+    );
+    return reason === null ? { ok: true, plan } : { ok: false, reason };
   }
 
   /** Cancel, then tear the device down — immediately if nothing is in
