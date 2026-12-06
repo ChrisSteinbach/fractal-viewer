@@ -167,6 +167,10 @@ they say more.
   blocks are the SAME (a trap that glides rather than pops) is
   `canonicalJson`'s key-order-insensitive text, exported as the one such
   test (`surface-block-leg.ts` compares a leg's fixed fields through it).
+  The nearest-turn rule, `nearestAngle`, is exported with a period
+  (default 2π) for the same reason: `surface-look-morph.ts` turns the light's
+  azimuth (360°) and the pentagrid floor's phases (1) and rotation (72°) by
+  it rather than restating it.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
   nudge of every field, clamps mirror sliders, optional keys preserved;
   `wildcard` adds structural kicks. `SEEDED_MUTATION_ALGORITHM_VERSION` is

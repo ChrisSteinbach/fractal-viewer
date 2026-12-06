@@ -10,6 +10,7 @@ import {
   lerpSphairahedron,
   lerpSystem,
   lerpTiling,
+  nearestAngle,
 } from "./morph";
 import type { MorphSystem } from "./morph";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
@@ -91,6 +92,17 @@ describe("lerpSystem rotation", () => {
     // 350deg -> 10deg is a +20deg turn through 360deg, so the midpoint sits
     // at 360deg (2*PI), not at the raw numeric midpoint (180deg = PI).
     expect(mid.transforms[0].rotation[0]).toBeCloseTo(2 * Math.PI, 10);
+  });
+});
+
+describe("nearestAngle", () => {
+  it("picks the representative within half a period of any period", () => {
+    // 350 -> 10 on a 360 circle is +20 through 360, so 10 reads as 370.
+    expect(nearestAngle(350, 10, 360)).toBe(370);
+  });
+
+  it("wraps a phase on a unit circle the short way across 1", () => {
+    expect(nearestAngle(0.95, 0.05, 1)).toBeCloseTo(1.05, 12);
   });
 });
 
