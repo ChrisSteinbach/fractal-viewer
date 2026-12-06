@@ -133,7 +133,11 @@
  * session's own opening eye for R = 0.35 and 0.9 raw-ball radii, and a
  * flat featureless frame at every R.
  */
-import type { SurfaceDE, SurfaceDistanceSample } from "./surface-de";
+import type {
+  SurfaceBall,
+  SurfaceDE,
+  SurfaceDistanceSample,
+} from "./surface-de";
 import type { SurfaceDE4 } from "./surface-de-4d";
 import type { Vec3, Vec4 } from "./types";
 import { inversionDistanceLowerBound } from "./inversion";
@@ -240,6 +244,21 @@ export function balloonBall(de: SurfaceDE): { center: Vec3; radius: number } {
     return { center: [0, 0, 0], radius: de.visibleBoundingRadius };
   }
   return { center: de.boundCenter, radius: de.boundingRadius };
+}
+
+/**
+ * The ball a Surface block leg encloses this frame with: the build's
+ * {@link SurfaceDE.enclosure} when the balloon encloses the raw attractor
+ * (no final lens) and the build certified one, else {@link balloonBall}.
+ * A lens system's ball is its origin-centred visible bound, and a leg
+ * between lens systems places about the origin, so that ball is already
+ * exact about the leg's centre.
+ */
+export function balloonEnclosure(de: SurfaceDE): SurfaceBall {
+  if (de.final === null && de.foldFinal === null && de.enclosure) {
+    return de.enclosure;
+  }
+  return balloonBall(de);
 }
 
 /** Build the balloon for a DE at normalized radius `rMult` (multiples of

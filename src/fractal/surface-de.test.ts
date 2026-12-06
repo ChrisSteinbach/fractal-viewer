@@ -3479,6 +3479,119 @@ describe("probe-fit centered bounding ball", () => {
     expect(centerOffset).toBeLessThan(shifted.boundingRadius);
   });
 
+  it("certifies no enclosure unless the build asks for one", () => {
+    const transforms = presetTransforms("menger");
+    const plain = buildSurfaceDE(transforms);
+    const { enclosure, ...rest } = buildSurfaceDE(
+      transforms,
+      null,
+      { order: 1, plane: "xz" },
+      { enclosureCenter: [0.2, -0.1, 0.3] },
+    );
+
+    expect(plain.enclosure).toBeUndefined();
+    expect(enclosure).toBeDefined();
+    // Asking adds the field and changes nothing else.
+    expect(rest).toEqual(plain);
+  });
+
+  it("certifies the raw attractor about the centre it is asked for", () => {
+    // A centre the build did not choose, near an attractor the fit wins
+    // on, checked against a sample from another seed than the build's probe.
+    const transforms = translated(sierpinskiTetrahedron(), [5, -3, 4]);
+    const center: Vec3 = [4.6, -2.5, 4.4];
+    const de = buildSurfaceDE(
+      transforms,
+      null,
+      { order: 1, plane: "xz" },
+      { enclosureCenter: center },
+    );
+    const cloud = runChaosGame(transforms, 24_000, mulberry32(777), null, {
+      order: 1,
+      plane: "xz",
+    });
+    let farthest = 0;
+    for (let i = 0; i < cloud.count; i++) {
+      farthest = Math.max(
+        farthest,
+        Math.hypot(
+          cloud.positions[i * 3] - center[0],
+          cloud.positions[i * 3 + 1] - center[1],
+          cloud.positions[i * 3 + 2] - center[2],
+        ),
+      );
+    }
+
+    expect(de.enclosure?.center).toEqual(center);
+    expect(farthest).toBeLessThanOrEqual(de.enclosure?.radius ?? 0);
+  });
+
+  it("matches the origin bound about the origin when the origin ball wins", () => {
+    const transforms = presetTransforms("menger");
+    const de = buildSurfaceDE(
+      transforms,
+      null,
+      { order: 1, plane: "xz" },
+      { enclosureCenter: [0, 0, 0] },
+    );
+
+    expect(de.boundCenter).toEqual([0, 0, 0]);
+    // The same probe and pad; only the probe's float32 storage differs.
+    expect(de.enclosure?.radius).toBeCloseTo(de.boundingRadius, 6);
+  });
+
+  it("is no looser than a fitted bound about the fit's own centre", () => {
+    const transforms = translated(sierpinskiTetrahedron(), [5, -3, 4]);
+    const { boundCenter } = buildSurfaceDE(transforms);
+    const de = buildSurfaceDE(
+      transforms,
+      null,
+      { order: 1, plane: "xz" },
+      { enclosureCenter: boundCenter },
+    );
+
+    expect(Math.hypot(...boundCenter)).toBeGreaterThan(0);
+    expect(de.enclosure?.radius).toBeLessThanOrEqual(de.boundingRadius + 1e-12);
+  });
+
+  it("certifies a schedule's level-0 set, the set its bound encloses", () => {
+    const schedule = PRESET_SCHEDULES.spongeOfFerns;
+    if (!schedule) throw new Error("the spongeOfFerns schedule is missing");
+    const transforms = presetTransforms("spongeOfFerns");
+    const hybrid = schedule();
+    const center: Vec3 = [0.1, -0.2, 0.15];
+    const de = buildSurfaceDE(
+      transforms,
+      null,
+      { order: 1, plane: "xz" },
+      { schedule: hybrid, enclosureCenter: center },
+    );
+    // Another seed than the build's level-0 probe, through the same schedule.
+    const cloud = runChaosGame(
+      transforms,
+      24_000,
+      mulberry32(777),
+      null,
+      { order: 1, plane: "xz" },
+      undefined,
+      { transforms: hybrid.transforms, depth: de.schedule?.depth ?? 0 },
+    );
+    let farthest = 0;
+    for (let i = 0; i < cloud.count; i++) {
+      farthest = Math.max(
+        farthest,
+        Math.hypot(
+          cloud.positions[i * 3] - center[0],
+          cloud.positions[i * 3 + 1] - center[1],
+          cloud.positions[i * 3 + 2] - center[2],
+        ),
+      );
+    }
+
+    expect(de.schedule?.depth).toBeGreaterThan(0);
+    expect(farthest).toBeLessThanOrEqual(de.enclosure?.radius ?? 0);
+  });
+
   it("restores a plain off-origin ball's center offset in its certified origin-visible radius", () => {
     const d: Vec3 = [5, -3, 4];
     const shiftedTransforms = translated(sierpinskiTetrahedron(), d);

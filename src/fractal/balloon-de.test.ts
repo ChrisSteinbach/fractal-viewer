@@ -4,6 +4,7 @@ import {
   balloonPaletteCoordinate,
   balloonBall,
   balloonBall4,
+  balloonEnclosure,
   buildBalloon,
   buildBalloon4,
   buildBalloonFromBall,
@@ -373,6 +374,47 @@ describe("balloon-de", () => {
       const ball = balloonBall(de);
       expect(ball.center).toEqual([0, 0, 0]);
       expect(ball.radius).toBe(de.visibleBoundingRadius);
+    });
+
+    it("encloses a plain frame with the build's enclosure", () => {
+      const de = buildSurfaceDE(
+        defaultTransforms(),
+        null,
+        { order: 1, plane: "xz" },
+        { enclosureCenter: [0.1, 0.2, -0.1] },
+      );
+
+      expect(de.enclosure).toBeDefined();
+      expect(balloonEnclosure(de)).toBe(de.enclosure);
+    });
+
+    it("keeps a lens system's visible ball even when the build certified an enclosure", () => {
+      // The enclosure certifies the RAW attractor; the lens shows its image.
+      const final: Transform = {
+        id: 99,
+        position: [0.15, -0.1, 0.05],
+        rotation: [0.25, 0.4, 0.1],
+        scale: [0.85, 0.85, 0.85],
+        variations: [{ type: "boxfold", weight: 1 }],
+      };
+      const de = buildSurfaceDE(
+        defaultTransforms(),
+        final,
+        { order: 1, plane: "xz" },
+        { enclosureCenter: [0.1, 0.2, -0.1] },
+      );
+
+      expect(de.enclosure).toBeDefined();
+      expect(balloonEnclosure(de)).toEqual(balloonBall(de));
+    });
+
+    it("falls back to the balloon's own ball when the build certified none", () => {
+      const de = buildSurfaceDE(defaultTransforms(), null, {
+        order: 1,
+        plane: "xz",
+      });
+
+      expect(balloonEnclosure(de)).toEqual(balloonBall(de));
     });
 
     it("margins the raw radius into rho and scales it by rMult into R", () => {

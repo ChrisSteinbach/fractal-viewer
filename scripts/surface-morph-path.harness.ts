@@ -34,6 +34,20 @@
  * floor, lighting, finishes or tiling. The two columns share each sample's
  * DE build. COSTS times the pieces of one pre-flight.
  *
+ * PLACEMENTS: over the legs compute draws in place, the ball the floor and
+ * balloon sit under at each sample. BEFORE is the per-frame ball a session
+ * install would place from the frame's DE alone; AFTER is
+ * `surfaceLegPlacementBall` over the frame's certified ball about the
+ * lerped centre (a plain 3D IFS frame is rebuilt with that
+ * `enclosureCenter`; every other kind's ball is origin-centred, as are its
+ * legs). A JUMP is an adjacent-sample step in the ball's bottom (the
+ * floor's height) over 1% of the radius AND over four times the
+ * straight-lerp step. GROWTH is how far the placement had to exceed the
+ * lerped radius to stay an enclosing ball, and ENCLOSED checks that every
+ * placed ball contains its frame's certified ball: exactly in between, and
+ * to the probe's float32 storage (1e-6 R) at the endpoints, which are the
+ * keyframes' own balls. BEFORE reuses the program check's DE builds.
+ *
  * Run:
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/surface-morph-path
  * Report: scripts/out/surface-morph-path/report.txt, rewritten as each
@@ -46,6 +60,9 @@ import { fileURLToPath } from "node:url";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegSamples,
+  surfaceLegPlacementBall,
+  surfaceLegPlacementCenter,
 } from "../src/app/surface-block-leg";
 import type {
   SurfaceBlockLegAdmission,
@@ -105,8 +122,13 @@ import {
 } from "../src/fractal/presets";
 import type { Preset } from "../src/fractal/presets";
 import { mulberry32 } from "../src/fractal/rng";
+import {
+  balloonBall,
+  balloonBall4,
+  balloonEnclosure,
+} from "../src/fractal/balloon-de";
 import { buildSurfaceDE } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
+import type { SurfaceBall, SurfaceDE } from "../src/fractal/surface-de";
 import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
 import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
 import type { Transform, Vec3 } from "../src/fractal/types";
@@ -205,12 +227,22 @@ type BuiltDE =
   | { kind: "escape4"; de: EscapeDE4 }
   | { kind: "bulb"; de: BulbDE };
 
-/** The DE a classic session of `kind` builds for `sample`. */
-function buildDE(sample: SurfaceBlockLegEnd, kind: SurfaceRouteKind): BuiltDE {
+/** The DE a classic session of `kind` builds for `sample`; a 3D IFS build
+ * also certifies its enclosure about `enclosureCenter` when one is given. */
+function buildDE(
+  sample: SurfaceBlockLegEnd,
+  kind: SurfaceRouteKind,
+  enclosureCenter?: Vec3,
+): BuiltDE {
   const { transforms: t, finalTransform: f, symmetry: s } = sample;
   switch (kind) {
     case "ifs":
-      return { kind, de: buildSurfaceDE(t, f, s) };
+      return {
+        kind,
+        de: enclosureCenter
+          ? buildSurfaceDE(t, f, s, { enclosureCenter })
+          : buildSurfaceDE(t, f, s),
+      };
     case "ifs4":
       return { kind, de: buildSurfaceDE4(t, f, s) };
     case "escape":
@@ -417,12 +449,158 @@ function judge<P>(
 function judgeLeg(
   from: SurfaceBlockLegEnd,
   to: SurfaceBlockLegEnd,
-): { compute: EngineVerdict; webgl: EngineVerdict } {
+): { compute: EngineVerdict; webgl: EngineVerdict; builds: LegBuilds } {
   const builds = new LegBuilds();
   return {
     compute: judge(from, to, true, computeProgram(builds)),
     webgl: judge(from, to, false, webglProgram(builds)),
+    builds,
   };
+}
+
+/** The ball a session install places for a frame, from its DE alone. */
+function sessionBall(built: BuiltDE): SurfaceBall {
+  switch (built.kind) {
+    case "ifs":
+      return balloonBall(built.de);
+    case "ifs4":
+      return balloonBall4(built.de);
+    default:
+      return { center: [0, 0, 0], radius: built.de.boundingRadius };
+  }
+}
+
+/** The frame's certified ball about the leg's centre: a plain 3D IFS
+ * frame rebuilt with that enclosure centre, any other frame its own
+ * origin-centred ball, which is already exact there. */
+function frameBall(
+  sample: SurfaceBlockLegEnd,
+  kind: SurfaceRouteKind,
+  built: BuiltDE,
+  center: Vec3,
+): SurfaceBall {
+  if (
+    built.kind === "ifs" &&
+    built.de.final === null &&
+    built.de.foldFinal === null
+  ) {
+    const rebuilt = buildDE(sample, kind, center);
+    if (rebuilt.kind === "ifs") return balloonEnclosure(rebuilt.de);
+  }
+  return sessionBall(built);
+}
+
+interface PlacementStat {
+  scale: number;
+  lerpStep: number;
+  before: number;
+  after: number;
+  growth: number;
+  enclosed: boolean;
+}
+
+/** BEFORE and AFTER placement balls along one admitted leg (header). */
+function placementStat(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  kind: SurfaceRouteKind,
+  builds: LegBuilds,
+): PlacementStat {
+  const n = SURFACE_BLOCK_LEG_SAMPLES;
+  const samples = surfaceBlockLegSamples(from, to);
+  const builts = samples.map((sample) => builds.of(sample, kind));
+  const chosen = builts.map(sessionBall);
+  const departure = chosen[0];
+  const arrival = chosen[n];
+  const frames = samples.map((sample, k) =>
+    frameBall(
+      sample,
+      kind,
+      builts[k],
+      surfaceLegPlacementCenter(departure, arrival, k / n),
+    ),
+  );
+  const placed = frames.map((frame, k) =>
+    surfaceLegPlacementBall(departure, arrival, frame, k / n),
+  );
+  const bottom = (b: SurfaceBall): number => b.center[1] - b.radius;
+  const maxStep = (balls: SurfaceBall[]): number => {
+    let step = 0;
+    for (let k = 1; k <= n; k++) {
+      step = Math.max(step, Math.abs(bottom(balls[k]) - bottom(balls[k - 1])));
+    }
+    return step;
+  };
+  let growth = 0;
+  let enclosed = true;
+  for (let k = 0; k <= n; k++) {
+    const lerped =
+      departure.radius + (arrival.radius - departure.radius) * (k / n);
+    const p = placed[k];
+    growth = Math.max(growth, p.radius - lerped);
+    const b = frames[k];
+    // Interior samples enclose by construction. The endpoints are the
+    // keyframes' own balls, certified from the float64 orbit, while the
+    // enclosure reads the probe's float32 storage: about 1e-8 R apart.
+    const slack =
+      k === 0 || k === n ? p.radius * 1e-6 : p.radius * 1e-12 + 1e-12;
+    const contains =
+      Math.hypot(
+        b.center[0] - p.center[0],
+        b.center[1] - p.center[1],
+        b.center[2] - p.center[2],
+      ) +
+        b.radius <=
+      p.radius + slack;
+    if (!contains) enclosed = false;
+  }
+  return {
+    scale: Math.max(departure.radius, arrival.radius),
+    lerpStep: Math.abs(bottom(arrival) - bottom(departure)) / n,
+    before: maxStep(chosen),
+    after: maxStep(placed),
+    growth,
+    enclosed,
+  };
+}
+
+/** PLACEMENTS tallies over a set of legs, by route kind. */
+class Placements {
+  private readonly stats = new Map<string, PlacementStat[]>();
+  private readonly worst: { name: string; stat: PlacementStat }[] = [];
+  add(kind: string, name: string, stat: PlacementStat): void {
+    this.stats.set(kind, [...(this.stats.get(kind) ?? []), stat]);
+    this.worst.push({ name: `${name} [${kind}]`, stat });
+  }
+  lines(indent: string): string[] {
+    const pct = (v: number): string => `${(100 * v).toFixed(2)}%`;
+    const jumpy = (step: number, s: PlacementStat): boolean =>
+      step > Math.max(0.01 * s.scale, 4 * s.lerpStep);
+    const out = [
+      `${indent}PLACEMENTS over the legs drawn in place on compute (floor height = the ball's bottom; % of R):`,
+    ];
+    for (const [kind, ss] of this.stats) {
+      out.push(
+        `${indent}  ${kind.padEnd(8)} legs ${String(ss.length).padStart(3)}` +
+          `  jumps before ${String(ss.filter((s) => jumpy(s.before, s)).length).padStart(3)}` +
+          ` after ${String(ss.filter((s) => jumpy(s.after, s)).length).padStart(3)}` +
+          `  worst step before ${pct(Math.max(...ss.map((s) => s.before / s.scale)))}` +
+          ` after ${pct(Math.max(...ss.map((s) => s.after / s.scale)))}` +
+          `  worst growth ${pct(Math.max(...ss.map((s) => s.growth / s.scale)))}` +
+          `  enclosed ${ss.every((s) => s.enclosed) ? "all" : "NOT ALL"}`,
+      );
+    }
+    const worst = this.worst
+      .slice()
+      .sort((a, b) => b.stat.after / b.stat.scale - a.stat.after / a.stat.scale)
+      .slice(0, 3);
+    for (const { name, stat } of worst) {
+      out.push(
+        `${indent}  worst after: ${name} step ${pct(stat.after / stat.scale)} (before ${pct(stat.before / stat.scale)}, lerp ${pct(stat.lerpStep / stat.scale)}, growth ${pct(stat.growth / stat.scale)})`,
+      );
+    }
+    return out;
+  }
 }
 
 /** A refusal reason with its numbers masked, for tallies. */
@@ -526,6 +704,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
   // PRESET PAIRS
   const presetCompute = new Column("COMPUTE (compute available)");
   const presetWebgl = new Column("WEBGL ARMS (no compute)");
+  const presetPlacements = new Placements();
   let pairs = 0;
   let sameKind = 0;
   for (let i = 0; i < ends.length; i++) {
@@ -539,6 +718,13 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
       const v = judgeLeg(A.end, B.end);
       presetCompute.add(A.kind, v.compute, name);
       presetWebgl.add(A.kind, v.webgl, name);
+      if (v.compute.full?.admitted) {
+        presetPlacements.add(
+          A.kind,
+          name,
+          placementStat(A.end, B.end, A.kind, v.builds),
+        );
+      }
     }
   }
   say();
@@ -551,6 +737,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
   for (const c of presetCompute.inPlace) say(`    ${c}`);
   say(`  drawn in place on WebGL (${String(presetWebgl.inPlace.length)}):`);
   for (const c of presetWebgl.inPlace) say(`    ${c}`);
+  report.push(...presetPlacements.lines("  "));
   flush("preset pairs");
 
   // EDIT PAIRS
@@ -561,6 +748,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
   for (const amount of EDIT_AMOUNTS) {
     const editCompute = new Column("COMPUTE (compute available)");
     const editWebgl = new Column("WEBGL ARMS (no compute)");
+    const editPlacements = new Placements();
     let legs = 0;
     for (const A of ends) {
       for (let seed = 0; seed < EDIT_SEEDS; seed++) {
@@ -577,6 +765,13 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
         const v = judgeLeg(A.end, B);
         editCompute.add(A.kind, v.compute, name);
         editWebgl.add(A.kind, v.webgl, name);
+        if (v.compute.full?.admitted) {
+          editPlacements.add(
+            A.kind,
+            name,
+            placementStat(A.end, B, A.kind, v.builds),
+          );
+        }
       }
     }
     say(
@@ -584,6 +779,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
     );
     report.push(...editCompute.lines("    "));
     report.push(...editWebgl.lines("    "));
+    report.push(...editPlacements.lines("    "));
     flush(`edit pairs at ${String(amount)}`);
   }
 

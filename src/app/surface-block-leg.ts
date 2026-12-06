@@ -56,9 +56,10 @@ import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import { canonicalJson, lerpSystem } from "../fractal/morph";
 import type { MorphSystem } from "../fractal/morph";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { TwistAuthored } from "../fractal/twist";
-import type { HybridSchedule } from "../fractal/types";
+import type { HybridSchedule, Vec3 } from "../fractal/types";
 import {
   deriveSurfaceEligibility,
   surfaceDescentRecordCount,
@@ -225,6 +226,62 @@ export function admitSurfaceBlockLeg<P>(
     }
   }
   return { admitted: true, kind };
+}
+
+/**
+ * The centre an admitted leg places its floor, balloon and focus about at
+ * `t`: the endpoint balls' centres, lerped. A frame's DE build certifies
+ * its enclosure about this centre (`SurfaceDEBuildOptions.enclosureCenter`)
+ * before {@link surfaceLegPlacementBall} reads it. The endpoint centres
+ * come back by reference.
+ */
+export function surfaceLegPlacementCenter(
+  from: SurfaceBall,
+  to: SurfaceBall,
+  t: number,
+): Vec3 {
+  if (t <= 0) return from.center;
+  if (t >= 1) return to.center;
+  return [
+    from.center[0] + (to.center[0] - from.center[0]) * t,
+    from.center[1] + (to.center[1] - from.center[1]) * t,
+    from.center[2] + (to.center[2] - from.center[2]) * t,
+  ];
+}
+
+/**
+ * The ball an admitted leg places a Surface session's floor, balloon or
+ * focus under at `t`, between the departure's ball `from` and the
+ * arrival's `to`. The centre lerps ({@link surfaceLegPlacementCenter}). The
+ * radius lerps too, then grows just enough to enclose `frame`, a ball the
+ * frame's own DE certified: `balloonEnclosure` of a frame built with its
+ * `enclosureCenter` at this centre, or a kind's origin-centred ball. A
+ * frame ball centred elsewhere still encloses, by the triangle inequality,
+ * only more loosely. So VALIDITY is the frame's own, and the GLIDE is the
+ * endpoints': a frame that fits inside the lerped ball changes nothing.
+ * Placing each frame's own bound instead jumps wherever adjacent frames'
+ * bounds choose differently; `scripts/surface-morph-path.harness.ts`
+ * measures both. Endpoints come back by reference (`lerpSystem`'s contract).
+ */
+export function surfaceLegPlacementBall(
+  from: SurfaceBall,
+  to: SurfaceBall,
+  frame: SurfaceBall,
+  t: number,
+): SurfaceBall {
+  if (t <= 0) return from;
+  if (t >= 1) return to;
+  const center = surfaceLegPlacementCenter(from, to, t);
+  const need =
+    Math.hypot(
+      frame.center[0] - center[0],
+      frame.center[1] - center[1],
+      frame.center[2] - center[2],
+    ) + frame.radius;
+  return {
+    center,
+    radius: Math.max(from.radius + (to.radius - from.radius) * t, need),
+  };
 }
 
 /** The subject block `end` carries, by its user-facing name, or null. */

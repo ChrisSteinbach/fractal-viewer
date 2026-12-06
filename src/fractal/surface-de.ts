@@ -661,6 +661,34 @@ function projectFitOntoAxis(
   fit.radius = Math.sqrt(maxSq);
 }
 
+/**
+ * A bound's own certification about an arbitrary centre: the probe's
+ * farthest point from `center`, padded by the convention both bound
+ * candidates use (`RADIUS_PAD`, then 1e-3), raised to the analytic
+ * `closure` there when one applies. It is exact about `center`, not a
+ * triangle inequality off a chosen ball, so it moves continuously with
+ * the cloud and the centre.
+ */
+function certifiedRadiusAbout(
+  probe: ChaosGameResult,
+  closure: ((center: Vec3) => number) | null,
+  center: Vec3,
+): number {
+  const p = probe.positions;
+  let far = 0;
+  for (let i = 0; i < probe.count; i++) {
+    far = Math.max(
+      far,
+      Math.hypot(
+        p[i * 3] - center[0],
+        p[i * 3 + 1] - center[1],
+        p[i * 3 + 2] - center[2],
+      ),
+    );
+  }
+  return Math.max(far * RADIUS_PAD + 1e-3, closure ? closure(center) : 0);
+}
+
 /** Concatenate probe windows into the single cloud the fit, the origin ball
  * and the native-carrier calibration all read. */
 function mergeChaosProbes(probes: readonly ChaosGameResult[]): ChaosGameResult {
@@ -1165,6 +1193,12 @@ export const SYM_PLANE_CODE: Readonly<
   zw: 2,
 };
 
+/** An enclosing ball in the attractor's world space. */
+export interface SurfaceBall {
+  center: Vec3;
+  radius: number;
+}
+
 /** Everything the marcher needs, precomputed: the wire format the GLSL
  * uniforms are packed from. */
 export interface SurfaceDE {
@@ -1197,6 +1231,19 @@ export interface SurfaceDE {
    * is unchanged while off-center attractors stop paying their offset as
    * slack through every level (brief §3.2, factor B). */
   boundCenter: Vec3;
+  /**
+   * The ball about {@link SurfaceDEBuildOptions.enclosureCenter} that the
+   * bound's own certification gives the RAW attractor (a schedule's level-0
+   * set when one is present): the probe's farthest point from that centre,
+   * padded as both bound candidates are, raised to the analytic closure
+   * there. Present only when the build was asked for it. A Surface block
+   * leg places its floor and balloon about a lerped centre, and this is the
+   * frame's own certified radius there. It moves continuously with the
+   * frame, while the bound itself can switch between its fitted and origin
+   * balls from one frame to the next (`balloonEnclosure`,
+   * `surfaceLegPlacementBall`).
+   */
+  enclosure?: SurfaceBall;
   /** Origin-centred radius bounding the VISIBLE set `F(attractor)`. Without a
    * final transform this is `|boundCenter| + boundingRadius`; a final lens
    * replaces it with the corresponding origin-visible image bound. */
@@ -1288,6 +1335,10 @@ export interface SurfaceDE {
 export interface SurfaceDEBuildOptions {
   condensationDepthBand?: CondensationDepthBand;
   schedule?: HybridSchedule | null;
+  /** Also certify the raw attractor about this centre
+   * ({@link SurfaceDE.enclosure}). Absent builds no enclosure and leaves
+   * every other field as it was. */
+  enclosureCenter?: Vec3;
 }
 
 /** Minimal shared shape accepted by {@link surfaceOriginVisibleRadius}. The
@@ -3043,6 +3094,9 @@ export function buildSurfaceDE(
   let probe = aProbe;
   let boundingRadius = aBoundingRadius;
   let boundCenter = aBoundCenter;
+  // The closure the bound's certification is raised to: level 0's under a
+  // schedule, beside its probe. SurfaceDE.enclosure certifies with both.
+  let probeClosure = condensationInvariantRadius;
   let scheduleDE: SurfaceScheduleDE | undefined;
   if (
     preparedSchedule &&
@@ -3117,12 +3171,22 @@ export function buildSurfaceDE(
         radius,
         escapeRadius: ESCAPE_FACTOR * radius,
       };
-      if (d === 0) probe = levelProbe;
+      if (d === 0) {
+        probe = levelProbe;
+        probeClosure = certifiedRadius;
+      }
     }
     scheduleDE = { maps: scheduleMaps, depth, bounds };
     boundingRadius = bounds[0].radius;
     boundCenter = bounds[0].center;
   }
+  const enclosureCenter = options.enclosureCenter;
+  const enclosure: SurfaceBall | undefined = enclosureCenter
+    ? {
+        center: [enclosureCenter[0], enclosureCenter[1], enclosureCenter[2]],
+        radius: certifiedRadiusAbout(probe, probeClosure, enclosureCenter),
+      }
+    : undefined;
 
   // Stage-2 bound data, centered on that fitted ball: the skips must
   // lower-bound `|invM·pre + invT − boundCenter|`, i.e. the sigma and
@@ -3413,6 +3477,7 @@ export function buildSurfaceDE(
     },
     boundingRadius,
     boundCenter,
+    ...(enclosure ? { enclosure } : {}),
     visibleBoundingRadius,
     patternCalibration,
     escapeRadius: ESCAPE_FACTOR * boundingRadius,

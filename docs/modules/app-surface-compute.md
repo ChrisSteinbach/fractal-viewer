@@ -211,6 +211,29 @@ they say more.
   authoring edits hold ONE program on every engine that can draw the
   departure; the cheap pre-flight costs at most 2.8 ms, the full one up to
   1.86 s (mandelboxKifs), DE builds all of it.
+  PLACEMENT (`surfaceLegPlacementCenter`, `surfaceLegPlacementBall`): a
+  swap would re-derive the floor, balloon and focus balls from each
+  frame's own DE. Those jump wherever adjacent frames' bounds choose
+  differently: the 3D bound switches between its Ritter fit and the
+  origin ball, and the fit itself jumps. A leg instead places them about
+  the LERPED centre of its endpoint balls. The radius lerps too, grown
+  just enough to enclose the frame's ball certified about that centre. On
+  a plain 3D IFS that is `balloonEnclosure` of a frame built with its
+  `enclosureCenter` there. Every other kind already has an exact ball,
+  because its legs are centred on the origin: lens systems, every 4D IFS
+  (whose global bound is the origin ball, its fit per-component only),
+  escape and bulb. Validity stays the frame's own, and the glide is the
+  endpoints'. MEASURED (the sheet's PLACEMENTS): the 3D floor jumped on 5
+  of 7 preset legs and on 6/38, 12/37 and 17/36 edit legs, by up to 25%
+  of R. Placed, it jumps on 0, 0, 1 and 1, by at most 1.8%, and every
+  placement encloses. The residual steps, 4D's included (at most 1.9%,
+  woodGrain), are the frame's own certified radius following the probe's
+  extremes, not a choice between balls. The lighting bound only scales
+  the shadow ray's offset, so each frame keeps its own. The focus ball
+  only sets the depth-of-field focal plane, so it takes the placement. A
+  4D block keeps its ENTRY keyframe's w-support, the Flame blocks'
+  precedent: the world slice plane does not depend on it, but the slab
+  half-width and the legacy normalized centres scale with it.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams
