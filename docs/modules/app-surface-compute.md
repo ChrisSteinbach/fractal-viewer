@@ -211,6 +211,30 @@ they say more.
   authoring edits hold ONE program on every engine that can draw the
   departure; the cheap pre-flight costs at most 2.8 ms, the full one up to
   1.86 s (mandelboxKifs), DE builds all of it.
+- `surface-look-morph.ts` — the Surface LOOK across a block leg, the
+  sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
+  document into the scene setters' vocabulary (the SurfaceParams
+  `setSurfaceParams` takes, `surfaceColorLUT`'s ramp, the fog and balloon
+  pairs with their tints as sRGB triples, the balloon's own LUT), and
+  `surfaceLookMorph(from, to)` blends two of them. Numbers lerp; periodic
+  ones turn the nearest way through `morph.ts`'s `nearestAngle` (the light's
+  azimuth, wrapped back into [-180, 180); the pentagrid's phases and its
+  72° rotation, wrapped by the floor's resolver). A same-count rig blends on
+  both RESOLVED ends, so a light's normal lerps as a unit direction. The
+  color ramp blends as the LUT the tracer samples, not as palette specs:
+  the Surface ramp depends on the color source and on gamma as well as the
+  palette. It blends only while both ends share a source, and otherwise
+  switches with it. An unchanged LUT stays `from`'s array, so the caller
+  can skip the upload by identity. Everything else switches at t = 0.5 by
+  spreading the midpoint's side, so a field added later still rides the
+  switch. Compile-gated fields never differ in an admitted leg
+  (`surface-block-leg.ts`), and the morph switches them anyway, so it
+  stays total. Endpoints are returned by reference. One module serves both
+  dimensions: both tracers and the compute frame spec read the one
+  document. The backdrop is NOT here, because the background tween already
+  crossfades it on morph legs. Every field it changes is one the
+  force-frame memo key already keys (the LUTs through their version
+  counters), so a look-only export frame re-traces.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
   (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
   it is unchanged), pulled out of main.ts's closure so it tests at all —

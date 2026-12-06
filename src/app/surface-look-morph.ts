@@ -1,0 +1,264 @@
+/**
+ * THE SURFACE LOOK MORPH: how a continuous-motion Surface block's inside leg
+ * blends the parts of the render that are not geometry. `lerpSystem` carries
+ * the system (the transforms, the shape trap's pose, the condensation band),
+ * the background tween already crossfades the backdrop on every morph leg,
+ * and this module carries the rest: the light, the color ramp, the floor, the
+ * fog and the balloon's look. The Surface sibling of
+ * `src/fractal/flame-look-morph.ts`, on that module's rules:
+ *
+ * - NUMBERS LERP. Periodic ones turn the nearest way round through
+ *   morph.ts's `nearestAngle`: the light's azimuth (period 360°, wrapped back
+ *   into the panel's [-180, 180)), the pentagrid floor's phason shifts
+ *   (period 1) and its rotation (period 72°, the grid's own symmetry; the
+ *   floor's resolver wraps both back into their domains, as it does any
+ *   authored block's). A lighting rig blends as the renderer reads it, both
+ *   ends through `resolveSurfaceLighting` first, so a light's facing normal
+ *   lerps as a unit direction whatever length it was authored at; every
+ *   consumer re-resolves the blend, and the resolver's fallback catches the
+ *   one degenerate sample (exactly antipodal normals at t = 0.5).
+ * - THE COLOR RAMP BLENDS AS THE LUT THE TRACER SAMPLES: entry-wise, on
+ *   `surfaceColorLUT`'s output rather than on palette specs (flames' blend
+ *   uses `paletteBlender`). The Surface ramp depends on more than the
+ *   palette: the color source picks which palette it reads, and the
+ *   explorer's gamma bends the height/radius ramps. The LUT is the one place
+ *   where every input is already resolved. It blends only while both ends
+ *   share a color source. Across a source change it switches with the
+ *   source, because the two LUTs index different coordinates. The balloon's
+ *   own palette blends the same way, and Inherit (no LUT) switches. An
+ *   unchanged LUT stays `from`'s array throughout, so the caller can skip
+ *   re-uploading it by identity.
+ * - EVERYTHING ELSE SWITCHES AT t = 0.5: the color source, the floor
+ *   pattern, depth of field, the settle's sample count, the pentagrid's
+ *   color rule and palette, the floor's palette tie. The blended params
+ *   spread the midpoint's side, so a SurfaceParams field added later rides
+ *   the switch instead of dropping out of a leg.
+ * - COMPILE-GATED FIELDS NEVER DIFFER INSIDE AN ADMITTED LEG. Lighting
+ *   presence and the light count, the floor and the balloon decide the
+ *   program, and `surface-block-leg.ts` refuses a leg that changes them. The
+ *   morph stays total anyway: a rig that cannot blend switches at t = 0.5.
+ * - ENDPOINTS ARE EXACT BY REFERENCE (`t <= 0` returns `from`, `t >= 1`
+ *   returns `to`), `lerpSystem`'s contract, so a block's arrival shows the
+ *   keyframe's own look rather than a re-derived copy of it.
+ *
+ * One module serves both dimensions. Both GLSL tracers and the compute
+ * renderer read the one SurfaceParams document (`scene.setSurfaceParams`
+ * packs both materials and snapshots it for the compute frame spec), the one
+ * color LUT, and the one fog and balloon pair, so the 4D twin has nothing to
+ * restate. Every field here is live on both engines: uniforms on WebGL,
+ * frame-spec fields (the LUTs versioned) on compute.
+ */
+import { nearestAngle } from "../fractal/morph";
+import { buildPaletteLUT } from "../fractal/palette";
+import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
+import type { FloorPentagrid } from "../fractal/pentagrid-floor";
+import { resolveSurfaceLighting } from "../fractal/surface-lighting";
+import type {
+  SurfaceDiskLight,
+  SurfaceLighting,
+} from "../fractal/surface-lighting";
+import type { Vec3 } from "../fractal/types";
+import { hexToRgb01 } from "./constants";
+import { surfaceColorLUT } from "./control-spec";
+import { resolveBalloonPalette } from "./state";
+import type { AppState, SurfaceParams } from "./state";
+
+/** The non-geometry half of a Surface render that a block leg blends, in the
+ * vocabulary of the scene setters that install it. */
+export interface SurfaceLook {
+  /** `scene.setSurfaceParams`'s document: the light, the color source and
+   * speed, the environment light, the floor, depth of field, the rig. */
+  surface: SurfaceParams;
+  /** `scene.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
+   * null for the per-map `"transform"` source, which samples no ramp. */
+  colorLUT: Float32Array | null;
+  /** `scene.setFogDensity`. */
+  fogDensity: number;
+  /** `scene.setFogTint`'s pair, the tint as sRGB in [0, 1]. */
+  fogTint: Vec3;
+  fogTintStrength: number;
+  /** `scene.setSurfaceBalloonRadius`'s multiplier. */
+  balloonRadius: number;
+  /** `scene.setBalloonTint`'s pair, the tint as sRGB in [0, 1]. */
+  balloonTint: Vec3;
+  balloonTintStrength: number;
+  /** `scene.setBalloonPalette`'s LUT; null is Inherit. */
+  balloonLUT: Float32Array | null;
+}
+
+/** The look `state` shows: what a leg's two ends are taken through. */
+export function surfaceLookOf(state: AppState): SurfaceLook {
+  const balloonPalette = resolveBalloonPalette(state);
+  return {
+    surface: state.surface,
+    colorLUT: surfaceColorLUT(state),
+    fogDensity: state.fogDensity,
+    fogTint: hexToRgb01(state.fogTint),
+    fogTintStrength: state.fogTintStrength,
+    balloonRadius: state.balloonRadius,
+    balloonTint: hexToRgb01(state.balloonTint),
+    balloonTintStrength: state.balloonTintStrength,
+    balloonLUT:
+      balloonPalette === null ? null : buildPaletteLUT(balloonPalette),
+  };
+}
+
+/**
+ * A per-sample look blender for one leg (module doc). `t` is the same morph
+ * parameter the leg's `lerpSystem` sample uses. Everything that does not
+ * depend on `t` (the resolved rigs, whether each LUT changes) is settled
+ * once here, not per sample.
+ */
+export function surfaceLookMorph(
+  from: SurfaceLook,
+  to: SurfaceLook,
+): (t: number) => SurfaceLook {
+  const surface = surfaceParamsBlender(from.surface, to.surface);
+  const colorLUT =
+    from.surface.colorSource === to.surface.colorSource
+      ? lutBlender(from.colorLUT, to.colorLUT)
+      : (t: number) => (t < 0.5 ? from.colorLUT : to.colorLUT);
+  const balloonLUT = lutBlender(from.balloonLUT, to.balloonLUT);
+  return (t) => {
+    if (t <= 0) return from;
+    if (t >= 1) return to;
+    return {
+      surface: surface(t),
+      colorLUT: colorLUT(t),
+      fogDensity: lerp(from.fogDensity, to.fogDensity, t),
+      fogTint: lerpVec3(from.fogTint, to.fogTint, t),
+      fogTintStrength: lerp(from.fogTintStrength, to.fogTintStrength, t),
+      balloonRadius: lerp(from.balloonRadius, to.balloonRadius, t),
+      balloonTint: lerpVec3(from.balloonTint, to.balloonTint, t),
+      balloonTintStrength: lerp(
+        from.balloonTintStrength,
+        to.balloonTintStrength,
+        t,
+      ),
+      balloonLUT: balloonLUT(t),
+    };
+  };
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+const lerpVec3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
+  lerp(a[0], b[0], t),
+  lerp(a[1], b[1], t),
+  lerp(a[2], b[2], t),
+];
+
+/** Lerp the nearest way round a circle of `period`. */
+const turn = (a: number, b: number, t: number, period: number): number =>
+  lerp(a, nearestAngle(a, b, period), t);
+
+/** The azimuth's turn, wrapped back into the panel's [-180, 180). */
+function turnAzimuth(a: number, b: number, t: number): number {
+  const degrees = turn(a, b, t, 360);
+  return degrees - 360 * Math.floor((degrees + 180) / 360);
+}
+
+/** Entry-wise LUT blend. A LUT equal at both ends stays `a` (the same
+ * array); a missing side, or a length mismatch, switches at t = 0.5. Only
+ * ever called with t inside (0, 1): {@link surfaceLookMorph} returns the
+ * endpoints by reference before reaching it. */
+function lutBlender(
+  a: Float32Array | null,
+  b: Float32Array | null,
+): (t: number) => Float32Array | null {
+  if (a === null || b === null || a.length !== b.length) {
+    return (t) => (t < 0.5 ? a : b);
+  }
+  if (a.every((value, i) => value === b[i])) return () => a;
+  return (t) => {
+    const out = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i++) out[i] = lerp(a[i], b[i], t);
+    return out;
+  };
+}
+
+function surfaceParamsBlender(
+  a: SurfaceParams,
+  b: SurfaceParams,
+): (t: number) => SurfaceParams {
+  const lighting = lightingBlender(a.lighting, b.lighting);
+  const pentagrid = pentagridBlender(a.floorPentagrid, b.floorPentagrid);
+  return (t) => {
+    const out: SurfaceParams = {
+      ...(t < 0.5 ? a : b),
+      lightAzimuth: turnAzimuth(a.lightAzimuth, b.lightAzimuth, t),
+      lightElevation: lerp(a.lightElevation, b.lightElevation, t),
+      ambient: lerp(a.ambient, b.ambient, t),
+      colorSpeed: lerp(a.colorSpeed, b.colorSpeed, t),
+      envLight: lerp(a.envLight, b.envLight, t),
+      floorTileScale: lerp(a.floorTileScale, b.floorTileScale, t),
+      floorEmission: lerp(a.floorEmission, b.floorEmission, t),
+    };
+    // Each blender returns the midpoint side's own value whenever it
+    // switches (absent included), which the spread above already placed.
+    const rig = lighting(t);
+    if (rig !== undefined) out.lighting = rig;
+    const grid = pentagrid(t);
+    if (grid !== undefined) out.floorPentagrid = grid;
+    return out;
+  };
+}
+
+/** A same-count rig blends light by light, on the resolved ends; anything
+ * else (absent on either side, a different count) switches at t = 0.5. */
+function lightingBlender(
+  a: SurfaceLighting | undefined,
+  b: SurfaceLighting | undefined,
+): (t: number) => SurfaceLighting | undefined {
+  if (a === undefined || b === undefined) return (t) => (t < 0.5 ? a : b);
+  const ra = resolveSurfaceLighting(a);
+  const rb = resolveSurfaceLighting(b);
+  if (ra.lights.length !== rb.lights.length) return (t) => (t < 0.5 ? a : b);
+  return (t) => ({
+    lights: ra.lights.map((light, i) => blendLight(light, rb.lights[i], t)),
+    ambient: lerpVec3(ra.ambient, rb.ambient, t),
+    specular: lerp(ra.specular, rb.specular, t),
+    roughness: lerp(ra.roughness, rb.roughness, t),
+  });
+}
+
+function blendLight(
+  a: SurfaceDiskLight,
+  b: SurfaceDiskLight,
+  t: number,
+): SurfaceDiskLight {
+  return {
+    position: lerpVec3(a.position, b.position, t),
+    normal: lerpVec3(a.normal, b.normal, t),
+    radius: lerp(a.radius, b.radius, t),
+    color: lerpVec3(a.color, b.color, t),
+    intensity: lerp(a.intensity, b.intensity, t),
+  };
+}
+
+/** The pentagrid floor's block. Absent at both ends stays absent; absent at
+ * one end blends against the defaults it means (`resolveFloorPentagrid`). */
+function pentagridBlender(
+  a: Partial<FloorPentagrid> | undefined,
+  b: Partial<FloorPentagrid> | undefined,
+): (t: number) => Partial<FloorPentagrid> | undefined {
+  if (a === undefined && b === undefined) return () => undefined;
+  const ra = resolveFloorPentagrid(a);
+  const rb = resolveFloorPentagrid(b);
+  return (t) => {
+    const side = t < 0.5 ? ra : rb;
+    return {
+      shifts: [
+        turn(ra.shifts[0], rb.shifts[0], t, 1),
+        turn(ra.shifts[1], rb.shifts[1], t, 1),
+        turn(ra.shifts[2], rb.shifts[2], t, 1),
+        turn(ra.shifts[3], rb.shifts[3], t, 1),
+        turn(ra.shifts[4], rb.shifts[4], t, 1),
+      ],
+      rotationDeg: turn(ra.rotationDeg, rb.rotationDeg, t, 72),
+      colorRule: side.colorRule,
+      palette: side.palette,
+      grout: lerp(ra.grout, rb.grout, t),
+    };
+  };
+}

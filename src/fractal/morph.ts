@@ -278,14 +278,21 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-/** Shift `angle` by a multiple of 2π so it lands within π of `reference` —
- * the nearest representative of the same rotation, so a component never
- * lerps the "long way around" (350° -> 10° turns +20° through 360°, not
- * -340°). */
-function nearestAngle(reference: number, angle: number): number {
-  let delta = (angle - reference) % TWO_PI;
-  if (delta > Math.PI) delta -= TWO_PI;
-  if (delta < -Math.PI) delta += TWO_PI;
+/** Shift `angle` by a multiple of `period` (default 2π) so it lands within
+ * half a period of `reference` — the nearest representative of the same
+ * rotation, so a component never lerps the "long way around" (350° -> 10°
+ * turns +20° through 360°, not -340°). Exported as the one nearest-turn
+ * rule: the Surface look morph turns its light azimuth (period 360°) and
+ * the pentagrid floor's phases (period 1) and rotation (period 72°) by it. */
+export function nearestAngle(
+  reference: number,
+  angle: number,
+  period: number = TWO_PI,
+): number {
+  const half = period / 2;
+  let delta = (angle - reference) % period;
+  if (delta > half) delta -= period;
+  if (delta < -half) delta += period;
   return reference + delta;
 }
 
