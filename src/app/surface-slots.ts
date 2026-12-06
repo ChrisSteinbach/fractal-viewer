@@ -159,6 +159,35 @@ export function surfaceTrapIndices(
   );
 }
 
+/**
+ * An IFS session's shade slots in the estimator's wire order, 3D or 4D:
+ * recursive maps first, then one slot per BASE emitter. Condensation stores
+ * symmetry-expanded C0 records, so deduplicate through the explicit
+ * shadeIndex rather than treating emitters.length as a palette count. The
+ * slot list {@link surfaceSlotColors} and {@link surfaceTrapIndices} key on
+ * for every IFS tracer, so a plain `de.maps` undercounts a condensation
+ * system by its emitters.
+ */
+export function ifsShadeSlots(de: {
+  maps: readonly SurfaceSlot[];
+  condensation?: {
+    emitters: readonly { shadeIndex: number; baseIndex: number }[];
+  };
+}): readonly SurfaceSlot[] {
+  const condensation = de.condensation;
+  if (!condensation) return de.maps;
+  const slots: Array<SurfaceSlot | undefined> = de.maps.map((map) => map);
+  for (const emitter of condensation.emitters) {
+    slots[emitter.shadeIndex] ??= { baseIndex: emitter.baseIndex };
+  }
+  // `includes` visits holes, where `some` would skip exactly the gap an
+  // emitter assigned past the end leaves.
+  if (slots.includes(undefined)) {
+    throw new Error("Surface condensation shade slots are not contiguous");
+  }
+  return slots as SurfaceSlot[];
+}
+
 /** A sphere-inversion session's whole per-slot shading wire. */
 export interface SphereInversionShadeSlots {
   colors: Vec3[];

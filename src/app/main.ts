@@ -135,7 +135,6 @@ import {
   buildSurfaceDE4,
   deHasFolds4,
   slabSupported4,
-  type SurfaceDE4,
 } from "../fractal/surface-de-4d";
 import {
   SURFACE_LENS_SWIRL,
@@ -148,6 +147,7 @@ import {
 import {
   sphereInversionShadeSlots,
   sphairahedronShadeSlots,
+  ifsShadeSlots,
   surfaceSlotColors,
   surfaceForwardSlot,
   surfaceSlotMaterials,
@@ -5872,27 +5872,6 @@ async function main(): Promise<void> {
       opticsRadius,
       admitOptics,
     );
-  }
-
-  /** IFS shade slots in the estimator's wire order: recursive maps first,
-   * then one slot per BASE emitter. Condensation stores symmetry-expanded C0
-   * records, so deduplicate through the explicit shadeIndex rather than
-   * treating emitters.length as a palette count. */
-  function ifsShadeSlots(
-    de: SurfaceDE | SurfaceDE4,
-  ): readonly { baseIndex: number }[] {
-    const condensation = de.condensation;
-    if (!condensation) return de.maps;
-    const slots: Array<{ baseIndex: number } | undefined> = de.maps.map(
-      (map) => map,
-    );
-    for (const emitter of condensation.emitters) {
-      slots[emitter.shadeIndex] ??= { baseIndex: emitter.baseIndex };
-    }
-    if (slots.some((slot) => slot === undefined)) {
-      throw new Error("Surface condensation shade slots are not contiguous");
-    }
-    return slots as { baseIndex: number }[];
   }
 
   /** Compute codegen's two halves of one authored trap: the ShapeSpec bakes

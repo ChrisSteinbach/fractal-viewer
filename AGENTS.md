@@ -308,7 +308,7 @@ Read the named file's entry before changing a module.
   `surface-material`, `surface-material-4d`.
 - `docs/modules/app-surface-compute.md` — `surface-compute`,
   `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
-  `surface-force-frame-key`, `render-backend`.
+  `surface-block-leg`, `surface-force-frame-key`, `render-backend`.
 - `docs/modules/app-document-ui.md` — `background`, `state`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,

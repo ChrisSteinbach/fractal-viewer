@@ -1,0 +1,658 @@
+/**
+ * SURFACE MORPH PATH: the measurement behind continuous-motion Surface block
+ * legs (`src/app/surface-block-leg.ts`). Over the shipped presets, how many
+ * leg paths can a live Surface session draw in place, why do the rest
+ * refuse, and what does the pre-flight cost?
+ *
+ * The pool is every preset with no subject block, hybrid schedule, tiling
+ * or shape trap, which leaves the transform system as the only thing that
+ * moves. Its Surface-eligible members (compute available) are paired two
+ * ways:
+ *
+ *   PRESET PAIRS: every unordered pair, departing from the earlier name.
+ *   EDIT PAIRS: each preset against nudged copies of itself (positions,
+ *     rotations, scales and fold lengths jittered at 10%, 25% and 50% of
+ *     the edit scale, two seeds each): the realistic authoring case, a
+ *     keyframe that is an edit of the one before it.
+ *
+ * Each leg is judged once per engine, under that engine's machine fact:
+ *
+ *   COMPUTE: `admitSurfaceBlockLeg` with compute available, then the
+ *     compute session's plan shape at every sample against the departure's
+ *     (`surfaceComputeSessionShapeMismatch`, the in-place swap's own test).
+ *   WEBGL: the same admission WITHOUT compute (what a WebGL arm can draw at
+ *     all), then a dry run of playback: ONE material installed on the
+ *     departure and retargeted in place onto each sample in path order
+ *     through the tracers' `retarget*` calls, the ones the scene's own
+ *     retargets pack through before placing. The first refusal, or a packer
+ *     throw, is the leg's verdict.
+ *
+ * With a WebGPU adapter, compute serves every fold-shaped, escape, bulb and
+ * 4D session, and WebGL the fold-free 3D IFS ones; without one, WebGL
+ * serves everything that routes (docs/modules/app-surface-compute.md). The
+ * targets are the classic ones a plain preset enters with: no balloon,
+ * floor, lighting, finishes or tiling. The two columns share each sample's
+ * DE build. COSTS times the pieces of one pre-flight.
+ *
+ * Run:
+ *   npx vitest run --config scripts/vitest.harness.config.ts scripts/surface-morph-path
+ * Report: scripts/out/surface-morph-path/report.txt, rewritten as each
+ * section lands. The verdict is recorded in docs/harness-sheets.md
+ * (surface-morph-path).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  admitSurfaceBlockLeg,
+  SURFACE_BLOCK_LEG_SAMPLES,
+} from "../src/app/surface-block-leg";
+import type {
+  SurfaceBlockLegAdmission,
+  SurfaceBlockLegEnd,
+  SurfaceBlockLegProgram,
+} from "../src/app/surface-block-leg";
+import {
+  SURFACE_COMPUTE_SHADE_DE_WIDTH,
+  surfaceComputeSessionPlan,
+  surfaceComputeSessionShape,
+  surfaceComputeSessionShapeMismatch,
+} from "../src/app/surface-compute";
+import type {
+  SurfaceComputeAnyTarget,
+  SurfaceComputeSessionSettings,
+  SurfaceComputeSessionShape,
+} from "../src/app/surface-compute";
+import { deriveSurfaceEligibility } from "../src/app/surface-eligibility";
+import type { SurfaceRouteKind } from "../src/app/surface-eligibility";
+import {
+  createSurfaceMaterial,
+  retargetBulbSystem,
+  retargetEscapeSystem,
+  retargetSurfaceSystem,
+  setBulbSystem,
+  setEscapeSystem,
+  setSurfaceSystem,
+} from "../src/app/surface-material";
+import {
+  createSurfaceMaterial4,
+  retargetSurfaceSystem4,
+  setSurfaceSystem4,
+} from "../src/app/surface-material-4d";
+import {
+  ifsShadeSlots,
+  surfaceSlotColors,
+  surfaceTrapIndices,
+} from "../src/app/surface-slots";
+import { buildBulbDE } from "../src/fractal/bulb-de";
+import type { BulbDE } from "../src/fractal/bulb-de";
+import { buildEscapeDE } from "../src/fractal/escape-de";
+import type { EscapeDE } from "../src/fractal/escape-de";
+import { buildEscapeDE4 } from "../src/fractal/escape-de-4d";
+import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
+import {
+  PRESET_FINALS,
+  PRESET_FINITE_SOLIDS,
+  PRESET_MENGER_TWISTS,
+  PRESET_NAMES,
+  PRESET_SCHEDULES,
+  PRESET_SPHAIRAHEDRONS,
+  PRESET_SPHERE_INVERSIONS,
+  PRESET_SYMMETRIES,
+  PRESET_TILINGS,
+  PRESET_TRAPS,
+  presetTransforms,
+} from "../src/fractal/presets";
+import type { Preset } from "../src/fractal/presets";
+import { mulberry32 } from "../src/fractal/rng";
+import { buildSurfaceDE } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
+import type { Transform, Vec3 } from "../src/fractal/types";
+
+const OUT_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "out",
+  "surface-morph-path",
+);
+
+const SETTINGS: SurfaceComputeSessionSettings = {
+  shadeDeWidth: SURFACE_COMPUTE_SHADE_DE_WIDTH,
+  lighting: false,
+  opticsBackend: undefined,
+  finiteTransportChunkPaths: undefined,
+  transportMaxPaths: undefined,
+  finiteCacheCrossings: undefined,
+  sphereInversionTransportChunkPaths: undefined,
+  sphereInversionExactNormal: false,
+  transportDump: false,
+  transportLogOff: false,
+};
+const LIMITS = { maxComputeWorkgroupStorageSize: 16384 };
+const WHITE: Vec3 = [1, 1, 1];
+
+const EDIT_AMOUNTS = [0.1, 0.25, 0.5];
+const EDIT_SEEDS = 2;
+
+function presetEnd(p: Preset): SurfaceBlockLegEnd {
+  return {
+    transforms: presetTransforms(p),
+    finalTransform: PRESET_FINALS[p]?.() ?? null,
+    symmetry: PRESET_SYMMETRIES[p] ?? { order: 1, plane: "xy" },
+    balloonEcho: false,
+    groundPlane: false,
+  };
+}
+
+function inPool(p: Preset): boolean {
+  return (
+    !PRESET_SCHEDULES[p] &&
+    !PRESET_TILINGS[p] &&
+    !PRESET_TRAPS[p] &&
+    !PRESET_SPHERE_INVERSIONS[p] &&
+    !PRESET_FINITE_SOLIDS[p] &&
+    !PRESET_MENGER_TWISTS[p] &&
+    !PRESET_SPHAIRAHEDRONS[p]
+  );
+}
+
+function routeOf(
+  end: SurfaceBlockLegEnd,
+  computeAvailable = true,
+): SurfaceRouteKind | null {
+  const r = deriveSurfaceEligibility(
+    end.transforms,
+    end.finalTransform,
+    end.symmetry,
+    { computeAvailable },
+  );
+  return r.status === "ineligible" ? null : r.kind;
+}
+
+/** An edit of `t`: every pose and fold length jittered by `amount` of the
+ * edit scale (positions 0.3, rotations 1 rad, scales and fold lengths 30%
+ * relative). */
+function nudge(t: Transform, rnd: () => number, amount: number): Transform {
+  const j = (span: number): number => (rnd() * 2 - 1) * span;
+  const rel = (v: number): number => v * (1 + j(amount * 0.3));
+  return {
+    ...t,
+    position: t.position.map((v) => v + j(amount * 0.3)) as Vec3,
+    rotation: t.rotation.map((v) => v + j(amount)) as Vec3,
+    scale: t.scale.map(rel) as Vec3,
+    ...(t.variations
+      ? {
+          variations: t.variations.map((v) => ({
+            ...v,
+            ...(v.minRadius !== undefined
+              ? { minRadius: rel(v.minRadius) }
+              : {}),
+            ...(v.fixedRadius !== undefined
+              ? { fixedRadius: rel(v.fixedRadius) }
+              : {}),
+            ...(v.boxLimit !== undefined ? { boxLimit: rel(v.boxLimit) } : {}),
+          })),
+        }
+      : {}),
+  };
+}
+
+type BuiltDE =
+  | { kind: "ifs"; de: SurfaceDE }
+  | { kind: "ifs4"; de: SurfaceDE4 }
+  | { kind: "escape"; de: EscapeDE }
+  | { kind: "escape4"; de: EscapeDE4 }
+  | { kind: "bulb"; de: BulbDE };
+
+/** The DE a classic session of `kind` builds for `sample`. */
+function buildDE(sample: SurfaceBlockLegEnd, kind: SurfaceRouteKind): BuiltDE {
+  const { transforms: t, finalTransform: f, symmetry: s } = sample;
+  switch (kind) {
+    case "ifs":
+      return { kind, de: buildSurfaceDE(t, f, s) };
+    case "ifs4":
+      return { kind, de: buildSurfaceDE4(t, f, s) };
+    case "escape":
+      return { kind, de: buildEscapeDE(t, f, s) };
+    case "escape4":
+      return { kind, de: buildEscapeDE4(t, f, s) };
+    case "bulb":
+      return { kind, de: buildBulbDE(t, f, s) };
+    default:
+      throw new Error(`the ${kind} route is outside the swap kinds`);
+  }
+}
+
+/** One leg's DE builds, shared by both engines' program checks: they sample
+ * the same path, so the same sample text is the same DE. */
+class LegBuilds {
+  private readonly built = new Map<string, BuiltDE>();
+  of(sample: SurfaceBlockLegEnd, kind: SurfaceRouteKind): BuiltDE {
+    const key = `${kind}|${JSON.stringify([
+      sample.transforms,
+      sample.finalTransform,
+      sample.symmetry,
+    ])}`;
+    let built = this.built.get(key);
+    if (built === undefined) {
+      built = buildDE(sample, kind);
+      this.built.set(key, built);
+    }
+    return built;
+  }
+}
+
+/** The IFS shade wire a session packs, keyed on its own slot list. */
+function ifsShade(
+  transforms: Transform[],
+  de: SurfaceDE | SurfaceDE4,
+): { colors: Vec3[]; trapIndices: number[] } {
+  const slots = ifsShadeSlots(de);
+  return {
+    colors: surfaceSlotColors(transforms, slots),
+    trapIndices: surfaceTrapIndices(transforms, slots),
+  };
+}
+
+function computeShapeOf(
+  built: BuiltDE,
+  transforms: Transform[],
+): SurfaceComputeSessionShape {
+  let target: SurfaceComputeAnyTarget;
+  let shade = { colors: [WHITE], trapIndices: [0] };
+  if (built.kind === "ifs") {
+    target = { kind: "ifs", de: built.de, balloon: false, groundPlane: false };
+    shade = ifsShade(transforms, built.de);
+  } else if (built.kind === "ifs4") {
+    target = { kind: "ifs4", de: built.de, balloon: false, groundPlane: false };
+    shade = ifsShade(transforms, built.de);
+  } else if (built.kind === "escape") {
+    target = { kind: "escape", de: built.de, groundPlane: false };
+  } else if (built.kind === "escape4") {
+    target = { kind: "escape4", de: built.de, groundPlane: false };
+  } else {
+    target = { kind: "bulb", de: built.de, groundPlane: false };
+  }
+  return surfaceComputeSessionShape(
+    surfaceComputeSessionPlan(
+      { target, ...shade, materials: null },
+      SETTINGS,
+      LIMITS,
+    ),
+  );
+}
+
+/** The compute engine's program check: the session plan shape. */
+function computeProgram(
+  builds: LegBuilds,
+): SurfaceBlockLegProgram<SurfaceComputeSessionShape> {
+  return {
+    of: (sample, kind) =>
+      computeShapeOf(builds.of(sample, kind), sample.transforms),
+    mismatch: surfaceComputeSessionShapeMismatch,
+  };
+}
+
+interface WebglSample {
+  built: BuiltDE;
+  transforms: Transform[];
+}
+
+/**
+ * A WebGL tracer installed on `live` as a session installs it, returned as
+ * its in-place retarget onto a later sample: the tracer's `retarget*` call
+ * (variant predicate, then pack) on ONE material, as the scene makes it. Called in path
+ * order, every sample is judged against the program the departure
+ * compiled, because a retarget that refuses leaves the material untouched
+ * and one that lands relinks nothing. A packer throw is a refusal too.
+ */
+function webglSession(live: WebglSample): (next: WebglSample) => string | null {
+  const flip = (next: WebglSample): string =>
+    `the route kind changes (${live.built.kind} to ${next.built.kind})`;
+  const guard = (retarget: () => string | null): string | null => {
+    try {
+      return retarget();
+    } catch (err) {
+      return `the WebGL packer throws: ${String(err).slice(0, 100)}`;
+    }
+  };
+  const b = live.built;
+  try {
+    if (b.kind === "ifs") {
+      const material = createSurfaceMaterial();
+      const shade = ifsShade(live.transforms, b.de);
+      setSurfaceSystem(material, b.de, shade.colors, shade.trapIndices);
+      return (next) =>
+        guard(() => {
+          if (next.built.kind !== "ifs") return flip(next);
+          const s = ifsShade(next.transforms, next.built.de);
+          return retargetSurfaceSystem(
+            material,
+            next.built.de,
+            s.colors,
+            s.trapIndices,
+          );
+        });
+    }
+    if (b.kind === "ifs4") {
+      const material = createSurfaceMaterial4();
+      const shade = ifsShade(live.transforms, b.de);
+      setSurfaceSystem4(material, b.de, shade.colors, shade.trapIndices);
+      return (next) =>
+        guard(() => {
+          if (next.built.kind !== "ifs4") return flip(next);
+          const s = ifsShade(next.transforms, next.built.de);
+          return retargetSurfaceSystem4(
+            material,
+            next.built.de,
+            s.colors,
+            s.trapIndices,
+          );
+        });
+    }
+    if (b.kind === "escape") {
+      const material = createSurfaceMaterial();
+      setEscapeSystem(material, b.de, WHITE);
+      return (next) =>
+        guard(() =>
+          next.built.kind === "escape"
+            ? retargetEscapeSystem(material, next.built.de, WHITE)
+            : flip(next),
+        );
+    }
+    if (b.kind === "bulb") {
+      const material = createSurfaceMaterial();
+      setBulbSystem(material, b.de, WHITE);
+      return (next) =>
+        guard(() =>
+          next.built.kind === "bulb"
+            ? retargetBulbSystem(material, next.built.de, WHITE)
+            : flip(next),
+        );
+    }
+    const why = `no WebGL arm draws the ${b.kind} route`;
+    return () => why;
+  } catch (err) {
+    const why = `the departure does not install on WebGL: ${String(err).slice(0, 100)}`;
+    return () => why;
+  }
+}
+
+/** The WebGL arms' program check: a dry run of playback's retargets. */
+function webglProgram(builds: LegBuilds): SurfaceBlockLegProgram<WebglSample> {
+  let retarget: ((next: WebglSample) => string | null) | null = null;
+  return {
+    of: (sample, kind) => ({
+      built: builds.of(sample, kind),
+      transforms: sample.transforms,
+    }),
+    mismatch(live, next) {
+      retarget ??= webglSession(live);
+      return retarget(next);
+    },
+  };
+}
+
+/** One engine's verdict on a leg: its cheap rules, then (when those admit)
+ * the same admission with its program check. */
+interface EngineVerdict {
+  cheap: SurfaceBlockLegAdmission;
+  full: SurfaceBlockLegAdmission | null;
+}
+
+function judge<P>(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  computeAvailable: boolean,
+  program: SurfaceBlockLegProgram<P>,
+): EngineVerdict {
+  const cheap = admitSurfaceBlockLeg(from, to, { computeAvailable });
+  const full = cheap.admitted
+    ? admitSurfaceBlockLeg(from, to, { computeAvailable, program })
+    : null;
+  return { cheap, full };
+}
+
+function judgeLeg(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+): { compute: EngineVerdict; webgl: EngineVerdict } {
+  const builds = new LegBuilds();
+  return {
+    compute: judge(from, to, true, computeProgram(builds)),
+    webgl: judge(from, to, false, webglProgram(builds)),
+  };
+}
+
+/** A refusal reason with its numbers masked, for tallies. */
+function reasonClass(reason: string): string {
+  return reason.replace(/-?\d+(\.\d+)?/g, "#").slice(0, 150);
+}
+
+class Tally {
+  private readonly counts = new Map<string, number>();
+  private readonly examples = new Map<string, string>();
+  add(key: string, example: string): void {
+    this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
+    if (!this.examples.has(key)) this.examples.set(key, example);
+  }
+  lines(indent: string): string[] {
+    return [...this.counts]
+      .sort((a, b) => b[1] - a[1])
+      .map(
+        ([key, n]) =>
+          `${indent}${String(n).padStart(5)}  ${key}   e.g. ${this.examples.get(key) ?? ""}`,
+      );
+  }
+}
+
+/** One engine's tallies over a set of legs. */
+class Column {
+  private readonly cheap = new Tally();
+  private readonly program = new Tally();
+  readonly inPlace: string[] = [];
+  constructor(private readonly title: string) {}
+  add(kind: string, v: EngineVerdict, name: string): void {
+    this.cheap.add(
+      `${kind}: ${v.cheap.admitted ? "admitted" : reasonClass(v.cheap.reason)}`,
+      name,
+    );
+    if (v.full === null) return;
+    if (v.full.admitted) {
+      this.program.add(`${kind}: ONE program`, name);
+      this.inPlace.push(`${name} [${kind}]`);
+    } else {
+      this.program.add(
+        `${kind}: ${reasonClass(v.full.reason)}`,
+        `${name} @k=${String(v.full.sample)}`,
+      );
+    }
+  }
+  lines(indent: string): string[] {
+    return [
+      `${indent}${this.title}, cheap rules:`,
+      ...this.cheap.lines(`${indent}  `),
+      `${indent}${this.title}, program along the paths the cheap rules admit:`,
+      ...this.program.lines(`${indent}  `),
+    ];
+  }
+}
+
+function time(fn: () => void, n: number): number {
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) fn();
+  return (performance.now() - t0) / n;
+}
+
+it("surface morph path: preset pairs, edit pairs, both engines' programs, costs", () => {
+  const report: string[] = [];
+  const say = (line = ""): void => {
+    report.push(line);
+  };
+  // Each section lands on disk (and its name on stderr) as it finishes, so
+  // a long run shows where it is and a stopped one keeps what it measured.
+  mkdirSync(OUT_DIR, { recursive: true });
+  const t0 = performance.now();
+  const flush = (section: string): void => {
+    writeFileSync(path.join(OUT_DIR, "report.txt"), `${report.join("\n")}\n`);
+    process.stderr.write(
+      `[surface-morph-path] ${section} done at ${((performance.now() - t0) / 1000).toFixed(0)} s\n`,
+    );
+  };
+
+  const pool = PRESET_NAMES.filter(inPool);
+  const ends = pool
+    .map((p) => ({ p, end: presetEnd(p) }))
+    .map((e) => ({ ...e, kind: routeOf(e.end) }))
+    .filter((e): e is typeof e & { kind: SurfaceRouteKind } => e.kind !== null);
+  const byKind = new Map<string, string[]>();
+  for (const e of ends) {
+    byKind.set(e.kind, [...(byKind.get(e.kind) ?? []), e.p]);
+  }
+  const computeOnly = ends.filter((e) => routeOf(e.end, false) === null);
+  say(
+    `SURFACE MORPH PATH — ${String(SURFACE_BLOCK_LEG_SAMPLES)} steps per leg`,
+  );
+  say(
+    `pool: ${String(pool.length)} presets with no subject block, schedule, tiling or trap; Surface-eligible with compute: ${String(ends.length)}, of which compute-only: ${String(computeOnly.length)} (${computeOnly.map((e) => e.p).join(", ")})`,
+  );
+  for (const [kind, ps] of byKind) {
+    say(
+      `  ${kind.padEnd(8)} ${String(ps.length).padStart(3)}  ${ps.join(", ")}`,
+    );
+  }
+
+  // PRESET PAIRS
+  const presetCompute = new Column("COMPUTE (compute available)");
+  const presetWebgl = new Column("WEBGL ARMS (no compute)");
+  let pairs = 0;
+  let sameKind = 0;
+  for (let i = 0; i < ends.length; i++) {
+    for (let j = i + 1; j < ends.length; j++) {
+      const A = ends[i];
+      const B = ends[j];
+      pairs++;
+      if (A.kind !== B.kind) continue;
+      sameKind++;
+      const name = `${A.p} -> ${B.p}`;
+      const v = judgeLeg(A.end, B.end);
+      presetCompute.add(A.kind, v.compute, name);
+      presetWebgl.add(A.kind, v.webgl, name);
+    }
+  }
+  say();
+  say(
+    `PRESET PAIRS: ${String(pairs)} unordered pairs; ${String(pairs - sameKind)} change route kind at the ends (refused); ${String(sameKind)} same-kind pairs:`,
+  );
+  report.push(...presetCompute.lines("  "));
+  report.push(...presetWebgl.lines("  "));
+  say(`  drawn in place on compute (${String(presetCompute.inPlace.length)}):`);
+  for (const c of presetCompute.inPlace) say(`    ${c}`);
+  say(`  drawn in place on WebGL (${String(presetWebgl.inPlace.length)}):`);
+  for (const c of presetWebgl.inPlace) say(`    ${c}`);
+  flush("preset pairs");
+
+  // EDIT PAIRS
+  say();
+  say(
+    `EDIT PAIRS: each eligible preset against ${String(EDIT_SEEDS)} nudged copies per edit amount`,
+  );
+  for (const amount of EDIT_AMOUNTS) {
+    const editCompute = new Column("COMPUTE (compute available)");
+    const editWebgl = new Column("WEBGL ARMS (no compute)");
+    let legs = 0;
+    for (const A of ends) {
+      for (let seed = 0; seed < EDIT_SEEDS; seed++) {
+        const rnd = mulberry32(
+          9001 * (seed + 1) + A.p.length * 31 + Math.round(amount * 1000),
+        );
+        const B: SurfaceBlockLegEnd = {
+          ...A.end,
+          transforms: A.end.transforms.map((t) => nudge(t, rnd, amount)),
+        };
+        if (routeOf(B) !== A.kind) continue; // the edit itself left the route
+        legs++;
+        const name = `${A.p} #${String(seed)}`;
+        const v = judgeLeg(A.end, B);
+        editCompute.add(A.kind, v.compute, name);
+        editWebgl.add(A.kind, v.webgl, name);
+      }
+    }
+    say(
+      `  amount ${String(amount)}: ${String(legs)} legs whose ends share a route kind; in place on compute ${String(editCompute.inPlace.length)}, on WebGL ${String(editWebgl.inPlace.length)}`,
+    );
+    report.push(...editCompute.lines("    "));
+    report.push(...editWebgl.lines("    "));
+    flush(`edit pairs at ${String(amount)}`);
+  }
+
+  // COSTS
+  say();
+  say("COSTS (ms, mean per call on this machine):");
+  const representative: Preset[] = [
+    "default",
+    "gearworks",
+    "mandelboxKifs",
+    "pentatope",
+    "mandelboxClassic",
+    "mandelbulbClassic",
+    "mandelboxBrick",
+  ];
+  for (const p of representative) {
+    if (!PRESET_NAMES.includes(p)) continue;
+    const end = presetEnd(p);
+    const kind = routeOf(end);
+    if (kind === null) {
+      say(`  ${p}: not Surface-eligible`);
+      continue;
+    }
+    const n = 10;
+    const eligibility = time(() => routeOf(end), n);
+    const de = time(() => buildDE(end, kind), n);
+    const built = buildDE(end, kind);
+    const plan = time(() => computeShapeOf(built, end.transforms), n);
+    const nudged: SurfaceBlockLegEnd = {
+      ...end,
+      transforms: end.transforms.map((t) => nudge(t, mulberry32(7), 0.1)),
+    };
+    const cheapLeg = time(
+      () => admitSurfaceBlockLeg(end, nudged, { computeAvailable: true }),
+      3,
+    );
+    // The whole pre-flight on each engine, fresh builds every time: what a
+    // caller pays to price one leg before playing it.
+    const fullCompute = time(
+      () =>
+        admitSurfaceBlockLeg(end, nudged, {
+          computeAvailable: true,
+          program: computeProgram(new LegBuilds()),
+        }),
+      2,
+    );
+    let webglCells = "WebGL: compute-only document";
+    if (routeOf(end, false) !== null) {
+      const live: WebglSample = { built, transforms: end.transforms };
+      const install = time(() => webglSession(live), 5);
+      const retarget = webglSession(live);
+      const perFrame = time(() => retarget(live), n);
+      const fullWebgl = time(
+        () =>
+          admitSurfaceBlockLeg(end, nudged, {
+            computeAvailable: false,
+            program: webglProgram(new LegBuilds()),
+          }),
+        2,
+      );
+      webglCells = `WebGL install ${install.toFixed(2)} · WebGL retarget ${perFrame.toFixed(3)} · full WebGL pre-flight ${fullWebgl.toFixed(1)}`;
+    }
+    say(
+      `  ${p.padEnd(18)} ${kind.padEnd(8)} eligibility ${eligibility.toFixed(2)} · DE build ${de.toFixed(2)} · compute plan ${plan.toFixed(2)} · cheap pre-flight ${cheapLeg.toFixed(1)} · full compute pre-flight ${fullCompute.toFixed(1)} · ${webglCells}`,
+    );
+  }
+  say(
+    `  (a pre-flight judges ${String(SURFACE_BLOCK_LEG_SAMPLES + 1)} samples; a full one also builds a DE and prices a program per sample)`,
+  );
+  flush("costs");
+  console.log(report.join("\n"));
+}, 3_600_000);

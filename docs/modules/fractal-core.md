@@ -163,7 +163,10 @@ they say more.
   A variation list active on one side only fades against the other side's
   implicit `[linear 1]` (an affine map), never from nothing. Fading from
   nothing shrank a lens fade-in to 2% of the attractor's radius at t = 0.02;
-  `variations.ts`'s `isActiveVariation` is the shared test.
+  `variations.ts`'s `isActiveVariation` is the shared test. Whether two
+  blocks are the SAME (a trap that glides rather than pops) is
+  `canonicalJson`'s key-order-insensitive text, exported as the one such
+  test (`surface-block-leg.ts` compares a leg's fixed fields through it).
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
   nudge of every field, clamps mirror sliders, optional keys preserved;
   `wildcard` adds structural kicks. `SEEDED_MUTATION_ALGORITHM_VERSION` is
