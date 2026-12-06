@@ -13545,15 +13545,39 @@ describe("Ui timeline section", () => {
     expect(handlers.onTimelineStepMotion).toHaveBeenCalledWith("a", true);
   });
 
-  it("disables the continuous-motion toggle beside its reason on a non-Flame keyframe", () => {
+  it("offers the continuous-motion toggle on a Surface keyframe", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline([{ ...step("a"), mode: "surface" as const }], "0:06");
+
+    motionToggle(rows()[0]).click();
+
+    expect(motionToggle(rows()[0]).disabled).toBe(false);
+    expect(handlers.onTimelineStepMotion).toHaveBeenCalledWith("a", true);
+  });
+
+  it("names the Surface renderer in a Surface keyframe's motion toggle", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());
-    ui.renderTimeline([step("a")], "0:06");
+    ui.renderTimeline([{ ...step("a"), mode: "surface" as const }], "0:06");
+
+    expect(motionToggle(rows()[0]).title).toBe(
+      "Keep orbiting through this keyframe, morphing in Surface",
+    );
+  });
+
+  it("disables the continuous-motion toggle beside its reason on a keyframe outside Flame and Surface", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTimeline([{ ...step("a"), mode: "solid" as const }], "0:06");
 
     const toggle = motionToggle(rows()[0]);
 
     expect(toggle.disabled).toBe(true);
-    expect(toggle.title).toBe("Continuous motion needs a Flame keyframe");
+    expect(toggle.title).toBe(
+      "Continuous motion needs a Flame or Surface keyframe",
+    );
   });
 
   it("marks a flagged row as in a motion block and shows its speed", () => {
