@@ -1209,7 +1209,13 @@ table was refreshed from this run, which ranks it first. The slowest jobs were
 three-call scenarios (`variation-pool` 20.2, `tiling-symmetry-4d` 19.3,
 `tiling-symmetry-3d` 19.1 minutes of bench work), with one two-call scenario
 among them (`flam3-batch-1-4d` 18.4) and two three-call ones well below them
-(`depth-lift-4d` 11.2, `inflate-4d` 11.0).
+(`depth-lift-4d` 11.2, `inflate-4d` 11.0). The next sweep (47584814999), the
+first under the refreshed table, ran 31.5 minutes wall and 680 runner-minutes,
+and its tail was neither order nor budget: `inflate-4d` started in the first
+wave and ran 27.7 minutes of bench work, against 11.0 in the sweep before, and
+`depth-lift-4d` 23.1 against 11.2. Per-job runner variance (up to 2.5x on one
+scenario here) now moves the wall more than the budgets or the order do, so a
+single sweep's wall time is not evidence for either.
 
 ## Earlier partition evidence
 
