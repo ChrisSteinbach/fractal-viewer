@@ -6,6 +6,7 @@ import { resolveMengerTwist } from "../fractal/menger-twist";
 import {
   defaultTransforms,
   mandelboxKifs,
+  mandelbulbClassic,
   pentatope,
 } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
@@ -391,4 +392,140 @@ describe("FractalScene Surface installs after a 4D session", () => {
       expect(after4D.material4.defines.SURFACE4_GROUND_PLANE ?? 0).toBe(0);
     },
   );
+});
+
+// The compute route's half: the renderer swaps its own buffers
+// (SurfaceComputeRenderer.setSystem), and the scene keeps the placement
+// the frame specs read in step, without an entry's resets.
+describe("FractalScene compute Surface retarget", () => {
+  const from = buildSurfaceDE(defaultTransforms());
+  const to = buildSurfaceDE(shifted(defaultTransforms(), 0.15));
+
+  it("places a 3D IFS system exactly as a compute entry of it does", () => {
+    const entered = bareScene();
+    entered.scene.enterSurfaceComputeSession(to, true, false);
+    const retargeted = bareScene();
+    retargeted.scene.enterSurfaceComputeSession(from, true, false);
+    const before = placement(retargeted.scene);
+
+    expect(
+      retargeted.scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to }),
+    ).toBeNull();
+
+    expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
+    expect(placement(retargeted.scene)).not.toEqual(before);
+  });
+
+  it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
+    const { scene, governor, evidence, flush } = bareScene();
+    scene.enterSurfaceComputeSession(from, false, true);
+    Reflect.set(scene, "surfacePreviewPxCostMs", 0.02);
+    Reflect.set(scene, "renderNeeded", false);
+    governor.reset.mockClear();
+    evidence.reset.mockClear();
+    flush.mockClear();
+
+    scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to });
+
+    expect(governor.reset).not.toHaveBeenCalled();
+    expect(evidence.reset).not.toHaveBeenCalled();
+    expect(flush).not.toHaveBeenCalled();
+    expect(Reflect.get(scene, "surfacePreviewPxCostMs")).toBe(0.02);
+    expect(scene.needsRender).toBe(true);
+  });
+
+  it("keeps a floorless 4D session's floor ball absent", () => {
+    const entered = bareScene();
+    entered.scene.enterSurfaceCompute4Session(
+      buildSurfaceDE4(shifted(pentatope(), 0.1)),
+      false,
+      false,
+    );
+    const retargeted = bareScene();
+    retargeted.scene.enterSurfaceCompute4Session(
+      buildSurfaceDE4(pentatope()),
+      false,
+      false,
+    );
+
+    retargeted.scene.retargetSurfaceComputeSystem({
+      kind: "ifs4",
+      de: buildSurfaceDE4(shifted(pentatope(), 0.1)),
+    });
+
+    expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
+    expect(Reflect.get(retargeted.scene, "surfaceGroundBall")).toBeNull();
+  });
+
+  it("places a forward orbit on its marching ball and never balloons it", () => {
+    const de = buildBulbDE(mandelbulbClassic());
+    const entered = bareScene();
+    entered.scene.enterSurfaceComputeBulbSession(true, de.boundingRadius);
+    const retargeted = bareScene();
+    retargeted.scene.enterSurfaceComputeBulbSession(true, 0.5);
+
+    retargeted.scene.retargetSurfaceComputeSystem({ kind: "bulb", de });
+
+    expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
+    expect(Reflect.get(retargeted.scene, "surfaceBalloonBall")).toBeNull();
+  });
+
+  it("refuses off the compute route and across dimensions, changing nothing", () => {
+    const webgl = bareScene();
+    webgl.scene.setSurfaceSystem(from, colorsFor(4), [0, 0.25, 0.5, 0.75]);
+    const webglBefore = placement(webgl.scene);
+    const compute = bareScene();
+    compute.scene.enterSurfaceComputeSession(from, false, false);
+    const computeBefore = placement(compute.scene);
+
+    expect(
+      webgl.scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to }),
+    ).toMatch(/not on the compute renderer/);
+    expect(
+      compute.scene.retargetSurfaceComputeSystem({
+        kind: "ifs4",
+        de: buildSurfaceDE4(pentatope()),
+      }),
+    ).toMatch(/changes dimension/);
+
+    expect(placement(webgl.scene)).toEqual(webglBefore);
+    expect(placement(compute.scene)).toEqual(computeBefore);
+  });
+});
+
+describe("FractalScene Surface leg placement", () => {
+  it("drops the floor under the leg's ball, not the installed system's", () => {
+    const { scene, material } = bareScene();
+    scene.setSurfaceSystem(
+      buildSurfaceDE(defaultTransforms()),
+      colorsFor(4),
+      [0, 0.25, 0.5, 0.75],
+    );
+    const ball = { center: [0.1, 0.2, 0.3] as Vec3, radius: 2.5 };
+
+    scene.setSurfaceLegPlacement(ball);
+
+    expect(Reflect.get(scene, "surfaceFocusBall")).toEqual(ball);
+    expect(Reflect.get(scene, "surfaceBalloonBall")).toEqual(ball);
+    expect(material.uniforms.uGroundBallR.value).toBe(2.5);
+    expect(
+      (
+        material.uniforms.uGroundBallC.value as { toArray(): number[] }
+      ).toArray(),
+    ).toEqual([0.1, 0.2, 0.3]);
+  });
+
+  it("gives no ball to a session that carries none", () => {
+    const { scene } = bareScene();
+    scene.enterSurfaceComputeEscapeSession(false, 2);
+
+    scene.setSurfaceLegPlacement({ center: [0, 0, 0], radius: 3 });
+
+    expect(Reflect.get(scene, "surfaceBalloonBall")).toBeNull();
+    expect(Reflect.get(scene, "surfaceGroundBall")).toBeNull();
+    expect(Reflect.get(scene, "surfaceFocusBall")).toEqual({
+      center: [0, 0, 0],
+      radius: 3,
+    });
+  });
 });
