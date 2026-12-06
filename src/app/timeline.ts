@@ -69,12 +69,13 @@ export interface TimelineStep {
   /** Sampled-Solid status captured with this keyframe; absent for old steps
    * and every independently routed Surface/Flame/Points step. */
   solidStatus?: SampledSolidStatus;
-  /** Continuous-motion flag + speed: PRESENT marks this Flame keyframe as a
-   * member of a continuous-motion block (see {@link motionLegKind}); the
-   * value is the orbit (3D) / tumble (4D) speed multiplier, in the session
-   * speed sliders' units ({@link MOTION_SPEED_MIN}..{@link MOTION_SPEED_MAX}).
-   * Absent = classic playback, byte for byte. Only ever present on a
-   * `mode: "flame"` step: every write path drops it elsewhere. */
+  /** Continuous-motion flag + speed: PRESENT marks this Flame or Surface
+   * keyframe as a member of a continuous-motion block (see
+   * {@link motionLegKind}); the value is the orbit (3D) / tumble (4D) speed
+   * multiplier, in the session speed sliders' units
+   * ({@link MOTION_SPEED_MIN}..{@link MOTION_SPEED_MAX}). Absent = classic
+   * playback, byte for byte. Only ever present on a step whose mode
+   * {@link isMotionBlockMode} admits: every write path drops it elsewhere. */
   motionSpeed?: number;
 }
 
@@ -114,16 +115,31 @@ export const MOTION_SPEED_MAX = 3;
 export const DEFAULT_MOTION_SPEED = 1;
 
 /**
+ * Whether a keyframe captured in `mode` can belong to a continuous-motion
+ * block: the two renderers that can morph a system in place while the view
+ * moves — Flame (the worker's `setSystem`) and Surface (the tracer's
+ * in-place system swap). Points has no render to keep alive across a leg,
+ * and Solid rebuilds its whole voxel volume per system. The one predicate
+ * the sanitizer and the panel share.
+ */
+export function isMotionBlockMode(
+  mode: SavedSceneMode | undefined,
+): mode is "flame" | "surface" {
+  return mode === "flame" || mode === "surface";
+}
+
+/**
  * The stored `motionSpeed` for a step in `mode`, or `undefined` to drop it:
- * only a Flame step may carry one, and only a finite number survives
- * (clamped into the slider domain). The one sanitizer the storage load, the
- * whole-timeline replace and the file import share.
+ * only a step {@link isMotionBlockMode} admits may carry one, and only a
+ * finite number survives (clamped into the slider domain). The one
+ * sanitizer the storage load, the whole-timeline replace and the file import
+ * share.
  */
 export function sanitizeMotionSpeed(
   mode: SavedSceneMode | undefined,
   value: unknown,
 ): number | undefined {
-  if (mode !== "flame") return undefined;
+  if (!isMotionBlockMode(mode)) return undefined;
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   return Math.min(Math.max(value, MOTION_SPEED_MIN), MOTION_SPEED_MAX);
 }
@@ -410,10 +426,10 @@ export class TimelineStore {
   /**
    * Flag (a finite `speed`) or unflag (`undefined`) one step as a
    * continuous-motion block member. Refuses — returns `false` without
-   * persisting — on an unknown id, a non-Flame step, or a non-finite speed
-   * (a momentarily-cleared number input). A finite speed is clamped into
-   * the slider domain. Unflagging deletes the field, so the step returns to
-   * classic byte for byte. Persists on success.
+   * persisting — on an unknown id, a step outside {@link isMotionBlockMode},
+   * or a non-finite speed (a momentarily-cleared number input). A finite
+   * speed is clamped into the slider domain. Unflagging deletes the field,
+   * so the step returns to classic byte for byte. Persists on success.
    */
   setMotion(id: string, speed: number | undefined): boolean {
     const step = this.steps.find((s) => s.id === id);
@@ -559,13 +575,21 @@ export function timelineDurationMs(
  * for the first step, from the live scene) does under continuous motion:
  *
  * - `"classic"` — neither end is flagged: today's leg exactly.
- * - `"enter"` — only the arrival is flagged: the block's FIRST step. The
- *   leg itself is classic (Points morph, glide to the saved pose, Flame on
- *   arrival); the automatic motion starts from that pose once it lands.
- * - `"inside"` — both ends flagged: the morph renders in Flame while the
- *   motion runs on, and the arrival's saved pose is ignored.
+ * - `"enter"` — the arrival is flagged and starts a block: the leg itself
+ *   is classic (Points morph, glide to the saved pose, the arrival's
+ *   renderer on arrival); the automatic motion starts from that pose once
+ *   it lands.
+ * - `"inside"` — both ends flagged in the SAME render mode: the morph
+ *   renders in that mode while the motion runs on, and the arrival's saved
+ *   pose is ignored.
  * - `"leave"` — only the departure is flagged: the motion stops and the
  *   leg glides from wherever it ended to the arrival's saved pose.
+ *
+ * A block is a run of flagged steps of ONE render mode: a renderer cannot
+ * morph into another one in place, so a leg between two flagged steps of
+ * different modes is a boundary — the departing block ends and the arrival
+ * enters a new one, which is exactly an `"enter"` leg (any leg that is not
+ * `"inside"` stops the running motion).
  *
  * The hold AFTER leg `index` runs the motion exactly when step `index` is
  * flagged — i.e. after an `"enter"` or `"inside"` leg.
@@ -573,12 +597,16 @@ export function timelineDurationMs(
 export type MotionLegKind = "classic" | "enter" | "inside" | "leave";
 
 export function motionLegKind(
-  steps: readonly Pick<TimelineStep, "motionSpeed">[],
+  steps: readonly Pick<TimelineStep, "motionSpeed" | "mode">[],
   index: number,
 ): MotionLegKind {
-  const arrives = steps[index]?.motionSpeed !== undefined;
-  const departs = index > 0 && steps[index - 1]?.motionSpeed !== undefined;
-  if (arrives) return departs ? "inside" : "enter";
+  const arrival = steps[index];
+  const departure = index > 0 ? steps[index - 1] : undefined;
+  const arrives = arrival?.motionSpeed !== undefined;
+  const departs = departure?.motionSpeed !== undefined;
+  if (arrives) {
+    return departs && departure?.mode === arrival?.mode ? "inside" : "enter";
+  }
   return departs ? "leave" : "classic";
 }
 

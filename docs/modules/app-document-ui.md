@@ -83,11 +83,13 @@ they say more.
   encoded scene + thumbnail + `morphMs`/`holdMs` + optional render mode).
   20-step cap (refuses, never evicts). `legSeed(seed, i)` for deterministic
   playback. Not references into the collection. Optional `motionSpeed`
-  (Flame steps only; absent = classic; one sanitizer for storage, replace
-  and file import) flags a continuous-motion block: `motionLegKind` reads a
-  leg as classic / enter / inside / leave from its two ends' flags, and
-  `inheritedMotionSpeed` gives a newly flagged step the nearest earlier
-  flagged speed. Pure, tested.
+  (Flame and Surface steps — `isMotionBlockMode`; absent = classic; one
+  sanitizer for storage, replace and file import) flags a continuous-motion
+  block: a run of flagged steps of ONE render mode. `motionLegKind` reads a
+  leg as classic / enter / inside / leave from its two ends' flags — a leg
+  between flagged steps of different modes is a block boundary, read as
+  enter — and `inheritedMotionSpeed` gives a newly flagged step the nearest
+  earlier flagged speed. Pure, tested.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
   start, catch-up fires only LATEST due leg. `hold()`/`resume()` suspend for
   render keyframes (content-dependent realtime clip length). main.ts's

@@ -500,7 +500,33 @@ describe("scene-file: timeline file", () => {
     expect(decoded.steps[0].motionSpeed).toBe(1.7);
   });
 
-  it("drops a continuous-motion speed on an imported non-Flame step", () => {
+  it("round-trips a Surface keyframe's continuous-motion speed", () => {
+    const encoded = encodeScene(baseSnapshot());
+    const file = encodeTimelineFile(
+      [
+        {
+          id: "step-1",
+          encoded,
+          thumbnail: "",
+          morphMs: 1000,
+          holdMs: 500,
+          mode: "surface",
+          motionSpeed: 0.4,
+        },
+      ],
+      1,
+      2,
+    );
+
+    const decoded = decodeImportFile(file);
+    if (decoded === null || decoded.kind !== "timeline") {
+      throw new Error("expected a decoded timeline file");
+    }
+
+    expect(decoded.steps[0].motionSpeed).toBe(0.4);
+  });
+
+  it("drops a continuous-motion speed on an imported Points step", () => {
     const encoded = encodeScene(baseSnapshot());
     const file = encodeTimelineFile(
       [

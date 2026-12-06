@@ -9,11 +9,13 @@ import {
   MOTION_SPEED_MAX,
   MOTION_SPEED_MIN,
   inheritedMotionSpeed,
+  isMotionBlockMode,
   legSeed,
   motionLegKind,
   timelineDurationMs,
 } from "./timeline";
 import type { SampledSolidStatus } from "./solid-render-status";
+import type { SavedSceneMode } from "./collection";
 import { encodeScene, toSnapshot } from "./persist";
 import { initialState } from "./state";
 import { MAX_IMPORT_THUMBNAIL_CHARS } from "./collection";
@@ -968,7 +970,15 @@ describe("TimelineStore setMotion", () => {
     expect(timeline.all()[0].motionSpeed).toBe(1.5);
   });
 
-  it("refuses to flag a step that is not a Flame keyframe", () => {
+  it("flags a Surface step with the given speed", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "surface");
+
+    expect(timeline.setMotion(step!.id, 0.7)).toBe(true);
+    expect(timeline.all()[0].motionSpeed).toBe(0.7);
+  });
+
+  it("refuses to flag a step that is not a Flame or Surface keyframe", () => {
     const timeline = new TimelineStore({ storage: memoryStorage() });
     const points = timeline.add("v1=a", "");
     const solid = timeline.add("v1=b", "", "solid");
@@ -1049,6 +1059,29 @@ describe("TimelineStore motionSpeed load sanitizing", () => {
     expect("motionSpeed" in timeline.all()[0]).toBe(false);
   });
 
+  it("keeps a stored speed on a Surface step", () => {
+    const storage = memoryStorage({
+      [TIMELINE_STORAGE_KEY]: JSON.stringify({
+        seed: 1,
+        steps: [
+          {
+            id: "a",
+            encoded: "v1=a",
+            thumbnail: "",
+            morphMs: 1,
+            holdMs: 1,
+            mode: "surface",
+            motionSpeed: 2,
+          },
+        ],
+      }),
+    });
+
+    const timeline = new TimelineStore({ storage });
+
+    expect(timeline.all()[0].motionSpeed).toBe(2);
+  });
+
   it("drops a non-numeric stored speed but keeps the step", () => {
     const storage = memoryStorage({
       [TIMELINE_STORAGE_KEY]: JSON.stringify({
@@ -1115,6 +1148,35 @@ describe("TimelineStore motionSpeed load sanitizing", () => {
   });
 });
 
+describe("TimelineStore replaceAll motionSpeed", () => {
+  it("keeps a Surface step's speed", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+
+    timeline.replaceAll([
+      {
+        encoded: "v1=a",
+        thumbnail: "",
+        morphMs: 1,
+        holdMs: 1,
+        mode: "surface",
+        motionSpeed: 1.5,
+      },
+    ]);
+
+    expect(timeline.all()[0].motionSpeed).toBe(1.5);
+  });
+});
+
+describe("isMotionBlockMode", () => {
+  it("admits Flame and Surface keyframes only", () => {
+    expect(
+      [undefined, "flame", "solid", "surface"].map((mode) =>
+        isMotionBlockMode(mode as SavedSceneMode | undefined),
+      ),
+    ).toEqual([false, true, false, true]);
+  });
+});
+
 describe("motionLegKind", () => {
   const flagged = { motionSpeed: 1 };
   const plain = {};
@@ -1137,6 +1199,31 @@ describe("motionLegKind", () => {
 
   it("leaves the block at the first unflagged step", () => {
     expect(motionLegKind([flagged, flagged, plain], 2)).toBe("leave");
+  });
+
+  it("is inside when both flagged ends share a render mode", () => {
+    const steps = [
+      { mode: "surface" as const, motionSpeed: 1 },
+      { mode: "surface" as const, motionSpeed: 2 },
+    ];
+
+    expect(motionLegKind(steps, 1)).toBe("inside");
+  });
+
+  it("enters a new block where two flagged runs change render mode", () => {
+    const steps = [
+      { mode: "flame" as const, motionSpeed: 1 },
+      { mode: "flame" as const, motionSpeed: 1 },
+      { mode: "surface" as const, motionSpeed: 1 },
+      { mode: "surface" as const, motionSpeed: 1 },
+    ];
+
+    expect(steps.map((_, i) => motionLegKind(steps, i))).toEqual([
+      "enter",
+      "inside",
+      "enter",
+      "inside",
+    ]);
   });
 
   it("starts a fresh block after an unflagged step splits two runs", () => {
