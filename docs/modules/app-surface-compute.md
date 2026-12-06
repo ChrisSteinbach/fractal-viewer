@@ -235,6 +235,34 @@ they say more.
   4D block keeps its ENTRY keyframe's w-support, the Flame blocks'
   precedent: the world slice plane does not depend on it, but the slab
   half-width and the legacy normalized centres scale with it.
+- `surface-block-frame.ts` — what one in-place swap of a continuous-motion
+  Surface block installs: a leg sample's DE, its shade wire (slot colors
+  and trap coordinates), its material wire, the compute create-target and
+  the ball the frame certifies. Pure, and it derives nothing of its own:
+  the DE builders, `surface-slots.ts` and `balloon-de.ts` do it, called
+  exactly as the session's entry calls them, so a swapped frame and a
+  fresh entry of the same system cannot disagree. ONE DEFINITION of the
+  compute create-target for the five swap kinds (`ifs`, `ifs4`, `escape`,
+  `escape4`, `bulb`): `surfaceComputeSwapTarget` builds main.ts's session
+  entries' targets too (the shape trap's half,
+  `surfaceComputeShapeTrapTarget`, moved here from main.ts), so a block
+  cannot plan a target the session was not created from. The session
+  record (`surfaceBlockSessionOf`) resolves the entry's flags as main.ts
+  does: a descent's floor yields to its balloon, a forward orbit never
+  balloons and keeps its floor, a live chain twist drops the trap, and the
+  optical model is admitted exactly when the installed wire carries it.
+  BALLS: `surfaceBlockEntryBall` is the ball an entry places under
+  (`balloonBall`, `balloonBall4`, or the forward kinds' origin ball of
+  their marching radius), what a leg's endpoints glide between;
+  `surfaceBlockFrameBall` is the frame's certified one (a plain 3D IFS's
+  `balloonEnclosure` about the leg's centre, else the entry ball, already
+  exact about the origin). `surfaceBlockMaterialsRefusal` names a change
+  of the wire's compile gates (finish, pattern, optics), which every engine
+  compiles in. A lane-only change swaps for free on both. The playback
+  that calls it (main.ts) refuses two more things before a leg launches:
+  any tiling, whose resolution and lattice camera are session-entry
+  choreography, and glass at either end, because the transport backend is
+  a per-geometry admission the session's entry makes.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

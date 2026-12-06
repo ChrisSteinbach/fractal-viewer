@@ -39,7 +39,21 @@ they say more.
   until the next 3D install, because the only grid main.ts ever requests
   is the install's, and its floors would skip through a retargeted
   surface. A compute session retargets through
-  `SurfaceComputeRenderer.setSystem` instead (refused here).
+  `SurfaceComputeRenderer.setSystem` instead (refused here), and the scene
+  keeps its own half in step with `retargetSurfaceComputeSystem`: the
+  placement the compute entries derive from a DE, through the SAME private
+  helpers they call (`placeSurfaceComputeSystem`, `-4`,
+  `placeSurfaceComputeForward`), and none of their resets. It refuses off
+  the compute route and across dimensions. The compute placements differ
+  from the WebGL ones in one way, so they are not shared with them: a
+  floorless compute 4D or forward session keeps a NULL floor ball, which
+  the frame spec reads as "no floor block". `setSurfaceLegPlacement(ball)`
+  then overrides one frame's placement with a block leg's glided ball
+  (`surface-block-leg.ts`): the focus, and the balloon and floor balls only
+  where the session carries them, never turning one on. Both engines read
+  it: the compute frame spec at assembly, and the tracers through the
+  balloon and floor re-applies a placement itself makes. Pinned by
+  `scene-surface-retarget.test.ts`, each guarantee mutation-checked.
 - `orbit.ts` — spherical orbit-camera math (pure, tested). `CameraPose.roll`
   (optional, `(−π, π]`, absent = upright and never written for 0) turns the
   view about its line of sight through `cameraUpVector` → Three's
@@ -270,6 +284,30 @@ they say more.
   `chaos-game.ts`'s shared `expandedSlotWeights`, the CPU oracle's table).
   Live playback commits at most every 150 ms and shows the partial
   accumulation.
+  A SURFACE block runs the same clock in the live session, never a new
+  one. Every frame applies the block's pose (the 3D orbit, or the 4D
+  tumble pushed through `pushSurface4View`). On the same 150 ms live
+  throttle, and on every frame of an export (in `tickLogic`, so before
+  the frame's force frame), it swaps in the leg's `lerpSystem` sample as
+  `surface-block-frame.ts` builds it: through `setSystem` on compute and
+  `scene.retargetSurface*` on WebGL. The swap carries the look
+  (`surfaceLookMorph`) and the floor/balloon ball
+  (`surfaceLegPlacementBall`). The block starts on its entry keyframe's
+  FIRST FRAME rather than at its resume. That is the hold the session
+  door's adapter re-probe must leave standing (`surfaceEntryProbe`).
+  A leg re-enters the render (logged; the motion restarts at the arrival,
+  as Flame's does) when it cannot be drawn in place: tiling or glass at
+  either end, a different shape trap, `admitSurfaceBlockLeg`'s rules, a
+  session-kind or material-gate change, or an engine refusal mid-leg.
+  A retarget drops the 3D distance grid and the block does not restore
+  it, so the settle after a 3D block traces gridless.
+  MEASURED on an RX 7900 XTX, with auto-motion off so the camera holds:
+  the settled end of a block against a fresh entry of its arrival
+  keyframe is pixel-identical on compute (4D IFS, escape chain) and
+  0.35/255 mean on the 3D WebGL arm. That residual is confined to the
+  attractor's micro-detail, which is the gridless trace; the balloon
+  echo, floor and background are clean. `?surfacestate` publishes the
+  block (`motionBlock`, `motionBlockSwaps`) and the session token.
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
   canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
   over as a buffer frame declaring that colour space; `mp4-mux.ts` writes

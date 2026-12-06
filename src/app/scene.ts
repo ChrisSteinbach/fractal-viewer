@@ -6114,25 +6114,13 @@ export class FractalScene {
     // An IFS compute session's kernels never carry the trap channel.
     this.surfaceComputeShapeTrap = false;
     this.surfaceShapeTrapLive = false;
-    const focusBall = balloonBall(de);
-    this.surfaceFocusBall = focusBall;
-    this.surfaceLightingBoundRadius = de.boundingRadius;
-    this.surfaceBalloonBall =
-      tiling && !isResolvedLatticeTiling(tiling)
-        ? { center: [0, 0, 0], radius: surfaceOriginVisibleRadius(de) }
-        : focusBall;
     this.surfaceComputeBalloon = balloon;
     // The floor flag records the create-target's choice exactly
     // like `balloon` above; the ball it drops under is re-derived from
     // the DE so every frame spec can attach the live floor block the
     // 336-byte params struct expects.
-    this.surfaceGroundBall = focusBall;
     this.surfaceComputeGroundPlane = groundPlane;
-    this.installSurfaceDepth(
-      de.maxDepth,
-      de.slowestSigma,
-      condensationTraversalDepth(de, 0),
-    );
+    this.placeSurfaceComputeSystem(de, tiling);
     this.surfacePreviewGovernor.reset(surfaceDescentCostWeight(de));
     this.surfacePreviewPxCostMs = null;
     // A previous strip session's pooled fences must not linger into (or
@@ -6173,22 +6161,13 @@ export class FractalScene {
     this.surfaceShapeTrap = shapeTrap;
     // Forward-orbit sessions never balloon (the escape solid's measured
     // degeneracy, re-measured on the Mandelbulb — see setEscapeSystem's
-    // and setBulbSystem's comments) — null the ball
-    // exactly like the WebGL install path, and the session flag with it.
-    this.surfaceLightingBoundRadius = ballRadius;
-    this.surfaceFocusBall = {
-      center: [0, 0, 0],
-      radius: ballRadius,
-    };
-    this.surfaceBalloonBall = null;
+    // and setBulbSystem's comments) — the placement nulls the ball
+    // exactly like the WebGL install path, and the session flag goes with it.
     this.surfaceComputeBalloon = false;
     // The floor survives where the balloon degenerates — the
     // WebGL path's setEscapeSystem/setBulbSystem move.
-    this.surfaceGroundBall = groundPlane
-      ? { center: [0, 0, 0], radius: ballRadius }
-      : null;
     this.surfaceComputeGroundPlane = groundPlane;
-    this.installSurfaceDepth(maxDepth, null);
+    this.placeSurfaceComputeForward(maxDepth, ballRadius);
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
@@ -6246,23 +6225,12 @@ export class FractalScene {
     // clear, one dimension up).
     this.surfaceComputeShapeTrap = false;
     this.surfaceShapeTrapLive = false;
-    // Both wrappers are lifted to 4D, and both balls are the 4D
-    // ball projected into the sliced world space (`balloonBall4`) — the
-    // 3D entry's move with its own ball choice. The flags record the
-    // create-target's choice exactly as the 3D entry's do, so every frame
-    // spec can attach the live block the grown params struct expects.
-    const focusBall = balloonBall4(de);
-    this.surfaceFocusBall = focusBall;
-    this.surfaceLightingBoundRadius = de.boundingRadius;
-    this.surfaceBalloonBall = focusBall;
+    // Both wrappers are lifted to 4D. The flags record the create-target's
+    // choice exactly as the 3D entry's do, so every frame spec can attach
+    // the live block the grown params struct expects.
     this.surfaceComputeBalloon = balloon;
-    this.surfaceGroundBall = groundPlane ? focusBall : null;
     this.surfaceComputeGroundPlane = groundPlane;
-    this.installSurfaceDepth(
-      de.maxDepth,
-      de.slowestSigma,
-      condensationTraversalDepth(de, 0),
-    );
+    this.placeSurfaceComputeSystem4(de);
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
@@ -6289,21 +6257,142 @@ export class FractalScene {
     this.surfaceComputeShapeTrap = shapeTrap !== null;
     this.surfaceShapeTrapLive = shapeTrap !== null;
     this.surfaceShapeTrap = shapeTrap;
-    this.surfaceLightingBoundRadius = ballRadius;
-    this.surfaceFocusBall = {
-      center: [0, 0, 0],
-      radius: ballRadius,
-    };
-    this.surfaceBalloonBall = null;
     this.surfaceComputeBalloon = false;
-    this.surfaceGroundBall = groundPlane
-      ? { center: [0, 0, 0], radius: ballRadius }
-      : null;
     this.surfaceComputeGroundPlane = groundPlane;
-    this.installSurfaceDepth(ESCAPE_TIME_ITERATIONS, null);
+    this.placeSurfaceComputeForward(ESCAPE_TIME_ITERATIONS, ballRadius);
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
+  }
+
+  /**
+   * A 3D IFS compute session's DE-derived state: ONE definition for the
+   * entry ({@link enterSurfaceComputeSession}) and the in-place retarget
+   * ({@link retargetSurfaceComputeSystem}). The balls the focus, the
+   * balloon and the floor derive from, the lighting bound, the depth
+   * budget. The fragment tracers are not this session's, so nothing is
+   * packed into them.
+   */
+  private placeSurfaceComputeSystem(
+    de: SurfaceDE,
+    tiling: ResolvedTiling | null,
+  ): void {
+    const focusBall = balloonBall(de);
+    this.surfaceFocusBall = focusBall;
+    this.surfaceLightingBoundRadius = de.boundingRadius;
+    this.surfaceBalloonBall =
+      tiling && !isResolvedLatticeTiling(tiling)
+        ? { center: [0, 0, 0], radius: surfaceOriginVisibleRadius(de) }
+        : focusBall;
+    this.surfaceGroundBall = focusBall;
+    this.installSurfaceDepth(
+      de.maxDepth,
+      de.slowestSigma,
+      condensationTraversalDepth(de, 0),
+    );
+  }
+
+  /** {@link placeSurfaceComputeSystem}'s 4D twin: both balls are the 4D
+   * ball projected into the sliced world space (`balloonBall4`), and a
+   * floorless session's floor ball stays null. Reads the session's stored
+   * floor flag, so the entry records it first. */
+  private placeSurfaceComputeSystem4(de: SurfaceDE4): void {
+    const focusBall = balloonBall4(de);
+    this.surfaceFocusBall = focusBall;
+    this.surfaceLightingBoundRadius = de.boundingRadius;
+    this.surfaceBalloonBall = focusBall;
+    this.surfaceGroundBall = this.surfaceComputeGroundPlane ? focusBall : null;
+    this.installSurfaceDepth(
+      de.maxDepth,
+      de.slowestSigma,
+      condensationTraversalDepth(de, 0),
+    );
+  }
+
+  /** The forward orbits' compute placement, both dimensions: an origin
+   * ball of the marching radius for the focus, the lighting bound and (when
+   * the session has one) the floor; never a balloon ball; the orbit's
+   * iteration budget as the depth. Reads the stored floor flag. */
+  private placeSurfaceComputeForward(maxDepth: number, radius: number): void {
+    this.surfaceLightingBoundRadius = radius;
+    this.surfaceFocusBall = { center: [0, 0, 0], radius };
+    this.surfaceBalloonBall = null;
+    this.surfaceGroundBall = this.surfaceComputeGroundPlane
+      ? { center: [0, 0, 0], radius }
+      : null;
+    this.installSurfaceDepth(maxDepth, null);
+  }
+
+  /**
+   * Keep the scene in step with a compute session's in-place system swap
+   * (`SurfaceComputeRenderer.setSystem`): the placement the matching
+   * `enterSurfaceCompute*Session` derives from its DE, and none of the
+   * entry's resets (the governor, the strip evidence, the backlog, the
+   * session flags). That is the WebGL retarget family's split, for the
+   * compute route. Returns why not, or null: off a compute session, or for
+   * a system of the other dimension.
+   */
+  retargetSurfaceComputeSystem(
+    target:
+      | { kind: "ifs"; de: SurfaceDE }
+      | { kind: "ifs4"; de: SurfaceDE4 }
+      | { kind: "escape" | "escape4" | "bulb"; de: { boundingRadius: number } },
+    tiling: ResolvedTiling | null = null,
+  ): string | null {
+    if (!this.surfaceComputeActive) {
+      return "the session is not on the compute renderer";
+    }
+    const fourD = target.kind === "ifs4" || target.kind === "escape4";
+    if (fourD !== this.surfaceCompute4) {
+      return "the system changes dimension";
+    }
+    switch (target.kind) {
+      case "ifs":
+        this.placeSurfaceComputeSystem(target.de, tiling);
+        break;
+      case "ifs4":
+        this.placeSurfaceComputeSystem4(target.de);
+        break;
+      case "bulb":
+        this.placeSurfaceComputeForward(
+          BULB_ITERATIONS,
+          target.de.boundingRadius,
+        );
+        break;
+      default:
+        this.placeSurfaceComputeForward(
+          ESCAPE_TIME_ITERATIONS,
+          target.de.boundingRadius,
+        );
+    }
+    this.renderNeeded = true;
+    return null;
+  }
+
+  /**
+   * A continuous-motion block leg's placement for this frame
+   * (`surface-block-leg.ts`'s `surfaceLegPlacementBall`): the ONE ball the
+   * focus, the balloon and the floor take. It replaces the swap's own
+   * placement, which derives each ball from the frame's DE alone and so
+   * jumps between frames. A ball the session does not carry (a forward
+   * orbit's balloon, a floorless compute session's floor) stays absent. The
+   * lighting bound stays the frame's own: it only scales the shadow ray's
+   * offset. Both engines: the compute frame spec reads these balls at
+   * assembly, and the fragment tracers re-pack them here.
+   */
+  setSurfaceLegPlacement(ball: { center: Vec3; radius: number }): void {
+    this.surfaceFocusBall = ball;
+    if (this.surfaceBalloonBall !== null) this.surfaceBalloonBall = ball;
+    if (this.surfaceGroundBall !== null) this.surfaceGroundBall = ball;
+    this.applySurfaceBalloon();
+    this.applySurfaceGroundPlane();
+    this.renderNeeded = true;
+  }
+
+  /** The session's installed material wire ({@link setSurfaceMaterials}):
+   * what a continuous-motion block's frames must keep the gates of. */
+  get surfaceSessionMaterials(): SurfaceMaterialSlots | null {
+    return this.surfaceMaterials;
   }
 
   /**
