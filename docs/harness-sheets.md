@@ -382,7 +382,12 @@ retargets it in place onto every sample, in path order, through the
 tracers' `retarget*` calls: a dry run of playback. Targets are classic
 throughout (no balloon, floor, lighting, finishes or tiling). Slots key on
 `ifsShadeSlots`, never bare `de.maps`: on a condensation system the latter
-is short by its base emitters, and the WebGL packer throws.
+is short by its base emitters, and the WebGL packer throws. PLACEMENTS
+follows the floor's height (the placement ball's bottom) along the legs
+compute draws in place, as a session install would place it from each
+frame's DE alone (BEFORE) and as `surfaceLegPlacementBall` places it
+(AFTER). A jump is an adjacent-sample step over 1% of R and over four
+times the lerp's own step.
 
 MEASURED VERDICT (2026-12-06, CPU-side only):
 
@@ -412,6 +417,22 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   µs per retarget. So the cheap rules run at leg launch and the program
   check at play start or in a worker. PLAYBACK's per-frame cost is the
   blended system's DE build, not the retarget.
+- PLACEMENTS: BEFORE, the 3D floor jumps on 5 of 7 preset legs and on
+  6/38, 12/37 and 17/36 edit legs (worst 17.9%, 12.3%, 25.4% and 22.2% of
+  R), wherever adjacent frames' bounds choose differently. AFTER, placed
+  about the lerped centre over each frame's enclosure certified there, it
+  jumps on 0, 0, 1 and 1 legs (worst 2.5%, the lerp's own step, then 0.3%,
+  1.3% and 1.8%). It grows past the lerp by at most 1.7% of R, and every
+  placement encloses its frame (the endpoints, which are the keyframes'
+  own balls, to the probe's float32 storage). The 4D, escape and bulb
+  balls were already origin-centred, so their only steps are the frame's
+  own radius: at most 1.9%, on woodGrain's 4D edits. Traced along
+  woodGrain #0 at 0.5, where the edit moves no weight and the probe's map
+  choices are fixed, that radius still steps by 1.2-1.7% at three samples.
+  It follows the probe's extremes; there is no choice of ball to remove. A
+  first version chose between each frame's two bound candidates and only
+  halved the 3D jumps (edits at 0.5: 17 -> 8 legs, worst 22.2% -> 15.7%),
+  because the Ritter fit's own jumps survive any choice between them.
 
 ## The surface finish's sheet
 

@@ -120,6 +120,10 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   field would have had to carry two different "today" values — 0.5 in the
   additive-points echo, 1.0 in the lit-surface shell — and so could not be
   byte-identical in both arms.
+  `balloonEnclosure(de)` is the ball a Surface block leg encloses a frame
+  with: the build's `enclosure` on a plain system, else `balloonBall`. A
+  lens system's ball is its origin-centred visible bound, and its legs
+  place about the origin, so that ball is already exact there.
 - `surface-de.ts` — surface render's CPU oracle: `analyzeSurfaceSystem`
   (eligibility gate: eligible/degraded/ineligible + reasons),
   `buildSurfaceDE` (BASE inverse maps + the kaleidoscope the descent
@@ -150,6 +154,19 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   epsilon compensation while echo strides compose certified local and
   Balloon empty-ball bounds with a damped approach in 3D/4D; radius and
   nonlinear-slab refusals remain. Proof: `docs/swirl-surface-lens.md`.
+  THE ENCLOSURE ABOUT A REQUESTED CENTRE
+  (`SurfaceDEBuildOptions.enclosureCenter`, read back as
+  `SurfaceDE.enclosure`) is the bound's own certification evaluated
+  there. It takes the probe's farthest point, times `RADIUS_PAD`, plus
+  1e-3, raised to the analytic closure, from level 0's probe and closure
+  under a schedule. With the option absent the field
+  is absent and nothing else changes. It serves Surface block legs
+  (`surface-block-leg.ts`), whose floor and balloon sit about a lerped
+  centre. From frame to frame the chosen bound can switch between its fit
+  and the origin ball, and the Ritter fit is itself a greedy construction
+  that jumps. The farthest-point radius moves continuously with the cloud.
+  It is a build option rather than a function field because the DE
+  crosses `postMessage` to the grid worker as plain data.
   POST BOUNDS: affine uses the exact composite; folds keep base/post
   singular bounds separate around V and return branch floors through
   `sigma_min(post)`; final visible radius includes post matrix+t.

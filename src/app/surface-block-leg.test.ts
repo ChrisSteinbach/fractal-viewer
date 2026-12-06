@@ -8,10 +8,13 @@ import type { Preset } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import type { ShapeTrap, Transform } from "../fractal/types";
+import type { SurfaceBall } from "../fractal/surface-de";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
   surfaceBlockLegSamples,
+  surfaceLegPlacementBall,
+  surfaceLegPlacementCenter,
 } from "./surface-block-leg";
 import type {
   SurfaceBlockLegEnd,
@@ -373,6 +376,73 @@ describe("surfaceBlockLegSamples", () => {
     });
     expect(samples[2].transforms[0].position[0]).toBeCloseTo(
       from.transforms[0].position[0] + 0.1,
+    );
+  });
+});
+
+describe("surfaceLegPlacementCenter", () => {
+  it("lerps the endpoint centres", () => {
+    const from: SurfaceBall = { center: [0, 2, -1], radius: 1 };
+    const to: SurfaceBall = { center: [4, 0, 1], radius: 3 };
+
+    expect(surfaceLegPlacementCenter(from, to, 0.25)).toEqual([1, 1.5, -0.5]);
+  });
+
+  it("returns the endpoint centres by reference at and past the ends", () => {
+    const from: SurfaceBall = { center: [0, 2, -1], radius: 1 };
+    const to: SurfaceBall = { center: [4, 0, 1], radius: 3 };
+
+    expect(surfaceLegPlacementCenter(from, to, 0)).toBe(from.center);
+    expect(surfaceLegPlacementCenter(from, to, -1)).toBe(from.center);
+    expect(surfaceLegPlacementCenter(from, to, 1)).toBe(to.center);
+    expect(surfaceLegPlacementCenter(from, to, 2)).toBe(to.center);
+  });
+});
+
+describe("surfaceLegPlacementBall", () => {
+  it("returns each endpoint by reference, and past them", () => {
+    const from: SurfaceBall = { center: [0, 0, 0], radius: 1 };
+    const to: SurfaceBall = { center: [1, 0, 0], radius: 2 };
+
+    expect(surfaceLegPlacementBall(from, to, from, 0)).toBe(from);
+    expect(surfaceLegPlacementBall(from, to, from, -1)).toBe(from);
+    expect(surfaceLegPlacementBall(from, to, to, 1)).toBe(to);
+    expect(surfaceLegPlacementBall(from, to, to, 2)).toBe(to);
+  });
+
+  it("lerps the centre and radius while the frame fits inside", () => {
+    const from: SurfaceBall = { center: [0, 0, 0], radius: 1 };
+    const to: SurfaceBall = { center: [2, 0, 0], radius: 3 };
+    // Halfway the lerped ball is centre (1, 0, 0), radius 2; the frame
+    // needs only 0.5 + 1 = 1.5 of it.
+    const frame: SurfaceBall = { center: [1, 0.5, 0], radius: 1 };
+
+    expect(surfaceLegPlacementBall(from, to, frame, 0.5)).toEqual({
+      center: [1, 0, 0],
+      radius: 2,
+    });
+  });
+
+  it("grows to a frame certified about the lerped centre that pokes out", () => {
+    const from: SurfaceBall = { center: [0, 0, 0], radius: 1 };
+    const to: SurfaceBall = { center: [2, 0, 0], radius: 1 };
+    const frame: SurfaceBall = { center: [1, 0, 0], radius: 1.3 };
+
+    expect(surfaceLegPlacementBall(from, to, frame, 0.5)).toEqual({
+      center: [1, 0, 0],
+      radius: 1.3,
+    });
+  });
+
+  it("encloses a frame ball centred elsewhere by the triangle inequality", () => {
+    const from: SurfaceBall = { center: [0, 0, 0], radius: 1 };
+    const to: SurfaceBall = { center: [0, 0, 0], radius: 1 };
+    // The frame reaches 0.5 + 0.8 = 1.3 from the lerped centre.
+    const frame: SurfaceBall = { center: [0, -0.5, 0], radius: 0.8 };
+
+    expect(surfaceLegPlacementBall(from, to, frame, 0.5).radius).toBeCloseTo(
+      1.3,
+      12,
     );
   });
 });
