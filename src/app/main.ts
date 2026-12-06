@@ -8898,6 +8898,12 @@ async function main(): Promise<void> {
   // requestAdapter round-trip: imperceptible when the GPU process is up,
   // and fast-failing when the adapter genuinely does not exist.
   let surfaceReprobeToken = 0;
+  /** The re-probe token a deferred Surface entry waits on, or null. While it
+   * is still the live token, the entry is coming: the session door has
+   * already consumed a timeline leg's mode hint, but the mode stays Points
+   * until the probe lands, so tickRender's points-mode release must leave a
+   * timeline hold on that entry standing. */
+  let surfaceEntryProbe: number | null = null;
 
   function enterSurfaceSession(): void {
     const token = ++surfaceReprobeToken;
@@ -8910,7 +8916,9 @@ async function main(): Promise<void> {
       })
     ) {
       const kickMode = state.renderMode;
+      surfaceEntryProbe = token;
       void SurfaceComputeRenderer.probeAdapterFresh().then((ok) => {
+        if (surfaceEntryProbe === token) surfaceEntryProbe = null;
         if (token !== surfaceReprobeToken) return;
         if (state.renderMode !== kickMode) return;
         if (ok) noteSurfaceComputeRecovery();
@@ -14984,8 +14992,15 @@ async function main(): Promise<void> {
     // exited early: Back, or a worker error) does a points-mode hold mean the
     // completion signal is never coming — resume, so the schedule dwells the
     // step's own holdMs on the points cloud now showing and the show goes on
-    // (the drift stance above).
-    if (timelinePlayer.holding && loadHints.mode === null) {
+    // (the drift stance above). A Surface entry deferred behind the
+    // session door's adapter re-probe has consumed the hint without
+    // entering yet; its completion signal IS coming, so the hold stands
+    // until the probe lands (surfaceEntryProbe).
+    if (
+      timelinePlayer.holding &&
+      loadHints.mode === null &&
+      surfaceEntryProbe !== surfaceReprobeToken
+    ) {
       timelinePlayer.resume();
     }
     // One clamped dt for both kinds of automatic motion (4D tumble / 3D
