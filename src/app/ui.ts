@@ -148,7 +148,11 @@ import {
 import type { MutationDomain } from "../fractal/mutate-system";
 import type { EvolutionComparisonSlot } from "./evolution-comparison";
 import type { SavedScene } from "./collection";
-import { MOTION_SPEED_MAX, MOTION_SPEED_MIN } from "./timeline";
+import {
+  isMotionBlockMode,
+  MOTION_SPEED_MAX,
+  MOTION_SPEED_MIN,
+} from "./timeline";
 import type { TimelineStep } from "./timeline";
 import {
   beginSampledSolidStatus,
@@ -660,7 +664,7 @@ export interface UiHandlers {
     id: string,
     timing: { morphMs?: number; holdMs?: number },
   ) => void;
-  /** A Flame timeline row's continuous-motion toggle or speed changed:
+  /** A Flame or Surface timeline row's continuous-motion toggle or speed changed:
    * `enabled` false unflags the step; true flags it, with `speed` the
    * row's committed speed or undefined for "inherit" (main.ts resolves). */
   onTimelineStepMotion: (id: string, enabled: boolean, speed?: number) => void;
@@ -9249,10 +9253,12 @@ export class Ui {
 
   /**
    * A row's continuous-motion control: a toggle that makes this keyframe a
-   * member of a continuous-motion block (contiguous flagged rows play with
-   * the orbit/tumble running and morph in Flame), and — while on — its
-   * speed in the orbit/tumble speed sliders' units. Flame keyframes only:
-   * any other row shows the toggle disabled beside its reason.
+   * member of a continuous-motion block (contiguous flagged rows of one
+   * renderer play with the orbit/tumble running and morph in place, in
+   * Flame or in Surface), and — while on — its speed in the orbit/tumble
+   * speed sliders' units. Flame and Surface keyframes only
+   * (`isMotionBlockMode`, the store's own rule): any other row shows the
+   * toggle disabled beside its reason.
    */
   private timelineMotionControl(step: TimelineStep, n: number): HTMLElement {
     const wrapper = this.doc.createElement("div");
@@ -9268,16 +9274,17 @@ export class Ui {
     toggle.textContent = "↻";
     toggle.setAttribute("aria-pressed", String(on));
     toggle.setAttribute("aria-label", `Continuous motion from keyframe ${n}`);
-    if (step.mode === "flame") {
+    if (isMotionBlockMode(step.mode)) {
+      const renderer = step.mode === "flame" ? "Flame" : "Surface";
       toggle.title = on
-        ? "Continuous motion: orbits while morphing in Flame — click to turn off"
-        : "Keep orbiting through this keyframe, morphing in Flame";
+        ? `Continuous motion: orbits while morphing in ${renderer} — click to turn off`
+        : `Keep orbiting through this keyframe, morphing in ${renderer}`;
       toggle.addEventListener("click", () =>
         this.handlers?.onTimelineStepMotion(step.id, !on),
       );
     } else {
       toggle.disabled = true;
-      toggle.title = "Continuous motion needs a Flame keyframe";
+      toggle.title = "Continuous motion needs a Flame or Surface keyframe";
     }
     controls.appendChild(toggle);
 
