@@ -2342,9 +2342,11 @@ export function lerpSphairahedron(
  * document — compare equal whatever order their keys were inserted in.
  * Per-value text is `JSON.stringify`'s own (undefined-valued keys drop,
  * non-finite numbers and array holes become null), so a pair the
- * same-order comparison called equal still is.
+ * same-order comparison called equal still is. Exported as the one
+ * "are these two document blocks the same" text (a Surface block leg's
+ * fixed fields compare through it too).
  */
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (value === undefined) return "null";
   if (value === null || typeof value !== "object") {
     return JSON.stringify(value);

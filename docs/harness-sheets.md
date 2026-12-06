@@ -367,6 +367,52 @@ cog images at the tetrahedron cells, ALL their recursive closure; the 4D
 embedded-solid slice resolves the same distinctions including gear holes and
 tooth silhouettes, not a w-extruded slab.
 
+### surface-morph-path
+
+The measurement behind continuous-motion Surface block legs
+(`src/app/surface-block-leg.ts`): of the leg paths a timeline block can
+author, how many one live Surface session draws IN PLACE, why the rest
+refuse, and what the pre-flight costs. The pool is the 64 presets with no
+subject block, schedule, tiling or trap; 49 route with compute available, 9
+of them compute-only. Each leg is cut at k / 32 and judged once per engine,
+under that engine's machine fact. COMPUTE (compute available) compares the
+session plan shape at every sample against `surfaceComputeSessionShapeMismatch`.
+WEBGL ARMS (no compute) installs ONE material on the departure and
+retargets it in place onto every sample, in path order, through the
+tracers' `retarget*` calls: a dry run of playback. Targets are classic
+throughout (no balloon, floor, lighting, finishes or tiling). Slots key on
+`ifsShadeSlots`, never bare `de.maps`: on a condensation system the latter
+is short by its base emitters, and the WebGL packer throws.
+
+MEASURED VERDICT (2026-12-06, CPU-side only):
+
+- EDIT PAIRS, the authoring case (each preset against two nudged copies at
+  10%, 25% and 50% of the edit scale), always draw in place. Every leg whose
+  ends share a route kind holds ONE program on compute: 96/96, 95/95 and
+  92/92. On WebGL it holds on every leg whose departure WebGL can draw at
+  all (78, 77, 76 legs). The remainder is exactly the compute-only
+  departures: 4D escape chains, 4D folds, and hyperMenger's 48 maps.
+- PRESET PAIRS (1176; 887 change kind at the ends; 289 same-kind) mostly
+  refuse in the CHEAP rules. The path leaves Surface (a blended map or
+  final transform that "uses variations", which the IFS route refuses).
+  The descent record count changes (78 ifs, 28 ifs4, 15 escape, 6 escape4:
+  the weight-0 pop). Or the kind flips: mandelboxClassic -> mandelboxCube
+  is one Mandelbox map whose scale goes from 2 to -1.5 and crosses zero,
+  where the map contracts and the IFS route takes it for k = 17-20. The
+  cheap rules admit 23 pairs on compute and 18 on WebGL; the program holds
+  on 20 and 15. The WebGL set is the compute set minus its five
+  compute-only pairs. The three refusals are the SAME gearworks
+  condensation pairs on both engines (compute: the march kernel's source;
+  WebGL: the condensation shapes).
+- COSTS: the cheap pre-flight is 0.1-2.8 ms per leg across two runs
+  (mandelboxKifs the dearest). The full one is 8 ms (escape, bulb), 152 ms
+  (default) and 1.86 s (mandelboxKifs), on either engine. Each sample
+  builds a DE (55 ms on the KIFS, 4.3 on default), while the program itself
+  is cheap: compute plan 0.06-0.24 ms; WebGL install 0.8-3.2 ms, then 4-18
+  µs per retarget. So the cheap rules run at leg launch and the program
+  check at play start or in a worker. PLAYBACK's per-frame cost is the
+  blended system's DE build, not the retarget.
+
 ## The surface finish's sheet
 
 ### finish-pattern

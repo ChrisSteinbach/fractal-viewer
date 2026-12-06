@@ -1,0 +1,280 @@
+/**
+ * CONTINUOUS-MOTION SURFACE BLOCK LEG ADMISSION: whether one live Surface
+ * session can draw an inside leg's whole morph path IN PLACE, through the
+ * engines' in-place system swaps (the compute renderer's `setSystem`, the
+ * WebGL scene's `retargetSurfaceSystem` family), or whether the leg must
+ * play classically and re-enter the render at its arrival. Pure: two
+ * documents in, one verdict out, and every rule it applies is imported from
+ * that rule's owner rather than restated — `lerpSystem` draws the path,
+ * `deriveSurfaceEligibility` routes each sample exactly as the session door
+ * routes a document, `surfaceDescentRecordCount` counts what the tracers'
+ * caps price, and `canonicalJson` decides whether two blocks are the same.
+ *
+ * The path is sampled where the block will draw it: `lerpSystem` at k / n
+ * for k = 0..n ({@link SURFACE_BLOCK_LEG_SAMPLES}), the endpoints exact by
+ * `lerpSystem`'s by-reference returns. A leg is admitted only when:
+ *
+ *   1. NO SUBJECT BLOCK is on either side. Sphere inversion, finite solids,
+ *      the Menger carve and the sphairahedron bake their construction when
+ *      the session is created, and neither engine swaps one in place. What
+ *      is left routes to exactly the swap kinds: ifs, ifs4, escape,
+ *      escape4 and bulb.
+ *   2. The Surface fields `lerpSystem` does NOT carry are EQUAL at both
+ *      ends: the hybrid schedule, the chain twist, the balloon, the floor
+ *      and the lighting rig's shape. Each one either compiles into the
+ *      program or decides the route, and a leg has no midpoint to give it
+ *      (the look morph blends a same-shape rig's numbers and nothing else).
+ *      The fields `lerpSystem` does carry — the shape trap, the tiling, the
+ *      condensation band — need no such rule: a same-shape trap's pose
+ *      glides, and a discrete change pops to the target at the first
+ *      intermediate sample, where rules 3 and 4 judge it.
+ *   3. EVERY SAMPLE is Surface-eligible on ONE route kind with ONE descent
+ *      record count. The count is what catches `lerpSystem`'s weight-0 pop:
+ *      the side with fewer maps is padded with surplus maps at weight 0,
+ *      which turn active at the first intermediate sample (or stop being
+ *      active at the arrival), and every engine sizes its map storage by
+ *      that count.
+ *   4. ONE COMPILED PROGRAM holds along the path, when the caller supplies
+ *      the session engine's check ({@link SurfaceBlockLegProgram}). What a
+ *      program IS belongs to its engine — the compute session's plan shape
+ *      and `surfaceComputeSessionShapeMismatch`, the WebGL tracers' variant
+ *      predicates — and pricing it means building each sample's DE, which
+ *      dominates the whole pre-flight (`scripts/surface-morph-path.harness.ts`
+ *      measures it). So the check is injected, and it runs only after every
+ *      cheap rule has passed for every sample: a caller can pre-flight
+ *      cheaply when a leg launches and run the program check where it can
+ *      afford one, at play start or in a worker.
+ *
+ * Each sample is compared with the DEPARTURE's, never with the block's
+ * entry: an admitted leg leaves the session on its arrival's program, and a
+ * refused one re-enters the render there, so either way the next leg's
+ * departure is what the live session holds.
+ */
+
+import type { FiniteSolidAuthored } from "../fractal/finite-solid";
+import type { MengerTwistAuthored } from "../fractal/menger-twist";
+import { canonicalJson, lerpSystem } from "../fractal/morph";
+import type { MorphSystem } from "../fractal/morph";
+import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import type { SurfaceLighting } from "../fractal/surface-lighting";
+import type { TwistAuthored } from "../fractal/twist";
+import type { HybridSchedule } from "../fractal/types";
+import {
+  deriveSurfaceEligibility,
+  surfaceDescentRecordCount,
+} from "./surface-eligibility";
+import type { SurfaceRouteKind } from "./surface-eligibility";
+
+/** The sample count a leg is judged at: `lerpSystem` at k / 32, k = 0..32. */
+export const SURFACE_BLOCK_LEG_SAMPLES = 32;
+
+/**
+ * One end of a block leg: the keyframe document's morphable system plus the
+ * Surface fields `lerpSystem` does not carry. A projection of the app
+ * state, field for field.
+ */
+export interface SurfaceBlockLegEnd extends MorphSystem {
+  schedule?: HybridSchedule | null;
+  chainTwist?: TwistAuthored | null;
+  sphereInversion?: SphereInversionAuthored | null;
+  finiteSolid?: FiniteSolidAuthored | null;
+  mengerTwist?: MengerTwistAuthored | null;
+  balloonEcho: boolean;
+  groundPlane: boolean;
+  /** Only its presence and its shape (the light count) are read here. */
+  lighting?: SurfaceLighting | null;
+}
+
+/**
+ * The session engine's compiled-program check (rule 4). `of` prices a
+ * sample's program on the route `kind` every sample shares; `mismatch`
+ * names why two programs cannot share one live session, or returns null.
+ */
+export interface SurfaceBlockLegProgram<P> {
+  of(sample: SurfaceBlockLegEnd, kind: SurfaceRouteKind): P;
+  mismatch(live: P, next: P): string | null;
+}
+
+export interface SurfaceBlockLegOptions<P> {
+  /** The one machine fact routing reads (`SurfaceEligibilityOptions`). */
+  computeAvailable: boolean;
+  /** How many steps the path is cut into; defaults to
+   * {@link SURFACE_BLOCK_LEG_SAMPLES}. */
+  samples?: number;
+  program?: SurfaceBlockLegProgram<P>;
+}
+
+export type SurfaceBlockLegAdmission =
+  | { admitted: true; kind: SurfaceRouteKind }
+  | {
+      admitted: false;
+      reason: string;
+      /** The first refusing sample's k (of n), absent when the endpoints
+       * alone refuse (rules 1 and 2). */
+      sample?: number;
+    };
+
+/**
+ * The leg's samples: `from` and `to` themselves at k = 0 and k = n, and in
+ * between `lerpSystem`'s fresh system at k / n carrying the departure's
+ * fixed fields (rule 2 makes them the arrival's too).
+ */
+export function surfaceBlockLegSamples(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  n: number = SURFACE_BLOCK_LEG_SAMPLES,
+): SurfaceBlockLegEnd[] {
+  const steps = Math.max(1, Math.floor(n));
+  const samples: SurfaceBlockLegEnd[] = [];
+  for (let k = 0; k <= steps; k++) {
+    if (k === 0) samples.push(from);
+    else if (k === steps) samples.push(to);
+    else {
+      samples.push({
+        ...fixedFieldsOf(from),
+        ...lerpSystem(from, to, k / steps),
+      });
+    }
+  }
+  return samples;
+}
+
+/** Whether the leg from `from` to `to` can be drawn in place, or the first
+ * reason it cannot (module doc). */
+export function admitSurfaceBlockLeg<P>(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  options: SurfaceBlockLegOptions<P>,
+): SurfaceBlockLegAdmission {
+  const subject = subjectBlockOf(from) ?? subjectBlockOf(to);
+  if (subject !== null) {
+    return {
+      admitted: false,
+      reason: `a ${subject} block bakes its construction when the session is created`,
+    };
+  }
+  const fixed = fixedFieldChange(from, to);
+  if (fixed !== null) return { admitted: false, reason: fixed };
+
+  const samples = surfaceBlockLegSamples(from, to, options.samples);
+  let kind: SurfaceRouteKind | null = null;
+  let records = 0;
+  for (const [k, sample] of samples.entries()) {
+    const route = deriveSurfaceEligibility(
+      sample.transforms,
+      sample.finalTransform,
+      sample.symmetry,
+      { computeAvailable: options.computeAvailable },
+      sample.schedule ?? null,
+      sample.shapeTrap ?? null,
+      sample.tiling ?? null,
+      sample.condensationDepthBand ?? undefined,
+      null,
+      null,
+      sample.chainTwist ?? null,
+      null,
+      null,
+    );
+    if (route.status === "ineligible" || route.kind === null) {
+      const note = route.note ?? "no estimator routes it";
+      return {
+        admitted: false,
+        reason:
+          k === 0
+            ? `the departing keyframe has no Surface route (${note})`
+            : k === samples.length - 1
+              ? `the arriving keyframe has no Surface route (${note})`
+              : `the path leaves Surface (${note})`,
+        sample: k,
+      };
+    }
+    const count = surfaceDescentRecordCount(
+      sample.transforms,
+      sample.symmetry,
+      sample.schedule ?? null,
+    );
+    if (kind === null) {
+      kind = route.kind;
+      records = count;
+    } else if (route.kind !== kind) {
+      return {
+        admitted: false,
+        reason: `the route kind changes (${kind} to ${route.kind})`,
+        sample: k,
+      };
+    } else if (count !== records) {
+      return {
+        admitted: false,
+        reason: `the descent record count changes (${String(records)} to ${String(count)})`,
+        sample: k,
+      };
+    }
+  }
+  if (kind === null) {
+    // Unreachable: there are always at least two samples, and the first
+    // either refused or set the kind.
+    return { admitted: false, reason: "the leg has no samples" };
+  }
+
+  const program = options.program;
+  if (program !== undefined) {
+    const live = program.of(samples[0], kind);
+    for (let k = 1; k < samples.length; k++) {
+      const why = program.mismatch(live, program.of(samples[k], kind));
+      if (why !== null) return { admitted: false, reason: why, sample: k };
+    }
+  }
+  return { admitted: true, kind };
+}
+
+/** The subject block `end` carries, by its user-facing name, or null. */
+function subjectBlockOf(end: SurfaceBlockLegEnd): string | null {
+  if (end.sphereInversion) return "sphere-inversion";
+  if (end.finiteSolid) return "finite solid";
+  if (end.mengerTwist) return "Menger carve";
+  if (end.sphairahedron) return "sphairahedron";
+  return null;
+}
+
+/** The fields rule 2 holds fixed, as one end carries them. */
+function fixedFieldsOf(
+  end: SurfaceBlockLegEnd,
+): Omit<SurfaceBlockLegEnd, keyof MorphSystem> {
+  return {
+    schedule: end.schedule ?? null,
+    chainTwist: end.chainTwist ?? null,
+    balloonEcho: end.balloonEcho,
+    groundPlane: end.groundPlane,
+    lighting: end.lighting ?? null,
+  };
+}
+
+/** Why rule 2 refuses the pair, or null. */
+function fixedFieldChange(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+): string | null {
+  if (
+    canonicalJson(from.schedule ?? null) !== canonicalJson(to.schedule ?? null)
+  ) {
+    return "the hybrid schedule differs between the keyframes";
+  }
+  if (
+    canonicalJson(from.chainTwist ?? null) !==
+    canonicalJson(to.chainTwist ?? null)
+  ) {
+    return "the chain twist differs between the keyframes";
+  }
+  if (from.balloonEcho !== to.balloonEcho) {
+    return "the balloon is on at one keyframe only";
+  }
+  if (from.groundPlane !== to.groundPlane) {
+    return "the floor is on at one keyframe only";
+  }
+  const rig = (end: SurfaceBlockLegEnd): number | null =>
+    end.lighting ? end.lighting.lights.length : null;
+  if (rig(from) !== rig(to)) {
+    return "the lighting rig differs in shape between the keyframes";
+  }
+  return null;
+}

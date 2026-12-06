@@ -1,0 +1,378 @@
+import { FINITE_SOLID_SHAPES } from "../fractal/finite-solid";
+import {
+  PRESET_FINALS,
+  PRESET_SYMMETRIES,
+  presetTransforms,
+} from "../fractal/presets";
+import type { Preset } from "../fractal/presets";
+import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
+import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import type { ShapeTrap, Transform } from "../fractal/types";
+import {
+  admitSurfaceBlockLeg,
+  SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegSamples,
+} from "./surface-block-leg";
+import type {
+  SurfaceBlockLegEnd,
+  SurfaceBlockLegProgram,
+} from "./surface-block-leg";
+
+/** A keyframe end holding preset `p`'s system with every fixed field off. */
+function presetEnd(p: Preset): SurfaceBlockLegEnd {
+  return {
+    transforms: presetTransforms(p),
+    finalTransform: PRESET_FINALS[p]?.() ?? null,
+    symmetry: PRESET_SYMMETRIES[p] ?? { order: 1, plane: "xy" },
+    balloonEcho: false,
+    groundPlane: false,
+  };
+}
+
+/** `end` with every map moved by `dx` — an authoring edit of one keyframe. */
+function moved(end: SurfaceBlockLegEnd, dx: number): SurfaceBlockLegEnd {
+  return {
+    ...end,
+    transforms: end.transforms.map((t) => ({
+      ...t,
+      position: [t.position[0] + dx, t.position[1], t.position[2]],
+    })),
+  };
+}
+
+describe("admitSurfaceBlockLeg's cheap rules", () => {
+  it("admits an edit of an affine system on the ifs route", () => {
+    const from = presetEnd("default");
+
+    const verdict = admitSurfaceBlockLeg(from, moved(from, 0.05), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+  });
+
+  it("admits an escape chain whose links glide between two presets", () => {
+    const verdict = admitSurfaceBlockLeg(
+      presetEnd("mandelboxClassic"),
+      presetEnd("mandelboxRings"),
+      { computeAvailable: true },
+    );
+
+    expect(verdict).toEqual({ admitted: true, kind: "escape" });
+  });
+
+  it("admits a shape trap whose pose glides between two keyframes", () => {
+    const trap: ShapeTrap = {
+      shape: PEACE_SIGN_SHAPE,
+      position: [0.3, -0.2, 0.5],
+      scale: 0.5,
+      mode: "threshold",
+      threshold: 0.3,
+      fade: 0.1,
+    };
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("mandelboxClassic"),
+      shapeTrap: trap,
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      shapeTrap: { ...trap, position: [-0.3, 0.2, 0.1] },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toEqual({ admitted: true, kind: "escape" });
+  });
+
+  it.each([
+    [
+      "a sphere-inversion block on the departure",
+      { sphereInversion: { arrangement: "ico12" } },
+      {},
+      /sphere-inversion block/,
+    ],
+    [
+      "a finite solid block on the arrival",
+      {},
+      { finiteSolid: { shape: FINITE_SOLID_SHAPES[0] } },
+      /finite solid block/,
+    ],
+    [
+      "a Menger carve on the departure",
+      { mengerTwist: {} },
+      {},
+      /Menger carve block/,
+    ],
+    [
+      "a sphairahedron on the arrival",
+      {},
+      { sphairahedron: { family: "tetra333" } },
+      /sphairahedron block/,
+    ],
+  ] as const)(
+    "refuses %s before sampling the path",
+    (_, onFrom, onTo, reason) => {
+      const end = presetEnd("default");
+      const from = { ...end, ...onFrom } as SurfaceBlockLegEnd;
+      const to = { ...moved(end, 0.05), ...onTo } as SurfaceBlockLegEnd;
+
+      const verdict = admitSurfaceBlockLeg(from, to, {
+        computeAvailable: true,
+      });
+
+      expect(verdict).toMatchObject({ admitted: false, reason });
+      expect(verdict).not.toHaveProperty("sample");
+    },
+  );
+
+  it("refuses a hybrid schedule authored at one keyframe only", () => {
+    const from = presetEnd("default");
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      schedule: { transforms: presetTransforms("sierpinski"), depth: 1 },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the hybrid schedule differs between the keyframes",
+    });
+  });
+
+  it("refuses a chain twist that differs between the keyframes", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("mandelboxClassic"),
+      chainTwist: { rotation: [0.4, 0, 0] },
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      chainTwist: { rotation: [0.9, 0, 0] },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the chain twist differs between the keyframes",
+    });
+  });
+
+  it("refuses a balloon that is on at one keyframe only", () => {
+    const from = presetEnd("default");
+
+    const verdict = admitSurfaceBlockLeg(
+      from,
+      { ...moved(from, 0.05), balloonEcho: true },
+      { computeAvailable: true },
+    );
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the balloon is on at one keyframe only",
+    });
+  });
+
+  it("refuses a floor that is on at one keyframe only", () => {
+    const from = presetEnd("default");
+
+    const verdict = admitSurfaceBlockLeg(
+      from,
+      { ...moved(from, 0.05), groundPlane: true },
+      { computeAvailable: true },
+    );
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the floor is on at one keyframe only",
+    });
+  });
+
+  it("refuses a lighting rig whose light count changes", () => {
+    const rig = DEFAULT_SURFACE_LIGHTING;
+    const from: SurfaceBlockLegEnd = { ...presetEnd("default"), lighting: rig };
+    const to: SurfaceBlockLegEnd = {
+      ...moved(from, 0.05),
+      lighting: { ...rig, lights: rig.lights.slice(0, 1) },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(rig.lights.length).toBe(2);
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the lighting rig differs in shape between the keyframes",
+    });
+  });
+
+  it("admits a same-shape lighting rig whose numbers differ", () => {
+    const rig = DEFAULT_SURFACE_LIGHTING;
+    const from: SurfaceBlockLegEnd = { ...presetEnd("default"), lighting: rig };
+    const to: SurfaceBlockLegEnd = {
+      ...moved(from, 0.05),
+      lighting: { ...rig, specular: rig.specular * 0.5 },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+  });
+
+  it("refuses a path that leaves Surface between two eligible keyframes", () => {
+    const from = presetEnd("default");
+    const to = presetEnd("mandelboxClassic");
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    // Both ends route (ifs, escape); the first blend of an affine map with
+    // a folding one routes nowhere.
+    expect(verdict).toEqual({
+      admitted: false,
+      reason: "the path leaves Surface (map 1 uses variations)",
+      sample: 1,
+    });
+  });
+
+  it("names the departing keyframe when only compute could draw it", () => {
+    // An escape chain in 4D has no WebGL arm at all.
+    const from = presetEnd("mandelboxBrick");
+
+    const verdict = admitSurfaceBlockLeg(from, moved(from, 0.05), {
+      computeAvailable: false,
+    });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: expect.stringMatching(
+        /^the departing keyframe has no Surface route \(/,
+      ),
+      sample: 0,
+    });
+  });
+
+  it("refuses a route kind change, naming the sample it happens at", () => {
+    // One Mandelbox map at scale 2, then at scale -1.5: the blend's scale
+    // crosses zero, where the map contracts and the affine IFS route takes
+    // it for a few samples mid-leg.
+    const verdict = admitSurfaceBlockLeg(
+      presetEnd("mandelboxClassic"),
+      presetEnd("mandelboxCube"),
+      { computeAvailable: true },
+    );
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the route kind changes (escape to ifs)",
+    });
+    const sample = verdict.admitted ? null : verdict.sample;
+    expect(sample).toBeGreaterThan(0);
+    expect(sample).toBeLessThan(SURFACE_BLOCK_LEG_SAMPLES);
+  });
+
+  it("refuses the weight-0 pop of a map that only the arrival has", () => {
+    const from = presetEnd("default");
+    const extra: Transform = {
+      ...from.transforms[0],
+      position: [0, 0, 0],
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      transforms: [...from.transforms, extra],
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(from.transforms).toHaveLength(4);
+    expect(verdict).toEqual({
+      admitted: false,
+      reason: "the descent record count changes (4 to 5)",
+      sample: 1,
+    });
+  });
+});
+
+describe("admitSurfaceBlockLeg's program check", () => {
+  const from = presetEnd("default");
+  const to = moved(from, 0.2);
+
+  it("is not consulted when a cheap rule refuses", () => {
+    const program: SurfaceBlockLegProgram<number> = {
+      of: vi.fn(() => 0),
+      mismatch: vi.fn(() => null),
+    };
+
+    admitSurfaceBlockLeg(from, presetEnd("mandelboxClassic"), {
+      computeAvailable: true,
+      program,
+    });
+
+    expect(program.of).not.toHaveBeenCalled();
+  });
+
+  it("refuses at the first sample whose program differs from the departure's", () => {
+    // A program that flips once the first map has moved past x0 + 0.1.
+    const x0 = from.transforms[0].position[0];
+    const program: SurfaceBlockLegProgram<string> = {
+      of: (sample) =>
+        sample.transforms[0].position[0] > x0 + 0.1 ? "relinked" : "base",
+      mismatch: (live, next) =>
+        live === next ? null : `the program changes (${live} to ${next})`,
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, {
+      computeAvailable: true,
+      program,
+    });
+
+    // 0.2 over 32 steps passes 0.1 after step 16.
+    expect(verdict).toEqual({
+      admitted: false,
+      reason: "the program changes (base to relinked)",
+      sample: 17,
+    });
+  });
+
+  it("compares every sample with the departure's program, once each", () => {
+    const of = vi.fn(
+      (sample: SurfaceBlockLegEnd) => sample.transforms[0].position[0],
+    );
+    const mismatch = vi.fn((): string | null => null);
+
+    const verdict = admitSurfaceBlockLeg(from, to, {
+      computeAvailable: true,
+      program: { of, mismatch },
+    });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+    expect(of).toHaveBeenCalledTimes(SURFACE_BLOCK_LEG_SAMPLES + 1);
+    expect(mismatch).toHaveBeenCalledTimes(SURFACE_BLOCK_LEG_SAMPLES);
+    for (const [live] of mismatch.mock.calls as unknown as [number][]) {
+      expect(live).toBe(from.transforms[0].position[0]);
+    }
+  });
+});
+
+describe("surfaceBlockLegSamples", () => {
+  it("returns the keyframes themselves at the ends and the departure's fixed fields between", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      groundPlane: true,
+      lighting: DEFAULT_SURFACE_LIGHTING,
+    };
+    const to: SurfaceBlockLegEnd = { ...moved(from, 0.2) };
+
+    const samples = surfaceBlockLegSamples(from, to, 4);
+
+    expect(samples).toHaveLength(5);
+    expect(samples[0]).toBe(from);
+    expect(samples[4]).toBe(to);
+    expect(samples[2]).toMatchObject({
+      groundPlane: true,
+      balloonEcho: false,
+      lighting: DEFAULT_SURFACE_LIGHTING,
+    });
+    expect(samples[2].transforms[0].position[0]).toBeCloseTo(
+      from.transforms[0].position[0] + 0.1,
+    );
+  });
+});

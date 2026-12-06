@@ -7,11 +7,17 @@ import {
   surfaceMaterialOpticsLanes,
 } from "../fractal/surface-material-wire";
 import { FINITE_SOLID_HALF_EXTENT } from "../fractal/finite-solid";
-import { presetTransforms } from "../fractal/presets";
+import {
+  PRESET_FINALS,
+  PRESET_SYMMETRIES,
+  presetTransforms,
+} from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de";
 import { dielectricBeerThroughput } from "../fractal/surface-dielectric";
 import {
   finiteSolidGeneralMediaCodes,
   finiteSolidGeneralSlots,
+  ifsShadeSlots,
   sphereInversionShadeSlots,
   sphairahedronShadeSlots,
   surfaceSlotColors,
@@ -134,6 +140,66 @@ describe("surfaceTrapIndices", () => {
       { baseIndex: 1 },
     ];
     expect(surfaceTrapIndices(transforms, slots)).toEqual([0.4, 0.4, 0.4]);
+  });
+});
+
+describe("ifsShadeSlots", () => {
+  it("is a plain system's own map list", () => {
+    const de = buildSurfaceDE(presetTransforms("sierpinski"), null, {
+      order: 1,
+      plane: "xy",
+    });
+
+    expect(ifsShadeSlots(de)).toBe(de.maps);
+  });
+
+  it("gives a condensation system one slot per BASE emitter after its maps", () => {
+    const transforms = presetTransforms("gearworks");
+    const de = buildSurfaceDE(
+      transforms,
+      PRESET_FINALS.gearworks?.() ?? null,
+      PRESET_SYMMETRIES.gearworks ?? { order: 1, plane: "xy" },
+    );
+    const baseEmitters = new Set(
+      (de.condensation?.emitters ?? []).map((e) => e.baseIndex),
+    );
+
+    const slots = ifsShadeSlots(de);
+
+    expect(baseEmitters.size).toBeGreaterThan(0);
+    expect(slots).toHaveLength(de.maps.length + baseEmitters.size);
+    expect(slots.slice(0, de.maps.length)).toEqual(de.maps);
+    expect(
+      new Set(slots.slice(de.maps.length).map((s) => s.baseIndex)),
+    ).toEqual(baseEmitters);
+  });
+
+  it("keys a symmetry-expanded emitter's copies to ONE slot", () => {
+    const de = {
+      maps: [{ baseIndex: 0 }, { baseIndex: 1 }],
+      condensation: {
+        emitters: [
+          { shadeIndex: 2, baseIndex: 3 },
+          { shadeIndex: 2, baseIndex: 3 },
+          { shadeIndex: 2, baseIndex: 3 },
+        ],
+      },
+    };
+
+    expect(ifsShadeSlots(de)).toEqual([
+      { baseIndex: 0 },
+      { baseIndex: 1 },
+      { baseIndex: 3 },
+    ]);
+  });
+
+  it("refuses emitter shade indices that leave a gap", () => {
+    const de = {
+      maps: [{ baseIndex: 0 }],
+      condensation: { emitters: [{ shadeIndex: 2, baseIndex: 1 }] },
+    };
+
+    expect(() => ifsShadeSlots(de)).toThrow(/not contiguous/);
   });
 });
 

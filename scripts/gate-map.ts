@@ -805,7 +805,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "lifecycle",
     modules: ["src/app/surface-compute.ts"],
   },
-  // ---- Harness sheets (77) ---------------------------------------------------------
+  // ---- Harness sheets (84) ---------------------------------------------------------
   // The sheets' exercised modules ride their OWN import closures (every sheet
   // imports the shared de-preview/set-extent machinery, which imports
   // src/fractal/*), so their entries carry only app-side extras — and the
@@ -877,6 +877,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "surface-beam",
       "surface-grid-cost",
       "surface-lighting-agreement",
+      "surface-morph-path",
       "surprise-residual",
       "swirl-lens",
       "tiling",

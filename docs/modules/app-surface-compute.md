@@ -32,7 +32,13 @@ they say more.
   and EVERY routing arm must assign it — the 4D chain's shipped
   unassigned for one review round, so the declaration now carries no
   initializer and tsc's definite-assignment analysis refuses the next
-  one).
+  one). `ifsShadeSlots` is the IFS slot list itself, 3D and 4D: the maps,
+  then ONE slot per base condensation emitter however many C0 records its
+  symmetry expands to. Keying on bare `de.maps` undercounts a condensation
+  system, and the WebGL packer throws on the short color list. Its
+  contiguity guard reads `includes(undefined)`, because `some` skips the
+  hole an emitter past the end leaves; it moved out of main.ts so the
+  block-leg sheet keys slots the way a session does.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the
@@ -176,7 +182,35 @@ they say more.
   `main()`; `refreshSurfaceEligibility` is one call into this plus the ui
   write, every decision leaf pinned over the shipped presets. `kind`
   exists so `surfaceSession.start`'s own re-derivation can one day consume
-  the one shared answer; it does not yet.
+  the one shared answer; it does not yet. `surface-block-leg.ts` reads it
+  per sample of a block leg.
+- `surface-block-leg.ts` — whether one live Surface session draws a
+  continuous-motion block's inside leg IN PLACE (the engines' system
+  swaps) or the leg plays classically and re-enters the render at its
+  arrival. Pure, and it re-derives nothing: `lerpSystem` draws the path at
+  k / 32, `deriveSurfaceEligibility` routes each sample as the session door
+  routes a document, `surfaceDescentRecordCount` prices it and
+  `canonicalJson` (exported from `morph.ts` for it) compares blocks. The
+  CHEAP rules run first, for every sample: no subject block at either end
+  (sphere inversion, finite solids, the Menger carve and the sphairahedron
+  bake their construction at create, and no engine swaps one); the
+  schedule, chain twist, balloon, floor and lighting-rig shape EQUAL at
+  both ends (each compiles in or routes, and a leg has no midpoint for
+  them); one route kind and one descent record count along the path. The
+  count is what sees `lerpSystem`'s weight-0 pop: the shorter side's
+  padded maps turn active at the FIRST intermediate sample. The
+  compiled-program check is INJECTED, because what a program is belongs
+  to its engine (compute: the session plan shape and
+  `surfaceComputeSessionShapeMismatch`; WebGL: the tracers' variant
+  predicates), and pricing it costs a DE build per sample. It runs only
+  once every cheap rule has passed, so a caller can pre-flight cheaply at
+  leg launch and price programs at play start or in a worker. Each sample
+  compares with the DEPARTURE's program, never the block entry's: either
+  verdict leaves the session on the arrival. MEASURED
+  (`scripts/surface-morph-path.harness.ts`, `docs/harness-sheets.md`):
+  authoring edits hold ONE program on every engine that can draw the
+  departure; the cheap pre-flight costs at most 2.8 ms, the full one up to
+  1.86 s (mandelboxKifs), DE builds all of it.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
   (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
   it is unchanged), pulled out of main.ts's closure so it tests at all —
