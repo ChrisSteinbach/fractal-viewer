@@ -6,10 +6,10 @@
  * same pose.
  *
  * A block (see `timeline.ts`'s `motionLegKind`) is a contiguous run of
- * flagged Flame keyframes. Its motion starts the moment the block's FIRST
- * step arrives (that step's leg glides to its saved pose classically) and
- * runs through every hold and every inside leg until the last flagged
- * step's hold ends. Each flagged step carries a speed multiplier; during a
+ * flagged keyframes of ONE render mode (Flame or Surface). Its motion starts
+ * the moment the block's FIRST step arrives (that step's leg glides to its
+ * saved pose classically) and runs through every hold and every inside leg
+ * until the last flagged step's hold ends. Each flagged step carries a speed multiplier; during a
  * hold the speed is that step's, and across an inside morph it moves
  * LINEARLY in time from the departing step's speed to the arriving one's.
  *
@@ -45,20 +45,26 @@ export interface MotionSegment {
  * The block that starts at step `first` (an `"enter"` leg's arrival) as
  * motion segments: `first`'s hold, then for each following flagged step its
  * morph (speed lerping across it) and its hold. Stops at the first
- * unflagged step. Empty when `first` itself is unflagged.
+ * unflagged step, and at the first step of another render mode — the leg
+ * into it is a block boundary (`motionLegKind`), so one clock never spans
+ * two renderers. Empty when `first` itself is unflagged.
  */
 export function blockSegments(
-  steps: readonly Pick<TimelineStep, "morphMs" | "holdMs" | "motionSpeed">[],
+  steps: readonly Pick<
+    TimelineStep,
+    "morphMs" | "holdMs" | "motionSpeed" | "mode"
+  >[],
   first: number,
 ): MotionSegment[] {
   const segments: MotionSegment[] = [];
   const head = steps[first]?.motionSpeed;
   if (head === undefined) return segments;
+  const mode = steps[first].mode;
   segments.push({ ms: steps[first].holdMs, fromSpeed: head, toSpeed: head });
   let previous = head;
   for (let i = first + 1; i < steps.length; i++) {
     const speed = steps[i].motionSpeed;
-    if (speed === undefined) break;
+    if (speed === undefined || steps[i].mode !== mode) break;
     segments.push({
       ms: steps[i].morphMs,
       fromSpeed: previous,

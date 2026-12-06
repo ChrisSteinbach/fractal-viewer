@@ -32,6 +32,20 @@ describe("blockSegments", () => {
 
     expect(blockSegments(steps, 0)).toHaveLength(1);
   });
+
+  it("stops at the first flagged step of another render mode", () => {
+    const steps = [
+      { mode: "surface" as const, morphMs: 0, holdMs: 1000, motionSpeed: 1 },
+      { mode: "surface" as const, morphMs: 500, holdMs: 500, motionSpeed: 2 },
+      { mode: "flame" as const, morphMs: 1000, holdMs: 1000, motionSpeed: 2 },
+    ];
+
+    expect(blockSegments(steps, 0)).toEqual([
+      { ms: 1000, fromSpeed: 1, toSpeed: 1 },
+      { ms: 500, fromSpeed: 1, toSpeed: 2 },
+      { ms: 500, fromSpeed: 2, toSpeed: 2 },
+    ]);
+  });
 });
 
 describe("motionDistance", () => {
