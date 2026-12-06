@@ -104,6 +104,42 @@ frames the canonical cell, never the global lattice, and a lattice
 session never requests the empty-space grid (its floors bound the
 attractor, not the infinite mirror image).
 
+A CONTINUOUS-MOTION BLOCK keeps its session's route. A block retargets the
+installed system in place every frame (`setSystem` here, the scene's
+`retargetSurfaceSystem` family on the WebGL arm), and on the WebGL arm it
+marches GRIDLESS for its whole life: the grid's floors bound the DE they
+were built from, so the retarget drops the grid and refuses late builds.
+That made the shapes the WebGL arm takes today (fold-free, unlit, no
+optics, at most 24 records) an open question, since that arm's speed was
+assumed to lean on the grid. MEASURED on a real RX 7900 XTX (ANGLE/radeonsi
+for WebGL, the same card's WebGPU adapter), 1024x640, production build,
+quiet baseline, `scripts/surface-block-route.probe.mjs`: one fresh session
+per cell, each cell the median of five discrete keyboard orbit steps (a
+fresh full render of a moved scene, which every block frame is), the table
+the mean of two cells; milliseconds from the keypress to the completed
+full-quality settle:
+
+| preset       | WebGL + grid | WebGL gridless | compute |
+| ------------ | ------------ | -------------- | ------- |
+| default      | 1533         | 1347           | 2200    |
+| sierpinski   | 1895         | 1784           | 1943    |
+| menger       | 1806         | 2103           | 3066    |
+| octahedron   | 1352         | 1139           | 1918    |
+| dodecahedron | 1732         | 1857           | 3046    |
+| jerusalem    | 1828         | 1803           | 3049    |
+
+Losing the grid moves the WebGL settle by -16% to +16% (gridless is the
+faster arm on four of the six), while compute's full-quality frame, the
+price class of an export frame, costs 1.09-1.69x the gridless WebGL one. So
+a block on these shapes STAYS on WebGL: compute would make every export
+frame slower and add a route change at each block boundary. Compute's
+preview did complete sooner (130-217 ms against 203-263 ms gridless), but
+each arm previews at its own rung, so that column prices a different image
+and decides nothing here. Each repeated pair of settles agreed within 8%;
+the preview pairs did not (up to 27% apart), and entry, which carries the
+first program link, swung up to 2.5x between identical cells, so neither
+column is read.
+
 ## Targets and cores
 
 `create()` takes a `SurfaceComputeAnyTarget`: the `SurfaceComputeTarget`

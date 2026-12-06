@@ -239,6 +239,22 @@ they say more.
   divergence, and an alpha hole in every WebGL surface Save-PNG. The
   present blit (`BLIT_FRAGMENT`) strips alpha to 1 as every surface
   present's last hop; coverage is read off the TRACE targets only.
+  WHETHER A PACK RELINKS HAS ONE PREDICATE PER ARM FAMILY:
+  `surfaceSystemVariant` (the IFS descent: fold core, fold lens, schedule,
+  xaos, posts, condensation shapes, tiling key, the fold-shaped optics
+  drop) and `forwardSystemRebuild` behind `escapeSystemRebuild` /
+  `bulbSystemRebuild` (arm, posts, trap spec and geometry, tiling, a stale
+  optics gate). Each is READ-ONLY and taken BEFORE the installs that would
+  overwrite what it reads — the tiling key, the post attachment, the trap
+  key — and its first difference names why. The packers rebuild exactly
+  when it is non-null, and the continuous-motion retargets
+  (`retargetSurfaceSystem`, `retargetEscapeSystem`, `retargetBulbSystem`)
+  REFUSE on a non-null answer with the material untouched, otherwise call
+  the packer — so a retarget writes an install's uniforms and can never
+  relink by surprise. Pinned by `surface-system-retarget.test.ts`: a pack
+  over ANY predecessor compiles exactly what a fresh pack compiles, across
+  every arm pair (a missed flip leaves the predecessor's program behind,
+  and every flip rule was mutation-checked against it).
   Full record — the variant KB sizes and their history, the Mesa link
   cliff, the probe-width A/B and the grid-budget measurement, and the
   coverage-alpha leak — in `docs/surface-glsl-tracers.md`.
@@ -289,5 +305,9 @@ they say more.
   make the floor breathe as the slider scrubs), and the post-march miss's
   sphere-exit/exhaustion split, which had to be ADDED — 3D splits it
   because it has a floor to classify into, and EXHAUSTED never planes.
+  `surface4SystemVariant` is the 3D predicate one dimension up
+  (condensation shapes, schedule, xaos, swirl lens, the finite tiling wall
+  split's `slabExact4` gate, the tiling key), shared the same way by
+  `setSurfaceSystem4` and `retargetSurfaceSystem4`.
   Full record — the measured source sizes and the strip threshold
   arithmetic — in `docs/surface-glsl-tracers.md`.

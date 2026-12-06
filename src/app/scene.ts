@@ -94,6 +94,9 @@ import {
   setSurfaceGrid as packSurfaceGrid,
   setSurfaceGridEnabled as packSurfaceGridEnabled,
   setBulbSystem as packBulbSystem,
+  retargetBulbSystem as packBulbRetarget,
+  retargetEscapeSystem as packEscapeRetarget,
+  retargetSurfaceSystem as packSurfaceRetarget,
   setMengerSystem as packMengerSystem,
   setSphereInversionSystem as packSphereInversionSystem,
   setSphairahedronSystem as packSphairahedronSystem,
@@ -145,6 +148,7 @@ import {
   setSurface4Balloon as packSurface4Balloon,
   setSurface4Materials as packSurface4Materials,
   setSurface4GroundPlane as packSurface4GroundPlane,
+  retargetSurfaceSystem4 as packSurface4Retarget,
   setSurfaceSystem4 as packSurfaceSystem4,
   setSurfaceView4 as packSurfaceView4,
 } from "./surface-material-4d";
@@ -1287,6 +1291,13 @@ export class FractalScene {
    * actually built is the fact a boot-to-boot determinism investigation
    * reads. `null` exactly when no grid is installed. */
   private surfaceGridResolution: number | null = null;
+  /** Whether the installed system has been retargeted in place since its
+   * install ({@link retargetSurfaceSystem} and its twins). main.ts requests
+   * a grid only at a 3D install, so any build still landing after a
+   * retarget was built from an earlier system's DE — whose floors would
+   * skip straight through the retargeted surface. {@link setSurfaceGrid}
+   * refuses while this is set; {@link setSurfaceSystem} clears it. */
+  private surfaceRetargetedSinceInstall = false;
   /** The surface balloon: the DE ball of the INSTALLED surface system —
    * balloonBall(de) for IFS systems, the origin-centered bailout ball for
    * escape systems — recorded by {@link setSurfaceSystem} and {@link
@@ -4960,8 +4971,10 @@ export class FractalScene {
   ): void {
     this.renderNeeded = true;
     // packSurfaceSystem resets the material's grid uniforms; the texture
-    // itself is ours to free.
+    // itself is ours to free. This install is what main.ts requests a grid
+    // for, so it reopens the door a retarget closed.
     this.dropSurfaceGridTexture();
+    this.surfaceRetargetedSinceInstall = false;
     // A descent session never carries the shape-trap channel — the color
     // source's fallback resolution keys on this (the stored document block
     // survives for the next forward session).
@@ -4970,6 +4983,39 @@ export class FractalScene {
     // while replacing tiling, then apply the new ball and stored intent.
     if (tiling) packSurfaceBalloon(this.surfaceMaterial, null);
     packSurfaceSystem(this.surfaceMaterial, de, colors, trapIndices, tiling);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
+    this.placeSurfaceSystem(de, tiling);
+    // Cost-weighted ladder entry: a fold-frontier DE's per-pixel
+    // cost is a known static multiple of an affine system's, and the FIRST
+    // trace has no measurement for the panic path to act on — the entry
+    // rung must absorb what is known up front (the same number marks the
+    // fold class, in placeSurfaceSystem).
+    this.surfacePreviewGovernor.reset(surfaceDescentCostWeight(de));
+    this.surfacePreviewPxCostMs = null;
+    this.surfaceFullPxCostMs = null;
+    this.stripEvidence.reset();
+    // A new DE is a new cost class: a predecessor system's pooled fences
+    // must not seed this evidence chain (the fence pool declines
+    // cross-system inheritance — the backlog still drains FIFO, unpriced,
+    // as before the pool existed).
+    this.flushStripBacklog();
+  }
+
+  /**
+   * The 3D IFS system's DE-derived session state — ONE definition for the
+   * install ({@link setSurfaceSystem}) and the in-place retarget
+   * ({@link retargetSurfaceSystem}): the balls the focus, the balloon and
+   * the floor derive from, the lighting bound, the depth budget and the
+   * fold class strip pricing keys on. Needs the 3D tracer active: the
+   * balloon and floor applies dispatch on it.
+   */
+  private placeSurfaceSystem(
+    de: SurfaceDE,
+    tiling: ResolvedTiling | null,
+  ): void {
     // The balloon certifies against the DE's OWN ball, so a
     // new system re-derives it and re-applies the stored on/rMult — a
     // session entered with the balloon already on wraps the new system's
@@ -4987,29 +5033,147 @@ export class FractalScene {
     // it, so the eligibility gate reads the final balloon define.
     this.surfaceGroundBall = focusBall;
     this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
     this.installSurfaceDepth(
       de.maxDepth,
       de.slowestSigma,
       condensationTraversalDepth(de, 0),
     );
-    // Cost-weighted ladder entry: a fold-frontier DE's per-pixel
-    // cost is a known static multiple of an affine system's, and the FIRST
-    // trace has no measurement for the panic path to act on — the entry
-    // rung must absorb what is known up front. The same "known up front"
-    // marks the system fold-class for strip-probe sizing.
-    const costWeight = surfaceDescentCostWeight(de);
-    this.surfacePreviewGovernor.reset(costWeight);
-    this.surfacePreviewPxCostMs = null;
+    // What is known up front about a fold-frontier DE's cost marks it
+    // fold-class for strip-probe sizing.
+    this.surfaceDeFoldClass = surfaceDescentCostWeight(de) > 1;
+  }
+
+  /**
+   * Retarget the installed 3D IFS system IN PLACE — a continuous-motion
+   * block's next system, which must not pay a session entry. The material
+   * packs exactly what {@link setSurfaceSystem} would and refuses whatever
+   * would regenerate the program (surface-material.ts's
+   * `retargetSurfaceSystem`, one predicate for both); the placement is the
+   * install's own {@link placeSurfaceSystem}.
+   *
+   * What it does NOT reset is the point. The preview governor, the preview
+   * cost estimate, the strip evidence chain and the fence backlog survive:
+   * consecutive block systems are as close as consecutive drag poses, and
+   * the invalidation raised here takes main.ts's motion path — the settle
+   * abandoned and its fences pooled, the preview superseded under the
+   * evidence chain's superseded rule — so mid-motion strips price at the
+   * class floor plus the partial ratchet exactly as a drag's do. An
+   * install's flush would instead drop the backlog every frame: the
+   * mispriced probes stacking behind a grinding queue that the pool exists
+   * to stop.
+   *
+   * The empty-space grid is dropped and stays refused until the next
+   * install ({@link surfaceRetargetedSinceInstall}).
+   *
+   * Returns null when retargeted, else why not — the scene and the material
+   * are then untouched.
+   */
+  retargetSurfaceSystem(
+    de: SurfaceDE,
+    colors: Vec3[],
+    trapIndices: number[],
+    tiling: ResolvedTiling | null = null,
+  ): string | null {
+    const refused =
+      this.surfaceRetargetRefusal(this.surfaceMaterial) ??
+      packSurfaceRetarget(
+        this.surfaceMaterial,
+        de,
+        colors,
+        trapIndices,
+        tiling,
+      );
+    if (refused !== null) return refused;
+    this.retargetedSurfaceSystem();
+    this.placeSurfaceSystem(de, tiling);
+    return null;
+  }
+
+  /** {@link retargetSurfaceSystem}'s 4D twin: the material packs exactly
+   * what {@link setSurfaceSystem4} would or refuses, and the placement is
+   * the install's own {@link placeSurfaceSystem4}. */
+  retargetSurfaceSystem4(
+    de: SurfaceDE4,
+    colors: Vec3[],
+    trapIndices: number[],
+    tiling: ResolvedTiling | null = null,
+  ): string | null {
+    const refused =
+      this.surfaceRetargetRefusal(this.surfaceMaterial4) ??
+      packSurface4Retarget(
+        this.surfaceMaterial4,
+        de,
+        colors,
+        trapIndices,
+        tiling,
+      );
+    if (refused !== null) return refused;
+    this.retargetedSurfaceSystem();
+    this.placeSurfaceSystem4(de);
+    return null;
+  }
+
+  /** {@link retargetSurfaceSystem}'s escape-time twin. The trap block is
+   * stored as the install stores it: its spec cannot change here (that
+   * re-bakes the program, so the material refuses), but its live pose can. */
+  retargetEscapeSystem(
+    de: EscapeDE,
+    color: Vec3,
+    trap: ShapeTrap | null = null,
+    tiling: ResolvedTiling | null = null,
+  ): string | null {
+    const refused =
+      this.surfaceRetargetRefusal(this.surfaceMaterial) ??
+      packEscapeRetarget(this.surfaceMaterial, de, color, trap, tiling);
+    if (refused !== null) return refused;
+    this.retargetedSurfaceSystem();
+    this.surfaceShapeTrap = trap;
+    this.surfaceShapeTrapLive = trap !== null;
+    this.placeForwardSystem(de.boundingRadius, ESCAPE_TIME_ITERATIONS);
+    return null;
+  }
+
+  /** {@link retargetEscapeSystem}'s Mandelbulb twin. */
+  retargetBulbSystem(
+    de: BulbDE,
+    color: Vec3,
+    trap: ShapeTrap | null = null,
+    tiling: ResolvedTiling | null = null,
+  ): string | null {
+    const refused =
+      this.surfaceRetargetRefusal(this.surfaceMaterial) ??
+      packBulbRetarget(this.surfaceMaterial, de, color, trap, tiling);
+    if (refused !== null) return refused;
+    this.retargetedSurfaceSystem();
+    this.surfaceShapeTrap = trap;
+    this.surfaceShapeTrapLive = trap !== null;
+    this.placeForwardSystem(de.boundingRadius, BULB_ITERATIONS);
+    return null;
+  }
+
+  /** Why the scene cannot retarget `material`'s system in place, or null:
+   * a compute session moves its system through its renderer's `setSystem`,
+   * and only the tracer on screen holds the installed system. */
+  private surfaceRetargetRefusal(
+    material: THREE.ShaderMaterial,
+  ): string | null {
+    if (this.surfaceComputeActive) {
+      return "a compute session retargets through its renderer";
+    }
+    if (this.activeSurfaceMaterial !== material) {
+      return "the system is not installed on this tracer";
+    }
+    return null;
+  }
+
+  /** The bookkeeping every in-place retarget shares, once its material has
+   * packed: dirty the frame, drop the grid and close its door, and forget
+   * the completed full frame's cost (it priced a system that is gone). */
+  private retargetedSurfaceSystem(): void {
+    this.renderNeeded = true;
+    this.surfaceRetargetedSinceInstall = true;
+    this.dropSurfaceGridTexture();
     this.surfaceFullPxCostMs = null;
-    this.surfaceDeFoldClass = costWeight > 1;
-    this.stripEvidence.reset();
-    // A new DE is a new cost class: a predecessor system's pooled fences
-    // must not seed this evidence chain (the fence pool declines
-    // cross-system inheritance — the backlog still drains FIFO, unpriced,
-    // as before the pool existed).
-    this.flushStripBacklog();
   }
 
   /**
@@ -5090,6 +5254,10 @@ export class FractalScene {
     this.surfaceShapeTrapLive = trap !== null;
     if (tiling) packSurfaceBalloon(this.surfaceMaterial, null);
     packEscapeSystem(this.surfaceMaterial, de, color, trap, tiling);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
     // NO balloon ball for escape sessions (measured): the
     // escape set is a FILLED solid whose interior reaches the ball
     // center (never-escaping orbits return DE ~ 0 throughout), and the
@@ -5100,28 +5268,16 @@ export class FractalScene {
     // R). The balloon narrative needs a thin set whose center sits in a
     // void — exactly the IFS attractors the spike certified. Nulling the
     // ball keeps applySurfaceBalloon packing the variant OFF however the
-    // shared toggle is set, so escape sessions render plain.
-    this.surfaceLightingBoundRadius = de.boundingRadius;
-    this.surfaceFocusBall = {
-      center: [0, 0, 0],
-      radius: de.boundingRadius,
-    };
-    this.surfaceBalloonBall = null;
-    this.applySurfaceBalloon();
-    // The floor survives where the balloon degenerates: the
-    // escape solid is bounded by its origin bailout ball, and a plane
-    // under a Mandelbox is the mode's classic look.
-    this.surfaceGroundBall = { center: [0, 0, 0], radius: de.boundingRadius };
-    this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
-    this.installSurfaceDepth(ESCAPE_TIME_ITERATIONS, null);
+    // shared toggle is set, so escape sessions render plain. The floor
+    // survives where the balloon degenerates: the escape solid is bounded
+    // by its origin bailout ball, and a plane under a Mandelbox is the
+    // mode's classic look.
+    this.placeForwardSystem(de.boundingRadius, ESCAPE_TIME_ITERATIONS);
     // The escape loop is phone-cheap (~30 branchless folds per eval):
     // the plain anchor entry is right, and so is the legacy strip probe.
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.surfaceFullPxCostMs = null;
-    this.surfaceDeFoldClass = false;
     this.stripEvidence.reset();
     this.flushStripBacklog();
   }
@@ -5145,6 +5301,10 @@ export class FractalScene {
     this.surfaceShapeTrap = null;
     this.surfaceShapeTrapLive = false;
     packSphereInversionSystem(this.surfaceMaterial, tables, colors);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
     const R = tables.boundingRadius;
     this.surfaceLightingBoundRadius = R;
     this.surfaceFocusBall = { center: [0, 0, 0], radius: R };
@@ -5152,8 +5312,6 @@ export class FractalScene {
     this.applySurfaceBalloon();
     this.surfaceGroundBall = { center: [0, 0, 0], radius: R };
     this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
     this.installSurfaceDepth(tables.depth, null);
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
@@ -5190,6 +5348,10 @@ export class FractalScene {
     this.surfaceShapeTrapLive = trap !== null;
     if (tiling) packSurfaceBalloon(this.surfaceMaterial, null);
     packBulbSystem(this.surfaceMaterial, de, color, trap, tiling);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
     // NO balloon ball, for the escape solid's reason re-measured on this
     // object: the Mandelbulb is a FILLED solid whose interior
     // reaches the ball centre — DE(0) = 0 and 100% of a 0.1R neighbourhood
@@ -5201,31 +5363,38 @@ export class FractalScene {
     // featureless frame at every R, exactly what the escape solid showed
     // one object over. Nulling the ball keeps applySurfaceBalloon packing the
     // variant OFF however the shared toggle is set, so bulb sessions
-    // render plain.
-    this.surfaceLightingBoundRadius = de.boundingRadius;
-    this.surfaceFocusBall = {
-      center: [0, 0, 0],
-      radius: de.boundingRadius,
-    };
-    this.surfaceBalloonBall = null;
-    this.applySurfaceBalloon();
-    // The floor survives where the balloon degenerates, exactly
-    // as it does for the escape solid — and a plane under a Mandelbulb is
-    // the mode's classic look too.
-    this.surfaceGroundBall = { center: [0, 0, 0], radius: de.boundingRadius };
-    this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
-    this.installSurfaceDepth(BULB_ITERATIONS, null);
+    // render plain. The floor survives where the balloon degenerates,
+    // exactly as it does for the escape solid — and a plane under a
+    // Mandelbulb is the mode's classic look too.
+    this.placeForwardSystem(de.boundingRadius, BULB_ITERATIONS);
     // Cheaper per eval than the fold mode that already ships (0.29 us
     // against 1.04, bulb-de.ts's measured verdict), so the plain anchor
     // entry and the legacy strip probe are right here too.
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.surfaceFullPxCostMs = null;
-    this.surfaceDeFoldClass = false;
     this.stripEvidence.reset();
     this.flushStripBacklog();
+  }
+
+  /**
+   * The forward-orbit families' DE-derived session state — escape chains
+   * and the Mandelbulb alike, ONE definition for their installs and
+   * in-place retargets: an origin ball of the marching radius for the
+   * focus, the lighting bound and the floor; NO balloon ball, ever (each
+   * install records its measured reason); the orbit's iteration budget as
+   * the depth; and never fold-class (both loops are phone-cheap). Needs the
+   * 3D tracer active, as {@link placeSurfaceSystem} does.
+   */
+  private placeForwardSystem(radius: number, iterations: number): void {
+    this.surfaceLightingBoundRadius = radius;
+    this.surfaceFocusBall = { center: [0, 0, 0], radius };
+    this.surfaceBalloonBall = null;
+    this.applySurfaceBalloon();
+    this.surfaceGroundBall = { center: [0, 0, 0], radius };
+    this.applySurfaceGroundPlane();
+    this.installSurfaceDepth(iterations, null);
+    this.surfaceDeFoldClass = false;
   }
 
   /**
@@ -5244,6 +5413,10 @@ export class FractalScene {
     this.surfaceShapeTrap = null;
     this.surfaceShapeTrapLive = false;
     packMengerSystem(this.surfaceMaterial, de, color);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
     this.surfaceLightingBoundRadius = de.boundingRadius;
     this.surfaceFocusBall = {
       center: [0, 0, 0],
@@ -5253,8 +5426,6 @@ export class FractalScene {
     this.applySurfaceBalloon();
     this.surfaceGroundBall = { center: [0, 0, 0], radius: de.boundingRadius };
     this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
     this.installSurfaceDepth(de.levels, null);
     // Bounded work per eval (a carve chain, no orbit) — the plain anchor
     // entry and the legacy strip probe are right here too.
@@ -5285,6 +5456,10 @@ export class FractalScene {
     this.surfaceShapeTrap = null;
     this.surfaceShapeTrapLive = false;
     packSphairahedronSystem(this.surfaceMaterial, de, colors);
+    // Active first: the balloon and floor applies dispatch on the active
+    // tracer, which a 4D session may still hold.
+    this.activeSurfaceMaterial = this.surfaceMaterial;
+    this.surfaceQuad.material = this.surfaceMaterial;
     const R = de.boundingRadius;
     this.surfaceLightingBoundRadius = R;
     this.surfaceFocusBall = {
@@ -5298,8 +5473,6 @@ export class FractalScene {
       radius: R,
     };
     this.applySurfaceGroundPlane();
-    this.activeSurfaceMaterial = this.surfaceMaterial;
-    this.surfaceQuad.material = this.surfaceMaterial;
     this.installSurfaceDepth(de.foldCap, null);
     // Bounded work per eval (the pass-restart scan, the baked cap) — the
     // plain anchor entry and the legacy strip probe are right here too.
@@ -5593,8 +5766,13 @@ export class FractalScene {
    * settle job keeps tracing gridless strips until that invalidation lands
    * (the uniforms flip here, but main.ts's invalidate supersedes the job
    * the same frame, so no mixed-grid seam survives to the screen).
+   *
+   * Returns whether the grid was installed: one landing after an in-place
+   * retarget is refused ({@link surfaceRetargetedSinceInstall}), since it
+   * was built for a system that is no longer installed.
    */
-  setSurfaceGrid(grid: SurfaceGrid): void {
+  setSurfaceGrid(grid: SurfaceGrid): boolean {
+    if (this.surfaceRetargetedSinceInstall) return false;
     if (SURFPERF) {
       console.log(
         `[surfperf] grid arrived res=${String(grid.resolution)}` +
@@ -5618,6 +5796,7 @@ export class FractalScene {
     // installed and inert until the radius clears the box.
     this.applySurfaceGridEnable();
     this.renderNeeded = true;
+    return true;
   }
 
   /** Dispose and forget the grid texture, and unhook the 3D material's grid
@@ -5682,14 +5861,29 @@ export class FractalScene {
     // The 3D install's session-replacement clear, one dimension up.
     if (tiling) packSurface4Balloon(this.surfaceMaterial4, null);
     packSurfaceSystem4(this.surfaceMaterial4, de, colors, trapIndices, tiling);
+    // The apply methods inside the placement dispatch on the active
+    // material, which is why it is set first.
     this.activeSurfaceMaterial = this.surfaceMaterial4;
     this.surfaceQuad.material = this.surfaceMaterial4;
-    // The floor and the balloon install here exactly as they do for a 3D
-    // system — both live in the SLICED 3D world space, so their balls are the
-    // 4D ball projected (`balloonBall4`: the origin, and the FULL 4D visible
-    // radius, so neither slides as the slice slider scrubs). The apply
-    // methods dispatch on the active material, which is why it is set above
-    // them.
+    this.placeSurfaceSystem4(de);
+    this.surfacePreviewGovernor.reset();
+    this.surfacePreviewPxCostMs = null;
+    this.surfaceFullPxCostMs = null;
+    this.stripEvidence.reset();
+    this.flushStripBacklog();
+  }
+
+  /**
+   * The 4D IFS system's DE-derived session state — {@link
+   * placeSurfaceSystem} one dimension up, ONE definition for the install
+   * and {@link retargetSurfaceSystem4}. The floor and the balloon install
+   * exactly as they do for a 3D system — both live in the SLICED 3D world
+   * space, so their balls are the 4D ball projected (`balloonBall4`: the
+   * origin, and the FULL 4D visible radius, so neither slides as the slice
+   * slider scrubs). Needs the 4D tracer active: the apply methods dispatch
+   * on it.
+   */
+  private placeSurfaceSystem4(de: SurfaceDE4): void {
     const focusBall = balloonBall4(de);
     this.surfaceFocusBall = focusBall;
     this.surfaceLightingBoundRadius = de.boundingRadius;
@@ -5702,13 +5896,8 @@ export class FractalScene {
       de.slowestSigma,
       condensationTraversalDepth(de, 0),
     );
-    this.surfacePreviewGovernor.reset();
-    this.surfacePreviewPxCostMs = null;
-    this.surfaceFullPxCostMs = null;
     // 4D surface DEs have no fold vocabulary (affine-class throughout).
     this.surfaceDeFoldClass = false;
-    this.stripEvidence.reset();
-    this.flushStripBacklog();
   }
 
   /**
