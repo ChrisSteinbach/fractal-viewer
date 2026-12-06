@@ -1827,6 +1827,10 @@ async function createPaletteResourceHarness(
     transportLogOff?: boolean;
   },
   finiteCacheCrossings?: boolean,
+  slots: { colors: [number, number, number][]; trapIndices: number[] } = {
+    colors: [[1, 1, 1]],
+    trapIndices: [0],
+  },
 ): Promise<PaletteResourceHarness> {
   const layoutDescriptors: GPUBindGroupLayoutDescriptor[] = [];
   const bufferDescriptors: GPUBufferDescriptor[] = [];
@@ -1939,8 +1943,8 @@ async function createPaletteResourceHarness(
     SurfaceComputeRenderer,
     device,
     target,
-    [[1, 1, 1]],
-    [0],
+    slots.colors,
+    slots.trapIndices,
     1,
     { label: undefined, software: false },
     opticsOpts
@@ -2009,7 +2013,10 @@ async function captureParamsWrite(
     frame: SurfaceComputeFrameSpec,
     opts: Record<string, never>,
   ) => Promise<unknown>;
-  await expect(run.call(harness.renderer, 0, spec, {})).rejects.toBe(stop);
+  // The live token: a frame under an older one (a swap's cancel bumped it)
+  // is superseded before it uploads anything.
+  const token = Reflect.get(harness.renderer, "frameToken") as number;
+  await expect(run.call(harness.renderer, token, spec, {})).rejects.toBe(stop);
   expect(params).not.toBeNull();
   return params!;
 }
@@ -3042,6 +3049,337 @@ describe("SurfaceComputeRenderer live lattice scale", () => {
     renderer.setLatticeScale(2.5);
 
     expect(target.tiling).toBeUndefined();
+  });
+});
+
+describe("SurfaceComputeRenderer in-place system swap", () => {
+  /** The same system with every map moved a little: one session shape,
+   * different buffer contents — a continuous-motion leg's next sample. */
+  function nudged(transforms: Transform[]): Transform[] {
+    return transforms.map((t) => ({
+      ...t,
+      position: [t.position[0] + 0.05, t.position[1] - 0.03, t.position[2]],
+      rotation: [t.rotation[0] + 0.1, t.rotation[1], t.rotation[2] - 0.05],
+    }));
+  }
+
+  /** One distinct color and trap coordinate per shade slot: a descent
+   * shades each of its maps, a forward orbit its one slot. */
+  function slotsFor(
+    target: SurfaceComputeAnyTarget,
+    shift: number,
+  ): { colors: [number, number, number][]; trapIndices: number[] } {
+    const count =
+      target.kind === "ifs" || target.kind === "ifs4"
+        ? target.de.maps.length
+        : 1;
+    return {
+      colors: Array.from({ length: count }, (_, i) => [
+        (i + shift) / (count + 2),
+        0.5,
+        1 - shift / 4,
+      ]),
+      trapIndices: Array.from({ length: count }, (_, i) => (i + shift) / 8),
+    };
+  }
+
+  /** Every byte the harness wrote into the renderer's buffer `field`. */
+  function bytesWritten(
+    harness: PaletteResourceHarness,
+    field: "mapsBuf" | "shadeMapsBuf",
+  ): number[][] {
+    const buffer = Reflect.get(harness.renderer, field) as GPUBuffer;
+    return harness.bufferWrites.mock.calls
+      .filter((call) => call[0] === buffer)
+      .map((call) => {
+        const data = call[2] as ArrayBufferView;
+        return Array.from(
+          new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+        );
+      });
+  }
+
+  function specFor(dimension: 3 | 4): SurfaceComputeFrameSpec {
+    const spec = frameSpec();
+    if (dimension === 4) {
+      spec.view4 = {
+        rotor: rotorMatrix(identityRotorPair()),
+        w0: 0,
+        sliceHalfW: 0,
+      };
+    }
+    return spec;
+  }
+
+  const cases: {
+    label: string;
+    dimension: 3 | 4;
+    transforms: () => Transform[];
+    target: (transforms: Transform[]) => SurfaceComputeAnyTarget;
+  }[] = [
+    {
+      label: "ifs",
+      dimension: 3,
+      transforms: defaultTransforms,
+      target: (t) => ({
+        kind: "ifs",
+        de: buildSurfaceDE(t, null, { order: 1, plane: "xz" }),
+      }),
+    },
+    {
+      label: "ifs4",
+      dimension: 4,
+      transforms: defaultTransforms,
+      target: (t) => ({
+        kind: "ifs4",
+        de: buildSurfaceDE4(t, null, { order: 1, plane: "xz" }),
+      }),
+    },
+    {
+      label: "escape",
+      dimension: 3,
+      transforms: foldChain,
+      target: (t) => ({ kind: "escape", de: buildEscapeDE(t) }),
+    },
+    {
+      label: "escape4",
+      dimension: 4,
+      transforms: mandelboxBrick,
+      target: (t) => ({ kind: "escape4", de: buildEscapeDE4(t) }),
+    },
+    {
+      label: "bulb",
+      dimension: 3,
+      transforms: mandelbulbClassic,
+      target: (t) => ({ kind: "bulb", de: buildBulbDE(t) }),
+    },
+  ];
+
+  it("leaves every per-system buffer and the next params upload exactly as a fresh create of the new system writes them, 3D and 4D", async () => {
+    for (const c of cases) {
+      const from = c.target(c.transforms());
+      const to = c.target(nudged(c.transforms()));
+      const live = await createPaletteResourceHarness(
+        false,
+        from,
+        false,
+        [],
+        undefined,
+        undefined,
+        slotsFor(from, 0),
+      );
+      const fresh = await createPaletteResourceHarness(
+        false,
+        to,
+        false,
+        [],
+        undefined,
+        undefined,
+        slotsFor(to, 1),
+      );
+      const spec = specFor(c.dimension);
+      const mapsBefore = bytesWritten(live, "mapsBuf");
+      const paramsBefore = new Uint8Array(await captureParamsWrite(live, spec));
+      live.bufferWrites.mockClear();
+      live.bufferWrites.mockImplementation(() => {});
+
+      expect(
+        live.renderer.setSystem({
+          target: to,
+          ...slotsFor(to, 1),
+          materials: null,
+        }),
+        c.label,
+      ).toBeNull();
+
+      const mapsAfter = bytesWritten(live, "mapsBuf");
+      expect(mapsAfter, c.label).toEqual(bytesWritten(fresh, "mapsBuf"));
+      expect(bytesWritten(live, "shadeMapsBuf"), c.label).toEqual(
+        bytesWritten(fresh, "shadeMapsBuf"),
+      );
+      const paramsAfter = new Uint8Array(await captureParamsWrite(live, spec));
+      expect(paramsAfter, c.label).toEqual(
+        new Uint8Array(await captureParamsWrite(fresh, spec)),
+      );
+      // The nudge moved the system — a chain's links ride the maps buffer,
+      // a descent's bounds the params — so "equal" is not vacuous.
+      const moved =
+        JSON.stringify(mapsAfter) !== JSON.stringify(mapsBefore) ||
+        JSON.stringify(Array.from(paramsAfter)) !==
+          JSON.stringify(Array.from(paramsBefore));
+      expect(moved, c.label).toBe(true);
+      live.renderer.destroy();
+      fresh.renderer.destroy();
+    }
+  });
+
+  it("supersedes a frame begun before the swap: it resolves null without uploading params", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const stale = Reflect.get(live.renderer, "frameToken") as number;
+    expect(
+      live.renderer.setSystem({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(nudged(defaultTransforms()), null, {
+            order: 1,
+            plane: "xz",
+          }),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toBeNull();
+    live.bufferWrites.mockClear();
+    const run = Reflect.get(live.renderer, "runFrame") as (
+      token: number,
+      frame: SurfaceComputeFrameSpec,
+      opts: Record<string, never>,
+    ) => Promise<unknown>;
+
+    await expect(
+      run.call(live.renderer, stale, frameSpec(), {}),
+    ).resolves.toBeNull();
+    expect(
+      live.bufferWrites.mock.calls.filter(
+        (call) => call[0] === live.paramsBuffer,
+      ),
+    ).toHaveLength(0);
+    live.renderer.destroy();
+  });
+
+  it("refuses a system whose maps buffer changes size and writes nothing", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const spec = frameSpec();
+    const paramsBefore = new Uint8Array(await captureParamsWrite(live, spec));
+    live.bufferWrites.mockClear();
+    live.bufferWrites.mockImplementation(() => {});
+    const transforms = defaultTransforms();
+
+    const reason = live.renderer.setSystem({
+      target: {
+        kind: "ifs",
+        de: buildSurfaceDE(
+          [...transforms, { ...transforms[0], id: 99 }],
+          null,
+          {
+            order: 1,
+            plane: "xz",
+          },
+        ),
+      },
+      colors: [[1, 1, 1]],
+      trapIndices: [0],
+      materials: null,
+    });
+
+    expect(reason).toMatch(/maps buffer changes size/);
+    expect(live.bufferWrites).not.toHaveBeenCalled();
+    expect(new Uint8Array(await captureParamsWrite(live, spec))).toEqual(
+      paramsBefore,
+    );
+    live.renderer.destroy();
+  });
+
+  it("refuses a system on another descent core: its kernel source differs", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const folded = defaultTransforms().map((t) => ({
+      ...t,
+      variations: [{ type: "boxfold" as const, weight: 1 }],
+    }));
+    const target: SurfaceComputeAnyTarget = {
+      kind: "ifs",
+      de: buildSurfaceDE(folded, null, { order: 1, plane: "xz" }),
+    };
+
+    expect(
+      live.renderer.setSystem({
+        target,
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toMatch(/kernel's source changes/);
+    live.renderer.destroy();
+  });
+
+  it("refuses a subject-block session even for its own system", async () => {
+    const r = resolveSphairahedron({ family: "tetra333" });
+    if (!r.ok) throw new Error(r.reasons.join("; "));
+    const target: SurfaceComputeAnyTarget = {
+      kind: "sphairahedron",
+      de: buildSphairahedronDE(r.construction),
+    };
+    const live = await createPaletteResourceHarness(false, target);
+
+    expect(
+      live.renderer.setSystem({
+        target,
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toMatch(/never retargeted in place/);
+    live.renderer.destroy();
+  });
+
+  it("answers the swap's own predicate without touching the session", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const spec = frameSpec();
+    const paramsBefore = new Uint8Array(await captureParamsWrite(live, spec));
+    live.bufferWrites.mockClear();
+    live.bufferWrites.mockImplementation(() => {});
+
+    expect(
+      live.renderer.systemMismatch({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(nudged(defaultTransforms()), null, {
+            order: 1,
+            plane: "xz",
+          }),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toBeNull();
+    expect(live.bufferWrites).not.toHaveBeenCalled();
+    expect(new Uint8Array(await captureParamsWrite(live, spec))).toEqual(
+      paramsBefore,
+    );
+    live.renderer.destroy();
+  });
+
+  it("refuses every swap on a session built without a plan", () => {
+    const { renderer } = createHarness();
+
+    expect(
+      renderer.setSystem({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(defaultTransforms(), null, {
+            order: 1,
+            plane: "xz",
+          }),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toMatch(/without a plan/);
   });
 });
 

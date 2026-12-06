@@ -143,6 +143,27 @@ they say more.
   (OPS there, frames here); pinned by `surface-compute.test.ts` over a
   fake device and by `scripts/surface-teardown.verify.mjs` on real
   Firefox.
+  THE SESSION IS ONE PLAN, AND THE ONE LIVE RETARGET STAYS INSIDE IT.
+  `surfaceComputeSessionPlan(system, settings, limits)` is the pure
+  derivation `create()` builds from: the generated WGSL of every entry
+  (march, shade, an ifs4's slab-free twins), the uniform sizes, the
+  maps/shadeMaps/opticsMaps contents. `setSystem` — a continuous-motion
+  block's in-place morph — plans the new system under the session's own
+  settings and admits it only at an EQUAL SHAPE
+  (`surfaceComputeSessionShape`: kind, all four sources, every buffer
+  size, mesh ids), so the codegen decides fit, never a hand-kept gate
+  list: core, lens, balloon, floor, tiling kind/clip,
+  condensation/schedule/chaos structure, trap geometry and material gates
+  all reach the sources, and an active-map-count change reaches the maps
+  size. Admitted, it cancels in-flight and queued frames (they resolve
+  null, so no frame presents two systems), rewrites the three per-system
+  storage buffers and swaps the target; fence calibration and cost models
+  survive. Refused, the session is untouched and the caller re-enters;
+  `systemMismatch` is the same predicate, dry. Kinds ifs, ifs4, escape,
+  escape4 and bulb only — a subject kind refuses until it is pinned the
+  same way. Pinned over the fake device: after a swap the storage
+  buffers and the next params upload are BYTE-EQUAL to a fresh create of
+  the new system, all five kinds. A system EDIT still re-enters.
   scene.ts presents frames as a DataTexture through the shared surface
   blit; main.ts routes and choreographs. Where a fragment arm exists,
   fallback is one-way — create failure or device loss re-enters the
