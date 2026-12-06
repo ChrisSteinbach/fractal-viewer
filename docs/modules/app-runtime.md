@@ -17,6 +17,29 @@ they say more.
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export
   scale (clamped to device limits + 8192px); flame accumulates at export size so
   `captureFlameFrame` reads native. Renders on demand via `needsRender` flag.
+  A WebGL Surface system can be RETARGETED IN PLACE for a continuous-motion
+  block (`retargetSurfaceSystem`, `-4`, `retargetEscapeSystem`,
+  `retargetBulbSystem`; null, or why not with nothing changed): the
+  material refuses whatever would relink, and the system is placed by the
+  install's own helpers (`placeSurfaceSystem`, `placeSurfaceSystem4`,
+  `placeForwardSystem` — balls, lighting bound, depth budget, fold class),
+  so an install and a retarget can never place one system differently.
+  Every WebGL install makes its own tracer active BEFORE placing, because
+  the balloon and floor applies dispatch on the active tracer: a 3D install
+  that followed a 4D session once packed its floor onto the 4D material,
+  and only main.ts's later re-assertion hid it.
+  It deliberately KEEPS the preview governor, the preview cost, the strip
+  evidence chain and the fence backlog: consecutive block systems are as
+  close as consecutive drag poses, and the invalidation it raises takes the
+  motion path (settle abandoned and pooled, preview superseded under the
+  evidence chain's superseded rule), where an install's flush would drop
+  the backlog every frame — the mispriced-probe stacking the pool exists to
+  stop. It drops the empty-space grid and CLOSES THE GRID DOOR
+  (`surfaceRetargetedSinceInstall`): `setSurfaceGrid` refuses any build
+  until the next 3D install, because the only grid main.ts ever requests
+  is the install's, and its floors would skip through a retargeted
+  surface. A compute session retargets through
+  `SurfaceComputeRenderer.setSystem` instead (refused here).
 - `orbit.ts` — spherical orbit-camera math (pure, tested). `CameraPose.roll`
   (optional, `(−π, π]`, absent = upright and never written for 0) turns the
   view about its line of sight through `cameraUpVector` → Three's

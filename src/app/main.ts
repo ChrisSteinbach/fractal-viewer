@@ -3895,7 +3895,9 @@ async function main(): Promise<void> {
   // across many task turns.
   let pendingSurfaceGrid: SurfaceGrid | null = null;
   const applySurfaceGrid = (grid: SurfaceGrid): void => {
-    scene.setSurfaceGrid(grid);
+    // A build for a system the scene has since retargeted in place is
+    // refused there (its floors bound the old DE), and changes nothing.
+    if (!scene.setSurfaceGrid(grid)) return;
     // The tier loop treats this like any other invalidation: re-preview,
     // then re-settle — now with the faster march. An in-flight settle
     // job is superseded the same frame, so its gridless strips never mix

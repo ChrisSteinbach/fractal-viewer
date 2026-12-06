@@ -50,6 +50,7 @@ import {
   SURFACE_FULL_MARCH_STEPS,
   SURFACE_FULL_SHADOW_STEPS,
   installSurfaceTiling,
+  surfaceTilingWouldChange,
   materialOpticsBackend,
   materialSolidMeshBand,
   materialSurfaceTiling,
@@ -3828,6 +3829,118 @@ export function createSurfaceMaterial4(): THREE.ShaderMaterial {
  * Symmetry-expanded emitter inverses append after the map prefix in the same
  * std140 arrays while uMapCount remains recursive. Throws when either total
  * record or unique shade count exceeds the fixed 24-slot wire. */
+/** What {@link setSurfaceSystem4} selects for a 4D DE, and whether
+ * selecting it regenerates the program — the 3D packer's
+ * `surfaceSystemVariant`, one dimension up. */
+export interface Surface4SystemVariant {
+  wantCondensation: 0 | 1;
+  wantSchedule: 0 | 1;
+  wantChaos: 0 | 1;
+  wantSwirlLens: 0 | 1;
+  condensationShapes: ShapeSpec[] | null;
+  condensationKey: string | null;
+  slabCapable: boolean;
+  /** The first reason packing the DE regenerates the program, or null when
+   * the pack writes uniforms only. */
+  rebuild: string | null;
+}
+
+/**
+ * The variant {@link setSurfaceSystem4} selects for `de` — condensation,
+ * schedule, xaos and swirl-lens arms, plus the finite tiling wall split's
+ * compile gate: the GLSL 4D estimator is the segment-exact affine descent,
+ * so the composed arm emits for a finite group exactly when the system
+ * keeps that exactness (`slabExact4` — no swirl final, no condensation, no
+ * nonlinear fold branches). The lattice arm and a nonlinear fold set keep
+ * the guard form, their slab refusals standing. READ-ONLY, shared by the
+ * packer and a continuous-motion block's in-place retarget, which refuses
+ * on a non-null `rebuild`.
+ */
+export function surface4SystemVariant(
+  material: THREE.ShaderMaterial,
+  de: SurfaceDE4,
+  tiling: ResolvedTiling | null,
+): Surface4SystemVariant {
+  const emitters = de.condensation?.emitters ?? [];
+  const wantCondensation = emitters.length > 0 ? 1 : 0;
+  const wantSchedule = de.schedule && de.schedule.depth > 0 ? 1 : 0;
+  const wantChaos = de.chaos ? 1 : 0;
+  const wantSwirlLens = de.foldFinal ? 1 : 0;
+  const condensationShapes =
+    emitters.length > 0 ? emitters.map((emitter) => emitter.shape) : null;
+  const condensationKey = condensationShapes
+    ? JSON.stringify(condensationShapes)
+    : null;
+  const slabCapable =
+    tiling !== null &&
+    !isResolvedLatticeTiling(tiling) &&
+    wantCondensation === 0 &&
+    wantSwirlLens === 0 &&
+    slabExact4(de);
+  const d = material.defines;
+  const data = material.userData as {
+    surfaceCondensationShapeKey4?: string | null;
+    surface4SlabCapable?: boolean;
+  };
+  const flips: [boolean, string][] = [
+    [
+      d.SURFACE4_CONDENSATION !== wantCondensation ||
+        (data.surfaceCondensationShapeKey4 ?? null) !== condensationKey,
+      "the condensation shapes change",
+    ],
+    [
+      (d.SURFACE4_SCHEDULE === 1 ? 1 : 0) !== wantSchedule,
+      "the hybrid schedule appears or goes",
+    ],
+    [
+      (d.SURFACE4_CHAOS === 1 ? 1 : 0) !== wantChaos,
+      "the xaos graph appears or goes",
+    ],
+    [
+      (d.SURFACE4_SWIRL_LENS === 1 ? 1 : 0) !== wantSwirlLens,
+      "the swirl lens appears or goes",
+    ],
+    [
+      (data.surface4SlabCapable ?? false) !== slabCapable,
+      "the tiling wall split's exactness flips",
+    ],
+    [
+      surfaceTilingWouldChange(material, tiling, true),
+      "the tiling's kind or clip changes",
+    ],
+  ];
+  return {
+    wantCondensation,
+    wantSchedule,
+    wantChaos,
+    wantSwirlLens,
+    condensationShapes,
+    condensationKey,
+    slabCapable,
+    rebuild: flips.find(([flipped]) => flipped)?.[1] ?? null,
+  };
+}
+
+/**
+ * {@link setSurfaceSystem4}'s in-place retarget for a continuous-motion
+ * block — the 3D `retargetSurfaceSystem`, one dimension up: exactly the
+ * install when `de` keeps the installed program, else the reason it would
+ * not, with the material untouched ({@link surface4SystemVariant} decides
+ * for both).
+ */
+export function retargetSurfaceSystem4(
+  material: THREE.ShaderMaterial,
+  de: SurfaceDE4,
+  colors: Vec3[],
+  trapIndices?: number[],
+  tiling: ResolvedTiling | null = null,
+): string | null {
+  const refused = surface4SystemVariant(material, de, tiling).rebuild;
+  if (refused !== null) return refused;
+  setSurfaceSystem4(material, de, colors, trapIndices, tiling);
+  return null;
+}
+
 export function setSurfaceSystem4(
   material: THREE.ShaderMaterial,
   de: SurfaceDE4,
@@ -3866,12 +3979,9 @@ export function setSurfaceSystem4(
       `surface DE needs ${shadeCount} map/emitter colors, but received ${colors.length}`,
     );
   }
-  const tilingChanged = installSurfaceTiling(
-    material,
-    tiling,
-    true,
-    de.visibleBoundingRadius,
-  );
+  // Decide the variant BEFORE the tiling installs over the key it reads.
+  const variant = surface4SystemVariant(material, de, tiling);
+  installSurfaceTiling(material, tiling, true, de.visibleBoundingRadius);
   const maps = mapBuffers.get(material);
   if (!maps) {
     throw new TypeError(
@@ -4007,43 +4117,24 @@ export function setSurfaceSystem4(
     SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
     de.condensation?.depthBand.maxDepth ?? 0,
   );
-  const condensationShapes =
-    emitters.length > 0 ? emitters.map((emitter) => emitter.shape) : null;
+  // The compiled arms and the wall split's gate (surface4SystemVariant).
+  const {
+    condensationShapes,
+    condensationKey,
+    wantCondensation,
+    wantSchedule,
+    wantChaos,
+    wantSwirlLens,
+    slabCapable,
+  } = variant;
   setSurfaceShapeMeshSdf(material, condensationShapes ?? []);
-  const condensationKey = condensationShapes
-    ? JSON.stringify(condensationShapes)
-    : null;
   const data = material.userData as {
     surfaceCondensationShapeKey4?: string | null;
     surfaceCondensationShapes4?: ShapeSpec[] | null;
     surfaceSolidMeshBand?: number | null;
     surface4SlabCapable?: boolean;
   };
-  const wantCondensation = emitters.length > 0 ? 1 : 0;
-  const wantSchedule = schedule ? 1 : 0;
-  const wantChaos = chaos ? 1 : 0;
-  const wantSwirlLens = lens ? 1 : 0;
-  // The finite tiling wall split's compile gate: the GLSL 4D estimator is
-  // the segment-exact affine descent, so the composed arm emits for a
-  // finite group exactly when the system keeps that exactness
-  // (`slabExact4` — no swirl final, no condensation, no nonlinear fold
-  // branches). The lattice arm and a nonlinear fold set keep the guard
-  // form, their slab refusals standing.
-  const slabCapable =
-    tiling !== null &&
-    !isResolvedLatticeTiling(tiling) &&
-    wantCondensation === 0 &&
-    wantSwirlLens === 0 &&
-    slabExact4(de);
-  if (
-    material.defines.SURFACE4_CONDENSATION !== wantCondensation ||
-    (material.defines.SURFACE4_SCHEDULE === 1 ? 1 : 0) !== wantSchedule ||
-    (material.defines.SURFACE4_CHAOS === 1 ? 1 : 0) !== wantChaos ||
-    (material.defines.SURFACE4_SWIRL_LENS === 1 ? 1 : 0) !== wantSwirlLens ||
-    (data.surfaceCondensationShapeKey4 ?? null) !== condensationKey ||
-    (data.surface4SlabCapable ?? false) !== slabCapable ||
-    tilingChanged
-  ) {
+  if (variant.rebuild !== null) {
     material.defines.SURFACE4_CONDENSATION = wantCondensation;
     if (wantChaos) material.defines.SURFACE4_CHAOS = 1;
     else delete material.defines.SURFACE4_CHAOS;

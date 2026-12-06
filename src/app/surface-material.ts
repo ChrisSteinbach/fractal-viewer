@@ -7514,6 +7514,18 @@ function writeSurfaceLensPost(
   writeSurfacePostMatrix(buffers.lens, 0, m, t);
 }
 
+/** Whether the post UBO is attached — the state
+ * {@link installSurfacePostBlock} compares against, read-only. */
+function surfacePostBlockAttached(material: THREE.ShaderMaterial): boolean {
+  const buffers = surfacePostBuffers.get(material);
+  if (!buffers) {
+    throw new TypeError(
+      "surface material has no post block — build it with createSurfaceMaterial",
+    );
+  }
+  return material.uniformsGroups.includes(buffers.group);
+}
+
 /** Attach the post UBO exactly while the resolved shader declares it. */
 function installSurfacePostBlock(
   material: THREE.ShaderMaterial,
@@ -7525,8 +7537,7 @@ function installSurfacePostBlock(
       "surface material has no post block — build it with createSurfaceMaterial",
     );
   }
-  const attached = material.uniformsGroups.includes(buffers.group);
-  if (attached === enabled) return false;
+  if (surfacePostBlockAttached(material) === enabled) return false;
   material.uniformsGroups = enabled
     ? [...material.uniformsGroups, buffers.group]
     : material.uniformsGroups.filter((group) => group !== buffers.group);
@@ -8544,6 +8555,151 @@ export function createSurfaceMaterial(): THREE.ShaderMaterial {
  * symmetry-expanded emitter inverse records append after them; uMapCount
  * guards recursive loops and uCondCount guards that suffix. Throws when
  * either the total record wire or unique shade wire exceeds 24. */
+/** What {@link setSurfaceSystem} selects for a DE on a 3D material, and
+ * whether selecting it regenerates the program. */
+export interface SurfaceSystemVariant {
+  wantFolds: 0 | 1;
+  wantLens: 0 | 1;
+  wantSchedule: 0 | 1;
+  wantCondensation: 0 | 1;
+  wantChaos: 0 | 1;
+  wantPost: 0 | 1;
+  hasPosts: boolean;
+  condensationShapes: ShapeSpec[] | null;
+  condensationKey: string | null;
+  optics: 0 | 1;
+  opticsDropped: boolean;
+  /** The first reason packing the DE regenerates the program, or null when
+   * the pack writes uniforms only. */
+  rebuild: string | null;
+}
+
+/**
+ * The variant {@link setSurfaceSystem} selects for `de`: the compiled
+ * descent pair (fold frontier vs affine ladders), whether the fold-lens
+ * wrapper wraps it, the schedule/condensation/chaos/post arms, and whether
+ * the optics gate survives. A define change forces a program rebuild —
+ * rare at system-set time, and only when an arm actually flips.
+ * READ-ONLY: the packer takes its rebuild decision from it, and a
+ * continuous-motion block's in-place retarget refuses on a non-null
+ * `rebuild` before packing anything — one predicate for both, so a
+ * retarget can never relink by surprise.
+ */
+export function surfaceSystemVariant(
+  material: THREE.ShaderMaterial,
+  de: SurfaceDE,
+  tiling: ResolvedTiling | null,
+): SurfaceSystemVariant {
+  const schedule = de.schedule && de.schedule.depth > 0 ? de.schedule : null;
+  const emitters = de.condensation?.emitters ?? [];
+  const hasFolds = de.maps.some((map) => map.foldKind !== SURFACE_FOLD_NONE);
+  const hasPosts =
+    (de.foldFinal !== null && de.foldFinal.postInvM !== null) ||
+    de.maps.some((map) => map.postInvM !== null);
+  const wantFolds = hasFolds ? 1 : 0;
+  const wantLens = de.foldFinal ? 1 : 0;
+  const wantSchedule = schedule ? 1 : 0;
+  const wantCondensation = emitters.length > 0 ? 1 : 0;
+  const wantChaos = de.chaos ? 1 : 0;
+  const wantPost = hasPosts ? 1 : 0;
+  const condensationShapes = wantCondensation
+    ? emitters.map((emitter) => emitter.shape)
+    : null;
+  const condensationKey = condensationShapes
+    ? condensationShapeKey(condensationShapes)
+    : null;
+  const oldCondensationKey = (
+    material.userData as { surfaceCondensationShapeKey?: string | null }
+  ).surfaceCondensationShapeKey;
+  const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
+  // The optics gate is the wire's admission one compile down, and a
+  // FOLD-shaped system refuses the transport (the measured per-path cost
+  // with no chunk boundary to yield at — the transport doc's fold row;
+  // the same refusal the wire's closed-solid-only admission records for
+  // the session). The define therefore cannot survive a swap onto a
+  // fold-shaped system: cleared before the rebuild, and never
+  // re-established (the fold session's wire is null — optics off).
+  const optics = hasFolds ? 0 : material.defines.SURFACE_OPTICS === 1 ? 1 : 0;
+  const opticsDropped = optics === 0 && material.defines.SURFACE_OPTICS === 1;
+  const d = material.defines;
+  const flips: [boolean, string][] = [
+    [
+      d.SURFACE_FOLDS !== wantFolds,
+      "the descent core changes (fold frontier vs affine ladders)",
+    ],
+    [d.SURFACE_FOLD_LENS !== wantLens, "the fold lens appears or goes"],
+    [
+      d.SURFACE_ESCAPE !== 0 || d.SURFACE_BULB !== 0,
+      "the material is on a forward-orbit arm",
+    ],
+    [d.SURFACE_GROUND_PLANE !== plane, "the floor define is unresolved"],
+    [
+      d.SURFACE_SPHERE_INVERSION === 1 ||
+        d.SURFACE_MENGER !== 0 ||
+        d.SURFACE_SPHAIRA !== 0,
+      "the material is on a subject-family arm",
+    ],
+    [
+      (d.SURFACE_SCHEDULE === 1 ? 1 : 0) !== wantSchedule,
+      "the hybrid schedule appears or goes",
+    ],
+    [
+      (d.SURFACE_CHAOS === 1 ? 1 : 0) !== wantChaos,
+      "the xaos graph appears or goes",
+    ],
+    [
+      (d.SURFACE_POST === 1 ? 1 : 0) !== wantPost ||
+        surfacePostBlockAttached(material) !== hasPosts,
+      "a post-affine appears or goes",
+    ],
+    [
+      d.SURFACE_CONDENSATION !== wantCondensation ||
+        oldCondensationKey !== condensationKey,
+      "the condensation shapes change",
+    ],
+    [
+      surfaceTilingWouldChange(material, tiling),
+      "the tiling's kind or clip changes",
+    ],
+    [opticsDropped, "the optics gate drops for a fold-shaped system"],
+  ];
+  return {
+    wantFolds,
+    wantLens,
+    wantSchedule,
+    wantCondensation,
+    wantChaos,
+    wantPost,
+    hasPosts,
+    condensationShapes,
+    condensationKey,
+    optics,
+    opticsDropped,
+    rebuild: flips.find(([flipped]) => flipped)?.[1] ?? null,
+  };
+}
+
+/**
+ * A continuous-motion block's in-place retarget of a 3D IFS material:
+ * exactly {@link setSurfaceSystem} — the same uniforms, the same grid reset
+ * — when `de` keeps the installed program, else the reason it would not,
+ * with the material untouched. One predicate decides for both
+ * ({@link surfaceSystemVariant}), so a retarget writes what an install
+ * writes and can never relink by surprise.
+ */
+export function retargetSurfaceSystem(
+  material: THREE.ShaderMaterial,
+  de: SurfaceDE,
+  colors: Vec3[],
+  trapIndices?: number[],
+  tiling: ResolvedTiling | null = null,
+): string | null {
+  const refused = surfaceSystemVariant(material, de, tiling).rebuild;
+  if (refused !== null) return refused;
+  setSurfaceSystem(material, de, colors, trapIndices, tiling);
+  return null;
+}
+
 export function setSurfaceSystem(
   material: THREE.ShaderMaterial,
   de: SurfaceDE,
@@ -8582,12 +8738,11 @@ export function setSurfaceSystem(
       `surface DE needs ${shadeCount} map/emitter colors, but received ${colors.length}`,
     );
   }
-  const tilingChanged = installSurfaceTiling(
-    material,
-    tiling,
-    false,
-    de.visibleBoundingRadius,
-  );
+  // Decide the variant BEFORE anything installs: the decision reads the
+  // material's tiling key and post attachment, which the installs below
+  // overwrite.
+  const variant = surfaceSystemVariant(material, de, tiling);
+  installSurfaceTiling(material, tiling, false, de.visibleBoundingRadius);
   // A new system invalidates every floor of the old system's grid — march
   // gridless until the fresh build lands. The caller owns the old
   // texture's disposal.
@@ -8629,8 +8784,6 @@ export function setSurfaceSystem(
       throw new RangeError("surface DE carries an invalid graph-state wire");
     }
   }
-  let hasFolds = false;
-  let hasPosts = de.foldFinal !== null && de.foldFinal.postInvM !== null;
   for (let j = 0; j < SURFACE_MAX_MAPS; j++) {
     stateCenters[j].set(...de.boundCenter);
     stateRadii[j] = de.boundingRadius;
@@ -8649,7 +8802,6 @@ export function setSurfaceSystem(
     invM[j].set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
     invT[j].set(...map.invT);
     writeSurfacePostSlot(posts, j, map.postInvM, map.postInvT);
-    if (map.postInvM !== null) hasPosts = true;
     sigmaMin[j] = map.sigmaMin;
     mapColor[j].set(...colors[j]);
     const trap = trapIndices ? trapIndices[j] : 0;
@@ -8668,7 +8820,6 @@ export function setSurfaceSystem(
       map.foldRadii.wall,
       map.postSigmaMin,
     );
-    if (map.foldKind !== SURFACE_FOLD_NONE) hasFolds = true;
   });
   scheduleMaps.forEach((map, b) => {
     const slot = de.maps.length + b;
@@ -8715,27 +8866,21 @@ export function setSurfaceSystem(
       chaos?.predecessorMasks[at + 3] ?? 0,
     );
   }
-  // Select the compiled descent pair (fold frontier vs affine ladders)
-  // and whether the fold-lens wrapper wraps them. A define change forces
-  // a program rebuild — rare (system-set time, and only when fold-ness
-  // actually flips).
-  const wantFolds = hasFolds ? 1 : 0;
-  const wantLens = de.foldFinal ? 1 : 0;
-  const wantSchedule = schedule ? 1 : 0;
-  const wantCondensation = emitters.length > 0 ? 1 : 0;
-  const wantChaos = chaos ? 1 : 0;
-  const wantPost = hasPosts ? 1 : 0;
-  const postBlockChanged = installSurfacePostBlock(material, hasPosts);
-  const condensationShapes = wantCondensation
-    ? emitters.map((emitter) => emitter.shape)
-    : null;
+  // The compiled descent pair and its arms (surfaceSystemVariant's doc).
+  const {
+    wantFolds,
+    wantLens,
+    wantSchedule,
+    wantCondensation,
+    wantChaos,
+    wantPost,
+    condensationShapes,
+    condensationKey,
+    optics,
+    opticsDropped,
+  } = variant;
+  installSurfacePostBlock(material, variant.hasPosts);
   setSurfaceShapeMeshSdf(material, condensationShapes ?? []);
-  const condensationKey = condensationShapes
-    ? condensationShapeKey(condensationShapes)
-    : null;
-  const oldCondensationKey = (
-    material.userData as { surfaceCondensationShapeKey?: string | null }
-  ).surfaceCondensationShapeKey;
   // The balloon flag is orthogonal session state owned by
   // setSurfaceBalloon — a system swap preserves whatever it last set.
   const balloon = material.defines.SURFACE_BALLOON === 1 ? 1 : 0;
@@ -8749,33 +8894,7 @@ export function setSurfaceSystem(
   // cannot silently drop either independent gate.
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  // The optics gate is the wire's admission one compile down, and a
-  // FOLD-shaped system refuses the transport (the measured per-path cost
-  // with no chunk boundary to yield at — the transport doc's fold row;
-  // the same refusal the wire's closed-solid-only admission records for
-  // the session). The define therefore cannot survive a swap onto a
-  // fold-shaped system: cleared here, before the rebuild, and never
-  // re-established (the fold session's wire is null — optics off).
-  const optics = hasFolds ? 0 : material.defines.SURFACE_OPTICS === 1 ? 1 : 0;
-  const opticsDropped = optics === 0 && material.defines.SURFACE_OPTICS === 1;
-  if (
-    material.defines.SURFACE_FOLDS !== wantFolds ||
-    material.defines.SURFACE_FOLD_LENS !== wantLens ||
-    material.defines.SURFACE_ESCAPE !== 0 ||
-    material.defines.SURFACE_BULB !== 0 ||
-    material.defines.SURFACE_GROUND_PLANE !== plane ||
-    material.defines.SURFACE_SPHERE_INVERSION === 1 ||
-    material.defines.SURFACE_MENGER !== 0 ||
-    material.defines.SURFACE_SPHAIRA !== 0 ||
-    (material.defines.SURFACE_SCHEDULE === 1 ? 1 : 0) !== wantSchedule ||
-    (material.defines.SURFACE_CHAOS === 1 ? 1 : 0) !== wantChaos ||
-    (material.defines.SURFACE_POST === 1 ? 1 : 0) !== wantPost ||
-    material.defines.SURFACE_CONDENSATION !== wantCondensation ||
-    oldCondensationKey !== condensationKey ||
-    postBlockChanged ||
-    tilingChanged ||
-    opticsDropped
-  ) {
+  if (variant.rebuild !== null) {
     material.defines.SURFACE_FOLDS = wantFolds;
     material.defines.SURFACE_FOLD_LENS = wantLens;
     // A previous escape-time or Mandelbulb session must hand the descent
@@ -10493,6 +10612,50 @@ export function materialSurfaceTiling(
   return (fourD ? data.surfaceTiling4 : data.surfaceTiling) ?? null;
 }
 
+/** The tiling block's baked-source identity. Lattice scale and the authority
+ * radius are live state: only a kind/clip or dimension change alters
+ * generated source. Keeps the finite key's exact historical bytes. ONE
+ * definition: {@link installSurfaceTiling} stores it and
+ * {@link surfaceTilingWouldChange} compares against the stored one. */
+function surfaceTilingKey(tiling: ResolvedTiling | null): string | null {
+  if (tiling === null) return null;
+  if (isResolvedLatticeTiling(tiling)) {
+    return JSON.stringify({
+      kind: "lattice",
+      clip: tiling.clip,
+      fadeStartRadiusMult:
+        tiling.presentation.fadeStartRadius / tiling.presentation.contentRadius,
+    });
+  }
+  return JSON.stringify({ group: tiling.group, clip: tiling.clip });
+}
+
+function installedSurfaceTilingKey(
+  material: THREE.ShaderMaterial,
+  fourD: boolean,
+): string | null {
+  const data = material.userData as {
+    surfaceTilingKey?: string | null;
+    surfaceTilingKey4?: string | null;
+  };
+  return fourD
+    ? (data.surfaceTilingKey4 ?? null)
+    : (data.surfaceTilingKey ?? null);
+}
+
+/** Whether {@link installSurfaceTiling} would report a baked-source change
+ * for `tiling` — read-only, for a variant decision taken before anything is
+ * installed. */
+export function surfaceTilingWouldChange(
+  material: THREE.ShaderMaterial,
+  tiling: ResolvedTiling | null,
+  fourD = false,
+): boolean {
+  return (
+    installedSurfaceTilingKey(material, fourD) !== surfaceTilingKey(tiling)
+  );
+}
+
 /** Validate and install the material-side compile gate. Returns whether the
  * baked group/clip changed, so the owning system setter can rebuild exactly
  * once alongside its other source-regenerating state. */
@@ -10541,29 +10704,14 @@ export function installSurfaceTiling(
       "Lattice tiling cannot compose with balloon: the infinite set has no finite enclosing ball for inversion",
     );
   }
-  // Lattice scale and the authority radius are live state: only a kind/clip
-  // or dimension change alters generated source. Keep the finite key's exact
-  // historical bytes so finite installation behavior is unchanged.
-  const key = lattice
-    ? JSON.stringify({
-        kind: "lattice",
-        clip: lattice.clip,
-        fadeStartRadiusMult:
-          lattice.presentation.fadeStartRadius /
-          lattice.presentation.contentRadius,
-      })
-    : finite
-      ? JSON.stringify({ group: finite.group, clip: finite.clip })
-      : null;
+  const key = surfaceTilingKey(tiling);
   const data = material.userData as {
     surfaceTiling?: ResolvedTiling | null;
     surfaceTiling4?: ResolvedTiling | null;
     surfaceTilingKey?: string | null;
     surfaceTilingKey4?: string | null;
   };
-  const oldKey = fourD
-    ? (data.surfaceTilingKey4 ?? null)
-    : (data.surfaceTilingKey ?? null);
+  const oldKey = installedSurfaceTilingKey(material, fourD);
   if (fourD) {
     data.surfaceTiling4 = tiling;
     data.surfaceTilingKey4 = key;
@@ -10671,32 +10819,168 @@ function materialCondensationSpecs(
   );
 }
 
-/** The trap half of a forward install: resolve the rebuild key (the SHAPE
- * bakes into the fragment, so its identity must key the program exactly as
- * a define does) and push the live uniforms. Shared by the two forward
- * installers so neither can drift. */
-function applyShapeTrapInstall(
-  material: THREE.ShaderMaterial,
-  trap: ShapeTrap | null,
-): {
+interface ShapeTrapInstall {
   wantTrap: number;
   wantGeometry: number;
   spec: ShapeSpec | null;
+  key: string | null;
   changed: boolean;
-} {
+  resolved: ResolvedShapeTrap | null;
+}
+
+/** The trap half of a forward install, read-only: the rebuild key (the
+ * SHAPE bakes into the fragment, so its identity must key the program
+ * exactly as a define does) and the resolved live block. */
+function resolveShapeTrapInstall(
+  material: THREE.ShaderMaterial,
+  trap: ShapeTrap | null,
+): ShapeTrapInstall {
   const spec = trap ? trap.shape : null;
   const key = spec ? JSON.stringify(spec) : null;
   const data = material.userData as { surfaceTrapShapeKey?: string | null };
-  const changed = (data.surfaceTrapShapeKey ?? null) !== key;
-  data.surfaceTrapShapeKey = key;
-  const rt = trap ? resolveShapeTrap(trap) : null;
-  if (rt) setSurfaceShapeTrapUniforms(material, rt);
+  const resolved = trap ? resolveShapeTrap(trap) : null;
   return {
-    wantTrap: rt ? 1 : 0,
-    wantGeometry: rt?.geometry ? 1 : 0,
+    wantTrap: resolved ? 1 : 0,
+    wantGeometry: resolved?.geometry ? 1 : 0,
     spec,
-    changed,
+    key,
+    changed: (data.surfaceTrapShapeKey ?? null) !== key,
+    resolved,
   };
+}
+
+/** Store the trap's rebuild key and push its live uniforms. Shared by the
+ * two forward installers so neither can drift. */
+function applyShapeTrapInstall(
+  material: THREE.ShaderMaterial,
+  install: ShapeTrapInstall,
+): void {
+  (
+    material.userData as { surfaceTrapShapeKey?: string | null }
+  ).surfaceTrapShapeKey = install.key;
+  if (install.resolved) setSurfaceShapeTrapUniforms(material, install.resolved);
+}
+
+/**
+ * Whether a forward-orbit install regenerates the program, and why — the
+ * first difference between what `arm` compiles for this post set, trap and
+ * tiling and what the material holds. READ-ONLY and shared by both forward
+ * packers ({@link setEscapeSystem}, {@link setBulbSystem}) and their
+ * continuous-motion retargets, so a retarget can never relink by surprise.
+ * The Mandelbulb's arm carries no posts and no trap geometry, so it asks
+ * for neither.
+ */
+function forwardSystemRebuild(
+  material: THREE.ShaderMaterial,
+  arm: "escape" | "bulb",
+  wantPost: 0 | 1,
+  trap: ShapeTrapInstall,
+  tiling: ResolvedTiling | null,
+): string | null {
+  const d = material.defines;
+  const onArm =
+    arm === "escape"
+      ? d.SURFACE_ESCAPE === 1 && d.SURFACE_BULB === 0
+      : d.SURFACE_BULB === 1 && d.SURFACE_ESCAPE === 0;
+  const wantGeometry = arm === "escape" ? trap.wantGeometry : 0;
+  const flips: [boolean, string][] = [
+    [!onArm, `the material is not on the ${arm} arm`],
+    [
+      d.SURFACE_FOLDS !== 0 ||
+        d.SURFACE_FOLD_LENS !== 0 ||
+        d.SURFACE_SCHEDULE === 1 ||
+        d.SURFACE_CHAOS === 1 ||
+        d.SURFACE_CONDENSATION !== 0,
+      "a descent arm is still compiled",
+    ],
+    [
+      d.SURFACE_SPHERE_INVERSION === 1 ||
+        d.SURFACE_MENGER !== 0 ||
+        d.SURFACE_SPHAIRA !== 0,
+      "the material is on a subject-family arm",
+    ],
+    [
+      (d.SURFACE_POST === 1 ? 1 : 0) !== wantPost ||
+        surfacePostBlockAttached(material) !== (wantPost === 1),
+      "a post-affine appears or goes",
+    ],
+    [
+      d.SURFACE_SHAPE_TRAP !== trap.wantTrap ||
+        materialTrapGeometry(material) !== wantGeometry ||
+        trap.changed,
+      "the shape trap changes",
+    ],
+    [
+      surfaceTilingWouldChange(material, tiling),
+      "the tiling's kind or clip changes",
+    ],
+    [d.SURFACE_OPTICS === 1, "a stale optics gate must clear"],
+  ];
+  return flips.find(([flipped]) => flipped)?.[1] ?? null;
+}
+
+/** {@link forwardSystemRebuild} for an escape-time chain. */
+export function escapeSystemRebuild(
+  material: THREE.ShaderMaterial,
+  de: EscapeDE,
+  trap: ShapeTrap | null,
+  tiling: ResolvedTiling | null,
+): string | null {
+  const wantPost = de.links.some((link) => link.postM !== null) ? 1 : 0;
+  return forwardSystemRebuild(
+    material,
+    "escape",
+    wantPost,
+    resolveShapeTrapInstall(material, trap),
+    tiling,
+  );
+}
+
+/** {@link forwardSystemRebuild} for the Mandelbulb. */
+export function bulbSystemRebuild(
+  material: THREE.ShaderMaterial,
+  trap: ShapeTrap | null,
+  tiling: ResolvedTiling | null,
+): string | null {
+  return forwardSystemRebuild(
+    material,
+    "bulb",
+    0,
+    resolveShapeTrapInstall(material, trap),
+    tiling,
+  );
+}
+
+/** {@link retargetSurfaceSystem}'s escape-time twin: exactly
+ * {@link setEscapeSystem} when the chain keeps the installed program, else
+ * why not, with the material untouched. */
+export function retargetEscapeSystem(
+  material: THREE.ShaderMaterial,
+  de: EscapeDE,
+  color: Vec3,
+  trap: ShapeTrap | null = null,
+  tiling: ResolvedTiling | null = null,
+): string | null {
+  const refused = escapeSystemRebuild(material, de, trap, tiling);
+  if (refused !== null) return refused;
+  setEscapeSystem(material, de, color, trap, tiling);
+  return null;
+}
+
+/** {@link retargetSurfaceSystem}'s Mandelbulb twin: exactly
+ * {@link setBulbSystem} when the bulb keeps the installed program, else
+ * why not, with the material untouched. */
+export function retargetBulbSystem(
+  material: THREE.ShaderMaterial,
+  de: BulbDE,
+  color: Vec3,
+  trap: ShapeTrap | null = null,
+  tiling: ResolvedTiling | null = null,
+): string | null {
+  const refused = bulbSystemRebuild(material, trap, tiling);
+  if (refused !== null) return refused;
+  setBulbSystem(material, de, color, trap, tiling);
+  return null;
 }
 
 export function setEscapeSystem(
@@ -10711,12 +10995,18 @@ export function setEscapeSystem(
       `escape DE has ${de.links.length} links, but the material carries at most ${SURFACE_MAX_MAPS}`,
     );
   }
-  const tilingChanged = installSurfaceTiling(
+  // Decide BEFORE anything installs: the rule reads the tiling key, the
+  // post attachment and the trap key, which the installs below overwrite.
+  const wantPost = de.links.some((link) => link.postM !== null) ? 1 : 0;
+  const trapInstall = resolveShapeTrapInstall(material, trap);
+  const rebuild = forwardSystemRebuild(
     material,
+    "escape",
+    wantPost,
+    trapInstall,
     tiling,
-    false,
-    de.boundingRadius,
   );
+  installSurfaceTiling(material, tiling, false, de.boundingRadius);
   setSurfaceGrid(material, null);
   const u = material.uniforms;
   const posts = surfacePostBuffers.get(material);
@@ -10743,8 +11033,7 @@ export function setEscapeSystem(
     // carries matrix and translation without consuming default uniforms.
     writeSurfacePostSlot(posts, i, link.postM, link.postT);
   });
-  const wantPost = de.links.some((link) => link.postM !== null) ? 1 : 0;
-  const postBlockChanged = installSurfacePostBlock(material, wantPost === 1);
+  installSurfacePostBlock(material, wantPost === 1);
   (u.uMapColor.value as THREE.Vector3[])[0].set(...color);
   (u.uTrapIndex.value as number[])[0] = 0;
   u.uMapCount.value = de.links.length;
@@ -10821,33 +11110,13 @@ export function setEscapeSystem(
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
   // A stale optics define cannot survive a swap onto a forward arm — the
   // resolver refuses the pair, and the forward families' wire admits no
-  // optics anyway. Cleared here, before the rebuild, and never
-  // re-established here (setSurfaceMaterials owns the flip).
-  const opticsStale = material.defines.SURFACE_OPTICS === 1;
-  const trapInstall = applyShapeTrapInstall(material, trap);
+  // optics anyway. forwardSystemRebuild counts it as a rebuild, which
+  // clears it and never re-establishes it (setSurfaceMaterials owns the
+  // flip). A trap SPEC swap at the same define state still bakes a
+  // different shape body — the trap key catches what the defines cannot.
+  applyShapeTrapInstall(material, trapInstall);
   setSurfaceShapeMeshSdf(material, trapInstall.spec ? [trapInstall.spec] : []);
-  const currentTrapGeometry = materialTrapGeometry(material);
-  if (
-    material.defines.SURFACE_ESCAPE !== 1 ||
-    material.defines.SURFACE_BULB !== 0 ||
-    material.defines.SURFACE_FOLDS !== 0 ||
-    material.defines.SURFACE_SPHERE_INVERSION === 1 ||
-    material.defines.SURFACE_MENGER !== 0 ||
-    material.defines.SURFACE_SPHAIRA !== 0 ||
-    material.defines.SURFACE_FOLD_LENS !== 0 ||
-    material.defines.SURFACE_SCHEDULE === 1 ||
-    material.defines.SURFACE_CHAOS === 1 ||
-    material.defines.SURFACE_CONDENSATION !== 0 ||
-    (material.defines.SURFACE_POST === 1 ? 1 : 0) !== wantPost ||
-    material.defines.SURFACE_SHAPE_TRAP !== trapInstall.wantTrap ||
-    currentTrapGeometry !== trapInstall.wantGeometry ||
-    // A trap SPEC swap at the same define state still bakes a different
-    // shape body — the key catches what the defines cannot.
-    trapInstall.changed ||
-    postBlockChanged ||
-    tilingChanged ||
-    opticsStale
-  ) {
+  if (rebuild !== null) {
     material.defines.SURFACE_ESCAPE = 1;
     // The two forward-orbit variants are exclusive: a previous Mandelbulb
     // session must hand the bodies back here too.
@@ -10926,13 +11195,17 @@ export function setBulbSystem(
   trap: ShapeTrap | null = null,
   tiling: ResolvedTiling | null = null,
 ): void {
-  const tilingChanged = installSurfaceTiling(
+  // Decide BEFORE anything installs (setEscapeSystem's order).
+  const trapInstall = resolveShapeTrapInstall(material, trap);
+  const rebuild = forwardSystemRebuild(
     material,
+    "bulb",
+    0,
+    trapInstall,
     tiling,
-    false,
-    de.boundingRadius,
   );
-  const postBlockChanged = installSurfacePostBlock(material, false);
+  installSurfaceTiling(material, tiling, false, de.boundingRadius);
+  installSurfacePostBlock(material, false);
   setSurfaceGrid(material, null);
   const u = material.uniforms;
   const m = de.m;
@@ -11001,29 +11274,9 @@ export function setBulbSystem(
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
   // A stale optics define cannot survive a swap onto a forward arm — see
   // setEscapeSystem's note.
-  const opticsStale = material.defines.SURFACE_OPTICS === 1;
-  const trapInstall = applyShapeTrapInstall(material, trap);
+  applyShapeTrapInstall(material, trapInstall);
   setSurfaceShapeMeshSdf(material, trapInstall.spec ? [trapInstall.spec] : []);
-  const currentTrapGeometry = materialTrapGeometry(material);
-  if (
-    material.defines.SURFACE_BULB !== 1 ||
-    material.defines.SURFACE_ESCAPE !== 0 ||
-    material.defines.SURFACE_FOLDS !== 0 ||
-    material.defines.SURFACE_SPHERE_INVERSION === 1 ||
-    material.defines.SURFACE_MENGER !== 0 ||
-    material.defines.SURFACE_SPHAIRA !== 0 ||
-    material.defines.SURFACE_FOLD_LENS !== 0 ||
-    material.defines.SURFACE_SCHEDULE === 1 ||
-    material.defines.SURFACE_CHAOS === 1 ||
-    material.defines.SURFACE_CONDENSATION !== 0 ||
-    material.defines.SURFACE_POST === 1 ||
-    material.defines.SURFACE_SHAPE_TRAP !== trapInstall.wantTrap ||
-    currentTrapGeometry !== 0 ||
-    trapInstall.changed ||
-    postBlockChanged ||
-    tilingChanged ||
-    opticsStale
-  ) {
+  if (rebuild !== null) {
     material.defines.SURFACE_BULB = 1;
     material.defines.SURFACE_ESCAPE = 0;
     // A previous subject-family session hands its arm back with the rest.
@@ -11572,7 +11825,8 @@ export function setSphereInversionSystem(
   (u.uLensInvT.value as THREE.Vector3).set(0, 0, 0);
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
-  const trapInstall = applyShapeTrapInstall(material, null);
+  const trapInstall = resolveShapeTrapInstall(material, null);
+  applyShapeTrapInstall(material, trapInstall);
   setSurfaceShapeMeshSdf(material, []);
   if (
     material.defines.SURFACE_SPHERE_INVERSION !== 1 ||
