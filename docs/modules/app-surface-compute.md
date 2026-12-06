@@ -164,7 +164,8 @@ they say more.
   size. Admitted, it cancels in-flight and queued frames (they resolve
   null, so no frame presents two systems), rewrites the three per-system
   storage buffers and swaps the target; fence calibration and cost models
-  survive. Refused, the session is untouched and the caller re-enters;
+  survive, and `targetRevision` moves on (below). Refused, the session is
+  untouched and the caller re-enters;
   `systemMismatch` is the same predicate, dry. Kinds ifs, ifs4, escape,
   escape4 and bulb only — a subject kind refuses until it is pinned the
   same way. Pinned over the fake device: after a swap the storage
@@ -271,7 +272,18 @@ they say more.
   differently re-creates the bug from the other side, keying two specs the
   same that pack differently. The string is a plain `join("|")`, so every
   optional block is tagged and fixed-length when present; the module doc
-  carries the collision argument.
+  carries the collision argument. STATE THE SPEC DOES NOT CARRY IS KEYED
+  TOO. The geometry a session traces changes in place without any spec
+  field moving: a continuous-motion block's `setSystem`, a live lattice
+  scale's `setLatticeScale`. So the key leads with the renderer's
+  `targetRevision`. That number comes from one counter for the whole page:
+  it is set fresh for every session and bumped by each in-place change to
+  the target (an accepted swap; a scale that moves `h`), never by a
+  refusal. Without it, a swap under a parked camera re-presents the
+  previous system's frame. The sphere-inversion and sphairahedron
+  constructions reach the key as arguments for the same reason. Pinned
+  over the fake device: a swap bumps, a refusal keeps, and a later session
+  never repeats an earlier revision. Each guarantee is mutation-checked.
 - `render-backend.ts` — the "which engine, and is it software?"
   vocabulary: ONE `SOFTWARE_RENDERER_RE`, adapter-status derivation,
   unmasked-renderer read and warning-string pair, so every site deciding

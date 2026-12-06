@@ -54,13 +54,24 @@ import type { SurfaceComputeFrameSpec } from "./surface-compute";
  * is a separately tagged fixed quartet inside the pattern-only region. The
  * `sphereInversion` and `sphairahedron` blocks are self-delimiting the same
  * way (tag, then COUNTS before their tuples).
+ *
+ * THE TARGET REVISION leads the list: the renderer's
+ * `SurfaceComputeRenderer.targetRevision`, which changes whenever the
+ * session's geometry changes in place (a continuous-motion block's system
+ * swap, a live lattice scale) and never repeats across sessions. The spec
+ * carries none of that state, so without it a swap under a parked camera
+ * re-presents the previous system's frame. It is always present and always
+ * a number, so it keeps the join injective. A caller with no session state
+ * to key (the tests) takes the default 0.
  */
 export function surfaceComputeForceFrameKey(
   spec: SurfaceComputeFrameSpec,
   sphereInversion: SphereInversionConstruction | null = null,
   sphairahedron: SphairahedronConstruction | null = null,
+  targetRevision = 0,
 ): string {
   return [
+    targetRevision,
     Array.from(spec.invProjView).join(","),
     // The tracer now also emits autofocus metadata. These are presentation
     // inputs only after the trace exists, but a memoized force frame must

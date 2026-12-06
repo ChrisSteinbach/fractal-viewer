@@ -235,6 +235,12 @@ describe("surfaceComputeForceFrameKey", () => {
     expect(off).not.toBe(on);
   });
 
+  it("changes the key when only the session's target revision differs: an in-place swap under a parked camera", () => {
+    const before = surfaceComputeForceFrameKey(baseSpec(), null, null, 7);
+    const after = surfaceComputeForceFrameKey(baseSpec(), null, null, 8);
+    expect(before).not.toBe(after);
+  });
+
   it("keys the pentagrid floor block inside the groundPlane block — the resolved block, never a sibling", () => {
     const block = resolveFloorPentagrid({ colorRule: "pair" });
     // A pentagrid edit under a parked camera must re-trace; the block is

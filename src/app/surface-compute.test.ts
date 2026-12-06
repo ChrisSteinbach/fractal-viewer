@@ -3050,6 +3050,34 @@ describe("SurfaceComputeRenderer live lattice scale", () => {
 
     expect(target.tiling).toBeUndefined();
   });
+
+  it("bumps the target revision when the new scale moves h", () => {
+    const target = {
+      kind: "ifs",
+      de: {},
+      tiling: resolveTiling({ kind: "lattice", cellScale: 1.5 }, 2),
+    } as unknown as SurfaceComputeTarget;
+    const { renderer } = createHarness({ target });
+    const created = renderer.targetRevision;
+
+    renderer.setLatticeScale(2.5);
+
+    expect(renderer.targetRevision).not.toBe(created);
+  });
+
+  it("keeps the target revision when the scale leaves h where it was", () => {
+    const target = {
+      kind: "ifs",
+      de: {},
+      tiling: resolveTiling({ kind: "lattice", cellScale: 1.5 }, 2),
+    } as unknown as SurfaceComputeTarget;
+    const { renderer } = createHarness({ target });
+    const created = renderer.targetRevision;
+
+    renderer.setLatticeScale(1.5);
+
+    expect(renderer.targetRevision).toBe(created);
+  });
 });
 
 describe("SurfaceComputeRenderer in-place system swap", () => {
@@ -3380,6 +3408,92 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
         materials: null,
       }),
     ).toMatch(/without a plan/);
+  });
+
+  it("bumps the target revision on an accepted swap", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const created = live.renderer.targetRevision;
+
+    expect(
+      live.renderer.setSystem({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(nudged(defaultTransforms()), null, {
+            order: 1,
+            plane: "xz",
+          }),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toBeNull();
+    expect(live.renderer.targetRevision).not.toBe(created);
+    live.renderer.destroy();
+  });
+
+  it("keeps the target revision when it refuses a swap", async () => {
+    const live = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const created = live.renderer.targetRevision;
+    const transforms = defaultTransforms();
+
+    expect(
+      live.renderer.setSystem({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(
+            [...transforms, { ...transforms[0], id: 99 }],
+            null,
+            { order: 1, plane: "xz" },
+          ),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toMatch(/maps buffer changes size/);
+    expect(live.renderer.targetRevision).toBe(created);
+    live.renderer.destroy();
+  });
+
+  it("never hands a later session a revision an earlier one used, swaps included", async () => {
+    const first = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+    const created = first.renderer.targetRevision;
+    expect(
+      first.renderer.setSystem({
+        target: {
+          kind: "ifs",
+          de: buildSurfaceDE(nudged(defaultTransforms()), null, {
+            order: 1,
+            plane: "xz",
+          }),
+        },
+        colors: [[1, 1, 1]],
+        trapIndices: [0],
+        materials: null,
+      }),
+    ).toBeNull();
+    const swapped = first.renderer.targetRevision;
+    first.renderer.destroy();
+
+    const second = await createPaletteResourceHarness(false, {
+      kind: "ifs",
+      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
+    });
+
+    expect(
+      new Set([created, swapped, second.renderer.targetRevision]).size,
+    ).toBe(3);
+    second.renderer.destroy();
   });
 });
 

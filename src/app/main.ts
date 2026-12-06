@@ -6514,6 +6514,7 @@ async function main(): Promise<void> {
       spec,
       surfaceSessionSphereInversion,
       surfaceSessionSphairahedron,
+      renderer.targetRevision,
     );
     if (key === surfaceComputeForceKey) return;
     renderer.cancel();
