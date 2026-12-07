@@ -175,6 +175,14 @@ balloon echo on or off, and the kernel's ring reset reaches every GPU client
 on the desktop (open: fr-bnas). SwiftShader's 4D case covers that swap path
 meanwhile. Both modes export the Surface cases at 30 fps: at 15 fps the
 timeline export itself runs over the authored length, on both devices alike
-(open: fr-xrf7). `--only=flame|surface` narrows either. Its header records the
-measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
+(open: fr-xrf7). THE FOLD rows author two flagged Surface keyframes (a
+preset, then the same maps each box-folded, opened as a `#v1=` link) and
+export the fold-appearing leg: where compute is available it ENTERS its
+session once on the set path's departure end, so ONE entered session holds
+the whole leg and the arrival's hold (one swap per leg frame plus the
+landing, the blend to exactly 1, the pose moving across the entry, one
+entry counted); without it, the leg is refused with the WebGL fold tracer's
+reason and plays classically. 3D on both modes, 4D (compute only) on the
+real driver. `--only=flame|surface|fold` narrows either. Its header records
+the measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
 (`offline-export`, `block-motion`).
