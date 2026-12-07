@@ -1216,7 +1216,10 @@ the B-only prefix; at global depth `d >= k`, condensation reads authored
 A-depth `d - k`, including its future-enabled pruning test. Likewise B slots
 can contribute geometric ring/sheet trajectories but own no color, finish,
 pattern or trap slot: the first A choice at the B/A boundary supplies the
-material. This shift is why a scheduled shader's physical record order is
+material. An emitter's own slot shows only on the root C0 surface, where no A
+choice has been made; every copy of an emitter wears its first A choice, as
+Points colors it ([the attribution record](surface-glsl-tracers.md#condensation-material-attribution)).
+This shift is why a scheduled shader's physical record order is
 `[A][B][symmetry-expanded emitters]` while its logical shade space is still A
 plus unique emitters.
 

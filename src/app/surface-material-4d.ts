@@ -425,6 +425,10 @@ const SURFACE4_FRAGMENT = /* glsl */ `
 #endif
     ).x);
   }
+  /** Hit-shading fold, A-ROOTED exactly as the 3D twin's
+   * condensationFoldHit (docs/surface-glsl-tracers.md, "Condensation
+   * material attribution"): only the root C0 term carries the emitter's
+   * own shade; every copy wears the depth-0 A choice. */
   void condensationFoldHit4(
     vec4 q,
     float scale,
@@ -433,16 +437,21 @@ const SURFACE4_FRAGMENT = /* glsl */ `
     int currentState,
 #endif
     inout float best,
-    inout int firstChoice
+    inout float rootD,
+    inout int rootS
   ) {
     vec2 hit = condensationTerm4(q, scale, depth
 #if SURFACE_CHAOS
       , currentState
 #endif
     );
-    if (hit.x < best) {
-      best = hit.x;
-      firstChoice = int(hit.y);
+    best = min(best, hit.x);
+#if SURFACE_SCHEDULE
+    depth -= uScheduleDepth;
+#endif
+    if (depth == 0 && hit.x < rootD) {
+      rootD = hit.x;
+      rootS = int(hit.y);
     }
   }
 #endif
@@ -1760,6 +1769,8 @@ uniform float uBalloonPaletteEnabled;
     float trapW = 1.0;
 #if SURFACE_CONDENSATION
     bool bandEnded = false;
+    float rootD = 1e30;
+    int rootS = 0;
 #endif
     for (int depth = 0; depth < uMaxDepth; depth++) {
       if (!aLive && !bLive && !v1Live && !v2Live) {
@@ -1776,22 +1787,22 @@ uniform float uBalloonPaletteEnabled;
 #if SURFACE_CHAOS
         aState,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (bLive) condensationFoldHit4(bQ, bScale, depth,
 #if SURFACE_CHAOS
         bState,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (v1Live) condensationFoldHit4(v1Q, v1Scale, depth,
 #if SURFACE_CHAOS
         v1State,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (v2Live) condensationFoldHit4(v2Q, v2Scale, depth,
 #if SURFACE_CHAOS
         v2State,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       bool futureCondensation = condensationFutureAfterChild4(depth, uMapCount);
       bool lastLevel = uMapCount > 0 && !futureCondensation;
 #endif
@@ -1928,7 +1939,7 @@ uniform float uBalloonPaletteEnabled;
               childState,
 #endif
               best,
-              firstChoice
+              rootD, rootS
             );
 #endif
 #if SURFACE_SCHEDULE
@@ -2132,18 +2143,10 @@ uniform float uBalloonPaletteEnabled;
           }
         }
       }
-#if SURFACE_CONDENSATION
-#if SURFACE_SCHEDULE
-      if (depth == uScheduleDepth && c1Key < 1e29 && c1Cert < best) {
-#else
-      if (depth == 0 && c1Key < 1e29 && c1Cert < best) {
-#endif
-#else
 #if SURFACE_SCHEDULE
       if (depth == uScheduleDepth) {
 #else
       if (depth == 0) {
-#endif
 #endif
         firstChoice = c1Map;
       }
@@ -2274,22 +2277,22 @@ uniform float uBalloonPaletteEnabled;
 #if SURFACE_CHAOS
       aState,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (bLive) condensationFoldHit4(bQ, bScale, uMaxDepth,
 #if SURFACE_CHAOS
       bState,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (v1Live) condensationFoldHit4(v1Q, v1Scale, uMaxDepth,
 #if SURFACE_CHAOS
       v1State,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (v2Live) condensationFoldHit4(v2Q, v2Scale, uMaxDepth,
 #if SURFACE_CHAOS
       v2State,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
 #endif
 #if SURFACE_CONDENSATION
     if (aLive && !bandEnded) {
@@ -2337,6 +2340,9 @@ uniform float uBalloonPaletteEnabled;
     // zero-map placeholder call from dividing by zero.
     trap = trapNorm > 0.0 ? trapAcc / trapNorm : 0.0;
 #if SURFACE_CONDENSATION
+    // A-rooted attribution: the emitter's own shade only where the root
+    // C0 surface is the nearest term of the whole descent.
+    if (rootD <= best) firstChoice = rootS;
     // A finite emitter union has no recursive palette choices.
     if (uMapCount == 0) trap = uMapTrap[firstChoice].x;
 #endif

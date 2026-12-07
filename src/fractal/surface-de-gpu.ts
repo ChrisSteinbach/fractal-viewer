@@ -7181,10 +7181,17 @@ ${
 }
 `
     : "";
-  // Shade-only descents must carry the winning C0 emitter's shade slot,
-  // not merely reproduce its distance. A lexical block makes the helper
-  // safe to interpolate more than once in one WGSL scope while preserving
-  // the strict `<` tie convention of condensationFoldHit in the GLSL path.
+  // Shade-only descents attribute material A-ROOTED, the GLSL
+  // condensationFoldHit's convention (docs/surface-glsl-tracers.md,
+  // "Condensation material attribution"): every term folds into the
+  // distance, but only the ROOT C0 term — the emitter evaluated before any
+  // A choice — is tracked for the emitter's own shade; a copy reached
+  // through A maps wears the depth-0 A choice, as Points colors it. The
+  // root depth is spelled out (not `depth == 0u`) so the schedule arm's
+  // textual depth rewrite cannot touch it. A lexical block makes the
+  // helper safe to interpolate more than once in one WGSL scope; the
+  // strict `<` keeps the first root term on ties, as in GLSL.
+  const condensationRootDepth = schedule ? "params.scheduleDepth" : "0u";
   const condensationHitFold = (
     q: string,
     scale: string,
@@ -7197,9 +7204,13 @@ ${
       let condensationHit = condensationTermHit(${q}, ${scale}, ${depth}${
         chaos ? `, ${state}` : ""
       });
-      if (condensationHit.distance < ${best}) {
-        ${best} = condensationHit.distance;
-        info.firstChoice = condensationHit.shade;
+      ${best} = min(${best}, condensationHit.distance);
+      if (
+        ${depth} == ${condensationRootDepth} &&
+        condensationHit.distance < condRootBest
+      ) {
+        condRootBest = condensationHit.distance;
+        condRootShade = condensationHit.shade;
       }
     }
 `
@@ -7215,6 +7226,19 @@ ${
     condensationShapes
       ? `    if (${live}) {
 ${condensationHitFold(q, scale, depth, best, state)}    }
+`
+      : "";
+  // The hit descents' root-attribution locals and their tail hand-over:
+  // the emitter's shade only where the root C0 surface is the nearest
+  // term of the whole descent.
+  const condensationRootDecl = condensationShapes
+    ? "  var condRootBest = 1e30;\n  var condRootShade = 0;\n"
+    : "";
+  const condensationRootAttribution = (best: string): string =>
+    condensationShapes
+      ? `  if (condRootBest <= ${best}) {
+    info.firstChoice = condRootShade;
+  }
 `
       : "";
   // The shadeMaps stride token: under either material feature the buffer is 3
@@ -7682,7 +7706,7 @@ fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
 ${chaos ? "  var chState = CHAOS_WILDCARD;\n" : ""}
   var live = true;
   let R = params.boundingRadius;
-${condensationShapes ? "  var condensationBest = 1e30;\n" : ""}  for (var depth = 0u; depth < params.maxDepth; depth++) {
+${condensationShapes ? "  var condensationBest = 1e30;\n" : ""}${condensationRootDecl}  for (var depth = 0u; depth < params.maxDepth; depth++) {
     if (!live) {
       break;
     }
@@ -7868,9 +7892,7 @@ ${chaos ? "            lbState = childState;\n" : ""}
     if (lbKey >= 1e29) {
       break;
     }
-    if (depth == 0u${
-      condensationShapes ? " && lbScale * (lbR - R) < condensationBest" : ""
-    }) {
+    if (depth == 0u) {
       info.firstChoice = i32(lbMap);
     }
     trapAcc += trapW * shadeMaps[lbMap${shadeStride}].w;
@@ -7893,7 +7915,7 @@ ${
 ${condensationHitFold("chQ", "chScale", "params.maxDepth", "condensationBest", "chState")}  }
 `
     : ""
-}  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
+}${condensationRootAttribution("condensationBest")}  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
   info.rings = clamp(info.rings, 0.0, 1.0);
   info.sheets = clamp(info.sheets, 0.0, 1.0);
 ${pattern ? `  info.source4 = vec4f(q, 0.0);` : ""}
@@ -7944,7 +7966,7 @@ ${chaos ? "  var v1State = CHAOS_WILDCARD;\n" : ""}
   var v2Scale = 1.0;
 ${chaos ? "  var v2State = CHAOS_WILDCARD;\n" : ""}
   var v2Live = false;
-${condensationShapes ? "  var bandEnded = false;\n" : ""}  for (var depth = 0u; depth < params.maxDepth; depth++) {
+${condensationShapes ? "  var bandEnded = false;\n" : ""}${condensationRootDecl}  for (var depth = 0u; depth < params.maxDepth; depth++) {
     if (!aLive && !bLive && !v1Live && !v2Live) {
       break;
     }
@@ -8146,7 +8168,7 @@ ${
 }        }
       }
     }
-    if (depth == 0u${condensationShapes ? " && c1Key < 1e29 && c1Cert < best" : ""}) {
+    if (depth == 0u) {
       info.firstChoice = i32(c1Map);
     }
     trapAcc += trapW * shadeMaps[c1Map${shadeStride}].w;
@@ -8234,7 +8256,7 @@ ${
 `
     : ""
 }  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
-${emitterOnlyTrap}  info.rings = clamp(info.rings, 0.0, 1.0);
+${condensationRootAttribution("best")}${emitterOnlyTrap}  info.rings = clamp(info.rings, 0.0, 1.0);
   info.sheets = clamp(info.sheets, 0.0, 1.0);
 ${pattern ? `  info.source4 = vec4f(q, 0.0);` : ""}
   return info;
@@ -8393,7 +8415,7 @@ ${
 }  var v2Scale = 1.0;
 ${chaos ? "  var v2State = CHAOS_WILDCARD;\n" : ""}
   var v2Live = false;
-${condensationShapes ? "  var bandEnded = false;\n" : ""}  for (var depth = 0u; depth < params.maxDepth; depth++) {
+${condensationShapes ? "  var bandEnded = false;\n" : ""}${condensationRootDecl}  for (var depth = 0u; depth < params.maxDepth; depth++) {
     if (!aLive && !bLive && !v1Live && !v2Live) {
       break;
     }
@@ -8729,7 +8751,7 @@ ${
 }        }
       }
     }
-    if (depth == 0u${condensationShapes ? " && c1Key < 1e29 && c1Cert < best" : ""}) {
+    if (depth == 0u) {
       info.firstChoice = i32(c1Map);
     }
     trapAcc += trapW * shadeMaps[c1Map${shadeStride}].w;
@@ -8851,7 +8873,7 @@ ${
 `
     : ""
 }  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
-${emitterOnlyTrap}  info.rings = clamp(info.rings, 0.0, 1.0);
+${condensationRootAttribution("best")}${emitterOnlyTrap}  info.rings = clamp(info.rings, 0.0, 1.0);
   info.sheets = clamp(info.sheets, 0.0, 1.0);
 ${pattern && !lens && !slabCover ? `  info.source4 = finalApply4(rotorInvApply4(vec4f(p, params.w0 + info.sStar * params.sliceHalfW)));` : ""}
   return info;
@@ -8902,7 +8924,7 @@ ${
 ${chaos ? "  var chState = CHAOS_WILDCARD;\n" : ""}
   var live = true;
   let R = params.boundingRadius;
-${condensationShapes ? "  var condensationBest = 1e30;\n" : ""}  for (var depth = 0u; depth < params.maxDepth; depth++) {
+${condensationShapes ? "  var condensationBest = 1e30;\n" : ""}${condensationRootDecl}  for (var depth = 0u; depth < params.maxDepth; depth++) {
     if (!live) {
       break;
     }
@@ -9186,9 +9208,7 @@ ${chaos ? "            lbState = childState;\n" : ""}
     if (lbKey >= 1e29) {
       break;
     }
-    if (depth == 0u${
-      condensationShapes ? " && lbScale * (lbR - R) < condensationBest" : ""
-    }) {
+    if (depth == 0u) {
       info.firstChoice = i32(lbMap);
     }
     trapAcc += trapW * shadeMaps[lbMap${shadeStride}].w;
@@ -9230,7 +9250,7 @@ ${
 ${condensationHitFold("chQ", "chScale", "params.maxDepth", "condensationBest", "chState")}  }
 `
     : ""
-}  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
+}${condensationRootAttribution("condensationBest")}  info.trap = select(0.0, trapAcc / trapNorm, trapNorm > 0.0);
   info.rings = clamp(info.rings, 0.0, 1.0);
   info.sheets = clamp(info.sheets, 0.0, 1.0);
 ${pattern && !lens && !slabCover ? `  info.source4 = finalApply4(rotorInvApply4(vec4f(p, params.w0 + info.sStar * params.sliceHalfW)));` : ""}
