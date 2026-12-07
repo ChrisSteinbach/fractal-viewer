@@ -72,10 +72,13 @@
  * THE SURFACE ROWS drive three Surface keyframes per case through the
  * panel, all flagged, morph/hold 0.5 s each, each case in a browser context
  * of its own: K1 the preset as it enters Surface; K2 with Transform
- * 1's Position X moved by -0.15, a leg the block must morph IN PLACE; K3
- * with the balloon echo turned on, a leg it must REFUSE (the balloon is the
- * session entry's choice) and play classically. They read `?surfacestate`
- * at every encode and assert:
+ * 1's Position X moved by -0.15 and the map count changed through the
+ * panel (3D removes its last map, which shrinks into a duplicate of its
+ * nearest neighbour; 4D adds one, placed inward, which grows out of one), a
+ * leg the block must morph IN PLACE on the set path; K3 with the balloon
+ * echo turned on, a leg it must REFUSE (the balloon is the session entry's
+ * choice) and play classically. They read `?surfacestate` at every encode
+ * and assert:
  *
  *   - the authored length (3 s at 30 fps), the MP4's sample count,
  *     BT.709 limited range, and a decode that is a picture;
@@ -84,6 +87,11 @@
  *   - exactly one swap per leg frame, plus the landing swap;
  *   - the blend climbs through intermediates and lands EXACTLY on 1, on
  *     the one swap that installs the arrival document's own system;
+ *   - the map count changes IN PLACE: the leg's first swap installs the
+ *     departure's maps, its landing the arrival's, and every swap between
+ *     the path's larger count (the duplicate the changed map grows out of
+ *     or shrinks into). The classic path refuses this leg (the descent
+ *     record count changes along it) and re-enters the render;
  *   - the pose moves every block frame (3D orbit theta; 4D rotor pair);
  *   - the balloon leg is refused with its reason, plays classically, and
  *     the block restarts in a NEW session at its arrival.
@@ -122,6 +130,17 @@
  * decoded black, the GPU fault above); holding the swap's blend short of
  * 1 (`smoothstep(Math.min(t, 0.999))`) fails the blend and landing rows
  * alone.
+ *
+ * MEASURED with the set path, every row passing: K2's map-count change
+ * plays IN PLACE on every engine, one session per block. The real driver,
+ * quiet baseline certified: 3D 16 s and 3D compute 26 s, each retiring a
+ * map (swaps install 4, then 4 between, landing on 3), and 4D 35 s,
+ * growing one (5, then 6 between, landing on 6). SwiftShader: 3D 144 s
+ * and 4D 540 s, the same counts. NON-VACUITY, on the real driver: with
+ * the set path disabled (`surfaceBlockLegPath` returning null), every case
+ * fails the session row (15 of 45 frames: the classic path refuses the
+ * count change and ends the block after K1's hold), the swap, blend and
+ * landing rows, and the set-path row, 15 rows in all.
  *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
  *       [--only=flame|surface] [--unsafe-4d-webgl]
@@ -535,7 +554,16 @@ const SURFACE_FPS = 30;
  * (the 4D fragment tracer included). The real driver runs the routing's own
  * choice (3D WebGL, 4D compute) AND its mirror through the routing hatches,
  * so every swap path the block has is exported (the 4D WebGL mirror only on
- * request: see its entry). */
+ * request: see its entry). `mapEdit` is K2's map-count change through the
+ * panel, so the set path is exported both ways: 3D REMOVES its last map,
+ * which shrinks into a duplicate of its nearest neighbour, and 4D ADDS one,
+ * which grows out of one. The 4D add is placed inward, at (0.2, 0, -0.1):
+ * where the panel puts it, a sixth map takes swirlPentatope's pre-swirl
+ * radius to 0.573, past the 4D swirl lens's supported 0.5, and Surface
+ * refuses the document. 4D cannot remove one either: the last pentatope
+ * map is the w apex, and the four left lie in w = -1/4, which the Surface
+ * slice misses, so the arrival renders an empty frame (MEASURED: its
+ * decoded samples were the bare backdrop). */
 const SURFACE_CASES = {
   sw: [
     {
@@ -543,33 +571,44 @@ const SURFACE_CASES = {
       preset: "default",
       query: "",
       engine: "webgl",
+      mapEdit: "remove",
     },
     {
       name: "Surface 4D",
       preset: "swirlPentatope",
       query: "",
       engine: "webgl",
+      mapEdit: "add",
     },
   ],
   x11: [
-    { name: "Surface 3D", preset: "default", query: "", engine: "webgl" },
+    {
+      name: "Surface 3D",
+      preset: "default",
+      query: "",
+      engine: "webgl",
+      mapEdit: "remove",
+    },
     {
       name: "Surface 3D compute",
       preset: "default",
       query: "&surfacecompute",
       engine: "compute",
+      mapEdit: "remove",
     },
     {
       name: "Surface 4D",
       preset: "swirlPentatope",
       query: "",
       engine: "compute",
+      mapEdit: "add",
     },
     {
       name: "Surface 4D WebGL",
       preset: "swirlPentatope",
       query: "&surfacegl",
       engine: "webgl",
+      mapEdit: "add",
       // On the RX 7900 XTX this tracer has page-faulted the GPU on this
       // preset, the balloon echo on or off: the kernel resets the ring, the
       // page loses its WebGL context, and every other GPU client on the
@@ -584,13 +623,14 @@ const SURFACE_CASES = {
 /**
  * Author a three-keyframe Surface timeline through the panel and export it:
  * K1 the preset as it enters Surface; K2 the same with Transform 1's
- * Position X moved by -0.15, a leg the block must morph IN PLACE; K3 with
+ * Position X moved by -0.15 and the case's `mapEdit` (a map added or
+ * removed), a leg the block must morph IN PLACE on the set path; K3 with
  * the balloon echo turned on, a leg the block must REFUSE (the balloon is
  * the session entry's choice) and play classically. All three rows are
  * flagged and every morph and hold set to SURFACE_SEGMENT_S. The hooks
  * record the `?surfacestate` probe at every encode.
  */
-async function runSurfaceCase(page, { preset, query, fps }) {
+async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
   await page.goto(`${url}/?surfacestate${query}`);
   await page.waitForFunction(
     () =>
@@ -598,15 +638,22 @@ async function runSurfaceCase(page, { preset, query, fps }) {
       typeof window.__surfaceState === "function",
   );
   const authored = await page.evaluate(
-    async ({ preset, segmentS }) => {
+    async ({ preset, segmentS, mapEdit }) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const fire = (el, type) =>
         el.dispatchEvent(new Event(type, { bubbles: true }));
+      // A Surface frame, or false: after 900 s, or after a minute in
+      // Points, which is Surface refusing the document (the session door's
+      // own Points hold lasts about two seconds).
       const drawn = async () => {
         const t0 = performance.now();
+        let pointsSince = null;
         while (performance.now() - t0 < 900000) {
           const s = window.__surfaceState();
           if (s.mode === "surface" && s.firstFrame) return true;
+          if (s.mode !== "points") pointsSince = null;
+          else if (pointsSince === null) pointsSince = performance.now();
+          else if (performance.now() - pointsSince > 60000) return false;
           await wait(250);
         }
         return false;
@@ -641,6 +688,45 @@ async function runSurfaceCase(page, { preset, query, fps }) {
         fire(posX, "input");
         fire(posX, "change");
       }
+      // A map added or removed too, so the leg changes the map count: the
+      // block draws it on the set path, through a duplicate. An added map
+      // is selected and placed inward (the case table says why). Where the
+      // panel first puts it, Surface may refuse the document and fall back
+      // to Points; once placed, the Surface button enters it again.
+      await wait(300);
+      if (mapEdit === "add") {
+        document.getElementById("addBtn").click();
+        await wait(300);
+        // The last MAP's button: the list also holds the camera view and,
+        // after the maps, a final transform (swirlPentatope's lens).
+        Array.from(document.querySelectorAll("#transformList .transform-btn"))
+          .filter((b) =>
+            /^Transform \d+$/.test(
+              b.querySelector(".name")?.textContent.trim() ?? "",
+            ),
+          )
+          .at(-1)
+          ?.click();
+        await wait(300);
+        for (const [axis, value] of [
+          ["X", 0.2],
+          ["Y", 0],
+          ["Z", -0.1],
+        ]) {
+          const slider = document.querySelector(
+            `input[type="range"][aria-label="Position ${axis}"]`,
+          );
+          slider.value = String(value);
+          fire(slider, "input");
+          fire(slider, "change");
+        }
+        await wait(300);
+        if (window.__surfaceState().mode !== "surface") {
+          document.getElementById("modeSurfaceBtn").click();
+        }
+      } else {
+        document.getElementById("removeBtn").click();
+      }
       const k2 = await addKeyframe();
       const balloon = document.getElementById("balloonEchoCheckbox");
       const balloonWas = balloon.checked;
@@ -665,6 +751,14 @@ async function runSurfaceCase(page, { preset, query, fps }) {
       const steps = JSON.parse(
         localStorage.getItem("fractal-viewer:timeline"),
       ).steps;
+      // Each keyframe's stored document, and its active map count.
+      const docOf = (encoded) => {
+        let b64 = encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        return JSON.parse(decodeURIComponent(escape(atob(b64))));
+      };
+      const mapsOf = (encoded) =>
+        docOf(encoded).transforms.filter((t) => (t.weight ?? 1) > 0).length;
 
       // Pass-through observers (see runCase): the probe at every encode,
       // the clip's blob, and the app's console.info lines.
@@ -699,6 +793,9 @@ async function runSurfaceCase(page, { preset, query, fps }) {
       return {
         drawn: k1 && k2 && k3,
         nudged: posX !== null,
+        maps: steps.map((s) => mapsOf(s.encoded)),
+        // Where K2's last map sits: an added map's placement.
+        placed: docOf(steps[1].encoded).transforms.at(-1)?.position ?? null,
         balloonOn,
         steps: steps.map((s) => ({
           mode: s.mode,
@@ -709,7 +806,7 @@ async function runSurfaceCase(page, { preset, query, fps }) {
         ),
       };
     },
-    { preset, segmentS: SURFACE_SEGMENT_S },
+    { preset, segmentS: SURFACE_SEGMENT_S, mapEdit },
   );
   const clip = await exportClip(page, fps);
   const infos = await page.evaluate(() => window.__infos);
@@ -724,12 +821,20 @@ async function runSurfaceCase(page, { preset, query, fps }) {
 }
 
 /** The rows a Surface block's export must pass (see the header). */
-async function checkSurfaceClip(tag, r, { fps, engine }) {
+async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
   const seconds = 6 * SURFACE_SEGMENT_S;
   check(r.drawn, `${tag} every keyframe was added on a drawn Surface frame`);
+  const counted =
+    r.maps.length === 3 &&
+    r.maps[1] === r.maps[0] + (mapEdit === "add" ? 1 : -1) &&
+    r.maps[2] === r.maps[1];
+  const placed =
+    mapEdit !== "add" ||
+    (Array.isArray(r.placed) &&
+      [0.2, 0, -0.1].every((v, i) => Math.abs(r.placed[i] - v) < 1e-9));
   check(
-    r.nudged && r.balloonOn,
-    `${tag} through the panel, Transform 1's Position X moved for the second keyframe and the balloon echo turned on for the third only`,
+    r.nudged && counted && placed && r.balloonOn,
+    `${tag} through the panel, Transform 1's Position X moved and a map was ${mapEdit === "add" ? `added at ${JSON.stringify(r.placed)}` : "removed"} for the second keyframe (maps ${r.maps.join(" -> ")}), and the balloon echo turned on for the third only`,
   );
   check(
     r.steps.length === 3 &&
@@ -788,15 +893,20 @@ async function checkSurfaceClip(tag, r, { fps, engine }) {
     end++;
   }
   const run = f.slice(first, end + 1);
+  // The whole first block is K1's hold, the in-place leg and K2's hold. A
+  // refused leg ends the block after K1's hold, which a session check
+  // without the length passes (MEASURED, the set path disabled: 15 frames).
+  const blockFrames = Math.round(3 * SURFACE_SEGMENT_S * fps);
   check(
-    run.every(
-      (s) =>
-        s.mode === "surface" &&
-        s.engine === engine &&
-        s.block.session === session &&
-        s.block.swappable,
-    ),
-    `${tag} one ${engine} Surface session holds the whole block (${run.length} frames in session ${session})`,
+    run.length === blockFrames &&
+      run.every(
+        (s) =>
+          s.mode === "surface" &&
+          s.engine === engine &&
+          s.block.session === session &&
+          s.block.swappable,
+      ),
+    `${tag} one ${engine} Surface session holds the whole block, K1's hold through K2's (${run.length} of ${blockFrames} frames in session ${session})`,
   );
   const deltas = run.map((s, i) => (i === 0 ? 0 : s.swaps - run[i - 1].swaps));
   const swapAt = deltas.flatMap((d, i) => (d > 0 ? [i] : []));
@@ -819,6 +929,19 @@ async function checkSurfaceClip(tag, r, { fps, engine }) {
     run[swapAt.at(-1)]?.block.onDocument === true &&
       swapAt.slice(0, -1).every((i) => run[i].block.onDocument === false),
     `${tag} the landing swap installs the arrival document's own system, and no earlier swap does`,
+  );
+  // THE SET PATH: the leg's first swap installs the departure's own maps
+  // and its landing the arrival's; every swap between draws the path, which
+  // carries the larger count (a duplicate growing into an added map, or a
+  // removed map shrinking into one), all in the one session.
+  const swapMaps = swapAt.map((i) => run[i].block.maps);
+  const between = Math.max(r.maps[0], r.maps[1]);
+  check(
+    swapMaps.length >= 3 &&
+      swapMaps[0] === r.maps[0] &&
+      swapMaps.at(-1) === r.maps[1] &&
+      swapMaps.slice(1, -1).every((m) => m === between),
+    `${tag} the leg ${mapEdit === "add" ? "grows" : "retires"} a map in place on the set path (swaps install ${swapMaps[0]}, then ${[...new Set(swapMaps.slice(1, -1))].join("/")} between, landing on ${String(swapMaps.at(-1))})`,
   );
   const poses = run.map((s) => s.block.pose.join(","));
   check(
@@ -1068,7 +1191,11 @@ try {
         }, 30000);
         try {
           const r = await runSurfaceCase(sp, { ...c, fps });
-          await checkSurfaceClip(`${c.name}:`, r, { fps, engine: c.engine });
+          await checkSurfaceClip(`${c.name}:`, r, {
+            fps,
+            engine: c.engine,
+            mapEdit: c.mapEdit,
+          });
         } finally {
           clearInterval(beat);
           await context.close();

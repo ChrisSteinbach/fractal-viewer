@@ -10,9 +10,12 @@
  * routes a document, `surfaceDescentRecordCount` counts what the tracers'
  * caps price, and `canonicalJson` decides whether two blocks are the same.
  *
- * The path is sampled where the block will draw it: `lerpSystem` at k / n
- * for k = 0..n ({@link SURFACE_BLOCK_LEG_SAMPLES}), the endpoints exact by
- * `lerpSystem`'s by-reference returns. A leg is admitted only when:
+ * The path is sampled where the block will draw it, through
+ * {@link surfaceBlockLegSystem} at k / n for k = 0..n
+ * ({@link SURFACE_BLOCK_LEG_SAMPLES}): the keyframes themselves at the
+ * endpoints, and between them `lerpSystem` along the classic path or the SET
+ * PATH ({@link surfaceBlockLegPath}), which the union routes take when a map
+ * arrives, retires or folds at one end only. A leg is admitted only when:
  *
  *   1. NO SUBJECT BLOCK is on either side. Sphere inversion, finite solids,
  *      the Menger carve and the sphairahedron bake their construction when
@@ -32,8 +35,12 @@
  *      record count. The count is what catches `lerpSystem`'s weight-0 pop:
  *      the side with fewer maps is padded with surplus maps at weight 0,
  *      which turn active at the first intermediate sample (or stop being
- *      active at the arrival), and every engine sizes its map storage by
- *      that count.
+ *      active at the arrival), a whole map's image appearing or vanishing
+ *      between two frames. On a set path only the samples BETWEEN the
+ *      endpoints must share it: there the changed map is a duplicate at one
+ *      end, which adds a record and nothing to the set, and the engines'
+ *      swaps take a map-count change (compute reallocates its map storage;
+ *      WebGL's count is a uniform).
  *   4. ONE COMPILED PROGRAM holds along the path, when the caller supplies
  *      the session engine's check ({@link SurfaceBlockLegProgram}). What a
  *      program IS belongs to its engine — the compute session's plan shape
@@ -53,8 +60,12 @@
 
 import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import { canonicalJson, lerpSystem } from "../fractal/morph";
-import type { MorphSystem } from "../fractal/morph";
+import { canonicalJson, lerpSystem, setAdmissibleEnds } from "../fractal/morph";
+import type {
+  MorphSystem,
+  SetAdmissibleEnds,
+  SetPathBounds,
+} from "../fractal/morph";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
@@ -99,6 +110,9 @@ export interface SurfaceBlockLegProgram<P> {
 export interface SurfaceBlockLegOptions<P> {
   /** The one machine fact routing reads (`SurfaceEligibilityOptions`). */
   computeAvailable: boolean;
+  /** The set-admissible path the leg takes ({@link surfaceBlockLegPath}),
+   * or null/absent for the classic one. */
+  path?: SetAdmissibleEnds | null;
   /** How many steps the path is cut into; defaults to
    * {@link SURFACE_BLOCK_LEG_SAMPLES}. */
   samples?: number;
@@ -116,14 +130,33 @@ export type SurfaceBlockLegAdmission =
     };
 
 /**
+ * The system a leg draws at `t`: the keyframes themselves at and past the
+ * ends (by reference), and between them `lerpSystem` along the path's ends,
+ * which are the keyframes' own on the classic path. The block player and
+ * the admission both sample through this, so the path admitted is the path
+ * drawn.
+ */
+export function surfaceBlockLegSystem(
+  from: MorphSystem,
+  to: MorphSystem,
+  path: SetAdmissibleEnds | null,
+  t: number,
+): MorphSystem {
+  if (t <= 0) return from;
+  if (t >= 1) return to;
+  return lerpSystem(path?.from ?? from, path?.to ?? to, t);
+}
+
+/**
  * The leg's samples: `from` and `to` themselves at k = 0 and k = n, and in
- * between `lerpSystem`'s fresh system at k / n carrying the departure's
- * fixed fields (rule 2 makes them the arrival's too).
+ * between {@link surfaceBlockLegSystem}'s fresh system at k / n carrying
+ * the departure's fixed fields (rule 2 makes them the arrival's too).
  */
 export function surfaceBlockLegSamples(
   from: SurfaceBlockLegEnd,
   to: SurfaceBlockLegEnd,
   n: number = SURFACE_BLOCK_LEG_SAMPLES,
+  path: SetAdmissibleEnds | null = null,
 ): SurfaceBlockLegEnd[] {
   const steps = Math.max(1, Math.floor(n));
   const samples: SurfaceBlockLegEnd[] = [];
@@ -133,11 +166,67 @@ export function surfaceBlockLegSamples(
     else {
       samples.push({
         ...fixedFieldsOf(from),
-        ...lerpSystem(from, to, k / steps),
+        ...surfaceBlockLegSystem(from, to, path, k / steps),
       });
     }
   }
   return samples;
+}
+
+/**
+ * The SET-ADMISSIBLE path a leg takes, or null for the classic one: the
+ * owner's accepted look for a Surface leg, `morph.ts`'s
+ * `setAdmissibleEnds`. Only the union routes take it. An IFS surface is
+ * the union of its maps' images, so a map duplicated from another adds
+ * nothing to it, and a fold at its neutral lengths moves no point of it:
+ * the path's ends draw exactly the keyframes' sets, and an arriving map
+ * grows out of its nearest departing one where the classic path pops it in
+ * whole. An escape-time chain composes its maps rather than uniting them,
+ * and a bulb has none, so their legs stay classic. `bounds` prices the
+ * neutral fold walls from the ends' estimators; it is called only when a
+ * fold needs one, and a null there keeps the classic path.
+ */
+export function surfaceBlockLegPath(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  computeAvailable: boolean,
+  bounds: () => SetPathBounds | null,
+): SetAdmissibleEnds | null {
+  const kind = routeKindOf(from, computeAvailable);
+  if (kind !== "ifs" && kind !== "ifs4") return null;
+  if (routeKindOf(to, computeAvailable) !== kind) return null;
+  return setAdmissibleEnds(from, to, bounds);
+}
+
+/** How the session door routes one sample, or why it cannot. */
+function routeSample(
+  sample: SurfaceBlockLegEnd,
+  computeAvailable: boolean,
+): ReturnType<typeof deriveSurfaceEligibility> {
+  return deriveSurfaceEligibility(
+    sample.transforms,
+    sample.finalTransform,
+    sample.symmetry,
+    { computeAvailable },
+    sample.schedule ?? null,
+    sample.shapeTrap ?? null,
+    sample.tiling ?? null,
+    sample.condensationDepthBand ?? undefined,
+    null,
+    null,
+    sample.chainTwist ?? null,
+    null,
+    null,
+  );
+}
+
+/** The route kind `end` enters on, or null when it has none. */
+function routeKindOf(
+  end: SurfaceBlockLegEnd,
+  computeAvailable: boolean,
+): SurfaceRouteKind | null {
+  const route = routeSample(end, computeAvailable);
+  return route.status === "ineligible" ? null : route.kind;
 }
 
 /** Whether the leg from `from` to `to` can be drawn in place, or the first
@@ -157,25 +246,12 @@ export function admitSurfaceBlockLeg<P>(
   const fixed = fixedFieldChange(from, to);
   if (fixed !== null) return { admitted: false, reason: fixed };
 
-  const samples = surfaceBlockLegSamples(from, to, options.samples);
+  const path = options.path ?? null;
+  const samples = surfaceBlockLegSamples(from, to, options.samples, path);
   let kind: SurfaceRouteKind | null = null;
-  let records = 0;
+  let records: number | null = null;
   for (const [k, sample] of samples.entries()) {
-    const route = deriveSurfaceEligibility(
-      sample.transforms,
-      sample.finalTransform,
-      sample.symmetry,
-      { computeAvailable: options.computeAvailable },
-      sample.schedule ?? null,
-      sample.shapeTrap ?? null,
-      sample.tiling ?? null,
-      sample.condensationDepthBand ?? undefined,
-      null,
-      null,
-      sample.chainTwist ?? null,
-      null,
-      null,
-    );
+    const route = routeSample(sample, options.computeAvailable);
     if (route.status === "ineligible" || route.kind === null) {
       const note = route.note ?? "no estimator routes it";
       return {
@@ -196,13 +272,20 @@ export function admitSurfaceBlockLeg<P>(
     );
     if (kind === null) {
       kind = route.kind;
-      records = count;
     } else if (route.kind !== kind) {
       return {
         admitted: false,
         reason: `the route kind changes (${kind} to ${route.kind})`,
         sample: k,
       };
+    }
+    // On the set path the keyframes' own counts may differ from the
+    // path's: a duplicate map adds a record and nothing to the set. So
+    // only the samples between them must agree.
+    const between = k > 0 && k < samples.length - 1;
+    if (path !== null && !between) continue;
+    if (records === null) {
+      records = count;
     } else if (count !== records) {
       return {
         admitted: false,

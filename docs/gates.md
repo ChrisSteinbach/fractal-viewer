@@ -141,11 +141,15 @@ at the same virtual time. It must be the SAME authored timeline: a fresh
 authoring saves the keyframes' camera wherever the turntable had got to, so two
 authorings never share poses. The SURFACE rows author three flagged Surface
 keyframes per case through the panel (the preset; Transform 1's Position X
-moved; the balloon echo turned on) and read the `?surfacestate` probe at every
-encode: one Surface session on the expected engine holds the whole first
-block, one in-place swap per leg frame plus the landing, a blend that climbs
-through intermediates to exactly 1 on the swap that installs the arrival
-document's own system (and on no earlier one), a pose that moves every frame,
+moved and the map count changed, 3D removing a map and 4D adding one; the
+balloon echo turned on) and read the `?surfacestate` probe at every encode:
+one Surface session on the expected engine holds the whole first block, one
+in-place swap per leg frame plus the landing, a blend that climbs through
+intermediates to exactly 1 on the swap that installs the arrival document's
+own system (and on no earlier one), the map count changing in place on the
+set path (the leg's first swap installs the departure's maps, its landing
+the arrival's, every swap between the larger count), a pose that moves every
+frame,
 and the balloon leg refused with its reason, played classically, the block
 restarting in a new session. Each case runs in a browser context of its own:
 a preset load keeps the saved document's balloon echo, so a shared page

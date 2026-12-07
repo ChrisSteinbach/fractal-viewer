@@ -12,7 +12,9 @@ import type { SurfaceBall } from "../fractal/surface-de";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegPath,
   surfaceBlockLegSamples,
+  surfaceBlockLegSystem,
   surfaceLegPlacementBall,
   surfaceLegPlacementCenter,
 } from "./surface-block-leg";
@@ -377,6 +379,69 @@ describe("surfaceBlockLegSamples", () => {
     expect(samples[2].transforms[0].position[0]).toBeCloseTo(
       from.transforms[0].position[0] + 0.1,
     );
+  });
+});
+
+describe("the set-admissible path", () => {
+  const noBounds = (): null => null;
+
+  /** The default preset's end with a fifth map at the origin. */
+  function withExtraMap(from: SurfaceBlockLegEnd): SurfaceBlockLegEnd {
+    const extra: Transform = {
+      ...from.transforms[0],
+      id: 99,
+      position: [0, 0, 0],
+    };
+    return { ...from, transforms: [...from.transforms, extra] };
+  }
+
+  it("grows an IFS leg's arriving map out of a duplicate", () => {
+    const from = presetEnd("default");
+    const to = withExtraMap(from);
+
+    const path = surfaceBlockLegPath(from, to, true, noBounds);
+
+    expect(path?.from.transforms).toHaveLength(5);
+    expect(path?.fromSource).toHaveLength(5);
+    expect(path?.from.transforms[4].position).toEqual(
+      from.transforms[path!.fromSource[4]].position,
+    );
+  });
+
+  it("keeps an escape chain's leg classic: its maps compose, not unite", () => {
+    const from = presetEnd("mandelboxClassic");
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      transforms: [...from.transforms, { ...from.transforms[0], id: 99 }],
+    };
+
+    expect(surfaceBlockLegPath(from, to, true, noBounds)).toBeNull();
+  });
+
+  it("admits the count change the classic path refuses as a pop", () => {
+    const from = presetEnd("default");
+    const to = withExtraMap(from);
+    const path = surfaceBlockLegPath(from, to, true, noBounds);
+
+    const verdict = admitSurfaceBlockLeg(from, to, {
+      computeAvailable: true,
+      path,
+    });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+  });
+
+  it("draws the keyframes themselves at the ends and the path between", () => {
+    const from = presetEnd("default");
+    const to = withExtraMap(from);
+    const path = surfaceBlockLegPath(from, to, true, noBounds)!;
+
+    expect(surfaceBlockLegSystem(from, to, path, 0)).toBe(from);
+    expect(surfaceBlockLegSystem(from, to, path, 1)).toBe(to);
+    const mid = surfaceBlockLegSystem(from, to, path, 0.5);
+    expect(mid.transforms).toHaveLength(5);
+    const grown = path.from.transforms[4].position[0];
+    expect(mid.transforms[4].position[0]).toBeCloseTo(grown / 2);
   });
 });
 
