@@ -297,6 +297,202 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
   });
 });
 
+describe("admitSurfaceBlockLeg's flat-crossing rule", () => {
+  /** `end` with every map's Y scale set to `y`. */
+  function withScaleY(end: SurfaceBlockLegEnd, y: number): SurfaceBlockLegEnd {
+    return {
+      ...end,
+      transforms: end.transforms.map((t) => ({
+        ...t,
+        scale: [t.scale[0], y, t.scale[2]],
+      })),
+    };
+  }
+
+  it("refuses a mirror flip whose zero a sample lands on", () => {
+    // Chiral Lace's own Y scale is -0.5; the unmirrored lace departs.
+    const to = presetEnd("chiral");
+    const from = withScaleY(to, 0.5);
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(to.transforms[0].scale[1]).toBe(-0.5);
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: expect.stringMatching(
+        /^a map goes flat inside the leg \(map 1's Y scale at t = 0\.50;/,
+      ),
+    });
+    expect(verdict).not.toHaveProperty("sample");
+  });
+
+  it.each([
+    [-0.6, "0.45"],
+    [-0.45, "0.53"],
+  ])(
+    "refuses a mirror flip to Y scale %d, whose zero falls between samples",
+    (y, at) => {
+      const from = withScaleY(presetEnd("chiral"), 0.5);
+      const to = withScaleY(presetEnd("chiral"), y);
+
+      const verdict = admitSurfaceBlockLeg(from, to, {
+        computeAvailable: true,
+      });
+
+      expect(verdict).toMatchObject({
+        admitted: false,
+        reason: expect.stringContaining(`map 1's Y scale at t = ${at}`),
+      });
+    },
+  );
+
+  it("admits a Y scale edit that keeps its sign", () => {
+    const from = withScaleY(presetEnd("chiral"), 0.5);
+    const to = withScaleY(presetEnd("chiral"), 0.3);
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+  });
+
+  it("ignores a map that is inactive at both keyframes", () => {
+    const base = presetEnd("default");
+    const resting = (y: number): SurfaceBlockLegEnd => ({
+      ...base,
+      transforms: base.transforms.map((t, i) =>
+        i === 3 ? { ...t, weight: 0, scale: [t.scale[0], y, t.scale[2]] } : t,
+      ),
+    });
+
+    const verdict = admitSurfaceBlockLeg(resting(0.5), resting(-0.5), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toEqual({ admitted: true, kind: "ifs" });
+  });
+
+  it("refuses a 4D map whose W scale changes sign", () => {
+    const base = presetEnd("pentatope");
+    const withW = (scale: number): SurfaceBlockLegEnd => ({
+      ...base,
+      transforms: base.transforms.map((t, i) =>
+        i === 0 ? { ...t, w: { ...t.w, scale } } : t,
+      ),
+    });
+
+    const verdict = admitSurfaceBlockLeg(withW(0.5), withW(-0.6), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "a map goes flat inside the leg (map 1's W scale at t = 0.45)",
+    });
+  });
+
+  it("refuses a post-affine whose determinant changes sign", () => {
+    const base = presetEnd("default");
+    const withPost = (zz: number): SurfaceBlockLegEnd => ({
+      ...base,
+      transforms: base.transforms.map((t, i) =>
+        i === 1
+          ? { ...t, post: { m: [1, 0, 0, 0, 1, 0, 0, 0, zz], t: [0, 0, 0] } }
+          : t,
+      ),
+    });
+
+    const verdict = admitSurfaceBlockLeg(withPost(1), withPost(-0.5), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason:
+        "a map goes flat inside the leg (map 2's post-affine at t = 0.67)",
+    });
+  });
+
+  it("refuses a post-affine half turn, flat at its midpoint without a sign change", () => {
+    // Identity to a half turn about z, entry by entry: diag(1 - 2t, 1 - 2t,
+    // 1), whose determinant (1 - 2t)² touches zero and comes back.
+    const base = presetEnd("default");
+    const withPost = (m: number[]): SurfaceBlockLegEnd => ({
+      ...base,
+      transforms: base.transforms.map((t, i) =>
+        i === 0 ? { ...t, post: { m, t: [0, 0, 0] } } : t,
+      ),
+    });
+
+    const verdict = admitSurfaceBlockLeg(
+      withPost([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+      withPost([-1, 0, 0, 0, -1, 0, 0, 0, 1]),
+      { computeAvailable: true, samples: 7 },
+    );
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason:
+        "a map goes flat inside the leg (map 1's post-affine at t = 0.50)",
+    });
+  });
+
+  it("refuses a final transform whose scale changes sign", () => {
+    const base = presetEnd("default");
+    const withFinal = (y: number): SurfaceBlockLegEnd => ({
+      ...base,
+      finalTransform: {
+        id: 9,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, y, 1],
+      },
+    });
+
+    const verdict = admitSurfaceBlockLeg(withFinal(1), withFinal(-0.5), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason:
+        "a map goes flat inside the leg (the final transform's Y scale at t = 0.67)",
+    });
+  });
+
+  it("refuses a pure fold whose weight changes sign", () => {
+    const base = presetEnd("default");
+    const withFold = (weight: number): SurfaceBlockLegEnd => ({
+      ...base,
+      transforms: base.transforms.map((t, i) =>
+        i === 2 ? { ...t, variations: [{ type: "boxfold", weight }] } : t,
+      ),
+    });
+
+    const verdict = admitSurfaceBlockLeg(withFold(0.8), withFold(-0.6), {
+      computeAvailable: true,
+    });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason:
+        "a map goes flat inside the leg (map 3's fold weight at t = 0.57)",
+    });
+  });
+
+  it("is not applied on a forward route, which inverts no map", () => {
+    const verdict = admitSurfaceBlockLeg(
+      presetEnd("mandelboxClassic"),
+      presetEnd("mandelboxCube"),
+      { computeAvailable: true },
+    );
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      reason: "the route kind changes (escape to ifs)",
+    });
+  });
+});
+
 describe("admitSurfaceBlockLeg's program check", () => {
   const from = presetEnd("default");
   const to = moved(from, 0.2);

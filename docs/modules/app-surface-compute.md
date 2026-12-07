@@ -208,7 +208,25 @@ they say more.
   both ends (each compiles in or routes, and a leg has no midpoint for
   them); one route kind and one descent record count along the path. The
   count is what sees `lerpSystem`'s weight-0 pop: the shorter side's
-  padded maps turn active at the FIRST intermediate sample. THE SET PATH
+  padded maps turn active at the FIRST intermediate sample. On the descent
+  kinds (ifs, ifs4) one part of that is EXACT, not sampled: no map goes
+  flat inside the leg (`surfaceBlockLegFlatCrossings`). The descent
+  inverts each map and divides by a pure fold's weight, so a scale axis
+  (W included), a post-affine's determinant, a post's W scale or a fold
+  weight that changes sign between the path's ends crosses the analyzers'
+  `NEAR_SINGULAR_SIGMA` / `NEAR_ZERO_FOLD_WEIGHT` floor somewhere inside
+  it. Any continuous path from a mirrored map to an unmirrored one goes
+  singular, so this is the mirror flip's verdict and no artifact of the
+  lerp. The k / 32 samples saw that zero only when one landed within the
+  floor: Y scale 0.5 -> -0.5 refused at k = 16, but 0.5 -> -0.6 and -0.45,
+  a 4D W flip, a post's sign change or half turn, a final transform's flip
+  and a fold weight's sign change were all ADMITTED, and the player drew
+  the near-flat frames between two samples. Each factor is a `lerp` of the
+  ends, so two interior readings of `lerpSystem` fix it (a post's
+  determinant is a cubic, judged at its turning points too, where a half
+  turn only touches zero). An emitter's step skips its post, as the
+  analyzers price it. Forward kinds (escape, bulb) invert no map and keep
+  the sampled rule alone. THE SET PATH
   (`surfaceBlockLegPath`, the owner's accepted look) replaces that pop for
   the union kinds (ifs, ifs4): `morph.ts`'s `setAdmissibleEnds` grows an
   arriving map out of a duplicate of its nearest departing one, and holds
@@ -219,12 +237,12 @@ they say more.
   path between. On a set path only the between-samples must agree on the
   record count, because a duplicate adds a record and nothing to the set.
   Measured (the sheet's SET PATH): in place over the preset pairs, compute
-  20 -> 84 and WebGL 15 -> 72, every lift a count change. A fold appearing
+  20 -> 79 and WebGL 15 -> 67, every lift a count change. A fold appearing
   changes the program on both engines, so in place it lifts nothing; the
   player instead ENTERS such a leg once on `surfaceBlockLegEntryEnd` (the
   departure with the path's departure system), and taken as the leg's
   `from` it samples the entered leg: that system at the start, the same
-  path between. Measured (the sheet's ENTERED): 39 of 42 compute ifs legs
+  path between. Measured (the sheet's ENTERED): 36 of 39 compute ifs legs
   and 6 of 8 compute ifs4 legs whose program refuses mid-path then hold
   one program; the player enters on
   compute only (`docs/modules/app-runtime.md`, the block player). The
