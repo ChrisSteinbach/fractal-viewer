@@ -776,8 +776,19 @@ interface SurfaceStateProbe {
   session: number;
   /** The continuous-motion block running in the session, or null:
    * `session` is the one it swaps into, `swappable` whether its kind swaps
-   * in place, `leg` whether an inside leg is in flight. */
-  motionBlock: { session: number; swappable: boolean; leg: boolean } | null;
+   * in place, `leg` whether an inside leg is in flight. `pose` is the
+   * block clock's camera: the 3D orbit's theta, or the 4D rotor pair's
+   * eight components (p then q). `blend` is the last accepted swap's leg
+   * parameter, and `onDocument` whether that swap installed the document's
+   * own system (null before the block's first swap). */
+  motionBlock: {
+    session: number;
+    swappable: boolean;
+    leg: boolean;
+    pose: number[];
+    blend: number | null;
+    onDocument: boolean | null;
+  } | null;
   /** Block swaps accepted over the page's life. */
   motionBlockSwaps: number;
   /** A COMPLETED full-quality frame is on screen for the current view.
@@ -2056,6 +2067,7 @@ async function main(): Promise<void> {
     flameLookOverride = null;
     surfaceMotionBlock = null;
     surfaceMotionBlockLastSwapMs = -Infinity;
+    surfaceMotionBlockLastSwap = null;
   }
 
   /** The block's entry keyframe converged and the schedule resumed: start
@@ -2277,6 +2289,14 @@ async function main(): Promise<void> {
   /** Accepted swaps over the page's life: the ?surfacestate probe's
    * evidence that a leg morphed in place. */
   let surfaceMotionBlockSwaps = 0;
+  /** The running block's last accepted swap: the blend it sampled and the
+   * system it installed, for the ?surfacestate probe's landing row (a leg's
+   * last swap samples blend 1 on the arrival document's own system). Reset
+   * when a block starts or ends. */
+  let surfaceMotionBlockLastSwap: {
+    blend: number;
+    system: MorphSystem;
+  } | null = null;
   /** The ramps a leg last pushed, by identity: a look sample keeps an
    * unchanged ramp's array, so only a blending ramp uploads per swap.
    * Reset per leg (undefined = nothing pushed yet). */
@@ -2305,6 +2325,7 @@ async function main(): Promise<void> {
       leg: null,
     };
     surfaceMotionBlockLastSwapMs = -Infinity;
+    surfaceMotionBlockLastSwap = null;
   }
 
   /** A document's leg end: its morphable system plus the Surface fields the
@@ -2516,11 +2537,13 @@ async function main(): Promise<void> {
     if (session === null) {
       return "the live session cannot swap its system in place";
     }
+    let system: MorphSystem;
     let frame: SurfaceBlockFrame;
     try {
+      system = lerpSystem(leg.from, leg.to, t);
       frame = buildSurfaceBlockFrame(
         session,
-        lerpSystem(leg.from, leg.to, t),
+        system,
         session.kind === "ifs"
           ? surfaceLegPlacementCenter(leg.fromBall, leg.toBall, t)
           : null,
@@ -2546,6 +2569,7 @@ async function main(): Promise<void> {
     );
     applySurfaceBlockLook(leg.look(t));
     surfaceMotionBlockSwaps++;
+    surfaceMotionBlockLastSwap = { blend: t, system };
     return null;
   }
 
@@ -15726,6 +15750,16 @@ async function main(): Promise<void> {
                 session: surfaceMotionBlock.sessionToken,
                 swappable: surfaceMotionBlock.session !== null,
                 leg: surfaceMotionBlock.leg !== null,
+                pose:
+                  surfaceMotionBlock.basePair !== null
+                    ? [...fourDView.pose().pair.p, ...fourDView.pose().pair.q]
+                    : [orbit.spherical.theta],
+                blend: surfaceMotionBlockLastSwap?.blend ?? null,
+                onDocument:
+                  surfaceMotionBlockLastSwap === null
+                    ? null
+                    : canonicalJson(surfaceMotionBlockLastSwap.system) ===
+                      canonicalJson(morphSystemOf(state)),
               },
         motionBlockSwaps: surfaceMotionBlockSwaps,
         settled: completed,

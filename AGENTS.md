@@ -210,7 +210,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   — WebGPU session teardown on real Firefox.
 - `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
-  blocks export as converged moving flames, 3D and 4D.
+  blocks export as converged moving flames and in-place Surface swaps, 3D
+  and 4D.
 
 **Harness sheets** (`scripts/*.harness.ts`) are the executable measurement
 records. They share ONE CPU marcher (`scripts/de-preview.ts`, parallelised

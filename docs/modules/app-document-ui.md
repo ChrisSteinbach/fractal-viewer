@@ -96,8 +96,10 @@ they say more.
   `launchTimelineLeg` wires the morph + camera pose glide + 4D rotor/slice
   glide per leg. A second `DriftPolicy` conducts it. Export = same run with
   recorder rolling, or the offline path. Continuous-motion blocks: the
-  entry leg holds like any render keyframe; inside legs never hold —
-  `launchTimelineLeg` routes them to an in-Flame `setSystem` morph driven
+  entry leg holds like any render keyframe (a Surface entry until its
+  session's first frame); inside legs never hold — `launchTimelineLeg`
+  routes them, by the arriving step's mode, to an in-place morph of the
+  running session (Flame's `setSystem`, or a Surface block swap) driven
   per frame by `block-motion.ts`'s clock (see `offline-export` in
   `app-runtime.md`). Pure, tested.
 - `scene-file.ts` — JSON import/export: single-scene + collection backup +

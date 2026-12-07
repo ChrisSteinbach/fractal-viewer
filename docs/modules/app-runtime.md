@@ -264,7 +264,8 @@ they say more.
   rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
   encoder and the frame clock agree; clip timing is authored milliseconds,
   so frame count = duration x fps and poses at equal times match across
-  rates.
+  rates. Not yet at every rate: a Surface-keyframe timeline at 15 fps runs
+  over its authored length, on every device alike (open: fr-xrf7).
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
@@ -313,7 +314,10 @@ they say more.
   0.35/255 mean on the 3D WebGL arm. That residual is confined to the
   attractor's micro-detail, which is the gridless trace; the balloon
   echo, floor and background are clean. `?surfacestate` publishes the
-  block (`motionBlock`, `motionBlockSwaps`) and the session token.
+  block (`motionBlock`: its pose, the last swap's blend and whether that
+  swap installed the document's own system; `motionBlockSwaps`) and the
+  session token, which `scripts/timeline-motion-block.verify.mjs`'s
+  Surface rows read at every encode.
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
   canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
   over as a buffer frame declaring that colour space; `mp4-mux.ts` writes

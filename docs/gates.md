@@ -139,6 +139,32 @@ the Timeline section's own Clip rate: 60 and 240 frames and samples over the
 same 4 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
 at the same virtual time. It must be the SAME authored timeline: a fresh
 authoring saves the keyframes' camera wherever the turntable had got to, so two
-authorings never share poses. Its header records the measured run and the
-non-vacuity case. Record: `docs/modules/app-runtime.md` (`offline-export`,
-`block-motion`).
+authorings never share poses. The SURFACE rows author three flagged Surface
+keyframes per case through the panel (the preset; Transform 1's Position X
+moved; the balloon echo turned on) and read the `?surfacestate` probe at every
+encode: one Surface session on the expected engine holds the whole first
+block, one in-place swap per leg frame plus the landing, a blend that climbs
+through intermediates to exactly 1 on the swap that installs the arrival
+document's own system (and on no earlier one), a pose that moves every frame,
+and the balloon leg refused with its reason, played classically, the block
+restarting in a new session. Each case runs in a browser context of its own:
+a preset load keeps the saved document's balloon echo, so a shared page
+carried one case's balloon into the next. `--mode=sw` (the default) runs the
+Flame rows and, in a browser of their own, Surface 3D and 4D on the WebGL arms
+(SwiftShader has no WebGPU adapter) at 160x100: every exported Surface frame
+is one full-quality trace, and at 320x200 the balloon keyframe's first one
+passed the app's 60 s capture spend ceiling, which aborts the export. With no
+adapter every stale Surface door re-probes, so this mode is also where the
+authored-length row catches an export that encodes during that wait. A failed
+export ends the gate's wait at the app's status card, which the clip row then
+quotes. `--mode=x11::0` (Xwayland cookie exported) runs only Surface: the
+routing's own engines plus the `?surfacecompute`/`?surfacegl` mirrors, so all
+four swap paths export, the 4D WebGL mirror only with `--unsafe-4d-webgl`. On
+the RX 7900 XTX that tracer has page-faulted the GPU on swirlPentatope, the
+balloon echo on or off, and the kernel's ring reset reaches every GPU client
+on the desktop (open: fr-bnas). SwiftShader's 4D case covers that swap path
+meanwhile. Both modes export the Surface cases at 30 fps: at 15 fps the
+timeline export itself runs over the authored length, on both devices alike
+(open: fr-xrf7). `--only=flame|surface` narrows either. Its header records the
+measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
+(`offline-export`, `block-motion`).

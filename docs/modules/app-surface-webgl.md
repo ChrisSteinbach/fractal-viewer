@@ -254,7 +254,14 @@ they say more.
   relink by surprise. Pinned by `surface-system-retarget.test.ts`: a pack
   over ANY predecessor compiles exactly what a fresh pack compiles, across
   every arm pair (a missed flip leaves the predecessor's program behind,
-  and every flip rule was mutation-checked against it).
+  and every flip rule was mutation-checked against it). A block's
+  retargets are exported end to end, 3D and 4D, by
+  `scripts/timeline-motion-block.verify.mjs`'s Surface rows: 4D on
+  SwiftShader, and on a real driver only with `--unsafe-4d-webgl`. On the
+  RX 7900 XTX (radeonsi) the 4D tracer has page-faulted the GPU on
+  swirlPentatope at 960x540, three times in about nine runs, the balloon
+  echo on in two and off in one. The kernel reset the gfx ring and the page
+  lost its WebGL context (open: fr-bnas).
   Full record — the variant KB sizes and their history, the Mesa link
   cliff, the probe-width A/B and the grid-budget measurement, and the
   coverage-alpha leak — in `docs/surface-glsl-tracers.md`.
