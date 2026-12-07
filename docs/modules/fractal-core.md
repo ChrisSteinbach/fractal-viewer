@@ -171,6 +171,25 @@ they say more.
   (default 2π) for the same reason: `surface-look-morph.ts` turns the light's
   azimuth (360°) and the pentagrid floor's phases (1) and rotation (72°) by
   it rather than restating it.
+  THE SET PATH (`setAdmissibleEnds`): a second policy for a SET renderer
+  (Surface), the owner's accepted look for a Surface leg. A set renderer
+  draws every active map's whole image, so the classic fades do not fade
+  there. A weight-0 map pops in whole at the first intermediate sample, and
+  a fold weighted against the implicit linear is a blend the IFS route
+  cannot draw. It returns rewritten ENDS that `lerpSystem` runs between,
+  or null when the classic path is unchanged. Each end draws exactly its
+  keyframe's set. A map active at one end only grows out of a DUPLICATE of
+  the other end's nearest active map, by translation with w included; a
+  duplicate adds nothing to a union. A map affine at one end and a sole
+  fold at the other takes that fold at its NEUTRAL lengths at the affine
+  end: weight 1, a sphere fold's shell closed at its fixed radius, and a
+  box wall `SET_PATH_NEUTRAL_MARGIN` (1.01x) past the map's image of the
+  end's attractor bound (`SetPathBounds`, about the origin, priced only
+  when a fold needs it). `fromSource`/`toSource` name each path map's
+  keyframe map, for a caller that shades by the keyframes' own palettes.
+  It refuses (null) on graph-directed rows or condensation emitters, where
+  a duplicate is not nothing. Mirror flips and every other warp stay
+  classic. Tests: `morph-set-path.test.ts`.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
   nudge of every field, clamps mirror sliders, optional keys preserved;
   `wildcard` adds structural kicks. `SEEDED_MUTATION_ALGORITHM_VERSION` is
