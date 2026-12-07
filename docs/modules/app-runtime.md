@@ -304,7 +304,12 @@ they say more.
   arriving map grows out of a duplicate, each between-sample is shaded
   from both keyframes' own palettes, and the walls of a neutral fold are
   priced from the two end frames' origin bounds, built once and only when
-  a fold needs them. The leg's launch prices the set path's program once
+  a fold needs them. The launch admission is `surface-leg-verdict.ts`'s
+  `surfaceLegLaunch`, the one the Timeline panel's verdict runs, given
+  this session, its installed wire and its engine; its end frames come
+  from a small `SurfaceLegFrames`, so a leg's arrival is built once and
+  serves as the next leg's departure. The leg's launch prices the set
+  path's program once
   (`surfaceBlockPathProgramRefusal`: one between-sample, through the
   compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,
   the tracers' variant predicate). A fold appearing changes it, and that

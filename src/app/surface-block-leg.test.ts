@@ -234,6 +234,9 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
     // a folding one routes nowhere.
     expect(verdict).toEqual({
       admitted: false,
+      code: "route",
+      at: "path",
+      note: "map 1 uses variations",
       reason: "the path leaves Surface (map 1 uses variations)",
       sample: 1,
     });
@@ -291,6 +294,9 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
     expect(from.transforms).toHaveLength(4);
     expect(verdict).toEqual({
       admitted: false,
+      code: "records",
+      from: 4,
+      to: 5,
       reason: "the descent record count changes (4 to 5)",
       sample: 1,
     });
@@ -529,6 +535,7 @@ describe("admitSurfaceBlockLeg's program check", () => {
     // 0.2 over 32 steps passes 0.1 after step 16.
     expect(verdict).toEqual({
       admitted: false,
+      code: "program",
       reason: "the program changes (base to relinked)",
       sample: 17,
     });

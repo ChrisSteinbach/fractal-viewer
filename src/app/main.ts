@@ -158,7 +158,6 @@ import {
   surfaceBlockComputeSystem,
   surfaceBlockEntryBall,
   surfaceBlockMaterialsRefusal,
-  surfaceBlockOriginBound,
   surfaceBlockSessionOf,
   surfaceComputeSwapTarget,
   type SurfaceBlockFrame,
@@ -166,14 +165,17 @@ import {
   type SurfaceBlockSession,
 } from "./surface-block-frame";
 import {
-  admitSurfaceBlockLeg,
   surfaceBlockLegEntryEnd,
-  surfaceBlockLegPath,
   surfaceBlockLegSystem,
   surfaceLegPlacementBall,
   surfaceLegPlacementCenter,
-  type SurfaceBlockLegEnd,
 } from "./surface-block-leg";
+import {
+  SurfaceLegFrames,
+  surfaceLegEndOf,
+  surfaceLegLaunch,
+  type SurfaceLegPathProgram,
+} from "./surface-leg-verdict";
 import {
   surfaceLookMorph,
   surfaceLookOf,
@@ -513,6 +515,7 @@ import {
   setTransformEmitter,
   systemIsNonFlat,
   displayedIsNonFlat,
+  morphSystemOf,
   updateTransform,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
@@ -2318,6 +2321,9 @@ async function main(): Promise<void> {
     enter: string | null;
   }
   let surfaceMotionBlock: ActiveSurfaceMotionBlock | null = null;
+  /** The legs' keyframe frames: a leg's arrival is the next one's
+   * departure, so each keyframe of a block is built once. */
+  const surfaceLegEndFrames = new SurfaceLegFrames(4);
   let surfaceMotionBlockLastSwapMs = -Infinity;
   /** Accepted swaps over the page's life: the ?surfacestate probe's
    * evidence that a leg morphed in place. */
@@ -2372,57 +2378,18 @@ async function main(): Promise<void> {
     surfaceMotionBlockLastSwap = null;
   }
 
-  /** A document's leg end: its morphable system plus the Surface fields the
-   * admission holds fixed (surface-block-leg.ts). */
-  function surfaceBlockLegEndOf(s: AppState): SurfaceBlockLegEnd {
-    return {
-      ...morphSystemOf(s),
-      schedule: s.schedule ?? null,
-      chainTwist: s.chainTwist ?? null,
-      sphereInversion: s.sphereInversion ?? null,
-      finiteSolid: s.finiteSolid ?? null,
-      mengerTwist: s.mengerTwist ?? null,
-      balloonEcho: s.balloonEcho,
-      groundPlane: s.groundPlane,
-      lighting: s.surface.lighting ?? null,
-    };
-  }
-
-  /** One leg end's frame on `session`, or why the leg cannot use it. Built
-   * with the optical model admitted so an authored glass lane shows: the
-   * transport backend is a per-geometry decision of the session's entry,
-   * so a leg touching glass re-enters instead. */
-  function surfaceBlockEndFrame(
-    session: SurfaceBlockSession,
-    s: AppState,
-  ): SurfaceBlockFrame | string {
-    let frame: SurfaceBlockFrame;
-    try {
-      frame = buildSurfaceBlockFrame(
-        { ...session, admitOptics: true },
-        morphSystemOf(s),
-      );
-    } catch (error) {
-      return `a keyframe's estimator refused it (${error instanceof Error ? error.message : String(error)})`;
-    }
-    if (frame.materials?.optics === true) {
-      return "a keyframe authors glass, which each session entry admits";
-    }
-    return frame;
-  }
-
   /** Why the live session's program cannot draw `path`'s between-samples,
-   * or null. They all share one map structure, so one frame answers for the
-   * leg: the WebGL tracer's variant predicate, or the compute renderer's
-   * `systemMismatch`, neither touching the session. A `program` refusal is
-   * one a session entered on the path's own program answers; an
-   * `estimator` one no session does. */
+   * or null: `surface-leg-verdict.ts`'s injected path check. They all share
+   * one map structure, so one frame answers for the leg: the WebGL tracer's
+   * variant predicate, or the compute renderer's `systemMismatch`, neither
+   * touching the session. A `program` refusal is one a session entered on
+   * the path's own program answers; an `estimator` one no session does. */
   function surfaceBlockPathProgramRefusal(
     session: SurfaceBlockSession,
     from: MorphSystem,
     to: MorphSystem,
     path: SetAdmissibleEnds,
-  ): { estimator: string } | { program: string } | null {
+  ): SurfaceLegPathProgram {
     let frame: SurfaceBlockFrame;
     try {
       frame = buildSurfaceBlockFrame(
@@ -2431,7 +2398,7 @@ async function main(): Promise<void> {
       );
     } catch (error) {
       return {
-        estimator: `the estimator refused the set path (${error instanceof Error ? error.message : String(error)})`,
+        estimator: error instanceof Error ? error.message : String(error),
       };
     }
     const renderer = surfaceComputeRenderer;
@@ -2446,13 +2413,15 @@ async function main(): Promise<void> {
   }
 
   /** The balls an inside leg into `next` glides between and the path it
-   * draws, or why the leg cannot morph in the live session. The engines'
-   * compiled-program check runs once, and only on a set path: a neutral
-   * fold added to a fold-free end changes the descent's program, which no
-   * retarget makes, so that leg ENTERS: it re-enters the session once on
-   * the path's departure end, which draws the departure's set by the
-   * path's program, and morphs in place from there. Otherwise it is not
-   * run here: it costs a frame build per sample, and an engine that
+   * draws, or why the leg cannot morph in the live session: the launch
+   * admission `surface-leg-verdict.ts` owns, which the Timeline panel's
+   * verdict runs too, given this session, its installed wire and its
+   * engine. The engines' compiled-program check runs once, and only on a
+   * set path: a neutral fold added to a fold-free end changes the descent's
+   * program, which no retarget makes, so that leg ENTERS: it re-enters the
+   * session once on the path's departure end, which draws the departure's
+   * set by the path's program, and morphs in place from there. Otherwise it
+   * is not run here: it costs a frame build per sample, and an engine that
    * refuses a frame mid-leg leaves its session untouched for the re-entry
    * fallback. */
   function admitSurfaceMotionLeg(
@@ -2465,95 +2434,39 @@ async function main(): Promise<void> {
     if (surfaceCompileToken !== block.sessionToken) {
       return { refusal: "the Surface session was re-entered" };
     }
-    // The tiling's resolution and the lattice camera are session-entry
-    // choreography, so a tiled keyframe plays its leg classically.
-    if (state.tiling || next.tiling) {
-      return { refusal: "a keyframe tiles space" };
-    }
-    // The forward kinds' compute kernels bake the trap at create.
-    if (
-      canonicalJson(state.shapeTrap ?? null) !==
-      canonicalJson(next.shapeTrap ?? null)
-    ) {
-      return { refusal: "the shape trap differs between the keyframes" };
-    }
-    const session = block.session;
-    if (session === null) {
-      return { refusal: "the live session cannot swap its system in place" };
-    }
-    const computeAvailable = surfaceComputeAvailable();
-    const fromEnd = surfaceBlockLegEndOf(state);
-    const toEnd = surfaceBlockLegEndOf(next);
-    // Each end frame is built at most once, and only when asked for.
-    let departureFrame: SurfaceBlockFrame | string | undefined;
-    let arrivalFrame: SurfaceBlockFrame | string | undefined;
-    const departureOf = (): SurfaceBlockFrame | string =>
-      (departureFrame ??= surfaceBlockEndFrame(session, state));
-    const arrivalOf = (): SurfaceBlockFrame | string =>
-      (arrivalFrame ??= surfaceBlockEndFrame(session, next));
-    // A leg that adds or retires a map, or folds at one end only, draws the
-    // set-admissible path (surface-block-leg.ts), its neutral walls priced
-    // from the two end frames' attractor bounds when it needs them.
-    const path = surfaceBlockLegPath(fromEnd, toEnd, computeAvailable, () => {
-      const from = departureOf();
-      const to = arrivalOf();
-      if (typeof from === "string" || typeof to === "string") return null;
-      return {
-        from: surfaceBlockOriginBound(from.built),
-        to: surfaceBlockOriginBound(to.built),
-      };
+    const from = state;
+    const launch = surfaceLegLaunch(from, next, {
+      computeAvailable: surfaceComputeAvailable(),
+      session: block.session,
+      // The last leg's arrival is this one's departure: one build.
+      endFrame: (session, end) =>
+        surfaceLegEndFrames.end(
+          session,
+          morphSystemOf(end === "departure" ? from : next),
+        ),
+      liveMaterials: () => scene.surfaceSessionMaterials,
+      pathProgram: (session, _departure, path) =>
+        surfaceBlockPathProgramRefusal(
+          session,
+          surfaceLegEndOf(from),
+          surfaceLegEndOf(next),
+          path,
+        ),
     });
-    const admission = admitSurfaceBlockLeg(fromEnd, toEnd, {
-      computeAvailable,
-      path,
-    });
-    if (!admission.admitted) return { refusal: admission.reason };
-    if (admission.kind !== session.kind) {
-      return {
-        refusal: `the route kind changes (${session.kind} to ${admission.kind})`,
-      };
-    }
+    if (!launch.admitted) return { refusal: launch.refusal.reason };
     // The departure: the ball the session sits under now. The first leg
     // prices the entry keyframe's; later legs inherit the previous
     // arrival's, in flight or landed.
-    let fromBall = block.leg?.toBall ?? block.ball;
-    if (fromBall === null) {
-      const departure = departureOf();
-      if (typeof departure === "string") return { refusal: departure };
-      fromBall = surfaceBlockEntryBall(departure.built);
-    }
-    const arrival = arrivalOf();
-    if (typeof arrival === "string") return { refusal: arrival };
-    const gates = surfaceBlockMaterialsRefusal(
-      scene.surfaceSessionMaterials,
-      arrival.materials,
-    );
-    if (gates !== null) return { refusal: gates };
-    const toBall = surfaceBlockEntryBall(arrival.built);
-    if (path !== null) {
-      const program = surfaceBlockPathProgramRefusal(
-        session,
-        fromEnd,
-        toEnd,
-        path,
-      );
-      if (program !== null) {
-        if ("estimator" in program) return { refusal: program.estimator };
-        // The entered session traces the path's own program, which is the
-        // fold's: on compute when it is available. The WebGL fold tracer
-        // draws the neutral end's walls far too slowly to enter on: one
-        // settle 51.5 s against the folded arrival's 2.5 s, past the
-        // export's capture ceiling (docs/modules/app-runtime.md).
-        // open: fr-4jia
-        if (!computeAvailable) {
-          return {
-            refusal: `${program.program}, and the WebGL fold tracer is too slow at the path's neutral walls to enter on`,
-          };
-        }
-        return { fromBall, toBall, path, enter: program.program };
-      }
-    }
-    return { fromBall, toBall, path, enter: null };
+    const fromBall =
+      block.leg?.toBall ??
+      block.ball ??
+      surfaceBlockEntryBall(launch.departure.built);
+    return {
+      fromBall,
+      toBall: surfaceBlockEntryBall(launch.arrival.built),
+      path: launch.path,
+      enter: launch.enter,
+    };
   }
 
   /** An inside leg: adopt the arriving document now (the Flame blocks'
@@ -4171,19 +4084,6 @@ async function main(): Promise<void> {
    * generation request snapshots. */
   function currentMorphSystem(): MorphSystem {
     return morphSystemOf(state);
-  }
-
-  /** A document's morphable system: what lerpSystem interpolates. */
-  function morphSystemOf(s: AppState): MorphSystem {
-    return {
-      transforms: s.transforms,
-      finalTransform: s.finalTransform ?? null,
-      symmetry: s.symmetry,
-      shapeTrap: s.shapeTrap ?? null,
-      condensationDepthBand: s.condensationDepthBand ?? null,
-      tiling: s.tiling ?? null,
-      sphairahedron: s.sphairahedron ?? null,
-    };
   }
 
   /** Roll a fresh 32-bit generation seed — a live Math.random can't cross
@@ -6530,16 +6430,26 @@ async function main(): Promise<void> {
   // exactly as the 4D sessions are compute-only past theirs, and refused at
   // the gate when compute is unavailable.
   function surfaceComputeEligible(de: SurfaceDE): boolean {
+    return surfaceComputeEligibleFor(de, state);
+  }
+
+  /** {@link surfaceComputeEligible} for a document `doc` built into `de`:
+   * the session door's choice for a session not yet entered (the Timeline
+   * panel's leg verdict). */
+  function surfaceComputeEligibleFor(
+    de: SurfaceDE,
+    doc: Pick<AppState, "surface" | "transforms" | "symmetry" | "schedule">,
+  ): boolean {
     return (
       surfaceComputeAvailable() &&
       (deHasFolds(de) ||
         de.foldFinal !== null ||
         surfaceComputeForced ||
-        state.surface.lighting !== undefined ||
+        doc.surface.lighting !== undefined ||
         surfaceDescentRecordCount(
-          state.transforms,
-          state.symmetry,
-          state.schedule ?? null,
+          doc.transforms,
+          doc.symmetry,
+          doc.schedule ?? null,
         ) > SURFACE_MAX_MAPS)
     );
   }

@@ -475,17 +475,24 @@ export function surfaceBlockMaterialsRefusal(
   live: SurfaceMaterialSlots | null,
   next: SurfaceMaterialSlots | null,
 ): string | null {
-  const gates = (m: SurfaceMaterialSlots | null): string =>
-    m === null
-      ? "classic"
-      : [
-          m.finish ? "finish" : "",
-          m.pattern ? "pattern" : "",
-          m.optics ? "optics" : "",
-        ]
-          .filter(Boolean)
-          .join("+");
-  const from = gates(live);
-  const to = gates(next);
+  const from = surfaceBlockMaterialGates(live);
+  const to = surfaceBlockMaterialGates(next);
   return from === to ? null : `the material gates change (${from} to ${to})`;
+}
+
+/** A material wire's compile gates as one label: `classic`, or the gates
+ * it opens joined by `+` (`finish+pattern`). Two wires with one label
+ * share both engines' programs ({@link surfaceBlockMaterialsRefusal}). */
+export function surfaceBlockMaterialGates(
+  m: SurfaceMaterialSlots | null,
+): string {
+  return m === null
+    ? "classic"
+    : [
+        m.finish ? "finish" : "",
+        m.pattern ? "pattern" : "",
+        m.optics ? "optics" : "",
+      ]
+        .filter(Boolean)
+        .join("+");
 }
