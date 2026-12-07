@@ -1333,8 +1333,40 @@ descendant, including retained, terminal and fold/lens paths. The 3D arm uses
 the posed solid SDF; the 4D arm uses
 `length(vec2(max(sdShape(local.xyz), 0.0), local.w))`, embedding that solid at
 local w=0 rather than extruding it. A nonzero 4D slice thickness is refused.
-Hit-info carries the winning emitter's shade index, so base color, pattern and
-finish all read the emitter slot that actually supplied the minimum.
+Hit-info attributes material as described in the next section.
+
+### Condensation material attribution
+
+MATERIAL IS A-ROOTED, THE POINT ENGINE'S CONVENTION. A surface point lying on
+a copy `A_i1 ∘ … ∘ A_id (C)` of an emitter wears the slot of its depth-0 A
+choice `i1`, which is the last map applied going forward. That is how Points
+colors the same point under the `transform` color source, and it is what
+[architecture.md](architecture.md) means by "the first A choice supplies the
+material". Only the ROOT C0 term, the emitter evaluated before any A choice
+(global depth `k` under a schedule, otherwise 0), carries the emitter's own
+`uCondShade` slot. Base color, pattern, finish and optics all read that one
+`firstChoice`.
+
+Every hit descent (the 3D affine and fold arms, the 4D affine arm, and the
+WGSL `affine`/`fold`/`affine4`/`fold4` shade cores) folds every C0 term into
+its distance exactly as before. It also tracks the root term's distance and
+shade on the side (`rootD`/`rootS` in GLSL, `condRootBest`/`condRootShade` in
+WGSL). At depth 0 it assigns the A choice unconditionally, and at the tail it
+hands the emitter's shade over only when the root distance is `<=` the
+descent's final minimum, so the root surface is the nearest term. Emitter-only
+documents have no A choice, so the root always wins and the attribution is
+unchanged.
+
+The previous rule was nearest-term-wins: any C0 term that beat the running
+minimum wrote the emitter's shade, and the depth-0 map pick ran only where the
+child's ball key beat that minimum. That inverted Points on Gearworks. Its
+deep gear copies won on their own C0 terms and rendered in the emitter's
+orange, and the central root gear sits inside the children's bounding balls,
+where the ball key reads negative and beat it, so the central gear rendered in
+the maps' blue. The rule costs 159 emitted bytes on the 336-combination tiling
+sweep's worst case (lens + plane + finish + pattern + condensation + schedule
+
+- chaos, clipped): 65,153 → 65,312 bytes, leaving 224 bytes under the ceiling.
 
 AN EVICTED IN-BALL SUBTREE MAY ONLY FOLD ITS BALL TERMINAL BEFORE THE BAND
 OPENS. The eviction terminal `scale * (radius - R)` is the distance to the

@@ -9066,14 +9066,17 @@ describe("surfaceDeKernelWgsl condensation", () => {
     expect(wgsl).toContain("fn condensationDistance(q: vec4f)");
   });
 
-  it("attributes shade hit-info to a winning emitter at every descent observation point", () => {
+  it("folds every descent observation point into hit-info, attributing the emitter's shade only to the root C0 term", () => {
     for (const core of ["affine", "affine4"] as const) {
       const dim = core === "affine4" ? "vec4f" : "vec3f";
       const wgsl = surfaceDeKernelWgsl(
         kernelOpts({ mode: "shade", core, condensation }),
       );
       expect(wgsl).toContain(`fn condensationTermHit(q: ${dim}`);
-      expect(wgsl).toContain("info.firstChoice = condensationHit.shade");
+      expect(wgsl).not.toContain("info.firstChoice = condensationHit.shade");
+      expect(wgsl).toContain(
+        "depth == 0u &&\n        condensationHit.distance < condRootBest",
+      );
       expect(wgsl).toContain("condensationTermHit(aQ, aScale, depth)");
       expect(wgsl).toContain(
         "condensationTermHit(img, childScale, depth + 1u)",
@@ -9081,7 +9084,14 @@ describe("surfaceDeKernelWgsl condensation", () => {
       expect(wgsl).toContain(
         "condensationTermHit(aQ, aScale, params.maxDepth)",
       );
-      expect(wgsl).toContain("depth == 0u && c1Key < 1e29 && c1Cert < best");
+      // The depth-0 A choice owns the material unconditionally; the root
+      // emitter takes it back only where its surface is the nearest term.
+      expect(wgsl).toContain(
+        "if (depth == 0u) {\n      info.firstChoice = i32(c1Map);",
+      );
+      expect(wgsl).toContain(
+        "if (condRootBest <= best) {\n    info.firstChoice = condRootShade;",
+      );
       expect(wgsl).toContain("futureCondensation && eR <= R");
       expect(wgsl).toMatch(
         /best = min\(best, refinedCert\(eQ, (?:eExt, )?eR, eScale, depth \+ 1u\)\)/,
@@ -9092,7 +9102,7 @@ describe("surfaceDeKernelWgsl condensation", () => {
       const wgsl = surfaceDeKernelWgsl(
         kernelOpts({ mode: "shade", core, condensation }),
       );
-      expect(wgsl).toContain("info.firstChoice = condensationHit.shade");
+      expect(wgsl).not.toContain("info.firstChoice = condensationHit.shade");
       expect(wgsl).toContain("condensationTermHit(chQ, chScale, depth)");
       expect(wgsl).toContain(
         "condensationTermHit(img, pScale * branchSigma, depth + 1u)",
@@ -9100,7 +9110,12 @@ describe("surfaceDeKernelWgsl condensation", () => {
       expect(wgsl).toContain(
         "condensationTermHit(chQ, chScale, params.maxDepth)",
       );
-      expect(wgsl).toContain("lbScale * (lbR - R) < condensationBest");
+      expect(wgsl).toContain(
+        "if (depth == 0u) {\n      info.firstChoice = i32(lbMap);",
+      );
+      expect(wgsl).toContain(
+        "if (condRootBest <= condensationBest) {\n    info.firstChoice = condRootShade;",
+      );
     }
   });
 
@@ -9110,7 +9125,8 @@ describe("surfaceDeKernelWgsl condensation", () => {
         kernelOpts({ mode: "shade", core, lens: true, condensation }),
       );
       expect(lensed).toContain("fn surfaceDEHitInfoCore(");
-      expect(lensed).toContain("info.firstChoice = condensationHit.shade");
+      expect(lensed).toContain("condRootShade = condensationHit.shade");
+      expect(lensed).toContain("info.firstChoice = condRootShade");
       expect(lensed).toMatch(/return surfaceDEHitInfoCore\(bestQ,/);
 
       for (const mode of ["eval", "march"] as const) {

@@ -2688,6 +2688,7 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
       ).x
     );
   }
+  // A-rooted shade: only the root C0 term keeps the emitter's slot.
   void condensationFoldHit(
     vec3 q,
     float scale,
@@ -2696,7 +2697,8 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
     int currentState,
 #endif
     inout float best,
-    inout int firstChoice
+    inout float rootD,
+    inout int rootS
   ) {
     vec2 hit = condensationTerm(
       q,
@@ -2706,9 +2708,13 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
       , currentState
 #endif
     );
-    if (hit.x < best) {
-      best = hit.x;
-      firstChoice = int(hit.y);
+    best = min(best, hit.x);
+#if SURFACE_SCHEDULE
+    depth -= uScheduleDepth;
+#endif
+    if (depth == 0 && hit.x < rootD) {
+      rootD = hit.x;
+      rootS = int(hit.y);
     }
   }
 #endif
@@ -5255,6 +5261,8 @@ ${foldValueFormGlsl(shadeDeWidth)}
     firstChoice = 0;
 #if SURFACE_CONDENSATION
     float condensationBest = 1e30;
+    float rootD = 1e30;
+    int rootS = 0;
 #endif
     trap = 0.0;
     rings = 1.0;
@@ -5289,7 +5297,7 @@ ${foldValueFormGlsl(shadeDeWidth)}
         chState,
 #endif
         condensationBest,
-        firstChoice
+        rootD, rootS
       );
 #endif
       float lbKey = 1e30;
@@ -5458,7 +5466,7 @@ ${foldValueFormGlsl(shadeDeWidth)}
               childState,
 #endif
               condensationBest,
-              firstChoice
+              rootD, rootS
             );
 #endif
             if (candFloor > 0.0 && candFloor > key) {
@@ -5482,21 +5490,10 @@ ${foldValueFormGlsl(shadeDeWidth)}
       if (lbKey >= 1e29) {
         break;
       }
-#if SURFACE_CONDENSATION
-#if SURFACE_SCHEDULE
-      if (
-        depth == uScheduleDepth &&
-        lbScale * (lbR - childBound.w) < condensationBest
-      ) {
-#else
-      if (depth == 0 && lbScale * (lbR - uBoundingRadius) < condensationBest) {
-#endif
-#else
 #if SURFACE_SCHEDULE
       if (depth == uScheduleDepth) {
 #else
       if (depth == 0) {
-#endif
 #endif
         firstChoice = lbMap;
       }
@@ -5540,9 +5537,10 @@ ${foldValueFormGlsl(shadeDeWidth)}
         chState,
 #endif
         condensationBest,
-        firstChoice
+        rootD, rootS
       );
     }
+    if (rootD <= condensationBest) firstChoice = rootS;
 #endif
     trap = trapNorm > 0.0 ? trapAcc / trapNorm : 0.0;
     rings = clamp(rings, 0.0, 1.0);
@@ -5598,6 +5596,8 @@ ${foldValueFormGlsl(shadeDeWidth)}
     float trapW = 1.0;
 #if SURFACE_CONDENSATION
     bool bandEnded = false;
+    float rootD = 1e30;
+    int rootS = 0;
 #endif
     for (int depth = 0; depth < uMaxDepth; depth++) {
       if (!aLive && !bLive && !v1Live && !v2Live) {
@@ -5615,22 +5615,22 @@ ${foldValueFormGlsl(shadeDeWidth)}
 #if SURFACE_CHAOS
         aState,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (bLive) condensationFoldHit(bQ, bScale, depth,
 #if SURFACE_CHAOS
         bState,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (v1Live) condensationFoldHit(v1Q, v1Scale, depth,
 #if SURFACE_CHAOS
         v1State,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       if (v2Live) condensationFoldHit(v2Q, v2Scale, depth,
 #if SURFACE_CHAOS
         v2State,
 #endif
-        best, firstChoice);
+        best, rootD, rootS);
       bool futureCondensation = condensationFutureAfterChild(depth, uMapCount);
       bool lastLevel = uMapCount > 0 && !futureCondensation;
 #endif
@@ -5753,7 +5753,7 @@ ${foldValueFormGlsl(shadeDeWidth)}
               childState,
 #endif
               best,
-              firstChoice
+              rootD, rootS
             );
 #endif
 #if SURFACE_SCHEDULE
@@ -5944,18 +5944,10 @@ ${foldValueFormGlsl(shadeDeWidth)}
           }
         }
       }
-#if SURFACE_CONDENSATION
-#if SURFACE_SCHEDULE
-      if (depth == uScheduleDepth && c1Key < 1e29 && c1Cert < best) {
-#else
-      if (depth == 0 && c1Key < 1e29 && c1Cert < best) {
-#endif
-#else
 #if SURFACE_SCHEDULE
       if (depth == uScheduleDepth) {
 #else
       if (depth == 0) {
-#endif
 #endif
         firstChoice = c1Map;
       }
@@ -6069,22 +6061,22 @@ ${foldValueFormGlsl(shadeDeWidth)}
 #if SURFACE_CHAOS
       aState,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (bLive) condensationFoldHit(bQ, bScale, uMaxDepth,
 #if SURFACE_CHAOS
       bState,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (v1Live) condensationFoldHit(v1Q, v1Scale, uMaxDepth,
 #if SURFACE_CHAOS
       v1State,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
     if (v2Live) condensationFoldHit(v2Q, v2Scale, uMaxDepth,
 #if SURFACE_CHAOS
       v2State,
 #endif
-      best, firstChoice);
+      best, rootD, rootS);
 #endif
 #if SURFACE_CONDENSATION
     if (aLive && !bandEnded) {
@@ -6132,6 +6124,7 @@ ${foldValueFormGlsl(shadeDeWidth)}
     // zero-map placeholder call from dividing by zero.
     trap = trapNorm > 0.0 ? trapAcc / trapNorm : 0.0;
 #if SURFACE_CONDENSATION
+    if (rootD <= best) firstChoice = rootS;
     // A finite emitter union has no recursive palette choices.
     if (uMapCount == 0) trap = uTrapIndex[firstChoice];
 #endif
