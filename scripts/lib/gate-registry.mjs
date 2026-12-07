@@ -87,6 +87,12 @@ export const GATES = {
   },
   // The Flame rows are judged on SwiftShader, so an x11 mode runs the
   // Surface rows alone (the gate says so in its own output).
+  // Leg 6 SKIPS on sw (no surface compute); x11 certifies it.
+  "motion-export": {
+    script: "motion-export.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "timeline-motion-block": {
     script: "timeline-motion-block.verify.mjs",
     modeFlag: "--mode",

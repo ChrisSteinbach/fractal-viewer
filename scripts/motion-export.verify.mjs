@@ -34,16 +34,12 @@
  *          tracer claim, abandons the settle, and drains the full-tier
  *          strip pump synchronously at the committed pose — the record
  *          path the compute leg cannot see. Same assertions — 4 frames,
- *          valid MP4, visible tumble motion — with ONE instrument
- *          difference the arm forces: a synchronous whole-frame strip
- *          drain blocks the main thread for every frame, leaving the
- *          between-frame event-loop gaps too short for a CDP canvas
- *          screenshot to land in (measured: 1 readable mid-run sample
- *          across the whole 4-frame clip), so the motion evidence comes
- *          from the settled pane BEFORE the run versus the re-settled
- *          pane AFTER it — the post-run pane is the clip's final pose,
- *          re-settled by the live tier loop the driver's unwind restored.
- *          That re-settle wait is also the regression pin for the wedge
+ *          valid MP4, visible tumble motion in the decoded clip — plus
+ *          ONE extra row: the settled pane BEFORE the run versus the
+ *          re-settled pane AFTER it, which must differ (the post-run pane
+ *          is the clip's final pose, re-settled by the live tier loop the
+ *          driver's unwind restored). Waiting for that re-settle is the
+ *          regression pin for the wedge
  *          leg 7's first run caught: the clip's forced renders at
  *          advancing poses never pass through the tier branches (the
  *          tracer claim suppresses them), so an unwind that left the view
@@ -73,32 +69,43 @@
  * hold the frame-exact contract itself: the button's progress ladder reaches
  * 100% before the MP4 blob exists (the clip encodes only after every frame
  * converged), the download is a real MP4 container whose stsz sample count
- * is exactly 4, and the picture visibly turns (mean absolute gray distance
- * between the first and the last pre-download frame sample > 2.0/255 — the
- * orbit visibly rotates the flame; the tumble visibly turns the 4D flame).
+ * is exactly 4, and the clip visibly turns: its first and last frames,
+ * decoded from the downloaded bytes by a <video> (the timeline gate's
+ * decode, scripts/lib/clip-decode.mjs), differ across at least a quarter
+ * of the picture (MOTION_MIN_SHARE below) — the orbit visibly rotates the
+ * picture; the tumble visibly turns the 4D one.
  *
- * MEASURED INSTRUMENT NOTE — the frame samples CANNOT come from an in-page
- * drawImage of the on-screen canvas: the renderer runs without
- * `preserveDrawingBuffer`, so a composited frame's drawing buffer is
- * cleared and drawImage reads transparent black (probed in this exact
- * headless SwiftShader environment: every byte zero). The samples are
- * therefore canvas ELEMENT screenshots — the compositor's own capture, the
- * mechanism escape-family/pattern/finish already use — decoded to 64x64
- * grayscale in-page. Same sample shape, honest pixels.
+ * MEASURED INSTRUMENT NOTE — the motion row judges the RECORDED FILE, not
+ * the live canvas. It used to sample the canvas while the clip ran (CDP
+ * element screenshots: the renderer has no `preserveDrawingBuffer`, so an
+ * in-page drawImage reads transparent black), and that instrument RACED
+ * THE CLIP. On an AMD RX 7900 XTX (radeonsi, x11::0), 2026-12-06, 7 runs:
+ * the Solid orbit (one paint per frame) finished between screenshots and
+ * leg 3 caught ONE sample every run; leg 6's short tumble arc caught
+ * either 5 samples at 3.5-3.6/255 or a near-identical first/last pair at
+ * 1.1-1.2/255, failing 4 of 7. Every other row held in every run — the
+ * clips were right and the instrument failed. On the Iris Xe the gate was
+ * written on, the screenshots happened to be fast enough. A decode of the
+ * file cannot race anything: it is the clip's own first and last frames
+ * whatever the GPU's speed. Decoding it exposed a second fault in the old
+ * bar: a whole-frame mean shrinks with the subject's size, and leg 6's
+ * decoded clip read 0.8-0.9/255 while visibly turning (MOTION_MIN_SHARE's
+ * note) — so the row now judges the share of the picture that changed.
+ * The WebGL arm (leg 7) was the first to hit
+ * this — a synchronous strip drain left 1 readable mid-run sample — and
+ * its settled pre/post pair now rides beside the decode as the wedge pin.
  *
  * The button's "⏳ Recording 100%" flash lives only for the encoder's flush
  * + mux (a few macrotasks), so the label WRITE itself is logged by a
  * read-only MutationObserver (`__recLabels`, microtask-timed, so it cannot
  * lose the race against the later blob) and the 100%-before-blob assertion
- * accepts either the 100ms sampler's pct===100 sample or the log's
+ * accepts either the 25ms sampler's pct===100 sample or the log's
  * pre-blob 100% label. The completion toast gets the same treatment
- * (`__toasts`): a plain confirmation auto-hides after 1.8s, and this
- * adapter's canvas screenshots can take longer than that between sampler
- * ticks — leg 3's first run measured the sampler returning ~2.5s after the
- * mp4 landed (two ~2.5s screenshot ticks spanning the whole fast orbit
- * clip), by which time the live toast was gone — so the toast assertion
- * accepts the live read OR the logged flash. sampleClip checks the mp4
- * count BEFORE its screenshot tick for the same reason.
+ * (`__toasts`): a plain confirmation auto-hides after 1.8s, and the gate's
+ * reads after the blob lands (the bytes, the decode) can outlast that —
+ * leg 3's first run, when the sampler still took canvas screenshots,
+ * measured it returning ~2.5s after the mp4 landed, the live toast gone —
+ * so the toast assertion accepts the live read OR the logged flash.
  *
  * USAGE (build + `npm run preview` first — this measures a real build):
  *   node scripts/motion-export.verify.mjs [url]            # default :4173
@@ -124,6 +131,7 @@
  * failure.
  */
 import { chromium } from "playwright-core";
+import { decodeClip } from "./lib/clip-decode.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const args = {
@@ -211,6 +219,21 @@ const skip = (s) => {
   skipped++;
   log(`skip ${s}`);
 };
+
+/** `?motionfps=2`, the gate's frame-rate override (see the module doc). */
+const MOTION_FPS = 2;
+
+/** The motion row's bars, on the decoded clip's first and last frames
+ * (scripts/lib/clip-decode.mjs's `cover` and `changed`, both on its
+ * 12-luma-level bar): the picture must stand off its backdrop in at least
+ * MOTION_MIN_COVER percent of the frame, and the pixels that changed must
+ * be at least MOTION_MIN_SHARE of that picture. A SHARE, not a whole-frame
+ * mean: MEASURED on the RX 7900 XTX, leg 6's pentatope turned a quarter
+ * turn across its clip while its mean luma distance read 0.75/255 — the
+ * subject fills under 2% of the frame. Moving clips measured 0.83-1.13
+ * (legs 2-6); the floor is reasoned, not measured against a still clip. */
+const MOTION_MIN_COVER = 0.5;
+const MOTION_MIN_SHARE = 0.25;
 
 /** Mean absolute difference between two 64x64 grayscale vectors, 0..255. */
 function grayDistance(a, b) {
@@ -320,12 +343,9 @@ try {
       mo.observe(btn, { childList: true, characterData: true, subtree: true });
     };
     // The toast's own log, same pattern and same justification: a plain
-    // confirmation auto-hides after TOAST_DURATION_MS (1.8s), and this
-    // adapter's canvas screenshots can take longer than that between
-    // sampler ticks — leg 3's first run measured the sampler returning
-    // ~2.5s after the mp4 landed (two ~2.5s screenshot ticks spanning the
-    // whole fast orbit clip), by which time the live toast was gone. The
-    // microtask-timed log catches the flash regardless of sampler latency.
+    // confirmation auto-hides after TOAST_DURATION_MS (1.8s), and the
+    // gate's reads after the blob lands can outlast that (the module doc's
+    // toast note). The microtask-timed log catches the flash regardless.
     window.__toasts = [];
     const hookToast = (el) => {
       const mo = new MutationObserver(() => {
@@ -506,24 +526,17 @@ try {
 
   /**
    * The clip trace, sampled from the Node side while a recording runs:
-   * { t, pct, mp4s, frame } — pct off #recordMotionBtn's own text (read
-   * every ~25ms tick, so the short 100% flash is caught), mp4s off the
-   * createObjectURL hook, frame off a canvas ELEMENT screenshot every
-   * ~100ms (the compositor's capture; see the module doc for why an in-page
-   * drawImage cannot read this canvas). Runs until mp4s passes
-   * `mp4sBefore` — the clip landed — or `ms` elapses.
+   * { t, pct, mp4s } — pct off #recordMotionBtn's own text (read every
+   * ~25ms tick, so the short 100% flash is caught), mp4s off the
+   * createObjectURL hook. Runs until mp4s passes `mp4sBefore` — the clip
+   * landed — or `ms` elapses. It takes NO canvas pictures: the motion
+   * evidence is the recorded file's own frames (see the module doc).
    */
   const sampleClip = async (label, mp4sBefore, ms) => {
     const samples = [];
     const deadline = Date.now() + ms;
-    let lastFrameAt = 0;
     for (;;) {
-      const sample = {
-        t: Date.now(),
-        pct: null,
-        mp4s: mp4sBefore,
-        frame: null,
-      };
+      const sample = { t: Date.now(), pct: null, mp4s: mp4sBefore };
       try {
         const r = await page.evaluate(() => {
           const m = /Recording (\d+)%/.exec(
@@ -537,33 +550,10 @@ try {
         // A transient evaluate failure — the next tick retries.
       }
       samples.push(sample);
-      // The mp4 check comes BEFORE the screenshot below on purpose: this
-      // adapter's canvas screenshots can take seconds (leg 3's first run
-      // measured ~2.5s per tick), and checking after one would delay the
-      // return past the toast's 1.8s auto-hide — the __toasts log is the
-      // backstop, but the live read should still get first crack.
       if (sample.mp4s > mp4sBefore) return samples;
       if (Date.now() > deadline) {
         log(`     timed out after ${ms}ms waiting for ${label}`);
         return samples;
-      }
-      if (Date.now() - lastFrameAt >= 100) {
-        lastFrameAt = Date.now();
-        try {
-          const png = await page
-            .locator("canvas")
-            .first()
-            .screenshot({ type: "png" });
-          sample.frame = await decodeGray64(png.toString("base64"));
-        } catch (e) {
-          // Not paintable at this instant — keep the state-only sample.
-          if (!sampleClip.loggedError) {
-            sampleClip.loggedError = true;
-            log(
-              `     first frame-sample capture failed: ${e instanceof Error ? e.message : String(e)}`,
-            );
-          }
-        }
       }
       await page.waitForTimeout(25);
     }
@@ -657,37 +647,6 @@ try {
     } else {
       bad(`${leg}: the button never returned to its idle label`);
     }
-    const frames = preBlob.filter((s) => s.frame !== null);
-    if (motionPair !== null) {
-      // Leg 5's instrument: the settled pane before the run vs the
-      // re-settled pane after it (the WebGL arm's synchronous drains
-      // starve mid-run sampling — see the module doc). Same 2.0/255 bar.
-      const d = grayDistance(motionPair[0], motionPair[1]);
-      if (d > 2.0) {
-        ok(
-          `${leg}: the picture visibly advanced (settled pre→post gray distance ${d.toFixed(1)}/255)`,
-        );
-      } else {
-        bad(
-          `${leg}: pre- and post-run settled frames are nearly identical (gray distance ${d.toFixed(1)}/255 ≤ 2.0) — the motion did not reach the picture`,
-        );
-      }
-    } else if (frames.length < 2) {
-      bad(
-        `${leg}: fewer than 2 pre-download frame samples (${frames.length}) — no readable canvas during the run`,
-      );
-    } else {
-      const d = grayDistance(frames[0].frame, frames[frames.length - 1].frame);
-      if (d > 2.0) {
-        ok(
-          `${leg}: the picture visibly advanced (first→last gray distance ${d.toFixed(1)}/255 over ${frames.length} samples)`,
-        );
-      } else {
-        bad(
-          `${leg}: first and last frames are nearly identical (gray distance ${d.toFixed(1)}/255 ≤ 2.0) — the motion did not reach the picture`,
-        );
-      }
-    }
     const b64 = await readMp4B64(mp4sBefore);
     if (!b64) {
       bad(`${leg}: the recorded blob vanished before it could be read`);
@@ -720,6 +679,60 @@ try {
       bad(
         `${leg}: could not read the stsz sample count — ${e instanceof Error ? e.message : String(e)}`,
       );
+    }
+    // The motion row, judged on the RECORDED FILE: its first and last
+    // frames decoded by a <video> (scripts/lib/clip-decode.mjs), each seek
+    // landing mid-frame at ?motionfps=2 (frame k shows over [k/2, (k+1)/2)).
+    // Not the live canvas while it records — that raced the clip (module
+    // doc's instrument note).
+    const lastAt = (wantFrames - 1) / MOTION_FPS;
+    const dec = await decodeClip(browser, bytes, [0.25, lastAt + 0.25]);
+    // `shown` is the frame the <video> actually presented: frame 0 and the
+    // last frame, or the row would judge a stale picture (clip-decode's
+    // note — MEASURED on SwiftShader, a busy gate browser drew the first
+    // frame twice and read 0% changed on a clip that moves).
+    const landedAt =
+      !dec.error &&
+      dec.frames.length === 2 &&
+      dec.frames[0].shown === 0 &&
+      dec.frames[1].shown === lastAt;
+    if (!landedAt) {
+      bad(
+        `${leg}: the clip's first and last frames could not be decoded where asked (${JSON.stringify(dec)})`,
+      );
+    } else {
+      const [first, last] = dec.frames;
+      const cover = Math.max(first.cover, last.cover);
+      const share = cover > 0 ? last.changed / cover : 0;
+      const detail = `${last.changed}% of pixels changed against a ${cover}% picture, mean luma distance ${last.diff}/255`;
+      if (cover < MOTION_MIN_COVER) {
+        bad(
+          `${leg}: the recorded clip shows no picture to move (${detail}; cover < ${MOTION_MIN_COVER}%)`,
+        );
+      } else if (share >= MOTION_MIN_SHARE) {
+        ok(
+          `${leg}: the recorded clip visibly moves, first frame to last (${detail})`,
+        );
+      } else {
+        bad(
+          `${leg}: the recorded clip's first and last frames are nearly identical (${detail}; changed/cover ${share.toFixed(2)} < ${MOTION_MIN_SHARE}) — the motion did not reach the clip`,
+        );
+      }
+    }
+    if (motionPair !== null) {
+      // Leg 7's re-settle pin: the settled pane before the run vs the pane
+      // the live tier loop re-settled after it (the module doc's wedge
+      // note) — a pane that never re-settles fails before this row.
+      const p = grayDistance(motionPair[0], motionPair[1]);
+      if (p > 2.0) {
+        ok(
+          `${leg}: the re-settled pane shows the clip's final pose (settled pre→post gray distance ${p.toFixed(1)}/255)`,
+        );
+      } else {
+        bad(
+          `${leg}: pre- and post-run settled panes are nearly identical (gray distance ${p.toFixed(1)}/255 ≤ 2.0) — the live view did not keep the clip's pose`,
+        );
+      }
     }
   };
 
@@ -940,9 +953,7 @@ try {
     // worker rebuilds it from scratch — bounds re-pilot, grid reallocation,
     // the whole iteration budget, pack + hierarchy — and the frame waits
     // for THAT budget before it paints. Pinned to the 1M floor so the
-    // gate's four frames stay seconds each. The main thread stays
-    // responsive throughout (the rebuild runs on the CPU worker), so the
-    // between-frame sampling instrument works here.
+    // gate's four frames stay seconds each.
     await page.evaluate(() => {
       document.getElementById("modePointsBtn").click();
     });
