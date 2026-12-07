@@ -19,6 +19,11 @@ import {
   parseVerifyArgs,
 } from "./lib/verify-plan.mjs";
 import { browserSignature } from "./lib/surface-browser-runner.mjs";
+import { handoffCommands } from "./lib/gate-handoff.mjs";
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+const SCRIPTS_DIR = path.dirname(new URL(import.meta.url).pathname);
 
 describe("parseVerifyArgs", () => {
   it("defaults to the x11::0 mode, port 4173, no watch, no fresh", () => {
@@ -136,7 +141,30 @@ describe("gateInvocation", () => {
     expect(step.args).toEqual(["--display=:0"]);
   });
 
-  it("explicit script paths run with no forwarded flags", () => {
+  it("an unregistered script path is skipped under a real-driver mode", () => {
+    const step = gateInvocation(
+      "scripts/surface-repro.verify.mjs",
+      "x11::0",
+      DEFAULT_PREVIEW_URL,
+    );
+    expect(step.skipped).toMatch(/not in the registry/);
+    expect(step.args).toEqual([]);
+  });
+
+  it("a registered gate's script path gets its registry flags", () => {
+    const step = gateInvocation(
+      "scripts/finish.verify.mjs",
+      "x11::0",
+      "https://localhost:4999",
+    );
+    expect(step.skipped).toBeNull();
+    expect(step.args).toEqual([
+      "--mode=x11::0",
+      "--url=https://localhost:4999",
+    ]);
+  });
+
+  it("unregistered script paths run with no forwarded flags under sw", () => {
     const step = gateInvocation(
       "scripts/surface-repro.verify.mjs",
       "sw",
@@ -201,6 +229,7 @@ describe("registry hygiene", () => {
   it("every entry names a script that exists", () => {
     for (const [name, spec] of Object.entries(GATES)) {
       expect(spec.script, name).toMatch(/\.verify\.mjs$/);
+      expect(existsSync(path.join(SCRIPTS_DIR, spec.script)), name).toBe(true);
     }
   });
 
@@ -212,6 +241,48 @@ describe("registry hygiene", () => {
         expect(spec.pinnedMode, name).toBeUndefined();
       }
     }
+  });
+});
+
+describe("gate:affected hand-off", () => {
+  const onDisk = new Map(
+    readdirSync(SCRIPTS_DIR)
+      .filter((file) => file.endsWith(".verify.mjs"))
+      .map((file) => [
+        file.slice(0, -".verify.mjs".length),
+        { path: `scripts/${file}` },
+      ]),
+  );
+  const everyGate = [...onDisk.keys()].map((name) => ({
+    name,
+    kind: "gate" as const,
+  }));
+
+  it("every hand-off name resolves; only a pinned-mode gate skips", () => {
+    const { verifyGates } = handoffCommands(everyGate, onDisk);
+    expect(verifyGates.length).toBeGreaterThan(0);
+    for (const name of verifyGates) {
+      const step = gateInvocation(name, "x11::0", DEFAULT_PREVIEW_URL);
+      if (GATES[name].modeFlag === null) {
+        expect(step.skipped, name).toMatch(/pins its own mode/);
+      } else {
+        expect(step.skipped, name).toBeNull();
+      }
+    }
+  });
+
+  it("every affected gate lands on the hand-off or a standalone line", () => {
+    const { verifyGates, standalone } = handoffCommands(everyGate, onDisk);
+    expect(verifyGates.length + standalone.length).toBe(onDisk.size);
+  });
+
+  it("an unregistered gate gets a standalone command, not a hand-off name", () => {
+    const { verifyGates, standalone } = handoffCommands(
+      [{ name: "surface-repro", kind: "gate" }],
+      onDisk,
+    );
+    expect(verifyGates).toEqual([]);
+    expect(standalone).toEqual(["node scripts/surface-repro.verify.mjs"]);
   });
 });
 

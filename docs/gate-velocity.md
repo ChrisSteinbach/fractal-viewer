@@ -98,10 +98,14 @@ reads dist/ per request, so one server outlives any number of rebuilds.
 `scripts/lib/gate-registry.mjs` is the side table naming which gates the
 orchestrator can drive and how each one wants to be told the mode and URL.
 The update rule is the preset side tables' rule: adding a gate means adding
-its entry in the SAME change — an unlisted gate still runs by explicit path
-but silently forgoes flag forwarding, which only matches the defaults when
-the preview server holds the default URL. Explicit paths always run with no
-forwarded flags (their own defaults apply).
+its entry in the SAME change. A registered gate given by its script path
+resolves to its entry and gets its flags. An UNREGISTERED path gets no
+flags, so it runs only under `--mode=sw` (on its own default URL) and is
+SKIPPED under any other mode. It used to run anyway, and with no mode flag
+it declined the runner's x11 browser and launched its own SwiftShader one:
+a run that printed `x11::0` and `quiet=YES` reported `WebGPU (software)`
+progress rows and timed out legs the real driver finishes. A skip with a
+reason is honest; a silent backend swap is not.
 
 Registry entries for the shared-runner gates are in; gates that launch their
 own dev server (the teardown gates), pin private launch options
@@ -690,11 +694,20 @@ The seventh child answers the local question the CI selector answers for CI:
 "which gates and sheets does my dirty tree actually affect?" — so an edit
 cycle runs the ten entries that can flip instead of the hundred and forty
 that exist. `npm run gate:affected` (scripts/gate-affected.mjs, dry-run by
-default; `--run` hands the affected GATES to `npm run verify --` and prints
-the sheets' vitest commands) diffs the working tree against its base's
+default; `--run` hands the affected REGISTERED gates to `npm run verify --`
+and prints a standalone `node scripts/<gate>.verify.mjs` line for each
+unregistered gate and the sheets' vitest commands) diffs the working tree against its base's
 merge-base (committed + uncommitted + untracked — what will land in the PR;
 `--base`/`--head` diff two commits instead, which is how the validation
 below was run), computes the per-entry import closures, and maps.
+
+The hand-off line names REGISTERED gates only (`scripts/lib/gate-handoff.mjs`;
+`scripts/gate-verify.test.ts` checks that every name it can emit resolves).
+The warm runner resolves bare names only through its registry, so a line of
+every affected name died at its first unregistered one: a dirty
+`surface-compute.ts` listed 43 gates and the pasted line refused at `finish`
+before running anything. Registering a gate moves it from the standalone list
+onto the hand-off line.
 
 ### The mapping's two halves
 

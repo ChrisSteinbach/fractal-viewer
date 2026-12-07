@@ -32,8 +32,9 @@ launching a private browser, and GPU work stays serial.
                  warm re-verdict.
 
 Gates are bare registry names (surface-chaos, tiling-symmetry, ...) or
-explicit scripts/*.mjs paths, which run with no forwarded flags. Standalone
-gate invocations keep working exactly as before.`;
+scripts/*.mjs paths. A registered gate's path gets its registry flags; an
+unregistered path gets none, so it runs only under --mode=sw and is skipped
+under any other mode. Standalone gate invocations keep working as before.`;
 
 export function formatUsageError(message) {
   return `${message}\n\n${USAGE}`;
@@ -90,24 +91,55 @@ export function parseVerifyArgs(argv) {
   return parsed;
 }
 
+/** The registry name a target resolves to: a bare name verbatim, or an
+ * explicit path whose script file IS a registry entry's — so
+ * `scripts/finish.verify.mjs` gets finish's flags, not none. Null for a
+ * path the registry does not know. */
+export function registryNameFor(target) {
+  if (!target.includes("/") && !target.endsWith(".mjs")) return target;
+  const file = target.slice(target.lastIndexOf("/") + 1);
+  const hit = Object.entries(GATES).find(([, spec]) => spec.script === file);
+  return hit ? hit[0] : null;
+}
+
 /** PURE. The CLI args one gate is spawned with, or a skip reason. Registry
- * name → per-gate convention; explicit path → no flags (its own defaults
- * apply, which is only correct at the default preview URL). */
+ * name (or a registered gate's script path) → per-gate convention.
+ *
+ * An UNREGISTERED explicit path gets no flags, because the runner does not
+ * know how it spells its mode or URL. So it runs only under `--mode=sw`.
+ * Under any other mode it is SKIPPED, never run: with no mode flag it
+ * would decline the runner's x11 browser, launch its own SwiftShader one
+ * and report a software verdict under a run that printed a real-driver
+ * mode — the silent backend swap the hand-off once produced. */
 export function gateInvocation(target, mode, previewUrl) {
-  if (target.includes("/") || target.endsWith(".mjs")) {
-    const warn =
-      previewUrl === DEFAULT_PREVIEW_URL
-        ? null
-        : `explicit path runs with its own default URL, which is not this preview server (${previewUrl})`;
+  const name = registryNameFor(target);
+  if (name === null) {
+    const script = target.startsWith("scripts/") ? target : `scripts/${target}`;
+    if (mode !== "sw") {
+      return {
+        target,
+        script,
+        args: [],
+        skipped:
+          `not in the registry, so --mode=${mode} cannot be forwarded and it ` +
+          `would run on its own default backend; register it in ` +
+          `scripts/lib/gate-registry.mjs or run it standalone`,
+        note: null,
+      };
+    }
     return {
       target,
-      script: target.startsWith("scripts/") ? target : `scripts/${target}`,
+      script,
       args: [],
       skipped: null,
-      note: warn,
+      note:
+        `not in the registry: runs with its own default URL` +
+        (previewUrl === DEFAULT_PREVIEW_URL
+          ? ""
+          : `, which is not this preview server (${previewUrl})`),
     };
   }
-  const spec = GATES[target];
+  const spec = GATES[name];
   if (!spec) {
     throw new Error(
       `unknown gate "${target}" — registry has: ${Object.keys(GATES).join(", ")}; ` +
