@@ -443,11 +443,24 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   changes the program, so those pairs still refuse (compute: the march
   kernel's source, 42 ifs and 25 ifs4; WebGL: the fold lens appearing or
   going, 32, and the fold frontier against the affine ladders, 10). The
-  player therefore pre-checks the set path's program and plays such a leg
-  classically (open: fr-pqpl). The lifted legs' placements: 1 jump in 36 ifs
+  player therefore pre-checks the set path's program, and such a leg ENTERS
+  its session once on the path's departure end (`surfaceBlockLegEntryEnd`).
+  The lifted legs' placements: 1 jump in 36 ifs
   legs (worst step 1.67% of R, growth 0.98%) and none in 28 ifs4 legs, but
   growth reaches 36% of R on doubleRotation -> woodGrain, whose step
   (8.96%) is under four times the lerp's (3.05%).
+- ENTERED (2026-12-07): each set-path leg whose program refuses at an
+  INTERIOR sample (the player prices one between-sample) judged again from
+  the entry end. In place after the entry: compute 39 of 42 ifs and 6 of 8
+  ifs4, WebGL 39 of 42 ifs (29 fold lens, 10 descent core). Still refused
+  after it, the same refusal class: 3 ifs on each engine (e.g.
+  mandelboxKifs -> fourFinishes) and 2 compute ifs4 (e.g. twistedSponge4
+  -> hyperkifs); the player meets those mid-leg and re-enters on the
+  arrival. The other 17 compute ifs4 program refusals are at the landing
+  alone, a fold retiring, which the mid-leg fallback already draws. Preset
+  pairs in place on compute: 84 -> 129. The player enters on compute only:
+  on WebGL the entry end is too slow to trace (`docs/modules/app-runtime.md`,
+  the block player). The edit pairs change no structure and enter nothing.
 
 ## The surface finish's sheet
 

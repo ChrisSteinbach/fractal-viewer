@@ -148,6 +148,28 @@ export function surfaceBlockLegSystem(
 }
 
 /**
+ * The end a set-path leg ENTERS its session on when the live session's
+ * program cannot draw the path but the path's own program can: a fold
+ * appearing at its neutral lengths changes the descent's program (the
+ * compute kernel's source, the WebGL tracers' fold defines), and no
+ * in-place retarget relinks one. It is the departure with the path's
+ * departure system, so it draws exactly the departure's SET, by the
+ * program every between-sample shares. Taken as a leg's `from`,
+ * {@link surfaceBlockLegSystem} and {@link surfaceBlockLegSamples} give
+ * the entered leg: this system at the start and the same path between.
+ */
+export function surfaceBlockLegEntryEnd<E extends MorphSystem>(
+  from: E,
+  path: SetAdmissibleEnds,
+): E {
+  return {
+    ...from,
+    transforms: path.from.transforms,
+    finalTransform: path.from.finalTransform,
+  };
+}
+
+/**
  * The leg's samples: `from` and `to` themselves at k = 0 and k = n, and in
  * between {@link surfaceBlockLegSystem}'s fresh system at k / n carrying
  * the departure's fixed fields (rule 2 makes them the arrival's too).
