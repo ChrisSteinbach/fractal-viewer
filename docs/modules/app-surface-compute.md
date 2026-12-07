@@ -220,7 +220,14 @@ they say more.
   record count, because a duplicate adds a record and nothing to the set.
   Measured (the sheet's SET PATH): in place over the preset pairs, compute
   20 -> 84 and WebGL 15 -> 72, every lift a count change. A fold appearing
-  changes the program on both engines, so it lifts nothing yet. The
+  changes the program on both engines, so in place it lifts nothing; the
+  player instead ENTERS such a leg once on `surfaceBlockLegEntryEnd` (the
+  departure with the path's departure system), and taken as the leg's
+  `from` it samples the entered leg: that system at the start, the same
+  path between. Measured (the sheet's ENTERED): 39 of 42 compute ifs legs
+  and 6 of 8 compute ifs4 legs whose program refuses mid-path then hold
+  one program; the player enters on
+  compute only (`docs/modules/app-runtime.md`, the block player). The
   compiled-program check is INJECTED, because what a program is belongs
   to its engine (compute: the session plan shape and
   `surfaceComputeSessionShapeMismatch`; WebGL: the tracers' variant

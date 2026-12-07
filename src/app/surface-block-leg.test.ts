@@ -12,6 +12,7 @@ import type { SurfaceBall } from "../fractal/surface-de";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegEntryEnd,
   surfaceBlockLegPath,
   surfaceBlockLegSamples,
   surfaceBlockLegSystem,
@@ -442,6 +443,65 @@ describe("the set-admissible path", () => {
     expect(mid.transforms).toHaveLength(5);
     const grown = path.from.transforms[4].position[0];
     expect(mid.transforms[4].position[0]).toBeCloseTo(grown / 2);
+  });
+});
+
+describe("surfaceBlockLegEntryEnd", () => {
+  /** The default preset's end with a fifth map at the origin. */
+  function withExtraMap(from: SurfaceBlockLegEnd): SurfaceBlockLegEnd {
+    const extra: Transform = {
+      ...from.transforms[0],
+      id: 99,
+      position: [0, 0, 0],
+    };
+    return { ...from, transforms: [...from.transforms, extra] };
+  }
+
+  it("enters on the path's departure system", () => {
+    const from = presetEnd("default");
+    const path = surfaceBlockLegPath(
+      from,
+      withExtraMap(from),
+      true,
+      () => null,
+    )!;
+
+    const entry = surfaceBlockLegEntryEnd(from, path);
+
+    expect(entry.transforms).toBe(path.from.transforms);
+    expect(entry.finalTransform).toBe(path.from.finalTransform);
+  });
+
+  it("keeps the departure's fixed fields", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      balloonEcho: true,
+      groundPlane: true,
+    };
+    const path = surfaceBlockLegPath(
+      from,
+      withExtraMap(from),
+      true,
+      () => null,
+    )!;
+
+    const entry = surfaceBlockLegEntryEnd(from, path);
+
+    expect(entry.balloonEcho).toBe(true);
+    expect(entry.groundPlane).toBe(true);
+  });
+
+  it("samples the entered leg from the entry, along the same path", () => {
+    const from = presetEnd("default");
+    const to = withExtraMap(from);
+    const path = surfaceBlockLegPath(from, to, true, () => null)!;
+    const entry = surfaceBlockLegEntryEnd(from, path);
+
+    const entered = surfaceBlockLegSamples(entry, to, 4, path);
+    const plain = surfaceBlockLegSamples(from, to, 4, path);
+
+    expect(entered[0].transforms).toBe(path.from.transforms);
+    expect(entered.slice(1)).toEqual(plain.slice(1));
   });
 });
 

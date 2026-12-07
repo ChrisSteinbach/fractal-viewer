@@ -308,9 +308,27 @@ they say more.
   (`surfaceBlockPathProgramRefusal`: one between-sample, through the
   compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,
   the tracers' variant predicate). A fold appearing changes it, and that
-  leg plays classically rather than re-entering at its first frame
-  (open: fr-pqpl). A fold retiring keeps the departure's program until the
-  landing, which installs the fold-free arrival itself: the engine refuses
+  leg ENTERS: it re-enters the session ONCE on the path's departure end
+  (`surfaceBlockLegEntryEnd`: the departure's maps carrying the fold at
+  its neutral walls, so the departure's set drawn by the path's program),
+  then swaps in place along the path. The entry builds from the document,
+  which already holds the arrival, so `surfaceEntrySystem` rides the
+  document for the entry's synchronous span (`withSurfaceEntrySystem`),
+  and every entry until the leg starts reads it, the compute fallback's
+  included. The block keeps running: its token moves to the entered
+  session at that session's first frame (`startEnteredSurfaceLeg`), where
+  the leg's clock starts, the block's motion clock is re-anchored past the
+  entry's hold (the pose holds at the entry instant through it), the
+  leg's t = 0 swap lands, and the schedule resumes with the leg's morph as
+  its lead (`TimelinePlayer.resume(leadMs)`). An export parks through the
+  hold, so the clip keeps its authored length. It enters only where
+  compute is available, so the entered session traces on compute: the
+  WebGL fold tracer draws the neutral walls far too slowly (MEASURED, RX
+  7900 XTX, 960x540: sierpinski's entry end settles in 51.5 s on WebGL
+  against the box-folded arrival's 2.5 s, and an export aborts at its
+  capture ceiling; compute 5.4 s against 2.2 s). Without compute the leg
+  plays classically, logged with that reason (open: fr-4jia). A fold
+  retiring keeps the departure's program until the landing, which installs the fold-free arrival itself: the engine refuses
   that one swap, and the mid-leg fallback re-enters on the arrival. The block starts on its entry keyframe's
   FIRST FRAME rather than at its resume. That is the hold the session
   door's adapter re-probe must leave standing (`surfaceEntryProbe`).
@@ -327,7 +345,8 @@ they say more.
   attractor's micro-detail, which is the gridless trace; the balloon
   echo, floor and background are clean. `?surfacestate` publishes the
   block (`motionBlock`: its pose, the last swap's blend and whether that
-  swap installed the document's own system; `motionBlockSwaps`) and the
+  swap installed the document's own system; `motionBlockSwaps`;
+  `motionBlockEntries`, the legs that entered their path's program) and the
   session token, which `scripts/timeline-motion-block.verify.mjs`'s
   Surface rows read at every encode.
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D

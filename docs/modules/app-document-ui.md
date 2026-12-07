@@ -101,7 +101,10 @@ they say more.
   routes them, by the arriving step's mode, to an in-place morph of the
   running session (Flame's `setSystem`, or a Surface block swap) driven
   per frame by `block-motion.ts`'s clock (see `offline-export` in
-  `app-runtime.md`). Pure, tested.
+  `app-runtime.md`) — except a Surface leg that must ENTER its path's
+  program first, which holds until the entered session's first frame and
+  resumes with `resume(leadMs)`, its morph as the lead, so the morph and
+  then its hold keep their authored lengths. Pure, tested.
 - `scene-file.ts` — JSON import/export: single-scene + collection backup +
   timeline backup sharing `{app, kind, version}` envelope. `decodeImportFile`
   is the never-throwing trust boundary (entries keep ORIGINAL encoded

@@ -60,6 +60,7 @@ import { fileURLToPath } from "node:url";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegEntryEnd,
   surfaceBlockLegPath,
   surfaceBlockLegSamples,
   surfaceLegPlacementBall,
@@ -480,6 +481,11 @@ interface LegVerdicts {
    * (then the classic verdict is the leg's on that path too). */
   setCompute: EngineVerdict | null;
   setWebgl: EngineVerdict | null;
+  /** The ENTERED leg's verdicts (`surfaceBlockLegEntryEnd`), where the set
+   * path's cheap rules admit and its program refuses: the session entered
+   * once on the path's departure end, then the path drawn in place. */
+  enteredCompute: EngineVerdict | null;
+  enteredWebgl: EngineVerdict | null;
   computePath: SetAdmissibleEnds | null;
   builds: LegBuilds;
 }
@@ -492,17 +498,54 @@ function judgeLeg(
   const builds = new LegBuilds();
   const computePath = setPathOf(from, to, true, kind, builds);
   const webglPath = setPathOf(from, to, false, kind, builds);
+  const setCompute =
+    computePath === null
+      ? null
+      : judge(from, to, true, computeProgram(builds), computePath);
+  const setWebgl =
+    webglPath === null
+      ? null
+      : judge(from, to, false, webglProgram(builds), webglPath);
+  // What the block player does when the live program refuses the path:
+  // enter once on the path's departure end and judge the path from there.
+  // Only an INTERIOR refusal enters: the player prices the program on a
+  // between-sample. A refusal at the landing alone (a fold retiring: the
+  // fold-free arrival keyframe itself) is the mid-leg fallback's, which
+  // re-enters on the arrival where the leg ends anyway.
+  const enters = (
+    set: EngineVerdict | null,
+    setPath: SetAdmissibleEnds | null,
+  ): setPath is SetAdmissibleEnds =>
+    set !== null &&
+    setPath !== null &&
+    set.full?.admitted === false &&
+    (set.full.sample ?? 0) > 0 &&
+    (set.full.sample ?? 0) < SURFACE_BLOCK_LEG_SAMPLES;
+  const enteredCompute = enters(setCompute, computePath)
+    ? judge(
+        surfaceBlockLegEntryEnd(from, computePath),
+        to,
+        true,
+        computeProgram(builds),
+        computePath,
+      )
+    : null;
+  const enteredWebgl = enters(setWebgl, webglPath)
+    ? judge(
+        surfaceBlockLegEntryEnd(from, webglPath),
+        to,
+        false,
+        webglProgram(builds),
+        webglPath,
+      )
+    : null;
   return {
     compute: judge(from, to, true, computeProgram(builds)),
     webgl: judge(from, to, false, webglProgram(builds)),
-    setCompute:
-      computePath === null
-        ? null
-        : judge(from, to, true, computeProgram(builds), computePath),
-    setWebgl:
-      webglPath === null
-        ? null
-        : judge(from, to, false, webglProgram(builds), webglPath),
+    setCompute,
+    setWebgl,
+    enteredCompute,
+    enteredWebgl,
     computePath,
     builds,
   };
@@ -723,19 +766,39 @@ class Lift {
   private readonly lifted = new Tally();
   private readonly lost = new Tally();
   private readonly still = new Tally();
+  private readonly enteredIn = new Tally();
+  private readonly enteredStill = new Tally();
   readonly inPlace = { compute: 0, webgl: 0 };
   readonly classicInPlace = { compute: 0, webgl: 0 };
+  /** Set-path legs the live program refuses that draw in place after one
+   * entry on the path's departure end. */
+  readonly enteredInPlace = { compute: 0, webgl: 0 };
   add(
     engine: "compute" | "webgl",
     kind: string,
     classic: EngineVerdict,
     set: EngineVerdict | null,
     name: string,
+    entered: EngineVerdict | null = null,
   ): void {
     const before = classic.full?.admitted === true;
     const after = (set ?? classic).full?.admitted === true;
     if (before) this.classicInPlace[engine]++;
     if (after) this.inPlace[engine]++;
+    if (entered !== null) {
+      if (entered.full?.admitted === true) {
+        this.enteredInPlace[engine]++;
+        this.enteredIn.add(
+          `${engine} ${kind}: was ${reasonClass(verdictReason(set!))}`,
+          name,
+        );
+      } else {
+        this.enteredStill.add(
+          `${engine} ${kind}: ${reasonClass(verdictReason(entered))}`,
+          name,
+        );
+      }
+    }
     if (set === null) return;
     if (!before && after) {
       this.lifted.add(
@@ -763,6 +826,11 @@ class Lift {
       ...this.lost.lines(`${indent}    `),
       `${indent}  still refused on the set path, by its refusal:`,
       ...this.still.lines(`${indent}    `),
+      `${indent}ENTERED (the set path's program refusals, the session entered once on the path's departure end): in place on compute ${String(this.enteredInPlace.compute)}, on WebGL ${String(this.enteredInPlace.webgl)}`,
+      `${indent}  drawn in place after the entry, by the live program's refusal:`,
+      ...this.enteredIn.lines(`${indent}    `),
+      `${indent}  still refused after the entry:`,
+      ...this.enteredStill.lines(`${indent}    `),
     ];
   }
 }
@@ -830,8 +898,22 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
       const v = judgeLeg(A.end, B.end, A.kind);
       presetCompute.add(A.kind, v.compute, name);
       presetWebgl.add(A.kind, v.webgl, name);
-      presetLift.add("compute", A.kind, v.compute, v.setCompute, name);
-      presetLift.add("webgl", A.kind, v.webgl, v.setWebgl, name);
+      presetLift.add(
+        "compute",
+        A.kind,
+        v.compute,
+        v.setCompute,
+        name,
+        v.enteredCompute,
+      );
+      presetLift.add(
+        "webgl",
+        A.kind,
+        v.webgl,
+        v.setWebgl,
+        name,
+        v.enteredWebgl,
+      );
       if (v.compute.full?.admitted) {
         presetPlacements.add(
           A.kind,
@@ -889,8 +971,22 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
         const v = judgeLeg(A.end, B, A.kind);
         editCompute.add(A.kind, v.compute, name);
         editWebgl.add(A.kind, v.webgl, name);
-        editLift.add("compute", A.kind, v.compute, v.setCompute, name);
-        editLift.add("webgl", A.kind, v.webgl, v.setWebgl, name);
+        editLift.add(
+          "compute",
+          A.kind,
+          v.compute,
+          v.setCompute,
+          name,
+          v.enteredCompute,
+        );
+        editLift.add(
+          "webgl",
+          A.kind,
+          v.webgl,
+          v.setWebgl,
+          name,
+          v.enteredWebgl,
+        );
         if (v.compute.full?.admitted) {
           editPlacements.add(
             A.kind,
