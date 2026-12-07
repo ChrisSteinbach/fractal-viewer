@@ -155,15 +155,20 @@ they say more.
   (march, shade, an ifs4's slab-free twins), the uniform sizes, the
   maps/shadeMaps/opticsMaps contents. `setSystem` — a continuous-motion
   block's in-place morph — plans the new system under the session's own
-  settings and admits it only at an EQUAL SHAPE
-  (`surfaceComputeSessionShape`: kind, all four sources, every buffer
-  size, mesh ids), so the codegen decides fit, never a hand-kept gate
+  settings and admits it only at a shape the session can take
+  (`surfaceComputeSessionShapeMismatch` over `surfaceComputeSessionShape`:
+  kind, all four sources, the uniform sizes, whether an opticsMaps lane
+  exists, mesh ids), so the codegen decides fit, never a hand-kept gate
   list: core, lens, balloon, floor, tiling kind/clip,
   condensation/schedule/chaos structure, trap geometry and material gates
-  all reach the sources, and an active-map-count change reaches the maps
-  size. Admitted, it cancels in-flight and queued frames (they resolve
-  null, so no frame presents two systems), rewrites the three per-system
-  storage buffers and swaps the target; fence calibration and cost models
+  all reach the sources. An active-map-count change reaches only the
+  per-map storage sizes, which the swap reallocates
+  (`resizeSystemBuffers`): each buffer whose size changed is recreated at
+  EXACTLY the plan's size, since the opticsMaps kernels find their jitter
+  table at `arrayLength`, and the frame's bind groups are rebuilt in place.
+  Admitted, it cancels in-flight and queued frames (they resolve null, so
+  no frame presents two systems), rewrites the three per-system storage
+  buffers and swaps the target; fence calibration and cost models
   survive, and `targetRevision` moves on (below). Refused, the session is
   untouched and the caller re-enters;
   `systemMismatch` is the same predicate, dry. Kinds ifs, ifs4, escape,

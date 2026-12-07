@@ -164,6 +164,10 @@ function systems3(): Record<string, System3> {
       de: de3([map3({ invT: [0.2, 0.1, 0] }), map3({ invT: [-0.4, 0, 0.3] })]),
       tiling: null,
     },
+    grown: {
+      de: de3([...two, map3({ invT: [0, 0.5, 0] })]),
+      tiling: null,
+    },
     schedule: {
       de: {
         ...plain,
@@ -301,6 +305,31 @@ describe("3D GLSL in-place retarget", () => {
     expect(snapshot(material)).toEqual(snapshot(installed));
   });
 
+  it.each([
+    ["plain", "grown"],
+    ["grown", "plain"],
+  ])(
+    "retargets a map-count change (%s to %s) without relinking, writing what an install writes",
+    (from, to) => {
+      const systems = systems3();
+      const installed = createSurfaceMaterial();
+      pack3(installed, systems[from]);
+      pack3(installed, systems[to]);
+      const material = createSurfaceMaterial();
+      pack3(material, systems[from]);
+      const version = material.version;
+      const source = material.fragmentShader;
+
+      expect(
+        retargetSurfaceSystem(material, systems[to].de, colors3),
+      ).toBeNull();
+
+      expect(material.version).toBe(version);
+      expect(material.fragmentShader).toBe(source);
+      expect(snapshot(material)).toEqual(snapshot(installed));
+    },
+  );
+
   it.each(["schedule", "xaos", "posts", "folds", "lens", "tiled"])(
     "refuses a plain-to-%s retarget and leaves the material untouched",
     (name) => {
@@ -420,6 +449,14 @@ function systems4(): Record<string, System4> {
       de: de4([map4({ invT: [0.2, 0.1, 0, 0.3] }), map4()]),
       tiling: null,
     },
+    grown: {
+      de: de4([
+        map4(),
+        map4({ invT: [0.5, 0, 0, 0] }),
+        map4({ invT: [0, 0, 0, 0.5] }),
+      ]),
+      tiling: null,
+    },
     schedule: {
       de: {
         ...plain,
@@ -527,6 +564,35 @@ describe("4D GLSL in-place retarget", () => {
     expect(material.version).toBe(version);
     expect(snapshot(material)).toEqual(snapshot(installed));
   });
+
+  it.each([
+    ["plain", "grown"],
+    ["grown", "plain"],
+  ])(
+    "retargets a map-count change (%s to %s) without relinking, writing what an install writes",
+    (from, to) => {
+      const systems = systems4();
+      const installed = createSurfaceMaterial4();
+      pack4(installed, systems[from]);
+      pack4(installed, systems[to]);
+      const material = createSurfaceMaterial4();
+      pack4(material, systems[from]);
+      const version = material.version;
+      const source = material.fragmentShader;
+      const colors: Vec3[] = Array.from(
+        { length: Math.max(3, systems[to].de.maps.length) },
+        (_, i) => [i % 2, 0.5, 1 - (i % 2)],
+      );
+
+      expect(
+        retargetSurfaceSystem4(material, systems[to].de, colors),
+      ).toBeNull();
+
+      expect(material.version).toBe(version);
+      expect(material.fragmentShader).toBe(source);
+      expect(snapshot(material)).toEqual(snapshot(installed));
+    },
+  );
 
   it.each(["schedule", "xaos", "swirl", "sphereEmitter", "tiledExact"])(
     "refuses a plain-to-%s retarget and leaves the material untouched",

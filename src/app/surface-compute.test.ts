@@ -3279,40 +3279,99 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
     live.renderer.destroy();
   });
 
-  it("refuses a system whose maps buffer changes size and writes nothing", async () => {
-    const live = await createPaletteResourceHarness(false, {
-      kind: "ifs",
-      de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
-    });
-    const spec = frameSpec();
-    const paramsBefore = new Uint8Array(await captureParamsWrite(live, spec));
-    live.bufferWrites.mockClear();
-    live.bufferWrites.mockImplementation(() => {});
-    const transforms = defaultTransforms();
+  it("reallocates the map buffers at a fresh create's exact sizes when the map count changes, 3D and 4D", async () => {
+    for (const c of cases.filter(
+      (k) => k.label === "ifs" || k.label === "ifs4",
+    )) {
+      const four = c.transforms();
+      const five = [
+        ...four,
+        { ...four[0], id: 99, position: [0.1, 0, 0] as Vec3 },
+      ];
+      const from = c.target(four);
+      const to = c.target(five);
+      const live = await createPaletteResourceHarness(
+        false,
+        from,
+        false,
+        [],
+        undefined,
+        undefined,
+        slotsFor(from, 0),
+      );
+      const fresh = await createPaletteResourceHarness(
+        false,
+        to,
+        false,
+        [],
+        undefined,
+        undefined,
+        slotsFor(to, 1),
+      );
+      const spec = specFor(c.dimension);
+      // Frame buffers first, so the session holds bind groups over the
+      // map buffers the swap replaces.
+      (
+        Reflect.get(live.renderer, "ensureFrameBuffers") as (
+          rays: number,
+        ) => unknown
+      ).call(live.renderer, 16);
+      const oldMaps = Reflect.get(live.renderer, "mapsBuf") as GPUBuffer;
+      const oldShadeMaps = Reflect.get(
+        live.renderer,
+        "shadeMapsBuf",
+      ) as GPUBuffer;
+      const groupsBefore = live.bindGroups.length;
+      const descriptorsBefore = live.bufferDescriptors.length;
+      live.bufferWrites.mockClear();
+      live.bufferWrites.mockImplementation(() => {});
 
-    const reason = live.renderer.setSystem({
-      target: {
-        kind: "ifs",
-        de: buildSurfaceDE(
-          [...transforms, { ...transforms[0], id: 99 }],
-          null,
-          {
-            order: 1,
-            plane: "xz",
-          },
-        ),
-      },
-      colors: [[1, 1, 1]],
-      trapIndices: [0],
-      materials: null,
-    });
+      expect(
+        live.renderer.setSystem({
+          target: to,
+          ...slotsFor(to, 1),
+          materials: null,
+        }),
+        c.label,
+      ).toBeNull();
 
-    expect(reason).toMatch(/maps buffer changes size/);
-    expect(live.bufferWrites).not.toHaveBeenCalled();
-    expect(new Uint8Array(await captureParamsWrite(live, spec))).toEqual(
-      paramsBefore,
-    );
-    live.renderer.destroy();
+      const maps = Reflect.get(live.renderer, "mapsBuf") as GPUBuffer;
+      const shadeMaps = Reflect.get(live.renderer, "shadeMapsBuf") as GPUBuffer;
+      expect(maps, c.label).not.toBe(oldMaps);
+      expect(shadeMaps, c.label).not.toBe(oldShadeMaps);
+      expect(oldMaps.destroy, c.label).toHaveBeenCalled();
+      expect(oldShadeMaps.destroy, c.label).toHaveBeenCalled();
+      // Exactly a fresh create's bytes, in buffers of exactly their size.
+      expect(bytesWritten(live, "mapsBuf"), c.label).toEqual(
+        bytesWritten(fresh, "mapsBuf"),
+      );
+      expect(bytesWritten(live, "shadeMapsBuf"), c.label).toEqual(
+        bytesWritten(fresh, "shadeMapsBuf"),
+      );
+      expect(
+        live.bufferDescriptors.slice(descriptorsBefore).map((d) => d.size),
+        c.label,
+      ).toEqual([
+        bytesWritten(fresh, "mapsBuf")[0].length,
+        bytesWritten(fresh, "shadeMapsBuf")[0].length,
+      ]);
+      // The rebuilt groups bind the new buffers.
+      const rebuilt = live.bindGroups.slice(groupsBefore);
+      const binds = (b: GPUBuffer): boolean =>
+        rebuilt.some((g) =>
+          [...g.entries].some(
+            (e) => (e.resource as GPUBufferBinding).buffer === b,
+          ),
+        );
+      expect(binds(maps), c.label).toBe(true);
+      expect(binds(shadeMaps), c.label).toBe(true);
+      expect(
+        new Uint8Array(await captureParamsWrite(live, spec)),
+        c.label,
+      ).toEqual(new Uint8Array(await captureParamsWrite(fresh, spec)));
+      live.renderer.destroy();
+      fresh.renderer.destroy();
+    }
   });
 
   it("refuses a system on another descent core: its kernel source differs", async () => {
@@ -3441,23 +3500,22 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
       de: buildSurfaceDE(defaultTransforms(), null, { order: 1, plane: "xz" }),
     });
     const created = live.renderer.targetRevision;
-    const transforms = defaultTransforms();
+    const folded = defaultTransforms().map((t) => ({
+      ...t,
+      variations: [{ type: "boxfold" as const, weight: 1 }],
+    }));
 
     expect(
       live.renderer.setSystem({
         target: {
           kind: "ifs",
-          de: buildSurfaceDE(
-            [...transforms, { ...transforms[0], id: 99 }],
-            null,
-            { order: 1, plane: "xz" },
-          ),
+          de: buildSurfaceDE(folded, null, { order: 1, plane: "xz" }),
         },
         colors: [[1, 1, 1]],
         trapIndices: [0],
         materials: null,
       }),
-    ).toMatch(/maps buffer changes size/);
+    ).toMatch(/kernel's source changes/);
     expect(live.renderer.targetRevision).toBe(created);
     live.renderer.destroy();
   });

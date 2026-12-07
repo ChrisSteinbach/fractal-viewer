@@ -97,6 +97,7 @@ import {
   retargetBulbSystem as packBulbRetarget,
   retargetEscapeSystem as packEscapeRetarget,
   retargetSurfaceSystem as packSurfaceRetarget,
+  surfaceSystemVariant,
   setMengerSystem as packMengerSystem,
   setSphereInversionSystem as packSphereInversionSystem,
   setSphairahedronSystem as packSphairahedronSystem,
@@ -149,6 +150,7 @@ import {
   setSurface4Materials as packSurface4Materials,
   setSurface4GroundPlane as packSurface4GroundPlane,
   retargetSurfaceSystem4 as packSurface4Retarget,
+  surface4SystemVariant,
   setSurfaceSystem4 as packSurfaceSystem4,
   setSurfaceView4 as packSurfaceView4,
 } from "./surface-material-4d";
@@ -5149,6 +5151,29 @@ export class FractalScene {
     this.surfaceShapeTrapLive = trap !== null;
     this.placeForwardSystem(de.boundingRadius, BULB_ITERATIONS);
     return null;
+  }
+
+  /**
+   * Why {@link retargetSurfaceSystem} (or its 4D twin, for a 4D `de`) would
+   * refuse `de` now, or null when it would retarget: the same refusal and
+   * the tracer's own variant predicate, touching nothing. A
+   * continuous-motion block asks before a leg whose set path changes the
+   * descent's program, so that leg plays classically rather than
+   * re-entering the render at its first frame.
+   */
+  surfaceRetargetMismatch(
+    built: { kind: "ifs"; de: SurfaceDE } | { kind: "ifs4"; de: SurfaceDE4 },
+  ): string | null {
+    if (built.kind === "ifs") {
+      return (
+        this.surfaceRetargetRefusal(this.surfaceMaterial) ??
+        surfaceSystemVariant(this.surfaceMaterial, built.de, null).rebuild
+      );
+    }
+    return (
+      this.surfaceRetargetRefusal(this.surfaceMaterial4) ??
+      surface4SystemVariant(this.surfaceMaterial4, built.de, null).rebuild
+    );
   }
 
   /** Why the scene cannot retarget `material`'s system in place, or null:
