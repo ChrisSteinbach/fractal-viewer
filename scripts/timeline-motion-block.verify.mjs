@@ -112,8 +112,8 @@
  * the block has is exported. The 4D WebGL mirror runs only with
  * `--unsafe-4d-webgl`: it has page-faulted this GPU (open: fr-bnas), and
  * SwiftShader's 4D case covers that swap path meanwhile. The Flame rows
- * are judged where they were measured, on SwiftShader. `--only=flame` or
- * `--only=surface` narrows a run.
+ * are judged where they were measured, on SwiftShader. `--only=flame`,
+ * `--only=surface` or `--only=fold` (the fold cases alone) narrows a run.
  *
  * MEASURED at introduction, the Surface rows, every one passing. The real
  * driver (RX 7900 XTX, radeonsi, quiet baseline certified), 960x540:
@@ -143,6 +143,39 @@
  * count change and ends the block after K1's hold), the swap, blend and
  * landing rows, and the set-path row, 15 rows in all.
  *
+ * THE FOLD ROWS (`SURFACE_FOLD_CASES`) export a fold-APPEARING leg: K1 a
+ * preset as it enters Surface, K2 the same maps each box-folded (boxLimit
+ * 0.55), opened as a `#v1=` link. The fold changes the descent's program,
+ * which no in-place swap relinks, so where compute is available the block
+ * ENTERS its session once on the set path's departure end and morphs in
+ * place from there. They assert the authored length (2 s, the entry's hold
+ * encoding nothing), a decode that is a picture, the entry logged and
+ * nothing re-entered, K1's hold in the block's first session, then ONE
+ * entered session (compute) holding the whole leg and K2's hold, one swap
+ * per leg frame plus the landing, the blend through intermediates to
+ * exactly 1 on the arrival's own system, one entry counted
+ * (`motionBlockEntries`) and a pose that moves on every block frame,
+ * across the entry too. Without compute the leg is refused with the WebGL
+ * fold tracer's reason and plays classically, the block restarting in a
+ * new session.
+ *
+ * MEASURED at introduction, every fold row passing. The real driver (RX
+ * 7900 XTX, quiet baseline certified), 960x540: 3D sierpinski 30 s, its
+ * block on WebGL (15 frames) entering compute (30 frames, 16 swaps over 15
+ * leg frames, the blend 0 -> 1); 3D under `?surfacegl` 42 s, refused and
+ * classic (15 classic frames, then a new WebGL session); 4D swirlPentatope
+ * 131 s, compute to compute, the same counts. SwiftShader, 160x100: 3D 155
+ * s, refused and classic. Why WebGL refuses: the entry end's settle there
+ * took 51.5 s against the folded arrival's 2.5 s, and both the real driver
+ * and SwiftShader aborted that export at the 60 s capture ceiling.
+ * NON-VACUITY, on the real driver: with every entry refused, the 3D and
+ * the 4D case each fail the entry, first-session, entered-session,
+ * entry-count, swap, blend, landing and pose rows (8 each), the block
+ * holding 30 frames in its first session and 15 in the next; the WebGL
+ * case passes, as it should. A first cut's pentatope
+ * (K1 cover 1.22%, then 0.24%) failed the decode row: swirlPentatope's
+ * slice is the larger picture.
+ *
  * THE DECODE, MEASURED when it was made to seek: before the origin
  * answered byte ranges, every clip's three samples were frame 0
  * (`seekable` [0, 0]; identical statistics at every time, every clip,
@@ -154,7 +187,7 @@
  * 0.11% and 0.00% and failed the row, alone.
  *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
- *       [--only=flame|surface] [--unsafe-4d-webgl]
+ *       [--only=flame|surface|fold] [--unsafe-4d-webgl]
  *       [--url=<url> | <url>]   # default :4173
  *
  * Serve a production build first (`npm run build && npm run preview`); the
@@ -176,8 +209,8 @@ for (const arg of process.argv.slice(2)) {
   else if (arg === "--unsafe-4d-webgl") unsafe4dWebgl = true;
   else if (!arg.startsWith("--")) url = arg;
 }
-if (only !== null && only !== "flame" && only !== "surface") {
-  console.error(`--only must be flame or surface (got ${only})`);
+if (only !== null && !["flame", "surface", "fold"].includes(only)) {
+  console.error(`--only must be flame, surface or fold (got ${only})`);
   process.exit(2);
 }
 if (mode !== "sw" && !/^x11:.+/.test(mode)) {
@@ -187,7 +220,7 @@ if (mode !== "sw" && !/^x11:.+/.test(mode)) {
 // The Flame rows are judged where they were measured: the headless
 // SwiftShader browser's CPU flame backend. A real-driver run is for the
 // Surface rows, whose engines the driver decides.
-const runFlame = mode === "sw" && only !== "surface";
+const runFlame = mode === "sw" && (only === null || only === "flame");
 const runSurface = only !== "flame";
 url = url.replace(/\/+$/, "");
 await guardFreshDist({ url });
@@ -932,6 +965,368 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
   );
 }
 
+// ── The fold-appearing Surface leg ────────────────────────────────────────
+
+/** The fold cases, by mode. K1 is the preset as it enters Surface, and K2
+ * the same maps each box-folded (boxLimit `boxLimit`), a leg whose set path
+ * grows the fold from its neutral walls. The fold changes the descent's
+ * program, which no in-place retarget relinks, so where compute is
+ * available the block ENTERS its session once on the path's departure end
+ * and morphs in place from there (`enters`). `engines` is the engine of
+ * the block's first session, then of the one it enters: a fold-free 3D IFS
+ * traces on WebGL and a folded one on compute, so the 3D leg changes
+ * engine where it enters. Without compute the leg plays classically: the
+ * WebGL fold tracer draws the neutral walls far too slowly to enter on. A
+ * 4D fold routes on compute only, so the 4D case runs on the real driver
+ * alone. */
+const SURFACE_FOLD_CASES = {
+  sw: [
+    {
+      name: "Surface 3D fold",
+      preset: "sierpinski",
+      query: "",
+      boxLimit: 0.55,
+      enters: false,
+      engines: ["webgl", "webgl"],
+    },
+  ],
+  x11: [
+    {
+      name: "Surface 3D fold",
+      preset: "sierpinski",
+      query: "",
+      boxLimit: 0.55,
+      enters: true,
+      engines: ["webgl", "compute"],
+    },
+    {
+      name: "Surface 3D fold WebGL",
+      preset: "sierpinski",
+      query: "&surfacegl",
+      boxLimit: 0.55,
+      enters: false,
+      engines: ["webgl", "webgl"],
+    },
+    {
+      name: "Surface 4D fold",
+      preset: "swirlPentatope",
+      query: "",
+      boxLimit: 0.55,
+      enters: true,
+      engines: ["compute", "compute"],
+    },
+  ],
+};
+
+/**
+ * Author a two-keyframe fold timeline and export it: K1 the preset as it
+ * enters Surface through the panel; K2 the same document with every map
+ * box-folded, opened as a shared link (the `#v1=` hash a user pastes; the
+ * panel adds a fold one map and one length at a time). Both rows flagged,
+ * every morph and hold SURFACE_SEGMENT_S. The hooks record the
+ * `?surfacestate` probe at every encode.
+ */
+async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
+  const drawnIn = () =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const t0 = performance.now();
+      let pointsSince = null;
+      while (performance.now() - t0 < 900000) {
+        const s = window.__surfaceState();
+        if (s.mode === "surface" && s.firstFrame) return true;
+        if (s.mode !== "points") pointsSince = null;
+        else if (pointsSince === null) pointsSince = performance.now();
+        else if (performance.now() - pointsSince > 60000) return false;
+        await wait(250);
+      }
+      return false;
+    });
+  const booted = () =>
+    page.waitForFunction(
+      () =>
+        document.getElementById("timelineAddBtn") &&
+        typeof window.__surfaceState === "function",
+    );
+  const enterSurface = () =>
+    page.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (window.__surfaceState().mode !== "surface") {
+        document.getElementById("modeSurfaceBtn").click();
+      }
+    });
+  const addKeyframe = async () => {
+    await page.waitForTimeout(500);
+    const ok = await drawnIn();
+    await page.evaluate(() =>
+      document.getElementById("timelineAddBtn").click(),
+    );
+    await page.waitForTimeout(500);
+    return ok;
+  };
+
+  await page.goto(`${url}/?surfacestate${query}`);
+  await booted();
+  await page.evaluate(async (preset) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    const sel = document.getElementById("presetSelect");
+    sel.value = preset;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 3000));
+  }, preset);
+  await enterSurface();
+  const k1 = await addKeyframe();
+  // K2: K1's stored document, every map box-folded.
+  const k2Hash = await page.evaluate((boxLimit) => {
+    const steps = JSON.parse(
+      localStorage.getItem("fractal-viewer:timeline"),
+    ).steps;
+    let b64 = steps[0].encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const doc = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    doc.transforms = doc.transforms.map((t) => ({
+      ...t,
+      variations: [{ type: "boxfold", weight: 1, boxLimit }],
+    }));
+    const json = unescape(encodeURIComponent(JSON.stringify(doc)));
+    return `v1=${btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+  }, boxLimit);
+  // A fresh load of the link: a hash-only goto would not reload the page.
+  await page.goto("about:blank");
+  await page.goto(`${url}/?surfacestate${query}#${k2Hash}`);
+  await booted();
+  await enterSurface();
+  const k2 = await addKeyframe();
+  const authored = await page.evaluate(async (segmentS) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const fire = (el, type) =>
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+    const rows = () => document.querySelectorAll(".timeline-step");
+    for (let i = 0; i < rows().length; i++) {
+      document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
+      await wait(200);
+    }
+    for (const field of [0, 1]) {
+      for (let r = 0; r < rows().length; r++) {
+        const input = rows()[r].querySelectorAll("input[type='number']")[field];
+        input.value = String(segmentS);
+        fire(input, "change");
+        await wait(100);
+      }
+    }
+    const steps = JSON.parse(
+      localStorage.getItem("fractal-viewer:timeline"),
+    ).steps;
+    const docOf = (encoded) => {
+      let b64 = encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      return JSON.parse(decodeURIComponent(escape(atob(b64))));
+    };
+    // Per keyframe: how many of its maps carry a box fold, of how many.
+    const folds = steps.map((s) => {
+      const ts = docOf(s.encoded).transforms;
+      return {
+        maps: ts.length,
+        folded: ts.filter((t) =>
+          (t.variations ?? []).some((v) => v.type === "boxfold"),
+        ).length,
+      };
+    });
+
+    window.__encodes = new Map();
+    const encode = VideoEncoder.prototype.encode;
+    VideoEncoder.prototype.encode = function (...a) {
+      if (!window.__encodes.has(this)) window.__encodes.set(this, []);
+      const s = window.__surfaceState();
+      window.__encodes.get(this).push({
+        mode: s.mode,
+        engine: s.engine,
+        session: s.session,
+        swaps: s.motionBlockSwaps,
+        entries: s.motionBlockEntries,
+        block: s.motionBlock,
+      });
+      return encode.apply(this, a);
+    };
+    const create = URL.createObjectURL;
+    URL.createObjectURL = function (b) {
+      if (b instanceof Blob && /video/.test(b.type)) {
+        window.__clip = b.size;
+        window.__clipBlob = b;
+      }
+      return create.call(this, b);
+    };
+    window.__infos = [];
+    const info = console.info;
+    console.info = function (...a) {
+      window.__infos.push(String(a[0]));
+      return info.apply(this, a);
+    };
+    return {
+      folds,
+      steps: steps.map((s) => ({ mode: s.mode, motionSpeed: s.motionSpeed })),
+      flagged: Array.from(rows()).every((r) =>
+        r.classList.contains("in-motion-block"),
+      ),
+    };
+  }, SURFACE_SEGMENT_S);
+  const clip = await exportClip(page, fps);
+  const infos = await page.evaluate(() => window.__infos);
+  return { drawn: k1 && k2, ...authored, ...clip, infos };
+}
+
+/** The rows a fold-appearing leg's export must pass (SURFACE_FOLD_CASES). */
+async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
+  const seconds = 4 * SURFACE_SEGMENT_S;
+  check(r.drawn, `${tag} both keyframes were added on a drawn Surface frame`);
+  check(
+    r.folds.length === 2 &&
+      r.folds[0].folded === 0 &&
+      r.folds[1].folded === r.folds[1].maps &&
+      r.folds[1].maps === r.folds[0].maps,
+    `${tag} K1 is fold-free and K2 box-folds every one of the same maps (${JSON.stringify(r.folds)})`,
+  );
+  check(
+    r.steps.length === 2 &&
+      r.steps.every(
+        (s) => s.mode === "surface" && s.motionSpeed !== undefined,
+      ) &&
+      r.flagged,
+    `${tag} two flagged Surface keyframes, shown as a motion block (${JSON.stringify(r.steps)})`,
+  );
+  const expected = Math.round(seconds * fps);
+  check(
+    r.clip !== null && r.clip > 0,
+    `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
+  );
+  check(
+    r.frames.length === expected,
+    `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps: the entry's hold encodes nothing (got ${r.frames.length})`,
+  );
+  const clip = Buffer.from(r.clipB64, "base64");
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [seconds * 0.4, seconds * 0.7, seconds * 0.95])
+      : { error: "no clip" };
+  check(
+    pb.error === undefined &&
+      pb.frames.every(
+        (f) =>
+          f.cover >= DECODE_MIN_COVER &&
+          Math.abs(f.at - f.t) <= 0.05 &&
+          f.shown !== null,
+      ),
+    `${tag} the clip decodes to a picture at each sampled time (${JSON.stringify(pb)})`,
+  );
+  const entered = r.infos.find((m) =>
+    m.includes("continuous-motion Surface leg enters its path's program"),
+  );
+  const refused = r.infos.filter((m) => m.includes("re-enters the render"));
+  if (!enters) {
+    // Without compute: refused with its reason, played classically, and
+    // the block restarts in a new session on K2's arrival.
+    const reason = "too slow at the path's neutral walls";
+    check(
+      entered === undefined &&
+        refused.length === 1 &&
+        refused[0].includes(reason),
+      `${tag} the fold leg is refused on WebGL with its reason, and nothing enters (${refused.join(" | ") || entered || "no log"})`,
+    );
+    const f = r.frames;
+    const first = f.findIndex((s) => s.block !== null);
+    const s1 = f[first]?.session;
+    let end = first;
+    while (end + 1 < f.length && f[end + 1].block !== null) end++;
+    const segment = Math.round(SURFACE_SEGMENT_S * fps);
+    check(
+      first > 0 &&
+        end - first + 1 === segment &&
+        f.slice(first, end + 1).every((s) => s.engine === engines[0]),
+      `${tag} K1's hold is the block's first ${engines[0]} session (${end - first + 1} of ${segment} frames in session ${String(s1)})`,
+    );
+    const after = f.slice(end + 1);
+    const restart = after.findIndex((s) => s.block !== null);
+    check(
+      restart > 0 &&
+        after.slice(0, restart).every((s) => s.block === null) &&
+        after[restart].session > s1 &&
+        after[restart].engine === engines[1],
+      `${tag} the refused leg plays classically and the block restarts in a new ${engines[1]} session (${restart} classic frames, session ${String(s1)} -> ${String(after[restart]?.session)})`,
+    );
+    return;
+  }
+  check(
+    entered !== undefined && refused.length === 0,
+    `${tag} the fold leg enters its path's program, and nothing re-enters the render (${entered ?? "no entry"}${refused.length ? `; ${refused.join(" | ")}` : ""})`,
+  );
+
+  // THE BLOCK: K1's hold in its first session, then the session the leg
+  // entered holding the whole leg and K2's hold, with no frame between.
+  const f = r.frames;
+  const first = f.findIndex((s) => s.block !== null);
+  check(first > 0, `${tag} the block starts at K1's arrival (frame ${first})`);
+  if (first <= 0) return;
+  const run = f.slice(first);
+  const s1 = run[0].session;
+  const split = run.findIndex((s) => s.session !== s1);
+  const one = split < 0 ? run : run.slice(0, split);
+  const two = split < 0 ? [] : run.slice(split);
+  const segment = Math.round(SURFACE_SEGMENT_S * fps);
+  check(
+    run.every((s) => s.mode === "surface" && s.block !== null) &&
+      one.length === segment &&
+      one.every((s) => s.engine === engines[0] && s.block?.session === s1),
+    `${tag} K1's hold is the block's first ${engines[0]} session (${one.length} of ${segment} frames in session ${s1}), and every block frame is a Surface one`,
+  );
+  const s2 = two[0]?.session;
+  check(
+    two.length === 2 * segment &&
+      s2 > s1 &&
+      two.every(
+        (s) =>
+          s.session === s2 &&
+          s.engine === engines[1] &&
+          s.block?.session === s2 &&
+          s.block.swappable,
+      ),
+    `${tag} ONE entered ${engines[1]} session holds the whole leg and K2's hold (${two.length} of ${2 * segment} frames, session ${s1} -> ${String(s2)})`,
+  );
+  check(
+    two.length > 0 && two.at(-1).entries - one[0].entries === 1,
+    `${tag} the block entered once (entries ${one[0]?.entries} -> ${two.at(-1)?.entries})`,
+  );
+  if (two.length === 0) return;
+  const deltas = two.map((s, i) =>
+    i === 0 ? s.swaps - one.at(-1).swaps : s.swaps - two[i - 1].swaps,
+  );
+  const swapAt = deltas.flatMap((d, i) => (d > 0 ? [i] : []));
+  const legFrames = two.filter((s) => s.block?.leg).length;
+  check(
+    deltas.every((d) => d === 0 || d === 1) &&
+      legFrames > 0 &&
+      swapAt.length === legFrames + 1,
+    `${tag} one in-place swap per leg frame in the entered session, plus the landing (${swapAt.length} swaps over ${legFrames} leg frames)`,
+  );
+  const blends = swapAt.map((i) => two[i].block?.blend ?? NaN);
+  check(
+    blends.length >= 3 &&
+      blends.every((b, k) => k === 0 || b > blends[k - 1]) &&
+      blends.slice(1, -1).every((b) => b > 0 && b < 1) &&
+      blends.at(-1) === 1,
+    `${tag} the blend climbs through intermediates and lands exactly on 1 (${blends.map((b) => b.toFixed(3)).join(" ")})`,
+  );
+  check(
+    two[swapAt.at(-1)]?.block?.onDocument === true &&
+      swapAt.slice(0, -1).every((i) => two[i].block?.onDocument === false),
+    `${tag} the landing swap installs the arrival document's own system, and no earlier swap does`,
+  );
+  const poses = run.map((s) => s.block?.pose.join(",") ?? null);
+  check(
+    poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
+    `${tag} the pose moves on every block frame, across the entry too (${poses.length} frames)`,
+  );
+}
+
 try {
   const page = await browser.newPage({
     ignoreHTTPSErrors: true,
@@ -1035,7 +1430,7 @@ try {
 
   if (!runFlame) {
     log(
-      `skip   the Flame cases (${only === "surface" ? "--only=surface" : "judged on SwiftShader: --mode=sw"})`,
+      `skip   the Flame cases (${only !== null ? `--only=${only}` : "judged on SwiftShader: --mode=sw"})`,
     );
   }
   for (const c of !runFlame
@@ -1111,7 +1506,9 @@ try {
         });
     try {
       const fps = SURFACE_FPS;
-      for (const c of SURFACE_CASES[real ? "x11" : "sw"]) {
+      for (const c of only === "fold"
+        ? []
+        : SURFACE_CASES[real ? "x11" : "sw"]) {
         if (c.gpuFault && !unsafe4dWebgl) {
           log(
             `skip   ${c.name}: it has page-faulted this GPU (open: fr-bnas); --unsafe-4d-webgl runs it`,
@@ -1164,6 +1561,28 @@ try {
           });
         } finally {
           clearInterval(beat);
+          await context.close();
+        }
+        log(`${c.name}: case took ${Math.round((Date.now() - t0) / 1000)} s`);
+      }
+      for (const c of SURFACE_FOLD_CASES[real ? "x11" : "sw"]) {
+        const t0 = Date.now();
+        const context = await surfaceBrowser.newContext({
+          ignoreHTTPSErrors: true,
+          viewport: real
+            ? { width: 960, height: 540 }
+            : { width: 160, height: 100 },
+        });
+        const sp = await context.newPage();
+        sp.on("pageerror", (e) => pageErrors.push(e.message));
+        try {
+          const r = await runSurfaceFoldCase(sp, { ...c, fps });
+          await checkSurfaceFoldClip(`${c.name}:`, r, {
+            fps,
+            engines: c.engines,
+            enters: c.enters,
+          });
+        } finally {
           await context.close();
         }
         log(`${c.name}: case took ${Math.round((Date.now() - t0) / 1000)} s`);
