@@ -133,8 +133,11 @@ leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
 the authored frame count, ONE flame session start, exactly one `setSystem` per
 block frame with one reseed value, a pose that moves every frame, the look/map
 blend, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
-on a plain origin, that is a picture and not one flat colour lasting the
-authored 4 s. The 3D timeline is then re-exported at 15 and at 60 fps through
+on a plain origin that answers byte ranges, lasting the authored 4 s, whose
+three sampled times each land where asked and show a picture standing off its
+backdrop (`cover`, the pixels off their row's median), not one flat colour.
+Without byte ranges Chrome cannot seek, and every sample had read frame 0. The
+3D timeline is then re-exported at 15 and at 60 fps through
 the Timeline section's own Clip rate: 60 and 240 frames and samples over the
 same 4 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
 at the same virtual time. It must be the SAME authored timeline: a fresh

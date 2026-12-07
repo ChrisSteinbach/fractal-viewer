@@ -81,7 +81,8 @@
  * and assert:
  *
  *   - the authored length (3 s at 30 fps), the MP4's sample count,
- *     BT.709 limited range, and a decode that is a picture;
+ *     BT.709 limited range, and a decode that is a picture at each of
+ *     three sampled times, standing off its backdrop;
  *   - ONE Surface session, on the case's expected engine, holds the whole
  *     first block: the in-place leg never re-enters the render;
  *   - exactly one swap per leg frame, plus the landing swap;
@@ -141,6 +142,16 @@
  * fails the session row (15 of 45 frames: the classic path refuses the
  * count change and ends the block after K1's hold), the swap, blend and
  * landing rows, and the set-path row, 15 rows in all.
+ *
+ * THE DECODE, MEASURED when it was made to seek: before the origin
+ * answered byte ranges, every clip's three samples were frame 0
+ * (`seekable` [0, 0]; identical statistics at every time, every clip,
+ * both modes). Seeking, every sample lands where asked; Flame pictures
+ * cover 5.9-23.4% of the frame (SwiftShader) and Surface pictures
+ * 2.3-10.7% (both modes), against 0.00% for the bare backdrop.
+ * NON-VACUITY, on the real driver: a 4D fixture that removed the
+ * pentatope's w apex, so that the slice misses the set, decoded at 1.17%,
+ * 0.11% and 0.00% and failed the row, alone.
  *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
  *       [--only=flame|surface] [--unsafe-4d-webgl]
@@ -385,16 +396,52 @@ function framePoses(r) {
   });
 }
 
+/** The least `cover` (percent) a decoded sample needs to count as a
+ * picture. */
+const DECODE_MIN_COVER = 0.5;
+
 /**
  * Decode `clip` the way a player does: served from a plain local HTTP
  * origin into a fresh page's <video>, three frames drawn and measured
- * (mean and spread of luma, and the corner pixel).
+ * (mean and spread of luma, the corner pixel, where the seek landed, the
+ * mean absolute luma difference from the previous sample, and `cover`).
+ *
+ * `cover` is the percentage of pixels more than 12 luma levels off their
+ * own row's median: the picture standing off its backdrop. It, not the
+ * spread, tells a picture from a flat or bare frame, because the backdrop
+ * is a vertical gradient whose spread alone is 5.6 (MEASURED, a frame with
+ * nothing on it), while its rows are flat.
+ *
+ * The origin answers byte ranges. Without them Chrome's `seekable` is
+ * [0, 0] and every seek lands on the first frame: MEASURED, the rows that
+ * sampled three times had read frame 0 three times, every clip, both
+ * modes. The rows now require each sample to land where it was asked.
  */
 async function decodeClip(clip, times = [0.5, 2.0, 3.5]) {
   const server = http.createServer((req, res) => {
     if (req.url === "/clip.mp4") {
-      res.writeHead(200, { "content-type": "video/mp4" });
-      res.end(clip);
+      const size = clip.length;
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+      if (m !== null && (m[1] !== "" || m[2] !== "")) {
+        const suffix = m[1] === "";
+        const start = suffix ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+        const end =
+          suffix || m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+        res.writeHead(206, {
+          "content-type": "video/mp4",
+          "accept-ranges": "bytes",
+          "content-range": `bytes ${start}-${end}/${size}`,
+          "content-length": end - start + 1,
+        });
+        res.end(clip.subarray(start, end + 1));
+      } else {
+        res.writeHead(200, {
+          "content-type": "video/mp4",
+          "accept-ranges": "bytes",
+          "content-length": size,
+        });
+        res.end(clip);
+      }
     } else {
       res.writeHead(200, { "content-type": "text/html" });
       res.end("<!DOCTYPE html><video id=v muted src=/clip.mp4></video>");
@@ -418,6 +465,7 @@ async function decodeClip(clip, times = [0.5, 2.0, 3.5]) {
       c.height = 90;
       const g = c.getContext("2d", { willReadFrequently: true });
       const frames = [];
+      let previous = null;
       for (const t of times) {
         video.currentTime = t;
         await new Promise((resolve) => (video.onseeked = resolve));
@@ -425,19 +473,34 @@ async function decodeClip(clip, times = [0.5, 2.0, 3.5]) {
         const d = g.getImageData(0, 0, 160, 90).data;
         let sum = 0;
         let sq = 0;
+        let moved = 0;
         const n = d.length / 4;
+        const luma = new Float32Array(n);
         for (let i = 0; i < d.length; i += 4) {
           const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          luma[i / 4] = y;
           sum += y;
           sq += y * y;
+          if (previous !== null) moved += Math.abs(y - previous[i / 4]);
         }
         const mean = sum / n;
+        let off = 0;
+        for (let row = 0; row < 90; row++) {
+          const line = Array.from(luma.subarray(row * 160, (row + 1) * 160));
+          const sorted = [...line].sort((a, b) => a - b);
+          const median = (sorted[79] + sorted[80]) / 2;
+          for (const y of line) if (Math.abs(y - median) > 12) off++;
+        }
         frames.push({
           t,
+          at: Math.round(video.currentTime * 1000) / 1000,
+          cover: Math.round((off / n) * 10000) / 100,
           mean: Math.round(mean),
           spread: Math.round(Math.sqrt(Math.max(0, sq / n - mean * mean))),
           corner: [d[0], d[1], d[2]],
+          diff: previous === null ? null : Math.round((moved / n) * 100) / 100,
         });
+        previous = luma;
       }
       return { duration: video.duration, frames };
     }, times);
@@ -871,8 +934,11 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
       ? await decodeClip(clip, [seconds * 0.4, seconds * 0.6, seconds * 0.95])
       : { error: "no clip" };
   check(
-    pb.error === undefined && pb.frames.every((f) => f.spread >= 8),
-    `${tag} the clip decodes to a picture, not a flat colour (${JSON.stringify(pb)}; WebGL context lost: ${String(r.contextLost)})`,
+    pb.error === undefined &&
+      pb.frames.every(
+        (f) => f.cover >= DECODE_MIN_COVER && Math.abs(f.at - f.t) <= 0.05,
+      ),
+    `${tag} the clip decodes to a picture at each sampled time, not a flat colour or a bare backdrop (${JSON.stringify(pb)}; WebGL context lost: ${String(r.contextLost)})`,
   );
 
   // THE FIRST BLOCK: from its first frame, the run of frames it holds.
@@ -1008,8 +1074,11 @@ try {
     );
     const pb = clip.length > 0 ? await decodeClip(clip) : { error: "no clip" };
     check(
-      pb.error === undefined && pb.frames.every((f) => f.spread >= 8),
-      `${tag} the clip decodes to a picture, not a flat colour (${JSON.stringify(pb)})`,
+      pb.error === undefined &&
+        pb.frames.every(
+          (f) => f.cover >= DECODE_MIN_COVER && Math.abs(f.at - f.t) <= 0.05,
+        ),
+      `${tag} the clip decodes to a picture at each sampled time, not a flat colour or a bare backdrop (${JSON.stringify(pb)})`,
     );
     check(
       pb.error === undefined && Math.abs(pb.duration - 4) <= 1 / fps + 1e-3,
