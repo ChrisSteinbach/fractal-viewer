@@ -160,8 +160,8 @@
  * Serve a production build first (`npm run build && npm run preview`); the
  * dev server works too. Exit 0 = every assertion held. Exit 1 = a failure.
  */
-import http from "node:http";
 import { chromium } from "playwright-core";
+import { decodeClip as decodeClipIn } from "./lib/clip-decode.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 
@@ -396,121 +396,12 @@ function framePoses(r) {
   });
 }
 
+/** `decodeClip` (scripts/lib/clip-decode.mjs) in this gate's browser. */
+const decodeClip = (clip, times) => decodeClipIn(browser, clip, times);
+
 /** The least `cover` (percent) a decoded sample needs to count as a
  * picture. */
 const DECODE_MIN_COVER = 0.5;
-
-/**
- * Decode `clip` the way a player does: served from a plain local HTTP
- * origin into a fresh page's <video>, three frames drawn and measured
- * (mean and spread of luma, the corner pixel, where the seek landed, the
- * mean absolute luma difference from the previous sample, and `cover`).
- *
- * `cover` is the percentage of pixels more than 12 luma levels off their
- * own row's median: the picture standing off its backdrop. It, not the
- * spread, tells a picture from a flat or bare frame, because the backdrop
- * is a vertical gradient whose spread alone is 5.6 (MEASURED, a frame with
- * nothing on it), while its rows are flat.
- *
- * The origin answers byte ranges. Without them Chrome's `seekable` is
- * [0, 0] and every seek lands on the first frame: MEASURED, the rows that
- * sampled three times had read frame 0 three times, every clip, both
- * modes. The rows now require each sample to land where it was asked.
- */
-async function decodeClip(clip, times = [0.5, 2.0, 3.5]) {
-  const server = http.createServer((req, res) => {
-    if (req.url === "/clip.mp4") {
-      const size = clip.length;
-      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
-      if (m !== null && (m[1] !== "" || m[2] !== "")) {
-        const suffix = m[1] === "";
-        const start = suffix ? Math.max(0, size - Number(m[2])) : Number(m[1]);
-        const end =
-          suffix || m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
-        res.writeHead(206, {
-          "content-type": "video/mp4",
-          "accept-ranges": "bytes",
-          "content-range": `bytes ${start}-${end}/${size}`,
-          "content-length": end - start + 1,
-        });
-        res.end(clip.subarray(start, end + 1));
-      } else {
-        res.writeHead(200, {
-          "content-type": "video/mp4",
-          "accept-ranges": "bytes",
-          "content-length": size,
-        });
-        res.end(clip);
-      }
-    } else {
-      res.writeHead(200, { "content-type": "text/html" });
-      res.end("<!DOCTYPE html><video id=v muted src=/clip.mp4></video>");
-    }
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const page = await browser.newPage();
-  try {
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    return await page.evaluate(async (times) => {
-      const video = document.getElementById("v");
-      if (video.readyState < 2) {
-        await new Promise((resolve, reject) => {
-          video.onloadeddata = resolve;
-          video.onerror = () =>
-            reject(new Error(`video error ${video.error?.code}`));
-        });
-      }
-      const c = document.createElement("canvas");
-      c.width = 160;
-      c.height = 90;
-      const g = c.getContext("2d", { willReadFrequently: true });
-      const frames = [];
-      let previous = null;
-      for (const t of times) {
-        video.currentTime = t;
-        await new Promise((resolve) => (video.onseeked = resolve));
-        g.drawImage(video, 0, 0, 160, 90);
-        const d = g.getImageData(0, 0, 160, 90).data;
-        let sum = 0;
-        let sq = 0;
-        let moved = 0;
-        const n = d.length / 4;
-        const luma = new Float32Array(n);
-        for (let i = 0; i < d.length; i += 4) {
-          const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-          luma[i / 4] = y;
-          sum += y;
-          sq += y * y;
-          if (previous !== null) moved += Math.abs(y - previous[i / 4]);
-        }
-        const mean = sum / n;
-        let off = 0;
-        for (let row = 0; row < 90; row++) {
-          const line = Array.from(luma.subarray(row * 160, (row + 1) * 160));
-          const sorted = [...line].sort((a, b) => a - b);
-          const median = (sorted[79] + sorted[80]) / 2;
-          for (const y of line) if (Math.abs(y - median) > 12) off++;
-        }
-        frames.push({
-          t,
-          at: Math.round(video.currentTime * 1000) / 1000,
-          cover: Math.round((off / n) * 10000) / 100,
-          mean: Math.round(mean),
-          spread: Math.round(Math.sqrt(Math.max(0, sq / n - mean * mean))),
-          corner: [d[0], d[1], d[2]],
-          diff: previous === null ? null : Math.round((moved / n) * 100) / 100,
-        });
-        previous = luma;
-      }
-      return { duration: video.duration, frames };
-    }, times);
-  } catch (e) {
-    return { error: String(e) };
-  } finally {
-    await page.close();
-    server.close();
-  }
-}
 
 /**
  * The colour description in the clip's SPS: walk the MP4 head to avcC, then
@@ -936,7 +827,10 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
   check(
     pb.error === undefined &&
       pb.frames.every(
-        (f) => f.cover >= DECODE_MIN_COVER && Math.abs(f.at - f.t) <= 0.05,
+        (f) =>
+          f.cover >= DECODE_MIN_COVER &&
+          Math.abs(f.at - f.t) <= 0.05 &&
+          f.shown !== null,
       ),
     `${tag} the clip decodes to a picture at each sampled time, not a flat colour or a bare backdrop (${JSON.stringify(pb)}; WebGL context lost: ${String(r.contextLost)})`,
   );
@@ -1076,7 +970,10 @@ try {
     check(
       pb.error === undefined &&
         pb.frames.every(
-          (f) => f.cover >= DECODE_MIN_COVER && Math.abs(f.at - f.t) <= 0.05,
+          (f) =>
+            f.cover >= DECODE_MIN_COVER &&
+            Math.abs(f.at - f.t) <= 0.05 &&
+            f.shown !== null,
         ),
       `${tag} the clip decodes to a picture at each sampled time, not a flat colour or a bare backdrop (${JSON.stringify(pb)})`,
     );

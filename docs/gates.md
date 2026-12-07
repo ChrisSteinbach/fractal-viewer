@@ -136,7 +136,10 @@ blend, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
 on a plain origin that answers byte ranges, lasting the authored 4 s, whose
 three sampled times each land where asked and show a picture standing off its
 backdrop (`cover`, the pixels off their row's median), not one flat colour.
-Without byte ranges Chrome cannot seek, and every sample had read frame 0. The
+Without byte ranges Chrome cannot seek, and every sample had read frame 0. Each
+sample also reports `shown`, the frame the video actually presented
+(`scripts/lib/clip-decode.mjs`, shared with the motion-export gate):
+`seeked` alone fired before the new frame on a busy SwiftShader browser. The
 3D timeline is then re-exported at 15 and at 60 fps through
 the Timeline section's own Clip rate: 60 and 240 frames and samples over the
 same 4 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
