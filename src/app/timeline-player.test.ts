@@ -252,6 +252,28 @@ describe("TimelinePlayer held legs", () => {
     expect(player.frame()).toEqual({ kind: "leg", index: 1 });
   });
 
+  it("resume with a lead re-arms the held leg's holdMs after the lead", () => {
+    let t = 0;
+    const player = new TimelinePlayer(() => t);
+
+    player.start([
+      { morphMs: 100, holdMs: 50 },
+      { morphMs: 100, holdMs: 50 },
+    ]);
+    expect(player.frame()).toEqual({ kind: "leg", index: 0 });
+    player.hold();
+
+    const resumeAt = 500_000;
+    t = resumeAt;
+    player.resume(100);
+
+    // The lead (leg 0's morph, played after its entry) then its hold.
+    t = resumeAt + 149;
+    expect(player.frame()).toBe(null);
+    t = resumeAt + 150;
+    expect(player.frame()).toEqual({ kind: "leg", index: 1 });
+  });
+
   it("authored relative spacing survives a resume: later legs aren't shifted by how long the hold lasted", () => {
     let t = 0;
     const player = new TimelinePlayer(() => t);
