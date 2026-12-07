@@ -499,12 +499,14 @@ import type {
 import { SPHERE_INVERSION_GLASS_MAX_DEPTH } from "../surface-optics-backend";
 import type { SurfaceMaterialSlots } from "../../fractal/surface-material-wire";
 import {
+  ifsShadeSlots,
   sphereInversionShadeSlots,
   surfaceForwardSlot,
   surfaceSlotColors,
   surfaceSlotMaterials,
   surfaceTrapIndices,
 } from "../surface-slots";
+import type { SurfaceSlot } from "../surface-slots";
 
 // ---------------------------------------------------------------------------
 // Window surface for the headless runner
@@ -17073,24 +17075,11 @@ async function runSurfaceTransportEnvelopeLeg(
               : { model: "dielectric" },
         }));
     // The DE's SHADE slot list — the recursive maps PLUS the condensation
-    // emitters at their shade indices (the app's ifsShadeSlots rule,
-    // mirrored): the closed-solid arms' emitter-only de has an EMPTY maps
-    // array, so the wire's slot list must come from the emitters.
-    const shadeSlots = (): Array<{ baseIndex: number }> => {
-      if (finite) return [surfaceForwardSlot(transforms)];
-      const slots: Array<{ baseIndex: number } | undefined> = de.maps.map(
-        (map) => map,
-      );
-      for (const emitter of de.condensation?.emitters ?? []) {
-        slots[emitter.shadeIndex] ??= { baseIndex: emitter.baseIndex };
-      }
-      if (slots.some((slot) => slot === undefined)) {
-        throw new Error(
-          `transport envelope ${core}: condensation shade slots are not contiguous`,
-        );
-      }
-      return slots as Array<{ baseIndex: number }>;
-    };
+    // emitters at their shade indices, from the app's own ifsShadeSlots: the
+    // closed-solid arms' emitter-only de has an EMPTY maps array, so the
+    // wire's slot list must come from the emitters.
+    const shadeSlots = (): readonly SurfaceSlot[] =>
+      finite ? [surfaceForwardSlot(transforms)] : ifsShadeSlots(de);
     // A sphere-inversion subject has no transforms: its slots are its
     // GENERATIONS and its material rides that attribution, resolved exactly
     // as the app's session door resolves it (main.ts, the optical radius
@@ -19864,14 +19853,14 @@ async function runSurfaceComputeFrameLeg(
           ...transform,
           surfacePattern: { kind: "wood", axis: "z", scale: 6, strength: 0.8 },
         })),
-        sys.de.maps,
+        ifsShadeSlots(sys.de),
         sys.de.patternCalibration,
       )
     : null;
   const pose = options.pose ?? buildSurfacePose(sys.de, width, height);
   const invProjView = surfaceInvProjView(sys.de, pose);
-  const colors = surfaceSlotColors(sys.transforms, sys.de.maps);
-  const trapIndices = surfaceTrapIndices(sys.transforms, sys.de.maps);
+  const colors = surfaceSlotColors(sys.transforms, ifsShadeSlots(sys.de));
+  const trapIndices = surfaceTrapIndices(sys.transforms, ifsShadeSlots(sys.de));
 
   const label = options.label ?? "compute frame";
   activity.setState("gpu", `Surface ${label} (app path)`);
@@ -20301,8 +20290,8 @@ async function runSurfaceComputeFramePlaneLeg(
     : SURFACE_FRAME_BUDGET_MS;
   const pose = buildSurfacePose(sys.de, width, height);
   const invProjView = surfaceInvProjView(sys.de, pose);
-  const colors = surfaceSlotColors(sys.transforms, sys.de.maps);
-  const trapIndices = surfaceTrapIndices(sys.transforms, sys.de.maps);
+  const colors = surfaceSlotColors(sys.transforms, ifsShadeSlots(sys.de));
+  const trapIndices = surfaceTrapIndices(sys.transforms, ifsShadeSlots(sys.de));
   // scene.ts's floor, derived the app's way: the session ball is
   // `balloonBall(de)` (enterSurfaceComputeSession re-derives exactly this),
   // and surfaceGroundPlaneSpec applies the GROUND_PLANE_* multiples to it.
@@ -20963,8 +20952,8 @@ async function runSurfaceComputeFrame4Leg(
   // (visR = R4 here — aff4Kaleido/fold4Boxfold both carry no final lens).
   const pose = buildSurfacePose(sys.de, width, height);
   const invProjView = surfaceInvProjView(sys.de, pose);
-  const colors = surfaceSlotColors(sys.transforms, sys.de.maps);
-  const trapIndices = surfaceTrapIndices(sys.transforms, sys.de.maps);
+  const colors = surfaceSlotColors(sys.transforms, ifsShadeSlots(sys.de));
+  const trapIndices = surfaceTrapIndices(sys.transforms, ifsShadeSlots(sys.de));
   // The CPU sanity march (in `runOne` below) must use the SAME oracle mode
   // the renderer's kernel core marches — plain estimateDistance4 for a
   // fold4-routed DE, refined otherwise (surface4CpuSanityRate's doc).
