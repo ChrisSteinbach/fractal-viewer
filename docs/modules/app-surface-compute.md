@@ -208,7 +208,19 @@ they say more.
   both ends (each compiles in or routes, and a leg has no midpoint for
   them); one route kind and one descent record count along the path. The
   count is what sees `lerpSystem`'s weight-0 pop: the shorter side's
-  padded maps turn active at the FIRST intermediate sample. The
+  padded maps turn active at the FIRST intermediate sample. THE SET PATH
+  (`surfaceBlockLegPath`, the owner's accepted look) replaces that pop for
+  the union kinds (ifs, ifs4): `morph.ts`'s `setAdmissibleEnds` grows an
+  arriving map out of a duplicate of its nearest departing one, and holds
+  a fold that appears from its neutral lengths. An escape chain composes
+  its maps rather than uniting them, and a bulb has none, so they stay
+  classic. `surfaceBlockLegSystem` is the one sampler, for the admission
+  and the player alike: the keyframes themselves at t <= 0 and t >= 1, the
+  path between. On a set path only the between-samples must agree on the
+  record count, because a duplicate adds a record and nothing to the set.
+  Measured (the sheet's SET PATH): in place over the preset pairs, compute
+  20 -> 84 and WebGL 15 -> 72, every lift a count change. A fold appearing
+  changes the program on both engines, so it lifts nothing yet. The
   compiled-program check is INJECTED, because what a program is belongs
   to its engine (compute: the session plan shape and
   `surfaceComputeSessionShapeMismatch`; WebGL: the tracers' variant
@@ -271,7 +283,17 @@ they say more.
   that calls it (main.ts) refuses two more things before a leg launches:
   any tiling, whose resolution and lattice camera are session-entry
   choreography, and glass at either end, because the transport backend is
-  a per-geometry admission the session's entry makes.
+  a per-geometry admission the session's entry makes. A SET-PATH frame
+  passes its `SurfaceBlockShadeBlend`: each keyframe resolves its palette
+  over its OWN map count, which one lerped system cannot reproduce, so the
+  frame shades each slot from the two keyframes' own colours and trap
+  coordinates, read through the path's `fromSource`/`toSource` and lerped
+  at `t`. A duplicate wears its source map's colour at the departure, and
+  no other map's hue shifts at the leg's first frame.
+  `surfaceBlockOriginBound` is a built end's attractor bound about the
+  ORIGIN (a 3D ball's centre distance plus its radius; a 4D ball is
+  already origin-centred), which prices the set path's neutral fold
+  walls.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

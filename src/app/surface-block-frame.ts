@@ -1,11 +1,12 @@
 /**
  * A CONTINUOUS-MOTION SURFACE BLOCK'S FRAME: what one in-place swap
  * installs, derived the way the session's entry derives its own. The block
- * player (main.ts) samples a leg with `lerpSystem`, and every sample needs
- * what the entry built for the departure: the DE, the shade wire (one color
- * and orbit-trap coordinate per slot), the material wire, the compute
- * create-target, and the ball the frame's own DE certifies for the leg's
- * placement (`surface-block-leg.ts`'s `surfaceLegPlacementBall`). Every
+ * player (main.ts) samples a leg through `surface-block-leg.ts`'s
+ * `surfaceBlockLegSystem`, and every sample needs what the entry built for
+ * the departure: the DE, the shade wire (one color and orbit-trap
+ * coordinate per slot), the material wire, the compute create-target, and
+ * the ball the frame's own DE certifies for the leg's placement
+ * (`surface-block-leg.ts`'s `surfaceLegPlacementBall`). Every
  * derivation is imported from its owner: the DE builders, `surface-slots.ts`
  * and `balloon-de.ts`. So a swapped frame and a fresh entry of the same
  * system cannot disagree.
@@ -22,6 +23,14 @@
  * Main.ts's session entry builds its compute targets through
  * {@link surfaceComputeSwapTarget} too, so the target a swap plans and the
  * one the session was created from come from one definition.
+ *
+ * On a SET PATH a frame between the ends takes a
+ * {@link SurfaceBlockShadeBlend}. Each keyframe resolves its palette over
+ * its own map count, which one lerped system cannot reproduce, so the
+ * frame shades every slot from the two keyframes' own colours and trap
+ * coordinates, matched through the path's sources and lerped at `t`: a
+ * duplicate wears its source map's colour, and no other map changes hue
+ * when the leg starts.
  */
 import {
   balloonBall,
@@ -34,7 +43,7 @@ import { buildEscapeDE } from "../fractal/escape-de";
 import type { EscapeDE } from "../fractal/escape-de";
 import { buildEscapeDE4 } from "../fractal/escape-de-4d";
 import type { EscapeDE4 } from "../fractal/escape-de-4d";
-import type { MorphSystem } from "../fractal/morph";
+import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
@@ -55,6 +64,7 @@ import {
   surfaceSlotMaterials,
   surfaceTrapIndices,
 } from "./surface-slots";
+import type { SurfaceSlot } from "./surface-slots";
 
 /** The route kinds a block swaps in place: the compute renderer's
  * `SURFACE_COMPUTE_SWAP_KINDS`, and the WebGL retarget family's kinds. */
@@ -138,14 +148,93 @@ export interface SurfaceBlockFrame {
 }
 
 /**
+ * A set-path frame's shading (`surface-block-leg.ts`'s
+ * `surfaceBlockLegPath`): between the keyframes `from` and `to` at `t`.
+ * Each keyframe resolves its palette over its OWN map count
+ * (`surface-slots.ts`), which one lerped system cannot reproduce: its count
+ * is the path's, so a duplicate map would take a hue of its own and every
+ * other map's hue would shift at the leg's first frame.
+ */
+export interface SurfaceBlockShadeBlend {
+  from: MorphSystem;
+  to: MorphSystem;
+  path: SetAdmissibleEnds;
+  t: number;
+}
+
+/**
+ * Each slot's colour and trap coordinate on a set-path frame: the two
+ * keyframes' own, read through the path's source maps, lerped at `t`. A
+ * duplicate wears its source's colour at the departure, and the arrival's
+ * palette lands exactly at the arrival.
+ */
+function blendedSlotShade(
+  slots: readonly SurfaceSlot[],
+  blend: SurfaceBlockShadeBlend,
+): { colors: Vec3[]; trapIndices: number[] } {
+  // An active map always has a source at both ends; an inactive one has
+  // no slot.
+  const through = (source: readonly number[]): SurfaceSlot[] =>
+    slots.map((slot) => ({
+      baseIndex: Math.max(0, source[slot.baseIndex] ?? 0),
+    }));
+  const fromSlots = through(blend.path.fromSource);
+  const toSlots = through(blend.path.toSource);
+  const fromColors = surfaceSlotColors(blend.from.transforms, fromSlots);
+  const toColors = surfaceSlotColors(blend.to.transforms, toSlots);
+  const fromTraps = surfaceTrapIndices(blend.from.transforms, fromSlots);
+  const toTraps = surfaceTrapIndices(blend.to.transforms, toSlots);
+  const t = blend.t;
+  return {
+    colors: fromColors.map((c, i) => [
+      c[0] + (toColors[i][0] - c[0]) * t,
+      c[1] + (toColors[i][1] - c[1]) * t,
+      c[2] + (toColors[i][2] - c[2]) * t,
+    ]),
+    trapIndices: fromTraps.map((v, i) => v + (toTraps[i] - v) * t),
+  };
+}
+
+/** A descent frame's per-slot shading: the system's own, or a set-path
+ * frame's blend. */
+function descentSlotShade(
+  transforms: MorphSystem["transforms"],
+  slots: readonly SurfaceSlot[],
+  blend: SurfaceBlockShadeBlend | null,
+): { colors: Vec3[]; trapIndices: number[] } {
+  if (blend !== null) return blendedSlotShade(slots, blend);
+  return {
+    colors: surfaceSlotColors(transforms, slots),
+    trapIndices: surfaceTrapIndices(transforms, slots),
+  };
+}
+
+/**
+ * A built end's attractor bound about the ORIGIN, the bound a set path
+ * prices its neutral fold walls from (`morph.ts`'s `SetPathBounds`): a 3D
+ * IFS's raw bound is a ball about `boundCenter`, so its centre's distance
+ * adds to the radius; a 4D one is origin-centred already. Only the union
+ * kinds take a set path; a forward kind's own ball is returned for
+ * completeness.
+ */
+export function surfaceBlockOriginBound(built: SurfaceBlockBuiltDE): number {
+  if (built.kind === "ifs") {
+    return Math.hypot(...built.de.boundCenter) + built.de.boundingRadius;
+  }
+  return built.de.boundingRadius;
+}
+
+/**
  * Build the frame `system` installs on `session`. A 3D IFS frame certifies
  * its raw attractor about `enclosureCenter`, the leg's placement centre for
- * this sample, when one is given.
+ * this sample, when one is given. A set-path frame passes its `blend`,
+ * which shades its slots from the two keyframes' own palettes.
  */
 export function buildSurfaceBlockFrame(
   session: SurfaceBlockSession,
   system: MorphSystem,
   enclosureCenter: Vec3 | null = null,
+  blend: SurfaceBlockShadeBlend | null = null,
 ): SurfaceBlockFrame {
   const { transforms, finalTransform, symmetry } = system;
   switch (session.kind) {
@@ -159,8 +248,7 @@ export function buildSurfaceBlockFrame(
       const built: SurfaceBlockBuiltDE = { kind: "ifs", de };
       return {
         built,
-        colors: surfaceSlotColors(transforms, slots),
-        trapIndices: surfaceTrapIndices(transforms, slots),
+        ...descentSlotShade(transforms, slots, blend),
         materials: surfaceSlotMaterials(
           transforms,
           slots,
@@ -180,8 +268,7 @@ export function buildSurfaceBlockFrame(
       const built: SurfaceBlockBuiltDE = { kind: "ifs4", de };
       return {
         built,
-        colors: surfaceSlotColors(transforms, slots),
-        trapIndices: surfaceTrapIndices(transforms, slots),
+        ...descentSlotShade(transforms, slots, blend),
         materials: surfaceSlotMaterials(
           transforms,
           slots,

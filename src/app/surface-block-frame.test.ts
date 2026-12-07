@@ -1,6 +1,8 @@
 import { balloonBall, balloonBall4 } from "../fractal/balloon-de";
 import { buildEscapeDE } from "../fractal/escape-de";
+import { lerpSystem, setAdmissibleEnds } from "../fractal/morph";
 import {
+  appendTransform,
   defaultTransforms,
   foldChain,
   mandelbulbClassic,
@@ -17,6 +19,7 @@ import {
   buildSurfaceBlockFrame,
   surfaceBlockEntryBall,
   surfaceBlockMaterialsRefusal,
+  surfaceBlockOriginBound,
   surfaceBlockSessionOf,
   surfaceComputeSwapTarget,
 } from "./surface-block-frame";
@@ -188,6 +191,115 @@ describe("buildSurfaceBlockFrame", () => {
     });
 
     expect(frame.built.kind).toBe("escape4");
+  });
+});
+
+describe("buildSurfaceBlockFrame on a set path", () => {
+  /** The default system and the same with one map appended: a leg whose
+   * set path grows the arriving map out of a duplicate. */
+  function growingLeg() {
+    const a = {
+      transforms: defaultTransforms(),
+      finalTransform: null,
+      symmetry: XZ,
+    };
+    const b = { ...a, transforms: appendTransform(a.transforms, () => 0.5) };
+    const path = setAdmissibleEnds(a, b, { from: 1, to: 1 });
+    if (path === null) throw new Error("expected a set path");
+    return { a, b, path };
+  }
+
+  /** Each of `system`'s maps as a slot of its own: the palette a keyframe
+   * resolves over its own map count. */
+  const ownSlots = (system: { transforms: Transform[] }) =>
+    system.transforms.map((_, baseIndex) => ({ baseIndex }));
+
+  it("shades a between-sample's slots from both keyframes' own palettes, lerped at t", () => {
+    const { a, b, path } = growingLeg();
+    const t = 0.25;
+
+    const frame = buildSurfaceBlockFrame(
+      session("ifs"),
+      lerpSystem(path.from, path.to, t),
+      null,
+      { from: a, to: b, path, t },
+    );
+
+    const fromColors = surfaceSlotColors(a.transforms, ownSlots(a));
+    const toColors = surfaceSlotColors(b.transforms, ownSlots(b));
+    expect(frame.colors).toHaveLength(path.from.transforms.length);
+    frame.colors.forEach((color, j) => {
+      const c0 = fromColors[path.fromSource[j]];
+      const c1 = toColors[path.toSource[j]];
+      color.forEach((v, k) => {
+        expect(v).toBeCloseTo(c0[k] + (c1[k] - c0[k]) * t, 12);
+      });
+    });
+  });
+
+  it("dresses the duplicate in its source map's colour at the departure", () => {
+    const { a, b, path } = growingLeg();
+    const duplicate = path.from.transforms.length - 1;
+
+    const frame = buildSurfaceBlockFrame(
+      session("ifs"),
+      lerpSystem(path.from, path.to, 1e-9),
+      null,
+      { from: a, to: b, path, t: 1e-9 },
+    );
+
+    const fromColors = surfaceSlotColors(a.transforms, ownSlots(a));
+    const source = path.fromSource[duplicate];
+    frame.colors[duplicate].forEach((v, k) => {
+      expect(v).toBeCloseTo(fromColors[source][k], 6);
+    });
+  });
+
+  it("lerps a between-sample's trap coordinates between the keyframes' own", () => {
+    const { a, b, path } = growingLeg();
+    const t = 0.75;
+
+    const frame = buildSurfaceBlockFrame(
+      session("ifs"),
+      lerpSystem(path.from, path.to, t),
+      null,
+      { from: a, to: b, path, t },
+    );
+
+    const fromTraps = surfaceTrapIndices(a.transforms, ownSlots(a));
+    const toTraps = surfaceTrapIndices(b.transforms, ownSlots(b));
+    frame.trapIndices.forEach((v, j) => {
+      const v0 = fromTraps[path.fromSource[j]];
+      const v1 = toTraps[path.toSource[j]];
+      expect(v).toBeCloseTo(v0 + (v1 - v0) * t, 12);
+    });
+  });
+});
+
+describe("surfaceBlockOriginBound", () => {
+  it("bounds a 3D IFS frame about the origin: its centre's distance plus its radius", () => {
+    const transforms = defaultTransforms().map((t) => ({
+      ...t,
+      position: [
+        t.position[0] + 1,
+        t.position[1],
+        t.position[2],
+      ] as typeof t.position,
+    }));
+    const de = buildSurfaceDE(transforms, null, XZ, { schedule: null });
+
+    expect(surfaceBlockOriginBound({ kind: "ifs", de })).toBeCloseTo(
+      Math.hypot(...de.boundCenter) + de.boundingRadius,
+      12,
+    );
+  });
+
+  it("is a 4D frame's own radius, already about the origin", () => {
+    const de = buildSurfaceDE4(pentatope(), null, XZ, { schedule: null });
+
+    expect(surfaceBlockOriginBound({ kind: "ifs4", de })).toBe(
+      de.boundingRadius,
+    );
   });
 });
 

@@ -60,6 +60,7 @@ import { fileURLToPath } from "node:url";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,
+  surfaceBlockLegPath,
   surfaceBlockLegSamples,
   surfaceLegPlacementBall,
   surfaceLegPlacementCenter,
@@ -107,6 +108,7 @@ import { buildEscapeDE } from "../src/fractal/escape-de";
 import type { EscapeDE } from "../src/fractal/escape-de";
 import { buildEscapeDE4 } from "../src/fractal/escape-de-4d";
 import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
+import type { SetAdmissibleEnds } from "../src/fractal/morph";
 import {
   PRESET_FINALS,
   PRESET_FINITE_SOLIDS,
@@ -438,22 +440,70 @@ function judge<P>(
   to: SurfaceBlockLegEnd,
   computeAvailable: boolean,
   program: SurfaceBlockLegProgram<P>,
+  path: SetAdmissibleEnds | null = null,
 ): EngineVerdict {
-  const cheap = admitSurfaceBlockLeg(from, to, { computeAvailable });
+  const cheap = admitSurfaceBlockLeg(from, to, { computeAvailable, path });
   const full = cheap.admitted
-    ? admitSurfaceBlockLeg(from, to, { computeAvailable, program })
+    ? admitSurfaceBlockLeg(from, to, { computeAvailable, program, path })
     : null;
   return { cheap, full };
+}
+
+/** A built end's attractor bound about the ORIGIN (`SetPathBounds`): a 3D
+ * IFS bound's centre offset plus its radius; a 4D one is origin-centred. */
+function originBound(built: BuiltDE): number {
+  if (built.kind === "ifs") {
+    return Math.hypot(...built.de.boundCenter) + built.de.boundingRadius;
+  }
+  return built.de.boundingRadius;
+}
+
+/** The leg's set-admissible path on one engine's routing, its fold walls
+ * priced from the ends' own estimators (what the block player does). */
+function setPathOf(
+  from: SurfaceBlockLegEnd,
+  to: SurfaceBlockLegEnd,
+  computeAvailable: boolean,
+  kind: SurfaceRouteKind,
+  builds: LegBuilds,
+): SetAdmissibleEnds | null {
+  return surfaceBlockLegPath(from, to, computeAvailable, () => ({
+    from: originBound(builds.of(from, kind)),
+    to: originBound(builds.of(to, kind)),
+  }));
+}
+
+interface LegVerdicts {
+  compute: EngineVerdict;
+  webgl: EngineVerdict;
+  /** The set path's verdicts, or null where the leg's path is classic
+   * (then the classic verdict is the leg's on that path too). */
+  setCompute: EngineVerdict | null;
+  setWebgl: EngineVerdict | null;
+  computePath: SetAdmissibleEnds | null;
+  builds: LegBuilds;
 }
 
 function judgeLeg(
   from: SurfaceBlockLegEnd,
   to: SurfaceBlockLegEnd,
-): { compute: EngineVerdict; webgl: EngineVerdict; builds: LegBuilds } {
+  kind: SurfaceRouteKind,
+): LegVerdicts {
   const builds = new LegBuilds();
+  const computePath = setPathOf(from, to, true, kind, builds);
+  const webglPath = setPathOf(from, to, false, kind, builds);
   return {
     compute: judge(from, to, true, computeProgram(builds)),
     webgl: judge(from, to, false, webglProgram(builds)),
+    setCompute:
+      computePath === null
+        ? null
+        : judge(from, to, true, computeProgram(builds), computePath),
+    setWebgl:
+      webglPath === null
+        ? null
+        : judge(from, to, false, webglProgram(builds), webglPath),
+    computePath,
     builds,
   };
 }
@@ -505,9 +555,10 @@ function placementStat(
   to: SurfaceBlockLegEnd,
   kind: SurfaceRouteKind,
   builds: LegBuilds,
+  path: SetAdmissibleEnds | null = null,
 ): PlacementStat {
   const n = SURFACE_BLOCK_LEG_SAMPLES;
-  const samples = surfaceBlockLegSamples(from, to);
+  const samples = surfaceBlockLegSamples(from, to, n, path);
   const builts = samples.map((sample) => builds.of(sample, kind));
   const chosen = builts.map(sessionBall);
   const departure = chosen[0];
@@ -657,6 +708,65 @@ class Column {
   }
 }
 
+/** Why a verdict refused, or "admitted". */
+function verdictReason(v: EngineVerdict): string {
+  if (!v.cheap.admitted) return v.cheap.reason;
+  if (v.full !== null && !v.full.admitted) return v.full.reason;
+  return "admitted";
+}
+
+/** What the set path changes over a set of legs, per engine: the legs it
+ * lifts into place (by why the classic path refused), the legs it loses
+ * (none expected: a leg whose path is classic keeps its verdict), and why
+ * the rest still refuse. Legs whose path is classic are not counted. */
+class Lift {
+  private readonly lifted = new Tally();
+  private readonly lost = new Tally();
+  private readonly still = new Tally();
+  readonly inPlace = { compute: 0, webgl: 0 };
+  readonly classicInPlace = { compute: 0, webgl: 0 };
+  add(
+    engine: "compute" | "webgl",
+    kind: string,
+    classic: EngineVerdict,
+    set: EngineVerdict | null,
+    name: string,
+  ): void {
+    const before = classic.full?.admitted === true;
+    const after = (set ?? classic).full?.admitted === true;
+    if (before) this.classicInPlace[engine]++;
+    if (after) this.inPlace[engine]++;
+    if (set === null) return;
+    if (!before && after) {
+      this.lifted.add(
+        `${engine} ${kind}: was ${reasonClass(verdictReason(classic))}`,
+        name,
+      );
+    } else if (before && !after) {
+      this.lost.add(
+        `${engine} ${kind}: now ${reasonClass(verdictReason(set))}`,
+        name,
+      );
+    } else if (!after) {
+      this.still.add(
+        `${engine} ${kind}: ${reasonClass(verdictReason(set))}`,
+        name,
+      );
+    }
+  }
+  lines(indent: string): string[] {
+    return [
+      `${indent}SET PATH (ifs and ifs4 legs; escape, bulb and an unchanged map structure stay classic): in place on compute ${String(this.classicInPlace.compute)} -> ${String(this.inPlace.compute)}, on WebGL ${String(this.classicInPlace.webgl)} -> ${String(this.inPlace.webgl)}`,
+      `${indent}  lifted into place, by the classic path's refusal:`,
+      ...this.lifted.lines(`${indent}    `),
+      `${indent}  lost (admitted classically, refused on the set path):`,
+      ...this.lost.lines(`${indent}    `),
+      `${indent}  still refused on the set path, by its refusal:`,
+      ...this.still.lines(`${indent}    `),
+    ];
+  }
+}
+
 function time(fn: () => void, n: number): number {
   const t0 = performance.now();
   for (let i = 0; i < n; i++) fn();
@@ -705,6 +815,8 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
   const presetCompute = new Column("COMPUTE (compute available)");
   const presetWebgl = new Column("WEBGL ARMS (no compute)");
   const presetPlacements = new Placements();
+  const presetLift = new Lift();
+  const presetSetPlacements = new Placements();
   let pairs = 0;
   let sameKind = 0;
   for (let i = 0; i < ends.length; i++) {
@@ -715,14 +827,22 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
       if (A.kind !== B.kind) continue;
       sameKind++;
       const name = `${A.p} -> ${B.p}`;
-      const v = judgeLeg(A.end, B.end);
+      const v = judgeLeg(A.end, B.end, A.kind);
       presetCompute.add(A.kind, v.compute, name);
       presetWebgl.add(A.kind, v.webgl, name);
+      presetLift.add("compute", A.kind, v.compute, v.setCompute, name);
+      presetLift.add("webgl", A.kind, v.webgl, v.setWebgl, name);
       if (v.compute.full?.admitted) {
         presetPlacements.add(
           A.kind,
           name,
           placementStat(A.end, B.end, A.kind, v.builds),
+        );
+      } else if (v.setCompute?.full?.admitted) {
+        presetSetPlacements.add(
+          A.kind,
+          name,
+          placementStat(A.end, B.end, A.kind, v.builds, v.computePath),
         );
       }
     }
@@ -738,6 +858,9 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
   say(`  drawn in place on WebGL (${String(presetWebgl.inPlace.length)}):`);
   for (const c of presetWebgl.inPlace) say(`    ${c}`);
   report.push(...presetPlacements.lines("  "));
+  report.push(...presetLift.lines("  "));
+  say("  the set path's lifted compute legs:");
+  report.push(...presetSetPlacements.lines("  "));
   flush("preset pairs");
 
   // EDIT PAIRS
@@ -749,6 +872,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
     const editCompute = new Column("COMPUTE (compute available)");
     const editWebgl = new Column("WEBGL ARMS (no compute)");
     const editPlacements = new Placements();
+    const editLift = new Lift();
     let legs = 0;
     for (const A of ends) {
       for (let seed = 0; seed < EDIT_SEEDS; seed++) {
@@ -762,9 +886,11 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
         if (routeOf(B) !== A.kind) continue; // the edit itself left the route
         legs++;
         const name = `${A.p} #${String(seed)}`;
-        const v = judgeLeg(A.end, B);
+        const v = judgeLeg(A.end, B, A.kind);
         editCompute.add(A.kind, v.compute, name);
         editWebgl.add(A.kind, v.webgl, name);
+        editLift.add("compute", A.kind, v.compute, v.setCompute, name);
+        editLift.add("webgl", A.kind, v.webgl, v.setWebgl, name);
         if (v.compute.full?.admitted) {
           editPlacements.add(
             A.kind,
@@ -780,6 +906,7 @@ it("surface morph path: preset pairs, edit pairs, both engines' programs, costs"
     report.push(...editCompute.lines("    "));
     report.push(...editWebgl.lines("    "));
     report.push(...editPlacements.lines("    "));
+    report.push(...editLift.lines("    "));
     flush(`edit pairs at ${String(amount)}`);
   }
 

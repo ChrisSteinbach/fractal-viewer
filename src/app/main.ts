@@ -158,6 +158,7 @@ import {
   surfaceBlockComputeSystem,
   surfaceBlockEntryBall,
   surfaceBlockMaterialsRefusal,
+  surfaceBlockOriginBound,
   surfaceBlockSessionOf,
   surfaceComputeSwapTarget,
   type SurfaceBlockFrame,
@@ -166,6 +167,8 @@ import {
 } from "./surface-block-frame";
 import {
   admitSurfaceBlockLeg,
+  surfaceBlockLegPath,
+  surfaceBlockLegSystem,
   surfaceLegPlacementBall,
   surfaceLegPlacementCenter,
   type SurfaceBlockLegEnd,
@@ -588,7 +591,7 @@ import type {
   PendingThumbnailPatch,
   ThumbnailPatchStore,
 } from "./thumbnail-patch";
-import type { MorphSystem } from "../fractal/morph";
+import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
 import { createFrameCoalescer } from "./regen-scheduler";
 
 function showError(message: string): void {
@@ -779,8 +782,9 @@ interface SurfaceStateProbe {
    * in place, `leg` whether an inside leg is in flight. `pose` is the
    * block clock's camera: the 3D orbit's theta, or the 4D rotor pair's
    * eight components (p then q). `blend` is the last accepted swap's leg
-   * parameter, and `onDocument` whether that swap installed the document's
-   * own system (null before the block's first swap). */
+   * parameter, `onDocument` whether that swap installed the document's
+   * own system, and `maps` how many active maps it installed (each null
+   * before the block's first swap). */
   motionBlock: {
     session: number;
     swappable: boolean;
@@ -788,6 +792,7 @@ interface SurfaceStateProbe {
     pose: number[];
     blend: number | null;
     onDocument: boolean | null;
+    maps: number | null;
   } | null;
   /** Block swaps accepted over the page's life. */
   motionBlockSwaps: number;
@@ -2276,6 +2281,9 @@ async function main(): Promise<void> {
   interface SurfaceMotionLeg {
     from: MorphSystem;
     to: MorphSystem;
+    /** The set-admissible path the leg draws between the keyframes, or
+     * null for the classic one (surface-block-leg.ts). */
+    path: SetAdmissibleEnds | null;
     fromBall: SurfaceBall;
     toBall: SurfaceBall;
     look: (t: number) => SurfaceLook;
@@ -2367,14 +2375,49 @@ async function main(): Promise<void> {
     return frame;
   }
 
-  /** The balls an inside leg into `next` glides between, or why the leg
-   * cannot morph in the live session. The engines' compiled-program check
-   * is not run here: it costs a frame build per sample, and an engine that
-   * refuses a frame mid-leg leaves its session untouched for the re-entry
-   * fallback. */
-  function admitSurfaceMotionLeg(
-    next: AppState,
-  ): { fromBall: SurfaceBall; toBall: SurfaceBall } | { refusal: string } {
+  /** Why the live session's program cannot draw `path`'s between-samples,
+   * or null. They all share one map structure, so one frame answers for the
+   * leg: the WebGL tracer's variant predicate, or the compute renderer's
+   * `systemMismatch`, neither touching the session. */
+  function surfaceBlockPathProgramRefusal(
+    session: SurfaceBlockSession,
+    from: MorphSystem,
+    to: MorphSystem,
+    path: SetAdmissibleEnds,
+  ): string | null {
+    let frame: SurfaceBlockFrame;
+    try {
+      frame = buildSurfaceBlockFrame(
+        session,
+        surfaceBlockLegSystem(from, to, path, 0.5),
+      );
+    } catch (error) {
+      return `the estimator refused the set path (${error instanceof Error ? error.message : String(error)})`;
+    }
+    const renderer = surfaceComputeRenderer;
+    if (renderer !== null) {
+      return renderer.systemMismatch(surfaceBlockComputeSystem(session, frame));
+    }
+    const built = frame.built;
+    if (built.kind !== "ifs" && built.kind !== "ifs4") return null;
+    return scene.surfaceRetargetMismatch(built);
+  }
+
+  /** The balls an inside leg into `next` glides between and the path it
+   * draws, or why the leg cannot morph in the live session. The engines'
+   * compiled-program check runs once, and only on a set path: a neutral
+   * fold added to a fold-free end changes the descent's program, which no
+   * retarget makes, so that leg plays classically rather than re-entering
+   * at its first frame. Otherwise it is not run here: it costs a frame
+   * build per sample, and an engine that refuses a frame mid-leg leaves
+   * its session untouched for the re-entry fallback. */
+  function admitSurfaceMotionLeg(next: AppState):
+    | {
+        fromBall: SurfaceBall;
+        toBall: SurfaceBall;
+        path: SetAdmissibleEnds | null;
+      }
+    | { refusal: string } {
     const block = surfaceMotionBlock;
     if (block === null || state.renderMode !== "surface") {
       return { refusal: "no Surface block is running" };
@@ -2394,16 +2437,37 @@ async function main(): Promise<void> {
     ) {
       return { refusal: "the shape trap differs between the keyframes" };
     }
-    const admission = admitSurfaceBlockLeg(
-      surfaceBlockLegEndOf(state),
-      surfaceBlockLegEndOf(next),
-      { computeAvailable: surfaceComputeAvailable() },
-    );
-    if (!admission.admitted) return { refusal: admission.reason };
     const session = block.session;
     if (session === null) {
       return { refusal: "the live session cannot swap its system in place" };
     }
+    const computeAvailable = surfaceComputeAvailable();
+    const fromEnd = surfaceBlockLegEndOf(state);
+    const toEnd = surfaceBlockLegEndOf(next);
+    // Each end frame is built at most once, and only when asked for.
+    let departureFrame: SurfaceBlockFrame | string | undefined;
+    let arrivalFrame: SurfaceBlockFrame | string | undefined;
+    const departureOf = (): SurfaceBlockFrame | string =>
+      (departureFrame ??= surfaceBlockEndFrame(session, state));
+    const arrivalOf = (): SurfaceBlockFrame | string =>
+      (arrivalFrame ??= surfaceBlockEndFrame(session, next));
+    // A leg that adds or retires a map, or folds at one end only, draws the
+    // set-admissible path (surface-block-leg.ts), its neutral walls priced
+    // from the two end frames' attractor bounds when it needs them.
+    const path = surfaceBlockLegPath(fromEnd, toEnd, computeAvailable, () => {
+      const from = departureOf();
+      const to = arrivalOf();
+      if (typeof from === "string" || typeof to === "string") return null;
+      return {
+        from: surfaceBlockOriginBound(from.built),
+        to: surfaceBlockOriginBound(to.built),
+      };
+    });
+    const admission = admitSurfaceBlockLeg(fromEnd, toEnd, {
+      computeAvailable,
+      path,
+    });
+    if (!admission.admitted) return { refusal: admission.reason };
     if (admission.kind !== session.kind) {
       return {
         refusal: `the route kind changes (${session.kind} to ${admission.kind})`,
@@ -2414,18 +2478,27 @@ async function main(): Promise<void> {
     // arrival's, in flight or landed.
     let fromBall = block.leg?.toBall ?? block.ball;
     if (fromBall === null) {
-      const departure = surfaceBlockEndFrame(session, state);
+      const departure = departureOf();
       if (typeof departure === "string") return { refusal: departure };
       fromBall = surfaceBlockEntryBall(departure.built);
     }
-    const arrival = surfaceBlockEndFrame(session, next);
+    const arrival = arrivalOf();
     if (typeof arrival === "string") return { refusal: arrival };
     const gates = surfaceBlockMaterialsRefusal(
       scene.surfaceSessionMaterials,
       arrival.materials,
     );
     if (gates !== null) return { refusal: gates };
-    return { fromBall, toBall: surfaceBlockEntryBall(arrival.built) };
+    if (path !== null) {
+      const program = surfaceBlockPathProgramRefusal(
+        session,
+        fromEnd,
+        toEnd,
+        path,
+      );
+      if (program !== null) return { refusal: program };
+    }
+    return { fromBall, toBall: surfaceBlockEntryBall(arrival.built), path };
   }
 
   /** An inside leg: adopt the arriving document now (the Flame blocks'
@@ -2433,7 +2506,11 @@ async function main(): Promise<void> {
    * No Points morph, no pose glide, no session entry, no hold. */
   function launchSurfaceBlockLeg(
     next: AppState,
-    balls: { fromBall: SurfaceBall; toBall: SurfaceBall },
+    admitted: {
+      fromBall: SurfaceBall;
+      toBall: SurfaceBall;
+      path: SetAdmissibleEnds | null;
+    },
     morphMs: number,
     arrival: number,
   ): void {
@@ -2450,12 +2527,13 @@ async function main(): Promise<void> {
     // install, so an entry build still in flight would only make the
     // export's grid settle wait for a result that is thrown away.
     surfaceGrid.cancel();
-    block.ball = balls.fromBall;
+    block.ball = admitted.fromBall;
     block.leg = {
       from,
       to: currentMorphSystem(),
-      fromBall: balls.fromBall,
-      toBall: balls.toBall,
+      path: admitted.path,
+      fromBall: admitted.fromBall,
+      toBall: admitted.toBall,
       look: surfaceLookMorph(fromLook, surfaceLookOf(state)),
       arrival,
       startMs: nowMs(),
@@ -2540,12 +2618,18 @@ async function main(): Promise<void> {
     let system: MorphSystem;
     let frame: SurfaceBlockFrame;
     try {
-      system = lerpSystem(leg.from, leg.to, t);
+      const path = leg.path;
+      system = surfaceBlockLegSystem(leg.from, leg.to, path, t);
+      // The ends are the keyframes' own systems, shaded as their own; a
+      // set path's between-samples blend the two palettes per slot.
       frame = buildSurfaceBlockFrame(
         session,
         system,
         session.kind === "ifs"
           ? surfaceLegPlacementCenter(leg.fromBall, leg.toBall, t)
+          : null,
+        path !== null && t > 0 && t < 1
+          ? { from: leg.from, to: leg.to, path, t }
           : null,
       );
     } catch (error) {
@@ -15760,6 +15844,10 @@ async function main(): Promise<void> {
                     ? null
                     : canonicalJson(surfaceMotionBlockLastSwap.system) ===
                       canonicalJson(morphSystemOf(state)),
+                maps:
+                  surfaceMotionBlockLastSwap?.system.transforms.filter(
+                    (t) => (t.weight ?? 1) > 0,
+                  ).length ?? null,
               },
         motionBlockSwaps: surfaceMotionBlockSwaps,
         settled: completed,

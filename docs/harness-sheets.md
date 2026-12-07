@@ -433,6 +433,21 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   first version chose between each frame's two bound candidates and only
   halved the 3D jumps (edits at 0.5: 17 -> 8 legs, worst 22.2% -> 15.7%),
   because the Ritter fit's own jumps survive any choice between them.
+- SET PATH (2026-12-07; `morph.ts`'s `setAdmissibleEnds` through
+  `surfaceBlockLegPath`, the ifs and ifs4 kinds only): the preset pairs
+  drawn in place go from 20 to 84 on compute and from 15 to 72 on WebGL,
+  and no pair admitted classically is lost. Every lift is a map-count
+  change, the classic path's weight-0 pop: 36 ifs and 28 ifs4 on compute,
+  36 and 21 on WebGL. The edit pairs change no map count and are
+  unchanged. The FOLD half lifts nothing: a fold appearing at one end
+  changes the program, so those pairs still refuse (compute: the march
+  kernel's source, 42 ifs and 25 ifs4; WebGL: the fold lens appearing or
+  going, 32, and the fold frontier against the affine ladders, 10). The
+  player therefore pre-checks the set path's program and plays such a leg
+  classically (open: fr-pqpl). The lifted legs' placements: 1 jump in 36 ifs
+  legs (worst step 1.67% of R, growth 0.98%) and none in 28 ifs4 legs, but
+  growth reaches 36% of R on doubleRotation -> woodGrain, whose step
+  (8.96%) is under four times the lerp's (3.05%).
 
 ## The surface finish's sheet
 

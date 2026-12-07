@@ -295,11 +295,23 @@ they say more.
   one. Every frame applies the block's pose (the 3D orbit, or the 4D
   tumble pushed through `pushSurface4View`). On the same 150 ms live
   throttle, and on every frame of an export (in `tickLogic`, so before
-  the frame's force frame), it swaps in the leg's `lerpSystem` sample as
-  `surface-block-frame.ts` builds it: through `setSystem` on compute and
-  `scene.retargetSurface*` on WebGL. The swap carries the look
-  (`surfaceLookMorph`) and the floor/balloon ball
-  (`surfaceLegPlacementBall`). The block starts on its entry keyframe's
+  the frame's force frame), it swaps in the leg's sample
+  (`surfaceBlockLegSystem`) as `surface-block-frame.ts` builds it: through
+  `setSystem` on compute and `scene.retargetSurface*` on WebGL. The swap
+  carries the look (`surfaceLookMorph`) and the floor/balloon ball
+  (`surfaceLegPlacementBall`). A union-kind leg that adds or retires a map,
+  or folds at one end only, draws the SET PATH (`surfaceBlockLegPath`): an
+  arriving map grows out of a duplicate, each between-sample is shaded
+  from both keyframes' own palettes, and the walls of a neutral fold are
+  priced from the two end frames' origin bounds, built once and only when
+  a fold needs them. The leg's launch prices the set path's program once
+  (`surfaceBlockPathProgramRefusal`: one between-sample, through the
+  compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,
+  the tracers' variant predicate). A fold appearing changes it, and that
+  leg plays classically rather than re-entering at its first frame
+  (open: fr-pqpl). A fold retiring keeps the departure's program until the
+  landing, which installs the fold-free arrival itself: the engine refuses
+  that one swap, and the mid-leg fallback re-enters on the arrival. The block starts on its entry keyframe's
   FIRST FRAME rather than at its resume. That is the hold the session
   door's adapter re-probe must leave standing (`surfaceEntryProbe`).
   A leg re-enters the render (logged; the motion restarts at the arrival,
