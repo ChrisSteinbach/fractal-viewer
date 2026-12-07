@@ -2953,8 +2953,19 @@ async function main(): Promise<void> {
         // disengages when noteRenderProgress's budget-met resume drops
         // `holding` — or, for a render that exits early, when its
         // deactivate drops the mode back to "points".
+        //
+        // A Surface entry deferred behind the session door's adapter
+        // re-probe parks too: the hint is consumed and the entry is coming,
+        // but the mode still reads "points" until the probe lands. Without
+        // this, every frame the probe took was encoded as a Points frame
+        // against a held player clock, so the clip grew by however long
+        // the probe took in real time. Measured on SwiftShader, which has
+        // no adapter, so every stale door re-probes: two or three Points
+        // frames per Surface entry.
         renderParked: () =>
-          timelinePlayer.holding && state.renderMode !== "points",
+          timelinePlayer.holding &&
+          (state.renderMode !== "points" ||
+            surfaceEntryProbe === surfaceReprobeToken),
         nextParkSignal: () =>
           new Promise<void>((resolve) => {
             offlineParkWaiter = resolve;
@@ -9387,7 +9398,8 @@ async function main(): Promise<void> {
    * is still the live token, the entry is coming: the session door has
    * already consumed a timeline leg's mode hint, but the mode stays Points
    * until the probe lands, so tickRender's points-mode release must leave a
-   * timeline hold on that entry standing. */
+   * timeline hold on that entry standing, and an offline export parks on it
+   * (the timeline export's renderParked). */
   let surfaceEntryProbe: number | null = null;
 
   function enterSurfaceSession(): void {
@@ -9403,12 +9415,19 @@ async function main(): Promise<void> {
       const kickMode = state.renderMode;
       surfaceEntryProbe = token;
       void SurfaceComputeRenderer.probeAdapterFresh().then((ok) => {
-        if (surfaceEntryProbe === token) surfaceEntryProbe = null;
-        if (token !== surfaceReprobeToken) return;
-        if (state.renderMode !== kickMode) return;
-        if (ok) noteSurfaceComputeRecovery();
-        else surfaceComputeUnavailableAt = nowMs();
-        surfaceSession.enter();
+        try {
+          if (surfaceEntryProbe === token) surfaceEntryProbe = null;
+          if (token !== surfaceReprobeToken) return;
+          if (state.renderMode !== kickMode) return;
+          if (ok) noteSurfaceComputeRecovery();
+          else surfaceComputeUnavailableAt = nowMs();
+          surfaceSession.enter();
+        } finally {
+          // An offline export parked on this deferred entry re-checks its
+          // park: the entry has happened, or it was superseded and nothing
+          // else may signal.
+          notifyRenderSignal();
+        }
       });
       return;
     }

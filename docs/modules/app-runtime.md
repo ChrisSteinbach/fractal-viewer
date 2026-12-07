@@ -268,7 +268,13 @@ they say more.
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
-  converged still — authored clip length. Inside a continuous-motion
+  converged still — authored clip length. A Surface entry deferred behind
+  the session door's adapter re-probe parks too (`surfaceEntryProbe`): the
+  mode still reads Points until the probe lands, and before this park
+  every frame of that wait was encoded against the held player clock.
+  The timeline-motion-block gate measured two or three such frames per
+  Surface entry on SwiftShader, where no adapter exists and every stale
+  door re-probes. Inside a continuous-motion
   block (`timeline.ts`'s `motionLegKind`) every frame instead commits the
   block clock's pose plus the leg's `lerpSystem`/`flameLookMorph` sample
   as ONE `setSystem` restart (pose staged in, reseeded to the entry
