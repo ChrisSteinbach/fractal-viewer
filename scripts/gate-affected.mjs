@@ -8,9 +8,11 @@
  *   npm run gate:affected                     # dirty tree vs main's merge-base
  *   npm run gate:affected -- --base=main      # explicit base ref
  *   npm run gate:affected -- --base=<sha> --head=<sha>   # a past commit's diff
- *   npm run gate:affected -- --run            # hand the affected GATES to
- *                                             # `npm run verify --` (sheets
- *                                             # print their vitest commands)
+ *   npm run gate:affected -- --run            # hand the affected REGISTERED
+ *                                             # gates to `npm run verify --`
+ *                                             # (unregistered gates and
+ *                                             # sheets print their own
+ *                                             # standalone commands)
  *   npm run gate:affected -- --json           # machine output
  *
  * The mapping is TWO halves (scripts/gate-map.ts owns the semantics): the
@@ -51,6 +53,7 @@ import {
   isInertPath,
 } from "./gate-map.ts";
 import { importClosure } from "./gpu-ci-impact.ts";
+import { handoffCommands } from "./lib/gate-handoff.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -258,12 +261,25 @@ async function main() {
         `  hand-off: npm run verify -- ${commands.verifyGates.join(" ")}`,
       );
     }
+    if (commands.standalone.length > 0) {
+      console.log(
+        `  standalone (not in scripts/lib/gate-registry.mjs, so the warm runner cannot pick their mode; each runs on its own defaults):`,
+      );
+      for (const line of commands.standalone) console.log(`    ${line}`);
+    }
     for (const sheet of commands.sheets) console.log(`  sheet: ${sheet}`);
   }
   if (args.run) {
     const commands = handoff(answer, roster);
+    if (commands.standalone.length > 0) {
+      console.error(
+        `[gate:affected] --run: ${commands.standalone.length} unregistered gate(s) are NOT run; their standalone commands are listed above`,
+      );
+    }
     if (commands.verifyGates.length === 0) {
-      console.log("[gate:affected] nothing affected — nothing to run");
+      console.log(
+        "[gate:affected] no registered gate affected — nothing to run",
+      );
       return;
     }
     console.error(
@@ -281,23 +297,7 @@ async function main() {
   }
 }
 
-/** The warm-runner hand-off: affected gate names for `npm run verify --`,
- * and each affected sheet's own vitest invocation. */
-function handoff(answer, roster) {
-  const verifyGates = [];
-  const sheets = [];
-  for (const entry of answer.affected) {
-    if (entry.kind === "gate") verifyGates.push(entry.name);
-    else {
-      const path = roster.get(entry.name)?.path;
-      if (path)
-        sheets.push(
-          `npx vitest run --config scripts/vitest.harness.config.ts ${path}`,
-        );
-    }
-  }
-  return { verifyGates, sheets };
-}
+const handoff = (answer, roster) => handoffCommands(answer.affected, roster);
 
 main().catch((err) => {
   console.error("[gate:affected] fatal:", err);

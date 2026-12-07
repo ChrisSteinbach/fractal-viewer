@@ -2,17 +2,17 @@
  * THE WARM-RUNNER GATE REGISTRY — which verify gates `npm run verify` can
  * drive, and what each one wants to be told.
  *
- * The orchestrator (scripts/verify.mjs) runs gates it can name here; any
- * other `scripts/*.mjs` path still runs through it, just with NO forwarded
- * flags (the gate's own defaults apply — correct only when the preview
- * server holds the default URL). Entries are keyed by the bare gate name
- * (the script filename minus `.verify.mjs`).
+ * The orchestrator (scripts/verify.mjs) runs gates it can name here. Any
+ * other `scripts/*.mjs` path gets NO forwarded flags, so it runs only under
+ * `--mode=sw` (on its own default URL) and is skipped under any other mode
+ * rather than silently swapping to its own SwiftShader browser. Entries are
+ * keyed by the bare gate name (the script filename minus `.verify.mjs`).
  *
  * THE UPDATE RULE IS THE PRESET SIDE TABLES' RULE: adding a gate means
- * adding its entry in the SAME change. An unlisted gate still runs (by
- * explicit path) but silently forgoes flag forwarding, so a gate author who
- * skips this table is quietly opting their gate out of warm runs — the
- * registry is cheap, fill it in.
+ * adding its entry in the SAME change. An unlisted gate is left out of
+ * real-driver warm runs, and gate:affected prints it as a standalone
+ * command instead of putting it on the hand-off line. The registry is
+ * cheap, fill it in.
  *
  * FIELDS
  *   script     filename under `scripts/`.
@@ -99,6 +99,26 @@ export const GATES = {
     urlFlag: "--url",
   },
 
+  finish: {
+    script: "finish.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
+  "escape-family": {
+    script: "escape-family.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
+  "sphairahedron-family": {
+    script: "sphairahedron-family.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
+  "tiling-ui": {
+    script: "tiling-ui.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   // --mode gates that hardcode the default preview URL ----------------------
   "sphere-inversion-family": {
     script: "sphere-inversion-family.verify.mjs",
@@ -153,6 +173,71 @@ export const GATES = {
     urlFlag: "--url",
   },
 
+  "surface-4d-lift": {
+    script: "surface-4d-lift.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-slab-4d": {
+    script: "surface-slab-4d.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-tiled-slab": {
+    script: "surface-tiled-slab.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-balloon-tint": {
+    script: "surface-balloon-tint.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "balloon-engine-ab": {
+    script: "balloon-engine-ab.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-post": {
+    script: "surface-post.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-tiling": {
+    script: "surface-tiling.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-lattice": {
+    script: "surface-lattice.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "lattice-presentation": {
+    script: "lattice-presentation.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-optics-glsl": {
+    script: "surface-optics-glsl.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-transport-invalidation": {
+    script: "surface-transport-invalidation.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "surface-transport-resolve": {
+    script: "surface-transport-resolve.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
+  "flame-adaptive": {
+    script: "flame-adaptive.verify.mjs",
+    modeFlag: "--display",
+    urlFlag: "--url",
+  },
   // self-contained or pinned gates ------------------------------------------
   "surface-light-guides": {
     script: "surface-light-guides.verify.mjs",

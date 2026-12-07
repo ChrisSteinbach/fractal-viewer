@@ -87,6 +87,7 @@ export const GATE_MAP_MACHINERY: readonly string[] = [
   "scripts/verify.mjs",
   "scripts/lib/verify-plan.mjs",
   "scripts/lib/gate-registry.mjs",
+  "scripts/lib/gate-handoff.mjs",
 ];
 
 /** The table. Grouped by family; the per-entry comment carries the one-line
