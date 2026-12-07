@@ -41,6 +41,22 @@
  *      end, which adds a record and nothing to the set, and the engines'
  *      swaps take a map-count change (compute reallocates its map storage;
  *      WebGL's count is a uniform).
+ *
+ *      On the DESCENT kinds (ifs, ifs4) one part of rule 3 is decided
+ *      exactly rather than by sampling: NO MAP GOES FLAT inside the leg
+ *      ({@link surfaceBlockLegFlatCrossings}). The descent inverts every
+ *      map and divides by a pure fold's weight, so the analyzers refuse a
+ *      map whose linear part is singular (`NEAR_SINGULAR_SIGMA`) or whose
+ *      fold weight is zero (`NEAR_ZERO_FOLD_WEIGHT`), and a scale or weight
+ *      whose sign differs between the path's ends (a mirror flip) passes
+ *      through zero somewhere inside the leg. The k / n samples catch that
+ *      zero only when one lands within the threshold of it: Y scale
+ *      0.5 -> -0.5 refused, 0.5 -> -0.6 was admitted, and the player then
+ *      drew the near-flat frames between two samples. Any continuous path
+ *      from a mirrored map to an unmirrored one goes singular (the
+ *      determinant changes sign), so this is no artifact of the lerp.
+ *      Forward kinds (escape, bulb) never invert a map and keep the sampled
+ *      rule alone.
  *   4. ONE COMPILED PROGRAM holds along the path, when the caller supplies
  *      the session engine's check ({@link SurfaceBlockLegProgram}). What a
  *      program IS belongs to its engine — the compute session's plan shape
@@ -67,6 +83,13 @@ import type {
   SetPathBounds,
 } from "../fractal/morph";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import { transformHasEmitter } from "../fractal/chaos-game";
+import {
+  NEAR_SINGULAR_SIGMA,
+  pureFoldVariation,
+  singularValues3,
+} from "../fractal/surface-de";
+import { pureSwirlFinal } from "../fractal/swirl-lens";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { TwistAuthored } from "../fractal/twist";
@@ -125,9 +148,257 @@ export type SurfaceBlockLegAdmission =
       admitted: false;
       reason: string;
       /** The first refusing sample's k (of n), absent when the endpoints
-       * alone refuse (rules 1 and 2). */
+       * alone refuse (rules 1 and 2) or a map goes flat between samples
+       * (rule 3's exact half, which is no sample's verdict). */
       sample?: number;
     };
+
+/**
+ * Where one map goes flat inside a leg: the factor of its linear part that
+ * reaches zero, and the leg parameter it reaches zero at.
+ */
+export interface SurfaceBlockLegFlatCrossing {
+  /** The map's 0-based index in the path's systems, or `"final"`. */
+  map: number | "final";
+  /** Which factor reaches zero: one of the map's own scale axes (`w` is a
+   * 4D map's W scale), the determinant of its 3D post-affine (`post`), its
+   * post's W scale (`postW`), or the weight of the one fold (on a lens, or
+   * swirl) its descent divides by (`fold`). A scale or post factor at zero
+   * makes the map singular: `M = R · diag(scale) · U` with `U` unit
+   * triangular (`affine.ts`'s `composeAffine`, `affine4.ts`'s
+   * `composeAffine4`), and a 4D post is `W · lift(post)` with `W`'s
+   * determinant its scale (`WPostExtension`). */
+  part: "x" | "y" | "z" | "w" | "post" | "postW" | "fold";
+  /** The leg parameter where it is flat, strictly inside (0, 1). */
+  t: number;
+}
+
+/** Where the flat-crossing probe reads the path: two interior parameters,
+ * so the endpoints' by-reference keyframes and their padding never enter. */
+const FLAT_PROBE_A = 0.25;
+const FLAT_PROBE_B = 0.75;
+/** A zero closer than this to an end is that END's flatness, which the
+ * endpoint samples judge (a keyframe the analyzer itself refuses). */
+const FLAT_END_MARGIN = 1e-9;
+
+const isActiveMap = (t: MorphSystem["transforms"][number]): boolean =>
+  (t.weight ?? 1) > 0;
+
+/** The zero inside (0, 1) of the line through `(A, qa)` and `(B, qb)`, or
+ * null: every factor below is a `lerp` of the two ends, so two interior
+ * readings fix it exactly. A constant factor never crosses here; one that
+ * is zero throughout is flat at every sample, which rule 3 refuses. */
+function linearZero(qa: number, qb: number): number | null {
+  if (qa === qb) return null;
+  const t = FLAT_PROBE_A + ((FLAT_PROBE_B - FLAT_PROBE_A) * qa) / (qa - qb);
+  return t > FLAT_END_MARGIN && t < 1 - FLAT_END_MARGIN ? t : null;
+}
+
+function det3(m: readonly number[]): number {
+  return (
+    m[0] * (m[4] * m[8] - m[5] * m[7]) -
+    m[1] * (m[3] * m[8] - m[5] * m[6]) +
+    m[2] * (m[3] * m[7] - m[4] * m[6])
+  );
+}
+
+/**
+ * The first parameter inside (0, 1) where a post-affine whose nine entries
+ * each `lerp` between the probe readings `ma` and `mb` goes flat, or null.
+ * The determinant of an entrywise-linear matrix is a cubic in t, so its
+ * critical points cut (0, 1) into monotone pieces: a piece holds a zero
+ * exactly when its ends differ in sign (or one is zero). A zero that only
+ * TOUCHES (identity -> a half turn: det = (1 - 2t)², which never changes
+ * sign) sits on a critical point, so each interior critical point is also
+ * judged as the analyzer judges a stage, by its smallest singular value
+ * against `NEAR_SINGULAR_SIGMA`.
+ */
+function postZero(ma: readonly number[], mb: readonly number[]): number | null {
+  const matrixAt = (t: number): number[] => {
+    const s = (t - FLAT_PROBE_A) / (FLAT_PROBE_B - FLAT_PROBE_A);
+    return ma.map((v, i) => v + (mb[i] - v) * s);
+  };
+  const at = (t: number): number => det3(matrixAt(t));
+  // The cubic's coefficients from four exact readings (Newton forward
+  // differences at h = 1/3, in u = 3t).
+  const y0 = at(0);
+  const y1 = at(1 / 3);
+  const y2 = at(2 / 3);
+  const y3 = at(1);
+  const d1 = y1 - y0;
+  const d2 = y2 - 2 * y1 + y0;
+  const d3 = y3 - 3 * y2 + 3 * y1 - y0;
+  // p'(u) = d1 + d2 (2u - 1) / 2 + d3 (3u² - 6u + 2) / 6, as a quadratic.
+  const qa = d3 / 2;
+  const qb = d2 - d3;
+  const qc = d1 - d2 / 2 + d3 / 3;
+  const cuts: number[] = [0, 1];
+  if (qa !== 0) {
+    const disc = qb * qb - 4 * qa * qc;
+    if (disc >= 0) {
+      const r = Math.sqrt(disc);
+      for (const u of [(-qb - r) / (2 * qa), (-qb + r) / (2 * qa)]) {
+        if (u > 0 && u < 3) cuts.push(u / 3);
+      }
+    }
+  } else if (qb !== 0) {
+    const u = -qc / qb;
+    if (u > 0 && u < 3) cuts.push(u / 3);
+  }
+  cuts.sort((p, q) => p - q);
+  const zeros: number[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const zero = monotoneZero(at, cuts[i], cuts[i + 1]);
+    if (zero !== null) zeros.push(zero);
+  }
+  for (const c of cuts) {
+    if (
+      c > 0 &&
+      c < 1 &&
+      singularValues3(matrixAt(c)).min < NEAR_SINGULAR_SIGMA
+    ) {
+      zeros.push(c);
+    }
+  }
+  const inside = zeros.filter(
+    (t) => t > FLAT_END_MARGIN && t < 1 - FLAT_END_MARGIN,
+  );
+  return inside.length > 0 ? Math.min(...inside) : null;
+}
+
+/** The zero of `f` on `[lo, hi]`, where `f` is monotone, or null when its
+ * ends share a sign: bisected to float resolution. */
+function monotoneZero(
+  f: (t: number) => number,
+  start: number,
+  end: number,
+): number | null {
+  let lo = start;
+  let hi = end;
+  let flo = f(lo);
+  const fhi = f(hi);
+  if (flo === 0) return lo;
+  if (fhi === 0) return hi;
+  if (Math.sign(flo) === Math.sign(fhi)) return null;
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    const fmid = f(mid);
+    if (fmid === 0) return mid;
+    if (Math.sign(fmid) === Math.sign(flo)) {
+      lo = mid;
+      flo = fmid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+/** The single fold (or, on a lens, swirl) a map's descent divides by, or
+ * null: the analyzers' own carve-outs, `pureFoldVariation` and
+ * `pureSwirlFinal`. */
+function nonlinearOf(
+  t: MorphSystem["transforms"][number],
+  map: number | "final",
+): { type: string; weight: number } | null {
+  return pureFoldVariation(t) ?? (map === "final" ? pureSwirlFinal(t) : null);
+}
+
+/** One map's earliest flat crossing between its two probe readings. The
+ * factors are the ones the analyzers judge a map flat by
+ * (`NEAR_SINGULAR_SIGMA`, `NEAR_ZERO_FOLD_WEIGHT`): the scale axes, the
+ * post-affine (which a shape emitter's step skips, so its pose is priced
+ * without one) and the weight of the one fold the descent divides by. */
+function mapFlatCrossing(
+  a: MorphSystem["transforms"][number],
+  b: MorphSystem["transforms"][number],
+  map: number | "final",
+): SurfaceBlockLegFlatCrossing | null {
+  const zeros: [SurfaceBlockLegFlatCrossing["part"], number | null][] = [
+    ["x", linearZero(a.scale[0], b.scale[0])],
+    ["y", linearZero(a.scale[1], b.scale[1])],
+    ["z", linearZero(a.scale[2], b.scale[2])],
+  ];
+  // A non-flat pair's W scale is always emitted (morph.ts's lerpW); a
+  // flat pair's lifts as its mean contraction, zero only with all three.
+  if (a.w?.scale !== undefined && b.w?.scale !== undefined) {
+    zeros.push(["w", linearZero(a.w.scale, b.w.scale)]);
+  }
+  const emitter = transformHasEmitter(a) && transformHasEmitter(b);
+  if (!emitter && a.post !== undefined && b.post !== undefined) {
+    zeros.push(["post", postZero(a.post.m, b.post.m)]);
+  }
+  const postWa = a.w?.post?.scale;
+  const postWb = b.w?.post?.scale;
+  if (!emitter && postWa !== undefined && postWb !== undefined) {
+    zeros.push(["postW", linearZero(postWa, postWb)]);
+  }
+  // One fold of one type at both readings lerps its weight linearly
+  // (morph.ts's lerpVariations); a type change blends two variations
+  // between them, which no descent takes and rule 3 refuses.
+  const fa = emitter ? null : nonlinearOf(a, map);
+  const fb = emitter ? null : nonlinearOf(b, map);
+  if (fa !== null && fb !== null && fa.type === fb.type) {
+    zeros.push(["fold", linearZero(fa.weight, fb.weight)]);
+  }
+  let first: SurfaceBlockLegFlatCrossing | null = null;
+  for (const [part, t] of zeros) {
+    if (t !== null && (first === null || t < first.t)) first = { map, part, t };
+  }
+  return first;
+}
+
+/**
+ * Every map that goes FLAT strictly inside the leg from `from` to `to`
+ * (the path's own ends: a set path's, else the keyframes), one entry per
+ * map at its earliest crossing, base maps in index order and then the
+ * final transform. Read off the path `lerpSystem` itself draws, at two
+ * interior parameters: each factor is a `lerp` of the ends, so the two
+ * readings fix its line, and a post's determinant its cubic, exactly. A map
+ * inactive at both ends never draws and is skipped; one active at either
+ * end draws strictly inside the leg, where its weight is positive.
+ */
+export function surfaceBlockLegFlatCrossings(
+  from: MorphSystem,
+  to: MorphSystem,
+): SurfaceBlockLegFlatCrossing[] {
+  const a = lerpSystem(from, to, FLAT_PROBE_A);
+  const b = lerpSystem(from, to, FLAT_PROBE_B);
+  const crossings: SurfaceBlockLegFlatCrossing[] = [];
+  a.transforms.forEach((ta, i) => {
+    const tb = b.transforms[i];
+    if (tb === undefined || !(isActiveMap(ta) || isActiveMap(tb))) return;
+    const crossing = mapFlatCrossing(ta, tb, i);
+    if (crossing !== null) crossings.push(crossing);
+  });
+  const fa = a.finalTransform ?? null;
+  const fb = b.finalTransform ?? null;
+  if (fa !== null && fb !== null) {
+    const crossing = mapFlatCrossing(fa, fb, "final");
+    if (crossing !== null) crossings.push(crossing);
+  }
+  return crossings;
+}
+
+/** The console's account of `crossings`: which map, which factor, where. */
+function flatCrossingReason(
+  crossings: readonly SurfaceBlockLegFlatCrossing[],
+): string {
+  const parts = crossings.map((c) => {
+    const owner =
+      c.map === "final" ? "the final transform" : `map ${c.map + 1}`;
+    const factor =
+      c.part === "post"
+        ? "post-affine"
+        : c.part === "postW"
+          ? "post's W scale"
+          : c.part === "fold"
+            ? "fold weight"
+            : `${c.part.toUpperCase()} scale`;
+    return `${owner}'s ${factor} at t = ${c.t.toFixed(2)}`;
+  });
+  return `a map goes flat inside the leg (${parts.join("; ")})`;
+}
 
 /**
  * The system a leg draws at `t`: the keyframes themselves at and past the
@@ -294,6 +565,18 @@ export function admitSurfaceBlockLeg<P>(
     );
     if (kind === null) {
       kind = route.kind;
+      // Rule 3's exact half (module doc), on the path the samples below
+      // read: a descent refuses a flat map wherever it falls, not only
+      // where a sample happens to land on it.
+      if (kind === "ifs" || kind === "ifs4") {
+        const flat = surfaceBlockLegFlatCrossings(
+          path?.from ?? from,
+          path?.to ?? to,
+        );
+        if (flat.length > 0) {
+          return { admitted: false, reason: flatCrossingReason(flat) };
+        }
+      }
     } else if (route.kind !== kind) {
       return {
         admitted: false,

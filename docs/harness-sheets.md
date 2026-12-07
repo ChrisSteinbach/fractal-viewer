@@ -435,30 +435,41 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   because the Ritter fit's own jumps survive any choice between them.
 - SET PATH (2026-12-07; `morph.ts`'s `setAdmissibleEnds` through
   `surfaceBlockLegPath`, the ifs and ifs4 kinds only): the preset pairs
-  drawn in place go from 20 to 84 on compute and from 15 to 72 on WebGL,
+  drawn in place go from 20 to 79 on compute and from 15 to 67 on WebGL,
   and no pair admitted classically is lost. Every lift is a map-count
-  change, the classic path's weight-0 pop: 36 ifs and 28 ifs4 on compute,
-  36 and 21 on WebGL. The edit pairs change no map count and are
+  change, the classic path's weight-0 pop: 31 ifs and 28 ifs4 on compute,
+  31 and 21 on WebGL. The edit pairs change no map count and are
   unchanged. The FOLD half lifts nothing: a fold appearing at one end
   changes the program, so those pairs still refuse (compute: the march
-  kernel's source, 42 ifs and 25 ifs4; WebGL: the fold lens appearing or
-  going, 32, and the fold frontier against the affine ladders, 10). The
+  kernel's source, 39 ifs and 25 ifs4; WebGL: the fold lens appearing or
+  going, 30, and the fold frontier against the affine ladders, 9). The
   player therefore pre-checks the set path's program, and such a leg ENTERS
   its session once on the path's departure end (`surfaceBlockLegEntryEnd`).
-  The lifted legs' placements: 1 jump in 36 ifs
+  The lifted legs' placements: 1 jump in 31 ifs
   legs (worst step 1.67% of R, growth 0.98%) and none in 28 ifs4 legs, but
   growth reaches 36% of R on doubleRotation -> woodGrain, whose step
-  (8.96%) is under four times the lerp's (3.05%).
+  (8.96%) is under four times the lerp's (3.05%). RE-MEASURED the same day
+  after the admission's exact flat-crossing rule
+  (`surfaceBlockLegFlatCrossings`): the first run read 84 and 72, 36 ifs
+  lifts on each engine, and 42 / 32 / 10 fold refusals. The difference is
+  11 ifs set-path legs on each engine (e.g. menger -> chiral, chiral ->
+  fourFinishes) whose Y scale changes sign: the sampled rule admitted the 5
+  whose zero falls between two of the k / 32 samples, and the player drew
+  near-flat frames there. All 11 now refuse as a map going flat. On the
+  classic path the same rule refuses 50 preset pairs (32 + 16 + 2 ifs),
+  every one already refused by another rule there, so the classic counts
+  stand.
 - ENTERED (2026-12-07): each set-path leg whose program refuses at an
   INTERIOR sample (the player prices one between-sample) judged again from
-  the entry end. In place after the entry: compute 39 of 42 ifs and 6 of 8
-  ifs4, WebGL 39 of 42 ifs (29 fold lens, 10 descent core). Still refused
+  the entry end. In place after the entry: compute 36 of 39 ifs and 6 of 8
+  ifs4, WebGL 36 of 39 ifs (27 fold lens, 9 descent core). Still refused
   after it, the same refusal class: 3 ifs on each engine (e.g.
   mandelboxKifs -> fourFinishes) and 2 compute ifs4 (e.g. twistedSponge4
   -> hyperkifs); the player meets those mid-leg and re-enters on the
   arrival. The other 17 compute ifs4 program refusals are at the landing
   alone, a fold retiring, which the mid-leg fallback already draws. Preset
-  pairs in place on compute: 84 -> 129. The player enters on compute only:
+  pairs in place on compute: 79 -> 121 (the first run's 84 -> 129 counted
+  the flat-crossing legs above). The player enters on compute only:
   on WebGL the entry end is too slow to trace (`docs/modules/app-runtime.md`,
   the block player). The edit pairs change no structure and enter nothing.
 
