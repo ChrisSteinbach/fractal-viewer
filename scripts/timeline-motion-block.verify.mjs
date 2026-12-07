@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * The continuous-motion block gate: end-to-end PASS/FAIL verification, in a
- * real headless browser, that a timeline block of flagged Flame keyframes
- * EXPORTS as a moving, morphing flame — every frame a converged flame of the
- * interpolated system at the motion clock's pose — in 3D AND in 4D.
+ * real browser, that a timeline block of flagged Flame keyframes EXPORTS as
+ * a moving, morphing flame — every frame a converged flame of the
+ * interpolated system at the motion clock's pose — and that a block of
+ * flagged Surface keyframes exports as ONE live Surface session swapped in
+ * place every frame, in 3D AND in 4D.
  *
  * WHAT IT DRIVES, through the panel only (no app internals): two Flame
  * keyframes per dimension, both flagged with the row's ↻ toggle, the second
@@ -67,7 +69,63 @@
  * frames in 10 s (44 block frames compared, worst pose |diff| 1.5e-15),
  * 60 fps 240 frames in 37 s (89 compared, worst 1.5e-15).
  *
- *   node scripts/timeline-motion-block.verify.mjs [url]     # default :4173
+ * THE SURFACE ROWS drive three Surface keyframes per case through the
+ * panel, all flagged, morph/hold 0.5 s each, each case in a browser context
+ * of its own: K1 the preset as it enters Surface; K2 with Transform
+ * 1's Position X moved by -0.15, a leg the block must morph IN PLACE; K3
+ * with the balloon echo turned on, a leg it must REFUSE (the balloon is the
+ * session entry's choice) and play classically. They read `?surfacestate`
+ * at every encode and assert:
+ *
+ *   - the authored length (3 s at 30 fps), the MP4's sample count,
+ *     BT.709 limited range, and a decode that is a picture;
+ *   - ONE Surface session, on the case's expected engine, holds the whole
+ *     first block: the in-place leg never re-enters the render;
+ *   - exactly one swap per leg frame, plus the landing swap;
+ *   - the blend climbs through intermediates and lands EXACTLY on 1, on
+ *     the one swap that installs the arrival document's own system;
+ *   - the pose moves every block frame (3D orbit theta; 4D rotor pair);
+ *   - the balloon leg is refused with its reason, plays classically, and
+ *     the block restarts in a NEW session at its arrival.
+ *
+ * Its MODES: `--mode=sw` (the default) runs the Flame rows and both
+ * Surface cases on headless SwiftShader, which has no WebGPU adapter, so
+ * Surface traces on the WebGL arms (the 4D fragment tracer included), at
+ * 160x100: every exported Surface frame is one full-quality trace, and at
+ * 320x200 the balloon keyframe's first one passed the app's 60 s capture
+ * spend ceiling, which aborts the export. With no adapter, every stale
+ * Surface door re-probes for one before entering, so this mode is where
+ * the authored-length row catches an export that encodes during that
+ * wait. `--mode=x11::0` (the Xwayland cookie exported, docs/gates.md)
+ * runs the Surface rows alone on the shared real-driver launcher, at
+ * 960x540: the routing's own engines (3D WebGL, 4D compute) and their
+ * mirrors through `?surfacecompute` and `?surfacegl`, so every swap path
+ * the block has is exported. The 4D WebGL mirror runs only with
+ * `--unsafe-4d-webgl`: it has page-faulted this GPU (open: fr-bnas), and
+ * SwiftShader's 4D case covers that swap path meanwhile. The Flame rows
+ * are judged where they were measured, on SwiftShader. `--only=flame` or
+ * `--only=surface` narrows a run.
+ *
+ * MEASURED at introduction, the Surface rows, every one passing. The real
+ * driver (RX 7900 XTX, radeonsi, quiet baseline certified), 960x540:
+ * Surface 3D 17 s, 3D compute 27-31 s, 4D 29-31 s. The 4D WebGL mirror ran
+ * clean in four of six runs (18-20 s) and page-faulted the GPU in two.
+ * SwiftShader, 160x100: Surface 3D 253 s (its clip 229 s), 4D 486 s (431
+ * s); the Flame rows there kept their introduction times (3D 19 s, 15 fps
+ * 10 s, 60 fps 37 s, 4D 28 s). Every Surface case: 90 frames, the block
+ * from frame 15, 16 swaps over its 15 leg frames, the blend 0 -> 1 through
+ * 14 intermediates, and 15 classic frames before the new session.
+ * NON-VACUITY, on the real driver across all four cases: deleting the
+ * export guard on the block's live swap throttle (`offlineExport === null
+ * &&`, so export frames wait out its 150 ms) fails the swap-count row
+ * alone ("4 swaps over 15 leg frames"; that run's 4D WebGL clip also
+ * decoded black, the GPU fault above); holding the swap's blend short of
+ * 1 (`smoothstep(Math.min(t, 0.999))`) fails the blend and landing rows
+ * alone.
+ *
+ *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
+ *       [--only=flame|surface] [--unsafe-4d-webgl]
+ *       [--url=<url> | <url>]   # default :4173
  *
  * Serve a production build first (`npm run build && npm run preview`); the
  * dev server works too. Exit 0 = every assertion held. Exit 1 = a failure.
@@ -75,12 +133,32 @@
 import http from "node:http";
 import { chromium } from "playwright-core";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 
 let url = "https://localhost:4173";
+let mode = "sw";
+let only = null;
+let unsafe4dWebgl = false;
 for (const arg of process.argv.slice(2)) {
   if (arg.startsWith("--url=")) url = arg.slice(6);
+  else if (arg.startsWith("--mode=")) mode = arg.slice(7);
+  else if (arg.startsWith("--only=")) only = arg.slice(7);
+  else if (arg === "--unsafe-4d-webgl") unsafe4dWebgl = true;
   else if (!arg.startsWith("--")) url = arg;
 }
+if (only !== null && only !== "flame" && only !== "surface") {
+  console.error(`--only must be flame or surface (got ${only})`);
+  process.exit(2);
+}
+if (mode !== "sw" && !/^x11:.+/.test(mode)) {
+  console.error(`--mode must be sw or x11:<display> (got ${mode})`);
+  process.exit(2);
+}
+// The Flame rows are judged where they were measured: the headless
+// SwiftShader browser's CPU flame backend. A real-driver run is for the
+// Surface rows, whose engines the driver decides.
+const runFlame = mode === "sw" && only !== "surface";
+const runSurface = only !== "flame";
 url = url.replace(/\/+$/, "");
 await guardFreshDist({ url });
 
@@ -240,7 +318,16 @@ async function exportClip(page, fps) {
     await wait(100);
     const t0 = performance.now();
     document.getElementById("timelineExportBtn").click();
+    // The status card says when the app gave the export up (a frame past
+    // its spend ceiling, an encoder death): stop waiting and report why.
+    let failure = null;
     while (window.__clip === null && performance.now() - t0 < 900000) {
+      const card =
+        document.getElementById("clipExportText")?.textContent?.trim() ?? "";
+      if (/^Export failed/.test(card)) {
+        failure = card;
+        break;
+      }
       await wait(1000);
     }
     // The downloaded bytes, for the playability rows (decoded outside
@@ -264,6 +351,7 @@ async function exportClip(page, fps) {
       ),
       encoders: window.__encodes.size,
       posts: window.__posts,
+      failure,
     };
   }, fps);
 }
@@ -283,7 +371,7 @@ function framePoses(r) {
  * origin into a fresh page's <video>, three frames drawn and measured
  * (mean and spread of luma, and the corner pixel).
  */
-async function decodeClip(clip) {
+async function decodeClip(clip, times = [0.5, 2.0, 3.5]) {
   const server = http.createServer((req, res) => {
     if (req.url === "/clip.mp4") {
       res.writeHead(200, { "content-type": "video/mp4" });
@@ -297,7 +385,7 @@ async function decodeClip(clip) {
   const page = await browser.newPage();
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    return await page.evaluate(async () => {
+    return await page.evaluate(async (times) => {
       const video = document.getElementById("v");
       if (video.readyState < 2) {
         await new Promise((resolve, reject) => {
@@ -311,7 +399,7 @@ async function decodeClip(clip) {
       c.height = 90;
       const g = c.getContext("2d", { willReadFrequently: true });
       const frames = [];
-      for (const t of [0.5, 2.0, 3.5]) {
+      for (const t of times) {
         video.currentTime = t;
         await new Promise((resolve) => (video.onseeked = resolve));
         g.drawImage(video, 0, 0, 160, 90);
@@ -333,7 +421,7 @@ async function decodeClip(clip) {
         });
       }
       return { duration: video.duration, frames };
-    });
+    }, times);
   } catch (e) {
     return { error: String(e) };
   } finally {
@@ -429,6 +517,338 @@ function spsColour(buf) {
   return { primaries: u(8), transfer: u(8), matrix: u(8), fullRange };
 }
 
+// ── The Surface legs ──────────────────────────────────────────────────────
+
+/** Every Surface keyframe's morph and hold, in seconds: six segments make
+ * the clip (K1's arrival, its hold, the in-place leg, K2's hold, the
+ * refused leg, K3's hold). */
+const SURFACE_SEGMENT_S = 0.5;
+
+/** The Surface cases' clip rate, in both modes. At 15 fps this timeline
+ * exports 48 frames for an authored 45, identically on SwiftShader and on
+ * the real driver: the timeline export's own overrun at that rate, not the
+ * block's (open: fr-xrf7). At 30 fps it is exact. */
+const SURFACE_FPS = 30;
+
+/** Which cases each mode runs, and the engine each must be on. SwiftShader
+ * has no WebGPU adapter here, so both of its cases trace on the WebGL arms
+ * (the 4D fragment tracer included). The real driver runs the routing's own
+ * choice (3D WebGL, 4D compute) AND its mirror through the routing hatches,
+ * so every swap path the block has is exported (the 4D WebGL mirror only on
+ * request: see its entry). */
+const SURFACE_CASES = {
+  sw: [
+    {
+      name: "Surface 3D",
+      preset: "default",
+      query: "",
+      engine: "webgl",
+    },
+    {
+      name: "Surface 4D",
+      preset: "swirlPentatope",
+      query: "",
+      engine: "webgl",
+    },
+  ],
+  x11: [
+    { name: "Surface 3D", preset: "default", query: "", engine: "webgl" },
+    {
+      name: "Surface 3D compute",
+      preset: "default",
+      query: "&surfacecompute",
+      engine: "compute",
+    },
+    {
+      name: "Surface 4D",
+      preset: "swirlPentatope",
+      query: "",
+      engine: "compute",
+    },
+    {
+      name: "Surface 4D WebGL",
+      preset: "swirlPentatope",
+      query: "&surfacegl",
+      engine: "webgl",
+      // On the RX 7900 XTX this tracer has page-faulted the GPU on this
+      // preset, the balloon echo on or off: the kernel resets the ring, the
+      // page loses its WebGL context, and every other GPU client on the
+      // desktop takes the reset too. Run only on request (open: fr-bnas).
+      // SwiftShader's 4D case covers this swap path meanwhile, with no GPU
+      // to fault.
+      gpuFault: true,
+    },
+  ],
+};
+
+/**
+ * Author a three-keyframe Surface timeline through the panel and export it:
+ * K1 the preset as it enters Surface; K2 the same with Transform 1's
+ * Position X moved by -0.15, a leg the block must morph IN PLACE; K3 with
+ * the balloon echo turned on, a leg the block must REFUSE (the balloon is
+ * the session entry's choice) and play classically. All three rows are
+ * flagged and every morph and hold set to SURFACE_SEGMENT_S. The hooks
+ * record the `?surfacestate` probe at every encode.
+ */
+async function runSurfaceCase(page, { preset, query, fps }) {
+  await page.goto(`${url}/?surfacestate${query}`);
+  await page.waitForFunction(
+    () =>
+      document.getElementById("timelineAddBtn") &&
+      typeof window.__surfaceState === "function",
+  );
+  const authored = await page.evaluate(
+    async ({ preset, segmentS }) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const fire = (el, type) =>
+        el.dispatchEvent(new Event(type, { bubbles: true }));
+      const drawn = async () => {
+        const t0 = performance.now();
+        while (performance.now() - t0 < 900000) {
+          const s = window.__surfaceState();
+          if (s.mode === "surface" && s.firstFrame) return true;
+          await wait(250);
+        }
+        return false;
+      };
+      const addKeyframe = async () => {
+        await wait(500);
+        const ok = await drawn();
+        document.getElementById("timelineAddBtn").click();
+        await wait(500);
+        return ok;
+      };
+      await wait(2000);
+      const sel = document.getElementById("presetSelect");
+      sel.value = preset;
+      fire(sel, "change");
+      await wait(3000);
+      if (window.__surfaceState().mode !== "surface") {
+        document.getElementById("modeSurfaceBtn").click();
+      }
+      const k1 = await addKeyframe();
+      Array.from(document.querySelectorAll("#transformList .transform-btn"))
+        .find(
+          (b) => b.querySelector(".name")?.textContent.trim() === "Transform 1",
+        )
+        ?.click();
+      await wait(300);
+      const posX = document.querySelector(
+        'input[type="range"][aria-label="Position X"]',
+      );
+      if (posX) {
+        posX.value = String(Number(posX.value) - 0.15);
+        fire(posX, "input");
+        fire(posX, "change");
+      }
+      const k2 = await addKeyframe();
+      const balloon = document.getElementById("balloonEchoCheckbox");
+      const balloonWas = balloon.checked;
+      balloon.click();
+      const balloonOn = !balloonWas && balloon.checked;
+      const k3 = await addKeyframe();
+      const rows = () => document.querySelectorAll(".timeline-step");
+      for (let i = 0; i < rows().length; i++) {
+        document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
+        await wait(200);
+      }
+      for (const field of [0, 1]) {
+        for (let r = 0; r < rows().length; r++) {
+          const input = rows()[r].querySelectorAll("input[type='number']")[
+            field
+          ];
+          input.value = String(segmentS);
+          fire(input, "change");
+          await wait(100);
+        }
+      }
+      const steps = JSON.parse(
+        localStorage.getItem("fractal-viewer:timeline"),
+      ).steps;
+
+      // Pass-through observers (see runCase): the probe at every encode,
+      // the clip's blob, and the app's console.info lines.
+      window.__encodes = new Map();
+      const encode = VideoEncoder.prototype.encode;
+      VideoEncoder.prototype.encode = function (...a) {
+        if (!window.__encodes.has(this)) window.__encodes.set(this, []);
+        const s = window.__surfaceState();
+        window.__encodes.get(this).push({
+          mode: s.mode,
+          engine: s.engine,
+          session: s.session,
+          swaps: s.motionBlockSwaps,
+          block: s.motionBlock,
+        });
+        return encode.apply(this, a);
+      };
+      const create = URL.createObjectURL;
+      URL.createObjectURL = function (b) {
+        if (b instanceof Blob && /video/.test(b.type)) {
+          window.__clip = b.size;
+          window.__clipBlob = b;
+        }
+        return create.call(this, b);
+      };
+      window.__infos = [];
+      const info = console.info;
+      console.info = function (...a) {
+        window.__infos.push(String(a[0]));
+        return info.apply(this, a);
+      };
+      return {
+        drawn: k1 && k2 && k3,
+        nudged: posX !== null,
+        balloonOn,
+        steps: steps.map((s) => ({
+          mode: s.mode,
+          motionSpeed: s.motionSpeed,
+        })),
+        flagged: Array.from(rows()).every((r) =>
+          r.classList.contains("in-motion-block"),
+        ),
+      };
+    },
+    { preset, segmentS: SURFACE_SEGMENT_S },
+  );
+  const clip = await exportClip(page, fps);
+  const infos = await page.evaluate(() => window.__infos);
+  // Evidence for a flat clip: whether the scene's WebGL context is lost.
+  const contextLost = await page.evaluate(() => {
+    const gl = document
+      .querySelector("canvas[role='application']")
+      ?.getContext("webgl2");
+    return gl ? gl.isContextLost() : null;
+  });
+  return { ...authored, ...clip, infos, contextLost };
+}
+
+/** The rows a Surface block's export must pass (see the header). */
+async function checkSurfaceClip(tag, r, { fps, engine }) {
+  const seconds = 6 * SURFACE_SEGMENT_S;
+  check(r.drawn, `${tag} every keyframe was added on a drawn Surface frame`);
+  check(
+    r.nudged && r.balloonOn,
+    `${tag} through the panel, Transform 1's Position X moved for the second keyframe and the balloon echo turned on for the third only`,
+  );
+  check(
+    r.steps.length === 3 &&
+      r.steps.every((s) => s.mode === "surface" && s.motionSpeed !== undefined),
+    `${tag} three flagged Surface keyframes in the store (${JSON.stringify(r.steps)})`,
+  );
+  check(r.flagged, `${tag} all three rows show as a motion block`);
+  const expected = Math.round(seconds * fps);
+  check(
+    r.clip !== null && r.clip > 0,
+    `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
+  );
+  check(
+    r.frames.length === expected,
+    `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps (got ${r.frames.length})`,
+  );
+  const clip = Buffer.from(r.clipB64, "base64");
+  const stsz = clip.indexOf(Buffer.from("stsz"));
+  const samples = stsz < 0 ? -1 : clip.readUInt32BE(stsz + 12);
+  check(
+    samples === expected,
+    `${tag} the MP4 holds ${expected} samples (got ${samples})`,
+  );
+  const colour = clip.length > 0 ? spsColour(clip) : { error: "no clip" };
+  check(
+    colour.primaries === 1 &&
+      colour.transfer === 1 &&
+      colour.matrix === 1 &&
+      colour.fullRange === 0,
+    `${tag} SPS colour is BT.709 limited range (${JSON.stringify(colour)})`,
+  );
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [seconds * 0.4, seconds * 0.6, seconds * 0.95])
+      : { error: "no clip" };
+  check(
+    pb.error === undefined && pb.frames.every((f) => f.spread >= 8),
+    `${tag} the clip decodes to a picture, not a flat colour (${JSON.stringify(pb)}; WebGL context lost: ${String(r.contextLost)})`,
+  );
+
+  // THE FIRST BLOCK: from its first frame, the run of frames it holds.
+  const f = r.frames;
+  const first = f.findIndex((s) => s.block !== null);
+  check(
+    first > 0,
+    `${tag} the block starts mid-clip, at the entry keyframe's arrival (frame ${first})`,
+  );
+  if (first <= 0) return;
+  const session = f[first].session;
+  let end = first;
+  while (
+    end + 1 < f.length &&
+    f[end + 1].block !== null &&
+    f[end + 1].session === session
+  ) {
+    end++;
+  }
+  const run = f.slice(first, end + 1);
+  check(
+    run.every(
+      (s) =>
+        s.mode === "surface" &&
+        s.engine === engine &&
+        s.block.session === session &&
+        s.block.swappable,
+    ),
+    `${tag} one ${engine} Surface session holds the whole block (${run.length} frames in session ${session})`,
+  );
+  const deltas = run.map((s, i) => (i === 0 ? 0 : s.swaps - run[i - 1].swaps));
+  const swapAt = deltas.flatMap((d, i) => (d > 0 ? [i] : []));
+  const legFrames = run.filter((s) => s.block.leg).length;
+  check(
+    deltas.every((d) => d === 0 || d === 1) &&
+      legFrames > 0 &&
+      swapAt.length === legFrames + 1,
+    `${tag} one in-place swap per leg frame, plus the landing (${swapAt.length} swaps over ${legFrames} leg frames)`,
+  );
+  const blends = swapAt.map((i) => run[i].block.blend);
+  check(
+    blends.length >= 3 &&
+      blends.every((b, k) => k === 0 || b > blends[k - 1]) &&
+      blends.slice(1, -1).every((b) => b > 0 && b < 1) &&
+      blends.at(-1) === 1,
+    `${tag} the blend climbs through intermediates and lands exactly on 1 (${blends.map((b) => b.toFixed(3)).join(" ")}; last ${String(blends.at(-1))})`,
+  );
+  check(
+    run[swapAt.at(-1)]?.block.onDocument === true &&
+      swapAt.slice(0, -1).every((i) => run[i].block.onDocument === false),
+    `${tag} the landing swap installs the arrival document's own system, and no earlier swap does`,
+  );
+  const poses = run.map((s) => s.block.pose.join(","));
+  check(
+    poses.every((p, i) => i === 0 || p !== poses[i - 1]),
+    `${tag} the pose moves on every block frame (${poses.length} frames, ${run[0].block.pose.length === 1 ? "3D orbit" : "4D rotor"})`,
+  );
+
+  // THE REFUSED LEG: logged, played classically, and the block restarts
+  // in a fresh session on its arrival's first frame.
+  const reason = "the balloon is on at one keyframe only";
+  const refusal = r.infos.find(
+    (m) =>
+      m.includes("continuous-motion Surface leg re-enters the render") &&
+      m.includes(reason),
+  );
+  check(
+    refusal !== undefined,
+    `${tag} the balloon leg is refused with its reason (${refusal ?? r.infos.join(" | ")})`,
+  );
+  const after = f.slice(end + 1);
+  const restart = after.findIndex((s) => s.block !== null);
+  check(
+    restart > 0 &&
+      after.slice(0, restart).every((s) => s.block === null) &&
+      after[restart].session > session &&
+      after[restart].block.session === after[restart].session,
+    `${tag} the refused leg plays classically and the block restarts in a new session (${restart} classic frames, session ${session} -> ${String(after[restart]?.session)})`,
+  );
+}
+
 try {
   const page = await browser.newPage({
     ignoreHTTPSErrors: true,
@@ -442,7 +862,7 @@ try {
     const expected = 4 * fps;
     check(
       r.clip !== null && r.clip > 0,
-      `${tag} a clip downloaded (${String(r.clip)} bytes, ${r.secs} s)`,
+      `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
     );
     check(
       r.frames.length === expected,
@@ -524,20 +944,27 @@ try {
     }
   }
 
-  for (const c of [
-    {
-      name: "3D",
-      first: "default",
-      second: "sierpinski",
-      secondPalette: "sunset",
-    },
-    {
-      name: "4D",
-      first: "pentatope",
-      second: "sixteenCell",
-      secondPalette: "sunset",
-    },
-  ]) {
+  if (!runFlame) {
+    log(
+      `skip   the Flame cases (${only === "surface" ? "--only=surface" : "judged on SwiftShader: --mode=sw"})`,
+    );
+  }
+  for (const c of !runFlame
+    ? []
+    : [
+        {
+          name: "3D",
+          first: "default",
+          second: "sierpinski",
+          secondPalette: "sunset",
+        },
+        {
+          name: "4D",
+          first: "pentatope",
+          second: "sixteenCell",
+          secondPalette: "sunset",
+        },
+      ]) {
     const r = await runCase(page, c);
     const tag = `${c.name}:`;
     check(
@@ -578,6 +1005,78 @@ try {
         compared >= 30 && worst < 1e-6,
         `${tag} each block frame's pose matches the 30 fps export at the same time (${compared} frames, worst |diff| ${worst.toExponential(2)})`,
       );
+    }
+  }
+  if (runSurface) {
+    // The Surface cases run in a browser of their own: the real driver's
+    // through the shared launcher, SwiftShader's a fresh launch at the
+    // small canvas its cases need (the header): the export encodes the
+    // canvas, and every exported Surface frame is a full-quality trace.
+    const real = mode !== "sw";
+    const surfaceBrowser = real
+      ? await launchSurfaceBrowser(mode)
+      : await chromium.launch({
+          executablePath: chromium.executablePath(),
+          headless: true,
+          args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
+        });
+    try {
+      const fps = SURFACE_FPS;
+      for (const c of SURFACE_CASES[real ? "x11" : "sw"]) {
+        if (c.gpuFault && !unsafe4dWebgl) {
+          log(
+            `skip   ${c.name}: it has page-faulted this GPU (open: fr-bnas); --unsafe-4d-webgl runs it`,
+          );
+          continue;
+        }
+        const t0 = Date.now();
+        // A context per case, so each is a fresh visitor. The saved
+        // document carries scene content a preset load keeps, in storage
+        // and in the URL hash, which outranks storage. The balloon echo is
+        // one such field: inherited, it rides the first two keyframes and
+        // every block frame traces it.
+        const context = await surfaceBrowser.newContext({
+          ignoreHTTPSErrors: true,
+          viewport: real
+            ? { width: 960, height: 540 }
+            : { width: 160, height: 100 },
+        });
+        const sp = await context.newPage();
+        sp.on("pageerror", (e) => pageErrors.push(e.message));
+        // A heartbeat, so a slow software case shows where it is.
+        const beat = setInterval(() => {
+          sp.evaluate(() => {
+            const s = window.__surfaceState?.();
+            const n = window.__encodes
+              ? Math.max(
+                  0,
+                  ...[...window.__encodes.values()].map((e) => e.length),
+                )
+              : 0;
+            return s
+              ? `${s.mode}/${s.engine} session ${s.session} encodes ${n} ` +
+                  `swaps ${s.motionBlockSwaps} block ${s.motionBlock ? (s.motionBlock.leg ? "leg" : "hold") : "-"} ` +
+                  `${document.getElementById("surfaceProgress")?.textContent?.trim() ?? ""}`
+              : "booting";
+          })
+            .then((line) =>
+              log(
+                `  ${c.name} @${Math.round((Date.now() - t0) / 1000)} s: ${line}`,
+              ),
+            )
+            .catch(() => {});
+        }, 30000);
+        try {
+          const r = await runSurfaceCase(sp, { ...c, fps });
+          await checkSurfaceClip(`${c.name}:`, r, { fps, engine: c.engine });
+        } finally {
+          clearInterval(beat);
+          await context.close();
+        }
+        log(`${c.name}: case took ${Math.round((Date.now() - t0) / 1000)} s`);
+      }
+    } finally {
+      await surfaceBrowser.close();
     }
   }
   check(

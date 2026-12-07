@@ -57,7 +57,9 @@
  * runs this player on a VIRTUAL clock and parks that clock through the
  * hold — the render converges in real time, no frames are captured, and
  * `resume()`'s re-anchor lands against the parked reading — so even a
- * render-keyframe timeline exports at its authored length there.
+ * render-keyframe timeline exports at its authored length there. Not yet
+ * when a held leg's morph ends between frames: the re-anchor then keeps
+ * that leg's rounding (open: fr-xrf7).
  *
  * ## Catch-up: at most one leg per poll, always the latest due
  *

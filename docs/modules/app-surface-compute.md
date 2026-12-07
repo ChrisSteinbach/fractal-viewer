@@ -170,7 +170,11 @@ they say more.
   escape4 and bulb only — a subject kind refuses until it is pinned the
   same way. Pinned over the fake device: after a swap the storage
   buffers and the next params upload are BYTE-EQUAL to a fresh create of
-  the new system, all five kinds. A system EDIT still re-enters.
+  the new system, all five kinds. Exported end to end by
+  `scripts/timeline-motion-block.verify.mjs`'s Surface rows on the real
+  driver (SwiftShader has no adapter), 3D and 4D: one session per block,
+  one swap per leg frame, the landing on the arrival's own system. A
+  system EDIT still re-enters.
   scene.ts presents frames as a DataTexture through the shared surface
   blit; main.ts routes and choreographs. Where a fragment arm exists,
   fallback is one-way — create failure or device loss re-enters the

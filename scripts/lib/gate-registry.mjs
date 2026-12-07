@@ -85,6 +85,13 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  // The Flame rows are judged on SwiftShader, so an x11 mode runs the
+  // Surface rows alone (the gate says so in its own output).
+  "timeline-motion-block": {
+    script: "timeline-motion-block.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
 
   // --mode gates that hardcode the default preview URL ----------------------
   "sphere-inversion-family": {
@@ -143,12 +150,6 @@ export const GATES = {
   // self-contained or pinned gates ------------------------------------------
   "surface-light-guides": {
     script: "surface-light-guides.verify.mjs",
-    modeFlag: null,
-    pinnedMode: "sw",
-    urlFlag: "positional",
-  },
-  "timeline-motion-block": {
-    script: "timeline-motion-block.verify.mjs",
     modeFlag: null,
     pinnedMode: "sw",
     urlFlag: "positional",
