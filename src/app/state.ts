@@ -23,6 +23,7 @@ import type {
   RampPalette,
   RgbStop,
 } from "../fractal/palette";
+import type { MorphSystem } from "../fractal/morph";
 import type { Rng } from "../fractal/rng";
 import { mulberry32 } from "../fractal/rng";
 import type { TilingSpec } from "../fractal/tiling";
@@ -3985,4 +3986,30 @@ export function setGroundPlane(
   groundPlane: boolean,
 ): AppState {
   return { ...state, groundPlane };
+}
+
+/** A document's morphable system: what `lerpSystem` interpolates, for
+ * every morph of a document (a Points morph, a continuous-motion Surface
+ * leg and the Timeline panel's verdict on one alike). */
+export function morphSystemOf(
+  s: Pick<
+    AppState,
+    | "transforms"
+    | "finalTransform"
+    | "symmetry"
+    | "shapeTrap"
+    | "condensationDepthBand"
+    | "tiling"
+    | "sphairahedron"
+  >,
+): MorphSystem {
+  return {
+    transforms: s.transforms,
+    finalTransform: s.finalTransform ?? null,
+    symmetry: s.symmetry,
+    shapeTrap: s.shapeTrap ?? null,
+    condensationDepthBand: s.condensationDepthBand ?? null,
+    tiling: s.tiling ?? null,
+    sphairahedron: s.sphairahedron ?? null,
+  };
 }

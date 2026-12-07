@@ -319,6 +319,43 @@ they say more.
   ORIGIN (a 3D ball's centre distance plus its radius; a 4D ball is
   already origin-centred), which prices the set path's neutral fold
   walls.
+- `surface-leg-verdict.ts` — what an inside Surface leg does when it
+  plays, decided ONCE for the block player and the Timeline panel, so the
+  panel cannot promise a morph the player refuses. `surfaceLegLaunch` is
+  the player's launch admission, in its order: no tiling, one shape trap,
+  `surface-block-leg.ts`'s rules on the leg's path (the set path where it
+  applies), a session that swaps in place on the path's route kind, both
+  end frames (an estimator refusal or authored glass), one material
+  wire's gates, and on a set path the program check (a change ENTERS on
+  compute and refuses on WebGL). What only a live session knows is
+  INJECTED: main.ts passes its session, its installed wire and its
+  engine's check; the panel passes the same three made from the departure
+  keyframe's own frame (`surfaceLegSessionOf`). Every refusal carries a
+  `code` with the fields a reader needs to act on it; `reason` stays the
+  console's sentence. `surfaceLegForecast` adds what the player meets
+  after the launch, judged by each engine's own comparison
+  (`surfaceLegProgramMismatch`): compute plans both frames under the
+  settings main.ts creates a glass-free session with
+  (`surfaceLegComputeSettings`) and the WebGPU default workgroup-storage
+  limit, and compares the plan shapes `setSystem` compares; WebGL
+  compares the tracers' system wants through the predicates their
+  variants call (`app-surface-webgl.md`). The outcomes: `in-place`;
+  `enters` (one re-render at the start, and a second on arrival when
+  `landing` is set); `lands` (morphs, then re-renders on its arrival);
+  `jumps` (its first frame needs another program, so it re-enters on its
+  arrival with no morph); `points`. STEADY STATE is what lets the
+  departure keyframe stand in for the live session: an in-place leg keeps
+  its program to a landing that therefore shares it, and every other
+  outcome re-enters on its arrival, which the next leg departs from. The
+  midpoint answers for every between-sample (rule 3 gives them one route
+  kind and one record count), built without the placement centre and the
+  palette blend, which no program reads. `SurfaceLegFrames` memoizes
+  frames by role, session and system: the player's next departure is its
+  last arrival, and the panel's re-forecasts rebuild only edited
+  keyframes. `surfaceLegForecastCopy` words a forecast for a timeline row
+  or the live line under Add keyframe: every line within the panel's
+  24-word note budget, each refusal with the change that lets the leg
+  morph, pinned exhaustively by its test.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

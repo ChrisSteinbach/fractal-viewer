@@ -3851,6 +3851,86 @@ export interface Surface4SystemVariant {
   rebuild: string | null;
 }
 
+/** The arms a 4D IFS DE asks the tracer to compile, as
+ * {@link surface4SystemProgramMismatch} compares them: the part of
+ * {@link surface4SystemVariant} that is the system's own (the 3D
+ * `SurfaceSystemProgram`, one dimension up). The 4D descent has no fold
+ * arm to flip: its segment-exact core sweeps fold branches either way. */
+export type Surface4SystemProgram = Pick<
+  Surface4SystemVariant,
+  | "wantCondensation"
+  | "wantSchedule"
+  | "wantChaos"
+  | "wantSwirlLens"
+  | "condensationKey"
+>;
+
+/** {@link Surface4SystemProgram} plus the condensation shapes it keys. */
+export type Surface4SystemWants = Surface4SystemProgram &
+  Pick<Surface4SystemVariant, "condensationShapes">;
+
+/** {@link Surface4SystemWants} of `de`: what {@link surface4SystemVariant}
+ * compares against the installed defines. */
+export function surface4SystemWants(de: SurfaceDE4): Surface4SystemWants {
+  const emitters = de.condensation?.emitters ?? [];
+  const condensationShapes =
+    emitters.length > 0 ? emitters.map((emitter) => emitter.shape) : null;
+  return {
+    wantCondensation: emitters.length > 0 ? 1 : 0,
+    wantSchedule: de.schedule && de.schedule.depth > 0 ? 1 : 0,
+    wantChaos: de.chaos ? 1 : 0,
+    wantSwirlLens: de.foldFinal ? 1 : 0,
+    condensationShapes,
+    condensationKey: condensationShapes
+      ? JSON.stringify(condensationShapes)
+      : null,
+  };
+}
+
+/** Why the 4D tracer's program for `live` cannot draw `next` without a
+ * rebuild, or null: every flip of {@link surface4SystemVariant} that reads
+ * the system (the 3D `surfaceSystemProgramMismatch`, one dimension up). */
+export function surface4SystemProgramMismatch(
+  live: Surface4SystemProgram,
+  next: Surface4SystemProgram,
+): string | null {
+  const flips: [boolean, string][] = [
+    [
+      live.wantCondensation !== next.wantCondensation ||
+        live.condensationKey !== next.condensationKey,
+      "the condensation shapes change",
+    ],
+    [
+      live.wantSchedule !== next.wantSchedule,
+      "the hybrid schedule appears or goes",
+    ],
+    [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
+    [
+      live.wantSwirlLens !== next.wantSwirlLens,
+      "the swirl lens appears or goes",
+    ],
+  ];
+  return flips.find(([flipped]) => flipped)?.[1] ?? null;
+}
+
+/** The program `material` holds, read back from its defines and stored
+ * key: raw where a define may never have been set, as the 3D twin reads. */
+function installedSurface4SystemProgram(
+  material: THREE.ShaderMaterial,
+): Surface4SystemProgram {
+  const d = material.defines;
+  const keys = material.userData as {
+    surfaceCondensationShapeKey4?: string | null;
+  };
+  return {
+    wantCondensation: d.SURFACE4_CONDENSATION as 0 | 1,
+    wantSchedule: d.SURFACE4_SCHEDULE === 1 ? 1 : 0,
+    wantChaos: d.SURFACE4_CHAOS === 1 ? 1 : 0,
+    wantSwirlLens: d.SURFACE4_SWIRL_LENS === 1 ? 1 : 0,
+    condensationKey: keys.surfaceCondensationShapeKey4 ?? null,
+  };
+}
+
 /**
  * The variant {@link setSurfaceSystem4} selects for `de` — condensation,
  * schedule, xaos and swirl-lens arms, plus the finite tiling wall split's
@@ -3867,45 +3947,28 @@ export function surface4SystemVariant(
   de: SurfaceDE4,
   tiling: ResolvedTiling | null,
 ): Surface4SystemVariant {
-  const emitters = de.condensation?.emitters ?? [];
-  const wantCondensation = emitters.length > 0 ? 1 : 0;
-  const wantSchedule = de.schedule && de.schedule.depth > 0 ? 1 : 0;
-  const wantChaos = de.chaos ? 1 : 0;
-  const wantSwirlLens = de.foldFinal ? 1 : 0;
-  const condensationShapes =
-    emitters.length > 0 ? emitters.map((emitter) => emitter.shape) : null;
-  const condensationKey = condensationShapes
-    ? JSON.stringify(condensationShapes)
-    : null;
+  const wants = surface4SystemWants(de);
+  const {
+    wantCondensation,
+    wantSchedule,
+    wantChaos,
+    wantSwirlLens,
+    condensationShapes,
+    condensationKey,
+  } = wants;
   const slabCapable =
     tiling !== null &&
     !isResolvedLatticeTiling(tiling) &&
     wantCondensation === 0 &&
     wantSwirlLens === 0 &&
     slabExact4(de);
-  const d = material.defines;
-  const data = material.userData as {
-    surfaceCondensationShapeKey4?: string | null;
-    surface4SlabCapable?: boolean;
-  };
+  const data = material.userData as { surface4SlabCapable?: boolean };
+  const program = surface4SystemProgramMismatch(
+    installedSurface4SystemProgram(material),
+    wants,
+  );
   const flips: [boolean, string][] = [
-    [
-      d.SURFACE4_CONDENSATION !== wantCondensation ||
-        (data.surfaceCondensationShapeKey4 ?? null) !== condensationKey,
-      "the condensation shapes change",
-    ],
-    [
-      (d.SURFACE4_SCHEDULE === 1 ? 1 : 0) !== wantSchedule,
-      "the hybrid schedule appears or goes",
-    ],
-    [
-      (d.SURFACE4_CHAOS === 1 ? 1 : 0) !== wantChaos,
-      "the xaos graph appears or goes",
-    ],
-    [
-      (d.SURFACE4_SWIRL_LENS === 1 ? 1 : 0) !== wantSwirlLens,
-      "the swirl lens appears or goes",
-    ],
+    [program !== null, program ?? ""],
     [
       (data.surface4SlabCapable ?? false) !== slabCapable,
       "the tiling wall split's exactness flips",

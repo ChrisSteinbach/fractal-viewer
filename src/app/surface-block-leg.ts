@@ -142,16 +142,37 @@ export interface SurfaceBlockLegOptions<P> {
   program?: SurfaceBlockLegProgram<P>;
 }
 
+/** A subject block rule 1 refuses, as the console names it. */
+export type SurfaceBlockLegSubject =
+  "sphere-inversion" | "finite solid" | "Menger carve" | "sphairahedron";
+
+/** A field rule 2 holds fixed. */
+export type SurfaceBlockLegFixedField =
+  "schedule" | "chainTwist" | "balloon" | "floor" | "lighting";
+
+/** Which rule refused a leg, with what a reader needs to act on it. The
+ * `reason` beside it is the console's sentence; this is the panel's. */
+export type SurfaceBlockLegRule =
+  | { code: "subject"; subject: SurfaceBlockLegSubject }
+  | { code: "fixed"; field: SurfaceBlockLegFixedField }
+  | { code: "flat"; flat: SurfaceBlockLegFlatCrossing[] }
+  /** A sample has no Surface route: an end itself, or the path between. */
+  | { code: "route"; at: "departure" | "arrival" | "path"; note: string }
+  | { code: "kind"; from: SurfaceRouteKind; to: SurfaceRouteKind }
+  | { code: "records"; from: number; to: number }
+  | { code: "program" };
+
+export type SurfaceBlockLegRefusal = SurfaceBlockLegRule & {
+  admitted: false;
+  reason: string;
+  /** The first refusing sample's k (of n), absent when the endpoints
+   * alone refuse (rules 1 and 2) or a map goes flat between samples
+   * (rule 3's exact half, which is no sample's verdict). */
+  sample?: number;
+};
+
 export type SurfaceBlockLegAdmission =
-  | { admitted: true; kind: SurfaceRouteKind }
-  | {
-      admitted: false;
-      reason: string;
-      /** The first refusing sample's k (of n), absent when the endpoints
-       * alone refuse (rules 1 and 2) or a map goes flat between samples
-       * (rule 3's exact half, which is no sample's verdict). */
-      sample?: number;
-    };
+  { admitted: true; kind: SurfaceRouteKind } | SurfaceBlockLegRefusal;
 
 /**
  * Where one map goes flat inside a leg: the factor of its linear part that
@@ -485,9 +506,9 @@ export function surfaceBlockLegPath(
   computeAvailable: boolean,
   bounds: () => SetPathBounds | null,
 ): SetAdmissibleEnds | null {
-  const kind = routeKindOf(from, computeAvailable);
+  const kind = surfaceBlockLegKindOf(from, computeAvailable);
   if (kind !== "ifs" && kind !== "ifs4") return null;
-  if (routeKindOf(to, computeAvailable) !== kind) return null;
+  if (surfaceBlockLegKindOf(to, computeAvailable) !== kind) return null;
   return setAdmissibleEnds(from, to, bounds);
 }
 
@@ -513,8 +534,9 @@ function routeSample(
   );
 }
 
-/** The route kind `end` enters on, or null when it has none. */
-function routeKindOf(
+/** The route kind `end` enters on, or null when it has none: the session
+ * a block entered on `end` would run. */
+export function surfaceBlockLegKindOf(
   end: SurfaceBlockLegEnd,
   computeAvailable: boolean,
 ): SurfaceRouteKind | null {
@@ -533,11 +555,20 @@ export function admitSurfaceBlockLeg<P>(
   if (subject !== null) {
     return {
       admitted: false,
+      code: "subject",
+      subject,
       reason: `a ${subject} block bakes its construction when the session is created`,
     };
   }
   const fixed = fixedFieldChange(from, to);
-  if (fixed !== null) return { admitted: false, reason: fixed };
+  if (fixed !== null) {
+    return {
+      admitted: false,
+      code: "fixed",
+      field: fixed.field,
+      reason: fixed.reason,
+    };
+  }
 
   const path = options.path ?? null;
   const samples = surfaceBlockLegSamples(from, to, options.samples, path);
@@ -547,12 +578,17 @@ export function admitSurfaceBlockLeg<P>(
     const route = routeSample(sample, options.computeAvailable);
     if (route.status === "ineligible" || route.kind === null) {
       const note = route.note ?? "no estimator routes it";
+      const at =
+        k === 0 ? "departure" : k === samples.length - 1 ? "arrival" : "path";
       return {
         admitted: false,
+        code: "route",
+        at,
+        note,
         reason:
-          k === 0
+          at === "departure"
             ? `the departing keyframe has no Surface route (${note})`
-            : k === samples.length - 1
+            : at === "arrival"
               ? `the arriving keyframe has no Surface route (${note})`
               : `the path leaves Surface (${note})`,
         sample: k,
@@ -574,12 +610,20 @@ export function admitSurfaceBlockLeg<P>(
           path?.to ?? to,
         );
         if (flat.length > 0) {
-          return { admitted: false, reason: flatCrossingReason(flat) };
+          return {
+            admitted: false,
+            code: "flat",
+            flat,
+            reason: flatCrossingReason(flat),
+          };
         }
       }
     } else if (route.kind !== kind) {
       return {
         admitted: false,
+        code: "kind",
+        from: kind,
+        to: route.kind,
         reason: `the route kind changes (${kind} to ${route.kind})`,
         sample: k,
       };
@@ -594,6 +638,9 @@ export function admitSurfaceBlockLeg<P>(
     } else if (count !== records) {
       return {
         admitted: false,
+        code: "records",
+        from: records,
+        to: count,
         reason: `the descent record count changes (${String(records)} to ${String(count)})`,
         sample: k,
       };
@@ -602,7 +649,13 @@ export function admitSurfaceBlockLeg<P>(
   if (kind === null) {
     // Unreachable: there are always at least two samples, and the first
     // either refused or set the kind.
-    return { admitted: false, reason: "the leg has no samples" };
+    return {
+      admitted: false,
+      code: "route",
+      at: "departure",
+      note: "the leg has no samples",
+      reason: "the leg has no samples",
+    };
   }
 
   const program = options.program;
@@ -610,7 +663,9 @@ export function admitSurfaceBlockLeg<P>(
     const live = program.of(samples[0], kind);
     for (let k = 1; k < samples.length; k++) {
       const why = program.mismatch(live, program.of(samples[k], kind));
-      if (why !== null) return { admitted: false, reason: why, sample: k };
+      if (why !== null) {
+        return { admitted: false, code: "program", reason: why, sample: k };
+      }
     }
   }
   return { admitted: true, kind };
@@ -673,7 +728,9 @@ export function surfaceLegPlacementBall(
 }
 
 /** The subject block `end` carries, by its user-facing name, or null. */
-function subjectBlockOf(end: SurfaceBlockLegEnd): string | null {
+function subjectBlockOf(
+  end: SurfaceBlockLegEnd,
+): SurfaceBlockLegSubject | null {
   if (end.sphereInversion) return "sphere-inversion";
   if (end.finiteSolid) return "finite solid";
   if (end.mengerTwist) return "Menger carve";
@@ -698,28 +755,40 @@ function fixedFieldsOf(
 function fixedFieldChange(
   from: SurfaceBlockLegEnd,
   to: SurfaceBlockLegEnd,
-): string | null {
+): { field: SurfaceBlockLegFixedField; reason: string } | null {
   if (
     canonicalJson(from.schedule ?? null) !== canonicalJson(to.schedule ?? null)
   ) {
-    return "the hybrid schedule differs between the keyframes";
+    return {
+      field: "schedule",
+      reason: "the hybrid schedule differs between the keyframes",
+    };
   }
   if (
     canonicalJson(from.chainTwist ?? null) !==
     canonicalJson(to.chainTwist ?? null)
   ) {
-    return "the chain twist differs between the keyframes";
+    return {
+      field: "chainTwist",
+      reason: "the chain twist differs between the keyframes",
+    };
   }
   if (from.balloonEcho !== to.balloonEcho) {
-    return "the balloon is on at one keyframe only";
+    return {
+      field: "balloon",
+      reason: "the balloon is on at one keyframe only",
+    };
   }
   if (from.groundPlane !== to.groundPlane) {
-    return "the floor is on at one keyframe only";
+    return { field: "floor", reason: "the floor is on at one keyframe only" };
   }
   const rig = (end: SurfaceBlockLegEnd): number | null =>
     end.lighting ? end.lighting.lights.length : null;
   if (rig(from) !== rig(to)) {
-    return "the lighting rig differs in shape between the keyframes";
+    return {
+      field: "lighting",
+      reason: "the lighting rig differs in shape between the keyframes",
+    };
   }
   return null;
 }

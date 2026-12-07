@@ -8567,6 +8567,110 @@ export interface SurfaceSystemVariant {
   rebuild: string | null;
 }
 
+/** The arms a 3D IFS DE asks the tracer to compile, as
+ * {@link surfaceSystemProgramMismatch} compares them: the part of
+ * {@link surfaceSystemVariant} that is the system's own. The rest of a
+ * variant is the material's state (the floor, the arm it sits on, the
+ * tiling, the optics gate), which a continuous-motion leg holds fixed. */
+export type SurfaceSystemProgram = Pick<
+  SurfaceSystemVariant,
+  | "wantFolds"
+  | "wantLens"
+  | "wantSchedule"
+  | "wantCondensation"
+  | "wantChaos"
+  | "wantPost"
+  | "hasPosts"
+  | "condensationKey"
+>;
+
+/** {@link SurfaceSystemProgram} plus the condensation shapes it keys. */
+export type SurfaceSystemWants = SurfaceSystemProgram &
+  Pick<SurfaceSystemVariant, "condensationShapes">;
+
+/** {@link SurfaceSystemWants} of `de`: what {@link surfaceSystemVariant}
+ * compares against the installed defines. */
+export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
+  const schedule = de.schedule && de.schedule.depth > 0 ? de.schedule : null;
+  const emitters = de.condensation?.emitters ?? [];
+  const hasFolds = de.maps.some((map) => map.foldKind !== SURFACE_FOLD_NONE);
+  const hasPosts =
+    (de.foldFinal !== null && de.foldFinal.postInvM !== null) ||
+    de.maps.some((map) => map.postInvM !== null);
+  const wantCondensation = emitters.length > 0 ? 1 : 0;
+  const condensationShapes = wantCondensation
+    ? emitters.map((emitter) => emitter.shape)
+    : null;
+  return {
+    wantFolds: hasFolds ? 1 : 0,
+    wantLens: de.foldFinal ? 1 : 0,
+    wantSchedule: schedule ? 1 : 0,
+    wantCondensation,
+    wantChaos: de.chaos ? 1 : 0,
+    wantPost: hasPosts ? 1 : 0,
+    hasPosts,
+    condensationShapes,
+    condensationKey: condensationShapes
+      ? condensationShapeKey(condensationShapes)
+      : null,
+  };
+}
+
+/** Why the 3D tracer's program for `live` cannot draw `next` without a
+ * rebuild, or null: every flip of {@link surfaceSystemVariant} that reads
+ * the system. The variant asks it of the installed material's program
+ * ({@link installedSurfaceSystemProgram}); a continuous-motion leg's
+ * pre-flight asks it of two frames that no material holds yet. */
+export function surfaceSystemProgramMismatch(
+  live: SurfaceSystemProgram,
+  next: SurfaceSystemProgram,
+): string | null {
+  const flips: [boolean, string][] = [
+    [
+      live.wantFolds !== next.wantFolds,
+      "the descent core changes (fold frontier vs affine ladders)",
+    ],
+    [live.wantLens !== next.wantLens, "the fold lens appears or goes"],
+    [
+      live.wantSchedule !== next.wantSchedule,
+      "the hybrid schedule appears or goes",
+    ],
+    [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
+    [
+      live.wantPost !== next.wantPost || live.hasPosts !== next.hasPosts,
+      "a post-affine appears or goes",
+    ],
+    [
+      live.wantCondensation !== next.wantCondensation ||
+        live.condensationKey !== next.condensationKey,
+      "the condensation shapes change",
+    ],
+  ];
+  return flips.find(([flipped]) => flipped)?.[1] ?? null;
+}
+
+/** The program `material` holds, read back from its defines and stored
+ * keys. Read raw where a define may never have been set, so an unset one
+ * differs from every system's, as a fresh material must. */
+function installedSurfaceSystemProgram(
+  material: THREE.ShaderMaterial,
+): SurfaceSystemProgram {
+  const d = material.defines;
+  const keys = material.userData as {
+    surfaceCondensationShapeKey?: string | null;
+  };
+  return {
+    wantFolds: d.SURFACE_FOLDS as 0 | 1,
+    wantLens: d.SURFACE_FOLD_LENS as 0 | 1,
+    wantSchedule: d.SURFACE_SCHEDULE === 1 ? 1 : 0,
+    wantCondensation: d.SURFACE_CONDENSATION as 0 | 1,
+    wantChaos: d.SURFACE_CHAOS === 1 ? 1 : 0,
+    wantPost: d.SURFACE_POST === 1 ? 1 : 0,
+    hasPosts: surfacePostBlockAttached(material),
+    condensationKey: keys.surfaceCondensationShapeKey as string | null,
+  };
+}
+
 /**
  * The variant {@link setSurfaceSystem} selects for `de`: the compiled
  * descent pair (fold frontier vs affine ladders), whether the fold-lens
@@ -8583,27 +8687,19 @@ export function surfaceSystemVariant(
   de: SurfaceDE,
   tiling: ResolvedTiling | null,
 ): SurfaceSystemVariant {
-  const schedule = de.schedule && de.schedule.depth > 0 ? de.schedule : null;
-  const emitters = de.condensation?.emitters ?? [];
-  const hasFolds = de.maps.some((map) => map.foldKind !== SURFACE_FOLD_NONE);
-  const hasPosts =
-    (de.foldFinal !== null && de.foldFinal.postInvM !== null) ||
-    de.maps.some((map) => map.postInvM !== null);
-  const wantFolds = hasFolds ? 1 : 0;
-  const wantLens = de.foldFinal ? 1 : 0;
-  const wantSchedule = schedule ? 1 : 0;
-  const wantCondensation = emitters.length > 0 ? 1 : 0;
-  const wantChaos = de.chaos ? 1 : 0;
-  const wantPost = hasPosts ? 1 : 0;
-  const condensationShapes = wantCondensation
-    ? emitters.map((emitter) => emitter.shape)
-    : null;
-  const condensationKey = condensationShapes
-    ? condensationShapeKey(condensationShapes)
-    : null;
-  const oldCondensationKey = (
-    material.userData as { surfaceCondensationShapeKey?: string | null }
-  ).surfaceCondensationShapeKey;
+  const wants = surfaceSystemWants(de);
+  const {
+    wantFolds,
+    wantLens,
+    wantSchedule,
+    wantCondensation,
+    wantChaos,
+    wantPost,
+    hasPosts,
+    condensationShapes,
+    condensationKey,
+  } = wants;
+  const hasFolds = wantFolds === 1;
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   // The optics gate is the wire's admission one compile down, and a
   // FOLD-shaped system refuses the transport (the measured per-path cost
@@ -8615,12 +8711,12 @@ export function surfaceSystemVariant(
   const optics = hasFolds ? 0 : material.defines.SURFACE_OPTICS === 1 ? 1 : 0;
   const opticsDropped = optics === 0 && material.defines.SURFACE_OPTICS === 1;
   const d = material.defines;
+  const program = surfaceSystemProgramMismatch(
+    installedSurfaceSystemProgram(material),
+    wants,
+  );
   const flips: [boolean, string][] = [
-    [
-      d.SURFACE_FOLDS !== wantFolds,
-      "the descent core changes (fold frontier vs affine ladders)",
-    ],
-    [d.SURFACE_FOLD_LENS !== wantLens, "the fold lens appears or goes"],
+    [program !== null, program ?? ""],
     [
       d.SURFACE_ESCAPE !== 0 || d.SURFACE_BULB !== 0,
       "the material is on a forward-orbit arm",
@@ -8631,24 +8727,6 @@ export function surfaceSystemVariant(
         d.SURFACE_MENGER !== 0 ||
         d.SURFACE_SPHAIRA !== 0,
       "the material is on a subject-family arm",
-    ],
-    [
-      (d.SURFACE_SCHEDULE === 1 ? 1 : 0) !== wantSchedule,
-      "the hybrid schedule appears or goes",
-    ],
-    [
-      (d.SURFACE_CHAOS === 1 ? 1 : 0) !== wantChaos,
-      "the xaos graph appears or goes",
-    ],
-    [
-      (d.SURFACE_POST === 1 ? 1 : 0) !== wantPost ||
-        surfacePostBlockAttached(material) !== hasPosts,
-      "a post-affine appears or goes",
-    ],
-    [
-      d.SURFACE_CONDENSATION !== wantCondensation ||
-        oldCondensationKey !== condensationKey,
-      "the condensation shapes change",
     ],
     [
       surfaceTilingWouldChange(material, tiling),
@@ -10912,6 +10990,14 @@ function forwardSystemRebuild(
   return flips.find(([flipped]) => flipped)?.[1] ?? null;
 }
 
+/** Whether an escape-time chain asks the forward arm for its post block:
+ * the one part of {@link escapeSystemRebuild}'s program that is the
+ * chain's own (the trap and tiling are the session's, which a
+ * continuous-motion leg holds fixed). */
+export function escapeSystemWantPost(de: EscapeDE): 0 | 1 {
+  return de.links.some((link) => link.postM !== null) ? 1 : 0;
+}
+
 /** {@link forwardSystemRebuild} for an escape-time chain. */
 export function escapeSystemRebuild(
   material: THREE.ShaderMaterial,
@@ -10919,11 +11005,10 @@ export function escapeSystemRebuild(
   trap: ShapeTrap | null,
   tiling: ResolvedTiling | null,
 ): string | null {
-  const wantPost = de.links.some((link) => link.postM !== null) ? 1 : 0;
   return forwardSystemRebuild(
     material,
     "escape",
-    wantPost,
+    escapeSystemWantPost(de),
     resolveShapeTrapInstall(material, trap),
     tiling,
   );
