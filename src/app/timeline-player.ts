@@ -254,13 +254,23 @@ export class TimelinePlayer {
    * no-op: an external signal must neither restart a stopped run nor shift
    * a schedule that's already ticking. Same stance as `drift.ts`'s
    * `DriftShow.resumeAfter`.
+   *
+   * `leadMs` delays that dwell: the next event falls due `leadMs` plus the
+   * held leg's `holdMs` from now. A hold that waited for a leg's render to
+   * enter BEFORE its morph plays (a continuous-motion Surface leg entering
+   * on its path's own program) resumes with the leg's `morphMs` as the
+   * lead, so the morph and then its hold both play at their authored
+   * lengths after the entry.
    */
-  resume(): void {
+  resume(leadMs = 0): void {
     if (this.startMs === null || this.heldLeg === null) return;
     const nextDueOffset =
       this.nextLeg < this.due.length ? this.due[this.nextLeg] : this.endDue;
     this.startMs =
-      this.now() + this.timings[this.heldLeg].holdMs - nextDueOffset;
+      this.now() +
+      Math.max(0, leadMs) +
+      this.timings[this.heldLeg].holdMs -
+      nextDueOffset;
     this.heldLeg = null;
   }
 
