@@ -254,8 +254,13 @@ they say more.
   relink by surprise. Pinned by `surface-system-retarget.test.ts`: a pack
   over ANY predecessor compiles exactly what a fresh pack compiles, across
   every arm pair (a missed flip leaves the predecessor's program behind,
-  and every flip rule was mutation-checked against it). A block's
-  retargets are exported end to end, 3D and 4D, by
+  and every flip rule was mutation-checked against it). A map-count change
+  is uniform data on both tracers (`uMapCount` over arrays sized to
+  `SURFACE_MAX_MAPS` and `SURFACE4_MAX_MAPS`), so it retargets in place,
+  writing what an install writes, pinned both ways in 3D and 4D; the set
+  path's legs rely on it. `scene.surfaceRetargetMismatch` asks the same
+  question as a retarget, touching nothing. A block's retargets are
+  exported end to end, 3D and 4D, by
   `scripts/timeline-motion-block.verify.mjs`'s Surface rows: 4D on
   SwiftShader, and on a real driver only with `--unsafe-4d-webgl`. On the
   RX 7900 XTX (radeonsi) the 4D tracer has page-faulted the GPU on

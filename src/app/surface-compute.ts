@@ -4316,10 +4316,11 @@ export function surfaceComputeSessionPlan(
 /**
  * What a live session is FROZEN to: the part of its
  * {@link SurfaceComputeSessionPlan} that pipelines, bind group layouts and
- * buffer allocations were built from. Two systems with equal shapes run on
- * the same session — the kernels' text is identical and every buffer the
- * new system fills is exactly the size the old one was given — which is
- * the whole admission rule of {@link SurfaceComputeRenderer.setSystem}.
+ * buffer allocations were built from. Two systems run on the same session
+ * when {@link surfaceComputeSessionShapeMismatch} finds no difference. The
+ * per-map storage sizes (maps, shadeMaps, opticsMaps) are recorded but free
+ * to change: {@link SurfaceComputeRenderer.setSystem} reallocates those
+ * buffers at the new system's sizes and rebuilds the bind groups over them.
  */
 export interface SurfaceComputeSessionShape {
   kind: SurfaceComputeAnyTarget["kind"];
@@ -4348,10 +4349,12 @@ export function surfaceComputeSessionShape(
   };
 }
 
-/** Why `next` cannot run on a session frozen to `live`, or null when the
- * two shapes are equal. The reason names the first difference found — the
- * route kind, then the kernel text, then the buffers — for a caller's
- * disclosure; it is not a ranking of how far apart the two are. */
+/** Why `next` cannot run on a session frozen to `live`, or null when it
+ * can: the same route kind, kernel text, uniform sizes, opticsMaps lane
+ * (present or not) and mesh atlas. The per-map storage buffers may differ
+ * in size, a map-count change: `setSystem` reallocates them. The reason
+ * names the first difference found, for a caller's disclosure; it is not a
+ * ranking of how far apart the two are. */
 export function surfaceComputeSessionShapeMismatch(
   live: SurfaceComputeSessionShape,
   next: SurfaceComputeSessionShape,
@@ -4368,14 +4371,16 @@ export function surfaceComputeSessionShapeMismatch(
   const sizes = [
     ["params uniform", live.paramsBufferSize, next.paramsBufferSize],
     ["shade uniform", live.shadeBufferSize, next.shadeBufferSize],
-    ["maps buffer", live.mapsBytes, next.mapsBytes],
-    ["shadeMaps buffer", live.shadeMapsBytes, next.shadeMapsBytes],
-    ["opticsMaps buffer", live.opticsMapsBytes, next.opticsMapsBytes],
   ] as const;
   for (const [name, a, b] of sizes) {
     if (a !== b) {
       return `the ${name} changes size (${String(a)} to ${String(b)} bytes)`;
     }
+  }
+  if ((live.opticsMapsBytes === null) !== (next.opticsMapsBytes === null)) {
+    return live.opticsMapsBytes === null
+      ? "the system needs an opticsMaps lane the session has none of"
+      : "the system drops the session's opticsMaps lane";
   }
   if (
     live.meshIds.length !== next.meshIds.length ||
@@ -5223,7 +5228,9 @@ export class SurfaceComputeRenderer {
   private targetRevisionValue = ++lastSurfaceComputeTargetRevision;
   /** See {@link SurfaceComputeRendererInit.settings}. */
   private readonly sessionSettings: SurfaceComputeSessionSettings | null;
-  private readonly sessionShape: SurfaceComputeSessionShape | null;
+  /** The live system's shape: the create's, then each accepted
+   * {@link setSystem}'s, whose map buffers may be sized anew. */
+  private sessionShape: SurfaceComputeSessionShape | null;
   private readonly marchPipeline: GPUComputePipeline;
   private readonly marchLayout: GPUBindGroupLayout;
   private readonly shadePipeline: GPUComputePipeline;
@@ -5255,8 +5262,9 @@ export class SurfaceComputeRenderer {
     "finiteSolid" | "sphereInversion" | null;
   private readonly transportWorkPathBytes: number;
   private readonly transportMaxProcessed: number;
-  /** The frozen opticsMaps lane buffer; null when no slot resolves optics. */
-  private readonly opticsMapsBuf: GPUBuffer | null;
+  /** The opticsMaps lane buffer; null when no slot resolves optics. Its
+   * presence is frozen at create; {@link setSystem} may size it anew. */
+  private opticsMapsBuf: GPUBuffer | null;
   /** The session's optics gate — the wire's own state, frozen at create
    * like the materials it derives from. */
   private readonly optics: boolean;
@@ -5266,8 +5274,10 @@ export class SurfaceComputeRenderer {
   private readonly seedBuf: GPUBuffer;
   private readonly paramsBuf: GPUBuffer;
   private readonly shadeBuf: GPUBuffer;
-  private readonly mapsBuf: GPUBuffer;
-  private readonly shadeMapsBuf: GPUBuffer;
+  /** The per-system storage buffers, sized to the live system's map count
+   * ({@link setSystem} reallocates them when a swap changes it). */
+  private mapsBuf: GPUBuffer;
+  private shadeMapsBuf: GPUBuffer;
   private readonly lutTex: GPUTexture;
   private readonly balloonLutTex: GPUTexture | null;
   private readonly meshSdfTex: GPUTexture | null;
@@ -5730,14 +5740,16 @@ export class SurfaceComputeRenderer {
   }
 
   /**
-   * Retarget the LIVE session at `system` without a new device, pipeline or
-   * buffer: the continuous-motion block's in-place morph. Admitted only for
-   * a route kind in {@link SURFACE_COMPUTE_SWAP_KINDS} whose
-   * {@link SurfaceComputeSessionShape} equals the session's — the same
-   * kernel text and the same buffer sizes. Cancels any in-flight or queued
-   * frame first (they resolve null, so no frame presents a mix of two
-   * systems), then rewrites the per-system storage buffers create() filled
-   * (maps, shadeMaps, opticsMaps); the params and shade uniforms are packed
+   * Retarget the LIVE session at `system` without a new device or
+   * pipeline: the continuous-motion block's in-place morph. Admitted only
+   * for a route kind in {@link SURFACE_COMPUTE_SWAP_KINDS} whose
+   * {@link SurfaceComputeSessionShape} the session can take
+   * ({@link surfaceComputeSessionShapeMismatch}): the same kernel text and
+   * uniform sizes. Cancels any in-flight or queued frame first (they
+   * resolve null, so no frame presents a mix of two systems), then rewrites
+   * the per-system storage buffers create() filled (maps, shadeMaps,
+   * opticsMaps), reallocating each whose size the map count changed
+   * ({@link resizeSystemBuffers}); the params and shade uniforms are packed
    * from the live target every frame already. The frame loop's own state —
    * fence calibration, cost models, LUT uploads — survives: none of it
    * describes the system, and a morph's cost moves smoothly. Returns null
@@ -5750,6 +5762,7 @@ export class SurfaceComputeRenderer {
     if (!planned.ok) return planned.reason;
     const { plan } = planned;
     this.cancel();
+    this.resizeSystemBuffers(plan);
     const queue = this.device.queue;
     queue.writeBuffer(this.mapsBuf, 0, plan.mapsData);
     queue.writeBuffer(this.shadeMapsBuf, 0, plan.shadeMapsData);
@@ -5764,6 +5777,51 @@ export class SurfaceComputeRenderer {
     // in it carries over to the new system.
     this.transportPendingPrediction = null;
     return null;
+  }
+
+  /**
+   * Reallocate each per-system storage buffer `plan` sizes differently from
+   * the live one, at EXACTLY the plan's size, as create() sizes them: the
+   * opticsMaps kernels find their jitter table at the buffer's
+   * `arrayLength`, so a buffer larger than its data would be misread. The
+   * replaced buffers are destroyed (WebGPU keeps one alive for work already
+   * submitted), and every bind group over the frame's buffers is rebuilt in
+   * place, the lighting background's resize stance: a frame span already
+   * holding the object reads the new groups.
+   */
+  private resizeSystemBuffers(plan: SurfaceComputeSessionPlan): void {
+    const shape = surfaceComputeSessionShape(plan);
+    const live = this.sessionShape;
+    this.sessionShape = shape;
+    if (live === null) return;
+    const storage = (size: number): GPUBuffer =>
+      this.device.createBuffer({
+        size,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+    let rebound = false;
+    if (shape.mapsBytes !== live.mapsBytes) {
+      this.mapsBuf.destroy();
+      this.mapsBuf = storage(shape.mapsBytes);
+      rebound = true;
+    }
+    if (shape.shadeMapsBytes !== live.shadeMapsBytes) {
+      this.shadeMapsBuf.destroy();
+      this.shadeMapsBuf = storage(shape.shadeMapsBytes);
+      rebound = true;
+    }
+    if (
+      this.opticsMapsBuf !== null &&
+      shape.opticsMapsBytes !== null &&
+      shape.opticsMapsBytes !== live.opticsMapsBytes
+    ) {
+      this.opticsMapsBuf.destroy();
+      this.opticsMapsBuf = storage(shape.opticsMapsBytes);
+      rebound = true;
+    }
+    if (rebound && this.frame) {
+      Object.assign(this.frame, this.frameBindGroups(this.frame));
+    }
   }
 
   private planSystem(
