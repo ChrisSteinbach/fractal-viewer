@@ -815,6 +815,81 @@ describe("preset menu", () => {
   });
 });
 
+describe("preset menu morph marks", () => {
+  const option = (value: string): HTMLOptionElement =>
+    document.querySelector<HTMLOptionElement>(
+      `#presetSelect option[value="${value}"]`,
+    )!;
+
+  it("marks the entries that morph and shows the hint under the menu", () => {
+    const ui = new Ui(document);
+    const hint = document.getElementById("presetMorphHint")!;
+
+    ui.setPresetMorphMarks(
+      new Map([
+        ["menger", true],
+        ["sierpinski", false],
+      ]),
+      "Marked “morphs”: 1 preset that morphs in Surface from the timeline's last keyframe.",
+    );
+
+    expect(option("menger").textContent).toBe("Menger Sponge · morphs");
+    expect(option("sierpinski").textContent).toBe("Sierpinski Tetrahedron");
+    expect(hint.classList.contains("hidden")).toBe(false);
+    expect(hint.textContent).toContain("1 preset");
+  });
+
+  it("marks a starter entry by its value", () => {
+    const ui = new Ui(document);
+
+    ui.setPresetMorphMarks(new Map([["starter:cathedral", true]]), "");
+
+    expect(option("starter:cathedral").textContent).toBe(
+      "Menger cathedral · morphs",
+    );
+  });
+
+  it("restores every name and hides the hint when marks no longer apply", () => {
+    const ui = new Ui(document);
+    const hint = document.getElementById("presetMorphHint")!;
+    ui.setPresetMorphMarks(new Map([["menger", true]]), "Checking…");
+
+    ui.setPresetMorphMarks(null, null);
+
+    expect(option("menger").textContent).toBe("Menger Sponge");
+    expect(hint.classList.contains("hidden")).toBe(true);
+    expect(hint.textContent).toBe("");
+  });
+
+  it("names a multi-line entry as the menu shows it", () => {
+    const ui = new Ui(document);
+
+    ui.setPresetMorphMarks(new Map([["hybridChainQuaternion", true]]), "");
+
+    expect(option("hybridChainQuaternion").textContent).toBe(
+      "Hybrid Chain Quaternion · morphs",
+    );
+  });
+
+  it("describes the menu by the hint", () => {
+    new Ui(document);
+
+    expect(
+      document.getElementById("presetSelect")!.getAttribute("aria-describedby"),
+    ).toBe("presetMorphHint");
+  });
+
+  it("lists every entry the menu loads, starters included, in menu order", () => {
+    const ui = new Ui(document);
+
+    const values = ui.presetMenuValues();
+
+    expect(values[0]).toBe("default");
+    expect(values).toContain("starter:cathedral");
+    expect(values).not.toContain("");
+  });
+});
+
 describe("surface color source menu", () => {
   // Guards against the <option> list and SURFACE_COLOR_SOURCES drifting
   // apart — nothing previously pinned this select, so a new source added to

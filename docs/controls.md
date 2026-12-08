@@ -1259,6 +1259,16 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   A renderer-authored preset enters Flame, Solid, or Surface only after that
   new cloud lands, so even two consecutive Surface presets rebuild the second
   session from its own document rather than leaving the old trace on screen.
+  When the timeline's last keyframe is a flagged (↻) Surface one, the menu
+  marks the entries that would morph from it in place: “Menger Sponge ·
+  morphs” means that loading it and adding it as the next flagged keyframe
+  gives a leg the Timeline would call “Morphs in Surface.” A hint under the
+  menu counts them. The marks are the Timeline's own verdict, asked of each
+  entry as its load would author it over the current scene (the balloon,
+  floor and lighting it keeps included), 3D and 4D entries alike. They are
+  judged only while Systems is open, off the page, after the Timeline's own
+  lines; an unmarked entry still loads, and its leg just re-renders or
+  plays as Points.
   Two optgroups carry **complete compositions** rather than bare transform
   systems — the **Lit interiors** (whole lighting rigs) and the **Glass
   transmission** starters: **Glass garden (3D)** — stacked glass members and

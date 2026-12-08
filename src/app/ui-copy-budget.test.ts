@@ -25,6 +25,7 @@ import { GEAR_SHAPE } from "../fractal/shapes";
 import { resolveTiling } from "../fractal/tiling";
 import type { Transform } from "../fractal/types";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { presetMorphHintCopy } from "./preset-morph-marks";
 import { surfaceLegForecastCopy } from "./surface-leg-verdict";
 import type { SurfaceLegForecast } from "./surface-leg-verdict";
 import indexHtml from "./index.html?raw";
@@ -192,6 +193,16 @@ function walkCases(): WalkCase[] {
       label: "timeline leg verdicts",
       state: stateWith({ renderMode: "surface" }),
       setup: timelineLegVerdicts,
+    },
+    {
+      // The preset menu's hint at its longest wording, a three-digit count.
+      label: "preset morph marks",
+      state: stateWith(),
+      setup: (ui) =>
+        ui.setPresetMorphMarks(
+          new Map([["menger", true]]),
+          presetMorphHintCopy(104),
+        ),
     },
     {
       label: "lattice tiling",

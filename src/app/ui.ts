@@ -181,6 +181,7 @@ import {
   surfaceTransmissionStarterValue,
   type SurfaceTransmissionStarterId,
 } from "./surface-transmission-starters";
+import { presetMorphMarkLabel } from "./preset-morph-marks";
 import type {
   PointsAxisProjection,
   PointsViewLayout,
@@ -466,6 +467,9 @@ export interface UiHandlers {
   ) => void;
   /** Opening/closing the authored editor changes Points placement aids only. */
   onSurfaceLightingGuides?: () => void;
+  /** The Systems section opened or closed: its preset morph marks are
+   * judged only while it is open ({@link Ui.setPresetMorphMarks}). */
+  onPresetSectionToggle?: () => void;
   /** Replace with a complete saved camera/look composition and enter Surface. */
   onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
   /** Replace with a complete transmission composition and enter Surface. */
@@ -3471,6 +3475,11 @@ export class Ui {
   private readonly undoBtn: HTMLButtonElement;
   private readonly redoBtn: HTMLButtonElement;
   private readonly presetSelect: HTMLSelectElement;
+  /** The preset menu's entries and their names, for the morph marks
+   * ({@link setPresetMorphMarks}). */
+  private readonly presetEntries: { option: HTMLOptionElement; name: string }[];
+  private readonly presetSection: HTMLDetailsElement;
+  private readonly presetMorphHint: HTMLElement;
   private readonly surfaceLightingStarterGroup: HTMLOptGroupElement;
   private readonly surfaceTransmissionStarterGroup: HTMLOptGroupElement;
   private readonly surfaceLightingControls: SurfaceLightingControls;
@@ -4464,6 +4473,22 @@ export class Ui {
       option.textContent = entry.label;
       this.surfaceTransmissionStarterGroup.appendChild(option);
     }
+    // Every entry the menu loads, starters included, with its name as
+    // shown (the markup's line breaks collapsed), so a mark comes and goes
+    // without touching the name.
+    this.presetEntries = Array.from(
+      this.presetSelect.querySelectorAll("option"),
+    )
+      .filter((option) => option.value !== "")
+      .map((option) => ({
+        option,
+        name: (option.textContent ?? "").replace(/\s+/g, " ").trim(),
+      }));
+    this.presetSection = this.byId<HTMLDetailsElement>("presetSection");
+    this.presetMorphHint = this.byId("presetMorphHint");
+    this.presetSection.addEventListener("toggle", () =>
+      this.handlers?.onPresetSectionToggle?.(),
+    );
     this.surfaceLightingControls = new SurfaceLightingControls(
       this.byId("surfaceAuthoredLightingControls"),
       this.byId("surfaceAuthoredLightingNote"),
@@ -9160,6 +9185,41 @@ export class Ui {
     for (const [id, row] of this.timelineRows) {
       this.applyTimelineLegVerdict(row, verdicts.get(id) ?? null);
     }
+  }
+
+  /** Whether the Systems section, home of the preset menu, is open. */
+  presetSectionOpen(): boolean {
+    return this.presetSection.open;
+  }
+
+  /** The values of the preset menu's entries, in menu order. */
+  presetMenuValues(): string[] {
+    return this.presetEntries.map((entry) => entry.option.value);
+  }
+
+  /**
+   * Mark the preset menu's entries that would morph in Surface from the
+   * timeline's last keyframe (`preset-morph-marks.ts`): an entry `marks`
+   * maps to true carries the mark after its name, every other entry its
+   * name alone. `hint` is the line under the menu, which the menu names as
+   * its description; null marks nothing and hides the line.
+   */
+  setPresetMorphMarks(
+    marks: ReadonlyMap<string, boolean> | null,
+    hint: string | null,
+  ): void {
+    for (const { option, name } of this.presetEntries) {
+      const label = presetMorphMarkLabel(
+        name,
+        marks?.get(option.value) === true,
+      );
+      if (option.textContent !== label) option.textContent = label;
+    }
+    const text = hint ?? "";
+    if (this.presetMorphHint.textContent !== text) {
+      this.presetMorphHint.textContent = text;
+    }
+    this.presetMorphHint.classList.toggle("hidden", hint === null);
   }
 
   /** Show the live verdict on the leg a keyframe of the scene being edited
