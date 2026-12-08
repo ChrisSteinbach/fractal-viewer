@@ -280,7 +280,8 @@ they say more.
   RX 7900 XTX (radeonsi) the 4D tracer has page-faulted the GPU on
   swirlPentatope at 960x540, three times in about nine runs, the balloon
   echo on in two and off in one. The kernel reset the gfx ring and the page
-  lost its WebGL context (open: fr-bnas).
+  lost its WebGL context. A radeonsi driver defect, not pursued; the
+  evidence is in `docs/surface-glsl-tracers.md`.
   Full record — the variant KB sizes and their history, the Mesa link
   cliff, the probe-width A/B and the grid-budget measurement, and the
   coverage-alpha leak — in `docs/surface-glsl-tracers.md`.
