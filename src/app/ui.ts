@@ -418,6 +418,14 @@ type FinalGeometry = Omit<
 type EditTarget = number | "final" | null;
 
 /** What the clip-export status card shows ({@link Ui.setClipExportStatus}). */
+/** One leg verdict line in the Timeline section: what a continuous-motion
+ * Surface leg does when it plays, in `surface-leg-verdict.ts`'s words.
+ * `warn` when the leg leaves Surface. */
+export interface TimelineLegVerdict {
+  tone: "ok" | "warn";
+  text: string;
+}
+
 export type ClipExportStatus =
   | { phase: "running"; done: number; total: number; detail?: string }
   | { phase: "saved"; partial: boolean; frames: number; fileName: string }
@@ -3561,6 +3569,15 @@ export class Ui {
   private readonly timelineStatus: HTMLElement;
   private readonly timelineList: HTMLElement;
   private readonly timelineEmpty: HTMLElement;
+  /** The live verdict on the leg a keyframe of this scene would add
+   * ({@link setTimelineNextLegVerdict}). */
+  private readonly timelineNextLeg: HTMLElement;
+  /** Each inside Surface leg's verdict, by its arriving step's id
+   * ({@link setTimelineLegVerdicts}), kept across row rebuilds. */
+  private timelineLegVerdicts: ReadonlyMap<string, TimelineLegVerdict> =
+    new Map();
+  /** The rendered rows, by step id: the ids ride no markup. */
+  private timelineRows = new Map<string, HTMLElement>();
   /** Inputs to the Play/Export buttons' disabled state (see
    * syncTimelineButtons): reduced-motion availability
    * ({@link setTimelineAvailable}), whether playback is running
@@ -4519,6 +4536,7 @@ export class Ui {
       !videoCaptureSupported() && !offlineExportSupported(),
     );
     this.timelineStatus = this.byId("timelineStatus");
+    this.timelineNextLeg = this.byId("timelineNextLeg");
     this.timelineList = this.byId("timelineList");
     this.timelineEmpty = this.byId("timelineEmpty");
     this.mutateBtn = this.byId("mutateBtn");
@@ -9121,10 +9139,59 @@ export class Ui {
     } else {
       this.timelineStatus.textContent = "";
     }
+    this.timelineRows = new Map();
     this.timelineList.replaceChildren(
       ...steps.map((step, i) => this.timelineRow(step, i, steps.length)),
     );
     this.syncTimelineButtons();
+  }
+
+  /**
+   * Show each inside Surface leg's verdict on its arriving row, by step id
+   * (main.ts's forecasts, `surface-leg-verdict.ts`): whether it morphs in
+   * Surface or plays as Points, and why. A row absent from `verdicts`
+   * shows none: not an inside Surface leg, or not judged yet. Kept for the
+   * rows {@link renderTimeline} rebuilds.
+   */
+  setTimelineLegVerdicts(
+    verdicts: ReadonlyMap<string, TimelineLegVerdict>,
+  ): void {
+    this.timelineLegVerdicts = verdicts;
+    for (const [id, row] of this.timelineRows) {
+      this.applyTimelineLegVerdict(row, verdicts.get(id) ?? null);
+    }
+  }
+
+  /** Show the live verdict on the leg a keyframe of the scene being edited
+   * would add after the last one, a flagged Surface keyframe; null clears
+   * it. A live region, so only a changed verdict is announced. */
+  setTimelineNextLegVerdict(verdict: TimelineLegVerdict | null): void {
+    const el = this.timelineNextLeg;
+    const text = verdict?.text ?? "";
+    if (el.textContent !== text) el.textContent = text;
+    const warn = verdict?.tone === "warn";
+    el.classList.toggle("flame-note", warn);
+    el.classList.toggle("flame-note-info", !warn);
+  }
+
+  /** Put `verdict` on `row` as its last line, or take the line away. */
+  private applyTimelineLegVerdict(
+    row: HTMLElement,
+    verdict: TimelineLegVerdict | null,
+  ): void {
+    let line = row.querySelector<HTMLElement>(
+      ":scope > .timeline-step-verdict",
+    );
+    if (verdict === null) {
+      line?.remove();
+      return;
+    }
+    if (line === null) {
+      line = this.doc.createElement("p");
+      row.appendChild(line);
+    }
+    line.className = `${verdict.tone === "warn" ? "flame-note" : "flame-note-info"} timeline-step-verdict`;
+    if (line.textContent !== verdict.text) line.textContent = verdict.text;
   }
 
   /** Build one {@link renderTimeline} row for `step` at position `i`
@@ -9248,6 +9315,11 @@ export class Ui {
     actions.appendChild(remove);
 
     row.appendChild(actions);
+    this.timelineRows.set(step.id, row);
+    this.applyTimelineLegVerdict(
+      row,
+      this.timelineLegVerdicts.get(step.id) ?? null,
+    );
     return row;
   }
 

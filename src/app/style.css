@@ -2301,6 +2301,14 @@ summary.editor-group-title {
   background: var(--surface-2);
 }
 
+/* A row's leg verdict (surface-leg-verdict.ts's words): a full-width line
+   under the row's controls, so the flex row wraps it onto its own line. */
+.timeline-step-verdict.flame-note,
+.timeline-step-verdict.flame-note-info {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
 .timeline-step-index {
   flex: 0 0 auto;
   min-width: 14px;

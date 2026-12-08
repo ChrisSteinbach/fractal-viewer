@@ -25,6 +25,8 @@ import { GEAR_SHAPE } from "../fractal/shapes";
 import { resolveTiling } from "../fractal/tiling";
 import type { Transform } from "../fractal/types";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { surfaceLegForecastCopy } from "./surface-leg-verdict";
+import type { SurfaceLegForecast } from "./surface-leg-verdict";
 import indexHtml from "./index.html?raw";
 
 /**
@@ -104,6 +106,37 @@ interface WalkCase {
   setup?: (ui: Ui) => void;
 }
 
+/** The Timeline's leg verdict lines at their longest wording
+ * (`surface-leg-verdict.ts`): two flagged Surface rows and the live line. */
+function timelineLegVerdicts(ui: Ui): void {
+  const step = (id: string) => ({
+    id,
+    encoded: `v1=${id}`,
+    thumbnail: "",
+    morphMs: 4000,
+    holdMs: 2000,
+    mode: "surface" as const,
+    motionSpeed: 1,
+  });
+  const longest: SurfaceLegForecast = {
+    outcome: "points",
+    refusal: {
+      code: "flat",
+      flat: [
+        { map: 10, part: "post", t: 0.5 },
+        { map: 11, part: "post", t: 0.5 },
+        { map: "final", part: "post", t: 0.5 },
+      ],
+      reason: "",
+    },
+  };
+  ui.renderTimeline([step("a"), step("b")], "0:12");
+  ui.setTimelineLegVerdicts(
+    new Map([["b", surfaceLegForecastCopy(longest, "row")]]),
+  );
+  ui.setTimelineNextLegVerdict(surfaceLegForecastCopy(longest, "next"));
+}
+
 function walkCases(): WalkCase[] {
   const modes = ["points", "flame", "solid", "surface"] as const;
   const base: WalkCase[] = modes.flatMap((renderMode) => [
@@ -155,6 +188,11 @@ function walkCases(): WalkCase[] {
       }),
     },
     { label: "finite tiling", state: stateWith({ tiling: { group: "b3" } }) },
+    {
+      label: "timeline leg verdicts",
+      state: stateWith({ renderMode: "surface" }),
+      setup: timelineLegVerdicts,
+    },
     {
       label: "lattice tiling",
       state: stateWith({ tiling: { kind: "lattice", cellScale: 1.6 } }),
@@ -438,6 +476,7 @@ describe("panel copy budget", () => {
       expect(seen).toContain("transformFinishTimingHint");
       expect(seen).toContain("transformPatternTimingHint");
       expect(seen).toContain("transformScaleWNote");
+      expect(seen).toContain("timelineNextLeg");
       expect(seen).toContain("finalSwirlRadiusNote");
     },
   );
