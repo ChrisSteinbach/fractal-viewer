@@ -2422,10 +2422,14 @@ summary.editor-group-title {
     color 0.15s ease;
 }
 
+/* Disabled (the first row's ↑, the last row's ↓, a toggle its renderer
+   refuses): faint text straight on the row, like a disabled ghost button on
+   the panel, 4.62:1. The button's own 6% layer under a 0.5 opacity rendered
+   the glyph at about 2:1. */
 .timeline-step-btn:disabled {
+  background: transparent;
   color: var(--text-faint);
   cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .timeline-step-btn:hover:enabled {

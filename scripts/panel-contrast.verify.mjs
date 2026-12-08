@@ -8,7 +8,9 @@
  * the status notes, every accordion section, the transform editor's
  * dynamically built rows — Finish/Pattern/Variation/Shape groups — the
  * custom palette ramp editor under Flame's and Balloon's Custom rows, its
- * paste note in both its hint and its warning style, and the Undo/Redo row
+ * paste note in both its hint and its warning style, the Timeline's leg
+ * verdicts on a keyframe row and under Add keyframe, each in both its info
+ * and its warning style, and the Undo/Redo row
  * pinned over a scrolled panel, which must also clear the corner menu
  * toggle) must meet
  * WCAG AA contrast against its EFFECTIVE background: 4.5:1 normally, 3.0:1
@@ -826,6 +828,9 @@ async function walkPage(page, engine, dimension) {
   // The ramp editor exists only under a palette select that reads Custom,
   // which no section walk above ever selects.
   audits.push(...(await walkCustomPalettes(page, engine, dimension)));
+  // The Timeline's leg verdicts exist only once flagged Surface keyframes
+  // do, which no walk above ever adds.
+  audits.push(...(await walkTimelineVerdicts(page, engine, dimension)));
   return { audits, entered };
 }
 
@@ -969,6 +974,138 @@ async function walkCustomPalettes(page, engine, dimension) {
       audits.push(await page.evaluate(auditSource(`${where}/${label}`)));
     }
   }
+  return audits;
+}
+
+/** The Timeline's leg verdicts (surface-leg-verdict.ts's words). A row's
+ * line shows only on the arriving row of a leg between two flagged Surface
+ * keyframes, and the live line under Add keyframe only while the last
+ * keyframe is a flagged Surface one. In Surface the walk adds and flags two
+ * keyframes of one scene (a leg that morphs: both lines in their info
+ * style), mirrors map 1's Y scale (the live line turns into its warning),
+ * then adds and flags a third (a leg that goes flat: the row's line in its
+ * warning style). It empties the timeline first and last: the store is
+ * localStorage, which the 4D page shares. A line that never shows, or never
+ * takes the style asked of it, is a CHECKING failure. */
+async function walkTimelineVerdicts(page, engine, dimension) {
+  const where = `${engine}/${dimension}/timeline`;
+  const audits = [];
+  if (!(await enterMode(page, "modeSurfaceBtn", "surface"))) {
+    harnessFail(`${where}: the surface renderer was not offered`);
+    return audits;
+  }
+  const openTimeline = async () => {
+    if (!(await openSection(page, "timelineSection"))) {
+      harnessFail(`${where}: #timelineSection is not shown`);
+      return false;
+    }
+    return true;
+  };
+  const clearTimeline = () =>
+    page.evaluate(async () => {
+      for (let guard = 0; guard < 64; guard += 1) {
+        const remove = document.querySelector(
+          "#timelineList .timeline-step-delete",
+        );
+        if (!remove) return;
+        remove.click();
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    });
+  const addFlaggedKeyframe = async () => {
+    const rows = await page.evaluate(async () => {
+      const count = () =>
+        document.querySelectorAll("#timelineList .timeline-step").length;
+      const before = count();
+      document.getElementById("timelineAddBtn").click();
+      for (let t = 0; t < 100 && count() === before; t += 1) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const all = document.querySelectorAll("#timelineList .timeline-step");
+      if (all.length === before) return null;
+      all[all.length - 1]
+        .querySelector(".timeline-step-motion-toggle")
+        ?.click();
+      return all.length;
+    });
+    if (rows === null) {
+      harnessFail(`${where}: Add keyframe added no row`);
+    }
+    return rows;
+  };
+  /** Wait for `target` ("row" n, or the live line) to show text in
+   * `style`; its state either way. */
+  const lineIn = async (target, style) => {
+    const read = (args) => {
+      const el =
+        args.target === "live"
+          ? document.getElementById("timelineNextLeg")
+          : document
+              .querySelectorAll("#timelineList .timeline-step")
+              [args.target - 1]?.querySelector(
+                ":scope > .timeline-step-verdict",
+              );
+      return {
+        ok:
+          !!el &&
+          el.classList.contains(args.style) &&
+          (el.textContent || "").trim().length > 0 &&
+          el.getClientRects().length > 0,
+        classes: el ? [...el.classList] : null,
+        text: el?.textContent ?? null,
+      };
+    };
+    const deadline = Date.now() + 30_000;
+    let state = await page.evaluate(read, { target, style });
+    while (!state.ok && Date.now() < deadline) {
+      await sleep(250);
+      state = await page.evaluate(read, { target, style });
+    }
+    if (!state.ok) {
+      harnessFail(
+        `${where}: the ${target === "live" ? "live line" : `row ${target} line`} never showed as .${style}: ${JSON.stringify(state)}`,
+      );
+    }
+    return state.ok;
+  };
+
+  if (!(await openTimeline())) return audits;
+  await clearTimeline();
+  if ((await addFlaggedKeyframe()) === null) return audits;
+  const second = await addFlaggedKeyframe();
+  if (second === null) return audits;
+  if (
+    (await lineIn(second, "flame-note-info")) &&
+    (await lineIn("live", "flame-note-info"))
+  ) {
+    audits.push(await page.evaluate(auditSource(`${where}/morphs`)));
+  }
+
+  if (!(await openSection(page, "transformsSection"))) {
+    harnessFail(`${where}: the Transforms section is not shown`);
+    return audits;
+  }
+  await selectTransform(page);
+  const mirrored = await page.evaluate(() => {
+    const mirror = document.querySelector(
+      'button[aria-label="Mirror Scale Y"]',
+    );
+    mirror?.click();
+    return !!mirror;
+  });
+  if (!mirrored) {
+    harnessFail(`${where}: map 1's editor has no Mirror Scale Y`);
+    return audits;
+  }
+  if (!(await openTimeline())) return audits;
+  if (await lineIn("live", "flame-note")) {
+    audits.push(await page.evaluate(auditSource(`${where}/live warning`)));
+  }
+  const third = await addFlaggedKeyframe();
+  if (third !== null && (await lineIn(third, "flame-note"))) {
+    audits.push(await page.evaluate(auditSource(`${where}/plays as points`)));
+  }
+  await clearTimeline();
   return audits;
 }
 
