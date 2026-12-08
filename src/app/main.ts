@@ -173,12 +173,19 @@ import {
 import {
   SurfaceLegFrames,
   surfaceLegEndOf,
-  surfaceLegEngineOf,
-  surfaceLegForecast,
-  surfaceLegForecastCopy,
   surfaceLegLaunch,
   type SurfaceLegPathProgram,
 } from "./surface-leg-verdict";
+import {
+  SURFACE_LEG_VERDICT_PRIORITY,
+  SurfaceLegVerdictClient,
+  type SurfaceLegVerdictAsk,
+} from "./surface-leg-verdict-client";
+import {
+  judgeSurfaceLegVerdict,
+  type SurfaceLegVerdictRequest,
+  type SurfaceLegVerdictResult,
+} from "./surface-leg-verdict-worker-core";
 import {
   surfaceLookMorph,
   surfaceLookOf,
@@ -3670,13 +3677,43 @@ async function main(): Promise<void> {
     refreshTimelineLegVerdicts();
   }
 
-  /** The Timeline panel's leg verdicts (`surface-leg-verdict.ts`, the block
-   * player's own launch admission), by line, compute availability and the
-   * two keyframes' encoded documents: an unedited leg is judged once. */
-  const timelineLegVerdicts = new Map<string, TimelineLegVerdict>();
-  const TIMELINE_LEG_VERDICTS_KEPT = 128;
-  const timelineLegFrames = new SurfaceLegFrames(32);
+  /** The frames an inline leg verdict builds: the client's fallback. */
+  const inlineLegFrames = new SurfaceLegFrames(32);
+  /** The Timeline panel's leg verdicts (its rows and the live line): what
+   * the block player will do with a leg
+   * (`surface-leg-verdict.ts`, the player's own launch admission), judged
+   * on the documents it will decode, a session entered on the departure
+   * and the engine the session door picks for it. Judged OFF the main
+   * thread (`surface-leg-verdict-client.ts`, whose doc has the measurement
+   * that put it there) and kept by line, machine facts and the two encoded
+   * keyframes, so an unedited leg is judged once. */
+  const surfaceLegVerdicts = new SurfaceLegVerdictClient({
+    createWorker: (onResult, onError) => {
+      if (typeof Worker === "undefined") return null;
+      const worker = new Worker(
+        new URL("./surface-leg-verdict-worker.ts", import.meta.url),
+        { type: "module" },
+      );
+      return createWorkerHost<
+        SurfaceLegVerdictRequest,
+        SurfaceLegVerdictResult
+      >(worker, onResult, onError, onError);
+    },
+    judgeInline: (request) => judgeSurfaceLegVerdict(request, inlineLegFrames),
+    // An imported mesh's assets live in this page's registry only.
+    needsPage: (encoded) => {
+      const snap = decodeScene(encoded);
+      return snap !== null && sceneHasCustomMeshes(snap);
+    },
+    onError: (error) => {
+      console.warn(
+        "Surface leg verdict worker failed; judging legs on the page.",
+        error,
+      );
+    },
+  });
   let timelineLegVerdictRun = 0;
+  let timelineNextLegRun = 0;
   let timelineNextLegTimer: ReturnType<typeof setTimeout> | null = null;
   /** The render mode the live line last saw ({@link refreshUi}). */
   let timelineNextLegMode: RenderMode | null = null;
@@ -3684,114 +3721,76 @@ async function main(): Promise<void> {
    * before the first judgment ({@link syncTimelineLegVerdictsCompute}). */
   let timelineLegVerdictsCompute: boolean | null = null;
 
-  function timelineLegVerdictKey(
+  /** The leg between two encoded keyframes, for a row or for the leg this
+   * scene would add, as the verdict client asks it. */
+  function surfaceLegAsk(
     from: string,
     to: string,
     where: "row" | "next",
     computeAvailable: boolean,
-  ): string {
-    return `${where}:${computeAvailable ? "compute" : "webgl"}:${from}:${to}`;
+  ): SurfaceLegVerdictAsk {
+    return {
+      from,
+      to,
+      where,
+      computeAvailable,
+      computeForced: surfaceComputeForced,
+    };
   }
 
-  /** The verdict on the leg between two encoded keyframes, for a row or
-   * the live line: what the block player will do with it, judged on the
-   * documents it will decode (`launchTimelineLeg`), a session entered on
-   * the departure and the engine the session door picks for it. */
-  function timelineLegVerdictOf(
-    from: string,
-    to: string,
-    where: "row" | "next",
-    computeAvailable: boolean,
-  ): TimelineLegVerdict | null {
-    const key = timelineLegVerdictKey(from, to, where, computeAvailable);
-    const kept = timelineLegVerdicts.get(key);
-    if (kept !== undefined) return kept;
-    const fromSnap = decodeScene(from);
-    const toSnap = decodeScene(to);
-    if (fromSnap === null || toSnap === null) return null;
-    let verdict: TimelineLegVerdict;
-    try {
-      verdict = surfaceLegForecastCopy(
-        surfaceLegForecast(
-          fromSnapshot(fromSnap, state),
-          fromSnapshot(toSnap, state),
-          {
-            computeAvailable,
-            frames: timelineLegFrames,
-            engineOf: (_session, frame, doc) =>
-              surfaceLegEngineOf(
-                frame,
-                doc,
-                computeAvailable,
-                surfaceComputeForced,
-              ),
-          },
-        ),
-        where,
-      );
-    } catch (error) {
-      console.warn("Timeline: a Surface leg verdict failed", error);
-      return null;
-    }
-    timelineLegVerdicts.set(key, verdict);
-    if (timelineLegVerdicts.size > TIMELINE_LEG_VERDICTS_KEPT) {
-      const oldest = timelineLegVerdicts.keys().next().value;
-      if (oldest !== undefined) timelineLegVerdicts.delete(oldest);
-    }
-    return verdict;
-  }
-
-  /** Whether a show owns the main thread: a verdict's DE builds wait. */
+  /** Whether a show owns the machine: verdicts wait for it. */
   function timelineLegVerdictsWait(): boolean {
     return timelinePlayer.active || offlineExportPending;
   }
 
   /**
    * Judge every inside Surface leg for its arriving row: kept verdicts at
-   * once, the rest one leg per task, so a long timeline never stalls the
-   * page (a heavy fold system's DE builds take tens of milliseconds). A
-   * newer refresh supersedes the run, and a playing show postpones it.
+   * once, the rest one leg at a time on the verdict worker. A newer
+   * refresh supersedes the run, and a playing show postpones it.
    */
   function refreshTimelineLegVerdicts(): void {
     const run = ++timelineLegVerdictRun;
+    const current = (): boolean => run === timelineLegVerdictRun;
     const steps = timeline.all();
     const computeAvailable = surfaceComputeAvailable();
     timelineLegVerdictsCompute = computeAvailable;
     const shown = new Map<string, TimelineLegVerdict>();
-    const pending: { id: string; from: string; to: string }[] = [];
+    const pending: { id: string; ask: SurfaceLegVerdictAsk }[] = [];
     steps.forEach((step, i) => {
       if (step.mode !== "surface" || motionLegKind(steps, i) !== "inside") {
         return;
       }
-      const from = steps[i - 1].encoded;
-      const kept = timelineLegVerdicts.get(
-        timelineLegVerdictKey(from, step.encoded, "row", computeAvailable),
+      const ask = surfaceLegAsk(
+        steps[i - 1].encoded,
+        step.encoded,
+        "row",
+        computeAvailable,
       );
-      if (kept !== undefined) shown.set(step.id, kept);
-      else pending.push({ id: step.id, from, to: step.encoded });
+      const kept = surfaceLegVerdicts.kept(ask);
+      if (kept === undefined) pending.push({ id: step.id, ask });
+      else if (kept !== null) shown.set(step.id, kept);
     });
     ui.setTimelineLegVerdicts(shown);
     const next = (): void => {
-      if (run !== timelineLegVerdictRun) return;
+      if (!current()) return;
       if (timelineLegVerdictsWait()) {
         setTimeout(next, 1000);
         return;
       }
       const job = pending.shift();
       if (job === undefined) return;
-      const verdict = timelineLegVerdictOf(
-        job.from,
-        job.to,
-        "row",
-        computeAvailable,
-      );
-      if (verdict !== null) {
-        shown.set(job.id, verdict);
-        ui.setTimelineLegVerdicts(shown);
-      }
-      if (pending.length > 0) setTimeout(next, 0);
+      void surfaceLegVerdicts
+        .judge(job.ask, SURFACE_LEG_VERDICT_PRIORITY.row, current)
+        .then((verdict) => {
+          if (!current()) return;
+          if (verdict !== null) {
+            shown.set(job.id, verdict);
+            ui.setTimelineLegVerdicts(shown);
+          }
+          next();
+        });
     };
-    if (pending.length > 0) setTimeout(next, 0);
+    next();
     scheduleTimelineNextLegVerdict();
   }
 
@@ -3822,8 +3821,10 @@ async function main(): Promise<void> {
 
   /** The live line: the leg a keyframe of this scene would add after the
    * last keyframe, when that is a flagged Surface one and the scene shows
-   * in Surface; cleared otherwise. */
+   * in Surface; cleared otherwise. While a new verdict is judged the line
+   * keeps the last one, so a settled edit never blanks it. */
   function refreshTimelineNextLegVerdict(): void {
+    const run = ++timelineNextLegRun;
     const last = timeline.all().at(-1);
     if (
       last === undefined ||
@@ -3838,14 +3839,18 @@ async function main(): Promise<void> {
       scheduleTimelineNextLegVerdict(1000);
       return;
     }
-    ui.setTimelineNextLegVerdict(
-      timelineLegVerdictOf(
-        last.encoded,
-        encodeScene(currentDocument()),
-        "next",
-        surfaceComputeAvailable(),
-      ),
+    const ask = surfaceLegAsk(
+      last.encoded,
+      encodeScene(currentDocument()),
+      "next",
+      surfaceComputeAvailable(),
     );
+    const current = (): boolean => run === timelineNextLegRun;
+    void surfaceLegVerdicts
+      .judge(ask, SURFACE_LEG_VERDICT_PRIORITY.live, current)
+      .then((verdict) => {
+        if (current()) ui.setTimelineNextLegVerdict(verdict);
+      });
   }
 
   // The render mode a save made RIGHT NOW would be tagged with while its

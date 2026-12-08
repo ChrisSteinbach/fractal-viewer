@@ -153,6 +153,32 @@ import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { DARK_BACKDROP, hexToRgb01 } from "./constants";
 import { SURFACE_TRACE_EXHAUSTED_ALPHA } from "./surface-ray-census";
 import { lightDirection } from "./voxel-material";
+import {
+  SURFACE_MAX_MAPS,
+  SURFACE_MAX_RECORDS,
+  escapeSystemWantPost,
+  surfaceSystemProgramMismatch,
+  surfaceSystemWants,
+} from "./surface-system-program";
+import type {
+  SurfaceSystemProgram,
+  SurfaceSystemWants,
+} from "./surface-system-program";
+
+// The system program's vocabulary lives GLSL-free in
+// surface-system-program.ts (the leg verdict worker judges programs
+// without this tracer's source); its long-standing import path is here.
+export {
+  SURFACE_MAX_MAPS,
+  SURFACE_MAX_RECORDS,
+  escapeSystemWantPost,
+  surfaceSystemProgramMismatch,
+  surfaceSystemWants,
+} from "./surface-system-program";
+export type {
+  SurfaceSystemProgram,
+  SurfaceSystemWants,
+} from "./surface-system-program";
 
 /**
  * The surface render's GPU sphere-tracer: a full-screen-quad
@@ -247,27 +273,6 @@ const BG_BOTTOM = new THREE.Vector3(...hexToRgb01(DARK_BACKDROP.bottom));
  * changed nothing measured. */
 export const SURFACE_GRID_SKIP_CAP = 256;
 
-/** Compile-time size of the per-map default-block arrays: at ~7
- * vec4-equivalents per slot (mat3 = 3, plus vec3 + float + vec3 + float),
- * 24 maps stays comfortably under WebGL2's guaranteed 224 fragment uniform
- * vectors. A live post stage is deliberately NOT another default-block
- * array: its 25 homogeneous matrices occupy a 1600-byte std140 UBO, within
- * WebGL2's guaranteed 16 KiB maximum-uniform-block-size minimum.
- *
- * Slots are BASE maps. Kaleidoscope copies used to be expanded into slots
- * of their own, so this budget doubled as a cap on `order * baseMaps` and
- * gated high orders out of the mode; the descent now sweeps sectors around
- * the base maps instead (three scalar uniforms, no slots), so the budget
- * is the bare active-map count at ANY order. The app gates on that count
- * before entering the mode, so {@link setSurfaceSystem}
- * treats overflow as a bug, not a degrade. */
-export const SURFACE_MAX_MAPS = 24;
-
-/** Condensation inverse records share the fixed 24-slot map wire. Ordinary
- * recursive maps occupy the prefix and symmetry-expanded C0 emitters are
- * appended; uMapCount remains the recursive count. */
-export const SURFACE_MAX_RECORDS = SURFACE_MAX_MAPS;
-
 /** The CPU schedule contract clamps a finite B prefix to five levels. The
  * root ball continues to use the classic uniforms; this is the number of
  * inner (depth 1..k) balls carried only by the resolved schedule arm. */
@@ -277,10 +282,6 @@ const SURFACE_MAX_SCHEDULE_DEPTH = 5;
  * condensation depth band. JavaScript's MAX_SAFE_INTEGER would wrap through
  * WebGL's uniform1i conversion and disable the all-level default. */
 export const SURFACE_CONDENSATION_GLSL_DEPTH_MAX = 0x7fffffff;
-
-function condensationShapeKey(shapes: readonly ShapeSpec[]): string {
-  return JSON.stringify(shapes);
-}
 
 function condensationShapeDispatch(
   shapes: readonly ShapeSpec[],
@@ -8550,103 +8551,12 @@ export function createSurfaceMaterial(): THREE.ShaderMaterial {
  * either the total record wire or unique shade wire exceeds 24. */
 /** What {@link setSurfaceSystem} selects for a DE on a 3D material, and
  * whether selecting it regenerates the program. */
-export interface SurfaceSystemVariant {
-  wantFolds: 0 | 1;
-  wantLens: 0 | 1;
-  wantSchedule: 0 | 1;
-  wantCondensation: 0 | 1;
-  wantChaos: 0 | 1;
-  wantPost: 0 | 1;
-  hasPosts: boolean;
-  condensationShapes: ShapeSpec[] | null;
-  condensationKey: string | null;
+export interface SurfaceSystemVariant extends SurfaceSystemWants {
   optics: 0 | 1;
   opticsDropped: boolean;
   /** The first reason packing the DE regenerates the program, or null when
    * the pack writes uniforms only. */
   rebuild: string | null;
-}
-
-/** The arms a 3D IFS DE asks the tracer to compile, as
- * {@link surfaceSystemProgramMismatch} compares them: the part of
- * {@link surfaceSystemVariant} that is the system's own. The rest of a
- * variant is the material's state (the floor, the arm it sits on, the
- * tiling, the optics gate), which a continuous-motion leg holds fixed. */
-export type SurfaceSystemProgram = Pick<
-  SurfaceSystemVariant,
-  | "wantFolds"
-  | "wantLens"
-  | "wantSchedule"
-  | "wantCondensation"
-  | "wantChaos"
-  | "wantPost"
-  | "hasPosts"
-  | "condensationKey"
->;
-
-/** {@link SurfaceSystemProgram} plus the condensation shapes it keys. */
-export type SurfaceSystemWants = SurfaceSystemProgram &
-  Pick<SurfaceSystemVariant, "condensationShapes">;
-
-/** {@link SurfaceSystemWants} of `de`: what {@link surfaceSystemVariant}
- * compares against the installed defines. */
-export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
-  const schedule = de.schedule && de.schedule.depth > 0 ? de.schedule : null;
-  const emitters = de.condensation?.emitters ?? [];
-  const hasFolds = de.maps.some((map) => map.foldKind !== SURFACE_FOLD_NONE);
-  const hasPosts =
-    (de.foldFinal !== null && de.foldFinal.postInvM !== null) ||
-    de.maps.some((map) => map.postInvM !== null);
-  const wantCondensation = emitters.length > 0 ? 1 : 0;
-  const condensationShapes = wantCondensation
-    ? emitters.map((emitter) => emitter.shape)
-    : null;
-  return {
-    wantFolds: hasFolds ? 1 : 0,
-    wantLens: de.foldFinal ? 1 : 0,
-    wantSchedule: schedule ? 1 : 0,
-    wantCondensation,
-    wantChaos: de.chaos ? 1 : 0,
-    wantPost: hasPosts ? 1 : 0,
-    hasPosts,
-    condensationShapes,
-    condensationKey: condensationShapes
-      ? condensationShapeKey(condensationShapes)
-      : null,
-  };
-}
-
-/** Why the 3D tracer's program for `live` cannot draw `next` without a
- * rebuild, or null: every flip of {@link surfaceSystemVariant} that reads
- * the system. The variant asks it of the installed material's program
- * ({@link installedSurfaceSystemProgram}); a continuous-motion leg's
- * pre-flight asks it of two frames that no material holds yet. */
-export function surfaceSystemProgramMismatch(
-  live: SurfaceSystemProgram,
-  next: SurfaceSystemProgram,
-): string | null {
-  const flips: [boolean, string][] = [
-    [
-      live.wantFolds !== next.wantFolds,
-      "the descent core changes (fold frontier vs affine ladders)",
-    ],
-    [live.wantLens !== next.wantLens, "the fold lens appears or goes"],
-    [
-      live.wantSchedule !== next.wantSchedule,
-      "the hybrid schedule appears or goes",
-    ],
-    [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
-    [
-      live.wantPost !== next.wantPost || live.hasPosts !== next.hasPosts,
-      "a post-affine appears or goes",
-    ],
-    [
-      live.wantCondensation !== next.wantCondensation ||
-        live.condensationKey !== next.condensationKey,
-      "the condensation shapes change",
-    ],
-  ];
-  return flips.find(([flipped]) => flipped)?.[1] ?? null;
 }
 
 /** The program `material` holds, read back from its defines and stored
@@ -10988,14 +10898,6 @@ function forwardSystemRebuild(
     [d.SURFACE_OPTICS === 1, "a stale optics gate must clear"],
   ];
   return flips.find(([flipped]) => flipped)?.[1] ?? null;
-}
-
-/** Whether an escape-time chain asks the forward arm for its post block:
- * the one part of {@link escapeSystemRebuild}'s program that is the
- * chain's own (the trap and tiling are the session's, which a
- * continuous-motion leg holds fixed). */
-export function escapeSystemWantPost(de: EscapeDE): 0 | 1 {
-  return de.links.some((link) => link.postM !== null) ? 1 : 0;
 }
 
 /** {@link forwardSystemRebuild} for an escape-time chain. */

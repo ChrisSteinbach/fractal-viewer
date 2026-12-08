@@ -196,7 +196,10 @@ they say more.
   per sample of a block leg. `surfaceComputePreferred` is the plain-IFS
   routing beside it: where WebGPU is up, a fold, a fold final, a lighting
   rig, the `?surfacecompute` hatch or a descent record count past the
-  WebGL tracer's maps sends an IFS document to compute. `main.ts`'s session door and the leg verdict's engine choice both call it, so a verdict routes a keyframe as the session door would.
+  WebGL tracer's maps sends an IFS document to compute. `main.ts`'s
+  session door and the leg verdict's engine choice both call it, so the
+  verdict worker, which has no session, routes a keyframe as the page
+  would.
 - `surface-block-leg.ts` — whether one live Surface session draws a
   continuous-motion block's inside leg IN PLACE (the engines' system
   swaps) or the leg plays classically and re-enters the render at its
@@ -362,6 +365,35 @@ they say more.
   engine a frame's session would run on (WebGL without WebGPU; compute for
   every kind but a plain IFS, which `surfaceComputePreferred` routes), the
   `engineOf` the panel's verdicts pass.
+- `surface-leg-verdict-worker-core.ts`, `surface-leg-verdict-worker.ts`,
+  `surface-leg-verdict-client.ts` — the panel's leg verdicts OFF the main
+  thread: the Timeline rows, the live line under Add keyframe and the
+  preset menu's morph marks. A request is the two encoded keyframes, the
+  line it is worded for, compute availability and the hatch;
+  `judgeSurfaceLegVerdict` decodes both, forecasts over `initialState`'s
+  base with `surfaceLegEngineOf`, and words it (null when a keyframe does
+  not decode or the forecast throws). The worker keeps its own
+  `SurfaceLegFrames`, so an unedited departure builds once. The client
+  keeps one request in flight, serves the live line before rows and rows
+  before marks, drops a waiting request its asker has superseded, shares
+  identical waiting requests, and keeps 512 verdicts by everything the
+  judgment reads (`surfaceLegVerdictKey`). It judges INLINE, by the same
+  function, when no worker can be made, after a crash (for good), and for
+  a keyframe holding an imported mesh, whose assets live in the page's
+  registry only. MEASURED (2026-12-08, CPU, the dev box): a 4D fold leg
+  builds its arrival in about a second; Pentatope Gasket to Hyperbox KIFS
+  on compute forecast in 3.2 s, one synchronous call, and a preset pass
+  from a 4D keyframe took 3.8 s and 4.5 s in all (Pentatope Gasket,
+  Hyper-Menger). Judged on the page, as the rows and the live line first
+  were, such a leg froze it for seconds on every settled edit. THE
+  WORKER'S WEIGHT: 890 KB raw, 258 KB gzip, about a sixth of the offline
+  precache. A compute session's shape IS its generated kernel text
+  (`surfaceComputeSessionShapeMismatch` compares sources), so judging
+  "same session" without restating the codegen means carrying it. The
+  GLSL tracers stay out: the WebGL programs are compared through
+  `surface-system-program.ts` and its 4D twin (`app-surface-webgl.md`),
+  which took the chunk from 1.2 MB. It is precached with every other
+  asset: absent offline, verdicts would fall back to the page and stall it.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

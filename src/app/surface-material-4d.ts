@@ -70,6 +70,28 @@ import type {
   SurfaceGroundPlaneSpec,
 } from "./surface-material";
 import { DARK_BACKDROP, hexToRgb01 } from "./constants";
+import {
+  SURFACE4_MAX_MAPS,
+  surface4SystemProgramMismatch,
+  surface4SystemWants,
+} from "./surface-system-program-4d";
+import type {
+  Surface4SystemProgram,
+  Surface4SystemWants,
+} from "./surface-system-program-4d";
+
+// The 4D system program's vocabulary lives GLSL-free in
+// surface-system-program-4d.ts, as the 3D twin's does; its long-standing
+// import path is here.
+export {
+  SURFACE4_MAX_MAPS,
+  surface4SystemProgramMismatch,
+  surface4SystemWants,
+} from "./surface-system-program-4d";
+export type {
+  Surface4SystemProgram,
+  Surface4SystemWants,
+} from "./surface-system-program-4d";
 import { SURFACE_TRACE_EXHAUSTED_ALPHA } from "./surface-ray-census";
 import { lightDirection } from "./voxel-material";
 
@@ -208,29 +230,6 @@ import { lightDirection } from "./voxel-material";
 const BG_TOP = new THREE.Vector3(...hexToRgb01(DARK_BACKDROP.top));
 const BG_BOTTOM = new THREE.Vector3(...hexToRgb01(DARK_BACKDROP.bottom));
 
-/** Compile-time size of the per-map arrays — 24, matching the 3D tracer's
- * `SURFACE_MAX_MAPS`, so the 24-map presets (`twentyFourCell`, i.e.
- * `twentyFourCellFlake`) can be surfaced.
- *
- * The cap sat at 16 while the arrays lived in the DEFAULT uniform block,
- * where they cost ~8 of WebGL2's guaranteed 224 fragment uniform VECTORS
- * per slot (a mat4 array element takes 4 rows; a float or vec3 element
- * takes a whole row each — 4 + 1 + 1 + 1 + 1) — 24 slots would have been
- * 192 rows, plus the ~33 misc uniforms below, close enough to a link
- * failure on minimum-spec devices to be worth avoiding. The cap raise
- * moved them into the std140 uniform BLOCK declared in the fragment shader
- * below, which is budgeted separately: 24 slots of mat4 + 3 vec4 = 24 *
- * (64 + 16 + 16 + 16) = 2688 bytes of the 16 KB block size (and 1 of the
- * 12 fragment blocks) every WebGL2 device guarantees. Raising the cap
- * further is now a matter of how much per-ray DESCENT cost the tracer can
- * afford, not of uniform space.
- *
- * Kaleidoscope sectors are swept from uniforms rather than expanded into
- * slots (see surface-de-4d.ts's SYMMETRY section), so 24 slots means 24
- * transforms at ANY symmetry order. The app gates systems whose map count
- * exceeds it before entering the mode, so {@link setSurfaceSystem4}
- * treats overflow as a bug, not a degrade. */
-export const SURFACE4_MAX_MAPS = 24;
 const SURFACE4_MAX_SCHEDULE_DEPTH = 5;
 
 const SURFACE4_VERTEX = /* glsl */ `
@@ -3838,79 +3837,11 @@ export function createSurfaceMaterial4(): THREE.ShaderMaterial {
 /** What {@link setSurfaceSystem4} selects for a 4D DE, and whether
  * selecting it regenerates the program — the 3D packer's
  * `surfaceSystemVariant`, one dimension up. */
-export interface Surface4SystemVariant {
-  wantCondensation: 0 | 1;
-  wantSchedule: 0 | 1;
-  wantChaos: 0 | 1;
-  wantSwirlLens: 0 | 1;
-  condensationShapes: ShapeSpec[] | null;
-  condensationKey: string | null;
+export interface Surface4SystemVariant extends Surface4SystemWants {
   slabCapable: boolean;
   /** The first reason packing the DE regenerates the program, or null when
    * the pack writes uniforms only. */
   rebuild: string | null;
-}
-
-/** The arms a 4D IFS DE asks the tracer to compile, as
- * {@link surface4SystemProgramMismatch} compares them: the part of
- * {@link surface4SystemVariant} that is the system's own (the 3D
- * `SurfaceSystemProgram`, one dimension up). The 4D descent has no fold
- * arm to flip: its segment-exact core sweeps fold branches either way. */
-export type Surface4SystemProgram = Pick<
-  Surface4SystemVariant,
-  | "wantCondensation"
-  | "wantSchedule"
-  | "wantChaos"
-  | "wantSwirlLens"
-  | "condensationKey"
->;
-
-/** {@link Surface4SystemProgram} plus the condensation shapes it keys. */
-export type Surface4SystemWants = Surface4SystemProgram &
-  Pick<Surface4SystemVariant, "condensationShapes">;
-
-/** {@link Surface4SystemWants} of `de`: what {@link surface4SystemVariant}
- * compares against the installed defines. */
-export function surface4SystemWants(de: SurfaceDE4): Surface4SystemWants {
-  const emitters = de.condensation?.emitters ?? [];
-  const condensationShapes =
-    emitters.length > 0 ? emitters.map((emitter) => emitter.shape) : null;
-  return {
-    wantCondensation: emitters.length > 0 ? 1 : 0,
-    wantSchedule: de.schedule && de.schedule.depth > 0 ? 1 : 0,
-    wantChaos: de.chaos ? 1 : 0,
-    wantSwirlLens: de.foldFinal ? 1 : 0,
-    condensationShapes,
-    condensationKey: condensationShapes
-      ? JSON.stringify(condensationShapes)
-      : null,
-  };
-}
-
-/** Why the 4D tracer's program for `live` cannot draw `next` without a
- * rebuild, or null: every flip of {@link surface4SystemVariant} that reads
- * the system (the 3D `surfaceSystemProgramMismatch`, one dimension up). */
-export function surface4SystemProgramMismatch(
-  live: Surface4SystemProgram,
-  next: Surface4SystemProgram,
-): string | null {
-  const flips: [boolean, string][] = [
-    [
-      live.wantCondensation !== next.wantCondensation ||
-        live.condensationKey !== next.condensationKey,
-      "the condensation shapes change",
-    ],
-    [
-      live.wantSchedule !== next.wantSchedule,
-      "the hybrid schedule appears or goes",
-    ],
-    [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
-    [
-      live.wantSwirlLens !== next.wantSwirlLens,
-      "the swirl lens appears or goes",
-    ],
-  ];
-  return flips.find(([flipped]) => flipped)?.[1] ?? null;
 }
 
 /** The program `material` holds, read back from its defines and stored

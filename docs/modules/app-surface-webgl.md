@@ -266,7 +266,14 @@ they say more.
   posts, condensation shapes), their 4D twins, and `escapeSystemWantPost`
   (a bulb's program reads nothing of its system). The variants call them
   against the program read back from the installed defines, and the leg
-  verdict (`surface-leg-verdict.ts`) against two frames' wants. A block's retargets are
+  verdict (`surface-leg-verdict.ts`) against two frames' wants. They live,
+  with the map caps (`SURFACE_MAX_MAPS`, `SURFACE_MAX_RECORDS`,
+  `SURFACE4_MAX_MAPS`) and the condensation key, in
+  `surface-system-program.ts` and `surface-system-program-4d.ts`, which
+  hold no GLSL; the tracers import and re-export them. Importing a tracer
+  runs its fragment build at module load, and put about 400 KB of shader
+  text into the leg verdict worker (`app-surface-compute.md`), which
+  compares programs and draws none. A block's retargets are
   exported end to end, 3D and 4D, by
   `scripts/timeline-motion-block.verify.mjs`'s Surface rows: 4D on
   SwiftShader, and on a real driver only with `--unsafe-4d-webgl`. On the

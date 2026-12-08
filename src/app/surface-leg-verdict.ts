@@ -73,11 +73,11 @@ import {
   escapeSystemWantPost,
   surfaceSystemProgramMismatch,
   surfaceSystemWants,
-} from "./surface-material";
+} from "./surface-system-program";
 import {
   surface4SystemProgramMismatch,
   surface4SystemWants,
-} from "./surface-material-4d";
+} from "./surface-system-program-4d";
 import { morphSystemOf } from "./state";
 import type { AppState } from "./state";
 
