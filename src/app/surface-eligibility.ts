@@ -89,8 +89,11 @@ import type {
 import { MAX_AUTHORED_SHAPE_SOURCE_BYTES } from "./authored-shape";
 import { sphereInversionGlassAdmission } from "./surface-optics-backend";
 import type { AppState, RenderMode } from "./state";
-import { SURFACE_MAX_MAPS, SURFACE_MAX_RECORDS } from "./surface-material";
-import { SURFACE4_MAX_MAPS } from "./surface-material-4d";
+import {
+  SURFACE_MAX_MAPS,
+  SURFACE_MAX_RECORDS,
+} from "./surface-system-program";
+import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
 
 /**

@@ -306,10 +306,12 @@ Read the named file's entry before changing a module.
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
-  `surface-material`, `surface-material-4d`.
+  `surface-material`, `surface-material-4d`, `surface-system-program`
+  (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute`,
   `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
-  `surface-block-leg`, `surface-leg-verdict`, `surface-block-frame`,
+  `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
+  `-worker-core`), `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `persist`,
