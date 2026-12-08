@@ -311,7 +311,8 @@ Read the named file's entry before changing a module.
   `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
   `surface-block-leg`, `surface-leg-verdict`, `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`.
-- `docs/modules/app-document-ui.md` — `background`, `state`, `persist`,
+- `docs/modules/app-document-ui.md` — `background`, `state`,
+  `preset-load`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,

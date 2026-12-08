@@ -44,12 +44,16 @@ import type { TwistAuthored, TwistConstruction } from "../fractal/twist";
 import { systemHasActiveQSquare } from "../fractal/qjulia-de";
 import {
   analyzeSurfaceSystem,
+  deHasFolds,
   dedupeScheduleTransforms,
   emitterOnlySurfaceBandRefusal,
   transformStageSigmas,
 } from "../fractal/surface-de";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
-import type { SurfaceEligibilityStatus } from "../fractal/surface-de";
+import type {
+  SurfaceDE,
+  SurfaceEligibilityStatus,
+} from "../fractal/surface-de";
 import {
   analyzeSurfaceSystem4,
   systemFoldShaped4,
@@ -84,7 +88,7 @@ import type {
 } from "../fractal/types";
 import { MAX_AUTHORED_SHAPE_SOURCE_BYTES } from "./authored-shape";
 import { sphereInversionGlassAdmission } from "./surface-optics-backend";
-import type { RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state";
 import { SURFACE_MAX_MAPS, SURFACE_MAX_RECORDS } from "./surface-material";
 import { SURFACE4_MAX_MAPS } from "./surface-material-4d";
 import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
@@ -1165,6 +1169,50 @@ function scheduleRecordCount(schedule: HybridSchedule | null): number {
     });
   }
   return dedupeScheduleTransforms(supported).length;
+}
+
+/**
+ * Whether a 3D IFS session entered on `doc`, built into `de`, runs on
+ * WebGPU compute: the session door's choice (`main.ts`), for the live
+ * session and for one not yet entered (the Timeline's leg verdicts,
+ * `surface-leg-verdict.ts`), so the two cannot disagree. The other kinds
+ * need no test: every escape-time, bulb and 4D session is compute-shaped.
+ *
+ * Fold sessions go to compute: base-map folds or a fold FINAL lens (the
+ * kernel wraps either core in descendLens's branch sweep, so the
+ * lens-over-affine field class routes here too, off the fragile fold GLSL
+ * entirely). Plain affine systems use WebGL's refined estimator and grid
+ * unless an authored rig needs compute's separately scheduled surface and
+ * mist visibility. A live OPTICS wire prefers compute the same way, but
+ * the session's derived materials decide that, so `main.ts` checks it at
+ * its call site: the closed-solid backend the routing admits on
+ * condensation sessions is a compute capability (the GLSL fallback keeps
+ * the lane for a hardware rasterizer, the software strip still strips it).
+ * One more clause is CAPACITY, not shape: a system past the WebGL tracer's
+ * fixed uniform arrays (the eligibility gate's own records formula, the
+ * 24/48 split one dimension down) has NO WebGL arm to fall back to, so it
+ * is compute-only past 24 exactly as the 4D sessions are compute-only past
+ * theirs, and refused at the gate when compute is unavailable.
+ * `computeForced` is the `?surfacecompute` diagnostic hatch.
+ */
+export function surfaceComputePreferred(
+  de: SurfaceDE,
+  doc: Pick<AppState, "surface" | "transforms" | "symmetry" | "schedule">,
+  computeAvailable: boolean,
+  computeForced: boolean,
+): boolean {
+  return (
+    computeAvailable &&
+    (deHasFolds(de) ||
+      de.foldFinal !== null ||
+      computeForced ||
+      doc.surface.lighting !== undefined ||
+      surfaceDescentRecordCount(
+        doc.transforms,
+        doc.symmetry,
+        doc.schedule ?? null,
+      ) > SURFACE_MAX_MAPS)
+  );
 }
 
 /**

@@ -193,7 +193,10 @@ they say more.
   write, every decision leaf pinned over the shipped presets. `kind`
   exists so `surfaceSession.start`'s own re-derivation can one day consume
   the one shared answer; it does not yet. `surface-block-leg.ts` reads it
-  per sample of a block leg.
+  per sample of a block leg. `surfaceComputePreferred` is the plain-IFS
+  routing beside it: where WebGPU is up, a fold, a fold final, a lighting
+  rig, the `?surfacecompute` hatch or a descent record count past the
+  WebGL tracer's maps sends an IFS document to compute. `main.ts`'s session door and the leg verdict's engine choice both call it, so a verdict routes a keyframe as the session door would.
 - `surface-block-leg.ts` — whether one live Surface session draws a
   continuous-motion block's inside leg IN PLACE (the engines' system
   swaps) or the leg plays classically and re-enters the render at its
@@ -355,7 +358,10 @@ they say more.
   keyframes. `surfaceLegForecastCopy` words a forecast for a timeline row
   or the live line under Add keyframe: every line within the panel's
   24-word note budget, each refusal with the change that lets the leg
-  morph, pinned exhaustively by its test.
+  morph, pinned exhaustively by its test. `surfaceLegEngineOf` picks the
+  engine a frame's session would run on (WebGL without WebGPU; compute for
+  every kind but a plain IFS, which `surfaceComputePreferred` routes), the
+  `engineOf` the panel's verdicts pass.
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

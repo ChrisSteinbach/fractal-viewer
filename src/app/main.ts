@@ -173,6 +173,7 @@ import {
 import {
   SurfaceLegFrames,
   surfaceLegEndOf,
+  surfaceLegEngineOf,
   surfaceLegForecast,
   surfaceLegForecastCopy,
   surfaceLegLaunch,
@@ -204,11 +205,10 @@ import {
   sphairahedronRenderModeRefusal,
   sphairahedronSessionRefusal,
   subjectRenderModeRefusal,
-  surfaceDescentRecordCount,
+  surfaceComputePreferred,
   surfaceEligibilityHasRoute,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
-import { SURFACE_MAX_MAPS } from "./surface-material";
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import { buildMengerDE } from "../fractal/menger-de";
 import { buildMengerDE4 } from "../fractal/menger-de-4d";
@@ -270,27 +270,15 @@ import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
 import {
   defaultFinalTransform,
-  PRESET_FINALS,
-  PRESET_PALETTES,
   PRESET_RENDER_HINTS,
   PRESET_SCAFFOLDS,
   PRESET_NAMES,
-  PRESET_SCHEDULES,
-  PRESET_SPHERE_INVERSIONS,
-  PRESET_FINITE_SOLIDS,
-  PRESET_MENGER_TWISTS,
-  PRESET_SPHAIRAHEDRONS,
-  PRESET_SYMMETRIES,
-  PRESET_SURFACE_PALETTES,
-  PRESET_SURFACE_ROOMS,
-  PRESET_TILINGS,
-  PRESET_TRAPS,
   PRESET_VIEWS,
   type PresetView,
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
-import { applyPresetBackground } from "./preset-background";
+import { presetLoadState } from "./preset-load";
 import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
 import {
   buildPaletteLUT,
@@ -496,7 +484,6 @@ import {
   setCondensationDepthBand,
   setCustomPalette,
   setFinalTransform,
-  setFlamePaletteId,
   setPanelOpen,
   setBackgroundCustom,
   setFogTint,
@@ -510,8 +497,6 @@ import {
   setSymmetryOrder,
   setSymmetryTwist,
   setSphereInversion,
-  setFiniteSolid,
-  setMengerTwist,
   setSphairahedron,
   setTiling,
   setTransforms,
@@ -3734,12 +3719,12 @@ async function main(): Promise<void> {
             computeAvailable,
             frames: timelineLegFrames,
             engineOf: (_session, frame, doc) =>
-              !computeAvailable
-                ? "webgl"
-                : frame.built.kind !== "ifs" ||
-                    surfaceComputeEligibleFor(frame.built.de, doc)
-                  ? "compute"
-                  : "webgl",
+              surfaceLegEngineOf(
+                frame,
+                doc,
+                computeAvailable,
+                surfaceComputeForced,
+              ),
           },
         ),
         where,
@@ -6595,44 +6580,17 @@ async function main(): Promise<void> {
     return surfaceComputeBlock === null && SurfaceComputeRenderer.supported();
   }
 
-  // Fold 3D IFS sessions — base-map folds OR a fold FINAL lens (the kernel
-  // wraps either core in descendLens's branch sweep, so the lens-over-affine
-  // field class routes here too, off the fragile fold GLSL entirely). Plain
-  // affine systems use WebGL's refined estimator and grid unless an authored
-  // rig needs compute's separately scheduled surface and mist visibility —
-  // and the same for a live OPTICS wire (checked at the call site, where
-  // the session's derived materials exist): the closed-solid backend the
-  // routing admits on condensation sessions is a compute capability, so an
-  // optics-authored plain-affine session prefers compute exactly like a
-  // lit one (the GLSL fallback keeps the lane for a hardware rasterizer,
-  // the software strip still strips it). One more clause is CAPACITY, not
-  // shape: a system past the WebGL tracer's fixed uniform arrays (the
-  // eligibility gate's own records formula — the 24/48 split one dimension
-  // down) has NO WebGL arm to fall back to, so it is compute-only past 24
-  // exactly as the 4D sessions are compute-only past theirs, and refused at
-  // the gate when compute is unavailable.
+  // The 3D IFS branch's routing rule (folds, a fold lens, a rig, capacity)
+  // is surfaceComputePreferred's (surface-eligibility.ts): one definition
+  // with the Timeline's leg verdicts, which judge sessions not yet entered.
+  // A live OPTICS wire prefers compute too, checked at the call site where
+  // the session's derived materials exist.
   function surfaceComputeEligible(de: SurfaceDE): boolean {
-    return surfaceComputeEligibleFor(de, state);
-  }
-
-  /** {@link surfaceComputeEligible} for a document `doc` built into `de`:
-   * the session door's choice for a session not yet entered (the Timeline
-   * panel's leg verdict). */
-  function surfaceComputeEligibleFor(
-    de: SurfaceDE,
-    doc: Pick<AppState, "surface" | "transforms" | "symmetry" | "schedule">,
-  ): boolean {
-    return (
-      surfaceComputeAvailable() &&
-      (deHasFolds(de) ||
-        de.foldFinal !== null ||
-        surfaceComputeForced ||
-        doc.surface.lighting !== undefined ||
-        surfaceDescentRecordCount(
-          doc.transforms,
-          doc.symmetry,
-          doc.schedule ?? null,
-        ) > SURFACE_MAX_MAPS)
+    return surfaceComputePreferred(
+      de,
+      state,
+      surfaceComputeAvailable(),
+      surfaceComputeForced,
     );
   }
 
@@ -13304,130 +13262,9 @@ async function main(): Promise<void> {
     onPreset: (preset) => {
       switchRenderMode("points");
       applyEdit(() => {
-        state = setTransforms(state, presetTransforms(preset));
-        // The final-transform lens (PRESET_FINALS): a preset authored AROUND
-        // a plot-time lens installs it, and — the half that is a bug fix —
-        // every other preset CLEARS it. A preset load is a whole-system
-        // replacement, so a lens left over from the previous one would
-        // silently re-pose the arriving attractor, and for the escape-time /
-        // Mandelbulb presets would take their render mode away outright (both
-        // gates refuse a final transform, so the Surface button would just go
-        // dark).
-        state = setFinalTransform(state, PRESET_FINALS[preset]?.() ?? null);
-        // The kaleidoscope a preset was composed under
-        // (PRESET_SYMMETRIES) — the same shape as the lens above, and the
-        // same both-directions rule: a preset that IS its symmetry
-        // (foldChainFlower) installs it, and every other preset turns it
-        // OFF. A leftover kaleidoscope would replicate the arriving system
-        // into copies it was never composed with, and for the escape-time /
-        // Mandelbulb presets would take their render mode away outright
-        // (analyzeBulbSystem refuses any order above 1; analyzeEscapeSystem
-        // refuses one that rotates into 4D). Order goes first so
-        // setSymmetryTwist's cap — twist <= order - 1 — sees the new order,
-        // and the twist is cleared unconditionally: no table entry may carry
-        // one, and a stale one is exactly what makes a symmetry non-flat.
-        const symmetry = PRESET_SYMMETRIES[preset];
-        state = setSymmetryOrder(
-          state,
-          symmetry?.order ?? DEFAULT_SYMMETRY_ORDER,
-        );
-        state = setSymmetryPlane(
-          state,
-          symmetry?.plane ?? DEFAULT_SYMMETRY_PLANE,
-        );
-        state = setSymmetryTwist(state, 0);
-        // The scheduled-hybrid post-word a preset IS a composition of
-        // (PRESET_SCHEDULES) — the lens table's exact both-directions rule:
-        // a preset composed around a schedule installs it, and every other
-        // preset CLEARS one, because a leftover post-word would rearrange
-        // the arriving attractor into copies it was never composed with.
-        // Surface now consumes that same finite B prefix, but clearing remains
-        // compositionally necessary: B belongs to this preset, not the next.
-        state = setSchedule(state, PRESET_SCHEDULES[preset]?.() ?? null);
-        // A finite condensation band is authored composition, not a viewer
-        // preference. No shipped preset currently narrows it, so every
-        // preset load restores the construction's all-level default.
-        state = setCondensationDepthBand(state, null);
-        // The shape trap a preset IS a composition with (PRESET_TRAPS) —
-        // the lens table's exact both-directions rule again: a trap
-        // preset installs its block, and every other preset CLEARS one
-        // (a leftover trap would stamp the arriving system with shapes it
-        // was never composed with). A preset that carries one also lands
-        // the color source ON it — the trap is a color channel, and a
-        // preset whose subject is the channel must show it (the
-        // PRESET_SURFACE_ROOMS precedent for a preset reaching into
-        // SurfaceParams).
-        const presetTrap = PRESET_TRAPS[preset]?.() ?? null;
-        state = setShapeTrap(state, presetTrap);
-        if (presetTrap) {
-          // The channel and the gradient were tuned together
-          // (PRESET_SURFACE_PALETTES — set, never cleared, the flame
-          // palette table's rule one render over).
-          const surfacePalette = PRESET_SURFACE_PALETTES[preset];
-          state = {
-            ...state,
-            surface: {
-              ...state.surface,
-              colorSource: "shapeTrap",
-              ...(surfacePalette ? { paletteId: surfacePalette } : {}),
-            },
-          };
-        }
-        // The space-tiling block a preset IS a composition with — the lens
-        // table's exact both-directions rule once more: a preset authored
-        // around a tiling group installs its block through its own side
-        // table, and every other preset CLEARS one (a leftover tiling block
-        // would route the arriving system through a group it was never
-        // composed with).
-        state = setTiling(state, PRESET_TILINGS[preset] ?? null);
-        // The sphere-inversion block a preset IS (PRESET_SPHERE_INVERSIONS)
-        // — the tiling table's absent-means-clear rule: the family's
-        // showcases install their block, and every other preset CLEARS one,
-        // because it names a transform-system subject a leftover block
-        // would replace.
-        state = setSphereInversion(
-          state,
-          PRESET_SPHERE_INVERSIONS[preset]?.() ?? null,
-        );
-        // The finite-solid block a preset IS (PRESET_FINITE_SOLIDS) — the
-        // sphere-inversion table's absent-means-clear rule: the glass
-        // showcases install their block, and every other preset CLEARS
-        // one, because a leftover block would reroute an unrelated system
-        // (or refuse it outright).
-        state = setFiniteSolid(state, PRESET_FINITE_SOLIDS[preset] ?? null);
-        // The Menger-carve block a preset IS (PRESET_MENGER_TWISTS) — the
-        // sphere-inversion table's absent-means-clear rule: the carve
-        // showcases install their block, and every other preset CLEARS
-        // one, because it names a transform-system subject a leftover
-        // block would replace.
-        state = setMengerTwist(state, PRESET_MENGER_TWISTS[preset]?.() ?? null);
-        // The sphairahedron block a preset IS (PRESET_SPHAIRAHEDRONS) — the
-        // menger table's absent-means-clear rule: a leftover block would
-        // replace the arriving system's subject.
-        state = setSphairahedron(
-          state,
-          PRESET_SPHAIRAHEDRONS[preset]?.() ?? null,
-        );
-        // The flame palette a preset was composed against
-        // (PRESET_PALETTES) — set, never cleared: absent means "the user's
-        // palette is fine", which is every preset that predates the table.
-        const palette = PRESET_PALETTES[preset];
-        if (palette) state = setFlamePaletteId(state, palette);
-        const room = PRESET_SURFACE_ROOMS[preset];
-        if (room) {
-          state = {
-            ...state,
-            groundPlane: room.groundPlane,
-            surface: {
-              ...state.surface,
-              floorPattern: room.floorPattern,
-              floorTileScale: room.floorTileScale,
-              floorEmission: room.floorEmission,
-            },
-          };
-        }
+        // The whole document edit is presetLoadState's (preset-load.ts).
         const previousBackground = state.background;
-        state = applyPresetBackground(state, preset);
+        state = presetLoadState(state, preset);
         if (state.background !== previousBackground) applyBackgroundNow();
       }, "always");
       // The tumbling scaffold (Show guides toggles it with the grid/axes) —
