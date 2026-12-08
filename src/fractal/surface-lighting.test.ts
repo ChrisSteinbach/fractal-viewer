@@ -165,4 +165,25 @@ describe("Surface lighting append-only wire and compile gate", () => {
       }
     },
   );
+
+  it.each(["fold", "fold4"] as const)(
+    "gives %s lit hits and the floor the classic occlusion and fog",
+    (core) => {
+      const lit = surfaceDeKernelWgsl({
+        mode: "shade",
+        core,
+        width: 4,
+        workgroupSize: 32,
+        sharedFrontier: false,
+        bnbStage2: false,
+        lighting: true,
+        groundPlane: true,
+      });
+      // The lit entry copies the classic hit AO probe and fog term and the
+      // floor's contact occlusion and fog: two of each.
+      const entry = lit.slice(lit.lastIndexOf("fn shadeRays("));
+      expect(entry.match(/1\.0 - 0\.85 \* occ \/ norm/g)).toHaveLength(2);
+      expect(entry.match(/\* params\.fogDensity \//g)).toHaveLength(2);
+    },
+  );
 });

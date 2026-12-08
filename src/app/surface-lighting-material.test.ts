@@ -67,6 +67,31 @@ for (const [name, create, lighting, balloon, plane] of [
       material.dispose();
     });
 
+    it("gives lit hits and the floor the tracer's own occlusion and fog", () => {
+      // Each block is copied verbatim from the classic path, so the lit
+      // program carries one more of each: the hit's AO probe, the floor's
+      // contact occlusion, and the hit's and floor's fog terms.
+      const material = create();
+      plane(material, {
+        y: -1.1,
+        fadeStart: 4,
+        fadeEnd: 10,
+        ballCenter: [0, 0, 0],
+        ballRadius: 1,
+        albedo: [0.5, 0.5, 0.5],
+      });
+      const legacy = material.fragmentShader;
+      lighting(material, DEFAULT_SURFACE_LIGHTING);
+      const lit = material.fragmentShader;
+      const added = (pattern: RegExp) =>
+        (lit.match(pattern) ?? []).length -
+        (legacy.match(pattern) ?? []).length;
+      expect(added(/float ao = norm > 0\.0/g)).toBe(1);
+      expect(added(/float reach = uGroundBallR/g)).toBe(1);
+      expect(added(/\* uFogDensity \//g)).toBe(2);
+      material.dispose();
+    });
+
     it("keeps lighting through Balloon and floor geometry recomposition", () => {
       const material = create();
       lighting(material, DEFAULT_SURFACE_LIGHTING);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   resolveSurfaceLighting,
+  surfaceLightingAmbientLevel,
   surfaceLightingRuntime,
   type SurfaceDiskLight,
   type SurfaceLighting,
@@ -6758,7 +6759,12 @@ export class FractalScene {
           : 0,
       aoTaps:
         this.surfaceComputeGroundPlane ||
-        surfaceMaterialsNeedAo(params.ambient, this.surfaceMaterials)
+        surfaceMaterialsNeedAo(
+          params.lighting
+            ? surfaceLightingAmbientLevel(params.lighting)
+            : params.ambient,
+          this.surfaceMaterials,
+        )
           ? preview
             ? SURFACE_PREVIEW_AO_TAPS
             : SURFACE_FULL_AO_TAPS
@@ -8712,10 +8718,13 @@ export class FractalScene {
           ? SURFACE_PREVIEW_SHADOW_STEPS
           : SURFACE_FULL_SHADOW_STEPS
         : 0;
+    const aoLighting = this.surfaceComputeParams?.lighting;
     u.uAoTaps.value =
       this.surfaceGroundPlaneOn ||
       surfaceMaterialsNeedAo(
-        this.surfaceComputeParams?.ambient ?? 0,
+        aoLighting
+          ? surfaceLightingAmbientLevel(aoLighting)
+          : (this.surfaceComputeParams?.ambient ?? 0),
         this.surfaceMaterials,
       )
         ? preview

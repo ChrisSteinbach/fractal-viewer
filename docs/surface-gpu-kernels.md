@@ -1042,7 +1042,8 @@ different picture from the untiled image it is a slice of:
 - the cinematic transport's per-pixel seed, `cinematicPixelSeed(pixel)`,
   which already read the full-image pixel and is what made the other two
   visible: the lit shade entry reproduced its random stream exactly while
-  the geometry underneath it did not.
+  the geometry underneath it did not. (The seed is gone: the transport
+  became deterministic on 2026-12-08.)
 
 An ordinary frame packs offset `(0, 0)` and extent equal to its own
 raster, so every one of these is the shipped expression value for value —

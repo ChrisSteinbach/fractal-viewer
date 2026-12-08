@@ -1,5 +1,5 @@
 /** Authored displayed-space disk lights. Colors are linear; intensity is
- * total emitted flux, independent of disk radius or sample count. A posed 4D
+ * total emitted flux, independent of disk radius. A posed 4D
  * slice uses this same 3D vocabulary. Absent lighting selects the legacy
  * shader rather than a resolved rig.
  *
@@ -28,29 +28,35 @@ export interface SurfaceLighting {
 }
 
 export const SURFACE_LIGHTING_MAX_LIGHTS = 2;
-export const SURFACE_LIGHTING_MAX_SURFACE_SAMPLES = 8;
 export const SURFACE_LIGHTING_MAX_SHADOW_STEPS = 256;
 export const SURFACE_LIGHTING_LANE_COUNT = 9;
 export const SURFACE_LIGHTING_RUNTIME_LANE = 8;
 
+/** The rig a new Surface lighting starts from. Its exposure is set against
+ * default lighting, which it replaces on entry: the key lights a face
+ * turned toward it near the classic directional light's full level, and
+ * the ambient fill matches the classic 0.25 shadow floor. The key stands
+ * far enough out that inverse-square falloff stays within about three
+ * times across a unit-scale object, and its disk is wide enough to give
+ * the classic penumbra's softness (distance / radius near 8). */
 export const DEFAULT_SURFACE_LIGHTING: SurfaceLighting = {
   lights: [
     {
-      position: [-2, 3, 2],
-      normal: [2, -3, -2],
-      radius: 0.25,
-      color: [1, 0.56, 0.22],
-      intensity: 30,
+      position: [-3, 4.5, 3],
+      normal: [3, -4.5, -3],
+      radius: 0.7,
+      color: [1, 0.9, 0.78],
+      intensity: 320,
     },
     {
-      position: [2, 1, -2],
-      normal: [-2, -1, 2],
-      radius: 0.35,
-      color: [0.16, 0.46, 1],
-      intensity: 18,
+      position: [3, 1.5, -3],
+      normal: [-3, -1.5, 3],
+      radius: 0.6,
+      color: [0.62, 0.76, 1],
+      intensity: 60,
     },
   ],
-  ambient: [0.025, 0.03, 0.045],
+  ambient: [0.16, 0.17, 0.2],
   specular: 0.18,
   roughness: 0.32,
 };
@@ -106,7 +112,18 @@ export function resolveSurfaceLighting(
   };
 }
 
-/** One progressive sample's bounded work, independent of authored look. */
+/** The fill an ambient-occlusion probe darkens under an authored rig: the
+ * resolved ambient's brightest channel. It takes the classic scalar
+ * ambient's place in the renderers' AO-taps gate, so crevices darken
+ * whenever the rig has any fill, whatever the classic slider reads. */
+export function surfaceLightingAmbientLevel(value: SurfaceLighting): number {
+  return Math.max(...resolveSurfaceLighting(value).ambient);
+}
+
+/** One progressive sample's bounded work, independent of authored look.
+ * `surfaceSamples` and `sampleIndex` are RETIRED: the transport became
+ * deterministic (surface-lighting-shader.ts) and reads neither, but both
+ * keep their frozen lane words so no offset moves. */
 export interface SurfaceLightingRuntime {
   surfaceSamples: number;
   shadowSteps: number;
@@ -129,7 +146,8 @@ export function surfaceLightingRuntime(options: {
 
 /** Frozen vec4 lane order shared by both GLSL tracers and ShadeParams' tail.
  * 0..5: two(position/radius, normal/flux, color/unused); 6 ambient/specular;
- * 7 roughness/count/world epsilon; 8 sample budget/index. */
+ * 7 roughness/count/world epsilon; 8 retired sample count/shadow budget/
+ * retired pass index. */
 export function surfaceLightingLanes(
   authored: SurfaceLighting,
   runtime: SurfaceLightingRuntime = surfaceLightingRuntime({
@@ -164,12 +182,4 @@ export function surfaceLightingLanes(
     32,
   );
   return lanes;
-}
-
-/** The shader RNG's exact uint32 hash, shared by CPU agreement scenarios. */
-export function surfaceLightingHash(value: number): number {
-  let x = value | 0;
-  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
-  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
-  return (x ^ (x >>> 16)) >>> 0;
 }

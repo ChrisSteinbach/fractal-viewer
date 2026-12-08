@@ -1,5 +1,114 @@
 # Cinematic Surface lighting
 
+## SMOOTH AUTHORED LIGHTS — 8 December 2026
+
+**The transport no longer samples its disks, and the panel's starting rig
+was re-exposed against default lighting.** Sections below that describe
+per-pass disk sampling, pixel seeds or sample counts describe the model
+this one replaced.
+
+THE COMPLAINT. On the preset-based showcase timelines, authored lights read
+either too dark or too grainy, and fixing one made the other worse. The
+owner's look gate compared one keyframe three ways: default lighting, the
+panel's starting rig, and the timeline's own rig. Default lighting looked
+best; the starting rig looked worst, "dark and grainy".
+
+WHY, measured on the RX 7900 XTX (WebGPU compute, 1280x720, settled; mean
+luma of the subject region, 0-255):
+
+| Scene                 | Default lighting | Starting rig | Starting rig brightened | Timeline rig |
+| --------------------- | ---------------- | ------------ | ----------------------- | ------------ |
+| Platonic Bloom (3D)   | 91.3             | 43.5         | 97.5                    | 58.6         |
+| Folded Machines (3D)  | 62.6             | 34.8         | 71.0                    | 42.7         |
+| Hyperspace Prism (4D) | 31.8             | 23.3         | 40.7                    | 28.7         |
+
+- Grain: each pass shaded one random point on each disk, so a penumbra
+  pixel was the mean of eight 0-or-1 visibility answers. A 2x crop of the
+  floor shadow shows the speckle. Brightening the rig to default lighting's
+  level (the "brightened" column) fixes the darkness and widens the gap
+  between the lit and shadowed speckles: the trade-off the owner described.
+- Darkness: the starting rig delivered about a fifth of default lighting's
+  linear irradiance (key flux 30 from about 4 units away).
+- Missing terms: the lit path skipped the classic ambient occlusion and
+  depth fog. Fog and its tint stayed enabled in the panel under a rig and
+  did nothing.
+
+THE CHANGE (`surface-lighting-shader.ts`, both dialects, every core and
+both tracers, 3D and 4D):
+
+- A disk is shaded from its centre, deterministically. Its size enters
+  analytically: the DE penumbra along the centre ray, measured in units of
+  the disk's angular radius (Quilez's improved soft shadow, softness =
+  distance / radius); irradiance flux / (PI (d^2 + r^2)), the disk's exact
+  on-axis value; and the Phong lobe widened by the disk's extent,
+  n' = n / (1 + n a^2 / 4) with a^2 = r^2 / (d^2 + r^2).
+- The segment's last radius is never scored, and reaching the emitter is
+  tested before contact. A DE cannot tell a wall behind the emitter from
+  one in front; without this rule a light 0.1 in front of a wall, walked up
+  to in half strides, dims itself to 0.81.
+- Each tracer's and core's OWN ambient-occlusion probe darkens the rig's
+  ambient fill, and its own depth fog applies to lit hits and to the floor.
+  The text is copied by anchor from the classic path, so a 4D slice and a
+  lattice keep their own fog radius. Fog blends in linear light toward the
+  classic target. The AO-taps gate reads the rig's brightest ambient
+  channel instead of the classic ambient slider.
+- New starting rig: key at (-3, 4.5, 3), radius 0.7, warm white, flux 320;
+  rim at (3, 1.5, -3), radius 0.6, cool, flux 60; ambient (0.16, 0.17,
+  0.2). The key is far enough out that inverse-square falloff stays within
+  about 3x across a unit object. Its distance / radius of about 9 matches
+  the classic penumbra's k = 8. Exposure matches default lighting. The
+  flux control's range grew from 0-200 to 0-1000 so 320 sits mid-range.
+
+AFTER, same scenes and engine:
+
+| Scene                 | Default lighting | New starting rig | Timeline rig |
+| --------------------- | ---------------- | ---------------- | ------------ |
+| Platonic Bloom (3D)   | 91.3             | 94.2             | 56.6         |
+| Folded Machines (3D)  | 62.5             | 70.1             | 40.4         |
+| Hyperspace Prism (4D) | 31.7             | 35.0             | 25.7         |
+
+Settles are unchanged: 4.7-8.0 s lit against 3.3-4.5 s default, and
+4.3-9.4 s lit before the change, wall time including entry. The timeline
+rig reads slightly darker than before because its scenes' Fog now applies.
+
+THE OWNER'S VERDICT, 8 December 2026: the new starting rig looks best of
+the three, ahead of default lighting; a 2x crop of a shadow edge reads
+smooth; its brightness is about right. The timeline rigs (key 55-70, fill
+24-30) were authored on the old exposure and still read dark.
+
+GATES. `scripts/surface-lighting-agreement.harness.ts` now takes every
+row's expectation from the CPU oracle (`scripts/cinematic-lighting.ts`,
+rewritten to the same transport): open disk, wall, aperture, a wall beyond
+and just behind the emitter, a partial penumbra and exhaustion. The open
+rows also meet the exact on-axis irradiance, which checks the oracle. The
+emitted WGSL and GLSL agree with the oracle to 3e-7 relative on the
+radeonsi driver and on SwiftShader, and all 25 WGSL and 15 GLSL programs
+compile on both. The widest lit GLSL program grew by 575 bytes, from
+74,507 to 75,082, against the 80 KiB cliff. `surfaceLightingHash`, the
+sample-count constant and the CPU oracle's sample/seed options are gone.
+The runtime lane's sample-count and pass-index words stay packed and
+unread, because the wire is append-only.
+
+BROWSER GATES, production build. `cinematic-lighting.verify.mjs` passed on
+radeonsi for compute (cathedral 46.9 s, Balloon cavern 50.2 s, 4D slice 69.0
+s) and for WebGL (cathedral 205.5 s, Balloon cavern 152.9 s). The 4D WebGL
+leg ran on SwiftShader, because radeonsi page-faults the 4D tracer under
+motion (`docs/surface-glsl-tracers.md`), and in a visible window: under the
+launcher's headless `sw` mode its first step stalls in a strip-pump livelock
+that predates this change (`docs/surface-strip-pipeline.md`,
+"Present-on-drain starves below five frames a second"). There it passed
+every check in 2,480 s. Each 4D settle took about 290 s at 64 px and covered
+2,833 of 4,096 rays, the compute row's count at that size.
+`surface-lighting-ui.verify.mjs` passed both phases. Its starter-camera
+check now compares camera numbers to four ulps, because V8 in Node 22 and in
+Chrome 158 return the cathedral's `phi` one ulp apart (`Math.acos`); the
+target, the other fields and the whole rig stay exact.
+`surface-light-guides.verify.mjs` passed all 51 checks. On WebGL the
+Platonic Bloom keyframe draws the same picture as on compute: mean
+difference 0.64/255 with the new starting rig and 0.47/255 with default
+lighting. But the lit WebGL settle took 119.5 s against 8.0 s on compute and
+4.6 s for WebGL with default lighting.
+
 ## THE PARTICIPATING MEDIUM WAS REMOVED — 10 September 2026
 
 **Everything below this section describes a feature that shipped with a
@@ -552,14 +661,13 @@ parameter blocks and existing shade offsets retain their layout. Both GLSL
 materials pack the same twelve lanes. Removing the rig restores the exact
 legacy shader source.
 
-A progressive pass samples each surface emitter once. Motion uses eight
-medium cells and the parked view uses 32; the visibility budget is 128 steps
-in 3D and 256 in 4D. Visibility epsilon is the raw geometry bounding radius
-times `2e-4`, with a `1e-7` floor. Pixel position and progressive sample ordinal
-seed the stream. Compute capture bands add their full-image offset — as does
-the ray's own NDC and the march-start dither, which is what makes a banded
-capture bit-exact rather than merely close; WebGL strips retain full-size
-target coordinates. No sampling count changes the emitter's total flux.
+Each pass shades each surface emitter once, from its centre, with no random
+stream (see "Smooth authored lights" above); the visibility budget is 128
+steps in 3D and 256 in 4D. Visibility epsilon is the raw geometry bounding
+radius times `2e-4`, with a `1e-7` floor. Compute capture bands add their
+full-image offset to the ray's own NDC and the march-start dither, which is
+what makes a banded capture bit-exact rather than merely close; WebGL strips
+retain full-size target coordinates.
 
 Lit compute frames retain linear floating-point RGB and a separate byte
 coverage/depth sidecar. WebGL uses a float color attachment with the existing
@@ -577,9 +685,10 @@ presentation. Zero mist density removes attenuation and scattering without
 changing the authored lights.
 
 The shared transport gate is
-`scripts/surface-lighting-agreement.harness.ts`: analytic disk irradiance,
-scattering, finite occlusion, gaps, exhaustion and zero density run through
-the emitted shaders against independent reference results. Its production
+`scripts/surface-lighting-agreement.harness.ts`: the CPU oracle's disk
+transport (open disk, occlusion, gaps, emitters with walls beyond and just
+behind them, a partial penumbra, exhaustion) run through the emitted
+shaders, the exact on-axis irradiance checking the oracle itself. Its production
 shader compilation rows complement `scripts/cinematic-lighting.verify.mjs`,
 which enters the built app through the two starting scenes and checks the
 actual engines, pixels, saved state, edits, capture and cancellation.

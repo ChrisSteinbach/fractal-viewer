@@ -14229,6 +14229,60 @@ ${material}${lit}  return pow(max(col, vec3f(0.0)), vec3f(2.2));
         "Cinematic shade splice lost the shared material/normal block",
       );
     }
+    // The classic entry's OWN ambient-occlusion probe and depth-fog term
+    // (and the floor's contact occlusion and fog), copied verbatim rather
+    // than restated, so authored lights shade crevices and take Fog/Tint
+    // exactly as default lighting does on every core.
+    const classicBlock = (
+      start: string,
+      end: string,
+      from: number,
+      inclusive: boolean,
+    ): string => {
+      const a = entry.indexOf(start, from);
+      const z = a < 0 ? -1 : entry.indexOf(end, a + start.length);
+      if (a < 0 || z < 0) {
+        throw new Error(`Cinematic shade splice lost: ${start.trim()}`);
+      }
+      return entry.slice(a, inclusive ? z + end.length : z);
+    };
+    const hitOcclusion = classicBlock(
+      "  // Ambient occlusion:",
+      "    ao = clamp(1.0 - 0.85 * occ / norm, 0.0, 1.0);\n  }\n",
+      normalEnd,
+      true,
+    );
+    const hitFog = classicBlock(
+      "  let fog = 1.0 - exp(-0.12 * pow((t - tEnter)",
+      ";\n",
+      normalEnd,
+      true,
+    );
+    const planeStart = groundPlane ? entry.indexOf("fn shadeGroundPlane(") : -1;
+    const floorOcclusion = groundPlane
+      ? classicBlock(
+          "  // Contact occlusion:",
+          "  // The hit path's lighting minus specular",
+          planeStart,
+          false,
+        )
+      : "";
+    const floorFog = groundPlane
+      ? classicBlock("  let dist = tp - clamp(", "2.0));\n", planeStart, true)
+      : "";
+    // The classic gate's fog origin (its tEnter), per arm: the visible
+    // sphere's entry, clamped to the hit, or the lattice carrier's entry.
+    const fogOrigin = latticeTiling
+      ? `  let fogCarrier = latticePresentationInterval(${latticeCarrierArgs});
+    let tEnter = select(t, min(max(fogCarrier.tEnter, 0.0), t), fogCarrier.ok);`
+      : `  let fogRadius = params.visibleRadius * 1.02;
+    let fogB = dot(ro, rd);
+    let fogDisc = fogB * fogB - (dot(ro, ro) - fogRadius * fogRadius);
+    let tEnter = ${
+      balloon
+        ? "min(max(-fogB - sqrt(max(fogDisc, 0.0)), 0.0), t)"
+        : "select(t, min(max(-fogB - sqrt(max(fogDisc, 0.0)), 0.0), t), fogDisc >= 0.0)"
+    };`;
     const farExpression = balloon
       ? "length(ro - params.balloonCenter) + params.balloonFar"
       : "1.0e30";
@@ -14338,11 +14392,17 @@ ${
   if (st.y == ${SURFACE_GPU_RAY_EXHAUSTED}.0) { terminal = vec3f(0.0); }
   let R = params.boundingRadius;
   let visR = params.visibleRadius;
+  let fogTarget = pow(max(mix(bg, shade.fogTint, shade.fogTintStrength), vec3f(0.0)),
+    vec3f(2.2));
   if (st.y == ${SURFACE_GPU_RAY_HIT}.0) {
 ${materialAndNormal}
+${hitOcclusion}
     terminal = cinematicSurface(pos, n, rd, base,
       ${material ? "fa, fb" : "vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0)"},
-      bgLinear, pixel, i32(li));
+      bgLinear, ao, i32(li));
+  ${fogOrigin}
+${hitFog}
+    terminal = mix(terminal, fogTarget, clamp(fog, 0.0, 1.0));
   }
 ${
   groundPlane
@@ -14364,9 +14424,15 @@ ${
       let checker = ((i32(tile.x) + i32(tile.y)) % 2 + 2) % 2;
       floorAlbedo *= mix(0.035, 1.0, f32(checker));
     }
+    let hp = pos;
+    let gR = params.groundBallR;
+    let tp = t;
+${floorOcclusion}
     terminal = cinematicSurface(pos, vec3f(0.0, 1.0, 0.0), rd, floorAlbedo,
-      vec4f(0.0, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), bgLinear, pixel, i32(li)) +
+      vec4f(0.0, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), bgLinear, ao, i32(li)) +
       pow(max(floorAlbedo, vec3f(0.0)), vec3f(2.2)) * shade.balloonTint.y;
+${floorFog}
+    terminal = mix(terminal, fogTarget, clamp(fog, 0.0, 1.0));
   }`
     : ""
 }

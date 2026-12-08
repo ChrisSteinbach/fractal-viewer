@@ -28,8 +28,9 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   retired `surfaceComputeBandStops` (a linear ramp restricted to a
   sub-rectangle is still a two-stop ramp; nothing else is) and what lets
   a non-linear shape exist at all. THE CONTRACT IS THE WHOLE FRAME'S
-  NOW: the compute kernels derive the ray's NDC, the march-start DITHER
-  and the cinematic pixel SEED from that same full-image pixel, and a
+  NOW: the compute kernels derive the ray's NDC and the march-start
+  DITHER from that same full-image pixel (the cinematic pixel SEED did
+  too until the lit transport became deterministic), and a
   capture band traces the WHOLE image's projection rather than a
   sub-frustum, so a banded export is BIT-EXACT and not merely close —
   the dither's per-raster hash phase cost a LIT export 0.408/255 mean;
@@ -319,7 +320,10 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   `docs/surface-dielectric-transport.md`'s declared-resolution section.
   Cinematic rigs (`surface-lighting.ts`): ONE both-dialect emitter,
   unresolved rays dark;
-  NO PARTICIPATING MEDIUM (measured cost; a look call). Record:
+  NO PARTICIPATING MEDIUM (measured cost; a look call). DETERMINISTIC
+  DISKS: a centre-ray penumbra and exact on-axis irradiance, because
+  per-pass disk sampling read as grain (owner look gate, 2026-12-08); the
+  classic tracers' own AO and fog apply under a rig. Record:
   `docs/cinematic-surface-lighting.md`.
 - `finite-solid.ts` — the FRACTAL GLASS oracle: the displayed optical
   solid IS the level-N cell set. The optional `finiteSolid`

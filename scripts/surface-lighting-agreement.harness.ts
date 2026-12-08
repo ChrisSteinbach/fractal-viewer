@@ -1,8 +1,11 @@
 /** Actual emitted GLSL/WGSL transport agreement, with analytic obstacles.
  * No primary marcher: the shared lighting functions receive analytic hit
- * points/rays. This gates transport arithmetic and all seven production
- * WGSL cores and representative production GLSL programs' compilation;
- * it is not a timing benchmark or visual approval.
+ * points/rays. Every row's expectation is the CPU oracle's
+ * (scripts/cinematic-lighting.ts) on the same obstacle, and the unoccluded
+ * rows also meet the exact on-axis disk irradiance. This gates transport
+ * arithmetic, a partial penumbra included, and all seven production WGSL
+ * cores and representative production GLSL programs' compilation; it is
+ * not a timing benchmark or visual approval.
  * Run alone: npx vitest run --config scripts/vitest.harness.config.ts
  * scripts/surface-lighting-agreement.harness.ts
  * Defaults to SwiftShader. For the actual display driver, supply a verified
@@ -32,6 +35,8 @@ import {
   type SurfaceLighting,
 } from "../src/fractal/surface-lighting";
 import { surfaceLightingShaderSource } from "../src/fractal/surface-lighting-shader";
+import { createCinematicLighting } from "./cinematic-lighting";
+import type { PreviewLinearHit, Vec3 } from "./de-preview";
 import { surfaceDeKernelWgsl } from "../src/fractal/surface-de-gpu";
 import { resolveTiling } from "../src/fractal/tiling";
 import type { ShapeSpec } from "../src/fractal/shapes";
@@ -206,12 +211,20 @@ function sources(language: "glsl" | "wgsl") {
     wg
       ? `fn ${name}(${args}) -> ${result} { ${body} }\n`
       : `${result} ${name}(${args}) { ${body} }\n`;
+  const choose = (no: string, yes: string, test: string) =>
+    wg ? `select(${no}, ${yes}, ${test})` : `(${test} ? ${yes} : ${no})`;
   const shader = surfaceLightingShaderSource({
     language,
     field: (index) => `test[${index}]`,
   });
+  // The obstacle scenarios, each the twin of OBSTACLES[kind] below.
   const deps =
-    fn("cinematicStepScale", "", f, "return 1.0;") +
+    fn(
+      "cinematicStepScale",
+      "",
+      f,
+      `return ${choose("1.0", "0.5", `${i}(test[2].w) == 5`)};`,
+    ) +
     fn(
       "cinematicDE",
       wg ? "p: vec3f, workIndex: i32" : "vec3 p, int workIndex",
@@ -221,6 +234,11 @@ function sources(language: "glsl" | "wgsl") {
       if (kind == 1) { return abs(p.z - 1.0) - 0.05; }
       if (kind == 2) { return max(abs(p.z - 1.0) - 0.05, 0.3 - length(p.xy)); }
       if (kind == 3) { return abs(p.z - 3.0) - 0.05; }
+      if (kind == 4) {
+        ${wg ? "let q = vec2f" : "vec2 q = vec2"}(p.x + 0.12, abs(p.z - 1.0) - 0.05);
+        return length(max(q, ${wg ? "vec2f" : "vec2"}(0.0))) + min(max(q.x, q.y), 0.0);
+      }
+      if (kind == 5) { return 2.1 - p.z; }
       if (kind == 6) { return 0.002; }
       return 100.0;
     `,
@@ -253,9 +271,8 @@ ${deps}${shader}
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (gid.x >= ${N}u) { return; }
-  let pixel = vec2f(f32(gid.x), 0.0);
   let color = cinematicSurface(vec3f(0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0, 0.0, -1.0),
-    vec3f(1.0), vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), vec3f(0.0), pixel, 0);
+    vec3f(1.0), vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), vec3f(0.0), 1.0, 0);
   output[gid.x] = vec4f(color, cinematicVisibilityExhausted + 65536.0 * cinematicVisibilityInvalid);
 }`;
   return `#version 300 es
@@ -265,33 +282,105 @@ uniform vec4 test[${SURFACE_LIGHTING_LANE_COUNT}];
 out vec4 result;
 ${deps}${shader}
 void main() {
-  vec2 pixel = gl_FragCoord.xy - vec2(0.5);
   vec3 color = cinematicSurface(vec3(0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, -1.0),
-    vec3(1.0), vec4(0.4, 32.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec3(0.0), pixel, 0);
+    vec3(1.0), vec4(0.4, 32.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec3(0.0), 1.0, 0);
   result = vec4(color, cinematicVisibilityExhausted + 65536.0 * cinematicVisibilityInvalid);
 }`;
 }
 
-it("agrees with analytic disk transport and preserves finite visibility", async () => {
+/** The CPU twins of the emitted cinematicDE/cinematicStepScale scenarios,
+ * indexed by kind (0 is open space). */
+const OBSTACLES: Record<
+  number,
+  { de: (p: Vec3) => number; stepScale: number }
+> = {
+  0: { de: () => 100, stepScale: 1 },
+  1: { de: (p) => Math.abs(p[2] - 1) - 0.05, stepScale: 1 },
+  2: {
+    de: (p) =>
+      Math.max(Math.abs(p[2] - 1) - 0.05, 0.3 - Math.hypot(p[0], p[1])),
+    stepScale: 1,
+  },
+  3: { de: (p) => Math.abs(p[2] - 3) - 0.05, stepScale: 1 },
+  // A plate at z = 1 ending 0.12 beside the centre ray: a partial penumbra.
+  4: {
+    de: (p) => {
+      const qx = p[0] + 0.12;
+      const qz = Math.abs(p[2] - 1) - 0.05;
+      return (
+        Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) +
+        Math.min(Math.max(qx, qz), 0)
+      );
+    },
+    stepScale: 1,
+  },
+  // A wall 0.1 behind the emitter, walked up to in half strides.
+  5: { de: (p) => 2.1 - p[2], stepScale: 0.5 },
+  6: { de: () => 0.002, stepScale: 1 },
+};
+
+/** The CPU oracle's red channel for one scenario: the emitted test main's
+ * shading point, normal, view ray and classic white material. */
+function oracleRed(kind: number, shadowSteps: number): number {
+  const light = rig.lights[0];
+  const lighting = createCinematicLighting({
+    de: OBSTACLES[kind].de,
+    stepScale: OBSTACLES[kind].stepScale,
+    lights: [light],
+    material: {
+      albedo: [1, 1, 1],
+      ambient: rig.ambient,
+      specular: rig.specular,
+      roughness: rig.roughness,
+    },
+    visibility: { epsilon: 1e-4, maxSteps: shadowSteps },
+  });
+  const hit: PreviewLinearHit = {
+    px: 0,
+    py: 0,
+    imageWidth: 1,
+    imageHeight: 1,
+    epsilon: 1e-4,
+    p: [0, 0, 0],
+    n: [0, 0, 1],
+    rd: [0, 0, -1],
+    t: 1,
+    light: [0, 0, 1],
+    shadow: 1,
+    ao: 1,
+    steps: 1,
+    bg: [0, 0, 0],
+  };
+  return lighting.shadeLinear(hit)[0];
+}
+
+it("agrees with the CPU oracle's disk transport and preserves finite visibility", async () => {
   const rows = [
-    { name: "disk 1 sample", kind: 0, samples: 1 },
-    { name: "disk 8 samples", kind: 0, samples: 8 },
-    { name: "occluding wall", kind: 1, samples: 1 },
-    { name: "open aperture", kind: 2, samples: 1 },
-    { name: "wall beyond emitter", kind: 3, samples: 1 },
-    { name: "finite shadow exhaustion", kind: 6, samples: 1 },
+    { name: "open disk", kind: 0 },
+    { name: "occluding wall", kind: 1 },
+    { name: "open aperture", kind: 2 },
+    { name: "wall beyond emitter", kind: 3 },
+    { name: "partial penumbra", kind: 4 },
+    { name: "wall just behind emitter", kind: 5 },
+    { name: "finite shadow exhaustion", kind: 6 },
   ].map((row) => {
     const authored = structuredClone(rig);
+    const shadowSteps = row.kind === 6 ? 2 : 128;
     const packed = surfaceLightingLanes(authored, {
-      surfaceSamples: row.samples,
-      shadowSteps: row.kind === 6 ? 2 : 128,
+      surfaceSamples: 1,
+      shadowSteps,
       sampleIndex: 0,
       epsilon: 1e-4,
     });
     // Lane 2's spare word carries the scenario the analytic obstacle
     // callbacks switch on; no authored value lives there.
     packed[11] = row.kind;
-    return { ...row, authored, packed: Array.from(packed) };
+    return {
+      ...row,
+      authored,
+      packed: Array.from(packed),
+      oracle: oracleRed(row.kind, shadowSteps),
+    };
   });
   const server = createServer((_request, response) =>
     response.end("<!doctype html>lighting agreement"),
@@ -722,21 +811,37 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
           `${row.name} GLSL/WGSL`,
         ).toBeLessThan(0.0003);
       }
-      const expected =
-        row.kind === 1 || row.kind === 6
+      // The unoccluded rows also meet the exact on-axis disk irradiance,
+      // which checks the oracle itself; the penumbra row must be partial.
+      const analytic = [0, 2, 3, 5].includes(row.kind)
+        ? 9 / (Math.PI ** 2 * (4 + 0.4 ** 2))
+        : row.kind === 1 || row.kind === 6
           ? 0
-          : 9 / (Math.PI ** 2 * (4 + 0.4 ** 2));
+          : null;
+      if (analytic !== null)
+        expect(
+          Math.abs(row.oracle - analytic),
+          `${row.name} oracle analytic`,
+        ).toBeLessThan(1e-9);
+      if (row.kind === 4) {
+        const open = 9 / (Math.PI ** 2 * (4 + 0.4 ** 2));
+        expect(row.oracle / open, `${row.name} is partial`).toBeGreaterThan(
+          0.05,
+        );
+        expect(row.oracle / open, `${row.name} is partial`).toBeLessThan(0.95);
+      }
       expect(
-        Math.abs(means[0][0] - expected),
-        `${row.name} analytic`,
-      ).toBeLessThan(Math.max(2e-6, expected * 0.004));
+        Math.abs(means[0][0] - row.oracle),
+        `${row.name} CPU oracle`,
+      ).toBeLessThan(Math.max(2e-6, row.oracle * 0.004));
       expect(means[0][3], row.name).toBe(row.kind === 6 ? 1 : 0);
       console.log(
         JSON.stringify({
           name: row.name,
           wgsl: means[0],
           glsl: means[1],
-          analyticRed: expected,
+          oracleRed: row.oracle,
+          analyticRed: analytic,
         }),
       );
     }
