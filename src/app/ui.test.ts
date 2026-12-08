@@ -13835,6 +13835,81 @@ describe("Ui timeline section", () => {
 
     expect(exportTimelineBtn().disabled).toBe(false);
   });
+
+  function verdictLine(row: HTMLElement): HTMLElement | null {
+    return row.querySelector<HTMLElement>(".timeline-step-verdict");
+  }
+
+  it("shows a leg's verdict on its arriving row only", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+
+    ui.setTimelineLegVerdicts(
+      new Map([["b", { tone: "ok" as const, text: "Morphs in Surface." }]]),
+    );
+
+    expect(verdictLine(rows()[0])).toBeNull();
+    expect(verdictLine(rows()[1])?.textContent).toBe("Morphs in Surface.");
+    expect(verdictLine(rows()[1])?.classList.contains("flame-note-info")).toBe(
+      true,
+    );
+  });
+
+  it("marks a verdict that leaves Surface as a warning", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+
+    ui.setTimelineLegVerdicts(
+      new Map([
+        ["b", { tone: "warn" as const, text: "Plays as Points: the floor." }],
+      ]),
+    );
+
+    expect(verdictLine(rows()[1])?.classList.contains("flame-note")).toBe(true);
+    expect(verdictLine(rows()[1])?.classList.contains("flame-note-info")).toBe(
+      false,
+    );
+  });
+
+  it("keeps a row's verdict when the rows are rebuilt", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLegVerdicts(
+      new Map([["b", { tone: "ok" as const, text: "Morphs in Surface." }]]),
+    );
+
+    ui.renderTimeline([step("a"), step("b")], "0:14");
+
+    expect(verdictLine(rows()[1])?.textContent).toBe("Morphs in Surface.");
+  });
+
+  it("takes a row's verdict away when it has none", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLegVerdicts(
+      new Map([["b", { tone: "ok" as const, text: "Morphs in Surface." }]]),
+    );
+
+    ui.setTimelineLegVerdicts(new Map());
+
+    expect(verdictLine(rows()[1])).toBeNull();
+  });
+
+  it("shows the next leg's live verdict under Add keyframe, and clears it", () => {
+    const ui = new Ui(document);
+    const line = document.getElementById("timelineNextLeg")!;
+
+    ui.setTimelineNextLegVerdict({
+      tone: "warn",
+      text: "Next leg plays as Points: the floor.",
+    });
+    const shown = [line.textContent, line.classList.contains("flame-note")];
+    ui.setTimelineNextLegVerdict(null);
+
+    expect(shown).toEqual(["Next leg plays as Points: the floor.", true]);
+    expect(line.textContent).toBe("");
+    expect(line.classList.contains("flame-note-info")).toBe(true);
+  });
 });
 
 describe("Ui file import/export", () => {

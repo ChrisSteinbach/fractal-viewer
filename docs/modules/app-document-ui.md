@@ -133,6 +133,11 @@ they say more.
   The undo row pins to the top of the scrolling panel: sticky in CSS, and
   `trackUndoRedoPin` sets `.pinned` from the row's position on each panel
   scroll, the one state CSS cannot see (record: `docs/panel-ia.md`).
+  The Timeline's leg verdicts are main.ts's to judge and ui.ts's only to
+  show: a row's line is keyed by its step id, so it survives the row
+  rebuild every timeline change makes, and the live line under Add
+  keyframe is a polite live region whose text changes only with the
+  verdict, so an edit that leaves the verdict alone announces nothing.
   A FOLD variation's weight row carries the lengths that fold actually
   reads nested under it (box limit for a box fold, the sphere pair for a
   sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`

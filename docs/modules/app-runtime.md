@@ -308,8 +308,14 @@ they say more.
   `surfaceLegLaunch`, the one the Timeline panel's verdict runs, given
   this session, its installed wire and its engine; its end frames come
   from a small `SurfaceLegFrames`, so a leg's arrival is built once and
-  serves as the next leg's departure. The leg's launch prices the set
-  path's program once
+  serves as the next leg's departure. The panel's verdicts are judged as
+  the timeline or the scene changes: a kept verdict (by line, compute
+  availability and the two encoded keyframes) shows at once, the rest one
+  leg per task so a long timeline never stalls the page, and a playing
+  show or an offline export postpones them, since a verdict's DE builds
+  would compete with its frames. The live line re-judges after the edit
+  session's persist and on a render-mode change. The leg's launch prices
+  the set path's program once
   (`surfaceBlockPathProgramRefusal`: one between-sample, through the
   compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,
   the tracers' variant predicate). A fold appearing changes it, and that

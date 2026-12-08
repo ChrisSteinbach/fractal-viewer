@@ -173,6 +173,8 @@ import {
 import {
   SurfaceLegFrames,
   surfaceLegEndOf,
+  surfaceLegForecast,
+  surfaceLegForecastCopy,
   surfaceLegLaunch,
   type SurfaceLegPathProgram,
 } from "./surface-leg-verdict";
@@ -372,6 +374,7 @@ import {
   saveIsolationHandoff,
 } from "./isolation-handoff";
 import { Ui } from "./ui";
+import type { TimelineLegVerdict } from "./ui";
 import type {
   PointsAxisProjection,
   PointsViewLayout,
@@ -3678,6 +3681,185 @@ async function main(): Promise<void> {
     ui.renderTimeline(
       steps,
       steps.some((step) => step.mode !== undefined) ? `${label}+` : label,
+    );
+    refreshTimelineLegVerdicts();
+  }
+
+  /** The Timeline panel's leg verdicts (`surface-leg-verdict.ts`, the block
+   * player's own launch admission), by line, compute availability and the
+   * two keyframes' encoded documents: an unedited leg is judged once. */
+  const timelineLegVerdicts = new Map<string, TimelineLegVerdict>();
+  const TIMELINE_LEG_VERDICTS_KEPT = 128;
+  const timelineLegFrames = new SurfaceLegFrames(32);
+  let timelineLegVerdictRun = 0;
+  let timelineNextLegTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The render mode the live line last saw ({@link refreshUi}). */
+  let timelineNextLegMode: RenderMode | null = null;
+  /** The compute availability the rows were last judged under, null
+   * before the first judgment ({@link syncTimelineLegVerdictsCompute}). */
+  let timelineLegVerdictsCompute: boolean | null = null;
+
+  function timelineLegVerdictKey(
+    from: string,
+    to: string,
+    where: "row" | "next",
+    computeAvailable: boolean,
+  ): string {
+    return `${where}:${computeAvailable ? "compute" : "webgl"}:${from}:${to}`;
+  }
+
+  /** The verdict on the leg between two encoded keyframes, for a row or
+   * the live line: what the block player will do with it, judged on the
+   * documents it will decode (`launchTimelineLeg`), a session entered on
+   * the departure and the engine the session door picks for it. */
+  function timelineLegVerdictOf(
+    from: string,
+    to: string,
+    where: "row" | "next",
+    computeAvailable: boolean,
+  ): TimelineLegVerdict | null {
+    const key = timelineLegVerdictKey(from, to, where, computeAvailable);
+    const kept = timelineLegVerdicts.get(key);
+    if (kept !== undefined) return kept;
+    const fromSnap = decodeScene(from);
+    const toSnap = decodeScene(to);
+    if (fromSnap === null || toSnap === null) return null;
+    let verdict: TimelineLegVerdict;
+    try {
+      verdict = surfaceLegForecastCopy(
+        surfaceLegForecast(
+          fromSnapshot(fromSnap, state),
+          fromSnapshot(toSnap, state),
+          {
+            computeAvailable,
+            frames: timelineLegFrames,
+            engineOf: (_session, frame, doc) =>
+              !computeAvailable
+                ? "webgl"
+                : frame.built.kind !== "ifs" ||
+                    surfaceComputeEligibleFor(frame.built.de, doc)
+                  ? "compute"
+                  : "webgl",
+          },
+        ),
+        where,
+      );
+    } catch (error) {
+      console.warn("Timeline: a Surface leg verdict failed", error);
+      return null;
+    }
+    timelineLegVerdicts.set(key, verdict);
+    if (timelineLegVerdicts.size > TIMELINE_LEG_VERDICTS_KEPT) {
+      const oldest = timelineLegVerdicts.keys().next().value;
+      if (oldest !== undefined) timelineLegVerdicts.delete(oldest);
+    }
+    return verdict;
+  }
+
+  /** Whether a show owns the main thread: a verdict's DE builds wait. */
+  function timelineLegVerdictsWait(): boolean {
+    return timelinePlayer.active || offlineExportPending;
+  }
+
+  /**
+   * Judge every inside Surface leg for its arriving row: kept verdicts at
+   * once, the rest one leg per task, so a long timeline never stalls the
+   * page (a heavy fold system's DE builds take tens of milliseconds). A
+   * newer refresh supersedes the run, and a playing show postpones it.
+   */
+  function refreshTimelineLegVerdicts(): void {
+    const run = ++timelineLegVerdictRun;
+    const steps = timeline.all();
+    const computeAvailable = surfaceComputeAvailable();
+    timelineLegVerdictsCompute = computeAvailable;
+    const shown = new Map<string, TimelineLegVerdict>();
+    const pending: { id: string; from: string; to: string }[] = [];
+    steps.forEach((step, i) => {
+      if (step.mode !== "surface" || motionLegKind(steps, i) !== "inside") {
+        return;
+      }
+      const from = steps[i - 1].encoded;
+      const kept = timelineLegVerdicts.get(
+        timelineLegVerdictKey(from, step.encoded, "row", computeAvailable),
+      );
+      if (kept !== undefined) shown.set(step.id, kept);
+      else pending.push({ id: step.id, from, to: step.encoded });
+    });
+    ui.setTimelineLegVerdicts(shown);
+    const next = (): void => {
+      if (run !== timelineLegVerdictRun) return;
+      if (timelineLegVerdictsWait()) {
+        setTimeout(next, 1000);
+        return;
+      }
+      const job = pending.shift();
+      if (job === undefined) return;
+      const verdict = timelineLegVerdictOf(
+        job.from,
+        job.to,
+        "row",
+        computeAvailable,
+      );
+      if (verdict !== null) {
+        shown.set(job.id, verdict);
+        ui.setTimelineLegVerdicts(shown);
+      }
+      if (pending.length > 0) setTimeout(next, 0);
+    };
+    if (pending.length > 0) setTimeout(next, 0);
+    scheduleTimelineNextLegVerdict();
+  }
+
+  /** Re-judge the timeline once compute availability has changed since
+   * its rows were judged: the engine a leg plays on can decide its verdict
+   * (a fold appearing enters on compute and plays as Points on WebGL), and
+   * the boot probe ladder can latch it after the boot's own judgment, a
+   * failed session later. Every latch reaches refreshSurfaceEligibility,
+   * which calls this. */
+  function syncTimelineLegVerdictsCompute(): void {
+    if (
+      timelineLegVerdictsCompute !== null &&
+      timelineLegVerdictsCompute !== surfaceComputeAvailable()
+    ) {
+      refreshTimelineLegVerdicts();
+    }
+  }
+
+  /** Re-judge the live line shortly after a document edit settles (the
+   * edit session's persist), a render-mode change or a timeline change. */
+  function scheduleTimelineNextLegVerdict(delayMs = 50): void {
+    if (timelineNextLegTimer !== null) clearTimeout(timelineNextLegTimer);
+    timelineNextLegTimer = setTimeout(() => {
+      timelineNextLegTimer = null;
+      refreshTimelineNextLegVerdict();
+    }, delayMs);
+  }
+
+  /** The live line: the leg a keyframe of this scene would add after the
+   * last keyframe, when that is a flagged Surface one and the scene shows
+   * in Surface; cleared otherwise. */
+  function refreshTimelineNextLegVerdict(): void {
+    const last = timeline.all().at(-1);
+    if (
+      last === undefined ||
+      last.mode !== "surface" ||
+      last.motionSpeed === undefined ||
+      state.renderMode !== "surface"
+    ) {
+      ui.setTimelineNextLegVerdict(null);
+      return;
+    }
+    if (timelineLegVerdictsWait()) {
+      scheduleTimelineNextLegVerdict(1000);
+      return;
+    }
+    ui.setTimelineNextLegVerdict(
+      timelineLegVerdictOf(
+        last.encoded,
+        encodeScene(currentDocument()),
+        "next",
+        surfaceComputeAvailable(),
+      ),
     );
   }
 
@@ -9896,6 +10078,10 @@ async function main(): Promise<void> {
   }
 
   function refreshUi(): void {
+    if (state.renderMode !== timelineNextLegMode) {
+      timelineNextLegMode = state.renderMode;
+      scheduleTimelineNextLegVerdict();
+    }
     ui.setPointsViewLayout(pointsViewLayout);
     ui.setPointsAxisProjection(pointsAxisProjection);
     ui.updateLabels(state);
@@ -10121,6 +10307,7 @@ async function main(): Promise<void> {
       eligibility.perMapMaterials === true,
     );
     refreshFinalSwirlRadius();
+    syncTimelineLegVerdictsCompute();
     return eligibility;
   }
 
@@ -10745,7 +10932,10 @@ async function main(): Promise<void> {
         currentDocument(),
         displayedEvolutionComparisonEndpoint(),
       ),
-    persist: () => saveScene(currentDocument()),
+    persist: () => {
+      saveScene(currentDocument());
+      scheduleTimelineNextLegVerdict();
+    },
     prepareRestore: prepareHistoryRestore,
     restore: restoreSnapshot,
     // The live view pose — orbit camera plus the 4D rotor/slice while

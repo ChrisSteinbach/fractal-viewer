@@ -1517,6 +1517,15 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   is only a floor — the status line says so with a "+" ("0:18+"). The
   render's accumulator seed is pinned per leg too, so the
   converged still is identical run to run, residual noise included.
+  A Flame or Surface row's **↻** flag puts its keyframe in a
+  continuous-motion block: neighbouring flagged keyframes of one renderer
+  play with the orbit or tumble running and morph in place. Each flagged
+  Surface row after another says what its leg will do, judged as you author
+  by the player's own verdict (`surface-leg-verdict.ts`): "Morphs in
+  Surface.", a brief re-render, or "Plays as Points:" with the reason and
+  the change that lets it morph (a map whose scale changes sign flattens
+  mid-morph, so keep each sign). A live line under **📍 Add keyframe** says
+  the same of the leg this scene would add after a flagged Surface keyframe.
   **⏺ Export clip** plays the timeline and downloads the result as a video.
   Whenever the browser can encode H.264 (WebCodecs), the export runs OFFLINE
   and frame-exact: the whole pipeline steps on a virtual clock —
