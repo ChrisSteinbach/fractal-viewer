@@ -314,7 +314,7 @@ Read the named file's entry before changing a module.
   `-worker-core`), `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
-  `preset-load`, `persist`,
+  `preset-load`, `preset-morph-marks`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,

@@ -186,6 +186,7 @@ import {
   type SurfaceLegVerdictRequest,
   type SurfaceLegVerdictResult,
 } from "./surface-leg-verdict-worker-core";
+import { presetMenuArrival, presetMorphHintCopy } from "./preset-morph-marks";
 import {
   surfaceLookMorph,
   surfaceLookOf,
@@ -3679,8 +3680,8 @@ async function main(): Promise<void> {
 
   /** The frames an inline leg verdict builds: the client's fallback. */
   const inlineLegFrames = new SurfaceLegFrames(32);
-  /** The Timeline panel's leg verdicts (its rows and the live line): what
-   * the block player will do with a leg
+  /** The Timeline panel's leg verdicts (its rows and the live line) and the
+   * preset menu's morph marks: what the block player will do with a leg
    * (`surface-leg-verdict.ts`, the player's own launch admission), judged
    * on the documents it will decode, a session entered on the departure
    * and the engine the session door picks for it. Judged OFF the main
@@ -3792,20 +3793,27 @@ async function main(): Promise<void> {
     };
     next();
     scheduleTimelineNextLegVerdict();
+    schedulePresetMorphMarks();
   }
 
-  /** Re-judge the timeline once compute availability has changed since
-   * its rows were judged: the engine a leg plays on can decide its verdict
-   * (a fold appearing enters on compute and plays as Points on WebGL), and
-   * the boot probe ladder can latch it after the boot's own judgment, a
-   * failed session later. Every latch reaches refreshSurfaceEligibility,
-   * which calls this. */
+  /** Re-judge the timeline and the preset marks once compute availability
+   * has changed since they were judged: the engine a leg plays on can
+   * decide its verdict (a fold appearing enters on compute and plays as
+   * Points on WebGL), and the boot probe ladder can latch it after the
+   * boot's own judgment, a failed session later. Every latch reaches
+   * refreshSurfaceEligibility, which calls this. */
   function syncTimelineLegVerdictsCompute(): void {
+    const computeAvailable = surfaceComputeAvailable();
     if (
       timelineLegVerdictsCompute !== null &&
-      timelineLegVerdictsCompute !== surfaceComputeAvailable()
+      timelineLegVerdictsCompute !== computeAvailable
     ) {
       refreshTimelineLegVerdicts();
+    } else if (
+      presetMorphMarksCompute !== null &&
+      presetMorphMarksCompute !== computeAvailable
+    ) {
+      schedulePresetMorphMarks(0);
     }
   }
 
@@ -3851,6 +3859,117 @@ async function main(): Promise<void> {
       .then((verdict) => {
         if (current()) ui.setTimelineNextLegVerdict(verdict);
       });
+  }
+
+  /** The preset menu's morph marks (`preset-morph-marks.ts`): which entries
+   * would morph in Surface from the timeline's last keyframe, a flagged
+   * Surface one, if loaded and added as the next flagged keyframe, each
+   * judged by the live line's verdict on the document its load would
+   * author. LAZY: judged only while the Systems section is open, so a
+   * closed menu costs nothing and never shows a stale mark. */
+  let presetMorphMarksRun = 0;
+  let presetMorphMarksTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The compute availability the shown marks were judged under, null
+   * while none show ({@link syncTimelineLegVerdictsCompute}). */
+  let presetMorphMarksCompute: boolean | null = null;
+
+  /** Re-judge the marks after a timeline change, a settled document edit
+   * (a preset load keeps the scene's balloon, floor and rig), the Systems
+   * section opening or closing, or a compute availability change. */
+  function schedulePresetMorphMarks(delayMs = 50): void {
+    if (presetMorphMarksTimer !== null) clearTimeout(presetMorphMarksTimer);
+    presetMorphMarksTimer = setTimeout(() => {
+      presetMorphMarksTimer = null;
+      refreshPresetMorphMarks();
+    }, delayMs);
+  }
+
+  /**
+   * One pass over the menu, in menu order. First every entry's arrival is
+   * authored and encoded (8 ms slices) and a kept verdict marks it at
+   * once; then the rest are judged one at a time on the verdict worker,
+   * after the live line and the rows. The hint says the marks are being
+   * checked until the last one lands. A newer pass supersedes this one,
+   * and a playing show or an offline export postpones both phases.
+   */
+  function refreshPresetMorphMarks(): void {
+    const run = ++presetMorphMarksRun;
+    const current = (): boolean => run === presetMorphMarksRun;
+    const last = timeline.all().at(-1);
+    if (
+      last === undefined ||
+      last.mode !== "surface" ||
+      last.motionSpeed === undefined ||
+      !ui.presetSectionOpen()
+    ) {
+      presetMorphMarksCompute = null;
+      ui.setPresetMorphMarks(null, null);
+      return;
+    }
+    const from = last.encoded;
+    // The arrivals are authored over the scene as the pass began: an edit
+    // since starts a newer pass anyway.
+    const base = state;
+    const computeAvailable = surfaceComputeAvailable();
+    presetMorphMarksCompute = computeAvailable;
+    const values = ui.presetMenuValues();
+    const marks = new Map<string, boolean>();
+    const pending: { value: string; ask: SurfaceLegVerdictAsk }[] = [];
+    let authored = 0;
+    const show = (): void => {
+      let morphs = 0;
+      for (const morph of marks.values()) if (morph) morphs++;
+      ui.setPresetMorphMarks(
+        marks,
+        presetMorphHintCopy(pending.length > 0 ? null : morphs),
+      );
+    };
+    const judgeNext = (): void => {
+      if (!current()) return;
+      if (timelineLegVerdictsWait()) {
+        setTimeout(judgeNext, 1000);
+        return;
+      }
+      const job = pending.shift();
+      if (job === undefined) return;
+      void surfaceLegVerdicts
+        .judge(job.ask, SURFACE_LEG_VERDICT_PRIORITY.mark, current)
+        .then((verdict) => {
+          if (!current()) return;
+          marks.set(job.value, verdict?.tone === "ok");
+          show();
+          judgeNext();
+        });
+    };
+    const author = (): void => {
+      if (!current()) return;
+      if (timelineLegVerdictsWait()) {
+        setTimeout(author, 1000);
+        return;
+      }
+      const until = performance.now() + 8;
+      while (authored < values.length && performance.now() < until) {
+        const value = values[authored++];
+        const arrival = presetMenuArrival(value, base);
+        if (arrival === null) continue;
+        const ask = surfaceLegAsk(
+          from,
+          encodeScene(arrival),
+          "next",
+          computeAvailable,
+        );
+        const kept = surfaceLegVerdicts.kept(ask);
+        if (kept === undefined) pending.push({ value, ask });
+        else marks.set(value, kept?.tone === "ok");
+      }
+      if (authored < values.length) {
+        setTimeout(author, 0);
+        return;
+      }
+      show();
+      judgeNext();
+    };
+    author();
   }
 
   // The render mode a save made RIGHT NOW would be tagged with while its
@@ -10898,6 +11017,7 @@ async function main(): Promise<void> {
     persist: () => {
       saveScene(currentDocument());
       scheduleTimelineNextLegVerdict();
+      schedulePresetMorphMarks();
     },
     prepareRestore: prepareHistoryRestore,
     restore: restoreSnapshot,
@@ -13267,7 +13387,8 @@ async function main(): Promise<void> {
     onPreset: (preset) => {
       switchRenderMode("points");
       applyEdit(() => {
-        // The whole document edit is presetLoadState's (preset-load.ts).
+        // The whole document edit is presetLoadState's (preset-load.ts):
+        // the one definition the preset menu's morph marks judge too.
         const previousBackground = state.background;
         state = presetLoadState(state, preset);
         if (state.background !== previousBackground) applyBackgroundNow();
@@ -14734,6 +14855,7 @@ async function main(): Promise<void> {
       autoOrbitSpeed = value;
     },
     onSurfaceLightingGuides: refreshSurfaceLightGuides,
+    onPresetSectionToggle: () => schedulePresetMorphMarks(0),
     // Points authors the next Surface entry and updates its placement guides.
     // An active Surface rig edit owns a fresh convergence; presence also
     // changes the compiled program and its HDR output resources.

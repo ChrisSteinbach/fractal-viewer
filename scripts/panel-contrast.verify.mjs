@@ -10,7 +10,8 @@
  * custom palette ramp editor under Flame's and Balloon's Custom rows, its
  * paste note in both its hint and its warning style, the Timeline's leg
  * verdicts on a keyframe row and under Add keyframe, each in both its info
- * and its warning style, and the Undo/Redo row
+ * and its warning style, the preset menu's morph-marks hint, and the
+ * Undo/Redo row
  * pinned over a scrolled panel, which must also clear the corner menu
  * toggle) must meet
  * WCAG AA contrast against its EFFECTIVE background: 4.5:1 normally, 3.0:1
@@ -984,7 +985,10 @@ async function walkCustomPalettes(page, engine, dimension) {
  * keyframes of one scene (a leg that morphs: both lines in their info
  * style), mirrors map 1's Y scale (the live line turns into its warning),
  * then adds and flags a third (a leg that goes flat: the row's line in its
- * warning style). It empties the timeline first and last: the store is
+ * warning style). Between the first two and the mirror, Systems shows the
+ * preset menu's morph-marks hint (preset-morph-marks.ts), which exists only
+ * while the last keyframe is a flagged Surface one; the walk audits it once
+ * its pass has counted the marks. It empties the timeline first and last: the store is
  * localStorage, which the 4D page shares. A line that never shows, or never
  * takes the style asked of it, is a CHECKING failure. */
 async function walkTimelineVerdicts(page, engine, dimension) {
@@ -1079,6 +1083,39 @@ async function walkTimelineVerdicts(page, engine, dimension) {
     (await lineIn("live", "flame-note-info"))
   ) {
     audits.push(await page.evaluate(auditSource(`${where}/morphs`)));
+  }
+
+  if (!(await openSection(page, "presetSection"))) {
+    harnessFail(`${where}: the Systems section is not shown`);
+    return audits;
+  }
+  const readHint = () =>
+    page.evaluate(() => {
+      const el = document.getElementById("presetMorphHint");
+      const text = (el?.textContent || "").trim();
+      return {
+        ok:
+          !!el &&
+          el.classList.contains("flame-hint") &&
+          el.getClientRects().length > 0 &&
+          text.length > 0 &&
+          !text.startsWith("Checking"),
+        classes: el ? [...el.classList] : null,
+        text,
+      };
+    });
+  const hintDeadline = Date.now() + 60_000;
+  let hint = await readHint();
+  while (!hint.ok && Date.now() < hintDeadline) {
+    await sleep(250);
+    hint = await readHint();
+  }
+  if (hint.ok) {
+    audits.push(await page.evaluate(auditSource(`${where}/preset marks`)));
+  } else {
+    harnessFail(
+      `${where}: the preset marks hint never counted the marks: ${JSON.stringify(hint)}`,
+    );
   }
 
   if (!(await openSection(page, "transformsSection"))) {

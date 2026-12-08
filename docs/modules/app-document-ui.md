@@ -42,8 +42,21 @@ they say more.
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
   room, backdrop). Some tables apply both ways and clear what the preset
-  lacks; the room and palette tables only ever set. `main.ts`'s menu handler calls it inside its edit; a caller asking what a load would make reads it rather than restating it. What the load does besides the edit (the return to
+  lacks; the room and palette tables only ever set. `main.ts`'s menu
+  handler calls it inside its edit, and the preset menu's morph marks
+  judge the documents it returns, so a mark cannot describe a load the
+  menu does not make. What the load does besides the edit (the return to
   Points, the scaffold, the renderer hint) stays `main.ts`'s.
+- `preset-morph-marks.ts` — the preset menu's morph marks, the words and
+  the documents. `presetMenuArrival` is the document a menu entry's load
+  authors over a scene: `presetLoadState` for a preset, and for a Lit
+  interiors or Glass transmission starter its own scene, applied over the
+  current one as a scene load applies it. The camera is no part of it (a
+  snapshot carries no pose), so a mark is kept per keyframe and arrival,
+  never per orbit. `presetMorphMarkLabel` appends
+  “· morphs” to a marked entry's name, and `presetMorphHintCopy` words the
+  hint under the menu (checking; none; one; a count), each within the
+  16-word hint budget at any count.
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to
@@ -144,7 +157,12 @@ they say more.
   rebuild every timeline change makes, and the live line under Add
   keyframe is a polite live region whose text changes only with the
   verdict, so an edit that leaves the verdict alone announces nothing.
-
+  The preset menu's marks are main.ts's to judge too: `setPresetMorphMarks`
+  relabels the options it is given from their names as the HTML wrote
+  them (whitespace collapsed), so clearing the marks restores every name
+  exactly, and shows the hint the select is described by.
+  `presetSectionOpen` and `presetMenuValues` are what main.ts asks first:
+  marks are judged only while Systems is open.
   A FOLD variation's weight row carries the lengths that fold actually
   reads nested under it (box limit for a box fold, the sphere pair for a
   sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`
@@ -170,7 +188,6 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
-
 - `variation-picker.ts` — Edit Transform's "Add variation…" picker,
   replacing the native select once the catalog outgrew a dropdown: inline
   region (no popover), filter box, catalog groups, roving-tabindex tiles.

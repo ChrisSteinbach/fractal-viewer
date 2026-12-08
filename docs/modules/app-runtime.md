@@ -311,11 +311,17 @@ they say more.
   serves as the next leg's departure. The panel's verdicts are judged as
   the timeline or the scene changes, on `surface-leg-verdict-client.ts`'s
   worker: a kept verdict (by line, compute availability, the hatch and the
-  two encoded keyframes) shows at once, the rest one leg at a time, the live line before rows. A playing show
+  two encoded keyframes) shows at once, the rest one leg at a time, the
+  live line before rows and rows before the preset marks. A playing show
   or an offline export postpones them, since a verdict's DE builds would
   compete with its frames. The live line re-judges after the edit
   session's persist and on a render-mode change, keeping its words while
-  it does. The leg's launch prices
+  it does. The PRESET MARKS pass asks the live line's question of every
+  preset menu entry, only while Systems is open after a flagged Surface
+  keyframe: it authors each entry's arrival (`presetMenuArrival`) in 8 ms
+  slices, marks the kept verdicts at once and queues the rest, and a
+  newer pass (a timeline change, a settled edit, the section toggling, a
+  compute availability change) supersedes it. The leg's launch prices
   the set path's program once
   (`surfaceBlockPathProgramRefusal`: one between-sample, through the
   compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,

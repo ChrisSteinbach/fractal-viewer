@@ -3500,7 +3500,11 @@
           <div class="editor-group-title">Replace or explore</div>
           <label class="select-label">
             Replace with preset
-            <select id="presetSelect" aria-label="Replace system with preset">
+            <select
+              id="presetSelect"
+              aria-label="Replace system with preset"
+              aria-describedby="presetMorphHint"
+            >
               <option value="" selected>Load a preset…</option>
               <option value="default">Twisted Tetrahedron</option>
               <option value="sierpinski">Sierpinski Tetrahedron</option>
@@ -3644,6 +3648,9 @@
               ></optgroup>
             </select>
           </label>
+          <!-- The preset menu's morph marks: shown while the timeline's last
+               keyframe is a flagged Surface one (preset-morph-marks.ts). -->
+          <p class="flame-hint hidden" id="presetMorphHint"></p>
           <button class="btn btn-blue" id="surpriseBtn" type="button">
             Surprise Me
           </button>
