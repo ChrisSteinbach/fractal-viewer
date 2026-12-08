@@ -914,3 +914,35 @@ error banner; the plain fixture on SwiftShader is unchanged
 (covered=33966, identical to the pre-fix run); the release driver's
 balloon census is byte-consistent with the pre-fix record (covered=253025),
 and `surface-swirl.verify.mjs --display=:0` passes end to end.
+
+## Present-on-drain starves below five frames a second (headless SwiftShader, 2026-12-08)
+
+OPEN, not fixed. `pumpStrips` presents when its queue is drained and
+`presentDue` has passed: it presents, moves `presentDue` one
+`presentIntervalMs` on, and returns WITHOUT refilling. Only a later call
+that arrives before `presentDue` refills. So when requestAnimationFrame
+ticks arrive `presentIntervalMs` or more apart (200 ms for a preview),
+every tick presents, none refills, and the job never completes. That
+breaks the no-give-up verdict's promise that previews always complete.
+
+MEASURED on Chrome 158, headless SwiftShader (the shared launcher's `sw`
+mode), 64x64 viewport, the Menger cathedral lighting starter on
+`?surfacegl&surfacestate&stripdiag`: the preview stops at 190 of 361 px
+after 9 strips and 2.0 s of GPU time. From about 5 s on,
+requestAnimationFrame runs at exactly 1 fps (1,017 ms gaps), and every pump
+call exits with `lastExitReason` `present-gap`: 1,767 presents in 1,769
+calls over 30 minutes. The commit before the smooth-lights change stalls
+identically (190 of 361 px, 9 strips, 2.3 s), so the transport is not the
+cause. In a VISIBLE SwiftShader window on the same machine (`DISPLAY=:0`,
+`--use-angle=swiftshader --use-vulkan=swiftshader`) frames hold 60 fps,
+the same preview completes in about 5 s and the settle runs all eight
+passes. Why headless SwiftShader falls to 1 Hz after a heavy preview is
+not known.
+
+The consequence for the gates: `cinematic-lighting.verify.mjs --scene=slice4
+--engine=webgl` in its default `--mode=sw` times out in its first step, the
+3D cathedral starter, and never reaches the 4D slice. The fix's shape is to
+guarantee one refill per present, for example by letting the call that
+presents into a drained queue refill afterwards, so the pump alternates at
+any tick rate. Its oracle is the headless run above reaching settled, while
+the 60 fps path keeps its present cadence.
