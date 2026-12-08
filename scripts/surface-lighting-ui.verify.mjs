@@ -72,6 +72,20 @@ const decode = (encoded) =>
     Buffer.from(encoded.replace(/^#?v1=/, ""), "base64url").toString("utf8"),
   );
 const same = isDeepStrictEqual;
+/** A starter's camera angles come from Math.acos/atan2, which no engine
+ * rounds correctly, and the starter menu computes them in Chrome while the
+ * fixture computes them in Node: MEASURED, V8 12.4 (Node 22) and Chrome 158
+ * return the cathedral's phi one ulp apart (1.8111388023935788 against
+ * ...786). So camera NUMBERS compare to four ulps; the target, every other
+ * field and the whole rig stay exact. */
+const sameCamera = (a, b) =>
+  same(Object.keys(a).sort(), Object.keys(b).sort()) &&
+  Object.keys(a).every((key) =>
+    typeof a[key] === "number" && typeof b[key] === "number"
+      ? Math.abs(a[key] - b[key]) <=
+        4 * Number.EPSILON * Math.max(Math.abs(a[key]), Math.abs(b[key]))
+      : same(a[key], b[key]),
+  );
 let navigation = 0;
 
 async function fixtures() {
@@ -428,9 +442,9 @@ async function active(page, fixture, width) {
   const saved = await saveDocument(page);
   check(
     `${label}: starter installs its complete saved camera and rig`,
-    same(saved.document.camera, fixture.document.camera) &&
+    sameCamera(saved.document.camera, fixture.document.camera) &&
       same(saved.document.surface.lighting, fixture.document.surface.lighting),
-    saved.document.camera,
+    { saved: saved.document.camera, fixture: fixture.document.camera },
   );
   await open(page, "surfaceAuthoredLightingSection");
   const input = page.locator("#surfaceRigKeyIntensityNumber");
