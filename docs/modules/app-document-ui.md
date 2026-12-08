@@ -38,6 +38,12 @@ they say more.
   derived from mutual-1 chi connectivity; the isolated-block gesture writes
   structure, leak dials summarize uniform cross-weights, and the matrix is
   the fine editor rather than the construction path.
+- `preset-load.ts` — `presetLoadState`, the whole document edit a preset
+  load makes, as one pure reducer: the transforms and every side table
+  (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
+  room, backdrop). Some tables apply both ways and clear what the preset
+  lacks; the room and palette tables only ever set. `main.ts`'s menu handler calls it inside its edit; a caller asking what a load would make reads it rather than restating it. What the load does besides the edit (the return to
+  Points, the scaffold, the renderer hint) stays `main.ts`'s.
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to
@@ -138,6 +144,7 @@ they say more.
   rebuild every timeline change makes, and the live line under Add
   keyframe is a polite live region whose text changes only with the
   verdict, so an edit that leaves the verdict alone announces nothing.
+
   A FOLD variation's weight row carries the lengths that fold actually
   reads nested under it (box limit for a box fold, the sphere pair for a
   sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`
@@ -163,6 +170,7 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
+
 - `variation-picker.ts` — Edit Transform's "Add variation…" picker,
   replacing the native select once the catalog outgrew a dropdown: inline
   region (no popover), filter box, catalog groups, roving-tabindex tiles.

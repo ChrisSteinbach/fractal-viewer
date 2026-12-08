@@ -67,6 +67,7 @@ import {
   surfaceComputeSessionShapeMismatch,
 } from "./surface-compute";
 import type { SurfaceComputeSessionSettings } from "./surface-compute";
+import { surfaceComputePreferred } from "./surface-eligibility";
 import type { SurfaceRouteKind } from "./surface-eligibility";
 import {
   escapeSystemWantPost,
@@ -547,6 +548,28 @@ export function surfaceLegSessionOf(
   return kind !== null && isSurfaceBlockKind(kind)
     ? surfaceBlockSessionOf(kind, doc, null)
     : null;
+}
+
+/** The engine a session entered on `doc`, whose frame is `frame`, runs:
+ * the session door's own choice (`surfaceComputePreferred`, which
+ * `main.ts` routes the live session by) for one not yet entered. Every
+ * kind but a 3D IFS is compute-shaped. */
+export function surfaceLegEngineOf(
+  frame: SurfaceBlockFrame,
+  doc: SurfaceLegDocument,
+  computeAvailable: boolean,
+  computeForced: boolean,
+): SurfaceLegEngine {
+  if (!computeAvailable) return "webgl";
+  return frame.built.kind !== "ifs" ||
+    surfaceComputePreferred(
+      frame.built.de,
+      doc,
+      computeAvailable,
+      computeForced,
+    )
+    ? "compute"
+    : "webgl";
 }
 
 export interface SurfaceLegForecastOptions {

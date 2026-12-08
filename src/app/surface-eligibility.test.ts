@@ -16,7 +16,10 @@ import {
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
 import { hyperMengerSpongeTransforms } from "../fractal/finite-solid";
-import { mengerSponge } from "../fractal/presets";
+import { mandelboxKifs, mengerSponge } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de";
+import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { initialState } from "./state";
 import { PEACE_SIGN_SHAPE, shapeSdfSource } from "../fractal/shapes";
 import type { ShapeSpec } from "../fractal/shapes";
 import type { TilingSpec } from "../fractal/tiling";
@@ -45,6 +48,7 @@ import {
   sphereInversionRenderModeRefusal,
   sphereInversionSessionRefusal,
   subjectRenderModeRefusal,
+  surfaceComputePreferred,
   surfaceEligibilityHasRoute,
 } from "./surface-eligibility";
 import type { SurfaceEligibilityDocument } from "./surface-eligibility";
@@ -3180,5 +3184,74 @@ describe("the sphairahedron's routing", () => {
       "Balloon is not available with a sphairahedron",
     );
     expect(sphairahedronSessionRefusal({ balloonEcho: false })).toBeNull();
+  });
+});
+
+describe("surfaceComputePreferred", () => {
+  /** A document holding `transforms`, every Surface extra off. */
+  function docOf(transforms: Transform[]) {
+    return { ...initialState(true), transforms };
+  }
+
+  it("leaves a plain affine IFS on WebGL", () => {
+    const transforms = mengerSponge();
+
+    expect(
+      surfaceComputePreferred(
+        buildSurfaceDE(transforms),
+        docOf(transforms),
+        true,
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it("sends a fold system to compute", () => {
+    const transforms = mandelboxKifs();
+
+    expect(
+      surfaceComputePreferred(
+        buildSurfaceDE(transforms),
+        docOf(transforms),
+        true,
+        false,
+      ),
+    ).toBe(true);
+  });
+
+  it("sends a lit scene to compute", () => {
+    const transforms = mengerSponge();
+    const doc = docOf(transforms);
+    doc.surface = { ...doc.surface, lighting: DEFAULT_SURFACE_LIGHTING };
+
+    expect(
+      surfaceComputePreferred(buildSurfaceDE(transforms), doc, true, false),
+    ).toBe(true);
+  });
+
+  it("obeys the ?surfacecompute hatch", () => {
+    const transforms = mengerSponge();
+
+    expect(
+      surfaceComputePreferred(
+        buildSurfaceDE(transforms),
+        docOf(transforms),
+        true,
+        true,
+      ),
+    ).toBe(true);
+  });
+
+  it("never prefers compute where it is unavailable", () => {
+    const transforms = mandelboxKifs();
+
+    expect(
+      surfaceComputePreferred(
+        buildSurfaceDE(transforms),
+        docOf(transforms),
+        false,
+        true,
+      ),
+    ).toBe(false);
   });
 });
