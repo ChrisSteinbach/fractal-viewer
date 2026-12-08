@@ -1566,6 +1566,34 @@ renders the fixed highlight rather than a black one. A test pins the
 member list — all eight in order, finish A/B followed by inverse-post M/T —
 against the block text, and the group's length at eight.
 
+## The radeonsi page fault (a driver defect, not pursued)
+
+On the RX 7900 XTX (radeonsi, navi31, Mesa 26.0.8, ANGLE on GL) the 4D
+tracer page-faults the GPU under motion: the kernel logs a gfxhub fault in
+`SQC (data)` (a scalar read, PERMISSION_FAULTS 0x3) from Chrome's winsys
+submit thread, resets the gfx ring, and the page loses its WebGL context;
+every other GPU client on the desktop takes the reset too. Repro:
+`pentatope` or `swirlPentatope` at `?surfacestate&surfacegl`, 960x540,
+continuous orbit drags; it faults in 10-25 s. A settled still ran 240 s
+clean, and the 3D tracer under the same drags never faulted.
+
+Refuted: the lens and the balloon (plain `pentatope` faults), an
+out-of-range uniform index (static audit: every dynamic index is loop- or
+clamp-bounded by the 24-map limit), ACO (`AMD_DEBUG=usellvm` faults),
+optimized variants (`nooptvariant`), DMA shader upload (`nodmashaders`),
+and UBO upload churn (skipping identical `bufferSubData` still faults).
+Replacing the 4D estimator with a sphere ran clean; copying the
+`SurfaceMaps4` arrays into globals at the top of `main()` lowered the rate
+but did not remove it. Fault addresses read as float bit patterns or
+null, the same signature others report from non-WebGL Chrome/Electron
+workloads on other AMD parts, which points at the driver rather than this
+shader. ANGLE-Vulkan (RADV) did not fault but drew an empty canvas.
+
+The owner closed the diagnosis, the mitigation and the upstream report
+on 2026-12-08: this project explores fractals and does not chase driver
+defects. The gate keeps the case behind `--unsafe-4d-webgl`, and
+SwiftShader's 4D case covers that swap path.
+
 ## What could not be copied
 
 Three things could not be carried over from the 3D balloon/plane arms

@@ -110,8 +110,8 @@
  * 960x540: the routing's own engines (3D WebGL, 4D compute) and their
  * mirrors through `?surfacecompute` and `?surfacegl`, so every swap path
  * the block has is exported. The 4D WebGL mirror runs only with
- * `--unsafe-4d-webgl`: it has page-faulted this GPU (open: fr-bnas), and
- * SwiftShader's 4D case covers that swap path meanwhile. The Flame rows
+ * `--unsafe-4d-webgl`: it has page-faulted this GPU (a radeonsi driver
+ * defect, not pursued), and SwiftShader's 4D case covers that swap path. The Flame rows
  * are judged where they were measured, on SwiftShader. `--only=flame`,
  * `--only=surface` or `--only=fold` (the fold cases alone) narrows a run.
  *
@@ -599,9 +599,9 @@ const SURFACE_CASES = {
       // On the RX 7900 XTX this tracer has page-faulted the GPU on this
       // preset, the balloon echo on or off: the kernel resets the ring, the
       // page loses its WebGL context, and every other GPU client on the
-      // desktop takes the reset too. Run only on request (open: fr-bnas).
-      // SwiftShader's 4D case covers this swap path meanwhile, with no GPU
-      // to fault.
+      // desktop takes the reset too. Run only on request: a radeonsi driver
+      // defect, not pursued (docs/surface-glsl-tracers.md). SwiftShader's 4D
+      // case covers this swap path, with no GPU to fault.
       gpuFault: true,
     },
   ],
@@ -1511,7 +1511,7 @@ try {
         : SURFACE_CASES[real ? "x11" : "sw"]) {
         if (c.gpuFault && !unsafe4dWebgl) {
           log(
-            `skip   ${c.name}: it has page-faulted this GPU (open: fr-bnas); --unsafe-4d-webgl runs it`,
+            `skip   ${c.name}: it has page-faulted this GPU (radeonsi driver defect); --unsafe-4d-webgl runs it`,
           );
           continue;
         }
