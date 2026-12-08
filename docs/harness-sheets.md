@@ -87,7 +87,8 @@ Surface shade/fog formulas against a colored key/rim rig. A third column put
 that rig behind a bounded homogeneous medium until the medium was removed on
 its measured cost (`docs/cinematic-surface-lighting.md`); the rows and their
 figures below predate that. Primary rays use `de-preview.ts`; visibility is
-one finite-segment query in displayed space. The linear hooks and regional
+one centre-ray penumbra query per light in displayed space, the production
+transport's (no samples since 2026-12-08). The linear hooks and regional
 capture preserve legacy preview images, pinned by pre-change image hashes.
 
 Each run writes separate panels, a labeled sheet and a manifest with full
@@ -100,11 +101,11 @@ integration audit live in `docs/cinematic-surface-lighting.md`.
 
 ### surface-lighting-agreement
 
-The lighting transport's arithmetic gate: analytic disk irradiance,
-scattering, finite occlusion, gaps, exhaustion and zero density run through
-the EMITTED WGSL cores (25) and representative production GLSL programs (15)
-against independent reference results — no primary marcher, no timing, no
-aesthetic claim. The WGSL/GLSL agreement rows gate to 0.0003 per channel;
+The lighting transport's arithmetic gate: the CPU oracle's disk transport
+(open disk, occlusion, gaps, walls beyond and just behind the emitter, a
+partial penumbra, exhaustion) run through the EMITTED WGSL cores (25) and
+representative production GLSL programs (15), the exact on-axis irradiance
+checking the oracle — no primary marcher, no timing, no aesthetic claim. The WGSL/GLSL agreement rows gate to 0.0003 per channel;
 every production program is accounted for, compiled or refused.
 
 The AMD RX 7900 XTX box's GLSL compilation sweep is ENVIRONMENT-LIMITED and
@@ -115,7 +116,8 @@ refusal starts at the 3D escape row's vertex and cascades across every later
 compile, into a fresh context, so the stuck state is the driver's. The ORDER
 is the fix: the agreement runs FIRST, the sweep LAST on its own context —
 the stuck state once took the WebGPU device down with it. A log-bearing
-refusal is still fatal (source). Full record:
+refusal is still fatal (source). On 2026-12-08 the same box (Mesa 26.0.8)
+compiled all 15 with none refused. Full record:
 `docs/cinematic-surface-lighting.md`, "Remaining gates run".
 
 ### surface-beam

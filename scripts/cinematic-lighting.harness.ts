@@ -18,11 +18,12 @@
  *     scripts/cinematic-lighting.harness.ts
  *
  * Useful draft controls: CINEMATIC_SIZE=96, CINEMATIC_SCENES=cathedral,cavern,
- * CINEMATIC_COLUMNS=legacy,lights, CINEMATIC_SURFACE_SAMPLES=4.
+ * CINEMATIC_COLUMNS=legacy,lights.
  * CINEMATIC_RUN names a fresh output directory under ignored scripts/out/.
  * Each panel, a labeled contact sheet, and its complete JSON manifest land
  * together. A named directory refuses overwrite to preserve review evidence.
- * The default owner render uses 256px and 8 surface samples. Independent row jobs can be
+ * The default owner render uses 256px; the lights column is deterministic
+ * (one centre-ray penumbra per light, no samples). Independent row jobs can be
  * joined without re-rendering: CINEMATIC_COMBINE=run-a,run-b,run-c. Raw RGB
  * companions preserve exact panel bytes for the shared contact-sheet writer.
  * A separate real-geometry intervention uses
@@ -45,7 +46,10 @@ import {
   DEFAULT_SURFACE_ENV_LIGHT,
 } from "../src/app/state";
 import { lightDirection } from "../src/app/voxel-material";
-import { createCinematicLighting } from "./cinematic-lighting";
+import {
+  classicOcclusion,
+  createCinematicLighting,
+} from "./cinematic-lighting";
 import {
   CINEMATIC_INTERVENTION_BUILDERS,
   CINEMATIC_SCENE_BUILDERS,
@@ -60,11 +64,9 @@ import {
 import type { PanelStats, PreviewHit, PreviewScene, Vec3 } from "./de-preview";
 
 const SIZE = Number(process.env.CINEMATIC_SIZE ?? 256);
-const SURFACE_SAMPLES = Number(process.env.CINEMATIC_SURFACE_SAMPLES ?? 8);
 const VISIBILITY_STEPS = process.env.CINEMATIC_VISIBILITY_STEPS
   ? Number(process.env.CINEMATIC_VISIBILITY_STEPS)
   : undefined;
-const SEED = 0x5c3e91a7;
 const RUN =
   process.env.CINEMATIC_RUN ?? new Date().toISOString().replace(/[:.]/g, "-");
 const OUT = join(
@@ -129,18 +131,8 @@ function legacyShade(scene: CinematicScene, size: number) {
       }
     }
     if (!shadowEnded) stats.shadowBudgetExits++;
-    let occ = 0;
-    let weight = 1;
-    let norm = 0;
-    for (let i = 1; i <= 5; i++) {
-      const hh = R * 0.02 * i;
-      const p = hit.p.map((v, axis) => v + hit.n[axis] * hh) as Vec3;
-      occ += weight * clamp((hh - scene.de(p)) / hh);
-      stats.aoQueries++;
-      norm += weight;
-      weight *= 0.6;
-    }
-    const ao = clamp(1 - (0.85 * occ) / norm);
+    const ao = classicOcclusion(scene.de, hit.p, hit.n, R, 5);
+    stats.aoQueries += 5;
     const col = finishShadeTs(
       spec.palette.baseSrgb,
       hit.n,
@@ -257,12 +249,11 @@ it("renders a matched, reviewable reference sheet without awarding aesthetic app
               stepScale: meta.geometry.stepScale,
               lights: meta.lights,
               material: { albedo: meta.palette.baseLinear, ...meta.material },
-              surfaceSamples: SURFACE_SAMPLES,
               visibility: {
                 epsilon: meta.geometry.boundingRadius * 2e-4,
                 maxSteps: visibilitySteps,
               },
-              seed: SEED,
+              occlusion: { boundingRadius: meta.geometry.boundingRadius },
             })
           : undefined;
       const preview: PreviewScene = { ...scene.preview };
@@ -299,7 +290,6 @@ it("renders a matched, reviewable reference sheet without awarding aesthetic app
         renderMs: panel.ms,
         wallMs: Date.now() - before,
         sampling: {
-          surfaceSamples: column === "legacy" ? 0 : SURFACE_SAMPLES,
           visibilityMaxSteps: column === "legacy" ? 32 : visibilitySteps,
         },
         image: imageStats(panel),
@@ -363,8 +353,8 @@ it("renders a matched, reviewable reference sheet without awarding aesthetic app
     },
     sampling: {
       size: SIZE,
-      seed: SEED,
-      surfaceSamples: SURFACE_SAMPLES,
+      lights:
+        "deterministic centre-ray penumbra, exact on-axis disk irradiance",
       visibilityMaxSteps: VISIBILITY_STEPS ?? "128 for 3D / 256 for 4D",
     },
     columns,

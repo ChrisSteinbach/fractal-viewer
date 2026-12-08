@@ -35,6 +35,24 @@ export function installSurfaceLightingUniforms(
   (material.uniforms.uCinematic.value as Float32Array).set(lanes);
 }
 
+/** The text of one classic tracer block, located by its anchors from
+ * `from`: through `end` when `inclusive`, else up to it. Throws when an
+ * anchor moved, so a tracer edit cannot silently drop a copied block. */
+function sliceSource(
+  source: string,
+  start: string,
+  end: string,
+  from: number,
+  inclusive: boolean,
+): string {
+  const a = source.indexOf(start, from);
+  const z = a < 0 ? -1 : source.indexOf(end, a + start.length);
+  if (a < 0 || z < 0) {
+    throw new Error(`Surface lighting splice missing: ${start.trim()}`);
+  }
+  return source.slice(a, inclusive ? z + end.length : z);
+}
+
 interface LightingVariant {
   finish: boolean;
   plane: boolean;
@@ -145,11 +163,43 @@ ${surfaceLightingShaderSource({ language: "glsl", field: (lane) => `uCinematic[$
   const covered = variant.lattice
     ? `latticePresentationVisibility(pos, uVisibleRadius * ${LATTICE_PRESENTATION_FADE_START_MULT.toFixed(1)}, uTilingPresentationR)`
     : "1.0";
+  // The tracer's OWN ambient-occlusion probe and depth-fog expression,
+  // copied verbatim from its classic hit path below the splice. One text per
+  // tracer (the 4D twin normalizes fog by its slice radius, a lattice by its
+  // carrier) serves both lightings, so authored lights get the same
+  // crevice shading and the same Fog/Tint the classic tracer draws.
+  const occlusion = sliceSource(
+    result,
+    "    // Ambient occlusion:",
+    "      : 1.0;\n",
+    shadeStart,
+    true,
+  );
+  const fogStatement = sliceSource(
+    result,
+    "    float fog =\n",
+    ";\n",
+    shadeStart,
+    true,
+  );
+  if (!fogStatement.includes("(t - tEnter)"))
+    throw new Error("Surface lighting fog origin missing");
+  const fog = fogStatement
+    .replace("float fog =", "float cinematicFog =")
+    // A Balloon shell hit can land nearer than the fog origin; the classic
+    // path clamps tEnter the same way before its own fog term.
+    .replace("(t - tEnter)", "(t - min(tEnter, t))");
   const shade = `
+    {
     ${finish}
-    vec2 cinematicPixel = floor(gl_FragCoord.xy);
+${occlusion}
     vec3 cinematicLinear = cinematicSurface(pos, n, rd, base, cinematicFa, cinematicFb,
-      pow(max(background, vec3(0.0)), vec3(2.2)), cinematicPixel, 0);
+      pow(max(background, vec3(0.0)), vec3(2.2)), ao, 0);
+${fog}
+    // Fog blends in linear light toward the classic fog target.
+    cinematicLinear = mix(cinematicLinear,
+      pow(max(mix(background, uFogTint, uFogTintStrength), vec3(0.0)), vec3(2.2)),
+      clamp(cinematicFog, 0.0, 1.0));
     float cinematicCoverage = ${covered};
     ${
       variant.lattice
@@ -162,6 +212,7 @@ ${surfaceLightingShaderSource({ language: "glsl", field: (lane) => `uCinematic[$
     outTraceLayer.b = 0.0;
     cinematicComplete = true;
     return;
+    }
 `;
   result = result.slice(0, shadeStart) + shade + result.slice(shadeStart);
   // UNRESOLVED RAYS STAY DARK. Alpha 0.5 is the EXHAUSTED status, not a
@@ -179,7 +230,31 @@ ${surfaceLightingShaderSource({ language: "glsl", field: (lane) => `uCinematic[$
     const planeBody = result.indexOf("    // Penumbra shadow", planeStart);
     if (planeBody < 0)
       throw new Error("Surface lighting floor boundary missing");
+    // The floor's own contact occlusion and depth fog, copied from the
+    // classic shadeGroundPlane below the splice, as the hit path does.
+    const contact = sliceSource(
+      result,
+      "    // Contact occlusion:",
+      "    // The hit path's lighting minus specular",
+      planeBody,
+      false,
+    );
+    const distStart = result.indexOf("    float dist = tp - clamp(", planeBody);
+    if (distStart < 0) throw new Error("Surface lighting floor fog missing");
+    const floorFogTerm = sliceSource(
+      result,
+      "    float fog =\n",
+      ";\n",
+      distStart,
+      true,
+    );
+    const floorFog = result.slice(
+      distStart,
+      result.indexOf(floorFogTerm, distStart) + floorFogTerm.length,
+    );
     const planeShade = `
+    {
+${contact}
     vec3 cinematicFloorBase = uGroundAlbedo;
     if (uGroundPattern == 1) {
       float cell = max(uGroundBallR * uGroundTileScale, 1.0e-4);
@@ -191,13 +266,17 @@ ${surfaceLightingShaderSource({ language: "glsl", field: (lane) => `uCinematic[$
       // tier-independent acceptance epsilon at that distance.
       cinematicFloorBase = floorPentagridAlbedo(hp.xz - uGroundBallC.xz, uAcceptPixelEps * tp);
     }
-    vec2 cinematicPixel = floor(gl_FragCoord.xy);
     vec3 cinematicBackgroundLinear = pow(max(background, vec3(0.0)), vec3(2.2));
     vec3 cinematicFloor = cinematicSurface(hp, vec3(0.0, 1.0, 0.0), rd, cinematicFloorBase,
       vec4(0.0, 32.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), cinematicBackgroundLinear,
-      cinematicPixel, 0) + pow(cinematicFloorBase, vec3(2.2)) * uGroundEmission;
+      ao, 0) + pow(cinematicFloorBase, vec3(2.2)) * uGroundEmission;
+${floorFog}
+    cinematicFloor = mix(cinematicFloor,
+      pow(max(mix(background, uFogTint, uFogTintStrength), vec3(0.0)), vec3(2.2)),
+      clamp(fog, 0.0, 1.0));
     cinematicComplete = true;
     return cinematicEncode(mix(cinematicBackgroundLinear, cinematicFloor, fade));
+    }
 `;
     result = result.slice(0, planeBody) + planeShade + result.slice(planeBody);
   }

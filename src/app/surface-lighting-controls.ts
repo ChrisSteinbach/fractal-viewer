@@ -167,7 +167,7 @@ export class SurfaceLightingControls {
         detail,
         `surfaceRig${name}Intensity`,
         `${name} flux`,
-        [0, 200, 0.1],
+        [0, 1000, 0.1],
         () => read().intensity,
         (rig, value) => {
           rig.lights[index].intensity = value;
