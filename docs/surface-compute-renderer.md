@@ -2284,6 +2284,111 @@ The Firefox staging note: a 50k-ray dispatch stages a 200 KB active-list
 write, under the 1 MiB group close, whose own rule sends a dispatch whose
 write passes the ceiling out alone.
 
+### The lit lane's fixed-cost branch (2026-12-09)
+
+**The lit width rule had the target branch alone, and floored at one
+workgroup on any lit scene whose slowest ray costs most of 50 ms.**
+`surfaceComputeLightingRayBatch` sized on `(50 ms − intercept) / marginal`,
+and `nextLightingRayCap` judged every dispatch against the bare 50 ms. The
+unlit lane had already learned that this is wrong
+(`shadeHitAllowanceUs`'s middle term: a dispatch whose fixed cost alone is
+the target cannot be made cheaper by shrinking it). The lit lane never got
+that term.
+
+THE REPORT. The owner's clip export of the Platonic Bloom showcase timeline
+ran to 94% in about two hours and then took hours more for the next 1%, the
+end of its Menger Sponge (20 maps) → Sierpinski Tetrahedron (4 maps) leg. A
+continuous-motion leg between different map counts takes morph.ts's set
+path: 16 retiring maps converge onto duplicates of Sierpinski's 4 while
+every map's scale grows from 1/3 to 1/2, so the in-between shapes overlap
+more and more heavily. MEASURED (real RX 7900 XTX, production build, the
+app's own Timeline Export clip on that leg alone, 4 fps, 1280x720, the
+timeline's authored rig), seconds per frame by leg blend:
+
+| blend | ≤ 0.50  | 0.56 | 0.74 | 0.79 | 0.84 | 0.89 | 0.93  | 0.96  | 0.98  | 0.995 | arrival |
+| ----- | ------- | ---- | ---- | ---- | ---- | ---- | ----- | ----- | ----- | ----- | ------- |
+| s     | 1.1–1.7 | 2.4  | 11.8 | 30.7 | 45.2 | 89.6 | 145.5 | 186.9 | 240.1 | 280.6 | 0.6     |
+
+The same in-between systems as standalone scenes (320x180, 8 samples)
+settle in 1.7–2.7 s under default lighting at every blend. Under the rig:
+3.7 s at 0.5, 8.4 s at 0.8, 35.9 s at 0.9, 98.5 s at 0.99.
+
+REFUTED FIRST, in order:
+
+- **The estimator's cost.** The CPU oracle (`estimateDistanceRefined`, the
+  affine ladder the GPU marches) costs 41–68 us per evaluation near the set
+  from blend 0.5 to 0.99. That is flat.
+- **The visibility march's step count.** A CPU replica of the march takes
+  17–23 evaluations per shadow ray at every blend. A build that counted
+  every GPU visibility step through the census's exhausted lane read 5.21M
+  steps for the whole 0.5 settle and 6.83M at 0.99, 1.3x.
+- **An earlier full-shadow exit** (clearance 0.001 → 0.02) saves about 1% of
+  those steps.
+- **The probe estimator.** The classic shading taps' width-1 probe is a
+  FOLD-core instrument. This leg is affine, where `probeDe` is the full
+  ladder already.
+
+THE MECHANISM, from `?surfacetrace`, the blend-0.99 settle's lit hit
+dispatches by width:
+
+| width       | dispatches | hits   | us per hit | mean dispatch | worst    |
+| ----------- | ---------- | ------ | ---------- | ------------- | -------- |
+| 64          | 658        | 42,112 | 985.2      | 63.1 ms       | 170.4 ms |
+| 65–255      | 103        | 15,848 | 416.1      | 64.0 ms       | 125.8 ms |
+| 256–1023    | 134        | 60,092 | 159.5      | 71.5 ms       | 163.5 ms |
+| 1024–4095   | 24         | 50,176 | 33.6       | 70.4 ms       | 193.3 ms |
+| 4096 and up | 10         | 78,784 | 11.9       | 93.7 ms       | 184.5 ms |
+
+A dispatch costs about what its slowest ray costs, whatever its width. The
+frame's model read `43,775 + n·90.1 us`: the target branch then leaves
+6.2 ms for hits, 69 of them, and a 63 ms one-workgroup dispatch sits
+between the 50 ms target and twice it, so the ladder could neither climb
+nor quarter. Wide dispatches barely moved along the leg, 5.1 us per hit at
+0.5 against 11.9 at 0.99. Width is scheduling: forced through
+`?surfaceshadehits=N`, the same frame settled in 12.7 s at 4,096 and 6.4 s
+at 16,384, census identical (covered 43,540, 20 exhausted visibility
+marches), worst dispatch ~210 ms at both.
+
+THE FIX. The lit lane sizes on `shadeHitAllowanceUs` with its own target
+(50 ms) and ceiling (`SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS`, the
+transport lane's 500 ms, for the transport lane's heavy-tail reason).
+`nextLightingRayCap` is `nextShadeBatchSize` judged against the budget
+each dispatch was sized for, recorded when the batch is sized. Below a
+6.25 ms intercept the target branch binds, so every cheap lit scene sizes
+exactly as before.
+
+MEASURED AFTER (same machine, same documents):
+
+| measurement (RX 7900 XTX, compute, `?surfacetrace` on both sides)    | before             | after   |
+| -------------------------------------------------------------------- | ------------------ | ------- |
+| leg frame at blend 0.5, 320x180, 8 samples                           | 4.5 s              | 4.9 s   |
+| leg frame at blend 0.8                                               | 7.5 s              | 7.2 s   |
+| leg frame at blend 0.9                                               | 38.9 s             | 10.2 s  |
+| leg frame at blend 0.99                                              | 108.5 s            | 17.4 s  |
+| the same frame under default lighting                                | 2.7 s              | 2.7 s   |
+| the leg's clip export, 68 frames at 4 fps, 1280x720                  | 1,076 s            | 123 s   |
+| that export's slowest frame (blend 0.995)                            | 280.6 s            | 16.8 s  |
+| Folded Machines' Twisted Sponge, 1280x720                            | 289 s              | 37.7 s  |
+| Hyperspace Prism's 24-Cell (4D, slice thickness 0.25), 1280x720      | unsettled at 600 s | 103.3 s |
+| Platonic Bloom's Sierpinski Tetrahedron, the cheap control, 1280x720 | 4.5 s              | 4.7 s   |
+
+The leg frames' before column is the step-counting build: the same frame
+loop plus one add per visibility step. Main without the trace read 3.7,
+8.4, 35.9 and 98.5 s. The census matches on every leg frame (covered
+42,648 / 43,049 / 43,243 / 43,540), and so does the count of exhausted
+visibility marches. The control's lit width still stops at 49,984 hits, the
+cathedral's own figure, bound by the target branch as before. The fence
+gate's lit arm
+(`scripts/surface-fence-cost.verify.mjs --lighting --display=:0`) passes in
+Chrome and Firefox, at 4,350 and 3,536 hits per lit dispatch.
+
+WHAT IS LEFT. The fixed-cost branch's width is `K·PIVOT` = 3584 at most
+(`SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST`'s own doc), and the decay floor
+lands it lower: the blend-0.99 frame's lit dispatches averaged 2,619 hits.
+The forced 16,384 settled that frame 2.7x faster again. K was chosen by
+measuring widths on an Iris Xe for the unlit lane, and nobody has measured
+it on this machine for either lane.
+
 ### The transport lane's own ceiling and ladder (2026-09-23)
 
 The optical transport's `transportRays` lane had borrowed the shade sizer

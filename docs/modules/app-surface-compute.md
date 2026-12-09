@@ -90,7 +90,13 @@ they say more.
   sphaira owner report's mechanism and the finite control's alike
   (A/B + byte-identity rows in docs/surface-compute-renderer.md).
   THE LIT QUEUE IS SIZED THE SAME WAY (`nextLightingRayCap`): an
-  inert cost lane is a pinned width, not a safe default. AND NO SIZING MODEL OR LADDER MAY READ A
+  inert cost lane is a pinned width, not a safe default. It takes
+  `shadeHitAllowanceUs` at its own 50 ms target and 500 ms ceiling, the
+  fixed-cost branch INCLUDED, and its ladder judges each dispatch against
+  the budget it was sized for. With the target branch alone, a lit scene
+  whose slowest ray nears 50 ms shaded one workgroup per dispatch on an
+  idle GPU (docs/surface-compute-renderer.md, "The lit lane's fixed-cost
+  branch"). AND NO SIZING MODEL OR LADDER MAY READ A
   RAW DISPATCH TIME: the session calibrates its own fence round-trip once
   (five probes) and every model, ladder and EMA reads the
   GPU-side pass-duration instrument wherever the session's own fence is
