@@ -53,12 +53,25 @@
  * rather than shipped; when nothing round-trips the export refuses (null)
  * instead of saving a clip of nothing.
  *
+ * THE RATE IS THIS EXPORT'S OWN ({@link offlineExportBitsPerSecond}), not
+ * the realtime capture's. A field clip of a Surface timeline showed blocks
+ * and smears; read back, its P-frames sat at a median QP of 29 and reached
+ * 42 on a 0.08 bits-per-pixel-per-frame budget. Re-encoding one capture's
+ * own frames at several rates (`scripts/video-export-quality.probe.mjs`)
+ * put the damage on the rate alone: at 0.15 and at 0.25 the hardest clip's
+ * P-frames hit the software encoder's QP ceiling (42) and froze the floor
+ * on old frames, at 0.35 none did. Constant-bitrate mode coded the same;
+ * Chrome refuses quantizer mode for H.264 and Firefox ignores its value;
+ * the hardware encoder Chrome exposes on Linux failed its first frame; at
+ * the same asked rate VP9 undershot and lost, and AV1 gained 0.7-1.7 dB,
+ * not worth leaving H.264 (above) for. The record and its numbers: the
+ * module doc and the probe's header.
+ *
  * Like `recorder.ts`, the `VideoEncoder` glue is verified in-browser; the
  * pure pieces (level ladder, codec candidates, even-dimension crop,
  * timestamp/keyframe math, the RGB->I420 matrix) are unit-tested.
  */
 import { buildMp4Header, type Mp4Sample } from "./mp4-mux";
-import { recordingBitsPerSecond } from "./recorder";
 
 /** Keyframe cadence in seconds: seekability + error recovery without
  * spending bitrate on constant IDRs. */
@@ -89,41 +102,108 @@ export function evenDims(
   return { width: Math.max(2, width & ~1), height: Math.max(2, height & ~1) };
 }
 
+/** Bits per pixel per frame the frame-exact export spends. MEASURED
+ * (`scripts/video-export-quality.probe.mjs`, the module doc's record):
+ * 0.35 is the lowest rung at which no frame of the hardest clip measured
+ * reaches the software encoder's QP ceiling, at 30 and at 60 fps. The 0.08
+ * this export inherited from the realtime capture pinned that clip's
+ * P-frames at the ceiling, and the encoder then froze whole regions on
+ * old frames. */
+export const OFFLINE_EXPORT_BITS_PER_PIXEL = 0.35;
+
+/** The rate floor, so a small canvas is never starved. */
+const OFFLINE_EXPORT_MIN_BITS_PER_SECOND = 8_000_000;
+
+/** The largest file a clip may plan for: the realtime capture's 30 Mbps
+ * ceiling over the 120 s length cap, which an X upload (512 MB) takes. */
+export const OFFLINE_EXPORT_MAX_CLIP_BYTES = 450_000_000;
+
+/**
+ * The frame-exact export's encoder bitrate for a `seconds`-long clip:
+ * {@link OFFLINE_EXPORT_BITS_PER_PIXEL} per pixel per frame, at least
+ * 8 Mbps, and no more than keeps the planned clip inside
+ * {@link OFFLINE_EXPORT_MAX_CLIP_BYTES}. Per FRAME, not per second:
+ * 1-sample Surface frames carry per-pixel noise that a higher frame rate
+ * does not make cheaper to code (measured: the same rate per frame gives the
+ * same quality at 30 and at 60 fps). Content simpler than the rate needs
+ * stops at the encoder's own QP floor and spends less.
+ */
+export function offlineExportBitsPerSecond(
+  width: number,
+  height: number,
+  fps: number,
+  seconds: number,
+): number {
+  const target = Math.round(
+    width * height * fps * OFFLINE_EXPORT_BITS_PER_PIXEL,
+  );
+  const budget = Math.floor(
+    (OFFLINE_EXPORT_MAX_CLIP_BYTES * 8) / Math.max(1, seconds),
+  );
+  return Math.min(Math.max(target, OFFLINE_EXPORT_MIN_BITS_PER_SECOND), budget);
+}
+
 /** The H.264 level ladder (Annex A tables): level_idc with its macroblock
- * throughput (MaxMBPS) and frame-size (MaxFS) limits. Ascending, so the
+ * throughput (MaxMBPS), frame-size (MaxFS) and bitrate (MaxBR, in kbit/s
+ * for Main and Baseline; High carries 1.25x) limits. Ascending, so the
  * first row that fits is the smallest honest level. */
+// One row per level, as Annex A's table reads.
+// prettier-ignore
 const H264_LEVELS: readonly {
   idc: number;
   maxMbPerSec: number;
   maxMbPerFrame: number;
+  maxKbps: number;
 }[] = [
-  { idc: 0x1f, maxMbPerSec: 108_000, maxMbPerFrame: 3_600 }, // 3.1
-  { idc: 0x20, maxMbPerSec: 216_000, maxMbPerFrame: 5_120 }, // 3.2
-  { idc: 0x28, maxMbPerSec: 245_760, maxMbPerFrame: 8_192 }, // 4.0 (1080p30)
-  { idc: 0x2a, maxMbPerSec: 522_240, maxMbPerFrame: 8_704 }, // 4.2 (1080p60)
-  { idc: 0x32, maxMbPerSec: 589_824, maxMbPerFrame: 22_080 }, // 5.0
-  { idc: 0x33, maxMbPerSec: 983_040, maxMbPerFrame: 36_864 }, // 5.1 (4K30)
-  { idc: 0x34, maxMbPerSec: 2_073_600, maxMbPerFrame: 36_864 }, // 5.2 (4K60)
+  { idc: 0x1f, maxMbPerSec: 108_000, maxMbPerFrame: 3_600, maxKbps: 14_000 }, // 3.1
+  { idc: 0x20, maxMbPerSec: 216_000, maxMbPerFrame: 5_120, maxKbps: 20_000 }, // 3.2
+  { idc: 0x28, maxMbPerSec: 245_760, maxMbPerFrame: 8_192, maxKbps: 20_000 }, // 4.0 (1080p30)
+  { idc: 0x29, maxMbPerSec: 245_760, maxMbPerFrame: 8_192, maxKbps: 50_000 }, // 4.1
+  { idc: 0x2a, maxMbPerSec: 522_240, maxMbPerFrame: 8_704, maxKbps: 50_000 }, // 4.2 (1080p60)
+  { idc: 0x32, maxMbPerSec: 589_824, maxMbPerFrame: 22_080, maxKbps: 135_000 }, // 5.0
+  { idc: 0x33, maxMbPerSec: 983_040, maxMbPerFrame: 36_864, maxKbps: 240_000 }, // 5.1 (4K30)
+  { idc: 0x34, maxMbPerSec: 2_073_600, maxMbPerFrame: 36_864, maxKbps: 240_000 }, // 5.2 (4K60)
+];
+
+/** The profiles to probe, preferred first, with the bitrate factor each
+ * applies to a level's MaxBR (Annex A's cpbBrVclFactor, per 1000). */
+const H264_PROFILES: readonly { prefix: string; brFactor: number }[] = [
+  { prefix: "avc1.6400", brFactor: 1.25 }, // High
+  { prefix: "avc1.4d00", brFactor: 1 }, // Main
+  { prefix: "avc1.42e0", brFactor: 1 }, // Constrained Baseline
 ];
 
 /**
- * Codec strings to probe for `width`×`height` at `fps`, preferred first:
- * High, then Main, then Constrained Baseline profile, each at the smallest
- * level whose macroblock limits fit the frames. Empty when even level 5.2
- * can't hold them (an 8K canvas — nothing we can honestly encode).
+ * Codec strings to probe for `width`×`height` at `fps` and
+ * `bitsPerSecond`, preferred first: High, then Main, then Constrained
+ * Baseline profile, each at the smallest level whose macroblock AND bitrate
+ * limits fit. The level is the rate's as much as the frame's: Chrome's
+ * software encoder raises a level that cannot carry the rate by itself
+ * (measured: 4.0 asked, 4.1 written), but an encoder that refused or
+ * clamped instead would cost the export its rate or its encoder. Empty
+ * when even level 5.2 can't hold the frames (an 8K canvas — nothing we can
+ * honestly encode).
  */
 export function h264CodecCandidates(
   width: number,
   height: number,
   fps: number,
+  bitsPerSecond: number,
 ): string[] {
   const mbPerFrame = Math.ceil(width / 16) * Math.ceil(height / 16);
-  const level = H264_LEVELS.find(
-    (l) => mbPerFrame <= l.maxMbPerFrame && mbPerFrame * fps <= l.maxMbPerSec,
-  );
-  if (level === undefined) return [];
-  const hex = level.idc.toString(16).padStart(2, "0");
-  return [`avc1.6400${hex}`, `avc1.4d00${hex}`, `avc1.42e0${hex}`];
+  const candidates: string[] = [];
+  for (const { prefix, brFactor } of H264_PROFILES) {
+    const level = H264_LEVELS.find(
+      (l) =>
+        mbPerFrame <= l.maxMbPerFrame &&
+        mbPerFrame * fps <= l.maxMbPerSec &&
+        bitsPerSecond <= l.maxKbps * 1000 * brFactor,
+    );
+    if (level !== undefined) {
+      candidates.push(`${prefix}${level.idc.toString(16).padStart(2, "0")}`);
+    }
+  }
+  return candidates;
 }
 
 /** Frame `index`'s presentation timestamp in microseconds — authored
@@ -401,21 +481,24 @@ export interface OfflineEncoderSession {
 
 /**
  * Probe for an H.264 encoder that can take `width`×`height`@`fps` frames
- * and open a session on it. Resolves `null` when WebCodecs is missing or no
- * candidate config is supported — the caller falls back to the realtime
- * capture. The session encodes at the even-cropped dimensions; odd canvases
- * are cropped per frame via `visibleRect`.
+ * and open a session on it, at the rate {@link offlineExportBitsPerSecond}
+ * gives a clip planned to last `seconds`. Resolves `null` when WebCodecs is
+ * missing or no candidate config is supported — the caller falls back to
+ * the realtime capture. The session encodes at the even-cropped
+ * dimensions; odd canvases are cropped per frame via `visibleRect`.
  */
 export async function createOfflineEncoder(opts: {
   width: number;
   height: number;
   fps: number;
+  seconds: number;
 }): Promise<OfflineEncoderSession | null> {
   if (!offlineExportSupported()) return null;
   const { width, height } = evenDims(opts.width, opts.height);
   const { fps } = opts;
+  const bitrate = offlineExportBitsPerSecond(width, height, fps, opts.seconds);
   let config: VideoEncoderConfig | null = null;
-  probe: for (const codec of h264CodecCandidates(width, height, fps)) {
+  probe: for (const codec of h264CodecCandidates(width, height, fps, bitrate)) {
     // The browser's own choice first, then software: a hardware path that
     // reports support but encodes nothing (the empty-frames failure in the
     // module doc) is stepped past by the round trip, not shipped.
@@ -428,7 +511,7 @@ export async function createOfflineEncoder(opts: {
         width,
         height,
         framerate: fps,
-        bitrate: recordingBitsPerSecond(width, height, fps),
+        bitrate,
         hardwareAcceleration,
         // Length-prefixed samples + out-of-band avcC — MP4's native shape.
         avc: { format: "avc" },

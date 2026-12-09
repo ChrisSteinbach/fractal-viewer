@@ -380,6 +380,31 @@ they say more.
   encoder. Both video exports show a status card (frame N of M, a bar,
   Stop) that stays up after the run naming the saved file. Gated by
   `scripts/timeline-motion-block.verify.mjs`'s playability rows.
+  THE RATE IS THE EXPORT'S OWN (`offlineExportBitsPerSecond`): 0.35 bits
+  per pixel per frame, at least 8 Mbps, and no more than keeps the
+  planned clip (its authored length, capped at `MAX_RECORDING_SECONDS`)
+  inside 450 MB. `h264CodecCandidates` takes each profile's first level
+  whose MaxBR carries that rate. The export used to borrow `recorder.ts`'s
+  realtime rule (~0.08), and a field clip of a Surface timeline (1852x960,
+  60 fps) showed blocks and smears. Its P-frames sat at a median QP of 29
+  and reached 42, the software encoder's ceiling: such a frame has no bits
+  left and keeps old content in skipped blocks.
+  `scripts/video-export-quality.probe.mjs` re-encodes one capture's own
+  encoder input under a settings matrix and scores each result against
+  that lossless input. MEASURED (RX 7900 XTX box; Chrome 159's software
+  OpenH264; `metalStudio` at 1852x960, which was the canvas's device-pixel
+  size, so no upscale): 0.15 scored 29.4 dB PSNR-Y with P-frames on the
+  ceiling, 0.25 34.2 dB and still reaching it, 0.35 39.0 dB with the worst
+  P-frame at QP 35, and 0.5 45.4 dB. The need is per frame (60 fps at 0.35
+  scored 39.5 dB). The rate is a ceiling, not a spend: a 4D tumble coded
+  at 4.3 Mbps under every ask. Settled with it: constant mode codes as
+  variable does; Chrome refuses quantizer mode and Firefox ignores its
+  value; Chrome's Linux hardware encoder failed its first frame; VP9
+  undershot and lost; AV1 gained only 0.7-1.7 dB, not worth giving up
+  H.264's player reach. Firefox's encoder (x264, QP floor 10) reaches
+  47.0 dB at 0.35. Firefox also hands back a malformed avcC record, which
+  `mp4-mux.ts` embeds verbatim (open: fr-i179). The rows, the field clip's
+  read-back and the Firefox findings: the probe's header.
 - `motion-export.ts` — the motion-clip export's pure plan: the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space

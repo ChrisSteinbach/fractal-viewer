@@ -3,6 +3,7 @@ import {
   frameTimestampUs,
   h264CodecCandidates,
   isKeyFrameIndex,
+  offlineExportBitsPerSecond,
   offlineExportSupported,
   probeMatches,
   rgbaToI420,
@@ -29,25 +30,78 @@ describe("evenDims", () => {
 });
 
 describe("h264CodecCandidates", () => {
-  it("offers High, Main, and Constrained Baseline at one shared level", () => {
-    const candidates = h264CodecCandidates(1280, 720, 30);
+  it("offers High, Main, and Constrained Baseline, preferred in that order", () => {
+    const candidates = h264CodecCandidates(1280, 720, 30, 8_000_000);
     expect(candidates).toEqual(["avc1.64001f", "avc1.4d001f", "avc1.42e01f"]);
   });
 
   it("picks level 4.0 for 1080p30 (8160 macroblocks just fits MaxFS 8192)", () => {
-    expect(h264CodecCandidates(1920, 1080, 30)[0]).toBe("avc1.640028");
+    expect(h264CodecCandidates(1920, 1080, 30, 8_000_000)[0]).toBe(
+      "avc1.640028",
+    );
   });
 
   it("steps up to level 4.2 for 1080p60 (throughput, not frame size)", () => {
-    expect(h264CodecCandidates(1920, 1080, 60)[0]).toBe("avc1.64002a");
+    expect(h264CodecCandidates(1920, 1080, 60, 8_000_000)[0]).toBe(
+      "avc1.64002a",
+    );
   });
 
   it("reaches level 5.1 for a 4K canvas at 30fps", () => {
-    expect(h264CodecCandidates(3840, 2160, 30)[0]).toBe("avc1.640033");
+    expect(h264CodecCandidates(3840, 2160, 30, 8_000_000)[0]).toBe(
+      "avc1.640033",
+    );
+  });
+
+  it("steps up to level 4.1 when 1080p30's rate outgrows level 4.0", () => {
+    // 4.0 carries 20 Mbps (25 for High); 4.1 carries 50 (62.5).
+    expect(h264CodecCandidates(1920, 1080, 30, 30_000_000)).toEqual([
+      "avc1.640029",
+      "avc1.4d0029",
+      "avc1.42e029",
+    ]);
+  });
+
+  it("lets High carry 1.25x the Main rate at the same level", () => {
+    // 22 Mbps: inside 4.0's 25 Mbps for High, past its 20 for Main.
+    expect(h264CodecCandidates(1920, 1080, 30, 22_000_000)).toEqual([
+      "avc1.640028",
+      "avc1.4d0029",
+      "avc1.42e029",
+    ]);
   });
 
   it("returns no candidates when even level 5.2 cannot hold the frames", () => {
-    expect(h264CodecCandidates(7680, 4320, 60)).toEqual([]);
+    expect(h264CodecCandidates(7680, 4320, 60, 8_000_000)).toEqual([]);
+  });
+});
+
+describe("offlineExportBitsPerSecond", () => {
+  it("spends 0.35 bits per pixel per frame", () => {
+    // 1920 x 1080 x 30 x 0.35
+    expect(offlineExportBitsPerSecond(1920, 1080, 30, 10)).toBe(21_772_800);
+  });
+
+  it("doubles the rate with the frame rate (the budget is per frame)", () => {
+    expect(offlineExportBitsPerSecond(1920, 1080, 60, 10)).toBe(43_545_600);
+  });
+
+  it("never drops below the 8 Mbps floor on a small canvas", () => {
+    expect(offlineExportBitsPerSecond(640, 360, 30, 10)).toBe(8_000_000);
+  });
+
+  it("holds a long clip inside the 450 MB file budget", () => {
+    // 1080p60 for the full 120 s would want 43.5 Mbps (653 MB).
+    expect(offlineExportBitsPerSecond(1920, 1080, 60, 120)).toBe(30_000_000);
+  });
+
+  it("lets a short clip spend its full per-frame rate", () => {
+    // 4K30 for 20 s: 87 Mbps, 218 MB, inside the budget.
+    expect(offlineExportBitsPerSecond(3840, 2160, 30, 20)).toBe(87_091_200);
+  });
+
+  it("budgets a sub-second clip as one second", () => {
+    expect(offlineExportBitsPerSecond(1920, 1080, 30, 0.2)).toBe(21_772_800);
   });
 });
 
