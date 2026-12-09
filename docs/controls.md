@@ -1498,9 +1498,20 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   **hold** (how long to linger on it) — and ↑/↓/✕ to reorder or remove it
   (with an Undo toast: a removed keyframe may be the only copy of its scene
   anywhere); the status line above the rows totals the authored duration
-  ("3 keyframes · 0:18"). **▶ Play timeline** morphs from whatever is live
-  into keyframe 1, holds, and moves on — each landing the same undoable
-  replace-load as a drift leg, so undo walks back through the run; the panel
+  ("3 keyframes · 0:18"). Click a row's picture to load that keyframe into
+  the editor. It is the same undoable load as a gallery entry, so Undo
+  brings back the scene you were editing, framed by the keyframe's saved
+  camera and 4D view, and its renderer re-enters. The loaded row is
+  outlined and offers **⇄ Replace with current scene**. Replace writes what
+  the editor now holds (system, view and renderer, captured as Add would)
+  back into that keyframe. The keyframe keeps its place, morph/hold seconds
+  and ↻ flag, except that ↻ drops, with a toast saying so, when the keyframe
+  moves to Points or Solid. The toast's Undo hands the old scene back. The
+  outline stays until you load another keyframe, so a preset or gallery
+  entry loaded on top can be written in too. **▶ Play timeline** morphs
+  from whatever is live into keyframe 1, holds, and moves on — each
+  landing the same undoable replace-load as a drift leg, so undo walks
+  back through the run; the panel
   closes when playback starts, and starting it ends a running Drift (and
   vice versa — at most one show ever runs). The camera GLIDES to each step's
   saved pose over that step's morph seconds — the author's framing is the
@@ -1512,9 +1523,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   any edit, undo/redo, a preset / Surprise Me / gallery load, a manual
   switch to a Flame/Solid render (outside a render keyframe's own hold), or
   starting another show — and every timeline edit (add / remove / reorder /
-  retime / import) stops a running playback first, while camera and 4D-view
-  drags leave it running (grabbing the camera simply takes over from the
-  pose glide). Playback and clip export are unavailable under reduced motion
+  retime / replace / import) stops a running playback first, while camera
+  and 4D-view drags leave it running (grabbing the camera simply takes over
+  from the pose glide). Playback and clip export are unavailable under reduced motion
   (the disabled buttons say why); authoring and backup stay available —
   adding keyframes isn't motion.
   A keyframe added while a Flame/Solid render is showing becomes a **render

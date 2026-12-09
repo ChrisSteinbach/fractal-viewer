@@ -12,6 +12,7 @@ import {
   isMotionBlockMode,
   legSeed,
   motionLegKind,
+  replacedKeyframeCopy,
   timelineDurationMs,
 } from "./timeline";
 import type { SampledSolidStatus } from "./solid-render-status";
@@ -241,6 +242,280 @@ describe("TimelineStore setThumbnail", () => {
     );
     expect(timeline.all()[0].thumbnail).toBe("points-picture");
     expect(storage.store[TIMELINE_STORAGE_KEY]).toBe(persisted);
+  });
+});
+
+describe("TimelineStore setThumbnail holding a document", () => {
+  it("patches a step that still holds the document the picture was taken for", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "points-picture", "flame");
+
+    expect(timeline.setThumbnail(step!.id, "flame-picture", "v1=a")).toBe(true);
+    expect(timeline.all()[0].thumbnail).toBe("flame-picture");
+  });
+
+  it("refuses a step whose document was replaced since, and writes nothing", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    const step = timeline.add("v1=a", "points-picture", "flame");
+    timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "b-picture",
+      mode: "flame",
+    });
+    const persisted = storage.store[TIMELINE_STORAGE_KEY];
+
+    expect(timeline.setThumbnail(step!.id, "a-flame-picture", "v1=a")).toBe(
+      false,
+    );
+    expect(timeline.all()[0].thumbnail).toBe("b-picture");
+    expect(storage.store[TIMELINE_STORAGE_KEY]).toBe(persisted);
+  });
+});
+
+describe("TimelineStore replace", () => {
+  const solidStatus: SampledSolidStatus = {
+    kind: "sampled-solid",
+    phase: "complete",
+    requestedResolution: 192,
+    effectiveResolution: 160,
+    iterationsDone: 10,
+    iterationsBudget: 10,
+  };
+
+  it("writes the new scene, picture and renderer into the step", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "a-picture", "flame");
+
+    timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "b-picture",
+      mode: "surface",
+    });
+
+    const [replaced] = timeline.all();
+    expect(replaced.encoded).toBe("v1=b");
+    expect(replaced.thumbnail).toBe("b-picture");
+    expect(replaced.mode).toBe("surface");
+  });
+
+  it("keeps the step's id, its place in the sequence and both timings", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    timeline.add("v1=a", "");
+    const middle = timeline.add("v1=b", "");
+    timeline.add("v1=c", "");
+    timeline.setTiming(middle!.id, { morphMs: 1500, holdMs: 7000 });
+
+    timeline.replace(middle!.id, { encoded: "v1=B", thumbnail: "" });
+
+    const steps = timeline.all();
+    expect(steps.map((s) => s.encoded)).toEqual(["v1=a", "v1=B", "v1=c"]);
+    expect(steps[1].id).toBe(middle!.id);
+    expect(steps[1].morphMs).toBe(1500);
+    expect(steps[1].holdMs).toBe(7000);
+  });
+
+  it("keeps the continuous-motion speed when the new renderer can carry it", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "flame");
+    timeline.setMotion(step!.id, 1.7);
+
+    timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "",
+      mode: "surface",
+    });
+
+    expect(timeline.all()[0].motionSpeed).toBe(1.7);
+  });
+
+  it("drops the continuous-motion speed when the new renderer cannot carry it", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "surface");
+    timeline.setMotion(step!.id, 1.7);
+
+    timeline.replace(step!.id, { encoded: "v1=b", thumbnail: "" });
+
+    expect("motionSpeed" in timeline.all()[0]).toBe(false);
+  });
+
+  it("keeps sampled Solid status for a Solid keyframe only", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const a = timeline.add("v1=a", "");
+    const b = timeline.add("v1=b", "");
+
+    timeline.replace(a!.id, {
+      encoded: "v1=A",
+      thumbnail: "",
+      mode: "solid",
+      solidStatus,
+    });
+    timeline.replace(b!.id, {
+      encoded: "v1=B",
+      thumbnail: "",
+      mode: "flame",
+      solidStatus,
+    });
+
+    const [first, second] = timeline.all();
+    expect(first.solidStatus).toEqual(solidStatus);
+    expect("solidStatus" in second).toBe(false);
+  });
+
+  it("returns the step as it was, untouched by edits made after the replace", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "a-picture", "flame");
+
+    const before = timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "b-picture",
+      mode: "flame",
+    });
+    timeline.setTiming(step!.id, { holdMs: 9000 });
+    timeline.setThumbnail(step!.id, "b-corrected");
+
+    expect(before).toEqual({
+      id: step!.id,
+      encoded: "v1=a",
+      thumbnail: "a-picture",
+      mode: "flame",
+      morphMs: DEFAULT_STEP_MORPH_MS,
+      holdMs: DEFAULT_STEP_HOLD_MS,
+    });
+  });
+
+  it("returns null and writes nothing when the id is unknown", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    timeline.add("v1=a", "");
+    const persisted = storage.store[TIMELINE_STORAGE_KEY];
+
+    expect(
+      timeline.replace("does-not-exist", { encoded: "v1=b", thumbnail: "" }),
+    ).toBeNull();
+    expect(timeline.all()[0].encoded).toBe("v1=a");
+    expect(storage.store[TIMELINE_STORAGE_KEY]).toBe(persisted);
+  });
+
+  it("persists: a reload sees the replaced keyframe", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    const step = timeline.add("v1=a", "", "flame");
+    timeline.setMotion(step!.id, 2);
+
+    timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "data:image/png;base64,b",
+      mode: "flame",
+    });
+
+    const [reloaded] = new TimelineStore({ storage }).all();
+    expect(reloaded).toEqual({
+      id: step!.id,
+      encoded: "v1=b",
+      thumbnail: "data:image/png;base64,b",
+      mode: "flame",
+      morphMs: DEFAULT_STEP_MORPH_MS,
+      holdMs: DEFAULT_STEP_HOLD_MS,
+      motionSpeed: 2,
+    });
+  });
+});
+
+describe("TimelineStore revertReplace", () => {
+  it("puts the replaced scene back, under the same id and place", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    timeline.add("v1=a", "");
+    const step = timeline.add("v1=b", "b-picture", "flame");
+    timeline.add("v1=c", "");
+    const original = timeline.all();
+
+    const before = timeline.replace(step!.id, {
+      encoded: "v1=B",
+      thumbnail: "B-picture",
+      mode: "surface",
+    });
+    expect(timeline.revertReplace(before!)).toBe(true);
+
+    expect(timeline.all()).toEqual(original);
+  });
+
+  it("restores a continuous-motion speed the replace dropped", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "", "surface");
+    timeline.setMotion(step!.id, 0.6);
+
+    const before = timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "",
+    });
+    timeline.revertReplace(before!);
+
+    expect(timeline.all()[0].mode).toBe("surface");
+    expect(timeline.all()[0].motionSpeed).toBe(0.6);
+  });
+
+  it("keeps a timing edit made after the replace", () => {
+    const timeline = new TimelineStore({ storage: memoryStorage() });
+    const step = timeline.add("v1=a", "");
+
+    const before = timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "",
+    });
+    timeline.setTiming(step!.id, { morphMs: 500 });
+    timeline.revertReplace(before!);
+
+    expect(timeline.all()[0].encoded).toBe("v1=a");
+    expect(timeline.all()[0].morphMs).toBe(500);
+  });
+
+  it("returns false and writes nothing when the step is gone", () => {
+    const storage = memoryStorage();
+    const timeline = new TimelineStore({ storage });
+    const step = timeline.add("v1=a", "");
+    const before = timeline.replace(step!.id, {
+      encoded: "v1=b",
+      thumbnail: "",
+    });
+    timeline.remove(step!.id);
+    const persisted = storage.store[TIMELINE_STORAGE_KEY];
+
+    expect(timeline.revertReplace(before!)).toBe(false);
+    expect(timeline.size).toBe(0);
+    expect(storage.store[TIMELINE_STORAGE_KEY]).toBe(persisted);
+  });
+});
+
+describe("replacedKeyframeCopy", () => {
+  it("names only the keyframe when the renderer is unchanged", () => {
+    expect(replacedKeyframeCopy(3, { mode: "flame" }, "flame")).toBe(
+      "Keyframe 3 replaced",
+    );
+  });
+
+  it("says where a keyframe moved to another renderer now plays", () => {
+    expect(replacedKeyframeCopy(2, { mode: "flame" }, "surface")).toBe(
+      "Keyframe 2 replaced — now plays in Surface",
+    );
+  });
+
+  it("calls the explorer Points", () => {
+    expect(replacedKeyframeCopy(1, { mode: "solid" }, undefined)).toBe(
+      "Keyframe 1 replaced — now plays in Points",
+    );
+  });
+
+  it("says the continuous-motion flag is off when the new renderer cannot carry it", () => {
+    expect(
+      replacedKeyframeCopy(4, { mode: "surface", motionSpeed: 1 }, undefined),
+    ).toBe("Keyframe 4 replaced — now plays in Points, continuous motion off");
+  });
+
+  it("keeps quiet about motion a Flame-to-Surface move carries over", () => {
+    expect(
+      replacedKeyframeCopy(4, { mode: "flame", motionSpeed: 1 }, "surface"),
+    ).toBe("Keyframe 4 replaced — now plays in Surface");
   });
 });
 

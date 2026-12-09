@@ -664,6 +664,13 @@ export interface UiHandlers {
    * keyframe steps + the playback determinism seed — as a JSON backup file,
    * the timeline counterpart of {@link onExportCollection}. */
   onExportTimeline: () => void;
+  /** A timeline row's thumbnail was clicked: load that keyframe into the
+   * editor by its id — a whole-system replacement, like a gallery load —
+   * and mark its row ({@link Ui.setTimelineLoaded}). */
+  onTimelineLoadStep: (id: string) => void;
+  /** The loaded timeline row's Replace was clicked: write the current scene
+   * into that keyframe, keeping its id, place, timings and motion flag. */
+  onTimelineReplaceStep: (id: string) => void;
   /** A timeline row's ✕ was clicked: remove that keyframe by its id. */
   onTimelineRemoveStep: (id: string) => void;
   /** A timeline row's ↑/↓ was clicked: move that keyframe one slot earlier
@@ -3585,8 +3592,13 @@ export class Ui {
    * ({@link setTimelineLegVerdicts}), kept across row rebuilds. */
   private timelineLegVerdicts: ReadonlyMap<string, TimelineLegVerdict> =
     new Map();
-  /** The rendered rows, by step id: the ids ride no markup. */
-  private timelineRows = new Map<string, HTMLElement>();
+  /** The rendered rows, by step id, with each row's 1-based number: the ids
+   * ride no markup. */
+  private timelineRows = new Map<string, { row: HTMLElement; n: number }>();
+  /** The keyframe last loaded into the editor, by step id
+   * ({@link setTimelineLoaded}): its row is marked and offers Replace. Kept
+   * across row rebuilds; null marks none. */
+  private timelineLoadedId: string | null = null;
   /** Inputs to the Play/Export buttons' disabled state (see
    * syncTimelineButtons): reduced-motion availability
    * ({@link setTimelineAvailable}), whether playback is running
@@ -9147,12 +9159,12 @@ export class Ui {
 
   /**
    * (Re)build the timeline rows in playback order: called by main.ts at boot
-   * and after every timeline edit (add/remove/move/retime). `durationLabel`
-   * arrives preformatted (e.g. "0:18") — main.ts owns formatting the summed
-   * morph/hold milliseconds into a clock label. All DOM is built with
-   * `createElement`, never `innerHTML` — the same stance as
-   * {@link renderGallery}: a step's thumbnail only ever sets `img.src`, and
-   * its id only ever rides a closure, never markup.
+   * and after every timeline edit (add/remove/move/retime/replace).
+   * `durationLabel` arrives preformatted (e.g. "0:18") — main.ts owns
+   * formatting the summed morph/hold milliseconds into a clock label. All
+   * DOM is built with `createElement`, never `innerHTML` — the same stance
+   * as {@link renderGallery}: a step's thumbnail only ever sets `img.src`,
+   * and its id only ever rides a closure, never markup.
    */
   renderTimeline(steps: TimelineStep[], durationLabel: string): void {
     this.timelineStepCount = steps.length;
@@ -9182,8 +9194,23 @@ export class Ui {
     verdicts: ReadonlyMap<string, TimelineLegVerdict>,
   ): void {
     this.timelineLegVerdicts = verdicts;
-    for (const [id, row] of this.timelineRows) {
+    for (const [id, { row }] of this.timelineRows) {
       this.applyTimelineLegVerdict(row, verdicts.get(id) ?? null);
+    }
+  }
+
+  /**
+   * Mark the keyframe last loaded into the editor (main.ts's
+   * `onTimelineLoadStep`), by step id: its row is outlined, its thumbnail
+   * button reads as current, and it offers Replace — the only row that
+   * does, since writing the scene into a keyframe nobody opened is the
+   * accident the mark exists to rule out. Null marks none. Kept for the rows
+   * {@link renderTimeline} rebuilds, like the leg verdicts.
+   */
+  setTimelineLoaded(id: string | null): void {
+    this.timelineLoadedId = id;
+    for (const [stepId, { row, n }] of this.timelineRows) {
+      this.applyTimelineLoaded(row, stepId, n);
     }
   }
 
@@ -9271,13 +9298,23 @@ export class Ui {
     index.textContent = String(n);
     row.appendChild(index);
 
+    // The picture is the "load this keyframe into the editor" button — the
+    // gallery card's own idiom (galleryCard), one row over.
+    const load = this.doc.createElement("button");
+    load.type = "button";
+    load.className = "timeline-step-load";
+    load.setAttribute("aria-label", `Load keyframe ${n} into the editor`);
+    load.title = "Load this keyframe into the editor to change it";
+    load.addEventListener("click", () =>
+      this.handlers?.onTimelineLoadStep(step.id),
+    );
     if (step.thumbnail) {
       const img = this.doc.createElement("img");
       img.className = "timeline-step-thumb";
       img.src = step.thumbnail;
       img.alt = "";
       img.loading = "lazy";
-      row.appendChild(img);
+      load.appendChild(img);
     } else {
       // Capture failed, or the step predates thumbnails — a neutral
       // placeholder still reads as "a keyframe" and keeps the row's layout,
@@ -9285,8 +9322,9 @@ export class Ui {
       const placeholder = this.doc.createElement("div");
       placeholder.className = "timeline-step-noimg";
       placeholder.textContent = "◆";
-      row.appendChild(placeholder);
+      load.appendChild(placeholder);
     }
+    row.appendChild(load);
 
     if (step.mode !== undefined) {
       // A keyframe captured from a flame/solid/surface render plays back
@@ -9375,12 +9413,69 @@ export class Ui {
     actions.appendChild(remove);
 
     row.appendChild(actions);
-    this.timelineRows.set(step.id, row);
+    this.timelineRows.set(step.id, { row, n });
+    this.applyTimelineLoaded(row, step.id, n);
     this.applyTimelineLegVerdict(
       row,
       this.timelineLegVerdicts.get(step.id) ?? null,
     );
     return row;
+  }
+
+  /**
+   * Mark `row` (step `id`, keyframe `n`) as the one loaded into the editor,
+   * or take the mark away: the outline, `aria-current` on its thumbnail
+   * button, and the Replace line under its controls (ahead of any leg
+   * verdict, which is appended last). Replace is the row's own action, so
+   * it lives on the row it writes into, and only there: Add keyframe never
+   * changes meaning, and a row that was not opened cannot be overwritten by
+   * a stray click.
+   */
+  private applyTimelineLoaded(row: HTMLElement, id: string, n: number): void {
+    const loaded = id === this.timelineLoadedId;
+    row.classList.toggle("loaded", loaded);
+    const load = row.querySelector<HTMLElement>(":scope > .timeline-step-load");
+    if (loaded) load?.setAttribute("aria-current", "true");
+    else load?.removeAttribute("aria-current");
+    const existing = row.querySelector<HTMLElement>(
+      ":scope > .timeline-step-replace",
+    );
+    if (!loaded) {
+      existing?.remove();
+      return;
+    }
+    if (existing !== null) return;
+    const line = this.doc.createElement("div");
+    line.className = "timeline-step-replace";
+    const replace = this.doc.createElement("button");
+    replace.type = "button";
+    replace.className = "btn btn-blue timeline-step-replace-btn";
+    replace.textContent = "⇄ Replace with current scene";
+    replace.setAttribute(
+      "aria-label",
+      `Replace keyframe ${n} with the current scene`,
+    );
+    replace.title =
+      "Write the current scene — system, view and renderer — into this keyframe";
+    replace.setAttribute("aria-describedby", "timelineReplaceHint");
+    replace.addEventListener("click", () => {
+      const focused = this.doc.activeElement === replace;
+      this.handlers?.onTimelineReplaceStep(id);
+      // The replace rebuilt the rows (renderTimeline), this button with
+      // them: hand keyboard focus to its successor rather than the page.
+      if (focused && !replace.isConnected) {
+        this.timelineRows
+          .get(id)
+          ?.row.querySelector<HTMLElement>(".timeline-step-replace-btn")
+          ?.focus();
+      }
+    });
+    const hint = this.doc.createElement("p");
+    hint.id = "timelineReplaceHint";
+    hint.className = "flame-hint";
+    hint.textContent = "Keeps this keyframe's place, timings and motion.";
+    line.append(replace, hint);
+    row.querySelector(":scope > .timeline-step-actions")?.after(line);
   }
 
   /**

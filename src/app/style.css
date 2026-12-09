@@ -2318,6 +2318,25 @@ summary.editor-group-title {
   text-align: center;
 }
 
+/* The picture is the "load this keyframe into the editor" button — the
+   gallery card's idiom at row size: a frameless button that lights its
+   border on hover, keeping the panel's one focus ring for the keyboard. */
+.timeline-step-load {
+  display: block;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.timeline-step-load:hover {
+  border-color: var(--accent);
+}
+
 .timeline-step-thumb,
 .timeline-step-noimg {
   flex: 0 0 auto;
@@ -2379,6 +2398,38 @@ summary.editor-group-title {
 
 .timeline-step.in-motion-block {
   border-left: 3px solid var(--accent);
+}
+
+/* The keyframe loaded into the editor (ui.ts's setTimelineLoaded): an
+   accent ring around the whole row, distinct from a motion block's left
+   bar so a loaded block member shows both. The background is untouched, so
+   every text node keeps the contrast the plain row was measured at. */
+.timeline-step.loaded {
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 1px var(--accent-strong);
+}
+
+/* The loaded row's Replace line: a full-width line under the row's
+   controls (the leg verdict line's lane), the button compact and its hint
+   beside it, wrapping under it on a narrow panel. */
+.timeline-step-replace {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.timeline-step-replace .timeline-step-replace-btn {
+  width: auto;
+  margin-bottom: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.timeline-step-replace .flame-hint {
+  flex: 1 1 140px;
+  margin-bottom: 0;
 }
 
 .timeline-step-motion-controls {

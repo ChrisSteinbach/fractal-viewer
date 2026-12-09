@@ -108,7 +108,15 @@ they say more.
   leg as classic / enter / inside / leave from its two ends' flags — a leg
   between flagged steps of different modes is a block boundary, read as
   enter — and `inheritedMotionSpeed` gives a newly flagged step the nearest
-  earlier flagged speed. Pure, tested.
+  earlier flagged speed. `replace(id, content)` writes a scene
+  (`TimelineStepContent`: document, picture, mode, Solid status) into an
+  existing step: a loaded row's Replace. Id, place, timings and the
+  motion speed stay; the speed drops where the new mode cannot carry it.
+  It returns the detached old step, and `revertReplace` (its toast's
+  Undo) puts that scene and speed back but keeps timings edited since.
+  Because a keyframe's document can now change under its id,
+  `setThumbnail(id, picture, holding)` patches only a step that still
+  holds the document a late correction was taken of. Pure, tested.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
   start, catch-up fires only LATEST due leg. `hold()`/`resume()` suspend for
   render keyframes (content-dependent realtime clip length). main.ts's
@@ -157,6 +165,18 @@ they say more.
   rebuild every timeline change makes, and the live line under Add
   keyframe is a polite live region whose text changes only with the
   verdict, so an edit that leaves the verdict alone announces nothing.
+  A row's picture is its load button (the gallery card's idiom), and the
+  keyframe last loaded into the editor (`setTimelineLoaded`, also kept by
+  step id across rebuilds) is the one row with an outline, `aria-current`
+  and the Replace line. Replace sits on that row because it writes into
+  that row: Add keyframe never turns into Replace, so load, change and Add
+  still files a variation, and a stray click cannot overwrite a keyframe
+  nobody opened. The mark is session state that moves only with the next
+  keyframe load. Edits, other loads, undo and shows leave it, so a scene
+  loaded over the keyframe can still be written into it. Loading takes the
+  gallery load's path: one Undo brings back the scene being edited.
+  Replace leaves the scene document alone and offers its own Undo toast.
+  A Replace click hands keyboard focus to the rebuilt row's Replace.
   The preset menu's marks are main.ts's to judge too: `setPresetMorphMarks`
   relabels the options it is given from their names as the HTML wrote
   them (whitespace collapsed), so clearing the marks restores every name

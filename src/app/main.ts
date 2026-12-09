@@ -577,9 +577,11 @@ import {
   inheritedMotionSpeed,
   legSeed,
   motionLegKind,
+  replacedKeyframeCopy,
   TIMELINE_CAP,
   timelineDurationMs,
   TimelineStore,
+  type TimelineStepContent,
 } from "./timeline";
 import { TimelinePlayer } from "./timeline-player";
 import {
@@ -4020,6 +4022,35 @@ async function main(): Promise<void> {
     return scene.captureThumbnail(mode);
   }
 
+  // What "📍 Add keyframe" and a loaded row's Replace capture — ONE capture,
+  // so a replaced keyframe holds exactly what adding this scene would have
+  // filed: the document (system, camera, and the 4D pose — a pose still
+  // waiting to land counts, loadHints.poseForDocument), a picture of what
+  // is showing, the renderer showing it, and in Solid the sampled session's
+  // status. Same tagging rule as onSaveToCollection: the renderer on screen,
+  // so a Replace clicked before a load re-entered its renderer files Points
+  // (the toast says so; replacedKeyframeCopy). `gapMode` is the render whose
+  // first frame a gap picture waits for, armed by the caller once it knows
+  // the step's id.
+  function captureKeyframe(): {
+    content: TimelineStepContent;
+    gapMode: SavedSceneMode | null;
+  } {
+    const encoded = encodeScene(currentDocument());
+    const gapMode = thumbnailGapMode();
+    return {
+      content: {
+        encoded,
+        thumbnail: captureCurrentThumbnail(),
+        mode: state.renderMode === "points" ? undefined : state.renderMode,
+        ...(state.renderMode === "solid"
+          ? { solidStatus: sampledSolidStatus }
+          : {}),
+      },
+      gapMode,
+    };
+  }
+
   // The late thumbnail corrections in flight: entries saved during a render's
   // first-frame gap, each waiting for its own render mode's first frame.
   // Session state by decision — never persisted, since a reload legitimately
@@ -4084,15 +4115,17 @@ async function main(): Promise<void> {
     for (const patch of apply) {
       // A false return is an entry that went away under us — deleted, or (in
       // the collection) bumped by a later save of the same document, which
-      // mints a fresh id. Nothing to do: the correction dies with it. Every
-      // setter runs: a `||=` here would skip it for each entry after the
-      // first one patched in the same store, so the second of two keyframes
-      // saved in one gap kept its point-cloud picture.
+      // mints a fresh id — or a keyframe that no longer holds the document
+      // the picture is of (a Replace, or its Undo, since the save). Nothing
+      // to do: the correction dies with it. Every setter runs: a `||=` here
+      // would skip it for each entry after the first one patched in the same
+      // store, so the second of two keyframes saved in one gap kept its
+      // point-cloud picture.
       if (patch.store === "collection") {
         if (collection.setThumbnail(patch.id, thumbnail)) {
           patchedCollection = true;
         }
-      } else if (timeline.setThumbnail(patch.id, thumbnail)) {
+      } else if (timeline.setThumbnail(patch.id, thumbnail, patch.encoded)) {
         patchedTimeline = true;
       }
     }
@@ -14249,13 +14282,12 @@ async function main(): Promise<void> {
       // — the same capture rule as onSaveToCollection's: playback
       // re-enters the renderer and holds until it converges. And the same
       // first-frame-gap correction.
-      const encoded = encodeScene(currentDocument());
-      const gapMode = thumbnailGapMode();
+      const { content, gapMode } = captureKeyframe();
       const step = timeline.add(
-        encoded,
-        captureCurrentThumbnail(),
-        state.renderMode === "points" ? undefined : state.renderMode,
-        state.renderMode === "solid" ? sampledSolidStatus : undefined,
+        content.encoded,
+        content.thumbnail,
+        content.mode,
+        content.solidStatus,
       );
       // The store refuses at cap rather than evicting part of an authored
       // sequence (timeline.ts) — say so instead of silently doing nothing.
@@ -14264,7 +14296,12 @@ async function main(): Promise<void> {
         return;
       }
       if (gapMode) {
-        notePendingThumbnailPatch("timeline", step.id, gapMode, encoded);
+        notePendingThumbnailPatch(
+          "timeline",
+          step.id,
+          gapMode,
+          content.encoded,
+        );
       }
       refreshTimelineUi();
       ui.flashToast("Keyframe added");
@@ -14374,6 +14411,56 @@ async function main(): Promise<void> {
         }
         startTimelinePlayback(true);
         if (!recorderActive) recorder.toggle();
+      });
+    },
+    // A row's picture: load that keyframe into the editor to change it — the
+    // gallery load's exact path (onLoadFromCollection), so the scene being
+    // edited is one Undo away, the keyframe's camera and 4D pose frame the
+    // load, and its renderer is re-entered when the cloud lands. A show is
+    // stopped first, before any mesh hydration: the load would stop it on
+    // applying anyway, and a show still running across the hydration would
+    // change the scene under it and refuse the load. Only a load that applied
+    // marks the row (ui.setTimelineLoaded), which then offers Replace. The
+    // mark is session state and moves only with the next keyframe load: an
+    // edit, another load, undo or a show leaves it, so a preset loaded over
+    // the keyframe can still be written into it — Replace writes whatever
+    // the editor holds, and its toast offers Undo.
+    onTimelineLoadStep: (id) => {
+      const step = timeline.all().find((s) => s.id === id);
+      if (!step) return; // removed between render and click.
+      stopShows({ notify: true });
+      void loadEncodedScene(step.encoded).then((loaded) => {
+        if (!loaded) return;
+        if (step.mode) loadHints.armMode(step.mode);
+        ui.setTimelineLoaded(id);
+      });
+    },
+    // The loaded row's Replace: the current scene, captured exactly as Add
+    // would capture it, written into that keyframe in place — same id,
+    // place, timings and ↻ flag (dropped, and said so, when the renderer
+    // now on screen cannot carry one). A timeline edit like the others, so
+    // it stops a running playback first; refreshTimelineUi then re-judges
+    // the legs either side of it, whose verdicts are keyed by the two
+    // keyframes' documents, along with the live line and the preset marks.
+    // The scene document is untouched, so there is no Undo step for it:
+    // the toast's Undo hands the keyframe's old scene back instead.
+    onTimelineReplaceStep: (id) => {
+      timelinePolicy.stop({ notify: true });
+      const at = timeline.all().findIndex((s) => s.id === id);
+      if (at === -1) return; // removed between render and click.
+      const { content, gapMode } = captureKeyframe();
+      const before = timeline.replace(id, content);
+      if (!before) return;
+      if (gapMode) {
+        notePendingThumbnailPatch("timeline", id, gapMode, content.encoded);
+      }
+      refreshTimelineUi();
+      ui.flashToast(replacedKeyframeCopy(at + 1, before, content.mode), {
+        label: "Undo",
+        onAction: () => {
+          timelinePolicy.stop({ notify: true });
+          if (timeline.revertReplace(before)) refreshTimelineUi();
+        },
       });
     },
     onTimelineRemoveStep: (id) => {

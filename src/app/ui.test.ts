@@ -149,6 +149,8 @@ function noopHandlers(): UiHandlers {
     onClipExportStop: vi.fn(),
     onExportDeliverEarly: vi.fn(),
     onExportTimeline: vi.fn(),
+    onTimelineLoadStep: vi.fn(),
+    onTimelineReplaceStep: vi.fn(),
     onTimelineRemoveStep: vi.fn(),
     onTimelineMoveStep: vi.fn(),
     onTimelineStepTiming: vi.fn(),
@@ -13788,6 +13790,158 @@ describe("Ui timeline section", () => {
       .querySelector<HTMLButtonElement>(".timeline-step-delete")
       ?.click();
     expect(handlers.onTimelineRemoveStep).toHaveBeenCalledWith("a");
+  });
+
+  function loadButton(row: HTMLElement): HTMLButtonElement | null {
+    return row.querySelector<HTMLButtonElement>(".timeline-step-load");
+  }
+  function replaceButton(row: HTMLElement): HTMLButtonElement | null {
+    return row.querySelector<HTMLButtonElement>(".timeline-step-replace-btn");
+  }
+
+  it("fires onTimelineLoadStep with the row's id when its picture is clicked", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline(
+      [
+        step("a", "data:image/jpeg;base64,aaa"),
+        step("b", "data:image/jpeg;base64,bbb"),
+      ],
+      "0:12",
+    );
+
+    document
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Load keyframe 2 into the editor"]',
+      )
+      ?.click();
+
+    expect(handlers.onTimelineLoadStep).toHaveBeenCalledWith("b");
+  });
+
+  it("loads from the ◆ placeholder of a keyframe without a picture", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline([step("a", "")], "0:06");
+
+    rows()[0].querySelector<HTMLElement>(".timeline-step-noimg")?.click();
+
+    expect(handlers.onTimelineLoadStep).toHaveBeenCalledWith("a");
+  });
+
+  it("offers Replace on no row while no keyframe is loaded", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+
+    expect(rows().map((row) => replaceButton(row))).toEqual([null, null]);
+    expect(rows().some((row) => row.classList.contains("loaded"))).toBe(false);
+    expect(
+      rows().some((row) => loadButton(row)?.hasAttribute("aria-current")),
+    ).toBe(false);
+  });
+
+  it("marks only the loaded keyframe's row and offers Replace there", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+
+    ui.setTimelineLoaded("b");
+
+    const [first, second] = rows();
+    expect(first.classList.contains("loaded")).toBe(false);
+    expect(replaceButton(first)).toBeNull();
+    expect(second.classList.contains("loaded")).toBe(true);
+    expect(loadButton(second)?.getAttribute("aria-current")).toBe("true");
+    expect(replaceButton(second)?.getAttribute("aria-label")).toBe(
+      "Replace keyframe 2 with the current scene",
+    );
+  });
+
+  it("describes Replace by its visible hint", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a")], "0:06");
+
+    ui.setTimelineLoaded("a");
+
+    const hintId = replaceButton(rows()[0])?.getAttribute("aria-describedby");
+    expect(document.getElementById(hintId ?? "")?.textContent).toBe(
+      "Keeps this keyframe's place, timings and motion.",
+    );
+  });
+
+  it("fires onTimelineReplaceStep with the loaded row's id", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLoaded("b");
+
+    replaceButton(rows()[1])?.click();
+
+    expect(handlers.onTimelineReplaceStep).toHaveBeenCalledWith("b");
+  });
+
+  it("keeps keyboard focus on Replace when the replace rebuilds the rows", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    handlers.onTimelineReplaceStep = vi.fn(() =>
+      ui.renderTimeline([step("a"), step("b")], "0:12"),
+    );
+    ui.bind(handlers);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLoaded("b");
+    const old = replaceButton(rows()[1])!;
+    old.focus();
+
+    old.click();
+
+    expect(old.isConnected).toBe(false);
+    expect(document.activeElement).toBe(replaceButton(rows()[1]));
+  });
+
+  it("keeps the mark across a rebuild, following the keyframe to its new place", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLoaded("b");
+
+    ui.renderTimeline([step("b"), step("a")], "0:12");
+
+    expect(rows()[0].classList.contains("loaded")).toBe(true);
+    expect(replaceButton(rows()[0])?.getAttribute("aria-label")).toBe(
+      "Replace keyframe 1 with the current scene",
+    );
+    expect(replaceButton(rows()[1])).toBeNull();
+  });
+
+  it("moves the mark to the next keyframe loaded, and null clears it", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLoaded("a");
+
+    ui.setTimelineLoaded("b");
+    expect(replaceButton(rows()[0])).toBeNull();
+    expect(loadButton(rows()[0])?.hasAttribute("aria-current")).toBe(false);
+    expect(replaceButton(rows()[1])).not.toBeNull();
+
+    ui.setTimelineLoaded(null);
+    expect(rows().some((row) => row.classList.contains("loaded"))).toBe(false);
+    expect(replaceButton(rows()[1])).toBeNull();
+  });
+
+  it("puts the Replace line ahead of the row's leg verdict", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLegVerdicts(
+      new Map([["b", { tone: "ok" as const, text: "Morphs in Surface." }]]),
+    );
+
+    ui.setTimelineLoaded("b");
+
+    const lines = Array.from(rows()[1].children).map((el) => el.className);
+    expect(lines.indexOf("timeline-step-replace")).toBeLessThan(
+      lines.findIndex((name) => name.includes("timeline-step-verdict")),
+    );
   });
 
   it("swaps the Play button to Stop and disables Export while active, then restores both", () => {
