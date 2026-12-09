@@ -53,7 +53,11 @@ import {
   SURFACE_COMPUTE_MARCH_CHUNK_MIN,
   surfaceComputePresentCostEma,
   surfaceComputePresentInterval,
+  surfaceComputeLightingAllowanceUs,
+  surfaceComputeLightingBudgetMs,
   surfaceComputeLightingRayBatch,
+  SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+  SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
   surfaceComputePassDurationsMs,
   SURFACE_COMPUTE_TS_QUERY_CAPACITY,
   SurfaceComputeRenderer,
@@ -875,23 +879,26 @@ describe("nextLightingRayCap", () => {
   // stand-in device ceiling, the smallest round number that still shows
   // every rung of the climb.
   const CEILING = 4096;
+  // A cheap scene's budget: the lit target itself, which is what every
+  // dispatch whose fixed cost is under 6.25 ms is sized against.
+  const BUDGET = SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS;
 
-  it("doubles while the worst dispatch fits the lit target, and saturates at the ceiling", () => {
-    expect(nextLightingRayCap(64, 49, CEILING)).toBe(128);
-    expect(nextLightingRayCap(2048, 49, CEILING)).toBe(4096);
+  it("doubles while the worst dispatch fits its budget, and saturates at the ceiling", () => {
+    expect(nextLightingRayCap(64, 49, BUDGET, CEILING)).toBe(128);
+    expect(nextLightingRayCap(2048, 49, BUDGET, CEILING)).toBe(4096);
     // The ceiling is the ceiling; nothing above it, however cheap the
     // dispatch measured.
-    expect(nextLightingRayCap(4096, 1, CEILING)).toBe(4096);
+    expect(nextLightingRayCap(4096, 1, BUDGET, CEILING)).toBe(4096);
   });
 
-  it("holds between the target and double it", () => {
-    expect(nextLightingRayCap(512, 50, CEILING)).toBe(512);
-    expect(nextLightingRayCap(512, 100, CEILING)).toBe(512);
+  it("holds between the budget and double it", () => {
+    expect(nextLightingRayCap(512, 50, BUDGET, CEILING)).toBe(512);
+    expect(nextLightingRayCap(512, 100, BUDGET, CEILING)).toBe(512);
   });
 
   it("quarters on a 2x overrun and floors at one workgroup", () => {
-    expect(nextLightingRayCap(1024, 101, CEILING)).toBe(256);
-    expect(nextLightingRayCap(64, 500, CEILING)).toBe(
+    expect(nextLightingRayCap(1024, 101, BUDGET, CEILING)).toBe(256);
+    expect(nextLightingRayCap(64, 500, BUDGET, CEILING)).toBe(
       SURFACE_COMPUTE_WORKGROUP_SIZE,
     );
   });
@@ -900,10 +907,59 @@ describe("nextLightingRayCap", () => {
     let cap = SURFACE_COMPUTE_WORKGROUP_SIZE;
     const seen = [cap];
     for (let i = 0; i < 6; i++) {
-      cap = nextLightingRayCap(cap, 1, CEILING);
+      cap = nextLightingRayCap(cap, 1, BUDGET, CEILING);
       seen.push(cap);
     }
     expect(seen).toEqual([64, 128, 256, 512, 1024, 2048, 4096]);
+  });
+
+  it("climbs out of one workgroup when that workgroup alone costs more than the lit target", () => {
+    // MEASURED (real RX 7900 XTX, Platonic Bloom's Menger -> Sierpinski
+    // leg at blend 0.99): the frame's lit model read 43,775 us + 90.1 us
+    // per hit, and its 64-hit dispatches measured 63 ms on average. Judged
+    // against the bare 50 ms target that holds the cap at 64 for the whole
+    // frame. Judged against the budget the sizer aimed at, it climbs.
+    const budgetMs = surfaceComputeLightingBudgetMs(43_775);
+    expect(nextLightingRayCap(64, 50, BUDGET, CEILING)).toBe(64);
+    expect(nextLightingRayCap(64, 63, budgetMs, CEILING)).toBe(128);
+  });
+});
+
+describe("surfaceComputeLightingAllowanceUs", () => {
+  it("is the room left inside the lit target while the fixed cost fits there", () => {
+    // Under target / (1 + K) the target branch binds, so a cheap lit
+    // scene's dispatch is aimed at 50 ms exactly as it was before the
+    // middle term existed.
+    expect(surfaceComputeLightingAllowanceUs(5_000)).toBe(
+      SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS * 1000 - 5_000,
+    );
+    expect(surfaceComputeLightingBudgetMs(5_000)).toBe(
+      SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+    );
+  });
+
+  it("spends a multiple of the fixed cost once one workgroup is most of the target", () => {
+    // The measured leg frame's model: its fixed cost alone is 88% of the
+    // target, and shrinking a dispatch cannot take it under that.
+    expect(surfaceComputeLightingAllowanceUs(43_775)).toBe(
+      SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST * 43_775,
+    );
+  });
+
+  it("never aims a lit dispatch past the lit ceiling", () => {
+    const ceilingMs = SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS;
+    expect(surfaceComputeLightingBudgetMs(100_000)).toBe(ceilingMs);
+    expect(surfaceComputeLightingAllowanceUs(ceilingMs * 1000)).toBe(0);
+    expect(surfaceComputeLightingAllowanceUs(3_000_000)).toBe(0);
+  });
+
+  it("never aims a lit dispatch lower as its fixed cost rises", () => {
+    let prev = 0;
+    for (let interceptUs = 0; interceptUs <= 600_000; interceptUs += 1_000) {
+      const budgetMs = surfaceComputeLightingBudgetMs(interceptUs);
+      expect(budgetMs).toBeGreaterThanOrEqual(prev);
+      prev = budgetMs;
+    }
   });
 });
 
@@ -923,6 +979,21 @@ describe("surfaceComputeLightingRayBatch on measured costs", () => {
         4096,
       ),
     ).toBe(192);
+  });
+
+  it("widens a latency-bound lit dispatch instead of flooring it at one workgroup", () => {
+    // MEASURED (real RX 7900 XTX): Platonic Bloom's Menger -> Sierpinski
+    // leg at blend 0.99 read 43,775 us + 90.1 us per hit. The target
+    // branch alone left 6.2 ms for hits, 69 of them, so 658 of the frame's
+    // 929 lit dispatches ran one workgroup wide and the 320x180 settle took
+    // 108.5 s. Forced to 4,096 hits the same frame settled in 12.7 s with
+    // an identical census. The fixed-cost branch buys 7 x 43.8 ms of hits.
+    const width = surfaceComputeLightingRayBatch(
+      { interceptUs: 43_775, marginalUs: 90.1 },
+      4_194_240,
+    );
+    expect(width).toBe(3392);
+    expect(width).toBeGreaterThan(50 * SURFACE_COMPUTE_WORKGROUP_SIZE);
   });
 });
 
@@ -1128,7 +1199,7 @@ describe("the pass-duration instrument's creation", () => {
 describe("the lit capacity ladder under a Firefox-class fence", () => {
   it("walks the lit cap to the one-workgroup floor and pins it there on RAW wall time", () => {
     // A ~5ms lit dispatch measured across Firefox's ~101ms fence reads
-    // 106ms — over double nextLightingRayCap's 50ms target, so the ladder
+    // 106ms — over double a cheap lit dispatch's 50ms budget, so the ladder
     // can only ever quarter. One full-pane lit pass then turns Chrome's
     // few hundred dispatches into tens of thousands, each paying another
     // fence.
@@ -1136,7 +1207,12 @@ describe("the lit capacity ladder under a Firefox-class fence", () => {
     let cap = 4096;
     const seen = [cap];
     for (let i = 0; i < 6; i++) {
-      cap = nextLightingRayCap(cap, rawMs, 4096);
+      cap = nextLightingRayCap(
+        cap,
+        rawMs,
+        SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+        4096,
+      );
       seen.push(cap);
     }
     expect(seen).toEqual([4096, 1024, 256, 64, 64, 64, 64]);
@@ -1150,7 +1226,12 @@ describe("the lit capacity ladder under a Firefox-class fence", () => {
     let cap = SURFACE_COMPUTE_WORKGROUP_SIZE;
     const seen = [cap];
     for (let i = 0; i < 6; i++) {
-      cap = nextLightingRayCap(cap, workMs, 4096);
+      cap = nextLightingRayCap(
+        cap,
+        workMs,
+        SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+        4096,
+      );
       seen.push(cap);
     }
     expect(seen).toEqual([64, 128, 256, 512, 1024, 2048, 4096]);

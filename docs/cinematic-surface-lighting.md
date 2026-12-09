@@ -265,6 +265,14 @@ stages a 200 KB active-list write, under the 1 MiB
 `SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES` group close, whose own rule
 sends any dispatch whose write passes the ceiling out alone.
 
+THE 50 MS TARGET WAS STILL A FLOOR ON EXPENSIVE SCENES (fixed 2026-12-09).
+Sized on the target alone, a lit scene whose slowest ray costs most of
+50 ms shaded one workgroup per dispatch. A showcase timeline's clip export
+then spent up to 280 s per frame on a set-path morph leg that default
+lighting settles in under 3 s. The lit lane now takes the unlit lane's
+fixed-cost branch: docs/surface-compute-renderer.md, "The lit lane's
+fixed-cost branch", has the measurement.
+
 WHAT THAT SAYS ABOUT THE THREE TECHNIQUES:
 
 1. A progressive dimension of the medium's own is the PREREQUISITE for the

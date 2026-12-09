@@ -2106,14 +2106,24 @@ export function initialShadeHitCost(): ShadeHitCost {
  * binds from a fixed cost of 250 ms up rather than 1 s, so the scenes
  * whose dispatches are genuinely expensive are aimed at the ceiling
  * itself, which is the widest thing that was ever safe to ask for.
+ *
+ * `targetMs` and `ceilingMs` default to the unlit hit lane's. The LIT lane
+ * passes its own ({@link surfaceComputeLightingAllowanceUs}) and keeps the
+ * same shape, the middle term included, which is the point of passing them
+ * rather than restating the formula: that lane once had the target branch
+ * alone and floored at one workgroup.
  */
-export function shadeHitAllowanceUs(interceptUs: number): number {
+export function shadeHitAllowanceUs(
+  interceptUs: number,
+  targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
+  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+): number {
   return Math.max(
     0,
     Math.min(
-      SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS * 1000 - interceptUs,
+      ceilingMs * 1000 - interceptUs,
       Math.max(
-        SURFACE_COMPUTE_PASS_TARGET_MS * 1000 - interceptUs,
+        targetMs * 1000 - interceptUs,
         SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST * interceptUs,
       ),
     ),
@@ -2123,9 +2133,13 @@ export function shadeHitAllowanceUs(interceptUs: number): number {
 /** What a hit dispatch sized against {@link shadeHitAllowanceUs} is
  * predicted to cost in total (µs) — the number the capacity ladder judges
  * the measurement against, since a threshold has to be the number the
- * sizer aimed at. */
-export function shadeHitBudgetUs(interceptUs: number): number {
-  return interceptUs + shadeHitAllowanceUs(interceptUs);
+ * sizer aimed at. Same lane parameters as the allowance. */
+export function shadeHitBudgetUs(
+  interceptUs: number,
+  targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
+  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+): number {
+  return interceptUs + shadeHitAllowanceUs(interceptUs, targetMs, ceilingMs);
 }
 
 /**
@@ -3069,10 +3083,70 @@ interface ShadeSizerState {
   };
 }
 
-const SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS = 50;
+export const SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS = 50;
 
-/** The lit terminal dispatch's width: what its own measured two-term model
- * can afford inside one dispatch target, under the capacity ladder's cap.
+/**
+ * The lit lane's predicted-total ceiling (ms) on one dispatch: the
+ * transport lane's, {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS},
+ * for the transport lane's reason. A lit hit's cost is its visibility
+ * marches, and they are heavy-tailed: one hit leaves both lights in a
+ * handful of steps, its neighbour creeps through a porous shell for its
+ * whole budget. MEASURED (real RX 7900 XTX) on Platonic Bloom's Menger ->
+ * Sierpinski leg at blend 0.99: one 64-hit dispatch ran up to 170 ms, and
+ * 4,096- and 16,384-hit dispatches both peaked at ~210 ms. So the worst
+ * dispatch is set by its slowest ray, not its width, and the predicted
+ * total it may be sized to stays a quarter of the AMD box's ~2.0 s cut.
+ */
+export const SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS =
+  SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS;
+
+/** {@link shadeHitAllowanceUs} for the LIT lane: the room inside the lit
+ * dispatch target while the fixed cost fits there, `K · intercept` once it
+ * does not, and never past the lit ceiling.
+ *
+ * THE MIDDLE TERM IS THE FIX. This lane once sized on
+ * `(target - intercept) / marginal` alone, the target branch, which answers
+ * one workgroup as soon as the fixed cost nears 50 ms. A lit scene whose
+ * slowest ray takes that long then shaded 64 hits per dispatch on an
+ * otherwise idle GPU: MEASURED (real RX 7900 XTX, Platonic Bloom's
+ * Menger -> Sierpinski leg at blend 0.99, 320x180, 8 samples), 658 of the
+ * frame's 929 lit dispatches sat at the one-workgroup floor at ~985 us per
+ * hit, against ~12 us per hit in its few wide ones, and the settle took
+ * 108.5 s. Forced to 4,096 and 16,384 hits the same frame settled in
+ * 12.7 s and 6.4 s with an identical census. Unlit default lighting
+ * settles that frame in 2.7 s, and the timeline's clip export spent
+ * 90-280 s per frame over that leg's last tenth. The unlit lane learned the
+ * same lesson first (that function's doc: a dispatch whose fixed cost
+ * alone is the target cannot be made cheaper by shrinking it).
+ *
+ * BELOW `target / (1 + K)` (6.25 ms) nothing changes: the target branch
+ * binds exactly as it always did, so every cheap lit scene, the cathedral
+ * included, sizes as before. */
+export function surfaceComputeLightingAllowanceUs(interceptUs: number): number {
+  return shadeHitAllowanceUs(
+    interceptUs,
+    SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+    SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+  );
+}
+
+/** What a lit dispatch sized against
+ * {@link surfaceComputeLightingAllowanceUs} is predicted to cost in total
+ * (ms): the threshold {@link nextLightingRayCap} judges that dispatch
+ * against, recorded when the batch is sized. */
+export function surfaceComputeLightingBudgetMs(interceptUs: number): number {
+  return (
+    shadeHitBudgetUs(
+      interceptUs,
+      SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+      SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+    ) / 1000
+  );
+}
+
+/** The lit terminal dispatch's width: as many hits as the lit lane's
+ * measured MARGINAL says fit {@link surfaceComputeLightingAllowanceUs},
+ * under the capacity ladder's cap, floored at one workgroup.
  * NO FIXED RAY CEILING of its own — the ladder's cap is the device's own
  * per-dispatch ray ceiling, and the batch site clamps at it again
  * (MEASURED: the fixed 4096 this used to share with the unlit batch
@@ -3086,8 +3160,7 @@ export function surfaceComputeLightingRayBatch(
 ): number {
   const width = Math.min(
     cap,
-    (SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS * 1000 -
-      surfaceCost.interceptUs) /
+    surfaceComputeLightingAllowanceUs(surfaceCost.interceptUs) /
       Math.max(1, surfaceCost.marginalUs),
   );
   return Math.max(
@@ -3099,15 +3172,23 @@ export function surfaceComputeLightingRayBatch(
 
 /**
  * The LIT capacity ladder: how fast the lit hit width may climb, paced by
- * the last dispatch's measured time against
- * {@link SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS}.
+ * the last dispatch's measured time against the budget that dispatch was
+ * sized for ({@link surfaceComputeLightingBudgetMs}, which is the lit
+ * target for every cheap scene).
  *
  * It exists for the same reason {@link nextShadeBatchSize} does one queue
  * over: the two-term model sizes, the ladder paces the climb, so a scene
  * nobody has measured cannot go from one workgroup to the device's own
  * dispatch ceiling on a single cheap dispatch. Doubling on evidence and
  * quartering on a 2x overrun are that file's shape deliberately, not a
- * second set of dials.
+ * second set of dials, so it is that function, with the lane's ceiling.
+ *
+ * THE THRESHOLD IS THE BUDGET, NOT THE FIXED TARGET, for the reason that
+ * function's own record gives: a threshold must be the number the sizer
+ * aimed at, or the ladder freezes where the sizer wants to go. Judged
+ * against the bare 50 ms target, a lit scene whose single workgroup costs
+ * 50-100 ms could neither climb nor be quartered, and its width stayed at
+ * the floor (the measured case at {@link surfaceComputeLightingAllowanceUs}).
  *
  * THE CEILING IS THE DEVICE'S, not a fixed constant: the shipped 4096
  * arrived with the authored-lighting integration as "one fixed
@@ -3133,18 +3214,10 @@ export function surfaceComputeLightingRayBatch(
 export function nextLightingRayCap(
   current: number,
   worstDispatchMs: number,
+  budgetMs: number,
   ceiling: number,
 ): number {
-  if (
-    worstDispatchMs < SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS &&
-    current < ceiling
-  ) {
-    return Math.min(current * 2, ceiling);
-  }
-  if (worstDispatchMs > SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS * 2) {
-    return Math.max(SURFACE_COMPUTE_WORKGROUP_SIZE, Math.floor(current / 4));
-  }
-  return current;
+  return nextShadeBatchSize(current, worstDispatchMs, budgetMs, ceiling);
 }
 
 /** The bench host loop's adaptive pass sizing: double while the last pass
@@ -7416,6 +7489,11 @@ export class SurfaceComputeRenderer {
            * ladders below turn on. */
           wanted: number;
           budgetMs: number;
+          /** A lit session's LIT budget for this batch: what
+           * {@link surfaceComputeLightingBudgetMs} predicted when the lit
+           * sizer picked its width, which the lit ladder judges it
+           * against. `null` in an unlit session. */
+          litBudgetMs: number | null;
         };
     type PendingDispatch = PendingDispatchBase & { ts: number };
     let pending: PendingDispatch[] = [];
@@ -7831,6 +7909,7 @@ export class SurfaceComputeRenderer {
             const litGrown = nextLightingRayCap(
               lightingSizer.rayCap,
               ownWorkMs(d),
+              d.litBudgetMs ?? SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
               maxDispatchRays,
             );
             lightingSizer.rayCap =
@@ -7839,7 +7918,7 @@ export class SurfaceComputeRenderer {
                 : litGrown;
           }
           tr(
-            `lit cost surf→${lightingSizer.surfaceCost.interceptUs.toFixed(0)}+n*${lightingSizer.surfaceCost.marginalUs.toFixed(1)}us rayCap→${lightingSizer.rayCap}`,
+            `lit cost surf→${lightingSizer.surfaceCost.interceptUs.toFixed(0)}+n*${lightingSizer.surfaceCost.marginalUs.toFixed(1)}us rayCap→${lightingSizer.rayCap} budget→${surfaceComputeLightingBudgetMs(lightingSizer.surfaceCost.interceptUs).toFixed(0)}ms`,
           );
         }
         hitPeakWorkMs = Math.max(
@@ -8252,6 +8331,11 @@ export class SurfaceComputeRenderer {
               hits: batch.length,
               wanted: batchSize,
               budgetMs: hitBudgetMs,
+              litBudgetMs: lightingSizer
+                ? surfaceComputeLightingBudgetMs(
+                    lightingSizer.surfaceCost.interceptUs,
+                  )
+                : null,
             },
           ))
         ) {
