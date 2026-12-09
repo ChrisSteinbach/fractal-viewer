@@ -2962,6 +2962,12 @@ async function main(): Promise<void> {
         width: scene.canvas.width,
         height: scene.canvas.height,
         fps,
+        // The planned length sizes the rate's file budget; the driver's
+        // frame cap (driveOfflineExport) holds the clip to the same bound.
+        seconds: Math.min(
+          timelineDurationMs(timeline.all()) / 1000,
+          MAX_RECORDING_SECONDS,
+        ),
       });
       // The probe awaited: a raced show start (or a timeline emptied by
       // edits) wins — abandon the export rather than double-starting a run,
@@ -3305,6 +3311,8 @@ async function main(): Promise<void> {
         width: scene.canvas.width,
         height: scene.canvas.height,
         fps,
+        // The authored length, as driveMotionExport caps it.
+        seconds: Math.min(motionClipDurationS, MAX_RECORDING_SECONDS),
       });
       if (motionExportStop !== null) {
         // A stop raced the probe (a chokepoint or a second click) — don't

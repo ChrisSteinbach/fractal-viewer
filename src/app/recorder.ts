@@ -34,12 +34,13 @@ export function pickRecorderMime(
 }
 
 /**
- * Target encoder bitrate: ~0.08 bits per pixel per frame at `fps` (the
- * MediaRecorder capture path assumes its 60Hz default; the offline
- * frame-exact export passes its own rate), clamped to [8, 30] Mbps.
- * Point clouds are high-frequency content that browser default bitrates
- * smear badly; upload targets re-encode anyway, so erring high costs only
- * local file size.
+ * The realtime capture's target bitrate: ~0.08 bits per pixel per frame at
+ * `fps` (MediaRecorder's 60Hz default), clamped to [8, 30] Mbps. Point
+ * clouds are high-frequency content that browser default bitrates smear
+ * badly; upload targets re-encode anyway, so erring high costs only local
+ * file size. The frame-exact export no longer uses this: it measured
+ * starved at 0.08 and has its own rule (`video-encode.ts`'s
+ * `offlineExportBitsPerSecond`).
  */
 export function recordingBitsPerSecond(
   width: number,
