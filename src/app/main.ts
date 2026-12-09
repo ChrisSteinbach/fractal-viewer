@@ -4084,11 +4084,16 @@ async function main(): Promise<void> {
     for (const patch of apply) {
       // A false return is an entry that went away under us — deleted, or (in
       // the collection) bumped by a later save of the same document, which
-      // mints a fresh id. Nothing to do: the correction dies with it.
+      // mints a fresh id. Nothing to do: the correction dies with it. Every
+      // setter runs: a `||=` here would skip it for each entry after the
+      // first one patched in the same store, so the second of two keyframes
+      // saved in one gap kept its point-cloud picture.
       if (patch.store === "collection") {
-        patchedCollection ||= collection.setThumbnail(patch.id, thumbnail);
-      } else {
-        patchedTimeline ||= timeline.setThumbnail(patch.id, thumbnail);
+        if (collection.setThumbnail(patch.id, thumbnail)) {
+          patchedCollection = true;
+        }
+      } else if (timeline.setThumbnail(patch.id, thumbnail)) {
+        patchedTimeline = true;
       }
     }
     // Refresh whichever surface shows the picture. renderGallery on a closed
