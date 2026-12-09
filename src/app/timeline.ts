@@ -20,7 +20,10 @@ import {
  * own `encoded` + `thumbnail` + its own `morphMs`/`holdMs` — and, since
  * the render mode it plays in), NOT a reference into
  * `collection.ts`'s library — deleting a collection entry, or editing the
- * live scene, can never reach in and break a saved timeline.
+ * live scene, can never reach in and break a saved timeline. The one way
+ * the live scene reaches a step is the explicit Replace (`replace`): the
+ * author loads a keyframe into the editor, changes it, and writes it back
+ * under the same id, place, timings and continuous-motion flag.
  *
  * Unlike `SceneCollection`, which evicts its oldest entry once a save pushes
  * past its cap, `add` here REFUSES once the timeline is at `TIMELINE_CAP`
@@ -78,6 +81,19 @@ export interface TimelineStep {
    * {@link isMotionBlockMode} admits: every write path drops it elsewhere. */
   motionSpeed?: number;
 }
+
+/**
+ * A keyframe's SCENE content: what a row's Replace writes into an existing
+ * step ({@link TimelineStore.replace}) and its Undo puts back — the frozen
+ * document, its picture, the renderer it plays in and, for Solid, the
+ * sampled session's status. Never the step's id, place, timings or
+ * continuous-motion flag, which belong to the sequence rather than the
+ * scene and survive a replace.
+ */
+export type TimelineStepContent = Pick<
+  TimelineStep,
+  "encoded" | "thumbnail" | "mode" | "solidStatus"
+>;
 
 /**
  * What an import file hands to {@link TimelineStore.replaceAll} — a
@@ -150,6 +166,61 @@ function motionSpeedFields(
 ): { motionSpeed?: number } {
   const speed = sanitizeMotionSpeed(mode, value);
   return speed === undefined ? {} : { motionSpeed: speed };
+}
+
+/**
+ * `step` carrying `content` as its scene: a fresh object (a caller holding
+ * the old one keeps it unchanged) with the step's own id and timings, and
+ * `motionSpeed` kept only where `content.mode` can carry it. The one
+ * builder {@link TimelineStore.replace} and its Undo share, in `add`'s key
+ * order.
+ */
+function withContent(
+  step: TimelineStep,
+  content: TimelineStepContent,
+  motionSpeed: number | undefined,
+): TimelineStep {
+  return {
+    id: step.id,
+    encoded: content.encoded,
+    thumbnail: content.thumbnail,
+    mode: content.mode,
+    ...(content.mode === "solid" && content.solidStatus
+      ? { solidStatus: content.solidStatus }
+      : {}),
+    morphMs: step.morphMs,
+    holdMs: step.holdMs,
+    ...motionSpeedFields(content.mode, motionSpeed),
+  };
+}
+
+const PLAYS_IN: Record<"points" | SavedSceneMode, string> = {
+  points: "Points",
+  flame: "Flame",
+  solid: "Solid",
+  surface: "Surface",
+};
+
+/**
+ * The toast a row's Replace raises for keyframe `n` (1-based), given the
+ * step as it was and the mode the replace wrote. A replace that keeps the
+ * renderer says only that it happened; one that moves the keyframe to
+ * another renderer says where it now plays, since a Replace clicked before
+ * a load re-entered its renderer captures Points; and one that cost the ↻
+ * flag ({@link isMotionBlockMode}) says that too, because the row's motion
+ * block has just split.
+ */
+export function replacedKeyframeCopy(
+  n: number,
+  before: Pick<TimelineStep, "mode" | "motionSpeed">,
+  mode: SavedSceneMode | undefined,
+): string {
+  const head = `Keyframe ${String(n)} replaced`;
+  if (before.mode === mode) return head;
+  const plays = `now plays in ${PLAYS_IN[mode ?? "points"]}`;
+  return before.motionSpeed !== undefined && !isMotionBlockMode(mode)
+    ? `${head} — ${plays}, continuous motion off`
+    : `${head} — ${plays}`;
 }
 
 /** Injectable dependencies; all default to browser/runtime globals. */
@@ -283,9 +354,10 @@ function loadTimeline(
 /**
  * The timeline's persistent store, backed by localStorage under
  * `TIMELINE_STORAGE_KEY`. The intended shape of use: an authoring UI calling
- * `add`/`remove`/`move`/`setTiming` as the user builds and tunes a sequence,
- * a playback driver reading `all()` + `seed` (via `legSeed`) to run the
- * morph chain, and `clear()` to start over.
+ * `add`/`remove`/`move`/`setTiming` as the user builds and tunes a sequence
+ * (and `replace` when a keyframe loaded back into the editor is written
+ * back), a playback driver reading `all()` + `seed` (via `legSeed`) to run
+ * the morph chain, and `clear()` to start over.
  */
 export class TimelineStore {
   private readonly storage?: Pick<Storage, "getItem" | "setItem">;
@@ -454,13 +526,61 @@ export class TimelineStore {
    * re-photographs the step once the render's own first frame lands (see
    * `thumbnail-patch.ts` for the correction and its invalidation rule). A
    * correction addresses the step in place — re-adding it would append a
-   * second keyframe to an authored sequence. Returns whether a step with this
-   * id was found; `false` (a deleted step) is a no-op that does not persist.
+   * second keyframe to an authored sequence.
+   *
+   * `holding`, when given, is the document the correction was taken for:
+   * only a step whose `encoded` is still that string is patched. Unlike a
+   * collection entry a keyframe's document can change under its id
+   * ({@link replace} and its Undo), and a picture of a document the step no
+   * longer holds is the wrong picture. Returns whether the step was patched;
+   * `false` (a deleted step, or one that moved on) is a no-op that does not
+   * persist.
    */
-  setThumbnail(id: string, thumbnail: string): boolean {
+  setThumbnail(id: string, thumbnail: string, holding?: string): boolean {
     const step = this.steps.find((s) => s.id === id);
     if (!step) return false;
+    if (holding !== undefined && step.encoded !== holding) return false;
     step.thumbnail = thumbnail;
+    this.persist();
+    return true;
+  }
+
+  /**
+   * Write `content` into the step with this id, in place: a row's Replace,
+   * which hands the keyframe loaded into the editor the scene as edited
+   * since. Everything that belongs to the SEQUENCE rather than the scene
+   * stays — the id (the row's loaded mark and leg verdict line are keyed by
+   * it), its place, both timings, and its continuous-motion speed while the
+   * new mode can carry one ({@link isMotionBlockMode}; dropped otherwise,
+   * the rule every write path applies). `solidStatus` is kept for a Solid
+   * step only, `add`'s rule. A late thumbnail correction taken of the old
+   * document no longer lands here ({@link setThumbnail}'s `holding`).
+   *
+   * Returns the step as it was — detached from the store, so a later edit
+   * cannot reach it — for the caller's Undo ({@link revertReplace}), or
+   * `null`, without persisting, for an unknown id. Persists on success.
+   */
+  replace(id: string, content: TimelineStepContent): TimelineStep | null {
+    const at = this.steps.findIndex((s) => s.id === id);
+    if (at === -1) return null;
+    const before = this.steps[at];
+    this.steps[at] = withContent(before, content, before.motionSpeed);
+    this.persist();
+    return before;
+  }
+
+  /**
+   * Undo a {@link replace}: put `before` — what it returned — back in place,
+   * by id: its scene content AND its continuous-motion speed, which a
+   * replace into a mode that cannot carry one dropped. The CURRENT timings
+   * stay: a replace never touches them, so a timing edit made since is not
+   * the replace's to undo. Returns `false`, without persisting, when the
+   * step is gone (removed, or the timeline was replaced by an import).
+   */
+  revertReplace(before: TimelineStep): boolean {
+    const at = this.steps.findIndex((s) => s.id === before.id);
+    if (at === -1) return false;
+    this.steps[at] = withContent(this.steps[at], before, before.motionSpeed);
     this.persist();
     return true;
   }

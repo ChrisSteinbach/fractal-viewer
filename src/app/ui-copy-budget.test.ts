@@ -138,6 +138,13 @@ function timelineLegVerdicts(ui: Ui): void {
   ui.setTimelineNextLegVerdict(surfaceLegForecastCopy(longest, "next"));
 }
 
+/** A keyframe loaded into the editor: its row's Replace line and hint,
+ * beside a leg verdict on the same row. */
+function timelineLoadedKeyframe(ui: Ui): void {
+  timelineLegVerdicts(ui);
+  ui.setTimelineLoaded("b");
+}
+
 function walkCases(): WalkCase[] {
   const modes = ["points", "flame", "solid", "surface"] as const;
   const base: WalkCase[] = modes.flatMap((renderMode) => [
@@ -193,6 +200,11 @@ function walkCases(): WalkCase[] {
       label: "timeline leg verdicts",
       state: stateWith({ renderMode: "surface" }),
       setup: timelineLegVerdicts,
+    },
+    {
+      label: "timeline loaded keyframe",
+      state: stateWith({ renderMode: "surface" }),
+      setup: timelineLoadedKeyframe,
     },
     {
       // The preset menu's hint at its longest wording, a three-digit count.
@@ -488,6 +500,7 @@ describe("panel copy budget", () => {
       expect(seen).toContain("transformPatternTimingHint");
       expect(seen).toContain("transformScaleWNote");
       expect(seen).toContain("timelineNextLeg");
+      expect(seen).toContain("timelineReplaceHint");
       expect(seen).toContain("finalSwirlRadiusNote");
     },
   );

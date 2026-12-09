@@ -988,9 +988,11 @@ async function walkCustomPalettes(page, engine, dimension) {
  * warning style). Between the first two and the mirror, Systems shows the
  * preset menu's morph-marks hint (preset-morph-marks.ts), which exists only
  * while the last keyframe is a flagged Surface one; the walk audits it once
- * its pass has counted the marks. It empties the timeline first and last: the store is
- * localStorage, which the 4D page shares. A line that never shows, or never
- * takes the style asked of it, is a CHECKING failure. */
+ * its pass has counted the marks. Last it loads keyframe 1 back into the
+ * editor, which outlines that row and gives it the Replace line. It
+ * empties the timeline first and last: the store is localStorage, which
+ * the 4D page shares. A line that never shows, or never takes the style
+ * asked of it, is a CHECKING failure. */
 async function walkTimelineVerdicts(page, engine, dimension) {
   const where = `${engine}/${dimension}/timeline`;
   const audits = [];
@@ -1141,6 +1143,34 @@ async function walkTimelineVerdicts(page, engine, dimension) {
   const third = await addFlaggedKeyframe();
   if (third !== null && (await lineIn(third, "flame-note"))) {
     audits.push(await page.evaluate(auditSource(`${where}/plays as points`)));
+  }
+  // A keyframe loaded into the editor: its row's outline and Replace line
+  // (ui.ts's setTimelineLoaded). Loading row 1 is a whole scene load, so it
+  // comes last, just before the walk empties the timeline. A load that
+  // never offers Replace is a CHECKING failure.
+  await page.evaluate(() =>
+    document
+      .querySelector("#timelineList .timeline-step .timeline-step-load")
+      ?.click(),
+  );
+  if (!(await openTimeline())) return audits;
+  const readReplace = () =>
+    page.evaluate(() => {
+      const button = document.querySelector(
+        "#timelineList .timeline-step.loaded .timeline-step-replace-btn",
+      );
+      return !!button && button.getClientRects().length > 0;
+    });
+  const replaceDeadline = Date.now() + 30_000;
+  let replaceShown = await readReplace();
+  while (!replaceShown && Date.now() < replaceDeadline) {
+    await sleep(250);
+    replaceShown = await readReplace();
+  }
+  if (replaceShown) {
+    audits.push(await page.evaluate(auditSource(`${where}/loaded keyframe`)));
+  } else {
+    harnessFail(`${where}: loading keyframe 1 never offered Replace`);
   }
   await clearTimeline();
   return audits;
