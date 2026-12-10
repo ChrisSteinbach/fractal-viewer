@@ -71,4 +71,32 @@ describe("color picker anchor", () => {
     click(swatch);
     expect(document.querySelectorAll('input[type="color"]')).toHaveLength(2);
   });
+
+  it.each(["touch", "pen"])(
+    "lets a %s tap open the swatch's own picker at the right edge",
+    (pointerType) => {
+      const swatch = swatchAt(window.innerWidth - 40, 100);
+      const tap = new PointerEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        pointerType,
+      });
+      expect(swatch.dispatchEvent(tap)).toBe(true);
+      expect(opened).toHaveLength(0);
+    },
+  );
+
+  it("lets a swatch on Android open its own picker at the right edge", () => {
+    const userAgent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue(
+        "Mozilla/5.0 (Linux; Android 13; IV2201) Chrome/158.0.0.0 Mobile",
+      );
+    try {
+      expect(click(swatchAt(window.innerWidth - 40, 100))).toBe(true);
+      expect(opened).toHaveLength(0);
+    } finally {
+      userAgent.mockRestore();
+    }
+  });
 });

@@ -7,11 +7,27 @@
  * picker. The popup cannot be positioned, only its anchor can: when it would
  * not fit, an invisible stand-in input placed far enough inside the window
  * opens it and relays what is picked to the real swatch.
+ *
+ * Only the desktop popup needs that. Android Chrome shows the chooser as a
+ * full-screen dialog with no anchor, and a phone-width window sends nearly
+ * every swatch down the stand-in path, where a tap opened no dialog at all
+ * (reported on Chrome 158, Android 13). So the anchor stands down for a touch
+ * or pen tap and on Android, and the swatch opens its own picker.
  */
 
 /** The popup's footprint in CSS px, rounded up from Chrome on Linux. */
 export const PICKER_WIDTH = 240;
 export const PICKER_HEIGHT = 260;
+
+/** True when the platform's color chooser is a dialog, not an anchored popup. */
+function choosesInDialog(view: Window & typeof globalThis): boolean {
+  const nav = view.navigator as Navigator & {
+    userAgentData?: { mobile?: boolean; platform?: string };
+  };
+  if (nav.userAgentData?.mobile) return true;
+  if (nav.userAgentData?.platform === "Android") return true;
+  return /Android/i.test(nav.userAgent);
+}
 
 export function installColorPickerAnchor(doc: Document): void {
   let standIn: HTMLInputElement | null = null;
@@ -22,6 +38,10 @@ export function installColorPickerAnchor(doc: Document): void {
     if (!view || !(target instanceof view.HTMLInputElement)) return;
     if (target.type !== "color" || target === standIn) return;
     if (target.disabled || typeof target.showPicker !== "function") return;
+    // A touch or pen tap, or any tap on Android: the swatch's own picker.
+    const pointerType = (event as Partial<PointerEvent>).pointerType;
+    if (pointerType === "touch" || pointerType === "pen") return;
+    if (choosesInDialog(view)) return;
 
     const rect = target.getBoundingClientRect();
     const left = Math.max(

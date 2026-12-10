@@ -285,8 +285,11 @@ they say more.
   only that anchor can be moved: a swatch too near the right or bottom edge
   opens through an invisible stand-in's `showPicker()`, which relays
   `input`/`change` to the real swatch. One delegated capture listener, so
-  inputs created at runtime are covered. jsdom cannot show the popup's
-  placement.
+  inputs created at runtime are covered. It STANDS DOWN for a touch or pen
+  tap and on Android (UA or `userAgentData`): Android Chrome's chooser is an
+  unanchored dialog, a phone-width window sent nearly every swatch through
+  the stand-in, and there a tap opened no dialog at all (owner report,
+  Chrome 158 / Android 13). jsdom cannot show the popup's placement.
 - `constants.ts` — shared UI/interaction magic numbers.
 - `interactions.ts` — pointer/touch/wheel handling (Three.js raycasting).
   Flame's frozen gate is action-specific: it refuses ordinary camera and
