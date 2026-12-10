@@ -11,6 +11,13 @@
  * recorded; only an unoverridden run qualifies the authored sampling budget.
  * GPU work is serial. Run on a quiet machine with a verified display cookie.
  *
+ * On a real driver (`--display`) the slice4 x webgl case is SKIPPED unless
+ * `--unsafe-4d-webgl` is passed: the 4D WebGL tracer has page-faulted the RX
+ * 7900 XTX (radeonsi), and the ring reset reaches every GPU client on the
+ * desktop (docs/surface-glsl-tracers.md, "The radeonsi page fault"). The
+ * skip prints its reason and the report's qualification reads "partial
+ * matrix". SwiftShader runs the case by default.
+ *
  * Uses UI event handlers and the app's Collection encoder, never private scene
  * mutation hooks. Scene variants are ordinary hash documents, and every
  * comparison after the starter is configured runs against a RELOAD of the
@@ -47,6 +54,7 @@ const args = {
   checks: "all",
   timeout: 600_000,
   samples: null,
+  unsafe4dWebgl: false,
   out: `scripts/out/cinematic-lighting/browser-${new Date().toISOString().replaceAll(":", "-")}`,
 };
 for (const raw of process.argv.slice(2)) {
@@ -54,6 +62,8 @@ for (const raw of process.argv.slice(2)) {
   if (!match) throw new Error(`Invalid argument ${raw}`);
   const [, key, value] = match;
   if (key === "display") args.mode = `x11:${value ?? ":0"}`;
+  else if (key === "unsafe-4d-webgl" && value === undefined)
+    args.unsafe4dWebgl = true;
   else if (["size", "timeout", "samples"].includes(key))
     args[key] = Number(value);
   else if (Object.hasOwn(args, key) && value !== undefined) args[key] = value;
@@ -751,8 +761,21 @@ try {
     : [args.scene]) {
     for (const engine of args.engine === "both"
       ? ["compute", "webgl"]
-      : [args.engine])
+      : [args.engine]) {
+      if (
+        scene === "slice4" &&
+        engine === "webgl" &&
+        args.mode !== "sw" &&
+        !args.unsafe4dWebgl
+      ) {
+        const reason =
+          "the 4D WebGL tracer has page-faulted this GPU (radeonsi driver defect); --unsafe-4d-webgl runs it";
+        console.log(`skip   ${scene} x ${engine}: ${reason}`);
+        report.skipped = [...(report.skipped ?? []), { scene, engine, reason }];
+        continue;
+      }
       await runCase(browser, scene, engine);
+    }
   }
   report.verdict = report.cases.every((row) => row.status === "pass")
     ? "pass"
@@ -763,7 +786,8 @@ try {
     args.scene !== "all" ||
     args.engine !== "both" ||
     args.checks !== "all" ||
-    args.export !== "both"
+    args.export !== "both" ||
+    report.skipped !== undefined
   )
     report.qualification += "; partial matrix";
   if (args.samples !== null)
