@@ -1294,13 +1294,14 @@ export class FractalScene {
    * actually built is the fact a boot-to-boot determinism investigation
    * reads. `null` exactly when no grid is installed. */
   private surfaceGridResolution: number | null = null;
-  /** Whether the installed system has been retargeted in place since its
-   * install ({@link retargetSurfaceSystem} and its twins). main.ts requests
-   * a grid only at a 3D install, so any build still landing after a
-   * retarget was built from an earlier system's DE — whose floors would
-   * skip straight through the retargeted surface. {@link setSurfaceGrid}
-   * refuses while this is set; {@link setSurfaceSystem} clears it. */
-  private surfaceRetargetedSinceInstall = false;
+  /** Which installed system an empty-space grid may be built for: a 3D
+   * install ({@link setSurfaceSystem}) and every in-place retarget
+   * ({@link retargetSurfaceSystem} and its twins) issue a new one. main.ts
+   * reads {@link surfaceGridTicket} when it requests a build and hands it
+   * back with the result; {@link setSurfaceGrid} refuses a build whose
+   * ticket is no longer current, because its floors bound an earlier
+   * system's DE and would skip straight through the live surface. */
+  private surfaceGridEpoch = 0;
   /** The surface balloon: the DE ball of the INSTALLED surface system —
    * balloonBall(de) for IFS systems, the origin-centered bailout ball for
    * escape systems — recorded by {@link setSurfaceSystem} and {@link
@@ -4975,9 +4976,9 @@ export class FractalScene {
     this.renderNeeded = true;
     // packSurfaceSystem resets the material's grid uniforms; the texture
     // itself is ours to free. This install is what main.ts requests a grid
-    // for, so it reopens the door a retarget closed.
+    // for, under the ticket issued here.
     this.dropSurfaceGridTexture();
-    this.surfaceRetargetedSinceInstall = false;
+    this.surfaceGridEpoch++;
     // A descent session never carries the shape-trap channel — the color
     // source's fallback resolution keys on this (the stored document block
     // survives for the next forward session).
@@ -5065,8 +5066,9 @@ export class FractalScene {
    * mispriced probes stacking behind a grinding queue that the pool exists
    * to stop.
    *
-   * The empty-space grid is dropped and stays refused until the next
-   * install ({@link surfaceRetargetedSinceInstall}).
+   * The empty-space grid is dropped, and a build requested before the
+   * retarget is refused ({@link surfaceGridTicket}). main.ts requests one
+   * for the retargeted system when the block ends.
    *
    * Returns null when retargeted, else why not — the scene and the material
    * are then untouched.
@@ -5193,11 +5195,11 @@ export class FractalScene {
   }
 
   /** The bookkeeping every in-place retarget shares, once its material has
-   * packed: dirty the frame, drop the grid and close its door, and forget
+   * packed: dirty the frame, drop the grid and void its ticket, and forget
    * the completed full frame's cost (it priced a system that is gone). */
   private retargetedSurfaceSystem(): void {
     this.renderNeeded = true;
-    this.surfaceRetargetedSinceInstall = true;
+    this.surfaceGridEpoch++;
     this.dropSurfaceGridTexture();
     this.surfaceFullPxCostMs = null;
   }
@@ -5793,12 +5795,12 @@ export class FractalScene {
    * (the uniforms flip here, but main.ts's invalidate supersedes the job
    * the same frame, so no mixed-grid seam survives to the screen).
    *
-   * Returns whether the grid was installed: one landing after an in-place
-   * retarget is refused ({@link surfaceRetargetedSinceInstall}), since it
-   * was built for a system that is no longer installed.
+   * Returns whether the grid was installed: one whose `ticket` an install
+   * or in-place retarget has since replaced is refused, since it was built
+   * for a system that is no longer installed.
    */
-  setSurfaceGrid(grid: SurfaceGrid): boolean {
-    if (this.surfaceRetargetedSinceInstall) return false;
+  setSurfaceGrid(grid: SurfaceGrid, ticket: number): boolean {
+    if (ticket !== this.surfaceGridEpoch) return false;
     if (SURFPERF) {
       console.log(
         `[surfperf] grid arrived res=${String(grid.resolution)}` +
@@ -5823,6 +5825,12 @@ export class FractalScene {
     this.applySurfaceGridEnable();
     this.renderNeeded = true;
     return true;
+  }
+
+  /** The ticket a grid requested NOW must carry to land: it names the
+   * installed 3D system, as last installed or retargeted. */
+  get surfaceGridTicket(): number {
+    return this.surfaceGridEpoch;
   }
 
   /** Dispose and forget the grid texture, and unhook the 3D material's grid

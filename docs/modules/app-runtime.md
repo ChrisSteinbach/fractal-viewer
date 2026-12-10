@@ -354,14 +354,20 @@ they say more.
   as Flame's does) when it cannot be drawn in place: tiling or glass at
   either end, a different shape trap, `admitSurfaceBlockLeg`'s rules, a
   session-kind or material-gate change, or an engine refusal mid-leg.
-  A retarget drops the 3D distance grid and the block does not restore
-  it, so the settle after a 3D block traces gridless.
+  A retarget drops the 3D distance grid; when playback stops with the
+  session still live on the WebGL 3D arm, the block requests a grid for
+  the system its last swap installed, under the scene's grid ticket (an
+  install or a later retarget voids it, so a stale build never lands).
   MEASURED on an RX 7900 XTX, with auto-motion off so the camera holds:
   the settled end of a block against a fresh entry of its arrival
-  keyframe is pixel-identical on compute (4D IFS, escape chain) and
-  0.35/255 mean on the 3D WebGL arm. That residual is confined to the
-  attractor's micro-detail, which is the gridless trace; the balloon
-  echo, floor and background are clean. `?surfacestate` publishes the
+  keyframe is pixel-identical on compute (4D IFS, escape chain). On the
+  3D WebGL arm it was 0.35/255 mean while the block left the session
+  gridless, a residual confined to the attractor's micro-detail. With
+  the grid restored (2026-12-10, default preset, two flagged keyframes
+  played live to their end, grid pinned at 64 via `?surfacegridres`),
+  the end matches a same-view re-entry exactly (mean and max |dY| 0);
+  the same run without the restore reads 0.214/255 mean, 0.64% of
+  pixels off by more than 8 levels. `?surfacestate` publishes the
   block (`motionBlock`: its pose, the last swap's blend and whether that
   swap installed the document's own system; `motionBlockSwaps`;
   `motionBlockEntries`, the legs that entered their path's program) and the
@@ -402,8 +408,9 @@ they say more.
   value; Chrome's Linux hardware encoder failed its first frame; VP9
   undershot and lost; AV1 gained only 0.7-1.7 dB, not worth giving up
   H.264's player reach. Firefox's encoder (x264, QP floor 10) reaches
-  47.0 dB at 0.35. Firefox also hands back a malformed avcC record, which
-  `mp4-mux.ts` embeds verbatim (open: fr-i179). The rows, the field clip's
+  47.0 dB at 0.35. Firefox also hands back a malformed avcC record (every SPS/PPS
+  header byte doubled), which `repairAvcC` (`video-encode.ts`) rewrites
+  before the muxer sees it. The rows, the field clip's
   read-back and the Firefox findings: the probe's header.
 - `motion-export.ts` — the motion-clip export's pure plan: the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
