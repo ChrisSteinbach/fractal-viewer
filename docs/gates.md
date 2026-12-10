@@ -186,3 +186,17 @@ reason and plays classically. 3D on both modes, 4D (compute only) on the
 real driver. `--only=flame|surface|fold` narrows either. Its header records
 the measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
 (`offline-export`, `block-motion`).
+
+The authored-Surface-lighting gate (not an npm script — it drives the
+production build's lighting controls, reloads and exports): `npm run build &&
+npm run preview &` then `node scripts/cinematic-lighting.verify.mjs
+--display=:0` (or `npm run verify -- --mode=x11::0 cinematic-lighting`).
+Defaults run cathedral, balloon-cavern and slice4 on both engines with every
+check and both exports; `--scene`, `--engine`, `--export`, `--checks` and
+`--size` narrow a run, and any narrowing marks the report's qualification
+"partial matrix". On a real driver the slice4 x webgl case is skipped with a
+printed reason unless `--unsafe-4d-webgl` is passed: the 4D WebGL tracer has
+page-faulted the RX 7900 XTX, and the ring reset reaches every GPU client on
+the desktop (`docs/surface-glsl-tracers.md`). The skip also marks the matrix
+partial. Without `--display` it runs on SwiftShader, which runs that case.
+Header: the script; record: `docs/cinematic-surface-lighting.md`.

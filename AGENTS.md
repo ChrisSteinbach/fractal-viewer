@@ -209,6 +209,8 @@ touched; `npm run gate:affected` maps a diff onto them.
 - `scripts/surface-teardown.verify.mjs`, `scripts/flame-teardown.verify.mjs`
   — WebGPU session teardown on real Firefox.
 - `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
+- `scripts/cinematic-lighting.verify.mjs` — authored Surface lighting on both
+  engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
   blocks export as converged moving flames and in-place Surface swaps, 3D
   and 4D.
