@@ -301,6 +301,101 @@ function probePattern(width: number, height: number): Uint8ClampedArray {
 }
 
 /**
+ * An encoder's avcC record (ISO/IEC 14496-15) as the muxer should embed it:
+ * each parameter set's NAL header byte written ONCE and the reserved bits
+ * set. Returns the input itself when it is already well formed (every
+ * Chrome record, e.g. `01 64 0c 28 ff e1 00 13 67 64 ...`).
+ *
+ * MEASURED in Firefox 159 (x264 through FFmpeg, at 640x360 and 1852x960
+ * alike): its `decoderConfig.description` writes every SPS and PPS header
+ * byte TWICE (`... 03 01 00 1a 67 67 64 00 28 ...`, where the keyframe's
+ * in-band copy reads `67 64 00 28 ...`) and leaves the reserved bits zero
+ * (byte 4 `03` for `ff`, byte 5 `01` for `e1`). Chromium's VideoDecoder
+ * refuses that record outright; FFmpeg decodes it only by recovering from
+ * the keyframe's in-band copies ("sps_id 1 out of range"), and a player
+ * that builds its decoder from avcC alone has nothing to recover from.
+ *
+ * The doubling is judged on the SPS, where it is unambiguous: its second
+ * byte is profile_idc, and 0x67 (103) is no H.264 profile. A PPS's second
+ * byte is ordinary payload that can read 0x68, so PPS bytes are dropped
+ * only once the SPS has shown the record is doubled. A record this cannot
+ * walk (truncated, a length past the end) passes through unchanged.
+ * Bytes past the PPS list (a High-profile record's chroma fields) ride
+ * along verbatim. Exported for the unit suite.
+ */
+export function repairAvcC(record: Uint8Array): Uint8Array {
+  if (record.length < 7 || record[0] !== 1) return record;
+  const u16 = (at: number) => (record[at] << 8) | record[at + 1];
+  let p = 6;
+  const readSets = (count: number): Uint8Array[] | null => {
+    const out: Uint8Array[] = [];
+    for (let i = 0; i < count; i++) {
+      if (p + 2 > record.length) return null;
+      const len = u16(p);
+      if (p + 2 + len > record.length) return null;
+      out.push(record.subarray(p + 2, p + 2 + len));
+      p += 2 + len;
+    }
+    return out;
+  };
+  const sps = readSets(record[5] & 31);
+  if (sps === null || p >= record.length) return record;
+  const ppsCount = record[p];
+  p += 1;
+  const pps = readSets(ppsCount);
+  if (pps === null) return record;
+  const doubledHeader = (nal: Uint8Array, type: number) =>
+    nal.length > 1 && nal[0] === nal[1] && (nal[0] & 31) === type;
+  const doubled = sps.length > 0 && sps.every((nal) => doubledHeader(nal, 7));
+  const reservedSet =
+    (record[4] & 0xfc) === 0xfc && (record[5] & 0xe0) === 0xe0;
+  if (!doubled && reservedSet) return record;
+  const fixSps = sps.map((nal) => (doubled ? nal.subarray(1) : nal));
+  const fixPps = pps.map((nal) =>
+    doubled && doubledHeader(nal, 8) ? nal.subarray(1) : nal,
+  );
+  const tail = record.subarray(p);
+  const size =
+    6 +
+    fixSps.reduce((n, nal) => n + 2 + nal.length, 0) +
+    1 +
+    fixPps.reduce((n, nal) => n + 2 + nal.length, 0) +
+    tail.length;
+  const out = new Uint8Array(size);
+  out.set(record.subarray(0, 4), 0);
+  out[4] = 0xfc | (record[4] & 3);
+  out[5] = 0xe0 | fixSps.length;
+  let q = 6;
+  const write = (nal: Uint8Array) => {
+    out[q] = nal.length >> 8;
+    out[q + 1] = nal.length & 255;
+    out.set(nal, q + 2);
+    q += 2 + nal.length;
+  };
+  fixSps.forEach(write);
+  out[q] = fixPps.length;
+  q += 1;
+  fixPps.forEach(write);
+  out.set(tail, q);
+  return out;
+}
+
+/** A copy of an encoder's `decoderConfig.description`, repaired by
+ * {@link repairAvcC}: the encoder may reuse its buffer, and the muxer
+ * embeds these bytes verbatim at finish time. */
+function avcCFromDescription(description: AllowSharedBufferSource): Uint8Array {
+  const copy = ArrayBuffer.isView(description)
+    ? new Uint8Array(
+        description.buffer.slice(
+          description.byteOffset,
+          description.byteOffset + description.byteLength,
+        ),
+      )
+    : new Uint8Array(description.slice(0));
+  return repairAvcC(copy);
+}
+
+/**
  * Whether a decoded probe frame's RGBA reproduces the pattern: each half's
  * central region averages within {@link PROBE_TOLERANCE} of its level on
  * every channel. Exported for the unit suite.
@@ -389,7 +484,12 @@ export async function encoderRoundTrips(
     encoder = new VideoEncoder({
       output: (c, meta) => {
         chunk ??= c;
-        description ??= meta?.decoderConfig?.description;
+        // Repaired as the export will mux it, so the round trip decodes
+        // the record the file will actually carry.
+        const raw = meta?.decoderConfig?.description;
+        if (description === undefined && raw !== undefined) {
+          description = avcCFromDescription(raw);
+        }
       },
       error: () => {
         failed = true;
@@ -546,16 +646,7 @@ export async function createOfflineEncoder(opts: {
     output: (chunk, metadata) => {
       const description = metadata?.decoderConfig?.description;
       if (avcC === null && description !== undefined) {
-        // Copy: the encoder may reuse its buffer, and the muxer embeds
-        // these bytes verbatim at finish time.
-        avcC = ArrayBuffer.isView(description)
-          ? new Uint8Array(
-              description.buffer.slice(
-                description.byteOffset,
-                description.byteOffset + description.byteLength,
-              ),
-            )
-          : new Uint8Array(description.slice(0));
+        avcC = avcCFromDescription(description);
       }
       const bytes = new Uint8Array(chunk.byteLength);
       chunk.copyTo(bytes);

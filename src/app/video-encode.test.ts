@@ -7,6 +7,7 @@ import {
   offlineExportSupported,
   probeMatches,
   rgbaToI420,
+  repairAvcC,
 } from "./video-encode";
 
 describe("offlineExportSupported", () => {
@@ -213,5 +214,70 @@ describe("probeMatches", () => {
     expect(
       probeMatches(halves(64, 32, [224, 224, 224], [32, 32, 32]), 64, 32),
     ).toBe(false);
+  });
+});
+
+describe("repairAvcC", () => {
+  // Firefox 159's measured record at 640x360: each parameter set's NAL
+  // header byte doubled (67 67 ..., 68 68 ...) and the reserved bits zero.
+  const sps = [0x67, 0x64, 0x00, 0x28, 0xac, 0xd9, 0x40];
+  const pps = [0x68, 0xeb, 0xec, 0xb2, 0x2c];
+  function record(
+    b4: number,
+    b5: number,
+    spsBytes: number[],
+    ppsBytes: number[],
+    tail: number[] = [],
+  ): Uint8Array {
+    return new Uint8Array([
+      0x01,
+      0x64,
+      0x00,
+      0x28,
+      b4,
+      b5,
+      0x00,
+      spsBytes.length,
+      ...spsBytes,
+      0x01,
+      0x00,
+      ppsBytes.length,
+      ...ppsBytes,
+      ...tail,
+    ]);
+  }
+
+  it("writes Firefox's doubled header bytes once and sets the reserved bits", () => {
+    const firefox = record(0x03, 0x01, [0x67, ...sps], [0x68, ...pps]);
+    expect(Array.from(repairAvcC(firefox))).toEqual(
+      Array.from(record(0xff, 0xe1, sps, pps)),
+    );
+  });
+
+  it("passes a well-formed Chrome record through as the same bytes", () => {
+    const chrome = record(0xff, 0xe1, sps, pps);
+    expect(repairAvcC(chrome)).toBe(chrome);
+  });
+
+  it("keeps a High-profile record's trailing chroma fields", () => {
+    const tail = [0xfd, 0xf8, 0xf8, 0x00];
+    const firefox = record(0x03, 0x01, [0x67, ...sps], [0x68, ...pps], tail);
+    expect(Array.from(repairAvcC(firefox))).toEqual(
+      Array.from(record(0xff, 0xe1, sps, pps, tail)),
+    );
+  });
+
+  it("keeps a PPS whose payload opens with 0x68 when the SPS is not doubled", () => {
+    const pps68 = [0x68, 0x68, 0xce, 0x3c, 0x80];
+    const chrome = record(0xff, 0xe1, sps, pps68);
+    expect(repairAvcC(chrome)).toBe(chrome);
+  });
+
+  it("passes a truncated record through unchanged", () => {
+    const truncated = record(0x03, 0x01, [0x67, ...sps], [0x68, ...pps]).slice(
+      0,
+      10,
+    );
+    expect(repairAvcC(truncated)).toBe(truncated);
   });
 });
