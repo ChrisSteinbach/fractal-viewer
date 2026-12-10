@@ -16452,6 +16452,42 @@ describe("Ui background backdrop row", () => {
     return document.getElementById(id) as HTMLInputElement;
   }
 
+  function stopNames(): string[] {
+    return Array.from(
+      document.querySelectorAll("#backgroundStopInputs > label"),
+    ).map((label) => label.querySelector("span")?.textContent ?? "");
+  }
+
+  it("names a linear custom backdrop's stops Top then Bottom", () => {
+    const ui = new Ui(document);
+    ui.updateLabels(setBackgroundMode(initialState(true), "custom"));
+    expect(stopNames()).toEqual(["Top", "Bottom"]);
+  });
+
+  it("names a radial custom backdrop's stops Centre then Edge, centre on the bottom stop", () => {
+    const ui = new Ui(document);
+    ui.updateLabels(
+      setBackgroundShape(
+        setBackgroundMode(initialState(true), "custom"),
+        "radial",
+      ),
+    );
+    expect(stopNames()).toEqual(["Centre", "Edge"]);
+    expect(
+      document
+        .querySelector("#backgroundStopInputs > label")
+        ?.querySelector("input")?.id,
+    ).toBe("backgroundBottom");
+  });
+
+  it("restores Top then Bottom when a radial backdrop returns to linear", () => {
+    const ui = new Ui(document);
+    const custom = setBackgroundMode(initialState(true), "custom");
+    ui.updateLabels(setBackgroundShape(custom, "radial"));
+    ui.updateLabels(setBackgroundShape(custom, "linear"));
+    expect(stopNames()).toEqual(["Top", "Bottom"]);
+  });
+
   it("is hidden for a default (dark) background", () => {
     const ui = new Ui(document);
     ui.updateLabels(initialState(true));

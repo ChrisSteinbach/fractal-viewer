@@ -1106,12 +1106,16 @@
                styling — same titled-row-of-swatches shape. -->
           <div id="backgroundCustomRow" class="position-axis-row hidden">
             <span class="position-axis-title">Backdrop Colors</span>
-            <div class="position-axis-inputs">
-              <label class="position-axis-label"
-                >Top <input type="color" id="backgroundTop" value="#0d0d18"
+            <!-- The stop names and their order follow the backdrop shape
+                 (background-shape.ts backgroundStopLabels): radial lists
+                 Centre then Edge, linear Top then Bottom. -->
+            <div class="position-axis-inputs" id="backgroundStopInputs">
+              <label class="position-axis-label" id="backgroundTopLabel"
+                ><span id="backgroundTopName">Top</span>
+                <input type="color" id="backgroundTop" value="#0d0d18"
               /></label>
-              <label class="position-axis-label"
-                >Bottom
+              <label class="position-axis-label" id="backgroundBottomLabel"
+                ><span id="backgroundBottomName">Bottom</span>
                 <input type="color" id="backgroundBottom" value="#1f2039"
               /></label>
             </div>
