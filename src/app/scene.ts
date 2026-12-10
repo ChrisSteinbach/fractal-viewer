@@ -7255,12 +7255,19 @@ export class FractalScene {
     // nothing — see {@link captureSurfaceFrame}.
     const totalPx = size.x * size.y;
     const arm = this.beginSurfaceFullFrame(size.x, size.y, true);
-    const completed = this.drainStripsSync(
+    const outcome = this.drainStripsSync(
       arm.job,
       this.surfaceSettleTarget,
       SURFACE_CAPTURE_SPEND_CEILING_MS,
     );
-    this.finishSurfaceFullFrame(arm, totalPx, completed ? "done" : "ceiling");
+    this.finishSurfaceFullFrame(arm, totalPx, outcome);
+    if (outcome === "context-lost") {
+      // finishSurfaceFullFrame returns quietly here (the async capture's
+      // caller reports its own null); this synchronous caller must refuse.
+      throw new SurfaceCaptureCostError(
+        "the WebGL context was lost — export aborted",
+      );
+    }
     this.blitSurface(
       this.surfaceSettleTarget.texture,
       null,
@@ -9228,19 +9235,21 @@ export class FractalScene {
     job: SurfaceStripJob,
     target: THREE.WebGLRenderTarget,
     spendCeilingMs: number,
-  ): boolean {
+  ): "done" | "ceiling" | "context-lost" {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     for (;;) {
       const pumped = this.pumpStrips(job, target, SURFACE_STRIP_QUEUE_MS);
-      if (pumped.lost) {
+      if (pumped.lost || gl.isContextLost()) {
         // The context died under the synchronous capture: the drain's
         // remaining queuefuls are no-ops and the target is empty. Fail the
-        // capture the spend-ceiling path does (the offline exporter fails
-        // the run; the thumbnail falls back to the explorer render).
-        return false;
+        // capture as the spend-ceiling path does (the offline exporter fails
+        // the run; the thumbnail falls back to the explorer render), but say
+        // so: reported as the ceiling, a lost context read "Surface frame
+        // passed 0s of GPU time", blaming cost for a dead GPU.
+        return "context-lost";
       }
       if (pumped.done) {
-        return true;
+        return "done";
       }
       const abort = job.spentMs > spendCeilingMs;
       // The pump has queued everything the budget admits, so nothing can
@@ -9251,7 +9260,7 @@ export class FractalScene {
       // also the whole of the abort path's wind-down.
       this.joinStripQueue(gl, target);
       this.collectStripFences(job, true);
-      if (abort) return false;
+      if (abort) return "ceiling";
     }
   }
 
@@ -10192,6 +10201,10 @@ async function spinYieldToEventLoop(ms: number): Promise<void> {
  * offline export, which fails the run with it, and thumbnails, which fall
  * back to the explorer render. The message is user-presentable. The
  * interactive Save-PNG raises it no longer. */
+/** A synchronous full-tier Surface frame refused to deliver: it passed the
+ * spend ceiling, or its WebGL context was lost mid-drain. Either way the
+ * message is user-presentable and the frame has no picture; callers keep
+ * the frames already made (offline export) or fall back (thumbnail). */
 export class SurfaceCaptureCostError extends Error {}
 
 /** "~Ns of GPU" / "~N min of GPU" / "~N hr of GPU" for
