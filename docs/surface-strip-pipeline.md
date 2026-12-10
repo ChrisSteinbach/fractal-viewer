@@ -917,32 +917,46 @@ and `surface-swirl.verify.mjs --display=:0` passes end to end.
 
 ## Present-on-drain starves below five frames a second (headless SwiftShader, 2026-12-08)
 
-OPEN, not fixed. `pumpStrips` presents when its queue is drained and
-`presentDue` has passed: it presents, moves `presentDue` one
-`presentIntervalMs` on, and returns WITHOUT refilling. Only a later call
-that arrives before `presentDue` refills. So when requestAnimationFrame
-ticks arrive `presentIntervalMs` or more apart (200 ms for a preview),
-every tick presents, none refills, and the job never completes. That
-breaks the no-give-up verdict's promise that previews always complete.
+FIXED 2026-12-10: a present now owes one refill. `pumpStrips` presented
+when its queue was drained and `presentDue` had passed: it presented, moved
+`presentDue` one `presentIntervalMs` on, and returned WITHOUT refilling.
+Only a later call that arrived before `presentDue` refilled. So when
+requestAnimationFrame ticks arrived `presentIntervalMs` or more apart
+(200 ms for a preview), every tick presented, none refilled, and the job
+never completed. That broke the no-give-up verdict's promise that previews
+always complete.
 
 MEASURED on Chrome 158, headless SwiftShader (the shared launcher's `sw`
 mode), 64x64 viewport, the Menger cathedral lighting starter on
-`?surfacegl&surfacestate&stripdiag`: the preview stops at 190 of 361 px
+`?surfacegl&surfacestate&stripdiag`: the preview stopped at 190 of 361 px
 after 9 strips and 2.0 s of GPU time. From about 5 s on,
-requestAnimationFrame runs at exactly 1 fps (1,017 ms gaps), and every pump
-call exits with `lastExitReason` `present-gap`: 1,767 presents in 1,769
-calls over 30 minutes. The commit before the smooth-lights change stalls
-identically (190 of 361 px, 9 strips, 2.3 s), so the transport is not the
+requestAnimationFrame ran at exactly 1 fps (1,017 ms gaps), and every pump
+call exited with `lastExitReason` `present-gap`: 1,767 presents in 1,769
+calls over 30 minutes. The commit before the smooth-lights change stalled
+identically (190 of 361 px, 9 strips, 2.3 s), so the transport was not the
 cause. In a VISIBLE SwiftShader window on the same machine (`DISPLAY=:0`,
-`--use-angle=swiftshader --use-vulkan=swiftshader`) frames hold 60 fps,
-the same preview completes in about 5 s and the settle runs all eight
+`--use-angle=swiftshader --use-vulkan=swiftshader`) frames held 60 fps,
+the same preview completed in about 5 s and the settle ran all eight
 passes. Why headless SwiftShader falls to 1 Hz after a heavy preview is
 not known.
 
-The consequence for the gates: `cinematic-lighting.verify.mjs --scene=slice4
---engine=webgl` in its default `--mode=sw` times out in its first step, the
-3D cathedral starter, and never reaches the 4D slice. The fix's shape is to
-guarantee one refill per present, for example by letting the call that
-presents into a drained queue refill afterwards, so the pump alternates at
-any tick rate. Its oracle is the headless run above reaching settled, while
-the 60 fps path keeps its present cadence.
+THE FIX: a present into a drained queue sets the job's `refillOwed`, and
+the first strip submitted clears it. While it is set, a drained queue past
+`presentDue` refills (to the queue budgets, not the clock) instead of
+presenting again, so present and refill alternate at any tick rate. At
+60 fps a refill always lands between presents, so the cadence there is
+unchanged: `cinematic-lighting.verify.mjs --display=:0 --scene=cathedral
+--engine=webgl` passed in 41.0 s on the RX 7900 XTX, all eight passes.
+
+NOT YET THE ORACLE: the same headless `sw` run (`--scene=slice4
+--engine=webgl --size=64`) now completes the preview and ADVANCES the
+settle, then timed out at the gate's 600 s on a second mechanism. After
+450 s of settle the job had 148 strips, 148 presents, 443 pump calls and
+148 of 4,096 px. The planner's two-term model read the batches correctly
+(`interceptMs` 1,938, `marginalMsPerPx` 14.7), but the raw worst ratchet
+(`observedWorstMsPerPx` 1,954) charged that one-tick poll quantization to
+a single pixel, so `capPx` and the queue's worst-priced bound both hold
+strips at 1 px. The fixed cost of a fence batch at 1 Hz is the 1 s tick,
+so the settle crawls at about one pixel every three ticks: progress, but
+hours for 64x64. That ratchet is the queue's safety bound, so pricing the
+tick out of it is its own decision.
