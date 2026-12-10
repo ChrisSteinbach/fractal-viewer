@@ -187,6 +187,7 @@ import type {
   PointsViewLayout,
 } from "./points-view-layout";
 import { resolveBackground } from "./background";
+import { backgroundStopLabels } from "../fractal/background-shape";
 import type { BackgroundGradient } from "./background";
 import {
   DEFAULT_FLAME_PALETTE,
@@ -3796,6 +3797,17 @@ export class Ui {
     top: HTMLInputElement;
     bottom: HTMLInputElement;
   };
+  /** The custom stops' name spans and wrapping labels — renamed and
+   * reordered by shape (backgroundStopLabels). */
+  private readonly backgroundStopInputs: HTMLElement;
+  private readonly backgroundStopNames: {
+    top: HTMLElement;
+    bottom: HTMLElement;
+  };
+  private readonly backgroundStopLabelEls: {
+    top: HTMLElement;
+    bottom: HTMLElement;
+  };
   /** The Fog/Tint pair stays visible as authored Look state. These references
    * let {@link syncFogRows} disable density and tint independently: a Points
    * Balloon consumes density even when the main cloud has no fog pass, but it
@@ -4698,6 +4710,15 @@ export class Ui {
     this.backgroundInputs = {
       top: this.byId("backgroundTop"),
       bottom: this.byId("backgroundBottom"),
+    };
+    this.backgroundStopInputs = this.byId("backgroundStopInputs");
+    this.backgroundStopNames = {
+      top: this.byId("backgroundTopName"),
+      bottom: this.byId("backgroundBottomName"),
+    };
+    this.backgroundStopLabelEls = {
+      top: this.byId("backgroundTopLabel"),
+      bottom: this.byId("backgroundBottomLabel"),
     };
     this.fogSlider = this.byId("fogSlider");
     this.fogTintColorInput = this.byId("fogTintColor");
@@ -7833,6 +7854,19 @@ export class Ui {
       "hidden",
       state.background.mode !== "custom",
     );
+    // Radial puts `bottom` at the centre: name and order the stops in the
+    // shape's terms, moving nodes only when the order actually changes.
+    const stopLabels = backgroundStopLabels(state.background.shape ?? "linear");
+    for (const stop of ["top", "bottom"] as const) {
+      const name = this.backgroundStopNames[stop];
+      if (name.textContent !== stopLabels[stop]) {
+        name.textContent = stopLabels[stop];
+      }
+    }
+    const firstStop = this.backgroundStopLabelEls[stopLabels.order[0]];
+    if (this.backgroundStopInputs.firstElementChild !== firstStop) {
+      this.backgroundStopInputs.prepend(firstStop);
+    }
     const backdrop = resolveBackground(state.background);
     for (const stop of ["top", "bottom"] as const) {
       const hex = rgbToHex(backdrop[stop]);

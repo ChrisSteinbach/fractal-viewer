@@ -93,6 +93,30 @@ export interface BackgroundStops {
   bottom: RgbStop;
 }
 
+/**
+ * What the panel calls each stop under a shape, in the order it lists them.
+ * The document keeps `top`/`bottom` under every shape (see the module
+ * header), but under `"radial"` `bottom` is the CENTRE glow and `top` the
+ * far corners — so a picker labelled "Top" there is backwards in the
+ * author's terms and produced inside-out backdrops. Radial therefore names
+ * them Centre/Edge and lists the centre first; linear keeps Top/Bottom.
+ * A label-only vocabulary: no document field changes.
+ */
+export interface BackgroundStopLabels {
+  top: string;
+  bottom: string;
+  /** The stops in panel order, first listed first. */
+  order: readonly ["top", "bottom"] | readonly ["bottom", "top"];
+}
+
+export function backgroundStopLabels(
+  shape: BackgroundShape,
+): BackgroundStopLabels {
+  return shape === "radial"
+    ? { top: "Edge", bottom: "Centre", order: ["bottom", "top"] }
+    : { top: "Top", bottom: "Bottom", order: ["top", "bottom"] };
+}
+
 /** The vignette's default centre — normalized full-image coordinates, the
  * image's own middle. */
 export const DEFAULT_BACKGROUND_SHAPE_CENTER: [number, number] = [0.5, 0.5];
