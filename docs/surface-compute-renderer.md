@@ -109,6 +109,8 @@ installed system in place every frame (`setSystem` here, the scene's
 `retargetSurfaceSystem` family on the WebGL arm), and on the WebGL arm it
 marches GRIDLESS for its whole life: the grid's floors bound the DE they
 were built from, so the retarget drops the grid and refuses late builds.
+When playback stops, the block requests the grid again for the system it
+ended on, so the settle that follows is gridded.
 That made the shapes the WebGL arm takes today (fold-free, unlit, no
 optics, at most 24 records) an open question, since that arm's speed was
 assumed to lean on the grid. MEASURED on a real RX 7900 XTX (ANGLE/radeonsi

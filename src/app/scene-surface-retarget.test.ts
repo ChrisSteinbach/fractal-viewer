@@ -55,7 +55,7 @@ function bareScene() {
     surfaceGridTexture: null,
     surfaceGridHalfExtent: null,
     surfaceGridResolution: null,
-    surfaceRetargetedSinceInstall: false,
+    surfaceGridEpoch: 0,
     surfaceZoomMagnification: 1,
     surfacePreviewGovernor: governor,
     stripEvidence: evidence,
@@ -169,20 +169,57 @@ describe("FractalScene 3D Surface retarget", () => {
     expect(scene.needsRender).toBe(false);
   });
 
-  it("drops the grid and refuses a late build until the next install", () => {
+  it("drops the grid and refuses a build requested before the retarget", () => {
     const { scene } = bareScene();
     scene.setSurfaceSystem(from, colors, traps);
-    expect(scene.setSurfaceGrid(tinyGrid())).toBe(true);
+    const entryTicket = scene.surfaceGridTicket;
+    expect(scene.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(true);
     expect(scene.surfaceGridInfo).not.toBeNull();
 
     scene.retargetSurfaceSystem(to, colors, traps);
 
     expect(scene.surfaceGridInfo).toBeNull();
     // A build requested for the entry system lands after the retarget.
-    expect(scene.setSurfaceGrid(tinyGrid())).toBe(false);
+    expect(scene.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(false);
     expect(scene.surfaceGridInfo).toBeNull();
+  });
+
+  it("installs a grid requested for the retargeted system when the block ends", () => {
+    const { scene } = bareScene();
+    scene.setSurfaceSystem(from, colors, traps);
+    scene.retargetSurfaceSystem(to, colors, traps);
+
+    // The block-end request reads the ticket after the last retarget.
+    const blockEndTicket = scene.surfaceGridTicket;
+
+    expect(scene.setSurfaceGrid(tinyGrid(), blockEndTicket)).toBe(true);
+    expect(scene.surfaceGridInfo).not.toBeNull();
+  });
+
+  it("refuses a block-end grid once another retarget has replaced its system", () => {
+    const { scene } = bareScene();
+    scene.setSurfaceSystem(from, colors, traps);
+    scene.retargetSurfaceSystem(to, colors, traps);
+    const staleTicket = scene.surfaceGridTicket;
+
+    scene.retargetSurfaceSystem(from, colors, traps);
+
+    expect(scene.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
+    expect(scene.surfaceGridInfo).toBeNull();
+  });
+
+  it("refuses a block-end grid once a fresh install has replaced its system", () => {
+    const { scene } = bareScene();
+    scene.setSurfaceSystem(from, colors, traps);
+    scene.retargetSurfaceSystem(to, colors, traps);
+    const staleTicket = scene.surfaceGridTicket;
+
     scene.setSurfaceSystem(to, colors, traps);
-    expect(scene.setSurfaceGrid(tinyGrid())).toBe(true);
+
+    expect(scene.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
+    expect(scene.setSurfaceGrid(tinyGrid(), scene.surfaceGridTicket)).toBe(
+      true,
+    );
   });
 });
 

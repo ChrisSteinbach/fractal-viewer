@@ -1931,7 +1931,7 @@ async function main(): Promise<void> {
     show: timelinePlayer,
     reducedMotion: prefersReducedMotion,
     onStopped: (notify) => {
-      finishSurfaceMotionLeg();
+      landSurfaceMotionBlock();
       endMotionBlock();
       timelinePlaybackMeshRelease?.();
       timelinePlaybackMeshRelease = null;
@@ -2081,7 +2081,40 @@ async function main(): Promise<void> {
     surfaceMotionBlock = null;
     surfaceMotionBlockLastSwapMs = -Infinity;
     surfaceMotionBlockLastSwap = null;
+    surfaceMotionBlockWebglDe = null;
     surfaceEntrySystem = null;
+  }
+
+  /** Playback ended (stopped, or ran out): land the Surface block's leg on
+   * its arrival and restore the grid its retargets dropped. The caller
+   * ends the block next. */
+  function landSurfaceMotionBlock(): void {
+    finishSurfaceMotionLeg();
+    restoreSurfaceGridAfterBlock();
+  }
+
+  /**
+   * Playback stopped with a Surface block's session still live: if its last
+   * swap retargeted the WebGL 3D tracer, request the grid that retarget
+   * dropped, for the system now installed, so the settle and every later
+   * frame march gridded again. Compute has no grid, and 4D and the forward
+   * kinds carry none. Called after the stopped leg has landed
+   * (finishSurfaceMotionLeg) and before the block's state is cleared.
+   */
+  function restoreSurfaceGridAfterBlock(): void {
+    const block = surfaceMotionBlock;
+    const de = surfaceMotionBlockWebglDe;
+    if (block === null || de === null) return;
+    if (
+      state.renderMode !== "surface" ||
+      surfaceCompileToken !== block.sessionToken ||
+      surfaceComputeRenderer !== null
+    ) {
+      return;
+    }
+    // A block admits no tiling (surfaceLegLaunch), so the session is
+    // untiled.
+    requestSurfaceGridFor(de, false);
   }
 
   /** The block's entry keyframe converged and the schedule resumed: start
@@ -2334,6 +2367,11 @@ async function main(): Promise<void> {
     blend: number;
     system: MorphSystem;
   } | null = null;
+  /** The 3D system the running block's last swap retargeted the WebGL
+   * tracer to, or null when that swap went elsewhere (compute, 4D, a
+   * forward kind) or none has happened: what
+   * {@link restoreSurfaceGridAfterBlock} builds the grid for. */
+  let surfaceMotionBlockWebglDe: SurfaceDE | null = null;
   /** The ramps a leg last pushed, by identity: a look sample keeps an
    * unchanged ramp's array, so only a blending ramp uploads per swap.
    * Reset per leg (undefined = nothing pushed yet). */
@@ -2374,6 +2412,7 @@ async function main(): Promise<void> {
     };
     surfaceMotionBlockLastSwapMs = -Infinity;
     surfaceMotionBlockLastSwap = null;
+    surfaceMotionBlockWebglDe = null;
   }
 
   /** Why the live session's program cannot draw `path`'s between-samples,
@@ -2682,6 +2721,8 @@ async function main(): Promise<void> {
     applySurfaceBlockLook(leg.look(t));
     surfaceMotionBlockSwaps++;
     surfaceMotionBlockLastSwap = { blend: t, system };
+    surfaceMotionBlockWebglDe =
+      renderer === null && frame.built.kind === "ifs" ? frame.built.de : null;
     return null;
   }
 
@@ -2709,6 +2750,8 @@ async function main(): Promise<void> {
     if (block === null || leg === null) return;
     block.leg = null;
     if (leg.entering !== null) {
+      // Every re-entry below installs afresh and requests its own grid.
+      surfaceMotionBlockWebglDe = null;
       // Its session is entering on the departure: enter the arrival the
       // document holds instead.
       surfaceEntrySystem = null;
@@ -2728,6 +2771,7 @@ async function main(): Promise<void> {
     }
     const refused = swapSurfaceBlockFrame(block, leg, 1);
     if (refused === null) return;
+    surfaceMotionBlockWebglDe = null;
     console.info(
       `Timeline: the stopped Surface leg re-enters the render on its arrival (${refused}).`,
     );
@@ -2745,7 +2789,7 @@ async function main(): Promise<void> {
     const block = surfaceMotionBlock;
     if (block === null) return;
     if (!timelinePlayer.active) {
-      finishSurfaceMotionLeg();
+      landSurfaceMotionBlock();
       endMotionBlock();
       return;
     }
@@ -2870,7 +2914,7 @@ async function main(): Promise<void> {
    * panel closed when playback started, so nothing else on screen says so.
    */
   function finishTimelinePlayback(): void {
-    finishSurfaceMotionLeg();
+    landSurfaceMotionBlock();
     endMotionBlock();
     timelinePlaybackMeshRelease?.();
     timelinePlaybackMeshRelease = null;
@@ -4883,17 +4927,56 @@ async function main(): Promise<void> {
   // A build that lands while a capture owns the tracer waits here first:
   // the grid is a live uniform write, and a capture's frame is traced
   // across many task turns.
-  let pendingSurfaceGrid: SurfaceGrid | null = null;
-  const applySurfaceGrid = (grid: SurfaceGrid): void => {
+  let pendingSurfaceGrid: { grid: SurfaceGrid; ticket: number } | null = null;
+  // The scene's grid ticket at the outstanding request: the client only
+  // delivers its latest request's build, so this is that build's ticket.
+  let surfaceGridRequestTicket = -1;
+  const applySurfaceGrid = (grid: SurfaceGrid, ticket: number): void => {
     // A build for a system the scene has since retargeted in place is
     // refused there (its floors bound the old DE), and changes nothing.
-    if (!scene.setSurfaceGrid(grid)) return;
+    if (!scene.setSurfaceGrid(grid, ticket)) return;
     // The tier loop treats this like any other invalidation: re-preview,
     // then re-settle — now with the faster march. An in-flight settle
     // job is superseded the same frame, so its gridless strips never mix
     // with grid-assisted ones on screen.
     scene.invalidate();
   };
+  /**
+   * Request the empty-space grid for `de`, the 3D system the WebGL tracer
+   * has installed or retargeted to, under the scene's current grid ticket;
+   * or cancel the outstanding request where the grid would be invalid (a
+   * lattice session, a balloon shell inside the grid box, or the
+   * `?surfacegrid` refusal). The session entry's request, and a
+   * continuous-motion block's when it ends on the WebGL 3D arm.
+   */
+  function requestSurfaceGridFor(de: SurfaceDE, tiled: boolean): void {
+    const valid =
+      !tiled &&
+      (!state.balloonEcho ||
+        balloonClearsGridBox(
+          buildBalloon(de, state.balloonRadius),
+          surfaceGridSpec(de).halfExtent,
+        ));
+    if (!valid || surfaceGridOverride.refuse) {
+      surfaceGrid.cancel();
+      return;
+    }
+    const document = currentDocument();
+    const meshAssets = customMeshWires(document);
+    const meshBakes = customMeshBakeWires(document);
+    surfaceGridRequestTicket = scene.surfaceGridTicket;
+    surfaceGrid.request(
+      de,
+      surfaceGridOverride.resolution ?? undefined,
+      meshAssets.length > 0 ? meshAssets : undefined,
+      meshBakes.length > 0 ? meshBakes : undefined,
+      // A pinned resolution is explicit: the worker skips its measured
+      // pilot slab and builds exactly this grid, so the pin holds across
+      // boots instead of being re-downshifted from wall-clock jitter.
+      surfaceGridOverride.resolution !== null ? { explicit: true } : undefined,
+    );
+  }
+
   const surfaceGrid = new SurfaceGridClient({
     createWorker: (onResult, onError) => {
       if (typeof Worker === "undefined") return null;
@@ -4917,10 +5000,10 @@ async function main(): Promise<void> {
       // from rows traced after. Hold it for the tick that owns the
       // uniforms again; the export is the only thing waiting on them.
       if (scene.surfaceCaptureBusy) {
-        pendingSurfaceGrid = grid;
+        pendingSurfaceGrid = { grid, ticket: surfaceGridRequestTicket };
         return;
       }
-      applySurfaceGrid(grid);
+      applySurfaceGrid(grid, surfaceGridRequestTicket);
     },
     onError: (error) => {
       console.warn(
@@ -9646,33 +9729,7 @@ async function main(): Promise<void> {
             // chain's floors bound the ATTRACTOR inside the cube, but the
             // rendered content is the infinite mirrored lattice, which
             // repeats beyond any box — the floors would bound nothing.
-            const gridValidAtEntry =
-              !surfaceTiling &&
-              (!state.balloonEcho ||
-                balloonClearsGridBox(
-                  buildBalloon(de, state.balloonRadius),
-                  surfaceGridSpec(de).halfExtent,
-                ));
-            if (gridValidAtEntry && !surfaceGridOverride.refuse) {
-              const document = currentDocument();
-              const meshAssets = customMeshWires(document);
-              const meshBakes = customMeshBakeWires(document);
-              surfaceGrid.request(
-                de,
-                surfaceGridOverride.resolution ?? undefined,
-                meshAssets.length > 0 ? meshAssets : undefined,
-                meshBakes.length > 0 ? meshBakes : undefined,
-                // A pinned resolution is explicit: the worker skips its
-                // measured pilot slab and builds exactly this grid, so the
-                // pin holds across boots instead of being re-downshifted
-                // from wall-clock jitter.
-                surfaceGridOverride.resolution !== null
-                  ? { explicit: true }
-                  : undefined,
-              );
-            } else {
-              surfaceGrid.cancel();
-            }
+            requestSurfaceGridFor(de, Boolean(surfaceTiling));
           }
         }
         // The surface balloon — lifted to 4D as well, so no dimension gate
@@ -15749,9 +15806,9 @@ async function main(): Promise<void> {
       // the first tick that owns the uniforms again — before this frame's
       // arms, so nothing traces half-gridded.
       if (!surfaceCaptureFlight && pendingSurfaceGrid !== null) {
-        const grid = pendingSurfaceGrid;
+        const parked = pendingSurfaceGrid;
         pendingSurfaceGrid = null;
-        applySurfaceGrid(grid);
+        applySurfaceGrid(parked.grid, parked.ticket);
       }
       // A backdrop edit is a compositing-only invalidation once any Surface
       // image exists. Repaint that cached trace before the tier scheduler:
