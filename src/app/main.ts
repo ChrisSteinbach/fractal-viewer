@@ -3138,6 +3138,20 @@ async function main(): Promise<void> {
           // the trace would render the PREVIOUS frame's pose and the
           // force-frame memo would then pin it for the whole dwell.
           scene.applyCamera(orbit);
+          // The 4D pose likewise: tickRender's 4D Surface branch advances a
+          // timeline leg's pose glide and pushes the view, but it runs AFTER
+          // the compute force frame below, whose spec reads the pushed view,
+          // so a gliding leg exported each frame at the previous frame's
+          // rotor and slice. The glide samples by absolute time, so
+          // tickRender's own advance later this frame lands on the same pose.
+          if (
+            state.renderMode === "surface" &&
+            surfaceSessionIs4D &&
+            fourDTween.active
+          ) {
+            advanceFourDPose(0);
+            pushSurface4View();
+          }
           // The compute surface path traces its full-quality frame on the
           // GPU FIRST (memoized per view, so dwell frames skip it) — all
           // task-crossing awaits happen here, and tickRender's force paint
