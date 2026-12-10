@@ -94,9 +94,10 @@ radeonsi for compute (cathedral 46.9 s, Balloon cavern 50.2 s, 4D slice 69.0
 s) and for WebGL (cathedral 205.5 s, Balloon cavern 152.9 s). The 4D WebGL
 leg ran on SwiftShader, because radeonsi page-faults the 4D tracer under
 motion (`docs/surface-glsl-tracers.md`), and in a visible window: under the
-launcher's headless `sw` mode its first step stalls in a strip-pump livelock
-that predates this change (`docs/surface-strip-pipeline.md`,
-"Present-on-drain starves below five frames a second"). There it passed
+launcher's headless `sw` mode its first step stalled in a strip-pump livelock
+that predated this change (`docs/surface-strip-pipeline.md`,
+"Present-on-drain starves below five frames a second", since fixed; the
+headless settle still crawls there on the tick-priced worst ratchet). There it passed
 every check in 2,480 s. Each 4D settle took about 290 s at 64 px and covered
 2,833 of 4,096 rays, the compute row's count at that size.
 `surface-lighting-ui.verify.mjs` passed both phases. Its starter-camera

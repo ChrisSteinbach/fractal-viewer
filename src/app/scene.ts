@@ -7554,6 +7554,7 @@ export class FractalScene {
       inheritedPx: 0,
       busyMark: null,
       presentDue: 0,
+      refillOwed: false,
       presentIntervalMs,
       stat: { strips: 0, polls: 0, presents: 0, calls: 0, t0: 0 },
       diagnostic: STRIP_DIAGNOSTICS
@@ -8865,7 +8866,9 @@ export class FractalScene {
    *   presenting behind a deep queue would stall the page's own frames
    *   (the first pipelined cut measured multi-second rAF beats) — instead,
    *   every `presentIntervalMs` the pump stops refilling, lets the queue
-   *   drain, and tells the caller to present into the gap.
+   *   drain, and tells the caller to present into the gap. Each present
+   *   owes one refill (`refillOwed`), so a caller ticking slower than the
+   *   interval alternates present/refill instead of presenting forever.
    */
   private pumpStrips(
     job: SurfaceStripJob,
@@ -8925,15 +8928,25 @@ export class FractalScene {
     this.collectStripFences(job);
     let now = performance.now();
     let present = false;
-    if (job.inFlight.length === 0 && now >= job.presentDue) {
+    if (job.inFlight.length === 0 && now >= job.presentDue && !job.refillOwed) {
       // The queue is drained on schedule: present into the gap and let
       // the NEXT call refill — submitting first would queue the caller's
-      // blit behind the fresh strips.
+      // blit behind the fresh strips. That next call OWES the refill even
+      // if it, too, arrives past `presentDue`: without the debt, ticks
+      // `presentIntervalMs` or more apart (headless SwiftShader's 1 Hz
+      // rAF measured it) present on every call, refill on none, and the
+      // job never completes. With it, present and refill alternate at any
+      // tick rate; at 60 fps a refill always lands between presents, so
+      // the cadence is unchanged.
       present = true;
+      job.refillOwed = true;
       job.stat.presents += 1;
       job.presentDue = now + job.presentIntervalMs;
       if (diagnostic) diagnostic.lastExitReason = "present-gap";
     } else {
+      // A refill owed by the last present runs to the queue budgets below
+      // even past `presentDue`; the budgets, not the clock, bound it.
+      const owed = job.refillOwed;
       // Refill in FENCE GROUPS: each strip is its own flushed draw group
       // (the preemption boundary the watchdog needs), but the ~80ms sync
       // service cost is paid once per group, not per strip.
@@ -8981,7 +8994,7 @@ export class FractalScene {
         // this loop carries a non-null estimate (prior-seeded, batch-
         // attributed, or the sync-collapse escape's own measurement).
         job.msPerPxEstimate !== null &&
-        now < job.presentDue &&
+        (now < job.presentDue || owed) &&
         submits < SURFACE_STRIP_MAX_SUBMITS_PER_PUMP &&
         (job.inFlightPx + groupPx) * est() < queueBudgetMs &&
         // Queue-priced twin of the line above: the estimate
@@ -9032,6 +9045,7 @@ export class FractalScene {
           }
         }
         submits += 1;
+        job.refillOwed = false;
         now = performance.now();
       }
       if (diagnostic) {
@@ -9039,7 +9053,7 @@ export class FractalScene {
           ? "planner-done"
           : job.msPerPxEstimate === null
             ? "waiting-for-price"
-            : now >= job.presentDue
+            : now >= job.presentDue && !owed
               ? "waiting-for-present-drain"
               : submits >= SURFACE_STRIP_MAX_SUBMITS_PER_PUMP
                 ? "submit-limit"
@@ -10274,6 +10288,10 @@ interface SurfaceStripJob {
   /** When the pump next drains the queue for a present (0 = set on first
    * pump call). */
   presentDue: number;
+  /** Set by a present into a drained queue, cleared by the next submit:
+   * while set, the pump refills instead of presenting again, so a caller
+   * ticking slower than `presentIntervalMs` still advances the job. */
+  refillOwed: boolean;
   /** Diagnostics (surfperf): submits, polls-with-completions, presents,
    * and the first pump-call timestamp. */
   stat: {
