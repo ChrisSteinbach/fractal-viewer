@@ -12,6 +12,7 @@ import {
   isMotionBlockMode,
   legSeed,
   motionLegKind,
+  playbackTimings,
   replacedKeyframeCopy,
   timelineDurationMs,
 } from "./timeline";
@@ -1202,14 +1203,58 @@ describe("legSeed", () => {
   });
 });
 
+describe("playbackTimings", () => {
+  it("enters the first step by a cut: its morph plays as zero, its hold is kept", () => {
+    expect(
+      playbackTimings([
+        { morphMs: 4000, holdMs: 2000 },
+        { morphMs: 3000, holdMs: 1000 },
+      ]),
+    ).toEqual([
+      { morphMs: 0, holdMs: 2000 },
+      { morphMs: 3000, holdMs: 1000 },
+    ]);
+  });
+
+  it("leaves the stored steps alone, so a reorder can bring the morph back", () => {
+    const steps = [
+      { morphMs: 4000, holdMs: 2000 },
+      { morphMs: 3000, holdMs: 1000 },
+    ];
+
+    playbackTimings(steps);
+
+    expect(steps[0].morphMs).toBe(4000);
+    expect(playbackTimings([steps[1], steps[0]])[1].morphMs).toBe(4000);
+  });
+
+  it("is empty for an empty timeline", () => {
+    expect(playbackTimings([])).toEqual([]);
+  });
+});
+
 describe("timelineDurationMs", () => {
-  it("sums morphMs + holdMs across all steps", () => {
+  it("sums every step's morph and hold except the first step's morph, which is a cut", () => {
     const total = timelineDurationMs([
       { morphMs: 1000, holdMs: 500 },
       { morphMs: 2000, holdMs: 1500 },
     ]);
 
-    expect(total).toBe(5000);
+    expect(total).toBe(4000);
+  });
+
+  it("does not depend on the first step's stored morph", () => {
+    expect(
+      timelineDurationMs([
+        { morphMs: 0, holdMs: 500 },
+        { morphMs: 2000, holdMs: 1500 },
+      ]),
+    ).toBe(
+      timelineDurationMs([
+        { morphMs: 30_000, holdMs: 500 },
+        { morphMs: 2000, holdMs: 1500 },
+      ]),
+    );
   });
 
   it("is 0 for an empty list", () => {

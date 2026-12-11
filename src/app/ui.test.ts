@@ -13584,6 +13584,35 @@ describe("Ui timeline section", () => {
     expect(holdInput.value).toBe("2");
   });
 
+  it("disables the first row's morph beside its reason: the first keyframe is a cut", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTimeline([step("a"), step("b")], "0:08");
+
+    const [firstMorph, firstHold] = timingInputs(rows()[0]);
+    const [secondMorph, secondHold] = timingInputs(rows()[1]);
+
+    expect(firstMorph.disabled).toBe(true);
+    expect(firstMorph.title).toBe(
+      "The first keyframe is a cut, so it has no morph",
+    );
+    expect(firstMorph.value).toBe("4");
+    expect(firstHold.disabled).toBe(false);
+    expect(secondMorph.disabled).toBe(false);
+    expect(secondHold.disabled).toBe(false);
+  });
+
+  it("moves the cut with the order: a keyframe moved to the front loses its morph field, the old first gains one", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.renderTimeline([step("a"), step("b")], "0:08");
+    ui.renderTimeline([step("b"), step("a")], "0:08");
+
+    expect(timingInputs(rows()[0])[0].disabled).toBe(true);
+    expect(timingInputs(rows()[1])[0].disabled).toBe(false);
+    expect(timingInputs(rows()[1])[0].value).toBe("4");
+  });
+
   it("shows the empty hint, hides the status line, and disables Play/Export for an empty timeline", () => {
     const ui = new Ui(document);
     ui.renderTimeline([], "0:00");

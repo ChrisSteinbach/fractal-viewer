@@ -158,8 +158,9 @@ export class TimelinePlayer {
   /**
    * Arm a run over `timings` (index-aligned with the caller's steps): leg
    * 0's due time is 0 — it fires on the very first {@link frame} poll, so
-   * the run OPENS by morphing from whatever is on screen into step 0 over
-   * its own `morphMs` — and leg `i + 1` is due at `due[i] + timings[i]
+   * the run OPENS on step 0 (the caller passes `timeline.ts`'s
+   * `playbackTimings`, whose first `morphMs` is zero: step 0 is a cut, never
+   * a morph from whatever is on screen) — and leg `i + 1` is due at `due[i] + timings[i]
    * .morphMs + timings[i].holdMs`, i.e. the moment step `i`'s hold fully
    * elapses. The run's end is due at that same offset carried one leg
    * further: the last step's morph-then-hold, fully elapsed. See the

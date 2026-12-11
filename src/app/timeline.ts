@@ -52,9 +52,12 @@ import {
  * wire string — opaque and immutable here, exactly like `collection.ts`'s
  * `SavedScene.encoded` (this module never decodes it). `thumbnail` is a
  * small image data URL (may be `""` if capture failed). `morphMs` is how
- * long the morph INTO this step takes (the leg from the previous step, or
- * from the live scene for the first step); `holdMs` is how long playback
- * dwells on this step, once arrived, before the next leg departs.
+ * long the morph INTO this step takes — the leg from the previous step. The
+ * FIRST step has no such leg: playback enters it by a cut (see
+ * {@link playbackTimings}), so its stored `morphMs` is inert, kept only so a
+ * reorder that moves another step to the front can bring it back to life.
+ * `holdMs` is how long playback dwells on this step, once arrived, before
+ * the next leg departs.
  */
 export interface TimelineStep {
   id: string;
@@ -679,20 +682,47 @@ export function legSeed(seed: number, index: number): number {
 }
 
 /**
- * Total playback duration: the sum of every step's `morphMs` + `holdMs`.
- * Takes a `Pick` rather than full `TimelineStep`s so a caller sketching a
- * hypothetical timing edit (e.g. a live slider preview) doesn't need to
- * fabricate `id`/`encoded`/`thumbnail` just to total it up.
+ * The timings playback actually runs, index-aligned with the steps — THE one
+ * definition the player's schedule, the authored-length label, the export's
+ * frame count and its file budget, and each leg's launch all read.
+ *
+ * The first step is entered by a CUT: `morphMs` is zero there whatever the
+ * step stores. A timeline is a self-contained clip, and a morph into its
+ * first step could only start from whatever scene happened to be in the
+ * editor when Play or Export was pressed — a lead-in the author never
+ * authored, shown in the editor's renderer (Points), and, in an export,
+ * recorded. Live playback cuts too, so the preview shows what the export
+ * records. Every later step keeps its authored morph.
+ */
+export function playbackTimings(
+  steps: readonly Pick<TimelineStep, "morphMs" | "holdMs">[],
+): { morphMs: number; holdMs: number }[] {
+  return steps.map((step, i) => ({
+    morphMs: i === 0 ? 0 : step.morphMs,
+    holdMs: step.holdMs,
+  }));
+}
+
+/**
+ * Total authored playback duration: the sum of {@link playbackTimings} — every
+ * step's `morphMs` + `holdMs`, except that the first step's morph is a cut and
+ * contributes nothing. Takes a `Pick` rather than full `TimelineStep`s so a
+ * caller sketching a hypothetical timing edit (e.g. a live slider preview)
+ * doesn't need to fabricate `id`/`encoded`/`thumbnail` just to total it up.
  */
 export function timelineDurationMs(
   steps: readonly Pick<TimelineStep, "morphMs" | "holdMs">[],
 ): number {
-  return steps.reduce((total, step) => total + step.morphMs + step.holdMs, 0);
+  return playbackTimings(steps).reduce(
+    (total, step) => total + step.morphMs + step.holdMs,
+    0,
+  );
 }
 
 /**
- * What leg `index` (the morph INTO step `index`, from step `index - 1` or,
- * for the first step, from the live scene) does under continuous motion:
+ * What leg `index` (the morph INTO step `index`, from step `index - 1`; the
+ * first step is entered by a cut, which counts as a classic leg of length
+ * zero) does under continuous motion:
  *
  * - `"classic"` — neither end is flagged: today's leg exactly.
  * - `"enter"` — the arrival is flagged and starts a block: the leg itself

@@ -101,7 +101,18 @@ they say more.
 - `timeline.ts` — animation timeline document: ordered keyframe steps (frozen
   encoded scene + thumbnail + `morphMs`/`holdMs` + optional render mode).
   20-step cap (refuses, never evicts). `legSeed(seed, i)` for deterministic
-  playback. Not references into the collection. Optional `motionSpeed`
+  playback. Not references into the collection. THE FIRST STEP IS ENTERED BY
+  A CUT, live and exported alike: `playbackTimings` plays its `morphMs` as
+  zero and is the one definition the player's schedule, the duration label
+  (`timelineDurationMs`), the export's frame count and file budget, and each
+  leg's launch read. A morph into step 0 could only start from whatever the
+  editor held when Play or Export was pressed, shown in the editor's
+  renderer (Points) and, exported, recorded: a lead-in nobody authored. The
+  stored `morphMs` is kept (a reorder that puts another step first brings it
+  back; the first row's field is disabled beside that reason). A step with
+  no saved camera still fits its attractor on landing, which glides in from
+  the editor's camera: every authored keyframe carries a pose, so only an
+  imported legacy file reaches it. Optional `motionSpeed`
   (Flame and Surface steps — `isMotionBlockMode`; absent = classic; one
   sanitizer for storage, replace and file import) flags a continuous-motion
   block: a run of flagged steps of ONE render mode. `motionLegKind` reads a
@@ -121,7 +132,8 @@ they say more.
   start, catch-up fires only LATEST due leg. `hold()`/`resume()` suspend for
   render keyframes (content-dependent realtime clip length). main.ts's
   `launchTimelineLeg` wires the morph + camera pose glide + 4D rotor/slice
-  glide per leg. A second `DriftPolicy` conducts it. Export = same run with
+  glide per leg (a zero-length morph lands at once under the leg's own seed:
+  `regenerateReplaced`'s cut branch, the background and both glides snap). A second `DriftPolicy` conducts it. Export = same run with
   recorder rolling, or the offline path. Continuous-motion blocks: the
   entry leg holds like any render keyframe (a Surface entry until its
   session's first frame); inside legs never hold — `launchTimelineLeg`

@@ -577,6 +577,7 @@ import {
   inheritedMotionSpeed,
   legSeed,
   motionLegKind,
+  playbackTimings,
   replacedKeyframeCopy,
   TIMELINE_CAP,
   timelineDurationMs,
@@ -2883,13 +2884,19 @@ async function main(): Promise<void> {
     editSession.beginEdit("replace");
     const pose = snap.camera;
     const seed = legSeed(timeline.seed, index);
-    applyDecodedSnapshot(snap, pose === undefined, true, step.morphMs, seed);
-    if (pose) cameraTween.glideToPose(pose, step.morphMs);
+    // The playback's own timing for this leg, not the stored one: the first
+    // step is a CUT (zero here), so the clip opens on the keyframe itself
+    // instead of morphing in from whatever the editor held (timeline.ts's
+    // playbackTimings). Zero lands the document, the background and both
+    // pose glides at once, under this leg's own seed.
+    const morphMs = playbackTimings(steps)[index].morphMs;
+    applyDecodedSnapshot(snap, pose === undefined, true, morphMs, seed);
+    if (pose) cameraTween.glideToPose(pose, morphMs);
     // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
     // every load's behalf (the render-mode-hint pattern).
     loadHints.armPose(snap.fourD ?? null);
     if (snap.fourD) {
-      fourDTween.glideToPose(snap.fourD, step.morphMs);
+      fourDTween.glideToPose(snap.fourD, morphMs);
     }
     if (step.mode) {
       loadHints.armMode(step.mode);
@@ -2947,7 +2954,7 @@ async function main(): Promise<void> {
   function startTimelinePlayback(exporting: boolean): void {
     driftPolicy.stop({ notify: true });
     timelineExporting = exporting;
-    timelinePlayer.start(timeline.all());
+    timelinePlayer.start(playbackTimings(timeline.all()));
     ui.setTimelineActive(true);
     state = setPanelOpen(state, false);
     ui.updateLabels(state);
@@ -4435,6 +4442,21 @@ async function main(): Promise<void> {
     // the morph's own per-frame requests take over from here.
     regenScheduler.cancel();
     const target = currentMorphSystem();
+    if (durationMs <= 0) {
+      // A zero-length morph is a CUT (a timeline's first keyframe): send the
+      // terminal request the morph would have ended on, now, under the same
+      // pinned seed — not a tween whose first sample, taken on the very
+      // millisecond it started, divides zero by zero. Any morph already in
+      // flight is superseded whole: the document it was heading to is gone.
+      morphTween.finish();
+      morphFinalFit = fit;
+      requestMorphSample({
+        system: target,
+        seed: seed ?? rollSeed(),
+        final: true,
+      });
+      return;
+    }
     const snapped = morphTween.start(
       from,
       target,
@@ -10769,6 +10791,7 @@ async function main(): Promise<void> {
       flameBackdropGenerator.suspend();
     } else if (
       prefersReducedMotion() ||
+      (morphMs !== undefined && morphMs <= 0) ||
       backgroundGradientsEqual(liveBackground, target)
     ) {
       applyBackgroundNow();
