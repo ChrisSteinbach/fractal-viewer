@@ -245,6 +245,15 @@ export const GATES = {
     pinnedMode: "sw",
     urlFlag: "positional",
   },
+  // The forward Surface camera: a zoom survives a Points round trip and a
+  // timeline keyframe's pose survives playback. SwiftShader only: it asserts
+  // where the camera sits at session entry, never what the trace draws.
+  "surface-camera-keep": {
+    script: "surface-camera-keep.verify.mjs",
+    modeFlag: null,
+    pinnedMode: "sw",
+    urlFlag: "positional",
+  },
   "swirl-glsl": {
     script: "swirl-glsl.verify.mjs",
     modeFlag: "--display",

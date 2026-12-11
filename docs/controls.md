@@ -548,7 +548,9 @@ morphs into place instead of snapping (see **Presets** below).
   ~30 branchless fold iterations per ray step, no branch frontier — and
   the session opens with the camera pulled out to frame the bailout ball
   (the chaos-game cloud such a map produces is escape-reset debris, so
-  the explorer camera would otherwise start inside the solid). A **blend** or
+  the explorer camera would otherwise start inside the solid) — once per
+  loaded system: later entries, a Points round trip and a timeline
+  keyframe's saved pose keep the camera you set. A **blend** or
   a **final transform** still has no escape-time reading; those keep the
   ordinary eligibility reasons. (A fold that extends into **4D** does have
   one — see the 4D paragraph further down.)

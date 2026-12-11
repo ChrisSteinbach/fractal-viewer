@@ -4849,6 +4849,10 @@ async function main(): Promise<void> {
       ? deriveSphairaGuides(state.sphairahedron)
       : null;
     refreshSubjectGuides(subjectSpec);
+    // Whatever this arrival frames, a fit-intent landing leaves the camera on
+    // the explorer's cloud (or a preset's view over it): a forward Surface
+    // entry owes its own fit of the object (surfaceFitOwed).
+    if (request.fit) surfaceFitOwed = true;
     const presetView = loadHints.takeView(request);
     if (presetView) {
       applyPresetView(presetView);
@@ -4875,9 +4879,15 @@ async function main(): Promise<void> {
     // enterLoadedRenderMode carries the camera discipline that entry needs.
     // takeMode only yields for the awaited load's own replaced landing — a
     // stale replaced arrival leaves the hint armed.
+    // A landing that did NOT fit the camera carries its own: a timeline
+    // keyframe's saved pose, a gallery entry's or a restored document's
+    // camera. That framing was authored in the renderer the hint re-enters,
+    // so the entry keeps it rather than refitting over the top (a Surface
+    // entry's bailout-ball fit used to cancel the pose glide this load
+    // armed, on every playback).
     const target = loadHints.takeMode(request);
     if (target !== null) {
-      enterLoadedRenderMode(target);
+      enterLoadedRenderMode(target, !request.fit);
     }
     if (backgroundMorphHeld && request.replaced) {
       finishBackgroundMorphHold();
@@ -8097,6 +8107,17 @@ async function main(): Promise<void> {
   // continuous inspection gesture. The start consumes this one-shot before
   // any routing arm can auto-fit an escape-family bailout ball.
   let preserveSurfaceCameraOnNextEntry = false;
+  // Whether the camera still frames the explorer's CLOUD rather than the
+  // Surface object, so the next Surface entry whose object is not that
+  // cloud (the escape/bulb/Menger bailout balls, the lattice cell) owes a
+  // fit of its own. A whole-system load's auto-fit frames the cloud — for
+  // a forward map escape-reset debris inside the solid — and sets this; the
+  // entry's fit settles it. Every LATER entry (a Points round trip, a
+  // device-loss fallback, a lighting variant change, Restart) keeps the
+  // camera the user composed: the fit used to run on all of them, so a
+  // zoom or a scaled system was reset on the next switch, and a timeline
+  // keyframe's saved pose lost to it on every playback.
+  let surfaceFitOwed = true;
   // The sphere-inversion construction the live Surface session froze at
   // create (null for every other kind), and the authored block JSON the
   // session was entered with — the construction-edit restart's comparison
@@ -8154,7 +8175,8 @@ async function main(): Promise<void> {
 
   const surfaceSessionDeps: RenderSessionDeps<never> = {
     start: () => {
-      const preserveCamera = preserveSurfaceCameraOnNextEntry;
+      const preserveCamera =
+        preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
       preserveSurfaceCameraOnNextEntry = false;
       surfaceLatticePresentation = null;
       surfaceSessionBlockKind = null;
@@ -8297,8 +8319,31 @@ async function main(): Promise<void> {
         fourD: boolean,
       ): void => {
         if (preserveCamera) return;
+        surfaceFitOwed = false;
         cameraTween.fitToBounds(
           latticeCameraFitBounds(tiling.h, tiling.radius, fourD),
+          { fov: scene.camera.fov, aspect: scene.camera.aspect },
+        );
+      };
+      // The forward arms' camera fit: glide out to frame the session's
+      // bounding ball of radius `r` about the origin (the escape, bulb,
+      // 4D-chain and Menger arms, whose explorer cloud is escape-reset
+      // debris inside the solid). ONE definition for all four — they each
+      // restated this box, and each gated it on the same preserve flag.
+      const fitBallCamera = (r: number): void => {
+        if (preserveCamera) return;
+        surfaceFitOwed = false;
+        cameraTween.fitToBounds(
+          {
+            minX: -r,
+            maxX: r,
+            minY: -r,
+            maxY: r,
+            minZ: -r,
+            maxZ: r,
+            minR: 0,
+            maxR: r,
+          },
           { fov: scene.camera.fov, aspect: scene.camera.aspect },
         );
       };
@@ -8565,21 +8610,7 @@ async function main(): Promise<void> {
           // cloud — for this family the session frames the construction's
           // own box ball instead (the forward arms' glide, whose cloud is
           // escape-reset debris inside the solid for the same reason).
-          if (!preserveCamera) {
-            cameraTween.fitToBounds(
-              {
-                minX: -mengerR,
-                maxX: mengerR,
-                minY: -mengerR,
-                maxY: mengerR,
-                minZ: -mengerR,
-                maxZ: mengerR,
-                minR: 0,
-                maxR: mengerR,
-              },
-              { fov: scene.camera.fov, aspect: scene.camera.aspect },
-            );
-          }
+          fitBallCamera(mengerR);
           surfaceGrid.cancel();
         } else if (
           sessionEligibility.kind === "sphairahedron" ||
@@ -9014,22 +9045,7 @@ async function main(): Promise<void> {
               // The explorer cloud of a non-contracting 4D system is the
               // same escape-reset debris the 3D branch frames away from,
               // and it sits inside the solid for the same reason.
-              const R = de.boundingRadius;
-              if (!preserveCamera) {
-                cameraTween.fitToBounds(
-                  {
-                    minX: -R,
-                    maxX: R,
-                    minY: -R,
-                    maxY: R,
-                    minZ: -R,
-                    maxZ: R,
-                    minR: 0,
-                    maxR: R,
-                  },
-                  { fov: scene.camera.fov, aspect: scene.camera.aspect },
-                );
-              }
+              fitBallCamera(de.boundingRadius);
             } else {
               // The fold-4D refusal's wording, one family over — reachable
               // only through mid-session compute loss, since the
@@ -9519,21 +9535,7 @@ async function main(): Promise<void> {
           // Mandelbulb, whose chaos-game cloud is the same debris and
           // whose solid likewise contains the origin — measured 100% of a
           // 0.1R neighbourhood of the centre interior.)
-          if (!preserveCamera) {
-            cameraTween.fitToBounds(
-              {
-                minX: -R,
-                maxX: R,
-                minY: -R,
-                maxY: R,
-                minZ: -R,
-                maxZ: R,
-                minR: 0,
-                maxR: R,
-              },
-              { fov: scene.camera.fov, aspect: scene.camera.aspect },
-            );
-          }
+          fitBallCamera(R);
         } else {
           surfaceSessionIs4D = false;
           // An ordinary IFS session — the balloon's live shape, so its
@@ -10150,10 +10152,21 @@ async function main(): Promise<void> {
    * pre-reload mode at boot — which is why the camera discipline lives here
    * once instead of at each site.
    */
-  function enterLoadedRenderMode(target: RenderMode): void {
+  function enterLoadedRenderMode(
+    target: RenderMode,
+    authoredCamera = false,
+  ): void {
     if (target === "flame") {
       cameraTween.finish();
       scene.applyCamera(orbit);
+    }
+    if (target === "surface" && authoredCamera) {
+      // The load's own camera is the framing: this entry keeps it, and so
+      // does every later one until another whole-system load re-frames the
+      // cloud. Only a Surface hint settles the debt — a load that lands in
+      // Points leaves it alone, so a manual entry afterwards still gets
+      // the fit over a camera nothing authored for the object.
+      surfaceFitOwed = false;
     }
     switchRenderMode(target);
   }

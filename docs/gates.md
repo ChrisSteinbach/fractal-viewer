@@ -125,6 +125,16 @@ PNG is asked only which pinned reference it is closer to (the POINTS cloud
 or the converged FLAME; SOLID's phase, the TRACE) and whether it landed only
 once the accumulation FINISHED. Record and figures: `docs/architecture.md`.
 
+The forward-Surface camera gate (not an npm script — it asserts where the
+camera sits when a Surface session enters, which no unit test reaches): `npm
+run dev &` then `node scripts/surface-camera-keep.verify.mjs`
+(SwiftShader; the URL is a positional argument). Loads the Classic Mandelbox,
+asserts the fresh load FITS the bailout ball, that a wheel zoom survives a
+Points round trip, and that a two-keyframe timeline lands each keyframe's own
+saved pose in Surface on playback. The camera is read from the persisted
+document after a `pagehide` flush. Fails 3 of 9 checks on the build where the
+fit ran on every entry (`surfaceFitOwed`, `docs/modules/app-runtime.md`).
+
 The continuous-motion timeline gate (not an npm script — it asserts what the
 frame-exact export hands the worker and the encoder): `npm run build && npm run
 preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
