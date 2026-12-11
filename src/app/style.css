@@ -2396,6 +2396,15 @@ summary.editor-group-title {
   text-align: center;
 }
 
+/* The first row's morph field (a cut has no morph): faint text straight on
+   the row, the disabled arrow buttons' own treatment, so the contrast the
+   panel gate measured there holds here too. */
+.timeline-step-timing input:disabled {
+  background: transparent;
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
 .timeline-step.in-motion-block {
   border-left: 3px solid var(--accent);
 }

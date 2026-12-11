@@ -133,7 +133,8 @@ leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
 the authored frame count, ONE flame session start, exactly one `setSystem` per
 block frame with one reseed value, a pose that moves every frame, the look/map
 blend, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
-on a plain origin that answers byte ranges, lasting the authored 4 s, whose
+on a plain origin that answers byte ranges, lasting the authored 3 s (the first
+keyframe is a cut, so its morph adds none), whose
 three sampled times each land where asked and show a picture standing off its
 backdrop (`cover`, the pixels off their row's median), not one flat colour.
 Without byte ranges Chrome cannot seek, and every sample had read frame 0. Each
@@ -141,8 +142,8 @@ sample also reports `shown`, the frame the video actually presented
 (`scripts/lib/clip-decode.mjs`, shared with the motion-export gate):
 `seeked` alone fired before the new frame on a busy SwiftShader browser. The
 3D timeline is then re-exported at 15 and at 60 fps through
-the Timeline section's own Clip rate: 60 and 240 frames and samples over the
-same 4 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
+the Timeline section's own Clip rate: 45 and 180 frames and samples over the
+same 3 s, and every block frame's pose equal (to 1e-6) to the 30 fps export's
 at the same virtual time. It must be the SAME authored timeline: a fresh
 authoring saves the keyframes' camera wherever the turntable had got to, so two
 authorings never share poses. The SURFACE rows author three flagged Surface

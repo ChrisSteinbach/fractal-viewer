@@ -1508,10 +1508,13 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   and ↻ flag, except that ↻ drops, with a toast saying so, when the keyframe
   moves to Points or Solid. The toast's Undo hands the old scene back. The
   outline stays until you load another keyframe, so a preset or gallery
-  entry loaded on top can be written in too. **▶ Play timeline** morphs
-  from whatever is live into keyframe 1, holds, and moves on — each
-  landing the same undoable replace-load as a drift leg, so undo walks
-  back through the run; the panel
+  entry loaded on top can be written in too. **▶ Play timeline** cuts
+  straight to keyframe 1, holds, and moves on — each later keyframe
+  landing as the same undoable replace-load a drift leg is, so undo walks
+  back through the run. Keyframe 1 is a cut because a morph into it could
+  only start from whatever the editor held, a lead-in nobody authored
+  that an exported clip would record; its morph field is disabled, and the
+  duration total and the clip leave it out. The panel
   closes when playback starts, and starting it ends a running Drift (and
   vice versa — at most one show ever runs). The camera GLIDES to each step's
   saved pose over that step's morph seconds — the author's framing is the

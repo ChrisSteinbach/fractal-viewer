@@ -9,8 +9,9 @@
  *
  * WHAT IT DRIVES, through the panel only (no app internals): two Flame
  * keyframes per dimension, both flagged with the row's ↻ toggle, the second
- * at speed 3, morph/hold 1 s each, then ⏺ Export (the offline frame-exact
- * path). 3D: Twisted Tetrahedron / spectrum -> Sierpinski / sunset, so the
+ * at speed 3, morph/hold 1 s each (the first keyframe's morph field is
+ * disabled: it is entered by a CUT, so the gate leaves it at the 4 s
+ * default), then ⏺ Export (the offline frame-exact path). 3D: Twisted Tetrahedron / spectrum -> Sierpinski / sunset, so the
  * leg blends geometry AND palette. 4D: Pentatope -> 16-cell, so the leg
  * blends lifted 4D maps of different counts under the rotor tumble.
  *
@@ -19,11 +20,15 @@
  * URL.createObjectURL — observers only, nothing can make a broken build
  * look fixed):
  *
- *   - the clip is the AUTHORED length: 4 s x 30 fps = 120 encoded frames,
- *     and the decoded file lasts 4 s;
+ *   - the clip is the AUTHORED length: 3 s x 30 fps = 90 encoded frames,
+ *     and the decoded file lasts 3 s. The first keyframe is entered by a
+ *     CUT, so its morph (left at the 4 s default here) adds nothing, and
+ *     its row's morph field is disabled; THE CUT ROW: the clip's first
+ *     frame is encoded only after the flame session's start post, so no
+ *     Points lead-in morph from the editor's scene is in the clip;
  *   - THE RATE ROWS: the same authored 3D timeline re-exported at 15 and
- *     at 60 fps through the Timeline section's own Clip rate is 60 / 240
- *     frames and samples over the same 4 s, and every block frame's pose
+ *     at 60 fps through the Timeline section's own Clip rate is 45 / 180
+ *     frames and samples over the same 3 s, and every block frame's pose
  *     equals (to 1e-6) the 30 fps export's at the same virtual time;
  *   - the export starts exactly ONE flame session (the entry keyframe's):
  *     the inside leg swaps the system in place, never re-enters the render;
@@ -80,7 +85,9 @@
  * choice) and play classically. They read `?surfacestate` at every encode
  * and assert:
  *
- *   - the authored length (3 s at 30 fps), the MP4's sample count,
+ *   - the authored length (2.5 s at 30 fps: three keyframes of a morph and
+ *     a hold, less the first keyframe's morph, which is a cut), the MP4's
+ *     sample count,
  *     BT.709 limited range, and a decode that is a picture at each of
  *     three sampled times, standing off its backdrop;
  *   - ONE Surface session, on the case's expected engine, holds the whole
@@ -121,9 +128,12 @@
  * clean in four of six runs (18-20 s) and page-faulted the GPU in two.
  * SwiftShader, 160x100: Surface 3D 253 s (its clip 229 s), 4D 486 s (431
  * s); the Flame rows there kept their introduction times (3D 19 s, 15 fps
- * 10 s, 60 fps 37 s, 4D 28 s). Every Surface case: 90 frames, the block
+ * 10 s, 60 fps 37 s, 4D 28 s). Every Surface case then: 90 frames, the block
  * from frame 15, 16 swaps over its 15 leg frames, the blend 0 -> 1 through
- * 14 intermediates, and 15 classic frames before the new session.
+ * 14 intermediates, and 15 classic frames before the new session. With the
+ * first keyframe a cut, the same cases are 75 frames and the block starts
+ * at frame 0 (SwiftShader: Surface 3D 135 s, 4D 521 s); the leg, swap,
+ * blend and classic-frame counts are unchanged.
  * NON-VACUITY, on the real driver across all four cases: deleting the
  * export guard on the block's live swap throttle (`offlineExport === null
  * &&`, so export frames wait out its 150 ms) fails the swap-count row
@@ -148,7 +158,7 @@
  * 0.55), opened as a `#v1=` link. The fold changes the descent's program,
  * which no in-place swap relinks, so where compute is available the block
  * ENTERS its session once on the set path's departure end and morphs in
- * place from there. They assert the authored length (2 s, the entry's hold
+ * place from there. They assert the authored length (1.5 s, the entry's hold
  * encoding nothing), a decode that is a picture, the entry logged and
  * nothing re-entered, K1's hold in the block's first session, then ONE
  * entered session (compute) holding the whole leg and K2's hold, one swap
@@ -301,11 +311,20 @@ async function runCase(page, { first, second, secondPalette }) {
       speed.value = "3";
       fire(speed, "change");
       await wait(200);
+      // The first keyframe is a CUT: its morph field is disabled, so the
+      // gate neither types into it nor needs to. It stays at the 4 s
+      // default, which a build that still played it would show as a 4 s
+      // lead-in in the clip.
+      let cutDisabled = null;
       for (const field of [0, 1]) {
         for (let r = 0; r < 2; r++) {
           const input = rows()[r].querySelectorAll("input[type='number']")[
             field
           ];
+          if (field === 0 && r === 0) {
+            cutDisabled = input.disabled;
+            continue;
+          }
           input.value = "1";
           fire(input, "change");
           await wait(100);
@@ -358,7 +377,7 @@ async function runCase(page, { first, second, secondPalette }) {
         }
         return post.call(this, m, ...rest);
       };
-      return { converged: c1 && c2, flagged };
+      return { converged: c1 && c2, flagged, cutDisabled };
     },
     { first, second, secondPalette },
   );
@@ -725,11 +744,18 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
         document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
         await wait(200);
       }
+      // The first keyframe is a CUT: its morph field is disabled and left
+      // at the 4 s default (see runCase).
+      let cutDisabled = null;
       for (const field of [0, 1]) {
         for (let r = 0; r < rows().length; r++) {
           const input = rows()[r].querySelectorAll("input[type='number']")[
             field
           ];
+          if (field === 0 && r === 0) {
+            cutDisabled = input.disabled;
+            continue;
+          }
           input.value = String(segmentS);
           fire(input, "change");
           await wait(100);
@@ -779,6 +805,7 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
       };
       return {
         drawn: k1 && k2 && k3,
+        cutDisabled,
         nudged: posX !== null,
         maps: steps.map((s) => mapsOf(s.encoded)),
         // Where K2's last map sits: an added map's placement.
@@ -809,8 +836,14 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
 
 /** The rows a Surface block's export must pass (see the header). */
 async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
-  const seconds = 6 * SURFACE_SEGMENT_S;
+  // Three keyframes of a morph and a hold each, less the first morph: the
+  // first keyframe is a cut.
+  const seconds = 5 * SURFACE_SEGMENT_S;
   check(r.drawn, `${tag} every keyframe was added on a drawn Surface frame`);
+  check(
+    r.cutDisabled === true,
+    `${tag} the first row's morph field is disabled: the first keyframe is a cut`,
+  );
   const counted =
     r.maps.length === 3 &&
     r.maps[1] === r.maps[0] + (mapEdit === "add" ? 1 : -1) &&
@@ -872,10 +905,10 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
   const f = r.frames;
   const first = f.findIndex((s) => s.block !== null);
   check(
-    first > 0,
-    `${tag} the block starts mid-clip, at the entry keyframe's arrival (frame ${first})`,
+    first === 0 && f[0].mode === "surface",
+    `${tag} the clip opens on the block, the entry keyframe in Surface, with no lead-in from the editor's scene (first block frame ${first}, first frame in ${String(f[0]?.mode)})`,
   );
-  if (first <= 0) return;
+  if (first < 0) return;
   const session = f[first].session;
   let end = first;
   while (
@@ -1106,9 +1139,16 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
       document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
       await wait(200);
     }
+    // The first keyframe is a CUT: its morph field is disabled and left at
+    // the 4 s default (see runCase).
+    let cutDisabled = null;
     for (const field of [0, 1]) {
       for (let r = 0; r < rows().length; r++) {
         const input = rows()[r].querySelectorAll("input[type='number']")[field];
+        if (field === 0 && r === 0) {
+          cutDisabled = input.disabled;
+          continue;
+        }
         input.value = String(segmentS);
         fire(input, "change");
         await wait(100);
@@ -1164,6 +1204,7 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
     };
     return {
       folds,
+      cutDisabled,
       steps: steps.map((s) => ({ mode: s.mode, motionSpeed: s.motionSpeed })),
       flagged: Array.from(rows()).every((r) =>
         r.classList.contains("in-motion-block"),
@@ -1177,8 +1218,14 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
 
 /** The rows a fold-appearing leg's export must pass (SURFACE_FOLD_CASES). */
 async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
-  const seconds = 4 * SURFACE_SEGMENT_S;
+  // Two keyframes of a morph and a hold each, less the first morph: the
+  // first keyframe is a cut.
+  const seconds = 3 * SURFACE_SEGMENT_S;
   check(r.drawn, `${tag} both keyframes were added on a drawn Surface frame`);
+  check(
+    r.cutDisabled === true,
+    `${tag} the first row's morph field is disabled: the first keyframe is a cut`,
+  );
   check(
     r.folds.length === 2 &&
       r.folds[0].folded === 0 &&
@@ -1239,7 +1286,7 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     while (end + 1 < f.length && f[end + 1].block !== null) end++;
     const segment = Math.round(SURFACE_SEGMENT_S * fps);
     check(
-      first > 0 &&
+      first === 0 &&
         end - first + 1 === segment &&
         f.slice(first, end + 1).every((s) => s.engine === engines[0]),
       `${tag} K1's hold is the block's first ${engines[0]} session (${end - first + 1} of ${segment} frames in session ${String(s1)})`,
@@ -1264,8 +1311,11 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
   // entered holding the whole leg and K2's hold, with no frame between.
   const f = r.frames;
   const first = f.findIndex((s) => s.block !== null);
-  check(first > 0, `${tag} the block starts at K1's arrival (frame ${first})`);
-  if (first <= 0) return;
+  check(
+    first === 0,
+    `${tag} the clip opens on K1's arrival, with no lead-in from the editor's scene (first block frame ${first})`,
+  );
+  if (first < 0) return;
   const run = f.slice(first);
   const s1 = run[0].session;
   const split = run.findIndex((s) => s.session !== s1);
@@ -1337,14 +1387,14 @@ try {
 
   /** The rows every exported clip must pass. */
   async function checkClip(tag, r, { fps, dim }) {
-    const expected = 4 * fps;
+    const expected = 3 * fps;
     check(
       r.clip !== null && r.clip > 0,
       `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
     );
     check(
       r.frames.length === expected,
-      `${tag} ${expected} frames encoded for the authored 4 s at ${fps} fps (got ${r.frames.length})`,
+      `${tag} ${expected} frames encoded for the authored 3 s at ${fps} fps: the first keyframe's morph is a cut and adds none (got ${r.frames.length})`,
     );
     const clip = Buffer.from(r.clipB64, "base64");
     const stsz = clip.indexOf(Buffer.from("stsz"));
@@ -1361,7 +1411,10 @@ try {
         colour.fullRange === 0,
       `${tag} SPS colour is BT.709 limited range (${JSON.stringify(colour)})`,
     );
-    const pb = clip.length > 0 ? await decodeClip(clip) : { error: "no clip" };
+    const pb =
+      clip.length > 0
+        ? await decodeClip(clip, [0.4, 1.5, 2.8])
+        : { error: "no clip" };
     check(
       pb.error === undefined &&
         pb.frames.every(
@@ -1373,13 +1426,21 @@ try {
       `${tag} the clip decodes to a picture at each sampled time, not a flat colour or a bare backdrop (${JSON.stringify(pb)})`,
     );
     check(
-      pb.error === undefined && Math.abs(pb.duration - 4) <= 1 / fps + 1e-3,
-      `${tag} the decoded clip lasts the authored 4 s (${String(pb.duration)} s)`,
+      pb.error === undefined && Math.abs(pb.duration - 3) <= 1 / fps + 1e-3,
+      `${tag} the decoded clip lasts the authored 3 s (${String(pb.duration)} s)`,
     );
     const starts = r.posts.filter((p) => p.type === "start");
     check(
       starts.length === 1,
       `${tag} one flame session start (got ${starts.length})`,
+    );
+    // THE CUT: the clip opens on the first keyframe in its own renderer. A
+    // lead-in morph from the editor's scene is Points frames, encoded
+    // before the flame session posts its start.
+    const firstStart = r.posts.findIndex((p) => p.type === "start");
+    check(
+      firstStart >= 0 && r.frames[0] > firstStart,
+      `${tag} the clip opens on the first keyframe in Flame, with no Points lead-in (first start post ${firstStart}, first frame encoded after post ${r.frames[0]})`,
     );
     const sys = r.posts.filter((p) => p.type === "setSystem");
     // Per encoded frame: how many setSystem posts landed since the previous.
@@ -1456,6 +1517,10 @@ try {
       `${tag} both keyframes converged in Flame before capture`,
     );
     check(r.flagged, `${tag} both rows show as a motion block`);
+    check(
+      r.cutDisabled === true,
+      `${tag} the first row's morph field is disabled: the first keyframe is a cut`,
+    );
     await checkClip(tag, r, { fps: 30, dim: c.name });
     if (c.name !== "3D") continue;
 

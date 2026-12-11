@@ -9389,13 +9389,23 @@ export class Ui {
       row.appendChild(mode);
     }
 
+    // The first keyframe is entered by a cut (timeline.ts's playbackTimings):
+    // its stored morph is inert, so the field is disabled beside that reason
+    // rather than offering a number playback never reads. It keeps its value,
+    // which comes back to life if a reorder moves another keyframe first.
+    const cut = i === 0;
     row.appendChild(
       this.timelineTimingInput(
         "morph",
         step.morphMs,
-        "Seconds the morph into this keyframe takes",
-        `Morph seconds into keyframe ${n}`,
+        cut
+          ? "The first keyframe is a cut, so it has no morph"
+          : "Seconds the morph into this keyframe takes",
+        cut
+          ? `Morph seconds into keyframe ${n}, unused: the first keyframe is a cut`
+          : `Morph seconds into keyframe ${n}`,
         (morphMs) => this.handlers?.onTimelineStepTiming(step.id, { morphMs }),
+        cut,
       ),
     );
     row.appendChild(
@@ -9585,6 +9595,7 @@ export class Ui {
     title: string,
     ariaLabel: string,
     onCommit: (ms: number) => void,
+    disabled = false,
   ): HTMLElement {
     const wrapper = this.doc.createElement("label");
     wrapper.className = "timeline-step-timing";
@@ -9597,6 +9608,7 @@ export class Ui {
     input.step = "0.5";
     input.value = String(currentMs / 1000);
     input.title = title;
+    input.disabled = disabled;
     input.setAttribute("aria-label", ariaLabel);
     input.addEventListener("change", () => {
       const secs = Number(input.value);

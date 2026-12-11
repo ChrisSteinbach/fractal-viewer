@@ -264,7 +264,11 @@ they say more.
   rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
   encoder and the frame clock agree; clip timing is authored milliseconds,
   so frame count = duration x fps and poses at equal times match across
-  rates. Not yet at every rate: a Surface-keyframe timeline at 15 fps runs
+  rates. The duration is `timeline.ts`'s `timelineDurationMs`, which leaves
+  out the first step's morph: that step is entered by a CUT, so the clip's
+  first frame is the first keyframe in its own renderer (a render keyframe
+  parks until it converges and encodes the converged still), never a Points
+  morph from whatever the editor showed. Not yet at every rate: a Surface-keyframe timeline at 15 fps runs
   over its authored length, on every device alike (open: fr-xrf7).
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
