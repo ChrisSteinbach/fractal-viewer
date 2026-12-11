@@ -211,6 +211,8 @@ touched; `npm run gate:affected` maps a diff onto them.
 - `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
 - `scripts/cinematic-lighting.verify.mjs` — authored Surface lighting on both
   engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
+- `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
+  the user's camera: zoom through a Points round trip, keyframe pose on playback.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
   blocks export as converged moving flames and in-place Surface swaps, 3D
   and 4D.

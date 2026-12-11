@@ -125,6 +125,22 @@ they say more.
   bit-reproducible run to run once truly settled, PROVIDED the scene
   document pins its camera (a pose-less scene deterministically auto-fits,
   but does not reproduce the reporter's inspection framing).
+  THE SURFACE BAILOUT-BALL FIT IS OWED ONCE PER CLOUD FRAMING, NOT ONCE PER
+  ENTRY (`surfaceFitOwed`): the forward arms (escape, bulb, 4D chain,
+  Menger, the lattice cell) glide out to frame their ball because the
+  explorer camera was framed on escape-reset debris inside the solid. A
+  fit-intent cloud landing sets the debt and the first entry that fits
+  settles it, so a Points round trip, a device-loss re-entry, a lighting
+  variant change or Restart keep the camera the user composed. A landing
+  that did NOT fit the camera carries its own (a timeline keyframe's saved
+  pose, a gallery entry's, a restored document's): its Surface-hinted
+  entry (`enterLoadedRenderMode`'s `authoredCamera`) settles the debt
+  without fitting. Before this the fit ran on every entry, so a zoom
+  vanished on the next mode switch and a keyframe's pose lost to the fit
+  on every playback; a scaled system looked unscaled for the same reason.
+  A boot-restored camera does NOT settle it (its provenance is unknown;
+  the reloaded doc opens in Points over a cloud framing). Verified in a
+  browser; no unit test reaches this glue.
   SAVE-PNG'S ARM IS THE RENDER MODE'S, FULL STOP: a render that has not
   produced its picture yet is WAITED for behind the export
   modal (`planPngExport`'s `awaitReady`, disclosed and cancellable), never
