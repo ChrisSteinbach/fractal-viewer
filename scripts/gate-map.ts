@@ -367,6 +367,23 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // Where the camera sits at each forward Surface session entry: SESSION
+    // behaviour (the entry's fit, a Points round trip, a timeline leg's pose
+    // glide), not frames, so it is never cached. The fit radius reads the
+    // escape estimator's bounding ball.
+    name: "surface-camera-keep",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/camera-tween.ts",
+      "src/app/orbit.ts",
+      "src/app/load-hints.ts",
+      "src/app/timeline.ts",
+      "src/app/timeline-player.ts",
+      "src/fractal/escape-de.ts",
+    ],
+  },
+  {
     name: "surface-lighting-ui",
     kind: "gate",
     cost: "full-render",
