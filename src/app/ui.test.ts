@@ -2039,6 +2039,95 @@ describe("Ui three-axis panel applicability", () => {
   );
 });
 
+describe("Ui escape chain twist on a Mandelbulb session", () => {
+  // The bulb core applies the twist's 3D rows, so a lone Mandelbulb is
+  // twistable from the panel; only the w rows are refused there (the gate's
+  // note says to clear them), which makes them the rows that must stay
+  // editable.
+  const THREE_D_ROW_IDS = [
+    "chainTwistRotationXSlider",
+    "chainTwistRotationYSlider",
+    "chainTwistRotationZSlider",
+    "chainTwistOffsetXSlider",
+    "chainTwistOffsetYSlider",
+    "chainTwistOffsetZSlider",
+  ] as const;
+  const W_ROW_IDS = [
+    "chainTwistXWSlider",
+    "chainTwistYWSlider",
+    "chainTwistZWSlider",
+    "chainTwistWOffsetSlider",
+  ] as const;
+  const hidden = (id: string): boolean =>
+    (document.getElementById(id) as HTMLElement).classList.contains("hidden");
+  /** The slider and its exact-number companion, both of which must agree. */
+  const controlsDisabled = (id: string): [boolean, boolean] => {
+    const slider = document.getElementById(id) as HTMLInputElement;
+    const number = slider
+      .closest(".range-number-pair")
+      ?.querySelector(".range-number-input") as HTMLInputElement;
+    return [slider.disabled, number.disabled];
+  };
+  const bulbState = (): AppState => ({
+    ...initialState(true),
+    renderMode: "surface" as const,
+    transforms: [
+      {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        variations: [{ type: "bulb", weight: 1 }],
+      },
+    ],
+  });
+
+  it("keeps the section visible with its 3D rows editable", () => {
+    const ui = new Ui(document);
+    ui.setSurfaceSessionKind("bulb");
+    ui.updateLabels(bulbState());
+
+    expect(hidden("chainTwistSection")).toBe(false);
+    for (const id of THREE_D_ROW_IDS) {
+      expect(controlsDisabled(id), id).toEqual([false, false]);
+    }
+  });
+
+  it("keeps the static hint instead of a refusal reason", () => {
+    const ui = new Ui(document);
+    ui.setSurfaceSessionKind("bulb");
+    ui.updateLabels(bulbState());
+
+    expect(
+      document.getElementById("chainTwistHint")?.textContent?.trim(),
+    ).toMatch(/^Applies to the Surface escape-time and Mandelbulb renders/);
+  });
+
+  it("keeps an authored w row editable so it can be cleared", () => {
+    const ui = new Ui(document);
+    ui.setSurfaceSessionKind("bulb");
+    ui.updateLabels({
+      ...bulbState(),
+      chainTwist: { w: { rotation: { xw: 0.3 }, offset: 0.1 } },
+    });
+
+    expect(hidden("chainTwist4DRows")).toBe(false);
+    for (const id of W_ROW_IDS) {
+      expect(controlsDisabled(id), id).toEqual([false, false]);
+    }
+  });
+
+  it("matches an escape session's enabled rows", () => {
+    const ui = new Ui(document);
+    ui.setSurfaceSessionKind("escape");
+    ui.updateLabels(bulbState());
+
+    for (const id of THREE_D_ROW_IDS) {
+      expect(controlsDisabled(id), id).toEqual([false, false]);
+    }
+  });
+});
+
 describe("Ui condensation level band", () => {
   const row = (): HTMLElement =>
     document.getElementById("surfaceCondensationSection") as HTMLElement;
