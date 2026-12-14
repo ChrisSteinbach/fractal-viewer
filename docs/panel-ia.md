@@ -171,13 +171,14 @@ are exact:
 
 Contrast is WCAG AA for every visible panel text node against its effective
 background, in Chromium and Firefox:
-`node scripts/panel-contrast.verify.mjs` against a production build (239
-states per engine, measured 2026-12-09; `--engine=chromium|firefox` runs one).
+`node scripts/panel-contrast.verify.mjs` against a production build (241
+states per engine, measured 2026-12-14; `--engine=chromium|firefox` runs one).
 Beyond every section in every renderer, flat and 4D, and the transform
 editor's generated rows, the walk sets Flame's and Balloon's palettes to
 Custom and audits the ramp editor as opened, after a paste that loads and
 after one that is refused (the status note in its hint and its warning
-style). It audits Undo/Redo pinned over a scrolled panel, and checks there
+style). It opens the in-app colour picker by a touch tap on a custom
+backdrop swatch, in both dimensions. It audits Undo/Redo pinned over a scrolled panel, and checks there
 that Redo clears the corner menu toggle. It adds flagged Surface keyframes to
 audit the Timeline's leg verdicts in both styles, then loads keyframe 1 back
 into the editor to audit the loaded row's Replace line. It also asserts

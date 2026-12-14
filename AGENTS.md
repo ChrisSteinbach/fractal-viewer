@@ -323,7 +323,8 @@ Read the named file's entry before changing a module.
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
-  `constants`, `interactions`, `slider-scroll-guard`, `color-picker-anchor`.
+  `constants`, `interactions`, `slider-scroll-guard`, `color-picker`,
+  `color-picker-anchor`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
   `block-motion`, `drift`, `drift-policy`, `build-replay`, `exposure`,

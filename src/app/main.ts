@@ -24,6 +24,7 @@ import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
 import { wSupport } from "./rotor4";
 import type { RotorPair } from "./rotor4";
+import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import {
   AUTO_ORBIT_RATE,
@@ -960,6 +961,7 @@ async function main(): Promise<void> {
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
   installColorPickerAnchor(document);
+  installColorPicker(document);
   // Editing-workspace chrome, not document state: switching it never enters
   // undo, share links, scene files, or point generation. The preference stays
   // dormant through other renderers and resumes on return to Points.
