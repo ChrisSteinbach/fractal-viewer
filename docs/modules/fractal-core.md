@@ -157,7 +157,8 @@ they say more.
 - `morph.ts` — pure interpolation (`lerpSystem`): endpoint-exact at t=0/1,
   rotation lerped nearest-turn, transform-count mismatches fade surplus by
   weight, flat↔4D continuous via derived w-scale, kaleidoscope crossfade
-  (identity tuple = order/plane/twist; twist never interpolates). Optional
+  (identity tuple = order/plane/twist; that twist never interpolates; the
+  CHAIN twist block does, `lerpTwist`). Optional
   fold lengths lerp against their CLASSIC defaults; `Transform.post` lerps
   entrywise against IDENTITY. In both families both-absent stays absent.
   A variation list active on one side only fades against the other side's

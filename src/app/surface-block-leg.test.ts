@@ -146,22 +146,62 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
     });
   });
 
-  it("refuses a chain twist that differs between the keyframes", () => {
+  it.each([
+    ["a Mandelbulb", "mandelbulbClassic", "bulb"],
+    ["an escape-time chain", "mandelboxClassic", "escape"],
+  ] as const)(
+    "admits a chain twist that differs between %s's keyframes",
+    (_name, preset, kind) => {
+      const from: SurfaceBlockLegEnd = {
+        ...presetEnd(preset),
+        chainTwist: { rotation: [0.4, 0, 0] },
+      };
+      const to: SurfaceBlockLegEnd = {
+        ...from,
+        chainTwist: { rotation: [0.9, 0, 0], offset: [0.2, 0, 0] },
+      };
+
+      const verdict = admitSurfaceBlockLeg(from, to, {
+        computeAvailable: true,
+      });
+
+      expect(verdict).toEqual({ admitted: true, kind });
+    },
+  );
+
+  it.each([
+    ["a Mandelbulb", "mandelbulbClassic", "bulb"],
+    ["an escape-time chain", "mandelboxClassic", "escape"],
+  ] as const)(
+    "admits a chain twist authored at one of %s's keyframes only",
+    (_name, preset, kind) => {
+      const from = presetEnd(preset);
+      const to: SurfaceBlockLegEnd = {
+        ...from,
+        chainTwist: { rotation: [0.6, 0.3, 0] },
+      };
+
+      const verdict = admitSurfaceBlockLeg(from, to, {
+        computeAvailable: true,
+      });
+
+      expect(verdict).toEqual({ admitted: true, kind });
+    },
+  );
+
+  it("admits a w-plane twist that differs between a 4D chain's keyframes", () => {
     const from: SurfaceBlockLegEnd = {
       ...presetEnd("mandelboxClassic"),
-      chainTwist: { rotation: [0.4, 0, 0] },
+      chainTwist: { w: { rotation: { xw: 0.3 } } },
     };
     const to: SurfaceBlockLegEnd = {
       ...from,
-      chainTwist: { rotation: [0.9, 0, 0] },
+      chainTwist: { w: { rotation: { xw: 0.8 } } },
     };
 
     const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
 
-    expect(verdict).toMatchObject({
-      admitted: false,
-      reason: "the chain twist differs between the keyframes",
-    });
+    expect(verdict).toEqual({ admitted: true, kind: "escape4" });
   });
 
   it("refuses a balloon that is on at one keyframe only", () => {

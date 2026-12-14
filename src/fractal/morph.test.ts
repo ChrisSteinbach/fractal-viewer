@@ -10,6 +10,7 @@ import {
   lerpSphairahedron,
   lerpSystem,
   lerpTiling,
+  lerpTwist,
   nearestAngle,
 } from "./morph";
 import type { MorphSystem } from "./morph";
@@ -19,6 +20,7 @@ import { PEACE_SIGN_SHAPE, GEAR_SHAPE } from "./shapes";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { TilingSpec } from "./tiling";
 import type { ShapeTrap } from "./types";
+import type { TwistAuthored } from "./twist";
 import { VARIATION_TYPES } from "./types";
 import type { Transform, VariationType } from "./types";
 import {
@@ -1041,6 +1043,67 @@ describe("lerpSystem finalTransform", () => {
     const a = system({ finalTransform: null });
     const b = system({ finalTransform: null });
     expect(lerpSystem(a, b, 0.5).finalTransform).toBeNull();
+  });
+});
+
+describe("lerpSystem chain twist", () => {
+  it("glides the twist's angles and offset between two twisted systems", () => {
+    const a = system({
+      chainTwist: { rotation: [0.2, 0, 0], offset: [0, 0.4, 0] },
+    });
+    const b = system({
+      chainTwist: { rotation: [0.6, 0, 0], offset: [0, 0.8, 0] },
+    });
+
+    const mid = lerpSystem(a, b, 0.5).chainTwist;
+
+    expect(mid?.rotation?.[0]).toBeCloseTo(0.4);
+    expect(mid?.offset?.[1]).toBeCloseTo(0.6);
+  });
+
+  it("grows a one-sided twist from the untwisted chain", () => {
+    const a = system({});
+    const b = system({ chainTwist: { rotation: [0.8, 0, 0] } });
+
+    expect(lerpSystem(a, b, 0.25).chainTwist).toEqual({
+      rotation: [0.2, 0, 0],
+    });
+  });
+
+  it("stays absent when neither side is twisted", () => {
+    expect(lerpSystem(system({}), system({}), 0.5)).not.toHaveProperty(
+      "chainTwist",
+    );
+  });
+
+  it("turns an angle the short way around", () => {
+    const mid = lerpTwist(
+      { rotation: [3, 0, 0] },
+      { rotation: [-3, 0, 0] },
+      0.5,
+    );
+
+    expect(mid?.rotation?.[0]).toBeCloseTo(Math.PI);
+  });
+
+  it("glides the 4D planes and offset, turning a plane the short way", () => {
+    const mid = lerpTwist(
+      { w: { rotation: { xw: 3, yw: 0.2 } } },
+      { w: { rotation: { xw: -3 }, offset: 1 } },
+      0.5,
+    );
+
+    expect(mid?.w?.rotation?.xw).toBeCloseTo(Math.PI);
+    expect(mid?.w?.rotation?.yw).toBeCloseTo(0.1);
+    expect(mid?.w?.offset).toBeCloseTo(0.5);
+  });
+
+  it("pops to the target's block, unchanged, when a side cannot be resolved", () => {
+    const unreadable = { bend: 1 } as TwistAuthored;
+
+    expect(lerpTwist({ rotation: [1, 0, 0] }, unreadable, 0.25)).toBe(
+      unreadable,
+    );
   });
 });
 

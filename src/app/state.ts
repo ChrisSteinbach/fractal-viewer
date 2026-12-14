@@ -4001,6 +4001,7 @@ export function morphSystemOf(
     | "condensationDepthBand"
     | "tiling"
     | "sphairahedron"
+    | "chainTwist"
   >,
 ): MorphSystem {
   return {
@@ -4011,5 +4012,6 @@ export function morphSystemOf(
     condensationDepthBand: s.condensationDepthBand ?? null,
     tiling: s.tiling ?? null,
     sphairahedron: s.sphairahedron ?? null,
+    chainTwist: s.chainTwist ?? null,
   };
 }

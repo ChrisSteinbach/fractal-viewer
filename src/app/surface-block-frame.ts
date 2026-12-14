@@ -13,9 +13,8 @@
  *
  * The session's entry fixes everything here but the system
  * ({@link SurfaceBlockSession}): the route kind, the compute create-target's
- * balloon and floor flags, the document fields `lerpSystem` does not carry
- * (the hybrid schedule and the live chain twist, which admission rule 2
- * holds equal at both ends), the shape trap, and whether the session's
+ * balloon and floor flags, the hybrid schedule (which `lerpSystem` does not
+ * carry and admission rule 2 holds equal at both ends), the shape trap, and whether the session's
  * material wire admitted optics. A block never tiles: the player refuses a
  * tiled leg in place and plays it classically, because the tiling's
  * resolution and the lattice camera are session-entry choreography.
@@ -79,8 +78,6 @@ export interface SurfaceBlockSession {
    * descent's floor yields to its balloon, a forward orbit's never has to. */
   groundPlane: boolean;
   schedule: HybridSchedule | null;
-  /** A LIVE chain twist (the forward kinds), else null. */
-  chainTwist: TwistAuthored | null;
   /** The forward kinds' trap, which the compute kernels bake at create;
    * null for the descents, and under a live twist. */
   shapeTrap: ShapeTrap | null;
@@ -100,7 +97,8 @@ export interface SurfaceBlockSessionDocument {
 /**
  * The session a document's entry on `kind` creates, given the material wire
  * that entry installed (`materials`, the scene's stored session wire). The
- * flags resolve exactly as main.ts's entries resolve them.
+ * flags resolve exactly as main.ts's entries resolve them. The chain twist
+ * is not fixed here: each frame reads its own system's.
  */
 export function surfaceBlockSessionOf(
   kind: SurfaceBlockKind,
@@ -108,10 +106,7 @@ export function surfaceBlockSessionOf(
   materials: SurfaceMaterialSlots | null,
 ): SurfaceBlockSession {
   const descent = kind === "ifs" || kind === "ifs4";
-  const twist =
-    chainTwistGate(doc.chainTwist).verdict === "live"
-      ? (doc.chainTwist ?? null)
-      : null;
+  const twisted = chainTwistGate(doc.chainTwist).verdict === "live";
   return {
     kind,
     balloon: descent && doc.balloonEcho,
@@ -119,10 +114,9 @@ export function surfaceBlockSessionOf(
       ? doc.groundPlane && !doc.balloonEcho
       : doc.groundPlane,
     schedule: doc.schedule ?? null,
-    chainTwist: descent ? null : twist,
     // A live twist refuses the trap (the eligibility's combination policy),
     // so a twisted chain's entry bakes none.
-    shapeTrap: descent || twist !== null ? null : (doc.shapeTrap ?? null),
+    shapeTrap: descent || twisted ? null : (doc.shapeTrap ?? null),
     admitOptics: materials?.optics === true,
   };
 }
@@ -287,7 +281,7 @@ export function buildSurfaceBlockFrame(
             transforms,
             finalTransform,
             symmetry,
-            session.chainTwist,
+            system.chainTwist,
           ),
         },
         transforms,
@@ -300,7 +294,7 @@ export function buildSurfaceBlockFrame(
             transforms,
             finalTransform,
             symmetry,
-            session.chainTwist,
+            system.chainTwist,
           ),
         },
         transforms,
@@ -313,7 +307,7 @@ export function buildSurfaceBlockFrame(
             transforms,
             finalTransform,
             symmetry,
-            session.chainTwist,
+            system.chainTwist,
           ),
         },
         transforms,
