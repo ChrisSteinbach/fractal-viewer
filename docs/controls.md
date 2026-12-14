@@ -852,7 +852,8 @@ morphs into place instead of snapping (see **Presets** below).
   the **Levels** band described above. Forward-orbit sessions replace it
   with a **Shape trap** section and a matching **Shape
   trap** color source. Choose any bundled trap shape, **Custom shape**, or
-  **None**, then set its orbit-space size and X/Y/Z position. The shared flat
+  **None**, then set its orbit-space size, X/Y/Z position and X/Y/Z rotation
+  in degrees. The shared flat
   composer authors up to eight sphere, box, torus, capsule, or parameterized
   gear parts, each with its own offset, rotation, and uniform scale. Parts fold
   left-to-right as unions or intersections; the first is always a union. It
