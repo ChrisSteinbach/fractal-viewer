@@ -950,8 +950,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   device. Their exact-value boxes take flam3 precision, not the slider's step:
   four decimals for position, scale, shear and weight (what a link keeps) and
   two for degrees, the 4D group's W rows alike, so an imported genome's
-  0.3705 or 79.01° can be typed back. A typed **Weight** above 20 widens the
-  slider to itself instead of being refused. In flat Points the sliders track the guide box live and stay in sync
+  0.3705 or 79.01° can be typed back. Some rows take a typed value past the
+  slider's span and stretch the slider to reach it: any **Weight** above 20,
+  any **Position** (W included), a variation weight up to ±100, and a
+  **Scale** (W included) down to 0, a flat axis such as a Julia sheet or a
+  fern stem. Resizing a guide box leaves a flat axis flat. In flat Points the sliders track the guide box live and stay in sync
   with the drag gestures above. Elsewhere the same editor authors the document
   without exposing a stale guide box. Points geometry follows **Auto-update on
   change**. A flat, Balloon-off Flame or Solid restarts once when a slider,

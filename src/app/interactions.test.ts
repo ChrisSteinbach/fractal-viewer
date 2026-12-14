@@ -58,8 +58,17 @@ describe("resizeGuideComponent", () => {
     expect(resizeGuideComponent(-0.06, 0.5)).toBe(-MIN_GUIDE_SCALE);
   });
 
-  it("grows a zero component to the positive floor", () => {
-    expect(resizeGuideComponent(0, 1.05)).toBe(MIN_GUIDE_SCALE);
+  it("leaves a flat axis flat", () => {
+    expect(resizeGuideComponent(0, 1.05)).toBe(0);
+  });
+
+  it("does not raise a component already below the floor", () => {
+    expect(resizeGuideComponent(0.001, 0.95)).toBe(0.001);
+    expect(resizeGuideComponent(-0.001, 0.95)).toBe(-0.001);
+  });
+
+  it("still grows a component from below the floor", () => {
+    expect(resizeGuideComponent(0.001, 1.05)).toBeCloseTo(0.00105);
   });
 });
 

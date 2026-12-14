@@ -1335,10 +1335,13 @@ export const MAX_COLOR_GAMMA = 5;
 export const DEFAULT_FOUR_D_COLOR: FourDColorMode = "wBlueOrange";
 /**
  * 4D per-map extension ranges — see `fractal/types.ts`'s
- * `WExtension`. Nothing in THIS module uses them yet: `persist.ts` imports
- * them now to clamp `w` fields on decode, and the upcoming single-editor task
- * will import these same constants for its own sliders, so the wire format
- * and the widget that edits it share one source and can never drift apart.
+ * `WExtension`. The editor's sliders span these, and `persist.ts` clamps the
+ * angles, shears and the scale CEILING to them on decode.
+ *
+ * POSITION AND THE SCALE FLOOR ARE SLIDER SPANS, NOT THE DOMAIN. The exact
+ * box widens past `MIN`/`MAX_W_POSITION` and below `MIN_W_SCALE` (down to 0,
+ * a flat axis), as the 3D rows do, so the wire accepts any finite position
+ * and any magnitude up to `MAX_W_SCALE`.
  *
  * `MIN`/`MAX_W_POSITION`, `_SCALE`, and `_ANGLE` are the retired 4D per-map
  * editor's slider ranges (`index.html`'s `fourDPosWSlider`/`fourDScaleWSlider`

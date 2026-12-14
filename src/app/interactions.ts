@@ -93,14 +93,15 @@ type OrbitMode = "none" | "rotate" | "pan" | "dolly-pan";
  * One component of a guide-box resize: multiply the magnitude by `factor` and
  * clamp it to the guide range, preserving the component's sign — a mirrored
  * (negative-scale) axis stays mirrored through a pinch or wheel resize.
- * A zero component grows to the positive floor, matching the old
- * clamp-up behavior. Exported for tests.
+ * The floor never RAISES a component already below it (a typed flat axis, a
+ * fern stem at 0.001): 0 stays 0, so resizing a flat box keeps it flat.
+ * Exported for tests.
  */
 export function resizeGuideComponent(value: number, factor: number): number {
   const sign = value < 0 ? -1 : 1;
-  return (
-    sign * clamp(Math.abs(value) * factor, MIN_GUIDE_SCALE, MAX_GUIDE_SCALE)
-  );
+  const magnitude = Math.abs(value);
+  const floor = Math.min(MIN_GUIDE_SCALE, magnitude);
+  return sign * clamp(magnitude * factor, floor, MAX_GUIDE_SCALE);
 }
 
 /**

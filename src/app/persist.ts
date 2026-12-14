@@ -9,7 +9,7 @@
  * module stays fully testable without a real DOM.
  */
 import { isIdentityAffine } from "../fractal/affine";
-import { isFlatTransform, wPostIsIdentity } from "../fractal/affine4";
+import { wPostIsIdentity } from "../fractal/affine4";
 import { resolveHighlightPower } from "../fractal/flame";
 import { authorDepthLift, resolveDepthLift } from "../fractal/depth-lift";
 import {
@@ -92,12 +92,9 @@ import {
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   DEFAULT_SYMMETRY_PLANE,
   MAX_W_ANGLE,
-  MAX_W_POSITION,
   MAX_W_SCALE,
   MAX_W_SHEAR,
   MIN_W_ANGLE,
-  MIN_W_POSITION,
-  MIN_W_SCALE,
   MIN_W_SHEAR,
   PARAM,
   RENDER_STYLES,
@@ -2016,17 +2013,16 @@ function decodeWField(raw: unknown, min: number, max: number): number | null {
  * Decode the one SIGNED `w` leaf: `w.scale`, whose sign is a 4D reflection
  * (the editor expresses it as a magnitude slider plus a Mirror W
  * toggle, the 4D counterpart of the 3D scale channel's own treatment).
- * Same coerce/reject contract as {@link decodeWField}, but the
- * [`MIN_W_SCALE`, `MAX_W_SCALE`] clamp applies to the MAGNITUDE with the
- * sign preserved, so a hand-authored negative w.scale survives decode
- * instead of being crushed up to +MIN_W_SCALE. An explicit 0 still clamps
- * up to +MIN_W_SCALE, exactly as before.
+ * Same coerce/reject contract as {@link decodeWField}, but the clamp applies
+ * to the MAGNITUDE with the sign preserved, so a hand-authored negative
+ * w.scale survives decode. It has a ceiling ({@link MAX_W_SCALE}) and no
+ * floor: 0 is a flat axis the editor can author, as the 3D scales are.
  */
 function decodeWScale(raw: unknown): number | null {
   if (raw === null) return null;
   const n = Number(raw);
   if (!Number.isFinite(n)) return null;
-  const magnitude = clamp(Math.abs(n), MIN_W_SCALE, MAX_W_SCALE);
+  const magnitude = Math.min(Math.abs(n), MAX_W_SCALE);
   return n < 0 ? -magnitude : magnitude;
 }
 
@@ -2099,7 +2095,8 @@ function encodeWChannels(
 function decodeWChannels(raw: Record<string, unknown>): WExtension | null {
   const wExt: WExtension = {};
   if (raw.position !== undefined) {
-    const position = decodeWField(raw.position, MIN_W_POSITION, MAX_W_POSITION);
+    // Unclamped like the 3D position: the slider's ±1.5 is not the domain.
+    const position = decodeWField(raw.position, -Infinity, Infinity);
     if (position === null) return null;
     wExt.position = position;
   }
@@ -4143,16 +4140,16 @@ function encodeTransform(
     // absent row — so t.chaos is an array here.
     e.chaos = (t.chaos as number[]).map(geometryNumber);
   }
-  if (!isFlatTransform(t)) {
-    // Safe: isFlatTransform only returns false when `t.w` is present (an
-    // absent block is always flat — see its doc).
-    const tw = t.w as WExtension;
-    const w = encodeWChannels(tw, geometryNumber);
+  if (t.w) {
+    const w = encodeWChannels(t.w, geometryNumber);
     // The post's w-plane block: written only while it is not the identity
     // (wPostIsIdentity), so an untouched block encodes as nothing at all.
-    if (tw.post && !wPostIsIdentity(tw.post))
-      w.post = encodeWChannels(tw.post, geometryNumber);
-    e.w = w;
+    if (t.w.post && !wPostIsIdentity(t.w.post))
+      w.post = encodeWChannels(t.w.post, geometryNumber);
+    // Written whenever anything survives, NOT only for a non-flat map: an
+    // explicit `scale: 0` is flat on its own, yet beside a 4D map it means
+    // "collapse w", where an absent scale is derived from the 3D three.
+    if (Object.keys(w).length > 0) e.w = w;
   }
   const finish = encodeFinish(t.finish);
   if (finish !== undefined) e.finish = finish;

@@ -101,7 +101,6 @@ import {
   MAX_SURFACE_COLOR_SPEED,
   MAX_SYMMETRY_ORDER,
   MAX_W_ANGLE,
-  MAX_W_POSITION,
   MAX_W_SCALE,
   MAX_W_SHEAR,
   MIN_BALLOON_RADIUS,
@@ -119,8 +118,6 @@ import {
   MIN_SOLID_ITERATIONS,
   MIN_SOLID_RESOLUTION,
   MIN_SYMMETRY_ORDER,
-  MIN_W_POSITION,
-  MIN_W_SCALE,
   PARAM,
   initialState,
   setSymmetryOrder,
@@ -2893,41 +2890,24 @@ describe("decodeScene transform w (4D extension)", () => {
     expect(decodeScene("v1=" + b64url(JSON.stringify(raw)))).toBeNull();
   });
 
-  it("clamps an out-of-range w.position above the maximum down to the max", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          w: { position: 99 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].w).toStrictEqual({
-      position: MAX_W_POSITION,
-    });
-  });
-
-  it("clamps an out-of-range w.position below the minimum up to the min", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          w: { position: -99 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].w).toStrictEqual({
-      position: MIN_W_POSITION,
-    });
-  });
+  it.each([99, -99])(
+    "keeps w.position %d, past the slider's span, like the 3D position",
+    (position) => {
+      const raw = {
+        ...baseSnapshot(),
+        transforms: [
+          {
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [0.5, 0.5, 0.5],
+            w: { position },
+          },
+        ],
+      };
+      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+      expect(result!.transforms[0].w).toStrictEqual({ position });
+    },
+  );
 
   it("clamps an out-of-range w.scale above the maximum down to the max", () => {
     const raw = {
@@ -2945,21 +2925,24 @@ describe("decodeScene transform w (4D extension)", () => {
     expect(result!.transforms[0].w).toStrictEqual({ scale: MAX_W_SCALE });
   });
 
-  it("clamps an out-of-range w.scale below the minimum up to the min", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          w: { scale: 0.001 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].w).toStrictEqual({ scale: MIN_W_SCALE });
-  });
+  it.each([0, 0.001, -0.001])(
+    "keeps w.scale %d, below the slider's floor: a flat or nearly flat axis",
+    (scale) => {
+      const raw = {
+        ...baseSnapshot(),
+        transforms: [
+          {
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [0.5, 0.5, 0.5],
+            w: { scale },
+          },
+        ],
+      };
+      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+      expect(result!.transforms[0].w).toStrictEqual({ scale });
+    },
+  );
 
   it("round-trips a negative w.scale (a 4D reflection) through encode/decode", () => {
     const s: SceneSnapshot = {
@@ -2989,22 +2972,6 @@ describe("decodeScene transform w (4D extension)", () => {
     };
     const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
     expect(result!.transforms[0].w).toStrictEqual({ scale: -MAX_W_SCALE });
-  });
-
-  it("clamps a tiny negative w.scale up to the min magnitude, preserving the sign", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          w: { scale: -0.001 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].w).toStrictEqual({ scale: -MIN_W_SCALE });
   });
 
   it("clamps an out-of-range w.rotation.zw down to the max angle", () => {
