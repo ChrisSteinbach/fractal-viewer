@@ -760,6 +760,9 @@ export interface UiHandlers {
    * per-browser viewer pref (like the motion toggles' autoMotion), and
    * flipping it off mid-grind takes effect immediately. */
   onSurfacePreviewToggle: (checked: boolean) => void;
+  /** The "Show light markers" checkbox moved: a per-browser viewer pref for
+   * the light guides over Surface and Solid renders. */
+  onLightMarkersToggle: (checked: boolean) => void;
   /** The progress row's "Skip preview" button was clicked: abandon the
    * in-flight preview and start the full-detail render of this view now.
    * One-shot — the next move previews as usual. */
@@ -4089,6 +4092,8 @@ export class Ui {
   // from a grinding preview — shown exactly while setSurfaceProgress
   // reports a skippable phase, hidden with the row.
   private readonly surfacePreviewToggle: HTMLInputElement;
+  private readonly lightMarkersRow: HTMLElement;
+  private readonly lightMarkersToggle: HTMLInputElement;
   private readonly surfaceSkipPreviewBtn: HTMLButtonElement;
   /** One stable Quality accordion with one contextual control group per
    * renderer. The section itself never moves or closes on a mode switch. */
@@ -4945,6 +4950,8 @@ export class Ui {
     );
     this.surfaceProgress = this.byId("surfaceProgress");
     this.surfacePreviewToggle = this.byId("surfacePreviewToggle");
+    this.lightMarkersRow = this.byId("lightMarkersRow");
+    this.lightMarkersToggle = this.byId("lightMarkersToggle");
     this.surfaceSkipPreviewBtn = this.byId("surfaceSkipPreviewBtn");
     this.rendererQualityControls = {
       points: this.byId("pointsQualityControls"),
@@ -5969,6 +5976,9 @@ export class Ui {
     });
     this.surfacePreviewToggle.addEventListener("change", () => {
       handlers.onSurfacePreviewToggle(this.surfacePreviewToggle.checked);
+    });
+    this.lightMarkersToggle.addEventListener("change", () => {
+      handlers.onLightMarkersToggle(this.lightMarkersToggle.checked);
     });
     this.surfaceSkipPreviewBtn.addEventListener("click", () => {
       handlers.onSurfaceSkipPreview();
@@ -7532,6 +7542,12 @@ export class Ui {
     // The classic light's rows also show in Points while no lights are
     // placed: they steer the Light marker there, and Surface reads them on its
     // next entry. A placed rig overrides them, so Points drops them then.
+    // View / Device, browser lifetime: only Surface and Solid read it. Points
+    // shows its guides while the Lighting section is open; Flame is unlit.
+    this.lightMarkersRow.classList.toggle(
+      "hidden",
+      state.renderMode !== "surface" && state.renderMode !== "solid",
+    );
     this.surfaceRendererLightingGroup.classList.toggle(
       "hidden",
       surfaceInspectorApplicability.kind !== "enabled" &&
@@ -10379,6 +10395,12 @@ export class Ui {
    * a one-time write, not a sync. */
   setSurfacePreviewToggle(on: boolean): void {
     this.surfacePreviewToggle.checked = on;
+  }
+
+  /** Seed "Show light markers" from the stored viewer pref at boot, the
+   * {@link setSurfacePreviewToggle} discipline. */
+  setLightMarkersToggle(on: boolean): void {
+    this.lightMarkersToggle.checked = on;
   }
 
   /** Disclose a diagnostic query override beside the authored choice; no

@@ -81,7 +81,8 @@ they say more.
   never the URL/hash/`history`. Never-throwing load with strict validation
   (`false` is a real choice and survives); writes go through
   `updateViewerPrefs` (merge over stored — a bare save of one field would
-  drop the others). Two prefs: `autoMotion` — one visible Automatic motion
+  drop the others). Three prefs: `lightMarkers` — the light guides over
+  Surface and Solid renders, off unless chosen; `autoMotion` — one visible Automatic motion
   checkbox and shared 3D auto-orbit / 4D auto-tumble choice, `undefined` =
   never chosen, so boot follows
   prefers-reduced-motion — and `surfacePreview` — the surface

@@ -184,6 +184,7 @@ function noopHandlers(): UiHandlers {
     onContinuousZoomReset: vi.fn(),
     onAutoOrbitSpeedInput: vi.fn(),
     onSurfacePreviewToggle: vi.fn(),
+    onLightMarkersToggle: vi.fn(),
     onSurfaceSkipPreview: vi.fn(),
     onFourDSliceToggle: vi.fn(),
     onFourDSliceInput: vi.fn(),
@@ -11682,6 +11683,34 @@ describe("Ui surface quick-previews toggle", () => {
     ui.setSurfacePreviewToggle(false);
     expect(toggle().checked).toBe(false);
     expect(handlers.onSurfacePreviewToggle).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ui light markers switch", () => {
+  const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
+
+  it.each([
+    ["points", true],
+    ["flame", true],
+    ["solid", false],
+    ["surface", false],
+  ] as const)("in %s mode its row is hidden: %s", (renderMode, hidden) => {
+    const ui = new Ui(document);
+
+    ui.updateLabels({ ...initialState(true), renderMode });
+
+    expect(byId("lightMarkersRow").classList.contains("hidden")).toBe(hidden);
+  });
+
+  it("ships off, and reports the checkbox as it moves", () => {
+    const ui = new Ui(document);
+    const handlers = noopHandlers();
+    ui.bind(handlers);
+    expect(byId("lightMarkersToggle").checked).toBe(false);
+
+    byId("lightMarkersToggle").click();
+
+    expect(handlers.onLightMarkersToggle).toHaveBeenCalledWith(true);
   });
 });
 

@@ -1141,6 +1141,8 @@ async function main(): Promise<void> {
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {
       recorderActive = recording;
+      // Before any frame after captureStream() can paint.
+      syncLightGuideCapture();
       ui.setRecordingState(recording ? formatElapsed(0) : null);
       // A finalized clip ends an export run's recording half however it
       // stopped — see timelineExporting's doc.
@@ -1416,6 +1418,9 @@ async function main(): Promise<void> {
   // Programmatic `checked` writes fire no change event, so this seed cannot
   // re-enter the handler (which would re-save the pref at boot).
   ui.setSurfacePreviewToggle(surfacePreviewsEnabled);
+  // Light guides over Surface and Solid renders: per browser, off until asked.
+  let lightMarkers = viewerPrefs.lightMarkers === true;
+  ui.setLightMarkersToggle(lightMarkers);
 
   // Shared frame clock for automatic motion (4D tumble and 3D auto-orbit).
   // Points advances either mechanism; flat Solid advances its live camera
@@ -8118,6 +8123,8 @@ async function main(): Promise<void> {
   // zoom or a scaled system was reset on the next switch, and a timeline
   // keyframe's saved pose lost to it on every playback.
   let surfaceFitOwed = true;
+  // The forward session's object radius about the origin, null otherwise.
+  let forwardObjectRadius: number | null = null;
   // The sphere-inversion construction the live Surface session froze at
   // create (null for every other kind), and the authored block JSON the
   // session was entered with — the construction-edit restart's comparison
@@ -8179,6 +8186,8 @@ async function main(): Promise<void> {
         preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
       preserveSurfaceCameraOnNextEntry = false;
       surfaceLatticePresentation = null;
+      // A forward arm names its object's radius at its camera fit, below.
+      forwardObjectRadius = null;
       surfaceSessionBlockKind = null;
       surfaceSessionSphereInversion = null;
       surfaceSessionSphereInversionBlock = JSON.stringify(
@@ -8331,6 +8340,8 @@ async function main(): Promise<void> {
       // debris inside the solid). ONE definition for all four — they each
       // restated this box, and each gated it on the same preserve flag.
       const fitBallCamera = (r: number): void => {
+        forwardObjectRadius = r;
+        refreshSurfaceLightGuides();
         if (preserveCamera) return;
         surfaceFitOwed = false;
         cameraTween.fitToBounds(
@@ -10308,6 +10319,11 @@ async function main(): Promise<void> {
    * the cloud on screen, or the subject construction's own ball where that
    * cloud is empty (the sphaira families' infinite constructions). */
   function lightMarkerBall(): { center: Vec3; radius: number } {
+    // A forward Surface session's cloud is escape debris inside the object,
+    // so its own ball is the subject's bound.
+    if (state.renderMode === "surface" && forwardObjectRadius !== null) {
+      return { center: [0, 0, 0], radius: forwardObjectRadius };
+    }
     const b = attractorFramingBounds();
     const radius = b
       ? 0.5 * Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ)
@@ -10322,14 +10338,29 @@ async function main(): Promise<void> {
   }
 
   function refreshSurfaceLightGuides(): void {
+    const mode = state.renderMode;
+    // Solid ignores placed lights: it always shades with its own angles.
+    const angles = mode === "solid" ? state.solid : state.surface;
     scene.setSurfaceLightGuides(
-      state.surface.lighting,
-      state.renderMode === "points" && ui.surfaceLightingEditorOpen(),
+      mode === "solid" ? undefined : state.surface.lighting,
+      mode === "points"
+        ? ui.surfaceLightingEditorOpen()
+        : lightMarkers && (mode === "surface" || mode === "solid"),
       {
-        azimuth: state.surface.lightAzimuth,
-        elevation: state.surface.lightElevation,
+        azimuth: angles.lightAzimuth,
+        elevation: angles.lightElevation,
         ...lightMarkerBall(),
       },
+    );
+  }
+
+  /** Keep the guides out of any clip read from the canvas. */
+  function syncLightGuideCapture(): void {
+    scene.setLightGuidesSuppressed(
+      recorderActive ||
+        offlineExportPending ||
+        motionExportPending ||
+        motionExportStop !== null,
     );
   }
 
@@ -15094,6 +15125,11 @@ async function main(): Promise<void> {
     },
     // The surface preview tier under user control. Off abandons an active
     // preview and starts the full render; On invalidates the parked view.
+    onLightMarkersToggle: (checked) => {
+      lightMarkers = checked;
+      updateViewerPrefs({ lightMarkers: checked });
+      refreshSurfaceLightGuides();
+    },
     onSurfacePreviewToggle: (checked) => {
       surfacePreviewsEnabled = checked;
       updateViewerPrefs({ surfacePreview: checked });
@@ -15740,6 +15776,7 @@ async function main(): Promise<void> {
   }
 
   function tickRender(now: number, force: boolean): void {
+    syncLightGuideCapture();
     if (state.renderMode === "solid") {
       // Flat Solid is world-space: the camera turntable is independent of
       // voxel accumulation, so it remains live without restarting or

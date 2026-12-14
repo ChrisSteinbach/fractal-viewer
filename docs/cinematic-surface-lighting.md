@@ -620,6 +620,15 @@ diagonals of the cloud's framing box from its center, along the same
 at 80% and a rig replaces the marker with its own guides. Solid's separate
 light has no Points marker.
 
+Surface and Solid draw the same guides only when **Show light markers** asks
+(View section, off by default, a `viewer-prefs.ts` preference that never rides
+the `#v1=` hash): those modes show a finished image. `scene.ts` draws them
+inside `blitSurface` whenever the target is the canvas, which every Surface
+present ends in on both engines, and after Solid's raymarch, so a guide change
+re-presents a retained frame and never re-traces it. Saved PNGs and thumbnails
+paint with the guides off, and they are suppressed while a clip records or
+exports. Nothing occludes them.
+
 `scene.ts` draws the aids after the point-cloud pass so fog, bloom and EDL do
 not obscure them. At most two guides live for the page lifetime; edits reuse
 their geometry and materials, and labels redraw only for color/off changes.
