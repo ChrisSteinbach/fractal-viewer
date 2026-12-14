@@ -369,6 +369,12 @@ included) for every on-axis query; in 4D the same holds for an xy-plane twist
 on `(z, w)`-axis queries, and a flat chain with a 3D-only twist estimates
 exactly what the 3D module estimates at `w = 0` (the 3D-lift anchor, `toBe`).
 
+A MORPH GLIDES THE TWIST (`morph.ts`'s `lerpTwist`): angles through the
+nearest turn (the `w` planes too), offsets linearly, an absent block reading
+as the neutral twist. Nothing about a twist compiles into either engine's
+program, so a continuous-motion Surface leg draws it in place. Only Surface
+shows it: the Points and Flame morphs render the untwisted chain.
+
 ## Per-link fold lengths
 
 EACH LINK CARRIES ITS OWN FOLD LENGTHS (`EscapeLink`'s

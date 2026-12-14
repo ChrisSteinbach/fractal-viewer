@@ -12,7 +12,9 @@ import {
   PRESET_TRAPS,
   presetTransforms,
 } from "../fractal/presets";
+import { buildBulbDE } from "../fractal/bulb-de";
 import { buildSurfaceDE } from "../fractal/surface-de";
+import type { Vec3 } from "../fractal/types";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import type { Transform } from "../fractal/types";
 import {
@@ -34,7 +36,7 @@ import {
 
 const XZ = { order: 1, plane: "xz" } as const;
 
-/** A plain session of `kind`: no balloon, floor, schedule, twist or trap. */
+/** A plain session of `kind`: no balloon, floor, schedule or trap. */
 function session(
   kind: SurfaceBlockSession["kind"],
   overrides: Partial<SurfaceBlockSession> = {},
@@ -44,7 +46,6 @@ function session(
     balloon: false,
     groundPlane: false,
     schedule: null,
-    chainTwist: null,
     shapeTrap: null,
     admitOptics: false,
     ...overrides,
@@ -181,6 +182,22 @@ describe("buildSurfaceBlockFrame", () => {
       surfaceSlotColors(transforms, [surfaceForwardSlot(transforms)]),
     );
     expect(frame.trapIndices).toEqual([0]);
+  });
+
+  it("builds a forward frame under the chain twist of its own system", () => {
+    const transforms = presetTransforms("mandelbulbClassic");
+    const chainTwist = { rotation: [0.7, 0, 0] as Vec3 };
+
+    const frame = buildSurfaceBlockFrame(session("bulb"), {
+      transforms,
+      finalTransform: null,
+      symmetry: XZ,
+      chainTwist,
+    });
+
+    expect(frame.built.de).toEqual(
+      buildBulbDE(transforms, null, XZ, chainTwist),
+    );
   });
 
   it("builds a 4D escape chain's frame on the 4D chain builder", () => {

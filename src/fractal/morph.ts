@@ -39,6 +39,9 @@
  *   `[linear 1]`: an absent or all-inactive list leaves the map affine, and
  *   that is what it renders. Fading from nothing instead shrank the attractor
  *   toward a point near the empty end. See {@link lerpVariations}.
+ * - The chain twist is a fixed rigid motion per orbit link, so it glides:
+ *   angles through the nearest turn, offsets linearly, an absent field
+ *   reading as the neutral twist. See {@link lerpTwist}.
  * - `symmetry`'s order/plane/twist are discrete and cannot interpolate, but its
  *   VISUAL WEIGHT can: when the two sides' kaleidoscopes differ —
  *   the identity tuple is (order, plane, twist), see {@link lerpSymmetry} —
@@ -127,6 +130,8 @@ import type { ShapePart, ShapePose, ShapeSpec } from "./shapes";
 import { isLatticeTilingSpec } from "./tiling";
 import type { TilingSpec } from "./tiling";
 import type { SphairahedronAuthored } from "./sphairahedron";
+import { resolveTwist } from "./twist";
+import type { TwistAuthored } from "./twist";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
 import { DIELECTRIC_IOR } from "./surface-dielectric";
 import {
@@ -269,6 +274,15 @@ export interface MorphSystem {
    * stays valid.
    */
   sphairahedron?: SphairahedronAuthored | null;
+  /**
+   * The scene's optional chain-twist block ({@link TwistAuthored}), carried
+   * so the twist glides between two keyframes ({@link lerpTwist}). Only
+   * the escape-time and bulb estimators read it. Absent on both sides stays
+   * absent, and the endpoints are exact by {@link lerpSystem}'s
+   * by-reference returns. Optional (`undefined` and `null` both mean "no
+   * twist") so every existing caller's plain object stays valid.
+   */
+  chainTwist?: TwistAuthored | null;
 }
 
 /** The three w-mixing planes shared by {@link WExtension}'s `rotation` and
@@ -2292,6 +2306,8 @@ export function lerpSystem(
     t,
   );
   if (sphairahedron) system.sphairahedron = sphairahedron;
+  const chainTwist = lerpTwist(a.chainTwist ?? null, b.chainTwist ?? null, t);
+  if (chainTwist) system.chainTwist = chainTwist;
   return system;
 }
 
@@ -2730,6 +2746,60 @@ export function lerpShapeTrap(
     if (b.geometryLevelMax !== undefined) {
       out.geometryLevelMax = b.geometryLevelMax;
     }
+  }
+  return out;
+}
+
+/** The six planes a twist's `w.rotation` may author (`affine4.ts`'s). */
+const TWIST_PLANES = ["xy", "xz", "yz", "xw", "yw", "zw"] as const;
+
+/**
+ * The chain-twist block's interpolation ({@link MorphSystem.chainTwist}'s
+ * rule). Every part of a twist is continuous, so it glides: the Euler
+ * angles and each `w` plane angle through the nearest turn, the offsets
+ * linearly. An absent field reads as the neutral twist `twist.ts` resolves
+ * it to, so a one-sided block grows from, or fades to, the untwisted chain.
+ * A field absent on both sides stays absent, and a deeply-equal pair rides
+ * verbatim. A block the resolver REFUSES has no readable midpoint: the
+ * target's block pops at the first intermediate, unchanged, so it stays
+ * refused. The endpoints come back by reference. Exported for the pinning
+ * tests; app callers go through {@link lerpSystem}.
+ */
+export function lerpTwist(
+  a: TwistAuthored | null,
+  b: TwistAuthored | null,
+  t: number,
+): TwistAuthored | null {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  if (canonicalJson(a) === canonicalJson(b)) return b;
+  if ((a && !resolveTwist(a).ok) || (b && !resolveTwist(b).ok)) return b;
+  const out: TwistAuthored = {};
+  if (a?.rotation !== undefined || b?.rotation !== undefined) {
+    out.rotation = lerpRotation(
+      a?.rotation ?? ZERO_VEC3,
+      b?.rotation ?? ZERO_VEC3,
+      t,
+    );
+  }
+  const offset = lerpOptionalVec3(a?.offset, b?.offset, t);
+  if (offset !== undefined) out.offset = offset;
+  if (a?.w !== undefined || b?.w !== undefined) {
+    const w: NonNullable<TwistAuthored["w"]> = {};
+    const from = a?.w?.rotation;
+    const to = b?.w?.rotation;
+    if (from !== undefined || to !== undefined) {
+      const rotation: NonNullable<typeof w.rotation> = {};
+      for (const plane of TWIST_PLANES) {
+        if (from?.[plane] === undefined && to?.[plane] === undefined) continue;
+        const angle = from?.[plane] ?? 0;
+        rotation[plane] = lerp(angle, nearestAngle(angle, to?.[plane] ?? 0), t);
+      }
+      w.rotation = rotation;
+    }
+    const offsetW = lerpOptional(a?.w?.offset, b?.w?.offset, 0, t);
+    if (offsetW !== undefined) w.offset = offsetW;
+    out.w = w;
   }
   return out;
 }

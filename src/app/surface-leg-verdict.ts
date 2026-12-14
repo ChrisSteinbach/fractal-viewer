@@ -107,7 +107,6 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
   return {
     ...morphSystemOf(s),
     schedule: s.schedule ?? null,
-    chainTwist: s.chainTwist ?? null,
     sphereInversion: s.sphereInversion ?? null,
     finiteSolid: s.finiteSolid ?? null,
     mengerTwist: s.mengerTwist ?? null,
@@ -722,7 +721,6 @@ const SUBJECT_WORDS: Record<Subject, string> = {
 
 const FIXED_WORDS: Record<FixedField, string> = {
   schedule: "the hybrid schedule differs. Use one schedule at both keyframes",
-  chainTwist: "the chain twist differs. Use one twist at both keyframes",
   balloon: "the balloon is on at one keyframe only. Match it",
   floor: "the floor is on at one keyframe only. Match it",
   lighting: "the number of lights differs. Use as many at both keyframes",

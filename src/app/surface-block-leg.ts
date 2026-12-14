@@ -23,13 +23,13 @@
  *      is left routes to exactly the swap kinds: ifs, ifs4, escape,
  *      escape4 and bulb.
  *   2. The Surface fields `lerpSystem` does NOT carry are EQUAL at both
- *      ends: the hybrid schedule, the chain twist, the balloon, the floor
- *      and the lighting rig's shape. Each one either compiles into the
+ *      ends: the hybrid schedule, the balloon, the floor and the lighting
+ *      rig's shape. Each one either compiles into the
  *      program or decides the route, and a leg has no midpoint to give it
  *      (the look morph blends a same-shape rig's numbers and nothing else).
  *      The fields `lerpSystem` does carry — the shape trap, the tiling, the
- *      condensation band — need no such rule: a same-shape trap's pose
- *      glides, and a discrete change pops to the target at the first
+ *      condensation band, the chain twist — need no such rule: a twist and
+ *      a same-shape trap's pose glide, and a discrete change pops to the target at the first
  *      intermediate sample, where rules 3 and 4 judge it.
  *   3. EVERY SAMPLE is Surface-eligible on ONE route kind with ONE descent
  *      record count. The count is what catches `lerpSystem`'s weight-0 pop:
@@ -92,7 +92,6 @@ import {
 import { pureSwirlFinal } from "../fractal/swirl-lens";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { TwistAuthored } from "../fractal/twist";
 import type { HybridSchedule, Vec3 } from "../fractal/types";
 import {
   deriveSurfaceEligibility,
@@ -110,7 +109,6 @@ export const SURFACE_BLOCK_LEG_SAMPLES = 32;
  */
 export interface SurfaceBlockLegEnd extends MorphSystem {
   schedule?: HybridSchedule | null;
-  chainTwist?: TwistAuthored | null;
   sphereInversion?: SphereInversionAuthored | null;
   finiteSolid?: FiniteSolidAuthored | null;
   mengerTwist?: MengerTwistAuthored | null;
@@ -148,7 +146,7 @@ export type SurfaceBlockLegSubject =
 
 /** A field rule 2 holds fixed. */
 export type SurfaceBlockLegFixedField =
-  "schedule" | "chainTwist" | "balloon" | "floor" | "lighting";
+  "schedule" | "balloon" | "floor" | "lighting";
 
 /** Which rule refused a leg, with what a reader needs to act on it. The
  * `reason` beside it is the console's sentence; this is the panel's. */
@@ -744,7 +742,6 @@ function fixedFieldsOf(
 ): Omit<SurfaceBlockLegEnd, keyof MorphSystem> {
   return {
     schedule: end.schedule ?? null,
-    chainTwist: end.chainTwist ?? null,
     balloonEcho: end.balloonEcho,
     groundPlane: end.groundPlane,
     lighting: end.lighting ?? null,
@@ -762,15 +759,6 @@ function fixedFieldChange(
     return {
       field: "schedule",
       reason: "the hybrid schedule differs between the keyframes",
-    };
-  }
-  if (
-    canonicalJson(from.chainTwist ?? null) !==
-    canonicalJson(to.chainTwist ?? null)
-  ) {
-    return {
-      field: "chainTwist",
-      reason: "the chain twist differs between the keyframes",
     };
   }
   if (from.balloonEcho !== to.balloonEcho) {

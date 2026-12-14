@@ -100,6 +100,24 @@ describe("surfaceLegForecast", () => {
     expect(forecast).toEqual({ outcome: "in-place" });
   });
 
+  it.each([
+    ["compute", true],
+    ["WebGL", false],
+  ] as const)(
+    "morphs a Mandelbulb's chain twist in place on %s",
+    (_engine, computeAvailable) => {
+      const from: AppState = {
+        ...presetDoc("mandelbulbClassic"),
+        chainTwist: { rotation: [0.4, 0, 0] },
+      };
+      const to: AppState = { ...from, chainTwist: { rotation: [1.1, 0, 0] } };
+
+      const forecast = surfaceLegForecast(from, to, options(computeAvailable));
+
+      expect(forecast).toEqual({ outcome: "in-place" });
+    },
+  );
+
   it("morphs an edit of a 4D IFS in place", () => {
     const from = presetDoc("pentatope");
 
@@ -368,9 +386,9 @@ describe("surfaceLegForecastCopy", () => {
     { code: "subject", subject: "finite solid", reason: "" },
     { code: "subject", subject: "Menger carve", reason: "" },
     { code: "subject", subject: "sphairahedron", reason: "" },
-    ...(
-      ["schedule", "chainTwist", "balloon", "floor", "lighting"] as const
-    ).map((field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" })),
+    ...(["schedule", "balloon", "floor", "lighting"] as const).map(
+      (field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" }),
+    ),
     ...(["x", "y", "z", "w", "post", "postW", "fold"] as const).flatMap(
       (part): SurfaceLegRefusal[] => [
         { code: "flat", flat: [crossing(0, part)], reason: "" },

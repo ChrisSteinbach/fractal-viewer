@@ -216,9 +216,11 @@ they say more.
   CHEAP rules run first, for every sample: no subject block at either end
   (sphere inversion, finite solids, the Menger carve and the sphairahedron
   bake their construction at create, and no engine swaps one); the
-  schedule, chain twist, balloon, floor and lighting-rig shape EQUAL at
-  both ends (each compiles in or routes, and a leg has no midpoint for
-  them); one route kind and one descent record count along the path. The
+  schedule, balloon, floor and lighting-rig shape EQUAL at both ends
+  (each compiles in or routes, and a leg has no midpoint for them). The
+  chain twist is NOT one of them: both engines take it as per-frame
+  numbers (uniforms, params wire), so `lerpSystem` carries it and it
+  glides. One route kind and one descent record count along the path. The
   count is what sees `lerpSystem`'s weight-0 pop: the shorter side's
   padded maps turn active at the FIRST intermediate sample. On the descent
   kinds (ifs, ifs4) one part of that is EXACT, not sampled: no map goes
@@ -307,7 +309,8 @@ they say more.
   cannot plan a target the session was not created from. The session
   record (`surfaceBlockSessionOf`) resolves the entry's flags as main.ts
   does: a descent's floor yields to its balloon, a forward orbit never
-  balloons and keeps its floor, a live chain twist drops the trap, and the
+  balloons and keeps its floor, a live chain twist drops the trap (the
+  twist itself is each frame's system's, never the session's), and the
   optical model is admitted exactly when the installed wire carries it.
   BALLS: `surfaceBlockEntryBall` is the ball an entry places under
   (`balloonBall`, `balloonBall4`, or the forward kinds' origin ball of
