@@ -183,9 +183,10 @@ jobs:
   # tree equality, so a wrong proposal is simply skipped. The
   # independent-change refusal is untouched: such a result SKIPPED the GPU
   # jobs, whatever tree it sat on. Anything else — a missing output, an API
-  # failure, a red or pending aggregate, a tree no run has seen — sweeps. The
-  # reusable workflow still has no impact baseline on dispatch, and still
-  # includes both dimensional halves.
+  # failure, a red or pending aggregate, a tree no run has seen — enters the
+  # call below, with `since-swept`: it finds the newest ancestor that carries a
+  # full sweep and sweeps only if something since can reach the kernels, both
+  # dimensional halves together. No such ancestor sweeps.
   gpu-full:
     needs: preflight
     # != 'true', never == 'false': a missing or empty output must sweep.
@@ -193,6 +194,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/gpu-agreement.yml
+    with:
+      since-swept: true
 
   deploy:
     needs: [preflight, gpu-full]

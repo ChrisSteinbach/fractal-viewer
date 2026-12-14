@@ -229,25 +229,42 @@ describe("GPU impact policy", () => {
   });
 
   it.each<Record<string, string | null>>([
-    { "src/new.ts": "export const x = 1;" },
-    { "src/panel.ts": null },
     { "package.json": '{"dependencies":{"three":"2"}}' },
     { "vite.config.ts": "export default {};" },
     { "src/texture.json": "[1]" },
-  ])("fails closed for new/deleted/unclassified files: %j", (changes) => {
+    { "src/app/public/probe.js": "export {};" },
+    { "src/app/gpu-bench/index.html": "<canvas>" },
+    { "src/vite-env.d.ts": "declare const x: number;" },
+  ])("fails closed for a file imports cannot account for: %j", (changes) => {
     expect(
       selectImpact(tree(), tree(changes), Object.keys(changes), roots).full,
     ).toBe(true);
   });
-  it("fails closed for a new dependency from an independent file", () => {
+  it.each<[string, Record<string, string | null>]>([
+    ["a new module", { "src/new.ts": "export const x = 1;" }],
+    ["a deleted module", { "src/panel.ts": null }],
+    ["new import edges", { "src/panel.ts": 'import "./wire";' }],
+    ["a stylesheet", { "src/app/style.css": "body {}" }],
+    ["the app page", { "src/app/index.html": "<main></main>" }],
+  ])("skips %s outside the bench's closure", (_label, changes) => {
     expect(
-      selectImpact(
-        tree(),
-        tree({ "src/panel.ts": 'import "./wire";' }),
-        ["src/panel.ts"],
-        roots,
-      ).full,
+      selectImpact(tree(), tree(changes), Object.keys(changes), roots).full,
+    ).toBe(false);
+  });
+  it("sweeps for a new module the bench has started importing", () => {
+    const head = tree({
+      "src/new.ts": "export const x = 1;",
+      "src/gpu.ts": 'export * from "./math"; export * from "./new";',
+    });
+
+    expect(
+      selectImpact(tree(), head, ["src/new.ts", "src/gpu.ts"], roots).full,
     ).toBe(true);
+  });
+  it("sweeps for a dependency the bench has stopped importing and deleted", () => {
+    const head = tree({ "src/math.ts": null, "src/gpu.ts": "export {};" });
+
+    expect(selectImpact(tree(), head, ["src/math.ts"], roots).full).toBe(true);
   });
   it("reads a file read inside the closure as data, never as an edge or an unknown loader", () => {
     // machine-quiet.mjs reads /proc fdinfo from inside the bench's closure;

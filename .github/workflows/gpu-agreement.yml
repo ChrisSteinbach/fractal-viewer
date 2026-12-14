@@ -1,9 +1,9 @@
 name: GPU agreement
 
-# Import-graph impact, not a kernel path allowlist. Unknown/new/deleted files,
-# changed imports, configuration, missing history or analysis uncertainty run
-# the entire 3D + 4D group. Existing source modules outside both base/head
-# closures can skip. The selector and mechanically checked roster union live
+# Import-graph impact, not a kernel path allowlist. Configuration, assets,
+# missing history or analysis uncertainty run the entire 3D + 4D group. Source
+# modules outside both base/head closures can skip, new and deleted ones
+# included. The selector and mechanically checked roster union live
 # in scripts/gpu-ci-impact.ts; policy and measurements: docs/gpu-agreement-ci.md.
 # No workflow path filter: the aggregate reports even on documentation PRs.
 on:
@@ -14,7 +14,14 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
   workflow_call:
-    # Deploy calls this same sweep at its own exact commit, without a baseline.
+    # Deploy calls this same sweep at its own exact commit.
+    inputs:
+      since-swept:
+        description: >-
+          Sweep only if something since the newest full sweep can reach the
+          kernels.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,6 +106,19 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         run: node scripts/gpu-ci-swept.mjs --tree --wait --sha="$COMMIT_SHA"
 
+      # DEPLOY ONLY. Selection lets a change that cannot reach the kernels
+      # merge unswept, so a deployed commit often has no sweep of its own; this
+      # names the newest ancestor that does, and the planner asks the same
+      # reach question of everything since. No ancestor found means a full
+      # sweep, as does a failed lookup.
+      - name: Find the newest full sweep behind this commit
+        id: baseline
+        if: inputs.since-swept
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: node scripts/gpu-ci-swept.mjs --baseline --sha="$COMMIT_SHA"
+
       # The reuse reaches the plan as an argument rather than a second
       # skip condition, so `full=false` stays the ONE thing the GPU jobs and
       # the stable aggregate read (the aggregate asserts both are `skipped`
@@ -110,6 +130,7 @@ jobs:
         env:
           SWEPT: ${{ steps.swept.outputs.swept }}
           SWEPT_SHA: ${{ steps.swept.outputs.swept_sha }}
+          BASELINE: ${{ steps.baseline.outputs.baseline }}
         run: |
           args=""
           # Both, never just the flag: an empty sha would reach the planner as
@@ -118,6 +139,9 @@ jobs:
           # happen.
           if [ "$SWEPT" = true ] && [ -n "$SWEPT_SHA" ]; then
             args="--swept=$SWEPT_SHA"
+          fi
+          if [ -n "$BASELINE" ]; then
+            args="--since=$BASELINE"
           fi
           node scripts/gpu-ci-plan.mjs $args
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

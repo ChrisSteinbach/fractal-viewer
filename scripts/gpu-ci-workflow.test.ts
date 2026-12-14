@@ -86,7 +86,9 @@ describe("GPU workflow gates", () => {
       "Require green CI for this commit",
     );
     expect(deploy.jobs.preflight.if).toBeUndefined();
-    expect(deploy.jobs["gpu-full"].with).toBeUndefined();
+    // The one thing deploy tells the sweep: what may make it skip is the
+    // distance from the last full sweep, never one push's own diff.
+    expect(deploy.jobs["gpu-full"].with).toEqual({ "since-swept": true });
     expect(deploy.jobs["verify-live"].needs).toBe("deploy");
   });
   it("asks the TREE question in the deploy preflight, not the exact-SHA one", () => {
@@ -276,6 +278,46 @@ describe("GPU workflow gates", () => {
       );
       const plan = JSON.parse(out);
       expect(plan.reasons.join(" ")).not.toMatch(/analysis uncertainty/);
+    },
+    PLANNER_TIMEOUT_MS,
+  );
+
+  it("looks up the last full sweep for a deploy call and for nothing else", () => {
+    expect(gpu.on.workflow_call.inputs["since-swept"].default).toBe(false);
+    const steps = gpu.jobs.select.steps as Step[];
+    const baseline = steps.find((step) => step.id === "baseline");
+    expect((baseline as Record<string, unknown>).if).toBe("inputs.since-swept");
+    expect(baseline?.run).toContain("scripts/gpu-ci-swept.mjs --baseline");
+    const plan = steps.find((step) => step.id === "plan");
+    expect(plan?.run).toContain("--since=$BASELINE");
+    expect(plan?.env?.BASELINE).toBe("${{ steps.baseline.outputs.baseline }}");
+  });
+
+  it(
+    "lets a sweep baseline override a dispatch's forced full sweep",
+    () => {
+      const planUnder = (args: string[]): { full: boolean } =>
+        JSON.parse(
+          execFileSync("node", ["scripts/gpu-ci-plan.mjs", ...args], {
+            cwd: new URL("..", import.meta.url),
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              GITHUB_EVENT_NAME: "workflow_dispatch",
+              GITHUB_EVENT_PATH: "",
+              GITHUB_OUTPUT: "",
+              GITHUB_STEP_SUMMARY: "",
+            },
+          }),
+        ) as { full: boolean };
+      const head = execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: new URL("..", import.meta.url),
+        encoding: "utf8",
+      }).trim();
+
+      expect(planUnder([]).full).toBe(true);
+      // Nothing changed since HEAD, so nothing can reach the kernels.
+      expect(planUnder([`--since=${head}`]).full).toBe(false);
     },
     PLANNER_TIMEOUT_MS,
   );
