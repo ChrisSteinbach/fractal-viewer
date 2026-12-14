@@ -36,7 +36,8 @@ import {
   LATTICE_CELL_SCALE_MAX,
   LATTICE_CELL_SCALE_MIN,
 } from "./constants";
-import { pentatope } from "../fractal/presets";
+import { pentatope, PRESET_TRAPS } from "../fractal/presets";
+import { decodeScene, encodeScene, toSnapshot } from "./persist";
 import { BUNDLED_SHAPES, BUNDLED_TRAP_SHAPES } from "./bundled-shapes";
 import {
   setFiniteSolid,
@@ -2716,5 +2717,61 @@ describe("glass-solid controls", () => {
       expect(fx.restartSurfaceRender, id).toHaveBeenCalledTimes(1);
       expect(fx.regenerateIfAutoUpdate, id).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("shape trap pose rows", () => {
+  const ROWS = ["X", "Y", "Z"] as const;
+  const preset = PRESET_TRAPS.foldChainGear!();
+
+  /** The exact box's commit, at the precision the row declares. */
+  function typeInto(
+    state: ReturnType<typeof initialState>,
+    id: string,
+    value: number,
+  ) {
+    const spec = specById(id);
+    if (spec.kind !== "range") throw new Error(`${id} is not a range`);
+    const typed = Number(value.toFixed(spec.numeric.precision));
+    return applyScalarControl(state, spec, typed, "number");
+  }
+
+  const savedTrap = (state: ReturnType<typeof initialState>) =>
+    decodeScene(encodeScene(toSnapshot(state)))!.shapeTrap;
+
+  it("types Fold Chain Gear's trap from scratch and saves the preset's block", () => {
+    let state = setShapeTrap(initialState(true), {
+      shape: GEAR_SHAPE,
+      geometry: true,
+    });
+    state = typeInto(state, "surfaceTrapScaleSlider", preset.scale!);
+    ROWS.forEach((axis, i) => {
+      state = typeInto(state, `surfaceTrap${axis}Slider`, preset.position![i]);
+      state = typeInto(
+        state,
+        `surfaceTrapRot${axis}Slider`,
+        (preset.rotation![i] * 180) / Math.PI,
+      );
+    });
+
+    expect(savedTrap(state)).toStrictEqual(
+      savedTrap(setShapeTrap(initialState(true), preset)),
+    );
+  });
+
+  it("stores no rotation once every angle is back at zero", () => {
+    let state = setShapeTrap(initialState(true), { shape: GEAR_SHAPE });
+    state = typeInto(state, "surfaceTrapRotYSlider", 40);
+    expect(state.shapeTrap!.rotation).toEqual([0, (40 * Math.PI) / 180, 0]);
+
+    state = typeInto(state, "surfaceTrapRotYSlider", 0);
+
+    expect(state.shapeTrap).not.toHaveProperty("rotation");
+  });
+
+  it("does nothing without a trap", () => {
+    const state = initialState(true);
+
+    expect(typeInto(state, "surfaceTrapRotXSlider", 40)).toStrictEqual(state);
   });
 });

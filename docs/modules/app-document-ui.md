@@ -283,8 +283,8 @@ they say more.
   precision (a pure swirl final, a finite-solid block). Degrees are coarser
   than the wire, and the swirl Radius (3 decimals) with the variation weight
   (2) cannot land the swirl showcases' exact lens — their 0.27/0.47 are the
-  final's Scale, not its Radius. The coarser degrees are an accepted limit. The shape trap has no
-  rotation control (open: fr-hp33). A 1/3 sponge rounded to 0.3333 makes a
+  final's Scale, not its Radius. The coarser degrees are an accepted limit. The shape trap's rotation
+  rows take 3 decimals of a degree, so every stored angle types back. A 1/3 sponge rounded to 0.3333 makes a
   gapped glass solid (open: fr-i0ui). The panel writes only the shape-less
   `{level}` finite-solid block, never the glass presets' `{shape, level}`.
   Slider spans are not domains: positions, variation weights and flat scales

@@ -907,6 +907,57 @@ function updateShapeTrapPosition(
   return updateShapeTrap(state, { position });
 }
 
+/** One of the trap's rotation angles as the panel shows it, in degrees. */
+function shapeTrapRotationDeg(state: AppState, axis: 0 | 1 | 2): number {
+  return ((state.shapeTrap?.rotation?.[axis] ?? 0) * 180) / Math.PI;
+}
+
+/** The rotation twin of {@link updateShapeTrapPosition}: degrees in, the
+ * document's radians out. */
+function updateShapeTrapRotation(
+  state: AppState,
+  axis: 0 | 1 | 2,
+  degrees: number,
+): AppState {
+  if (!state.shapeTrap) return state;
+  const rotation: [number, number, number] = [
+    state.shapeTrap.rotation?.[0] ?? 0,
+    state.shapeTrap.rotation?.[1] ?? 0,
+    state.shapeTrap.rotation?.[2] ?? 0,
+  ];
+  rotation[axis] = (degrees * Math.PI) / 180;
+  return updateShapeTrap(state, { rotation });
+}
+
+/** A trap rotation row. Three decimals of a degree, finer than the transform
+ * editor's two: the wire keeps 4 decimals of a radian, and Fold Chain Gear's
+ * -0.15 rad has no 2-decimal degree that saves as itself. */
+function shapeTrapRotationControl(
+  axis: 0 | 1 | 2,
+  name: "X" | "Y" | "Z",
+): ScalarControlSpec {
+  return {
+    kind: "range",
+    id: `surfaceTrapRot${name}Slider`,
+    label: {
+      id: `surfaceTrapRot${name}Label`,
+      text: (s) => `${Number(shapeTrapRotationDeg(s, axis).toFixed(1))}°`,
+    },
+    numeric: numericControl(
+      `Shape trap rotation ${name}`,
+      -180,
+      180,
+      1,
+      (s) => shapeTrapRotationDeg(s, axis),
+      (s, value) => updateShapeTrapRotation(s, axis, value),
+      { precision: 3 },
+    ),
+    read: (s) => String(shapeTrapRotationDeg(s, axis)),
+    apply: (s, raw) => updateShapeTrapRotation(s, axis, Number(raw)),
+    effect: shapeTrapLiveEffect,
+  };
+}
+
 /**
  * The surface tracer's color LUT for whichever `colorSource` needs
  * one — pure so `main.ts` (at session start) and this module's own
@@ -3508,6 +3559,9 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
     apply: (s, raw) => updateShapeTrapPosition(s, 2, Number(raw)),
     effect: shapeTrapLiveEffect,
   },
+  shapeTrapRotationControl(0, "X"),
+  shapeTrapRotationControl(1, "Y"),
+  shapeTrapRotationControl(2, "Z"),
   {
     // Min vs first-crossing. On the wire it is a live flag, but the mode
     // re-enters the session by decision (the create-time treatment the
