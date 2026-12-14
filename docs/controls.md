@@ -170,6 +170,16 @@ number is a tap target rather than a drag surface: a tap focuses it for
 typing, and a scroll that happens to start on it scrolls the panel and leaves
 the value alone, exactly as one starting on a slider does.
 
+Colour swatches open your browser's own colour picker on a mouse click. A tap
+with a finger or pen — and any tap on Android, whose stock chooser offers only
+a handful of presets — opens the panel's own picker instead, a sheet along the
+panel's bottom edge: drag in the large square for saturation and brightness,
+along the rainbow strip for hue, or type a hex value. The scene follows as you
+drag, and dragging in the square or strip never scrolls the panel. **Done**
+keeps the colour; **Cancel**, Escape or Android's back gesture puts back the
+one you opened with. The two chips at the top show that colour beside the
+current one.
+
 MEASURED on a real production build at 393×727 and 320×568 (the narrowest
 phone the panel is designed against), driving it through 80 states — every
 visible section in every reachable render mode, every transform-editor group,

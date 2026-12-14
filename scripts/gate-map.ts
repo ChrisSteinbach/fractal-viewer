@@ -693,7 +693,12 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "panel-contrast",
     kind: "gate",
     cost: "full-render",
-    modules: ["src/app/ui.ts", "src/app/control-spec.ts", "src/app/style.css"],
+    modules: [
+      "src/app/ui.ts",
+      "src/app/control-spec.ts",
+      "src/app/color-picker.ts",
+      "src/app/style.css",
+    ],
   },
   {
     name: "panel-numeric-control",

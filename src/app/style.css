@@ -1936,6 +1936,129 @@ summary.editor-group-title {
   cursor: pointer;
 }
 
+/* The in-app colour picker (color-picker.ts): a sheet stuck to the panel's
+   bottom edge. The panel's own padding is cancelled around it, sideways by the
+   margins and below by the negative inset, so it meets all three edges; as the
+   last child it also leaves room to scroll every row clear of itself. */
+.color-picker {
+  position: sticky;
+  bottom: -32px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px -18px -32px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--border-strong);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface-solid);
+  box-shadow: 0 -10px 24px rgb(0 0 0 / 40%);
+  color: var(--text-dim);
+  font-size: 13px;
+  outline: none;
+  z-index: 2;
+}
+
+.color-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-picker-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The colour on opening beside the colour now. */
+.color-picker-chips {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.color-picker-chip {
+  width: 28px;
+  height: 22px;
+}
+
+.color-picker-field,
+.color-picker-hue {
+  position: relative;
+  flex: none;
+  border-radius: 6px;
+  cursor: crosshair;
+
+  /* A drag here picks; it must never scroll the panel. */
+  touch-action: none;
+  user-select: none;
+}
+
+.color-picker-field {
+  height: clamp(96px, 24vh, 190px);
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--picker-hue));
+}
+
+.color-picker-hue {
+  height: 28px;
+  background: linear-gradient(
+    to right,
+    #f00,
+    #ff0,
+    #0f0,
+    #0ff,
+    #00f,
+    #f0f,
+    #f00
+  );
+}
+
+.color-picker-thumb {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%);
+  pointer-events: none;
+}
+
+.color-picker-hue .color-picker-thumb {
+  top: 50%;
+}
+
+.color-picker-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 16px so that focusing it does not make iOS Safari zoom the page. */
+.color-picker-hex {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 5px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+}
+
+.color-picker-button {
+  width: auto;
+  min-height: 40px;
+  margin-bottom: 0;
+}
+
 /* The Fog and shared Balloon tint rows use the same position-axis-row shape.
    Each strength slider shares its row with the fixed-width swatch beside it,
    so it needs to grow into the remaining space instead of fighting the

@@ -309,13 +309,32 @@ they say more.
   prose policies and mode dormancy; the subject precedence copies
   `scene-dimension.ts`'s and the family comes from the SAME analyzers
   the renderers route through.
+- `color-picker.ts` — the in-app picker (saturation/value field, hue strip,
+  hex box) that replaces the platform colour chooser for a touch or pen tap
+  and on Android (tested; `tapGetsInAppPicker` is that one predicate, which
+  the anchor imports to stand down). Android Chrome's chooser offers about
+  seven presets and no page setting widens it (owner report, Chrome 158 /
+  Android 13). It edits the tapped `<input type="color">` itself — `value`,
+  `input` while picking, ONE `change` on close — so swatch listeners know
+  nothing about it, and one delegated listener covers swatches built at
+  runtime. The sheet is the panel's LAST CHILD, `position: sticky` at its
+  bottom edge: no row's markup hosts it, and its flow space lets every swatch
+  scroll clear above it. Both surfaces are `touch-action: none`, so the press
+  itself picks; they are not range inputs, so `slider-scroll-guard.ts` never
+  sees them. Cancel, Escape and the back gesture (`CloseWatcher`) restore the
+  opening value; anything that hides, disables or removes the swatch commits
+  and closes. A value written by someone else (undo, a preset, playback) is
+  adopted as the new baseline and never reverted or re-committed. Panel IA: an
+  input method, not a control — home, consumers, lifetime and timing are the
+  swatch's own.
 - `color-picker-anchor.ts` — keeps Chrome's native color popup in the
   window (tested). The popup hangs from the input's bottom-left corner and
   only that anchor can be moved: a swatch too near the right or bottom edge
   opens through an invisible stand-in's `showPicker()`, which relays
   `input`/`change` to the real swatch. One delegated capture listener, so
   inputs created at runtime are covered. It STANDS DOWN for a touch or pen
-  tap and on Android (UA or `userAgentData`): Android Chrome's chooser is an
+  tap and on Android (UA or `userAgentData`), where `color-picker.ts` takes
+  over: Android Chrome's chooser is an
   unanchored dialog, a phone-width window sent nearly every swatch through
   the stand-in, and there a tap opened no dialog at all (owner report,
   Chrome 158 / Android 13). jsdom cannot show the popup's placement.

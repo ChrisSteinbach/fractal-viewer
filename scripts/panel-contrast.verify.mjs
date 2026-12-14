@@ -8,7 +8,8 @@
  * the status notes, every accordion section, the transform editor's
  * dynamically built rows — Finish/Pattern/Variation/Shape groups — the
  * custom palette ramp editor under Flame's and Balloon's Custom rows, its
- * paste note in both its hint and its warning style, the Timeline's leg
+ * paste note in both its hint and its warning style, the in-app colour
+ * picker opened from a swatch by a touch tap, the Timeline's leg
  * verdicts on a keyframe row and under Add keyframe, each in both its info
  * and its warning style, the preset menu's morph-marks hint, and the
  * Undo/Redo row
@@ -829,6 +830,9 @@ async function walkPage(page, engine, dimension) {
   // The ramp editor exists only under a palette select that reads Custom,
   // which no section walk above ever selects.
   audits.push(...(await walkCustomPalettes(page, engine, dimension)));
+  // The in-app colour picker opens only for a touch tap, which no walk
+  // above makes.
+  audits.push(...(await walkColorPicker(page, engine, dimension)));
   // The Timeline's leg verdicts exist only once flagged Surface keyframes
   // do, which no walk above ever adds.
   audits.push(...(await walkTimelineVerdicts(page, engine, dimension)));
@@ -976,6 +980,46 @@ async function walkCustomPalettes(page, engine, dimension) {
     }
   }
   return audits;
+}
+
+/** The in-app colour picker (color-picker.ts), opened by the touch tap it
+ * answers to, on a custom backdrop swatch: the one kind every renderer and
+ * dimension offers. A sheet that never opens is a CHECKING failure. */
+async function walkColorPicker(page, engine, dimension) {
+  const where = `${engine}/${dimension}/color-picker`;
+  await enterMode(page, "modePointsBtn", "points");
+  const section = await page.evaluate(
+    () =>
+      document.getElementById("backgroundTop")?.closest("details.panel-section")
+        ?.id,
+  );
+  if (!section || !(await openSection(page, section))) {
+    harnessFail(`${where}: the backdrop swatch's section is not shown`);
+    return [];
+  }
+  const shown = await page.evaluate(async () => {
+    const select = document.getElementById("background");
+    select.value = "custom";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("backgroundTop").dispatchEvent(
+      new PointerEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+      }),
+    );
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    return !!document.querySelector("#panel .color-picker");
+  });
+  if (!shown) {
+    harnessFail(`${where}: a touch tap did not open the picker`);
+    return [];
+  }
+  const audit = await page.evaluate(auditSource(where));
+  await page.evaluate(() => {
+    document.querySelector("#panel .color-picker button").click();
+  });
+  return [audit];
 }
 
 /** The Timeline's leg verdicts (surface-leg-verdict.ts's words). A row's
