@@ -55,6 +55,8 @@ Where things live:
   `docs/sphairahedron-family.md` — the subject-block families' records.
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
+- `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
+  backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
   sheet's verdict.
 - `docs/fold-de-performance-brief.md`, `docs/quaternion-julia-brief.md`,
@@ -132,6 +134,7 @@ Chromium+Firefox (`scripts/panel-contrast.verify.mjs`).
 
 ```bash
 npm test              # Tests only (vitest run)
+npm run test:changed  # Only the tests the diff reaches, as PR CI runs them (docs/ci-test-selection.md)
 npm run typecheck     # The three tsc programs lint type-checks
 npm run test:watch    # Tests in watch mode
 npm run test:coverage # Tests with coverage report

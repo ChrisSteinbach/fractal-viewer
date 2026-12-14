@@ -17,6 +17,7 @@
     "verify:pattern-release": "npm run build && node scripts/pattern-release.verify.mjs",
     "verify:pattern-release-review": "node scripts/pattern-release-review-score.ts",
     "test": "vitest run",
+    "test:changed": "node scripts/test-select.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/app/sw && tsc --noEmit -p scripts",
