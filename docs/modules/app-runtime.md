@@ -284,8 +284,9 @@ they say more.
   out the first step's morph: that step is entered by a CUT, so the clip's
   first frame is the first keyframe in its own renderer (a render keyframe
   parks until it converges and encodes the converged still), never a Points
-  morph from whatever the editor showed. Not yet at every rate: a Surface-keyframe timeline at 15 fps runs
-  over its authored length, on every device alike (open: fr-xrf7).
+  morph from whatever the editor showed. One limit is accepted: a render keyframe whose timing is not a whole
+  number of frames can add up to one frame, so a Surface-keyframe timeline at
+  15 fps runs over its authored length, on every device alike.
   `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
@@ -365,7 +366,7 @@ they say more.
   7900 XTX, 960x540: sierpinski's entry end settles in 51.5 s on WebGL
   against the box-folded arrival's 2.5 s, and an export aborts at its
   capture ceiling; compute 5.4 s against 2.2 s). Without compute the leg
-  plays classically, logged with that reason (open: fr-4jia). A fold
+  plays classically, logged with that reason: an accepted limit. A fold
   retiring keeps the departure's program until the landing, which installs the fold-free arrival itself: the engine refuses
   that one swap, and the mid-leg fallback re-enters on the arrival. The block starts on its entry keyframe's
   FIRST FRAME rather than at its resume. That is the hold the session
