@@ -269,7 +269,9 @@ they say more.
   re-validating: otherwise a REFUSED draft steps into a value the control
   rejects typed and is then displayed rounded, panel and document
   disagreeing. `widenToDraft` widens the RANGE in the adapter's space
-  (the transform weight's is logarithmic), never to the raw number. The
+  (the transform weight's is logarithmic), never to the raw number, and
+  `widenLimit` stops it where the saved file would change the value (a
+  variation weight's ±100, `w.scale`'s 1.5 ceiling, a Scale below 0). The
   transform editor passes explicit precision (`ui.ts`'s
   `EXACT_LINEAR_PRECISION` 4, matching `persist.ts`'s `round4`;
   `EXACT_DEGREE_PRECISION` 2) to its channel, weight and W rows, and its
@@ -285,8 +287,9 @@ they say more.
   rotation control (open: fr-hp33). A 1/3 sponge rounded to 0.3333 makes a
   gapped glass solid (open: fr-i0ui). The panel writes only the shape-less
   `{level}` finite-solid block, never the glass presets' `{shape, level}`.
-  Range gaps: flat maps (open: fr-thdc), far positions and large variation
-  weights (open: fr-rkui). Nothing is missing for the preset backdrops, the
+  Slider spans are not domains: positions, variation weights and flat scales
+  past them are typed through `widenToDraft` (post Scale keeps its floor).
+  Nothing is missing for the preset backdrops, the
   bundled trap and emitter shapes, trap scale/position/fade or the lattice
   cell scale. The sphairahedron presets' full-precision inversion spheres
   are what Choose sphere writes, bit for bit. Cameras and 4D poses are set

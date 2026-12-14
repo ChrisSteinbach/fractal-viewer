@@ -206,6 +206,7 @@ import {
   displayedIsNonFlat,
 } from "./state";
 import type { XaosLeak } from "./state";
+import { MAX_VARIATION_WEIGHT } from "./persist";
 import {
   formatIterationCount,
   SCALAR_CONTROLS,
@@ -951,6 +952,14 @@ interface ChannelSpec {
   format: (model: number) => string;
   /** Row labels; defaults to the X/Y/Z axes when omitted (shear uses XY/XZ/YZ). */
   axisLabels?: readonly [string, string, string];
+  /** Set where `min`..`max` is only the slider's convenience span. */
+  widen?: Widen;
+}
+
+/** A row whose exact box may take values past its slider span, stretching
+ * it (`range-number-control.ts`'s `widenToDraft`), no further than `limit`. */
+interface Widen {
+  limit?: { min: number; max: number };
 }
 
 function radToDeg(rad: number): number {
@@ -1012,7 +1021,8 @@ function exactFormatter(
 
 // Scale bounds share the guide-box clamp (MIN/MAX_GUIDE_SCALE) used in
 // interactions.ts. The scale sliders are magnitude-only; the sign lives on the
-// Mirror toggles.
+// Mirror toggles. A channel's span is a convenience where `widen` is set: the
+// exact box accepts values past it and stretches the slider.
 const CHANNELS: Record<Channel, ChannelSpec> = {
   position: {
     title: "Position",
@@ -1023,6 +1033,7 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     toSlider: (v) => v,
     fromSlider: (v) => v,
     format: (v) => v.toFixed(2),
+    widen: {},
   },
   rotation: {
     title: "Rotation",
@@ -1043,6 +1054,9 @@ const CHANNELS: Record<Channel, ChannelSpec> = {
     toSlider: (v) => Math.abs(v),
     fromSlider: (v, current) => (current < 0 ? -v : v),
     format: (v) => v.toFixed(2),
+    // Down to 0, a flat axis (Julia sheets, fern stems). Not up: the sign
+    // lives on Mirror, and the preset sizes sit inside the span.
+    widen: { limit: { min: 0, max: MAX_GUIDE_SCALE } },
   },
   shear: {
     title: "Shear",
@@ -1205,6 +1219,14 @@ function sliderToWeight(slider: number): number {
  */
 const VARIATION_WEIGHT_MIN = -2;
 const VARIATION_WEIGHT_MAX = 2;
+/** How far a typed weight stretches that span: what a saved file keeps. */
+const VARIATION_WEIGHT_WIDEN = {
+  limit: { min: -MAX_VARIATION_WEIGHT, max: MAX_VARIATION_WEIGHT },
+};
+/** Position W and Post Position W, like the 3D position: any finite value. */
+const W_POSITION_WIDEN: Widen = {};
+/** Scale W down to a flat 0, up to what a saved file keeps. */
+const W_SCALE_WIDEN: Widen = { limit: { min: 0, max: MAX_W_SCALE } };
 const DEFAULT_VARIATION_WEIGHT = 1;
 
 /** The fold family's three authored lengths. */
@@ -2966,10 +2988,9 @@ interface PostControls {
   note: HTMLElement;
 }
 
-/** The automatic scale may follow XYZ outside the explicit W wire domain. */
+/** The automatic scale may follow XYZ above the explicit W wire domain. */
 function canAuthorScaleW(value: number): boolean {
-  const magnitude = Math.abs(value);
-  return magnitude >= MIN_W_SCALE && magnitude <= MAX_W_SCALE;
+  return Math.abs(value) <= MAX_W_SCALE;
 }
 
 /**
@@ -5431,6 +5452,7 @@ export class Ui {
     /** See `range-number-control.ts`: typed values beyond a convenience
      * span widen it instead of being refused. */
     widenToDraft?: boolean;
+    widenLimit?: { min: number; max: number };
     onNumberInput(value: number): void;
     onNumberCommit?: (value: number) => void;
   }): RangeNumberControl {
@@ -5459,6 +5481,7 @@ export class Ui {
       adapter: options.adapter,
       precision: options.precision,
       widenToDraft: options.widenToDraft,
+      widenLimit: options.widenLimit,
       ariaLabel: `${options.ariaLabel} exact value`,
       formatValue: options.formatValue,
       onInput: (value, source) => {
@@ -10943,6 +10966,8 @@ export class Ui {
           ),
           value: spec.toSlider(model),
           ariaLabel: `${spec.title} ${axisLabel}`,
+          widenToDraft: spec.widen !== undefined,
+          widenLimit: spec.widen?.limit,
           onNumberInput: (value) => this.onAxisInput(channel, axis, value),
         });
         group.appendChild(row);
@@ -13122,6 +13147,8 @@ export class Ui {
         step: 0.05,
         value: variation.weight,
         ariaLabel: `Variation ${variation.type}`,
+        widenToDraft: true,
+        widenLimit: VARIATION_WEIGHT_WIDEN.limit,
         onNumberInput: (weight) => {
           editor.variations[i].weight = weight;
           readout.textContent = weight.toFixed(2);
@@ -13508,6 +13535,7 @@ export class Ui {
           spec.format,
           (model) => this.onPostInput(channel, axis, model),
           spec.precision,
+          channel === "position" ? spec.widen : undefined,
         );
         for (const input of [control.slider, control.numeric.numberInput]) {
           input.setAttribute(
@@ -13662,6 +13690,7 @@ export class Ui {
     format: (model: number) => string,
     onModelChange: (model: number) => void,
     precision: number = EXACT_LINEAR_PRECISION,
+    widen?: Widen,
   ): AxisControl {
     const row = this.doc.createElement("div");
     row.className = "editor-row";
@@ -13702,6 +13731,8 @@ export class Ui {
       ),
       value: toSlider(initialModel),
       ariaLabel,
+      widenToDraft: widen !== undefined,
+      widenLimit: widen?.limit,
       onNumberInput: (value) => {
         const model = fromSlider(value);
         readout.textContent = format(model);
@@ -13774,6 +13805,8 @@ export class Ui {
         });
         this.emitGeometry();
       },
+      EXACT_LINEAR_PRECISION,
+      W_POSITION_WIDEN,
     );
 
     const scaleGroup = this.appendFourDSubGroup(details, "Scale W");
@@ -13810,6 +13843,8 @@ export class Ui {
         }
         this.emitGeometry();
       },
+      EXACT_LINEAR_PRECISION,
+      W_SCALE_WIDEN,
     );
 
     // The Scale W slider above is magnitude-only, so this single toggle is
@@ -13851,7 +13886,7 @@ export class Ui {
       if (
         input.value.trim() === "" ||
         !Number.isFinite(value) ||
-        (value >= MIN_W_SCALE && value <= MAX_W_SCALE)
+        (value >= 0 && value <= MAX_W_SCALE)
       ) {
         return;
       }
@@ -13968,6 +14003,8 @@ export class Ui {
         });
         this.emitGeometry();
       },
+      EXACT_LINEAR_PRECISION,
+      W_POSITION_WIDEN,
     );
 
     const scaleGroup = this.appendFourDSubGroup(details, "Post Scale W");
@@ -14110,17 +14147,20 @@ export class Ui {
     scaleW.readout.textContent = auto
       ? `${value.toFixed(2)} (auto)`
       : value.toFixed(2);
-    const canMirror = canAuthorScaleW(value);
+    const flat = value === 0;
+    const canMirror = !flat && canAuthorScaleW(value);
     mirrorW.disabled = !canMirror;
     mirrorW.setAttribute("aria-pressed", String(value < 0));
-    const domain = `${MIN_W_SCALE.toFixed(2)} to ${MAX_W_SCALE.toFixed(2)}`;
+    const domain = `0 to ${MAX_W_SCALE.toFixed(2)}`;
     scaleWNote.textContent =
       (refused
         ? `Scale W was not changed. Enter a magnitude from ${domain}. `
         : "") +
-      (!canMirror
-        ? `To mirror W, first enter a Scale W magnitude from ${domain}. The ${auto ? "automatic" : "current"} value is unchanged.`
-        : "");
+      (flat
+        ? "A flat W axis has nothing to mirror."
+        : !canMirror
+          ? `To mirror W, first enter a Scale W magnitude from ${domain}. The ${auto ? "automatic" : "current"} value is unchanged.`
+          : "");
   }
 
   private refuseScaleWEdit(): void {

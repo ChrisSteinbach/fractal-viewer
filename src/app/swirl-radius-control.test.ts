@@ -8,7 +8,7 @@ import {
   prepareFinalSwirlRadiusEdit,
 } from "./swirl-radius-control";
 import { MAX_VARIATION_WEIGHT } from "./persist";
-import { MAX_W_POSITION, MAX_W_SCALE, MIN_W_SCALE } from "./state";
+import { MAX_W_SCALE, MIN_W_SCALE } from "./state";
 
 const tetra = sierpinskiTetrahedron();
 const penta = pentatope();
@@ -110,9 +110,6 @@ describe("the app swirl radius domain", () => {
           expect(Math.abs(edit.transform.w!.scale!)).toBeLessThanOrEqual(
             MAX_W_SCALE,
           );
-          expect(Math.abs(edit.transform.w!.position!)).toBeLessThanOrEqual(
-            MAX_W_POSITION,
-          );
         }
       }
     }
@@ -183,26 +180,29 @@ describe("the app swirl radius domain", () => {
     }
   });
 
-  it("guards both W-position limits while leaving inherited W scale absent", () => {
-    for (const sign of [-1, 1]) {
-      const final = { ...unitFinal(), w: { position: sign * 0.1 } };
-      const current = currentRadius(penta, final);
-      const within = prepareFinalSwirlRadiusEdit(penta, final, current * 14.9);
-      expect(within.ok).toBe(true);
-      if (within.ok) {
-        expect(Math.sign(within.transform.w!.position!)).toBe(sign);
-        expect(Math.abs(within.transform.w!.position!)).toBeLessThan(
-          MAX_W_POSITION,
-        );
-        expect(Object.hasOwn(within.transform.w!, "scale")).toBe(false);
-      }
-      expect(
-        prepareFinalSwirlRadiusEdit(penta, final, current * 15.1),
-      ).toMatchObject({
-        ok: false,
-        reason: expect.stringMatching(/W position outside/),
-      });
+  it("lets the radius carry W position past its slider span, as a saved file does", () => {
+    const final = { ...unitFinal(), w: { position: 0.1 } };
+    const current = currentRadius(penta, final);
+    const edit = prepareFinalSwirlRadiusEdit(penta, final, current * 40);
+    expect(edit.ok).toBe(true);
+    if (edit.ok) {
+      expect(edit.transform.w!.position).toBeGreaterThan(1.5);
+      expect(Object.hasOwn(edit.transform.w!, "scale")).toBe(false);
     }
+  });
+
+  it("holds an already-flat-ish W scale at its own magnitude, not the slider floor", () => {
+    const final = unitFinal(0.01);
+    const current = currentRadius(penta, final);
+    expect(prepareFinalSwirlRadiusEdit(penta, final, current * 2).ok).toBe(
+      true,
+    );
+    expect(
+      prepareFinalSwirlRadiusEdit(penta, final, current * 0.5),
+    ).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/W scale outside/),
+    });
   });
 
   it("retains off-grid values but does not treat a narrow display interval as authorization to exceed the codec", () => {

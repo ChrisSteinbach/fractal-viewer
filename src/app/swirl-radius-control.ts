@@ -14,7 +14,7 @@ import type {
   Transform,
 } from "../fractal/types";
 import { MAX_VARIATION_WEIGHT } from "./persist";
-import { MAX_W_POSITION, MAX_W_SCALE, MIN_W_SCALE } from "./state";
+import { MAX_W_SCALE, MIN_W_SCALE } from "./state";
 
 export type FinalSwirlRadiusControlAnalysis =
   | {
@@ -28,9 +28,16 @@ export type FinalSwirlRadiusControlAnalysis =
 
 const GRID = 1000;
 
+/** The smallest explicit W scale a radius edit may produce: the slider's
+ * floor, or the authored magnitude where it is already below it. The wire
+ * would keep less, but 4-decimal rounding then zeroes a shrunken axis. */
+function wScaleFloor(final: Transform): number {
+  return Math.min(MIN_W_SCALE, Math.abs(final.w?.scale ?? MIN_W_SCALE));
+}
+
 /** Check the actual edited values, not a predicted ratio: the cap's inward
  * margin and ordinary floating-point multiplication affect tight endpoints. */
-function codecDomainRefusal(final: Transform): string | null {
+function codecDomainRefusal(final: Transform, floor: number): string | null {
   const swirl = pureSwirlFinal(final);
   if (!swirl) return "The final transform needs one active Swirl variation.";
   if (!(
@@ -41,22 +48,9 @@ function codecDomainRefusal(final: Transform): string | null {
   }
   if (final.w?.scale !== undefined) {
     const scale = Math.abs(final.w.scale);
-    if (!(
-      Number.isFinite(scale) &&
-      scale >= MIN_W_SCALE &&
-      scale <= MAX_W_SCALE
-    )) {
-      return `That radius would put the explicit W scale outside ${MIN_W_SCALE}–${MAX_W_SCALE}; adjust W scale first.`;
+    if (!(Number.isFinite(scale) && scale >= floor && scale <= MAX_W_SCALE)) {
+      return `That radius would put the explicit W scale outside ${floor}–${MAX_W_SCALE}; adjust W scale first.`;
     }
-  }
-  if (
-    final.w?.position !== undefined &&
-    !(
-      Number.isFinite(final.w.position) &&
-      Math.abs(final.w.position) <= MAX_W_POSITION
-    )
-  ) {
-    return `That radius would put W position outside ±${MAX_W_POSITION}; move W position toward zero first.`;
   }
   return null;
 }
@@ -68,7 +62,7 @@ function candidateEdit(
 ): SwirlLensRadiusEdit {
   const edit = setSwirlLensRadius(final, currentRadius, targetRadius);
   if (!edit.ok) return edit;
-  const reason = codecDomainRefusal(edit.transform);
+  const reason = codecDomainRefusal(edit.transform, wScaleFloor(final));
   return reason ? { ok: false, reason } : edit;
 }
 
@@ -139,11 +133,8 @@ export function analyzeFinalSwirlRadiusControl(
         reason: "Set a nonzero W scale before editing the swirl radius.",
       };
     }
-    minRatio = Math.max(minRatio, MIN_W_SCALE / scale);
+    minRatio = Math.max(minRatio, wScaleFloor(final!) / scale);
     maxRatio = Math.min(maxRatio, MAX_W_SCALE / scale);
-  }
-  if (final!.w?.position) {
-    maxRatio = Math.min(maxRatio, MAX_W_POSITION / Math.abs(final!.w.position));
   }
   let lower = Math.ceil(Math.max(0.01, radius * minRatio) * GRID);
   let upper = Math.floor(

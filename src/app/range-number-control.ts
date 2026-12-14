@@ -36,6 +36,13 @@ export interface RangeNumberControlOptions extends RangeNumberBounds {
    * over at the caller's next sync; the resolver itself still refuses a
    * degenerate construction and the row's note discloses it. */
   widenToDraft?: boolean;
+  /** How far `widenToDraft` may reach, for a row whose span is narrower
+   * than a domain that still ends somewhere (a saved-file clamp, a
+   * magnitude that has no sign here). A draft past it is refused: widening
+   * to a value the document would not keep would change it silently on
+   * reload. Bounds already wider than this, from a loaded value, are never
+   * narrowed. */
+  widenLimit?: { min: number; max: number };
   /** Maximum fractional precision accepted and used for synchronized display.
    * Defaults to the decimal precision of `step`. */
   precision?: number;
@@ -290,7 +297,11 @@ export function enhanceRangeWithNumber(
     const parsed = Number(draft);
     if (!Number.isFinite(parsed)) return { error: "Enter a finite number." };
     if (parsed < bounds.min || parsed > bounds.max) {
-      if (options.widenToDraft === true) {
+      const limit = options.widenLimit;
+      if (
+        options.widenToDraft === true &&
+        (limit === undefined || (parsed >= limit.min && parsed <= limit.max))
+      ) {
         // The widening rule's typed-entry edition: the span reaches the
         // draft instead of refusing it. Both elements move NOW — the
         // number input's attributes through syncAttributes, the retained
@@ -313,8 +324,11 @@ export function enhanceRangeWithNumber(
           range.max = String(Math.max(Number(range.max), raw));
         }
       } else {
+        const reach = options.widenToDraft === true ? limit : undefined;
+        const from = Math.min(bounds.min, reach?.min ?? bounds.min);
+        const to = Math.max(bounds.max, reach?.max ?? bounds.max);
         return {
-          error: `Enter a value from ${String(bounds.min)} to ${String(bounds.max)}.`,
+          error: `Enter a value from ${String(from)} to ${String(to)}.`,
         };
       }
     }

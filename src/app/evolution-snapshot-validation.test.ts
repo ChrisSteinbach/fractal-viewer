@@ -475,7 +475,7 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
         )),
     ],
     ["malformed W", (s) => (record(s.transforms[0]).w = [])],
-    ["zero W scale", (s) => (transformW(s).scale = 0)],
+    ["oversized W scale", (s) => (transformW(s).scale = -9)],
     ["string W plane", (s) => (record(transformW(s).rotation).xw = "0.2")],
     [
       "non-finite finish",

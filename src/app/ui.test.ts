@@ -32,6 +32,7 @@ import {
   setShapeTrap,
   setSymmetryOrder,
   setTiling,
+  updateTransform,
   SOLID_ITERATION_DETENTS,
   SURFACE_ANTIALIAS_DETENTS,
   SURFACE_COLOR_SOURCES,
@@ -50,16 +51,21 @@ import {
   PENTAGRID_PALETTES,
 } from "../fractal/pentagrid-floor";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { decodeScene, encodeScene, toSnapshot } from "./persist";
 import {
+  barnsleyFern,
   defaultTransforms,
   fernSpongeIsolated,
   foldChain,
   gearworks,
   hybridChainCube,
+  juliaSet,
+  mandelboxRings,
   mandelbulbClassic,
   PRESET_NAMES,
   swirlPentatopeLens,
   swirlTetrahedronLens,
+  woodGrain,
 } from "../fractal/presets";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
 import type { RampPalette, RgbStop } from "../fractal/palette";
@@ -4647,12 +4653,12 @@ describe("Ui.renderTransformEditor", () => {
     ui.bind(handlers);
     ui.renderTransformEditor(defaultTransforms()[0], 0, 1);
 
-    const positionX = editorNumber("Position X");
-    positionX.value = "99";
-    positionX.dispatchEvent(new Event("change", { bubbles: true }));
+    const rotationX = editorNumber("Rotation X");
+    rotationX.value = "999";
+    rotationX.dispatchEvent(new Event("change", { bubbles: true }));
 
-    expect(positionX.value).toBe("99");
-    expect(positionX.getAttribute("aria-invalid")).toBe("true");
+    expect(rotationX.value).toBe("999");
+    expect(rotationX.getAttribute("aria-invalid")).toBe("true");
     expect(handlers.onTransformGeometry).not.toHaveBeenCalled();
     expect(handlers.onTransformCommit).not.toHaveBeenCalled();
   });
@@ -7464,10 +7470,7 @@ describe("Ui 4D group", () => {
     expect(editorReadout("Scale W").textContent).toBe("0.50 (auto)");
   });
 
-  it.each([
-    { auto: 0.03, refused: 0.04, accepted: 0.05, arrow: "ArrowUp" },
-    { auto: 1.8, refused: 1.7, accepted: 1.5, arrow: "ArrowDown" },
-  ])(
+  it.each([{ auto: 1.8, refused: 1.7, accepted: 1.5, arrow: "ArrowDown" }])(
     "keeps automatic W=$auto sparse through refused edits and permits an explicit endpoint",
     ({ auto, refused, accepted, arrow }) => {
       const handlers = noopHandlers();
@@ -7493,7 +7496,7 @@ describe("Ui 4D group", () => {
       expect(number.disabled).toBe(false);
       expect(slider.disabled).toBe(false);
       expect(mirror.disabled).toBe(true);
-      expect(note.textContent).toContain("0.05 to 1.50");
+      expect(note.textContent).toContain("0 to 1.50");
       expect(note.textContent).toContain("automatic");
       for (const control of [slider, number, mirror]) {
         expect(control.getAttribute("aria-describedby")).toContain(note.id);
@@ -7558,29 +7561,21 @@ describe("Ui 4D group", () => {
     const mirror = mirrorButton("Mirror Scale W");
     expect(mirror.disabled).toBe(false);
 
-    ui.renderTransformEditor(
-      { ...flat, scale: [0.03, 0.03, 0.03] },
-      "final",
-      1,
-    );
+    ui.renderTransformEditor({ ...flat, scale: [1.8, 1.8, 1.8] }, "final", 1);
     expect(mirrorButton("Mirror Scale W")).toBe(mirror);
     expect(mirror.disabled).toBe(true);
-    expect(editorReadout("Scale W").textContent).toBe("0.03 (auto)");
+    expect(editorReadout("Scale W").textContent).toBe("1.80 (auto)");
 
     const scaleX = editorSlider("Scale X");
-    scaleX.value = "0.15";
+    scaleX.value = "0.6";
     scaleX.dispatchEvent(new Event("input", { bubbles: true }));
     expect(mirror.disabled).toBe(false);
-    expect(editorReadout("Scale W").textContent).toBe("0.07 (auto)");
+    expect(editorReadout("Scale W").textContent).toBe("1.40 (auto)");
     expect(document.getElementById("transformScaleWNote")!.textContent).toBe(
       "",
     );
 
-    ui.renderTransformEditor(
-      { ...flat, scale: [0.03, 0.03, 0.03] },
-      "final",
-      1,
-    );
+    ui.renderTransformEditor({ ...flat, scale: [1.8, 1.8, 1.8] }, "final", 1);
     expect(mirror.disabled).toBe(true);
     expect(
       document.getElementById("transformScaleWNote")!.textContent,
@@ -17830,4 +17825,140 @@ describe("Ui transform editor — Post group", () => {
       0.5,
     ]);
   });
+});
+
+// Shipped values the sliders' spans do not reach: a flat axis, a far anchor,
+// a fold scale past the variation span. Each is typed into the exact boxes of
+// a plain map and must save as the preset does.
+describe("Ui: preset values typed into the exact boxes", () => {
+  const BLANK: Transform = {
+    id: 0,
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [0.5, 0.5, 0.5],
+  };
+
+  const document_ = (t: Transform): string =>
+    encodeScene(
+      toSnapshot({ ...initialState(false), transforms: [{ ...t, id: 0 }] }),
+    );
+
+  function type(label: string, value: number): void {
+    const input = editorNumber(label);
+    input.value = String(Number(value.toFixed(4)));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+  }
+
+  /** Render `start`, run `edit`, and return what the document then holds. */
+  function authored(start: Transform, edit: () => void): Transform {
+    let state: AppState = { ...initialState(false), transforms: [start] };
+    const handlers = noopHandlers();
+    handlers.onTransformGeometry = (index, geometry) => {
+      state = updateTransform(state, index, geometry);
+    };
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.renderTransformEditor(start, 0, 1);
+    edit();
+    return state.transforms[0];
+  }
+
+  function typeAffine(t: Transform): void {
+    (["X", "Y", "Z"] as const).forEach((axis, i) => {
+      type(`Position ${axis}`, t.position[i]);
+      type(`Rotation ${axis}`, (t.rotation[i] * 180) / Math.PI);
+      type(`Scale ${axis}`, t.scale[i]);
+    });
+    (["XY", "XZ", "YZ"] as const).forEach((plane, i) => {
+      type(`Shear ${plane}`, t.shear?.[i] ?? 0);
+    });
+  }
+
+  it("builds the Julia Set's flat sheet as the preset saves it", () => {
+    const preset = juliaSet()[0];
+    const built = authored(
+      { ...BLANK, variations: [{ type: "julia", weight: 1 }] },
+      () => typeAffine(preset),
+    );
+    expect(built.scale[2]).toBe(0);
+    expect(document_(built)).toBe(document_(preset));
+  });
+
+  it("builds Barnsley's singular stem as the preset saves it", () => {
+    const preset = barnsleyFern()[0];
+    const built = authored(BLANK, () => {
+      typeAffine(preset);
+      type("Weight", preset.weight!);
+    });
+    expect(built.scale[0]).toBe(0);
+    expect(document_(built)).toBe(document_(preset));
+  });
+
+  it.each(woodGrain().map((map, i) => [i, map] as const))(
+    "builds Wood Grain's map %d, its far anchor included",
+    (_, preset) => {
+      const built = authored(
+        { ...BLANK, surfacePattern: preset.surfacePattern },
+        () => {
+          typeAffine(preset);
+          type("Position W", preset.w!.position!);
+          type("Scale W", preset.w!.scale!);
+        },
+      );
+      expect(document_(built)).toBe(document_(preset));
+    },
+  );
+
+  it("types Mandelbox Rings' fold scale of 3 on a fresh variation row", () => {
+    const preset = mandelboxRings()[0];
+    const built = authored(
+      {
+        ...preset,
+        variations: preset.variations!.map((v) => ({ ...v, weight: 1 })),
+      },
+      () => type("Variation mandelbox", 3),
+    );
+    expect(document_(built)).toBe(document_(preset));
+  });
+
+  it("authors a flat W axis, and Mirror on flat axes does nothing", () => {
+    const built = authored(BLANK, () => {
+      type("Scale X", 0);
+      type("Scale W", 0);
+      mirrorButton("Mirror Scale X").click();
+      expect(mirrorButton("Mirror Scale W").disabled).toBe(true);
+    });
+    expect(built.w).toStrictEqual({ scale: 0 });
+    const reloaded = decodeScene(document_(built))!.transforms[0];
+    expect(reloaded.scale[0]).toBe(0);
+    expect(reloaded.w).toStrictEqual({ scale: 0 });
+  });
+
+  it("carries a Position W past the slider's span through a reload", () => {
+    const built = authored(BLANK, () => type("Position W", 4));
+    expect(decodeScene(document_(built))!.transforms[0].w).toStrictEqual({
+      position: 4,
+    });
+  });
+
+  it.each([
+    ["Scale X", -0.5, "Enter a value from 0 to 2."],
+    ["Variation julia", 101, "Enter a value from -100 to 100."],
+  ])(
+    "refuses %s = %d, which a saved file would change",
+    (label, value, why) => {
+      const built = authored(
+        { ...BLANK, variations: [{ type: "julia", weight: 1 }] },
+        () => {
+          const input = editorNumber(label);
+          input.value = String(value);
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          expect(input.validationMessage).toBe(why);
+        },
+      );
+      expect(built.scale).toEqual(BLANK.scale);
+      expect(built.variations).toEqual([{ type: "julia", weight: 1 }]);
+    },
+  );
 });

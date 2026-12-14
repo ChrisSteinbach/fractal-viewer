@@ -77,12 +77,9 @@ import {
   SURFACE_COLOR_SOURCES,
   SURFACE_FLOOR_PATTERNS,
   MAX_W_ANGLE,
-  MAX_W_POSITION,
   MAX_W_SCALE,
   MAX_W_SHEAR,
   MIN_W_ANGLE,
-  MIN_W_POSITION,
-  MIN_W_SCALE,
   MIN_W_SHEAR,
   type FlameParams,
   type SolidParams,
@@ -859,15 +856,10 @@ function wExtension(value: unknown, path: string): void {
 }
 
 function wChannels(w: Record<string, unknown>, path: string): void {
-  if (w.position !== undefined) {
-    const position = finite(w.position, `${path}.position`);
-    if (position < MIN_W_POSITION || position > MAX_W_POSITION) {
-      throw new RangeError(`${path}.position is outside its authored domain`);
-    }
-  }
+  if (w.position !== undefined) finite(w.position, `${path}.position`);
   if (w.scale !== undefined) {
     const scale = finite(w.scale, `${path}.scale`);
-    if (Math.abs(scale) < MIN_W_SCALE || Math.abs(scale) > MAX_W_SCALE) {
+    if (Math.abs(scale) > MAX_W_SCALE) {
       throw new RangeError(`${path}.scale is outside its authored domain`);
     }
   }
