@@ -4,12 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The backstop for diff-based selection (docs/ci-test-selection.md): every
+  # test, with coverage, on main's tip. A failure here on something a PR
+  # skipped is a selection bug. Deploy reads the tip's latest `test` check, so
+  # it also refuses a commit this run turned red.
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to a PR cancels the older run. Pushes to main each get their
+# own: selection tests a push's own diff, so a cancelled run's changes would
+# not be picked up by the next one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -67,13 +77,14 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    # The measured suite is ~9.9min (590s) under coverage, and the
-    # dev-dependencies bump crossed the previous 10min ceiling — the job
-    # was killed mid-coverage-report, twice, on dependabot PRs only.
-    # 20 keeps the same measured 2x margin the lint/build comment prescribes.
+    # Sized for the nightly run, the only one that still pays for coverage over
+    # every file: measured 13.5min mean, 16.4 max.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Selection diffs against the PR's base or the push's `before`.
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -82,17 +93,27 @@ jobs:
 
       - run: npm ci
 
-      - name: Run tests
+      # Only the test files this diff can reach, plus those that read the disk
+      # (docs/ci-test-selection.md). No coverage: it enforces no minimum, and
+      # it forces one worker.
+      - name: Run the tests this change reaches
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: node scripts/test-select.ts
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Run every test, with coverage
+        if: github.event_name != 'pull_request' && github.event_name != 'push'
         # The coverage transform keeps substantially more source metadata per
         # worker than the ordinary suite. Serial execution plus the measured
         # heap margin prevents runner-contention OOMs from masquerading as a
-        # missing test file while preserving the complete coverage gate.
+        # missing test file.
         run: npm run test:coverage -- --maxWorkers=1
         env:
           NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Upload coverage
-        if: always()
+        if: always() && github.event_name != 'pull_request' && github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage
@@ -156,6 +177,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -164,7 +187,16 @@ jobs:
 
       - run: npm ci
 
+      # A change to documentation, tests or another gate cannot move a pixel
+      # of the panel; every step below is skipped and the job passes. Nightly
+      # and manual runs always measure.
+      - name: Can this change reach the built app?
+        id: reach
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: node scripts/test-select.ts --app
+
       - name: Cache Playwright browsers
+        if: steps.reach.outputs.reached != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
@@ -176,9 +208,11 @@ jobs:
       # Firefox, `npx playwright-core install-deps firefox` is the recovery —
       # with the known hang risk recorded on gpu-agreement.yml.
       - name: Install Playwright Chromium and Firefox
+        if: steps.reach.outputs.reached != 'false'
         run: npx playwright-core install chromium firefox
 
       - run: npm run build
+        if: steps.reach.outputs.reached != 'false'
 
       # The Firefox leg needs a GL driver the runner image does not ship
       # (measured: its apt package list carries no libgl1-mesa-dri, so
@@ -191,6 +225,7 @@ jobs:
       # two packages. Idempotent, so a future image that ships the driver
       # changes nothing.
       - name: Install Mesa software GL driver + Xvfb (Firefox leg)
+        if: steps.reach.outputs.reached != 'false'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 xvfb mesa-utils
@@ -202,6 +237,7 @@ jobs:
       # stack fails here, before the panel gate, with a self-explanatory
       # log.
       - name: GL stack record (Firefox leg)
+        if: steps.reach.outputs.reached != 'false'
         run: |
           npm run preview >/tmp/panel-preview-record.log 2>&1 &
           PREVIEW_PID=$!
@@ -215,6 +251,7 @@ jobs:
             node scripts/webgl-under-xvfb.probe.mjs
 
       - name: Panel contrast gate (Chromium)
+        if: steps.reach.outputs.reached != 'false'
         run: |
           # The preview's output is redirected so the backgrounded server
           # cannot hold the step's stdout open after the gate exits; the
@@ -240,6 +277,7 @@ jobs:
       # missing driver alone. The gate re-boots its own preview server;
       # same reap-and-wait dance as the Chromium step.
       - name: Panel contrast gate (Firefox, Xvfb + llvmpipe)
+        if: steps.reach.outputs.reached != 'false'
         run: |
           npm run preview >/tmp/panel-preview-fx.log 2>&1 &
           PREVIEW_PID=$!
