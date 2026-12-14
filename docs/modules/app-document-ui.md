@@ -275,6 +275,23 @@ they say more.
   `EXACT_DEGREE_PRECISION` 2) to its channel, weight and W rows, and its
   weight row widens past the 20 convenience span on load, sync and typed
   entry.
+  PRESETS AGAINST HAND ENTRY (every preset's values set against the
+  panel's grids): linear rows equal the wire, so 1/3 and irrational vertices
+  type to the same document, except where the document is written at full
+  precision (a pure swirl final, a finite-solid block). Degrees are coarser
+  than the wire, and the swirl Radius (3 decimals) with the variation weight
+  (2) cannot land the swirl showcases' exact lens — their 0.27/0.47 are the
+  final's Scale, not its Radius (open: fr-6up4). The shape trap has no
+  rotation control (open: fr-hp33). A 1/3 sponge rounded to 0.3333 makes a
+  gapped glass solid (open: fr-i0ui). The panel writes only the shape-less
+  `{level}` finite-solid block, never the glass presets' `{shape, level}`.
+  Range gaps: flat maps (open: fr-thdc), far positions and large variation
+  weights (open: fr-rkui). Nothing is missing for the preset backdrops, the
+  bundled trap and emitter shapes, trap scale/position/fade or the lattice
+  cell scale. The sphairahedron presets' full-precision inversion spheres
+  are what Choose sphere writes, bit for bit. Cameras and 4D poses are set
+  by hand; reading `PRESET_VIEWS` found no picture that depends on an exact
+  one, though an FOV above 60° comes only from a preset or a link.
 - `legend-spec.ts` — the color legend as DATA: `deriveLegend`
   returns a plain `LegendSpec` (hidden / gradient bar + three labels /
   swatch strip of labels and color chips) and `ui.ts`'s `paintLegend` only
