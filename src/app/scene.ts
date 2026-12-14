@@ -1050,6 +1050,7 @@ export class FractalScene {
   /** Displayed-world aids shared by flat and non-flat Points. Kept out of
    * the cloud scene so bloom, fog and EDL cannot obscure the rig labels. */
   private readonly surfaceLightGuideScene = new THREE.Scene();
+  private classicGuide: ReturnType<typeof classicLightGuide> | null = null;
   private readonly surfaceLightGuides: ReturnType<typeof surfaceLightGuide>[] =
     [];
   private surfaceLightGuidesVisible = false;
@@ -2614,23 +2615,25 @@ export class FractalScene {
   }
 
   /** View / Device, this session: the open lighting editor in Points owns
-   * visibility, independently of the flat-only transform guides. The rig
-   * already lives AFTER 4D reduction, so rotor/slice changes never move it.
-   * Resolve exactly as Surface does, without rewriting imported documents. */
+   * visibility, independently of the flat-only transform guides. Both the
+   * rig and the classic light live AFTER 4D reduction, so rotor/slice
+   * changes never move them. An authored rig overrides the classic light, so
+   * only one of the two ever draws. Resolve exactly as Surface does, without
+   * rewriting imported documents. */
   setSurfaceLightGuides(
     lighting: SurfaceLighting | undefined,
     visible: boolean,
+    classic: ClassicLightGuideSpec,
   ): void {
-    const show =
-      visible && lighting !== undefined && lighting.lights.length > 0;
+    const lights = lighting && resolveSurfaceLighting(lighting).lights;
+    const show = visible && (lights === undefined || lights.length > 0);
     if (show !== this.surfaceLightGuidesVisible) this.renderNeeded = true;
     this.surfaceLightGuidesVisible = show;
-    if (!show || !lighting) return;
-    const lights = resolveSurfaceLighting(lighting).lights;
-    const key = JSON.stringify(lights);
+    if (!show) return;
+    const key = JSON.stringify(lights ?? classic);
     if (key === this.surfaceLightGuideKey) return;
     this.surfaceLightGuideKey = key;
-    lights.forEach((light, index) => {
+    lights?.forEach((light, index) => {
       let guide = this.surfaceLightGuides[index];
       if (!guide) {
         guide = surfaceLightGuide(index);
@@ -2640,8 +2643,18 @@ export class FractalScene {
       guide.update(light);
     });
     this.surfaceLightGuides.forEach((guide, index) => {
-      guide.root.visible = index < lights.length;
+      guide.root.visible = index < (lights?.length ?? 0);
     });
+    if (lights === undefined) {
+      if (!this.classicGuide) {
+        this.classicGuide = classicLightGuide();
+        this.surfaceLightGuideScene.add(this.classicGuide.root);
+      }
+      this.classicGuide.update(classic);
+    }
+    if (this.classicGuide) {
+      this.classicGuide.root.visible = lights === undefined;
+    }
     this.renderNeeded = true;
   }
 
@@ -2650,19 +2663,25 @@ export class FractalScene {
     cssHeight: number,
   ): void {
     if (!this.surfaceLightGuidesVisible) return;
-    // Labels keep a readable CSS-pixel size in perspective and parallel panes.
-    // The disk and arrow retain world size: neither changes the authored light.
+    // Labels and the sun glyph keep a readable CSS-pixel size in perspective
+    // and parallel panes. Disks and arrows retain world size: neither changes
+    // the authored light.
     const position = new THREE.Vector3();
-    for (const { root, label } of this.surfaceLightGuides) {
+    const guides = this.classicGuide
+      ? [...this.surfaceLightGuides, this.classicGuide]
+      : this.surfaceLightGuides;
+    for (const { root, sprites } of guides) {
       if (!root.visible) continue;
       position.copy(root.position).applyMatrix4(camera.matrixWorldInverse);
       const depth =
         camera instanceof THREE.OrthographicCamera ? 1 : -position.z;
-      label.visible = depth > 0;
       const unitsPerPixel =
         (2 * Math.max(0, depth)) /
         (camera.projectionMatrix.elements[5] * Math.max(cssHeight, 1));
-      label.scale.set(72 * unitsPerPixel, 28 * unitsPerPixel, 1);
+      for (const { sprite, width, height } of sprites) {
+        sprite.visible = depth > 0;
+        sprite.scale.set(width * unitsPerPixel, height * unitsPerPixel, 1);
+      }
     }
     const autoClear = this.renderer.autoClear;
     this.renderer.autoClear = false;
@@ -10478,6 +10497,158 @@ function sizeTarget(
   }
 }
 
+/** The classic light as {@link Scene.setSurfaceLightGuides} draws it: the two
+ * angles the tracers read, and the ball the marker sits just outside. */
+export interface ClassicLightGuideSpec {
+  azimuth: number;
+  elevation: number;
+  center: Vec3;
+  radius: number;
+}
+
+/** A sprite a guide keeps at a fixed CSS-pixel size. */
+interface GuideSprite {
+  sprite: THREE.Sprite;
+  width: number;
+  height: number;
+}
+
+/** A canvas-backed sprite drawn over everything, anchored `lift` heights
+ * below its own bottom edge (0.5 centers it on the guide). */
+function guideSprite(
+  width: number,
+  height: number,
+  lift: number,
+): {
+  entry: GuideSprite;
+  ctx: CanvasRenderingContext2D | null;
+  texture: THREE.CanvasTexture;
+} {
+  const canvas = document.createElement("canvas");
+  canvas.width = width * 3;
+  canvas.height = height * 3;
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: texture,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  sprite.center.set(0.5, lift);
+  sprite.renderOrder = 1;
+  return {
+    entry: { sprite, width, height },
+    ctx: canvas.getContext("2d"),
+    texture,
+  };
+}
+
+/** Draw a guide's name plate, bordered in the light's tint. */
+function drawGuideLabel(
+  label: ReturnType<typeof guideSprite>,
+  text: string,
+  hex: string,
+): void {
+  const { ctx, texture } = label;
+  if (!ctx) return;
+  ctx.clearRect(0, 0, 216, 84);
+  ctx.fillStyle = "rgba(10, 14, 25, 0.92)";
+  ctx.beginPath();
+  ctx.roundRect(3, 3, 210, 78, 15);
+  ctx.fill();
+  ctx.strokeStyle = `#${hex}`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "600 36px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 108, 43);
+  texture.needsUpdate = true;
+}
+
+/** A guide arrow along local +Z, one unit long. */
+function guideArrow(
+  lineMaterial: THREE.LineBasicMaterial,
+  headMaterial: THREE.MeshBasicMaterial,
+): THREE.Group {
+  const arrow = new THREE.Group();
+  arrow.add(
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, 1),
+      ]),
+      lineMaterial,
+    ),
+  );
+  const head = new THREE.Mesh(
+    new THREE.ConeGeometry(0.065, 0.2, 12),
+    headMaterial,
+  );
+  head.rotation.x = Math.PI / 2;
+  head.position.z = 0.9;
+  arrow.add(head);
+  return arrow;
+}
+
+/** The classic (non-authored) light's marker: a sun glyph, an arrow toward
+ * the subject and the word Light. A directional light has no position or
+ * size, so a disk would lie: the glyph sits just outside the subject's ball
+ * on the side the light comes from, by the same {@link lightDirection} the
+ * Surface tracers read. */
+function classicLightGuide(): {
+  root: THREE.Group;
+  sprites: GuideSprite[];
+  update: (spec: ClassicLightGuideSpec) => void;
+} {
+  const tint = 0xffd45c;
+  const arrow = guideArrow(
+    new THREE.LineBasicMaterial({ color: tint }),
+    new THREE.MeshBasicMaterial({ color: tint }),
+  );
+  const sun = guideSprite(34, 34, 0.5);
+  if (sun.ctx) {
+    const ctx = sun.ctx;
+    ctx.translate(51, 51);
+    ctx.lineCap = "round";
+    const draw = (stroke: string, width: number, fill: string, r: number) => {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (let ray = 0; ray < 8; ray++) {
+        const angle = (ray * Math.PI) / 4;
+        ctx.moveTo(30 * Math.cos(angle), 30 * Math.sin(angle));
+        ctx.lineTo(44 * Math.cos(angle), 44 * Math.sin(angle));
+      }
+      ctx.stroke();
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, 2 * Math.PI);
+      ctx.fill();
+    };
+    // A dark rim under the glyph keeps it readable on a light backdrop.
+    draw("#0a0e19", 14, "#0a0e19", 24);
+    draw("#ffd45c", 7, "#ffd45c", 19);
+  }
+  const label = guideSprite(72, 28, -0.65);
+  drawGuideLabel(label, "Light", "ffd45c");
+  const root = new THREE.Group();
+  root.add(arrow, sun.entry.sprite, label.entry.sprite);
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  return {
+    root,
+    sprites: [sun.entry, label.entry],
+    update({ azimuth, elevation, center, radius }) {
+      const toLight = lightDirection(azimuth, elevation);
+      root.position.fromArray(center).addScaledVector(toLight, radius * 1.1);
+      arrow.quaternion.setFromUnitVectors(zAxis, toLight.negate());
+      arrow.scale.setScalar(radius * 0.35);
+    },
+  };
+}
+
 /** A true-size disk and emitting-normal arrow in displayed world space.
  * The label marks even a very small or edge-on disk. These are editor aids,
  * not emitting geometry or an approximation of a beam's spread. At most two
@@ -10485,14 +10656,12 @@ function sizeTarget(
  * avoiding geometry uploads, texture churn and shader re-links per input. */
 function surfaceLightGuide(index: number): {
   root: THREE.Group;
-  label: THREE.Sprite;
+  sprites: GuideSprite[];
   update: (light: SurfaceDiskLight) => void;
 } {
   const guide = new THREE.Group();
   const face = new THREE.Group();
   const disk = new THREE.Group();
-  const arrow = new THREE.Group();
-  face.add(disk, arrow);
   guide.add(face);
   const fillMaterial = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -10522,44 +10691,16 @@ function surfaceLightGuide(index: number): {
       lineMaterial,
     ),
   );
-  arrow.add(
-    new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0, 1),
-      ]),
-      lineMaterial,
-    ),
-  );
-  const head = new THREE.Mesh(
-    new THREE.ConeGeometry(0.065, 0.2, 12),
-    headMaterial,
-  );
-  head.rotation.x = Math.PI / 2;
-  head.position.z = 0.9;
-  arrow.add(head);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 216;
-  canvas.height = 84;
-  const ctx = canvas.getContext("2d");
-  const texture = new THREE.CanvasTexture(canvas);
-  const label = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: texture,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  label.center.set(0.5, -0.35);
-  label.renderOrder = 1;
-  guide.add(label);
+  const arrow = guideArrow(lineMaterial, headMaterial);
+  face.add(disk, arrow);
+  const label = guideSprite(72, 28, -0.35);
+  guide.add(label.entry.sprite);
   const zAxis = new THREE.Vector3(0, 0, 1);
   const normal = new THREE.Vector3();
   let labelKey = "";
   return {
     root: guide,
-    label,
+    sprites: [label.entry],
     update(light) {
       guide.position.fromArray(light.position);
       face.quaternion.setFromUnitVectors(zAxis, normal.fromArray(light.normal));
@@ -10578,26 +10719,13 @@ function surfaceLightGuide(index: number): {
       }
       const hex = tint.getHexString();
       const key = `${hex}:${light.intensity === 0}`;
-      if (key === labelKey || !ctx) return;
+      if (key === labelKey) return;
       labelKey = key;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "rgba(10, 14, 25, 0.92)";
-      ctx.beginPath();
-      ctx.roundRect(3, 3, 210, 78, 15);
-      ctx.fill();
-      ctx.strokeStyle = `#${hex}`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "600 36px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(
+      drawGuideLabel(
+        label,
         `${index === 0 ? "Key" : "Rim"}${light.intensity === 0 ? " · off" : ""}`,
-        108,
-        43,
+        hex,
       );
-      texture.needsUpdate = true;
     },
   };
 }

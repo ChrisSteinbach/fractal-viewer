@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 /** Production Points placement gate, both dimensions. Build and preview first.
+ * A rig leg and a classic-light leg (the Light marker, checked by the screen
+ * side its sun glyph lands on) run per dimension.
  * Drives authored numeric controls, checks real scene-region screenshot pixels
  * (never a WebGL readback outside rAF), undo/reload, single/four/parallel views,
  * 4D rotor edits, and guide-free PNG/Collection output with the editor open.
@@ -41,8 +43,10 @@ export default [3,4].map(dimension => {
   if (dimension === 4) state.transforms = pentatope();
   state.surface.lighting.lights[0].position = [-1.7, 1.6, 0.8];
   state.surface.lighting.lights[1].position = [1.8, 0.6, -0.7];
+  const encode = (s) => encodeScene({ ...toSnapshot(s), camera: { target: [0,0,0], radius: 9, theta: 0, phi: Math.PI/2 } });
+  const classic = encode(setSurfaceLighting(state, undefined));
   const snapshot = { ...toSnapshot(state), camera: { target: [0,0,0], radius: 6, theta: 0, phi: Math.PI/2 } };
-  return { dimension, encoded: encodeScene(snapshot) };
+  return { dimension, encoded: encodeScene(snapshot), classic };
 });`,
       resolveDir: process.cwd(),
       loader: "ts",
@@ -123,6 +127,133 @@ function changes(
     }
   }
   return changed;
+}
+
+/** The middle of the classic marker: the pixels of its own sun-yellow that
+ * appear when the lighting section opens. Null when none do. */
+function sunCentroid(off, on) {
+  const sun = [255, 212, 92];
+  let count = 0;
+  let sx = 0;
+  let sy = 0;
+  const near = (image, offset) =>
+    sun.every((value, c) => Math.abs(image.data[offset + c] - value) <= 12);
+  for (let y = 0; y < on.height; y++) {
+    for (let x = 0; x < on.width; x++) {
+      const offset = (y * on.width + x) * 4;
+      if (near(on, offset) && !near(off, offset)) {
+        count++;
+        sx += x;
+        sy += y;
+      }
+    }
+  }
+  return count > 40 ? { x: sx / count, y: sy / count, count } : null;
+}
+
+async function classicLeg(browser, fixture, name) {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    reducedMotion: "reduce",
+    viewport,
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => report.errors.push(error.message));
+  await page.goto(`${url}/?surfacestate&surfacegl#${fixture.classic}`);
+  await page.waitForFunction(
+    () =>
+      window.__surfaceState?.().mode === "points" &&
+      Number(
+        document.getElementById("pointCount").textContent.replace(/[^\d]/g, ""),
+      ) > 0,
+  );
+  if (
+    !(await page
+      .locator("#panel")
+      .evaluate((el) => el.classList.contains("open")))
+  )
+    await page.click("#menuToggle");
+  await page.waitForTimeout(2600);
+  const off = await pixels(page, `${name}-classic-closed`);
+  await open(page, section);
+  // Direction oracle: the camera sits on +Z, so +X is screen right and +Y up.
+  const seen = {};
+  for (const [label, azimuth, elevation] of [
+    ["right", 0, 5],
+    ["left", 180, 5],
+    ["above", 90, 85],
+  ]) {
+    await edit(page, "surfaceLightAzimuthSlider", azimuth);
+    await edit(page, "surfaceLightElevationSlider", elevation);
+    await page.waitForTimeout(600);
+    const on = await pixels(page, `${name}-classic-${label}`);
+    seen[label] = sunCentroid(off, on);
+    const surface = (await documentValue(page)).surface;
+    check(
+      `${name}: light rows edit the saved Surface angles (${label})`,
+      surface.lightAzimuth === azimuth && surface.lightElevation === elevation,
+      {
+        lightAzimuth: surface.lightAzimuth,
+        lightElevation: surface.lightElevation,
+      },
+    );
+  }
+  const middle = { x: off.width / 2, y: off.height / 2 };
+  const { right, left, above } = seen;
+  check(
+    `${name}: Light marker sits on the side the light comes from`,
+    right !== null &&
+      left !== null &&
+      above !== null &&
+      right.x > middle.x + 60 &&
+      left.x < middle.x - 60 &&
+      above.y < middle.y - 60 &&
+      Math.abs(above.x - middle.x) < 40,
+    { seen, middle },
+  );
+  if (fixture.dimension === 4) {
+    await page.keyboard.down("Shift");
+    await page.mouse.move(350, 450);
+    await page.mouse.down();
+    await page.mouse.move(420, 480, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await page.waitForTimeout(800);
+    const rotated = await pixels(page, `${name}-classic-rotated`);
+    const sun = sunCentroid(off, rotated);
+    check(
+      `${name}: Light marker stays in displayed space under a 4D rotor`,
+      sun !== null &&
+        above !== null &&
+        Math.hypot(sun.x - above.x, sun.y - above.y) < 3,
+      { sun, above },
+    );
+  }
+  await page.screenshot({ path: path.join(out, `${name}-classic-editor.png`) });
+  const pngOn = await savePng(page);
+  const thumbOn = await thumbnail(page);
+  await open(page, section, false);
+  const pngOff = await savePng(page);
+  const thumbOff = await thumbnail(page);
+  check(
+    `${name}: PNG and Collection thumbnail exclude the Light marker`,
+    pngOn.equals(pngOff) && thumbOn === thumbOff,
+  );
+  const closed = await pixels(page, `${name}-classic-closed-again`);
+  check(
+    `${name}: closing the editor removes the Light marker`,
+    sunCentroid(off, closed) === null,
+  );
+  await open(page, section);
+  await page.locator("#surfaceRigEnabled").setChecked(true);
+  await page.waitForTimeout(800);
+  const rigged = await pixels(page, `${name}-classic-rigged`);
+  check(
+    `${name}: placing lights replaces the Light marker and its rows`,
+    sunCentroid(off, rigged) === null &&
+      (await page.locator("#surfaceLightAzimuthSliderNumber").isHidden()),
+  );
+  await context.close();
 }
 
 async function savePng(page) {
@@ -381,6 +512,7 @@ try {
       changes(ambientOpen, ambientClosed) === 0,
     );
     await context.close();
+    await classicLeg(browser, fixture, name);
   }
   check(
     "no uncaught browser errors",

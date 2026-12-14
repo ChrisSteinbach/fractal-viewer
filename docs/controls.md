@@ -799,7 +799,9 @@ morphs into place instead of snapping (see **Presets** below).
   Surface render. Editing in Surface restarts convergence. Closing the section
   hides the guides; saved PNGs and Collection thumbnails omit them.
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
-  **Environment**. Surface's separate **Depth** section owns a **Depth of
+  **Environment**. Before you place lights, the same rows also show in
+  **Points**, where a sun marker with an arrow shows which side the light comes
+  from; edits there take effect on the next Surface render. Surface's separate **Depth** section owns a **Depth of
   Field** checkbox (off by default). It automatically focuses on the active
   Surface framing centre, leaving that region crisp while applying a bounded,
   depth-aware blur in front of and behind it. The checkbox is a saved Surface

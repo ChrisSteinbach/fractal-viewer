@@ -609,6 +609,17 @@ not the lights. Single view and all four perspective/parallel panes render the
 same world-size disks and arrows with legible screen-size labels. The arrows
 indicate the emitting face, not a spotlight cone or a simulated beam.
 
+The classic light has a marker too. Without a rig, Surface lights the subject
+with one directional light from `lightAzimuth`/`lightElevation`. While the
+section is open in Points with no rig, its Light Angle, Light Height, Ambient
+and Environment rows show there as next-entry edits, and a sun glyph with an
+inward arrow, labeled Light, marks the side the light comes from. A directional
+light has no position or size, so there is no disk: the glyph sits 1.1 half
+diagonals of the cloud's framing box from its center, along the same
+`lightDirection` the tracers read. It has no "off" state, because Ambient stops
+at 80% and a rig replaces the marker with its own guides. Solid's separate
+light has no Points marker.
+
 `scene.ts` draws the aids after the point-cloud pass so fog, bloom and EDL do
 not obscure them. At most two guides live for the page lifetime; edits reuse
 their geometry and materials, and labels redraw only for color/off changes.

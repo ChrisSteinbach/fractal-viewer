@@ -346,6 +346,7 @@ import {
 import { randomSystem } from "../fractal/random-system";
 import {
   BOOT_CAMERA_POSITION,
+  boundsCenter,
   DEFAULT_CAMERA_FOV,
   MAX_DEEP_ZOOM_SURFACE_DEPTH,
   OrbitCamera,
@@ -4846,6 +4847,8 @@ async function main(): Promise<void> {
       ? deriveSphairaGuides(state.sphairahedron)
       : null;
     refreshSubjectGuides(subjectSpec);
+    // The classic light's marker sits outside the cloud that just landed.
+    refreshSurfaceLightGuides();
     // Whatever this arrival frames, a fit-intent landing leaves the camera on
     // the explorer's cloud (or a preset's view over it): a forward Surface
     // entry owes its own fit of the object (surfaceFitOwed).
@@ -10301,10 +10304,32 @@ async function main(): Promise<void> {
     return true;
   }
 
+  /** The ball the classic light's marker sits outside: the framing box of
+   * the cloud on screen, or the subject construction's own ball where that
+   * cloud is empty (the sphaira families' infinite constructions). */
+  function lightMarkerBall(): { center: Vec3; radius: number } {
+    const b = attractorFramingBounds();
+    const radius = b
+      ? 0.5 * Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ)
+      : 0;
+    if (b && radius > 1e-6) return { center: boundsCenter(b), radius };
+    const spec = state.sphairahedron
+      ? deriveSphairaGuides(state.sphairahedron)
+      : null;
+    if (!spec) return { center: [0, 0, 0], radius: 1 };
+    const { center, radius: frameRadius } = spec.frame;
+    return { center: [center[0], center[1], center[2]], radius: frameRadius };
+  }
+
   function refreshSurfaceLightGuides(): void {
     scene.setSurfaceLightGuides(
       state.surface.lighting,
       state.renderMode === "points" && ui.surfaceLightingEditorOpen(),
+      {
+        azimuth: state.surface.lightAzimuth,
+        elevation: state.surface.lightElevation,
+        ...lightMarkerBall(),
+      },
     );
   }
 
@@ -13952,6 +13977,8 @@ async function main(): Promise<void> {
       state = candidate;
       ui.updateLabels(state);
       spec.effect?.(state, controlEffects, previous);
+      // The light angle rows move the classic light's marker.
+      refreshSurfaceLightGuides();
       // A discrete edit whose apply flipped the subject-block presence
       // (a sphere-inversion / Menger / sphairahedron block arriving or
       // leaving) changes what the guides draw — the transform boxes are
