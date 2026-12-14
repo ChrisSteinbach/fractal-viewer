@@ -1,12 +1,13 @@
 /** Complete editable compositions. These are ordinary scene documents: no
  * preset-only renderer overrides.
  *
- * BOTH LOST THEIR MIST when the participating medium was removed on its
- * measured cost (see surface-lighting.ts), so what the CPU reference review
- * accepted is NOT what these render today — the cathedral's god-rays were
- * most of what that review looked at. Their lights, camera, palette and
- * backdrop are unchanged and unretuned; treat the compositions as owing a
- * fresh aesthetic judgement, not as accepted. */
+ * Both were composed around a participating medium that was later removed on
+ * its measured cost (see surface-lighting.ts), so the CPU reference review is
+ * not what they render today. The owner judged both again on their settled
+ * compute renders: the cathedral stays as it is. The cavern was lit along one
+ * tower and nearly black elsewhere, so its two lights and ambient were
+ * retuned to the look picked from labelled renders: a cool cavern around a
+ * warm tower. Camera, palette and backdrop are unchanged. */
 import { mengerSponge } from "../fractal/presets";
 import type { SurfaceDiskLight } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
@@ -134,10 +135,10 @@ export function createSurfaceLightingStarter(
     state.balloonRadius = 1.65;
     state.surface.lighting = {
       lights: [
-        light([1, 1.3, -1.6], [1, -0.15, 0.2], 0.17, [0.18, 0.58, 1], 40),
-        light([1.35, 0.65, 0.4], [-0.3, 0.1, -1.2], 0.22, [1, 0.34, 0.1], 10),
+        light([1.7, 0.7, 0.3], [2.4, 0, -2], 0.2, [0.18, 0.58, 1], 80),
+        light([1.6, -0.3, -0.9], [0.2, 0.2, -0.2], 0.2, [1, 0.34, 0.1], 24),
       ],
-      ambient: [0.03, 0.07, 0.1],
+      ambient: [0.05, 0.11, 0.16],
       specular: 0.22,
       roughness: 0.42,
     };

@@ -18,7 +18,7 @@ describe("Surface lighting starting scenes", () => {
 
   it.each([
     ["cathedral", [0.065, -0.17, 0.72], 0.6, 7],
-    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 40],
+    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 80],
   ] as const)(
     "preserves %s's camera, light and geometry clearance",
     (id, eye, zoom, flux) => {
