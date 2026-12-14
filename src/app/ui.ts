@@ -973,10 +973,12 @@ function displayDegrees(rad: number): number {
 /**
  * Fractional digits the transform editor's exact-value boxes accept. Linear
  * channels and weight match `persist.ts`'s `round4`, so a typed value
- * survives a link exactly; degrees keep 2, which is finer than the 4-decimal
- * radians the document stores (0.0057°). flam3 coefficients carry about six
- * significant digits, so an imported genome lands on these grids with no
- * visible drift (electricsheep.247.26977: rotation 79.01°, scale 0.3705).
+ * survives a link exactly. Degrees keep 2, which is COARSER than the
+ * document's 4-decimal radians (0.01° against 0.0057°): some stored angles
+ * have no typed equivalent, off by at most 0.005° (open: fr-6up4). flam3
+ * coefficients carry about six significant digits, so an imported genome
+ * lands on these grids with no visible drift (electricsheep.247.26977:
+ * rotation 79.01°, scale 0.3705).
  */
 const EXACT_LINEAR_PRECISION = 4;
 const EXACT_DEGREE_PRECISION = 2;
