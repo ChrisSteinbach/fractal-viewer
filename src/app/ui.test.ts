@@ -30,6 +30,7 @@ import {
   setSurfaceColorSource,
   setSurfacePaletteId,
   setShapeTrap,
+  setSurfaceLighting,
   setSymmetryOrder,
   setTiling,
   updateTransform,
@@ -39,6 +40,7 @@ import {
 } from "./state";
 import type { AppState, ParamSpec } from "./state";
 import { BACKGROUND_MODES } from "./background";
+import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { BACKGROUND_SHAPES } from "../fractal/background-shape";
 import { applyScalarControl, SCALAR_CONTROLS } from "./control-spec";
 import type {
@@ -9620,6 +9622,23 @@ describe("Ui independent renderer lighting", () => {
     const disclosureText = disclosure.textContent?.replace(/\s+/g, " ");
     expect(disclosureText).toContain("Surface-only");
     expect(disclosureText).toContain("apply immediately");
+  });
+
+  it("shows the classic light's rows in Points only while no lights are placed", () => {
+    const ui = new Ui(document);
+    const group = document.getElementById(
+      "surfaceRendererLightingGroup",
+    ) as HTMLElement;
+    const classic = { ...initialState(true), renderMode: "points" as const };
+
+    ui.updateLabels(classic);
+    expect(group.classList.contains("hidden")).toBe(false);
+    expect(
+      document.getElementById("surfaceLightingDisclosure")?.textContent,
+    ).toBe("Surface uses this light until you place your own.");
+
+    ui.updateLabels(setSurfaceLighting(classic, DEFAULT_SURFACE_LIGHTING));
+    expect(group.classList.contains("hidden")).toBe(true);
   });
 
   it("restores divergent Solid and Surface lighting across mode switches", () => {

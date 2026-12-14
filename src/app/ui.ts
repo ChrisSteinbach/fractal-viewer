@@ -7386,7 +7386,9 @@ export class Ui {
     const authoredLighting = state.surface.lighting !== undefined;
     this.surfaceLightingDisclosure.textContent = authoredLighting
       ? "Authored lights override; changes restart Surface."
-      : "Changes apply immediately; Environment is Surface-only.";
+      : state.renderMode === "points"
+        ? "Surface uses this light until you place your own."
+        : "Changes apply immediately; Environment is Surface-only.";
     const environment = this.scalars.get("surfaceEnvLightSlider");
     if (environment?.input instanceof HTMLInputElement) {
       environment.input.disabled = authoredLighting;
@@ -7527,13 +7529,15 @@ export class Ui {
         surfaceInspectorApplicability.kind !== "enabled",
       );
     }
+    // The classic light's rows also show in Points while no lights are
+    // placed: they steer the Light marker there, and Surface reads them on its
+    // next entry. A placed rig overrides them, so Points drops them then.
     this.surfaceRendererLightingGroup.classList.toggle(
       "hidden",
-      surfaceInspectorApplicability.kind !== "enabled",
-    );
-    this.surfaceRendererLightingGroup.classList.toggle(
-      "hidden",
-      surfaceInspectorApplicability.kind !== "enabled",
+      surfaceInspectorApplicability.kind !== "enabled" &&
+        !(
+          state.renderMode === "points" && state.surface.lighting === undefined
+        ),
     );
     // The surface palette select means anything for "palette", "rings",
     // "sheets" and "shapeTrap" — all four sample the user-selected palette
