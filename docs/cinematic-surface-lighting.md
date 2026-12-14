@@ -386,6 +386,13 @@ for production integration. The rotor-posed 4D shells composition was rejected
 and may be set aside; it is not an approved starting scene. Lighting support
 for non-flat 4D geometry remains part of the production implementation.
 
+Those looks included a participating medium that was later removed on cost.
+Judged again without it on settled compute renders, the cathedral stays as it
+is. Balloon cavern was lit along one tower and nearly black elsewhere, so its
+two lights and ambient were retuned: the owner picked a cool cavern around a
+warm tower from labelled renders. Cost and gate records below that predate the
+retune were measured on the earlier rig.
+
 Production integration is in progress. The reference review establishes the
 starting compositions, not browser appearance, performance or release readiness.
 A pixel-difference test cannot establish that the finished look succeeds.
