@@ -1268,7 +1268,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
 - **Systems → Replace with preset** — a dropdown that replaces the whole system with a named fractal,
   from the Sierpinski tetrahedron and Menger sponge to the 12-map icosahedron
   and 20-map dodecahedron flakes, plus dedicated **Flame** and **4D** groups.
-  This Workflow section stays reachable from every renderer. Loading one —
+  This Workflow section stays reachable from every renderer. A load replaces
+  the composition too: the final lens, kaleidoscope, hybrid schedule, shape
+  trap, tiling, escape chain twist, glass solid, Menger carve, sphere inversion
+  and sphairahedron are cleared unless the preset installs its own. Surprise Me
+  and Drift clear the same set. Loading one —
   like Surprise Me or choosing a mutation — first returns to Points and morphs
   the attractor smoothly from the current shape into the new one instead of
   snapping; the OS's reduced-motion preference opts out to the instant snap.

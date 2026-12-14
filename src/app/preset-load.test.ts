@@ -1,7 +1,7 @@
 import { presetTransforms } from "../fractal/presets";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { clearCompositionBlocks, presetLoadState } from "./preset-load";
+import { initialState, setChainTwist } from "./state";
 
 describe("presetLoadState", () => {
   it("installs the preset's own transforms", () => {
@@ -28,6 +28,16 @@ describe("presetLoadState", () => {
     const loaded = presetLoadState(pearls, "menger");
 
     expect(loaded.sphereInversion).toBeUndefined();
+  });
+
+  it("clears a chain twist the user authored", () => {
+    const twisted = setChainTwist(initialState(true), {
+      rotation: [0, 0.6, 0],
+    });
+
+    const loaded = presetLoadState(twisted, "mandelboxPeace");
+
+    expect(loaded.chainTwist).toBeUndefined();
   });
 
   it("keeps the user's balloon echo and Surface lighting", () => {
@@ -62,5 +72,36 @@ describe("presetLoadState", () => {
     presetLoadState(state, "glassMenger");
 
     expect(JSON.stringify(state)).toBe(before);
+  });
+});
+
+describe("clearCompositionBlocks", () => {
+  it.each([
+    "foldChainFlower",
+    "mandelboxPeace",
+    "tiledOctahedron",
+    "inversionPearls",
+    "glassMenger",
+    "mengerCarve",
+    "sphairaQuasisphere",
+    "spongeOfFerns",
+    "juliaPinwheel",
+  ] as const)("returns the blocks %s installs to classic", (preset) => {
+    const loaded = presetLoadState(initialState(true), preset);
+    const bare = initialState(true);
+
+    const cleared = clearCompositionBlocks(loaded);
+
+    expect({
+      finalTransform: cleared.finalTransform,
+      symmetry: cleared.symmetry,
+      schedule: cleared.schedule,
+      shapeTrap: cleared.shapeTrap,
+      tiling: cleared.tiling,
+      sphereInversion: cleared.sphereInversion,
+      finiteSolid: cleared.finiteSolid,
+      mengerTwist: cleared.mengerTwist,
+      sphairahedron: cleared.sphairahedron,
+    }).toEqual({ symmetry: bare.symmetry });
   });
 });

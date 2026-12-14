@@ -287,7 +287,7 @@ import {
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
-import { presetLoadState } from "./preset-load";
+import { clearCompositionBlocks, presetLoadState } from "./preset-load";
 import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
 import {
   buildPaletteLUT,
@@ -473,8 +473,6 @@ import {
   appendXaosBlock,
   computeXaosBlockOffset,
   DEFAULT_BALLOON_RADIUS,
-  DEFAULT_SYMMETRY_PLANE,
-  DEFAULT_SYMMETRY_ORDER,
   DEFAULT_SYMMETRY_TWIST,
   initialState,
   MIN_BALLOON_RADIUS,
@@ -490,7 +488,6 @@ import {
   setBalloonCustomPalette,
   setChaosCell,
   setChaosLeak,
-  setCondensationDepthBand,
   setCustomPalette,
   setFinalTransform,
   setPanelOpen,
@@ -505,9 +502,7 @@ import {
   setSymmetryPlane,
   setSymmetryOrder,
   setSymmetryTwist,
-  setSphereInversion,
   setSphairahedron,
-  setTiling,
   setTransforms,
   setTransformEmitter,
   systemIsNonFlat,
@@ -11794,65 +11789,22 @@ async function main(): Promise<void> {
     applyEdit(
       () => {
         const sys = randomSystem(Math.random);
-        state = setTransforms(state, sys.transforms);
-        // sys.finalTransform is Transform | null; setFinalTransform treats
-        // null as "clear" (stores undefined), so a previous session's lens
-        // never survives a roll that landed on no final transform.
+        // The roll's quality gate probed the bare system, so nothing left
+        // over from the previous one may ride into it. random-system rolls
+        // only a lens and a kaleidoscope, both installed below.
+        state = clearCompositionBlocks(setTransforms(state, sys.transforms));
         state = setFinalTransform(state, sys.finalTransform);
-        // sys.symmetry is SymmetryParams | null (rolled for flat systems
-        // only) — same discipline as the lens above: a null roll RESETS the
-        // order, so a kaleidoscope left over from earlier play never
-        // multiplies a fresh surprise in a way its quality gate never probed.
-        // regenerate() (via applyEdit "always") reads state.symmetry for both
-        // the point cloud and the flame worker's restart payload, and
+        // regenerate() (via applyEdit "always") reads state.symmetry for
+        // both the point cloud and the flame worker's restart payload, and
         // refreshUi() syncs the slider/plane controls.
-        state = setSymmetryOrder(
-          state,
-          sys.symmetry?.order ?? DEFAULT_SYMMETRY_ORDER,
-        );
-        state = setSymmetryPlane(
-          state,
-          sys.symmetry?.plane ?? DEFAULT_SYMMETRY_PLANE,
-        );
-        // The twist resets with the rest of the kaleidoscope: the order/plane
-        // setters spread the previous symmetry, so without this a twist
-        // authored before the roll would silently ride into the fresh
-        // surprise — a 4D double rotation its quality gate never probed.
-        // (Rolled systems never carry one today, so this is always the
-        // DEFAULT_SYMMETRY_TWIST reset.)
-        state = setSymmetryTwist(
-          state,
-          sys.symmetry?.twist ?? DEFAULT_SYMMETRY_TWIST,
-        );
-        // The schedule clears with the lens and the kaleidoscope above, for
-        // their shared reason: the roll's quality gate probed the bare
-        // system, and a leftover post-word would rearrange the fresh
-        // surprise into an arrangement that gate never saw. (random-system
-        // never ROLLS one — B is authored composition, not surprise
-        // material.)
-        state = setSchedule(state, null);
-        state = setCondensationDepthBand(state, null);
-        // A shape trap is authored against the previous forward-orbit
-        // system. In particular, its optional geometry mode is admissible
-        // only for conformal fold chains, which a fresh random roll did not
-        // promise. Clear the whole color/geometry composition with the other
-        // system-scoped blocks rather than leaving a stale trap to disable
-        // the arriving system's Surface route.
-        state = setShapeTrap(state, null);
-        // The tiling block clears for the same shared reason: a rolled
-        // system was quality-gated bare, a leftover group would tile the
-        // fresh surprise into a composition that gate never saw, and with a
-        // rolled kaleidoscope it would take the Surface route away outright
-        // (the eligibility refusal). random-system never ROLLS one — tiling
-        // is authored composition, not surprise material.
-        state = setTiling(state, null);
-        // A rolled system is the new subject; a leftover sphere-inversion
-        // block would replace it in Surface. random-system never rolls one.
-        state = setSphereInversion(state, null);
-        // The sphairahedron block, same subject-replacement reason: a
-        // rolled system is the new subject, and random-system never rolls
-        // a block whose region it cannot defend.
-        state = setSphairahedron(state, null);
+        if (sys.symmetry) {
+          state = setSymmetryOrder(state, sys.symmetry.order);
+          state = setSymmetryPlane(state, sys.symmetry.plane);
+          state = setSymmetryTwist(
+            state,
+            sys.symmetry.twist ?? DEFAULT_SYMMETRY_TWIST,
+          );
+        }
       },
       "always",
       morphMs,

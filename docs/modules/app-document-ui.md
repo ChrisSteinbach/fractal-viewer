@@ -42,7 +42,10 @@ they say more.
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
   room, backdrop). Some tables apply both ways and clear what the preset
-  lacks; the room and palette tables only ever set. `main.ts`'s menu
+  lacks; the room and palette tables only ever set. That clear is
+  `clearCompositionBlocks`, which the Surprise Me roll (and so Drift) also
+  runs; the chain twist has no preset table and is always cleared. A new
+  composition block belongs there. `main.ts`'s menu
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
   menu does not make. What the load does besides the edit (the return to
