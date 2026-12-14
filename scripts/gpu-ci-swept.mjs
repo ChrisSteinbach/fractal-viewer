@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Does this content already carry a green FULL gpu-agreement sweep?
 //
-// TWO MODES, one predicate. `--sha=X` asks the exact-commit question. `--tree`
+// THREE MODES, one predicate. `--baseline` walks back from `--sha` for the
+// newest commit whose content carries a full sweep, for deploy to compare
+// against. `--sha=X` alone asks the exact-commit question. `--tree`
 // asks the CONTENT question: is there a commit with a BYTE-IDENTICAL TREE that
 // carries one? A rebase merge mints new commit SHAs, which is exactly why a
 // PR's green checks do not transfer — but the COMMIT is the wrong key. Git
@@ -437,6 +439,18 @@ function twinRuns(candidate, workflowRuns, runSmokeSkipped) {
     .filter(Boolean);
 }
 
+// How far back `--baseline` looks. The nightly sweeps main's tip, so the
+// newest sweep is normally a few commits away at most.
+export const MAX_BASELINE_COMMITS = 30;
+
+// The first of `ancestors` (newest first) whose content carries a full sweep,
+// or undefined — which sweeps. Returns the ancestor itself, not the twin that
+// proves it: the planner diffs against it in a checkout that need not hold the
+// twin, and their trees are identical.
+export function sweptBaseline({ ancestors, verdictFor }) {
+  return ancestors.find((sha) => verdictFor(sha).swept);
+}
+
 // The thin async shell around `waitDecision`: fetch, decide, sleep, repeat.
 // Trees are read once each and cached for the whole wait — a commit's tree
 // cannot change — while check runs and workflow runs are re-read every poll,
@@ -592,10 +606,54 @@ export function fetchRunSmokeSkipped(repo, runId) {
   );
 }
 
+function reportBaseline(repo, sha) {
+  let baseline;
+  try {
+    baseline = sweptBaseline({
+      ancestors: execFileSync(
+        "git",
+        [
+          "rev-list",
+          "--first-parent",
+          `--max-count=${MAX_BASELINE_COMMITS}`,
+          sha,
+          "--",
+        ],
+        { encoding: "utf8" },
+      )
+        .split("\n")
+        .filter(Boolean),
+      verdictFor: (commit) => {
+        let pulls = [];
+        try {
+          pulls = fetchPullHeads(repo, commit);
+        } catch {
+          // The commit itself is still asked.
+        }
+        return treeSweptVerdict({
+          sha: commit,
+          candidates: candidateShas({ sha: commit, pulls }),
+          tree: (candidate) => commitTree(repo, candidate),
+          checkRuns: (candidate) => fetchCheckRuns(repo, candidate),
+        });
+      },
+    });
+  } catch (error) {
+    console.log(`could not walk back from ${sha}: ${firstLine(error)}`);
+  }
+  console.log(
+    baseline
+      ? `newest full sweep at or behind ${sha}: ${baseline}`
+      : `no full sweep on the last ${MAX_BASELINE_COMMITS} commits of ${sha}`,
+  );
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `baseline=${baseline ?? ""}\n`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   for (const arg of args)
-    if (!/^--(sha=.+|repo=.+|tree|wait|wait-budget-ms=\d+)$/.test(arg))
+    if (!/^--(sha=.+|repo=.+|tree|baseline|wait|wait-budget-ms=\d+)$/.test(arg))
       throw new Error(`Unknown argument: ${arg}`);
   const value = (name) =>
     args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -604,6 +662,10 @@ async function main() {
   const repo = value("repo") ?? process.env.GITHUB_REPOSITORY;
   if (!repo)
     throw new Error("Missing --repo=<owner/repo> and GITHUB_REPOSITORY");
+  if (args.includes("--baseline")) {
+    reportBaseline(repo, sha);
+    return;
+  }
   // The wait polls the TREE question; there is nothing to wait for in the
   // exact-SHA one (the run asking it is the run that would have to finish).
   const wait = args.includes("--wait");

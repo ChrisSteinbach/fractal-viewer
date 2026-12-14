@@ -4,6 +4,7 @@ import {
   fullSweepVerdict,
   latestCheckByName,
   parseCheckRuns,
+  sweptBaseline,
   treeSweptVerdict,
   waitDecision,
   waitForFullSweep,
@@ -776,5 +777,29 @@ describe("the poll loop around the decision", () => {
     });
     expect(verdict.swept).toBe(false);
     expect(verdict.reason).not.toContain("Usage:");
+  });
+});
+
+describe("the sweep baseline", () => {
+  const verdictFor = (swept: string[]) => (sha: string) => ({
+    swept: swept.includes(sha),
+  });
+
+  it("is the newest ancestor whose content carries a full sweep", () => {
+    expect(
+      sweptBaseline({
+        ancestors: ["tip", "newer", "older"],
+        verdictFor: verdictFor(["newer", "older"]),
+      }),
+    ).toBe("newer");
+  });
+
+  it("is absent when nothing in the walk was swept, so deploy sweeps", () => {
+    expect(
+      sweptBaseline({
+        ancestors: ["tip", "newer"],
+        verdictFor: verdictFor([]),
+      }),
+    ).toBeUndefined();
   });
 });

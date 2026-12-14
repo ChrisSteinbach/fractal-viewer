@@ -37,7 +37,11 @@ const args = process.argv.slice(2);
 const value = (name) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 for (const arg of args)
-  if (!/^--(full|base=.+|head=.+|swept=[0-9a-f]{7,40})$/.test(arg))
+  if (
+    !/^--(full|base=.+|head=.+|swept=[0-9a-f]{7,40}|since=[0-9a-f]{7,40})$/.test(
+      arg,
+    )
+  )
     throw new Error(`Unknown argument: ${arg}`);
 const headRef = value("head") ?? "HEAD";
 // The commit whose green FULL sweep this run is reusing, if any. Supplied by
@@ -45,7 +49,10 @@ const headRef = value("head") ?? "HEAD";
 // only on a push event; a local `--base/--head` invocation never sets it and
 // so never makes a network call from here.
 const sweptSha = value("swept");
-let baseRef = value("base");
+// The newest commit carrying a full sweep, for deploy's call: that call runs
+// under workflow_dispatch, which otherwise forces a full sweep.
+const sinceSha = value("since");
+let baseRef = sinceSha ?? value("base");
 let full = args.includes("--full");
 const event = process.env.GITHUB_EVENT_PATH
   ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
@@ -53,7 +60,10 @@ const event = process.env.GITHUB_EVENT_PATH
 if (process.env.GITHUB_EVENT_NAME === "pull_request")
   baseRef ??= event.pull_request?.base?.sha;
 if (process.env.GITHUB_EVENT_NAME === "push") baseRef ??= event.before;
-if (["schedule", "workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME))
+if (
+  !sinceSha &&
+  ["schedule", "workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME)
+)
   full = true;
 
 const roster = scenarioRoster(
@@ -86,6 +96,10 @@ if (!full && baseRef) {
     impact.reasons = [`unavailable baseline/diff: ${String(error)}`];
   }
 }
+if (sinceSha && !full)
+  impact.reasons.unshift(
+    `compared with ${sinceSha}, the newest commit carrying a full sweep`,
+  );
 // A TREE ALREADY SWEPT GREEN NEEDS NO SECOND SWEEP, whatever the import-graph
 // analysis concluded: the tree IS the content, so the kernels in it are the
 // ones that passed. Explicit `--full` (and therefore the nightly and manual
@@ -107,6 +121,7 @@ const plan = {
   // Recorded structurally, not only in the prose reasons: a reader asking the
   // artifact "was this a reuse?" must not have to parse a sentence.
   swept: sweptSha && !full ? sweptSha : null,
+  since: sinceSha ?? null,
   head: headRef,
   base: baseRef ?? null,
   roster,

@@ -31,6 +31,20 @@ const inert = (file: string): boolean =>
   file.endsWith(".md") ||
   file.startsWith(".beads/");
 
+/** Files the bench can only reach by IMPORTING them, so closure membership
+ * alone decides them, new and deleted ones included. The closure is rebuilt
+ * over both trees, so a route into it has to pass through an edit to a file
+ * already inside. Outside this set: `public/` is served by path, the bench's
+ * own directory holds its page, and a `.d.ts` has no importer to follow. */
+const reachedOnlyByImport = (file: string): boolean => {
+  if (file.endsWith(".d.ts")) return false;
+  if (file.startsWith("scripts/")) return moduleFile.test(file);
+  if (!file.startsWith("src/") || file.startsWith("src/app/public/"))
+    return false;
+  if (moduleFile.test(file)) return true;
+  return /\.(css|html)$/.test(file) && !file.startsWith("src/app/gpu-bench/");
+};
+
 /** Type imports and re-exports count too. A loader that can EXECUTE what it
  * takes — require beyond the literal-import case, import.meta.glob/resolve,
  * direct eval, new Function, Worker, the vm executors — never proves safety
@@ -265,42 +279,15 @@ export function selectImpact(
     for (const file of changed) {
       if (closure.has(file)) reasons.push(`agreement dependency: ${file}`);
       else if (inert(file)) continue;
-      else if (!base.files.has(file) || !head.files.has(file))
-        reasons.push(`new/deleted/renamed file: ${file}`);
       else if (SELECTION_MACHINERY.includes(file))
         reasons.push(`selection's own machinery: ${file}`);
-      // A scripts/ module OUTSIDE the bench's closure cannot reach the
-      // kernels, and CLOSURE MEMBERSHIP ALONE decides it — deliberately with
-      // no import-edge check of its own. The closure is recomputed over the
-      // HEAD tree, so a script that becomes reachable is caught as an
-      // agreement dependency there. Parsing them instead would gain nothing —
-      // membership is the whole decision — and buys a new uncertainty surface:
-      // one refused loader in any of the 137, however unreachable, would fall
-      // the WHOLE selection back to "analysis uncertainty". That is exactly
-      // what one readFile in the bench's own closure did while file readers
-      // were refused; see the doc's measurement record. The bench's only
-      // runtime spawn is `npm run dev`; it loads no
-      // scripts/ file by path (verified), so imports are the whole story.
-      else if (
-        file.startsWith("scripts/") &&
-        moduleFile.test(file) &&
-        !file.endsWith(".d.ts")
-      )
-        continue;
-      else if (
-        !file.startsWith("src/") ||
-        !moduleFile.test(file) ||
-        file.endsWith(".d.ts")
-      )
+      // Never parsed: one refused loader in a file outside the closure,
+      // however unreachable, would fall the whole selection back to
+      // "analysis uncertainty" (the measured record: one readFile inside the
+      // closure did that while file readers were refused). The bench's only
+      // runtime spawn is `npm run dev`; it loads no scripts/ file by path.
+      else if (!reachedOnlyByImport(file))
         reasons.push(`unclassified configuration/asset: ${file}`);
-      else {
-        // A dependency added to even a currently unrelated consumer is unknown
-        // work until the next baseline; never silently inherit a skip decision.
-        const before = imports(file, base.read(file));
-        const after = imports(file, head.read(file));
-        if (JSON.stringify(before) !== JSON.stringify(after))
-          reasons.push(`changed import edges: ${file}`);
-      }
     }
   } catch (error) {
     reasons.push(`analysis uncertainty: ${String(error)}`);

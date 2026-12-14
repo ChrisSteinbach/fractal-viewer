@@ -61,4 +61,12 @@ that commit.
 
 ## The GPU sweep
 
+All-or-nothing, since every scenario loads one bench page. It skips when the
+diff is outside the bench's import closure, and deploy compares against the
+newest fully swept commit so a skipped sweep does not return there. Policy:
 `docs/gpu-agreement-ci.md`.
+
+## Not covered
+
+The browser gates run by hand are still mapped by `npm run gate:affected`. A
+change that does reach the kernels still runs the whole matrix.

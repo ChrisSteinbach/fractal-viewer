@@ -29,13 +29,22 @@ For each changed path, in order:
    imported documentation and raw assets.
 2. Otherwise `docs/**`, Markdown and `.beads/**` are inert, as under the old
    workflow policy.
-3. Any other addition, deletion or rename selects full agreement. Git diff
-   disables rename detection, so both old and new paths are checked.
-4. An existing `.ts`/`.tsx`/`.js`/`.jsx`/`.mts`/`.mjs`/`.cts`/`.cjs` source
-   module under `src/` can skip only when it is outside both closures and its
-   import edges are unchanged. Ambient `.d.ts` declarations do not qualify.
+3. The selector's own three files select full agreement.
+4. What the bench can only reach by importing it — a JavaScript or TypeScript
+   module under `scripts/` or `src/`, and a stylesheet or page under `src/` —
+   is decided by closure membership alone, **new, deleted and renamed files
+   included**. Git diff disables rename detection, so both paths are checked.
+   `src/app/public/` (served by path), the bench directory's page and ambient
+   `.d.ts` declarations are outside this rule.
 5. Everything else selects full agreement: configuration, dependencies,
    workflow/runner edits, assets and files the policy does not understand.
+
+Rules 3 to 5 replaced a stricter pair that swept for any new file and for any
+changed import edge under `src/`. Neither added a proof: both closures are
+rebuilt for each decision, so a route into one has to pass through an edit to a
+file already in it. They did add sweeps — a colour picker whose files are all
+outside the closure ran all 63 shards, and four of nine consecutive full PR
+sweeps had nothing that could reach GPU code.
 
 An unresolved or ambiguous import, unknown package or alias, computed import, glob loader,
 unsupported import assignment, parse failure, missing root or unavailable git
@@ -60,11 +69,22 @@ new SHAs inherit their PR's sweep (see _Tree identity_ below). That question is
 asked on `push` alone, and it WAITS up to 45 minutes for a twin whose sweep is
 still in flight rather than duplicating it. Schedule and manual dispatch force
 full agreement regardless of a baseline. Deploy reuses this workflow at the
-caller's exact commit; its dispatch also forces full agreement, and inside a
-called workflow `github.event_name` is the CALLER's event, so the tree question
-is never asked there — deploy asks it once in its own preflight and skips the
-whole call. A missing baseline is always full. `gpu-ci-plan.json` and the job
-summary record the reasons, roster and selected matrix.
+caller's exact commit. Inside a called workflow `github.event_name` is the
+CALLER's event, so the tree question is never asked there — deploy asks it once
+in its own preflight. A missing baseline is always full. `gpu-ci-plan.json` and
+the job summary record the reasons, roster and selected matrix.
+
+### Deploy compares against the last full sweep
+
+A change that selection skips on its PR leaves `main` with no sweep of its own,
+so a deploy asking only "was this tree swept?" would run the whole matrix for
+it, moving the cost instead of removing it. Deploy's call passes `since-swept`:
+`gpu-ci-swept.mjs --baseline` walks up to 30 first-parent ancestors for the
+newest whose content carries a full sweep, and the planner (`--since=`) asks
+the reach question of everything since. The diff is cumulative from a swept
+commit, never from the previous push, so no number of skipped changes can add
+up to an unswept kernel. No swept ancestor, or a failed lookup, sweeps. The
+nightly sweep keeps the ancestor close.
 
 ## Gates and full cadence
 
@@ -97,9 +117,9 @@ The full union runs:
 
 - on affected or uncertain PRs and main pushes;
 - nightly at **03:17 UTC**, on the default branch;
-- on a **manual deployment**, before the deploy job can publish — unless some
-  commit carrying the same tree already has a full sweep recorded green on it,
-  which the preflight reuses instead of repeating (see below);
+- on a **manual deployment**, before the deploy job can publish, when the
+  commit's tree has no full sweep of its own AND something since the newest
+  swept ancestor can reach the kernels (see below);
 - on manual dispatch of **GPU agreement** for investigation.
 
 Commands:
@@ -151,11 +171,10 @@ required-check events and deploy dependency.
 Deploy first runs the existing exact-SHA lint/build/test/smoke preflight, so a
 missing or red ordinary check refuses before spending the full GPU sweep. That
 gate stays an exact-commit question — it is cheap, and its early post-rebase
-refusal is deliberate. A full agreement result for that commit's **content**
-must then be in hand before `deploy` starts: either the `gpu-full` reusable
-call finishes successfully, or the preflight found one already recorded green
-on a commit carrying the same tree and `gpu-full` skips. Reuse is the narrow
-third case, and only that one.
+refusal is deliberate. Before `deploy` starts, one of three things holds: the
+preflight found a full sweep recorded green on a commit carrying the same tree,
+and `gpu-full` skips; or the `gpu-full` call proved that nothing since the
+newest swept ancestor reaches the kernels; or it ran the full matrix and passed.
 
 Deploy's sweep is a **content gate, not an environment liveness check**, which
 is what admits the reuse. It runs on its own `ubuntu-latest` runner in a
@@ -185,9 +204,10 @@ plain dependency-free JavaScript because the preflight job has no `npm ci`. Its
 commit's **content**, walking a bounded candidate list and accepting only a
 commit whose tree matches byte for byte.
 
-The independent-change refusal stays in force: such a result cannot substitute,
-because selection **skipped** the GPU jobs rather than running them, whatever
-tree it sat on. The "different SHA" refusal is superseded — not because the
+A push's independence skip still never counts as a sweep: selection
+**skipped** the GPU jobs rather than running them, whatever tree it sat on. It
+is measured from that push's own base, which may itself be unswept; only the
+cumulative comparison above may skip at deploy. The "different SHA" refusal is superseded — not because the
 conclusion was wrong but because the **commit was the wrong key**; see _Tree
 identity_ below. Deployment stays manual. Rebase merges still need main CI to
 finish before dispatch, and the live-site verification remains after
@@ -459,11 +479,9 @@ Measured on real commits:
 | `src/fractal/flame-gpu.ts` | full            | full — agreement dependency      |
 | `scripts/tsconfig.json`    | full            | full — unclassified (non-module) |
 
-WHAT IT DOES NOT DO, stated because the motivating change is the example: a
-PR that ADDS a gate still sweeps. `new/deleted/renamed file` is a separate
-and deliberate rule, untouched here. On the stale-bundle change's own 39-file
-diff this collapses 38 reasons to three — two new files and one `tsconfig.json`
-— and still plans a full sweep.
+On the stale-bundle change's own 39-file diff that collapsed 38 reasons to
+three — two new files and one `tsconfig.json`. The new files no longer count
+(rule 4 above); the `tsconfig.json` still does.
 
 NOT EXTENDED TO `.github/workflows/`. `deploy.yml` cannot affect kernel
 agreement but `gpu-agreement.yml` defines the sweep, so the answer there is a
