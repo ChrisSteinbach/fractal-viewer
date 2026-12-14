@@ -185,8 +185,9 @@ the RX 7900 XTX that tracer has page-faulted the GPU on swirlPentatope, the
 balloon echo on or off, and the kernel's ring reset reaches every GPU client
 on the desktop: a radeonsi driver defect, not pursued
 (`docs/surface-glsl-tracers.md`). SwiftShader's 4D case covers that swap path. Both modes export the Surface cases at 30 fps: at 15 fps the
-timeline export itself runs over the authored length, on both devices alike
-(open: fr-xrf7). THE FOLD rows author two flagged Surface keyframes (a
+timeline export itself runs over the authored length, on both devices alike:
+an accepted limit, since a render keyframe whose timing is not a whole number
+of frames can add up to one frame. THE FOLD rows author two flagged Surface keyframes (a
 preset, then the same maps each box-folded, opened as a `#v1=` link) and
 export the fold-appearing leg: where compute is available it ENTERS its
 session once on the set path's departure end, so ONE entered session holds

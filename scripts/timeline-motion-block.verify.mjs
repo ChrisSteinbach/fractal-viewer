@@ -552,7 +552,7 @@ const SURFACE_SEGMENT_S = 0.5;
 /** The Surface cases' clip rate, in both modes. At 15 fps this timeline
  * exports 48 frames for an authored 45, identically on SwiftShader and on
  * the real driver: the timeline export's own overrun at that rate, not the
- * block's (open: fr-xrf7). At 30 fps it is exact. */
+ * block's, and an accepted limit. At 30 fps it is exact. */
 const SURFACE_FPS = 30;
 
 /** Which cases each mode runs, and the engine each must be on. SwiftShader

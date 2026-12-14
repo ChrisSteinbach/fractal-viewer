@@ -193,9 +193,17 @@ and friends are input-ignoring "condensation sets in disguise.")
   that reproduce the CPU sampler's measure rather than its draw sequence: exact closed forms for sphere,
   box and capsule, conditional-CDF inversion for torus, and area-weighted triangles for gear. `Gearworks`
   is the single-part reachability preset.
-- The device does not perform the CPU sampler's overlap correction for multi-part shapes, and its gear
-  arcs use a fixed triangle fan. Neither caveat is author-reachable today: there is no emitter-authoring
-  UI and the shipped gear has one part. Resolve overlap before adding such an editor.
+- Multi-part shapes are authorable (**Custom shape** under the transform's Shape group), and both Flame
+  GPU kernels reproduce the CPU sampler's overlap correction for them: min-index acceptance over at most
+  `EMITTER_OVERLAP_ATTEMPTS` (64) weighted proposals, then one draw from the first positive-measure part.
+- A gear part samples a triangle fan built on the host from that part's own parameters
+  (`buildGearTriangleTable`), so a custom gear gets its own table, not only the bundled one. The fan takes
+  one boundary point per ray from the axis, 16 rays per tooth (floor 64, cap 512). It is a polygon, so
+  tooth side faces are chamfered (under 1% of the bundled cog's fan lies outside its profile). It also
+  assumes every ray leaves the profile once. A shallow, wide tooth (small **Tooth R**, **Tooth T** near its
+  sector limit) breaks that: its corners stand clear of the body disc, and the fan fills the sliver under
+  them, 4.7% of the fan at three teeth with Tooth R 0.01. Only WebGPU Flame shows it (open: fr-yeys):
+  Points and CPU Flame sample the signed distance by rejection, and Surface marches it.
 - `.flame` has no faithful emitter equivalent, so export warns and writes the ordinary map. The optional
   lossy disc-to-`gaussian_blur` conversion remains deferred.
 
