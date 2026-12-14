@@ -90,6 +90,18 @@ describe("loadViewerPrefs", () => {
     expect(loadViewerPrefs({ storage }).surfacePreview).toBeUndefined();
   });
 
+  it("keeps a stored light marker choice and drops a non-boolean one", () => {
+    const stored = fakeStorage({
+      "fractal-viewer:prefs": '{"lightMarkers":true}',
+    });
+    expect(loadViewerPrefs({ storage: stored }).lightMarkers).toBe(true);
+
+    const junk = fakeStorage({
+      "fractal-viewer:prefs": '{"lightMarkers":"yes"}',
+    });
+    expect(loadViewerPrefs({ storage: junk }).lightMarkers).toBeUndefined();
+  });
+
   it("returns {} when getItem throws instead of propagating", () => {
     const storage = {
       getItem: () => {

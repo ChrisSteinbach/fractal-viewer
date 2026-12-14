@@ -1054,6 +1054,8 @@ export class FractalScene {
   private readonly surfaceLightGuides: ReturnType<typeof surfaceLightGuide>[] =
     [];
   private surfaceLightGuidesVisible = false;
+  /** A clip is being captured from the canvas (main.ts), so no guide draws. */
+  private lightGuidesSuppressed = false;
   private surfaceLightGuideKey = "";
   // The shear currently baked into each guide cube's geometry, parallel to
   // guideCubes. Lets setGuideGeometry skip rebuilding the cell unless the shear
@@ -2627,7 +2629,7 @@ export class FractalScene {
   ): void {
     const lights = lighting && resolveSurfaceLighting(lighting).lights;
     const show = visible && (lights === undefined || lights.length > 0);
-    if (show !== this.surfaceLightGuidesVisible) this.renderNeeded = true;
+    if (show !== this.surfaceLightGuidesVisible) this.repaintForLightGuides();
     this.surfaceLightGuidesVisible = show;
     if (!show) return;
     const key = JSON.stringify(lights ?? classic);
@@ -2655,14 +2657,45 @@ export class FractalScene {
     if (this.classicGuide) {
       this.classicGuide.root.visible = lights === undefined;
     }
-    this.renderNeeded = true;
+    this.repaintForLightGuides();
+  }
+
+  /** A guide-only change repaints the canvas. In a Surface session that is a
+   * re-present of the retained frame, never a re-trace: `renderNeeded` is the
+   * trace's dirty bit there. */
+  private repaintForLightGuides(): void {
+    if (this.surfaceDisplayActive) this.surfaceCompositePending = true;
+    else this.renderNeeded = true;
+  }
+
+  /** While a clip records or exports from the canvas, no editing aid may
+   * land in it. */
+  setLightGuidesSuppressed(suppressed: boolean): void {
+    if (suppressed === this.lightGuidesSuppressed) return;
+    this.lightGuidesSuppressed = suppressed;
+    if (this.surfaceLightGuidesVisible) this.repaintForLightGuides();
+  }
+
+  /** Run a synchronous paint-and-read of the canvas with the guides off:
+   * saved images never carry editing aids. The live frame gets them back on
+   * the next repaint. */
+  private withoutLightGuides<T>(readback: () => T): T {
+    const shown = this.surfaceLightGuidesVisible;
+    this.surfaceLightGuidesVisible = false;
+    try {
+      return readback();
+    } finally {
+      this.surfaceLightGuidesVisible = shown;
+      if (shown) this.repaintForLightGuides();
+    }
   }
 
   private renderSurfaceLightGuides(
     camera: THREE.Camera,
     cssHeight: number,
   ): void {
-    if (!this.surfaceLightGuidesVisible) return;
+    if (!this.surfaceLightGuidesVisible || this.lightGuidesSuppressed) return;
+    camera.updateMatrixWorld();
     // Labels and the sun glyph keep a readable CSS-pixel size in perspective
     // and parallel panes. Disks and arrows retain world size: neither changes
     // the authored light.
@@ -3130,9 +3163,7 @@ export class FractalScene {
    * any trace has presented in this session. */
   presentSurfaceComposite(): boolean {
     const source = this.surfacePresentation;
-    if (!source || (source.layer === null && !source.metadataInSourceAlpha)) {
-      return false;
-    }
+    if (!source) return false;
     this.blitSurface(
       source.color,
       null,
@@ -4209,14 +4240,16 @@ export class FractalScene {
    * ratio, so nothing soft (or giant) ever reaches the screen.
    */
   private withPixelRatio<T>(ratio: number, readback: () => T): T {
-    const live = this.basePixelRatio() * this.resolutionScale;
-    if (ratio === live) return readback();
-    this.applyPixelRatio(ratio);
-    try {
-      return readback();
-    } finally {
-      this.applyPixelRatio(live);
-    }
+    return this.withoutLightGuides(() => {
+      const live = this.basePixelRatio() * this.resolutionScale;
+      if (ratio === live) return readback();
+      this.applyPixelRatio(ratio);
+      try {
+        return readback();
+      } finally {
+        this.applyPixelRatio(live);
+      }
+    });
   }
 
   /**
@@ -4440,6 +4473,13 @@ export class FractalScene {
   captureThumbnail(
     mode: "points" | "flame" | "solid" | "surface" = "points",
     maxDim = 160,
+  ): string {
+    return this.withoutLightGuides(() => this.readThumbnail(mode, maxDim));
+  }
+
+  private readThumbnail(
+    mode: "points" | "flame" | "solid" | "surface",
+    maxDim: number,
   ): string {
     if (mode === "flame") {
       // A flame canvas that never received an image is 0×0, and drawImage
@@ -4915,6 +4955,7 @@ export class FractalScene {
       Math.max(drawingBuffer.y, 1);
     this.renderer.setRenderTarget(null);
     this.voxelQuad.render(this.renderer);
+    this.renderSurfaceLightGuides(this.camera, this.viewportHeight);
   }
 
   /**
@@ -9702,6 +9743,8 @@ export class FractalScene {
     liveDisposable?.dispose();
     traceDisposable?.dispose();
     if (target === null) {
+      // Every Surface present ends here, so this one call covers them all.
+      this.renderSurfaceLightGuides(this.camera, this.viewportHeight);
       this.surfacePresentation = {
         color: src,
         layer,

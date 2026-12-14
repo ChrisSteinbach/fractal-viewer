@@ -10,8 +10,8 @@
  * localStorage key (`STORAGE_KEY` below) and never touches the URL, hash, or
  * `history` — localStorage only, always.
  *
- * Two prefs live here today — see {@link ViewerPrefs.autoMotion} and
- * {@link ViewerPrefs.surfacePreview}. Writers should go through
+ * Three prefs live here today — see {@link ViewerPrefs.autoMotion},
+ * {@link ViewerPrefs.surfacePreview} and {@link ViewerPrefs.lightMarkers}. Writers should go through
  * {@link updateViewerPrefs}, which merges over the stored document — a bare
  * {@link saveViewerPrefs} of one field would silently drop the others.
  *
@@ -41,6 +41,10 @@ export interface ViewerPrefs {
    * browser (the no-patience-guessing line: the mode never guesses willingness
    * to wait). `undefined` = never chosen = previews on, today's behavior. */
   surfacePreview?: boolean;
+  /** Whether the light guides draw over Surface and Solid renders. An aid for
+   * whoever is editing at this browser, so it never travels with a link.
+   * `undefined` = never chosen = off: those modes show a finished image. */
+  lightMarkers?: boolean;
 }
 
 /** Injectable storage; defaults to `window.localStorage`. Mirrors persist.ts's PersistDeps. */
@@ -112,6 +116,9 @@ export function loadViewerPrefs(deps?: ViewerPrefsDeps): ViewerPrefs {
     if (typeof p.autoMotion === "boolean") prefs.autoMotion = p.autoMotion;
     if (typeof p.surfacePreview === "boolean") {
       prefs.surfacePreview = p.surfacePreview;
+    }
+    if (typeof p.lightMarkers === "boolean") {
+      prefs.lightMarkers = p.lightMarkers;
     }
     return prefs;
   } catch {

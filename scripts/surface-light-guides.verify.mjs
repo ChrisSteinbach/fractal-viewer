@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Production Points placement gate, both dimensions. Build and preview first.
  * A rig leg and a classic-light leg (the Light marker, checked by the screen
- * side its sun glyph lands on) run per dimension.
+ * side its sun glyph lands on) run per dimension, then the "Show light
+ * markers" overlay over Surface (WebGL and compute) and Solid.
  * Drives authored numeric controls, checks real scene-region screenshot pixels
  * (never a WebGL readback outside rAF), undo/reload, single/four/parallel views,
  * 4D rotor edits, and guide-free PNG/Collection output with the editor open.
@@ -35,7 +36,7 @@ async function fixtures() {
       contents: `import { initialState, setSurfaceLighting } from "./src/app/state.ts";
 import { toSnapshot, encodeScene } from "./src/app/persist.ts";
 import { DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
-import { pentatope } from "./src/fractal/presets.ts";
+import { pentatope, sierpinskiTetrahedron } from "./src/fractal/presets.ts";
 export default [3,4].map(dimension => {
   const state = setSurfaceLighting(initialState(true), DEFAULT_SURFACE_LIGHTING);
   state.showGuides = false; state.numPoints = 20000; state.fogDensity = 0;
@@ -46,7 +47,11 @@ export default [3,4].map(dimension => {
   const encode = (s) => encodeScene({ ...toSnapshot(s), camera: { target: [0,0,0], radius: 9, theta: 0, phi: Math.PI/2 } });
   const classic = encode(setSurfaceLighting(state, undefined));
   const snapshot = { ...toSnapshot(state), camera: { target: [0,0,0], radius: 6, theta: 0, phi: Math.PI/2 } };
-  return { dimension, encoded: encodeScene(snapshot), classic };
+  // A light scene for the Surface and Solid legs: SwiftShader has to settle it.
+  const overlay = setSurfaceLighting(state, undefined);
+  if (dimension === 3) overlay.transforms = sierpinskiTetrahedron();
+  overlay.solid = { ...overlay.solid, resolution: 128, iterations: 1000000 };
+  return { dimension, encoded: encodeScene(snapshot), classic, overlay: encode(overlay) };
 });`,
       resolveDir: process.cwd(),
       loader: "ts",
@@ -84,14 +89,14 @@ async function edit(page, id, value) {
   await page.waitForTimeout(450);
 }
 
-async function pixels(page, name) {
+async function pixels(page, name, height = viewport.height) {
   const panel = await page.locator("#panel").boundingBox();
   const png = await page.screenshot({
     clip: {
       x: 0,
       y: 80,
       width: Math.floor(panel.x),
-      height: viewport.height - 160,
+      height: height - 160,
     },
     path: path.join(out, `${name}.png`),
   });
@@ -256,8 +261,112 @@ async function classicLeg(browser, fixture, name) {
   await context.close();
 }
 
+/** The "Show light markers" switch over Surface (both engines) and Solid:
+ * off by default, on screen when asked, never in a saved image or a clip. */
+async function overlayLeg(browser, fixture, name, engine) {
+  const size = { width: 800, height: 600 };
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    reducedMotion: "reduce",
+    viewport: size,
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => report.errors.push(error.message));
+  const query = engine === "webgl" ? "surfacegl" : "surfacecompute";
+  await page.goto(`${url}/?surfacestate&${query}#${fixture.overlay}`);
+  await page.waitForFunction(() => window.__surfaceState?.().mode === "points");
+  if (
+    !(await page
+      .locator("#panel")
+      .evaluate((el) => el.classList.contains("open")))
+  )
+    await page.click("#menuToggle");
+  await page.waitForTimeout(2600);
+  const view = (label) => pixels(page, label, size.height);
+  const surfaceSettled = () =>
+    page.waitForFunction(() => window.__surfaceState().settled === true, null, {
+      timeout: 600000,
+      polling: 1000,
+    });
+  const toggle = page.locator("#lightMarkersToggle");
+  const leg = `${name}-${engine}`;
+  await page.click("#modeSurfaceBtn");
+  await surfaceSettled();
+  await open(page, "#viewControls");
+  await page.waitForTimeout(1500);
+  const off = await view(`${leg}-surface-off`);
+  check(
+    `${leg}: markers are off until asked`,
+    !(await toggle.isChecked()) && (await toggle.isVisible()),
+  );
+  check(
+    `${leg}: the Surface session runs on the asked engine`,
+    (await page.evaluate(() => window.__surfaceState().engine)) === engine,
+  );
+  const pngOff = await savePng(page);
+  const thumbOff = await thumbnail(page);
+  await surfaceSettled();
+  await toggle.setChecked(true);
+  await page.waitForTimeout(1500);
+  const on = await view(`${leg}-surface-on`);
+  check(
+    `${leg}: Surface draws the Light marker when asked`,
+    sunCentroid(off, on) !== null,
+    sunCentroid(off, on),
+  );
+  check(
+    `${leg}: showing the marker does not re-trace`,
+    await page.evaluate(() => window.__surfaceState().settled === true),
+  );
+  const pngOn = await savePng(page);
+  const thumbOn = await thumbnail(page);
+  check(
+    `${leg}: Surface PNG and thumbnail are the same with markers on`,
+    pngOn.equals(pngOff) && thumbOn === thumbOff,
+    { png: pngOn.equals(pngOff), thumbnail: thumbOn === thumbOff },
+  );
+  await page.waitForTimeout(1500);
+  check(
+    `${leg}: the marker returns after a capture`,
+    sunCentroid(off, await view(`${leg}-surface-after-capture`)) !== null,
+  );
+  await page.locator("#recordVideoBtn").evaluate((button) => button.click());
+  await page.waitForTimeout(2000);
+  check(
+    `${leg}: a recording carries no marker`,
+    sunCentroid(off, await view(`${leg}-surface-recording`)) === null,
+  );
+  await page.locator("#recordVideoBtn").evaluate((button) => button.click());
+  await page.waitForTimeout(2000);
+  check(
+    `${leg}: the marker returns when recording stops`,
+    sunCentroid(off, await view(`${leg}-surface-recorded`)) !== null,
+  );
+  await page.click("#modePointsBtn");
+  await page.waitForTimeout(1500);
+  await toggle.evaluate((el) => el.click());
+  await page.click("#modeSolidBtn");
+  await page.waitForTimeout(30000);
+  await open(page, "#viewControls");
+  await page.waitForTimeout(1500);
+  const solidOff = await view(`${leg}-solid-off`);
+  const solidPngOff = await savePng(page);
+  await toggle.setChecked(true);
+  await page.waitForTimeout(1500);
+  check(
+    `${leg}: Solid draws the Light marker when asked`,
+    sunCentroid(solidOff, await view(`${leg}-solid-on`)) !== null,
+  );
+  check(
+    `${leg}: Solid PNG is the same with markers on`,
+    (await savePng(page)).equals(solidPngOff),
+  );
+  await context.close();
+}
+
 async function savePng(page) {
-  const pending = page.waitForEvent("download");
+  // A Surface export waits for its settled frame, slow on SwiftShader.
+  const pending = page.waitForEvent("download", { timeout: 600000 });
   await page.locator("#savePngBtn").evaluate((button) => button.click());
   const download = await pending;
   assert.equal(await download.failure(), null);
@@ -513,6 +622,9 @@ try {
     );
     await context.close();
     await classicLeg(browser, fixture, name);
+    for (const engine of ["webgl", "compute"]) {
+      await overlayLeg(browser, fixture, name, engine);
+    }
   }
   check(
     "no uncaught browser errors",

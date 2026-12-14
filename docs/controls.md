@@ -2193,6 +2193,12 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   mode exits it. Flame freezes the camera, so a fresh Continuous zoom cannot
   start there, while an already-active mode remains reachable to exit.
 
+  In **Surface** and **Solid**, **Show light markers** draws the lights over
+  the render: the placed Key and Rim lights in Surface, otherwise the sun
+  marker for the ordinary light (Solid always uses its own Light Angle and
+  Height). It is off unless you choose it, is remembered in **This browser**,
+  and stays out of saved PNGs, thumbnails and video clips.
+
   **Automatic motion** is one **This browser** preference and one checkbox:
   it drives the 3D camera turntable for a flat system and the 4D XY+ZW rotor
   tumble for a non-flat one. The associated note states both mechanisms, so a
@@ -2395,7 +2401,8 @@ moment. So:
 Camera angle and 4D rotor/slice framing travel as **Saved view**, while
 selection and panel state stay local UI state. Render mode, Auto-update, Morph
 Detail, Adaptive resolution, Capture size and motion speed are **This session**;
-Quick previews and the shared auto-motion choice are **This browser**. Neither
+Quick previews, Show light markers and the shared auto-motion choice are
+**This browser**. Neither
 lifetime rides in the shared scene, though Collection and Timeline separately
 tag their entries with a renderer so those workflows can re-enter it. See
 `src/app/persist.ts` (the codec rejects malformed links rather than throwing).
