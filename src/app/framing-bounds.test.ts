@@ -54,11 +54,10 @@ describe("framingBounds", () => {
   });
 
   it("ignores sparse far outliers appended at the end of the buffer", () => {
-    // count = 10_020 gives stride floor(10_020 / 4096) = 2: every SECOND
-    // point is sampled (n = 5010, trimming the top/bottom 25 samples). The 20
-    // outliers land at the very end (indices 10_000..10_019); only their
-    // even-indexed half (10 of them) fall on a sampled index, comfortably
-    // fewer than the 25-sample trim.
+    // count = 10_020 gives stride floor(10_020 / 4096) = 2: one point of
+    // every pair is sampled (n = 5010, trimming the top/bottom 25 samples).
+    // The 20 outliers land at the very end (indices 10_000..10_019), so 10 of
+    // them are sampled, comfortably fewer than the 25-sample trim.
     const rng = mulberry32(99);
     const inliers = 10_000;
     const outliers = 20;
@@ -87,17 +86,9 @@ describe("framingBounds", () => {
 
   it("ignores interleaved outliers even when the stride sample must skip most points", () => {
     // count = 100_000 is far past FRAMING_SAMPLE_TARGET (4096), so
-    // framingBounds strides through the buffer instead of reading every
-    // point: stride = floor(100_000 / 4096) = 24, giving n = floor(99_999 /
-    // 24) + 1 = 4167 samples, and trimming the top/bottom
-    // floor(0.005 * 4167) = 20 of those. Scattering the 20 outliers every
-    // 5000 points (rather than bunching them at the end, as the test above
-    // does) means some outlier indices DO land exactly on a sampled index
-    // (a multiple of 24): indices 0, 15_000, 30_000, 45_000, 60_000, 75_000,
-    // and 90_000 — 7 of the 20 — by construction (5000 mod 24 = 8, and
-    // 8k mod 24 = 0 exactly when k is a multiple of 3). 7 is still
-    // comfortably fewer than the 20-sample trim, so the fit stays on the
-    // compact cluster instead of chasing the ones that got sampled.
+    // framingBounds reads one point from each 24-long block instead of every
+    // point: 4166 samples, trimming the top/bottom 20 of those. At most all 20
+    // scattered outliers can be sampled, so the trim always covers them.
     const rng = mulberry32(7);
     const count = 100_000;
     expect(count).toBeGreaterThan(FRAMING_SAMPLE_TARGET * 2);
@@ -120,6 +111,25 @@ describe("framingBounds", () => {
     expect(result.maxY).toBeLessThan(2);
     expect(result.maxZ).toBeLessThan(2);
     expect(result.maxR).toBeLessThan(3);
+  });
+
+  it("frames both sides of a cloud that alternates sides on every point", () => {
+    // 200_000 points stride by 48: an even stride read at a fixed position
+    // would only ever land on one side.
+    const rng = mulberry32(5);
+    const count = 200_000;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      positions[i * 3] = side * (1 + rng());
+      positions[i * 3 + 1] = side * (1 + rng());
+      positions[i * 3 + 2] = side * (1 + rng());
+    }
+
+    const result = framingBounds(positions, count);
+
+    expect(result.minZ).toBeLessThan(-1.9);
+    expect(result.maxZ).toBeGreaterThan(1.9);
   });
 
   it("returns the all-zero Bounds for an empty cloud", () => {

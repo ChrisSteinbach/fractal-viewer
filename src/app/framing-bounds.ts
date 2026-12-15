@@ -23,15 +23,14 @@
  * index arithmetic).
  *
  * Unlike `computeVoxelBounds`, which spends a dedicated pilot orbit, this
- * reads the cloud generation ALREADY produced — a strided subsample of it,
- * not a fresh run. Chaos-game points decorrelate within a handful of
- * iterations, so a ~`FRAMING_SAMPLE_TARGET`-point stride sample is
+ * reads the cloud generation ALREADY produced — an evenly spread subsample of
+ * it, not a fresh run. A ~`FRAMING_SAMPLE_TARGET`-point sample is
  * statistically representative of the whole cloud (measured seed-to-seed fit
  * spread is ~1.4% at 4096 samples on the boot system) while keeping the cost
  * negligible — including on `cloud-generator.ts`'s main-thread synchronous
  * fallback, where this runs inline on the same frame as everything else.
  *
- * On the morph chase (`camera-tween.ts`'s `track`): quantiles of a stride
+ * On the morph chase (`camera-tween.ts`'s `track`): quantiles of a
  * sample are far more frame-to-frame stable than a raw min/max, which one
  * stray point anywhere in a freshly-sampled intermediate cloud can kick. The
  * chase's own low-pass (`CAMERA_TRACK_TAU_MS`) further smooths whatever
@@ -51,14 +50,44 @@ import type { Bounds, Vec4 } from "../fractal/types";
 export const FRAMING_QUANTILE = 0.005;
 
 /**
- * Target size of the strided subsample (see the module doc for why a stride
- * sample suffices in place of the full cloud). For a cloud at least this
+ * Target size of the subsample (see the module doc for why a sample
+ * suffices in place of the full cloud, and {@link sampleIndices} for how it
+ * is drawn). For a cloud at least this
  * large the actual sample count lands between `FRAMING_SAMPLE_TARGET` and
  * `2 * FRAMING_SAMPLE_TARGET - 1` (the stride is an integer, so it can
  * undershoot the target divisor slightly); a smaller cloud is sampled in
  * full.
  */
 export const FRAMING_SAMPLE_TARGET = 4096;
+
+/**
+ * The point indices a framing statistic reads: one per `stride`-long block,
+ * at a position inside the block that moves from block to block by the golden
+ * ratio. A cloud smaller than twice `target` is read in full.
+ *
+ * The moving position is load-bearing. Consecutive chaos-game points are not
+ * always independent: a large Mandelbox map throws the point to the opposite
+ * side on every step, so reading every `stride`-th point with an even stride
+ * only ever sees one side. That plain stride framed the Mandelbox Cube preset
+ * from z = 0.76 where the cloud starts at -1.49.
+ */
+function sampleIndices(count: number, target: number): Uint32Array {
+  const stride = Math.max(1, Math.floor(count / target));
+  const out = new Uint32Array(Math.floor(count / stride));
+  let phase = 0;
+  for (let s = 0; s < out.length; s++) {
+    out[s] = s * stride + Math.floor(phase * stride);
+    phase += 0.6180339887498949;
+    if (phase >= 1) phase -= 1;
+  }
+  return out;
+}
+
+/** The sorted-sample index {@link FRAMING_QUANTILE} trims the low tail to;
+ * the high tail's is its mirror, `n - 1 - trimIndex(n)`. */
+function trimIndex(n: number): number {
+  return Math.floor(FRAMING_QUANTILE * n);
+}
 
 /** The all-zero `Bounds` returned for an empty cloud — matches what
  * `runChaosGame` itself returns for zero points. */
@@ -82,7 +111,7 @@ function emptyBounds(): Bounds {
  * exact same statistic as `ChaosGameResult.bounds`'s `minR`/`maxR`: distance
  * from the ORIGIN, not from the box center.
  *
- * Reads a stride sample of ~`FRAMING_SAMPLE_TARGET` points rather than every
+ * Reads a sample of ~`FRAMING_SAMPLE_TARGET` points rather than every
  * point (see the module doc), sorts each axis independently, and returns the
  * `FRAMING_QUANTILE`-trimmed extremes — the same index convention as
  * `voxel.ts`'s `computeVoxelBounds`.
@@ -95,15 +124,15 @@ function emptyBounds(): Bounds {
 export function framingBounds(positions: Float32Array, count: number): Bounds {
   if (count <= 0) return emptyBounds();
 
-  const stride = Math.max(1, Math.floor(count / FRAMING_SAMPLE_TARGET));
-  const n = Math.floor((count - 1) / stride) + 1;
+  const indices = sampleIndices(count, FRAMING_SAMPLE_TARGET);
+  const n = indices.length;
 
   const xs = new Float64Array(n);
   const ys = new Float64Array(n);
   const zs = new Float64Array(n);
   const rs = new Float64Array(n);
   for (let s = 0; s < n; s++) {
-    const i = s * stride;
+    const i = indices[s];
     const x = positions[i * 3];
     const y = positions[i * 3 + 1];
     const z = positions[i * 3 + 2];
@@ -120,8 +149,8 @@ export function framingBounds(positions: Float32Array, count: number): Bounds {
   zs.sort();
   rs.sort();
 
-  const lo = Math.floor(FRAMING_QUANTILE * n);
-  const hi = Math.max(lo, n - 1 - lo);
+  const lo = trimIndex(n);
+  const hi = n - 1 - lo;
 
   return {
     minX: xs[lo],
@@ -170,12 +199,12 @@ export function framingRadius4(
 ): number {
   if (count <= 0) return 0;
 
-  const stride = Math.max(1, Math.floor(count / FRAMING_SAMPLE_TARGET));
-  const n = Math.floor((count - 1) / stride) + 1;
+  const indices = sampleIndices(count, FRAMING_SAMPLE_TARGET);
+  const n = indices.length;
 
   const ds = new Float64Array(n);
   for (let s = 0; s < n; s++) {
-    const i = s * stride;
+    const i = indices[s];
     const dx = positions[i * 3] - center[0];
     const dy = positions[i * 3 + 1] - center[1];
     const dz = positions[i * 3 + 2] - center[2];
@@ -184,5 +213,5 @@ export function framingRadius4(
   }
   ds.sort();
 
-  return ds[Math.max(0, n - 1 - Math.floor(FRAMING_QUANTILE * n))];
+  return ds[n - 1 - trimIndex(n)];
 }
