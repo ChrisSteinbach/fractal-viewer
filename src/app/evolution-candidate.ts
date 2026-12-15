@@ -7,6 +7,12 @@
  * candidate recursively, and quality-scores that exact frozen authority.
  * Rejected documents are diagnostics only and can never be mistaken for a
  * lineage node.
+ *
+ * The score counts a point cloud, so it cannot judge a scene only Surface can
+ * draw (Wood Grain reaches past the chaos game's escape limit; Mandelbox Rings
+ * and the Mandelbulbs are escape-time sets with no such cloud). When the
+ * PARENT's own cloud is out of range, its children are judged by whether
+ * Surface can draw them instead ({@link judgedBySurface}).
  */
 import {
   MUTATION_DOMAINS,
@@ -16,17 +22,23 @@ import {
   type SeededMutationProfile,
   type SeededMutationRequest,
 } from "../fractal/mutate-system";
-import { MIN_OCCUPIED_CELLS, scoreSystem } from "../fractal/random-system";
+import {
+  MIN_OCCUPIED_CELLS,
+  UNACCEPTABLE_BOUNDS_SCORE,
+  scoreSystem,
+} from "../fractal/random-system";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
 import type { MorphSystem } from "../fractal/morph";
 import type { HybridSchedule, Transform } from "../fractal/types";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 import type { SceneSnapshot } from "./persist";
 
-/** Version boundary for the app-layer probe derivation and acceptance rule. */
-export const EVOLUTION_CANDIDATE_QUALITY_VERSION = 1 as const;
+/** Version boundary for the app-layer probe derivation and acceptance rule.
+ * Version 2 added the {@link judgedBySurface} arm. */
+export const EVOLUTION_CANDIDATE_QUALITY_VERSION = 2 as const;
 export const EVOLUTION_CANDIDATE_QUALITY_PROBES = 2 as const;
 
 export type DeepReadonly<T> = T extends (...args: never[]) => unknown
@@ -240,6 +252,26 @@ function strictQuality(
 }
 
 /**
+ * The acceptance arm for a child that failed the point-cloud score: true when
+ * the parent's own cloud is out of the probe's range on every probe, so the
+ * score says nothing about this family, AND Surface can draw the child. A thin
+ * parent is in range and gets no waiver.
+ */
+function judgedBySurface(
+  parent: ImmutableSceneSnapshot,
+  child: ImmutableSceneSnapshot,
+  request: SeededMutationRequest,
+): boolean {
+  return (
+    strictQuality(parent, request).scores.every(
+      (score) => score === UNACCEPTABLE_BOUNDS_SCORE,
+    ) &&
+    evaluateEvolutionSurfaceAdmission(child as unknown as SceneSnapshot, true)
+      .admitted
+  );
+}
+
+/**
  * Create one deterministic full-document child. `mutateSystemSeeded` is
  * invoked exactly once for this child ordinal. Schedule, condensation band,
  * shape trap, scene-level appearance/render settings, camera, FourDPose, and
@@ -247,7 +279,8 @@ function strictQuality(
  * document. Transform appearance follows the kernel's `appearance` lock.
  *
  * Both strict probes score that exact owned document with its effective
- * schedule. A failure returns no snapshot and therefore cannot be admitted as
+ * schedule; a family out of their range is judged by Surface instead
+ * ({@link judgedBySurface}). A failure returns no snapshot and therefore cannot be admitted as
  * a lineage node. The function does not pin custom meshes or mutate any
  * runtime cache; accepted resource IDs are handed to the caller for bounded
  * lease management on admission.
@@ -271,7 +304,10 @@ export function createEvolutionMutationCandidate(
   );
   const snapshot = candidateSnapshot(ownedParent, mutated);
   const quality = strictQuality(snapshot, normalizedRequest);
-  if (quality.minimum < quality.threshold) {
+  if (
+    quality.minimum < quality.threshold &&
+    !judgedBySurface(ownedParent, snapshot, normalizedRequest)
+  ) {
     return Object.freeze({
       accepted: false,
       rejection: Object.freeze({

@@ -1,5 +1,5 @@
 import { MIN_OCCUPIED_CELLS } from "../fractal/random-system";
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import { presetTransforms, sierpinskiTetrahedron } from "../fractal/presets";
 import { SEEDED_MUTATION_ALGORITHM_VERSION } from "../fractal/mutate-system";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
 import { initialState } from "./state";
@@ -169,6 +169,55 @@ describe("Evolution exact-document mutation candidates", () => {
     expect(result.rejection.quality.scores).toHaveLength(2);
     expect(result.rejection.quality.minimum).toBeLessThan(MIN_OCCUPIED_CELLS);
     expect("candidate" in result).toBe(false);
+  });
+
+  /** A plain document holding `transforms` and nothing else authored. */
+  function plainParent(transforms: SceneSnapshot["transforms"]): SceneSnapshot {
+    const snapshot = toSnapshot(initialState(false));
+    snapshot.transforms = transforms;
+    delete snapshot.finalTransform;
+    return snapshot;
+  }
+
+  it.each(["woodGrain", "mandelboxRings"] as const)(
+    "offers near neighbours of %s, whose point cloud is out of the probe's range",
+    (preset) => {
+      const parent = plainParent(presetTransforms(preset));
+      for (let childOrdinal = 0; childOrdinal < 4; childOrdinal++) {
+        const { snapshot, quality } = accepted(
+          createEvolutionMutationCandidate(parent, {
+            ...REQUEST,
+            childOrdinal,
+            profile: {},
+          }),
+        );
+        expect(quality.minimum).toBeLessThan(MIN_OCCUPIED_CELLS);
+        snapshot.transforms.forEach((child, i) => {
+          child.position.forEach((value, axis) => {
+            const from = parent.transforms[i].position[axis];
+            expect(Math.abs(value - from)).toBeLessThanOrEqual(0.08 + 1e-9);
+          });
+          child.variations?.forEach((variation, v) => {
+            const from = parent.transforms[i].variations![v].weight;
+            expect(variation.weight / from).toBeGreaterThanOrEqual(0.8);
+          });
+        });
+      }
+    },
+  );
+
+  it("keeps the strict score for a thin parent that Surface could draw", () => {
+    // Three maps at scale 0.1: in the probe's range, but only scattered dust.
+    const parent = plainParent(
+      sierpinskiTetrahedron()
+        .slice(0, 3)
+        .map((transform) => ({ ...transform, scale: [0.1, 0.1, 0.1] })),
+    );
+    expect(evaluateEvolutionSurfaceAdmission(parent, true).admitted).toBe(true);
+    expect(
+      createEvolutionMutationCandidate(parent, { ...REQUEST, profile: {} })
+        .accepted,
+    ).toBe(false);
   });
 
   it("isolates child ordinals from rejected sibling generation", () => {

@@ -192,11 +192,16 @@ they say more.
   a duplicate is not nothing. Mirror flips and every other warp stay
   classic. Tests: `morph-set-path.test.ts`.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
-  nudge of every field, clamps mirror sliders, optional keys preserved;
-  `wildcard` adds structural kicks. `SEEDED_MUTATION_ALGORITHM_VERSION` is
-  4 for the widened type pool and present-only bipolar/PDJ parameter jitter;
-  PDJ is excluded from wildcard type swaps because its zero-default map is
-  constant, but an authored PDJ still mutates. Quality-gated by `scoreSystem`.
+  nudge of every field, optional keys preserved; `wildcard` adds structural
+  kicks. Clamps mirror slider spans, and a span WIDENS to include the source
+  value (`clampFromSource`): a value outside it (Wood Grain's 33.6, a flat
+  axis at 0, an imported `julianPower` of 5) is nudged from where it is, never
+  further out, and an exact 0 scale or weight stays 0. Real domains
+  (`colorIndex`, the optics bands) keep a hard clamp. Any jitter-rule change
+  bumps `SEEDED_MUTATION_ALGORITHM_VERSION`, whose doc comment lists every
+  version's cause. PDJ is excluded from wildcard type swaps because its
+  zero-default map is constant, but an authored PDJ still mutates.
+  Quality-gated by `scoreSystem`. Drift and breeding never call it.
 - `palette.ts` — Iq cosine-gradient palettes (`buildPaletteLUT` → 256×3 LUT)
   - full-resolution `RampPalette` (`{kind:"ramp"}`, up to `MAX_RAMP_ENTRIES`),
     the authored AND imported form of Custom, plus the legacy 2–8-stop

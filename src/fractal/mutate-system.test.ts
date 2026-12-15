@@ -265,8 +265,8 @@ describe("mutateSystem clamps", () => {
         scale: [0.5, 0.5, 0.5],
         variations: [
           { type: "mandelbox", weight: -1.5 },
-          { type: "swirl", weight: -0.04 },
-          { type: "spherical", weight: -6 },
+          { type: "swirl", weight: -0.051 },
+          { type: "spherical", weight: -1.95 },
         ],
       };
       const finalTransform: Transform = {
@@ -317,8 +317,8 @@ describe("mutateSystem clamps", () => {
         scale: [0.5, 0.5, 0.5],
         variations: [
           { type: "mandelbox", weight: 1.5 },
-          { type: "swirl", weight: 0.04 },
-          { type: "spherical", weight: 6 },
+          { type: "swirl", weight: 0.051 },
+          { type: "spherical", weight: 1.95 },
         ],
       };
       const finalTransform: Transform = {
@@ -355,6 +355,108 @@ describe("mutateSystem clamps", () => {
       }
     },
   );
+});
+
+describe("mutating a value outside its slider span", () => {
+  /** Children of `base` through both entry points: the app's seeded one and
+   * the injected-RNG one. */
+  function childrenOf(base: MorphSystem): MorphSystem[] {
+    return Array.from({ length: 12 }, (_, i) => [
+      mutateSystemSeeded(base, {
+        algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
+        nodeSeed: 7,
+        childOrdinal: i,
+      }),
+      mutateSystem(base, mulberry32(i)),
+    ]).flat();
+  }
+
+  /** The tetrahedron with `overrides` on its first map. */
+  function withFirstMap(overrides: Partial<Transform>): MorphSystem {
+    const [first, ...rest] = sierpinskiTetrahedron();
+    return system({ transforms: [{ ...first, ...overrides }, ...rest] });
+  }
+
+  it("nudges a far position from where it is, never further out", () => {
+    const children = childrenOf(withFirstMap({ position: [33.6, 0, -28.9] }));
+    for (const { transforms } of children) {
+      const [x, , z] = transforms[0].position;
+      expect(x).toBeGreaterThanOrEqual(33.6 - 0.08);
+      expect(x).toBeLessThanOrEqual(33.6);
+      expect(z).toBeGreaterThanOrEqual(-28.9);
+      expect(z).toBeLessThanOrEqual(-28.9 + 0.08);
+    }
+    expect(children.some((c) => c.transforms[0].position[0] < 33.6)).toBe(true);
+  });
+
+  it("keeps a flat scale axis at exactly 0", () => {
+    const base = withFirstMap({ scale: [0.5, 0.5, 0] });
+    for (const { transforms } of childrenOf(base)) {
+      expect(transforms[0].scale[2]).toBe(0);
+    }
+  });
+
+  it("keeps a near-flat scale axis near-flat", () => {
+    const base = withFirstMap({ scale: [0.001, 0.5, 0.5] });
+    for (const { transforms } of childrenOf(base)) {
+      expect(transforms[0].scale[0]).toBeGreaterThanOrEqual(0.001);
+      expect(transforms[0].scale[0]).toBeLessThanOrEqual(0.00108);
+    }
+  });
+
+  it("nudges a variation weight beyond the span, on either sign", () => {
+    const base = withFirstMap({
+      variations: [
+        { type: "mandelbox", weight: 3 },
+        { type: "boxfold", weight: -3 },
+      ],
+    });
+    for (const { transforms } of childrenOf(base)) {
+      const [positive, negative] = transforms[0].variations!;
+      expect(positive.weight).toBeGreaterThanOrEqual(2.4);
+      expect(positive.weight).toBeLessThanOrEqual(3);
+      expect(negative.weight).toBeGreaterThanOrEqual(-3);
+      expect(negative.weight).toBeLessThanOrEqual(-2.4);
+    }
+  });
+
+  it("leaves a variation switched off at weight 0 off", () => {
+    const base = withFirstMap({
+      variations: [
+        { type: "linear", weight: 1 },
+        { type: "swirl", weight: 0 },
+      ],
+    });
+    for (const { transforms } of childrenOf(base)) {
+      expect(transforms[0].variations![1].weight).toBe(0);
+    }
+  });
+
+  it("nudges a far W position and keeps a flat W scale at exactly 0", () => {
+    const base = withFirstMap({ w: { position: 2.5, scale: 0 } });
+    for (const { transforms } of childrenOf(base)) {
+      const w = transforms[0].w!;
+      expect(w.position).toBeGreaterThanOrEqual(2.5 - 0.08);
+      expect(w.position).toBeLessThanOrEqual(2.5);
+      expect(w.scale).toBe(0);
+    }
+  });
+
+  it("nudges an imported flam3 parameter beyond the span", () => {
+    const base = withFirstMap({
+      variations: [
+        { type: "julian", weight: 0.5, julianPower: -5 },
+        { type: "cell", weight: 0.5, cellSize: 4 },
+      ],
+    });
+    for (const { transforms } of childrenOf(base)) {
+      const [julian, cell] = transforms[0].variations!;
+      expect(julian.julianPower).toBeGreaterThanOrEqual(-5);
+      expect(julian.julianPower).toBeLessThanOrEqual(-5 * 0.92);
+      expect(cell.cellSize).toBeGreaterThanOrEqual(4 - 0.08);
+      expect(cell.cellSize).toBeLessThanOrEqual(4);
+    }
+  });
 });
 
 describe("mutateSystem wildcard structural kick", () => {
@@ -1590,17 +1692,16 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v14 output behind the algorithm version", () => {
-    // v14's flam3 batch-10 vocabulary is a deliberate versioned output
-    // change (v3 88abb300 -> v4 57a19825 -> v5 d57d3022 -> v6 b2f81abe ->
-    // v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd -> v10 1607b43a -> v11
-    // 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14). This fixture
-    // carries none of batch 10's fields, so the movement is the
-    // version-fed derived stream seed and the widened wildcard pool, not a
-    // changed pre-existing jitter rule.
+  it("pins the complete v15 output behind the algorithm version", () => {
+    // Deliberate versioned output changes: v3 88abb300 -> v4 57a19825 -> v5
+    // d57d3022 -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd ->
+    // v10 1607b43a -> v11 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14
+    // f65353ab -> v15. Every value in this fixture sits inside its slider
+    // span, so v15's movement is only the version-fed stream seed: with the
+    // number held at 14, the v15 rule still produced f65353ab.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("f65353ab");
+    ).toBe("46d75ce6");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {
