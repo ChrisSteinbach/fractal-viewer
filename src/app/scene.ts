@@ -101,6 +101,7 @@ import {
   setBulbSystem as packBulbSystem,
   retargetBulbSystem as packBulbRetarget,
   retargetEscapeSystem as packEscapeRetarget,
+  retargetMengerSystem as packMengerRetarget,
   retargetSurfaceSystem as packSurfaceRetarget,
   surfaceSystemVariant,
   setMengerSystem as packMengerSystem,
@@ -5262,6 +5263,19 @@ export class FractalScene {
     return null;
   }
 
+  /** {@link retargetEscapeSystem}'s Menger-carve twin, 3D only: the 4D
+   * carve has no WebGL tracer. No trap is stored, because the carve refuses
+   * one at its gate and its install cleared the channel. */
+  retargetMengerSystem(de: MengerDE, color: Vec3): string | null {
+    const refused =
+      this.surfaceRetargetRefusal(this.surfaceMaterial) ??
+      packMengerRetarget(this.surfaceMaterial, de, color);
+    if (refused !== null) return refused;
+    this.retargetedSurfaceSystem();
+    this.placeForwardSystem(de.boundingRadius, de.levels);
+    return null;
+  }
+
   /**
    * Why {@link retargetSurfaceSystem} (or its 4D twin, for a 4D `de`) would
    * refuse `de` now, or null when it would retarget: the same refusal and
@@ -5513,12 +5527,13 @@ export class FractalScene {
 
   /**
    * The forward-orbit families' DE-derived session state — escape chains
-   * and the Mandelbulb alike, ONE definition for their installs and
-   * in-place retargets: an origin ball of the marching radius for the
-   * focus, the lighting bound and the floor; NO balloon ball, ever (each
-   * install records its measured reason); the orbit's iteration budget as
-   * the depth; and never fold-class (both loops are phone-cheap). Needs the
-   * 3D tracer active, as {@link placeSurfaceSystem} does.
+   * and the Mandelbulb alike, and the Menger carve, which is shaped like
+   * them — ONE definition for their installs and in-place retargets: an
+   * origin ball of the marching radius for the focus, the lighting bound
+   * and the floor; NO balloon ball, ever (each install records its measured
+   * reason); the orbit's iteration budget, or the carve's levels, as the
+   * depth; and never fold-class (every loop is phone-cheap). Needs the 3D
+   * tracer active, as {@link placeSurfaceSystem} does.
    */
   private placeForwardSystem(radius: number, iterations: number): void {
     this.surfaceLightingBoundRadius = radius;
@@ -5551,22 +5566,12 @@ export class FractalScene {
     // tracer, which a 4D session may still hold.
     this.activeSurfaceMaterial = this.surfaceMaterial;
     this.surfaceQuad.material = this.surfaceMaterial;
-    this.surfaceLightingBoundRadius = de.boundingRadius;
-    this.surfaceFocusBall = {
-      center: [0, 0, 0],
-      radius: de.boundingRadius,
-    };
-    this.surfaceBalloonBall = null;
-    this.applySurfaceBalloon();
-    this.surfaceGroundBall = { center: [0, 0, 0], radius: de.boundingRadius };
-    this.applySurfaceGroundPlane();
-    this.installSurfaceDepth(de.levels, null);
+    this.placeForwardSystem(de.boundingRadius, de.levels);
     // Bounded work per eval (a carve chain, no orbit) — the plain anchor
     // entry and the legacy strip probe are right here too.
     this.surfacePreviewGovernor.reset();
     this.surfacePreviewPxCostMs = null;
     this.surfaceFullPxCostMs = null;
-    this.surfaceDeFoldClass = false;
     this.stripEvidence.reset();
     this.flushStripBacklog();
   }
@@ -6481,13 +6486,20 @@ export class FractalScene {
     target:
       | { kind: "ifs"; de: SurfaceDE }
       | { kind: "ifs4"; de: SurfaceDE4 }
-      | { kind: "escape" | "escape4" | "bulb"; de: { boundingRadius: number } },
+      | { kind: "escape" | "escape4" | "bulb"; de: { boundingRadius: number } }
+      | {
+          kind: "menger" | "menger4";
+          de: { boundingRadius: number; maxDepth: number };
+        },
     tiling: ResolvedTiling | null = null,
   ): string | null {
     if (!this.surfaceComputeActive) {
       return "the session is not on the compute renderer";
     }
-    const fourD = target.kind === "ifs4" || target.kind === "escape4";
+    const fourD =
+      target.kind === "ifs4" ||
+      target.kind === "escape4" ||
+      target.kind === "menger4";
     if (fourD !== this.surfaceCompute4) {
       return "the system changes dimension";
     }
@@ -6501,6 +6513,13 @@ export class FractalScene {
       case "bulb":
         this.placeSurfaceComputeForward(
           BULB_ITERATIONS,
+          target.de.boundingRadius,
+        );
+        break;
+      case "menger":
+      case "menger4":
+        this.placeSurfaceComputeForward(
+          target.de.maxDepth,
           target.de.boundingRadius,
         );
         break;
@@ -6579,8 +6598,9 @@ export class FractalScene {
 
   /**
    * The MENGER compute entry, both dimensions — the twisted mod-Menger
-   * carve's construction fixed at create, marched by `core: "menger"` /
-   * `"menger4"`. The sphere-inversion entry's sibling: one origin-centred
+   * carve, its construction packed into every frame's params and marched
+   * by `core: "menger"` / `"menger4"`. The sphere-inversion entry's
+   * sibling: one origin-centred
    * ball (the construction's own box ball — sqrt(3) in 3D, 2 in 4D, the
    * FULL 4D radius in 4D so the floor does not slide as the slice
    * scrubs), no balloon ever (the session door refuses it), no trap

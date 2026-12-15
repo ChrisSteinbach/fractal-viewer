@@ -158,7 +158,9 @@ they say more.
   rotation lerped nearest-turn, transform-count mismatches fade surplus by
   weight, flat↔4D continuous via derived w-scale, kaleidoscope crossfade
   (identity tuple = order/plane/twist; that twist never interpolates; the
-  CHAIN twist block does, `lerpTwist`). Optional
+  CHAIN twist block does, `lerpTwist`, and so does the Menger carve's,
+  `lerpMengerTwist`, whose absent rotation reads as that family's default
+  and whose level count pops). Optional
   fold lengths lerp against their CLASSIC defaults; `Transform.post` lerps
   entrywise against IDENTITY. In both families both-absent stays absent.
   A variation list active on one side only fades against the other side's

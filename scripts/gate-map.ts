@@ -608,6 +608,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/four-d-view.ts",
       "src/app/flame-worker-core.ts",
       "src/fractal/flame-look-morph.ts",
+      "src/fractal/menger-twist.ts",
       "src/fractal/morph.ts",
       "src/app/surface-block-frame.ts",
       "src/app/surface-block-leg.ts",

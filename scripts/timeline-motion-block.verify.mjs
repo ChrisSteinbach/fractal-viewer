@@ -195,6 +195,25 @@
  * (K1 cover 1.22%, then 0.24%) failed the decode row: swirlPentatope's
  * slice is the larger picture.
  *
+ * THE CARVE ROWS (`SURFACE_CARVE_CASES`) export a leg between two Menger
+ * carves with different twists: K1 the carve preset, K2 the same document
+ * with its block's rotation and offset changed (and, in 4D, its XW turn),
+ * opened as a `#v1=` link and zoomed out two wheel notches. They assert the
+ * authored length, a decode that is a picture, no entry and no re-entry,
+ * ONE session on the expected engine holding both holds and the leg, the
+ * swap, blend, landing, pose and view rows above, and THE WINDING ROWS:
+ * every angle and offset the swaps install climbs from K1's to K2's through
+ * values between them, read from the installed system itself
+ * (`motionBlock.carve`). A keyframe is added only once the entry's camera
+ * fit has come to rest: the first cut saved them mid-glide, and the two
+ * saved distances were then as little as 2% apart.
+ *
+ * MEASURED at introduction, every carve row passing. The real driver (RX
+ * 7900 XTX, quiet baseline certified), 960x540: 3D compute 34 s, 3D WebGL
+ * 26 s, 4D compute 34 s. SwiftShader, 160x100: 3D WebGL 26 s. NON-VACUITY,
+ * on the real driver: with the carve popping to its target instead of
+ * gliding, the winding rows fail (3 in each 3D case, 4 in 4D) and no other.
+ *
  * THE DECODE, MEASURED when it was made to seek: before the origin
  * answered byte ranges, every clip's three samples were frame 0
  * (`seekable` [0, 0]; identical statistics at every time, every clip,
@@ -214,7 +233,7 @@
  * the same rows read 0.00e+0 off, frame for frame.
  *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
- *       [--only=flame|surface|fold] [--unsafe-4d-webgl]
+ *       [--only=flame|surface|fold|carve] [--unsafe-4d-webgl]
  *       [--url=<url> | <url>]   # default :4173
  *
  * Serve a production build first (`npm run build && npm run preview`); the
@@ -236,8 +255,8 @@ for (const arg of process.argv.slice(2)) {
   else if (arg === "--unsafe-4d-webgl") unsafe4dWebgl = true;
   else if (!arg.startsWith("--")) url = arg;
 }
-if (only !== null && !["flame", "surface", "fold"].includes(only)) {
-  console.error(`--only must be flame, surface or fold (got ${only})`);
+if (only !== null && !["flame", "surface", "fold", "carve"].includes(only)) {
+  console.error(`--only must be flame, surface, fold or carve (got ${only})`);
   process.exit(2);
 }
 if (mode !== "sw" && !/^x11:.+/.test(mode)) {
@@ -1168,15 +1187,66 @@ const SURFACE_FOLD_CASES = {
   ],
 };
 
+/** The Menger-carve cases, by mode. K1 is the carve preset as it enters
+ * Surface, and K2 the same document with its block's twist replaced by
+ * `carve`: a leg that winds IN PLACE, the twist being per-frame numbers on
+ * both engines. A 4D carve routes on compute only, so it runs on the real
+ * driver alone. */
+const CARVE3 = { levels: 4, rotation: [0.5, -0.2, 0.3], offset: [0.2, 0, 0] };
+const CARVE4 = {
+  ...CARVE3,
+  w: { rotation: { xw: 0.9 }, offset: 0.1 },
+};
+/** Longer than the entry's fit glide, with room for a slow software frame. */
+const CARVE_FIT_MS = 4000;
+const SURFACE_CARVE_CASES = {
+  sw: [
+    {
+      name: "Surface 3D carve",
+      preset: "mengerCarve",
+      query: "",
+      carve: CARVE3,
+      engine: "webgl",
+    },
+  ],
+  x11: [
+    {
+      name: "Surface 3D carve",
+      preset: "mengerCarve",
+      query: "",
+      carve: CARVE3,
+      engine: "compute",
+    },
+    {
+      name: "Surface 3D carve WebGL",
+      preset: "mengerCarve",
+      query: "&surfacegl",
+      carve: CARVE3,
+      engine: "webgl",
+    },
+    {
+      name: "Surface 4D carve",
+      preset: "mengerCarve4",
+      query: "",
+      carve: CARVE4,
+      engine: "compute",
+    },
+  ],
+};
+
 /**
- * Author a two-keyframe fold timeline and export it: K1 the preset as it
- * enters Surface through the panel; K2 the same document with every map
- * box-folded, opened as a shared link (the `#v1=` hash a user pastes; the
- * panel adds a fold one map and one length at a time). Both rows flagged,
- * every morph and hold SURFACE_SEGMENT_S. The hooks record the
- * `?surfacestate` probe at every encode.
+ * Author a two-keyframe timeline whose second keyframe is an edit of the
+ * first, and export it: K1 the preset as it enters Surface through the
+ * panel; K2 the same document with every map box-folded (`boxLimit`) or its
+ * Menger block replaced (`carve`), opened as a shared link (the `#v1=` hash
+ * a user pastes; the panel makes either edit one field at a time). Both
+ * rows flagged, every morph and hold SURFACE_SEGMENT_S. The hooks record
+ * the `?surfacestate` probe at every encode.
  */
-async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
+async function runSurfaceLinkCase(
+  page,
+  { preset, query, fps, boxLimit = null, carve = null },
+) {
   const drawnIn = () =>
     page.evaluate(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1205,6 +1275,12 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
         document.getElementById("modeSurfaceBtn").click();
       }
     });
+  // A carve's entry glides the camera to its object's own ball. A keyframe
+  // added mid-glide saves wherever it had got to.
+  const fitted = async () => {
+    await drawnIn();
+    await page.waitForTimeout(CARVE_FIT_MS);
+  };
   const addKeyframe = async () => {
     await page.waitForTimeout(500);
     const ok = await drawnIn();
@@ -1225,29 +1301,53 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
     await new Promise((r) => setTimeout(r, 3000));
   }, preset);
   await enterSurface();
+  if (carve !== null) await fitted();
   const k1 = await addKeyframe();
-  // K2: K1's stored document, every map box-folded.
-  const k2Hash = await page.evaluate((boxLimit) => {
-    const steps = JSON.parse(
-      localStorage.getItem("fractal-viewer:timeline"),
-    ).steps;
-    let b64 = steps[0].encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
-    while (b64.length % 4) b64 += "=";
-    const doc = JSON.parse(decodeURIComponent(escape(atob(b64))));
-    doc.transforms = doc.transforms.map((t) => ({
-      ...t,
-      variations: [{ type: "boxfold", weight: 1, boxLimit }],
-    }));
-    // Saved from further out, so the leg has a camera move to make.
-    doc.camera.radius *= 1.3;
-    const json = unescape(encodeURIComponent(JSON.stringify(doc)));
-    return `v1=${btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
-  }, boxLimit);
+  // K2: K1's stored document, edited.
+  const k2Hash = await page.evaluate(
+    ({ boxLimit, carve }) => {
+      const steps = JSON.parse(
+        localStorage.getItem("fractal-viewer:timeline"),
+      ).steps;
+      let b64 = steps[0].encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const doc = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if (carve !== null) doc.mengerTwist = carve;
+      if (boxLimit !== null) {
+        doc.transforms = doc.transforms.map((t) => ({
+          ...t,
+          variations: [{ type: "boxfold", weight: 1, boxLimit }],
+        }));
+      }
+      // Saved from further out, so the leg has a camera move to make.
+      doc.camera.radius *= 1.3;
+      const json = unescape(encodeURIComponent(JSON.stringify(doc)));
+      return `v1=${btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+    },
+    { boxLimit, carve },
+  );
   // A fresh load of the link: a hash-only goto would not reload the page.
   await page.goto("about:blank");
   await page.goto(`${url}/?surfacestate${query}#${k2Hash}`);
   await booted();
   await enterSurface();
+  if (carve !== null) {
+    // The entry's fit replaced the link's camera: zoom out again, two wheel
+    // notches, so the leg has a camera move to make.
+    await fitted();
+    await page.evaluate(() => {
+      for (let notch = 0; notch < 2; notch++) {
+        document.querySelector("canvas[role='application']").dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: 400,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    });
+    await page.waitForTimeout(CARVE_FIT_MS);
+  }
   const k2 = await addKeyframe();
   const authored = await page.evaluate(async (segmentS) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1323,6 +1423,7 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
     };
     return {
       folds,
+      carves: steps.map((s) => docOf(s.encoded).mengerTwist ?? null),
       cutDisabled,
       steps: steps.map((s) => ({ mode: s.mode, motionSpeed: s.motionSpeed })),
       flagged: Array.from(rows()).every((r) =>
@@ -1466,18 +1567,31 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     `${tag} the block entered once (entries ${one[0]?.entries} -> ${two.at(-1)?.entries})`,
   );
   if (two.length === 0) return;
-  const deltas = two.map((s, i) =>
-    i === 0 ? s.swaps - one.at(-1).swaps : s.swaps - two[i - 1].swaps,
+  checkLegSwaps(tag, two, one.at(-1).swaps);
+  const poses = run.map((s) => s.block?.pose.join(",") ?? null);
+  check(
+    poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
+    `${tag} the pose moves on every block frame, across the entry too (${poses.length} frames)`,
+  );
+  checkSurfaceView(tag, run, r.cameras);
+}
+
+/** The swap rows of one leg drawn inside one session, whose frames are
+ * `frames` (`before`: the swap count going in). Returns the indices of the
+ * frames that swapped. */
+function checkLegSwaps(tag, frames, before) {
+  const deltas = frames.map((s, i) =>
+    i === 0 ? s.swaps - before : s.swaps - frames[i - 1].swaps,
   );
   const swapAt = deltas.flatMap((d, i) => (d > 0 ? [i] : []));
-  const legFrames = two.filter((s) => s.block?.leg).length;
+  const legFrames = frames.filter((s) => s.block?.leg).length;
   check(
     deltas.every((d) => d === 0 || d === 1) &&
       legFrames > 0 &&
       swapAt.length === legFrames + 1,
-    `${tag} one in-place swap per leg frame in the entered session, plus the landing (${swapAt.length} swaps over ${legFrames} leg frames)`,
+    `${tag} one in-place swap per leg frame in the session, plus the landing (${swapAt.length} swaps over ${legFrames} leg frames)`,
   );
-  const blends = swapAt.map((i) => two[i].block?.blend ?? NaN);
+  const blends = swapAt.map((i) => frames[i].block?.blend ?? NaN);
   check(
     blends.length >= 3 &&
       blends.every((b, k) => k === 0 || b > blends[k - 1]) &&
@@ -1486,14 +1600,99 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     `${tag} the blend climbs through intermediates and lands exactly on 1 (${blends.map((b) => b.toFixed(3)).join(" ")})`,
   );
   check(
-    two[swapAt.at(-1)]?.block?.onDocument === true &&
-      swapAt.slice(0, -1).every((i) => two[i].block?.onDocument === false),
+    frames[swapAt.at(-1)]?.block?.onDocument === true &&
+      swapAt.slice(0, -1).every((i) => frames[i].block?.onDocument === false),
     `${tag} the landing swap installs the arrival document's own system, and no earlier swap does`,
   );
+  return swapAt;
+}
+
+/** The rows a Menger-carve leg's export must pass (SURFACE_CARVE_CASES). */
+async function checkSurfaceCarveClip(tag, r, { fps, engine, carve }) {
+  const seconds = 3 * SURFACE_SEGMENT_S;
+  check(r.drawn, `${tag} both keyframes were added on a drawn Surface frame`);
+  const [from, to] = r.carves;
+  check(
+    r.steps.length === 2 &&
+      r.steps.every(
+        (s) => s.mode === "surface" && s.motionSpeed !== undefined,
+      ) &&
+      r.flagged &&
+      from !== null &&
+      JSON.stringify(to) === JSON.stringify(carve) &&
+      JSON.stringify(from) !== JSON.stringify(to),
+    `${tag} two flagged Surface keyframes carve with different twists (${JSON.stringify(r.carves)})`,
+  );
+  check(
+    r.clip !== null && r.clip > 0,
+    `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
+  );
+  const expected = Math.round(seconds * fps);
+  check(
+    r.frames.length === expected,
+    `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps (got ${r.frames.length})`,
+  );
+  const clip = Buffer.from(r.clipB64, "base64");
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [seconds * 0.2, seconds * 0.5, seconds * 0.9])
+      : { error: "no clip" };
+  check(
+    pb.error === undefined &&
+      pb.frames.every(
+        (f) =>
+          f.cover >= DECODE_MIN_COVER &&
+          Math.abs(f.at - f.t) <= 0.05 &&
+          f.shown !== null,
+      ),
+    `${tag} the clip decodes to a picture at each sampled time (${JSON.stringify(pb)})`,
+  );
+  const refused = r.infos.filter((m) =>
+    m.includes("continuous-motion Surface leg"),
+  );
+  check(
+    refused.length === 0,
+    `${tag} nothing enters or re-enters the render (${refused.join(" | ") || "no log"})`,
+  );
+  const run = r.frames;
+  if (run.length === 0) return;
+  const session = run[0].session;
+  check(
+    run.every(
+      (s) =>
+        s.mode === "surface" &&
+        s.session === session &&
+        s.engine === engine &&
+        s.block?.session === session &&
+        s.block.swappable,
+    ),
+    `${tag} ONE ${engine} session holds both holds and the whole leg (${run.filter((s) => s.session === session && s.engine === engine && s.block !== null).length} of ${run.length} frames in session ${session})`,
+  );
+  const swapAt = checkLegSwaps(tag, run, run[0].swaps);
+  // THE TWIST WINDS: every angle and offset the swaps install runs
+  // monotonically from K1's to K2's, through values between them.
+  const lanes = [
+    ["rotation X", (c) => c?.rotation?.[0]],
+    ["rotation Y", (c) => c?.rotation?.[1]],
+    ["offset X", (c) => c?.offset?.[0]],
+    ...(carve.w === undefined ? [] : [["XW turn", (c) => c?.w?.rotation?.xw]]),
+  ];
+  for (const [name, read] of lanes) {
+    const a = read(from);
+    const b = read(to);
+    const at = swapAt.map((i) => (read(run[i].block?.carve) - a) / (b - a));
+    check(
+      at.length >= 3 &&
+        at.every((v, k) => k === 0 || v > at[k - 1]) &&
+        at.filter((v) => v > 0.05 && v < 0.95).length >= at.length / 2 &&
+        Math.abs(at.at(-1) - 1) < 1e-9,
+      `${tag} ${name} winds from ${a.toFixed(3)} to ${b.toFixed(3)} (${at.map((v) => v.toFixed(2)).join(" ")})`,
+    );
+  }
   const poses = run.map((s) => s.block?.pose.join(",") ?? null);
   check(
     poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
-    `${tag} the pose moves on every block frame, across the entry too (${poses.length} frames)`,
+    `${tag} the pose moves on every block frame (${poses.length} frames)`,
   );
   checkSurfaceView(tag, run, r.cameras);
 }
@@ -1725,7 +1924,7 @@ try {
         });
     try {
       const fps = SURFACE_FPS;
-      for (const c of only === "fold"
+      for (const c of only === "fold" || only === "carve"
         ? []
         : SURFACE_CASES[real ? "x11" : "sw"]) {
         if (c.gpuFault && !unsafe4dWebgl) {
@@ -1784,7 +1983,12 @@ try {
         }
         log(`${c.name}: case took ${Math.round((Date.now() - t0) / 1000)} s`);
       }
-      for (const c of SURFACE_FOLD_CASES[real ? "x11" : "sw"]) {
+      const key = real ? "x11" : "sw";
+      const linkCases = [
+        ...(only === "carve" ? [] : SURFACE_FOLD_CASES[key]),
+        ...(only === "fold" ? [] : SURFACE_CARVE_CASES[key]),
+      ];
+      for (const c of linkCases) {
         const t0 = Date.now();
         const context = await surfaceBrowser.newContext({
           ignoreHTTPSErrors: true,
@@ -1795,12 +1999,16 @@ try {
         const sp = await context.newPage();
         sp.on("pageerror", (e) => pageErrors.push(e.message));
         try {
-          const r = await runSurfaceFoldCase(sp, { ...c, fps });
-          await checkSurfaceFoldClip(`${c.name}:`, r, {
-            fps,
-            engines: c.engines,
-            enters: c.enters,
-          });
+          const r = await runSurfaceLinkCase(sp, { ...c, fps });
+          if (c.carve !== undefined) {
+            await checkSurfaceCarveClip(`${c.name}:`, r, { ...c, fps });
+          } else {
+            await checkSurfaceFoldClip(`${c.name}:`, r, {
+              fps,
+              engines: c.engines,
+              enters: c.enters,
+            });
+          }
         } finally {
           await context.close();
         }

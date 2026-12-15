@@ -1,5 +1,9 @@
 import type * as THREE from "three";
 import { buildBulbDE } from "../fractal/bulb-de";
+import { buildMengerDE } from "../fractal/menger-de";
+import type { MengerDE } from "../fractal/menger-de";
+import { resolveMengerTwist } from "../fractal/menger-twist";
+import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { twentyFourCellFlake } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE, type ShapeSpec } from "../fractal/shapes";
@@ -21,9 +25,11 @@ import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
 import {
   createSurfaceMaterial,
   retargetBulbSystem,
+  retargetMengerSystem,
   retargetEscapeSystem,
   retargetSurfaceSystem,
   setBulbSystem,
+  setMengerSystem,
   setEscapeSystem,
   setSurfaceMaterials,
   setSurfaceSystem,
@@ -651,6 +657,12 @@ const TRAP: ShapeTrap = {
   fade: 0.1,
 };
 
+function carve(block: MengerTwistAuthored): MengerDE {
+  const r = resolveMengerTwist(block);
+  if (!r.ok) throw new Error(r.reasons.join("; "));
+  return buildMengerDE(r.construction);
+}
+
 type ForwardSystem = (material: THREE.ShaderMaterial) => void;
 
 function forwardSystems(): Record<string, ForwardSystem> {
@@ -692,6 +704,7 @@ function forwardSystems(): Record<string, ForwardSystem> {
       ),
     bulb: (m) => setBulbSystem(m, buildBulbDE([bulbTransform]), red),
     bulbTrap: (m) => setBulbSystem(m, buildBulbDE([bulbTransform]), red, TRAP),
+    menger: (m) => setMengerSystem(m, carve({}), red),
     ifs: (m) => pack3(m, systems3().plain),
   };
 }
@@ -807,6 +820,33 @@ describe("forward GLSL in-place retarget", () => {
         [1, 0, 0],
       ),
     ).toMatch(/not on the escape arm/);
+    expect(snapshot(material)).toEqual(before);
+  });
+
+  it("retargets a Menger carve without relinking, writing an install's uniforms", () => {
+    const from = carve({ rotation: [0, 0, 0] });
+    const to = carve({ rotation: [0.2, -0.9, 0], offset: [0.1, 0, 0.3] });
+    const installed = createSurfaceMaterial();
+    setMengerSystem(installed, from, [1, 0, 0]);
+    setMengerSystem(installed, to, [0, 1, 0]);
+    const material = createSurfaceMaterial();
+    setMengerSystem(material, from, [1, 0, 0]);
+    const version = material.version;
+
+    expect(retargetMengerSystem(material, to, [0, 1, 0])).toBeNull();
+
+    expect(material.version).toBe(version);
+    expect(snapshot(material)).toEqual(snapshot(installed));
+  });
+
+  it("refuses a Menger carve onto another arm and leaves the material untouched", () => {
+    const material = createSurfaceMaterial();
+    setBulbSystem(material, buildBulbDE([bulbTransform]), [1, 0, 0]);
+    const before = snapshot(material);
+
+    expect(retargetMengerSystem(material, carve({}), [1, 0, 0])).toMatch(
+      /not on the Menger carve arm/,
+    );
     expect(snapshot(material)).toEqual(before);
   });
 });

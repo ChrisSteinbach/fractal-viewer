@@ -1028,10 +1028,13 @@ export type SurfaceComputeAnyTarget =
 /**
  * The MENGER kinds (the twisted mod-Menger carve family): the scene-level
  * block's construction on `core: "menger"` / `"menger4"`, named like the
- * Surface gate's routing kinds. The construction is FIXED AT CREATE (the
- * twist rows and levels pack from `de` once; a block edit restarts the
- * session), the ground plane composes, and `tiling` is declared absent
- * (the carve refuses it at the gate). Neither a descent nor a forward
+ * Surface gate's routing kinds. The whole construction (the twist rows and
+ * the levels) is packed from `de` into every frame's params, so nothing of
+ * it is compiled in: an authored block edit restarts the session, and a
+ * continuous-motion block swaps it in place
+ * ({@link SurfaceComputeRenderer.setSystem}). The ground plane composes,
+ * and `tiling` is declared absent (the carve refuses it at the gate).
+ * Neither a descent nor a forward
  * orbit: the carve chain is bounded work by construction, so no frontier
  * width and no orbit bailout. The 4D kind's rotor/slice is per-frame
  * `view4` state like every 4D kind's, and its slab is refused at pack
@@ -4466,15 +4469,16 @@ export function surfaceComputeSessionShapeMismatch(
 
 /** The route kinds {@link SurfaceComputeRenderer.setSystem} retargets in
  * place: the document's own transform system, drawn by a descent (ifs,
- * ifs4) or by a forward orbit (escape, escape4, bulb). These are the kinds
- * the swap is pinned for — its buffers equal a fresh create's. The subject
- * kinds (sphere inversion, finite solid, Menger carve, sphairahedron)
- * refuse: their sessions also carry construction-shaped state outside the
+ * ifs4) or by a forward orbit (escape, escape4, bulb), and the Menger carve
+ * (menger, menger4), whose construction is all per-frame params. These are
+ * the kinds the swap is pinned for — its buffers and params equal a fresh
+ * create's. The other subject kinds (sphere inversion, finite solid,
+ * sphairahedron) refuse: their sessions also carry construction-shaped state outside the
  * plan (the glass continuation's schedule and speculative pool, the finite
  * cell decomposition's chunk backend), and widening this set owes the same
  * pin for each. */
 const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
-  new Set(["ifs", "ifs4", "escape", "escape4", "bulb"]);
+  new Set(["ifs", "ifs4", "escape", "escape4", "bulb", "menger", "menger4"]);
 
 /** The last {@link SurfaceComputeRenderer.targetRevision} handed out. One
  * counter for the whole page, so no session ever repeats a revision an

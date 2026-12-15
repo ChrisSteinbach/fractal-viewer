@@ -19,7 +19,8 @@ they say more.
   `captureFlameFrame` reads native. Renders on demand via `needsRender` flag.
   A WebGL Surface system can be RETARGETED IN PLACE for a continuous-motion
   block (`retargetSurfaceSystem`, `-4`, `retargetEscapeSystem`,
-  `retargetBulbSystem`; null, or why not with nothing changed): the
+  `retargetBulbSystem`, `retargetMengerSystem`; null, or why not with
+  nothing changed): the
   material refuses whatever would relink, and the system is placed by the
   install's own helpers (`placeSurfaceSystem`, `placeSurfaceSystem4`,
   `placeForwardSystem` — balls, lighting bound, depth budget, fold class),

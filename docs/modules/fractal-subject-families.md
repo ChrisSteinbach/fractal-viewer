@@ -19,7 +19,9 @@ they say more.
   scale 1.0 measured; the 4D term is max-of-mins. ROUTED: the block is
   the scene's subject after the sphere-inversion one; tiling/trap
   refused, menger4 compute-only, bench-pinned fail=0 by the M9/M10
-  legs, no orbit classifier. Record: `docs/twisted-menger-family.md`.
+  legs, no orbit classifier. Nothing of the block compiles into either
+  engine's program, so a continuous-motion Surface leg winds its twist in
+  place. Record: `docs/twisted-menger-family.md`.
 - `sphere-inversion.ts` — the family's ONE vocabulary: an authored
   form resolved to an explicit construction; bad values and unknown keys
   REFUSE, never clamp. The optional

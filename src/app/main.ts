@@ -2393,7 +2393,7 @@ async function main(): Promise<void> {
     sessionToken: number;
     view: BlockView;
     /** What the session's entry fixed, or null when its kind cannot swap
-     * in place (the subject-block kinds): the motion still plays. */
+     * in place (the baked subject blocks): the motion still plays. */
     session: SurfaceBlockSession | null;
     /** The ball the session sits under between legs: the entry keyframe's,
      * priced by the first leg, then each leg's arrival's. */
@@ -2740,8 +2740,12 @@ async function main(): Promise<void> {
           frame.colors[0],
           session.shapeTrap,
         );
+      case "menger":
+        return scene.retargetMengerSystem(built.de, frame.colors[0]);
       case "escape4":
         return "the 4D escape chain has no WebGL tracer";
+      case "menger4":
+        return "the 4D Menger carve has no WebGL tracer";
     }
   }
 
@@ -8248,7 +8252,7 @@ async function main(): Promise<void> {
   // (syncSphereInversionSurfaceSession) and the force-frame key's input.
   let surfaceSessionSphereInversion: SphereInversionConstruction | null = null;
   /** The live session's route kind when a continuous-motion block can swap
-   * its system in place (surface-block-frame.ts), else null: set by the five
+   * its system in place (surface-block-frame.ts), else null: set by the
    * swap kinds' entry arms, cleared at every session door. */
   let surfaceSessionBlockKind: SurfaceBlockKind | null = null;
   let surfaceSessionSphereInversionBlock = "null";
@@ -8666,9 +8670,9 @@ async function main(): Promise<void> {
           }
           const mengerConstruction = mengerResolution.construction;
           const menger4D = mengerConstruction.dim === 4;
-          // CONSTRUCTION FIXED AT CREATE: the twist rows and levels pack
-          // from this DE once, and a block edit restarts the session (the
-          // panel's edit-timing contract). Built per dimension so the
+          // A block edit restarts the session (the panel's edit-timing
+          // contract); a continuous-motion block swaps the carve in place,
+          // since nothing of it compiles in. Built per dimension so the
           // compute target's kind/DE pairing narrows.
           const mengerDe3 = menger4D ? null : buildMengerDE(mengerConstruction);
           const mengerDe4 = menger4D
@@ -8676,6 +8680,7 @@ async function main(): Promise<void> {
             : null;
           const mengerDe = (mengerDe3 ?? mengerDe4)!;
           surfaceSessionIs4D = menger4D;
+          surfaceSessionBlockKind = menger4D ? "menger4" : "menger";
           // The transforms are dormant (the gate's note), so the session is
           // classic: null — no finish/pattern/optics slot is derived from a
           // system the render does not draw.
@@ -8692,18 +8697,16 @@ async function main(): Promise<void> {
           }
           const mengerR = mengerDe.boundingRadius;
           if (surfaceComputeAvailable()) {
-            computeTarget =
+            computeTarget = surfaceComputeSwapTarget(
               mengerDe3 !== null
-                ? {
-                    kind: "menger",
-                    de: mengerDe3,
-                    groundPlane: state.groundPlane,
-                  }
-                : {
-                    kind: "menger4",
-                    de: mengerDe4!,
-                    groundPlane: state.groundPlane,
-                  };
+                ? { kind: "menger", de: mengerDe3 }
+                : { kind: "menger4", de: mengerDe4! },
+              {
+                balloon: false,
+                groundPlane: state.groundPlane,
+                shapeTrap: null,
+              },
+            );
             scene.enterSurfaceComputeMengerSession(
               menger4D,
               state.groundPlane,
@@ -16442,6 +16445,7 @@ async function main(): Promise<void> {
                   surfaceMotionBlockLastSwap?.system.transforms.filter(
                     (t) => (t.weight ?? 1) > 0,
                   ).length ?? null,
+                carve: surfaceMotionBlockLastSwap?.system.mengerTwist ?? null,
               },
         motionBlockSwaps: surfaceMotionBlockSwaps,
         motionBlockEntries: surfaceMotionBlockEntries,

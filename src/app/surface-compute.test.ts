@@ -106,6 +106,13 @@ import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { buildEscapeDE4 } from "../fractal/escape-de-4d";
 import { buildBulbDE } from "../fractal/bulb-de";
+import { buildMengerDE } from "../fractal/menger-de";
+import { buildMengerDE4 } from "../fractal/menger-de-4d";
+import { resolveMengerTwist } from "../fractal/menger-twist";
+import type {
+  MengerTwistAuthored,
+  MengerTwistConstruction,
+} from "../fractal/menger-twist";
 import { resolveTiling } from "../fractal/tiling";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
@@ -3262,7 +3269,40 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
       transforms: mandelbulbClassic,
       target: (t) => ({ kind: "bulb", de: buildBulbDE(t) }),
     },
+    // A carve has no maps of its own: the first map's pose stands in for
+    // its twist, so the nudge winds it.
+    {
+      label: "menger",
+      dimension: 3,
+      transforms: defaultTransforms,
+      target: ([t]) => ({
+        kind: "menger",
+        de: buildMengerDE(
+          carveOf({ rotation: t.rotation, offset: t.position }),
+        ),
+      }),
+    },
+    {
+      label: "menger4",
+      dimension: 4,
+      transforms: defaultTransforms,
+      target: ([t]) => ({
+        kind: "menger4",
+        de: buildMengerDE4(
+          carveOf({
+            rotation: t.rotation,
+            w: { rotation: { xw: 0.3 + t.rotation[0] }, offset: t.position[0] },
+          }),
+        ),
+      }),
+    },
   ];
+
+  function carveOf(block: MengerTwistAuthored): MengerTwistConstruction {
+    const r = resolveMengerTwist(block);
+    if (!r.ok) throw new Error(r.reasons.join("; "));
+    return r.construction;
+  }
 
   it("leaves every per-system buffer and the next params upload exactly as a fresh create of the new system writes them, 3D and 4D", async () => {
     for (const c of cases) {

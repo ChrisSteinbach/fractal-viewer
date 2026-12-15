@@ -7,6 +7,7 @@ import { DIELECTRIC_IOR } from "./surface-dielectric";
 import type { MeshAssetId } from "./mesh-shapes";
 import {
   lerpShapeTrap,
+  lerpMengerTwist,
   lerpSphairahedron,
   lerpSystem,
   lerpTiling,
@@ -20,6 +21,8 @@ import { PEACE_SIGN_SHAPE, GEAR_SHAPE } from "./shapes";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { TilingSpec } from "./tiling";
 import type { ShapeTrap } from "./types";
+import { MENGER_TWIST_DEFAULTS } from "./menger-twist";
+import type { MengerTwistAuthored } from "./menger-twist";
 import type { TwistAuthored } from "./twist";
 import { VARIATION_TYPES } from "./types";
 import type { Transform, VariationType } from "./types";
@@ -1103,6 +1106,72 @@ describe("lerpSystem chain twist", () => {
 
     expect(lerpTwist({ rotation: [1, 0, 0] }, unreadable, 0.25)).toBe(
       unreadable,
+    );
+  });
+});
+
+describe("lerpSystem Menger carve", () => {
+  it("glides the carve's angles and offset between two keyframes", () => {
+    const a = system({
+      mengerTwist: { rotation: [0, 0.2, 0], offset: [0, 0.4, 0] },
+    });
+    const b = system({
+      mengerTwist: { rotation: [0, 0.6, 0], offset: [0, 0.8, 0] },
+    });
+
+    const mid = lerpSystem(a, b, 0.5).mengerTwist;
+
+    expect(mid?.rotation?.[1]).toBeCloseTo(0.4);
+    expect(mid?.offset?.[1]).toBeCloseTo(0.6);
+  });
+
+  it("winds from the family's own default turn when one side authors none", () => {
+    const mid = lerpMengerTwist({}, { rotation: [0, 0, 0] }, 0.25);
+
+    expect(mid?.rotation?.[1]).toBeCloseTo(
+      MENGER_TWIST_DEFAULTS.rotation[1] * 0.75,
+    );
+  });
+
+  it("leaves the rotation absent when neither side authors one", () => {
+    const mid = lerpMengerTwist({}, { offset: [0.4, 0, 0] }, 0.5);
+
+    expect(mid).toEqual({ offset: [0.2, 0, 0] });
+  });
+
+  it("glides the 4D planes and offset, turning a plane the short way", () => {
+    const mid = lerpMengerTwist(
+      { w: { rotation: { xw: 3 } } },
+      { w: { rotation: { xw: -3 }, offset: 1 } },
+      0.5,
+    );
+
+    expect(mid?.w?.rotation?.xw).toBeCloseTo(Math.PI);
+    expect(mid?.w?.offset).toBeCloseTo(0.5);
+  });
+
+  it("takes the target's whole level count from the first intermediate", () => {
+    const mid = lerpMengerTwist({ levels: 2 }, { levels: 5 }, 0.01);
+
+    expect(mid?.levels).toBe(5);
+  });
+
+  it("pops to the target when only one side carves", () => {
+    const carve: MengerTwistAuthored = { rotation: [0, 1, 0] };
+
+    expect(lerpMengerTwist(null, carve, 0.25)).toBe(carve);
+    expect(lerpMengerTwist(carve, null, 0.25)).toBeNull();
+  });
+
+  it("pops to the target's block, unchanged, when a side cannot be resolved", () => {
+    const unreadable: MengerTwistAuthored = { levels: 99 };
+
+    expect(lerpMengerTwist({}, unreadable, 0.25)).toBe(unreadable);
+  });
+
+  it("stays absent when neither side carves", () => {
+    expect(lerpSystem(system({}), system({}), 0.5)).not.toHaveProperty(
+      "mengerTwist",
     );
   });
 });

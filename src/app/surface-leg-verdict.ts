@@ -109,7 +109,6 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
     schedule: s.schedule ?? null,
     sphereInversion: s.sphereInversion ?? null,
     finiteSolid: s.finiteSolid ?? null,
-    mengerTwist: s.mengerTwist ?? null,
     balloonEcho: s.balloonEcho,
     groundPlane: s.groundPlane,
     lighting: s.surface.lighting ?? null,
@@ -457,7 +456,8 @@ export function surfaceLegComputeSettings(
  * (`surfaceComputeSessionShapeMismatch`, what `setSystem` applies); WebGL
  * compares the tracers' system wants (`surfaceSystemProgramMismatch` and
  * its 4D twin, which the tracers' own variants call; the escape arm's
- * post block; a bulb's program reads nothing of its system). The material
+ * post block; a bulb's and a Menger carve's programs read nothing of their
+ * system). The material
  * gates are judged apart, as the launch judges them.
  */
 export function surfaceLegProgramMismatch(
@@ -506,6 +506,7 @@ export function surfaceLegProgramMismatch(
       : "a post-affine appears or goes";
   }
   if (x.kind === "bulb" && y.kind === "bulb") return null;
+  if (x.kind === "menger" && y.kind === "menger") return null;
   return x.kind === y.kind
     ? `the ${x.kind} session has no WebGL tracer`
     : `the route kind changes (${x.kind} to ${y.kind})`;
@@ -531,6 +532,8 @@ const SWAP_KINDS: ReadonlySet<SurfaceRouteKind> = new Set<SurfaceBlockKind>([
   "escape",
   "escape4",
   "bulb",
+  "menger",
+  "menger4",
 ]);
 
 function isSurfaceBlockKind(kind: SurfaceRouteKind): kind is SurfaceBlockKind {
@@ -704,7 +707,7 @@ const KIND_WORDS: Record<SurfaceRouteKind, string> = {
   finiteSolid: "finite solid",
   finiteSolid4: "finite solid",
   menger: "Menger carve",
-  menger4: "Menger carve",
+  menger4: "4D Menger carve",
   sphairahedron: "sphairahedron",
   sphairahedron4: "sphairahedron",
 };
@@ -715,7 +718,6 @@ type FixedField = Extract<SurfaceBlockLegRule, { code: "fixed" }>["field"];
 const SUBJECT_WORDS: Record<Subject, string> = {
   "sphere-inversion": "sphere inversion scenes never morph in Surface",
   "finite solid": "finite solids never morph in Surface",
-  "Menger carve": "Menger carves never morph in Surface",
   sphairahedron: "sphairahedra never morph in Surface",
 };
 
@@ -724,6 +726,8 @@ const FIXED_WORDS: Record<FixedField, string> = {
   balloon: "the balloon is on at one keyframe only. Match it",
   floor: "the floor is on at one keyframe only. Match it",
   lighting: "the number of lights differs. Use as many at both keyframes",
+  carveLevels:
+    "the Menger carve's levels differ. Use the same number at both keyframes",
 };
 
 /** "1", "1 and 2", "1, 2 and 3". */

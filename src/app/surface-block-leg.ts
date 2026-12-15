@@ -17,20 +17,27 @@
  * PATH ({@link surfaceBlockLegPath}), which the union routes take when a map
  * arrives, retires or folds at one end only. A leg is admitted only when:
  *
- *   1. NO SUBJECT BLOCK is on either side. Sphere inversion, finite solids,
- *      the Menger carve and the sphairahedron bake their construction when
- *      the session is created, and neither engine swaps one in place. What
- *      is left routes to exactly the swap kinds: ifs, ifs4, escape,
- *      escape4 and bulb.
+ *   1. NO BAKED SUBJECT BLOCK is on either side. Sphere inversion, finite
+ *      solids and the sphairahedron bake their construction when the session
+ *      is created, and neither engine swaps one in place. The Menger carve
+ *      is a subject block that bakes nothing: its twist is per-frame
+ *      numbers on both engines (a params block, uniforms), so it is a swap
+ *      kind like the rest. What is left routes to exactly the swap kinds:
+ *      ifs, ifs4, escape, escape4, bulb, menger and menger4.
  *   2. The Surface fields `lerpSystem` does NOT carry are EQUAL at both
  *      ends: the hybrid schedule, the balloon, the floor and the lighting
  *      rig's shape. Each one either compiles into the
  *      program or decides the route, and a leg has no midpoint to give it
  *      (the look morph blends a same-shape rig's numbers and nothing else).
  *      The fields `lerpSystem` does carry — the shape trap, the tiling, the
- *      condensation band, the chain twist — need no such rule: a twist and
- *      a same-shape trap's pose glide, and a discrete change pops to the target at the first
- *      intermediate sample, where rules 3 and 4 judge it.
+ *      condensation band, the chain twist, the Menger carve — need no such
+ *      rule: a twist and a same-shape trap's pose glide, and a discrete
+ *      change pops to the target at the first intermediate sample, where
+ *      rules 3 and 4 judge it. One discrete change they cannot see is held
+ *      fixed here too: the CARVE'S LEVELS, a number in the same params
+ *      block as its twist, whose change would open or close every hole of a
+ *      level between two frames. Under a carve the hybrid schedule is
+ *      dormant (the block replaces the transform system), so it may differ.
  *   3. EVERY SAMPLE is Surface-eligible on ONE route kind with ONE descent
  *      record count. The count is what catches `lerpSystem`'s weight-0 pop:
  *      the side with fewer maps is padded with surplus maps at weight 0,
@@ -40,7 +47,8 @@
  *      endpoints must share it: there the changed map is a duplicate at one
  *      end, which adds a record and nothing to the set, and the engines'
  *      swaps take a map-count change (compute reallocates its map storage;
- *      WebGL's count is a uniform).
+ *      WebGL's count is a uniform). A carve descends no maps, so its
+ *      dormant transforms are not counted.
  *
  *      On the DESCENT kinds (ifs, ifs4) one part of rule 3 is decided
  *      exactly rather than by sampling: NO MAP GOES FLAT inside the leg
@@ -75,6 +83,7 @@
  */
 
 import type { FiniteSolidAuthored } from "../fractal/finite-solid";
+import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import { canonicalJson, lerpSystem, setAdmissibleEnds } from "../fractal/morph";
 import type {
@@ -95,6 +104,7 @@ import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { HybridSchedule, Vec3 } from "../fractal/types";
 import {
   deriveSurfaceEligibility,
+  MENGER_BALLOON_REFUSAL,
   surfaceDescentRecordCount,
 } from "./surface-eligibility";
 import type { SurfaceRouteKind } from "./surface-eligibility";
@@ -111,7 +121,6 @@ export interface SurfaceBlockLegEnd extends MorphSystem {
   schedule?: HybridSchedule | null;
   sphereInversion?: SphereInversionAuthored | null;
   finiteSolid?: FiniteSolidAuthored | null;
-  mengerTwist?: MengerTwistAuthored | null;
   balloonEcho: boolean;
   groundPlane: boolean;
   /** Only its presence and its shape (the light count) are read here. */
@@ -142,11 +151,11 @@ export interface SurfaceBlockLegOptions<P> {
 
 /** A subject block rule 1 refuses, as the console names it. */
 export type SurfaceBlockLegSubject =
-  "sphere-inversion" | "finite solid" | "Menger carve" | "sphairahedron";
+  "sphere-inversion" | "finite solid" | "sphairahedron";
 
 /** A field rule 2 holds fixed. */
 export type SurfaceBlockLegFixedField =
-  "schedule" | "balloon" | "floor" | "lighting";
+  "schedule" | "balloon" | "floor" | "lighting" | "carveLevels";
 
 /** Which rule refused a leg, with what a reader needs to act on it. The
  * `reason` beside it is the console's sentence; this is the panel's. */
@@ -510,11 +519,17 @@ export function surfaceBlockLegPath(
   return setAdmissibleEnds(from, to, bounds);
 }
 
-/** How the session door routes one sample, or why it cannot. */
+/** How the session door routes one sample, or why it cannot. The balloon
+ * over a Menger carve is the one refusal here the document gate leaves to
+ * the door itself (main.ts's carve entry), so it is restated from its
+ * wording's owner: such a keyframe never enters Surface. */
 function routeSample(
   sample: SurfaceBlockLegEnd,
   computeAvailable: boolean,
 ): ReturnType<typeof deriveSurfaceEligibility> {
+  if (sample.mengerTwist && sample.balloonEcho) {
+    return { status: "ineligible", note: MENGER_BALLOON_REFUSAL, kind: null };
+  }
   return deriveSurfaceEligibility(
     sample.transforms,
     sample.finalTransform,
@@ -527,7 +542,7 @@ function routeSample(
     null,
     null,
     sample.chainTwist ?? null,
-    null,
+    sample.mengerTwist ?? null,
     null,
   );
 }
@@ -592,11 +607,13 @@ export function admitSurfaceBlockLeg<P>(
         sample: k,
       };
     }
-    const count = surfaceDescentRecordCount(
-      sample.transforms,
-      sample.symmetry,
-      sample.schedule ?? null,
-    );
+    const count = sample.mengerTwist
+      ? 0
+      : surfaceDescentRecordCount(
+          sample.transforms,
+          sample.symmetry,
+          sample.schedule ?? null,
+        );
     if (kind === null) {
       kind = route.kind;
       // Rule 3's exact half (module doc), on the path the samples below
@@ -725,13 +742,13 @@ export function surfaceLegPlacementBall(
   };
 }
 
-/** The subject block `end` carries, by its user-facing name, or null. */
+/** The baked subject block `end` carries, by its user-facing name, or
+ * null. The Menger carve is not one (module doc, rule 1). */
 function subjectBlockOf(
   end: SurfaceBlockLegEnd,
 ): SurfaceBlockLegSubject | null {
   if (end.sphereInversion) return "sphere-inversion";
   if (end.finiteSolid) return "finite solid";
-  if (end.mengerTwist) return "Menger carve";
   if (end.sphairahedron) return "sphairahedron";
   return null;
 }
@@ -753,7 +770,9 @@ function fixedFieldChange(
   from: SurfaceBlockLegEnd,
   to: SurfaceBlockLegEnd,
 ): { field: SurfaceBlockLegFixedField; reason: string } | null {
+  const carved = !!from.mengerTwist && !!to.mengerTwist;
   if (
+    !carved &&
     canonicalJson(from.schedule ?? null) !== canonicalJson(to.schedule ?? null)
   ) {
     return {
@@ -778,5 +797,22 @@ function fixedFieldChange(
       reason: "the lighting rig differs in shape between the keyframes",
     };
   }
+  if (from.mengerTwist && to.mengerTwist) {
+    const a = carveLevels(from.mengerTwist);
+    const b = carveLevels(to.mengerTwist);
+    if (a !== null && b !== null && a !== b) {
+      return {
+        field: "carveLevels",
+        reason: `the Menger carve's levels differ (${String(a)} to ${String(b)})`,
+      };
+    }
+  }
   return null;
+}
+
+/** The levels a carve block resolves to, or null for one the resolver
+ * refuses, which its keyframe's own route answers for. */
+function carveLevels(block: MengerTwistAuthored): number | null {
+  const resolution = resolveMengerTwist(block);
+  return resolution.ok ? resolution.construction.levels : null;
 }
