@@ -660,6 +660,44 @@ describe("packGpuSystem4 shape emitters", () => {
     );
   });
 
+  it("hands a gear whose tooth corners stand clear of the body the same table as the 3D packer", () => {
+    const emitter: ShapeSpec = {
+      parts: [
+        {
+          primitive: {
+            kind: "gear",
+            teeth: 4,
+            radius: 1,
+            tooth: [0.05, 0.7],
+            hole: 0,
+            halfHeight: 0.05,
+          },
+          combine: "union",
+        },
+      ],
+    };
+    const packed4 = packGpuSystem4(
+      baseSpec4({ transforms4: [transform4WithEmitter(emitter)] }),
+    );
+    const packed3 = packGpuSystem({
+      transforms: [
+        {
+          id: 0,
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+          emitter,
+        },
+      ],
+      finalTransform: null,
+      symmetry: { order: 1, plane: "xz" },
+      palette: "legacy",
+    });
+    expect(new Float32Array(packed4.gearTable!)).toEqual(
+      new Float32Array(packed3.gearTable!),
+    );
+  });
+
   it.each(MESH_ASSET_IDS)(
     "packs catalog mesh %s with the byte-identical 3D EmitterPart/table contract",
     (meshId) => {

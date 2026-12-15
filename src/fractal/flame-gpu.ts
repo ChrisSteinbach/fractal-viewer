@@ -532,8 +532,8 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  * exactly as an echo-less one aliases binding 5 — bound but never read.
  *
  * emitterTriangleTable: array<f32> at binding 7 — the common area-CDF table
- * for every triangulated emitter kind. Gear parts carry the existing
- * host-built triangle fan ({@link buildGearTriangleTable}): `triCount`
+ * for every triangulated emitter kind. Gear parts carry their profile's
+ * host-built triangles ({@link buildGearTriangleTable}): `triCount`
  * cumulative areas followed by `triCount` flattened `vec2f x 3` records.
  * Mesh parts carry their catalog asset's own triangle measure: the same CDF
  * prefix followed by flattened `vec3f x 3` records. `triCount` and the
@@ -886,7 +886,7 @@ fn emitterDrawCapsule(state: ptr<function, u32>, a: vec3f, b: vec3f, r: f32) -> 
   return end + bp;
 }
 
-// The gear profile's host-triangulated triangle-fan CDF
+// The gear profile's host-built triangle-area CDF
 // (buildGearTriangleTable, module doc's binding-7 entry): draw picks a
 // triangle by cumulative area (bounded binary search, pickSlot's own
 // idiom), then an exact uniform point within it via the standard
@@ -3120,10 +3120,16 @@ export interface GearTableBuilder {
    * parts and symmetry-expanded slots reuse it instead of multiplying the
    * device upload by occurrence count. */
   meshRegionsByContentId: Map<string, GearTableRegion>;
+  /** The same sharing for gears, keyed by the 2D profile's five numbers. */
+  gearRegionsByProfile: Map<string, GearTableRegion>;
 }
 
 export function createGearTableBuilder(): GearTableBuilder {
-  return { floats: [], meshRegionsByContentId: new Map() };
+  return {
+    floats: [],
+    meshRegionsByContentId: new Map(),
+    gearRegionsByProfile: new Map(),
+  };
 }
 
 /** Aggregate binding-7 budget for one packed system. Eight MiB admits all
@@ -3162,40 +3168,6 @@ export function finishGearTableBuilder(
   return new Float32Array(builder.floats).buffer;
 }
 
-/**
- * Restates `shapes.ts`'s private `gearProfileSdf` (the module doc's
- * "restated, not imported" pattern — `symmetryPostRotation`'s own
- * precedent above), operation for operation, PURELY to triangulate the
- * profile host-side ({@link buildGearTriangleTable}); the CPU sampler's
- * own algorithm (`shapes.ts`'s `prepareShapeSampler`) is untouched and
- * stays the oracle the agreement gate pins against.
- */
-function gearProfileSdfForTable(
-  teeth: number,
-  radius: number,
-  tooth0: number,
-  tooth1: number,
-  hole: number,
-  px: number,
-  py: number,
-): number {
-  const t = Number.isFinite(teeth) ? Math.max(1, Math.round(teeth)) : 1;
-  const seg = (2 * Math.PI) / t;
-  const lp = Math.hypot(px, py);
-  const a0 = Math.atan2(py, px) + seg * 0.5;
-  const a1 = a0 - seg * Math.floor(a0 / seg) - seg * 0.5;
-  const gx = Math.cos(a1) * lp - radius;
-  const gy = Math.sin(a1) * lp;
-  const dx = Math.abs(gx) - tooth0;
-  const dy = Math.abs(gy) - tooth1;
-  const ox = Math.max(dx, 0);
-  const oy = Math.max(dy, 0);
-  const boxD = Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(dx, dy), 0);
-  let d = Math.min(lp - radius, boxD);
-  if (hole > 0) d = Math.max(d, hole - lp);
-  return d;
-}
-
 function emitterTriangleArea(
   a: readonly [number, number],
   b: readonly [number, number],
@@ -3206,33 +3178,78 @@ function emitterTriangleArea(
   );
 }
 
-/** Angular resolution for {@link buildGearTriangleTable}'s outer
- * boundary — scales with tooth count (so a many-toothed gear's teeth stay
- * resolved) inside a floor/ceiling that bounds the device table's size. */
+/** How finely {@link buildGearTriangleTable} cuts a gear's circles into
+ * chords — scales with tooth count inside a floor/ceiling. The ceiling also
+ * bounds the table: a gear with more teeth than this (no editor makes one,
+ * but a document can ask for it) gets evenly spaced rays instead of a ray
+ * at every corner. */
 const GEAR_TABLE_MIN_STEPS = 64;
 const GEAR_TABLE_MAX_STEPS = 512;
 const GEAR_TABLE_STEPS_PER_TOOTH = 16;
-/** Bisection iterations for the outer-boundary root find — 40 halvings
- * narrows any realistic bracket to far past f32 precision. */
-const GEAR_TABLE_BISECT_ITERATIONS = 40;
+
+/** Where the ray from the axis at `angle` (0 is the tooth's own centre line)
+ * enters and leaves the tooth box, as radii. `near > far` means it misses. */
+function gearToothSpan(
+  radius: number,
+  tooth: readonly [number, number],
+  angle: number,
+): [number, number] {
+  const alongX = Math.cos(angle);
+  const alongY = Math.sin(angle);
+  const x0 = (radius - tooth[0]) / alongX;
+  const x1 = (radius + tooth[0]) / alongX;
+  const y0 = -tooth[1] / alongY;
+  const y1 = tooth[1] / alongY;
+  return [
+    Math.max(0, Math.min(x0, x1), Math.min(y0, y1)),
+    Math.min(Math.max(x0, x1), Math.max(y0, y1)),
+  ];
+}
+
+/** Every angle in `[0, halfSector]` at which one half of a tooth's outline
+ * changes edge: the box corners, and the points where the box sides cross
+ * the circle of radius `rim`. Between two neighbours each side of the
+ * profile is a single straight line or a single arc. */
+function gearToothBreaks(
+  radius: number,
+  tooth: readonly [number, number],
+  rim: number,
+  halfSector: number,
+): number[] {
+  const sideCrossing = Math.asin(tooth[1] / rim);
+  return [
+    0,
+    halfSector,
+    Math.atan2(tooth[1], radius + tooth[0]),
+    Math.atan2(tooth[1], radius - tooth[0]),
+    Math.acos((radius + tooth[0]) / rim),
+    Math.acos((radius - tooth[0]) / rim),
+    sideCrossing,
+    Math.PI - sideCrossing,
+  ]
+    .filter((angle) => angle >= 0 && angle <= halfSector) // also drops NaN.
+    .sort((p, q) => p - q);
+}
 
 /**
  * Triangulate a gear primitive's solid 2D profile (byte-layout doc's
- * binding-7 entry) into a triangle-fan CDF: {@link GEAR_TABLE_MIN_STEPS}..
- * {@link GEAR_TABLE_MAX_STEPS} outer-boundary points found by BISECTION
- * against {@link gearProfileSdfForTable} — robust, because the whole body
- * disc up to `radius` is inside the profile at every angle by
- * construction (so `radius` is always a valid "inside" low bracket) and a
- * tooth-box corner bounds the farthest possible point (a valid "outside"
- * high one) — paired with the inner hole circle (radius 0 when `hole` is
- * absent, which collapses every "inner" triangle to zero area: a plain
- * fan falls out of this quad-strip construction rather than needing its
- * own branch) into `2 * steps` triangles, APPENDED to `builder` as
- * [cumulative areas ascending, then `2 * steps` vertex triples] —
- * `emitterDrawGear`'s own layout. Deterministic (no RNG, unlike
- * `shapes.ts`'s seeded-Monte-Carlo area measure, which this module cannot
- * reach — it is private): two calls on the same primitive always agree
- * bit for bit.
+ * binding-7 entry) into an area CDF, APPENDED to `builder` as [cumulative
+ * areas ascending, then that many vertex triples] — `emitterDrawGear`'s own
+ * layout. Two parts with the same profile share one region.
+ *
+ * The profile is `shapes.ts`'s `gearProfileSdf <= 0`, built here from its
+ * closed form: a ray from the axis is inside from the hole to the body
+ * circle, and inside the tooth box along one more stretch. THE TWO
+ * STRETCHES NEED NOT TOUCH. A shallow, wide tooth's corners stand clear of
+ * the body, with an empty sliver under them, so the table must not assume
+ * one boundary point per ray. Cutting the turn at every angle where the
+ * outline changes edge ({@link gearToothBreaks}) makes each slice's tooth
+ * stretch an exact quad; only the body circle and the hole are approximated,
+ * by chords. The tests pin the result to `shapeSdf`.
+ *
+ * Deterministic (no RNG, unlike `shapes.ts`'s seeded-Monte-Carlo area
+ * measure, which is private to it): two calls on the same primitive always
+ * agree bit for bit.
  */
 export function buildGearTriangleTable(
   prim: Extract<ShapePrimitive, { kind: "gear" }>,
@@ -3241,67 +3258,123 @@ export function buildGearTriangleTable(
   const teeth = Number.isFinite(prim.teeth)
     ? Math.max(1, Math.round(prim.teeth))
     : 1;
+  const { radius, tooth } = prim;
+  const hole = prim.hole > 0 ? prim.hole : 0;
+  const profileKey = [teeth, radius, tooth[0], tooth[1], hole].join("|");
+  const cached = builder.gearRegionsByProfile.get(profileKey);
+  if (cached !== undefined) return cached;
+
   const steps = Math.max(
     GEAR_TABLE_MIN_STEPS,
     Math.min(GEAR_TABLE_MAX_STEPS, teeth * GEAR_TABLE_STEPS_PER_TOOTH),
   );
-  const triCount = 2 * steps;
-  reserveEmitterTriangleTableFloats(builder, triCount * 7);
-  const innerR = prim.hole > 0 ? prim.hole : 0;
-  const outerR = prim.radius + prim.tooth[0];
-  const searchHi = Math.hypot(outerR, prim.tooth[1]) * 1.001;
-  const outer: [number, number][] = new Array<[number, number]>(steps);
-  for (let i = 0; i < steps; i++) {
-    const theta = (2 * Math.PI * i) / steps;
-    const ct = Math.cos(theta);
-    const st = Math.sin(theta);
-    let lo = prim.radius;
-    let hi = searchHi;
-    for (let iter = 0; iter < GEAR_TABLE_BISECT_ITERATIONS; iter++) {
-      const mid = (lo + hi) / 2;
-      const d = gearProfileSdfForTable(
-        teeth,
-        prim.radius,
-        prim.tooth[0],
-        prim.tooth[1],
-        prim.hole,
-        mid * ct,
-        mid * st,
-      );
-      if (d <= 0) lo = mid;
-      else hi = mid;
+  const step = (2 * Math.PI) / steps;
+  const sector = (2 * Math.PI) / teeth;
+  const hasBody = radius > hole;
+  const hasTeeth = tooth[0] > 0 && tooth[1] > 0;
+  // Teeth add area only beyond this circle: the body owns everything inside
+  // it, or the hole has removed it.
+  const rim = Math.max(radius, hole);
+
+  // One turn of rays, from one gap between teeth round to the same gap.
+  const rays: number[] = [];
+  if (teeth > GEAR_TABLE_MAX_STEPS) {
+    for (let i = 0; i <= steps; i++) rays.push(i * step - sector / 2);
+  } else {
+    const half: number[] = [0];
+    const breaks = gearToothBreaks(radius, tooth, rim, sector / 2);
+    for (let i = 1; i < breaks.length; i++) {
+      const from = breaks[i - 1];
+      const width = breaks[i] - from;
+      if (width < 1e-12) continue;
+      const cuts = Math.ceil(width / step - 1e-9);
+      for (let cut = 1; cut <= cuts; cut++) {
+        half.push(from + (width * cut) / cuts);
+      }
     }
-    outer[i] = [lo * ct, lo * st];
+    for (let k = 0; k < teeth; k++) {
+      // Neighbouring teeth share the ray in the gap between them.
+      for (let i = half.length - 1; i > 0; i--) {
+        if (k === 0 || i < half.length - 1) rays.push(k * sector - half[i]);
+      }
+      for (const angle of half) rays.push(k * sector + angle);
+    }
   }
-  const cumAreas = new Array<number>(triCount);
-  const verts: [number, number][][] = new Array<[number, number][]>(triCount);
+
+  const cumAreas: number[] = [];
+  const verts: number[] = [];
   let running = 0;
-  for (let i = 0; i < steps; i++) {
-    const j = (i + 1) % steps;
-    const thetaI = (2 * Math.PI * i) / steps;
-    const thetaJ = (2 * Math.PI * j) / steps;
-    const innerI: [number, number] = [
-      innerR * Math.cos(thetaI),
-      innerR * Math.sin(thetaI),
-    ];
-    const innerJ: [number, number] = [
-      innerR * Math.cos(thetaJ),
-      innerR * Math.sin(thetaJ),
-    ];
-    running += emitterTriangleArea(innerI, innerJ, outer[i]);
-    cumAreas[2 * i] = running;
-    verts[2 * i] = [innerI, innerJ, outer[i]];
-    running += emitterTriangleArea(innerJ, outer[j], outer[i]);
-    cumAreas[2 * i + 1] = running;
-    verts[2 * i + 1] = [innerJ, outer[j], outer[i]];
+  type Point = [number, number];
+  const at = (r: number, theta: number): Point => [
+    r * Math.cos(theta),
+    r * Math.sin(theta),
+  ];
+  const triangle = (a: Point, b: Point, c: Point): void => {
+    const area = emitterTriangleArea(a, b, c);
+    if (!(area > 0)) return;
+    running += area;
+    cumAreas.push(running);
+    verts.push(...a, ...b, ...c);
+  };
+  for (let i = 1; i < rays.length; i++) {
+    const from = rays[i - 1];
+    const to = rays[i];
+    const slice = (
+      innerFrom: number,
+      innerTo: number,
+      outerFrom: number,
+      outerTo: number,
+    ): void => {
+      const a = at(innerFrom, from);
+      const d = at(outerFrom, from);
+      const b = at(innerTo, to);
+      triangle(a, b, d);
+      triangle(b, at(outerTo, to), d);
+    };
+    const span = (theta: number): [number, number] =>
+      gearToothSpan(radius, tooth, theta - sector * Math.round(theta / sector));
+    const [midNear, midFar] = span((from + to) / 2);
+    if (!hasTeeth || midNear >= midFar || midFar <= rim) {
+      if (hasBody) slice(hole, hole, radius, radius);
+      continue;
+    }
+    // The end rays can pass exactly through a corner, where rounding may
+    // order the two radii either way: meet in the middle.
+    const beyondRim = (theta: number): [number, number] => {
+      const [near, far] = span(theta);
+      const meet = near > far ? (near + far) / 2 : null;
+      const inner = Math.max(rim, meet ?? near);
+      return [
+        inner <= rim * (1 + 1e-12) ? rim : inner,
+        Math.max(rim, meet ?? far),
+      ];
+    };
+    const [nearFrom, farFrom] = beyondRim(from);
+    const [nearTo, farTo] = beyondRim(to);
+    if (nearFrom === rim && nearTo === rim) {
+      // The tooth rises straight off the body: one slice covers both.
+      slice(hole, hole, farFrom, farTo);
+    } else {
+      if (hasBody) slice(hole, hole, radius, radius);
+      slice(nearFrom, nearTo, farFrom, farTo);
+    }
   }
+  if (cumAreas.length === 0) {
+    // A gear with no area is never picked, but its part still needs an
+    // addressable region.
+    cumAreas.push(0);
+    verts.push(0, 0, 0, 0, 0, 0);
+  }
+
+  const triCount = cumAreas.length;
   const offset = builder.floats.length;
   assertEmitterTableAddressable(offset, triCount);
-  for (let k = 0; k < triCount; k++) builder.floats.push(cumAreas[k]);
-  for (let k = 0; k < triCount; k++) {
-    for (const [x, y] of verts[k]) builder.floats.push(x, y);
-  }
-  return { offset, triCount, totalArea: running };
+  reserveEmitterTriangleTableFloats(builder, triCount * 7);
+  for (const area of cumAreas) builder.floats.push(area);
+  for (const coordinate of verts) builder.floats.push(coordinate);
+  const region = { offset, triCount, totalArea: running };
+  builder.gearRegionsByProfile.set(profileKey, region);
+  return region;
 }
 
 /** Binding-7 offsets/counts ride f32 lanes in `EmitterPart`. Integers are
