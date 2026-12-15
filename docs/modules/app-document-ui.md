@@ -66,7 +66,11 @@ they say more.
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to
   `undefined`). THE POSE NAMES THE HYPERPLANE: `sliceW` is the WORLD
   rotated-w plane, PREFERRED on decode over the normalized centre, which is
-  a fraction of a cloud whose seed is random per generation. RESTORE MUST
+  a fraction of a cloud whose seed is random per generation. Surface
+  measures it from `sliceAnchor`, the cloud's slice middle at the moment of
+  saving; ABSENT IS THE 4D ORIGIN, what every document meant before the field,
+  so an older link keeps its exact Surface cut until its slice slider or its
+  shape is edited. RESTORE MUST
   NOT REWRITE that centre: the document keeps the sender's fraction and
   only RENDERING derives the effective one, or a reload copies a DIFFERENT
   document and the link stops being a fixed point. Undo snapshots stay
@@ -291,7 +295,7 @@ they say more.
   (2) cannot land the swirl showcases' exact lens — their 0.27/0.47 are the
   final's Scale, not its Radius. The coarser degrees are an accepted limit. The shape trap's rotation
   rows take 3 decimals of a degree, so every stored angle types back. A 1/3 sponge rounded to 0.3333 makes a
-  gapped glass solid (open: fr-i0ui). The panel writes only the shape-less
+  gapped glass solid. The panel writes only the shape-less
   `{level}` finite-solid block, never the glass presets' `{shape, level}`.
   Slider spans are not domains: positions, variation weights and flat scales
   past them are typed through `widenToDraft` (post Scale keeps its floor).

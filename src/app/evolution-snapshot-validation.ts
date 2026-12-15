@@ -382,6 +382,7 @@ const FOUR_D_FIELDS = {
   sliceOn: true,
   sliceCenter: true,
   sliceW: true,
+  sliceAnchor: true,
   sliceThickness: true,
   sliceRelColor: true,
 } satisfies Fields<FourDPose>;
@@ -1653,6 +1654,8 @@ function fourD(value: unknown, path: string): void {
   // all the pose has) and carries no authored domain of its own: it is a
   // world coordinate, bounded by whatever cloud resolves it.
   if (entry.sliceW !== undefined) finite(entry.sliceW, `${path}.sliceW`);
+  if (entry.sliceAnchor !== undefined)
+    tuple(entry.sliceAnchor, 4, `${path}.sliceAnchor`);
   const thickness = finite(
     required(entry, "sliceThickness", path),
     `${path}.sliceThickness`,

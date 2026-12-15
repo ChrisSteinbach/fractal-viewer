@@ -569,6 +569,7 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
     ],
     ["bad fourD boolean", (s) => (record(s.fourD).sliceOn = "true")],
     ["bad fourD center", (s) => (record(s.fourD).sliceCenter = 2)],
+    ["short fourD anchor", (s) => (record(s.fourD).sliceAnchor = [0, 0, 1])],
     ["bad fourD thickness", (s) => (record(s.fourD).sliceThickness = 0.75)],
     [
       "bad custom RGB",

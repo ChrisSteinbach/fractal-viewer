@@ -2,7 +2,7 @@ import { rotationMatrix4 } from "../fractal/affine4";
 import { finiteSolidBoundingRadius } from "../fractal/finite-solid";
 import { PRESET_VIEWS, type PresetFourDView } from "../fractal/presets";
 import { packSurfaceGpuParamsFinite4 } from "../fractal/surface-de-gpu";
-import type { Bounds4 } from "../fractal/types";
+import type { Bounds4, Vec4 } from "../fractal/types";
 import { MIN_RADIUS, sphericalToCartesian } from "./orbit";
 import {
   presetCameraPose,
@@ -12,9 +12,12 @@ import {
 import {
   identityRotorPair,
   rotateInPlane,
+  rotatedW,
   rotorMatrix,
   wSupport,
 } from "./rotor4";
+
+const CENTRED: Vec4 = [0, 0, 0, 0];
 
 describe("presetCameraPose", () => {
   it.each(["glassMenger", "glassMenger4"] as const)(
@@ -99,7 +102,7 @@ describe("presetFourDPose", () => {
       ] as const,
       w0: 0.1545,
     };
-    const pose = presetFourDPose(fourD, bounds);
+    const pose = presetFourDPose(fourD, bounds, CENTRED);
     // scene.ts's setSurface4View: w0 = sliceCenter · wSupport(rotor, half).
     const half = [1.2, 1.2, 1, 0.8] as [number, number, number, number];
     const world = pose.sliceCenter * wSupport(rotorMatrix(pose.pair), half);
@@ -107,14 +110,14 @@ describe("presetFourDPose", () => {
   });
 
   it("turns the slice window on at zero thickness", () => {
-    const pose = presetFourDPose({ rotation: [], w0: 0.2 }, bounds);
+    const pose = presetFourDPose({ rotation: [], w0: 0.2 }, bounds, CENTRED);
     expect(pose.sliceOn).toBe(true);
     expect(pose.sliceThickness).toBe(0);
     expect(pose.sliceCenter).toBeCloseTo(0.25, 12);
   });
 
   it("clamps a slice past the cloud's support to the slider's domain", () => {
-    const pose = presetFourDPose({ rotation: [], w0: -2 }, bounds);
+    const pose = presetFourDPose({ rotation: [], w0: -2 }, bounds, CENTRED);
     expect(pose.sliceCenter).toBe(-1);
   });
 });
@@ -143,6 +146,7 @@ describe("presetFourDPose world slice", () => {
     const pose = presetFourDPose(
       PRESET_VIEWS.glassMenger4!.fourD!,
       bounds([0.75, 0.75, 0.75, 0.75]),
+      CENTRED,
     );
     const packed = new DataView(
       packSurfaceGpuParamsFinite4(
@@ -164,7 +168,7 @@ describe("presetFourDPose world slice", () => {
   });
 
   it("carries the authored world w0 through untouched", () => {
-    const pose = presetFourDPose(fourD, bounds([1.2, 1.1, 1, 0.9]));
+    const pose = presetFourDPose(fourD, bounds([1.2, 1.1, 1, 0.9]), CENTRED);
 
     expect(pose.sliceW).toBe(0.1);
   });
@@ -173,8 +177,8 @@ describe("presetFourDPose world slice", () => {
     const halfA: [number, number, number, number] = [1.2, 1.1, 1, 0.9];
     const halfB: [number, number, number, number] = [1.27, 1.04, 0.93, 0.97];
 
-    const a = presetFourDPose(fourD, bounds(halfA));
-    const b = presetFourDPose(fourD, bounds(halfB));
+    const a = presetFourDPose(fourD, bounds(halfA), CENTRED);
+    const b = presetFourDPose(fourD, bounds(halfB), CENTRED);
 
     // Different clouds, so the sliders sit at different normalized centres...
     expect(a.sliceCenter).not.toBe(b.sliceCenter);
@@ -184,5 +188,15 @@ describe("presetFourDPose world slice", () => {
     const supportB = wSupport(rotorMatrix(b.pair), halfB);
     expect(a.sliceCenter * supportA).toBeCloseTo(0.1, 12);
     expect(b.sliceCenter * supportB).toBeCloseTo(0.1, 12);
+  });
+
+  it("lands on the authored world plane when the cloud's middle is off the origin", () => {
+    const middle: Vec4 = [0.2, 0, 0, 0.35];
+
+    const pose = presetFourDPose(fourD, bounds([1.2, 1.1, 1, 0.9]), middle);
+
+    expect(pose.sliceAnchor).toEqual(middle);
+    const zero = rotatedW(rotorMatrix(pose.pair), middle);
+    expect(zero + pose.sliceW!).toBeCloseTo(0.1, 12);
   });
 });

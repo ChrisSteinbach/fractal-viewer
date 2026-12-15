@@ -4,6 +4,7 @@ import {
   rotateInPlane,
   rotorMatrix,
   slerpRotorPair,
+  rotatedW,
   wSupport,
 } from "./rotor4";
 import type { RotorPair } from "./rotor4";
@@ -123,6 +124,19 @@ describe("rotateInPlane drift and purity", () => {
 
     expect(original.p).toEqual(snapshotP);
     expect(original.q).toEqual(snapshotQ);
+  });
+});
+
+describe("rotatedW", () => {
+  it("is the w coordinate of the rotated point", () => {
+    const m = rotorMatrix(
+      rotateInPlane(identityRotorPair(), "xw", Math.PI / 6),
+    );
+    const onW = Math.abs(rotatedW(m, [0, 0, 0, 2]));
+
+    expect(onW).toBeCloseTo(2 * Math.cos(Math.PI / 6), 12);
+    expect(Math.abs(rotatedW(m, [2, 0, 0, 0]))).toBeCloseTo(1, 12);
+    expect(rotatedW(m, [0, 5, -3, 0])).toBeCloseTo(0, 12);
   });
 });
 

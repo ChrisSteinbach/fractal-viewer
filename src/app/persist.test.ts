@@ -5711,16 +5711,20 @@ describe("decodeScene fourD", () => {
       // The pose the preset lands with: an irrational rotor and a slice
       // normalized against an asymmetric cloud's bounds. 4-decimal rounding
       // moved its rotor matrix by ~8e-5 and its world w0 by ~6e-5.
-      const fourD = presetFourDPose(PRESET_VIEWS[preset]!.fourD!, {
-        minX: -1.23,
-        maxX: 1.17,
-        minY: -1.09,
-        maxY: 1.31,
-        minZ: -0.97,
-        maxZ: 1.02,
-        minW: -0.88,
-        maxW: 0.93,
-      });
+      const fourD = presetFourDPose(
+        PRESET_VIEWS[preset]!.fourD!,
+        {
+          minX: -1.23,
+          maxX: 1.17,
+          minY: -1.09,
+          maxY: 1.31,
+          minZ: -0.97,
+          maxZ: 1.02,
+          minW: -0.88,
+          maxW: 0.93,
+        },
+        [0, 0, 0, 0],
+      );
       const encoded = encodeScene({ ...baseSnapshot(), fourD });
 
       const decoded = decodeScene(encoded)!;
@@ -8767,6 +8771,42 @@ describe("decodeScene fourD world slice", () => {
     expect(result!.fourD!.sliceW).toBeUndefined();
     expect(result!.fourD!.sliceCenter).toBe(0.25);
   });
+
+  it("round-trips the point the plane is measured from", () => {
+    const snapshot = posed(0.1);
+    snapshot.fourD!.sliceAnchor = [0.014, 0, -0.002, 0.374917];
+    const encoded = encodeScene(snapshot);
+
+    const decoded = decodeScene(encoded)!;
+
+    expect(decoded.fourD!.sliceAnchor).toEqual([0.014, 0, -0.002, 0.374917]);
+    expect(encodeScene(decoded)).toBe(encoded);
+  });
+
+  it("writes no anchor for a pose measured from the origin", () => {
+    const wire = decodePayload(encodeScene(posed(0.1))).fourD as Record<
+      string,
+      unknown
+    >;
+
+    expect("sliceAnchor" in wire).toBe(false);
+  });
+
+  it.each([[[0, 0, 0]], [[0, 0, 0, "1"]], ["0,0,0,1"]])(
+    "drops only a malformed anchor (%j), keeping the plane",
+    (sliceAnchor) => {
+      const payload = decodePayload(encodeScene(posed(0.1)));
+      const raw = {
+        ...payload,
+        fourD: { ...(payload.fourD as object), sliceAnchor },
+      };
+
+      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+
+      expect(result!.fourD!.sliceAnchor).toBeUndefined();
+      expect(result!.fourD!.sliceW).toBe(0.1);
+    },
+  );
 });
 
 describe("chain-twist codec (the escape chain's twist block)", () => {

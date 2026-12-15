@@ -56,7 +56,8 @@ import {
   type AdaptiveSurfaceDetail,
   type OrbitCamera,
 } from "./orbit";
-import { wSupport } from "./rotor4";
+import { rotatedW, wSupport } from "./rotor4";
+import { sliceMiddle } from "./four-d-view";
 import { contextAntialias } from "./constants";
 import { predictCaptureMs, solidCaptureMsPerPx } from "./capture-cost";
 import {
@@ -3626,6 +3627,14 @@ export class FractalScene {
       1 / Math.max(wSupport(this.fourDRot, this.fourDHalfExtents), 1e-6);
   }
 
+  /** The landed 4D cloud's slice zero (`four-d-view.ts`'s `sliceMiddle`),
+   * read off the same box the cloud shader measures signed w in. A tiled
+   * cloud's box is the origin's own. */
+  fourDSliceMiddle(): Vec4 {
+    const b = this.fourDMaterial.uniforms.uBoxCenter4.value as THREE.Vector4;
+    return sliceMiddle([b.x, b.y, b.z, b.w], this.fourDHalfExtents);
+  }
+
   /** The landed cloud's support in the rotated-w direction at the current
    * rotor — the factor {@link setSurface4View} multiplies a normalized slice
    * centre by to reach the tracer's world `uW0`. Exposed so main.ts can
@@ -6063,6 +6072,12 @@ export class FractalScene {
    * {@link updateWAmp4}'s own `wSupport` — one expression defines the
    * convention and there is nothing left to drift.
    *
+   * `sliceAnchor` is the 4D point that slider's zero passes through
+   * (`four-d-view.ts`'s `FourDView.sliceAnchor`). The other renderers
+   * measure signed w from the cloud's box midpoint (`uBoxCenter4`); the
+   * tracer works about the 4D origin, so the anchor's rotated w is added
+   * here. It turns with the rotor, as the midpoint does.
+   *
    * `sliceThickness` is the slab's HALF-thickness and rides the
    * identical normalized→world conversion — one `wSupport` call feeds both —
    * so the slab's two edges land on real hyperplanes the position slider
@@ -6082,9 +6097,10 @@ export class FractalScene {
     m: number[],
     sliceCenter: number,
     sliceThickness: number,
+    sliceAnchor: Vec4,
   ): void {
     const support = wSupport(m, this.fourDHalfExtents);
-    const w0 = sliceCenter * support;
+    const w0 = rotatedW(m, sliceAnchor) + sliceCenter * support;
     const halfW = sliceThickness * support;
     const prev = this.surface4Rot;
     let changed = this.surface4W0 !== w0 || this.surface4HalfW !== halfW;

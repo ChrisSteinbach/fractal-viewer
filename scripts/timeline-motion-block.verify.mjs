@@ -1181,6 +1181,9 @@ const SURFACE_FOLD_CASES = {
       preset: "swirlPentatope",
       query: "",
       boxLimit: 0.55,
+      // Toward the shape's broad end. Its middle slice is so sparse that the
+      // decoded frames sit at DECODE_MIN_COVER.
+      slice: -0.4,
       enters: true,
       engines: ["compute", "compute"],
     },
@@ -1241,11 +1244,12 @@ const SURFACE_CARVE_CASES = {
  * Menger block replaced (`carve`), opened as a shared link (the `#v1=` hash
  * a user pastes; the panel makes either edit one field at a time). Both
  * rows flagged, every morph and hold SURFACE_SEGMENT_S. The hooks record
- * the `?surfacestate` probe at every encode.
+ * the `?surfacestate` probe at every encode. `slice` sets the W slice slider
+ * before K1 enters Surface.
  */
 async function runSurfaceLinkCase(
   page,
-  { preset, query, fps, boxLimit = null, carve = null },
+  { preset, query, fps, boxLimit = null, carve = null, slice = null },
 ) {
   const drawnIn = () =>
     page.evaluate(async () => {
@@ -1300,6 +1304,13 @@ async function runSurfaceLinkCase(
     sel.dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 3000));
   }, preset);
+  if (slice !== null) {
+    await page.evaluate((slice) => {
+      const slider = document.getElementById("fourDSliceSlider");
+      slider.value = String(slice);
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }, slice);
+  }
   await enterSurface();
   if (carve !== null) await fitted();
   const k1 = await addKeyframe();

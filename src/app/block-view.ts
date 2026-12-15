@@ -102,7 +102,8 @@ export class BlockView {
     }
     if (saved.fourD === undefined) return;
     // Both ends name their world plane, so the slice sweeps straight from
-    // one saved plane to the other while the rotor under it turns.
+    // one saved plane to the other while the rotor under it turns. The
+    // anchor Surface measures it from sweeps with it (lerpFourDPose).
     const onPlane = (pose: FourDPose): FourDPose => ({
       ...pose,
       sliceW: pose.sliceW ?? pose.sliceCenter * support(pose.pair),

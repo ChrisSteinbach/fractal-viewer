@@ -71,7 +71,11 @@ they say more.
   neither inflate fits nor drag the pivot out of the shape. Raw `bounds`
   still used where every point matters (color normalization, culling), and
   its midpoint (`center`) stays the zero of the 4D signed-w signal, so the
-  pivot never moves a slice. Samples are read at a moving position inside
+  pivot never moves a slice. Surface's slice has the same zero: it marches
+  about the 4D origin, so `four-d-view.ts`'s `sliceMiddle` hands it that
+  midpoint. Before, one slider position cut Surface elsewhere on any shape
+  off the origin: on the Pentatope Gasket at the identity rotor, by 0.6 of
+  the slider's half-range, with nothing drawn below -0.4. Samples are read at a moving position inside
   each stride, never every k-th point: a large Mandelbox map alternates sides
   per step and an even stride sees only one. Pure, tested.
 - `morph-tween.ts` — replace-load morph driver: per-frame `lerpSystem`
@@ -106,7 +110,8 @@ they say more.
   was refused: two keyframes saved from one angle would make the orbit run
   backwards across the leg. In 4D the camera has no turntable and its
   azimuth glides like the rest. Both 4D ends are put on their WORLD slice
-  plane (`FourDPose.sliceW`, or the fraction read on the block's cloud), and
+  plane (`FourDPose.sliceW`, or the fraction read on the block's cloud),
+  which Surface measures from an anchor that sweeps between theirs, and
   main.ts parks the scene's rotor on the base so that plane keeps meaning one
   fraction while the tumble runs, as a hold's always did. No cloud lands
   inside a block, so a larger arrival's plane can lie past the entry cloud's

@@ -309,6 +309,20 @@ describe("BlockView in 4D", () => {
     expect(fourD.view.sliceW).toBeCloseTo(0.5);
   });
 
+  it("sweeps the point the slice is measured from along with it", () => {
+    const fourD = fourDAt(fourDPose({ sliceAnchor: [0, 0, 0, 0.4] }));
+    const view = new BlockView(orbitAt(NEAR), fourD);
+    const saved = fourDPose({ sliceAnchor: [0, 0.2, 0, 0] });
+    view.glideTo({ fourD: saved });
+
+    view.advance(0, 0.5);
+    const middle = fourD.view.sliceAnchor;
+    view.advance(1, 1);
+
+    expect(middle).toEqual([0, 0.1, 0, 0.2]);
+    expect(fourD.view.sliceAnchor).toEqual([0, 0.2, 0, 0]);
+  });
+
   it("keeps tumbling from where a hand on the rotor or slice took over", () => {
     const fourD = fourDAt(fourDPose({ sliceCenter: 0 }));
     const view = new BlockView(orbitAt(NEAR), fourD);
