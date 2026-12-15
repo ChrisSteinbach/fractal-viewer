@@ -11,16 +11,17 @@
  *
  * Every jitter range is deliberately narrow (a few percent of the field's own
  * scale, or a few percent of radians) so the family resemblance survives the
- * nudge; every clamp mirrors the editor's own slider bounds (`ui.ts`'s
+ * nudge; every clamp mirrors the editor's own slider span (`ui.ts`'s
  * `CHANNELS`, `constants.ts`'s `MIN`/`MAX_GUIDE_SCALE`, `state.ts`'s
- * `MIN`/`MAX_W_*`) so a mutant can never land somewhere the manual editor
- * couldn't reach or express. A raw jitter can still land a dud (an
- * unlucky-signed nudge across several maps compounding into a thin or
- * escaping attractor), so candidates are quality-gated exactly like a fresh
- * roll: {@link scoreSystem} — the same probe machinery `randomSystem` uses —
- * judges a mutant against the identical "renders as a real shape" bar
- * ({@link MIN_OCCUPIED_CELLS}), on a few independent probes, before it's
- * handed back.
+ * `MIN`/`MAX_W_*`), so repeated mutation cannot walk a value out of it. A
+ * span is not a domain: presets, typed values and `.flame` imports sit
+ * outside it, and {@link clampFromSource} nudges those from where they are.
+ * A raw jitter can still land a dud (an unlucky-signed nudge across several
+ * maps compounding into a thin or escaping attractor), so candidates are
+ * quality-gated exactly like a fresh roll: {@link scoreSystem} — the same
+ * probe machinery `randomSystem` uses — judges a mutant against the identical
+ * "renders as a real shape" bar ({@link MIN_OCCUPIED_CELLS}), on a few
+ * independent probes, before it's handed back.
  */
 import type { MorphSystem } from "./morph";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
@@ -167,8 +168,14 @@ export interface MutationOptions {
  * map) and assigned the forty-three batch-10 present-only fields to
  * `nonlinearVariations`, each clamped to its editor span. Version 13 nodes
  * refuse rather than re-derive.
+ *
+ * Version 15's cause: every slider-span clamp widens to include the source
+ * value ({@link clampFromSource}), so a value outside its span is nudged
+ * instead of snapped to the span's edge, and an exact 0 scale or weight stays
+ * 0. The rule is unchanged for a value inside its span. Version 14 nodes
+ * refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 14 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 15 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -235,6 +242,42 @@ function uniform(rng: Rng, min: number, max: number): number {
 }
 
 /**
+ * Clamp a jittered `value` to the slider span `[min, max]`, widened to include
+ * the `source` value it was jittered from. Inside the span this is the plain
+ * clamp. Outside it, the plain clamp would pull ANY mutation of the value to
+ * the span's edge (Wood Grain's anchors from 33.6 to 3, a fern stem's flat
+ * axis from 0 to 0.05); here the value can move back toward the span but
+ * never further out, so repeated mutation stays bounded.
+ *
+ * For spans only. A field with a real domain (`colorIndex`'s `[0, 1]`, an
+ * optics resolver band) keeps the hard {@link clamp}.
+ */
+function clampFromSource(
+  value: number,
+  source: number,
+  min: number,
+  max: number,
+): number {
+  return clamp(value, Math.min(min, source), Math.max(max, source));
+}
+
+/** Additive jitter by `U(-halfRange, halfRange)`, held to the symmetric
+ * slider span `±limit` by {@link clampFromSource}. */
+function jitterWithinSpan(
+  rng: Rng,
+  value: number,
+  halfRange: number,
+  limit: number,
+): number {
+  return clampFromSource(
+    value + uniform(rng, -halfRange, halfRange),
+    value,
+    -limit,
+    limit,
+  );
+}
+
+/**
  * Additive jitter half-range for rotation (radians) and the w-mixing
  * rotation planes alike: `U(-0.12, 0.12)` reads as a gentle tilt — visible on
  * close inspection, never enough to make a map's orientation unrecognizable.
@@ -245,8 +288,8 @@ const ROTATION_JITTER = 0.12;
  * `POSITION_RANGE`) so a mutant's maps stay near where the original put them. */
 const POSITION_JITTER = 0.08;
 /** Position clamp, mirroring the editor's position slider range (`ui.ts`'s
- * `CHANNELS.position`, `±3`) — a mutant's position can drift no further than
- * the manual editor could ever push it. */
+ * `CHANNELS.position`, `±3`): repeated mutation never drifts a position past
+ * it. */
 const POSITION_CLAMP = 3;
 
 /** Multiplicative jitter half-range for scale: `U(0.92, 1.08)` (a factor of
@@ -254,8 +297,8 @@ const POSITION_CLAMP = 3;
 const SCALE_JITTER_HALF_RANGE = 0.08;
 /** Scale magnitude clamp, mirroring `constants.ts`'s `MIN`/`MAX_GUIDE_SCALE`
  * (the guide-box drag clamp `interactions.ts` and the editor's Scale slider
- * both already honor) — a mutant's scale can't land outside what the app can
- * otherwise express or drag to. */
+ * both already honor). A source below the floor keeps its own value as the
+ * floor, so a flat axis at exactly 0 stays flat. */
 const SCALE_CLAMP_MIN = 0.05;
 const SCALE_CLAMP_MAX = 2;
 
@@ -295,7 +338,8 @@ const VARIATION_WEIGHT_JITTER_HALF_RANGE = 0.2;
  * flipping one into a different object entirely (a negative-scale mandelbox
  * is not a nudged positive one) — both would be structural changes, not
  * nudges. The floor also stays far above the surface/escape DEs' `1e-4`
- * near-zero-fold refusal band, on either sign. */
+ * near-zero-fold refusal band, on either sign. A source outside the span
+ * widens it ({@link clampFromSource}), so a weight of exactly 0 stays off. */
 const VARIATION_WEIGHT_CLAMP_MIN = 0.05;
 const VARIATION_WEIGHT_CLAMP_MAX = 2;
 
@@ -526,9 +570,10 @@ function jitterScaleAxis(
   halfRange: number,
   spread: number,
 ): number {
-  const magnitude = clamp(
+  const magnitude = clampFromSource(
     Math.abs(value) *
       uniform(rng, 1 - halfRange * spread, 1 + halfRange * spread),
+    Math.abs(value),
     SCALE_CLAMP_MIN,
     SCALE_CLAMP_MAX,
   );
@@ -538,13 +583,14 @@ function jitterScaleAxis(
 /** {@link jitterScaleAxis}'s `w.scale` twin: same sign-preserving magnitude
  * jitter, clamped to the Scale W slider's own span instead. */
 function jitterWScale(rng: Rng, value: number, spread: number): number {
-  const magnitude = clamp(
+  const magnitude = clampFromSource(
     Math.abs(value) *
       uniform(
         rng,
         1 - W_SCALE_JITTER_HALF_RANGE * spread,
         1 + W_SCALE_JITTER_HALF_RANGE * spread,
       ),
+    Math.abs(value),
     W_SCALE_CLAMP_MIN,
     W_SCALE_CLAMP_MAX,
   );
@@ -565,13 +611,14 @@ function jitterVariationWeight(
   weight: number,
   spread: number,
 ): number {
-  const magnitude = clamp(
+  const magnitude = clampFromSource(
     Math.abs(weight) *
       uniform(
         rng,
         1 - VARIATION_WEIGHT_JITTER_HALF_RANGE * spread,
         1 + VARIATION_WEIGHT_JITTER_HALF_RANGE * spread,
       ),
+    Math.abs(weight),
     VARIATION_WEIGHT_CLAMP_MIN,
     VARIATION_WEIGHT_CLAMP_MAX,
   );
@@ -583,13 +630,14 @@ function jitterVariationWeight(
  * radius is always positive — clamped into [{@link FOLD_RADIUS_CLAMP_MIN},
  * {@link FOLD_RADIUS_CLAMP_MAX}]. */
 function jitterFoldRadius(rng: Rng, value: number, spread: number): number {
-  return clamp(
+  return clampFromSource(
     value *
       uniform(
         rng,
         1 - FOLD_RADIUS_JITTER_HALF_RANGE * spread,
         1 + FOLD_RADIUS_JITTER_HALF_RANGE * spread,
       ),
+    value,
     FOLD_RADIUS_CLAMP_MIN,
     FOLD_RADIUS_CLAMP_MAX,
   );
@@ -600,8 +648,9 @@ function jitterFoldRadius(rng: Rng, value: number, spread: number): number {
  * {@link FOLD_RADIUS_CLAMP_MAX} for the same repeated-re-mutation reason
  * every other field in this file has an upper bound. */
 function jitterBoxLimit(rng: Rng, value: number, spread: number): number {
-  return clamp(
+  return clampFromSource(
     value + uniform(rng, -BOX_LIMIT_JITTER * spread, BOX_LIMIT_JITTER * spread),
+    value,
     0,
     FOLD_RADIUS_CLAMP_MAX,
   );
@@ -618,13 +667,14 @@ function jitterBoxLimit(rng: Rng, value: number, spread: number): number {
  * {@link FOLD_RADIUS_CLAMP_MAX} for the repeated-re-mutation ceiling.
  */
 function jitterJuliaPower(rng: Rng, value: number, spread: number): number {
-  const magnitude = clamp(
+  const magnitude = clampFromSource(
     Math.abs(value) *
       uniform(
         rng,
         1 - FOLD_RADIUS_JITTER_HALF_RANGE * spread,
         1 + FOLD_RADIUS_JITTER_HALF_RANGE * spread,
       ),
+    Math.abs(value),
     JULIA_POWER_FLOOR,
     FOLD_RADIUS_CLAMP_MAX,
   );
@@ -647,14 +697,10 @@ function jitterVariationCoefficient(
   value: number,
   spread: number,
 ): number {
-  return clamp(
-    value +
-      uniform(
-        rng,
-        -CURL_COEFFICIENT_JITTER * spread,
-        CURL_COEFFICIENT_JITTER * spread,
-      ),
-    -FOLD_RADIUS_CLAMP_MAX,
+  return jitterWithinSpan(
+    rng,
+    value,
+    CURL_COEFFICIENT_JITTER * spread,
     FOLD_RADIUS_CLAMP_MAX,
   );
 }
@@ -692,15 +738,17 @@ function jitterExactFlam3Coefficient(
   value: number,
   spread: number,
   limit: number,
+  floor = -limit,
 ): number {
-  return clamp(
+  return clampFromSource(
     value +
       uniform(
         rng,
         -CURL_COEFFICIENT_JITTER * spread,
         CURL_COEFFICIENT_JITTER * spread,
       ),
-    -limit,
+    value,
+    floor,
     limit,
   );
 }
@@ -942,10 +990,12 @@ function jitterParametricVariationEntry(
     );
   }
   if (v.superShapeRnd !== undefined) {
-    result.superShapeRnd = clamp(
-      jitterExactFlam3Coefficient(rng, v.superShapeRnd, spread, 1),
-      0,
+    result.superShapeRnd = jitterExactFlam3Coefficient(
+      rng,
+      v.superShapeRnd,
+      spread,
       1,
+      0,
     );
   }
   if (v.superShapeM !== undefined) {
@@ -1132,10 +1182,12 @@ function jitterParametricVariationEntry(
     );
   }
   if (v.pieThickness !== undefined) {
-    result.pieThickness = clamp(
-      jitterExactFlam3Coefficient(rng, v.pieThickness, spread, 1),
-      0,
+    result.pieThickness = jitterExactFlam3Coefficient(
+      rng,
+      v.pieThickness,
+      spread,
       1,
+      0,
     );
   }
   // flam3 batch 6, each to its editor span (the corpus's own ranges sit
@@ -1214,10 +1266,12 @@ function jitterParametricVariationEntry(
   // flam3 batch 9, each to its editor span (the corpus's own ranges sit
   // inside — see ui.ts's PARAMETRIC_PARAM_BOUNDS).
   if (v.cellSize !== undefined) {
-    result.cellSize = clamp(
-      jitterExactFlam3Coefficient(rng, v.cellSize, spread, 3),
-      0,
+    result.cellSize = jitterExactFlam3Coefficient(
+      rng,
+      v.cellSize,
+      spread,
       3,
+      0,
     );
   }
   if (v.escherBeta !== undefined) {
@@ -1241,10 +1295,12 @@ function jitterParametricVariationEntry(
     result.splitsY = jitterExactFlam3Coefficient(rng, v.splitsY, spread, 2);
   }
   if (v.stripesSpace !== undefined) {
-    result.stripesSpace = clamp(
-      jitterExactFlam3Coefficient(rng, v.stripesSpace, spread, 1),
-      0,
+    result.stripesSpace = jitterExactFlam3Coefficient(
+      rng,
+      v.stripesSpace,
+      spread,
       1,
+      0,
     );
   }
   if (v.stripesWarp !== undefined) {
@@ -1272,10 +1328,12 @@ function jitterParametricVariationEntry(
     );
   }
   if (v.fluxSpread !== undefined) {
-    result.fluxSpread = clamp(
-      jitterExactFlam3Coefficient(rng, v.fluxSpread, spread, 1),
-      0,
+    result.fluxSpread = jitterExactFlam3Coefficient(
+      rng,
+      v.fluxSpread,
+      spread,
       1,
+      0,
     );
   }
   // flam3 batch 10, each to its editor span (ui.ts's PARAMETRIC_PARAM_BOUNDS).
@@ -1295,17 +1353,21 @@ function jitterParametricVariationEntry(
     result.curveYAmp = jitterExactFlam3Coefficient(rng, v.curveYAmp, spread, 3);
   }
   if (v.curveXLength !== undefined) {
-    result.curveXLength = clamp(
-      jitterExactFlam3Coefficient(rng, v.curveXLength, spread, 3),
-      0,
+    result.curveXLength = jitterExactFlam3Coefficient(
+      rng,
+      v.curveXLength,
+      spread,
       3,
+      0,
     );
   }
   if (v.curveYLength !== undefined) {
-    result.curveYLength = clamp(
-      jitterExactFlam3Coefficient(rng, v.curveYLength, spread, 3),
-      0,
+    result.curveYLength = jitterExactFlam3Coefficient(
+      rng,
+      v.curveYLength,
+      spread,
       3,
+      0,
     );
   }
   if (v.lazysusanSpace !== undefined) {
@@ -1349,10 +1411,12 @@ function jitterParametricVariationEntry(
     );
   }
   if (v.oscilloscopeSeparation !== undefined) {
-    result.oscilloscopeSeparation = clamp(
-      jitterExactFlam3Coefficient(rng, v.oscilloscopeSeparation, spread, 2),
-      0,
+    result.oscilloscopeSeparation = jitterExactFlam3Coefficient(
+      rng,
+      v.oscilloscopeSeparation,
+      spread,
       2,
+      0,
     );
   }
   if (v.oscilloscopeFrequency !== undefined) {
@@ -1364,17 +1428,21 @@ function jitterParametricVariationEntry(
     );
   }
   if (v.oscilloscopeAmplitude !== undefined) {
-    result.oscilloscopeAmplitude = clamp(
-      jitterExactFlam3Coefficient(rng, v.oscilloscopeAmplitude, spread, 3),
-      0,
+    result.oscilloscopeAmplitude = jitterExactFlam3Coefficient(
+      rng,
+      v.oscilloscopeAmplitude,
+      spread,
       3,
+      0,
     );
   }
   if (v.oscilloscopeDamping !== undefined) {
-    result.oscilloscopeDamping = clamp(
-      jitterExactFlam3Coefficient(rng, v.oscilloscopeDamping, spread, 1),
-      0,
+    result.oscilloscopeDamping = jitterExactFlam3Coefficient(
+      rng,
+      v.oscilloscopeDamping,
+      spread,
       1,
+      0,
     );
   }
   if (v.popcorn2X !== undefined) {
@@ -1586,11 +1654,7 @@ function jitterWShearComponent(
   value: number,
   spread: number,
 ): number {
-  return clamp(
-    value + uniform(rng, -W_SHEAR_JITTER * spread, W_SHEAR_JITTER * spread),
-    -W_SHEAR_CLAMP,
-    W_SHEAR_CLAMP,
-  );
+  return jitterWithinSpan(rng, value, W_SHEAR_JITTER * spread, W_SHEAR_CLAMP);
 }
 
 /** Jitter a present `w` extension: only its present subfields move (absent
@@ -1600,10 +1664,10 @@ function jitterWShearComponent(
 function jitterW(rng: Rng, base: WExtension, spread: number): WExtension {
   const w: WExtension = {};
   if (base.position !== undefined) {
-    w.position = clamp(
-      base.position +
-        uniform(rng, -W_POSITION_JITTER * spread, W_POSITION_JITTER * spread),
-      -W_POSITION_CLAMP,
+    w.position = jitterWithinSpan(
+      rng,
+      base.position,
+      W_POSITION_JITTER * spread,
       W_POSITION_CLAMP,
     );
   }
@@ -1642,13 +1706,14 @@ function cloneWPost(p: WPostExtension): WPostExtension {
  * clamped into [{@link FINISH_SPECULAR_CLAMP_MIN},
  * {@link FINISH_SPECULAR_CLAMP_MAX}]. */
 function jitterFinishSpecular(rng: Rng, value: number, spread: number): number {
-  return clamp(
+  return clampFromSource(
     value *
       uniform(
         rng,
         1 - FINISH_SPECULAR_JITTER_HALF_RANGE * spread,
         1 + FINISH_SPECULAR_JITTER_HALF_RANGE * spread,
       ),
+    value,
     FINISH_SPECULAR_CLAMP_MIN,
     FINISH_SPECULAR_CLAMP_MAX,
   );
@@ -1662,13 +1727,14 @@ function jitterFinishShininess(
   value: number,
   spread: number,
 ): number {
-  return clamp(
+  return clampFromSource(
     value *
       uniform(
         rng,
         1 - FINISH_SHININESS_JITTER_HALF_RANGE * spread,
         1 + FINISH_SHININESS_JITTER_HALF_RANGE * spread,
       ),
+    value,
     FINISH_SHININESS_CLAMP_MIN,
     FINISH_SHININESS_CLAMP_MAX,
   );
@@ -1841,22 +1907,22 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
     ),
   ];
   const position: Vec3 = [
-    clamp(
-      base.position[0] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[0],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
-    clamp(
-      base.position[1] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[1],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
-    clamp(
-      base.position[2] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[2],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
   ];
@@ -1879,24 +1945,9 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
 
   if (base.shear) {
     result.shear = [
-      clamp(
-        base.shear[0] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
-      clamp(
-        base.shear[1] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
-      clamp(
-        base.shear[2] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
+      jitterWithinSpan(rng, base.shear[0], SHEAR_JITTER * spread, SHEAR_CLAMP),
+      jitterWithinSpan(rng, base.shear[1], SHEAR_JITTER * spread, SHEAR_CLAMP),
+      jitterWithinSpan(rng, base.shear[2], SHEAR_JITTER * spread, SHEAR_CLAMP),
     ];
   }
 
@@ -2121,8 +2172,8 @@ function buildMutant(
  * Perturb `base` into a small variant: a mutation-grid cell. Every
  * numeric field of every base map is nudged by a small random amount (see
  * this module's `*_JITTER`/`*_CLAMP` constants for the exact range and clamp
- * per field — each clamp mirrors an editor slider's own bound, so a mutant
- * never lands outside what the manual editor could express). Maps are never
+ * per field — each clamp mirrors an editor slider's own span, widened to
+ * include a source value already outside it, see {@link clampFromSource}). Maps are never
  * added or removed, and each keeps its base `id`; every optional field
  * (`shear`/`variations`/`w`, each of `w`'s own subfields, `colorIndex`/
  * `colorSpeed`, and `finish`, each of `finish`'s own subfields) stays
@@ -2307,22 +2358,22 @@ function mutateSpatialGeometry(
     ),
   ];
   result.position = [
-    clamp(
-      base.position[0] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[0],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
-    clamp(
-      base.position[1] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[1],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
-    clamp(
-      base.position[2] +
-        uniform(rng, -POSITION_JITTER * spread, POSITION_JITTER * spread),
-      -POSITION_CLAMP,
+    jitterWithinSpan(
+      rng,
+      base.position[2],
+      POSITION_JITTER * spread,
       POSITION_CLAMP,
     ),
   ];
@@ -2333,24 +2384,9 @@ function mutateSpatialGeometry(
   ];
   if (base.shear !== undefined) {
     result.shear = [
-      clamp(
-        base.shear[0] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
-      clamp(
-        base.shear[1] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
-      clamp(
-        base.shear[2] +
-          uniform(rng, -SHEAR_JITTER * spread, SHEAR_JITTER * spread),
-        -SHEAR_CLAMP,
-        SHEAR_CLAMP,
-      ),
+      jitterWithinSpan(rng, base.shear[0], SHEAR_JITTER * spread, SHEAR_CLAMP),
+      jitterWithinSpan(rng, base.shear[1], SHEAR_JITTER * spread, SHEAR_CLAMP),
+      jitterWithinSpan(rng, base.shear[2], SHEAR_JITTER * spread, SHEAR_CLAMP),
     ];
   }
 }

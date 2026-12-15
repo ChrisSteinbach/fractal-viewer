@@ -968,9 +968,11 @@ export function occupiedCellCount(
  * {@link PROBE_POINTS}-point probe always occupies at least one cell), so in
  * {@link randomSystem}'s best-candidate bookkeeping a degenerate,
  * escape-wall-hugging, or (4D) w-flat/over-sprawling candidate always loses
- * to a bounded-but-dusty one — dust at least renders as SOMETHING.
+ * to a bounded-but-dusty one — dust at least renders as SOMETHING. Exported
+ * for `evolution-candidate.ts`, which must tell "out of this probe's range"
+ * from "thin".
  */
-const UNACCEPTABLE_BOUNDS_SCORE = -1;
+export const UNACCEPTABLE_BOUNDS_SCORE = -1;
 
 /**
  * {@link scoreSystem}'s resolved stand-in for "no symmetry" (`candidate.symmetry
