@@ -42,6 +42,11 @@ import { buildEscapeDE } from "../fractal/escape-de";
 import type { EscapeDE } from "../fractal/escape-de";
 import { buildEscapeDE4 } from "../fractal/escape-de-4d";
 import type { EscapeDE4 } from "../fractal/escape-de-4d";
+import { buildMengerDE } from "../fractal/menger-de";
+import type { MengerDE } from "../fractal/menger-de";
+import { buildMengerDE4 } from "../fractal/menger-de-4d";
+import type { MengerDE4 } from "../fractal/menger-de-4d";
+import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { buildSurfaceDE } from "../fractal/surface-de";
@@ -52,6 +57,7 @@ import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { TwistAuthored } from "../fractal/twist";
 import type { HybridSchedule, ShapeTrap, Vec3 } from "../fractal/types";
 import type {
+  MengerComputeTarget,
   SurfaceComputeSessionSystem,
   SurfaceComputeTarget,
 } from "./surface-compute";
@@ -67,7 +73,8 @@ import type { SurfaceSlot } from "./surface-slots";
 
 /** The route kinds a block swaps in place: the compute renderer's
  * `SURFACE_COMPUTE_SWAP_KINDS`, and the WebGL retarget family's kinds. */
-export type SurfaceBlockKind = "ifs" | "ifs4" | "escape" | "escape4" | "bulb";
+export type SurfaceBlockKind =
+  "ifs" | "ifs4" | "escape" | "escape4" | "bulb" | "menger" | "menger4";
 
 /** What the live session's entry fixed: the frame changes none of it. */
 export interface SurfaceBlockSession {
@@ -79,7 +86,7 @@ export interface SurfaceBlockSession {
   groundPlane: boolean;
   schedule: HybridSchedule | null;
   /** The forward kinds' trap, which the compute kernels bake at create;
-   * null for the descents, and under a live twist. */
+   * null for the descents and the Menger carve, and under a live twist. */
   shapeTrap: ShapeTrap | null;
   /** Whether the session's material wire admitted the optical model. */
   admitOptics: boolean;
@@ -106,6 +113,7 @@ export function surfaceBlockSessionOf(
   materials: SurfaceMaterialSlots | null,
 ): SurfaceBlockSession {
   const descent = kind === "ifs" || kind === "ifs4";
+  const carve = kind === "menger" || kind === "menger4";
   const twisted = chainTwistGate(doc.chainTwist).verdict === "live";
   return {
     kind,
@@ -115,8 +123,8 @@ export function surfaceBlockSessionOf(
       : doc.groundPlane,
     schedule: doc.schedule ?? null,
     // A live twist refuses the trap (the eligibility's combination policy),
-    // so a twisted chain's entry bakes none.
-    shapeTrap: descent || twisted ? null : (doc.shapeTrap ?? null),
+    // so a twisted chain's entry bakes none. The carve refuses it outright.
+    shapeTrap: descent || carve || twisted ? null : (doc.shapeTrap ?? null),
     admitOptics: materials?.optics === true,
   };
 }
@@ -127,12 +135,14 @@ export type SurfaceBlockBuiltDE =
   | { kind: "ifs4"; de: SurfaceDE4 }
   | { kind: "escape"; de: EscapeDE }
   | { kind: "escape4"; de: EscapeDE4 }
-  | { kind: "bulb"; de: BulbDE };
+  | { kind: "bulb"; de: BulbDE }
+  | { kind: "menger"; de: MengerDE }
+  | { kind: "menger4"; de: MengerDE4 };
 
 export interface SurfaceBlockFrame {
   built: SurfaceBlockBuiltDE;
   /** Per shade slot: `surface-slots.ts`'s colors and trap coordinates. A
-   * forward orbit has its one slot. */
+   * forward orbit has its one slot, and so has a Menger carve. */
   colors: Vec3[];
   trapIndices: number[];
   materials: SurfaceMaterialSlots | null;
@@ -312,7 +322,42 @@ export function buildSurfaceBlockFrame(
         },
         transforms,
       );
+    case "menger":
+    case "menger4":
+      return carveFrame(session.kind, system);
   }
+}
+
+/** A Menger carve's frame. The block is the subject, so the transforms are
+ * dormant but for the one shade slot's colour, and no finish, pattern or
+ * optics slot is read off them: the entry's classic wire. Throws, as the
+ * other builders do on a system they refuse, for a block the resolver
+ * refuses or one of the other dimension. */
+function carveFrame(
+  kind: "menger" | "menger4",
+  system: MorphSystem,
+): SurfaceBlockFrame {
+  const resolution = system.mengerTwist
+    ? resolveMengerTwist(system.mengerTwist)
+    : { ok: false as const, reasons: ["the system has no Menger carve"] };
+  if (!resolution.ok) throw new Error(resolution.reasons.join("; "));
+  const construction = resolution.construction;
+  if ((construction.dim === 4) !== (kind === "menger4")) {
+    throw new Error("the Menger carve changes dimension");
+  }
+  const built: SurfaceBlockBuiltDE =
+    kind === "menger4"
+      ? { kind, de: buildMengerDE4(construction) }
+      : { kind, de: buildMengerDE(construction) };
+  return {
+    built,
+    colors: surfaceSlotColors(system.transforms, [
+      surfaceForwardSlot(system.transforms),
+    ]),
+    trapIndices: [0],
+    materials: null,
+    ball: surfaceBlockFrameBall(built),
+  };
 }
 
 /** A forward orbit's frame: the one slot its kernels' `firstChoice = 0`
@@ -395,12 +440,13 @@ export interface SurfaceComputeSwapFlags {
 /**
  * The compute create-target for a swap kind's DE: session entry's and a
  * block frame's one definition. A descent carries the balloon; a forward
- * orbit carries the shape trap.
+ * orbit carries the shape trap; a Menger carve carries neither, nor a
+ * tiling (its gate refuses all three).
  */
 export function surfaceComputeSwapTarget(
   built: SurfaceBlockBuiltDE,
   flags: SurfaceComputeSwapFlags,
-): SurfaceComputeTarget {
+): SurfaceComputeTarget | MengerComputeTarget {
   const tiling = flags.tiling;
   switch (built.kind) {
     case "ifs":
@@ -442,6 +488,18 @@ export function surfaceComputeSwapTarget(
         groundPlane: flags.groundPlane,
         tiling,
         ...surfaceComputeShapeTrapTarget(flags.shapeTrap),
+      };
+    case "menger":
+      return {
+        kind: "menger",
+        de: built.de,
+        groundPlane: flags.groundPlane,
+      };
+    case "menger4":
+      return {
+        kind: "menger4",
+        de: built.de,
+        groundPlane: flags.groundPlane,
       };
   }
 }

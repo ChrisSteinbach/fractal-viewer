@@ -41,7 +41,9 @@
  *   toward a point near the empty end. See {@link lerpVariations}.
  * - The chain twist is a fixed rigid motion per orbit link, so it glides:
  *   angles through the nearest turn, offsets linearly, an absent field
- *   reading as the neutral twist. See {@link lerpTwist}.
+ *   reading as the neutral twist. See {@link lerpTwist}. The Menger carve's
+ *   twist glides the same way, an absent rotation reading as that family's
+ *   own default; its carve depth pops. See {@link lerpMengerTwist}.
  * - `symmetry`'s order/plane/twist are discrete and cannot interpolate, but its
  *   VISUAL WEIGHT can: when the two sides' kaleidoscopes differ —
  *   the identity tuple is (order, plane, twist), see {@link lerpSymmetry} —
@@ -125,6 +127,8 @@ import {
   derivedColorIndex,
   resolveFinalColor,
 } from "./chaos-game";
+import { MENGER_TWIST_DEFAULTS, resolveMengerTwist } from "./menger-twist";
+import type { MengerTwistAuthored } from "./menger-twist";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { ShapePart, ShapePose, ShapeSpec } from "./shapes";
 import { isLatticeTilingSpec } from "./tiling";
@@ -283,6 +287,18 @@ export interface MorphSystem {
    * twist") so every existing caller's plain object stays valid.
    */
   chainTwist?: TwistAuthored | null;
+  /**
+   * The scene's optional Menger-carve block ({@link MengerTwistAuthored}),
+   * carried so the carve's twist glides between two keyframes
+   * ({@link lerpMengerTwist}). Its carve depth is a whole number of levels
+   * and pops to the target's. Only a Surface leg draws the intermediates:
+   * the Points cloud samples the target's block from a morph's first push.
+   * Absent on both sides stays absent, and the endpoints are exact by
+   * {@link lerpSystem}'s by-reference returns. Optional (`undefined` and
+   * `null` both mean "no block") so every existing caller's plain object
+   * stays valid.
+   */
+  mengerTwist?: MengerTwistAuthored | null;
 }
 
 /** The three w-mixing planes shared by {@link WExtension}'s `rotation` and
@@ -2308,6 +2324,12 @@ export function lerpSystem(
   if (sphairahedron) system.sphairahedron = sphairahedron;
   const chainTwist = lerpTwist(a.chainTwist ?? null, b.chainTwist ?? null, t);
   if (chainTwist) system.chainTwist = chainTwist;
+  const mengerTwist = lerpMengerTwist(
+    a.mengerTwist ?? null,
+    b.mengerTwist ?? null,
+    t,
+  );
+  if (mengerTwist) system.mengerTwist = mengerTwist;
   return system;
 }
 
@@ -2801,6 +2823,39 @@ export function lerpTwist(
     if (offsetW !== undefined) w.offset = offsetW;
     out.w = w;
   }
+  return out;
+}
+
+/**
+ * The Menger-carve block's interpolation ({@link MorphSystem.mengerTwist}'s
+ * rule): its twist glides exactly as the chain twist does
+ * ({@link lerpTwist}), except that an absent rotation reads as the FAMILY's
+ * default, the reference construction's turn, and not as the neutral twist
+ * (`menger-twist.ts`'s `MENGER_TWIST_DEFAULTS`). The carve depth is a whole
+ * number of levels with nothing between two of them, so the target's
+ * applies from the first intermediate. The block is the scene's subject: a
+ * one-sided pair, or one the family's resolver refuses, has no midpoint and
+ * pops to the target's. The endpoints come back by reference. Exported for
+ * the pinning tests; app callers go through {@link lerpSystem}.
+ */
+export function lerpMengerTwist(
+  a: MengerTwistAuthored | null,
+  b: MengerTwistAuthored | null,
+  t: number,
+): MengerTwistAuthored | null {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  if (!a || !b) return b;
+  if (canonicalJson(a) === canonicalJson(b)) return b;
+  if (!resolveMengerTwist(a).ok || !resolveMengerTwist(b).ok) return b;
+  const turned = a.rotation !== undefined || b.rotation !== undefined;
+  const twistOf = (block: MengerTwistAuthored): TwistAuthored => {
+    const { levels: _levels, ...twist } = block;
+    if (!turned || twist.rotation !== undefined) return twist;
+    return { ...twist, rotation: [...MENGER_TWIST_DEFAULTS.rotation] as Vec3 };
+  };
+  const out: MengerTwistAuthored = { ...lerpTwist(twistOf(a), twistOf(b), t) };
+  if (b.levels !== undefined) out.levels = b.levels;
   return out;
 }
 

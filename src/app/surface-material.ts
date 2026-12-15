@@ -11314,6 +11314,61 @@ export function setBulbSystem(
 }
 
 /**
+ * Whether a Menger-carve install regenerates the program, and why: the
+ * carve's {@link forwardSystemRebuild}. READ-ONLY and shared by
+ * {@link setMengerSystem} and {@link retargetMengerSystem}, so a retarget
+ * can never relink by surprise. It reads no DE: the twist and the levels
+ * are uniforms, so any carve fits a material already on the arm. A stale
+ * optics define cannot survive a swap onto it (setEscapeSystem's note).
+ */
+export function mengerSystemRebuild(
+  material: THREE.ShaderMaterial,
+): string | null {
+  const d = material.defines;
+  const flips: [boolean, string][] = [
+    [d.SURFACE_MENGER !== 1, "the material is not on the Menger carve arm"],
+    [
+      d.SURFACE_ESCAPE !== 0 ||
+        d.SURFACE_BULB !== 0 ||
+        d.SURFACE_SPHERE_INVERSION === 1,
+      "another family's arm is still compiled",
+    ],
+    [
+      d.SURFACE_FOLDS !== 0 ||
+        d.SURFACE_FOLD_LENS !== 0 ||
+        d.SURFACE_SCHEDULE === 1 ||
+        d.SURFACE_CHAOS === 1 ||
+        d.SURFACE_CONDENSATION !== 0,
+      "a descent arm is still compiled",
+    ],
+    [
+      d.SURFACE_POST === 1 || surfacePostBlockAttached(material),
+      "a post-affine goes",
+    ],
+    [
+      d.SURFACE_SHAPE_TRAP !== 0 || materialTrapGeometry(material) !== 0,
+      "the shape trap goes",
+    ],
+    [d.SURFACE_OPTICS === 1, "a stale optics gate must clear"],
+  ];
+  return flips.find(([flipped]) => flipped)?.[1] ?? null;
+}
+
+/** {@link retargetSurfaceSystem}'s Menger-carve twin: exactly
+ * {@link setMengerSystem} when the material is already on the carve's
+ * program, else why not, with the material untouched. */
+export function retargetMengerSystem(
+  material: THREE.ShaderMaterial,
+  de: MengerDE,
+  color: Vec3,
+): string | null {
+  const refused = mengerSystemRebuild(material);
+  if (refused !== null) return refused;
+  setMengerSystem(material, de, color);
+  return null;
+}
+
+/**
  * Pack a {@link MengerDE} and flip the material onto the MENGER variant —
  * the forward packers' twin one family over. The IFS-side uniforms the
  * shared marcher still reads — bounding/visible radii, uMaxDepth (the LEVEL
@@ -11332,8 +11387,11 @@ export function setMengerSystem(
   de: MengerDE,
   color: Vec3,
 ): void {
+  // Decide BEFORE anything installs: the rule reads the post attachment,
+  // which the installs below overwrite.
+  const rebuild = mengerSystemRebuild(material);
   installSurfaceTiling(material, null, false, de.boundingRadius);
-  const postBlockChanged = installSurfacePostBlock(material, false);
+  installSurfacePostBlock(material, false);
   setSurfaceGrid(material, null);
   const u = material.uniforms;
   const m = de.twistM;
@@ -11395,26 +11453,8 @@ export function setMengerSystem(
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  // A stale optics define cannot survive a swap onto the carve arm — see
-  // setEscapeSystem's note.
-  const opticsStale = material.defines.SURFACE_OPTICS === 1;
   setSurfaceShapeMeshSdf(material, []);
-  if (
-    material.defines.SURFACE_MENGER !== 1 ||
-    material.defines.SURFACE_ESCAPE !== 0 ||
-    material.defines.SURFACE_BULB !== 0 ||
-    material.defines.SURFACE_FOLDS !== 0 ||
-    material.defines.SURFACE_SPHERE_INVERSION === 1 ||
-    material.defines.SURFACE_FOLD_LENS !== 0 ||
-    material.defines.SURFACE_SCHEDULE === 1 ||
-    material.defines.SURFACE_CHAOS === 1 ||
-    material.defines.SURFACE_CONDENSATION !== 0 ||
-    material.defines.SURFACE_POST === 1 ||
-    material.defines.SURFACE_SHAPE_TRAP !== 0 ||
-    materialTrapGeometry(material) !== 0 ||
-    postBlockChanged ||
-    opticsStale
-  ) {
+  if (rebuild !== null) {
     material.defines.SURFACE_MENGER = 1;
     material.defines.SURFACE_ESCAPE = 0;
     material.defines.SURFACE_BULB = 0;

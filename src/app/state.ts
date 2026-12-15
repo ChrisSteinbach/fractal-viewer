@@ -4005,6 +4005,7 @@ export function morphSystemOf(
     | "tiling"
     | "sphairahedron"
     | "chainTwist"
+    | "mengerTwist"
   >,
 ): MorphSystem {
   return {
@@ -4016,5 +4017,6 @@ export function morphSystemOf(
     tiling: s.tiling ?? null,
     sphairahedron: s.sphairahedron ?? null,
     chainTwist: s.chainTwist ?? null,
+    mengerTwist: s.mengerTwist ?? null,
   };
 }

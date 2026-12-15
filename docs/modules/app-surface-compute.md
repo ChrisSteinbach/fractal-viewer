@@ -178,10 +178,11 @@ they say more.
   survive, and `targetRevision` moves on (below). Refused, the session is
   untouched and the caller re-enters;
   `systemMismatch` is the same predicate, dry. Kinds ifs, ifs4, escape,
-  escape4 and bulb only — a subject kind refuses until it is pinned the
-  same way. Pinned over the fake device: after a swap the storage
+  escape4, bulb, menger and menger4 only: the carve is the one subject kind
+  whose whole construction is per-frame params, and another subject kind
+  refuses until it is pinned the same way. Pinned over the fake device: after a swap the storage
   buffers and the next params upload are BYTE-EQUAL to a fresh create of
-  the new system, all five kinds. Exported end to end by
+  the new system, all seven kinds. Exported end to end by
   `scripts/timeline-motion-block.verify.mjs`'s Surface rows on the real
   driver (SwiftShader has no adapter), 3D and 4D: one session per block,
   one swap per leg frame, the landing on the arrival's own system. A
@@ -213,14 +214,21 @@ they say more.
   k / 32, `deriveSurfaceEligibility` routes each sample as the session door
   routes a document, `surfaceDescentRecordCount` prices it and
   `canonicalJson` (exported from `morph.ts` for it) compares blocks. The
-  CHEAP rules run first, for every sample: no subject block at either end
-  (sphere inversion, finite solids, the Menger carve and the sphairahedron
-  bake their construction at create, and no engine swaps one); the
+  CHEAP rules run first, for every sample: no BAKED subject block at either
+  end (sphere inversion, finite solids and the sphairahedron bake their
+  construction at create, and no engine swaps one); the
   schedule, balloon, floor and lighting-rig shape EQUAL at both ends
   (each compiles in or routes, and a leg has no midpoint for them). The
   chain twist is NOT one of them: both engines take it as per-frame
   numbers (uniforms, params wire), so `lerpSystem` carries it and it
-  glides. One route kind and one descent record count along the path. The
+  glides. The MENGER CARVE is the same case, a subject block that bakes
+  nothing, so two carves with different twists morph in place, 3D and 4D.
+  Its LEVELS must match: they are a number in the same params block, so no
+  program or record count would see them change, and a whole level of holes
+  would open between two frames. Under a carve the transform system is
+  dormant, so its schedule and map count are not compared; a carve under the
+  balloon never enters Surface (the session door's refusal, not the gate's),
+  so it has no route here either. One route kind and one descent record count along the path. The
   count is what sees `lerpSystem`'s weight-0 pop: the shorter side's
   padded maps turn active at the FIRST intermediate sample. On the descent
   kinds (ifs, ifs4) one part of that is EXACT, not sampled: no map goes
@@ -302,8 +310,8 @@ they say more.
   the DE builders, `surface-slots.ts` and `balloon-de.ts` do it, called
   exactly as the session's entry calls them, so a swapped frame and a
   fresh entry of the same system cannot disagree. ONE DEFINITION of the
-  compute create-target for the five swap kinds (`ifs`, `ifs4`, `escape`,
-  `escape4`, `bulb`): `surfaceComputeSwapTarget` builds main.ts's session
+  compute create-target for the seven swap kinds (`ifs`, `ifs4`, `escape`,
+  `escape4`, `bulb`, `menger`, `menger4`): `surfaceComputeSwapTarget` builds main.ts's session
   entries' targets too (the shape trap's half,
   `surfaceComputeShapeTrapTarget`, moved here from main.ts), so a block
   cannot plan a target the session was not created from. The session
@@ -312,9 +320,11 @@ they say more.
   balloons and keeps its floor, a live chain twist drops the trap (the
   twist itself is each frame's system's, never the session's), and the
   optical model is admitted exactly when the installed wire carries it.
+  A carve frame shades its one slot from the dormant transforms' head map
+  and reads no material off them (a null wire), as its entry does.
   BALLS: `surfaceBlockEntryBall` is the ball an entry places under
-  (`balloonBall`, `balloonBall4`, or the forward kinds' origin ball of
-  their marching radius), what a leg's endpoints glide between;
+  (`balloonBall`, `balloonBall4`, or the forward kinds' and the carve's
+  origin ball of their marching radius), what a leg's endpoints glide between;
   `surfaceBlockFrameBall` is the frame's certified one (a plain 3D IFS's
   `balloonEnclosure` about the leg's centre, else the entry ball, already
   exact about the origin). `surfaceBlockMaterialsRefusal` names a change

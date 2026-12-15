@@ -198,7 +198,13 @@ the whole leg and the arrival's hold (one swap per leg frame plus the
 landing, the blend to exactly 1, the pose moving across the entry, one
 entry counted); without it, the leg is refused with the WebGL fold tracer's
 reason and plays classically. 3D on both modes, 4D (compute only) on the
-real driver. `--only=flame|surface|fold` narrows either. Its header records
+real driver. THE CARVE rows author two flagged Menger-carve keyframes with
+different twists the same way (the second saved zoomed out, once the entry's
+fit has come to rest) and export the leg: ONE session holds both holds and the
+leg, one swap per leg frame plus the landing, and every angle and offset the
+swaps install climbs from the first keyframe's to the second's. 3D on both
+modes (compute and `?surfacegl` on the real driver), 4D on the real driver.
+`--only=flame|surface|fold|carve` narrows either. Its header records
 the measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
 (`offline-export`, `block-motion`).
 

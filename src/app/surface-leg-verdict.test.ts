@@ -118,6 +118,40 @@ describe("surfaceLegForecast", () => {
     },
   );
 
+  it.each([
+    ["a Menger carve's twist in place on compute", true, {}],
+    ["a Menger carve's twist in place on WebGL", false, {}],
+    [
+      "a 4D Menger carve's twist in place on compute",
+      true,
+      { w: { rotation: { xw: 0.4 } } },
+    ],
+  ] as const)("morphs %s", (_, computeAvailable, w) => {
+    const from: AppState = { ...presetDoc("default"), mengerTwist: { ...w } };
+    const to: AppState = {
+      ...from,
+      mengerTwist: { ...w, rotation: [0.3, 0.8, 0] },
+    };
+
+    const forecast = surfaceLegForecast(from, to, options(computeAvailable));
+
+    expect(forecast).toEqual({ outcome: "in-place" });
+  });
+
+  it("names the dimension when a Menger carve turns 4D", () => {
+    const from: AppState = { ...presetDoc("default"), mengerTwist: {} };
+    const to: AppState = {
+      ...from,
+      mengerTwist: { w: { rotation: { xw: 0.4 } } },
+    };
+
+    const forecast = surfaceLegForecast(from, to, options(true));
+
+    expect(surfaceLegForecastCopy(forecast, "row").text).toBe(
+      "Plays as Points: the Surface kind changes (Menger carve to 4D Menger carve). Keep one kind.",
+    );
+  });
+
   it("morphs an edit of a 4D IFS in place", () => {
     const from = presetDoc("pentatope");
 
@@ -384,11 +418,10 @@ describe("surfaceLegForecastCopy", () => {
   const refusals: SurfaceLegRefusal[] = [
     { code: "subject", subject: "sphere-inversion", reason: "" },
     { code: "subject", subject: "finite solid", reason: "" },
-    { code: "subject", subject: "Menger carve", reason: "" },
     { code: "subject", subject: "sphairahedron", reason: "" },
-    ...(["schedule", "balloon", "floor", "lighting"] as const).map(
-      (field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" }),
-    ),
+    ...(
+      ["schedule", "balloon", "floor", "lighting", "carveLevels"] as const
+    ).map((field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" })),
     ...(["x", "y", "z", "w", "post", "postW", "fold"] as const).flatMap(
       (part): SurfaceLegRefusal[] => [
         { code: "flat", flat: [crossing(0, part)], reason: "" },
@@ -413,6 +446,7 @@ describe("surfaceLegForecastCopy", () => {
       (at): SurfaceLegRefusal => ({ code: "route", at, note: "", reason: "" }),
     ),
     { code: "kind", from: "escape4", to: "sphereInversion4", reason: "" },
+    { code: "kind", from: "menger", to: "menger4", reason: "" },
     { code: "sessionKind", from: "escape4", to: "sphairahedron4", reason: "" },
     { code: "records", from: 4, to: 5, reason: "" },
     { code: "program", reason: "" },

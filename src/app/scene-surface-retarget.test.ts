@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { buildBulbDE } from "../fractal/bulb-de";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { buildMengerDE } from "../fractal/menger-de";
+import { buildMengerDE4 } from "../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../fractal/menger-twist";
+import type {
+  MengerTwistAuthored,
+  MengerTwistConstruction,
+} from "../fractal/menger-twist";
 import {
   defaultTransforms,
   mandelboxKifs,
@@ -31,6 +36,12 @@ import { createSurfaceMaterial4 } from "./surface-material-4d";
 // session's learned state survives (governor, strip evidence, fence
 // backlog, preview cost), refusals change nothing, and an empty-space grid
 // built for an earlier system can never land on a retargeted one.
+
+function carve(block: MengerTwistAuthored): MengerTwistConstruction {
+  const r = resolveMengerTwist(block);
+  if (!r.ok) throw new Error(r.reasons.join("; "));
+  return r.construction;
+}
 
 /** A FractalScene without a WebGL context: real fragment materials, spied
  * session-entry resets, and every field the Surface install paths read. */
@@ -324,6 +335,23 @@ describe("FractalScene forward-orbit Surface retarget", () => {
       ),
     ).toMatch(/not on the bulb arm/);
   });
+
+  it("places a Menger carve as its install does, keeping the session's learned state", () => {
+    const from = buildMengerDE(carve({ levels: 3 }));
+    const to = buildMengerDE(carve({ levels: 3, rotation: [0.4, 0, 0] }));
+    const installed = bareScene();
+    installed.scene.setMengerSystem(to, [0, 1, 0]);
+    const retargeted = bareScene();
+    retargeted.scene.setMengerSystem(from, [1, 0, 0]);
+    retargeted.governor.reset.mockClear();
+    retargeted.flush.mockClear();
+
+    expect(retargeted.scene.retargetMengerSystem(to, [0, 1, 0])).toBeNull();
+
+    expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
+    expect(retargeted.governor.reset).not.toHaveBeenCalled();
+    expect(retargeted.flush).not.toHaveBeenCalled();
+  });
 });
 
 describe("FractalScene Surface installs after a 4D session", () => {
@@ -506,6 +534,37 @@ describe("FractalScene compute Surface retarget", () => {
     expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
     expect(Reflect.get(retargeted.scene, "surfaceBalloonBall")).toBeNull();
   });
+
+  it.each([
+    ["3D", "menger", false],
+    ["4D", "menger4", true],
+  ] as const)(
+    "places a %s Menger carve exactly as a compute entry of it does",
+    (_, kind, fourD) => {
+      const construction = carve({
+        levels: 3,
+        ...(fourD ? { w: { rotation: { xw: 0.4 } } } : {}),
+      });
+      const de = fourD
+        ? buildMengerDE4(construction)
+        : buildMengerDE(construction);
+      const entered = bareScene();
+      entered.scene.enterSurfaceComputeMengerSession(
+        fourD,
+        true,
+        de.boundingRadius,
+        de.maxDepth,
+      );
+      const retargeted = bareScene();
+      retargeted.scene.enterSurfaceComputeMengerSession(fourD, true, 0.5, 1);
+
+      expect(
+        retargeted.scene.retargetSurfaceComputeSystem({ kind, de }),
+      ).toBeNull();
+
+      expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
+    },
+  );
 
   it("refuses off the compute route and across dimensions, changing nothing", () => {
     const webgl = bareScene();

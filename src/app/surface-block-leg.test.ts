@@ -104,12 +104,6 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
       /finite solid block/,
     ],
     [
-      "a Menger carve on the departure",
-      { mengerTwist: {} },
-      {},
-      /Menger carve block/,
-    ],
-    [
       "a sphairahedron on the arrival",
       {},
       { sphairahedron: { family: "tetra333" } },
@@ -130,6 +124,110 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
       expect(verdict).not.toHaveProperty("sample");
     },
   );
+
+  it.each([
+    ["3D", {}, "menger"],
+    ["4D", { w: { rotation: { xw: 0.3 } } }, "menger4"],
+  ] as const)(
+    "admits a %s Menger carve whose twist differs between the keyframes",
+    (_, w, kind) => {
+      const from: SurfaceBlockLegEnd = {
+        ...presetEnd("default"),
+        mengerTwist: { rotation: [0, -0.9, 0], ...w },
+      };
+      const to: SurfaceBlockLegEnd = {
+        ...from,
+        mengerTwist: { rotation: [0.4, 0.5, 0], offset: [0.2, 0, 0], ...w },
+      };
+
+      const verdict = admitSurfaceBlockLeg(from, to, {
+        computeAvailable: true,
+      });
+
+      expect(verdict).toEqual({ admitted: true, kind });
+    },
+  );
+
+  it("admits a Menger carve leg whatever its dormant maps and schedule do", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      mengerTwist: { rotation: [0, 0.2, 0] },
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...presetEnd("menger"),
+      mengerTwist: { rotation: [0, 0.6, 0] },
+      schedule: { depth: 2, transforms: presetTransforms("default") },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toEqual({ admitted: true, kind: "menger" });
+  });
+
+  it("refuses a Menger carve whose levels differ, an absent count reading as the default", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      mengerTwist: {},
+    };
+
+    const toDefault = admitSurfaceBlockLeg(
+      from,
+      { ...from, mengerTwist: { levels: 4 } },
+      { computeAvailable: true },
+    );
+    const toDeeper = admitSurfaceBlockLeg(
+      from,
+      { ...from, mengerTwist: { levels: 5 } },
+      { computeAvailable: true },
+    );
+
+    expect(toDefault).toEqual({ admitted: true, kind: "menger" });
+    expect(toDeeper).toMatchObject({
+      admitted: false,
+      code: "fixed",
+      field: "carveLevels",
+    });
+  });
+
+  it("refuses a Menger carve that gains its fourth dimension", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      mengerTwist: {},
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      mengerTwist: { w: { rotation: { xw: 0.5 } } },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      code: "kind",
+      from: "menger",
+      to: "menger4",
+    });
+  });
+
+  it("refuses a Menger carve under the balloon, which never enters Surface", () => {
+    const from: SurfaceBlockLegEnd = {
+      ...presetEnd("default"),
+      mengerTwist: {},
+      balloonEcho: true,
+    };
+    const to: SurfaceBlockLegEnd = {
+      ...from,
+      mengerTwist: { rotation: [0.5, 0, 0] },
+    };
+
+    const verdict = admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict).toMatchObject({
+      admitted: false,
+      code: "route",
+      at: "departure",
+    });
+  });
 
   it("refuses a hybrid schedule authored at one keyframe only", () => {
     const from = presetEnd("default");

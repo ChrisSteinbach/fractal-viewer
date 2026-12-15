@@ -391,3 +391,30 @@ authored semantics, two consumers, and the composition
 (`multiply4x4(planes, euler4)` — `affine4.ts`'s convention, the embedded
 upper-left reproducing the 3D matrix exactly) has one definition rather
 than the two a re-derivation would have minted.
+
+## A Surface morph winds the twist
+
+Two flagged Surface keyframes that carve with different twists morph IN
+PLACE, in playback and export, 3D and 4D. The carve was refused at first on
+the claim that it bakes its construction when the session is created, as
+sphere inversion and the sphairahedron do. It does not: the rotation, the
+offset and the levels are numbers both engines take every frame (the params
+variant block, the `uMen*` uniforms), and the kernels are the same text for
+any carve of one dimension.
+
+- **The path** is `morph.ts`'s `lerpMengerTwist`: angles through the nearest
+  turn (the `w` planes too), offsets linearly. An ABSENT rotation reads as
+  this family's default turn, about -53 degrees on Y, and not as the neutral
+  twist the escape chain's absence means.
+- **The levels must match.** They are a whole number with nothing between two
+  of them, and a change would open or close every hole of a level between two
+  frames. The Timeline says so and plays the leg as Points.
+- **3D to 4D does not morph in place**: `menger` and `menger4` are different
+  kernels. Same verdict as `ifs` to `ifs4`.
+- **Only Surface shows the winding.** The Points cloud samples the arriving
+  carve from the morph's first push.
+
+Exported end to end by `scripts/timeline-motion-block.verify.mjs`'s carve
+rows: 3D on compute and on WebGL, 4D on compute, each one session, one swap
+per leg frame, every angle and offset climbing from the first keyframe's to
+the second's.

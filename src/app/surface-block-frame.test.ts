@@ -13,6 +13,8 @@ import {
   presetTransforms,
 } from "../fractal/presets";
 import { buildBulbDE } from "../fractal/bulb-de";
+import { buildMengerDE } from "../fractal/menger-de";
+import { resolveMengerTwist } from "../fractal/menger-twist";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import type { Vec3 } from "../fractal/types";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
@@ -208,6 +210,43 @@ describe("buildSurfaceBlockFrame", () => {
     });
 
     expect(frame.built.kind).toBe("escape4");
+  });
+
+  it("builds a Menger carve's frame from its block, on its one classic slot", () => {
+    const transforms = defaultTransforms().map((t) => ({
+      ...t,
+      finish: { specular: 1 },
+    }));
+    const mengerTwist = { rotation: [0.3, 0, 0] as Vec3, levels: 3 };
+    const resolution = resolveMengerTwist(mengerTwist);
+    if (!resolution.ok) throw new Error(resolution.reasons.join("; "));
+
+    const frame = buildSurfaceBlockFrame(session("menger"), {
+      transforms,
+      finalTransform: null,
+      symmetry: XZ,
+      mengerTwist,
+    });
+
+    expect(frame.built).toEqual({
+      kind: "menger",
+      de: buildMengerDE(resolution.construction),
+    });
+    expect(frame.colors).toEqual(
+      surfaceSlotColors(transforms, [surfaceForwardSlot(transforms)]),
+    );
+    expect(frame.materials).toBeNull();
+  });
+
+  it("throws for a Menger carve of the session's other dimension", () => {
+    expect(() =>
+      buildSurfaceBlockFrame(session("menger"), {
+        transforms: defaultTransforms(),
+        finalTransform: null,
+        symmetry: XZ,
+        mengerTwist: { w: { rotation: { xw: 0.4 } } },
+      }),
+    ).toThrow(/dimension/);
   });
 });
 

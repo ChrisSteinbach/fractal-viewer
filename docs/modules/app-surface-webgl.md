@@ -244,11 +244,13 @@ they say more.
   xaos, posts, condensation shapes, tiling key, the fold-shaped optics
   drop) and `forwardSystemRebuild` behind `escapeSystemRebuild` /
   `bulbSystemRebuild` (arm, posts, trap spec and geometry, tiling, a stale
-  optics gate). Each is READ-ONLY and taken BEFORE the installs that would
+  optics gate), and `mengerSystemRebuild` (the same for the carve, which
+  reads no DE: its twist and levels are uniforms). Each is READ-ONLY and taken BEFORE the installs that would
   overwrite what it reads — the tiling key, the post attachment, the trap
   key — and its first difference names why. The packers rebuild exactly
   when it is non-null, and the continuous-motion retargets
-  (`retargetSurfaceSystem`, `retargetEscapeSystem`, `retargetBulbSystem`)
+  (`retargetSurfaceSystem`, `retargetEscapeSystem`, `retargetBulbSystem`,
+  `retargetMengerSystem`)
   REFUSE on a non-null answer with the material untouched, otherwise call
   the packer — so a retarget writes an install's uniforms and can never
   relink by surprise. Pinned by `surface-system-retarget.test.ts`: a pack
@@ -264,7 +266,7 @@ they say more.
   frames that no material holds: `surfaceSystemWants` and
   `surfaceSystemProgramMismatch` (fold core, fold lens, schedule, xaos,
   posts, condensation shapes), their 4D twins, and `escapeSystemWantPost`
-  (a bulb's program reads nothing of its system). The variants call them
+  (a bulb's and a Menger carve's programs read nothing of their system). The variants call them
   against the program read back from the installed defines, and the leg
   verdict (`surface-leg-verdict.ts`) against two frames' wants. They live,
   with the map caps (`SURFACE_MAX_MAPS`, `SURFACE_MAX_RECORDS`,
