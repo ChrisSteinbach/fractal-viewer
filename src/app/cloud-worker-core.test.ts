@@ -46,7 +46,7 @@ import {
   latticeCameraFitBounds,
 } from "../fractal/lattice-march";
 import type { Transform, Vec3, Vec4 } from "../fractal/types";
-import { framingBounds, framingRadius4 } from "./framing-bounds";
+import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
 import { MAX_NUM_POINTS } from "./state";
 import {
   hasMeshAsset,
@@ -615,11 +615,60 @@ describe("generateCloud 4D", () => {
       direct.positions,
       direct.w,
       direct.count,
-      direct.center,
+      framingPivot4(direct.positions, direct.w, direct.count),
     );
 
     expect(result.frameRadius).toBe(expectedFrameRadius);
   });
+
+  it.each([2, 7, 9])(
+    "turns a shape with rare strays about its visible middle, not the stray's box (seed %i)",
+    (seed) => {
+      // A 20-map Menger layout whose (0.5, 0.5, 0.5) map flings strays through
+      // secant2. These seeds each fling one far enough to drag the raw box's
+      // midpoint right out of the shape, whose 95th-percentile radius is 1.86.
+      const transforms: Transform[] = [];
+      for (const x of [-0.5, 0, 0.5]) {
+        for (const y of [-0.5, 0, 0.5]) {
+          for (const z of [-0.5, 0, 0.5]) {
+            if ([x, y, z].filter((v) => v === 0).length > 1) continue;
+            transforms.push({
+              id: transforms.length,
+              position: [x, y, z],
+              rotation: [0, 0, 0],
+              scale: [0.3333, 0.3333, 0.3333],
+              ...(x === 0.5 && y === 0.5 && z === 0.5
+                ? {
+                    variations: [{ type: "secant2", weight: 1.15 }],
+                    w: { rotation: { xw: 1.5882 } },
+                  }
+                : {}),
+            });
+          }
+        }
+      }
+      const result = as4D(
+        generateCloud(
+          cloudRequest({
+            fourD: true,
+            transforms,
+            finalTransform: {
+              id: 99,
+              position: [0, 0, 0],
+              rotation: [0, 0, 0],
+              scale: [1, 1, 1],
+              variations: [{ type: "spherefold", weight: 1 }],
+            },
+            numPoints: 200_000,
+            seed,
+          }),
+        ),
+      );
+
+      expect(Math.hypot(...result.pivot)).toBeLessThan(0.1);
+      expect(Math.hypot(...result.center)).toBeGreaterThan(2);
+    },
+  );
 
   it("returns an empty result with no transforms", () => {
     const req = cloudRequest({ fourD: true, transforms: [] });
@@ -1164,6 +1213,8 @@ describe("generateCloud sphere-inversion block", () => {
     );
     expect(result.positions).toEqual(expected.positions);
     expect(result.w).toEqual(expected.w);
+    // An exact sample flings no strays, so its box midpoint is the pivot.
+    expect(result.pivot).toEqual(result.center);
   });
 
   it("reports the family's generation slot count, depth + 3", () => {

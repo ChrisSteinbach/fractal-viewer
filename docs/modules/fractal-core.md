@@ -244,7 +244,9 @@ they say more.
   absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
   keep every preset from declaring what it does not carry.
 - `project4.ts` — SO(4) rotor→matrix + camera projection, `FourDView`,
-  `sliceWeight`, `SLICE_GHOST_FLOOR` (`0.06`).
+  `sliceWeight`, `SLICE_GHOST_FLOOR` (`0.06`). Two centres: the view turns
+  about the pivot, while signed w is measured from the raw bounds box's
+  midpoint, the only point its `wSupport` amplitude is exact from.
 - `random-system.ts` — "Surprise Me" generator: rolls random IFS (2–4 maps,
   optional kaleidoscope, 25% 4D), quality-gated by chaos-game probes,
   rerolls up to 40×. Injected `Rng`; never rolls the optional post-affine,

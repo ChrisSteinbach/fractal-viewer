@@ -136,7 +136,7 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   same padded fit-or-origin rule read off the landed cloud
   (`cloudBalloonBall`), so crossing the eligibility line does not jump the
   echo to another convention. A 4D ball is centred on the 4D ORIGIN, which
-  the renderers that tumble about the cloud's centre display at
+  the renderers that tumble about the cloud's pivot display at
   `project4.ts`'s `projectedOrigin4`: Points re-poses it per tumble tick,
   the Flame worker per settled view, and each Solid grid reports its own.
   `boundsOnly` skips the native-pattern pilot, which is nearly all of a

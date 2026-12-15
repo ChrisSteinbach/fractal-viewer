@@ -61,6 +61,19 @@ export const FRAMING_QUANTILE = 0.005;
 export const FRAMING_SAMPLE_TARGET = 4096;
 
 /**
+ * {@link FRAMING_SAMPLE_TARGET}'s larger sibling for {@link framingPivot4}.
+ * A fit that is 1% loose is invisible, but a pivot that moves 1% between two
+ * timeline keyframes is a wobble, so the pivot must be as steady from seed to
+ * seed as the raw box midpoint it replaces. Measured over the 23 4D presets
+ * that draw a transform list, six seeds at 200k points, worst distance
+ * between two seeds' pivots as a share of the box's half-diagonal: 4096
+ * samples give a median of 1.01%, 16k 0.49%, 32k 0.24% and 64k 0.25%; the raw
+ * midpoint reads 0.24%. The worst preset reads 0.74% at 32k against the raw
+ * midpoint's 4.39%. 32k samples cost about 11 ms on a 1M-point cloud.
+ */
+export const PIVOT_SAMPLE_TARGET = 32768;
+
+/**
  * The point indices a framing statistic reads: one per `stride`-long block,
  * at a position inside the block that moves from block to block by the golden
  * ratio. A cloud smaller than twice `target` is read in full.
@@ -165,27 +178,27 @@ export function framingBounds(positions: Float32Array, count: number): Bounds {
 }
 
 /**
- * Top-trimmed quantile of the 4D Euclidean distance from `center` over a
+ * Top-trimmed quantile of the 4D Euclidean distance from `pivot` over a
  * delivered 4D cloud (interleaved `positions` xyz plus the separate `w`
  * buffer) — the 4D twin of {@link framingBounds}, but a single radius rather
  * than a per-axis box.
  *
  * A per-axis box is the wrong shape for the 4D fit: the 4D view tumbles by
- * rotating about `center` itself (`scene.ts`'s `uCenter4`), and a rotation
- * about `center` preserves every point's distance FROM `center` while it does
+ * rotating about `pivot` itself (`scene.ts`'s `uCenter4`), and a rotation
+ * about `pivot` preserves every point's distance FROM `pivot` while it does
  * NOT preserve a per-axis box's alignment (a box that snugly fits the
  * pre-tumble cloud generally doesn't fit the same cloud post-tumble). A
  * distance quantile is rotation-invariant — valid at every tumble angle —
  * exactly where a per-axis quantile box would need recomputing as the view
- * turns. `ChaosGame4Result.radius` is already the EXACT max distance from
- * `center` (feeding the frustum-culling sphere and w-color normalization,
- * both of which must cover every point, outliers included); this is that
- * same statistic, trimmed, and used only for the fit.
+ * turns. `ChaosGame4Result.radius` is the EXACT max distance from the raw
+ * box's midpoint (feeding the frustum-culling sphere, which must cover every
+ * point, outliers included); this is the trimmed statistic, used only for the
+ * fit.
  *
  * Only the upper tail is trimmed
  * (`n - 1 - floor(FRAMING_QUANTILE * n)`, one-sided): a distance-from-center
  * has no meaningful lower tail — the closest points already cluster near
- * `center`, they are never the outliers — so trimming a "bottom" would just
+ * `pivot`, they are never the outliers — so trimming a "bottom" would just
  * shrink the sample for no benefit.
  *
  * Returns `0` for `count <= 0`, matching `runChaosGame4`'s empty-result
@@ -195,7 +208,7 @@ export function framingRadius4(
   positions: Float32Array,
   w: Float32Array,
   count: number,
-  center: Vec4,
+  pivot: Vec4,
 ): number {
   if (count <= 0) return 0;
 
@@ -205,13 +218,54 @@ export function framingRadius4(
   const ds = new Float64Array(n);
   for (let s = 0; s < n; s++) {
     const i = indices[s];
-    const dx = positions[i * 3] - center[0];
-    const dy = positions[i * 3 + 1] - center[1];
-    const dz = positions[i * 3 + 2] - center[2];
-    const dw = w[i] - center[3];
+    const dx = positions[i * 3] - pivot[0];
+    const dy = positions[i * 3 + 1] - pivot[1];
+    const dz = positions[i * 3 + 2] - pivot[2];
+    const dw = w[i] - pivot[3];
     ds[s] = Math.sqrt(dx * dx + dy * dy + dz * dz + dw * dw);
   }
   ds.sort();
 
   return ds[n - 1 - trimIndex(n)];
+}
+
+/**
+ * The point a 4D cloud tumbles about: the midpoint of the per-axis
+ * trimmed-quantile box, {@link framingBounds}'s box one dimension up.
+ *
+ * `ChaosGame4Result.center` is the midpoint of the RAW box, so the single
+ * most extreme point sets it. A nonlinear variation that flings a rare stray
+ * puts that midpoint far outside the visible shape, and the tumble then
+ * swings the shape around on an orbit instead of turning it in place. On a
+ * 20-map Menger layout with one `secant2` map (200k points, seeds 1-12) the
+ * shape's median point travelled 0.39 to 5.83 times the radius holding 95%
+ * of the points over a 60-second tumble; about this pivot it travels at most
+ * 0.14.
+ *
+ * The raw midpoint keeps its other job: it is where the signed-w signal of
+ * the slice and the w colours reads zero (`project4.ts`'s
+ * `composeRotorProjection4`). Returns the origin for `count <= 0`.
+ */
+export function framingPivot4(
+  positions: Float32Array,
+  w: Float32Array,
+  count: number,
+): Vec4 {
+  if (count <= 0) return [0, 0, 0, 0];
+
+  const indices = sampleIndices(count, PIVOT_SAMPLE_TARGET);
+  const n = indices.length;
+  const lo = trimIndex(n);
+  const sorted = new Float32Array(n);
+  const midpoint = (read: (i: number) => number): number => {
+    for (let s = 0; s < n; s++) sorted[s] = read(indices[s]);
+    sorted.sort();
+    return (sorted[lo] + sorted[n - 1 - lo]) / 2;
+  };
+  return [
+    midpoint((i) => positions[i * 3]),
+    midpoint((i) => positions[i * 3 + 1]),
+    midpoint((i) => positions[i * 3 + 2]),
+    midpoint((i) => w[i]),
+  ];
 }

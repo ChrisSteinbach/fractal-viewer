@@ -256,7 +256,7 @@ export type VoxelWorkerCommand =
          * `composeRotorProjection4`. A settled `setFourDView` may replace it,
          * re-pilot bounds, and restart accumulation. */
         rotor: number[];
-        /** The cloud's 4D center (the rotor's pivot) — see
+        /** The cloud's 4D pivot, the point the rotor turns about — see
          * `composeRotorProjection4`. */
         center: Vec4;
         /** Half-extents of the active entry cloud's 4D bounds. Retained by
@@ -264,6 +264,10 @@ export type VoxelWorkerCommand =
          * normalization against this session's support, never a newer
          * document cloud. */
         halfExtents: Vec4;
+        /** Midpoint of the 4D bounds `halfExtents` describes, where the
+         * signed-w signal reads zero — see `composeRotorProjection4`. Absent
+         * means the pivot itself. */
+        boxCenter?: Vec4;
         /** Optional canonical-source color normalization frame. Active 4D
          * tiling uses an origin/carrier geometry pivot while source-owned
          * Height/Radius/Position retain this independent frame. */
@@ -292,7 +296,7 @@ export type VoxelWorkerCommand =
         colorGamma?: number;
         /** Position mode's custom XYZ axis colors; absent is legacy XYZ→RGB. */
         positionAxisColors?: PositionAxisColors;
-        /** Min/max 4D distance from `center` over the explorer's own cloud
+        /** Min/max 4D distance from `colorCenter` over the explorer's own cloud
          * (`ChaosGame4Result`), computed by the main thread — the "radius"
          * color mode's normalization range. */
         radiusMin: number;
@@ -650,6 +654,7 @@ export class VoxelWorkerSession {
   /** The active entry cloud's axis-aligned support, paired with
    * `fourDCenter` and deliberately unchanged by live document edits. */
   private fourDHalfExtents: Vec4 = [0, 0, 0, 0];
+  private fourDEntryBoxCenter: Vec4 = [0, 0, 0, 0];
   private fourDRadiusMin = 0;
   private fourDRadiusMax = 1;
   private fourDColorGamma = 1;
@@ -844,6 +849,7 @@ export class VoxelWorkerSession {
     this.rotorProj4 = composeRotorProjection4(
       this.fourDWorkerView.rotor,
       this.fourDCenter,
+      planRadius === null ? this.fourDEntryBoxCenter : this.fourDCenter,
     );
     this.fourDView = {
       invWAmp:
@@ -926,7 +932,11 @@ export class VoxelWorkerSession {
       );
       // Initial world-space rotor projection. `setFourDView` may replace it
       // after a settled manual edit; there is no camera to fold on top.
-      this.rotorProj4 = composeRotorProjection4(fourD.rotor, fourD.center);
+      this.rotorProj4 = composeRotorProjection4(
+        fourD.rotor,
+        fourD.center,
+        fourD.boxCenter,
+      );
       this.fourDView = {
         invWAmp: fourD.invWAmp,
         sliceOn: fourD.sliceOn,
@@ -955,6 +965,7 @@ export class VoxelWorkerSession {
       ];
       this.fourDCenter = [...fourD.center];
       this.fourDHalfExtents = [...fourD.halfExtents];
+      this.fourDEntryBoxCenter = [...(fourD.boxCenter ?? fourD.center)];
       this.fourDRadiusMin = fourD.radiusMin;
       this.fourDRadiusMax = fourD.radiusMax;
       this.fourDColorGamma = fourD.colorGamma ?? 1;
@@ -973,6 +984,7 @@ export class VoxelWorkerSession {
       this.fourDColorHalfExtents = [0, 0, 0, 0];
       this.fourDCenter = [0, 0, 0, 0];
       this.fourDHalfExtents = [0, 0, 0, 0];
+      this.fourDEntryBoxCenter = [0, 0, 0, 0];
     }
 
     // Resolve and prepare worker-local tiling before constructing the seeded

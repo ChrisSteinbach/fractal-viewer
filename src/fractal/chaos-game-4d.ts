@@ -123,15 +123,15 @@ export interface ChaosGame4Result {
    * amplitude.
    */
   bounds: Bounds4;
-  /** Center of the bounds box. */
+  /** Center of the bounds box: where the view's signed-w signal reads zero.
+   * NOT the point the view tumbles about, because one stray point moves it
+   * (`framing-bounds.ts`'s `framingPivot4`). */
   center: Vec4;
   /**
    * EXACT maximum Euclidean 4D distance from {@link center} over every emitted
-   * point (not the box half-diagonal bound). Rotation-invariant under any 4D
-   * view rotation about `center`, so a bounding sphere of this radius stays
-   * valid — and the camera can frame it once — at every tumble angle without
-   * re-running as the view turns (frustum culling in `setPoints4`, framing in
-   * `main.ts`'s `fourDFramingBounds`).
+   * point (not the box half-diagonal bound). Rotation-invariant, so the
+   * frustum-culling sphere `setPoints4` builds from it stays valid at every
+   * tumble angle without re-running as the view turns.
    */
   radius: number;
   /** Exact maximum distance from the 4D ORIGIN over every emitted point.

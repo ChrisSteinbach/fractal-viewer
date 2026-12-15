@@ -66,8 +66,13 @@ they say more.
   `CameraPose` (moves theta/phi/roll, nearest-turn). All honor reduced
   motion.
 - `framing-bounds.ts` — trimmed-quantile bounds (`frameBounds`/`frameRadius`)
-  computed worker-side so nonlinear outliers don't inflate fits. Raw `bounds`
-  still used where every point matters (color normalization, culling). Pure, tested.
+  and the 4D tumble `pivot`, computed worker-side so nonlinear outliers
+  neither inflate fits nor drag the pivot out of the shape. Raw `bounds`
+  still used where every point matters (color normalization, culling), and
+  its midpoint (`center`) stays the zero of the 4D signed-w signal, so the
+  pivot never moves a slice. Samples are read at a moving position inside
+  each stride, never every k-th point: a large Mandelbox map alternates sides
+  per step and an even stride sees only one. Pure, tested.
 - `morph-tween.ts` — replace-load morph driver: per-frame `lerpSystem`
   sampler with pinned seed; main.ts streams intermediates sized by
   `morph-budget.ts`, sends real request on terminal sample. Configurable

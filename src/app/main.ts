@@ -1298,6 +1298,7 @@ async function main(): Promise<void> {
   let activeSolidGeometryFrame: {
     center: Vec4;
     halfExtents: Vec4;
+    boxCenter: Vec4;
     invWAmp: number;
     carrierRadius: number | null;
   } | null = null;
@@ -4846,7 +4847,7 @@ async function main(): Promise<void> {
       scene.setPoints4(
         result.positions,
         result.w,
-        result.center,
+        result.pivot,
         result.radius,
         result.originRadius,
         tiled
@@ -4862,6 +4863,7 @@ async function main(): Promise<void> {
               (b4.maxZ - b4.minZ) / 2,
               (b4.maxW - b4.minW) / 2,
             ],
+        result.center,
         result.tilingOriginRadius,
         result.pointTiling?.availability === "active"
           ? result.pointTiling.kind
@@ -5335,7 +5337,7 @@ async function main(): Promise<void> {
 
   // The bounds a camera fit of the current view should frame: the 4D branch
   // synthesizes a rotation-invariant box (fourDFramingBounds — the framing
-  // radius is a distance-from-center quantile, so one framing holds at every
+  // radius is a distance-from-pivot quantile, so one framing holds at every
   // tumble angle); the 3D branch is the latest run's trimmed-quantile box.
   // Both are the result's outlier-robust frame fields, NOT the raw
   // min/max bounds — a nonlinear variation's sparse flung points used to
@@ -5344,7 +5346,7 @@ async function main(): Promise<void> {
   function attractorFramingBounds(): Bounds | null {
     if (viewIs4D) {
       return fourDResult
-        ? fourDFramingBounds(fourDResult.center, fourDResult.frameRadius)
+        ? fourDFramingBounds(fourDResult.pivot, fourDResult.frameRadius)
         : null;
     }
     return lastResult ? lastResult.frameBounds : null;
@@ -5829,7 +5831,7 @@ async function main(): Promise<void> {
   }
 
   // Snapshot the entry 4D view for a render worker: the current rotor + the
-  // cloud's center/support amplitude, the slice window, and the
+  // cloud's pivot/support amplitude, the slice window, and the
   // "legacy"-palette color dispatch inputs. The flame and voxel start
   // commands declare structurally identical `fourD` blocks, so the one
   // snapshot feeds both. Undefined while the view is 3D — the workers then
@@ -5870,8 +5872,7 @@ async function main(): Promise<void> {
     // range over the explorer's own cloud that buildColors4's radius branch
     // bakes with, so the render's ramp matches the explorer's colors.
     const { positions, w, center: colorCenter } = colorSource;
-    const center = fourDResult.center;
-    const { count } = fourDResult;
+    const { pivot: center, center: boxCenter, count } = fourDResult;
     let radiusMin = Infinity;
     let radiusMax = 0;
     for (let i = 0; i < count; i++) {
@@ -5892,6 +5893,7 @@ async function main(): Promise<void> {
       rotor,
       center,
       halfExtents,
+      boxCenter,
       colorCenter,
       colorHalfExtents,
       invWAmp,
@@ -6499,6 +6501,7 @@ async function main(): Promise<void> {
         let geometry = {
           center: [...fourD.center] as Vec4,
           halfExtents: [...fourD.halfExtents] as Vec4,
+          boxCenter: [...(fourD.boxCenter ?? fourD.center)] as Vec4,
           invWAmp: fourD.invWAmp,
           carrierRadius: null as number | null,
         };
@@ -6512,6 +6515,7 @@ async function main(): Promise<void> {
           geometry = {
             center: [0, 0, 0, 0],
             halfExtents: [radius, radius, radius, radius],
+            boxCenter: [0, 0, 0, 0],
             invWAmp: 1 / Math.max(radius, 1e-6),
             carrierRadius: radius,
           };
@@ -6522,6 +6526,7 @@ async function main(): Promise<void> {
           geometry = {
             center: [...activeSolidGeometryFrame.center],
             halfExtents: [...activeSolidGeometryFrame.halfExtents],
+            boxCenter: [...activeSolidGeometryFrame.boxCenter],
             invWAmp: activeSolidGeometryFrame.invWAmp,
             carrierRadius: activeSolidGeometryFrame.carrierRadius,
           };
@@ -6530,6 +6535,7 @@ async function main(): Promise<void> {
           ...fourD,
           center: geometry.center,
           halfExtents: geometry.halfExtents,
+          boxCenter: geometry.boxCenter,
           invWAmp: geometry.invWAmp,
           ...(geometry.carrierRadius === null
             ? {}

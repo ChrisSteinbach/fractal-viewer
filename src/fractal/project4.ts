@@ -10,16 +10,20 @@ import type { Vec3, Vec4 } from "./types";
  * building a `THREE.Vector4` per iteration.
  *
  * The 4D view projects a point `v = (x, y, z, w)` by rotating about the
- * cloud's 4D center `c` with a row-major 4x4 SO(4) "rotor matrix" `R`, then
+ * cloud's 4D pivot `c` with a row-major 4x4 SO(4) "rotor matrix" `R`, then
  * dropping the rotated `w`:
  *
- *     q = R · (v − c)
- *     p = q.xyz + c.xyz          (projected 3D position)
- *     sRaw = q.w                 (signed w signal — NO c.w add-back)
+ *     p = (R · (v − c)).xyz + c.xyz   (projected 3D position)
+ *     sRaw = (R · (v − b)).w          (signed w signal — NO b.w add-back)
  *
- * `sRaw` skips the `+ c.w` add-back that `p` gets, matching the shader
- * exactly: `FOUR_D_VERTEX` computes `s = clamp(q.w * uInvWAmp4, -1, 1)` from
- * the bare rotated `q.w`, never `q.w + uCenter4.w`.
+ * `b` is the midpoint of the cloud's raw bounds box, and it is not always
+ * `c`: the Points pivot is the trimmed midpoint
+ * (`framing-bounds.ts`'s `framingPivot4`), so that one stray point cannot
+ * make the tumble orbit the shape. The signal stays on `b` because the
+ * amplitude that normalizes it (`rotor4.ts`'s `wSupport` over that same box's
+ * half-extents) is the exact reach of the cloud only when measured from the
+ * box's own midpoint. It also keeps a saved slice on the points it always
+ * cut, whatever the pivot does.
  *
  * {@link composeRotorProjection4} folds the whole `(x, y, z, w) -> (px, py,
  * pz, sRaw)` map into one 4x5 affine (a {@link RotorProjection4}) so a hot
@@ -68,22 +72,23 @@ export function projectedOrigin4(rotor: number[], center: Vec4): Vec3 {
 
 /**
  * Compose the view's rotor + center + xyz-add-back + w-drop into one
- * {@link RotorProjection4} — see this module's doc for the two-step math
- * (`q = R · (v − c)`, `p = q.xyz + c.xyz`, `sRaw = q.w`) this folds into a
- * single affine. `rotor` is a row-major 4x4 SO(4) matrix (16 entries, the
- * same convention as `affine4.ts`'s `rotationMatrix4`), applied exactly as
- * `scene.ts`'s `uRot4` uniform is.
+ * {@link RotorProjection4} — see this module's doc for the math this folds
+ * into a single affine. `rotor` is a row-major 4x4 SO(4) matrix (16 entries,
+ * the same convention as `affine4.ts`'s `rotationMatrix4`), applied exactly
+ * as `scene.ts`'s `uRot4` uniform is. `center` is the pivot.
  *
  * Rows 0-2 (`px`/`py`/`pz`) carry `R`'s corresponding row as their `x, y, z,
  * w` coefficients, with a constant of `center[i] − (R · center)[i]` — the
  * `+ c.xyz` add-back applied once, at compose time, instead of per point.
  * Row 3 (`sRaw`) carries `R`'s row 3 the same way, but its constant is just
- * `−(R · center)[3]` — deliberately NOT `center[3] − (R · center)[3]`,
- * mirroring the shader's missing `+ c.w` (see the module doc).
+ * `−(R · boxCenter)[3]`, with no w add-back (see the module doc). `boxCenter`
+ * defaults to the pivot, which is what an origin-centred tiling carrier or an
+ * exactly sampled subject wants.
  */
 export function composeRotorProjection4(
   rotor: number[],
   center: Vec4,
+  boxCenter: Vec4 = center,
 ): RotorProjection4 {
   const rc = applyRotor4(rotor, center);
   const out = new Float64Array(20);
@@ -98,7 +103,7 @@ export function composeRotorProjection4(
   out[16] = rotor[13];
   out[17] = rotor[14];
   out[18] = rotor[15];
-  out[19] = -rc[3];
+  out[19] = -applyRotor4(rotor, boxCenter)[3];
   return out;
 }
 
