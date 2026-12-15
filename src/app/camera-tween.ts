@@ -111,12 +111,15 @@ interface Chase {
   lastMs: number;
 }
 
-/** In-flight pose glide: a directed smoothstep to a SAVED camera
- * pose — unlike Tween/Chase it moves theta/phi/FOV too, and it times itself
- * (durationMs is the timeline leg's own morph length, not CAMERA_TWEEN_MS). */
-interface PoseTween {
-  startMs: number;
-  durationMs: number;
+/**
+ * A directed move between two camera poses, every field of one: target,
+ * radius, theta, phi, lens and roll. Both angles that wrap (theta, roll)
+ * go by their nearest turn. Timeless: {@link applyCameraPoseGlide} places
+ * the orbit at an eased parameter. {@link CameraTween.glideToPose} (a
+ * classic timeline leg) and `block-view.ts` (a continuous-motion leg) both
+ * move the camera by this one definition.
+ */
+export interface CameraPoseGlide {
   fromRadius: number;
   toRadius: number;
   fromTarget: Vec3;
@@ -129,7 +132,77 @@ interface PoseTween {
   toFov: number;
   fromRoll: number;
   toRoll: number;
+  fromInfiniteZoom: boolean;
   toInfiniteZoom: boolean;
+}
+
+/** The glide from the orbit's live pose to a SAVED one. `fromTheta`
+ * overrides where the azimuth starts, for a caller that composes its own
+ * turntable on top of the glide. */
+export function cameraPoseGlide(
+  orbit: OrbitCamera,
+  pose: CameraPose,
+  fromTheta: number = orbit.spherical.theta,
+): CameraPoseGlide {
+  // Nearest turn: the shortest signed delta (in (-π, π]) from fromTheta to
+  // pose.theta, so the glide never swings the long way round a pose that's
+  // a small angle away but recorded in a different winding.
+  const delta = Math.atan2(
+    Math.sin(pose.theta - fromTheta),
+    Math.cos(pose.theta - fromTheta),
+  );
+  // Roll steers by its nearest turn too (both ends normalized first).
+  const fromRoll = normalizeRoll(orbit.roll);
+  const toFov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
+  return {
+    fromRadius: orbit.spherical.radius,
+    toRadius: pose.radius,
+    fromTarget: [orbit.target[0], orbit.target[1], orbit.target[2]],
+    toTarget: [pose.target[0], pose.target[1], pose.target[2]],
+    fromTheta,
+    toTheta: fromTheta + delta,
+    fromPhi: orbit.spherical.phi,
+    toPhi: pose.phi,
+    fromFov: orbit.fov,
+    toFov,
+    fromRoll,
+    toRoll: fromRoll + normalizeRoll(normalizeRoll(pose.roll ?? 0) - fromRoll),
+    fromInfiniteZoom: orbit.infiniteZoom,
+    toInfiniteZoom: pose.infiniteZoom === true || toFov !== DEFAULT_CAMERA_FOV,
+  };
+}
+
+/** Place `orbit` at eased parameter `t` of `glide` (1 = landed). The
+ * lens-capable path stays armed for the whole move if either end needs it;
+ * the destination's own flag lands with it. */
+export function applyCameraPoseGlide(
+  orbit: OrbitCamera,
+  glide: CameraPoseGlide,
+  t: number,
+): void {
+  // The landing is the saved number itself, not a rounding of it.
+  const mix = (from: number, to: number): number =>
+    t >= 1 ? to : from + (to - from) * t;
+  orbit.spherical.radius = mix(glide.fromRadius, glide.toRadius);
+  for (const axis of [0, 1, 2] as const) {
+    orbit.target[axis] = mix(glide.fromTarget[axis], glide.toTarget[axis]);
+  }
+  orbit.spherical.theta = mix(glide.fromTheta, glide.toTheta);
+  orbit.spherical.phi = mix(glide.fromPhi, glide.toPhi);
+  orbit.fov = mix(glide.fromFov, glide.toFov);
+  const roll = mix(glide.fromRoll, glide.toRoll);
+  orbit.roll = t >= 1 ? normalizeRoll(roll) : roll;
+  orbit.infiniteZoom =
+    glide.toInfiniteZoom || (t < 1 && glide.fromInfiniteZoom);
+}
+
+/** In-flight pose glide: a directed smoothstep to a SAVED camera
+ * pose — unlike Tween/Chase it moves theta/phi/FOV too, and it times itself
+ * (durationMs is the timeline leg's own morph length, not CAMERA_TWEEN_MS). */
+interface PoseTween {
+  startMs: number;
+  durationMs: number;
+  glide: CameraPoseGlide;
 }
 
 /**
@@ -224,25 +297,6 @@ export class CameraTween {
     this.poseTween = null;
   }
 
-  /** Jump the camera straight to a full pose (target/radius/theta/phi/lens) —
-   * the reduced-motion/zero-duration path of {@link glideToPose} and its
-   * {@link finish} completion, clearing all three motion records. */
-  private snapToPose(pose: CameraPose): void {
-    this.orbit.target[0] = pose.target[0];
-    this.orbit.target[1] = pose.target[1];
-    this.orbit.target[2] = pose.target[2];
-    this.orbit.spherical.radius = pose.radius;
-    this.orbit.spherical.theta = pose.theta;
-    this.orbit.spherical.phi = pose.phi;
-    this.orbit.roll = normalizeRoll(pose.roll ?? 0);
-    this.orbit.fov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
-    this.orbit.infiniteZoom =
-      pose.infiniteZoom === true || this.orbit.fov !== DEFAULT_CAMERA_FOV;
-    this.tween = null;
-    this.chase = null;
-    this.poseTween = null;
-  }
-
   /**
    * Frame `bounds` by gliding the orbit target to its center and the radius to
    * the fit distance for `framing`. Under reduced motion, snaps there instantly
@@ -318,54 +372,20 @@ export class CameraTween {
    * fresher intent.
    */
   glideToPose(pose: CameraPose, durationMs: number): void {
-    const fromTheta = this.orbit.spherical.theta;
-    // Nearest turn: the shortest signed delta (in (-π, π]) from fromTheta to
-    // pose.theta, so the glide never swings the long way round a pose that's
-    // a small angle away but recorded in a different winding.
-    const delta = Math.atan2(
-      Math.sin(pose.theta - fromTheta),
-      Math.cos(pose.theta - fromTheta),
-    );
-    const toTheta = fromTheta + delta;
-    // Roll steers by its nearest turn too (both ends normalized first).
-    const fromRoll = normalizeRoll(this.orbit.roll);
-    const toRoll =
-      fromRoll + normalizeRoll(normalizeRoll(pose.roll ?? 0) - fromRoll);
-    const toFov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
-    const toInfiniteZoom =
-      pose.infiniteZoom === true || toFov !== DEFAULT_CAMERA_FOV;
-
-    if (this.reducedMotion() || durationMs <= 0) {
-      this.snapToPose(pose);
-      return;
-    }
-
+    const glide = cameraPoseGlide(this.orbit, pose);
     this.tween = null;
     this.chase = null;
-    this.poseTween = {
-      startMs: this.now(),
-      durationMs,
-      fromRadius: this.orbit.spherical.radius,
-      toRadius: pose.radius,
-      fromTarget: [
-        this.orbit.target[0],
-        this.orbit.target[1],
-        this.orbit.target[2],
-      ],
-      toTarget: [pose.target[0], pose.target[1], pose.target[2]],
-      fromTheta,
-      toTheta,
-      fromPhi: this.orbit.spherical.phi,
-      toPhi: pose.phi,
-      fromFov: this.orbit.fov,
-      toFov,
-      fromRoll,
-      toRoll,
-      toInfiniteZoom,
-    };
+    if (this.reducedMotion() || durationMs <= 0) {
+      applyCameraPoseGlide(this.orbit, glide, 1);
+      // A snap has no approach to unwind: take the pose's own winding.
+      this.orbit.spherical.theta = pose.theta;
+      this.poseTween = null;
+      return;
+    }
+    this.poseTween = { startMs: this.now(), durationMs, glide };
     // Keep the lens-capable path armed for the duration if either endpoint
     // needs it. The exact destination flag lands when the tween completes.
-    this.orbit.infiniteZoom ||= toInfiniteZoom;
+    this.orbit.infiniteZoom ||= glide.toInfiniteZoom;
   }
 
   /**
@@ -380,37 +400,10 @@ export class CameraTween {
    */
   advance(): void {
     if (this.poseTween) {
-      const {
-        startMs,
-        durationMs,
-        fromRadius,
-        toRadius,
-        fromTarget,
-        toTarget,
-        fromTheta,
-        toTheta,
-        fromPhi,
-        toPhi,
-        fromFov,
-        toFov,
-        fromRoll,
-        toRoll,
-        toInfiniteZoom,
-      } = this.poseTween;
+      const { startMs, durationMs, glide } = this.poseTween;
       const t = smoothstep((this.now() - startMs) / durationMs);
-      this.orbit.spherical.radius = fromRadius + (toRadius - fromRadius) * t;
-      this.orbit.target[0] = fromTarget[0] + (toTarget[0] - fromTarget[0]) * t;
-      this.orbit.target[1] = fromTarget[1] + (toTarget[1] - fromTarget[1]) * t;
-      this.orbit.target[2] = fromTarget[2] + (toTarget[2] - fromTarget[2]) * t;
-      this.orbit.spherical.theta = fromTheta + (toTheta - fromTheta) * t;
-      this.orbit.spherical.phi = fromPhi + (toPhi - fromPhi) * t;
-      this.orbit.fov = fromFov + (toFov - fromFov) * t;
-      this.orbit.roll =
-        t >= 1 ? normalizeRoll(toRoll) : fromRoll + (toRoll - fromRoll) * t;
-      if (t >= 1) {
-        this.orbit.infiniteZoom = toInfiniteZoom;
-        this.poseTween = null;
-      }
+      applyCameraPoseGlide(this.orbit, glide, t);
+      if (t >= 1) this.poseTween = null;
       return;
     }
     if (this.tween) {
@@ -455,24 +448,8 @@ export class CameraTween {
    */
   finish(): void {
     if (this.poseTween) {
-      const {
-        toTarget,
-        toRadius,
-        toTheta,
-        toPhi,
-        toFov,
-        toRoll,
-        toInfiniteZoom,
-      } = this.poseTween;
-      this.snapToPose({
-        target: toTarget,
-        radius: toRadius,
-        theta: toTheta,
-        phi: toPhi,
-        fov: toFov,
-        roll: toRoll,
-        infiniteZoom: toInfiniteZoom,
-      });
+      applyCameraPoseGlide(this.orbit, this.poseTween.glide, 1);
+      this.poseTween = null;
       return;
     }
     const end = this.tween ?? this.chase;

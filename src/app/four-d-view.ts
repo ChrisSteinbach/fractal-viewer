@@ -211,11 +211,19 @@ export class FourDView {
    * receiving session that rewrote it would copy back a DIFFERENT document
    * than it was sent — a share link must be a fixed point (the family gate
    * checks exactly that). So the document keeps the sender's fraction, and
-   * only what is drawn follows the plane. */
-  effectiveSliceCenter(support: number): number {
-    return this.sliceWValue !== undefined && support > 0
+   * only what is drawn follows the plane.
+   *
+   * `bounded` false reads the plane without the slider's [-1, 1] clamp,
+   * for a renderer whose system has outgrown the cloud `support` was
+   * measured on (a continuous-motion Surface leg into a larger system):
+   * there the clamp would move the slice to a plane nobody saved. */
+  effectiveSliceCenter(support: number, bounded = true): number {
+    if (this.sliceWValue === undefined || !(support > 0)) {
+      return this.sliceCenter;
+    }
+    return bounded
       ? normalizedSliceCenter(this.sliceWValue, support)
-      : this.sliceCenter;
+      : this.sliceWValue / support;
   }
 
   /** Record the world plane the CURRENT normalized centre sits on, for a
@@ -326,6 +334,32 @@ export class FourDView {
   }
 }
 
+/**
+ * The view between two saved poses at eased parameter `t`: the rotor
+ * slerps, and the slice's centre and thickness lerp. `sliceOn` and
+ * `sliceRelColor` are the arrival's throughout, since a binary can't fade.
+ * The world plane lerps too when BOTH ends name one, and is absent
+ * otherwise: half a plane names nothing. A glide's last frame should apply
+ * the arrival itself, the one pose that carries its own plane verbatim.
+ */
+export function lerpFourDPose(
+  from: FourDPose,
+  to: FourDPose,
+  t: number,
+): FourDPose {
+  const mix = (a: number, b: number): number => a + (b - a) * t;
+  return {
+    pair: slerpRotorPair(from.pair, to.pair, t),
+    sliceOn: to.sliceOn,
+    sliceRelColor: to.sliceRelColor,
+    sliceCenter: mix(from.sliceCenter, to.sliceCenter),
+    sliceThickness: mix(from.sliceThickness, to.sliceThickness),
+    ...(from.sliceW !== undefined && to.sliceW !== undefined
+      ? { sliceW: mix(from.sliceW, to.sliceW) }
+      : {}),
+  };
+}
+
 /** In-flight rotor/slice glide: a directed smoothstep to a SAVED
  * {@link FourDPose} — the 4D sibling of `camera-tween.ts`'s `PoseTween`. Only
  * the rotor and the two continuous slice scalars — CENTER and
@@ -335,9 +369,7 @@ export class FourDView {
 interface FourDGlide {
   startMs: number;
   durationMs: number;
-  fromPair: RotorPair;
-  fromCenter: number;
-  fromThickness: number;
+  from: FourDPose;
   to: FourDPose;
 }
 
@@ -391,14 +423,10 @@ export class FourDTween {
       this.glide = null;
       return;
     }
-    this.glide = {
-      startMs: this.now(),
-      durationMs,
-      fromPair: this.view.pose().pair,
-      fromCenter: this.view.sliceCenter,
-      fromThickness: this.view.sliceThickness,
-      to: pose,
-    };
+    // Plane-less (see `advance`): this glide flies over a cloud that is
+    // itself morphing, so there is no one support to read a world plane on.
+    const { sliceW: _plane, ...from } = this.view.pose();
+    this.glide = { startMs: this.now(), durationMs, from, to: pose };
   }
 
   /**
@@ -415,8 +443,7 @@ export class FourDTween {
    */
   advance(): void {
     if (!this.glide) return;
-    const { startMs, durationMs, fromPair, fromCenter, fromThickness, to } =
-      this.glide;
+    const { startMs, durationMs, from, to } = this.glide;
     const t = smoothstep((this.now() - startMs) / durationMs);
     // The landing frame applies the TARGET itself rather than its own t=1
     // interpolation: the two agree on every number, but only the target
@@ -427,13 +454,7 @@ export class FourDTween {
       this.glide = null;
       return;
     }
-    this.view.applyPose({
-      pair: slerpRotorPair(fromPair, to.pair, t),
-      sliceOn: to.sliceOn,
-      sliceRelColor: to.sliceRelColor,
-      sliceCenter: fromCenter + (to.sliceCenter - fromCenter) * t,
-      sliceThickness: fromThickness + (to.sliceThickness - fromThickness) * t,
-    });
+    this.view.applyPose(lerpFourDPose(from, to, t));
   }
 
   /** Cancel any in-flight glide outright, without moving the view — a user

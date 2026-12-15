@@ -330,7 +330,7 @@ Read the named file's entry before changing a module.
   `color-picker-anchor`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
-  `block-motion`, `drift`, `drift-policy`, `build-replay`, `exposure`,
+  `block-motion`, `block-view`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`,

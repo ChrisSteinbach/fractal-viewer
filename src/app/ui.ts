@@ -9563,7 +9563,7 @@ export class Ui {
     if (isMotionBlockMode(step.mode)) {
       const renderer = step.mode === "flame" ? "Flame" : "Surface";
       toggle.title = on
-        ? `Continuous motion: orbits while morphing in ${renderer} — click to turn off`
+        ? `Continuous motion: orbits while morphing in ${renderer}, gliding between saved views — click to turn off`
         : `Keep orbiting through this keyframe, morphing in ${renderer}`;
       toggle.addEventListener("click", () =>
         this.handlers?.onTimelineStepMotion(step.id, !on),

@@ -1565,7 +1565,12 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   converged still is identical run to run, residual noise included.
   A Flame or Surface row's **↻** flag puts its keyframe in a
   continuous-motion block: neighbouring flagged keyframes of one renderer
-  play with the orbit or tumble running and morph in place. Each flagged
+  play with the orbit or tumble running and morph in place. The view eases
+  from each keyframe's saved one to the next as they morph: distance, target,
+  tilt, zoom and the 4D slice arrive exactly as saved, while the angle is the
+  saved one plus however far the orbit or tumble has turned since the block
+  began. Dragging or zooming a Surface render mid-morph takes the camera over.
+  Each flagged
   Surface row after another says what its leg will do, judged as you author
   by the player's own verdict (`surface-leg-verdict.ts`): "Morphs in
   Surface.", a brief re-render, or "Plays as Points:" with the reason and

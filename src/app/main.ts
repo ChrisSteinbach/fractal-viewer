@@ -22,26 +22,17 @@ import {
 } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
-import { wSupport } from "./rotor4";
-import type { RotorPair } from "./rotor4";
+import { rotorMatrix, wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
-import {
-  AUTO_ORBIT_RATE,
-  blockSegments,
-  motionDistance,
-  orbitThetaOffset,
-} from "./block-motion";
+import { AUTO_ORBIT_RATE, blockSegments, motionDistance } from "./block-motion";
 import type { MotionSegment } from "./block-motion";
+import { BlockView } from "./block-view";
+import type { SavedBlockView } from "./block-view";
 import { flameLookMorph } from "../fractal/flame-look-morph";
 import type { FlameLook } from "../fractal/flame-look-morph";
 import { canonicalJson, lerpSystem } from "../fractal/morph";
-import {
-  FourDTween,
-  FourDView,
-  tumbleRotor,
-  viewTransition,
-} from "./four-d-view";
+import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
   fourDWorkerViewNeedsRebuild,
@@ -783,9 +774,11 @@ interface SurfaceStateProbe {
   session: number;
   /** The continuous-motion block running in the session, or null:
    * `session` is the one it swaps into, `swappable` whether its kind swaps
-   * in place, `leg` whether an inside leg is in flight. `pose` is the
-   * block clock's camera: the 3D orbit's theta, or the 4D rotor pair's
-   * eight components (p then q). `blend` is the last accepted swap's leg
+   * in place, `leg` whether an inside leg is in flight. `pose` is what the
+   * block clock turns: the 3D orbit's theta, or the 4D rotor pair's eight
+   * components (p then q). `camera` is the rest of the orbit camera, which
+   * only a leg's glide moves, and `sliceW` the world plane the 4D tracer
+   * draws (null in 3D). `blend` is the last accepted swap's leg
    * parameter, `onDocument` whether that swap installed the document's
    * own system, and `maps` how many active maps it installed (each null
    * before the block's first swap). */
@@ -794,6 +787,14 @@ interface SurfaceStateProbe {
     swappable: boolean;
     leg: boolean;
     pose: number[];
+    camera: {
+      target: number[];
+      radius: number;
+      phi: number;
+      fov: number;
+      roll: number;
+    };
+    sliceW: number | null;
     blend: number | null;
     onDocument: boolean | null;
     maps: number | null;
@@ -1939,6 +1940,7 @@ async function main(): Promise<void> {
     show: timelinePlayer,
     reducedMotion: prefersReducedMotion,
     onStopped: (notify) => {
+      landMotionBlock();
       landSurfaceMotionBlock();
       endMotionBlock();
       timelinePlaybackMeshRelease?.();
@@ -2020,8 +2022,9 @@ async function main(): Promise<void> {
   // ── Continuous-motion blocks ──────────────────────────────────────────
   // A contiguous run of flagged Flame keyframes (timeline.ts's
   // motionLegKind) plays with the automatic view motion running and the
-  // legs between them morphing IN FLAME: every frame commits the motion
-  // clock's pose (block-motion.ts) and the leg's interpolated system + look
+  // legs between them morphing IN FLAME: every frame commits the block's
+  // view (block-view.ts: the motion clock's orbit or tumble over a glide
+  // between the saved views) and the leg's interpolated system + look
   // to the live flame session in place (the worker's setSystem), reseeded
   // to the block's one seed so residual noise holds still. The offline
   // export awaits each frame's convergence (motion-export's two-phase
@@ -2035,8 +2038,7 @@ async function main(): Promise<void> {
     segments: MotionSegment[];
     startMs: number;
     nonFlat: boolean;
-    baseTheta: number;
-    basePair: RotorPair | null;
+    view: BlockView;
     seed: number;
     /** The in-flight inside leg, or null during a hold. */
     leg: {
@@ -2080,6 +2082,53 @@ async function main(): Promise<void> {
     };
   }
 
+  /** True from a 4D block's first glide until the next 4D cloud lands: the
+   * view may sit on a slice plane the landed cloud does not reach, its
+   * system being the block's entry keyframe's (see pushSurface4View). */
+  let sliceOutgrewCloud = false;
+
+  /** A starting block's view, at rest where its entry leg left it. */
+  function createBlockView(fourD: boolean): BlockView {
+    return new BlockView(
+      orbit,
+      fourD
+        ? {
+            view: fourDView,
+            support: (pair) => scene.fourDWSupport(rotorMatrix(pair)),
+          }
+        : null,
+    );
+  }
+
+  /** An inside leg starts: ease the block's view to the arriving
+   * keyframe's saved one. Any classic glide still running gives way. */
+  function glideBlockView(view: BlockView, saved: SavedBlockView): void {
+    cameraTween.cancel();
+    fourDTween.cancel();
+    view.glideTo(saved);
+    if (view.baseRotor !== null) sliceOutgrewCloud = true;
+  }
+
+  /** Place the block's view (BlockView.advance) and push what follows it
+   * to the scene: the camera, the zoom readout and its Surface detail
+   * depth when the lens moved, and in 4D the rotor the slice fraction is
+   * read against, which is the one WITHOUT the tumble, so a saved plane
+   * keeps meaning the same fraction while the tumble runs. */
+  function advanceBlockView(
+    view: BlockView,
+    distance: number,
+    t: number,
+  ): void {
+    const { fov, infiniteZoom } = orbit;
+    const landedFourD = view.advance(distance, t);
+    if (orbit.fov !== fov || orbit.infiniteZoom !== infiniteZoom) {
+      syncContinuousZoomUi();
+    }
+    if (view.baseRotor !== null) scene.setRot4(rotorMatrix(view.baseRotor));
+    scene.applyCamera(orbit);
+    if (landedFourD) syncFourDSliceUi();
+  }
+
   function endMotionBlock(): void {
     pendingMotionBlock = null;
     motionBlock = null;
@@ -2091,6 +2140,24 @@ async function main(): Promise<void> {
     surfaceMotionBlockLastSwap = null;
     surfaceMotionBlockWebglDe = null;
     surfaceEntrySystem = null;
+  }
+
+  /** Playback ended (stopped, or ran out) with a Flame leg in flight:
+   * commit its arrival, system, look and saved view, so the flame left
+   * converging is the document's. The caller ends the block next. */
+  function landMotionBlock(): void {
+    const block = motionBlock;
+    if (block === null || block.leg === null) return;
+    const now = nowMs();
+    if (state.renderMode === "flame" && activeFlameNonFlat === block.nonFlat) {
+      commitMotionBlockFrame(block, now, 1);
+    } else {
+      advanceBlockView(
+        block.view,
+        motionDistance(block.segments, now - block.startMs),
+        1,
+      );
+    }
   }
 
   /** Playback ended (stopped, or ran out): land the Surface block's leg on
@@ -2136,8 +2203,7 @@ async function main(): Promise<void> {
       segments: blockSegments(timeline.all(), pending.first),
       startMs: now,
       nonFlat: activeFlameNonFlat,
-      baseTheta: orbit.spherical.theta,
-      basePair: activeFlameNonFlat ? fourDView.pose().pair : null,
+      view: createBlockView(activeFlameNonFlat),
       seed: activeFlameSeed,
       leg: null,
     };
@@ -2171,9 +2237,13 @@ async function main(): Promise<void> {
 
   /** An inside leg: adopt the arriving document now (a classic leg's own
    * stance — the document jumps, the display morphs) and let the block's
-   * per-frame commit blend system and look across `morphMs`. No Points
-   * morph, no pose glide, no render exit, no hold. */
-  function launchMotionBlockLeg(next: AppState, morphMs: number): void {
+   * per-frame commit blend system, look and view across `morphMs`. No
+   * Points morph, no render exit, no hold. */
+  function launchMotionBlockLeg(
+    next: AppState,
+    saved: SavedBlockView,
+    morphMs: number,
+  ): void {
     const block = motionBlock;
     if (block === null) return;
     editSession.beginEdit("replace");
@@ -2194,15 +2264,13 @@ async function main(): Promise<void> {
       startMs: nowMs(),
       ms: morphMs,
     };
+    glideBlockView(block.view, saved);
     refreshUi();
   }
 
-  /**
-   * One block frame: the motion clock's pose and the leg's interpolated
-   * system/look, committed to the flame session as an in-place restart.
-   * Polled from tickLogic every frame; live playback throttles commits,
-   * the offline export commits every frame and awaits its convergence.
-   */
+  /** One Flame block frame, polled from tickLogic: live playback throttles
+   * commits, the offline export commits every frame and awaits its
+   * convergence. */
   function tickMotionBlock(now: number): void {
     const block = motionBlock;
     if (block === null) return;
@@ -2211,57 +2279,62 @@ async function main(): Promise<void> {
       state.renderMode !== "flame" ||
       activeFlameNonFlat !== block.nonFlat
     ) {
+      landMotionBlock();
       endMotionBlock();
       return;
     }
+    const leg = block.leg;
+    const t = leg === null ? 0 : leg.ms > 0 ? (now - leg.startMs) / leg.ms : 1;
+    if (
+      offlineExport === null &&
+      t < 1 &&
+      now - motionBlockLastLiveCommitMs < MOTION_BLOCK_LIVE_COMMIT_MS
+    ) {
+      return;
+    }
+    motionBlockLastLiveCommitMs = now;
+    commitMotionBlockFrame(block, now, t);
+  }
+
+  /**
+   * One block frame: the block's view and, with a leg in flight at
+   * progress `t`, its interpolated system/look (1 lands it), committed to
+   * the flame session as an in-place restart.
+   */
+  function commitMotionBlockFrame(
+    block: ActiveMotionBlock,
+    now: number,
+    t: number,
+  ): void {
     let system = currentMorphSystem();
     let look = flameLookOf(state);
     let schedule = state.schedule ?? null;
     let depthLift = state.depthLift ?? null;
-    let legDone = false;
+    const eased = smoothstep(t);
     const leg = block.leg;
     if (leg !== null) {
-      const t = leg.ms > 0 ? (now - leg.startMs) / leg.ms : 1;
-      const eased = smoothstep(t);
       system = lerpSystem(leg.from, leg.to, eased);
       look = leg.look(eased);
       if (eased < 0.5) {
         schedule = leg.fromSchedule ?? null;
         depthLift = leg.fromDepthLift ?? null;
       }
-      legDone = t >= 1;
+      if (t >= 1) block.leg = null;
     }
-    if (
-      offlineExport === null &&
-      !legDone &&
-      now - motionBlockLastLiveCommitMs < MOTION_BLOCK_LIVE_COMMIT_MS
-    ) {
-      return;
-    }
-    motionBlockLastLiveCommitMs = now;
-    if (legDone) block.leg = null;
     flameLookOverride = block.leg !== null ? look : null;
-    // The pose rides the SAME setSystem restart (one restart per frame, so
-    // no stale budget-met chunk from a separate pose restart can satisfy
-    // the export's frame wait).
-    const distance = motionDistance(block.segments, now - block.startMs);
-    let pose:
-      | { fourDView: ReturnType<typeof fourDWorkerView> }
-      | { projection: ReturnType<typeof scene.flameProjectionMatrix> };
-    if (block.nonFlat && block.basePair !== null) {
-      fourDView.applyPose({
-        ...fourDView.pose(),
-        pair: tumbleRotor(block.basePair, distance),
-      });
-      pose = { fourDView: fourDWorkerView() };
-    } else {
-      orbit.spherical.theta = block.baseTheta + orbitThetaOffset(distance);
-      scene.applyCamera(orbit);
-      pose = { projection: scene.flameProjectionMatrix() };
-    }
+    // The view rides the SAME setSystem restart (one restart per frame, so
+    // no stale budget-met chunk from a separate view restart can satisfy
+    // the export's frame wait). A 4D frame moves both halves of it: the
+    // rotor and slice, and the orbit camera that looks at them.
+    advanceBlockView(
+      block.view,
+      motionDistance(block.segments, now - block.startMs),
+      eased,
+    );
     flameSession.post({
-      ...pose,
       type: "setSystem",
+      projection: scene.flameProjectionMatrix(),
+      ...(block.nonFlat ? { fourDView: fourDWorkerView() } : {}),
       transforms: system.transforms,
       finalTransform: system.finalTransform,
       order: system.symmetry.order,
@@ -2296,7 +2369,8 @@ async function main(): Promise<void> {
   // The Flame blocks' Surface twin. The entry leg plays classically and
   // holds until the Surface session's first frame; the motion clock then
   // starts (the 3D orbit, or the 4D tumble pushed to the slice tracer) and
-  // runs through every hold. Each inside leg morphs IN the live session:
+  // runs through every hold, over the view easing from keyframe to keyframe
+  // (block-view.ts). Each inside leg morphs IN the live session:
   // a swap builds the eased lerpSystem sample's frame the way the session's
   // entry builds its own (surface-block-frame.ts), installs it in place
   // (the compute renderer's setSystem beside the scene's placement-only
@@ -2316,9 +2390,7 @@ async function main(): Promise<void> {
     /** The session the block swaps into: surfaceCompileToken at activation.
      * Any re-entry ends the block. */
     sessionToken: number;
-    baseTheta: number;
-    /** The 4D tumble's base, or null for a 3D session's orbit. */
-    basePair: RotorPair | null;
+    view: BlockView;
     /** What the session's entry fixed, or null when its kind cannot swap
      * in place (the subject-block kinds): the motion still plays. */
     session: SurfaceBlockSession | null;
@@ -2409,8 +2481,7 @@ async function main(): Promise<void> {
       segments: blockSegments(timeline.all(), pending.first),
       startMs: now,
       sessionToken: surfaceCompileToken,
-      baseTheta: orbit.spherical.theta,
-      basePair: surfaceSessionIs4D ? fourDView.pose().pair : null,
+      view: createBlockView(surfaceSessionIs4D),
       session:
         kind === null
           ? null
@@ -2515,14 +2586,15 @@ async function main(): Promise<void> {
   }
 
   /** An inside leg: adopt the arriving document now (the Flame blocks'
-   * stance) and let the block's swaps morph the session across `morphMs`.
-   * No Points morph and no pose glide. A swapped leg has no session entry
-   * and no hold; an entering one re-enters the session once on its
-   * departure end and holds the schedule until that session's first frame
-   * (startEnteredSurfaceLeg), the motion paused with it. */
+   * stance) and let the block's swaps morph the session across `morphMs`,
+   * its view easing to the `saved` one. No Points morph. A swapped leg has
+   * no session entry and no hold; an entering one re-enters the session
+   * once on its departure end and holds the schedule until that session's
+   * first frame (startEnteredSurfaceLeg), the motion paused with it. */
   function launchSurfaceBlockLeg(
     next: AppState,
     admitted: SurfaceMotionLegAdmission,
+    saved: SavedBlockView,
     morphMs: number,
     arrival: number,
   ): void {
@@ -2557,6 +2629,7 @@ async function main(): Promise<void> {
       ms: morphMs,
     };
     block.leg = leg;
+    glideBlockView(block.view, saved);
     surfaceMotionBlockLUT = undefined;
     surfaceMotionBlockBalloonLUT = undefined;
     refreshUi();
@@ -2734,14 +2807,38 @@ async function main(): Promise<void> {
     return null;
   }
 
-  /** An engine refused a frame mid-leg: land the arrival's look, re-enter
-   * the session on the arrival the document already holds, and restart the
-   * block's motion from there once its first frame draws. */
+  /** Place the block's view at `now`, its leg's glide at eased `t`. A leg
+   * still entering its session holds the block's motion at the instant the
+   * entry began. */
+  function advanceSurfaceBlockView(
+    block: ActiveSurfaceMotionBlock,
+    now: number,
+    t: number,
+  ): void {
+    advanceBlockView(
+      block.view,
+      motionDistance(
+        block.segments,
+        (block.leg?.entering?.sinceMs ?? now) - block.startMs,
+      ),
+      t,
+    );
+    // Pushed here, not left to tickRender: the export's compute force
+    // frame assembles its spec before tickRender runs.
+    if (surfaceSessionIs4D) pushSurface4View();
+  }
+
+  /** An engine refused a frame mid-leg: land the arrival's look and saved
+   * view, re-enter the session on the arrival the document already holds,
+   * and restart the block's motion from there once its first frame draws. */
   function reenterSurfaceMotionLeg(leg: SurfaceMotionLeg, why: string): void {
     console.info(
       `Timeline: continuous-motion Surface leg re-enters the render mid-leg (${why}).`,
     );
     applySurfaceBlockLook(leg.look(1));
+    if (surfaceMotionBlock !== null) {
+      advanceSurfaceBlockView(surfaceMotionBlock, nowMs(), 1);
+    }
     endMotionBlock();
     pendingMotionBlock = { first: leg.arrival };
     timelinePlayer.hold();
@@ -2751,11 +2848,13 @@ async function main(): Promise<void> {
 
   /** The block is ending with a leg in flight (a stop, or the run's end
    * landing before the leg's last swap): install the arrival the document
-   * already holds, so the frame left on screen is the document's. */
+   * already holds and land on its saved view, so the frame left on screen
+   * is the document's. */
   function finishSurfaceMotionLeg(): void {
     const block = surfaceMotionBlock;
     const leg = block?.leg ?? null;
     if (block === null || leg === null) return;
+    advanceSurfaceBlockView(block, nowMs(), 1);
     block.leg = null;
     if (leg.entering !== null) {
       // Every re-entry below installs afresh and requests its own grid.
@@ -2809,28 +2908,21 @@ async function main(): Promise<void> {
       state.renderMode !== "surface" ||
       (entering === null && surfaceCompileToken !== block.sessionToken)
     ) {
+      // The session went away under the block. A leg in flight had already
+      // adopted its arrival's document: leave that keyframe's view on it.
+      if (block.leg !== null) advanceSurfaceBlockView(block, now, 1);
       endMotionBlock();
       return;
     }
-    const distance = motionDistance(
-      block.segments,
-      (entering?.sinceMs ?? now) - block.startMs,
-    );
-    if (block.basePair !== null) {
-      fourDView.applyPose({
-        ...fourDView.pose(),
-        pair: tumbleRotor(block.basePair, distance),
-      });
-      // Pushed here, not left to tickRender: the export's compute force
-      // frame assembles its spec before tickRender runs.
-      pushSurface4View();
-    } else {
-      orbit.spherical.theta = block.baseTheta + orbitThetaOffset(distance);
-      scene.applyCamera(orbit);
-    }
     const leg = block.leg;
+    const t =
+      leg === null || entering !== null
+        ? 0
+        : leg.ms > 0
+          ? (now - leg.startMs) / leg.ms
+          : 1;
+    advanceSurfaceBlockView(block, now, smoothstep(t));
     if (leg === null || entering !== null) return;
-    const t = leg.ms > 0 ? (now - leg.startMs) / leg.ms : 1;
     const legDone = t >= 1;
     if (
       offlineExport === null &&
@@ -2860,12 +2952,13 @@ async function main(): Promise<void> {
     const motion = motionLegKind(steps, index);
     if (motion === "inside") {
       const next = fromSnapshot(snap, state);
+      const saved: SavedBlockView = { camera: snap.camera, fourD: snap.fourD };
       // A block is one render mode's run, so the arriving step's mode says
       // which player the leg belongs to.
       if (step.mode === "surface") {
         const admitted = admitSurfaceMotionLeg(next);
         if (!("refusal" in admitted)) {
-          launchSurfaceBlockLeg(next, admitted, step.morphMs, index);
+          launchSurfaceBlockLeg(next, admitted, saved, step.morphMs, index);
           return true;
         }
         // Not drawable in place (see admitSurfaceMotionLeg): play the leg
@@ -2874,7 +2967,7 @@ async function main(): Promise<void> {
           `Timeline: continuous-motion Surface leg re-enters the render (${admitted.refusal}).`,
         );
       } else if (canMorphInBlock(next)) {
-        launchMotionBlockLeg(next, step.morphMs);
+        launchMotionBlockLeg(next, saved, step.morphMs);
         return true;
       } else {
         // Not swappable in place (see canMorphInBlock): play the leg
@@ -2928,6 +3021,7 @@ async function main(): Promise<void> {
    * panel closed when playback started, so nothing else on screen says so.
    */
   function finishTimelinePlayback(): void {
+    landMotionBlock();
     landSurfaceMotionBlock();
     endMotionBlock();
     timelinePlaybackMeshRelease?.();
@@ -4228,7 +4322,9 @@ async function main(): Promise<void> {
     if (surfaceCaptureFlight) return;
     scene.setSurface4View(
       fourDView.matrix(),
-      liveSliceCenter(),
+      // A block's leg can install a system larger than the cloud the slice
+      // fraction is read against; the tracer takes the saved plane itself.
+      fourDView.effectiveSliceCenter(scene.fourDWSupport(), !sliceOutgrewCloud),
       // Sessions whose fold set breaks segment exactness clamp the slab
       // thickness to 0 (the row is hidden too).
       surface4SlabAvailable ? fourDView.sliceThickness : 0,
@@ -4312,6 +4408,8 @@ async function main(): Promise<void> {
     // "user reached in" contract every chokepoint gives the exports.
     stopMotionExportIfRunning();
     fourDTween.cancel();
+    motionBlock?.view.releaseFourD();
+    surfaceMotionBlock?.view.releaseFourD();
     loadHints.clearPose();
   }
 
@@ -4737,6 +4835,7 @@ async function main(): Promise<void> {
       // the live rotor/projection. Color likewise lives in the shader (or is
       // rebaked just below), so the result carries no color buffer.
       fourDResult = result;
+      sliceOutgrewCloud = false;
       // Canonical recolor metadata can add 16 bytes per tiled point. The
       // opposite-dimensional cache is never displayed and a later dimension
       // flip arrives with its own replacement result, so release it here
@@ -5421,7 +5520,13 @@ async function main(): Promise<void> {
   // own here: it polls interactions' gestureActive() each frame instead, and
   // composes with the tween anyway — theta vs. radius/target, disjoint
   // fields.)
-  const cancelTween = (): void => cameraTween.cancel();
+  // A continuous-motion Surface leg's glide gives way the same way; a Flame
+  // block's does not, since Flame's canvas takes no camera input to give way
+  // to.
+  const cancelTween = (): void => {
+    cameraTween.cancel();
+    surfaceMotionBlock?.view.releaseCamera();
+  };
   const cancelTweenOptions: AddEventListenerOptions = {
     capture: true,
     passive: true,
@@ -15064,13 +15169,13 @@ async function main(): Promise<void> {
     },
     onAutoMotionToggle: applyAutoMotionToggle,
     onContinuousZoomToggle: (checked) => {
-      cameraTween.cancel();
+      cancelTween();
       orbit.setInfiniteZoom(checked);
       syncContinuousZoomUi();
       scene.invalidate();
     },
     onContinuousZoomReset: () => {
-      cameraTween.cancel();
+      cancelTween();
       orbit.resetLens();
       fitCameraToAttractor();
       syncContinuousZoomUi();
@@ -16310,9 +16415,17 @@ async function main(): Promise<void> {
                 swappable: surfaceMotionBlock.session !== null,
                 leg: surfaceMotionBlock.leg !== null,
                 pose:
-                  surfaceMotionBlock.basePair !== null
+                  surfaceMotionBlock.view.baseRotor !== null
                     ? [...fourDView.pose().pair.p, ...fourDView.pose().pair.q]
                     : [orbit.spherical.theta],
+                camera: {
+                  target: [...orbit.target],
+                  radius: orbit.spherical.radius,
+                  phi: orbit.spherical.phi,
+                  fov: orbit.fov,
+                  roll: orbit.roll,
+                },
+                sliceW: surfaceSessionIs4D ? scene.surfaceSliceW : null,
                 blend: surfaceMotionBlockLastSwap?.blend ?? null,
                 onDocument:
                   surfaceMotionBlockLastSwap === null

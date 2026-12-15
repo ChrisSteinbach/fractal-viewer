@@ -1,6 +1,7 @@
 import {
   FourDView,
   FourDTween,
+  lerpFourDPose,
   tumbleRotor,
   viewTransition,
 } from "./four-d-view";
@@ -731,6 +732,13 @@ describe("FourDView world slice plane", () => {
     expect(view.effectiveSliceCenter(2)).toBe(1);
   });
 
+  it("reads a world plane beyond the cloud unclamped for a system that outgrew it", () => {
+    const view = new FourDView();
+    view.applyPose(posed({ sliceW: 5 }));
+
+    expect(view.effectiveSliceCenter(2, false)).toBe(2.5);
+  });
+
   it("forgets the world plane on a fresh-visit reset", () => {
     const view = new FourDView();
     view.applyPose(posed({ sliceW: 0.1 }));
@@ -755,5 +763,28 @@ describe("tumbleRotor", () => {
 
     const closed = rotorMatrix(tumbleRotor(start, distance));
     view.matrix().forEach((v, k) => expect(v).toBeCloseTo(closed[k], 9));
+  });
+});
+
+describe("lerpFourDPose", () => {
+  const pose = (over: Partial<FourDPose> = {}): FourDPose => ({
+    pair: identityRotorPair(),
+    sliceOn: false,
+    sliceCenter: 0,
+    sliceThickness: 0,
+    sliceRelColor: false,
+    ...over,
+  });
+
+  it("lerps the world plane between two poses that both name one", () => {
+    const mid = lerpFourDPose(pose({ sliceW: 1 }), pose({ sliceW: 3 }), 0.25);
+
+    expect(mid.sliceW).toBeCloseTo(1.5);
+  });
+
+  it("names no world plane when only one end does", () => {
+    const mid = lerpFourDPose(pose({ sliceW: 1 }), pose(), 0.25);
+
+    expect("sliceW" in mid).toBe(false);
   });
 });

@@ -443,8 +443,9 @@ export type FlameWorkerCommand =
        * camera projection the `start` froze and restarts the accumulation,
        * so the next chunk re-projects the attractor from the new angle. A
        * 4D session refuses (its composed rotor+camera projection is
-       * `setFourDView`'s subject — a camera change there is a design
-       * question, and the export driver never posts one). The LIVE flame
+       * `setFourDView`'s subject, and the motion clip moves only the
+       * rotor); a timeline block that moves both commits them through
+       * `setSystem`. The LIVE flame
        * view stays frozen: no gesture or camera drag routes here — only the
        * record path commits, deliberately, one full restart per frame.
        */
