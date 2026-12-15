@@ -538,6 +538,7 @@ const DOF_FRAGMENT = /* glsl */ `
 const FOUR_D_PROJECT_POINT_GLSL = /* glsl */ `
   uniform mat4 uRot4;
   uniform vec4 uCenter4;
+  uniform vec4 uBoxCenter4;
   uniform float uInvWAmp4;
   uniform float uIntensity;
   uniform float uSliceOn;
@@ -556,12 +557,14 @@ const FOUR_D_PROJECT_POINT_GLSL = /* glsl */ `
     out vec3 projectedColor,
     out float slice
   ) {
-    // Rotate about the cloud's 4D center so the projection tumbles in place,
+    // Rotate about the cloud's 4D pivot so the projection tumbles in place,
     // then project orthographically to 3D by dropping the rotated w.
-    vec4 q = uRot4 * (vec4(position, w) - uCenter4);
-    projected = q.xyz + uCenter4.xyz;
+    vec4 v = vec4(position, w);
+    projected = (uRot4 * (v - uCenter4)).xyz + uCenter4.xyz;
 
-    // Signed rotated w, normalized by the LARGEST |rotated w| the cloud's 4D
+    // Signed rotated w, measured from the bounds box's own midpoint (the
+    // pivot ignores strays and can sit elsewhere, see project4.ts) and
+    // normalized by the LARGEST |rotated w| the cloud's 4D
     // bounds box allows at THIS rotation (its support function in the
     // rotated-w direction — recomputed CPU-side whenever the tumble advances,
     // see updateWAmp4). Dividing by the rotation-INVARIANT 4D radius instead
@@ -570,7 +573,7 @@ const FOUR_D_PROJECT_POINT_GLSL = /* glsl */ `
     // gray; the support bound keeps the full diverging ramp in play at
     // every angle. The clamp only swallows Float32 rounding dust — the
     // support function bounds every stored point.
-    float s = clamp(q.w * uInvWAmp4, -1.0, 1.0);
+    float s = clamp((uRot4 * (v - uBoxCenter4)).w * uInvWAmp4, -1.0, 1.0);
 
     // Diverging palette: sign picks the side (or, for the baked attribute
     // modes, uUseAttrColor swaps in the per-point attribute), magnitude drives
@@ -1098,6 +1101,10 @@ export class FractalScene {
   // Half-extents of the current 4D cloud's bounds box, the other input (with
   // fourDRot) to the w-color amplitude — see updateWAmp4.
   private fourDHalfExtents: Vec4 = [0, 0, 0, 0];
+  /** 4D distance between the tumble pivot and the midpoint of the box
+   * {@link fourDHalfExtents} describes: what a ball around the pivot needs on
+   * top of the box's own to cover the cloud at every tumble angle. */
+  private fourDPivotOffset = 0;
 
   private readonly fog: THREE.Fog;
   // The scene backdrop: ONE mutable canvas-backed gradient texture,
@@ -1845,6 +1852,7 @@ export class FractalScene {
       uniforms: {
         uRot4: { value: new THREE.Matrix4() },
         uCenter4: { value: new THREE.Vector4() },
+        uBoxCenter4: { value: new THREE.Vector4() },
         uInvWAmp4: { value: 1 },
         uSize: { value: DOF_POINT_SIZE },
         uGlowSize: { value: GLOW_POINT_SIZE },
@@ -1898,6 +1906,7 @@ export class FractalScene {
         // existing write path and cannot drift a frame apart.
         uRot4: this.fourDMaterial.uniforms.uRot4,
         uCenter4: this.fourDMaterial.uniforms.uCenter4,
+        uBoxCenter4: this.fourDMaterial.uniforms.uBoxCenter4,
         uInvWAmp4: this.fourDMaterial.uniforms.uInvWAmp4,
         uIntensity: this.fourDMaterial.uniforms.uIntensity,
         uSliceOn: this.fourDMaterial.uniforms.uSliceOn,
@@ -2250,11 +2259,11 @@ export class FractalScene {
   /**
    * Upload a freshly generated 4D cloud: the projected-to-3D
    * `xyz` positions plus the separate `w` coordinate the shader colors by, and
-   * the 4D `center`/`halfExtents` that drive the shader's rotation pivot and
-   * w-color normalization. `radius` is the exact rotation-invariant,
-   * center-relative ball the frustum-culling sphere takes with 0.1% slack,
-   * while `originRadius` is Solid's exact full-cloud origin-relative ball.
-   * Any
+   * the 4D `pivot` the shader rotates about and the bounds box
+   * (`halfExtents` around `boxCenter`) its signed-w signal is measured in.
+   * `radius` is the exact rotation-invariant ball around `boxCenter` the
+   * frustum-culling sphere is built from, while `originRadius` is Solid's
+   * exact full-cloud origin-relative ball. Any
    * `color` attribute is dropped: it belonged to the previous cloud (possibly
    * a different length),
    * and main.ts re-points the color source — re-baking the attribute when the
@@ -2264,10 +2273,11 @@ export class FractalScene {
   setPoints4(
     positions: Float32Array,
     w: Float32Array,
-    center: Vec4,
+    pivot: Vec4,
     radius: number,
     originRadius: number,
     halfExtents: Vec4,
+    boxCenter: Vec4,
     tilingOriginRadius?: number,
     tilingKind?: "finite" | "lattice",
     balloonSource: (() => SurfaceBall | null) | null = null,
@@ -2286,24 +2296,38 @@ export class FractalScene {
 
     const u = this.fourDMaterial.uniforms;
     (u.uCenter4.value as THREE.Vector4).set(
-      center[0],
-      center[1],
-      center[2],
-      center[3],
+      pivot[0],
+      pivot[1],
+      pivot[2],
+      pivot[3],
+    );
+    (u.uBoxCenter4.value as THREE.Vector4).set(
+      boxCenter[0],
+      boxCenter[1],
+      boxCenter[2],
+      boxCenter[3],
+    );
+    this.fourDPivotOffset = Math.hypot(
+      pivot[0] - boxCenter[0],
+      pivot[1] - boxCenter[1],
+      pivot[2] - boxCenter[2],
+      pivot[3] - boxCenter[3],
     );
     this.fourDHalfExtents = halfExtents;
     this.updateWAmp4();
 
     // Set the bounding sphere MANUALLY rather than computeBoundingSphere(): the
     // raw xyz attribute only bounds the un-rotated projection and underestimates
-    // where the shader moves points as the cloud tumbles. But the 4D ball of
-    // `radius` around `center` is rotation-invariant, and its orthographic
-    // projection always sits inside the SAME xyz sphere (center, radius), so a
-    // sphere there bounds the projection at EVERY tumble angle — frustum culling
-    // stays correct throughout. (1.001 is a hair of slack against Float32 round.)
+    // where the shader moves points as the cloud tumbles. But a 4D ball around
+    // the pivot is rotation-invariant, and its orthographic projection always
+    // sits inside the SAME xyz sphere, so a sphere there bounds the projection
+    // at EVERY tumble angle — frustum culling stays correct throughout. The
+    // ball reaches every point once `radius`, measured from the box's midpoint,
+    // is widened by how far the pivot sits from it. (1.001 is a hair of slack
+    // against Float32 round.)
     this.pointGeometry.boundingSphere = new THREE.Sphere(
-      new THREE.Vector3(center[0], center[1], center[2]),
-      radius * 1.001,
+      new THREE.Vector3(pivot[0], pivot[1], pivot[2]),
+      (radius + this.fourDPivotOffset) * 1.001,
     );
 
     this.balloonBallSource = positions.length > 0 ? balloonSource : null;
@@ -2325,7 +2349,7 @@ export class FractalScene {
     this.syncSolidBalloonUniforms();
     this.syncBalloonEchoVisibility();
 
-    // The scaffold pivots on the same center, which a fresh generation may
+    // The scaffold turns about the same pivot, which a fresh generation may
     // have moved — re-pose it.
     this.updateFourDScaffoldPositions();
   }
@@ -3866,8 +3890,9 @@ export class FractalScene {
    * 4D sibling of {@link updateFog}, sharing its margin and minimum band.
    * Called from {@link render} on every 4D frame (the camera is final by
    * then), so the band is already current whenever the toggle switches the
-   * fade on. The radius must be the 4D bounding ball's — the length of the
-   * halfExtents 4-vector, around uCenter4.xyz — because the stored xyz
+   * fade on. The radius must be a 4D bounding ball's around uCenter4.xyz —
+   * the length of the halfExtents 4-vector plus the pivot's distance from
+   * that box's midpoint — because the stored xyz
    * attribute only bounds the UN-rotated projection: once w-extent rotates
    * into view the cloud projects wider, while the 4D ball bounds it at every
    * tumble angle (the same argument as setPoints4's bounding-sphere comment).
@@ -3876,7 +3901,7 @@ export class FractalScene {
     const u = this.fourDMaterial.uniforms;
     if (u.uFadeOn.value === 0) return;
     const [hx, hy, hz, hw] = this.fourDHalfExtents;
-    const radius = Math.hypot(hx, hy, hz, hw);
+    const radius = Math.hypot(hx, hy, hz, hw) + this.fourDPivotOffset;
     const c = u.uCenter4.value as THREE.Vector4;
     const camDist = Math.hypot(
       camera.position.x - c.x,

@@ -203,6 +203,7 @@ describe("the one Balloon sphere over landed geometry", () => {
     Reflect.set(scene, "fourDMaterial", {
       uniforms: {
         uCenter4: { value: new THREE.Vector4() },
+        uBoxCenter4: { value: new THREE.Vector4() },
         uRot4: { value: new THREE.Matrix4() },
       },
     });
@@ -241,6 +242,7 @@ describe("the one Balloon sphere over landed geometry", () => {
       0.8,
       0.9,
       [1, 1, 1, 1],
+      center,
       undefined,
       undefined,
       () => ({ center: [0, 0, 0], radius: 2 }),
@@ -287,6 +289,27 @@ describe("the one Balloon sphere over landed geometry", () => {
     const origin = projectedOrigin4(XW_QUARTER_TURN, center);
     expect(uniforms.uEchoCenter.value.toArray()).toEqual(origin);
     expect(scene.flameBalloon(0.7)?.center).toEqual(origin);
+  });
+
+  it("culls by a ball around the pivot that still reaches a stray off it", () => {
+    const { scene } = uploadScene();
+    const stray = [3, 0, 0];
+    // The box spans x = -1..3, so its midpoint is x = 1; the pivot ignores
+    // the stray and sits at the shape's own middle.
+    scene.setPoints4(
+      new Float32Array([-1, 0, 0, ...stray]),
+      new Float32Array([0, 0]),
+      [0, 0, 0, 0],
+      2,
+      3,
+      [2, 0, 0, 0],
+      [1, 0, 0, 0],
+    );
+
+    const sphere = (Reflect.get(scene, "pointGeometry") as THREE.BufferGeometry)
+      .boundingSphere!;
+    expect(sphere.center.toArray()).toEqual([0, 0, 0]);
+    expect(sphere.containsPoint(new THREE.Vector3(...stray))).toBe(true);
   });
 
   it("keeps Solid's 4D sphere at the installed grid's pose while the rotor moves on", () => {

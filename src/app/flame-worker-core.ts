@@ -320,7 +320,7 @@ export type FlameWorkerCommand =
          * `composeRotorProjection4`. A settled `setFourDView` may replace it
          * and restart accumulation. */
         rotor: number[];
-        /** The cloud's 4D center (the rotor's pivot) — see
+        /** The cloud's 4D pivot, the point the rotor turns about — see
          * `composeRotorProjection4`. */
         center: Vec4;
         /** Half-extents of the active entry cloud's 4D bounds. Retained by
@@ -328,6 +328,10 @@ export type FlameWorkerCommand =
          * normalization against this session's support, never a newer
          * document cloud. */
         halfExtents: Vec4;
+        /** Midpoint of the 4D bounds `halfExtents` describes, where the
+         * signed-w signal reads zero — see `composeRotorProjection4`. Absent
+         * means the pivot itself. */
+        boxCenter?: Vec4;
         /** Optional canonical-source color normalization frame. Tiled views
          * may keep an origin/carrier geometry pivot while Height/Radius/
          * Position remain attached to the canonical source. Absent preserves
@@ -360,7 +364,7 @@ export type FlameWorkerCommand =
         colorGamma?: number;
         /** Position mode's custom XYZ axis colors; absent is legacy XYZ→RGB. */
         positionAxisColors?: PositionAxisColors;
-        /** Min/max 4D distance from `center` over the explorer's own cloud
+        /** Min/max 4D distance from `colorCenter` over the explorer's own cloud
          * (`ChaosGame4Result`), computed by the main thread — the "radius"
          * color mode's normalization range. */
         radiusMin: number;
@@ -1376,6 +1380,7 @@ export class FlameWorkerSession {
    * untiled session can return to the exact entry pivot/support. */
   private fourDEntryCenter: Vec4 = [0, 0, 0, 0];
   private fourDEntryHalfExtents: Vec4 = [0, 0, 0, 0];
+  private fourDEntryBoxCenter: Vec4 = [0, 0, 0, 0];
   private fourDCenter: Vec4 = [0, 0, 0, 0];
   /** Canonical-source normalization stays independent of the image carrier. */
   private fourDColorCenter: Vec4 = [0, 0, 0, 0];
@@ -1866,6 +1871,7 @@ export class FlameWorkerSession {
     this.rotorProjection4 = composeRotorProjection4(
       this.fourDWorkerView.rotor,
       this.fourDCenter,
+      radius === null ? this.fourDEntryBoxCenter : this.fourDCenter,
     );
     this.projection4 = composeFlameProjection4(
       this.projection,
@@ -1963,6 +1969,7 @@ export class FlameWorkerSession {
       this.rotorProjection4 = composeRotorProjection4(
         fourD.rotor,
         fourD.center,
+        fourD.boxCenter,
       );
       this.projection4 = composeFlameProjection4(
         cmd.projection,
@@ -1985,6 +1992,7 @@ export class FlameWorkerSession {
       this.fourDColorMode = fourD.colorMode;
       this.fourDEntryCenter = [...fourD.center];
       this.fourDEntryHalfExtents = [...fourD.halfExtents];
+      this.fourDEntryBoxCenter = [...(fourD.boxCenter ?? fourD.center)];
       this.fourDCenter = [...fourD.center];
       this.fourDColorCenter = [...(fourD.colorCenter ?? fourD.center)];
       this.fourDColorHalfExtents = [
@@ -2005,6 +2013,7 @@ export class FlameWorkerSession {
       this.fourDWorkerView = null;
       this.fourDEntryCenter = [0, 0, 0, 0];
       this.fourDEntryHalfExtents = [0, 0, 0, 0];
+      this.fourDEntryBoxCenter = [0, 0, 0, 0];
       this.fourDColorCenter = [0, 0, 0, 0];
       this.fourDColorHalfExtents = [0, 0, 0, 0];
     }

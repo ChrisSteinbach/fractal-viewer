@@ -10,8 +10,8 @@ import {
   voxelResolutionMemoryByteLength,
 } from "../fractal/voxel-memory";
 import { computeVoxelBounds4 } from "../fractal/voxel-4d";
-import { projectedOrigin4 } from "../fractal/project4";
-import type { FourDView } from "../fractal/project4";
+import { composeRotorProjection4, projectedOrigin4 } from "../fractal/project4";
+import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import type { Transform, Transform4 } from "../fractal/types";
 import {
   hasMeshAsset,
@@ -1358,6 +1358,37 @@ describe("VoxelWorkerSession 4D solid render", () => {
     expect(gridEvents(events).at(-1)!.origin4).toEqual(
       projectedOrigin4(XW_QUARTER_TURN, center),
     );
+  });
+
+  it("keeps the slice signal on the entry box's midpoint when a turned view pivots elsewhere", () => {
+    const center: [number, number, number, number] = [0.3, 0, -0.2, 0.5];
+    const boxCenter: [number, number, number, number] = [0.8, 1.1, -0.2, 0.1];
+    const projections: RotorProjection4[] = [];
+    const computeBounds4: typeof computeVoxelBounds4 = (...args) => {
+      projections.push(args[1]);
+      return computeVoxelBounds4(...args);
+    };
+    const { session, scheduler } = harness({
+      boundsSamples: 100,
+      computeBounds4,
+    });
+    session.handle(
+      startCommand({
+        fourD: { ...defaultFourD(), center, boxCenter },
+        iterationsBudget: 200,
+      }),
+    );
+    scheduler.drain();
+    session.handle({
+      type: "setFourDView",
+      view: fourDWorkerView({ rotor: XW_QUARTER_TURN }),
+    });
+    scheduler.drain();
+
+    expect(projections).toEqual([
+      composeRotorProjection4(defaultFourD().rotor, center, boxCenter),
+      composeRotorProjection4(XW_QUARTER_TURN, center, boxCenter),
+    ]);
   });
 
   it("setFourDView rebuilds projected bounds around the retained entry centre and restarts once", () => {

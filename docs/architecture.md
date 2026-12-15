@@ -439,7 +439,7 @@ covered under "The flame still and the solid voxel render" below.
 
 Seeing the result is a separate concern from generating it. `scene.ts` renders a
 non-flat cloud with a dedicated shader material: the vertex shader rotates each
-point about the cloud's 4D center by a `uRot4` uniform, drops the rotated `w` to
+point about the cloud's 4D pivot by a `uRot4` uniform, drops the rotated `w` to
 project orthographically, and colors the point according to the panel's **4D
 Color** select. Three of its eight modes are diverging palettes on the
 signed rotated `w` — blue/orange (the default), purple/green, or cyan/magenta,
@@ -1096,7 +1096,7 @@ Both renders extend to 4D. There is no separate 4D worker: the flame and solid
 `start` commands each carry an optional `fourD` block whose mere presence flips
 the session onto the 4D chaos game and `accumulateFlame4` /
 `accumulateVoxels4`. Entry freezes the geometry half — lifted `Transform4`s,
-the cloud's 4D center and half-extents — and seeds a mutable worker-view half
+the cloud's 4D pivot and bounds box — and seeds a mutable worker-view half
 with the current rotor, slice window (`sliceOn` / `sliceCenter` / `sliceWidth`),
 and optional slice-relative recolor. Automatic tumble remains parked while the
 worker converges. Manual view edits stay available, however: `input` updates the

@@ -101,7 +101,7 @@ import type {
   Transform,
   Vec4,
 } from "../fractal/types";
-import { framingBounds, framingRadius4 } from "./framing-bounds";
+import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { PointTilingOutcome } from "./point-tiling-outcome";
 
@@ -268,11 +268,22 @@ export interface CloudResult4D extends ChaosGame4Result {
   id: number;
   fourD: true;
   /**
+   * The point every 4D view of this cloud tumbles about and the camera fit
+   * aims at. A chaos-game cloud's is outlier-robust (`framing-bounds.ts`'s
+   * `framingPivot4`), because an orbit can fling rare strays far outside the
+   * shape. A tiled cloud's is the origin its carrier is centred on, and an
+   * exactly sampled subject block's is its `center`: neither has strays.
+   *
+   * `center` stays the raw `bounds` midpoint, where the signed-w signal of
+   * the slice and the w colours reads zero.
+   */
+  pivot: Vec4;
+  /**
    * Outlier-robust framing radius for the camera fit: a trimmed
-   * quantile of the 4D distance-from-`center` (`framing-bounds.ts`), still
-   * rotation-invariant because the tumble rotates about `center` itself.
+   * quantile of the 4D distance-from-`pivot` (`framing-bounds.ts`), still
+   * rotation-invariant because the tumble rotates about `pivot` itself.
    * The fit frames this ball; the EXACT `radius` keeps feeding the frustum
-   * culling sphere and w-color normalization, which must cover every point.
+   * culling sphere, which must cover every point.
    */
   frameRadius: number;
   canonicalColorSource?: PointColorSource4D;
@@ -584,6 +595,7 @@ function generateCloudPoints(request: CloudRequest): CloudResult {
         id: request.id,
         fourD: true,
         ...cloud,
+        pivot: cloud.center,
         frameRadius,
         canonicalColorSource,
         pointTiling: outcome,
@@ -678,16 +690,18 @@ function generateCloudPoints(request: CloudRequest): CloudResult {
       ),
       request.transforms,
     );
+    const pivot = framingPivot4(result.positions, result.w, result.count);
     const frameRadius = framingRadius4(
       result.positions,
       result.w,
       result.count,
-      result.center,
+      pivot,
     );
     return {
       id: request.id,
       fourD: true,
       ...result,
+      pivot,
       frameRadius,
       ...(refusedOutcome ? { pointTiling: refusedOutcome } : {}),
     };
@@ -921,6 +935,7 @@ function generateSphereInversionCloud(
       count,
       bounds,
       center,
+      pivot: center,
       radius,
       originRadius,
       frameRadius: framingRadius4(positions, w, count, center),
@@ -1013,6 +1028,7 @@ function generateMengerCloud(
       count,
       bounds,
       center,
+      pivot: center,
       radius,
       originRadius,
       frameRadius: framingRadius4(positions, w, count, center),
@@ -1170,6 +1186,7 @@ function generateSphairahedronCloud(
       count,
       bounds,
       center,
+      pivot: center,
       radius,
       originRadius,
       frameRadius: framingRadius4(positions, w, count, center),

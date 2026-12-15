@@ -67,6 +67,7 @@ describe("FractalScene Solid presentation", () => {
     const fourDMaterial = {
       uniforms: {
         uCenter4: { value: new THREE.Vector4() },
+        uBoxCenter4: { value: new THREE.Vector4() },
         uRot4: { value: new THREE.Matrix4() },
         uSliceOn: { value: 0 },
         uSliceCenter: { value: 0 },
@@ -92,6 +93,7 @@ describe("FractalScene Solid presentation", () => {
       5,
       12,
       [1, 2, 3, 4],
+      [9, 8, 7, 6],
     );
     const before = {
       center: material.uniforms.uGroundBallC.value.toArray(),

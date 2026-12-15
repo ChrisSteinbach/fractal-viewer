@@ -117,6 +117,38 @@ describe("composeRotorProjection4", () => {
   });
 });
 
+describe("composeRotorProjection4 with a pivot off the bounds box's midpoint", () => {
+  const rotor = rotationMatrix4({ xy: 0.7, zw: 1.1, xw: 0.4 });
+  const pivot: Vec4 = [0.5, -0.3, 0.2, 1.4];
+  const boxCenter: Vec4 = [0.1, 2.5, -0.4, 0.9];
+  const point: Vec4 = [0.3, -0.6, 0.9, -1.2];
+
+  it("draws the point where the pivot alone puts it", () => {
+    const [px, py, pz] = applyProjection4(
+      composeRotorProjection4(rotor, pivot, boxCenter),
+      point,
+    );
+
+    expect([px, py, pz]).toEqual(
+      applyProjection4(composeRotorProjection4(rotor, pivot), point).slice(
+        0,
+        3,
+      ),
+    );
+  });
+
+  it("measures the slice and colour signal from the box's midpoint, so moving the pivot moves no cut", () => {
+    const signal = applyProjection4(
+      composeRotorProjection4(rotor, pivot, boxCenter),
+      point,
+    )[3];
+
+    expect(signal).toBe(
+      applyProjection4(composeRotorProjection4(rotor, boxCenter), point)[3],
+    );
+  });
+});
+
 describe("4D explorer balloon semantics", () => {
   it("projects first, then sphere-inverts the exact displayed 3D point", () => {
     const rotor = rotationMatrix4({ xy: 0.35, xw: 0.7, yw: -0.25 });

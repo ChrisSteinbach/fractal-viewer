@@ -1,6 +1,7 @@
 import {
   FRAMING_SAMPLE_TARGET,
   framingBounds,
+  framingPivot4,
   framingRadius4,
 } from "./framing-bounds";
 import { mulberry32 } from "../fractal/rng";
@@ -252,5 +253,63 @@ describe("framingRadius4", () => {
     );
 
     expect(result).toBe(0);
+  });
+});
+
+describe("framingPivot4", () => {
+  /** A cube of half-width 1 around `center`, uniformly filled. */
+  function cube(count: number, center: Vec4, seed: number) {
+    const rng = mulberry32(seed);
+    const positions = new Float32Array(count * 3);
+    const w = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = center[0] + rng() * 2 - 1;
+      positions[i * 3 + 1] = center[1] + rng() * 2 - 1;
+      positions[i * 3 + 2] = center[2] + rng() * 2 - 1;
+      w[i] = center[3] + rng() * 2 - 1;
+    }
+    return { positions, w };
+  }
+
+  function expectNear(actual: Vec4, expected: Vec4, tolerance: number) {
+    actual.forEach((value, axis) => {
+      expect(Math.abs(value - expected[axis])).toBeLessThan(tolerance);
+    });
+  }
+
+  it("sits at the middle of a cloud without strays, w included", () => {
+    const center: Vec4 = [1, -2, 0.5, 3];
+    const { positions, w } = cube(20_000, center, 3);
+
+    expectNear(framingPivot4(positions, w, 20_000), center, 0.03);
+  });
+
+  it("stays put when rare strays are flung far out on every axis", () => {
+    const { positions, w } = cube(20_000, [0, 0, 0, 0], 3);
+    for (const i of [0, 777, 5_001, 19_999]) {
+      positions.fill(50, i * 3, i * 3 + 3);
+      w[i] = 50;
+    }
+
+    expectNear(framingPivot4(positions, w, 20_000), [0, 0, 0, 0], 0.03);
+  });
+
+  it("sees both sides of a cloud that alternates sides on every point", () => {
+    // 200_000 points stride by 6, an even number.
+    const count = 200_000;
+    const { positions, w } = cube(count, [0, 0, 0, 0], 8);
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? 2 : -2;
+      positions[i * 3] += side;
+      w[i] += side;
+    }
+
+    expectNear(framingPivot4(positions, w, count), [0, 0, 0, 0], 0.03);
+  });
+
+  it("returns the origin for an empty cloud", () => {
+    expect(framingPivot4(new Float32Array(0), new Float32Array(0), 0)).toEqual([
+      0, 0, 0, 0,
+    ]);
   });
 });

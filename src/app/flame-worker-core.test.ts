@@ -3711,8 +3711,9 @@ describe("FlameWorkerSession 4D flame render", () => {
     ]);
   });
 
-  it("setFourDView rebuilds projection/view around the retained entry centre and restarts once", async () => {
+  it("setFourDView rebuilds projection/view around the retained entry pivot and box midpoint and restarts once", async () => {
     const center: [number, number, number, number] = [0.2, -0.1, 0.3, 0.4];
+    const boxCenter: [number, number, number, number] = [0.6, 1.2, 0.3, -0.5];
     const halfExtents: [number, number, number, number] = [0.5, 1, 1.5, 2];
     const requests: GpuBackendRequest4[] = [];
     const createGpuBackend4 = async (
@@ -3730,7 +3731,13 @@ describe("FlameWorkerSession 4D flame render", () => {
     const { session, events, scheduler } = harness({ createGpuBackend4 });
     session.handle(
       startCommand({
-        fourD: { ...defaultFourD(), center, halfExtents, invWAmp: 0.5 },
+        fourD: {
+          ...defaultFourD(),
+          center,
+          halfExtents,
+          boxCenter,
+          invWAmp: 0.5,
+        },
         gpuPreference: "auto",
         iterationsBudget: 20,
       }),
@@ -3750,9 +3757,16 @@ describe("FlameWorkerSession 4D flame render", () => {
     await drainAsync(scheduler);
 
     expect(requests).toHaveLength(2);
+    expect(requests[0].projection).toEqual(
+      composeFlameProjection4(
+        ORTHOGRAPHIC,
+        composeRotorProjection4(defaultFourD().rotor, center, boxCenter),
+      ),
+    );
     const expectedRotorProjection = composeRotorProjection4(
       XW_QUARTER_TURN,
       center,
+      boxCenter,
     );
     expect(requests[1].projection).toEqual(
       composeFlameProjection4(ORTHOGRAPHIC, expectedRotorProjection),
