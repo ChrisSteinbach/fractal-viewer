@@ -196,14 +196,15 @@ and friends are input-ignoring "condensation sets in disguise.")
 - Multi-part shapes are authorable (**Custom shape** under the transform's Shape group), and both Flame
   GPU kernels reproduce the CPU sampler's overlap correction for them: min-index acceptance over at most
   `EMITTER_OVERLAP_ATTEMPTS` (64) weighted proposals, then one draw from the first positive-measure part.
-- A gear part samples a triangle fan built on the host from that part's own parameters
-  (`buildGearTriangleTable`), so a custom gear gets its own table, not only the bundled one. The fan takes
-  one boundary point per ray from the axis, 16 rays per tooth (floor 64, cap 512). It is a polygon, so
-  tooth side faces are chamfered (under 1% of the bundled cog's fan lies outside its profile). It also
-  assumes every ray leaves the profile once. A shallow, wide tooth (small **Tooth R**, **Tooth T** near its
-  sector limit) breaks that: its corners stand clear of the body disc, and the fan fills the sliver under
-  them, 4.7% of the fan at three teeth with Tooth R 0.01. Only WebGPU Flame shows it (open: fr-yeys):
-  Points and CPU Flame sample the signed distance by rejection, and Surface marches it.
+- A gear part samples triangles built on the host from that part's own parameters
+  (`buildGearTriangleTable`), so a custom gear gets its own table, not only the bundled one; parts and
+  symmetry copies with the same profile share a table. The profile is cut at every angle where its outline
+  changes edge, so tooth sides and corners are exact. Only the body circle and the hole are approximated,
+  by chords (16 per tooth, floor 64, cap 512): over 1,500 random gears inside the composer's limits, at
+  most 0.05% of the triangles' area lay outside the profile. One boundary point per ray is not enough: a
+  shallow, wide tooth (small **Tooth R**, **Tooth T** near its sector limit) has corners that stand clear
+  of the body disc, and a table built that way fills the empty sliver under them, 4.3% of its area at four
+  teeth with Tooth R 0.05.
 - `.flame` has no faithful emitter equivalent, so export warns and writes the ordinary map. The optional
   lossy disc-to-`gaussian_blur` conversion remains deferred.
 

@@ -685,7 +685,7 @@ fn emitterDrawCapsule(state: ptr<function, u32>, a: vec3f, b: vec3f, r: f32) -> 
   return end + bp;
 }
 
-// The gear profile's host-triangulated triangle-fan CDF
+// The gear profile's host-built triangle-area CDF
 // (flame-gpu.ts's buildGearTriangleTable, this module's binding-7 entry).
 fn emitterDrawGear(state: ptr<function, u32>, tableOffset: u32, triCount: u32, halfHeight: f32) -> vec3f {
   let total = emitterTriangleTable[tableOffset + triCount - 1u];

@@ -20,6 +20,7 @@ import {
   WEIGHT_FIXED_POINT_SCALE,
   convertGpuDisplayHistogram,
   convertGpuHistogram,
+  buildGearTriangleTable,
   buildMeshTriangleTable,
   createGearTableBuilder,
   packChaosRowsTable,
@@ -83,7 +84,68 @@ import {
   prepareShapeSampler,
   shapeSdf,
 } from "./shapes";
-import type { ShapeSpec } from "./shapes";
+import type { ShapePrimitive, ShapeSpec } from "./shapes";
+
+type GearPrimitive = Extract<ShapePrimitive, { kind: "gear" }>;
+
+/** Compare a gear's triangle table with the signed distance every other
+ * engine samples. `outside` is the share of the triangles' area that lies off
+ * the profile; `areaRatio` is the table's total over the profile's own area,
+ * integrated on a polar grid over one tooth's sector. Triangles that stay inside and add up to the
+ * whole area also cover it, as long as none overlap, so the two numbers
+ * together catch filled gaps, dropped corners and double cover. */
+function gearTableAgainstProfile(gear: GearPrimitive): {
+  outside: number;
+  areaRatio: number;
+} {
+  const spec: ShapeSpec = { parts: [{ primitive: gear, combine: "union" }] };
+  const reach = Math.hypot(gear.radius + gear.tooth[0], gear.tooth[1]);
+  const inside = (x: number, y: number, slack: number): boolean =>
+    shapeSdf(spec, x, y, 0) <= slack * reach;
+
+  const builder = createGearTableBuilder();
+  const { offset, triCount, totalArea } = buildGearTriangleTable(gear, builder);
+  const { floats } = builder;
+  const grid = 8;
+  let outsideArea = 0;
+  for (let t = 0; t < triCount; t++) {
+    const area = floats[offset + t] - (t === 0 ? 0 : floats[offset + t - 1]);
+    const v = floats.slice(
+      offset + triCount + t * 6,
+      offset + triCount + t * 6 + 6,
+    );
+    let misses = 0;
+    for (let i = 0; i < grid; i++) {
+      for (let j = 0; j < grid; j++) {
+        // The kernel's own sqrt-barycentric map, at stratified draws.
+        const su = Math.sqrt((i + 0.5) / grid);
+        const u2 = (j + 0.5) / grid;
+        const [a, b, c] = [1 - su, (1 - u2) * su, u2 * su];
+        const x = v[0] * a + v[2] * b + v[4] * c;
+        const y = v[1] * a + v[3] * b + v[5] * c;
+        if (!inside(x, y, 1e-9)) misses++;
+      }
+    }
+    outsideArea += (area * misses) / (grid * grid);
+  }
+
+  const radial = 4000;
+  const angular = 180;
+  const sector = (2 * Math.PI) / gear.teeth;
+  let profileArea = 0;
+  for (let i = 0; i < radial; i++) {
+    const r = ((i + 0.5) / radial) * reach;
+    for (let j = 0; j < angular; j++) {
+      const theta = ((j + 0.5) / angular) * sector;
+      if (inside(r * Math.cos(theta), r * Math.sin(theta), 0)) profileArea += r;
+    }
+  }
+  profileArea *= (reach / radial) * ((2 * Math.PI) / angular); // all sectors.
+  return {
+    outside: outsideArea / totalArea,
+    areaRatio: totalArea / profileArea,
+  };
+}
 
 function meshEmitterShape(meshId: MeshAssetId, posed = false): ShapeSpec {
   return {
@@ -1141,7 +1203,6 @@ describe("packGpuSystem shape emitters", () => {
     const triCount = f32[p + EP_KIND_PARAMS0 + 2];
     expect(tableOffset).toBe(0); // the first (only) region in a fresh table.
     expect(triCount).toBeGreaterThan(0);
-    expect(triCount % 2).toBe(0); // 2 * angular steps, always even.
     expect(f32[p + EP_KIND_PARAMS0 + 3]).toBe(0.25); // GEAR_SHAPE's halfHeight.
     expectCloseArray(
       Array.from(f32.slice(p + EP_PARAMS1, p + EP_PARAMS1 + 4)),
@@ -1163,6 +1224,65 @@ describe("packGpuSystem shape emitters", () => {
     const outerArea = Math.PI * (1 + 0.22) ** 2; // GEAR_SHAPE's radius+tooth[0].
     expect(total).toBeGreaterThan(rootArea);
     expect(total).toBeLessThan(outerArea);
+  });
+
+  it.each<[string, Partial<GearPrimitive>]>([
+    ["the bundled cog", {}],
+    // Tooth corners that stand clear of the body, with empty slivers under
+    // them: the widest tooth a sector admits, barely raised off the disc.
+    [
+      "shallow teeth as wide as their sector",
+      { teeth: 3, tooth: [0.01, Math.sin(Math.PI / 3)], hole: 0 },
+    ],
+    ["shallow, wide teeth", { teeth: 4, tooth: [0.05, 0.7], hole: 0 }],
+    ["shallow, wide teeth around a hole", { teeth: 5, tooth: [0.02, 0.58] }],
+    ["many narrow teeth", { teeth: 64, tooth: [0.3, 0.02] }],
+    // Teeth so deep their boxes reach back past the axis and are cut off by
+    // the sector edges instead of their own sides.
+    ["teeth deeper than the body", { teeth: 6, tooth: [1.4, 0.45], hole: 0 }],
+    ["a hole that leaves a thin ring", { hole: 0.9 }],
+  ])("fills the profile and nothing else for %s", (_name, fields) => {
+    const gear: GearPrimitive = {
+      ...(GEAR_SHAPE.parts[0].primitive as GearPrimitive),
+      ...fields,
+    };
+
+    const { outside, areaRatio } = gearTableAgainstProfile(gear);
+
+    // What is left is the circles drawn as short chords.
+    expect(outside).toBeLessThan(0.002);
+    expect(Math.abs(areaRatio - 1)).toBeLessThan(0.004);
+  });
+
+  it("keeps a gear table bounded however many teeth a document asks for", () => {
+    const gear: GearPrimitive = {
+      ...(GEAR_SHAPE.parts[0].primitive as GearPrimitive),
+      teeth: 1e9,
+      tooth: [0.2, 1e-10],
+    };
+    const { triCount, totalArea } = buildGearTriangleTable(
+      gear,
+      createGearTableBuilder(),
+    );
+    expect(triCount).toBeLessThanOrEqual(2048);
+    expect(totalArea).toBeGreaterThan(0);
+  });
+
+  it("gives a gear with no area a table that weighs nothing", () => {
+    const gear: GearPrimitive = {
+      kind: "gear",
+      teeth: 8,
+      radius: 0,
+      tooth: [0, 0],
+      hole: 0,
+      halfHeight: 0.25,
+    };
+    const { triCount, totalArea } = buildGearTriangleTable(
+      gear,
+      createGearTableBuilder(),
+    );
+    expect(triCount).toBeGreaterThan(0);
+    expect(totalArea).toBe(0);
   });
 
   it.each(MESH_ASSET_IDS)(
@@ -1661,13 +1781,46 @@ describe("packGpuSystem shape emitters", () => {
       expect(u32[base + EMITTER_FLAG]).toBe(1);
       expect(f32[base + EMITTER_PARTS + EP_KIND_PARAMS0]).toBe(4); // gear
     }
-    // Each copy triangulated its OWN gear region (packGpuSystem's own
-    // documented redundancy, writeSlotVariations' precedent) — three
-    // regions, not one shared.
-    const triCount = f32[EMITTER_PARTS + EP_KIND_PARAMS0 + 2];
-    expect(new Float32Array(packed.gearTable!).length).toBe(
-      3 * (triCount + triCount * 6),
+  });
+
+  it("shares one gear region across parts, transforms and symmetry copies with the same profile", () => {
+    const cog = GEAR_SHAPE.parts[0].primitive as GearPrimitive;
+    const pair: ShapeSpec = {
+      parts: [
+        { primitive: cog, combine: "union" },
+        {
+          // Thickness is not part of the profile, so this shares too.
+          primitive: { ...cog, halfHeight: 0.1 },
+          combine: "union",
+          pose: { offset: [0, 0, 0.5] },
+        },
+      ],
+    };
+    const other: ShapeSpec = {
+      parts: [{ primitive: { ...cog, teeth: 9 }, combine: "union" }],
+    };
+    const packed = packGpuSystem(
+      baseSpec({
+        transforms: [
+          transformWithEmitter(pair),
+          { ...transformWithEmitter(other), id: 1 },
+        ],
+        symmetry: { order: 3, plane: "xz" },
+      }),
     );
+    const f32 = new Float32Array(packed.slots);
+    const regions = new Map<number, number>();
+    for (let slot = 0; slot < packed.transformCount; slot++) {
+      const parts = slot * F32_PER_SLOT + EMITTER_PARTS;
+      const partCount = slot < 3 ? 2 : 1;
+      for (let part = 0; part < partCount; part++) {
+        const p = parts + part * EP_STRIDE + EP_KIND_PARAMS0;
+        regions.set(f32[p + 1], f32[p + 2]);
+      }
+    }
+    expect(regions.size).toBe(2); // the 8-tooth profile and the 9-tooth one.
+    const triangles = [...regions.values()].reduce((a, b) => a + b, 0);
+    expect(new Float32Array(packed.gearTable!).length).toBe(triangles * 7);
   });
 
   it("packs no emitter block for the final-transform lens slot even when the final transform authors one", () => {
