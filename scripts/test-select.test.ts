@@ -79,29 +79,36 @@ describe("unit test selection", () => {
     expect(selection.tests).toHaveLength(selection.total);
   });
 
-  it("leaves the slow panel tests out of an unrelated change to this checkout", () => {
-    // ui.test.ts takes minutes. It stays selectable only while it reads
-    // nothing off disk; a file reader added there puts it on every run.
-    const root = new URL("..", import.meta.url);
-    const pair = ["src/app/style.test.ts", "src/app/ui.test.ts"];
-    const files = execFileSync(
-      "git",
-      ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-      { cwd: root, encoding: "utf8" },
-    )
-      .split("\0")
-      .filter((file) => !file.endsWith(".test.ts") || pair.includes(file));
+  it(
+    "leaves the slow panel tests out of an unrelated change to this checkout",
+    // The walk parses the panel test's whole import closure (140 files), which
+    // is the point of the case. It takes 1.5 to 3.5 s alone and overran
+    // vitest's 5 s default inside a full npm test (5.2 s measured).
+    { timeout: 30_000 },
+    () => {
+      // ui.test.ts takes minutes. It stays selectable only while it reads
+      // nothing off disk; a file reader added there puts it on every run.
+      const root = new URL("..", import.meta.url);
+      const pair = ["src/app/style.test.ts", "src/app/ui.test.ts"];
+      const files = execFileSync(
+        "git",
+        ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        { cwd: root, encoding: "utf8" },
+      )
+        .split("\0")
+        .filter((file) => !file.endsWith(".test.ts") || pair.includes(file));
 
-    const selection = selectTests(
-      {
-        files: new Set(files),
-        read: (file) => readFileSync(new URL(file, root), "utf8"),
-      },
-      ["src/app/style.css"],
-    );
+      const selection = selectTests(
+        {
+          files: new Set(files),
+          read: (file) => readFileSync(new URL(file, root), "utf8"),
+        },
+        ["src/app/style.css"],
+      );
 
-    expect(selection.tests).toEqual(["src/app/style.test.ts"]);
-  });
+      expect(selection.tests).toEqual(["src/app/style.test.ts"]);
+    },
+  );
 });
 
 describe("app reach", () => {
