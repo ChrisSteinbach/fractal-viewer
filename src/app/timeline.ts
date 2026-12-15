@@ -730,8 +730,8 @@ export function timelineDurationMs(
  *   renderer on arrival); the automatic motion starts from that pose once
  *   it lands.
  * - `"inside"` — both ends flagged in the SAME render mode: the morph
- *   renders in that mode while the motion runs on, and the arrival's saved
- *   pose is ignored.
+ *   renders in that mode while the motion runs on, over a view easing to
+ *   the arrival's saved one (`block-view.ts`).
  * - `"leave"` — only the departure is flagged: the motion stops and the
  *   leg glides from wherever it ended to the arrival's saved pose.
  *

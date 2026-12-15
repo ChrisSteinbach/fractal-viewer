@@ -90,6 +90,30 @@ they say more.
   clock read it here); the 4D tumble is `four-d-view.ts`'s `tumbleRotor`,
   whose XY/ZW planes commute so one composition of the distance equals
   any stepped history. Pure, tested.
+- `block-view.ts` — where a continuous-motion block's view sits, one class
+  for the Flame and the Surface player, 3D and 4D. The BASE rests on a
+  keyframe's saved view through its hold and eases to the next across the
+  leg, on the leg's own blend, so framing and system arrive together; the
+  clock's orbit or tumble rides on top. So a saved distance, target, tilt,
+  roll, lens and slice are reached exactly, and a saved azimuth (3D) or
+  rotor (4D) is reached turned by the motion so far. Steering to it exactly
+  was refused: two keyframes saved from one angle would make the orbit run
+  backwards across the leg. In 4D the camera has no turntable and its
+  azimuth glides like the rest. Both 4D ends are put on their WORLD slice
+  plane (`FourDPose.sliceW`, or the fraction read on the block's cloud), and
+  main.ts parks the scene's rotor on the base so that plane keeps meaning one
+  fraction while the tumble runs, as a hold's always did. No cloud lands
+  inside a block, so a larger arrival's plane can lie past the entry cloud's
+  w-support: Surface reads it unclamped (`sliceOutgrewCloud`), Flame clamps
+  it, its signed w being normalized to the entry keyframe for the whole
+  block. The slab thickness is a fraction of that same support on both, an
+  accepted limit. A hand on the camera, rotor or slice mid-glide takes over
+  from it and the running motion goes on. A step saved without a pose holds
+  the block's view. The geometry of a glide is `camera-tween.ts`'s
+  `cameraPoseGlide` and `four-d-view.ts`'s `lerpFourDPose`, which a classic
+  leg's glides share. Pure, tested. MEASURED before it, on Menger Sponge to
+  Twisted Sponge Burst (saved distances 2.8 and 11.5): the camera held 2.8
+  and finished inside the arrival, in both renderers, 3D and 4D.
 - `drift-policy.ts` — show stop/advance conductor: guarded `stop()` (no-op
   during own leg or while idle) + `advance(launchLeg)` with own-leg guard.
   `ConductableShow` surface shared by drift and timeline player. Pure, tested.
@@ -300,7 +324,8 @@ they say more.
   Surface entry on SwiftShader, where no adapter exists and every stale
   door re-probes. Inside a continuous-motion
   block (`timeline.ts`'s `motionLegKind`) every frame instead commits the
-  block clock's pose plus the leg's `lerpSystem`/`flameLookMorph` sample
+  block's view (`block-view.ts`; in 4D the rotor, the slice and the orbit
+  camera together) plus the leg's `lerpSystem`/`flameLookMorph` sample
   as ONE `setSystem` restart (pose staged in, reseeded to the entry
   keyframe's flame seed) and awaits its convergence (`waitForFrameRestart`)
   before encoding. The block's motion starts at its entry keyframe's
@@ -313,10 +338,12 @@ they say more.
   does (`setSystem` carries it; both GPU packers thin rotated copies through
   `chaos-game.ts`'s shared `expandedSlotWeights`, the CPU oracle's table).
   Live playback commits at most every 150 ms and shows the partial
-  accumulation.
+  accumulation. A stop in mid-leg commits the arrival (`landMotionBlock`),
+  whose document the leg adopted at launch; before it did, the flame went on
+  converging the half-morphed system.
   A SURFACE block runs the same clock in the live session, never a new
-  one. Every frame applies the block's pose (the 3D orbit, or the 4D
-  tumble pushed through `pushSurface4View`). On the same 150 ms live
+  one. Every frame applies the block's view (the orbit camera, and in 4D
+  the rotor and slice pushed through `pushSurface4View`). On the same 150 ms live
   throttle, and on every frame of an export (in `tickLogic`, so before
   the frame's force frame), it swaps in the leg's sample
   (`surfaceBlockLegSystem`) as `surface-block-frame.ts` builds it: through

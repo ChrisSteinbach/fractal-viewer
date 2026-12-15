@@ -3607,9 +3607,10 @@ export class FractalScene {
    * convert a document's WORLD hyperplane (`FourDPose.sliceW`) into this
    * cloud's normalized reading and back, through the one definition both
    * directions share. 0 before any 4D cloud has landed, which the caller
-   * reads as "no conversion available yet". */
-  fourDWSupport(): number {
-    return wSupport(this.fourDRot, this.fourDHalfExtents);
+   * reads as "no conversion available yet". `m` asks for another rotor's
+   * support on the same cloud. */
+  fourDWSupport(m: number[] = this.fourDRot): number {
+    return wSupport(m, this.fourDHalfExtents);
   }
 
   /**
@@ -6066,6 +6067,11 @@ export class FractalScene {
     this.surface4HalfW = halfW;
     this.renderNeeded = true;
     packSurfaceView4(this.surfaceMaterial4, m, w0, halfW);
+  }
+
+  /** The world rotated-w plane the 4D tracer draws, as last pushed. */
+  get surfaceSliceW(): number {
+    return this.surface4W0;
   }
 
   /**

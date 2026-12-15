@@ -4913,6 +4913,50 @@ describe("FlameWorkerSession setSystem", () => {
     );
   });
 
+  it("moves a 4D session's camera and rotor together in one restart", () => {
+    // prettier-ignore
+    const moved: Mat4 = [
+      0.8, 0, 0.6, 0,
+      0, 1, 0, 0,
+      -0.6, 0, 0.8, 0,
+      0, 0, 0, 1,
+    ];
+    const swapped = harness();
+    swapped.session.handle(
+      startCommand({ seed: 1, iterationsBudget: 300, fourD: defaultFourD() }),
+    );
+    swapped.scheduler.drain();
+    const before = restartedEvents(swapped.events).length;
+    swapped.session.handle({
+      type: "setSystem",
+      transforms: sierpinskiTetrahedron(),
+      finalTransform: null,
+      order: 1,
+      plane: "xz",
+      fourD: { transforms4: makeTransforms4(4), finalTransform4: null },
+      projection: moved,
+      fourDView: fourDWorkerView({ rotor: XW_QUARTER_TURN }),
+      seed: 9,
+    });
+    swapped.scheduler.drain();
+
+    const fresh = harness();
+    fresh.session.handle(
+      startCommand({
+        seed: 9,
+        iterationsBudget: 300,
+        projection: moved,
+        fourD: { ...defaultFourD(), rotor: XW_QUARTER_TURN },
+      }),
+    );
+    fresh.scheduler.drain();
+
+    expect(restartedEvents(swapped.events)).toHaveLength(before + 1);
+    expect(Array.from(progressEvents(swapped.events).at(-1)!.image)).toEqual(
+      Array.from(progressEvents(fresh.events).at(-1)!.image),
+    );
+  });
+
   it("renders a blend-0 kaleidoscope sample exactly like order 1 (the crossfade's midpoint)", () => {
     const sample = harness();
     sample.session.handle(startCommand({ seed: 1, iterationsBudget: 300 }));

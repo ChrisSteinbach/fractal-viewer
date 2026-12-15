@@ -141,8 +141,10 @@ preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a
 flagged two-Flame-keyframe block through the panel in 3D (geometry + palette
 leg) and 4D (Pentatope -> 16-cell under the tumble), exports it, and asserts
 the authored frame count, ONE flame session start, exactly one `setSystem` per
-block frame with one reseed value, a pose that moves every frame, the look/map
-blend, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
+block frame with one reseed value, a pose that moves every frame, a camera that
+glides from the first keyframe's saved distance to the second's (saved zoomed
+out) and lands on it, the look/map blend, a live run stopped in mid-leg landing
+on the arriving keyframe, and that THE FILE PLAYS: SPS colour BT.709 limited range and a decode,
 on a plain origin that answers byte ranges, lasting the authored 3 s (the first
 keyframe is a cut, so its morph adds none), whose
 three sampled times each land where asked and show a picture standing off its
@@ -166,7 +168,8 @@ intermediates to exactly 1 on the swap that installs the arrival document's
 own system (and on no earlier one), the map count changing in place on the
 set path (the leg's first swap installs the departure's maps, its landing
 the arrival's, every swap between the larger count), a pose that moves every
-frame,
+frame, a camera at every frame between the two saved ones at exactly the blend
+its swap sampled and at rest on the second's saved view,
 and the balloon leg refused with its reason, played classically, the block
 restarting in a new session. Each case runs in a browser context of its own:
 a preset load keeps the saved document's balloon echo, so a shared page

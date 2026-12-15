@@ -37,7 +37,12 @@
  *     stale chunk of a separate pose restart;
  *   - one reseed value across the block (residual noise holds still);
  *   - the pose moves every frame (3D: the projection; 4D: the rotor, with
- *     the lifted maps present on every commit and no 3D projection);
+ *     the lifted maps and the orbit camera present on every commit);
+ *   - THE VIEW ROWS: the second keyframe is saved zoomed out, and the
+ *     camera glides from the first keyframe's saved distance to it across
+ *     the leg, in 3D and 4D, landing on it;
+ *   - THE STOP ROWS: live playback stopped in mid-leg leaves the worker on
+ *     the arriving keyframe's system, look and saved distance;
  *   - 3D: the look passes spectrum -> blended ramp -> sunset;
  *   - 4D: the map count moves from the pentatope's 5 to the 16-cell's 8;
  *   - THE FILE PLAYS: the SPS colour description is BT.709 limited range
@@ -101,6 +106,10 @@
  *     or shrinks into). The classic path refuses this leg (the descent
  *     record count changes along it) and re-enters the render;
  *   - the pose moves every block frame (3D orbit theta; 4D rotor pair);
+ *   - THE VIEW ROWS: K2 is saved zoomed out, and every block frame's camera
+ *     distance sits between the two saved ones at exactly the blend the
+ *     frame's swap sampled, landing on K2's saved distance, target and
+ *     tilt. The fold cases assert the same across their entry;
  *   - the balloon leg is refused with its reason, plays classically, and
  *     the block restarts in a NEW session at its arrival.
  *
@@ -196,6 +205,14 @@
  * pentatope's w apex, so that the slice misses the set, decoded at 1.17%,
  * 0.11% and 0.00% and failed the row, alone.
  *
+ * THE VIEW AND STOP ROWS, NON-VACUITY. On a build whose block legs start no
+ * glide and whose stop commits nothing, those rows fail and no other does:
+ * Flame on SwiftShader, 4 view rows (3D 3.999 -> 5.054 landing at 3.944, 4D
+ * 2.342 -> 3.194 landing at 2.336, no frame between) and 2 stop rows (the
+ * worker left on the leg's blended ramp); Surface on a real driver, all 5
+ * view rows, off by the whole gap (0.48 to 1.24) at rest. With the glide
+ * the same rows read 0.00e+0 off, frame for frame.
+ *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
  *       [--only=flame|surface|fold] [--unsafe-4d-webgl]
  *       [--url=<url> | <url>]   # default :4173
@@ -251,6 +268,22 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
 
+/** Each stored keyframe's saved orbit camera. */
+const savedCameras = (page) =>
+  page.evaluate(() =>
+    JSON.parse(localStorage.getItem("fractal-viewer:timeline")).steps.map(
+      (step) => {
+        let b64 = step.encoded.slice(3).replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        return JSON.parse(decodeURIComponent(escape(atob(b64)))).camera;
+      },
+    ),
+  );
+
+/** The least the two keyframes' saved distances must differ (a ratio) for
+ * a glide between them to be evidence. */
+const VIEW_MIN_RATIO = 1.1;
+
 /** Build a flagged two-keyframe block through the panel, install the
  * pass-through hooks, and export it at 30 fps. */
 async function runCase(page, { first, second, secondPalette }) {
@@ -299,6 +332,19 @@ async function runCase(page, { first, second, secondPalette }) {
       fire(pal, "change");
       const c1 = await addFlameKeyframe();
       await loadPreset(second);
+      // Saved from further out, so the leg has a camera move to make.
+      // Points takes the wheel; Flame freezes the camera.
+      // Two wheel notches.
+      for (let notch = 0; notch < 2; notch++) {
+        document.querySelector("canvas[role='application']").dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: 400,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+      await wait(500);
       pal.value = secondPalette;
       fire(pal, "change");
       const c2 = await addFlameKeyframe();
@@ -367,7 +413,7 @@ async function runCase(page, { first, second, secondPalette }) {
               : m.projection
                 ? m.projection.join(",")
                 : null,
-            projection: m.projection !== undefined,
+            projection: m.projection ? [...m.projection] : null,
             palette: m.look
               ? typeof m.look.palette === "string"
                 ? m.look.palette
@@ -381,7 +427,37 @@ async function runCase(page, { first, second, secondPalette }) {
     },
     { first, second, secondPalette },
   );
-  return { ...authored, ...(await exportClip(page, 30)) };
+  return {
+    ...authored,
+    cameras: await savedCameras(page),
+    ...(await exportClip(page, 30)),
+  };
+}
+
+/** How far in front of the camera a row-major projection*view matrix puts
+ * a point: its clip-space w. At the orbit's own target, the orbit radius. */
+const depthAt = (m, [x, y, z]) => m[12] * x + m[13] * y + m[14] * z + m[15];
+
+/** Play the authored two-keyframe timeline live, stop it in mid-leg (a
+ * commit wearing the leg's blended ramp), and return that commit and the
+ * last one the worker was handed. */
+async function stopMidLeg(page) {
+  return page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__posts = [];
+    const play = document.getElementById("timelinePlayBtn");
+    play.click();
+    const t0 = performance.now();
+    while (performance.now() - t0 < 120000) {
+      await wait(20);
+      const mid = window.__posts.at(-1);
+      if (mid?.type !== "setSystem" || mid.palette !== "ramp") continue;
+      play.click();
+      await wait(1000);
+      return { mid, last: window.__posts.at(-1) };
+    }
+    return { mid: null, last: null };
+  });
 }
 
 /** Export the page's already-authored timeline at `fps`, set through the
@@ -733,6 +809,18 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
       } else {
         document.getElementById("removeBtn").click();
       }
+      // Saved from further out, so the leg has a camera move to make.
+      await drawn();
+      // Two wheel notches.
+      for (let notch = 0; notch < 2; notch++) {
+        document.querySelector("canvas[role='application']").dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: 400,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
       const k2 = await addKeyframe();
       const balloon = document.getElementById("balloonEchoCheckbox");
       const balloonWas = balloon.checked;
@@ -831,7 +919,35 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
       ?.getContext("webgl2");
     return gl ? gl.isContextLost() : null;
   });
-  return { ...authored, ...clip, infos, contextLost };
+  const cameras = await savedCameras(page);
+  return { ...authored, cameras, ...clip, infos, contextLost };
+}
+
+/** THE VIEW ROW of a Surface block: every frame's camera sits between the
+ * two keyframes' saved ones at the blend its swap sampled (none yet: at the
+ * first), so the framing and the system arrive together, and the arrival's
+ * hold rests on the second's saved distance, target and tilt. `run` is the
+ * block's frames, K1's hold through K2's. */
+function checkSurfaceView(tag, run, [k1, k2]) {
+  let worst = 0;
+  for (const { block } of run) {
+    const t = block?.blend ?? 0;
+    const want = k1.radius + (k2.radius - k1.radius) * t;
+    worst = Math.max(worst, Math.abs((block?.camera.radius ?? NaN) - want));
+  }
+  const last = run.at(-1)?.block?.camera;
+  const off =
+    last === undefined
+      ? NaN
+      : Math.max(
+          Math.abs(last.radius - k2.radius),
+          Math.abs(last.phi - k2.phi),
+          ...last.target.map((v, i) => Math.abs(v - k2.target[i])),
+        );
+  check(
+    k2.radius / k1.radius >= VIEW_MIN_RATIO && worst < 1e-9 && off < 1e-9,
+    `${tag} the camera glides between the saved distances ${k1.radius.toFixed(3)} -> ${k2.radius.toFixed(3)} on the swaps' own blend, and rests on K2's saved view (worst |diff| ${worst.toExponential(2)}, at rest ${off.toExponential(2)})`,
+  );
 }
 
 /** The rows a Surface block's export must pass (see the header). */
@@ -974,6 +1090,7 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
     poses.every((p, i) => i === 0 || p !== poses[i - 1]),
     `${tag} the pose moves on every block frame (${poses.length} frames, ${run[0].block.pose.length === 1 ? "3D orbit" : "4D rotor"})`,
   );
+  checkSurfaceView(tag, run, r.cameras);
 
   // THE REFUSED LEG: logged, played classically, and the block restarts
   // in a fresh session on its arrival's first frame.
@@ -1121,6 +1238,8 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
       ...t,
       variations: [{ type: "boxfold", weight: 1, boxLimit }],
     }));
+    // Saved from further out, so the leg has a camera move to make.
+    doc.camera.radius *= 1.3;
     const json = unescape(encodeURIComponent(JSON.stringify(doc)));
     return `v1=${btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
   }, boxLimit);
@@ -1213,7 +1332,8 @@ async function runSurfaceFoldCase(page, { preset, query, fps, boxLimit }) {
   }, SURFACE_SEGMENT_S);
   const clip = await exportClip(page, fps);
   const infos = await page.evaluate(() => window.__infos);
-  return { drawn: k1 && k2, ...authored, ...clip, infos };
+  const cameras = await savedCameras(page);
+  return { drawn: k1 && k2, ...authored, cameras, ...clip, infos };
 }
 
 /** The rows a fold-appearing leg's export must pass (SURFACE_FOLD_CASES). */
@@ -1375,6 +1495,7 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
     `${tag} the pose moves on every block frame, across the entry too (${poses.length} frames)`,
   );
+  checkSurfaceView(tag, run, r.cameras);
 }
 
 try {
@@ -1465,6 +1586,23 @@ try {
       poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
       `${tag} the pose moves on every block frame`,
     );
+    const [k1, k2] = r.cameras;
+    const span = k2.radius - k1.radius;
+    const depths = sys.map((p) =>
+      p.projection === null ? NaN : depthAt(p.projection, k2.target),
+    );
+    const between = depths.filter(
+      (d) => (d - k1.radius) / span > 0.05 && (d - k1.radius) / span < 0.95,
+    ).length;
+    const opens =
+      sys[0]?.projection == null ? NaN : depthAt(sys[0].projection, k1.target);
+    check(
+      k2.radius / k1.radius >= VIEW_MIN_RATIO &&
+        Math.abs(opens - k1.radius) < 1e-6 &&
+        between >= fps / 3 &&
+        Math.abs(depths.at(-1) - k2.radius) < 1e-6,
+      `${tag} the camera glides between the saved distances ${k1.radius.toFixed(3)} -> ${k2.radius.toFixed(3)} (opens at ${opens.toFixed(3)}, ${between} frames between, lands at ${String(depths.at(-1)?.toFixed(3))})`,
+    );
     if (dim === "3D") {
       check(
         sys.every((p) => !p.fourD && p.projection),
@@ -1479,8 +1617,8 @@ try {
       );
     } else {
       check(
-        sys.every((p) => p.fourD && !p.projection),
-        `${tag} every commit carries the lifted 4D maps and a rotor`,
+        sys.every((p) => p.fourD && p.pose !== null && p.projection),
+        `${tag} every commit carries the lifted 4D maps, a rotor and the orbit camera`,
       );
       check(
         sys[0]?.maps === 5 && sys.at(-1)?.maps === 8,
@@ -1522,6 +1660,22 @@ try {
       `${tag} the first row's morph field is disabled: the first keyframe is a cut`,
     );
     await checkClip(tag, r, { fps: 30, dim: c.name });
+
+    // THE STOP: the document a leg adopts at launch is its arrival's, so
+    // that is what a stop in mid-leg must leave the worker drawing.
+    const stop = await stopMidLeg(page);
+    const landsAt =
+      stop.last?.projection == null
+        ? NaN
+        : depthAt(stop.last.projection, r.cameras[1].target);
+    const arrivalMaps = r.posts.filter((p) => p.type === "setSystem").at(-1);
+    check(
+      stop.mid !== null &&
+        stop.last.palette === c.secondPalette &&
+        stop.last.maps === arrivalMaps?.maps &&
+        Math.abs(landsAt - r.cameras[1].radius) < 1e-6,
+      `${tag} stopped in mid-leg, the flame lands on the arriving keyframe (${String(stop.mid?.palette)} -> ${String(stop.last?.palette)}, ${String(stop.last?.maps)} maps, distance ${landsAt.toFixed(3)} of ${r.cameras[1].radius.toFixed(3)})`,
+    );
     if (c.name !== "3D") continue;
 
     // The rate rows: the SAME authored 3D timeline re-exported through the
@@ -1537,7 +1691,7 @@ try {
     const at30 = framePoses(r);
     for (const fps of [15, 60]) {
       const tag = `3D@${fps}fps:`;
-      const rf = await exportClip(page, fps);
+      const rf = { ...(await exportClip(page, fps)), cameras: r.cameras };
       await checkClip(tag, rf, { fps, dim: "3D" });
       let compared = 0;
       let worst = 0;
