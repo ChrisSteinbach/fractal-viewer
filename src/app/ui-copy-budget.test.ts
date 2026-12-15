@@ -62,10 +62,6 @@ const HINT_ALLOWLIST: Record<string, { budget: number; reason: string }> = {};
 
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");
 
-beforeEach(() => {
-  resetPanelDom();
-});
-
 afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
@@ -432,63 +428,82 @@ function disclosureViolations(panel: Element): string[] {
   return violations;
 }
 
+/** What one walk case's rendered panel says, as plain data: no DOM is kept. */
+interface PanelReading {
+  hintViolations: string[];
+  disclosureViolations: string[];
+  hintIds: string[];
+  hintTotal: number;
+  disclosureTotal: number;
+}
+
+const panelReadings = new Map<WalkCase, PanelReading>();
+
+/**
+ * The case's reading, rendered on first use. Building a panel is nearly all
+ * this file's cost and every check below reads the same one, so each case is
+ * rendered once, by whichever check asks first.
+ */
+function readPanel(entry: WalkCase): PanelReading {
+  const known = panelReadings.get(entry);
+  if (known) return known;
+
+  resetPanelDom();
+  renderPanel(entry);
+  const panel = document.getElementById("panel")!;
+  openEveryDisclosure(panel);
+  const visibleHints = Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      ".flame-hint, .flame-note, .flame-note-info",
+    ),
+  ).filter((el) => !isHiddenInPanel(el, panel));
+  const reading: PanelReading = {
+    hintViolations: hintViolations(panel, HINT_ALLOWLIST),
+    disclosureViolations: disclosureViolations(panel),
+    hintIds: visibleHints.map((el) => el.id).filter((id) => id !== ""),
+    hintTotal: visibleHints.length,
+    disclosureTotal: panel.querySelectorAll("details.panel-explainer").length,
+  };
+  panelReadings.set(entry, reading);
+  return reading;
+}
+
 describe("panel copy budget", () => {
-  it.each(walkCases().map((entry) => [entry.label, entry] as const))(
-    "%s: visible hints fit the word budget",
-    (_label, entry) => {
-      renderPanel(entry);
+  const cases = walkCases();
+  const rows = cases.map((entry) => [entry.label, entry] as const);
 
-      const panel = document.getElementById("panel")!;
-      openEveryDisclosure(panel);
-      const violations = hintViolations(panel, HINT_ALLOWLIST);
+  it.each(rows)("%s: visible hints fit the word budget", (_label, entry) => {
+    const violations = readPanel(entry).hintViolations;
 
-      expect(
-        violations,
-        `Hints over budget in "${entry.label}":\n${violations.join("\n")}`,
-      ).toHaveLength(0);
-    },
-  );
+    expect(
+      violations,
+      `Hints over budget in "${entry.label}":\n${violations.join("\n")}`,
+    ).toHaveLength(0);
+  });
 
-  it.each(walkCases().map((entry) => [entry.label, entry] as const))(
-    "%s: help disclosures fit the word budget",
-    (_label, entry) => {
-      renderPanel(entry);
+  it.each(rows)("%s: help disclosures fit the word budget", (_label, entry) => {
+    const violations = readPanel(entry).disclosureViolations;
 
-      const panel = document.getElementById("panel")!;
-      const violations = disclosureViolations(panel);
+    expect(
+      violations,
+      `Disclosures over budget in "${entry.label}":\n${violations.join("\n")}`,
+    ).toHaveLength(0);
+  });
 
-      expect(
-        violations,
-        `Disclosures over budget in "${entry.label}":\n${violations.join("\n")}`,
-      ).toHaveLength(0);
-    },
-  );
-
-  // The one test that walks every case; ~7s under the full suite, so it
-  // carries its own budget rather than the 5s default.
+  // Needs every case. After the checks above it only reads what they
+  // rendered; run on its own (`-t`) it renders them all, ~10s, so it carries
+  // its own budget rather than the 5s default.
   it(
     "reaches the generated rows, so the walk is not vacuous",
     { timeout: 30_000 },
     () => {
-      const seen = new Set<string>();
-      let hintTotal = 0;
-      let disclosureTotal = 0;
-      for (const entry of walkCases()) {
-        resetPanelDom();
-        renderPanel(entry);
-        const panel = document.getElementById("panel")!;
-        openEveryDisclosure(panel);
-        for (const el of panel.querySelectorAll<HTMLElement>(
-          ".flame-hint, .flame-note, .flame-note-info",
-        )) {
-          if (isHiddenInPanel(el, panel)) continue;
-          if (el.id) seen.add(el.id);
-          hintTotal += 1;
-        }
-        disclosureTotal += panel.querySelectorAll(
-          "details.panel-explainer",
-        ).length;
-      }
+      const readings = cases.map(readPanel);
+      const seen = new Set(readings.flatMap((reading) => reading.hintIds));
+      const hintTotal = readings.reduce((sum, r) => sum + r.hintTotal, 0);
+      const disclosureTotal = readings.reduce(
+        (sum, r) => sum + r.disclosureTotal,
+        0,
+      );
 
       // The static markup alone has 37 hints and 12 disclosures; a walk that
       // found fewer never rendered the panel it claims to judge.
