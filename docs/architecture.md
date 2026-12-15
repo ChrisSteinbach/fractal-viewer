@@ -1041,20 +1041,26 @@ default threshold 0.30, the complete shipped-preset sweep (192³, 20M voxel
 iterations, 500k-point ball probe, deterministic seeds) recorded these refused
 cases; every other shipped preset was admitted:
 
-| preset          | dimension/centre     | packed centre alpha |
-| --------------- | -------------------- | ------------------: |
-| pyramid         | 3D cloud-ball centre |             0.50764 |
-| dyedSpiral      | 3D cloud-ball centre |             0.48610 |
-| juliaPinwheel   | 3D cloud-ball centre |             0.33586 |
-| mandelboxRings  | 3D cloud-ball centre |             0.99334 |
-| foldChain       | 3D cloud-ball centre |             0.43077 |
-| foldChainFlower | 3D cloud-ball centre |             0.43077 |
-| pentatope       | 4D origin            |             0.69202 |
-| doubleRotation  | 4D origin            |             0.53023 |
-| woodGrain       | 4D origin            |             0.99276 |
-| sixteenCell     | 4D origin            |             0.87384 |
+| preset            | centre    | packed centre alpha |
+| ----------------- | --------- | ------------------: |
+| barnsley          | 3D        |             0.32243 |
+| spongeOfFerns     | 3D        |             0.30794 |
+| mandelboxRings    | 3D        |             0.99333 |
+| foldChain         | 3D        |             0.42143 |
+| foldChainFlower   | 3D        |             0.42143 |
+| foldChainGear     | 3D        |             0.42143 |
+| pentatope         | 4D origin |             0.69202 |
+| swirlPentatope    | 4D origin |             0.69202 |
+| tiledPentatope    | 4D origin |             0.69202 |
+| mirroredLattice4  | 4D origin |             0.69202 |
+| pentatopePinwheel | 4D origin |             0.69202 |
+| doubleRotation    | 4D origin |             0.53023 |
+| woodGrain         | 4D origin |             0.99276 |
+| sixteenCell       | 4D origin |             0.87384 |
+| hyperkifs         | 4D origin |             0.61052 |
+| hopfBloom         | 4D origin |             0.75818 |
 
-`foldChainBoulder` was the closest admitted control at 0.26711; 4D hyperfern
+`juliaPinwheel` was the closest admitted control at 0.29082; 4D hyperfern
 read 0.11039. The runnable record is `scripts/solid-balloon.harness.ts`.
 
 The feature's main price is the march interval, not merely the second texture
@@ -1590,7 +1596,8 @@ the inversion of exactly what is drawn, and the reading a user gets as the
 slider scrubs, object and echo moving together. The explorer follows the same
 dimensional-reduction-first rule: it PROJECTS THEN INVERTS the
 displayed 3D point, with the source point's rotor, w-ramp and soft-slice weight,
-through the full rotation-invariant 4D enclosing ball. Projection of a 4D
+through the full 4D ball, centred where the pose displays the 4D origin
+(`balloon-ball.ts`, the one sphere every renderer shares). Projection of a 4D
 inversion would echo a different object; a pose-adjusted projected ball would
 make its normalized radius pulse during tumble. Likewise, inverting in 4D and
 slicing the result would draw a DIFFERENT slice (`I₄({w = w0})` is a 3-sphere,

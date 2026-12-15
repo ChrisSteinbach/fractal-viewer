@@ -40,7 +40,9 @@ they say more.
   `flame-gpu-4d.ts`; slices with `0.06` ghost floor (not solid's `0`). Its
   balloon path reduces through the worker's current settled rotor first,
   inverts the visible
-  3D point, then applies the camera — never a 4D inversion.
+  3D point, then applies the camera — never a 4D inversion. The worker
+  re-derives the balloon sphere on a live system edit and re-poses its
+  centre on a view edit (`balloon-ball.ts`).
 - `flame-gpu.ts` — WebGPU kernels, CPU-oracle pinned by `npm run bench:gpu`.
   CI fails closed over the 3D/4D import graph; full runs nightly and at
   dispatch/deploy, REUSED per already-swept TREE. Each scenario owns its

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import * as THREE from "three";
 import { resolveTiling } from "../fractal/tiling";
 import { FractalScene } from "./scene";
 import {
@@ -17,12 +16,6 @@ describe("FractalScene Solid tiling lifecycle", () => {
     const material = createVoxelMaterial(texture);
     Reflect.set(scene, "voxelMaterial", material);
     Reflect.set(scene, "voxelTexture", texture);
-    Reflect.set(
-      scene,
-      "solidBalloonSourceSphere",
-      new THREE.Sphere(new THREE.Vector3(), 0),
-    );
-    Reflect.set(scene, "solidBalloonSourceSphereReady", false);
     Reflect.set(scene, "solidThreshold", 0.3);
     Reflect.set(scene, "balloonEchoEnabled", true);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
@@ -47,12 +40,7 @@ describe("FractalScene Solid tiling lifecycle", () => {
     const scene = Object.create(FractalScene.prototype) as FractalScene;
     Reflect.set(scene, "voxelMaterial", material);
     Reflect.set(scene, "voxelTexture", emptyVoxelTexture());
-    Reflect.set(
-      scene,
-      "solidBalloonSourceSphere",
-      new THREE.Sphere(new THREE.Vector3(1, 0, 0), 1),
-    );
-    Reflect.set(scene, "solidBalloonSourceSphereReady", true);
+    Reflect.set(scene, "balloonBall", { center: [1, 0, 0], radius: 1 });
     Reflect.set(scene, "solidThreshold", 0.3);
     Reflect.set(scene, "balloonEchoEnabled", true);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
@@ -80,11 +68,6 @@ describe("FractalScene Solid tiling lifecycle", () => {
     Reflect.set(scene, "renderNeeded", false);
     Reflect.set(scene, "voxelTexture", emptyVoxelTexture());
     Reflect.set(scene, "voxelMaxHierarchyTexture", null);
-    Reflect.set(scene, "solidBalloonSourceSphere", {
-      center: { x: 0, y: 0, z: 0 },
-      radius: 1,
-    });
-    Reflect.set(scene, "solidBalloonSourceSphereReady", false);
     Reflect.set(scene, "solidBalloonCenterAlpha", 0);
     Reflect.set(scene, "syncSolidBalloonUniforms", vi.fn());
     Reflect.set(scene, "solidCapturePxCostMs", null);

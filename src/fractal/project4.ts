@@ -1,5 +1,5 @@
 import type { Mat4 } from "./flame";
-import type { Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./types";
 
 /**
  * The 4D view's projection pipeline as composed AFFINE MAPS, pure and
@@ -53,6 +53,17 @@ function applyRotor4(rotor: number[], v: Vec4): Vec4 {
     rotor[8] * v[0] + rotor[9] * v[1] + rotor[10] * v[2] + rotor[11] * v[3],
     rotor[12] * v[0] + rotor[13] * v[1] + rotor[14] * v[2] + rotor[15] * v[3],
   ];
+}
+
+/**
+ * Where the rotor projection displays the 4D ORIGIN: `c − R·c`, xyz. The
+ * origin-centred balloon sphere (`balloon-ball.ts`) sits here in a view that
+ * rotates about the cloud's centre. It is the constant column of
+ * {@link composeRotorProjection4}'s first three rows.
+ */
+export function projectedOrigin4(rotor: number[], center: Vec4): Vec3 {
+  const rc = applyRotor4(rotor, center);
+  return [center[0] - rc[0], center[1] - rc[1], center[2] - rc[2]];
 }
 
 /**

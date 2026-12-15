@@ -13,10 +13,8 @@
  *  1. CENTRE REFUSAL. Every shipped preset is routed through the same 3D/4D
  *     flatness decision as the app, the same seeded bounds pilot and voxel
  *     accumulator, and the same RGBA8 pack + WebGL-coordinate trilinear alpha
- *     sample as `FractalScene.setVoxelGrid`.  3D uses Three.js's enclosing-ball
- *     recipe (bbox centre, exact farthest delivered point); 4D uses the
- *     required `balloonBall4` semantics (origin, exact maximum visible 4D
- *     radius), independent of the sliced grid.  An alpha strictly above the
+ *     sample as `FractalScene.setVoxelGrid`.  The sphere is the one every
+ *     renderer shares (`balloon-ball.ts`), independent of the sliced grid.  An alpha strictly above the
  *     live 0.30 isosurface refuses the balloon because that occupied centre
  *     inverts toward the camera at infinity.
  *
@@ -87,7 +85,12 @@ import {
 } from "../src/fractal/presets";
 import { composeRotorProjection4 } from "../src/fractal/project4";
 import { iterationRng, mulberry32 } from "../src/fractal/rng";
-import type { Bounds, SymmetryParams, Vec3 } from "../src/fractal/types";
+import type {
+  Bounds,
+  SymmetryParams,
+  Transform,
+  Vec3,
+} from "../src/fractal/types";
 import {
   accumulateVoxels,
   computeVoxelBounds,
@@ -104,6 +107,10 @@ import {
   buildBalloonFromBall,
   type Balloon,
 } from "../src/fractal/balloon-de";
+import {
+  cloudBalloonBall,
+  surfaceBalloonBall,
+} from "../src/fractal/balloon-ball";
 import {
   marchStepsForGrid,
   sampleVoxelAlpha,
@@ -137,16 +144,22 @@ const VIEW_4D = {
 };
 
 const EXPECTED_REFUSALS = new Set<Preset>([
-  "pyramid",
-  "dyedSpiral",
-  "juliaPinwheel",
+  "barnsley",
+  "spongeOfFerns",
   "mandelboxRings",
   "foldChain",
   "foldChainFlower",
+  "foldChainGear",
   "pentatope",
+  "swirlPentatope",
   "doubleRotation",
   "woodGrain",
   "sixteenCell",
+  "tiledPentatope",
+  "mirroredLattice4",
+  "hyperkifs",
+  "hopfBloom",
+  "pentatopePinwheel",
 ]);
 
 function positiveInt(name: string, fallback: number): number {
@@ -194,34 +207,21 @@ interface Fixture {
   frameBounds: Bounds;
 }
 
-function pointBall(positions: Float32Array): SourceBall {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  for (let i = 0; i < positions.length; i += 3) {
-    minX = Math.min(minX, positions[i]);
-    minY = Math.min(minY, positions[i + 1]);
-    minZ = Math.min(minZ, positions[i + 2]);
-    maxX = Math.max(maxX, positions[i]);
-    maxY = Math.max(maxY, positions[i + 1]);
-    maxZ = Math.max(maxZ, positions[i + 2]);
-  }
-  const center: Vec3 = [
-    (minX + maxX) / 2,
-    (minY + maxY) / 2,
-    (minZ + maxZ) / 2,
-  ];
-  let radiusSq = 0;
-  for (let i = 0; i < positions.length; i += 3) {
-    const dx = positions[i] - center[0];
-    const dy = positions[i + 1] - center[1];
-    const dz = positions[i + 2] - center[2];
-    radiusSq = Math.max(radiusSq, dx * dx + dy * dy + dz * dz);
-  }
-  return { center, radius: Math.sqrt(radiusSq) };
+/** The app's own sphere for a landed cloud (`cloudResultBalloonBall`). */
+function sharedBall(
+  transforms: Transform[],
+  cloud: Parameters<typeof cloudBalloonBall>[0],
+): SourceBall {
+  const ball =
+    surfaceBalloonBall({
+      transforms,
+      finalTransform: null,
+      symmetry: SYMMETRY,
+      schedule: null,
+      fourD: cloud.fourD,
+    }) ?? cloudBalloonBall(cloud);
+  if (!ball) throw new Error("empty cloud has no balloon sphere");
+  return ball;
 }
 
 function buildFixture(preset: Preset): Fixture {
@@ -240,7 +240,7 @@ function buildFixture(preset: Preset): Fixture {
       SYMMETRY,
       cloudIterations,
     );
-    const ball = pointBall(cloud.positions);
+    const ball = sharedBall(transforms, { fourD: false, ...cloud });
     const frameBounds = framingBounds(cloud.positions, cloud.count);
     const prepared = prepareChaosGame(transforms, null, SYMMETRY);
     const bounds = computeVoxelBounds(prepared, voxelRng);
@@ -302,11 +302,9 @@ function buildFixture(preset: Preset): Fixture {
     data: voxelTextureData(grid),
     size: CENTER_RES,
     bounds,
-    // Slice THEN invert around balloonBall4's origin/full-visible ball.
-    ball: {
-      center: [0, 0, 0],
-      radius: cloud.originRadius,
-    },
+    // Slice THEN invert about the displayed 4D origin (the 3D one here: the
+    // rotor is the identity).
+    ball: sharedBall(transforms, { fourD: true, ...cloud }),
     frameBounds: fourDFramingBounds(cloud.center, frameRadius),
   };
 }
@@ -639,7 +637,7 @@ describe("Solid balloon acceptance measurements", () => {
       rows.push({
         preset,
         dim: fixture.dimension,
-        center: fixture.dimension === "4D" ? "origin" : "cloud bbox",
+        center: fixture.ball.center.map((v) => v.toFixed(3)).join(","),
         alpha: alpha.toFixed(5),
         verdict: available ? "allow" : "REFUSE",
       });

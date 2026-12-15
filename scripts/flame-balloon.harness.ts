@@ -31,8 +31,8 @@
  * Radius is 0.9x and the source auto-frame is widened 1.45x: this is the
  * inflation regime where both copies are intentionally on screen, rather
  * than the 1.6x cave-rest pose whose wall commonly sits beyond a source-fit
- * camera. The ball is computed by the same bbox-center/max-distance recipe
- * Three.js BufferGeometry uses for the displayed Points cloud, then passed
+ * camera. The ball is the bbox-center/max-distance one the app used when this
+ * was measured (production now shares `balloon-ball.ts`'s sphere), passed
  * through buildBalloonFromBall so rMult and rho margin are production's.
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts \

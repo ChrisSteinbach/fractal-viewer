@@ -82,7 +82,7 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   ball). The Points arm applies the same reduction-first rule as
   PROJECT THEN INVERT: rotate/project the stored 4D point, preserve its
   w-ramp and soft-slice weight, then invert that visible 3D point through
-  the full rotation-invariant 4D enclosing ball. Projection of a 4D
+  the full 4D ball, centred where the pose displays the 4D origin. Projection of a 4D
   inversion would not be the echo of the cloud on screen. The 3D bound then
   applies word for word, because a 4D estimate lower-bounds the 4D
   distance and hence the IN-SLICE one. `balloonBall4` takes the ORIGIN
@@ -125,6 +125,24 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   with: the build's `enclosure` on a plain system, else `balloonBall`. A
   lens system's ball is its origin-centred visible bound, and its legs
   place about the origin, so that ball is already exact there.
+- `balloon-ball.ts` — THE ONE BALLOON SPHERE. Points, Flame and Solid
+  invert through Surface's own ball (`surfaceBalloonBall`: `balloonBall` /
+  `balloonBall4` of a `boundsOnly` estimator build), never through the
+  landed cloud's bounding sphere. An echo's shape IS its inversion centre:
+  three.js's sphere is centred on the bounding BOX, which on the Sierpinski
+  tetrahedron lies 0.09 from the set where the true centre lies 0.44 from
+  it, so at 1.6× the two echoes reached about 120 and 18 units. A system
+  with no estimator (or a live depth lift, which Surface ignores) gets the
+  same padded fit-or-origin rule read off the landed cloud
+  (`cloudBalloonBall`), so crossing the eligibility line does not jump the
+  echo to another convention. A 4D ball is centred on the 4D ORIGIN, which
+  the renderers that tumble about the cloud's centre display at
+  `project4.ts`'s `projectedOrigin4`: Points re-poses it per tumble tick,
+  the Flame worker per settled view, and each Solid grid reports its own.
+  `boundsOnly` skips the native-pattern pilot, which is nearly all of a
+  build's cost (about 175 ms on hyperkifs). Solid's centre-density refusal
+  reads this centre too, so it can admit or refuse a system the box centre
+  answered the other way.
 - `surface-de.ts` — surface render's CPU oracle: `analyzeSurfaceSystem`
   (eligibility gate: eligible/degraded/ineligible + reasons),
   `buildSurfaceDE` (BASE inverse maps + the kaleidoscope the descent

@@ -32,6 +32,7 @@ import {
 } from "../fractal/chaos-game-4d";
 import type { ChaosGame4Result } from "../fractal/chaos-game-4d";
 import { toTransform4 } from "../fractal/affine4";
+import { cloudBalloonBall, surfaceBalloonBall } from "../fractal/balloon-ball";
 import { buildColors } from "../fractal/color";
 import type {
   PointColorSource3D,
@@ -101,6 +102,7 @@ import type {
   Vec4,
 } from "../fractal/types";
 import { framingBounds, framingRadius4 } from "./framing-bounds";
+import type { SurfaceBall } from "../fractal/surface-de";
 import type { PointTilingOutcome } from "./point-tiling-outcome";
 
 /**
@@ -253,6 +255,9 @@ export interface CloudResult3D extends ChaosGameResult {
   generationCount?: number;
   /** Certified origin ball of this landed tiled set, independent of sampling. */
   tilingOriginRadius?: number;
+  /** The sphere this cloud's balloon echo inverts through, baked worker-side
+   * when the request had the echo on ({@link cloudResultBalloonBall}). */
+  balloonBall?: SurfaceBall;
 }
 
 /** The 4D result: the 4D chaos-game output as-is. No baked colors — the 4D
@@ -276,6 +281,8 @@ export interface CloudResult4D extends ChaosGame4Result {
    * sphere-inversion boundary sample. */
   generationCount?: number;
   tilingOriginRadius?: number;
+  /** {@link CloudResult3D.balloonBall}'s 4D twin, centred on the 4D origin. */
+  balloonBall?: SurfaceBall;
 }
 
 /** Worker → main thread: the generated cloud, tagged with the request's id. */
@@ -442,6 +449,37 @@ function cullHiddenPoints<R extends CullablePoints>(
 }
 
 export function generateCloud(request: CloudRequest): CloudResult {
+  const result = generateCloudPoints(request);
+  if (request.balloonEcho) {
+    const ball = cloudResultBalloonBall(request, result);
+    if (ball) result.balloonBall = ball;
+  }
+  return result;
+}
+
+/**
+ * The balloon sphere of a landed cloud: Surface's own ball for the system
+ * that generated it (`balloon-ball.ts`). The worker bakes it while the echo
+ * is on; main calls this when the echo is switched on over a cloud that
+ * landed without one. `null` where no echo may draw: an empty cloud, a
+ * subject-block sample, an infinite lattice.
+ */
+export function cloudResultBalloonBall(
+  request: CloudRequest,
+  result: CloudResult,
+): SurfaceBall | null {
+  if (result.balloonBall) return result.balloonBall;
+  if (result.count === 0 || result.generationCount !== undefined) return null;
+  if (result.pointTiling?.availability === "active") {
+    return result.pointTiling.kind === "finite" &&
+      result.tilingOriginRadius !== undefined
+      ? { center: [0, 0, 0], radius: result.tilingOriginRadius }
+      : null;
+  }
+  return surfaceBalloonBall(request) ?? cloudBalloonBall(result);
+}
+
+function generateCloudPoints(request: CloudRequest): CloudResult {
   // A sphere-inversion block replaces the transform system as the subject:
   // no mesh, tiling plan or chaos-game stream is built for it.
   if (request.sphereInversion) {

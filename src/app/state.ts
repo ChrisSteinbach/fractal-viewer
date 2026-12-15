@@ -752,8 +752,8 @@ export interface AppState {
   /**
    * Whether the explorer's "Balloon echo" is showing: a second
    * point cloud sharing the main cloud's own geometry, sphere-inverted
-   * about its enclosing ball — see `scene.ts`'s `syncBalloonEchoUniforms`
-   * and `fractal/balloon-de.ts`'s module doc for the inversion math.
+   * about the one sphere every renderer shares (`fractal/balloon-ball.ts`)
+   * — see `scene.ts`'s `syncBalloonEchoUniforms` and `fractal/balloon-de.ts`'s module doc for the inversion math.
    * Persisted scene content (the balloon epic's "mode
    * persists" acceptance) — the same treatment as {@link background}/
    * {@link renderStyle}, NOT session-only like {@link adaptiveResolution}:

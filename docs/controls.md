@@ -1790,7 +1790,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   **Balloon echo** is a second copy of the point cloud,
   sphere-inverted through a balloon centered on the attractor, enclosing the
   whole scene: the fractal you're orbiting sits inside a cave whose wall is
-  itself, turned inside out. The **Balloon size** slider and **Inflate**
+  itself, turned inside out. Every renderer uses the same balloon, so the
+  echo keeps its shape and size as you switch between them. The **Balloon size** slider and **Inflate**
   button appear once the echo is on. **Balloon size** is the balloon's
   radius in multiples of the attractor's own extent — at 1.00× it just
   touches the shape, the default 1.60× rests past it (the enclosing-cave

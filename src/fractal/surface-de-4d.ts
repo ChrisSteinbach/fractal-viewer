@@ -1408,6 +1408,8 @@ export interface SurfaceDE4 {
 export interface SurfaceDE4BuildOptions {
   condensationDepthBand?: CondensationDepthBand;
   schedule?: HybridSchedule | null;
+  /** `SurfaceDEBuildOptions.boundsOnly`'s 4D twin. */
+  boundsOnly?: boolean;
 }
 
 export interface SurfaceScheduleDE4 {
@@ -2382,7 +2384,10 @@ export function buildSurfaceDE4(
     escapeRadius: ESCAPE_FACTOR * boundingRadius,
     maxDepth,
   };
-  for (let i = 0; i < SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT; i++) {
+  const patternSampleCount = options.boundsOnly
+    ? 0
+    : SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT;
+  for (let i = 0; i < patternSampleCount; i++) {
     const at = i * patternStride;
     patternSamples.push(
       surfaceNativeCarriers4Raw(carrierFrame, [

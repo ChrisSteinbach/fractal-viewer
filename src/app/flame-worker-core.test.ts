@@ -13,7 +13,11 @@ import { buildPaletteLUT } from "../fractal/palette";
 import { emitterSamplerCapability } from "../fractal/chaos-game";
 import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
 import { toTransform4 } from "../fractal/affine4";
-import { BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
+import { surfaceBalloonBall } from "../fractal/balloon-ball";
+import {
+  BALLOON_RHO_MARGIN,
+  buildBalloonFromBall,
+} from "../fractal/balloon-de";
 import {
   buildSurfaceDE,
   surfaceOriginVisibleRadius,
@@ -22,6 +26,7 @@ import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import {
   composeFlameProjection4,
   composeRotorProjection4,
+  projectedOrigin4,
 } from "../fractal/project4";
 import type { Transform, Transform4 } from "../fractal/types";
 import {
@@ -3615,6 +3620,55 @@ describe("FlameWorkerSession GPU adaptive display", () => {
 // this file already proves.
 // ---------------------------------------------------------------------------
 
+describe("FlameWorkerSession balloon sphere", () => {
+  it("re-derives the sphere when a live symmetry edit changes the system", () => {
+    const echoes: FlameBalloonEcho[] = [];
+    const { session, scheduler } = harness({
+      accumulate: (...args) => {
+        echoes.push(args[9]!);
+        return accumulateFlame(...args);
+      },
+    });
+    // Off-centre, so a kaleidoscope moves the enclosing sphere.
+    const transforms = sierpinskiTetrahedron().map((t) => ({
+      ...t,
+      position: [t.position[0] + 1, t.position[1], t.position[2]] as [
+        number,
+        number,
+        number,
+      ],
+    }));
+    const system = (order: number) =>
+      surfaceBalloonBall({
+        transforms,
+        finalTransform: null,
+        symmetry: { order, plane: "xz" },
+        schedule: null,
+        fourD: false,
+      })!;
+    session.handle(
+      startCommand({
+        transforms,
+        balloonEcho: {
+          ...BALLOON_ECHO,
+          balloon: buildBalloonFromBall(system(1), 1.6),
+        },
+        iterationsBudget: 40,
+      }),
+    );
+    scheduler.drain();
+    session.handle({ type: "setSymmetry", order: 3, plane: "xz" });
+    scheduler.drain();
+
+    const expected = buildBalloonFromBall(system(3), 1.6);
+    const actual = echoes.at(-1)!.balloon;
+    expect(actual.center).toEqual(expected.center);
+    expect(actual.rho).toBe(expected.rho);
+    expect(actual.R).toBeCloseTo(expected.R, 10);
+    expect(actual.center).not.toEqual(system(1).center);
+  });
+});
+
 describe("FlameWorkerSession 4D flame render", () => {
   it("renders a 4D document past the GPU slot's parameter pool on CPU, disclosed, never calling the 4D factory", async () => {
     let factoryCalls = 0;
@@ -3917,6 +3971,50 @@ describe("FlameWorkerSession 4D flame render", () => {
     ]);
   });
 
+  it("keeps the balloon sphere on the displayed 4D origin as the rotor moves", async () => {
+    const center: [number, number, number, number] = [0.3, 0, -0.2, 0.5];
+    const echoes: Array<GpuBackendRequest4["echo"]> = [];
+    const { session, scheduler } = harness({
+      createGpuBackend4: async (request) => {
+        echoes.push(request.echo);
+        return {
+          kind: "gpu",
+          accumulate: async (n) => n,
+          snapshot: async () =>
+            createFlameHistogram(request.width, request.height),
+          destroy: () => {},
+        };
+      },
+    });
+    const fourD = { ...defaultFourD(), center };
+    session.handle(
+      startCommand({
+        fourD,
+        balloonEcho: BALLOON_ECHO,
+        gpuPreference: "auto",
+        iterationsBudget: 40,
+      }),
+    );
+    await drainAsync(scheduler);
+    session.handle({
+      type: "setFourDView",
+      view: {
+        rotor: XW_QUARTER_TURN,
+        sliceOn: false,
+        sliceCenter: 0,
+        sliceWidth: 1,
+        sliceRelativeColor: false,
+      },
+    });
+    await drainAsync(scheduler);
+
+    expect(echoes[0]!.balloon.center).toEqual([0, 0, 0]);
+    expect(echoes.at(-1)!.balloon).toEqual({
+      ...BALLOON_ECHO.balloon,
+      center: projectedOrigin4(XW_QUARTER_TURN, center),
+    });
+  });
+
   it("calls the 4D GPU factory and passes geometry/view/color plus the separate project-then-invert maps", async () => {
     const fourD = defaultFourD();
     let factory4Calls = 0;
@@ -3966,7 +4064,7 @@ describe("FlameWorkerSession 4D flame render", () => {
     expect(request.finalTransform4).toBeNull();
     expect(request.projection).toBeInstanceOf(Float64Array);
     expect(request.projection).toHaveLength(20);
-    expect(request.echo).toBe(BALLOON_ECHO);
+    expect(request.echo).toEqual(BALLOON_ECHO);
     expect(Array.from(request.echoColorLUT!)).toEqual(
       Array.from(buildPaletteLUT("aurora")!),
     );

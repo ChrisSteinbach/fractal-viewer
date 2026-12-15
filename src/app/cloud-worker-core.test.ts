@@ -1,6 +1,7 @@
 import {
   canonicalColorSourceByteCeiling,
   cloudResultTransfers,
+  cloudResultBalloonBall,
   generateCloud,
   MAX_CANONICAL_COLOR_SOURCE_BYTES,
   SPHERE_INVERSION_POINT_TILING_NOTE,
@@ -22,6 +23,9 @@ import type {
 import { emitterSamplerCapability, runChaosGame } from "../fractal/chaos-game";
 import { runChaosGame4 } from "../fractal/chaos-game-4d";
 import { toTransform4 } from "../fractal/affine4";
+import { balloonBall, balloonBall4 } from "../fractal/balloon-de";
+import { buildSurfaceDE } from "../fractal/surface-de";
+import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import { buildColors } from "../fractal/color";
 import type { PositionAxisColors } from "../fractal/color";
 import { mulberry32 } from "../fractal/rng";
@@ -629,6 +633,41 @@ describe("generateCloud 4D", () => {
   });
 });
 
+describe("generateCloud balloon sphere", () => {
+  it.each([
+    [42, 500],
+    [7, 20_000],
+  ])(
+    "is Surface's own ball whatever the seed and point count (seed %d, %d points)",
+    (seed, numPoints) => {
+      const request = cloudRequest({ balloonEcho: true, seed, numPoints });
+      expect(generateCloud(request).balloonBall).toEqual(
+        balloonBall(buildSurfaceDE(request.transforms)),
+      );
+    },
+  );
+
+  it("is Surface's own ball in 4D", () => {
+    const request = cloudRequest({
+      transforms: pentatope(),
+      fourD: true,
+      balloonEcho: true,
+    });
+    expect(generateCloud(request).balloonBall).toEqual(
+      balloonBall4(buildSurfaceDE4(request.transforms)),
+    );
+  });
+
+  it("answers the same for a cloud that landed with the echo off", () => {
+    const request = cloudRequest({});
+    const result = generateCloud(request);
+    expect(result.balloonBall).toBeUndefined();
+    expect(cloudResultBalloonBall(request, result)).toEqual(
+      generateCloud({ ...request, balloonEcho: true }).balloonBall,
+    );
+  });
+});
+
 describe("generateCloud point tiling integration", () => {
   it.each([false, true])(
     "lands the same finite images and certified ball with Balloon on (4D=%s)",
@@ -640,7 +679,12 @@ describe("generateCloud point tiling integration", () => {
       });
       const ordinary = generateCloud(request);
       const echo = generateCloud({ ...request, balloonEcho: true });
-      expect(echo).toEqual(ordinary);
+      const { balloonBall, ...images } = echo;
+      expect(images).toEqual(ordinary);
+      expect(balloonBall).toEqual({
+        center: [0, 0, 0],
+        radius: echo.tilingOriginRadius,
+      });
       expect(echo.pointTiling).toMatchObject({
         availability: "active",
         kind: "finite",
