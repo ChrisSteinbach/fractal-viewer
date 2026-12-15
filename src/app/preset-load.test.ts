@@ -1,7 +1,12 @@
 import { presetTransforms } from "../fractal/presets";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { clearCompositionBlocks, presetLoadState } from "./preset-load";
-import { initialState, setChainTwist } from "./state";
+import {
+  initialState,
+  setChainTwist,
+  setDepthLift,
+  systemIsNonFlat,
+} from "./state";
 
 describe("presetLoadState", () => {
   it("installs the preset's own transforms", () => {
@@ -38,6 +43,23 @@ describe("presetLoadState", () => {
     const loaded = presetLoadState(twisted, "mandelboxPeace");
 
     expect(loaded.chainTwist).toBeUndefined();
+  });
+
+  it("clears a depth lift the user authored", () => {
+    const lifted = setDepthLift(initialState(true), { z: 0.5, inflateZ: 0.3 });
+
+    const loaded = presetLoadState(lifted, "sierpinski");
+
+    expect(loaded.depthLift).toBeUndefined();
+  });
+
+  it("loads a flat preset as 3D over a scene with a 4D depth lift", () => {
+    const lifted = setDepthLift(initialState(true), { w: 1 });
+    expect(systemIsNonFlat(lifted)).toBe(true);
+
+    const loaded = presetLoadState(lifted, "sierpinski");
+
+    expect(systemIsNonFlat(loaded)).toBe(false);
   });
 
   it("keeps the user's balloon echo and Surface lighting", () => {
@@ -103,5 +125,11 @@ describe("clearCompositionBlocks", () => {
       mengerTwist: cleared.mengerTwist,
       sphairahedron: cleared.sphairahedron,
     }).toEqual({ symmetry: bare.symmetry });
+  });
+
+  it("drops a depth lift, so a Surprise Me roll arrives unlifted", () => {
+    const lifted = setDepthLift(initialState(true), { z: 0.5, w: 1 });
+
+    expect(clearCompositionBlocks(lifted).depthLift).toBeUndefined();
   });
 });

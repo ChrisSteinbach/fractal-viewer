@@ -41,6 +41,7 @@ import {
   DEFAULT_SYMMETRY_PLANE,
   setChainTwist,
   setCondensationDepthBand,
+  setDepthLift,
   setFinalTransform,
   setFiniteSolid,
   setFlamePaletteId,
@@ -67,7 +68,8 @@ import type { AppState } from "./state";
  * which was never composed with it, and several take its render mode away
  * outright: a final lens, a kaleidoscope or a chain twist is refused by
  * some Surface arm, and a finite-solid or Menger-carve block names a
- * subject of its own.
+ * subject of its own. A depth lift displaces the arriving system's points,
+ * and its 4D amounts turn a flat one into a 4D scene.
  */
 export function clearCompositionBlocks(state: AppState): AppState {
   let next = setFinalTransform(state, null);
@@ -80,6 +82,9 @@ export function clearCompositionBlocks(state: AppState): AppState {
   // A finite condensation band is authored composition, not a viewer
   // preference.
   next = setCondensationDepthBand(next, null);
+  // No preset or roll authors a lift; an imported .flame or the Depth lift
+  // section does, for the system it was set on.
+  next = setDepthLift(next, {});
   next = setShapeTrap(next, null);
   next = setTiling(next, null);
   next = setSphereInversion(next, null);
