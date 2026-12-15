@@ -44,8 +44,9 @@ they say more.
   room, backdrop). Some tables apply both ways and clear what the preset
   lacks; the room and palette tables only ever set. That clear is
   `clearCompositionBlocks`, which the Surprise Me roll (and so Drift) also
-  runs; the chain twist has no preset table and is always cleared. A new
-  composition block belongs there. `main.ts`'s menu
+  runs; the chain twist and the depth lift have no preset table and are
+  always cleared (a leftover 4D lift would turn a flat arrival into a 4D
+  scene). A new composition block belongs there. `main.ts`'s menu
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
   menu does not make. What the load does besides the edit (the return to
