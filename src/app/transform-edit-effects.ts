@@ -211,6 +211,38 @@ function changedTransformIndices(
   return changed;
 }
 
+/** The subject blocks that shape a cloud beside its transforms. */
+interface CloudShape extends TransformEditSnapshot {
+  readonly tiling?: unknown;
+  readonly sphereInversion?: unknown;
+  readonly mengerTwist?: unknown;
+  readonly sphairahedron?: unknown;
+}
+
+/** Whether two cloud generations drew different shapes, as opposed to one
+ * shape under another seed, point count or coloring. */
+export function cloudShapeEdited(
+  previous: CloudShape,
+  next: CloudShape,
+): boolean {
+  return (
+    classifyTransformEdit(previous, next).geometry ||
+    !structurallyEqual(previous.tiling ?? null, next.tiling ?? null) ||
+    !structurallyEqual(
+      previous.sphereInversion ?? null,
+      next.sphereInversion ?? null,
+    ) ||
+    !structurallyEqual(
+      previous.mengerTwist ?? null,
+      next.mengerTwist ?? null,
+    ) ||
+    !structurallyEqual(
+      previous.sphairahedron ?? null,
+      next.sphairahedron ?? null,
+    )
+  );
+}
+
 /**
  * Classify a whole-document previous -> next transform edit. Matching by id
  * keeps a pure reorder a topology edit instead of falsely reporting every

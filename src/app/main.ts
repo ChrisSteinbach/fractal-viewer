@@ -22,7 +22,7 @@ import {
 } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
-import { rotorMatrix, wSupport } from "./rotor4";
+import { rotatedW, rotorMatrix, wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AUTO_ORBIT_RATE, blockSegments, motionDistance } from "./block-motion";
@@ -221,6 +221,7 @@ import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
 import { sphairahedronFragmentArmLimit } from "./surface-material";
 import {
   classifyTransformEdit,
+  cloudShapeEdited,
   planTransformEdit,
   type PointsTransformEditEffect,
   type TransformEditPlan,
@@ -1254,6 +1255,8 @@ async function main(): Promise<void> {
   // queued or in flight; transform restart planning must compare against this
   // landed snapshot, never against generator idleness or the live document.
   let landedPointSupport: TransformEditSnapshot | null = null;
+  /** The request behind the cloud on screen. */
+  let landedRequest: CloudRequest | null = null;
 
   // The pending load hints (load-hints.ts, where the policy and its history
   // live): a preset/gallery/timeline load's render-mode hint, a timeline
@@ -3662,6 +3665,7 @@ async function main(): Promise<void> {
                   fourDView.matrix(),
                   liveSliceCenter(),
                   surface4SlabAvailable ? fourDView.sliceThickness : 0,
+                  fourDView.sliceAnchor,
                 );
               }
             }
@@ -4333,6 +4337,7 @@ async function main(): Promise<void> {
       // Sessions whose fold set breaks segment exactness clamp the slab
       // thickness to 0 (the row is hidden too).
       surface4SlabAvailable ? fourDView.sliceThickness : 0,
+      fourDView.sliceAnchor,
     );
   }
 
@@ -4763,6 +4768,9 @@ async function main(): Promise<void> {
     // stop it and show the fresh cloud whole. (scene.setPoints* also clears
     // the prefix defensively, but the caption/cursor/count are app state.)
     cancelReplay();
+    const reshaped =
+      landedRequest !== null && cloudShapeEdited(landedRequest, request);
+    landedRequest = request;
     landedPointSupport = {
       transforms: request.transforms,
       finalTransform: request.finalTransform,
@@ -4873,6 +4881,12 @@ async function main(): Promise<void> {
           ? result.pointTiling.kind
           : undefined,
         () => cloudResultBalloonBall(request, result),
+      );
+      // A replaced landing brought (or will land) its own pose, or the
+      // fresh-visit reset: only an edit in place can outdate a saved anchor.
+      fourDView.landMiddle(
+        scene.fourDSliceMiddle(),
+        reshaped && !request.replaced,
       );
       // setPoints4 dropped the previous cloud's color attribute; re-point the
       // shader at the CURRENT mode's source (re-baking for the baked modes).
@@ -5511,7 +5525,13 @@ async function main(): Promise<void> {
   function applyPresetView(view: PresetView): void {
     applyCameraPose(presetCameraPose(view));
     if (view.fourD && viewIs4D && fourDResult) {
-      applyFourDPose(presetFourDPose(view.fourD, fourDResult.bounds));
+      applyFourDPose(
+        presetFourDPose(
+          view.fourD,
+          fourDResult.bounds,
+          scene.fourDSliceMiddle(),
+        ),
+      );
     }
     // The replace edit's debounce may have saved before its cloud arrived.
     // Persist the landed framing now so reload and Copy Link carry the same
@@ -8592,7 +8612,12 @@ async function main(): Promise<void> {
               de.depth,
             );
             if (fourD) {
-              scene.setSurface4View(fourDView.matrix(), liveSliceCenter(), 0);
+              scene.setSurface4View(
+                fourDView.matrix(),
+                liveSliceCenter(),
+                0,
+                fourDView.sliceAnchor,
+              );
             }
           } else if (computeOnlySubject) {
             // Reachable only through mid-session compute loss: the gate
@@ -8714,7 +8739,12 @@ async function main(): Promise<void> {
               mengerDe.maxDepth,
             );
             if (menger4D) {
-              scene.setSurface4View(fourDView.matrix(), liveSliceCenter(), 0);
+              scene.setSurface4View(
+                fourDView.matrix(),
+                liveSliceCenter(),
+                0,
+                fourDView.sliceAnchor,
+              );
             }
           } else if (menger4D) {
             // Reachable only through mid-session compute loss: the gate
@@ -8820,7 +8850,12 @@ async function main(): Promise<void> {
               de.foldCap,
             );
             if (fourD) {
-              scene.setSurface4View(fourDView.matrix(), liveSliceCenter(), 0);
+              scene.setSurface4View(
+                fourDView.matrix(),
+                liveSliceCenter(),
+                0,
+                fourDView.sliceAnchor,
+              );
             }
           } else {
             // ?surfacegl, no adapter or a device loss in 3D: the
@@ -9019,7 +9054,12 @@ async function main(): Promise<void> {
               composite?.de ?? null,
             );
             if (fourD) {
-              scene.setSurface4View(fourDView.matrix(), liveSliceCenter(), 0);
+              scene.setSurface4View(
+                fourDView.matrix(),
+                liveSliceCenter(),
+                0,
+                fourDView.sliceAnchor,
+              );
             }
           } else {
             // Reachable only through mid-session compute loss: the gate
@@ -9171,7 +9211,12 @@ async function main(): Promise<void> {
                 de.boundingRadius,
                 twistLive ? null : (state.shapeTrap ?? null),
               );
-              scene.setSurface4View(fourDView.matrix(), liveSliceCenter(), 0);
+              scene.setSurface4View(
+                fourDView.matrix(),
+                liveSliceCenter(),
+                0,
+                fourDView.sliceAnchor,
+              );
               surfaceGrid.cancel();
               // The explorer cloud of a non-contracting 4D system is the
               // same escape-reset debris the 3D branch frames away from,
@@ -9214,11 +9259,12 @@ async function main(): Promise<void> {
             // The optics admission — the 3D branch's block one dimension
             // up, with the pose input the 4D field needs: the canonical
             // slice admission reads WORLD w — the packer's `view4.w0` is
-            // the normalized centre times the cloud's w-support
-            // (setSurface4View's conversion), and the document's own world
-            // `sliceW` is preferred when the pose carries one (the same
-            // preference the decode gives it), so the admission reads the
-            // plane the RENDERING will slice, not the slider's fraction.
+            // the slice anchor's rotated w plus the normalized centre times
+            // the cloud's w-support (setSurface4View's conversion), and the
+            // document's own `sliceW` is preferred when the pose carries one
+            // (the same preference the decode gives it), so the admission
+            // reads the plane the RENDERING will slice, not the slider's
+            // fraction.
             // Scrubbing the slice or turning a w-plane rotor afterward
             // moves the displayed object off the composition the signed
             // field describes; the transport degrades to its own honest
@@ -9230,7 +9276,9 @@ async function main(): Promise<void> {
             };
             const opticsPose = {
               rotor: fourDView.matrix(),
-              w0: fourDView.sliceW ?? liveSliceCenter() * support4,
+              w0:
+                rotatedW(fourDView.matrix(), fourDView.sliceAnchor) +
+                (fourDView.sliceW ?? liveSliceCenter() * support4),
               sliceHalfW: surface4SlabAvailable
                 ? fourDView.sliceThickness * support4
                 : 0,
@@ -9449,6 +9497,7 @@ async function main(): Promise<void> {
               fourDView.matrix(),
               liveSliceCenter(),
               surface4SlabAvailable ? fourDView.sliceThickness : 0,
+              fourDView.sliceAnchor,
             );
             // No grid for the 4D surface (the live rotor/slice would
             // invalidate one per frame) — and a still-building 3D grid from

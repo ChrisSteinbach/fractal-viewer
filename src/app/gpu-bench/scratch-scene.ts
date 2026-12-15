@@ -85,7 +85,7 @@ import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
 import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
 import { resolveFiniteSolid } from "../../fractal/finite-solid";
-import { rotorMatrix } from "../rotor4";
+import { rotatedW, rotorMatrix } from "../rotor4";
 import { presetRotorPair } from "../preset-view";
 import { DEFAULT_SYMMETRY_ORDER, DEFAULT_SYMMETRY_PLANE } from "../state";
 import { decodeScene } from "../persist";
@@ -172,7 +172,7 @@ export interface ScratchScene {
   sphairahedron?: SphairahedronAuthored | null;
   /** The scene's own 4D view pose when it carries one — the preset's
    * authored rotor + world `w0`, or the decoded document's `FourDPose`
-   * (world `sliceW` preferred, the persisted convention). Null → identity
+   * (its `sliceW` from its `sliceAnchor`). Null → identity
    * rotor, w0 0. */
   view4: { rotor: number[]; w0: number } | null;
   /** Named refusals — document features the scratch does not render. The
@@ -284,7 +284,9 @@ export function scratchDocScene(payload: string): ScratchScene {
     view4: pose
       ? {
           rotor: rotorMatrix(pose.pair),
-          w0: pose.sliceW ?? 0,
+          w0:
+            rotatedW(rotorMatrix(pose.pair), pose.sliceAnchor ?? [0, 0, 0, 0]) +
+            (pose.sliceW ?? 0),
         }
       : null,
     refusals,

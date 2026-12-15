@@ -2,11 +2,13 @@ import {
   FourDView,
   FourDTween,
   lerpFourDPose,
+  sliceMiddle,
   tumbleRotor,
   viewTransition,
 } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
+import type { Vec4 } from "../fractal/types";
 
 // prettier-ignore
 const IDENTITY = [
@@ -749,6 +751,95 @@ describe("FourDView world slice plane", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// The point Surface measures the slice from. Points, Flame and Solid put the
+// slider's zero on the cloud's box midpoint; Surface reads it from here. A
+// document that names none keeps the 4D origin it was drawn with.
+// ---------------------------------------------------------------------------
+
+describe("FourDView slice anchor", () => {
+  const PENTATOPE: Vec4 = [0, 0, 0, 0.375];
+  const posed = (over: Partial<FourDPose> = {}): FourDPose => ({
+    pair: identityRotorPair(),
+    sliceOn: true,
+    sliceCenter: 0.25,
+    sliceThickness: 0,
+    sliceRelColor: false,
+    ...over,
+  });
+
+  it("follows the landed cloud's middle on a fresh view", () => {
+    const view = new FourDView();
+    view.reset(false);
+
+    view.landMiddle(PENTATOPE, false);
+
+    expect(view.sliceAnchor).toEqual(PENTATOPE);
+    expect(view.pose().sliceAnchor).toEqual(PENTATOPE);
+  });
+
+  it("keeps the origin for a document that names no anchor", () => {
+    const view = new FourDView();
+    view.landMiddle(PENTATOPE, false);
+
+    view.applyPose(posed({ sliceW: 0.1 }));
+
+    expect(view.sliceAnchor).toEqual([0, 0, 0, 0]);
+    expect("sliceAnchor" in view.pose()).toBe(false);
+  });
+
+  it("keeps a document's own anchor when the same shape lands under another seed", () => {
+    const view = new FourDView();
+    view.applyPose(posed({ sliceAnchor: PENTATOPE }));
+
+    view.landMiddle([0, 0, 0, 0.3741], false);
+
+    expect(view.sliceAnchor).toEqual(PENTATOPE);
+  });
+
+  it("follows the cloud again once an edit reshapes it", () => {
+    const view = new FourDView();
+    view.applyPose(posed({ sliceAnchor: PENTATOPE }));
+
+    view.landMiddle([0, 0, 0, 0.6], true);
+
+    expect(view.sliceAnchor).toEqual([0, 0, 0, 0.6]);
+  });
+
+  it("follows the cloud again once the slice slider moves", () => {
+    const view = new FourDView();
+    view.landMiddle(PENTATOPE, false);
+    view.applyPose(posed());
+
+    view.sliceCenter = 0.3;
+
+    expect(view.sliceAnchor).toEqual(PENTATOPE);
+  });
+
+  it("survives re-applying the view's own pose", () => {
+    const view = new FourDView();
+    view.landMiddle(PENTATOPE, false);
+
+    view.applyPose(view.pose());
+
+    expect(view.sliceAnchor).toEqual(PENTATOPE);
+  });
+});
+
+describe("sliceMiddle", () => {
+  it("keeps an off-centre shape's middle", () => {
+    expect(sliceMiddle([0, 0, 0, 0.375], [0.9, 0.9, 0.9, 0.625])).toEqual([
+      0, 0, 0, 0.375,
+    ]);
+  });
+
+  it("reads a centred shape's sampling noise as the origin", () => {
+    expect(
+      sliceMiddle([-0.004, 0.002, 0.009, -0.01], [1.3, 1.3, 1.3, 1.3]),
+    ).toEqual([0, 0, 0, 0]);
+  });
+});
+
 describe("tumbleRotor", () => {
   it("reaches the stepped tumble's rotor in one composition of the distance", () => {
     const view = new FourDView();
@@ -786,5 +877,21 @@ describe("lerpFourDPose", () => {
     const mid = lerpFourDPose(pose({ sliceW: 1 }), pose(), 0.25);
 
     expect("sliceW" in mid).toBe(false);
+  });
+
+  it("moves the slice anchor from the origin when only the arrival names one", () => {
+    const mid = lerpFourDPose(
+      pose(),
+      pose({ sliceAnchor: [0, 0, 0.4, 0.8] }),
+      0.25,
+    );
+
+    expect(mid.sliceAnchor).toEqual([0, 0, 0.1, 0.2]);
+  });
+
+  it("names no anchor between two poses measured from the origin", () => {
+    const mid = lerpFourDPose(pose(), pose(), 0.25);
+
+    expect("sliceAnchor" in mid).toBe(false);
   });
 });

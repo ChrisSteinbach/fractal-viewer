@@ -7,6 +7,7 @@ import {
 } from "./rotor4";
 import type { RotorPair } from "./rotor4";
 import { smoothstep } from "./orbit";
+import type { Vec4 } from "../fractal/types";
 
 /**
  * Live 4D projection VIEW state — the accumulated rotor (tumble ticks and
@@ -112,10 +113,10 @@ export interface FourDPose {
   sliceOn: boolean;
   sliceCenter: number;
   /**
-   * The WORLD rotated-w hyperplane this pose names, when it knows it —
-   * `sliceCenter` multiplied by the landed cloud's own w-support at the
-   * moment the pose was captured (`scene.ts`'s `setSurface4View` does that
-   * multiplication every frame).
+   * The WORLD rotated-w hyperplane this pose names, when it knows it, as a
+   * signed distance from {@link sliceAnchor}: `sliceCenter` multiplied by the
+   * landed cloud's own w-support at the moment the pose was captured
+   * (`scene.ts`'s `setSurface4View` does that multiplication every frame).
    *
    * `sliceCenter` alone cannot reproduce a framing: it is a FRACTION of the
    * landed cloud's 4D half-extents, and the cloud is a seeded sample whose
@@ -133,6 +134,17 @@ export interface FourDPose {
    * knows nothing of this field loses nothing.
    */
   sliceW?: number;
+  /**
+   * The 4D point Surface measures the slice from: the middle of the cloud
+   * the pose was captured on ({@link sliceMiddle}), where Points, Flame and
+   * Solid have always put the slider's zero. Saved, rather than read off the
+   * receiver's cloud, because that cloud's middle moves with its seed.
+   *
+   * Absent means the 4D ORIGIN: what Surface measured from before this field
+   * existed, so an older document keeps its exact Surface picture, and what
+   * a centred shape's middle is anyway. Only Surface reads it.
+   */
+  sliceAnchor?: Vec4;
   /** Slab half-thickness in the same normalized rotated-w units as
    * {@link FourDView.sliceThickness}; 0 for every pose saved
    * before the control existed, which is exactly the cross-section those
@@ -148,6 +160,29 @@ export interface FourDPose {
  * performs the inverse, and the two must not drift. */
 export function normalizedSliceCenter(world: number, support: number): number {
   return Math.max(-1, Math.min(1, world / support));
+}
+
+const ORIGIN4: Vec4 = [0, 0, 0, 0];
+
+/** How far off the 4D origin a cloud's middle must sit, as a share of its
+ * box's half-diagonal, before it counts as off-centre. The middle is a pair
+ * of sampled extremes, so a centred shape's lands a little off it: at most
+ * 0.96% over six seeds on the built-in centred 4D presets without heavy
+ * tails. On a cubic box it is at most 2% of the slider, a sixth of the
+ * Points slice window, so the renderers never visibly disagree over it, and
+ * a centred shape keeps one Surface cut in every session. */
+const SLICE_MIDDLE_DEADBAND = 0.01;
+
+/** The point a cloud's slice slider has its zero on ({@link
+ * FourDPose.sliceAnchor}): its bounds box's midpoint, with each coordinate
+ * inside {@link SLICE_MIDDLE_DEADBAND} read as 0. Rounded to 1e-6 here, at
+ * the one source, so a saved pose and the live view it was captured from
+ * name the same plane and a save can't repaint a settled render. */
+export function sliceMiddle(boxCenter: Vec4, halfExtents: Vec4): Vec4 {
+  const deadband = SLICE_MIDDLE_DEADBAND * Math.hypot(...halfExtents);
+  return boxCenter.map((v) =>
+    Math.abs(v) <= deadband ? 0 : Math.round(v * 1e6) / 1e6,
+  ) as Vec4;
 }
 
 /**
@@ -173,6 +208,11 @@ export class FourDView {
   sliceOn: boolean = false;
   private sliceCenterValue: number = 0;
   private sliceWValue: number | undefined = undefined;
+  /** The landed cloud's {@link sliceMiddle}; the origin before one lands. */
+  private landedMiddle: Vec4 = [0, 0, 0, 0];
+  /** The restored pose's own anchor, or null while the view follows the
+   * landed cloud's middle. */
+  private restoredAnchor: Vec4 | null = null;
   /** Slab half-thickness in the same normalized rotated-w units as
    * {@link sliceCenter}; 0 is the zero-thickness cross-section every 4D
    * surface render was before the thickness control. */
@@ -184,7 +224,8 @@ export class FourDView {
    * the units the slider spans and every consumer reads. Assigning it is
    * what a user edit does, so the assignment DROPS the retained world
    * hyperplane ({@link sliceW}): the document may no longer claim a plane
-   * the slider has since moved off. */
+   * the slider has since moved off. It drops a restored anchor with it, so
+   * the slider's zero is the landed cloud's middle in every renderer. */
   get sliceCenter(): number {
     return this.sliceCenterValue;
   }
@@ -192,6 +233,7 @@ export class FourDView {
   set sliceCenter(value: number) {
     this.sliceCenterValue = value;
     this.sliceWValue = undefined;
+    this.restoredAnchor = null;
   }
 
   /** The WORLD rotated-w plane this view is parked on, when it is known —
@@ -200,6 +242,21 @@ export class FourDView {
    * the normalized value is the only truth the view has. */
   get sliceW(): number | undefined {
     return this.sliceWValue;
+  }
+
+  /** The 4D point Surface measures the slice from, see {@link
+   * FourDPose.sliceAnchor}. */
+  get sliceAnchor(): Vec4 {
+    return this.restoredAnchor ?? this.landedMiddle;
+  }
+
+  /** A 4D cloud landed. `reshaped` says an edit changed its shape since the
+   * last one: a restored anchor then names the middle of a shape that is
+   * gone, so the view goes back to following the cloud. A landing of the
+   * same shape (a new seed or density) keeps the document's own. */
+  landMiddle(middle: Vec4, reshaped: boolean): void {
+    this.landedMiddle = middle;
+    if (reshaped) this.restoredAnchor = null;
   }
 
   /** The normalized centre every renderer should actually slice at for a
@@ -294,6 +351,7 @@ export class FourDView {
    * reference, or a caller mutating the snapshot (or a later
    * `rotateInPlane`/`applyPose` call on THIS view) could corrupt it. */
   pose(): FourDPose {
+    const anchor = this.sliceAnchor;
     return {
       pair: {
         p: [this.pair.p[0], this.pair.p[1], this.pair.p[2], this.pair.p[3]],
@@ -302,6 +360,9 @@ export class FourDView {
       sliceOn: this.sliceOn,
       sliceCenter: this.sliceCenter,
       ...(this.sliceWValue !== undefined ? { sliceW: this.sliceWValue } : {}),
+      ...(anchor.some((v) => v !== 0)
+        ? { sliceAnchor: [...anchor] as Vec4 }
+        : {}),
       sliceThickness: this.sliceThickness,
       sliceRelColor: this.sliceRelColor,
     };
@@ -329,6 +390,7 @@ export class FourDView {
     // against the landed cloud's support, which this class cannot see.
     this.sliceCenter = pose.sliceCenter;
     if (pose.sliceW !== undefined) this.retainSliceWorld(pose.sliceW);
+    this.restoredAnchor = [...(pose.sliceAnchor ?? ORIGIN4)] as Vec4;
     this.sliceThickness = pose.sliceThickness;
     this.sliceRelColor = pose.sliceRelColor;
   }
@@ -339,7 +401,8 @@ export class FourDView {
  * slerps, and the slice's centre and thickness lerp. `sliceOn` and
  * `sliceRelColor` are the arrival's throughout, since a binary can't fade.
  * The world plane lerps too when BOTH ends name one, and is absent
- * otherwise: half a plane names nothing. A glide's last frame should apply
+ * otherwise: half a plane names nothing. The anchor always lerps, an absent
+ * one being the origin. A glide's last frame should apply
  * the arrival itself, the one pose that carries its own plane verbatim.
  */
 export function lerpFourDPose(
@@ -348,6 +411,8 @@ export function lerpFourDPose(
   t: number,
 ): FourDPose {
   const mix = (a: number, b: number): number => a + (b - a) * t;
+  const fromAnchor = from.sliceAnchor ?? ORIGIN4;
+  const toAnchor = to.sliceAnchor ?? ORIGIN4;
   return {
     pair: slerpRotorPair(from.pair, to.pair, t),
     sliceOn: to.sliceOn,
@@ -356,6 +421,9 @@ export function lerpFourDPose(
     sliceThickness: mix(from.sliceThickness, to.sliceThickness),
     ...(from.sliceW !== undefined && to.sliceW !== undefined
       ? { sliceW: mix(from.sliceW, to.sliceW) }
+      : {}),
+    ...(from.sliceAnchor !== undefined || to.sliceAnchor !== undefined
+      ? { sliceAnchor: fromAnchor.map((v, i) => mix(v, toAnchor[i])) as Vec4 }
       : {}),
   };
 }

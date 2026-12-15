@@ -67,6 +67,7 @@ import type {
   Variation,
   VariationType,
   Vec3,
+  Vec4,
   WExtension,
   WPostExtension,
 } from "../fractal/types";
@@ -3135,6 +3136,15 @@ function decodeFourDPose(raw: unknown): FourDPose | undefined {
   // field looks exactly like one whose value failed to validate and both must
   // land on the normalized reading. No coercion, matching sliceCenter.
   const { sliceW } = f;
+  // The point that plane is measured from, under the same narrow rule: absent
+  // or malformed is the 4D origin, what every document meant before it.
+  const rawAnchor: unknown[] = Array.isArray(f.sliceAnchor)
+    ? f.sliceAnchor
+    : [];
+  const sliceAnchor = rawAnchor.filter(
+    (v): v is number => typeof v === "number" && Number.isFinite(v),
+  );
+  const anchored = rawAnchor.length === 4 && sliceAnchor.length === 4;
   return {
     pair,
     sliceOn: Boolean(f.sliceOn),
@@ -3142,6 +3152,7 @@ function decodeFourDPose(raw: unknown): FourDPose | undefined {
     ...(typeof sliceW === "number" && Number.isFinite(sliceW)
       ? { sliceW }
       : {}),
+    ...(anchored ? { sliceAnchor: sliceAnchor as Vec4 } : {}),
     sliceThickness,
     sliceRelColor: Boolean(f.sliceRelColor),
   };
@@ -4318,6 +4329,8 @@ export function encodeScene(s: SceneSnapshot): string {
       q: number[];
       sliceOn: boolean;
       sliceCenter: number;
+      sliceW?: number;
+      sliceAnchor?: number[];
       sliceThickness: number;
       sliceRelColor: boolean;
     };
@@ -4745,6 +4758,10 @@ export function encodeScene(s: SceneSnapshot): string {
       // FourDPose.sliceW.
       ...(s.fourD.sliceW !== undefined && Number.isFinite(s.fourD.sliceW)
         ? { sliceW: s.fourD.sliceW }
+        : {}),
+      // The point Surface measures that plane from; absent is the origin.
+      ...(s.fourD.sliceAnchor?.every(Number.isFinite)
+        ? { sliceAnchor: [...s.fourD.sliceAnchor] }
         : {}),
       sliceThickness: s.fourD.sliceThickness,
       sliceRelColor: s.fourD.sliceRelColor,

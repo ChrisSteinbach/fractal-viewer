@@ -361,6 +361,12 @@ export function rotorMatrix(pair: RotorPair): number[] {
   return m;
 }
 
+/** The rotated w of one 4D point under `m` (row-major, the `rotorMatrix`
+ * layout). */
+export function rotatedW(m: number[], v: Vec4): number {
+  return m[12] * v[0] + m[13] * v[1] + m[14] * v[2] + m[15] * v[3];
+}
+
 /**
  * The largest |rotated w| any point of an axis-aligned 4D box centered on the
  * rotation pivot can reach under `m` (row-major, the `rotorMatrix` layout):

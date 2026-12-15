@@ -3,6 +3,7 @@ import type { SymmetryParams, Transform } from "../fractal/types";
 import type { SurfaceColorSource } from "./state";
 import {
   classifyTransformEdit,
+  cloudShapeEdited,
   planTransformEdit,
   type TransformEditDelta,
   type TransformEditPlanContext,
@@ -367,6 +368,38 @@ describe("classifyTransformEdit", () => {
         symmetry: { order: 5, plane: "xy" },
       }),
     ).toMatchObject({ geometry: true, dimensionChanged: false });
+  });
+});
+
+describe("cloudShapeEdited", () => {
+  it("sees a moved map", () => {
+    const before = snapshot();
+
+    const after = replaceTransform(before, 0, { position: [0, 0, 1] });
+
+    expect(cloudShapeEdited(before, after)).toBe(true);
+  });
+
+  it("ignores a recolored map", () => {
+    const before = snapshot();
+
+    const after = replaceTransform(before, 0, { colorIndex: 0.7 });
+
+    expect(cloudShapeEdited(before, after)).toBe(false);
+  });
+
+  it("sees an edited subject block, whose maps never moved", () => {
+    const before = { ...snapshot(), mengerTwist: { twist: 0.1 } };
+
+    const after = { ...before, mengerTwist: { twist: 0.2 } };
+
+    expect(cloudShapeEdited(before, after)).toBe(true);
+  });
+
+  it("reads an absent block and a null one as the same shape", () => {
+    expect(cloudShapeEdited(snapshot(), { ...snapshot(), tiling: null })).toBe(
+      false,
+    );
   });
 });
 

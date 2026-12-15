@@ -13,10 +13,11 @@
  *   the eye and the view direction are exactly the authored ones, and only
  *   the point the orbit gesture pivots around moves.
  * - `FourDPose.sliceCenter` is NORMALIZED rotated-w: `scene.ts`'s
- *   `setSurface4View` multiplies it by `wSupport(rotor, cloud half-extents)`.
- *   The half-extents are the landed Points cloud's, known only when the
- *   preset's cloud arrives, so the conversion runs there, against that
- *   cloud's own bounds — the same numbers the tracer will multiply by.
+ *   `setSurface4View` multiplies it by `wSupport(rotor, cloud half-extents)`
+ *   and measures it from the cloud's slice middle. Both are the landed
+ *   Points cloud's, known only when the preset's cloud arrives, so the
+ *   conversion runs there, against that cloud's own bounds and middle — the
+ *   same numbers the tracer will use.
  *
  * Pure and DOM-free, so both conversions are unit-tested.
  */
@@ -27,6 +28,7 @@ import { MIN_RADIUS, sphericalFromCartesian, type CameraPose } from "./orbit";
 import {
   identityRotorPair,
   rotateInPlane,
+  rotatedW,
   rotorMatrix,
   type RotorPair,
   wSupport,
@@ -76,12 +78,13 @@ export function presetRotorPair(fourD: PresetFourDView): RotorPair {
 }
 
 /** The 4D pose whose slice lands at the view's WORLD `w0` for a cloud with
- * these bounds, clamped to the slice slider's normalized domain. The slice
- * window is on, so the Points cloud the preset lands in already shows the
- * slice its Surface session traces. */
+ * these bounds and this slice middle (`sliceMiddle`), clamped to the slice
+ * slider's normalized domain. The slice window is on, so the Points cloud the
+ * preset lands in already shows the slice its Surface session traces. */
 export function presetFourDPose(
   fourD: PresetFourDView,
   bounds: Bounds4,
+  middle: Vec4,
 ): FourDPose {
   const pair = presetRotorPair(fourD);
   const halfExtents: Vec4 = [
@@ -90,16 +93,20 @@ export function presetFourDPose(
     (bounds.maxZ - bounds.minZ) / 2,
     (bounds.maxW - bounds.minW) / 2,
   ];
-  const support = Math.max(wSupport(rotorMatrix(pair), halfExtents), 1e-6);
+  const rotor = rotorMatrix(pair);
+  const support = Math.max(wSupport(rotor, halfExtents), 1e-6);
+  const sliceW = fourD.w0 - rotatedW(rotor, middle);
   return {
     pair,
     sliceOn: true,
-    sliceCenter: normalizedSliceCenter(fourD.w0, support),
-    // The authored `w0` IS the world hyperplane, so the preset carries it
-    // through untouched rather than being re-derived from anything: a preset
-    // lands on the same plane in every session, however its cloud fell. The
+    sliceCenter: normalizedSliceCenter(sliceW, support),
+    // The authored `w0` IS the world hyperplane, so the pose names that plane
+    // rather than a fraction of this cloud: a preset lands on the same plane
+    // in every session, however its cloud fell. On a centred subject the
+    // anchor is the origin and `sliceW` is the authored number itself. The
     // normalized value beside it is this cloud's reading of that same plane.
-    sliceW: fourD.w0,
+    sliceW,
+    ...(middle.some((v) => v !== 0) ? { sliceAnchor: middle } : {}),
     sliceThickness: 0,
     sliceRelColor: false,
   };

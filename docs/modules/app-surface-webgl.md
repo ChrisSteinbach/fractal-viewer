@@ -307,7 +307,8 @@ they say more.
   Rotor + w-slice are LIVE per-frame view uniforms (`setSurfaceView4`),
   unlike Flame/Solid's settled-restart worker contract — the slider is normalized
   rotated-w, and `scene.ts`'s `setSurface4View` converts it to the
-  tracer's world `uW0` through `wSupport`, so one slider
+  tracer's world `uW0` through `wSupport`, measured from the slice anchor's
+  rotated w (`FourDView.sliceAnchor`), so one slider
   position is one hyperplane across every mode; 24-map cap matching 3D's —
   since the 24/48 lift the FALLBACK's cap alone (compute carries 48),
   the per-map arrays riding a std140 uniform BLOCK, and the
