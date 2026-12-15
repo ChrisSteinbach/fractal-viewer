@@ -37,7 +37,11 @@ import {
   W_RAMP_GRAY,
   W_SIDE_PALETTES,
 } from "../fractal/color";
-import { sliceColorRemap, SLICE_GHOST_FLOOR } from "../fractal/project4";
+import {
+  projectedOrigin4,
+  sliceColorRemap,
+  SLICE_GHOST_FLOOR,
+} from "../fractal/project4";
 import { clamp, clone3 } from "../fractal/vec";
 import type { ShapeTrap, Transform, Vec3, Vec4 } from "../fractal/types";
 import type { SphereInversionTables } from "../fractal/sphere-inversion";
@@ -163,7 +167,7 @@ import type { BulbDE } from "../fractal/bulb-de";
 import type { MengerDE } from "../fractal/menger-de";
 import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   surfaceDescentCostWeight,
@@ -966,30 +970,34 @@ export class FractalScene {
   private balloonPaletteEnabled = false;
   /** Independent compute upload revision; never aliases surfaceLUTVersion. */
   private balloonPaletteLUTVersion = 0;
-  // The exact enclosing ball the echo inverts about. Kept apart from
-  // pointGeometry.boundingSphere because the 4D geometry's sphere includes
-  // 0.1% culling slack (setPoints4), while Balloon size 1.00× promises the
-  // exact rotation-invariant 4D cloud ball and must not inherit render-system
-  // padding. The readiness bit covers the instant before the first upload.
-  private readonly balloonEchoSourceSphere = new THREE.Sphere(
-    new THREE.Vector3(),
-    0,
-  );
-  private balloonEchoSourceSphereReady = false;
+  // THE ONE BALLOON SPHERE (fractal/balloon-ball.ts): Surface's own ball for
+  // the landed cloud's system, which Points, Flame and Solid all invert
+  // through. The upload hands over a source rather than a ball because the
+  // build is only worth paying for while an echo can draw: the worker bakes
+  // the ball when the request had the echo on, and switching it on later
+  // resolves it here, once. A 4D ball is centred on the 4D origin; see
+  // balloonSphere for where that sits on screen.
+  private balloonBallSource: (() => SurfaceBall | null) | null = null;
+  private balloonBall: SurfaceBall | null = null;
+  private balloonBallIs4D = false;
   private landedPointTilingKind: "finite" | "lattice" | undefined;
   /** Whether the landed cloud is a sphere-inversion boundary sample. Balloon
    * is refused for that family (`surface-eligibility.ts`'s combination
    * policy), so the echo stays hidden over it while the authored flag keeps
    * the user's intent. */
   private landedSphereInversionCloud = false;
-  /** Solid's own inversion ball. In 3D it matches the cloud sphere above; in
-   * 4D it is deliberately origin-centred with a full, slice-independent 4D
-   * radius, matching balloonBall4 rather than Points' projection-centred ball. */
-  private readonly solidBalloonSourceSphere = new THREE.Sphere(
+  /** Solid's presentation ball, which its floor drops under: the cloud's
+   * bounding sphere in 3D, the origin with the full, slice-independent 4D
+   * radius in 4D. The balloon does not read it. */
+  private readonly solidPresentationSphere = new THREE.Sphere(
     new THREE.Vector3(),
     0,
   );
-  private solidBalloonSourceSphereReady = false;
+  private solidPresentationSphereReady = false;
+  /** Where the INSTALLED 4D grid displays the 4D origin. It arrives with the
+   * grid, because the grid keeps the pose it was accumulated at while the
+   * live rotor moves on. Null for a 3D grid. */
+  private solidOrigin4: Vec3 | null = null;
   /** Finite Solid content keeps its certified origin ball across live clip
    * edits and 4D slice/rotor rebuilds, independently of the Points request. */
   private solidTilingOriginRadius: number | null = null;
@@ -2178,6 +2186,7 @@ export class FractalScene {
     colors: Float32Array,
     tilingOriginRadius?: number,
     tilingKind?: "finite" | "lattice",
+    balloonSource: (() => SurfaceBall | null) | null = null,
   ): void {
     this.renderNeeded = true;
     this.landedPointTilingKind = tilingKind;
@@ -2212,28 +2221,27 @@ export class FractalScene {
     }
     const sphere = this.pointGeometry.boundingSphere;
     if (positions.length > 0 && sphere) {
-      this.balloonEchoSourceSphere.copy(sphere);
+      this.solidPresentationSphere.copy(sphere);
       if (tilingKind === "finite" && tilingOriginRadius !== undefined) {
-        this.balloonEchoSourceSphere.center.set(0, 0, 0);
-        this.balloonEchoSourceSphere.radius = tilingOriginRadius;
+        this.solidPresentationSphere.center.set(0, 0, 0);
+        this.solidPresentationSphere.radius = tilingOriginRadius;
       }
-      this.balloonEchoSourceSphereReady = true;
-      this.solidBalloonSourceSphere.copy(this.balloonEchoSourceSphere);
-      this.solidBalloonSourceSphereReady = true;
+      this.solidPresentationSphereReady = true;
     } else {
-      this.balloonEchoSourceSphereReady = false;
-      this.solidBalloonSourceSphereReady = false;
+      this.solidPresentationSphereReady = false;
     }
+    this.balloonBallSource = positions.length > 0 ? balloonSource : null;
+    this.balloonBall = null;
+    this.balloonBallIs4D = false;
     this.applySolidPresentation();
     // This ball belongs to a new cloud while the voxel texture still belongs
     // to the previous Solid session. Treat eligibility as unknown/safe until
     // setVoxelGrid samples the first matching progressive grid; carrying the
     // previous cloud's refusal into this session would disable unrelated art.
     this.solidBalloonCenterAlpha = 0;
-    // The balloon echo's uEcho* uniforms are all derived from the cloud's
-    // own enclosing ball, which just moved — re-derive them regardless of
-    // whether the echo is currently enabled, so it never shows stale
-    // geometry for one frame after a delayed enable.
+    // The balloon echo's uEcho* uniforms are all derived from the balloon
+    // sphere, which just moved. Off, this is a no-op: enabling re-derives
+    // them before the echo becomes visible.
     this.syncBalloonEchoUniforms();
     this.syncSolidBalloonUniforms();
     this.syncBalloonEchoVisibility();
@@ -2244,9 +2252,9 @@ export class FractalScene {
    * `xyz` positions plus the separate `w` coordinate the shader colors by, and
    * the 4D `center`/`halfExtents` that drive the shader's rotation pivot and
    * w-color normalization. `radius` is the exact rotation-invariant,
-   * center-relative ball used by the Points/Flame balloon echo, while
-   * `originRadius` is Solid's exact full-cloud origin-relative ball; the
-   * frustum-culling copy receives 0.1% slack. Any
+   * center-relative ball the frustum-culling sphere takes with 0.1% slack,
+   * while `originRadius` is Solid's exact full-cloud origin-relative ball.
+   * Any
    * `color` attribute is dropped: it belonged to the previous cloud (possibly
    * a different length),
    * and main.ts re-points the color source — re-baking the attribute when the
@@ -2262,6 +2270,7 @@ export class FractalScene {
     halfExtents: Vec4,
     tilingOriginRadius?: number,
     tilingKind?: "finite" | "lattice",
+    balloonSource: (() => SurfaceBall | null) | null = null,
   ): void {
     this.renderNeeded = true;
     this.landedPointTilingKind = tilingKind;
@@ -2297,29 +2306,19 @@ export class FractalScene {
       radius * 1.001,
     );
 
-    // The echo uses the exact 4D ball, not the culling sphere's 0.1% slack.
-    // Projection cannot escape this rotation-invariant ball, so it stays one
-    // stable inversion frame as the rotor tumbles instead of being recomputed
-    // (and pulsing) from each projected pose.
-    this.balloonEchoSourceSphere.center.set(center[0], center[1], center[2]);
-    this.balloonEchoSourceSphere.radius = radius;
-    if (tilingKind === "finite" && tilingOriginRadius !== undefined) {
-      this.balloonEchoSourceSphere.center.set(0, 0, 0);
-      this.balloonEchoSourceSphere.radius = tilingOriginRadius;
-    }
-    this.balloonEchoSourceSphereReady = positions.length > 0;
-    // Solid slices to a 3D grid BEFORE the material ever sees it. Its
-    // inversion nevertheless uses balloonBall4's semantic ball: origin plus
-    // the FULL 4D visible radius, never the slice-aware voxel AABB or Points'
-    // projection-centred sphere. `originRadius` is the exact full-cloud
-    // maximum |p4| from chaos-game-4d.ts's existing radius pass and is
-    // invariant under the frozen rotor/slice snapshot.
-    this.solidBalloonSourceSphere.center.set(0, 0, 0);
-    this.solidBalloonSourceSphere.radius =
+    this.balloonBallSource = positions.length > 0 ? balloonSource : null;
+    this.balloonBall = null;
+    this.balloonBallIs4D = true;
+    // Solid's floor ball is the origin plus the full 4D radius, never the
+    // slice-aware voxel AABB: `originRadius` is the exact full-cloud maximum
+    // |p4| from chaos-game-4d.ts's existing radius pass and is invariant
+    // under the frozen rotor/slice snapshot.
+    this.solidPresentationSphere.center.set(0, 0, 0);
+    this.solidPresentationSphere.radius =
       tilingKind === "finite" && tilingOriginRadius !== undefined
         ? tilingOriginRadius
         : originRadius;
-    this.solidBalloonSourceSphereReady = positions.length > 0;
+    this.solidPresentationSphereReady = positions.length > 0;
     this.applySolidPresentation();
     this.solidBalloonCenterAlpha = 0;
     this.syncBalloonEchoUniforms();
@@ -3335,19 +3334,39 @@ export class FractalScene {
   }
 
   /**
+   * The balloon sphere as the landed cloud DISPLAYS it, or null when no echo
+   * can draw. A 4D ball is centred on the 4D origin, which the tumble's
+   * pivot about the cloud's centre carries to `projectedOrigin4`; a 3D ball
+   * is already in display space.
+   */
+  private balloonSphere(): SurfaceBall | null {
+    if (this.balloonBallSource) {
+      this.balloonBall = this.balloonBallSource();
+      this.balloonBallSource = null;
+    }
+    const ball = this.balloonBall;
+    if (!ball || !(ball.radius > 0)) return null;
+    if (!this.balloonBallIs4D) return ball;
+    const c = this.fourDMaterial.uniforms.uCenter4.value as THREE.Vector4;
+    return {
+      center: projectedOrigin4(this.fourDRot, [c.x, c.y, c.z, c.w]),
+      radius: ball.radius,
+    };
+  }
+
+  /**
    * Re-derive every uEcho* uniform from {@link balloonEchoRadius} and the
-   * cloud's exact current enclosing ball ({@link balloonEchoSourceSphere}). A
-   * no-op before the first cloud ever lands. In 3D that ball copies
-   * `pointGeometry.boundingSphere`; in 4D it keeps setPoints4's exact
-   * rotation-invariant radius apart from the geometry sphere's culling slack.
-   * Called from both upload paths and both balloon-echo setters — cheap enough
-   * to re-run unconditionally rather than tracking which input changed.
+   * shared {@link balloonSphere}. A no-op while the echo is off or no sphere
+   * exists. Called from both upload paths, both balloon-echo setters and the
+   * 4D tumble, which carries the sphere's centre — cheap enough to re-run
+   * unconditionally rather than tracking which input changed.
    */
   private syncBalloonEchoUniforms(): void {
-    if (!this.balloonEchoSourceSphereReady) return;
-    const sphere = this.balloonEchoSourceSphere;
+    if (!this.balloonEchoEnabled) return;
+    const sphere = this.balloonSphere();
+    if (!sphere) return;
     const u = this.balloonEchoMaterial.uniforms;
-    (u.uEchoCenter.value as THREE.Vector3).copy(sphere.center);
+    (u.uEchoCenter.value as THREE.Vector3).set(...sphere.center);
     u.uEchoR.value = this.balloonEchoRadius * sphere.radius;
     // balloon-de.ts's renderer-neutral palette coordinate divides the exact
     // visible-3D pre-inversion source radius by the certified, margined rho.
@@ -3384,34 +3403,23 @@ export class FractalScene {
   }
 
   /**
-   * Re-resolve Solid's shader variant from the shared balloon state, its own
-   * dimension-correct ball, and the latest installed grid's centre-density
+   * Re-resolve Solid's shader variant from the shared balloon state, the
+   * shared sphere at the installed grid's pose, and the latest installed grid's centre-density
    * refusal. The density texture itself is never duplicated or enlarged:
    * {@link setVoxelBalloon} only changes the query program/uniforms.
    */
   private syncSolidBalloonUniforms(): void {
     const available = this.solidBalloonAvailable();
     const tiling = materialVoxelTiling(this.voxelMaterial);
-    const finiteRadius = this.solidTilingOriginRadius ?? null;
+    const ball = this.balloonEchoEnabled ? this.solidBalloonBall() : null;
     if (
-      !this.balloonEchoEnabled ||
-      (finiteRadius === null &&
-        (!this.solidBalloonSourceSphereReady ||
-          !(this.solidBalloonSourceSphere.radius > 0))) ||
+      ball === null ||
       !available ||
       (tiling !== null && isResolvedLatticeTiling(tiling))
     ) {
       setVoxelBalloon(this.voxelMaterial, null);
       return;
     }
-    const sphere = this.solidBalloonSourceSphere;
-    const ball =
-      finiteRadius !== null
-        ? { center: [0, 0, 0] as Vec3, radius: finiteRadius }
-        : {
-            center: [sphere.center.x, sphere.center.y, sphere.center.z] as Vec3,
-            radius: sphere.radius,
-          };
     const balloon = buildBalloonFromBall(ball, this.balloonEchoRadius);
     setVoxelBalloon(this.voxelMaterial, {
       center: balloon.center,
@@ -3419,6 +3427,19 @@ export class FractalScene {
       rho: balloon.rho,
       R: balloon.R,
     });
+  }
+
+  /** The sphere Solid inverts through: a live finite clip's own certified
+   * origin ball, else the shared one placed where the grid displays it. */
+  private solidBalloonBall(): SurfaceBall | null {
+    const finiteRadius = this.solidTilingOriginRadius ?? null;
+    if (finiteRadius !== null) {
+      return { center: [0, 0, 0], radius: finiteRadius };
+    }
+    const sphere = this.balloonSphere();
+    return sphere && this.balloonBallIs4D && this.solidOrigin4
+      ? { center: this.solidOrigin4, radius: sphere.radius }
+      : sphere;
   }
 
   /** Whether the installed Solid grid may be inverted without turning an
@@ -3439,9 +3460,9 @@ export class FractalScene {
   private syncBalloonEchoVisibility(): void {
     const visible =
       this.balloonEchoEnabled &&
-      this.balloonEchoSourceSphereReady &&
       this.landedPointTilingKind !== "lattice" &&
-      !this.landedSphereInversionCloud;
+      !this.landedSphereInversionCloud &&
+      this.balloonSphere() !== null;
     if (this.balloonEchoPoints.visible === visible) return;
     this.balloonEchoPoints.visible = visible;
     this.renderNeeded = true;
@@ -3482,6 +3503,7 @@ export class FractalScene {
     this.fourDRot = m;
     this.updateWAmp4();
     this.updateFourDScaffoldPositions();
+    this.syncBalloonEchoUniforms();
   }
 
   /**
@@ -4648,22 +4670,16 @@ export class FractalScene {
   }
 
   /**
-   * Snapshot the exact enclosing ball used by the Points balloon echo for a
-   * flame accumulation. Returning the already-built {@link Balloon} keeps
+   * Snapshot the Points balloon echo's sphere for a flame accumulation, at
+   * the current 4D pose (the worker re-poses it as the rotor moves).
+   * Returning the already-built {@link Balloon} keeps
    * the histogram backend on the same raw-radius / margined-rho convention
    * as every other balloon arm without exposing Three.js objects across the
    * worker boundary. `null` only before the first cloud has landed.
    */
   flameBalloon(radiusMultiple: number): Balloon | null {
-    if (!this.balloonEchoSourceSphereReady) return null;
-    const sphere = this.balloonEchoSourceSphere;
-    return buildBalloonFromBall(
-      {
-        center: [sphere.center.x, sphere.center.y, sphere.center.z],
-        radius: sphere.radius,
-      },
-      radiusMultiple,
-    );
+    const sphere = this.balloonSphere();
+    return sphere && buildBalloonFromBall(sphere, radiusMultiple);
   }
 
   /**
@@ -4763,6 +4779,7 @@ export class FractalScene {
    * installing both in this one synchronous call keeps progressive snapshots
    * matched. Null deliberately replaces, rather than preserves, an older
    * hierarchy when construction or allocation fell back in the worker.
+   * `origin4` is where this grid's pose displays the 4D origin, null in 3D.
    */
   setVoxelGrid(
     data: Uint8Array<ArrayBuffer>,
@@ -4770,8 +4787,10 @@ export class FractalScene {
     boundsMin: Vec3,
     boundsMax: Vec3,
     maxHierarchy: VoxelMaxHierarchy | null,
+    origin4: Vec3 | null = null,
   ): void {
     this.renderNeeded = true;
+    this.solidOrigin4 = origin4;
     if (this.voxelTexture.image.width !== size) {
       this.voxelTexture.dispose();
       this.voxelTexture = new THREE.Data3DTexture(data, size, size, size);
@@ -4843,10 +4862,10 @@ export class FractalScene {
   private applySolidPresentation(): void {
     const params = this.solidParams;
     if (!params) return;
-    const sphere = this.solidBalloonSourceSphere;
+    const sphere = this.solidPresentationSphere;
     const ball =
       params.floorEnabled &&
-      this.solidBalloonSourceSphereReady &&
+      this.solidPresentationSphereReady &&
       sphere.radius > 0
         ? {
             center: [sphere.center.x, sphere.center.y, sphere.center.z] as Vec3,
@@ -4892,12 +4911,13 @@ export class FractalScene {
   /** Probe the same displayed density the material inverts. A live finite
    * clip can remove an occupied centre without rebuilding its source grid. */
   private syncSolidBalloonCenterAlpha(): void {
-    const finiteRadius = this.solidTilingOriginRadius ?? null;
-    if (!this.solidBalloonSourceSphereReady && finiteRadius === null) {
+    // Resolved with the echo off too: a filled centre disables the checkbox
+    // before it is ticked.
+    const ball = this.solidBalloonBall();
+    if (ball === null) {
       this.solidBalloonCenterAlpha = 0;
       return;
     }
-    const center = this.solidBalloonSourceSphere.center;
     const u = this.voxelMaterial.uniforms;
     const min = u.uBoundsMin.value as THREE.Vector3;
     const size = u.uBoundsSize.value as THREE.Vector3;
@@ -4908,7 +4928,7 @@ export class FractalScene {
       image.width,
       [min.x, min.y, min.z],
       [min.x + size.x, min.y + size.y, min.z + size.z],
-      finiteRadius !== null ? [0, 0, 0] : [center.x, center.y, center.z],
+      ball.center,
       tiling && !isResolvedLatticeTiling(tiling) ? tiling : null,
     );
   }

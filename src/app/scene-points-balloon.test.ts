@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { BALLOON_ECHO_VERTEX, FractalScene } from "./scene";
 import { BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
+import { projectedOrigin4 } from "../fractal/project4";
+import type { SurfaceBall } from "../fractal/surface-de";
+import type { Vec3, Vec4 } from "../fractal/types";
+import { createVoxelMaterial, emptyVoxelTexture } from "./voxel-material";
 
 type TestUniform = { value: unknown };
 
@@ -165,8 +169,13 @@ describe("Points balloon palette shader", () => {
   });
 });
 
-describe("landed finite Points Balloon ball", () => {
-  function uploadScene() {
+describe("the one Balloon sphere over landed geometry", () => {
+  const BALL: SurfaceBall = { center: [0.5, 0, -0.25], radius: 2 };
+  const POSITIONS = new Float32Array([0.5, 0.3, 0.1, -0.2, 0.7, -0.1]);
+  const XW_QUARTER_TURN = [0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0];
+  const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+  function uploadScene(enabled = true) {
     const scene = Object.create(FractalScene.prototype) as FractalScene;
     const uniforms = {
       uEchoCenter: { value: new THREE.Vector3() },
@@ -177,73 +186,156 @@ describe("landed finite Points Balloon ball", () => {
       uEchoFadeStart: { value: 0 },
     };
     const echo = { visible: false };
+    const texture = emptyVoxelTexture();
+    const voxel = createVoxelMaterial(texture);
     Reflect.set(scene, "balloonEchoMaterial", { uniforms });
     Reflect.set(scene, "balloonEchoPoints", echo);
-    Reflect.set(scene, "balloonEchoEnabled", true);
+    Reflect.set(scene, "balloonEchoEnabled", enabled);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
     Reflect.set(scene, "fogDensity", 1);
     Reflect.set(scene, "pointGeometry", new THREE.BufferGeometry());
-    Reflect.set(scene, "balloonEchoSourceSphere", new THREE.Sphere());
-    Reflect.set(scene, "solidBalloonSourceSphere", new THREE.Sphere());
+    Reflect.set(scene, "solidPresentationSphere", new THREE.Sphere());
+    Reflect.set(scene, "voxelMaterial", voxel);
+    Reflect.set(scene, "voxelTexture", texture);
+    Reflect.set(scene, "voxelMaxHierarchyTexture", null);
+    Reflect.set(scene, "solidThreshold", 0.3);
+    Reflect.set(scene, "fourDRot", IDENTITY);
     Reflect.set(scene, "fourDMaterial", {
       uniforms: {
         uCenter4: { value: new THREE.Vector4() },
+        uRot4: { value: new THREE.Matrix4() },
       },
     });
     for (const method of [
       "setDrawCount",
       "setReplayCursor",
       "applySolidPresentation",
-      "syncSolidBalloonUniforms",
       "updateWAmp4",
       "updateFourDScaffoldPositions",
     ]) {
       Reflect.set(scene, method, vi.fn());
     }
-    return { scene, uniforms, echo };
+    return { scene, uniforms, echo, voxel };
   }
 
-  it.each([false, true])(
-    "uses the certified origin radius before an enabled echo becomes visible (4D=%s)",
-    (fourD) => {
-      const { scene, uniforms, echo } = uploadScene();
-      const positions = new Float32Array([0.5, 0.3, 0.1, -0.2, 0.7, -0.1]);
-      if (fourD) {
-        scene.setPoints4(
-          positions,
-          new Float32Array([0.1, -0.2]),
-          [0, 0, 0, 0],
-          0.8,
-          0.8,
-          [1, 1, 1, 1],
-          2,
-          "finite",
-        );
-      } else {
-        scene.setPoints(positions, new Float32Array(6), 2, "finite");
-      }
-      expect(uniforms.uEchoCenter.value.toArray()).toEqual([0, 0, 0]);
-      expect(uniforms.uEchoR.value).toBeCloseTo(1.4, 12);
-      expect(uniforms.uEchoRho.value).toBe(2 * BALLOON_RHO_MARGIN);
-      expect(scene.flameBalloon(0.7)).toMatchObject({
-        center: [0, 0, 0],
-        R: 1.4,
-        rho: 2 * BALLOON_RHO_MARGIN,
-      });
-      expect(echo.visible).toBe(true);
-    },
-  );
+  function upload3(
+    scene: FractalScene,
+    ball: SurfaceBall | null,
+    kind?: "finite" | "lattice",
+    positions = POSITIONS,
+  ) {
+    scene.setPoints(
+      positions,
+      new Float32Array(positions.length),
+      undefined,
+      kind,
+      () => ball,
+    );
+  }
 
-  it("holds a landed lattice echo off until finite replacement installs its own ball", () => {
+  function upload4(scene: FractalScene, center: Vec4) {
+    scene.setPoints4(
+      POSITIONS,
+      new Float32Array([0.1, -0.2]),
+      center,
+      0.8,
+      0.9,
+      [1, 1, 1, 1],
+      undefined,
+      undefined,
+      () => ({ center: [0, 0, 0], radius: 2 }),
+    );
+  }
+
+  function landGrid(scene: FractalScene, origin4?: Vec3) {
+    scene.setVoxelGrid(
+      new Uint8Array(4 ** 3 * 4),
+      4,
+      [-1, -1, -1],
+      [1, 1, 1],
+      null,
+      origin4,
+    );
+  }
+
+  it("inverts Points, Flame and Solid through the sphere it was handed, not the geometry's own", () => {
+    const { scene, uniforms, echo, voxel } = uploadScene();
+    upload3(scene, BALL);
+    landGrid(scene);
+
+    expect(uniforms.uEchoCenter.value.toArray()).toEqual(BALL.center);
+    expect(uniforms.uEchoR.value).toBeCloseTo(1.4, 12);
+    expect(uniforms.uEchoRho.value).toBe(2 * BALLOON_RHO_MARGIN);
+    expect(scene.flameBalloon(0.7)).toEqual({
+      center: BALL.center,
+      R: uniforms.uEchoR.value,
+      rho: uniforms.uEchoRho.value,
+    });
+    expect(voxel.uniforms.uBalloonCenter.value.toArray()).toEqual(BALL.center);
+    expect(voxel.uniforms.uBalloonR.value).toBe(uniforms.uEchoR.value);
+    expect(echo.visible).toBe(true);
+  });
+
+  it("carries a 4D sphere to where the tumble displays the 4D origin", () => {
+    const { scene, uniforms } = uploadScene();
+    const center: Vec4 = [0.2, 0.1, -0.3, 0.4];
+    upload4(scene, center);
+    expect(uniforms.uEchoCenter.value.toArray()).toEqual([0, 0, 0]);
+
+    scene.setRot4(XW_QUARTER_TURN);
+
+    const origin = projectedOrigin4(XW_QUARTER_TURN, center);
+    expect(uniforms.uEchoCenter.value.toArray()).toEqual(origin);
+    expect(scene.flameBalloon(0.7)?.center).toEqual(origin);
+  });
+
+  it("keeps Solid's 4D sphere at the installed grid's pose while the rotor moves on", () => {
+    const { scene, voxel } = uploadScene();
+    upload4(scene, [0.2, 0.1, -0.3, 0.4]);
+    landGrid(scene, [0.6, 0, 0]);
+
+    scene.setRot4(XW_QUARTER_TURN);
+    scene.setBalloonEchoRadius(0.9);
+
+    expect(voxel.uniforms.uBalloonCenter.value.toArray()).toEqual([0.6, 0, 0]);
+    expect(voxel.uniforms.uBalloonR.value).toBeCloseTo(1.8, 12);
+  });
+
+  it("resolves the sphere only once the echo is switched on", () => {
+    const { scene, uniforms, echo } = uploadScene(false);
+    const source = vi.fn(() => BALL);
+    scene.setPoints(
+      POSITIONS,
+      new Float32Array(6),
+      undefined,
+      undefined,
+      source,
+    );
+    expect(source).not.toHaveBeenCalled();
+
+    scene.setBalloonEchoEnabled(true);
+
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(uniforms.uEchoCenter.value.toArray()).toEqual(BALL.center);
+    expect(echo.visible).toBe(true);
+  });
+
+  it("holds a landed lattice echo off until a finite replacement lands", () => {
     const { scene, uniforms, echo } = uploadScene();
-    const positions = new Float32Array([0.5, 0.3, 0.1]);
-    scene.setPoints(positions, new Float32Array(3), 2, "lattice");
+    upload3(scene, null, "lattice");
     scene.setBalloonEchoRadius(0.9);
     expect(echo.visible).toBe(false);
-    scene.setPoints(positions, new Float32Array(3), 3, "finite");
+
+    upload3(scene, { center: [0, 0, 0], radius: 3 }, "finite");
+
     expect(uniforms.uEchoR.value).toBe(2.7);
     expect(echo.visible).toBe(true);
-    scene.setPoints(new Float32Array(), new Float32Array(), 3, "finite");
+  });
+
+  it("draws no echo over an empty cloud", () => {
+    const { scene, echo } = uploadScene();
+    upload3(scene, BALL);
+    upload3(scene, BALL, "finite", new Float32Array());
     expect(echo.visible).toBe(false);
     expect(scene.flameBalloon(0.9)).toBeNull();
   });

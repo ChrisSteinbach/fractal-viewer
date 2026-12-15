@@ -61,7 +61,8 @@
  * `(boundCenter, boundingRadius)` for plain systems, the analytic
  * `([0,0,0], visibleBoundingRadius)` for lens systems (either final
  * shape) — the estimator measures distance to the VISIBLE set, which is
- * also what the chaos game plots. {@link BALLOON_RHO_MARGIN} multiplies
+ * also what the chaos game plots. Every other renderer inverts through this
+ * same ball (`balloon-ball.ts`). {@link BALLOON_RHO_MARGIN} multiplies
  * the raw radius before it becomes the bound's divisor: the shell bound
  * DIVIDES by `rho`, so a `rho` that under-covers the true set inflates
  * the bound into genuine overshoot. The DE ball's own radius is
@@ -186,8 +187,8 @@ export function balloonPaletteCoordinate(b: Balloon, source: Vec3): number {
 
 /**
  * Build a balloon from an already-chosen RAW enclosing ball. This is the
- * shared `rMult`/rho-margin convention for renderers whose enclosing ball
- * does not come from a surface DE (the point-cloud/flame pair), while
+ * shared `rMult`/rho-margin convention for renderers that hold the ball but
+ * no surface DE (Points, Flame and Solid; `balloon-ball.ts`), while
  * {@link buildBalloon} and {@link buildBalloon4} remain the DE-specific
  * front doors.
  */

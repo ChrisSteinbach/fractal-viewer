@@ -285,16 +285,22 @@ The Solid arm's acceptance sheet: it voxelizes the attractor once, samples the
 same packed RGBA8 field at the source and inverted queries, and prices the
 far-horizon march without ever constructing an echo grid. The centre sweep uses
 the app's 3D/4D routing, seeded bounds/accumulation, production RGBA8 pack and
-WebGL-coordinate trilinear alpha; 3D probes the cloud enclosing-ball centre,
-while 4D probes the origin and retains the full unsliced origin-relative radius.
+WebGL-coordinate trilinear alpha, probed at the one sphere every renderer
+inverts through (`balloon-ball.ts`).
 
-MEASURED VERDICT at 192³ / 20M iterations / 500k cloud points: the current
-packed grid refuses ten shipped cases at the default 0.30 threshold — pyramid
-0.50764, dyedSpiral 0.48610, juliaPinwheel 0.33586, mandelboxRings 0.99334,
-foldChain and foldChainFlower both 0.43077; plus the 4D-origin cases pentatope
-0.69202, doubleRotation 0.53023, woodGrain 0.99276, and sixteenCell 0.87384.
-Every other shipped preset was admitted; foldChainBoulder was the closest safe
-control at 0.26711 and 4D hyperfern read 0.11039. This is a live-grid refusal,
+MEASURED VERDICT at 192³ / 20M iterations / 500k cloud points: the packed grid
+refuses sixteen shipped cases at the default 0.30 threshold. In 3D: barnsley
+0.32243, spongeOfFerns 0.30794, mandelboxRings 0.99333, and foldChain,
+foldChainFlower and foldChainGear at 0.42143. At the 4D origin: pentatope,
+swirlPentatope, tiledPentatope, mirroredLattice4 and pentatopePinwheel 0.69202,
+doubleRotation 0.53023, woodGrain 0.99276, sixteenCell 0.87384, hyperkifs
+0.61052 and hopfBloom 0.75818. Every other shipped preset was admitted;
+juliaPinwheel was the closest at 0.29082, then foldChainBoulder at 0.27356.
+The cloud's bounding-box centre, probed before the renderers shared one sphere,
+answered differently in 3D: it refused pyramid (0.50764), dyedSpiral (0.48610),
+juliaPinwheel (0.33586) and gearworks (0.61583), all now admitted, and admitted
+barnsley (0.08827) and spongeOfFerns (0.08644), now just over the threshold.
+This is a live-grid refusal,
 not permanent preset metadata: log normalization and threshold edits can move
 the boundary.
 

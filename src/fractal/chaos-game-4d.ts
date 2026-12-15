@@ -135,9 +135,10 @@ export interface ChaosGame4Result {
    */
   radius: number;
   /** Exact maximum distance from the 4D ORIGIN over every emitted point.
-   * Unlike {@link radius}, this is the origin-centred full-cloud ball the
-   * Solid balloon needs to mirror `balloonBall4`: slice-independent, so its
-   * shell cannot pulse or resize with the frozen slice snapshot. Computed in
+   * Unlike {@link radius}, this is the origin-centred full-cloud ball Solid's
+   * floor drops under, and the balloon sphere of a system with no surface
+   * estimator (`balloon-ball.ts`): slice-independent, so neither can pulse
+   * or resize with the frozen slice snapshot. Computed in
    * the same second pass as `radius`, with no extra worker traversal. */
   originRadius: number;
 }

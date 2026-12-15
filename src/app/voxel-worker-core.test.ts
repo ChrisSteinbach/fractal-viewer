@@ -10,6 +10,7 @@ import {
   voxelResolutionMemoryByteLength,
 } from "../fractal/voxel-memory";
 import { computeVoxelBounds4 } from "../fractal/voxel-4d";
+import { projectedOrigin4 } from "../fractal/project4";
 import type { FourDView } from "../fractal/project4";
 import type { Transform, Transform4 } from "../fractal/types";
 import {
@@ -1334,6 +1335,29 @@ describe("VoxelWorkerSession 4D solid render", () => {
       minY: 18,
       maxY: 22,
     });
+  });
+
+  it("reports where each grid's own pose displays the 4D origin", () => {
+    const center: [number, number, number, number] = [0.3, 0, -0.2, 0.5];
+    const { session, events, scheduler } = harness({ boundsSamples: 100 });
+    session.handle(
+      startCommand({
+        fourD: { ...defaultFourD(), center },
+        iterationsBudget: 200,
+      }),
+    );
+    scheduler.drain();
+    expect(gridEvents(events).at(-1)!.origin4).toEqual([0, 0, 0]);
+
+    session.handle({
+      type: "setFourDView",
+      view: fourDWorkerView({ rotor: XW_QUARTER_TURN }),
+    });
+    scheduler.drain();
+
+    expect(gridEvents(events).at(-1)!.origin4).toEqual(
+      projectedOrigin4(XW_QUARTER_TURN, center),
+    );
   });
 
   it("setFourDView rebuilds projected bounds around the retained entry centre and restarts once", () => {

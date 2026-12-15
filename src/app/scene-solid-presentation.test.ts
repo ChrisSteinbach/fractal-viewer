@@ -14,8 +14,8 @@ function bareSolidScene(): {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
   const material = createVoxelMaterial(emptyVoxelTexture());
   Reflect.set(scene, "voxelMaterial", material);
-  Reflect.set(scene, "solidBalloonSourceSphere", new THREE.Sphere());
-  Reflect.set(scene, "solidBalloonSourceSphereReady", false);
+  Reflect.set(scene, "solidPresentationSphere", new THREE.Sphere());
+  Reflect.set(scene, "solidPresentationSphereReady", false);
   Reflect.set(scene, "solidThreshold", 0.3);
   Reflect.set(scene, "solidBalloonCenterAlpha", 0);
   Reflect.set(scene, "balloonEchoEnabled", false);
@@ -30,7 +30,6 @@ describe("FractalScene Solid presentation", () => {
     const { scene, material } = bareSolidScene();
     const geometry = new THREE.BufferGeometry();
     Reflect.set(scene, "pointGeometry", geometry);
-    Reflect.set(scene, "balloonEchoSourceSphere", new THREE.Sphere());
     Reflect.set(scene, "setDrawCount", vi.fn());
     Reflect.set(scene, "setReplayCursor", vi.fn());
     Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
@@ -59,7 +58,6 @@ describe("FractalScene Solid presentation", () => {
     const { scene, material } = bareSolidScene();
     const geometry = new THREE.BufferGeometry();
     Reflect.set(scene, "pointGeometry", geometry);
-    Reflect.set(scene, "balloonEchoSourceSphere", new THREE.Sphere());
     Reflect.set(scene, "setDrawCount", vi.fn());
     Reflect.set(scene, "setReplayCursor", vi.fn());
     Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
@@ -116,11 +114,11 @@ describe("FractalScene Solid presentation", () => {
     const { scene, material } = bareSolidScene();
     const sphere = Reflect.get(
       scene,
-      "solidBalloonSourceSphere",
+      "solidPresentationSphere",
     ) as THREE.Sphere;
     sphere.center.set(1, 2, 3);
     sphere.radius = 4;
-    Reflect.set(scene, "solidBalloonSourceSphereReady", true);
+    Reflect.set(scene, "solidPresentationSphereReady", true);
     const base = initialState(true).solid;
     scene.setSolidParams({
       ...base,
@@ -142,6 +140,7 @@ describe("FractalScene Solid presentation", () => {
     expect(material.uniforms.uGroundEmission.value).toBe(0.8);
 
     Reflect.set(scene, "balloonEchoEnabled", true);
+    Reflect.set(scene, "balloonBall", { center: [1, 2, 3], radius: 4 });
     Reflect.set(scene, "solidBalloonCenterAlpha", 0);
     Reflect.apply(Reflect.get(scene, "syncSolidBalloonUniforms"), scene, []);
     expect(material.fragmentShader).toBe(voxelFragmentFor(true, false, true));

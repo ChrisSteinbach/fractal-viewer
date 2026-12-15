@@ -304,8 +304,8 @@ Read the named file's entry before changing a module.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
-  `surface-de`, `surface-de-4d`, `surface-grid`, `tiling` (+ `tiling-de`,
-  `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),
+  `balloon-ball`, `surface-de`, `surface-de-4d`, `surface-grid`, `tiling`
+  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),
   `finite-solid`.
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the fifteen
   WGSL cores and the frozen params wire).

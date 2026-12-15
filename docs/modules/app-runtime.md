@@ -177,8 +177,10 @@ they say more.
   baked worker-side. `cullHiddenPoints` applies `Transform.opacity` to
   every IFS cloud (3D, 4D, tiled) before colors and framing: per-point
   arrays compact together, while bounds, centre and radii stay the whole
-  orbit's (4D Flame/Solid support and the balloon ball read them), and a
-  tiling's fill disclosure reads the pre-cull count.
+  orbit's (4D Flame/Solid support reads them), and a tiling's fill
+  disclosure reads the pre-cull count. With the echo on, the result carries
+  the balloon sphere (`cloudResultBalloonBall`, over `balloon-ball.ts`); a
+  cloud that landed with it off resolves one when the echo is enabled.
 - `cloud-generator.ts` — main-thread cloud worker client: at most one request
   in flight, latest wins, OR-merges coalesced flags. Synchronous fallback if
   worker crashes. `settle()` for offline export. Pure, tested.

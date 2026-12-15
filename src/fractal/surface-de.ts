@@ -454,7 +454,7 @@ export const RADIUS_PAD = 1.05;
  * no randomness. Padding the result outward keeps the same
  * sample-vs-attractor safety convention as the origin ball.
  */
-function fitEnclosingBall(positions: Float32Array): {
+export function fitEnclosingBall(positions: Float32Array): {
   center: Vec3;
   radius: number;
 } {
@@ -1339,6 +1339,11 @@ export interface SurfaceDEBuildOptions {
    * ({@link SurfaceDE.enclosure}). Absent builds no enclosure and leaves
    * every other field as it was. */
   enclosureCenter?: Vec3;
+  /** Skip the native-pattern pilot, nearly all of a build's cost, for a
+   * caller that reads only the bounds (`balloon-ball.ts`). The descriptor's
+   * `patternCalibration` is then the disabled one, so it must not be
+   * rendered from. */
+  boundsOnly?: boolean;
 }
 
 /** Minimal shared shape accepted by {@link surfaceOriginVisibleRadius}. The
@@ -3251,8 +3256,11 @@ export function buildSurfaceDE(
     escapeRadius: ESCAPE_FACTOR * boundingRadius,
     maxDepth,
   };
+  const nativeSampleCount = options.boundsOnly
+    ? 0
+    : SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT;
   const nativeCarrierSamples = new Array<SurfaceNativeCarrierSample>(
-    SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT,
+    nativeSampleCount,
   );
   // One evenly strided sample per calibration slot from whatever cloud the
   // bounds build settled on (a merged multi-window cloud keeps the stride
@@ -3263,11 +3271,7 @@ export function buildSurfaceDE(
       probe.positions.length / 3 / SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT,
     ),
   );
-  for (
-    let sample = 0;
-    sample < SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT;
-    sample++
-  ) {
+  for (let sample = 0; sample < nativeSampleCount; sample++) {
     const offset = sample * nativeProbeStride * 3;
     nativeCarrierSamples[sample] = evaluateSurfaceNativeCarriersRaw(
       nativeCarrierContext,

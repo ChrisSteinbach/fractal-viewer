@@ -39,6 +39,7 @@
  * once-per-session CPU fallback (`gpuFailed`). See that interface's doc for
  * the seam's contract.
  */
+import { surfaceBalloonBall } from "../fractal/balloon-ball";
 import {
   accumulateFlame,
   clampSupersampleToBudget,
@@ -88,6 +89,7 @@ import type {
 import {
   composeFlameProjection4,
   composeRotorProjection4,
+  projectedOrigin4,
 } from "../fractal/project4";
 import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import { buildPaletteLUT } from "../fractal/palette";
@@ -249,8 +251,8 @@ export type FlameWorkerCommand =
        */
       palette: PaletteSpec;
       /**
-       * Optional balloon echo, snapshotted from the exact enclosing ball of
-       * the explorer cloud when Flame is entered. Omitted — including for
+       * Optional balloon echo, snapshotted from the sphere the Points
+       * echo inverts through when Flame is entered. Omitted — including for
        * every pre-feature/off document — the accumulator takes its original
        * byte-identical single-splat path.
        */
@@ -1337,6 +1339,9 @@ export class FlameWorkerSession {
   /** Resolved ball: finite tiling replaces the entry's sampled/off-origin
    * ball with the worker's certified origin ball in either dimension. */
   private balloonEcho: FlameBalloonEcho | undefined;
+  /** The authored Balloon size, read off the entry snapshot once so a run
+   * of live system edits cannot drift it. */
+  private balloonRadiusMultiple = 1;
   private balloonEchoEnabled = false;
   /** Independent echo-only gradient; null is the exact inherit path. */
   private balloonColorLUT: Float32Array | null = null;
@@ -1766,6 +1771,28 @@ export class FlameWorkerSession {
       : symmetry;
   }
 
+  /** Re-derive the balloon sphere after a live edit replaced the system the
+   * entry snapshot was taken from, keeping its authored radius multiple. A
+   * system with no estimator ball keeps the entry sphere: this worker has no
+   * landed cloud to fit one to. */
+  private refreshBalloonBall(): void {
+    const entry = this.entryBalloonEcho;
+    if (entry === undefined) return;
+    const ball = surfaceBalloonBall({
+      transforms: this.baseTransforms,
+      finalTransform: this.baseFinalTransform,
+      symmetry: this.is4D ? this.symmetry() : this.symmetry3D(),
+      schedule: this.hybridSchedule,
+      depthLift: this.depthLift,
+      fourD: this.is4D,
+    });
+    if (ball === null) return;
+    this.entryBalloonEcho = {
+      ...entry,
+      balloon: buildBalloonFromBall(ball, this.balloonRadiusMultiple),
+    };
+  }
+
   /** Resolve the authored point-space block inside the worker realm. Plans
    * contain cached typed arrays and never cross postMessage; only this compact
    * outcome returns to the panel. Re-run after a live symmetry edit because
@@ -1792,13 +1819,11 @@ export class FlameWorkerSession {
       resolution.plan.kind === "finite"
     ) {
       const entry = this.entryBalloonEcho;
-      const radiusMultiple =
-        entry.balloon.R / (entry.balloon.rho / BALLOON_RHO_MARGIN);
       this.balloonEcho = {
         ...entry,
         balloon: buildBalloonFromBall(
           { center: [0, 0, 0], radius: resolution.originVisibleRadius },
-          radiusMultiple,
+          this.balloonRadiusMultiple,
         ),
       };
     }
@@ -1845,6 +1870,20 @@ export class FlameWorkerSession {
       this.projection,
       this.rotorProjection4,
     );
+    // The balloon sphere is centred on the 4D origin, which this pose
+    // displays off the 3D one whenever the cloud's centre is elsewhere.
+    if (this.balloonEcho !== undefined) {
+      this.balloonEcho = {
+        ...this.balloonEcho,
+        balloon: {
+          ...this.balloonEcho.balloon,
+          center: projectedOrigin4(
+            this.fourDWorkerView.rotor,
+            this.fourDCenter,
+          ),
+        },
+      };
+    }
     this.fourDView = {
       invWAmp:
         radius === null
@@ -1885,6 +1924,10 @@ export class FlameWorkerSession {
     this.projection = cmd.projection;
     this.entryBalloonEcho = cmd.balloonEcho;
     this.balloonEcho = cmd.balloonEcho;
+    if (cmd.balloonEcho) {
+      const { R, rho } = cmd.balloonEcho.balloon;
+      this.balloonRadiusMultiple = R / (rho / BALLOON_RHO_MARGIN);
+    }
     this.balloonEchoEnabled =
       cmd.balloonEchoEnabled === true || cmd.balloonEcho !== undefined;
     // A palette without an echo is inert: avoid even building its LUT. A
@@ -2498,6 +2541,7 @@ export class FlameWorkerSession {
         this.depthLift,
       );
     }
+    this.refreshBalloonBall();
     this.resolvePointTiling();
     // The accumulated color sums (and the slot layout itself) assume the OLD
     // geometry — symmetry changes which slots exist, not just a tone-map
@@ -2590,6 +2634,7 @@ export class FlameWorkerSession {
         estimatorCurve: look.estimatorCurve,
       };
     }
+    this.refreshBalloonBall();
     this.resolvePointTiling();
     if (cmd.seed !== undefined) this.rng = mulberry32(cmd.seed);
     this.startAccumulation(

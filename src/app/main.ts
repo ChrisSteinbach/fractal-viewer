@@ -266,7 +266,11 @@ import type {
   SurfaceGridResult,
 } from "./surface-grid-worker-core";
 import type { CloudParams } from "./cloud-generator";
-import { generateCloud, sphereInversionColorSlots } from "./cloud-worker-core";
+import {
+  cloudResultBalloonBall,
+  generateCloud,
+  sphereInversionColorSlots,
+} from "./cloud-worker-core";
 import { presetCameraPose, presetFourDPose } from "./preset-view";
 import type {
   CloudRequest,
@@ -4763,6 +4767,7 @@ async function main(): Promise<void> {
         result.pointTiling?.availability === "active"
           ? result.pointTiling.kind
           : undefined,
+        () => cloudResultBalloonBall(request, result),
       );
       // setPoints4 dropped the previous cloud's color attribute; re-point the
       // shader at the CURRENT mode's source (re-baking for the baked modes).
@@ -4783,6 +4788,7 @@ async function main(): Promise<void> {
         result.pointTiling?.availability === "active"
           ? result.pointTiling.kind
           : undefined,
+        () => cloudResultBalloonBall(request, result),
       );
       // The colors were baked worker-side at REQUEST-time mode/contrast/ramp
       // palette; if any changed while this generation was in flight, recolor
@@ -5863,10 +5869,9 @@ async function main(): Promise<void> {
   }
 
   /**
-   * Snapshot the one shared balloon's Flame payload. The enclosing ball comes
-   * directly from the displayed Points geometry (including its exact 4D
-   * rotation-invariant ball), while the shared document supplies radius and
-   * tint. Returning `undefined` for off/missing geometry preserves the
+   * Snapshot the one shared balloon's Flame payload. The sphere is the one
+   * the Points echo inverts through, while the shared document supplies
+   * radius and tint. Returning `undefined` for off/missing geometry preserves the
    * accumulator's original one-splat path.
    */
   function flameBalloonEchoSnapshot(): FlameBalloonEcho | undefined {
@@ -6267,6 +6272,7 @@ async function main(): Promise<void> {
           event.boundsMin,
           event.boundsMax,
           event.hierarchy.status === "present" ? event.hierarchy : null,
+          event.origin4 ?? null,
         );
         ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
         publishSampledSolidStatus(

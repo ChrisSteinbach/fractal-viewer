@@ -61,7 +61,7 @@ import type {
   PositionAxisColors,
   RenderColorInputs,
 } from "../fractal/color";
-import { composeRotorProjection4 } from "../fractal/project4";
+import { composeRotorProjection4, projectedOrigin4 } from "../fractal/project4";
 import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import { buildPaletteLUT } from "../fractal/palette";
 import type { PaletteSpec } from "../fractal/palette";
@@ -358,6 +358,9 @@ export type VoxelWorkerEvent =
       size: number;
       boundsMin: Vec3;
       boundsMax: Vec3;
+      /** Where this grid's pose displays the 4D origin, the centre its
+       * balloon inverts about (`projectedOrigin4`). Absent in 3D. */
+      origin4?: Vec3;
       iterationsDone: number;
       iterationsBudget: number;
       /** Settled 4D endpoint revision baked into this density/hierarchy pair. */
@@ -1450,6 +1453,14 @@ export class VoxelWorkerSession {
       size: this.effectiveResolution,
       boundsMin: grid.bounds.min,
       boundsMax: grid.bounds.max,
+      ...(this.is4D && this.fourDWorkerView !== null
+        ? {
+            origin4: projectedOrigin4(
+              this.fourDWorkerView.rotor,
+              this.fourDCenter,
+            ),
+          }
+        : {}),
       iterationsDone: this.iterationsDone,
       iterationsBudget: this.iterationsBudget,
       ...(this.fourDViewRevision === undefined
