@@ -2895,6 +2895,18 @@ async function main(): Promise<void> {
     enterSurfaceSession();
   }
 
+  /** Whether a compute preview is still tracing the system the block last
+   * swapped in. A swap cancels the frame in flight, so on a device whose
+   * previews outlast the live throttle (faded maps take several passes each)
+   * swapping on the clock alone drew nothing for a whole leg. */
+  function surfaceComputeSwapUndrawn(): boolean {
+    return (
+      surfaceComputeRenderer !== null &&
+      surfaceComputePreviewFlight &&
+      surfaceComputePreviewRevision !== surfaceComputeRenderer.targetRevision
+    );
+  }
+
   /**
    * One Surface block frame, polled from tickLogic: the motion clock's view
    * every frame, and the leg's swap on the live throttle (every frame in
@@ -2935,7 +2947,8 @@ async function main(): Promise<void> {
     if (
       offlineExport === null &&
       !legDone &&
-      now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS
+      (now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS ||
+        surfaceComputeSwapUndrawn())
     ) {
       return;
     }
@@ -6900,6 +6913,9 @@ async function main(): Promise<void> {
   // drag presents previews at whatever rate frames finish, each with the
   // freshest camera, instead of restarting (and never finishing) per rAF.
   let surfaceComputePreviewFlight = false;
+  /** The {@link SurfaceComputeRenderer.targetRevision} the last presented
+   * preview drew. */
+  let surfaceComputePreviewRevision = -1;
   let surfaceComputePreviewPending = false;
   // The preview in flight is the unbudgeted COMPLETION pass — the one preview
   // frame that can outlive an invalidation, so the kick path cancels it
@@ -7427,6 +7443,7 @@ async function main(): Promise<void> {
         // preview; latest wins, exactly the cloud generator's slot rule.
         renderer.cancel();
         const spec = scene.surfaceComputeFrameSpec("preview");
+        const revision = renderer.targetRevision;
         const t0 = performance.now();
         surfaceComputePreviewCompleting = completing;
         const frame = await renderer.renderFrame(
@@ -7479,6 +7496,7 @@ async function main(): Promise<void> {
             frame.layers,
             spec,
           );
+          surfaceComputePreviewRevision = revision;
           // The completion pass feeds the governor NOTHING: it is by
           // construction the frame that did not fit, measured under a
           // regime (no budget, parked view) the interactive ladder never

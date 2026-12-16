@@ -415,7 +415,10 @@ they say more.
   as Flame's does) when it cannot be drawn in place: tiling or glass at
   either end, a different shape trap, `admitSurfaceBlockLeg`'s rules, a
   session-kind or material-gate change, or an engine refusal mid-leg.
-  A retarget drops the 3D distance grid; when playback stops with the
+  On compute a live swap also waits until the last one was drawn
+  (`surfaceComputeSwapUndrawn`): a swap cancels the frame in flight, and
+  previews that outlast the 150 ms throttle used to draw nothing until the
+  leg ended. A retarget drops the 3D distance grid; when playback stops with the
   session still live on the WebGL 3D arm, the block requests a grid for
   the system its last swap installed, under the scene's grid ticket (an
   install or a later retarget voids it, so a stale build never lands).
