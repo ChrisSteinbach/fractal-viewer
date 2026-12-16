@@ -211,7 +211,9 @@ serving a stale frame.
 ## The frame loop and batch sizing
 
 March slices are sized from a measured per-ray·step EMA, and `stepsThisPass`
-doubles toward 32 whenever a whole sweep fits one slice. The shade-sizer
+doubles toward 32 whenever a whole sweep fits one slice and that sweep's
+costliest dispatch came in under the pass target (the steps ladder's own
+section, below, says what it did before it heard that cost). The shade-sizer
 width fix priced that half and found it small — 5.8% of a settle before its
 own fix, 19.9% after, with the sweep readbacks at 0.06% and ~2% of the
 settle in per-dispatch fixed cost — so the EMA's shape is a known, measured,
@@ -2125,6 +2127,54 @@ theoretical worst) and prices the cap correctly from the next dispatch on.
 That residual is the one class left, it is what the queue-limited len floor
 already tolerated, and closing it reactively is what every design above
 measured as a regression.
+
+#### The steps ladder heard no measurement (2026-12-16, the slab-cover loss)
+
+The sizers above bound a dispatch's WIDTH. Its step count was bounded by
+nothing: the sweep's end called `nextStepsPerPass(stepsThisPass, 0)`, a
+literal zero where the last pass's cost belongs, so the ladder doubled on
+every sweep that fitted one slice. The 4096-ray floor makes that every sweep
+of a small active list.
+
+A small list is also where no sizer can see the cost. MEASURED on the RX 7900
+XTX, Hyperbox KIFS at slice thickness 0.25 (sixteen descents per DE eval): one
+step cost 100-340 ms at 256, 1024 and 4096 rays alike, because the dispatch
+waits for its slowest workgroup. The EMA discards readings under 4096
+ray·steps and the true-cost cap discards them under 100,000. So 641 rays x 4
+steps ran 1262 ms against a predicted 231, nothing heard it, the next sweep
+asked 348 rays for 8 steps, and the driver cut it (`ring gfx_0.0.0 timeout`).
+
+`nextStepsPerPass` now takes the last sweep's costliest dispatch, every
+reading counted whatever its width: double under the pass target (250 ms),
+hold to twice it, and past that come back down in proportion, to one step if
+need be. It reads the last sweep rather than the frame's worst, so one
+inflated reading costs one sweep. The frame-loop test drives it through a fake
+device whose dispatches cost 130 ms a step; with the zero restored the same
+test submits 4160 ms.
+
+**Covered hit batches aim at 500 ms**, a quarter of the deadline
+(`SURFACE_COMPUTE_COVER_HIT_CEILING_MS`), where the plain lane's 2 s ceiling
+is on this driver the deadline itself. A thick frame of a nonlinear 4D fold
+set (`slabExact4` false) runs sixteen descents per hit and reaches it.
+Thickness 0 keeps 2 s.
+
+**REFUTED: dispatching a covered sweep's blocks scattered.** The argument was
+that raster order lets a run of cheap background grow the slice just before it
+lands on the object, and that blocks taken in a golden-ratio stride would
+carry the same mix every time. Built and measured, it only cost. Same scene,
+one pass, finish time and worst dispatch:
+
+| Scene, thickness 0.25      | Raster order   | Scattered      |
+| -------------------------- | -------------- | -------------- |
+| Hyperbox KIFS, 640x360     | 19.6 s, 592 ms | 20.5 s, 591 ms |
+| Hyperbox KIFS, 1280x720    | 37.3 s, 624 ms | 46.3 s, 624 ms |
+| Hyperbox KIFS, 1920x1080   | 63.6 s, 404 ms | 84.3 s, 381 ms |
+| `twistedSponge4`, 8 passes | 45.3 s, 394 ms | 52.5 s, 413 ms |
+
+The worst dispatch did not move, because the paced step count and the
+true-cost cap already hold it. The pictures were the same. The extra GPU time
+shows up in both lanes; why was not established. What a thick frame costs is
+in `docs/surface-slice-thickness.md`.
 
 `timestamp-query` IS AVAILABLE ON THIS STACK — the probe reads it, and its
 GPU-side figures track the host's fence wall to within 7 ms — and it is the

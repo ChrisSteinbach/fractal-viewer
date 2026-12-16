@@ -217,8 +217,9 @@ bullet below.
 
 The browser matrix's own gate now pins the zero-thickness identity per
 cover class, measured as PIXELS rather than argued from the CPU oracle.
-`scripts/surface-4d-lift.verify.mjs` drives three nonlinear slab scenes at
-`?surfacesamples=1`; each sets the panel's slice-thickness slider to 0.2,
+`scripts/surface-4d-lift.verify.mjs` drove three nonlinear slab scenes at
+`?surfacesamples=1` for this table (the box-fold class below is its fourth);
+each sets the panel's slice-thickness slider to 0.2,
 waits for a completed settle, then returns the slider to ZERO and requires
 a fresh settle to reproduce the pre-thickness canvas frame BYTE FOR BYTE
 (`maxDelta === 0` over the whole canvas, not the coverage helper's 128px
@@ -242,10 +243,79 @@ The gate now gives every scene its own settle budget (`scene.settleMs`),
 entry included, rather than applying the global `--settle` to entry and the
 per-scene value only to the thickness phase.
 
+### The box-fold class: the scene that took the GPU down (2026-12-16)
+
+The cover classes above are spherefold pairs and a fold final. The Hyperbox
+KIFS preset (`hyperkifs`, eight mandelbox and eight boxfold maps) is the
+heaviest shipped member: 2,592 fold branches per chain and level, times
+sixteen pieces. At thickness 0 it settles. At 0.25 it lost the device inside
+its preview, every time, and Surface fell back to Points.
+
+MEASURED on the RX 7900 XTX (radeonsi, headed Chrome, production build, GPU
+timestamps), first with every schedule pinned to the smallest dispatch. One
+step of 256, 1024 or 4096 rays cost 100-340 ms, nearly the same at each width.
+No single step came near the driver's ~2 s limit, so pausing a ray between
+pieces was never needed. Unpinned, the dispatch that died was 348 rays x 8
+steps. The step count had doubled without hearing that the sweep before it
+cost 1262 ms.
+
+Two changes, recorded where they live:
+
+- **The schedule** (`docs/surface-compute-renderer.md`, "The steps ladder
+  heard no measurement"): the step count follows the last sweep's costliest
+  dispatch, and covered hit batches aim at 500 ms.
+- **The kernel** (`docs/surface-gpu-kernels.md`, the cover section): the
+  covered fold4 body steps over whole runs of fold branches whose outcome is
+  already decided. The cover returns what it returned before; the GPU time of
+  one pinned 640x360 sample fell from 111 s to 45-47 s.
+
+With both, unpinned, at full quality (8 passes), at a nearly untilted 4D view.
+"Screen" is pressing Surface to the finished picture, "Save PNG" the click to
+the file:
+
+| Pane      | Thickness | Screen | Save PNG | Worst dispatch |
+| --------- | --------: | -----: | -------: | -------------: |
+| 1280x720  |      0.25 |  218 s |    205 s |         419 ms |
+| 1280x720  |      0.50 |  215 s |    201 s |         579 ms |
+| 1920x1080 |      0.25 |  397 s |    381 s |         427 ms |
+| 1920x1080 |      0.50 |  373 s |    355 s |         540 ms |
+
+THE VIEW MATTERS MORE THAN THE THICKNESS. Picked from the preset menu, where the
+scene arrives turned further, the same picture at 1280x720 and 0.25 took 331 s.
+One pass at 1280x720 took 25 s at the untilted view, 41-67 s at two turned ones and 88-97 s
+at the worst seen (9.9 us per ray-step against 2.9), so a full picture there is
+about 12 minutes. The likely reason, not measured, is that the skip tests runs
+along the box fan's own axes and a turned segment is rarely decided by one of
+them. The worst dispatch across all of those was 673 ms.
+
+With every schedule pinned to one step, the size and settings at which the old
+kernel survives, the old and the new Save PNG at thickness 0.25 are the same
+file byte for byte (137 s against 66 s). Thickness 0 is byte-identical unpinned
+on this scene and on `twistedSponge4`, whose 0.25 settle is also unchanged
+(45.3 s against 44-45 s) and byte-identical.
+
+A one-keyframe timeline clip exports at both thicknesses, 25-29 s a frame at
+1280x720 (a clip frame is one pass). The export's 60 s spend ceiling belongs to
+the WebGL strip drain and does not reach this engine: a turned view at 1920x1080
+took 84 s for its frame and saved.
+
+STILL WRONG, and older than this fix: every nonlinear thick surface draws
+nearly black, this one and `twistedSponge4` alike. The one-piece shading probe
+above subtracts the whole half-extent, so it reads 0 around a thick hit, the
+normal has no slope to measure and only the ambient term is left. Silhouette
+and color are right (open: fr-7jd8).
+
+`scripts/surface-4d-lift.verify.mjs` carries the sixteen maps at thickness
+0.25 as its fourth cover scene, and the bench's cover leg carries four of them
+(`cover4BoxKifs`, 105 queries a row because one CPU cover costs ~25 ms there)
+against the CPU cover, which skips nothing. Measured 16 December 2026 on the RX
+7900 XTX at h = 0, 0.10 R and 0.25 R: fail 0, excluded 0, maxAbsErr 1.9e-7,
+2.1e-7 and 1.5e-7, and the h = 0 identity exact.
+
 There is no WebGL arm to add for a nonlinear 4D slab: fold-shaped 4D
 sessions are compute-only and `surface-material-4d.ts` keeps refusing the
 combination (`slabSupported4` false is never routed to it), which is why
-the gate's engine column requires compute on all three.
+the gate's engine column requires compute on all four.
 
 The slab's reload and capture rows are their own gate,
 `scripts/surface-slab-4d.verify.mjs` — the shared posed fixture re-framed at
@@ -551,10 +621,12 @@ remains:
   predicate. `scripts/surface-teardown.verify.mjs`
   gained its own `--cover4` arm and PASSED 20/20 mode-exit toggles with
   thickness 0.2 live on the compute engine; a launch whose one-way adapter
-  probe latched WebGL exits 2 INCONCLUSIVE instead of 3. If cost ever
-  objects, the levers are quality/cost decisions, not soundness ones: fewer
-  pieces (measured IoU 0.67-0.84 at 8), scale pieces with thickness, or the
-  per-system thickness cap the earlier study discussed.
+  probe latched WebGL exits 2 INCONCLUSIVE instead of 3. Cost objected once,
+  on the Hyperbox KIFS, and was answered without touching the cover's
+  definition (the box-fold section above). The levers left are quality/cost
+  decisions, not soundness ones: fewer pieces (measured IoU 0.67-0.84 at 8),
+  scale pieces with thickness, or the per-system thickness cap the earlier
+  study discussed.
 - **The nonlinear cover's composition with tiling — SHIPPED** (the
   split-plus-cover arm above): the split's pieces each covered at their
   own midpoints, on both engines, with the bench's M5d agreement rows,

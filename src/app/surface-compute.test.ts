@@ -13,6 +13,7 @@ import {
   nextShadeBatchSize,
   nextShadeHitCost,
   nextStepsPerPass,
+  SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
   resampleSurfacePixels,
   shadeHitBatchSize,
   shadeBandHitCap,
@@ -76,6 +77,7 @@ import type {
 } from "./surface-compute";
 import {
   SURFACE_GPU_CHAOS_BYTES,
+  SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_TRANSPORT_COMPLETE,
@@ -728,8 +730,20 @@ describe("nextStepsPerPass", () => {
     expect(nextStepsPerPass(8, SURFACE_COMPUTE_PASS_TARGET_MS - 1)).toBe(16);
   });
 
-  it("holds at or over the target", () => {
+  it("holds from the target up to twice it", () => {
     expect(nextStepsPerPass(8, SURFACE_COMPUTE_PASS_TARGET_MS)).toBe(8);
+    expect(nextStepsPerPass(8, 2 * SURFACE_COMPUTE_PASS_TARGET_MS)).toBe(8);
+  });
+
+  it("comes back down past twice the target, to a count predicted to fit it", () => {
+    // 8 steps at 1000 ms is 125 ms a step: four of them are 500 ms.
+    expect(nextStepsPerPass(8, 1000)).toBe(4);
+    // The measured Hyperbox KIFS slab tail: 4 steps cost 1262 ms, and the
+    // blind doubling to 8 is the dispatch that took the GPU down.
+    expect(nextStepsPerPass(4, 1262)).toBe(1);
+  });
+
+  it("never goes below one step, however slow a step is", () => {
     expect(nextStepsPerPass(1, 5000)).toBe(1);
   });
 
@@ -1293,6 +1307,20 @@ describe("the unlit hit capacity ladder under a Firefox-class fence", () => {
 });
 
 describe("shadeHitBatchSize", () => {
+  it("holds a slab-cover batch's predicted total to a quarter of the submission deadline", () => {
+    const cost = { interceptUs: 180_000, marginalUs: 90 };
+    const width = shadeHitBatchSize(
+      cost,
+      65_536,
+      SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
+    );
+    const totalMs = (cost.interceptUs + width * cost.marginalUs) / 1000;
+    expect(totalMs).toBeLessThanOrEqual(500);
+    expect(totalMs).toBeGreaterThan(499);
+    // The plain lane would have aimed the same batch at over a second.
+    expect(shadeHitBatchSize(cost, 65_536)).toBeGreaterThan(3 * width);
+  });
+
   it("hands a frame that has measured nothing exactly one workgroup", () => {
     // The empty model asks for everything (the two-term model deleted the
     // per-hit prior — it could only ask for less than the floor already
@@ -5021,7 +5049,15 @@ describe("SurfaceComputeRenderer finite continuation", () => {
  * sweep and readbacks return zeroed bytes, so a frame runs seed, march,
  * shade and readback once. Session buffers are handed in directly, so
  * `descriptors` holds only the frame's own per-ray buffers. */
-function frameStagingHarness() {
+function frameStagingHarness(
+  opts: {
+    /** Status a ray reads back after `steps` march steps; default: every
+     * ray misses. */
+    status?: (ray: number, steps: number) => number;
+    /** Called at each fence with the march dispatches since the last one. */
+    onFence?: (marches: { rays: number[]; steps: number }[]) => void;
+  } = {},
+) {
   const descriptors = new Map<GPUBuffer, GPUBufferDescriptor>();
   const writes: { buffer: GPUBuffer; bytes: number; data: ArrayBuffer }[] = [];
   const dispatches: { pipeline: GPUComputePipeline; x: number; y: number }[] =
@@ -5032,7 +5068,13 @@ function frameStagingHarness() {
     | { kind: "dispatch"; pipeline: GPUComputePipeline; x: number }
     | { kind: "fence" }
   )[] = [];
+  /** Every march dispatch with the ray list it read. */
+  const marches: { rays: number[]; steps: number }[] = [];
+  let fencedMarches = 0;
+  let run = { items: 0, steps: 0 };
+  let rayList: number[] = [];
   const seedBuf = {} as GPUBuffer;
+  const paramsBuf = {} as GPUBuffer;
   const marchPipeline = {} as GPUComputePipeline;
   const shadePipeline = {} as GPUComputePipeline;
   const seedPipeline = {} as GPUComputePipeline;
@@ -5067,11 +5109,22 @@ function frameStagingHarness() {
             ).slice().buffer
           : data.slice(0);
         writes.push({ buffer, bytes: bytes.byteLength, data: bytes });
+        if (buffer === paramsBuf) {
+          const view = new DataView(bytes);
+          run = {
+            items: view.getUint32(56, true),
+            steps: view.getUint32(60, true),
+          };
+        } else if (descriptors.has(buffer)) {
+          rayList = Array.from(new Uint32Array(bytes));
+        }
         events.push({ kind: "write", bytes: bytes.byteLength });
       },
       submit: () => {},
       onSubmittedWorkDone: () => {
         events.push({ kind: "fence" });
+        opts.onFence?.(marches.slice(fencedMarches));
+        fencedMarches = marches.length;
         return Promise.resolve();
       },
     },
@@ -5086,6 +5139,10 @@ function frameStagingHarness() {
           dispatchWorkgroups: (x: number, y = 1) => {
             dispatches.push({ pipeline: selected, x, y });
             events.push({ kind: "dispatch", pipeline: selected, x });
+            if (x === 0) return;
+            const rays = rayList.slice(0, run.items);
+            if (selected === marchPipeline)
+              marches.push({ rays, steps: run.steps });
           },
           end: () => {},
         };
@@ -5114,7 +5171,7 @@ function frameStagingHarness() {
     seedPipeline,
     seedLayout: {} as GPUBindGroupLayout,
     seedBuf,
-    paramsBuf: {} as GPUBuffer,
+    paramsBuf,
     shadeBuf: {} as GPUBuffer,
     mapsBuf: {} as GPUBuffer,
     shadeMapsBuf: {} as GPUBuffer,
@@ -5125,8 +5182,26 @@ function frameStagingHarness() {
   Reflect.set(
     renderer,
     "drainStaging",
-    async (_buffer: GPUBuffer, bytes: number) =>
-      new Uint32Array(bytes / 4).fill(SURFACE_GPU_RAY_MISS).buffer,
+    async (_buffer: GPUBuffer, bytes: number) => {
+      const statuses = new Uint32Array(bytes / 4).fill(SURFACE_GPU_RAY_MISS);
+      const { status } = opts;
+      if (status !== undefined) {
+        // One status per dispatched slot of the sweep, in dispatch order.
+        let slot = statuses.length;
+        for (let m = marches.length - 1; slot > 0; m--) {
+          const { rays } = marches[m];
+          slot -= rays.length;
+          const before = marches
+            .slice(0, m + 1)
+            .filter((d) => d.rays.includes(rays[0]))
+            .reduce((sum, d) => sum + d.steps, 0);
+          rays.forEach((ray, k) => {
+            statuses[slot + k] = status(ray, before);
+          });
+        }
+      }
+      return statuses.buffer;
+    },
   );
   Reflect.set(
     renderer,
@@ -5146,6 +5221,7 @@ function frameStagingHarness() {
     writes,
     dispatches,
     events,
+    marches,
     seedBuf,
     seedPipeline,
     marchPipeline,
@@ -5385,6 +5461,39 @@ describe("SurfaceComputeRenderer fence group staging", () => {
       ).toBe(true);
     } finally {
       setSurfaceComputeSchedulePins({});
+    }
+  });
+});
+
+describe("SurfaceComputeRenderer march pacing", () => {
+  it("never asks a slow frame for more steps than its measured dispatches can afford", async () => {
+    // A dispatch here costs its steps alone, 130 ms each, whatever its
+    // width: the shape a small active list has on a heavy estimator.
+    const STEP_MS = 130;
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      const { renderer, marches } = frameStagingHarness({
+        status: (_ray, steps) =>
+          steps >= 32 ? SURFACE_GPU_RAY_MISS : SURFACE_GPU_RAY_ACTIVE,
+        onFence: (fenced) => {
+          for (const d of fenced) now += d.steps * STEP_MS;
+        },
+      });
+      const spec = frameSpec();
+      spec.width = 32;
+      spec.height = 32;
+
+      expect(await renderer.renderFrame(spec)).not.toBeNull();
+
+      const costs = marches.map((d) => d.steps * STEP_MS);
+      expect(Math.max(...costs)).toBeLessThanOrEqual(
+        2 * SURFACE_COMPUTE_PASS_TARGET_MS,
+      );
+      // It still climbs while the measurements allow it.
+      expect(Math.max(...marches.map((d) => d.steps))).toBeGreaterThan(1);
+    } finally {
+      clock.mockRestore();
     }
   });
 });

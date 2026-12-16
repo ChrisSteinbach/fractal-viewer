@@ -89,6 +89,12 @@ they say more.
   ~507 dispatches × ~1.2 ms each against 0.3 ms of GPU work, the
   sphaira owner report's mechanism and the finite control's alike
   (A/B + byte-identity rows in docs/surface-compute-renderer.md).
+  THE STEP COUNT IS PACED BY THE LAST SWEEP'S COSTLIEST DISPATCH
+  (`nextStepsPerPass`), never by a constant: a small active list costs its
+  slowest workgroup whatever its width, and both march sizers discard
+  readings that small. Doubling blind took the GPU down on a thick Hyperbox
+  KIFS. A slab-COVER frame also caps hit batches at 500 ms. Scattering its
+  dispatch order was built, measured 5-33% slower and refuted.
   THE LIT QUEUE IS SIZED THE SAME WAY (`nextLightingRayCap`): an
   inert cost lane is a pinned width, not a safe default. It takes
   `shadeHitAllowanceUs` at its own 50 ms target and 500 ms ceiling, the

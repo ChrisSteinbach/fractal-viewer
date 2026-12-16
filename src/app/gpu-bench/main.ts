@@ -211,6 +211,7 @@ import {
   fernSpongeLeak,
   gearworks,
   hyperfern,
+  hyperkifs,
   hyperMengerSpongeTransforms,
   mandelboxKifs,
   pentatope,
@@ -6502,11 +6503,19 @@ function lens4ExcludedCap(system: string): number {
  * exactly like the fold4/lens4 caps' own rule. */
 const SURFACE_COVER4_EXCLUDED_CAP = 21;
 
+/** The same 3% for a fixture that runs a share of the 700. */
+const COVER4_BOX_KIFS_EXCLUDED_CAP = 4;
+
 /** Per-system overrides for {@link SURFACE_COVER4_EXCLUDED_CAP} — same
  * `ceil(measured * 1.5) / 700` widening rule, filled in only after a real
  * SwiftShader run measured that system's exclusion census past the 3%
- * starting point. Empty until measurement says otherwise. */
-const SURFACE_COVER4_EXCLUDED_CAP_OVERRIDES: Record<string, number> = {};
+ * starting point. The fan-heavy rows are the 3% itself, at their smaller
+ * query count. */
+const SURFACE_COVER4_EXCLUDED_CAP_OVERRIDES: Record<string, number> = {
+  cover4BoxKifsH0: COVER4_BOX_KIFS_EXCLUDED_CAP,
+  cover4BoxKifsH10: COVER4_BOX_KIFS_EXCLUDED_CAP,
+  cover4BoxKifsH25: COVER4_BOX_KIFS_EXCLUDED_CAP,
+};
 
 /** {@link SURFACE_COVER4_EXCLUDED_CAP}'s per-system lookup, overrides first. */
 function cover4ExcludedCap(system: string): number {
@@ -7235,6 +7244,22 @@ function surfaceCover4SpherefoldPair(): Transform[] {
     },
   ];
 }
+
+/** M5b's FAN-HEAVY fixture: two mandelbox corners and two boxfold binders
+ * of {@link hyperkifs} — the preset whose thick slices outran the driver's
+ * submission deadline — so the covered fold4 body walks both of its wide
+ * fans (243 and 81 branches) with a full frontier at every level. That is
+ * the shape the body's GROUP SKIP exists for, and the CPU oracle walks
+ * every branch, so this row is what holds the skip to a value no-op. Four
+ * maps of the sixteen and {@link COVER4_BOX_KIFS_SHARE} of the query mix
+ * keep the oracle to seconds. */
+function surfaceCover4BoxKifs(): Transform[] {
+  const maps = hyperkifs();
+  return [maps[0], maps[3], maps[8], maps[13]].map((t, id) => ({ ...t, id }));
+}
+
+/** The share of `affine4Queries`' 700 the fan-heavy cover fixture runs. */
+const COVER4_BOX_KIFS_SHARE = 0.15;
 
 /** The authored lengths one dimension up: {@link
  * surfaceFoldParameterizedPair}'s two maps (same affine parts, same
@@ -8270,6 +8295,10 @@ function affine4Queries(
   // bisecting on the untiled field would cluster chords where the wall
   // split never matters.
   nearBoundaryAt?: (p: Vec3) => number,
+  // The fraction of the 700-query mix a fixture asks for: a fan-heavy one
+  // pays tens of CPU milliseconds per oracle call, and its boundary chords
+  // cost 25 calls each.
+  share = 1,
 ): Vec3[] {
   const R4 = de.boundingRadius;
   const visR = surface4ToleranceR(de);
@@ -8291,7 +8320,7 @@ function affine4Queries(
       }
     }
   };
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 400 * share; i++) {
     const p = uniformBallPoint();
     out.push([Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2])]);
   }
@@ -8300,7 +8329,7 @@ function affine4Queries(
     nearBoundaryAt ??
     ((p: Vec3) => estimateSurface4Composed(de, view4, p, refined));
   const nearBoundary = (p: Vec3): boolean => oracleAt(p) < threshold;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 200 * share; i++) {
     let a: Vec3 = [
       (rng() - 0.5) * 0.5 * rq,
       (rng() - 0.5) * 0.5 * rq,
@@ -8323,7 +8352,7 @@ function affine4Queries(
     // The final `a` — escapeQueries' convention, see its doc.
     out.push([Math.fround(a[0]), Math.fround(a[1]), Math.fround(a[2])]);
   }
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 100 * share; i++) {
     const s = rng() * 0.5 * rq;
     out.push([
       Math.fround((rng() - 0.5) * s),
@@ -27604,7 +27633,7 @@ async function runSurfaceDeSection(
     // estimateDistance4SlabCover) as BOTH 4D descent cores answer it:
     // `estimateSurface4Composed` routes a supported nonlinear slab through
     // the public cover automatically, so the fixture loops below already
-    // built the CPU side; this leg only adds the GPU side. Two fixture
+    // built the CPU side; this leg only adds the GPU side. Three fixture
     // families, each at h = 0 (the bit-identity row), h = 0.10 R and
     // h = 0.25 R under two different pose rotors — the shipped samples per
     // slab query, 16 for the production count, so this leg's whole point
@@ -27615,7 +27644,10 @@ async function runSurfaceDeSection(
     //   · `cover4MandelFinal` — the mandelbox FINAL lens over `pentatope`
     //     (fold-free base), so the cover wraps the affine4 ladder UNDER
     //     the lens and the oracle is the REFINED estimator (M5's affine
-    //     arm) — the "final lens" half the cover exists for.
+    //     arm) — the "final lens" half the cover exists for;
+    //   · `cover4BoxKifs` — four of the Hyperbox KIFS's maps, the wide box
+    //     fans the covered fold4 body steps over in runs, against an oracle
+    //     that walks every branch.
     // Every row GATES: the fold row at the CPU's fixed frontier width
     // (M4's gating rule), the affine row always (M3's). The h=0 rows also
     // get the identity A/B: the cover wrapper's `sliceHalfW <= 0.0` branch
@@ -27627,6 +27659,7 @@ async function runSurfaceDeSection(
         seed: number;
         transforms: Transform[];
         finalTransform: Transform | null;
+        share: number;
         view4: (de: SurfaceDE4) => SurfaceGpu4View;
       }[] = [];
       const coverRotorA = symmetryRotation4("yw", 0.55);
@@ -27636,6 +27669,7 @@ async function runSurfaceDeSection(
         seed: number,
         transforms: Transform[],
         finalTransform: Transform | null,
+        share = 1,
       ): void => {
         cover4Defs.push(
           {
@@ -27643,6 +27677,7 @@ async function runSurfaceDeSection(
             seed,
             transforms,
             finalTransform,
+            share,
             view4: (de) => ({
               rotor: coverRotorA,
               w0: 0.15 * de.boundingRadius,
@@ -27654,6 +27689,7 @@ async function runSurfaceDeSection(
             seed: seed + 1,
             transforms,
             finalTransform,
+            share,
             view4: (de) => ({
               rotor: coverRotorA,
               w0: 0.15 * de.boundingRadius,
@@ -27665,6 +27701,7 @@ async function runSurfaceDeSection(
             seed: seed + 2,
             transforms,
             finalTransform,
+            share,
             view4: (de) => ({
               rotor: coverRotorB,
               w0: 0.08 * de.boundingRadius,
@@ -27684,6 +27721,13 @@ async function runSurfaceDeSection(
         571,
         pentatope(),
         surfaceLens4MandelboxFinal(),
+      );
+      addCoverFixture(
+        "cover4BoxKifs",
+        581,
+        surfaceCover4BoxKifs(),
+        null,
+        COVER4_BOX_KIFS_SHARE,
       );
       const cover4Systems: Surface4SystemState[] = [];
       for (const def of cover4Defs) {
@@ -27722,7 +27766,14 @@ async function runSurfaceDeSection(
         // CPU oracle must be asked for.
         const refined = !deHasFolds4(de);
         const view4 = def.view4(de);
-        const queries = affine4Queries(de, view4, def.seed, refined);
+        const queries = affine4Queries(
+          de,
+          view4,
+          def.seed,
+          refined,
+          undefined,
+          def.share,
+        );
         const cpu = queries.map((q) =>
           estimateSurface4Composed(de, view4, q, refined),
         );
