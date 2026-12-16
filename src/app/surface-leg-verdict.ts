@@ -11,8 +11,8 @@
  * applies), a session that swaps in place on the path's route kind, both
  * end frames built (an estimator refusal or authored glass re-enters), one
  * material wire's gates, and on a set path the engine's program check: a
- * change ENTERS the path's program on compute and plays as Points on WebGL,
- * whose fold tracer is too slow at the path's neutral walls. What only a
+ * change ENTERS the path's program, except that a fold appearing on WebGL
+ * plays as Points, whose fold tracer is too slow at the path's neutral walls. What only a
  * live session knows is INJECTED: the player passes its session, its
  * installed material wire and its engine's own check; the panel passes the
  * same three made from the departure keyframe's own frame.
@@ -273,8 +273,9 @@ export type SurfaceLegLaunch =
       admitted: true;
       session: SurfaceBlockSession;
       path: SetAdmissibleEnds | null;
-      /** The program change a set path's leg ENTERS on (compute), or null
-       * when it morphs on the live program. */
+      /** The program change a set path's leg ENTERS on, or null when it
+       * morphs on the live program. WebGL enters on any but a fold that
+       * appears. */
       enter: string | null;
       departure: SurfaceBlockFrame;
       arrival: SurfaceBlockFrame;
@@ -296,6 +297,22 @@ function frameRefusal(
         detail: frame.detail,
         reason: `a keyframe's estimator refused it (${frame.detail})`,
       };
+}
+
+/** Whether the set path gives a fold to a departing map or final lens that
+ * has none (`morph.ts`'s `setAdmissibleEnds`). A duplicated map brings its
+ * source's own. */
+function pathFoldsTheDeparture(
+  from: MorphSystem,
+  path: SetAdmissibleEnds,
+): boolean {
+  return (
+    path.from.transforms.some(
+      (t, i) =>
+        t.variations !== from.transforms[path.fromSource[i]]?.variations,
+    ) ||
+    path.from.finalTransform?.variations !== from.finalTransform?.variations
+  );
 }
 
 /** Whether the leg from `from` to `to` launches in place, or why it plays
@@ -400,8 +417,9 @@ export function surfaceLegLaunch(
       // draws the neutral end's walls far too slowly to enter on: one
       // settle 51.5 s against the folded arrival's 2.5 s, past the
       // export's capture ceiling (docs/modules/app-runtime.md). So a fold
-      // appearing mid-morph needs WebGPU, an accepted limit.
-      if (!computeAvailable) {
+      // appearing mid-morph needs WebGPU, an accepted limit. A map that only
+      // starts to fade has no such wall, and WebGL enters on it.
+      if (!computeAvailable && pathFoldsTheDeparture(fromEnd, path)) {
         return refuse({
           code: "webglEntry",
           program: program.program,

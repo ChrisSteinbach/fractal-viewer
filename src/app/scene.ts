@@ -97,6 +97,9 @@ import {
   configureSurfaceLUTTexture,
   createSurfaceBlitMaterial,
   createSurfaceMaterial,
+  createSurfaceOpacityMixMaterial,
+  setSurfaceRootHidden,
+  surfaceOpacityStatesOf,
   setSurfaceGrid as packSurfaceGrid,
   setSurfaceGridEnabled as packSurfaceGridEnabled,
   setBulbSystem as packBulbSystem,
@@ -158,6 +161,7 @@ import {
   setSurface4GroundPlane as packSurface4GroundPlane,
   retargetSurfaceSystem4 as packSurface4Retarget,
   surface4SystemVariant,
+  setSurfaceRootHidden4,
   setSurfaceSystem4 as packSurfaceSystem4,
   setSurfaceView4 as packSurfaceView4,
 } from "./surface-material-4d";
@@ -170,6 +174,8 @@ import type { MengerDE } from "../fractal/menger-de";
 import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
 import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
+import { surfaceOpacityPasses } from "../fractal/surface-opacity";
+import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   surfaceDescentCostWeight,
@@ -1424,6 +1430,14 @@ export class FractalScene {
   private surfaceSampleTotal = 1;
   /** Which pass of that sequence is IN FLIGHT (0-based). */
   private surfaceSampleIndex = 0;
+  /** Off when one sample per pixel was asked for and the sequence only
+   * exists for its opacity states: every pass then aims at the centre. */
+  private surfaceSampleJittered = false;
+  /** One pass's bytes before they are weighed into the mean. A faded
+   * system's pass is not a picture to present, so it never lands in
+   * {@link surfaceSampleTexture}. */
+  private surfacePassReadback: { color: Uint8Array; layer: Uint8Array } | null =
+    null;
   /** Passes already folded into {@link surfaceSampleAccum}. */
   private surfaceSampleTaken = 0;
   /** Linear-light sum of the completed passes, 3 floats per pixel.
@@ -1474,6 +1488,24 @@ export class FractalScene {
    * still learns). `spentMs` accumulates the job's own measured strip time
    * across frames — the governor sample on completion. */
   private surfacePreviewJob: SurfaceStripJob | null = null;
+
+  /** The opacity states (`surface-opacity.ts`) this preview blends, which of
+   * them its job traces, and the GPU time its finished siblings took. Held
+   * from the arm, because a continuous-motion leg can retarget the system
+   * under a preview that spans frames. A system with nothing faded has one
+   * state, so one job is the whole preview. */
+  private surfacePreviewStates: readonly SurfaceOpacityState[] = [];
+  private surfacePreviewPass = 0;
+  private surfacePreviewPassesMs = 0;
+
+  /** The running mean of a faded preview's passes and its back buffer, built
+   * on the first one that needs them. */
+  private surfaceOpacityMix: {
+    material: THREE.ShaderMaterial;
+    quad: FullScreenQuad;
+    mean: THREE.WebGLRenderTarget;
+    back: THREE.WebGLRenderTarget;
+  } | null = null;
   /** In-flight fences a superseded/abandoned strip job left behind,
    * awaiting adoption by the next job to arm. Deleting them (the old
    * behavior) forgot that the submitted GPU work still executes FIFO ahead of
@@ -3180,8 +3212,13 @@ export class FractalScene {
     this.surfaceCompositePending = false;
   }
 
+  /** Held while a later pass of a faded preview traces over the preview
+   * target: the retained image is half of one state and half of another
+   * until they are blended, and the finished preview repaints anyway. */
   get surfaceCompositeNeeded(): boolean {
-    return this.surfaceCompositePending;
+    const mixing =
+      this.surfacePreviewJob !== null && this.surfacePreviewPass > 0;
+    return this.surfaceCompositePending && !mixing;
   }
 
   /** Repaint the last surface source against the live backdrop. False before
@@ -7409,20 +7446,35 @@ export class FractalScene {
     // Save-PNG has a modal, a percentage and a Cancel, so it is refused
     // nothing — see {@link captureSurfaceFrame}.
     const totalPx = size.x * size.y;
-    const arm = this.beginSurfaceFullFrame(size.x, size.y, true);
-    const outcome = this.drainStripsSync(
-      arm.job,
-      this.surfaceSettleTarget,
-      SURFACE_CAPTURE_SPEND_CEILING_MS,
-    );
-    this.finishSurfaceFullFrame(arm, totalPx, outcome);
-    if (outcome === "context-lost") {
-      // finishSurfaceFullFrame returns quietly here (the async capture's
-      // caller reports its own null); this synchronous caller must refuse.
-      throw new SurfaceCaptureCostError(
-        "the WebGL context was lost — export aborted",
+    let arm = this.beginSurfaceFullFrame(size.x, size.y, true);
+    let spentMs = 0;
+    for (;;) {
+      const outcome = this.drainStripsSync(
+        arm.job,
+        this.surfaceSettleTarget,
+        SURFACE_CAPTURE_SPEND_CEILING_MS - spentMs,
       );
+      this.finishSurfaceFullFrame(arm, totalPx, outcome);
+      if (outcome === "context-lost") {
+        // finishSurfaceFullFrame returns quietly here (the async capture's
+        // caller reports its own null); this synchronous caller must refuse.
+        throw new SurfaceCaptureCostError(
+          "the WebGL context was lost — export aborted",
+        );
+      }
+      // One pass, unless faded maps make the frame a round of them.
+      if (this.surfaceSampleTotal <= 1) break;
+      spentMs += arm.job.spentMs;
+      this.foldSurfaceSample();
+      this.encodeSurfaceSampleMean();
+      this.surfaceSampleIndex += 1;
+      if (this.surfaceSampleIndex >= this.surfaceSampleTotal) break;
+      arm = {
+        job: this.armSurfaceSamplePass(size.x, size.y),
+        priorPxCostMs: this.surfaceFullPxCostMs,
+      };
     }
+    if (this.presentSurfaceSampleImage()) return;
     this.blitSurface(
       this.surfaceSettleTarget.texture,
       null,
@@ -7463,7 +7515,9 @@ export class FractalScene {
     costCeilings: boolean,
   ): SurfaceFullFrameArm {
     if (costCeilings) {
-      const predictedMs = this.predictSurfaceFullCostMs(width * height);
+      const predictedMs = this.predictSurfaceFullCostMs(
+        width * height * this.activeSurfaceOpacityStates.length,
+      );
       if (
         predictedMs !== null &&
         predictedMs > SURFACE_CAPTURE_PREDICT_CEILING_MS
@@ -7767,7 +7821,8 @@ export class FractalScene {
       this.poolStripBacklog(job);
       if (tracedPx > 0 && job.spentMs > 0) {
         this.surfacePreviewGovernor.sample(
-          (job.spentMs * job.planner.totalPx) / tracedPx,
+          ((job.spentMs * job.planner.totalPx) / tracedPx) *
+            this.surfacePreviewStates.length,
         );
         // FRESHER WINS: the superseded job measured the pose
         // the view is at (or just left), while surfacePreviewPxCostMs can
@@ -7831,22 +7886,119 @@ export class FractalScene {
           ` partial=${this.stripEvidence.partialRawMsPerPx.toFixed(3)}`,
       );
     }
-    this.surfacePreviewJob = this.newStripJob(
-      createStripPlanner(h, w, {
-        targetMs: SURFACE_PREVIEW_STRIP_TARGET_MS,
-        priorMsPerPx: previewPrior,
-        worstMsPerPx: this.surfaceStripWorstMsPerPx(),
-        maxStripPixels: this.surfaceLightingStripCap(),
-      }),
-      previewPrior,
-      SURFACE_PREVIEW_PRESENT_MS,
+    this.surfacePreviewStates = surfaceOpacityStatesOf(
+      this.activeSurfaceMaterial,
+      "preview",
     );
+    this.surfacePreviewPass = 0;
+    this.surfacePreviewPassesMs = 0;
+    this.surfacePreviewJob = this.newSurfacePreviewJob(w, h, previewPrior);
     // Inherit whatever the superseded job (or an abandoned settle — one
     // GL queue, whichever target owned it) still has executing:
     // the refill ceiling then sees the real queue instead of stacking
     // another probe behind the backlog, and the first fence batch
     // attributes over backlog + own pixels.
     this.adoptStripBacklog(this.surfacePreviewJob);
+  }
+
+  /** A strip job for the preview pass {@link surfacePreviewPass} names, its
+   * opacity state installed. */
+  private newSurfacePreviewJob(
+    width: number,
+    height: number,
+    priorMsPerPx: number | null,
+  ): SurfaceStripJob {
+    this.installSurfaceOpacityState(
+      this.surfacePreviewStates,
+      this.surfacePreviewPass,
+    );
+    return this.newStripJob(
+      createStripPlanner(height, width, {
+        targetMs: SURFACE_PREVIEW_STRIP_TARGET_MS,
+        priorMsPerPx,
+        worstMsPerPx: this.surfaceStripWorstMsPerPx(),
+        maxStripPixels: this.surfaceLightingStripCap(),
+      }),
+      priorMsPerPx,
+      SURFACE_PREVIEW_PRESENT_MS,
+    );
+  }
+
+  /**
+   * Blend the preview pass just traced into the mean of the ones before it,
+   * and once the round is whole put the mean back in the preview target, so
+   * every later reader (the present, the settle's seed, a background edit's
+   * recomposite) finds one ordinary frame there. True when it is whole.
+   */
+  private mixSurfacePreviewPass(): boolean {
+    const target = this.surfacePreviewTarget;
+    const states = this.surfacePreviewStates;
+    const { type } = target.texture;
+    let mix = this.surfaceOpacityMix;
+    if (mix && mix.mean.texture.type !== type) {
+      mix.mean.dispose();
+      mix.back.dispose();
+      mix.material.dispose();
+      mix.quad.dispose();
+      mix = null;
+    }
+    if (!mix) {
+      const buffer = (): THREE.WebGLRenderTarget =>
+        new THREE.WebGLRenderTarget(target.width, target.height, {
+          count: 2,
+          type,
+          depthBuffer: false,
+          stencilBuffer: false,
+          minFilter: THREE.NearestFilter,
+          magFilter: THREE.NearestFilter,
+        });
+      const material = createSurfaceOpacityMixMaterial(this.backdropTexture);
+      mix = {
+        material,
+        quad: new FullScreenQuad(material),
+        mean: buffer(),
+        back: buffer(),
+      };
+      this.surfaceOpacityMix = mix;
+    }
+    sizeTarget(mix.mean, target.width, target.height);
+    sizeTarget(mix.back, target.width, target.height);
+    const u = mix.material.uniforms;
+    const { mean, back } = mix;
+    const draw = (
+      pass: THREE.WebGLRenderTarget,
+      into: THREE.WebGLRenderTarget,
+      share: number,
+      takeDepth: boolean,
+    ): void => {
+      const other = into === mean ? back : mean;
+      u.uPass.value = pass.texture;
+      u.uPassLayer.value = pass.textures[1];
+      u.uMean.value = other.texture;
+      u.uMeanLayer.value = other.textures[1];
+      u.uShare.value = share;
+      u.uTakeDepth.value = takeDepth ? 1 : 0;
+      this.renderer.setRenderTarget(into);
+      this.surfaceOpacityMix!.quad.render(this.renderer);
+      this.renderer.setRenderTarget(null);
+    };
+    const at = this.surfacePreviewPass;
+    const state = states[at];
+    let before = 0;
+    for (let i = 0; i < at; i++) before += states[i].weight;
+    draw(
+      target,
+      back,
+      at === 0 ? 1 : state.weight / (before + state.weight),
+      state.leads,
+    );
+    mix.mean = back;
+    mix.back = mean;
+    if (at + 1 < states.length) return false;
+    // Nothing reads the target while it is written: the pass samplers point
+    // at the mean.
+    draw(back, target, 1, true);
+    return true;
   }
 
   /**
@@ -7865,8 +8017,18 @@ export class FractalScene {
    * partial presents keep the grind visible and interruptible.
    */
   stepSurfacePreview(): boolean {
+    // A faded system's passes run back to back while they fit this call: a
+    // drag re-arms every frame, and one pass per frame would never finish a
+    // round.
+    for (;;) {
+      const step = this.stepSurfacePreviewPass();
+      if (step !== "next-pass") return step === "done";
+    }
+  }
+
+  private stepSurfacePreviewPass(): "done" | "running" | "next-pass" {
     const job = this.surfacePreviewJob;
-    if (!job) return true;
+    if (!job) return "done";
     const { done, present, lost } = this.pumpStrips(
       job,
       this.surfacePreviewTarget,
@@ -7878,7 +8040,7 @@ export class FractalScene {
       // stop here; the settle path owns the user-facing disclosure (see
       // stepSurfaceSettle).
       this.surfacePreviewJob = null;
-      return true;
+      return "done";
     }
     if (done) {
       this.surfacePreviewJob = null;
@@ -7889,7 +8051,20 @@ export class FractalScene {
       // fence-pace instead of blocking for seconds on the devices this
       // matters for.
       this.surfacePreviewPxCostMs = job.spentMs / Math.max(1, width * height);
-      this.surfacePreviewGovernor.sample(job.spentMs);
+      this.surfacePreviewPassesMs += job.spentMs;
+      if (
+        this.surfacePreviewStates.length > 1 &&
+        !this.mixSurfacePreviewPass()
+      ) {
+        this.surfacePreviewPass += 1;
+        this.surfacePreviewJob = this.newSurfacePreviewJob(
+          width,
+          height,
+          this.surfacePreviewPxCostMs,
+        );
+        return "next-pass";
+      }
+      this.surfacePreviewGovernor.sample(this.surfacePreviewPassesMs);
       if (SURFPERF) {
         console.log(
           `[surfperf] preview complete ${String(width)}x${String(height)}` +
@@ -7908,7 +8083,8 @@ export class FractalScene {
     // Present on the pump's drain gaps (and on completion): the blit
     // rides the same GL queue as the strips, so presenting mid-queue
     // would stall the page's own frames behind the queued trace work.
-    if (done || present) {
+    // A later pass of a faded preview is no picture of its own.
+    if (done || (present && this.surfacePreviewPass === 0)) {
       this.blitSurface(
         this.surfacePreviewTarget.texture,
         null,
@@ -7916,7 +8092,7 @@ export class FractalScene {
         this.surfacePreviewBackground,
       );
     }
-    return done;
+    return done ? "done" : "running";
   }
 
   /** Discard the in-flight preview job (a full-tier trace or a session
@@ -7959,7 +8135,9 @@ export class FractalScene {
     if (preview) {
       return {
         phase: "preview",
-        fraction: stripJobCoverage(preview),
+        fraction:
+          (this.surfacePreviewPass + stripJobCoverage(preview)) /
+          this.surfacePreviewStates.length,
         sample: 1,
         samples: 1,
       };
@@ -7975,7 +8153,10 @@ export class FractalScene {
         fraction:
           (this.surfaceSampleIndex + stripJobCoverage(settle)) /
           Math.max(1, samples),
-        sample: Math.min(samples, this.surfaceSampleIndex + 1),
+        // Passes that only blend opacity states smooth no edges.
+        sample: this.surfaceSampleJittered
+          ? Math.min(samples, this.surfaceSampleIndex + 1)
+          : 1,
         samples,
       };
     }
@@ -8149,7 +8330,10 @@ export class FractalScene {
    * preemption hang forced and against the standing verdict that this
    * renderer discloses progress rather than making the user wait blind.
    *
-   * `samples <= 1` is every path that existed before this: previews (cheap
+   * A system with faded maps rounds the count up to whole rounds of its
+   * opacity states, so even one sample is a sequence there.
+   *
+   * `samples <= 1` is otherwise every path that existed before this: previews (cheap
    * by definition and replaced anyway), thumbnails, and offline video force
    * frames (whose cost would multiply by the frame count). It releases the
    * accumulator and leaves the jitter at the pixel centre, so those traces
@@ -8160,10 +8344,14 @@ export class FractalScene {
     width: number,
     height: number,
   ): void {
-    const total = Math.max(1, Math.floor(samples));
+    const states = this.activeSurfaceOpacityStates;
+    const requested = Math.max(1, Math.floor(samples));
+    const total = surfaceOpacityPasses(states.length, requested);
     this.surfaceSampleTotal = total;
+    this.surfaceSampleJittered = requested > 1;
     this.surfaceSampleIndex = 0;
     this.surfaceSampleTaken = 0;
+    this.installSurfaceOpacityState(states, 0);
     this.surfaceSampleMeanReady = false;
     this.surfaceSampleWidth = width;
     this.surfaceSampleHeight = height;
@@ -8263,7 +8451,13 @@ export class FractalScene {
         },
       );
     }
-    const [sx, sy] = subPixelSample(this.surfaceSampleIndex);
+    this.installSurfaceOpacityState(
+      this.activeSurfaceOpacityStates,
+      this.surfaceSampleIndex,
+    );
+    const [sx, sy] = subPixelSample(
+      this.surfaceSampleJittered ? this.surfaceSampleIndex : 0,
+    );
     const dx = sx - 0.5;
     const dy = sy - 0.5;
     (
@@ -8307,8 +8501,20 @@ export class FractalScene {
     if (!accum || !layerAccum || !coc || !tex || !layerTex) return;
     const width = this.surfaceSampleWidth;
     const height = this.surfaceSampleHeight;
-    const buf = tex.image.data as Uint8Array;
-    const layerBuf = layerTex.image.data as Uint8Array;
+    const states = this.activeSurfaceOpacityStates;
+    const state = states[this.surfaceSampleTaken % states.length];
+    let buf = tex.image.data as Uint8Array;
+    let layerBuf = layerTex.image.data as Uint8Array;
+    if (states.length > 1) {
+      if (this.surfacePassReadback?.color.length !== buf.length) {
+        this.surfacePassReadback = {
+          color: new Uint8Array(buf.length),
+          layer: new Uint8Array(buf.length),
+        };
+      }
+      buf = this.surfacePassReadback.color;
+      layerBuf = this.surfacePassReadback.layer;
+    }
     const t0 = SURFPERF ? performance.now() : 0;
     const hdr = this.readSurfaceColor(
       this.surfaceSettleTarget,
@@ -8336,29 +8542,29 @@ export class FractalScene {
       this.surfaceSettledRayCensus = decodeSurfaceRayCensus(buf, width, height);
     }
     for (let i = 0, p = 0, a = 0; i < px; i++, p += 4, a += 3) {
-      accum[a] += hdr
-        ? Math.pow(Math.max(0, hdr[p]), SURFACE_OUTPUT_GAMMA)
-        : SRGB_TO_LINEAR[buf[p]];
-      accum[a + 1] += hdr
-        ? Math.pow(Math.max(0, hdr[p + 1]), SURFACE_OUTPUT_GAMMA)
-        : SRGB_TO_LINEAR[buf[p + 1]];
-      accum[a + 2] += hdr
-        ? Math.pow(Math.max(0, hdr[p + 2]), SURFACE_OUTPUT_GAMMA)
-        : SRGB_TO_LINEAR[buf[p + 2]];
-      layerAccum[a] += layerBuf[p];
-      layerAccum[a + 1] += layerBuf[p + 1];
-      layerAccum[a + 2] += layerBuf[p + 2];
+      for (let c = 0; c < 3; c++) {
+        accum[a + c] +=
+          state.weight *
+          (hdr
+            ? Math.pow(Math.max(0, hdr[p + c]), SURFACE_OUTPUT_GAMMA)
+            : SRGB_TO_LINEAR[buf[p + c]]);
+        layerAccum[a + c] += state.weight * layerBuf[p + c];
+      }
       // Signed CoC is monotone camera depth. Arithmetic averaging would let
       // near/far samples cancel at silhouettes, so retain the frontmost
       // covered sample; an all-uncovered pixel keeps the far sentinel 255.
-      if (layerBuf[p] > 0) coc[i] = Math.min(coc[i], layerBuf[p + 3]);
+      // Of a faded system's states only the heaviest is asked.
+      if (state.leads && layerBuf[p] > 0)
+        coc[i] = Math.min(coc[i], layerBuf[p + 3]);
     }
     this.surfaceSampleTaken += 1;
     // The texture now holds THIS pass verbatim — which is already the
     // right image to re-present while pass 1 traces over the target
     // (encodeSurfaceSampleMean takes over from two passes on).
-    tex.needsUpdate = true;
-    layerTex.needsUpdate = true;
+    if (states.length === 1) {
+      tex.needsUpdate = true;
+      layerTex.needsUpdate = true;
+    }
     if (SURFPERF) {
       // The accumulator's whole overhead, the number the host-side-vs-float-
       // target choice was made on: readback + decode, once per PASS.
@@ -8476,9 +8682,14 @@ export class FractalScene {
     ) {
       return;
     }
+    // A faded system has a mean only at the end of a round, where the
+    // weights summed so far come to the number of rounds.
+    const states = this.activeSurfaceOpacityStates.length;
+    if (this.surfaceSampleTaken % states !== 0) return;
     const buf = tex.image.data as Uint8Array;
     const layerBuf = layerTex.image.data as Uint8Array;
-    const inv = 1 / this.surfaceSampleTaken;
+    if (states > 1) buf.set(this.surfacePassReadback!.color);
+    const inv = states / this.surfaceSampleTaken;
     const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
     for (let p = 0, a = 0, i = 0; p < buf.length; p += 4, a += 3, i++) {
       buf[p] = Math.round(
@@ -8512,7 +8723,8 @@ export class FractalScene {
     depthOfFieldOverride?: boolean,
   ): boolean {
     const tex = this.surfaceSampleTexture;
-    if (!tex || this.surfaceSampleTaken < 1) return false;
+    if (!tex || this.surfaceSampleTaken < 1 || this.surfaceFirstRoundOpen)
+      return false;
     this.blitSurface(
       tex,
       target,
@@ -8523,6 +8735,31 @@ export class FractalScene {
     );
     this.surfaceSampleMeanReady = true;
     return true;
+  }
+
+  /** A faded system whose opacity states have not all landed once: there is
+   * no honest image of it yet. Never true with nothing faded. */
+  private get surfaceFirstRoundOpen(): boolean {
+    const states = this.activeSurfaceOpacityStates.length;
+    return states > 1 && this.surfaceSampleTaken < states;
+  }
+
+  /** The frames whose mean draws the live session's faded maps. */
+  private get activeSurfaceOpacityStates(): readonly SurfaceOpacityState[] {
+    return surfaceOpacityStatesOf(this.activeSurfaceMaterial);
+  }
+
+  /** Point the active tracer at opacity state `pass`, counted round and
+   * round. One state is already installed and stays. */
+  private installSurfaceOpacityState(
+    states: readonly SurfaceOpacityState[],
+    pass: number,
+  ): void {
+    if (states.length < 2) return;
+    const { hidden } = states[pass % states.length];
+    if (this.activeSurfaceMaterial === this.surfaceMaterial4)
+      setSurfaceRootHidden4(this.surfaceMaterial4, hidden);
+    else setSurfaceRootHidden(this.surfaceMaterial, hidden);
   }
 
   /**
@@ -8657,7 +8894,9 @@ export class FractalScene {
       // the gap itself is what keeps the queue from running permanently
       // full, but the pass being traced over the target must not be shown
       // half-done.
-      if (present) {
+      // A faded system has nothing to show before its first round is whole:
+      // the canvas keeps the blended preview.
+      if (present && !this.surfaceFirstRoundOpen) {
         if (
           this.surfaceSampleIndex === 0 ||
           !this.presentSurfaceSampleImage()
@@ -8705,7 +8944,10 @@ export class FractalScene {
     const first = this.surfaceSampleIndex === 0;
     this.foldSurfaceSample();
     this.encodeSurfaceSampleMean();
-    if (first || !this.presentSurfaceSampleImage()) {
+    if (
+      !this.surfaceFirstRoundOpen &&
+      (first || !this.presentSurfaceSampleImage())
+    ) {
       // Pass 0 presents its own TARGET — the pre-supersampling settle, at
       // the moment it always arrived — and never the readback of it.
       this.blitSurface(
@@ -9874,6 +10116,7 @@ export class FractalScene {
    * not shrunk.
    */
   private releaseSurfaceSampleSequence(): void {
+    this.surfacePassReadback = null;
     if (
       this.surfacePresentation?.color === this.surfaceSampleTexture ||
       this.surfacePresentation?.layer === this.surfaceSampleLayerTexture

@@ -211,7 +211,9 @@ Five facts line the two vocabularies up better than they first appear:
    either. At opacity 0 an IFS Surface drops the map from the first level of
    its descent (`surface-de.ts`'s `surfaceRootHides`), which is the same set
    Flame shows: `f_k(A)` gone, its images under the other maps kept. A
-   fractional opacity still draws solid there. Routes with no per-map
+   fractional opacity is the share of what is behind that the piece covers,
+   the raw value rather than flam3's curve (`surface-opacity.ts`): 0.5
+   covers half there and deposits a tenth here. Routes with no per-map
    descent (escape-time, the Mandelbulb, the glass solid) read none of it.
 
    A `<finalxform>`'s `opacity` is something else in flam3: the probability

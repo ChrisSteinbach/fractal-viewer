@@ -22,11 +22,11 @@ import {
   type CondensationDepthBand,
 } from "../fractal/condensation-de";
 import { planeHasW } from "../fractal/affine4";
+import { singularValues3 } from "../fractal/surface-de";
 import {
-  singularValues3,
-  surfaceHasRootHidden,
-  transformHidesAtRoot,
-} from "../fractal/surface-de";
+  surfaceHasRootFade,
+  transformFadesAtRoot,
+} from "../fractal/surface-opacity";
 import type { SymmetryParams } from "../fractal/types";
 import {
   buildCondensationSolid4,
@@ -203,8 +203,9 @@ export function surfaceClosedSolidAdmitted(
   if (de.maps.length > 0) return false;
   // The codegen's own composition refusals.
   if (de.chaos) return false;
-  // A hidden shape is drawn nowhere, and the field unions every member.
-  if (surfaceHasRootHidden(de)) return false;
+  // The field unions every member, so it has no shape to hide, and a faded
+  // piece is a mean of frames some of which hide it.
+  if (surfaceHasRootFade(de)) return false;
   if (de.schedule) return false;
   if (de.foldFinal) return false;
   // A plain-affine FINAL transform warps the query before the descent's
@@ -389,7 +390,7 @@ export function surfaceOpticsOutlook(
   if (view.balloonOn) return { resolves: false };
   const active = view.transforms.filter((t) => (t.weight ?? 1) > 0);
   if (active.length === 0) return { resolves: false };
-  if (active.some(transformHidesAtRoot)) return { resolves: false };
+  if (active.some(transformFadesAtRoot)) return { resolves: false };
   if (!active.some((t) => transformHasEmitter(t))) return { resolves: false };
   // Maps beside the emitters are the GENERAL curved solid's
   // (surfaceCondensationSolidAdmitted), mirrored conservatively.

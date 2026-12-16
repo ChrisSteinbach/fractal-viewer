@@ -8,7 +8,6 @@ import {
   estimateDistance,
   estimateDistanceRefined,
   evaluateSurfaceNativeCarriers,
-  transformHidesAtRoot,
 } from "./surface-de";
 import type { SurfaceDE, SurfaceDEBuildOptions } from "./surface-de";
 import {
@@ -17,6 +16,7 @@ import {
   estimateDistance4Refined,
   surfaceNativeCarriers4,
 } from "./surface-de-4d";
+import { transformHidesAtRoot } from "./surface-opacity";
 import type { SurfaceDE4 } from "./surface-de-4d";
 import type { SymmetryParams, Transform, Vec3, Vec4 } from "./types";
 
@@ -461,13 +461,16 @@ describe("what opacity asks of the Surface build", () => {
     expect(transformHidesAtRoot({})).toBe(false);
   });
 
-  it("builds the same descriptor for a fractional opacity as for none", () => {
-    expect(buildSurfaceDE(withOpacity(AFFINE, 1, 0.3))).toEqual(
-      buildSurfaceDE(AFFINE),
-    );
-    expect(buildSurfaceDE4(withOpacity(AFFINE, 1, 0.3))).toEqual(
-      buildSurfaceDE4(AFFINE),
-    );
+  it("builds the solid object for a fractional opacity, and says so on the record", () => {
+    for (const build of [buildSurfaceDE, buildSurfaceDE4]) {
+      const faded = build(withOpacity(AFFINE, 1, 0.3));
+      const solid = build(AFFINE);
+      expect(faded.maps.map((m) => m.rootOpacity)).toEqual(
+        AFFINE.map((_, i) => (i === 1 ? 0.3 : undefined)),
+      );
+      for (const map of faded.maps) delete map.rootOpacity;
+      expect(faded).toEqual(solid);
+    }
   });
 
   it("keeps the images of a hidden piece under the visible maps", () => {

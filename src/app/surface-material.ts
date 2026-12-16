@@ -46,6 +46,14 @@ import {
 import type { MeshAssetId, MeshSdfAtlas } from "../fractal/mesh-shapes";
 import type { SurfaceDE } from "../fractal/surface-de";
 import {
+  SURFACE_OPACITY_PREVIEW_STATES,
+  surfaceOpacityStates,
+} from "../fractal/surface-opacity";
+import type {
+  SurfaceOpacityState,
+  SurfaceOpacitySystem,
+} from "../fractal/surface-opacity";
+import {
   SPHEREFOLD_MID_MIN_R,
   SURFACE_FOLD_BEAM_WIDTH,
   SURFACE_FOLD_NONE,
@@ -7942,6 +7950,122 @@ const BLIT_FRAGMENT = /* glsl */ `
  * preview target's texture — bound once here by object identity, which
  * `WebGLRenderTarget.setSize` preserves across reallocations.
  */
+interface SurfaceOpacityUserData {
+  surfaceOpacityStates?: {
+    full: readonly SurfaceOpacityState[];
+    preview: readonly SurfaceOpacityState[];
+  };
+}
+
+const SOLID_STATES: readonly SurfaceOpacityState[] = [
+  { weight: 1, hidden: [], leads: true },
+];
+
+/** Remember the frames `de`'s faded maps need (`surface-opacity.ts`) on its
+ * material, and return the records the first of them hides. Shared with the
+ * 4D tracer, whose install calls it too. */
+export function installSurfaceOpacityStates(
+  material: THREE.ShaderMaterial,
+  de: SurfaceOpacitySystem,
+): readonly boolean[] {
+  const full = surfaceOpacityStates(de);
+  (material.userData as SurfaceOpacityUserData).surfaceOpacityStates = {
+    full,
+    preview: surfaceOpacityStates(de, SURFACE_OPACITY_PREVIEW_STATES),
+  };
+  return full[0].hidden;
+}
+
+/** The frames whose weighted mean draws what `material` holds at `tier`, in
+ * either tracer. A material off the descent arm has no map to fade: whatever system
+ * it last held, it draws one frame. */
+export function surfaceOpacityStatesOf(
+  material: THREE.ShaderMaterial,
+  tier: "full" | "preview" = "full",
+): readonly SurfaceOpacityState[] {
+  const gated =
+    material.defines.SURFACE_HIDDEN === 1 ||
+    material.defines.SURFACE4_HIDDEN === 1;
+  return (
+    (gated &&
+      (material.userData as SurfaceOpacityUserData).surfaceOpacityStates?.[
+        tier
+      ]) ||
+    SOLID_STATES
+  );
+}
+
+/** Which physical slots the next 3D frame hides at the root. */
+export function setSurfaceRootHidden(
+  material: THREE.ShaderMaterial,
+  hidden: readonly boolean[],
+): void {
+  const lanes = material.uniforms.uRootHidden.value as THREE.Vector4[];
+  for (const lane of lanes) lane.set(0, 0, 0, 0);
+  hidden.forEach((hides, slot) => {
+    if (hides) lanes[slot >> 2].setComponent(slot & 3, 1);
+  });
+}
+
+/** Both tracers' output gamma, undone before light is averaged. */
+const OPACITY_MIX_FRAGMENT = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uMean;
+  uniform sampler2D uMeanLayer;
+  uniform sampler2D uPass;
+  uniform sampler2D uPassLayer;
+  uniform float uShare;
+  uniform int uTakeDepth;
+  layout(location = 0) out vec4 outColor;
+  layout(location = 1) out vec4 outLayer;
+  void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 pass = texelFetch(uPass, p, 0);
+    vec4 passLayer = texelFetch(uPassLayer, p, 0);
+    if (uShare >= 1.0) {
+      outColor = pass;
+      outLayer = passLayer;
+      return;
+    }
+    vec4 mean = texelFetch(uMean, p, 0);
+    vec4 meanLayer = texelFetch(uMeanLayer, p, 0);
+    vec3 lit = mix(
+      pow(max(mean.rgb, 0.0), vec3(2.2)),
+      pow(max(pass.rgb, 0.0), vec3(2.2)),
+      uShare
+    );
+    outColor = vec4(pow(lit, vec3(1.0 / 2.2)), mean.a);
+    outLayer = vec4(
+      mix(meanLayer.rgb, passLayer.rgb, uShare),
+      uTakeDepth == 1 ? passLayer.a : meanLayer.a
+    );
+  }
+`;
+
+/** Blends one opacity state's traced frame into the mean of those before it,
+ * on the GPU and in linear light: what keeps a preview with faded maps free
+ * of readbacks. `uShare` is the frame's share of the mean so far, and 1
+ * copies it. The status alpha stays the first frame's. */
+export function createSurfaceOpacityMixMaterial(
+  placeholder: THREE.Texture,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: {
+      uMean: { value: placeholder },
+      uMeanLayer: { value: placeholder },
+      uPass: { value: placeholder },
+      uPassLayer: { value: placeholder },
+      uShare: { value: 1 },
+      uTakeDepth: { value: 1 },
+    },
+    vertexShader: SURFACE_VERTEX,
+    fragmentShader: OPACITY_MIX_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
 export function createSurfaceBlitMaterial(
   src: THREE.Texture,
   layer: THREE.Texture = src,
@@ -8805,11 +8929,7 @@ export function setSurfaceSystem(
   const condShade = u.uCondShade.value as number[];
   const condState = u.uCondState.value as number[];
   const chaosMasks = u.uChaosPredecessorMasks.value as THREE.Vector4[];
-  const rootHidden = u.uRootHidden.value as THREE.Vector4[];
-  for (const lanes of rootHidden) lanes.set(0, 0, 0, 0);
-  const hideSlot = (slot: number): void => {
-    rootHidden[slot >> 2].setComponent(slot & 3, 1);
-  };
+  setSurfaceRootHidden(material, installSurfaceOpacityStates(material, de));
   const chaos = de.chaos ?? null;
   if (chaos) {
     if (
@@ -8841,7 +8961,6 @@ export function setSurfaceSystem(
     invT[j].set(...map.invT);
     writeSurfacePostSlot(posts, j, map.postInvM, map.postInvT);
     sigmaMin[j] = map.sigmaMin;
-    if (map.rootHidden === true) hideSlot(j);
     mapColor[j].set(...colors[j]);
     const trap = trapIndices ? trapIndices[j] : 0;
     trapIndex[j] = trap;
@@ -8884,7 +9003,6 @@ export function setSurfaceSystem(
     // slot's un-post stays identity.
     writeSurfacePostSlot(posts, slot, null, null);
     sigmaMin[slot] = emitter.sigmaMin;
-    if (emitter.rootHidden === true) hideSlot(slot);
     const key = JSON.stringify(emitter.shape);
     let shape = shapeSlots.get(key);
     if (shape === undefined) {

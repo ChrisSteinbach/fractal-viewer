@@ -28,7 +28,9 @@ they say more.
   map record already had spare, `GpuMap.p1.y` (float 21) and
   `GpuMap4.p1.z` (float 30), emitters included, and packs 0 when nothing is
   hidden. The `rootHidden` option emits the gate, off byte-identical; forward
-  and closed-solid programs refuse it. Pinned by the bench's `rootHidden*`
+  and closed-solid programs refuse it. A fractional opacity needs no wire
+  either: the renderer traces the frames it averages one at a time and flips
+  the flag between them (`writeSurfaceGpuRootHidden`, `surface-opacity.ts`). Pinned by the bench's `rootHidden*`
   rows (`docs/gpu-bench-surface.md`).
   THE PARAMS WIRE IS FROZEN LAYOUT, and appending to it blind is this
   file's standing hazard — a block appended at 560 lands INSIDE the

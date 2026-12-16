@@ -174,8 +174,8 @@ emitted-source ceiling.
 
 ## Root visibility
 
-`SURFACE_HIDDEN` compiles when some map or emitter is at opacity 0, in both
-tracers. It skips that record where it would be a chain's first A map and
+`SURFACE_HIDDEN` compiles when some map or emitter authors an opacity, in
+both tracers (an explicit 1 too: a timeline fade then keeps one program). It skips that record where it would be a chain's first A map and
 admits it at every deeper level, the rule and the sites of `surface-de.ts`'s
 `surfaceRootHides`. 3D reads one lane of `uRootHidden` (six `vec4`s) per
 physical slot; 4D reads the unused `y` of the block's `uMapTrap`, so its

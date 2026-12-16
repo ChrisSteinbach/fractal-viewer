@@ -98,9 +98,9 @@ import { SHAPE_MARCH_SAFETY, type ShapeSpec } from "./shapes";
 import {
   singularValues3,
   SURFACE_FOLD_NONE,
-  surfaceHasRootHidden,
   type SurfaceDE,
 } from "./surface-de";
+import { surfaceHasRootFade } from "./surface-opacity";
 import type { Vec3 } from "./types";
 
 /** The deepest band the solid admits. Terms grow as `maps^depth`, and the
@@ -174,8 +174,8 @@ export function condensationSolidAdmission3(
       reason: `the depth band must end at level ${CONDENSATION_SOLID_MAX_DEPTH} or below`,
     };
   if (de.chaos) return { ok: false, reason: "graph-directed selection" };
-  if (surfaceHasRootHidden(de))
-    return { ok: false, reason: "a transform hidden at opacity 0" };
+  if (surfaceHasRootFade(de))
+    return { ok: false, reason: "a transform below full opacity" };
   if (de.schedule) return { ok: false, reason: "a hybrid schedule" };
   if (de.foldFinal) return { ok: false, reason: "a fold final lens" };
   if (de.final && !isIdentityFinal(de.final))

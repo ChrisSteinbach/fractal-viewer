@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FractalScene } from "./scene";
 
 function bareScene(): FractalScene {
-  return Object.create(FractalScene.prototype) as FractalScene;
+  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  Reflect.set(scene, "activeSurfaceMaterial", { defines: {}, userData: {} });
+  return scene;
 }
 
 describe("FractalScene Surface depth-of-field presentation", () => {
@@ -191,5 +193,70 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     Reflect.apply(encode, scene, []);
 
     expect(Array.from(layer)).toEqual([255, 30, 40, 40, 64, 10, 192, 180]);
+  });
+
+  it("averages a faded map's frames by weight and shows nothing before the round is whole", () => {
+    const scene = bareScene();
+    Reflect.set(scene, "activeSurfaceMaterial", {
+      defines: { SURFACE_HIDDEN: 1 },
+      userData: {
+        surfaceOpacityStates: {
+          full: [
+            { weight: 0.25, hidden: [false], leads: false },
+            { weight: 0.75, hidden: [true], leads: true },
+          ],
+        },
+      },
+    });
+    // The map there in white at depth 40, then gone, showing black at 200.
+    const passes = [
+      { color: [255, 255, 255, 255], layer: [255, 0, 0, 40] },
+      { color: [0, 0, 0, 255], layer: [255, 0, 100, 200] },
+    ];
+    let pass = 0;
+    Reflect.set(scene, "renderer", {
+      readRenderTargetPixels: (
+        _target: unknown,
+        _x: number,
+        _y: number,
+        _width: number,
+        _height: number,
+        out: Uint8Array,
+        _face?: number,
+        attachment?: number,
+      ) => {
+        out.set(attachment === 1 ? passes[pass++].layer : passes[pass].color);
+      },
+    });
+    Reflect.set(scene, "surfaceSettleTarget", {
+      texture: { type: THREE.UnsignedByteType },
+    });
+    const color = new Uint8Array(4);
+    const layer = new Uint8Array(4);
+    Reflect.set(scene, "surfaceSampleAccum", new Float32Array(3));
+    Reflect.set(scene, "surfaceSampleLayerAccum", new Float32Array(3));
+    Reflect.set(scene, "surfaceSampleCoc", new Uint8Array([255]));
+    Reflect.set(scene, "surfaceSampleTexture", { image: { data: color } });
+    Reflect.set(scene, "surfaceSampleLayerTexture", { image: { data: layer } });
+    Reflect.set(scene, "surfaceSampleWidth", 1);
+    Reflect.set(scene, "surfaceSampleHeight", 1);
+    Reflect.set(scene, "surfaceSampleTaken", 0);
+    const blit = vi.fn();
+    Reflect.set(scene, "blitSurface", blit);
+    const call = (name: string): unknown =>
+      Reflect.apply(Reflect.get(scene, name) as () => unknown, scene, []);
+
+    call("foldSurfaceSample");
+    call("encodeSurfaceSampleMean");
+    expect(call("presentSurfaceSampleImage")).toBe(false);
+    expect(Array.from(color)).toEqual([0, 0, 0, 0]);
+
+    call("foldSurfaceSample");
+    call("encodeSurfaceSampleMean");
+    expect(call("presentSurfaceSampleImage")).toBe(true);
+    expect(blit).toHaveBeenCalledTimes(1);
+    const quarter = Math.round(255 * Math.pow(0.25, 1 / 2.2));
+    expect(Array.from(color)).toEqual([quarter, quarter, quarter, 255]);
+    expect(Array.from(layer)).toEqual([255, 0, 75, 200]);
   });
 });

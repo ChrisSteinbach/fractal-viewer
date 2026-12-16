@@ -241,14 +241,34 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   certificate and the pre-band stamp expansion read levels below their
   candidate, so they reach the A root only under a schedule. The native
   carriers calibrate on drawn points alone (`rootVisibleProbeIndices`).
-  Only an exact 0 hides: a fractional opacity builds the identical
-  descriptor. `surfaceAllHiddenRefusal` states why a document with every
+  Only an exact 0 hides: a fractional opacity builds the solid system and
+  says so on the record (`rootOpacity`), for `surface-opacity.ts` to draw.
+  `surfaceAllHiddenRefusal` states why a document with every
   map hidden has nothing to draw. Ground truth is the chaos game split by
   the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
   its visible maps. The condensation glass solids refuse a hidden map
   (their field is the union of every word); the word-tree glass solid
   ignores Opacity and its gate says so.
+- `surface-opacity.ts` — what `Transform.opacity` means to the renderers
+  that descend the maps, 3D and 4D alike: the share of what lies behind
+  that the map's top-level piece covers, the RAW value
+  (`resolveSurfaceOpacity`), by the owner's choice from pictures of it
+  beside flam3's deposit curve (`scripts/see-through.harness.ts`).
+  THE PICTURE IS A MEAN OF WHOLE FRAMES in linear light. Each frame has a
+  faded map fully there or fully gone (`surfaceRootHides`), weighted by its
+  opacity, so shadows, floor, reflections and fog fade with the piece, the
+  two ends are exactly the solid and the hidden scene, and no kernel or
+  tracer carries text for it. `surfaceOpacityStates` lists the frames:
+  every there-or-gone combination while `2^n` fits the cap (8, so up to
+  three faded maps show through one another), else one shared threshold,
+  where each map still covers its own share and equal opacities share a
+  frame. A drag's preview caps at 3. Antialiasing carries the states
+  (`surfaceOpacityPasses`): whole rounds, so a settle at 8 samples costs
+  what it did. State 0 hides the least and its estimates bound every other
+  state's, which is what keeps the empty-space grid valid for all of them.
+  The compile gate (`surfaceHasRootOpacity`) follows the AUTHORED field,
+  an explicit 1 included, so a fading timeline leg keeps one program.
 - `surface-de-4d.ts` — `surface-de.ts` one dimension up (born as the 4D
   surface DE spike): Jacobi `singularValues4`, `analyzeSurfaceSystem4`,
   `buildSurfaceDE4` (final-transform lens included; also derives

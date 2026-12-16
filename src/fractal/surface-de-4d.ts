@@ -73,7 +73,6 @@ import {
   surfaceChaosAllows,
   surfaceFoldRadii,
   surfaceRootHides,
-  transformHidesAtRoot,
 } from "./surface-de";
 import type {
   MapSigmas,
@@ -83,6 +82,7 @@ import type {
   SurfaceFoldRadii,
   SurfaceChaosDE,
 } from "./surface-de";
+import { surfaceRootOpacityOf } from "./surface-opacity";
 import {
   activeExactFlam3VariationTypes,
   resolveFoldRadii,
@@ -1241,6 +1241,8 @@ export interface SurfaceDE4Map {
   /** The map's top-level piece is never drawn: `SurfaceDEMap.rootHidden`,
    * read through the same `surfaceRootHides`. */
   rootHidden?: true;
+  /** An authored opacity above 0: `SurfaceDEMap.rootOpacity`. */
+  rootOpacity?: number;
   /** Per-component certified ball for the DESCENT's local frame, the 3D
    * `SurfaceDEMap.stateBoundCenter`/`stateBoundRadius` twins (`Vec4`
    * because this module's points are 4D). The centre is the component's
@@ -1822,7 +1824,7 @@ export function buildSurfaceDE4(
       sigmaMin,
       baseIndex: i,
       ...(hasChaos ? { stateIndex: maps.length } : {}),
-      ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
+      ...surfaceRootOpacityOf(t),
       foldKind,
       foldInvW: fold ? 1 / fold.weight : 1,
       foldSigma: fold ? Math.abs(fold.weight) * sigmaMin : sigmaMin,
@@ -2023,9 +2025,7 @@ export function buildSurfaceDE4(
           radius: emitterSigmas.max * shapeBoundingRadius(t.emitter!),
           baseIndex: i,
           shadeIndex: shadeIndices.get(i)!,
-          ...(transformHidesAtRoot(transforms[i])
-            ? { rootHidden: true as const }
-            : {}),
+          ...surfaceRootOpacityOf(transforms[i]),
         });
         emitterCopyBaseIndices.push(i);
       }

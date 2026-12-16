@@ -137,8 +137,10 @@ terminal instead of falling through to a schedule-blind forward core.
 
 ## Root visibility
 
-A map at opacity 0 sets one spare float of its record (`GpuMap.p1.y`,
-`GpuMap4.p1.z`), and the `rootHidden` option emits `rootHides(j, depth)`:
+A map hidden in the current frame sets one spare float of its record
+(`GpuMap.p1.y`, `GpuMap4.p1.z`): opacity 0 in every frame, a faded map in its
+share of them (`surface-opacity.ts`, rewritten by
+`writeSurfaceGpuRootHidden`). The `rootHidden` option emits `rootHides(j, depth)`:
 true where the depth is the A root (`params.scheduleDepth` under a schedule,
 else 0) and the flag is set. Every descent loop skips such a candidate,
 affine/fold and affine4/fold4, value and hit-info bodies alike. The gate is a
@@ -146,7 +148,7 @@ call rather than inline text because the scheduled program is made by
 rewriting the descent's own `depth == 0u` tests. The one-level certificate
 and the pre-band stamp expansion take the gate only under a schedule, the
 only case where they read the root. `condensationDistance` gains an `atRoot`
-argument for hidden emitters. With nothing hidden the option is off and the
+argument for hidden emitters. With no opacity authored the option is off and the
 source and every packed byte are the previous ones.
 
 ## Graph-directed A descent
