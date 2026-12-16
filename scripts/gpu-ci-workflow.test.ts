@@ -18,6 +18,26 @@ type Step = {
 // 0.5s on an unresolvable import and selected a full sweep every time.
 const PLANNER_TIMEOUT_MS = 60_000;
 
+// The planner reads the workflow run it is in, and this suite runs inside one.
+// Inherited, a nightly or dispatched run's event name forces a full sweep: the
+// reuse tests fail, the analysis tests pass without analysing anything, and
+// every call appends to the real job's outputs and summary. So each call starts
+// outside any run, and a test names the variables it is about.
+function runPlanner(args: string[], env: Record<string, string> = {}) {
+  return execFileSync("node", ["scripts/gpu-ci-plan.mjs", ...args], {
+    cwd: new URL("..", import.meta.url),
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "",
+      GITHUB_EVENT_PATH: "",
+      GITHUB_OUTPUT: "",
+      GITHUB_STEP_SUMMARY: "",
+      ...env,
+    },
+  });
+}
+
 function workflow(name: string) {
   return parse(
     readFileSync(
@@ -186,16 +206,11 @@ describe("GPU workflow gates", () => {
       // Run the real planner with the real flag against this checkout, so the
       // artifact's shape is asserted rather than described.
       const twin = "d721cc766028735ab7cd28f85646327d755b5ba3";
-      const out = execFileSync(
-        "node",
-        [
-          "scripts/gpu-ci-plan.mjs",
-          "--base=HEAD~1",
-          "--head=HEAD",
-          `--swept=${twin}`,
-        ],
-        { cwd: new URL("..", import.meta.url), encoding: "utf8" },
-      );
+      const out = runPlanner([
+        "--base=HEAD~1",
+        "--head=HEAD",
+        `--swept=${twin}`,
+      ]);
       const plan = JSON.parse(out);
       expect(plan.full).toBe(false);
       expect(plan.matrix.include).toEqual([]);
@@ -220,11 +235,7 @@ describe("GPU workflow gates", () => {
       );
       const headline = (args: string[]) => {
         rmSync(summary, { force: true });
-        execFileSync("node", ["scripts/gpu-ci-plan.mjs", ...args], {
-          cwd: new URL("..", import.meta.url),
-          encoding: "utf8",
-          env: { ...process.env, GITHUB_STEP_SUMMARY: fileURLToPath(summary) },
-        });
+        runPlanner(args, { GITHUB_STEP_SUMMARY: fileURLToPath(summary) });
         const first = readFileSync(summary, "utf8").split("\n")[0];
         rmSync(summary, { force: true });
         return first;
@@ -240,11 +251,7 @@ describe("GPU workflow gates", () => {
   it(
     "keeps the planner offline and unchanged for a local base/head run",
     () => {
-      const out = execFileSync(
-        "node",
-        ["scripts/gpu-ci-plan.mjs", "--base=HEAD~1", "--head=HEAD"],
-        { cwd: new URL("..", import.meta.url), encoding: "utf8" },
-      );
+      const out = runPlanner(["--base=HEAD~1", "--head=HEAD"]);
       const plan = JSON.parse(out);
       expect(plan.reasons.join(" ")).not.toMatch(/tree is identical/);
       expect(plan.base).toBe("HEAD~1");
@@ -271,11 +278,7 @@ describe("GPU workflow gates", () => {
       // src/app/main.ts, whose `new Worker` is a loader the walker refuses by
       // documented fail-closed policy, made this pin fail. The pin would
       // then have depended on the latest commit, not the checkout.
-      const out = execFileSync(
-        "node",
-        ["scripts/gpu-ci-plan.mjs", "--base=HEAD", "--head=HEAD"],
-        { cwd: new URL("..", import.meta.url), encoding: "utf8" },
-      );
+      const out = runPlanner(["--base=HEAD", "--head=HEAD"]);
       const plan = JSON.parse(out);
       expect(plan.reasons.join(" ")).not.toMatch(/analysis uncertainty/);
     },
@@ -298,17 +301,7 @@ describe("GPU workflow gates", () => {
     () => {
       const planUnder = (args: string[]): { full: boolean } =>
         JSON.parse(
-          execFileSync("node", ["scripts/gpu-ci-plan.mjs", ...args], {
-            cwd: new URL("..", import.meta.url),
-            encoding: "utf8",
-            env: {
-              ...process.env,
-              GITHUB_EVENT_NAME: "workflow_dispatch",
-              GITHUB_EVENT_PATH: "",
-              GITHUB_OUTPUT: "",
-              GITHUB_STEP_SUMMARY: "",
-            },
-          }),
+          runPlanner(args, { GITHUB_EVENT_NAME: "workflow_dispatch" }),
         ) as { full: boolean };
       const head = execFileSync("git", ["rev-parse", "HEAD"], {
         cwd: new URL("..", import.meta.url),
