@@ -7118,16 +7118,23 @@ ${
 // else branch). The child arithmetic mirrors the descent's own (un-post,
 // base inverse, the map's or the child's state ball), so the two cannot
 // drift.
-fn condensationExpandStamps(eQ: ${core4 ? "vec4f" : "vec3f"}, eScale: f32, depth: u32, eState: u32, best: f32) -> f32 {
+${
+  schedule
+    ? `// The grandchild's level is depth + 1, which can be the A root or still
+// inside the B prefix: its maps, sectors and ball are that level's own, never
+// the composite's, which is what the plain params hold under a schedule.
+`
+    : ""
+}fn condensationExpandStamps(eQ: ${core4 ? "vec4f" : "vec3f"}, eScale: f32, depth: u32, eState: u32, best: f32) -> f32 {
   var acc = best;
   let childDepth = depth + 2u;
   let gLast = params.mapCount > 0u && !condensationHasFuture(depth + 3u);
-  for (var k = 0u; k < params.symOrder; k++) {
+  for (var k = 0u; k < ${schedule ? "scheduleSymOrder(depth + 1u)" : "params.symOrder"}; k++) {
     var sQ = eQ;
     if (k > 0u) {
       sQ = ${core4 ? "stepSector4(sQ)" : "stepSector(sQ)"};
     }
-    for (var j = 0u; j < params.mapCount; j++) {
+    for (var j = ${schedule ? "scheduleMapStart(depth + 1u); j < scheduleMapEnd(depth + 1u)" : "0u; j < params.mapCount"}; j++) {
 ${
   chaos
     ? `      if (!chaosAllows(j, eState)) {
@@ -7145,21 +7152,27 @@ ${
             : "vec4f(0.0)"
           : stateBounds
             ? "stateCenterOf(j, params.boundCenter)"
-            : "params.boundCenter"
+            : schedule
+              ? "scheduleBound(childDepth).xyz"
+              : "params.boundCenter"
       });
       let ballR = ${
         stateBounds
           ? core4
             ? "stateRadiusOf4(childState, params.boundingRadius)"
             : "stateRadiusOf(childState, params.boundingRadius)"
-          : "params.boundingRadius"
+          : schedule
+            ? "scheduleBound(childDepth).w"
+            : "params.boundingRadius"
       };
       let certR = ${
         stateBounds
           ? core4
             ? "stateRadiusOf4(j, params.boundingRadius)"
             : "stateRadiusOf(j, params.boundingRadius)"
-          : "params.boundingRadius"
+          : schedule
+            ? "scheduleBound(childDepth).w"
+            : "params.boundingRadius"
       };
       let childScale = eScale * m.p0.x;
       if (r > ballR) {

@@ -10,6 +10,7 @@ import {
   buildSurfaceDE4,
   estimateDistance4,
 } from "./surface-de-4d";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
 import type { HybridSchedule, Transform, Vec3 } from "./types";
 
 /**
@@ -374,4 +375,64 @@ describe("scheduled Surface production CPU oracle", () => {
       "ineligible",
     );
   });
+});
+
+// Source text, because WGSL cannot run here: the bench's crowded
+// `rootHidden*` rows (docs/gpu-bench-surface.md) hold the values.
+describe("the WGSL stamp expansion under a schedule", () => {
+  const expansion = (
+    core: "affine" | "affine4",
+    schedule: { mapCount: number; scheduleMapCount: number } | null,
+  ): string => {
+    const code = surfaceDeKernelWgsl({
+      mode: "eval",
+      core,
+      width: 4,
+      workgroupSize: 64,
+      sharedFrontier: false,
+      bnbStage2: false,
+      schedule,
+      condensation: {
+        mapCount: 4,
+        emitters: [
+          {
+            shape: {
+              parts: [
+                {
+                  primitive: { kind: "sphere", radius: 0.5 },
+                  combine: "union",
+                },
+              ],
+            },
+            shadeIndex: 4,
+            sigmaMin: 2,
+          },
+        ],
+      },
+    });
+    const at = code.indexOf("fn condensationExpandStamps(");
+    return code.slice(at, code.indexOf("\n}", at));
+  };
+
+  it.each(["affine", "affine4"] as const)(
+    "reads the grandchild level's own maps, sectors and ball in %s",
+    (core) => {
+      const text = expansion(core, { mapCount: 4, scheduleMapCount: 20 });
+      expect(text).toContain("j = scheduleMapStart(depth + 1u)");
+      expect(text).toContain("j < scheduleMapEnd(depth + 1u)");
+      expect(text).toContain("k < scheduleSymOrder(depth + 1u)");
+      expect(text).toContain("let ballR = scheduleBound(childDepth).w;");
+      expect(text).not.toMatch(/params\.(boundingRadius|boundCenter)/);
+    },
+  );
+
+  it.each(["affine", "affine4"] as const)(
+    "keeps the plain maps and ball in an unscheduled %s kernel",
+    (core) => {
+      const text = expansion(core, null);
+      expect(text).toContain("j < params.mapCount");
+      expect(text).toContain("let ballR = params.boundingRadius;");
+      expect(text).not.toContain("schedule");
+    },
+  );
 });
