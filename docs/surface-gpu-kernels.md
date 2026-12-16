@@ -306,8 +306,16 @@ before/after and the regression are recorded in
 The stamp expansion closes the gate's closed-band gap in the affine and
 affine4 cores (`condensationExpandStamps`, the (sector, map) grandchild
 sweep — the two-cluster fixture's measured `-0.131` to positive and the
-bench's emitter-only/agreement rows all green on the real driver), while
-the fold and fold4 cores carry the gate only: their evicted terminals are
+bench's emitter-only/agreement rows all green on the real driver). Under a
+hybrid schedule the grandchild's level is `depth + 1`, so the sweep reads that
+level's maps, sectors and ball. It first read the A maps and
+`params.boundingRadius`, which under a schedule is the whole composite's ball.
+No bench scene evicted an in-ball candidate inside a B prefix, so nothing saw
+it. On twenty overlapping B maps that was wrong on 97 of 700 queries for an
+open band two B levels deep, 91 of them too FAR (worst 0.22, so a ray could
+step past a surface), and on 70 for a band opening one level below a one-level
+prefix. Both read 0 now, worst 4.5e-7. The CPU oracle and both GLSL tracers
+had it right. Meanwhile the fold and fold4 cores carry the gate only: their evicted terminals are
 now gated (the evicted-subtree terminal gate, which these two bodies had
 missed) but the
 expansion's branch-decode second copy is owed with its own bench legs.
