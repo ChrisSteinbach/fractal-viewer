@@ -12017,7 +12017,7 @@ export class Ui {
         : mode === "points"
           ? "Index recolors Points immediately and Opacity regenerates it; Speed is used by Flame and Solid."
           : mode === "surface"
-            ? "Index restarts an IFS Surface using Palette; Speed and Opacity are saved for other views."
+            ? "Opacity 0 hides this map's piece in an IFS Surface; Index recolors Palette; Speed is unused."
             : isFinal
               ? `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`
               : `Changes restart ${mode === "flame" ? "Flame" : "Solid"}; Index and Speed need a gradient palette.`;
@@ -12032,7 +12032,7 @@ export class Ui {
       this.appendPanelExplainer(
         group,
         "How transform color works",
-        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Opacity dims this map's own points (Points draws fewer of them); at 0 it still shapes the fractal but never shows. Surface uses Index only.",
+        "Index sets this map's hue and palette position. Speed controls how far each Flame or Solid pick moves toward it. Opacity dims this map's own points; at 0 it still shapes the fractal but never shows. Surface uses Index and Opacity 0, and draws any higher Opacity solid.",
       );
     }
 

@@ -92,9 +92,13 @@ export function decideFiniteComposite(
       reason: `the attractor has no surface estimator (${analysis.reasons.join("; ")})`,
     };
   }
+  // The glass solid reads no per-map Opacity (surface-eligibility.ts's
+  // SURFACE_OPACITY_UNREAD), and this estimator answers for each opaque
+  // branch's WHOLE attractor, so a hidden map must not reach its root.
+  const unhidden = transforms.map(({ opacity: _opacity, ...rest }) => rest);
   const de = fourD
-    ? buildSurfaceDE4(transforms, finalTransform, symmetry)
-    : buildSurfaceDE(transforms, finalTransform, symmetry);
+    ? buildSurfaceDE4(unhidden, finalTransform, symmetry)
+    : buildSurfaceDE(unhidden, finalTransform, symmetry);
   // The descent's maps must be the construction's, one for one — the
   // kernel's branch table indexes both with one map index.
   if (de.maps.length !== construction.mapCount) {

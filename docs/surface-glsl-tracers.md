@@ -172,6 +172,22 @@ legacy program and uniforms exactly. Generated-source gates cover schedule,
 schedule + condensation, fold lens and 3D/4D variants under the 65,536-byte
 emitted-source ceiling.
 
+## Root visibility
+
+`SURFACE_HIDDEN` compiles when some map or emitter is at opacity 0, in both
+tracers. It skips that record where it would be a chain's first A map and
+admits it at every deeper level, the rule and the sites of `surface-de.ts`'s
+`surfaceRootHides`. 3D reads one lane of `uRootHidden` (six `vec4`s) per
+physical slot; 4D reads the unused `y` of the block's `uMapTrap`, so its
+std140 layout is untouched. Measured emitted source, off to on: 3D plain
+31,006 to 31,422 bytes and with lens, balloon, finish, pattern, condensation,
+schedule, xaos and posts together 58,214 to 58,755; 4D 17,907 to 18,087, and
+38,955 to 39,291 with the arms it has. All sit under the 65,536-byte ceiling.
+Without a hidden
+map the emitted source was compared with the previous commit's over 120
+variants (lens, balloon, floor, condensation, schedule, xaos and posts, both
+dimensions) and is byte-identical.
+
 ## Graph-directed A descent
 
 `SURFACE_CHAOS` is the graph-directed arm shared by the 3D and 4D fragment

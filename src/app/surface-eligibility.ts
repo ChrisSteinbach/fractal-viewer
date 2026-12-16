@@ -47,6 +47,7 @@ import {
   deHasFolds,
   dedupeScheduleTransforms,
   emitterOnlySurfaceBandRefusal,
+  surfaceAllHiddenRefusal,
   transformStageSigmas,
 } from "../fractal/surface-de";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
@@ -62,6 +63,7 @@ import {
 import {
   buildScheduleTable,
   effectiveSymmetryOrder,
+  resolvePlotWeight,
   resolveScheduleDepth,
   systemHasChaos,
   transformHasEmitter,
@@ -673,6 +675,25 @@ function deriveSphairahedronEligibility(
   };
 }
 
+/** The disclosure of a route with no per-map descent: an escape-time orbit
+ * visits every link, and the glass solid is the union of every cell, so
+ * neither has a map's own piece to hide. */
+export const SURFACE_OPACITY_UNREAD =
+  "Transform Opacity is not read here: every transform shapes one object.";
+
+/** `note` plus {@link SURFACE_OPACITY_UNREAD} where an active transform
+ * authors an opacity below 1. */
+function withOpacityDisclosure(
+  note: string,
+  transforms: readonly Transform[],
+): string {
+  return transforms.some(
+    (t) => (t.weight ?? 1) > 0 && resolvePlotWeight(t.opacity) < 1,
+  )
+    ? `${note} ${SURFACE_OPACITY_UNREAD}`
+    : note;
+}
+
 function deriveFiniteSolidEligibility(
   block: FiniteSolidAuthored,
   transforms: Transform[],
@@ -787,13 +808,19 @@ function deriveFiniteSolidEligibility(
     const dim = value.shape === "hyperMenger" ? 4 : 3;
     return {
       status: "degraded",
-      note: `Finite-solid render: Surface marches the level-${value.level} ${dim === 4 ? "hyper-Menger" : "Menger"} solid, not the IFS attractor.`,
+      note: withOpacityDisclosure(
+        `Finite-solid render: Surface marches the level-${value.level} ${dim === 4 ? "hyper-Menger" : "Menger"} solid, not the IFS attractor.`,
+        transforms,
+      ),
       kind: dim === 4 ? "finiteSolid4" : "finiteSolid",
     };
   }
   return {
     status: "degraded",
-    note: `Word-tree render: Surface marches the level-${value.level} glass solid, not the IFS attractor.`,
+    note: withOpacityDisclosure(
+      `Word-tree render: Surface marches the level-${value.level} glass solid, not the IFS attractor.`,
+      transforms,
+    ),
     kind: fourD ? "finiteSolid4" : "finiteSolid",
     perMapMaterials: true,
   };
@@ -1620,10 +1647,12 @@ export function deriveSurfaceEligibility(
         return withSurfaceShapeSourceBudget(
           {
             status: "degraded",
-            note:
+            note: withOpacityDisclosure(
               twist4.verdict === "live"
                 ? `${base4Note} ${CHAIN_TWIST_DISCLOSURE}.`
                 : base4Note,
+              transforms,
+            ),
             kind: "escape4",
           },
           twist4.verdict === "live" ? [] : shapeTrap ? [shapeTrap.shape] : [],
@@ -1640,6 +1669,13 @@ export function deriveSurfaceEligibility(
         reasons4.push(QSQUARE_CHAIN_HINT);
       }
       return { status: "ineligible", note: reasons4.join("; "), kind: null };
+    }
+    const allHidden4 = surfaceAllHiddenRefusal(
+      transforms,
+      condensationDepthBand,
+    );
+    if (allHidden4 !== null) {
+      return { status: "ineligible", note: allHidden4, kind: null };
     }
     // Fold-shaped 4D systems render ONLY on the WebGPU compute path — the
     // fragment 4D tracer carries no fold GLSL (the 3D fold GLSL already sits
@@ -1844,7 +1880,10 @@ export function deriveSurfaceEligibility(
         }
         return {
           status: "degraded",
-          note: `Escape-time render: the twist's w extension makes the chain 4D, so Surface marches the w-slice of the twisted escape-time set. ${CHAIN_TWIST_DISCLOSURE}.`,
+          note: withOpacityDisclosure(
+            `Escape-time render: the twist's w extension makes the chain 4D, so Surface marches the w-slice of the twisted escape-time set. ${CHAIN_TWIST_DISCLOSURE}.`,
+            transforms,
+          ),
           kind: "escape4",
         };
       }
@@ -1871,10 +1910,12 @@ export function deriveSurfaceEligibility(
       return withSurfaceShapeSourceBudget(
         {
           status: "degraded",
-          note:
+          note: withOpacityDisclosure(
             twist3.verdict === "live"
               ? `${baseNote} ${CHAIN_TWIST_DISCLOSURE}.`
               : baseNote,
+            transforms,
+          ),
           kind: "escape",
         },
         twist3.verdict === "live" ? [] : shapeTrap ? [shapeTrap.shape] : [],
@@ -1924,7 +1965,10 @@ export function deriveSurfaceEligibility(
         return withSurfaceShapeSourceBudget(
           {
             status: "degraded",
-            note: `Mandelbulb render: Surface marches the escape-time set of this triplex power — the classic Mandelbulb — rather than an IFS attractor. The chain twist rotates the orbit point between steps.`,
+            note: withOpacityDisclosure(
+              "Mandelbulb render: Surface marches the escape-time set of this triplex power — the classic Mandelbulb — rather than an IFS attractor. The chain twist rotates the orbit point between steps.",
+              transforms,
+            ),
             kind: "bulb",
           },
           [],
@@ -1944,7 +1988,10 @@ export function deriveSurfaceEligibility(
       return withSurfaceShapeSourceBudget(
         {
           status: "degraded",
-          note: "Mandelbulb render: Surface marches the escape-time set of this triplex power — the classic Mandelbulb — rather than an IFS attractor.",
+          note: withOpacityDisclosure(
+            "Mandelbulb render: Surface marches the escape-time set of this triplex power — the classic Mandelbulb — rather than an IFS attractor.",
+            transforms,
+          ),
           kind: "bulb",
         },
         shapeTrap ? [shapeTrap.shape] : [],
@@ -1963,6 +2010,10 @@ export function deriveSurfaceEligibility(
       reasons.push(QSQUARE_CHAIN_HINT);
     }
     return { status: "ineligible", note: reasons.join("; "), kind: null };
+  }
+  const allHidden = surfaceAllHiddenRefusal(transforms, condensationDepthBand);
+  if (allHidden !== null) {
+    return { status: "ineligible", note: allHidden, kind: null };
   }
   const geometryRouteRefusal = inverseDescentTrapGeometryRefusal(shapeTrap);
   if (geometryRouteRefusal) {

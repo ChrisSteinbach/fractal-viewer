@@ -342,6 +342,18 @@ const SURFACE4_FRAGMENT = /* glsl */ `
     return mapSlot;
   }
 #endif
+#if SURFACE_HIDDEN
+  /** ROOT VISIBILITY (surface-de.ts's surfaceRootHides): the 3D arm's
+   * gate one dimension up. Its flag is uMapTrap[slot].y, a lane the map
+   * block leaves unused otherwise, so no std140 offset moves. */
+  bool surfaceRootHides4(int slot, int depth) {
+#if SURFACE_SCHEDULE
+    return depth == uScheduleDepth && uMapTrap[slot].y != 0.0;
+#else
+    return depth == 0 && uMapTrap[slot].y != 0.0;
+#endif
+  }
+#endif
 #if SURFACE_CONDENSATION
   uniform int uCondCount;
 #if SURFACE_SCHEDULE
@@ -381,6 +393,10 @@ const SURFACE4_FRAGMENT = /* glsl */ `
       int slot = uCondMapCount + e;
 #else
       int slot = uMapCount + e;
+#endif
+#if SURFACE_HIDDEN
+      // Past the schedule rebase above, so 0 is the A root either way.
+      if (depth == 0 && uMapTrap[slot].y != 0.0) continue;
 #endif
       vec4 local = uInvM[slot] * q + uInvT[slot];
       float sd = condensation4ShapeSdf(uCondShape[e], local.xyz);
@@ -771,6 +787,11 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
         sQ = stepSector4(sQ);
       }
       for (int j = begin; j < end; j++) {
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides4(j, depth + 1)) continue;
+#endif
+#endif
         int childState = -1;
 #if SURFACE_CHAOS
         childState = surfaceChaosChildState4(depth + 1, j);
@@ -862,6 +883,11 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
       for (int j = mapBegin; j < mapEnd; j++) {
 #else
       for (int j = 0; j < uMapCount; j++) {
+#endif
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides4(j, depth)) continue;
+#endif
 #endif
 #if SURFACE_CHAOS
         int childState = surfaceChaosChildState4(depth, j);
@@ -1219,6 +1245,9 @@ uniform float uBalloonPaletteEnabled;
           for (int j = mapBegin; j < mapEnd; j++) {
 #else
           for (int j = 0; j < uMapCount; j++) {
+#endif
+#if SURFACE_HIDDEN
+            if (surfaceRootHides4(j, depth)) continue;
 #endif
             int childState = -1;
 #if SURFACE_CHAOS
@@ -1911,6 +1940,9 @@ uniform float uBalloonPaletteEnabled;
           for (int j = mapBegin; j < mapEnd; j++) {
 #else
           for (int j = 0; j < uMapCount; j++) {
+#endif
+#if SURFACE_HIDDEN
+            if (surfaceRootHides4(j, depth)) continue;
 #endif
             int childState = -1;
 #if SURFACE_CHAOS
@@ -3425,6 +3457,8 @@ export function surface4FragmentFor(
   // The closed-solid mesh emitter's declared-resolution treatment, the 3D
   // wrapper's own rule one dimension up.
   meshSolidBand: number | null = null,
+  // The root-visibility gate, the 3D resolver's own last parameter.
+  hidden = 0,
 ): string {
   if (optics !== 0 && opticsBackend === 1 && swirlLens !== 0) {
     throw new RangeError(
@@ -3456,6 +3490,7 @@ export function surface4FragmentFor(
     0, // menger
     0, // sphaira
     meshSolidBand,
+    hidden,
   );
 }
 
@@ -3479,6 +3514,8 @@ export function surface4FragmentResolvedFor(
   opticsBackend = 0,
   slabCapable = false,
   meshSolidBand: number | null = null,
+  // The root-visibility gate, the 3D resolver's own last parameter.
+  hidden = 0,
 ): string {
   if (optics !== 0 && opticsBackend === 1 && swirlLens !== 0) {
     throw new RangeError(
@@ -3510,6 +3547,7 @@ export function surface4FragmentResolvedFor(
     0, // menger
     0, // sphaira
     meshSolidBand,
+    hidden,
   );
 }
 
@@ -3857,6 +3895,7 @@ function installedSurface4SystemProgram(
     wantCondensation: d.SURFACE4_CONDENSATION as 0 | 1,
     wantSchedule: d.SURFACE4_SCHEDULE === 1 ? 1 : 0,
     wantChaos: d.SURFACE4_CHAOS === 1 ? 1 : 0,
+    wantHidden: d.SURFACE4_HIDDEN === 1 ? 1 : 0,
     wantSwirlLens: d.SURFACE4_SWIRL_LENS === 1 ? 1 : 0,
     condensationKey: keys.surfaceCondensationShapeKey4 ?? null,
   };
@@ -3883,6 +3922,7 @@ export function surface4SystemVariant(
     wantCondensation,
     wantSchedule,
     wantChaos,
+    wantHidden,
     wantSwirlLens,
     condensationShapes,
     condensationKey,
@@ -3913,6 +3953,7 @@ export function surface4SystemVariant(
     wantCondensation,
     wantSchedule,
     wantChaos,
+    wantHidden,
     wantSwirlLens,
     condensationShapes,
     condensationKey,
@@ -4039,6 +4080,7 @@ export function setSurfaceSystem4(
     maps.colorSigma.set(colors[j], j * 4);
     maps.colorSigma[j * 4 + 3] = map.sigmaMin;
     maps.trap[j * 4] = trapIndices ? trapIndices[j] : 0;
+    maps.trap[j * 4 + 1] = map.rootHidden === true ? 1 : 0;
   });
   scheduleMaps.forEach((map, b) => {
     const slot = de.maps.length + b;
@@ -4074,6 +4116,7 @@ export function setSurfaceSystem4(
     maps.invPostM.set(IDENTITY4, base);
     maps.invPostT.fill(0, slot * 4, slot * 4 + 4);
     maps.colorSigma[slot * 4 + 3] = emitter.sigmaMin;
+    maps.trap[slot * 4 + 1] = emitter.rootHidden === true ? 1 : 0;
     const key = JSON.stringify(emitter.shape);
     let shape = shapeSlots.get(key);
     if (shape === undefined) {
@@ -4124,6 +4167,7 @@ export function setSurfaceSystem4(
     wantCondensation,
     wantSchedule,
     wantChaos,
+    wantHidden,
     wantSwirlLens,
     slabCapable,
   } = variant;
@@ -4138,6 +4182,8 @@ export function setSurfaceSystem4(
     material.defines.SURFACE4_CONDENSATION = wantCondensation;
     if (wantChaos) material.defines.SURFACE4_CHAOS = 1;
     else delete material.defines.SURFACE4_CHAOS;
+    if (wantHidden) material.defines.SURFACE4_HIDDEN = 1;
+    else delete material.defines.SURFACE4_HIDDEN;
     if (wantSchedule) material.defines.SURFACE4_SCHEDULE = 1;
     else delete material.defines.SURFACE4_SCHEDULE;
     if (wantSwirlLens) material.defines.SURFACE4_SWIRL_LENS = 1;
@@ -4161,6 +4207,7 @@ export function setSurfaceSystem4(
       materialOpticsBackend(material),
       material4SlabCapable(material),
       materialSolidMeshBand(material),
+      wantHidden,
     );
     material.needsUpdate = true;
   }
@@ -4440,6 +4487,7 @@ export function setSurface4Balloon(
       materialOpticsBackend(material),
       material4SlabCapable(material),
       materialSolidMeshBand(material),
+      material.defines.SURFACE4_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
@@ -4491,6 +4539,7 @@ export function setSurface4GroundPlane(
           materialOpticsBackend(material),
           material4SlabCapable(material),
           materialSolidMeshBand(material),
+          material.defines.SURFACE4_HIDDEN === 1 ? 1 : 0,
         );
   const u = material.uniforms;
   if (spec) {
@@ -4629,6 +4678,7 @@ export function setSurface4Materials(
       materialOpticsBackend(material),
       material4SlabCapable(material),
       materialSolidMeshBand(material),
+      material.defines.SURFACE4_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
@@ -4658,6 +4708,8 @@ export function setSurface4Lighting(
     material.defines.SURFACE4_OPTICS === 1 ? 1 : 0,
     materialOpticsBackend(material),
     material4SlabCapable(material),
+    materialSolidMeshBand(material),
+    material.defines.SURFACE4_HIDDEN === 1 ? 1 : 0,
   );
   material.needsUpdate = true;
 }

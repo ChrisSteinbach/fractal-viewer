@@ -240,6 +240,7 @@ import {
   surfaceOriginVisibleRadius,
   SURFACE_FOLD_BEAM_WIDTH,
   SYM_PLANE_CODE,
+  surfaceHasRootHidden,
 } from "../../fractal/surface-de";
 import type {
   SurfaceDE,
@@ -430,6 +431,15 @@ import {
 } from "../flame-gpu-backend";
 import { FLAME_FILTER_RADIUS } from "../flame-worker-core";
 import { surfaceCondensationKernelSpec } from "./condensation";
+import {
+  SURFACE_ROOT_HIDDEN_MIN_TEETH,
+  surfaceRootHiddenEdgeFree,
+  surfaceRootHiddenFixtures,
+  surfaceRootHiddenKernelSpec,
+  surfaceRootHiddenLift,
+  surfaceRootHiddenTeeth,
+  surfaceRootVisibleTwin,
+} from "./root-hidden";
 import { composeAffine } from "../../fractal/affine";
 import {
   buildCondensationSolid3,
@@ -19328,6 +19338,7 @@ async function runSurfaceUnprojectLeg(
     ...(sys.de.schedule ? { schedule: surfaceScheduleKernelSpec(sys.de) } : {}),
     ...(sys.de.chaos ? { chaos: surfaceChaosKernelSpec(sys.de) } : {}),
     stateBounds: surfaceChaosStateBounds(sys.de),
+    rootHidden: surfaceHasRootHidden(sys.de),
   });
   const { pipeline, compileMs } = await buildSurfacePipeline(
     device,
@@ -22675,6 +22686,56 @@ async function runSurfaceDeSection(
   };
   render();
 
+  // ----- Root visibility: opacity 0 on a map, CPU oracle ----------------
+  // Must-build fixtures (root-hidden.ts), each with its own teeth: a row
+  // whose queries cannot tell the hidden system from its visible twin would
+  // pass with the gate missing on both engines.
+  const rootHiddenSystems: SurfaceSystemState[] = [];
+  for (const def of surfaceRootHiddenFixtures()) {
+    const name = `${def.name}3`;
+    status(`cpu oracle: ${name}…`);
+    activity.setState("cpu", `Surface root-visibility CPU oracle — ${name}`);
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const symmetry = def.symmetry ?? SURFACE_NO_SYMMETRY;
+    const options = def.options ?? {};
+    const de = buildSurfaceDE(def.transforms, null, symmetry, options);
+    const core = deHasFolds(de) ? "fold" : "affine";
+    const estimate =
+      core === "fold" ? estimateDistance : estimateDistanceRefined;
+    const queries = surfaceQueries(
+      def.transforms,
+      de.boundingRadius,
+      null,
+      symmetry,
+      options.schedule ?? undefined,
+    );
+    const cpu = queries.map((q) => estimate(de, q, 0));
+    const twin = buildSurfaceDE(
+      surfaceRootVisibleTwin(def.transforms),
+      null,
+      symmetry,
+      options,
+    );
+    const teeth = surfaceRootHiddenTeeth(
+      cpu,
+      queries.map((q) => estimate(twin, q, 0)),
+      (d) => surfaceEvalTol(d, de.boundingRadius),
+    );
+    results.notes.push(`root visibility ${name}: teeth=${String(teeth)}`);
+    if (teeth < SURFACE_ROOT_HIDDEN_MIN_TEETH) {
+      throw new Error(`${name} hides too little to test (${String(teeth)})`);
+    }
+    rootHiddenSystems.push({
+      name,
+      core,
+      de,
+      transforms: def.transforms,
+      queries,
+      cpu,
+    });
+    render();
+  }
+
   // ----- Escape-time systems: a SEPARATE gate + CPU oracle -----
   // `buildSurfaceDE` refuses these shapes by design (single non-contracting
   // pure-fold map — `analyzeEscapeSystem` is its deliberate complement), so
@@ -24511,6 +24572,69 @@ async function runSurfaceDeSection(
   };
   render();
 
+  // The root-visibility fixtures one dimension up, at a nonzero slice of a
+  // live w lift.
+  const rootHiddenSystems4: Surface4SystemState[] = [];
+  for (const [index, def] of surfaceRootHiddenFixtures().entries()) {
+    const name = `${def.name}4`;
+    status(`cpu oracle: ${name}…`);
+    activity.setState("cpu", `Surface root-visibility CPU oracle — ${name}`);
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const transforms = surfaceRootHiddenLift(def.transforms);
+    const symmetry = def.symmetry ?? SURFACE_NO_SYMMETRY;
+    const options = def.options ?? {};
+    const de = buildSurfaceDE4(transforms, null, symmetry, options);
+    const refined = !deHasFolds4(de);
+    const view4: SurfaceGpu4View = {
+      rotor: symmetryRotation4("xw", 0.3),
+      w0: 0.05 * de.boundingRadius,
+      sliceHalfW: 0,
+    };
+    const queries = affine4Queries(de, view4, 541 + index, refined);
+    const cpu = queries.map((q) =>
+      estimateSurface4Composed(de, view4, q, refined),
+    );
+    const twin = buildSurfaceDE4(
+      surfaceRootVisibleTwin(transforms),
+      null,
+      symmetry,
+      options,
+    );
+    const R = surface4ToleranceR(de);
+    const teeth = surfaceRootHiddenTeeth(
+      cpu,
+      queries.map((q) => estimateSurface4Composed(twin, view4, q, refined)),
+      (d) => surfaceEvalTol(d, R),
+    );
+    results.notes.push(`root visibility ${name}: teeth=${String(teeth)}`);
+    if (teeth < SURFACE_ROOT_HIDDEN_MIN_TEETH) {
+      throw new Error(`${name} hides too little to test (${String(teeth)})`);
+    }
+    rootHiddenSystems4.push({
+      name,
+      de,
+      view4,
+      transforms,
+      queries,
+      cpu,
+      stable: cpu.map(
+        (c, i) =>
+          surface4QueryStable(
+            de,
+            view4,
+            queries[i],
+            c,
+            surfaceEvalTol(c, R),
+            refined,
+          ) &&
+          surfaceRootHiddenEdgeFree(queries[i], c, surfaceEvalTol(c, R), (p) =>
+            estimateSurface4Composed(de, view4, p, refined),
+          ),
+      ),
+    });
+    render();
+  }
+
   // M4: the FOLD4 core's own fixed fixture family — the same
   // "def-time eligibility gate throws" idiom as affine4SystemDefs above,
   // for the same reason (fixed fixtures; an ineligible one is a bench bug).
@@ -26253,6 +26377,53 @@ async function runSurfaceDeSection(
 
     await canaryCheck("the graph-directed 3D agreement leg");
 
+    // ----- Root visibility 3D agreement — GATING ------------------------
+    // One pipeline per fixture: the schedule, band, graph and emitter each
+    // select source, and the gate sits differently in each.
+    for (const sys of rootHiddenSystems) {
+      const cfg: SurfaceKernelConfig = {
+        core: sys.core,
+        variant: "private",
+        width:
+          sys.core === "fold"
+            ? SURFACE_FOLD_BEAM_WIDTH
+            : SURFACE_AFFINE_LADDER_WIDTH,
+        stage2: false,
+        wg: surfaceWgFor(config, "private"),
+      };
+      const label = `${sys.name} ${configLabel(cfg)}`;
+      status(`agreement: compiling ${label}…`);
+      activity.setState("gpu", `Surface root visibility — ${label}`);
+      try {
+        const code = surfaceDeKernelWgsl({
+          mode: "eval",
+          core: sys.core,
+          width: cfg.width,
+          workgroupSize: cfg.wg,
+          sharedFrontier: false,
+          bnbStage2: false,
+          ...surfaceRootHiddenKernelSpec(sys.de),
+        });
+        const { pipeline } = await buildSurfacePipeline(
+          device,
+          pipelineLayout,
+          code,
+          "evalQueries",
+          `surface-de eval ${label}`,
+        );
+        await ensureSurfaceEvalBuffers(device, bindGroupLayout, sys);
+        const gpu = await runSurfaceEvalDispatch(device, pipeline, sys, cfg.wg);
+        results.agreement.push(compareSurfaceAgreement(sys, cfg, gpu));
+      } catch (e) {
+        compileFailed = true;
+        results.notes.push(`agreement ${label}: ${describeError(e)}`);
+      }
+      render();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+    }
+
+    await canaryCheck("the root-visibility 3D agreement leg");
+
     // ----- M8: the condensation affine-core agreement leg — GATING -----
     // Gearworks is deliberately compiled on its own: emitter ShapeSpecs are
     // code-generated, while poses, shade selectors and the inclusive depth
@@ -26945,6 +27116,64 @@ async function runSurfaceDeSection(
     }
 
     await canaryCheck("the graph-directed flat-4D agreement leg");
+
+    // ----- Root visibility 4D agreement — GATING ------------------------
+    for (const sys of rootHiddenSystems4) {
+      const fold = deHasFolds4(sys.de);
+      const cfg: SurfaceKernelConfig = {
+        core: fold ? "fold4" : "affine4",
+        variant: "private",
+        width: fold ? SURFACE_FOLD_BEAM_WIDTH : SURFACE_AFFINE_LADDER_WIDTH,
+        stage2: false,
+        wg: surfaceWgFor(config, "private"),
+      };
+      const label = `${sys.name} ${configLabel(cfg)}`;
+      status(`agreement: compiling ${label}…`);
+      activity.setState("gpu", `Surface root visibility — ${label}`);
+      try {
+        const code = surfaceDeKernelWgsl({
+          mode: "eval",
+          core: cfg.core,
+          width: cfg.width,
+          workgroupSize: cfg.wg,
+          sharedFrontier: false,
+          bnbStage2: false,
+          ...surfaceRootHiddenKernelSpec(sys.de),
+        });
+        const { pipeline } = await buildSurfacePipeline(
+          device,
+          pipelineLayout,
+          code,
+          "evalQueries",
+          `surface-de eval ${label}`,
+        );
+        await ensureSurface4EvalBuffers(device, bindGroupLayout, sys);
+        const gpu = await runSurfaceEvalDispatch(device, pipeline, sys, cfg.wg);
+        const row = fold
+          ? compareSurfaceFold4Agreement(sys, cfg, gpu)
+          : compareSurface4Agreement(sys, cfg, gpu);
+        results.agreement.push(row);
+        const excluded = row.excluded ?? 0;
+        const cap = fold
+          ? SURFACE_FOLD4_EXCLUDED_CAP
+          : SURFACE_AFFINE4_EXCLUDED_CAP;
+        if (excluded > cap) {
+          affine4GateFail = true;
+          results.notes.push(
+            `root visibility ${sys.name}: excluded ${String(excluded)}/${String(
+              row.n,
+            )} queries (> ${String(cap)}) from the oracle-continuity gate`,
+          );
+        }
+      } catch (e) {
+        compileFailed = true;
+        results.notes.push(`agreement ${label}: ${describeError(e)}`);
+      }
+      render();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+    }
+
+    await canaryCheck("the root-visibility 4D agreement leg");
 
     // ----- M4: the FOLD4 core's agreement leg -----
     // The fold frontier one dimension up, behind the SAME view lift as M3
@@ -31399,6 +31628,7 @@ function scratchEvalKernelOpts(
     ...(de.schedule ? { schedule: surfaceScheduleKernelSpec(de) } : {}),
     ...(de.chaos ? { chaos: surfaceChaosKernelSpec(de) } : {}),
     stateBounds: surfaceChaosStateBounds(de),
+    rootHidden: surfaceHasRootHidden(de),
     ...(core === "fold4" || core === "affine4" ? { slabExt: false } : {}),
     width:
       core === "fold" || core === "fold4"

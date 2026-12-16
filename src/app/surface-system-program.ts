@@ -11,7 +11,7 @@
  * shader text into the worker's bundle.
  */
 import type { EscapeDE } from "../fractal/escape-de";
-import { SURFACE_FOLD_NONE } from "../fractal/surface-de";
+import { SURFACE_FOLD_NONE, surfaceHasRootHidden } from "../fractal/surface-de";
 import type { SurfaceDE } from "../fractal/surface-de";
 import type { ShapeSpec } from "../fractal/shapes";
 
@@ -52,6 +52,9 @@ export interface SurfaceSystemProgram {
   wantSchedule: 0 | 1;
   wantCondensation: 0 | 1;
   wantChaos: 0 | 1;
+  /** Some map or emitter is at opacity 0, so the descent compiles the
+   * root-visibility gate. WHICH one is a uniform. */
+  wantHidden: 0 | 1;
   wantPost: 0 | 1;
   hasPosts: boolean;
   condensationKey: string | null;
@@ -81,6 +84,7 @@ export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
     wantSchedule: schedule ? 1 : 0,
     wantCondensation,
     wantChaos: de.chaos ? 1 : 0,
+    wantHidden: surfaceHasRootHidden(de) ? 1 : 0,
     wantPost: hasPosts ? 1 : 0,
     hasPosts,
     condensationShapes,
@@ -110,6 +114,10 @@ export function surfaceSystemProgramMismatch(
       "the hybrid schedule appears or goes",
     ],
     [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
+    [
+      live.wantHidden !== next.wantHidden,
+      "a transform hidden at opacity 0 appears or goes",
+    ],
     [
       live.wantPost !== next.wantPost || live.hasPosts !== next.hasPosts,
       "a post-affine appears or goes",

@@ -516,6 +516,9 @@ const foldDescentGlsl = (fnName: string, width: string): string =>
 #else
           for (int j = 0; j < uMapCount; j++) {
 #endif
+#if SURFACE_HIDDEN
+            if (surfaceRootHides(j, depth)) continue;
+#endif
 #if SURFACE_CHAOS
             int childState = surfaceChaosChildState(depth, j);
             if (!surfaceChaosAllows(pState, childState)) continue;
@@ -2596,6 +2599,23 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
     return mapSlot;
   }
 #endif
+#if SURFACE_HIDDEN
+  /** ROOT VISIBILITY (surface-de.ts's surfaceRootHides): one lane per
+   * physical record slot, nonzero where that map or emitter is at opacity
+   * 0. Such a record is skipped where it would be a chain's first A map
+   * and admitted at every level below, so only its top-level piece goes. */
+  uniform vec4 uRootHidden[${SURFACE_MAX_MAPS / 4}];
+  bool surfaceSlotHidden(int slot) {
+    return uRootHidden[slot / 4][slot % 4] != 0.0;
+  }
+  bool surfaceRootHides(int slot, int depth) {
+#if SURFACE_SCHEDULE
+    return depth == uScheduleDepth && surfaceSlotHidden(slot);
+#else
+    return depth == 0 && surfaceSlotHidden(slot);
+#endif
+  }
+#endif
 #if SURFACE_CONDENSATION
   /** Condensation C0 records append after the ordinary map prefix in the
    * same fixed arrays. uMapCount remains recursive; uCondCount counts the
@@ -2636,6 +2656,10 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
     for (int e = 0; e < uCondCount; e++) {
 #if SURFACE_CHAOS
       if (!surfaceChaosAllows(currentState, uCondState[e])) continue;
+#endif
+#if SURFACE_HIDDEN
+      // Past the schedule rebase above, so 0 is the A root either way.
+      if (depth == 0 && surfaceSlotHidden(uCondMapCount + e)) continue;
 #endif
       int slot = uCondMapCount + e;
       vec3 local = uInvM[slot] * q + uInvT[slot];
@@ -3114,6 +3138,11 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
         sQ = stepSector(sQ);
       }
       for (int j = begin; j < end; j++) {
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides(j, depth + 1)) continue;
+#endif
+#endif
         int childState = -1;
 #if SURFACE_CHAOS
         childState = surfaceChaosChildState(depth + 1, j);
@@ -3264,6 +3293,11 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
       for (int j = mapBegin; j < mapEnd; j++) {
 #else
       for (int j = 0; j < uMapCount; j++) {
+#endif
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides(j, depth)) continue;
+#endif
 #endif
 #if SURFACE_CHAOS
         int nextState = surfaceChaosChildState(depth, j);
@@ -4784,6 +4818,9 @@ ${foldDescentGlsl("surfaceDE", "FOLD_W")}${foldProbeGlsl(shadeDeWidth)}
 #else
           for (int j = 0; j < uMapCount; j++) {
 #endif
+#if SURFACE_HIDDEN
+            if (surfaceRootHides(j, depth)) continue;
+#endif
             int childState = -1;
 #if SURFACE_CHAOS
             childState = surfaceChaosChildState(depth, j);
@@ -5327,6 +5364,9 @@ ${foldValueFormGlsl(shadeDeWidth)}
 #else
         for (int j = 0; j < uMapCount; j++) {
 #endif
+#if SURFACE_HIDDEN
+          if (surfaceRootHides(j, depth)) continue;
+#endif
 #if SURFACE_CHAOS
           int childState = surfaceChaosChildState(depth, j);
           if (!surfaceChaosAllows(chState, childState)) continue;
@@ -5726,6 +5766,9 @@ ${foldValueFormGlsl(shadeDeWidth)}
           for (int j = mapBegin; j < mapEnd; j++) {
 #else
           for (int j = 0; j < uMapCount; j++) {
+#endif
+#if SURFACE_HIDDEN
+            if (surfaceRootHides(j, depth)) continue;
 #endif
             int childState = -1;
 #if SURFACE_CHAOS
@@ -8239,6 +8282,12 @@ export function createSurfaceMaterial(): THREE.ShaderMaterial {
       uCondShape: { value: new Array<number>(SURFACE_MAX_MAPS).fill(0) },
       uCondShade: { value: new Array<number>(SURFACE_MAX_MAPS).fill(0) },
       uCondState: { value: new Array<number>(SURFACE_MAX_MAPS).fill(0) },
+      uRootHidden: {
+        value: Array.from(
+          { length: SURFACE_MAX_MAPS / 4 },
+          () => new THREE.Vector4(),
+        ),
+      },
       uChaosPredecessorMasks: {
         value: Array.from({ length: 6 }, () => new THREE.Vector4()),
       },
@@ -8575,6 +8624,7 @@ function installedSurfaceSystemProgram(
     wantSchedule: d.SURFACE_SCHEDULE === 1 ? 1 : 0,
     wantCondensation: d.SURFACE_CONDENSATION as 0 | 1,
     wantChaos: d.SURFACE_CHAOS === 1 ? 1 : 0,
+    wantHidden: d.SURFACE_HIDDEN === 1 ? 1 : 0,
     wantPost: d.SURFACE_POST === 1 ? 1 : 0,
     hasPosts: surfacePostBlockAttached(material),
     condensationKey: keys.surfaceCondensationShapeKey as string | null,
@@ -8604,6 +8654,7 @@ export function surfaceSystemVariant(
     wantSchedule,
     wantCondensation,
     wantChaos,
+    wantHidden,
     wantPost,
     hasPosts,
     condensationShapes,
@@ -8650,6 +8701,7 @@ export function surfaceSystemVariant(
     wantSchedule,
     wantCondensation,
     wantChaos,
+    wantHidden,
     wantPost,
     hasPosts,
     condensationShapes,
@@ -8753,6 +8805,11 @@ export function setSurfaceSystem(
   const condShade = u.uCondShade.value as number[];
   const condState = u.uCondState.value as number[];
   const chaosMasks = u.uChaosPredecessorMasks.value as THREE.Vector4[];
+  const rootHidden = u.uRootHidden.value as THREE.Vector4[];
+  for (const lanes of rootHidden) lanes.set(0, 0, 0, 0);
+  const hideSlot = (slot: number): void => {
+    rootHidden[slot >> 2].setComponent(slot & 3, 1);
+  };
   const chaos = de.chaos ?? null;
   if (chaos) {
     if (
@@ -8784,6 +8841,7 @@ export function setSurfaceSystem(
     invT[j].set(...map.invT);
     writeSurfacePostSlot(posts, j, map.postInvM, map.postInvT);
     sigmaMin[j] = map.sigmaMin;
+    if (map.rootHidden === true) hideSlot(j);
     mapColor[j].set(...colors[j]);
     const trap = trapIndices ? trapIndices[j] : 0;
     trapIndex[j] = trap;
@@ -8826,6 +8884,7 @@ export function setSurfaceSystem(
     // slot's un-post stays identity.
     writeSurfacePostSlot(posts, slot, null, null);
     sigmaMin[slot] = emitter.sigmaMin;
+    if (emitter.rootHidden === true) hideSlot(slot);
     const key = JSON.stringify(emitter.shape);
     let shape = shapeSlots.get(key);
     if (shape === undefined) {
@@ -8854,6 +8913,7 @@ export function setSurfaceSystem(
     wantSchedule,
     wantCondensation,
     wantChaos,
+    wantHidden,
     wantPost,
     condensationShapes,
     condensationKey,
@@ -8900,6 +8960,8 @@ export function setSurfaceSystem(
     material.defines.SURFACE_CONDENSATION = wantCondensation;
     if (wantChaos) material.defines.SURFACE_CHAOS = 1;
     else delete material.defines.SURFACE_CHAOS;
+    if (wantHidden) material.defines.SURFACE_HIDDEN = 1;
+    else delete material.defines.SURFACE_HIDDEN;
     if (wantSchedule) material.defines.SURFACE_SCHEDULE = 1;
     else delete material.defines.SURFACE_SCHEDULE;
     (
@@ -8943,6 +9005,7 @@ export function setSurfaceSystem(
       0, // menger
       0, // sphaira
       materialSolidMeshBand(material),
+      wantHidden,
     );
     material.needsUpdate = true;
   }
@@ -10128,7 +10191,28 @@ export function surfaceFragmentResolvedFor(
   // condensation shapes carry a mesh — the resolver validates the pairing
   // and emits the mesh query + the corridor's gated clauses from it.
   meshSolidBand: number | null = null,
+  // The root-visibility gate, appended last so every positional caller
+  // keeps its meaning: 1 when some map or emitter is at opacity 0. Off
+  // resolves byte-identically.
+  hidden = 0,
 ): string {
+  if (hidden !== 0) {
+    // Only the inverse-map descents have a top-level piece to hide, and
+    // the closed-solid field is the union of every emitter.
+    const clashes = [
+      escape !== 0 && "SURFACE_ESCAPE",
+      bulb !== 0 && "SURFACE_BULB",
+      menger !== 0 && "SURFACE_MENGER",
+      sphaira !== 0 && "SURFACE_SPHAIRA",
+      sphereInversion !== 0 && "SURFACE_SPHERE_INVERSION",
+      optics !== 0 && opticsBackend === 1 && "SURFACE_OPTICS_CLOSED_SOLID",
+    ].filter((clash): clash is string => clash !== false);
+    if (clashes.length > 0) {
+      throw new RangeError(
+        `SURFACE_HIDDEN cannot compile with ${clashes.join(", ")}`,
+      );
+    }
+  }
   if (sphereInversion !== 0) {
     // The arm replaces the descent bodies wholesale (the escape/bulb
     // precedent) and has no wrapper, trap or tiling composition; the
@@ -10360,6 +10444,7 @@ export function surfaceFragmentResolvedFor(
     SURFACE_CONDENSATION: condensation !== null ? 1 : 0,
     SURFACE_SCHEDULE: schedule,
     SURFACE_CHAOS: chaos,
+    SURFACE_HIDDEN: hidden,
     SURFACE_POST: post,
     SURFACE_SPHERE_INVERSION: sphereInversion,
     SURFACE_OPTICS: optics,
@@ -10547,6 +10632,7 @@ export function surfaceFragmentFor(
   menger = 0,
   sphaira = 0,
   meshSolidBand: number | null = null,
+  hidden = 0,
 ): string {
   const resolved = surfaceFragmentResolvedFor(
     escape,
@@ -10573,6 +10659,7 @@ export function surfaceFragmentFor(
     menger,
     sphaira,
     meshSolidBand,
+    hidden,
   );
   return plane !== 0 || resolved.length > SURFACE_GLSL_STRIP_BYTES
     ? stripGlslSource(resolved)
@@ -10871,6 +10958,7 @@ function forwardSystemRebuild(
         d.SURFACE_FOLD_LENS !== 0 ||
         d.SURFACE_SCHEDULE === 1 ||
         d.SURFACE_CHAOS === 1 ||
+        d.SURFACE_HIDDEN === 1 ||
         d.SURFACE_CONDENSATION !== 0,
       "a descent arm is still compiled",
     ],
@@ -11114,6 +11202,7 @@ export function setEscapeSystem(
     material.defines.SURFACE_FOLD_LENS = 0;
     delete material.defines.SURFACE_SCHEDULE;
     delete material.defines.SURFACE_CHAOS;
+    delete material.defines.SURFACE_HIDDEN;
     u.uScheduleCount.value = 0;
     u.uScheduleDepth.value = 0;
     material.defines.SURFACE_SHAPE_TRAP = trapInstall.wantTrap;
@@ -11271,6 +11360,7 @@ export function setBulbSystem(
     material.defines.SURFACE_FOLD_LENS = 0;
     delete material.defines.SURFACE_SCHEDULE;
     delete material.defines.SURFACE_CHAOS;
+    delete material.defines.SURFACE_HIDDEN;
     u.uScheduleCount.value = 0;
     u.uScheduleDepth.value = 0;
     material.defines.SURFACE_SHAPE_TRAP = trapInstall.wantTrap;
@@ -11338,6 +11428,7 @@ export function mengerSystemRebuild(
         d.SURFACE_FOLD_LENS !== 0 ||
         d.SURFACE_SCHEDULE === 1 ||
         d.SURFACE_CHAOS === 1 ||
+        d.SURFACE_HIDDEN === 1 ||
         d.SURFACE_CONDENSATION !== 0,
       "a descent arm is still compiled",
     ],
@@ -11471,6 +11562,7 @@ export function setMengerSystem(
     material.defines.SURFACE_FOLD_LENS = 0;
     delete material.defines.SURFACE_SCHEDULE;
     delete material.defines.SURFACE_CHAOS;
+    delete material.defines.SURFACE_HIDDEN;
     u.uScheduleCount.value = 0;
     u.uScheduleDepth.value = 0;
     // The trap is refused: forced off whatever the document carries — the
@@ -11676,6 +11768,7 @@ export function setSphairahedronSystem(
     material.defines.SURFACE_FOLD_LENS !== 0 ||
     material.defines.SURFACE_SCHEDULE === 1 ||
     material.defines.SURFACE_CHAOS === 1 ||
+    material.defines.SURFACE_HIDDEN === 1 ||
     material.defines.SURFACE_CONDENSATION !== 0 ||
     material.defines.SURFACE_POST === 1 ||
     material.defines.SURFACE_SHAPE_TRAP !== 0 ||
@@ -11696,6 +11789,7 @@ export function setSphairahedronSystem(
     material.defines.SURFACE_FOLD_LENS = 0;
     delete material.defines.SURFACE_SCHEDULE;
     delete material.defines.SURFACE_CHAOS;
+    delete material.defines.SURFACE_HIDDEN;
     u.uScheduleCount.value = 0;
     u.uScheduleDepth.value = 0;
     // The trap is refused: forced off whatever the document carries — the
@@ -11858,6 +11952,7 @@ export function setSphereInversionSystem(
     material.defines.SURFACE_FOLD_LENS !== 0 ||
     material.defines.SURFACE_SCHEDULE === 1 ||
     material.defines.SURFACE_CHAOS === 1 ||
+    material.defines.SURFACE_HIDDEN === 1 ||
     material.defines.SURFACE_CONDENSATION !== 0 ||
     material.defines.SURFACE_POST === 1 ||
     material.defines.SURFACE_PATTERN === 1 ||
@@ -11881,6 +11976,7 @@ export function setSphereInversionSystem(
     material.defines.SURFACE_FOLD_LENS = 0;
     delete material.defines.SURFACE_SCHEDULE;
     delete material.defines.SURFACE_CHAOS;
+    delete material.defines.SURFACE_HIDDEN;
     u.uScheduleCount.value = 0;
     u.uScheduleDepth.value = 0;
     material.defines.SURFACE_SHAPE_TRAP = 0;
@@ -12002,6 +12098,7 @@ export function setSurfaceBalloon(
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
       materialSolidMeshBand(material),
+      material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
@@ -12180,6 +12277,7 @@ export function setSurfaceGroundPlane(
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
       materialSolidMeshBand(material),
+      material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
@@ -12348,6 +12446,7 @@ export function setSurfaceMaterials(
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
       materialSolidMeshBand(material),
+      material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
@@ -12390,6 +12489,7 @@ export function setSurfaceLighting(
     material.defines.SURFACE_MENGER === 1 ? 1 : 0,
     material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
     materialSolidMeshBand(material),
+    material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
   );
   material.needsUpdate = true;
 }

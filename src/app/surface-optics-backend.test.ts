@@ -70,6 +70,39 @@ describe("surfaceClosedSolidAdmitted", () => {
     expect(surfaceClosedSolidAdmitted(de, {})).toBe(true);
   });
 
+  it.each([0, 1])(
+    "refuses a union whose shape %s is hidden, in both dimensions and the outlook",
+    (index) => {
+      const hidden = emitterOnly.map((t, i) =>
+        i === index ? { ...t, opacity: 0 } : t,
+      );
+      const symmetry = { order: 1, plane: "xy" } as const;
+      expect(
+        surfaceClosedSolidAdmitted(
+          buildSurfaceDE(hidden, null, symmetry, {}),
+          {},
+        ),
+      ).toBe(false);
+      expect(
+        surfaceClosedSolidAdmitted(
+          buildSurfaceDE4(hidden, null, symmetry, {}),
+          {},
+          canonicalPose4,
+        ),
+      ).toBe(false);
+      for (const route of ["ifs", "ifs4"])
+        expect(
+          surfaceOpticsOutlook(route, {
+            transforms: hidden,
+            finalTransform: null,
+            schedulePresent: false,
+            tilingPresent: false,
+            balloonOn: false,
+          }),
+        ).toEqual({ resolves: false });
+    },
+  );
+
   it("admits the qualified emitter-only union at the canonical 4D pose", () => {
     const de = buildSurfaceDE4(
       emitterOnly,

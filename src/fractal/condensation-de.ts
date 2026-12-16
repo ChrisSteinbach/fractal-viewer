@@ -73,6 +73,10 @@ interface CondensationEmitterBase {
   center: number[];
   /** Conservative forward-image radius about `center`. */
   radius: number;
+  /** The emitter's own C0 piece is never drawn (`Transform.opacity` 0;
+   * `surface-de.ts`'s `surfaceRootHides`): its term is skipped at word depth
+   * 0 alone, and its images under the maps keep theirs. */
+  rootHidden?: true;
 }
 
 export interface CondensationEmitter3 extends CondensationEmitterBase {
@@ -86,15 +90,18 @@ export interface CondensationDE3 {
   depthBand: ResolvedCondensationDepthBand;
 }
 
-/** C0's 3D union distance: inverse shape SDF times emitter sigma-min. */
+/** C0's 3D union distance: inverse shape SDF times emitter sigma-min.
+ * `atRoot` is word depth 0, where a hidden emitter is skipped. */
 export function condensationDistance3(
   de: CondensationDE3,
   x: number,
   y: number,
   z: number,
+  atRoot = false,
 ): number {
   let best = Infinity;
   for (const emitter of de.emitters) {
+    if (atRoot && emitter.rootHidden === true) continue;
     const m = emitter.invM;
     const t = emitter.invT;
     const qx = m[0] * x + m[1] * y + m[2] * z + t[0];
@@ -115,7 +122,9 @@ export function condensationTerm3(
   z: number,
 ): number {
   return condensationDepthEnabled(de.depthBand, depth)
-    ? sigmaAcc * SHAPE_MARCH_SAFETY * condensationDistance3(de, x, y, z)
+    ? sigmaAcc *
+        SHAPE_MARCH_SAFETY *
+        condensationDistance3(de, x, y, z, depth === 0)
     : Infinity;
 }
 
@@ -152,6 +161,7 @@ export interface CondensationDE4 {
 /**
  * C0's 4D union distance. The authored solid is embedded at local w=0, so
  * the local distance is hypot(max(sdShape(xyz), 0), w), not an extrusion.
+ * `atRoot` is word depth 0, where a hidden emitter is skipped.
  */
 export function condensationDistance4(
   de: CondensationDE4,
@@ -159,9 +169,11 @@ export function condensationDistance4(
   y: number,
   z: number,
   w: number,
+  atRoot = false,
 ): number {
   let best = Infinity;
   for (const emitter of de.emitters) {
+    if (atRoot && emitter.rootHidden === true) continue;
     const m = emitter.invM;
     const t = emitter.invT;
     const qx = m[0] * x + m[1] * y + m[2] * z + m[3] * w + t[0];
@@ -185,7 +197,9 @@ export function condensationTerm4(
   w: number,
 ): number {
   return condensationDepthEnabled(de.depthBand, depth)
-    ? sigmaAcc * SHAPE_MARCH_SAFETY * condensationDistance4(de, x, y, z, w)
+    ? sigmaAcc *
+        SHAPE_MARCH_SAFETY *
+        condensationDistance4(de, x, y, z, w, depth === 0)
     : Infinity;
 }
 

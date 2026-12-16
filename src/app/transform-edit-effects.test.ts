@@ -55,6 +55,7 @@ function emptyDelta(
     colorSpeed: false,
     finalColor: false,
     opacity: false,
+    hidden: false,
     finish: false,
     pattern: false,
     dimensionChanged: false,
@@ -136,9 +137,27 @@ describe("classifyTransformEdit", () => {
     };
 
     expect(classifyTransformEdit(previous, next)).toEqual(
-      emptyDelta({ opacity: true }),
+      emptyDelta({ opacity: true, hidden: true }),
     );
   });
+
+  it.each([
+    [1, 0.4, false],
+    [0.4, 0, true],
+    [0, 0.01, true],
+    [0, 0, false],
+  ])(
+    "reports an opacity move from %s to %s as crossing 0: %s",
+    (from, to, hidden) => {
+      const previous = snapshot([transform(0, { opacity: from })]);
+      const next = {
+        ...previous,
+        transforms: [transform(0, { opacity: to })],
+      };
+
+      expect(classifyTransformEdit(previous, next).hidden).toBe(hidden);
+    },
+  );
 
   it("treats an explicit opacity of 1 as the same weight as an absent one", () => {
     const previous = snapshot([transform(0)]);
@@ -675,6 +694,29 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
           }),
         ).active,
       ).toBe(active);
+    },
+  );
+
+  it.each([
+    ["ifs", "eligible", "reenter-surface"],
+    ["ifs4", "degraded", "reenter-surface"],
+    // Hiding the last visible map is what refused the document.
+    [null, "ineligible", "reenter-surface"],
+    ["escape", "degraded", "none"],
+    ["finiteSolid", "degraded", "none"],
+    ["menger", "degraded", "none"],
+  ] as const)(
+    "re-enters Surface on the %s route (%s) when a map crosses Opacity 0: %s",
+    (kind, status, active) => {
+      expect(
+        planTransformEdit(
+          emptyDelta({ opacity: true, hidden: true }),
+          context({
+            renderMode: "surface",
+            surface: { eligibility: { kind, status } },
+          }),
+        ),
+      ).toMatchObject({ active, refreshSurfaceEligibility: true });
     },
   );
 

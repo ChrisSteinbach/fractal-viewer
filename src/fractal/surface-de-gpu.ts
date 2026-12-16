@@ -965,7 +965,7 @@ import type { Vec3 } from "./types";
  *   r2  = invM row2 xyz, invT.z
  *   p0  = sigmaMin, foldInvW, foldSigma, foldKind (0/1/2/3 as f32)
  *   bnb = bnbDir xyz, invTNorm
- *   p1  = invMSigmaMin, 0, 0, 0
+ *   p1  = invMSigmaMin, rootHidden (1, else 0), 0, 0
  *   fold = minRadius, fixedRadius, boxLimit, postSigmaMin — the map's
  *          three AUTHORED fold lengths plus the fold-region scale in outer
  *          space (1 when no post). The
@@ -1000,7 +1000,7 @@ import type { Vec3 } from "./types";
  *   p0     = sigmaMin, foldInvW, foldSigma, foldKind (0/1/2/3 as f32)
  *   bnb    = bnbDir (a whole vec4 up here — 3D squeezes invTNorm into
  *            its .w; in 4D the direction fills the lane)
- *   p1     = invTNorm, invMSigmaMin, 0, 0
+ *   p1     = invTNorm, invMSigmaMin, rootHidden (1, else 0), 0
  *   fold   = the 3D lane exactly (minRadius, fixedRadius, boxLimit,
  *            postSigmaMin):
  *            `SurfaceFoldRadii` is SHARED by the two oracles, so a 3D
@@ -2502,6 +2502,14 @@ export interface SurfaceGpuKernelOptions {
     activeStateCount: number;
     predecessorMasks: ArrayLike<number>;
   } | null;
+  /** ROOT VISIBILITY gate (`surface-de.ts`'s `surfaceRootHides`): some map
+   * or emitter carries `rootHidden`, so the descents skip it at the first A
+   * level. The flag rides a lane the map record already had spare (`p1.y` in
+   * 3D, `p1.z` in 4D), so the wire and the strides do not move. Derive it
+   * with
+   * `surfaceHasRootHidden`. Descent cores only. Absent or false
+   * emits the classic source byte for byte, and packs the classic bytes. */
+  rootHidden?: boolean;
   /** Per-map STATE-BOUND lane. When on, `GpuMap`/`GpuMap4` gain one
    * appended `stateBound: vec4f` member (`xyz` center, `w` radius) and the
    * affine ladders read it in place of the global ball wherever the CPU's
@@ -5014,6 +5022,7 @@ export function packSurfaceGpuMaps(
     out[base + 18] = m.bnbDir[2];
     out[base + 19] = m.invTNorm;
     out[base + 20] = m.invMSigmaMin;
+    if (m.rootHidden === true) out[base + 21] = 1;
     // fold = the map's three AUTHORED lengths. Absent fields
     // resolved to the classic set by `resolveFoldRadii` long before here,
     // so a plain-affine slot carries (0.5, 1, 1) and never reads them.
@@ -5096,6 +5105,7 @@ export function packSurfaceGpuMaps(
     out[base + 12] = emitter.sigmaMin;
     out[base + 13] = emitter.shadeIndex;
     out[base + 14] = emitter.shadeIndex - de.maps.length;
+    if (emitter.rootHidden === true) out[base + 21] = 1;
     out[base + 27] = 1;
     // Emitter steps skip the map's own post-affine (the emitter rule): the
     // slot's un-post stays identity.
@@ -5151,6 +5161,7 @@ export function packSurfaceGpuMaps4(
     out[base + 27] = m.bnbDir[3];
     out[base + 28] = m.invTNorm;
     out[base + 29] = m.invMSigmaMin;
+    if (m.rootHidden === true) out[base + 30] = 1;
     // The 3D `fold` lane one dimension up — SAME three lengths, because
     // `SurfaceFoldRadii` is shared by the two oracles (two copies
     // of "what does an absent field mean" is how a 3D system and its 4D
@@ -5225,6 +5236,7 @@ export function packSurfaceGpuMaps4(
     out[base + 20] = emitter.sigmaMin;
     out[base + 21] = emitter.shadeIndex;
     out[base + 22] = emitter.shadeIndex - de.maps.length;
+    if (emitter.rootHidden === true) out[base + 30] = 1;
     out[base + 35] = 1;
     // Emitter steps skip the map's own post-affine (the emitter rule): the
     // slot's un-post stays identity.
@@ -6390,6 +6402,54 @@ export function surfaceDeKernelWgsl(opts: SurfaceGpuKernelOptions): string {
         "affine/fold/affine4/fold4 descent cores",
     );
   }
+  const rootHidden = opts.rootHidden === true;
+  if (
+    rootHidden &&
+    core !== "fold" &&
+    core !== "affine" &&
+    core !== "fold4" &&
+    core !== "affine4"
+  ) {
+    throw new Error(
+      "surface-de-gpu: root visibility is supported only by the " +
+        "affine/fold/affine4/fold4 descent cores (no other core descends " +
+        "maps, so none has a top-level piece to hide)",
+    );
+  }
+  // The flag's lane: the first spare word past each record's p1 data.
+  const rootHiddenLane = core4 ? "z" : "y";
+  // The descents' gate, one per map loop. Every live chain sits at the loop
+  // depth, so the A root is a depth and needs no chain state. Spelled through
+  // a helper, so the schedule arm's textual depth rewrite cannot touch it.
+  const rootHiddenGate = (indent: string, depth = "depth"): string =>
+    rootHidden
+      ? `${indent}if (rootHides(j, ${depth})) {
+${indent}  continue;
+${indent}}
+`
+      : "";
+  // A certificate reads the level below its candidate and an expansion the
+  // level below that, so without a B prefix neither can reach the A root
+  // (and the certificate carries no depth to ask with).
+  const rootHiddenCertGate = (indent: string): string =>
+    schedule ? rootHiddenGate(indent) : "";
+  const rootHiddenExpandGate = (indent: string): string =>
+    schedule ? rootHiddenGate(indent, "depth + 1u") : "";
+  const condensationAtRoot = rootHidden
+    ? schedule
+      ? ", aDepth == 0u"
+      : ", depth == 0u"
+    : "";
+  const rootHiddenHelperText = rootHidden
+    ? /* wgsl */ `
+// ROOT VISIBILITY (surface-de.ts's surfaceRootHides): opacity 0 on a map
+// hides its top-level piece alone, so the map is skipped where it would be
+// a chain's first A map and admitted at every level below.
+fn rootHides(j: u32, depth: u32) -> bool {
+  return depth == ${schedule ? "params.scheduleDepth" : "0u"} && maps[j].p1.${rootHiddenLane} != 0.0;
+}
+`
+    : "";
   // Per-state bounds exist for the AFFINE ladders alone — their oracle
   // (`descend`/`descend4`) is the only one that reads a state ball; a fold
   // frontier's (`descendFold*`) does not. A mismatch would be a silent
@@ -6733,6 +6793,11 @@ export function surfaceDeKernelWgsl(opts: SurfaceGpuKernelOptions): string {
         "surface-de-gpu: the closed-solid transport backend cannot follow graph-directed selection",
       );
     }
+    if (rootHidden) {
+      throw new Error(
+        "surface-de-gpu: the closed-solid transport backend cannot hide a map — the signed field is the union of every emitter",
+      );
+    }
     if (schedule) {
       throw new Error(
         "surface-de-gpu: the closed-solid transport backend cannot follow a hybrid schedule — the B prefix moves the union the field describes",
@@ -7003,19 +7068,26 @@ ${condensationShapes
 
 fn condensationDistance(q: ${core4 ? "vec4f" : "vec3f"}${
         chaos ? ", currentState: u32" : ""
-      }) -> CondensationHit {
+      }${rootHidden ? ", atRoot: bool" : ""}) -> CondensationHit {
   var best = 1e30;
   var shade = 0;
   for (var e = 0u; e < params.condEmitterCount; e++) {
     let m = maps[params.mapCount${schedule ? " + params.scheduleMapCount" : ""} + e];
 ${
-  chaos
-    ? `    if (!chaosAllows(u32(m.p0.y), currentState)) {
+  rootHidden
+    ? `    if (atRoot && m.p1.${rootHiddenLane} != 0.0) {
       continue;
     }
 `
     : ""
-}
+}${
+        chaos
+          ? `    if (!chaosAllows(u32(m.p0.y), currentState)) {
+      continue;
+    }
+`
+          : ""
+      }
     let local = ${core4 ? "mapApply4(m, q)" : "mapApply(m, q)"};
     let shapeDistance = condensationShapeSdf(u32(m.p0.z), local.xyz);
     let embeddedDistance = ${
@@ -7048,7 +7120,7 @@ ${
   }
   return scale * ${wgslFloatLit(SHAPE_MARCH_SAFETY)} * condensationDistance(q${
     chaos ? ", currentState" : ""
-  }).distance;
+  }${condensationAtRoot}).distance;
 }
 ${
   mode === "shade"
@@ -7067,7 +7139,7 @@ ${
 }  if (${schedule ? "aDepth" : "depth"} < params.condDepthMin || ${schedule ? "aDepth" : "depth"} > params.condDepthMax) {
     return CondensationHit(1e30, -1);
   }
-  let hit = condensationDistance(q${chaos ? ", currentState" : ""});
+  let hit = condensationDistance(q${chaos ? ", currentState" : ""}${condensationAtRoot});
   return CondensationHit(
     scale * ${wgslFloatLit(SHAPE_MARCH_SAFETY)} * hit.distance,
     hit.shade,
@@ -7135,14 +7207,14 @@ ${
       sQ = ${core4 ? "stepSector4(sQ)" : "stepSector(sQ)"};
     }
     for (var j = ${schedule ? "scheduleMapStart(depth + 1u); j < scheduleMapEnd(depth + 1u)" : "0u; j < params.mapCount"}; j++) {
-${
-  chaos
-    ? `      if (!chaosAllows(j, eState)) {
+${rootHiddenExpandGate("      ")}${
+        chaos
+          ? `      if (!chaosAllows(j, eState)) {
         continue;
       }
 `
-    : ""
-}      let m = maps[j];
+          : ""
+      }      let m = maps[j];
       let img = ${core4 ? "mapApply4(m, mapUnpost4(m, sQ))" : "mapApply(m, mapUnpost(m, sQ))"};
       let childState = ${chaos ? "chaosChildState(depth + 1u, j)" : "0u"};
       let r = length(img - ${
@@ -7740,14 +7812,14 @@ ${chaos ? "    let pState = chState;\n" : ""}
         sQ = stepSector(sQ);
       }
       for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `        if (!chaosAllows(j, pState)) {
+${rootHiddenGate("        ")}${
+    chaos
+      ? `        if (!chaosAllows(j, pState)) {
           continue;
         }
 `
-    : ""
-}
+      : ""
+  }
         let m = maps[j];
         let kind = u32(m.p0.w);
         var branchCount = 1u;
@@ -8050,14 +8122,14 @@ ${chaos ? "        pState = v2State;\n" : ""}
           sQ = stepSector(sQ);
         }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let img = mapApply(m, mapUnpost(m, sQ));
           let r = length(img - ${stateBounds ? "stateCenterOf(j, params.boundCenter)" : "params.boundCenter"});
@@ -8564,14 +8636,14 @@ ${
     : ``
 }        }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let img = mapApply4(m, mapUnpost4(m, sQ));
 ${
@@ -8975,14 +9047,14 @@ ${
     : ``
 }      }
       for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `        if (!chaosAllows(j, pState)) {
+${rootHiddenGate("        ")}${
+    chaos
+      ? `        if (!chaosAllows(j, pState)) {
           continue;
         }
 `
-    : ""
-}
+      : ""
+  }
         let m = maps[j];
         let kind = u32(m.p0.w);
         var branchCount = 1u;
@@ -15496,14 +15568,14 @@ ${chaos ? "      let pState = fcState[frontierIx(c, li)];\n" : ""}
           sQ = stepSector(sQ);
         }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let kind = u32(m.p0.w);
           var branchCount = 1u;
@@ -15954,14 +16026,14 @@ fn refinedCert(img: vec3f, r: f32, childScale: f32${
       sImg = stepSector(sImg);
     }
     for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `      if (!chaosAllows(j, currentState)) {
+${rootHiddenCertGate("      ")}${
+    chaos
+      ? `      if (!chaosAllows(j, currentState)) {
         continue;
       }
 `
-    : ""
-}
+      : ""
+  }
       let m = maps[j];
       let jImg = mapApply(m, mapUnpost(m, sImg));
       inner = min(
@@ -16099,14 +16171,14 @@ ${chaos ? "        pState = v2State;\n" : ""}
           sQ = stepSector(sQ);
         }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let img = mapApply(m, mapUnpost(m, sQ));
           let r = length(img - ${stateBounds ? "stateCenterOf(j, params.boundCenter)" : "params.boundCenter"});
@@ -16429,14 +16501,14 @@ ${
     : ``
 }    }
     for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `      if (!chaosAllows(j, currentState)) {
+${rootHiddenCertGate("      ")}${
+    chaos
+      ? `      if (!chaosAllows(j, currentState)) {
         continue;
       }
 `
-    : ""
-}
+      : ""
+  }
       let m = maps[j];
       let jImg = mapApply4(m, mapUnpost4(m, sImg));
 ${
@@ -16719,14 +16791,14 @@ ${
     : ``
 }        }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let img = mapApply4(m, mapUnpost4(m, sQ));
 ${
@@ -17256,14 +17328,14 @@ ${
     : ``
 }        }
         for (var j = 0u; j < params.mapCount; j++) {
-${
-  chaos
-    ? `          if (!chaosAllows(j, pState)) {
+${rootHiddenGate("          ")}${
+    chaos
+      ? `          if (!chaosAllows(j, pState)) {
             continue;
           }
 `
-    : ""
-}
+      : ""
+  }
           let m = maps[j];
           let kind = u32(m.p0.w);
           // Fold-branch fans ONE DIMENSION UP (foldBranchCount4): the
@@ -19852,7 +19924,7 @@ ${tilingProbeWrapText}`
   return surfaceDEMarchLens(pIn, cutoff, li);
 }`;
 
-  return /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${stateBoundHelperText}
+  return /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${stateBoundHelperText}
 
 ${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${tiledBodyBlock}${marchSample ? `\n${balloon ? inversionDistanceShaderSource("wgsl") : ""}\n${sampleLensText}\n${sampleOuterText}` : ""}
 ${finiteCore && mode === "march" ? `${finiteGeneral ? finiteSolidGeneralTransportSource(core4 ? 4 : 3, finiteGeneral, finiteLevel ?? 0) : finiteSolidTransportSource(core4 ? 4 : 3, opts.finiteCacheCrossings)}\n` : ""}${entry}

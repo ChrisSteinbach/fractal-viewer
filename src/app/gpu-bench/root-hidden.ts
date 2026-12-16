@@ -1,0 +1,225 @@
+import { PRESET_SCHEDULES } from "../../fractal/presets";
+import { surfaceHasRootHidden } from "../../fractal/surface-de";
+import type {
+  SurfaceDE,
+  SurfaceDEBuildOptions,
+} from "../../fractal/surface-de";
+import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu";
+import type { SymmetryParams, Transform, Vec3 } from "../../fractal/types";
+import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
+import { surfaceCondensationKernelSpec } from "./condensation";
+import { surfaceScheduleKernelSpec } from "./schedule";
+
+/**
+ * ROOT VISIBILITY's agreement fixtures (`surface-de.ts`'s
+ * `surfaceRootHides`): opacity 0 on a map or an emitter, through every WGSL
+ * descent site that gates on it. Each runs in both dimensions, the 4D one
+ * lifted by {@link surfaceRootHiddenLift}. Under a B prefix the one-level
+ * certificate and the pre-band stamp expansion read the A root themselves,
+ * where a missing gate costs tightness rather than soundness, so only a
+ * value-for-value comparison of the two engines sees it. The two CROWDED
+ * rows ({@link crowd}) exist for that: with each gate removed in turn from
+ * the CPU estimator, over 700 queries, the band row moves the certificate on
+ * 85 (4D 91) and the expansion on 35 (63), where the shipped Sponge of Ferns
+ * prefix moved 2 and none. They are also the only rows in the bench that
+ * evict an in-ball candidate inside a schedule, which is how the expansion
+ * reading the composite's ball and the A maps there was found. No fold row
+ * carries a band under a schedule: the fold cores have no expansion
+ * (`docs/surface-gpu-kernels.md`), so a crowded one disagrees by design.
+ */
+export interface SurfaceRootHiddenFixture {
+  name: string;
+  transforms: Transform[];
+  symmetry?: SymmetryParams;
+  options?: SurfaceDEBuildOptions;
+}
+
+const corner = (
+  id: number,
+  position: Vec3,
+  rest: Partial<Transform> = {},
+): Transform => ({
+  id,
+  position,
+  rotation: [0.2, 0.1 * id, 0],
+  scale: [0.42, 0.42, 0.42],
+  ...rest,
+});
+
+const corners = (hidden: number | null): Transform[] =>
+  (
+    [
+      [0.8, 0, 0],
+      [-0.8, 0, 0],
+      [0, 0.9, 0.2],
+      [0, -0.2, -0.9],
+    ] as Vec3[]
+  ).map((position, i) =>
+    corner(i + 1, position, i === hidden ? { opacity: 0 } : {}),
+  );
+
+const ball = (hidden: boolean): Transform => ({
+  id: 5,
+  position: [2.2, 1.6, 0],
+  rotation: [0, 0, 0],
+  scale: [0.5, 0.5, 0.5],
+  emitter: {
+    parts: [{ primitive: { kind: "sphere", radius: 0.5 }, combine: "union" }],
+  },
+  ...(hidden ? { opacity: 0 } : {}),
+});
+
+/** A boxfold map beside two plain ones, the second hidden. */
+const foldCorners = (): Transform[] => [
+  corner(1, [0.9, 0.1, 0], {
+    variations: [{ type: "boxfold", weight: 0.8 }],
+  }),
+  corner(2, [-0.9, 0.2, 0.3], { opacity: 0 }),
+  corner(3, [0, -0.9, 0]),
+];
+
+/** Twenty heavily overlapping B maps: most queries sit inside more pieces
+ * than the beam keeps, so the descent evicts in-ball candidates one level
+ * above the A root, the case the certificate and expansion gates serve. */
+const crowd = (scale: number): Transform[] =>
+  Array.from({ length: 20 }, (_, i) => ({
+    id: 101 + i,
+    position: [
+      0.5 * Math.cos(2.4 * i),
+      0.5 * Math.sin(2.4 * i),
+      0.05 * (i - 9.5),
+    ],
+    rotation: [0, 0, 0],
+    scale: [scale, scale, scale],
+  }));
+
+export function surfaceRootHiddenFixtures(): SurfaceRootHiddenFixture[] {
+  const schedule = PRESET_SCHEDULES.spongeOfFerns?.();
+  if (!schedule) {
+    throw new Error("root-visibility bench fixtures are missing a schedule");
+  }
+  return [
+    { name: "rootHiddenAffine", transforms: corners(2) },
+    {
+      name: "rootHiddenKaleido",
+      transforms: corners(0),
+      symmetry: { order: 3, plane: "xz" },
+    },
+    {
+      name: "rootHiddenXaos",
+      transforms: corners(3).map((t, i) =>
+        i === 0 ? { ...t, chaos: [1, 0, 1, 1] } : t,
+      ),
+    },
+    {
+      name: "rootHiddenSchedule",
+      transforms: corners(2),
+      options: { schedule: { ...schedule, depth: 1 } },
+    },
+    {
+      name: "rootHiddenEmitter",
+      transforms: [...corners(1), ball(true)],
+    },
+    {
+      name: "rootHiddenBandUnderSchedule",
+      transforms: [...corners(0), ball(false)],
+      options: {
+        schedule: { transforms: crowd(0.6), depth: 1 },
+        condensationDepthBand: { minDepth: 1 },
+      },
+    },
+    {
+      name: "rootHiddenEmitterDeepSchedule",
+      transforms: [...corners(1), ball(true)],
+      options: { schedule: { transforms: crowd(0.4), depth: 2 } },
+    },
+    {
+      name: "rootHiddenFold",
+      transforms: foldCorners(),
+    },
+  ];
+}
+
+/** The fixtures' 4D lift: a live w block on every map, so the 4D cores run
+ * their own arithmetic rather than a flat copy of the 3D one. */
+export function surfaceRootHiddenLift(
+  transforms: readonly Transform[],
+): Transform[] {
+  return transforms.map((t, i) => ({
+    ...t,
+    w: {
+      position: [0.2, -0.25, 0.15, -0.1][i % 4],
+      rotation: { xw: 0.2, yw: 0.1 * i },
+    },
+  }));
+}
+
+/** The same system with every map drawn: the estimate a kernel that lost
+ * its gate would compute. */
+export function surfaceRootVisibleTwin(
+  transforms: readonly Transform[],
+): Transform[] {
+  return transforms.map(({ opacity: _opacity, ...rest }) => rest);
+}
+
+/** The compile-time half of a fixture's kernel, throwing when nothing is
+ * hidden: a row that compiled the classic source would agree and prove
+ * nothing. */
+export function surfaceRootHiddenKernelSpec(
+  de: SurfaceDE | SurfaceDE4,
+): Pick<
+  SurfaceGpuKernelOptions,
+  "rootHidden" | "schedule" | "condensation" | "chaos" | "stateBounds"
+> {
+  if (!surfaceHasRootHidden(de)) {
+    throw new Error("root-visibility bench fixture hides nothing");
+  }
+  return {
+    rootHidden: true,
+    ...(de.schedule ? { schedule: surfaceScheduleKernelSpec(de) } : {}),
+    ...(de.condensation
+      ? { condensation: surfaceCondensationKernelSpec(de) }
+      : {}),
+    ...(de.chaos ? { chaos: surfaceChaosKernelSpec(de) } : {}),
+    stateBounds: surfaceChaosStateBounds(de),
+  };
+}
+
+/** How many of a row's queries separate the hidden system from its visible
+ * twin, and the fewest that make the row worth running. */
+export const SURFACE_ROOT_HIDDEN_MIN_TEETH = 20;
+export function surfaceRootHiddenTeeth(
+  hidden: readonly number[],
+  visible: readonly number[],
+  tolerance: (distance: number) => number,
+): number {
+  return hidden.filter((d, i) => Math.abs(d - visible[i]) > 4 * tolerance(d))
+    .length;
+}
+
+/**
+ * Whether the oracle is continuous at `q` at the scale the 4D lift rounds.
+ * The shared classifier (`surface4QueryStable`) steps one axis at a time by
+ * that axis's OWN f32 ULP, but the rotor mixes the axes, so a small
+ * coordinate is rounded at the largest one's scale. The crowded rows hold
+ * far more beam-selection edges than the bench's other systems and the chord
+ * bisection parks queries on them: one of 700 read 0.0608 low on the GPU
+ * where the f64 oracle itself moves by -0.0608 inside one such step. Eight
+ * diagonal steps at the largest coordinate's ULP see those.
+ */
+export function surfaceRootHiddenEdgeFree(
+  q: Vec3,
+  cpu: number,
+  tolerance: number,
+  estimateAt: (p: Vec3) => number,
+): boolean {
+  const step = Math.max(...q.map(Math.abs)) * 1.2e-7;
+  for (let corner = 0; corner < 8; corner++) {
+    const p = q.map(
+      (x, axis) => x + ((corner >> axis) & 1 ? step : -step),
+    ) as Vec3;
+    if (Math.abs(estimateAt(p) - cpu) > tolerance / 2) return false;
+  }
+  return true;
+}

@@ -11,11 +11,13 @@ import {
   buildChaosSelection,
   prepareSchedule,
   resolveChaosEntry,
+  resolvePlotWeight,
   resolveScheduleDepth,
   runChaosGame,
   symmetryRotation,
   systemHasChaos,
   transformHasEmitter,
+  visiblePointIndices,
 } from "./chaos-game";
 import type { ChaosGameResult } from "./chaos-game";
 import {
@@ -1110,6 +1112,10 @@ export interface SurfaceDEMap {
   /** Compact graph-directed state. Present only when chi is non-trivial;
    * scheduled B maps deliberately omit it because B carries wildcard. */
   stateIndex?: number;
+  /** The map's top-level piece `F_i(A)` is never drawn
+   * ({@link surfaceRootHides}): present, and true, only on a map whose
+   * `Transform.opacity` resolves to 0. */
+  rootHidden?: true;
   /**
    * Per-component bounding ball for the DESCENT's local frame (the build's
    * PER-COMPONENT LOCAL FRAMES note): the enclosing ball of this map's
@@ -1389,6 +1395,79 @@ export interface SurfaceChaosDE {
   activeStateCount: number;
 }
 
+/**
+ * ROOT VISIBILITY: whether a descent skips `map` at global level `depth`.
+ *
+ * `Transform.opacity` weighs the deposit of a point by the map that made it,
+ * so opacity 0 on map `k` removes exactly the top-level piece `F_k(A)` from
+ * the picture. The attractor `A` is unchanged: images of that piece under the
+ * other maps still show, and so does any place a visible map also covers. The
+ * descent inverts maps OUTERMOST FIRST, so the first A map of a chain is the
+ * one that would have deposited the point, and the whole rule is "do not
+ * admit a hidden map there, admit it at every level below". That is why
+ * dropping the map from the system (what weight 0 means) is wrong: it changes
+ * the shape at every scale.
+ *
+ * Every live chain sits at the same global depth, so the gate reads the loop
+ * depth and carries no chain state. Under a hybrid schedule the first A level
+ * is the one past the B prefix, which is the map `flame.ts` weighs a
+ * scheduled deposit by. `map` may equally be a condensation emitter: C0 at
+ * the A root is the emitter's own top-level piece.
+ *
+ * THE BOUNDS ARE UNCHANGED AND STAY SOUND. Every ball in the build encloses
+ * the whole of `A`, so it encloses the visible part. Dropping root
+ * candidates drops only lower bounds on pieces nobody draws, certificates
+ * included, so no hidden piece shortens the march.
+ */
+export function surfaceRootHides(
+  map: { rootHidden?: true },
+  depth: number,
+  rootDepth: number,
+): boolean {
+  return map.rootHidden === true && depth === rootDepth;
+}
+
+/** Whether some map or emitter of `de` is hidden at the root: what the
+ * WGSL kernels (`rootHidden`) and the GLSL tracers (`SURFACE_HIDDEN`) gate
+ * their root-visibility arm on. Reads the plain data, so a DE that crossed
+ * `postMessage` answers the same. */
+export function surfaceHasRootHidden(de: {
+  maps: readonly { rootHidden?: true }[];
+  condensation?: { emitters: readonly { rootHidden?: true }[] } | null;
+}): boolean {
+  return (
+    de.maps.some((map) => map.rootHidden === true) ||
+    (de.condensation?.emitters ?? []).some((e) => e.rootHidden === true)
+  );
+}
+
+/** Whether Surface hides `transform`'s top-level piece. Surface has no
+ * deposit to weigh, so only opacity 0 changes its picture: a fractional
+ * opacity draws solid. Read through the one plot-weight definition, so a
+ * malformed value hides here exactly when it hides everywhere else. */
+export function transformHidesAtRoot(transform: { opacity?: number }): boolean {
+  return resolvePlotWeight(transform.opacity) === 0;
+}
+
+/** The probe points a hidden map did not plot, or `null` when that is all of
+ * them. The native-carrier calibration reads the carriers of DRAWN points: a
+ * hidden piece's own points descend under the visible maps' inverses, far from
+ * any surface, and would stretch the p03/p97 band. The bounds keep reading the
+ * whole probe. */
+export function rootVisibleProbeIndices(
+  transforms: readonly Transform[],
+  transformIndices: Uint8Array,
+  count: number,
+): Uint32Array | null {
+  if (!transforms.some(transformHidesAtRoot)) return null;
+  const kept = visiblePointIndices(
+    transformIndices,
+    count,
+    Float64Array.from(transforms, (t) => (transformHidesAtRoot(t) ? 0 : 1)),
+  );
+  return kept === null || kept.length === 0 ? null : kept;
+}
+
 /** Wildcard chain state used at the reverse root and through scheduled B. */
 export const SURFACE_CHAOS_WILDCARD = 0xffffffff;
 export const MAX_SURFACE_CHAOS_STATES = 24;
@@ -1548,6 +1627,7 @@ function evaluateAffineSurfaceNativeCarriersRaw(
   sourceZ: number,
 ): SurfaceNativeCarrierSample {
   const { order, plane, stepCos, stepSin } = de.symmetry;
+  const rootDepth = de.schedule?.depth ?? 0;
   let rings = 1;
   let sheets = 1;
   const chainX = [sourceX, 0, 0, 0];
@@ -1620,6 +1700,7 @@ function evaluateAffineSurfaceNativeCarriersRaw(
           sectorZ = NATIVE_CARRIER_SWEEP[2];
         }
         for (const map of levelMaps) {
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (
             !inB &&
             !surfaceChaosAllows(de.chaos, parentState, map.stateIndex!)
@@ -1777,6 +1858,7 @@ function evaluateFoldSurfaceNativeCarriersRaw(
   sourceZ: number,
 ): SurfaceNativeCarrierSample {
   const { order, plane, stepCos, stepSin } = de.symmetry;
+  const rootDepth = de.schedule?.depth ?? 0;
   let rings = 1;
   let sheets = 1;
   let chX = sourceX;
@@ -1830,6 +1912,7 @@ function evaluateFoldSurfaceNativeCarriersRaw(
       }
 
       for (const map of levelMaps) {
+        if (surfaceRootHides(map, depth, rootDepth)) continue;
         if (!inB && !surfaceChaosAllows(de.chaos, chState, map.stateIndex!)) {
           continue;
         }
@@ -2263,6 +2346,33 @@ export function emitterOnlySurfaceBandRefusal(
     resolveCondensationDepthBand(condensationDepthBand).minDepth > 0
     ? "shape emitter depth band excludes the only root (depth 0); choose All levels or Root only"
     : null;
+}
+
+/**
+ * Why Opacity 0 leaves a descent nothing to draw, or null. A visible map
+ * draws its piece `f_k(A)`; beside emitters that piece is shape copies, so
+ * the band must reach past the root. A visible emitter draws its own shape
+ * only where the band includes the root. Every map hidden draws nothing at
+ * all, and a blank frame would not say why.
+ */
+export function surfaceAllHiddenRefusal(
+  transforms: readonly Transform[],
+  condensationDepthBand?: CondensationDepthBand,
+): string | null {
+  const active = transforms.filter(isActive);
+  if (!active.some(transformHidesAtRoot)) return null;
+  const band = resolveCondensationDepthBand(condensationDepthBand);
+  const hasEmitter = active.some(transformHasEmitter);
+  const shown = active.some(
+    (t) =>
+      !transformHidesAtRoot(t) &&
+      (transformHasEmitter(t)
+        ? band.minDepth === 0
+        : !hasEmitter || band.maxDepth > 0),
+  );
+  return shown
+    ? null
+    : "every transform it would draw is at Opacity 0; raise one to show it";
 }
 
 /**
@@ -2757,6 +2867,7 @@ export function buildSurfaceDE(
       foldRadii: surfaceFoldRadii(fold),
       baseIndex: i,
       ...(hasChaos ? { stateIndex: maps.length } : {}),
+      ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
       // Reciprocal singular values: sigma(inv(M)) = 1/sigma(M), so the
       // smallest of the inverse is exactly one over the largest of the
       // forward map's OWN linear part — PRE-post when a post exists (the
@@ -2892,6 +3003,7 @@ export function buildSurfaceDE(
           // Recursive-map slots occupy [0, maps.length); unique emitters are
           // appended once and every symmetry copy points at that shade slot.
           shadeIndex: shadeIndices.get(i)!,
+          ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
         });
         emitterCopyBaseIndices.push(i);
       }
@@ -3271,8 +3383,18 @@ export function buildSurfaceDE(
       probe.positions.length / 3 / SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT,
     ),
   );
+  const nativeVisible = rootVisibleProbeIndices(
+    transforms,
+    probe.transformIndices,
+    probe.count,
+  );
   for (let sample = 0; sample < nativeSampleCount; sample++) {
-    const offset = sample * nativeProbeStride * 3;
+    const offset =
+      (nativeVisible === null
+        ? sample * nativeProbeStride
+        : nativeVisible[
+            Math.floor((sample * nativeVisible.length) / nativeSampleCount)
+          ]) * 3;
     nativeCarrierSamples[sample] = evaluateSurfaceNativeCarriersRaw(
       nativeCarrierContext,
       probe.positions[offset],
@@ -3794,6 +3916,8 @@ function scheduledCondensationTerm3(
   if (!de.condensation) return Infinity;
   const aDepth = depth - (de.schedule?.depth ?? 0);
   if (aDepth < 0) return Infinity;
+  // The A root carries the wildcard, so word depth 0, where a hidden emitter
+  // is skipped, always takes this branch.
   if (!de.chaos || currentState === SURFACE_CHAOS_WILDCARD) {
     return condensationTerm3(de.condensation, aDepth, scale, x, y, z);
   }
@@ -3908,6 +4032,7 @@ function expandPreBandStamps(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const map = levelMaps[j];
+      if (surfaceRootHides(map, depth + 1, schedDepth)) continue;
       if (!inB && !surfaceChaosAllows(de.chaos, eState, map.stateIndex!)) {
         continue;
       }
@@ -4024,6 +4149,7 @@ function expandPreBandStampsFold(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const map = levelMaps[j];
+      if (surfaceRootHides(map, depth + 1, schedDepth)) continue;
       if (!inB && !surfaceChaosAllows(de.chaos, eState, map.stateIndex!)) {
         continue;
       }
@@ -4307,6 +4433,7 @@ function refinedCertValue(
   currentState = SURFACE_CHAOS_WILDCARD,
 ): number {
   const { order, plane, stepCos, stepSin } = de.symmetry;
+  const rootDepth = de.schedule?.depth ?? 0;
   const inB = de.schedule !== undefined && depth < de.schedule.depth;
   const levelMaps = inB ? de.schedule!.maps : de.maps;
   const sectorOrder = inB ? 1 : order;
@@ -4349,6 +4476,7 @@ function refinedCertValue(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const mapJ = levelMaps[j];
+      if (surfaceRootHides(mapJ, depth, rootDepth)) continue;
       if (
         !inB &&
         !surfaceChaosAllows(de.chaos, currentState, mapJ.stateIndex!)
@@ -4635,6 +4763,8 @@ function descend(
   const R = de.boundingRadius;
   const [bcX, bcY, bcZ] = de.boundCenter;
   const condensation = de.condensation;
+  // The first A level, where a hidden map is not admitted (surfaceRootHides).
+  const rootDepth = de.schedule?.depth ?? 0;
   // Absolute depth of the band's FIRST enabled level. An evicted in-ball
   // candidate whose own level is already enabled had its C0 term folded at
   // generation (the candidate loop's `shapeTerm`), so the invariant-ball
@@ -4644,7 +4774,7 @@ function descend(
   // (multi-cluster bounds). It survives only for the pre-band levels, where
   // no C0 term can speak for the subtree at all.
   const firstCondensationDepth = condensation
-    ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
+    ? condensation.depthBand.minDepth + rootDepth
     : Infinity;
   const startR = Math.hypot(x - bcX, y - bcY, z - bcZ);
   const sphereBound = startR - R;
@@ -4874,6 +5004,7 @@ function descend(
         }
         for (let j = 0; j < levelMaps.length; j++) {
           const map = levelMaps[j];
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }
@@ -5532,12 +5663,14 @@ function descendFold(
   const R = de.boundingRadius;
   const [bcX, bcY, bcZ] = de.boundCenter;
   const condensation = de.condensation;
+  // The first A level, where a hidden map is not admitted (surfaceRootHides).
+  const rootDepth = de.schedule?.depth ?? 0;
   // The affine body's `firstCondensationDepth` gate, verbatim: the in-ball
   // eviction terminal is suppressed once the band is open at the
   // candidate's own level (its C0 term already spoke), where the enclosing
   // ball would otherwise read as a hit across its whole interior.
   const firstCondensationDepth = condensation
-    ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
+    ? condensation.depthBand.minDepth + rootDepth
     : Infinity;
   const startR = Math.hypot(x - bcX, y - bcY, z - bcZ);
   const sphereBound = startR - R;
@@ -5636,6 +5769,7 @@ function descendFold(
         }
         for (let j = 0; j < levelMaps.length; j++) {
           const map = levelMaps[j];
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }

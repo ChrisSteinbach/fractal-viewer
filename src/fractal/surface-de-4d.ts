@@ -69,8 +69,11 @@ import {
   emitterOnlySurfaceBandRefusal,
   emitterOnlySurfaceScheduleRefusal,
   pureFoldVariation,
+  rootVisibleProbeIndices,
   surfaceChaosAllows,
   surfaceFoldRadii,
+  surfaceRootHides,
+  transformHidesAtRoot,
 } from "./surface-de";
 import type {
   MapSigmas,
@@ -1235,6 +1238,9 @@ export interface SurfaceDE4Map {
   baseIndex: number;
   /** Compact graph-directed state; absent on chi-free and scheduled B maps. */
   stateIndex?: number;
+  /** The map's top-level piece is never drawn: `SurfaceDEMap.rootHidden`,
+   * read through the same `surfaceRootHides`. */
+  rootHidden?: true;
   /** Per-component certified ball for the DESCENT's local frame, the 3D
    * `SurfaceDEMap.stateBoundCenter`/`stateBoundRadius` twins (`Vec4`
    * because this module's points are 4D). The centre is the component's
@@ -1816,6 +1822,7 @@ export function buildSurfaceDE4(
       sigmaMin,
       baseIndex: i,
       ...(hasChaos ? { stateIndex: maps.length } : {}),
+      ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
       foldKind,
       foldInvW: fold ? 1 / fold.weight : 1,
       foldSigma: fold ? Math.abs(fold.weight) * sigmaMin : sigmaMin,
@@ -2016,6 +2023,9 @@ export function buildSurfaceDE4(
           radius: emitterSigmas.max * shapeBoundingRadius(t.emitter!),
           baseIndex: i,
           shadeIndex: shadeIndices.get(i)!,
+          ...(transformHidesAtRoot(transforms[i])
+            ? { rootHidden: true as const }
+            : {}),
         });
         emitterCopyBaseIndices.push(i);
       }
@@ -2387,8 +2397,18 @@ export function buildSurfaceDE4(
   const patternSampleCount = options.boundsOnly
     ? 0
     : SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT;
+  const patternVisible = rootVisibleProbeIndices(
+    transforms,
+    probe.transformIndices,
+    probe.count,
+  );
   for (let i = 0; i < patternSampleCount; i++) {
-    const at = i * patternStride;
+    const at =
+      patternVisible === null
+        ? i * patternStride
+        : patternVisible[
+            Math.floor((i * patternVisible.length) / patternSampleCount)
+          ];
     patternSamples.push(
       surfaceNativeCarriers4Raw(carrierFrame, [
         probe.positions[at * 3],
@@ -2673,6 +2693,8 @@ function surfaceAffineNativeCarriers4(
   point: Vec4,
 ): SurfaceNativeCarriers4 {
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   const chainX = [point[0], 0, 0, 0];
   const chainY = [point[1], 0, 0, 0];
   const chainZ = [point[2], 0, 0, 0];
@@ -2725,6 +2747,7 @@ function surfaceAffineNativeCarriers4(
           sw = sector[3];
         }
         for (const map of levelMaps) {
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }
@@ -2814,6 +2837,8 @@ function surfaceFoldNativeCarriers4(
   point: Vec4,
 ): SurfaceNativeCarriers4 {
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   let chX = point[0];
   let chY = point[1];
   let chZ = point[2];
@@ -2857,6 +2882,7 @@ function surfaceFoldNativeCarriers4(
         sw = sector[3];
       }
       for (const map of levelMaps) {
+        if (surfaceRootHides(map, depth, rootDepth)) continue;
         if (!inB && !surfaceChaosAllows(de.chaos, chState, map.stateIndex!)) {
           continue;
         }
@@ -3337,6 +3363,8 @@ function scheduledCondensationTerm4(
   if (!de.condensation) return Infinity;
   const aDepth = depth - (de.schedule?.depth ?? 0);
   if (aDepth < 0) return Infinity;
+  // The A root carries the wildcard, so word depth 0, where a hidden emitter
+  // is skipped, always takes this branch.
   if (!de.chaos || currentState === SURFACE_CHAOS_WILDCARD) {
     return condensationTerm4(de.condensation, aDepth, scale, x, y, z, w);
   }
@@ -3433,6 +3461,7 @@ function expandPreBandStamps4(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const map = levelMaps[j];
+      if (surfaceRootHides(map, depth + 1, schedDepth)) continue;
       if (!inB && !surfaceChaosAllows(de.chaos, eState, map.stateIndex!)) {
         continue;
       }
@@ -3547,6 +3576,7 @@ function expandPreBandStampsFold4(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const map = levelMaps[j];
+      if (surfaceRootHides(map, depth + 1, schedDepth)) continue;
       if (!inB && !surfaceChaosAllows(de.chaos, eState, map.stateIndex!)) {
         continue;
       }
@@ -3856,6 +3886,8 @@ function descend4(
   // sector scratch (point quadruple + slab half-extent), hoisted here so
   // the hot loop never allocates.
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   const sweep = [0, 0, 0, 0];
   const sweepExt = new Float64Array(4);
 
@@ -3863,7 +3895,7 @@ function descend4(
   const condensation = de.condensation;
   // The 3D body's `firstCondensationDepth` gate, verbatim.
   const firstCondensationDepth = condensation
-    ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
+    ? condensation.depthBand.minDepth + rootDepth
     : Infinity;
   const startR = segmentRadius(x, y, z, w, ext);
   const sphereBound = startR - R;
@@ -4127,6 +4159,7 @@ function descend4(
         }
         for (let j = 0; j < levelMaps.length; j++) {
           const map = levelMaps[j];
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }
@@ -4759,6 +4792,8 @@ function descend4Refined(
   // descent body's sector scratch; `refinedCert` below carries its OWN pair,
   // because it sweeps from INSIDE the candidate loop where these are live.
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   const sweep = [0, 0, 0, 0];
   const sweepExt = new Float64Array(4);
 
@@ -4766,7 +4801,7 @@ function descend4Refined(
   const condensation = de.condensation;
   // The 3D body's `firstCondensationDepth` gate, verbatim.
   const firstCondensationDepth = condensation
-    ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
+    ? condensation.depthBand.minDepth + rootDepth
     : Infinity;
   const startR = segmentRadius(x, y, z, w, ext);
   const sphereBound = startR - R;
@@ -4864,6 +4899,7 @@ function descend4Refined(
       }
       for (let j = 0; j < levelMaps.length; j++) {
         const mapJ = levelMaps[j];
+        if (surfaceRootHides(mapJ, depth, rootDepth)) continue;
         if (
           !inB &&
           !surfaceChaosAllows(de.chaos, currentState, mapJ.stateIndex!)
@@ -5161,6 +5197,7 @@ function descend4Refined(
         }
         for (let j = 0; j < levelMaps.length; j++) {
           const map = levelMaps[j];
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }
@@ -5852,6 +5889,8 @@ function refinedCertValue4(
   currentState: number,
 ): number {
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   const inB = de.schedule !== undefined && depth < de.schedule.depth;
   const levelMaps = inB ? de.schedule!.maps : de.maps;
   const sectorOrder = inB ? 1 : order;
@@ -5891,6 +5930,7 @@ function refinedCertValue4(
     }
     for (let j = 0; j < levelMaps.length; j++) {
       const mapJ = levelMaps[j];
+      if (surfaceRootHides(mapJ, depth, rootDepth)) continue;
       if (
         !inB &&
         !surfaceChaosAllows(de.chaos, currentState, mapJ.stateIndex!)
@@ -6313,13 +6353,15 @@ function descendFold4(
   }
 
   const { order, stepBack } = de.symmetry;
+  // The first A level, where a hidden map is not admitted.
+  const rootDepth = de.schedule?.depth ?? 0;
   const R = de.boundingRadius;
   const condensation = de.condensation;
   // The affine bodies' `firstCondensationDepth` gate — descendFold4 had
   // missed it when the affine bodies gated the evicted-subtree terminal,
   // so its in-ball eviction folded the enclosure ball at band-open levels too.
   const firstCondensationDepth = condensation
-    ? condensation.depthBand.minDepth + (de.schedule?.depth ?? 0)
+    ? condensation.depthBand.minDepth + rootDepth
     : Infinity;
   const startR = segmentRadius(x, y, z, w, FOLD_EXT4);
   const sphereBound = startR - R;
@@ -6429,6 +6471,7 @@ function descendFold4(
         }
         for (let j = 0; j < levelMaps.length; j++) {
           const map = levelMaps[j];
+          if (surfaceRootHides(map, depth, rootDepth)) continue;
           if (!inB && !surfaceChaosAllows(de.chaos, pState, map.stateIndex!)) {
             continue;
           }
