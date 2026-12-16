@@ -8106,6 +8106,13 @@ export class FractalScene {
    */
   probeSurfaceProgram(): boolean {
     const size = this.renderer.getDrawingBufferSize(DRAW_SIZE);
+    // The probe takes the preview target, so nothing from the session before
+    // may go on using it. A re-entry never deactivates the mode: its last
+    // preview, still in flight, finished into this one pixel and stretched
+    // it over the canvas. The retained image is gone for the same reason.
+    this.abandonSurfacePreview();
+    if (this.surfacePresentation?.color === this.surfacePreviewTarget.texture)
+      this.surfacePresentation = null;
     sizeTarget(this.surfacePreviewTarget, 1, 1);
     this.setSurfaceFrameUniforms("preview", 1, size.y);
     const target = this.surfacePreviewTarget;
