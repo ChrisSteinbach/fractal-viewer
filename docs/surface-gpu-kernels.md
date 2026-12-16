@@ -368,16 +368,39 @@ on 15 with the expansion. Readings above that reference rose from 1,048 to 1,183
 with the same worst case (0.345): the beam drops pieces whether or not the band
 is closed, and the negative ball had covered for some of them.
 
-KNOWN DEFECT, shared by every engine (open: fr-w4su): the expansion's sector
-loop re-seeds its point each pass, so it only ever checks sectors 0 and 1. At
-order 3 and up that can read past a stamp: on an order-6 scene of three plain
-maps, 19 of 5,011 queries, by up to 0.171. Carrying the point across the sectors
-is NOT the fix by itself. It cut that to 9, but a grandchild just outside its
-ball folds the unrefined `scale * (r - R)`, which is zero at the ball's edge,
-and the added sectors drew those balls as shells: 4 queries read false surface
-and the app showed fins across a clean scene. Refining those certificates by a
-level removed the shells and gave the overshoots back (18). On fold scenes the
-choice moves almost nothing.
+THE EXPANSION SWEEPS EVERY SECTOR AND REFINES WHAT IT FINDS. Its sector loop
+used to re-seed the point each pass, so in every engine it checked sectors 0
+and 1 only, and at order 3 and up it could read past a stamp. Carrying the point
+across is not a fix by itself: a grandchild just outside its ball then folds the
+plain `scale * (r - R)`, which is zero at the ball's edge, and the added sectors
+drew those balls as shells (the app showed glossy fins across a clean scene). The
+walk refines that certificate everywhere else, so the affine expansions now call
+the same `refinedCert`. The fold expansions keep the plain one, as their walk
+does; refining there moved the count of false surface by at most one query on
+four fold scenes.
+
+On the LAST level of a finite band there is no certificate, and the expansion
+then dropped a grandchild outside its ball altogether, stamp included. The walk
+folds every child's C0 term there, and now so does the expansion.
+
+Measured against an exact branch-and-bound distance on three plain maps, order 6,
+refined estimator:
+
+| Band         | Before                        | Sweep alone                 | Now                         |
+| ------------ | ----------------------------- | --------------------------- | --------------------------- |
+| level 2 only | 48 of 5,892 too far, by 0.154 | 0                           | 0                           |
+| level 2 up   | 19 of 5,011 too far, by 0.171 | 9, by 0.064, and 4 in shell | 18, by 0.115, none in shell |
+
+The 18 are the beam's, not the expansion's: the same scene with all levels on
+never expands anything and reads 19 too far, by the same 0.171. The sweep alone
+looked better only because its false shells covered for them. A finite band is
+exact: 1,500 queries of a twenty-map crowd at order 3 read none past a stamp, in
+both dimensions and both estimators, where 11 to 15 did. The cost is not
+measurable on the CPU (46 us a query before and after).
+
+The plain 4D descent had a slip of its own. Its rank-3/4 ladder handed on an
+evicted piece's scale and radius but not its point or state, so it expanded a
+different piece. The refined descent, the one the app draws, did not.
 
 What is left is f32 itself. Crowded folds hold many branches whose region floors
 are equal in exact arithmetic, and rounding decides which of a pair is pruned or

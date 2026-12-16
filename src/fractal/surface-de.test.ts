@@ -6069,3 +6069,119 @@ describe("a fold descent with an emitter", () => {
     expect(worst).toBeLessThan(1e-9);
   });
 });
+
+describe("stamps past evicted pieces on a kaleidoscope", () => {
+  const stampBall = (position: Vec3, radius: number): Transform => ({
+    id: 60,
+    position,
+    rotation: [0, 0, 0],
+    scale: [0.5, 0.5, 0.5],
+    emitter: {
+      parts: [{ primitive: { kind: "sphere", radius }, combine: "union" }],
+    },
+  });
+
+  it.each([
+    ["plain", estimateDistance, []],
+    ["refined", estimateDistanceRefined, []],
+    ["fold descent", estimateDistance, ["boxfold"]],
+  ] as const)(
+    "never reads past one in any sector (%s)",
+    (_, estimate, folds) => {
+      // Twenty crowded maps, three sectors, and a band holding level 2 alone:
+      // the beam evicts most in-ball pieces one level short of it. A fold map
+      // only adds stamps to the ones posed here.
+      const centre: Vec3 = [1.6, 0.4, 0];
+      const crowd = Array.from({ length: 20 }, (_, i): Transform => ({
+        id: 101 + i,
+        position: [
+          0.5 * Math.cos(2.4 * i),
+          0.5 * Math.sin(2.4 * i),
+          0.05 * (i - 9.5),
+        ],
+        rotation: [0, 0, 0],
+        scale: [0.6, 0.6, 0.6],
+      }));
+      const de = buildSurfaceDE(
+        [
+          ...crowd,
+          ...folds.map((type): Transform => ({
+            id: 200,
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [0.5, 0.5, 0.5],
+            variations: [{ type, weight: 0.8 }],
+          })),
+          stampBall(centre, 0.5),
+        ],
+        null,
+        { order: 3, plane: "xz" },
+        { condensationDepthBand: { minDepth: 2, maxDepth: 2 } },
+      );
+      const sectors = ([x, y, z]: Vec3): Vec3[] =>
+        [0, 1, 2].map((k) => {
+          const c = Math.cos((2 * Math.PI * k) / 3);
+          const s = Math.sin((2 * Math.PI * k) / 3);
+          return [c * x + s * z, y, c * z - s * x];
+        });
+      const images = (points: Vec3[]): Vec3[] =>
+        points.flatMap((p) =>
+          crowd.flatMap(({ position }) =>
+            sectors([
+              0.6 * p[0] + position[0],
+              0.6 * p[1] + position[1],
+              0.6 * p[2] + position[2],
+            ]),
+          ),
+        );
+      const stamps = images(images(sectors(centre)));
+      const radius = 0.5 * 0.5 * 0.6 * 0.6;
+      // Two queries random ones rarely match: the nearest stamp of the first
+      // hangs off a piece just outside its ball, and the fold descent evicts
+      // the piece that holds the second's.
+      const rng = mulberry32(4);
+      const axis = (): number => (rng() - 0.5) * 2 * de.boundingRadius;
+      const queries = Array.from({ length: 400 }, (): Vec3 => [
+        axis(),
+        axis(),
+        axis(),
+      ]);
+      queries.push([0.102, 0.938, -1.095], [0.625, 0.301, -0.713]);
+      let worst = -Infinity;
+      for (const q of queries) {
+        let nearest = Infinity;
+        for (const c of stamps) {
+          const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]);
+          if (d < nearest) nearest = d;
+        }
+        worst = Math.max(
+          worst,
+          estimate(de, q) - Math.max(0, nearest - radius),
+        );
+      }
+      expect(worst).toBeLessThan(1e-9);
+    },
+  );
+
+  it("never draws an escaped piece's ball as a shell", () => {
+    // The nearest surface is 0.31 away. Covering all six sectors with the
+    // plain certificate scale * (r - R) read 0.0014 here, a hit.
+    const de = buildSurfaceDE(
+      [
+        ...[0, 1, 2].map((i): Transform => ({
+          id: i + 1,
+          position: [0.9 + 0.25 * i, 0.3 * i, 0.2 * i],
+          rotation: [0, 0, 0],
+          scale: [0.45, 0.45, 0.45],
+        })),
+        stampBall([1.4, 0.5, 0.3], 0.4),
+      ],
+      null,
+      { order: 6, plane: "xz" },
+      { condensationDepthBand: { minDepth: 2 } },
+    );
+    expect(
+      estimateDistanceRefined(de, [-0.028, 1.397, -1.075]),
+    ).toBeGreaterThan(0.1);
+  });
+});

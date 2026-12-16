@@ -7140,8 +7140,8 @@ fn trapValue(best: f32, cross: f32) -> f32 {
         let img = ${core4 ? "mapApply4(m, pre)" : "mapApply(m, pre)"};
         let r = length(img${core4 ? "" : " - ball.xyz"});
         let childScale = eScale * sigma;
-        if (r > ball.w) {
-          acc = min(acc, max(select(childScale * (r - ball.w), 1e30, gLast), floorCert));
+        if (!gLast && r > ball.w) {
+          acc = min(acc, max(childScale * (r - ball.w), floorCert));
         } else {
           acc = min(acc, condensationTerm(img, childScale, childDepth${
             chaos ? ", childState" : ""
@@ -7288,28 +7288,36 @@ ${
     : "  return loopDepth + 1u >= params.condDepthMin;"
 }
 }
-
+`
+    : "";
+  // The stamp expansion, a thunk because an affine core's refinement takes the
+  // body's half-extent register, settled further down.
+  const condensationExpandText = (): string =>
+    condensationShapes
+      ? `
 // The oracle's expandPreBandStamps: one Hutchinson level past an evicted
 // in-ball candidate whose level is still below the band, when the band
 // opens exactly at the level below it (the call sites test
 // condensationBandOpenAtNextDepth(depth + 1u) beside their own
 // !condensationBandOpenAtNextDepth(depth) gate). Each (sector, map)
-// grandchild folds its escape certificate when it leaves its ball — the
-// same last-level gate the walk's own certificates carry, one level
-// deeper — and the C0 term at the band's first enabled level otherwise.
+// grandchild folds its escape certificate when it leaves its ball — refined
+// on the affine cores, plain on the fold cores, as each walk's own are, under
+// the same last-level gate one level deeper — and the C0 term at the band's
+// first enabled level otherwise. The last level has no certificates, so there
+// every grandchild folds its C0 term.
 // Deeper pre-band levels keep the bare ball terminal (the call sites'
 // else branch). The child arithmetic mirrors the descent's own (un-post,
 // base inverse, the map's or the child's state ball), so the two cannot
 // drift.${
-        foldCore
-          ? `
+          foldCore
+            ? `
 // A fold core's grandchildren are its maps' fold BRANCHES, decoded here from
 // the branch index alone: the frontier hoists the same terms across a map's
 // branches and adds its bookkeeping, neither of which this rare path needs.
 // Each branch carries the frontier's floor-vs-best prune and floor-raised
 // certificate, measured against the LEVEL ball as the frontier does.`
-          : ""
-      }
+            : ""
+        }
 ${
   schedule
     ? `// The grandchild's level is depth + 1, which can be the A root or still
@@ -7321,23 +7329,23 @@ ${
   var acc = best;
   let childDepth = depth + 2u;
   let gLast = params.mapCount > 0u && !condensationHasFuture(depth + 3u);
+  var sQ = eQ;
   for (var k = 0u; k < ${schedule ? "scheduleSymOrder(depth + 1u)" : "params.symOrder"}; k++) {
-    var sQ = eQ;
     if (k > 0u) {
       sQ = ${core4 ? "stepSector4(sQ)" : "stepSector(sQ)"};
     }
     for (var j = ${schedule ? "scheduleMapStart(depth + 1u); j < scheduleMapEnd(depth + 1u)" : "0u; j < params.mapCount"}; j++) {
 ${rootHiddenExpandGate("      ")}${
-        chaos
-          ? `      if (!chaosAllows(j, eState)) {
+          chaos
+            ? `      if (!chaosAllows(j, eState)) {
         continue;
       }
 `
-          : ""
-      }${
-        foldCore
-          ? condensationExpandFoldBody
-          : `      let m = maps[j];
+            : ""
+        }${
+          foldCore
+            ? condensationExpandFoldBody
+            : `      let m = maps[j];
       let img = ${core4 ? "mapApply4(m, mapUnpost4(m, sQ))" : "mapApply(m, mapUnpost(m, sQ))"};
       let childState = ${chaos ? "chaosChildState(depth + 1u, j)" : "0u"};
       let r = length(img - ${
@@ -7370,10 +7378,11 @@ ${rootHiddenExpandGate("      ")}${
             : "params.boundingRadius"
       };
       let childScale = eScale * m.p0.x;
-      if (r > ballR) {
-        let gcert = select(childScale * (r - certR), 1e30, gLast);
-        if (gcert < acc) {
-          acc = gcert;
+      if (!gLast && r > ballR) {
+        if (childScale * (r - certR) < acc) {
+          acc = min(acc, refinedCert(img, ${core4 && bodySlabExt ? "vec4f(0.0), " : ""}r, childScale, childDepth${
+            chaos ? ", childState" : ""
+          }));
         }
       } else {
         let term = condensationTerm(img, childScale, childDepth${
@@ -7384,12 +7393,12 @@ ${rootHiddenExpandGate("      ")}${
         }
       }
 `
-      }    }
+        }    }
   }
   return acc;
 }
 `
-    : "";
+      : "";
   // Shade-only descents attribute material A-ROOTED, the GLSL
   // condensationFoldHit's convention (docs/surface-glsl-tracers.md,
   // "Condensation material attribution"): every term folds into the
@@ -20088,7 +20097,7 @@ ${tilingProbeWrapText}`
 
   return /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${stateBoundHelperText}
 
-${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${tiledBodyBlock}${marchSample ? `\n${balloon ? inversionDistanceShaderSource("wgsl") : ""}\n${sampleLensText}\n${sampleOuterText}` : ""}
+${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${condensationExpandText()}${tiledBodyBlock}${marchSample ? `\n${balloon ? inversionDistanceShaderSource("wgsl") : ""}\n${sampleLensText}\n${sampleOuterText}` : ""}
 ${finiteCore && mode === "march" ? `${finiteGeneral ? finiteSolidGeneralTransportSource(core4 ? 4 : 3, finiteGeneral, finiteLevel ?? 0) : finiteSolidTransportSource(core4 ? 4 : 3, opts.finiteCacheCrossings)}\n` : ""}${entry}
 ${siGlassChunk ? siTransportWorkNames(opticsBlock) : opticsBlock}${opaqueTerminalText}`;
 }

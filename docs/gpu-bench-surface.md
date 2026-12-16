@@ -68,15 +68,17 @@ band and the min-union without weakening or replacing the existing escape
 classifiers. There is deliberately no bulb row: geometry is refused for power
 maps while the trap's color channel stays available.
 
-Opacity 0 on a map (root visibility) appends twenty eval rows, `rootHidden*3`
-and `rootHidden*4`: ten fixtures through the 3D cores and the same ten, lifted
-in w and cut at a posed slice, through the 4D ones (`root-hidden.ts`). They
-cover the affine and fold cores, a kaleidoscope, an xaos graph, a schedule, a
+Opacity 0 on a map (root visibility) appends twenty-four eval
+rows, `rootHidden*3` and `rootHidden*4`: twelve fixtures through the 3D cores
+and the same twelve, lifted in w and cut at a posed slice, through the 4D ones
+(`root-hidden.ts`). They cover the affine and fold cores, a kaleidoscope, an xaos graph, a schedule, a
 hidden shape emitter, and two crowded B prefixes, one under a condensation band
 that opens below the root and one two levels deep. Two more crowd all three fold
 kinds under a closed band, with sectors, a xaos graph and a post-affine on one
 and a B prefix on the other: they are the only rows that reach the fold cores'
-stamp expansion. A program loses nothing sound when it drops the gate from its
+stamp expansion. The last two crowd plain maps at order 6, under a band of level
+2 alone and an open one, and are the only rows that see the expansion past its
+second sector. A program loses nothing sound when it drops the gate from its
 one-level certificate or its pre-band expansion, so only the crowded rows decide
 those two. They and the second fold band row are the only rows that evict an
 in-ball candidate inside a schedule. Each row also refuses to run with fewer
