@@ -186,14 +186,17 @@ schedule, xaos and posts together 58,214 to 58,755; 4D 17,907 to 18,087, and
 
 Space tiling makes the largest programs, and they do not all sit under 65,536
 bytes. The worst is 3D `h3` with a clip, lens, floor, finish, pattern,
-condensation, schedule, xaos and posts: 65,990 bytes without the gate and
-66,531 with it. Cinematic lighting on top makes it 73,435 and 73,976. Of 2,496
-combinations without cinematic lighting, 4 pass 65,536 without the gate and 10
-with it; the largest 4D one is 51,547. That figure is this project's margin,
-not the crash, which is near 80 KB: on an RX 7900 XTX (radeonsi, 2026-12-16)
-the four `h3` sizes above and their `a3` counterparts all linked, in 6.6 to
-8.3 s each for the `a3` ones. About 6 KB is left before the crash, so measure
-the tiled program, not the untiled one, before adding text to either arm.
+condensation, schedule, xaos and posts: 65,990 bytes without the gate and 66,531
+with it. Cinematic lighting on top makes it 73,435 and 73,976. The fold arm's
+stamp expansion has since added 1,279 to each, so the largest is 75,255. Of
+2,496 combinations without cinematic lighting, 16 pass 65,536 without the gate
+and 22 with it (4 and 10 before the expansion); the largest 4D one is 51,547.
+That figure is this project's margin, not the crash, which is near 80 KB: on an
+RX 7900 XTX (radeonsi, 2026-12-16) the four `h3` sizes measured before the
+expansion and their `a3` counterparts all linked, in 6.6 to 8.3 s each for the
+`a3` ones, and so did the 75,255 and its `a3` counterpart. Under 5 KB is left
+before 80,000, so measure the tiled program, not the untiled one, before adding
+text to either arm.
 
 Without a hidden
 map the emitted source was compared with the previous commit's over 120
@@ -1447,15 +1450,25 @@ count, and Gearworks' three recursive maps (which never evict at depth 0)
 keep their working first-level-3 band. The residual: bands opening 4+
 deep over admitted map counts keep bare terminals at the deeper pre-band
 levels, whose folds shrink with the accumulated contraction and are masked
-by tight balls. In the GLSL tracers the affine arms carry the expansion
-(`condensationExpandStamps`, the descent loop's own child arithmetic) and
-the fold arm carries the GATE ONLY — its branch decode's second copy
-pushed the fold+tiling+condensation program past the 65,536-byte emitted
-ceiling (measured 67,138 on the 336-combination sweep), so a pre-band
-eviction keeps the ball terminal there, disclosed against the oracle.
-The WGSL affine/affine4 cores carry the expansion
-(`condensationExpandStamps`, bench-pinned); the fold/fold4 cores carry the
-gate only, the same owed port.
+by tight balls. Every arm carries the expansion: the GLSL tracers'
+`condensationExpandStamps` (one body, whose fold half compiles under
+`SURFACE_FOLDS`) and the four WGSL descent cores' (bench-pinned).
+
+The fold arm got it last. It had been left out to keep the
+fold+tiling+condensation program under 65,536 emitted bytes, and the largest of
+the 336 tiled combinations the suite sweeps had 224 of them left. Root
+visibility, posts and cinematic lighting had already taken shipped programs past
+that line, to 73,976, and they link, so the sweep's bound is now 67,000 and the
+line is the margin, not a reason. The expansion costs 1,279 bytes on the largest
+program: `h3` with every arm on goes from 73,976 to 75,255, and `h3` and `a3`
+both linked on the RX 7900 XTX in 5 to 8 s.
+
+THE FOLD ARM WITH EMITTERS HAD NEVER COMPILED WITHOUT A SCHEDULE. The evicted
+piece's scale was read under `SURFACE_CONDENSATION` from the commit that added
+emitters and declared only under `SURFACE_SCHEDULE`, so the driver refused the
+program (`'evScale' : undeclared identifier`). 3D fold scenes prefer WebGPU, so
+only the WebGL fallback met it. The evicted tuple is now declared by the arm
+that reads it, and `surface-material.test.ts` checks that pairing.
 
 Mesh-bearing trap or condensation bodies call the same catalog-indexed
 `shapeMeshSdf` seam. The material lazily creates one cached 64³ R32F

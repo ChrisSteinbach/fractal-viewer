@@ -6494,7 +6494,12 @@ fn rootHides(j: u32, depth: u32) -> bool {
   }
   // Stage-2's packed center-specific metadata and stationary-root radii do
   // not certify B levels. Keep the known-safe stage-1 path for schedules.
-  const bnbStage2 = requestedBnbStage2 && schedule === null;
+  // Condensation keeps it too: the skips drop a damped C0 term the oracle
+  // folds (descendFold's hoist comment).
+  const bnbStage2 =
+    requestedBnbStage2 &&
+    schedule === null &&
+    (opts.condensation?.emitters.length ?? 0) === 0;
   let condensationShapes: readonly ShapeSpec[] | null = null;
   if (opts.condensation && opts.condensation.emitters.length > 0) {
     const codegenCondensation = opts.condensation;
@@ -7056,6 +7061,94 @@ fn trapValue(best: f32, cross: f32) -> f32 {
 
 `
     : "";
+  const foldCore = core === "fold" || core === "fold4";
+  const vecF = core4 ? "vec4f" : "vec3f";
+  const vecU = core4 ? "vec4u" : "vec3u";
+  // The stamp expansion's per-map body on the fold cores: every fold branch
+  // of the map, `expandPreBandStampsFold`/`Fold4` term for term.
+  const condensationExpandFoldBody = `      let m = maps[j];
+      let childState = ${chaos ? "chaosChildState(depth + 1u, j)" : "0u"};
+      let ball = ${
+        schedule
+          ? "scheduleBound(childDepth)"
+          : "vec4f(params.boundCenter, params.boundingRadius)"
+      };
+      let preQ = ${core4 ? "mapUnpost4(m, sQ)" : "mapUnpost(m, sQ)"};
+      let kind = u32(m.p0.w);
+      var branchCount = 1u;
+      if (kind == 1u) {
+        branchCount = ${core4 ? "81u" : "27u"};
+      } else if (kind == 2u) {
+        branchCount = 3u;
+      } else if (kind == 3u) {
+        branchCount = ${core4 ? "243u" : "81u"};
+      }
+      let regionScale = eScale * m.p0.z / m.p0.x * m.fold.w;
+      let fr = foldRadiiOf(m.fold);
+      let u = preQ * m.p0.y;
+      let ru = length(u);
+      for (var b = 0u; b < branchCount; b++) {
+        var pre = preQ;
+        var sigma = m.p0.x;
+        var branchRd = 0.0;
+        if (kind != 0u) {
+          pre = u;
+          sigma = 1.0;
+          if (kind != 1u) {
+            let s = select(b, b / ${core4 ? "81u" : "27u"}, kind == 3u);
+            if (s == 0u) {
+              branchRd = max(fr.fixedR - ru, 0.0);
+            } else if (s == 1u) {
+              pre = fr.innerScale * u;
+              sigma = fr.innerSigma;
+              branchRd = max(ru - fr.outputR, 0.0);
+            } else {
+              if (ru < fr.midMinR) {
+                if (!gLast) {
+                  acc = min(acc, max(regionScale * (fr.fixedR - ru), eFloor));
+                }
+                if (kind == 3u) {
+                  b += ${core4 ? "80u" : "26u"};
+                }
+                continue;
+              }
+              pre = u * (fr.fixedR2 / (ru * ru));
+              sigma = ru * fr.invFixedR;
+              branchRd = max(max(fr.fixedR - ru, ru - fr.outputR), 0.0);
+            }
+          }
+          if (kind != 2u) {
+            let sel = ${
+              core4
+                ? "vec4u(b, b / 3u, b / 9u, b / 27u) % vec4u(3u)"
+                : "vec3u(b, b / 3u, b / 9u) % vec3u(3u)"
+            };
+            let isIn = sel == ${vecU}(0u);
+            let isUp = sel == ${vecU}(1u);
+            let dUp = max(pre - fr.wall, ${vecF}(0.0));
+            let dDn = max(-fr.wall - pre, ${vecF}(0.0));
+            let dd = select(select(dDn, dUp, isUp), max(dUp, dDn), isIn);
+            pre = select(select(-fr.wall2 - pre, fr.wall2 - pre, isUp), pre, isIn);
+            branchRd = max(branchRd, sigma * length(dd));
+          }
+          sigma *= m.p0.z;
+        }
+        let floorCert = max(eFloor, regionScale * branchRd);
+        if (floorCert > 0.0 && floorCert >= acc) {
+          continue;
+        }
+        let img = ${core4 ? "mapApply4(m, pre)" : "mapApply(m, pre)"};
+        let r = length(img${core4 ? "" : " - ball.xyz"});
+        let childScale = eScale * sigma;
+        if (r > ball.w) {
+          acc = min(acc, max(select(childScale * (r - ball.w), 1e30, gLast), floorCert));
+        } else {
+          acc = min(acc, condensationTerm(img, childScale, childDepth${
+            chaos ? ", childState" : ""
+          }));
+        }
+      }
+`;
   const condensationHelperText = condensationShapes
     ? `${condensationShapes
         .map((shape, i) =>
@@ -7207,7 +7300,16 @@ ${
 // Deeper pre-band levels keep the bare ball terminal (the call sites'
 // else branch). The child arithmetic mirrors the descent's own (un-post,
 // base inverse, the map's or the child's state ball), so the two cannot
-// drift.
+// drift.${
+        foldCore
+          ? `
+// A fold core's grandchildren are its maps' fold BRANCHES, decoded here from
+// the branch index alone: the frontier hoists the same terms across a map's
+// branches and adds its bookkeeping, neither of which this rare path needs.
+// Each branch carries the frontier's floor-vs-best prune and floor-raised
+// certificate, measured against the LEVEL ball as the frontier does.`
+          : ""
+      }
 ${
   schedule
     ? `// The grandchild's level is depth + 1, which can be the A root or still
@@ -7215,7 +7317,7 @@ ${
 // the composite's, which is what the plain params hold under a schedule.
 `
     : ""
-}fn condensationExpandStamps(eQ: ${core4 ? "vec4f" : "vec3f"}, eScale: f32, depth: u32, eState: u32, best: f32) -> f32 {
+}fn condensationExpandStamps(eQ: ${core4 ? "vec4f" : "vec3f"}, eScale: f32, depth: u32, eState: u32, ${foldCore ? "eFloor: f32, " : ""}best: f32) -> f32 {
   var acc = best;
   let childDepth = depth + 2u;
   let gLast = params.mapCount > 0u && !condensationHasFuture(depth + 3u);
@@ -7232,7 +7334,10 @@ ${rootHiddenExpandGate("      ")}${
       }
 `
           : ""
-      }      let m = maps[j];
+      }${
+        foldCore
+          ? condensationExpandFoldBody
+          : `      let m = maps[j];
       let img = ${core4 ? "mapApply4(m, mapUnpost4(m, sQ))" : "mapApply(m, mapUnpost(m, sQ))"};
       let childState = ${chaos ? "chaosChildState(depth + 1u, j)" : "0u"};
       let r = length(img - ${
@@ -7278,7 +7383,8 @@ ${rootHiddenExpandGate("      ")}${
           acc = term;
         }
       }
-    }
+`
+      }    }
   }
   return acc;
 }
@@ -15811,12 +15917,24 @@ ${
             // the kept set folds plain: escaped tuples their
             // (floor-raised) certificate, in-sphere tuples their floor.
             var evR = 0.0;
-${condensationShapes ? "            var evScale = 0.0;\n" : ""}            var evCert = 0.0;
+${
+  condensationShapes
+    ? `            var evScale = 0.0;
+            var evQ = vec3f(0.0);
+${chaos ? "            var evState = CHAOS_WILDCARD;\n" : ""}`
+    : ""
+}            var evCert = 0.0;
             var evFloor = 0.0;
             var evHas = false;
             if (keptCount == ${Wstr} && key >= fnWorstKey) {
               evR = r;
-${condensationShapes ? "              evScale = childScale;\n" : ""}              evCert = cert;
+${
+  condensationShapes
+    ? `              evScale = childScale;
+              evQ = img;
+${chaos ? "              evState = childState;\n" : ""}`
+    : ""
+}              evCert = cert;
               evFloor = candFloor;
               evHas = true;
             } else {
@@ -15826,7 +15944,13 @@ ${condensationShapes ? "              evScale = childScale;\n" : ""}            
                 evR = fnR[frontierIx(slot, li)];
 ${
   condensationShapes
-    ? "                evScale = fnScale[frontierIx(slot, li)];\n"
+    ? `                evScale = fnScale[frontierIx(slot, li)];
+                evQ = vec3f(
+                  fnX[frontierIx(slot, li)],
+                  fnY[frontierIx(slot, li)],
+                  fnZ[frontierIx(slot, li)],
+                );
+${chaos ? "                evState = fnState[frontierIx(slot, li)];\n" : ""}`
     : ""
 }                evCert = fnCert[frontierIx(slot, li)];
                 evFloor = fnFloor[frontierIx(slot, li)];
@@ -15875,12 +15999,14 @@ ${chaos ? "              fnState[frontierIx(slot, li)] = childState;\n" : ""}
                 // core had missed):
                 // once the band is open at the candidate's own level its
                 // C0 term has already been folded and the enclosure ball
-                // must not double as a hit. The stamp expansion is not
-                // ported to the fold cores — the branch decode's second
-                // kernel copy is owed with its own bench legs — so a
-                // pre-band eviction keeps the ball terminal here,
-                // disclosed against the oracle.
-                best = min(best, evScale * (evR - R));
+                // must not double as a hit. One level short of the band's
+                // opening the stamp expansion folds the first enabled
+                // stamps' real terms instead.
+                if (condensationBandOpenAtNextDepth(depth + 1u)) {
+                  best = condensationExpandStamps(evQ, evScale, depth, ${chaos ? "evState" : "0u"}, evFloor, best);
+                } else {
+                  best = min(best, evScale * (evR - R));
+                }
                 if (
                   best <= sphereBound ||
                   best * params.finalSigmaMin < bailBelow
@@ -17673,12 +17799,24 @@ ${
             // escaped tuples their (floor-raised) certificate, in-sphere
             // tuples their floor — the drop-fold rule.
             var evR = 0.0;
-${condensationShapes ? "            var evScale = 0.0;\n" : ""}            var evCert = 0.0;
+${
+  condensationShapes
+    ? `            var evScale = 0.0;
+            var evQ = vec4f(0.0);
+${chaos ? "            var evState = CHAOS_WILDCARD;\n" : ""}`
+    : ""
+}            var evCert = 0.0;
             var evFloor = 0.0;
             var evHas = false;
             if (keptCount == ${w}u && key >= fnWorstKey) {
               evR = r;
-${condensationShapes ? "              evScale = childScale;\n" : ""}              evCert = cert;
+${
+  condensationShapes
+    ? `              evScale = childScale;
+              evQ = img;
+${chaos ? "              evState = childState;\n" : ""}`
+    : ""
+}              evCert = cert;
               evFloor = candFloor;
               evHas = true;
             } else {
@@ -17687,7 +17825,11 @@ ${condensationShapes ? "              evScale = childScale;\n" : ""}            
                 slot = fnWorstIdx;
                 evR = fnR[slot];
 ${
-  condensationShapes ? "                evScale = fnScale[slot];\n" : ""
+  condensationShapes
+    ? `                evScale = fnScale[slot];
+                evQ = fnQ[slot];
+${chaos ? "                evState = fnState[slot];\n" : ""}`
+    : ""
 }                evCert = fnCert[slot];
                 evFloor = fnFloor[slot];
                 evHas = true;
@@ -17738,12 +17880,14 @@ ${chaos ? "              fnState[slot] = childState;\n" : ""}
                 // core had missed):
                 // once the band is open at the candidate's own level its
                 // C0 term has already been folded and the enclosure ball
-                // must not double as a hit. The stamp expansion is not
-                // ported to the fold cores — the branch decode's second
-                // kernel copy is owed with its own bench legs — so a
-                // pre-band eviction keeps the ball terminal here,
-                // disclosed against the oracle.
-                best = min(best, evScale * (evR - R));
+                // must not double as a hit. One level short of the band's
+                // opening the stamp expansion folds the first enabled
+                // stamps' real terms instead.
+                if (condensationBandOpenAtNextDepth(depth + 1u)) {
+                  best = condensationExpandStamps(evQ, evScale, depth, ${chaos ? "evState" : "0u"}, evFloor, best);
+                } else {
+                  best = min(best, evScale * (evR - R));
+                }
                 if (
                   best <= sphereBound ||
                   best * params.final4SigmaMin < bailBelow

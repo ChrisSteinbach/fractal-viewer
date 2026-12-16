@@ -24,9 +24,23 @@ import { surfaceScheduleKernelSpec } from "./schedule";
  * 85 (4D 91) and the expansion on 35 (63), where the shipped Sponge of Ferns
  * prefix moved 2 and none. They are also the only rows in the bench that
  * evict an in-ball candidate inside a schedule, which is how the expansion
- * reading the composite's ball and the A maps there was found. No fold row
- * carries a band under a schedule: the fold cores have no expansion
- * (`docs/surface-gpu-kernels.md`), so a crowded one disagrees by design.
+ * reading the composite's ball and the A maps there was found.
+ *
+ * The two fold BAND rows hold the fold cores' own expansion, which decodes
+ * every fold branch of the level below an evicted piece. Over 700 queries a
+ * kernel that folds the bare ball terminal there instead reads 350 of the
+ * first row's too near (4D 350) and 281 of the second's (276). The region
+ * floors and the prune, removed on their own, move up to 170; the sectors, the
+ * graph and the hidden A root a few each; the expansion's own mid-shell guard
+ * and post-affine none, so only the source tests hold those two.
+ *
+ * Crowded folds are full of branches whose region floors are equal in exact
+ * arithmetic, and f32 can prune or evict the other one of such a pair. Both
+ * answers are sound bounds and can be far apart, so the first row's scale,
+ * reach and ball are a setting where no query does so on either backend (the
+ * WebGL tracer, which no row here runs, flips one of 704). A single failing
+ * query here after a fixture edit is that before it is a kernel fault: 2.4e-7
+ * of noise on the oracle's floors reproduces it exactly.
  */
 export interface SurfaceRootHiddenFixture {
   name: string;
@@ -59,13 +73,17 @@ const corners = (hidden: number | null): Transform[] =>
     corner(i + 1, position, i === hidden ? { opacity: 0 } : {}),
   );
 
-const ball = (hidden: boolean): Transform => ({
+const ball = (
+  hidden: boolean,
+  position: Transform["position"] = [2.2, 1.6, 0],
+  radius = 0.5,
+): Transform => ({
   id: 5,
-  position: [2.2, 1.6, 0],
+  position,
   rotation: [0, 0, 0],
   scale: [0.5, 0.5, 0.5],
   emitter: {
-    parts: [{ primitive: { kind: "sphere", radius: 0.5 }, combine: "union" }],
+    parts: [{ primitive: { kind: "sphere", radius }, combine: "union" }],
   },
   ...(hidden ? { opacity: 0 } : {}),
 });
@@ -78,6 +96,36 @@ const foldCorners = (): Transform[] => [
   corner(2, [-0.9, 0.2, 0.3], { opacity: 0 }),
   corner(3, [0, -0.9, 0]),
 ];
+
+/** One map of each fold kind in turn, crowded enough that the root's level
+ * already holds more in-ball branches than the frontier keeps. The inner
+ * radius is raised so the sphere folds contract at this scale. */
+const foldCrowd = (
+  count: number,
+  scale: number,
+  reach: number,
+  rest: Record<number, Partial<Transform>>,
+): Transform[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: 201 + i,
+    position: [
+      reach * Math.cos(2.4 * i),
+      reach * Math.sin(2.4 * i),
+      0.05 * (i - (count - 1) / 2),
+    ],
+    rotation: [0.2, 0.1 * i, 0],
+    scale: [scale, scale, scale],
+    variations: [
+      (
+        [
+          { type: "boxfold", weight: 0.8 },
+          { type: "spherefold", weight: 0.8, minRadius: 0.8 },
+          { type: "mandelbox", weight: 0.8, minRadius: 0.8 },
+        ] as const
+      )[i % 3],
+    ],
+    ...rest[i],
+  }));
 
 /** Twenty heavily overlapping B maps: most queries sit inside more pieces
  * than the beam keeps, so the descent evicts in-ball candidates one level
@@ -137,6 +185,39 @@ export function surfaceRootHiddenFixtures(): SurfaceRootHiddenFixture[] {
     {
       name: "rootHiddenFold",
       transforms: foldCorners(),
+    },
+    {
+      name: "rootHiddenFoldBand",
+      transforms: [
+        ...foldCrowd(6, 0.45, 0.65, {
+          0: { chaos: [0, 0, 1, 1, 1, 1, 1] },
+          1: { chaos: [1, 1, 0, 0, 1, 1, 1], opacity: 0 },
+          2: { chaos: [1, 1, 1, 1, 0, 0, 1] },
+          3: {
+            chaos: [0, 1, 0, 1, 1, 1, 0],
+            post: {
+              m: [0.96, -0.1, 0, 0.1, 0.96, 0, 0, 0, 0.9],
+              t: [0.1, 0, -0.05],
+            },
+          },
+          4: { chaos: [1, 0, 1, 1, 0, 1, 1] },
+          5: { chaos: [1, 1, 1, 0, 1, 0, 1] },
+        }),
+        ball(false, [2.2, 1.6, 0], 0.8),
+      ],
+      symmetry: { order: 2, plane: "xz" },
+      options: { condensationDepthBand: { minDepth: 2 } },
+    },
+    {
+      name: "rootHiddenFoldBandUnderSchedule",
+      transforms: [
+        ...foldCrowd(3, 0.45, 0.8, { 1: { opacity: 0 } }),
+        ball(false, [1.6, 1.2, 0]),
+      ],
+      options: {
+        schedule: { transforms: crowd(0.5), depth: 1 },
+        condensationDepthBand: { minDepth: 1 },
+      },
     },
   ];
 }

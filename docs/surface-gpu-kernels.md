@@ -319,22 +319,74 @@ attractor and fabricated a surface across its interior. The WGSL cores
 carry the shared `condensationBandOpenAtNextDepth` predicate; the measured
 before/after and the regression are recorded in
 [Surface GLSL tracers](surface-glsl-tracers.md#condensation-shape-arm).
-The stamp expansion closes the gate's closed-band gap in the affine and
-affine4 cores (`condensationExpandStamps`, the (sector, map) grandchild
-sweep — the two-cluster fixture's measured `-0.131` to positive and the
-bench's emitter-only/agreement rows all green on the real driver). Under a
-hybrid schedule the grandchild's level is `depth + 1`, so the sweep reads that
-level's maps, sectors and ball. It first read the A maps and
-`params.boundingRadius`, which under a schedule is the whole composite's ball.
-No bench scene evicted an in-ball candidate inside a B prefix, so nothing saw
-it. On twenty overlapping B maps that was wrong on 97 of 700 queries for an
-open band two B levels deep, 91 of them too FAR (worst 0.22, so a ray could
-step past a surface), and on 70 for a band opening one level below a one-level
-prefix. Both read 0 now, worst 4.5e-7. The CPU oracle and both GLSL tracers
-had it right. Meanwhile the fold and fold4 cores carry the gate only: their evicted terminals are
-now gated (the evicted-subtree terminal gate, which these two bodies had
-missed) but the
-expansion's branch-decode second copy is owed with its own bench legs.
+The stamp expansion closes the gate's closed-band gap in all four descent cores
+(`condensationExpandStamps`, the (sector, map) grandchild sweep, and on the fold
+cores every fold branch of each map — the two-cluster fixture's measured
+`-0.131` to positive and the bench's emitter-only/agreement rows all green on
+the real driver). Under a hybrid schedule the grandchild's level is `depth + 1`,
+so the sweep reads that level's maps, sectors and ball. It first read the A maps
+and `params.boundingRadius`, which under a schedule is the whole composite's
+ball. No bench scene evicted an in-ball candidate inside a B prefix, so nothing
+saw it. On twenty overlapping B maps that was wrong on 97 of 700 queries for an
+open band two B levels deep, 91 of them too FAR (worst 0.22, so a ray could step
+past a surface), and on 70 for a band opening one level below a one-level
+prefix. Both read 0 now, worst 4.5e-7. The CPU oracle and both GLSL tracers had
+it right.
+
+The fold and fold4 cores got the expansion last, and until then folded the bare
+ball terminal. That reads too NEAR, never too far: the terminal is negative
+everywhere inside the ball, so a crowded fold scene whose band opens two levels
+down drew false surface through the ball. On the two fold band fixtures
+(`root-hidden.ts`) it was wrong on 350 and 281 of 700 queries in 3D and 350 and
+276 in 4D. Their expansion decodes a branch from its index alone, with none of
+the frontier's per-map hoists, because it runs only past an eviction. It carries
+the frontier's floor-vs-best prune (a branch whose region floor already reaches
+the running min cannot lower it), in the CPU oracles too. Over 500 queries of
+four crowded fixtures the expansion adds at most 8% to a query's mean branch
+count, but one 4D query paid 40,548 inverses without the prune and 3,304 with
+it.
+
+Porting it found three slips in the CPU oracles. `descendFold4` dropped an
+evicted in-ball piece's region floor once the band was open, where 3D and both
+kernels fold it: up to 18 of 1,500 queries read higher, by up to 0.128 on a
+radius of 3.1, and one of them stepped past the set (0.0710 against a sampled
+point 0.0610 away, pinned in `surface-de-4d.test.ts`).
+`expandPreBandStampsFold4` measured from a xaos component's own centre against
+the level's radius; a fold descent has only the level ball.
+
+And the stage-2 skips are not value no-ops under condensation, in 3D or 4D. A
+skipped candidate's ball certificate cannot advance the min, but its own C0 term
+can: that one is damped to 0.9 of its distance. No shipped kernel carries the
+skips, so the oracles read up to 0.057 above them on up to 7 of 800 queries.
+Both oracles now leave stage 2 off when emitters are present, at 1.1 to 1.6
+times the CPU time of such a fold query, and the `bnbStage2` option does the
+same.
+
+Against a 600-wide beam, which evicts almost nothing, an order-6 scene of three
+fold maps read false surface on 313 of 3,198 queries with the ball terminal and
+on 15 with the expansion. Readings above that reference rose from 1,048 to 1,183
+with the same worst case (0.345): the beam drops pieces whether or not the band
+is closed, and the negative ball had covered for some of them.
+
+KNOWN DEFECT, shared by every engine (open: fr-w4su): the expansion's sector
+loop re-seeds its point each pass, so it only ever checks sectors 0 and 1. At
+order 3 and up that can read past a stamp: on an order-6 scene of three plain
+maps, 19 of 5,011 queries, by up to 0.171. Carrying the point across the sectors
+is NOT the fix by itself. It cut that to 9, but a grandchild just outside its
+ball folds the unrefined `scale * (r - R)`, which is zero at the ball's edge,
+and the added sectors drew those balls as shells: 4 queries read false surface
+and the app showed fins across a clean scene. Refining those certificates by a
+level removed the shells and gave the overshoots back (18). On fold scenes the
+choice moves almost nothing.
+
+What is left is f32 itself. Crowded folds hold many branches whose region floors
+are equal in exact arithmetic, and rounding decides which of a pair is pruned or
+evicted. Both answers are sound bounds, but they can be 0.29 apart. Raising each
+emitter term to its branch's floor did not remove that (the count of sensitive
+queries rose on two of four rows), so the estimator is unchanged and the fixture
+avoids such queries. An RX 7900 XTX and SwiftShader flipped the same queries to
+the same values.
+
 The deep-band admission bound (`condensationDeepBandRefusal`, the CPU
 analyzers') refuses bands opening 3+ past the schedule prefix whose first
 pre-band level evicts past the beam.

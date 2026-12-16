@@ -1,3 +1,4 @@
+import { SURFACE_FOLD_NONE } from "../../fractal/surface-de";
 import type { SurfaceDE } from "../../fractal/surface-de";
 import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
 
@@ -12,14 +13,18 @@ export interface SurfaceChaosKernelSpec {
 /**
  * The per-map STATE-BOUND lane's bench gate (surface-de-gpu.ts's
  * `stateBounds`): on exactly when the app's own routing turns it on — a
- * chaos descent with no hybrid schedule (the affine ladders alone read
- * the lane; the codegen throws for any other core pairing, so a stray
+ * fold-free chaos descent with no hybrid schedule (the affine ladders alone
+ * read the lane; the codegen throws for any other core pairing, so a stray
  * `true` is loud, not silent).
  */
 export function surfaceChaosStateBounds(
-  de: Pick<SurfaceDE | SurfaceDE4, "chaos" | "schedule">,
+  de: Pick<SurfaceDE | SurfaceDE4, "maps" | "chaos" | "schedule">,
 ): boolean {
-  return de.chaos !== undefined && (de.schedule?.depth ?? 0) === 0;
+  return (
+    de.chaos !== undefined &&
+    (de.schedule?.depth ?? 0) === 0 &&
+    de.maps.every((map) => map.foldKind === SURFACE_FOLD_NONE)
+  );
 }
 
 /**

@@ -954,6 +954,50 @@ describe("GLSL reverse-chi packing and source", () => {
 });
 
 describe("GLSL condensation packing and source", () => {
+  // A name read under one arm and declared under another is text this suite
+  // accepts and a driver refuses: the fold frontier read the evicted piece's
+  // scale in every emitter program and declared it only under a schedule.
+  it.each([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ])(
+    "declares the evicted tuple it reads (schedule=%s, xaos=%s)",
+    (schedule, chaos) => {
+      const source = surfaceFragmentFor(
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        undefined,
+        null,
+        [COND_SPHERE],
+        false,
+        0,
+        schedule,
+        chaos,
+      );
+      for (const declaration of [
+        "vec3 evQ = ",
+        "float evScale = ",
+        "int evState = ",
+      ]) {
+        // Once per frontier body: the full descent and the shading probe.
+        expect(countOccurrences(source, declaration)).toBe(2);
+      }
+      expect(
+        countOccurrences(
+          source.replace(/\s+/g, " "),
+          "condensationExpandStamps( evQ, evScale, evR, evState, evFloor, depth, best )",
+        ),
+      ).toBe(2);
+    },
+  );
+
   it("adds one baked-atlas sampler and one eight-fetch interpolation helper only for mesh shapes", () => {
     const analytic = surfaceFragmentResolvedFor(
       0,
@@ -2345,6 +2389,9 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
   });
 
   it("emits all 336 legal 3D option combinations below the source ceiling", () => {
+    // The descents' own ceiling. Mesa dies near 80 KB; posts and cinematic
+    // lighting add about 8 KB to the largest of these, and the root-visibility
+    // suite holds that program under 76,000.
     let count = 0;
     for (const clip of [null, COND_SPHERE] as const) {
       const tiling = resolveTiling({
@@ -2375,9 +2422,7 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
                       chaos,
                       tiling,
                     );
-                    expect(source.length).toBeLessThan(
-                      SURFACE_GLSL_STRIP_BYTES,
-                    );
+                    expect(source.length).toBeLessThan(67_000);
                     count++;
                   }
       for (const family of ["escape", "bulb"] as const)
