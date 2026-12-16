@@ -182,7 +182,19 @@ physical slot; 4D reads the unused `y` of the block's `uMapTrap`, so its
 std140 layout is untouched. Measured emitted source, off to on: 3D plain
 31,006 to 31,422 bytes and with lens, balloon, finish, pattern, condensation,
 schedule, xaos and posts together 58,214 to 58,755; 4D 17,907 to 18,087, and
-38,955 to 39,291 with the arms it has. All sit under the 65,536-byte ceiling.
+38,955 to 39,291 with the arms it has.
+
+Space tiling makes the largest programs, and they do not all sit under 65,536
+bytes. The worst is 3D `h3` with a clip, lens, floor, finish, pattern,
+condensation, schedule, xaos and posts: 65,990 bytes without the gate and
+66,531 with it. Cinematic lighting on top makes it 73,435 and 73,976. Of 2,496
+combinations without cinematic lighting, 4 pass 65,536 without the gate and 10
+with it; the largest 4D one is 51,547. That figure is this project's margin,
+not the crash, which is near 80 KB: on an RX 7900 XTX (radeonsi, 2026-12-16)
+the four `h3` sizes above and their `a3` counterparts all linked, in 6.6 to
+8.3 s each for the `a3` ones. About 6 KB is left before the crash, so measure
+the tiled program, not the untiled one, before adding text to either arm.
+
 Without a hidden
 map the emitted source was compared with the previous commit's over 120
 variants (lens, balloon, floor, condensation, schedule, xaos and posts, both
