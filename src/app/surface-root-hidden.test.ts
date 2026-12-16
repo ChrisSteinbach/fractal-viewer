@@ -2,6 +2,7 @@ import { buildEscapeDE } from "../fractal/escape-de";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import type { ShapeSpec } from "../fractal/shapes";
+import { resolveTiling } from "../fractal/tiling";
 import type { SymmetryParams, Transform, Vec3 } from "../fractal/types";
 import {
   createSurfaceMaterial,
@@ -168,7 +169,7 @@ describe.each(DIMENSIONS)("root visibility in the $name tracer", (dim) => {
     );
   });
 
-  it("stays below the linker ceiling in its largest program", () => {
+  it("stays below the linker ceiling in its largest untiled program", () => {
     expect(dim.source(1, 1, 1).length).toBeLessThan(65_536);
   });
 });
@@ -228,5 +229,40 @@ describe("root visibility across 3D program rebuilds", () => {
         1,
       ),
     ).toThrow(/SURFACE_HIDDEN cannot compile with SURFACE_ESCAPE/);
+  });
+});
+
+describe("root visibility in the largest tiled program", () => {
+  it("stays well under the ~80 KB source that crashes the Mesa linker", () => {
+    const tiling = resolveTiling({ group: "h3", clip: SPHERE });
+    const source = surfaceFragmentFor(
+      0,
+      1, // lens
+      0,
+      1, // ground plane
+      0,
+      1, // finish
+      1, // pattern
+      undefined,
+      null,
+      [SPHERE],
+      false,
+      0,
+      1, // schedule
+      1, // xaos
+      tiling,
+      1, // posts
+      1, // cinematic lighting
+      0,
+      0,
+      0,
+      false,
+      0,
+      0,
+      null,
+      1, // hidden
+    );
+    expect(source).toContain("surfaceRootHides(");
+    expect(source.length).toBeLessThan(76_000);
   });
 });
