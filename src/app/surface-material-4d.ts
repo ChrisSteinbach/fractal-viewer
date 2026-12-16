@@ -747,81 +747,6 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
   vec4 stepSector4(vec4 q) {
     return uSymStepBack * q;
   }
-#if SURFACE_CONDENSATION
-  /** The oracle's expandPreBandStamps4: one Hutchinson level past an
-   * evicted in-ball candidate whose level is still below the band, when
-   * the band opens exactly at the level below it (the caller tests
-   * condensationBandOpenAtNextDepth4(depth + 1) beside its own
-   * !condensationBandOpenAtNextDepth4(depth) gate). Each (sector, map)
-   * grandchild folds its escape certificate when it leaves its ball — the
-   * same last-level gate the walk's own certificates carry, one level
-   * deeper — and the C0 term at the band's first enabled level otherwise,
-   * the same term the beam's own children fold at generation. A condensa-
-   * tion system never carries a slab query (the build refuses one), so
-   * this helper is a point query by construction. Deeper pre-band levels
-   * keep the bare ball terminal (the caller's else branch). The child
-   * arithmetic mirrors the descent loop's own (sector sweep, un-post,
-   * base inverse), so the two cannot drift. */
-  void condensationExpandStamps4(
-    vec4 eQ,
-    float eScale,
-    int eState,
-    int depth,
-    inout float best
-  ) {
-    int childDepth = depth + 2;
-#if SURFACE_SCHEDULE
-    int begin = surface4LevelMapBegin(depth + 1);
-    int end = surface4LevelMapEnd(depth + 1);
-    int sectors = surface4LevelSymOrder(depth + 1);
-    vec2 gbound = surface4LevelBound(childDepth);
-#else
-    int begin = 0;
-    int end = uMapCount;
-    int sectors = uSymOrder;
-#endif
-    bool gLast =
-      uMapCount > 0 && !condensationFutureAfterChild4(depth + 2, uMapCount);
-    for (int k = 0; k < sectors; k++) {
-      vec4 sQ = eQ;
-      if (k > 0) {
-        sQ = stepSector4(sQ);
-      }
-      for (int j = begin; j < end; j++) {
-#if SURFACE_SCHEDULE
-#if SURFACE_HIDDEN
-        if (surfaceRootHides4(j, depth + 1)) continue;
-#endif
-#endif
-        int childState = -1;
-#if SURFACE_CHAOS
-        childState = surfaceChaosChildState4(depth + 1, j);
-        if (!surfaceChaosAllows4(eState, childState)) {
-          continue;
-        }
-#endif
-        vec4 img = uInvM[j] * (uInvPostM[j] * sQ + uInvPostT[j]) + uInvT[j];
-#if SURFACE_SCHEDULE
-        float r = length(img - stateBoundCenter4(childState));
-        float ballR = gbound.x;
-#else
-        float r = length(img - stateBoundCenter4(childState));
-        float ballR = stateBoundRadius4(childState);
-#endif
-        float childScale = eScale * uMapColorSigma[j].w;
-        if (r > ballR) {
-          best = min(best, gLast ? 1e30 : childScale * (r - ballR));
-        } else {
-          condensationFold4(img, childScale, childDepth
-#if SURFACE_CHAOS
-            , childState
-#endif
-            , best);
-        }
-      }
-    }
-  }
-#endif
 
   /** One extra Hutchinson level on a frozen escaped candidate's own
    * inverse image (the oracle's refinedCert): the certificate becomes
@@ -914,6 +839,84 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
     return childScale * max(r - stateBoundRadius4(currentState), inner);
 #endif
   }
+#if SURFACE_CONDENSATION
+  /** The oracle's expandPreBandStamps4: one Hutchinson level past an
+   * evicted in-ball candidate whose level is still below the band, when
+   * the band opens exactly at the level below it (the caller tests
+   * condensationBandOpenAtNextDepth4(depth + 1) beside its own
+   * !condensationBandOpenAtNextDepth4(depth) gate). Each (sector, map)
+   * grandchild folds its escape certificate when it leaves its ball,
+   * refined as the walk's own are, under the same last-level gate one
+   * level deeper. Otherwise, and always on the band's last level, it
+   * folds the C0 term at the band's first enabled level, the same term the beam's own children fold at
+   * generation. A condensation system never carries a slab query (the
+   * build refuses one), so this helper is a point query by construction.
+   * Deeper pre-band levels keep the bare ball terminal (the caller's else
+   * branch). The child arithmetic mirrors the descent loop's own (sector
+   * sweep, un-post, base inverse), so the two cannot drift. */
+  void condensationExpandStamps4(
+    vec4 eQ,
+    float eScale,
+    int eState,
+    int depth,
+    inout float best
+  ) {
+    int childDepth = depth + 2;
+#if SURFACE_SCHEDULE
+    int begin = surface4LevelMapBegin(depth + 1);
+    int end = surface4LevelMapEnd(depth + 1);
+    int sectors = surface4LevelSymOrder(depth + 1);
+    vec2 gbound = surface4LevelBound(childDepth);
+#else
+    int begin = 0;
+    int end = uMapCount;
+    int sectors = uSymOrder;
+#endif
+    bool gLast =
+      uMapCount > 0 && !condensationFutureAfterChild4(depth + 2, uMapCount);
+    vec4 sQ = eQ;
+    for (int k = 0; k < sectors; k++) {
+      if (k > 0) {
+        sQ = stepSector4(sQ);
+      }
+      for (int j = begin; j < end; j++) {
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides4(j, depth + 1)) continue;
+#endif
+#endif
+        int childState = -1;
+#if SURFACE_CHAOS
+        childState = surfaceChaosChildState4(depth + 1, j);
+        if (!surfaceChaosAllows4(eState, childState)) {
+          continue;
+        }
+#endif
+        vec4 img = uInvM[j] * (uInvPostM[j] * sQ + uInvPostT[j]) + uInvT[j];
+#if SURFACE_SCHEDULE
+        float r = length(img - stateBoundCenter4(childState));
+        float ballR = gbound.x;
+#else
+        float r = length(img - stateBoundCenter4(childState));
+        float ballR = stateBoundRadius4(childState);
+#endif
+        float childScale = eScale * uMapColorSigma[j].w;
+        if (!gLast && r > ballR) {
+          if (childScale * (r - ballR) < best) best = min(
+            best,
+            refinedCert4(img, vec4(0.0), r, childScale, childDepth, childState)
+          );
+        } else {
+          condensationFold4(img, childScale, childDepth
+#if SURFACE_CHAOS
+            , childState
+#endif
+            , best);
+        }
+      }
+    }
+  }
+#endif
 
 #if SURFACE_BALLOON
 // The balloon inverted-union scene, one dimension up (the 3D arm wraps the

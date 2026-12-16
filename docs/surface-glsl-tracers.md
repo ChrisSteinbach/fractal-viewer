@@ -1430,12 +1430,13 @@ expansion (`expandPreBandStamps`, `expandPreBandStampsFold`,
 `expandPreBandStamps4`, `expandPreBandStampsFold4`) replaces that terminal
 where the band opens EXACTLY one level below the candidate
 (`depth + 2 == firstCondensationDepth`): each (sector, map) grandchild
-folds its escape certificate when it leaves its ball — the walk's own
-last-level gate, one level deeper — and the C0 term at the band's first
-enabled level otherwise, the same term the beam's own children fold at
-generation. A stamp at the query through an in-ball chain folds negative,
-so the adversary keeps its hit signal, now through the C0 term; the
-two-cluster fixture moves to `+0.00066` plain / `+0.062` refined at the
+folds its escape certificate when it leaves its ball — refined on the affine
+arms, under the walk's own last-level gate, one level deeper — and the C0
+term at the band's first enabled level otherwise, the same term the beam's
+own children fold at generation. Why it must refine, and what the last level
+folds, is in [the kernels' record](surface-gpu-kernels.md). A stamp at the
+query through an in-ball chain folds negative, so the adversary keeps its hit
+signal, now through the C0 term; the two-cluster fixture moves to `+0.00066` plain / `+0.062` refined at the
 void probe, and the evicted-subtree terminal gate's first-level-1
 regression is bit-identical.
 The expansion is one level deep on purpose: a full tree to the band is

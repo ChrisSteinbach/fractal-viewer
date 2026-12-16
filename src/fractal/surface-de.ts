@@ -3953,9 +3953,13 @@ const EXPANSION_SWEEP = [0, 0, 0];
  * expansion replaces that terminal with what the walk itself would have
  * folded for the subtree's first enabled stamps: each (sector, map)
  * grandchild folds its escape certificate when it leaves its ball — a
- * positive bound covering everything below it — and the C0 term at the
- * band's first enabled level otherwise, the same term the beam's own
- * children fold at generation. A stamp reached through an in-ball chain
+ * positive bound covering everything below it, REFINED wherever the caller
+ * refines its own — and the C0 term at the band's first enabled level
+ * otherwise, the same term the beam's own children fold at generation. The
+ * refinement is what lets the sweep cover every sector: the plain
+ * `scale * (r - R)` is zero at the ball's edge, so it marches the grandchild's
+ * bounding ball as a shell. On the band's last level there is no certificate
+ * and every grandchild folds its C0 term. A stamp reached through an in-ball chain
  * lands in that C0 term and folds negative (the adversary's hit signal is
  * preserved); the subtree's deeper levels fall to the accepted
  * residual-drop class, exactly as they already do behind evictions at
@@ -3975,6 +3979,7 @@ function expandPreBandStamps(
   eZ: number,
   eScale: number,
   eState: number,
+  refine: boolean,
   best: number,
 ): number {
   let acc = best;
@@ -3996,17 +4001,17 @@ function expandPreBandStamps(
   // The grandchild's certificate carries the same last-level gate the
   // caller's own certificates do: a level past which no enabled C0 exists
   // must not fold the plain attractor's ball bound (the phantom the
-  // last-level rule removes).
+  // last-level rule removes). Its own C0 term is then all it has, so there it
+  // folds that one outside its ball too, as the walk does for every child.
   const gLast = condensationLastLevel(
     de,
     scheduledCondensationHasFutureDepth(de, depth + 3),
   );
-  // Re-seeding the point each pass reaches only sectors 0 and 1 (open: fr-w4su:
-  // sweeping them all draws the unrefined certificates' balls as shells).
+  // The swept point carries from sector to sector: one step each.
+  let sX = eX;
+  let sY = eY;
+  let sZ = eZ;
   for (let k = 0; k < sectorOrder; k++) {
-    let sX = eX;
-    let sY = eY;
-    let sZ = eZ;
     if (k > 0) {
       stepSector(plane, stepCos, stepSin, sX, sY, sZ, EXPANSION_SWEEP);
       sX = EXPANSION_SWEEP[0];
@@ -4044,9 +4049,14 @@ function expandPreBandStamps(
       const icz = mapBoundC === undefined ? iz - gcZ : iz - mapBoundC[2];
       const r = Math.sqrt(icx * icx + icy * icy + icz * icz);
       const gScale = eScale * map.sigmaMin;
-      if (r > stateRadiusOf(de, childState, Rg)) {
-        const gcert = gLast ? Infinity : gScale * (r - mapBoundR);
-        if (gcert < acc) acc = gcert;
+      if (!gLast && r > stateRadiusOf(de, childState, Rg)) {
+        const gcert = gScale * (r - mapBoundR);
+        if (gcert < acc) {
+          const folded = refine
+            ? refinedCertValue(de, ix, iy, iz, r, gScale, depth + 2, childState)
+            : gcert;
+          if (folded < acc) acc = folded;
+        }
       } else {
         const shapeTerm = scheduledCondensationTerm3(
           de,
@@ -4090,8 +4100,10 @@ function stateRadiusOf(de: SurfaceDE, state: number, levelR: number): number {
  * `Rg`; the branch's region floor raises the escaped grandchild's certificate
  * exactly as the frontier raises its own, and the spherefold mid-shell guard
  * folds its shell bound (floor-raised, last-level-gated) instead of producing a
- * candidate, with the mandelbox group skip. Returns the updated `best`; the
- * caller owns the cutoff exits.
+ * candidate, with the mandelbox group skip. The certificate stays PLAIN on
+ * both paths: the shaders' fold arms define no refinement, and here it moves
+ * nothing, the region floors already holding the shells down. Returns the
+ * updated `best`; the caller owns the cutoff exits.
  */
 function expandPreBandStampsFold(
   de: SurfaceDE,
@@ -4121,10 +4133,11 @@ function expandPreBandStampsFold(
     de,
     scheduledCondensationHasFutureDepth(de, depth + 3),
   );
+  // The swept point carries from sector to sector: one step each.
+  let sX = eX;
+  let sY = eY;
+  let sZ = eZ;
   for (let k = 0; k < sectorOrder; k++) {
-    let sX = eX;
-    let sY = eY;
-    let sZ = eZ;
     if (k > 0) {
       stepSector(plane, stepCos, stepSin, sX, sY, sZ, EXPANSION_SWEEP);
       sX = EXPANSION_SWEEP[0];
@@ -4349,8 +4362,8 @@ function expandPreBandStampsFold(
         const icz = iz - gcZ;
         const r = Math.sqrt(icx * icx + icy * icy + icz * icz);
         const gScale = eScale * branchSigma;
-        if (r > Rg) {
-          const gcert = gLast ? Infinity : gScale * (r - Rg);
+        if (!gLast && r > Rg) {
+          const gcert = gScale * (r - Rg);
           const raised = floor > gcert ? floor : gcert;
           if (raised < acc) acc = raised;
         } else {
@@ -5217,6 +5230,7 @@ function descend(
                 eZ,
                 eScale,
                 eState,
+                refine,
                 best,
               );
               if (best <= sphereBound || best * finalScale < bailBelow) {
@@ -5297,6 +5311,7 @@ function descend(
               c2Z,
               c2Scale,
               c2State,
+              refine,
               best,
             );
             if (best <= sphereBound || best * finalScale < bailBelow) {

@@ -3407,13 +3407,30 @@ function scheduledCondensationHasFutureDepth4(
  * call site runs to completion inside its own candidate-loop iteration. */
 const EXPANSION_SWEEP4 = [0, 0, 0, 0];
 
+/** The half-extent of the stamp expansions' queries, which are all points. */
+const POINT_EXT4 = new Float64Array(4);
+
+/** {@link descend4Refined}'s certificate closure, as its expansion calls it. */
+type RefinedCert4 = (
+  ix: number,
+  iy: number,
+  iz: number,
+  iw: number,
+  iExt: Float64Array,
+  r: number,
+  childScale: number,
+  depth: number,
+  currentState: number,
+) => number;
+
 /**
  * The 3D body's {@link expandPreBandStamps} one dimension up: one
  * Hutchinson level past an evicted in-ball candidate whose level is still
  * below the condensation band, when the band opens exactly at the level
  * below it (`depth + 2 === firstCondensationDepth`). Each (sector, map)
- * grandchild folds its escape certificate when it leaves its ball — the
- * same last-level gate the walk's own certificates carry — and the C0 term
+ * grandchild folds its escape certificate when it leaves its ball — refined
+ * by the caller's own `refinedCert` where it has one, under the same
+ * last-level gate the walk's own certificates carry — and the C0 term
  * at the band's first enabled level otherwise. A condensation system never
  * carries a slab query (the build refuses one), so this helper is a point
  * query by construction. The 4D ball is origin-anchored (no probe-fit
@@ -3431,6 +3448,7 @@ function expandPreBandStamps4(
   eW: number,
   eScale: number,
   eState: number,
+  refinedCert: RefinedCert4 | null,
   best: number,
 ): number {
   let acc = best;
@@ -3447,11 +3465,11 @@ function expandPreBandStamps4(
     de,
     scheduledCondensationHasFutureDepth4(de, depth + 3),
   );
+  let sX = eX;
+  let sY = eY;
+  let sZ = eZ;
+  let sW = eW;
   for (let k = 0; k < sectorOrder; k++) {
-    let sX = eX;
-    let sY = eY;
-    let sZ = eZ;
-    let sW = eW;
     if (k > 0) {
       stepSector4(stepBack, sX, sY, sZ, sW, EXPANSION_SWEEP4);
       sX = EXPANSION_SWEEP4[0];
@@ -3503,9 +3521,25 @@ function expandPreBandStamps4(
         de.maps[childState].stateBoundRadius !== undefined
           ? de.maps[childState].stateBoundRadius
           : Rg;
-      if (r > stateRadius) {
-        const gcert = gLast ? Infinity : gScale * (r - mapBoundR);
-        if (gcert < acc) acc = gcert;
+      if (!gLast && r > stateRadius) {
+        const gcert = gScale * (r - mapBoundR);
+        if (gcert < acc) {
+          const folded =
+            refinedCert === null
+              ? gcert
+              : refinedCert(
+                  ix,
+                  iy,
+                  iz,
+                  iw,
+                  POINT_EXT4,
+                  r,
+                  gScale,
+                  depth + 2,
+                  childState,
+                );
+          if (folded < acc) acc = folded;
+        }
       } else {
         const shapeTerm = scheduledCondensationTerm4(
           de,
@@ -3562,11 +3596,11 @@ function expandPreBandStampsFold4(
     de,
     scheduledCondensationHasFutureDepth4(de, depth + 3),
   );
+  let sX = eX;
+  let sY = eY;
+  let sZ = eZ;
+  let sW = eW;
   for (let k = 0; k < sectorOrder; k++) {
-    let sX = eX;
-    let sY = eY;
-    let sZ = eZ;
-    let sW = eW;
     if (k > 0) {
       stepSector4(stepBack, sX, sY, sZ, sW, EXPANSION_SWEEP4);
       sX = EXPANSION_SWEEP4[0];
@@ -3820,8 +3854,8 @@ function expandPreBandStampsFold4(
         // this radius would belong to neither ball.
         const r = Math.hypot(ix, iy, iz, iw);
         const gScale = eScale * branchSigma;
-        if (r > Rg) {
-          const gcert = gLast ? Infinity : gScale * (r - Rg);
+        if (!gLast && r > Rg) {
+          const gcert = gScale * (r - Rg);
           const raised = floor > gcert ? floor : gcert;
           if (raised < acc) acc = raised;
         } else {
@@ -4289,13 +4323,19 @@ function descend4(
           if (extra > 0) {
             // Spill into the rank-3/4 ladder; what THAT evicts (or the
             // spilled tuple itself, when it beats neither slot) falls
-            // through to the fold below — which reads radius + certificate
-            // only, so evictions narrow to that pair.
+            // through to the fold below, whole: the certificate reads the
+            // radius and state, the stamp expansion the point. Only the
+            // half-extent stays behind, a condensation query having none.
             if (eKey < c3Key) {
               const tKey = extra > 1 ? c4Key : c3Key;
+              const tX = extra > 1 ? c4X : c3X;
+              const tY = extra > 1 ? c4Y : c3Y;
+              const tZ = extra > 1 ? c4Z : c3Z;
+              const tW = extra > 1 ? c4W : c3W;
               const tScale = extra > 1 ? c4Scale : c3Scale;
               const tR = extra > 1 ? c4R : c3R;
               const tCert = extra > 1 ? c4Cert : c3Cert;
+              const tState = extra > 1 ? c4State : c3State;
               if (extra > 1) {
                 c4Key = c3Key;
                 c4X = c3X;
@@ -4319,14 +4359,24 @@ function descend4(
               c3Cert = eCert;
               c3State = eState;
               eKey = tKey;
+              eX = tX;
+              eY = tY;
+              eZ = tZ;
+              eW = tW;
               eScale = tScale;
               eR = tR;
               eCert = tCert;
+              eState = tState;
             } else if (extra > 1 && eKey < c4Key) {
               const tKey = c4Key;
+              const tX = c4X;
+              const tY = c4Y;
+              const tZ = c4Z;
+              const tW = c4W;
               const tScale = c4Scale;
               const tR = c4R;
               const tCert = c4Cert;
+              const tState = c4State;
               c4Key = eKey;
               c4X = eX;
               c4Y = eY;
@@ -4338,9 +4388,14 @@ function descend4(
               c4Cert = eCert;
               c4State = eState;
               eKey = tKey;
+              eX = tX;
+              eY = tY;
+              eZ = tZ;
+              eW = tW;
               eScale = tScale;
               eR = tR;
               eCert = tCert;
+              eState = tState;
             }
           }
           // The tuple leaving the beam frontier: escaped candidates fold
@@ -4364,6 +4419,7 @@ function descend4(
                 eW,
                 eScale,
                 eState,
+                null,
                 best,
               );
             } else {
@@ -4429,6 +4485,7 @@ function descend4(
               c2W,
               c2Scale,
               c2State,
+              null,
               best,
             );
           } else {
@@ -5455,6 +5512,7 @@ function descend4Refined(
                 eW,
                 eScale,
                 eState,
+                refinedCert,
                 best,
               );
               if (best <= sphereBound || best * finalScale < bailBelow) {
@@ -5529,6 +5587,7 @@ function descend4Refined(
               c2W,
               c2Scale,
               c2State,
+              refinedCert,
               best,
             );
             if (best <= sphereBound || best * finalScale < bailBelow) {

@@ -100,6 +100,43 @@ describe("root-visibility bench fixtures", () => {
     }
   });
 
+  it("crowds a plain kaleidoscope past two sectors, band closed and open", () => {
+    const banded = surfaceRootHiddenFixtures().filter(({ name }) =>
+      /^rootHiddenKaleido.*Band$/.test(name),
+    );
+    expect(
+      banded.map((f) => f.options?.condensationDepthBand?.maxDepth),
+    ).toEqual([2, undefined]);
+    for (const { transforms, symmetry = FLAT, options = {} } of banded) {
+      for (const [core, de] of [
+        ["affine", buildSurfaceDE(transforms, null, symmetry, options)],
+        [
+          "affine4",
+          buildSurfaceDE4(
+            surfaceRootHiddenLift(transforms),
+            null,
+            symmetry,
+            options,
+          ),
+        ],
+      ] as const) {
+        expect(de.symmetry.order).toBeGreaterThan(2);
+        expect(de.condensation!.depthBand.minDepth).toBe(2);
+        expect(
+          surfaceDeKernelWgsl({
+            mode: "eval",
+            core,
+            width: 4,
+            workgroupSize: 64,
+            sharedFrontier: false,
+            bnbStage2: false,
+            ...surfaceRootHiddenKernelSpec(de),
+          }),
+        ).toContain("best = condensationExpandStamps(eQ");
+      }
+    }
+  });
+
   it("refuses to spec a kernel for a system with nothing hidden", () => {
     const [{ transforms }] = surfaceRootHiddenFixtures();
     const de = buildSurfaceDE(

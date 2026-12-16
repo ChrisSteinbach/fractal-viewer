@@ -34,6 +34,13 @@ import { surfaceScheduleKernelSpec } from "./schedule";
  * graph and the hidden A root a few each; the expansion's own mid-shell guard
  * and post-affine none, so only the source tests hold those two.
  *
+ * The two kaleidoscope BAND rows hold the affine cores' expansion past sector 1,
+ * on one scene whose band is level 2 alone and then open. Put back on its own,
+ * a sweep that stops after two sectors moves 25 of 700 queries on the first row
+ * (4D 29) and 24 on the second (11). Dropping the stamps of pieces just outside
+ * their ball on the band's last level moves 6 (14) of the first, and leaving
+ * the escaped pieces' certificates unrefined 69 (82) of the second.
+ *
  * Crowded folds are full of branches whose region floors are equal in exact
  * arithmetic, and f32 can prune or evict the other one of such a pair. Both
  * answers are sound bounds and can be far apart, so the first row's scale,
@@ -127,10 +134,11 @@ const foldCrowd = (
     ...rest[i],
   }));
 
-/** Twenty heavily overlapping B maps: most queries sit inside more pieces
- * than the beam keeps, so the descent evicts in-ball candidates one level
- * above the A root, the case the certificate and expansion gates serve. */
-const crowd = (scale: number): Transform[] =>
+/** Twenty heavily overlapping maps: most queries sit inside more pieces than
+ * the beam keeps, so the descent evicts in-ball candidates. As B maps that
+ * happens one level above the A root, the case the certificate and expansion
+ * gates serve. */
+const crowd = (scale: number, hidden: number | null = null): Transform[] =>
   Array.from({ length: 20 }, (_, i) => ({
     id: 101 + i,
     position: [
@@ -140,6 +148,7 @@ const crowd = (scale: number): Transform[] =>
     ],
     rotation: [0, 0, 0],
     scale: [scale, scale, scale],
+    ...(i === hidden ? { opacity: 0 } : {}),
   }));
 
 export function surfaceRootHiddenFixtures(): SurfaceRootHiddenFixture[] {
@@ -218,6 +227,18 @@ export function surfaceRootHiddenFixtures(): SurfaceRootHiddenFixture[] {
         schedule: { transforms: crowd(0.5), depth: 1 },
         condensationDepthBand: { minDepth: 1 },
       },
+    },
+    {
+      name: "rootHiddenKaleidoBand",
+      transforms: [...crowd(0.5, 1), ball(false)],
+      symmetry: { order: 6, plane: "xz" },
+      options: { condensationDepthBand: { minDepth: 2, maxDepth: 2 } },
+    },
+    {
+      name: "rootHiddenKaleidoOpenBand",
+      transforms: [...crowd(0.5, 1), ball(false)],
+      symmetry: { order: 6, plane: "xz" },
+      options: { condensationDepthBand: { minDepth: 2 } },
     },
   ];
 }
