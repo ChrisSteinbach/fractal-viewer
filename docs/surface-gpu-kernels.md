@@ -716,7 +716,38 @@ descent, then asks the covered hit-info once at the winner and overwrites
 `sStar` with the winning piece parameter so radius/pattern coloring rides
 the actual winning slab location; a fold final keeps its own resolved
 branch source. `sliceHalfW == 0` takes the point body, pinned bit-exact
-against the `slabExt: false` kernel. The option requires `slabExt` and
+against the `slabExt: false` kernel.
+
+**The covered fold4 body skips whole runs of branches.** Sixteen descents per
+eval each walk an 81-branch box fan (243 for the mandelbox) per map, chain and
+level, and nearly every branch ends at a prune. The box code counts x fastest,
+so 27, 9 or 3 consecutive branches share their w, w+z or w+z+y selectors. The
+body tests the whole fan, then each run as it opens, and steps over a run in
+which every branch is a state no-op. The tests are `descendFold4`'s own: the
+region floor against `best`, and the stage-2 escape and full-frontier
+bounds, with each still-open axis taken at its minimum over the three
+selectors. Both only loosen a bound, so a run is skipped only when the
+unskipped loop would change nothing in it.
+
+MEASURED on the Hyperbox KIFS at thickness 0.25, 640x360, one sample. On the
+CPU twin of the same skip, branch visits per march step fell from 480,952 to
+34,691 (plus 31,486 run tests) and 2,880 of 2,880 compared rays were
+bit-identical. On the RX 7900 XTX, under pinned one-step 4096-ray dispatches,
+the settle's GPU time fell from 111 s to 45-47 s (march 62 to 26-27, hits 49 to
+19-20). Testing the whole fan alone reached 73 s. Three further ideas were
+measured on top and left out, because each changes what the cover returns and
+so the CPU definition: starting each piece's descent at the running bound and
+visiting the pieces far-apart first (42 s), skipping pieces whose certificate
+another piece's value already settles (42 s), and the per-branch form of the
+same test (40 s with the first).
+
+The CPU oracle deliberately does NOT carry the skip. It walks every branch,
+which is what makes the bench's agreement rows evidence that the skip is a
+no-op. Per branch, stage 2 stays unemitted: 3D measured it 1.4-1.6x slower.
+No other program's text moved; the digest pin shows the six covered fold4
+configurations and nothing else.
+
+The option requires `slabExt` and
 refuses `tiling` (tiled 4D slabs are refused at pack); `lens` composes
 (cover outside the lens wrapper). `packSurface4GpuParams` now throws only
 where the CPU entries refuse (`slabSupported4` — swirl final or

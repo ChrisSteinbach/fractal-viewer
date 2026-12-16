@@ -93,7 +93,9 @@ they say more.
   `core:"fold4"` is the FOLD frontier one dimension up — 4D fold base
   maps (`deHasFolds4`) as the same width-configurable frontier as 3D
   "fold", slab(`ext`)-aware, sharing `GpuMap4` and the affine4 tail; no
-  stage-2 B&B by the 3D verdict. A `mapsUniform` codegen option is
+  per-branch stage-2 B&B by the 3D verdict. Its COVERED body (`slabCover`)
+  steps over whole runs of fold branches by the same bounds, a value no-op
+  worth 2.4x on box-fold fans; the CPU oracle stays unskipped on purpose. A `mapsUniform` codegen option is
   REFUTED for production, kept as the refutation's executable record
   behind the opt-in `--surface-aff4-sweep` leg.
   `core:"escape4"` is the escape core ONE DIMENSION UP

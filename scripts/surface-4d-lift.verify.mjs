@@ -70,7 +70,7 @@
  * `escape-family.verify.mjs` reads the Escape-time group and these live in
  * the 4D one.
  *
- * TWO KINDS OF SCENE. The lift scenes ask the questions below. THREE further
+ * TWO KINDS OF SCENE. The lift scenes ask the questions below. FOUR further
  * scenes carry a `thickness` value: after the first settle they set the
  * panel's slice-thickness slider (asserting the row is ENABLED — the
  * nonlinear-fold availability this phase exists for), wait for a SECOND
@@ -78,10 +78,10 @@
  * they set the slider back to ZERO and require the fresh settle to reproduce
  * the pre-thickness frame byte for byte — the cover's zero-thickness
  * identity, which is a point query by construction and measured here as
- * PIXELS rather than argued from the CPU oracle. All three are nonlinear 4D
+ * PIXELS rather than argued from the CPU oracle. All four are nonlinear 4D
  * IFS documents (a recursive spherefold pair, a mandelbox FINAL over a
- * pentatope base, and a POSED pair with AUTHORED fold radii and a map post
- * under a pinned camera) that the bounded midpoint cover answers, so a
+ * pentatope base, the Hyperbox KIFS's sixteen box-fold maps, and a POSED
+ * pair with AUTHORED fold radii and a map post under a pinned camera) that the bounded midpoint cover answers, so a
  * regression in routing, the cover kernel or the panel gate fails here. The
  * posed fixture is deliberately LENS-FREE BY MEASURED COST: mixing its
  * nonlinear base with a fold lens left the entry settle unfinished ~6
@@ -145,7 +145,10 @@ import {
   readDeviceSignature,
 } from "./lib/frame-cache-gate.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
-import { COVER4_POSED_HASH } from "./lib/surface-cover-scene.mjs";
+import {
+  COVER4_BOX_KIFS_HASH,
+  COVER4_POSED_HASH,
+} from "./lib/surface-cover-scene.mjs";
 import {
   parseTierArg,
   tierCorrespondence,
@@ -221,6 +224,15 @@ const SCENES = [
     samples: 1,
     settleMs: 600000,
     hash: COVER4_POSED_HASH,
+  },
+  {
+    name: "coverBoxKifs4",
+    what: "the Hyperbox KIFS's sixteen maps at thickness 0.25 — the cover's widest fold fans, the scene whose march used to outrun the driver's submission deadline and lose the device; a completed cover settle on the same live session is the whole claim",
+    engine: "compute",
+    thickness: 0.25,
+    samples: 1,
+    settleMs: 600000,
+    hash: COVER4_BOX_KIFS_HASH,
   },
   {
     name: "coverMandelFinal4",

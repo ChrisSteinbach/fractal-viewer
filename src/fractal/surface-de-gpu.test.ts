@@ -5447,6 +5447,36 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
     }
   });
 
+  it("steps over decided runs of fold branches in the covered fold4 body alone, so no other kernel's text moves", () => {
+    const skip = "skipRun";
+    for (const mode of ["eval", "march", "shade"] as const) {
+      for (const lens of [false, true]) {
+        const emit = (overrides: Partial<SurfaceGpuKernelOptions>) =>
+          surfaceDeKernelWgsl(kernelOpts({ mode, lens, ...overrides }));
+        expect(emit({ core: "fold4", slabCover: true })).toContain(skip);
+        // The thickness-0 twin and the exact-segment kernel.
+        expect(emit({ core: "fold4", slabExt: false })).not.toContain(skip);
+        expect(emit({ core: "fold4" })).not.toContain(skip);
+        expect(emit({ core: "affine4", slabCover: true })).not.toContain(skip);
+        expect(emit({ core: "fold" })).not.toContain(skip);
+      }
+    }
+  });
+
+  it("prices a scheduled cover's branch runs against each level's own ball, like the loop they skip", () => {
+    const source = surfaceDeKernelWgsl(
+      kernelOpts({
+        core: "fold4",
+        slabCover: true,
+        schedule: { mapCount: 2, scheduleMapCount: 1 },
+      }),
+    );
+    expect(source).toContain("let levelR = scheduleBound(depth + 1u).w;");
+    expect(source).toContain(
+      "let levelEscape = scheduleEscapeRadius(depth + 1u);",
+    );
+  });
+
   it("balances every brace under every cover composition, lens included", () => {
     for (const core of ["affine4", "fold4"] as const) {
       for (const mode of ["eval", "march", "shade"] as const) {

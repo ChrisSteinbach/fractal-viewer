@@ -24,8 +24,9 @@ The 4D lifts' gate and the nonlinear slab's reload/capture gate:
 `node scripts/surface-4d-lift.verify.mjs --display=:0` and
 `node scripts/surface-slab-4d.verify.mjs --display=:0`. Both drive real
 builds in real browsers, enter Surface FROM THE UI, and gate the session
-latch, DRAW and the compute engine; the lift gate's three cover-class
-thickness phases must reproduce zero thickness BYTE FOR BYTE, and the slab
+latch, DRAW and the compute engine; the lift gate's four cover-class
+thickness phases must reproduce zero thickness BYTE FOR BYTE (the fourth is
+the Hyperbox KIFS at 0.25, which used to take the GPU down), and the slab
 gate pins the share link's carried thickness, a real reload's byte-exact
 frame and the thick export. Fixtures, measured rows and history:
 `docs/4d-exploration.md`, `docs/surface-slice-thickness.md`.

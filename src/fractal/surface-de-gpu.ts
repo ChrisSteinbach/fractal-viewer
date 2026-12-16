@@ -1014,10 +1014,9 @@ import type { Vec3 } from "./types";
  * ONE layout for all three 4D cores, exactly as the 3D GpuMap carries the
  * fold lanes for a core ("affine") that never reads them: the affine4 body
  * reads `p0.x` alone, the fold4 body reads the whole `p0`, and NEITHER
- * reads `bnb`/`p1` — those are packed for layout parity with 3D and for the
- * stage-2 branch-and-bound work the fold4 kernel deliberately does not emit
- * (the stage-2 skips measured 1.4-1.6x SLOWER GPU-side in 3D). `core:
- * "escape4"` shares it for its formula CHAIN the way `core: "escape"`
+ * reads `bnb`/`p1` per branch (the stage-2 skips measured 1.4-1.6x SLOWER
+ * GPU-side in 3D); their one reader is the covered fold4 body's GROUP skip
+ * (`slabCover`). `core: "escape4"` shares it for its formula CHAIN the way `core: "escape"`
  * shares the 3D one ({@link packEscape4GpuMaps}) — one entry per LINK in
  * document order, r0..r3/t carrying the FORWARD 4x4 affine, `p0` the (kind,
  * w, derivGrowth, 0) quartet and `fold` the SQUARED sphere radii (mR², fR²,
@@ -1383,8 +1382,9 @@ export const SURFACE_GPU_MAP_STATE_STRIDE_VEC4 =
 /** vec4f slots per 4D map (`struct GpuMap4`): four invM rows, invT, and
  * the three parameter lanes p0/bnb/p1 (the 4D fold-branch sweep grew it
  * from 6 — the fold lanes the fold4 core decodes, plus the stage-2 lanes
- * both 4D cores leave unread). The field layout is its own contract;
- * nothing shares sizing math with the 3D {@link SURFACE_GPU_MAP_VEC4}. */
+ * only the covered fold4 body's group skip reads). The field layout is its
+ * own contract; nothing shares sizing math with the 3D
+ * {@link SURFACE_GPU_MAP_VEC4}. */
 export const SURFACE_GPU_MAP4_VEC4 = 14;
 /** vec4f slots of the 4D map's POST-AFFINE-inverse tail: the inverse 4x4
  * rows (4 vec4f) plus the inverse translation (1 vec4f), appended at the
@@ -2575,11 +2575,13 @@ export interface SurfaceGpuKernelOptions {
   /** Include the stage-2 branch-and-bound skips (value no-ops).
    * Inert under `core: "affine"`/`"affine4"` — the skips bound FOLD
    * branch enumeration, and the ladders enumerate none — and under
-   * `core: "fold4"`, which does not emit them at all: 3D measured them
-   * 1.4-1.6x slower GPU-side at both far-field and near-surface poses,
-   * and they are value no-ops, so their absence costs the 4D kernel
-   * nothing against its oracle (the 4D oracle additionally bypasses them
-   * whole under a slab query — `descendFold4`'s SEGMENT BYPASS note). */
+   * `core: "fold4"`, which does not emit them per branch at all: 3D
+   * measured them 1.4-1.6x slower GPU-side at both far-field and
+   * near-surface poses, and they are value no-ops, so their absence costs
+   * the 4D kernel nothing against its oracle (the 4D oracle additionally
+   * bypasses them whole under a slab query — `descendFold4`'s SEGMENT
+   * BYPASS note). A covered fold4 body applies the same bounds to whole
+   * RUNS of branches instead (`slabCover`), whatever this flag says. */
   bnbStage2: boolean;
   /** The slab's register-pressure probe (module doc): the
    * order-6 kaleidoscope-4D sweep runs ~35x slower on compute than the
@@ -2628,7 +2630,11 @@ export interface SurfaceGpuKernelOptions {
    * loop covers each folded piece over the same point body, and the
    * hit-info attribution rides the cover's argmin inside the winning
    * piece. `sliceHalfW == 0` takes the point
-   * body — value-for-value the no-cover kernel. Absent or `false`
+   * body — value-for-value the no-cover kernel. Over a fold4 core the
+   * covered body also steps over whole runs of fold branches whose outcome
+   * is already decided (the GROUP SKIP, a value no-op like stage 2): on a
+   * box-fold kaleidoscope that takes the cover's GPU time from 111 s to
+   * 45-47 s (docs/surface-gpu-kernels.md). Absent or `false`
    * reproduces today's source byte for byte. HOST CONTRACT: a
    * `slabCover: true` pipeline must never be fed a slab for a system
    * `slabExact4` accepts (use the exact `slabExt` kernel there), and a
@@ -5171,8 +5177,8 @@ export function packSurfaceGpuMaps4(
     out[base + 21] = m.foldInvW;
     out[base + 22] = m.foldSigma;
     out[base + 23] = m.foldKind;
-    // bnb/p1 — stage-2 branch-and-bound data, packed for layout parity and
-    // read by no kernel today (module doc).
+    // bnb/p1 — stage-2 branch-and-bound data, read by the covered fold4
+    // body's group skip alone (module doc, `slabCover`).
     out[base + 24] = m.bnbDir[0];
     out[base + 25] = m.bnbDir[1];
     out[base + 26] = m.bnbDir[2];
@@ -17337,7 +17343,96 @@ ${
   // skips are NOT emitted (3D measured them 1.4-1.6x slower GPU-side;
   // they are value no-ops, so the oracle agreement is untouched) — the
   // stage-1 floor prune, priced before the child transform, is the
-  // whole branch-and-bound story in this body.
+  // whole branch-and-bound story in this body, the covered variant's
+  // group skip aside.
+  //
+  // THE FOLD FAN'S GROUP SKIP — the covered fold4 body only. Every piece of a
+  // slab cover walks the whole 81-branch box fan (243 for the mandelbox) at
+  // every chain and level, and nearly every branch ends at a prune whose
+  // outcome the fan's first digits already decide. The box code counts
+  // x fastest, so a run of 27, 9 or 3 consecutive branches shares its w,
+  // w+z or w+z+y selectors; this tests the whole fan, then each run as it
+  // opens, and steps over the ones in which EVERY branch is a state no-op.
+  //
+  // The tests are the CPU descent's own — the region floor against the best
+  // bound, and `descendFold4`'s stage-2 escape and full-frontier skips, whose
+  // case analysis is there — with each still-open axis replaced by its
+  // minimum over the three selectors. That only lowers the child radius and
+  // the floor, so a run is skipped only when all of its branches would be,
+  // `best` and the worst kept key only tighten inside a run, and the value
+  // is the one the unskipped loop returns. Bounds read the level's own ball
+  // under a schedule; a schedule's B maps are affine and never reach here.
+  //
+  // Thickness 0 compiles without it: those programs keep their exact text.
+  const fold4GroupSkipVars = `          var fanDir = vec4f(0.0);
+          var fanSq = vec4f(0.0);
+`;
+  const fold4GroupSkipText = (
+    w: number,
+  ): string => `              if (kind != 2u) {
+                let run = select(b, b % 81u, kind == 3u);
+                if (run % 3u == 0u) {
+                  if (run == 0u) {
+                    fanDir = min(m.bnb * pre0, min(m.bnb * pre1, m.bnb * pre2));
+                    fanSq = min(pre0 * pre0, min(pre1 * pre1, pre2 * pre2));
+                  }
+                  let sel = vec4u(run, run / 3u, run / 9u, run / 27u) % vec4u(3u);
+                  let isId = sel == vec4u(0u);
+                  let isUp = sel == vec4u(1u);
+                  let runPre = select(select(pre2, pre1, isUp), pre0, isId);
+                  let runRd = select(select(dDn, dUp, isUp), max(dUp, dDn), isId);
+                  let levelR = ${schedule ? "scheduleBound(depth + 1u).w" : "R"};
+                  let levelEscape = ${schedule ? "scheduleEscapeRadius(depth + 1u)" : "params.escapeRadius"};
+                  let runScale = pScale * m.p0.z * sfSigma;
+                  // The widest run that opens at this branch, then its first
+                  // sub-runs in turn.
+                  var runSize = 3u;
+                  if (run == 0u) {
+                    runSize = 81u;
+                  } else if (run % 27u == 0u) {
+                    runSize = 27u;
+                  } else if (run % 9u == 0u) {
+                    runSize = 9u;
+                  }
+                  var skipRun = false;
+                  for (; runSize >= 3u; runSize /= 3u) {
+                    let fixedAxis = vec4u(1u, 3u, 9u, 27u) >= vec4u(runSize);
+                    let runFloor = max(
+                      pFloor,
+                      pScale * absW * m.fold.w * max(
+                        sfRd,
+                        sfSigma * length(select(vec4f(0.0), runRd, fixedAxis)),
+                      ),
+                    );
+                    // r >= dot(bnb, pre) + |invT| and r >= sigma |pre| - |invT|.
+                    let rDir = m.p1.x +
+                      dot(select(fanDir, m.bnb * runPre, fixedAxis), vec4f(1.0));
+                    let rSig = m.p1.y * sqrt(
+                      dot(select(fanSq, runPre * runPre, fixedAxis), vec4f(1.0)),
+                    ) - m.p1.x;
+                    let rLow = max(rDir, rSig);
+                    // Past the kept set (escaped, or outside the ball with
+                    // a key the full frontier refuses), a child only folds
+                    // its certificate.
+                    let leavesKept = rLow > levelEscape || (
+                      keptCount == ${w}u && rLow > levelR &&
+                      pScale * (rLow - levelR) >= fnWorstKey
+                    );
+                    if (
+                      (runFloor > 0.0 && runFloor >= best) ||
+                      (leavesKept && runScale * (rLow - levelR) >= best)
+                    ) {
+                      skipRun = true;
+                      break;
+                    }
+                  }
+                  if (skipRun) {
+                    b += runSize - 1u;
+                    continue;
+                  }
+                }
+              }
+`;
   const fold4DescentFnText = (
     w: number,
     slabExt: boolean,
@@ -17564,7 +17659,7 @@ ${
               ru = length(u);
             }
           }
-          for (var b = 0u; b < branchCount; b++) {
+${slabCover ? fold4GroupSkipVars : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec4f;
 ${
   slabExt
@@ -17666,7 +17761,7 @@ ${
                   dDn = max(-fr.wall - v, vec4f(0.0));
                 }
               }
-              var pre: vec4f;
+${slabCover ? fold4GroupSkipText(w) : ""}              var pre: vec4f;
 ${
   slabExt
     ? `              var preExt = vec4f(0.0);

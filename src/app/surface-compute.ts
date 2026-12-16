@@ -2733,12 +2733,34 @@ export function nextShadeBatchSize(
  * predicted width fell as the batch narrowed and the sizer walked itself
  * down to the floor. Pure so the prediction is unit-tested.
  */
-export function shadeHitBatchSize(cost: ShadeHitCost, cap: number): number {
+export function shadeHitBatchSize(
+  cost: ShadeHitCost,
+  cap: number,
+  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+): number {
   const byCost = Math.floor(
-    shadeHitAllowanceUs(cost.interceptUs) / Math.max(1, cost.marginalUs),
+    shadeHitAllowanceUs(
+      cost.interceptUs,
+      SURFACE_COMPUTE_PASS_TARGET_MS,
+      ceilingMs,
+    ) / Math.max(1, cost.marginalUs),
   );
   return Math.max(SURFACE_COMPUTE_WORKGROUP_SIZE, Math.min(cap, byCost));
 }
+
+/**
+ * The predicted-total ceiling (ms) on one hit dispatch of a SLAB-COVER
+ * frame: a quarter of the tightest measured submission deadline, the
+ * project's standing margin, where
+ * {@link SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS} is that deadline itself.
+ * The unlit lane keeps 2 s because its hardest scenes measure a fixed cost
+ * near half a second and a tighter ceiling would squeeze their batches to
+ * one workgroup. A covered hit runs sixteen descents where a plain one runs
+ * one, so it reaches that ceiling for real, and nothing is left for a batch
+ * that costs more than its prediction.
+ */
+export const SURFACE_COMPUTE_COVER_HIT_CEILING_MS =
+  SURFACE_COMPUTE_JOB_WATCHDOG_MS / SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN;
 
 /**
  * The TRANSPORT lane's predicted-total ceiling (ms) on one dispatch, far
@@ -3248,9 +3270,30 @@ export function nextLightingRayCap(
   return nextShadeBatchSize(current, worstDispatchMs, budgetMs, ceiling);
 }
 
-/** The bench host loop's adaptive pass sizing: double while the last pass
- * came in under target, capped. Pure so the pacing is unit-tested. */
+/**
+ * How many DE steps the next sweep gives every active ray, from the
+ * costliest dispatch of the sweep that just ran: double while it came in
+ * under the pass target, hold up to twice the target, and come back down
+ * in proportion past that. Pure so the pacing is unit-tested.
+ *
+ * THE MEASUREMENT IS NOT OPTIONAL. Once an active list is down to a few
+ * thousand rays a dispatch's cost is its slowest workgroup's, whatever its
+ * width, and that is work the per-ray·step EMA and the watchdog cap both
+ * decline to hear (too few ray·steps). The loop used to pass 0 here, so the
+ * ladder doubled blind: on the Hyperbox KIFS at slice thickness 0.25 one
+ * step cost up to 340 ms, 641 rays x 4 steps measured 1262 ms, and the next
+ * sweep's 348 rays x 8 steps outran the 2 s submission deadline and took
+ * the GPU down (RX 7900 XTX). Doubling under the target predicts at most
+ * twice it, a quarter of that deadline.
+ *
+ * It reads the LAST sweep and not the frame's worst, so one reading
+ * inflated by other work on the machine costs one sweep and no more.
+ */
 export function nextStepsPerPass(current: number, lastPassMs: number): number {
+  const holdMs = 2 * SURFACE_COMPUTE_PASS_TARGET_MS;
+  if (lastPassMs > holdMs) {
+    return Math.max(1, Math.floor((current * holdMs) / lastPassMs));
+  }
   if (
     lastPassMs < SURFACE_COMPUTE_PASS_TARGET_MS &&
     current < SURFACE_COMPUTE_MAX_STEPS_PER_PASS
@@ -7388,6 +7431,14 @@ export class SurfaceComputeRenderer {
     // between the pairs (segmentRadius4 at e = 0 IS length(q)), pinned
     // by the bench's aff4 sweep agreement gate.
     const slabFrame = (spec.view4?.sliceHalfW ?? 0) > 0;
+    // A thick frame of a fold set the exact segment refuses: every DE eval
+    // is the sixteen-piece midpoint cover, so its hit batches aim at
+    // {@link SURFACE_COMPUTE_COVER_HIT_CEILING_MS}.
+    const coverFrame =
+      slabFrame && this.target.kind === "ifs4" && !slabExact4(this.target.de);
+    const hitCeilingMs = coverFrame
+      ? SURFACE_COMPUTE_COVER_HIT_CEILING_MS
+      : SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS;
     const marchPipeline =
       !slabFrame && this.marchPipelineNoSlab !== null
         ? this.marchPipelineNoSlab
@@ -7598,6 +7649,9 @@ export class SurfaceComputeRenderer {
      * from a stale frame's bands.
      */
     let marchWorstRayStepUs = 0;
+    /** The current sweep's costliest march dispatch (ms), every reading
+     * counted: what {@link nextStepsPerPass} paces the next sweep by. */
+    let sweepPeakWorkMs = 0;
     /**
      * THE FENCE GROUP: what has been SUBMITTED since the last fence and
      * what each of those dispatches still owes its model.
@@ -7950,6 +8004,7 @@ export class SurfaceComputeRenderer {
             `march END ms=${marchWallShare.toFixed(1)} work=${ownWork.toFixed(1)} len=${d.rays} steps=${d.steps} predicted=${(d.predictedUs / 1000).toFixed(1)}`,
           );
           peak = Math.max(peak, ownWork);
+          sweepPeakWorkMs = Math.max(sweepPeakWorkMs, ownWork);
           // TWO HONESTY GATES, one per consumer. The EMA's aggregate rate
           // prices throughput from dispatches at or above the sizer's own
           // floor — a queue-limited remnant's work is the deep band's
@@ -8212,6 +8267,7 @@ export class SurfaceComputeRenderer {
         // measured per-ray·step cost so no single submission outruns the
         // pass target — a full-resolution settle is ~200x a preview's
         // rays, and stepsThisPass alone cannot bound it.
+        sweepPeakWorkMs = 0;
         for (let offset = 0; offset < active.length;) {
           if (performance.now() - wallStart > budgetMs) {
             if (!(await flushGroup())) return null;
@@ -8360,8 +8416,9 @@ export class SurfaceComputeRenderer {
         sweepSteps += stepsThisPass;
         sweepSliced = 0;
         active = Uint32Array.from(next);
-        if (marchStepsPin === null && sweptWhole) {
-          stepsThisPass = nextStepsPerPass(stepsThisPass, 0);
+        if (marchStepsPin === null) {
+          const paced = nextStepsPerPass(stepsThisPass, sweepPeakWorkMs);
+          if (sweptWhole || paced < stepsThisPass) stepsThisPass = paced;
         }
         tr(
           `sweep done active=${active.length} hitQ=${shadeHitQueue.length} freeQ=${shadeFreeQueue.length} sweepSteps=${sweepSteps} stepsThisPass=${stepsThisPass}`,
@@ -8399,7 +8456,12 @@ export class SurfaceComputeRenderer {
         // The budget this batch is SIZED for, kept for the capacity
         // ladder below: the growth threshold has to be the number the
         // sizer aimed at, not a fixed constant.
-        const hitBudgetMs = shadeHitBudgetUs(sizer.cost.interceptUs) / 1000;
+        const hitBudgetMs =
+          shadeHitBudgetUs(
+            sizer.cost.interceptUs,
+            SURFACE_COMPUTE_PASS_TARGET_MS,
+            hitCeilingMs,
+          ) / 1000;
         // The BAND ceiling: this frame's own worst measured per-eval march
         // rate prices the largest width an unmeasured expensive band can
         // still afford — the cliff argument
@@ -8427,6 +8489,7 @@ export class SurfaceComputeRenderer {
                     shadeHitBatchSize(
                       sizer.cost,
                       Math.min(sizer.cap, bandCap),
+                      hitCeilingMs,
                     )),
               maxDispatchRays,
             );
