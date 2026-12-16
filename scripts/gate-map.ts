@@ -914,6 +914,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "tiling",
       "twisted-menger",
       "tiling-symmetry",
+      "see-through",
       "transmission-bend",
       "transmission-bend-tiles",
       "transmission-dielectric-solid",

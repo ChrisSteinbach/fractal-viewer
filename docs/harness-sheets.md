@@ -726,6 +726,22 @@ properly-dark recesses (1.0% -> 18.5%) and the per-transform colour transfer
 no cheaper approach reaches. Its local shading is pinned `finishShadeTs`-exact
 at the shipped constants.
 
+### see-through
+
+What a FRACTIONAL Color > Opacity could look like in Surface, where only 0
+hides a piece today: the Menger sponge's near corner, and one piece of a posed
+hyper-Menger slice, faded from solid to gone. The ray goes straight on and no
+layers are counted. A first hit on the faded map blends its shaded surface
+over the same ray traced again with that map hidden at the root, and a hit a
+solid map also covers stays solid. Masking one map per pass, not every faded
+map at once, is what keeps two faded maps continuous as either reaches 0.
+Shadows blend between the frame lit with the piece and the frame lit without
+it. The sheet compares how much a slider value covers: the raw slider (A, 0.5
+covers half) against the plot-weight curve the other views use (B, 0.5 covers
+a tenth). Opacity 0 differs from the shipped hidden scene only where the piece
+touches a solid one: 885 of 270,000 bytes by more than 8/255 in 3D and 1,260
+in 4D, because a ray that meets the contact seam first counts as solid.
+
 ### finish-transmission
 
 Audits the current backdrop-only finish against straight-through surface
