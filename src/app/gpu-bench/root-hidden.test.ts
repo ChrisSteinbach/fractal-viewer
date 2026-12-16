@@ -1,8 +1,10 @@
 import {
+  SURFACE_FOLD_BEAM_WIDTH,
   analyzeSurfaceSystem,
   buildSurfaceDE,
   deHasFolds,
 } from "../../fractal/surface-de";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
 import {
   analyzeSurfaceSystem4,
   buildSurfaceDE4,
@@ -59,6 +61,43 @@ describe("root-visibility bench fixtures", () => {
     expect(
       des.some((de) => de.condensation?.emitters.some((e) => e.rootHidden)),
     ).toBe(true);
+  });
+
+  it("crowds a closed band on both fold cores, with and without a schedule", () => {
+    const banded = surfaceRootHiddenFixtures().filter(({ name }) =>
+      name.startsWith("rootHiddenFoldBand"),
+    );
+    expect(banded.map((f) => (f.options?.schedule ? 1 : 0))).toEqual([0, 1]);
+    for (const { transforms, symmetry = FLAT, options = {} } of banded) {
+      for (const [core, de] of [
+        ["fold", buildSurfaceDE(transforms, null, symmetry, options)],
+        [
+          "fold4",
+          buildSurfaceDE4(
+            surfaceRootHiddenLift(transforms),
+            null,
+            symmetry,
+            options,
+          ),
+        ],
+      ] as const) {
+        // One level short of the band at the root: the expansion's own case.
+        expect(
+          de.condensation!.depthBand.minDepth + (de.schedule?.depth ?? 0),
+        ).toBe(2);
+        expect(
+          surfaceDeKernelWgsl({
+            mode: "eval",
+            core,
+            width: SURFACE_FOLD_BEAM_WIDTH,
+            workgroupSize: 64,
+            sharedFrontier: false,
+            bnbStage2: false,
+            ...surfaceRootHiddenKernelSpec(de),
+          }),
+        ).toContain("best = condensationExpandStamps(evQ");
+      }
+    }
   });
 
   it("refuses to spec a kernel for a system with nothing hidden", () => {

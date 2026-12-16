@@ -3530,8 +3530,8 @@ function expandPreBandStamps4(
  * fold-BRANCH enumeration — boxfold 81 (b = selX + 3·selY + 9·selZ +
  * 27·selW), spherefold 3, mandelbox 243 (b = boxIndex + 81·sphereIndex), 1
  * for an affine map in a mixed system — decoded exactly as the frontier's
- * own candidate loop decodes them, without the frontier bookkeeping and the
- * stage-2 B&B skips. Point queries only (a condensation system refuses a
+ * own candidate loop decodes them, without the frontier bookkeeping but with
+ * its floor-vs-best skip. Point queries only (a condensation system refuses a
  * slab at the build). The spherefold mid-shell guard folds its shell bound
  * (floor-raised, last-level-gated) and skips the mandelbox group. Returns
  * the updated `best`; the caller owns the cutoff exits.
@@ -3670,8 +3670,11 @@ function expandPreBandStampsFold4(
         let iz: number;
         let iw: number;
         let branchSigma: number;
-        let branchRd = 0;
+        let branchRd: number;
+        // The 3D twin's floor-vs-best prune.
+        let floor = eFloor;
         if (kind === SURFACE_FOLD_NONE) {
+          if (floor > 0 && floor >= acc) continue;
           ix = im[0] * pX + im[1] * pY + im[2] * pZ + im[3] * pW + it[0];
           iy = im[4] * pX + im[5] * pY + im[6] * pZ + im[7] * pW + it[1];
           iz = im[8] * pX + im[9] * pY + im[10] * pZ + im[11] * pW + it[2];
@@ -3804,28 +3807,22 @@ function expandPreBandStampsFold4(
                   ? sfRd
                   : sfSigma * boxRd;
           }
+          floor = Math.max(floor, eScale * regionAbsW * branchRd);
+          if (floor > 0 && floor >= acc) continue;
           ix = im[0] * cx + im[1] * cy + im[2] * cz + im[3] * cw + it[0];
           iy = im[4] * cx + im[5] * cy + im[6] * cz + im[7] * cw + it[1];
           iz = im[8] * cx + im[9] * cy + im[10] * cz + im[11] * cw + it[2];
           iw = im[12] * cx + im[13] * cy + im[14] * cz + im[15] * cw + it[3];
           branchSigma = map.foldSigma * sfSigma;
         }
-        const mapBoundC = map.stateBoundCenter;
-        const r =
-          mapBoundC === undefined
-            ? Math.hypot(ix, iy, iz, iw)
-            : Math.hypot(
-                ix - mapBoundC[0],
-                iy - mapBoundC[1],
-                iz - mapBoundC[2],
-                iw - mapBoundC[3],
-              );
+        // The LEVEL ball, as the frontier measures its own candidates: a
+        // fold descent reads no per-component one, and that centre beside
+        // this radius would belong to neither ball.
+        const r = Math.hypot(ix, iy, iz, iw);
         const gScale = eScale * branchSigma;
         if (r > Rg) {
-          let gcert = gLast ? Infinity : gScale * (r - Rg);
-          const flr = eScale * regionAbsW * branchRd;
-          if (flr > gcert) gcert = flr;
-          const raised = eFloor > gcert ? eFloor : gcert;
+          const gcert = gLast ? Infinity : gScale * (r - Rg);
+          const raised = floor > gcert ? floor : gcert;
           if (raised < acc) acc = raised;
         } else {
           const shapeTerm = scheduledCondensationTerm4(
@@ -6389,6 +6386,7 @@ function descendFold4(
     const inB = de.schedule !== undefined && depth < de.schedule.depth;
     const levelMaps = inB ? de.schedule!.maps : de.maps;
     const sectorOrder = inB ? 1 : order;
+    const stage2 = !segment && !inB && !condensation;
     const childBound = de.schedule
       ? de.schedule.bounds[Math.min(depth + 1, de.schedule.depth)]
       : null;
@@ -6452,12 +6450,8 @@ function descendFold4(
       // (every generator is an orthogonal map fixing the origin — the module
       // doc's FIXED SUBSPACE note), so the affine arm's |pre|² is one number
       // per chain; 1/pScale prices the skip's frontier-key condition.
-      // With condensation, R encloses the FULL recursive closure, including
-      // every nested C0. Thus childScale*(r-R) certifies the same entire
-      // subtree a stage-2 skip removes. It need not equal the separately
-      // damped 0.9*C0 term: it is a direct geometric lower bound, while fold
-      // region floors still certify the selected branch image. Every
-      // surviving candidate evaluates immediate C0 before frontier insertion.
+      // Off under condensation, for descendFold's reason: there the skips
+      // are sound but drop a damped C0 term the GPU mirrors fold.
       const chainNormSq = sX * sX + sY * sY + sZ * sZ + sW * sW;
       const invPScale = 1 / pScale;
       for (let k = 0; k < sectorOrder; k++) {
@@ -6690,7 +6684,7 @@ function descendFold4(
               if (candFloor > 0 && candFloor >= best) continue;
               // Stage-2 B&B skips (see the hoist comment above), point
               // queries only.
-              if (!segment && !inB) {
+              if (stage2) {
                 // A post-carrying map prices `pre` = the UN-POSTED point
                 // (the chain-point hoist is sector-invariant, not
                 // post-invariant); post-free maps keep the hoisted forms.
@@ -6931,7 +6925,7 @@ function descendFold4(
               // Stage-2 B&B skips (see the hoist comment above); the
               // bounds read the branch preimage exactly, after the shell
               // guard. Point queries only — see the SEGMENT BYPASS note.
-              if (!segment && !inB) {
+              if (stage2) {
                 const rDir = gX * cx + gY * cy + gZ * cz + gW * cw + bnbT;
                 const rEsc = R + best * invChildScale;
                 if (rDir > escapeRadius && rDir >= rEsc) continue;
@@ -7131,38 +7125,40 @@ function descendFold4(
                     }
                   }
                 }
-              } else if (futureCondensation) {
+              } else if (
+                futureCondensation &&
+                depth + 1 < firstCondensationDepth
+              ) {
                 // The evicted in-ball terminal, gated like the 3D fold
                 // frontier's (the evicted-subtree terminal gate, which
                 // descendFold4 had missed): once the band is open at the
                 // candidate's own
                 // level its C0 term has already been folded, so the
-                // enclosure ball must not double as a hit. One level short
+                // enclosure ball must not double as a hit, and the
+                // candidate takes the drop-fold rule below. One level short
                 // of the band's opening the stamp expansion folds the
                 // first enabled stamps' real terms instead.
-                if (depth + 1 < firstCondensationDepth) {
-                  if (depth + 2 === firstCondensationDepth) {
-                    best = expandPreBandStampsFold4(
-                      de,
-                      depth,
-                      evX,
-                      evY,
-                      evZ,
-                      evW,
-                      evScale,
-                      evState,
-                      evFloor,
-                      best,
-                    );
-                    if (best <= sphereBound || best * finalScale < bailBelow) {
-                      return descentValue(best, sphereBound, finalScale);
-                    }
-                  } else {
-                    const subtree = evScale * (evR - R);
-                    if (subtree < best) best = subtree;
-                    if (best <= sphereBound || best * finalScale < bailBelow) {
-                      return descentValue(best, sphereBound, finalScale);
-                    }
+                if (depth + 2 === firstCondensationDepth) {
+                  best = expandPreBandStampsFold4(
+                    de,
+                    depth,
+                    evX,
+                    evY,
+                    evZ,
+                    evW,
+                    evScale,
+                    evState,
+                    evFloor,
+                    best,
+                  );
+                  if (best <= sphereBound || best * finalScale < bailBelow) {
+                    return descentValue(best, sphereBound, finalScale);
+                  }
+                } else {
+                  const subtree = evScale * (evR - R);
+                  if (subtree < best) best = subtree;
+                  if (best <= sphereBound || best * finalScale < bailBelow) {
+                    return descentValue(best, sphereBound, finalScale);
                   }
                 }
               } else if (!lastLevel && evFloor > 0 && evFloor < best) {

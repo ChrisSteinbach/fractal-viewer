@@ -381,7 +381,7 @@ describe("scheduled Surface production CPU oracle", () => {
 // `rootHidden*` rows (docs/gpu-bench-surface.md) hold the values.
 describe("the WGSL stamp expansion under a schedule", () => {
   const expansion = (
-    core: "affine" | "affine4",
+    core: "affine" | "affine4" | "fold" | "fold4",
     schedule: { mapCount: number; scheduleMapCount: number } | null,
   ): string => {
     const code = surfaceDeKernelWgsl({
@@ -423,6 +423,33 @@ describe("the WGSL stamp expansion under a schedule", () => {
       expect(text).toContain("k < scheduleSymOrder(depth + 1u)");
       expect(text).toContain("let ballR = scheduleBound(childDepth).w;");
       expect(text).not.toMatch(/params\.(boundingRadius|boundCenter)/);
+    },
+  );
+
+  it.each(["fold", "fold4"] as const)(
+    "reads the grandchild level's own maps, sectors and ball in %s",
+    (core) => {
+      const text = expansion(core, { mapCount: 4, scheduleMapCount: 20 });
+      expect(text).toContain("j = scheduleMapStart(depth + 1u)");
+      expect(text).toContain("j < scheduleMapEnd(depth + 1u)");
+      expect(text).toContain("k < scheduleSymOrder(depth + 1u)");
+      expect(text).toContain("let ball = scheduleBound(childDepth);");
+      expect(text).not.toMatch(/params\.(boundingRadius|boundCenter)/);
+    },
+  );
+
+  it.each([
+    ["fold", 27, 81],
+    ["fold4", 81, 243],
+  ] as const)(
+    "expands every fold branch of a map in %s",
+    (core, box, mandelbox) => {
+      const text = expansion(core, null);
+      expect(text).toContain(`branchCount = ${String(box)}u;`);
+      expect(text).toContain("branchCount = 3u;");
+      expect(text).toContain(`branchCount = ${String(mandelbox)}u;`);
+      // The guarded inner branch skips the rest of its box group.
+      expect(text).toContain(`b += ${String(box - 1)}u;`);
     },
   );
 

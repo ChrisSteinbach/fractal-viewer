@@ -6004,3 +6004,68 @@ describe("estimateDistanceRefined on the scheduled hybrid (level-bound fallback)
     ]);
   });
 });
+
+describe("a fold descent with an emitter", () => {
+  it("folds the stamp seen through every fold branch it could not prune", () => {
+    // A stamp's term is damped to 0.9 of its distance, so it can advance the
+    // min where the certificate of the ball around it cannot. The GPU
+    // descents fold it there, so a branch-and-bound skip must not drop it.
+    const corner = (id: number, position: Vec3): Transform => ({
+      id,
+      position,
+      rotation: [0, 0, 0],
+      scale: [0.5, 0.5, 0.5],
+    });
+    const stamp: Vec3 = [1.2, 0.8, 0];
+    const folded: Vec3 = [0.9, 0.1, 0];
+    const weight = 0.8;
+    const de = buildSurfaceDE(
+      [
+        { ...corner(1, folded), variations: [{ type: "boxfold", weight }] },
+        corner(2, [-0.9, 0.2, 0.3]),
+        corner(3, [0, -0.9, 0]),
+        {
+          ...corner(5, stamp),
+          emitter: {
+            parts: [
+              { primitive: { kind: "sphere", radius: 1 }, combine: "union" },
+            ],
+          },
+        },
+      ],
+      null,
+    );
+    const rng = mulberry32(3);
+    const axis = (): number => (rng() - 0.5) * 2.4 * de.boundingRadius;
+    let worst = -Infinity;
+    for (let i = 0; i < 6000; i++) {
+      const q: Vec3 = [axis(), axis(), axis()];
+      const value = estimateDistance(de, q);
+      // Outside the ball the entry bound may be the larger one; it answers.
+      const entry =
+        Math.hypot(...q.map((x, k) => x - de.boundCenter[k])) -
+        de.boundingRadius;
+      if (value <= entry + 1e-9) continue;
+      const u = q.map((x) => x / weight);
+      for (let b = 0; b < 27; b++) {
+        const sel = [b % 3, Math.floor(b / 3) % 3, Math.floor(b / 9)];
+        // The preimage under identity, the upper wall and the lower wall, and
+        // how far the query is from that branch's output slab.
+        const pre = u.map((x, k) => [x, 2 - x, -2 - x][sel[k]]);
+        const gap = u.map((x, k) =>
+          Math.max(0, sel[k] === 2 ? 0 : x - 1, sel[k] === 1 ? 0 : -1 - x),
+        );
+        if (weight * Math.hypot(...gap) >= value - 1e-9) continue;
+        const img = pre.map((x, k) => (x - folded[k]) / 0.5);
+        const distance =
+          Math.hypot(img[0] - stamp[0], img[1] - stamp[1], img[2] - stamp[2]) -
+          0.5;
+        worst = Math.max(
+          worst,
+          value - SHAPE_MARCH_SAFETY * weight * 0.5 * distance,
+        );
+      }
+    }
+    expect(worst).toBeLessThan(1e-9);
+  });
+});

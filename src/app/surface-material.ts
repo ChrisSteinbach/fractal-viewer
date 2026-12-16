@@ -778,17 +778,21 @@ const foldDescentGlsl = (fnName: string, width: string): string =>
               float evR = 0.0;
               float evCert = 0.0;
               float evFloor = 0.0;
-#if SURFACE_SCHEDULE
-              float evScale = 1.0;
+#if SURFACE_CONDENSATION
+              // The newcomer, unless it displaces a kept piece below.
+              vec3 evQ = img;
+              float evScale = childScale;
+#if SURFACE_CHAOS
+              int evState = childState;
+#else
+              int evState = -1;
+#endif
 #endif
               bool evHas = false;
               if (keptCount == ${width} && key >= fnWorstKey) {
                 evR = r;
                 evCert = cert;
                 evFloor = candFloor;
-#if SURFACE_SCHEDULE
-                evScale = childScale;
-#endif
                 evHas = true;
               } else {
                 int slot;
@@ -797,8 +801,12 @@ const foldDescentGlsl = (fnName: string, width: string): string =>
                   evR = fnR[slot];
                   evCert = fnCert[slot];
                   evFloor = fnFloor[slot];
-#if SURFACE_SCHEDULE
+#if SURFACE_CONDENSATION
+                  evQ = fnQ[slot];
                   evScale = fnScale[slot];
+#if SURFACE_CHAOS
+                  evState = fnState[slot];
+#endif
 #endif
                   evHas = true;
                 } else {
@@ -851,18 +859,11 @@ const foldDescentGlsl = (fnName: string, width: string): string =>
                   // arm had missed): once
                   // the band is open at the candidate's own level its C0
                   // term has already been folded and the enclosure ball
-                  // must not double as a hit. The stamp expansion is not
-                  // ported to this arm — its branch decode would push the
-                  // fold+tiling+condensation program past the emitted
-                  // ceiling — so a pre-band eviction keeps the ball
-                  // terminal here, disclosed against the oracle.
-                  best = min(
-                    best,
-#if SURFACE_SCHEDULE
-                    evScale * (evR - childBound.w)
-#else
-                    evScale * (evR - uBoundingRadius)
-#endif
+                  // must not double as a hit. One level short of the
+                  // band's opening the stamp expansion folds the first
+                  // enabled stamps' real terms instead.
+                  condensationExpandStamps(
+                    evQ, evScale, evR, evState, evFloor, depth, best
                   );
                   if (
                     best <= sphereBound ||
@@ -3103,88 +3104,6 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
     }
     return vec3(c * p.x + s * p.y, -s * p.x + c * p.y, p.z);
   }
-#if SURFACE_CONDENSATION
-  /** The oracle's expandPreBandStamps: one Hutchinson level past an
-   * evicted in-ball candidate whose level is still below the band, when
-   * the band opens exactly at the level below it (the caller tests
-   * condensationBandOpenAtNextDepth(depth + 1) beside its own
-   * !condensationBandOpenAtNextDepth(depth) gate). Each (sector, map)
-   * grandchild folds its escape certificate when it leaves its ball — the
-   * same last-level gate the walk's own certificates carry, one level
-   * deeper — and the C0 term at the band's first enabled level otherwise,
-   * the same term the beam's own children fold at generation. A stamp at
-   * the query through an in-ball chain folds negative; the subtree's
-   * deeper levels fall to the accepted residual-drop class, exactly as
-   * they already do behind evictions at band-open levels. Deeper pre-band
-   * levels keep the bare ball terminal (the caller's else branch). The
-   * child arithmetic mirrors the descent loop's own (sector sweep, post
-   * inverse, then base inverse), so the two cannot drift. */
-  void condensationExpandStamps(
-    vec3 eQ,
-    float eScale,
-    int eState,
-    int depth,
-    inout float best
-  ) {
-    int childDepth = depth + 2;
-#if SURFACE_SCHEDULE
-    int begin = surfaceLevelMapBegin(depth + 1);
-    int end = surfaceLevelMapEnd(depth + 1);
-    int sectors = surfaceLevelSymOrder(depth + 1);
-#else
-    int begin = 0;
-    int end = uMapCount;
-    int sectors = uSymOrder;
-#endif
-    // The grandchildren's certificate carries the same last-level gate the
-    // walk's own certificates do, one level deeper than the loop's.
-    bool gLast =
-      uMapCount > 0 && !condensationFutureAfterChild(depth + 2, uMapCount);
-    for (int k = 0; k < sectors; k++) {
-      vec3 sQ = eQ;
-      if (k > 0) {
-        sQ = stepSector(sQ);
-      }
-      for (int j = begin; j < end; j++) {
-#if SURFACE_SCHEDULE
-#if SURFACE_HIDDEN
-        if (surfaceRootHides(j, depth + 1)) continue;
-#endif
-#endif
-        int childState = -1;
-#if SURFACE_CHAOS
-        childState = surfaceChaosChildState(depth + 1, j);
-        if (!surfaceChaosAllows(eState, childState)) {
-          continue;
-        }
-#endif
-#if SURFACE_POST
-        vec3 img = uInvM[j] * applyMapPost(j, sQ) + uInvT[j];
-#else
-        vec3 img = uInvM[j] * sQ + uInvT[j];
-#endif
-#if SURFACE_SCHEDULE
-        vec4 bound = surfaceLevelBound(childDepth);
-        float r = length(img - bound.xyz);
-        float ballR = bound.w;
-#else
-        float r = length(img - stateBoundCenter(childState));
-        float ballR = stateBoundRadius(childState);
-#endif
-        float childScale = eScale * uSigmaMin[j];
-        if (r > ballR) {
-          best = min(best, gLast ? 1e30 : childScale * (r - ballR));
-        } else {
-          condensationFold(img, childScale, childDepth
-#if SURFACE_CHAOS
-            , childState
-#endif
-            , best);
-        }
-      }
-    }
-  }
-#endif
 
   /** The fold's three AUTHORED lengths, re-expressed in the branch
    * algebra's own terms — surface-de.ts's surfaceFoldRadii field for
@@ -3224,6 +3143,165 @@ ${pentagridFloorAlbedoSource(PENTAGRID_FLOOR_GLSL)}
       ${SPHEREFOLD_MID_MIN_R} * fR
     );
   }
+#if SURFACE_CONDENSATION
+  /** The oracle's expandPreBandStamps: one Hutchinson level past an
+   * evicted in-ball candidate whose level is still below the band (the
+   * caller's own !condensationBandOpenAtNextDepth(depth) gate). When the
+   * band opens exactly one level further down, each (sector, map)
+   * grandchild folds its escape certificate when it leaves its ball — the
+   * same last-level gate the walk's own certificates carry, one level
+   * deeper — and the C0 term at the band's first enabled level otherwise,
+   * the same term the beam's own children fold at generation. A stamp at
+   * the query through an in-ball chain folds negative; the subtree's
+   * deeper levels fall to the accepted residual-drop class, exactly as
+   * they already do behind evictions at band-open levels. When the band
+   * opens deeper still, the piece folds its bare ball terminal here. The
+   * child arithmetic mirrors the descent loop's own (sector sweep, post
+   * inverse, then base inverse), so the two cannot drift.
+   *
+   * A fold program's grandchildren are its maps' fold BRANCHES, decoded
+   * here from the branch index alone and measured against the level ball,
+   * with the frontier's floor-vs-best prune and floor-raised certificate
+   * (expandPreBandStampsFold). */
+  void condensationExpandStamps(
+    vec3 eQ,
+    float eScale,
+    float eR,
+    int eState,
+#if SURFACE_FOLDS
+    float eFloor,
+#endif
+    int depth,
+    inout float best
+  ) {
+    // The evicted piece's own level; its grandchildren sit one below.
+    depth++;
+    if (!condensationBandOpenAtNextDepth(depth)) {
+#if SURFACE_SCHEDULE
+      eR -= surfaceLevelBound(depth).w;
+#else
+#if SURFACE_FOLDS
+      eR -= uBoundingRadius;
+#else
+      eR -= stateBoundRadius(eState);
+#endif
+#endif
+      best = min(best, eScale * eR);
+      return;
+    }
+#if SURFACE_SCHEDULE
+    int begin = surfaceLevelMapBegin(depth);
+    int end = surfaceLevelMapEnd(depth);
+    int sectors = surfaceLevelSymOrder(depth);
+#else
+    int begin = 0;
+    int end = uMapCount;
+    int sectors = uSymOrder;
+#endif
+    // The grandchildren's certificate carries the same last-level gate the
+    // walk's own certificates do, one level deeper than the loop's.
+    bool gLast =
+      uMapCount > 0 && !condensationFutureAfterChild(depth + 1, uMapCount);
+    for (int k = 0; k < sectors; k++) {
+      vec3 sQ = eQ;
+      if (k > 0) sQ = stepSector(sQ);
+      for (int j = begin; j < end; j++) {
+#if SURFACE_SCHEDULE
+#if SURFACE_HIDDEN
+        if (surfaceRootHides(j, depth)) continue;
+#endif
+#endif
+        int childState = -1;
+#if SURFACE_CHAOS
+        childState = surfaceChaosChildState(depth, j);
+        if (!surfaceChaosAllows(eState, childState)) continue;
+#endif
+#if SURFACE_SCHEDULE
+        vec4 ball = surfaceLevelBound(depth + 1);
+#else
+#if SURFACE_FOLDS
+        vec4 ball = vec4(uBoundCenter, uBoundingRadius);
+#else
+        vec4 ball =
+          vec4(stateBoundCenter(childState), stateBoundRadius(childState));
+#endif
+#endif
+#if SURFACE_POST
+        vec3 pre = applyMapPost(j, sQ);
+#else
+        vec3 pre = sQ;
+#endif
+        float sigma = uSigmaMin[j];
+        float floorCert = 0.0;
+#if SURFACE_FOLDS
+        vec4 fp = uFoldParams[j];
+        int kind = int(fp.x);
+        int branchCount =
+          kind == 0 ? 1 : kind == 1 ? 27 : kind == 2 ? 3 : 81;
+        float regionScale = eScale * fp.z / sigma * uFoldRadii[j].w;
+        FoldRadii fr = foldRadiiOf(uFoldRadii[j].xyz);
+        vec3 u = pre * fp.y;
+        float ru = length(u);
+        // Distances to the two sphere regions; negative means inside, and
+        // eFloor >= 0 absorbs that below.
+        float outerRd = fr.fixedR - ru;
+        float innerRd = ru - fr.outputR;
+        for (int b = 0; b < branchCount; b++) {
+          float branchRd = 0.0;
+          if (kind != 0) {
+            pre = u;
+            sigma = 1.0;
+            if (kind != 1) {
+              int s = kind == 2 ? b : b / 27;
+              if (s == 0) {
+                branchRd = outerRd;
+              } else if (s == 1) {
+                pre *= fr.innerScale;
+                sigma = fr.innerSigma;
+                branchRd = innerRd;
+              } else {
+                if (ru < fr.midMinR) {
+                  if (!gLast) best = min(best, max(regionScale * outerRd, eFloor));
+                  if (kind == 3) b += 26;
+                  continue;
+                }
+                pre *= fr.fixedR2 / (ru * ru);
+                sigma = ru * fr.invFixedR;
+                branchRd = max(outerRd, innerRd);
+              }
+            }
+            if (kind != 2) {
+              // Per axis: 0 the identity, +1 the upper wall, -1 the lower.
+              vec3 side = vec3((ivec3(b, b / 3, b / 9) + 1) % 3 - 1);
+              vec3 id = 1.0 - abs(side);
+              branchRd = max(branchRd, sigma * length(
+                max(mix(side * pre, abs(pre), id) - fr.wall, 0.0)
+              ));
+              pre = mix(side * fr.wall2 - pre, pre, id);
+            }
+            sigma *= fp.z;
+          }
+          floorCert = max(eFloor, regionScale * branchRd);
+          if (floorCert > 0.0 && floorCert >= best) continue;
+#endif
+          vec3 img = uInvM[j] * pre + uInvT[j];
+          float over = length(img - ball.xyz) - ball.w;
+          if (over > 0.0) {
+            if (!gLast) best = min(best, max(eScale * sigma * over, floorCert));
+          } else {
+            condensationFold(img, eScale * sigma, depth + 1
+#if SURFACE_CHAOS
+              , childState
+#endif
+              , best);
+          }
+#if SURFACE_FOLDS
+        }
+#endif
+      }
+    }
+  }
+#endif
 
   /** One extra Hutchinson level on a frozen escaped candidate's own
    * inverse image (the oracle's refinedCert): the certificate becomes
@@ -5038,22 +5116,12 @@ ${foldDescentGlsl("surfaceDE", "FOLD_W")}${foldProbeGlsl(shadeDeWidth)}
               // folds the first enabled stamps' real terms instead of the
               // invariant-ball terminal; deeper pre-band levels keep the
               // ball terminal.
-              if (condensationBandOpenAtNextDepth(depth + 1)) {
-                condensationExpandStamps(eQ, eScale, eState, depth, best);
-                if (best <= sphereBound ||
-                    best * uFinalSigmaMin < bailBelow
-                ) {
-                  return max(best, sphereBound) * uFinalSigmaMin;
-                }
-#if SURFACE_SCHEDULE
-              } else {
-                best = min(best, eScale * (eR - childBound.w));
+              condensationExpandStamps(eQ, eScale, eR, eState, depth, best);
+              if (best <= sphereBound ||
+                  best * uFinalSigmaMin < bailBelow
+              ) {
+                return max(best, sphereBound) * uFinalSigmaMin;
               }
-#else
-              } else {
-                best = min(best, eScale * (eR - stateBoundRadius(eState)));
-              }
-#endif
 #endif
             }
           }
@@ -5973,24 +6041,15 @@ ${foldValueFormGlsl(shadeDeWidth)}
 #if SURFACE_SCHEDULE
             } else if (eKey < 1e29 && futureCondensation && eR <= childBound.w &&
                        !condensationBandOpenAtNextDepth(depth)) {
+#else
+            } else if (eKey < 1e29 && futureCondensation && eR <= stateBoundRadius(eState) &&
+                       !condensationBandOpenAtNextDepth(depth)) {
+#endif
               // One level short of the band's opening the stamp expansion
               // folds the first enabled stamps' real terms instead of the
               // invariant-ball terminal; deeper pre-band levels keep the
               // ball terminal.
-              if (condensationBandOpenAtNextDepth(depth + 1)) {
-                condensationExpandStamps(eQ, eScale, eState, depth, best);
-              } else {
-                best = min(best, eScale * (eR - childBound.w));
-              }
-#else
-            } else if (eKey < 1e29 && futureCondensation && eR <= stateBoundRadius(eState) &&
-                       !condensationBandOpenAtNextDepth(depth)) {
-              if (condensationBandOpenAtNextDepth(depth + 1)) {
-                condensationExpandStamps(eQ, eScale, eState, depth, best);
-              } else {
-                best = min(best, eScale * (eR - stateBoundRadius(eState)));
-              }
-#endif
+              condensationExpandStamps(eQ, eScale, eR, eState, depth, best);
 #endif
             }
           }

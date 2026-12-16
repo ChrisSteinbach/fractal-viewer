@@ -4001,6 +4001,8 @@ function expandPreBandStamps(
     de,
     scheduledCondensationHasFutureDepth(de, depth + 3),
   );
+  // Re-seeding the point each pass reaches only sectors 0 and 1 (open: fr-w4su:
+  // sweeping them all draws the unrefined certificates' balls as shells).
   for (let k = 0; k < sectorOrder; k++) {
     let sX = eX;
     let sY = eY;
@@ -4074,19 +4076,20 @@ function stateRadiusOf(de: SurfaceDE, state: number, levelR: number): number {
 }
 
 /**
- * {@link expandPreBandStamps} for the fold frontier ({@link descendFold}):
- * the same one-level stamp expansion, through the maps' fold-BRANCH
- * enumeration instead of a single inverse application — 27 (boxfold), 3
- * (spherefold), 81 (mandelbox), 1 (affine map in a mixed system), decoded
- * exactly as the frontier's own candidate loop decodes them (u-space
- * un-weight, the sphere-branch recompute at boxfold-group boundaries, the
- * per-axis box preimage selectors) but WITHOUT the frontier bookkeeping and
- * the stage-2 B&B skips, which are optimizations over a fold this helper
- * makes directly. The frontier measures its candidates against the LEVEL
- * ball only (no per-state bounds), so the escape test reads `Rg`; the
- * branch's region floor raises the escaped grandchild's certificate exactly
- * as the frontier raises its own, and the spherefold mid-shell guard folds
- * its shell bound (floor-raised, last-level-gated) instead of producing a
+ * {@link expandPreBandStamps} for the fold frontier ({@link descendFold}): the
+ * same one-level stamp expansion, through the maps' fold-BRANCH enumeration
+ * instead of a single inverse application — 27 (boxfold), 3 (spherefold), 81
+ * (mandelbox), 1 (affine map in a mixed system), decoded exactly as the
+ * frontier's own candidate loop decodes them (u-space un-weight, the
+ * sphere-branch recompute at boxfold-group boundaries, the per-axis box
+ * preimage selectors) but WITHOUT the frontier bookkeeping. It keeps the
+ * frontier's floor-vs-best skip: a branch whose region floor already reaches
+ * the running min cannot lower it, and without the skip one evicted piece can
+ * cost tens of thousands of inverses. The frontier measures its candidates
+ * against the LEVEL ball only (no per-state bounds), so the escape test reads
+ * `Rg`; the branch's region floor raises the escaped grandchild's certificate
+ * exactly as the frontier raises its own, and the spherefold mid-shell guard
+ * folds its shell bound (floor-raised, last-level-gated) instead of producing a
  * candidate, with the mandelbox group skip. Returns the updated `best`; the
  * caller owns the cutoff exits.
  */
@@ -4216,8 +4219,13 @@ function expandPreBandStampsFold(
         let iy: number;
         let iz: number;
         let branchSigma: number;
-        let branchRd = 0;
+        let branchRd: number;
+        // The branch's region floor, raised by the evicted chain's own, and
+        // the frontier's floor-vs-best prune on it: whatever lies in the
+        // branch is at least that far, so it cannot advance the min.
+        let floor = eFloor;
         if (kind === SURFACE_FOLD_NONE) {
+          if (floor > 0 && floor >= acc) continue;
           ix = im[0] * pX + im[1] * pY + im[2] * pZ + it[0];
           iy = im[3] * pX + im[4] * pY + im[5] * pZ + it[1];
           iz = im[6] * pX + im[7] * pY + im[8] * pZ + it[2];
@@ -4329,6 +4337,8 @@ function expandPreBandStampsFold(
                   ? sfRd
                   : sfSigma * boxRd;
           }
+          floor = Math.max(floor, eScale * regionAbsW * branchRd);
+          if (floor > 0 && floor >= acc) continue;
           ix = im[0] * cx + im[1] * cy + im[2] * cz + it[0];
           iy = im[3] * cx + im[4] * cy + im[5] * cz + it[1];
           iz = im[6] * cx + im[7] * cy + im[8] * cz + it[2];
@@ -4340,10 +4350,8 @@ function expandPreBandStampsFold(
         const r = Math.sqrt(icx * icx + icy * icy + icz * icz);
         const gScale = eScale * branchSigma;
         if (r > Rg) {
-          let gcert = gLast ? Infinity : gScale * (r - Rg);
-          const flr = eScale * regionAbsW * branchRd;
-          if (flr > gcert) gcert = flr;
-          const raised = eFloor > gcert ? eFloor : gcert;
+          const gcert = gLast ? Infinity : gScale * (r - Rg);
+          const raised = floor > gcert ? floor : gcert;
           if (raised < acc) acc = raised;
         } else {
           const shapeTerm = scheduledCondensationTerm3(
@@ -5674,6 +5682,7 @@ function descendFold(
     const inB = de.schedule !== undefined && depth < de.schedule.depth;
     const levelMaps = inB ? de.schedule!.maps : de.maps;
     const sectorOrder = inB ? 1 : order;
+    const stage2 = !inB && !condensation;
     const childBound = de.schedule
       ? de.schedule.bounds[Math.min(depth + 1, de.schedule.depth)]
       : null;
@@ -5731,14 +5740,11 @@ function descendFold(
       // (sectors rotate about an axis through the origin), so the affine
       // arm's |pre|² is one number per chain; 1/pScale prices the skip's
       // frontier-key condition.
-      // With condensation, R is the proven invariant ball of the FULL
-      // recursive closure A (ordinary pieces and every nested C0), not a
-      // probe radius. Therefore childScale*(r-R) lower-bounds the whole
-      // candidate subtree. A stage-2 skip proved from that certificate is
-      // sound even though it does not literally evaluate the separately
-      // damped 0.9*C0 heuristic; fold region floors constrain the same
-      // branch image. Surviving candidates still evaluate immediate C0
-      // before frontier insertion below.
+      // Off under condensation. R still encloses every nested C0, so the
+      // skip stays sound there, but not a no-op: a candidate's own C0 term
+      // is damped to 0.9 of its distance, which can read below best when the
+      // ball certificate does not. The GPU mirrors run without the skips and
+      // fold that term, so skipping it here read up to 0.057 above them.
       const chainNormSq = sX * sX + sY * sY + sZ * sZ;
       const invPScale = 1 / pScale;
       for (let k = 0; k < sectorOrder; k++) {
@@ -5932,13 +5938,13 @@ function descendFold(
                   ? gX * pX + gY * pY + gZ * pZ
                   : gX * sX + gY * sY + gZ * sZ) + bnbT;
               const rEsc = R + best * invChildScale;
-              if (!inB && rDir > escapeRadius && rDir >= rEsc) continue;
+              if (stage2 && rDir > escapeRadius && rDir >= rEsc) continue;
               const sTerm = preNormSq * bnbSigmaSq;
-              if (!inB && sTerm > needESq) {
+              if (stage2 && sTerm > needESq) {
                 const needC = rEsc + bnbT;
                 if (needC <= 0 || sTerm >= needC * needC) continue;
               }
-              if (!inB && keptCount === FOLD_W) {
+              if (stage2 && keptCount === FOLD_W) {
                 const qReq =
                   R +
                   Math.max(
@@ -6108,13 +6114,13 @@ function descendFold(
               // guard.
               const rDir = gX * cx + gY * cy + gZ * cz + bnbT;
               const rEsc = R + best * invChildScale;
-              if (!inB && rDir > escapeRadius && rDir >= rEsc) continue;
+              if (stage2 && rDir > escapeRadius && rDir >= rEsc) continue;
               const sTerm = (cx * cx + cy * cy + cz * cz) * bnbSigmaSq;
-              if (!inB && sTerm > needESq) {
+              if (stage2 && sTerm > needESq) {
                 const needC = rEsc + bnbT;
                 if (needC <= 0 || sTerm >= needC * needC) continue;
               }
-              if (!inB && keptCount === FOLD_W) {
+              if (stage2 && keptCount === FOLD_W) {
                 const qReq =
                   R +
                   Math.max(

@@ -5621,6 +5621,58 @@ describe("emitter-only finite unions in 4D", () => {
     expect(estimateDistance4Refined(de2, probe)).toBeGreaterThan(0);
   });
 
+  it("never reads past the attractor when a 4D fold piece is evicted inside an open band", () => {
+    // The evicted piece's own region floor is all that is left to bound it
+    // once the band is open. Dropped, this query reads 0.071 and a marcher
+    // steps over a point of the set 0.061 away.
+    const maps = Array.from({ length: 8 }, (_, i): Transform => ({
+      id: i,
+      position: [0.5 * Math.cos(2.4 * i), 0.5 * Math.sin(2.4 * i), 0.05 * i],
+      rotation: [0.2, 0.1 * i, 0],
+      scale: [0.5, 0.5, 0.5],
+      variations: [{ type: "spherefold", weight: 0.8, minRadius: 0.8 }],
+      w: {
+        position: [0.2, -0.25, 0.15, -0.1][i % 4],
+        rotation: { xw: 0.2 },
+      },
+    }));
+    const de = buildSurfaceDE4(
+      [
+        ...maps,
+        map4({
+          id: 60,
+          position: [1.6, 1.2, 0],
+          emitter: {
+            parts: [
+              { primitive: { kind: "sphere", radius: 0.5 }, combine: "union" },
+            ],
+          },
+        }),
+      ],
+      null,
+      { order: 1, plane: "xz" },
+      { condensationDepthBand: { minDepth: 1 } },
+    );
+    // Every recursive map's attractor is inside the drawn set, so its nearest
+    // sample bounds the true distance from above.
+    const cloud = runChaosGame4(maps.map(toTransform4), 60000, mulberry32(7));
+    const query: Vec4 = [0.403, -0.487, 0.828, -0.172];
+    let nearest = Infinity;
+    for (let i = 0; i < cloud.count; i++) {
+      nearest = Math.min(
+        nearest,
+        Math.hypot(
+          cloud.positions[i * 3] - query[0],
+          cloud.positions[i * 3 + 1] - query[1],
+          cloud.positions[i * 3 + 2] - query[2],
+          cloud.w[i] - query[3],
+        ),
+      );
+    }
+    expect(estimateDistance4(de, query)).toBeGreaterThan(0);
+    expect(estimateDistance4(de, query)).toBeLessThanOrEqual(nearest);
+  });
+
   it("preserves the finite root through xaos support and w-plane symmetry copies", () => {
     const shape = {
       parts: [
