@@ -55,7 +55,11 @@ import {
   type CondensationSolidOptions,
 } from "./condensation-solid";
 import { SHAPE_MARCH_SAFETY } from "./shapes";
-import { SURFACE_FOLD_NONE, singularValues3 } from "./surface-de";
+import {
+  SURFACE_FOLD_NONE,
+  singularValues3,
+  surfaceHasRootHidden,
+} from "./surface-de";
 import { inverse4, singularValues4, type SurfaceDE4 } from "./surface-de-4d";
 import type { Vec4 } from "./types";
 
@@ -118,6 +122,8 @@ export function condensationSolidAdmission4(
       reason: `the depth band must end at level ${CONDENSATION_SOLID_MAX_DEPTH} or below`,
     };
   if (de.chaos) return { ok: false, reason: "graph-directed selection" };
+  if (surfaceHasRootHidden(de))
+    return { ok: false, reason: "a transform hidden at opacity 0" };
   if (de.schedule) return { ok: false, reason: "a hybrid schedule" };
   if (de.foldFinal) return { ok: false, reason: "a fold final lens" };
   if (de.final && !isIdentityFinal4(de.final))

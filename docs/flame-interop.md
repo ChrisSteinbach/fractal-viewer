@@ -205,8 +205,14 @@ Five facts line the two vocabularies up better than they first appear:
    applied by the cloud worker in 3D, 4D and tiled). A hidden helper map's
    points vanish from Points as from Flame, and a half-visible map keeps a
    tenth of its dots. The hash draws no rng, so the orbit and the morph's
-   pinned-seed correspondence are untouched. Surface descends maps rather
-   than plotting them and ignores it.
+   pinned-seed correspondence are untouched.
+
+   Surface descends maps rather than plotting them, so it has no deposit
+   either. At opacity 0 an IFS Surface drops the map from the first level of
+   its descent (`surface-de.ts`'s `surfaceRootHides`), which is the same set
+   Flame shows: `f_k(A)` gone, its images under the other maps kept. A
+   fractional opacity still draws solid there. Routes with no per-map
+   descent (escape-time, the Mandelbulb, the glass solid) read none of it.
 
    A `<finalxform>`'s `opacity` is something else in flam3: the probability
    of applying the lens at all (`flam3_iterate`), with the plotted sample

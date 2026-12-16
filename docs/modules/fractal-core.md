@@ -58,6 +58,7 @@ they say more.
   Points reads it as a keep fraction: `visiblePointIndices` keeps point
   `i` iff `pointKeepHash(i)` is below its map's weight (no rng drawn), and
   `compactPoints` gathers the parallel per-point arrays.
+  Surface reads only the exact 0 (`transformHidesAtRoot`, `surface-de.ts`).
   Record: `docs/flame-interop.md` fact 5.
   `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
   map, entry j scales the pick of base j next, `systemHasChaos`/

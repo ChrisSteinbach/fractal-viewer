@@ -1,5 +1,6 @@
 import { systemPartsAreNonFlat } from "../fractal/affine4";
 import { resolveFinalColor, resolvePlotWeight } from "../fractal/chaos-game";
+import { transformHidesAtRoot } from "../fractal/surface-de";
 import type { PaletteSelection } from "../fractal/palette";
 import type {
   ColorMode,
@@ -52,9 +53,16 @@ export interface TransformEditDelta {
    * Some surviving map's EFFECTIVE plot weight changed (`resolvePlotWeight`:
    * absent and 1 are the same weight). Flame and Solid read it under every
    * color mode; Points culls its cloud by it, so it regenerates (a recolor
-   * cannot add or remove dots); Surface never reads it.
+   * cannot add or remove dots); Surface reads only {@link hidden}.
    */
   readonly opacity: boolean;
+  /**
+   * Some surviving map crossed Opacity 0 (`transformHidesAtRoot`), the one
+   * opacity an IFS Surface reads: it hides the map's own piece there and
+   * draws every other opacity solid. Hiding the last visible map also
+   * refuses the mode, so this moves Surface eligibility.
+   */
+  readonly hidden: boolean;
   readonly finish: boolean;
   readonly pattern: boolean;
   readonly dimensionChanged: boolean;
@@ -179,6 +187,20 @@ function plotWeightChanged(
     return (
       old !== undefined &&
       resolvePlotWeight(old.opacity) !== resolvePlotWeight(transform.opacity)
+    );
+  });
+}
+
+/** Whether any surviving map crosses opacity 0 between the two. */
+function rootVisibilityChanged(
+  previousById: ReadonlyMap<number, Transform>,
+  next: readonly Transform[],
+): boolean {
+  return next.some((transform) => {
+    const old = previousById.get(transform.id);
+    return (
+      old !== undefined &&
+      transformHidesAtRoot(old) !== transformHidesAtRoot(transform)
     );
   });
 }
@@ -319,6 +341,7 @@ export function classifyTransformEdit(
       finalColorEffect(nextFinal),
     ),
     opacity: plotWeightChanged(previousById, next.transforms),
+    hidden: rootVisibilityChanged(previousById, next.transforms),
     finish: finishTransforms.length > 0,
     pattern: patternTransforms.length > 0,
     dimensionChanged: previousNonFlat !== nextNonFlat,
@@ -394,6 +417,16 @@ function surfaceConsumesAppearance(
   context: TransformEditPlanContext,
 ): boolean {
   const { eligibility } = context.surface;
+  // A refused document re-enters too: the edit that hid the last visible
+  // map is what refused it, and the session door states the reason.
+  if (
+    delta.hidden &&
+    (eligibility.kind === null ||
+      eligibility.kind === "ifs" ||
+      eligibility.kind === "ifs4")
+  ) {
+    return true;
+  }
   if (eligibility.status === "ineligible" || eligibility.kind === null) {
     return false;
   }
@@ -461,7 +494,7 @@ export function planTransformEdit(
     return {
       points: "none",
       active: "none",
-      refreshSurfaceEligibility: delta.geometry,
+      refreshSurfaceEligibility: delta.geometry || delta.hidden,
       reuseActiveSeed: false,
       preserveSurfaceView: false,
     };
@@ -530,7 +563,7 @@ export function planTransformEdit(
   return {
     points,
     active,
-    refreshSurfaceEligibility: delta.geometry,
+    refreshSurfaceEligibility: delta.geometry || delta.hidden,
     reuseActiveSeed:
       !delta.geometry &&
       (active === "restart-flame" || active === "restart-solid"),

@@ -24,6 +24,12 @@ they say more.
   `stateBounds` lane (3D one vec4; 4D two — the fit centre is 4D), kernel
   and packer gated together, affine/affine4 only, off byte-identical;
   bench-pinned 0/6912 at 4.5e-7 (union-bound kernel: 4790).
+  ROOT VISIBILITY (opacity 0) grows no wire: the flag rides a word every
+  map record already had spare, `GpuMap.p1.y` (float 21) and
+  `GpuMap4.p1.z` (float 30), emitters included, and packs 0 when nothing is
+  hidden. The `rootHidden` option emits the gate, off byte-identical; forward
+  and closed-solid programs refuse it. Pinned by the bench's `rootHidden*`
+  rows (`docs/gpu-bench-surface.md`).
   THE PARAMS WIRE IS FROZEN LAYOUT, and appending to it blind is this
   file's standing hazard — a block appended at 560 lands INSIDE the
   `lens4Fold` quartet and corrupts it (the recorded incident). The

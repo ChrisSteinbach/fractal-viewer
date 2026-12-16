@@ -206,7 +206,10 @@ they say more.
   WebGL tracer's maps sends an IFS document to compute. `main.ts`'s
   session door and the leg verdict's engine choice both call it, so the
   verdict worker, which has no session, routes a keyframe as the page
-  would.
+  would. Opacity 0 on every map that would draw refuses the IFS routes with
+  the reason, rather than entering a blank frame; the escape-time,
+  Mandelbulb and finite-solid notes disclose that Opacity is not read
+  (`SURFACE_OPACITY_UNREAD`) once a map authors one.
 - `surface-block-leg.ts` — whether one live Surface session draws a
   continuous-motion block's inside leg IN PLACE (the engines' system
   swaps) or the leg plays classically and re-enters the render at its

@@ -54,7 +54,8 @@
  * WHAT IT REFUSES ({@link condensationSolidAdmission3}): no emitters; a
  * band without a finite `maxDepth` at most
  * {@link CONDENSATION_SOLID_MAX_DEPTH}; a fold, graph-directed selection,
- * a hybrid schedule, any final transform but the value-exact identity; an
+ * a hybrid schedule, a transform hidden at opacity 0 (the field is the
+ * union of every word), any final transform but the value-exact identity; an
  * emitter shape outside the EXACT-SDF vocabulary
  * ({@link condensationSolidShapeRefusal}); and a map that does not contract
  * in operator norm (`σ_max >= 1`, no invariant ball). Composition refusals
@@ -97,6 +98,7 @@ import { SHAPE_MARCH_SAFETY, type ShapeSpec } from "./shapes";
 import {
   singularValues3,
   SURFACE_FOLD_NONE,
+  surfaceHasRootHidden,
   type SurfaceDE,
 } from "./surface-de";
 import type { Vec3 } from "./types";
@@ -172,6 +174,8 @@ export function condensationSolidAdmission3(
       reason: `the depth band must end at level ${CONDENSATION_SOLID_MAX_DEPTH} or below`,
     };
   if (de.chaos) return { ok: false, reason: "graph-directed selection" };
+  if (surfaceHasRootHidden(de))
+    return { ok: false, reason: "a transform hidden at opacity 0" };
   if (de.schedule) return { ok: false, reason: "a hybrid schedule" };
   if (de.foldFinal) return { ok: false, reason: "a fold final lens" };
   if (de.final && !isIdentityFinal(de.final))

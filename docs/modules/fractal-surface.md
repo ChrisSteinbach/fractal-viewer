@@ -227,6 +227,28 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   user's back), and `mutate-system.ts` perturbs a present one but never
   materializes an absent one (so a mutation grid stays a grid of the
   system you brought it).
+  ROOT VISIBILITY (opacity 0). `SurfaceDEMap.rootHidden` hides a map's
+  top-level piece `f_k(A)` and nothing else, so the map cannot leave the
+  system: dropping it (weight 0) would also drop its images under the other
+  maps and shrink the set everywhere. A descent reads a chain's FIRST A map
+  as the outermost one and every live chain sits at the same loop depth, so
+  the whole rule is one comparison, `surfaceRootHides(map, depth,
+rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
+  everywhere else. No chain state, no extra slot, every core. The bounds stay
+  those of the whole `A`, which contains what is shown, so they stay sound
+  and only loosen. Emitters carry the same flag and skip the root
+  condensation term (`condensation-de.ts`'s `atRoot`). The one-level
+  certificate and the pre-band stamp expansion read levels below their
+  candidate, so they reach the A root only under a schedule. The native
+  carriers calibrate on drawn points alone (`rootVisibleProbeIndices`).
+  Only an exact 0 hides: a fractional opacity builds the identical
+  descriptor. `surfaceAllHiddenRefusal` states why a document with every
+  map hidden has nothing to draw. Ground truth is the chaos game split by
+  the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
+  beside a bit-for-bit twin: the hidden system IS a one-level schedule over
+  its visible maps. The condensation glass solids refuse a hidden map
+  (their field is the union of every word); the word-tree glass solid
+  ignores Opacity and its gate says so.
 - `surface-de-4d.ts` — `surface-de.ts` one dimension up (born as the 4D
   surface DE spike): Jacobi `singularValues4`, `analyzeSurfaceSystem4`,
   `buildSurfaceDE4` (final-transform lens included; also derives
@@ -244,6 +266,8 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   new part is the FOURTH box axis, whose `pw0/pw1/pw2` and `dwUp/dwDn`
   take the same treatment as x/y/z and whose visible-radius bound's `+ 4`
   — the axis COUNT — becomes `4·wall²`.
+  Root visibility is the 3D rule imported (`surfaceRootHides`), gated at
+  the same sites in every 4D core.
   Measured verdict + numbers in the module doc (the SLICE CAVEAT's ~10%
   flat `w0` cost; its 20-40x off-centre cliff does not reproduce on
   either engine).

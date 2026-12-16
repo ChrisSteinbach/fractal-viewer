@@ -8,6 +8,7 @@
  * judges programs without drawing them. The condensation key is the 3D
  * twin's, imported.
  */
+import { surfaceHasRootHidden } from "../fractal/surface-de";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import { condensationShapeKey } from "./surface-system-program";
 import type { ShapeSpec } from "../fractal/shapes";
@@ -45,6 +46,9 @@ export interface Surface4SystemProgram {
   wantCondensation: 0 | 1;
   wantSchedule: 0 | 1;
   wantChaos: 0 | 1;
+  /** Some map or emitter is at opacity 0, so the descent compiles the
+   * root-visibility gate. WHICH one is a uniform. */
+  wantHidden: 0 | 1;
   wantSwirlLens: 0 | 1;
   condensationKey: string | null;
 }
@@ -64,6 +68,7 @@ export function surface4SystemWants(de: SurfaceDE4): Surface4SystemWants {
     wantCondensation: emitters.length > 0 ? 1 : 0,
     wantSchedule: de.schedule && de.schedule.depth > 0 ? 1 : 0,
     wantChaos: de.chaos ? 1 : 0,
+    wantHidden: surfaceHasRootHidden(de) ? 1 : 0,
     wantSwirlLens: de.foldFinal ? 1 : 0,
     condensationShapes,
     condensationKey: condensationShapes
@@ -90,6 +95,10 @@ export function surface4SystemProgramMismatch(
       "the hybrid schedule appears or goes",
     ],
     [live.wantChaos !== next.wantChaos, "the xaos graph appears or goes"],
+    [
+      live.wantHidden !== next.wantHidden,
+      "a transform hidden at opacity 0 appears or goes",
+    ],
     [
       live.wantSwirlLens !== next.wantSwirlLens,
       "the swirl lens appears or goes",

@@ -241,6 +241,7 @@ import {
 import {
   deHasFolds,
   SURFACE_FOLD_BEAM_WIDTH,
+  surfaceHasRootHidden,
   type SurfaceDE,
 } from "../fractal/surface-de";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
@@ -4250,6 +4251,9 @@ export function surfaceComputeSessionPlan(
         : null
       : null,
     stateBounds: targetStateBounds,
+    // A map at opacity 0: the flag itself rides the map records, so this
+    // gate only picks the source that reads it.
+    rootHidden: isDescentTarget(target) && surfaceHasRootHidden(target.de),
     width: SURFACE_FOLD_BEAM_WIDTH,
     shadeDeWidth: mode === "shade" ? shadeDeWidth : undefined,
     workgroupSize: SURFACE_COMPUTE_WORKGROUP_SIZE,

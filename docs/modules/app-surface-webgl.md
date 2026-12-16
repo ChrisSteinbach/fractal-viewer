@@ -162,6 +162,10 @@ they say more.
   variant in both dimensions; the 4D pair rides the `SurfaceMaps4`
   std140 block as UNCONDITIONAL members so the layout never moves on a
   define flip, and every recompose site threads the define);
+  `SURFACE_HIDDEN` (a map or emitter at opacity 0, in both dimensions:
+  six `vec4` lanes in 3D, the trap array's spare `y` in 4D, so no std140
+  offset moves; absent is byte-identical, and WHICH map is hidden is a
+  uniform, so only the first hidden map and the last relink);
   `SURFACE_FOLD_LENS`
   (the descent bodies rename to `surfaceDECore`, the wrapper
   owns the public `surfaceDE` overloads mirroring `descendLens`, and the
@@ -265,7 +269,7 @@ they say more.
   predicate is its own function, so a program can be compared between two
   frames that no material holds: `surfaceSystemWants` and
   `surfaceSystemProgramMismatch` (fold core, fold lens, schedule, xaos,
-  posts, condensation shapes), their 4D twins, and `escapeSystemWantPost`
+  a hidden map, posts, condensation shapes), their 4D twins, and `escapeSystemWantPost`
   (a bulb's and a Menger carve's programs read nothing of their system). The variants call them
   against the program read back from the installed defines, and the leg
   verdict (`surface-leg-verdict.ts`) against two frames' wants. They live,

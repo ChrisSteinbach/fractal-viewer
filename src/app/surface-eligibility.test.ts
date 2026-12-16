@@ -38,6 +38,7 @@ import {
   SPHERE_INVERSION_DORMANT_KALEIDOSCOPE,
   SPHERE_INVERSION_DORMANT_LENS,
   SPHERE_INVERSION_SLAB_REFUSAL,
+  SURFACE_OPACITY_UNREAD,
   SURFACE_SHAPE_SOURCE_BUDGET_BYTES,
   deriveSurfaceDocumentEligibility,
   deriveSurfaceEligibility,
@@ -3254,4 +3255,105 @@ describe("surfaceComputePreferred", () => {
       ),
     ).toBe(false);
   });
+});
+
+describe("Opacity 0 and Surface eligibility", () => {
+  const SPHERE: ShapeSpec = {
+    parts: [{ primitive: { kind: "sphere", radius: 0.3 }, combine: "union" }],
+  };
+
+  for (const dimension of [3, 4] as const) {
+    const map = (id: number, patch: Partial<Transform> = {}): Transform => ({
+      id,
+      position: [0.3 * id - 0.3, 0.2 * id, 0.1],
+      rotation: [0.2, 0.1 * id, 0],
+      scale: [0.5, 0.5, 0.5],
+      ...(dimension === 4 ? { w: { position: 0.1 * id + 0.1 } } : {}),
+      ...patch,
+    });
+    const eligibility = (
+      transforms: Transform[],
+      band?: { minDepth?: number; maxDepth?: number },
+    ) =>
+      deriveSurfaceEligibility(
+        transforms,
+        null,
+        NO_SYMMETRY,
+        { computeAvailable: true },
+        null,
+        null,
+        null,
+        band,
+      );
+    const kind = dimension === 4 ? "ifs4" : "ifs";
+    const hidden = { opacity: 0 };
+    const emitter = { emitter: SPHERE };
+
+    it(`keeps the ${dimension}D route while one map is visible`, () => {
+      expect(eligibility([map(0), map(1, hidden)]).kind).toBe(kind);
+    });
+
+    it(`keeps the ${dimension}D route at the faintest non-zero opacity`, () => {
+      expect(
+        eligibility([map(0, { opacity: 0.01 }), map(1, hidden)]).kind,
+      ).toBe(kind);
+    });
+
+    it(`refuses a ${dimension}D document whose every map is hidden, with the reason`, () => {
+      const result = eligibility([map(0, hidden), map(1, hidden)]);
+      expect(result.status).toBe("ineligible");
+      expect(result.note).toMatch(/Opacity 0/);
+    });
+
+    it(`does not count an inactive map as a visible ${dimension}D one`, () => {
+      expect(eligibility([map(0, { weight: 0 }), map(1, hidden)]).status).toBe(
+        "ineligible",
+      );
+    });
+
+    it.each([
+      // [map hidden, emitter hidden, band, drawn]
+      [true, false, undefined, true],
+      [true, false, { minDepth: 1 }, false],
+      [false, true, undefined, true],
+      [false, true, { minDepth: 0, maxDepth: 0 }, false],
+      [true, true, undefined, false],
+    ])(
+      `judges a ${dimension}D map (hidden %s) beside a shape (hidden %s) under band %j as drawn: %s`,
+      (mapHidden, shapeHidden, band, drawn) => {
+        const result = eligibility(
+          [
+            map(0, mapHidden ? hidden : {}),
+            map(1, { ...emitter, ...(shapeHidden ? hidden : {}) }),
+          ],
+          band,
+        );
+        expect(result.kind).toBe(drawn ? kind : null);
+        if (!drawn) expect(result.note).toMatch(/Opacity 0/);
+      },
+    );
+  }
+
+  it.each([
+    [0, true],
+    [0.5, true],
+    [1, false],
+  ])(
+    "discloses on an escape-time route that Opacity %s is not read: %s",
+    (opacity, disclosed) => {
+      const fold: Transform = {
+        id: 0,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [-1.5, -1.5, -1.5],
+        variations: [{ type: "mandelbox", weight: 1 }],
+        opacity,
+      };
+      const result = deriveSurfaceEligibility([fold], null, NO_SYMMETRY, {
+        computeAvailable: true,
+      });
+      expect(result.kind).toBe("escape");
+      expect(result.note!.includes(SURFACE_OPACITY_UNREAD)).toBe(disclosed);
+    },
+  );
 });
