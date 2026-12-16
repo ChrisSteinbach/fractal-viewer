@@ -8,7 +8,7 @@
  * judges programs without drawing them. The condensation key is the 3D
  * twin's, imported.
  */
-import { surfaceHasRootHidden } from "../fractal/surface-de";
+import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import { condensationShapeKey } from "./surface-system-program";
 import type { ShapeSpec } from "../fractal/shapes";
@@ -68,7 +68,7 @@ export function surface4SystemWants(de: SurfaceDE4): Surface4SystemWants {
     wantCondensation: emitters.length > 0 ? 1 : 0,
     wantSchedule: de.schedule && de.schedule.depth > 0 ? 1 : 0,
     wantChaos: de.chaos ? 1 : 0,
-    wantHidden: surfaceHasRootHidden(de) ? 1 : 0,
+    wantHidden: surfaceHasRootOpacity(de) ? 1 : 0,
     wantSwirlLens: de.foldFinal ? 1 : 0,
     condensationShapes,
     condensationKey: condensationShapes

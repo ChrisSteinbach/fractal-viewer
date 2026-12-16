@@ -158,6 +158,7 @@ import {
   packSurface4GpuParams,
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
+  writeSurfaceGpuRootHidden,
   packSurfaceGpuOpticsMaps,
   packSurfaceGpuParams,
   packSurfaceGpuSeed,
@@ -241,9 +242,15 @@ import {
 import {
   deHasFolds,
   SURFACE_FOLD_BEAM_WIDTH,
-  surfaceHasRootHidden,
   type SurfaceDE,
 } from "../fractal/surface-de";
+import {
+  SURFACE_OPACITY_PREVIEW_STATES,
+  surfaceHasRootOpacity,
+  surfaceOpacityPasses,
+  surfaceOpacityStates,
+} from "../fractal/surface-opacity";
+import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import type { FiniteSolidOpaqueBranch } from "../fractal/finite-solid-composite";
 import {
@@ -762,18 +769,23 @@ export function surfaceComputeLightingVisibility(linear: Float32Array): {
 /** Fold one packed layer sample into the supersample accumulators. RGB are
  * scalar coefficients and sum arithmetically. Alpha is monotonic signed CoC,
  * so the nearest COVERED sample wins; uncovered sentinel 255 never masks a
- * real surface and an all-uncovered pixel remains 255. Exported as the small
+ * real surface and an all-uncovered pixel remains 255. `weight` is the
+ * sample's share of an opacity mean, and `takeCoc` is off for every state of
+ * one but its heaviest: a depth cannot be averaged, so the pixel focuses
+ * where most of its light comes from. Exported as the small
  * pure seam that pins this presentation-metadata rule without a GPU. */
 export function foldSurfaceComputeLayerSample(
   accum: Float32Array,
   frontmostCoc: Uint8Array,
   layer: Uint8Array,
+  weight = 1,
+  takeCoc = true,
 ): void {
   for (let i = 0, p = 0, a = 0; i < frontmostCoc.length; i++, p += 4, a += 3) {
-    accum[a] += layer[p];
-    accum[a + 1] += layer[p + 1];
-    accum[a + 2] += layer[p + 2];
-    if (layer[p] > 0 && layer[p + 3] < frontmostCoc[i]) {
+    accum[a] += weight * layer[p];
+    accum[a + 1] += weight * layer[p + 1];
+    accum[a + 2] += weight * layer[p + 2];
+    if (takeCoc && layer[p] > 0 && layer[p + 3] < frontmostCoc[i]) {
       frontmostCoc[i] = layer[p + 3];
     }
   }
@@ -1468,6 +1480,11 @@ export interface SurfaceComputeFrameOptions {
     total: number,
   ) => void;
   progressIntervalMs?: number;
+  /** Progress alone, in {@link onProgress}'s tallies, while a frame with
+   * faded maps traces its first round: until every opacity state has landed
+   * once there is no honest picture to present, only one with the piece
+   * fully there or fully gone. */
+  onHeldProgress?: (done: number, total: number) => void;
   /**
    * Samples per pixel. `1` — the default and every preview's value — is
    * the pre-supersampling path, call for call.
@@ -1485,6 +1502,9 @@ export interface SurfaceComputeFrameOptions {
    * result PROGRESSIVE — sample 0 is the pre-supersampling image,
    * arriving when it always did, and each later one only improves it. A
    * superseded job keeps the samples it finished.
+   *
+   * A system with faded maps rounds this up to whole rounds of its opacity
+   * states (`surface-opacity.ts`), even at 1.
    */
   samples?: number;
   /** Diagnostic-only raw optical record readback after a completed sample.
@@ -1521,6 +1541,10 @@ export interface SurfaceComputeFrame {
   shadeMs: number;
   passes: number;
   truncated: boolean;
+  /** How many whole frames the image blends for its faded maps; absent for
+   * one. `wallMs` and `gpuMs` cover them all, `passes` and `counts` only the
+   * first. */
+  opacityStates?: number;
   /** Final ray-status tallies — how the frame's rays ended (`active` is
    * nonzero only on truncated frames). Field-debuggability: an
    * exhausted-dominated frame means the march budget ran dry, a
@@ -3559,6 +3583,9 @@ export interface SurfaceComputeRendererInit {
   paramsBuf: GPUBuffer;
   shadeBuf: GPUBuffer;
   mapsBuf: GPUBuffer;
+  /** What {@link mapsBuf} was filled with, for the opacity states to flip
+   * their flags in. Absent draws every faded map solid. */
+  mapsData?: Float32Array<ArrayBuffer>;
   shadeMapsBuf: GPUBuffer;
   lutTex: GPUTexture;
   /** Balloon-only LUT, allocated only for a target compiled with balloon. */
@@ -4253,7 +4280,7 @@ export function surfaceComputeSessionPlan(
     stateBounds: targetStateBounds,
     // A map at opacity 0: the flag itself rides the map records, so this
     // gate only picks the source that reads it.
-    rootHidden: isDescentTarget(target) && surfaceHasRootHidden(target.de),
+    rootHidden: isDescentTarget(target) && surfaceHasRootOpacity(target.de),
     width: SURFACE_FOLD_BEAM_WIDTH,
     shadeDeWidth: mode === "shade" ? shadeDeWidth : undefined,
     workgroupSize: SURFACE_COMPUTE_WORKGROUP_SIZE,
@@ -4483,6 +4510,25 @@ export function surfaceComputeSessionShapeMismatch(
  * pin for each. */
 const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
   new Set(["ifs", "ifs4", "escape", "escape4", "bulb", "menger", "menger4"]);
+
+/** The opacity states a session at `target` draws by flipping flags in
+ * `mapsData`. Only a descent reads a map's opacity. */
+function opacityStatesFor(
+  target: SurfaceComputeAnyTarget,
+  mapsData: Float32Array | null,
+): {
+  full: readonly SurfaceOpacityState[];
+  preview: readonly SurfaceOpacityState[];
+} {
+  if (!isDescentTarget(target) || mapsData === null) {
+    const solid = [{ weight: 1, hidden: [], leads: true }];
+    return { full: solid, preview: solid };
+  }
+  return {
+    full: surfaceOpacityStates(target.de),
+    preview: surfaceOpacityStates(target.de, SURFACE_OPACITY_PREVIEW_STATES),
+  };
+}
 
 /** The last {@link SurfaceComputeRenderer.targetRevision} handed out. One
  * counter for the whole page, so no session ever repeats a revision an
@@ -5148,6 +5194,7 @@ export class SurfaceComputeRenderer {
       paramsBuf,
       shadeBuf,
       mapsBuf,
+      mapsData,
       shadeMapsBuf,
       lutTex,
       balloonLutTex,
@@ -5358,6 +5405,12 @@ export class SurfaceComputeRenderer {
   /** The per-system storage buffers, sized to the live system's map count
    * ({@link setSystem} reallocates them when a swap changes it). */
   private mapsBuf: GPUBuffer;
+  /** {@link SurfaceComputeRendererInit.mapsData}; follows the target. */
+  private mapsData: Float32Array<ArrayBuffer> | null;
+  /** The frames whose mean draws {@link target}'s faded maps
+   * (`surface-opacity.ts`): one state when nothing is faded. A frame with a
+   * wall budget is a drag's preview and takes the shorter list. */
+  private opacityStates: ReturnType<typeof opacityStatesFor>;
   private shadeMapsBuf: GPUBuffer;
   private readonly lutTex: GPUTexture;
   private readonly balloonLutTex: GPUTexture | null;
@@ -5447,6 +5500,8 @@ export class SurfaceComputeRenderer {
     this.paramsBuf = init.paramsBuf;
     this.shadeBuf = init.shadeBuf;
     this.mapsBuf = init.mapsBuf;
+    this.mapsData = init.mapsData ?? null;
+    this.opacityStates = opacityStatesFor(init.target, this.mapsData);
     this.shadeMapsBuf = init.shadeMapsBuf;
     this.lutTex = init.lutTex;
     this.balloonLutTex = init.balloonLutTex ?? null;
@@ -5537,13 +5592,27 @@ export class SurfaceComputeRenderer {
    * refinement too: its unresolved pixels still carry the frame seed's
    * uncovered backdrop, so folding it in would dilute the mean with
    * pixels that were never traced.
+   *
+   * FADED MAPS RIDE THE SAME PASSES (`surface-opacity.ts`). With several
+   * opacity states a job is whole ROUNDS, each tracing every state once, and
+   * its mean weighs each pass by its state's share. Two rules change. No
+   * mean exists until a round is complete, so nothing is presented or
+   * returned before the first one. And the first round always runs to its
+   * end under a shared wall budget, reporting `truncated` if any of it was
+   * cut, because half a round is a picture with the piece wrongly solid or
+   * wrongly gone.
    */
   private async runSamples(
     token: number,
     spec: SurfaceComputeFrameSpec,
     opts: SurfaceComputeFrameOptions,
   ): Promise<SurfaceComputeFrame | null> {
-    const samples = Math.max(1, Math.floor(opts.samples ?? 1));
+    const requested = Math.max(1, Math.floor(opts.samples ?? 1));
+    const states = Number.isFinite(opts.budgetMs ?? Infinity)
+      ? this.opacityStates.preview
+      : this.opacityStates.full;
+    const faded = states.length > 1;
+    const samples = surfaceOpacityPasses(states.length, requested);
     if (samples === 1) {
       const frame = await this.runFrame(token, spec, opts);
       if (frame && !frame.truncated) opts.onSample?.(frame, 0);
@@ -5580,25 +5649,55 @@ export class SurfaceComputeRenderer {
       cost: initialShadeHitCost(),
       cap: SURFACE_COMPUTE_SHADE_HIT_CAP_START,
     };
-    const joint = this.jointTransportJob(spec, opts, samples);
+    // One pool per sample where the maps change between samples: a deferred
+    // sample would finish its glass against another state's scene.
+    const joint = faded
+      ? undefined
+      : this.jointTransportJob(spec, opts, samples);
+    const jobStart = performance.now();
+    /** A faded job's first frame, the one hiding the least: the census the
+     * job reports. */
+    let census: SurfaceComputeSample | null = null;
+    let cut = false;
     /** Fold one completed sample into the job; false ends the job. */
     const take = (frame: SurfaceComputeSample, s: number): boolean => {
+      const state = states[s % states.length];
+      const firstRound = s < states.length;
       if (!frame.truncated) opts.onSample?.(frame, s);
       wallMs += frame.wallMs;
       gpuMs += frame.gpuMs;
-      if (s > 0 && frame.truncated) return false;
+      if (s > 0 && frame.truncated && !(faded && firstRound)) return false;
       lightingExhausted += frame.lightingVisibility?.exhausted ?? 0;
       lightingInvalid += frame.lightingVisibility?.invalid ?? 0;
       const px = frame.pixels;
       const layers = frame.layers;
       for (let i = 0, p = 0, a = 0; i < rays; i++, p += 4, a += 3) {
-        accum[a] += frame.linearPixels?.[p] ?? SRGB_TO_LINEAR[px[p]];
+        accum[a] +=
+          state.weight * (frame.linearPixels?.[p] ?? SRGB_TO_LINEAR[px[p]]);
         accum[a + 1] +=
-          frame.linearPixels?.[p + 1] ?? SRGB_TO_LINEAR[px[p + 1]];
+          state.weight *
+          (frame.linearPixels?.[p + 1] ?? SRGB_TO_LINEAR[px[p + 1]]);
         accum[a + 2] +=
-          frame.linearPixels?.[p + 2] ?? SRGB_TO_LINEAR[px[p + 2]];
+          state.weight *
+          (frame.linearPixels?.[p + 2] ?? SRGB_TO_LINEAR[px[p + 2]]);
       }
-      foldSurfaceComputeLayerSample(layerAccum, frontmostCoc, layers);
+      foldSurfaceComputeLayerSample(
+        layerAccum,
+        frontmostCoc,
+        layers,
+        state.weight,
+        state.leads,
+      );
+      if (faded) {
+        census ??= frame;
+        cut ||= frame.truncated;
+        if ((s + 1) % states.length !== 0) {
+          if (firstRound) opts.onHeldProgress?.((s + 1) * rays, samples * rays);
+          return true;
+        }
+      }
+      // Passes for an ordinary job, completed rounds for a faded one: what
+      // the weights summed so far come to.
       taken++;
       if (s === 0) {
         // Pass 0 IS the pre-supersampling frame — hand it back untouched
@@ -5613,26 +5712,50 @@ export class SurfaceComputeRenderer {
           taken,
           frontmostCoc,
         );
-        out = { ...frame, pixels: mean, layers: layerMean, wallMs, gpuMs };
+        out = {
+          ...(census ?? frame),
+          pixels: mean,
+          layers: layerMean,
+          wallMs,
+          gpuMs,
+          truncated: cut || frame.truncated,
+          ...(faded ? { opacityStates: states.length } : {}),
+        };
         // The completed mean is what later samples present; their in-flight
         // prefill remains deliberately uncovered background.
-        opts.onProgress?.(mean, layerMean, taken * rays, samples * rays);
+        opts.onProgress?.(mean, layerMean, (s + 1) * rays, samples * rays);
       }
       if (out && this.lighting)
         out.lightingVisibility = {
           exhausted: lightingExhausted,
           invalid: lightingInvalid,
         };
-      return !frame.truncated;
+      return !frame.truncated && !cut;
     };
     // A joint job's earlier samples, waiting on the last one's pool.
     const deferred: SurfaceComputeSample[] = [];
     for (let s = 0; s < samples; s++) {
+      if (faded) {
+        // A job superseded by setSystem must not write its old system's
+        // flags over the maps the swap just installed.
+        if (token !== this.frameToken || this.isLost || this.destroyed) break;
+        this.writeOpacityState(states[s % states.length]);
+      }
+      const firstRoundLeft = faded ? states.length - s : 0;
       const frame = await this.runFrame(
         token,
         spec,
         {
           ...opts,
+          ...(opts.budgetMs !== undefined && firstRoundLeft > 0
+            ? {
+                budgetMs: Math.max(
+                  0,
+                  (opts.budgetMs - (performance.now() - jobStart)) /
+                    firstRoundLeft,
+                ),
+              }
+            : {}),
           // Sample 0 presents its partials exactly as a single-sample
           // frame does — the image has to develop the way it always has —
           // and its ray tallies are stretched over the whole job so the
@@ -5641,14 +5764,22 @@ export class SurfaceComputeRenderer {
           // aliased pixels over the smoothed ones and read as the render
           // getting worse. (A joint job's pool presents sample 0's arena
           // through its own sink.)
-          onProgress:
-            s === 0 && opts.onProgress
-              ? (pixels, layers, done, total) => {
-                  opts.onProgress?.(pixels, layers, done, total * samples);
+          // A faded job's first round has no picture to develop, so its
+          // passes report their coverage alone.
+          onProgress: !opts.onProgress
+            ? undefined
+            : firstRoundLeft > 0
+              ? (_pixels, _layers, done, total) => {
+                  opts.onHeldProgress?.(s * total + done, total * samples);
                 }
-              : undefined,
+              : s === 0
+                ? (pixels, layers, done, total) => {
+                    opts.onProgress?.(pixels, layers, done, total * samples);
+                  }
+                : undefined,
         },
-        subPixelSample(s),
+        // One sample per pixel stays at the centre for every state.
+        subPixelSample(requested === 1 ? 0 : s),
         jobSizer,
         s,
         joint,
@@ -5681,6 +5812,18 @@ export class SurfaceComputeRenderer {
     )
       return null;
     return out;
+  }
+
+  /** Point the live maps at one opacity state's root visibility. */
+  private writeOpacityState(state: SurfaceOpacityState): void {
+    const maps = this.mapsData;
+    if (maps === null || !isDescentTarget(this.target)) return;
+    writeSurfaceGpuRootHidden(
+      maps,
+      state.hidden,
+      this.target.kind === "ifs4" ? 4 : 3,
+    );
+    this.device.queue.writeBuffer(this.mapsBuf, 0, maps);
   }
 
   /**
@@ -5851,6 +5994,8 @@ export class SurfaceComputeRenderer {
       queue.writeBuffer(this.opticsMapsBuf, 0, plan.opticsMapsData);
     }
     this.target = system.target;
+    this.mapsData = plan.mapsData;
+    this.opacityStates = opacityStatesFor(system.target, plan.mapsData);
     this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
     this.condensationSolid4 = plan.condensationSolidParts?.solid4 ?? null;
     // The speculative replay's prediction describes the old geometry's

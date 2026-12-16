@@ -77,6 +77,9 @@ interface CondensationEmitterBase {
    * `surface-de.ts`'s `surfaceRootHides`): its term is skipped at word depth
    * 0 alone, and its images under the maps keep theirs. */
   rootHidden?: true;
+  /** An authored opacity above 0: `surface-de.ts`'s
+   * `SurfaceDEMap.rootOpacity`. */
+  rootOpacity?: number;
 }
 
 export interface CondensationEmitter3 extends CondensationEmitterBase {

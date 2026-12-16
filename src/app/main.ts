@@ -7455,6 +7455,10 @@ async function main(): Promise<void> {
                 // (unresolved rays read as their seeded backdrop), and the
                 // ray tallies feed "Preview · WebGPU N%" + the Skip
                 // button through syncSurfaceProgress.
+                onHeldProgress: (done, total) => {
+                  surfaceComputePreviewProgress =
+                    total > 0 ? done / total : null;
+                },
                 onProgress: (pixels, layers, done, total) => {
                   if (
                     surfaceComputeRenderer !== renderer ||
@@ -7517,8 +7521,14 @@ async function main(): Promise<void> {
             ? frame.transport?.tailCut
             : undefined;
           const tailBound = !completing && tailCut !== undefined;
+          // A faded preview is several frames. The rung is judged on one of
+          // them: most of a small frame is round trips no smaller raster
+          // buys back, so charging it for all of them only made the drag
+          // coarse (MEASURED, RX 7900 XTX, dragging the Menger sponge with one
+          // faded map: 250 ms a preview at 77x49, 300 ms at 242x154).
+          const rungMs = (performance.now() - t0) / (frame.opacityStates ?? 1);
           if (tailBound && tailCut === "yielded")
-            scene.sampleSurfaceComputeCost(performance.now() - t0, false);
+            scene.sampleSurfaceComputeCost(rungMs, false);
           if (
             tailBound &&
             tailCut === "budget" &&
@@ -7527,7 +7537,7 @@ async function main(): Promise<void> {
             completionDue = true;
           if (!completing && !tailBound) {
             const dropped = scene.sampleSurfaceComputeCost(
-              performance.now() - t0,
+              rungMs,
               frame.truncated,
             );
             if (frame.truncated) {
@@ -7604,6 +7614,10 @@ async function main(): Promise<void> {
         // (resolved rays shade in, unresolved ones keep backdrop) instead
         // of parking on the last preview. An invalidation cancels via the
         // preview loop's cancel() and this resolves null.
+        onHeldProgress: (done, total) => {
+          if (surfaceComputeRenderer === renderer)
+            surfaceComputeSettleProgress = total > 0 ? done / total : null;
+        },
         onProgress: (pixels, layers, done, total) => {
           if (
             surfaceComputeRenderer === renderer &&
@@ -7791,6 +7805,11 @@ async function main(): Promise<void> {
         // captureSurfaceComputeFrame's own present-and-read span, and a
         // progressive present would fight that.
         onProgress: (_pixels, _layers, done, total) => {
+          run.report(
+            total > 0 ? (tile.index + done / total) / tile.count : null,
+          );
+        },
+        onHeldProgress: (done, total) => {
           run.report(
             total > 0 ? (tile.index + done / total) / tile.count : null,
           );

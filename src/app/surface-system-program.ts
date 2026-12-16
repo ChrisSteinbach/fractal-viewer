@@ -11,7 +11,8 @@
  * shader text into the worker's bundle.
  */
 import type { EscapeDE } from "../fractal/escape-de";
-import { SURFACE_FOLD_NONE, surfaceHasRootHidden } from "../fractal/surface-de";
+import { SURFACE_FOLD_NONE } from "../fractal/surface-de";
+import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
 import type { SurfaceDE } from "../fractal/surface-de";
 import type { ShapeSpec } from "../fractal/shapes";
 
@@ -84,7 +85,7 @@ export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
     wantSchedule: schedule ? 1 : 0,
     wantCondensation,
     wantChaos: de.chaos ? 1 : 0,
-    wantHidden: surfaceHasRootHidden(de) ? 1 : 0,
+    wantHidden: surfaceHasRootOpacity(de) ? 1 : 0,
     wantPost: hasPosts ? 1 : 0,
     hasPosts,
     condensationShapes,

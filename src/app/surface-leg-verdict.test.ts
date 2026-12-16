@@ -229,6 +229,26 @@ describe("surfaceLegForecast", () => {
     });
   });
 
+  it.each([
+    ["default", true],
+    ["default", false],
+    ["pentatope", true],
+    ["pentatope", false],
+  ] as const)(
+    "fades a %s map from a never-edited opacity without a jump (WebGPU: %s)",
+    (preset, computeAvailable) => {
+      const from = presetDoc(preset);
+      const to = withMap(from, 1, (t) => ({ ...t, opacity: 0.4 }));
+
+      expect(
+        surfaceLegForecast(from, to, options(computeAvailable)),
+      ).toMatchObject({ outcome: "enters", landing: null });
+      expect(
+        surfaceLegForecast(to, from, options(computeAvailable)),
+      ).toMatchObject({ outcome: "lands" });
+    },
+  );
+
   it("morphs a retiring fold, then re-renders on its fold-free arrival", () => {
     const to = presetDoc("sierpinski");
     const from: AppState = {

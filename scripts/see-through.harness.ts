@@ -1,6 +1,6 @@
 /**
- * See-through pieces: what a fractional Color > Opacity could look like in
- * Surface, 3D beside a posed 4D slice, before any shader is written.
+ * See-through pieces: what a fractional Color > Opacity looks like in
+ * Surface, 3D beside a posed 4D slice.
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts \
  *   scripts/see-through.harness.ts --disableConsoleIntercept
@@ -10,7 +10,12 @@
  * The sheet's question is HOW MUCH a slider value should cover. The two
  * candidates are the raw slider (0.5 covers half) and the curve Flame,
  * Solid and Points already use, `resolvePlotWeight` (0.5 covers a tenth).
- * Both end at the same two pictures, opacity 1 and opacity 0.
+ * Both end at the same two pictures, opacity 1 and opacity 0. The owner
+ * chose the raw slider (A).
+ *
+ * Row C is how the renderers draw it: `surface-opacity.ts`'s mean of whole
+ * frames, with the piece and without it. The printed difference is what that
+ * costs against A's recipe, which blends only where a ray meets the piece.
  */
 import { resolvePlotWeight } from "../src/fractal/chaos-game";
 import { PREVIEW_HIT, writeLabeledContactSheet } from "./de-preview";
@@ -93,6 +98,19 @@ function compose(layers: Layers, cover: number): PanelStats {
   return { ...layers.frontLit, rgb, width: half, height: half };
 }
 
+/** The shipped picture: the light mean of the frame with the piece and the
+ * frame without it, averaged 2x2. */
+function meanOfFrames(layers: Layers, opacity: number): PanelStats {
+  return compose(
+    {
+      ...layers,
+      frontUnlit: layers.behindUnlit,
+      faded: new Uint8Array(layers.faded.length),
+    },
+    opacity,
+  );
+}
+
 describe("see-through pieces", () => {
   afterAll(() => disposePreviewWorkers());
 
@@ -112,10 +130,19 @@ describe("see-through pieces", () => {
           lines: [
             `${name}  OPACITY ${opacity.toFixed(2)}`,
             `${scene.label}  COVERS ${Math.round(curve(opacity) * 100)}%`,
-          ] as const,
+          ] as [string, string],
         })),
       ),
     );
+    for (const [i, scene] of scenes.entries())
+      for (const opacity of OPACITIES)
+        panels.push({
+          stats: meanOfFrames(layers[i], opacity),
+          lines: [
+            `C  OPACITY ${opacity.toFixed(2)}`,
+            `${scene.label}  MEAN OF FRAMES`,
+          ],
+        });
     const path = writeLabeledContactSheet(
       panels,
       OPACITIES.length,
@@ -127,6 +154,20 @@ describe("see-through pieces", () => {
         `${scenes[i].label}: hits=${String(l.frontLit.hits)} faded-first=${String(faded)} exhausted=${String(l.frontLit.exhausted)}`,
       );
       expect(faded).toBeGreaterThan(0.02 * l.frontLit.hits);
+      const a = compose(l, 0.5).rgb;
+      const c = meanOfFrames(l, 0.5).rgb;
+      let gap = 0;
+      let apart = 0;
+      let brighter = 0;
+      for (let p = 0; p < a.length; p++) {
+        const d = c[p] - a[p];
+        gap = Math.max(gap, Math.abs(d));
+        if (Math.abs(d) > 8) apart++;
+        if (d > 8) brighter++;
+      }
+      console.log(
+        `  mean of frames vs A at 0.5: worst=${String(gap)} off=${String(apart)} brighter=${String(brighter)}`,
+      );
       // Opacity 0 must be the shipped hidden scene, pixel for pixel.
       const zero = compose(l, 0);
       const hidden = compose(

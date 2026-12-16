@@ -43,6 +43,7 @@ import {
 import type { Vec3 } from "../fractal/types";
 import {
   configureSurfaceLUTTexture,
+  installSurfaceOpacityStates,
   packSurfacePentagridUniforms,
   SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
   SURFACE_FULL_AO_TAPS,
@@ -3567,7 +3568,8 @@ interface Surface4MapBuffers {
   readonly invPostT: Float32Array;
   /** MAX_MAPS * 4 floats: (r, g, b, sigmaMin). */
   readonly colorSigma: Float32Array;
-  /** MAX_MAPS * 4 floats: (trapIndex, unused, unused, unused). */
+  /** MAX_MAPS * 4 floats: (trapIndex, hidden at the root, unused,
+   * unused). */
   readonly trap: Float32Array;
   /** MAX_MAPS * 4 floats: material lane A (specular, shininess,
    * metalness, reflect) — `surfaceMaterialLanes`' order, written by
@@ -3982,6 +3984,18 @@ export function retargetSurfaceSystem4(
   return null;
 }
 
+/** Which physical slots the next 4D frame hides at the root: the `y` lane of
+ * the map block's trap member, re-uploaded with the block on every draw. */
+export function setSurfaceRootHidden4(
+  material: THREE.ShaderMaterial,
+  hidden: readonly boolean[],
+): void {
+  const maps = mapBuffers.get(material);
+  if (!maps) return;
+  for (let slot = 0; slot < SURFACE4_MAX_MAPS; slot++)
+    maps.trap[slot * 4 + 1] = hidden[slot] === true ? 1 : 0;
+}
+
 export function setSurfaceSystem4(
   material: THREE.ShaderMaterial,
   de: SurfaceDE4,
@@ -4080,7 +4094,6 @@ export function setSurfaceSystem4(
     maps.colorSigma.set(colors[j], j * 4);
     maps.colorSigma[j * 4 + 3] = map.sigmaMin;
     maps.trap[j * 4] = trapIndices ? trapIndices[j] : 0;
-    maps.trap[j * 4 + 1] = map.rootHidden === true ? 1 : 0;
   });
   scheduleMaps.forEach((map, b) => {
     const slot = de.maps.length + b;
@@ -4116,7 +4129,6 @@ export function setSurfaceSystem4(
     maps.invPostM.set(IDENTITY4, base);
     maps.invPostT.fill(0, slot * 4, slot * 4 + 4);
     maps.colorSigma[slot * 4 + 3] = emitter.sigmaMin;
-    maps.trap[slot * 4 + 1] = emitter.rootHidden === true ? 1 : 0;
     const key = JSON.stringify(emitter.shape);
     let shape = shapeSlots.get(key);
     if (shape === undefined) {
@@ -4129,6 +4141,7 @@ export function setSurfaceSystem4(
     maps.colorSigma.set(colors[emitter.shadeIndex], emitter.shadeIndex * 4);
     maps.trap[emitter.shadeIndex * 4] = trapIndices?.[emitter.shadeIndex] ?? 0;
   });
+  setSurfaceRootHidden4(material, installSurfaceOpacityStates(material, de));
   const chaosMasks = u.uChaosPredecessorMasks.value as THREE.Vector4[];
   for (let group = 0; group < chaosMasks.length; group++) {
     const at = group * 4;

@@ -2506,8 +2506,7 @@ export interface SurfaceGpuKernelOptions {
    * or emitter carries `rootHidden`, so the descents skip it at the first A
    * level. The flag rides a lane the map record already had spare (`p1.y` in
    * 3D, `p1.z` in 4D), so the wire and the strides do not move. Derive it
-   * with
-   * `surfaceHasRootHidden`. Descent cores only. Absent or false
+   * with `surfaceHasRootOpacity`. Descent cores only. Absent or false
    * emits the classic source byte for byte, and packs the classic bytes. */
   rootHidden?: boolean;
   /** Per-map STATE-BOUND lane. When on, `GpuMap`/`GpuMap4` gain one
@@ -5114,6 +5113,25 @@ export function packSurfaceGpuMaps(
     out[base + 36 + 2] = 1;
   });
   return out;
+}
+
+/**
+ * Write one opacity state's root-visibility flags (`surface-opacity.ts`)
+ * into an already packed maps array, in place: `hidden` is per physical
+ * slot, the order both packers lay records in. The lane is the one they set
+ * from `rootHidden`, and every other float of the array stays as packed.
+ */
+export function writeSurfaceGpuRootHidden(
+  maps: Float32Array,
+  hidden: readonly boolean[],
+  dimension: 3 | 4,
+): void {
+  if (hidden.length === 0) return;
+  const stride = maps.length / hidden.length;
+  const lane = dimension === 3 ? 21 : 30;
+  hidden.forEach((hides, slot) => {
+    maps[slot * stride + lane] = hides ? 1 : 0;
+  });
 }
 
 /** Pack the per-map storage array for the 4D cores (`core: "affine4"` /

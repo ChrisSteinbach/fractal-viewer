@@ -137,6 +137,7 @@ import type { SphairahedronAuthored } from "./sphairahedron";
 import { resolveTwist } from "./twist";
 import type { TwistAuthored } from "./twist";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
+import { transformFadesAtRoot } from "./surface-opacity";
 import { DIELECTRIC_IOR } from "./surface-dielectric";
 import {
   PATTERN_DEFAULT_SCALE,
@@ -2495,6 +2496,27 @@ function neutralFoldPair(
   return [left, right];
 }
 
+/** Write the solid opacity 1 on whichever side of a pair leaves it out while
+ * the other authors one, so the leg's every sample says how solid the map
+ * is. Unchanged (same objects) unless exactly one side authors it. */
+function solidOpacityPair(
+  left: Transform,
+  right: Transform,
+): [Transform, Transform] {
+  if (left.opacity === undefined && right.opacity !== undefined)
+    return [{ ...left, opacity: 1 }, right];
+  if (right.opacity === undefined && left.opacity !== undefined)
+    return [left, { ...right, opacity: 1 }];
+  return [left, right];
+}
+
+/** A copy of `map` that adds nothing to the picture it joins. Two copies of
+ * a solid map are one; two of a faded map would cover more than it does, so
+ * the copy of one starts gone. */
+function unseenDuplicate(map: Transform): Transform {
+  return transformFadesAtRoot(map) ? { ...map, opacity: 0 } : { ...map };
+}
+
 /** A map structure a duplicate cannot copy faithfully: graph-directed rows
  * (a duplicate needs a column in every other row) and condensation
  * emitters (a duplicate emitter adds records, not nothing). */
@@ -2517,8 +2539,8 @@ function hasMapStructure(s: MorphSystem): boolean {
  *
  * - A map active at one end only (absent, or at weight 0) grows out of a
  *   DUPLICATE of the other end's nearest active map, by translation (w
- *   included): the duplicate adds nothing to that end's set, then moves to
- *   the arriving map. Refused (null) when either end has graph-directed
+ *   included): the duplicate adds nothing to that end's set (a faded
+ *   map's is at opacity 0), then moves to the arriving map. Refused (null) when either end has graph-directed
  *   rows or a condensation emitter.
  * - A map (or final lens) that is affine at one end and a SOLE fold at the
  *   other takes that fold at the affine end at its NEUTRAL lengths: weight
@@ -2526,6 +2548,10 @@ function hasMapStructure(s: MorphSystem): boolean {
  *   closed shell is the identity), a box wall {@link SET_PATH_NEUTRAL_MARGIN}
  *   past the map's image of the end's attractor bound. The lengths then
  *   lerp to the fold's own.
+ * - A map whose opacity is authored at one end only takes the solid 1 at the
+ *   other. It draws the same, and every sample of the leg then reads an
+ *   authored opacity, which is what an IFS Surface's program follows
+ *   (`surface-opacity.ts`).
  *
  * Mirror flips (a sign change through a singular scale) and every other
  * warp stay classic. Only intermediates change: a caller samples
@@ -2567,11 +2593,11 @@ export function setAdmissibleEnds(
       if (rightOn) {
         leftSource = nearestActiveMap(a.transforms, right);
         if (leftSource < 0) return null;
-        left = { ...a.transforms[leftSource] };
+        left = unseenDuplicate(a.transforms[leftSource]);
       } else {
         rightSource = nearestActiveMap(b.transforms, left);
         if (rightSource < 0) return null;
-        right = { ...b.transforms[rightSource] };
+        right = unseenDuplicate(b.transforms[rightSource]);
       }
       changed = true;
     } else if (left === undefined) {
@@ -2581,7 +2607,7 @@ export function setAdmissibleEnds(
     }
     const pair = neutralFoldPair(left, right, boundsOf, fourD);
     if (pair === null) return null;
-    const [l, r] = pair;
+    const [l, r] = leftOn || rightOn ? solidOpacityPair(...pair) : pair;
     if (l !== left || r !== right) changed = true;
     from.push(l);
     to.push(r);

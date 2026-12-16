@@ -3676,6 +3676,173 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
   });
 });
 
+describe("SurfaceComputeRenderer see-through maps", () => {
+  /** The default maps with the first `opacities.length` authored. */
+  function faded(...opacities: number[]): Transform[] {
+    return defaultTransforms().map((t, i) =>
+      i < opacities.length ? { ...t, opacity: opacities[i] } : t,
+    );
+  }
+
+  /** A session whose traced frame is all white while map 0 is there and all
+   * black while it is hidden, so a job's brightness IS the share the map
+   * covers. `truncated` names the passes a wall budget cuts. */
+  async function session(
+    dimension: 3 | 4,
+    transforms: Transform[],
+    truncated: readonly number[] = [],
+  ) {
+    const target = (t: Transform[]): SurfaceComputeAnyTarget =>
+      dimension === 4
+        ? { kind: "ifs4", de: buildSurfaceDE4(t) }
+        : { kind: "ifs", de: buildSurfaceDE(t) };
+    const harness = await createPaletteResourceHarness(
+      false,
+      target(transforms),
+    );
+    const { renderer } = harness;
+    // Map 0's root-visibility float in its packed record.
+    const flag = dimension === 4 ? 30 : 21;
+    let live = Float32Array.from(
+      Reflect.get(renderer, "mapsData") as Float32Array,
+    );
+    harness.bufferWrites.mockImplementation((buffer, _at, data) => {
+      if (buffer === Reflect.get(renderer, "mapsBuf"))
+        live = Float32Array.from(data as Float32Array);
+    });
+    const jitters: [number, number][] = [];
+    const runFrame = vi.fn(
+      (
+        _token: number,
+        _spec: unknown,
+        opts: { onProgress?: (...args: unknown[]) => void },
+        jitter: [number, number],
+      ) => {
+        const pass = jitters.push(jitter) - 1;
+        const there = live[flag] === 0;
+        const pixels = new Uint8Array(4).fill(there ? 255 : 0);
+        const layers = new Uint8Array([there ? 255 : 0, 0, 0, there ? 9 : 99]);
+        opts.onProgress?.(pixels, layers, 1, 1);
+        return Promise.resolve({
+          pixels,
+          layers,
+          width: 1,
+          height: 1,
+          wallMs: 1,
+          gpuMs: 1,
+          passes: 1,
+          truncated: truncated.includes(pass),
+          counts: { hit: there ? 1 : 0 },
+        });
+      },
+    );
+    Reflect.set(renderer, "runFrame", runFrame);
+    const spec = { ...frameSpec(), width: 1, height: 1 };
+    return { renderer, spec, jitters, runFrame, target };
+  }
+
+  /** The linear light of a job's one pixel. */
+  const light = (frame: { pixels: Uint8Array } | null): number =>
+    Math.pow(frame!.pixels[0] / 255, 2.2);
+
+  it.each([3, 4] as const)(
+    "covers the slider's share of what is behind in %sD, at one sample per pixel",
+    async (dimension) => {
+      const s = await session(dimension, faded(0.25));
+      const frame = await s.renderer.renderFrame(s.spec);
+      expect(light(frame)).toBeCloseTo(0.25, 2);
+      expect(frame!.layers[0]).toBe(Math.round(0.25 * 255));
+      expect(s.jitters).toEqual([
+        [0.5, 0.5],
+        [0.5, 0.5],
+      ]);
+      s.renderer.destroy();
+    },
+  );
+
+  it("rounds antialiasing up to whole rounds and keeps the same mean", async () => {
+    const s = await session(3, faded(0.25, 0.5));
+    const frame = await s.renderer.renderFrame(s.spec, { samples: 5 });
+    expect(s.runFrame).toHaveBeenCalledTimes(8);
+    expect(light(frame)).toBeCloseTo(0.25, 2);
+    s.renderer.destroy();
+  });
+
+  it("traces one frame for a document whose maps are all solid", async () => {
+    const s = await session(3, faded(1));
+    await s.renderer.renderFrame(s.spec);
+    expect(s.runFrame).toHaveBeenCalledTimes(1);
+    s.renderer.destroy();
+  });
+
+  it("presents only completed rounds, reporting progress alone before the first", async () => {
+    const s = await session(3, faded(0.25));
+    const shown: number[] = [];
+    const held: number[] = [];
+    await s.renderer.renderFrame(s.spec, {
+      samples: 4,
+      onHeldProgress: (done, total) => held.push(done / total),
+      onProgress: (pixels) => shown.push(light({ pixels })),
+    });
+    expect(held).toEqual([0.25, 0.25, 0.5]);
+    expect(shown).toHaveLength(2);
+    for (const value of shown) expect(value).toBeCloseTo(0.25, 2);
+    s.renderer.destroy();
+  });
+
+  it("finishes the first round under a spent budget and says it was cut", async () => {
+    const s = await session(3, faded(0.25), [0]);
+    const frame = await s.renderer.renderFrame(s.spec, { budgetMs: 0 });
+    expect(s.runFrame).toHaveBeenCalledTimes(2);
+    expect(frame!.truncated).toBe(true);
+    expect(light(frame)).toBeCloseTo(0.25, 2);
+    s.renderer.destroy();
+  });
+
+  it("blends a drag's preview from three frames, merging the closest opacities", async () => {
+    const s = await session(3, faded(0.25, 0.5, 0.75));
+    const frame = await s.renderer.renderFrame(s.spec, { budgetMs: 1000 });
+    expect(s.runFrame).toHaveBeenCalledTimes(3);
+    expect(light(frame)).toBeCloseTo(0.375, 2);
+    expect(frame!.opacityStates).toBe(3);
+    await s.renderer.renderFrame(s.spec);
+    expect(s.runFrame).toHaveBeenCalledTimes(3 + 8);
+    s.renderer.destroy();
+  });
+
+  it("focuses where most of the light comes from", async () => {
+    const mostlyThere = await session(3, faded(0.75));
+    const mostlyGone = await session(3, faded(0.25));
+    const depth = async (s: typeof mostlyThere): Promise<number> =>
+      (await s.renderer.renderFrame(s.spec))!.layers[3];
+    expect(await depth(mostlyThere)).toBe(9);
+    expect(await depth(mostlyGone)).toBe(255);
+    mostlyThere.renderer.destroy();
+    mostlyGone.renderer.destroy();
+  });
+
+  it("leaves a swapped-in system's maps alone once its job is superseded", async () => {
+    const s = await session(3, faded(0.25));
+    const trace = s.runFrame.getMockImplementation()!;
+    s.runFrame.mockImplementationOnce((...args) => {
+      expect(
+        s.renderer.setSystem({
+          target: s.target(faded(0.5)),
+          colors: defaultTransforms().map(() => [1, 1, 1]),
+          trapIndices: defaultTransforms().map(() => 0),
+          materials: null,
+        }),
+      ).toBeNull();
+      s.renderer.cancel();
+      return trace(...args);
+    });
+    expect(await s.renderer.renderFrame(s.spec)).toBeNull();
+    expect(s.runFrame).toHaveBeenCalledTimes(1);
+    expect(light(await s.renderer.renderFrame(s.spec))).toBeCloseTo(0.5, 2);
+    s.renderer.destroy();
+  });
+});
+
 describe("SurfaceComputeRenderer teardown", () => {
   it("defers device.destroy() until an in-flight frame unwinds", async () => {
     const { renderer, deviceDestroy, settleFrameWork } = createHarness();

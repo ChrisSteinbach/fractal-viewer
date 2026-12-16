@@ -55,7 +55,7 @@ function emptyDelta(
     colorSpeed: false,
     finalColor: false,
     opacity: false,
-    hidden: false,
+    surfaceOpacity: false,
     finish: false,
     pattern: false,
     dimensionChanged: false,
@@ -137,25 +137,28 @@ describe("classifyTransformEdit", () => {
     };
 
     expect(classifyTransformEdit(previous, next)).toEqual(
-      emptyDelta({ opacity: true, hidden: true }),
+      emptyDelta({ opacity: true, surfaceOpacity: true }),
     );
   });
 
   it.each([
-    [1, 0.4, false],
+    [undefined, 0.4, true],
+    [0.4, 0.5, true],
     [0.4, 0, true],
-    [0, 0.01, true],
     [0, 0, false],
+    [undefined, 1, false],
   ])(
-    "reports an opacity move from %s to %s as crossing 0: %s",
-    (from, to, hidden) => {
+    "reports an opacity move from %s to %s as a Surface opacity change: %s",
+    (from, to, changed) => {
       const previous = snapshot([transform(0, { opacity: from })]);
       const next = {
         ...previous,
         transforms: [transform(0, { opacity: to })],
       };
 
-      expect(classifyTransformEdit(previous, next).hidden).toBe(hidden);
+      expect(classifyTransformEdit(previous, next).surfaceOpacity).toBe(
+        changed,
+      );
     },
   );
 
@@ -706,11 +709,11 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
     ["finiteSolid", "degraded", "none"],
     ["menger", "degraded", "none"],
   ] as const)(
-    "re-enters Surface on the %s route (%s) when a map crosses Opacity 0: %s",
+    "re-enters Surface on the %s route (%s) when a map's Opacity moves: %s",
     (kind, status, active) => {
       expect(
         planTransformEdit(
-          emptyDelta({ opacity: true, hidden: true }),
+          emptyDelta({ opacity: true, surfaceOpacity: true }),
           context({
             renderMode: "surface",
             surface: { eligibility: { kind, status } },

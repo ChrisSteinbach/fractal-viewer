@@ -10,11 +10,14 @@ import {
   setEscapeSystem,
   setSurfaceBalloon,
   setSurfaceSystem,
+  setSurfaceRootHidden,
   surfaceFragmentFor,
+  surfaceOpacityStatesOf,
 } from "./surface-material";
 import {
   createSurfaceMaterial4,
   retargetSurfaceSystem4,
+  setSurfaceRootHidden4,
   setSurfaceSystem4,
   surface4FragmentFor,
 } from "./surface-material-4d";
@@ -62,6 +65,7 @@ const DIMENSIONS = [
       (m.uniforms.uRootHidden.value as { toArray(): number[] }[])
         .flatMap((lanes) => lanes.toArray())
         .slice(0, 4),
+    hide: setSurfaceRootHidden,
     source: (hidden: number, schedule = 0, chaos = 0) =>
       surfaceFragmentFor(
         0,
@@ -106,6 +110,7 @@ const DIMENSIONS = [
       };
       return [0, 1, 2, 3].map((slot) => trap.value[slot * 4 + 1]);
     },
+    hide: setSurfaceRootHidden4,
     source: (hidden: number, schedule = 0, chaos = 0) =>
       surface4FragmentFor(
         1,
@@ -167,6 +172,31 @@ describe.each(DIMENSIONS)("root visibility in the $name tracer", (dim) => {
     expect(dim.retarget(material, system([2]))).toBe(
       "a transform hidden at opacity 0 appears or goes",
     );
+  });
+
+  it("holds one program while an authored opacity fades a map from solid to gone", () => {
+    const at = (opacity: number): Transform[] =>
+      system([]).map((t) => (t.id === 1 ? { ...t, opacity } : t));
+    const material = dim.material();
+    dim.install(material, at(1));
+    const source = material.fragmentShader;
+    expect(material.defines[dim.define]).toBe(1);
+    expect(surfaceOpacityStatesOf(material)).toHaveLength(1);
+
+    expect(dim.retarget(material, at(0.25))).toBeNull();
+    const states = surfaceOpacityStatesOf(material);
+    expect(states.map((s) => [s.weight, s.hidden])).toEqual([
+      [0.25, [false, false, false, false]],
+      [0.75, [false, true, false, false]],
+    ]);
+    expect(dim.flags(material)).toEqual([0, 0, 0, 0]);
+    dim.hide(material, states[1].hidden);
+    expect(dim.flags(material)).toEqual([0, 1, 0, 0]);
+
+    expect(dim.retarget(material, at(0))).toBeNull();
+    expect(surfaceOpacityStatesOf(material)).toHaveLength(1);
+    expect(dim.flags(material)).toEqual([0, 1, 0, 0]);
+    expect(material.fragmentShader).toBe(source);
   });
 
   it("stays below the linker ceiling in its largest untiled program", () => {

@@ -1,5 +1,5 @@
 import { PRESET_SCHEDULES } from "../../fractal/presets";
-import { surfaceHasRootHidden } from "../../fractal/surface-de";
+import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
 import type {
   SurfaceDE,
   SurfaceDEBuildOptions,
@@ -172,7 +172,7 @@ export function surfaceRootHiddenKernelSpec(
   SurfaceGpuKernelOptions,
   "rootHidden" | "schedule" | "condensation" | "chaos" | "stateBounds"
 > {
-  if (!surfaceHasRootHidden(de)) {
+  if (!surfaceHasRootOpacity(de)) {
     throw new Error("root-visibility bench fixture hides nothing");
   }
   return {

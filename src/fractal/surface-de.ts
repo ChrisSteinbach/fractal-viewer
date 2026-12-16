@@ -11,7 +11,6 @@ import {
   buildChaosSelection,
   prepareSchedule,
   resolveChaosEntry,
-  resolvePlotWeight,
   resolveScheduleDepth,
   runChaosGame,
   symmetryRotation,
@@ -32,6 +31,7 @@ import type {
   CondensationEmitter3,
 } from "./condensation-de";
 import { mulberry32 } from "./rng";
+import { surfaceRootOpacityOf, transformHidesAtRoot } from "./surface-opacity";
 import {
   inverseSwirlInto,
   pureSwirlFinal,
@@ -1113,9 +1113,12 @@ export interface SurfaceDEMap {
    * scheduled B maps deliberately omit it because B carries wildcard. */
   stateIndex?: number;
   /** The map's top-level piece `F_i(A)` is never drawn
-   * ({@link surfaceRootHides}): present, and true, only on a map whose
-   * `Transform.opacity` resolves to 0. */
+   * ({@link surfaceRootHides}): `Transform.opacity` 0. */
   rootHidden?: true;
+  /** An authored opacity above 0 (`surface-opacity.ts`). No descent reads
+   * it: a faded piece is the mean of frames that hide it and frames that do
+   * not. */
+  rootOpacity?: number;
   /**
    * Per-component bounding ball for the DESCENT's local frame (the build's
    * PER-COMPONENT LOCAL FRAMES note): the enclosing ball of this map's
@@ -1425,28 +1428,6 @@ export function surfaceRootHides(
   rootDepth: number,
 ): boolean {
   return map.rootHidden === true && depth === rootDepth;
-}
-
-/** Whether some map or emitter of `de` is hidden at the root: what the
- * WGSL kernels (`rootHidden`) and the GLSL tracers (`SURFACE_HIDDEN`) gate
- * their root-visibility arm on. Reads the plain data, so a DE that crossed
- * `postMessage` answers the same. */
-export function surfaceHasRootHidden(de: {
-  maps: readonly { rootHidden?: true }[];
-  condensation?: { emitters: readonly { rootHidden?: true }[] } | null;
-}): boolean {
-  return (
-    de.maps.some((map) => map.rootHidden === true) ||
-    (de.condensation?.emitters ?? []).some((e) => e.rootHidden === true)
-  );
-}
-
-/** Whether Surface hides `transform`'s top-level piece. Surface has no
- * deposit to weigh, so only opacity 0 changes its picture: a fractional
- * opacity draws solid. Read through the one plot-weight definition, so a
- * malformed value hides here exactly when it hides everywhere else. */
-export function transformHidesAtRoot(transform: { opacity?: number }): boolean {
-  return resolvePlotWeight(transform.opacity) === 0;
 }
 
 /** The probe points a hidden map did not plot, or `null` when that is all of
@@ -2867,7 +2848,7 @@ export function buildSurfaceDE(
       foldRadii: surfaceFoldRadii(fold),
       baseIndex: i,
       ...(hasChaos ? { stateIndex: maps.length } : {}),
-      ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
+      ...surfaceRootOpacityOf(t),
       // Reciprocal singular values: sigma(inv(M)) = 1/sigma(M), so the
       // smallest of the inverse is exactly one over the largest of the
       // forward map's OWN linear part — PRE-post when a post exists (the
@@ -3003,7 +2984,7 @@ export function buildSurfaceDE(
           // Recursive-map slots occupy [0, maps.length); unique emitters are
           // appended once and every symmetry copy points at that shade slot.
           shadeIndex: shadeIndices.get(i)!,
-          ...(transformHidesAtRoot(t) ? { rootHidden: true as const } : {}),
+          ...surfaceRootOpacityOf(t),
         });
         emitterCopyBaseIndices.push(i);
       }

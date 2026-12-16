@@ -1040,10 +1040,14 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     none of its own points show, which is how flam3 authors build helper
     maps. **Points** draws that fraction of the map's dots instead (a hidden
     map's dots vanish; `0.5` keeps a tenth), and an edit regenerates the
-    cloud when auto-update is on. **Surface** reads only `0`, where it hides
-    the map's piece as the other views do; any higher value draws solid, so
-    a Surface render restarts only when an edit reaches or leaves `0`. With
-    every map at `0` Surface has nothing to draw and says so. Escape-time
+    cloud when auto-update is on. **Surface** draws the map's piece
+    see-through: the value is the share of what is behind that it covers, so
+    `0.5` covers half and `0` hides the piece, as the other views do. Its
+    shadow fades with it. Light passes straight through; bending it is
+    **Finish → Transmit**'s job. Up to three faded maps also show through
+    one another, and every edit restarts the Surface render, keeping the
+    camera. With every map at `0` Surface has nothing to draw and says so.
+    Escape-time
     renders, the Mandelbulb and the glass solid draw one shape from all the
     maps together, so they ignore Opacity and their note says so. An edit
     restarts a Flame or Solid render once it settles, reusing the seed. The row shows `1.00` for a map

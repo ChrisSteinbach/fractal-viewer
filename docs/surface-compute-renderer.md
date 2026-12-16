@@ -1126,6 +1126,27 @@ pre-supersampling frame, arriving when it always did and presenting its own
 partials; every later pass only refines and presents when it lands; a
 superseded job keeps what it finished.
 
+FADED MAPS RIDE THE SAME PASSES. A map at a fractional Color > Opacity is
+drawn as the mean of whole frames with it there and gone (`surface-opacity.ts`
+owns which frames, and their weights). A job is then whole ROUNDS, each
+tracing every state once; `writeOpacityState` flips the map records' hidden
+flags before a pass, and refuses to once the job is superseded, so it never
+writes an old system's flags over a swapped-in one. Nothing is presented or
+returned before the first round is whole, because half a round shows the piece
+wrongly solid or wrongly gone; `onHeldProgress` carries the coverage until
+then. A budgeted frame shares its wall over the first round and blends at most
+three states. MEASURED on an RX 7900 XTX, Menger sponge, 1100x700, WebGPU: the
+eight-pass settle takes 2.3 s with no, one or three faded maps; a drag's
+preview takes 0.17 s, 0.30 s and 0.42 s. Eight states there took 0.93 s, the
+reason for the cap. The preview governor is charged one state's share, since a
+smaller raster buys back little of a frame that is mostly round trips. At one
+sample per pixel the app's 0.5 picture equals the linear-light mean of its
+solid and hidden ones to the byte's rounding: on WebGPU for the Menger sponge,
+hyper-Menger, gearworks and Mandelbox KIFS, and on WebGL for the Menger sponge
+and gearworks with the empty-space grid off and the 4D pentatope
+(SwiftShader). With the grid on, each session's own grid moves sub-pixel holes
+a little.
+
 ONE EXCEPTION SHARES A POOL ACROSS THE PASSES: the sphere-inversion glass
 JOINT POOL. A glass sample's transport is paced by its longest serial
 traces, not by the device's width, so an unbudgeted, unlit, supersampled

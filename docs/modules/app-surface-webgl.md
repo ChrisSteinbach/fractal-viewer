@@ -162,10 +162,17 @@ they say more.
   variant in both dimensions; the 4D pair rides the `SurfaceMaps4`
   std140 block as UNCONDITIONAL members so the layout never moves on a
   define flip, and every recompose site threads the define);
-  `SURFACE_HIDDEN` (a map or emitter at opacity 0, in both dimensions:
+  `SURFACE_HIDDEN` (a map or emitter that authors an opacity, in both
+  dimensions:
   six `vec4` lanes in 3D, the trap array's spare `y` in 4D, so no std140
   offset moves; absent is byte-identical, and WHICH map is hidden is a
-  uniform, so only the first hidden map and the last relink);
+  uniform, so only the first such map and the last relink. A faded map is
+  drawn as several frames that differ in that uniform alone:
+  `installSurfaceOpacityStates` keeps them on the material and
+  `setSurfaceRootHidden`/`4` points the tracer at one. Settles, captures and
+  forced frames fold them into the antialiasing mean and present nothing
+  before every state has landed once; a preview blends them on the GPU,
+  `createSurfaceOpacityMixMaterial`, into its own target);
   `SURFACE_FOLD_LENS`
   (the descent bodies rename to `surfaceDECore`, the wrapper
   owns the public `surfaceDE` overloads mirroring `descendLens`, and the

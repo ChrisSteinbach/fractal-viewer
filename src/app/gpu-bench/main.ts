@@ -240,8 +240,8 @@ import {
   surfaceOriginVisibleRadius,
   SURFACE_FOLD_BEAM_WIDTH,
   SYM_PLANE_CODE,
-  surfaceHasRootHidden,
 } from "../../fractal/surface-de";
+import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
 import type {
   SurfaceDE,
   SurfaceDistanceSample,
@@ -19338,7 +19338,7 @@ async function runSurfaceUnprojectLeg(
     ...(sys.de.schedule ? { schedule: surfaceScheduleKernelSpec(sys.de) } : {}),
     ...(sys.de.chaos ? { chaos: surfaceChaosKernelSpec(sys.de) } : {}),
     stateBounds: surfaceChaosStateBounds(sys.de),
-    rootHidden: surfaceHasRootHidden(sys.de),
+    rootHidden: surfaceHasRootOpacity(sys.de),
   });
   const { pipeline, compileMs } = await buildSurfacePipeline(
     device,
@@ -31628,7 +31628,7 @@ function scratchEvalKernelOpts(
     ...(de.schedule ? { schedule: surfaceScheduleKernelSpec(de) } : {}),
     ...(de.chaos ? { chaos: surfaceChaosKernelSpec(de) } : {}),
     stateBounds: surfaceChaosStateBounds(de),
-    rootHidden: surfaceHasRootHidden(de),
+    rootHidden: surfaceHasRootOpacity(de),
     ...(core === "fold4" || core === "affine4" ? { slabExt: false } : {}),
     width:
       core === "fold" || core === "fold4"

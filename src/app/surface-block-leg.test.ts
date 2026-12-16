@@ -750,6 +750,23 @@ describe("the set-admissible path", () => {
     );
   });
 
+  it("grows an arriving map out of nothing where its source is faded", () => {
+    // Two copies of a half-covering piece would cover three quarters.
+    const solid = presetEnd("default");
+    const from: SurfaceBlockLegEnd = {
+      ...solid,
+      transforms: solid.transforms.map((t) => ({ ...t, opacity: 0.5 })),
+    };
+    const { opacity: _faded, ...extra } = { ...from.transforms[0], id: 99 };
+    const to = { ...from, transforms: [...from.transforms, extra] };
+
+    const path = surfaceBlockLegPath(from, to, true, noBounds)!;
+    const arriving = [0, 0.5].map(
+      (t) => surfaceBlockLegSystem(path.from, path.to, path, t).transforms[4],
+    );
+    expect(arriving.map((t) => t.opacity)).toEqual([0, 0.5]);
+  });
+
   it("keeps an escape chain's leg classic: its maps compose, not unite", () => {
     const from = presetEnd("mandelboxClassic");
     const to: SurfaceBlockLegEnd = {

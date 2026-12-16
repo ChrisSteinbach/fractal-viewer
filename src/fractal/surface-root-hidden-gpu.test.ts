@@ -1,4 +1,5 @@
-import { buildSurfaceDE, surfaceHasRootHidden } from "./surface-de";
+import { buildSurfaceDE } from "./surface-de";
+import { surfaceHasRootOpacity } from "./surface-opacity";
 import { buildSurfaceDE4 } from "./surface-de-4d";
 import {
   packSurfaceGpuMaps,
@@ -6,6 +7,7 @@ import {
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_GPU_MAP_VEC4,
   surfaceDeKernelWgsl,
+  writeSurfaceGpuRootHidden,
 } from "./surface-de-gpu";
 import type { SurfaceGpuKernelOptions } from "./surface-de-gpu";
 import type { SymmetryParams, Transform } from "./types";
@@ -89,6 +91,15 @@ describe.each(DIMENSIONS)("root visibility on the $name map wire", (dim) => {
     const changed = [...hidden.keys()].filter((i) => hidden[i] !== shown[i]);
     expect(hidden.length).toBe(shown.length);
     expect(changed).toEqual([dim.stride + dim.lane, 2 * dim.stride + dim.lane]);
+  });
+
+  it("switches an already packed buffer between the two pictures", () => {
+    const wire = dim.pack(system());
+    const dimension = dim.name === "3D" ? 3 : 4;
+    writeSurfaceGpuRootHidden(wire, [false, true, true], dimension);
+    expect(wire).toEqual(dim.pack(system(0)));
+    writeSurfaceGpuRootHidden(wire, [false, false, false], dimension);
+    expect(wire).toEqual(dim.pack(system()));
   });
 
   it("packs a fractional opacity as the opaque bytes", () => {
@@ -193,8 +204,8 @@ describe("root visibility refusals", () => {
 
   it("reads the flag off plain data, as a posted estimator carries it", () => {
     const hidden = buildSurfaceDE(system(0), null, SYMMETRY, {});
-    const shown = buildSurfaceDE(system(0.2), null, SYMMETRY, {});
-    expect(surfaceHasRootHidden(structuredClone(hidden))).toBe(true);
-    expect(surfaceHasRootHidden(shown)).toBe(false);
+    const shown = buildSurfaceDE(system(undefined), null, SYMMETRY, {});
+    expect(surfaceHasRootOpacity(structuredClone(hidden))).toBe(true);
+    expect(surfaceHasRootOpacity(shown)).toBe(false);
   });
 });
