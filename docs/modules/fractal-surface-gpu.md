@@ -95,7 +95,10 @@ they say more.
   "fold", slab(`ext`)-aware, sharing `GpuMap4` and the affine4 tail; no
   per-branch stage-2 B&B by the 3D verdict. Its COVERED body (`slabCover`)
   steps over whole runs of fold branches by the same bounds, a value no-op
-  worth 2.4x on box-fold fans; the CPU oracle stays unskipped on purpose. A `mapsUniform` codegen option is
+  worth 2.4x on box-fold fans; the CPU oracle stays unskipped on purpose.
+  A cover march hands its WINNING SAMPLE to shade in a hit's state lane
+  (`st.w`), and every tap that lights the hit asks that sample alone; never
+  cover the whole slab with one piece there, it has no slope. A `mapsUniform` codegen option is
   REFUTED for production, kept as the refutation's executable record
   behind the opt-in `--surface-aff4-sweep` leg.
   `core:"escape4"` is the escape core ONE DIMENSION UP
