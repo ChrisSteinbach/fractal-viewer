@@ -1,0 +1,273 @@
+/**
+ * Glass scenes for the off-screen engine: the agreement check, the picture
+ * sheet, and the shimmer and speed measurements of `glass-engine.probe.mjs`.
+ * The first five carry the camera and 4D pose of the approved pictures.
+ */
+import { glassFit, glassGrid, glassTint } from "../../fractal/glass";
+import type { GlassLook, GlassPose, GlassSystem } from "../../fractal/glass";
+import {
+  GLASS_STUDIO,
+  glassAdvance,
+  glassCamera,
+} from "../../fractal/glass-optics";
+import { PRESET_VIEWS, type Preset } from "../../fractal/presets";
+import type { Vec3 } from "../../fractal/types";
+import {
+  GlassCompute,
+  glassQuality,
+  type GlassPicture,
+  type GlassResult,
+} from "../glass-compute";
+import { createGlassStudioBackground } from "../preset-background";
+import { presetLoadState } from "../preset-load";
+import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
+import { initialState, systemIsNonFlat } from "../state";
+
+interface View {
+  eye: Vec3;
+  target: Vec3;
+  fov: number;
+  pose?: GlassPose;
+}
+
+const APPROVED: Partial<Record<Preset, View>> = {
+  default: {
+    eye: [2.4652, 1.9094, 2.4387],
+    target: [-0.0027, -0.0648, -0.0292],
+    fov: 60,
+  },
+  sierpinski: {
+    eye: [2.8876, 2.3401, 2.5734],
+    target: [0.3219, 0.2876, 0.0077],
+    fov: 60,
+  },
+  menger: { eye: [2.1, 1.4, 3.2], target: [0, 0, 0], fov: 42.6116 },
+  hyperMenger: {
+    eye: [2.1, 1.4, 3.2],
+    target: [0, 0, 0],
+    fov: 42.6116,
+    pose: {
+      rotor: [
+        0.84190098, 0, 0, 0.53963205, 0.16461942, 0.95233357, 0, -0.25682916, 0,
+        0, 1, 0, -0.51390972, 0.30505864, 0, 0.80177056,
+      ],
+      slice: 0.18,
+    },
+  },
+  tesseract: {
+    eye: [1.6339, 1.3071, 1.6339],
+    target: [0, 0, 0],
+    fov: 60,
+    pose: {
+      rotor: [
+        0.82533561, -0.56464247, 0, 0, 0.56464247, 0.82533561, 0, 0, 0, 0,
+        0.62160997, -0.78332691, 0, 0, 0.78332691, 0.62160997,
+      ],
+      slice: 0,
+    },
+  },
+};
+
+/** The five plain scenes of the approved pictures, then the curved ones. */
+export const GLASS_SHEET: readonly Preset[] = [
+  "default",
+  "sierpinski",
+  "menger",
+  "hyperMenger",
+  "tesseract",
+  "swirl",
+  "julia",
+  "radiolarian",
+  "hyperfern",
+  "hopfBloom",
+];
+
+export function glassPresetSystem(key: Preset): GlassSystem {
+  const state = presetLoadState(initialState(true), key);
+  return {
+    transforms: state.transforms,
+    finalTransform: state.finalTransform ?? null,
+    symmetry: state.symmetry,
+    schedule: state.schedule,
+    depthLift: state.depthLift,
+    fourD: systemIsNonFlat(state),
+  };
+}
+
+function presetPose(key: Preset): GlassPose {
+  const view = PRESET_VIEWS[key]?.fourD;
+  let pair = identityRotorPair();
+  for (const [plane, angle] of view?.rotation ??
+    ([
+      ["xw", 0.35],
+      ["yw", 0.2],
+    ] as const))
+    pair = rotateInPlane(pair, plane, angle);
+  return { rotor: rotorMatrix(pair), slice: view?.w0 ?? 0 };
+}
+
+export function glassScene(
+  key: Preset,
+  look: GlassLook,
+  width: number,
+  height: number,
+  software: boolean,
+): GlassPicture {
+  const system = glassPresetSystem(key);
+  const view = APPROVED[key];
+  const pose = system.fourD ? (view?.pose ?? presetPose(key)) : null;
+  const ball = glassFit(system);
+  const { center, extent } = glassGrid(ball, pose);
+  const fov = view?.fov ?? 34;
+  const target = view?.target ?? center;
+  const eye =
+    view?.eye ??
+    glassAdvance(
+      center,
+      [0.5683, 0.344, 0.7478],
+      (1.02 * extent) / Math.sin((fov * Math.PI) / 360),
+    );
+  const settings = { look };
+  return {
+    system,
+    ball,
+    pose,
+    settings,
+    quality: glassQuality(system.fourD, software),
+    frame: {
+      width,
+      height,
+      tint: glassTint(settings),
+      camera: glassCamera(eye, target, [0, 1, 0], fov),
+      room: {
+        center,
+        radius: extent,
+        background: createGlassStudioBackground().custom!,
+        ...GLASS_STUDIO,
+      },
+    },
+  };
+}
+
+/** A further turn of the object in the x-w plane. */
+function turned(p: GlassPicture, angle: number): GlassPicture {
+  if (!p.pose) throw new Error("A 4D turn needs a 4D scene");
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const m = p.pose.rotor;
+  const rotor = m.map((v, i) =>
+    i < 4 ? c * v - s * m[12 + i] : i >= 12 ? s * m[i - 12] + c * v : v,
+  );
+  return { ...p, pose: { ...p.pose, rotor } };
+}
+
+/** The camera walks around the object by the same angle. */
+function orbited(p: GlassPicture, angle: number): GlassPicture {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const { center } = p.frame.room;
+  const spin = (v: Vec3): Vec3 => [
+    c * v[0] - s * v[2],
+    v[1],
+    s * v[0] + c * v[2],
+  ];
+  const { camera } = p.frame;
+  return {
+    ...p,
+    frame: {
+      ...p.frame,
+      camera: {
+        ...camera,
+        eye: glassAdvance(
+          center,
+          spin(glassAdvance(camera.eye, center, -1)),
+          1,
+        ),
+        forward: spin(camera.forward),
+        right: spin(camera.right),
+        up: spin(camera.up),
+      },
+    },
+  };
+}
+
+/** Mean |a - 2b + c| over three equal steps, on a scale of 255. Glass
+ * glitters whenever the view moves, so the camera-only figure is the control
+ * that a 4D turn is judged against. */
+export async function glassShimmer(
+  engine: GlassCompute,
+  picture: GlassPicture,
+  step = 0.002,
+  samples = 24,
+): Promise<{ turn: number; control: number }> {
+  const score = async (at: (angle: number) => GlassPicture) => {
+    const shots: Uint8ClampedArray[] = [];
+    for (let i = 1; i < 4; i++)
+      shots.push((await engine.render(at(i * step), { samples })).pixels);
+    const [a, b, c] = shots;
+    let sum = 0;
+    for (let i = 0; i < a.length; i++)
+      if (i % 4 !== 3) sum += Math.abs(a[i] - 2 * b[i] + c[i]);
+    return sum / (a.length * 0.75);
+  };
+  return {
+    turn: await score((angle) => turned(picture, angle)),
+    control: await score((angle) => orbited(picture, angle)),
+  };
+}
+
+function middle(values: number[]): number {
+  return [...values].sort((a, b) => a - b)[values.length >> 1];
+}
+
+/** Wall-clock milliseconds, the copy back to the page included. */
+export async function glassSpeed(engine: GlassCompute, picture: GlassPicture) {
+  // Compile everything and settle the allocations first.
+  await engine.render(picture, { samples: 1 });
+  const { fourD } = picture.system;
+  const settled: number[] = [];
+  for (let i = 0; i < 5; i++)
+    settled.push((await engine.render(picture)).totalMs);
+  const builds: number[] = [],
+    frames: number[] = [];
+  for (let i = 1; i <= 60; i++) {
+    const moved = fourD
+      ? turned(picture, 0.01 * i)
+      : orbited(picture, 0.01 * i);
+    const result = await engine.render(moved, { samples: 1 });
+    frames.push(result.totalMs);
+    if (fourD) builds.push(result.buildMs);
+  }
+  // A 3D skin survives a camera move. Nudge the coat to rebuild it.
+  for (let i = 1; !fourD && i <= 15; i++) {
+    const settings = { ...picture.settings, thickness: 8 + 0.01 * i };
+    builds.push(
+      (await engine.render({ ...picture, settings }, { samples: 1 })).buildMs,
+    );
+  }
+  return {
+    buildMs: middle(builds),
+    movingMs: middle(frames),
+    movingWorstMs: Math.max(...frames),
+    settledMs: middle(settled),
+  };
+}
+
+export async function glassPng(result: GlassResult): Promise<string> {
+  const canvas = new OffscreenCanvas(result.width, result.height);
+  canvas
+    .getContext("2d")!
+    .putImageData(
+      new ImageData(result.pixels, result.width, result.height),
+      0,
+      0,
+    );
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 32768)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(binary);
+}
+
+export { GlassCompute };

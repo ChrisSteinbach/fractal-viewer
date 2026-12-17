@@ -109,7 +109,8 @@ beyond the former 27-shard ceiling. An added scenario gets its own job instead
 of changing which expensive cases must share a deadline. Each individual
 scenario still has to fit the whole-shard cap, 45 minutes since 2026-12-03
 ("The whole-shard cap outgrown by one scenario" below), under a 55-minute job
-guard. The standalone checks (ss=1 and both adaptive-display arms) run once
+guard. The standalone checks (ss=1, both adaptive-display arms and the
+rounded-glass check, `docs/rounded-glass.md`) run once
 per sweep, in shard 1; every other shard records them as `delegated` (see
 "The standalone checks run once per sweep" below).
 
