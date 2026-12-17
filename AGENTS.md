@@ -55,6 +55,7 @@ Where things live:
   `docs/sphairahedron-family.md` — the subject-block families' records.
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
+- `docs/rounded-glass.md` — the rounded-glass engine, not yet in the app.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
@@ -302,7 +303,7 @@ Read the named file's entry before changing a module.
   `random-system`, `rng`, `shapes`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
-  `flame-gpu-4d`, `voxel`, `voxel-4d`.
+  `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),
@@ -333,7 +334,7 @@ Read the named file's entry before changing a module.
   `block-motion`, `block-view`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

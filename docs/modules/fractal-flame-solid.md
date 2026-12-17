@@ -1,6 +1,6 @@
-# `src/fractal/` — Flame and Solid render cores
+# `src/fractal/` — Flame, Solid and Glass render cores
 
-The CPU fractal-flame accumulator and its WebGPU kernels (3D and 4D), and the Solid render's voxel accumulators.
+The CPU fractal-flame accumulator and its WebGPU kernels (3D and 4D), the Solid render's voxel accumulators, and the rounded-glass engine's skin and light.
 
 These entries moved word for word out of `AGENTS.md`'s Architecture section
 when the file was split to fit smaller context windows. `AGENTS.md` keeps the
@@ -303,3 +303,22 @@ they say more.
 - `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
   `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
 - `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).
+- `glass.ts` — the rounded skin, one definition for 3D and 4D and the oracle
+  for `glass-gpu.ts`. `docs/rounded-glass.md` has the method and figures.
+  `glassFit` sizes a system ONCE PER EDIT in its own frame: never refit it per
+  frame, or the glass swells as it turns. `radius` scales the recipe, `extent`
+  is how far out a point gets glass; both move continuously with the cloud.
+  Points past the extent are dropped, not clipped, so the skin stays closed.
+  EVERY POINT OFFERS A COST TO ITS EIGHT NEAREST CELLS. One point kept per
+  cell shimmers in a 4D turn, and more points do not cure it. The distance
+  from the slice enters as `dw²`, measured under the bare rotor.
+- `glass-optics.ts` — the light's reference: camera, cubic crossing and
+  normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
+  come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its
+  glow belongs to the look. Reads the grid by an explicit 64-tap spline, on
+  purpose not the eight hardware reads of the WGSL.
+- `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
+  replacing the deposit, with Flame's own text untouched, and throw when the
+  text they replace is missing. The grid has its own uniform
+  (`GLASS_PARAMS_BYTES` 272), never a word in a Flame or Surface buffer.
+  Pinned by `npm run bench:gpu -- --glass-only`.

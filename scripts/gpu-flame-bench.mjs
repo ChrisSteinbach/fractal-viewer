@@ -15,6 +15,7 @@
  * Usage:
  *   node scripts/gpu-flame-bench.mjs [--duration=4] [--scenarios=a,b]
  *                                     [--shard=i/n] [--backend-smoke]
+ *                                     [--glass-only]
  *     [--equal-n-calls=k] [--seed=s]   (noise-floor measurement only)
  *     [--url=https://host:port] [--headed] [--chrome=/path/to/chrome]
  *     [--swiftshader] [--out=bench-results] [--diagnostics]
@@ -61,6 +62,8 @@
  * through production warmup, accumulation, readback and downsampling at
  * small resolution. It has a separate verdict and a five-minute cap; it
  * never substitutes for the statistical agreement sweep.
+ * `--glass-only` runs the rounded-glass check (src/app/gpu-bench/glass.ts)
+ * without the flame sweep. The full sweep runs it too, in shard 1.
  * `--diagnostics` additionally saves partial-results.json once per second,
  * browser-events.jsonl (including exit code/signal and page crashes), and
  * browser-stderr.log. For launch-time stderr, repeat without --diagnostics
@@ -183,6 +186,7 @@ function parseArgs(argv) {
     equalNCalls: undefined,
     seed: undefined,
     backendSmoke: false,
+    glassOnly: false,
     diagnostics: false,
     url: undefined,
     headed: false,
@@ -222,6 +226,9 @@ function parseArgs(argv) {
       case "backend-smoke":
         args.backendSmoke = true;
         break;
+      case "glass-only":
+        args.glassOnly = true;
+        break;
       case "diagnostics":
         args.diagnostics = true;
         break;
@@ -258,12 +265,15 @@ function parseArgs(argv) {
     }
   }
   if (
-    args.backendSmoke &&
+    (args.backendSmoke || args.glassOnly) &&
     (args.scenarios || args.shard || args.surface || args.surfaceOnly)
   ) {
     throw new Error(
-      "--backend-smoke cannot be combined with scenario/shard/surface selection",
+      "--backend-smoke and --glass-only cannot be combined with scenario/shard/surface selection",
     );
+  }
+  if (args.backendSmoke && args.glassOnly) {
+    throw new Error("choose one of --backend-smoke and --glass-only");
   }
   return args;
 }
@@ -678,7 +688,7 @@ async function main() {
     args.surfaceParams.surfaceAff4Sweep ||
     args.surfaceParams.surfaceSiGlassEnvelope;
   const benchTimeoutMs = benchWaitTimeoutMs({
-    backendSmoke: args.backendSmoke,
+    backendSmoke: args.backendSmoke || args.glassOnly,
     surfaceRequested,
     surfaceHeavyLeg: Boolean(surfaceHeavyLeg),
     shard: args.shard,
@@ -689,6 +699,7 @@ async function main() {
   // mode, preserving the workflow's script-trips-before-job ordering.
   const resetWaitOnScenarioCompletion =
     !args.backendSmoke &&
+    !args.glassOnly &&
     shouldResetWaitOnScenarioCompletion(surfaceRequested, args.shard);
   const outDir = path.resolve(REPO_ROOT, args.out);
   await mkdir(outDir, { recursive: true });
@@ -881,6 +892,7 @@ async function main() {
     if (args.equalNCalls) query.set("equalNCalls", args.equalNCalls);
     if (args.seed) query.set("seed", args.seed);
     if (args.backendSmoke) query.set("backendSmoke", "1");
+    if (args.glassOnly) query.set("glass", "only");
     if (args.surfaceOnly) query.set("surface", "only");
     else if (args.surface) query.set("surface", "1");
     for (const [param, value] of Object.entries(args.surfaceParams)) {
@@ -999,7 +1011,7 @@ async function main() {
     // The flame agreement gate applies exactly as before, but only when the
     // flame scenarios actually ran — under --surface-only the page skips
     // them by design, so their vacuous "skipped" must not fail the run.
-    const flameRan = !args.surfaceOnly && !args.backendSmoke;
+    const flameRan = !args.surfaceOnly && !args.backendSmoke && !args.glassOnly;
     if (!results) throw new Error("Bench published no results");
     if (
       args.backendSmoke &&
@@ -1007,6 +1019,11 @@ async function main() {
         results.backendSmoke.scenarios.length !== 4)
     ) {
       throw new Error("Backend smoke did not complete all four programs");
+    }
+    if (args.glassOnly && results.glass?.pass !== true) {
+      throw new Error(
+        "Glass check did not pass: " + JSON.stringify(results.glass),
+      );
     }
     if (flameRan && results && results.agreement === "fail") {
       console.error(

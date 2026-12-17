@@ -85,8 +85,8 @@ export const SURFACE_BENCH_TIMEOUT_MS = 30 * 60_000;
  * B's own budget; a 30-minute ceiling measured a timeout mid-leg. */
 export const SURFACE_SHADE_AB_TIMEOUT_MS = 60 * 60_000;
 
-/** The backend smoke's cap: one tiny accumulation, so anything longer is a
- * hang. */
+/** The cap for the backend smoke, and for the glass check alone: both are
+ * small, so anything longer is a hang. */
 export const BACKEND_SMOKE_TIMEOUT_MS = 5 * 60_000;
 
 /** The runner's wait cap for one invocation, picked from what was asked. */

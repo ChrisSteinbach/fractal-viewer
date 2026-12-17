@@ -255,6 +255,13 @@ they say more.
   regardless. Lifecycle pinned by `flame-gpu-backend.test.ts` over a
   fake device (the class is exported for it); browser gate
   `scripts/flame-teardown.verify.mjs`.
+- `glass-compute.ts` — the rounded-glass engine's device and passes
+  (`docs/rounded-glass.md`). NOT REACHED BY THE APP YET: only the bench page
+  and `scripts/glass-engine.probe.mjs` import it. `GlassDevice` runs one job
+  at a time and defers `device.destroy()` until that job unwinds.
+  `GlassCompute` keeps skin, floor light and picture under separate keys, so a
+  camera move grows no new skin. Strips follow the measured pace, and
+  `SUBMISSION_PIXELS` applies last (`glassStripRows`).
 - `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
