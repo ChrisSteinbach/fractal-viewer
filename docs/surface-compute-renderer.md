@@ -1419,7 +1419,7 @@ arm, and on Firefox is still the default.
 `--cover4` runs the same ladder questions against a 4D nonlinear IFS (a
 pentatope base under a mandelbox FINAL — the slab the bounded midpoint
 cover answers, the session whose per-DE work is 16x and whose shading taps
-ride the one-piece cover probe: `docs/surface-slice-thickness.md`).
+rode a one-piece cover probe then: `docs/surface-slice-thickness.md`).
 MEASURED on the developer Iris Xe, Chrome, `--display=:0`, production
 build, one antialiasing pass, 1280x720, with the 3D fold-lens fixture as
 the same-machine control (different documents, so read the machinery, not

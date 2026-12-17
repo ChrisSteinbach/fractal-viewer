@@ -5331,8 +5331,11 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
           "let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);",
         );
         expect(source).toContain("for (var i = 0u; i < 16u; i++) {");
+        // The march also keeps WHICH sample won, so it spells the min out.
         expect(source).toContain(
-          "bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);",
+          mode === "march"
+            ? "let d = surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece;\n    if (d < bound) {\n      bound = d;\n      slabWinS = s;\n    }"
+            : "bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);",
         );
         expect(source).toContain("return max(bound, 0.0);");
       }
@@ -5355,7 +5358,39 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
     expect(noslab).toContain("fn segmentRadius4(");
   });
 
-  it("attributes the hit at the VALUE-argmin sample: sStar becomes s_i, and the no-lens pattern source is recomputed there", () => {
+  it("hands the winning sample from the march to shade through the hit's free state lane", () => {
+    for (const core of ["affine4", "fold4"] as const) {
+      const march = surfaceDeKernelWgsl(
+        kernelOpts({ mode: "march", core, slabCover: true }),
+      );
+      // After the diagnostic distance, so the hit's lane holds the sample.
+      const stored = march.indexOf("st.w = slabWinS;");
+      expect(stored).toBeGreaterThan(march.indexOf("st.w = d;"));
+      expect(stored).toBeLessThan(march.indexOf("states[ray] = st;", stored));
+      for (const lighting of [false, true]) {
+        const shade = surfaceDeKernelWgsl(
+          kernelOpts({ mode: "shade", core, slabCover: true, lighting }),
+        );
+        // Seeded before the first reader, the hit-info call.
+        expect(shade).toContain(
+          "slabWinS = st.w;\n  slabWinPad = length(rotorInvWCol4()) * params.sliceHalfW * 0.0625;\n  let hi = surfaceDEHitInfo(pos, li);",
+        );
+        // Shade only ever reads the sample: its own full-cover queries
+        // (authored-light visibility) must not move it under the taps.
+        expect(shade.split("slabWinS = ").length).toBe(2);
+      }
+    }
+  });
+
+  it("keeps the last distance in that lane for every kernel without the cover", () => {
+    for (const core of ["affine4", "fold4"] as const) {
+      const march = surfaceDeKernelWgsl(kernelOpts({ mode: "march", core }));
+      expect(march).toContain("st.w = d;");
+      expect(march).not.toContain("slabWinS");
+    }
+  });
+
+  it("attributes the hit at the winning sample in ONE descent: sStar becomes s_i, and the no-lens pattern source is recomputed there", () => {
     for (const core of ["affine4", "fold4"] as const) {
       const source = surfaceDeKernelWgsl(
         kernelOpts({ mode: "shade", core, slabCover: true, pattern: true }),
@@ -5363,15 +5398,17 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
       expect(source).toContain(
         "fn surfaceDEHitInfoCovered(qIn: vec4f, li: u32) -> SurfaceHitInfo {",
       );
-      // The wrapper's argmin runs the POINT VALUE descent, then asks the
-      // covered hit-info exactly once at the winning sample.
-      expect(source).toContain(
-        "let d = surfaceDECovered(q0 + s * e, 0.0, li);",
+      const start = source.indexOf("fn surfaceDEHitInfo(pIn: vec3f");
+      const body = source.slice(start, source.indexOf("\n}", start));
+      expect(body).toContain(
+        "let qWin = q0 + slabWinS * e;\n  slabWinPad = length(e) * 0.0625;\n  var hi = surfaceDEHitInfoCovered(qWin, li);",
       );
-      expect(source).toContain("hi.sStar = sBest;");
-      expect(source).toContain(
-        "hi.source4 = finalApply4(rotorInvApply4(vec4f(pIn, params.w0 + sBest * params.sliceHalfW)));",
+      expect(body).toContain("hi.sStar = slabWinS;");
+      expect(body).toContain(
+        "hi.source4 = finalApply4(rotorInvApply4(vec4f(pIn, params.w0 + slabWinS * params.sliceHalfW)));",
       );
+      // No sample loop: the march already paid for the search.
+      expect(body).not.toContain("for (");
     }
   });
 
@@ -5391,7 +5428,7 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
     );
     expect(source).toContain("let p = qIn;");
     expect(source).not.toContain("pExt");
-    expect(source).toContain("hi.sStar = sBest;");
+    expect(source).toContain("hi.sStar = slabWinS;");
     // The covered lens hit wrapper resolved the winning branch tuple into
     // source4; the cover wrapper must NOT clobber it with a world point.
     expect(source).not.toContain(
@@ -5400,7 +5437,7 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
     expect(source).toContain("hi.source4 = bestQ;");
   });
 
-  it("gives the fold4 shade probe its own covered wrapper — ONE piece over the width-1 point body", () => {
+  it("lights a fold4 cover hit from the winning sample's own level set, over the width-1 point body", () => {
     const source = surfaceDeKernelWgsl(
       kernelOpts({
         mode: "shade",
@@ -5411,21 +5448,85 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
       }),
     );
     expect(source).toContain("fn surfaceDEProbeCovered(");
-    expect(source).toContain(
+    const start = source.indexOf(
       "fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {",
     );
-    // One piece: the mid certificate `DE(mid) - |e|`, not the 16-piece
-    // loop (the taps' 16x was the measured app cost).
-    expect(source).toContain(
-      "return max(surfaceDEProbeCovered(q0, innerCutoff, li) - halfPiece, 0.0);",
+    expect(start).toBeGreaterThan(0);
+    const body = source.slice(start, source.indexOf("\n}", start));
+    // The marched surface is `DE(mid_i) = halfPiece` at the winning sample,
+    // so this is ~0 at the hit with the surface's slope there. Subtracting
+    // the WHOLE half-extent instead reads 0 at every tap and loses the
+    // normal; clamping at 0 loses the taps that land inside.
+    expect(body).toContain(
+      "return surfaceDEProbeCovered(q0 + slabWinS * e, innerCutoff, li) - slabWinPad;",
     );
-    expect(source).not.toContain("surfaceDEProbeCovered(q0 + s * e");
+    // The width-1 body can read less than the piece radius where the full
+    // one stopped the march: the pad never exceeds its own reading there,
+    // or a shadow ray starts below zero and the pixel goes black.
+    expect(source).toContain(
+      "slabWinPad = min(length(e) * 0.0625, surfaceDEProbeCovered(qWin, 0.0, li));",
+    );
+    expect(body).not.toContain("max(");
+    expect(body).not.toContain("for (");
     expect(source).toContain("return surfaceDEProbeCovered(q0, cutoff, li);");
     // The taps actually route there.
     expect(source).toContain("surfaceDEProbe(sp, 0.0, li)");
   });
 
-  it("gives the affine4 cover a probe of its own too — the ladder has no width-1 body, so it probes the refined one once", () => {
+  it("covers the whole slab for the FLOOR's taps, which have no hit to take a sample from", () => {
+    for (const tiling of [null, resolveTiling({ group: "a4" })!]) {
+      const source = surfaceDeKernelWgsl(
+        kernelOpts({
+          mode: "shade",
+          core: "fold4",
+          width: 12,
+          shadeDeWidth: 1,
+          slabCover: true,
+          groundPlane: true,
+          ...(tiling ? { tiling } : {}),
+        }),
+      );
+      const floor = source.slice(
+        source.indexOf("fn shadeGroundPlane("),
+        source.indexOf("\n}", source.indexOf("fn shadeGroundPlane(")),
+      );
+      expect(floor).toContain("surfaceDEFloorProbe(sp, 0.0, li)");
+      expect(floor).not.toContain("surfaceDEProbe(");
+      const start = source.indexOf("fn surfaceDEFloorProbe(");
+      const body = source.slice(start, source.indexOf("\n}", start));
+      expect(body).toContain("for (var i = 0u; i < 4u; i++) {");
+      expect(body).toContain("let halfPiece = length(e) * 0.25;");
+      // The hit's winning sample means nothing here.
+      expect(body).not.toContain("slabWin");
+    }
+  });
+
+  it("keeps the winning sample with the winning TERM of a balloon union", () => {
+    const march = surfaceDeKernelWgsl(
+      kernelOpts({
+        mode: "march",
+        core: "fold4",
+        slabCover: true,
+        balloon: true,
+      }),
+    );
+    // Both terms run the cover and each leaves its own sample behind; the
+    // shell runs last, so the fractal's is restored when the fractal won.
+    expect(march).toContain("let winF = slabWinS;");
+    expect(march).toContain("if (dF <= dS) {\n    slabWinS = winF;\n  }");
+    const shade = surfaceDeKernelWgsl(
+      kernelOpts({
+        mode: "shade",
+        core: "affine4",
+        slabCover: true,
+        balloon: true,
+      }),
+    );
+    // Which term the hit is on is one probe each, not a whole cover each.
+    expect(shade).toContain("let dF = surfaceDEProbeFractal(p, 0.0, li);");
+  });
+
+  it("lights an affine4 cover hit the same way — the ladder has no width-1 body, so it probes the refined one once", () => {
     const source = surfaceDeKernelWgsl(
       kernelOpts({ mode: "shade", core: "affine4", slabCover: true }),
     );
@@ -5433,8 +5534,10 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
       "fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {",
     );
     expect(source).toContain(
-      "return max(surfaceDECovered(q0, innerCutoff, li) - halfPiece, 0.0);",
+      "return surfaceDECovered(q0 + slabWinS * e, innerCutoff, li) - slabWinPad;",
     );
+    // Its taps run the body that marched, so the piece radius is exact.
+    expect(source).toContain("slabWinPad = length(e) * 0.0625;");
     expect(source).toContain("surfaceDEProbe(sp, 0.0, li)");
   });
 
@@ -5727,7 +5830,22 @@ describe("surfaceDeKernelWgsl split-plus-cover (tiling × slabCover)", () => {
     );
   });
 
-  it("attributes the hit at the VALUE-argmin cover sample inside the VALUE-argmin piece, remapping sStar into the original slab coordinate", () => {
+  it("marches with the winning sample in the ORIGINAL slab coordinate, remapped through its wall piece", () => {
+    const source = surfaceDeKernelWgsl(
+      kernelOpts({
+        mode: "march",
+        core: "affine4",
+        tiling: a4Clipped,
+        slabCover: true,
+      }),
+    );
+    expect(source).toContain(
+      "if (pieceBound < bound) {\n      bound = pieceBound;\n      slabWinS = s0 + (coverS + 1.0) * 0.5 * (s1 - s0);\n    }",
+    );
+    expect(source).toContain("st.w = slabWinS;");
+  });
+
+  it("attributes the hit at the folded winning sample in one descent, and latches its wall piece", () => {
     for (const core of ["affine4", "fold4"] as const) {
       const source = surfaceDeKernelWgsl(
         kernelOpts({
@@ -5741,38 +5859,34 @@ describe("surfaceDeKernelWgsl split-plus-cover (tiling × slabCover)", () => {
       expect(source).toContain(
         "fn surfaceDEHitInfoCovered(qIn: vec4f, li: u32) -> SurfaceHitInfo {",
       );
-      // Per-piece cover argmin: the POINT VALUE descent at each sample,
-      // the piece certificate maxed with the clip.
-      expect(source).toContain(
-        "let d = surfaceDECovered(mid + s * ext, 0.0, li);",
+      const start = source.indexOf("fn surfaceDEHitInfo(p: vec3f");
+      const body = source.slice(start, source.indexOf("\n}", start));
+      expect(body).toContain(
+        "let folded = tilingFold(rawTilingPoint + slabWinS * e);",
       );
-      expect(source).toContain("var pieceBound = coverBound - halfPiece;");
-      expect(source).toContain(
-        "pieceBound = max(pieceBound, tilingClipSdf(mid.xyz) - halfLen);",
+      expect(body).toContain(
+        "var info = surfaceDEHitInfoCovered(folded.point, li);",
       );
-      // The winning sample's own chamber point feeds the covered hit-info;
-      // sStar remaps through the piece's original parameters.
-      expect(source).toContain(
-        "var info = surfaceDEHitInfoCovered(winPoint, li);",
+      // The wall piece is latched before the pad that is cut from it.
+      expect(body.indexOf("slabWinHalf = ")).toBeLessThan(
+        body.lastIndexOf("slabWinPad = "),
       );
-      expect(source).toContain("info.tilingPoint = winPoint;");
-      expect(source).toContain(
-        "info.sStar = bestStart + (sLocal + 1.0) * 0.5 * (bestEnd - bestStart);",
+      expect(body).toContain("info.tilingPoint = folded.point;");
+      expect(body).toContain("info.sStar = slabWinS;");
+      expect(body).toContain(
+        "slabWinMid = 0.5 * (cuts[k] + cuts[k + 1u]);\n      slabWinHalf = 0.5 * (cuts[k + 1u] - cuts[k]) * length(e);",
       );
+      // The march already paid for the search over samples.
+      expect(body).not.toContain("surfaceDECovered(");
       // Tiled sessions read tilingPoint for the pattern frame — source4
       // stays the covered body's own resolution (no clobber).
       expect(source).not.toContain(
         "hi.source4 = finalApply4(rotorInvApply4(vec4f(pIn,",
       );
-      // The zero-thickness point path is the shipped tiled attribution.
-      expect(source).toContain(
-        "var info = surfaceDEHitInfoCovered(folded.point, li);",
-      );
-      expect(source).toContain("info.tilingPoint = folded.point;");
     }
   });
 
-  it("gives the shade taps a one-piece whole-segment relaxation probe at the folded midpoint", () => {
+  it("lights a tiled cover hit from the folded winning sample, less ITS wall piece's radius", () => {
     for (const core of ["affine4", "fold4"] as const) {
       const source = surfaceDeKernelWgsl(
         kernelOpts({
@@ -5783,31 +5897,50 @@ describe("surfaceDeKernelWgsl split-plus-cover (tiling × slabCover)", () => {
           ...(core === "fold4" ? { width: 12, shadeDeWidth: 1 } : {}),
         }),
       );
-      expect(source).toContain(
-        "fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {",
-      );
       // The taps route there.
       expect(source).toContain("surfaceDEProbe(sp, 0.0, li)");
-      // One piece over the WHOLE segment: no cut list, no piece loop.
-      const probeStart = source.indexOf("fn surfaceDEProbe(pIn: vec3f");
-      const probeBody = source.slice(probeStart, probeStart + 1600);
+      const start = source.indexOf(
+        "fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {",
+      );
+      const probeBody = source.slice(start, source.indexOf("\n}", start));
+      // One sample: no cut list, no loop.
       expect(probeBody).not.toContain("tilingSlabCuts(");
-      expect(probeBody).toContain("let halfPiece = length(e);");
-      expect(probeBody).toContain("return max(pieceBound - halfPiece, 0.0);");
+      expect(probeBody).not.toContain("loop {");
+      expect(probeBody).toContain(
+        "let folded = tilingFold(q0 + slabWinS * e);",
+      );
       // The probe body is the covered point body (width-1 where the fold
       // frontier has one).
+      const point =
+        core === "fold4" ? "surfaceDEProbeCovered" : "surfaceDECovered";
       expect(probeBody).toContain(
+        `let inner = ${point}(folded.point, innerCutoff, li) - slabWinPad;\n  return inner;`,
+      );
+      expect(source).toContain(
         core === "fold4"
-          ? "surfaceDEProbeCovered(folded.point, innerCutoff, li)"
-          : "surfaceDECovered(folded.point, innerCutoff, li)",
+          ? "slabWinPad = min(slabWinHalf * 0.0625, surfaceDEProbeCovered(folded.point, 0.0, li));"
+          : "slabWinPad = slabWinHalf * 0.0625;",
       );
       // Zero thickness: the plain tiled point probe, raw value.
       expect(probeBody).toContain(
-        core === "fold4"
-          ? "let inner = surfaceDEProbeCovered(folded.point, cutoff, li);\n    return inner;"
-          : "let inner = surfaceDECovered(folded.point, cutoff, li);\n    return inner;",
+        `let inner = ${point}(folded.point, cutoff, li);\n    return inner;`,
       );
     }
+  });
+
+  it("gives the tiled probe the clip where the value wrapper intersects it: the wall piece's own midpoint", () => {
+    const source = surfaceDeKernelWgsl(
+      kernelOpts({
+        mode: "shade",
+        core: "affine4",
+        tiling: a4Clipped,
+        slabCover: true,
+      }),
+    );
+    expect(source).toContain("let wallMid = tilingFold(q0 + slabWinMid * e);");
+    expect(source).toContain(
+      "return max(inner, tilingClipSdf(wallMid.point.xyz) - slabWinHalf);",
+    );
   });
 
   it("emits no probe outside shade mode, and no covered probe text in march", () => {

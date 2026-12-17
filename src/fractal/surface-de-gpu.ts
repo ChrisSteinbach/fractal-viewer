@@ -2622,14 +2622,16 @@ export interface SurfaceGpuKernelOptions {
    * {@link SLAB_COVER_PIECES} equally spaced midpoints of the segment and
    * returns `max(0, min_i(DE(mid_i) - halfPiece))` — the CPU oracle's
    * bound, whose complete-partition argument needs no Lipschitz field.
-   * The hit-info wrapper carries the same cover and attributes the hit to
-   * the value-argmin sample (`sStar = s_i`; the pattern `source4` from
-   * that sample's own hit info), so radius/pattern coloring rides the
-   * slab location that actually won. Under a FINITE tiling the cover
+   * The march keeps the value-argmin sample of the hit it accepts in the
+   * ray state (`st.w`), and shade lights and colors that hit from that ONE
+   * sample: hit-info (`sStar = s_i`; the pattern `source4` from that
+   * sample's own hit info), normal, shadow and AO — the surface the march
+   * drew is that sample's level set. The march and shade kernels of a
+   * cover session are therefore a PAIR. Under a FINITE tiling the cover
    * composes through the wall split: the split-plus-cover arm's piece
    * loop covers each folded piece over the same point body, and the
-   * hit-info attribution rides the cover's argmin inside the winning
-   * piece. `sliceHalfW == 0` takes the point
+   * winning sample is kept in the original slab's parameter.
+   * `sliceHalfW == 0` takes the point
    * body — value-for-value the no-cover kernel. Over a fold4 core the
    * covered body also steps over whole runs of fold branches whose outcome
    * is already decided (the GROUP SKIP, a value no-op like stage 2): on a
@@ -5916,6 +5918,15 @@ fn transportSolidExactNormal(p: vec3f) -> vec3f {
 }
 
 /**
+ * How many pieces the FLOOR's shadow and contact taps cover a nonlinear slab
+ * with. A floor point has no hit and so no winning sample, and the whole
+ * segment as one piece fattens the shadow by the slab's half-extent in every
+ * direction. Four pieces are within a soft edge of all sixteen on the
+ * measured scenes (docs/surface-slice-thickness.md).
+ */
+export const SLAB_FLOOR_COVER_PIECES = 4;
+
+/**
  * THE FRAME SEED: a standalone compute module, entry `seedFrame`, that
  * writes a compute frame's three per-ray starting values ON THE DEVICE —
  * the ray state `(-1, ACTIVE, 0, 0)` (march not started), the layer
@@ -7633,20 +7644,27 @@ ${condensationHitFold(q, scale, depth, best, state)}    }
     opts.shadeDeWidth !== width
       ? opts.shadeDeWidth
       : null;
-  // The slab cover's own probe: a cover session's taps must NOT pay the
-  // full 16-piece cover (measured in the app: a fold-final cover frame was
-  // hours-dominated by shading), so under `slabCover` shade mode emits a
-  // dedicated `surfaceDEProbe` whose cover is a SINGLE piece —
-  // `max(0, DE(mid) - |e|)` is still a sound whole-segment certificate
-  // (every point of the segment lies within |e| of its midpoint), just a
-  // loose one, and the tap convention already accepts a coarser estimator
-  // there (never decides geometry; the width-1 probe's own overshoot is
-  // documented). A frontier cover core's probe calls its existing width-1
-  // point body; the affine ladder has no narrower body, so it calls the
-  // refined point body.
+  // THE WINNING PIECE: a cover hit lies on ONE sample's level set,
+  // `DE(mid_i) = halfPiece`, and everything that lights the hit asks that
+  // sample alone. The march knows which one accepted the ray: its value
+  // wrapper leaves the argmin sample's segment parameter in the private
+  // `slabWinS`, the march stores it in the hit's free state lane (`st.w`,
+  // the last distance for every other kernel), and the shade entry seeds
+  // `slabWinS` back from there. The hit-info then needs no sixteen-sample
+  // search, and the normal/shadow/AO probe (`surfaceDEProbe`) is one point
+  // descent with the surface's own slope at the hit.
+  //
+  // A probe that covers the WHOLE segment with one piece,
+  // `max(0, DE(mid) - |e|)`, is a sound bound and useless to light by: at a
+  // hit the midpoint is usually nearer the set than |e|, every tap reads 0,
+  // the normal vanishes and the first shadow step blacks the pixel out.
+  // Measured record, and what the taps cost with all sixteen samples:
+  // docs/surface-slice-thickness.md.
+  const coverWinnerMarch = slabCover && mode === "march";
   const coveredProbe = slabCover && mode === "shade";
   const probeDe =
     coveredProbe || probeWidth !== null ? "surfaceDEProbe" : "surfaceDE";
+  const floorDe = coveredProbe ? "surfaceDEFloorProbe" : probeDe;
   const W = `${width}u`;
   const arrays = [
     "fcX",
@@ -10526,62 +10544,136 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   var bound = 1e30;
   for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
     let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
-    bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);
+    ${
+      coverWinnerMarch
+        ? `let d = surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece;
+    if (d < bound) {
+      bound = d;
+      slabWinS = s;
+    }`
+        : `bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);`
+    }
   }
   return max(bound, 0.0);
 }`;
   const coverProbeTarget =
     probeWidth === null ? "surfaceDECovered" : "surfaceDEProbeCovered";
-  const coverProbeWrapText = /* wgsl */ `// The covered shading probe (\`coveredProbe\`): ONE piece of the slab cover,
-// for the normal/AO/shadow taps only (\`surfaceDEProbe\` never decides
-// geometry). \`DE(mid) - |e|\` is still a valid lower bound over the whole
-// segment by the triangle inequality — deliberately loose, the same trade
-// the width-1 probe makes, against 16x the taps' cost.
+  const coverWinnerDecl =
+    coverWinnerMarch || coveredProbe
+      ? `// THE WINNING PIECE: the segment parameter, in [-1, 1], of the cover
+// sample a hit lies on. The march writes it, shade reads it back.
+var<private> slabWinS: f32;${
+          coveredProbe
+            ? `
+// The probe's zero level at that sample: its piece radius, which the
+// hit-info latches (see \`coverPadText\` in the generator).
+var<private> slabWinPad: f32;`
+            : ""
+        }${
+          coveredProbe && tiledSlabCover
+            ? `
+// The wall piece holding that sample: its centre, in the same parameter,
+// and its half-length. Latched with the pad, for the probe's clip.
+var<private> slabWinMid: f32;
+var<private> slabWinHalf: f32;`
+            : ""
+        }
+`
+      : "";
+  // Shade's read of the lane, ahead of every hit-info call. The pad is the
+  // untiled piece radius until the hit-info latches the hit's own.
+  const coverWinnerSeed = coveredProbe
+    ? `  slabWinS = st.w;
+  slabWinPad = length(rotorInvWCol4()) * params.sliceHalfW * ${coverFraction};
+`
+    : "";
+  // The zero level the taps measure from. The march stopped where the FULL
+  // body read the piece radius; a frontier core's taps run the width-1
+  // body, which can read a little less there, and a shadow ray that starts
+  // below zero blacks its pixel out (dots along every seam between pieces).
+  // So that core takes its own reading at the hit when it is the smaller.
+  // The affine ladder taps the body that marched and needs no second look.
+  const coverPadText = (point: string, halfPiece: string): string =>
+    probeWidth === null
+      ? `slabWinPad = ${halfPiece};`
+      : `slabWinPad = min(${halfPiece}, ${coverProbeTarget}(${point}, 0.0, li));`;
+  const coverProbeWrapText = /* wgsl */ `// The covered shading probe (\`coveredProbe\`): the point estimate at the
+// WINNING sample (\`slabWinS\`, THE WINNING PIECE) less its pad.
+// The marched surface IS that level set, so the value is ~0 at the hit and
+// has the surface's own slope there. SIGNED: a normal tap may sit inside.
 fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   let q0 = rotorInvApply4(vec4f(pIn, params.w0));
   if (params.sliceHalfW <= 0.0) {
     return ${coverProbeTarget}(q0, cutoff, li);
   }
   let e = rotorInvWCol4() * params.sliceHalfW;
-  let halfPiece = length(e);
-  let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
-  return max(${coverProbeTarget}(q0, innerCutoff, li) - halfPiece, 0.0);
+  let innerCutoff = select(0.0, cutoff + slabWinPad, cutoff > 0.0);
+  return ${coverProbeTarget}(q0 + slabWinS * e, innerCutoff, li) - slabWinPad;
 }`;
-  // The cover's hit-info twin: the shading attribution has no distance to
-  // argmin on (SurfaceHitInfo is colors), so the winning sample is found
-  // with the POINT VALUE descent — the same min the value wrapper returns
-  // — and only that sample's hit info is built. sStar becomes the winning
-  // piece's parameter (the exact path's own read is the segment parameter
-  // it descended to), and the no-lens pattern source is the winning
-  // sample's final-applied attractor point, matching the exact body's
-  // `finalApply4(rotorInvApply4(…w0 + sStar*h))` line with s_i in place
-  // of its inner parameter. Under a fold-final lens the covered lens
-  // hit-info already resolved the winning branch tuple into source4; only
-  // sStar is overwritten then.
-  const coverHitInfoWrapText = /* wgsl */ `// The covered hit-info twin: attribute the hit to the VALUE-argmin
-// sample, so radius/pattern coloring rides the piece that actually won.
+  // The FLOOR's shadow and contact taps have no hit and so no winning
+  // piece: they ask for the whole slab, at a coarser cover of their own
+  // ({@link SLAB_FLOOR_COVER_PIECES}).
+  const floorFraction = 1 / SLAB_FLOOR_COVER_PIECES;
+  const floorProbeLeaf = tiledSlabCover
+    ? `let folded = tilingFold(q0 + s * e);
+    if (!folded.ok) {
+      return 0.0;
+    }
+    let d = ${coverProbeTarget}(folded.point, innerCutoff, li);
+    bound = min(bound, ${tiling?.clip ? "max(d, tilingClipSdf(folded.point.xyz))" : "d"} - halfPiece);`
+    : `bound = min(bound, ${coverProbeTarget}(q0 + s * e, innerCutoff, li) - halfPiece);`;
+  const coverFloorProbeWrapText =
+    coveredProbe && groundPlane
+      ? /* wgsl */ `
+
+// The FLOOR taps' probe: no hit, so no winning sample — a cover of the
+// whole slab at ${SLAB_FLOOR_COVER_PIECES} pieces.
+fn surfaceDEFloorProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
+  if (params.sliceHalfW <= 0.0) {
+    return surfaceDEProbe(pIn, cutoff, li);
+  }${
+    tiledSlabCover
+      ? `
+  if (params.tilingGroup != ${tilingInfo!.code}u) {
+    return 0.0;
+  }`
+      : ""
+  }
+  let q0 = rotorInvApply4(vec4f(pIn, params.w0));
+  let e = rotorInvWCol4() * params.sliceHalfW;
+  let halfPiece = length(e) * ${floorFraction};
+  let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
+  var bound = 1e30;
+  for (var i = 0u; i < ${SLAB_FLOOR_COVER_PIECES}u; i++) {
+    let s = -1.0 + (2.0 * f32(i) + 1.0) * ${floorFraction};
+    ${floorProbeLeaf}
+  }
+  return max(bound, 0.0);
+}`
+      : "";
+  // The cover's hit-info twin: the descent at the winning sample, which the
+  // march already found (THE WINNING PIECE). sStar becomes that sample's
+  // parameter (the exact path's own read is the segment parameter it
+  // descended to), and the no-lens pattern source is the winning sample's
+  // final-applied attractor point, matching the exact body's
+  // `finalApply4(rotorInvApply4(…w0 + sStar*h))` line. Under a fold-final
+  // lens the covered lens hit-info already resolved the winning branch
+  // tuple into source4; only sStar is overwritten then.
+  const coverHitInfoWrapText = /* wgsl */ `// The covered hit-info twin: attribute the hit to the sample the march
+// accepted it on, so radius/pattern coloring rides the piece that won.
 fn surfaceDEHitInfo(pIn: vec3f, li: u32) -> SurfaceHitInfo {
   let q0 = rotorInvApply4(vec4f(pIn, params.w0));
   if (params.sliceHalfW <= 0.0) {
     return surfaceDEHitInfoCovered(q0, li);
   }
   let e = rotorInvWCol4() * params.sliceHalfW;
-  var bestD = 1e30;
-  var bestI = 0u;
-  for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
-    let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
-    let d = surfaceDECovered(q0 + s * e, 0.0, li);
-    if (d < bestD) {
-      bestD = d;
-      bestI = i;
-    }
-  }
-  let sBest = -1.0 + (2.0 * f32(bestI) + 1.0) * ${coverFraction};
-  var hi = surfaceDEHitInfoCovered(q0 + sBest * e, li);
-  hi.sStar = sBest;${
+  let qWin = q0 + slabWinS * e;
+  ${coverPadText("qWin", `length(e) * ${coverFraction}`)}
+  var hi = surfaceDEHitInfoCovered(qWin, li);
+  hi.sStar = slabWinS;${
     pattern && !lens
       ? `
-  hi.source4 = finalApply4(rotorInvApply4(vec4f(pIn, params.w0 + sBest * params.sliceHalfW)));`
+  hi.source4 = finalApply4(rotorInvApply4(vec4f(pIn, params.w0 + slabWinS * params.sliceHalfW)));`
       : ""
   }
   return hi;
@@ -10657,33 +10749,42 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
     let halfLen = length(ext);
     let halfPiece = halfLen * ${coverFraction};
     let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
-    var coverBound = 1e30;
+    var coverBound = 1e30;${coverWinnerMarch ? "\n    var coverS = 0.0;" : ""}
     for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
       let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
-      coverBound = min(coverBound, surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece);
+      ${
+        coverWinnerMarch
+          ? `let d = surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece;
+      if (d < coverBound) {
+        coverBound = d;
+        coverS = s;
+      }`
+          : `coverBound = min(coverBound, surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece);`
+      }
     }
     let pieceBound = ${tiling?.clip ? "max(coverBound, tilingClipSdf(mid.xyz) - halfLen)" : "coverBound"};
-    bound = min(bound, pieceBound);
+    ${
+      coverWinnerMarch
+        ? `if (pieceBound < bound) {
+      bound = pieceBound;
+      slabWinS = s0 + (coverS + 1.0) * 0.5 * (s1 - s0);
+    }`
+        : `bound = min(bound, pieceBound);`
+    }
   }
   return max(bound, 0.0);
 }`
     : "";
-  // The composed arm's shading probe (`coveredProbe`): ONE whole-segment
-  // relaxation at the query's own folded midpoint —
-  // `max(DE(fold(q0)), clipSdf(fold(q0).xyz)) - |e|` is still a sound
-  // lower bound over the whole segment by the triangle inequality (every
-  // point of the segment lies within |e| of its midpoint; the nearest-copy
-  // theorem carries the fold) — deliberately loose, the same trade the
-  // untiled cover's one-piece probe makes, against pieces x
-  // ${SLAB_COVER_PIECES} descents per tap. Zero thickness is the tiled
-  // point probe, value for value.
+  // The composed arm's shading probe (`coveredProbe`): the untiled probe's
+  // rule inside the winning WALL piece, whose centre and half-length the
+  // hit-info below latches — the fold is continuous, so a tap near the hit
+  // stays on that piece's image. The clip rides the wall piece's own
+  // midpoint, exactly as the value wrapper intersects it.
   const tilingSlabCoverProbeWrapText = tiledSlabCover
-    ? /* wgsl */ `// The composed shading probe (\`coveredProbe\` under tiling): ONE
-// whole-segment relaxation at the query's own folded midpoint —
-// \`max(DE(fold(q0)), clipSdf(fold(q0).xyz)) - |e|\` is still a sound
-// lower bound over the whole segment by the triangle inequality —
-// deliberately loose, the same trade the untiled cover's one-piece
-// probe makes, against pieces x ${SLAB_COVER_PIECES} descents per tap.
+    ? /* wgsl */ `// The composed shading probe (\`coveredProbe\` under tiling): the point
+// estimate at the folded WINNING sample less its pad, intersected
+// with the clip at the winning wall piece's midpoint — the marched
+// surface's own level set, SIGNED.
 fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   if (params.tilingGroup != ${tilingInfo!.code}u) {
     return 0.0;
@@ -10698,31 +10799,35 @@ fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
     ${tiling?.clip ? "return max(inner, tilingClipSdf(folded.point.xyz));" : "return inner;"}
   }
   let e = rotorInvWCol4() * params.sliceHalfW;
-  let folded = tilingFold(q0);
+  let folded = tilingFold(q0 + slabWinS * e);
   if (!folded.ok) {
     return 0.0;
   }
-  let halfPiece = length(e);
-  let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
-  let inner = ${coverProbeTarget}(folded.point, innerCutoff, li);
-  let pieceBound = ${tiling?.clip ? "max(inner, tilingClipSdf(folded.point.xyz))" : "inner"};
-  return max(pieceBound - halfPiece, 0.0);
+  let innerCutoff = select(0.0, cutoff + slabWinPad, cutoff > 0.0);
+  let inner = ${coverProbeTarget}(folded.point, innerCutoff, li) - slabWinPad;${
+    tiling?.clip
+      ? `
+  let wallMid = tilingFold(q0 + slabWinMid * e);
+  if (!wallMid.ok) {
+    return 0.0;
+  }
+  return max(inner, tilingClipSdf(wallMid.point.xyz) - slabWinHalf);`
+      : `
+  return inner;`
+  }
 }`
     : "";
-  // The composed hit-info twin: attribute the hit to the VALUE-argmin
-  // cover sample inside the VALUE-argmin piece (the same min the value
-  // wrapper returns, clip included), so radius/pattern coloring rides
-  // the sample that actually won. The winning sample's sStar remaps into
-  // the original slab coordinate (s = start + (sLocal + 1) / 2 *
-  // (end - start)), and tilingPoint — the chamber point every 4D tiled
-  // color source reads — is the winning sample's folded position. Zero
-  // thickness keeps the point path.
+  // The composed hit-info twin: the descent at the winning sample's folded
+  // position, which the march already found (slabWinS is in the original
+  // slab coordinate). tilingPoint — the chamber point every 4D tiled color
+  // source reads — is that position. The winning wall piece is the one
+  // holding slabWinS, a cover midpoint and so never on a wall; the probe
+  // above reads its centre and half-length. Zero thickness keeps the point
+  // path.
   const tilingSlabCoverHitInfoWrapText = tiledSlabCover
     ? /* wgsl */ `// Finite tiling hit attribution through a SLAB query on a nonlinear
-// fold set: attribute the hit to the VALUE-argmin cover sample inside
-// the VALUE-argmin piece (the same min the value wrapper returns, clip
-// included), so radius/pattern coloring rides the sample that actually
-// won.
+// fold set: attribute the hit to the cover sample the march accepted it
+// on, and latch that sample's wall piece for the shading probe.
 fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
   let rawTilingPoint = rotorInvApply4(vec4f(p, params.w0));
   var failed = SurfaceHitInfo(0, 0.0, 1.0, 1.0, 0.0${source4CtorArg}${trapCtorArg}${tilingCtorArg}${balloonCtorArg});
@@ -10746,61 +10851,24 @@ fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
   let e = rotorInvWCol4() * params.sliceHalfW;
   var cuts: array<f32, ${tilingSlabCutsCap}>;
   let cutCount = tilingSlabCuts(rawTilingPoint, e, &cuts);
-  var bestD = 1e30;
-  var bestStart = -1.0;
-  var bestEnd = 1.0;
-  var bestMid = vec4f(0.0);
-  var bestExt = vec4f(0.0);
-  var bestI = 0u;
-  var k = 0u;
-  loop {
-    if (k + 1u >= cutCount) {
+  for (var k = 0u; k + 1u < cutCount; k++) {
+    if (slabWinS <= cuts[k + 1u]) {
+      slabWinMid = 0.5 * (cuts[k] + cuts[k + 1u]);
+      slabWinHalf = 0.5 * (cuts[k + 1u] - cuts[k]) * length(e);
       break;
     }
-    let s0 = cuts[k];
-    let s1 = cuts[k + 1u];
-    k = k + 1u;
-    if (s1 <= s0) {
-      continue;
-    }
-    let fa = tilingFold(rawTilingPoint + s0 * e);
-    let fb = tilingFold(rawTilingPoint + s1 * e);
-    if (!fa.ok || !fb.ok) {
-      return failed;
-    }
-    let ext = 0.5 * (fb.point - fa.point);
-    let mid = 0.5 * (fa.point + fb.point);
-    let halfLen = length(ext);
-    let halfPiece = halfLen * ${coverFraction};
-    var coverBound = 1e30;
-    var coverI = 0u;
-    for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
-      let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
-      let d = surfaceDECovered(mid + s * ext, 0.0, li);
-      if (d < coverBound) {
-        coverBound = d;
-        coverI = i;
-      }
-    }
-    var pieceBound = coverBound - halfPiece;
-    ${tiling?.clip ? `pieceBound = max(pieceBound, tilingClipSdf(mid.xyz) - halfLen);` : ""}
-    if (pieceBound < bestD) {
-      bestD = pieceBound;
-      bestStart = s0;
-      bestEnd = s1;
-      bestMid = mid;
-      bestExt = ext;
-      bestI = coverI;
-    }
   }
-  let sLocal = -1.0 + (2.0 * f32(bestI) + 1.0) * ${coverFraction};
-  let winPoint = bestMid + sLocal * bestExt;
-  var info = surfaceDEHitInfoCovered(winPoint, li);
-  info.tilingPoint = winPoint;
-  info.sStar = bestStart + (sLocal + 1.0) * 0.5 * (bestEnd - bestStart);${
+  let folded = tilingFold(rawTilingPoint + slabWinS * e);
+  if (!folded.ok) {
+    return failed;
+  }
+  ${coverPadText("folded.point", `slabWinHalf * ${coverFraction}`)}
+  var info = surfaceDEHitInfoCovered(folded.point, li);
+  info.tilingPoint = folded.point;
+  info.sStar = slabWinS;${
     balloon && pattern && core4 && !lens
       ? `
-  info.source4 = finalApply4(winPoint);`
+  info.source4 = finalApply4(folded.point);`
       : ""
   }
   return info;
@@ -10949,7 +11017,9 @@ ${coverHitInfoWrapText}`
   // hit-info rides the no-cutoff value form, which folds route to the
   // probe — the width-1 probe's 23.8x shading verdict).
   const balloonValueDe =
-    probeWidth === null ? "surfaceDEFractal" : "surfaceDEProbeFractal";
+    probeWidth === null && !coveredProbe
+      ? "surfaceDEFractal"
+      : "surfaceDEProbeFractal";
   const balloonHitWrapText = /* wgsl */ `fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
   let dF = ${balloonValueDe}(p, 0.0, li);
   let inv = balloonInvert(p);
@@ -13541,7 +13611,7 @@ fn transportRays(
   let ro = params.ro;
   let t = st.x;
   let pos = ro + rd * t;
-  let hi = surfaceDEHitInfo(pos, li);
+${coverWinnerSeed}  let hi = surfaceDEHitInfo(pos, li);
   let fSlot = clamp(hi.firstChoice, 0, i32(${shadeSlotCount}) - 1);
   let lane0 = opticsMaps[u32(fSlot) * 2u];
   let lane1 = opticsMaps[u32(fSlot) * 2u + 1u];
@@ -13835,11 +13905,21 @@ ${
     : "    let d = surfaceDE(ro + rd * t, eps, li);"
 }
     // Persist the last evaluation for diagnostics, INCLUDING the terminal
-    // HIT sample. Shade never reads this lane.
+    // HIT sample. ${
+      coverWinnerMarch
+        ? "A cover hit overwrites it just below."
+        : "Shade never reads this lane."
+    }
     st.w = d;
     steps++;
     if (d < eps) {
-      st.y = ${SURFACE_GPU_RAY_HIT}.0;
+      st.y = ${SURFACE_GPU_RAY_HIT}.0;${
+        coverWinnerMarch
+          ? `
+      // THE WINNING PIECE: shade reads which cover sample this hit is on.
+      st.w = slabWinS;`
+          : ""
+      }
       break;
     }
     t += ${marchSample ? "sample.x" : "d"} * params.stepScale;
@@ -14051,7 +14131,7 @@ fn shadeGroundPlane(ro: vec3f, rd: vec3f, bg: vec3f, li: u32) -> GroundPlaneShad
     var ts = gR * 4.0e-4;
     for (var i = 0u; i < shade.shadowSteps; i++) {
       let sp = hp + shade.lightDir * ts;
-      let d = ${probeDe}(sp, 0.0, li);
+      let d = ${floorDe}(sp, 0.0, li);
       shadow = min(shadow, 8.0 * d / ts);
       ts += clamp(d, gR * 2.0e-4, visR * 0.1);
       if (shadow < 0.02${
@@ -14088,7 +14168,7 @@ fn shadeGroundPlane(ro: vec3f, rd: vec3f, bg: vec3f, li: u32) -> GroundPlaneShad
     for (var i = 1u; i <= shade.aoTaps; i++) {
       let hh = gR * 0.02 * f32(i);
       occ += wgt *
-        clamp((hh - ${probeDe}(hp + vec3f(0.0, hh, 0.0), 0.0, li)) / hh, 0.0, 1.0);
+        clamp((hh - ${floorDe}(hp + vec3f(0.0, hh, 0.0), 0.0, li)) / hh, 0.0, 1.0);
       norm += wgt;
       wgt *= 0.6;
     }
@@ -14237,9 +14317,9 @@ ${
 ${shadeGate}
   let R = params.boundingRadius;
   let visR = params.visibleRadius;
-  let hi = surfaceDEHitInfo(pos, li);${finishLanesFetch}${
-    optics
-      ? `
+${coverWinnerSeed}  let hi = surfaceDEHitInfo(pos, li);${finishLanesFetch}${
+            optics
+              ? `
   // The optical transport owns this pixel: the hit slot resolves optics,
   // so the classic shading below must not run (the transport entry
   // overwrites the seed's pixel when its sample accepts). The hit-info
@@ -14247,8 +14327,8 @@ ${shadeGate}
   if (opticsMaps[u32(clamp(hi.firstChoice, 0, i32(${shadeSlotCount}) - 1)) * 2u][0] > 0.0) {
     return;
   }`
-      : ""
-  }
+              : ""
+          }
   // Base color by source; sources 1-5 sample the CPU-built LUT.
   var base: vec3f;
   if (shade.colorSource == 0u) {
@@ -14619,7 +14699,7 @@ ${
   let fogTarget = pow(max(mix(bg, shade.fogTint, shade.fogTintStrength), vec3f(0.0)),
     vec3f(2.2));
   if (st.y == ${SURFACE_GPU_RAY_HIT}.0) {
-${materialAndNormal}
+${coverWinnerSeed}${materialAndNormal}
 ${hitOcclusion}
     terminal = cinematicSurface(pos, n, rd, base,
       ${material ? "fa, fb" : "vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0)"},
@@ -19773,12 +19853,12 @@ ${core4 ? probeLens4WrapText : probeLensWrapText}`
         .replace("fn surfaceDE(", "fn surfaceDECovered(")
         .replace("fn surfaceDEProbe(", "fn surfaceDEProbeCovered(")}
 
-${coverValueWrapText}${
+${coverWinnerDecl}${coverValueWrapText}${
         coveredProbe
           ? `
 
-// The probe taps' own covered wrapper — one piece, taps only.
-${coverProbeWrapText}`
+// The shading taps' own covered wrapper, at the winning sample.
+${coverProbeWrapText}${coverFloorProbeWrapText}`
           : ""
       }`
     : lensedBodyBlock;
@@ -19788,10 +19868,20 @@ ${coverProbeWrapText}`
   // one template string so the probe twin cannot drift (the
   // probeLensWrapText discipline).
   const balloonDeWrapText = /* wgsl */ `fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
-  let dF = surfaceDEFractal(pIn, cutoff, li);
+  let dF = surfaceDEFractal(pIn, cutoff, li);${
+    coverWinnerMarch ? "\n  let winF = slabWinS;" : ""
+  }
   let inv = balloonInvert(pIn);
   let innerCutoff = select(0.0, cutoff / inv.w, cutoff > 0.0);
-  let dS = inv.w * surfaceDEFractal(inv.xyz, innerCutoff, li);
+  let dS = inv.w * surfaceDEFractal(inv.xyz, innerCutoff, li);${
+    coverWinnerMarch
+      ? `
+  // The winning piece belongs to the winning term (ties to the fractal).
+  if (dF <= dS) {
+    slabWinS = winF;
+  }`
+      : ""
+  }
   return min(dS, dF);
 }`;
   const balloonProbeWrapText = balloonDeWrapText
@@ -20055,12 +20145,12 @@ ${tilingProbeWrapText}`
         .replace("fn surfaceDE(", "fn surfaceDECovered(")
         .replace("fn surfaceDEProbe(", "fn surfaceDEProbeCovered(")}
 
-${tilingSlabCoverValueWrapText}${
+${coverWinnerDecl}${tilingSlabCoverValueWrapText}${
         coveredProbe
           ? `
 
-// The composed taps' own probe — one whole-segment relaxation, taps only.
-${tilingSlabCoverProbeWrapText}`
+// The composed shading taps' own probe, at the winning sample.
+${tilingSlabCoverProbeWrapText}${coverFloorProbeWrapText}`
           : ""
       }`
     : "";

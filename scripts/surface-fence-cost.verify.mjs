@@ -137,7 +137,7 @@
  * --timeoutMs=, --lighting, --headless, --log=<file> (dump the raw trace),
  * --cover4 (run the SAME ladder questions against a 4D nonlinear IFS
  * whose slab rides the bounded midpoint cover — the session whose per-DE
- * work is 16x and whose shading taps ride the one-piece cover probe; the
+ * work is 16x while each shading tap costs one descent; the
  * 3D fixture's folded-lens shape is the control. Ignores --lighting: the
  * cover fixture carries the default lighting block).
  */
@@ -161,7 +161,7 @@ const LIGHTING = Boolean(args.lighting);
 /** `--cover4` swaps the 3D fold-lens fixture for a 4D nonlinear IFS (the
  * lift gate's own `coverMandelFinal4` document: pentatope base + a
  * mandelbox FINAL), whose slab the bounded midpoint cover answers. Same
- * host loop, same ladder questions; the class the one-piece shading probe
+ * host loop, same ladder questions; the class the first shading probe
  * was measured for. */
 const COVER4 = Boolean(args.cover4);
 const COVER4_HASH =

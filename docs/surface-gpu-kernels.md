@@ -707,15 +707,18 @@ POINT body behind an external lift, then appends a public `surfaceDE`
 wrapper that seeds the lifted query and its half-extent and returns
 `max(0, min_i(DE_point(mid_i) - |e|/SLAB_COVER_PIECES))` — the CPU
 oracle's bounded midpoint cover, complete-partition sound at any piece
-count. Shade mode additionally emits a ONE-PIECE `surfaceDEProbe` for the
-normal/AO/shadow taps (taps only — they never decide geometry), because the
-16-piece cover on every tap was the measured app cost: `DE(mid) - |e|` is
-still a sound whole-segment lower bound, just loose. The hit-info twin
-argmins the same samples with the point VALUE
-descent, then asks the covered hit-info once at the winner and overwrites
-`sStar` with the winning piece parameter so radius/pattern coloring rides
-the actual winning slab location; a fold final keeps its own resolved
-branch source. `sliceHalfW == 0` takes the point body, pinned bit-exact
+count. The march also keeps WHICH sample won: the private `slabWinS`, stored
+in a hit's free state lane (`st.w`; the last distance in every other kernel).
+Shade seeds it back and asks that one sample for everything it lights the hit
+with. `surfaceDEProbe` (normal/AO/shadow taps) is `DE(mid_win) - |e|/16`, the
+level set the march stopped on, signed (a frontier core uses its own reading
+at the hit when that is below `|e|/16`, the private `slabWinPad`). The ground
+plane has no hit, so its taps ask `surfaceDEFloorProbe`, a four-piece cover of
+the whole slab. The hit-info twin is one covered
+hit-info at the winner with `sStar` overwritten, so radius/pattern coloring
+rides the winning slab location, and a fold final keeps its own resolved
+branch source. Why not a cheaper or a fuller probe:
+`docs/surface-slice-thickness.md`. `sliceHalfW == 0` takes the point body, pinned bit-exact
 against the `slabExt: false` kernel.
 
 **The covered fold4 body skips whole runs of branches.** Sixteen descents per

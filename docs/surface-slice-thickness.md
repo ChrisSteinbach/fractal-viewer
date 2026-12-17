@@ -137,30 +137,36 @@ with `s_i` the same equally spaced midpoints the CPU uses. Sampling in the
 view frame and lifting per sample is exactly the CPU's attractor-frame
 sampling (`rotorInv` is linear), and under a fold final the min over the
 wrapper's branches commutes with the min over pieces, so the two engines
-evaluate the same object. The hit-info twin runs the point VALUE descent at
-each sample to find the argmin, then asks the covered hit-info once at the
-winning sample, overwriting `sStar` with that piece's parameter so radius
-and pattern coloring ride the slab location that actually won (the no-lens
-pattern source is recomputed at the winning sample; a fold final keeps its
-own resolved branch tuple). Zero thickness takes the point body, and the
+evaluate the same object. The march keeps WHICH sample won and hands it to
+shade with the hit, so the hit-info twin is one covered hit-info at that
+sample, overwriting `sStar` with the piece's parameter so radius and pattern
+coloring ride the slab location that actually won (the no-lens pattern source
+is recomputed at the winning sample; a fold final keeps its own resolved
+branch tuple). Zero thickness takes the point body, and the
 `sliceHalfW == 0` rows are pinned BIT-EXACT against the `slabExt: false`
 point kernel. The cutoff contract survives: each sample receives
 `cutoff + halfPiece`. `packSurface4GpuParams` now throws only where the CPU
 entries refuse (`slabSupported4`: swirl final or condensation), and the
 app's `canSlab`/`slabCover` derivation comes from the same predicate.
 
-**THE SHADING TAPS RIDE A ONE-PIECE COVER PROBE.** The first app-path
-measurement (below) showed the 16-piece cover on every normal/AO/shadow tap
-was the cost, not the march: shade mode under `slabCover` therefore emits a
-dedicated `surfaceDEProbe` whose cover is a SINGLE piece,
-`max(0, DE(mid) - |e|)`. That is still a sound lower bound over the whole
-segment by the triangle inequality — deliberately loose — and it is the
-same "never decides geometry" trade the measured width-1 frontier probe
-already makes (`SURFACE_COMPUTE_SHADE_DE_WIDTH`). A frontier cover probes
-its existing width-1 point body; the affine ladder probes the refined one.
-This is the fix that took the fold-final class from unusable to shippable
-(below); it changes lighting taps only, so the value/agreement rows above
-are untouched.
+**THE SHADING TAPS READ THE WINNING SAMPLE.** A cover's march stops where
+`DE(q0 + s_i e) = |e| / SLAB_COVER_PIECES` for ONE sample `s_i`, so near a hit
+the drawn surface IS that sample's level set. The march keeps `s_i` in the
+hit's free state lane, and shade mode's `surfaceDEProbe` is the point estimate
+at that sample less the piece radius: one descent per tap, about 0 at the hit,
+with the surface's own slope there. It is signed, because a normal tap may
+land just inside. A frontier cover probes its existing width-1 point body; the
+affine ladder probes the refined one. Zero thickness is the point probe.
+
+The width-1 body can read a little less than the full one at the hit itself,
+and a shadow ray that starts below zero blacks its pixel out: dots along every
+seam between pieces. The frontier probe therefore measures from its OWN
+reading at the hit when that is the smaller (`slabWinPad`).
+
+A FLOOR pixel has no hit and so no winning sample. Its shadow and contact taps
+cover the whole slab at four pieces (`SLAB_FLOOR_COVER_PIECES`). One piece
+fattens the shadow by the slab's half-extent in every direction; four are
+within a soft edge of all sixteen.
 
 `npm run bench:surface`'s M5b leg pins the mirror against the CPU oracle on
 two fixture families at h = 0, 0.10R and 0.25R under two pose rotors: the
@@ -192,8 +198,10 @@ baseline), so the crash is this machine's, not a cover result. The cover
 rows above are recorded before the loss and the leg itself reported
 `fail=0`/`excluded=0` in every run.
 
-The per-ray cost is 16 point descents wherever the slab is live, plus the
-hit-info attribution's 16-sample argmin per shaded hit. MEASURED IN THE APP
+The per-ray cost is 16 point descents wherever the slab is live. The figures
+in this paragraph are from the first shipped shading probe, which covered the
+whole segment as ONE piece, `max(0, DE(mid) - |e|)`, beside a 16-sample argmin
+per shaded hit; the section on lighting below replaced both. MEASURED IN THE APP
 on the Iris Xe, 1024x640, through `scripts/surface-4d-lift.verify.mjs`'s
 thickness phase, before and after the one-piece shading probe: with every
 tap paying the full cover, a mandelbox FINAL over pentatope was still on its
@@ -299,18 +307,63 @@ A one-keyframe timeline clip exports at both thicknesses, 25-29 s a frame at
 the WebGL strip drain and does not reach this engine: a turned view at 1920x1080
 took 84 s for its frame and saved.
 
-STILL WRONG, and older than this fix: every nonlinear thick surface draws
-nearly black, this one and `twistedSponge4` alike. The one-piece shading probe
-above subtracts the whole half-extent, so it reads 0 around a thick hit, the
-normal has no slope to measure and only the ambient term is left. Silhouette
-and color are right (open: fr-7jd8).
-
 `scripts/surface-4d-lift.verify.mjs` carries the sixteen maps at thickness
 0.25 as its fourth cover scene, and the bench's cover leg carries four of them
 (`cover4BoxKifs`, 105 queries a row because one CPU cover costs ~25 ms there)
 against the CPU cover, which skips nothing. Measured 16 December 2026 on the RX
 7900 XTX at h = 0, 0.10 R and 0.25 R: fail 0, excluded 0, maxAbsErr 1.9e-7,
 2.1e-7 and 1.5e-7, and the h = 0 identity exact.
+
+### Why a thick nonlinear slice used to draw nearly black
+
+The first shading probe covered the whole segment as one piece,
+`max(0, DE(mid) - |e|)`. That is a sound bound and useless for lighting:
+around a thick hit it reads 0 everywhere, so the normal had no slope to
+measure and only the ambient term was left. Silhouette and color stayed right,
+which is why no gate saw it. Confirmed on the CPU oracle: at 360 thick hits on
+`twistedSponge4` and `hyperkifs` (h = 0.25 R and 0.5 R) the old normal's length
+is exactly 0 at every one. The winning sample's is a median 0.99 and 1.00 of a
+perfect slope, and 0.19 at the worst hit.
+
+Settle wall time on the RX 7900 XTX (radeonsi), production builds, 800x520.
+One sample is the mean of two runs; the default eight samples is one run, two
+on `twistedSponge4` at 0.25:
+
+| Scene            | Thickness | Samples | one-piece probe | winning sample | ratio |
+| ---------------- | --------: | ------: | --------------: | -------------: | ----: |
+| `twistedSponge4` |      0.25 |       1 |          10.3 s |         11.3 s |  1.10 |
+| `twistedSponge4` |       0.5 |       1 |           7.1 s |          7.6 s |  1.08 |
+| `twistedSponge4` |      0.25 |       8 |          48.7 s |         57.6 s |  1.18 |
+| `twistedSponge4` |       0.5 |       8 |          37.9 s |         42.7 s |  1.13 |
+| `hyperkifs`      |      0.25 |       1 |          22.8 s |         17.1 s |  0.75 |
+| `hyperkifs`      |       0.5 |       1 |          21.5 s |         18.0 s |  0.84 |
+| `hyperkifs`      |      0.25 |       8 |         103.2 s |         73.9 s |  0.72 |
+| `hyperkifs`      |       0.5 |       8 |         104.1 s |         83.0 s |  0.80 |
+
+Thickness 0 is the same kernel and the same time.
+
+The winner's hand-off is what pays for the real shadows and contact
+darkening: without it the hit-info finds the sample again, 16 descents per
+hit, and `twistedSponge4` takes 13.0 s.
+
+Against a reference whose every tap covers the whole slab with all 16 pieces
+and the full body (191 s against 7.5 s on `twistedSponge4` at 50,000 rays):
+mean object brightness 94.3 there and 95.1 here. Close up on the spherefold
+pair, a frontier scene, it is 98.0 and 95.5. There is no figure for
+`hyperkifs`: unpaced, that reference resets the GPU.
+
+Refused alternatives. Several pieces per tap for a hit's own lighting: 64-131
+hits per 0.5-1 s dispatch. The frontier's full width for the normal taps alone:
+21.8 s on `hyperkifs`, and it draws the sixteen pieces' edges as rings.
+
+KNOWN LIMIT: a frontier scene's taps still run the width-1 body, at every
+thickness. On the sparse spherefold pair its shadows have hard edges the
+reference does not.
+
+The 4D lift gate now compares the bright side of each thick frame with the
+same object's at thickness 0. On the one-piece probe the Hyperbox and
+fold-final scenes read 0.50 and 0.66; they read 1.00 and 1.46 now, and the gate
+asks for 0.8. The two small spherefold scenes pass on either probe.
 
 There is no WebGL arm to add for a nonlinear 4D slab: fold-shaped 4D
 sessions are compute-only and `surface-material-4d.ts` keeps refusing the
@@ -395,18 +448,13 @@ sample loop per piece; the packer
 do, and the codegen refuses only `slabCover` + the LATTICE arm. The
 composed value wrapper's h=0 branch is the tiled POINT kernel's own
 composition (fold once, point body, clip), pinned bit-exact by the bench
-leg's identity A/B. The shading taps ride a ONE-PIECE whole-segment
-relaxation probe at the query's own folded midpoint —
-`max(DE(fold(q0)), clipSdf(fold(q0).xyz)) - |e|` — still sound by the
-triangle inequality over the whole segment (the nearest-copy theorem
-carries the fold), deliberately loose, the same trade the untiled cover's
-one-piece probe makes. The hit-info attribution finds the VALUE-argmin
-cover sample INSIDE the value-argmin piece (the same min the value
-wrapper returns, clip included), builds the covered hit-info at that
-winning sample's chamber point, remaps `sStar` into the original slab
-coordinate (`s = start + (sLocal + 1) / 2 * (end - start)`) and carries
-`tilingPoint` — the chamber point every 4D tiled color source reads —
-from that sample.
+leg's identity A/B. The shading taps and the hit-info use the winning
+sample here too: the march remaps it into the original slab coordinate
+(`s = start + (sLocal + 1) / 2 * (end - start)`), the hit-info folds that one
+position (so `tilingPoint`, the chamber point every 4D tiled color source
+reads, is that sample's) and finds the wall piece holding it, and the probe
+intersects the sample's estimate with the clip at that piece's midpoint,
+exactly as the value wrapper does.
 
 `npm run bench:surface`'s M5d leg pins the mirror against the tiled CPU
 oracle on the same two fixture pairings M5b uses, one tiling over:
@@ -607,8 +655,8 @@ split for segment-exact fold sets on both engines and both 4D renderers,
 with the routing, panel disclosures and the browser gate below. What
 remains:
 
-- **Cost qualification.** The shading-tap fix shipped (one-piece cover
-  probe, measured above), and the fence-cost gate's `--cover4` arm PASSED
+- **Cost qualification.** The shading taps cost one descent each
+  (measured above), and the fence-cost gate's `--cover4` arm PASSED
   on Chrome — ladder and grouping intact under the 16x work — and now on
   Firefox at 640x360 (fence round-trip 100.00 ms, all 48 groups priced from
   the designed WALL currency, cap 64 → 4096, 48 fences for 60 dispatches,

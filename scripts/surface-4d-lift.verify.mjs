@@ -112,12 +112,19 @@
  * row was not disabled — the panel's availability answer, not the routing's.
  * The cover scenes pin `surfacesamples=1` for the page (the gate's own wall
  * clock; production spends the persisted preference, default 8) and then
- * wait for a COMPLETED settle at the thicker view, which the cover's
- * one-piece shading probe made feasible (measured ~60 s/sample at
+ * wait for a COMPLETED settle at the thicker view (~60 s/sample at
  * 1024x640 on Iris Xe; docs/surface-slice-thickness.md). The zero-thickness
- * identity gate is `maxDelta === 0` over the WHOLE canvas (not the
+ * identity gate is `maxDelta === 0` over every scene pixel (not the
  * coverage helper's 128px downscale), so a cover whose h=0 path is merely
  * close to the point kernel fails.
+ *
+ * THE THICK FRAME MUST BE LIT (`lit=`): its bright side is compared with the
+ * same object's at thickness 0. A shading probe with no slope keeps the
+ * silhouette and the colors and loses only the light, which every other
+ * question here passes. MEASURED (RX 7900 XTX, --display=:0, 2026-12-17) on a
+ * build with that defect and on the fixed one: coverBoxKifs4 0.50 -> 1.00,
+ * coverMandelFinal4 0.66 -> 1.46, coverSpherePair4 1.07 -> 1.34 and
+ * coverPosedAuthored4 0.96 -> 1.13 (too small and too varied to fail alone).
  *
  * The scene documents are built into this file as `#v1=` hashes (produced
  * by `persist.ts`'s own encoder; the posed cover scene is shared with the
@@ -236,7 +243,7 @@ const SCENES = [
   },
   {
     name: "coverMandelFinal4",
-    what: "a mandelbox FINAL over a pentatope base — the cover's affine4+lens case, the class the one-piece shading probe rescued (hours -> ~60 s/sample at 1024x640 on Iris Xe); thickness set after the first settle, then a completed cover settle is required",
+    what: "a mandelbox FINAL over a pentatope base — the cover's affine4+lens case, the class one descent per shading tap makes affordable (hours -> ~60 s/sample at 1024x640 on Iris Xe); thickness set after the first settle, then a completed cover settle is required",
     engine: "compute",
     thickness: 0.2,
     samples: 1,
@@ -284,14 +291,25 @@ const PRESETS_4D = [
 
 const NON_BACKDROP_TOL = 10;
 
-/** The canvas's own pixels, as a PNG. One canvas exists (`scene.ts` injects
- * it into `#container`), and the panel is not part of it — unlike the
- * container screenshot the balloon gate compares, this selection cannot
- * pick up a panel relayout. */
+/** The least a thick frame's bright side may be of the same object's at
+ * thickness 0 (see {@link litLuma}; measured figures in the header). */
+const THICK_LIT_MIN = 0.8;
+
+/** The canvas's SCENE pixels, as a PNG: everything left of the panel, which
+ * is painted OVER the canvas and so is part of any plain screenshot of it.
+ * Left in, the panel alone reads as 37% "drawn" and its white text as the
+ * brightest thing in the frame, and neither check below can fail. */
 async function canvasShot(page) {
-  const canvas = await page.$("canvas");
-  if (!canvas) return null;
-  return canvas.screenshot({ type: "png" });
+  const clip = await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    if (!canvas) return null;
+    const c = canvas.getBoundingClientRect();
+    const p = document.getElementById("panel")?.getBoundingClientRect();
+    const right = p && p.width > 0 ? Math.min(c.right, p.left - 4) : c.right;
+    return { x: c.left, y: c.top, width: right - c.left, height: c.height };
+  });
+  if (!clip || clip.width < 64) return null;
+  return page.screenshot({ type: "png", clip });
 }
 
 /** Share of canvas pixels that differ from the frame's own corners. */
@@ -328,6 +346,51 @@ async function frameCoverage(page, shot) {
         }
       }
       return n / (w * h);
+    },
+    { bytes: Array.from(shot), tol: NON_BACKDROP_TOL },
+  );
+}
+
+/** Mean luma of the brightest tenth of a frame's non-backdrop pixels — how
+ * brightly the LIT side of the object is drawn. A thick slice whose lighting
+ * samples find no surface to measure loses its normal and its light at once
+ * and keeps only the ambient term, with silhouette and color still right, so
+ * neither the coverage check nor the zero-thickness identity can see it. */
+async function litLuma(page, shot) {
+  return page.evaluate(
+    async ({ bytes, tol }) => {
+      const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
+      const bitmap = await createImageBitmap(blob);
+      const off = document.createElement("canvas");
+      off.width = bitmap.width;
+      off.height = bitmap.height;
+      const ctx = off.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(bitmap, 0, 0);
+      const { width: w, height: h } = off;
+      const { data } = ctx.getImageData(0, 0, w, h);
+      const lumas = [];
+      for (let y = 0; y < h; y++) {
+        // The backdrop is a vertical gradient: each row's own edge is it.
+        const e = y * w * 4;
+        for (let x = 0; x < w; x++) {
+          const i = e + x * 4;
+          if (
+            Math.abs(data[i] - data[e]) <= tol &&
+            Math.abs(data[i + 1] - data[e + 1]) <= tol &&
+            Math.abs(data[i + 2] - data[e + 2]) <= tol
+          ) {
+            continue;
+          }
+          lumas.push(
+            0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2],
+          );
+        }
+      }
+      if (lumas.length === 0) return null;
+      lumas.sort((a, b) => b - a);
+      const top = lumas.slice(0, Math.max(1, Math.round(lumas.length / 10)));
+      return top.reduce((sum, v) => sum + v, 0) / top.length;
     },
     { bytes: Array.from(shot), tol: NON_BACKDROP_TOL },
   );
@@ -713,7 +776,14 @@ async function run() {
           entryShot && resetShot
             ? await imageDiff(page, entryShot, resetShot)
             : null;
+        // THE THICK FRAME IS LIT: its bright side against the entry frame's
+        // own, same object, same light.
+        const entryLuma = entryShot ? await litLuma(page, entryShot) : null;
+        const thickLuma = thickShot ? await litLuma(page, thickShot) : null;
+        const lit =
+          entryLuma !== null && thickLuma !== null ? thickLuma / entryLuma : 0;
         thicknessOk =
+          lit >= THICK_LIT_MIN &&
           rowEnabled &&
           thick.landed &&
           thick.invalidated &&
@@ -732,6 +802,7 @@ async function run() {
           `reSettled=${String(thickSettled).padEnd(5)}${thickCached ? "(cached)" : ""} ` +
           `thick=${thickCached ? "cached" : ((thickSettleMs ?? 0) / 1000).toFixed(1) + "s"} ` +
           `reDrawn=${thickDrawn === null ? "n/a" : (thickDrawn * 100).toFixed(1) + "%"} ` +
+          `lit=${lit.toFixed(2)} (min ${THICK_LIT_MIN}) ` +
           `zeroReset=${String(settleZero.settled).padEnd(5)} ` +
           `reset=${(settleZero.settleMs / 1000).toFixed(1)}s ` +
           `identity=${
