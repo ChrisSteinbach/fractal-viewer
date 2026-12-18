@@ -3,7 +3,8 @@
  * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { build } from "esbuild";
+import { guardFreshDist, REPO_ROOT } from "./lib/dist-freshness.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import {
   captureScene,
@@ -45,6 +46,58 @@ const options = {
 const out = "scripts/out/glass";
 const read = (page) => page.evaluate(() => window.__glassState());
 
+/** Use solid colors to spot pixels from an earlier raster at every edge. */
+async function verifyPresentation(context) {
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: REPO_ROOT,
+      contents: `
+        import { FractalScene } from "./src/app/scene.ts";
+        window.checkGlassPresentation = () => {
+          const scene = new FractalScene(document.body);
+          const gl = scene.canvas.getContext("webgl2");
+          const positions = [[0.1, 0.1], [0.1, 0.9], [0.9, 0.1], [0.9, 0.9], [0.5, 0.5]];
+          const full = { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+          const moving = { width: Math.floor(full.width / 2), height: Math.floor(full.height / 2) };
+          const colors = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+          return [full, moving, full].map(({ width, height }, index) => {
+            const pixels = new Uint8ClampedArray(width * height * 4);
+            const color = colors[index];
+            for (let i = 0; i < pixels.length; i += 4) pixels.set(color, i);
+            scene.setFlameImage(pixels, width, height);
+            scene.renderGlass();
+            const readback = new Uint8Array(4);
+            const actual = positions.map(([x, y]) => {
+              gl.readPixels(Math.floor(x * full.width), Math.floor(y * full.height),
+                1, 1, gl.RGBA, gl.UNSIGNED_BYTE, readback);
+              return Array.from(readback);
+            });
+            return { color, actual };
+          });
+        };
+      `,
+    },
+    bundle: true,
+    write: false,
+  });
+  const page = await context.newPage();
+  try {
+    await page.addScriptTag({ content: outputFiles[0].text });
+    const frames = await page.evaluate(() => window.checkGlassPresentation());
+    for (const [index, frame] of frames.entries()) {
+      for (const pixel of frame.actual) {
+        assert.deepEqual(
+          pixel,
+          frame.color,
+          `Glass frame ${index + 1} fills the view`,
+        );
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 async function panel(page, open = true) {
   const button = page.locator("#menuToggle");
   if (
@@ -53,6 +106,7 @@ async function panel(page, open = true) {
   ) {
     await button.click();
   }
+  if (!open) await page.locator("#panel").waitFor({ state: "hidden" });
 }
 
 async function settle(page, after = -1) {
@@ -149,7 +203,9 @@ try {
     browser,
     options,
   );
+  await verifyPresentation(context);
   const decoder = await context.newPage();
+  await page.bringToFront();
   await panel(page);
   await loadPreset(page, "menger");
   const clear = await enter(page);
@@ -245,6 +301,7 @@ try {
     assert.equal(await fresh.page.inputValue("#" + id), value);
   assert.deepEqual(fresh.errors, []);
   await fresh.context.close();
+  await page.bringToFront();
 
   await openPanelSection(page, "timelineSection");
   await page.click("#timelineAddBtn");
