@@ -1,18 +1,20 @@
 # Rounded glass
 
 A fractal's points grow a smooth, closed skin, and light bends through it.
-Clear is plain glass. Colored tints the glass with the map colors. Both work
+Clear is plain glass. Colored tints the glass with the map colors. Sealed
+shows a matte, map-colored fractal inside the clear coating. All three work
 in 3D and 4D, for any scene whose points spread out.
 
 The Glass mode uses the WebGPU engine in the app. The 54 map-based presets
 include the 15 explorer attractors Surface refuses. The remaining 40 get a
-reason at the mode button. The current controls expose Clear and Colored.
+reason at the mode button.
 The studio room and the scene's own surroundings are selectable. The older
 Surface transmission controls keep serving their existing materials.
 
 | File                                | What it holds                                       |
 | ----------------------------------- | --------------------------------------------------- |
 | `src/fractal/glass.ts`              | Reference for the skin: size, offers, passes, blur  |
+| `src/fractal/glass-core.ts`         | Sealed coverage, focus, crossing and matte shading  |
 | `src/fractal/glass-optics.ts`       | Reference for the light: crossing, bending, floor   |
 | `src/fractal/glass-gpu.ts`          | The same in WGSL, and the uniform they share        |
 | `src/app/glass-view.ts`             | Document inputs, the fit cache and moving quality   |
@@ -76,6 +78,60 @@ angle. 800×660, RX 7900 XTX:
 
 The first column comes from the prototype, whose control was 1.98 and 2.62.
 The accepted limit is 1.10 times the control.
+
+## Sealed
+
+The coating defaults to 9% of the fitted radius. The same seeded chaos game
+also fills a finer lattice. Each site keeps the strongest of the eight-corner
+point offers. The offer falls with squared distance to the site and to the
+4D slice. Four-bit values are packed eight to a word, and the GPU replaces
+only the winning nibble with compare-and-exchange. Trilinear sampling and a
+refined threshold crossing give the core a continuous surface between sites.
+
+An inside ray uses the coarse distances to skip empty space and the coverage
+lattice to find the first core hit before the next glass interface. Its matte
+color, shadow and corner darkening sample the coarse field before blurring.
+The same Beer absorption applies along the ray through the clear coating.
+
+While moving, hardware uses a whole-object lattice up to 384³. A settled
+picture uses 576³ on hardware and 160³ in software. Close-ups choose the
+focus depth from the visible points in a deterministic 65,536-point sample.
+The finer lattice is centered there, and blends into a second, whole-object
+lattice at its edge so refracted rays can still see the rest of the fractal.
+The largest pair on hardware is 576³ plus 384³ sites, or about 118 MiB packed.
+The close-up gets up to 268 million deposits from the same orbit. The focus
+box stops shrinking once the camera's target-plane magnification reaches 8×
+relative to the fitted extent. The panel reports when the view goes past it.
+Sealed continues a close dolly with the lens while keeping the eye back
+from the coating. The target-plane magnification stays continuous.
+
+On the RX 7900 XTX, the 800×660 shimmer probe measured three 0.002-radian
+steps at 24 samples per step, with the same seed. The moving-quality row
+uses the live view's 384³ coverage grid and point budget.
+
+| Scene and quality                | 4D turn | Camera only | Ratio |
+| -------------------------------- | ------- | ----------- | ----- |
+| Hyper-Menger Sponge, settled     | 1.90    | 2.03        | 0.93  |
+| Hyper-Menger Sponge, moving grid | 1.89    | 1.80        | 1.05  |
+| Tesseract Dust, settled          | 1.77    | 3.02        | 0.59  |
+
+The built app rendered all 54 map-based presets in Sealed. At 960 × 540
+the close-ups settled in 1.35 s at 7.57× on Menger Sponge and 0.99 s at
+7.53× on Hyper-Menger Sponge. The gate checked the notice past 8× in both
+dimensions. Separate images at 8× the opening lens magnification showed
+the smaller Menger holes and fine grain in the 4D point coverage.
+
+The fixed benchmark compares packed coverage from a shared 4D point list,
+then compares the first inclusion hit and matte color for rays through both
+grid layers. The whole-chain rows add Menger Sponge and Tesseract Dust in
+Sealed and check the same CPU picture and band seams as Clear and Colored.
+
+On December 18, 2026 both benchmark runs passed. Each device agreed on all
+24 hits and 17 misses. Across 574 occupied words, 10 sites differed by one
+coverage level. The largest hit difference was 0.000070 fine cells. The
+largest Sealed whole-picture mean difference was 0.097 of 255 on the
+RX 7900 XTX and 0.113 on SwiftShader. The three capture bands matched pixel
+for pixel. The benchmark took 11 s on the card and 73 s on local SwiftShader.
 
 ## The light
 
@@ -170,8 +226,9 @@ same check took 35 s on SwiftShader and 8 s on the card. It has no job of its ow
 Shard 1 took 8 minutes on the nightly of 2026-12-17, against 23 for the
 longest shard, so the sweep does not get longer.
 
-`node scripts/glass-engine.probe.mjs` draws the ten reference scenes in both
-looks to `scripts/out/glass-engine/` and prints the shimmer and speed tables.
+`node scripts/glass-engine.probe.mjs` draws the ten reference scenes in all
+three looks to `scripts/out/glass-engine/` and prints the shimmer and speed tables.
+Use `--only=sheet --looks=sealed --scenes=menger,hyperMenger --zoom=8` for lens close-ups.
 It is an instrument, not a gate. On 2026-12-17 the sheet matched the approved
 pictures, with one deliberate difference: Swirl's tail is whole, where the
 approved picture had it cut off by the older program's clipping.

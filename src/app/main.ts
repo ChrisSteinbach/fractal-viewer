@@ -7,6 +7,7 @@ import {
 } from "./glass-compute";
 import { GLASS_SAMPLES, type GlassPose } from "../fractal/glass";
 import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
+import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../fractal/glass-core";
 import {
   GLASS_WEBGPU_REASON,
   GlassView,
@@ -10407,7 +10408,10 @@ async function main(): Promise<void> {
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
       notifyRenderSignal();
     },
-    clearNotes: () => ui.setGlassProgress(""),
+    clearNotes: () => {
+      ui.setGlassProgress("");
+      ui.setGlassZoomLimited(false);
+    },
     resetProgress: () => {
       renderComplete.glass = false;
       renderCoverage.glass = 0;
@@ -10521,6 +10525,11 @@ async function main(): Promise<void> {
         backgroundImage,
       );
       const { backgroundImage: image, ...frameSettings } = picture.frame;
+      ui.setGlassZoomLimited(
+        picture.settings.look === "sealed" &&
+          glassCoreZoom(picture.ball.extent, orbit.target, camera) >
+            GLASS_FOCUS_LIMIT,
+      );
       const key = JSON.stringify([
         glassShapeKey(picture),
         frameSettings,
@@ -10552,7 +10561,13 @@ async function main(): Promise<void> {
     const render = {
       ...picture,
       frame: { ...picture.frame, ...size },
-      quality: glassQuality(picture.system.fourD, device.gpu.software, rung),
+      quality: glassQuality(
+        picture.system.fourD,
+        device.gpu.software,
+        rung,
+        moving,
+      ),
+      preview: moving,
     };
     const cancelled = () =>
       glassFlight !== flight ||
@@ -16905,6 +16920,13 @@ async function main(): Promise<void> {
           dimension: flight?.input?.picture.system.fourD ? 4 : 3,
           pose: flight?.input?.picture.pose ?? null,
           camera: flight?.input?.picture.frame.camera ?? null,
+          zoom:
+            flight?.input &&
+            glassCoreZoom(
+              flight.input.picture.ball.extent,
+              orbit.target,
+              flight.input.picture.frame.camera,
+            ),
           revision: flight?.revision ?? 0,
           previewCount: flight?.previewCount ?? 0,
           timing: flight?.timing,

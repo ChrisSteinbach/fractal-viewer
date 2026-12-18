@@ -259,7 +259,9 @@ they say more.
   (`docs/rounded-glass.md`). `GlassDevice` runs one job at a time and
   defers `device.destroy()` until that job unwinds.
   `GlassCompute` keeps skin, floor light and picture under separate keys, so a
-  camera move grows no new skin. Strips follow the measured pace, and
+  camera move reuses the skin outside a settled Sealed close-up. The
+  focused inclusion's descriptor participates in the shape key. Strips
+  follow the measured pace, and
   `SUBMISSION_PIXELS` applies last (`glassStripRows`).
 - `glass-view.ts` — map-scene admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.

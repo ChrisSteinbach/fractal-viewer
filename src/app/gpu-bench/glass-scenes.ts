@@ -149,6 +149,21 @@ export function glassScene(
   };
 }
 
+/** A close inspection keeps the viewing direction and narrows the lens. */
+export function glassCloseup(
+  picture: GlassPicture,
+  zoom: number,
+): GlassPicture {
+  const { frame } = picture;
+  return {
+    ...picture,
+    frame: {
+      ...frame,
+      camera: { ...frame.camera, tanHalfFov: frame.camera.tanHalfFov / zoom },
+    },
+  };
+}
+
 /** A further turn of the object in the x-w plane. */
 function turned(p: GlassPicture, angle: number): GlassPicture {
   if (!p.pose) throw new Error("A 4D turn needs a 4D scene");

@@ -21,10 +21,18 @@ import {
 } from "../../fractal/glass";
 import type { GlassGrid } from "../../fractal/glass";
 import {
+  depositCore,
+  glassCore,
+  glassCoreColor,
+  glassCoreHit,
+} from "../../fractal/glass-core";
+import {
   GLASS_BLUR,
   GLASS_CLEAR,
+  GLASS_CORE_RAYS,
   GLASS_FIELD,
   GLASS_FIXED_SEEDS,
+  GLASS_FIXED_CORE,
   GLASS_NEAREST,
   GLASS_SHADOW,
   GLASS_TEXTURE,
@@ -45,7 +53,7 @@ import {
 } from "../../fractal/glass-optics";
 import type { Preset } from "../../fractal/presets";
 import { mulberry32 } from "../../fractal/rng";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/types";
 import {
   GlassCompute,
   glassColorBuffer,
@@ -390,6 +398,22 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
   );
   const ours = unpackVolume(packed);
   const grid = glassGrid(ball, pose, settings, quality.size);
+  const core =
+    settings.look === "sealed"
+      ? glassCore(grid, quality.coreSize!, grid.center, 1)
+      : undefined;
+  const inclusion =
+    core &&
+    (await engine.gpu.job(async () => ({
+      cells: new Uint32Array(
+        await engine.gpu.read(
+          engine.gpu.buffer("core", core.words * 4),
+          core.words * 4,
+        ),
+      ),
+      raw: unpackVolume(await engine.gpu.readVolume("raw", grid.size)),
+    })));
+  let coreRays = 0;
   const cloud = glassCloud(system, quality.points, 99);
   const theirs = glassVolume(
     grid,
@@ -445,6 +469,31 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
             volume: ours,
             tint: frame.tint,
             random,
+            core:
+              core && inclusion
+                ? (o, r, limit) => {
+                    const hit = glassCoreHit(
+                      grid,
+                      core,
+                      inclusion.cells,
+                      inclusion.raw,
+                      o,
+                      r,
+                      limit,
+                    );
+                    if (!hit) return null;
+                    coreRays++;
+                    return {
+                      t: hit.t,
+                      color: glassCoreColor(
+                        grid,
+                        inclusion.raw,
+                        glassAdvance(o, r, hit.t),
+                        hit.normal,
+                      ),
+                    };
+                  }
+                : undefined,
             rear: (o, r) =>
               glassRear(
                 room,
@@ -473,8 +522,11 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
         blocks.set(block, (blocks.get(block) ?? 0) + error / 16);
       }
     }
+  if (core && coreRays < 64)
+    throw new Error("Sealed reference saw too few core hits");
   return {
     cells: gaps.length,
+    coreRays,
     chainMiddle: within(
       gaps[gaps.length >> 1],
       LIMIT.chainMiddle,
@@ -491,6 +543,142 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
       LIMIT.pictureBlock,
       "picture, worst block",
     ),
+  };
+}
+
+/** A slice through the same list of weighted points, with rays both inside
+ * and outside the focused volume. Raw colors are supplied independently. */
+async function fixedCore(gpu: GlassDevice, frame: GlassFrame) {
+  const size = 32;
+  const grid = glassGrid(
+    { center: [0, 0, 0, 0], radius: 1, extent: 1 },
+    null,
+    { look: "sealed" },
+    size,
+  );
+  const core = glassCore(grid, 64, [0.35, 0, 0], 5);
+  const points: Vec4[] = [];
+  for (let x = -24; x <= 24; x++)
+    for (let y = -8; y <= 8; y++)
+      points.push([x * 0.035, y * 0.034, 0, (((x + y) % 4) * core.eps) / 3]);
+  // This point is inside the focus AABB but beyond the admitted 4D distance.
+  points.push([0.96, 0.24, 0.24, 0]);
+  const expected = new Uint32Array(core.words);
+  for (const point of points) depositCore(grid, core, expected, point);
+  const uniform = gpu.upload(
+    "core params",
+    packGlassParams(grid, frame, 16, core),
+    true,
+  );
+  const cells = gpu.buffer("fixed core", core.words * 4);
+  gpu.clear(cells);
+  const offer = await gpu.pipeline("fixed core offers", () => GLASS_FIXED_CORE);
+  gpu.dispatch(
+    gpu.bind(offer, {
+      0: uniform,
+      1: gpu.upload("core points", Float32Array.from(points.flat())),
+      10: cells,
+    }),
+    [Math.ceil(points.length / 64)],
+  );
+  const actual = new Uint32Array(await gpu.read(cells, core.words * 4));
+  let coverage = 0,
+    rounded = 0,
+    words = 0;
+  for (let i = 0; i < actual.length; i++) {
+    if (expected[i] !== 0) words++;
+    if (actual[i] === expected[i]) continue;
+    for (let shift = 0; shift < 32; shift += 4) {
+      const gap = Math.abs(
+        ((actual[i] >>> shift) & 15) - ((expected[i] >>> shift) & 15),
+      );
+      coverage = Math.max(coverage, gap);
+      if (gap) rounded++;
+    }
+  }
+  within(coverage, 1, "Sealed coverage quantization");
+  within(rounded, words * 0.025, "Sealed coverage rounding frequency");
+
+  const raw = new Float32Array(size ** 3 * 4);
+  const encoded = new Uint16Array(raw.length);
+  // Colors and alpha exactly representable in half precision.
+  for (let i = 0; i < raw.length; i += 4) {
+    raw.set([0.25, 0.5, 0.75, 0], i);
+    encoded.set([0x3400, 0x3800, 0x3a00, 0], i);
+  }
+  const texture = gpu.texture("core oracle raw", size, true);
+  const copy = await gpu.pipeline("volume", () => GLASS_TEXTURE);
+  gpu.dispatch(
+    gpu.bind(copy, {
+      0: uniform,
+      1: gpu.upload("core oracle field", encoded.buffer),
+      2: texture,
+    }),
+    glassGridGroups(size),
+  );
+  const rays = Array.from({ length: 41 }, (_, i): Vec3 => [
+    (i - 20) / 22,
+    0.006,
+    -0.5,
+  ]);
+  const direction: Vec3 = [0, 0, 1];
+  const answers = gpu.buffer("core ray answers", rays.length * 16);
+  const trace = await gpu.pipeline("fixed core rays", () => GLASS_CORE_RAYS);
+  gpu.dispatch(
+    gpu.bind(trace, {
+      0: uniform,
+      2: gpu.device.createSampler({ magFilter: "linear", minFilter: "linear" }),
+      3: gpu.upload(
+        "core rays",
+        Float32Array.from(
+          rays.flatMap((o, i) => [...o, i % 4 ? 1 : 0.3, ...direction, 0]),
+        ),
+      ),
+      4: answers,
+      6: texture,
+      7: cells,
+    }),
+    [rays.length],
+  );
+  const hits = new Float32Array(await gpu.read(answers, rays.length * 16));
+  let hit = 0,
+    color = 0,
+    count = 0;
+  rays.forEach((o, i) => {
+    const ref = glassCoreHit(
+      grid,
+      core,
+      expected,
+      raw,
+      o,
+      direction,
+      i % 4 ? 1 : 0.3,
+    );
+    const t = hits[4 * i + 3];
+    if (!!ref !== t >= 0)
+      throw new Error(`Sealed ray ${String(i)} hit on only one device`);
+    if (!ref) return;
+    count++;
+    hit = Math.max(hit, Math.abs(t - ref.t) / core.h);
+    const rgb = glassCoreColor(
+      grid,
+      raw,
+      glassAdvance(o, direction, ref.t),
+      ref.normal,
+    );
+    color = Math.max(
+      color,
+      ...rgb.map((v, k) => Math.abs(v - hits[4 * i + k])),
+    );
+  });
+  if (count < 15 || count === rays.length)
+    throw new Error("Sealed rays must exercise both hits and misses");
+  return {
+    words,
+    rounded,
+    hits: count,
+    hit: within(hit, 0.06, "Sealed inclusion hit"),
+    color: within(color, 0.025, "Sealed matte color"),
   };
 }
 
@@ -534,6 +722,9 @@ export async function checkGlass() {
     const fixed = await engine.gpu.job(() =>
       fixedStages(engine.gpu, small("menger").frame),
     );
+    const sealed = await engine.gpu.job(() =>
+      fixedCore(engine.gpu, small("menger").frame),
+    );
     const chains = [];
     for (const key of CHAIN_SCENES) {
       const picture = small(key);
@@ -543,11 +734,25 @@ export async function checkGlass() {
         bands: await bandSeams(engine, picture),
       });
     }
+    for (const key of ["menger", "tesseract"] as const) {
+      const picture = glassScene(key, "sealed", 32, 24, true);
+      picture.quality = {
+        ...small(key).quality,
+        coreSize: 64,
+        corePoints: 1048576,
+      };
+      chains.push({
+        key: `${key} sealed`,
+        ...(await wholeChain(engine, picture)),
+        bands: await bandSeams(engine, picture),
+      });
+    }
     return {
       pass: true as const,
       software: engine.gpu.software,
       wallMs: performance.now() - start,
       fixed,
+      sealed,
       chains,
     };
   } finally {

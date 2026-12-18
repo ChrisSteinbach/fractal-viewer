@@ -6,6 +6,8 @@ import { glassFit, glassGrid, glassTint, resolveGlass } from "../fractal/glass";
 import type { GlassPose, GlassSystem } from "../fractal/glass";
 import {
   GLASS_STUDIO,
+  glassAdvance,
+  glassInterval,
   type GlassCamera,
   type GlassRoom,
 } from "../fractal/glass-optics";
@@ -92,7 +94,7 @@ export class GlassView {
   picture(
     state: AppState,
     pose: GlassPose | null,
-    camera: GlassCamera,
+    viewCamera: GlassCamera,
     width: number,
     height: number,
     software: boolean,
@@ -120,6 +122,26 @@ export class GlassView {
     const ball = this.fit;
     const quality = glassQuality(this.system.fourD, software);
     const grid = glassGrid(ball, pose, settings, quality.size);
+    let camera = viewCamera;
+    if (settings.look === "sealed" && camera.target) {
+      // Keep magnification continuous when an ordinary dolly would step
+      // through the core. The narrower lens keeps the same target footprint.
+      const outward = glassAdvance([0, 0, 0], camera.forward, -1);
+      const distance = Math.hypot(
+        ...glassAdvance(camera.eye, camera.target, -1),
+      );
+      const [entry, exit] = glassInterval(grid, camera.target, outward);
+      // Leave enough distance to see the front of the coating under the
+      // narrow lens, including when a corner reaches the fitted boundary.
+      const exterior = exit + 0.65 * grid.radius;
+      if (exit > 0 && distance >= entry && exterior > distance) {
+        camera = {
+          ...camera,
+          eye: glassAdvance(camera.target, outward, exterior),
+          tanHalfFov: camera.tanHalfFov * (distance / exterior),
+        };
+      }
+    }
     const { center, extent: radius } = grid;
     let room: GlassRoom;
     if (settings.surroundings === "studio") {

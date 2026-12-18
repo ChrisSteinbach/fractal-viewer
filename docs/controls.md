@@ -2394,10 +2394,10 @@ requires WebGPU and works with 54 map-based presets, including Barnsley
 Fern, Swirl, and Julia Set. The Glass button explains when a scene requires
 Surface or a map exceeds the generator's variation capacity.
 
-- **Look** switches between Clear and Colored. Colored tints the coating
+- **Look** offers Clear, Colored, and Sealed. Colored tints the coating
   with the maps' colors. **Color strength** appears for Colored and starts
-  at 70%.
-- **Thickness** starts at 8% of the fitted radius. **Smoothness** starts at
+  at 70%. Sealed shows the matte, map-colored fractal through a clear coating.
+- **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This
   scene’s own** uses the authored backdrop and floor.
@@ -2405,6 +2405,8 @@ Surface or a map exceeds the generator's variation capacity.
   or enable **One-finger drag turns in 4D** in View on touch. The W slider
   cuts through the coating at the same plane as Surface. Glass has its own
   thickness in all four dimensions.
+- Sealed adds detail around the visible fractal after a close-up settles.
+  The Glass section shows a notice when zoom passes its 8× detail limit.
 - Automatic motion pauses in Glass so the view can refine after a move.
   Balloon and Space tiling are unavailable in Glass. Tiled systems draw one
   copy.
