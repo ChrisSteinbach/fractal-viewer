@@ -157,6 +157,7 @@ import { MAX_SHAPE_PARTS } from "../fractal/shapes";
 import type { ShapePart, ShapePose, ShapeSpec } from "../fractal/shapes";
 import { TILING_GROUPS, isLatticeTilingSpec } from "../fractal/tiling";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import { compactGlass, type GlassSettings } from "../fractal/glass";
 import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import type { TwistAuthored } from "../fractal/twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
@@ -235,6 +236,7 @@ export interface SceneSnapshot {
    * JSON object as-is so a refused block survives decode → encode exactly.
    */
   finiteSolid?: FiniteSolidAuthored;
+  glass?: GlassSettings;
   /**
    * Optional chain-twist block (see {@link AppState.chainTwist}). Same
    * wire discipline as `sphereInversion`: written only when present, the
@@ -513,6 +515,7 @@ export interface PersistDeps {
  * no compiler complaint.
  */
 export function toSnapshot(state: AppState): SceneSnapshot {
+  const glass = compactGlass(state.glass);
   return {
     transforms: state.transforms,
     finalTransform: state.finalTransform,
@@ -531,6 +534,7 @@ export function toSnapshot(state: AppState): SceneSnapshot {
     ...(state.finiteSolid !== undefined
       ? { finiteSolid: state.finiteSolid }
       : {}),
+    ...(glass ? { glass } : {}),
     ...(state.chainTwist !== undefined ? { chainTwist: state.chainTwist } : {}),
     ...(state.mengerTwist !== undefined
       ? { mengerTwist: state.mengerTwist }
@@ -641,6 +645,7 @@ export function fromSnapshot(
     sphereInversion: snapshot.sphereInversion,
     // The finite-solid block, same scene-content reason.
     finiteSolid: snapshot.finiteSolid,
+    glass: snapshot.glass,
     // The chain-twist block, same scene-content reason.
     chainTwist: snapshot.chainTwist,
     // The Menger-carve block, same scene-content reason.
@@ -4276,6 +4281,7 @@ export function encodeScene(s: SceneSnapshot): string {
         };
     sphereInversion?: SphereInversionAuthored;
     finiteSolid?: FiniteSolidAuthored;
+    glass?: GlassSettings;
     chainTwist?: TwistAuthored;
     mengerTwist?: MengerTwistAuthored;
     sphairahedron?: SphairahedronAuthored;
@@ -4655,6 +4661,8 @@ export function encodeScene(s: SceneSnapshot): string {
   if (s.finiteSolid !== undefined && s.finiteSolid !== null) {
     payload.finiteSolid = s.finiteSolid;
   }
+  const glass = compactGlass(s.glass);
+  if (glass) payload.glass = glass;
   // The chain-twist block, written only when present and VERBATIM — the
   // sphere-inversion reasoning again: no rounding, refused blocks' unknown
   // keys ride along untouched (decodeChainTwist's contract).
@@ -4952,6 +4960,7 @@ export function decodeScene(raw: string): SceneSnapshot | null {
     // finiteSolid: optional block — same verbatim discipline; see
     // decodeFiniteSolid.
     const finiteSolid = decodeFiniteSolid(o.finiteSolid);
+    const glass = compactGlass(o.glass);
 
     // chainTwist: optional block — same verbatim discipline; see
     // decodeChainTwist.
@@ -5178,6 +5187,7 @@ export function decodeScene(raw: string): SceneSnapshot | null {
       tiling,
       sphereInversion,
       finiteSolid,
+      ...(glass ? { glass } : {}),
       chainTwist,
       mengerTwist,
       sphairahedron,

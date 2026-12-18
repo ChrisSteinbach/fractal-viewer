@@ -863,6 +863,20 @@ body {
     color 0.15s ease;
 }
 
+.segmented:where(#renderModeSwitch) .segment {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-items: center;
+  gap: 2px;
+  padding-inline: 1px;
+}
+
+.segmented:where(#renderModeSwitch) .segment span:first-child {
+  font-size: 15px;
+  line-height: 1;
+}
+
 .points-layout-switch {
   margin-top: 8px;
   margin-bottom: 6px;
@@ -909,12 +923,14 @@ body {
    just swallow clicks: dim it, drop the pointer affordance, and keep the
    hover highlight off. The gate's reason rides the button's own title
    tooltip; the tap toast supplements it. */
-.segmented .segment:disabled {
+.segmented .segment:disabled,
+.segmented .segment[aria-disabled="true"] {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-.segmented .segment:disabled:hover {
+.segmented .segment:disabled:hover,
+.segmented .segment[aria-disabled="true"]:hover {
   background: transparent;
   color: var(--text-dim);
 }

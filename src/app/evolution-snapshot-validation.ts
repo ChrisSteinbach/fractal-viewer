@@ -1,3 +1,9 @@
+import {
+  GLASS_LOOKS,
+  GLASS_RANGES,
+  GLASS_SURROUNDINGS,
+  type GlassSettings,
+} from "../fractal/glass";
 /**
  * Exact, rejecting runtime validator for crossover-v1 SceneSnapshot inputs.
  *
@@ -474,6 +480,14 @@ const BACKGROUND_FIELDS = {
   shape: true,
   flamePaletteId: true,
 } satisfies Fields<BackgroundParams>;
+const GLASS_FIELDS = {
+  look: true,
+  thickness: true,
+  smoothness: true,
+  colorStrength: true,
+  surroundings: true,
+} satisfies Fields<GlassSettings>;
+
 const SCENE_FIELDS = {
   transforms: true,
   finalTransform: true,
@@ -513,6 +527,7 @@ const SCENE_FIELDS = {
   fogTintStrength: true,
   groundPlane: true,
   finiteSolid: true,
+  glass: true,
   chainTwist: true,
   mengerTwist: true,
   sphairahedron: true,
@@ -1710,6 +1725,25 @@ export function assertValidEvolutionSceneSnapshot(
   }
   if (scene.finiteSolid !== undefined) {
     finiteSolidBlock(scene.finiteSolid, "snapshot.finiteSolid");
+  }
+  if (scene.glass !== undefined) {
+    const glass = object(scene.glass, "snapshot.glass", GLASS_FIELDS);
+    if (glass.look !== undefined)
+      enumeration(glass.look, GLASS_LOOKS, "snapshot.glass.look");
+    if (glass.surroundings !== undefined)
+      enumeration(
+        glass.surroundings,
+        GLASS_SURROUNDINGS,
+        "snapshot.glass.surroundings",
+      );
+    for (const [key, [min, max]] of Object.entries(GLASS_RANGES)) {
+      if (glass[key] !== undefined) {
+        const path = `snapshot.glass.${key}`;
+        const value = finite(glass[key], path);
+        if (value < min || value > max)
+          throw new RangeError(`${path} is out of range`);
+      }
+    }
   }
   if (scene.chainTwist !== undefined) {
     chainTwistBlock(scene.chainTwist, "snapshot.chainTwist");

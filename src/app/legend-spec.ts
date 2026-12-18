@@ -5,6 +5,7 @@ import {
   W_SIDE_PALETTES,
   wRampColor,
 } from "../fractal/color";
+import { glassTint } from "../fractal/glass";
 import type { PositionAxisColors } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import type { PaletteSelection, PaletteSpec } from "../fractal/palette";
@@ -395,6 +396,11 @@ export function deriveLegend({
   // short-circuited every 4D document into the explorer's −w/+w ramp — a 4D
   // surface session rendered by-transform colors under a w-depth legend that
   // described nothing on screen.
+  if (state.renderMode === "glass") {
+    return glassTint(state.glass ?? {}) > 0
+      ? transformSwatches(state.transforms)
+      : { kind: "hidden" };
+  }
   if (state.renderMode === "surface") {
     const source = state.surface.colorSource;
     if (source === "transform") return transformKey(state);

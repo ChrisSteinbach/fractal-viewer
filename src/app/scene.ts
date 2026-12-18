@@ -4566,14 +4566,14 @@ export class FractalScene {
    * empty thumbnail as "no image" and renders a placeholder card.
    */
   captureThumbnail(
-    mode: "points" | "flame" | "solid" | "surface" = "points",
+    mode: "points" | "flame" | "solid" | "surface" | "glass" = "points",
     maxDim = 160,
   ): string {
     return this.withoutLightGuides(() => this.readThumbnail(mode, maxDim));
   }
 
   private readThumbnail(
-    mode: "points" | "flame" | "solid" | "surface",
+    mode: "points" | "flame" | "solid" | "surface" | "glass",
     maxDim: number,
   ): string {
     if (mode === "flame") {
@@ -4591,6 +4591,14 @@ export class FractalScene {
             this.backdropImageActive ? this.backdropCanvas : null,
           )
         : "";
+    }
+    if (mode === "glass") {
+      return thumbnailFrom(
+        this.flameCanvas,
+        maxDim,
+        this.backdrop,
+        this.backdropShape,
+      );
     }
     if (mode === "surface" && this.surfaceComputeActive) {
       // A compute session's thumbnail re-presents the last traced frame —
@@ -4794,6 +4802,19 @@ export class FractalScene {
     this.renderer.autoClear = false;
     this.flameQuad.render(this.renderer);
     this.renderer.autoClear = autoClear;
+  }
+
+  /** Present the opaque Glass frame with its own rendered surroundings. */
+  renderGlass(): void {
+    this.renderNeeded = false;
+    this.renderer.setRenderTarget(null);
+    const blending = this.flameMaterial.blending;
+    this.flameMaterial.blending = THREE.NoBlending;
+    try {
+      this.flameQuad.render(this.renderer);
+    } finally {
+      this.flameMaterial.blending = blending;
+    }
   }
 
   /**
@@ -9939,6 +9960,13 @@ export class FractalScene {
       stops: this.backdrop,
       shape: this.backgroundShapeSpecForImage(width, height),
     });
+  }
+
+  /** Immutable generated backdrop pixels for a Glass preview or capture. */
+  glassBackdropImage(): TraceBackgroundImage | undefined {
+    return this.backdropImageActive
+      ? (this.backdropImage ?? undefined)
+      : undefined;
   }
 
   /** The source the final compositor should show right now. */

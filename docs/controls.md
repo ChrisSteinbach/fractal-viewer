@@ -122,13 +122,13 @@ pack into rows of chips rather than stacking, because nine stacked
 headers cost 473px of a 727px phone screen before any control was visible.
 Measured, that keeps the panel between one and two phone screens rather than
 the one it used to claim: 727px with **Scene color** open, 1336px with
-**Transforms** open and a transform selected. The Flame, Solid, and Surface render
-modes get the same treatment — **Scene color** / **Depth** for Points,
+**Transforms** open and a transform selected. The Flame, Solid, Surface, and Glass render
+modes have contextual controls — **Scene color** / **Depth** for Points,
 **Scene color** / **Blur** for Flame, **Scene color** / **Level** /
 **Lighting** / **Floor** for Solid, and **Scene color** / **Shape copies** or **Shape
 trap** / **Lighting** / **Depth** / **Floor** for Surface itself (see
 **✺
-Flame**, **◆ Solid** and **◈ Surface** below). One **Quality** section follows
+Flame**, **◆ Solid**, **◈ Surface**, and **◇ Glass** below). One **Quality** section follows
 those inspectors and swaps its Points, Flame, Solid or Surface controls in
 place rather than creating several homes. Each renderer keeps its status block
 pinned above the sections (a progress readout for Flame/Solid, an instant
@@ -2386,6 +2386,32 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   baseline. A later parameter edit never resets it, so an in-progress
   tumble/slice survives ordinary tweaks. See
   [4d-exploration.md](4d-exploration.md) for the design.
+
+### ◇ Glass
+
+Glass grows a smooth skin around the fractal's points in 3D and 4D. It
+requires WebGPU and works with 54 map-based presets, including Barnsley
+Fern, Swirl, and Julia Set. The Glass button explains when a scene requires
+Surface or a map exceeds the generator's variation capacity.
+
+- **Look** switches between Clear and Colored. Colored tints the coating
+  with the maps' colors. **Color strength** appears for Colored and starts
+  at 70%.
+- **Thickness** starts at 8% of the fitted radius. **Smoothness** starts at
+  45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
+- **Surroundings** starts with a checkered studio floor and sky. **This
+  scene’s own** uses the authored backdrop and floor.
+- Drag, pan, or zoom to inspect the coating. In 4D, use Shift-drag to turn,
+  or enable **One-finger drag turns in 4D** in View on touch. The W slider
+  cuts through the coating at the same plane as Surface. Glass has its own
+  thickness in all four dimensions.
+- Automatic motion pauses in Glass so the view can refine after a move.
+  Balloon and Space tiling are unavailable in Glass. Tiled systems draw one
+  copy.
+- **Save PNG** renders the selected capture size. Copy Link and scene files
+  save the Glass settings. Timeline keyframes and Collection entries also
+  remember the mode. Timeline transitions between Glass keyframes play in
+  Points and enter Glass on arrival.
 
 ## Sharing & persistence
 

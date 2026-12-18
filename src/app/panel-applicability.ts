@@ -72,6 +72,17 @@ export const BALLOON_CENTRE_REFUSAL_REASON =
  * runtime predicates (emitter weight, authored traps, conformal folds) remain
  * with their feature owner and compose with this three-axis answer in ui.ts. */
 export const PANEL_APPLICABILITY_SPECS = {
+  glassInspector: {
+    consumers: [{ renderModes: ["glass"] }],
+    otherwise: { kind: "hidden" },
+  },
+  spaceTiling: {
+    consumers: [{ renderModes: ["points", "flame", "solid", "surface"] }],
+    otherwise: {
+      kind: "disabled",
+      reason: "Glass draws one copy of the attractor.",
+    },
+  },
   surfaceInspector: {
     consumers: [{ renderModes: ["surface"] }],
     otherwise: { kind: "hidden" },
@@ -118,6 +129,9 @@ export function resolvePanelApplicability(
   id: PanelApplicabilityId,
   context: PanelContext,
 ): PanelApplicability {
+  if (id === "balloon" && context.renderMode === "glass") {
+    return { kind: "disabled", reason: "Balloon is unavailable in Glass." };
+  }
   const spec: PanelApplicabilitySpec = PANEL_APPLICABILITY_SPECS[id];
   return matchesPanelConsumers(context, spec.consumers)
     ? { kind: "enabled" }

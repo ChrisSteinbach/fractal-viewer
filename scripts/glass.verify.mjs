@@ -1,0 +1,331 @@
+#!/usr/bin/env node
+/** Built-app Glass gate. --all renders both looks on the 54 map presets.
+ * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
+import {
+  captureScene,
+  CLIPBOARD_STUB,
+  compareFrames,
+  copyLink,
+  decodeDocumentHash,
+  differingFraction,
+  imageContent,
+  loadPreset,
+  openApp,
+  openPanelSection,
+  savePng,
+  toastText,
+  waitDocument,
+} from "./lib/sphere-inversion-gate.mjs";
+
+const args = new Map(
+  process.argv.slice(2).map((arg) => {
+    const [key, ...pieces] = arg.replace(/^--/, "").split("=");
+    return [key, pieces.length ? pieces.join("=") : true];
+  }),
+);
+const url = String(args.get("url") ?? "https://localhost:4173").replace(
+  /\/+$/,
+  "",
+);
+const mode = args.get("mode") ?? "sw";
+const timeout = Number(args.get("timeout") ?? 300_000);
+const viewport = args.has("hd")
+  ? { width: 960, height: 540 }
+  : { width: 480, height: 320 };
+const options = {
+  url,
+  query: "glassstate",
+  contextOptions: { viewport },
+  initScripts: [[CLIPBOARD_STUB]],
+};
+const out = "scripts/out/glass";
+const read = (page) => page.evaluate(() => window.__glassState());
+
+async function panel(page, open = true) {
+  const button = page.locator("#menuToggle");
+  if (
+    (await button.getAttribute("aria-label")) ===
+    (open ? "Open controls" : "Close controls")
+  ) {
+    await button.click();
+  }
+}
+
+async function settle(page, after = -1) {
+  await page.waitForFunction(
+    (rev) => {
+      const glass = window.__glassState();
+      return glass.mode === "glass" && glass.settled && glass.revision > rev;
+    },
+    after,
+    { timeout },
+  );
+  const glass = await read(page);
+  assert.equal(glass.timing.samples, 64);
+  if (mode !== "sw") assert.equal(glass.software, false, glass.adapter);
+  return glass;
+}
+
+async function enter(page) {
+  await page.click("#modeGlassBtn");
+  return settle(page);
+}
+
+async function slide(page, id, value) {
+  await page.locator("#" + id).evaluate((el, n) => {
+    el.value = String(n);
+    for (const type of ["input", "change"])
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+  }, value);
+}
+
+async function turn(page, fourthAxis) {
+  const before = await read(page);
+  const x = viewport.width * 0.45;
+  const y = viewport.height * 0.77;
+  await page.mouse.move(x, y);
+  if (fourthAxis) await page.keyboard.down("Shift");
+  await page.mouse.down();
+  const previews = [];
+  try {
+    for (let i = 1; i <= 16; ++i) {
+      await page.mouse.move(
+        x + (i * viewport.width) / 130,
+        y - (i * viewport.height) / 220,
+      );
+      await page.waitForTimeout(24);
+      const frame = await read(page);
+      if (
+        frame.timing?.samples === 1 &&
+        frame.previewCount > before.previewCount &&
+        frame.previewCount !== previews.at(-1)?.previewCount
+      ) {
+        previews.push({ previewCount: frame.previewCount, ...frame.timing });
+      }
+    }
+  } finally {
+    await page.mouse.up();
+    if (fourthAxis) await page.keyboard.up("Shift");
+  }
+  const after = await settle(page, before.revision);
+  assert(
+    after.previewCount > before.previewCount,
+    "a moving view produced a one-sample preview",
+  );
+  if (fourthAxis) assert.notDeepEqual(after.pose.rotor, before.pose.rotor);
+  else assert.notDeepEqual(after.camera.eye, before.camera.eye);
+  console.log(fourthAxis ? "4D turn" : "Camera orbit", {
+    previews,
+    settled: after.timing,
+  });
+  return after;
+}
+
+await guardFreshDist({ url });
+mkdirSync(out, { recursive: true });
+const browser = await launchSurfaceBrowser(mode);
+try {
+  const blocked = await openApp(browser, {
+    ...options,
+    initScripts: [
+      [() => Object.defineProperty(navigator, "gpu", { value: undefined })],
+    ],
+  });
+  await panel(blocked.page);
+  assert(await blocked.page.isDisabled("#modeGlassBtn"));
+  assert.match(
+    await blocked.page.getAttribute("#modeGlassBtn", "title"),
+    /WebGPU/,
+  );
+  await blocked.page.locator("#modeGlassBtn").evaluate((el) => el.click());
+  assert.match(await toastText(blocked.page), /WebGPU/);
+  await blocked.context.close();
+
+  const { page, context, errors, consoleLines } = await openApp(
+    browser,
+    options,
+  );
+  const decoder = await context.newPage();
+  await panel(page);
+  await loadPreset(page, "menger");
+  const clear = await enter(page);
+  assert.equal(clear.dimension, 3);
+  assert.equal(
+    (await page.evaluate(() => window.location.hash)).startsWith("#v1="),
+    true,
+  );
+  assert.equal(
+    decodeDocumentHash(await page.evaluate(() => window.location.hash)).glass,
+    undefined,
+  );
+  const clearPng = await captureScene(page, `${out}/menger-clear.png`);
+
+  await openPanelSection(page, "glassSection");
+  assert(await page.isHidden("#glassColorStrengthRow"));
+  await page.selectOption("#glassLook", "colored");
+  assert(await page.isVisible("#glassColorStrengthRow"));
+  await settle(page, clear.revision);
+  const colorPng = await captureScene(page, `${out}/menger-colored.png`);
+  assert(
+    (await differingFraction(decoder, clearPng, colorPng)) > 0.003,
+    "Colored map tint changes the picture",
+  );
+
+  await slide(page, "glassThicknessSlider", 11);
+  await slide(page, "glassSmoothnessSlider", 31);
+  await slide(page, "glassColorStrengthSlider", 61);
+  await page.selectOption("#glassSurroundings", "scene");
+  const settings = {
+    look: "colored",
+    thickness: 11,
+    smoothness: 31,
+    colorStrength: 61,
+    surroundings: "scene",
+  };
+  assert.deepEqual(
+    (await waitDocument(page, (doc) => doc.glass?.surroundings === "scene"))
+      .glass,
+    settings,
+  );
+  await page.click("#undoBtn");
+  assert.notDeepEqual(
+    (await waitDocument(page, (doc) => doc.glass?.surroundings !== "scene"))
+      .glass,
+    settings,
+  );
+  await page.click("#redoBtn");
+  assert.deepEqual(
+    (await waitDocument(page, (doc) => doc.glass?.surroundings === "scene"))
+      .glass,
+    settings,
+  );
+  await settle(page);
+  await panel(page, false);
+  await turn(page, false);
+  const beforeZoom = await read(page);
+  await page.mouse.wheel(0, -180);
+  const zoom = await settle(page, beforeZoom.revision);
+  assert.notDeepEqual(zoom.camera.eye, beforeZoom.camera.eye);
+
+  await panel(page);
+  await loadPreset(page, "hyperMenger");
+  assert.equal((await enter(page)).dimension, 4);
+  await openPanelSection(page, "viewControls");
+  assert(await page.isVisible("#fourDSliceSlider"));
+  assert(await page.isHidden("#fourDSliceThicknessSlider"));
+  const beforeSlice = await read(page);
+  await slide(page, "fourDSliceSlider", 0.1);
+  const afterSlice = await settle(page, beforeSlice.revision);
+  assert.notEqual(afterSlice.pose.slice, beforeSlice.pose.slice);
+  await panel(page, false);
+  await turn(page, true);
+
+  await panel(page);
+  const link = await copyLink(page);
+  assert.deepEqual(decodeDocumentHash(link).glass, settings);
+  const fresh = await openApp(browser, {
+    ...options,
+    hash: new URL(link).hash,
+  });
+  await panel(fresh.page);
+  assert.equal((await read(fresh.page)).mode, "points");
+  assert.equal((await enter(fresh.page)).dimension, 4);
+  await openPanelSection(fresh.page, "glassSection");
+  for (const [id, value] of Object.entries({
+    glassLook: "colored",
+    glassThicknessSlider: "11",
+    glassSmoothnessSlider: "31",
+    glassColorStrengthSlider: "61",
+    glassSurroundings: "scene",
+  }))
+    assert.equal(await fresh.page.inputValue("#" + id), value);
+  assert.deepEqual(fresh.errors, []);
+  await fresh.context.close();
+
+  await openPanelSection(page, "timelineSection");
+  await page.click("#timelineAddBtn");
+  await page.click("#modePointsBtn");
+  await page
+    .getByRole("button", { name: "Load keyframe 1 into the editor" })
+    .click();
+  await settle(page);
+
+  await panel(page, false);
+  await settle(page);
+  const live = await captureScene(page, `${out}/hyper-menger-view.png`);
+  await panel(page);
+  for (const scale of [1, 2]) {
+    const { bytes, ms } = await savePng(page, consoleLines, scale, timeout);
+    const image = await imageContent(decoder, bytes);
+    assert.deepEqual(
+      [image.width, image.height],
+      [viewport.width * scale, viewport.height * scale],
+    );
+    assert(image.lumaStd > 5, "PNG contains the render");
+    const agreement = await compareFrames(decoder, live, bytes, {
+      resample: true,
+    });
+    assert(
+      agreement.meanDiff < 7,
+      `PNG agrees with the centered live view: ${JSON.stringify(agreement)}`,
+    );
+    writeFileSync(`${out}/hyper-menger-${scale}x.png`, bytes);
+    console.log("Save PNG", { ms, scale, agreement });
+  }
+
+  await loadPreset(page, "inversionPearls");
+  assert(await page.isDisabled("#modeGlassBtn"));
+  assert.match(
+    await page.getAttribute("#modeGlassBtn", "title"),
+    /sphere inversion/,
+  );
+
+  if (args.has("all")) {
+    const presets = await page
+      .locator("#presetSelect option")
+      .evaluateAll((opts) =>
+        opts
+          .filter(
+            (o) =>
+              !o.disabled &&
+              o.value &&
+              o.value !== "random" &&
+              !o.value.includes(":"),
+          )
+          .map((o) => o.value),
+      );
+    let drawn = 0;
+    let refused = 0;
+    for (const preset of new Set(presets)) {
+      if (preset !== "inversionPearls") await loadPreset(page, preset);
+      if (await page.isDisabled("#modeGlassBtn")) {
+        assert.match(
+          await page.getAttribute("#modeGlassBtn", "title"),
+          /point attractor/,
+        );
+        refused++;
+        continue;
+      }
+      let frame = await enter(page);
+      for (const look of ["clear", "colored"]) {
+        await openPanelSection(page, "glassSection");
+        if ((await page.inputValue("#glassLook")) !== look) {
+          await page.selectOption("#glassLook", look);
+          frame = await settle(page, frame.revision);
+        }
+        await captureScene(page, `${out}/${preset}-${look}.png`);
+      }
+      drawn++;
+    }
+    assert.deepEqual([drawn, refused], [54, 40]);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log("Glass browser gate passed");
+} finally {
+  await browser.close();
+}

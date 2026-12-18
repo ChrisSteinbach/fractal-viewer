@@ -202,6 +202,7 @@ const PLAYS_IN: Record<"points" | SavedSceneMode, string> = {
   flame: "Flame",
   solid: "Solid",
   surface: "Surface",
+  glass: "Glass",
 };
 
 /**

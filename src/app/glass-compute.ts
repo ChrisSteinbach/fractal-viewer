@@ -27,6 +27,7 @@ import {
   packGlassParams,
 } from "../fractal/glass-gpu";
 import type { GlassFrame } from "../fractal/glass-gpu";
+import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
 import type { Vec3 } from "../fractal/types";
 import { webgpuAdapterStatus } from "./render-backend";
 import { surfaceComputeTileRows } from "./surface-compute";
@@ -38,12 +39,19 @@ export interface GlassQuality {
 }
 
 /** The approved recipe, and a size the software renderer can finish. */
-export function glassQuality(fourD: boolean, software: boolean): GlassQuality {
-  const points = software ? 262144 : 8388608;
+export function glassQuality(
+  fourD: boolean,
+  software: boolean,
+  rung = 0,
+): GlassQuality {
+  const full = software ? 262144 : 8388608;
+  const points = rung >= 3 ? full / 2 ** (rung - 2) : full;
+  const size =
+    rung >= 4 ? 72 : rung === 3 ? (software ? 80 : 112) : software ? 96 : 160;
   return {
-    size: software ? 96 : 160,
+    size,
     points: fourD ? 2 * points : points,
-    light: software ? 160 : 480,
+    light: rung >= 3 ? (software ? 96 : 240) : software ? 160 : 480,
   };
 }
 
@@ -98,6 +106,8 @@ export class GlassDevice {
   private readonly buffers = new Map<string, GPUBuffer>();
   private readonly textures = new Map<string, GPUTexture>();
   private readonly used = new Set<string>();
+  private backdropTexture?: GPUTexture;
+  private backdrop?: TraceBackgroundImage;
   private active = false;
   private closing = false;
   private gone = false;
@@ -219,6 +229,33 @@ export class GlassDevice {
       this.textures.set(name, t);
     }
     return t.createView();
+  }
+
+  backdropView(image?: TraceBackgroundImage): GPUTextureView {
+    const width = image?.width ?? 1;
+    const height = image?.height ?? 1;
+    if (
+      this.backdropTexture?.width !== width ||
+      this.backdropTexture.height !== height
+    ) {
+      this.backdropTexture?.destroy();
+      this.backdropTexture = this.device.createTexture({
+        label: "Glass backdrop",
+        size: [width, height],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    }
+    if (image && image !== this.backdrop) {
+      this.device.queue.writeTexture(
+        { texture: this.backdropTexture },
+        image.rgba as GPUAllowSharedBufferSource,
+        { bytesPerRow: width * 4 },
+        [width, height],
+      );
+    }
+    this.backdrop = image;
+    return this.backdropTexture.createView();
   }
 
   beginFrame() {
@@ -546,7 +583,12 @@ export class GlassCompute {
       frame.room.pattern >= 0,
       frame.tint,
     ]);
-    const image = JSON.stringify([shadow, frame]);
+    const { backgroundImage, ...frameSettings } = frame;
+    const image = JSON.stringify([
+      shadow,
+      frameSettings,
+      backgroundImage?.revision,
+    ]);
     const resume = options.resume && this.imageKey === image;
     const first = resume ? this.accumulated : 0;
     const samples = Math.min(
@@ -592,6 +634,7 @@ export class GlassCompute {
       ...common,
       3: light,
       4: acc,
+      5: gpu.backdropView(backgroundImage),
     });
     const resolve = await gpu.pipeline("resolve", () => GLASS_RESOLVE);
     for (let i = 0; i < samples; i++) {
@@ -633,8 +676,12 @@ export class GlassCompute {
       return await this.gpu.job(() => this.renderTile(picture, options));
     } catch (error) {
       this.imageKey = "";
-      this.shapeKey = "";
-      this.shadowKey = "";
+      // The stage invalidates its own key before writing. A stopped
+      // picture keeps any skin and shadow it finished before cancellation.
+      if (!options.cancelled?.()) {
+        this.shapeKey = "";
+        this.shadowKey = "";
+      }
       throw error;
     }
   }

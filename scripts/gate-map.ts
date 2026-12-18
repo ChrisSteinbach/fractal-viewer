@@ -93,6 +93,28 @@ export const GATE_MAP_MACHINERY: readonly string[] = [
 /** The table. Grouped by family; the per-entry comment carries the one-line
  * WHY for any non-obvious module list. */
 export const GATE_MAP: GateMapEntry[] = [
+  {
+    name: "glass",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/glass-compute.ts",
+      "src/app/glass-view.ts",
+      "src/app/control-spec.ts",
+      "src/app/panel-applicability.ts",
+      "src/app/preset-load.ts",
+      "src/app/preset-background.ts",
+      "src/app/timeline.ts",
+      "src/app/ui.ts",
+      "src/fractal/flame-gpu.ts",
+      "src/fractal/flame-gpu-4d.ts",
+      "src/fractal/glass.ts",
+      "src/fractal/glass-gpu.ts",
+      "src/fractal/glass-optics.ts",
+      "src/fractal/pentagrid-floor.ts",
+      "src/fractal/presets.ts",
+    ],
+  },
   // ---- The frame cache's wired gates (the third child) --------------------
   {
     name: "surface-repro",

@@ -4076,6 +4076,11 @@ export class Ui {
    * release pass must restore. */
   private sphairahedronDormancyApplied = false;
 
+  private readonly glassSection: HTMLDetailsElement;
+  private readonly glassStatus: HTMLElement;
+  private readonly glassProgress: HTMLElement;
+  private readonly glassColorStrengthRow: HTMLElement;
+
   // The surface render's mode-gated status block contains its trace progress
   // (see setSurfaceProgress). The document-derived eligibility verdict rides
   // the mode button's own title tooltip: the strip between the mode switch
@@ -4097,7 +4102,10 @@ export class Ui {
   private readonly surfaceSkipPreviewBtn: HTMLButtonElement;
   /** One stable Quality accordion with one contextual control group per
    * renderer. The section itself never moves or closes on a mode switch. */
-  private readonly rendererQualityControls: Record<RenderMode, HTMLElement>;
+  private readonly rendererQualityControls: Record<
+    Exclude<RenderMode, "glass">,
+    HTMLElement
+  >;
   /** Adaptive resolution currently has implementations in Points and Solid. */
   private readonly adaptiveResolutionRow: HTMLElement;
   private readonly surfaceAntialiasNote: HTMLElement;
@@ -4353,6 +4361,7 @@ export class Ui {
     flame: "flameToneSection",
     solid: "solidColorSection",
     surface: "surfaceColorSection",
+    glass: "glassSection",
   };
 
   /** The render mode {@link updateLabels} last saw — its change is what
@@ -4848,12 +4857,17 @@ export class Ui {
       flame: this.byId("modeFlameBtn"),
       solid: this.byId("modeSolidBtn"),
       surface: this.byId("modeSurfaceBtn"),
+      glass: this.byId("modeGlassBtn"),
     };
     this.softwareRendererNote = this.byId("softwareRendererNote");
     this.renderProgressAnnouncer = this.byId("renderProgressAnnouncer");
     this.flameStatus = this.byId("flameStatus");
     this.solidStatus = this.byId("solidStatus");
     this.surfaceStatus = this.byId("surfaceStatus");
+    this.glassSection = this.byId("glassSection");
+    this.glassStatus = this.byId("glassStatus");
+    this.glassProgress = this.byId("glassProgress");
+    this.glassColorStrengthRow = this.byId("glassColorStrengthRow");
     this.sphereInversionControls = this.byId("sphereInversionControls");
     this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
     this.sphereInversionNote = this.byId("sphereInversionNote");
@@ -6111,6 +6125,10 @@ export class Ui {
    */
   private syncViewRows(): void {
     const sliceOn = this.fourDSliceToggle.checked;
+    this.byId("glassTouchTurnRow").classList.toggle(
+      "hidden",
+      !this.viewIsNonFlat || this.panelContext.renderMode !== "glass",
+    );
     const motionOn = this.autoMotionToggle.checked;
     this.syncContinuousZoomAvailability();
     this.threeDSavedViewScope.classList.toggle("hidden", this.viewIsNonFlat);
@@ -6129,11 +6147,16 @@ export class Ui {
     );
     this.fourDSliceToggleRow.classList.toggle(
       "hidden",
-      !this.viewIsNonFlat || this.fourDSurfaceLive,
+      !this.viewIsNonFlat ||
+        this.fourDSurfaceLive ||
+        this.panelContext.renderMode === "glass",
     );
     this.fourDSliceRow.classList.toggle(
       "hidden",
-      !this.viewIsNonFlat || (!this.fourDSurfaceLive && !sliceOn),
+      !this.viewIsNonFlat ||
+        (!this.fourDSurfaceLive &&
+          this.panelContext.renderMode !== "glass" &&
+          !sliceOn),
     );
     // The thickness row stays VISIBLE in every live 4D surface session
     // and DISABLES with the reason when the session's fold set refuses
@@ -6467,6 +6490,11 @@ export class Ui {
     this.fourDTumbleSpeedNumeric.setValue(1, { force: true });
     this.fourDTumbleSpeedLabel.textContent = "1.0×";
     this.fourDTumbleActive = on;
+  }
+
+  /** View / Device. A touch gesture preference for native 4D Glass in this session. */
+  glassTouchTurnsFourD(): boolean {
+    return this.byId<HTMLInputElement>("glassTouchTurn").checked;
   }
 
   /** Mirror a tumble on/off that did NOT come from the panel control — today
@@ -6950,8 +6978,9 @@ export class Ui {
       block !== undefined &&
       "shape" in block &&
       typeof (block as Record<string, unknown>).shape === "string";
-    this.setScalarDisabled("glassSolidEnabledCheckbox", shaped);
-    this.setScalarDisabled("glassSolidDepthSelect", shaped);
+    const rounded = state.renderMode === "glass";
+    this.setScalarDisabled("glassSolidEnabledCheckbox", shaped || rounded);
+    this.setScalarDisabled("glassSolidDepthSelect", shaped || rounded);
     this.glassSolidDepthRow.classList.toggle("hidden", block === undefined);
     const level = block?.level;
     const depthSelect = this.scalarSelect("glassSolidDepthSelect");
@@ -6971,11 +7000,13 @@ export class Ui {
     }
     this.setReasonNote(
       this.glassSolidNote,
-      shaped
-        ? GLASS_SOLID_SHAPED_NOTE
-        : block !== undefined
-          ? glassSolidGeneralNote(state.transforms)
-          : "",
+      rounded
+        ? "Glass solid applies in Surface."
+        : shaped
+          ? GLASS_SOLID_SHAPED_NOTE
+          : block !== undefined
+            ? glassSolidGeneralNote(state.transforms)
+            : "",
     );
   }
 
@@ -7043,6 +7074,15 @@ export class Ui {
           ? "Changing size restarts Flame at the new dimensions; motion clips use it too."
           : // Solid refuses motion clips; only a capture reads the size.
             "Used by the next capture.";
+    } else if (mode === "glass") {
+      this.transformTimingHint.textContent = "Map edits grow a new Glass skin.";
+      this.xaosEditHint.textContent = "Changes grow a new Glass skin.";
+      this.balloonTimingHint.textContent = "";
+      this.symmetryEditHint.textContent = "Changes grow a new Glass skin.";
+      this.scheduleEditHint.textContent =
+        "Choosing a source copies it. Schedule edits grow a new Glass skin.";
+      this.depthLiftEditHint.textContent = "Depth lift grows a new Glass skin.";
+      this.captureSizeTimingHint.textContent = "Used by the next capture.";
     } else {
       this.transformTimingHint.textContent =
         "Geometry changes restart Surface; unsupported changes return to Points.";
@@ -7096,6 +7136,18 @@ export class Ui {
    * other dimension remain named but disabled, while a mismatched imported
    * document retains its selected value and an adjacent recovery reason. */
   private syncTilingRows(state: AppState, nonFlat: boolean): void {
+    const applies = resolvePanelApplicability("spaceTiling", this.panelContext);
+    this.setScalarDisabled(
+      "tilingEnabledCheckbox",
+      applies.kind === "disabled",
+    );
+    if (applies.kind === "disabled") {
+      this.tilingTimingHint.classList.add("hidden");
+      this.tilingControls.classList.add("hidden");
+      this.tilingNote.textContent = applies.reason;
+      return;
+    }
+    this.tilingTimingHint.classList.remove("hidden");
     const tiling = state.tiling;
     const lattice = tiling !== undefined && isLatticeTilingSpec(tiling);
     // A symmetry edit can author a 3D↔4D transition while Solid deliberately
@@ -7489,12 +7541,15 @@ export class Ui {
       : "When on, X, Y, and Z keep the same size at every depth. Current stays perspective.";
     this.automaticMotionParked =
       state.renderMode === "surface" ||
+      state.renderMode === "glass" ||
       (nonFlat &&
         (state.renderMode === "flame" || state.renderMode === "solid"));
     this.automaticMotionParkedHint.textContent =
-      state.renderMode === "surface"
-        ? "Surface pauses automatic motion while rendering settles; your setting resumes in Points or Solid."
-        : "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it.";
+      state.renderMode === "glass"
+        ? "Glass pauses automatic motion for refinement and keeps manual turns live."
+        : state.renderMode === "surface"
+          ? "Surface pauses automatic motion while rendering settles; your setting resumes in Points or Solid."
+          : "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it.";
     const panelContext: PanelContext = {
       renderMode: state.renderMode,
       dimension: nonFlat ? "nonFlat" : "flat",
@@ -7519,12 +7574,24 @@ export class Ui {
     for (const section of this.solidSections) {
       section.classList.toggle("hidden", state.renderMode !== "solid");
     }
-    for (const mode of RENDER_MODES) {
-      this.rendererQualityControls[mode].classList.toggle(
-        "hidden",
-        mode !== state.renderMode,
-      );
+    for (const [mode, controls] of Object.entries(
+      this.rendererQualityControls,
+    )) {
+      controls.classList.toggle("hidden", mode !== state.renderMode);
     }
+    this.byId("rendererQualitySection").classList.toggle(
+      "hidden",
+      state.renderMode === "glass",
+    );
+    this.glassSection.classList.toggle(
+      "hidden",
+      resolvePanelApplicability("glassInspector", panelContext).kind !==
+        "enabled",
+    );
+    this.glassColorStrengthRow.classList.toggle(
+      "hidden",
+      state.glass?.look !== "colored",
+    );
     this.adaptiveResolutionRow.classList.toggle(
       "hidden",
       state.renderMode !== "points" && state.renderMode !== "solid",
@@ -7693,6 +7760,16 @@ export class Ui {
     // keyboard shortcuts time-travel the document in every mode.
     this.flameStatus.classList.toggle("hidden", state.renderMode !== "flame");
     this.solidStatus.classList.toggle("hidden", state.renderMode !== "solid");
+    this.glassStatus.classList.toggle("hidden", state.renderMode !== "glass");
+    this.recordMotionBtn.disabled = state.renderMode === "glass";
+    this.byId("recordMotionRow").classList.toggle(
+      "hidden",
+      state.renderMode === "glass",
+    );
+    this.byId("recordMotionHint").textContent =
+      state.renderMode === "glass"
+        ? "Automatic motion clips are available in Flame, Solid and Surface."
+        : "Records Flame, Solid or Surface automatic motion, one fully rendered frame at a time.";
     this.surfaceStatus.classList.toggle(
       "hidden",
       state.renderMode !== "surface",
@@ -7712,7 +7789,9 @@ export class Ui {
     // sheets, none of which the remap touches).
     this.fourDSliceRelColorRow.classList.toggle(
       "hidden",
-      this.fourDSurfaceLive || fourDColorNeedsAttribute(state.fourDColor),
+      this.fourDSurfaceLive ||
+        state.renderMode === "glass" ||
+        fourDColorNeedsAttribute(state.fourDColor),
     );
     // Inside Points, dormant flat look remains visible-disabled beside an
     // accessible reason instead of silently disappearing. Its stored value
@@ -7960,6 +8039,18 @@ export class Ui {
       this.setHelpLines(
         this.mouse
           ? ["Drag: Orbit", "Right-drag: Pan", "Scroll: Zoom"]
+          : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
+      );
+    } else if (state.renderMode === "glass") {
+      this.helpTitle.textContent = "Glass Render";
+      this.setHelpLines(
+        this.mouse
+          ? [
+              "Drag: Orbit",
+              "Right-drag: Pan",
+              "Scroll: Zoom",
+              ...(nonFlat ? ["Shift-drag: Turn in 4D"] : []),
+            ]
           : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
       );
     } else if (nonFlat) {
@@ -10201,6 +10292,23 @@ export class Ui {
     flame.title = note ?? "Fractal-flame exposure of the current view";
     solid.title =
       note ?? "Sampled voxel-density Solid; distinct from analytic Surface";
+  }
+
+  setGlassEligibility(reason: string | null): void {
+    const button = this.modeButtons.glass;
+    // A refused door still exposes its reason to keyboard and touch.
+    button.setAttribute("aria-disabled", String(reason !== null));
+    const title = reason ?? "Rounded glass around the point attractor";
+    if (button.title !== title) button.title = title;
+  }
+
+  setGlassProgress(label: string, fraction = 0): void {
+    if (this.glassProgress.textContent !== label)
+      this.glassProgress.textContent = label;
+    this.glassProgress.style.setProperty(
+      "--progress",
+      `${String(100 * fraction)}%`,
+    );
   }
 
   /**

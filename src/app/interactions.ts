@@ -56,6 +56,7 @@ export interface InteractionCallbacks {
    * retargets rotate-drags and the wheel from the 3D camera to the three
    * w-plane rotations. */
   fourDView: () => boolean;
+  touchTurnsFourD?: () => boolean;
   /** A Shift-retargeted gesture turned the 4D view: plane-angle deltas in
    * radians (zero for planes the gesture doesn't touch). */
   onFourDRotate: (delta: { xw: number; yw: number; zw: number }) => void;
@@ -493,14 +494,9 @@ export function attachInteractions(
   function moveCamera(event: Event, dx: number, dy: number): void {
     const mouse = touchOf(event) ? null : (event as MouseEvent);
     if (orbitMode === "rotate") {
-      // Checked per-move (not latched at pointerdown), so pressing/releasing
-      // Shift mid-drag switches live between orbiting and w-turning — both
-      // are incremental deltas, so there is no jump on the switch. Touch
-      // events have no shiftKey, so touch always orbits; touch has no other
-      // way to turn the w-planes directly (there is no per-map w editor —
-      // "4D" is unified into the ordinary transform editor, which does not
-      // yet expose the `w` fields themselves), only the auto-tumble.
-      if (callbacks.fourDView() && (rotorOnly || mouse?.shiftKey)) {
+      // Check modifiers per move so switching mid-drag stays incremental.
+      const turn = mouse ? mouse.shiftKey : callbacks.touchTurnsFourD?.();
+      if (callbacks.fourDView() && (rotorOnly || turn)) {
         // Dragging toward +screen-x rolls the world +x axis into +w; screen y
         // points down while world y points up, hence the dy negation for yw
         // (a feel default — each sign is trivially negatable).

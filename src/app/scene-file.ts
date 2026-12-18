@@ -43,8 +43,9 @@ import {
   COLLECTION_CAP,
   MAX_IMPORT_THUMBNAIL_CHARS,
   sanitizeThumbnailDataUrl,
+  sanitizedMode,
 } from "./collection";
-import type { ImportableScene, SavedScene, SavedSceneMode } from "./collection";
+import type { ImportableScene, SavedScene } from "./collection";
 import { sanitizeMotionSpeed, TIMELINE_CAP } from "./timeline";
 import type { ImportableTimelineStep, TimelineStep } from "./timeline";
 import { sanitizeSampledSolidStatus } from "./solid-render-status";
@@ -244,15 +245,6 @@ export function encodeTimelineFile(
 }
 
 /**
- * The entry's `mode` if it is a known {@link SavedSceneMode}, else
- * `undefined` — the same lenience `collection.ts`'s `sanitizedMode` shows a
- * garbage value loaded from storage: it costs the field, not the entry.
- */
-function sanitizedImportMode(v: unknown): SavedSceneMode | undefined {
-  return v === "flame" || v === "solid" || v === "surface" ? v : undefined;
-}
-
-/**
  * Validate one untrusted parsed entry from a `"collection"` file's `scenes`
  * array into an {@link ImportableScene}, or `null` to drop it — the same
  * per-entry lenience `collection.ts`'s `isSavedScene` shows corrupt
@@ -275,15 +267,15 @@ function sanitizeImportedScene(v: unknown): ImportableScene | null {
   if (!Number.isFinite(rawCreatedAt)) return null;
   const createdAt = rawCreatedAt as number;
 
-  const sanitizedMode = sanitizedImportMode(mode);
+  const importedMode = sanitizedMode(mode);
   const sampledStatus =
-    sanitizedMode === "solid"
+    importedMode === "solid"
       ? sanitizeSampledSolidStatus(solidStatus)
       : undefined;
   return {
     encoded,
     createdAt,
-    mode: sanitizedMode,
+    mode: importedMode,
     ...(sampledStatus ? { solidStatus: sampledStatus } : {}),
     thumbnail: sanitizeThumbnailDataUrl(thumbnail),
   };
@@ -321,17 +313,17 @@ function sanitizeImportedStep(v: unknown): ImportableTimelineStep | null {
   }
   if (typeof morphMs !== "number" || typeof holdMs !== "number") return null;
 
-  const sanitizedMode = sanitizedImportMode(mode);
+  const importedMode = sanitizedMode(mode);
   const sampledStatus =
-    sanitizedMode === "solid"
+    importedMode === "solid"
       ? sanitizeSampledSolidStatus(solidStatus)
       : undefined;
-  const speed = sanitizeMotionSpeed(sanitizedMode, motionSpeed);
+  const speed = sanitizeMotionSpeed(importedMode, motionSpeed);
   return {
     encoded,
     morphMs,
     holdMs,
-    mode: sanitizedMode,
+    mode: importedMode,
     ...(sampledStatus ? { solidStatus: sampledStatus } : {}),
     ...(speed !== undefined ? { motionSpeed: speed } : {}),
     thumbnail: sanitizeThumbnailDataUrl(thumbnail),

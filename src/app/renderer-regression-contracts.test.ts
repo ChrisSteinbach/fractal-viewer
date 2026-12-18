@@ -1,3 +1,4 @@
+import { resolveGlass } from "../fractal/glass";
 // @vitest-environment jsdom
 import {
   PRESET_FINALS,
@@ -42,6 +43,7 @@ describe("renderer identity contracts", () => {
       flame: state.flame,
       solid: state.solid,
       surface: state.surface,
+      glass: resolveGlass(state.glass),
     };
     const sampledDensitySignature = [
       "resolution",
@@ -49,7 +51,13 @@ describe("renderer identity contracts", () => {
       "threshold",
     ] as const;
 
-    expect(RENDER_MODES).toEqual(["points", "flame", "solid", "surface"]);
+    expect(RENDER_MODES).toEqual([
+      "points",
+      "flame",
+      "solid",
+      "surface",
+      "glass",
+    ]);
     expect(
       Object.entries(renderSettings)
         .filter(([, settings]) =>

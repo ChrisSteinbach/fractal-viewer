@@ -1,3 +1,4 @@
+import { resolveGlass } from "../fractal/glass";
 /**
  * The scene description as PROSE: a short, share-ready paragraph describing
  * the current document — the subject (which family is at work), the object's
@@ -345,6 +346,8 @@ function mediumLead(inputs: DescribeInputs): string {
       return pick(rng, ["A solid fractal volume", "A carved fractal solid"]);
     case "surface":
       return pick(rng, ["A lit fractal surface", "A ray-traced fractal"]);
+    case "glass":
+      return "A fractal in rounded glass";
   }
 }
 
@@ -411,6 +414,11 @@ function mechanismClauses(inputs: DescribeInputs, isEscape: boolean): string[] {
  * the legend's narrate-the-screen spirit, as a comma-list fragment. */
 function colorFragment(inputs: DescribeInputs): string | null {
   const { state, nonFlat, renderMode: mode, paletteName } = inputs;
+  if (mode === "glass") {
+    return resolveGlass(state.glass).look === "colored"
+      ? "each map tinted its own color"
+      : "in clear glass";
+  }
   if (mode === "surface") {
     const source = state.surface.colorSource;
     if (source === "transform") return "each map tinted its own color";
@@ -482,6 +490,12 @@ function finishFragment(state: AppState, mode: RenderMode): string | null {
  * default-mention: the atmosphere is what a post is about. */
 function backgroundFragment(inputs: DescribeInputs): string {
   const { state } = inputs;
+  if (
+    inputs.renderMode === "glass" &&
+    resolveGlass(state.glass).surroundings === "studio"
+  ) {
+    return "above a checkered studio floor";
+  }
   const bg = state.background;
   const radial = (bg.shape ?? "linear") === "radial" && bg.mode !== "flame";
   let phrase: string;
@@ -541,7 +555,7 @@ export function describeScene(inputs: DescribeInputs): string {
   }
   if (nonFlat) {
     parts.push(
-      mode === "surface"
+      mode === "surface" || mode === "glass"
         ? pick(rng, [
             "sliced out of four dimensions",
             "a slice through four dimensions",
