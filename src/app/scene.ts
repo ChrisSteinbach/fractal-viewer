@@ -1153,7 +1153,7 @@ export class FractalScene {
   // was never hit); captureFlameFrame composites it over the background color.
   private readonly flameCanvas: HTMLCanvasElement;
   private readonly flameCtx: CanvasRenderingContext2D;
-  private readonly flameTexture: THREE.CanvasTexture;
+  private flameTexture: THREE.CanvasTexture;
   private readonly flameMaterial: THREE.MeshBasicMaterial;
   private readonly flameQuad: FullScreenQuad;
 
@@ -4764,10 +4764,10 @@ export class FractalScene {
   }
 
   /**
-   * Upload a freshly tone-mapped flame image (RGBA bytes, `width * height *
-   * 4` long, row 0 = top — see `tonemapFlame`) so the next {@link
-   * renderFlame} call displays it. Resizes the backing canvas/texture only
-   * when the requested size changes.
+   * Upload a Flame or Glass image (RGBA bytes, row 0 = top). Glass changes
+   * resolution between moving and settled frames. WebGL texture storage
+   * keeps its allocated dimensions, so resize the canvas and replace its
+   * texture together. The quad scales each new texture to fill the view.
    */
   setFlameImage(
     image: Uint8ClampedArray<ArrayBuffer>,
@@ -4779,8 +4779,11 @@ export class FractalScene {
       this.flameCanvas.width !== width ||
       this.flameCanvas.height !== height
     ) {
+      this.flameTexture.dispose();
       this.flameCanvas.width = width;
       this.flameCanvas.height = height;
+      this.flameTexture = new THREE.CanvasTexture(this.flameCanvas);
+      this.flameMaterial.map = this.flameTexture;
     }
     this.flameCtx.putImageData(new ImageData(image, width, height), 0, 0);
     this.flameTexture.needsUpdate = true;
@@ -4848,14 +4851,10 @@ export class FractalScene {
    * session ACCUMULATES AT EXPORT SIZE (see {@link setFlameImage} and
    * {@link captureFlameFrame}'s doc), so a 4x export leaves ~132MB of
    * canvas + GPU texture resident for the rest of the page's life once
-   * nothing shrinks it back down. Mirrors
-   * {@link exitSurfaceComputeSession}'s dispose+null shape; `flameTexture`
-   * itself stays (it is `readonly`, and `flameMaterial.map` keeps pointing
-   * at it) — `dispose()` only releases the renderer's uploaded copy, which
-   * it transparently re-uploads from the canvas the next time the flame
-   * quad draws. There is no warm path to protect: flame RE-ENTRY re-seeds
-   * the accumulation from scratch, and the next {@link setFlameImage} call
-   * grows the canvas right back through this same file's resize check.
+   * nothing shrinks it back down. Glass shares this presentation canvas.
+   * The next {@link setFlameImage}
+   * call allocates the texture for the incoming raster and binds it to the
+   * quad's material.
    */
   exitFlameSession(): void {
     this.flameCanvas.width = 1;

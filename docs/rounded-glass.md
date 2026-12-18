@@ -185,15 +185,21 @@ the skin of Julia Set and Hyperfern. One seed gives the same orbit at every
 pose. The 4D rotor and world slice change the skin as they move. In 3D, camera,
 surroundings and tint strength changes can reuse it.
 
+The display quad stretches the moving raster to fill the canvas. A raster
+resize replaces the canvas texture because WebGL fixes its storage dimensions
+at allocation. Updating the previous allocation with a smaller image only
+rewrites its lower-left corner. The browser gate checks a full-size, half-size,
+full-size sequence with distinct colors.
+
 After 160 ms at the same view Glass starts its 64-sample refinement. Moving
 again cancels the obsolete refinement between submissions. PNG capture
 freezes the centered view and uses full-image coordinates across storage-sized
 bands. The document omits each default Glass value and the entire block when
 all settings are at their defaults.
 
-`scripts/glass.verify.mjs` reports preview build, render and presentation
-times for a 3D orbit and a 4D turn, plus their parked refinement and capture
-times. The hardware figures above are the earlier engine measurements. The December
-18, 2026 app integration build passed. Its environment blocked Chromium
-startup and the preview server, so app timing and the browser verdict are
-pending.
+The December 18, 2026 browser gate passed on the RX 7900 XTX at 480 × 320.
+During a 3D Menger orbit, the 360 × 240 previews took 3.8–5.9 ms. During a
+Hyper-Menger 4D turn, they took 11.2–13.0 ms including each skin rebuild.
+The full-size 64-sample frames took 182 ms and 141 ms, respectively. The gate
+also checked the framebuffer at both raster sizes, the saved settings and
+keyframe reload, and the 480 × 320 and 960 × 640 PNG exports.
