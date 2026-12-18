@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The curved-glass starters' built-app gate: the sphere-inversion family's
- * Glass material, driven from the menu of a production build on a REAL
+ * The curved-glass starters' built-app gate: exact sphere inversion in
+ * Glass mode, driven from the menu of a production build on a REAL
  * adapter, in both dimensions.
  *
  * `scripts/sphere-inversion-family.verify.mjs` qualifies the family's opaque
@@ -13,7 +13,7 @@
  *
  * PER STARTER (phase `starters`):
  *
- *   1. Chosen FROM THE MENU, it enters Surface unaided and holds the
+ *   1. Chosen FROM THE MENU, it enters Glass unaided and holds the
  *      `?surfacestate` settle latch.
  *   2. The session is glass: engine compute, a real adapter
  *      (software=false on `x11:`), opticsBackend "sphereInversion".
@@ -37,8 +37,8 @@
  *      reason (the family's one pose refusal), and scrubbing the slice
  *      mid-session keeps the glass backend, settles a different object and
  *      keeps the resolved share.
- *   7. THE BENDING CONTROL: the Material row switched to Classic in the same
- *      session settles an opaque frame at the same pose; the glass frame
+ *   7. THE BENDING CONTROL: switching to Surface settles an opaque frame
+ *      at the same pose; the glass frame
  *      must differ from it over at least `--min-bent` of the pane. What
  *      differs is the object's interior (refracted floor, Fresnel rims, Beer
  *      tint) — the opaque control's pixels are the shaded seed orbit.
@@ -114,6 +114,7 @@ function parseArgs(argv) {
     "min-resolved": 0.9,
     "min-bent": 0.05,
     outdir: path.join(HERE, "out"),
+    baseline: "",
   };
   for (const raw of argv) {
     const eq = raw.indexOf("=");
@@ -247,7 +248,7 @@ async function main() {
           // (1) from the menu to the settle latch.
           const t0 = Date.now();
           await loadPreset(page, key);
-          const settled = await waitSettled(page, args.settle);
+          const settled = await waitSettled(page, args.settle, "glass");
           r.settleMs = Date.now() - t0;
           if (!settled.ok) {
             fail(`${key}: never settled (${JSON.stringify(settled.state)})`);
@@ -288,6 +289,36 @@ async function main() {
             );
           const frameFile = out(`si-glass-${key}.png`);
           await captureScene(page, frameFile);
+          if (args.baseline) {
+            const reference = path.join(
+              args.baseline,
+              path.basename(frameFile),
+            );
+            r.baseline = await compareFrames(diffPage, reference, frameFile);
+            if (r.baseline.sizeMismatch || r.baseline.maxDiff !== 0)
+              fail(
+                `${key}: differs from the original Glass frame: ${JSON.stringify(r.baseline)}`,
+              );
+            else log(`${key}: original Glass frame matches pixel for pixel`);
+          }
+          await page.evaluate(() => {
+            document.getElementById("glassSection").open = true;
+          });
+          const looks = await page
+            .locator("#glassLook option:not([hidden])")
+            .evaluateAll((options) => options.map((option) => option.value));
+          if (
+            looks.length !== 1 ||
+            looks[0] !== "clear" ||
+            (await page.locator("#sphereInversionMaterial").count())
+          )
+            fail(
+              `${key}: expected one Clear look and no separate material control`,
+            );
+          // Restore the default panel before the pose and capture checks.
+          await page.evaluate(() => {
+            document.getElementById("glassSection").open = false;
+          });
           // The glass frame at the session's CURRENT pose, which the Classic
           // control is compared against (the 4D pose leg moves it).
           let glassFrame = frameFile;
@@ -418,7 +449,7 @@ async function main() {
               undefined,
               { timeout: 15_000, polling: 50 },
             );
-            const moved = await waitSettled(page, args.settle);
+            const moved = await waitSettled(page, args.settle, "glass");
             if (!moved.ok) {
               fail(`${key}: the scrubbed slice never settled`);
             } else {
@@ -458,16 +489,7 @@ async function main() {
           }
 
           // (7) the bending control: Classic at the same pose.
-          const glassHash = await page.evaluate(() => location.hash);
-          await page.evaluate(() => {
-            const sel = document.getElementById("sphereInversionMaterial");
-            const details = sel?.closest("details");
-            if (details && !details.open) details.open = true;
-          });
-          await page.selectOption("#sphereInversionMaterial", "classic");
-          await page.waitForFunction((h) => location.hash !== h, glassHash, {
-            timeout: 15_000,
-          });
+          await page.click("#modeSurfaceBtn");
           const opaque = await waitSettled(page, args.settle);
           if (!opaque.ok) {
             fail(`${key}: the Classic control never settled`);
@@ -499,6 +521,7 @@ async function main() {
               link,
               query,
               contextOptions,
+              "glass",
             );
             try {
               if (!reload.settled.ok) {
@@ -560,7 +583,7 @@ async function main() {
         });
         try {
           await loadPreset(app.page, key);
-          const settled = await waitSettled(app.page, args.settle);
+          const settled = await waitSettled(app.page, args.settle, "glass");
           if (!settled.ok) {
             fail(`tiled ${key}: never settled under surfacemaxrays`);
             continue;

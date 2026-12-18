@@ -1,0 +1,329 @@
+/**
+ * Resolve a Glass subject once per edit. Point systems share Flame's
+ * generator. Formula subjects share Surface's CPU estimators, WGSL bodies,
+ * packing and palette. A pose is an independent input to both routes.
+ */
+import {
+  buildBulbDE,
+  BULB_STEP_SCALE,
+  estimateBulbDistance,
+} from "../fractal/bulb-de";
+import {
+  buildEscapeDE,
+  ESCAPE_STEP_SCALE,
+  estimateEscapeDistance,
+} from "../fractal/escape-de";
+import {
+  buildEscapeDE4,
+  estimateEscapeDistance4,
+} from "../fractal/escape-de-4d";
+import { type GlassPose, type GlassBall } from "../fractal/glass";
+import {
+  glassFormulaKernels,
+  type GlassEstimator,
+  type GlassFamily,
+} from "../fractal/glass-formula";
+import { buildMengerDE, estimateMengerDistance } from "../fractal/menger-de";
+import {
+  buildMengerDE4,
+  estimateMengerDistance4,
+} from "../fractal/menger-de-4d";
+import { resolveMengerTwist } from "../fractal/menger-twist";
+import {
+  resolveShapeTrap,
+  type ResolvedShapeTrap,
+} from "../fractal/shape-trap";
+import {
+  resolveSphairahedron,
+  SPHAIRAHEDRON_STEP_SCALE,
+} from "../fractal/sphairahedron";
+import {
+  buildSphairahedronDE,
+  estimateSphairahedronDistance,
+} from "../fractal/sphairahedron-de";
+import {
+  buildSphairahedronDE4,
+  estimateSphairahedronDistance4,
+} from "../fractal/sphairahedron-de-4d";
+import {
+  resolveSphereInversion,
+  SPHERE_INVERSION_STEP_SCALE,
+  sphereInversionGenerationSlots,
+} from "../fractal/sphere-inversion";
+import {
+  buildSphereInversionDE,
+  estimateSphereInversionDistance,
+} from "../fractal/sphere-inversion-de";
+import {
+  buildSphereInversionDE4,
+  estimateSphereInversionDistance4,
+} from "../fractal/sphere-inversion-de-4d";
+import {
+  packBulbGpuParams,
+  packEscapeGpuParams,
+  packEscapeGpuMaps,
+  packEscape4GpuParams,
+  packEscape4GpuMaps,
+  packMengerGpuParams,
+  packMenger4GpuParams,
+  packSphairaGpuParams,
+  packSphaira4GpuParams,
+  packSphairaGpuTables,
+  packSphereInversionGpuParams,
+  packSphereInversion4GpuParams,
+  type SurfaceGpuKernelOptions,
+} from "../fractal/surface-de-gpu";
+import { dielectricIntrinsicPoint } from "../fractal/surface-dielectric";
+import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
+import type { Vec3, Vec4 } from "../fractal/types";
+import { surfaceColorLUT } from "./control-spec";
+import type { AppState } from "./state";
+import { glassForwardCore } from "./surface-eligibility";
+import {
+  sphairahedronShadeSlots,
+  sphereInversionShadeSlots,
+  surfaceForwardSlot,
+  surfaceSlotColors,
+} from "./surface-slots";
+
+export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
+  key: string;
+  ball: GlassBall;
+  fourD: boolean;
+  palette: Vec3[];
+  maps?: Float32Array;
+  params: (pose: GlassPose | null) => ArrayBuffer;
+  oracle: (pose: GlassPose | null) => GlassEstimator;
+}
+
+/** Preserve the formula families' subject precedence. A Surface refusal
+ * on a point system is immaterial here, including nonlinear variations,
+ * schedules, and noncontractive intermediate morphs. */
+export function glassFamily(state: AppState): GlassFamily | null {
+  if (state.sphereInversion) {
+    const res = resolveSphereInversion(state.sphereInversion);
+    if (!res.ok) throw new Error(res.reasons.join(". "));
+    return res.construction.dim === 4 ? "sphereInv4" : "sphereInv";
+  }
+  if (state.mengerTwist) {
+    const res = resolveMengerTwist(state.mengerTwist);
+    if (!res.ok) throw new Error(res.reasons.join(". "));
+    return res.construction.dim === 4 ? "menger4" : "menger";
+  }
+  if (state.sphairahedron) {
+    const res = resolveSphairahedron(state.sphairahedron);
+    if (!res.ok) throw new Error(res.reasons.join(". "));
+    return res.construction.dim === 4 ? "sphaira4" : "sphaira";
+  }
+  return glassForwardCore(state);
+}
+
+function view(pose: GlassPose | null) {
+  if (!pose) throw new Error("Missing Glass slice pose.");
+  return { rotor: pose.rotor, w0: pose.slice, sliceHalfW: 0 };
+}
+
+type Formula = Pick<GlassFormula, "maps" | "params"> & {
+  radius: number;
+  center?: readonly number[];
+  stepScale: number;
+  trap?: ResolvedShapeTrap | null;
+  faceCount?: number;
+  generationSlots?: number;
+  sphereInversionShape?: SurfaceGpuKernelOptions["sphereInversionShape"];
+} & ({ distance: (p: Vec3) => number } | { distance4: (p: Vec4) => number });
+
+function formula(state: AppState, family: GlassFamily): Formula {
+  const run = { itemCount: 1 };
+  const trap = state.shapeTrap ? resolveShapeTrap(state.shapeTrap) : null;
+  const system = [
+    state.transforms,
+    state.finalTransform ?? null,
+    state.symmetry,
+    state.chainTwist ?? null,
+  ] as const;
+  switch (family) {
+    case "escape": {
+      const de = buildEscapeDE(...system);
+      return {
+        radius: de.boundingRadius,
+        stepScale: ESCAPE_STEP_SCALE,
+        trap,
+        distance: (p) => estimateEscapeDistance(de, p, undefined, trap),
+        maps: packEscapeGpuMaps(de),
+        params: () => packEscapeGpuParams(de, run, null, trap),
+      };
+    }
+    case "escape4": {
+      const de = buildEscapeDE4(...system);
+      return {
+        radius: de.boundingRadius,
+        stepScale: ESCAPE_STEP_SCALE,
+        trap,
+        distance4: (p) => estimateEscapeDistance4(de, p, undefined, trap),
+        maps: packEscape4GpuMaps(de),
+        params: (p) => packEscape4GpuParams(de, view(p), run, null, trap),
+      };
+    }
+    case "bulb": {
+      const de = buildBulbDE(...system);
+      return {
+        radius: de.boundingRadius,
+        stepScale: BULB_STEP_SCALE,
+        trap,
+        distance: (p) => estimateBulbDistance(de, p),
+        params: () => packBulbGpuParams(de, run, null, trap),
+      };
+    }
+    case "menger":
+    case "menger4": {
+      const res = state.mengerTwist && resolveMengerTwist(state.mengerTwist);
+      if (!res?.ok) throw new Error("Invalid Menger construction.");
+      if (family === "menger4") {
+        const de = buildMengerDE4(res.construction);
+        return {
+          radius: de.visibleBoundingRadius,
+          stepScale: de.stepScale,
+          distance4: (p) => estimateMengerDistance4(de, p),
+          params: (p) => packMenger4GpuParams(de, view(p), run),
+        };
+      }
+      const de = buildMengerDE(res.construction);
+      return {
+        radius: de.visibleBoundingRadius,
+        stepScale: de.stepScale,
+        distance: (p) => estimateMengerDistance(de, p),
+        params: () => packMengerGpuParams(de, run),
+      };
+    }
+    case "sphaira":
+    case "sphaira4": {
+      const res =
+        state.sphairahedron && resolveSphairahedron(state.sphairahedron);
+      if (!res?.ok) throw new Error("Invalid sphairahedron construction.");
+      const stepScale = SPHAIRAHEDRON_STEP_SCALE;
+      if (family === "sphaira4") {
+        const de = buildSphairahedronDE4(res.construction);
+        return {
+          radius: de.boundingRadius,
+          center: de.boundCenter,
+          faceCount: de.faceCount,
+          stepScale,
+          distance4: (p) => estimateSphairahedronDistance4(de, p),
+          maps: packSphairaGpuTables(de),
+          params: (p) => packSphaira4GpuParams(de, view(p), run),
+        };
+      }
+      const de = buildSphairahedronDE(res.construction);
+      return {
+        radius: de.boundingRadius,
+        center: de.boundCenter,
+        faceCount: de.faceCount,
+        stepScale,
+        distance: (p) => estimateSphairahedronDistance(de, p),
+        maps: packSphairaGpuTables(de),
+        params: () => packSphairaGpuParams(de, run),
+      };
+    }
+    case "sphereInv":
+    case "sphereInv4": {
+      const res =
+        state.sphereInversion && resolveSphereInversion(state.sphereInversion);
+      if (!res?.ok) throw new Error("Invalid sphere inversion construction.");
+      const de =
+        family === "sphereInv4"
+          ? buildSphereInversionDE4(res.construction)
+          : buildSphereInversionDE(res.construction);
+      const tables = packSphereInversionGpuTables(de);
+      const shared = {
+        radius: de.boundingRadius,
+        stepScale: SPHERE_INVERSION_STEP_SCALE,
+        maps: tables.data,
+        generationSlots: sphereInversionGenerationSlots(de.depth),
+        sphereInversionShape: {
+          generators: tables.generatorCount,
+          depth: tables.depth,
+        },
+      };
+      return family === "sphereInv4"
+        ? {
+            ...shared,
+            distance4: (p) => estimateSphereInversionDistance4(de, p),
+            params: (p) => packSphereInversion4GpuParams(tables, view(p), run),
+          }
+        : {
+            ...shared,
+            distance: (p) => estimateSphereInversionDistance(de, p),
+            params: () => packSphereInversionGpuParams(tables, run),
+          };
+    }
+  }
+}
+
+export function glassFormula(
+  state: AppState,
+  family: GlassFamily,
+): GlassFormula {
+  const f = formula(state, family);
+  const c = f.center;
+  const center: Vec4 = c ? [c[0], c[1], c[2], c[3] ?? 0] : [0, 0, 0, 0];
+  const ball = { center, radius: f.radius, extent: f.radius };
+  const color =
+    state.surface.colorSource === "shapeTrap" && !f.trap
+      ? "transform"
+      : state.surface.colorSource;
+  const lut = color === "transform" ? null : surfaceColorLUT(state);
+  const palette: Vec3[] = lut
+    ? Array.from({ length: lut.length / 3 }, (_, i) => [
+        lut[i * 3],
+        lut[i * 3 + 1],
+        lut[i * 3 + 2],
+      ])
+    : f.faceCount
+      ? sphairahedronShadeSlots(f.faceCount).colors
+      : f.generationSlots
+        ? sphereInversionShadeSlots(f.generationSlots).colors
+        : surfaceSlotColors(state.transforms, [
+            surfaceForwardSlot(state.transforms),
+          ]);
+  const key = JSON.stringify([
+    family,
+    state.transforms,
+    state.finalTransform,
+    state.symmetry,
+    state.chainTwist,
+    state.mengerTwist,
+    state.sphairahedron,
+    state.sphereInversion,
+    f.trap,
+    color,
+    palette,
+  ]);
+  return {
+    key,
+    params: f.params,
+    maps: f.maps,
+    palette,
+    ...glassFormulaKernels(
+      family,
+      color,
+      f.trap ?? null,
+      f.sphereInversionShape,
+    ),
+    ball,
+    fourD: "distance4" in f,
+    oracle(pose) {
+      const { stepScale } = f;
+      if ("distance" in f) return { family, stepScale, distance: f.distance };
+      const { rotor, w0 } = view(pose);
+      const inverse = rotor.map(
+        (_, i) => rotor[(i % 4) * 4 + Math.floor(i / 4)],
+      );
+      return {
+        family,
+        stepScale,
+        distance: (p) => f.distance4(dielectricIntrinsicPoint(inverse, w0, p)),
+      };
+    },
+  };
+}

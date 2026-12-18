@@ -1313,10 +1313,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   (camera, backdrop, floor, palette and per-transform optics included) and
   arms the Surface entry, the Lit interiors' contract one material over.
   The **Glass** optgroup also holds the CURVED glass starters, **Glass
-  Pearls** and **Glass Cross Pearls (4D)**: sphere-inversion scenes whose
-  Material row is Glass, over the same checker floor. They render glass on
-  WebGPU compute only, and a full-quality settle takes minutes rather than
-  seconds; Points draws them opaque. **Glass beads fractal (3D)**, **Glass
+  Pearls** and **Glass Cross Pearls (4D)**: sphere-inversion scenes that open
+  in Glass over their checker floor. Ball and shell seeds through depth 8
+  use exact Clear glass and the scene's own surroundings. Cut-shell Vaults
+  use the rounded skin. WebGPU is required for Glass. **Glass beads fractal (3D)**, **Glass
   rings fractal (3D)** and **Glass beads fractal (4D)** are the glass
   fractal: the Sierpinski tetrahedron's corners stamping one bead or ring
   over the Levels band 0 to 2, every transform glass, the 4D twin at the

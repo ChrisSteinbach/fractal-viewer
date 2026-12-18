@@ -32,11 +32,11 @@ they say more.
   set), step scale 1, the cutoff contract; f64 only, pinned by
   `sphere-inversion-oracle.ts`. SURFACE routes to bench-pinned WGSL
   `sphereInv`/`sphereInv4`; `SURFACE_SPHERE_INVERSION` (3D GLSL fallback)
-  admits PER CONSTRUCTION (WebGL2's block); 4D, `icosidodec30` and GLASS
-  are COMPUTE-ONLY under one subject phrase. GLASS: per-GENERATION
-  `materials`; backend `sphereInversion` (signed field + membership gate),
-  ball/shell seeds to depth 8, any generator count (resumable trace):
-  safe; 4D meets every envelope line, 3D all but preview.
+  admits PER CONSTRUCTION (WebGL2's block). Native 4D and constructions
+  past those caps need compute. Glass uses the signed `sphereInversion`
+  transport for ball and shell seeds through depth 8, including the
+  600-cell. Per-generation optical materials are read in Glass mode.
+  The two cut-shell Vaults and deeper constructions use the formula skin.
   Kaleidoscope/lens/per-transform finishes DORMANT; tiling, balloon, trap,
   slab REFUSE. POINTS draws the same set; Flame/Solid REFUSE. CONTROLS:
   Scene / Look (`sphere-inversion-controls.ts`); replaced sections

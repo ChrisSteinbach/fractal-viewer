@@ -9,11 +9,11 @@ import {
   PRESET_SPHERE_INVERSIONS,
   sierpinskiTetrahedron,
 } from "../fractal/presets";
-import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import {
   SPHERE_INVERSION_GLASS_MAX_DEPTH,
-  sphereInversionGlassAdmission,
+  glassUsesExactSpheres,
+  sphereInversionGlassMaterials,
   surfaceClosedSolidAdmitted,
   surfaceCondensationSolidAdmitted,
   surfaceOpticsOutlook,
@@ -494,83 +494,48 @@ describe("surfaceOpticsOutlook — the panel note's document mirror", () => {
   });
 });
 
-describe("sphereInversionGlassAdmission (the sphere-inversion glass routing)", () => {
-  const glass = [{ optics: { model: "dielectric" as const } }];
-  const admit = (block: SphereInversionAuthored, compute = true) => {
-    const r = resolveSphereInversion(block);
-    if (!r.ok) throw new Error(r.reasons.join("; "));
-    return sphereInversionGlassAdmission(block, r.construction, compute);
-  };
-
-  it("has nothing to decide for a block that authors no glass", () => {
-    expect(admit({ arrangement: "oct6" })).toBeUndefined();
-    expect(
-      admit({ arrangement: "oct6", materials: [{ finish: { metalness: 1 } }] }),
-    ).toBeUndefined();
+describe("exact Glass for sphere inversion", () => {
+  it("uses the formula skin for the two cut-shell Vaults and exact transport for the other presets", () => {
+    const formula = Object.entries(PRESET_SPHERE_INVERSIONS)
+      .filter(([, factory]) => !glassUsesExactSpheres(factory()))
+      .map(([name]) => name);
+    expect(formula).toEqual(["inversionVault", "inversionVault4"]);
   });
 
-  it("pins every shipped preset's leaf: 3D ball and shell seeds admit, the cut-shell vaults refuse, the 600-cell admits", () => {
-    const leaves: Record<string, string | true> = {};
-    for (const [name, factory] of Object.entries(PRESET_SPHERE_INVERSIONS)) {
-      const verdict = admit({ ...factory(), materials: glass });
-      leaves[name] = verdict!.admitted ? true : verdict!.reason;
-    }
-    const seeds = "glass is available for ball and shell seeds";
-    expect(leaves).toEqual({
-      inversionPearls: true,
-      inversionCubePearls: true,
-      inversionVault: seeds,
-      inversionLace: true,
-      inversionTetraFrame: true,
-      inversionDodecaWindows: true,
-      inversionRhombiLace: true,
-      inversionIcosidodecaStar: true,
-      inversionVault4: seeds,
-      inversionMedallions4: true,
-      glassPearls: true,
-      glassPearls4: true,
-    });
-  });
-
-  it("admits every 4D arrangement, the 600-cell's 120 generators included", () => {
-    for (const arrangement of ["cross8", "tess16", "cell24", "cell600"]) {
+  it("admits reviewed depths for ball and shell seeds in both dimensions", () => {
+    for (const arrangement of [
+      "oct6",
+      "cross8",
+      "tess16",
+      "cell24",
+      "cell600",
+    ]) {
       expect(
-        admit({
+        glassUsesExactSpheres({
           arrangement,
           seed: { kind: "shell" },
-          depth: 2,
-          materials: glass,
+          depth: SPHERE_INVERSION_GLASS_MAX_DEPTH,
         }),
-      ).toEqual({ admitted: true });
+      ).toBe(true);
+      expect(
+        glassUsesExactSpheres({
+          arrangement,
+          depth: SPHERE_INVERSION_GLASS_MAX_DEPTH + 1,
+        }),
+      ).toBe(false);
     }
   });
 
-  it("admits up to the depth the look gate swept, and not past it", () => {
-    const at = (depth: number) =>
-      admit({ arrangement: "oct6", depth, materials: glass });
-    expect(at(SPHERE_INVERSION_GLASS_MAX_DEPTH)).toEqual({ admitted: true });
-    expect(at(0)).toEqual({ admitted: true });
-    expect(at(SPHERE_INVERSION_GLASS_MAX_DEPTH + 1)).toEqual({
-      admitted: false,
-      reason: `glass is available up to depth ${SPHERE_INVERSION_GLASS_MAX_DEPTH}`,
-    });
-  });
-
-  it("refuses without compute: the backend has no fragment twin in either dimension", () => {
-    for (const arrangement of ["oct6", "cross8"]) {
-      expect(admit({ arrangement, materials: glass }, false)).toEqual({
-        admitted: false,
-        reason: "glass needs WebGPU compute, which is unavailable here",
-      });
-    }
-  });
-
-  it("reads glass on any generation's material, not only the first", () => {
-    expect(
-      admit({
-        arrangement: "oct6",
-        materials: [{}, { optics: { model: "dielectric" } }],
-      }),
-    ).toEqual({ admitted: true });
+  it("preserves authored optical media and supplies dielectric defaults without editing the document", () => {
+    const authored: SphereInversionAuthored = {
+      arrangement: "oct6",
+      materials: [{ finish: { metalness: 1 } }],
+    };
+    const glass = sphereInversionGlassMaterials(authored);
+    expect(glass.materials).toEqual([
+      { finish: { metalness: 1 }, optics: { model: "dielectric" } },
+    ]);
+    expect(authored.materials).toEqual([{ finish: { metalness: 1 } }]);
+    expect(sphereInversionGlassMaterials(glass)).toBe(glass);
   });
 });

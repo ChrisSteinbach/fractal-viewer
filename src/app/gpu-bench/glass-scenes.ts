@@ -14,10 +14,14 @@ import { PRESET_VIEWS, type Preset } from "../../fractal/presets";
 import type { Vec3 } from "../../fractal/types";
 import {
   GlassCompute,
+  fillGlassFormula,
+  glassFormulaBindings,
   glassQuality,
   type GlassPicture,
   type GlassResult,
 } from "../glass-compute";
+import { glassFamily, glassFormula } from "../glass-source";
+import { packGlassParams } from "../../fractal/glass-gpu";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
@@ -113,10 +117,15 @@ export function glassScene(
   height: number,
   software: boolean,
 ): GlassPicture {
+  const state = presetLoadState(initialState(true), key);
+  const family = glassFamily(state);
+  const formula = family ? glassFormula(state, family) : undefined;
   const system = glassPresetSystem(key);
-  const view = APPROVED[key];
-  const pose = system.fourD ? (view?.pose ?? presetPose(key)) : null;
-  const ball = glassFit(system);
+  const authoredCamera = formula ? PRESET_VIEWS[key]?.camera : undefined;
+  const view: View | undefined = APPROVED[key] ?? authoredCamera;
+  const pose =
+    (formula?.fourD ?? system.fourD) ? (view?.pose ?? presetPose(key)) : null;
+  const ball = formula?.ball ?? glassFit(system);
   const { center, extent } = glassGrid(ball, pose);
   const fov = view?.fov ?? 34;
   const target = view?.target ?? center;
@@ -130,6 +139,7 @@ export function glassScene(
   const settings = { look };
   return {
     system,
+    formula,
     ball,
     pose,
     settings,
@@ -266,6 +276,64 @@ export async function glassSpeed(engine: GlassCompute, picture: GlassPicture) {
     movingWorstMs: Math.max(...frames),
     settledMs: middle(settled),
   };
+}
+
+/** One fixture per formula core. The full preset sweep uses the same
+ * classification and includes the exact sphere-inversion sessions. */
+export const GLASS_FORMULA_FIXTURES = [
+  ["escape", "mandelboxClassic"],
+  ["escape4", "mandelboxBrick"],
+  ["bulb", "mandelbulbClassic"],
+  ["menger", "mengerCarve"],
+  ["menger4", "mengerCarve4"],
+  ["sphaira", "sphairaQuasisphere"],
+  ["sphaira4", "sphairaOrb4"],
+  ["sphereInv", "inversionVault"],
+  ["sphereInv4", "inversionVault4"],
+] as const satisfies readonly [string, Preset][];
+
+export async function glassFillTimes(
+  engine: GlassCompute,
+  key: Preset,
+  size: number,
+) {
+  const picture = glassScene(key, "colored", 800, 660, engine.gpu.software);
+  const formula = picture.formula;
+  if (!formula) throw new Error(`${key} has no Glass formula`);
+  const gpu = engine.gpu;
+  return gpu.job(async () => {
+    const grid = glassGrid(picture.ball, picture.pose, picture.settings, size);
+    const uniform = gpu.upload(
+      "formula probe params",
+      packGlassParams(grid, picture.frame, 16),
+      true,
+    );
+    const cells = gpu.buffer("formula probe cells", size ** 3 * 4);
+    const bindings = glassFormulaBindings(gpu, formula, picture.pose);
+    await fillGlassFormula(gpu, formula, uniform, cells, bindings, size);
+    await gpu.device.queue.onSubmittedWorkDone();
+    const times = [];
+    for (const skip of [true, false]) {
+      const trials = [];
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        await fillGlassFormula(
+          gpu,
+          formula,
+          uniform,
+          cells,
+          bindings,
+          size,
+          undefined,
+          skip,
+        );
+        await gpu.device.queue.onSubmittedWorkDone();
+        trials.push(performance.now() - start);
+      }
+      times.push(middle(trials));
+    }
+    return { skippedMs: times[0], fullMs: times[1] };
+  });
 }
 
 export async function glassPng(result: GlassResult): Promise<string> {

@@ -3,13 +3,14 @@
 A fractal's points grow a smooth, closed skin, and light bends through it.
 Clear is plain glass. Colored tints the glass with the map colors. Sealed
 shows a matte, map-colored fractal inside the clear coating. All three work
-in 3D and 4D, for any scene whose points spread out.
+in 3D and 4D.
 
 The Glass mode uses the WebGPU engine in the app. The 54 map-based presets
-include the 15 explorer attractors Surface refuses. The remaining 40 get a
-reason at the mode button.
-The studio room and the scene's own surroundings are selectable. The older
-Surface transmission controls keep serving their existing materials.
+include the 15 explorer attractors Surface refuses. The escape-time family,
+Mandelbulbs, Menger carves, sphairahedra and both cut-shell Vaults seed the
+same rounded skin with a formula. Ten sphere-inversion presets use exact
+Clear glass through the same mode button. Exact Glass uses the scene's
+surroundings. The rounded skin offers studio or scene surroundings.
 
 | File                                | What it holds                                       |
 | ----------------------------------- | --------------------------------------------------- |
@@ -79,7 +80,85 @@ angle. 800×660, RX 7900 XTX:
 The first column comes from the prototype, whose control was 1.98 and 2.62.
 The accepted limit is 1.10 times the control.
 
-## Sealed
+## Formula-backed scenes
+
+The family builders supply the ball's center, scale and extent. The formulas,
+GPU tables, and live rotor and world slice are shared with Surface. A query
+near the set offers a cost that vanishes at the solid, then increases
+continuously through the seed band as it moves away. The three nearest-site
+passes propagate those offers in Euclidean grid units and the usual blur
+rounds the resulting coating. A block-center test can exclude blocks of
+8³ sites using the half diagonal plus the seed band's reach.
+
+Colored uses Surface's color channel, including trap colors on the
+escape-time chains, per-face colors for sphairahedra, and generation colors
+for the Vaults. Sealed uses the native march and a pixel-scale hit tolerance
+inside the coating. The point coverage grid and its 8× close-up limit apply
+to the map presets.
+
+### Formula fill times
+
+RX 7900 XTX, Chrome on the real adapter, quiet GPU baseline. Each entry is
+the median of three warm fills, including submission and completion.
+These timings cover seed evaluation only. The Euclidean passes, blur,
+lighting and ray trace run afterward.
+
+| Core                | Fixture              | 72³ skipped / full (ms) | 96³ skipped / full (ms) | 160³ skipped / full (ms) |
+| ------------------- | -------------------- | ----------------------: | ----------------------: | -----------------------: |
+| Escape 3D           | Mandelbox            |             5.79 / 5.17 |             8.62 / 7.13 |            40.34 / 38.48 |
+| Escape 4D           | Mandelbox Brick      |             4.78 / 4.95 |             6.17 / 3.24 |            34.62 / 39.83 |
+| Bulb                | Mandelbulb           |             1.17 / 5.68 |             2.41 / 2.44 |            11.68 / 13.87 |
+| Menger 3D           | Twisted Menger Carve |             0.85 / 0.80 |           12.89 / 11.76 |             8.47 / 15.16 |
+| Menger 4D           | Twisted Hyper-Menger |             5.42 / 3.65 |             1.56 / 6.79 |            11.53 / 41.44 |
+| Sphaira 3D          | Quasi-Sphere         |             5.52 / 5.42 |            13.14 / 6.34 |            22.35 / 37.09 |
+| Sphaira 4D          | Hexagram Orb (4D)    |             5.51 / 0.95 |             2.43 / 1.83 |            37.00 / 12.67 |
+| Sphere inversion 3D | Octahedral Vault     |             5.48 / 5.50 |           10.62 / 11.11 |            38.08 / 23.94 |
+| Sphere inversion 4D | 600-Cell Vault       |           11.35 / 11.73 |           25.00 / 25.34 |          109.94 / 103.44 |
+
+Moving 4D formula previews cap the coating grid at 96³. A parked frame
+uses 160³ on hardware. Block skipping preserved all seeds in the 32³ CPU
+and GPU fixtures. Its timing varies by subject and grid size, with a large
+gain for the settled Menger carves and extra cost on the 4D sphairahedron.
+Repeat with `node scripts/glass-engine.probe.mjs --only=fill --sizes=72,96,160`.
+
+`npm run bench:gpu -- --glass-only` passed on the RX 7900 XTX and SwiftShader
+with one row for each of the nine formula cores. CPU and GPU agreed on
+seed occupancy at all sites. The largest mean normalized cost error across
+rows was 0.00000435 against a 0.0001 limit. Skipped and exhaustive fills
+matched within each device. The existing point and Sealed agreement rows also passed.
+
+### Formula shimmer
+
+RX 7900 XTX, 800 × 660, the same three 0.002-radian steps and 24 samples
+per step as the point-backed test. Values are 4D-turn shimmer divided by
+camera-only shimmer. The moving run uses the 96³ coating grid at the
+same measurement raster.
+
+| Scene                | Settled Clear | Settled Sealed | Moving Clear | Moving Sealed |
+| -------------------- | ------------: | -------------: | -----------: | ------------: |
+| Mandelbox Brick      |          2.77 |           1.25 |         2.95 |          1.34 |
+| Mandelbox Column     |          2.23 |           1.16 |         2.35 |          1.31 |
+| Brick Rosette        |          2.14 |           1.18 |         2.43 |          1.26 |
+| Hybrid Shells        |          2.38 |           1.86 |         2.45 |          1.98 |
+| Turned Shells        |          2.24 |           1.82 |         2.47 |          2.13 |
+| Twisted Hyper-Menger |          0.81 |           0.88 |         0.87 |          0.82 |
+| Hexagram Orb (4D)    |          0.66 |           1.02 |         1.43 |          0.82 |
+
+The five escape presets exceed the 1.10 limit, as does moving Clear on
+Hexagram Orb. A five-query wider seed band in the W direction reduced
+some ratios and left Mandelbox Brick Clear at 2.19. With the single-slice
+seed band, maximum Thickness and Smoothness gave 3.00 on the same row.
+The renderer keeps the single-slice offers and the shared Glass defaults.
+
+### Exact sphere inversion
+
+At 960 × 540 and one antialias sample, the Glass Pearls and Glass Cross
+Pearls (4D) frames matched the original Surface transport screenshots
+pixel for pixel. Their share links reproduced those frames and the three-band
+PNG matched the single-band PNG in both dimensions. The 4D gate also scrubbed
+the live slice and checked the visible zero-thickness restriction.
+
+## Point-backed Sealed
 
 The coating defaults to 9% of the fitted radius. The same seeded chaos game
 also fills a finer lattice. Each site keeps the strongest of the eight-corner
@@ -153,7 +232,8 @@ strips of whole workgroups. Small strips cost a fast card twice the time and
 large ones could hang a slow one, so after the first the strips follow the
 speed the card just showed, aiming at 50 ms. A limit of 2^21 pixels applies
 last, because an easy view says nothing about the next one. Full HD at 64
-samples went from 1.10 s to 0.47 s on Menger Sponge with this.
+samples went from 1.10 s to 0.47 s on Menger Sponge with this. Formula-backed
+Sealed caps submissions at 16,384 pixels and splits wide strips into columns.
 
 ## Speed
 

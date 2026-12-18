@@ -1,3 +1,4 @@
+import { glassForwardCore } from "./surface-eligibility";
 import { systemPartsAreNonFlat } from "../fractal/affine4";
 import {
   appendTransform,
@@ -3636,22 +3637,21 @@ export function sceneIsNonFlat(state: AppState): boolean {
   );
 }
 
-/**
- * The dimensionality of what the ACTIVE render mode draws, which the panel's
- * dimensional gating (4D view rows, 4D color, the legend, the title)
- * describes: {@link sceneIsNonFlat} in Surface and Points, the two modes that
- * draw a sphere-inversion block's seed orbit (Points through the exact
- * boundary sampler), and {@link systemIsNonFlat} in Flame and Solid, which
- * refuse the block and whose engines must follow the preserved transforms'
- * flatness (`scene-dimension.ts`'s module doc). Without a block the two agree
- * everywhere.
- */
+/** The active renderer's dimensionality for View controls and the legend.
+ * Surface, Points and Glass all read the scene's subject. Points and rounded
+ * Glass also draw the point lift when the subject is a transform system. */
 export function displayedIsNonFlat(state: AppState): boolean {
   if (state.renderMode === "surface") return sceneIsNonFlat(state);
-  if (state.renderMode === "glass") return systemIsNonFlat(state);
-  if (state.renderMode === "points") {
-    // Points draws the lift: sceneIsNonFlat's subject order with the
-    // depth lift as the transform system's fourth input.
+  if (
+    state.renderMode === "glass" &&
+    !state.sphereInversion &&
+    !state.mengerTwist &&
+    !state.sphairahedron
+  ) {
+    const formula = glassForwardCore(state);
+    if (formula) return formula === "escape4";
+  }
+  if (state.renderMode === "points" || state.renderMode === "glass") {
     return scenePartsAreNonFlat(
       state.transforms,
       state.finalTransform ?? null,

@@ -5,7 +5,7 @@ import {
   type GlassPicture,
   type GlassResult,
 } from "./glass-compute";
-import { GLASS_SAMPLES, type GlassPose } from "../fractal/glass";
+import { GLASS_SAMPLES, glassGrid, type GlassPose } from "../fractal/glass";
 import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
 import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../fractal/glass-core";
 import {
@@ -201,7 +201,8 @@ import {
   type SurfaceLook,
 } from "./surface-look-morph";
 import {
-  sphereInversionGlassAdmission,
+  glassUsesExactSpheres,
+  sphereInversionGlassMaterials,
   surfaceClosedSolidAdmitted,
   surfaceCondensationSolidAdmitted,
   surfaceOpticsOutlook,
@@ -978,6 +979,16 @@ async function main(): Promise<void> {
   setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
+  let surfacePresentationMode: "surface" | "glass" = "surface";
+
+  function surfaceActive(): boolean {
+    return state.renderMode === surfacePresentationMode;
+  }
+
+  function roundedGlassActive(): boolean {
+    return state.renderMode === "glass" && surfacePresentationMode !== "glass";
+  }
+
   let glassAdapterAvailable = SurfaceComputeRenderer.supported();
   let glassDoorState: AppState | undefined;
   let glassDoorReason: string | null = null;
@@ -987,9 +998,10 @@ async function main(): Promise<void> {
       glassDoorState = state;
       glassDoorReason = glassDocumentRefusal(state);
     }
-    const reason = glassAdapterAvailable
-      ? glassDoorReason
-      : GLASS_WEBGPU_REASON;
+    const exact = glassUsesExactSpheres(state.sphereInversion);
+    const available =
+      glassAdapterAvailable && (!exact || surfaceComputeAvailable());
+    const reason = available ? glassDoorReason : GLASS_WEBGPU_REASON;
     ui.setGlassEligibility(reason);
     return reason;
   }
@@ -3307,8 +3319,8 @@ async function main(): Promise<void> {
           // on machine speed. Waiting out the build pins every exported
           // surface frame to the same (grid-assisted, deterministically
           // built) march.
-          if (state.renderMode === "surface") await surfaceGrid.settle();
-          if (state.renderMode === "glass") {
+          if (surfaceActive()) await surfaceGrid.settle();
+          if (roundedGlassActive()) {
             const flight = glassFlight;
             if (flight) {
               await flight.ready.catch(() => undefined);
@@ -3371,11 +3383,7 @@ async function main(): Promise<void> {
           // so a gliding leg exported each frame at the previous frame's
           // rotor and slice. The glide samples by absolute time, so
           // tickRender's own advance later this frame lands on the same pose.
-          if (
-            state.renderMode === "surface" &&
-            surfaceSessionIs4D &&
-            fourDTween.active
-          ) {
+          if (surfaceActive() && surfaceSessionIs4D && fourDTween.active) {
             advanceFourDPose(0);
             pushSurface4View();
           }
@@ -3384,7 +3392,7 @@ async function main(): Promise<void> {
           // task-crossing awaits happen here, and tickRender's force paint
           // stays the final synchronous act before the encode (the
           // drawing-buffer/composite rule in OfflineExportDeps).
-          if (state.renderMode === "surface" && surfaceComputeRenderer) {
+          if (surfaceActive() && surfaceComputeRenderer) {
             await ensureSurfaceComputeForceFrame();
           }
           tickRender(frameNowMs, true);
@@ -3498,7 +3506,7 @@ async function main(): Promise<void> {
   let lastProjectionSnapshot: number[] | null = null;
 
   function nonFlatOfActiveRenderSession(): boolean {
-    if (state.renderMode === "surface") return surfaceSessionIs4D;
+    if (surfaceActive()) return surfaceSessionIs4D;
     if (state.renderMode === "solid") return activeSolidNonFlat;
     return activeFlameNonFlat;
   }
@@ -3621,7 +3629,7 @@ async function main(): Promise<void> {
     const clipMode = state.renderMode;
     const flameMode = state.renderMode === "flame";
     const solidMode = state.renderMode === "solid";
-    const surfaceMode = state.renderMode === "surface";
+    const surfaceMode = surfaceActive();
     // The committed-pose guard: skip a frame whose motion advanced to
     // exactly the last committed pose (a zero-advance edge — a paused
     // tumble at a degenerate dt). Committing an identical pose would make
@@ -4239,7 +4247,7 @@ async function main(): Promise<void> {
         ? flameSession
         : state.renderMode === "solid"
           ? solidSession
-          : state.renderMode === "glass"
+          : roundedGlassActive()
             ? glassSession
             : surfaceSession;
     return session.hasFirstFrame ? null : state.renderMode;
@@ -4263,7 +4271,13 @@ async function main(): Promise<void> {
       state.renderMode !== "points" && thumbnailGapMode() === null
         ? state.renderMode
         : "points";
-    return scene.captureThumbnail(mode);
+    return snapshotThumbnail(mode);
+  }
+
+  function snapshotThumbnail(mode: RenderMode): string {
+    return scene.captureThumbnail(
+      mode === "glass" && surfaceActive() ? "surface" : mode,
+    );
   }
 
   // What "📍 Add keyframe" and a loaded row's Replace capture — ONE capture,
@@ -4353,7 +4367,7 @@ async function main(): Promise<void> {
     });
     pendingThumbnailPatches = keep;
     if (apply.length === 0) return;
-    const thumbnail = scene.captureThumbnail(mode);
+    const thumbnail = snapshotThumbnail(mode);
     let patchedCollection = false;
     let patchedTimeline = false;
     for (const patch of apply) {
@@ -5518,7 +5532,7 @@ async function main(): Promise<void> {
     const surfaceDetail = scene.setSurfaceZoomMagnification(magnification);
     const zoom = `Zoom ${formatZoomMagnification(magnification)}×`;
     let status = zoom;
-    if (state.renderMode === "surface") {
+    if (surfaceActive()) {
       status += ` · detail depth ${String(surfaceDetail.depth)}/${String(MAX_DEEP_ZOOM_SURFACE_DEPTH)}`;
     } else if (state.renderMode === "points") {
       status += " · existing point sample";
@@ -5532,7 +5546,7 @@ async function main(): Promise<void> {
 
     const limit = orbit.deepZoomLimitReached
       ? "numeric"
-      : state.renderMode === "surface" && surfaceDetail.capped
+      : surfaceActive() && surfaceDetail.capped
         ? "work"
         : null;
     if (limit === "numeric") status += " · numeric limit";
@@ -7347,7 +7361,7 @@ async function main(): Promise<void> {
       },
     )
       .then((renderer) => {
-        if (token !== surfaceCompileToken || state.renderMode !== "surface") {
+        if (token !== surfaceCompileToken || !surfaceActive()) {
           renderer.destroy();
           return;
         }
@@ -7378,7 +7392,9 @@ async function main(): Promise<void> {
         refreshGuides();
         refreshUi();
         surfaceSession.markFirstFrame();
-        noteRenderProgress("surface", 1, 1);
+        if (surfacePresentationMode === "surface")
+          noteRenderProgress("surface", 1, 1);
+        else notifyRenderSignal();
         scene.invalidate();
         // First frame without waiting for a camera nudge: entry invalidations
         // (the escape branch's framing glide included) fire while create() is
@@ -7396,7 +7412,7 @@ async function main(): Promise<void> {
         else surfaceSettlePending = true;
       })
       .catch((error: unknown) => {
-        if (token !== surfaceCompileToken || state.renderMode !== "surface") {
+        if (token !== surfaceCompileToken || !surfaceActive()) {
           return;
         }
         console.warn(
@@ -7522,10 +7538,7 @@ async function main(): Promise<void> {
                     total > 0 ? done / total : null;
                 },
                 onProgress: (pixels, layers, done, total) => {
-                  if (
-                    surfaceComputeRenderer !== renderer ||
-                    state.renderMode !== "surface"
-                  ) {
+                  if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
                     return;
                   }
                   scene.presentSurfaceComputeFrame(
@@ -7548,10 +7561,7 @@ async function main(): Promise<void> {
         );
         surfaceComputePreviewCompleting = false;
         surfaceComputePreviewProgress = null;
-        if (
-          surfaceComputeRenderer !== renderer ||
-          state.renderMode !== "surface"
-        ) {
+        if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
           return;
         }
         if (frame) {
@@ -7681,10 +7691,7 @@ async function main(): Promise<void> {
             surfaceComputeSettleProgress = total > 0 ? done / total : null;
         },
         onProgress: (pixels, layers, done, total) => {
-          if (
-            surfaceComputeRenderer === renderer &&
-            state.renderMode === "surface"
-          ) {
+          if (surfaceComputeRenderer === renderer && surfaceActive()) {
             scene.presentSurfaceComputeFrame(
               pixels,
               spec.width,
@@ -7708,10 +7715,7 @@ async function main(): Promise<void> {
           }
         },
       });
-      if (
-        surfaceComputeRenderer !== renderer ||
-        state.renderMode !== "surface"
-      ) {
+      if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
         return;
       }
       if (frame) {
@@ -7752,6 +7756,8 @@ async function main(): Promise<void> {
         // was the notice's original complaint surviving inside its own fix.
         const firstSettle = !surfaceSettled;
         surfaceSettled = true;
+        if (surfacePresentationMode === "glass")
+          noteRenderProgress("glass", 1, 1);
         const drawn = frame.counts.hit + frame.counts.plane;
         const rays = frame.width * frame.height;
         surfaceLightingVisibility = frame.lightingVisibility ?? null;
@@ -7977,8 +7983,8 @@ async function main(): Promise<void> {
    * explorer arm is reached by being in points mode, and by nothing else.
    */
   function planPngExport(scale: number): PngExportPlan {
-    if (state.renderMode === "glass") return glassPngPlan(scale);
-    if (state.renderMode === "surface") {
+    if (roundedGlassActive()) return glassPngPlan(scale);
+    if (surfaceActive()) {
       const size = scene.exportSize(scale);
       const dims = `${String(size.width)} × ${String(size.height)}`;
       // WHICH tracer owns the session is settled at the same instant as its
@@ -8010,7 +8016,7 @@ async function main(): Promise<void> {
           // missing hook.
           surfaceComputeRenderer?.cancel();
         },
-        ...exportWait.planRenderWait("surface"),
+        ...exportWait.planRenderWait(surfacePresentationMode),
         capture: (run) => {
           // Read at capture time, not plan time: awaitReady may have waited
           // out the compute gate, and that gate is what decides this.
@@ -8322,7 +8328,7 @@ async function main(): Promise<void> {
    * flight (skipping a running settle would only restart it).
    */
   function skipSurfacePreviewNow(): void {
-    if (state.renderMode !== "surface" || !surfaceSession.hasFirstFrame) {
+    if (!surfaceActive() || !surfaceSession.hasFirstFrame) {
       return;
     }
     if (surfaceComputeRenderer) {
@@ -8423,8 +8429,14 @@ async function main(): Promise<void> {
 
   const surfaceSessionDeps: RenderSessionDeps<never> = {
     start: () => {
+      const exactGlass = surfacePresentationMode === "glass";
       const preserveCamera =
-        preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
+        exactGlass || preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
+      if (exactGlass && !surfaceComputeAvailable()) {
+        ui.flashToast(GLASS_WEBGPU_REASON);
+        queueMicrotask(() => surfaceSession.exit());
+        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
+      }
       preserveSurfaceCameraOnNextEntry = false;
       surfaceLatticePresentation = null;
       // A forward arm names its object's radius at its camera fit, below.
@@ -8449,8 +8461,8 @@ async function main(): Promise<void> {
         state.symmetry,
         { computeAvailable: surfaceComputeAvailable() },
         state.schedule ?? null,
-        state.shapeTrap ?? null,
-        state.tiling ?? null,
+        exactGlass ? null : (state.shapeTrap ?? null),
+        exactGlass ? null : (state.tiling ?? null),
         state.condensationDepthBand,
         state.sphereInversion ?? null,
         state.finiteSolid ?? null,
@@ -8489,7 +8501,7 @@ async function main(): Promise<void> {
       // inverse descents, bounding for the forward orbits). resolveTiling
       // THROWS for a lattice block without that radius, so each arm below
       // resolves against its own DE — never here, where no DE exists yet.
-      const surfaceTilingSpec = state.tiling;
+      const surfaceTilingSpec = exactGlass ? undefined : state.tiling;
       if (
         surfaceTilingSpec &&
         isLatticeTilingSpec(surfaceTilingSpec) &&
@@ -8634,7 +8646,7 @@ async function main(): Promise<void> {
           // gate's kind rather than re-classifying. Balloon is the session
           // half of the refusal.
           const balloonRefusal = sphereInversionSessionRefusal({
-            balloonEcho: state.balloonEcho,
+            balloonEcho: !exactGlass && state.balloonEcho,
           });
           if (balloonRefusal) {
             ui.flashToast(balloonRefusal);
@@ -8653,10 +8665,8 @@ async function main(): Promise<void> {
           // null exactly when the WebGL arm can draw this construction: 4D
           // and any block past the arm's caps are compute-only, and the
           // phrase is the gate's own so the toast below cannot restate it.
-          const computeOnlySubject = sphereInversionComputeOnlySubject(
-            construction,
-            state.sphereInversion,
-          );
+          const computeOnlySubject =
+            sphereInversionComputeOnlySubject(construction);
           // CONSTRUCTION FIXED AT CREATE: the kernel tables pack from this
           // DE once, and a block edit restarts the session
           // (syncSphereInversionSurfaceSession).
@@ -8672,17 +8682,12 @@ async function main(): Promise<void> {
           // opaque and the gate note says why. The optical radius is the
           // estimator's origin-centred bounding radius, the ball the look
           // gate's transport measured against.
-          const glassAdmitted =
-            sphereInversionGlassAdmission(
-              state.sphereInversion!,
-              construction,
-              surfaceComputeAvailable(),
-            )?.admitted === true;
+          const authored = state.sphereInversion!;
           sessionMaterials = sphereInversionShadeSlots(
             sphereInversionGenerationSlots(de.depth),
-            state.sphereInversion,
+            exactGlass ? sphereInversionGlassMaterials(authored) : authored,
             de.boundingRadius,
-            glassAdmitted,
+            exactGlass,
           ).materials;
           sessionOpticsBackend =
             sessionMaterials?.optics === true ? "sphereInversion" : "estimator";
@@ -10045,8 +10050,11 @@ async function main(): Promise<void> {
         // the compute route the fragment materials stay untouched by the
         // session, so the uniform write is inert until a fallback re-enter
         // compiles one.
-        if (state.balloonEcho) syncBalloonPaletteToScene();
-        scene.setSurfaceBalloon(state.balloonEcho, state.balloonRadius);
+        if (!exactGlass && state.balloonEcho) syncBalloonPaletteToScene();
+        scene.setSurfaceBalloon(
+          !exactGlass && state.balloonEcho,
+          state.balloonRadius,
+        );
         // The session's authored materials — the arms' gated derivation
         // applied once for both engines: the fragment materials' lanes +
         // defines (inert until a WebGL session draws them) and the compute
@@ -10094,7 +10102,7 @@ async function main(): Promise<void> {
           .compileSurfaceMaterial()
           .then(() => {
             if (token !== surfaceCompileToken) return;
-            if (state.renderMode !== "surface") return;
+            if (!surfaceActive()) return;
             // compileAsync resolves on compile COMPLETION, not success —
             // prove the program draws before declaring the session live
             // (a crashed driver compiler reports only at first use).
@@ -10127,7 +10135,7 @@ async function main(): Promise<void> {
           })
           .catch((error: unknown) => {
             if (token !== surfaceCompileToken) return;
-            if (state.renderMode !== "surface") return;
+            if (!surfaceActive()) return;
             console.error(
               "Surface tracer failed to compile; returning to explorer.",
               error,
@@ -10162,8 +10170,8 @@ async function main(): Promise<void> {
     resetProgress: () => {
       // Instant render, but the flag must never carry stale-true across
       // sessions, like the flame/solid resets.
-      renderComplete.surface = false;
-      renderCoverage.surface = 0; // ...and its fraction form, like the flame/solid resets.
+      renderComplete[surfacePresentationMode] = false;
+      renderCoverage[surfacePresentationMode] = 0; // ...and its fraction form, like the flame/solid resets.
     },
     activate: () => {
       // The compile gate keeps the explorer image up until the tracer is
@@ -10178,7 +10186,7 @@ async function main(): Promise<void> {
       surfaceComputeSettledRayCensus = null;
       surfaceLightingVisibility = null;
       surfaceSettlePending = false;
-      state = setRenderMode(state, "surface");
+      state = setRenderMode(state, surfacePresentationMode);
       scene.setSurfaceDisplayActive(true);
       scene.setGuidesVisible(false);
       trackAutoBackground(); // see the flame session's activate
@@ -10188,7 +10196,8 @@ async function main(): Promise<void> {
       // when the compile gate in start() resolves and marks the first
       // frame, not here: the DE upload is instant, but the tracer program
       // may still be linking.
-      if (surfaceSession.hasFirstFrame) noteRenderProgress("surface", 1, 1);
+      if (surfaceSession.hasFirstFrame && surfacePresentationMode === "surface")
+        noteRenderProgress("surface", 1, 1);
     },
     deactivate: () => {
       scene.setSurfaceDisplayActive(false);
@@ -10203,6 +10212,7 @@ async function main(): Promise<void> {
       // percent must not greet the next one. Neither must its backend
       // detail token.
       ui.setSurfaceProgress(null);
+      if (surfacePresentationMode === "glass") ui.setGlassProgress("");
       surfaceWebglDetailToken = null;
       // A grid still building for this session is nobody's business once the
       // session ends — drop it so its late arrival can't touch the next
@@ -10225,8 +10235,9 @@ async function main(): Promise<void> {
       surfaceBlankNotice = null;
       // Reset only the mode this session owns — see the flame session's
       // deactivate for why this is not a blind write.
-      if (state.renderMode === "surface") {
+      if (surfaceActive()) {
         state = setRenderMode(state, "points");
+        surfacePresentationMode = "surface";
         trackAutoBackground(); // see the flame session's deactivate
         // Repaint the explorer over the last traced frame: the tracer shares
         // the one canvas and the same render-on-demand gate.
@@ -10246,7 +10257,7 @@ async function main(): Promise<void> {
     // rule captureThumbnail("surface") already follows for a save made here:
     // the last traced frame if there is one, the honest explorer render if
     // there is not.
-    onFirstFrame: () => applyPendingThumbnailPatches("surface"),
+    onFirstFrame: () => applyPendingThumbnailPatches(surfacePresentationMode),
   };
   // Every entry runs under an entering leg's departure system, when one is
   // set (withSurfaceEntrySystem).
@@ -10389,6 +10400,29 @@ async function main(): Promise<void> {
     },
     activate: () => {
       state = setRenderMode(state, "glass");
+      if (surfaceFitOwed) {
+        const formula = glassView.formulaFor(state);
+        if (formula) {
+          const fit = glassGrid(formula.ball, glassPose(), state.glass);
+          const [x, y, z] = fit.center;
+          const radius = fit.bound;
+          surfaceFitOwed = false;
+          cameraTween.fitToBounds(
+            {
+              minX: x - radius,
+              maxX: x + radius,
+              minY: y - radius,
+              maxY: y + radius,
+              minZ: z - radius,
+              maxZ: z + radius,
+              minR: 0,
+              maxR: radius,
+            },
+            { fov: scene.camera.fov, aspect: scene.camera.aspect },
+          );
+        }
+      }
+
       // Finish the preview from an ungoverned raster before Glass starts
       // applying its own moving resolution.
       governResolution(nowMs(), false);
@@ -10420,8 +10454,12 @@ async function main(): Promise<void> {
     onFirstFrame: () => applyPendingThumbnailPatches("glass"),
   });
 
+  function glassIsNonFlat(): boolean {
+    return glassView.formulaFor(state)?.fourD ?? systemIsNonFlat(state);
+  }
+
   function glassPose(): GlassPose | null {
-    if (!systemIsNonFlat(state)) return null;
+    if (!glassIsNonFlat()) return null;
     const rotor = fourDView.matrix();
     const support = scene.fourDWSupport(rotor);
     return {
@@ -10489,7 +10527,7 @@ async function main(): Promise<void> {
         return;
       }
     }
-    if (systemIsNonFlat(state)) {
+    if (glassIsNonFlat()) {
       if (fourDTween.active) advanceFourDPose(0);
       scene.setRot4(fourDView.matrix());
     }
@@ -10526,7 +10564,8 @@ async function main(): Promise<void> {
       );
       const { backgroundImage: image, ...frameSettings } = picture.frame;
       ui.setGlassZoomLimited(
-        picture.settings.look === "sealed" &&
+        !picture.formula &&
+          picture.settings.look === "sealed" &&
           glassCoreZoom(picture.ball.extent, orbit.target, camera) >
             GLASS_FOCUS_LIMIT,
       );
@@ -10562,13 +10601,18 @@ async function main(): Promise<void> {
       ...picture,
       frame: { ...picture.frame, ...size },
       quality: glassQuality(
-        picture.system.fourD,
+        picture.formula?.fourD ?? picture.system.fourD,
         device.gpu.software,
         rung,
         moving,
       ),
       preview: moving,
     };
+    if (moving && picture.formula?.fourD) {
+      // A 4D turn fills the entire field. Keep that work at the moving
+      // rung while the stationary frame returns to the full 160³ grid.
+      render.quality.size = Math.min(96, render.quality.size);
+    }
     const cancelled = () =>
       glassFlight !== flight ||
       flight.capture ||
@@ -10656,7 +10700,7 @@ async function main(): Promise<void> {
           await flight.drawing;
           if (glassFlight !== flight || run.cancelled) return null;
           picture.quality = glassQuality(
-            picture.system.fourD,
+            picture.formula?.fourD ?? picture.system.fourD,
             device.gpu.software,
           );
           const canvas = document.createElement("canvas");
@@ -10789,8 +10833,12 @@ async function main(): Promise<void> {
     }
     if (state.renderMode === "flame") flameSession.exit();
     else if (state.renderMode === "solid") solidSession.exit();
-    else if (state.renderMode === "surface") surfaceSession.exit();
-    else if (state.renderMode === "glass") glassSession.exit();
+    else if (surfaceActive()) surfaceSession.exit();
+    else if (roundedGlassActive()) glassSession.exit();
+    surfacePresentationMode =
+      target === "glass" && glassUsesExactSpheres(state.sphereInversion)
+        ? "glass"
+        : "surface";
     // Session exit deactivates to Points and refreshes the UI, which can
     // restore a dormant Four layout. Reassert the TARGET layout after that
     // exit and before any new session starts: Flame snapshots its projection
@@ -10803,7 +10851,8 @@ async function main(): Promise<void> {
       flameGpuFallbackHeldReason = null;
       flameSession.enter();
     } else if (target === "solid") solidSession.enter();
-    else if (target === "surface") enterSurfaceSession();
+    else if (target === "surface" || surfacePresentationMode === "glass")
+      enterSurfaceSession();
     else if (target === "glass") glassSession.enter();
   }
 
@@ -10826,7 +10875,7 @@ async function main(): Promise<void> {
       cameraTween.finish();
       scene.applyCamera(orbit);
     }
-    if (target === "surface" && authoredCamera) {
+    if ((target === "surface" || target === "glass") && authoredCamera) {
       // The load's own camera is the framing: this entry keeps it, and so
       // does every later one until another whole-system load re-frames the
       // cloud. Only a Surface hint settles the debt — a load that lands in
@@ -10981,7 +11030,7 @@ async function main(): Promise<void> {
   function lightMarkerBall(): { center: Vec3; radius: number } {
     // A forward Surface session's cloud is escape debris inside the object,
     // so its own ball is the subject's bound.
-    if (state.renderMode === "surface" && forwardObjectRadius !== null) {
+    if (surfaceActive() && forwardObjectRadius !== null) {
       return { center: [0, 0, 0], radius: forwardObjectRadius };
     }
     const b = attractorFramingBounds();
@@ -11083,7 +11132,24 @@ async function main(): Promise<void> {
   // the document persists; the session records it at start, so the restart
   // itself cannot re-trigger.
   function syncSphereInversionSurfaceSession(): void {
-    if (state.renderMode !== "surface") return;
+    if (
+      state.renderMode === "glass" &&
+      (surfacePresentationMode === "glass") !==
+        glassUsesExactSpheres(state.sphereInversion)
+    ) {
+      queueMicrotask(() => {
+        if (
+          state.renderMode !== "glass" ||
+          (surfacePresentationMode === "glass") ===
+            glassUsesExactSpheres(state.sphereInversion)
+        )
+          return;
+        switchRenderMode("points");
+        switchRenderMode("glass");
+      });
+      return;
+    }
+    if (!surfaceActive()) return;
     if (
       JSON.stringify(state.sphereInversion ?? null) ===
       surfaceSessionSphereInversionBlock
@@ -11097,7 +11163,7 @@ async function main(): Promise<void> {
   // fixed-at-create rule (the kernel tables pack from the DE once), keyed
   // on the authored JSON the session entered with.
   function syncSphairahedronSurfaceSession(): void {
-    if (state.renderMode !== "surface") return;
+    if (!surfaceActive()) return;
     if (
       JSON.stringify(state.sphairahedron ?? null) ===
       surfaceSessionSphairahedronBlock
@@ -11376,7 +11442,7 @@ async function main(): Promise<void> {
         solidSession.enter();
         return;
       case "reenter-surface":
-        if (state.renderMode !== "surface") return;
+        if (!surfaceActive()) return;
         preserveSurfaceCameraOnNextEntry = plan.preserveSurfaceView;
         enterSurfaceSession();
         return;
@@ -11653,7 +11719,7 @@ async function main(): Promise<void> {
     // entered afterward re-derives the floor fresh from state regardless
     // (surfaceSession's own start()), the same balloon precedent noted above.
     if (
-      state.renderMode === "surface" &&
+      surfaceActive() &&
       (state.balloonEcho !== previousBalloonEcho ||
         state.groundPlane !== previousGroundPlane)
     ) {
@@ -13843,7 +13909,7 @@ async function main(): Promise<void> {
       scene.setSurfaceLatticeScale(cellScale);
     },
     restartSurfaceRender: () => {
-      if (state.renderMode === "surface") {
+      if (surfaceActive()) {
         syncSurfaceSettleSamples();
         enterSurfaceSession();
       }
@@ -14643,7 +14709,7 @@ async function main(): Promise<void> {
       const previous = state;
       const candidate = applyScalarControl(state, spec, raw, source);
       if (
-        state.renderMode === "surface" &&
+        surfaceActive() &&
         candidate.condensationDepthBand !== state.condensationDepthBand
       ) {
         const refusal = emitterOnlySurfaceBandRefusal(
@@ -14731,7 +14797,7 @@ async function main(): Promise<void> {
           type: "setBalloonPalette",
           ...(palette ? { palette } : {}),
         });
-      } else if (state.renderMode === "surface") {
+      } else if (surfaceActive()) {
         controlEffects.restartSurfaceRender();
       }
     },
@@ -14923,7 +14989,7 @@ async function main(): Promise<void> {
       }
       if (!state.balloonEcho) {
         state = setBalloonEcho(state, true);
-        if (state.renderMode === "surface") {
+        if (surfaceActive()) {
           // Variant-level change, exactly like the shared Balloon checkbox
           // effect (control-spec.ts): re-enter the session so it
           // recompiles/reroutes with the balloon on, rather than writing a
@@ -15745,7 +15811,7 @@ async function main(): Promise<void> {
       const changedVariant =
         (state.surface.lighting !== undefined) !== (lighting !== undefined);
       state = setSurfaceLighting(state, lighting);
-      if (state.renderMode === "surface") {
+      if (surfaceActive()) {
         if (changedVariant) enterSurfaceSession();
         else {
           surfaceComputeRenderer?.cancel();
@@ -15828,7 +15894,7 @@ async function main(): Promise<void> {
       activeFlameNonFlat ||
       activeSolidNonFlat ||
       surfaceSessionIs4D ||
-      (state.renderMode === "glass" && systemIsNonFlat(state)),
+      (roundedGlassActive() && glassIsNonFlat()),
     touchTurnsFourD: () =>
       state.renderMode === "glass" && ui.glassTouchTurnsFourD(),
     onFourDRotate: ({ xw, yw, zw }) => {
@@ -15836,8 +15902,8 @@ async function main(): Promise<void> {
         state.renderMode === "points" ||
         (state.renderMode === "flame" && activeFlameNonFlat) ||
         (state.renderMode === "solid" && activeSolidNonFlat) ||
-        (state.renderMode === "surface" && surfaceSessionIs4D) ||
-        (state.renderMode === "glass" && systemIsNonFlat(state));
+        (surfaceActive() && surfaceSessionIs4D) ||
+        (roundedGlassActive() && glassIsNonFlat());
       if (!acceptsRotor) return;
       // Grabbing the rotor cancels a pose glide / pending pose — the user's
       // hand wins, same as a camera grab cancelling cameraTween.
@@ -15857,7 +15923,7 @@ async function main(): Promise<void> {
       activeFlameNonFlat ||
       activeSolidNonFlat ||
       surfaceSessionIs4D ||
-      (state.renderMode === "glass" && systemIsNonFlat(state)),
+      (roundedGlassActive() && glassIsNonFlat()),
     // The [ / ] keys: the slice slider's own handler logic —
     // pose-control release, center write, push — plus the panel sync the
     // slider never needs (it IS the panel; a key nudge must reflect back
@@ -15881,7 +15947,7 @@ async function main(): Promise<void> {
       // though continuous motion cannot run during their accumulation.
       if (
         state.renderMode !== "points" &&
-        state.renderMode !== "surface" &&
+        !surfaceActive() &&
         state.renderMode !== "glass" &&
         !(state.renderMode === "solid" && !viewIs4D) &&
         !activeFlameNonFlat &&
@@ -16115,7 +16181,7 @@ async function main(): Promise<void> {
       !state.adaptiveResolution ||
       recorderActive ||
       state.renderMode === "flame" ||
-      state.renderMode === "surface" ||
+      surfaceActive() ||
       state.renderMode === "glass"
     ) {
       if (resolutionGovernor.scale !== 1) {
@@ -16376,6 +16442,17 @@ async function main(): Promise<void> {
       // cancel(), the preview is the trace actually running.
       const preview = surfaceComputePreviewProgress;
       const fraction = preview ?? surfaceComputeSettleProgress;
+      if (surfacePresentationMode === "glass") {
+        ui.setGlassProgress(
+          fraction === null
+            ? surfaceSettled
+              ? ""
+              : "Preparing Glass…"
+            : `${preview !== null ? "Preview" : "Full detail"} · WebGPU ${formatRenderPercent(fraction)}%`,
+          fraction ?? 0,
+        );
+        return;
+      }
       if (fraction === null) {
         ui.setSurfaceProgress(null);
         return;
@@ -16445,7 +16522,7 @@ async function main(): Promise<void> {
 
   function tickRender(now: number, force: boolean): void {
     syncLightGuideCapture();
-    if (state.renderMode === "glass") {
+    if (roundedGlassActive()) {
       lastMotionTickMs = now;
       try {
         tickGlass(now, force);
@@ -16495,7 +16572,7 @@ async function main(): Promise<void> {
       if (!force) governResolution(now, renderedSolid);
       return;
     }
-    if (state.renderMode === "surface") {
+    if (surfaceActive()) {
       // The DE is world-space like the solid volume: live orbit camera. The
       // first-frame gate only matters for the (unreachable-in-practice)
       // failed-build window — the uniforms are uploaded synchronously in
@@ -16917,7 +16994,7 @@ async function main(): Promise<void> {
           mode: state.renderMode,
           firstFrame: glassSession.hasFirstFrame,
           settled: !!flight?.settled && flight.settled === flight.input?.key,
-          dimension: flight?.input?.picture.system.fourD ? 4 : 3,
+          dimension: flight?.input?.picture.pose ? 4 : 3,
           pose: flight?.input?.picture.pose ?? null,
           camera: flight?.input?.picture.frame.camera ?? null,
           zoom:
@@ -16946,7 +17023,7 @@ async function main(): Promise<void> {
       "stripdiag",
     );
     window.__surfaceState = () => {
-      const inSurface = state.renderMode === "surface";
+      const inSurface = surfaceActive();
       const compute = inSurface ? surfaceComputeRenderer : null;
       // A synchronous edit invalidates the current picture before the next
       // animation frame consumes the trace dirty bit.

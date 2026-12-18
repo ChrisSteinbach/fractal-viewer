@@ -17,6 +17,7 @@ import {
 } from "../fractal/pentagrid-floor";
 import type { Transform } from "../fractal/types";
 import { glassQuality, type GlassPicture } from "./glass-compute";
+import { glassFamily, glassFormula } from "./glass-source";
 import { createGlassStudioBackground } from "./preset-background";
 import {
   resolveSceneBackground,
@@ -24,35 +25,21 @@ import {
   systemIsNonFlat,
   type AppState,
 } from "./state";
-import { deriveSurfaceEligibility } from "./surface-eligibility";
 
 export const GLASS_WEBGPU_REASON =
   "Glass needs WebGPU. Enable hardware acceleration or try another browser.";
 
 export function glassDocumentRefusal(state: AppState): string | null {
-  if (state.sphereInversion)
-    return "Glass needs a point attractor. Use Surface for sphere inversion.";
-  if (state.sphairahedron)
-    return "Glass needs a point attractor. Use Surface for sphairahedra.";
-  if (state.mengerTwist)
-    return "Glass needs a point attractor. Use Surface for the Menger carve.";
+  try {
+    if (glassFamily(state)) return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Invalid Glass subject.";
+  }
   const final = state.finalTransform ?? null;
   const lists = state.transforms.map((transform) => transform.variations);
   if (final) lists.push(final.variations);
   if (findSlotCapacityOverflow(lists)) {
     return "A map has too many variations for Glass. Remove a variation to continue.";
-  }
-  // Ask the shared route about the authored maps. Trap geometry, tiling and
-  // lighting are independent of whether the maps define a forward set.
-  const { kind } = deriveSurfaceEligibility(
-    state.transforms,
-    final,
-    state.symmetry,
-    { computeAvailable: true },
-    state.schedule,
-  );
-  if (kind === "bulb" || kind === "escape" || kind === "escape4") {
-    return "Glass needs a point attractor. Use Surface for escape-time formulas.";
   }
   return null;
 }
@@ -89,7 +76,35 @@ export class GlassView {
   private state?: AppState;
   private system?: GlassSystem;
   private fit?: ReturnType<typeof glassFit>;
+  private formula?: ReturnType<typeof glassFormula>;
   private fitKey = "";
+
+  formulaFor(state: AppState): ReturnType<typeof glassFormula> | undefined {
+    if (this.state !== state || !this.system) {
+      const family = glassFamily(state);
+      this.formula = family ? glassFormula(state, family) : undefined;
+      this.system = glassSystem(state);
+      this.state = state;
+      if (!this.formula) {
+        const geometry = (map: Transform) => {
+          const geometry = { ...map };
+          delete geometry.colorIndex;
+          return geometry;
+        };
+        const key = JSON.stringify({
+          ...this.system,
+          transforms: this.system.transforms.map(geometry),
+          finalTransform:
+            this.system.finalTransform && geometry(this.system.finalTransform),
+        });
+        if (!this.fit || key !== this.fitKey) {
+          this.fit = glassFit(this.system);
+          this.fitKey = key;
+        }
+      }
+    }
+    return this.formula;
+  }
 
   picture(
     state: AppState,
@@ -99,28 +114,11 @@ export class GlassView {
     height: number,
     software: boolean,
   ): GlassPicture {
-    if (this.state !== state || !this.system || !this.fit) {
-      this.state = state;
-      this.system = glassSystem(state);
-      const geometry = (map: Transform) => {
-        const geometry = { ...map };
-        delete geometry.colorIndex;
-        return geometry;
-      };
-      const key = JSON.stringify({
-        ...this.system,
-        transforms: this.system.transforms.map(geometry),
-        finalTransform:
-          this.system.finalTransform && geometry(this.system.finalTransform),
-      });
-      if (!this.fit || key !== this.fitKey) {
-        this.fit = glassFit(this.system);
-        this.fitKey = key;
-      }
-    }
+    const formula = this.formulaFor(state);
+    const system = this.system!;
     const settings = resolveGlass(state.glass);
-    const ball = this.fit;
-    const quality = glassQuality(this.system.fourD, software);
+    const ball = formula?.ball ?? this.fit!;
+    const quality = glassQuality(formula?.fourD ?? system.fourD, software);
     const grid = glassGrid(ball, pose, settings, quality.size);
     let camera = viewCamera;
     if (settings.look === "sealed" && camera.target) {
@@ -168,7 +166,8 @@ export class GlassView {
       };
     }
     return {
-      system: this.system,
+      system,
+      formula,
       ball,
       settings,
       pose,

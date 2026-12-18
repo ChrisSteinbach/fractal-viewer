@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Built-app Glass gate. --all renders all three looks on the 54 map presets.
+/** Built-app Glass gate. --all covers the entire 94-preset menu.
  * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,6 +20,7 @@ import {
   savePng,
   toastText,
   waitDocument,
+  waitSettled,
 } from "./lib/sphere-inversion-gate.mjs";
 
 const args = new Map(
@@ -39,7 +40,7 @@ const viewport = args.has("hd")
   : { width: 480, height: 320 };
 const options = {
   url,
-  query: "glassstate",
+  query: "glassstate&surfacesamples=1",
   contextOptions: { viewport },
   initScripts: [[CLIPBOARD_STUB]],
 };
@@ -403,14 +404,11 @@ try {
   for (const preset of ["menger", "hyperMenger"])
     await sealedZoom(page, preset);
 
-  await loadPreset(page, "inversionPearls");
-  assert(await page.isDisabled("#modeGlassBtn"));
-  assert.match(
-    await page.getAttribute("#modeGlassBtn", "title"),
-    /sphere inversion/,
-  );
-
-  if (args.has("all")) {
+  if (args.has("all") || args.has("presets")) {
+    const wanted =
+      typeof args.get("presets") === "string"
+        ? String(args.get("presets")).split(",")
+        : null;
     const presets = await page
       .locator("#presetSelect option")
       .evaluateAll((opts) =>
@@ -425,29 +423,42 @@ try {
           .map((o) => o.value),
       );
     let drawn = 0;
-    let refused = 0;
-    for (const preset of new Set(presets)) {
-      if (preset !== "inversionPearls") await loadPreset(page, preset);
-      if (await page.isDisabled("#modeGlassBtn")) {
-        assert.match(
-          await page.getAttribute("#modeGlassBtn", "title"),
-          /point attractor/,
-        );
-        refused++;
-        continue;
-      }
-      let frame = await enter(page);
-      for (const look of ["clear", "colored", "sealed"]) {
-        await openPanelSection(page, "glassSection");
-        if ((await page.inputValue("#glassLook")) !== look) {
-          await page.selectOption("#glassLook", look);
-          frame = await settle(page, frame.revision);
+    for (const preset of new Set(wanted ?? presets)) {
+      await page.click("#modePointsBtn");
+      await loadPreset(page, preset);
+      assert.notEqual(
+        await page.getAttribute("#modeGlassBtn", "aria-disabled"),
+        "true",
+        preset,
+      );
+      await page.click("#modeGlassBtn");
+      await openPanelSection(page, "glassSection");
+      const exact = await page.locator("#glassLook").isDisabled();
+      if (exact) {
+        const result = await waitSettled(page, timeout, "glass");
+        assert(result.ok, `${preset}: exact Glass settles`);
+        assert.equal(result.state.opticsBackend, "sphereInversion", preset);
+        assert.equal(await page.inputValue("#glassLook"), "clear", preset);
+      } else {
+        if ((await page.inputValue("#glassSurroundings")) !== "studio") {
+          await page.selectOption("#glassSurroundings", "studio");
         }
-        await captureScene(page, `${out}/${preset}-${look}.png`);
+        let frame = await settle(page);
+        for (const look of String(
+          args.get("looks") ?? "clear,colored,sealed",
+        ).split(",")) {
+          if ((await page.inputValue("#glassLook")) !== look) {
+            await page.selectOption("#glassLook", look);
+            frame = await settle(page, frame.revision);
+          }
+          await captureScene(page, `${out}/${preset}-${look}.png`);
+        }
       }
-      drawn++;
+      console.log(
+        `Glass preset ${++drawn}: ${preset} (${exact ? "exact" : "rounded"})`,
+      );
     }
-    assert.deepEqual([drawn, refused], [54, 40]);
+    assert.equal(drawn, wanted?.length ?? 94);
   }
   assert.deepEqual(errors, []);
   await context.close();

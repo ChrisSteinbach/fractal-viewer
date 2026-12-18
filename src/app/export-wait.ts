@@ -26,10 +26,10 @@
 
 import type { ExportRun } from "./export-progress";
 
-/** The three render modes whose Save-PNG has something to wait FOR. The
+/** Render modes with session readiness before a PNG capture. The
  * points explorer is deliberately not one of them: it is already on
  * screen, so its plan carries no wait at all. */
-export type ExportWaitMode = "flame" | "solid" | "surface";
+export type ExportWaitMode = "flame" | "solid" | "surface" | "glass";
 
 /** The one way {@link ExportWaitPolicy.planRenderWait}'s wait ends without
  * an image. */

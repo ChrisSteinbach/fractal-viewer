@@ -36,12 +36,14 @@ import {
   GLASS_TRACE,
   GLASS_TRACE_SEALED,
   glassPointKernel,
+  glassTraceKernel,
   packGlassGenerator,
   packGlassParams,
 } from "../fractal/glass-gpu";
 import type { GlassFrame } from "../fractal/glass-gpu";
 import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
 import type { Vec3 } from "../fractal/types";
+import type { GlassFormula } from "./glass-source";
 import { webgpuAdapterStatus } from "./render-backend";
 import { surfaceComputeTileRows } from "./surface-compute";
 
@@ -75,6 +77,7 @@ export function glassQuality(
 
 export interface GlassPicture {
   system: GlassSystem;
+  formula?: GlassFormula;
   ball: GlassBall;
   settings: GlassSettings;
   pose: GlassPose | null;
@@ -93,10 +96,10 @@ export function glassShapeKey(
   const { system, ball, pose, settings, quality } = p;
   const skin = grid ?? glassGrid(ball, pose, settings, quality.size);
   return JSON.stringify([
-    system,
+    p.formula?.key ?? system,
     pose,
     skin,
-    quality.points,
+    p.formula ? null : quality.points,
     settings.look === "sealed",
     core,
     core && quality.corePoints,
@@ -409,12 +412,59 @@ export function glassColorBuffer(palette: Vec3[]) {
 
 /** What one submission should take. A driver resets a card after seconds, so
  * this leaves room for a view that is harder than the last. */
+/** Each group samples an 8³ block. Bound the number of formula queries
+ * per submission even when every block reaches the surface. */
+export async function fillGlassFormula(
+  gpu: GlassDevice,
+  formula: GlassFormula,
+  uniform: GPUBuffer,
+  cells: GPUBuffer,
+  bindings: Resources,
+  size: number,
+  cancelled?: () => boolean,
+  skip = true,
+): Promise<void> {
+  const kernel = await gpu.pipeline(
+    "formula fill:" + formula.program,
+    formula.fill,
+  );
+  const pass = gpu.bind(kernel, { 0: uniform, 1: cells }, bindings);
+  const blocks = Math.ceil(size / 8) ** 3;
+  const perSubmit = 64;
+  const q = gpu.device.queue;
+  for (let first = 0; first < blocks; first += perSubmit) {
+    q.writeBuffer(
+      uniform,
+      4 * GLASS_PARAM_WORD.dispatchOffset,
+      new Uint32Array([first, Number(!skip)]),
+    );
+    gpu.dispatch(pass, [Math.min(perSubmit, blocks - first)]);
+    if ((first / perSubmit + 1) % 8 === 0) {
+      await q.onSubmittedWorkDone();
+      gpu.check(cancelled);
+    }
+  }
+}
+
+export function glassFormulaBindings(
+  gpu: GlassDevice,
+  formula: GlassFormula,
+  pose: GlassPose | null,
+): Resources {
+  const params = gpu.upload("formula params", formula.params(pose), true);
+  return formula.maps
+    ? { 0: params, 1: gpu.upload("formula tables", formula.maps) }
+    : { 0: params };
+}
+
 const SUBMISSION_MS = 50;
 /** The most pixels in one submission, whatever the pace says: a view of
  * empty sky tells nothing about the glass that comes into it next. It just
  * holds a full-HD frame, which a card thirty times slower than the desktop
  * one of docs/rounded-glass.md traces in under a second. */
 const SUBMISSION_PIXELS = 2 ** 21;
+// A native core may query a long formula at every step inside the coat.
+const FORMULA_SUBMISSION_PIXELS = 16384;
 /** Work queued ahead of a cancellation check. */
 const QUEUE_MS = 100;
 
@@ -424,10 +474,11 @@ export function glassStripRows(
   width: number,
   pace: number,
   software: boolean,
+  cap = SUBMISSION_PIXELS,
 ): number {
   const pixels = Math.min(
     pace ? pace * SUBMISSION_MS : glassFirstStrip(software),
-    SUBMISSION_PIXELS,
+    cap,
   );
   return Math.max(8, Math.floor(pixels / width / 8) * 8);
 }
@@ -482,7 +533,7 @@ export class GlassCompute {
   }
 
   private pictureCore(p: GlassPicture, grid: GlassGrid): GlassCore | undefined {
-    if (p.settings.look !== "sealed") return undefined;
+    if (p.formula || p.settings.look !== "sealed") return undefined;
     const { camera } = p.frame;
     let target = camera.target ?? grid.center;
     const zoom = glassCoreZoom(grid.extent, target, camera);
@@ -581,7 +632,9 @@ export class GlassCompute {
     uniform: GPUBuffer,
     volume: GPUTextureView,
     options: GlassRenderOptions,
-    inclusion?: { raw: GPUTextureView; cells: GPUBuffer; focused: boolean },
+    raw: GPUTextureView | undefined,
+    formulaBindings: Resources | undefined,
+    inclusion?: { cells: GPUBuffer; focused: boolean },
   ) {
     const gpu = this.gpu;
     const n = grid.size;
@@ -590,12 +643,24 @@ export class GlassCompute {
       b = gpu.buffer("grid B", n ** 3 * 8);
     const palette = gpu.upload(
       "palette",
-      glassColorBuffer(glassPalette(p.system)),
+      glassColorBuffer(p.formula?.palette ?? glassPalette(p.system)),
     );
-    const clear = await gpu.pipeline("clear", () => GLASS_CLEAR);
-    gpu.dispatch(gpu.bind(clear, { 0: uniform, 1: a }), xyz);
-    if (inclusion) gpu.clear(inclusion.cells);
-    await this.points(p, p.system, uniform, a, options, inclusion);
+    if (p.formula && formulaBindings) {
+      await fillGlassFormula(
+        gpu,
+        p.formula,
+        uniform,
+        a,
+        formulaBindings,
+        n,
+        options.cancelled,
+      );
+    } else {
+      const clear = await gpu.pipeline("clear", () => GLASS_CLEAR);
+      gpu.dispatch(gpu.bind(clear, { 0: uniform, 1: a }), xyz);
+      if (inclusion) gpu.clear(inclusion.cells);
+      await this.points(p, p.system, uniform, a, options, inclusion);
+    }
     const pipeline = async (
       name: string,
       code: string,
@@ -617,9 +682,7 @@ export class GlassCompute {
         k,
       );
     await pipeline("field", GLASS_FIELD, { 1: b, 2: a, 3: palette });
-    if (inclusion) {
-      await pipeline("volume", GLASS_TEXTURE, { 1: a, 2: inclusion.raw });
-    }
+    if (raw) await pipeline("volume", GLASS_TEXTURE, { 1: a, 2: raw });
     for (let k = 0; k < 3; k++)
       await pipeline(
         "blur" + k,
@@ -640,30 +703,43 @@ export class GlassCompute {
     height: number,
     options: GlassRenderOptions,
     picture = true,
+    cap?: number,
   ) {
     const gpu = this.gpu;
-    const start = glassFirstStrip(gpu.software);
+    const start = Math.min(
+      glassFirstStrip(gpu.software),
+      cap ?? SUBMISSION_PIXELS,
+    );
+    const columns = cap ? Math.min(width, Math.floor(cap / 64) * 8) : width;
     for (let y = 0; y < height;) {
       const pace = picture ? this.pace : 0;
       const rows = Math.min(
         height - y,
-        glassStripRows(width, pace, gpu.software),
+        glassStripRows(
+          cap ? Math.ceil(columns / 8) * 8 : columns,
+          pace,
+          gpu.software,
+          cap,
+        ),
       );
-      gpu.device.queue.writeBuffer(
-        uniform,
-        4 * GLASS_PARAM_WORD.dispatchOffset,
-        new Uint32Array([0, y]),
-      );
-      if (!this.queued) this.queuedSince = performance.now();
-      gpu.dispatch(pass, [Math.ceil(width / 8), Math.ceil(rows / 8)]);
-      this.queued += rows * width;
-      y += rows;
-      if (this.queued >= (pace ? pace * QUEUE_MS : start)) {
-        await gpu.device.queue.onSubmittedWorkDone();
-        if (picture) this.measure();
-        this.queued = 0;
-        gpu.check(options.cancelled);
+      for (let x = 0; x < width; x += columns) {
+        const span = Math.min(columns, width - x);
+        gpu.device.queue.writeBuffer(
+          uniform,
+          4 * GLASS_PARAM_WORD.dispatchOffset,
+          new Uint32Array([x, y]),
+        );
+        if (!this.queued) this.queuedSince = performance.now();
+        gpu.dispatch(pass, [Math.ceil(span / 8), Math.ceil(rows / 8)]);
+        this.queued += rows * span;
+        if (this.queued >= (pace ? pace * QUEUE_MS : start)) {
+          await gpu.device.queue.onSubmittedWorkDone();
+          if (picture) this.measure();
+          this.queued = 0;
+          gpu.check(options.cancelled);
+        }
       }
+      y += rows;
     }
   }
 
@@ -689,6 +765,7 @@ export class GlassCompute {
       throw new RangeError("Glass raster exceeds WebGPU storage limits");
     const grid = glassGrid(ball, pose, settings, quality.size);
     const core = this.pictureCore(p, grid);
+    const formulaCore = settings.look === "sealed" ? p.formula : undefined;
     const shape = glassShapeKey(p, grid, core);
     const rebuild = shape !== this.shapeKey;
     const shadow = JSON.stringify([
@@ -721,18 +798,32 @@ export class GlassCompute {
     const volume = gpu.texture("volume", grid.size, true);
     const inclusion = core
       ? {
-          raw: gpu.texture("raw", grid.size, true),
           cells: gpu.buffer("core", core.words * 4),
           focused: core.globalSize > 0,
         }
       : undefined;
+    const raw =
+      core || formulaCore ? gpu.texture("raw", grid.size, true) : undefined;
+    const formulaBindings =
+      p.formula && (rebuild || formulaCore)
+        ? glassFormulaBindings(gpu, p.formula, pose)
+        : undefined;
     const light = gpu.texture("shadow", quality.light);
     const acc = gpu.buffer("accumulate", count * 16);
     const output = gpu.buffer("output", count * 4);
     if (rebuild) {
       this.shapeKey = "";
       this.shadowKey = "";
-      await this.field(p, grid, uniform, volume, options, inclusion);
+      await this.field(
+        p,
+        grid,
+        uniform,
+        volume,
+        options,
+        raw,
+        formulaBindings,
+        inclusion,
+      );
       this.shapeKey = shape;
     }
     const common = { 0: uniform, 1: volume, 2: this.sampler };
@@ -759,15 +850,24 @@ export class GlassCompute {
       4: acc,
       5: gpu.backdropView(backgroundImage),
     };
-    if (inclusion) {
-      traceBindings[6] = inclusion.raw;
-      traceBindings[7] = inclusion.cells;
-    }
+    if (raw) traceBindings[6] = raw;
+    if (inclusion) traceBindings[7] = inclusion.cells;
     const trace = gpu.bind(
-      await gpu.pipeline(core ? "trace sealed" : "trace", () =>
-        core ? GLASS_TRACE_SEALED : GLASS_TRACE,
+      await gpu.pipeline(
+        formulaCore
+          ? "trace formula:" + formulaCore.program
+          : core
+            ? "trace sealed"
+            : "trace",
+        () =>
+          formulaCore
+            ? glassTraceKernel(formulaCore.core())
+            : core
+              ? GLASS_TRACE_SEALED
+              : GLASS_TRACE,
       ),
       traceBindings,
+      ...(formulaCore && formulaBindings ? [formulaBindings] : []),
     );
     const resolve = await gpu.pipeline("resolve", () => GLASS_RESOLVE);
     for (let i = 0; i < samples; i++) {
@@ -777,7 +877,15 @@ export class GlassCompute {
         4 * GLASS_PARAM_WORD.frame,
         new Uint32Array([first + i]),
       );
-      await this.raster(trace, uniform, width, height, options);
+      await this.raster(
+        trace,
+        uniform,
+        width,
+        height,
+        options,
+        true,
+        formulaCore ? FORMULA_SUBMISSION_PIXELS : undefined,
+      );
       options.progress?.(i + 1, samples);
     }
     gpu.check(options.cancelled);

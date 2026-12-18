@@ -3115,7 +3115,7 @@ export const PRESET_SCAFFOLDS: Partial<Record<Preset, () => [Vec4, Vec4][]>> = {
  * preset handler consumes it when the freshly loaded system's cloud lands.
  */
 export const PRESET_RENDER_HINTS: Partial<
-  Record<Preset, "flame" | "solid" | "surface">
+  Record<Preset, "flame" | "solid" | "surface" | "glass">
 > = {
   radiolarian: "flame",
   swirl: "flame",
@@ -3135,8 +3135,8 @@ export const PRESET_RENDER_HINTS: Partial<
   // dust, while the level-2 solid with glass is the deliverable.
   glassMenger: "surface",
   glassMenger4: "surface",
-  glassPearls: "surface",
-  glassPearls4: "surface",
+  glassPearls: "glass",
+  glassPearls4: "glass",
   // The carve family's payoff is the twisted sponge Surface renders (the
   // explorer cloud is the placeholder transforms' attractor, disclosed
   // beside the block). mengerCarve4 is compute-only, like every 4D
@@ -3724,16 +3724,8 @@ export const PRESET_SPHERE_INVERSIONS: Partial<
     seed: { kind: "shell", size: 1.1, thickness: 0.03 },
     depth: 5,
   }),
-  // THE CURVED GLASS STARTERS: the look gate's selected subjects
-  // (`scripts/sphere-inversion-glass.harness.ts`, reviewed 2026-09-22) with
-  // the Material row's one Glass entry — the dielectric at its resolver
-  // defaults for every generation, exactly what the panel's Glass choice
-  // writes, so the Material select reads "Glass" on arrival. DEPTH 3 is the
-  // look gate's verdict, not a cost choice: depth 1-3 read as clean glass,
-  // 4 speckles, 6-8 read as lace. The 3D pair is Kissing Pearls' own
-  // construction at that depth; the 4D one is the gate's cross8 ball. The
-  // 600-cell showcases admit glass too (the transport's same-trace
-  // continuation lifted the generator cap), but settle in hours, not minutes.
+  // The curved-glass starters use the exact sphere-inversion transport.
+  // Depth three is where the reviewed ball seeds read as clean pearls.
   glassPearls: () => ({
     arrangement: "oct6",
     radiusFraction: 0.99,
