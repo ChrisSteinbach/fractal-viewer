@@ -315,6 +315,14 @@ approved picture had it cut off by the older program's clipping.
 
 ## Live app
 
+The December 18, 2026 built-app sweep rendered all 94 presets on the
+RX 7900 XTX. It covered 54 point scenes, 30 formula scenes and 10 exact
+sphere-inversion scenes. The first 93 settled at 240 × 135. The
+120-generator Inversion Medallions retry settled in 94.8 s at 120 × 67
+using one antialias sample. A separate gate settled all three looks on
+11 formula presets, including both Vaults. Both Pearls also saved a
+960 × 540 PNG when Save was pressed during startup.
+
 Glass first presents one sample of the latest view. While the view changes,
 the moving budget reduces the raster, then the grid and point count. Its
 coarsest grid is 72 cells per side. In the engine trials, a 40-cell grid lost
