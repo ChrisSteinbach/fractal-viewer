@@ -1,3 +1,4 @@
+import { glassUsesExactSpheres } from "./surface-optics-backend";
 import {
   composeAffine,
   decomposeAffine,
@@ -4893,7 +4894,6 @@ export class Ui {
       cutOffset: this.byId("sphereInversionCutOffsetNote"),
       seed: this.byId("sphereInversionSeedNote"),
       depth: this.byId("sphereInversionDepthNote"),
-      material: this.byId("sphereInversionMaterialNote"),
     };
     this.finalLensNote = this.byId("finalLensNote");
     this.sphereInversionDormantSections = [
@@ -6906,7 +6906,6 @@ export class Ui {
       "sphereInversionCutRadiusSlider",
       "sphereInversionCutOffsetSlider",
       "sphereInversionDepthSlider",
-      "sphereInversionMaterial",
     ]) {
       this.setScalarDisabled(id, refusedMode);
     }
@@ -7564,7 +7563,11 @@ export class Ui {
     // A non-flat system in Surface mode is always the 4D tracer: the session
     // routes on this same predicate (main.ts's systemPartsAreNonFlat branch),
     // ahead of the flat-only escape-time and fold/affine paths.
-    this.fourDSurfaceLive = nonFlat && state.renderMode === "surface";
+    const exactGlass =
+      state.renderMode === "glass" &&
+      glassUsesExactSpheres(state.sphereInversion);
+    this.fourDSurfaceLive =
+      nonFlat && (state.renderMode === "surface" || exactGlass);
     this.panelTitle.textContent = nonFlat ? "4D IFS Fractal" : "3D IFS Fractal";
     for (const section of this.pointsSections) {
       section.classList.toggle("hidden", rendering);
@@ -7590,6 +7593,20 @@ export class Ui {
       resolvePanelApplicability("glassInspector", panelContext).kind !==
         "enabled",
     );
+    this.byId("roundedGlassControls").classList.toggle("hidden", exactGlass);
+    this.byId("glassTimingHint").classList.toggle("hidden", exactGlass);
+    this.byId("glassExactNote").classList.toggle("hidden", !exactGlass);
+    const look = this.scalarSelect("glassLook");
+    for (const option of look.options) {
+      option.hidden = exactGlass && option.value !== "clear";
+    }
+    look.disabled = exactGlass;
+    if (exactGlass) {
+      look.value = "clear";
+      look.setAttribute("aria-describedby", "glassExactNote");
+    } else {
+      look.removeAttribute("aria-describedby");
+    }
     this.glassColorStrengthRow.classList.toggle(
       "hidden",
       state.glass?.look !== "colored",
@@ -10300,7 +10317,7 @@ export class Ui {
     const button = this.modeButtons.glass;
     // A refused door still exposes its reason to keyboard and touch.
     button.setAttribute("aria-disabled", String(reason !== null));
-    const title = reason ?? "Rounded glass around the point attractor";
+    const title = reason ?? "Render the fractal in glass";
     if (button.title !== title) button.title = title;
   }
 

@@ -318,6 +318,10 @@ they say more.
   finer cells around visible points and retains a whole-object grid for
   refracted rays. The scalar sampler, crossing and matte shading are the
   oracle for the same WGSL operations. See `docs/rounded-glass.md`.
+- `glass-formula.ts` — smooth formula offers in the same fixed-point field
+  as point offers. CPU and WGSL share the block test and cost terms. Sealed
+  uses the native formula for the first inclusion hit. See
+  `docs/rounded-glass.md`.
 - `glass-optics.ts` — the light's reference: camera, cubic crossing and
   normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
   come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its

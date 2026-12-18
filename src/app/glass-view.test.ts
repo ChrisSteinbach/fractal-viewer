@@ -3,21 +3,39 @@ import { PRESET_NAMES } from "../fractal/presets";
 import { glassCamera } from "../fractal/glass-optics";
 import { glassCoreZoom } from "../fractal/glass-core";
 import { glassDocumentRefusal, glassSystem, GlassView } from "./glass-view";
+import { glassFamily } from "./glass-source";
+import { glassUsesExactSpheres } from "./surface-optics-backend";
 import { glassShapeKey } from "./glass-compute";
 import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
-import { initialState, setGlass, setRenderMode } from "./state";
+import {
+  displayedIsNonFlat,
+  initialState,
+  setGlass,
+  setRenderMode,
+  systemIsNonFlat,
+} from "./state";
 import { sanitizeMotionSpeed } from "./timeline";
 
 describe("Glass documents", () => {
-  it("admits 54 map presets, including all 15 explorer-only attractors", () => {
-    const admitted = PRESET_NAMES.filter(
-      (preset) =>
-        glassDocumentRefusal(presetLoadState(initialState(true), preset)) ===
-        null,
-    );
-    expect(admitted).toHaveLength(54);
-    expect(admitted).toEqual(
+  it("admits all 94 presets, including the 15 explorer-only attractors", () => {
+    const routes = PRESET_NAMES.map((preset) => {
+      const state = presetLoadState(initialState(true), preset);
+      expect(glassDocumentRefusal(state), preset).toBeNull();
+      const route = glassUsesExactSpheres(state.sphereInversion)
+        ? "exact"
+        : glassFamily(state)
+          ? "formula"
+          : "points";
+      return { preset, route };
+    });
+    const pointPresets = routes
+      .filter(({ route }) => route === "points")
+      .map(({ preset }) => preset);
+    expect(pointPresets).toHaveLength(54);
+    expect(routes.filter(({ route }) => route === "formula")).toHaveLength(30);
+    expect(routes.filter(({ route }) => route === "exact")).toHaveLength(10);
+    expect(pointPresets).toEqual(
       expect.arrayContaining([
         "barnsley",
         "curling",
@@ -36,7 +54,6 @@ describe("Glass documents", () => {
         "pentatopePinwheel",
       ]),
     );
-    expect(PRESET_NAMES.length - admitted.length).toBe(40);
   });
 
   it("finds no variation slot overflow in the preset catalog", () => {
@@ -164,6 +181,55 @@ describe("Glass documents", () => {
     );
     expect(next.ball).toBe(first.ball);
     expect(glassShapeKey(next)).not.toBe(glassShapeKey(first));
+  });
+
+  it("rebuilds formula seeds for color and slice changes using one intrinsic bound", () => {
+    const view = new GlassView();
+    const scene = presetLoadState(initialState(true), "mengerCarve4");
+    const rotor = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 45);
+    const first = view.picture(
+      scene,
+      { rotor, slice: 0 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    const sliced = view.picture(
+      scene,
+      { rotor, slice: 0.1 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    const colored = view.picture(
+      {
+        ...scene,
+        surface: { ...scene.surface, colorSource: "height" },
+      },
+      { rotor, slice: 0 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    expect(first.formula?.fourD).toBe(true);
+    expect(first.ball).toEqual({ center: [0, 0, 0, 0], radius: 2, extent: 2 });
+    expect(sliced.ball).toBe(first.ball);
+    expect(glassShapeKey(sliced)).not.toBe(glassShapeKey(first));
+    expect(glassShapeKey(colored)).not.toBe(glassShapeKey(first));
+  });
+
+  it("gives a Mandelbulb its formula dimension when the placeholder has a point lift", () => {
+    const scene = {
+      ...presetLoadState(initialState(true), "mandelbulbClassic"),
+      renderMode: "glass" as const,
+      depthLift: { w: 0.5 },
+    };
+    expect(systemIsNonFlat(scene)).toBe(true);
+    expect(displayedIsNonFlat(scene)).toBe(false);
   });
 
   it("keeps Glass keyframes in the ordinary Points morph path", () => {

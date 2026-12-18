@@ -1928,11 +1928,11 @@ describe("sceneIsNonFlat and displayedIsNonFlat (the sphere-inversion block)", (
     expect(sceneIsNonFlat(state)).toBe(false);
   });
 
-  it("describes the scene in Surface and Points, which draw the block's seed orbit", () => {
+  it("uses the scene dimension in Surface, Points and Glass", () => {
     const state = setSphereInversion(initialState(true), {
       arrangement: "tess16",
     });
-    for (const renderMode of ["surface", "points"] as const) {
+    for (const renderMode of ["surface", "points", "glass"] as const) {
       expect(displayedIsNonFlat({ ...state, renderMode })).toBe(true);
     }
   });

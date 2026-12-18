@@ -304,7 +304,7 @@ Read the named file's entry before changing a module.
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
-  `glass-core`.
+  `glass-core`, `glass-formula`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),
@@ -335,7 +335,7 @@ Read the named file's entry before changing a module.
   `block-motion`, `block-view`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-source`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

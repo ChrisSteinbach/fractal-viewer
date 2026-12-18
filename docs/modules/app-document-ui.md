@@ -37,7 +37,9 @@ they say more.
 - `state.ts` — `AppState` + pure reducers (pure, tested). Xaos blocks are
   derived from mutual-1 chi connectivity; the isolated-block gesture writes
   structure, leak dials summarize uniform cross-weights, and the matrix is
-  the fine editor rather than the construction path.
+  the fine editor rather than the construction path. Glass takes the
+  dimension from the scene subject, including native 4D subject blocks
+  carried over flat placeholder maps.
 - `preset-load.ts` — `presetLoadState`, the whole document edit a preset
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,

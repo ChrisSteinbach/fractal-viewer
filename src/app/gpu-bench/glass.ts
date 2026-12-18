@@ -20,6 +20,7 @@ import {
   glassVolume,
 } from "../../fractal/glass";
 import type { GlassGrid } from "../../fractal/glass";
+import { glassFormulaSeeds } from "../../fractal/glass-formula";
 import {
   depositCore,
   glassCore,
@@ -56,12 +57,14 @@ import { mulberry32 } from "../../fractal/rng";
 import type { Vec3, Vec4 } from "../../fractal/types";
 import {
   GlassCompute,
+  fillGlassFormula,
+  glassFormulaBindings,
   glassColorBuffer,
   glassGridGroups,
   type GlassDevice,
   type GlassPicture,
 } from "../glass-compute";
-import { glassScene } from "./glass-scenes";
+import { GLASS_FORMULA_FIXTURES, glassScene } from "./glass-scenes";
 
 const RAYS = 64;
 /** Two bends per ray at three vec4 each, then the light at one floor spot. */
@@ -704,6 +707,65 @@ async function bandSeams(engine: GlassCompute, picture: GlassPicture) {
   return count;
 }
 
+async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
+  const { formula, ball, pose, settings, frame } = picture;
+  if (!formula) throw new Error("Missing Glass formula fixture");
+  const size = 32;
+  const bytes = size ** 3 * Uint32Array.BYTES_PER_ELEMENT;
+  const grid = glassGrid(ball, pose, settings, size);
+  const oracle = formula.oracle(pose);
+  const expected = glassFormulaSeeds(grid, oracle, undefined, false);
+  const skipped = glassFormulaSeeds(grid, oracle);
+  if (skipped.some((key, i) => key !== expected[i]))
+    throw new Error(`${oracle.family}: block skipping lost a CPU seed`);
+
+  const uniform = gpu.upload(
+    "formula check params",
+    packGlassParams(grid, frame, 16),
+    true,
+  );
+  const buffer = gpu.buffer("formula check seeds", bytes);
+  const bindings = glassFormulaBindings(gpu, formula, pose);
+  await fillGlassFormula(
+    gpu,
+    formula,
+    uniform,
+    buffer,
+    bindings,
+    size,
+    undefined,
+    false,
+  );
+  const full = new Uint32Array(await gpu.read(buffer, bytes));
+  await fillGlassFormula(gpu, formula, uniform, buffer, bindings, size);
+  const sampled = new Uint32Array(await gpu.read(buffer, bytes));
+  if (sampled.some((key, i) => key !== full[i]))
+    throw new Error(`${oracle.family}: block skipping lost a GPU seed`);
+
+  let seeds = 0;
+  let different = 0;
+  let sum = 0;
+  for (let i = 0; i < full.length; i++) {
+    const cpu = expected[i];
+    const gpu = full[i];
+    if (cpu === GLASS_EMPTY && gpu === GLASS_EMPTY) continue;
+    seeds++;
+    if ((cpu === GLASS_EMPTY) !== (gpu === GLASS_EMPTY)) different++;
+    const limit = grid.reach ** 2 * grid.costScale;
+    const cost = (word: number) =>
+      word === GLASS_EMPTY ? limit : word >>> GLASS_LABEL_BITS;
+    sum += Math.abs(cost(cpu) - cost(gpu)) / limit;
+  }
+  if (seeds === 0)
+    throw new Error(`${oracle.family}: formula produced no seeds`);
+  return {
+    family: oracle.family,
+    seeds,
+    different,
+    meanCost: within(sum / seeds, 0.0001, `${oracle.family} formula seed cost`),
+  };
+}
+
 const CHAIN_SCENES: readonly Preset[] = [
   "menger",
   "swirl",
@@ -747,6 +809,16 @@ export async function checkGlass() {
         bands: await bandSeams(engine, picture),
       });
     }
+    const formulas = [];
+    for (const [family, key] of GLASS_FORMULA_FIXTURES) {
+      const state = small(key);
+      const measured = await engine.gpu.job(() =>
+        checkFormulaSeeds(engine.gpu, state),
+      );
+      if (measured.family !== family)
+        throw new Error(`${key} reached ${measured.family}`);
+      formulas.push({ key, ...measured });
+    }
     return {
       pass: true as const,
       software: engine.gpu.software,
@@ -754,6 +826,7 @@ export async function checkGlass() {
       fixed,
       sealed,
       chains,
+      formulas,
     };
   } finally {
     engine.destroy();

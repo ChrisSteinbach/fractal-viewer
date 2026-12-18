@@ -1151,11 +1151,6 @@ describe("PRESET_SPHERE_INVERSIONS", () => {
     }
   });
 
-  // The curved-glass starters author EXACTLY the Material row's Glass entry
-  // (sphere-inversion-controls.ts's glassMaterials), so the select reads
-  // "Glass" on arrival rather than "Authored materials", and they are the
-  // only entries that author a material at all: the family's showcases stay
-  // classic, byte-identical to documents predating the field.
   it("authors the Glass material on the curved-glass starters, one of each dimension, and nowhere else", () => {
     const glass = blockPresets.filter(
       (p) => PRESET_SPHERE_INVERSIONS[p]!().materials !== undefined,
@@ -1179,9 +1174,13 @@ describe("PRESET_SPHERE_INVERSIONS", () => {
     expect(factory().seed).not.toBe(factory().seed);
   });
 
-  it("opens every showcase in Surface over a flat, surface-eligible placeholder system", () => {
+  it("opens the Pearls in Glass and the other inversion showcases in Surface", () => {
     for (const preset of blockPresets) {
-      expect(PRESET_RENDER_HINTS[preset], preset).toBe("surface");
+      expect(PRESET_RENDER_HINTS[preset], preset).toBe(
+        preset === "glassPearls" || preset === "glassPearls4"
+          ? "glass"
+          : "surface",
+      );
       const transforms = presetTransforms(preset);
       expect(transforms, preset).toEqual(sierpinskiTetrahedron());
       expect(analyzeSurfaceSystem(transforms).status, preset).toBe("eligible");

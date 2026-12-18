@@ -5,7 +5,7 @@
  * --glass-only` is the check against the CPU reference.
  *
  *   node scripts/glass-engine.probe.mjs [--mode=x11::0|sw]
- *     [--only=sheet,shimmer,speed] [--scenes=menger,swirl] [--samples=64]
+ *     [--only=sheet,shimmer,speed,fill] [--scenes=menger,swirl] [--samples=64]
  *     [--looks=clear,colored,sealed] [--zoom=1] [--out=scripts/out/glass-engine]
  *
  * sheet    the ten reference scenes in Clear and Colored, one PNG each and
@@ -26,9 +26,10 @@ import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const args = new Map(
   process.argv.slice(2).map((arg) => {
-    const match = /^--(mode|only|scenes|samples|looks|zoom|out)=(.+)$/.exec(
-      arg,
-    );
+    const match =
+      /^--(mode|only|scenes|samples|looks|zoom|out|sizes|moving|smoothness|thickness)=(.+)$/.exec(
+        arg,
+      );
     if (!match) throw new Error(`Unknown argument: ${arg}`);
     return [match[1], match[2]];
   }),
@@ -60,7 +61,12 @@ try {
     const scenes = await import("/gpu-bench/glass-scenes.ts");
     window.glass = { ...scenes, engine: await scenes.GlassCompute.create() };
     const { label, software } = window.glass.engine.gpu;
-    return { label, software, sheet: scenes.GLASS_SHEET };
+    return {
+      label,
+      software,
+      sheet: scenes.GLASS_SHEET,
+      formulas: scenes.GLASS_FORMULA_FIXTURES,
+    };
   });
   console.log(`${boot.label ?? "unknown adapter"} software=${boot.software}`);
   if (mode !== "sw" && boot.software)
@@ -125,25 +131,60 @@ try {
     await writeFile(path.join(out, "sheet.png"), Buffer.from(sheet, "base64"));
   }
 
-  if (only.includes("shimmer"))
-    for (const [key, look] of [
-      ["tesseract", "colored"],
-      ["hyperMenger", "clear"],
-      ["hyperMenger", "sealed"],
-      ["tesseract", "sealed"],
-    ]) {
+  if (only.includes("fill")) {
+    const sizes = (args.get("sizes") ?? "72,160").split(",").map(Number);
+    for (const [family, key] of boot.formulas) {
+      if (args.has("scenes") && !scenes.includes(key)) continue;
+      for (const size of sizes) {
+        const { skippedMs, fullMs } = await page.evaluate(
+          ({ key, size }) =>
+            window.glass.glassFillTimes(window.glass.engine, key, size),
+          { key, size },
+        );
+        console.log(
+          `fill ${family} ${key} ${size}³: ${round(skippedMs)} ms skipped, ${round(fullMs)} ms full`,
+        );
+      }
+    }
+  }
+
+  if (only.includes("shimmer")) {
+    const rows = args.has("scenes")
+      ? scenes.flatMap((key) => looks.map((look) => [key, look]))
+      : [
+          ["tesseract", "colored"],
+          ["hyperMenger", "clear"],
+          ["hyperMenger", "sealed"],
+          ["tesseract", "sealed"],
+        ];
+    for (const [key, look] of rows) {
       const { turn, control } = await page.evaluate(
-        ({ key, look }) => {
+        ({ key, look, moving, smoothness, thickness }) => {
           const { glassScene, glassShimmer, engine } = window.glass;
           const scene = glassScene(key, look, 800, 660, engine.gpu.software);
+          if (moving) {
+            scene.preview = true;
+            scene.quality.size = Number(moving);
+          }
+          if (smoothness !== undefined)
+            scene.settings.smoothness = Number(smoothness);
+          if (thickness !== undefined)
+            scene.settings.thickness = Number(thickness);
           return glassShimmer(engine, scene);
         },
-        { key, look },
+        {
+          key,
+          look,
+          moving: args.get("moving"),
+          smoothness: args.get("smoothness"),
+          thickness: args.get("thickness"),
+        },
       );
       console.log(
         `shimmer ${key} ${look}: 4D turn ${round(turn)}, camera only ${round(control)}, ratio ${round(turn / control)}`,
       );
     }
+  }
 
   if (only.includes("speed"))
     for (const [key, look] of [

@@ -30,7 +30,7 @@ function harness(): {
   const world = {
     flameComplete: false,
     flameCoverage: 0,
-    firstFrame: { flame: false, solid: false, surface: false },
+    firstFrame: { flame: false, solid: false, surface: false, glass: false },
     mode: "flame",
   };
   let waiters: (() => void)[] = [];
@@ -178,27 +178,30 @@ describe("createExportWait: awaitReady", () => {
     expect(outcome).toBeNull();
   });
 
-  it("parks on the surface session's first frame the same way", async () => {
-    const h = harness();
-    h.world.mode = "surface";
-    const { run, reports } = stubRun();
-    let outcome: string | null | undefined;
+  it.each(["surface", "glass"] as const)(
+    "waits for the first frame in %s",
+    async (mode) => {
+      const h = harness();
+      h.world.mode = mode;
+      const { run, reports } = stubRun();
+      let outcome: string | null | undefined;
 
-    void createExportWait(h.deps)
-      .planRenderWait("surface")
-      .awaitReady(run)
-      .then((v) => {
-        outcome = v;
-      });
-    await settle();
-    expect(outcome).toBeUndefined();
-    h.world.firstFrame.surface = true;
-    h.signal();
-    await settle();
+      void createExportWait(h.deps)
+        .planRenderWait(mode)
+        .awaitReady(run)
+        .then((v) => {
+          outcome = v;
+        });
+      await settle();
+      expect(outcome).toBeUndefined();
+      h.world.firstFrame[mode] = true;
+      h.signal();
+      await settle();
 
-    expect(outcome).toBeNull();
-    expect(reports).toEqual([null]);
-  });
+      expect(outcome).toBeNull();
+      expect(reports).toEqual([null]);
+    },
+  );
 
   it("reports the flame's own coverage fraction on every turn of an unmet budget", async () => {
     const h = harness();

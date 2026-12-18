@@ -315,7 +315,7 @@ async function enterSurface(page) {
   return state;
 }
 
-export async function pollSurfaceState(page) {
+export async function pollSurfaceState(page, mode = "surface") {
   const value = await page.evaluate(() => {
     const probe = window.__surfaceState?.() ?? null;
     const row = document.getElementById("surfaceProgress");
@@ -330,7 +330,7 @@ export async function pollSurfaceState(page) {
   }
   const p = value.probe;
   const settled =
-    p.mode === "surface" &&
+    p.mode === mode &&
     p.firstFrame === true &&
     p.settled === true &&
     p.settlePending === false &&

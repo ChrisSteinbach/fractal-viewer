@@ -605,21 +605,6 @@
               />
             </label>
             <p id="sphereInversionDepthNote" class="flame-note hidden"></p>
-            <label class="select-label">
-              Material
-              <select
-                id="sphereInversionMaterial"
-                aria-describedby="sphereInversionMaterialHint sphereInversionMaterialNote"
-              >
-                <option value="classic">Classic</option>
-                <option value="glass">Glass</option>
-                <option value="__authored" hidden>Authored materials</option>
-              </select>
-            </label>
-            <p id="sphereInversionMaterialHint" class="flame-hint">
-              Material edits restart Surface; Points is unchanged.
-            </p>
-            <p id="sphereInversionMaterialNote" class="flame-note hidden"></p>
           </div>
           <p
             id="sphereInversionNote"
@@ -3230,48 +3215,53 @@
               <option value="sealed">Sealed</option>
             </select>
           </label>
-          <p id="glassZoomNote" class="flame-note-info hidden" role="status">
-            Beyond Sealed’s 8× detail limit, the fractal may look grainy.
+          <p id="glassExactNote" class="flame-note-info hidden">
+            Clear glass uses the scene’s floor and backdrop.
           </p>
-          <label class="range-label">
-            Thickness: <span id="glassThicknessLabel">8%</span>
-            <input
-              id="glassThicknessSlider"
-              type="range"
-              min="2"
-              max="20"
-              value="8"
-              aria-describedby="glassTimingHint"
-            />
-          </label>
-          <label class="range-label">
-            Smoothness: <span id="glassSmoothnessLabel">45%</span>
-            <input
-              id="glassSmoothnessSlider"
-              type="range"
-              min="0"
-              max="100"
-              value="45"
-              aria-describedby="glassTimingHint"
-            />
-          </label>
-          <label class="range-label hidden" id="glassColorStrengthRow">
-            Color strength: <span id="glassColorStrengthLabel">70%</span>
-            <input
-              id="glassColorStrengthSlider"
-              type="range"
-              min="0"
-              max="100"
-              value="70"
-            />
-          </label>
-          <label class="select-label">
-            Surroundings
-            <select id="glassSurroundings">
-              <option value="studio">Studio floor and sky</option>
-              <option value="scene">This scene’s own</option>
-            </select>
-          </label>
+          <div id="roundedGlassControls">
+            <p id="glassZoomNote" class="flame-note-info hidden" role="status">
+              Beyond Sealed’s 8× detail limit, the fractal may look grainy.
+            </p>
+            <label class="range-label">
+              Thickness: <span id="glassThicknessLabel">8%</span>
+              <input
+                id="glassThicknessSlider"
+                type="range"
+                min="2"
+                max="20"
+                value="8"
+                aria-describedby="glassTimingHint"
+              />
+            </label>
+            <label class="range-label">
+              Smoothness: <span id="glassSmoothnessLabel">45%</span>
+              <input
+                id="glassSmoothnessSlider"
+                type="range"
+                min="0"
+                max="100"
+                value="45"
+                aria-describedby="glassTimingHint"
+              />
+            </label>
+            <label class="range-label hidden" id="glassColorStrengthRow">
+              Color strength: <span id="glassColorStrengthLabel">70%</span>
+              <input
+                id="glassColorStrengthSlider"
+                type="range"
+                min="0"
+                max="100"
+                value="70"
+              />
+            </label>
+            <label class="select-label">
+              Surroundings
+              <select id="glassSurroundings">
+                <option value="studio">Studio floor and sky</option>
+                <option value="scene">This scene’s own</option>
+              </select>
+            </label>
+          </div>
         </details>
 
         <details

@@ -1,13 +1,11 @@
 import { transformHasEmitter, systemHasChaos } from "../fractal/chaos-game";
 import { composeAffine, isIdentityAffine } from "../fractal/affine";
 import {
+  resolveSphereInversion,
   SPHERE_INVERSION_DEFAULTS,
   sphereInversionAuthorsOptics,
 } from "../fractal/sphere-inversion";
-import type {
-  SphereInversionAuthored,
-  SphereInversionConstruction,
-} from "../fractal/sphere-inversion";
+import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import type { Transform } from "../fractal/types";
 import type { SurfaceDE } from "../fractal/surface-de";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
@@ -87,7 +85,7 @@ import {
  * stamp must never receive it — the finite session exits with a toast on a
  * compute loss rather than falling back to a WebGL tracer that would draw
  * the attractor. `"sphereInversion"` is COMPUTE-ONLY for the same reason
- * ({@link sphereInversionGlassAdmission}): the family's 3D fragment arm draws
+ * (({@link glassUsesExactSpheres})): the family's 3D fragment arm draws
  * the set opaque, so a glass session never falls back to it. */
 export type SurfaceOpticsBackend =
   "estimator" | "closedSolid" | "finiteSolid" | "sphereInversion";
@@ -433,74 +431,29 @@ export const SPHERE_INVERSION_GLASS_SEED_KINDS: readonly string[] =
  * 6–8 lace, every one resolving. Deeper is unreviewed and costlier. */
 export const SPHERE_INVERSION_GLASS_MAX_DEPTH = 8;
 
-/** Why a sphere-inversion block that authors glass renders opaque instead,
- * or `null` when it resolves (and `undefined` when it authors no glass). */
-export type SphereInversionGlassAdmission =
-  { admitted: true } | { admitted: false; reason: string };
+/** Exact transport is available for the reviewed seed kinds and depths.
+ * The displayed 4D point is lifted through the live zero-thickness slice. */
+export function glassUsesExactSpheres(
+  block: SphereInversionAuthored | null | undefined,
+): boolean {
+  if (!block) return false;
+  const kind = block.seed?.kind ?? SPHERE_INVERSION_DEFAULTS.seedKind;
+  if (!SPHERE_INVERSION_GLASS_SEED_KINDS.includes(kind)) return false;
+  const resolved = resolveSphereInversion(block);
+  return (
+    resolved.ok &&
+    resolved.construction.depth <= SPHERE_INVERSION_GLASS_MAX_DEPTH
+  );
+}
 
-/**
- * THE ROUTING ADMISSION for the sphere-inversion glass backend — the ONE
- * decision both the session door (main.ts, once per start) and the panel's
- * restriction note read, so they cannot disagree. `undefined` when the block
- * authors no optical material (the classic route; nothing to admit).
- *
- * The family's own conditions, NOT the condensation backend's:
- *
- *   - Seed kind and depth: the band the look gate reviewed
- *     ({@link SPHERE_INVERSION_GLASS_SEED_KINDS},
- *     {@link SPHERE_INVERSION_GLASS_MAX_DEPTH}) and nothing wider.
- *     The ARRANGEMENT is not restricted for the look — the field's
- *     soundness argument never reads it, the signed tests span
- *     oct6/cube8/ico12 and cell24/cross8/tess16, and the look is set by
- *     seed and depth (pearls versus lace). Nor is its generator COUNT any
- *     more: a single workgroup of 600-cell glass trace once outran the
- *     watchdog, and the transport's same-trace continuation
- *     (`SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS` processed paths per
- *     submission) bounds every submission instead, measured on the
- *     registry's largest arrangement (docs/sphere-inversion-family.md).
- *   - Compute: the backend is compute-only in both dimensions, so a missing
- *     adapter refuses glass (the gate refuses the SESSION — see
- *     `surface-eligibility.ts` — rather than silently rendering opaque).
- *   - The family's existing refusals (tiling, balloon, shape trap, slab)
- *     ride through unchanged: they refuse the whole session upstream, so a
- *     session that reaches this predicate already has none of them.
- *   - Dormant capabilities (kaleidoscope above order 1, the final lens) are
- *     NOT read by this subject, so they cannot move the solid the field
- *     describes and need no term here.
- *
- * 4D: NO POSE ADMISSION, and the verdict is stated rather than implied. The
- * object is intrinsically 4D and the slice cuts it; the field lifts the
- * displayed point through the live rotor/slice every query, exactly as the
- * primary march does, and a slice's clearance is at least the 4D clearance.
- * So scrubbing the slice or turning the rotor mid-session moves the
- * displayed object AND the field together — unlike the closed-solid
- * backend's flat penalty, nothing decouples. Zero slab thickness is the one
- * pose condition, and the family already holds it for every session.
- */
-export function sphereInversionGlassAdmission(
-  authored: SphereInversionAuthored,
-  construction: Pick<SphereInversionConstruction, "depth">,
-  computeAvailable: boolean,
-): SphereInversionGlassAdmission | undefined {
-  if (!sphereInversionAuthorsOptics(authored)) return undefined;
-  if (!computeAvailable) {
-    return {
-      admitted: false,
-      reason: "glass needs WebGPU compute, which is unavailable here",
-    };
-  }
-  const kind = authored.seed?.kind ?? SPHERE_INVERSION_DEFAULTS.seedKind;
-  if (!SPHERE_INVERSION_GLASS_SEED_KINDS.includes(kind)) {
-    return {
-      admitted: false,
-      reason: "glass is available for ball and shell seeds",
-    };
-  }
-  if (construction.depth > SPHERE_INVERSION_GLASS_MAX_DEPTH) {
-    return {
-      admitted: false,
-      reason: `glass is available up to depth ${SPHERE_INVERSION_GLASS_MAX_DEPTH}`,
-    };
-  }
-  return { admitted: true };
+/** Give unauthored generations the dielectric default in the renderer's
+ * input. Existing optical media keep their authored finish and absorption. */
+export function sphereInversionGlassMaterials(
+  block: SphereInversionAuthored,
+): SphereInversionAuthored {
+  if (sphereInversionAuthorsOptics(block)) return block;
+  const materials = (block.materials?.length ? block.materials : [{}]).map(
+    (material) => ({ ...material, optics: { model: "dielectric" as const } }),
+  );
+  return { ...block, materials };
 }

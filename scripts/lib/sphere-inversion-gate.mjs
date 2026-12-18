@@ -190,12 +190,12 @@ export async function loadPreset(page, key) {
 }
 
 /** The settle latch, held for a second. */
-export async function waitSettled(page, timeoutMs) {
+export async function waitSettled(page, timeoutMs, mode = "surface") {
   const t0 = Date.now();
   let held = 0;
   let last = null;
   while (Date.now() - t0 < timeoutMs) {
-    last = await pollSurfaceState(page);
+    last = await pollSurfaceState(page, mode);
     if (last.settled) {
       held += 200;
       if (held >= 1_000) return { ok: true, state: last.probe, t0 };
@@ -599,6 +599,7 @@ export async function settleFromLink(
   link,
   query = "",
   contextOptions = {},
+  mode = "surface",
 ) {
   const hash = link.slice(link.indexOf("#"));
   const app = await openApp(browser, {
@@ -609,17 +610,18 @@ export async function settleFromLink(
     initScripts: [[CLIPBOARD_STUB]],
   });
   const { page } = app;
+  const button = mode === "glass" ? "#modeGlassBtn" : "#modeSurfaceBtn";
   await page.waitForFunction(
-    () => {
-      const b = document.getElementById("modeSurfaceBtn");
-      return b && !b.disabled;
+    (selector) => {
+      const b = document.querySelector(selector);
+      return b && !b.disabled && b.getAttribute("aria-disabled") !== "true";
     },
-    undefined,
+    button,
     { timeout: 60_000, polling: 200 },
   );
   const t0 = Date.now();
-  await page.click("#modeSurfaceBtn");
-  const settled = await waitSettled(page, args.settle);
+  await page.click(button);
+  const settled = await waitSettled(page, args.settle, mode);
   return { ...app, settled, ms: Date.now() - t0 };
 }
 

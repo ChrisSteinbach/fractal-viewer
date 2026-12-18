@@ -47,7 +47,8 @@ Sphere-inversion gates (built, `npm run preview`):
 subset): each preset FROM THE MENU through compute settle, distinct objects,
 `#v1=` block, byte-exact link reload, tiled export, `?surfacegl` IoU,
 Flame/Solid/4D refusals; `-glass.verify.mjs` the Glass starters + glass
-backend, Classic control, 4D slice scrub. Record: the family doc.
+backend, opaque Surface control, 4D slice scrub. Pass `--baseline=<dir>`
+to compare against the original Pearls PNGs. Record: the family doc.
 
 Rounded Glass (built app, `npm run build` then `npm run preview`):
 `node scripts/glass.verify.mjs --mode=x11::0 --hd`. The gate covers the

@@ -99,6 +99,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "lifecycle",
     modules: [
       "src/app/glass-compute.ts",
+      "src/app/glass-source.ts",
       "src/app/glass-view.ts",
       "src/app/control-spec.ts",
       "src/app/panel-applicability.ts",
@@ -110,6 +111,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/flame-gpu-4d.ts",
       "src/fractal/glass.ts",
       "src/fractal/glass-core.ts",
+      "src/fractal/glass-formula.ts",
       "src/fractal/glass-gpu.ts",
       "src/fractal/glass-optics.ts",
       "src/fractal/pentagrid-floor.ts",
@@ -551,6 +553,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-optics-backend.ts",
       "src/fractal/sphere-inversion.ts",
       "src/fractal/surface-optics.ts",
       "src/fractal/surface-de-gpu.ts",

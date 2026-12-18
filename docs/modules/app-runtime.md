@@ -263,12 +263,17 @@ they say more.
   focused inclusion's descriptor participates in the shape key. Strips
   follow the measured pace, and
   `SUBMISSION_PIXELS` applies last (`glassStripRows`).
-- `glass-view.ts` — map-scene admission, fit cache and picture inputs for
+- `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   `main.ts` owns the current session, moving preview, cancellable settle,
   and GPU capture. The 4D slice uses Surface's world plane and shared
   anchor. The thumbnail reads the last Glass image. A captured keyframe
   stores Glass on its workflow entry and arrives through Points.
+- `glass-source.ts` — shares Surface's subject precedence, formula CPU
+  builders, GPU packers, bounds and color sources in both dimensions.
+  Runtime pose lives outside the formula descriptor and participates in the
+  skin rebuild key. Exact sphere inversion enters the Surface compute
+  session under the Glass mode.
 - `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but

@@ -1953,6 +1953,10 @@ export const SURFACE_GPU_RAY_PLANE = 4;
 export const SURFACE_GPU_FRONTIER_ARRAYS = 14;
 
 export interface SurfaceGpuKernelOptions {
+  /** Emit only the formula field and its hit attribution. The caller owns
+   * the entry point and group 0. The Surface params and tables use group 1. */
+  glassField?: boolean;
+
   /** Optional linear HDR shade path. Inert in march/eval; absence preserves
    * shader source and the RGBA8 output layout. Binding6 becomes vec4f/ray,
    * binding12 supplies the optional actual raster backdrop. */
@@ -13928,62 +13932,7 @@ ${
   st.z = f32(steps);
   states[ray] = st;${statusStore("  ")}`;
 
-  let entry =
-    mode === "eval"
-      ? `
-@compute @workgroup_size(${workgroupSize})
-fn evalQueries(
-  @builtin(global_invocation_id) gid: vec3u,
-  @builtin(local_invocation_index) li: u32,
-) {${siCore && opts.sphereInversionWorkgroupTable ? "\n  siLoadTable(li);" : ""}
-  let i = gid.x;
-  if (i >= params.itemCount) {
-    return;
-  }
-  results[i] = ${marchSample ? "surfaceDEMarch(queries[i].xyz, params.cutoff, li).x" : "surfaceDE(queries[i].xyz, params.cutoff, li)"};
-}`
-      : mode === "march"
-        ? `
-${
-  groundPlane
-    ? `fn groundPlaneStatus(ro: vec3f, rd: vec3f) -> f32 {
-  // Classify a sphere MISS against the floor — PLANE only for
-  // downward rays crossing y = groundY inside the fade band (past the
-  // band the fade is 1 and the pixel is pure background, so it keeps
-  // the one-write MISS path). One-sided: below the floor, background.
-  if (ro.y <= params.groundY || rd.y >= -1.0e-6) {
-    return ${SURFACE_GPU_RAY_MISS}.0;
-  }
-  let tp = (params.groundY - ro.y) / rd.y;
-  let rel = (ro + rd * tp).xz - params.groundBallC.xz;
-  if (dot(rel, rel) >= params.groundFadeEnd * params.groundFadeEnd) {
-    return ${SURFACE_GPU_RAY_MISS}.0;
-  }
-  return ${SURFACE_GPU_RAY_PLANE}.0;
-}
-
-`
-    : ""
-}@compute @workgroup_size(${workgroupSize})
-fn marchRays(
-  @builtin(global_invocation_id) gid: vec3u,
-  @builtin(local_invocation_index) li: u32,
-) {${siCore && opts.sphereInversionWorkgroupTable ? "\n  siLoadTable(li);" : ""}
-  let slotI = gid.x;
-  if (slotI >= params.itemCount) {
-    return;
-  }
-  let ray = activeList[slotI];
-  var st = states[ray];
-  if (st.y != ${SURFACE_GPU_RAY_ACTIVE}.0) {${statusStore("    ")}
-    return;
-  }
-  let px = ray % params.rasterWidth;
-  let py = ray / params.rasterWidth;
-${marchRd}
-${marchBody}
-}`
-        : `
+  const hitLibrary = /* wgsl */ `
 struct SurfaceHitInfo {
   firstChoice: i32,
   trap: f32,
@@ -14043,7 +13992,64 @@ struct SurfaceHitInfo {
   }
 }
 
-${trapHelperText}${tiledHitInfoText}
+${trapHelperText}${tiledHitInfoText}`;
+
+  let entry =
+    mode === "eval"
+      ? `
+@compute @workgroup_size(${workgroupSize})
+fn evalQueries(
+  @builtin(global_invocation_id) gid: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {${siCore && opts.sphereInversionWorkgroupTable ? "\n  siLoadTable(li);" : ""}
+  let i = gid.x;
+  if (i >= params.itemCount) {
+    return;
+  }
+  results[i] = ${marchSample ? "surfaceDEMarch(queries[i].xyz, params.cutoff, li).x" : "surfaceDE(queries[i].xyz, params.cutoff, li)"};
+}`
+      : mode === "march"
+        ? `
+${
+  groundPlane
+    ? `fn groundPlaneStatus(ro: vec3f, rd: vec3f) -> f32 {
+  // Classify a sphere MISS against the floor — PLANE only for
+  // downward rays crossing y = groundY inside the fade band (past the
+  // band the fade is 1 and the pixel is pure background, so it keeps
+  // the one-write MISS path). One-sided: below the floor, background.
+  if (ro.y <= params.groundY || rd.y >= -1.0e-6) {
+    return ${SURFACE_GPU_RAY_MISS}.0;
+  }
+  let tp = (params.groundY - ro.y) / rd.y;
+  let rel = (ro + rd * tp).xz - params.groundBallC.xz;
+  if (dot(rel, rel) >= params.groundFadeEnd * params.groundFadeEnd) {
+    return ${SURFACE_GPU_RAY_MISS}.0;
+  }
+  return ${SURFACE_GPU_RAY_PLANE}.0;
+}
+
+`
+    : ""
+}@compute @workgroup_size(${workgroupSize})
+fn marchRays(
+  @builtin(global_invocation_id) gid: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {${siCore && opts.sphereInversionWorkgroupTable ? "\n  siLoadTable(li);" : ""}
+  let slotI = gid.x;
+  if (slotI >= params.itemCount) {
+    return;
+  }
+  let ray = activeList[slotI];
+  var st = states[ray];
+  if (st.y != ${SURFACE_GPU_RAY_ACTIVE}.0) {${statusStore("    ")}
+    return;
+  }
+  let px = ray % params.rasterWidth;
+  let py = ray / params.rasterWidth;
+${marchRd}
+${marchBody}
+}`
+        : `${hitLibrary}
 ${backgroundShapeSource(BACKGROUND_SHAPE_WGSL)}
 fn surfaceCoc(cameraDepth: f32) -> f32 {
   let signedCoc = clamp(
@@ -15357,7 +15363,7 @@ struct GpuMap {
             : `
 @group(0) @binding(1) var<storage, read> maps: array<GpuMap>;`
   }
-${io}
+${opts.glassField ? "" : io}
 ${frontierBlock}${
     forward || siCore || finiteCore || mengerCore || sphairaCore
       ? ""
@@ -20280,9 +20286,35 @@ ${tilingProbeWrapText}`
   return surfaceDEMarchLens(pIn, cutoff, li);
 }`;
 
-  return /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${stateBoundHelperText}
+  const estimator = /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${stateBoundHelperText}
 
-${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${condensationExpandText()}${tiledBodyBlock}${marchSample ? `\n${balloon ? inversionDistanceShaderSource("wgsl") : ""}\n${sampleLensText}\n${sampleOuterText}` : ""}
+${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${condensationExpandText()}${tiledBodyBlock}`;
+  if (opts.glassField) {
+    if (mode !== "eval" || !(forward || siCore || mengerCore || sphairaCore)) {
+      throw new Error(
+        "Glass needs a formula or subject estimator in eval mode.",
+      );
+    }
+    const attributes = /* wgsl */ `
+fn glassSurfaceHeight(pos: vec3f) -> f32 {
+  let visR = params.visibleRadius;
+  var u: f32;
+  ${shadeHeightU}
+  return u;
+}
+fn glassSurfaceRadius(pos: vec3f) -> f32 {
+  let visR = params.visibleRadius;
+  var u: f32;
+  ${shadeRadiusU}
+  return u;
+}
+`;
+    return (estimator + hitLibrary + attributes).replaceAll(
+      "@group(0)",
+      "@group(1)",
+    );
+  }
+  return /* wgsl */ `${estimator}${marchSample ? `\n${balloon ? inversionDistanceShaderSource("wgsl") : ""}\n${sampleLensText}\n${sampleOuterText}` : ""}
 ${finiteCore && mode === "march" ? `${finiteGeneral ? finiteSolidGeneralTransportSource(core4 ? 4 : 3, finiteGeneral, finiteLevel ?? 0) : finiteSolidTransportSource(core4 ? 4 : 3, opts.finiteCacheCrossings)}\n` : ""}${entry}
 ${siGlassChunk ? siTransportWorkNames(opticsBlock) : opticsBlock}${opaqueTerminalText}`;
 }

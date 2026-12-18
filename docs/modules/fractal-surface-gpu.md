@@ -52,6 +52,9 @@ they say more.
   sphereInv(4), finite(4), menger(4) and sphaira(4) pairs documented in
   their own module-doc sections; recount the module before asserting any
   total.
+  Glass calls the forward and subject estimator kernels as a WGSL library.
+  Its group 1 reuses the Surface params and tables at their frozen offsets.
+  Existing Surface entry points keep their generated shader bytes.
   `core:"affine"` emits the width-4 A/B + validity-slot REFINED ladder
   (mirrors `estimateDistanceRefined`; width/sharedFrontier/bnbStage2/
   shadeDeWidth inert) beside the fold frontier, picked off `deHasFolds`

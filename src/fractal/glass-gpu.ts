@@ -624,7 +624,7 @@ fn rnd() -> f32 {
 }
 `;
 
-function glassTraceKernel(sealed: boolean): string {
+export function glassTraceKernel(core = ""): string {
   return (
     OPTICS +
     RANDOM +
@@ -633,7 +633,7 @@ function glassTraceKernel(sealed: boolean): string {
 @group(0) @binding(4) var<storage, read_write> acc: array<vec4f>;
 @group(0) @binding(5) var backdrop: texture_2d<f32>;
 ${REAR}
-${sealed ? GLASS_CORE_TRACE : ""}
+${core}
 struct GlassRay { o: vec3f, inside: u32, r: vec3f, depth: u32, thr: vec3f }
 fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   // At most two siblings await us. After that depth, sample one branch.
@@ -651,7 +651,7 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
     let t = crossing(o,r,ins,b.y-travel);
     var done = false;
     ${
-      sealed
+      core
         ? `
     if (ins) {
       let hit = coreRadiance(o, r, select(t, b.y-travel, t < 0.0));
@@ -726,8 +726,8 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   );
 }
 
-export const GLASS_TRACE = glassTraceKernel(false);
-export const GLASS_TRACE_SEALED = glassTraceKernel(true);
+export const GLASS_TRACE = glassTraceKernel();
+export const GLASS_TRACE_SEALED = glassTraceKernel(GLASS_CORE_TRACE);
 
 /** Read four bytes a pixel, keep linear accumulation resident. */
 export const GLASS_RESOLVE =
