@@ -24,7 +24,7 @@ import type {
 } from "./types";
 import { clamp } from "./vec";
 
-export const GLASS_LOOKS = ["clear", "colored"] as const;
+export const GLASS_LOOKS = ["clear", "colored", "sealed"] as const;
 export type GlassLook = (typeof GLASS_LOOKS)[number];
 export const GLASS_SURROUNDINGS = ["studio", "scene"] as const;
 export const GLASS_RANGES = {
@@ -49,7 +49,7 @@ export function resolveGlass(
 ): Required<GlassSettings> {
   return {
     look: settings?.look ?? "clear",
-    thickness: settings?.thickness ?? 8,
+    thickness: settings?.thickness ?? (settings?.look === "sealed" ? 9 : 8),
     smoothness: settings?.smoothness ?? 45,
     colorStrength: settings?.colorStrength ?? 70,
     surroundings: settings?.surroundings ?? "studio",
@@ -61,9 +61,9 @@ export function compactGlass(input: unknown): GlassSettings | undefined {
   if (!input || typeof input !== "object" || Array.isArray(input)) return;
   const raw = input as Record<string, unknown>;
   const settings: GlassSettings = {};
-  if (raw.look === "colored") settings.look = raw.look;
+  if (raw.look === "colored" || raw.look === "sealed") settings.look = raw.look;
   if (raw.surroundings === "scene") settings.surroundings = raw.surroundings;
-  const defaults = resolveGlass();
+  const defaults = resolveGlass(settings);
   for (const key of ["thickness", "smoothness", "colorStrength"] as const) {
     const candidate = raw[key];
     if (typeof candidate !== "number" || !Number.isFinite(candidate)) continue;

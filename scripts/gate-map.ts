@@ -109,6 +109,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/flame-gpu.ts",
       "src/fractal/flame-gpu-4d.ts",
       "src/fractal/glass.ts",
+      "src/fractal/glass-core.ts",
       "src/fractal/glass-gpu.ts",
       "src/fractal/glass-optics.ts",
       "src/fractal/pentagrid-floor.ts",

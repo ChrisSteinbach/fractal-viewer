@@ -303,7 +303,8 @@ Read the named file's entry before changing a module.
   `random-system`, `rng`, `shapes`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
-  `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`.
+  `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
+  `glass-core`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),

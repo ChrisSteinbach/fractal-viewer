@@ -6,7 +6,7 @@
  *
  *   node scripts/glass-engine.probe.mjs [--mode=x11::0|sw]
  *     [--only=sheet,shimmer,speed] [--scenes=menger,swirl] [--samples=64]
- *     [--out=scripts/out/glass-engine]
+ *     [--looks=clear,colored,sealed] [--zoom=1] [--out=scripts/out/glass-engine]
  *
  * sheet    the ten reference scenes in Clear and Colored, one PNG each and
  *          one contact sheet
@@ -26,7 +26,9 @@ import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const args = new Map(
   process.argv.slice(2).map((arg) => {
-    const match = /^--(mode|only|scenes|samples|out)=(.+)$/.exec(arg);
+    const match = /^--(mode|only|scenes|samples|looks|zoom|out)=(.+)$/.exec(
+      arg,
+    );
     if (!match) throw new Error(`Unknown argument: ${arg}`);
     return [match[1], match[2]];
   }),
@@ -34,6 +36,8 @@ const args = new Map(
 const mode = args.get("mode") ?? "x11::0";
 const only = (args.get("only") ?? "sheet,shimmer,speed").split(",");
 const samples = Number(args.get("samples") ?? 64);
+const looks = (args.get("looks") ?? "clear,colored,sealed").split(",");
+const zoom = Number(args.get("zoom") ?? 1);
 const out = path.resolve(ROOT, args.get("out") ?? "scripts/out/glass-engine");
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -65,12 +69,15 @@ try {
 
   if (only.includes("sheet")) {
     for (const key of scenes)
-      for (const look of ["clear", "colored"]) {
+      for (const look of looks) {
         const shot = await page.evaluate(
-          async ({ key, look, samples }) => {
-            const { glassScene, glassPng, engine } = window.glass;
+          async ({ key, look, samples, zoom }) => {
+            const { glassScene, glassCloseup, glassPng, engine } = window.glass;
             const size = [640, 580];
-            const scene = glassScene(key, look, ...size, engine.gpu.software);
+            const scene = glassCloseup(
+              glassScene(key, look, ...size, engine.gpu.software),
+              zoom,
+            );
             const result = await engine.render(scene, { samples });
             window.glassTiles ??= [];
             window.glassTiles.push({ label: `${key} ${look}`, result });
@@ -80,7 +87,7 @@ try {
               total: result.totalMs,
             };
           },
-          { key, look, samples },
+          { key, look, samples, zoom },
         );
         await writeFile(
           path.join(out, `${key}-${look}.png`),
@@ -122,6 +129,8 @@ try {
     for (const [key, look] of [
       ["tesseract", "colored"],
       ["hyperMenger", "clear"],
+      ["hyperMenger", "sealed"],
+      ["tesseract", "sealed"],
     ]) {
       const { turn, control } = await page.evaluate(
         ({ key, look }) => {

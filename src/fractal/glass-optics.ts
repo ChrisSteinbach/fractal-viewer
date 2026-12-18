@@ -22,6 +22,7 @@ import { clamp } from "./vec";
 
 export interface GlassCamera {
   eye: Vec3;
+  target?: Vec3;
   forward: Vec3;
   right: Vec3;
   up: Vec3;
@@ -46,6 +47,7 @@ export function glassCamera(
   const right = glassUnit(cross(forward, up));
   return {
     eye,
+    target: [...target],
     forward,
     right,
     up: cross(right, forward),
@@ -383,6 +385,7 @@ export interface GlassTrace {
   tint: number;
   random: () => number;
   rear: (o: Vec3, r: Vec3) => Vec3;
+  core?: (o: Vec3, r: Vec3, limit: number) => { t: number; color: Vec3 } | null;
 }
 
 /** Follow both children at the first two interfaces. Subsequent choices are
@@ -404,6 +407,12 @@ export function traceGlass(scene: GlassTrace, eye: Vec3, dir: Vec3): Vec3 {
     const o = glassAdvance(ray.o, r, travel);
     const t = glassCrossing(grid, volume, o, r, inside, end - travel);
     let thr = ray.throughput;
+    const core = inside && scene.core?.(o, r, t < 0 ? end - travel : t);
+    if (core) {
+      const beer = glassBeer(grid, volume, o, r, core.t, tint);
+      sum = glassAdvance(sum, times(times(thr, beer), core.color), 1);
+      continue;
+    }
     if (t < 0) {
       sum = glassAdvance(sum, times(thr, scene.rear(ray.o, r)), 1);
       continue;

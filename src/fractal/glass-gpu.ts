@@ -33,6 +33,11 @@ import {
 } from "./glass";
 import type { GlassGrid, GlassPose, GlassSystem } from "./glass";
 import {
+  GLASS_CORE_OFFER,
+  GLASS_CORE_TRACE,
+  type GlassCore,
+} from "./glass-core";
+import {
   packFloorPentagridUniforms,
   pentagridFloorAlbedoSource,
   PENTAGRID_FLOOR_WGSL,
@@ -50,7 +55,7 @@ import {
   dielectricOpticsSource,
 } from "./surface-dielectric";
 
-export const GLASS_PARAMS_BYTES = 432;
+export const GLASS_PARAMS_BYTES = 464;
 export const GLASS_PARAMS = /* wgsl */ `
 struct GlassParams {
   N: u32, W: u32, costScale: u32, warm: u32,
@@ -73,6 +78,8 @@ struct GlassParams {
   floorAlbedo: vec3f, shiftX: f32,
   backgroundImageOn: u32,
   floorPentagrid: array<vec4f, 8>,
+  fineLo: vec3f, fineH: f32,
+  fineSize: u32, fineEps: f32, globalSize: u32, plotSkin: u32,
 }
 `;
 
@@ -81,6 +88,7 @@ export const GLASS_PARAM_WORD = {
   warm: 3,
   frame: 39,
   dispatchOffset: 50,
+  plotSkin: 115,
 } as const;
 
 export interface GlassFrame {
@@ -98,6 +106,7 @@ export function packGlassParams(
   grid: GlassGrid,
   frame: GlassFrame,
   lightSize: number,
+  core?: GlassCore,
 ): ArrayBuffer {
   const { camera, room, width, height, tint, tile } = frame;
   const buffer = new ArrayBuffer(GLASS_PARAMS_BYTES);
@@ -152,6 +161,13 @@ export function packGlassParams(
       76,
     );
   }
+  if (core) {
+    f.set([...core.lo, core.h], 108);
+    u[112] = core.size;
+    f[113] = core.eps;
+    u[114] = core.globalSize;
+    u[GLASS_PARAM_WORD.plotSkin] = 1;
+  }
   return buffer;
 }
 
@@ -201,6 +217,16 @@ ${OFFER}
 }
 `;
 
+export const GLASS_FIXED_CORE =
+  UNIFORM +
+  GLASS_CORE_OFFER +
+  /* wgsl */ `
+@group(0) @binding(1) var<storage, read> points: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x < arrayLength(&points)) { offerCore(points[id.x]); }
+}
+`;
+
 function marker(source: string, match: string): number {
   const at = source.indexOf(match);
   if (at < 0 || source.lastIndexOf(match) !== at)
@@ -212,7 +238,7 @@ function marker(source: string, match: string): number {
  * original source, including Flame's own warm-up specialization, stays
  * literal. The four projection rows here contain the bare rotor, with no
  * camera, so projW is the third visible row and projS is true signed w. */
-export function glassPointKernel(fourD: boolean): string {
+export function glassPointKernel(fourD: boolean, sealed = false): string {
   const source = fourD ? FLAME_GPU_KERNEL_4D_WGSL : FLAME_GPU_KERNEL_WGSL;
   const begin = marker(
     source,
@@ -243,6 +269,7 @@ export function glassPointKernel(fourD: boolean): string {
 @group(0) @binding(8) var<uniform> P0: GlassParams;
 @group(0) @binding(9) var<storage, read_write> cells: array<atomic<u32>>;
 ${OFFER}
+${sealed ? GLASS_CORE_OFFER : ""}
 // Points' deterministic visibility thinning consumes no orbit draws.
 fn glassKeep(index: u32) -> f32 {
   var h = (index ^ (index >> 16u)) * 0x85ebca6bu;
@@ -252,7 +279,10 @@ fn glassKeep(index: u32) -> f32 {
 ${orbit}
       let visible = 1.0 - slots[idx].plotHide;
       if (visible >= 1.0 || glassKeep(n * params.numChains + chainIdx) < visible) {
-        offerGlass(${pos}, idx % params.baseTransformCount);
+        let point = ${pos};
+        ${sealed ? "offerCore(point); if (P0.plotSkin != 0u) {" : ""}
+        offerGlass(point, idx % params.baseTransformCount);
+        ${sealed ? "}" : ""}
       }
 ${source.slice(end)}`
   );
@@ -518,6 +548,21 @@ fn visibility(origin: vec3f) -> vec3f {
 }
 `;
 
+/** Fixed rays exercise the same marcher and matte shading as the picture. */
+export const GLASS_CORE_RAYS =
+  UNIFORM +
+  GLASS_CORE_TRACE +
+  /* wgsl */ `
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var<storage, read> rays: array<vec4f>;
+@group(0) @binding(4) var<storage, read_write> answers: array<vec4f>;
+@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let o = rays[2u*id.x];
+  let r = rays[2u*id.x+1u];
+  answers[id.x] = coreRadiance(o.xyz, r.xyz, o.w);
+}
+`;
+
 export const GLASS_SHADOW =
   OPTICS +
   /* wgsl */ `
@@ -579,14 +624,16 @@ fn rnd() -> f32 {
 }
 `;
 
-export const GLASS_TRACE =
-  OPTICS +
-  RANDOM +
-  /* wgsl */ `
+function glassTraceKernel(sealed: boolean): string {
+  return (
+    OPTICS +
+    RANDOM +
+    /* wgsl */ `
 @group(0) @binding(3) var lightMap: texture_2d<f32>;
 @group(0) @binding(4) var<storage, read_write> acc: array<vec4f>;
 @group(0) @binding(5) var backdrop: texture_2d<f32>;
 ${REAR}
+${sealed ? GLASS_CORE_TRACE : ""}
 struct GlassRay { o: vec3f, inside: u32, r: vec3f, depth: u32, thr: vec3f }
 fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   // At most two siblings await us. After that depth, sample one branch.
@@ -603,6 +650,18 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
     o += r*travel;
     let t = crossing(o,r,ins,b.y-travel);
     var done = false;
+    ${
+      sealed
+        ? `
+    if (ins) {
+      let hit = coreRadiance(o, r, select(t, b.y-travel, t < 0.0));
+      if (hit.a >= 0.0) {
+        sum += thr * beer(o,r,hit.a) * hit.rgb;
+        done = true;
+      }
+    }`
+        : ""
+    }
     if (!done && t < 0.0) {
       sum += thr * rear(startOrigin,r,bg);
       done = true;
@@ -663,7 +722,12 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   if (P0.frame == 0u) { acc[i] = vec4f(c,1.0); }
   else { acc[i] += vec4f(c,1.0); }
 }
-`;
+`
+  );
+}
+
+export const GLASS_TRACE = glassTraceKernel(false);
+export const GLASS_TRACE_SEALED = glassTraceKernel(true);
 
 /** Read four bytes a pixel, keep linear accumulation resident. */
 export const GLASS_RESOLVE =

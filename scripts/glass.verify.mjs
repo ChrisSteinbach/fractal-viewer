@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Built-app Glass gate. --all renders both looks on the 54 map presets.
+/** Built-app Glass gate. --all renders all three looks on the 54 map presets.
  * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -129,6 +129,48 @@ async function enter(page) {
   return settle(page);
 }
 
+async function sealedZoom(page, preset) {
+  await loadPreset(page, preset);
+  let opening = await enter(page);
+  await openPanelSection(page, "glassSection");
+  if ((await page.inputValue("#glassLook")) !== "sealed") {
+    await page.selectOption("#glassLook", "sealed");
+    opening = await settle(page, opening.revision);
+  }
+  await openPanelSection(page, "viewControls");
+  await page.check("#continuousZoomToggle");
+  await panel(page, false);
+  await page.mouse.move(viewport.width * 0.5, viewport.height * 0.5);
+  async function zoomTo(minimum) {
+    for (let i = 0; i < 80; i++) {
+      const { zoom } = await read(page);
+      if (zoom >= minimum) return;
+      await page.mouse.wheel(0, -100);
+      await page.waitForFunction(
+        (previous) => window.__glassState().zoom > previous,
+        zoom,
+        { timeout: 5000 },
+      );
+    }
+    assert.fail(`Sealed could not zoom to ${minimum}× on ${preset}`);
+  }
+  await zoomTo(7.2);
+  const close = await settle(page, opening.revision);
+  assert(close.zoom <= 8.01, `${preset} zoom ${close.zoom}`);
+  assert.equal(close.timing.focusedCore, true);
+  await captureScene(page, `${out}/${preset}-sealed-close.png`);
+  await zoomTo(8.15);
+  await panel(page);
+  await openPanelSection(page, "glassSection");
+  await page.locator("#glassZoomNote").waitFor({ state: "visible" });
+  console.log("Sealed close-up", {
+    preset,
+    zoom: close.zoom,
+    timing: close.timing,
+  });
+  await page.click("#modePointsBtn");
+}
+
 async function slide(page, id, value) {
   await page.locator("#" + id).evaluate((el, n) => {
     el.value = String(n);
@@ -230,6 +272,21 @@ try {
     (await differingFraction(decoder, clearPng, colorPng)) > 0.003,
     "Colored map tint changes the picture",
   );
+  const beforeSealed = await read(page);
+  await page.selectOption("#glassLook", "sealed");
+  assert(await page.isHidden("#glassColorStrengthRow"));
+  assert.equal(await page.inputValue("#glassThicknessSlider"), "9");
+  assert.deepEqual(
+    (await waitDocument(page, (doc) => doc.glass?.look === "sealed")).glass,
+    { look: "sealed" },
+  );
+  await settle(page, beforeSealed.revision);
+  const sealedPng = await captureScene(page, `${out}/menger-sealed.png`);
+  assert(
+    (await differingFraction(decoder, clearPng, sealedPng)) > 0.02,
+    "Sealed interiors change the Menger image",
+  );
+  await page.selectOption("#glassLook", "colored");
 
   await slide(page, "glassThicknessSlider", 11);
   await slide(page, "glassSmoothnessSlider", 31);
@@ -277,12 +334,20 @@ try {
   await slide(page, "fourDSliceSlider", 0.1);
   const afterSlice = await settle(page, beforeSlice.revision);
   assert.notEqual(afterSlice.pose.slice, beforeSlice.pose.slice);
+  await openPanelSection(page, "glassSection");
+  await page.selectOption("#glassLook", "sealed");
+  await settle(page, afterSlice.revision);
   await panel(page, false);
+  await captureScene(page, `${out}/hyper-menger-sealed-before-turn.png`);
   await turn(page, true);
+  await captureScene(page, `${out}/hyper-menger-sealed-after-turn.png`);
 
   await panel(page);
   const link = await copyLink(page);
-  assert.deepEqual(decodeDocumentHash(link).glass, settings);
+  assert.deepEqual(decodeDocumentHash(link).glass, {
+    ...settings,
+    look: "sealed",
+  });
   const fresh = await openApp(browser, {
     ...options,
     hash: new URL(link).hash,
@@ -292,13 +357,14 @@ try {
   assert.equal((await enter(fresh.page)).dimension, 4);
   await openPanelSection(fresh.page, "glassSection");
   for (const [id, value] of Object.entries({
-    glassLook: "colored",
+    glassLook: "sealed",
     glassThicknessSlider: "11",
     glassSmoothnessSlider: "31",
     glassColorStrengthSlider: "61",
     glassSurroundings: "scene",
   }))
     assert.equal(await fresh.page.inputValue("#" + id), value);
+  assert(await fresh.page.isHidden("#glassColorStrengthRow"));
   assert.deepEqual(fresh.errors, []);
   await fresh.context.close();
   await page.bringToFront();
@@ -334,6 +400,9 @@ try {
     console.log("Save PNG", { ms, scale, agreement });
   }
 
+  for (const preset of ["menger", "hyperMenger"])
+    await sealedZoom(page, preset);
+
   await loadPreset(page, "inversionPearls");
   assert(await page.isDisabled("#modeGlassBtn"));
   assert.match(
@@ -368,7 +437,7 @@ try {
         continue;
       }
       let frame = await enter(page);
-      for (const look of ["clear", "colored"]) {
+      for (const look of ["clear", "colored", "sealed"]) {
         await openPanelSection(page, "glassSection");
         if ((await page.inputValue("#glassLook")) !== look) {
           await page.selectOption("#glassLook", look);

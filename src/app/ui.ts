@@ -4079,6 +4079,7 @@ export class Ui {
   private readonly glassSection: HTMLDetailsElement;
   private readonly glassStatus: HTMLElement;
   private readonly glassProgress: HTMLElement;
+  private readonly glassZoomNote: HTMLElement;
   private readonly glassColorStrengthRow: HTMLElement;
 
   // The surface render's mode-gated status block contains its trace progress
@@ -4867,6 +4868,7 @@ export class Ui {
     this.glassSection = this.byId("glassSection");
     this.glassStatus = this.byId("glassStatus");
     this.glassProgress = this.byId("glassProgress");
+    this.glassZoomNote = this.byId("glassZoomNote");
     this.glassColorStrengthRow = this.byId("glassColorStrengthRow");
     this.sphereInversionControls = this.byId("sphereInversionControls");
     this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
@@ -10300,6 +10302,10 @@ export class Ui {
     button.setAttribute("aria-disabled", String(reason !== null));
     const title = reason ?? "Rounded glass around the point attractor";
     if (button.title !== title) button.title = title;
+  }
+
+  setGlassZoomLimited(limited: boolean): void {
+    this.glassZoomNote.classList.toggle("hidden", !limited);
   }
 
   setGlassProgress(label: string, fraction = 0): void {

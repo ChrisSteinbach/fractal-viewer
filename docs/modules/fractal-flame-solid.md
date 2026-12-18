@@ -312,6 +312,12 @@ they say more.
   EVERY POINT OFFERS A COST TO ITS EIGHT NEAREST CELLS. One point kept per
   cell shimmers in a 4D turn, and more points do not cure it. The distance
   from the slice enters as `dw²`, measured under the bare rotor.
+- `glass-core.ts` — the Sealed inclusion in both dimensions. Lattice sites
+  retain the maximum of the spatial footprint weighted by distance to the
+  slice, packed as eight four-bit values per word. A settled close-up places
+  finer cells around visible points and retains a whole-object grid for
+  refracted rays. The scalar sampler, crossing and matte shading are the
+  oracle for the same WGSL operations. See `docs/rounded-glass.md`.
 - `glass-optics.ts` — the light's reference: camera, cubic crossing and
   normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
   come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its
@@ -320,7 +326,8 @@ they say more.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
-  (432 bytes). The original 272 bytes retain their layout. The appended
+  (464 bytes). All original offsets retain their layout. The appended
   lanes carry floor albedo, camera shift, the backdrop-image flag and the
-  shared pentagrid wire. Flame and Surface buffers retain their own layouts.
+  shared pentagrid wire, then the Sealed core at byte 432. Flame and Surface
+  buffers retain their own layouts.
   Pinned by `npm run bench:gpu -- --glass-only`.

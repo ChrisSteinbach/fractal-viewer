@@ -4,7 +4,12 @@
  * camera drag does not generate another cloud. See docs/rounded-glass.md.
  */
 import { WARMUP_ITERATIONS, WORKGROUP_SIZE } from "../fractal/flame-gpu";
-import { glassGrid, glassPalette, GLASS_SAMPLES } from "../fractal/glass";
+import {
+  glassCloud,
+  glassGrid,
+  glassPalette,
+  GLASS_SAMPLES,
+} from "../fractal/glass";
 import type {
   GlassBall,
   GlassGrid,
@@ -12,6 +17,13 @@ import type {
   GlassSettings,
   GlassSystem,
 } from "../fractal/glass";
+import {
+  glassCore,
+  glassCoreZoom,
+  glassFocusPoint,
+  GLASS_FOCUS_START,
+  type GlassCore,
+} from "../fractal/glass-core";
 import {
   GLASS_BLUR,
   GLASS_CLEAR,
@@ -22,6 +34,7 @@ import {
   GLASS_SHADOW,
   GLASS_TEXTURE,
   GLASS_TRACE,
+  GLASS_TRACE_SEALED,
   glassPointKernel,
   packGlassGenerator,
   packGlassParams,
@@ -36,6 +49,8 @@ export interface GlassQuality {
   size: number;
   points: number;
   light: number;
+  coreSize?: number;
+  corePoints?: number;
 }
 
 /** The approved recipe, and a size the software renderer can finish. */
@@ -43,6 +58,7 @@ export function glassQuality(
   fourD: boolean,
   software: boolean,
   rung = 0,
+  preview = false,
 ): GlassQuality {
   const full = software ? 262144 : 8388608;
   const points = rung >= 3 ? full / 2 ** (rung - 2) : full;
@@ -52,6 +68,8 @@ export function glassQuality(
     size,
     points: fourD ? 2 * points : points,
     light: rung >= 3 ? (software ? 96 : 240) : software ? 160 : 480,
+    coreSize: software ? 160 : preview ? (rung >= 3 ? 256 : 384) : 576,
+    corePoints: (fourD ? 2 : 1) * points * (software || preview ? 2 : 8),
   };
 }
 
@@ -62,17 +80,26 @@ export interface GlassPicture {
   pose: GlassPose | null;
   frame: GlassFrame;
   quality: GlassQuality;
+  preview?: boolean;
 }
 
-/** Everything the skin is made from. The camera, the surroundings and the
- * strength of the tint are absent: changing those keeps the skin. */
-export function glassShapeKey(p: GlassPicture): string {
+/** Only Sealed in a settled close-up depends on the camera. The descriptor
+ * keys the grid itself so a pure orbit around the same focus can reuse it. */
+export function glassShapeKey(
+  p: GlassPicture,
+  grid?: GlassGrid,
+  core?: GlassCore,
+): string {
   const { system, ball, pose, settings, quality } = p;
+  const skin = grid ?? glassGrid(ball, pose, settings, quality.size);
   return JSON.stringify([
     system,
     pose,
-    glassGrid(ball, pose, settings, quality.size),
+    skin,
     quality.points,
+    settings.look === "sealed",
+    core,
+    core && quality.corePoints,
   ]);
 }
 
@@ -84,6 +111,7 @@ export interface GlassResult {
   rebuilt: boolean;
   buildMs: number;
   totalMs: number;
+  focusedCore?: boolean;
 }
 export interface GlassRenderOptions {
   /** Add to an identical image only. A capture always starts fresh. */
@@ -315,6 +343,11 @@ export class GlassDevice {
     c.end();
     this.device.queue.submit([e.finish()]);
   }
+  clear(buffer: GPUBuffer) {
+    const encoder = this.device.createCommandEncoder();
+    encoder.clearBuffer(buffer);
+    this.device.queue.submit([encoder.finish()]);
+  }
   async read(buffer: GPUBuffer, bytes: number) {
     const staging = this.buffer(
       "readback",
@@ -330,6 +363,38 @@ export class GlassDevice {
     } finally {
       staging.unmap();
     }
+  }
+
+  /** Bench readback of a packed RGBA16F volume without row padding. */
+  async readVolume(name: string, size: number): Promise<ArrayBuffer> {
+    const texture = this.textures.get(name);
+    if (
+      !texture ||
+      texture.width !== size ||
+      texture.depthOrArrayLayers !== size
+    )
+      throw new Error("Missing Glass volume " + name);
+    const row = size * 8;
+    const bytesPerRow = Math.ceil(row / 256) * 256;
+    const bytes = size * size * bytesPerRow;
+    const packed = this.buffer("volume readback", bytes);
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyTextureToBuffer(
+      { texture },
+      { buffer: packed, bytesPerRow, rowsPerImage: size },
+      [size, size, size],
+    );
+    this.device.queue.submit([encoder.finish()]);
+    const data = await this.read(packed, bytes);
+    if (row === bytesPerRow) return data;
+    const source = new Uint8Array(data);
+    const contiguous = new Uint8Array(size * size * row);
+    for (let i = 0; i < size * size; i++)
+      contiguous.set(
+        source.subarray(i * bytesPerRow, i * bytesPerRow + row),
+        i * row,
+      );
+    return contiguous.buffer;
   }
 }
 
@@ -386,6 +451,10 @@ export class GlassCompute {
     key: string;
     packed: ReturnType<typeof packGlassGenerator>;
   };
+  private focusCloud?: {
+    system: GlassSystem;
+    cloud: ReturnType<typeof glassCloud>;
+  };
   constructor(readonly gpu: GlassDevice) {
     this.sampler = gpu.device.createSampler({
       magFilter: "linear",
@@ -412,12 +481,36 @@ export class GlassCompute {
     this.gpu.destroy();
   }
 
+  private pictureCore(p: GlassPicture, grid: GlassGrid): GlassCore | undefined {
+    if (p.settings.look !== "sealed") return undefined;
+    const { camera } = p.frame;
+    let target = camera.target ?? grid.center;
+    const zoom = glassCoreZoom(grid.extent, target, camera);
+    if (!p.preview && zoom > GLASS_FOCUS_START) {
+      if (this.focusCloud?.system !== p.system) {
+        this.focusCloud = {
+          system: p.system,
+          cloud: glassCloud(p.system, 65536),
+        };
+      }
+      target = glassFocusPoint(
+        grid,
+        this.focusCloud.cloud,
+        p.pose,
+        camera,
+        zoom,
+      );
+    }
+    return glassCore(grid, p.quality.coreSize ?? 160, target, zoom, p.preview);
+  }
+
   private async points(
     p: GlassPicture,
     system: GlassSystem,
     uniform: GPUBuffer,
     cells: GPUBuffer,
     options: GlassRenderOptions,
+    inclusion?: { cells: GPUBuffer; focused: boolean },
   ) {
     const gpu = this.gpu,
       q = gpu.device.queue;
@@ -426,10 +519,12 @@ export class GlassCompute {
     if (this.generator?.key !== key)
       this.generator = { key, packed: packGlassGenerator(system, chains) };
     const { packed } = this.generator;
-    const name = "orbit:" + [system.fourD, packed.multiPartEmitters].join("/");
+    const name =
+      "orbit:" +
+      [system.fourD, packed.multiPartEmitters, !!inclusion].join("/");
     const pipeline = await gpu.pipeline(
       name,
-      () => glassPointKernel(system.fourD),
+      () => glassPointKernel(system.fourD, !!inclusion),
       { MULTI_PART_EMITTERS: Number(packed.multiPartEmitters) },
       "accumulate",
     );
@@ -444,17 +539,32 @@ export class GlassCompute {
       8: uniform,
       9: cells,
     };
+    if (inclusion) bindings[10] = inclusion.cells;
     const pass = gpu.bind(pipeline, bindings);
-    const total = Math.ceil(p.quality.points / chains);
+    const skin = Math.ceil(p.quality.points / chains);
+    const points = p.quality.corePoints ?? p.quality.points;
+    const boost =
+      inclusion?.focused && !gpu.software ? (system.fourD ? 2 : 4) : 1;
+    const total = inclusion
+      ? Math.max(skin, Math.ceil((points * boost) / chains))
+      : skin;
     let batch = 0;
     for (let i = 0; i < total;) {
       const warm = i ? 0 : WARMUP_ITERATIONS;
-      const n = Math.min(gpu.software ? 64 : 128, total - i);
+      const end = i < skin ? skin : total;
+      const n = Math.min(gpu.software || inclusion ? 64 : 128, end - i);
       q.writeBuffer(
         uniform,
         4 * GLASS_PARAM_WORD.warm,
         new Uint32Array([warm]),
       );
+      if (inclusion) {
+        q.writeBuffer(
+          uniform,
+          4 * GLASS_PARAM_WORD.plotSkin,
+          new Uint32Array([Number(i < skin)]),
+        );
+      }
       q.writeBuffer(params, 0, packed.params(p.pose, n + warm));
       gpu.dispatch(pass, [chains / WORKGROUP_SIZE]);
       i += n;
@@ -471,6 +581,7 @@ export class GlassCompute {
     uniform: GPUBuffer,
     volume: GPUTextureView,
     options: GlassRenderOptions,
+    inclusion?: { raw: GPUTextureView; cells: GPUBuffer; focused: boolean },
   ) {
     const gpu = this.gpu;
     const n = grid.size;
@@ -483,7 +594,8 @@ export class GlassCompute {
     );
     const clear = await gpu.pipeline("clear", () => GLASS_CLEAR);
     gpu.dispatch(gpu.bind(clear, { 0: uniform, 1: a }), xyz);
-    await this.points(p, p.system, uniform, a, options);
+    if (inclusion) gpu.clear(inclusion.cells);
+    await this.points(p, p.system, uniform, a, options, inclusion);
     const pipeline = async (
       name: string,
       code: string,
@@ -505,6 +617,9 @@ export class GlassCompute {
         k,
       );
     await pipeline("field", GLASS_FIELD, { 1: b, 2: a, 3: palette });
+    if (inclusion) {
+      await pipeline("volume", GLASS_TEXTURE, { 1: a, 2: inclusion.raw });
+    }
     for (let k = 0; k < 3; k++)
       await pipeline(
         "blur" + k,
@@ -573,7 +688,8 @@ export class GlassCompute {
     if (count < 1 || count > gpu.maxPixels)
       throw new RangeError("Glass raster exceeds WebGPU storage limits");
     const grid = glassGrid(ball, pose, settings, quality.size);
-    const shape = glassShapeKey(p);
+    const core = this.pictureCore(p, grid);
+    const shape = glassShapeKey(p, grid, core);
     const rebuild = shape !== this.shapeKey;
     const shadow = JSON.stringify([
       shape,
@@ -599,17 +715,24 @@ export class GlassCompute {
     gpu.beginFrame();
     const uniform = gpu.upload(
       "params",
-      packGlassParams(grid, frame, quality.light),
+      packGlassParams(grid, frame, quality.light, core),
       true,
     );
     const volume = gpu.texture("volume", grid.size, true);
+    const inclusion = core
+      ? {
+          raw: gpu.texture("raw", grid.size, true),
+          cells: gpu.buffer("core", core.words * 4),
+          focused: core.globalSize > 0,
+        }
+      : undefined;
     const light = gpu.texture("shadow", quality.light);
     const acc = gpu.buffer("accumulate", count * 16);
     const output = gpu.buffer("output", count * 4);
     if (rebuild) {
       this.shapeKey = "";
       this.shadowKey = "";
-      await this.field(p, grid, uniform, volume, options);
+      await this.field(p, grid, uniform, volume, options, inclusion);
       this.shapeKey = shape;
     }
     const common = { 0: uniform, 1: volume, 2: this.sampler };
@@ -630,12 +753,22 @@ export class GlassCompute {
     this.queued = 0;
     const buildMs = performance.now() - start;
     gpu.check(options.cancelled);
-    const trace = gpu.bind(await gpu.pipeline("trace", () => GLASS_TRACE), {
+    const traceBindings: Resources = {
       ...common,
       3: light,
       4: acc,
       5: gpu.backdropView(backgroundImage),
-    });
+    };
+    if (inclusion) {
+      traceBindings[6] = inclusion.raw;
+      traceBindings[7] = inclusion.cells;
+    }
+    const trace = gpu.bind(
+      await gpu.pipeline(core ? "trace sealed" : "trace", () =>
+        core ? GLASS_TRACE_SEALED : GLASS_TRACE,
+      ),
+      traceBindings,
+    );
     const resolve = await gpu.pipeline("resolve", () => GLASS_RESOLVE);
     for (let i = 0; i < samples; i++) {
       gpu.check(options.cancelled);
@@ -665,6 +798,7 @@ export class GlassCompute {
       rebuilt: rebuild,
       buildMs,
       totalMs: performance.now() - start,
+      focusedCore: core && core.globalSize > 0,
     };
   }
 
