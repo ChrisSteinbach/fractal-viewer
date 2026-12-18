@@ -185,7 +185,8 @@
           aria-pressed="true"
           title="The live, interactive point cloud"
         >
-          ∴ Points
+          <span aria-hidden="true">∴</span>
+          <span>Points</span>
         </button>
         <button
           class="segment"
@@ -194,7 +195,8 @@
           aria-pressed="false"
           title="Fractal-flame exposure of the current view"
         >
-          ✺ Flame
+          <span aria-hidden="true">✺</span>
+          <span>Flame</span>
         </button>
         <button
           class="segment"
@@ -203,7 +205,8 @@
           aria-pressed="false"
           title="Voxel-density solid"
         >
-          ◆ Solid
+          <span aria-hidden="true">◆</span>
+          <span>Solid</span>
         </button>
         <button
           class="segment"
@@ -212,7 +215,18 @@
           aria-pressed="false"
           title="Sphere-traced surface of the attractor"
         >
-          ◈ Surface
+          <span aria-hidden="true">◈</span>
+          <span>Surface</span>
+        </button>
+        <button
+          class="segment"
+          id="modeGlassBtn"
+          type="button"
+          aria-pressed="false"
+          title="Rounded glass around the point attractor"
+        >
+          <span aria-hidden="true">◇</span>
+          <span>Glass</span>
         </button>
       </div>
       <!-- The strip between the mode switch and Undo/Redo carries NO prose:
@@ -305,6 +319,10 @@
         >
           Skip preview — full detail now
         </button>
+      </div>
+
+      <div id="glassStatus" class="hidden">
+        <div id="glassProgress" class="flame-progress"></div>
       </div>
 
       <!-- Panel placement is governed by docs/panel-ia.md: classify every
@@ -3195,6 +3213,64 @@
         </details>
 
         <details
+          class="panel-section hidden"
+          id="glassSection"
+          name="panel-section"
+        >
+          <summary>Glass</summary>
+          <p id="glassTimingHint" class="flame-hint">
+            Thickness and smoothness grow a new skin. The image refines when you
+            stop moving.
+          </p>
+          <label class="select-label">
+            Look
+            <select id="glassLook">
+              <option value="clear">Clear</option>
+              <option value="colored">Colored</option>
+            </select>
+          </label>
+          <label class="range-label">
+            Thickness: <span id="glassThicknessLabel">8%</span>
+            <input
+              id="glassThicknessSlider"
+              type="range"
+              min="2"
+              max="20"
+              value="8"
+              aria-describedby="glassTimingHint"
+            />
+          </label>
+          <label class="range-label">
+            Smoothness: <span id="glassSmoothnessLabel">45%</span>
+            <input
+              id="glassSmoothnessSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="45"
+              aria-describedby="glassTimingHint"
+            />
+          </label>
+          <label class="range-label hidden" id="glassColorStrengthRow">
+            Color strength: <span id="glassColorStrengthLabel">70%</span>
+            <input
+              id="glassColorStrengthSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="70"
+            />
+          </label>
+          <label class="select-label">
+            Surroundings
+            <select id="glassSurroundings">
+              <option value="studio">Studio floor and sky</option>
+              <option value="scene">This scene’s own</option>
+            </select>
+          </label>
+        </details>
+
+        <details
           class="panel-section"
           id="rendererQualitySection"
           name="panel-section"
@@ -3484,6 +3560,10 @@
               />
             </label>
           </div>
+          <label class="checkbox-label hidden" id="glassTouchTurnRow">
+            <input id="glassTouchTurn" type="checkbox" />
+            One-finger drag turns in 4D (this session)
+          </label>
           <label class="checkbox-label" id="fourDSliceToggleRow">
             <input
               type="checkbox"

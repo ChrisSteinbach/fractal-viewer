@@ -256,12 +256,17 @@ they say more.
   fake device (the class is exported for it); browser gate
   `scripts/flame-teardown.verify.mjs`.
 - `glass-compute.ts` — the rounded-glass engine's device and passes
-  (`docs/rounded-glass.md`). NOT REACHED BY THE APP YET: only the bench page
-  and `scripts/glass-engine.probe.mjs` import it. `GlassDevice` runs one job
-  at a time and defers `device.destroy()` until that job unwinds.
+  (`docs/rounded-glass.md`). `GlassDevice` runs one job at a time and
+  defers `device.destroy()` until that job unwinds.
   `GlassCompute` keeps skin, floor light and picture under separate keys, so a
   camera move grows no new skin. Strips follow the measured pace, and
   `SUBMISSION_PIXELS` applies last (`glassStripRows`).
+- `glass-view.ts` — map-scene admission, fit cache and picture inputs for
+  both dimensions. The fit ignores camera, rotor and color-only edits.
+  `main.ts` owns the current session, moving preview, cancellable settle,
+  and GPU capture. The 4D slice uses Surface's world plane and shared
+  anchor. The thumbnail reads the last Glass image. A captured keyframe
+  stores Glass on its workflow entry and arrives through Points.
 - `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
@@ -283,7 +288,7 @@ they say more.
   restart-on-settled-`setFourDView` contract.
 - `voxel-material.ts` — GLSL3 raymarcher `ShaderMaterial` for voxel volume.
 - `render-session.ts` — `enter`/`exit`/`terminate` + first-frame-gate for
-  flame/solid/surface controllers. `renderMode` is session-only, never
+  Flame, Solid, Surface and Glass controllers. `renderMode` is session-only, never
   persisted. An optional `onFirstFrame` fires on the false→true
   TRANSITION alone (the flame marks per progress event, so the
   gate absorbs the repeats), which is one wiring per session rather than

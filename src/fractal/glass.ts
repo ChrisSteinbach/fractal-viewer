@@ -24,7 +24,14 @@ import type {
 } from "./types";
 import { clamp } from "./vec";
 
-export type GlassLook = "clear" | "colored";
+export const GLASS_LOOKS = ["clear", "colored"] as const;
+export type GlassLook = (typeof GLASS_LOOKS)[number];
+export const GLASS_SURROUNDINGS = ["studio", "scene"] as const;
+export const GLASS_RANGES = {
+  thickness: [2, 20],
+  smoothness: [0, 100],
+  colorStrength: [0, 100],
+} as const;
 
 /** What the skin and its tint are made from, in percent. Thickness is a share
  * of the radius, smoothness 100% is a blur of a tenth of it, and the default
@@ -34,6 +41,7 @@ export interface GlassSettings {
   thickness?: number;
   smoothness?: number;
   colorStrength?: number;
+  surroundings?: (typeof GLASS_SURROUNDINGS)[number];
 }
 
 export function resolveGlass(
@@ -44,7 +52,26 @@ export function resolveGlass(
     thickness: settings?.thickness ?? 8,
     smoothness: settings?.smoothness ?? 45,
     colorStrength: settings?.colorStrength ?? 70,
+    surroundings: settings?.surroundings ?? "studio",
   };
+}
+
+/** Canonical optional document block, shared by the editor and v1 codec. */
+export function compactGlass(input: unknown): GlassSettings | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return;
+  const raw = input as Record<string, unknown>;
+  const settings: GlassSettings = {};
+  if (raw.look === "colored") settings.look = raw.look;
+  if (raw.surroundings === "scene") settings.surroundings = raw.surroundings;
+  const defaults = resolveGlass();
+  for (const key of ["thickness", "smoothness", "colorStrength"] as const) {
+    const candidate = raw[key];
+    if (typeof candidate !== "number" || !Number.isFinite(candidate)) continue;
+    const [min, max] = GLASS_RANGES[key];
+    const value = clamp(candidate, min, max);
+    if (value !== defaults[key]) settings[key] = value;
+  }
+  return Object.keys(settings).length ? settings : undefined;
 }
 
 export const GLASS_SEED = 0x5eed1234;

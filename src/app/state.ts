@@ -34,6 +34,7 @@ import {
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import type { FiniteSolidAuthored } from "../fractal/finite-solid";
+import { compactGlass, type GlassSettings } from "../fractal/glass";
 import { resolveTwist, twistIsTrivial } from "../fractal/twist";
 import type { TwistAuthored } from "../fractal/twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
@@ -166,7 +167,13 @@ export type RenderStyle = (typeof RENDER_STYLES)[number];
  * so the app always boots into the explorer (see `persist.ts`'s
  * `SceneSnapshot`, which omits this field).
  */
-export const RENDER_MODES = ["points", "flame", "solid", "surface"] as const;
+export const RENDER_MODES = [
+  "points",
+  "flame",
+  "solid",
+  "surface",
+  "glass",
+] as const;
 
 export type RenderMode = (typeof RENDER_MODES)[number];
 
@@ -614,6 +621,8 @@ export interface AppState {
    * never interpolate it (it is read once per Surface enter).
    */
   finiteSolid?: FiniteSolidAuthored;
+  /** Optional renderer look, stored only when it differs from the defaults. */
+  glass?: GlassSettings;
   /**
    * Optional chain-twist block (`fractal/twist.ts`'s shared authored form).
    * Applies a fixed rigid twist — `v <- R(f(v) + q + off)` at every link —
@@ -3057,6 +3066,14 @@ export function setFlamePaletteId(
   };
 }
 
+export function setGlass(state: AppState, settings: GlassSettings): AppState {
+  const next = { ...state };
+  const glass = compactGlass(settings);
+  if (glass) next.glass = glass;
+  else delete next.glass;
+  return next;
+}
+
 /**
  * Switch which renderer displays the attractor — see
  * {@link AppState.renderMode}. Session-only, like {@link selectTransform}:
@@ -3631,6 +3648,7 @@ export function sceneIsNonFlat(state: AppState): boolean {
  */
 export function displayedIsNonFlat(state: AppState): boolean {
   if (state.renderMode === "surface") return sceneIsNonFlat(state);
+  if (state.renderMode === "glass") return systemIsNonFlat(state);
   if (state.renderMode === "points") {
     // Points draws the lift: sceneIsNonFlat's subject order with the
     // depth lift as the transform system's fourth input.

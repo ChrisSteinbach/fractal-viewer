@@ -152,6 +152,7 @@ const SCENE_FIELDS = {
   // rides whole from the primary parent, like the look fields below.
   sphereInversion: "primary",
   finiteSolid: "primary",
+  glass: "primary",
   chainTwist: "primary",
   mengerTwist: "primary",
   sphairahedron: "primary",

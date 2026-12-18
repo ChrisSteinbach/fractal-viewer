@@ -88,9 +88,9 @@ describe("panel applicability registry", () => {
     },
   );
 
-  it("keeps Balloon enabled outside Surface regardless of stale session state", () => {
+  it("keeps Balloon enabled in Points, Flame, and Solid regardless of stale session state", () => {
     for (const renderMode of RENDER_MODES.filter(
-      (mode) => mode !== "surface",
+      (mode) => mode !== "surface" && mode !== "glass",
     )) {
       for (const kind of [null, "ifs", "escape", "bulb"] as const) {
         expect(
@@ -99,6 +99,24 @@ describe("panel applicability registry", () => {
       }
     }
   });
+
+  it.each(["flat", "nonFlat"] as const)(
+    "discloses dormant Balloon and tiling in %s Glass",
+    (dimension) => {
+      const glass = context("glass", null, dimension);
+      expect(resolvePanelApplicability("glassInspector", glass)).toEqual({
+        kind: "enabled",
+      });
+      expect(resolvePanelApplicability("balloon", glass)).toEqual({
+        kind: "disabled",
+        reason: "Balloon is unavailable in Glass.",
+      });
+      expect(resolvePanelApplicability("spaceTiling", glass)).toEqual({
+        kind: "disabled",
+        reason: "Glass draws one copy of the attractor.",
+      });
+    },
+  );
 
   it.each(["flat", "nonFlat"] as const)(
     "enables Balloon before routing and for IFS, then refuses both forward-orbit kinds in %s",

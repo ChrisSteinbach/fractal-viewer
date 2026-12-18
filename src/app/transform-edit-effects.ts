@@ -518,7 +518,10 @@ export function planTransformEdit(
       // Surface derives its DE, bounds, Balloon and material lanes directly
       // from the post-edit document. It never waits on the Points cloud.
       active = "reenter-surface";
-    } else if (context.renderMode !== "points") {
+    } else if (
+      context.renderMode === "flame" ||
+      context.renderMode === "solid"
+    ) {
       const needsFreshPointSupport =
         context.activeRenderNonFlat ||
         nextNonFlat ||
@@ -528,10 +531,8 @@ export function planTransformEdit(
         active = "next-entry";
       } else if (context.renderMode === "flame") {
         active = "restart-flame";
-      } else if (context.renderMode === "solid") {
-        active = "restart-solid";
       } else {
-        active = "reenter-surface";
+        active = "restart-solid";
       }
     }
   } else {

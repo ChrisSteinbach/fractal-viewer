@@ -32,15 +32,25 @@ import {
   glassProjection,
 } from "./glass";
 import type { GlassGrid, GlassPose, GlassSystem } from "./glass";
+import {
+  packFloorPentagridUniforms,
+  pentagridFloorAlbedoSource,
+  PENTAGRID_FLOOR_WGSL,
+} from "./pentagrid-floor";
+import type { TraceBackgroundImage } from "./surface-background-layer";
 import type { GlassCamera, GlassRoom } from "./glass-optics";
-import { GLASS_LIGHT, glassShadowMap } from "./glass-optics";
+import {
+  GLASS_FLOOR_ALBEDO,
+  GLASS_LIGHT,
+  glassShadowMap,
+} from "./glass-optics";
 import {
   DIELECTRIC_ABSORPTION,
   DIELECTRIC_IOR,
   dielectricOpticsSource,
 } from "./surface-dielectric";
 
-export const GLASS_PARAMS_BYTES = 272;
+export const GLASS_PARAMS_BYTES = 432;
 export const GLASS_PARAMS = /* wgsl */ `
 struct GlassParams {
   N: u32, W: u32, costScale: u32, warm: u32,
@@ -60,6 +70,9 @@ struct GlassParams {
   bgTop: vec3f, floorPattern: i32,
   bgCenter: vec2f, bgScale: vec2f,
   tileScale: f32, emission: f32, centerW: f32, extent: f32,
+  floorAlbedo: vec3f, shiftX: f32,
+  backgroundImageOn: u32,
+  floorPentagrid: array<vec4f, 8>,
 }
 `;
 
@@ -74,6 +87,7 @@ export interface GlassFrame {
   camera: GlassCamera;
   room: GlassRoom;
   tint: number;
+  backgroundImage?: TraceBackgroundImage;
   width: number;
   height: number;
   /** Output window within the full camera raster. */
@@ -130,6 +144,14 @@ export function packGlassParams(
     ],
     60,
   );
+  f.set([...(room.floorAlbedo ?? GLASS_FLOOR_ALBEDO), camera.shiftX ?? 0], 68);
+  u[72] = frame.backgroundImage ? 1 : 0;
+  if (room.pentagrid) {
+    f.set(
+      packFloorPentagridUniforms(room.pentagrid.derived, room.pentagrid.block),
+      76,
+    );
+  }
   return buffer;
 }
 
@@ -509,6 +531,11 @@ export const GLASS_SHADOW =
 `;
 
 const REAR = /* wgsl */ `
+${pentagridFloorAlbedoSource({
+  ...PENTAGRID_FLOOR_WGSL,
+  pf: (i) => `P0.floorPentagrid[(${i}) / 4][(${i}) % 4]`,
+  groundAlbedo: "P0.floorAlbedo",
+})}
 ${backgroundShapeSource({ ...BACKGROUND_SHAPE_WGSL, field: (name) => "P0.bg" + name })}
 fn toLin(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(2.2)); }
 fn toDisp(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2)); }
@@ -521,7 +548,10 @@ fn rear(o: vec3f, r: vec3f, bg: vec3f) -> vec3f {
   if (fade <= 0.0) { return toLin(bg); }
   let c = floor(d / max(P0.tileScale*P0.fR,1e-4));
   let even = ((i32(c.x) + i32(c.y)) & 1) == 0;
-  let alb = vec3f(0.62 * select(1.0, 0.035, P0.floorPattern == 1 && even));
+  var alb = P0.floorAlbedo * select(1.0, 0.035, P0.floorPattern == 1 && even);
+  if (P0.floorPattern == 2) {
+    alb = floorPentagridAlbedo(d, 2.0 * P0.tn * t / f32(P0.height));
+  }
   let uv = (h.xz - P0.lmLo) / (P0.lmH * f32(P0.LM));
   var sh = vec3f(1.0);
   if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) {
@@ -555,6 +585,7 @@ export const GLASS_TRACE =
   /* wgsl */ `
 @group(0) @binding(3) var lightMap: texture_2d<f32>;
 @group(0) @binding(4) var<storage, read_write> acc: array<vec4f>;
+@group(0) @binding(5) var backdrop: texture_2d<f32>;
 ${REAR}
 struct GlassRay { o: vec3f, inside: u32, r: vec3f, depth: u32, thr: vec3f }
 fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
@@ -620,9 +651,12 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   let extent = vec2f(f32(P0.width),f32(P0.height));
   seed = pcg(pixel.x + pixel.y * P0.width + P0.frame * 26699u);
   let uv = (vec2f(pixel)+0.5)/extent;
-  let bg = mix(P0.bgBottom,P0.bgTop,backgroundShapeT(vec2f(uv.x,1.0-uv.y)));
+  var bg = mix(P0.bgBottom,P0.bgTop,backgroundShapeT(vec2f(uv.x,1.0-uv.y)));
+  if (P0.backgroundImageOn != 0u) {
+    bg = textureSampleLevel(backdrop, smp, uv, 0.0).rgb;
+  }
   let jitter = vec2f(rnd(), rnd());
-  let ndc = ((vec2f(pixel) + jitter) / extent * 2.0 - 1.0)*P0.tn;
+  let ndc = ((vec2f(pixel) + jitter) / extent * 2.0 - 1.0 - vec2f(2.0 * P0.shiftX, 0.0))*P0.tn;
   let dir = normalize(P0.fw + P0.rt*ndc.x*(extent.x/extent.y) - P0.up*ndc.y);
   let c = min(trace(P0.eye,dir,bg),vec3f(4.0));
   let i = local.y*P0.tile.x + local.x;

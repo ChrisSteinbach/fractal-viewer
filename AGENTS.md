@@ -55,7 +55,7 @@ Where things live:
   `docs/sphairahedron-family.md` — the subject-block families' records.
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
-- `docs/rounded-glass.md` — the rounded-glass engine, not yet in the app.
+- `docs/rounded-glass.md` — the rounded-glass renderer.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
@@ -334,7 +334,7 @@ Read the named file's entry before changing a module.
   `block-motion`, `block-view`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

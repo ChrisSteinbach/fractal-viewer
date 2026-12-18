@@ -60,6 +60,11 @@ export const DEFAULT_PREVIEW_URL = "https://localhost:4173";
 /** @type {Record<string, GateSpec>} */
 export const GATES = {
   // --mode + --url gates ---------------------------------------------------
+  glass: {
+    script: "glass.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-chaos": {
     script: "surface-chaos.verify.mjs",
     modeFlag: "--mode",

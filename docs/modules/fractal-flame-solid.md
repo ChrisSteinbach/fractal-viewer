@@ -320,5 +320,7 @@ they say more.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
-  (`GLASS_PARAMS_BYTES` 272), never a word in a Flame or Surface buffer.
+  (432 bytes). The original 272 bytes retain their layout. The appended
+  lanes carry floor albedo, camera shift, the backdrop-image flag and the
+  shared pentagrid wire. Flame and Surface buffers retain their own layouts.
   Pinned by `npm run bench:gpu -- --glass-only`.

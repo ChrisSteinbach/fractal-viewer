@@ -22,6 +22,8 @@ import {
   type SampledSolidStatus,
 } from "./solid-render-status";
 
+import { RENDER_MODES, type RenderMode } from "./state";
+
 /**
  * The render mode a scene was SAVED from, when it wasn't the points explorer.
  * Absent means points — which also keeps every entry saved before
@@ -30,7 +32,7 @@ import {
  * history) stays render-mode-less under the unified render-mode model; only
  * the user's own gallery remembers how a keeper was meant to be displayed.
  */
-export type SavedSceneMode = "flame" | "solid" | "surface";
+export type SavedSceneMode = Exclude<RenderMode, "points">;
 
 /**
  * One saved scene in the collection. `encoded` is a `persist.ts`
@@ -123,7 +125,9 @@ function isSavedScene(v: unknown): v is SavedScene {
  * Exported for `timeline.ts`'s loader to reuse — the one
  * validator for a persisted `SavedSceneMode`. */
 export function sanitizedMode(v: unknown): SavedSceneMode | undefined {
-  return v === "flame" || v === "solid" || v === "surface" ? v : undefined;
+  return RENDER_MODES.find(
+    (mode): mode is SavedSceneMode => mode !== "points" && mode === v,
+  );
 }
 
 /**

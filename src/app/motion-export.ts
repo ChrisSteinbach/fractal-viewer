@@ -97,10 +97,10 @@ export type MotionClipPlan =
  *   volume is world-space, so its frame needs no commit at all).
  */
 export function resolveMotionClip(
-  mode: "points" | "flame" | "solid" | "surface",
+  mode: "points" | "flame" | "solid" | "surface" | "glass",
   nonFlat: boolean,
 ): MotionClipPlan {
-  if (mode === "points") {
+  if (mode === "points" || mode === "glass") {
     return {
       ok: false,
       reason:

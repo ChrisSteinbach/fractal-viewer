@@ -1,3 +1,5 @@
+import { backgroundRadialScale } from "../../fractal/background-shape";
+import { sampleTraceBackground } from "../../fractal/surface-background-layer";
 /**
  * Rounded glass against its CPU reference, stage by stage, so a failure names
  * where it is: the fixed-point grid, the integer passes, the distances and
@@ -406,15 +408,19 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
   // The picture stage starts from the GPU's own skin: it judges the light.
   const { frame } = picture;
   const { width, height, camera, room } = frame;
+  const background = {
+    stops: room.background,
+    shape: { kind: room.shape, scale: backgroundRadialScale(width, height) },
+    image: frame.backgroundImage,
+  };
+  const pixelAngle = (2 * camera.tanHalfFov) / height;
   const random = mulberry32(5);
   const blocks = new Map<number, number>();
   let mean = 0;
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const v = 1 - (y + 0.5) / height;
-      const sky = room.background.bottom.map(
-        (c, k) => c + (room.background.top[k] - c) * v,
-      ) as Vec3;
+      const sky = sampleTraceBackground(background, (x + 0.5) / width, v);
       let sum: Vec3 = [0, 0, 0];
       const samples = 64;
       for (let s = 0; s < samples; s++) {
@@ -425,7 +431,9 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
             glassAdvance(
               camera.forward,
               camera.right,
-              (ndc(x, width) * width) / height,
+              ((ndc(x, width) - 2 * (camera.shiftX ?? 0) * camera.tanHalfFov) *
+                width) /
+                height,
             ),
             camera.up,
             -ndc(y, height),
@@ -438,8 +446,13 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
             tint: frame.tint,
             random,
             rear: (o, r) =>
-              glassRear(room, o, r, sky, (p) =>
-                glassShadow(grid, ours, p, frame.tint),
+              glassRear(
+                room,
+                o,
+                r,
+                sky,
+                (p) => glassShadow(grid, ours, p, frame.tint),
+                pixelAngle,
               ),
           },
           camera.eye,

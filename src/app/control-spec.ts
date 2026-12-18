@@ -1,3 +1,10 @@
+import {
+  GLASS_LOOKS,
+  GLASS_RANGES,
+  GLASS_SURROUNDINGS,
+  resolveGlass,
+} from "../fractal/glass";
+import { setGlass } from "./state";
 import type {
   ColorMode,
   FourDColorMode,
@@ -1632,7 +1639,51 @@ function pentagridSectionControls(
   ];
 }
 
+/** Renderer, 3D and 4D Glass, document lifetime. Coating geometry grows a
+ * new skin, and tint and surroundings redraw the current skin live. */
+function glassRange(
+  key: keyof typeof GLASS_RANGES,
+  id: string,
+  caption: string,
+): RangeControlSpec {
+  const [min, max] = GLASS_RANGES[key];
+  const read = (state: AppState) => resolveGlass(state.glass)[key];
+  const apply = (state: AppState, value: number) =>
+    setGlass(state, { ...state.glass, [key]: value });
+  return {
+    kind: "range",
+    id: id + "Slider",
+    label: { id: id + "Label", text: (state) => `${String(read(state))}%` },
+    numeric: numericControl(caption, min, max, 1, read, apply),
+    read: (state) => String(read(state)),
+    apply: (state, raw) => apply(state, Number(raw)),
+  };
+}
+
 export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
+  {
+    kind: "select",
+    id: "glassLook",
+    read: (state) => resolveGlass(state.glass).look,
+    apply: (state, raw) => {
+      const look = GLASS_LOOKS.find((look) => look === raw);
+      return look ? setGlass(state, { ...state.glass, look }) : state;
+    },
+  },
+  glassRange("thickness", "glassThickness", "Thickness (%)"),
+  glassRange("smoothness", "glassSmoothness", "Smoothness (%)"),
+  glassRange("colorStrength", "glassColorStrength", "Color strength (%)"),
+  {
+    kind: "select",
+    id: "glassSurroundings",
+    read: (state) => resolveGlass(state.glass).surroundings,
+    apply: (state, raw) => {
+      const surroundings = GLASS_SURROUNDINGS.find((room) => room === raw);
+      return surroundings
+        ? setGlass(state, { ...state.glass, surroundings })
+        : state;
+    },
+  },
   // ——— Explorer: appearance ———
   {
     kind: "range",

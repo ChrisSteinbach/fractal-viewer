@@ -461,10 +461,10 @@ export function pentagridFloorTone(
   relX: number,
   relZ: number,
   pxFootprint: number,
+  neutral: Vec3 = [0.62, 0.62, 0.62],
 ): Vec3 {
   const face = pentagridFaceAt(d, relX, relZ);
-  const neutral: Vec3 = [0.62, 0.62, 0.62];
-  if (!face) return [...neutral] as Vec3;
+  if (!face) return [...neutral];
   const { i, j, m0, tI, tJ } = face;
   const dist = (j - i + 5) % 5;
   const fat = dist === 1 || dist === 4;

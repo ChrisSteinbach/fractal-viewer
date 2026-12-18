@@ -1,4 +1,19 @@
 import {
+  GlassCompute,
+  glassQuality,
+  glassShapeKey,
+  type GlassPicture,
+  type GlassResult,
+} from "./glass-compute";
+import { GLASS_SAMPLES, type GlassPose } from "../fractal/glass";
+import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
+import {
+  GLASS_WEBGPU_REASON,
+  GlassView,
+  glassDocumentRefusal,
+  glassRaster,
+} from "./glass-view";
+import {
   isFlatTransform,
   symmetryIsNonFlat,
   toTransform4,
@@ -962,6 +977,28 @@ async function main(): Promise<void> {
   setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
+  let glassAdapterAvailable = SurfaceComputeRenderer.supported();
+  let glassDoorState: AppState | undefined;
+  let glassDoorReason: string | null = null;
+
+  function refreshGlassEligibility(): string | null {
+    if (glassDoorState !== state) {
+      glassDoorState = state;
+      glassDoorReason = glassDocumentRefusal(state);
+    }
+    const reason = glassAdapterAvailable
+      ? glassDoorReason
+      : GLASS_WEBGPU_REASON;
+    ui.setGlassEligibility(reason);
+    return reason;
+  }
+
+  async function probeGlassAdapter(): Promise<void> {
+    glassAdapterAvailable = await probeAdapterWithRetries({
+      probe: () => SurfaceComputeRenderer.probeAdapterFresh(),
+    });
+    refreshGlassEligibility();
+  }
   installColorPickerAnchor(document);
   installColorPicker(document);
   // Editing-workspace chrome, not document state: switching it never enters
@@ -1845,11 +1882,16 @@ async function main(): Promise<void> {
   // render modes) must hold for that render's completion rather than
   // dwell-and-yank it — and by the flame Save-PNG, which waits for the
   // accumulation it is going to save.
-  const renderComplete = { flame: false, solid: false, surface: false };
+  const renderComplete = {
+    flame: false,
+    solid: false,
+    surface: false,
+    glass: false,
+  };
   // The same (done, budget) pair as a 0..1 fraction, for the export modal's
   // readout while a Save-PNG waits. Written and cleared in exactly the places
   // renderComplete is, so the two can never describe different sessions.
-  const renderCoverage = { flame: 0, solid: 0, surface: 0 };
+  const renderCoverage = { flame: 0, solid: 0, surface: 0, glass: 0 };
 
   // A converging flame/solid render reported progress: record whether its
   // budget is met (a budget raised on a finished render genuinely
@@ -1871,7 +1913,7 @@ async function main(): Promise<void> {
   // the departure clock while the step's own render is still converging or
   // yet to enter.
   function noteRenderProgress(
-    mode: "flame" | "solid" | "surface",
+    mode: SavedSceneMode,
     done: number,
     budget: number,
   ): void {
@@ -3265,6 +3307,17 @@ async function main(): Promise<void> {
           // surface frame to the same (grid-assisted, deterministically
           // built) march.
           if (state.renderMode === "surface") await surfaceGrid.settle();
+          if (state.renderMode === "glass") {
+            const flight = glassFlight;
+            if (flight) {
+              await flight.ready.catch(() => undefined);
+              await flight.drawing;
+              if (flight === glassFlight) {
+                tickGlass(frameNowMs, false, true);
+                await flight.drawing;
+              }
+            }
+          }
           // A continuous-motion block frame: this step committed a new pose
           // + system to the flame session; capture it converged.
           if (motionBlockFrameAwait) {
@@ -4185,7 +4238,9 @@ async function main(): Promise<void> {
         ? flameSession
         : state.renderMode === "solid"
           ? solidSession
-          : surfaceSession;
+          : state.renderMode === "glass"
+            ? glassSession
+            : surfaceSession;
     return session.hasFirstFrame ? null : state.renderMode;
   }
 
@@ -5468,6 +5523,8 @@ async function main(): Promise<void> {
       status += " · existing point sample";
     } else if (state.renderMode === "solid") {
       status += " · existing voxel grid";
+    } else if (state.renderMode === "glass") {
+      status += " · existing Glass skin";
     } else {
       status += " · camera frozen";
     }
@@ -6905,7 +6962,11 @@ async function main(): Promise<void> {
     }).then((ok) => {
       if (ok) noteSurfaceComputeRecovery();
       else noteSurfaceComputeUnavailable();
+      glassAdapterAvailable = ok;
+      refreshGlassEligibility();
     });
+  } else if (glassAdapterAvailable) {
+    void probeGlassAdapter();
   }
   let surfaceComputeRenderer: SurfaceComputeRenderer | null = null;
   // Latest-wins preview coalescing: `pending` latches every invalidation,
@@ -7915,6 +7976,7 @@ async function main(): Promise<void> {
    * explorer arm is reached by being in points mode, and by nothing else.
    */
   function planPngExport(scale: number): PngExportPlan {
+    if (state.renderMode === "glass") return glassPngPlan(scale);
     if (state.renderMode === "surface") {
       const size = scene.exportSize(scale);
       const dims = `${String(size.width)} × ${String(size.height)}`;
@@ -10254,6 +10316,367 @@ async function main(): Promise<void> {
     surfaceSession.enter();
   }
 
+  // Glass shares the staged first-frame gate, with one owner of its GPU
+  // queue. Preview work finishes so a continuous drag always gets pictures.
+  // A stale full-detail render yields at the engine's next submission.
+  const glassView = new GlassView();
+  interface GlassFlight {
+    ready: Promise<GlassCompute>;
+    device?: GlassCompute;
+    drawing?: Promise<void>;
+    capture: boolean;
+    input?: {
+      state: AppState;
+      view: string;
+      key: string;
+      picture: GlassPicture;
+    };
+    shown: string;
+    settled: string;
+    changedAt: number;
+    rung: number;
+    revision: number;
+    previewCount: number;
+    timing?: Omit<GlassResult, "pixels">;
+  }
+  let glassFlight: GlassFlight | undefined;
+
+  function failGlass(error: unknown): void {
+    console.error(error);
+    ui.flashToast(
+      error instanceof Error ? error.message : "Glass render failed.",
+    );
+    glassSession.exit();
+  }
+
+  const glassSession = new RenderSession<never>({
+    start: () => {
+      const flight: GlassFlight = {
+        ready: GlassCompute.create(),
+        capture: false,
+        shown: "",
+        settled: "",
+        changedAt: 0,
+        rung: 1,
+        revision: 0,
+        previewCount: 0,
+      };
+      glassFlight = flight;
+      void flight.ready.then(
+        (device) => {
+          if (glassFlight !== flight) {
+            device.destroy();
+            return;
+          }
+          flight.device = device;
+          scene.invalidate();
+        },
+        (error: unknown) => {
+          if (glassFlight !== flight) return;
+          failGlass(error);
+          void probeGlassAdapter();
+        },
+      );
+      return {
+        post: () => {},
+        terminate: () => {
+          glassFlight = undefined;
+          flight.device?.destroy();
+          scene.exitFlameSession();
+        },
+      };
+    },
+    activate: () => {
+      state = setRenderMode(state, "glass");
+      // Finish the preview from an ungoverned raster before Glass starts
+      // applying its own moving resolution.
+      governResolution(nowMs(), false);
+      trackAutoBackground();
+      refreshGuides();
+      refreshUi();
+      scene.invalidate();
+    },
+    deactivate: () => {
+      if (state.renderMode !== "glass") return;
+      state = setRenderMode(state, "points");
+      trackAutoBackground();
+      refreshGuides();
+      refreshUi();
+      scene.invalidate();
+      timelinePlayer.resume();
+      driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
+      notifyRenderSignal();
+    },
+    clearNotes: () => ui.setGlassProgress(""),
+    resetProgress: () => {
+      renderComplete.glass = false;
+      renderCoverage.glass = 0;
+      ui.setGlassProgress("Preparing Glass…");
+    },
+    onFirstFrame: () => applyPendingThumbnailPatches("glass"),
+  });
+
+  function glassPose(): GlassPose | null {
+    if (!systemIsNonFlat(state)) return null;
+    const rotor = fourDView.matrix();
+    const support = scene.fourDWSupport(rotor);
+    return {
+      rotor,
+      slice:
+        rotatedW(rotor, fourDView.sliceAnchor) +
+        fourDView.effectiveSliceCenter(support, !sliceOutgrewCloud) * support,
+    };
+  }
+
+  function glassCameraForView(centered: boolean) {
+    const camera = glassCamera(
+      orbit.position(),
+      orbit.target,
+      orbit.up(),
+      orbit.fov,
+    );
+    if (!centered) {
+      camera.shiftX =
+        -Math.min(0.5, sceneRightInset / Math.max(1, window.innerWidth)) / 2;
+    }
+    return camera;
+  }
+
+  function glassPictureForView(
+    pose: GlassPose | null,
+    camera: GlassCamera,
+    width: number,
+    height: number,
+    software: boolean,
+    backgroundImage = scene.glassBackdropImage(),
+  ): GlassPicture {
+    const picture = glassView.picture(
+      state,
+      pose,
+      camera,
+      width,
+      height,
+      software,
+    );
+    if (picture.settings.surroundings === "scene") {
+      picture.frame.backgroundImage = backgroundImage;
+      const albedo = resolveFloorPaletteAlbedo(
+        state,
+        liveBackgroundSource,
+        "surface",
+      );
+      if (albedo) picture.frame.room.floorAlbedo = albedo;
+    }
+    return picture;
+  }
+
+  function tickGlass(
+    now: number,
+    force: boolean,
+    settleImmediately = false,
+  ): void {
+    const flight = glassFlight;
+    if (!flight) return;
+    if (glassDoorState !== state) {
+      const reason = refreshGlassEligibility();
+      if (reason) {
+        ui.flashToast(reason);
+        glassSession.exit();
+        return;
+      }
+    }
+    if (systemIsNonFlat(state)) {
+      if (fourDTween.active) advanceFourDPose(0);
+      scene.setRot4(fourDView.matrix());
+    }
+    if (force || scene.needsRender || recorderActive) {
+      if (glassSession.hasFirstFrame) scene.renderGlass();
+      else {
+        scene.applyCamera(orbit);
+        scene.render();
+      }
+    }
+
+    const device = flight.device;
+    if (!device || flight.capture) return;
+    const { width, height } = scene.canvas;
+    if (width === 0 || height === 0) return;
+    const pose = glassPose();
+    const camera = glassCameraForView(false);
+    const backgroundImage = scene.glassBackdropImage();
+    const view = JSON.stringify([
+      pose,
+      camera,
+      width,
+      height,
+      backgroundImage?.revision,
+    ]);
+    if (flight.input?.state !== state || flight.input.view !== view) {
+      const picture = glassPictureForView(
+        pose,
+        camera,
+        width,
+        height,
+        device.gpu.software,
+        backgroundImage,
+      );
+      const { backgroundImage: image, ...frameSettings } = picture.frame;
+      const key = JSON.stringify([
+        glassShapeKey(picture),
+        frameSettings,
+        image?.revision,
+      ]);
+      if (flight.input?.key !== key) {
+        flight.changedAt = now;
+        flight.revision++;
+        renderComplete.glass = false;
+        renderCoverage.glass = 0;
+        if (flight.settled === key) noteRenderProgress("glass", 1, 1);
+      }
+      flight.input = { state, view, picture, key };
+    }
+    if (flight.drawing) return;
+    const { picture, key } = flight.input;
+    if (flight.settled === key) return;
+    const moving = !settleImmediately && flight.shown !== key;
+    if (!settleImmediately && !moving && now - flight.changedAt < 160) return;
+
+    const rung = moving ? flight.rung : 0;
+    const size = glassRaster(
+      width,
+      height,
+      device.gpu.maxPixels,
+      device.gpu.software,
+      rung,
+    );
+    const render = {
+      ...picture,
+      frame: { ...picture.frame, ...size },
+      quality: glassQuality(picture.system.fourD, device.gpu.software, rung),
+    };
+    const cancelled = () =>
+      glassFlight !== flight ||
+      flight.capture ||
+      (!moving && flight.input?.key !== key);
+    const start = performance.now();
+    const label = device.gpu.software
+      ? "Glass · WebGPU (software)"
+      : "Glass · WebGPU";
+    if (moving) ui.setGlassProgress(`${label} · preview`);
+    flight.drawing = device
+      .render(render, {
+        samples: moving ? 1 : GLASS_SAMPLES,
+        cancelled,
+        progress: (done, total) => {
+          if (!moving && !cancelled())
+            ui.setGlassProgress(
+              `${label} · ${String(done)}/${String(total)} samples`,
+              done / total,
+            );
+        },
+      })
+      .then(({ pixels, ...timing }) => {
+        if (cancelled()) return;
+        scene.setFlameImage(pixels, timing.width, timing.height);
+        scene.renderGlass();
+        flight.timing = { ...timing, totalMs: performance.now() - start };
+        flight.shown = key;
+        flight.settled = moving ? "" : key;
+        glassSession.markFirstFrame();
+        if (moving) {
+          flight.previewCount++;
+          if (flight.previewCount === 1) return;
+          flight.rung = Math.min(
+            4,
+            Math.max(
+              1,
+              rung +
+                (flight.timing.totalMs > 38
+                  ? 1
+                  : flight.timing.totalMs < 22
+                    ? -1
+                    : 0),
+            ),
+          );
+        } else {
+          noteRenderProgress("glass", 1, 1);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled()) failGlass(error);
+      })
+      .finally(() => {
+        flight.drawing = undefined;
+      });
+  }
+
+  function glassPngPlan(scale: number): PngExportPlan {
+    const flight = glassFlight;
+    const { width, height } = scene.exportSize(scale);
+    // Freeze the scene, camera, slice and backdrop before the export modal
+    // starts yielding. Band coordinates remain in the full centered frame.
+    const picture = glassPictureForView(
+      glassPose(),
+      glassCameraForView(true),
+      width,
+      height,
+      false,
+    );
+    return {
+      detail: `${String(width)} × ${String(height)} · Glass`,
+      predictedMs: null,
+      cancellable: true,
+      holdsSurfaceTracer: false,
+      capture: async (run) => {
+        if (
+          !flight ||
+          glassFlight !== flight ||
+          flight.capture ||
+          run.cancelled
+        )
+          return null;
+        flight.capture = true;
+        try {
+          const device = await flight.ready;
+          await flight.drawing;
+          if (glassFlight !== flight || run.cancelled) return null;
+          picture.quality = glassQuality(
+            picture.system.fourD,
+            device.gpu.software,
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error("Glass export canvas unavailable");
+          await device.capture(
+            picture,
+            (band, y) => {
+              ctx.putImageData(
+                new ImageData(band.pixels, band.width, band.height),
+                0,
+                y,
+              );
+            },
+            {
+              cancelled: () => run.cancelled || glassFlight !== flight,
+              progress: (done, total) => run.report(done / total),
+            },
+          );
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve),
+          );
+          return blob ? { width, height, blob } : null;
+        } catch (error) {
+          if (run.cancelled || glassFlight !== flight) return null;
+          throw error;
+        } finally {
+          flight.capture = false;
+        }
+      },
+    };
+  }
+
   // The one path between the render modes: exit whichever converging render
   // is active, then enter the target's session. Driving both steps through
   // the sessions' own enter/exit keeps their choreography (worker teardown,
@@ -10263,6 +10686,15 @@ async function main(): Promise<void> {
   // (clicking the lit segment must not restart a converging render).
   function switchRenderMode(target: RenderMode): void {
     if (target === state.renderMode) return;
+    if (target === "glass") {
+      const reason = refreshGlassEligibility();
+      if (reason) {
+        ui.flashToast(reason);
+        if (!glassAdapterAvailable && SurfaceComputeRenderer.supported())
+          void probeGlassAdapter();
+        return;
+      }
+    }
     // A real mode switch supersedes a pending session-door re-probe: its
     // continuation must not enter Surface behind a mode the user just
     // chose instead. The early return above deliberately does NOT bump —
@@ -10343,6 +10775,7 @@ async function main(): Promise<void> {
     if (state.renderMode === "flame") flameSession.exit();
     else if (state.renderMode === "solid") solidSession.exit();
     else if (state.renderMode === "surface") surfaceSession.exit();
+    else if (state.renderMode === "glass") glassSession.exit();
     // Session exit deactivates to Points and refreshes the UI, which can
     // restore a dormant Four layout. Reassert the TARGET layout after that
     // exit and before any new session starts: Flame snapshots its projection
@@ -10356,6 +10789,7 @@ async function main(): Promise<void> {
       flameSession.enter();
     } else if (target === "solid") solidSession.enter();
     else if (target === "surface") enterSurfaceSession();
+    else if (target === "glass") glassSession.enter();
   }
 
   /**
@@ -10386,6 +10820,11 @@ async function main(): Promise<void> {
       surfaceFitOwed = false;
     }
     switchRenderMode(target);
+    if (target === "glass" && state.renderMode !== "glass") {
+      timelinePlayer.resume();
+      driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
+      notifyRenderSignal();
+    }
   }
 
   /** A subject block — a sphere inversion, the Menger carve, a
@@ -10773,6 +11212,7 @@ async function main(): Promise<void> {
   }
 
   function refreshSurfaceEligibility(): SurfaceEligibilityResult {
+    refreshGlassEligibility();
     const eligibility = currentSurfaceEligibility();
     // The route kind rides along for the transform editor's Finish group:
     // a forward-orbit route shades the whole object with the head
@@ -15372,13 +15812,17 @@ async function main(): Promise<void> {
       viewIs4D ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceSessionIs4D,
+      surfaceSessionIs4D ||
+      (state.renderMode === "glass" && systemIsNonFlat(state)),
+    touchTurnsFourD: () =>
+      state.renderMode === "glass" && ui.glassTouchTurnsFourD(),
     onFourDRotate: ({ xw, yw, zw }) => {
       const acceptsRotor =
         state.renderMode === "points" ||
         (state.renderMode === "flame" && activeFlameNonFlat) ||
         (state.renderMode === "solid" && activeSolidNonFlat) ||
-        (state.renderMode === "surface" && surfaceSessionIs4D);
+        (state.renderMode === "surface" && surfaceSessionIs4D) ||
+        (state.renderMode === "glass" && systemIsNonFlat(state));
       if (!acceptsRotor) return;
       // Grabbing the rotor cancels a pose glide / pending pose — the user's
       // hand wins, same as a camera grab cancelling cameraTween.
@@ -15397,7 +15841,8 @@ async function main(): Promise<void> {
       fourDView.sliceOn ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceSessionIs4D,
+      surfaceSessionIs4D ||
+      (state.renderMode === "glass" && systemIsNonFlat(state)),
     // The [ / ] keys: the slice slider's own handler logic —
     // pose-control release, center write, push — plus the panel sync the
     // slider never needs (it IS the panel; a key nudge must reflect back
@@ -15422,6 +15867,7 @@ async function main(): Promise<void> {
       if (
         state.renderMode !== "points" &&
         state.renderMode !== "surface" &&
+        state.renderMode !== "glass" &&
         !(state.renderMode === "solid" && !viewIs4D) &&
         !activeFlameNonFlat &&
         !activeSolidNonFlat
@@ -15654,7 +16100,8 @@ async function main(): Promise<void> {
       !state.adaptiveResolution ||
       recorderActive ||
       state.renderMode === "flame" ||
-      state.renderMode === "surface"
+      state.renderMode === "surface" ||
+      state.renderMode === "glass"
     ) {
       if (resolutionGovernor.scale !== 1) {
         resolutionGovernor.reset();
@@ -15983,6 +16430,15 @@ async function main(): Promise<void> {
 
   function tickRender(now: number, force: boolean): void {
     syncLightGuideCapture();
+    if (state.renderMode === "glass") {
+      lastMotionTickMs = now;
+      try {
+        tickGlass(now, force);
+      } catch (error) {
+        failGlass(error);
+      }
+      return;
+    }
     if (state.renderMode === "solid") {
       // Flat Solid is world-space: the camera turntable is independent of
       // voxel accumulation, so it remains live without restarting or
@@ -16437,6 +16893,27 @@ async function main(): Promise<void> {
       saveIsolationHandoff({ renderMode: state.renderMode });
     },
   });
+
+  if (new URLSearchParams(window.location.search).has("glassstate")) {
+    Object.assign(window, {
+      __glassState: () => {
+        const flight = glassFlight;
+        return {
+          mode: state.renderMode,
+          firstFrame: glassSession.hasFirstFrame,
+          settled: !!flight?.settled && flight.settled === flight.input?.key,
+          dimension: flight?.input?.picture.system.fourD ? 4 : 3,
+          pose: flight?.input?.picture.pose ?? null,
+          camera: flight?.input?.picture.frame.camera ?? null,
+          revision: flight?.revision ?? 0,
+          previewCount: flight?.previewCount ?? 0,
+          timing: flight?.timing,
+          software: flight?.device?.gpu.software,
+          adapter: flight?.device?.gpu.label,
+        };
+      },
+    });
+  }
 
   // `?surfacestate`'s read-only settle disclosure — see
   // SurfaceStateProbe. Installed last so every piece of state it closes

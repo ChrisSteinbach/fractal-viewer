@@ -49,6 +49,15 @@ subset): each preset FROM THE MENU through compute settle, distinct objects,
 Flame/Solid/4D refusals; `-glass.verify.mjs` the Glass starters + glass
 backend, Classic control, 4D slice scrub. Record: the family doc.
 
+Rounded Glass (built app, `npm run build` then `npm run preview`):
+`node scripts/glass.verify.mjs --mode=x11::0 --hd`. The gate covers the
+WebGPU refusal, Clear and Colored, every control, undo and redo, 4D rotation
+and slice movement, link reload, timeline keyframe load, and PNG agreement at
+1× and 2×. `--hd` makes the 2× PNG 1920 × 1080. `--all` walks all 94
+presets. Use `--mode=sw` for SwiftShader behavior. The launcher reports the
+GPU quiet baseline and the gate prints moving and settled timings. Record:
+`docs/rounded-glass.md`.
+
 The panel's exact-numeric-companion gate (not an npm script — it needs
 layout and TRUSTED touch, neither of which jsdom has):
 `npm run build && npm run preview &` then

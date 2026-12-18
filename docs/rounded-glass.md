@@ -4,16 +4,18 @@ A fractal's points grow a smooth, closed skin, and light bends through it.
 Clear is plain glass. Colored tints the glass with the map colors. Both work
 in 3D and 4D, for any scene whose points spread out.
 
-**Nothing in the app uses this yet.** What exists is the engine: it draws off
-screen, on WebGPU only. The panel, the sealed look, the formula scenes whose
-points collapse onto one spot (nine presets, the Mandelbulbs and hybrid
-chains among them), export and timelines are later work.
+The Glass mode uses the WebGPU engine in the app. The 54 map-based presets
+include the 15 explorer attractors Surface refuses. The remaining 40 get a
+reason at the mode button. The current controls expose Clear and Colored.
+The studio room and the scene's own surroundings are selectable. The older
+Surface transmission controls keep serving their existing materials.
 
 | File                                | What it holds                                       |
 | ----------------------------------- | --------------------------------------------------- |
 | `src/fractal/glass.ts`              | Reference for the skin: size, offers, passes, blur  |
 | `src/fractal/glass-optics.ts`       | Reference for the light: crossing, bending, floor   |
 | `src/fractal/glass-gpu.ts`          | The same in WGSL, and the uniform they share        |
+| `src/app/glass-view.ts`             | Document inputs, the fit cache and moving quality   |
 | `src/app/glass-compute.ts`          | The device, the passes, pacing, teardown            |
 | `src/app/gpu-bench/glass.ts`        | The check of the two against each other             |
 | `src/app/gpu-bench/glass-scenes.ts` | The ten reference scenes, shimmer and speed helpers |
@@ -162,8 +164,9 @@ Eight deliberate errors were each caught: the cost weight, the cut-off at the
 extent, the reach of the passes, the blur's width, the glass index, the split
 of the light, the floor's brightness, and the 4D slice distance.
 
-**What it costs CI.** 35 s on SwiftShader on the development machine, 8 s on
-the card. It has no job of its own, which would add a runner and its setup.
+**What it costs CI.** The engine check took 68 s on SwiftShader in the
+December 17, 2026 PR sweep's first shard. On the development machine the
+same check took 35 s on SwiftShader and 8 s on the card. It has no job of its own, which would add a runner and its setup.
 Shard 1 took 8 minutes on the nightly of 2026-12-17, against 23 for the
 longest shard, so the sweep does not get longer.
 
@@ -172,3 +175,25 @@ looks to `scripts/out/glass-engine/` and prints the shimmer and speed tables.
 It is an instrument, not a gate. On 2026-12-17 the sheet matched the approved
 pictures, with one deliberate difference: Swirl's tail is whole, where the
 approved picture had it cut off by the older program's clipping.
+
+## Live app
+
+Glass first presents one sample of the latest view. While the view changes,
+the moving budget reduces the raster, then the grid and point count. Its
+coarsest grid is 72 cells per side. In the engine trials, a 40-cell grid lost
+the skin of Julia Set and Hyperfern. One seed gives the same orbit at every
+pose. The 4D rotor and world slice change the skin as they move. In 3D, camera,
+surroundings and tint strength changes can reuse it.
+
+After 160 ms at the same view Glass starts its 64-sample refinement. Moving
+again cancels the obsolete refinement between submissions. PNG capture
+freezes the centered view and uses full-image coordinates across storage-sized
+bands. The document omits each default Glass value and the entire block when
+all settings are at their defaults.
+
+`scripts/glass.verify.mjs` reports preview build, render and presentation
+times for a 3D orbit and a 4D turn, plus their parked refinement and capture
+times. The hardware figures above are the earlier engine measurements. The December
+18, 2026 app integration build passed. Its environment blocked Chromium
+startup and the preview server, so app timing and the browser verdict are
+pending.

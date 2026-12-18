@@ -6,6 +6,11 @@
 import type { BackgroundShape, BackgroundStops } from "./background-shape";
 import type { GlassGrid } from "./glass";
 import {
+  pentagridFloorTone,
+  type FloorPentagrid,
+  type PentagridDerived,
+} from "./pentagrid-floor";
+import {
   DIELECTRIC_ABSORPTION,
   DIELECTRIC_IOR,
   dielectricBeerThroughput,
@@ -21,6 +26,8 @@ export interface GlassCamera {
   right: Vec3;
   up: Vec3;
   tanHalfFov: number;
+  /** Horizontal displacement of the optical center as a fraction of the full raster. */
+  shiftX?: number;
 }
 
 /** Right-handed camera with a vertical field of view, in degrees. */
@@ -52,11 +59,15 @@ export interface GlassRoom {
   radius: number;
   background: BackgroundStops;
   shape: BackgroundShape;
-  /** -1 is no floor, 0 plain, 1 checkered: the Surface pattern codes. */
+  /** -1 is no floor, 0 plain, 1 checkered, 2 pentagrid: the Surface codes. */
   pattern: number;
   tileScale: number;
   emission: number;
+  floorAlbedo?: Vec3;
+  pentagrid?: { block: FloorPentagrid; derived: PentagridDerived };
 }
+
+export const GLASS_FLOOR_ALBEDO: Vec3 = [0.62, 0.62, 0.62];
 
 /** The approved studio floor. Without its glow the white tiles turn gray and
  * the glass loses the contrast it lives on. The sky that belongs to it is
@@ -316,6 +327,7 @@ export function glassRear(
   r: Vec3,
   sky: Vec3,
   shadow: (p: Vec3) => Vec3,
+  pixelAngle = 0,
 ): Vec3 {
   const y = room.center[1] - 1.02 * room.radius;
   const linear = sky.map((c) => c ** 2.2) as Vec3;
@@ -328,7 +340,21 @@ export function glassRear(
   if (fade === 1) return linear;
   const cell = Math.max(room.tileScale * room.radius, 1e-4);
   const even = (Math.floor(x / cell) + Math.floor(z / cell)) % 2 === 0;
-  const tone = 0.62 * (room.pattern === 1 && even ? 0.035 : 1);
+  const tone = room.pattern === 1 && even ? 0.035 : 1;
+  const pentagrid = room.pentagrid;
+  const neutral = room.floorAlbedo ?? GLASS_FLOOR_ALBEDO;
+  const albedo =
+    room.pattern === 2 && pentagrid
+      ? pentagridFloorTone(
+          pentagrid.derived,
+          pentagrid.block.colorRule,
+          pentagrid.block.grout,
+          x,
+          z,
+          Math.max(Number.EPSILON, t * pixelAngle),
+          neutral,
+        )
+      : neutral.map((value) => value * tone);
   const sh = shadow(p);
   const fogDistance = t - clamp(dot(glassAdvance(room.center, o, -1), r), 0, t);
   const coverage =
@@ -338,7 +364,7 @@ export function glassRear(
     const light =
       (0.25 + sh[k] * (0.75 * GLASS_LIGHT[1])) *
       (0.65 + (0.35 * [205, 214, 225][k]) / 225);
-    const color = (light + room.emission) ** (1 / 2.2) * tone;
+    const color = (light + room.emission) ** (1 / 2.2) * albedo[k];
     return (bg + (color - bg) * coverage) ** 2.2;
   }) as Vec3;
 }
