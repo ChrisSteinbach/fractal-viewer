@@ -1,36 +1,16 @@
 import type { Vec3, Vec4 } from "./types";
 
 /**
- * The selected Surface transmission model as ONE executable definition:
- * intrinsic dielectric transport on an explicitly closed optical solid,
- * evaluated in the DISPLAYED 3D coordinates of both the ordinary 3D renderer
- * and the posed native-4D slice.
+ * Exact dielectric transport for sphere inversion in the displayed 3D
+ * coordinates of the ordinary 3D scene or posed 4D slice.
  *
- * The owner selected the closed-solid dielectric appearance (finite Menger in
- * 3D, the posed hyper-Menger slice in 4D) and delegated the numeric envelope;
- * production integration is unblocked. Before any renderer path is built, the
- * accepted transport/event mathematics must have one executable definition —
- * this module — so the WebGPU compute backend and the GLSL twins cannot
- * restate it. The harness that qualified the model
- * (`scripts/transmission-dielectric-*.ts`, pinned against the owner-approved
- * images) remains the qualified reference; its finite-grid boundary query is
- * the fixture implementation of the scene interface defined here.
+ * The CPU work list shares Fresnel, Snell refraction, Beer attenuation and
+ * the replay policy with the WGSL shader. The source tests also exercise
+ * the GLSL and JavaScript emission of the optics formulas.
  *
- * WHAT LIVES HERE. The optics (exact unpolarized Fresnel, Snell refraction
- * with total internal reflection, Beer attenuation), the branch-cutoff and
- * replay policy, the event vocabulary, the work-list transport oracle over an
- * injected {@link DielectricScene}, the per-sample acceptance predicate, and
- * one emitted optics body shared by the GLSL and WGSL dialects (the `js`
- * dialect executes it, bit-identically, as the test pin).
- *
- * WHAT DOES NOT LIVE HERE. The boundary query itself. A backend implements
- * {@link DielectricScene.nextBoundary} against the PUBLIC displayed object —
- * rotor/slice, lenses, Balloon and tiling within their existing contracts —
- * never a convenient unposed inner estimator, and never a generic sign-based
- * inside test: the medium state is carried by the caller and cross-checked by
- * the query's own membership logic. The qualified finite-grid implementation
- * additionally defines the anchor/roundoff envelope and the exact corner
- * convention documented in `docs/surface-dielectric-transport.md`.
+ * The scene supplies its own boundary queries through
+ * {@link DielectricScene.nextBoundary}. The sphere-inversion backend checks
+ * the caller-carried medium against exact membership at a crossing.
  *
  * DIMENSIONAL PARITY. The definition is dimension-free. A posed 4D query
  * reduces to displayed 3D before the transport sees it (slice-then-operate):
@@ -162,7 +142,7 @@ export const DIELECTRIC_DISTORTION_NORMAL_REL = 0.04;
 
 /**
  * The virtual parallel slab's lateral displacement — the accepted bounded
- * distortion model (`docs/surface-transmission-revision.md`, the world-space
+ * distortion model (`docs/surface-dielectric-transport.md`, the world-space
  * displacement contract): the difference between straight and refracted
  * intersections with a virtual plane parallel to the smoothed optical
  * normal, represented directly in the incident tangent plane, then smoothly

@@ -82,7 +82,6 @@
  * departure is what the live session holds.
  */
 
-import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import { canonicalJson, lerpSystem, setAdmissibleEnds } from "../fractal/morph";
@@ -120,7 +119,6 @@ export const SURFACE_BLOCK_LEG_SAMPLES = 32;
 export interface SurfaceBlockLegEnd extends MorphSystem {
   schedule?: HybridSchedule | null;
   sphereInversion?: SphereInversionAuthored | null;
-  finiteSolid?: FiniteSolidAuthored | null;
   balloonEcho: boolean;
   groundPlane: boolean;
   /** Only its presence and its shape (the light count) are read here. */
@@ -150,8 +148,7 @@ export interface SurfaceBlockLegOptions<P> {
 }
 
 /** A subject block rule 1 refuses, as the console names it. */
-export type SurfaceBlockLegSubject =
-  "sphere-inversion" | "finite solid" | "sphairahedron";
+export type SurfaceBlockLegSubject = "sphere-inversion" | "sphairahedron";
 
 /** A field rule 2 holds fixed. */
 export type SurfaceBlockLegFixedField =
@@ -540,7 +537,6 @@ function routeSample(
     sample.tiling ?? null,
     sample.condensationDepthBand ?? undefined,
     null,
-    null,
     sample.chainTwist ?? null,
     sample.mengerTwist ?? null,
     null,
@@ -748,7 +744,6 @@ function subjectBlockOf(
   end: SurfaceBlockLegEnd,
 ): SurfaceBlockLegSubject | null {
   if (end.sphereInversion) return "sphere-inversion";
-  if (end.finiteSolid) return "finite solid";
   if (end.sphairahedron) return "sphairahedron";
   return null;
 }

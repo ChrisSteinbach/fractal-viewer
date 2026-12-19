@@ -761,42 +761,8 @@ geometry. Budget exhaustion remains unresolved, never a background miss.
 The Menger becomes a visible internal lattice, with a more glasslike warped
 variant, at substantial continuation-query cost. The sampled clearance scan
 and image-space warp are research mechanisms, not qualified production
-transport. Sources, measured rows and the optical-solid alternative are in
-[`surface-transmission.md`](surface-transmission.md). Outputs live under
-`scripts/out/transmission-*` and are regenerated rather than committed.
-
-The layered/world-bending revision adds `transmission-layer-field.harness.ts`
-and `transmission-bend.harness.ts`, with contracts and negative qualification
-results in [`surface-transmission-revision.md`](surface-transmission-revision.md).
-`transmission-bend-tiles.harness.ts` pins irregular crops to untiled RGB and
-transport traces, including the posed native 4D scene. This allows
-`transmission-readable.mjs` to schedule the same renderer through parallel
-workers and resumable outputs. `transmission-primary-review.mjs` reproduces
-the current four 512px CPU reference stills. The full 256px CPU motion/control
-batch was stopped; the 17px orchestration smoke is not appearance evidence.
-`transmission-bend-gpu.mjs` subsequently renders full 512px 3D/4D pairs
-and measures the rectangular preview/settled targets on verified hardware.
-Its separate `transmission-gpu-review.mjs` page preserves numerical
-refusals alongside completed full-size images. Timing scope, allocation
-preflight and the remaining qualification limits are recorded in
-[`transmission-gpu-images.md`](transmission-gpu-images.md).
-The isolated `transmission-prominence-field.harness.ts` candidate bounds
-the demonstrated small noise but loses a closely spaced opaque rear under
-nearest-distance ownership. `transmission-gpu-divergence.mjs` reproduces
-the old Brick ray and localizes its disagreement upstream of optical
-transport. Both records remain separate from the displayed material, with
-their limits in the revision study.
-
-The owner rejected the full-size layered/bent appearance. The replacement
-`transmission-dielectric-solid.harness.ts` checks explicitly closed finite
-Menger and native hyper-Menger solids, anchored boundary continuation and
-dielectric physics. The scalar and emitted-GPU controls pin the boundary
-continuation and optical arithmetic; the initial depth-three full-tree GPU
-diagnostic refuses completion.
-The coarser depth-two comparison and its residual-replay contract are recorded
-in [`surface-dielectric-study.md`](surface-dielectric-study.md). The owner
-selected its 3D/4D appearance; the explicit geometry change and production
-qualification limits remain.
+transport. Regenerate the images under `scripts/out/transmission-*`.
+For the current renderer see [Rounded glass](rounded-glass.md).
 
 ### finish-pattern-review-score
 
@@ -1699,31 +1665,6 @@ explicit orbit, interior stepping), sweeps DEPTH and the declared optical
 RESOLUTION, and keeps the refuted `measured`-medium row. Verdict and measured
 rows: `docs/sphere-inversion-family.md`'s glass section. Writes
 `sphere-inversion-glass-{3d,depth,medium,eps,matched,4d}.png`.
-
-### condensation-glass
-
-`scripts/condensation-glass.harness.ts` — the general curved solid's look
-gate: glass on the condensation set of an ordinary IFS over a finite depth
-band (`condensation-solid.ts`), rendered through the shared
-`glass-preview.ts` renderer beside opaque controls, with a depth sweep and
-the word search's nodes per field evaluation. Verdict: sphere and torus
-emitters read as glass at every depth (97.6–100% resolved); the gear's
-conservative SDF leaves 47.7% unresolved. Record:
-`docs/surface-dielectric-transport.md`, "The general curved solid". Writes
-`scripts/out/condensation-glass*.png`.
-
-### condensation-glass-app-twin
-
-`scripts/condensation-glass-app-twin.harness.ts` — the curved-solid glass
-starters at the app's own camera and 960x540 raster, run through the kernel's
-f64 transport twin with the kernel's replay schedule. Verdict: the twin
-reproduced the app's pre-fix 90% and its failure mix, so the gap to the look
-sheet was not f32, raster, pose or the display estimator. It was two kernel
-rules: a forced primary split at silhouette near-misses (a whispering-gallery
-TIR orbit that caps) and band crossings taken without a membership flip.
-With both fixed the twin resolves 99.94% / 98.24%. `CGT_SPLIT=1` and
-`CGT_NOGATE=1` restore each pre-fix rule. Record:
-`docs/surface-dielectric-transport.md`, "The resolved-share gap". Prints only.
 
 ### sphere-inversion-glass-cost
 

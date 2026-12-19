@@ -247,9 +247,7 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   map hidden has nothing to draw. Ground truth is the chaos game split by
   the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
-  its visible maps. The condensation glass solids refuse a hidden map
-  (their field is the union of every word); the word-tree glass solid
-  ignores Opacity and its gate says so.
+  its visible maps.
 - `surface-opacity.ts` — what `Transform.opacity` means to the renderers
   that descend the maps, 3D and 4D alike: the share of what lies behind
   that the map's top-level piece covers, the RAW value
@@ -365,21 +363,8 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   (the fixed formula's values; shininess floor 0.01), the compile
   predicate, ONE both-dialect shader body; classic bytes pinned.
   Finish persists/morphs/mutates like fold lengths; random-system
-  never rolls it. TRANSMISSION: finite-solid 3D/4D glass; envelope
-  DECIDED. `surface-dielectric.ts` is the ONE transport oracle;
-  contract: `docs/surface-dielectric-transport.md` (which owns the
-  backend routing, panel, starters and distortion records). Optics
-  (`surface-optics.ts`) is LIVE on compute affine/affine4/fold4; the
-  closed-solid backend (the SIGNED condensation-union query) RESOLVES
-  and is ROUTED (`surface-optics-backend.ts`) where the composition
-  admits it — one decision per session, both engines. Mesh-bearing
-  emitter shapes ADMIT through the declared-resolution treatment: the
-  optical solid IS the mesh lattice's declared wall (the same surface
-  the display draws), membership the field's sign exact by
-  declaration, interior strides capped at the declared cell radius;
-  its bench legs are real-driver-gated (the atlas-bearing control
-  compile kills SwiftShader's GPU process). Record:
-  `docs/surface-dielectric-transport.md`'s declared-resolution section.
+  never rolls it. For exact sphere transport, see
+  `docs/surface-dielectric-transport.md` and `surface-dielectric.ts`.
   Cinematic rigs (`surface-lighting.ts`): ONE both-dialect emitter,
   unresolved rays dark;
   NO PARTICIPATING MEDIUM (measured cost; a look call). DETERMINISTIC
@@ -387,21 +372,11 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   per-pass disk sampling read as grain (owner look gate, 2026-12-08); the
   classic tracers' own AO and fog apply under a rig. Record:
   `docs/cinematic-surface-lighting.md`.
-- `finite-solid.ts` — the FRACTAL GLASS oracle: the displayed optical
-  solid IS the level-N cell set. The optional `finiteSolid`
-  block routes to compute-only cores; primary and transport share the
-  walk — the grid's ternary DDA for `{shape, level}`, `{level}`
-  alone (0..4) as the document's OWN maps' word tree (any contracting
-  affine; root: an invariant hull simplex, else the invariant box; stops
-  at the first medium change (fused); the
-  prune rides level boxes; the 128-leaf cap refuses, disclosed);
-  the hybrid DE shades. PER-MAP MEDIA: Glass maps'
-  subtrees are glass cells; others render as the TRUE
-  ATTRACTOR (the composite kernel, <=24 maps), else opaque cells; opaque
-  owns overlaps; each glass medium's INDEX is authored
-  (`optics.ior`, [1.01,3]; absent = the default byte-identically;
-  out-of-band REFUSES). Anchors snap to the clip's planes; a split
-  child's stale medium re-anchors once. Gates pin every AA sample,
-  copied pose, export identity; the word tree's reference is an
-  independent union.
-  Evidence: `docs/surface-dielectric-transport.md`.
+- `glass.ts` owns settings, the intrinsic fit, projection, cost offers,
+  and the separable minimum and blur passes.
+  `glass-optics.ts` traces the rounded field and studio, with a hook for
+  the sharp core. `glass-core.ts` mirrors the occupancy and tracing
+  oracles in WGSL. `glass-formula.ts` uses Surface estimators to seed
+  the same field and trace sharp formula cores. `glass-gpu.ts` shares
+  the Flame orbit kernels, replaces the deposit and mirrors the field
+  and transport. See `docs/rounded-glass.md` for units and gates.

@@ -1,28 +1,8 @@
 import type { Vec3 } from "../../fractal/types";
 import {
-  FINITE_COMPOSITE_MARCH_RELAX,
-  finiteSolidOpaqueDistance,
-  type FiniteSolidOpaqueContent,
-} from "../../fractal/finite-solid-composite";
-import {
-  type FiniteSolidAnchor,
-  type FiniteSolidConstruction,
-  type FiniteSolidPose,
-  finiteSolidNextBoundary,
-  finiteSolidGeneralNextBoundary,
-  finiteSolidGeneralNextBoundaryFromAnchor,
-  finiteSolidIntrinsicPoint,
-  finiteSolidNextBoundaryFromAnchor,
-  type FiniteSolidBoundaryResult,
-  type FiniteSolidGeneralConstruction,
-  type FiniteSolidGeneralMedia,
-} from "../../fractal/finite-solid";
-import {
   DIELECTRIC_ANCHOR_ENVELOPE_REL,
   DIELECTRIC_CROSSING_EPS_REL,
   DIELECTRIC_DISTORTION_NORMAL_REL,
-  DIELECTRIC_MAX_PROCESSED_PATHS,
-  DIELECTRIC_MAX_INTERFACES,
   type DielectricMaterial,
   dielectricBeerThroughput,
   dielectricBranchBound,
@@ -97,8 +77,8 @@ export interface TransportFixtureSystem {
   stepScale: number;
   /** The domain radius (`params.visibleRadius`). */
   visibleRadius: number;
-  /** THE COMPOSITE's over-relaxed march (finite-solid-composite.ts's
-   * `FINITE_COMPOSITE_MARCH_RELAX`): each step rides relax x the estimate,
+  /** Optional over-relaxation for the CPU boundary probe.
+   * Each step scales the estimate by this factor,
    * and a step whose next evaluation can no longer certify it stayed
    * before the surface (`prevD + dd <= prevStep`) rolls back to the safe
    * point before it and halves the relaxation. Absent or 1 is the classic
@@ -188,7 +168,7 @@ export function transportOpticalNormal(
 
 /** The kernel's `transportNextBoundary`, f64. With `system.relax` > 1 the
  * march rides over-relaxed steps with the overlap backtrack
- * (`finite-solid-composite.ts`'s argument); absent or 1 it is the classic
+ * when consecutive estimates fail to certify the step. The default is the
  * full-estimate march, unchanged. */
 export function transportBoundaryQueryCPU(
   system: TransportFixtureSystem,
@@ -310,7 +290,7 @@ export function transportBoundaryQueryCPU(
 
 /**
  * The closed-solid boundary query, f64 — the twin of the kernel's
- * `opticsBackend: "closedSolid"` emission. Same march structure as
+ * sphere-inversion transport. The march shares its structure with
  * {@link transportBoundaryQueryCPU}, over the SIGNED closed-solid field
  * (the system's `estimate` is now the union field: negative inside the
  * optical solid, positive outside, zero only at its surface), with three
@@ -562,13 +542,6 @@ interface FixturePath {
   anchorPresent: boolean;
   anchorPoint: Vec3;
   bound: number;
-  /** The finite DDA's continuation state — threaded only when the trace
-   * runs the finite backend's query (inert, undefined, otherwise). */
-  finiteAnchor?: FiniteSolidAnchor | null;
-  /** The per-map media's medium code (air 0, a glass code, never opaque —
-   * an opaque event terminates the path); set only under `media`, where
-   * it replaces `inside` as the claim exactly as the kernel's path word. */
-  medium?: number;
 }
 
 /** A backend-supplied boundary query, used by the trace in place of
@@ -602,255 +575,6 @@ export interface TransportReplayEntry {
   result: TransportBoundaryResult;
 }
 
-// The finite-solid DDA's refusal reasons, past the shared vocabulary:
-// the DDA's own internal invariants, mapped identically by the kernel's
-// emission (surface-finite-solid-gpu.ts's literals 4/5/6).
-export const SURFACE_GPU_TRANSPORT_REASON_AMBIGUOUS_ANCHOR = 4;
-export const SURFACE_GPU_TRANSPORT_REASON_NONMONOTONE = 5;
-export const SURFACE_GPU_TRANSPORT_REASON_DEGENERATE_NORMAL = 6;
-
-/** A boundary result carrying the DDA's full anchor out — the chained
- * queries' continuation state (the oracle's `FiniteSolidAnchor`). */
-export interface TransportFiniteBoundaryResult extends TransportBoundaryResult {
-  anchor: FiniteSolidAnchor | null;
-  /** The general walk's media transition (the kernel FiniteBoundary's
-   * fields); on a state-mismatch refusal `toMedium` is the geometry's own
-   * start medium. Absent on the grid DDA. */
-  fromMedium?: number;
-  toMedium?: number;
-  toBranch?: number;
-}
-
-/** The per-map media a finite trace runs (the kernel's `finiteMedia`
- * emission): each glass medium code's material, and the OPAQUE terminal's
- * radiance — the bench's control color (`finiteOpaqueControl`), which
- * {@link transportOpaqueControlRadiance} states once for both engines. */
-export interface TransportFixtureMedia {
-  /** A glass medium's material; `radius` (the Beer normalization) falls
-   * back to the trace's own material radius. */
-  material: (medium: number) => {
-    ior: number;
-    absorption: Vec3;
-    radius?: number;
-  };
-  opaque: (pos: Vec3, dir: Vec3, n: Vec3, branch: number) => Vec3;
-  /** THE COMPOSITE (absent = the cell media): the opaque maps render as
-   * the ATTRACTOR (`finite-solid-composite.ts`), so the finite query is
-   * the GLASS-ONLY walk and every segment also marches the masked opaque
-   * estimator from its origin. A march hit nearer than the walk's next
-   * boundary (any, on a walk miss) ends the path there — an opaque
-   * terminal shaded by `opaque`, with Beer over the glass it crossed.
-   * `eps` is the trace's own crossing epsilon, the estimator backend's
-   * hit contract. */
-  opaqueMarch?: (
-    origin: Vec3,
-    dir: Vec3,
-    eps: number,
-    /** Where the march may stop: the walk's next boundary (Infinity on a
-     * walk miss) — a hit at or past it is never a terminal. */
-    tLimit: number,
-  ) => TransportOpaqueMarchResult;
-}
-
-/** The composite's opaque march as the trace consumes it: the estimator
- * backend's own boundary query ({@link transportBoundaryQueryCPU}) over the
- * masked opaque distance — its step budget, domain exit, hit epsilon and
- * normal taps unchanged — unanchored (an opaque terminal ends its path, so
- * no segment restarts on the opaque surface), then the owning branch read
- * at the hit. `pose` maps the world point to the construction's intrinsic
- * one (the 4D slice); `visibleRadius` is the construction's marching ball,
- * which contains the attractor. */
-export function transportCompositeOpaqueMarch(
-  content: FiniteSolidOpaqueContent,
-  pose: FiniteSolidPose,
-  visibleRadius: number,
-): NonNullable<TransportFixtureMedia["opaqueMarch"]> {
-  const intrinsic = (p: Vec3) => finiteSolidIntrinsicPoint(pose, p);
-  const system: TransportFixtureSystem = {
-    estimate: (p) => finiteSolidOpaqueDistance(content, intrinsic(p)).d,
-    stepScale: 1,
-    visibleRadius,
-    relax: FINITE_COMPOSITE_MARCH_RELAX,
-  };
-  return (origin, dir, eps, tLimit) => {
-    if (content.branches.length === 0) return { kind: "miss" };
-    const r = transportBoundaryQueryCPU(
-      system,
-      origin,
-      dir,
-      false,
-      origin,
-      eps,
-      tLimit,
-    );
-    if (r.kind === "refused") return { kind: "refused", reason: r.reason };
-    if (r.kind === "miss") return { kind: "miss" };
-    const hitPoint: Vec3 = [
-      origin[0] + r.t * dir[0],
-      origin[1] + r.t * dir[1],
-      origin[2] + r.t * dir[2],
-    ];
-    return {
-      kind: "hit",
-      t: r.t,
-      normal: r.normal,
-      branch: finiteSolidOpaqueDistance(content, intrinsic(hitPoint)).branch,
-    };
-  };
-}
-
-/** One segment's opaque march: a hit (t, normal, owning branch), a miss,
- * or a refusal (the step budget) that leaves the trace unresolved. */
-export type TransportOpaqueMarchResult =
-  | { kind: "hit"; t: number; normal: Vec3; branch: number }
-  | { kind: "miss" }
-  | { kind: "refused"; reason: number };
-
-/** The medium code of an opaque region on the finite wire. */
-export const TRANSPORT_MEDIUM_OPAQUE = 65535;
-
-/** The control kernel's opaque terminal (`finiteOpaqueControl`), f64: a
- * per-branch color, Lambert on the event normal. */
-export function transportOpaqueControlRadiance(
-  _pos: Vec3,
-  dir: Vec3,
-  n: Vec3,
-  branch: number,
-): Vec3 {
-  const k =
-    (1 + 0.125 * branch) *
-    Math.abs(dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2]);
-  return [0.18 * k, 0.24 * k, 0.3 * k];
-}
-
-/** The finite backend's query signature, as the trace twin consumes it:
- * the anchor is the FULL DDA state (null = the non-anchored first call
- * from a world origin), and `inside` is the caller-carried medium the
- * DDA cross-checks. */
-export type TransportFiniteQueryFn = (
-  origin: Vec3,
-  dir: Vec3,
-  anchor: FiniteSolidAnchor | null,
-  /** The claim: the medium flag, or under per-map media the medium code. */
-  inside: boolean | number,
-) => TransportFiniteBoundaryResult;
-
-/** The finite backend's boundary query, f64 — NOT a re-statement of the
- * DDA: this adapter calls `finite-solid.ts`'s oracle directly (the
- * qualified fixture's own arithmetic IS the twin), and maps its result
- * onto the transport's vocabulary the way the kernel's emission maps its
- * WGSL literals. An anchored query consumes the FULL anchor — f32
- * reconstruction of cell identities is lossy, which is the whole point of
- * the anchor contract. */
-export function transportFiniteBoundaryQueryCPU(
-  construction: FiniteSolidConstruction,
-  pose: FiniteSolidPose,
-  origin: Vec3,
-  dir: Vec3,
-  anchor: FiniteSolidAnchor | null,
-  /** The grid DDA's medium flag; a single-material medium code (glass 1)
-   * reads as the flag it encodes. */
-  insideClaim: boolean | number,
-): TransportFiniteBoundaryResult {
-  const inside = insideClaim === true || insideClaim === 1;
-  const result = anchor
-    ? finiteSolidNextBoundaryFromAnchor(construction, pose, dir, {
-        inside,
-        anchor,
-      })
-    : finiteSolidNextBoundary(construction, pose, origin, dir, { inside });
-  if (result.kind === "boundary") {
-    return {
-      kind: "boundary",
-      reason: 0,
-      t: result.t,
-      normal: result.outwardNormal,
-      anchor: result.anchor,
-    };
-  }
-  if (result.kind === "miss") {
-    return { kind: "miss", reason: 0, t: 0, normal: [0, 0, 0], anchor: null };
-  }
-  const reason =
-    result.reason === "visit-cap"
-      ? SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP
-      : result.reason === "state-mismatch"
-        ? SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH
-        : result.reason === "ambiguous-anchor"
-          ? SURFACE_GPU_TRANSPORT_REASON_AMBIGUOUS_ANCHOR
-          : result.reason === "nonmonotone-crossing"
-            ? SURFACE_GPU_TRANSPORT_REASON_NONMONOTONE
-            : result.reason === "degenerate-projected-normal"
-              ? SURFACE_GPU_TRANSPORT_REASON_DEGENERATE_NORMAL
-              : SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT;
-  return { kind: "refused", reason, t: 0, normal: [0, 0, 0], anchor: null };
-}
-
-/** The general word tree's boundary query, f64, as the trace consumes it:
- * the claim is a MEDIUM CODE under `media` (a flag without), `glassOnly`
- * selects the composite's glass-only walk, and a state-mismatch refusal
- * carries the geometry's own start medium as `toMedium` (the corner
- * class's re-anchor). */
-export function transportFiniteGeneralBoundaryQueryCPU(
-  construction: FiniteSolidGeneralConstruction,
-  pose: FiniteSolidPose,
-  media: FiniteSolidGeneralMedia | undefined,
-  glassOnly: boolean,
-  origin: Vec3,
-  dir: Vec3,
-  anchor: FiniteSolidAnchor | null,
-  claim: boolean | number,
-): TransportFiniteBoundaryResult {
-  const medium = typeof claim === "number" ? claim : claim ? 1 : 0;
-  const options = {
-    inside: medium !== 0,
-    ...(media ? { media, medium, glassOnly } : {}),
-  };
-  const result: FiniteSolidBoundaryResult = anchor
-    ? finiteSolidGeneralNextBoundaryFromAnchor(construction, pose, dir, {
-        ...options,
-        anchor,
-      })
-    : finiteSolidGeneralNextBoundary(construction, pose, origin, dir, options);
-  if (result.kind === "boundary") {
-    return {
-      kind: "boundary",
-      reason: 0,
-      t: result.t,
-      normal: result.outwardNormal,
-      anchor: result.anchor,
-      fromMedium: result.fromMedium,
-      toMedium: result.toMedium,
-      toBranch: result.toBranch,
-    };
-  }
-  if (result.kind === "miss") {
-    return { kind: "miss", reason: 0, t: 0, normal: [0, 0, 0], anchor: null };
-  }
-  const reason =
-    result.reason === "visit-cap"
-      ? SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP
-      : result.reason === "state-mismatch"
-        ? SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH
-        : result.reason === "ambiguous-anchor"
-          ? SURFACE_GPU_TRANSPORT_REASON_AMBIGUOUS_ANCHOR
-          : result.reason === "nonmonotone-crossing"
-            ? SURFACE_GPU_TRANSPORT_REASON_NONMONOTONE
-            : result.reason === "degenerate-projected-normal"
-              ? SURFACE_GPU_TRANSPORT_REASON_DEGENERATE_NORMAL
-              : SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT;
-  return {
-    kind: "refused",
-    reason,
-    t: 0,
-    normal: [0, 0, 0],
-    anchor: null,
-    ...(result.geometryMedium !== undefined
-      ? { toMedium: result.geometryMedium }
-      : {}),
-  };
-}
-
 /** The kernel's `transportTrace`, f64: the primary split at the march's
  * own hit, then the oracle's work-list loop over the twin boundary query.
  * `caps` mirrors the kernel's `transportMaxPaths` option — both engines
@@ -876,10 +600,6 @@ export function transportTraceCPU(
     stopResidual?: number;
   },
   query?: TransportQueryFn,
-  finiteQuery?: TransportFiniteQueryFn,
-  /** The per-map media (finite queries only): paths carry medium codes,
-   * each glass medium its own material, opaque events terminate shaded. */
-  media?: TransportFixtureMedia,
   /** The replay log (non-finite queries only): pass k+1 consumes the
    * entries pass k recorded, in order, for every pop whose bound exceeds
    * pass k's theta — exactly the pops pass k processed — and answers the
@@ -900,20 +620,10 @@ export function transportTraceCPU(
   },
 ): TransportTraceResult {
   const maxProcessed =
-    caps?.maxProcessedPaths ??
-    (finiteQuery
-      ? DIELECTRIC_MAX_PROCESSED_PATHS
-      : SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS);
+    caps?.maxProcessedPaths ?? SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS;
   const maxInterfaces =
-    caps?.maxInterfaces ??
-    (finiteQuery
-      ? DIELECTRIC_MAX_INTERFACES
-      : SURFACE_GPU_TRANSPORT_MAX_INTERFACES);
+    caps?.maxInterfaces ?? SURFACE_GPU_TRANSPORT_MAX_INTERFACES;
   const eps = DIELECTRIC_CROSSING_EPS_REL * material.radius;
-  if (replay && finiteQuery)
-    throw new Error(
-      "The replay log is the estimator query's lever; the finite DDA's query carries a full anchor and no log",
-    );
   const stack: FixturePath[] = [];
   let radiance: Vec3 = [0, 0, 0];
   let residual = 0;
@@ -930,7 +640,7 @@ export function transportTraceCPU(
     stack.push(child);
     return true;
   };
-  if (finiteQuery || system.ownsPrimary) {
+  if (system.ownsPrimary) {
     // The finite path starts at the camera. Its exact boundary query owns
     // the primary interface and both children, as it does every later one.
     // The signed backends' (the curved solid, the emitter-only closed
@@ -946,8 +656,6 @@ export function transportTraceCPU(
       anchorPresent: false,
       anchorPoint: [...origin],
       bound: dielectricBranchBound([1, 1, 1], ENVIRONMENT_BOUND),
-      finiteAnchor: null,
-      ...(media ? { medium: 0 } : {}),
     });
   } else {
     // --- the primary split (the march's own hit, entering from outside) ---
@@ -1036,53 +744,8 @@ export function transportTraceCPU(
       break;
     }
     processed++;
-    let hitAnchor: FiniteSolidAnchor | null = null;
     let hit: TransportBoundaryResult;
-    if (finiteQuery) {
-      let finiteHit = finiteQuery(
-        path.origin,
-        path.dir,
-        path.finiteAnchor ?? null,
-        media ? (path.medium ?? 0) : path.inside,
-      );
-      if (
-        finiteHit.kind === "refused" &&
-        finiteHit.reason === SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH &&
-        path.finiteAnchor
-      ) {
-        // The corner class, resolved the closed-solid backend's way (the
-        // geometry re-anchors the split, one query deeper): the event's
-        // medium flag rides the INCIDENT direction's coverage, and at a
-        // shared-edge crossing the child's own sweep can honestly read
-        // the other side — the walk's near-tie corner fires a split
-        // whose anchored restart the same walk reads as interior. The
-        // kernel retries identically (its transportTrace emission);
-        // re-query ONCE with the flipped claim and adopt what the sweep
-        // says. A query that refuses both ways stays unresolved.
-        // Under media the flip is the GEOMETRY's own start medium, which
-        // the refusal carries (the kernel's hit.toMedium).
-        const flippedMedium = finiteHit.toMedium ?? 0;
-        const flipped = !path.inside;
-        const retry = finiteQuery(
-          path.origin,
-          path.dir,
-          path.finiteAnchor,
-          media ? flippedMedium : flipped,
-        );
-        if (retry.kind !== "refused") {
-          if (media) {
-            path.medium = flippedMedium;
-          } else {
-            path.inside = flipped;
-          }
-          finiteHit = retry;
-        }
-      }
-      hit = finiteHit;
-      if (finiteHit.kind === "boundary") {
-        hitAnchor = finiteHit.anchor;
-      }
-    } else if (replay && path.bound > replay.theta) {
+    if (replay && path.bound > replay.theta) {
       // THE REPLAY LOG'S CONSUMPTION (the kernel's rule): this pop's bound
       // exceeds the recorded pass's theta, so that pass processed it —
       // same inputs, same world, same answer, in the same relative order.
@@ -1154,57 +817,8 @@ export function transportTraceCPU(
       reason = hit.reason;
       break;
     }
-    if (media?.opaqueMarch) {
-      // The composite's opaque half: the attractor along this segment, in
-      // air or inside glass (reached through it), strictly before the
-      // glass walk's next boundary.
-      const march = media.opaqueMarch(
-        path.origin,
-        path.dir,
-        eps,
-        hit.kind === "boundary" ? hit.t : Infinity,
-      );
-      if (march.kind === "refused") {
-        residual += path.bound;
-        status = "unresolved";
-        failure = 4;
-        reason = march.reason;
-        break;
-      }
-      if (march.kind === "hit" && (hit.kind === "miss" || march.t < hit.t)) {
-        const inGlass = (path.medium ?? 0) !== 0;
-        const segMaterial = inGlass ? media.material(path.medium ?? 0) : null;
-        const absorption = segMaterial?.absorption ?? material.absorption;
-        const radius = segMaterial?.radius ?? material.radius;
-        const throughput = (axis: number): number =>
-          inGlass
-            ? dielectricBeerThroughput(absorption[axis], march.t, radius)
-            : 1;
-        const shaded = media.opaque(
-          [
-            path.origin[0] + march.t * path.dir[0],
-            path.origin[1] + march.t * path.dir[1],
-            path.origin[2] + march.t * path.dir[2],
-          ],
-          path.dir,
-          march.normal,
-          march.branch,
-        );
-        radiance = [
-          radiance[0] + shaded[0] * path.energy[0] * throughput(0),
-          radiance[1] + shaded[1] * path.energy[1] * throughput(1),
-          radiance[2] + shaded[2] * path.energy[2] * throughput(2),
-        ];
-        if (!radiance.every(Number.isFinite)) {
-          status = "invalid";
-          break;
-        }
-        continue;
-      }
-    }
     if (hit.kind === "miss") {
-      const insideNow = media ? (path.medium ?? 0) !== 0 : path.inside;
-      if (insideNow && (finiteQuery || path.interfaces !== 1)) {
+      if (path.inside && path.interfaces !== 1) {
         // An inside miss is unresolved, never a background hit — a path
         // that entered through a real crossing cannot miss a closed
         // solid, so this is an anomaly. The ONE exception is the primary
@@ -1243,18 +857,13 @@ export function transportTraceCPU(
     // used to escape the solid and miss) the geometry re-anchors the
     // split. `path.inside` stays the claimed medium the boundary query
     // cross-checks.
-    const incidentInGlass = finiteQuery
-      ? media
-        ? (path.medium ?? 0) !== 0
-        : path.inside
-      : (path.origin[0] - childOrigin[0]) * n[0] +
-          (path.origin[1] - childOrigin[1]) * n[1] +
-          (path.origin[2] - childOrigin[2]) * n[2] <
-        0;
-    const segMaterial =
-      media && incidentInGlass ? media.material(path.medium ?? 0) : null;
-    const segAbsorption = segMaterial?.absorption ?? material.absorption;
-    const segRadius = segMaterial?.radius ?? material.radius;
+    const incidentInGlass =
+      (path.origin[0] - childOrigin[0]) * n[0] +
+        (path.origin[1] - childOrigin[1]) * n[1] +
+        (path.origin[2] - childOrigin[2]) * n[2] <
+      0;
+    const segAbsorption = material.absorption,
+      segRadius = material.radius;
     const energy: Vec3 = incidentInGlass
       ? [
           path.energy[0] *
@@ -1265,47 +874,13 @@ export function transportTraceCPU(
             dielectricBeerThroughput(segAbsorption[2], hit.t, segRadius),
         ]
       : [...path.energy];
-    const toMedium =
-      media && hit.kind === "boundary"
-        ? ((hit as TransportFiniteBoundaryResult).toMedium ?? 0)
-        : 0;
-    if (media && toMedium === TRANSPORT_MEDIUM_OPAQUE) {
-      // An opaque subtree ends the path, shaded (the kernel's terminal).
-      const shaded = media.opaque(
-        childOrigin,
-        path.dir,
-        n,
-        (hit as TransportFiniteBoundaryResult).toBranch ?? -1,
-      );
-      radiance = [
-        radiance[0] + shaded[0] * energy[0],
-        radiance[1] + shaded[1] * energy[1],
-        radiance[2] + shaded[2] * energy[2],
-      ];
-      if (!radiance.every(Number.isFinite)) {
-        status = "invalid";
-        break;
-      }
-      continue;
-    }
-    const mediumIor = (code: number): number =>
-      code === 0 || !media ? 1 : media.material(code).ior;
-    const fromIor = media
-      ? mediumIor(path.medium ?? 0)
-      : incidentInGlass
-        ? material.ior
-        : 1;
-    const toIor = media
-      ? mediumIor(toMedium)
-      : incidentInGlass
-        ? 1
-        : material.ior;
+    const fromIor = incidentInGlass ? material.ior : 1,
+      toIor = incidentInGlass ? 1 : material.ior;
     const bend = dielectricRefract(path.dir, n, fromIor, toIor);
     const makeChild = (
       childEnergy: Vec3,
       direction: Vec3,
       inside: boolean,
-      medium?: number,
     ): FixturePath => ({
       origin: childOrigin,
       dir: direction,
@@ -1315,16 +890,9 @@ export function transportTraceCPU(
       anchorPresent: true,
       anchorPoint: childOrigin,
       bound: dielectricBranchBound(childEnergy, ENVIRONMENT_BOUND),
-      finiteAnchor: hitAnchor,
-      ...(media ? { medium } : {}),
     });
     if (bend.tir) {
-      const child = makeChild(
-        energy,
-        bend.direction,
-        incidentInGlass,
-        path.medium,
-      );
+      const child = makeChild(energy, bend.direction, incidentInGlass);
       if (!push(child)) {
         status = "unresolved";
         failure = 3;
@@ -1337,7 +905,6 @@ export function transportTraceCPU(
       [energy[0] * (1 - f), energy[1] * (1 - f), energy[2] * (1 - f)],
       bend.direction,
       !incidentInGlass,
-      toMedium,
     );
     const reflected = makeChild(
       [energy[0] * f, energy[1] * f, energy[2] * f],
@@ -1347,7 +914,6 @@ export function transportTraceCPU(
         path.dir[2] - 2 * dot * n[2],
       ],
       incidentInGlass,
-      path.medium,
     );
     const first =
       reflected.bound >= transmitted.bound ? reflected : transmitted;

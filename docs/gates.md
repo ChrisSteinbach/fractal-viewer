@@ -48,15 +48,17 @@ subset): each preset FROM THE MENU through compute settle, distinct objects,
 `#v1=` block, byte-exact link reload, tiled export, `?surfacegl` IoU,
 Flame/Solid/4D refusals; `-glass.verify.mjs` the Glass starters + glass
 backend, opaque Surface control, 4D slice scrub. Pass `--baseline=<dir>`
-to compare against the original Pearls PNGs. Record: the family doc.
+to compare against the original Pearls PNGs. The transport invalidation
+gate interrupts exact Glass in both dimensions and checks deterministic
+re-entry. The export-tile gate checks the boxfold and both exact Glass
+presets. Record: the family doc.
 
 Rounded Glass (built app, `npm run build` then `npm run preview`):
 `node scripts/glass.verify.mjs --mode=x11::0 --hd`. The gate covers the
 WebGPU refusal, all three looks, every control, undo and redo, Sealed 4D
 rotation, slice movement, Sealed close-up and zoom-limit notice, link
 reload, timeline keyframe load, and PNG agreement at
-1× and 2×. `--hd` makes the 2× PNG 1920 × 1080. `--all` walks all 94
-presets. Use `--mode=sw` for SwiftShader behavior. The launcher reports the
+1× and 2×. `--hd` makes the 2× PNG 1920 × 1080. `--all` walks the full preset menu. Use `--mode=sw` for SwiftShader behavior. The launcher reports the
 GPU quiet baseline and the gate prints moving and settled timings. Record:
 `docs/rounded-glass.md`.
 

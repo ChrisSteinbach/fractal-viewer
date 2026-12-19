@@ -17,12 +17,6 @@
 
 import { systemPartsAreNonFlat, toTransform4 } from "../fractal/affine4";
 import { analyzeBulbSystem } from "../fractal/bulb-de";
-import {
-  analyzeFiniteSolidGeneral,
-  analyzeFiniteSolidSystem,
-  resolveFiniteSolid,
-} from "../fractal/finite-solid";
-import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import {
@@ -112,8 +106,6 @@ export type SurfaceRouteKind =
   | "escape4"
   | "sphereInversion"
   | "sphereInversion4"
-  | "finiteSolid"
-  | "finiteSolid4"
   | "menger"
   | "menger4"
   | "sphairahedron"
@@ -131,10 +123,6 @@ export interface SurfaceEligibilityResult {
   note: string | null;
   kind: SurfaceRouteKind | null;
   recovery?: SurfaceEligibilityRecovery;
-  /** The route shades EVERY map with its own material — the general Glass
-   * solid's per-map media — where the other finite route (a shaped preset
-   * grid) reads the head map's alone. Absent = the route kind decides. */
-  perMapMaterials?: true;
 }
 
 /**
@@ -158,7 +146,6 @@ export interface SurfaceEligibilityDocument {
   tiling?: TilingSpec | null;
   condensationDepthBand?: CondensationDepthBand;
   sphereInversion?: SphereInversionAuthored | null;
-  finiteSolid?: FiniteSolidAuthored | null;
   chainTwist?: TwistAuthored | null;
   mengerTwist?: MengerTwistAuthored | null;
   sphairahedron?: SphairahedronAuthored | null;
@@ -410,35 +397,6 @@ export const SPHAIRAHEDRON_BALLOON_SESSION_REASON =
   "Balloon is not available with a sphairahedron scene.";
 
 /**
- * The FINITE-SOLID ROUTE. Unlike a sphere-inversion block, the finite-solid
- * block does NOT replace the transform system — it reroutes it. A SHAPED
- * block (`{shape, level}`, the presets' vocabulary): the document's maps
- * must BE the shipped construction's level-1 map set
- * (`analyzeFiniteSolidSystem` refuses edited maps by values and signs), and
- * the block authors which construction and displayed level. A GENERAL block
- * (`{level}` alone, the panel's vocabulary): the document's own maps build
- * the word tree (`analyzeFiniteSolidGeneral`), the scene's dimension
- * deciding 3D/4D. The block takes precedence over the affine/fold, escape
- * and bulb gates because those would march the construction's attractor —
- * the limit set — while the finite route marches the level-N SOLID, the
- * object the optical transport's exact DDA is co-extensive with.
- *
- * COMBINATION POLICY: refused (document) — Space tiling (the mirrored
- * copies are not the construction), a shape trap, and a hybrid schedule
- * (the B maps would move the subject off the bare construction); refused
- * outright by the analyzer — kaleidoscopes above order 1, warping finals,
- * per-map variations/emitters/chaos rows (shaped blocks also refuse
- * posts), and (general) maps that fail to contract or collapse a
- * direction, or whose fixed points span less than the scene's dimension —
- * the general word tree admits rotations, shears and post-affines.
- * COMPOSES — the ground plane, authored
- * finishes on the head map (the kernels' one shade slot), and the optical
- * transport through the finite DDA backend. ENGINE: WebGPU compute only —
- * no fragment arm exists for the finite cores (the escape4 verdict one
- * family over), so without compute the route is refused, never handed to a
- * WebGL tracer that would draw the attractor.
- */
-/**
  * The MENGER-CARVE ROUTE — the second subject-replacing block
  * (`menger-twist.ts`'s authored form), checked after the sphere-inversion
  * branch (the derivation's shipped subject order). The block REPLACES the
@@ -651,9 +609,7 @@ function deriveSphairahedronEligibility(
   };
 }
 
-/** The disclosure of a route with no per-map descent: an escape-time orbit
- * visits every link, and the glass solid is the union of every cell, so
- * neither has a map's own piece to hide. */
+/** An escape orbit visits every link. A map has no separate piece to hide. */
 export const SURFACE_OPACITY_UNREAD =
   "Transform Opacity is not read here: every transform shapes one object.";
 
@@ -668,138 +624,6 @@ function withOpacityDisclosure(
   )
     ? `${note} ${SURFACE_OPACITY_UNREAD}`
     : note;
-}
-
-function deriveFiniteSolidEligibility(
-  block: FiniteSolidAuthored,
-  transforms: Transform[],
-  finalTransform: Transform | null,
-  symmetry: SymmetryParams,
-  shapeTrap: ShapeTrap | null,
-  tiling: TilingSpec | null,
-  schedule: HybridSchedule | null,
-  opts: SurfaceEligibilityOptions,
-): SurfaceEligibilityResult {
-  const resolution = resolveFiniteSolid(block);
-  if (!resolution.ok) {
-    return {
-      status: "ineligible",
-      note: `Finite-solid scene refused: ${resolution.reasons.join("; ")}`,
-      kind: null,
-    };
-  }
-  // Surface never draws the depth lift's plotted-point offsets
-  // (scene-dimension.ts), so the lift is not a dimension input here.
-  const fourD = systemPartsAreNonFlat(
-    transforms,
-    finalTransform,
-    symmetry,
-    null,
-  );
-  const value = resolution.value;
-  if (value.kind === "shaped") {
-    // The construction names the dimension; the document must agree. A
-    // mismatch means the maps were edited away from the block's construction,
-    // and rendering either object would lie about the other.
-    const shape = value.shape;
-    if (shape === "hyperMenger" && !fourD) {
-      return {
-        status: "ineligible",
-        note: "Finite-solid scene refused: the hyper-Menger construction is native 4D, but this document's maps are flat — restore the maps' w offsets or choose the 3D Menger.",
-        kind: null,
-      };
-    }
-    if (shape === "menger" && fourD) {
-      return {
-        status: "ineligible",
-        note: "Finite-solid scene refused: the 3D Menger construction is flat, but this document reaches into 4D — remove the w extension or choose the hyper-Menger.",
-        kind: null,
-      };
-    }
-  }
-  const refusals: string[] = [];
-  if (tiling) {
-    refusals.push(
-      "Space tiling is not available with a finite-solid scene (the mirrored copies are not the document's construction)",
-    );
-  }
-  if (shapeTrap) {
-    refusals.push(
-      "a shape trap is not available with a finite-solid scene (the escape family's forward-orbit channel)",
-    );
-  }
-  if (scheduleRecordCount(schedule) > 0) {
-    refusals.push(
-      "a hybrid schedule is not available with a finite-solid scene (the construction is the bare affine maps)",
-    );
-  }
-  if (refusals.length > 0) {
-    return {
-      status: "ineligible",
-      note: `Finite-solid scene refused: ${refusals.join("; ")}`,
-      kind: null,
-    };
-  }
-  if (value.kind === "shaped") {
-    const analysis = analyzeFiniteSolidSystem(
-      transforms,
-      finalTransform,
-      symmetry,
-      value.shape,
-      value.level,
-    );
-    if (analysis.status === "ineligible") {
-      return {
-        status: "ineligible",
-        note: `Finite-solid scene refused: ${analysis.reasons.join("; ")}`,
-        kind: null,
-      };
-    }
-  } else {
-    // The general admission takes the SCENE's dimension: the word tree is
-    // the document's own maps, so there is no construction to disagree with.
-    const analysis = analyzeFiniteSolidGeneral(
-      transforms,
-      finalTransform,
-      symmetry,
-      value.level,
-      fourD ? 4 : 3,
-    );
-    if (analysis.status === "ineligible") {
-      return {
-        status: "ineligible",
-        note: `Finite-solid scene refused: ${analysis.reasons.join("; ")}`,
-        kind: null,
-      };
-    }
-  }
-  if (!opts.computeAvailable) {
-    return {
-      status: "ineligible",
-      note: "finite-solid scenes render on WebGPU compute, which is unavailable here",
-      kind: null,
-    };
-  }
-  if (value.kind === "shaped") {
-    const dim = value.shape === "hyperMenger" ? 4 : 3;
-    return {
-      status: "degraded",
-      note: withOpacityDisclosure(
-        `Finite-solid render: Surface marches the level-${value.level} ${dim === 4 ? "hyper-Menger" : "Menger"} solid, not the IFS attractor.`,
-        transforms,
-      ),
-      kind: dim === 4 ? "finiteSolid4" : "finiteSolid",
-    };
-  }
-  return {
-    status: "degraded",
-    note: withOpacityDisclosure(
-      `Word-tree render: Surface marches the level-${value.level} glass solid, not the IFS attractor.`,
-      transforms,
-    ),
-    kind: fourD ? "finiteSolid4" : "finiteSolid",
-    perMapMaterials: true,
-  };
 }
 
 /**
@@ -1395,7 +1219,6 @@ export function deriveSurfaceEligibility(
   tiling: TilingSpec | null = null,
   condensationDepthBand?: CondensationDepthBand,
   sphereInversion: SphereInversionAuthored | null = null,
-  finiteSolid: FiniteSolidAuthored | null = null,
   chainTwist: TwistAuthored | null = null,
   mengerTwist: MengerTwistAuthored | null = null,
   sphairahedron: SphairahedronAuthored | null = null,
@@ -1445,24 +1268,6 @@ export function deriveSurfaceEligibility(
       symmetry,
       shapeTrap,
       tiling,
-      opts,
-    );
-  }
-  // A finite-solid block reroutes the SAME subject (the transform system,
-  // which must be the shipped construction) to the level-N cell
-  // decomposition — it takes precedence over the affine/fold, escape and
-  // bulb gates below, which would otherwise march the construction's
-  // attractor (a different object: the limit set, not the level-N solid
-  // the transport's DDA needs to be co-extensive with).
-  if (finiteSolid) {
-    return deriveFiniteSolidEligibility(
-      finiteSolid,
-      transforms,
-      finalTransform,
-      symmetry,
-      shapeTrap,
-      tiling,
-      schedule,
       opts,
     );
   }
@@ -1530,7 +1335,6 @@ export function deriveSurfaceEligibility(
       tiling,
       { maxDepth: 0 },
       null,
-      finiteSolid,
     );
     return {
       status: "ineligible",
@@ -2116,7 +1920,6 @@ export function deriveSurfaceDocumentEligibility(
     document.tiling ?? null,
     document.condensationDepthBand,
     document.sphereInversion ?? null,
-    document.finiteSolid ?? null,
     // chainTwist is deliberately NOT passed (the derivation's escape-lift
     // clause would change evolution admission — its own decision to make);
     // mengerTwist and sphairahedron are: the subject-block precedence is a

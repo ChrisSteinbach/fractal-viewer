@@ -1,26 +1,9 @@
 import { mulberry32 } from "../../fractal/rng";
-import { defaultTransforms } from "../../fractal/presets";
+
 import {
-  finiteSolidGeneralSlots,
-  finiteSolidGeneralMediaCodes,
-  surfaceSlotMaterials,
-} from "../surface-slots";
-import {
-  analyzeFiniteSolidGeneral,
-  FINITE_SOLID_HALF_EXTENT,
-  FINITE_SOLID_IDENTITY_POSE,
-  buildFiniteSolidConstruction,
-  finiteSolidDisplayDistance,
-  finiteSolidGeneralBoundingRadius,
-  finiteSolidGeneralOpticsRadius,
-  type FiniteSolidGeneralConstruction,
-} from "../../fractal/finite-solid";
-import {
-  DIELECTRIC_ABSORPTION,
   DIELECTRIC_CROSSING_EPS_REL,
   DIELECTRIC_ERROR_BUDGET,
   DIELECTRIC_INITIAL_BRANCH_THETA,
-  DIELECTRIC_IOR,
   type DielectricMaterial,
 } from "../../fractal/surface-dielectric";
 import {
@@ -40,20 +23,13 @@ import {
 } from "../../fractal/sphere-inversion-de-4d";
 import { SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS } from "../../fractal/surface-de-gpu";
 import {
-  SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT,
-  SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH,
   transportBoundaryQueryCPU,
-  transportFiniteBoundaryQueryCPU,
-  transportFiniteGeneralBoundaryQueryCPU,
-  transportOpaqueControlRadiance,
   transportShadowCorridorGate,
   transportShadowVisibilityCPU,
   transportTerminalDisplacementCPU,
   transportSolidBoundaryQueryCPU,
   transportTraceCPU,
   TRANSPORT_SHADOW_BAND_SUBSTEPS,
-  type TransportFiniteQueryFn,
-  type TransportFixtureMedia,
   type TransportFixtureSystem,
   type TransportReplayEntry,
 } from "./surface-transport-fixture";
@@ -374,8 +350,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
       [0, 0, 0],
       undefined,
       query,
-      undefined,
-      undefined,
       { theta: Infinity, entries: [], record },
     );
     expect(record.length).toBeGreaterThan(0);
@@ -395,8 +369,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
         queries++;
         return query(origin, dir, anchorPresent, anchorPoint, inside, eps);
       },
-      undefined,
-      undefined,
       {
         theta: DIELECTRIC_INITIAL_BRANCH_THETA,
         entries: record,
@@ -439,8 +411,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
       [0, 0, 0],
       undefined,
       query,
-      undefined,
-      undefined,
       { theta: Infinity, entries: [], record },
     );
     record[0].origin[0] += 1e-9;
@@ -454,8 +424,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
         [0, 0, 0],
         undefined,
         query,
-        undefined,
-        undefined,
         { theta: DIELECTRIC_INITIAL_BRANCH_THETA, entries: record },
       ),
     ).toThrow(/misaligned/);
@@ -495,8 +463,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
       [0, 0, 0],
       undefined,
       query,
-      undefined,
-      undefined,
       { theta: Infinity, entries: [], record },
     );
     let queries = 0;
@@ -513,8 +479,6 @@ describe("transportTraceCPU over the closed-solid query", () => {
         queries++;
         return query(origin, dir, anchorPresent, anchorPoint, inside, eps);
       },
-      undefined,
-      undefined,
       { theta: Infinity, entries: record, consumed },
     );
     expect(queries).toBe(record.length);
@@ -623,7 +587,7 @@ describe("transportShadowVisibilityCPU — the corridor's straight visibility", 
   });
 
   it("pays the interface pair ONCE on the face-abutting boxes' exit face", () => {
-    // The bench's closedSolidAbutting leg's through-lobe probe, at the
+    // The signed-query through-lobe probe, at the
     // scale where the defect was measured: two half-unit boxes at
     // x = ∓0.5 (the min-union field), a floor point below, straight up
     // through the +x box. The SAFETY-scaled field's gradient at the
@@ -670,170 +634,6 @@ describe("transportShadowVisibilityCPU — the corridor's straight visibility", 
     }
   });
 });
-
-describe("transportFiniteBoundaryQueryCPU — the DDA adapter", () => {
-  const construction = buildFiniteSolidConstruction("menger", 3, 1);
-  const pose = FINITE_SOLID_IDENTITY_POSE;
-
-  it("maps the oracle's boundary onto the transport vocabulary with the anchor out", () => {
-    // The level-1 Menger's root face at x = +0.75: a ray from outside
-    // heading -x enters at t = 1.25 (the same control the unit oracle
-    // pins), entering, and hands back the full anchor.
-    const hit = transportFiniteBoundaryQueryCPU(
-      construction,
-      pose,
-      [2, 0.6, 0.6],
-      [-1, 0, 0],
-      null,
-      false,
-    );
-    expect(hit.kind).toBe("boundary");
-    expect(hit.reason).toBe(0);
-    expect(hit.t).toBe(1.25);
-    expect(hit.anchor).not.toBeNull();
-    expect(hit.anchor!.planeMask).toBe(1);
-    // The root face plane at level 1's G = 3 grid is plane index 3.
-    expect(hit.anchor!.planeIndices[0]).toBe(3);
-  });
-
-  it("maps every oracle refusal onto its transport reason code", () => {
-    // state-mismatch: an anchored query whose post-incident cell contradicts
-    // the claimed medium — the entry anchor claimed as inside=0 is exactly
-    // that contradiction (the anchor's post-incident cell is the interior).
-    const entry = transportFiniteBoundaryQueryCPU(
-      construction,
-      pose,
-      [2, 0.6, 0.6],
-      [-1, 0, 0],
-      null,
-      false,
-    );
-    expect(entry.kind).toBe("boundary");
-    const mismatch = transportFiniteBoundaryQueryCPU(
-      construction,
-      pose,
-      [0, 0, 0],
-      [-1, 0, 0],
-      entry.anchor,
-      false,
-    );
-    expect(mismatch.kind).toBe("refused");
-    expect(mismatch.reason).toBe(SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH);
-    // invalid-input: a zero direction.
-    const invalid = transportFiniteBoundaryQueryCPU(
-      construction,
-      pose,
-      [2, 0, 0],
-      [0, 0, 0],
-      null,
-      false,
-    );
-    expect(invalid.kind).toBe("refused");
-    expect(invalid.reason).toBe(SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT);
-  });
-
-  it("threads the anchor through transportTraceCPU's finite backend", () => {
-    // The DDA's chained sweep: the trace's refracted child restarts from
-    // the primary's anchor and walks to the exit — the trace twin must
-    // complete (not refuse state-mismatch), which only happens when the
-    // anchor is actually threaded. The system's estimate is the certified
-    // hybrid display DE.
-    const system: TransportFixtureSystem = {
-      estimate: (p) => finiteSolidDisplayDistance(construction, pose, p),
-      stepScale: 1,
-      visibleRadius: FINITE_SOLID_HALF_EXTENT * Math.sqrt(3),
-    };
-    const finiteQuery = (
-      origin: Vec3,
-      dir: Vec3,
-      anchor: Parameters<TransportFiniteQueryFn>[2],
-      inside: boolean | number,
-    ) =>
-      transportFiniteBoundaryQueryCPU(
-        construction,
-        pose,
-        origin,
-        dir,
-        anchor,
-        inside,
-      );
-    const result = transportTraceCPU(
-      system,
-      [2, 0.6, 0.6],
-      [-1, 0, 0],
-      DIELECTRIC_INITIAL_BRANCH_THETA,
-      MATERIAL,
-      [0.25, 0.35, 0.45],
-      undefined,
-      undefined,
-      finiteQuery,
-    );
-    // Complete or residual (sub-theta children are the replay's normal
-    // residual, never a refusal) — and crucially failure 0: a state-
-    // mismatch refusal (failure 4, reason 3) would mean the anchor was
-    // NOT threaded through the paths.
-    expect(["complete", "residual"]).toContain(result.status);
-    expect(result.failure).toBe(0);
-    expect(result.radiance.every((c) => c >= 0)).toBe(true);
-  });
-});
-
-for (const dim of [3, 4] as const) {
-  it(`matches the absorbing slab's complete reflection series in ${dim}D from the camera`, () => {
-    const cube = buildFiniteSolidConstruction(
-      dim === 3 ? "menger" : "hyperMenger",
-      dim,
-      0,
-    );
-    const material: DielectricMaterial = {
-      ior: 1.45,
-      radius: 1,
-      absorption: [0.17, 0.055, 0.025],
-    };
-    const background: Vec3 = [0.25, 0.35, 0.45];
-    const result = transportTraceCPU(
-      {
-        estimate: () => {
-          throw new Error("finite transport must not use the display normal");
-        },
-        stepScale: 1,
-        visibleRadius: 1.5,
-      },
-      [-2, 0, 0],
-      [1, 0, 0],
-      DIELECTRIC_INITIAL_BRANCH_THETA,
-      material,
-      background,
-      undefined,
-      undefined,
-      (origin, direction, anchor, inside) =>
-        transportFiniteBoundaryQueryCPU(
-          cube,
-          FINITE_SOLID_IDENTITY_POSE,
-          origin,
-          direction,
-          anchor,
-          inside,
-        ),
-    );
-    expect(["complete", "residual"]).toContain(result.status);
-    expect(result.failure).toBe(0);
-    const fresnel = ((material.ior - 1) / (material.ior + 1)) ** 2;
-    for (let channel = 0; channel < 3; channel++) {
-      const beer = Math.exp(
-        (-material.absorption[channel] * 2 * FINITE_SOLID_HALF_EXTENT) /
-          material.radius,
-      );
-      // Primary reflection, then both slab faces' infinite internal series.
-      const exact =
-        background[channel] *
-        (fresnel + ((1 - fresnel) ** 2 * beer) / (1 - fresnel * beer));
-      expect(Math.abs(exact - result.radiance[channel])).toBeLessThanOrEqual(
-        result.residual + 1e-14,
-      );
-    }
-  });
-}
 
 /**
  * THE SPHERE-INVERSION ARM. Its field is a certified LOWER BOUND, not a
@@ -1310,208 +1110,5 @@ describe("the sphere-inversion arm's transport", () => {
       }
       expect(crossings).toBeGreaterThan(80);
     });
-  });
-});
-
-describe("the authored glass index bends a glass-glass crossing", () => {
-  // The whole authoring chain, oracle-side: the DOCUMENT's optics leaves
-  // resolve through `resolveSurfaceOptics` (the one domain), the per-map
-  // media codes key the resolved lanes, and the trace's per-code materials
-  // are those resolved lanes read back — so the bend below is the authored
-  // index's, never a fixture constant's. Glass A (the qualified default
-  // index) on map 0, glass B (1.7) on maps 1 and 2 — the bench's measured
-  // two-glass shape, whose probes cross real 1↔2 interfaces — and the
-  // equal-index control where the same maps merge into ONE medium.
-  interface BuiltFixture {
-    codes: number[];
-    construction: FiniteSolidGeneralConstruction;
-    boundingRadius: number;
-    opticsRadius: number;
-    media: TransportFixtureMedia;
-    slotCount: number;
-  }
-
-  const build = (indexB: number | undefined): BuiltFixture => {
-    const transforms = defaultTransforms().map((t, i) => ({
-      ...t,
-      optics:
-        i === 0
-          ? { model: "dielectric" as const }
-          : i === 1 || i === 2
-            ? {
-                model: "dielectric" as const,
-                ...(indexB === undefined ? {} : { ior: indexB }),
-              }
-            : undefined,
-    }));
-    const analysis = analyzeFiniteSolidGeneral(
-      transforms,
-      null,
-      { order: 1, plane: "xz" },
-      2,
-      3,
-    );
-    if (analysis.status !== "eligible" || !analysis.construction) {
-      throw new Error(
-        `the general admission refused its own fixture: ${analysis.reasons.join("; ")}`,
-      );
-    }
-    const construction = analysis.construction;
-    const boundingRadius = finiteSolidGeneralBoundingRadius(construction);
-    const opticsRadius = finiteSolidGeneralOpticsRadius(construction);
-    const slots = finiteSolidGeneralSlots(transforms);
-    const materials = surfaceSlotMaterials(
-      transforms,
-      slots,
-      undefined,
-      opticsRadius,
-      true,
-    );
-    if (!materials?.optics) throw new Error("the fixture resolved no optics");
-    const codes = finiteSolidGeneralMediaCodes(materials, slots.length);
-    const media: TransportFixtureMedia = {
-      // Code k names slot k - 1 (the first slot of its material).
-      material: (code) => {
-        const optics = materials.slots[code - 1].optics!;
-        return {
-          ior: optics.ior,
-          absorption: optics.absorption,
-          radius: optics.radius,
-        };
-      },
-      opaque: transportOpaqueControlRadiance,
-    };
-    return {
-      codes,
-      construction,
-      boundingRadius,
-      opticsRadius,
-      media,
-      slotCount: slots.length,
-    };
-  };
-
-  /** A recording wrapper over the general boundary query: the probe's
-   * event log names its crossings, and `crossedDistinctGlass` answers
-   * whether one ran between the two DISTINCT media. */
-  const recordingQuery = (
-    fixture: BuiltFixture,
-  ): {
-    query: TransportFiniteQueryFn;
-    crossedDistinctGlass: () => boolean;
-  } => {
-    const events: { fromMedium?: number; toMedium?: number }[] = [];
-    const query: TransportFiniteQueryFn = (origin, dir, anchor, claim) => {
-      const r = transportFiniteGeneralBoundaryQueryCPU(
-        fixture.construction,
-        FINITE_SOLID_IDENTITY_POSE,
-        fixture.codes,
-        false,
-        origin,
-        dir,
-        anchor,
-        claim,
-      );
-      if (r.kind === "boundary") {
-        events.push({ fromMedium: r.fromMedium, toMedium: r.toMedium });
-      }
-      return r;
-    };
-    return {
-      query,
-      crossedDistinctGlass: () =>
-        events.some(
-          (e) =>
-            (e.fromMedium === 1 && e.toMedium === 2) ||
-            (e.fromMedium === 2 && e.toMedium === 1),
-        ),
-    };
-  };
-
-  it("splits two authored indices into distinct media and bends where the equal-index pair passes straight", () => {
-    const bent = build(1.7);
-    const straight = build(undefined);
-    expect(bent.codes).toEqual([1, 2, 2, 0]);
-    expect(straight.codes).toEqual([1, 1, 1, 0]);
-
-    // A probe search over the measured shape: the bench's own two-glass leg
-    // measured 4 glass-glass interfaces on this document family, so some
-    // aimed ray must cross one. The found probe pins the bend; the
-    // equal-index control runs the SAME probe and must record none — the
-    // merged medium's crossings are silent.
-    const material: DielectricMaterial = {
-      ior: DIELECTRIC_IOR,
-      absorption: [...DIELECTRIC_ABSORPTION],
-      radius: bent.opticsRadius,
-    };
-    const bgLinear: Vec3 = [0.125, 0.25, 0.5];
-    const origin: Vec3 = [
-      0.9 * bent.boundingRadius,
-      0.55 * bent.boundingRadius,
-      1.7 * bent.boundingRadius,
-    ];
-    const rng = mulberry32(24);
-    let found: { bent: Vec3; straight: Vec3 } | null = null;
-    for (let attempt = 0; attempt < 60 && !found; attempt++) {
-      const target = [0, 1, 2].map(() => (rng() * 2 - 1) * 0.8) as Vec3;
-      const v: Vec3 = [
-        target[0] - origin[0],
-        target[1] - origin[1],
-        target[2] - origin[2],
-      ];
-      const len = Math.hypot(v[0], v[1], v[2]);
-      if (!(len > 0)) continue;
-      const dir = v.map((x) => x / len) as Vec3;
-      const common = {
-        system: {
-          estimate: () => 1,
-          stepScale: 1,
-          visibleRadius: bent.boundingRadius,
-        } satisfies TransportFixtureSystem,
-        origin,
-        theta: DIELECTRIC_INITIAL_BRANCH_THETA,
-        material,
-        bgLinear,
-      };
-      const bentRun = recordingQuery(bent);
-      const bentTrace = transportTraceCPU(
-        common.system,
-        origin,
-        dir,
-        common.theta,
-        common.material,
-        common.bgLinear,
-        undefined,
-        undefined,
-        bentRun.query,
-        bent.media,
-      );
-      if (!bentRun.crossedDistinctGlass()) continue;
-      const straightRun = recordingQuery(straight);
-      const straightTrace = transportTraceCPU(
-        common.system,
-        origin,
-        dir,
-        common.theta,
-        common.material,
-        common.bgLinear,
-        undefined,
-        undefined,
-        straightRun.query,
-        straight.media,
-      );
-      expect(straightRun.crossedDistinctGlass()).toBe(false);
-      found = { bent: bentTrace.radiance, straight: straightTrace.radiance };
-    }
-    expect(found).not.toBeNull();
-    // Two pieces of evidence together: the bent run's event log carries a
-    // 1↔2 crossing the equal-index run's never does (the merged medium's
-    // crossings are silent), and the traced radiance moves far above float
-    // noise when the index does — the authored index reaches the transport
-    // and the interface between the two media bends the paths through it.
-    const drift = Math.max(
-      ...[0, 1, 2].map((a) => Math.abs(found!.bent[a] - found!.straight[a])),
-    );
-    expect(drift).toBeGreaterThan(1e-4);
   });
 });

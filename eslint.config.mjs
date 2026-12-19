@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // Global ignores
-  { ignores: ["dist/", "dev-dist/", "node_modules/"] },
+  { ignores: ["dist/", "dev-dist/", "node_modules/", "scripts/out/"] },
 
   // Base JS recommended rules
   eslint.configs.recommended,

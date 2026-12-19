@@ -2216,11 +2216,8 @@ not show in the timing.
 
 ## Glass: the curved-solid look gate (2026-09-22)
 
-The finite/simplicial glass solid is flat-faced by construction, so the
-dielectric transport has never had a CURVED fractal to render. This family is
-the cheapest curved candidate, and the look gate asked the only question that
-decides whether to build one: does glass on the depth-D seed orbit read like
-glass. `scripts/sphere-inversion-glass.harness.ts` is that gate — a prototype
+The look gate asked whether the depth-D seed orbit reads like glass.
+`scripts/sphere-inversion-glass.harness.ts` is that gate, with a prototype
 signed field built entirely in the sheet from public calls, driven through
 `surface-dielectric.ts` (the one transport oracle) over the closed-solid
 boundary query's f64 twin, with matched opaque controls and a checkered
@@ -2421,8 +2418,8 @@ may widen the interior's margin too.
 THE WIRE. No params offset moved and nothing was appended: the interior reads
 the same tables, the same `siRadii.w` slack and the same pole floor. Absent the
 backend, every generated kernel is byte-identical to the pre-change module:
-checked over eleven cores × three modes × twelve option sets (closed-solid and
-finite-solid backends included) before the commit, and pinned per dimension in
+checked over eleven cores × three modes × twelve option sets before the
+commit, and pinned per dimension in
 the tests. The only differences are the reworded optics refusal for the
 sphere-inversion cores. Optics on those cores without this backend still
 refuses, and the backend on any other core refuses: the displayed set IS the
@@ -3162,7 +3159,7 @@ menu frame and the whole export (max 0), and the settles read 11.7 s (3D) and
 6.0 s (4D) at 95.7% and 94.8% resolved. A joint frame's `?surfacetrace` feed
 prints each earlier sample's own `frame done`, and after the pool the last
 sample prints their tallies tagged `sample=k`, which
-`scripts/lib/finite-glass-trace.mjs` files under the sample they name. Every
+`scripts/lib/surface-transport-trace.mjs` files under the sample they name. Every
 gate's per-sample completion check therefore reads a joint frame exactly as it
 reads a per-sample one.
 

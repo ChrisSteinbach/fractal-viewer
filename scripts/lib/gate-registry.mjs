@@ -80,11 +80,6 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
-  "curved-solid-glass": {
-    script: "curved-solid-glass.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
   "live-4d-presets": {
     script: "live-4d-presets.verify.mjs",
     modeFlag: "--mode",
@@ -223,18 +218,8 @@ export const GATES = {
     modeFlag: "--display",
     urlFlag: "--url",
   },
-  "surface-optics-glsl": {
-    script: "surface-optics-glsl.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
   "surface-transport-invalidation": {
     script: "surface-transport-invalidation.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-transport-resolve": {
-    script: "surface-transport-resolve.verify.mjs",
     modeFlag: "--display",
     urlFlag: "--url",
   },

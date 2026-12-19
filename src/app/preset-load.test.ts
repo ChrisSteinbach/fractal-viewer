@@ -121,7 +121,7 @@ describe("clearCompositionBlocks", () => {
       shapeTrap: cleared.shapeTrap,
       tiling: cleared.tiling,
       sphereInversion: cleared.sphereInversion,
-      finiteSolid: cleared.finiteSolid,
+      glass: cleared.glass,
       mengerTwist: cleared.mengerTwist,
       sphairahedron: cleared.sphairahedron,
     }).toEqual({ symmetry: bare.symmetry });

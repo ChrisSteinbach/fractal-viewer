@@ -1048,7 +1048,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     one another, and every edit restarts the Surface render, keeping the
     camera. With every map at `0` Surface has nothing to draw and says so.
     Escape-time
-    renders, the Mandelbulb and the glass solid draw one shape from all the
+    renders, the Mandelbulb draw one shape from all the
     maps together, so they ignore Opacity and their note says so. An edit
     restarts a Flame or Solid render once it settles, reusing the seed. The row shows `1.00` for a map
     that authors none, stays unset until it moves, and returning it to `1`
@@ -1111,60 +1111,6 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     elsewhere it shows on the next **◈ Surface** entry. The transform list
     names an authored finish on its row (`Chrome` becomes `Finish: Chrome`) and
     uses `Finish: custom` otherwise.
-  - **Optics (Glass)** — the finish group's third material sibling: what the
-    surface is made of, optically, in a **◈ Surface** render. The bundle
-    menu's **Glass** entry selects the dielectric model — real refraction,
-    Fresnel reflections and a Beer–Lambert tint over the scene's closed-solid
-    geometry (`docs/surface-dielectric-transport.md` is the contract) — and it
-    is the one bundle whose point is NOT the six finish numbers: picking it
-    stores only the optical model (the glass slot's own finish fields are
-    inert, so the document stays minimal), and picking any other bundle clears
-    the optics, because a bundle fully determines the material. A legacy
-    **Translucent** document keeps its original thin-shell meaning — its
-    `Transmit` slider fades toward the backdrop and never shows rear geometry;
-    only the Glass bundle (or a scene that already carries the model, such as
-    the **Glass transmission** starters) opts in. Three rows sit under the six
-    finish sliders, dormant until the transform authors the model:
-    **Glass index** (`1.01–3`, the interior index of refraction; the
-    qualified default `1.45` is the classic value whose drag removes the
-    field — the DIFFERENCE of two glass maps' indices is what makes their
-    shared boundary a bending interface, so two maps at one index merge into
-    one medium that passes rays through silently), **Distortion** (`0–0.25`,
-    `0` = straight transmission byte-identically;
-    the restrained virtual-slab offset that bends the view seen THROUGH the
-    glass — the frosted cue — at about `0.08`) and **Optical scale** (a
-    logarithmic `0.01–100` slider whose centre is exactly `1`, the qualified
-    appearance; higher is a clearer tint, lower a denser one, and both
-    extremes are indistinguishable beyond the band's ends). Like the finish
-    fields, each leaf stays unset until its own slider moves and vanishes
-    again when it returns there; the model itself is the object's spine, so a
-    pure Glass default is real data, and clearing happens through the bundle.
-    The glass replaces the hit's shaded colour with the traced refracted view
-    of everything behind it — later members, the checker floor, the backdrop —
-    so it needs actual rear structure to read: the starters provide a checker
-    floor and stacked members. It routes to the **closed-solid** backend
-    (which resolves) only where the composition is the closed-solid vocabulary
-    — an emitter-only union in 3D, or the same in native 4D at the canonical
-    pose (the members' plane carried by the slice, a w-preserving rotor) —
-    and, on WebGPU compute only, the GLASS FRACTAL: plain affine maps
-    stamping emitters that are unions of spheres, boxes, capsules or tori
-    (no intersect parts, gears or meshes) over a finite **Levels** band of
-    6 or fewer, in 4D at the same canonical pose. Author the glass on the
-    maps too: a hit's material follows the descent's attribution, which can
-    name a map on the emitter's own images. Everywhere else the session
-    keeps the classic fallback (estimator-backend sessions on ordinary
-    IFS geometry render the disclosed vacuous state; escape-time, Mandelbulb,
-    3D-fold and software-rendered sessions keep the classic finish entirely;
-    cinematic lighting and optics never compile together). The panel's own
-    restriction note says so beside the rows. In native 4D the pose coupling
-    is live: scrubbing the slice off the members' plane or turning a w-plane
-    rotor moves the displayed object off the composition the signed field
-    describes, and the transmission degrades to honest refusals (unresolved
-    dark), never an invented interior — scrub back to the carried flat to
-    restore it. An optics edit re-enters Surface once like a finish edit, is
-    saved in every renderer, survives share links, undo, collections and
-    keyframes, and the transform list names it on the row (`Glass` becomes
-    `Optics: Glass`).
   - **Pattern** — one group below **Finish**: how this map's part of the
     surface is patterned in a **◈ Surface** render, and nowhere else — the
     albedo texture the lighting then responds to. A **family** menu picks
@@ -1281,7 +1227,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   and 20-map dodecahedron flakes, plus dedicated **Flame** and **4D** groups.
   This Workflow section stays reachable from every renderer. A load replaces
   the composition too: the final lens, kaleidoscope, hybrid schedule, shape
-  trap, tiling, escape chain twist, glass solid, Menger carve, sphere inversion
+  trap, tiling, escape chain twist, Menger carve, sphere inversion
   and sphairahedron are cleared unless the preset installs its own. Surprise Me
   and Drift clear the same set. Loading one —
   like Surprise Me or choosing a mutation — first returns to Points and morphs
@@ -1300,27 +1246,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   judged only while Systems is open, off the page, after the Timeline's own
   lines; an unmarked entry still loads, and its leg just re-renders or
   plays as Points.
-  Two optgroups carry **complete compositions** rather than bare transform
-  systems — the **Lit interiors** (whole lighting rigs) and the **Glass
-  transmission** starters: **Glass garden (3D)** — stacked glass members and
-  a slab over a checker floor, every member carrying the dielectric model at
-  the distortion study's working value — **Glass corner cells (3D)** — one
-  emitter whose shape is the eight-box gapped corner cluster (the closed-solid
-  union's multi-cell traversal; NOT the recursive sponge, which is the
-  adjacent Glass optgroup's **Glass Menger** preset) — and **Glass cells
-  (4D)** — the same material on the hypertetrahedron's four corners at the
-  canonical posed slice. Loading any of them replaces the whole scene
-  (camera, backdrop, floor, palette and per-transform optics included) and
-  arms the Surface entry, the Lit interiors' contract one material over.
-  The **Glass** optgroup also holds the CURVED glass starters, **Glass
-  Pearls** and **Glass Cross Pearls (4D)**: sphere-inversion scenes that open
-  in Glass over their checker floor. Ball and shell seeds through depth 8
-  use exact Clear glass and the scene's own surroundings. Cut-shell Vaults
-  use the rounded skin. WebGPU is required for Glass. **Glass beads fractal (3D)**, **Glass
-  rings fractal (3D)** and **Glass beads fractal (4D)** are the glass
-  fractal: the Sierpinski tetrahedron's corners stamping one bead or ring
-  over the Levels band 0 to 2, every transform glass, the 4D twin at the
-  canonical slice. They also render glass on WebGPU compute only.
+  **Lit interiors** loads complete lighting rigs. The **Glass** group opens
+  Colored Glass Swirl, Sealed Glass Menger, and Clear Glass Hyper-Menger
+  (4D). Glass Pearls and Glass Cross Pearls (4D) use exact Clear transport
+  with their authored studio. WebGPU is required for Glass.
 - **Systems → + Add isolated block** — preserves the current system, copies a
   chosen preset, saved scene, or the current system, measures both x extents,
   seats the copy beyond the old with a gap, and writes block-diagonal Xaos rows

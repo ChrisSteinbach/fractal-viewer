@@ -21,17 +21,6 @@ import {
 } from "../fractal/affine4";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import {
-  FINITE_SOLID_HALF_EXTENT,
-  analyzeFiniteSolidGeneral,
-  finiteSolidBoundingRadius,
-  finiteSolidGeneralBoundingRadius,
-  finiteSolidGeneralOpticsRadius,
-  resolveFiniteSolid,
-} from "../fractal/finite-solid";
-import type { FiniteSolidGeneralConstruction } from "../fractal/finite-solid";
-import type { FiniteSolidGeneralWire } from "../fractal/surface-finite-solid-gpu";
-import { BALLOON_CENTRE_REFUSAL_REASON } from "./panel-applicability";
-import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
   type SphereInversionConstruction,
@@ -100,7 +89,6 @@ import {
 import {
   isForwardTarget,
   isSphereInversionTarget,
-  isFiniteSolidTarget,
   isMengerTarget,
   isSphairahedronTarget,
   setSurfaceComputeSchedulePins,
@@ -109,13 +97,8 @@ import {
   SurfaceComputeUnavailableError,
   type SurfaceComputeAnyTarget,
 } from "./surface-compute";
-import {
-  decideFiniteComposite,
-  type FiniteCompositeRoute,
-} from "./finite-composite-route";
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
-import { createSurfaceTransmissionStarter } from "./surface-transmission-starters";
 import { setSurfaceLighting } from "./state";
 import {
   deriveSphairaGuides,
@@ -157,8 +140,6 @@ import {
   surfaceSlotColors,
   surfaceForwardSlot,
   surfaceSlotMaterials,
-  finiteSolidGeneralMediaCodes,
-  finiteSolidGeneralSlots,
   surfaceTrapIndices,
 } from "./surface-slots";
 import {
@@ -203,10 +184,6 @@ import {
 import {
   glassUsesExactSpheres,
   sphereInversionGlassMaterials,
-  surfaceClosedSolidAdmitted,
-  surfaceCondensationSolidAdmitted,
-  surfaceOpticsOutlook,
-  type SurfaceOpticsBackend,
 } from "./surface-optics-backend";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
@@ -772,14 +749,7 @@ interface SurfaceStateProbe {
   /** The session's decided optical boundary backend — null outside
    * surface mode. `"finiteSolid"` marks the finite cores' DDA backend,
    * compute-only. */
-  opticsBackend: SurfaceOpticsBackend | null;
-  /** Whether a general Glass solid renders its opaque maps as the true
-   * attractor under the glass cells (the composite kernel). */
-  finiteComposite: boolean;
-  /** The live session's resolved per-map media codes (`finiteSolidGeneral
-   * MediaCodes`: 0 opaque, k > 0 glass, equal codes one medium) — null
-   * outside surface mode or off the general Glass solid's route. */
-  mediaCodes: number[] | null;
+  opticsBackend: "sphereInversion" | null;
   /** The renderer actually executing this surface session. */
   backend: { label: string | null; software: boolean } | null;
   /** Exact terminal statuses for the current completed settle pass. */
@@ -2541,10 +2511,7 @@ async function main(): Promise<void> {
       startMs: now,
       sessionToken: surfaceCompileToken,
       view: createBlockView(surfaceSessionIs4D),
-      session:
-        kind === null
-          ? null
-          : surfaceBlockSessionOf(kind, state, scene.surfaceSessionMaterials),
+      session: kind === null ? null : surfaceBlockSessionOf(kind, state),
       ball: null,
       leg: null,
     };
@@ -2732,10 +2699,7 @@ async function main(): Promise<void> {
     surfaceEntrySystem = null;
     block.sessionToken = surfaceCompileToken;
     const kind = surfaceSessionBlockKind;
-    block.session =
-      kind === null
-        ? null
-        : surfaceBlockSessionOf(kind, state, scene.surfaceSessionMaterials);
+    block.session = kind === null ? null : surfaceBlockSessionOf(kind, state);
     timelinePlayer.resume(leg.ms);
     surfaceMotionBlockLastSwapMs = now;
     const refused = swapSurfaceBlockFrame(block, leg, 0);
@@ -7144,57 +7108,13 @@ async function main(): Promise<void> {
     ])[0];
   }
 
-  /** A FORWARD-ORBIT session's one material slot, gated: the first
-   * positive-weight transform's resolved finish+pattern —
-   * {@link escapeSlotColor}'s exact pick, because it must match the same
-   * `firstChoice = 0` wire — or null when it resolves classic+none, so an
-   * unauthored chain compiles literally today's programs on both engines.
-   * Authored OPTICS deliberately does NOT ride this wire: the forward
-   * families' transport admission is the capability matrix's measured
-   * question (their estimators are heuristics, not certified lower
-   * bounds, and the agreement legs pin the kernel's arithmetic, not the
-   * material's optical soundness), so an optics-authored forward session
-   * renders classic until that evidence exists. The document state is
-   * untouched — the authored block round-trips and survives the mode, the
-   * routing simply does not admit it yet.
-   *
-   * `opticsRadius` is the forward session's own bounding ball — the forward
-   * DE has no probe-fit visible radius, and the bounding ball is what the
-   * tiling resolver already uses for this family — the optical model's
-   * scene-derived base, kept here for the day the admission lands. */
   function escapeSlotMaterials(
     patternCalibration: SurfaceNativeCalibration,
-    opticsRadius: number,
   ): SurfaceMaterialSlots | null {
     return surfaceSlotMaterials(
       state.transforms,
       [surfaceForwardSlot(state.transforms)],
       patternCalibration,
-      opticsRadius,
-      false,
-    );
-  }
-
-  /** An IFS session's per-slot materials, gated by
-   * `surface-slots.ts`'s unified resolver: a wire when some SLOTTED
-   * transform authors a non-classic finish, a pattern, or an optical model,
-   * null otherwise — the epic's byte-identity compile gate, one answer for
-   * both engines and both dimensions (the slot's `baseIndex` is all either
-   * derivation reads). `opticsRadius` is the DE's visible bounding radius —
-   * the FULL unsliced value in 4D — the optical model's scene-derived
-   * base. */
-  function gatedSlotMaterials(
-    maps: readonly { baseIndex: number }[],
-    patternCalibration: SurfaceNativeCalibration,
-    opticsRadius: number,
-    admitOptics = true,
-  ): SurfaceMaterialSlots | null {
-    return surfaceSlotMaterials(
-      state.transforms,
-      maps,
-      patternCalibration,
-      opticsRadius,
-      admitOptics,
     );
   }
 
@@ -7239,32 +7159,7 @@ async function main(): Promise<void> {
     ui.setSoftwareRendererNote(null);
   }
 
-  /**
-   * The session's optical-transport boundary backend, decided ONCE per
-   * start() in the routing branches that can carry a live optics gate (the
-   * IFS arms, the finite arm and the sphere-inversion arm) and consumed by
-   * BOTH engines: the compute create below and the GLSL fallback's
-   * setSurfaceMaterials. Initialized to the estimator — the absent path's
-   * meaning — because every branch that leaves it there (forward) derives a
-   * wire whose
-   * optics gate is off, so the answer is inert; a future branch that
-   * forgets to decide degrades to today's behavior, never to a backend
-   * its composition cannot follow. `"finiteSolid"` is the finite arm's
-   * COMPUTE-ONLY answer: the GLSL stamp sites narrow it back down because
-   * a finite session can never reach them (it goes compute or exits).
-   * `"sphereInversion"` is compute-only the same way: its admission needs
-   * compute, and a glass block is a compute-only subject at the gate.
-   */
-  let sessionOpticsBackend: SurfaceOpticsBackend = "estimator";
-  // Whether this session's general Glass solid renders its opaque maps as
-  // the attractor (finite-composite-route.ts) — the probe's route signal.
-  let sessionFiniteComposite = false;
-  // The same session's resolved per-map media codes (finiteSolidGeneral
-  // MediaCodes: 0 opaque, k > 0 glass, equal codes one medium) — the probe's
-  // media signal, so a gate can read WHICH media the live session resolved
-  // (two authored glass indices must read two distinct codes) without
-  // touching the document.
-  let sessionMediaCodes: number[] | null = null;
+  let sessionOpticsBackend: "sphereInversion" | undefined;
 
   // The compute path's first-frame gate — the compile gate's twin, one
   // async resource over: device + pipeline instead of a GLSL link. Same
@@ -7292,18 +7187,6 @@ async function main(): Promise<void> {
       );
       slotColors = slots.colors;
       slotTraps = slots.trapIndices;
-    } else if (isFiniteSolidTarget(target) && target.general) {
-      // The general word tree: one slot per active map (the per-map
-      // media) — the hit-info's owning branch indexes them directly.
-      const slots = finiteSolidGeneralSlots(state.transforms);
-      slotColors = surfaceSlotColors(state.transforms, slots);
-      slotTraps = surfaceTrapIndices(state.transforms, slots);
-    } else if (isFiniteSolidTarget(target)) {
-      // The shaped grid's ONE slot: the hit-info pins firstChoice 0, so
-      // the head map's color lane is the whole wire — the forward
-      // families' exact shape, one route kind over.
-      slotColors = [escapeSlotColor()];
-      slotTraps = [0];
     } else if (isForwardTarget(target)) {
       slotColors = [escapeSlotColor()];
       slotTraps = [0];
@@ -7341,23 +7224,11 @@ async function main(): Promise<void> {
       target,
       slotColors,
       slotTraps,
-      // The session's unified materials — null for classic+none — keeping
-      // both codegen flags and stride-3 shadeMaps packing in lockstep. The
-      // boundary backend rides the same routing answer the GLSL fallback's
-      // setSurfaceOpticsBackend carries below: closedSolid where the
-      // composition admits it (the resolving route), estimator — the
-      // disclosed vacuous state — everywhere else.
+      // Material lanes and codegen flags share one session definition.
       {
         materials,
         lighting: state.surface.lighting !== undefined,
         opticsBackend: sessionOpticsBackend,
-        // The inside-miss replay dump: `?surfacetransportdump` asks the
-        // compute session's transport lane to log every failing trace's
-        // dumped path state through the frame trace. Diagnostics only —
-        // the instrument the inside-miss residue's replay harness reads.
-        transportDump: new URLSearchParams(window.location.search).has(
-          "surfacetransportdump",
-        ),
       },
     )
       .then((renderer) => {
@@ -8465,7 +8336,6 @@ async function main(): Promise<void> {
         exactGlass ? null : (state.tiling ?? null),
         state.condensationDepthBand,
         state.sphereInversion ?? null,
-        state.finiteSolid ?? null,
         state.chainTwist ?? null,
         state.mengerTwist ?? null,
         state.sphairahedron ?? null,
@@ -8524,8 +8394,6 @@ async function main(): Promise<void> {
       // escape, ifs4 and bulb kinds alike — the gate below then awaits
       // device + pipeline instead of the GLSL link.
       let computeTarget: SurfaceComputeAnyTarget | null = null;
-      sessionFiniteComposite = false;
-      sessionMediaCodes = null;
       // Resolve the authored tiling block against ONE arm's estimator
       // authority radius — the exact rule the shader wrappers and packers
       // enforce (a lattice block resolved against a different radius
@@ -8690,7 +8558,7 @@ async function main(): Promise<void> {
             exactGlass,
           ).materials;
           sessionOpticsBackend =
-            sessionMaterials?.optics === true ? "sphereInversion" : "estimator";
+            sessionMaterials?.optics === true ? "sphereInversion" : undefined;
           ui.setSurfaceSessionKind("sphereInversion");
           surfaceBlankNotice = () => {
             ui.flashToast(
@@ -9002,185 +8870,6 @@ async function main(): Promise<void> {
           // sphere-inversion arm's rationale, one family over.
           surfaceGrid.cancel();
         } else if (
-          sessionEligibility.kind === "finiteSolid" ||
-          sessionEligibility.kind === "finiteSolid4"
-        ) {
-          // A FINITE-SOLID block: the transform system REMAINS the subject
-          // and must BE the shipped construction (the gate's analyzer
-          // refuses edited maps), so this arm reads the gate's kind and
-          // re-resolves the block it validated. Compute-only — no fragment
-          // arm exists for the finite cores (the escape4 verdict one
-          // family over) — so the arm either hands the session to compute
-          // or exits with the disclosed toast.
-          const block = resolveFiniteSolid(state.finiteSolid!);
-          if (!block.ok) {
-            throw new Error(block.reasons.join("; "));
-          }
-          // The dimension: a SHAPED block names the construction (the
-          // hyper-Menger is native 4D, the Menger flat); a GENERAL block's
-          // word tree is the document's own maps, so the scene's dimension
-          // decides — the same answer the gate's kind carries.
-          const fourD =
-            block.value.kind === "shaped"
-              ? block.value.shape === "hyperMenger"
-              : sessionEligibility.kind === "finiteSolid4";
-          surfaceSessionIs4D = fourD;
-          // The session door's balloon refusal — the finite solid fills its
-          // enclosing-ball centre, so the echo degenerates exactly as it
-          // does on every filled solid (the panel row disables beside the
-          // same reason), and the finite cores throw on the wrapper anyway.
-          if (state.balloonEcho) {
-            ui.flashToast(BALLOON_CENTRE_REFUSAL_REASON);
-            queueMicrotask(() => surfaceSession.exit());
-            return {
-              post: () => {},
-              terminate: () => teardownSurfaceCompute(),
-            };
-          }
-          // A GENERAL block re-runs the admission at the door (pure and
-          // cheap — the gate passed this same analysis) and the target
-          // carries its construction: the maps, the root simplex and the
-          // level boxes bake into the kernel source, so the wire IS the
-          // session's construction.
-          let general: FiniteSolidGeneralWire | null = null;
-          let generalConstruction: FiniteSolidGeneralConstruction | null = null;
-          let boundingRadius: number;
-          let opticsRadius: number;
-          if (block.value.kind === "general") {
-            const analysis = analyzeFiniteSolidGeneral(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-              block.value.level,
-              fourD ? 4 : 3,
-            );
-            if (analysis.status !== "eligible" || !analysis.construction) {
-              throw new Error(
-                analysis.reasons.join("; ") ||
-                  "the general finite-solid admission flipped between the gate and the door",
-              );
-            }
-            const construction = analysis.construction;
-            general = construction;
-            generalConstruction = construction;
-            // The marching ball bounds the LEVEL union's box, not the root
-            // simplex: a derived root is not invariant, so a level-N cell
-            // can reach outside it (finiteSolidGeneralBoundingRadius).
-            boundingRadius = finiteSolidGeneralBoundingRadius(construction);
-            // The material's H: the level box's largest half extent — the
-            // same "the solid's own scale" role the shipped construction's
-            // 0.75 plays (Beer distance and slab lengths).
-            opticsRadius = finiteSolidGeneralOpticsRadius(construction);
-          } else {
-            boundingRadius = finiteSolidBoundingRadius(fourD ? 4 : 3);
-            opticsRadius = FINITE_SOLID_HALF_EXTENT;
-          }
-          // The material wire. A SHAPED block keeps ONE slot: the grid
-          // core's hit-info pins firstChoice 0, so the head map's authored
-          // finish/optics is the whole wire — the forward families' exact
-          // shape. A GENERAL block takes one slot PER ACTIVE MAP (the
-          // per-map media): its hit-info attributes a hit to the owning
-          // branch, a map's Glass finish makes its own subtree glass and
-          // every other subtree shades opaque with its own finish, and the
-          // media codes bake into the wire beside the maps. The optical
-          // lane is ALWAYS admitted here (the DDA backend is this family's
-          // resolver). The selected finite material measures Beer distance
-          // and slab lengths against H, not its H*sqrt(dim) enclosing
-          // sphere; the geometry bound keeps framing, floor and fog.
-          const materialSlots = general
-            ? finiteSolidGeneralSlots(state.transforms)
-            : [surfaceForwardSlot(state.transforms)];
-          sessionMaterials = surfaceSlotMaterials(
-            state.transforms,
-            materialSlots,
-            undefined,
-            opticsRadius,
-            true,
-          );
-          // THE COMPOSITE (finite-composite-route.ts): with both a glass map
-          // and an opaque one, the opaque maps render as the true attractor
-          // under the glass cells, and the walk enumerates the glass
-          // subtrees alone. A block the attractor's estimator refuses keeps
-          // its opaque maps as cells, disclosed by toast.
-          let composite: FiniteCompositeRoute | null = null;
-          if (general && generalConstruction) {
-            const media = finiteSolidGeneralMediaCodes(
-              sessionMaterials,
-              materialSlots.length,
-            );
-            sessionMediaCodes = media;
-            const decision = decideFiniteComposite(
-              generalConstruction,
-              media,
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-            );
-            if (decision.kind === "composite") {
-              composite = decision.route;
-              sessionFiniteComposite = true;
-            } else if (decision.kind === "refused") {
-              ui.flashToast(
-                `Glass solid: opaque maps render as cells — ${decision.reason}.`,
-              );
-            }
-            general = {
-              ...general,
-              media,
-              ...(composite ? { glassOnly: true } : {}),
-            };
-          }
-          sessionOpticsBackend =
-            sessionMaterials?.optics === true ? "finiteSolid" : "estimator";
-          ui.setSurfaceSessionKind("finiteSolid");
-          if (fourD) {
-            // Thickness is held at zero (the packer throws on any other
-            // value — a forward-cell DDA cannot thread a segment); the
-            // panel row disables with its own reason.
-            surface4SlabAvailable = false;
-            ui.setFourDSlabAvailable(false, "finiteSolid");
-          }
-          if (surfaceComputeAvailable()) {
-            const finiteShared = {
-              level: block.value.level,
-              ...(general ? { general } : {}),
-              groundPlane: state.groundPlane,
-            };
-            computeTarget =
-              composite?.dimension === 4
-                ? { kind: "finite4", ...finiteShared, composite }
-                : composite?.dimension === 3
-                  ? { kind: "finite", ...finiteShared, composite }
-                  : { kind: fourD ? "finite4" : "finite", ...finiteShared };
-            scene.enterSurfaceComputeFiniteSession(
-              fourD,
-              state.groundPlane,
-              boundingRadius,
-              composite?.de ?? null,
-            );
-            if (fourD) {
-              scene.setSurface4View(
-                fourDView.matrix(),
-                liveSliceCenter(),
-                0,
-                fourDView.sliceAnchor,
-              );
-            }
-          } else {
-            // Reachable only through mid-session compute loss: the gate
-            // refuses ENTRY without compute. Never hand the session to a
-            // WebGL tracer — it would draw the IFS attractor instead of
-            // the level-N solid the block names.
-            ui.flashToast(
-              "Surface render stopped: finite-solid scenes need WebGPU compute, which just became unavailable.",
-            );
-            queueMicrotask(() => surfaceSession.exit());
-          }
-          // No camera refit: the construction's root box spans the same
-          // [-H, H]^dim the explorer cloud's attractor fits, so the
-          // cloud's framing already frames the solid.
-          surfaceGrid.cancel();
-        } else if (
           // The SCENE's dimension (scene-dimension.ts), which a
           // sphere-inversion block decides — the arm above takes every
           // routable block, so this reads the transforms' flatness here.
@@ -9276,10 +8965,7 @@ async function main(): Promise<void> {
             // so slot 0 is the whole wire one dimension up. This arm
             // shipped without the assignment for one review round — an
             // authored head finish rendered classic on a 4D chain alone.
-            sessionMaterials = escapeSlotMaterials(
-              de.patternCalibration,
-              de.boundingRadius,
-            );
+            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
             ui.setSurfaceSessionKind("escape");
             surfaceSessionBlockKind = "escape4";
             // A forward orbit cannot thread a segment, so there is no
@@ -9361,72 +9047,11 @@ async function main(): Promise<void> {
             if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
               fitLatticeCamera(surfaceTiling, true);
             }
-            // The optics admission — the 3D branch's block one dimension
-            // up, with the pose input the 4D field needs: the canonical
-            // slice admission reads WORLD w — the packer's `view4.w0` is
-            // the slice anchor's rotated w plus the normalized centre times
-            // the cloud's w-support (setSurface4View's conversion), and the
-            // document's own `sliceW` is preferred when the pose carries one
-            // (the same preference the decode gives it), so the admission
-            // reads the plane the RENDERING will slice, not the slider's
-            // fraction.
-            // Scrubbing the slice or turning a w-plane rotor afterward
-            // moves the displayed object off the composition the signed
-            // field describes; the transport degrades to its own honest
-            // refusals and the panel's optics note discloses the coupling.
-            const support4 = scene.fourDWSupport();
-            const opticsComposition = {
-              balloon: state.balloonEcho,
-              tiling: surfaceTiling !== null,
-            };
-            const opticsPose = {
-              rotor: fourDView.matrix(),
-              w0:
-                rotatedW(fourDView.matrix(), fourDView.sliceAnchor) +
-                (fourDView.sliceW ?? liveSliceCenter() * support4),
-              sliceHalfW: surface4SlabAvailable
-                ? fourDView.sliceThickness * support4
-                : 0,
-            };
-            // Emitter-only C0 or the GENERAL curved solid (maps beside
-            // exact-SDF emitters over a finite band): the two predicates
-            // are disjoint by map count, and both ride the closed-solid
-            // backend, the compute renderer deriving the word-tree wire.
-            // The curved solid is COMPUTE-ONLY (the GLSL closed-solid twin
-            // traces the root term alone), so without compute it strips
-            // to classic like any other refused glass.
-            const opticsAdmitted =
-              surfaceClosedSolidAdmitted(de, opticsComposition, opticsPose) ||
-              (surfaceComputeAvailable() &&
-                surfaceCondensationSolidAdmitted(
-                  de,
-                  opticsComposition,
-                  opticsPose,
-                ));
-            const authoredWire = gatedSlotMaterials(
+            sessionMaterials = surfaceSlotMaterials(
+              state.transforms,
               ifsShadeSlots(de),
               de.patternCalibration,
-              de.visibleBoundingRadius,
-              true,
             );
-            if (authoredWire?.optics && !opticsAdmitted) {
-              console.info(
-                "Surface render: glass transmits only on emitter (condensation) scenes — emitter-only, or exact-SDF emitters over a depth band of 6 or less — at the canonical slice; see the Glass starters. Rendering classic.",
-              );
-              sessionMaterials = gatedSlotMaterials(
-                ifsShadeSlots(de),
-                de.patternCalibration,
-                de.visibleBoundingRadius,
-                false,
-              );
-            } else {
-              sessionMaterials = authoredWire;
-            }
-            // The stamp follows the WIRE — the 3D branch's rule one
-            // dimension up (a closed-solid stamp on an optics-off material
-            // fails to link).
-            sessionOpticsBackend =
-              sessionMaterials?.optics === true ? "closedSolid" : "estimator";
             // An IFS-shaped 4D session — the balloon's live shape one
             // dimension up, so its rows stay reachable.
             ui.setSurfaceSessionKind("ifs");
@@ -9546,7 +9171,6 @@ async function main(): Promise<void> {
               // any previous GLSL session's closed-solid stamp, so the
               // tail's materials install cannot compile a signed query
               // over a material that carries no condensation shapes.
-              scene.setSurfaceOpticsBackend("estimator", true);
             } else if (foldShaped4) {
               // Reachable only through mid-session compute loss (device
               // loss / create failure re-enter this routing with the block
@@ -9571,26 +9195,6 @@ async function main(): Promise<void> {
                 supported: SurfaceComputeRenderer.supported(),
                 block: surfaceComputeBlock,
               });
-              // The software-rasterizer optics strip — the 3D branch's note.
-              // Measured here FIRST: the 4D optics arm is the one that
-              // killed the SwiftShader renderer.
-              if (webglSoftware && sessionMaterials?.optics) {
-                sessionMaterials = gatedSlotMaterials(
-                  ifsShadeSlots(de),
-                  de.patternCalibration,
-                  de.visibleBoundingRadius,
-                  false,
-                );
-                console.info(
-                  "Surface render: optics lane disabled on the software rasterizer; rendering classic.",
-                );
-              }
-              // The GLSL tracer is THIS session's renderer: stamp the
-              // admitted backend before the system install, the 3D
-              // branch's move one dimension up. The variable's control-
-              // flow type here is already estimator|closedSolid — TS
-              // proves the finite arm (compute-only) cannot reach it.
-              scene.setSurfaceOpticsBackend(sessionOpticsBackend, true);
               scene.setSurfaceSystem4(
                 de,
                 surfaceSlotColors(state.transforms, ifsShadeSlots(de)),
@@ -9689,10 +9293,7 @@ async function main(): Promise<void> {
               fitLatticeCamera(surfaceTiling, false);
             }
             R = de.boundingRadius;
-            sessionMaterials = escapeSlotMaterials(
-              de.patternCalibration,
-              de.boundingRadius,
-            );
+            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
             // The gate admits shapes whose non-escaping set is EMPTY, and
             // this mode then draws a background gradient with a live
             // progress row and nothing anywhere saying why — the same
@@ -9777,10 +9378,7 @@ async function main(): Promise<void> {
             if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
               fitLatticeCamera(surfaceTiling, false);
             }
-            sessionMaterials = escapeSlotMaterials(
-              de.patternCalibration,
-              de.boundingRadius,
-            );
+            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
             // NOT the orbit bailout: the bulb's marching ball is its own
             // query-space bound, the one number every radius here wants.
             R = de.boundingRadius;
@@ -9862,69 +9460,12 @@ async function main(): Promise<void> {
           // exists. The affine ladder carries no frontier and is
           // measured OK, as is the 4D pair (fold4 included — its
           // frontier does not spill under the transport's nesting).
-          // The optics admission: authored optics rides the wire ONLY where
-          // the closed-solid backend — the app's one resolving backend — is
-          // admitted. Everywhere else (a map-bearing IFS has no signed
-          // field for the query to traverse; a fold-final, tiling or
-          // balloon composition moves or wraps the union; the 4D pose off
-          // the canonical slice erodes every member) the gate strips and
-          // the session renders classic, disclosed — the fold refusal's
-          // own pattern, one admission wider. Keeping the estimator lane
-          // live here instead would compile the transport only to paint
-          // every inside path's unresolved black. The admission subsumes
-          // the old fold check: an emitter-only system has no maps to
-          // carry fold variations, and a fold-final lens is refused
-          // outright.
-          const opticsComposition = {
-            balloon: state.balloonEcho,
-            tiling: surfaceTiling !== null,
-          };
-          // The general curved solid rides the closed-solid backend on
-          // compute only (the GLSL twin traces the root term alone), so
-          // ?surfacegl, a missing adapter or a lost device strips it to
-          // classic, disclosed like any other refused glass.
-          const opticsAdmitted =
-            surfaceClosedSolidAdmitted(de, opticsComposition) ||
-            (surfaceComputeAvailable() &&
-              surfaceCondensationSolidAdmitted(de, opticsComposition));
-          const authoredWire = gatedSlotMaterials(
+          sessionMaterials = surfaceSlotMaterials(
+            state.transforms,
             ifsShadeSlots(de),
             de.patternCalibration,
-            de.visibleBoundingRadius,
-            true,
           );
-          if (authoredWire?.optics && !opticsAdmitted) {
-            console.info(
-              "Surface render: glass transmits only on emitter (condensation) scenes — emitter-only, or exact-SDF emitters over a depth band of 6 or less; see the Glass starters. Rendering classic.",
-            );
-            sessionMaterials = gatedSlotMaterials(
-              ifsShadeSlots(de),
-              de.patternCalibration,
-              de.visibleBoundingRadius,
-              false,
-            );
-          } else {
-            sessionMaterials = authoredWire;
-          }
-          // The stamp follows the WIRE, not the geometry alone: a session
-          // that authored no optics (or whose wire just stripped) gets the
-          // estimator even on admitted geometry — a closed-solid stamp on
-          // an optics-off material compiles corridor call sites whose
-          // definition splices under the optics gate, and the program
-          // fails to link. The resolver forces the same way (the kernel's
-          // own rule); this is the routing-side half.
-          sessionOpticsBackend =
-            sessionMaterials?.optics === true ? "closedSolid" : "estimator";
-          scene.setSurfaceOpticsBackend("estimator", false);
-          // The optics wire prefers compute in 3D too — see
-          // surfaceComputeEligible's doc. Availability gates BOTH terms:
-          // the deliberate ?surfacegl route stays WebGL even with optics
-          // authored (the GLSL fallback's own lane is the point of that
-          // flag).
-          if (
-            surfaceComputeAvailable() &&
-            (surfaceComputeEligible(de) || sessionMaterials?.optics === true)
-          ) {
+          if (surfaceComputeAvailable() && surfaceComputeEligible(de)) {
             // The WebGPU compute path: no GLSL system upload — the fold
             // variant must never compile here (its ~25s Mesa link and the
             // kernel-confirmed i915 preemption hang at entry are what this
@@ -9975,31 +9516,6 @@ async function main(): Promise<void> {
               supported: SurfaceComputeRenderer.supported(),
               block: surfaceComputeBlock,
             });
-            // A SOFTWARE rasterizer cannot survive the transport program
-            // (measured on SwiftShader: the 4D optics arm compiles and then
-            // kills the renderer on the first surface frame; the 3D arm
-            // happened to survive), so a WebGL session on one re-derives its
-            // wire with the optics gate off — classic, disclosed, never a
-            // crashed page. The same session-side gate that owns the fold
-            // and forward-family disclosures owns this one; a hardware-GL
-            // fallback keeps the lane, and the compute route (which runs the
-            // lane on its own adapter) is untouched.
-            if (webglSoftware && sessionMaterials?.optics) {
-              sessionMaterials = gatedSlotMaterials(
-                ifsShadeSlots(de),
-                de.patternCalibration,
-                de.visibleBoundingRadius,
-                false,
-              );
-              console.info(
-                "Surface render: optics lane disabled on the software rasterizer; rendering classic.",
-              );
-            }
-            // The GLSL tracer is THIS session's renderer: stamp the
-            // admitted backend before the system install so the rebuild
-            // that carries the optics define compiles the closed-solid
-            // query over the condensation shapes it is about to stamp.
-            scene.setSurfaceOpticsBackend(sessionOpticsBackend, false);
             scene.setSurfaceSystem(
               de,
               surfaceSlotColors(state.transforms, ifsShadeSlots(de)),
@@ -11285,7 +10801,6 @@ async function main(): Promise<void> {
       state.tiling ?? null,
       state.condensationDepthBand,
       state.sphereInversion ?? null,
-      state.finiteSolid ?? null,
       state.chainTwist ?? null,
       state.mengerTwist ?? null,
       state.sphairahedron ?? null,
@@ -11298,27 +10813,11 @@ async function main(): Promise<void> {
     // The route kind rides along for the transform editor's Finish group:
     // a forward-orbit route shades the whole object with the head
     // transform's finish, and the panel says so on the rows it would skip.
-    // The optics outlook rides beside it — the transmission boundary as
-    // THIS document sits on it, computed from the same state the entry
-    // path will re-derive (surfaceOpticsOutlook's document view; balloon
-    // is the one session flag its mirror still reads, and it is document
-    // state here).
-    const opticsOutlook = surfaceOpticsOutlook(eligibility.kind, {
-      transforms: state.transforms,
-      finalTransform: state.finalTransform ?? null,
-      schedulePresent: state.schedule !== null && state.schedule !== undefined,
-      tilingPresent: state.tiling !== null && state.tiling !== undefined,
-      balloonOn: state.balloonEcho,
-      condensationDepthBand: state.condensationDepthBand,
-      symmetry: state.symmetry,
-    });
     ui.setSurfaceEligibility(
       eligibility.status,
       eligibility.note,
       eligibility.kind,
       eligibility.recovery ?? null,
-      opticsOutlook,
-      eligibility.perMapMaterials === true,
     );
     refreshFinalSwirlRadius();
     syncTimelineLegVerdictsCompute();
@@ -11491,10 +10990,6 @@ async function main(): Promise<void> {
     if (!previous) return;
     // Delete before enter(): session activation refreshes the UI reentrantly.
     pendingTransformEdits.delete(target);
-    // The Glass solid section counts the glass maps (the per-map media): a
-    // committed Finish/weight edit is the one path that changes that count
-    // without the full label pass.
-    ui.refreshGlassSolidSection(state);
     const document = transformEditSnapshot();
     applyActiveTransformEffect(
       transformEditPlan(previous, document),
@@ -15840,16 +15335,6 @@ async function main(): Promise<void> {
         loadHints.armMode("surface");
       });
     },
-    onSurfaceTransmissionStarter: (id) => {
-      void loadSceneSnapshot(
-        createSurfaceTransmissionStarter(id),
-        true,
-        false,
-      ).then((loaded) => {
-        if (!loaded) return;
-        loadHints.armMode("surface");
-      });
-    },
     // The surface preview tier under user control. Off abandons an active
     // preview and starts the full render; On invalidates the parked view.
     onLightMarkersToggle: (checked) => {
@@ -17045,13 +16530,7 @@ async function main(): Promise<void> {
         // fallback's material carries and the compute spec packs) — the
         // lane-live signal the transport gates read: a transmission
         // fixture is live only where the routing ADMITTED the session.
-        opticsBackend: !inSurface ? null : sessionOpticsBackend,
-        finiteComposite: inSurface && sessionFiniteComposite,
-        // The live session's resolved per-map media codes (0 opaque,
-        // k > 0 glass, equal codes one medium) — the media signal the
-        // transport gates read; null outside surface mode or off the
-        // general Glass solid's route.
-        mediaCodes: inSurface ? sessionMediaCodes : null,
+        opticsBackend: !inSurface ? null : (sessionOpticsBackend ?? null),
         backend: !inSurface
           ? null
           : compute !== null

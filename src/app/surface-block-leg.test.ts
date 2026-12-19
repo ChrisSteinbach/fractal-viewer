@@ -1,4 +1,3 @@
-import { FINITE_SOLID_SHAPES } from "../fractal/finite-solid";
 import {
   PRESET_FINALS,
   PRESET_SYMMETRIES,
@@ -96,12 +95,6 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
       { sphereInversion: { arrangement: "ico12" } },
       {},
       /sphere-inversion block/,
-    ],
-    [
-      "a finite solid block on the arrival",
-      {},
-      { finiteSolid: { shape: FINITE_SOLID_SHAPES[0] } },
-      /finite solid block/,
     ],
     [
       "a sphairahedron on the arrival",

@@ -9,7 +9,7 @@
  * one shape trap (the forward kernels bake it at create),
  * `surface-block-leg.ts`'s rules on the leg's path (the set path where it
  * applies), a session that swaps in place on the path's route kind, both
- * end frames built (an estimator refusal or authored glass re-enters), one
+ * end frames built (an estimator refusal re-enters), one
  * material wire's gates, and on a set path the engine's program check: a
  * change ENTERS the path's program, except that a fold appearing on WebGL
  * plays as Points, whose fold tracer is too slow at the path's neutral walls. What only a
@@ -94,7 +94,6 @@ export type SurfaceLegDocument = Pick<
   | "schedule"
   | "chainTwist"
   | "sphereInversion"
-  | "finiteSolid"
   | "mengerTwist"
   | "balloonEcho"
   | "groundPlane"
@@ -108,7 +107,6 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
     ...morphSystemOf(s),
     schedule: s.schedule ?? null,
     sphereInversion: s.sphereInversion ?? null,
-    finiteSolid: s.finiteSolid ?? null,
     balloonEcho: s.balloonEcho,
     groundPlane: s.groundPlane,
     lighting: s.surface.lighting ?? null,
@@ -116,8 +114,7 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
 }
 
 /** Why a frame cannot serve a leg. */
-export type SurfaceLegFrameRefusal =
-  { code: "estimator"; detail: string } | { code: "glass" };
+export type SurfaceLegFrameRefusal = { code: "estimator"; detail: string };
 
 export type SurfaceLegFrameResult = SurfaceBlockFrame | SurfaceLegFrameRefusal;
 
@@ -132,21 +129,17 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A keyframe's frame on `session`, or why a leg cannot use it. Built with
- * the optical model admitted so an authored glass lane shows: the
- * transport backend is a per-geometry decision of a session's entry, so a
- * leg touching glass re-enters instead. */
+/** A keyframe’s frame on this session, or why the leg cannot use it. */
 export function surfaceLegEndFrame(
   session: SurfaceBlockSession,
   system: MorphSystem,
 ): SurfaceLegFrameResult {
   let frame: SurfaceBlockFrame;
   try {
-    frame = buildSurfaceBlockFrame({ ...session, admitOptics: true }, system);
+    frame = buildSurfaceBlockFrame(session, system);
   } catch (error) {
     return { code: "estimator", detail: errorText(error) };
   }
-  if (frame.materials?.optics === true) return { code: "glass" };
   return frame;
 }
 
@@ -180,8 +173,7 @@ export class SurfaceLegFrames {
     session: SurfaceBlockSession,
     system: MorphSystem,
   ): SurfaceLegFrameResult {
-    // An end frame admits optics whatever the session's wire: one key.
-    const keyed = { ...session, admitOptics: true };
+    const keyed = session;
     return this.memo("end", keyed, system, () =>
       surfaceLegEndFrame(session, system),
     );
@@ -235,7 +227,6 @@ export type SurfaceLegRefusal = { reason: string } & (
       at: "departure" | "arrival" | "path";
       detail: string;
     }
-  | { code: "glass" }
   | { code: "materials"; from: string; to: string }
   /** A set path's program change on WebGL, which no session enters on. */
   | { code: "webglEntry"; program: string }
@@ -286,17 +277,12 @@ function frameRefusal(
   at: "departure" | "arrival",
   frame: SurfaceLegFrameRefusal,
 ): SurfaceLegRefusal {
-  return frame.code === "glass"
-    ? {
-        code: "glass",
-        reason: "a keyframe authors glass, which each session entry admits",
-      }
-    : {
-        code: "estimator",
-        at,
-        detail: frame.detail,
-        reason: `a keyframe's estimator refused it (${frame.detail})`,
-      };
+  return {
+    code: "estimator",
+    at,
+    detail: frame.detail,
+    reason: `a keyframe's estimator refused it (${frame.detail})`,
+  };
 }
 
 /** Whether the set path gives a fold to a departing map or final lens that
@@ -447,22 +433,17 @@ export type SurfaceLegEngine = "compute" | "webgl";
  * systems differ (the morph-path sheet plans under the same). */
 const PLAN_LIMITS = { maxComputeWorkgroupStorageSize: 16384 };
 
-/** The compute settings a session entered on `doc` plans under: the create
- * options `main.ts` passes a glass-free session (a leg touching glass
- * never launches), every diagnostic off. */
+/** Session settings for an in-place Surface swap, with diagnostics off. */
 export function surfaceLegComputeSettings(
   doc: Pick<SurfaceLegDocument, "surface">,
 ): SurfaceComputeSessionSettings {
   return {
     shadeDeWidth: SURFACE_COMPUTE_SHADE_DE_WIDTH,
     lighting: doc.surface.lighting !== undefined,
-    opticsBackend: "estimator",
-    finiteTransportChunkPaths: undefined,
+    opticsBackend: undefined,
     transportMaxPaths: undefined,
-    finiteCacheCrossings: undefined,
     sphereInversionTransportChunkPaths: undefined,
     sphereInversionExactNormal: false,
-    transportDump: false,
     transportLogOff: false,
   };
 }
@@ -566,7 +547,7 @@ export function surfaceLegSessionOf(
 ): SurfaceBlockSession | null {
   const kind = surfaceBlockLegKindOf(surfaceLegEndOf(doc), computeAvailable);
   return kind !== null && isSurfaceBlockKind(kind)
-    ? surfaceBlockSessionOf(kind, doc, null)
+    ? surfaceBlockSessionOf(kind, doc)
     : null;
 }
 
@@ -605,7 +586,7 @@ export interface SurfaceLegForecastOptions {
 }
 
 function frameRefusalText(frame: SurfaceLegFrameRefusal): string {
-  return frame.code === "estimator" ? frame.detail : "it authors glass";
+  return frame.detail;
 }
 
 /** What the leg from `from` to `to` does when the block player meets it
@@ -722,8 +703,6 @@ const KIND_WORDS: Record<SurfaceRouteKind, string> = {
   bulb: "Mandelbulb",
   sphereInversion: "sphere inversion",
   sphereInversion4: "sphere inversion",
-  finiteSolid: "finite solid",
-  finiteSolid4: "finite solid",
   menger: "Menger carve",
   menger4: "4D Menger carve",
   sphairahedron: "sphairahedron",
@@ -735,7 +714,6 @@ type FixedField = Extract<SurfaceBlockLegRule, { code: "fixed" }>["field"];
 
 const SUBJECT_WORDS: Record<Subject, string> = {
   "sphere-inversion": "sphere inversion scenes never morph in Surface",
-  "finite solid": "finite solids never morph in Surface",
   sphairahedron: "sphairahedra never morph in Surface",
 };
 
@@ -814,8 +792,6 @@ function refusalWords(refusal: SurfaceLegRefusal): string {
       return refusal.at === "path"
         ? "Surface can't draw the morph's midpoint"
         : `Surface can't draw the ${refusal.at === "departure" ? "previous" : "next"} keyframe`;
-    case "glass":
-      return "glass scenes never morph in Surface. Remove the glass to morph";
     case "materials":
       return "a finish or pattern is on at one keyframe only. Use it at both, or neither";
     case "webglEntry":

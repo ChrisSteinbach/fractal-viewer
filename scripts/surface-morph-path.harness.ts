@@ -112,7 +112,6 @@ import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
 import type { SetAdmissibleEnds } from "../src/fractal/morph";
 import {
   PRESET_FINALS,
-  PRESET_FINITE_SOLIDS,
   PRESET_MENGER_TWISTS,
   PRESET_NAMES,
   PRESET_SCHEDULES,
@@ -146,12 +145,9 @@ const SETTINGS: SurfaceComputeSessionSettings = {
   shadeDeWidth: SURFACE_COMPUTE_SHADE_DE_WIDTH,
   lighting: false,
   opticsBackend: undefined,
-  finiteTransportChunkPaths: undefined,
   transportMaxPaths: undefined,
-  finiteCacheCrossings: undefined,
   sphereInversionTransportChunkPaths: undefined,
   sphereInversionExactNormal: false,
-  transportDump: false,
   transportLogOff: false,
 };
 const LIMITS = { maxComputeWorkgroupStorageSize: 16384 };
@@ -176,7 +172,6 @@ function inPool(p: Preset): boolean {
     !PRESET_TILINGS[p] &&
     !PRESET_TRAPS[p] &&
     !PRESET_SPHERE_INVERSIONS[p] &&
-    !PRESET_FINITE_SOLIDS[p] &&
     !PRESET_MENGER_TWISTS[p] &&
     !PRESET_SPHAIRAHEDRONS[p]
   );

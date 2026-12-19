@@ -26,8 +26,6 @@ export function createGlassStudioBackground(): BackgroundParams {
 export const PRESET_BACKGROUNDS: Partial<
   Record<Preset, () => BackgroundParams>
 > = {
-  glassMenger: createGlassStudioBackground,
-  glassMenger4: createGlassStudioBackground,
   glassPearls: createGlassStudioBackground,
   glassPearls4: createGlassStudioBackground,
 };

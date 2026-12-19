@@ -3,7 +3,6 @@ import { Ui } from "./ui";
 import type { UiHandlers } from "./ui";
 import {
   initialState,
-  setFiniteSolid,
   setSchedule,
   setShapeTrap,
   setSphereInversion,
@@ -18,7 +17,6 @@ import {
   gearworks,
   hybridChainCube,
   mandelboxKifs,
-  sierpinskiTetrahedron,
   swirlPentatopeLens,
 } from "../fractal/presets";
 import { GEAR_SHAPE } from "../fractal/shapes";
@@ -226,21 +224,8 @@ function walkCases(): WalkCase[] {
       }),
     },
     {
-      label: "glass solid (general, sparse)",
-      state: setFiniteSolid(
-        stateWith({ transforms: sierpinskiTetrahedron() }),
-        {
-          level: 2,
-        },
-      ),
-    },
-    {
-      label: "glass solid (general, dense)",
-      state: setFiniteSolid(stateWith(), { level: 2 }),
-    },
-    {
-      label: "glass solid (shaped, read-only)",
-      state: setFiniteSolid(stateWith(), { shape: "menger", level: 2 }),
+      label: "Glass",
+      state: stateWith({ renderMode: "glass", glass: { look: "colored" } }),
     },
     {
       label: "shape trap (surface escape)",
@@ -363,7 +348,6 @@ function renderPanel(entry: WalkCase): void {
     entry.state.tiling ?? null,
     entry.state.condensationDepthBand,
     entry.state.sphereInversion ?? null,
-    entry.state.finiteSolid ?? null,
     entry.state.chainTwist ?? null,
     entry.state.mengerTwist ?? null,
     entry.state.sphairahedron ?? null,

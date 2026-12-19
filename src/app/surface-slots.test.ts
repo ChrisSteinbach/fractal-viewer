@@ -2,21 +2,15 @@ import { derivedColorIndex } from "../fractal/chaos-game";
 import { transformColors } from "../fractal/color";
 import type { Transform } from "../fractal/types";
 import { CLASSIC_SURFACE_FINISH } from "../fractal/surface-finish";
-import {
-  CLASSIC_SURFACE_MATERIAL,
-  surfaceMaterialOpticsLanes,
-} from "../fractal/surface-material-wire";
-import { FINITE_SOLID_HALF_EXTENT } from "../fractal/finite-solid";
+import { CLASSIC_SURFACE_MATERIAL } from "../fractal/surface-material-wire";
 import {
   PRESET_FINALS,
   PRESET_SYMMETRIES,
   presetTransforms,
 } from "../fractal/presets";
 import { buildSurfaceDE } from "../fractal/surface-de";
-import { dielectricBeerThroughput } from "../fractal/surface-dielectric";
+
 import {
-  finiteSolidGeneralMediaCodes,
-  finiteSolidGeneralSlots,
   ifsShadeSlots,
   sphereInversionShadeSlots,
   sphairahedronShadeSlots,
@@ -362,149 +356,6 @@ describe("surfaceSlotMaterials", () => {
     const slots: SurfaceSlot[] = [{ baseIndex: 0 }, { baseIndex: 2 }];
     expect(surfaceSlotMaterials(transforms, slots)).toBeNull();
   });
-
-  it("returns the optics-only wire when just the model selector is authored, with both shader gates off", () => {
-    const transforms = [
-      transform({ id: 0, optics: { model: "dielectric", scale: 2 } }),
-      transform({ id: 1 }),
-    ];
-    const slots: SurfaceSlot[] = [{ baseIndex: 0 }, { baseIndex: 1 }];
-    const wire = surfaceSlotMaterials(transforms, slots, calibration, 4);
-    expect(wire).toEqual({
-      finish: false,
-      pattern: false,
-      optics: true,
-      slots: [
-        {
-          finish: CLASSIC_SURFACE_FINISH,
-          pattern: CLASSIC_SURFACE_MATERIAL.pattern,
-          optics: {
-            ior: 1.45,
-            absorption: [0.17, 0.055, 0.025],
-            radius: 8,
-            distortion: 0,
-          },
-        },
-        {
-          finish: CLASSIC_SURFACE_FINISH,
-          pattern: CLASSIC_SURFACE_MATERIAL.pattern,
-        },
-      ],
-    });
-  });
-
-  it.each(["glassMenger", "glassMenger4"] as const)(
-    "%s retains its authored slab and the selected study's Beer normalization",
-    (preset) => {
-      const transforms = presetTransforms(preset);
-      const wire = surfaceSlotMaterials(
-        transforms,
-        [surfaceForwardSlot(transforms)],
-        undefined,
-        FINITE_SOLID_HALF_EXTENT,
-        true,
-      );
-      expect(wire?.optics).toBe(true);
-      const material = wire!.slots[0];
-      expect(surfaceMaterialOpticsLanes(material)).toEqual([
-        [1.45, 0.75, 0.17, 0.055],
-        [0.025, 0.08, 0, 0],
-      ]);
-      // Independently recorded Beer control from the selected GPU study:
-      // a .5-world-unit interior segment, normalized by H=.75 in BOTH
-      // dimensions. An enclosing-sphere normalization gives another tint.
-      const expected = [
-        0.8928529928432785, 0.9639974142710154, 0.9834714538216175,
-      ];
-      material.optics!.absorption.forEach((absorption, channel) => {
-        expect(
-          dielectricBeerThroughput(absorption, 0.5, material.optics!.radius),
-        ).toBeCloseTo(expected[channel], 12);
-      });
-    },
-  );
-
-  it("admitOptics:false strips the gate for the unadmitted forward arms — an optics-only session derives the classic null wire, no radius required", () => {
-    const transforms = [
-      transform({ id: 0, optics: { model: "dielectric", scale: 2 } }),
-      transform({ id: 1 }),
-    ];
-    const slots: SurfaceSlot[] = [{ baseIndex: 0 }, { baseIndex: 1 }];
-    // No opticsRadius: the unadmitted arm never needs it, and must not
-    // throw for its absence. With the optics gate stripped, every slot
-    // resolves classic — the whole wire is the classic+none route, so the
-    // resolver returns null and the session compiles literally today's
-    // programs. That IS the unadmitted forward family's disclosure-free
-    // classic render.
-    const wire = surfaceSlotMaterials(
-      transforms,
-      slots,
-      calibration,
-      undefined,
-      false,
-    );
-    expect(wire).toBeNull();
-    // The admitted arm on the same document still derives the optics wire.
-    const admitted = surfaceSlotMaterials(transforms, slots, calibration, 4);
-    expect(admitted && admitted.optics).toBe(true);
-  });
-
-  it("composes optics with finish and pattern gates on one slot and reports all three", () => {
-    const transforms = [
-      transform({
-        id: 0,
-        finish: { metalness: 1 },
-        surfacePattern: { kind: "wood", axis: "y" },
-        optics: { model: "dielectric" },
-      }),
-    ];
-    const wire = surfaceSlotMaterials(
-      transforms,
-      [{ baseIndex: 0 }],
-      calibration,
-      2,
-    );
-    expect(wire).toMatchObject({
-      finish: true,
-      pattern: true,
-      optics: true,
-    });
-  });
-
-  it("requires the derived optical radius the moment a slotted transform authors an admitted model", () => {
-    const transforms = [transform({ id: 0, optics: { model: "dielectric" } })];
-    expect(() => surfaceSlotMaterials(transforms, [{ baseIndex: 0 }])).toThrow(
-      TypeError,
-    );
-    // The same session without optics needs no radius at all.
-    expect(
-      surfaceSlotMaterials([transform({ id: 0 })], [{ baseIndex: 0 }]),
-    ).toBeNull();
-  });
-
-  it("ignores optics on transforms that contribute no slot, like finish and pattern", () => {
-    const transforms = [
-      transform({ id: 0 }),
-      transform({
-        id: 1,
-        weight: 0,
-        optics: { model: "dielectric" },
-      }),
-    ];
-    const slots: SurfaceSlot[] = [{ baseIndex: 0 }];
-    expect(surfaceSlotMaterials(transforms, slots, undefined, 2)).toBeNull();
-  });
-
-  it("keeps the optics-only wire off the forward head slot when the head transform authors nothing", () => {
-    const transforms = [
-      transform({ id: 0, weight: 0 }),
-      transform({ id: 1, optics: { model: "dielectric" } }),
-      transform({ id: 2 }),
-    ];
-    const slots: SurfaceSlot[] = [{ baseIndex: 1 }, { baseIndex: 2 }];
-    const wire = surfaceSlotMaterials(transforms, slots, undefined, 2);
-    expect(wire).toMatchObject({ finish: false, pattern: false, optics: true });
-  });
 });
 
 describe("sphereInversionShadeSlots", () => {
@@ -557,20 +408,6 @@ describe("sphereInversionShadeSlots", () => {
     for (const slot of admitted.materials!.slots) {
       expect(slot.optics?.radius).toBeCloseTo(1.7);
     }
-  });
-});
-
-describe("finiteSolidGeneralSlots", () => {
-  it("takes one slot per active map in document order, skipping weight-0 maps", () => {
-    const transforms = [
-      transform({ id: 0 }),
-      transform({ id: 1, weight: 0 }),
-      transform({ id: 2 }),
-    ];
-    expect(finiteSolidGeneralSlots(transforms)).toEqual([
-      { baseIndex: 0 },
-      { baseIndex: 2 },
-    ]);
   });
 });
 
@@ -631,72 +468,5 @@ describe("sphairahedronShadeSlots", () => {
       expect(slot.optics).toBeUndefined();
     }
     expect(slots.materials!.pattern).toBe(false);
-  });
-});
-
-describe("finiteSolidGeneralMediaCodes", () => {
-  const radius = 2;
-  const codesFor = (transforms: Transform[]): number[] => {
-    const slots = finiteSolidGeneralSlots(transforms);
-    return finiteSolidGeneralMediaCodes(
-      surfaceSlotMaterials(transforms, slots, undefined, radius, true),
-      slots.length,
-    );
-  };
-
-  it("codes every map opaque when no map carries Glass", () => {
-    expect(codesFor([transform({ id: 0 }), transform({ id: 1 })])).toEqual([
-      0, 0,
-    ]);
-  });
-
-  it("names each glass map by the first slot of its material, opaque maps 0", () => {
-    expect(
-      codesFor([
-        transform({ id: 0 }),
-        transform({ id: 1, optics: { model: "dielectric" } }),
-        transform({ id: 2, optics: { model: "dielectric" } }),
-        transform({ id: 3, optics: { model: "dielectric", scale: 2 } }),
-      ]),
-    ).toEqual([0, 2, 2, 4]);
-  });
-
-  it("keeps maps that differ only in distortion one medium", () => {
-    expect(
-      codesFor([
-        transform({ id: 0, optics: { model: "dielectric" } }),
-        transform({ id: 1, optics: { model: "dielectric", distortion: 0.2 } }),
-      ]),
-    ).toEqual([1, 1]);
-  });
-
-  it("splits two glass maps that differ only in their authored index into distinct media", () => {
-    // The index is the bending difference: two maps at one index merge
-    // (the equal-index crossing passes straight), two at different indices
-    // are two media with a real bending interface between them.
-    expect(
-      codesFor([
-        transform({ id: 0, optics: { model: "dielectric" } }),
-        transform({ id: 1, optics: { model: "dielectric", ior: 1.7 } }),
-      ]),
-    ).toEqual([1, 2]);
-    expect(
-      codesFor([
-        transform({ id: 0, optics: { model: "dielectric", ior: 1.7 } }),
-        transform({ id: 1, optics: { model: "dielectric", ior: 1.7 } }),
-      ]),
-    ).toEqual([1, 1]);
-  });
-
-  it("refuses a glass map whose authored index sits outside the resolver's band", () => {
-    // Refuse-not-clamp: an out-of-band index drops the WHOLE optics block
-    // (the unknown-model rule), so the map codes OPAQUE — never a clamped
-    // medium that silently merges with another.
-    expect(
-      codesFor([
-        transform({ id: 0, optics: { model: "dielectric" } }),
-        transform({ id: 1, optics: { model: "dielectric", ior: 0.9 } }),
-      ]),
-    ).toEqual([1, 0]);
   });
 });

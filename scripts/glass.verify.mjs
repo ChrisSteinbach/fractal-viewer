@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Built-app Glass gate. --all covers the entire 94-preset menu.
+/** Built-app Glass gate. --all covers the entire preset menu.
  * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -458,7 +458,7 @@ try {
         `Glass preset ${++drawn}: ${preset} (${exact ? "exact" : "rounded"})`,
       );
     }
-    assert.equal(drawn, wanted?.length ?? 94);
+    assert.equal(drawn, wanted?.length ?? presets.length);
   }
   assert.deepEqual(errors, []);
   await context.close();

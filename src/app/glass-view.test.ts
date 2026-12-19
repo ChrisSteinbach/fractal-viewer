@@ -18,7 +18,7 @@ import {
 import { sanitizeMotionSpeed } from "./timeline";
 
 describe("Glass documents", () => {
-  it("admits all 94 presets, including the 15 explorer-only attractors", () => {
+  it("admits every preset, including the explorer-only attractors", () => {
     const routes = PRESET_NAMES.map((preset) => {
       const state = presetLoadState(initialState(true), preset);
       expect(glassDocumentRefusal(state), preset).toBeNull();
@@ -32,7 +32,7 @@ describe("Glass documents", () => {
     const pointPresets = routes
       .filter(({ route }) => route === "points")
       .map(({ preset }) => preset);
-    expect(pointPresets).toHaveLength(54);
+    expect(pointPresets).toHaveLength(55);
     expect(routes.filter(({ route }) => route === "formula")).toHaveLength(30);
     expect(routes.filter(({ route }) => route === "exact")).toHaveLength(10);
     expect(pointPresets).toEqual(
@@ -41,6 +41,7 @@ describe("Glass documents", () => {
         "curling",
         "radiolarian",
         "swirl",
+        "glassSwirl",
         "dyedSpiral",
         "julia",
         "juliaDust",

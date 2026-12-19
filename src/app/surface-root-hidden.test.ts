@@ -86,12 +86,9 @@ const DIMENSIONS = [
         1,
         0,
         0,
-        0,
-        0,
         false,
         0,
         0,
-        null,
         hidden,
       ),
     gate: "surfaceRootHides(",
@@ -123,10 +120,7 @@ const DIMENSIONS = [
         null,
         0,
         0,
-        0,
-        0,
         false,
-        null,
         hidden,
       ),
     gate: "surfaceRootHides4(",
@@ -250,12 +244,9 @@ describe("root visibility across 3D program rebuilds", () => {
         0,
         0,
         0,
-        0,
-        0,
         false,
         0,
         0,
-        null,
         1,
       ),
     ).toThrow(/SURFACE_HIDDEN cannot compile with SURFACE_ESCAPE/);
@@ -284,12 +275,9 @@ describe("root visibility in the largest tiled program", () => {
       1, // posts
       1, // cinematic lighting
       0,
-      0,
-      0,
       false,
       0,
       0,
-      null,
       1, // hidden
     );
     expect(source).toContain("surfaceRootHides(");

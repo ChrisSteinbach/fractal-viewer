@@ -214,7 +214,7 @@ they say more.
   verdict worker, which has no session, routes a keyframe as the page
   would. Opacity 0 on every map that would draw refuses the IFS routes with
   the reason, rather than entering a blank frame; the escape-time,
-  Mandelbulb and finite-solid notes disclose that Opacity is not read
+  and Mandelbulb notes disclose that Opacity is not read
   (`SURFACE_OPACITY_UNREAD`) once a map authors one.
 - `surface-block-leg.ts` — whether one live Surface session draws a
   continuous-motion block's inside leg IN PLACE (the engines' system
@@ -224,7 +224,7 @@ they say more.
   routes a document, `surfaceDescentRecordCount` prices it and
   `canonicalJson` (exported from `morph.ts` for it) compares blocks. The
   CHEAP rules run first, for every sample: no BAKED subject block at either
-  end (sphere inversion, finite solids and the sphairahedron bake their
+  end (sphere inversion and the sphairahedron bake their
   construction at create, and no engine swaps one); the
   schedule, balloon, floor and lighting-rig shape EQUAL at both ends
   (each compiles in or routes, and a leg has no midpoint for them). The
@@ -477,3 +477,9 @@ they say more.
   whether the app is silently on a CPU rasterizer agrees on the answer
   AND the wording (`gpuprobe.html`'s inline copy is deliberately
   byte-identical — it runs before the bundle can be trusted). Tested.
+
+- `glass-compute.ts` owns the rounded Glass device, field rebuilds, preview
+  quality and capture bands. Shape and lighting have independent cache keys.
+  GPU destruction drains pending submissions. `glass-source.ts` resolves
+  point and formula subjects and builds the exact same 4D view for the
+  source oracle and the GPU packer. See `docs/rounded-glass.md`.

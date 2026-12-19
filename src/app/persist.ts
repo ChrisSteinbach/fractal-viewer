@@ -43,7 +43,6 @@ import type {
 import {
   COLOR_MODES,
   FOUR_D_COLOR_MODES,
-  SURFACE_OPTICS_MODELS,
   SYMMETRY_PLANES,
   VARIATION_TYPES,
 } from "../fractal/types";
@@ -58,8 +57,6 @@ import type {
   HybridSchedule,
   ShapeTrap,
   SurfaceFinish,
-  SurfaceOptics,
-  SurfaceOpticsModel,
   SurfacePattern,
   SymmetryParams,
   SymmetryPlane,
@@ -158,7 +155,6 @@ import type { ShapePart, ShapePose, ShapeSpec } from "../fractal/shapes";
 import { TILING_GROUPS, isLatticeTilingSpec } from "../fractal/tiling";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import { compactGlass, type GlassSettings } from "../fractal/glass";
-import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import type { TwistAuthored } from "../fractal/twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
@@ -229,13 +225,7 @@ export interface SceneSnapshot {
    * and surfaces its refusal through the Surface gate instead of vanishing.
    */
   sphereInversion?: SphereInversionAuthored;
-  /**
-   * Optional finite-solid block (see {@link AppState.finiteSolid}). Same
-   * wire discipline as `sphereInversion`: written only when present, the
-   * authored JSON VERBATIM, and {@link decodeFiniteSolid} keeps any plain
-   * JSON object as-is so a refused block survives decode → encode exactly.
-   */
-  finiteSolid?: FiniteSolidAuthored;
+  /** Optional, sparse object-level Glass settings. */
   glass?: GlassSettings;
   /**
    * Optional chain-twist block (see {@link AppState.chainTwist}). Same
@@ -531,9 +521,6 @@ export function toSnapshot(state: AppState): SceneSnapshot {
     ...(state.sphereInversion !== undefined
       ? { sphereInversion: state.sphereInversion }
       : {}),
-    ...(state.finiteSolid !== undefined
-      ? { finiteSolid: state.finiteSolid }
-      : {}),
     ...(glass ? { glass } : {}),
     ...(state.chainTwist !== undefined ? { chainTwist: state.chainTwist } : {}),
     ...(state.mengerTwist !== undefined
@@ -643,8 +630,6 @@ export function fromSnapshot(
     tiling: snapshot.tiling,
     // The sphere-inversion block, for the schedule's reason exactly.
     sphereInversion: snapshot.sphereInversion,
-    // The finite-solid block, same scene-content reason.
-    finiteSolid: snapshot.finiteSolid,
     glass: snapshot.glass,
     // The chain-twist block, same scene-content reason.
     chainTwist: snapshot.chainTwist,
@@ -1481,21 +1466,6 @@ function decodeSphereInversion(
 }
 
 /**
- * Keep one untrusted `finiteSolid` wire value as-is when it can be a block
- * at all: a plain JSON object (not an array, not null, not a scalar), which
- * drops to absent otherwise — a non-object names no block to preserve. The
- * resolver (`finite-solid.ts`'s `resolveFiniteSolid`) is written for such
- * untrusted values (wrong types refuse, never coerce), so nothing here
- * pre-validates a field. Never throws.
- */
-function decodeFiniteSolid(raw: unknown): FiniteSolidAuthored | undefined {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return undefined;
-  }
-  return raw;
-}
-
-/**
  * Keep one untrusted `chainTwist` wire value as-is when it can be a block
  * at all: a plain JSON object (not an array, not null, not a scalar), which
  * drops to absent otherwise — a non-object names no block to preserve.
@@ -1863,48 +1833,6 @@ function decodeFinish(raw: unknown): SurfaceFinish | undefined {
   const reflectionTint = decodeFinishField(f.reflectionTint);
   if (reflectionTint !== undefined) finish.reflectionTint = reflectionTint;
   return Object.keys(finish).length > 0 ? finish : undefined;
-}
-
-/**
- * Decode one transform's untrusted `optics` field (see `types.ts`'s
- * {@link SurfaceOptics}). QUIET fallback like {@link decodeFinish}: a
- * non-object, an array, or `null` drops the whole field rather than
- * rejecting the scene. The `model` selector is REQUIRED and validated
- * against `SURFACE_OPTICS_MODELS` — an unknown model id (a future document
- * on an old binary, or garbage) drops the WHOLE block, because the scale
- * alone has no meaning without the model that interprets it and absence is
- * the classic state the zero-transmission rule keys on; `scale`,
- * `distortion` and `ior` decode via {@link decodeFinishField} — finite
- * only, no coercion, no clamp (the domain is `surface-optics.ts`'s
- * resolver, not persistence's). A block whose model survives but whose
- * scale does not decodes as `{model}` — the resolver's default scale is 1,
- * so nothing is lost; likewise a dropped `distortion` decodes to the
- * resolver's default 0, the straight state, and a dropped `ior` to the
- * qualified `DIELECTRIC_IOR`. An out-of-band finite `ior` SURVIVES decode
- * (fidelity — the band is the resolver's, and a future version may widen
- * it) and the resolver refuses the block there; persistence never judges
- * the domain.
- */
-function decodeSurfaceOptics(raw: unknown): SurfaceOptics | undefined {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return undefined;
-  }
-  const o = raw as Record<string, unknown>;
-  const model = o.model;
-  if (
-    typeof model !== "string" ||
-    !SURFACE_OPTICS_MODELS.some((m) => m === model)
-  ) {
-    return undefined;
-  }
-  const optics: SurfaceOptics = { model: model as SurfaceOpticsModel };
-  const scale = decodeFinishField(o.scale);
-  if (scale !== undefined) optics.scale = scale;
-  const distortion = decodeFinishField(o.distortion);
-  if (distortion !== undefined) optics.distortion = distortion;
-  const ior = decodeFinishField(o.ior);
-  if (ior !== undefined) optics.ior = ior;
-  return optics;
 }
 
 /**
@@ -2303,14 +2231,6 @@ function decodeTransform(raw: unknown, id: number): Transform | null {
   if (tf.surfacePattern !== undefined) {
     const pattern = decodeSurfacePattern(tf.surfacePattern);
     if (pattern !== undefined) decoded.surfacePattern = pattern;
-  }
-  // optics: optional per-transform optical-model selection (see
-  // SurfaceOptics). QUIET fallback exactly like finish above — a malformed
-  // value never rejects the whole scene, it just leaves the field absent
-  // (see decodeSurfaceOptics).
-  if (tf.optics !== undefined) {
-    const optics = decodeSurfaceOptics(tf.optics);
-    if (optics !== undefined) decoded.optics = optics;
   }
   return decoded;
 }
@@ -3322,7 +3242,6 @@ interface EncodedTransform {
   w?: WExtension;
   finish?: SurfaceFinish;
   surfacePattern?: SurfacePattern;
-  optics?: SurfaceOptics;
   emitter?: EncodedShapeSpec;
 }
 
@@ -3402,32 +3321,6 @@ function encodeFinish(
   const reflectionTint = encodeFinishField(finish.reflectionTint);
   if (reflectionTint !== undefined) e.reflectionTint = reflectionTint;
   return Object.keys(e).length > 0 ? e : undefined;
-}
-
-/**
- * Encode a transform's optional `optics` (see `types.ts`'s
- * {@link SurfaceOptics}): the model selector always written when the block
- * is present at all, `scale`/`distortion`/`ior` written only when present
- * and finite — the identical per-field omission as {@link encodeFinish},
- * and all three ride the same round4 precision the finish fields do. An
- * absent field writes nothing, so a document that never authored one
- * encodes byte-identically to one that predates it. There is deliberately
- * no "is classic" early return: the model selector has no classic VALUE to
- * compare — its absence IS the classic state, and it is the field's own
- * presence that encodes.
- */
-function encodeSurfaceOptics(
-  optics: SurfaceOptics | undefined,
-): SurfaceOptics | undefined {
-  if (optics === undefined) return undefined;
-  const e: SurfaceOptics = { model: optics.model };
-  const scale = encodeFinishField(optics.scale);
-  if (scale !== undefined) e.scale = scale;
-  const distortion = encodeFinishField(optics.distortion);
-  if (distortion !== undefined) e.distortion = distortion;
-  const ior = encodeFinishField(optics.ior);
-  if (ior !== undefined) e.ior = ior;
-  return e;
 }
 
 /** {@link encodeEmitter}'s pose leg: each field written only when present,
@@ -4171,8 +4064,6 @@ function encodeTransform(
   if (finish !== undefined) e.finish = finish;
   const surfacePattern = encodeSurfacePattern(t.surfacePattern);
   if (surfacePattern !== undefined) e.surfacePattern = surfacePattern;
-  const optics = encodeSurfaceOptics(t.optics);
-  if (optics !== undefined) e.optics = optics;
   const emitter = encodeEmitter(t.emitter, geometryNumber);
   if (emitter !== undefined) e.emitter = emitter;
   return e;
@@ -4228,11 +4119,7 @@ function encodePaletteWire(
 /**
  * Produce a compact, URL-safe `v1=<base64url>` string for `s`. Floats are
  * rounded to 4 decimal places, except geometry in a scene with a pure swirl
- * final (its radius admission must survive reload) or a finite-solid block
- * (the construction's maps must survive reload: the shipped third-
- * contraction scale is 1/3, which a 4-decimal wire turns into 0.3333 —
- * outside the analyzer's exactness tolerance, so a shared link would refuse
- * the very scene it carries) and the `camera`/`fourD`
+ * final (its radius admission must survive reload) and the camera and 4D
  * view framing, which is written at full precision so a reloaded frame
  * reproduces the sender's. Transform ids are omitted
  * and reassigned from the array index on decode.
@@ -4241,18 +4128,10 @@ export function encodeScene(s: SceneSnapshot): string {
   // A swirl lens's admitted radius depends on the final affine AND on the
   // raw ball derived from base maps, fold lengths, emitters and scheduled B.
   // Decimal rounding can push a valid endpoint over the cap after reload.
-  // A finite-solid block's admission depends on the maps BEING the shipped
-  // construction by value. Keep those existing numeric fields lossless only
-  // while the respective block is active; classic scenes and cosmetic
-  // fields retain the compact v1 wire. A refused finite block stays
-  // lossless too: it is already ineligible, and rounding cannot make it
-  // more honest.
   const geometryNumber =
     s.finalTransform && pureSwirlFinal(s.finalTransform)
       ? (value: number): number => value
-      : s.finiteSolid
-        ? (value: number): number => value
-        : round4;
+      : round4;
   const payload: {
     transforms: EncodedTransform[];
     finalTransform?: EncodedTransform;
@@ -4280,7 +4159,6 @@ export function encodeScene(s: SceneSnapshot): string {
           clip?: EncodedShapeSpec;
         };
     sphereInversion?: SphereInversionAuthored;
-    finiteSolid?: FiniteSolidAuthored;
     glass?: GlassSettings;
     chainTwist?: TwistAuthored;
     mengerTwist?: MengerTwistAuthored;
@@ -4654,13 +4532,6 @@ export function encodeScene(s: SceneSnapshot): string {
   if (s.sphereInversion !== undefined && s.sphereInversion !== null) {
     payload.sphereInversion = s.sphereInversion;
   }
-  // The finite-solid block, written only when present and VERBATIM — same
-  // reasoning as the sphere-inversion block above: no rounding, refused
-  // blocks' unknown keys ride along untouched (decodeFiniteSolid's
-  // contract).
-  if (s.finiteSolid !== undefined && s.finiteSolid !== null) {
-    payload.finiteSolid = s.finiteSolid;
-  }
   const glass = compactGlass(s.glass);
   if (glass) payload.glass = glass;
   // The chain-twist block, written only when present and VERBATIM — the
@@ -4957,9 +4828,6 @@ export function decodeScene(raw: string): SceneSnapshot | null {
     // verbatim, refused or not; see decodeSphereInversion.
     const sphereInversion = decodeSphereInversion(o.sphereInversion);
 
-    // finiteSolid: optional block — same verbatim discipline; see
-    // decodeFiniteSolid.
-    const finiteSolid = decodeFiniteSolid(o.finiteSolid);
     const glass = compactGlass(o.glass);
 
     // chainTwist: optional block — same verbatim discipline; see
@@ -5186,7 +5054,6 @@ export function decodeScene(raw: string): SceneSnapshot | null {
       shapeTrap,
       tiling,
       sphereInversion,
-      finiteSolid,
       ...(glass ? { glass } : {}),
       chainTwist,
       mengerTwist,

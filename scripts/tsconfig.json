@@ -49,5 +49,5 @@
   // Same conflict the root tsconfig.json avoids (see its own comment): the
   // service worker needs the WebWorker lib, which this program doesn't set,
   // so it type-checks separately under its own src/app/sw/tsconfig.json.
-  "exclude": ["../src/app/sw"]
+  "exclude": ["../src/app/sw", "./out"]
 }

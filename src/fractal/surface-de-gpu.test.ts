@@ -62,8 +62,6 @@ import {
   SURFACE_GPU_SHADE_OPTICS_BYTES,
   SURFACE_GPU_SHADE_PATTERN_BYTES,
   SURFACE_GPU_TILING_BYTES,
-  SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH,
-  SURFACE_GPU_TRANSPORT_SHADOW_STEPS,
   SURFACE_GPU_UNIFORM_MAP_SLOTS,
   SURFACE_GPU_SEED_PARAMS_BYTES,
   SURFACE_GPU_SEED_WORKGROUP_SIZE,
@@ -4733,7 +4731,13 @@ describe("surfaceDeKernelWgsl optical transport gate (optics)", () => {
 
   it("splices the shared optics body VERBATIM and the production machinery under shade", () => {
     const shade = surfaceDeKernelWgsl(
-      kernelOpts({ mode: "shade", core: "fold", width: 4, optics: true }),
+      kernelOpts({
+        mode: "shade",
+        core: "sphereInv",
+        width: 4,
+        optics: true,
+        opticsBackend: "sphereInversion",
+      }),
     );
     expect(shade).toContain(dielectricOpticsSource("wgsl"));
     expect(shade).toContain("fn transportRays(");
@@ -4759,7 +4763,13 @@ describe("surfaceDeKernelWgsl optical transport gate (optics)", () => {
 
   it("routes per ray: shadeRays skips optics slots after the hit-info, transportRays skips classic slots and non-HIT rays", () => {
     const shade = surfaceDeKernelWgsl(
-      kernelOpts({ mode: "shade", core: "fold", width: 4, optics: true }),
+      kernelOpts({
+        mode: "shade",
+        core: "sphereInv",
+        width: 4,
+        optics: true,
+        opticsBackend: "sphereInversion",
+      }),
     );
     expect(shade).toContain(
       "if (opticsMaps[u32(clamp(hi.firstChoice, 0, i32(params.mapCount) - 1)) * 2u][0] > 0.0) {",
@@ -4768,22 +4778,13 @@ describe("surfaceDeKernelWgsl optical transport gate (optics)", () => {
     expect(shade).toContain(`if (st.y != ${SURFACE_GPU_RAY_HIT}.0) {`);
   });
 
-  it("emits the same transport text for every core — one boundary query, one trace, shared entries", () => {
-    const fold = surfaceDeKernelWgsl(
-      kernelOpts({ mode: "shade", core: "fold", width: 4, optics: true }),
-    );
-    for (const core of cores) {
-      const shade = surfaceDeKernelWgsl(
-        kernelOpts({ mode: "shade", core, width: 4, optics: true }),
-      );
-      expect(shade).toContain("fn transportNextBoundary(");
-      expect(shade).toContain("fn transportTrace(");
-      // The shared body texts are identical across cores — the cores differ
-      // only in what surfaceDE/surfaceDEHitInfo compile to.
-      const traceBody = shade.slice(shade.indexOf("fn transportTrace("));
-      const foldTraceBody = fold.slice(fold.indexOf("fn transportTrace("));
-      expect(traceBody).toBe(foldTraceBody);
-    }
+  it("refuses optical transport off sphere inversion", () => {
+    for (const core of cores)
+      expect(() =>
+        surfaceDeKernelWgsl(
+          kernelOpts({ mode: "shade", core, width: 4, optics: true }),
+        ),
+      ).toThrow();
   });
 
   it("refuses the cinematic lighting pair — both entries own the hit path's output", () => {
@@ -11205,307 +11206,6 @@ describe("qualified swirl final lens GPU wire and mirrors", () => {
       );
       expect(source).not.toContain("lensEpsScale");
     }
-  });
-});
-
-describe("the closed-solid transport backend (opticsBackend)", () => {
-  const solidOpts = (
-    overrides: Partial<SurfaceGpuKernelOptions> = {},
-  ): SurfaceGpuKernelOptions =>
-    kernelOpts({
-      mode: "shade",
-      core: "affine",
-      width: 4,
-      optics: true,
-      opticsBackend: "closedSolid",
-      condensation: {
-        mapCount: 0,
-        emitters: [{ shape: CONDENSATION_SPHERE, shadeIndex: 0, sigmaMin: 1 }],
-      },
-      ...overrides,
-    });
-
-  it("emits the signed query over the condensation union, with the caller-carried medium crossing the query's signature", () => {
-    const shade = surfaceDeKernelWgsl(solidOpts());
-    expect(shade).toContain("fn transportSolidField(p: vec3f) -> f32 {");
-    expect(shade).toContain("return condensationTerm(p, 1.0, 0u);");
-    expect(shade).toContain(
-      "fn transportSolidNormal(p: vec3f, dir: vec3f, eps: f32) -> vec3f {",
-    );
-    expect(shade).toContain("  inside: u32,");
-    expect(shade).toContain("path.anchorPoint, path.inside, eps, li);");
-    expect(shade).toContain(
-      `const TRANSPORT_REASON_STATE_MISMATCH = ${SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH}u;`,
-    );
-    // The medium cross-check rides the anchor envelope constant, not a
-    // restated tolerance.
-    expect(shade).toContain(
-      "(inside == 1u && f0 > TRANSPORT_ANCHOR_ENVELOPE_REL * eps) ||",
-    );
-  });
-
-  it("emits the 4D signed field — the intrinsic solid plus the flat's distance as a penalty, exact where the slice carries the flat", () => {
-    const shade = surfaceDeKernelWgsl(solidOpts({ core: "affine4" }));
-    expect(shade).toContain(
-      "fn transportSolidField(p: vec3f) -> f32 {\n  let q = rotorInvApply4(vec4f(p, params.w0));",
-    );
-    expect(shade).toContain("let d = m.p0.x * sd + abs(local.w);");
-    // The 3D field stays the condensation term.
-    const solid3 = surfaceDeKernelWgsl(solidOpts());
-    expect(solid3).toContain("return condensationTerm(p, 1.0, 0u);");
-    expect(solid3).not.toContain("abs(local.w)");
-  });
-
-  it("keeps the estimator query's emitted text unchanged when the backend is absent or explicit", () => {
-    const omitted = surfaceDeKernelWgsl(
-      kernelOpts({ mode: "shade", core: "affine", width: 4, optics: true }),
-    );
-    const explicit = surfaceDeKernelWgsl(
-      kernelOpts({
-        mode: "shade",
-        core: "affine",
-        width: 4,
-        optics: true,
-        opticsBackend: "estimator",
-      }),
-    );
-    expect(explicit).toBe(omitted);
-    expect(omitted).not.toContain("transportSolidField");
-    expect(omitted).not.toContain("TRANSPORT_REASON_STATE_MISMATCH");
-    // The estimator query's signature and call site stay sign-agnostic.
-    expect(omitted).toContain("  anchorPoint: vec3f,\n  eps: f32,");
-    expect(omitted).toContain("path.anchorPoint, eps, li);");
-  });
-
-  it("is inert outside shade mode even with the backend requested — the optics gate's own rule", () => {
-    for (const mode of ["eval", "march"] as const) {
-      const on = surfaceDeKernelWgsl(solidOpts({ mode }));
-      const off = surfaceDeKernelWgsl(solidOpts({ mode, optics: false }));
-      expect(on).toBe(off);
-    }
-  });
-
-  it("refuses every session the signed field cannot follow", () => {
-    expect(() =>
-      surfaceDeKernelWgsl(solidOpts({ condensation: null })),
-    ).toThrow(/needs condensation emitters/);
-    expect(() =>
-      surfaceDeKernelWgsl(
-        solidOpts({ chaos: { activeStateCount: 1, predecessorMasks: [1] } }),
-      ),
-    ).toThrow(/cannot follow graph-directed selection/);
-    expect(() =>
-      surfaceDeKernelWgsl(
-        solidOpts({ schedule: { mapCount: 0, scheduleMapCount: 1 } }),
-      ),
-    ).toThrow(/cannot follow a hybrid schedule/);
-    expect(() => surfaceDeKernelWgsl(solidOpts({ lens: true }))).toThrow(
-      /cannot follow the fold-final lens/,
-    );
-    expect(() => surfaceDeKernelWgsl(solidOpts({ balloon: true }))).toThrow(
-      /cannot follow the balloon echo/,
-    );
-  });
-
-  it("admits a mesh emitter through the declared-resolution treatment: the membership gate, the sign's declaration and the interior stride cap", () => {
-    const mesh = surfaceDeKernelWgsl(
-      solidOpts({
-        condensation: {
-          mapCount: 0,
-          emitters: [{ shape: MESH_SHAPE, shadeIndex: 0, sigmaMin: 0.35 }],
-        },
-      }),
-    );
-    // The exact predicate the gate's branches call, emitted beside the
-    // emitter-only field (the general wire's own text).
-    expect(mesh).toContain(
-      "fn transportSolidContains(p: vec3f) -> bool {\n  return transportSolidField(p) <= 0.0;\n}",
-    );
-    // The membership-crossed branch's bisection, which finds the declared
-    // wall at any ramp slope.
-    expect(mesh).toContain("transportSolidContains(origin + dir * mid)");
-    // The interior stride caps at the declared resolution — the mesh
-    // member's cell at its own scale, baked as a literal — and the
-    // exterior stride is the certified bound unchanged.
-    expect(mesh).toMatch(
-      /let stride = select\(abs\(f\) \* params\.stepScale, min\(abs\(f\) \* params\.stepScale, [0-9.e-]+\), f < 0\.0\);/,
-    );
-    // The corridor's stride carries the same declared cap.
-    expect(mesh).toMatch(
-      /ts = ts \+ clamp\(select\(abs\(f\) \* params\.stepScale, min\(abs\(f\) \* params\.stepScale, [0-9.e-]+\), f < 0\.0\), ballR \* 2\.0e-4, visR\);/,
-    );
-    // The cap is the mesh member's world cell radius: r * sigmaMin, with
-    // the star-prism's 64^3 bake's cellRadius. The analytic analytic
-    // closed-solid source stays byte-identical: no contains fn, no clamp.
-    const analytic = surfaceDeKernelWgsl(solidOpts());
-    expect(analytic).not.toContain("fn transportSolidContains");
-    expect(analytic).toContain("let stride = abs(f) * params.stepScale;");
-  });
-});
-
-describe("the closed-solid floor corridor's straight shadow visibility", () => {
-  const shadowOpts = (
-    overrides: Partial<SurfaceGpuKernelOptions> = {},
-  ): SurfaceGpuKernelOptions =>
-    kernelOpts({
-      mode: "shade",
-      core: "affine",
-      width: 4,
-      groundPlane: true,
-      optics: true,
-      opticsBackend: "closedSolid",
-      condensation: {
-        mapCount: 0,
-        emitters: [{ shape: CONDENSATION_SPHERE, shadeIndex: 0, sigmaMin: 1 }],
-      },
-      ...overrides,
-    });
-  const corridorSlice = (source: string): string => {
-    const start = source.indexOf("  let gR = params.groundBallR;");
-    const end = source.indexOf("  var floorAlbedo", start);
-    if (start < 0 || end < 0) throw new Error("corridor slice lost");
-    return source.slice(start, end);
-  };
-
-  it("emits the straight visibility helper and its corridor branch under the closed-solid backend only", () => {
-    const shade = surfaceDeKernelWgsl(shadowOpts());
-    expect(shade).toContain("fn transportShadowVisibility(");
-    expect(shade).toContain(
-      `for (var i = 0u; i < ${SURFACE_GPU_TRANSPORT_SHADOW_STEPS}u; i++) {`,
-    );
-    expect(shade).toContain("var shadowV = transportShadowVisibility(");
-    expect(shade).toContain(
-      "let lit = (shade.ambient * ao + (1.0 - shade.ambient) * diffuse * shadowV) * envTint;",
-    );
-    // The scalar penumbra march is compiled out with the backend: the
-    // displayed object IS the optical solid.
-    expect(corridorSlice(shade)).not.toContain(
-      "shadow = min(shadow, 8.0 * d / ts);",
-    );
-    // The estimator corridor keeps it, byte for byte.
-    const estimator = surfaceDeKernelWgsl(
-      kernelOpts({
-        mode: "shade",
-        core: "affine",
-        width: 4,
-        groundPlane: true,
-        optics: true,
-      }),
-    );
-    expect(estimator).not.toContain("fn transportShadowVisibility(");
-    expect(estimator).not.toContain("var shadowV");
-    expect(corridorSlice(estimator)).toContain(
-      "shadow = min(shadow, 8.0 * d / ts);",
-    );
-    expect(corridorSlice(estimator)).toContain(
-      "let lit = (shade.ambient * ao + (1.0 - shade.ambient) * diffuse * shadow) * envTint;",
-    );
-    // And an optics-free kernel is byte-identical to the estimator's
-    // corridor: the branch moves bytes under the closed-solid backend
-    // alone.
-    const noOptics = surfaceDeKernelWgsl(
-      kernelOpts({
-        mode: "shade",
-        core: "affine",
-        width: 4,
-        groundPlane: true,
-      }),
-    );
-    expect(corridorSlice(noOptics)).toBe(corridorSlice(estimator));
-  });
-
-  it("shares the corridor's analytic gates inside the helper — the corridor's call stays one line", () => {
-    const shade = surfaceDeKernelWgsl(shadowOpts());
-    expect(shade).toContain(
-      "if (along <= 0.0 || perp2 >= corridor * corridor) {",
-    );
-    expect(shade).toContain("return vec3f(1.0);");
-  });
-
-  it("keeps the transport's rear-scene floor terminal on the same corridor — one fix, both sites", () => {
-    const shade = surfaceDeKernelWgsl(shadowOpts());
-    expect(shade).toContain("shadeGroundPlane(origin, dir, bg, li).color");
-  });
-
-  it("moves the shared optics body ahead of the shade entry so the helper shares it", () => {
-    const shade = surfaceDeKernelWgsl(shadowOpts());
-    const opticsBody = dielectricOpticsSource("wgsl");
-    const bodyAt = shade.indexOf(opticsBody);
-    const helperAt = shade.indexOf("fn transportShadowVisibility(");
-    const corridorAt = shade.indexOf("fn shadeGroundPlane(");
-    expect(bodyAt).toBeGreaterThanOrEqual(0);
-    expect(bodyAt).toBeLessThan(helperAt);
-    expect(helperAt).toBeLessThan(corridorAt);
-    // Still ONE copy — the transport block reuses the definitions.
-    expect(shade.indexOf(opticsBody, bodyAt + opticsBody.length)).toBe(-1);
-  });
-});
-
-describe("the optical distortion's terminal splice", () => {
-  const opticsOpts = (
-    backend: "estimator" | "closedSolid",
-  ): SurfaceGpuKernelOptions =>
-    kernelOpts({
-      mode: "shade",
-      core: "affine",
-      width: 4,
-      optics: true,
-      ...(backend === "closedSolid"
-        ? {
-            opticsBackend: "closedSolid" as const,
-            condensation: {
-              mapCount: 0,
-              emitters: [
-                { shape: CONDENSATION_SPHERE, shadeIndex: 0, sigmaMin: 1 },
-              ],
-            },
-          }
-        : {}),
-    });
-
-  it("splices the smoothed normal, the slab displacement and the terminal branch under both backends", () => {
-    for (const backend of ["estimator", "closedSolid"] as const) {
-      const shade = surfaceDeKernelWgsl(opticsOpts(backend));
-      // The emitted body's displacement fn is spliced once.
-      const body = dielectricOpticsSource("wgsl");
-      const bodyAt = shade.indexOf(body);
-      expect(bodyAt).toBeGreaterThanOrEqual(0);
-      expect(shade.indexOf(body, bodyAt + body.length)).toBe(-1);
-      expect(shade).toContain("fn dielectricSlabDisplacement("); // The smoothed normal taps the backend's own field.
-      expect(shade).toContain(
-        "fn transportSmoothedNormal(p: vec3f, tapR: f32, li: u32) -> vec3f {",
-      );
-      if (backend === "closedSolid") {
-        expect(shade).toContain("* transportSolidField(p + e.xyy * tapR)");
-      } else {
-        expect(shade).toContain("* surfaceDE(p + e.xyy * tapR, 0.0, li)");
-      }
-      // The terminal branch reads the lane's distortion word and passes it
-      // through the trace.
-      expect(shade).toContain("let distortion = lane1[1];");
-      expect(shade).toContain(
-        "let traced = transportTrace(pos, rd, theta, ior, radius, absorb, bg, li, distortion);",
-      );
-      expect(shade).toContain(
-        "if (path.exitPresent == 1u && distortion > 0.0) {",
-      );
-      // The exit flag: only the transmitted child of an exit crossing sets it.
-      expect(shade).toContain(
-        "trans.exitPresent = select(0u, 1u, incidentInGlass);",
-      );
-      expect(shade).toContain("refl.exitPresent = 0u;");
-      expect(shade).toContain("child.exitPresent = 0u;");
-    }
-  });
-
-  it("keeps the classic kernel free of the distortion splice — optics off, no text", () => {
-    const classic = surfaceDeKernelWgsl(
-      kernelOpts({ mode: "shade", core: "affine", width: 4 }),
-    );
-    expect(classic).not.toContain("dielectricSlabDisplacement");
-    expect(classic).not.toContain("transportSmoothedNormal");
-    expect(classic).not.toContain("exitPresent");
-    expect(classic).not.toContain("lane1[1]");
   });
 });
 

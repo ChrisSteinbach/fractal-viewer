@@ -319,8 +319,6 @@ describe("surfaceDeKernelWgsl sphere-inversion cores", () => {
       { balloon: true },
       { pattern: true },
       { optics: true },
-      { optics: true, opticsBackend: "closedSolid" },
-      { optics: true, opticsBackend: "finiteSolid" },
       { slabCover: true },
       { schedule: { mapCount: 1, scheduleMapCount: 1 } },
       { chaos: { activeStateCount: 2, predecessorMasks: [3, 3] } },
@@ -514,51 +512,6 @@ describe("the sphere-inversion glass backend (opticsBackend sphereInversion)", (
         glass("sphereInv4", "shade", { sphereInversionExactNormal: true }),
       ),
     ).toContain("let g = siExactNormal(liftSphereInv4(p));");
-  });
-
-  it("refuses the exact-normal arm on any other optics backend", () => {
-    expect(() =>
-      surfaceDeKernelWgsl(
-        glass("sphereInv", "shade", {
-          opticsBackend: "closedSolid",
-          sphereInversionExactNormal: true,
-        }),
-      ),
-    ).toThrow();
-  });
-
-  it("leaves the closed-solid emission without the membership gate", () => {
-    const closed = surfaceDeKernelWgsl({
-      core: "affine",
-      mode: "shade",
-      width: 4,
-      workgroupSize: 16,
-      sharedFrontier: false,
-      bnbStage2: false,
-      optics: true,
-      opticsBackend: "closedSolid",
-      groundPlane: true,
-      condensation: {
-        mapCount: 0,
-        emitters: [
-          {
-            shape: {
-              parts: [
-                {
-                  primitive: { kind: "sphere", radius: 0.5 },
-                  combine: "union",
-                },
-              ],
-            },
-            shadeIndex: 0,
-            sigmaMin: 1,
-          },
-        ],
-      },
-    });
-    expect(closed).not.toContain("transportSolidContains");
-    expect(closed).not.toContain("anchorOn");
-    expect(closed).not.toContain("tPrev");
   });
 
   it("is refused on every other core: the displayed set IS the optical solid", () => {
@@ -755,25 +708,6 @@ describe("the sphere-inversion glass continuation (sphereInversionTransportChunk
       expect(entry).toContain("if (commitStored) {");
       // A resumed speculative slot never rejects on a final record.
       expect(entry).toContain("if (!slotStart && !specSlot) {");
-    }
-  });
-
-  it("leaves the finite continuation's entry without any speculative branch", () => {
-    for (const core of ["finite", "finite4"] as const) {
-      const src = surfaceDeKernelWgsl({
-        core,
-        mode: "shade",
-        width: 4,
-        workgroupSize: 16,
-        sharedFrontier: false,
-        bnbStage2: false,
-        finiteSolid: { level: 2 },
-        optics: true,
-        opticsBackend: "finiteSolid",
-        finiteTransportChunkPaths: 2048,
-      });
-      expect(src).toContain("fn transportRays(");
-      expect(src).not.toMatch(/specSlot|commitStored/);
     }
   });
 

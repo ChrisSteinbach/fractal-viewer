@@ -1,7 +1,7 @@
 import { composeAffine } from "./affine";
 import type { FlamePaletteId, PaletteSelection } from "./palette";
 import type { Rng } from "./rng";
-import type { FiniteSolidAuthored } from "./finite-solid";
+import type { GlassSettings } from "./glass";
 import type { MengerTwistAuthored } from "./menger-twist";
 import type { SphairahedronAuthored } from "./sphairahedron";
 import { GEAR_SHAPE, PEACE_SIGN_SHAPE, STAR_PRISM_SHAPE } from "./shapes";
@@ -146,9 +146,7 @@ export function mengerSponge(): Transform[] {
  * keep the child when at most ONE of its four coordinates is the middle
  * third (16 with no middle axis + 4·8 with exactly one = 48 children).
  * The 4D half's ONE definition; the 3D preset's maps above are reused
- * verbatim where the rules coincide. Lives beside its 3D twin rather than
- * in `finite-solid.ts` (which imports this module) so both constructions
- * have one home.
+ * verbatim where the rules coincide.
  */
 export function hyperMengerSpongeTransforms(): Transform[] {
   const s = 1 / 3;
@@ -2804,28 +2802,6 @@ export function starFoundry(): Transform[] {
   ];
 }
 
-/** The Glass bundle's model at the distortion study's working value — the
- * ONE optics definition the finite-solid glass showcases author, on every
- * map (the finite cores read one material lane, the head map's, so an
- * all-maps authoring keeps every future slot semantics honest and the
- * document reads as the construction it is). */
-const GLASS_OPTICS = { model: "dielectric", distortion: 0.08 } as const;
-
-/** The shipped construction's maps with the Glass model authored on every
- * one: the dielectric study's selected object, at last reachable. */
-export function glassMengerMaps(): Transform[] {
-  return mengerSponge().map((t) => ({ ...t, optics: { ...GLASS_OPTICS } }));
-}
-
-/** The Glass showcase's native 4D twin: the posed hyper-Menger's maps,
- * same authoring. */
-export function glassHyperMengerMaps(): Transform[] {
-  return hyperMengerSpongeTransforms().map((t) => ({
-    ...t,
-    optics: { ...GLASS_OPTICS },
-  }));
-}
-
 /**
  * The named systems offered in the preset menu, mapped to their transform
  * factories. `default` is the system the viewer boots with (see
@@ -2999,8 +2975,8 @@ const PRESETS = {
   // dimension up (the 48-survivor rule hyperMengerSpongeTransforms encodes),
   // and the plain subject the 4D Menger showcases decorate: twistedSponge4
   // shares its maps under a twist and a lens, mengerCarve4 traces the carve
-  // family's twisted construction, glassMenger4 poses a level-2 slice behind
-  // glass. None of that here: no twist, no lens, no render hint, no authored
+  // family's twisted construction, and glassMenger4 coats a posed slice.
+  // The explorer preset has no twist, lens, render hint or authored
   // view — the explorer preset its 3D sibling is. Its w = 0 cross-section is
   // the 3D Menger itself (the w indicator sits at 2 there, never in a middle
   // third), so the 4D structure is what the other three axes' slabs add.
@@ -3034,20 +3010,9 @@ const PRESETS = {
   inversionIcosidodecaStar: sierpinskiTetrahedron,
   inversionVault4: sierpinskiTetrahedron,
   inversionMedallions4: sierpinskiTetrahedron,
-  // The finite-solid family's GLASS showcases — the dielectric study's
-  // selected object at last reachable. The transform system IS the shipped
-  // construction (the finite gate refuses edited maps) and
-  // PRESET_FINITE_SOLIDS authors the level-2 decomposition the Surface
-  // session marches; every map carries the Glass model, and
-  // PRESET_SURFACE_ROOMS installs the checker floor — the bright rear
-  // structure the transmission is FOR. The 4D twin is the NATIVE posed
-  // hyper-Menger slice (PRESET_VIEWS carries the rotor), not a
-  // w-preserving lift of the 3D object.
-  glassMenger: glassMengerMaps,
-  glassMenger4: glassHyperMengerMaps,
-  // The CURVED glass starters: sphere-inversion blocks carrying the Glass
-  // material (PRESET_SPHERE_INVERSIONS), so the transforms are the family's
-  // flat placeholder like every other block preset's.
+  glassSwirl: swirlFlame,
+  glassMenger: mengerSponge,
+  glassMenger4: hyperMengerSpongeTransforms,
   glassPearls: sierpinskiTetrahedron,
   glassPearls4: sierpinskiTetrahedron,
   // The twisted mod-Menger CARVE family's showcases — the exact
@@ -3130,11 +3095,10 @@ export const PRESET_RENDER_HINTS: Partial<
   // Tier-3's distinctive new consumer is the baked mesh SDF; Points remains
   // one mode switch away on the identical emitter document.
   starFoundry: "surface",
-  // The glass showcases: their payoff lives in the Surface render's optical
-  // transport — the explorer cloud of the construction is the attractor
-  // dust, while the level-2 solid with glass is the deliverable.
-  glassMenger: "surface",
-  glassMenger4: "surface",
+  // Colored Swirl, Sealed Menger, and Clear Hyper-Menger. The Pearls use exact Clear.
+  glassSwirl: "glass",
+  glassMenger: "glass",
+  glassMenger4: "glass",
   glassPearls: "glass",
   glassPearls4: "glass",
   // The carve family's payoff is the twisted sponge Surface renders (the
@@ -3552,25 +3516,7 @@ export const PRESET_SURFACE_ROOMS: Partial<
     floorTileScale: 0.64,
     floorEmission: 1.4,
   },
-  // The glass showcases: the checker floor is the bright rear structure
-  // the transmission and its restrained distortion are FOR — bent lines
-  // read through the level-2 cells where a uniform backdrop shows nothing.
-  glassMenger: {
-    groundPlane: true,
-    floorPattern: "checker",
-    floorTileScale: 0.64,
-    floorEmission: 1.4,
-  },
-  glassMenger4: {
-    groundPlane: true,
-    floorPattern: "checker",
-    floorTileScale: 0.64,
-    floorEmission: 1.4,
-  },
-  // The curved-glass starters need the studio MORE than the Menger does:
-  // against the plain dark backdrop sphere-inversion glass is nearly
-  // invisible (measured: only the rims read), and it is the checker bent
-  // through the pearls that makes the curvature the subject.
+  // Exact sphere inversion uses its authored room.
   glassPearls: {
     groundPlane: true,
     floorPattern: "checker",
@@ -3585,21 +3531,10 @@ export const PRESET_SURFACE_ROOMS: Partial<
   },
 };
 
-/**
- * The FINITE-SOLID block a preset IS — the authored block
- * (`finite-solid.ts`'s `FiniteSolidAuthored`), which reroutes the Surface
- * session to the level-N cell decomposition the glass transport walks.
- * A `shape` names one of the shipped constructions (`resolveFiniteSolid`
- * resolves it `kind: "shaped"`); a `{level}` block would author the
- * document's own word tree. {@link PRESET_SPHERE_INVERSIONS}'
- * ABSENT-MEANS-CLEAR rule: a leftover block would reroute an unrelated
- * system (or refuse it), so every other preset load clears the block.
- */
-export const PRESET_FINITE_SOLIDS: Partial<
-  Record<Preset, FiniteSolidAuthored>
-> = {
-  glassMenger: { shape: "menger", level: 2 },
-  glassMenger4: { shape: "hyperMenger", level: 2 },
+/** Sparse settings for presets composed in the Glass view. */
+export const PRESET_GLASS: Partial<Record<Preset, GlassSettings>> = {
+  glassSwirl: { look: "colored" },
+  glassMenger: { look: "sealed" },
 };
 
 /**
@@ -4041,8 +3976,7 @@ export const PRESET_VIEWS: Partial<Record<Preset, PresetView>> = {
     },
     fourD: { rotation: [["xw", 0.3]], w0: 0 },
   },
-  // Both glass constructions use the dielectric study's accepted camera:
-  // eye/target in world units, tan(vertical FOV / 2) = 0.39.
+  // The opening view from the Glass Menger preset review.
   glassMenger: {
     camera: {
       eye: [2.1, 1.4, 3.2],

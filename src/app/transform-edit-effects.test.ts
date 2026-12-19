@@ -706,7 +706,6 @@ describe("planTransformEdit: Flame and Solid color consumers", () => {
     // Hiding the last visible map is what refused the document.
     [null, "ineligible", "reenter-surface"],
     ["escape", "degraded", "none"],
-    ["finiteSolid", "degraded", "none"],
     ["menger", "degraded", "none"],
   ] as const)(
     "re-enters Surface on the %s route (%s) when a map's Opacity moves: %s",

@@ -3,7 +3,6 @@ import {
   resolveSurfaceMaterial,
   surfaceMaterialUsesFinish,
   surfaceMaterialUsesOptics,
-  surfaceMaterialOpticsLanes,
   surfaceMaterialUsesPattern,
   type SurfaceMaterialSlots,
 } from "../fractal/surface-material-wire";
@@ -45,43 +44,6 @@ import type { Transform, Vec3 } from "../fractal/types";
  */
 export interface SurfaceSlot {
   readonly baseIndex: number;
-}
-
-/** The general glass solid's slots: one per ACTIVE map, in the document's
- * order — exactly the maps `analyzeFiniteSolidGeneral` builds its word tree
- * from (weight-0 subtrees do not exist), so slot `j` is branch `j` and the
- * word-tree hit-info's owning branch indexes it directly. */
-export function finiteSolidGeneralSlots(
-  transforms: readonly Transform[],
-): SurfaceSlot[] {
-  const slots: SurfaceSlot[] = [];
-  transforms.forEach((transform, baseIndex) => {
-    if ((transform.weight ?? 1) > 0) slots.push({ baseIndex });
-  });
-  return slots;
-}
-
-/** The general glass solid's per-map MEDIA codes (`FiniteSolidGeneralMedia`)
- * from the session's slot materials: an opaque slot (no optics lanes) is 0,
- * a glass slot is 1 + the FIRST slot carrying an identical medium (index,
- * Beer radius and absorption — distortion does not split a medium) — so
- * equal materials share one code (a crossing between them is silent) and
- * every code names a glass slot of its own material, which is where the
- * kernel reads it (code k at slot k - 1). No optics anywhere: every map
- * opaque, the classic solid with per-branch finishes. */
-export function finiteSolidGeneralMediaCodes(
-  materials: SurfaceMaterialSlots | null,
-  slotCount: number,
-): number[] {
-  if (!materials?.optics) return new Array<number>(slotCount).fill(0);
-  // The key is what the walk and the trace read of a medium — index, Beer
-  // radius and absorption; distortion only displaces the rear seam, so two
-  // maps differing in it alone stay ONE medium (no phantom interface).
-  const keys = materials.slots.map((material) => {
-    const lanes = surfaceMaterialOpticsLanes(material);
-    return lanes ? JSON.stringify([...lanes[0], lanes[1][0]]) : null;
-  });
-  return keys.map((key) => (key === null ? 0 : 1 + keys.indexOf(key)));
 }
 
 /** The synthetic one-slot wire used by every forward-orbit surface core
@@ -304,65 +266,23 @@ export function sphairahedronShadeSlots(
   };
 }
 
-/**
- * Resolve one material per DE slot and the three independent compile gates in
- * one pass. This is the sole transform-to-material derivation: finish,
- * pattern and optics can no longer be routed or packed by setters that
- * overwrite each other's shared lanes.
- *
- * `baseIndex`-keyed exactly like colors/traps above, so weight-zero transforms
- * do not force any gate and kaleidoscope copies inherit their base map's
- * material. `null` is the exact classic+none+no-optics route: GLSL keeps its
- * old source and WGSL keeps its old stride-1 shadeMaps bytes. A non-null wire
- * is present when ANY gate is authored; pattern-only therefore gets stride 3
- * while `finish` remains false, and optics-only keeps both shader gates off —
- * the optical model is dormant authored state until a transport backend
- * consumes it (the capability matrix in
- * `docs/surface-dielectric-transport.md`).
- *
- * `opticsRadius` is the session's derived optical radius — the finite
- * construction's root half extent, or the DE's `visibleBoundingRadius`
- * for other families, independent of the current 4D slice — required the
- * moment some slotted transform authors an admitted model and unused
- * otherwise; passing none for an optics-authored session is a caller bug and
- * throws, exactly like a missing pattern calibration.
- *
- * `admitOptics` (default true) is the ROUTING admission, not a resolver
- * rule: the app's one resolving transport backend is the closed-solid one,
- * admitted only where the session's composition qualifies
- * (`surface-optics-backend.ts`'s admission — emitter-only C0, the codegen
- * refusal list, the 4D canonical pose). The arms that can never qualify —
- * the forward families (their estimators are heuristics, not certified
- * lower bounds), a 3D fold descent (the transport doc's fold row: ~250 ms
- * per processed path, no bounded invocation), a software rasterizer —
- * derive their wire with it false, and
- * so does any session the closed-solid admission refuses: an
- * optics-authored session that cannot resolve renders classic, disclosed,
- * never the estimator query's unresolved black. False also makes
- * `opticsRadius` genuinely unused — an optics-authored slot resolves
- * classic without the radius and never throws for it.
- */
+/** Resolve only active slots. A classic surface keeps the original
+ * stride-one map buffer. Optics belong to sphere-inversion generations. */
 export function surfaceSlotMaterials(
   transforms: readonly Transform[],
   maps: readonly SurfaceSlot[],
   patternCalibration?: SurfaceNativeCalibration,
-  opticsRadius?: number,
-  admitOptics = true,
 ): SurfaceMaterialSlots | null {
   let finish = false;
   let pattern = false;
-  let optics = false;
   const slots = maps.map((m) => {
     const transform = transforms[m.baseIndex];
     const material = resolveSurfaceMaterial(
       transform.finish,
       transform.surfacePattern,
-      admitOptics ? transform.optics : undefined,
-      opticsRadius,
     );
     finish ||= surfaceMaterialUsesFinish(material);
     pattern ||= surfaceMaterialUsesPattern(material);
-    optics ||= surfaceMaterialUsesOptics(material);
     return material;
   });
   if (pattern) {
@@ -371,13 +291,7 @@ export function surfaceSlotMaterials(
         "patterned surface slots require their built DE's native calibration",
       );
     }
-    return { slots, finish, pattern: true, optics, patternCalibration };
+    return { slots, finish, pattern: true, optics: false, patternCalibration };
   }
-  if (finish) {
-    return { slots, finish: true, pattern: false, optics };
-  }
-  if (optics) {
-    return { slots, finish: false, pattern: false, optics: true };
-  }
-  return null;
+  return finish ? { slots, finish: true, pattern: false, optics: false } : null;
 }

@@ -10,7 +10,7 @@
  * `surface-leg-verdict.ts`: the block player's own launch admission) on
  * the document its load would author, {@link presetMenuArrival}: a
  * preset's is `presetLoadState`'s, the load's own reducer; a Lit
- * interiors or Glass transmission starter's is its scene snapshot,
+ * interiors starter uses its saved scene,
  * applied as a scene load applies one. This module owns that mapping and
  * the marks' words; `main.ts` schedules the judging and `ui.ts` shows it.
  */
@@ -24,10 +24,6 @@ import {
   createSurfaceLightingStarter,
   surfaceLightingStarterFromValue,
 } from "./surface-lighting-starters";
-import {
-  createSurfaceTransmissionStarter,
-  surfaceTransmissionStarterFromValue,
-} from "./surface-transmission-starters";
 
 const PRESETS: ReadonlySet<string> = new Set<string>(PRESET_NAMES);
 
@@ -44,12 +40,6 @@ export function presetMenuArrival(
   const lit = surfaceLightingStarterFromValue(value);
   if (lit !== undefined) {
     return toSnapshot(fromSnapshot(createSurfaceLightingStarter(lit), state));
-  }
-  const glass = surfaceTransmissionStarterFromValue(value);
-  if (glass !== undefined) {
-    return toSnapshot(
-      fromSnapshot(createSurfaceTransmissionStarter(glass), state),
-    );
   }
   if (!PRESETS.has(value)) return null;
   return toSnapshot(presetLoadState(state, value as Preset));

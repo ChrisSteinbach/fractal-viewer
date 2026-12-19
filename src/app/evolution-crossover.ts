@@ -134,7 +134,6 @@ const TRANSFORM_FIELDS = {
   chaos: "chaosMatrix",
   finish: "appearance",
   surfacePattern: "appearance",
-  optics: "appearance",
   emitter: "emitter",
 } satisfies Record<keyof Transform, string>;
 
@@ -151,7 +150,6 @@ const SCENE_FIELDS = {
   // The sphere-inversion block is one authored subject, never mixed: it
   // rides whole from the primary parent, like the look fields below.
   sphereInversion: "primary",
-  finiteSolid: "primary",
   glass: "primary",
   chainTwist: "primary",
   mengerTwist: "primary",
@@ -738,7 +736,6 @@ function buildBaseTransform(
   copyOptionalTransformField(result, appearance, "opacity");
   copyOptionalTransformField(result, appearance, "finish");
   copyOptionalTransformField(result, appearance, "surfacePattern");
-  copyOptionalTransformField(result, appearance, "optics");
   const emitter = donor(prepared, coordinates, "emitter", index);
   copyOptionalTransformField(result, emitter, "emitter");
   return result;
@@ -955,7 +952,7 @@ function buildSnapshot(
 
   copyOptionalSceneField(snapshot, primary, "sphereInversion");
   copyOptionalSceneField(snapshot, primary, "depthLift");
-  copyOptionalSceneField(snapshot, primary, "finiteSolid");
+  copyOptionalSceneField(snapshot, primary, "glass");
   copyOptionalSceneField(snapshot, primary, "chainTwist");
   copyOptionalSceneField(snapshot, primary, "customPalette");
   copyOptionalSceneField(snapshot, primary, "positionAxisColors");

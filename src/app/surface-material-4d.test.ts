@@ -49,70 +49,40 @@ import {
 import type { ShapeSpec } from "../fractal/shapes";
 import { twentyFourCellFlake } from "../fractal/presets";
 import { createHash } from "node:crypto";
-import { PRE_PATTERN_SOURCE_HASHES } from "./surface-pattern-baseline";
-import {
-  DIELECTRIC_QUERY_MAX_STEPS,
-  dielectricOpticsSource,
-} from "../fractal/surface-dielectric";
+
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import { swirlLensShaderSource } from "../fractal/swirl-lens-shader";
 import type { Transform } from "../fractal/types";
 
-/** Balloon-palette source advance; unaffected rows stay pinned to the shared
- * pre-pattern fixture. */
-const BALLOON_PALETTE_SOURCE_HASHES: Record<
+/** Pattern-off sources after removing the unused optical UBO tail.
+ * Every retained member stays at its original std140 offset. */
+const PATTERN_OFF_SOURCE_HASHES: Record<
   string,
   { resolved: string; emitted: string }
 > = {
-  "4D balloon finish0": {
-    resolved: "1064b1c7f55dac1b",
-    emitted: "ed60e94146157569",
-  },
-  // Re-recorded for the pentagrid floor's arrival: the finish arm's
-  // acceptEps parameter (and its call-site argument) rides every
-  // finish-on program in both dimensions — bytes moved, no value did.
-  "4D balloon finish1": {
-    resolved: "3a575d6a15c9879a",
-    emitted: "8ef73e9ea21de7d4",
-  },
-};
-
-/** Whole-tracer source re-record for the slab half-thickness declaration move
- * (GLSL use before declaration) atop the signed-CoC advance. */
-const DEPTH_OF_FIELD_SOURCE_HASHES: Record<
-  string,
-  { resolved: string; emitted: string }
-> = {
-  // Whole-tracer re-record for the slab half-thickness's declaration move:
-  // uSliceHalfW must precede the SURFACE_CHAOS ball helpers (GLSL has no
-  // use before declaration), which re-orders its uniform bytes in every
-  // arm. The 4d-xaos GLSL leg was the first recorder of the break.
   "4D base finish0": {
-    resolved: "026aaaaf61643014" /* optics lane pair appended to the block */,
-    emitted: "544e149f66e7a6b6" /* optics lane pair appended to the block */,
+    resolved: "e149057b048fb99c",
+    emitted: "5f34350a41425fe1",
   },
   "4D balloon finish0": {
-    resolved: "cec8b23ba688e364",
-    emitted: "415834dff080459e",
+    resolved: "b50e63a437abe991",
+    emitted: "7d12bef5a46803ea",
   },
-  // Plane rows re-recorded for the pentagrid floor: its body (~6KB
-  // resolved) splices beside the checker under the same define; the
-  // finish rows carry the acceptEps parameter's bytes.
   "4D plane finish0": {
-    resolved: "087917702f5d7e34",
-    emitted: "a97d316495971a5f",
+    resolved: "214deff30aeeb38a",
+    emitted: "b00bf86ca2bdb193",
   },
   "4D base finish1": {
-    resolved: "296ab7cd734412e6",
-    emitted: "b9ecd25ee395659b",
+    resolved: "b188821f312ea2fd",
+    emitted: "c74a86e5e4f79bf7",
   },
   "4D balloon finish1": {
-    resolved: "8b8318c7a4fc422e",
-    emitted: "fd45640a2f1af690",
+    resolved: "60f6ac5093e5c0cd",
+    emitted: "29e1c9b6601b5a76",
   },
   "4D plane finish1": {
-    resolved: "264d08d8469aa03d",
-    emitted: "4100db0b2f32d2be",
+    resolved: "cac5068d2b0aac81",
+    emitted: "8cecb467f3e8dbba",
   },
 };
 
@@ -190,7 +160,6 @@ function mapBlock(material: THREE.ShaderMaterial): {
   trap: Float32Array;
   finishA: Float32Array;
   finishB: Float32Array;
-  optics: Float32Array;
 } {
   const group = material.uniformsGroups[0];
   const uniforms = group.uniforms as THREE.Uniform<Float32Array>[];
@@ -201,7 +170,6 @@ function mapBlock(material: THREE.ShaderMaterial): {
     trap: uniforms[3].value,
     finishA: uniforms[4].value,
     finishB: uniforms[5].value,
-    optics: uniforms[8].value,
   };
 }
 
@@ -514,7 +482,7 @@ describe("4D GLSL reverse-chi packing and source", () => {
     expect(material.uniforms.uCondState.value.slice(0, 2)).toEqual([2, 2]);
     expect(material.uniforms.uShadeCount.value).toBe(3);
     expect(material.uniforms.uCondCount.value).toBe(2);
-    expect(material.uniformsGroups[0].uniforms).toHaveLength(9);
+    expect(material.uniformsGroups[0].uniforms).toHaveLength(8);
   });
 
   it("keeps root/B wildcard state and filters A/refiner/condensation predecessors without symmetry-expanded state", () => {
@@ -1317,10 +1285,10 @@ describe("compile-gated finite tiling in the 4D GLSL tracer", () => {
 
   it("keeps the pre-lattice finite source bytes frozen", () => {
     expect(sha256(sourceFor(f4))).toBe(
-      "728cfee95ce9c67230743680e615276d8338c1df5079ae33c6f62c105ed8589a" /* optics lane pair appended to the block; uSliceHalfW declared ahead of the SURFACE_CHAOS helpers (4d-xaos GLSL compile fix) */,
+      "743c06354a92b1e53de740e82730e3462c9a8d4975c5ec9d74de7f2b552d554a",
     );
     expect(sha256(surface4FragmentFor(0, 0, 0, 0, null, 0, 0, f4))).toBe(
-      "6e9288359805e1718cb82f7ffbe8e7e34d8f8d62486f3c3e41a19ee856e4eeb7" /* optics lane pair appended to the block; uSliceHalfW declared ahead of the SURFACE_CHAOS helpers (4d-xaos GLSL compile fix) */,
+      "1835f10927ecd7370dfddb7ab7b157371bfe451618c7628390f4d025e686f240",
     );
   });
 
@@ -2230,10 +2198,6 @@ describe("the 4D tracer's finish arm", () => {
         // std140 offsets never move on any toggle.
         "mat4 uInvPostM[MAX_MAPS];",
         "vec4 uInvPostT[MAX_MAPS];",
-        // The optical transport's lane pair, appended after the post pair
-        // by the same discipline — UNCONDITIONAL, read only under the
-        // optics arm.
-        "vec4 uMapOptics[2 * MAX_MAPS];",
       ]);
     }
   });
@@ -2299,42 +2263,14 @@ describe("the 4D tracer's finish arm", () => {
     expect(surface4FragmentFor(1, 0, 1)).not.toContain("//");
   });
 
-  it("composes optics with the pattern arm — measured on resolved 97832 / emitted 38476, strips on, under the cliff", () => {
-    // Measured row (the module doc's size table): the 4D optics+pattern
-    // pairing strips and sits far under the Mesa cliff; the inequalities
-    // keep it honest through unrelated template churn.
-    const resolved = surface4FragmentResolvedFor(
-      0,
-      0,
-      0,
-      1,
-      null,
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-    );
-    const emitted = surface4FragmentFor(0, 0, 0, 1, null, 0, 0, null, 0, 0, 1);
-    expect(resolved.length).toBeGreaterThan(SURFACE_GLSL_STRIP_BYTES);
-    expect(emitted).not.toContain("//");
-    expect(emitted).toContain("TransportTrace transportTrace(");
-    expect(emitted.length).toBeLessThan(82_200);
-  });
-
   it("backs the block's new members with placeholders, in the group's last slots", () => {
     const material = createSurfaceMaterial4();
     expect(material.defines.SURFACE4_FINISH).toBe(0);
     const group = material.uniformsGroups[0];
-    expect(group.uniforms).toHaveLength(9);
+    expect(group.uniforms).toHaveLength(8);
     const maps = mapBlock(material);
     expect(maps.finishA).toHaveLength(SURFACE4_MAX_MAPS * 4);
     expect(maps.finishB).toHaveLength(SURFACE4_MAX_MAPS * 4);
-    // The optics lane pair's placeholder is all-zero (ior 0 = classic),
-    // the exact bytes setSurfaceMaterials writes for an unreached slot.
-    expect(maps.optics).toHaveLength(SURFACE4_MAX_MAPS * 8);
-    expect(maps.optics).toEqual(new Float32Array(SURFACE4_MAX_MAPS * 8));
     const classic = surfaceMaterialLanes(CLASSIC_SURFACE_MATERIAL);
     for (let j = 0; j < SURFACE4_MAX_MAPS; j++) {
       expect(maps.finishA.subarray(j * 4, j * 4 + 4)).toEqual(
@@ -2416,7 +2352,7 @@ describe("the 4D tracer's finish arm", () => {
     const material = createSurfaceMaterial4();
     const group = material.uniformsGroups[0];
     setSurface4Materials(material, patternMaterials());
-    expect(group.uniforms).toHaveLength(9);
+    expect(group.uniforms).toHaveLength(8);
     expect(material.defines.SURFACE4_FINISH).toBe(0);
     expect(material.defines.SURFACE4_PATTERN).toBe(1);
     expect(material.fragmentShader).not.toContain("finishShade");
@@ -2433,7 +2369,7 @@ describe("the 4D tracer's finish arm", () => {
 
     setSurface4Materials(material, null);
     expect("SURFACE4_PATTERN" in material.defines).toBe(false);
-    expect(group.uniforms).toHaveLength(9);
+    expect(group.uniforms).toHaveLength(8);
     expect(material.fragmentShader).toBe(surface4FragmentFor());
   });
 
@@ -2574,10 +2510,7 @@ describe("the 4D tracer's pattern arm", () => {
         ["4D plane", 0, 1],
       ] as const) {
         const key = `${name} finish${finish}`;
-        const expected =
-          DEPTH_OF_FIELD_SOURCE_HASHES[key] ??
-          BALLOON_PALETTE_SOURCE_HASHES[key] ??
-          PRE_PATTERN_SOURCE_HASHES[key];
+        const expected = PATTERN_OFF_SOURCE_HASHES[key];
         expect(expected, key).toBeDefined();
         const resolved = surface4FragmentResolvedFor(balloon, plane, finish, 0);
         const emitted = surface4FragmentFor(balloon, plane, finish, 0);
@@ -2631,10 +2564,6 @@ describe("the 4D tracer's pattern arm", () => {
         // std140 offsets never move on any toggle.
         "mat4 uInvPostM[MAX_MAPS];",
         "vec4 uInvPostT[MAX_MAPS];",
-        // The optical transport's lane pair, appended after the post pair
-        // by the same discipline — UNCONDITIONAL, read only under the
-        // optics arm.
-        "vec4 uMapOptics[2 * MAX_MAPS];",
       ]);
     }
     // The plane-over-balloon refusal holds with the pattern on.
@@ -2687,7 +2616,7 @@ describe("the 4D tracer's pattern arm", () => {
     const material = createSurfaceMaterial4();
     const group = material.uniformsGroups[0];
     setSurface4Materials(material, patternMaterials());
-    expect(group.uniforms).toHaveLength(9);
+    expect(group.uniforms).toHaveLength(8);
     expect(material.defines.SURFACE4_FINISH).toBe(0);
     expect(material.defines.SURFACE4_PATTERN).toBe(1);
     expect(material.fragmentShader).toContain("vec3 patternShade(");
@@ -2916,293 +2845,5 @@ describe("qualified 4D swirl final lens fragment mirror", () => {
     setSurface4Materials(material, null);
     live();
     material.dispose();
-  });
-});
-
-describe("the 4D tracer's optics arm (the dielectric transport lane)", () => {
-  it("resolves the SAME shared transport text with the 4D domain exit — the slice ball — under the arm", () => {
-    const resolved = surface4FragmentResolvedFor(
-      0,
-      0,
-      0,
-      0,
-      null,
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-    );
-    const emitted = surface4FragmentFor(0, 0, 0, 0, null, 0, 0, null, 0, 0, 1);
-    // One math text: the emitted optics body verbatim, the kernel's caps.
-    expect(resolved).toContain(dielectricOpticsSource("glsl"));
-    expect(resolved).toContain(
-      `const int TRANSPORT_QUERY_MAX_STEPS = ${DIELECTRIC_QUERY_MAX_STEPS};`,
-    );
-    // The 4D domain radius is the SLICE ball (the value the 4D kernel
-    // packs as its visibleRadius slot), never the full unsliced radius.
-    expect(resolved).toContain(
-      "float sliceMinW = max(abs(uW0) - uSliceHalfW, 0.0);",
-    );
-    expect(resolved).not.toContain(
-      "float radiusX = uVisibleRadius * 1.02;\n    float bq",
-    );
-    // The block's unconditional lane pair, read through the std140 arrays.
-    expect(resolved).toContain("vec4 uMapOptics[2 * MAX_MAPS];");
-    expect(emitted.length).toBeLessThan(82_200);
-  });
-
-  it("keeps optics=0 byte-identical to the pinned off arm and absent of the transport", () => {
-    const off = surface4FragmentResolvedFor(0, 0, 0, 0);
-    expect(off).not.toContain(
-      "uMapOptics".replace("uMapOptics", "transportTrace"),
-    );
-    expect(off).not.toContain("transportTrace");
-    expect(surface4FragmentFor(0, 0, 0, 0)).toBe(
-      surface4FragmentFor(0, 0, 0, 0, null, 0, 0, null, 0, 0, 0),
-    );
-  });
-
-  it("setSurface4Materials flips SURFACE4_OPTICS, writes the frozen lane pair into the block, and resets it exactly", () => {
-    const material = createSurfaceMaterial4();
-    const opticsMaterial = resolveSurfaceMaterial(
-      undefined,
-      undefined,
-      { model: "dielectric" },
-      2,
-    );
-    const wire = {
-      slots: [opticsMaterial, opticsMaterial],
-      finish: false,
-      pattern: false,
-      optics: true,
-    } as const;
-    setSurface4Materials(material, wire);
-    expect(material.defines.SURFACE4_OPTICS).toBe(1);
-    const maps = mapBlock(material);
-    expect(maps.optics.subarray(0, 4)).toEqual(
-      new Float32Array([
-        opticsMaterial.optics!.ior,
-        opticsMaterial.optics!.radius,
-        opticsMaterial.optics!.absorption[0],
-        opticsMaterial.optics!.absorption[1],
-      ]),
-    );
-    expect(maps.optics.subarray(4, 8)).toEqual(
-      new Float32Array([opticsMaterial.optics!.absorption[2], 0, 0, 0]),
-    );
-    // Unreached slots: exact classic bytes.
-    expect(maps.optics.subarray(16, 24)).toEqual(new Float32Array(8));
-    expect(material.fragmentShader).toContain("TransportTrace transportTrace(");
-    setSurface4Materials(material, null);
-    expect(material.defines.SURFACE4_OPTICS).toBeUndefined();
-    expect(maps.optics.subarray(0, 8)).toEqual(new Float32Array(8));
-    expect(material.fragmentShader).not.toContain("transportTrace");
-  });
-
-  it("packs a mixed wire's lanes — zero lanes for a classic slot, not a refusal", () => {
-    const material = createSurfaceMaterial4();
-    const opticsMaterial = resolveSurfaceMaterial(
-      undefined,
-      undefined,
-      { model: "dielectric" },
-      2,
-    );
-    setSurface4Materials(material, {
-      slots: [opticsMaterial, resolveSurfaceMaterial(undefined, undefined)],
-      finish: false,
-      pattern: false,
-      optics: true,
-    });
-    const maps = mapBlock(material);
-    // Slot 0 carries its lanes; slot 1 pads the zero lanes — ior 0 is the
-    // per-hit route-around.
-    expect(maps.optics[0]).toBeCloseTo(1.45, 5);
-    expect(maps.optics.subarray(8, 16)).toEqual(new Float32Array(8));
-  });
-});
-
-describe("the 4D closed-solid floor corridor (the straight shadow visibility splice)", () => {
-  /** The floor corridor's own slice: from the shadow seed to the floor's
-   * albedo line — the corridor, the AO taps and the lighting line, i.e.
-   * everything the floor arm shades with. The floor arm is the 3D arm
-   * verbatim, so the 3D suite's markers carry; the first
-   * `float shadow = 1.0;` is the corridor's (the hit path's own penumbra
-   * sits later, in main()), and the albedo line is floor-arm-only. */
-  const corridorSlice = (src: string): string =>
-    src.slice(
-      src.indexOf("float shadow = 1.0;"),
-      src.indexOf("vec3 floorAlbedo = uGroundAlbedo;"),
-    );
-
-  it("the closed-solid floor corridor's straight shadow visibility", () => {
-    const src = surface4FragmentResolvedFor(
-      0,
-      1,
-      0,
-      0,
-      [COND4_SPHERE],
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-      1,
-    );
-    // The splice ahead of the ground-plane arm: the corridor's helper,
-    // the SIGNED 4D field — the penalty form through the live rotor/slice
-    // — and the shared optics body's Fresnel.
-    expect(src).toContain("vec3 transportShadowVisibility(");
-    expect(src).toContain("float transportSolidField(vec3 p) {");
-    const field = src.slice(
-      src.indexOf("float transportSolidField(vec3 p) {"),
-      src.indexOf("vec3 transportShadowVisibility("),
-    );
-    expect(field).toContain("vec4 q = uInvRotor * vec4(p, uW0);");
-    expect(field).toContain("abs(local.w)");
-    expect(src).toContain("vec3 shadowV = transportShadowVisibility(");
-    expect(src).toContain("diffuse * shadowV) *");
-    expect(src).toContain("dielectricFresnel");
-  });
-
-  it("keeps the closed-solid floor corridor gated on condensation emitters", () => {
-    // The existing refusal, pinned at this arm: plane + optics + the
-    // closed-solid backend without the union the signed field IS.
-    expect(() =>
-      surface4FragmentResolvedFor(0, 1, 0, 0, null, 0, 0, null, 0, 0, 1, 1),
-    ).toThrow(/needs condensation emitters/);
-  });
-
-  it("the estimator corridor stays byte-identical under the corridor fix", () => {
-    // Explicit zeros, the optics arm on the estimator backend, and the
-    // omitted-argument call: the corridor's slice must not move — the
-    // splice only ever adds the closed-solid branch beside it.
-    const explicitOff = surface4FragmentResolvedFor(
-      0,
-      1,
-      0,
-      0,
-      null,
-      0,
-      0,
-      null,
-      0,
-      0,
-      0,
-      0,
-    );
-    const opticsEstimator = surface4FragmentResolvedFor(
-      0,
-      1,
-      0,
-      0,
-      null,
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-      0,
-    );
-    const omitted = surface4FragmentResolvedFor(0, 1);
-    const slices = [
-      corridorSlice(explicitOff),
-      corridorSlice(opticsEstimator),
-      corridorSlice(omitted),
-    ];
-    expect(slices[0]).toBe(slices[1]);
-    expect(slices[0]).toBe(slices[2]);
-    expect(slices[1]).toBe(slices[2]);
-    // The classic scalar penumbra, and no per-channel visibility anywhere.
-    expect(slices[0]).toContain("8.0 * d / ts");
-    expect(slices[0]).toContain("diffuse * shadow) *");
-    expect(slices[0]).not.toContain("shadowV");
-    expect(slices[0]).not.toContain("transportShadowVisibility");
-  });
-
-  it("one definition of the shared optics body and the signed field", () => {
-    const src = surface4FragmentResolvedFor(
-      0,
-      1,
-      0,
-      0,
-      [COND4_SPHERE],
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-      1,
-    );
-    const body = dielectricOpticsSource("glsl");
-    // ONE splice of the shared math text and ONE definition of the signed
-    // field — both moved ahead of the floor arm they serve, so the
-    // corridor reads them and nothing restates them.
-    expect(countOccurrences(src, body)).toBe(1);
-    expect(countOccurrences(src, "float transportSolidField(vec3 p) {")).toBe(
-      1,
-    );
-    expect(src.indexOf(body)).toBeLessThan(
-      src.indexOf("vec3 shadeGroundPlane("),
-    );
-    expect(src.indexOf("vec3 transportShadowVisibility(")).toBeLessThan(
-      src.indexOf("vec3 shadeGroundPlane("),
-    );
-  });
-});
-
-describe("the optical distortion's terminal splice (the 4D twin)", () => {
-  it("carries the shared transport text's distortion splice — one text, both dimensions", () => {
-    const src = surface4FragmentResolvedFor(
-      0,
-      0,
-      0,
-      0,
-      [COND4_SPHERE],
-      0,
-      0,
-      null,
-      0,
-      0,
-      1,
-      1,
-    );
-    // The SAME shared markers the 3D suite pins: the emitted body's fn,
-    // the smoothed field picking the signed field, the terminal branch,
-    // and the lane word at the call site.
-    expect(src).toContain("vec4 dielectricSlabDisplacement(float dx");
-    expect(src).toContain("float transportSmoothedField(vec3 p) {");
-    expect(src).toContain("return transportSolidField(p);");
-    expect(src).toContain("if (path.exitPresent == 1 && distortion > 0.0) {");
-    expect(src).toContain("float distortionO = opticsLane1.y;");
-    // And the emitted body is spliced exactly once.
-    const body = dielectricOpticsSource("glsl");
-    const bodyAt = src.indexOf(body);
-    expect(bodyAt).toBeGreaterThanOrEqual(0);
-    expect(src.indexOf(body, bodyAt + body.length)).toBe(-1);
-  });
-
-  it("keeps the optics-off 4D program free of the distortion splice", () => {
-    const src = surface4FragmentResolvedFor(
-      0,
-      1,
-      0,
-      0,
-      null,
-      0,
-      0,
-      null,
-      0,
-      0,
-      0,
-      0,
-    );
-    expect(src).not.toContain("dielectricSlabDisplacement");
-    expect(src).not.toContain("transportSmoothedNormal");
-    expect(src).not.toContain("exitPresent");
   });
 });

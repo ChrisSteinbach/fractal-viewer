@@ -21,7 +21,7 @@
  */
 import {
   PRESET_FINALS,
-  PRESET_FINITE_SOLIDS,
+  PRESET_GLASS,
   PRESET_MENGER_TWISTS,
   PRESET_PALETTES,
   PRESET_SCHEDULES,
@@ -43,7 +43,7 @@ import {
   setCondensationDepthBand,
   setDepthLift,
   setFinalTransform,
-  setFiniteSolid,
+  setGlass,
   setFlamePaletteId,
   setMengerTwist,
   setSchedule,
@@ -67,7 +67,7 @@ import type { AppState } from "./state";
  * A leftover block re-poses, rearranges or replaces the arriving system,
  * which was never composed with it, and several take its render mode away
  * outright: a final lens, a kaleidoscope or a chain twist is refused by
- * some Surface arm, and a finite-solid or Menger-carve block names a
+ * some Surface arm, and a Menger-carve block names a
  * subject of its own. A depth lift displaces the arriving system's points,
  * and its 4D amounts turn a flat one into a 4D scene.
  */
@@ -88,8 +88,8 @@ export function clearCompositionBlocks(state: AppState): AppState {
   next = setShapeTrap(next, null);
   next = setTiling(next, null);
   next = setSphereInversion(next, null);
-  next = setFiniteSolid(next, null);
   next = setChainTwist(next, null);
+  next = setGlass(next, {});
   next = setMengerTwist(next, null);
   return setSphairahedron(next, null);
 }
@@ -134,11 +134,11 @@ export function presetLoadState(state: AppState, preset: Preset): AppState {
     };
   }
   // The blocks a preset IS or is composed around: space tiling
-  // (PRESET_TILINGS), sphere inversion, finite solid, Menger carve and
+  // (PRESET_TILINGS), sphere inversion, Menger carve and
   // sphairahedron, each from its own side table.
   next = setTiling(next, PRESET_TILINGS[preset] ?? null);
   next = setSphereInversion(next, PRESET_SPHERE_INVERSIONS[preset]?.() ?? null);
-  next = setFiniteSolid(next, PRESET_FINITE_SOLIDS[preset] ?? null);
+  next = setGlass(next, PRESET_GLASS[preset] ?? {});
   next = setMengerTwist(next, PRESET_MENGER_TWISTS[preset]?.() ?? null);
   next = setSphairahedron(next, PRESET_SPHAIRAHEDRONS[preset]?.() ?? null);
   // The flame palette a preset was composed against

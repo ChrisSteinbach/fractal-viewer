@@ -39,7 +39,7 @@ Where things live:
 - `docs/gates.md` — the hand-run browser gates and the harness-sheet
   conventions.
 - `docs/architecture.md` — how the whole thing works (narrative).
-- `docs/surface-gpu-kernels.md` — `surface-de-gpu.ts`: the fifteen WGSL
+- `docs/surface-gpu-kernels.md` — `surface-de-gpu.ts`: the thirteen WGSL
   cores, the params wire, bench legs and classifiers.
 - `docs/surface-compute-renderer.md` — `surface-compute.ts`: routing, the
   frame loop, supersampling, raster limits, teardown.
@@ -307,9 +307,8 @@ Read the named file's entry before changing a module.
   `glass-core`, `glass-formula`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
-  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting),
-  `finite-solid`.
-- `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the fifteen
+  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting).
+- `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
   WGSL cores and the frozen params wire).
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,

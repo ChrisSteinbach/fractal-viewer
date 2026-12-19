@@ -1028,18 +1028,6 @@ export interface Transform {
    */
   surfacePattern?: SurfacePattern;
   /**
-   * Optional per-transform optical-model selection (see {@link SurfaceOptics}
-   * and `surface-optics.ts`, the sole resolver): the transport contract's
-   * dielectric glass, selected per slot like finish and pattern — a THIRD
-   * sibling, never a field inside either. Omitted means classic,
-   * byte-identically: a legacy `finish.transmit` keeps rendering the
-   * thin-shell backdrop blend and is never reinterpreted as refraction merely
-   * because its number is stored. Read by the dielectric transport backends;
-   * no renderer consumes it yet (dormant authored state — see the capability
-   * matrix in `docs/surface-dielectric-transport.md`).
-   */
-  optics?: SurfaceOptics;
-  /**
    * Optional shape EMITTER — Barnsley's IFS-with-condensation as a
    * transform kind: `H(S) = C₀ ∪ ⋃ f_j(S)`, with this shape as the fixed
    * compact set `C₀`. When the chaos game's selection picks a slot whose

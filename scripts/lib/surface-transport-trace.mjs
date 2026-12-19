@@ -51,8 +51,7 @@ export function traceFrames(lines) {
         cumulativeUnresolved: Number(tally[4]),
         invalid: Number(tally[5]),
         passes: Number(tally[6]),
-        // Classic-slot hits (shadeRays owns them): the glass solid's
-        // opaque-first pixels under per-map media. Absent on older feeds.
+        // Opaque hits owned by shadeRays. Older feeds omit the count.
         skipped: Number(tally[7] ?? 0),
       });
     const done =

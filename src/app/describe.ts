@@ -42,12 +42,9 @@ import { resolveGlass } from "../fractal/glass";
  * still deserves prose, so the gate's route refusals do not belong here.
  *
  * Blocks that only some render modes draw are described only in those
- * modes, matching the panel's own disclosures: the Menger carve, the glass
- * solid and the chain twist are Surface-only (Points/Flame/Solid keep the
- * transforms' own render), while the sphere-inversion and sphairahedron
- * blocks are subjects in Points and Surface alike — the chaos game routes
- * through them — and dormant or refused in Flame and Solid, where the
- * description falls back to the transforms those modes actually draw.
+ * modes, matching the panel's disclosures. The sphere-inversion and
+ * sphairahedron blocks supply the Points and Surface subjects. Flame and
+ * Solid descriptions fall back to the transforms those modes draw.
  *
  * `rng` picks among template variants per sentence beat, so a reroll offers
  * fresh phrasing over the same facts; the same seed always yields the same
@@ -234,7 +231,6 @@ function blockIsSubject(state: AppState, mode: RenderMode): boolean {
   if (state.sphairahedron !== undefined) {
     return mode === "points" || surface;
   }
-  if (state.finiteSolid !== undefined) return surface;
   return false;
 }
 
@@ -280,16 +276,6 @@ function compositionBeat(inputs: DescribeInputs): {
       core: pick(rng, [
         "folded between intersecting spheres",
         "grown between intersecting spheres",
-      ]),
-      isEscape: false,
-    };
-  }
-  if (state.finiteSolid && surface) {
-    return {
-      lead,
-      core: pick(rng, [
-        "a construction of nested glass cells",
-        "a nested glass construction",
       ]),
       isEscape: false,
     };
@@ -457,13 +443,9 @@ function colorFragment(inputs: DescribeInputs): string | null {
 }
 
 /** The look beat's finish fragment, Surface mode only: the authored
- * per-slot finishes grouped into one impression — never a per-map list.
- * A dielectric-optics slot is the real glass and speaks for itself. */
+ * per-slot finishes grouped into one impression. */
 function finishFragment(state: AppState, mode: RenderMode): string | null {
   if (mode !== "surface") return null;
-  if (state.transforms.some((map) => map.optics !== undefined)) {
-    return "with refracting glass";
-  }
   const looks = new Set<string>();
   for (const map of state.transforms) {
     if (isClassicSurfaceFinish(map.finish)) continue;
