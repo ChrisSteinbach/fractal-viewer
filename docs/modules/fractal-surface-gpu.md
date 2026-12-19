@@ -28,7 +28,7 @@ they say more.
   map record already had spare, `GpuMap.p1.y` (float 21) and
   `GpuMap4.p1.z` (float 30), emitters included, and packs 0 when nothing is
   hidden. The `rootHidden` option emits the gate, off byte-identical; forward
-  and closed-solid programs refuse it. A fractional opacity needs no wire
+  and the exact sphere-inversion cores refuse it. A fractional opacity needs no wire
   either: the renderer traces the frames it averages one at a time and flips
   the flag between them (`writeSurfaceGpuRootHidden`, `surface-opacity.ts`). Pinned by the bench's `rootHidden*`
   rows (`docs/gpu-bench-surface.md`).
@@ -48,13 +48,14 @@ they say more.
   shape-trap tail frozen at 336/624 ending at
   `SURFACE_GPU_PARAMS_TRAP_BYTES` 400 / `SURFACE_GPU_PARAMS4_TRAP_BYTES`
   688, the plane region declared and zero-filled beneath it.
-  FIFTEEN KERNEL CORES — the seven descent/forward cores below plus the
-  sphereInv(4), finite(4), menger(4) and sphaira(4) pairs documented in
+  THIRTEEN KERNEL CORES — the seven descent/forward cores below plus the
+  sphereInv(4), menger(4) and sphaira(4) pairs documented in
   their own module-doc sections; recount the module before asserting any
   total.
   Glass calls the forward and subject estimator kernels as a WGSL library.
   Its group 1 reuses the Surface params and tables at their frozen offsets.
-  Existing Surface entry points keep their generated shader bytes.
+  The retained WGSL offsets stay fixed. Exact sphere-inversion March and
+  Shade match the pre-removal source in both dimensions.
   `core:"affine"` emits the width-4 A/B + validity-slot REFINED ladder
   (mirrors `estimateDistanceRefined`; width/sharedFrontier/bnbStage2/
   shadeDeWidth inert) beside the fold frontier, picked off `deHasFolds`
@@ -123,7 +124,7 @@ they say more.
   no horizon inside the shell), `surface-compute.ts` pricing PLANE
   terminals in the hit-priced queue. The lift's no-new-shader-text
   argument and the floor's ball choice are the module doc's.
-  All fifteen share the public `surfaceDE(pIn, cutoff, li)` signature, so
+  All thirteen share the public `surfaceDE(pIn, cutoff, li)` signature, so
   the Modes are textually identical whichever core is picked. And
   `lens:true` wraps EITHER descent core in `descendLens`'s fold-FINAL
   branch sweep — the body token-renames to `surfaceDECore` and the

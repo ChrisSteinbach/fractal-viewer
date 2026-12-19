@@ -214,6 +214,38 @@ function baseSnapshot(): SceneSnapshot {
 // Round-trip
 // ---------------------------------------------------------------------------
 
+describe("links from before the rounded Glass renderer", () => {
+  it("loads the old Menger glass block as the plain fractal", () => {
+    const plain = baseSnapshot();
+    plain.transforms[0].scale = [0.3333, 0.3333, 0.3333];
+    const raw = {
+      ...decodePayload(encodeScene(plain)),
+      ...decodePayload(
+        "eyJmaW5pdGVTb2xpZCI6eyJzaGFwZSI6Im1lbmdlciIsImxldmVsIjoyfX0=",
+      ),
+    };
+    const link = "v1=" + b64url(JSON.stringify(raw));
+    expect(decodeScene(link)).toEqual(decodeScene(encodeScene(plain)));
+  });
+
+  it("loads the old per-map Glass finish as the plain fractal", () => {
+    const plain = baseSnapshot();
+    const raw = {
+      ...decodePayload(encodeScene(plain)),
+      transforms: [
+        {
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [0.5, 0.5, 0.5],
+          optics: { model: "dielectric", ior: 1.65 },
+        },
+      ],
+    };
+    const link = "v1=" + b64url(JSON.stringify(raw));
+    expect(decodeScene(link)).toEqual(decodeScene(encodeScene(plain)));
+  });
+});
+
 describe("encodeScene / decodeScene round-trip", () => {
   it("recovers all snapshot fields after encode → decode", () => {
     const s = baseSnapshot();
@@ -1800,323 +1832,6 @@ describe("decodeScene transform finish", () => {
     const payload = decodePayload(encodeScene(s));
     const transforms = payload.transforms as Record<string, unknown>[];
     expect("finish" in transforms[0]).toBe(false);
-  });
-});
-
-describe("decodeScene transform optics", () => {
-  it("round-trips a transform with the model selector and a scale", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", scale: 2.5 },
-        },
-      ],
-    };
-    const result = decodeScene(encodeScene(s));
-    expect(result!.transforms[0].optics).toEqual({
-      model: "dielectric",
-      scale: 2.5,
-    });
-  });
-
-  it("round-trips a selector with no scale, leaving the scale to its default", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric" },
-        },
-      ],
-    };
-    const result = decodeScene(encodeScene(s));
-    expect(result!.transforms[0].optics).toEqual({ model: "dielectric" });
-  });
-
-  it("round-trips the optical selector in a NON-FLAT document, beside its w extension", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          w: { scale: 2, rotation: { xw: 0.35 } },
-          optics: { model: "dielectric", scale: 0.75 },
-        },
-      ],
-    };
-    const result = decodeScene(encodeScene(s));
-    expect(result!.transforms[0].optics).toEqual({
-      model: "dielectric",
-      scale: 0.75,
-    });
-    expect(result!.transforms[0].w?.rotation).toEqual({ xw: 0.35 });
-  });
-
-  it("encodes with no optics key at all when the transform carries none", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-        },
-      ],
-    };
-    const payload = decodePayload(encodeScene(s));
-    const transforms = payload.transforms as Record<string, unknown>[];
-    expect("optics" in transforms[0]).toBe(false);
-  });
-
-  it("a legacy document with an explicit transmit still encodes byte-identically after the field existed", () => {
-    const legacy: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          finish: { transmit: 0.9 },
-        },
-      ],
-    };
-    // The same document with the optics field PRESENT-but-absent cannot be
-    // built in TS; instead pin the legacy encoding against a re-encode of
-    // its own decode — no silent migration on open/save.
-    const decoded = decodeScene(encodeScene(legacy))!;
-    expect(encodeScene(decoded)).toBe(encodeScene(legacy));
-    expect(decoded.transforms[0].optics).toBeUndefined();
-    expect(decoded.transforms[0].finish).toEqual({ transmit: 0.9 });
-  });
-
-  it("drops the whole optics block for an unknown model id, the future-document-on-old-binary case", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "layered", scale: 2 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result).not.toBeNull();
-    expect(result!.transforms[0].optics).toBeUndefined();
-  });
-
-  it("keeps the selector and drops only a malformed scale", () => {
-    for (const scale of ["wide", null, true, Number.NaN]) {
-      const raw = {
-        ...baseSnapshot(),
-        transforms: [
-          {
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [0.5, 0.5, 0.5],
-            optics: { model: "dielectric", scale },
-          },
-        ],
-      };
-      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-      expect(result, `scale = ${JSON.stringify(scale)}`).not.toBeNull();
-      expect(
-        result!.transforms[0].optics,
-        `scale = ${JSON.stringify(scale)}`,
-      ).toEqual({ model: "dielectric" });
-    }
-  });
-
-  it("drops the whole optics block for a missing or non-string model", () => {
-    for (const model of [undefined, 1, null, "DIELECTRIC"]) {
-      const raw = {
-        ...baseSnapshot(),
-        transforms: [
-          {
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [0.5, 0.5, 0.5],
-            optics: { model, scale: 2 },
-          },
-        ],
-      };
-      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-      expect(result, `model = ${JSON.stringify(model)}`).not.toBeNull();
-      expect(
-        result!.transforms[0].optics,
-        `model = ${JSON.stringify(model)}`,
-      ).toBeUndefined();
-    }
-  });
-
-  it("keeps an out-of-band but finite scale through decode untouched, without clamping", () => {
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", scale: 1e-6 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].optics).toEqual({
-      model: "dielectric",
-      scale: 1e-6,
-    });
-  });
-
-  it("round-trips a distortion beside the selector and scale", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", scale: 1.5, distortion: 0.08 },
-        },
-      ],
-    };
-    const result = decodeScene(encodeScene(s));
-    expect(result!.transforms[0].optics).toEqual({
-      model: "dielectric",
-      scale: 1.5,
-      distortion: 0.08,
-    });
-  });
-
-  it("keeps the selector and drops only a malformed distortion", () => {
-    for (const distortion of ["wide", null, true, Number.NaN]) {
-      const raw = {
-        ...baseSnapshot(),
-        transforms: [
-          {
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [0.5, 0.5, 0.5],
-            optics: { model: "dielectric", distortion },
-          },
-        ],
-      };
-      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-      expect(
-        result,
-        `distortion = ${JSON.stringify(distortion)}`,
-      ).not.toBeNull();
-      expect(
-        result!.transforms[0].optics,
-        `distortion = ${JSON.stringify(distortion)}`,
-      ).toEqual({ model: "dielectric" });
-    }
-  });
-
-  it("round-trips an authored glass index beside the selector", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", ior: 1.7 },
-        },
-      ],
-    };
-    const wire = encodeScene(s);
-    const decoded = decodeScene(wire)!;
-    expect(decoded.transforms[0].optics).toEqual({
-      model: "dielectric",
-      ior: 1.7,
-    });
-    // Re-encode is byte-identical — the field rides the round4 precision
-    // and no "is classic" early return ever drops it (its absence is the
-    // only classic state).
-    expect(encodeScene(decoded)).toBe(wire);
-  });
-
-  it("keeps the selector and drops only a malformed glass index", () => {
-    for (const ior of ["wide", null, true, Number.NaN]) {
-      const raw = {
-        ...baseSnapshot(),
-        transforms: [
-          {
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [0.5, 0.5, 0.5],
-            optics: { model: "dielectric", ior },
-          },
-        ],
-      };
-      const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-      expect(result, `ior = ${JSON.stringify(ior)}`).not.toBeNull();
-      expect(
-        result!.transforms[0].optics,
-        `ior = ${JSON.stringify(ior)}`,
-      ).toEqual({ model: "dielectric" });
-    }
-  });
-
-  it("keeps an out-of-band but finite glass index through decode untouched", () => {
-    // The band is the RESOLVER's, not persistence's: an out-of-band index
-    // survives decode (a future version may widen it) and the resolver
-    // refuses the block there — never a silent clamp at the wire.
-    const raw = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", ior: 0.5 },
-        },
-      ],
-    };
-    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
-    expect(result!.transforms[0].optics).toEqual({
-      model: "dielectric",
-      ior: 0.5,
-    });
-  });
-
-  it("a legacy optics document (selector + scale, no distortion) re-encodes byte-identically", () => {
-    const s: SceneSnapshot = {
-      ...baseSnapshot(),
-      transforms: [
-        {
-          id: 0,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0],
-          scale: [0.5, 0.5, 0.5],
-          optics: { model: "dielectric", scale: 2 },
-        },
-      ],
-    };
-    const wire = encodeScene(s);
-    const decoded = decodeScene(wire)!;
-    expect(encodeScene(decoded)).toBe(wire);
-    expect(decoded.transforms[0].optics).toEqual({
-      model: "dielectric",
-      scale: 2,
-    });
   });
 });
 
@@ -8613,104 +8328,6 @@ describe("sphere-inversion codec (the scene's sphere-inversion block)", () => {
     expect(toSnapshot(state).sphereInversion).toEqual(block);
     const cleared = fromSnapshot(baseSnapshot(), state);
     expect(cleared.sphereInversion).toBeUndefined();
-  });
-});
-
-describe("finite-solid codec (the scene's finite-solid block)", () => {
-  it("encodes a scene without the block byte-identically to one predating the field", () => {
-    const s = baseSnapshot();
-    const withUndefined = { ...s, finiteSolid: undefined };
-    expect(encodeScene(withUndefined)).toBe(encodeScene(s));
-    expect(decodeScene(encodeScene(s))!.finiteSolid).toBeUndefined();
-  });
-
-  it("round-trips an authored block exactly", () => {
-    const block = { shape: "hyperMenger", level: 2 };
-    expect(
-      decodeScene(encodeScene({ ...baseSnapshot(), finiteSolid: block }))!
-        .finiteSolid,
-    ).toEqual(block);
-  });
-
-  it("preserves a refused block verbatim through decode then encode: unknown shape, out-of-band level and a future field", () => {
-    const block = {
-      shape: "sponge",
-      level: 9,
-      warp: [1, { nested: null }],
-    } as unknown as SceneSnapshot["finiteSolid"];
-    const hash = encodeScene({ ...baseSnapshot(), finiteSolid: block });
-    const decoded = decodeScene(hash)!;
-    expect(decoded.finiteSolid).toEqual(block);
-    expect(encodeScene(decoded)).toBe(hash);
-  });
-
-  it("keeps the authored key order, so a re-encoded hash is byte-identical", () => {
-    const hash = encodeScene({
-      ...baseSnapshot(),
-      finiteSolid: { level: 2, shape: "menger" },
-    });
-    expect(encodeScene(decodeScene(hash)!)).toBe(hash);
-    expect(Object.keys(decodeScene(hash)!.finiteSolid!)).toEqual([
-      "level",
-      "shape",
-    ]);
-  });
-
-  it("drops a value that cannot be a block (array, scalar, null) to absent without rejecting the scene", () => {
-    for (const raw of [[1, 2], 5, "menger", null]) {
-      const body = encodeScene(baseSnapshot())
-        .slice(3)
-        .replace(/-/g, "+")
-        .replace(/_/g, "/");
-      const json = JSON.parse(
-        atob(body + "=".repeat((4 - (body.length % 4)) % 4)),
-      ) as Record<string, unknown>;
-      json.finiteSolid = raw;
-      const hash =
-        "v1=" +
-        btoa(JSON.stringify(json))
-          .replace(/\+/g, "-")
-          .replace(/\//g, "_")
-          .replace(/=+$/, "");
-      const decoded = decodeScene(hash);
-      expect(decoded).not.toBeNull();
-      expect(decoded!.finiteSolid).toBeUndefined();
-    }
-  });
-
-  it("carries the block through toSnapshot and fromSnapshot, and a block-less snapshot clears a base session's block", () => {
-    const block = { shape: "menger", level: 2 };
-    const state = fromSnapshot(
-      { ...baseSnapshot(), finiteSolid: block },
-      initialState(true),
-    );
-    expect(state.finiteSolid).toEqual(block);
-    expect(toSnapshot(state).finiteSolid).toEqual(block);
-    const cleared = fromSnapshot(baseSnapshot(), state);
-    expect(cleared.finiteSolid).toBeUndefined();
-  });
-
-  it("writes the maps' geometry lossless while the block is present: 1/3 must survive reload for the construction gate", () => {
-    const third = { ...baseSnapshot() };
-    third.transforms = third.transforms.map((t) => ({
-      ...t,
-      scale: [1 / 3, 1 / 3, 1 / 3] as [number, number, number],
-    }));
-    // Without the block the wire rounds to 4 decimals (the compact v1
-    // contract): 1/3 -> 0.3333, and the decoded map is NOT the exact
-    // third-contraction the finite admission requires.
-    const plain = decodeScene(encodeScene(third))!;
-    expect(plain.transforms[0].scale[0]).toBeCloseTo(0.3333, 12);
-    expect(plain.transforms[0].scale[0]).not.toBe(1 / 3);
-    // With the block the same map rides the wire losslessly — the swirl
-    // final's own lossless-geometry rule, one admission over.
-    const glass = decodeScene(
-      encodeScene({ ...third, finiteSolid: { shape: "menger", level: 2 } }),
-    )!;
-    expect(glass.transforms[0].scale[0]).toBe(1 / 3);
-    expect(encodeScene(glass)).toBe(
-      encodeScene({ ...third, finiteSolid: { shape: "menger", level: 2 } }),
-    );
   });
 });
 

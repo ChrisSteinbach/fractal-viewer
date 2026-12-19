@@ -69,7 +69,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
-import { traceFrames } from "./lib/finite-glass-trace.mjs";
+import { traceFrames } from "./lib/surface-transport-trace.mjs";
 import {
   CLIPBOARD_STUB,
   READ_MENU_GROUP,

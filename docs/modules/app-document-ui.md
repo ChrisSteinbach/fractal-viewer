@@ -43,7 +43,7 @@ they say more.
 - `preset-load.ts` — `presetLoadState`, the whole document edit a preset
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
-  room, backdrop). Some tables apply both ways and clear what the preset
+  room, backdrop, Glass look). Some tables apply both ways and clear what the preset
   lacks; the room and palette tables only ever set. That clear is
   `clearCompositionBlocks`, which the Surprise Me roll (and so Drift) also
   runs; the chain twist and the depth lift have no preset table and are
@@ -56,7 +56,7 @@ they say more.
 - `preset-morph-marks.ts` — the preset menu's morph marks, the words and
   the documents. `presetMenuArrival` is the document a menu entry's load
   authors over a scene: `presetLoadState` for a preset, and for a Lit
-  interiors or Glass transmission starter its own scene, applied over the
+  interiors starter its own scene, applied over the
   current one as a scene load applies it. The camera is no part of it (a
   snapshot carries no pose), so a mark is kept per keyframe and arrival,
   never per orbit. `presetMorphMarkLabel` appends
@@ -292,13 +292,11 @@ they say more.
   PRESETS AGAINST HAND ENTRY (every preset's values set against the
   panel's grids): linear rows equal the wire, so 1/3 and irrational vertices
   type to the same document, except where the document is written at full
-  precision (a pure swirl final, a finite-solid block). Degrees are coarser
+  precision (a pure swirl final). Degrees are coarser
   than the wire, and the swirl Radius (3 decimals) with the variation weight
   (2) cannot land the swirl showcases' exact lens — their 0.27/0.47 are the
   final's Scale, not its Radius. The coarser degrees are an accepted limit. The shape trap's rotation
-  rows take 3 decimals of a degree, so every stored angle types back. A 1/3 sponge rounded to 0.3333 makes a
-  gapped glass solid. The panel writes only the shape-less
-  `{level}` finite-solid block, never the glass presets' `{shape, level}`.
+  rows take 3 decimals of a degree, so every stored angle types back.
   Slider spans are not domains: positions, variation weights and flat scales
   past them are typed through `widenToDraft` (post Scale keeps its floor).
   Nothing is missing for the preset backdrops, the

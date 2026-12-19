@@ -9,13 +9,7 @@ export type PanelDimension = "flat" | "nonFlat";
  * next-entry routing are different facts. The sphairahedron family reports
  * ONE kind for both dimensions (the sphereInversion convention). */
 export type SurfaceSessionKind =
-  | "ifs"
-  | "escape"
-  | "bulb"
-  | "sphereInversion"
-  | "finiteSolid"
-  | "menger"
-  | "sphairahedron";
+  "ifs" | "escape" | "bulb" | "sphereInversion" | "menger" | "sphairahedron";
 
 export interface PanelContext {
   renderMode: RenderMode;

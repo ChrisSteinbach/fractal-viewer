@@ -19,7 +19,7 @@ import {
   type SurfaceDE4,
   type SurfaceDE4Map,
 } from "../fractal/surface-de-4d";
-import { resolveSurfaceMaterial } from "../fractal/surface-material-wire";
+
 import { resolveTiling, type ResolvedTiling } from "../fractal/tiling";
 import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
 import {
@@ -31,7 +31,6 @@ import {
   setBulbSystem,
   setMengerSystem,
   setEscapeSystem,
-  setSurfaceMaterials,
   setSurfaceSystem,
   surfaceSystemVariant,
 } from "./surface-material";
@@ -773,33 +772,6 @@ describe("forward GLSL in-place retarget", () => {
       ),
     ).toMatch(/post-affine/);
     expect(snapshot(material)).toEqual(before);
-  });
-
-  it("refuses while a refused optics flip leaves the gate stale, which an install clears", () => {
-    const de = buildEscapeDE([mandelbox([0.4, 0.3, 0.2])]);
-    const material = createSurfaceMaterial();
-    setEscapeSystem(material, de, [1, 0, 0]);
-    const dielectric = resolveSurfaceMaterial(
-      undefined,
-      undefined,
-      { model: "dielectric" },
-      2,
-    );
-    // The forward arms refuse the transport, but only after the gate flipped.
-    expect(() =>
-      setSurfaceMaterials(material, {
-        slots: [dielectric],
-        finish: false,
-        pattern: false,
-        optics: true,
-      }),
-    ).toThrow(/forward-orbit/);
-    const before = snapshot(material);
-
-    expect(retargetEscapeSystem(material, de, [1, 0, 0])).toMatch(/optics/);
-    expect(snapshot(material)).toEqual(before);
-    setEscapeSystem(material, de, [1, 0, 0]);
-    expect(material.defines.SURFACE_OPTICS).toBeUndefined();
   });
 
   it("retargets a bulb without relinking, and refuses onto the escape arm", () => {

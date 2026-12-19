@@ -75,17 +75,10 @@ import {
   type ScratchScene,
 } from "./scratch-scene";
 import type { SurfaceRouteKind } from "../surface-eligibility";
-import { finiteEnvelopeEvidenceFailures } from "./surface-transport-envelope";
+
 import {
-  finiteTransportChunkFailures,
-  type FiniteTransportChunkArm,
-  type FiniteTransportChunkRow,
-} from "./finite-transport-chunks";
-import {
-  FINITE_TRANSPORT_CHUNK_PATHS,
   SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS,
   TRANSPORT_PATH_BYTES,
-  finiteTransportWorkBytes,
   transportWorkBytes,
   transportLogDataBytes,
   transportLogIndexBytes,
@@ -125,7 +118,6 @@ import {
   analyzeBulbSystem,
   buildBulbDE,
   BULB_ITERATIONS,
-  BULB_STEP_SCALE,
   estimateBulbDistance,
 } from "../../fractal/bulb-de";
 import type { BulbDE } from "../../fractal/bulb-de";
@@ -169,11 +161,9 @@ import {
 import { resolveShapeTrap, shapeTrapLocalSdf } from "../../fractal/shape-trap";
 import type { ResolvedShapeTrap } from "../../fractal/shape-trap";
 import {
-  ORBIT_RING_SHAPE,
   PEACE_SIGN_SHAPE,
   SHAPE_MARCH_SAFETY,
   shapeMeshIds,
-  type ShapeSpec,
 } from "../../fractal/shapes";
 import { activeMeshSdfAtlas } from "../../fractal/mesh-sdf-atlas-cache";
 import type { EscapeDE } from "../../fractal/escape-de";
@@ -205,7 +195,6 @@ import { buildPaletteLUT } from "../../fractal/palette";
 import type { FlamePaletteId } from "../../fractal/palette";
 import {
   barnsleyFern,
-  defaultTransforms,
   mengerSponge,
   doubleRotation,
   fernSpongeIsolated,
@@ -213,7 +202,6 @@ import {
   gearworks,
   hyperfern,
   hyperkifs,
-  hyperMengerSpongeTransforms,
   mandelboxKifs,
   pentatope,
   PRESET_SCHEDULES,
@@ -248,11 +236,7 @@ import type {
   SurfaceDE,
   SurfaceDistanceSample,
 } from "../../fractal/surface-de";
-import {
-  condensationDistance3,
-  condensationMeshDeclaredStrideCap,
-  condensationSignedDistance4,
-} from "../../fractal/condensation-de";
+
 import {
   analyzeSurfaceSystem4,
   buildSurfaceDE4,
@@ -304,9 +288,6 @@ import {
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_RAY_PLANE,
   SURFACE_GPU_SHADE_BYTES,
-  SURFACE_GPU_SHADE_OPTICS_BYTES,
-  SURFACE_GPU_TRANSPORT_CHAIN_CAP,
-  SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS,
   SURFACE_GPU_TRANSPORT_COMPLETE,
   SURFACE_GPU_TRANSPORT_INVALID,
   SURFACE_GPU_TRANSPORT_PENDING,
@@ -328,8 +309,6 @@ import {
   packSurfaceGpuMaps4,
   packSurfaceGpuOpticsMaps,
   packSurfaceGpuParams,
-  packSurfaceGpuParamsFinite,
-  packSurfaceGpuParamsFinite4,
   packSurfaceGpuShade,
   surfaceDeKernelWgsl,
   surfaceGpuWorkgroupBytes,
@@ -345,59 +324,24 @@ import type {
 } from "../../fractal/surface-de-gpu";
 import {
   DIELECTRIC_ABSORPTION,
-  DIELECTRIC_ANCHOR_ENVELOPE_REL,
   DIELECTRIC_CROSSING_EPS_REL,
   DIELECTRIC_DISTORTION_NORMAL_REL,
-  DIELECTRIC_ENVIRONMENT_BOUND,
   DIELECTRIC_IOR,
   DIELECTRIC_INITIAL_BRANCH_THETA,
-  DIELECTRIC_REPLAY_PASSES,
-  dielectricBeerThroughput,
-  dielectricBranchBound,
-  dielectricFresnel,
-  dielectricRefract,
 } from "../../fractal/surface-dielectric";
-import {
-  FINITE_SOLID_HALF_EXTENT,
-  FINITE_SOLID_IDENTITY_POSE,
-  analyzeFiniteSolidGeneral,
-  buildFiniteSolidConstruction,
-  finiteSolidDisplayDistance,
-  finiteSolidBoundingRadius,
-  finiteSolidGeneralBoundingRadius,
-  finiteSolidGeneralDisplayDistance,
-  finiteSolidIntervals,
-  finiteSolidPose,
-  type FiniteSolidAnchor,
-  type FiniteSolidPose,
-} from "../../fractal/finite-solid";
-import {
-  finiteSolidDdaF32,
-  finiteSolidGeneralDdaF32,
-} from "../../fractal/surface-finite-solid-gpu";
-import {
-  buildFiniteSolidOpaqueContent,
-  finiteSolidOpaqueDistance,
-} from "../../fractal/finite-solid-composite";
 import {
   transportBoundaryQueryCPU,
   transportShadowVisibilityCPU,
-  transportFiniteGeneralBoundaryQueryCPU,
   transportSolidBoundaryQueryCPU,
   transportTerminalDisplacementCPU,
   transportOpticalNormal,
-  transportCompositeOpaqueMarch,
-  transportOpaqueControlRadiance,
   transportTraceCPU,
-  type TransportFixtureMedia,
   type TransportQueryFn,
 } from "./surface-transport-fixture";
 import type { ResolvedSurfaceMaterial } from "../../fractal/surface-material-wire";
 import type {
   TransportBoundaryKind,
   TransportBoundaryResult,
-  TransportFiniteBoundaryResult,
-  TransportFiniteQueryFn,
   TransportFixtureSystem,
   TransportTraceStatus,
 } from "./surface-transport-fixture";
@@ -442,18 +386,7 @@ import {
   surfaceRootHiddenTeeth,
   surfaceRootVisibleTwin,
 } from "./root-hidden";
-import { composeAffine } from "../../fractal/affine";
-import {
-  buildCondensationSolid3,
-  condensationSolidContains3,
-  condensationSolidSignedDistance3,
-} from "../../fractal/condensation-solid";
-import {
-  buildCondensationSolid4,
-  condensationSolidContains4,
-  condensationSolidSignedDistance4,
-} from "../../fractal/condensation-solid-4d";
-import { condensationSolidWire } from "../../fractal/condensation-solid-gpu";
+
 import { runSurfaceEmitterOnlyAgreement } from "./condensation-emitter-only";
 import { runSphereInversionBench } from "./sphere-inversion-legs";
 import {
@@ -513,7 +446,6 @@ import type { SurfaceMaterialSlots } from "../../fractal/surface-material-wire";
 import {
   ifsShadeSlots,
   sphereInversionShadeSlots,
-  surfaceForwardSlot,
   surfaceSlotColors,
   surfaceSlotMaterials,
   surfaceTrapIndices,
@@ -5391,31 +5323,8 @@ interface SurfaceSectionConfig {
    * cost-sweep path. Its verdict is "fail" or "skipped", never "pass": a run
    * that skipped every other leg certifies nothing about the section. */
   sphereInversionOnly: boolean;
-  /** Opt-in (`--surface-transport-only=<backend>`,
-   * `surfaceTransportOnly=<backend>`): run ONLY that backend's transport
-   * agreement legs after the canary arms — the iteration path for a
-   * transport backend (the general curved solid rides `closedSolid`). Its
-   * verdict is "fail" or "skipped", never "pass", like the
-   * sphere-inversion-only path. Absent runs the whole section. */
+  /** Run only the signed sphere agreement after the device canary. */
   transportOnly: SurfaceTransportLegBackend | undefined;
-  /** The fold transport leg's A/B override (`--surface-fold-transport-probe`,
-   * `surfaceFoldTransportProbe`): the leg itself always gates at
-   * {@link SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS}; `1` is the private
-   * frontier arm (the shipped default) and `shared` the workgroup-shared
-   * (LDS) arm — the frontier-spill refutation's instrument. */
-  foldTransportProbe: "" | "1" | "shared";
-  /** With {@link foldTransportProbe}: the leg's processed-path cap
-   * (`--surface-fold-transport-paths=N`). Default the measured fold cap;
-   * 8 and above re-reproduce the driver's job cut. */
-  foldTransportPaths: number;
-  /** Opt-in (`--surface-envelope-only=1`, `surfaceEnvelopeOnly=1`): run
-   * ONLY the optical-transport renderer envelope leg after the canary
-   * arms — the settle-line measurement path for the delegated
-   * feasibility lines, so a line move re-measures in minutes instead of
-   * paying the whole section. Real adapters only; software skips with
-   * the full run's note. Its verdict is "fail" or "skipped", never
-   * "pass", like the transport-only path. */
-  surfaceEnvelopeOnly: boolean;
   /** With {@link sphereInversionOnly} (`--surface-si-glass-envelope=1`,
    * `surfaceSiGlassEnvelope=1`): the curved-glass starters' renderer
    * envelope and depth curve, real adapters only. MEASURED, NOT GATED — a
@@ -6036,27 +5945,12 @@ function surfaceTransportAgreementNote(
 }
 
 interface SurfaceTransportAgreementRow {
-  core:
-    | SurfaceKernelConfig["core"]
-    | "finite"
-    | "finite4"
-    | "sphereInv"
-    | "sphereInv4";
+  core: SurfaceKernelConfig["core"] | "sphereInv" | "sphereInv4";
   /** The DE the leg drove (the section's own fixture system name). */
   system: string;
   /** The boundary backend the leg pinned ({@link SurfaceTransportLegSpec}). */
   backend: SurfaceTransportLegBackend;
-  /** Whether the row's agreement certifies OPTICAL soundness. The
-   * estimator rows on IFS fixtures are `"vacuous-inside"`: every inside
-   * path refuses on BOTH sides identically (the renderer envelope's
-   * structural finding), so the rows' agreement certifies arithmetic,
-   * not optical soundness — the renderer-envelope leg's wording. The
-   * closed-solid rows are `"resolving"`: their inside paths traverse the
-   * signed union field, so the agreement certifies the thing glass
-   * needs. The finite-solid rows are `"resolving"` in the same sense:
-   * their inside paths walk the exact DDA over the finite cell grid,
-   * with the full anchor contract carried in and out. */
-  opticsSoundness: "vacuous-inside" | "resolving";
+  opticsSoundness: "resolving";
   compileMs: number;
   /** Total control queries dispatched: one trace + two boundary probes
    * per hit ray (padded to the workgroup multiple for dispatch). */
@@ -6091,7 +5985,6 @@ interface SurfaceTransportAgreementRow {
 interface SurfaceDeResults {
   /** Exact finite camera-boundary status/depth versus independent f64
    * occupied-cell interval unions, through the real marchRays entry. */
-  finitePrimaryAgreement?: SurfaceFinitePrimaryRow[];
   /** The sphere-inversion cores' legs (`sphere-inversion-legs.ts`):
    * compile matrix, eval agreement, march agreement, production frames and
    * eval timing. Any gate failure fails the section. */
@@ -6295,7 +6188,6 @@ interface SurfaceDeResults {
   };
   /** Raw per-AA finite continuation equivalence, including intentional
    * processed-limit refusals. Runs on both hardware and software adapters. */
-  finiteTransportChunks?: FiniteTransportChunkRow[];
   /** Skipped configs/systems, WGSL compile errors (verbatim), and other
    * per-run context — never silent. */
   notes: string[];
@@ -7486,23 +7378,9 @@ function parseSurfaceConfig(params: URLSearchParams): SurfaceSectionConfig {
     aff4Sweep: params.get("surfaceAff4Sweep") === "1",
     planeFrame: params.get("surfacePlaneFrame") === "1",
     sphereInversionOnly: params.get("surfaceSphereInversionOnly") === "1",
-    transportOnly: (["estimator", "closedSolid", "finiteSolid"] as const).find(
+    transportOnly: (["sphereInversion"] as const).find(
       (b) => b === params.get("surfaceTransportOnly"),
     ),
-    foldTransportProbe: ((): "" | "1" | "shared" => {
-      const v = params.get("surfaceFoldTransportProbe");
-      return v === "shared" ? "shared" : v === "1" ? "1" : "";
-    })(),
-    foldTransportPaths: (() => {
-      const v = Number.parseInt(
-        params.get("surfaceFoldTransportPaths") ?? "",
-        10,
-      );
-      return Number.isInteger(v) && v >= 1
-        ? v
-        : SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS;
-    })(),
-    surfaceEnvelopeOnly: params.get("surfaceEnvelopeOnly") === "1",
     siGlassEnvelope: params.get("surfaceSiGlassEnvelope") === "1",
     siExactNormal: params.get("surfaceSiExactNormal") === "1",
     siJointOff: params.get("surfaceSiJointOff") === "1",
@@ -10491,29 +10369,9 @@ async function acquireSurfaceDevice(
  * caller's: queries are padded to a workgroup multiple so `gid.x` never
  * indexes past the array.
  */
-/** The transport control entry, per boundary backend: the emitted
- * `transportNextBoundary` signature carries the caller-carried medium
- * only under the closed-solid backend (the estimator query is
- * sign-agnostic), so the mode-1 call site interpolates it; the
- * finite-solid backend's mode 1 is the DDA's own signature (the caller
- * carries the full anchor contract, and the medium claim rides `inside`).
- * The `inside` word rides the query record's last slot (offset 92 of the
- * 96-byte stride) in BOTH backends; the estimator legs pack 0 and never
- * read it. The estimator and closed-solid emissions are byte-identical to
- * their pre-finite text: only the two struct tails and the mode-1 body
- * are backend-conditional, and the finite backend's extra fields extend
- * the strides (query 128 → 192, result 64 → 96) without moving an older
- * offset. */
 export function surfaceTransportControlWgsl(
   backend: SurfaceTransportLegBackend,
   fieldProbe = backend === "sphereInversion",
-  /** The GENERAL word-tree walk's FiniteBoundary carries the media
-   * transition lanes; the grid DDA's struct does not, so its mode-1
-   * result leaves the spare lanes zero. */
-  general = false,
-  /** The chainDump emission adds a dbgSlot parameter to transportTrace;
-   * the control's mode-0 call passes its own dispatch lane. */
-  chainDump = false,
   /** The entry's workgroup size — MUST match the leg kernel's
    * `workgroupSize` option: one module, and under the shared frontier the
    * workgroup arrays are sized `width * workgroupSize`, so a control entry
@@ -10524,7 +10382,6 @@ export function surfaceTransportControlWgsl(
   // signature (the caller-carried medium) and its shadow/terminal helpers,
   // so the control's call sites are the closed-solid ones verbatim.
   const solid = surfaceTransportSignedBackend(backend);
-  const finite = backend === "finiteSolid";
   return `
 struct ControlQuery {
   origin: vec3f,
@@ -10549,38 +10406,13 @@ struct ControlQuery {
   // pass it through; zero on every probe that pins the straight terminal.
   // Fills the 128-byte stride's last word (offset 116); the stride does
   // not move.
-  distortion: f32,${
-    finite
-      ? `
-  // The finite-solid DDA's caller-carried anchor (the oracle's
-  // FiniteSolidAnchor): the snapped intrinsic intersection point, the
-  // tied-plane mask, and the tied-plane / post-incident cell indices —
-  // the anchored restart consumes the anchor, never a point. The
-  // intrinsic point rides all four components (the w slot the 3D/4D DDA
-  // lift reads xyz from); auto-layout puts the four fields at
-  // 128/144/160/176, so this backend's query stride is 192.
-  finiteIntrinsic: vec4f,
-  finiteMask: u32,
-  finitePlanes: vec4i,
-  finiteCells: vec4i,`
-      : ""
-  }
+  distortion: f32,
 }
 struct ControlResult {
   a: vec4f,
   b: vec4f,
   c: vec4f,
-  d: vec4f,${
-    finite
-      ? `
-  // The DDA's anchor out (mode 1 only): the intrinsic point, then the
-  // mask + plane indices, then the cell indices — the comparison's
-  // continuation-state pins. Result stride 96; the other backends'
-  // results stay four lanes (stride 64).
-  e: vec4f,
-  f: vec4f,`
-      : ""
-  }
+  d: vec4f,
 }
 @group(0) @binding(16) var<storage, read> controlQueries: array<ControlQuery>;
 @group(0) @binding(17) var<storage, read_write> controlResults: array<ControlResult>;
@@ -10592,43 +10424,13 @@ fn controlTransport(
   let q = controlQueries[gid.x];
   var r: ControlResult;
   if (q.mode == 1u) {
-${
-  finite
-    ? `    // The finite-solid DDA: the caller carries the full anchor contract
-    // (inert until anchorPresent) and the medium claim rides inside.
-    let hit = transportFiniteBoundary(q.origin, q.dir, q.anchorPresent, q.finiteIntrinsic, q.finiteMask, q.finitePlanes, q.finiteCells, q.inside);
-    r.a = vec4f(f32(hit.kind), f32(hit.reason), hit.t, 0.0);
-    r.b = vec4f(hit.normal, 0.0);
-    r.c = hit.anchorIntrinsic;
-    r.d = vec4f(f32(hit.anchorMask), f32(hit.anchorPlanes.x), f32(hit.anchorPlanes.y), f32(hit.anchorPlanes.z));
-    r.e = vec4f(f32(hit.anchorPlanes.w), f32(hit.anchorCells.x), f32(hit.anchorCells.y), f32(hit.anchorCells.z));
-    r.f = vec4f(f32(hit.anchorCells.w), ${general ? "f32(hit.fromMedium), f32(hit.toMedium), f32(hit.toBranch)" : "0.0, 0.0, 0.0"});${
-      general && chainDump
-        ? `
-    // THE WALK DUMP (the mode-1 diagnostic, the chainDump leg): the
-    // boundary walk's consumed endpoints — the enumeration the twin's
-    // trace prints on its own side. Two packed endpoints per lane,
-    // (bits(t), packed) bitcast; record 0 carries the totals.
-    {
-      let w = (gid.x * ${SURFACE_GPU_TRANSPORT_CHAIN_CAP}u) * ${SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS}u;
-      transportChain[w + 0u] = vec4f(f32(finTotal), f32(finPendingCount), finGroupT, select(0.0, 1.0, finStarted));
-      for (var e = 0u; e < 10u; e++) {
-        let x = select(0u, finE[e].x, e < finTotal);
-        let y = select(0u, finE[e].y, e < finTotal);
-        transportChain[w + 1u + e * 2u] = vec4f(bitcast<f32>(x), bitcast<f32>(y), 0.0, 0.0);
-      }
-      transportChain[w + 21u] = vec4f(f32(finOut.kind), f32(finOut.reason), f32(finOut.toMedium), select(0.0, 1.0, finStarted));
-    }`
-        : ""
-    }`
-    : `    let hit = transportNextBoundary(q.origin, q.dir, q.anchorPresent, q.anchorPoint, ${
-        solid ? "q.inside, q.eps, li" : "q.eps, li"
-      });
+${`    let hit = transportNextBoundary(q.origin, q.dir, q.anchorPresent, q.anchorPoint, ${
+  solid ? "q.inside, q.eps, li" : "q.eps, li"
+});
     r.a = vec4f(f32(hit.kind), f32(hit.reason), hit.t, 0.0);
     r.b = vec4f(hit.normal, 0.0);
     r.c = vec4f(0.0);
-    r.d = vec4f(0.0);`
-}
+    r.d = vec4f(0.0);`}
   } else if (q.mode == 2u) {
 ${
   solid
@@ -10669,7 +10471,7 @@ ${
       fieldProbe
         ? `
   } else if (q.mode == 4u) {
-    // The field probe (the sphere-inversion and condensation-solid legs):
+    // The sphere-inversion field probe:
     // the SIGNED field the query marches and the membership bit, at
     // q.origin — the real-driver half of each field's f32 argument.
     r.a = vec4f(transportSolidField(q.origin), select(0.0, 1.0, transportSolidContains(q.origin)), 0.0, 0.0);
@@ -10681,7 +10483,7 @@ ${
   } else {
     // The control probes anchor at the fixture's TRUE boundary, so the
     // trace's primary anchor skip is zero (the CPU twin's default).
-    let traced = transportTrace(q.origin, q.dir, q.theta, q.ior, q.radius, q.absorb, vec3f(0.25, 0.35, 0.45), li, q.distortion${chainDump ? ", gid.x" : ""});
+    let traced = transportTrace(q.origin, q.dir, q.theta, q.ior, q.radius, q.absorb, vec3f(0.25, 0.35, 0.45), li, q.distortion);
     r.a = vec4f(f32(traced.status), f32(traced.failure), f32(traced.reason), traced.residual);
     r.b = vec4f(traced.radiance, 0.0);
     r.c = vec4f(0.0);
@@ -11194,31 +10996,6 @@ const SURFACE_TRANSPORT_WG = 64;
  * the fold width is 14 arrays × width × WG × 4 B (fcX..fnCert), so WG 32
  * spends 21,504 B of the 32,768 B default `maxComputeWorkgroupStorageSize`
  * where WG 64 (43,008 B) would fail creation. */
-const SURFACE_TRANSPORT_SHARED_WG = 32;
-/**
- * The fold transport leg's processed-path cap — the measured bound of the
- * spill work (2026-10-05, RX 7900 XTX / radeonsi, quiet, certified): a
- * fold work-list trace costs ~250 ms per processed path (the unsigned
- * estimator's inside crawls — 192-step queries at ~150 µs/deep eval), and
- * the driver cuts a GPU job at ~2.0 s, so the surviving caps are 1
- * (63 ms) and 4 (1,019 ms); 8 was cut mid-dispatch and its readback came
- * back as the PENDING garbage of a reset ring, and 128 hung the same way.
- * Cap 4 exercises the work-list for real (the primary split's children
- * and grandchildren process, the stack reaches depth 3) and the leg's
- * agreement gates PASS there (radiance ≤ 7.3e-7, residual ≤ 7.5e-5,
- * normals ≤ 2.5e-3 against the f64 twin) — the certified row the earlier
- * refusal could not ship. The BEAD's suspected mechanism did not
- * reproduce: the workgroup-shared (LDS) frontier arm —
- * `--surface-fold-transport-probe=shared` — measured the boundary
- * dispatch 427 ms vs the private arm's 448 ms and hung the 128-path trace
- * identically, so the frontier's scratch residency is NOT the timeout's
- * cause; the timeout is the trace's total per-lane work (paths ×
- * 192-step crawls) at the spilled per-eval price every fold context
- * pays. Production routing keeps the fold refusal on the corrected
- * record: cap 4 bounds the WORK, not the wall — a slower driver multiplies
- * per-path cost past any fixed cap — and a resolving glass frame needs
- * thousands of paths per sample, which no bounded-cap invocation delivers. */
-const SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS = 4;
 /** One `ControlQuery`'s wire stride: three vec3f at their 16-byte
  * alignment, then eps/ior/radius at 44/48/52, absorb at its aligned 64,
  * theta/anchorPresent/mode/inside at 76/80/84/88, the mode-2 corridor's
@@ -11267,11 +11044,6 @@ const SURFACE_TRANSPORT_CHAIN_REPLAY_CAP = SURFACE_TRANSPORT_LEG_MAX_PATHS;
 /** The sphere-inversion legs' field arm: member points sampled per leg (each
  * also seeds a bisected pair toward the boundary). */
 const SURFACE_TRANSPORT_FIELD_PROBES = 600;
-/** The condensation-solid field probes' value gate: f32 rounding of the
- * same terms (condensation-solid-gpu.ts's f32 argument), relative to the
- * value plus an absolute floor at the boundary scale. */
-const CONDENSATION_SOLID_FIELD_REL_TOL = 1e-4;
-const CONDENSATION_SOLID_FIELD_ABS_TOL = 1e-5;
 /** Max excluded (chaos-flip) probes per forward leg before the leg fails:
  * the escape eval legs' own absolution-cap discipline — a fixture whose
  * every probe flips certifies nothing. */
@@ -11332,8 +11104,7 @@ const TRANSPORT_BOUNDARY_KIND_CODES: Record<TransportBoundaryKind, number> = {
 /** One leg's resolved fixture system + the kernel options and packers it
  * drives, assembled per core before any GPU work. */
 /** The transport legs' boundary backends. */
-type SurfaceTransportLegBackend =
-  "estimator" | "closedSolid" | "finiteSolid" | "sphereInversion";
+type SurfaceTransportLegBackend = "sphereInversion";
 
 /** The backends whose boundary query marches a SIGNED field with a
  * caller-carried medium — the closed-solid query's shape, which the
@@ -11342,26 +11113,13 @@ type SurfaceTransportLegBackend =
 function surfaceTransportSignedBackend(
   backend: SurfaceTransportLegBackend,
 ): boolean {
-  return backend === "closedSolid" || backend === "sphereInversion";
+  return backend === "sphereInversion";
 }
 
 interface SurfaceTransportLegSpec {
-  core:
-    | SurfaceKernelConfig["core"]
-    | "finite"
-    | "finite4"
-    | "sphereInv"
-    | "sphereInv4";
+  core: SurfaceKernelConfig["core"] | "sphereInv" | "sphereInv4";
   systemName: string;
-  /** The boundary backend this leg pins: `"estimator"` (the composed
-   * public estimator march — sound from OUTSIDE only, the envelope
-   * finding's own state), `"closedSolid"` (the signed closed-solid
-   * query, whose inside traversal resolves a refracted child) or
-   * `"finiteSolid"` (the exact DDA over the finite cell construction,
-   * whose full anchor contract rides the control wire both ways), or
-   * `"sphereInversion"` (the curved-glass backend: the family's signed field
-   * under the closed-solid query with the exact-membership crossing gate,
-   * which the twin carries through the fixture's `contains`). */
+  /** Exact membership and the signed field under the same rotor. */
   backend: SurfaceTransportLegBackend;
   options: SurfaceGpuKernelOptions;
   /** The kind's own params packer — the run params' `visibleRadius`/
@@ -11372,41 +11130,6 @@ interface SurfaceTransportLegSpec {
    * the finite pair — the control's auto layout then declares no binding
    * 1 at all). */
   packMaps: (() => Float32Array) | null;
-  /** The finite backend's CPU twin — the ONE closure every finite
-   * consumer shares (the trace twin's 9th argument, the boundary
-   * comparison's query, and the stability ensemble's wrapper). It is
-   * built where the construction and pose live (the leg's own push), so
-   * the runner never needs either. Absent on every other backend. */
-  finiteQuery?: TransportFiniteQueryFn;
-  /** The CONTRACTION realization of the finite twin (the same closure
-   * with the fused dot/row-times): the WGSL's `a*b + c` fuses to one
-   * rounding on a real driver, and the general walk's shared-wall ties
-   * sit inside the divergence — measured on the general Menger (the
-   * uncontracted pair differ 2.46e-7 against the 2.384e-7 tie, the
-   * contracted pair exactly 0), where the twin's phantom flip answers
-   * 0.0951 while the contracted kernel, the f64 oracle and the display's
-   * own point-medium rule all answer 0.5339. The ensembles run BOTH
-   * realizations and exclude a query they disagree on — the twin cannot
-   * bracket a contract-dependent kernel (the escape legs' pre-hoc
-   * exclusion shape). Absent on every other backend. */
-  finiteQueryFma?: TransportFiniteQueryFn;
-  /** The ORACLE REALIZATION of the finite twin (the f64 walk): the
-   * exclusion probe's second bracket end — the twin's fixed f32
-   * realization against the truth. A query whose twin diverges from the
-   * oracle beyond the pin tolerances cannot be certified by the twin:
-   * the kernel's own f32 realization (any driver's) may realize either
-   * side of the wire's own tie-straddling slivers (measured: the general
-   * Menger's shared wall, where the twin's two clip formulations differ
-   * by 2.46e-7 against the 2.384e-7 tie and its answer bifurcates to
-   * 0.0951 while the oracle, the kernel and the display's point-medium
-   * rule all answer 0.5339). Absent on every other backend. */
-  finiteQueryOracle?: TransportFiniteQueryFn;
-  /** The general finite legs' per-map MEDIA: the fixture's per-code
-   * materials and control opaque terminal (the trace twin's 10th
-   * argument), with `opticsSlots` the per-slot materials the kernel reads
-   * at binding 13 — one slot per map, an opaque slot's lanes zero. Absent
-   * on every single-material leg. */
-  media?: TransportFixtureMedia;
   opticsSlots?: ResolvedSurfaceMaterial[];
   /** The closed-solid legs' analytic control's chord: the through-lobe
    * probe's geometric path length through the fixture's emitter at
@@ -11429,11 +11152,6 @@ interface SurfaceTransportLegSpec {
    * grid cannot aim at. A ray that finds no primary hit THROWS: an extra
    * probe exists to exercise one named case, never to vanish. */
   extraProbes?: readonly { label: string; ro: Vec3; dir: Vec3 }[];
-  /** The general curved solid's legs: exact membership in the f64 solid
-   * for the FIELD probes (mode 4) only. It is not the fixture's
-   * `contains`, which would put the sphere-inversion membership gate into
-   * the twin's query while the closed-solid kernel carries none. */
-  fieldContains?: (p: Vec3) => boolean;
   /** Put the leg's probes through the ULP ensemble (the forward and finite
    * legs' pre-hoc classifier): a probe whose own twin disagrees with its
    * f32 neighbours is excluded and counted, capped. The general curved
@@ -11543,21 +11261,10 @@ function surfaceTransportTraceProbeStable(
   origin: Vec3,
   dir: Vec3,
   caps: { maxProcessedPaths: number; maxInterfaces: number },
-  finiteQuery?: TransportFiniteQueryFn,
   /** The signed backends' boundary query (the trace's 8th argument), so
    * the ensemble re-traces with the query the leg compares; absent, the
    * estimator query as before. */
   query?: TransportQueryFn,
-  /** The per-map media (general finite legs), threaded into every trace
-   * of the ensemble. */
-  media?: TransportFixtureMedia,
-  /** The CONTRACTION realization of the finite twin: its FULL trace must
-   * agree with the base's (status, residual 5e-3, radiance 3e-3) — a
-   * trace whose two twin realizations bifurcate cannot bracket any
-   * kernel realization (the leg field's doc). */
-  finiteQueryFma?: TransportFiniteQueryFn,
-  /** The ORACLE realization (the f64 walk): the bracket's second end. */
-  finiteQueryOracle?: TransportFiniteQueryFn,
 ): boolean {
   const material = {
     ior: DIELECTRIC_IOR,
@@ -11573,8 +11280,6 @@ function surfaceTransportTraceProbeStable(
     SURFACE_TRANSPORT_CONTROL_BG_LINEAR,
     caps,
     query,
-    finiteQuery,
-    media,
   );
   const agrees = (r: ReturnType<typeof transportTraceCPU>): boolean =>
     r.status === base.status &&
@@ -11592,54 +11297,11 @@ function surfaceTransportTraceProbeStable(
           SURFACE_TRANSPORT_CONTROL_BG_LINEAR,
           caps,
           query,
-          finiteQuery,
-          media,
         ),
       )
     ) {
       return false;
     }
-  }
-  if (
-    finiteQueryFma &&
-    !agrees(
-      transportTraceCPU(
-        fixture,
-        origin,
-        dir,
-        DIELECTRIC_INITIAL_BRANCH_THETA,
-        material,
-        SURFACE_TRANSPORT_CONTROL_BG_LINEAR,
-        caps,
-        query,
-        finiteQueryFma,
-        media,
-      ),
-    )
-  ) {
-    return false;
-  }
-  // THE ORACLE BRACKET (the trace): the twin's trace against the f64
-  // walk's — a trace whose twin diverges from the truth cannot be
-  // certified by the twin.
-  if (
-    finiteQueryOracle &&
-    !agrees(
-      transportTraceCPU(
-        fixture,
-        origin,
-        dir,
-        DIELECTRIC_INITIAL_BRANCH_THETA,
-        material,
-        SURFACE_TRANSPORT_CONTROL_BG_LINEAR,
-        caps,
-        query,
-        finiteQueryOracle,
-        media,
-      ),
-    )
-  ) {
-    return false;
   }
   return true;
 }
@@ -11661,37 +11323,21 @@ function surfaceTransportBoundaryProbeStable(
   anchorPresent: boolean,
   anchorPoint: Vec3,
   eps: number,
-  finiteQuery?: (origin: Vec3, dir: Vec3) => TransportFiniteBoundaryResult,
   /** The signed backends' query, wrapped to the ensemble's (origin) shape
    * over the record's anchor and medium claim; absent, the estimator. */
   signedQuery?: (origin: Vec3) => TransportBoundaryResult,
-  /** The CONTRACTION realization of the finite twin: the ensemble runs it
-   * ONCE on the un-nudged query and requires the base's answer — the
-   * driver-fused `a*b+c` and the twin's fround-every-op realization
-   * straddle the general walk's shared-wall ties (the leg field's doc),
-   * and a query whose two twin realizations disagree cannot bracket any
-   * kernel realization. The ULP nudges above are vacuous for the anchored
-   * finite arms (an anchored query ignores its origin), so this probe is
-   * what actually screens them. */
-  finiteQueryFma?: (origin: Vec3, dir: Vec3) => TransportFiniteBoundaryResult,
-  /** The ORACLE realization (the f64 walk): the bracket's second end —
-   * the twin's answer must agree with the truth, or the query is
-   * excluded (the leg field's doc). */
-  oracleQuery?: (origin: Vec3, dir: Vec3) => TransportFiniteBoundaryResult,
 ): boolean {
   const twin = (o: Vec3): TransportBoundaryResult =>
-    finiteQuery
-      ? finiteQuery(o, dir)
-      : signedQuery
-        ? signedQuery(o)
-        : transportBoundaryQueryCPU(
-            fixture,
-            o,
-            dir,
-            anchorPresent,
-            anchorPoint,
-            eps,
-          );
+    signedQuery
+      ? signedQuery(o)
+      : transportBoundaryQueryCPU(
+          fixture,
+          o,
+          dir,
+          anchorPresent,
+          anchorPoint,
+          eps,
+        );
   const base = twin(origin);
   const agrees = (r: TransportBoundaryResult): boolean =>
     r.kind === base.kind &&
@@ -11702,16 +11348,6 @@ function surfaceTransportBoundaryProbeStable(
     if (!agrees(twin(q))) {
       return false;
     }
-  }
-  if (finiteQueryFma && !agrees(finiteQueryFma(origin, dir))) {
-    return false;
-  }
-  // THE ORACLE BRACKET: the twin's fixed f32 realization against the
-  // f64 truth — a query whose twin diverges from the oracle cannot be
-  // certified by the twin (any kernel realization may realize either
-  // side of the wire's tie-straddling slivers).
-  if (oracleQuery && !agrees(oracleQuery(origin, dir))) {
-    return false;
   }
   return true;
 }
@@ -11771,137 +11407,14 @@ function surfaceTransportProbeOnSurface(
   return probes.filter((p) => fixture.estimate(p.hitPos) < epsHit).length;
 }
 
-/**
- * The surface transport agreement legs — one per kernel core, each pinning
- * the emitted optics body (`surfaceDeKernelWgsl({ mode: "shade", optics:
- * true })`) against `surface-transport-fixture.ts`'s CPU twin, per core:
- *
- *   fold    mandelboxKifs (the fold-protocol leg's system)
- *   affine  affineTetra (the M0 affine leg's system)
- *   escape  the M2 leg's first escape system
- *   bulb    the M6 leg's first bulb system
- *   affine4 the M3 leg's aff4Tetra SurfaceDE4
- *   fold4   the M4 leg's fold4Boxfold SurfaceDE4
- *   escape4 the M7 leg's first escape4 system
- *   finite  finiteMenger3 (the study's level-2 Menger construction)
- *   finite4 finiteMenger4 (its hyper-Menger lift, identity pose)
- *
- * Each leg compiles the optics shade module plus
- * {@link SURFACE_TRANSPORT_CONTROL_WGSL} under `layout: "auto"` (the bind
- * group derives from the control entry's own transitively-used bindings —
- * 0 params, 1 maps unless the bindingless bulb or finite core, 16/17),
- * packs the kind's OWN params/maps wire exactly as the eval legs do (the
- * run params' `visibleRadius`/`stepScale` come from the real DE, so the
- * control's domain gate matches the fixture's), and compares a
- * deterministic probe set: one replay-trace probe per CPU-marched primary
- * hit, plus two boundary queries per hit ray (unanchored from just past
- * the hit along the reverse ray; anchored AT the hit, which must clear
- * its own anchor). The finite legs' boundary set is the DDA's own shape —
- * one unanchored INSIDE query from the hit along the camera ray, then,
- * when the twin hands back an anchor, TWO anchored restarts from it (the
- * post-exit medium along the same direction; the reversed direction with
- * the inside claim, flipping the masked axis's side selection) — so the
- * per-probe count is recorded beside the queries and the comparison walk
- * follows it.
- *
- * The 4D legs pack the IDENTITY-rotor canonical pose (`w0` 0, no slab) —
- * the packer's slice-adjusted `visibleRadius` equals the full
- * `visibleBoundingRadius` there, and the kernel's prologue lift is the
- * identity the CPU adapter applies by evaluating the 4D estimator at
- * frozen `w = 0`. The estimator each adapter composes is the one the
- * CORE marches (fold/fold4 the plain frontier descents at their fixed
- * SURFACE_FOLD_BEAM_WIDTH scratch, affine/affine4 the refined ladders,
- * escape/bulb/escape4 their forward orbits).
- *
- * Fail closed: any mismatch — status, kind, reason, tolerance — THROWS
- * with the core, probe index and both sides' values; the caller's catch
- * turns it into the leg's gate flag. A core whose fixture system did not
- * build skips with a note instead (the mandelboxKifs exclusion's own
- * convention), and a probe camera that finds no primary hit throws —
- * an agreement leg never certifies vacuously.
- */
-/** The general curved solid's named probes: from the canonical grid's eye,
- * one ray at a point of the emitter's surface (`local`, in the emitter's
- * own frame) in each depth-1 member and, for a band reaching depth 2, in
- * two depth-2 members.
- * The canonical grid mostly misses a small bead lattice (2 of 8 hits on
- * the beads fixture); these rays land on named members instead. */
-function condensationSolidBeadProbes(
-  transforms: readonly Transform[],
-  local: Vec3,
-  visR: number,
-  maxDepth: number,
-): { label: string; ro: Vec3; dir: Vec3 }[] {
-  const apply = (t: Transform, p: Vec3): Vec3 => {
-    const a = composeAffine(t);
-    return [0, 1, 2].map(
-      (r) =>
-        a.m[r * 3] * p[0] +
-        a.m[r * 3 + 1] * p[1] +
-        a.m[r * 3 + 2] * p[2] +
-        a.t[r],
-    ) as Vec3;
-  };
-  const emitter = transforms.find((t) => t.emitter)!;
-  const maps = transforms.filter((t) => !t.emitter);
-  const seed = apply(emitter, local);
-  const targets: { label: string; p: Vec3 }[] = maps.map((m, i) => ({
-    label: `member f${String(i)}`,
-    p: apply(m, seed),
-  }));
-  if (maxDepth >= 2)
-    targets.push(
-      { label: "member f0 f1", p: apply(maps[0], apply(maps[1], seed)) },
-      { label: "member f2 f3", p: apply(maps[2], apply(maps[3], seed)) },
-    );
-  const ro: Vec3 = [0.9 * visR, 0.55 * visR, 1.7 * visR];
-  return targets.map(({ label, p }) => ({
-    label,
-    ro,
-    dir: [p[0] - ro[0], p[1] - ro[1], p[2] - ro[2]],
-  }));
-}
-
 async function runSurfaceTransportAgreementLegs(
   device: GPUDevice,
-  systems: {
-    descent: SurfaceSystemState[];
-    escape: SurfaceEscapeSystemState[];
-    bulb: SurfaceBulbSystemState[];
-    affine4: Surface4SystemState[];
-    fold4: Surface4SystemState[];
-    escape4: SurfaceEscape4SystemState[];
-  },
   status: (text: string) => void,
   activity: ActivityBadge,
   /** Live notes, wired straight into the result's notes so a leg that
    * THROWS (or loses the device mid-dispatch) leaves its progress trail
    * in the record — the failure reports survive the throw. */
   onNote: (text: string) => void = () => {},
-  /** Run only this backend's legs (the sphere-inversion-only iteration
-   * path); the other legs' build-or-skip notes are dropped with them. */
-  only?: SurfaceTransportLegBackend,
-  /** SwiftShader-class device: the mesh emitter's declared-resolution legs
-   * SKIP here — the control pipeline's atlas-bearing compile kills the
-   * software GPU process outright (measured: `closedSolidMesh3` begin ->
-   * device.lost, engine-independent of the leg's own numbers, which the
-   * real driver certifies: radiance <= 4.6e-8, residual <= 1.3e-6,
-   * normals <= 1.9e-5, shadow <= 1.7e-7, both dimensions). Every other
-   * backend's legs run on both classes. */
-  /** The fold leg's A/B arms (the spill work's instruments). The leg
-   * itself always gates at {@link SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS};
-   * `foldProbe: "shared"` swaps the workgroup-shared (LDS) frontier arm
-   * in, and `foldPaths` re-measures any cap (8+ is the driver's job cut,
-   * recorded). */
-  opts?: { foldProbe?: "" | "1" | "shared"; foldPaths?: number },
-  /** SwiftShader-class device: the mesh emitter's declared-resolution legs
-   * SKIP here — the control pipeline's atlas-bearing compile kills the
-   * software GPU process outright (measured: `closedSolidMesh3` begin ->
-   * device.lost, engine-independent of the leg's own numbers, which the
-   * real driver certifies: radiance <= 4.6e-8, residual <= 1.3e-6,
-   * normals <= 1.9e-5, shadow <= 1.7e-7, both dimensions). Every other
-   * backend's legs run on both classes. */
-  software = false,
 ): Promise<{
   rows: SurfaceTransportAgreementRow[];
   notes: string[];
@@ -11919,513 +11432,6 @@ async function runSurfaceTransportAgreementLegs(
     w0: 0,
     sliceHalfW: 0,
   };
-
-  const pushDescentLeg = (
-    name: string,
-    core: "fold" | "affine",
-    /** The fold probe's overrides: the spill work's A/B arms ride the same
-     * helper so the leg spec cannot drift. Defaults are the shipped legs'. */
-    overrides?: {
-      sharedFrontier?: boolean;
-      workgroupSize?: number;
-      transportMaxPaths?: number;
-    },
-  ): void => {
-    const sys = systems.descent.find((s) => s.name === name);
-    if (!sys) {
-      notes.push(
-        `transport ${core}: skipped — ${name} did not build or was excluded ` +
-          "(surfaceSystems=synthetic)",
-      );
-      return;
-    }
-    const de = sys.de;
-    legs.push({
-      core,
-      systemName: sys.name,
-      backend: "estimator",
-      options: {
-        mode: "shade",
-        core,
-        width:
-          core === "fold"
-            ? SURFACE_FOLD_BEAM_WIDTH
-            : SURFACE_AFFINE_LADDER_WIDTH,
-        workgroupSize: overrides?.workgroupSize ?? SURFACE_TRANSPORT_WG,
-        sharedFrontier: overrides?.sharedFrontier ?? false,
-        bnbStage2: false,
-        optics: true,
-        transportMaxPaths:
-          overrides?.transportMaxPaths ?? SURFACE_TRANSPORT_LEG_MAX_PATHS,
-      },
-      packParams: (n) => packSurfaceGpuParams(de, { itemCount: n, cutoff: 0 }),
-      packMaps: () => new Float32Array(packSurfaceGpuMaps(de)),
-      fixture: {
-        // The DE's own routing split (the section's): fold base maps march
-        // the plain frontier descent the fold kernel mirrors; fold-free
-        // ones the refined width-4 ladder.
-        estimate: (p) =>
-          core === "fold"
-            ? estimateDistance(de, p, 0)
-            : estimateDistanceRefined(de, p, 0),
-        stepScale: de.stepScale,
-        visibleRadius: de.visibleBoundingRadius,
-      },
-    });
-  };
-
-  const pushSurface4Leg = (name: string, core: "affine4" | "fold4"): void => {
-    const list = core === "affine4" ? systems.affine4 : systems.fold4;
-    const sys = list.find((s) => s.name === name);
-    if (!sys) {
-      notes.push(
-        `transport ${core}: skipped — ${name} did not build (see notes)`,
-      );
-      return;
-    }
-    const de = sys.de;
-    legs.push({
-      core,
-      systemName: sys.name,
-      backend: "estimator",
-      options: {
-        mode: "shade",
-        core,
-        width:
-          core === "fold4"
-            ? SURFACE_FOLD_BEAM_WIDTH
-            : SURFACE_AFFINE_LADDER_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-      },
-      packParams: (n) =>
-        packSurface4GpuParams(de, canonicalView4, { itemCount: n, cutoff: 0 }),
-      packMaps: () => new Float32Array(packSurfaceGpuMaps4(de)),
-      fixture: {
-        // The core picks the estimator the body marches — affine4 the
-        // refined ladder (M3's oracle), fold4 the plain frontier at
-        // refine=false (M4's) — evaluated at the canonical pose's frozen
-        // w = 0 under the identity lift.
-        estimate: (p) =>
-          core === "affine4"
-            ? estimateDistance4Refined(de, [p[0], p[1], p[2], 0], 0)
-            : estimateDistance4(de, [p[0], p[1], p[2], 0]),
-        stepScale: de.stepScale,
-        visibleRadius: de.visibleBoundingRadius,
-      },
-    });
-  };
-
-  // CHEAPEST FIRST (bisect order): the forward cores' simple orbits, then
-  // the 4D ladders, then the fold frontier — if a leg kills the device the
-  // ordering says which core's transitive machinery did it. (The fold leg
-  // gates at its measured cap and sits before escape4's, whose 28 ms leg
-  // is worth its place in a bisect even if the fold leg ever regressed.)
-  pushDescentLeg("affineTetra", "affine");
-  pushSurface4Leg("aff4Tetra", "affine4");
-
-  // The closed-solid backend's legs (both dimensions, cheapest-first
-  // bisect order): the emitter-only union the backend serves — a posed
-  // sphere and a posed box, no maps, no schedule, no chaos — at the
-  // canonical identity pose both dimensions (the existing 4D transport
-  // legs' convention; the posed-lift agreement is their record and the
-  // envelope leg's). The fixture's `estimate` is the SIGNED closed-solid
-  // union field — the same SAFETY-scaled certified bound the kernel's
-  // transportSolidField evaluates — mirrored, not restated. The ABUTTING
-  // variant is the one arrangement the separated primitives cannot reach:
-  // two half-unit boxes at x = ∓0.5 sharing the plane x = 0, whose
-  // min-union field reads exactly zero ON that interior plane — the CPU
-  // twin's measured verdict (condensation-abutting.test.ts) is radiance
-  // parity with the spanning control, and this leg pins the KERNEL to the
-  // same behavior on the real driver.
-  const pushClosedSolidLeg = (
-    fourD: boolean,
-    variant: "separated" | "abutting" = "separated",
-  ): void => {
-    const transforms: Transform[] =
-      variant === "abutting"
-        ? [
-            {
-              id: 0,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: [1, 1, 1],
-              emitter: {
-                parts: ([-0.5, 0.5] as const).map((x) => ({
-                  primitive: { kind: "box", half: [0.5, 0.5, 0.5] } as const,
-                  combine: "union" as const,
-                  pose: { offset: [x, 0, 0] as Vec3 },
-                })),
-              },
-            },
-          ]
-        : [
-            {
-              id: 0,
-              position: [0.35, -0.1, 0.05],
-              rotation: [0.15, -0.2, 0.1],
-              scale: [0.35, 0.35, 0.35],
-              emitter: {
-                parts: [
-                  {
-                    primitive: { kind: "sphere", radius: 1 },
-                    combine: "union",
-                  },
-                ],
-              },
-            },
-            {
-              id: 1,
-              position: [-0.4, 0.25, -0.05],
-              rotation: [-0.1, 0.12, -0.2],
-              scale: [0.3, 0.3, 0.3],
-              emitter: {
-                parts: [
-                  {
-                    primitive: { kind: "box", half: [0.7, 0.5, 0.8] },
-                    combine: "union",
-                  },
-                ],
-              },
-            },
-          ];
-    const de3 = fourD
-      ? null
-      : buildSurfaceDE(transforms, null, { order: 1, plane: "xy" }, {});
-    const de4 = fourD
-      ? buildSurfaceDE4(transforms, null, { order: 1, plane: "xy" }, {})
-      : null;
-    const de = fourD ? de4 : de3;
-    if (!de || de.maps.length !== 0 || !de.condensation) {
-      throw new Error(
-        `transport closed-solid: the ${fourD ? "4D" : "3D"} ${variant} fixture did not ` +
-          "build its emitter-only union",
-      );
-    }
-    legs.push({
-      core: fourD ? "affine4" : "affine",
-      systemName: fourD
-        ? variant === "abutting"
-          ? "closedSolidAbutting4"
-          : "emitterOnlyUnion4"
-        : variant === "abutting"
-          ? "closedSolidAbutting3"
-          : "emitterOnlyUnion3",
-      backend: "closedSolid",
-      analyticChord: variant === "abutting" ? 1.0 : 0.7,
-      options: {
-        mode: "shade",
-        core: fourD ? "affine4" : "affine",
-        width: SURFACE_AFFINE_LADDER_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "closedSolid",
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        condensation: surfaceCondensationKernelSpec(de),
-      },
-      packParams: (n) =>
-        de4
-          ? packSurface4GpuParams(de4, canonicalView4, {
-              itemCount: n,
-              cutoff: 0,
-            })
-          : packSurfaceGpuParams(de3!, { itemCount: n, cutoff: 0 }),
-      packMaps: () =>
-        new Float32Array(
-          de4 ? packSurfaceGpuMaps4(de4) : packSurfaceGpuMaps(de3!),
-        ),
-      fixture: {
-        estimate: (p) =>
-          SHAPE_MARCH_SAFETY *
-          (de4
-            ? condensationSignedDistance4(
-                de4.condensation!,
-                p[0],
-                p[1],
-                p[2],
-                0,
-              )
-            : condensationDistance3(de3!.condensation!, p[0], p[1], p[2])),
-        stepScale: de.stepScale,
-        visibleRadius: de.visibleBoundingRadius,
-        // The kernel's signed-backend rule (the curved solid's measured
-        // defect, one backend over): the query owns the primary interface.
-        // C0's sign is exact — the SAFETY-scaled union field is negative
-        // exactly inside — so no separate membership predicate rides the
-        // fixture and both engines' cross-checks read the field's own sign.
-        ownsPrimary: true,
-      },
-    });
-  };
-  // THE MESH EMITTER'S DECLARED-RESOLUTION legs (both dimensions): the
-  // closed-solid query over an emitter-only C0 whose shape carries the
-  // star-prism catalog mesh — the treatment the transport contract's
-  // closed-solid section declares. The declared field IS the kernel's
-  // shapeMeshSdf atlas body (binding 11, uploaded and bound exactly as
-  // every mesh-bearing kernel does), its sign is the declared solid's
-  // (the lattice's own negative region — exact by declaration), the query
-  // carries the membership gate, and the interior strides cap at the
-  // declared resolution (condensationMeshDeclaredStrideCap's literal) —
-  // the twin takes the same cap from the ONE shared derivation.
-  const pushClosedSolidMeshLeg = (fourD: boolean): void => {
-    const transforms: Transform[] = [
-      {
-        id: 0,
-        position: [0.32, -0.08, 0.04],
-        rotation: [0.2, -0.15, 0.12],
-        scale: [0.34, 0.34, 0.34],
-        emitter: {
-          parts: [
-            {
-              primitive: { kind: "mesh", meshId: "star-prism-v1" },
-              combine: "union",
-            },
-          ],
-        },
-      },
-      {
-        id: 1,
-        position: [-0.38, 0.2, -0.06],
-        rotation: [-0.1, 0.18, -0.14],
-        scale: [0.3, 0.3, 0.3],
-        emitter: {
-          parts: [
-            {
-              primitive: { kind: "mesh", meshId: "star-prism-v1" },
-              combine: "union",
-            },
-          ],
-        },
-      },
-    ];
-    const de3 = fourD
-      ? null
-      : buildSurfaceDE(transforms, null, { order: 1, plane: "xy" }, {});
-    const de4 = fourD
-      ? buildSurfaceDE4(transforms, null, { order: 1, plane: "xy" }, {})
-      : null;
-    const de = fourD ? de4 : de3;
-    if (!de || de.maps.length !== 0 || !de.condensation) {
-      throw new Error(
-        `transport closed-solid mesh: the ${fourD ? "4D" : "3D"} fixture ` +
-          "did not build its emitter-only union",
-      );
-    }
-    const cap = condensationMeshDeclaredStrideCap(de.condensation.emitters);
-    if (cap === null) {
-      throw new Error(
-        "transport closed-solid mesh: the fixture built no declared cap — the emitter shapes carry no mesh",
-      );
-    }
-    legs.push({
-      core: fourD ? "affine4" : "affine",
-      systemName: `closedSolidMesh${fourD ? "4" : "3"}`,
-      backend: "closedSolid",
-      options: {
-        mode: "shade",
-        core: fourD ? "affine4" : "affine",
-        width: SURFACE_AFFINE_LADDER_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "closedSolid",
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        condensation: surfaceCondensationKernelSpec(de),
-      },
-      packParams: (n) =>
-        de4
-          ? packSurface4GpuParams(de4, canonicalView4, {
-              itemCount: n,
-              cutoff: 0,
-            })
-          : packSurfaceGpuParams(de3!, { itemCount: n, cutoff: 0 }),
-      packMaps: () =>
-        new Float32Array(
-          de4 ? packSurfaceGpuMaps4(de4) : packSurfaceGpuMaps(de3!),
-        ),
-      fixture: {
-        estimate: (p) =>
-          SHAPE_MARCH_SAFETY *
-          (de4
-            ? condensationSignedDistance4(
-                de4.condensation!,
-                p[0],
-                p[1],
-                p[2],
-                0,
-              )
-            : condensationDistance3(de3!.condensation!, p[0], p[1], p[2])),
-        stepScale: de.stepScale,
-        visibleRadius: de.visibleBoundingRadius,
-        // The declared solid's membership: the lattice field's own sign —
-        // the SAME declaration the kernel's transportSolidContains makes,
-        // so the gate's branches are pinned end to end.
-        contains: (p) =>
-          SHAPE_MARCH_SAFETY *
-            (de4
-              ? condensationSignedDistance4(
-                  de4.condensation!,
-                  p[0],
-                  p[1],
-                  p[2],
-                  0,
-                )
-              : condensationDistance3(de3!.condensation!, p[0], p[1], p[2])) <=
-          0,
-        // The declared-resolution interior stride: the ONE shared
-        // derivation's answer, exactly what the kernel baked as a literal.
-        meshStrideCap: cap,
-        // The kernel's signed-backend rule: the query owns the primary
-        // interface.
-        ownsPrimary: true,
-      },
-      ulpEnsemble: true,
-    });
-  };
-  // The mesh legs lead the bisect order while the treatment is new: a leg
-  // that kills the device names itself first.
-  pushClosedSolidMeshLeg(false);
-  pushClosedSolidMeshLeg(true);
-
-  pushClosedSolidLeg(false);
-  pushClosedSolidLeg(true);
-  pushClosedSolidLeg(false, "abutting");
-  pushClosedSolidLeg(true, "abutting");
-
-  // The GENERAL CURVED SOLID's legs (condensation-solid-gpu.ts): the
-  // closed-solid query over the depth band's word tree, on the look gate's
-  // own subject — the Sierpinski corners stamping a centred bead (a sphere)
-  // or ring (the orbit torus). Four fixtures cover what the search can get
-  // wrong: beads over [0, 2] (the root plus two levels), rings over the
-  // band [1, 2] that SKIPS the root, an order-3 kaleidoscope (twelve edges,
-  // the sector un-rotation baked into each), and each dimension — 4D at
-  // the canonical identity pose, where the oracle's slice IS the 3D solid.
-  // The fixture's `estimate` is the f64 oracle's signed field; the field
-  // probes read the kernel's `transportSolidField` against it directly.
-  const pushCondensationSolidLeg = (
-    fourD: boolean,
-    variant: "beads" | "rings" | "kaleido",
-    fast = false,
-  ): void => {
-    const shape: ShapeSpec =
-      variant === "rings"
-        ? ORBIT_RING_SHAPE
-        : {
-            parts: [
-              {
-                primitive: { kind: "sphere", radius: 1 },
-                combine: "union",
-              },
-            ],
-          };
-    const transforms: Transform[] = [
-      ...sierpinskiTetrahedron(),
-      {
-        id: 4,
-        position: [0, 0, 0],
-        rotation: [0.5, 0.3, 0.2],
-        scale: variant === "rings" ? [0.36, 0.36, 0.36] : [0.28, 0.28, 0.28],
-        weight: 1.4,
-        emitter: shape,
-      },
-    ];
-    const symmetry =
-      variant === "kaleido"
-        ? { order: 3, plane: "xy" as const }
-        : { order: 1, plane: "xy" as const };
-    const options = {
-      condensationDepthBand:
-        variant === "rings"
-          ? { minDepth: 1, maxDepth: 2 }
-          : { maxDepth: variant === "kaleido" ? 1 : 2 },
-    };
-    const de3 = fourD
-      ? null
-      : buildSurfaceDE(transforms, null, symmetry, options);
-    const de4 = fourD
-      ? buildSurfaceDE4(transforms, null, symmetry, options)
-      : null;
-    const de = (de4 ?? de3)!;
-    const solid3 = de3 ? buildCondensationSolid3(de3) : null;
-    const solid4 = de4 ? buildCondensationSolid4(de4) : null;
-    const wire = condensationSolidWire((solid4 ?? solid3)!);
-    legs.push({
-      core: fourD ? "affine4" : "affine",
-      systemName: `condensationSolid${variant[0].toUpperCase()}${variant.slice(1)}${fourD ? "4" : "3"}${fast ? "Fast" : ""}`,
-      backend: "closedSolid",
-      options: {
-        mode: "shade",
-        core: fourD ? "affine4" : "affine",
-        width: SURFACE_AFFINE_LADDER_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "closedSolid",
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        condensation: surfaceCondensationKernelSpec(de),
-        condensationSolid: wire,
-        // The canonical-pose FAST body: the leg's every control dispatch
-        // stages the canonical word (identity rotor, w0 = 0, zero slab —
-        // `canonicalView4` is exactly that pose), so the whole leg pins
-        // the fast search against the same f64 oracle the general leg
-        // does. 4D only; the 3D source IS its own fast body.
-        ...(fast ? { condensationSolidFast: true } : {}),
-      },
-      packParams: (n) =>
-        de4
-          ? packSurface4GpuParams(de4, canonicalView4, {
-              itemCount: n,
-              cutoff: 0,
-            })
-          : packSurfaceGpuParams(de3!, { itemCount: n, cutoff: 0 }),
-      packMaps: () =>
-        new Float32Array(
-          de4 ? packSurfaceGpuMaps4(de4) : packSurfaceGpuMaps(de3!),
-        ),
-      ulpEnsemble: true,
-      extraProbes: condensationSolidBeadProbes(
-        transforms,
-        variant === "rings" ? [0.78, 0, 0] : [0, 0, 0],
-        de.visibleBoundingRadius,
-        variant === "kaleido" ? 1 : 2,
-      ),
-      fieldContains: (p) =>
-        solid4
-          ? condensationSolidContains4(solid4, [p[0], p[1], p[2], 0])
-          : condensationSolidContains3(solid3!, p),
-      fixture: {
-        estimate: (p) =>
-          solid4
-            ? condensationSolidSignedDistance4(solid4, [p[0], p[1], p[2], 0])
-            : condensationSolidSignedDistance3(solid3!, p),
-        stepScale: de.stepScale,
-        visibleRadius: de.visibleBoundingRadius,
-        // The kernel's curved-solid rules: membership is the field's sign
-        // (its transportSolidContains), and the query owns the primary
-        // interface.
-        contains: (p) =>
-          (solid4
-            ? condensationSolidSignedDistance4(solid4, [p[0], p[1], p[2], 0])
-            : condensationSolidSignedDistance3(solid3!, p)) <= 0,
-        ownsPrimary: true,
-      },
-    });
-  };
-  pushCondensationSolidLeg(false, "beads");
-  pushCondensationSolidLeg(true, "beads");
-  pushCondensationSolidLeg(false, "rings");
-  pushCondensationSolidLeg(true, "rings");
-  pushCondensationSolidLeg(false, "kaleido");
-  // The canonical-pose FAST body's agreement leg: the beads4 system
-  // through the fast search, against the same f64 oracle.
-  pushCondensationSolidLeg(true, "beads", true);
 
   // The sphere-inversion GLASS backend's legs (both dimensions): the
   // family's signed field under the closed-solid query, with the exact
@@ -12557,735 +11563,15 @@ async function runSurfaceTransportAgreementLegs(
   pushSphereInversionGlassLeg(false, "orbit");
   pushSphereInversionGlassLeg(true, "orbit");
 
-  // The finite-solid backend's legs (both dimensions, the same bisect
-  // slot): the study's finite cell decomposition — the level-2 Menger
-  // construction in 3D and its hyper-Menger lift in 4D — at the canonical
-  // identity pose both dimensions. In 4D that convention (the identity
-  // rotor, w0 0, no slab) is EXACTLY `FINITE_SOLID_IDENTITY_POSE` (the
-  // rows are the identity and the slice is 0), so one CPU pose serves
-  // both: the packer's shared 4D tail carries the same rotor rows + w0
-  // the pose states. The fixture's `estimate` is the certified hybrid
-  // display DE (`finiteSolidDisplayDistance` over the construction — the
-  // same field the kernel's `finiteDisplayDE` mirrors), so the probe
-  // camera marches the DE the kernel marches, and the boundary/trace twin
-  // is the DDA adapter (`transportFiniteBoundaryQueryCPU`) through the
-  // leg's one closure. The visible radius is the construction's
-  // origin-centred bound — the root box's circumscribed sphere, which is
-  // ALSO the packer's bounding/visible pair (the whole construction is
-  // visible), so the control's domain gate reads the same number.
-  const pushFiniteSolidLeg = (fourD: boolean): void => {
-    const construction = buildFiniteSolidConstruction(
-      fourD ? "hyperMenger" : "menger",
-      fourD ? 4 : 3,
-      2,
-    );
-    const pose = FINITE_SOLID_IDENTITY_POSE;
-    const level = 2;
-    const boundingRadius = fourD
-      ? FINITE_SOLID_HALF_EXTENT * 2
-      : FINITE_SOLID_HALF_EXTENT * Math.sqrt(3);
-    legs.push({
-      core: fourD ? "finite4" : "finite",
-      systemName: fourD ? "finiteMenger4" : "finiteMenger3",
-      backend: "finiteSolid",
-      options: {
-        mode: "shade",
-        core: fourD ? "finite4" : "finite",
-        width: 4,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "finiteSolid",
-        finiteSolid: { level },
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        transportChainDump: true,
-      },
-      packParams: (n) =>
-        fourD
-          ? packSurfaceGpuParamsFinite4(
-              canonicalView4,
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-            )
-          : packSurfaceGpuParamsFinite(
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-            ),
-      // The finite cores are bindingless like the bulb — no maps buffer,
-      // and the control's derived layout declares no binding 1.
-      packMaps: null,
-      // The f32 twin (finiteSolidDdaF32), not the f64 adapter: the DDA is
-      // a DISCRETE walk whose cell sequence is decided by exact tie tests,
-      // which an f64 twin does not bracket — the kernel's f32 crossing
-      // times can order two near-equal axes differently. The twin
-      // re-executes the WGSL with every result rounded to f32 over the
-      // same inputs, so the walks agree bit-for-bit up to driver FMA
-      // contraction (the sphere-inversion f32 twin's discipline one
-      // family over). The f64 oracle stays the soundness record, pinned
-      // by finite-solid's own harness.
-      finiteQuery: (origin, dir, anchor, inside) => {
-        const r = finiteSolidDdaF32(
-          fourD ? 4 : 3,
-          level,
-          FINITE_SOLID_HALF_EXTENT,
-          // The identity rows for BOTH dimensions: 3D IS the identity pose
-          // (the WGSL 3D rowsFn emits the identity), and `null` made the
-          // twin's rowXyz return zero rows — every 3D event refused
-          // degenerate-normal and the leg absolved itself vacuous through
-          // the decision-flip class.
-          fourD
-            ? [
-                [1, 0, 0, 0],
-                [0, 1, 0, 0],
-                [0, 0, 1, 0],
-                [0, 0, 0, 1],
-              ]
-            : [
-                [1, 0, 0, 0],
-                [0, 1, 0, 0],
-                [0, 0, 1, 0],
-                [0, 0, 0, 1],
-              ],
-          0,
-          origin,
-          dir,
-          anchor,
-          // The grid DDA's flag (a single-material code 1 reads as inside).
-          inside === true || inside === 1,
-        );
-        return {
-          kind: r.kind === 1 ? "boundary" : r.kind === 2 ? "miss" : "refused",
-          reason: r.reason,
-          t: r.t,
-          normal: r.normal,
-          anchor: r.anchor,
-        };
-      },
-      fixture: {
-        estimate: (p) => finiteSolidDisplayDistance(construction, pose, p),
-        stepScale: 1,
-        visibleRadius: boundingRadius,
-      },
-    });
-  };
-  pushFiniteSolidLeg(false);
-  pushFiniteSolidLeg(true);
-
-  // The general word-tree legs (the document's OWN maps as the SIMPLICIAL
-  // cell tree — both dimensions). Each leg's construction comes from
-  // `analyzeFiniteSolidGeneral` over a REAL document: the owner's Sierpinski
-  // tetrahedron (the hull root), the viewer's default system (three of four
-  // maps rotate — the derived root, the documents the box tree refused),
-  // the hyper-Menger's 48 maps (the map cap), the pentatope and a rotated
-  // pentatope one dimension up — so the leg pins the kernel against the
-  // SAME realization the CPU chain pins: the general twin mirrors the WGSL
-  // walk term for term, and the f64 oracle stays the soundness record. (The shipped Menger maps ride the box root, whose cells are the
-  // sponge's own cubes; under the retired derived-simplex root they formed
-  // an overlapping lump whose probe traces ran into the path cap, where
-  // SwiftShader moved which paths fit.) The construction
-  // bakes into the source, so the params wire and packers are the shipped
-  // finite ones verbatim; the marching ball is the level box's farthest
-  // corner — the fixture's domain gate reads the same number the packer
-  // carries.
-  const pushFiniteGeneralLeg = (
-    fourD: boolean,
-    transforms: Transform[],
-    level: number,
-    systemName: string,
-    /** Per-map MEDIA: the codes (0 opaque, glass code k naming slot k - 1)
-     * and each glass code's material. */
-    mediaSpec?: {
-      codes: number[];
-      materials: Record<
-        number,
-        { ior: number; absorption: Vec3; radiusScale?: number }
-      >;
-    },
-  ): void => {
-    const analysis = analyzeFiniteSolidGeneral(
-      transforms,
-      null,
-      { order: 1, plane: "xz" },
-      level,
-      fourD ? 4 : 3,
-    );
-    if (analysis.status !== "eligible" || !analysis.construction) {
-      throw new Error(
-        `transport ${systemName}: the general admission refused its own fixture: ${analysis.reasons.join("; ")}`,
-      );
-    }
-    const construction = analysis.construction;
-    const wire = mediaSpec
-      ? { ...construction, media: mediaSpec.codes }
-      : construction;
-    const pose = FINITE_SOLID_IDENTITY_POSE;
-    const boundingRadius = finiteSolidGeneralBoundingRadius(construction);
-    // One optics slot per map: an opaque map's lanes stay zero, a glass
-    // map carries its code's material (the kernel reads code k at slot
-    // k - 1, so the codes name their own first slot).
-    const opticsSlots: ResolvedSurfaceMaterial[] | undefined = mediaSpec
-      ? mediaSpec.codes.map((code) => ({
-          finish: resolveSurfaceFinish(undefined),
-          pattern: resolveSurfacePattern(undefined),
-          ...(code === 0
-            ? {}
-            : {
-                optics: {
-                  ior: mediaSpec.materials[code].ior,
-                  absorption: [...mediaSpec.materials[code].absorption] as Vec3,
-                  radius:
-                    boundingRadius *
-                    (mediaSpec.materials[code].radiusScale ?? 1),
-                  distortion: 0,
-                },
-              }),
-        }))
-      : undefined;
-    const media: TransportFixtureMedia | undefined = mediaSpec
-      ? {
-          material: (code) => ({
-            ...mediaSpec.materials[code],
-            radius:
-              boundingRadius * (mediaSpec.materials[code].radiusScale ?? 1),
-          }),
-          opaque: transportOpaqueControlRadiance,
-        }
-      : undefined;
-    legs.push({
-      core: fourD ? "finite4" : "finite",
-      systemName,
-      backend: "finiteSolid",
-      options: {
-        mode: "shade",
-        core: fourD ? "finite4" : "finite",
-        width: 4,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "finiteSolid",
-        finiteSolid: { level, general: wire },
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        transportChainDump: true,
-        ...(mediaSpec ? { finiteOpaqueControl: true } : {}),
-      },
-      ...(media && opticsSlots ? { media, opticsSlots } : {}),
-      packParams: (n) =>
-        fourD
-          ? packSurfaceGpuParamsFinite4(
-              canonicalView4,
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-            )
-          : packSurfaceGpuParamsFinite(
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-            ),
-      packMaps: null,
-      finiteQuery: (origin, dir, anchor, inside) => {
-        const r = finiteSolidGeneralDdaF32(
-          fourD ? 4 : 3,
-          level,
-          wire,
-          // The identity rows for BOTH dimensions (the shipped finite
-          // leg's comment carries: 3D IS the identity pose — the WGSL 3D
-          // rowsFn emits the identity — and `null` made the twin's rowXyz
-          // return zero rows, refusing every event degenerate-normal).
-          [
-            [1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1],
-          ],
-          0,
-          origin,
-          dir,
-          anchor,
-          inside,
-        );
-        return {
-          kind: r.kind === 1 ? "boundary" : r.kind === 2 ? "miss" : "refused",
-          reason: r.reason,
-          t: r.t,
-          normal: r.normal,
-          anchor: r.anchor,
-          fromMedium: r.fromMedium,
-          toMedium: r.toMedium,
-          toBranch: r.toBranch,
-        };
-      },
-      finiteQueryFma: (origin, dir, anchor, inside) => {
-        // The CONTRACTION realization of the same twin (the leg field's
-        // doc): the driver-fused form of the dot/row-times.
-        const r = finiteSolidGeneralDdaF32(
-          fourD ? 4 : 3,
-          level,
-          wire,
-          [
-            [1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1],
-          ],
-          0,
-          origin,
-          dir,
-          anchor,
-          inside,
-          true,
-        );
-        return {
-          kind: r.kind === 1 ? "boundary" : r.kind === 2 ? "miss" : "refused",
-          reason: r.reason,
-          t: r.t,
-          normal: r.normal,
-          anchor: r.anchor,
-          fromMedium: r.fromMedium,
-          toMedium: r.toMedium,
-          toBranch: r.toBranch,
-        };
-      },
-      finiteQueryOracle: (origin, dir, anchor, inside) => {
-        // The ORACLE realization (the leg field's doc): the f64 walk.
-        return transportFiniteGeneralBoundaryQueryCPU(
-          construction,
-          pose,
-          mediaSpec ? mediaSpec.codes : undefined,
-          false,
-          origin,
-          dir,
-          anchor,
-          inside,
-        );
-      },
-      fixture: {
-        estimate: (p) =>
-          finiteSolidGeneralDisplayDistance(construction, pose, p),
-        stepScale: 1,
-        visibleRadius: boundingRadius,
-      },
-    });
-  };
-  pushFiniteGeneralLeg(
-    false,
-    sierpinskiTetrahedron(),
-    2,
-    "finiteGeneralSierpinski3",
-  );
-  pushFiniteGeneralLeg(false, defaultTransforms(), 3, "finiteGeneralDefault3");
-  // The Menger maps under the BOX root: the cells ARE the sponge's cubes
-  // (the general walk reproduces the shaped grid's union — the unit tests'
-  // cross-construction check), so the leg is the box cell's own witness.
-  pushFiniteGeneralLeg(false, mengerSponge(), 2, "finiteGeneralMenger3");
-  pushFiniteGeneralLeg(
-    true,
-    hyperMengerSpongeTransforms(),
-    1,
-    "finiteGeneralHyperMenger4",
-  );
-  pushFiniteGeneralLeg(true, pentatope(), 2, "finiteGeneralPentatope4");
-  // The rotated pentatope: three of five maps turn (one of them out of 3D
-  // through xw), so no invariant simplex exists and the root is the
-  // invariant axis box — the 4D half of the default system's witness. At
-  // level 2 its box cells overlap densely enough that the probe exhausts
-  // the leg's path cap (unresolved on the oracle itself); level 1 resolves
-  // every probe.
-  const rotatedPentatope = pentatope();
-  rotatedPentatope[1].rotation = [0, Math.PI / 4, 0];
-  rotatedPentatope[2].w = {
-    ...rotatedPentatope[2].w,
-    rotation: { xw: Math.PI / 5 },
-  };
-  rotatedPentatope[3].rotation = [Math.PI / 4, 0, 0];
-  pushFiniteGeneralLeg(
-    true,
-    rotatedPentatope,
-    1,
-    "finiteGeneralRotatedPentatope4",
-  );
-  // The per-map MEDIA legs: glass subtrees in front of opaque ones (the
-  // opaque terminal the control color shades), and two glass materials
-  // meeting (a glass-glass interface that bends), both dimensions.
-  const glassA = {
-    ior: DIELECTRIC_IOR,
-    absorption: [...DIELECTRIC_ABSORPTION] as Vec3,
-  };
-  // Glass B also halves its Beer radius (a map's own optical scale): the
-  // per-medium radius, not only the per-medium index, is on the wire.
-  const glassB = {
-    ior: 1.7,
-    absorption: [0.3, 0.1, 0.05] as Vec3,
-    radiusScale: 0.5,
-  };
-  const glassC = { ior: 1.3, absorption: [0.05, 0.12, 0.2] as Vec3 };
-  // Measured on the fixture's own probes under the box root (event counts
-  // over every probe trace): the 3D glass/opaque leg crosses 20 glass
-  // entries and 5 opaque terminals, the two-glass leg 4 glass-glass
-  // interfaces and 11 opaque terminals, the 4D leg (three materials) 2
-  // entries, 4 glass-glass interfaces and 6 opaque terminals — each leg
-  // exercises what it names.
-  pushFiniteGeneralLeg(
-    false,
-    defaultTransforms(),
-    3,
-    "finiteGeneralMediaDefault3",
-    { codes: [1, 0, 1, 0], materials: { 1: glassA } },
-  );
-  pushFiniteGeneralLeg(
-    false,
-    defaultTransforms(),
-    2,
-    "finiteGeneralTwoGlassDefault3",
-    { codes: [1, 2, 2, 0], materials: { 1: glassA, 2: glassB } },
-  );
-  pushFiniteGeneralLeg(
-    true,
-    rotatedPentatope,
-    1,
-    "finiteGeneralMediaRotatedPentatope4",
-    { codes: [1, 2, 3, 0, 1], materials: { 1: glassA, 2: glassB, 3: glassC } },
-  );
-
-  // THE COMPOSITE legs: the opaque maps render as the TRUE ATTRACTOR under
-  // the glass cells (surface-finite-composite-gpu.ts) — the kernel's
-  // spliced affine/affine4 descent per opaque branch and its per-segment
-  // opaque march, against the fixture composite (media.opaqueMarch over
-  // finiteSolidOpaqueDistance, the glass-only walk as the finite query).
-  // Glass on the two extreme corners of the Menger sponge (the owner's
-  // Glass Menger shape) in 3D; glass on the rotated pentatope's map 0 in
-  // 4D (the composite's descent packs at most 24 maps, the ordinary
-  // Surface render's own cap, so the 48-map hyper-Menger cannot carry it;
-  // the plain pentatope's w = 0 slice is empty along every aimed ray).
-  // The canonical grid's probes land on opaque content seen DIRECTLY, so
-  // each leg adds three probes aimed from the canonical camera through its
-  // glass at the given world points. Measured on the fixture: the 3D trio
-  // crosses 16-29 glass interfaces each and reaches 3-10 opaque terminals
-  // THROUGH the glass; the 4D trio 6-16 interfaces, one through-glass
-  // opaque terminal (the slice of the thin attractor is sparse).
-  const pushFiniteCompositeLeg = (
-    fourD: boolean,
-    transforms: Transform[],
-    level: number,
-    systemName: string,
-    glassMaps: readonly number[],
-    aimAt: readonly Vec3[],
-  ): void => {
-    const analysis = analyzeFiniteSolidGeneral(
-      transforms,
-      null,
-      { order: 1, plane: "xz" },
-      level,
-      fourD ? 4 : 3,
-    );
-    if (analysis.status !== "eligible" || !analysis.construction) {
-      throw new Error(
-        `transport ${systemName}: the general admission refused its own fixture: ${analysis.reasons.join("; ")}`,
-      );
-    }
-    const construction = analysis.construction;
-    const codes = transforms.map((_, a) => (glassMaps.includes(a) ? 1 : 0));
-    const wire = { ...construction, media: codes, glassOnly: true };
-    const pose = FINITE_SOLID_IDENTITY_POSE;
-    const boundingRadius = finiteSolidGeneralBoundingRadius(construction);
-    const de3 = fourD ? null : buildSurfaceDE(transforms);
-    const de4 = fourD ? buildSurfaceDE4(transforms) : null;
-    const content = buildFiniteSolidOpaqueContent(
-      construction,
-      codes,
-      (de4 ?? de3)!,
-    );
-    const glassA = {
-      ior: DIELECTRIC_IOR,
-      absorption: [...DIELECTRIC_ABSORPTION] as Vec3,
-    };
-    const opticsSlots: ResolvedSurfaceMaterial[] = codes.map((code) => ({
-      finish: resolveSurfaceFinish(undefined),
-      pattern: resolveSurfacePattern(undefined),
-      ...(code === 0
-        ? {}
-        : {
-            optics: {
-              ior: glassA.ior,
-              absorption: [...glassA.absorption] as Vec3,
-              radius: boundingRadius,
-              distortion: 0,
-            },
-          }),
-    }));
-    const media: TransportFixtureMedia = {
-      material: () => ({ ...glassA, radius: boundingRadius }),
-      opaque: transportOpaqueControlRadiance,
-      opaqueMarch: transportCompositeOpaqueMarch(content, pose, boundingRadius),
-    };
-    legs.push({
-      core: fourD ? "finite4" : "finite",
-      systemName,
-      backend: "finiteSolid",
-      options: {
-        mode: "shade",
-        core: fourD ? "finite4" : "finite",
-        width: 4,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        opticsBackend: "finiteSolid",
-        finiteSolid: {
-          level,
-          general: wire,
-          composite: {
-            maps: de4 ? packSurfaceGpuMaps4(de4) : packSurfaceGpuMaps(de3!),
-            branches: content.branches,
-          },
-        },
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-        finiteOpaqueControl: true,
-      },
-      media,
-      opticsSlots,
-      extraProbes: aimAt.map((target, i) => {
-        const ro: Vec3 = [
-          0.9 * boundingRadius,
-          0.55 * boundingRadius,
-          1.7 * boundingRadius,
-        ];
-        return {
-          label: `through-glass ${String(i)}`,
-          ro,
-          dir: [target[0] - ro[0], target[1] - ro[1], target[2] - ro[2]],
-        };
-      }),
-      packParams: (n) =>
-        de4
-          ? packSurfaceGpuParamsFinite4(
-              canonicalView4,
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-              null,
-              transforms.length,
-              de4,
-            )
-          : packSurfaceGpuParamsFinite(
-              { itemCount: n, cutoff: 0 },
-              level,
-              boundingRadius,
-              null,
-              transforms.length,
-              de3,
-            ),
-      packMaps: null,
-      finiteQuery: (origin, dir, anchor, inside) => {
-        const r = finiteSolidGeneralDdaF32(
-          fourD ? 4 : 3,
-          level,
-          wire,
-          [
-            [1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1],
-          ],
-          0,
-          origin,
-          dir,
-          anchor,
-          inside,
-        );
-        return {
-          kind: r.kind === 1 ? "boundary" : r.kind === 2 ? "miss" : "refused",
-          reason: r.reason,
-          t: r.t,
-          normal: r.normal,
-          anchor: r.anchor,
-          fromMedium: r.fromMedium,
-          toMedium: r.toMedium,
-          toBranch: r.toBranch,
-        };
-      },
-      // The displayed field: the glass-only cells and the opaque term.
-      fixture: {
-        estimate: (p) =>
-          Math.min(
-            finiteSolidGeneralDisplayDistance(construction, pose, p, {
-              media: codes,
-            }),
-            finiteSolidOpaqueDistance(content, [p[0], p[1], p[2], 0]).d,
-          ),
-        stepScale: 1,
-        visibleRadius: boundingRadius,
-      },
-    });
-  };
-  pushFiniteCompositeLeg(
-    false,
-    mengerSponge(),
-    2,
-    "finiteCompositeMenger3",
-    [0, 19],
-    [
-      [0.5, 0.5, 0.5],
-      [0.55, 0.35, 0.65],
-      [0.5, 0.725, 0.725],
-    ],
-  );
-  pushFiniteCompositeLeg(
-    true,
-    rotatedPentatope,
-    1,
-    "finiteCompositeRotatedPentatope4",
-    [0],
-    [
-      [0.248, 0.35, 0.404],
-      [0.518, 0.28, 0.079],
-      [-0.032, 0.07, 0.125],
-    ],
-  );
-
-  const escapeSys = systems.escape[0];
-  if (escapeSys) {
-    const de = escapeSys.de;
-    legs.push({
-      core: "escape",
-      systemName: escapeSys.name,
-      backend: "estimator",
-      options: {
-        mode: "shade",
-        core: "escape",
-        width: SURFACE_FOLD_BEAM_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-      },
-      packParams: (n) => packEscapeGpuParams(de, { itemCount: n, cutoff: 0 }),
-      packMaps: () => new Float32Array(packEscapeGpuMaps(de)),
-      fixture: {
-        estimate: (p) => estimateEscapeDistance(de, p),
-        stepScale: ESCAPE_STEP_SCALE,
-        // The bailout ball packs as BOTH the bounding and the visible
-        // sphere (packEscapeGpuParams's offsets 12/24) — the fixture's
-        // domain gate must read the same number.
-        visibleRadius: de.boundingRadius,
-      },
-    });
-  } else {
-    notes.push(
-      "transport escape: skipped — no escape system built (see notes)",
-    );
-  }
-
-  const bulbSys = systems.bulb[0];
-  if (bulbSys) {
-    const de = bulbSys.de;
-    legs.push({
-      core: "bulb",
-      systemName: bulbSys.name,
-      backend: "estimator",
-      options: {
-        mode: "shade",
-        core: "bulb",
-        width: SURFACE_FOLD_BEAM_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-      },
-      // The bulb core declares no maps binding — its single map rides the
-      // params variant block (the M6 leg's own wire).
-      packParams: (n) => packBulbGpuParams(de, { itemCount: n, cutoff: 0 }),
-      packMaps: null,
-      fixture: {
-        estimate: (p) => estimateBulbDistance(de, p),
-        stepScale: BULB_STEP_SCALE,
-        visibleRadius: de.boundingRadius,
-      },
-    });
-  } else {
-    notes.push("transport bulb: skipped — no bulb system built (see notes)");
-  }
-
-  pushSurface4Leg("fold4Boxfold", "fold4");
-  // The 3D fold frontier's transport leg — GATING at the measured cap
-  // ({@link SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS}: the certified bound of
-  // the per-path cost the driver's ~2 s job cut allows). The spill work's
-  // A/B arms stay reachable: `--surface-fold-transport-probe=shared` runs
-  // the workgroup-shared (LDS) frontier arm (the refutation instrument),
-  // and `--surface-fold-transport-paths=N` re-measures any cap — 8 and
-  // above are the driver's job cut, recorded.
-  pushDescentLeg("mandelboxKifs", "fold", {
-    sharedFrontier: opts?.foldProbe === "shared",
-    workgroupSize:
-      opts?.foldProbe === "shared"
-        ? SURFACE_TRANSPORT_SHARED_WG
-        : SURFACE_TRANSPORT_WG,
-    transportMaxPaths: opts?.foldPaths ?? SURFACE_TRANSPORT_FOLD_LEG_MAX_PATHS,
-  });
-
-  const escape4Sys = systems.escape4[0];
-  if (escape4Sys) {
-    const de = escape4Sys.de;
-    legs.push({
-      core: "escape4",
-      systemName: escape4Sys.name,
-      backend: "estimator",
-      options: {
-        mode: "shade",
-        core: "escape4",
-        width: SURFACE_FOLD_BEAM_WIDTH,
-        workgroupSize: SURFACE_TRANSPORT_WG,
-        sharedFrontier: false,
-        bnbStage2: false,
-        optics: true,
-        transportMaxPaths: SURFACE_TRANSPORT_LEG_MAX_PATHS,
-      },
-      packParams: (n) =>
-        packEscape4GpuParams(de, canonicalView4, { itemCount: n, cutoff: 0 }),
-      packMaps: () => new Float32Array(packEscape4GpuMaps(de)),
-      fixture: {
-        estimate: (p) => estimateEscapeDistance4(de, [p[0], p[1], p[2], 0]),
-        stepScale: ESCAPE_STEP_SCALE,
-        // esc4ChainWRot's own view IS the canonical identity pose; at
-        // w0 0 the packer's slice-adjusted marching ball is the full
-        // bounding radius (packEscape4GpuParams's offset-24 line).
-        visibleRadius: de.boundingRadius,
-      },
-    });
-  } else {
-    notes.push(
-      "transport escape4: skipped — no escape4 system built (see notes)",
-    );
-  }
-
-  if (only !== undefined) {
-    const kept = legs.filter((leg) => leg.backend === only);
-    legs.length = 0;
-    legs.push(...kept);
-    notes.length = 0;
-  }
   const rows: SurfaceTransportAgreementRow[] = [];
   for (const leg of legs) {
-    if (software && leg.systemName.startsWith("closedSolidMesh")) {
-      note(
-        `transport: leg ${leg.core} (${leg.systemName}) SKIPPED on the software device — ` +
-          "the atlas-bearing control compile kills the SwiftShader GPU process; the real driver certifies the row",
-      );
-      continue;
-    }
     note(`transport: leg ${leg.core} (${leg.systemName}) begin`);
     status(`transport agreement: compiling ${leg.core} × ${leg.systemName}…`);
     activity.setState("gpu", `Surface transport agreement — ${leg.core}`);
     const { pipeline, compileMs } = await buildSurfacePipeline(
       device,
       "auto",
-      `${surfaceDeKernelWgsl(leg.options)}\n${surfaceTransportControlWgsl(leg.backend, leg.backend === "sphereInversion" || !!leg.fieldContains, leg.backend === "finiteSolid" && !!leg.options.finiteSolid?.general, leg.options.transportChainDump === true, leg.options.workgroupSize ?? SURFACE_TRANSPORT_WG)}`,
+      `${surfaceDeKernelWgsl(leg.options)}\n${surfaceTransportControlWgsl(leg.backend, true, leg.options.workgroupSize ?? SURFACE_TRANSPORT_WG)}`,
       "controlTransport",
       `surface-de transport ${leg.core}`,
     );
@@ -13351,24 +11637,8 @@ async function runSurfaceTransportAgreementLegs(
     // backend and the extra slack is the same harmless overhang the
     // 64-byte results already rode under a 128-byte stride; the dispatch
     // count and the comparison indexing take the per-leg pair.
-    const finite = leg.backend === "finiteSolid";
-    if (finite) {
-      // THE INPUT CONTRACT: the twin consumes exactly what the kernel
-      // consumes. The control wire packs the probes as f32, and the DDA
-      // is discrete — its ray-side cell classification flips when a hit
-      // sits within the f32 rounding of a grid plane (a display hit
-      // converges TO a plane, so this is the common case, not the
-      // edge case). Quantizing the probe origins, directions and every
-      // carried anchor point to f32 puts both engines on the same
-      // numbers; the frozen f32 pose rows are the same lesson one
-      // module over (finite-solid.ts's harness gotcha).
-      probes = probes.map((probe) => ({
-        hitPos: probe.hitPos.map(Math.fround) as Vec3,
-        dir: probe.dir.map(Math.fround) as Vec3,
-      }));
-    }
-    const queryStride = finite ? 192 : SURFACE_TRANSPORT_QUERY_STRIDE_BYTES;
-    const resultStride = finite ? 96 : 64;
+    const queryStride = SURFACE_TRANSPORT_QUERY_STRIDE_BYTES;
+    const resultStride = 64;
     const resultFloats = resultStride / 4;
     // The control entry's workgroup size — the leg kernel's own option
     // (surfaceTransportControlWgsl's doc): the shared-frontier arms run
@@ -13376,7 +11646,6 @@ async function runSurfaceTransportAgreementLegs(
     const controlWg = leg.options.workgroupSize ?? SURFACE_TRANSPORT_WG;
     // The finite backend's twin (the leg's one closure) — absent on every
     // other backend, which is exactly what the twin consumers want.
-    const finiteQuery = leg.finiteQuery;
     // The control wire, TWO dispatches per leg so a fault names its half:
     // first the boundary queries (mode 1) — unanchored then anchored per
     // probe — read back and compared, THEN the trace queries (mode 0).
@@ -13418,41 +11687,6 @@ async function runSurfaceTransportAgreementLegs(
        * unanchored query — mask 0, indices −1), so a missing field is a
        * host bug the packer throws on rather than silently re-zeroing
        * an anchor. */
-      finiteIntrinsic?: Vec4;
-      finiteMask?: number;
-      finitePlanes?: [number, number, number, number];
-      finiteCells?: [number, number, number, number];
-    };
-    /** The record's finite anchor fields back into the oracle's
-     * `FiniteSolidAnchor` — the twin's anchored-restart input. The
-     * records carry the twin's OWN f64 anchor (the anchored probes pack
-     * what the unanchored twin handed back), so this reconstruction is
-     * exact on the CPU side; the GPU's f32 rounding of the same anchor
-     * is what the comparison's reconstruction envelope is for. */
-    const finiteAnchorOf = (q: ControlQueryRec): FiniteSolidAnchor | null => {
-      if (q.anchorPresent !== 1) return null;
-      if (
-        !q.finiteIntrinsic ||
-        q.finiteMask === undefined ||
-        !q.finitePlanes ||
-        !q.finiteCells
-      ) {
-        throw new Error(
-          `transport ${leg.core} (${leg.systemName}): an anchored query ` +
-            "record is missing its finite anchor fields (host bug)",
-        );
-      }
-      return {
-        intrinsicPoint: [
-          Math.fround(q.finiteIntrinsic[0]),
-          Math.fround(q.finiteIntrinsic[1]),
-          Math.fround(q.finiteIntrinsic[2]),
-          Math.fround(q.finiteIntrinsic[3]),
-        ] as Vec4,
-        planeMask: q.finiteMask,
-        planeIndices: q.finitePlanes,
-        cellIndices: q.finiteCells,
-      };
     };
     const boundaryQueries: ControlQueryRec[] = [];
     const traceQueries: ControlQueryRec[] = [];
@@ -13470,190 +11704,7 @@ async function runSurfaceTransportAgreementLegs(
     for (const probe of probes) {
       const boundaryStart = boundaryQueries.length;
       twinChains.push([]);
-      if (finite) {
-        // The finite legs' DDA probes. (a) is the UNANCHORED inside
-        // query from the display hit along the camera ray — the finite
-        // fields ride inert (mask 0, planes/cells −1): the kernel
-        // dispatches on anchorPresent, and a null anchor is the DDA's
-        // world-origin call. The twin's answer for (a) decides the
-        // anchored pair: a boundary hands back the DDA's full anchor
-        // (the crossed face's intrinsic point, tied-plane mask, plane
-        // and post-incident cell indices), and the two anchored probes
-        // restart FROM it — (b) the post-exit medium along the same
-        // direction (the anchored restart's outward march, whose honest
-        // outcome is usually the grid miss) and (c) the REVERSED
-        // direction with the inside claim (the masked axis's side
-        // selection flips with the direction — the anchor contract's
-        // direction term). An anchored query's origin is INERT on both
-        // engines (the query is rebuilt from the anchor), so it packs
-        // the physical hit for readability.
-        boundaryQueries.push({
-          origin: [probe.hitPos[0], probe.hitPos[1], probe.hitPos[2]],
-          dir: [probe.dir[0], probe.dir[1], probe.dir[2]],
-          anchorPoint: [0, 0, 0],
-          eps: DIELECTRIC_CROSSING_EPS_REL * visR,
-          ior: DIELECTRIC_IOR,
-          radius: visR,
-          absorb: DIELECTRIC_ABSORPTION,
-          theta: DIELECTRIC_INITIAL_BRANCH_THETA,
-          anchorPresent: 0,
-          mode: 1,
-          inside: 1,
-          ballC: [0, 0, 0],
-          ballR: visR,
-          visR,
-          distortion: 0,
-          finiteIntrinsic: [0, 0, 0, 0],
-          finiteMask: 0,
-          finitePlanes: [-1, -1, -1, -1],
-          finiteCells: [-1, -1, -1, -1],
-        });
-        const first = finiteQuery!(
-          [probe.hitPos[0], probe.hitPos[1], probe.hitPos[2]],
-          [probe.dir[0], probe.dir[1], probe.dir[2]],
-          null,
-          true,
-        );
-        if (first.kind === "boundary" && first.anchor) {
-          const anchor = first.anchor;
-          const anchorFields = {
-            finiteIntrinsic: [...anchor.intrinsicPoint] as Vec4,
-            finiteMask: anchor.planeMask,
-            finitePlanes: [
-              anchor.planeIndices[0],
-              anchor.planeIndices[1],
-              anchor.planeIndices[2],
-              anchor.planeIndices[3],
-            ] as [number, number, number, number],
-            finiteCells: [
-              anchor.cellIndices[0],
-              anchor.cellIndices[1],
-              anchor.cellIndices[2],
-              anchor.cellIndices[3],
-            ] as [number, number, number, number],
-          };
-          boundaryQueries.push({
-            origin: [probe.hitPos[0], probe.hitPos[1], probe.hitPos[2]],
-            dir: [probe.dir[0], probe.dir[1], probe.dir[2]],
-            anchorPoint: [0, 0, 0],
-            eps: DIELECTRIC_CROSSING_EPS_REL * visR,
-            ior: DIELECTRIC_IOR,
-            radius: visR,
-            absorb: DIELECTRIC_ABSORPTION,
-            theta: DIELECTRIC_INITIAL_BRANCH_THETA,
-            anchorPresent: 1,
-            mode: 1,
-            inside: 0,
-            ballC: [0, 0, 0],
-            ballR: visR,
-            visR,
-            distortion: 0,
-            ...anchorFields,
-          });
-          boundaryQueries.push({
-            origin: [probe.hitPos[0], probe.hitPos[1], probe.hitPos[2]],
-            dir: [-probe.dir[0], -probe.dir[1], -probe.dir[2]],
-            anchorPoint: [0, 0, 0],
-            eps: DIELECTRIC_CROSSING_EPS_REL * visR,
-            ior: DIELECTRIC_IOR,
-            radius: visR,
-            absorb: DIELECTRIC_ABSORPTION,
-            theta: DIELECTRIC_INITIAL_BRANCH_THETA,
-            anchorPresent: 1,
-            mode: 1,
-            inside: 1,
-            ballC: [0, 0, 0],
-            ballR: visR,
-            visR,
-            distortion: 0,
-            ...anchorFields,
-          });
-        }
-        // THE FINITE CHAIN-REPLAY ARM: the twin's own mid-trace chain for
-        // this probe, replayed query by query (the signed backends' arm's
-        // shape, one backend over). A finite trace chains dozens of DDA
-        // queries — this leg's probe 0 alone makes 77 — so a trace-level
-        // disagreement names nothing; the first chain query whose answers
-        // differ names the divergence exactly. Capped per probe so a long
-        // trace cannot swamp the dispatch.
-        const chain: ControlQueryRec[] = [];
-        transportTraceCPU(
-          leg.fixture,
-          [
-            Math.fround(probe.hitPos[0] - 2 * visR * probe.dir[0]),
-            Math.fround(probe.hitPos[1] - 2 * visR * probe.dir[1]),
-            Math.fround(probe.hitPos[2] - 2 * visR * probe.dir[2]),
-          ],
-          probe.dir,
-          DIELECTRIC_INITIAL_BRANCH_THETA,
-          {
-            ior: DIELECTRIC_IOR,
-            absorption: DIELECTRIC_ABSORPTION,
-            radius: visR,
-          },
-          SURFACE_TRANSPORT_CONTROL_BG_LINEAR,
-          legCaps,
-          undefined,
-          (origin, dir, anchor, inside) => {
-            if (chain.length < SURFACE_TRANSPORT_CHAIN_REPLAY_CAP) {
-              chain.push({
-                origin: [...origin] as Vec3,
-                dir: [...dir] as Vec3,
-                anchorPoint: [0, 0, 0],
-                eps: 0,
-                ior: DIELECTRIC_IOR,
-                radius: visR,
-                absorb: DIELECTRIC_ABSORPTION,
-                theta: DIELECTRIC_INITIAL_BRANCH_THETA,
-                anchorPresent: anchor ? 1 : 0,
-                mode: 1,
-                inside: typeof inside === "number" ? inside : inside ? 1 : 0,
-                ballC: [0, 0, 0],
-                ballR: visR,
-                visR,
-                distortion: 0,
-                ...(anchor
-                  ? {
-                      finiteIntrinsic: [...anchor.intrinsicPoint] as Vec4,
-                      finiteMask: anchor.planeMask,
-                      finitePlanes: [
-                        anchor.planeIndices[0],
-                        anchor.planeIndices[1],
-                        anchor.planeIndices[2],
-                        anchor.planeIndices[3],
-                      ] as [number, number, number, number],
-                      finiteCells: [
-                        anchor.cellIndices[0],
-                        anchor.cellIndices[1],
-                        anchor.cellIndices[2],
-                        anchor.cellIndices[3],
-                      ] as [number, number, number, number],
-                    }
-                  : {
-                      finiteIntrinsic: [0, 0, 0, 0] as Vec4,
-                      finiteMask: 0,
-                      finitePlanes: [-1, -1, -1, -1] as [
-                        number,
-                        number,
-                        number,
-                        number,
-                      ],
-                      finiteCells: [-1, -1, -1, -1] as [
-                        number,
-                        number,
-                        number,
-                        number,
-                      ],
-                    }),
-              });
-            }
-            return finiteQuery!(origin, dir, anchor, inside);
-          },
-          leg.media,
-        );
-        boundaryQueries.push(...chain);
-        twinChains[twinChains.length - 1] = chain;
-      } else if (surfaceTransportSignedBackend(leg.backend)) {
+      if (surfaceTransportSignedBackend(leg.backend)) {
         // The closed-solid legs' arms pin the INSIDE traversal (the
         // backend's whole point) beside the outside one: the anchored
         // arm restarts AT the hit heading INTO the solid with the
@@ -13700,11 +11751,7 @@ async function runSurfaceTransportAgreementLegs(
           visR,
           distortion: 0,
         });
-        // The chain-replay arm runs for the sphere-inversion legs and the
-        // general curved solid's legs (the ones carrying fieldContains): both
-        // trace long refracting chains where a trace-level mismatch names
-        // nothing.
-        if (leg.backend === "sphereInversion" || leg.fieldContains) {
+        {
           // THE CHAIN-REPLAY ARM: the twin's OWN boundary-query chain while
           // it traces this probe, replayed on the GPU query by query. A
           // trace chains dozens of queries, so a trace-level disagreement
@@ -13810,11 +11857,7 @@ async function runSurfaceTransportAgreementLegs(
         // The signed backends' traces start at the march's hit with the
         // query owning the primary interface (the fixture's ownsPrimary);
         // the estimator backend retains its display-hit primary split.
-        origin: finite
-          ? (probe.hitPos.map((v, a) =>
-              Math.fround(v - 2 * visR * probe.dir[a]),
-            ) as Vec3)
-          : probe.hitPos,
+        origin: probe.hitPos,
         dir: probe.dir,
         anchorPoint: [0, 0, 0],
         eps: 0,
@@ -13833,19 +11876,7 @@ async function runSurfaceTransportAgreementLegs(
         // fields, so every record carries the inert sentinel (mode 0's
         // paths start unanchored — the DDA builds its own anchor from the
         // primary hit).
-        ...(finite
-          ? {
-              finiteIntrinsic: [0, 0, 0, 0] as Vec4,
-              finiteMask: 0,
-              finitePlanes: [-1, -1, -1, -1] as [
-                number,
-                number,
-                number,
-                number,
-              ],
-              finiteCells: [-1, -1, -1, -1] as [number, number, number, number],
-            }
-          : {}),
+        ...{},
       });
     }
     // The closed-solid legs' shadow probes (mode 2): the floor corridor's
@@ -13924,24 +11955,7 @@ async function runSurfaceTransportAgreementLegs(
           visR,
           distortion: SURFACE_TRANSPORT_DISTORTION_PROBE,
 
-          ...(finite
-            ? {
-                finiteIntrinsic: [0, 0, 0, 0] as Vec4,
-                finiteMask: 0,
-                finitePlanes: [-1, -1, -1, -1] as [
-                  number,
-                  number,
-                  number,
-                  number,
-                ],
-                finiteCells: [-1, -1, -1, -1] as [
-                  number,
-                  number,
-                  number,
-                  number,
-                ],
-              }
-            : {}),
+          ...{},
         });
       }
       // The terminal-displacement probes (mode 3): the same probe rays as
@@ -14021,36 +12035,6 @@ async function runSurfaceTransportAgreementLegs(
         view.setFloat32(base + 108, q.ballR, true);
         view.setFloat32(base + 112, q.visR, true);
         view.setFloat32(base + 116, q.distortion, true);
-        if (finite) {
-          // The finite backend's caller-carried anchor, past the shared
-          // stride: the vec4f intrinsic point at 128 (ALL FOUR
-          // components), the u32 tied-plane mask at 144, and the vec4i
-          // plane/cell index pairs at their 16-byte alignments 160/176.
-          if (
-            !q.finiteIntrinsic ||
-            q.finiteMask === undefined ||
-            !q.finitePlanes ||
-            !q.finiteCells
-          ) {
-            throw new Error(
-              `transport ${leg.core} (${leg.systemName}): a finite query ` +
-                "record is missing its anchor fields (host bug)",
-            );
-          }
-          view.setFloat32(base + 128, q.finiteIntrinsic[0], true);
-          view.setFloat32(base + 132, q.finiteIntrinsic[1], true);
-          view.setFloat32(base + 136, q.finiteIntrinsic[2], true);
-          view.setFloat32(base + 140, q.finiteIntrinsic[3], true);
-          view.setUint32(base + 144, q.finiteMask, true);
-          view.setInt32(base + 160, q.finitePlanes[0], true);
-          view.setInt32(base + 164, q.finitePlanes[1], true);
-          view.setInt32(base + 168, q.finitePlanes[2], true);
-          view.setInt32(base + 172, q.finitePlanes[3], true);
-          view.setInt32(base + 176, q.finiteCells[0], true);
-          view.setInt32(base + 180, q.finiteCells[1], true);
-          view.setInt32(base + 184, q.finiteCells[2], true);
-          view.setInt32(base + 188, q.finiteCells[3], true);
-        }
       };
       list.forEach(write);
       for (let i = list.length; i < padded; i++) {
@@ -14075,24 +12059,7 @@ async function runSurfaceTransportAgreementLegs(
             // indices −1): a pad lane is a mode-1 unanchored query from
             // far outside the domain sphere, so the DDA's root clip
             // misses it before any anchor field is read.
-            ...(finite
-              ? {
-                  finiteIntrinsic: [0, 0, 0, 0] as Vec4,
-                  finiteMask: 0,
-                  finitePlanes: [-1, -1, -1, -1] as [
-                    number,
-                    number,
-                    number,
-                    number,
-                  ],
-                  finiteCells: [-1, -1, -1, -1] as [
-                    number,
-                    number,
-                    number,
-                    number,
-                  ],
-                }
-              : {}),
+            ...{},
           },
           i,
         );
@@ -14217,44 +12184,6 @@ async function runSurfaceTransportAgreementLegs(
         ),
       );
     }
-    // The canonical-pose fast leg's SHADE binding (4): the fast gate reads
-    // `shade.transport.z`, so the control module transitively uses the
-    // shade uniform and the auto layout requires the entry. One
-    // canonical-staged buffer for the leg's every dispatch — the leg's
-    // pose IS the canonical one (`canonicalView4` packed params).
-    let legControlShade: GPUBuffer | null = null;
-    if (leg.options.condensationSolidFast === true) {
-      legControlShade = await createSurfaceBuffer(
-        device,
-        `surface-de transport control shade ${leg.core}`,
-        SURFACE_GPU_SHADE_OPTICS_BYTES,
-        GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      );
-      device.queue.writeBuffer(
-        legControlShade,
-        0,
-        packSurfaceGpuShade({
-          invProjView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-          lightDir: [0, 1, 0],
-          ambient: 0,
-          bgTop: [0, 0, 0],
-          bgBottom: [0, 0, 0],
-          colorSpeed: 0.5,
-          tracePixelEps: SURFACE_PIXEL_EPS,
-          colorSource: 0,
-          shadowSteps: 0,
-          aoTaps: 0,
-          dither: false,
-          bgOffset: [0, 0],
-          bgExtent: [1, 1],
-          bgCenter: [0.5, 0.5],
-          bgScale: [1, 1],
-          bgShape: 0,
-          transport: [0, DIELECTRIC_REPLAY_PASSES],
-          transportCanonical: true,
-        }),
-      );
-    }
     // One dispatch per query list (boundary first, then trace) so a fault
     // names its half; layout "auto" — the bind group derives from the
     // control entry's own transitively-used bindings — never the
@@ -14268,12 +12197,7 @@ async function runSurfaceTransportAgreementLegs(
        * makes every dispatch a validation error whose result lane reads
        * back zero (measured: the replay's first query answered kind 0). */
       paramsBuf: GPUBuffer = params,
-      /** The chain-dump buffer (the chainDump leg's binding 18), read
-       * back with the results when present. */
-      chainBufIn: GPUBuffer | null = null,
-      chainOut: { value: Float32Array | null } = { value: null },
     ): Promise<Float32Array> => {
-      let chainBuf = chainBufIn;
       const queryData = packQueries(list);
       const queriesBuf = await createSurfaceBuffer(
         device,
@@ -14294,48 +12218,12 @@ async function runSurfaceTransportAgreementLegs(
         queryData.byteLength,
         GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
       );
-      let chainStaging: GPUBuffer | null = null;
-      // The chainDump leg's every dispatch must bind storage 18 (the
-      // auto layout declares it); a caller that supplies no chain buffer
-      // gets a throwaway zeroed one — the main dispatches never read it.
-      let ownChainBuf: GPUBuffer | null = null;
-      const chainSlots = Math.ceil(list.length / controlWg) * controlWg;
-      const chainBytes =
-        chainSlots *
-        SURFACE_GPU_TRANSPORT_CHAIN_CAP *
-        SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS *
-        16;
-      if (chainBuf) {
-        chainStaging = await createSurfaceBuffer(
-          device,
-          `surface-de transport chain staging ${leg.core}`,
-          chainBytes,
-          GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-        );
-      } else if (leg.options.transportChainDump === true) {
-        ownChainBuf = await createSurfaceBuffer(
-          device,
-          `surface-de transport chain ${leg.core}`,
-          chainBytes,
-          GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-        );
-        chainBuf = ownChainBuf;
-        chainStaging = await createSurfaceBuffer(
-          device,
-          `surface-de transport chain staging ${leg.core}`,
-          chainBytes,
-          GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-        );
-      }
       const bindGroup = device.createBindGroup({
         label: `surface-de transport bind group ${leg.core}`,
         layout: pipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: paramsBuf } },
           ...(maps ? [{ binding: 1, resource: { buffer: maps } }] : []),
-          ...(legControlShade
-            ? [{ binding: 4, resource: { buffer: legControlShade } }]
-            : []),
           ...(legOpticsMaps
             ? [{ binding: 13, resource: { buffer: legOpticsMaps } }]
             : []),
@@ -14344,9 +12232,6 @@ async function runSurfaceTransportAgreementLegs(
             : []),
           { binding: 16, resource: { buffer: queriesBuf } },
           { binding: 17, resource: { buffer: resultsBuf } },
-          ...(chainBuf
-            ? [{ binding: 18, resource: { buffer: chainBuf } }]
-            : []),
         ],
       });
       try {
@@ -14363,38 +12248,19 @@ async function runSurfaceTransportAgreementLegs(
           0,
           queryData.byteLength,
         );
-        if (chainBuf && chainStaging !== null) {
-          const chainBytes =
-            Math.ceil(list.length / controlWg) *
-            controlWg *
-            SURFACE_GPU_TRANSPORT_CHAIN_CAP *
-            SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS *
-            16;
-          encoder.copyBufferToBuffer(chainBuf, 0, chainStaging, 0, chainBytes);
-        }
         device.queue.submit([encoder.finish()]);
         await device.queue.onSubmittedWorkDone();
         await staging.mapAsync(GPUMapMode.READ);
         const out = new Float32Array(staging.getMappedRange().slice(0));
         staging.unmap();
-        if (chainBuf && chainStaging) {
-          await chainStaging.mapAsync(GPUMapMode.READ);
-          chainOut.value = new Float32Array(
-            chainStaging.getMappedRange().slice(0),
-          );
-          chainStaging.unmap();
-        }
         return out;
       } finally {
         queriesBuf.destroy();
         resultsBuf.destroy();
         staging.destroy();
-        chainStaging?.destroy();
-        ownChainBuf?.destroy();
       }
     };
     let boundaryOut: Float32Array;
-    let boundaryChainOut: Float32Array | null = null;
     let traceOut: Float32Array;
     // A holder, not a bare let: the assignment happens inside the
     // forEach callback, which TS's control flow does not see — a bare
@@ -14410,10 +12276,7 @@ async function runSurfaceTransportAgreementLegs(
     // field is read against the f64 authority. The deterministic RNG keeps
     // the set identical run to run.
     const fieldQueries: ControlQueryRec[] = [];
-    const fieldContains =
-      leg.backend === "sphereInversion"
-        ? leg.fixture.contains
-        : leg.fieldContains;
+    const fieldContains = leg.fixture.contains;
     if (fieldContains) {
       const contains = fieldContains;
       const rng = mulberry32(0x9ea55);
@@ -14482,11 +12345,9 @@ async function runSurfaceTransportAgreementLegs(
       return out;
     };
     try {
-      const boundaryChain: { value: Float32Array | null } = { value: null };
       boundaryOut = await dispatchWall("boundary", () =>
-        runControl(boundaryQueries, params, undefined, boundaryChain),
+        runControl(boundaryQueries),
       );
-      boundaryChainOut = boundaryChain.value;
       traceOut = await dispatchWall("trace", () => runControl(traceQueries));
       if (shadowQueries.length > 0) {
         shadowOut = await dispatchWall("shadow", () =>
@@ -14519,382 +12380,14 @@ async function runSurfaceTransportAgreementLegs(
     // origin, so a probe whose twin disagrees with its own ULP neighbors
     // is excluded and counted (the escape legs' pre-hoc shape), never
     // compared against a differently-realized GPU chain.
-    const discreteQuery =
-      forward || leg.backend === "finiteSolid" || leg.ulpEnsemble === true;
+    const discreteQuery = forward || leg.ulpEnsemble === true;
     let flipped = 0;
     // A finite leg must compare real traces and resolve at least one of
     // them; excluding every probe cannot certify optical agreement.
-    let stableFiniteTraces = 0;
-    let resolvedFiniteTraces = 0;
 
     const fail = (probe: number, kind: string, detail: string): never => {
       throw new Error(
         `transport ${leg.core} (${leg.systemName}) probe ${probe} ${kind}: ${detail}`,
-      );
-    };
-    // THE WGSL-CHAIN REPLAY (the finite legs' divergence instrument, run
-    // when a trace's status disagrees): the twin's trace loop with the
-    // boundary query swapped for a WGSL mode-1 round-trip — the kernel's
-    // OWN chain (its own anchors fed forward), the host's fork arithmetic
-    // (the twin's shared TS helpers), each step compared against the
-    // twin's recorded chain at the same step AND against the twin's
-    // answer on the WGSL's own state. The isolated boundary arms replay
-    // the TWIN's chain, where every query agreed; the kernel's own chain
-    // is what diverges, and this names the step where it leaves the twin.
-    const replayFiniteWgslChain = async (
-      pi: number,
-      baseMessage: string,
-      paramsBuf: GPUBuffer,
-      /** The fork arithmetic's rounding: the kernel's trace forks in WGSL
-       * f32, the twin's in TS f64. The f32-mimicking run rounds every
-       * fork site — when IT reproduces the kernel's blowup the
-       * divergence is the fork arithmetic, and the per-site bisection
-       * starts there. */
-      f32fork: boolean,
-    ): Promise<never> => {
-      const twinChain = twinChains[pi] ?? [];
-      if (leg.media) {
-        throw new Error(
-          `transport ${leg.core} (${leg.systemName}) probe ${String(pi)} ${baseMessage} — the WGSL-chain replay is not yet built for media legs`,
-        );
-      }
-      const theta = DIELECTRIC_INITIAL_BRANCH_THETA;
-      const eps = DIELECTRIC_CROSSING_EPS_REL * visR;
-      const bgLinear = SURFACE_TRANSPORT_CONTROL_BG_LINEAR;
-      const replayChain: {
-        origin: Vec3;
-        dir: Vec3;
-        inside: boolean;
-        anchor: FiniteSolidAnchor | null;
-        kind: number;
-        reason: number;
-        t: number;
-        normal: Vec3;
-        toMedium: number;
-      }[] = [];
-      let divergedAt = -1;
-      interface ReplayPath {
-        origin: Vec3;
-        dir: Vec3;
-        energy: Vec3;
-        inside: boolean;
-        interfaces: number;
-        bound: number;
-        anchor: FiniteSolidAnchor | null;
-      }
-      const stack: ReplayPath[] = [];
-      let radiance: Vec3 = [0, 0, 0];
-      let residual = 0;
-      let processed = 0;
-      let status: "pending" | "complete" | "residual" | "unresolved" =
-        "pending";
-      let failure = 0;
-      const push = (child: ReplayPath): boolean => {
-        if (child.bound <= theta) {
-          residual += child.bound;
-          return true;
-        }
-        if (stack.length >= 24) {
-          residual += child.bound;
-          return false;
-        }
-        stack.push(child);
-        return true;
-      };
-      stack.push({
-        origin: [...traceQueries[pi].origin] as Vec3,
-        dir: [...traceQueries[pi].dir] as Vec3,
-        energy: [1, 1, 1],
-        inside: false,
-        interfaces: 0,
-        bound: dielectricBranchBound([1, 1, 1], DIELECTRIC_ENVIRONMENT_BOUND),
-        anchor: null,
-      });
-      while (stack.length > 0) {
-        const path = stack.pop() as ReplayPath;
-        if (path.bound <= theta) {
-          residual += path.bound;
-          continue;
-        }
-        if (processed >= legCap) {
-          residual += path.bound;
-          status = "unresolved";
-          failure = 1;
-          break;
-        }
-        if (path.interfaces >= legCap) {
-          residual += path.bound;
-          status = "unresolved";
-          failure = 2;
-          break;
-        }
-        processed++;
-        const anchorFields = path.anchor
-          ? {
-              finiteIntrinsic: [...path.anchor.intrinsicPoint] as Vec4,
-              finiteMask: path.anchor.planeMask,
-              finitePlanes: [
-                path.anchor.planeIndices[0],
-                path.anchor.planeIndices[1],
-                path.anchor.planeIndices[2],
-                path.anchor.planeIndices[3],
-              ] as [number, number, number, number],
-              finiteCells: [
-                path.anchor.cellIndices[0],
-                path.anchor.cellIndices[1],
-                path.anchor.cellIndices[2],
-                path.anchor.cellIndices[3],
-              ] as [number, number, number, number],
-            }
-          : {
-              finiteIntrinsic: [0, 0, 0, 0] as Vec4,
-              finiteMask: 0,
-              finitePlanes: [-1, -1, -1, -1] as [
-                number,
-                number,
-                number,
-                number,
-              ],
-              finiteCells: [-1, -1, -1, -1] as [number, number, number, number],
-            };
-        const out = await runControl(
-          [
-            {
-              origin: [...path.origin] as Vec3,
-              dir: [...path.dir] as Vec3,
-              anchorPoint: [0, 0, 0],
-              eps: 0,
-              ior: DIELECTRIC_IOR,
-              radius: visR,
-              absorb: DIELECTRIC_ABSORPTION,
-              theta,
-              anchorPresent: path.anchor ? 1 : 0,
-              mode: 1,
-              inside: path.inside ? 1 : 0,
-              ballC: [0, 0, 0],
-              ballR: visR,
-              visR,
-              distortion: 0,
-              ...anchorFields,
-            },
-          ],
-          paramsBuf,
-        );
-        const kind = out[0];
-        const gpuReason = out[1];
-        const hitT = out[2];
-        const normal: Vec3 = [out[4], out[5], out[6]];
-        const toMedium = out[22];
-        const hitAnchor: FiniteSolidAnchor | null =
-          kind === 1
-            ? {
-                intrinsicPoint: [out[8], out[9], out[10], out[11]] as Vec4,
-                planeMask: out[12],
-                planeIndices: [out[13], out[14], out[15], out[16]] as [
-                  number,
-                  number,
-                  number,
-                  number,
-                ],
-                cellIndices: [out[17], out[18], out[19], out[20]] as [
-                  number,
-                  number,
-                  number,
-                  number,
-                ],
-              }
-            : null;
-        const hit: TransportFiniteBoundaryResult =
-          kind === 1
-            ? {
-                kind: "boundary",
-                reason: gpuReason,
-                t: hitT,
-                normal,
-                anchor: hitAnchor,
-                fromMedium: out[21],
-                toMedium,
-                toBranch: out[23],
-              }
-            : kind === 2
-              ? {
-                  kind: "miss",
-                  reason: gpuReason,
-                  t: hitT,
-                  normal,
-                  anchor: null,
-                }
-              : {
-                  kind: "refused",
-                  reason: gpuReason,
-                  t: hitT,
-                  normal,
-                  anchor: null,
-                };
-        replayChain.push({
-          origin: [...path.origin] as Vec3,
-          dir: [...path.dir] as Vec3,
-          inside: path.inside,
-          anchor: path.anchor,
-          kind,
-          reason: gpuReason,
-          t: hitT,
-          normal,
-          toMedium,
-        });
-        // The twin's own answer on the WGSL's state (the isolated query
-        // disagreement), and the twin chain's state at the same step (the
-        // feed-forward divergence).
-        const twinOnSame = finiteQuery!(
-          [...path.origin] as Vec3,
-          [...path.dir] as Vec3,
-          path.anchor,
-          path.inside,
-        );
-        const twinStep = twinChain[replayChain.length - 1];
-        const anchorEq = (
-          a: FiniteSolidAnchor | null,
-          b: FiniteSolidAnchor | null,
-        ): boolean =>
-          a === b ||
-          (a !== null &&
-            b !== null &&
-            a.planeMask === b.planeMask &&
-            a.planeIndices.every((v, i) => v === b.planeIndices[i]) &&
-            a.cellIndices.every((v, i) => v === b.cellIndices[i]));
-        const twinOnSameKind = TRANSPORT_BOUNDARY_KIND_CODES[twinOnSame.kind];
-        const sameAnswer =
-          twinOnSameKind === kind &&
-          twinOnSame.reason === gpuReason &&
-          Math.abs(twinOnSame.t - hitT) <= 4 * eps &&
-          twinOnSame.normal.every((v, i) => Math.abs(v - normal[i]) <= 1e-4) &&
-          anchorEq(twinOnSame.anchor ?? null, hit.anchor ?? null);
-        const sameStep =
-          twinStep !== undefined &&
-          twinStep.inside === (path.inside ? 1 : 0) &&
-          anchorEq(
-            twinStep.anchorPresent === 1 ? finiteAnchorOf(twinStep) : null,
-            path.anchor,
-          ) &&
-          twinStep.dir.every((v, i) => Math.abs(v - path.dir[i]) <= 1e-5);
-        note(
-          `  replay[${String(replayChain.length - 1)}] proc=${String(processed)} kind=${String(kind)} r=${String(gpuReason)} t=${hitT.toExponential(4)} toM=${String(toMedium)} claim=${path.inside ? 1 : 0} anch=${path.anchor ? `${String(path.anchor.planeMask)}:[${path.anchor.cellIndices.join(",")}]` : "null"} | twinSame=${sameAnswer ? "agree" : "DIVERGE"} twinStep=${sameStep ? "same" : "LEFT-TWIN"}`,
-        );
-        if (!sameAnswer && divergedAt < 0) {
-          divergedAt = replayChain.length - 1;
-        }
-        if (hit.kind === "refused") {
-          residual += path.bound;
-          status = "unresolved";
-          failure = 4;
-          break;
-        }
-        if (hit.kind === "miss") {
-          if (path.inside) {
-            residual += path.bound;
-            status = "unresolved";
-            failure = 5;
-            break;
-          }
-          radiance = [
-            radiance[0] + bgLinear[0] * path.energy[0],
-            radiance[1] + bgLinear[1] * path.energy[1],
-            radiance[2] + bgLinear[2] * path.energy[2],
-          ];
-          continue;
-        }
-        const n = hit.normal;
-        // The fork arithmetic's rounding site (f32fork mimics the kernel's
-        // WGSL f32 fork; f64 is the twin's own arithmetic).
-        const fr = (x: number): number => (f32fork ? Math.fround(x) : x);
-        const dot = fr(
-          fr(fr(path.dir[0] * n[0]) + fr(path.dir[1] * n[1])) +
-            fr(path.dir[2] * n[2]),
-        );
-        const childOrigin: Vec3 = [
-          fr(fr(path.origin[0]) + fr(fr(hitT) * fr(path.dir[0]))),
-          fr(fr(path.origin[1]) + fr(fr(hitT) * fr(path.dir[1]))),
-          fr(fr(path.origin[2]) + fr(fr(hitT) * fr(path.dir[2]))),
-        ];
-        const incidentInGlass = path.inside;
-        const beer = (axis: number): number =>
-          fr(dielectricBeerThroughput(DIELECTRIC_ABSORPTION[axis], hitT, visR));
-        const energy: Vec3 = incidentInGlass
-          ? [
-              fr(path.energy[0] * beer(0)),
-              fr(path.energy[1] * beer(1)),
-              fr(path.energy[2] * beer(2)),
-            ]
-          : [...path.energy];
-        const fromIor = incidentInGlass ? DIELECTRIC_IOR : 1;
-        const toIor = incidentInGlass ? 1 : DIELECTRIC_IOR;
-        const bend64 = dielectricRefract(path.dir, n, fromIor, toIor);
-        const bend = {
-          tir: bend64.tir,
-          direction: bend64.direction.map(fr) as Vec3,
-        };
-        const makeChild = (
-          childEnergy: Vec3,
-          direction: Vec3,
-          inside: boolean,
-        ): ReplayPath => ({
-          origin: childOrigin,
-          dir: direction,
-          energy: childEnergy,
-          inside,
-          interfaces: path.interfaces + 1,
-          bound: fr(
-            dielectricBranchBound(childEnergy, DIELECTRIC_ENVIRONMENT_BOUND),
-          ),
-          anchor: hit.anchor ?? null,
-        });
-        if (bend.tir) {
-          push(makeChild(energy, bend.direction, incidentInGlass));
-          continue;
-        }
-        const f = fr(dielectricFresnel(fr(Math.abs(dot)), fromIor, toIor));
-        const transmitted = makeChild(
-          [
-            fr(energy[0] * fr(1 - f)),
-            fr(energy[1] * fr(1 - f)),
-            fr(energy[2] * fr(1 - f)),
-          ],
-          bend.direction,
-          !incidentInGlass,
-        );
-        const reflected = makeChild(
-          [fr(energy[0] * f), fr(energy[1] * f), fr(energy[2] * f)],
-          [
-            fr(fr(path.dir[0]) - fr(fr(fr(2 * dot)) * fr(n[0]))),
-            fr(fr(path.dir[1]) - fr(fr(fr(2 * dot)) * fr(n[1]))),
-            fr(fr(path.dir[2]) - fr(fr(fr(2 * dot)) * fr(n[2]))),
-          ],
-          incidentInGlass,
-        );
-        const first =
-          reflected.bound >= transmitted.bound ? reflected : transmitted;
-        const second = first === reflected ? transmitted : reflected;
-        if (!push(first)) {
-          status = "unresolved";
-          failure = 3;
-          break;
-        }
-        if (!push(second)) {
-          status = "unresolved";
-          failure = 3;
-          break;
-        }
-      }
-      if (status === "pending" && stack.length === 0) {
-        status = residual > 0 ? "residual" : "complete";
-      }
-      const diverged = divergedAt >= 0;
-      throw new Error(
-        `transport ${leg.core} (${leg.systemName}) probe ${String(pi)} ${baseMessage} — the WGSL-chain replay [${f32fork ? "f32-mimic" : "f64"} fork] ` +
-          `(${String(replayChain.length)} queries, replay status ${status} failure ${String(failure)} residual ${residual.toExponential(4)} radiance ${radiance.map((v) => v.toFixed(4)).join(",")}) ` +
-          (diverged
-            ? `FIRST DIVERGES from the twin on the WGSL's own state at chain step ${String(divergedAt)}`
-            : "agrees with the twin on every own-chain query"),
       );
     };
     probes.forEach((probe, pi) => {
@@ -14919,7 +12412,6 @@ async function runSurfaceTransportAgreementLegs(
           ? "boundary-anchored"
           : "boundary-unanchored";
         let cpuHit: TransportBoundaryResult;
-        let cpuAnchor: FiniteSolidAnchor | null = null;
         if (surfaceTransportSignedBackend(leg.backend)) {
           cpuHit = transportSolidBoundaryQueryCPU(
             leg.fixture,
@@ -14930,24 +12422,6 @@ async function runSurfaceTransportAgreementLegs(
             query.inside === 1,
             query.eps,
           );
-        } else if (leg.backend === "finiteSolid") {
-          // The DDA twin consumes the record's OWN anchor (the anchored
-          // probes pack what the unanchored twin handed back — f64
-          // exact); the anchor out is compared below. THE CLAIM: under
-          // per-map media the record's `inside` IS the medium code and
-          // rides verbatim — the flag form (`=== 1`) would query the
-          // twin with air where the record claims glass B (measured on
-          // the two-glass leg's anchored arms: the kernel answered the
-          // code-claimed walk's event while the twin refused the
-          // air-claimed one).
-          const finiteHit = finiteQuery!(
-            query.origin,
-            query.dir,
-            finiteAnchorOf(query),
-            leg.media ? query.inside : query.inside === 1,
-          );
-          cpuHit = finiteHit;
-          cpuAnchor = finiteHit.anchor;
         } else {
           cpuHit = transportBoundaryQueryCPU(
             leg.fixture,
@@ -14987,15 +12461,6 @@ async function runSurfaceTransportAgreementLegs(
             query.anchorPresent === 1,
             query.anchorPoint,
             query.eps,
-            finite
-              ? (o: Vec3, d: Vec3) =>
-                  finiteQuery!(
-                    o,
-                    d,
-                    finiteAnchorOf(query),
-                    leg.media ? query.inside : query.inside === 1,
-                  )
-              : undefined,
             surfaceTransportSignedBackend(leg.backend)
               ? (o: Vec3) =>
                   transportSolidBoundaryQueryCPU(
@@ -15006,24 +12471,6 @@ async function runSurfaceTransportAgreementLegs(
                     query.anchorPoint,
                     query.inside === 1,
                     query.eps,
-                  )
-              : undefined,
-            finite && leg.finiteQueryFma
-              ? (o: Vec3, d: Vec3) =>
-                  leg.finiteQueryFma!(
-                    o,
-                    d,
-                    finiteAnchorOf(query),
-                    leg.media ? query.inside : query.inside === 1,
-                  )
-              : undefined,
-            finite && leg.finiteQueryOracle
-              ? (o: Vec3, d: Vec3) =>
-                  leg.finiteQueryOracle!(
-                    o,
-                    d,
-                    finiteAnchorOf(query),
-                    leg.media ? query.inside : query.inside === 1,
                   )
               : undefined,
           );
@@ -15058,62 +12505,6 @@ async function runSurfaceTransportAgreementLegs(
         // The failing query's own state and (the chainDump legs') the
         // kernel walk's consumed endpoints, shared by the kind/reason/t
         // fails so the offline replay can rebuild any of them exactly.
-        let diagState = "";
-        if (finite) {
-          diagState =
-            ` o=${query.origin.map((v) => v.toPrecision(9)).join(",")}` +
-            ` d=${query.dir.map((v) => v.toPrecision(9)).join(",")}` +
-            ` claim=${String(query.inside)}` +
-            (query.anchorPresent === 1 && query.finiteIntrinsic
-              ? ` anch(intr=${query.finiteIntrinsic.map((v) => v.toPrecision(9)).join(",")},mask=0b${query.finiteMask!.toString(2)},cells=[${query.finiteCells!.join(",")}],planes=[${query.finitePlanes!.join(",")}])`
-              : " anch=none") +
-            ` gpuanch(intr=${[8, 9, 10, 11].map((i) => boundaryOut[base + i].toPrecision(9)).join(",")},mask=0b${(boundaryOut[base + 12] >>> 0).toString(2)},cells=[${[17, 18, 19, 20, 21].map((i) => String(boundaryOut[base + i])).join(",")}])`;
-          if (boundaryChainOut) {
-            const u32 = new Uint32Array(boundaryChainOut.buffer);
-            const slot = boundaryBase + b;
-            // The slot's region is CAP records of VECS vec4f; the float
-            // base multiplies by 4.
-            const slotBase =
-              slot *
-              SURFACE_GPU_TRANSPORT_CHAIN_CAP *
-              SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS *
-              4;
-            const total = Math.round(boundaryChainOut[slotBase]);
-            const parts: string[] = [
-              `total=${String(total)}`,
-              `groupT=${boundaryChainOut[slotBase + 2].toExponential(9)}`,
-              `walkKind=${String(Math.round(boundaryChainOut[slotBase + 21 * 4]))}`,
-              `walkReason=${String(Math.round(boundaryChainOut[slotBase + 21 * 4 + 1]))}`,
-              `walkToM=${String(Math.round(boundaryChainOut[slotBase + 21 * 4 + 2]))}`,
-              `started=${String(Math.round(boundaryChainOut[slotBase + 21 * 4 + 3]))}`,
-            ];
-            for (let e = 0; e < Math.min(10, total); e++) {
-              const tBits = u32[slotBase + (1 + e * 2) * 4];
-              const packed = u32[slotBase + (1 + e * 2) * 4 + 1];
-              const t = new Float32Array(new Uint32Array([tBits]).buffer)[0];
-              const delta = packed & 1;
-              const facets = (packed >>> 24) & 255;
-              let index = (packed >>> 1) & 0x7fffff;
-              // finRecordWord's mixed radix: the LOW digits fill the HIGH
-              // slots (slot level-1 first).
-              const slots: number[] = [];
-              for (let w2 = 0; w2 < 4; w2++) {
-                slots.push(index % 20);
-                index = Math.floor(index / 20);
-              }
-              const word = [slots[1], slots[0], -1, -1] as [
-                number,
-                number,
-                number,
-                number,
-              ];
-              parts.push(
-                `[${word.join(",")}]${delta === 1 ? "+" : "-"} t=${t.toExponential(9)} f=0b${facets.toString(2)}`,
-              );
-            }
-            diagState += ` walk(${parts.join(" ")})`;
-          }
-        }
         // Both arms pin the GPU/CPU AGREEMENT (kind, reason, t, normal).
         // The camera-marched probes' unanchored arm does usually report a
         // boundary (it starts 1% of the radius past a real hit and
@@ -15138,8 +12529,7 @@ async function runSurfaceTransportAgreementLegs(
             pi,
             armName,
             `kind — gpu ${String(gpuKind)} vs cpu "${cpuHit.kind}"` +
-              (cpuHit.kind === "refused" ? ` r${String(cpuHit.reason)}` : "") +
-              diagState,
+              (cpuHit.kind === "refused" ? String(cpuHit.reason) : ""),
           );
         }
 
@@ -15150,43 +12540,6 @@ async function runSurfaceTransportAgreementLegs(
             armName,
             `reason — gpu ${String(gpuReason)} vs cpu ${String(cpuHit.reason)}`,
           );
-        }
-        // THE MEDIUM LANES (finite legs): fromMedium/toMedium/toBranch ride
-        // the mode-1 result's spare lanes (f.y/f.z/f.w) and are compared
-        // like kind — the trace's next query CLAIMS toMedium, so a medium
-        // divergence re-routes the chain where kind/t/normal/anchor can
-        // all agree. The chain-replay arm makes this the divergence site
-        // it was built to name.
-        if (
-          leg.backend === "finiteSolid" &&
-          !!leg.options.finiteSolid?.general &&
-          cpuHit.kind === "boundary"
-        ) {
-          const finiteCpu = cpuHit as TransportFiniteBoundaryResult;
-          const gpuFrom = boundaryOut[base + 21];
-          const gpuTo = boundaryOut[base + 22];
-          const gpuBranch = boundaryOut[base + 23];
-          if (gpuFrom !== (finiteCpu.fromMedium ?? 0)) {
-            fail(
-              pi,
-              armName,
-              `fromMedium — gpu ${String(gpuFrom)} vs cpu ${String(finiteCpu.fromMedium ?? 0)}`,
-            );
-          }
-          if (gpuTo !== (finiteCpu.toMedium ?? 0)) {
-            fail(
-              pi,
-              armName,
-              `toMedium — gpu ${String(gpuTo)} vs cpu ${String(finiteCpu.toMedium ?? 0)}`,
-            );
-          }
-          if (gpuBranch !== (finiteCpu.toBranch ?? -1)) {
-            fail(
-              pi,
-              armName,
-              `toBranch — gpu ${String(gpuBranch)} vs cpu ${String(finiteCpu.toBranch ?? -1)}`,
-            );
-          }
         }
         // The anchored query must clear its own anchor — the estimator
         // and closed-solid backends' pin: their anchored march carries
@@ -15204,7 +12557,6 @@ async function runSurfaceTransportAgreementLegs(
         const chainReplay =
           surfaceTransportSignedBackend(leg.backend) && b >= 2;
         if (
-          leg.backend !== "finiteSolid" &&
           anchoredArm &&
           !(gpuT > 0) &&
           (!chainReplay || cpuHit.kind === "boundary")
@@ -15232,10 +12584,9 @@ async function runSurfaceTransportAgreementLegs(
         // clamped INTO their cell), and the f32 reconstruction of an
         // exact-corner crossing can order two near-equal times
         // differently than the twin's f64.
-        const tTol =
-          leg.backend !== "estimator" && anchoredArm
-            ? 1e-3 * visR + 4 * DIELECTRIC_CROSSING_EPS_REL * visR
-            : 1e-3 * visR;
+        const tTol = anchoredArm
+          ? 1e-3 * visR + 4 * DIELECTRIC_CROSSING_EPS_REL * visR
+          : 1e-3 * visR;
         // A sphere-inversion MISS's t is not a location: it is wherever the
         // march first stood past the domain edge, and this field reads ~1
         // there, so an f32 sample landing a hair short of the edge takes one
@@ -15272,7 +12623,7 @@ async function runSurfaceTransportAgreementLegs(
             pi,
             armName,
             `t — gpu ${String(gpuT)} vs cpu ${String(cpuHit.t)} ` +
-              `(delta ${String(tDelta)} > ${String(tTol)})${diagState}`,
+              `(delta ${String(tDelta)} > ${String(tTol)})`,
           );
         }
         // A sphere-inversion boundary's normal is pinned as a FUNCTION: the
@@ -15304,95 +12655,6 @@ async function runSurfaceTransportAgreementLegs(
               armName,
               `normal[${String(c)}] — gpu ${String(boundaryOut[base + 4 + c])} vs cpu ${String(refNormal[c])}`,
             );
-          }
-        }
-        // The finite backend's anchor OUT — the chained queries'
-        // continuation state (the oracle's FiniteSolidAnchor), packed
-        // across r.c..r.f. Mask and plane/cell indices are integers:
-        // exact. The intrinsic point is f32 on the GPU against the
-        // twin's f64 anchor: the declared reconstruction envelope — the
-        // kernel clamps unmasked coordinates INTO their cell and masked
-        // ones ONTO their plane by construction — is the tolerance,
-        // never a free pass. A non-boundary answer's anchor is the
-        // kernel's own zero-fill (mask 0, indices −1, intrinsic 0),
-        // pinned exactly so a kernel that leaks a stale anchor into a
-        // miss or a refusal fails here.
-        if (finite) {
-          const envTol =
-            DIELECTRIC_ANCHOR_ENVELOPE_REL * DIELECTRIC_CROSSING_EPS_REL * visR;
-          if (cpuAnchor) {
-            const gpuMask = boundaryOut[base + 12];
-            if (gpuMask !== cpuAnchor.planeMask) {
-              fail(
-                pi,
-                armName,
-                `anchor mask — gpu ${String(gpuMask)} vs cpu ${String(cpuAnchor.planeMask)}`,
-              );
-            }
-            for (let c = 0; c < 4; c++) {
-              const gpuPlane = boundaryOut[base + 13 + c];
-              const gpuCell = boundaryOut[base + 17 + c];
-              const gpuIntrinsic = boundaryOut[base + 8 + c];
-              const intrinsicDelta = Math.abs(
-                gpuIntrinsic - cpuAnchor.intrinsicPoint[c],
-              );
-              if (gpuPlane !== cpuAnchor.planeIndices[c]) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor planes[${String(c)}] — gpu ${String(gpuPlane)} vs cpu ${String(cpuAnchor.planeIndices[c])}`,
-                );
-              }
-              if (gpuCell !== cpuAnchor.cellIndices[c]) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor cells[${String(c)}] — gpu ${String(gpuCell)} vs cpu ${String(cpuAnchor.cellIndices[c])}`,
-                );
-              }
-              if (!(intrinsicDelta <= envTol)) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor intrinsic[${String(c)}] — gpu ${String(gpuIntrinsic)} vs cpu ${String(cpuAnchor.intrinsicPoint[c])} (delta ${String(intrinsicDelta)} > ${String(envTol)})`,
-                );
-              }
-            }
-          } else {
-            const gpuMask = boundaryOut[base + 12];
-            if (gpuMask !== 0) {
-              fail(
-                pi,
-                armName,
-                `anchor mask — gpu ${String(gpuMask)} vs expected 0`,
-              );
-            }
-            for (let c = 0; c < 4; c++) {
-              const gpuPlane = boundaryOut[base + 13 + c];
-              if (gpuPlane !== -1) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor planes[${String(c)}] — gpu ${String(gpuPlane)} vs expected -1`,
-                );
-              }
-              const gpuCell = boundaryOut[base + 17 + c];
-              if (gpuCell !== -1) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor cells[${String(c)}] — gpu ${String(gpuCell)} vs expected -1`,
-                );
-              }
-              const gpuIntrinsic = boundaryOut[base + 8 + c];
-              if (gpuIntrinsic !== 0) {
-                fail(
-                  pi,
-                  armName,
-                  `anchor intrinsic[${String(c)}] — gpu ${String(gpuIntrinsic)} vs expected 0`,
-                );
-              }
-            }
           }
         }
       }
@@ -15435,8 +12697,6 @@ async function runSurfaceTransportAgreementLegs(
         // full anchor through the trace's paths (the fixture's own
         // rule); absent (undefined) on every other backend, which the
         // fixture treats as the estimator query exactly as before.
-        finiteQuery,
-        leg.media,
       );
       const traceStable =
         !discreteQuery ||
@@ -15445,11 +12705,7 @@ async function runSurfaceTransportAgreementLegs(
           traceQueries[pi].origin,
           probe.dir,
           legCaps,
-          finiteQuery,
           solidQuery,
-          leg.media,
-          leg.finiteQueryFma,
-          leg.finiteQueryOracle,
         );
       if (!traceStable) flipped++;
       const traceBase = pi * resultFloats;
@@ -15458,7 +12714,6 @@ async function runSurfaceTransportAgreementLegs(
       // as every other backend. The pre-hoc ULP ensemble above is the only
       // trace exclusion: terminating without INVALID is not agreement.
       const gpuRadiance = [0, 1, 2].map((c) => traceOut[traceBase + 4 + c]);
-      const finiteTrace = leg.backend === "finiteSolid";
       if (
         !Number.isFinite(gpuStatus) ||
         !gpuRadiance.every(Number.isFinite) ||
@@ -15483,33 +12738,10 @@ async function runSurfaceTransportAgreementLegs(
           `cpu residual ${cpuTrace.residual.toFixed(4)} radiance ` +
           `${cpuTrace.radiance.map((v) => v.toFixed(4)).join(",")} failure ` +
           `${String(cpuTrace.failure)} reason ${String(cpuTrace.reason)})`;
-        if (finiteTrace) {
-          // THE WGSL-CHAIN REPLAY's trigger: defer the failure until the
-          // replay has walked the kernel's own chain (below the forEach),
-          // so the divergence site rides the failure message.
-          deferredReplay.value = { pi, message };
-          return;
-        }
         fail(pi, "trace", message);
       }
       if (deferredReplay.value !== null) {
         return;
-      }
-      if (finiteTrace && traceStable) {
-        stableFiniteTraces++;
-        if (cpuTrace.status === "complete" || cpuTrace.status === "residual") {
-          resolvedFiniteTraces++;
-        }
-        if (
-          traceOut[traceBase + 1] !== cpuTrace.failure ||
-          traceOut[traceBase + 2] !== cpuTrace.reason
-        ) {
-          fail(
-            pi,
-            "trace",
-            `failure/reason — gpu ${String(traceOut[traceBase + 1])}/${String(traceOut[traceBase + 2])} vs cpu ${String(cpuTrace.failure)}/${String(cpuTrace.reason)}`,
-          );
-        }
       }
       for (let c = 0; c < 3; c++) {
         const gpu = gpuRadiance[c];
@@ -15539,160 +12771,6 @@ async function runSurfaceTransportAgreementLegs(
         }
       }
     });
-    if (deferredReplay.value !== null && leg.backend === "finiteSolid") {
-      // The leg's params buffer was destroyed by the dispatch block's
-      // finally; the replay packs its own (runControl's paramsBuf note),
-      // at the leg's own count so the packed wire is identical.
-      const replayParamsData = leg.packParams(
-        Math.max(
-          boundaryQueries.length,
-          traceQueries.length,
-          shadowQueries.length,
-          terminalQueries.length,
-        ),
-      );
-      const replayParams = await createSurfaceBuffer(
-        device,
-        `surface-de transport replay params ${leg.core}`,
-        replayParamsData.byteLength,
-        GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      );
-      device.queue.writeBuffer(replayParams, 0, replayParamsData);
-      try {
-        // THE KERNEL-CHAIN DUMP: re-trace the failing probe alone with
-        // the chain-dump binding live, then walk the kernel's OWN chain —
-        // each event's query state against the twin's answer on the same
-        // state. The first disagreement names the query the two engines
-        // answer differently; a chain that agrees with the twin
-        // everywhere while the kernel's mode-0 trace failed means the
-        // divergence is the trace loop's own bookkeeping, not the query.
-        const chainOutHolder: { value: Float32Array | null } = {
-          value: null,
-        };
-        const chainBuf = await createSurfaceBuffer(
-          device,
-          `surface-de transport chain ${leg.core}`,
-          controlWg *
-            SURFACE_GPU_TRANSPORT_CHAIN_CAP *
-            SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS *
-            16,
-          GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-        );
-        try {
-          await runControl(
-            [traceQueries[deferredReplay.value.pi]],
-            replayParams,
-            chainBuf,
-            chainOutHolder,
-          );
-        } finally {
-          chainBuf.destroy();
-        }
-        const chain = chainOutHolder.value;
-        if (chain) {
-          const cap = SURFACE_GPU_TRANSPORT_CHAIN_CAP;
-          const vecs = SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS;
-          let events = 0;
-          let firstTwinDivergence = -1;
-          for (let e = 0; e < cap; e++) {
-            const base = e * vecs * 4;
-            const rec = chain.slice(base, base + vecs * 4);
-            if (rec.every((v) => v === 0)) break;
-            events++;
-            const origin: Vec3 = [rec[0], rec[1], rec[2]];
-            const claim = rec[3] === 0 ? "air" : "glass";
-            const dir: Vec3 = [rec[4], rec[5], rec[6]];
-            const anchored = rec[7] !== 0;
-            const interfaces = rec[21];
-            const kind = Math.round(rec[24]);
-            const reason = Math.round(rec[25]);
-            const hitT = rec[26];
-            // The QUERY's own anchor (lanes 2-4), not the answer's — the
-            // twin must be asked the state the kernel asked.
-            const qAnchor = anchored
-              ? {
-                  intrinsicPoint: [rec[8], rec[9], rec[10], rec[11]] as Vec4,
-                  planeMask: Math.round(rec[12]) >>> 0,
-                  planeIndices: [
-                    Math.round(rec[13]),
-                    Math.round(rec[14]),
-                    Math.round(rec[15]),
-                    Math.round(rec[16]),
-                  ] as [number, number, number, number],
-                  cellIndices: [
-                    Math.round(rec[17]),
-                    Math.round(rec[18]),
-                    Math.round(rec[19]),
-                    Math.round(rec[20]),
-                  ] as [number, number, number, number],
-                }
-              : null;
-            const twinHit = finiteQuery!(
-              origin,
-              dir,
-              qAnchor,
-              claim === "glass",
-            );
-            const twinKind =
-              twinHit.kind === "boundary" ? 1 : twinHit.kind === "miss" ? 2 : 3;
-            const agrees =
-              twinKind === kind &&
-              twinHit.reason === reason &&
-              Math.abs(twinHit.t - hitT) <=
-                4 * DIELECTRIC_CROSSING_EPS_REL * visR &&
-              twinHit.normal.every((v, i) => Math.abs(v - rec[28 + i]) <= 1e-4);
-            if (!agrees && firstTwinDivergence < 0) firstTwinDivergence = e;
-            const fmtV = (xs: readonly number[]): string =>
-              `[${xs.map((v) => (Math.abs(v) < 1e5 ? v.toFixed(6) : v.toExponential(3))).join(",")}]`;
-            note(
-              `  kernel-chain[${String(e)}] o=${fmtV(origin)} d=${fmtV(dir)} claim=${claim} qanch=${anchored ? `mask=0b${Math.round(rec[12]).toString(2)} cells=${fmtV([rec[17], rec[18], rec[19], rec[20]].map(Math.round))} intr=${fmtV([rec[8], rec[9], rec[10], rec[11]])}` : "none"} ifs=${String(interfaces)} kind=${String(kind)} r=${String(reason)} t=${hitT.toExponential(4)} n=${fmtV([rec[28], rec[29], rec[30]])} toM=${String(rec[31])} aansh=${kind === 1 ? `mask=0b${Math.round(rec[40]).toString(2)} cells=${fmtV([rec[45], rec[46], rec[47], rec[33]].map(Math.round))} intr=${fmtV([rec[36], rec[37], rec[38], rec[39]])}` : "none"} | twin=${agrees ? "agree" : `DIVERGE(kind ${twinKind} t ${twinHit.t.toExponential(4)} r ${String(twinHit.reason)})`}`,
-            );
-          }
-          note(
-            `  kernel-chain: ${String(events)} recorded events (cap ${String(cap)}), first twin divergence at event ${String(firstTwinDivergence)}`,
-          );
-        }
-        // The f64-fork replay first (the twin's own arithmetic), then the
-        // f32-mimicking one — when the f32 run reproduces the kernel's
-        // blowup the divergence is the fork arithmetic itself.
-        try {
-          await replayFiniteWgslChain(
-            deferredReplay.value.pi,
-            deferredReplay.value.message,
-            replayParams,
-            false,
-          );
-        } catch (f64Error) {
-          try {
-            await replayFiniteWgslChain(
-              deferredReplay.value.pi,
-              deferredReplay.value.message,
-              replayParams,
-              true,
-            );
-          } catch (f32Error) {
-            throw new Error(
-              `${(f32Error as Error).message}\n  (the f64-fork replay had said: ${(f64Error as Error).message})`,
-              { cause: f32Error },
-            );
-          }
-        }
-      } finally {
-        replayParams.destroy();
-      }
-    }
-    if (leg.backend === "finiteSolid") {
-      if (stableFiniteTraces === 0 || resolvedFiniteTraces === 0) {
-        fail(
-          -1,
-          "trace coverage",
-          `stable=${String(stableFiniteTraces)} resolved=${String(resolvedFiniteTraces)} — a resolving leg needs a stable resolved oracle comparison`,
-        );
-      }
-      note(
-        `transport finite (${leg.systemName}): ${String(stableFiniteTraces)} stable traces compared; ${String(resolvedFiniteTraces)} resolved`,
-      );
-    }
     if (discreteQuery && flipped > SURFACE_TRANSPORT_FLIP_CAP) {
       throw new Error(
         `transport ${leg.core} (${leg.systemName}): ${String(flipped)} of ` +
@@ -15796,58 +12874,7 @@ async function runSurfaceTransportAgreementLegs(
     // claims more interior clearance than f64. Disclosed: the worst
     // PRE-SLACK interior excess, `gpu clearance + slack − f64 clearance`,
     // the number the slack exists to cover (CPU emulation: <= 1.39e-7).
-    // The condensation-solid legs' field probes gate the kernel's word
-    // search against the f64 oracle's value: membership outside the
-    // crossing band (the field's sign is EXACT on the CPU, so a flip is
-    // allowed only where rounding can land it), and the value within f32
-    // rounding of the same terms (condensation-solid-gpu.ts's f32
-    // argument). Disclosed: the worst relative value delta.
-    if (fieldOut && leg.fieldContains) {
-      const contains = leg.fieldContains;
-      const bandEps = DIELECTRIC_CROSSING_EPS_REL * visR;
-      let interior = 0;
-      let worstRel = 0;
-      fieldQueries.forEach((q, fi) => {
-        const base = fi * resultFloats;
-        const gpuField = fieldOut[base];
-        const gpuMember = fieldOut[base + 1] > 0.5;
-        const f64 = leg.fixture.estimate(q.origin);
-        const member = contains(q.origin);
-        if (!Number.isFinite(gpuField)) {
-          fail(fi, "field", `non-finite GPU field ${String(gpuField)}`);
-        }
-        if (Math.abs(f64) > bandEps && gpuMember !== member) {
-          fail(
-            fi,
-            "field",
-            `membership — gpu ${String(gpuMember)} vs cpu ${String(member)} (f64 field ${String(f64)})`,
-          );
-        }
-        const tol =
-          CONDENSATION_SOLID_FIELD_REL_TOL * Math.abs(f64) +
-          CONDENSATION_SOLID_FIELD_ABS_TOL * visR;
-        const delta = Math.abs(gpuField - f64);
-        if (!(delta <= tol)) {
-          fail(
-            fi,
-            "field",
-            `value — gpu ${String(gpuField)} vs f64 ${String(f64)} (tol ${tol.toExponential(2)})`,
-          );
-        }
-        if (f64 < 0 && member) interior++;
-        worstRel = Math.max(
-          worstRel,
-          delta / Math.max(Math.abs(f64), 1e-3 * visR),
-        );
-      });
-      if (interior < 50) {
-        fail(0, "field", `only ${String(interior)} interior samples read`);
-      }
-      note(
-        `transport ${leg.core} (${leg.systemName}) field: ${String(fieldQueries.length)} ` +
-          `probes, ${String(interior)} interior, worst relative delta ${worstRel.toExponential(2)}`,
-      );
-    } else if (fieldOut) {
+    if (fieldOut) {
       const band = 4 * SPHERE_INVERSION_GPU_SLACK;
       let interior = 0;
       let worstExcess = -Infinity;
@@ -15958,11 +12985,7 @@ async function runSurfaceTransportAgreementLegs(
       core: leg.core,
       system: leg.systemName,
       backend: leg.backend,
-      // The resolving rows are the two inside-traversing backends (the
-      // signed closed-solid union and the finite DDA); the estimator
-      // rows stay the vacuous-inside disclosure.
-      opticsSoundness:
-        leg.backend === "estimator" ? "vacuous-inside" : "resolving",
+      opticsSoundness: "resolving",
       compileMs,
       queries: count,
       boundaryAgree: true,
@@ -15974,509 +12997,24 @@ async function runSurfaceTransportAgreementLegs(
         ? { maxShadowDelta, maxDisplacementDelta }
         : {}),
       ...(discreteQuery ? { flipsExcluded: flipped } : {}),
-      ...(leg.backend === "finiteSolid"
-        ? {
-            stableTraceProbes: stableFiniteTraces,
-            resolvedTraceProbes: resolvedFiniteTraces,
-          }
-        : {}),
+      ...{},
     });
     await new Promise<void>((resolve) => setTimeout(resolve));
   }
+  if (rows.length !== 4)
+    throw new Error("Missing signed sphere transport agreement rows");
   return { rows, notes };
 }
 
 // ---------------------------------------------------------------------------
-interface SurfaceFinitePrimaryRow {
-  core: "finite" | "finite4";
-  level: number;
-  rays: "pose" | "unproject";
-  optics: false;
-  compileMs: number;
-  queries: number;
-  failures: number;
-  maxDepthDelta: number;
-  checks: Array<{
-    label: string;
-    expectedStatus: number;
-    gpuStatus: number;
-    expectedT: number | null;
-    gpuT: number;
-    depthDelta: number;
-    tolerance: number;
-    pass: boolean;
-  }>;
-}
-
-/** Pin the production primary entry independently of its DDA. The oracle
- * intersects every occupied cell with f64 slabs and unions those intervals;
- * it shares only the construction and packed pose, never the GPU traversal.
- * All status decisions are exact: no post-hoc silhouette/decision waiver.
- * Depth allows 32 f32 relative rounding units for ray unprojection, four-term
- * intrinsic dot products and plane division; it is independent of pixel eps.
- *
- * March's optics flag is intentionally false: optics is shade-only, so this
- * is the SAME camera kernel used by opaque and glass finite scenes, with no
- * optical bindings. The transport/renderer legs separately prove glass use.
- */
-async function runSurfaceFinitePrimaryAgreement(
-  device: GPUDevice,
-): Promise<SurfaceFinitePrimaryRow[]> {
-  const rows: SurfaceFinitePrimaryRow[] = [];
-  const disabledFloor: SurfaceGpuGroundPlane = {
-    y: -1,
-    fadeStart: 0,
-    fadeEnd: 0,
-    ballCenter: [0, 0, 0],
-    ballRadius: 1,
-    albedo: [1, 1, 1],
-  };
-  const point = (v: Vec3): Vec3 => v.map(Math.fround) as Vec3;
-  const oneRayPose = (ro: Vec3, rd: Vec3): SurfaceGpuPose => ({
-    ro: point(ro),
-    fwd: point(rd),
-    right: [1, 0, 0],
-    up: [0, 1, 0],
-    tanHalf: 0,
-    aspect: 1,
-    rasterWidth: 1,
-    rasterHeight: 1,
-    pixelEps: 0.001,
-  });
-  for (const dim of [3, 4] as const) {
-    const core = dim === 3 ? "finite" : "finite4";
-    const view = PRESET_VIEWS[dim === 3 ? "glassMenger" : "glassMenger4"];
-    if (!view || (dim === 4 && !view.fourD))
-      throw new Error("finite primary: canonical authored view is missing");
-    const view4: SurfaceGpu4View | null = view.fourD
-      ? {
-          rotor: rotorMatrix(presetRotorPair(view.fourD)),
-          w0: view.fourD.w0,
-          sliceHalfW: 0,
-        }
-      : null;
-    const radius = finiteSolidBoundingRadius(dim);
-    for (const arm of [
-      { level: 2, rays: "unproject" },
-      { level: 2, rays: "pose" },
-      { level: 0, rays: "pose" },
-    ] as const) {
-      const construction = buildFiniteSolidConstruction(
-        dim === 3 ? "menger" : "hyperMenger",
-        dim,
-        arm.level,
-      );
-      const pack = (
-        pose: SurfaceGpuPose,
-        floor: SurfaceGpuGroundPlane,
-      ): ArrayBuffer => {
-        const run = {
-          itemCount: pose.rasterWidth * pose.rasterHeight + 1,
-          stepsThisPass: 1,
-          marchSteps: 160,
-          pose,
-        };
-        return view4
-          ? packSurfaceGpuParamsFinite4(view4, run, arm.level, radius, floor)
-          : packSurfaceGpuParamsFinite(run, arm.level, radius, floor);
-      };
-      const initialParams = pack(
-        oneRayPose([0, 0, 2], [0, 0, -1]),
-        disabledFloor,
-      );
-      const packed = new DataView(initialParams);
-      const oraclePose: FiniteSolidPose = view4
-        ? finiteSolidPose(
-            Array.from({ length: 16 }, (_, i) =>
-              packed.getFloat32(208 + i * 4, true),
-            ),
-            packed.getFloat32(416, true),
-          )
-        : FINITE_SOLID_IDENTITY_POSE;
-      const oracle = (ro: Vec3, rd: Vec3, floor: SurfaceGpuGroundPlane) => {
-        if (!rd.every(Number.isFinite) || !(Math.hypot(...rd) > 0))
-          return { status: SURFACE_GPU_RAY_EXHAUSTED, t: null };
-        const intervals = finiteSolidIntervals(
-          construction,
-          oraclePose,
-          ro,
-          rd,
-        );
-        const first = intervals[0];
-        // An occupied camera sees the EXIT. A tunnel/outside camera sees
-        // the first ENTRY. These fixtures avoid exact boundary origins.
-        const finiteT = first
-          ? first.enter === 0
-            ? first.exit
-            : first.enter
-          : Infinity;
-        const floorY = Math.fround(floor.y);
-        const fadeEnd = Math.fround(floor.fadeEnd);
-        if (ro[1] > floorY && rd[1] < -1e-6) {
-          const t = (floorY - ro[1]) / rd[1];
-          const dx = ro[0] + rd[0] * t - Math.fround(floor.ballCenter[0]);
-          const dz = ro[2] + rd[2] * t - Math.fround(floor.ballCenter[2]);
-          if (dx * dx + dz * dz < fadeEnd * fadeEnd && t < finiteT)
-            return { status: SURFACE_GPU_RAY_PLANE, t };
-        }
-        return first
-          ? { status: SURFACE_GPU_RAY_HIT, t: finiteT }
-          : { status: SURFACE_GPU_RAY_MISS, t: null };
-      };
-      type Probe = {
-        label: string;
-        pose: SurfaceGpuPose;
-        floor: SurfaceGpuGroundPlane;
-        inv?: Float32Array;
-      };
-      const probes: Probe[] = [];
-      if (arm.rays === "unproject") {
-        const pose = {
-          ...oneRayPose([0, 0, 2], [0, 0, -1]),
-          rasterWidth: 8,
-          rasterHeight: 6,
-        };
-        probes.push({
-          label: "camera-raster",
-          pose,
-          floor: disabledFloor,
-          // Camera (0,0,2) toward -z, tanHalf=.5, near=1, far=2.
-          // These dyadic inverse-projection entries avoid a tiny near
-          // plane amplifying FMA differences in far-point cancellation.
-          // The ordinary march-unproject legs already pin that wider ray
-          // arithmetic envelope; this gate isolates exact primary depth.
-          inv: new Float32Array([
-            0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, -0.5, -0.25, 0, 0, 0.5, 0.75,
-          ]),
-        });
-      } else {
-        const coords = [-0.625, -0.375, -0.125, 0.125, 0.375, 0.625];
-        const vertical = coords
-          .flatMap((x) => coords.map((z) => oneRayPose([x, 2, z], [0, -1, 0])))
-          .find(
-            (pose) =>
-              oracle(pose.ro, pose.fwd, disabledFloor).status ===
-              SURFACE_GPU_RAY_HIT,
-          );
-        if (!vertical)
-          throw new Error(
-            `finite primary ${core}: no independent vertical hit fixture`,
-          );
-        const hitT = oracle(vertical.ro, vertical.fwd, disabledFloor).t!;
-        const floorAt = (y: number): SurfaceGpuGroundPlane => ({
-          ...disabledFloor,
-          y,
-          fadeEnd: 10,
-        });
-        probes.push(
-          { label: "outside-entry", pose: vertical, floor: disabledFloor },
-          {
-            label: "miss",
-            pose: oneRayPose([2, 2, 2], [0, 0, -1]),
-            floor: disabledFloor,
-          },
-          {
-            label: "floor-nearer",
-            pose: vertical,
-            floor: floorAt(2 - hitT / 2),
-          },
-          {
-            label: "floor-farther",
-            pose: vertical,
-            floor: floorAt(2 - hitT - 1),
-          },
-          {
-            label: "floor-above-camera-ineligible",
-            pose: vertical,
-            floor: floorAt(3),
-          },
-          {
-            label: "miss-floor-eligible",
-            pose: oneRayPose([2, 2, 2], [0, -1, 0]),
-            floor: floorAt(0),
-          },
-          {
-            label: "miss-floor-outside-fade",
-            pose: oneRayPose([2, 2, 2], [0, -1, 0]),
-            floor: { ...floorAt(0), fadeEnd: 0.1 },
-          },
-          {
-            label: "zero-direction-refusal",
-            pose: oneRayPose([0, 0, 2], [0, 0, 0]),
-            floor: floorAt(0),
-          },
-        );
-        // The canonical posed 4D query leaves z unmixed. Hold intrinsic x
-        // just outside the root while moving along z: this MUST miss, even
-        // though the old distance/pixel-epsilon march could accept it.
-        const qx = oraclePose.rows[0];
-        if (Math.abs(qx[2]) > 1e-12 || qx[0] === 0)
-          throw new Error(
-            "finite primary silhouette fixture requires the canonical z-preserving pose",
-          );
-        const edgeX =
-          (FINITE_SOLID_HALF_EXTENT + 2 ** -16 - qx[3] * oraclePose.slice) /
-          qx[0];
-        const silhouette = oneRayPose([edgeX, 0, 2], [0, 0, -1]);
-        if (
-          oracle(silhouette.ro, silhouette.fwd, disabledFloor).status !==
-          SURFACE_GPU_RAY_MISS
-        )
-          throw new Error(
-            "finite primary silhouette fixture unexpectedly intersects the solid",
-          );
-        probes.push({
-          label: "silhouette-near-miss",
-          pose: silhouette,
-          floor: disabledFloor,
-        });
-        if (arm.level === 0) {
-          const inside = oneRayPose([0, 0, 0], [0, 0, 1]);
-          const first = finiteSolidIntervals(
-            construction,
-            oraclePose,
-            inside.ro,
-            inside.fwd,
-          )[0];
-          if (!first || first.enter !== 0 || first.exit <= 0)
-            throw new Error(
-              "finite primary occupied-origin fixture is not interior",
-            );
-          probes.push({
-            label: "occupied-camera-first-exit",
-            pose: inside,
-            floor: disabledFloor,
-          });
-        }
-      }
-      const layout = surfaceUnprojectBindGroupLayout(device);
-      const { pipeline, compileMs } = await buildSurfacePipeline(
-        device,
-        device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-        surfaceDeKernelWgsl({
-          mode: "march",
-          core,
-          finiteSolid: { level: arm.level },
-          rays: arm.rays,
-          optics: false,
-          groundPlane: true,
-          width: 4,
-          workgroupSize: 64,
-          sharedFrontier: false,
-          bnbStage2: false,
-        }),
-        "marchRays",
-        `finite primary ${core} level=${String(arm.level)} ${arm.rays}`,
-      );
-      const capacity = 49;
-      const buffers: GPUBuffer[] = [];
-      const allocate = async (label: string, size: number, usage: number) => {
-        const buffer = await createSurfaceBuffer(
-          device,
-          `finite primary ${label}`,
-          size,
-          usage,
-        );
-        buffers.push(buffer);
-        return buffer;
-      };
-      const row: SurfaceFinitePrimaryRow = {
-        core,
-        level: arm.level,
-        rays: arm.rays,
-        optics: false,
-        compileMs,
-        queries: 0,
-        failures: 0,
-        maxDepthDelta: 0,
-        checks: [],
-      };
-      try {
-        const params = await allocate(
-          "params",
-          initialParams.byteLength,
-          GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        );
-        const maps = await allocate("unused maps", 16, GPUBufferUsage.STORAGE);
-        const active = await allocate(
-          "active",
-          capacity * 4,
-          GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        );
-        const states = await allocate(
-          "states",
-          capacity * 16,
-          GPUBufferUsage.STORAGE |
-            GPUBufferUsage.COPY_DST |
-            GPUBufferUsage.COPY_SRC,
-        );
-        const staging = await allocate(
-          "staging",
-          capacity * 16,
-          GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-        );
-        const shade = await allocate(
-          "shade",
-          SURFACE_GPU_SHADE_BYTES,
-          GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        );
-        const bindGroup = device.createBindGroup({
-          layout,
-          entries: [params, maps, active, states, shade].map(
-            (buffer, binding) => ({ binding, resource: { buffer } }),
-          ),
-        });
-        for (const probe of probes) {
-          const count = probe.pose.rasterWidth * probe.pose.rasterHeight;
-          const init = new Float32Array((count + 1) * 4);
-          for (let i = 0; i < count; i++) init[i * 4] = -1;
-          // Explicitly enqueue a terminal state: the primary query must
-          // preserve it exactly, even though its index is beyond the raster.
-          init.set([17, SURFACE_GPU_RAY_MISS, 4, 9], count * 4);
-          device.queue.writeBuffer(params, 0, pack(probe.pose, probe.floor));
-          device.queue.writeBuffer(
-            active,
-            0,
-            Uint32Array.from({ length: count + 1 }, (_, i) => i),
-          );
-          device.queue.writeBuffer(states, 0, init);
-          if (probe.inv)
-            device.queue.writeBuffer(
-              shade,
-              0,
-              packSurfaceGpuShade({
-                invProjView: probe.inv,
-                lightDir: [0, 1, 0],
-                ambient: 0,
-                bgTop: [0, 0, 0],
-                bgBottom: [0, 0, 0],
-                colorSpeed: 0.5,
-                tracePixelEps: 0.001,
-                colorSource: 0,
-                shadowSteps: 0,
-                aoTaps: 0,
-                dither: false,
-                bgOffset: [0, 0],
-                bgExtent: [probe.pose.rasterWidth, probe.pose.rasterHeight],
-                bgCenter: [0.5, 0.5],
-                bgScale: [1, 1],
-                bgShape: 0,
-              }),
-            );
-          const encoder = device.createCommandEncoder();
-          const pass = encoder.beginComputePass();
-          pass.setPipeline(pipeline);
-          pass.setBindGroup(0, bindGroup);
-          pass.dispatchWorkgroups(Math.ceil((count + 1) / 64));
-          pass.end();
-          encoder.copyBufferToBuffer(states, 0, staging, 0, init.byteLength);
-          device.queue.submit([encoder.finish()]);
-          await staging.mapAsync(GPUMapMode.READ);
-          const output = new Float32Array(
-            staging.getMappedRange().slice(0, init.byteLength),
-          );
-          staging.unmap();
-          for (let i = 0; i <= count; i++) {
-            const sentinel = i === count;
-            const rd = probe.inv
-              ? surfaceUnprojectRay(
-                  probe.inv,
-                  i % probe.pose.rasterWidth,
-                  Math.floor(i / probe.pose.rasterWidth),
-                  probe.pose.rasterWidth,
-                  probe.pose.rasterHeight,
-                )
-              : probe.pose.fwd;
-            const expected = sentinel
-              ? { status: SURFACE_GPU_RAY_MISS, t: 17 }
-              : oracle(point(probe.pose.ro), rd, probe.floor);
-            const actual = Array.from(output.slice(i * 4, i * 4 + 4));
-            const tolerance =
-              expected.t === null
-                ? 0
-                : 32 * 2 ** -23 * Math.max(1, Math.abs(expected.t));
-            const depthDelta =
-              expected.t === null ? 0 : Math.abs(actual[0] - expected.t);
-            const ok =
-              actual.every(Number.isFinite) &&
-              actual[1] === expected.status &&
-              depthDelta <= tolerance &&
-              (sentinel
-                ? actual.every(
-                    (value, channel) => value === init[count * 4 + channel],
-                  )
-                : actual[2] === 1);
-            row.checks.push({
-              label: `${probe.label}/${sentinel ? "terminal-state-guard" : String(i)}`,
-              expectedStatus: expected.status,
-              gpuStatus: actual[1],
-              expectedT: expected.t,
-              gpuT: actual[0],
-              depthDelta,
-              tolerance,
-              pass: ok,
-            });
-            row.queries++;
-            row.maxDepthDelta = Math.max(row.maxDepthDelta, depthDelta);
-            if (!ok) row.failures++;
-          }
-        }
-        if (
-          arm.rays === "unproject" &&
-          ![SURFACE_GPU_RAY_HIT, SURFACE_GPU_RAY_MISS].every((status) =>
-            row.checks.some(
-              (check) =>
-                check.expectedStatus === status &&
-                !check.label.endsWith("terminal-state-guard"),
-            ),
-          )
-        )
-          throw new Error(
-            `finite primary ${core}: camera raster lacks hit/miss coverage`,
-          );
-        rows.push(row);
-      } finally {
-        for (const buffer of buffers) buffer.destroy();
-      }
-    }
-  }
-  return rows;
-}
-
-// Optical-transport renderer envelope (production renderer, preview/settle)
-// ---------------------------------------------------------------------------
-
-/** The envelope leg's preview wall budget — the app's preview loop's own
- * `SURFACE_COMPUTE_PREVIEW_BUDGET_MS` (main.ts), restated here because
- * main.ts cannot be imported into the bench page. The DELEGATED line the
- * row is judged on is the tighter 1.5 s
- * ({@link SURFACE_TRANSPORT_ENVELOPE_PREVIEW_LINE_MS}). */
 const SURFACE_TRANSPORT_ENVELOPE_PREVIEW_BUDGET_MS = 2000;
 
-/** The delegated feasibility lines (docs/surface-dielectric-study.md,
- * "Decided feasibility envelope") this leg gates on a real adapter:
- * preview ≤ 1.5 s in both dimensions, cancellation checkpoints ≤ 600 ms
- * (the transport lane's per-dispatch fence IS the checkpoint), retained
- * additional render state ≤ 128 MiB, and the settled 512×288 image ≤
- * {@link SURFACE_TRANSPORT_ENVELOPE_SETTLE_LINE_MS} (moved 2026-10-03,
- * measured record in its doc) at the qualified 4-SPP convention. */
+/** Sphere qualification thresholds. See docs/sphere-inversion-family.md. */
 const SURFACE_TRANSPORT_ENVELOPE_PREVIEW_LINE_MS = 1500;
 /** The curved-glass epic's preview line (its envelope child's own limit). */
 const GLASS_ENVELOPE_PREVIEW_LINE_MS = 1000;
 const SURFACE_TRANSPORT_ENVELOPE_CHECKPOINT_LINE_MS = 600;
-/** The delegated feasibility envelope's settled-image deadline, MOVED
- * 2026-10-03 from 10 s: glassMenger4's finiteSolid settle has sat ON the
- * line since its qualification (9.89 s recorded then; the
- * split-plus-cover runs measured 9.998/10.004 s), and six quiet
- * real-driver serial runs (`--surface-envelope-only=1`, RX 7900 XTX)
- * span 9.974-10.078 s — a margin thinner than the measurement's own
- * jitter, so a 10 s line passed and failed the SAME arm on consecutive
- * runs with no code change between them. A coin flip is not a
- * feasibility test. 12 s keeps the envelope's intent (a settled image
- * is seconds-class, not minutes-class) ~20% above the measured arm
- * while every other arm keeps ≥35% headroom. Measured figures and the
- * delegated re-decision: docs/surface-dielectric-transport.md,
- * docs/surface-dielectric-study.md. */
+/** The settled-image deadline at the qualified four samples per pixel. */
 const SURFACE_TRANSPORT_ENVELOPE_SETTLE_LINE_MS = 12_000;
 const SURFACE_TRANSPORT_ENVELOPE_RETAINED_LINE_BYTES = 128 * 1024 * 1024;
 
@@ -16521,19 +13059,15 @@ interface SurfaceTransportEnvelopeFrame {
  * 4D), an optics-authored fixture document driven through the PRODUCTION
  * `SurfaceComputeRenderer` at the delegated rasters. */
 interface SurfaceTransportEnvelopeRow {
-  core:
-    "affine" | "affine4" | "finite" | "finite4" | "sphereInv" | "sphereInv4";
+  core: "sphereInv" | "sphereInv4";
   system: string;
-  /** The boundary backend the arm drove: `"estimator"` on the IFS
-   * fixtures (the vacuous-optics rows), `"closedSolid"` on the
-   * emitter-only union fixtures — the arms whose transport samples must
-   * RESOLVE (the row-failure gate below). */
-  backend: "estimator" | "closedSolid" | "finiteSolid" | "sphereInversion";
+  /** The exact sphere-inversion transport arm. */
+  backend: SurfaceTransportLegBackend;
   adapterLabel: string | undefined;
-  /** Actual finite preset material/room with fresh-app lighting defaults;
+  /** Authored preset materials and room with fresh-app lighting defaults;
    * both tier specs are retained to disclose the benchmark convention. */
-  finiteScene?: {
-    preset: "glassMenger" | "glassMenger4" | "glassPearls" | "glassPearls4";
+  presetScene?: {
+    preset: "glassPearls" | "glassPearls4";
     previewSpec: SurfaceComputeFrameSpec;
     settleSpec: SurfaceComputeFrameSpec;
     conventions: string[];
@@ -16649,30 +13183,6 @@ function surfaceTransportEnvelopeRowFailures(
       `retained ${(row.retainedBytes / (1024 * 1024)).toFixed(1)}MiB > 128MiB line`,
     );
   }
-  if (row.backend === "closedSolid" && row.settle.transport.resolved === 0) {
-    // The closed-solid backend's whole point: its transport samples
-    // RESOLVE. A zero-resolution settle is the vacuous state the
-    // estimator arms disclose — for these arms it is a failure, not a
-    // disclosure.
-    failures.push(
-      "closed-solid settle resolved no transport sample (the inside traversal did not reach the lane)",
-    );
-  }
-  if (row.backend === "finiteSolid") {
-    if (row.previewRepeat.wallMs > SURFACE_TRANSPORT_ENVELOPE_PREVIEW_LINE_MS)
-      failures.push(
-        `preview-repeat wall ${row.previewRepeat.wallMs.toFixed(0)}ms > ${SURFACE_TRANSPORT_ENVELOPE_PREVIEW_LINE_MS}ms line`,
-      );
-    failures.push(
-      ...finiteEnvelopeEvidenceFailures(row, {
-        previewWidth: SURFACE_TRANSPORT_ENVELOPE_PREVIEW_WIDTH,
-        previewHeight: SURFACE_TRANSPORT_ENVELOPE_PREVIEW_HEIGHT,
-        settleWidth: SURFACE_TRANSPORT_ENVELOPE_SETTLE_WIDTH,
-        settleHeight: SURFACE_TRANSPORT_ENVELOPE_SETTLE_HEIGHT,
-        settleSamples: SURFACE_TRANSPORT_ENVELOPE_SETTLE_SAMPLES,
-      }),
-    );
-  }
   return failures;
 }
 
@@ -16732,88 +13242,6 @@ function surfaceTransportEnvelopeNote(
  * whether any row (or the leg itself) failed the delegated lines. The
  * software-adapter skip stays at the call sites, which also own the
  * render/canary boundary the full run scopes them to. */
-async function runSurfaceTransportEnvelopeGated(
-  results: SurfaceDeResults,
-  descent: SurfaceSystemState[],
-  affine4: Surface4SystemState[],
-  dom: SurfaceSectionDom,
-  status: (text: string) => void,
-  activity: ActivityBadge,
-): Promise<boolean> {
-  try {
-    const rows = await runSurfaceTransportEnvelopeLeg(
-      descent,
-      affine4,
-      dom,
-      status,
-      activity,
-    );
-    results.transportEnvelope = rows;
-    let failed = false;
-    for (const row of rows) {
-      results.notes.push(surfaceTransportEnvelopeNote(row));
-      if (surfaceTransportEnvelopeRowFailures(row).length > 0) failed = true;
-    }
-    if (rows.length < 2) {
-      failed = true;
-      results.notes.push(
-        "transport envelope: fewer than two dimensional arms ran (see notes)",
-      );
-    }
-    return failed;
-  } catch (e) {
-    results.notes.push(`transport envelope: ${describeError(e)}`);
-    return true;
-  }
-}
-
-/**
- * The optical-transport RENDERER envelope leg — the open criterion the
- * kernel agreement legs could not reach: an optics-authored fixture
- * document (every transform `optics: { model: "dielectric" }`) driven
- * through the PRODUCTION `SurfaceComputeRenderer` — its own device, the
- * app's march → classify → shade-skip → transport replay-pass lane →
- * present loop — at the delegated rasters, per dimension:
- *
- *   preview 256×144, 1 sample, the app preview's own budget
- *   settle  512×288, 4 samples (the qualified convention), unbudgeted
- *
- * against the decided envelope's lines (see the constants above). Six
- * arms: the two estimator arms (one per admitted descent core —
- * `affineTetra` (affine, 3D) and `aff4Tetra` (affine4, 4D at its
- * identity-rotor canonical pose), the same fixture systems the agreement
- * legs pin) and the two CLOSED-SOLID arms (`emitterOnlyUnion3`/`4`, the
- * emitter-only union the closed-solid backend serves, driven with
- * `opticsBackend: "closedSolid"`). The estimator arms stay the standing
- * TIMING gate with their vacuous-optics disclosure; the closed-solid
- * arms must resolve. The finite pair adds the actual Glass Menger preset
- * and native posed hyper-Menger, including their canonical views and room.
- * Those arms require complete accounting for EVERY preview/settle sample;
- * their observer also catches a costly earlier sample hidden by the final
- * sample's census. The fold core's transport stays refused on its own measured
- * record (the capability matrix); the forward families are unadmitted.
- * Skipped on software adapters by the caller — the lines are real-driver
- * measurements, and SwiftShader timing certifies nothing (the agreement
- * legs already cover the kernel's reachability).
- *
- * Fail closed: a missing fixture system, a null frame, a missing transport
- * tally, or any delegated-line failure surfaces in
- * {@link surfaceTransportEnvelopeRowFailures} and gates the section.
- *
- * MEASURED FINDING (2026-09-14, the leg's first real-driver run): the
- * timing/checkpoint/retained lines are the renderer lane's to meet and it
- * meets them, but every transport SAMPLE resolves UNRESOLVED on hits —
- * the estimator-march boundary query can find a primary boundary from
- * outside and cannot traverse an interior (an unsigned IFS estimator
- * lets an inside ray escape without a crossing = inside-miss; a signed
- * SDF crawls its anchor suppression into the visit cap). The CPU twin
- * reproduces both f-codes exactly, so the agreement legs' all-refused
- * agreement was vacuous on this axis. Glass IS refraction IS an inside
- * path, so the optical model has no resolving geometry on the production
- * path until the closed-solid boundary backend (the transport contract's
- * finite-grid reference) lands. The rows stay the standing TIMING gate;
- * the note marks a vacuous arm optically.
- */
 async function runSurfaceTransportEnvelopeLeg(
   descent: SurfaceSystemState[],
   affine4: Surface4SystemState[],
@@ -16822,8 +13250,7 @@ async function runSurfaceTransportEnvelopeLeg(
   activity: ActivityBadge,
   /** A second agreement-only traversal reuses the SAME finite preset,
    * material and room recipe, without running timing envelopes. */
-  chunkAgreementRows?: FiniteTransportChunkRow[],
-  chunkAgreementSoftware = false,
+
   /** `"sphereInversion"` runs ONLY the curved-glass starters' arms (the
    * glass envelope, opt-in: its settles are minutes, and its rows are
    * measured, not gated); absent runs every other arm, unchanged. */
@@ -16834,20 +13261,19 @@ async function runSurfaceTransportEnvelopeLeg(
 ): Promise<SurfaceTransportEnvelopeRow[]> {
   const rows: SurfaceTransportEnvelopeRow[] = [];
   const arms: {
-    core:
-      "affine" | "affine4" | "finite" | "finite4" | "sphereInv" | "sphereInv4";
-    backend: "estimator" | "closedSolid" | "finiteSolid" | "sphereInversion";
+    core: "sphereInv" | "sphereInv4";
+    backend: SurfaceTransportLegBackend;
     sys: SurfaceSystemState | Surface4SystemState;
     view4: SurfaceGpu4View | null;
     camera?: ReturnType<typeof presetCameraPose> & { fov: number };
-    preset?: "glassMenger" | "glassMenger4" | "glassPearls" | "glassPearls4";
+    preset?: "glassPearls" | "glassPearls4";
     /** Sphere-inversion arms: the starter's authored block. */
     siBlock?: SphereInversionAuthored;
   }[] = [];
   if (only === "sphereInversion") {
     // The curved-glass starters, exactly as the menu loads them: the
     // authored block (Glass material included), saved view and room. The
-    // IFS DE supplies only shared metadata, as for the finite arms.
+    // The IFS DE supplies shared framing metadata.
     for (const preset of ["glassPearls", "glassPearls4"] as const) {
       const transforms = presetTransforms(preset);
       const view = PRESET_VIEWS[preset];
@@ -16898,168 +13324,6 @@ async function runSurfaceTransportEnvelopeLeg(
       }
     }
   }
-  if (!only) {
-    const affine3d = descent.find((s) => s.name === "affineTetra");
-    const aff4 = affine4.find((s) => s.name === "aff4Tetra");
-    if (!affine3d)
-      throw new Error("transport envelope: affineTetra did not build");
-    if (!aff4) throw new Error("transport envelope: aff4Tetra did not build");
-    arms.push({
-      core: "affine",
-      backend: "estimator",
-      sys: affine3d,
-      view4: null,
-    });
-    arms.push({
-      core: "affine4",
-      backend: "estimator",
-      sys: aff4,
-      view4: aff4.view4,
-    });
-
-    // The closed-solid arms (both dimensions): the emitter-only union the
-    // closed-solid backend serves — the same fixture recipe the agreement
-    // legs' closed-solid rows pin — at the canonical identity pose in 4D.
-    // These arms' transport samples must RESOLVE (the row-failure gate
-    // reads the settle's resolved count) and the vacuous note flips itself
-    // off when the counts go nonzero.
-    {
-      const solidTransforms: Transform[] = [
-        {
-          id: 0,
-          position: [0.35, -0.1, 0.05],
-          rotation: [0.15, -0.2, 0.1],
-          scale: [0.35, 0.35, 0.35],
-          emitter: {
-            parts: [
-              { primitive: { kind: "sphere", radius: 1 }, combine: "union" },
-            ],
-          },
-        },
-        {
-          id: 1,
-          position: [-0.4, 0.25, -0.05],
-          rotation: [-0.1, 0.12, -0.2],
-          scale: [0.3, 0.3, 0.3],
-          emitter: {
-            parts: [
-              {
-                primitive: { kind: "box", half: [0.7, 0.5, 0.8] },
-                combine: "union",
-              },
-            ],
-          },
-        },
-      ];
-      const solid3 = buildSurfaceDE(
-        solidTransforms,
-        null,
-        { order: 1, plane: "xy" },
-        {},
-      );
-      const solid4 = buildSurfaceDE4(
-        solidTransforms,
-        null,
-        { order: 1, plane: "xy" },
-        {},
-      );
-      if (solid3.maps.length !== 0 || !solid3.condensation) {
-        throw new Error(
-          "transport envelope: the 3D closed-solid fixture did not build its emitter-only union",
-        );
-      }
-      if (solid4.maps.length !== 0 || !solid4.condensation) {
-        throw new Error(
-          "transport envelope: the 4D closed-solid fixture did not build its emitter-only union",
-        );
-      }
-      arms.push({
-        core: "affine",
-        backend: "closedSolid",
-        sys: {
-          name: "emitterOnlyUnion3",
-          core: "affine",
-          de: solid3,
-          transforms: solidTransforms,
-          queries: [],
-          cpu: [],
-        },
-        view4: null,
-      });
-      arms.push({
-        core: "affine4",
-        backend: "closedSolid",
-        sys: {
-          name: "emitterOnlyUnion4",
-          de: solid4,
-          view4: {
-            rotor: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-            w0: 0,
-            sliceHalfW: 0,
-          },
-          transforms: solidTransforms,
-          queries: [],
-          cpu: [],
-          stable: [],
-        },
-        view4: {
-          rotor: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-          w0: 0,
-          sliceHalfW: 0,
-        },
-      });
-    }
-
-    // The finite pair uses the actual Glass presets' construction and
-    // authored canonical camera/rotor/slice. The IFS DE below supplies only
-    // shared metadata; the renderer target is the exact finite core.
-    for (const preset of ["glassMenger", "glassMenger4"] as const) {
-      const transforms = presetTransforms(preset);
-      const view = PRESET_VIEWS[preset];
-      if (!view)
-        throw new Error(`transport envelope: ${preset} has no authored view`);
-      if (view.fourD) {
-        const view4: SurfaceGpu4View = {
-          rotor: rotorMatrix(presetRotorPair(view.fourD)),
-          w0: view.fourD.w0,
-          sliceHalfW: 0,
-        };
-        arms.push({
-          core: "finite4",
-          backend: "finiteSolid",
-          preset,
-          camera: { ...presetCameraPose(view), fov: view.camera.fov },
-          view4,
-          sys: {
-            name: preset,
-            de: buildSurfaceDE4(transforms, null, { order: 1, plane: "xy" }),
-            view4,
-            transforms,
-            queries: [],
-            cpu: [],
-            stable: [],
-          },
-        });
-      } else {
-        arms.push({
-          core: "finite",
-          backend: "finiteSolid",
-          preset,
-          camera: { ...presetCameraPose(view), fov: view.camera.fov },
-          view4: null,
-          sys: {
-            name: preset,
-            core: "affine",
-            de: buildSurfaceDE(transforms, null, { order: 1, plane: "xy" }),
-            transforms,
-            queries: [],
-            cpu: [],
-          },
-        });
-      }
-    }
-  }
-
   const heapNow = (): number | undefined =>
     (performance as { memory?: { usedJSHeapSize?: number } }).memory
       ?.usedJSHeapSize;
@@ -17067,13 +13331,11 @@ async function runSurfaceTransportEnvelopeLeg(
   for (const arm of arms) {
     const { core, backend, sys, view4 } = arm;
     const de = sys.de;
-    const finite = backend === "finiteSolid";
     const si = backend === "sphereInversion";
     // The studio presentation (backdrop, room floor, fresh-app lighting and
     // fog) the finite glass arms price, which the curved-glass starters
     // share: both are Glass-menu presets built for the same room.
-    const studioArm = finite || si;
-    if (chunkAgreementRows && !finite) continue;
+    const studioArm = si;
     const room = arm.preset ? PRESET_SURFACE_ROOMS[arm.preset] : undefined;
     if (studioArm && !room)
       throw new Error(`transport envelope ${core}: authored room is missing`);
@@ -17095,45 +13357,19 @@ async function runSurfaceTransportEnvelopeLeg(
       DEFAULT_SOLID_LIGHT_AZIMUTH,
       DEFAULT_SOLID_LIGHT_ELEVATION,
     );
-    const bounds = finite
+    const bounds = siDe
       ? {
-          boundingRadius: finiteSolidBoundingRadius(view4 ? 4 : 3),
-          visibleBoundingRadius: finiteSolidBoundingRadius(view4 ? 4 : 3),
+          boundingRadius: siDe.boundingRadius,
+          visibleBoundingRadius: siDe.boundingRadius,
         }
-      : siDe
-        ? {
-            boundingRadius: siDe.boundingRadius,
-            visibleBoundingRadius: siDe.boundingRadius,
-          }
-        : de;
+      : de;
     const studio = createGlassStudioBackground().custom!;
-    // The optics-authored DOCUMENT: every slotted transform dielectric —
-    // the whole solid glass, the appearance's own shape and the lane's
-    // worst case. The closed-solid arms author the restrained slab too
-    // (the qualified panels' working value): the envelope then prices the
-    // distortion's smoothed-normal taps in the production path, and its
-    // rows record the displaced-terminal lane at the delegated rasters.
-    // Finite arms retain the actual preset optics, including its .08 slab;
-    // stripping distortion would price a cheaper material than the app.
-    // Other fixture transforms are copied so shared objects stay untouched.
-    const transforms = studioArm
-      ? sys.transforms
-      : sys.transforms.map((transform): Transform => ({
-          ...transform,
-          optics:
-            backend === "closedSolid"
-              ? {
-                  model: "dielectric",
-                  distortion: SURFACE_TRANSPORT_DISTORTION_PROBE,
-                }
-              : { model: "dielectric" },
-        }));
+    const transforms = sys.transforms;
     // The DE's SHADE slot list — the recursive maps PLUS the condensation
     // emitters at their shade indices, from the app's own ifsShadeSlots: the
     // closed-solid arms' emitter-only de has an EMPTY maps array, so the
     // wire's slot list must come from the emitters.
-    const shadeSlots = (): readonly SurfaceSlot[] =>
-      finite ? [surfaceForwardSlot(transforms)] : ifsShadeSlots(de);
+    const shadeSlots = (): readonly SurfaceSlot[] => ifsShadeSlots(de);
     // A sphere-inversion subject has no transforms: its slots are its
     // GENERATIONS and its material rides that attribution, resolved exactly
     // as the app's session door resolves it (main.ts, the optical radius
@@ -17148,15 +13384,7 @@ async function runSurfaceTransportEnvelopeLeg(
       : null;
     const materials = siSlots
       ? siSlots.materials
-      : surfaceSlotMaterials(
-          transforms,
-          shadeSlots(),
-          undefined,
-          // The finite material's selected normalization is its root half
-          // extent. The enclosing sphere above remains the geometric bound.
-          finite ? FINITE_SOLID_HALF_EXTENT : bounds.visibleBoundingRadius,
-          true,
-        );
+      : surfaceSlotMaterials(transforms, shadeSlots(), undefined);
     if (!materials || !materials.optics) {
       throw new Error(
         `transport envelope ${core}: the optics-authored wire resolved ${materials === null ? "null" : "no optics"} — the fixture must compile the transport`,
@@ -17171,7 +13399,7 @@ async function runSurfaceTransportEnvelopeLeg(
         SURFACE_TRANSPORT_ENVELOPE_SETTLE_HEIGHT *
         (SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES + 8) +
       materials.slots.length * 32 +
-      (finite ? finiteTransportWorkBytes(4096) + 4 : 0) +
+      0 +
       (si ? transportLogDataBytes() + transportLogIndexBytes(16384) : 0) +
       (si
         ? transportWorkBytes(
@@ -17224,31 +13452,23 @@ async function runSurfaceTransportEnvelopeLeg(
       logOff?: boolean,
     ) =>
       SurfaceComputeRenderer.create(
-        finite
-          ? {
-              kind: view4 ? "finite4" : "finite",
-              level: 2,
-              groundPlane: room!.groundPlane,
-            }
-          : siDe
-            ? siTarget(siDe)
-            : view4
-              ? { kind: "ifs4", de: de as SurfaceDE4 }
-              : { kind: "ifs", de: de as SurfaceDE },
+        siDe
+          ? siTarget(siDe)
+          : view4
+            ? { kind: "ifs4", de: de as SurfaceDE4 }
+            : { kind: "ifs", de: de as SurfaceDE },
         colors,
         trapIndices,
         {
           materials,
-          ...(backend !== "estimator" ? { opticsBackend: backend } : {}),
-          ...(quota !== undefined ? { finiteTransportChunkPaths: quota } : {}),
+          opticsBackend: "sphereInversion",
+
           ...(maxPaths !== undefined ? { transportMaxPaths: maxPaths } : {}),
-          ...(cacheCrossings !== undefined
-            ? { finiteCacheCrossings: cacheCrossings }
-            : {}),
+
           ...(logOff ? { transportLogOff: true } : {}),
         },
       );
-    const renderer = chunkAgreementRows ? null : await createRenderer();
+    const renderer = await createRenderer();
     try {
       const specFor = (
         width: number,
@@ -17287,9 +13507,7 @@ async function runSurfaceTransportEnvelopeLeg(
             ? (2 * pose.tanHalf) / SURFACE_TRANSPORT_ENVELOPE_SETTLE_HEIGHT
             : SURFACE_PIXEL_EPS,
           tracePixelEps: (2 * pose.tanHalf) / height,
-          maxDepth:
-            override?.maxDepth ??
-            (finite ? 2 : siDe ? siDe.depth : de.maxDepth),
+          maxDepth: override?.maxDepth ?? (siDe ? siDe.depth : de.maxDepth),
           marchSteps: studioArm
             ? finitePreview
               ? SURFACE_PREVIEW_MARCH_STEPS
@@ -17363,86 +13581,6 @@ async function runSurfaceTransportEnvelopeLeg(
         SURFACE_TRANSPORT_ENVELOPE_SETTLE_WIDTH,
         SURFACE_TRANSPORT_ENVELOPE_SETTLE_HEIGHT,
       );
-
-      if (chunkAgreementRows) {
-        if (!arm.preset || (core !== "finite" && core !== "finite4"))
-          throw new Error("finite chunk agreement lost its canonical preset");
-        const spec = specFor(8, 8);
-        const row: FiniteTransportChunkRow = {
-          core,
-          preset: arm.preset as "glassMenger" | "glassMenger4",
-          width: 8,
-          height: 8,
-          samples: 4,
-          adapterLabel: undefined,
-          expectedSoftware: chunkAgreementSoftware,
-          controls: [],
-          uncachedControls: [],
-          processedLimitControls: [],
-        };
-        // Publish the partial row before GPU work so an interrupted or failed
-        // control remains visible and cannot silently disappear from the set.
-        chunkAgreementRows.push(row);
-        for (const [target, quotas, maxPaths, cacheCrossings] of [
-          [row.controls, [0, 1, 17, 128, 512, 1024, 2048], undefined, true],
-          [row.uncachedControls, [0], undefined, false],
-          [row.processedLimitControls, [0, 1], 2, true],
-        ] as const) {
-          for (const quota of quotas) {
-            status(
-              `finite chunk agreement ${core}: quota=${String(quota)} maxPaths=${String(maxPaths ?? "default")} cacheCrossings=${String(cacheCrossings)}…`,
-            );
-            const control = await createRenderer(
-              quota,
-              maxPaths,
-              cacheCrossings,
-            );
-            try {
-              row.adapterLabel ??= control.adapterLabel;
-              const samples: FiniteTransportChunkArm["samples"] = [];
-              const frame = await control.renderFrame(spec, {
-                samples: 4,
-                transportReadback: true,
-                onSample: (sample, index) =>
-                  samples.push({
-                    index,
-                    width: sample.width,
-                    height: sample.height,
-                    truncated: sample.truncated,
-                    counts: { ...sample.counts },
-                    transport: sample.transport
-                      ? {
-                          ...sample.transport,
-                          batchMs: [...sample.transport.batchMs],
-                        }
-                      : undefined,
-                    transportState: Array.from(sample.transportState ?? []),
-                    pixels: Array.from(sample.pixels),
-                  }),
-              });
-              if (!frame)
-                throw new Error(
-                  `finite chunk agreement ${core}: quota ${String(quota)} returned no frame`,
-                );
-              target.push({
-                quota,
-                maxPaths: maxPaths ?? null,
-                cacheCrossings,
-                adapterLabel: control.adapterLabel,
-                software: control.software,
-                width: frame.width,
-                height: frame.height,
-                truncated: frame.truncated,
-                pixels: Array.from(frame.pixels),
-                samples,
-              });
-            } finally {
-              control.destroy();
-            }
-          }
-        }
-        continue;
-      }
       if (!renderer) throw new Error("transport envelope renderer missing");
 
       const observedSamples = new WeakMap<
@@ -17624,25 +13762,17 @@ async function runSurfaceTransportEnvelopeLeg(
         adapterLabel: renderer.adapterLabel,
         ...(arm.preset
           ? {
-              finiteScene: {
+              presetScene: {
                 preset: arm.preset,
                 previewSpec,
                 settleSpec,
-                conventions: si
-                  ? [
-                      "Actual starter block (Glass material), room and saved view with fresh-app lighting/fog defaults",
-                      "Fixed 16:9 rasters: 256x144 preview at 1 sample; 512x288 settle at 4 samples (app default 8)",
-                      "Native acceptance height 288; app preview/full shadow and AO quality; the starter's own depth",
-                      "Renderer work only: no UI, presentation, adaptive preview governor or export encoding",
-                      `Production sphere-inversion continuation quantum: ${String(SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS)} processed paths per submission`,
-                    ]
-                  : [
-                      "Actual preset optics, room and saved view with fresh-app lighting/fog defaults",
-                      "Fixed 16:9 rasters: 256x144 preview at 1 sample; 512x288 settle at 4 samples (app default 8)",
-                      "Native acceptance height 288; app preview/full shadow and AO quality; finite construction level remains 2",
-                      "Renderer work only: no UI, presentation, adaptive preview governor or export encoding",
-                      `Production finite scheduling quantum: ${String(FINITE_TRANSPORT_CHUNK_PATHS)} processed paths per submission; guard and optical tolerances unchanged`,
-                    ],
+                conventions: [
+                  "Actual starter block (Glass material), room and saved view with fresh-app lighting/fog defaults",
+                  "Fixed 16:9 rasters: 256x144 preview at 1 sample; 512x288 settle at 4 samples (app default 8)",
+                  "Native acceptance height 288; app preview/full shadow and AO quality; the starter's own depth",
+                  "Renderer work only: no UI, presentation, adaptive preview governor or export encoding",
+                  `Production sphere-inversion continuation quantum: ${String(SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS)} processed paths per submission`,
+                ],
               },
             }
           : {}),
@@ -25838,23 +21968,9 @@ async function runSurfaceDeSection(
         const { rows, notes: transportNotes } =
           await runSurfaceTransportAgreementLegs(
             device,
-            {
-              descent: systems,
-              escape: escapeSystems,
-              bulb: bulbSystems,
-              affine4: affine4Systems,
-              fold4: fold4Systems,
-              escape4: escape4Systems,
-            },
             status,
             activity,
             (text) => results.notes.push(text),
-            only,
-            {
-              foldProbe: config.foldTransportProbe,
-              foldPaths: config.foldTransportPaths,
-            },
-            acquired.software,
           );
         results.transportAgreement = rows;
         for (const n of transportNotes) results.notes.push(n);
@@ -25875,34 +21991,6 @@ async function runSurfaceDeSection(
       return results;
     }
 
-    if (config.surfaceEnvelopeOnly) {
-      let envelopeFailed = false;
-      if (acquired.software) {
-        results.notes.push(
-          "transport envelope: skipped on a software adapter — the feasibility lines are real-driver measurements",
-        );
-      } else {
-        envelopeFailed = await runSurfaceTransportEnvelopeGated(
-          results,
-          systems,
-          affine4Systems,
-          dom,
-          status,
-          activity,
-        );
-        render();
-
-        await canaryCheck("the transport envelope leg");
-      }
-      results.verdict = envelopeFailed ? "fail" : "skipped";
-      results.reason = envelopeFailed
-        ? "transport envelope failure — see transportEnvelope and notes"
-        : "surfaceEnvelopeOnly: only the renderer-envelope leg ran (and passed); every other leg was skipped, so this certifies nothing about the section";
-      render();
-      status(results.verdict + ` — ${results.reason}`);
-      return results;
-    }
-
     if (config.sphereInversionOnly) {
       await runSphereInversionLegs();
       await canaryCheck("the sphere-inversion legs");
@@ -25912,18 +22000,9 @@ async function runSurfaceDeSection(
         const { rows, notes: transportNotes } =
           await runSurfaceTransportAgreementLegs(
             device,
-            {
-              descent: [],
-              escape: [],
-              bulb: [],
-              affine4: [],
-              fold4: [],
-              escape4: [],
-            },
             status,
             activity,
             (text) => results.notes.push(text),
-            "sphereInversion",
           );
         results.transportAgreement = rows;
         for (const n of transportNotes) results.notes.push(n);
@@ -25983,8 +22062,7 @@ async function runSurfaceDeSection(
               dom,
               status,
               activity,
-              undefined,
-              false,
+
               "sphereInversion",
               depthCurve,
             );
@@ -31188,34 +27266,6 @@ async function runSurfaceDeSection(
 
     await canaryCheck("the shade A/B leg");
 
-    // The exact finite primary must agree before optical transport can
-    // establish anything about the geometry that receives those samples.
-    let finitePrimaryGateFail = false;
-    try {
-      activity.setState("gpu", "Finite primary boundary agreement");
-      status("finite primary: independent camera-boundary agreement…");
-      const rows = await runSurfaceFinitePrimaryAgreement(device);
-      results.finitePrimaryAgreement = rows;
-      if (rows.length !== 6) finitePrimaryGateFail = true;
-      for (const row of rows) {
-        results.notes.push(
-          `finite primary ${row.core} level=${String(row.level)} ${row.rays} optics=false: ${String(row.queries)} checks, ${String(row.failures)} failures, max depth delta=${row.maxDepthDelta.toExponential(3)}`,
-        );
-        if (row.failures > 0) {
-          finitePrimaryGateFail = true;
-          for (const check of row.checks.filter((check) => !check.pass))
-            results.notes.push(
-              `finite primary ${row.core} ${check.label}: ${JSON.stringify(check)}`,
-            );
-        }
-      }
-    } catch (error) {
-      finitePrimaryGateFail = true;
-      results.notes.push(`finite primary agreement: ${describeError(error)}`);
-    }
-    render();
-    await canaryCheck("the finite primary agreement legs");
-
     // ----- Optical-transport agreement legs (per core) — GATING -----
     // The emitted optics body (mode "shade" + optics) pinned per kernel
     // core against surface-transport-fixture.ts's CPU twin — the boundary
@@ -31228,20 +27278,9 @@ async function runSurfaceDeSection(
       const { rows, notes: transportNotes } =
         await runSurfaceTransportAgreementLegs(
           device,
-          {
-            descent: systems,
-            escape: escapeSystems,
-            bulb: bulbSystems,
-            affine4: affine4Systems,
-            fold4: fold4Systems,
-            escape4: escape4Systems,
-          },
           status,
           activity,
           (text) => results.notes.push(text),
-          undefined,
-          undefined,
-          acquired.software,
         );
       results.transportAgreement = rows;
       for (const n of transportNotes) results.notes.push(n);
@@ -31264,71 +27303,6 @@ async function runSurfaceDeSection(
 
     await canaryCheck("the transport agreement legs");
 
-    // ----- Optical-transport renderer envelope (GATING on real adapters) -----
-    // The open criterion the kernel agreement legs cannot reach: an
-    // optics-authored fixture document through the PRODUCTION renderer at
-    // the delegated preview/settle rasters, gated on the decided envelope's
-    // lines. A software adapter skips — the lines are real-driver
-    // measurements, and SwiftShader timing certifies nothing (the
-    // agreement legs above already cover the kernels' reachability).
-    let transportEnvelopeGateFail = false;
-    if (acquired.software) {
-      results.notes.push(
-        "transport envelope: skipped on a software adapter — the feasibility lines are real-driver measurements",
-      );
-    } else {
-      transportEnvelopeGateFail = await runSurfaceTransportEnvelopeGated(
-        results,
-        systems,
-        affine4Systems,
-        dom,
-        status,
-        activity,
-      );
-      render();
-
-      await canaryCheck("the transport envelope leg");
-    }
-    // Exact scheduling agreement is independent of adapter timing. Reuse
-    // the finite envelope's actual preset recipe at a bounded raster and
-    // retain every AA sample's raw state, including refusal controls.
-    try {
-      const rows: FiniteTransportChunkRow[] = [];
-      results.finiteTransportChunks = rows;
-      await runSurfaceTransportEnvelopeLeg(
-        systems,
-        affine4Systems,
-        dom,
-        status,
-        activity,
-        rows,
-        acquired.software,
-      );
-      if (
-        rows.length !== 2 ||
-        rows[0]?.core !== "finite" ||
-        rows[1]?.core !== "finite4"
-      ) {
-        transportGateFail = true;
-        results.notes.push(
-          "finite chunk agreement: both dimensional rows are required",
-        );
-      }
-      for (const row of rows) {
-        const failures = finiteTransportChunkFailures(row);
-        results.notes.push(
-          `finite chunk agreement ${row.core}: ${String(row.controls.length)} success controls, ${String(row.uncachedControls.length)} uncached controls, ${String(row.processedLimitControls.length)} processed-limit controls, ${String(failures.length)} failures`,
-        );
-        for (const failure of failures)
-          results.notes.push(`finite chunk agreement ${row.core}: ${failure}`);
-        if (failures.length > 0) transportGateFail = true;
-      }
-    } catch (error) {
-      transportGateFail = true;
-      results.notes.push(`finite chunk agreement: ${describeError(error)}`);
-    }
-    render();
-    await canaryCheck("the finite chunk agreement controls");
     await runSphereInversionLegs();
 
     await canaryCheck("the sphere-inversion legs");
@@ -31374,8 +27348,6 @@ async function runSurfaceDeSection(
       latticeTilingAbiFailed ||
       latticeFrameFailed ||
       transportGateFail ||
-      finitePrimaryGateFail ||
-      transportEnvelopeGateFail ||
       sphereInversionFailed
     ) {
       results.verdict = "fail";
@@ -31423,13 +27395,9 @@ async function runSurfaceDeSection(
                                                 ? "lattice carrier frame failure — see notes"
                                                 : transportGateFail
                                                   ? "transport agreement failure — see notes"
-                                                  : finitePrimaryGateFail
-                                                    ? "finite primary status/depth agreement failure — see finitePrimaryAgreement/notes"
-                                                    : transportEnvelopeGateFail
-                                                      ? "transport envelope failure — see transportEnvelope/notes"
-                                                      : sphereInversionFailed
-                                                        ? "sphere-inversion compile/eval/march/frame failure — see sphereInversion and notes"
-                                                        : "aff4 sweep leg: a kernel-variant pair (slab/no-slab or uniform/storage maps) disagrees beyond tolerance — see notes";
+                                                  : sphereInversionFailed
+                                                    ? "sphere-inversion compile/eval/march/frame failure — see sphereInversion and notes"
+                                                    : "aff4 sweep leg: a kernel-variant pair (slab/no-slab or uniform/storage maps) disagrees beyond tolerance — see notes";
     } else if (gatingRows.length === 0 && !unprojRan) {
       // Informational-only rows (all widths ≠ SURFACE_FOLD_BEAM_WIDTH) and
       // no march-unproject gate verify nothing against a like-for-like
@@ -31593,9 +27561,6 @@ interface ScratchResult {
   /** Descent-core map count (incl. schedule suffix); null for the
    * bindingless cores. */
   maps: number | null;
-  /** A shaped finite-solid block's displayed level (the `finite` targets'
-   * whole wire); null for every other core. */
-  finiteLevel: number | null;
   boundingRadius: number | null;
   probe: ScratchProbe | string | null;
   frame: {
@@ -31986,12 +27951,9 @@ async function runScratchFrame(
                     ? { kind: "menger", de: de as MengerDE }
                     : route.kind === "menger4"
                       ? { kind: "menger4", de: de as MengerDE4 }
-                      : route.kind === "finiteSolid"
-                        ? { kind: "finite", level: route.finiteLevel ?? 2 }
-                        : {
-                            kind: "finite4",
-                            level: route.finiteLevel ?? 2,
-                          };
+                      : (() => {
+                          throw new Error("Unrecognized scratch route");
+                        })();
   const colors: Vec3[] =
     route.kind === "sphereInversion" || route.kind === "sphereInversion4"
       ? sphereInversionShadeSlots(
@@ -32004,9 +27966,7 @@ async function runScratchFrame(
           route.kind === "bulb" ||
           route.kind === "escape4" ||
           route.kind === "menger" ||
-          route.kind === "menger4" ||
-          route.kind === "finiteSolid" ||
-          route.kind === "finiteSolid4"
+          route.kind === "menger4"
         ? [[0.8, 0.5, 0.2]]
         : surfaceSlotColors(scene.transforms, (de as SurfaceDE).maps);
   const trapIndices: number[] =
@@ -32021,15 +27981,10 @@ async function runScratchFrame(
           route.kind === "bulb" ||
           route.kind === "escape4" ||
           route.kind === "menger" ||
-          route.kind === "menger4" ||
-          route.kind === "finiteSolid" ||
-          route.kind === "finiteSolid4"
+          route.kind === "menger4"
         ? [0]
         : surfaceTrapIndices(scene.transforms, (de as SurfaceDE).maps);
-  const R =
-    route.kind === "finiteSolid" || route.kind === "finiteSolid4"
-      ? finiteSolidBoundingRadius(route.kind === "finiteSolid4" ? 4 : 3)
-      : ((de as { boundingRadius?: number }).boundingRadius ?? 1);
+  const R = (de as { boundingRadius?: number }).boundingRadius ?? 1;
   const visR =
     route.kind === "ifs" && (de as SurfaceDE).foldFinal
       ? (de as SurfaceDE).visibleBoundingRadius
@@ -32054,9 +28009,7 @@ async function runScratchFrame(
           ? (de as SphereInversionDE).depth
           : route.kind === "menger" || route.kind === "menger4"
             ? (de as MengerDE | MengerDE4).maxDepth
-            : route.kind === "finiteSolid" || route.kind === "finiteSolid4"
-              ? 2
-              : (de as SurfaceDE).maxDepth;
+            : (de as SurfaceDE).maxDepth;
     const spec: SurfaceComputeFrameSpec = {
       width: res,
       height: res,
@@ -32086,7 +28039,6 @@ async function runScratchFrame(
       ...(route.kind === "ifs4" ||
       route.kind === "escape4" ||
       route.kind === "sphereInversion4" ||
-      route.kind === "finiteSolid4" ||
       route.kind === "menger4"
         ? { view4 }
         : {}),
@@ -32213,7 +28165,6 @@ async function runScratch(
         route.de && "maps" in route.de
           ? ((route.de as SurfaceDE).maps.length ?? null)
           : null,
-      finiteLevel: route.finiteLevel ?? null,
       boundingRadius:
         (route.de as { boundingRadius?: number } | null)?.boundingRadius ??
         null,
@@ -32446,6 +28397,7 @@ async function main(): Promise<void> {
           await runGlassCheck();
         } else {
           const delegated = { delegated: "run by shard 1" };
+          benchResults.glass = delegated;
           benchResults.ss1DisplayDownsample = delegated;
           benchResults.adaptiveDisplay = { d3: delegated, d4: delegated };
           benchResults.glass = delegated;

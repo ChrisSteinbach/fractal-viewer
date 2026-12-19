@@ -34,20 +34,12 @@ import type {
 } from "./sphere-inversion";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
 import {
-  SURFACE_OPTICS_DISTORTION_CEILING,
-  SURFACE_OPTICS_IOR_CEILING,
-  SURFACE_OPTICS_IOR_FLOOR,
-  SURFACE_OPTICS_SCALE_CEILING,
-  SURFACE_OPTICS_SCALE_FLOOR,
-} from "./surface-optics";
-import {
   SURFACE_PATTERN_SCALE_MAX,
   SURFACE_PATTERN_SCALE_MIN,
 } from "./surface-pattern";
 import { VARIATION_TYPES } from "./types";
 import type {
   SurfaceFinish,
-  SurfaceOptics,
   SurfacePattern,
   SymmetryParams,
   Transform,
@@ -174,8 +166,12 @@ export interface MutationOptions {
  * instead of snapped to the span's edge, and an exact 0 scale or weight stays
  * 0. The rule is unchanged for a value inside its span. Version 14 nodes
  * refuse rather than re-derive.
+ *
+ * Version 16 retires per-map refraction jitter. It consumed draws on
+ * previously supported optical maps, so a version 15 node must not replay
+ * against the new schema. Glass settings belong to the scene.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 15 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 16 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -249,8 +245,7 @@ function uniform(rng: Rng, min: number, max: number): number {
  * axis from 0 to 0.05); here the value can move back toward the span but
  * never further out, so repeated mutation stays bounded.
  *
- * For spans only. A field with a real domain (`colorIndex`'s `[0, 1]`, an
- * optics resolver band) keeps the hard {@link clamp}.
+ * Fields with a hard domain such as colorIndex keep the hard {@link clamp}.
  */
 function clampFromSource(
   value: number,
@@ -488,17 +483,6 @@ const FINISH_UNIT_CLAMP_MIN = 0;
 const FINISH_UNIT_CLAMP_MAX = 1;
 const SURFACE_PATTERN_SCALE_JITTER_HALF_RANGE = 0.08;
 const SURFACE_PATTERN_STRENGTH_JITTER = 0.05;
-
-/**
- * Multiplicative jitter half-range for a present `optics.scale`:
- * `U(0.92, 1.08)` — the {@link FINISH_SPECULAR_JITTER_HALF_RANGE} shape for
- * a strictly positive multiplier (an optical scale has no sign to preserve
- * and lives on the map's own rough scale). Clamped into
- * `surface-optics.ts`'s own resolver band — imported, not re-typed, the
- * shininess floor's rule — so a mutant never lands outside what the resolver
- * itself would accept.
- */
-const SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE = 0.08;
 
 /**
  * How much wider every jitter half-range above gets on the grid's one
@@ -1823,61 +1807,6 @@ function jitterSurfacePattern(
   return pattern;
 }
 
-/** Jitter a present `optics`: only its present fields move (absent stays
- * absent — an optics block never materializes on a map that lacks one, the
- * mutation-grid rule), and the model field — a discrete selection, not a
- * continuous knob — rides through untouched. `scale` jitters
- * multiplicatively into the resolver's own band; `distortion` likewise,
- * into its own band (a present zero stays zero — multiplicative jitter
- * never crosses it, so the straight state never gains a bend it was not
- * authored with); `ior` likewise into its own band, so an authored index
- * pair stays a pair of distinct in-band media (a clamp at the band edge is
- * the mutator's totality, not the resolver's refusal). */
-function jitterSurfaceOptics(
-  rng: Rng,
-  base: SurfaceOptics,
-  spread: number,
-): SurfaceOptics {
-  const optics: SurfaceOptics = { ...base };
-  if (base.scale !== undefined) {
-    optics.scale = clamp(
-      base.scale *
-        uniform(
-          rng,
-          1 - SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-          1 + SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-        ),
-      SURFACE_OPTICS_SCALE_FLOOR,
-      SURFACE_OPTICS_SCALE_CEILING,
-    );
-  }
-  if (base.distortion !== undefined) {
-    optics.distortion = clamp(
-      base.distortion *
-        uniform(
-          rng,
-          1 - SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-          1 + SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-        ),
-      0,
-      SURFACE_OPTICS_DISTORTION_CEILING,
-    );
-  }
-  if (base.ior !== undefined) {
-    optics.ior = clamp(
-      base.ior *
-        uniform(
-          rng,
-          1 - SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-          1 + SURFACE_OPTICS_SCALE_JITTER_HALF_RANGE * spread,
-        ),
-      SURFACE_OPTICS_IOR_FLOOR,
-      SURFACE_OPTICS_IOR_CEILING,
-    );
-  }
-  return optics;
-}
-
 /**
  * Jitter one base map: every field nudged per this module's documented
  * ranges, scaled by `spread` (`1` for a plain cell, {@link WILDCARD_SPREAD}
@@ -1998,12 +1927,6 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
       base.surfacePattern,
       spread,
     );
-  }
-
-  // Optics comes last of the material siblings and consumes no draws when
-  // absent, preserving every pre-optics fixed-seed mutation exactly.
-  if (base.optics) {
-    result.optics = jitterSurfaceOptics(rng, base.optics, spread);
   }
 
   // Chaos rows: a PRESENT row is perturbed entrywise (multiplicative, so an
@@ -2129,7 +2052,6 @@ function jitterFinalTransform(
 ): Transform {
   const result: Transform = { ...base };
   if (base.surfacePattern) result.surfacePattern = { ...base.surfacePattern };
-  if (base.optics) result.optics = { ...base.optics };
   if (base.variations) {
     result.variations = base.variations.map((v) =>
       jitterVariationEntry(rng, v, spread),
@@ -2333,7 +2255,6 @@ function cloneTransformForMutation(base: Transform): Transform {
   if (base.surfacePattern !== undefined) {
     result.surfacePattern = { ...base.surfacePattern };
   }
-  if (base.optics !== undefined) result.optics = { ...base.optics };
   return result;
 }
 
@@ -2505,11 +2426,6 @@ function mutateAppearance(
       base.surfacePattern,
       spread,
     );
-  }
-  // Optics after pattern, the same draws-when-present-only sequencing: an
-  // absent block consumes no RNG, so pre-optics seeds are untouched.
-  if (base.optics !== undefined) {
-    result.optics = jitterSurfaceOptics(rng, base.optics, spread);
   }
 }
 

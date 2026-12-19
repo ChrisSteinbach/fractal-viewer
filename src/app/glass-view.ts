@@ -49,7 +49,6 @@ function glassMap(transform: Transform): Transform {
   // weight. Glass colors by map identity and ignores Surface materials.
   const map = { ...transform };
   delete map.finish;
-  delete map.optics;
   delete map.surfacePattern;
   delete map.colorSpeed;
   return map;

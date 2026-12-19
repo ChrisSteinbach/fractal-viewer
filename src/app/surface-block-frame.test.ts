@@ -49,7 +49,6 @@ function session(
     groundPlane: false,
     schedule: null,
     shapeTrap: null,
-    admitOptics: false,
     ...overrides,
   };
 }
@@ -134,8 +133,6 @@ describe("buildSurfaceBlockFrame", () => {
         transforms,
         ifsShadeSlots(de),
         de.patternCalibration,
-        de.visibleBoundingRadius,
-        false,
       ),
     );
     expect(frame.materials?.finish).toBe(true);
@@ -369,22 +366,20 @@ describe("surfaceBlockEntryBall", () => {
 
 describe("surfaceBlockSessionOf", () => {
   it("yields a descent's floor to its balloon, as the entry resolves the create-target", () => {
-    const s = surfaceBlockSessionOf(
-      "ifs",
-      { balloonEcho: true, groundPlane: true },
-      null,
-    );
+    const s = surfaceBlockSessionOf("ifs", {
+      balloonEcho: true,
+      groundPlane: true,
+    });
 
     expect(s.balloon).toBe(true);
     expect(s.groundPlane).toBe(false);
   });
 
   it("keeps a forward orbit's floor and never balloons it", () => {
-    const s = surfaceBlockSessionOf(
-      "escape",
-      { balloonEcho: true, groundPlane: true },
-      null,
-    );
+    const s = surfaceBlockSessionOf("escape", {
+      balloonEcho: true,
+      groundPlane: true,
+    });
 
     expect(s.balloon).toBe(false);
     expect(s.groundPlane).toBe(true);
@@ -394,41 +389,19 @@ describe("surfaceBlockSessionOf", () => {
     const trap = PRESET_TRAPS.foldChainGear!();
 
     expect(
-      surfaceBlockSessionOf(
-        "escape",
-        { balloonEcho: false, groundPlane: false, shapeTrap: trap },
-        null,
-      ).shapeTrap,
+      surfaceBlockSessionOf("escape", {
+        balloonEcho: false,
+        groundPlane: false,
+        shapeTrap: trap,
+      }).shapeTrap,
     ).toBe(trap);
     expect(
-      surfaceBlockSessionOf(
-        "ifs",
-        { balloonEcho: false, groundPlane: false, shapeTrap: trap },
-        null,
-      ).shapeTrap,
+      surfaceBlockSessionOf("ifs", {
+        balloonEcho: false,
+        groundPlane: false,
+        shapeTrap: trap,
+      }).shapeTrap,
     ).toBeNull();
-  });
-
-  it("admits optics only when the session's installed wire did", () => {
-    const transforms: Transform[] = defaultTransforms().map((t) => ({
-      ...t,
-      finish: { metalness: 1 },
-    }));
-    const de = buildSurfaceDE(transforms, null, XZ);
-    const wire = surfaceSlotMaterials(
-      transforms,
-      ifsShadeSlots(de),
-      de.patternCalibration,
-      de.visibleBoundingRadius,
-    );
-
-    expect(
-      surfaceBlockSessionOf(
-        "ifs",
-        { balloonEcho: false, groundPlane: false },
-        wire,
-      ).admitOptics,
-    ).toBe(false);
   });
 });
 
@@ -494,8 +467,8 @@ describe("surfaceBlockMaterialsRefusal", () => {
 
     expect(
       surfaceBlockMaterialsRefusal(
-        surfaceSlotMaterials(shiny, slots, de.patternCalibration, 1),
-        surfaceSlotMaterials(dull, slots, de.patternCalibration, 1),
+        surfaceSlotMaterials(shiny, slots, de.patternCalibration),
+        surfaceSlotMaterials(dull, slots, de.patternCalibration),
       ),
     ).toBeNull();
   });
@@ -510,12 +483,7 @@ describe("surfaceBlockMaterialsRefusal", () => {
     expect(
       surfaceBlockMaterialsRefusal(
         null,
-        surfaceSlotMaterials(
-          shiny,
-          ifsShadeSlots(de),
-          de.patternCalibration,
-          1,
-        ),
+        surfaceSlotMaterials(shiny, ifsShadeSlots(de), de.patternCalibration),
       ),
     ).toMatch(/classic to finish/);
   });

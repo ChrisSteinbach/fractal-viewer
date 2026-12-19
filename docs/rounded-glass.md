@@ -313,6 +313,26 @@ It is an instrument, not a gate. On 2026-12-17 the sheet matched the approved
 pictures, with one deliberate difference: Swirl's tail is whole, where the
 approved picture had it cut off by the older program's clipping.
 
+## Preset review and Surface retirement
+
+The December 18, 2026 review used twelve 960 × 640 production frames on
+the RX 7900 XTX, with two candidate subjects per look and dimension. The
+owner selected Colored Swirl and Sealed Glass Menger. Swirl uses the
+standard preset fit. Glass Menger retains its reviewed camera. The existing
+Glass Hyper-Menger uses the default Clear coating at its saved 4D pose.
+Both Pearls presets retain exact transport and their authored room.
+
+The two exact Pearls frames were pixel-identical to a fresh build of the
+pre-removal main branch at 960 × 540 and one antialias sample on the same
+adapter. Each preset's share link and three-band PNG matched its own
+single-band reference. The full Surface agreement suite passed with 167
+estimator rows and four exact transport rows on the quiet RX 7900 XTX. The built app also loaded the old scene-level and
+per-map glass links in Points and copied their original transforms.
+
+The production entry chunk fell from 2,824.40 to 2,587.15 kB (−8.4%),
+or 817.76 to 747.93 kB gzip. The Surface leg worker fell from 907.34 to
+756.51 kB. The PWA precache shrank from 5,370.72 to 4,988.70 KiB.
+
 ## Live app
 
 The December 18, 2026 built-app sweep rendered all 94 presets on the

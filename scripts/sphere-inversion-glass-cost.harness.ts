@@ -665,8 +665,6 @@ describe("sphere-inversion glass: the transport's evaluation profile", () => {
           [0.2, 0.2, 0.2],
           { maxProcessedPaths: 2048, maxInterfaces: 2048 },
           query,
-          undefined,
-          undefined,
           log
             ? {
                 // Pass 0 records without consuming: nothing precedes it.

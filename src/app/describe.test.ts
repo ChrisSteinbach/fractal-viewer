@@ -4,7 +4,7 @@ import type { AppState, RenderMode } from "./state";
 import type { LegendPaletteControl } from "./legend-spec";
 import { mulberry32 } from "../fractal/rng";
 import {
-  PRESET_FINITE_SOLIDS,
+  PRESET_GLASS,
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
   PRESET_NAMES,
@@ -81,8 +81,8 @@ function presetDoc(name: Preset): AppState {
   if (men) state.mengerTwist = men();
   const sph = PRESET_SPHAIRAHEDRONS[name];
   if (sph) state.sphairahedron = sph();
-  const glass = PRESET_FINITE_SOLIDS[name];
-  if (glass) state.finiteSolid = glass;
+  const glass = PRESET_GLASS[name];
+  if (glass) state.glass = glass;
   return state;
 }
 
@@ -254,13 +254,6 @@ describe("describeScene", () => {
     expect(
       lowered(describeOf(doc({ transforms: [metal, matte] }), "surface")),
     ).toContain("a mix of finishes");
-    const glass: Transform = {
-      ...linearMap(2),
-      optics: { model: "dielectric" },
-    };
-    expect(
-      lowered(describeOf(doc({ transforms: [metal, glass] }), "surface")),
-    ).toContain("with refracting glass");
     // Classic finishes say nothing — the authored-only rule.
     expect(describeOf(doc(), "surface")).not.toContain("polished");
   });

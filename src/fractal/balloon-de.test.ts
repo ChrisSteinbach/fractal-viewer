@@ -60,7 +60,7 @@ describe("condensation composition", () => {
     expect(wrapped.d).toBeLessThanOrEqual(estimateDistanceRefined(de, p));
   });
 
-  it("admits the embedded 4D condensation solid at a zero-thickness slice", () => {
+  it("admits the embedded 4D condensation shape at a zero-thickness slice", () => {
     const de = buildSurfaceDE4(gearworks());
     const b = buildBalloon4(de, 1.6);
     const p: Vec3 = [-0.5, 0.3, 0.6];

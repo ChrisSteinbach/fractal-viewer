@@ -614,68 +614,6 @@
           ></p>
         </details>
 
-        <!-- Glass solid: the finite-solid block the owner authors on their
-             OWN documents (finite-solid.ts's general admission — the
-             shape-less `{level}` block, the word tree built from the
-             document's maps). Checked, Surface stops tracing the IFS
-             attractor and renders the level-N solid the optical transport
-             walks; Points, Flame and Solid keep drawing the attractor. The
-             shipped glass presets carry a SHAPED block of the same
-             vocabulary; this panel edits the general one and reads a
-             preset's read-only. Per docs/panel-ia.md: document state,
-             Scene / Look. -->
-        <details
-          class="panel-section"
-          id="glassSolidSection"
-          name="panel-section"
-        >
-          <summary>Glass solid</summary>
-          <p id="glassSolidTimingHint" class="flame-hint">
-            Depth edits restart Surface; the kernels rebuild for the session's
-            maps.
-          </p>
-          <details class="panel-explainer">
-            <summary>How the glass solid works</summary>
-            <p>
-              Glass needs a solid with an interior, and an IFS attractor is
-              infinitely thin dust. Surface then renders the solid your maps
-              build, the shape the transmission walks through. Author Glass on a
-              map to see it. Against a dark backdrop, light a checker floor
-              behind the object; the glass presets and starters arrive with one.
-            </p>
-          </details>
-          <label class="checkbox-label">
-            <input
-              type="checkbox"
-              id="glassSolidEnabledCheckbox"
-              aria-describedby="glassSolidTimingHint glassSolidNote"
-            />
-            Glass solid (renders the maps' recursive solid on Surface)
-          </label>
-          <div id="glassSolidDepthRow" class="hidden">
-            <label class="select-label">
-              Depth
-              <select
-                id="glassSolidDepthSelect"
-                aria-describedby="glassSolidTimingHint glassSolidDepthNote"
-              >
-                <option value="0">0 — the root simplex</option>
-                <option value="1">1 — one pass</option>
-                <option value="2">2 — two passes</option>
-                <option value="3">3 — three passes</option>
-                <option value="4">4 — four passes</option>
-              </select>
-            </label>
-            <p id="glassSolidDepthNote" class="flame-note hidden"></p>
-          </div>
-          <p
-            id="glassSolidNote"
-            class="flame-note-info"
-            role="status"
-            aria-live="polite"
-          ></p>
-        </details>
-
         <!-- Xaos: edit graph-directed selection over Transform.chaos rows
              (chaos-game.ts's systemHasChaos). The construction gesture lives
              under Workflow → Systems; this Scene editor owns the resulting
@@ -3738,6 +3676,7 @@
                 </option>
               </optgroup>
               <optgroup label="Glass">
+                <option value="glassSwirl">Glass Swirl</option>
                 <option value="glassMenger">Glass Menger</option>
                 <option value="glassMenger4">Glass Hyper-Menger (4D)</option>
                 <option value="glassPearls">Glass Pearls</option>
@@ -3762,14 +3701,6 @@
               <optgroup
                 id="surfaceLightingStarterGroup"
                 label="Lit interiors"
-              ></optgroup>
-              <!-- Complete transmission compositions, minted from
-                   SURFACE_TRANSMISSION_STARTERS the same way. Their
-                   `glass:` values are not preset keys — see
-                   surface-transmission-starters.ts. -->
-              <optgroup
-                id="surfaceTransmissionStarterGroup"
-                label="Glass transmission"
               ></optgroup>
             </select>
           </label>

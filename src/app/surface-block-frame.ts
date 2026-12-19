@@ -14,8 +14,8 @@
  * The session's entry fixes everything here but the system
  * ({@link SurfaceBlockSession}): the route kind, the compute create-target's
  * balloon and floor flags, the hybrid schedule (which `lerpSystem` does not
- * carry and admission rule 2 holds equal at both ends), the shape trap, and whether the session's
- * material wire admitted optics. A block never tiles: the player refuses a
+ * carry and admission rule 2 holds equal at both ends), and the shape trap.
+ * A block never tiles. The player refuses a
  * tiled leg in place and plays it classically, because the tiling's
  * resolution and the lattice camera are session-entry choreography.
  *
@@ -88,8 +88,6 @@ export interface SurfaceBlockSession {
   /** The forward kinds' trap, which the compute kernels bake at create;
    * null for the descents and the Menger carve, and under a live twist. */
   shapeTrap: ShapeTrap | null;
-  /** Whether the session's material wire admitted the optical model. */
-  admitOptics: boolean;
 }
 
 /** The fields of a document {@link surfaceBlockSessionOf} reads. */
@@ -102,15 +100,13 @@ export interface SurfaceBlockSessionDocument {
 }
 
 /**
- * The session a document's entry on `kind` creates, given the material wire
- * that entry installed (`materials`, the scene's stored session wire). The
+ * The flags a session entered on this document resolves at entry.
  * flags resolve exactly as main.ts's entries resolve them. The chain twist
  * is not fixed here: each frame reads its own system's.
  */
 export function surfaceBlockSessionOf(
   kind: SurfaceBlockKind,
   doc: SurfaceBlockSessionDocument,
-  materials: SurfaceMaterialSlots | null,
 ): SurfaceBlockSession {
   const descent = kind === "ifs" || kind === "ifs4";
   const carve = kind === "menger" || kind === "menger4";
@@ -125,7 +121,6 @@ export function surfaceBlockSessionOf(
     // A live twist refuses the trap (the eligibility's combination policy),
     // so a twisted chain's entry bakes none. The carve refuses it outright.
     shapeTrap: descent || carve || twisted ? null : (doc.shapeTrap ?? null),
-    admitOptics: materials?.optics === true,
   };
 }
 
@@ -257,8 +252,6 @@ export function buildSurfaceBlockFrame(
           transforms,
           slots,
           de.patternCalibration,
-          de.visibleBoundingRadius,
-          session.admitOptics,
         ),
         ball: surfaceBlockFrameBall(built),
       };
@@ -277,8 +270,6 @@ export function buildSurfaceBlockFrame(
           transforms,
           slots,
           de.patternCalibration,
-          de.visibleBoundingRadius,
-          session.admitOptics,
         ),
         ball: surfaceBlockFrameBall(built),
       };
@@ -329,8 +320,7 @@ export function buildSurfaceBlockFrame(
 }
 
 /** A Menger carve's frame. The block is the subject, so the transforms are
- * dormant but for the one shade slot's colour, and no finish, pattern or
- * optics slot is read off them: the entry's classic wire. Throws, as the
+ * dormant except for the one shade slot’s colour. Throws, as the
  * other builders do on a system they refuse, for a block the resolver
  * refuses or one of the other dimension. */
 function carveFrame(
@@ -376,8 +366,6 @@ function forwardFrame(
       transforms,
       slots,
       built.de.patternCalibration,
-      built.de.boundingRadius,
-      false,
     ),
     ball: surfaceBlockFrameBall(built),
   };
@@ -519,7 +507,7 @@ export function surfaceBlockComputeSystem(
 
 /**
  * Why a frame's material wire cannot replace the session's in place, or
- * null. The wire's three compile gates (finish, pattern, optics) decide
+ * null. The wire’s finish and pattern compile gates decide
  * each engine's program: the WebGL tracers rebuild on a gate change, and the
  * compute plan's shape includes them. A lane-only change is free on both.
  */
@@ -540,11 +528,7 @@ export function surfaceBlockMaterialGates(
 ): string {
   return m === null
     ? "classic"
-    : [
-        m.finish ? "finish" : "",
-        m.pattern ? "pattern" : "",
-        m.optics ? "optics" : "",
-      ]
+    : [m.finish ? "finish" : "", m.pattern ? "pattern" : ""]
         .filter(Boolean)
         .join("+");
 }

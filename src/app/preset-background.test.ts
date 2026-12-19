@@ -4,15 +4,10 @@ import { SceneHistory } from "./history";
 import { decodeScene, encodeScene, toSnapshot } from "./persist";
 import { applyPresetBackground } from "./preset-background";
 import { initialState } from "./state";
-import { createSurfaceTransmissionStarter } from "./surface-transmission-starters";
+import { createGlassStudioBackground } from "./preset-background";
 
 /** Every glass composition installs the same studio backdrop. */
-const GLASS_PRESETS = [
-  "glassMenger",
-  "glassMenger4",
-  "glassPearls",
-  "glassPearls4",
-] as const;
+const GLASS_PRESETS = ["glassPearls", "glassPearls4"] as const;
 
 describe("preset backgrounds", () => {
   it.each(GLASS_PRESETS)(
@@ -28,7 +23,7 @@ describe("preset backgrounds", () => {
       const loaded = applyPresetBackground(state, preset);
 
       expect(loaded.background).toEqual({
-        ...createSurfaceTransmissionStarter("glass-garden").background,
+        ...createGlassStudioBackground(),
         flamePaletteId: "sunset",
       });
       expect(loaded.background.mode).toBe("custom");
@@ -79,7 +74,7 @@ describe("preset backgrounds", () => {
     const history = new SceneHistory();
     const before = encodeScene(toSnapshot(state));
     history.checkpoint(before, true);
-    const loaded = applyPresetBackground(state, "glassMenger4");
+    const loaded = applyPresetBackground(state, "glassPearls4");
     const after = encodeScene(toSnapshot(loaded));
 
     const undo = history.undo(after)!;
@@ -91,10 +86,10 @@ describe("preset backgrounds", () => {
   });
 
   it("a custom-color edit cannot alter another glass preset load", () => {
-    const edited = applyPresetBackground(initialState(true), "glassMenger");
+    const edited = applyPresetBackground(initialState(true), "glassPearls");
     edited.background.custom!.top = [0, 0, 0];
 
-    const reloaded = applyPresetBackground(edited, "glassMenger4");
+    const reloaded = applyPresetBackground(edited, "glassPearls4");
     expect(reloaded.background.custom!.top[0]).toBe(205 / 255);
     expect(edited.background.custom!.top[0]).toBe(0);
   });

@@ -1186,52 +1186,6 @@ plus the compute-only escape4 Mandelbox Brick at 5.13%, strength-0
 WGSL-side wiring is documented in `surface-gpu-kernels.md`'s pattern
 lanes section.
 
-### The optics arm's sizes
-
-The dielectric transport lane (`SURFACE_OPTICS`,
-`docs/surface-dielectric-transport.md`'s GLSL-twins section) is the third
-additively-independent arm. The shared `surfaceTransportSource` text —
-emitted optics body, both boundary backends, the work-list trace — plus
-the shade-site branch and the lane pair cost, measured resolved/driver
-bytes against the pre-optics tree:
-
-| variant    | off resolved | off emitted | on resolved | on emitted | Δ emitted |
-| ---------- | -----------: | ----------: | ----------: | ---------: | --------: |
-| 3D affine  |        84185 |       29971 |      104959 |      42185 |    +12214 |
-| 3D lens    |        90088 |       31957 |      110862 |      44171 |    +12214 |
-| 3D balloon |        93618 |       31919 |      114392 |      44133 |    +12214 |
-| 3D plane   |        92051 |       33444 |      113229 |      45924 |    +12480 |
-| 3D finish  |        86584 |       31080 |      107358 |      43294 |    +12214 |
-| 3D pattern |        96425 |       39216 |      118210 |      51526 |    +12310 |
-
-The pattern row completes the shipped-arm table: optics+pattern composes
-on both twins (the 4D pairing resolves at 97832 B, emitted 38476 B,
-+12370 — strips on, under the cliff), so no 3D optics pairing exceeds
-51.6KB emitted. Every 3D optics program strips (the base sources already sit past the
-64KB threshold), and the emitted figures sit far under the 82.2KB Mesa
-cliff — 51.5KB (pattern) is the worst measured pairing. Refused pairings: the two
-forward arms and the cinematic rig (resolver throws); the fold frontier
-(the material gate). The 4D twin's optics lane rides the std140 block's
-unconditional trailing member instead of a default-block array — its
-~1.9KB raw cost lands in EVERY 4D program and pushed the plain+finish
-arm over the strip threshold (the off arm, 64686 B, is now that file's
-tightest unstripped margin; the re-recorded hashes and the margin note
-live in `surface-material-4d.test.ts`). The closed-solid backend adds no
-resolved bytes at absent (it is a resolved arm of the spliced text) and
-is compile-verified in both dimensions on the real driver through a
-temporary backend force.
-
-The lane's real-browser gates (RX 7900 XTX / radeonsi, settled, the
-invalidation sweep's shared fixtures): `scripts/surface-optics-glsl.verify.mjs`
-traces the settled `?surfacegl` frame per dimension — live near-black
-14.08% (3D tetra) / 0.32% (4D w-slice) against a stripped control ~0,
-structural diff 16.5% / 8.0% (max delta 249) — and the invalidation
-sweep's `--lane=webgl` runs the invalidation arms (byte-identical
-reloads, mid-trace edits, mode exit, restart storm) with that signature
-as the lane-live observable. A near-black frame is the estimator
-backend's disclosed vacuous state on IFS geometry, not a glass render;
-the full rows live in the transport contract's GLSL-twins section.
-
 ### The 2026-09-27 refinedCert head restore (a silent-entry regression, found and fixed)
 
 Unifying `refinedCert`'s signature on 2026-09-26 (the per-component descent

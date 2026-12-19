@@ -103,15 +103,6 @@ import {
 } from "../fractal/surface-finish";
 import type { ResolvedSurfaceFinish } from "../fractal/surface-finish";
 import {
-  resolveSurfaceOptics,
-  SURFACE_OPTICS_DISTORTION_CEILING,
-  SURFACE_OPTICS_IOR_CEILING,
-  SURFACE_OPTICS_IOR_FLOOR,
-  SURFACE_OPTICS_SCALE_CEILING,
-  SURFACE_OPTICS_SCALE_FLOOR,
-} from "../fractal/surface-optics";
-import { DIELECTRIC_IOR } from "../fractal/surface-dielectric";
-import {
   PATTERN_DEFAULT_SCALE,
   resolveSurfacePattern,
   SURFACE_PATTERN_AXES,
@@ -129,7 +120,6 @@ import type {
 } from "../fractal/surface-pattern";
 import type {
   SurfaceFinish,
-  SurfaceOptics,
   Transform,
   Variation,
   VariationType,
@@ -139,8 +129,6 @@ import type {
   Affine,
 } from "../fractal/types";
 import { clone3, to255 } from "../fractal/vec";
-import { FINITE_SOLID_GENERAL_MAX_ENUM_LEAVES } from "../fractal/surface-finite-solid-gpu";
-import { SURFACE_GPU_UNIFORM_MAP_SLOTS } from "../fractal/surface-de-gpu";
 import type { Preset } from "../fractal/presets";
 import {
   isLatticeTilingSpec,
@@ -175,13 +163,6 @@ import {
   surfaceLightingStarterValue,
   type SurfaceLightingStarterId,
 } from "./surface-lighting-starters";
-import {
-  SURFACE_TRANSMISSION_STARTER_PREFIX,
-  SURFACE_TRANSMISSION_STARTERS,
-  surfaceTransmissionStarterFromValue,
-  surfaceTransmissionStarterValue,
-  type SurfaceTransmissionStarterId,
-} from "./surface-transmission-starters";
 import { presetMorphMarkLabel } from "./preset-morph-marks";
 import type {
   PointsAxisProjection,
@@ -216,7 +197,6 @@ import {
   tilingClipSelectValue,
 } from "./control-spec";
 import type { ScalarControlSpec } from "./control-spec";
-import { isGlassSolidDepth } from "./control-spec";
 import {
   SPHERE_INVERSION_AUTHORED_OPTION,
   SPHERE_INVERSION_CONTROLS_MODE_REASON,
@@ -302,7 +282,6 @@ const MENGER_TWIST_CONTROL_IDS: readonly string[] = [
   "mengerTwistZWSlider",
   "mengerTwistWOffsetSlider",
 ];
-import type { SurfaceOpticsOutlook } from "./surface-optics-backend";
 import {
   BALLOON_CENTRE_REFUSAL_REASON,
   resolvePanelApplicability,
@@ -386,7 +365,6 @@ type Geometry = Pick<
   | "opacity"
   | "finish"
   | "surfacePattern"
-  | "optics"
   | "post"
 >;
 
@@ -398,10 +376,7 @@ type Geometry = Pick<
  * authored there. The color pair DOES belong here: it recolors the plotted
  * point (flam3's `<finalxform>` `color`/`color_speed`, `chaos-game.ts`'s
  * `resolveFinalColor`), sparse — present only once authored. */
-type FinalGeometry = Omit<
-  Geometry,
-  "weight" | "finish" | "surfacePattern" | "optics"
->;
+type FinalGeometry = Omit<Geometry, "weight" | "finish" | "surfacePattern">;
 
 /** The current edit target: a transform index, the final transform, or none. */
 type EditTarget = number | "final" | null;
@@ -460,8 +435,6 @@ export interface UiHandlers {
   onPresetSectionToggle?: () => void;
   /** Replace with a complete saved camera/look composition and enter Surface. */
   onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
-  /** Replace with a complete transmission composition and enter Surface. */
-  onSurfaceTransmissionStarter?: (id: SurfaceTransmissionStarterId) => void;
   /**
    * The Hybrid schedule section's System B picker changed: `source` is
    * `""` (None — remove the block), `"preset:<key>"` (a preset menu entry)
@@ -872,44 +845,6 @@ const FOG_FOUR_D_DORMANT_REASON =
 const FOG_FOUR_D_BALLOON_REASON =
   "Fog changes Balloon’s fade horizon only; Tint does not color Balloon.";
 
-/** The Glass solid section's two standing disclosures. The general block's
- * note names the admission's structural limits (the per-document refusals
- * flow through the Surface eligibility note); a shaped block is the glass
- * presets' authored construction and stays read-only here. */
-/** The general block's note: which maps are glass (the per-map media — a
- * map's Glass finish makes its own subtree glass, every other subtree
- * renders opaque), then the admission's standing limit. */
-function glassSolidGeneralNote(transforms: readonly Transform[]): string {
-  const active = transforms.filter((t) => (t.weight ?? 1) > 0);
-  const glass = active.filter((t) => t.optics?.model === "dielectric").length;
-  const limit = "Maps must be plain contracting affines.";
-  // The composite route (finite-composite-route.ts): opaque maps render as
-  // the attractor, except past the attractor render's map cap.
-  const rest =
-    active.length > SURFACE_GPU_UNIFORM_MAP_SLOTS
-      ? `the rest render as opaque cells (over ${String(SURFACE_GPU_UNIFORM_MAP_SLOTS)} maps)`
-      : "the rest render as the fractal itself";
-  return glass === 0
-    ? `No map is Glass; cells render opaque. Set a map's Finish to Glass. ${limit}`
-    : `${String(glass)} of ${String(active.length)} maps are Glass; ${rest}.`;
-}
-const GLASS_SOLID_SHAPED_NOTE =
-  "The glass preset authors this exact construction; the depth control stays read-only.";
-
-/** The depth row's disclosure: the construction's own size, and — for a
- * dense document — the enumeration cap's disclosed refusal shape
- * (`surface-finite-solid-gpu.ts`'s walk refuses past the cap as
- * visit-cap, never truncates). */
-function glassSolidDepthNote(level: number, maps: number): string {
-  if (level === 0) return "Depth 0 renders the root simplex itself.";
-  if (level === 1) return "Depth 1 builds one simplex per map.";
-  const cells = maps ** level;
-  const cap = FINITE_SOLID_GENERAL_MAX_ENUM_LEAVES;
-  return cells > cap
-    ? `Depth ${String(level)} builds ${String(cells)} cells; rays crossing more than ${String(cap)} leaves refuse as unresolved.`
-    : `Depth ${String(level)} builds ${String(cells)} cells, within the ${String(cap)}-leaf ray cap.`;
-}
-
 function foglessPointsStyleName(state: AppState): string {
   switch (state.renderStyle) {
     case "glow":
@@ -1147,42 +1082,6 @@ function cloneSurfacePattern(
   pattern: SurfacePattern | undefined,
 ): SurfacePattern | undefined {
   return pattern === undefined ? undefined : { ...pattern };
-}
-
-/** Sparse clone of a transform's optional optics — {@link cloneFinish}'s
- * twin on the third material sibling (flat object, spread is exact). */
-function cloneSurfaceOptics(
-  optics: SurfaceOptics | undefined,
-): SurfaceOptics | undefined {
-  return optics === undefined ? undefined : { ...optics };
-}
-
-/** The optics restriction note's copy, keyed on the document's transmission
- * outlook (surface-optics-backend.ts's document mirror) and — on the classic
- * side of the boundary — whether THIS transform authors the optical model.
- * Each sentence is scene-directed — which side of the boundary THIS document
- * sits on — and the classic state still names the resolving families and the
- * Glass door, so the boundary is visible before authoring rather than after
- * entry. An authored model on a non-resolving scene reads the vacuous state
- * AT the pick (the panel-ia dormant-beside-reason rule): the note names that
- * this map's Glass renders classic here, not only where glass resolves. All
- * five sit inside the note word budget. */
-function opticsOutlookNoteText(
-  outlook: SurfaceOpticsOutlook,
-  opticsAuthored = false,
-): string {
-  if (outlook.resolves === "finite-cells") {
-    return "This scene's glass resolves: the finite-cell transport walks the construction's cells exactly.";
-  }
-  if (outlook.resolves === "closed-solid") {
-    return outlook.sliceCoupled
-      ? "This emitter scene's glass resolves at the saved slice pose; scrubbing the slice away leaves it unresolved."
-      : "This emitter scene's glass resolves on the closed-solid transport at the next Surface entry.";
-  }
-  if (opticsAuthored) {
-    return "Glass is authored but this scene renders it classic: transmission needs a Glass solid (Scene / Look) or emitter-only scene.";
-  }
-  return "This scene keeps the classic finish: glass resolves inside a Glass solid (Scene / Look) and on emitter-only scenes.";
 }
 
 /** The three w-mixing planes shared by `WExtension.rotation`/`.shear` (see
@@ -1995,25 +1894,7 @@ interface FinishBundle {
   id: string;
   label: string;
   finish: ResolvedSurfaceFinish;
-  /** The bundle's optical model, when one exists — GLASS's whole point:
-   * picking it materializes `Transform.optics` (the selector IS the
-   * field), while its finish values are the classic set and materialize
-   * nothing. Every other bundle leaves this absent, and picking one
-   * CLEARS the transform's optics through the same rule that keeps no
-   * bundle storing a classic-valued finish field. */
-  optics?: SurfaceOptics;
 }
-
-/**
- * The bundle that names the optical model: GLASS sets `Transform.optics`
- * through the per-field write rule — its own six finish values are the
- * classic set, so picking it materializes the optics ALONE and the
- * document stays minimal (the transport replaces a glass slot's shaded
- * output, so no finish number would be read). A legacy Translucent
- * document keeps its thin-shell meaning: this bundle, not that one, is
- * what selects the dielectric model.
- */
-const GLASS_BUNDLE_ID = "glass";
 
 const FINISH_BUNDLES: readonly FinishBundle[] = [
   { id: "classic", label: "Classic", finish: CLASSIC_SURFACE_FINISH },
@@ -2078,12 +1959,6 @@ const FINISH_BUNDLES: readonly FinishBundle[] = [
     },
   },
   {
-    id: GLASS_BUNDLE_ID,
-    label: "Glass",
-    finish: CLASSIC_SURFACE_FINISH,
-    optics: { model: "dielectric" },
-  },
-  {
     id: "translucent",
     label: "Translucent",
     finish: {
@@ -2109,32 +1984,18 @@ const FINISH_CUSTOM_ID = "custom";
  * "Custom", because storing classic-valued fields as ABSENCE is how the
  * write rule keeps documents minimal.
  */
-/**
- * Which bundle, if any, this finish+optics working copy is — every finish
- * field within half its slider step of the bundle's (the same tolerance as
- * {@link finishFieldIsClassic}, for the same round-trip reason) AND the
- * optics model matching the bundle's ({@link opticsBundleMatches}). Both
- * halves read RESOLVED values on purpose: a document carrying
- * `{specular: 0}` alone resolves to Matte's six numbers exactly, and must
- * read "Matte", not "Custom", because storing classic-valued fields as
- * ABSENCE is how the write rule keeps documents minimal; likewise an
- * optics block is named by its model, with the scale/distortion leaves
- * free to drift.
- */
+/** Match the resolved finish so sparse authoring reads as its named bundle. */
 function finishBundleOf(
   finish: SurfaceFinish | undefined,
-  optics?: SurfaceOptics,
 ): FinishBundle | null {
   const resolved = resolveSurfaceFinish(finish);
   return (
-    FINISH_BUNDLES.find(
-      (bundle) =>
-        opticsBundleMatches(optics, bundle.optics) &&
-        FINISH_FIELDS.every(
-          (key) =>
-            Math.abs(resolved[key] - bundle.finish[key]) <
-            FINISH_RANGES[key].step / 2,
-        ),
+    FINISH_BUNDLES.find((bundle) =>
+      FINISH_FIELDS.every(
+        (key) =>
+          Math.abs(resolved[key] - bundle.finish[key]) <
+          FINISH_RANGES[key].step / 2,
+      ),
     ) ?? null
   );
 }
@@ -2149,167 +2010,10 @@ function finishBundleOf(
  */
 function finishSummary(t: Transform): string[] {
   const lines: string[] = [];
-  // The optics line first — the bundle that names the model is the
-  // material's headline, and a pure Glass transform's finish is the classic
-  // set, so the finish line below correctly says nothing about it.
-  if (t.optics) {
-    const bundle = finishBundleOf(t.finish, t.optics);
-    lines.push(`Optics: ${bundle?.optics ? bundle.label : "custom"}`);
-  }
   if (isClassicSurfaceFinish(t.finish)) return lines;
-  const bundle = finishBundleOf(t.finish, t.optics);
-  lines.push(`Finish: ${bundle && !bundle.optics ? bundle.label : "custom"}`);
+  const bundle = finishBundleOf(t.finish);
+  lines.push(`Finish: ${bundle?.label ?? "custom"}`);
   return lines;
-}
-
-// --------------------------------------------------------------- the optics
-
-/** The authored optics fields, in row order — `SurfaceOptics`'s leaves
- * under the `model` selector (the spine a bundle names). The index row
- * leads: it is the glass's defining property, and the two-glass interface
- * the per-map media render is the DIFFERENCE of two maps' indices. */
-type OpticsKey = "ior" | "distortion" | "scale";
-
-const OPTICS_FIELDS: readonly OpticsKey[] = ["ior", "distortion", "scale"];
-
-const OPTICS_LABELS: Record<OpticsKey, string> = {
-  ior: "Glass index",
-  distortion: "Distortion",
-  scale: "Optical scale",
-};
-
-const OPTICS_TITLES: Record<OpticsKey, string> = {
-  ior: "How strongly this map's glass bends light. Two Glass maps at different indices bend where they meet; 1.45 is the default.",
-  distortion:
-    "Bends the view seen through the glass — the frosted look. 0 is straight transmission; the working value is about 0.08.",
-  scale:
-    "Tint depth against the scene's size. Higher is clearer, lower is denser; 1 is the qualified appearance. Logarithmic slider.",
-};
-
-/**
- * Optics slider bounds. `distortion` is exactly the resolver's authored
- * band (`surface-optics.ts`'s ceiling — the resolver clamps there too, so
- * the slider never shows a number the transport is not using) at the same
- * 0.01 step the finish scalars ride, which puts 0 (straight) and the
- * distortion study's working value in easy reach. `scale` runs the
- * resolver's whole `[0.01, 100]` band on the logarithmic position grid
- * below — same "STEPS MATTER" rule as FINISH_RANGES: the default 1 is an
- * exact grid point, so dragging back to it REMOVES the field. `ior` runs
- * the resolver's own `[1.01, 3]` band linearly at the 0.01 step — the
- * default 1.45 is an exact step point (floor + 44 steps), so dragging back
- * to it removes the field the same way. Every band is the resolver's own;
- * the slider never offers a value the resolver would refuse or clamp.
- */
-const OPTICS_RANGES: Record<
-  OpticsKey,
-  { min: number; max: number; step: number }
-> = {
-  ior: {
-    min: SURFACE_OPTICS_IOR_FLOOR,
-    max: SURFACE_OPTICS_IOR_CEILING,
-    step: 0.01,
-  },
-  distortion: {
-    min: 0,
-    max: SURFACE_OPTICS_DISTORTION_CEILING,
-    step: 0.01,
-  },
-  scale: {
-    min: SURFACE_OPTICS_SCALE_FLOOR,
-    max: SURFACE_OPTICS_SCALE_CEILING,
-    step: 0.01,
-  },
-};
-
-/** Each optics field's CLASSIC (absent-state) value — the number a drag
- * back to removes the field for. The index's is the qualified default
- * `DIELECTRIC_IOR`, distortion's the straight 0, scale's the default 1. */
-const OPTICS_CLASSIC: Record<OpticsKey, number> = {
-  ior: DIELECTRIC_IOR,
-  distortion: 0,
-  scale: 1,
-};
-
-/**
- * The optical-scale slider's position grid, in scale units — the pattern
- * scale grid's construction one band over: a geometric sequence from the
- * resolver's floor (0.01) to its ceiling (100) with the default 1 landing
- * EXACTLY on the middle position (0.01 · 10000^(k/52) hits 1 at k = 26,
- * since the band spans four decades and 10000^0.5 = 100). Every position is
- * exactly representable, and a value dragged back to the default is an
- * EXACT grid point — the finish fields' "back to classic removes the field"
- * discipline, at logarithmic resolution. Out-of-band positions would show
- * numbers the resolver clamps, so the grid spans exactly the band.
- */
-const OPTICS_SCALE_GRID: readonly number[] = Array.from(
-  { length: 53 },
-  (_, k) =>
-    SURFACE_OPTICS_SCALE_FLOOR *
-    (SURFACE_OPTICS_SCALE_CEILING / SURFACE_OPTICS_SCALE_FLOOR) ** (k / 52),
-);
-
-/** The scale slider's position for a scale value — the nearest grid
- * position, in decades, since the grid is log-spaced. Hostile
- * out-of-domain input clamps into the grid's own span first. */
-function opticsScaleToSlider(scale: number): number {
-  if (!Number.isFinite(scale)) return 26;
-  const clamped = Math.max(
-    OPTICS_SCALE_GRID[0],
-    Math.min(OPTICS_SCALE_GRID[OPTICS_SCALE_GRID.length - 1], scale),
-  );
-  const decade = (s: number): number => Math.log10(s / OPTICS_SCALE_GRID[0]);
-  const target = decade(clamped);
-  let best = 0;
-  let bestDistance = Infinity;
-  for (let i = 0; i < OPTICS_SCALE_GRID.length; i++) {
-    const distance = Math.abs(decade(OPTICS_SCALE_GRID[i]) - target);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = i;
-    }
-  }
-  return best;
-}
-
-/** The scale value at a slider position — the grid itself. */
-function opticsScaleFromSlider(position: number): number {
-  const index = Math.max(
-    0,
-    Math.min(OPTICS_SCALE_GRID.length - 1, Math.round(position)),
-  );
-  return OPTICS_SCALE_GRID[index];
-}
-
-/** Readout text for one optics field: two decimals for all three — scale's
- * decades are coarse enough that two decimals separate adjacent grid
- * points across the whole band, and the index band is as wide as a slider
- * step on that resolution. */
-function formatOpticsValue(key: OpticsKey, value: number): string {
-  return value.toFixed(2);
-}
-
-/**
- * Does `value` sit on this optics field's CLASSIC value, to within half its
- * slider step? The finish fields' {@link finishFieldIsClassic} tolerance
- * rule, one material sibling over — the comparison has to tolerate
- * SOMETHING because a slider's `value` string round-trips through
- * `Number()` and a persisted value through the persist layer's rounding,
- * and an exact `===` against 1 would leave a field authored at the default
- * one ULP off, which is not "absent" on the wire.
- */
-function opticsFieldIsClassic(key: OpticsKey, value: number): boolean {
-  return Math.abs(value - OPTICS_CLASSIC[key]) < OPTICS_RANGES[key].step / 2;
-}
-
-/** Does the transform's optics working copy carry exactly the model a
- * bundle names? The model is the bundle's spine — the scale/distortion
- * leaves may drift (the pattern family's own rule), and the bundle select
- * keeps naming the bundle while they do. */
-function opticsBundleMatches(
-  optics: SurfaceOptics | undefined,
-  bundle: SurfaceOptics | undefined,
-): boolean {
-  return (optics?.model ?? undefined) === (bundle?.model ?? undefined);
 }
 
 // ------------------------------------------------------------- the pattern
@@ -2610,13 +2314,7 @@ function patternSummary(t: Transform): string[] {
  * `firstChoice` 0). Every other route shades each hit by the slot that
  * produced it, so every transform's finish reaches the frame. */
 function routeShadesHeadOnly(kind: SurfaceRouteKind | null): boolean {
-  return (
-    kind === "escape" ||
-    kind === "bulb" ||
-    kind === "escape4" ||
-    kind === "finiteSolid" ||
-    kind === "finiteSolid4"
-  );
+  return kind === "escape" || kind === "bulb" || kind === "escape4";
 }
 
 const FINISH_APPLICABILITY_NOTE_ID = "finishApplicabilityNote";
@@ -3038,16 +2736,8 @@ interface FinishControls {
    * (a disabled option, so it can be shown but never picked). */
   bundle: HTMLSelectElement;
   rows: Record<FinishKey, AxisControl>;
-  /** The optics rows (glass index, distortion, optical scale) — dormant
-   * until the transform authors an optics model, like the pattern rows
-   * under a None family. */
-  opticsRows: Record<OpticsKey, AxisControl>;
   /** Adjacent reason for any Surface refusal affecting this map's finish. */
   note: HTMLElement;
-  /** The scene-directed transmission note beside the optics rows — the
-   * boundary as THIS document sits on it, rewritten by
-   * {@link applyMaterialDisclosure} on every eligibility refresh. */
-  opticsNote: HTMLElement;
 }
 
 /**
@@ -3125,15 +2815,6 @@ interface EditorState {
      * family returns to none, while `scale`/`strength` ride the finish
      * fields' per-field rule (see {@link Ui.writePatternFamily}). */
     surfacePattern: SurfacePattern | undefined;
-    /** Working copy of the transform's optional OPTICS — a CLONE of the
-     * document's object, `undefined` exactly when the transform authors no
-     * optics AND the user hasn't picked Glass (or dragged an optics row,
-     * which materializes the model). The sparse discipline as `finish`,
-     * applied per FIELD under the model spine: a leaf exists here only
-     * once its own slider moved off classic, and the object vanishes
-     * again when the last leaf returns there (see
-     * {@link Ui.writeOpticsField}). */
-    optics: SurfaceOptics | undefined;
     /** Working copy of the transform's optional POST-AFFINE (flam3's
      * `post=`) — a CLONE of the document's object, `undefined` exactly
      * when the map authors none (or the Post rows have returned it to the
@@ -3181,17 +2862,6 @@ interface EditorState {
    * `finishTouched`.
    */
   patternTouched: boolean;
-  /**
-   * The optics counterpart of {@link finishTouched}: until the user picks
-   * Glass (or drags an optics row, which materializes the model), the
-   * emitted geometry carries NO `optics` key at all, and once touched the
-   * working copy is emitted even when EMPTY — as an explicit
-   * `optics: undefined` — because dragging the last optics field back to
-   * classic (or picking a non-glass bundle) has to REMOVE the document's
-   * own key through the same merge. Reset on sync, exactly like
-   * `finishTouched`.
-   */
-  opticsTouched: boolean;
   /**
    * The opacity counterpart of {@link finishTouched}: once the Opacity row
    * moves, a return to 1 (fully visible, the classic) is emitted as an
@@ -3501,7 +3171,6 @@ export class Ui {
   private readonly presetSection: HTMLDetailsElement;
   private readonly presetMorphHint: HTMLElement;
   private readonly surfaceLightingStarterGroup: HTMLOptGroupElement;
-  private readonly surfaceTransmissionStarterGroup: HTMLOptGroupElement;
   private readonly surfaceLightingControls: SurfaceLightingControls;
   private readonly surfaceLightingDisclosure: HTMLElement;
   private readonly surfaceRendererLightingGroup: HTMLElement;
@@ -4029,12 +3698,6 @@ export class Ui {
     HTMLElement
   >;
   private readonly finalLensNote: HTMLElement;
-  // The Glass solid section (finite-solid.ts's general admission): the
-  // owner's authoring control for the shape-less `{level}` block. A shaped
-  // block (the glass presets' vocabulary) reads read-only.
-  private readonly glassSolidDepthRow: HTMLElement;
-  private readonly glassSolidDepthNote: HTMLElement;
-  private readonly glassSolidNote: HTMLElement;
   /** The replaced transform system's sections, disabled while a
    * sphere-inversion block is the subject (docs/panel-ia.md: a dormant
    * authored capability stays visible but disabled beside its reason). */
@@ -4233,7 +3896,6 @@ export class Ui {
     | "tiling"
     | "condensation"
     | "sphereInversion"
-    | "finiteSolid"
     | "menger"
     | "sphairahedron"
     | null = null;
@@ -4271,11 +3933,6 @@ export class Ui {
     note: null,
     kind: null,
   };
-  /** The document's transmission outlook (see surfaceOpticsOutlook) — the
-   * scene-directed optics note's text source, refreshed with every
-   * eligibility refresh. An eligibility call that does not state one reads
-   * classic, so the note never claims resolution the caller did not assert. */
-  private surfaceOpticsOutlook: SurfaceOpticsOutlook = { resolves: false };
   /** The first positively-weighted transform — the one finish a
    * forward-orbit session reads (see {@link forwardHeadIndex}); refreshed
    * with every transform-list render, the panel's feed of the whole set. */
@@ -4504,18 +4161,6 @@ export class Ui {
       option.value = surfaceLightingStarterValue(entry.id);
       option.textContent = entry.label;
       this.surfaceLightingStarterGroup.appendChild(option);
-    }
-    // The Glass transmission group: the same door, one group over, minted
-    // from SURFACE_TRANSMISSION_STARTERS so ids and labels keep one
-    // definition.
-    this.surfaceTransmissionStarterGroup = this.byId<HTMLOptGroupElement>(
-      "surfaceTransmissionStarterGroup",
-    );
-    for (const entry of SURFACE_TRANSMISSION_STARTERS) {
-      const option = doc.createElement("option");
-      option.value = surfaceTransmissionStarterValue(entry.id);
-      option.textContent = entry.label;
-      this.surfaceTransmissionStarterGroup.appendChild(option);
     }
     // Every entry the menu loads, starters included, with its name as
     // shown (the markup's line breaks collapsed), so a mark comes and goes
@@ -4801,12 +4446,7 @@ export class Ui {
         // composition can take as a source — they are whole scene documents,
         // and `resolveScheduleSourceTransforms` reads `preset:`/`saved:` keys
         // only, so a cloned `preset:starter:…` would resolve to nothing.
-        // The Glass transmission starters share the exclusion (same split,
-        // one prefix over).
         if (option.value.startsWith(SURFACE_LIGHTING_STARTER_PREFIX)) continue;
-        if (option.value.startsWith(SURFACE_TRANSMISSION_STARTER_PREFIX)) {
-          continue;
-        }
         const clone = this.doc.createElement("option");
         clone.value = `preset:${option.value}`;
         clone.textContent = option.textContent;
@@ -4874,9 +4514,6 @@ export class Ui {
     this.sphereInversionControls = this.byId("sphereInversionControls");
     this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
     this.sphereInversionNote = this.byId("sphereInversionNote");
-    this.glassSolidDepthRow = this.byId("glassSolidDepthRow");
-    this.glassSolidDepthNote = this.byId("glassSolidDepthNote");
-    this.glassSolidNote = this.byId("glassSolidNote");
     this.sphereInversionSizeRow = this.byId("sphereInversionSizeRow");
     this.sphereInversionSizeCaption = this.byId("sphereInversionSizeCaption");
     this.sphereInversionRows = {
@@ -4917,11 +4554,7 @@ export class Ui {
       const select = this.byId<HTMLSelectElement>(
         `sphairahedronFaceFinish${face}`,
       );
-      // The options: Classic plus the FINISH-ONLY bundles — Glass excluded,
-      // it carries the optics the family refuses. The disabled Custom
-      // option names a non-bundle authored value; it can be shown, never
-      // chosen (the transform group's pattern).
-      for (const entry of FINISH_BUNDLES.filter((bundle) => !bundle.optics)) {
+      for (const entry of FINISH_BUNDLES) {
         const option = select.ownerDocument.createElement("option");
         option.value = entry.id;
         option.textContent = entry.label;
@@ -5602,13 +5235,6 @@ export class Ui {
         handlers.onSurfaceLightingStarter?.(starter);
         return;
       }
-      // The Glass transmission group: the same split, one composition
-      // family over.
-      const glassStarter = surfaceTransmissionStarterFromValue(value);
-      if (glassStarter) {
-        handlers.onSurfaceTransmissionStarter?.(glassStarter);
-        return;
-      }
       handlers.onPreset(value as Preset);
     });
     // The Hybrid schedule trio: the picker's value goes to the handler
@@ -5935,7 +5561,7 @@ export class Ui {
           return;
         }
         const bundle = FINISH_BUNDLES.find(
-          (entry) => entry.id === select.value && !entry.optics,
+          (entry) => entry.id === select.value,
         );
         handlers.onSphairahedronFaceFinish?.(
           face,
@@ -6204,24 +5830,20 @@ export class Ui {
             ? `Slab thickness is unavailable in a Menger-carve scene: ${MENGER_SLAB_REFUSAL}. A zero-thickness slice remains available.`
             : this.fourDSlabRefusal === "sphairahedron"
               ? `Slab thickness is unavailable in a sphairahedron scene: ${SPHAIRAHEDRON_SLAB_REFUSAL}. A zero-thickness slice remains available.`
-              : this.fourDSlabRefusal === "finiteSolid"
-                ? "Slab thickness is unavailable in a finite-solid scene: the " +
-                  "exact cell walk threads one w-plane, and a segment has no " +
-                  "cell walk. A zero-thickness slice remains available."
-                : this.fourDSlabRefusal === "condensation"
-                  ? "Slab thickness is unavailable with a condensation shape: its " +
-                    "carried solid needs its own set-distance evaluator for a " +
-                    "segment. A zero-thickness slice remains available."
-                  : this.fourDSlabRefusal === "tiling"
-                    ? "Slab thickness is unavailable with lattice Space tiling: its " +
-                      "mirror walls need their own segment enumeration. A " +
-                      "zero-thickness slice remains available."
-                    : this.surfaceSessionKind === "escape"
-                      ? "Slab thickness is unavailable in the escape-time render: its " +
-                        "orbit runs the maps FORWARD, with no branches to thread a " +
-                        "segment through, so a slab has no certificate at any fold " +
-                        "family. The IFS surface render keeps it."
-                      : "";
+              : this.fourDSlabRefusal === "condensation"
+                ? "Slab thickness is unavailable with a condensation shape: its " +
+                  "carried solid needs its own set-distance evaluator for a " +
+                  "segment. A zero-thickness slice remains available."
+                : this.fourDSlabRefusal === "tiling"
+                  ? "Slab thickness is unavailable with lattice Space tiling: its " +
+                    "mirror walls need their own segment enumeration. A " +
+                    "zero-thickness slice remains available."
+                  : this.surfaceSessionKind === "escape"
+                    ? "Slab thickness is unavailable in the escape-time render: its " +
+                      "orbit runs the maps FORWARD, with no branches to thread a " +
+                      "segment through, so a slab has no certificate at any fold " +
+                      "family. The IFS surface render keeps it."
+                    : "";
     this.fourDSliceThicknessUnavailableNote.textContent =
       this.fourDSliceThicknessRow.title;
     this.fourDSliceThicknessUnavailableNote.classList.toggle(
@@ -6276,7 +5898,6 @@ export class Ui {
       | "tiling"
       | "condensation"
       | "sphereInversion"
-      | "finiteSolid"
       | "menger"
       | "sphairahedron"
       | null = null,
@@ -6791,8 +6412,9 @@ export class Ui {
       this.sphairahedronFaceFinishLabels[face].textContent = faceLabels[face];
       const entry = block.finishes?.[face];
       const bundle = finishBundleOf(entry ?? undefined);
-      this.sphairahedronFaceFinishSelects[face].value =
-        bundle && !bundle.optics ? bundle.id : FINISH_CUSTOM_ID;
+      this.sphairahedronFaceFinishSelects[face].value = bundle
+        ? bundle.id
+        : FINISH_CUSTOM_ID;
     }
     for (const [row, note] of Object.entries(this.sphairahedronNotes) as [
       Exclude<SphairahedronNoteRow, "block">,
@@ -6957,58 +6579,6 @@ export class Ui {
       this.setReasonNote(note, notes[row]);
       note.classList.toggle("hidden", notes[row] === "");
     }
-  }
-
-  /**
-   * Paint the Glass solid section from the document (the control specs'
-   * table-driven sync has already put every value on its controls): the
-   * depth row's visibility, the read-only state a shaped block puts the
-   * section in, and the two disclosures — the section's admission limits
-   * and the depth row's enumeration-cap warning.
-   */
-  /** Repaint the Glass solid section alone — its glass-map count reads the
-   * transforms' optics and weights, which a transform-editor commit
-   * changes without the full label pass. */
-  refreshGlassSolidSection(state: AppState): void {
-    this.syncGlassSolidSection(state);
-  }
-
-  private syncGlassSolidSection(state: AppState): void {
-    const block = state.finiteSolid;
-    const shaped =
-      block !== undefined &&
-      "shape" in block &&
-      typeof (block as Record<string, unknown>).shape === "string";
-    const rounded = state.renderMode === "glass";
-    this.setScalarDisabled("glassSolidEnabledCheckbox", shaped || rounded);
-    this.setScalarDisabled("glassSolidDepthSelect", shaped || rounded);
-    this.glassSolidDepthRow.classList.toggle("hidden", block === undefined);
-    const level = block?.level;
-    const depthSelect = this.scalarSelect("glassSolidDepthSelect");
-    const depthValue = isGlassSolidDepth(level) ? String(level) : "";
-    if (depthSelect.value !== depthValue) {
-      depthSelect.value = depthValue;
-    }
-    if (block === undefined || shaped) {
-      this.setReasonNote(this.glassSolidDepthNote, "");
-      this.glassSolidDepthNote.classList.add("hidden");
-    } else {
-      // The general admission's active-map count, the analyzer's own rule.
-      const maps = state.transforms.filter((t) => (t.weight ?? 1) > 0).length;
-      const note = glassSolidDepthNote(level as number, maps);
-      this.setReasonNote(this.glassSolidDepthNote, note);
-      this.glassSolidDepthNote.classList.toggle("hidden", note === "");
-    }
-    this.setReasonNote(
-      this.glassSolidNote,
-      rounded
-        ? "Glass solid applies in Surface."
-        : shaped
-          ? GLASS_SOLID_SHAPED_NOTE
-          : block !== undefined
-            ? glassSolidGeneralNote(state.transforms)
-            : "",
-    );
   }
 
   /** Report every Depth lift amount (the sliders are the source of truth;
@@ -7501,7 +7071,6 @@ export class Ui {
     );
     this.finalLensNote.classList.toggle("hidden", !dormantLens);
     this.syncSphereInversionSection(state);
-    this.syncGlassSolidSection(state);
 
     // The render-mode segmented control is the panel's one fixed switch
     // between the three sibling renderers; each mode's own params show
@@ -10351,8 +9920,6 @@ export class Ui {
     detail: string | null,
     kind: SurfaceRouteKind | null = null,
     recovery: SurfaceEligibilityRecovery | null = null,
-    opticsOutlook?: SurfaceOpticsOutlook,
-    perMapMaterials = false,
   ): void {
     const button = this.modeButtons.surface;
     const blocked = status === "ineligible";
@@ -10379,10 +9946,6 @@ export class Ui {
     // editor rebuild cannot lose an ineligibility reason.
     this.surfaceEligibility = { status, note: detail, kind };
     if (recovery !== null) this.surfaceEligibility.recovery = recovery;
-    if (perMapMaterials) this.surfaceEligibility.perMapMaterials = true;
-    // Absent means UNKNOWN, and unknown reads classic — never a stale
-    // resolution claim from an earlier document.
-    this.surfaceOpticsOutlook = opticsOutlook ?? { resolves: false };
     this.applyMaterialDisclosure();
   }
 
@@ -11057,10 +10620,6 @@ export class Ui {
       finish: cloneFinish(transform.finish),
       // The pattern's own clone — see {@link cloneSurfacePattern}.
       surfacePattern: cloneSurfacePattern(transform.surfacePattern),
-      // The optics' own clone — see {@link cloneSurfaceOptics}. Same raw
-      // presence discipline: the rows edit this object in place and the
-      // document's own stays untouched until the edit is emitted.
-      optics: cloneSurfaceOptics(transform.optics),
       // The per-transform POST-AFFINE (flam3's post=): cloned deep and
       // RAW-presence like the color pair, so an imported post SURVIVES an
       // editing session — every emitted edit carries it back — while a map
@@ -11184,7 +10743,6 @@ export class Ui {
         : this.buildFinishControls(
             geometry.finish,
             geometry.surfacePattern,
-            geometry.optics,
             openGroup,
           );
     // Pattern sits directly below Finish: the other per-map property a
@@ -11216,7 +10774,6 @@ export class Ui {
       geometry,
       finishTouched: false,
       patternTouched: false,
-      opticsTouched: false,
       opacityTouched: false,
       postParts,
       postTouched: false,
@@ -12298,7 +11855,6 @@ export class Ui {
   private buildFinishControls(
     finish: SurfaceFinish | undefined,
     pattern: SurfacePattern | undefined,
-    optics: SurfaceOptics | undefined,
     openGroup: string,
   ): FinishControls {
     const group = this.createEditorGroup("Finish", openGroup);
@@ -12317,7 +11873,7 @@ export class Ui {
     this.appendPanelExplainer(
       group,
       "How Finish works",
-      "Material sets Finish and Pattern together; a bundle sets all six finish controls; Classic clears them. Metal keeps the transform tint, while Chrome stays neutral; bright surroundings make reflections easier to see. Glass transmits the scene behind the map; its rows tune tint and bend.",
+      "Material sets Finish and Pattern together. A bundle sets all six finish controls. Classic clears them. Metal keeps the transform tint, while Chrome stays neutral. Bright surroundings make reflections easier to see.",
     );
 
     // One stable adjacent applicability disclosure for every refusal class:
@@ -12436,126 +11992,21 @@ export class Ui {
       rows[key] = { slider, readout, numeric };
     }
 
-    // The optics rows — the third material sibling's leaves under the
-    // model selector a bundle (Glass) sets. Resolved display like the six
-    // finish rows: the resolver's clamp is the value the transport reads,
-    // so the readout never shows a number the renderer is not using.
-    // Dormant until an optics model is authored (the pattern rows' own
-    // family gate): the transport contract authoring story is "pick Glass,
-    // then tune" — a distortion drag on a non-optics map would otherwise
-    // silently OPT IN, so the rows stay disabled and the bundle selects
-    // the model.
-    const opticsResolved = resolveSurfaceOptics(optics, 1);
-    const opticsRows = {} as Record<OpticsKey, AxisControl>;
-    for (const key of OPTICS_FIELDS) {
-      const range = OPTICS_RANGES[key];
-      const value = opticsResolved
-        ? key === "scale"
-          ? opticsResolved.radius // derived radius 1, so radius IS the scale
-          : key === "ior"
-            ? opticsResolved.ior
-            : opticsResolved.distortion
-        : OPTICS_CLASSIC[key];
-      const row = this.doc.createElement("div");
-      row.className = "editor-row finish-row optics-row";
-
-      const name = this.doc.createElement("span");
-      name.className = "axis";
-      name.textContent = OPTICS_LABELS[key];
-
-      const slider = this.doc.createElement("input");
-      slider.type = "range";
-      slider.setAttribute("aria-label", `Optics ${OPTICS_LABELS[key]}`);
-      slider.setAttribute("aria-describedby", `${hint.id} ${note.id}`);
-      slider.title = OPTICS_TITLES[key];
-
-      const readout = this.doc.createElement("span");
-      readout.className = "value";
-      readout.textContent = formatOpticsValue(key, value);
-
-      slider.addEventListener("input", () => {
-        const raw = Number(slider.value);
-        this.onOpticsInput(
-          key,
-          key === "scale" ? opticsScaleFromSlider(raw) : raw,
-        );
-      });
-
-      row.append(name, slider, readout);
-
-      const numericOptions = {
-        slider,
-        readout,
-        min: range.min,
-        max: range.max,
-        step: range.step,
-        value,
-        ariaLabel: `Optics ${OPTICS_LABELS[key]}`,
-        onNumberInput: (numeric: number) => this.onOpticsInput(key, numeric),
-      };
-      let numeric: RangeNumberControl;
-      if (key === "scale") {
-        // The logarithmic position grid: the slider carries a POSITION
-        // while the readout carries the MODEL value, the pattern scale
-        // row's shape — an authored value that is not a grid point still
-        // reads honestly, and snaps to the grid the moment the user drags.
-        slider.min = "0";
-        slider.max = String(OPTICS_SCALE_GRID.length - 1);
-        slider.step = "1";
-        slider.value = String(opticsScaleToSlider(value));
-        numeric = this.pairDynamicRange({
-          ...numericOptions,
-          adapter: {
-            rangeToNumber: opticsScaleFromSlider,
-            numberToRange: opticsScaleToSlider,
-          },
-        });
-      } else {
-        slider.min = String(range.min);
-        slider.max = String(range.max);
-        slider.step = String(range.step);
-        slider.value = String(value);
-        numeric = this.pairDynamicRange(numericOptions);
-      }
-      group.appendChild(row);
-      opticsRows[key] = { slider, readout, numeric };
-    }
-
-    // The optics restriction note — SCENE-DIRECTED, one honest sentence
-    // beside the rows it qualifies (the panel-ia dormant-disclosure rule):
-    // which side of the transmission boundary THIS document sits on, from
-    // surfaceOpticsOutlook's document mirror, so a user authoring Glass on
-    // an arbitrary system reads the boundary before entering Surface, not
-    // after. KEYED TO THE PICK as well: an authored model on a non-resolving
-    // scene reads the vacuous state directly, not only the scene-level
-    // classic sentence. applyMaterialDisclosure keeps it current on every
-    // refresh.
-    const opticsNote = this.doc.createElement("p");
-    opticsNote.className = "flame-note-info";
-    opticsNote.id = "transformOpticsNote";
-    opticsNote.textContent = opticsOutlookNoteText(
-      this.surfaceOpticsOutlook,
-      optics !== undefined,
-    );
-    group.appendChild(opticsNote);
-
-    this.syncFinishBundleSelect(bundle, finish, optics);
+    this.syncFinishBundleSelect(bundle, finish);
     material.value =
       materialPresetOf(finish, pattern)?.id ?? MATERIAL_CUSTOM_ID;
 
     this.transformEditor.appendChild(group);
-    return { group, material, bundle, rows, opticsRows, note, opticsNote };
+    return { group, material, bundle, rows, note };
   }
 
   /** Point the bundle select at whichever bundle the working copy IS, or at
-   * the disabled "Custom" entry when it is nobody's. The optics model
-   * participates in the match (see {@link finishBundleOf}). */
+   * the disabled Custom entry for an unnamed combination. */
   private syncFinishBundleSelect(
     bundle: HTMLSelectElement,
     finish: SurfaceFinish | undefined,
-    optics?: SurfaceOptics,
   ): void {
-    bundle.value = finishBundleOf(finish, optics)?.id ?? FINISH_CUSTOM_ID;
+    bundle.value = finishBundleOf(finish)?.id ?? FINISH_CUSTOM_ID;
   }
 
   /** Point the material select at whichever starting point the current
@@ -12574,29 +12025,13 @@ export class Ui {
   private syncFinishControls(): void {
     const editor = this.editor;
     if (!editor || !editor.finishControls) return;
-    const { rows, opticsRows, bundle } = editor.finishControls;
+    const { rows, bundle } = editor.finishControls;
     const resolved = resolveSurfaceFinish(editor.geometry.finish);
     for (const key of FINISH_FIELDS) {
       rows[key].numeric.setValue(resolved[key]);
       rows[key].readout.textContent = formatFinishValue(key, resolved[key]);
     }
-    const opticsResolved = resolveSurfaceOptics(editor.geometry.optics, 1);
-    for (const key of OPTICS_FIELDS) {
-      const value = opticsResolved
-        ? key === "scale"
-          ? opticsResolved.radius // derived radius 1, so radius IS the scale
-          : key === "ior"
-            ? opticsResolved.ior
-            : opticsResolved.distortion
-        : OPTICS_CLASSIC[key];
-      opticsRows[key].numeric.setValue(value);
-      opticsRows[key].readout.textContent = formatOpticsValue(key, value);
-    }
-    this.syncFinishBundleSelect(
-      bundle,
-      editor.geometry.finish,
-      editor.geometry.optics,
-    );
+    this.syncFinishBundleSelect(bundle, editor.geometry.finish);
     this.syncMaterialSelect();
     this.applyMaterialDisclosure();
   }
@@ -12616,11 +12051,8 @@ export class Ui {
     if (!editor) return;
     const eligibility = this.surfaceEligibility;
     const fullyIneligible = eligibility.status === "ineligible";
-    // The general Glass solid reads EVERY map's material (per-map media);
-    // only a shaped preset grid shades the whole solid from the head map.
     const headOnly =
       routeShadesHeadOnly(eligibility.kind) &&
-      eligibility.perMapMaterials !== true &&
       editor.target !== this.forwardHead;
     const inactiveIfs =
       (eligibility.kind === "ifs" || eligibility.kind === "ifs4") &&
@@ -12655,10 +12087,7 @@ export class Ui {
         return `Surface render unavailable: ${sentence} The ${feature} stays authored.`;
       }
       if (headOnly) {
-        return eligibility.kind === "finiteSolid" ||
-          eligibility.kind === "finiteSolid4"
-          ? `Glass presets shade every cell with the first transform's ${feature}; a Glass solid from your own maps reads each map's.`
-          : `Escape-time and Mandelbulb surfaces use the first active transform's ${feature}; this one needs an IFS surface.`;
+        return `Escape-time and Mandelbulb surfaces use the first active transform’s ${feature}. This one needs an IFS surface.`;
       }
       if (inactiveIfs) {
         return `IFS surfaces do not read a transform while its Weight is 0. This ${feature} stays authored and applies when the map is active.`;
@@ -12666,34 +12095,13 @@ export class Ui {
       return "";
     };
     if (editor.finishControls) {
-      const { group, material, bundle, rows, opticsRows, note, opticsNote } =
-        editor.finishControls;
+      const { group, material, bundle, rows, note } = editor.finishControls;
       material.disabled = refused;
       bundle.disabled = refused;
       for (const key of FINISH_FIELDS) rows[key].numeric.setDisabled(refused);
-      // The optics rows carry one gate beyond the refusal classes: the
-      // dormant-authored state (the pattern rows' hasFamily rule) — no
-      // optics model on this map means the leaves have nothing to tune,
-      // and the bundle is the visible way to opt in.
-      const opticsAuthored = editor.geometry.optics !== undefined;
-      for (const key of OPTICS_FIELDS) {
-        opticsRows[key].numeric.setDisabled(refused || !opticsAuthored);
-      }
       this.setReasonNote(note, reason("finish"));
       note.classList.toggle("hidden", !refused);
       group.classList.toggle("material-inert", refused);
-      // The scene-directed transmission boundary, current as of the last
-      // eligibility refresh (setSurfaceEligibility re-runs this on every
-      // document edit, so the note cannot go stale behind a document) — and
-      // keyed to the WORKING COPY's optics, so the moment the Glass bundle
-      // materializes the model the note names this map's vacuous state on a
-      // non-resolving scene (the same edit already re-runs this through
-      // syncFinishControls; the reading stays one refresh behind a document
-      // edit at worst, exactly as before).
-      opticsNote.textContent = opticsOutlookNoteText(
-        this.surfaceOpticsOutlook,
-        editor.geometry.optics !== undefined,
-      );
     }
     if (editor.patternControls) {
       const { group, family, axis, scale, strength, note } =
@@ -12748,54 +12156,8 @@ export class Ui {
     this.syncFinishBundleSelect(
       editor.finishControls.bundle,
       editor.geometry.finish,
-      editor.geometry.optics,
     );
     this.syncMaterialSelect();
-    this.emitGeometry();
-  }
-
-  /**
-   * The ONE write into the optics working copy — {@link writeFinishField}'s
-   * twin on the third material sibling: a value on the field's classic
-   * number ({@link opticsFieldIsClassic}) DELETES the field. The model is
-   * the object's spine, never a leaf — a pure `{model: "dielectric"}` is
-   * the qualified Glass default and stays — so the object itself drops
-   * only through the bundle rule (a non-glass pick clears it), not
-   * through a leaf returning to classic. Any other value materializes the
-   * field — and the object, whose required `model` spine takes the only
-   * shipped model, which is what makes a Distortion or Optical-scale drag
-   * OPT IN visibly (the rows are dormant until an optics exists; the
-   * first write creates it with the dielectric model and the Glass
-   * bundle's own rule).
-   */
-  private writeOpticsField(key: OpticsKey, value: number): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.opticsTouched = true;
-    if (opticsFieldIsClassic(key, value)) {
-      const optics = editor.geometry.optics;
-      if (!optics) return;
-      // Deleting the last leaf leaves the model spine — the qualified
-      // Glass default — which is real data, not absence.
-      delete optics[key];
-    } else {
-      (editor.geometry.optics ??= { model: "dielectric" })[key] = value;
-    }
-  }
-
-  /** One optics slider moved: write exactly its field, refresh its readout
-   * and the bundle select, and emit. */
-  private onOpticsInput(key: OpticsKey, value: number): void {
-    const editor = this.editor;
-    if (!editor || !editor.finishControls) return;
-    this.writeOpticsField(key, value);
-    editor.finishControls.opticsRows[key].readout.textContent =
-      formatOpticsValue(key, value);
-    this.syncFinishBundleSelect(
-      editor.finishControls.bundle,
-      editor.geometry.finish,
-      editor.geometry.optics,
-    );
     this.emitGeometry();
   }
 
@@ -12810,18 +12172,6 @@ export class Ui {
     if (!entry) return;
     for (const key of FINISH_FIELDS) {
       this.writeFinishField(key, entry.finish[key]);
-    }
-    // The optics model rides the same bundle rule one level up: Glass
-    // materializes the dielectric selector (its finish fields are the
-    // classic set, so nothing else is stored), every other bundle CLEARS
-    // the optics — a bundle fully determines the material, so picking
-    // Matte off a glass map cannot leave the glass half-live behind it.
-    if (entry.optics) {
-      editor.opticsTouched = true;
-      editor.geometry.optics = { ...entry.optics };
-    } else {
-      editor.opticsTouched = true;
-      editor.geometry.optics = undefined;
     }
     this.syncFinishControls();
     this.emitGeometryAndCommit();
@@ -14414,14 +13764,12 @@ export class Ui {
       opacity: transform.opacity,
       finish: cloneFinish(transform.finish),
       surfacePattern: cloneSurfacePattern(transform.surfacePattern),
-      optics: cloneSurfaceOptics(transform.optics),
     };
     // The working copy IS the document again, so the finish and pattern
     // keys go back to riding only on presence (see EditorState.finishTouched
     // / patternTouched).
     editor.finishTouched = false;
     editor.patternTouched = false;
-    editor.opticsTouched = false;
     editor.opacityTouched = false;
     editor.postTouched = false;
     editor.postEmitter = transform.emitter !== undefined;
@@ -14751,17 +14099,6 @@ export class Ui {
             }
           : editor.patternTouched
             ? { surfacePattern: undefined }
-            : {}),
-        // The optics' twin: the object materializes only once a bundle
-        // names the model (or an optics row drags it into being), and once
-        // touched an EMPTY working copy is emitted as an explicit
-        // `optics: undefined` so returning to classic REMOVES the
-        // document's own key through the same merge. See
-        // EditorState.opticsTouched.
-        ...(editor.geometry.optics !== undefined
-          ? { optics: cloneSurfaceOptics(editor.geometry.optics) }
-          : editor.opticsTouched
-            ? { optics: undefined }
             : {}),
       });
     }

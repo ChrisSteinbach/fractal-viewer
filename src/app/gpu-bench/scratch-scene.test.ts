@@ -96,14 +96,6 @@ describe("scratch scene: presets", () => {
     expect(route.core).toBe("sphereInv");
     expect(scratchCoreProbes(route.core)).toBe(false);
   });
-
-  it("a glass preset routes to the finite solid's frame-only core", () => {
-    const route = deriveScratchRoute(scratchPresetScene("glassMenger")!);
-    expect(route.kind).toBe("finiteSolid");
-    expect(route.core).toBe("finite");
-    expect(route.finiteLevel).toBeGreaterThan(0);
-    expect(scratchCoreProbes(route.core)).toBe(false);
-  });
 });
 
 describe("scratch scene: documents", () => {

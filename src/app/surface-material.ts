@@ -5,10 +5,7 @@ import {
   installSurfaceLightingUniforms,
 } from "./surface-lighting-material";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import {
-  condensationMeshDeclaredStrideCap,
-  condensationTraversalDepth,
-} from "../fractal/condensation-de";
+import { condensationTraversalDepth } from "../fractal/condensation-de";
 import type { BulbDE } from "../fractal/bulb-de";
 import { BULB_ITERATIONS, BULB_STEP_SCALE } from "../fractal/bulb-de";
 import type { MengerDE } from "../fractal/menger-de";
@@ -124,39 +121,9 @@ import {
 import {
   CLASSIC_SURFACE_MATERIAL,
   surfaceMaterialLanes,
-  surfaceMaterialOpticsLanes,
   type SurfaceMaterialSlots,
 } from "../fractal/surface-material-wire";
-import {
-  DIELECTRIC_ANCHOR_ENVELOPE_REL,
-  DIELECTRIC_CROSSING_EPS_REL,
-  DIELECTRIC_DISTORTION_NORMAL_REL,
-  DIELECTRIC_ENVIRONMENT_BOUND,
-  DIELECTRIC_ERROR_BUDGET,
-  DIELECTRIC_INITIAL_BRANCH_THETA,
-  DIELECTRIC_MAX_STACK,
-  DIELECTRIC_QUERY_MAX_STEPS,
-  DIELECTRIC_REPLAY_PASSES,
-  dielectricOpticsSource,
-} from "../fractal/surface-dielectric";
-import {
-  SURFACE_GPU_TRANSPORT_COMPLETE,
-  SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS,
-  SURFACE_GPU_TRANSPORT_FAILURE_INTERFACES,
-  SURFACE_GPU_TRANSPORT_FAILURE_PROCESSED,
-  SURFACE_GPU_TRANSPORT_FAILURE_STACK,
-  SURFACE_GPU_TRANSPORT_FAILURE_TRAVERSAL,
-  SURFACE_GPU_TRANSPORT_INVALID,
-  SURFACE_GPU_TRANSPORT_MAX_INTERFACES,
-  SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
-  SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS,
-  SURFACE_GPU_TRANSPORT_PENDING,
-  SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT,
-  SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP,
-  SURFACE_GPU_TRANSPORT_RESIDUAL,
-  SURFACE_GPU_TRANSPORT_SHADOW_STEPS,
-  SURFACE_GPU_TRANSPORT_UNRESOLVED,
-} from "../fractal/surface-de-gpu";
+
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { DARK_BACKDROP, hexToRgb01 } from "./constants";
 import { SURFACE_TRACE_EXHAUSTED_ALPHA } from "./surface-ray-census";
@@ -1369,1150 +1336,6 @@ const foldValueFormGlsl = (shadeDeWidth: number): string =>
   }`;
 
 /**
- * The GLSL optical transport's ONE shared math text — the compute kernel's
- * optics emission (surface-de-gpu.ts's optics block) mirrored term for term
- * over the PUBLIC composed estimator, and spliced verbatim into both GLSL
- * tracers by {@link buildSurfaceFragment} (3D) and the 4D twin's template.
- * ONE text for both dimensions: the emitted optics body
- * (`dielectricOpticsSource("glsl")`, verbatim — no restated constants), the
- * runtime caps (the oracle's own constants; the runtime's two, shared with
- * the kernel's `SURFACE_GPU_TRANSPORT_*` vocabulary), the domain exit, the
- * optical normal, the production boundary query (the estimator backend —
- * the bounded march of the composed public estimator, so rotor/slice,
- * lenses, balloon, tiling compose exactly as they do for the primary hit),
- * the rear scene, and the oracle's work-list trace. The ONLY thing the
- * dimension parameter reaches is the domain radius: the visible bounding
- * sphere in 3D, the SLICE-ADJUSTED slice ball in 4D — the value the 4D
- * kernel packs as its `visibleRadius` slot so the shared march entry's
- * sphere gate is textually unchanged. The mirrored LATTICE carrier
- * rewrites the domain exit after splicing (the same `replaceRequired`
- * mechanism that rewrites the march's own sphere gate into the carrier
- * interval), so the static text carries the sphere form both dimensions
- * share.
- *
- * Everything downstream of the splice is the caller's: the uniforms the
- * block reads (`uMapOptics` — the frozen opticsMaps lane pair per slot,
- * `uStepScale`, the plane arm's floor, the public `surfaceDE`) all exist in
- * both templates by the time this text lands, AFTER every public-DE
- * redefinition (the fold-lens wrapper, the balloon union, the tiling
- * wrapper's public entries), which is what makes the boundary query march
- * the composed object. Runtime caps sit at the kernel's own numbers
- * (SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS 2048) — the oracle's 16,384
- * defaults are the qualified DDA's; these are the runtime's, and they are
- * declared, not dials.
- */
-/** The domain exit's static sphere radius, per dimension — the ONE text the
- * mirrored-lattice wrapper rewrites into the presentation carrier interval
- * (the same mechanism that rewrites the march's own sphere gate). The 4D
- * query domain is the SLICE ball: |p| <= sliceVisR for the marched slab
- * (the 4D kernel packs this slice-adjusted value as its visibleRadius
- * slot), never the full unsliced radius. */
-const transportDomainRadius3D = `  float radiusX = uVisibleRadius * 1.02;`;
-
-/** The closed-solid field (opticsBackend "closedSolid"), per dimension —
- * the compute kernel's transportSolidField mirrored term for term. In 3D
- * it is the condensation term at the root, the same SAFETY-scaled
- * certified bound the primary march reads (the GLSL term carries SAFETY
- * inside, as the WGSL's does). In 4D the term's hypot form is a distance
- * to the shape flat and reads ZERO throughout its interior — no negative
- * region for a signed traversal — so the field is the ADDITIVE-PENALTY
- * form (condensation-de.ts's condensationSignedDistance4, mirrored):
- * sigmaMin · sdShape + |local w|, union min, SAFETY-scaled once — the
- * textbook max-form intersection SDF is REFUSED here, because at w = 0 it
- * reads max(sd, 0) = 0 inside; the penalty form is exact at the canonical
- * pose where the member's measure vanishes identically and degrades to
- * honest refusals off it. The displayed point embeds through the live
- * rotor/slice exactly as the descent's prologue does. Chaos and hybrid
- * schedules are refused for this backend, so the emitter loop needs
- * neither gate. */
-const transportSolidField3D = (): string => `float transportSolidField(vec3 p) {
-  return condensationTerm(p, 1.0, 0).x;
-}`;
-const transportSolidField4D =
-  (): string => `// The 4D signed field: sigmaMin · sdShape + |local w|, union min —
-// condensationSignedDistance4 mirrored; SAFETY scales it once here.
-float transportSolidField(vec3 p) {
-  vec4 q = uInvRotor * vec4(p, uW0);
-  float best = 1.0e30;
-  for (int e = 0; e < uCondCount; e++) {
-    int slot = uMapCount + e;
-    vec4 local = uInvM[slot] * q + uInvT[slot];
-    float sd = condensation4ShapeSdf(uCondShape[e], local.xyz);
-    float d = uMapColorSigma[slot].w * sd + abs(local.w);
-    if (d < best) {
-      best = d;
-    }
-  }
-  return best * ${SHAPE_MARCH_SAFETY};
-}`;
-const transportDomainRadius4D = `  // The 4D query domain is the SLICE ball: |p| <= sliceVisR for the
-  // marched slab (the 4D kernel packs this slice-adjusted value as its
-  // visibleRadius slot), never the full unsliced radius — a child query
-  // leaving the slab's ball is a miss, exactly as for the primary march.
-  float sliceMinW = max(abs(uW0) - uSliceHalfW, 0.0);
-  float radiusX =
-    sqrt(max(uVisibleRadius * uVisibleRadius - sliceMinW * sliceMinW, 0.0)) *
-    1.02;`;
-
-/**
- * The closed-solid straight shadow visibility — the GLSL twins' text for
- * the compute kernel's `transportShadowVisibility`, token for token (the
- * rear-scene task's corridor fix). A bounded march of the SIGNED
- * closed-solid field along an UNREFRACTED ray, pairing the solid's
- * crossings: each entry pays (1 - Fresnel) into a per-channel
- * transmittance, Beer attenuates over the traversed interior, each exit
- * pays (1 - Fresnel), and a total-internal-reflection exit contributes
- * nothing straight through (the light exits elsewhere — a caustic this
- * model does not promise). The selected thin-layer visibility model for
- * direct-light/shadow rays: the solid attenuates instead of occluding.
- * Bounded work: the strides step the certified field's |f| on both
- * sides — a signed union field understates the distance on both of them,
- * so no stride can overshoot the boundary and the band above is always
- * sampled — and the runtime's own shadow budget paces the march
- * (SURFACE_GPU_TRANSPORT_SHADOW_STEPS — the caps are the runtime's, not
- * the document's), and an exhausted march returns the transmittance
- * accumulated so far — an over-report, disclosed here, never a
- * fabricated occluder. The material is slot 0's resolved optics lanes
- * (per-slot scales exist; the corridor reads the session's first slot —
- * the recorded attribution approximation).
- *
- * Spliced AHEAD of the ground-plane arm (beside the signed field, which
- * moves up with it from surfaceTransportSource for the same reason — the
- * boundary query and the corridor read ONE definition) so
- * shadeGroundPlane's corridor can call it. The shared optics body moves
- * up beside them: the ONE math text, still spliced once, now ahead of
- * every consumer.
- */
-export function surfaceSolidShadowSource(fourD: boolean): string {
-  return `#if SURFACE_OPTICS
-  // ---- dielectric optical transport (docs/surface-dielectric-transport.md)
-  // ---- surface-dielectric.ts's emitted GLSL optics body, verbatim — the
-  // ONE shared math text the backends splice; no restated constants.
-  // Spliced ahead of the ground-plane arm so the closed-solid floor
-  // corridor's straight shadow visibility shares it; the transport block
-  // below reuses the same definitions.
-  ${dielectricOpticsSource("glsl")}
-#if SURFACE_OPTICS_CLOSED_SOLID
-${fourD ? transportSolidField4D() : transportSolidField3D()}
-//__SOLID_MESH_CONTAINS__
-  vec3 transportShadowVisibility(
-    vec3 origin,
-    vec3 dir,
-    vec3 ballC,
-    float ballR,
-    float visR
-  ) {
-    // The corridor's analytic gates, evaluated here so the corridor's
-    // call is one line: ball-behind (along <= 0) and a closest approach
-    // clearing 1.05 R + 0.3 * along certify the ray misses the certified
-    // ball entirely — nothing attenuates it, transmittance 1, zero field
-    // evals (the corridor's own certificates, verbatim).
-    vec3 toC = ballC - origin;
-    float along = dot(toC, dir);
-    float perp2 = dot(toC, toC) - along * along;
-    float corridor = ballR * 1.05 + 0.3 * along;
-    if (along <= 0.0 || perp2 >= corridor * corridor) {
-      return vec3(1.0);
-    }
-    vec4 lane0 = uMapOptics[0];
-    vec4 lane1 = uMapOptics[1];
-    float ior = lane0.x;
-    float radius = lane0.y;
-    vec3 absorb = vec3(lane0.z, lane0.w, lane1.x);
-    float eps = ${DIELECTRIC_CROSSING_EPS_REL} * radius;
-    vec3 trans = vec3(1.0);
-    bool inside = transportSolidField(origin) < 0.0;
-    float cosEnter = 1.0;
-    float segStart = 0.0;
-    float ts = ballR * 4.0e-4;
-    for (int i = 0; i < ${SURFACE_GPU_TRANSPORT_SHADOW_STEPS}; i++) {
-      vec3 sp = origin + dir * ts;
-      float f = transportSolidField(sp);
-      if (!(f > -1.0e30)) {
-        break;
-      }
-      if (abs(f) < eps//__SOLID_MESH_BAND_FIRE__) {
-        // The declared crossing band: the boundary is here, within the
-        // declared resolution. Fire the state's crossing (entry when
-        // the march is outside, exit when inside), then leave the
-        // band — it is ±eps in FIELD value and the SAFETY-scaled
-        // field's gradient at a face is below 1, so the band can be
-        // wider in SPACE than one fixed skip; a bounded advance until
-        // the sample reads |f| >= eps keeps one crossing per band (a
-        // re-fire would pay the interface's Fresnel pair a second
-        // time).
-        if (inside) {
-          vec2 e = vec2(1.0, -1.0) * 0.5773;
-          vec3 grad = e.xyy * transportSolidField(sp + e.xyy * eps) +
-            e.yyx * transportSolidField(sp + e.yyx * eps) +
-            e.yxy * transportSolidField(sp + e.yxy * eps) +
-            e.xxx * transportSolidField(sp + e.xxx * eps);
-          vec3 n = dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-          float segLen = ts - segStart;
-          vec3 beer = vec3(
-            exp(-absorb.x * segLen / radius),
-            exp(-absorb.y * segLen / radius),
-            exp(-absorb.z * segLen / radius)
-          );
-          float entryPass = 1.0 - dielectricFresnel(cosEnter, 1.0, ior);
-          float exitPass = 1.0 - dielectricFresnel(abs(dot(dir, n)), ior, 1.0);
-          trans = trans * beer * (entryPass * exitPass);
-          cosEnter = 1.0;
-          inside = false;
-          if (max(max(trans.r, trans.g), trans.b) <= 0.0) {
-            // Total internal reflection at the exit — the straight ray
-            // keeps its energy inside; nothing transmits here.
-            break;
-          }
-        } else {
-          inside = true;
-          segStart = ts;
-          vec2 e = vec2(1.0, -1.0) * 0.5773;
-          vec3 grad = e.xyy * transportSolidField(sp + e.xyy * eps) +
-            e.yyx * transportSolidField(sp + e.yyx * eps) +
-            e.yxy * transportSolidField(sp + e.yxy * eps) +
-            e.xxx * transportSolidField(sp + e.xxx * eps);
-          vec3 n = dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-          cosEnter = abs(dot(dir, n));
-        }
-        ts = ts + 2.0 * eps;
-        for (int bandGuard = 0; bandGuard < 4; bandGuard++) {
-          float fq = transportSolidField(origin + dir * ts);
-          if (!(fq > -1.0e30) || abs(fq) >= eps) {
-            break;
-          }
-          //__SOLID_MESH_BAND_ADVANCE__
-          ts = ts + 2.0 * eps;
-        }
-        continue;
-      }
-      if ((f < 0.0 ? 1 : 0) != (inside ? 1 : 0)//__SOLID_MESH_FLIP__) {
-        // A stride jumped clean across the band: the crossing happened
-        // between the samples; report it here (within one stride — the
-        // strides step the field itself, so no far overshoot exists).
-        if (inside) {
-          vec2 e = vec2(1.0, -1.0) * 0.5773;
-          vec3 grad = e.xyy * transportSolidField(sp + e.xyy * eps) +
-            e.yyx * transportSolidField(sp + e.yyx * eps) +
-            e.yxy * transportSolidField(sp + e.yxy * eps) +
-            e.xxx * transportSolidField(sp + e.xxx * eps);
-          vec3 n = dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-          float segLen = ts - segStart;
-          vec3 beer = vec3(
-            exp(-absorb.x * segLen / radius),
-            exp(-absorb.y * segLen / radius),
-            exp(-absorb.z * segLen / radius)
-          );
-          float entryPass = 1.0 - dielectricFresnel(cosEnter, 1.0, ior);
-          float exitPass = 1.0 - dielectricFresnel(abs(dot(dir, n)), ior, 1.0);
-          trans = trans * beer * (entryPass * exitPass);
-          if (max(max(trans.r, trans.g), trans.b) <= 0.0) {
-            break;
-          }
-        } else {
-          segStart = ts;
-          vec2 e = vec2(1.0, -1.0) * 0.5773;
-          vec3 grad = e.xyy * transportSolidField(sp + e.xyy * eps) +
-            e.yyx * transportSolidField(sp + e.yyx * eps) +
-            e.yxy * transportSolidField(sp + e.yxy * eps) +
-            e.xxx * transportSolidField(sp + e.xxx * eps);
-          vec3 n = dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-          cosEnter = abs(dot(dir, n));
-        }
-        inside = f < 0.0;
-      }
-      ts = ts + clamp(//__SOLID_MESH_STRIDE__abs(f) * uStepScale, ballR * 2.0e-4, visR);
-      if (dot(sp - ballC, dir) > 0.0 && length(sp - ballC) > ballR * 1.05) {
-        break;
-      }
-    }
-    if (inside) {
-      // Budget end inside the solid: the traversed interior attenuates
-      // what accumulated so far; the unclosed exit's Fresnel stays
-      // optimistic (the over-report disclosed above).
-      float segLen = ts - segStart;
-      vec3 beer = vec3(
-        exp(-absorb.x * segLen / radius),
-        exp(-absorb.y * segLen / radius),
-        exp(-absorb.z * segLen / radius)
-      );
-      trans = trans * beer * (1.0 - dielectricFresnel(cosEnter, 1.0, ior));
-    }
-    return clamp(trans, vec3(0.0), vec3(1.0));
-  }
-#endif
-#endif`;
-}
-
-export function surfaceTransportSource(fourD: boolean): string {
-  const domainRadius = fourD
-    ? transportDomainRadius4D
-    : transportDomainRadius3D;
-  return `
-  // ---- dielectric optical transport (docs/surface-dielectric-transport.md)
-  // ---- the shared GLSL optics body is spliced AHEAD of the ground-plane
-  // arm (surfaceSolidShadowSource — the closed-solid floor corridor's
-  // straight shadow visibility reads it); the machinery below reuses
-  // those definitions.
-  // The runtime's vocabulary and caps — the compute kernel's own numbers
-  // (SURFACE_GPU_TRANSPORT_*), never raised to make a failing row green.
-  const int TRANSPORT_STATUS_PENDING = ${SURFACE_GPU_TRANSPORT_PENDING};
-  const int TRANSPORT_STATUS_COMPLETE = ${SURFACE_GPU_TRANSPORT_COMPLETE};
-  const int TRANSPORT_STATUS_RESIDUAL = ${SURFACE_GPU_TRANSPORT_RESIDUAL};
-  const int TRANSPORT_STATUS_UNRESOLVED = ${SURFACE_GPU_TRANSPORT_UNRESOLVED};
-  const int TRANSPORT_STATUS_INVALID = ${SURFACE_GPU_TRANSPORT_INVALID};
-  const int TRANSPORT_FAILURE_PROCESSED = ${SURFACE_GPU_TRANSPORT_FAILURE_PROCESSED};
-  const int TRANSPORT_FAILURE_INTERFACES = ${SURFACE_GPU_TRANSPORT_FAILURE_INTERFACES};
-  const int TRANSPORT_FAILURE_STACK = ${SURFACE_GPU_TRANSPORT_FAILURE_STACK};
-  const int TRANSPORT_FAILURE_TRAVERSAL = ${SURFACE_GPU_TRANSPORT_FAILURE_TRAVERSAL};
-  const int TRANSPORT_FAILURE_INSIDE_MISS = ${SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS};
-  const int TRANSPORT_REASON_VISIT_CAP = ${SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP};
-  const int TRANSPORT_REASON_INVALID_INPUT = ${SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT};
-  const float TRANSPORT_RADIANCE_BOUND = ${DIELECTRIC_ENVIRONMENT_BOUND.toFixed(1)};
-  const float TRANSPORT_ERROR_BUDGET = ${DIELECTRIC_ERROR_BUDGET};
-  const float TRANSPORT_INITIAL_THETA = ${DIELECTRIC_INITIAL_BRANCH_THETA};
-  const int TRANSPORT_REPLAY_PASSES = ${DIELECTRIC_REPLAY_PASSES};
-  const int TRANSPORT_MAX_STACK = ${DIELECTRIC_MAX_STACK};
-  const int TRANSPORT_MAX_PROCESSED = ${SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS};
-  const int TRANSPORT_MAX_INTERFACES = ${SURFACE_GPU_TRANSPORT_MAX_INTERFACES};
-  const float TRANSPORT_CROSSING_EPS_REL = ${DIELECTRIC_CROSSING_EPS_REL};
-  const float TRANSPORT_ANCHOR_ENVELOPE_REL = ${DIELECTRIC_ANCHOR_ENVELOPE_REL.toFixed(1)};
-  const int TRANSPORT_QUERY_MAX_STEPS = ${DIELECTRIC_QUERY_MAX_STEPS};
-  const float DIELECTRIC_DISTORTION_NORMAL_REL = ${DIELECTRIC_DISTORTION_NORMAL_REL};
-
-  // One live path: the oracle's continuation payload, the kernel's
-  // TransportPath struct. (The uMapOptics lane pair the trace reads is
-  // declared by the SPLICING template — a default-block array in 3D, the
-  // std140 block's unconditional trailing member in 4D — because the two
-  // declarations live in different uniform blocks.)
-  struct TransportPath {
-    vec3 origin;
-    vec3 dir;
-    vec3 energy;
-    int inside;
-    int interfaces;
-    float bound;
-    int anchorPresent;
-    vec3 anchorPoint;
-    // The transmitted child of an exit crossing — the only path whose
-    // terminal reads the rear scene through the glass, and the only one
-    // the optical distortion displaces (its origin at a terminal IS that
-    // exit point: the ray origin moves only at events). Every other child
-    // resets the flag, so a mirror view at a later entry never displaces.
-    int exitPresent;
-  };
-
-  // One boundary query's answer: 1 boundary, 2 miss, 3 refused.
-  struct TransportBoundary {
-    int kind;
-    int reason;
-    float t;
-    vec3 normal;
-  };
-
-  struct TransportTrace {
-    vec3 radiance;
-    float residual;
-    int status;
-    int failure;
-    int reason;
-  };
-
-  // The query's declared domain: exactly the primary march's own gates,
-  // evaluated from the query's own origin/direction. -1.0 means "no
-  // domain ahead" — an immediate miss.
-  float transportDomainExit(vec3 origin, vec3 dir) {
-${domainRadius}
-    float bq = dot(origin, dir);
-    float cq = dot(origin, origin) - radiusX * radiusX;
-    float disc = bq * bq - cq;
-    if (disc < 0.0) {
-      return -1.0;
-    }
-    return -bq + sqrt(disc);
-  }
-
-  // The optical normal: the DE gradient's tetrahedron taps at the optical
-  // crossing scale — the same estimator the crossing marched, tapped at
-  // the scale that defines the optical surface (never a display
-  // tolerance). A vanishing gradient faces the incident ray, the shade
-  // entry's own fallback discipline; the transport's refraction/reflection
-  // math is sign-agnostic in the normal, so no outward-sign inference is
-  // needed or made.
-  vec3 transportOpticalNormal(vec3 p, vec3 dir, float eps) {
-    vec2 e = vec2(1.0, -1.0) * 0.5773;
-    vec3 grad = e.xyy * surfaceDE(p + e.xyy * eps, 0.0) +
-      e.yyx * surfaceDE(p + e.yyx * eps, 0.0) +
-      e.yxy * surfaceDE(p + e.yxy * eps, 0.0) +
-      e.xxx * surfaceDE(p + e.xxx * eps, 0.0);
-    return dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-  }
-
-  // The optical distortion's SMOOTHED normal: the SAME tetrahedron-tap
-  // discipline, at the coherent world-defined radius (the oracle's
-  // DIELECTRIC_DISTORTION_NORMAL_REL of the material's radius — ~20x the
-  // declared crossing scale), independently of the fine visible surface
-  // normal. Read over the SAME field the boundary query marches (the
-  // signed closed-solid field when the backend is the closed-solid one,
-  // the composed public estimator otherwise). A vanishing gradient
-  // returns the zero vector — the displacement's applied flag turns that
-  // into the deterministic straight terminal, never a guessed direction.
-  float transportSmoothedField(vec3 p) {
-#if SURFACE_OPTICS_CLOSED_SOLID
-    return transportSolidField(p);
-#else
-    return surfaceDE(p, 0.0);
-#endif
-  }
-
-  vec3 transportSmoothedNormal(vec3 p, float tapR) {
-    vec2 e = vec2(1.0, -1.0) * 0.5773;
-    vec3 grad = e.xyy * transportSmoothedField(p + e.xyy * tapR) +
-      e.yyx * transportSmoothedField(p + e.yyx * tapR) +
-      e.yxy * transportSmoothedField(p + e.yxy * tapR) +
-      e.xxx * transportSmoothedField(p + e.xxx * tapR);
-    float m = length(grad);
-    return m > 1.0e-12 ? grad / m : vec3(0.0);
-  }
-
-  // The production boundary query (module doc), one of TWO backends the
-  // resolver picks: the estimator march (absent's meaning — a bounded
-  // march of the composed PUBLIC estimator from the query origin,
-  // crossing at the optical scale, with the anchored same-boundary
-  // suppression; the medium state is the caller's and stays the
-  // caller's — the query never infers it from a distance sign) or the
-  // closed-solid signed query over the session's condensation union,
-  // whose sign is what unlocks the inside traversal a refracted child
-  // needs.
-#if SURFACE_OPTICS_CLOSED_SOLID
-  const int TRANSPORT_REASON_STATE_MISMATCH = 3;
-
-  // The closed-solid normal: the SAME tetrahedron-tap discipline as the
-  // estimator normal, on the signed field — a smooth closed solid has no
-  // tied-plane corners to resolve, and a vanishing gradient still faces
-  // the incident ray. (The signed field itself is spliced ahead of the
-  // ground-plane arm, where the floor corridor's straight shadow
-  // visibility shares it.)
-  vec3 transportSolidNormal(vec3 p, vec3 dir, float eps) {
-    vec2 e = vec2(1.0, -1.0) * 0.5773;
-    vec3 grad = e.xyy * transportSolidField(p + e.xyy * eps) +
-      e.yyx * transportSolidField(p + e.yyx * eps) +
-      e.yxy * transportSolidField(p + e.yxy * eps) +
-      e.xxx * transportSolidField(p + e.xxx * eps);
-    return dot(grad, grad) > 1.0e-12 ? normalize(grad) : -dir;
-  }
-
-  //__SURFACE_SOLID_QUERY__
-#else
-  TransportBoundary transportNextBoundary(
-    vec3 origin,
-    vec3 dir,
-    int anchorPresent,
-    vec3 anchorPoint,
-    float eps
-  ) {
-    TransportBoundary result;
-    result.kind = 3;
-    result.reason = TRANSPORT_REASON_VISIT_CAP;
-    result.t = 0.0;
-    result.normal = vec3(0.0);
-    vec3 p = origin;
-    float t = 0.0;
-    if (anchorPresent == 1) {
-      // Same-boundary suppression, part 1: a child restarts AT its
-      // boundary, so step past it before marching (the distance-field
-      // analog of the qualified fixture's exact same-face rule).
-      float skip = 2.0 * eps;
-      p = p + dir * skip;
-      t = t + skip;
-    }
-    float tFar = transportDomainExit(origin, dir);
-    for (int i = 0; i < TRANSPORT_QUERY_MAX_STEPS; i++) {
-      if (tFar < 0.0 || t >= tFar) {
-        result.kind = 2;
-        result.reason = 0;
-        result.t = t;
-        return result;
-      }
-      float d = surfaceDE(p, 0.0);
-      if (!(d > -1.0e30)) {
-        result.kind = 3;
-        result.reason = TRANSPORT_REASON_INVALID_INPUT;
-        return result;
-      }
-      float dd = max(d, 0.0);
-      if (dd < eps) {
-        vec3 hitP = p + dir * dd;
-        float tc = t + dd;
-        if (anchorPresent == 1 &&
-            distance(hitP, anchorPoint) <= TRANSPORT_ANCHOR_ENVELOPE_REL * eps) {
-          // Same-boundary suppression, part 2: a crossing inside the
-          // anchor's envelope is the anchored boundary itself — step past
-          // it and keep marching. Gaps narrower than the envelope merge
-          // optically; the interface guard bounds what a long grazing
-          // stretch costs.
-          float skip = 2.0 * eps;
-          p = hitP + dir * skip;
-          t = tc + skip;
-          continue;
-        }
-        result.kind = 1;
-        result.reason = 0;
-        result.t = tc;
-        result.normal = transportOpticalNormal(hitP, dir, eps);
-        return result;
-      }
-      float stride = d * uStepScale;
-      p = p + dir * stride;
-      t = t + stride;
-    }
-    return result;
-  }
-#endif
-
-  // The rear scene's radiance behind an escaped ray, in LINEAR light —
-  // resolved in PHYSICAL RAY ORDER (docs/surface-dielectric-transport.md,
-  // the rear-scene contract): an escaped path's boundary query has
-  // already proven the finite scene interval (the domain this function's
-  // callers leave) free of the displayed object — every later fractal
-  // hit is the transport's own boundary event, not a rear scene — so the
-  // interval is empty by certificate, not by omission, and the terminal
-  // order is the analytic plane (within its fade band — "the plane beats
-  // the environment where it intersects") and then the procedural
-  // background. The plane terminal is the shade entry's own floor shade,
-  // linearized by the file's 2.2 convention, and its shadow corridor now
-  // attenuates STRAIGHT through the optical solid under the closed-solid
-  // backend (transportShadowVisibility) instead of reading the glass as
-  // an opaque occluder. A backend whose boundary query is not
-  // co-extensive with the displayed object owes this ONE seam a rear
-  // march (later fractal hits as shaded terminals, own-slot material);
-  // both shipped backends' misses certify the interval, so none is
-  // emitted. Exhaustion is never relabelled: the transport's own
-  // unresolved statuses stay dark, and the corridor's bounded admission
-  // keeps its partial result.
-  vec3 transportRearRadiance(vec3 origin, vec3 dir, vec3 bg) {
-#if SURFACE_GROUND_PLANE
-    if (origin.y > uGroundY && dir.y < -1.0e-6) {
-      float rearCov;
-      float rearLayerCoverage;
-      float rearLayerFog;
-      float rearLayerDepth;
-      return pow(max(
-        shadeGroundPlane(
-          origin,
-          dir,
-          bg,
-          rearCov,
-          rearLayerCoverage,
-          rearLayerFog,
-          rearLayerDepth
-        ),
-        vec3(0.0)
-      ), vec3(2.2));
-    }
-#endif
-    return pow(max(bg, vec3(0.0)), vec3(2.2));
-  }
-
-  bool transportPushCut(float bound, float theta) {
-    return bound <= theta;
-  }
-
-  float transportChildBound(vec3 energy) {
-    return dielectricBranchBound(
-      energy.r,
-      energy.g,
-      energy.b,
-      TRANSPORT_RADIANCE_BOUND
-    );
-  }
-
-  // The replay-pass trace (the contract's GPU resumption shape): one
-  // sample, re-traced FROM SCRATCH each pass at the halved theta. The
-  // primary boundary is the march's own hit — split exactly as the oracle
-  // splits a boundary event (entering a denser medium cannot TIR) — then
-  // the oracle's work-list loop, term for term, over the emitted optics
-  // body. Guards, cuts and compositing are the oracle's own lines; the
-  // caps are the runtime's.
-  TransportTrace transportTrace(
-    vec3 origin,
-    vec3 dir,
-    float theta,
-    float ior,
-    float radius,
-    vec3 absorb,
-    vec3 bg,
-    float distortion
-  ) {
-    // GLSL reserves the kernel text's result-variable name, so the struct
-  // carries a legal one here.
-  TransportTrace result;
-    result.radiance = vec3(0.0);
-    result.residual = 0.0;
-    result.status = TRANSPORT_STATUS_PENDING;
-    result.failure = 0;
-    result.reason = 0;
-    TransportPath stack[TRANSPORT_MAX_STACK];
-    int sp = 0;
-    int processed = 0;
-    vec3 radiance = vec3(0.0);
-    float residual = 0.0;
-    float eps = TRANSPORT_CROSSING_EPS_REL * radius;
-    // --- the primary split (the march's own hit, entering from outside) ---
-    // The accepted hit may sit up to one pixel footprint OUTSIDE the
-    // surface; the child's anchored restart keeps only the 2·eps baseline
-    // (the kernel's rule — the query's own march reaches the surface and
-    // the anchor suppression absorbs the entry crossing).
-    vec3 origin0 = origin;
-    vec3 n0 = transportOpticalNormal(origin, dir, eps);
-    float cosI0 = abs(dot(dir, n0));
-    float f0 = dielectricFresnel(cosI0, 1.0, ior);
-    vec4 bend0 = dielectricRefract(dir.x, dir.y, dir.z, n0.x, n0.y, n0.z, 1.0, ior);
-    vec3 reflDir0 = dir - 2.0 * dot(dir, n0) * n0;
-    TransportPath refl0;
-    refl0.origin = origin0;
-    refl0.dir = reflDir0;
-    refl0.energy = vec3(f0);
-    refl0.inside = 0;
-    refl0.interfaces = 1;
-    refl0.anchorPresent = 1;
-    refl0.anchorPoint = origin0;
-    refl0.exitPresent = 0;
-    refl0.bound = transportChildBound(refl0.energy);
-    TransportPath refr0;
-    refr0.origin = origin0;
-    refr0.dir = bend0.xyz;
-    refr0.energy = vec3(1.0 - f0);
-    refr0.inside = 1;
-    refr0.interfaces = 1;
-    refr0.anchorPresent = 1;
-    refr0.anchorPoint = origin0;
-    refr0.exitPresent = 0;
-    refr0.bound = transportChildBound(refr0.energy);
-    // Push the stronger child first (the oracle's order) so the weaker
-    // actual-throughput child is processed first — with the oracle's cut
-    // at the push (a grazing entry's weak child can fall below theta).
-    if (refl0.bound >= refr0.bound) {
-      if (refl0.bound <= theta) {
-        residual = residual + refl0.bound;
-      } else {
-        stack[sp] = refl0;
-        sp = sp + 1;
-      }
-      if (refr0.bound <= theta) {
-        residual = residual + refr0.bound;
-      } else {
-        stack[sp] = refr0;
-        sp = sp + 1;
-      }
-    } else {
-      if (refr0.bound <= theta) {
-        residual = residual + refr0.bound;
-      } else {
-        stack[sp] = refr0;
-        sp = sp + 1;
-      }
-      if (refl0.bound <= theta) {
-        residual = residual + refl0.bound;
-      } else {
-        stack[sp] = refl0;
-        sp = sp + 1;
-      }
-    }
-    // --- the oracle's work-list loop ---
-    for (;;) {
-      if (sp == 0) {
-        result.status = residual > 0.0
-          ? TRANSPORT_STATUS_RESIDUAL
-          : TRANSPORT_STATUS_COMPLETE;
-        break;
-      }
-      TransportPath path = stack[sp - 1];
-      sp = sp - 1;
-      if (transportPushCut(path.bound, theta)) {
-        residual = residual + path.bound;
-        continue;
-      }
-      if (processed >= TRANSPORT_MAX_PROCESSED) {
-        residual = residual + path.bound;
-        result.status = TRANSPORT_STATUS_UNRESOLVED;
-        result.failure = TRANSPORT_FAILURE_PROCESSED;
-        break;
-      }
-      if (path.interfaces >= TRANSPORT_MAX_INTERFACES) {
-        residual = residual + path.bound;
-        result.status = TRANSPORT_STATUS_UNRESOLVED;
-        result.failure = TRANSPORT_FAILURE_INTERFACES;
-        break;
-      }
-      processed = processed + 1;
-      TransportBoundary hit =
-#if SURFACE_OPTICS_CLOSED_SOLID
-        transportNextBoundary(
-          path.origin,
-          path.dir,
-          path.anchorPresent,
-          path.anchorPoint,
-          path.inside,
-          eps
-        );
-#else
-        transportNextBoundary(
-          path.origin,
-          path.dir,
-          path.anchorPresent,
-          path.anchorPoint,
-          eps
-        );
-#endif
-      if (hit.kind == 3) {
-        residual = residual + path.bound;
-        result.status = TRANSPORT_STATUS_UNRESOLVED;
-        result.failure = TRANSPORT_FAILURE_TRAVERSAL;
-        result.reason = hit.reason;
-        break;
-      }
-      if (hit.kind == 2) {
-        if (path.inside == 1 && path.interfaces != 1) {
-          // An inside miss is unresolved, never a background hit — a
-          // path that entered through a real crossing cannot miss a
-          // closed solid, so this is an anomaly the frame discloses.
-          residual = residual + path.bound;
-          result.status = TRANSPORT_STATUS_UNRESOLVED;
-          result.failure = TRANSPORT_FAILURE_INSIDE_MISS;
-          break;
-        }
-        // The rear seam, displaced by the optical distortion when this
-        // path read the rear scene THROUGH the glass (exitPresent — the
-        // transmitted child of an exit crossing, whose origin here IS
-        // that exit point). The origin-only displacement is the parallel
-        // slab's exact ray-space reading: the direction is unchanged, so
-        // the direction-only background is shift-invariant and the
-        // structured plane terminal carries the bend. The front Fresnel
-        // split rides the energy and is never touched; the geometry
-        // queries never saw the displacement. Every fallback is the
-        // deterministic straight terminal: zero distortion, a vanishing
-        // smoothed normal, a degenerate tangent (the emitted fn's
-        // applied flag).
-        vec3 rearOrigin = path.origin;
-        if (path.exitPresent == 1 && distortion > 0.0) {
-          vec3 nS = transportSmoothedNormal(
-            path.origin,
-            DIELECTRIC_DISTORTION_NORMAL_REL * radius
-          );
-          vec4 disp = dielectricSlabDisplacement(
-            path.dir.x,
-            path.dir.y,
-            path.dir.z,
-            nS.x,
-            nS.y,
-            nS.z,
-            ior,
-            distortion * radius,
-            distortion * radius
-          );
-          if (disp.w > 0.5) {
-            rearOrigin = vec3(
-              path.origin.x + disp.x,
-              path.origin.y + disp.y,
-              path.origin.z + disp.z
-            );
-          }
-        }
-        vec3 rear = transportRearRadiance(rearOrigin, path.dir, bg);
-        radiance = radiance + rear * path.energy;
-        if (any(isnan(radiance)) ||
-            any(greaterThan(abs(radiance), vec3(3.0e38)))) {
-          result.status = TRANSPORT_STATUS_INVALID;
-          break;
-        }
-        continue;
-      }
-      // Boundary event: Beer over the traversed interior segment, then the
-      // Fresnel split — the oracle's lines, the emitted optics body's fns.
-      // The interface's media derive from the SEGMENT GEOMETRY — which side
-      // of the surface the segment started on — not the inherited medium
-      // flag: on every honest event the two agree exactly, and on a stale
-      // one (the grazing TIR crawl's phantom band crossings, whose child
-      // used to escape the solid and miss) the geometry re-anchors the
-      // split. The path's inside flag stays the claimed medium the
-      // boundary query cross-checks.
-      vec3 n = hit.normal;
-      float dotDN = dot(path.dir, n);
-      vec3 childOrigin = path.origin + path.dir * hit.t;
-      bool incidentInGlass = dot(path.origin - childOrigin, n) < 0.0;
-      vec3 energy = path.energy;
-      if (incidentInGlass) {
-        energy = vec3(
-          path.energy.r * dielectricBeerThroughput(absorb.r, hit.t, radius),
-          path.energy.g * dielectricBeerThroughput(absorb.g, hit.t, radius),
-          path.energy.b * dielectricBeerThroughput(absorb.b, hit.t, radius)
-        );
-      }
-      float fromIor = incidentInGlass ? ior : 1.0;
-      float toIor = incidentInGlass ? 1.0 : ior;
-      vec4 bend = dielectricRefract(
-        path.dir.x,
-        path.dir.y,
-        path.dir.z,
-        n.x,
-        n.y,
-        n.z,
-        fromIor,
-        toIor
-      );
-      bool abort = false;
-      if (bend.w > 0.5) {
-        // Total internal reflection: one child, full (Beer-damped) energy,
-        // the reflected direction, the incident medium.
-        TransportPath child;
-        child.origin = childOrigin;
-        child.dir = bend.xyz;
-        child.energy = energy;
-        child.inside = incidentInGlass ? 1 : 0;
-        child.interfaces = path.interfaces + 1;
-        child.anchorPresent = 1;
-        child.anchorPoint = childOrigin;
-        child.exitPresent = 0;
-        child.bound = transportChildBound(energy);
-        if (transportPushCut(child.bound, theta)) {
-          residual = residual + child.bound;
-        } else if (sp >= TRANSPORT_MAX_STACK) {
-          residual = residual + child.bound;
-          result.status = TRANSPORT_STATUS_UNRESOLVED;
-          result.failure = TRANSPORT_FAILURE_STACK;
-          abort = true;
-        } else {
-          stack[sp] = child;
-          sp = sp + 1;
-        }
-      } else {
-        float f = dielectricFresnel(abs(dotDN), fromIor, toIor);
-        TransportPath trans;
-        trans.origin = childOrigin;
-        trans.dir = bend.xyz;
-        trans.energy = energy * (1.0 - f);
-        trans.inside = incidentInGlass ? 0 : 1;
-        trans.interfaces = path.interfaces + 1;
-        trans.anchorPresent = 1;
-        trans.anchorPoint = childOrigin;
-        // Only the transmitted child of an EXIT crossing reads the rear
-        // scene through the glass; every other child resets the flag, so
-        // a mirror view at a later entry never displaces.
-        trans.exitPresent = incidentInGlass ? 1 : 0;
-        trans.bound = transportChildBound(trans.energy);
-        TransportPath refl;
-        refl.origin = childOrigin;
-        refl.dir = path.dir - 2.0 * dotDN * n;
-        refl.energy = energy * f;
-        refl.inside = incidentInGlass ? 1 : 0;
-        refl.interfaces = path.interfaces + 1;
-        refl.anchorPresent = 1;
-        refl.anchorPoint = childOrigin;
-        refl.exitPresent = 0;
-        refl.bound = transportChildBound(refl.energy);
-        // Push the stronger child first, so the weaker actual-throughput
-        // child is processed first; Fresnel is not assumed below 0.5.
-        // GLSL ternaries are not allowed on structures — the longhand the
-        // kernel text itself writes.
-        TransportPath first;
-        TransportPath second;
-        if (refl.bound >= trans.bound) {
-          first = refl;
-          second = trans;
-        } else {
-          first = trans;
-          second = refl;
-        }
-        if (transportPushCut(first.bound, theta)) {
-          residual = residual + first.bound;
-        } else if (sp >= TRANSPORT_MAX_STACK) {
-          residual = residual + first.bound;
-          result.status = TRANSPORT_STATUS_UNRESOLVED;
-          result.failure = TRANSPORT_FAILURE_STACK;
-          abort = true;
-        } else {
-          stack[sp] = first;
-          sp = sp + 1;
-        }
-        if (!abort) {
-          if (transportPushCut(second.bound, theta)) {
-            residual = residual + second.bound;
-          } else if (sp >= TRANSPORT_MAX_STACK) {
-            residual = residual + second.bound;
-            result.status = TRANSPORT_STATUS_UNRESOLVED;
-            result.failure = TRANSPORT_FAILURE_STACK;
-            abort = true;
-          } else {
-            stack[sp] = second;
-            sp = sp + 1;
-          }
-        }
-      }
-      if (abort) {
-        break;
-      }
-    }
-    result.radiance = radiance;
-    result.residual = residual;
-    return result;
-  }
-`;
-}
-
-/**
- * The closed-solid boundary query's GLSL text, spliced at the baked
- * `//__SURFACE_SOLID_QUERY__` placeholder by the resolver — which ALWAYS
- * resolves the placeholder, so a session without the mesh band receives
- * the analytic text byte for byte (the bytes the baked source used to
- * carry) and every existing source is unchanged.
- *
- * `meshSolidBand` non-null is the mesh emitter's DECLARED-RESOLUTION
- * treatment (the transport contract's closed-solid section): the mesh
- * lattice's interior is not a certified stepping bound — nodes within a
- * cell radius of the surface store the blanket `-2r`, so |field|
- * overstates the interior clearance and the field's zero-crossing ramp is
- * steeper than a distance field, letting a band landing straddle it. The
- * declared treatment owns exactly that: the optical solid IS the
- * lattice's own negative region (the same declared wall the display's
- * primary march draws, and a superset of the true mesh — F <= sd
- * everywhere, so no wall is ever lost); membership is the field's sign,
- * EXACT BY DECLARATION for the declared set, emitted as
- * `transportSolidContains`; the query runs WITH the membership gate (the
- * anchor state the march can re-arrive, the sign-flip bisection that
- * finds a wall at any slope); and the interior strides (f < 0) cap at the
- * declared resolution — the tightest mesh member's cell at its own scale,
- * baked as a literal — so a deep stride cannot overshoot a declared wall
- * and sub-resolution gaps merge optically, declared, never silent. The
- * same three pieces the WGSL core emits for the same sessions
- * (`surface-de-gpu.ts`'s closed-solid block), token for token.
- */
-export function surfaceSolidQuerySource(meshSolidBand: number | null): string {
-  const analytic = `  // The closed-solid boundary query (option doc): the estimator query's
-  // march structure over the SIGNED union field. The sign unlocks the
-  // inside traversal a refracted child needs: outside, the field
-  // understates the distance and the march steps it forward; inside, |f|
-  // is the deepest containing part's certified depth — a lower bound on
-  // the distance to the union's complement, because the merged interval
-  // along the ray ends at the LAST containing part's exit — so a step
-  // cannot cross the boundary without sampling its band. The medium
-  // state is the caller's and is now CHECKED: at the anchored restart,
-  // beyond the anchor envelope, a field whose membership contradicts the
-  // caller's medium refuses state-mismatch (the qualified fixture's
-  // exact-occupancy discipline, made real by the sign). The crossing
-  // band is two-sided (|f| < eps); an inside crossing is reported at the
-  // query point, an outside one advanced to the band's edge. The anchor
-  // envelope, crossing scale, step budget and domain gate are the
-  // estimator query's own definitions.
-  TransportBoundary transportNextBoundary(
-    vec3 origin,
-    vec3 dir,
-    int anchorPresent,
-    vec3 anchorPoint,
-    int inside,
-    float eps
-  ) {
-    TransportBoundary result;
-    result.kind = 3;
-    result.reason = TRANSPORT_REASON_VISIT_CAP;
-    result.t = 0.0;
-    result.normal = vec3(0.0);
-    vec3 p = origin;
-    float t = 0.0;
-    if (anchorPresent == 1) {
-      // Same-boundary suppression, part 1 (the estimator query's rule).
-      float skip = 2.0 * eps;
-      p = p + dir * skip;
-      t = t + skip;
-      // The medium cross-check: just past the anchored boundary the
-      // field's membership must agree with the caller's medium beyond
-      // the anchor envelope — within it, the boundary's own band is
-      // consistent with either medium (a grazing child rides it).
-      float f0 = transportSolidField(p);
-      if (f0 > -1.0e30 &&
-          ((inside == 1 && f0 > TRANSPORT_ANCHOR_ENVELOPE_REL * eps) ||
-           (inside == 0 && f0 < -TRANSPORT_ANCHOR_ENVELOPE_REL * eps))) {
-        result.reason = TRANSPORT_REASON_STATE_MISMATCH;
-        return result;
-      }
-    }
-    float tFar = transportDomainExit(origin, dir);
-    for (int i = 0; i < TRANSPORT_QUERY_MAX_STEPS; i++) {
-      if (tFar < 0.0 || t >= tFar) {
-        result.kind = 2;
-        result.reason = 0;
-        result.t = t;
-        return result;
-      }
-      float f = transportSolidField(p);
-      if (!(f > -1.0e30)) {
-        result.kind = 3;
-        result.reason = TRANSPORT_REASON_INVALID_INPUT;
-        return result;
-      }
-      if (abs(f) < eps) {
-        // Land the crossing ON the surface: one secant step along the
-        // ray with the field's unit-normalized gradient at the query
-        // point (the kernel's closed-solid query's own rule — the
-        // band-edge advance left the hit short of the surface for
-        // oblique approaches and the grazing TIR crawl's children
-        // drifted). A touch whose zero is not ahead of the query point
-        // within the band's own scale is not a crossing: step past the
-        // band and keep marching.
-        vec3 n0 = transportSolidNormal(p, dir, eps);
-        float dN = dot(dir, n0);
-        float run = abs(dN) > 1.0e-4 ? -f / dN : -1.0;
-        if (!(run >= 0.0 && run <= 32.0 * eps)) {
-          p += dir * (2.0 * eps);
-          t += 2.0 * eps;
-          continue;
-        }
-        float dd = run;
-        vec3 hitP = p + dir * dd;
-        float tc = t + dd;
-        // Same-boundary suppression, part 2, MEDIUM-AWARE (the kernel's
-        // rule): suppress only while the claimed medium continues
-        // beyond the landing — a union's corner region puts a DIFFERENT
-        // face within the anchor envelope, and the distance test alone
-        // ate an honest exit crossing there.
-        bool suppress = false;
-        if (anchorPresent == 1 &&
-            distance(hitP, anchorPoint) <= TRANSPORT_ANCHOR_ENVELOPE_REL * eps) {
-          float fBeyond = transportSolidField(hitP + dir * (2.0 * eps));
-          suppress = (inside == 1 && fBeyond < 0.0) ||
-            (inside == 0 && fBeyond > 0.0);
-        }
-        if (suppress) {
-          float skip = 2.0 * eps;
-          p = hitP + dir * skip;
-          t = tc + skip;
-          continue;
-        }
-        result.kind = 1;
-        result.reason = 0;
-        result.t = tc;
-        result.normal = transportSolidNormal(hitP, dir, eps);
-        return result;
-      }
-      float stride = abs(f) * uStepScale;
-      p = p + dir * stride;
-      t = t + stride;
-    }
-    return result;
-  }`;
-  if (meshSolidBand === null) return analytic;
-  const cap = glslFloatLit(meshSolidBand);
-  return `  // Membership is the field's sign, EXACT BY DECLARATION for the mesh
-  // lattice's own negative region (the declared solid — the transport
-  // contract's declared-resolution treatment).
-  bool transportSolidContains(vec3 p) {
-    return transportSolidField(p) <= 0.0;
-  }
-
-${analytic
-  // The mesh variant's gated pieces, spliced into the analytic text —
-  // the WGSL core's gated query, token for token.
-  .replace(
-    `    vec3 p = origin;
-    float t = 0.0;`,
-    `    vec3 p = origin;
-    float t = 0.0;
-    // The membership gate re-anchors at a phantom landing, so the anchor
-    // is the march's own state here rather than the caller's argument.
-    int anchorState = anchorPresent;
-    vec3 anchorPos = anchorPoint;`,
-  )
-  .replace(
-    `           (inside == 0 && f0 < -TRANSPORT_ANCHOR_ENVELOPE_REL * eps))) {`,
-    `           (inside == 0 && f0 < -TRANSPORT_ANCHOR_ENVELOPE_REL * eps)) &&
-          // With an exact predicate the cross-check asks IT rather than
-          // the sign of a bound, which reads the wrong side often enough
-          // outside the anchor envelope to refuse honest children.
-          transportSolidContains(p) != (inside == 1)) {`,
-  )
-  .replace(
-    `    float tFar = transportDomainExit(origin, dir);
-    for (int i = 0; i < TRANSPORT_QUERY_MAX_STEPS; i++) {`,
-    `    float tFar = transportDomainExit(origin, dir);
-    // The last sample's t, for the membership-crossed branch's bisection.
-    float tPrev = t;
-    for (int i = 0; i < TRANSPORT_QUERY_MAX_STEPS; i++) {`,
-  )
-  .replace(
-    `        result.reason = TRANSPORT_REASON_INVALID_INPUT;
-        return result;
-      }
-      if (abs(f) < eps) {`,
-    `        result.reason = TRANSPORT_REASON_INVALID_INPUT;
-        return result;
-      }
-      if ((inside == 1 ? f > 0.0 : f < 0.0) &&
-          (anchorState == 0 ||
-            distance(p, anchorPos) > TRANSPORT_ANCHOR_ENVELOPE_REL * eps) &&
-          transportSolidContains(p) != (inside == 1)) {
-        // THE MEMBERSHIP-CROSSED BRANCH (the twin's): the march has LEFT
-        // the claimed medium without a band landing — the field's sign
-        // and exact membership both contradict the claim. A transported
-        // bound's gradient degenerates near a tangency cusp, so the
-        // landing's "is the zero ahead" test can read backwards and step
-        // past a real exit; unrecovered, the path fails its trace
-        // inside-miss. Bisect exact membership between the previous
-        // sample and this one and report the crossing at the bracket's
-        // claimed-medium end.
-        float lo = tPrev;
-        float hi = t;
-        for (int k = 0; k < ${SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS}; k++) {
-          float mid = 0.5 * (lo + hi);
-          if (transportSolidContains(origin + dir * mid) == (inside == 1)) {
-            lo = mid;
-          } else {
-            hi = mid;
-          }
-        }
-        result.kind = 1;
-        result.reason = 0;
-        result.t = lo;
-        result.normal = transportSolidNormal(origin + dir * lo, dir, eps);
-        return result;
-      }
-      tPrev = t;
-      if (abs(f) < eps) {`,
-  )
-  .replace(
-    `        bool suppress = false;
-        if (anchorPresent == 1 &&
-            distance(hitP, anchorPoint) <= TRANSPORT_ANCHOR_ENVELOPE_REL * eps) {`,
-    `        bool suppress = false;
-        if (transportSolidContains(hitP + dir * (2.0 * eps)) == (inside == 1)) {
-          // THE MEMBERSHIP GATE (option doc): the band fired where the
-          // certified bound is loose, not at a surface — membership does
-          // not flip across this landing, so there is no interface here.
-          // Step past it on the SAME budget; a phantom costs steps, never
-          // a crossing.
-          p = hitP + dir * (2.0 * eps);
-          t = tc + 2.0 * eps;
-          anchorState = 1;
-          anchorPos = hitP;
-          continue;
-        }
-        if (anchorState == 1 &&
-            distance(hitP, anchorPos) <= TRANSPORT_ANCHOR_ENVELOPE_REL * eps) {`,
-  )
-  .replace(
-    `      float stride = abs(f) * uStepScale;
-      p = p + dir * stride;`,
-    `      // The declared-resolution interior stride: inside the declared
-      // solid (f < 0) the stride caps at the declared cell radius — |f|
-      // overstates the clearance there — while outside it is the
-      // certified bound and steps unchanged.
-      float stride = f < 0.0
-        ? min(abs(f) * uStepScale, ${cap})
-        : abs(f) * uStepScale;
-      p = p + dir * stride;`,
-  )}`;
-}
-
-/**
  * Assemble the fragment source for one shading-probe width:
  * `SURFACE_FOLD_BEAM_WIDTH` disables the probe and reproduces the
  * pre-probe source byte for byte. Exported for tests; the module ships
@@ -2751,17 +1574,6 @@ export function buildSurfaceFragment(shadeDeWidth: number): string {
       rootS = int(hit.y);
     }
   }
-#endif
-#if SURFACE_OPTICS
-  /** The frozen opticsMaps lane pair per slot
-   * (surface-material-wire.ts's surfaceMaterialOpticsLanes — ONE layout
-   * both dimensions read): lane 2j = (ior, radius, absorption.r,
-   * absorption.g), lane 2j+1 = (absorption.b, reserved, reserved,
-   * reserved). Declared INSIDE the arm (the SURFACE_BULB precedent), so a
-   * classic document's program pays no bytes; ior > 0 marks an optical
-   * slot and the trace routes per hit. In 4D the lanes are the std140
-   * block's unconditional trailing member instead — never declared twice. */
-  uniform vec4 uMapOptics[2 * MAX_MAPS];
 #endif
 #if SURFACE_FINISH || SURFACE_PATTERN
   /** Per-map surface material, in surface-material-wire.ts's two wire
@@ -6750,7 +5562,6 @@ ${foldValueFormGlsl(shadeDeWidth)}
   }
 
 #endif
-${surfaceSolidShadowSource(false)}
 #if SURFACE_GROUND_PLANE
   /** Ground plane: an infinite one-sided floor at y = uGroundY, dropped
    * below the session ball (uGroundBallC/uGroundBallR — balloonBall's
@@ -6819,21 +5630,6 @@ ${surfaceSolidShadowSource(false)}
     // Inside the corridor the loop's exit is outside-AND-receding — the
     // hit path's |sp| > 1.05 R alone would fire immediately down here.
     float shadow = 1.0;
-#if SURFACE_OPTICS_CLOSED_SOLID
-    // Closed-solid: the shadow ray's visibility is the STRAIGHT
-    // transmittance through the optical solid (the emitted
-    // transportShadowVisibility — per-channel, Beer-tinted; the
-    // corridor's analytic gates ride inside it). There is no opaque
-    // occluder to penumbra-march — the displayed object IS the glass —
-    // so the scalar penumbra below is compiled out with the backend.
-    vec3 shadowV = transportShadowVisibility(
-      hp,
-      uLightDir,
-      uGroundBallC,
-      uGroundBallR,
-      uVisibleRadius
-    );
-#else
     vec3 toC = uGroundBallC - hp;
     float along = dot(toC, uLightDir);
     float perp2 = dot(toC, toC) - along * along;
@@ -6853,7 +5649,6 @@ ${surfaceSolidShadowSource(false)}
       }
       shadow = clamp(shadow, 0.0, 1.0);
     }
-#endif
 
     // Contact occlusion: the hit path's AO taps straight up from the
     // floor, skipped once the floor point is provably beyond every tap's
@@ -6880,16 +5675,8 @@ ${surfaceSolidShadowSource(false)}
     // The hit path's lighting minus specular (a matte floor), in the same
     // linear space: n is +y, so diffuse is just uLightDir.y.
     float diffuse = max(uLightDir.y, 0.0);
-#if SURFACE_OPTICS_CLOSED_SOLID
-    // The shadow term is the straight per-channel transmittance, so the
-    // floor's lighting carries the glass's Beer tint instead of a black
-    // occluder silhouette.
-    vec3 lit = (uAmbient * ao + (1.0 - uAmbient) * diffuse * shadowV) *
-      envTint(vec3(0.0, 1.0, 0.0));
-#else
     vec3 lit = (uAmbient * ao + (1.0 - uAmbient) * diffuse * shadow) *
       envTint(vec3(0.0, 1.0, 0.0));
-#endif
     vec3 floorAlbedo = uGroundAlbedo;
     if (uGroundPattern == 1) {
       float cell = max(uGroundBallR * uGroundTileScale, 1.0e-4);
@@ -6922,16 +5709,6 @@ ${surfaceSolidShadowSource(false)}
     return mix(background, col, fade);
   }
 
-#endif
-#if SURFACE_OPTICS
-  // The optical transport — spliced AFTER every public-DE redefinition (the
-  // fold-lens wrapper, the balloon union, the tiling wrapper's public
-  // entries) so its boundary query marches the composed object, and before
-  // main(), whose shade site routes optical hits through the trace below.
-  // ONE math text for both GLSL tracers (surfaceTransportSource); the
-  // mirrored lattice carrier rewrites the domain exit after splicing, the
-  // same way it rewrites the march's own sphere gate.
-${surfaceTransportSource(false)}
 #endif
   void main() {
     // The shared background shape at FULL-IMAGE coordinates. This arm
@@ -7228,87 +6005,6 @@ ${surfaceTransportSource(false)}
 #else
     surfaceDE(pos, firstChoice, trap, rings, sheets);
 #endif
-#endif
-#if SURFACE_OPTICS
-    // The optical transport's lane: a hit whose slot resolves an admitted
-    // optical model is painted by the dielectric trace — the SAME inline
-    // replay schedule the compute lane drives across dispatches, collapsed
-    // into one invocation because this tracer renders whole strips
-    // statelessly (every strip is a complete re-trace; the pump's
-    // cancellation boundary is the strip draw). A classic slot falls
-    // through to the classic shade site below, byte for byte.
-    int oSlot = clamp(firstChoice, 0, uMapCount - 1);
-#if SURFACE_CONDENSATION
-    oSlot = clamp(firstChoice, 0, uShadeCount - 1);
-#endif
-    vec4 opticsLane0 = uMapOptics[oSlot * 2];
-    vec4 opticsLane1 = uMapOptics[oSlot * 2 + 1];
-    if (opticsLane0.x > 0.0) {
-      float iorO = opticsLane0.x;
-      float radiusO = opticsLane0.y;
-      vec3 absorbO = vec3(opticsLane0.z, opticsLane0.w, opticsLane1.x);
-      float distortionO = opticsLane1.y;
-      for (int pass = 0; pass < TRANSPORT_REPLAY_PASSES; pass++) {
-        float thetaO = dielectricReplayTheta(float(pass), TRANSPORT_INITIAL_THETA);
-        TransportTrace traced = transportTrace(
-          pos,
-          rd,
-          thetaO,
-          iorO,
-          radiusO,
-          absorbO,
-          background,
-          distortionO
-        );
-        if (traced.status == TRANSPORT_STATUS_INVALID) {
-          // Never retried, never presented as background: black.
-          outColor = vec4(0.0, 0.0, 0.0, 1.0);
-          outTraceLayer = traceLayer(1.0, 0.0, dot(pos - ro, uFocusPlane.xyz));
-          return;
-        }
-        if ((traced.status == TRANSPORT_STATUS_COMPLETE ||
-             traced.status == TRANSPORT_STATUS_RESIDUAL) &&
-            traced.residual <= TRANSPORT_ERROR_BUDGET) {
-          // The hit path's own output lines (the compute lane's accepted
-          // paint): linear radiance encoded by the file's 2.2 convention,
-          // then the depth fog at the primary hit. The fog's sphere entry
-          // is recomputed here rather than reusing the march's tEnter — the
-          // compute lane's own paint does the same, from the same ball.
-          vec3 displayT = pow(max(traced.radiance, vec3(0.0)), vec3(1.0 / 2.2));
-          float radiusG = uVisibleRadius * 1.02;
-          float bqT = dot(ro, rd);
-          float cqT = dot(ro, ro) - radiusG * radiusG;
-          float sqT = sqrt(max(bqT * bqT - cqT, 0.0));
-          float tEnterT = min(max(-bqT - sqT, 0.0), t);
-          float fogT =
-            1.0 - exp(-0.12 * pow((t - tEnterT) * uFogDensity / max(uVisibleRadius, 1.0e-6), 2.0));
-          outColor = vec4(
-            mix(displayT, mix(background, uFogTint, uFogTintStrength), clamp(fogT, 0.0, 1.0)),
-            1.0
-          );
-          outTraceLayer = traceLayer(
-            1.0,
-            clamp(fogT, 0.0, 1.0),
-            dot(pos - ro, uFocusPlane.xyz)
-          );
-          return;
-        }
-        if (traced.status == TRANSPORT_STATUS_UNRESOLVED) {
-          // A failure is final at its first pass: a halved theta re-creates
-          // the failing path and fails again (DIELECTRIC_REPLAY_PASSES).
-          break;
-        }
-        // Still pending: the replay schedule re-traces this sample from
-        // scratch at the next pass's halved theta; falling out of the loop
-        // is the schedule exhausted — final UNRESOLVED work. Black, never
-        // background.
-      }
-      outColor = vec4(0.0, 0.0, 0.0, 1.0);
-      outTraceLayer = traceLayer(1.0, 0.0, dot(pos - ro, uFocusPlane.xyz));
-      return;
-    }
-    // A classic slot: the classic shade site owns this pixel exactly as
-    // before.
 #endif
 
     // --- shade --------------------------------------------------------------
@@ -8453,15 +7149,6 @@ export function createSurfaceMaterial(): THREE.ShaderMaterial {
         ),
       },
       uPatternCalibration: { value: new THREE.Vector4() },
-      // The optical transport's frozen lane pair per slot — zeros until
-      // setSurfaceMaterials writes them (ior 0 = classic slot; the trace
-      // routes per hit). Unconditional entry like the finish lanes'.
-      uMapOptics: {
-        value: Array.from(
-          { length: 2 * SURFACE_MAX_MAPS },
-          () => new THREE.Vector4(),
-        ),
-      },
       uTrapIndex: { value: new Array<number>(SURFACE_MAX_MAPS).fill(0) },
       // Condensation records reuse the inverse/sigma arrays after the
       // ordinary-map prefix. These selectors are indexed by emitter-record
@@ -8793,8 +7480,6 @@ export function createSurfaceMaterial(): THREE.ShaderMaterial {
 /** What {@link setSurfaceSystem} selects for a DE on a 3D material, and
  * whether selecting it regenerates the program. */
 export interface SurfaceSystemVariant extends SurfaceSystemWants {
-  optics: 0 | 1;
-  opticsDropped: boolean;
   /** The first reason packing the DE regenerates the program, or null when
    * the pack writes uniforms only. */
   rebuild: string | null;
@@ -8826,8 +7511,8 @@ function installedSurfaceSystemProgram(
 /**
  * The variant {@link setSurfaceSystem} selects for `de`: the compiled
  * descent pair (fold frontier vs affine ladders), whether the fold-lens
- * wrapper wraps it, the schedule/condensation/chaos/post arms, and whether
- * the optics gate survives. A define change forces a program rebuild —
+ * wrapper wraps it, and the schedule, condensation, chaos and post arms.
+ * A define change forces a program rebuild —
  * rare at system-set time, and only when an arm actually flips.
  * READ-ONLY: the packer takes its rebuild decision from it, and a
  * continuous-motion block's in-place retarget refuses on a non-null
@@ -8852,17 +7537,7 @@ export function surfaceSystemVariant(
     condensationShapes,
     condensationKey,
   } = wants;
-  const hasFolds = wantFolds === 1;
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
-  // The optics gate is the wire's admission one compile down, and a
-  // FOLD-shaped system refuses the transport (the measured per-path cost
-  // with no chunk boundary to yield at — the transport doc's fold row;
-  // the same refusal the wire's closed-solid-only admission records for
-  // the session). The define therefore cannot survive a swap onto a
-  // fold-shaped system: cleared before the rebuild, and never
-  // re-established (the fold session's wire is null — optics off).
-  const optics = hasFolds ? 0 : material.defines.SURFACE_OPTICS === 1 ? 1 : 0;
-  const opticsDropped = optics === 0 && material.defines.SURFACE_OPTICS === 1;
   const d = material.defines;
   const program = surfaceSystemProgramMismatch(
     installedSurfaceSystemProgram(material),
@@ -8885,7 +7560,6 @@ export function surfaceSystemVariant(
       surfaceTilingWouldChange(material, tiling),
       "the tiling's kind or clip changes",
     ],
-    [opticsDropped, "the optics gate drops for a fold-shaped system"],
   ];
   return {
     wantFolds,
@@ -8898,8 +7572,6 @@ export function surfaceSystemVariant(
     hasPosts,
     condensationShapes,
     condensationKey,
-    optics,
-    opticsDropped,
     rebuild: flips.find(([flipped]) => flipped)?.[1] ?? null,
   };
 }
@@ -9103,8 +7775,6 @@ export function setSurfaceSystem(
     wantPost,
     condensationShapes,
     condensationKey,
-    optics,
-    opticsDropped,
   } = variant;
   installSurfacePostBlock(material, variant.hasPosts);
   setSurfaceShapeMeshSdf(material, condensationShapes ?? []);
@@ -9131,14 +7801,13 @@ export function setSurfaceSystem(
     material.defines.SURFACE_BULB = 0;
     // A previous subject-family session (menger carve, sphairahedron fold)
     // hands its arm back too — these defines must read 0 for every
-    // non-subject re-resolve, or a finish/pattern/optics flip here would
+    // non-subject re-resolve, or a finish or pattern flip here would
     // either drop the subject arm it claims or resolve a clash.
     material.defines.SURFACE_MENGER = 0;
     material.defines.SURFACE_SPHAIRA = 0;
     // A previous sphere-inversion session hands the bodies back too.
     delete material.defines.SURFACE_SPHERE_INVERSION;
     installSphereInversionBlock(material, false);
-    if (opticsDropped) delete material.defines.SURFACE_OPTICS;
     if (wantPost) material.defines.SURFACE_POST = 1;
     else delete material.defines.SURFACE_POST;
     material.defines.SURFACE_SHAPE_TRAP = 0;
@@ -9162,9 +7831,6 @@ export function setSurfaceSystem(
     (
       material.userData as { surfaceCondensationShapes?: ShapeSpec[] | null }
     ).surfaceCondensationShapes = condensationShapes;
-    (
-      material.userData as { surfaceSolidMeshBand?: number | null }
-    ).surfaceSolidMeshBand = condensationMeshDeclaredStrideCap(emitters);
     material.defines.SURFACE_GROUND_PLANE = plane;
     material.fragmentShader = surfaceFragmentFor(
       0,
@@ -9185,12 +7851,9 @@ export function setSurfaceSystem(
       wantPost,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       0, // sphereInversion — handed back above in this rebuild path
-      optics,
-      materialOpticsBackend(material),
       false, // slabCapable
       0, // menger
       0, // sphaira
-      materialSolidMeshBand(material),
       wantHidden,
     );
     material.needsUpdate = true;
@@ -10251,45 +8914,6 @@ ${alphaComment}`,
   const marchWrapper = hasMarchPair
     ? tilingMarchSource(fourD, tiling.clip !== undefined, true)
     : "";
-  // The optical transport's domain exit: the sphere gate becomes the
-  // presentation carrier interval, exactly as the march entry's own gate
-  // does above — an optical child query leaving the carrier is a miss (the
-  // window never becomes geometry, shadow or AO; the boundary query never
-  // marches past it either). Rewritten only when the source carries the
-  // optics block: the 3D template always does; the 4D twin's does (it
-  // splices the same {@link surfaceTransportSource} text), and any source
-  // without the block is untouched.
-  const domainRadius = fourD
-    ? transportDomainRadius4D
-    : transportDomainRadius3D;
-  const opticsDomainSearch = `  float transportDomainExit(vec3 origin, vec3 dir) {
-${domainRadius}
-    float bq = dot(origin, dir);
-    float cq = dot(origin, origin) - radiusX * radiusX;
-    float disc = bq * bq - cq;
-    if (disc < 0.0) {
-      return -1.0;
-    }
-    return -bq + sqrt(disc);
-  }`;
-  const opticsDomainCarrier = `  float transportDomainExit(vec3 origin, vec3 dir) {
-    LatticeCarrierInterval opticsCarrier = latticePresentationInterval(
-      origin, dir${
-        fourD
-          ? ", uW0, vec4(uInvRotor[0][1], uInvRotor[1][1], uInvRotor[2][1], uInvRotor[3][1])"
-          : ""
-      }, uVisibleRadius, uTilingPresentationR
-    );
-    if (!opticsCarrier.ok || uTilingGroup != ${LATTICE_TILING_CODE}${
-      fourD ? " || uSliceHalfW > 0.0" : ""
-    }) {
-      return -1.0;
-    }
-    return opticsCarrier.tFar;
-  }`;
-  if (rest.includes(opticsDomainSearch)) {
-    rest = rest.replace(opticsDomainSearch, opticsDomainCarrier);
-  }
   return `${core}${wrapper}${marchWrapper}${rest}`;
 }
 
@@ -10310,13 +8934,7 @@ ${domainRadius}
  * in {@link surfaceFragmentFor}, so the two entry points cannot disagree
  * about which variant pairs are legal. `finish` refuses NOTHING: the
  * per-map finish arm replaces only the shading site's lighting lines and
- * composes with every variant, the two forward-orbit arms, the lens, the
- * balloon and the floor alike. `optics` refuses the forward-orbit arms and
- * the cinematic-lighting rig (both would own the hit path's output), and
- * composes with every descent arm the estimator query can march — the
- * fold-frontier refusal and the forward families' admission live at the
- * material setters and the session-side wire, where the compute kernel's
- * own fold refusal and `admitOptics` routing live.
+ * composes with the forward-orbit arms, the lens, the balloon and the floor.
  */
 export function surfaceFragmentResolvedFor(
   escape: number,
@@ -10343,22 +8961,6 @@ export function surfaceFragmentResolvedFor(
   // The sphere-inversion seed orbit's arm, appended last so every
   // positional caller keeps its meaning.
   sphereInversion = 0,
-  // The optical transport's compile gate (the wire's third gate, one
-  // dimension down): 1 splices the shared transport block and routes
-  // optical hits through the inline replay trace. 0 — every document
-  // predating the feature — resolves byte-identically. The ADMISSION
-  // decisions the resolver cannot see (a fold-shaped 3D descent, the
-  // forward families) live at the material setters and the session-side
-  // wire, exactly where the compute kernel's own fold refusal and
-  // `admitOptics: false` routing live.
-  optics = 0,
-  // The transport's boundary backend: 0 = the estimator march (absent's
-  // meaning), 1 = the closed-solid signed query over the session's
-  // condensation union — the compute kernel's opticsBackend option, with
-  // the same refusal list (enforced above). The app does not route
-  // closedSolid yet; the parameter exists so the arm's source, pins and
-  // future routing share one resolver.
-  opticsBackend = 0,
   // The finite 4D tiling arm's slab-composition gate, appended last so
   // every positional caller keeps its meaning: true emits the composed
   // wall split beside the tiled estimator (the 4D affine descent's
@@ -10371,27 +8973,19 @@ export function surfaceFragmentResolvedFor(
   // The sphairahedron fold's arm, appended last so every positional
   // caller keeps its meaning (the menger flag's own reason).
   sphaira = 0,
-  // The mesh emitter's declared-resolution treatment for the closed-solid
-  // backend: the ONE shared derivation's answer
-  // (condensationMeshDeclaredStrideCap), passed exactly when the
-  // condensation shapes carry a mesh — the resolver validates the pairing
-  // and emits the mesh query + the corridor's gated clauses from it.
-  meshSolidBand: number | null = null,
   // The root-visibility gate, appended last so every positional caller
   // keeps its meaning: 1 when some map or emitter is at opacity 0. Off
   // resolves byte-identically.
   hidden = 0,
 ): string {
   if (hidden !== 0) {
-    // Only the inverse-map descents have a top-level piece to hide, and
-    // the closed-solid field is the union of every emitter.
+    // Only the inverse-map descents have a top-level piece to hide.
     const clashes = [
       escape !== 0 && "SURFACE_ESCAPE",
       bulb !== 0 && "SURFACE_BULB",
       menger !== 0 && "SURFACE_MENGER",
       sphaira !== 0 && "SURFACE_SPHAIRA",
       sphereInversion !== 0 && "SURFACE_SPHERE_INVERSION",
-      optics !== 0 && opticsBackend === 1 && "SURFACE_OPTICS_CLOSED_SOLID",
     ].filter((clash): clash is string => clash !== false);
     if (clashes.length > 0) {
       throw new RangeError(
@@ -10441,7 +9035,6 @@ export function surfaceFragmentResolvedFor(
       chaos !== 0 && "SURFACE_CHAOS",
       post !== 0 && "SURFACE_POST",
       tiling !== null && "SURFACE_TILING",
-      optics !== 0 && "SURFACE_OPTICS",
     ].filter((clash): clash is string => clash !== false);
     if (clashes.length > 0) {
       throw new RangeError(
@@ -10467,7 +9060,6 @@ export function surfaceFragmentResolvedFor(
       chaos !== 0 && "SURFACE_CHAOS",
       post !== 0 && "SURFACE_POST",
       tiling !== null && "SURFACE_TILING",
-      optics !== 0 && "SURFACE_OPTICS",
     ].filter((clash): clash is string => clash !== false);
     if (clashes.length > 0) {
       throw new RangeError(
@@ -10479,73 +9071,6 @@ export function surfaceFragmentResolvedFor(
     throw new RangeError(
       "SURFACE_GROUND_PLANE cannot compile into the balloon variant",
     );
-  }
-  if (optics !== 0 && (escape !== 0 || bulb !== 0)) {
-    // The forward families' transport admission is unadmitted (the
-    // capability matrix's own row — their estimators are heuristics, not
-    // certified lower bounds, so their optical behavior is unqualified);
-    // the session-side wire derives those arms with the optics gate off,
-    // so reaching this throw is a bug in a caller that bypassed it.
-    throw new RangeError(
-      "SURFACE_OPTICS refuses the forward-orbit arms (escape/bulb)",
-    );
-  }
-  if (optics !== 0 && lighting !== 0) {
-    // Optics and cinematic lighting are exclusive (the codegen's own
-    // refusal one dimension down): both own the hit path's output.
-    throw new RangeError(
-      "SURFACE_OPTICS cannot compile into the cinematic lighting variant",
-    );
-  }
-  if (optics !== 0 && opticsBackend === 1) {
-    // The closed-solid backend's gate — the compute codegen's own refusal
-    // list, mirrored: the signed field IS the condensation union, so the
-    // backend needs emitters and cannot follow any composition that moves
-    // or wraps the union the field describes. Those sessions keep the
-    // estimator query and its disclosed vacuous-optics state.
-    if (condensation === null) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID needs condensation emitters — the signed field IS their union",
-      );
-    }
-    if (chaos !== 0) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID cannot follow graph-directed selection",
-      );
-    }
-    if (schedule !== 0) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID cannot follow a hybrid schedule — the B prefix moves the union the field describes",
-      );
-    }
-    if (lens !== 0) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID cannot follow the fold-final lens",
-      );
-    }
-    if (tiling !== null) {
-      throw new RangeError("SURFACE_OPTICS_CLOSED_SOLID cannot follow tiling");
-    }
-    if (balloon !== 0) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID cannot follow the balloon echo",
-      );
-    }
-    // Mesh-bearing emitter shapes ride the declared-resolution treatment:
-    // the resolver emits the mesh query (the membership gate, the sign's
-    // declaration, the interior stride cap) and the corridor's gated
-    // clauses, keyed on the caller's `meshSolidBand` — the ONE shared
-    // derivation (`condensationMeshDeclaredStrideCap`) the caller passed
-    // here. A mesh shape without the band (or the band without a mesh
-    // shape) is a caller bug: the treatment is one unit.
-    const meshShapes = condensation.some(
-      (shape) => shapeMeshIds(shape).length > 0,
-    );
-    if (meshShapes !== (meshSolidBand !== null)) {
-      throw new RangeError(
-        "SURFACE_OPTICS_CLOSED_SOLID: the mesh emitter's declared-resolution treatment is one unit — pass condensationMeshDeclaredStrideCap's answer as meshSolidBand exactly when the condensation shapes carry a mesh",
-      );
-    }
   }
   if (escape !== 0 && bulb !== 0) {
     // The two forward-orbit variants are alternatives, not a composition:
@@ -10633,16 +9158,6 @@ export function surfaceFragmentResolvedFor(
     SURFACE_HIDDEN: hidden,
     SURFACE_POST: post,
     SURFACE_SPHERE_INVERSION: sphereInversion,
-    SURFACE_OPTICS: optics,
-    // The backend define FORCES under the optics gate — the compute
-    // kernel's own rule (its `opticsBackend` local resolves to "estimator"
-    // whenever `optics` is off), mirrored here. Without it, a stamped
-    // closed-solid backend surviving an optics drop compiles the floor
-    // corridor's `transportShadowVisibility` call sites without their
-    // definition (it splices under `#if SURFACE_OPTICS`), and the program
-    // fails to link — the stripped-control compile failure the fixture
-    // re-mint flushed out.
-    SURFACE_OPTICS_CLOSED_SOLID: optics !== 0 ? opticsBackend : 0,
   });
   let baked = resolved;
   // The trap arm's two BAKED splices: the per-spec shape SDF
@@ -10674,62 +9189,6 @@ export function surfaceFragmentResolvedFor(
       condensationShapeDispatch(condensation, condensation4),
     );
   }
-  // The closed-solid boundary query, spliced per session: the analytic
-  // text by default (the bytes the baked source used to carry — every
-  // existing resolve unchanged), the mesh query (the declared-resolution
-  // treatment) when `meshSolidBand` is set. The corridor's gated pieces
-  // resolve alongside it — empty tokens when there is no mesh band, so
-  // the analytic closed-solid and estimator resolves keep their bytes.
-  baked = baked.replace(
-    "  //__SURFACE_SOLID_QUERY__\n",
-    `${surfaceSolidQuerySource(meshSolidBand)}\n`,
-  );
-  const meshGated = meshSolidBand !== null;
-  baked = baked
-    .replaceAll(
-      "\n//__SOLID_MESH_CONTAINS__",
-      meshGated
-        ? `
-  // Membership is the field's sign, EXACT BY DECLARATION for the mesh
-  // lattice's own negative region (the declared solid — the transport
-  // contract's declared-resolution treatment).
-  bool transportSolidContains(vec3 p) {
-    return transportSolidField(p) <= 0.0;
-  }`
-        : "",
-    )
-    .replaceAll(
-      "//__SOLID_MESH_BAND_FIRE__",
-      meshGated
-        ? ` &&
-          transportSolidContains(sp + dir * (2.0 * eps)) != inside `
-        : "",
-    )
-    .replaceAll(
-      "\n          //__SOLID_MESH_BAND_ADVANCE__",
-      meshGated
-        ? `
-          // The exact predicate ends the advance once the sample agrees
-          // with the medium the crossing established: a transported
-          // BOUND's band is many times wider in space than the interface.
-          if (transportSolidContains(origin + dir * ts) == inside) {
-            break;
-          }`
-        : "",
-    )
-    .replaceAll(
-      "//__SOLID_MESH_FLIP__",
-      meshGated
-        ? ` &&
-        transportSolidContains(sp) != inside `
-        : "",
-    )
-    .replaceAll(
-      "//__SOLID_MESH_STRIDE__",
-      meshGated
-        ? `f < 0.0 ? min(abs(f) * uStepScale, ${glslFloatLit(meshSolidBand)}) : `
-        : "",
-    );
   return lighting
     ? withSurfaceLightingGlsl(baked, {
         finish: finish !== 0,
@@ -10812,12 +9271,9 @@ export function surfaceFragmentFor(
   post = 0,
   lighting = 0,
   sphereInversion = 0,
-  optics = 0,
-  opticsBackend = 0,
   slabCapable = false,
   menger = 0,
   sphaira = 0,
-  meshSolidBand: number | null = null,
   hidden = 0,
 ): string {
   const resolved = surfaceFragmentResolvedFor(
@@ -10839,12 +9295,9 @@ export function surfaceFragmentFor(
     post,
     lighting,
     sphereInversion,
-    optics,
-    opticsBackend,
     slabCapable,
     menger,
     sphaira,
-    meshSolidBand,
     hidden,
   );
   return plane !== 0 || resolved.length > SURFACE_GLSL_STRIP_BYTES
@@ -11169,7 +9622,6 @@ function forwardSystemRebuild(
       surfaceTilingWouldChange(material, tiling),
       "the tiling's kind or clip changes",
     ],
-    [d.SURFACE_OPTICS === 1, "a stale optics gate must clear"],
   ];
   return flips.find(([flipped]) => flipped)?.[1] ?? null;
 }
@@ -11362,12 +9814,6 @@ export function setEscapeSystem(
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  // A stale optics define cannot survive a swap onto a forward arm — the
-  // resolver refuses the pair, and the forward families' wire admits no
-  // optics anyway. forwardSystemRebuild counts it as a rebuild, which
-  // clears it and never re-establishes it (setSurfaceMaterials owns the
-  // flip). A trap SPEC swap at the same define state still bakes a
-  // different shape body — the trap key catches what the defines cannot.
   applyShapeTrapInstall(material, trapInstall);
   setSurfaceShapeMeshSdf(material, trapInstall.spec ? [trapInstall.spec] : []);
   if (rebuild !== null) {
@@ -11381,7 +9827,6 @@ export function setEscapeSystem(
     // A previous sphere-inversion session hands the bodies back too.
     delete material.defines.SURFACE_SPHERE_INVERSION;
     installSphereInversionBlock(material, false);
-    delete material.defines.SURFACE_OPTICS;
     if (wantPost) material.defines.SURFACE_POST = 1;
     else delete material.defines.SURFACE_POST;
     material.defines.SURFACE_FOLDS = 0;
@@ -11424,7 +9869,6 @@ export function setEscapeSystem(
       wantPost,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       0, // sphereInversion — handed back above (forward arms refuse it)
-      0, // optics — the forward arms refuse the transport
     );
     material.needsUpdate = true;
   }
@@ -11527,8 +9971,6 @@ export function setBulbSystem(
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  // A stale optics define cannot survive a swap onto a forward arm — see
-  // setEscapeSystem's note.
   applyShapeTrapInstall(material, trapInstall);
   setSurfaceShapeMeshSdf(material, trapInstall.spec ? [trapInstall.spec] : []);
   if (rebuild !== null) {
@@ -11540,7 +9982,6 @@ export function setBulbSystem(
     // A previous sphere-inversion session hands the bodies back too.
     delete material.defines.SURFACE_SPHERE_INVERSION;
     installSphereInversionBlock(material, false);
-    delete material.defines.SURFACE_OPTICS;
     delete material.defines.SURFACE_POST;
     material.defines.SURFACE_FOLDS = 0;
     material.defines.SURFACE_FOLD_LENS = 0;
@@ -11583,7 +10024,6 @@ export function setBulbSystem(
       0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       0, // sphereInversion — handed back above (forward arms refuse it)
-      0, // optics — the forward arms refuse the transport
     );
     material.needsUpdate = true;
   }
@@ -11594,8 +10034,7 @@ export function setBulbSystem(
  * carve's {@link forwardSystemRebuild}. READ-ONLY and shared by
  * {@link setMengerSystem} and {@link retargetMengerSystem}, so a retarget
  * can never relink by surprise. It reads no DE: the twist and the levels
- * are uniforms, so any carve fits a material already on the arm. A stale
- * optics define cannot survive a swap onto it (setEscapeSystem's note).
+ * are uniforms, so any carve fits a material already on the arm.
  */
 export function mengerSystemRebuild(
   material: THREE.ShaderMaterial,
@@ -11626,7 +10065,6 @@ export function mengerSystemRebuild(
       d.SURFACE_SHAPE_TRAP !== 0 || materialTrapGeometry(material) !== 0,
       "the shape trap goes",
     ],
-    [d.SURFACE_OPTICS === 1, "a stale optics gate must clear"],
   ];
   return flips.find(([flipped]) => flipped)?.[1] ?? null;
 }
@@ -11742,7 +10180,6 @@ export function setMengerSystem(
     // A previous sphere-inversion session hands the bodies back too.
     delete material.defines.SURFACE_SPHERE_INVERSION;
     installSphereInversionBlock(material, false);
-    delete material.defines.SURFACE_OPTICS;
     delete material.defines.SURFACE_POST;
     material.defines.SURFACE_FOLDS = 0;
     material.defines.SURFACE_FOLD_LENS = 0;
@@ -11785,8 +10222,6 @@ export function setMengerSystem(
       0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       0, // sphereInversion — handed back above
-      0, // optics — the carve arm refuses the transport
-      0, // opticsBackend
       false, // slabCapable
       1, // menger
     );
@@ -11838,9 +10273,8 @@ export function sphairahedronFragmentArmLimit(de: {
  * ({@link sphairahedronFragmentArmLimit}) and for a colour count that is
  * not one per face.
  *
- * Ground plane and finish defines are preserved; the balloon, pattern and
- * optics defines are dropped (the fold refuses all three). Neither is
- * session state this arm can carry.
+ * Ground plane and finish defines are preserved. The fold refuses balloon
+ * and pattern, so their defines are dropped.
  */
 export function setSphairahedronSystem(
   material: THREE.ShaderMaterial,
@@ -11940,9 +10374,6 @@ export function setSphairahedronSystem(
   const plane = material.defines.SURFACE_GROUND_PLANE === 1 ? 1 : 0;
   const finish = material.defines.SURFACE_FINISH === 1 ? 1 : 0;
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  // A stale optics define cannot survive a swap onto the fold arm — see
-  // setEscapeSystem's note.
-  const opticsStale = material.defines.SURFACE_OPTICS === 1;
   setSurfaceShapeMeshSdf(material, []);
   if (
     material.defines.SURFACE_SPHAIRA !== 1 ||
@@ -11959,8 +10390,7 @@ export function setSphairahedronSystem(
     material.defines.SURFACE_POST === 1 ||
     material.defines.SURFACE_SHAPE_TRAP !== 0 ||
     materialTrapGeometry(material) !== 0 ||
-    postBlockChanged ||
-    opticsStale
+    postBlockChanged
   ) {
     material.defines.SURFACE_SPHAIRA = 1;
     material.defines.SURFACE_ESCAPE = 0;
@@ -11969,7 +10399,6 @@ export function setSphairahedronSystem(
     // A previous sphere-inversion session hands the bodies back too.
     delete material.defines.SURFACE_SPHERE_INVERSION;
     installSphereInversionBlock(material, false);
-    delete material.defines.SURFACE_OPTICS;
     delete material.defines.SURFACE_POST;
     material.defines.SURFACE_FOLDS = 0;
     material.defines.SURFACE_FOLD_LENS = 0;
@@ -12012,8 +10441,6 @@ export function setSphairahedronSystem(
       0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       0, // sphereInversion — handed back above
-      0, // optics — the fold arm refuses the transport
-      0, // opticsBackend
       false, // slabCapable
       0, // menger
       1, // sphaira
@@ -12197,12 +10624,9 @@ export function setSphereInversionSystem(
       0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       1, // sphereInversion — this install's own arm
-      material.defines.SURFACE_OPTICS === 1 ? 1 : 0,
-      materialOpticsBackend(material),
       false, // slabCapable
       0, // menger
       0, // sphaira
-      materialSolidMeshBand(material),
     );
     material.needsUpdate = true;
   }
@@ -12276,14 +10700,11 @@ export function setSurfaceBalloon(
       material.defines.SURFACE_POST === 1 ? 1 : 0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       material.defines.SURFACE_SPHERE_INVERSION === 1 ? 1 : 0,
-      material.defines.SURFACE_OPTICS === 1 ? 1 : 0,
-      materialOpticsBackend(material),
       // The subject arms, read like every other define — see
       // setSurfaceMaterials's note (a balloon flip drops them otherwise).
       false,
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
-      materialSolidMeshBand(material),
       material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
@@ -12455,59 +10876,15 @@ export function setSurfaceGroundPlane(
       material.defines.SURFACE_POST === 1 ? 1 : 0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       material.defines.SURFACE_SPHERE_INVERSION === 1 ? 1 : 0,
-      material.defines.SURFACE_OPTICS === 1 ? 1 : 0,
-      materialOpticsBackend(material),
       // The subject arms, read like every other define — see
       // setSurfaceMaterials's note (a plane flip drops them otherwise).
       false,
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
-      materialSolidMeshBand(material),
       material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
   }
-}
-
-/** The optical transport's boundary backend, as the resolvers spell it:
- * 0 = the estimator march (absent's meaning, byte-identically), 1 = the
- * closed-solid signed query over the session's condensation union. The
- * value is SESSION state stamped onto the material's userData by
- * {@link setSurfaceOpticsBackend} — main.ts's per-session routing decision
- * — and read by every `surfaceFragmentFor` rebuild site, so a
- * balloon/plane/lighting/tiling toggle inside a session re-assembles with
- * the backend the session was admitted under rather than re-deciding it. */
-export function setSurfaceOpticsBackend(
-  material: THREE.ShaderMaterial,
-  backend: "estimator" | "closedSolid",
-): void {
-  (material.userData as { surfaceOpticsBackend?: 0 | 1 }).surfaceOpticsBackend =
-    backend === "closedSolid" ? 1 : 0;
-}
-
-/** {@link setSurfaceOpticsBackend}'s read side: the stamped value, or 0 —
- * the estimator — for a material nothing stamped (every document predating
- * the routing). */
-export function materialOpticsBackend(material: THREE.ShaderMaterial): 0 | 1 {
-  return (
-    (material.userData as { surfaceOpticsBackend?: 0 | 1 })
-      .surfaceOpticsBackend ?? 0
-  );
-}
-
-/** The closed-solid mesh emitter's declared-resolution stride cap, as the
- * system setter stored it (`condensationMeshDeclaredStrideCap`'s answer
- * for the session's condensation emitters), or null for a material whose
- * shapes carry no mesh — and null too whenever the stamped backend is not
- * the closed-solid one (the treatment rides that backend's query alone). */
-export function materialSolidMeshBand(
-  material: THREE.ShaderMaterial,
-): number | null {
-  const band = (material.userData as { surfaceSolidMeshBand?: number | null })
-    .surfaceSolidMeshBand;
-  return materialOpticsBackend(material) === 1 && typeof band === "number"
-    ? band
-    : null;
 }
 
 /** Install the unified per-map A/B material wire and its independent compile
@@ -12526,32 +10903,9 @@ export function setSurfaceMaterials(
       `${materials.slots.length} surface materials, but the material carries at most ${SURFACE_MAX_MAPS}`,
     );
   }
-  if (materials?.optics) {
-    // The fold frontier's refusal (the capability matrix's measured row):
-    // a fold transport trace costs ~250 ms per processed path and a
-    // fragment is one all-or-nothing invocation — no chunk boundary to
-    // yield at, so no cap bounds it. The session-side wire derives a
-    // fold-shaped system's materials with the optics gate off, so
-    // reaching this is a caller that bypassed it; refuse loudly rather
-    // than compile a program the machine cannot run.
-    if (material.defines.SURFACE_FOLDS === 1) {
-      throw new RangeError(
-        "surface-material: a fold-shaped descent refuses the optical transport (the measured per-path cost; no bounded invocation exists)",
-      );
-    }
-    // MIXED WIRES ARE THE SUPPORTED SHAPE (the packer's own rule one
-    // dimension down, packSurfaceGpuOpticsMaps): a slot that resolves no
-    // optics packs the zero lanes, and ior 0 is the per-hit route-around —
-    // transportRays skips the hit and this tracer's shade site reads
-    // uMapOptics per hit slot with the same `> 0` test. Per-transform
-    // mixed opaque/transmissive materials ride exactly these lanes; the
-    // uniformity throw this gate used to raise made every mixed document
-    // a failed session build.
-  }
   const u = material.uniforms;
   const laneA = u.uMapFinishA.value as THREE.Vector4[];
   const laneB = u.uMapFinishB.value as THREE.Vector4[];
-  const laneOptics = u.uMapOptics.value as THREE.Vector4[];
   for (let j = 0; j < SURFACE_MAX_MAPS; j++) {
     const lanes =
       materials && j < materials.slots.length
@@ -12559,22 +10913,6 @@ export function setSurfaceMaterials(
         : CLASSIC_MATERIAL_LANES;
     laneA[j].set(...lanes.a);
     laneB[j].set(...lanes.b);
-    // The frozen opticsMaps lane pair (surfaceMaterialOpticsLanes): listed
-    // slots to their lanes — under a live gate a listed slot always
-    // resolves one (the uniformity throw above ran first) — and every
-    // unreached slot back to all-zero, the classic route's exact bytes
-    // (ior 0 marks it classic; the trace routes per hit).
-    const opticsLanes =
-      materials && j < materials.slots.length
-        ? surfaceMaterialOpticsLanes(materials.slots[j])
-        : null;
-    if (opticsLanes) {
-      laneOptics[j * 2].set(...opticsLanes[0]);
-      laneOptics[j * 2 + 1].set(...opticsLanes[1]);
-    } else {
-      laneOptics[j * 2].set(0, 0, 0, 0);
-      laneOptics[j * 2 + 1].set(0, 0, 0, 0);
-    }
   }
   const calibration = u.uPatternCalibration.value as THREE.Vector4;
   if (materials?.pattern) {
@@ -12585,21 +10923,16 @@ export function setSurfaceMaterials(
   }
   const wantFinish = materials?.finish ? 1 : 0;
   const wantPattern = materials?.pattern ? 1 : 0;
-  const wantOptics = materials?.optics ? 1 : 0;
   const currentPattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
-  const currentOptics = material.defines.SURFACE_OPTICS === 1 ? 1 : 0;
   if (
     material.defines.SURFACE_FINISH !== wantFinish ||
-    currentPattern !== wantPattern ||
-    currentOptics !== wantOptics
+    currentPattern !== wantPattern
   ) {
     material.defines.SURFACE_FINISH = wantFinish;
     // Keep the classic material's define set byte-identical: the new key only
     // exists while the independent pattern gate is actually on.
     if (wantPattern) material.defines.SURFACE_PATTERN = 1;
     else delete material.defines.SURFACE_PATTERN;
-    if (wantOptics) material.defines.SURFACE_OPTICS = 1;
-    else delete material.defines.SURFACE_OPTICS;
     material.fragmentShader = surfaceFragmentFor(
       material.defines.SURFACE_ESCAPE === 1 ? 1 : 0,
       material.defines.SURFACE_FOLD_LENS === 1 ? 1 : 0,
@@ -12619,8 +10952,6 @@ export function setSurfaceMaterials(
       material.defines.SURFACE_POST === 1 ? 1 : 0,
       material.defines.SURFACE_LIGHTING === 1 ? 1 : 0,
       material.defines.SURFACE_SPHERE_INVERSION === 1 ? 1 : 0,
-      wantOptics,
-      materialOpticsBackend(material),
       // The subject-family arms ride the defines like every other flag:
       // a finish-gate flip inside a menger or sphairahedron GLSL session
       // must re-resolve WITH that arm, or the program loses the core the
@@ -12631,7 +10962,6 @@ export function setSurfaceMaterials(
       false,
       material.defines.SURFACE_MENGER === 1 ? 1 : 0,
       material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
-      materialSolidMeshBand(material),
       material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
     );
     material.needsUpdate = true;
@@ -12667,14 +10997,11 @@ export function setSurfaceLighting(
     material.defines.SURFACE_POST === 1 ? 1 : 0,
     enabled ? 1 : 0,
     material.defines.SURFACE_SPHERE_INVERSION === 1 ? 1 : 0,
-    material.defines.SURFACE_OPTICS === 1 ? 1 : 0,
-    materialOpticsBackend(material),
     // The subject arms, read like every other define — see
     // setSurfaceMaterials's note (a lighting flip drops them otherwise).
     false,
     material.defines.SURFACE_MENGER === 1 ? 1 : 0,
     material.defines.SURFACE_SPHAIRA === 1 ? 1 : 0,
-    materialSolidMeshBand(material),
     material.defines.SURFACE_HIDDEN === 1 ? 1 : 0,
   );
   material.needsUpdate = true;

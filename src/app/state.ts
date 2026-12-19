@@ -34,7 +34,6 @@ import {
 } from "../fractal/pentagrid-floor";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import type { FiniteSolidAuthored } from "../fractal/finite-solid";
 import { compactGlass, type GlassSettings } from "../fractal/glass";
 import { resolveTwist, twistIsTrivial } from "../fractal/twist";
 import type { TwistAuthored } from "../fractal/twist";
@@ -154,13 +153,8 @@ export const RENDER_STYLES = [
 export type RenderStyle = (typeof RENDER_STYLES)[number];
 
 /**
- * The unified render-mode axis: WHICH of the three sibling renderers
- * is displaying the attractor. `"points"` is the live point-cloud explorer —
- * the always-interactive default; `"flame"` and `"solid"` are the two
- * converging render overlays that take its place until the user switches
- * back. One concept, one switch — not two independent booleans — so the UI
- * can present a single segmented control and flame↔solid is a direct switch
- * rather than a round-trip through the explorer.
+ * The render-mode switch selects the live point cloud, an accumulation
+ * renderer (Flame or Solid), a traced Surface, or the Glass view.
  *
  * Distinct from {@link RenderStyle}, which picks a LOOK of the `"points"`
  * mode (fog, glow, depth of field, …) and persists with the scene. The
@@ -607,22 +601,7 @@ export interface AppState {
    * replace-load's first push, the schedule's placement).
    */
   sphereInversion?: SphereInversionAuthored;
-  /**
-   * Optional finite-solid block (`fractal/finite-solid.ts`'s authored form).
-   * When present it routes Surface to the level-N cell decomposition — the
-   * transform system REMAINS the subject and must BE the shipped
-   * construction's level-1 map set (`analyzeFiniteSolidSystem` refuses
-   * edited maps), and the block authors the construction shape and the
-   * displayed level 0..2. Stored EXACTLY as authored or decoded — a block
-   * the resolver refuses (an unknown shape, an out-of-band level, a field
-   * from a newer version) is kept verbatim and surfaces its refusal through
-   * the Surface gate, never clamped or dropped. Absent ⇒ byte-identical to
-   * every document predating the field, and every renderer reads the plain
-   * IFS attractor. Scene content: persists and rides shared links; morphs
-   * never interpolate it (it is read once per Surface enter).
-   */
-  finiteSolid?: FiniteSolidAuthored;
-  /** Optional renderer look, stored only when it differs from the defaults. */
+  /** One coating for the whole subject. Omitted while all controls are at defaults. */
   glass?: GlassSettings;
   /**
    * Optional chain-twist block (`fractal/twist.ts`'s shared authored form).
@@ -1856,7 +1835,6 @@ export function updateTransform(
     | "opacity"
     | "finish"
     | "surfacePattern"
-    | "optics"
     | "post"
   >,
 ): AppState {
@@ -2454,20 +2432,6 @@ export function setSphereInversion(
 ): AppState {
   if (!sphereInversion) return { ...state, sphereInversion: undefined };
   return { ...state, sphereInversion };
-}
-
-/**
- * Install/replace the finite-solid block, or clear it with `null` —
- * {@link setSphereInversion}'s shape: stored AS AUTHORED with no
- * normalization, because the resolver refuses rather than clamps and the
- * Surface gate must describe the block the document actually carries.
- */
-export function setFiniteSolid(
-  state: AppState,
-  finiteSolid: FiniteSolidAuthored | null,
-): AppState {
-  if (!finiteSolid) return { ...state, finiteSolid: undefined };
-  return { ...state, finiteSolid };
 }
 
 /**

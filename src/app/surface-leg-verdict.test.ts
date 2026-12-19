@@ -437,7 +437,6 @@ describe("surfaceLegForecastCopy", () => {
   /** Every refusal the launch can make, at its longest wording. */
   const refusals: SurfaceLegRefusal[] = [
     { code: "subject", subject: "sphere-inversion", reason: "" },
-    { code: "subject", subject: "finite solid", reason: "" },
     { code: "subject", subject: "sphairahedron", reason: "" },
     ...(
       ["schedule", "balloon", "floor", "lighting", "carveLevels"] as const
@@ -481,7 +480,6 @@ describe("surfaceLegForecastCopy", () => {
         reason: "",
       }),
     ),
-    { code: "glass", reason: "" },
     { code: "materials", from: "finish+pattern", to: "classic", reason: "" },
     { code: "webglEntry", program: "", reason: "" },
   ];

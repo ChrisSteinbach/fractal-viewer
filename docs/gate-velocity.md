@@ -659,11 +659,9 @@ loop's natural state) instead of spawning one.
 **What the scratch refuses, disclosed rather than dropped:** a document
 feature it cannot faithfully render — Space tiling (the session's clip-pose
 fit is app machinery; an unposed clip trims nothing and would misrepresent the
-document), the shape trap, the balloon echo, a general word-tree finite solid
-(its media/composite routing is the app's) — is listed in the result's
-`refusals` beside the verdict, and the render goes on without it. The
-sphere-inversion and shaped finite-solid families render the frame leg only
-(their eval agreement machinery lives in the dedicated bench legs); a
+document), the shape trap and the balloon echo — is listed in the result's
+`refusals` beside the verdict. The sphere-inversion family renders the
+frame leg only (eval agreement lives in the dedicated bench legs). A
 refused/no-probe leg prints as the skip reason, never as silence.
 
 **Measured** (AMD RX 7900 XTX, Chromium 153, real driver `--display=:0`,

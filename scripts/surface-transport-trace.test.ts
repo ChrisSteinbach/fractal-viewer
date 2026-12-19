@@ -1,4 +1,7 @@
-import { completionFailures, traceFrames } from "./lib/finite-glass-trace.mjs";
+import {
+  completionFailures,
+  traceFrames,
+} from "./lib/surface-transport-trace.mjs";
 
 const start = (sample: number, samples: number, token = 7) =>
   `[0ms] frame start sample=${sample} samples=${samples} token=${token} rays=10 marchSteps=160`;

@@ -9,13 +9,10 @@
  * SCOPE, stated as refusals rather than silently dropped fields: the scratch
  * renders the transform system (the seven descent/forward cores' full
  * vocabulary — transforms, final lens, kaleidoscope, hybrid schedule,
- * condensation band) plus a sphere-inversion or shaped finite-solid block's
- * plain frame. What it REFUSES, each with a named reason in `refusals`:
+ * condensation band) or a sphere-inversion block's plain frame. What it REFUSES, each with a named reason in `refusals`:
  * Space tiling (the session's clip-pose fit is app machinery — rendering the
  * unposed block would trim nothing and misrepresent the document), the shape
- * trap (a live pose block the scratch does not carry), a general word-tree
- * finite solid (its media/composite routing is the app's), and the balloon
- * echo (a session toggle).
+ * trap (a live pose block the scratch does not carry) and the balloon echo.
  *
  * The routing itself is NOT re-derived here: `deriveSurfaceEligibility` is
  * the one gate, called with `computeAvailable: true` because the scratch has
@@ -46,7 +43,6 @@ import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
 import { resolveMengerTwist } from "../../fractal/menger-twist";
 import {
   PRESET_FINALS,
-  PRESET_FINITE_SOLIDS,
   PRESET_MENGER_TWISTS,
   PRESET_NAMES,
   PRESET_SCHEDULES,
@@ -63,7 +59,6 @@ import type {
   SphereInversionAuthored,
   SphereInversionConstruction,
 } from "../../fractal/sphere-inversion";
-import type { FiniteSolidAuthored } from "../../fractal/finite-solid";
 import type { MengerTwistAuthored } from "../../fractal/menger-twist";
 import { buildMengerDE } from "../../fractal/menger-de";
 import { buildMengerDE4 } from "../../fractal/menger-de-4d";
@@ -84,7 +79,6 @@ import { buildBulbDE } from "../../fractal/bulb-de";
 import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
 import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
-import { resolveFiniteSolid } from "../../fractal/finite-solid";
 import { rotatedW, rotorMatrix } from "../rotor4";
 import { presetRotorPair } from "../preset-view";
 import { DEFAULT_SYMMETRY_ORDER, DEFAULT_SYMMETRY_PLANE } from "../state";
@@ -159,7 +153,6 @@ export interface ScratchScene {
   schedule: HybridSchedule | null;
   condensationDepthBand?: CondensationDepthBand;
   sphereInversion: SphereInversionAuthored | null;
-  finiteSolid: FiniteSolidAuthored | null;
   /** The chain twist's authored block, as decoded — the escape/escape4
    * builders' fourth argument. */
   chainTwist: TwistAuthored | null;
@@ -192,7 +185,6 @@ function scratchRefusals(doc: {
   tiling?: unknown;
   shapeTrap?: ShapeTrap | null;
   balloonEcho?: boolean;
-  finiteSolid?: FiniteSolidAuthored | null;
 }): string[] {
   const refusals: string[] = [];
   if (doc.tiling) {
@@ -209,14 +201,6 @@ function scratchRefusals(doc: {
     refusals.push(
       "the balloon echo is a session toggle and the scratch renders plain",
     );
-  }
-  if (doc.finiteSolid && resolveFiniteSolid(doc.finiteSolid).ok) {
-    const resolved = resolveFiniteSolid(doc.finiteSolid);
-    if (resolved.ok && resolved.value.kind === "general") {
-      refusals.push(
-        "the general word-tree solid needs the app's media/composite routing; the scratch renders only a shaped construction block",
-      );
-    }
   }
   return refusals;
 }
@@ -242,7 +226,6 @@ export function scratchPresetScene(name: string): ScratchScene | null {
     symmetry,
     schedule: PRESET_SCHEDULES[preset]?.() ?? null,
     sphereInversion: PRESET_SPHERE_INVERSIONS[preset]?.() ?? null,
-    finiteSolid: PRESET_FINITE_SOLIDS[preset] ?? null,
     chainTwist: null,
     mengerTwist: PRESET_MENGER_TWISTS[preset]?.() ?? null,
     view4: view?.fourD
@@ -251,7 +234,6 @@ export function scratchPresetScene(name: string): ScratchScene | null {
     refusals: scratchRefusals({
       tiling: PRESET_TILINGS[preset],
       shapeTrap: PRESET_TRAPS[preset]?.() ?? null,
-      finiteSolid: PRESET_FINITE_SOLIDS[preset] ?? null,
     }),
   };
 }
@@ -278,7 +260,6 @@ export function scratchDocScene(payload: string): ScratchScene {
     schedule: snapshot.schedule ?? null,
     condensationDepthBand: snapshot.condensationDepthBand,
     sphereInversion: snapshot.sphereInversion ?? null,
-    finiteSolid: snapshot.finiteSolid ?? null,
     chainTwist: snapshot.chainTwist ?? null,
     mengerTwist: snapshot.mengerTwist ?? null,
     view4: pose
@@ -312,9 +293,6 @@ export interface ScratchRoute {
     | SphairahedronDE4
     | null;
   view4: SurfaceGpu4View;
-  /** A shaped finite-solid block's construction + displayed level (the
-   * `kind: "finite"` targets' whole wire). */
-  finiteLevel?: number;
 }
 
 const IDENTITY_VIEW4: SurfaceGpu4View = {
@@ -336,7 +314,6 @@ export function deriveScratchRoute(scene: ScratchScene): ScratchRoute {
     null,
     scene.condensationDepthBand,
     scene.sphereInversion,
-    scene.finiteSolid,
     scene.chainTwist,
     scene.mengerTwist,
     scene.sphairahedron ?? null,
@@ -489,29 +466,6 @@ export function deriveScratchRoute(scene: ScratchScene): ScratchRoute {
             ? buildSphereInversionDE4(construction)
             : buildSphereInversionDE(construction),
         view4,
-      };
-    }
-    case "finiteSolid":
-    case "finiteSolid4": {
-      const block = scene.finiteSolid;
-      if (!block) {
-        throw new Error("finite-solid route without the block");
-      }
-      const resolved = resolveFiniteSolid(block);
-      if (!resolved.ok) {
-        throw new Error(resolved.reasons.join("; "));
-      }
-      if (resolved.value.kind === "general") {
-        throw new Error(
-          "the general word-tree solid needs the app's media/composite routing; the scratch renders only a shaped construction block",
-        );
-      }
-      return {
-        kind,
-        core: kind === "finiteSolid4" ? "finite4" : "finite",
-        de: null,
-        view4,
-        finiteLevel: resolved.value.level,
       };
     }
   }

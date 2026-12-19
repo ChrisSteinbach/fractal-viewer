@@ -2,14 +2,7 @@
  * THE LOOK GATE: what curved glass on the sphere-inversion family actually
  * looks like, rendered before a line of production code exists.
  *
- * The finite-solid glass direction reached its ceiling in the GEOMETRY, not
- * in the transport: the admitted optical solid is either the condensation
- * union at the ROOT (curved, but not a fractal) or a level-N cell
- * construction (a fractal, but flat-faced — boxes, and simplices after the
- * replacement). Raising the level buys smaller facets at every N and never a
- * curved silhouette. This sheet asks the one question that decides whether a
- * CURVED closed solid is worth building: does dielectric glass on the
- * sphere-inversion family's depth-D seed orbit read like glass.
+ * The optical boundary is the seed orbit's signed field in both dimensions.
  *
  * WHY THIS FAMILY IS THE CHEAP INSTANCE. `docs/surface-dielectric-transport.md`
  * records the scope wall that forced the pivot — the estimator march "can

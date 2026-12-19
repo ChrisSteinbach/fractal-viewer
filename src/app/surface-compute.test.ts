@@ -96,7 +96,6 @@ import {
   SURFACE_GPU_PARAMS4_SCHEDULE_BYTES,
   SURFACE_GPU_PARAMS_SCHEDULE_BYTES,
   SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_TRANSPORT_DEBUG_RECORD_BYTES,
   surfaceDeKernelWgsl,
 } from "../fractal/surface-de-gpu";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
@@ -143,8 +142,6 @@ import {
   surfaceLightingRuntime,
 } from "../fractal/surface-lighting";
 import {
-  FINITE_GENERAL_TRANSPORT_CHUNK_PATHS,
-  FINITE_TRANSPORT_CHUNK_PATHS,
   FINITE_TRANSPORT_RUNNING,
   SPHERE_INVERSION_POOL_FRESH_BIT,
   SPHERE_INVERSION_POOL_PASS_MASK,
@@ -153,20 +150,11 @@ import {
   SPHERE_INVERSION_POOL_SPEC_BIT,
   sphereInversionPoolWord,
   TRANSPORT_PATH_BYTES,
-  finiteTransportWorkBytes,
   transportWorkBytes,
   transportLogIndexBytes,
   transportLogDataBytes,
 } from "../fractal/finite-transport-work";
-import {
-  FINITE_SOLID_HALF_EXTENT,
-  analyzeFiniteSolidGeneral,
-} from "../fractal/finite-solid";
-import {
-  finiteSolidTransportSource,
-  type FiniteSolidGeneralWire,
-} from "../fractal/surface-finite-solid-gpu";
-import { surfaceSlotMaterials } from "./surface-slots";
+import { sphereInversionShadeSlots } from "./surface-slots";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 
 describe("the two engines' full-tier hit floor (mirror pin)", () => {
@@ -1939,7 +1927,7 @@ async function createPaletteResourceHarness(
   opticsOpts?: {
     chunkPaths?: number;
     maxPaths?: number;
-    backend?: "finiteSolid" | "sphereInversion";
+    backend?: "sphereInversion";
     transportLogOff?: boolean;
   },
   finiteCacheCrossings?: boolean,
@@ -2045,13 +2033,10 @@ async function createPaletteResourceHarness(
     adapterStatus: { label: string | undefined; software: boolean },
     materials: SurfaceMaterialSlots | null,
     lighting: boolean,
-    opticsBackend?: "finiteSolid" | "sphereInversion",
-    chunkPaths?: number,
+    opticsBackend?: "sphereInversion",
     maxPaths?: number,
-    cacheCrossings?: boolean,
     siChunkPaths?: number,
     siExactNormal?: boolean,
-    transportDump?: boolean,
     transportLogOff?: boolean,
   ) => Promise<SurfaceComputeRenderer>;
   const siOptics = opticsOpts?.backend === "sphereInversion";
@@ -2064,20 +2049,17 @@ async function createPaletteResourceHarness(
     1,
     { label: undefined, software: false },
     opticsOpts
-      ? surfaceSlotMaterials(
-          [{ ...defaultTransforms()[0], optics: { model: "dielectric" } }],
-          [{ baseIndex: 0 }],
-          undefined,
-          FINITE_SOLID_HALF_EXTENT,
-        )
+      ? sphereInversionShadeSlots(
+          1,
+          { materials: [{ optics: { model: "dielectric" } }] },
+          1,
+          true,
+        ).materials
       : null,
     lighting,
-    opticsOpts ? (opticsOpts.backend ?? "finiteSolid") : undefined,
-    siOptics ? undefined : opticsOpts?.chunkPaths,
+    opticsOpts?.backend,
     opticsOpts?.maxPaths,
-    finiteCacheCrossings,
     siOptics ? opticsOpts.chunkPaths : undefined,
-    undefined,
     undefined,
     opticsOpts?.transportLogOff === true,
   );
@@ -2262,78 +2244,6 @@ describe("SurfaceComputeRenderer finite-tiling target integration", () => {
   });
 });
 
-describe("SurfaceComputeRenderer general finite target", () => {
-  const noSymmetry = { order: 1, plane: "xz" as const };
-  const construction = analyzeFiniteSolidGeneral(
-    defaultTransforms(),
-    null,
-    noSymmetry,
-    1,
-    3,
-  );
-  if (construction.status !== "eligible" || !construction.construction) {
-    throw new Error("the default-system fixture must admit");
-  }
-  const wire: FiniteSolidGeneralWire = construction.construction;
-
-  it("schedules a glass word tree per submission at the small quantum, the shaped grid at its whole-trace one", async () => {
-    // A general path is a pruned tree walk: the Menger maps at depth 4 lost
-    // the device on the shaped grid's whole-trace submission.
-    const general = await createPaletteResourceHarness(
-      false,
-      { kind: "finite", level: 1, general: wire },
-      false,
-      [],
-      {},
-    );
-    expect(Reflect.get(general.renderer, "transportChunkPaths")).toBe(
-      FINITE_GENERAL_TRANSPORT_CHUNK_PATHS,
-    );
-    expect(Reflect.get(general.renderer, "transportPerSubmission")).toBe(true);
-    general.renderer.destroy();
-    const shaped = await createPaletteResourceHarness(
-      false,
-      { kind: "finite", level: 2 },
-      false,
-      [],
-      {},
-    );
-    expect(Reflect.get(shaped.renderer, "transportChunkPaths")).toBe(
-      FINITE_TRANSPORT_CHUNK_PATHS,
-    );
-    expect(Reflect.get(shaped.renderer, "transportPerSubmission")).toBe(false);
-    shaped.renderer.destroy();
-  });
-
-  it("bakes the document's own maps into the emitted kernels and leaves the shipped construction alone", async () => {
-    const general = await createPaletteResourceHarness(false, {
-      kind: "finite",
-      level: 1,
-      general: wire,
-    });
-    expect(general.shaderSources.length).toBeGreaterThan(0);
-    for (const source of general.shaderSources) {
-      expect(source).toContain("const FIN_M = array<vec4f, 16>(");
-      // The default system's invariant BOX root: eight corners.
-      expect(source).toContain("const FIN_ROOT = array<vec4f, 8>(");
-      expect(source).toContain("fn finCompose(");
-    }
-    general.renderer.destroy();
-    const shipped = await createPaletteResourceHarness(false, {
-      kind: "finite",
-      level: 2,
-    });
-    for (const source of shipped.shaderSources) {
-      // The shipped grid construction's own display body is present; the
-      // baked word tree is not.
-      expect(source).toContain("fn finiteBoxSdf(");
-      expect(source).not.toContain("const FIN_M ");
-      expect(source).not.toContain("fn finCompose(");
-    }
-    shipped.renderer.destroy();
-  });
-});
-
 describe("SurfaceComputeRenderer fold-final post params tail", () => {
   const finalTransform: Transform = {
     id: 99,
@@ -2491,7 +2401,7 @@ describe("SurfaceComputeRenderer condensation session resources", () => {
       de,
     });
 
-    // An embedded condensation solid does not admit the 4D segment query,
+    // An embedded condensation shape does not admit the 4D segment query,
     // so this session intentionally compiles only its slab-free pair.
     expect(harness.shaderSources).toHaveLength(2);
     for (const source of harness.shaderSources) {
@@ -3057,12 +2967,8 @@ function createHarness(
   opts: {
     lostBeforeConstruction?: boolean;
     target?: SurfaceComputeTarget;
-    /** Live optics lane (non-null transport pipeline) — what a transportDump
-     * session needs for the frame allocation to create its extra buffers. */
+    /** Live optics lane. */
     optics?: boolean;
-    /** The inside-miss replay dump's gate: allocates the transportDebug
-     * pair beside the other per-frame buffers. */
-    transportDump?: boolean;
   } = {},
 ): TeardownHarness {
   const work = deferred();
@@ -3110,7 +3016,6 @@ function createHarness(
     shadePipelineNoSlab: null,
     transportPipeline: opts.optics ? ({} as GPUComputePipeline) : null,
     transportPipelineNoSlab: null,
-    transportDump: opts.transportDump === true,
     opticsMapsBuf: null,
     seedPipeline: {} as GPUComputePipeline,
     seedLayout: {} as GPUBindGroupLayout,
@@ -3969,55 +3874,6 @@ describe("SurfaceComputeRenderer teardown", () => {
     );
   });
 
-  it("destroys the transport-dump pair when a dump session's frame buffers reallocate", async () => {
-    // The inside-miss replay dump's two buffers (binding 17's device buffer
-    // + its MAP_READ staging) exist only under the transportDump diagnostics
-    // gate, and they were missing from releaseFrameBuffers' destroy loop —
-    // a dump session leaked one pair per frame-buffer reallocation.
-    const { renderer, bufferDescriptors, bufferDestroys, settleFrameWork } =
-      createHarness({
-        optics: true,
-        transportDump: true,
-      });
-    const dumpBytes =
-      SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH *
-      SURFACE_GPU_TRANSPORT_DEBUG_RECORD_BYTES;
-    /** The destroy spies of every dump-sized buffer created so far (device
-     * + staging, one pair per frame set). */
-    const dumpBuffers = () =>
-      bufferDescriptors.flatMap((descriptor, i) =>
-        descriptor.size === dumpBytes ? [bufferDestroys[i]] : [],
-      );
-
-    // Each frame parks on the allocation's error scope and is settled like
-    // the tests above; past it the fake device throws and the frame
-    // unwinds null — it has allocated, which is all this path needs.
-    const first = renderer.renderFrame(frameSpec());
-    await flushMicrotasks();
-    settleFrameWork();
-    await first;
-    // The pair really exists: exactly one device + one staging buffer.
-    const firstPair = dumpBuffers();
-    expect(firstPair).toHaveLength(2);
-
-    // A larger raster is the reallocation that runs the destroy loop.
-    const second = renderer.renderFrame({
-      ...frameSpec(),
-      width: 4,
-      height: 4,
-    });
-    await flushMicrotasks();
-    settleFrameWork();
-    await second;
-
-    for (const destroy of firstPair) expect(destroy).toHaveBeenCalledTimes(1);
-
-    // The replacement frame's own pair stays live.
-    const secondPair = dumpBuffers().slice(2);
-    expect(secondPair).toHaveLength(2);
-    for (const destroy of secondPair) expect(destroy).not.toHaveBeenCalled();
-  });
-
   it("does not report a device loss that its own destroy() caused", async () => {
     // A real device resolves `lost` when it is destroyed, and onLost is the
     // session's cue to re-enter through the WebGL tracer — firing it on a
@@ -4415,7 +4271,7 @@ interface FiniteHostDispatch {
  * buffers. Writes and submitted commands remain queued until a fence or map
  * completes. The simulated kernel supplies only completion outcomes; it does
  * not reproduce optical arithmetic or the continuation implementation. */
-function finiteContinuationHarness(
+function sphereContinuationHarness(
   opts: {
     kind?: "finite" | "finite4" | "sphereInversion";
     chunkPaths?: number;
@@ -4663,10 +4519,7 @@ function finiteContinuationHarness(
   } as unknown as GPUDevice;
   const renderer = new SurfaceComputeRenderer({
     device,
-    target:
-      opts.kind === "sphereInversion"
-        ? { kind: "sphereInversion", de: continuationSphereInversionDE() }
-        : { kind: opts.kind ?? "finite", level: 2 },
+    target: { kind: "sphereInversion", de: continuationSphereInversionDE() },
     marchPipeline: pipelines.march,
     shadePipeline: pipelines.shade,
     marchLayout: {} as GPUBindGroupLayout,
@@ -4675,7 +4528,6 @@ function finiteContinuationHarness(
     shadePipelineNoSlab: null,
     transportPipeline: pipelines.transport,
     transportPipelineNoSlab: null,
-    finiteTransportChunkPaths: opts.chunkPaths,
     sphereInversionTransportChunkPaths: opts.chunkPaths,
     sphereInversionAdaptiveSchedule: opts.adaptiveSchedule,
     transportMaxPaths: opts.maxPaths,
@@ -4694,12 +4546,6 @@ function finiteContinuationHarness(
   const spec = frameSpec();
   spec.width = 3;
   spec.height = 1;
-  if (opts.kind === "finite4")
-    spec.view4 = {
-      rotor: rotorMatrix(identityRotorPair()),
-      w0: 0.18,
-      sliceHalfW: 0,
-    };
   return {
     renderer,
     spec,
@@ -4712,336 +4558,6 @@ function finiteContinuationHarness(
     resume: parked.resolve,
   };
 }
-
-describe("SurfaceComputeRenderer finite continuation", () => {
-  it.each(["finite", "finite4"] as const)(
-    "forwards the %s crossing-cache diagnostic to primary and transport kernels",
-    async (kind) => {
-      const dim = kind === "finite" ? 3 : 4;
-      const cached = finiteSolidTransportSource(dim);
-      const uncached = finiteSolidTransportSource(dim, false);
-      expect(cached).not.toBe(uncached);
-      for (const cacheCrossings of [undefined, true, false]) {
-        const h = await createPaletteResourceHarness(
-          false,
-          { kind, level: 2 },
-          false,
-          [],
-          {},
-          cacheCrossings,
-        );
-        expect(h.shaderSources).toHaveLength(2);
-        for (const source of h.shaderSources)
-          expect(source).toContain(
-            cacheCrossings === false ? uncached : cached,
-          );
-        h.renderer.destroy();
-      }
-    },
-  );
-
-  it("leaves nonfinite kernels unchanged when the finite crossing-cache diagnostic is supplied", async () => {
-    const defaults = await createPaletteResourceHarness(false);
-    const diagnostic = await createPaletteResourceHarness(
-      false,
-      undefined,
-      false,
-      [],
-      undefined,
-      false,
-    );
-    expect(diagnostic.shaderSources).toEqual(defaults.shaderSources);
-    defaults.renderer.destroy();
-    diagnostic.renderer.destroy();
-  });
-
-  it.each(["finite", "finite4"] as const)(
-    "builds %s continuation with the existing nine storage bindings and retains the uninterrupted control",
-    async (kind) => {
-      for (const chunkPaths of [undefined, 0]) {
-        const h = await createPaletteResourceHarness(
-          false,
-          { kind, level: 2 },
-          false,
-          [],
-          { chunkPaths, maxPaths: 2 },
-        );
-        const shadeLayout = Array.from(h.layoutDescriptors[1].entries);
-        expect(
-          shadeLayout.filter((e) => e.buffer && e.buffer.type !== "uniform"),
-        ).toHaveLength(9);
-        expect(shadeLayout.find((e) => e.binding === 1)?.buffer?.type).toBe(
-          chunkPaths === 0 ? "read-only-storage" : "storage",
-        );
-        expect(
-          Array.from(h.layoutDescriptors[0].entries).find(
-            (e) => e.binding === 1,
-          )?.buffer?.type,
-        ).toBe("read-only-storage");
-        const allocate = Reflect.get(h.renderer, "allocateFrameBuffers") as (
-          rays: number,
-        ) => Promise<unknown>;
-        await allocate.call(h.renderer, 17);
-        const work = h.bufferDescriptors.filter(
-          (b) => b.label === "finite-transport-work",
-        );
-        expect(work).toHaveLength(chunkPaths === 0 ? 0 : 1);
-        if (work.length)
-          expect(work[0].size).toBe(finiteTransportWorkBytes(17));
-        const march = Array.from(h.bindGroups[0].entries).find(
-          (e) => e.binding === 1,
-        )?.resource;
-        const shade = Array.from(h.bindGroups[1].entries).find(
-          (e) => e.binding === 1,
-        )?.resource;
-        if (chunkPaths === 0) expect(shade).toEqual(march);
-        else expect(shade).not.toEqual(march);
-        h.renderer.destroy();
-      }
-    },
-  );
-
-  it.each(["finite", "finite4"] as const)(
-    "holds %s slot identity and theta until every paused trace finishes",
-    async (kind) => {
-      const h = finiteContinuationHarness({
-        kind,
-        outcome: (d) => {
-          if (d.initialize === 1)
-            return {
-              running: 1,
-              statuses: d.rayIds.map((_, i) =>
-                i === 0
-                  ? FINITE_TRANSPORT_RUNNING
-                  : SURFACE_GPU_TRANSPORT_COMPLETE,
-              ),
-            };
-          return {
-            running: 0,
-            statuses: d.rayIds.map((_, i) =>
-              i === 0
-                ? d.replayPass === 0
-                  ? SURFACE_GPU_TRANSPORT_PENDING
-                  : SURFACE_GPU_TRANSPORT_COMPLETE
-                : null,
-            ),
-          };
-        },
-      });
-      const frame = await h.renderer.renderFrame(h.spec, {
-        transportReadback: true,
-      });
-      expect(frame?.transport).toMatchObject({
-        passes: 2,
-        resolved: 3,
-        unresolved: 0,
-        invalid: 0,
-        continuationChunks: 2,
-      });
-      expect(frame?.transport?.batchMs).toHaveLength(4);
-      expect(
-        h.dispatches.map((d) => [
-          d.initialize,
-          d.generation,
-          d.replayPass,
-          d.rayIds,
-        ]),
-      ).toEqual([
-        [1, 1, 0, [0, 1, 2]],
-        [0, 1, 0, [0, 1, 2]],
-        [1, 2, 1, [0]],
-        [0, 2, 1, [0]],
-      ]);
-      expect(h.dispatches.every((d) => d.counterBefore === 0)).toBe(true);
-      expect(h.dispatches[1].statusBefore).toEqual([
-        FINITE_TRANSPORT_RUNNING,
-        SURFACE_GPU_TRANSPORT_COMPLETE,
-        SURFACE_GPU_TRANSPORT_COMPLETE,
-      ]);
-      expect(
-        Array.from(frame!.transportState!).filter((_, i) => i % 8 === 0),
-      ).toEqual([0x3f800001, 0x3f800002, 0x3f800003]);
-      const counterCopies = h.copies.filter(
-        (c) =>
-          h.memory.get(c.dst)!.descriptor.label === "finite-transport-running",
-      );
-      expect(counterCopies).toHaveLength(4);
-      expect(h.completions.filter((c) => c.transportDispatches > 0)).toEqual(
-        Array.from({ length: 4 }, () => ({
-          kind: "map",
-          label: "finite-transport-running",
-          transportDispatches: 1,
-        })),
-      );
-      for (const counter of counterCopies) {
-        expect(counter).toMatchObject({ srcOffset: 4, bytes: 4 });
-        expect(
-          h.copies.filter((c) => c.submission === counter.submission),
-        ).toHaveLength(2);
-      }
-      const diagnostics = [...h.memory.values()].filter(
-        (b) => b.descriptor.label === "transport diagnostic readback",
-      );
-      expect(diagnostics).toHaveLength(1);
-      expect(diagnostics[0].destroy).toHaveBeenCalledOnce();
-      h.renderer.destroy();
-    },
-  );
-
-  it("waits for the finite counter map to finish GPU work and includes that wait in each chunk timing", async () => {
-    let now = 0;
-    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
-    const h = finiteContinuationHarness({
-      parkLabel: "finite-transport-running",
-    });
-    try {
-      const pending = h.renderer.renderFrame(h.spec);
-      await flushMicrotasks();
-      expect(h.maps).toContain("finite-transport-running");
-      // submit() only queued the kernel and copies. A redundant queue fence
-      // would already have completed this work before the map was reached.
-      expect(h.dispatches).toHaveLength(0);
-      now = 37;
-      h.resume();
-      const frame = await pending;
-      expect(frame?.transport?.resolved).toBe(3);
-      expect(frame?.transport?.batchMs).toEqual([37, 0]);
-      expect(h.dispatches).toHaveLength(2);
-    } finally {
-      h.resume();
-      h.renderer.destroy();
-      clock.mockRestore();
-    }
-  });
-
-  it("reuses bounded batch scratch across AA samples and frames, while generations advance", async () => {
-    const h = finiteContinuationHarness();
-    h.spec.width = 5000;
-    const observed: number[] = [];
-    expect(
-      await h.renderer.renderFrame(h.spec, {
-        samples: 2,
-        onSample: (frame) => observed.push(frame.transport!.resolved),
-      }),
-    ).not.toBeNull();
-    const before = h.dispatches.at(-1)!.generation;
-    const scratch = [...h.memory.values()].filter(
-      (b) => b.descriptor.label === "finite-transport-work",
-    );
-    expect(scratch).toHaveLength(1);
-    // The scratch is bounded by min(this frame's rays, the hit cap) — at
-    // this 5000-ray raster the raster itself is the bound, the cap having
-    // risen past it with the band-ceiling raise.
-    expect(scratch[0].descriptor.size).toBe(
-      finiteTransportWorkBytes(
-        Math.min(5000, SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH),
-      ),
-    );
-    h.spec.width = 3;
-    expect(await h.renderer.renderFrame(h.spec)).not.toBeNull();
-    expect(h.dispatches.at(-1)!.generation).toBeGreaterThan(before);
-    expect(
-      [...h.memory.values()].filter(
-        (b) => b.descriptor.label === "finite-transport-work",
-      ),
-    ).toHaveLength(1);
-    expect(observed).toEqual([5000, 5000]);
-    expect(h.maps).not.toContain("transport diagnostic readback");
-    // Growth releases the old frame allocation; later device teardown
-    // releases the currently retained allocation through WebGPU itself.
-    h.spec.width = 6000;
-    expect(await h.renderer.renderFrame(h.spec)).not.toBeNull();
-    expect(scratch[0].destroy).toHaveBeenCalledOnce();
-    h.renderer.destroy();
-    expect(h.deviceDestroy).toHaveBeenCalledOnce();
-  });
-
-  it("keeps the zero-quantum control uninterrupted and allocates no continuation state", async () => {
-    const h = finiteContinuationHarness({ chunkPaths: 0 });
-    expect((await h.renderer.renderFrame(h.spec))?.transport).toMatchObject({
-      resolved: 3,
-      passes: 1,
-    });
-    expect(h.dispatches).toHaveLength(1);
-    expect(h.completions.filter((c) => c.transportDispatches > 0)).toEqual([
-      { kind: "fence", label: undefined, transportDispatches: 1 },
-    ]);
-    expect(
-      [...h.memory.values()].some((b) =>
-        b.descriptor.label?.startsWith("finite-transport-"),
-      ),
-    ).toBe(false);
-    h.renderer.destroy();
-  });
-
-  it("cancels while a running-counter readback is pending and starts the next frame fresh", async () => {
-    const h = finiteContinuationHarness({
-      parkLabel: "finite-transport-running",
-    });
-    const pending = h.renderer.renderFrame(h.spec);
-    await flushMicrotasks();
-    expect(h.maps).toContain("finite-transport-running");
-    h.renderer.cancel();
-    h.resume();
-    expect(await pending).toBeNull();
-    expect(h.dispatches).toHaveLength(1);
-    expect(await h.renderer.renderFrame(h.spec)).not.toBeNull();
-    expect(h.dispatches[1]).toMatchObject({ initialize: 1, generation: 2 });
-    h.renderer.destroy();
-  });
-
-  it("defers teardown and always destroys temporary diagnostic staging after cancellation", async () => {
-    const h = finiteContinuationHarness({
-      parkLabel: "transport diagnostic readback",
-    });
-    const pending = h.renderer.renderFrame(h.spec, { transportReadback: true });
-    await flushMicrotasks();
-    expect(h.maps).toContain("transport diagnostic readback");
-    const staging = [...h.memory.values()].find(
-      (b) => b.descriptor.label === "transport diagnostic readback",
-    )!;
-    h.renderer.destroy();
-    expect(h.deviceDestroy).not.toHaveBeenCalled();
-    expect(staging.destroy).not.toHaveBeenCalled();
-    h.resume();
-    expect(await pending).toBeNull();
-    expect(staging.destroy).toHaveBeenCalledOnce();
-    expect(h.deviceDestroy).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    "excess running",
-    "running escaped",
-    "never drains",
-    "unknown status",
-  ])("refuses a malformed continuation: %s", async (failure) => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const h = finiteContinuationHarness({
-      maxPaths: 2,
-      chunkPaths: 1,
-      outcome: (d) => ({
-        running:
-          failure === "excess running"
-            ? d.rayIds.length + 1
-            : failure === "running escaped" || failure === "unknown status"
-              ? 0
-              : 1,
-        statuses: d.rayIds.map(() =>
-          failure === "unknown status" ? 255 : FINITE_TRANSPORT_RUNNING,
-        ),
-      }),
-    });
-    try {
-      expect(await h.renderer.renderFrame(h.spec)).toBeNull();
-      expect(errors).toHaveBeenCalledOnce();
-      expect(h.dispatches.length).toBeLessThanOrEqual(3);
-      expect(h.dispatches.every((d) => d.replayPass === 0)).toBe(true);
-    } finally {
-      h.renderer.destroy();
-      errors.mockRestore();
-    }
-  });
-});
 
 /** The real unlit frame loop over a fake device that records every queue
  * write (target, size, bytes), the descriptor of every buffer the FRAME
@@ -5883,7 +5399,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
   });
 
   it("resumes a paused trace from the same slot list through its own running counter", async () => {
-    const h = finiteContinuationHarness({ kind: "sphereInversion" });
+    const h = sphereContinuationHarness({ kind: "sphereInversion" });
     const frame = await h.renderer.renderFrame(h.spec);
     expect(frame?.transport?.resolved).toBe(3);
     expect(frame?.transport?.continuationChunks).toBe(1);
@@ -5908,7 +5424,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     // ceiling, while the batch they sum to (600 ms) is over it. Judged per
     // submission the lane grows; judged per batch it would stay pinned.
     const chunks = new Map<number, number>();
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       outcome: (d) => {
         now += 150;
@@ -5949,7 +5465,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     // A batch whose chunks each cost 5 ms and stay running for six chunks:
     // far under the ladder's growth line, so every chunk doubles the next.
     const chunks = new Map<number, number>();
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       chunkPaths: 32,
       adaptiveSchedule: true,
@@ -5988,7 +5504,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     // under capacity, the quantum must stay at the base so the width
     // ladder keeps its base-quantum chunks to learn from.
     const seen = new Set<number>();
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       chunkPaths: 32,
       adaptiveSchedule: true,
@@ -6028,7 +5544,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     // 100 hits against a one-workgroup opening width: the first chunk
     // holds 64 rays, every trace completes at once, and the next chunk's
     // slots carry the remaining 36 rays with the fresh bit set.
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       chunkPaths: 32,
       adaptiveSchedule: true,
@@ -6062,7 +5578,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     // Ray 0 comes back PENDING at pass 0 while ray 1 keeps running; the
     // next chunk restarts ray 0 at pass 1 beside ray 1's continuation.
     let chunk = 0;
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       chunkPaths: 32,
       adaptiveSchedule: true,
@@ -6126,7 +5642,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     ) => {
       const seen = new Map<number, number>();
       let priming = primed;
-      const h = finiteContinuationHarness({
+      const h = sphereContinuationHarness({
         kind: "sphereInversion",
         chunkPaths: 32,
         adaptiveSchedule: true,
@@ -6534,7 +6050,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
 
   it("keeps a pinned quantum fixed: without the ladder every chunk runs the base", async () => {
     const chunks = new Map<number, number>();
-    const h = finiteContinuationHarness({
+    const h = sphereContinuationHarness({
       kind: "sphereInversion",
       chunkPaths: 32,
       outcome: (d) => {

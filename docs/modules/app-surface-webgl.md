@@ -252,10 +252,9 @@ they say more.
   present's last hop; coverage is read off the TRACE targets only.
   WHETHER A PACK RELINKS HAS ONE PREDICATE PER ARM FAMILY:
   `surfaceSystemVariant` (the IFS descent: fold core, fold lens, schedule,
-  xaos, posts, condensation shapes, tiling key, the fold-shaped optics
-  drop) and `forwardSystemRebuild` behind `escapeSystemRebuild` /
-  `bulbSystemRebuild` (arm, posts, trap spec and geometry, tiling, a stale
-  optics gate), and `mengerSystemRebuild` (the same for the carve, which
+  xaos, posts, condensation shapes and tiling key) and
+  `forwardSystemRebuild` behind `escapeSystemRebuild` /
+  `bulbSystemRebuild` (arm, posts, trap spec and geometry, tiling), and `mengerSystemRebuild` (the same for the carve, which
   reads no DE: its twist and levels are uniforms). Each is READ-ONLY and taken BEFORE the installs that would
   overwrite what it reads — the tiling key, the post attachment, the trap
   key — and its first difference names why. The packers rebuild exactly

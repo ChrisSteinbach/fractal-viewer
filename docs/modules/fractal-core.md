@@ -30,7 +30,7 @@ they say more.
   sit between) nor the final lens (never fed back), plane for plane in 4D
   as in 3D. Cost was document-only: every 4D consumer (chaos game, both
   flame packers' slot post block, the Surface descents and their WGSL
-  `mapUnpost4`, finite solid, escape chain) already read a general 4×4
+  `mapUnpost4`, escape chain) already read a general 4×4
   `post4`, so no frozen wire moved. A non-identity block makes the map
   non-flat (`wPostIsIdentity`); morph fades it against the identity;
   mutation carries it verbatim (no draws, so every stream is unchanged).
@@ -200,7 +200,7 @@ they say more.
   value (`clampFromSource`): a value outside it (Wood Grain's 33.6, a flat
   axis at 0, an imported `julianPower` of 5) is nudged from where it is, never
   further out, and an exact 0 scale or weight stays 0. Real domains
-  (`colorIndex`, the optics bands) keep a hard clamp. Any jitter-rule change
+  (including `colorIndex`) keep a hard clamp. Any jitter-rule change
   bumps `SEEDED_MUTATION_ALGORITHM_VERSION`, whose doc comment lists every
   version's cause. PDJ is excluded from wildcard type swaps because its
   zero-default map is constant, but an authored PDJ still mutates.
@@ -227,7 +227,6 @@ they say more.
   showcase: four corner maps under a boxfold lens, three finishes and
   one deliberately UNAUTHORED control, since a showcase that authors
   every map cannot show what absence renders) + add-transform, plus
-  nine
   `Partial<Record<Preset, …>>` SIDE TABLES main.ts's preset handler
   consumes: `PRESET_SCAFFOLDS` (4D wireframes), `PRESET_RENDER_HINTS`
   (the renderer a preset was authored for), and `PRESET_FINALS`
@@ -242,7 +241,8 @@ they say more.
   order above 1 and `analyzeEscapeSystem` refuses one that rotates into
   4D; main.ts also clears the twist, and no entry may carry one),
   `PRESET_TRAPS` (absent means CLEAR), `PRESET_SURFACE_PALETTES`
-  (set-never-clear), `PRESET_SPHERE_INVERSIONS` (absent means CLEAR) and
+  (set-never-clear), `PRESET_SPHERE_INVERSIONS` (absent means CLEAR),
+  `PRESET_GLASS` (sparse look settings, absent means Clear) and
   `PRESET_VIEWS` (saved camera + 4D rotor/slice landed with the cloud;
   absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
   keep every preset from declaring what it does not carry.

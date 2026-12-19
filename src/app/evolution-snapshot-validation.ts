@@ -42,8 +42,7 @@ import {
   SURFACE_PATTERN_KINDS,
   type SurfacePattern,
 } from "../fractal/surface-pattern";
-import { SURFACE_OPTICS_MODELS } from "../fractal/types";
-import type { DepthLift, SurfaceOptics } from "../fractal/types";
+import type { DepthLift } from "../fractal/types";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
 import {
   SURFACE_LIGHTING_MAX_LIGHTS,
@@ -242,12 +241,6 @@ const PATTERN_FIELDS = {
   scale: true,
   strength: true,
 } satisfies Fields<SurfacePattern>;
-const OPTICS_FIELDS = {
-  model: true,
-  scale: true,
-  distortion: true,
-  ior: true,
-} satisfies Fields<SurfaceOptics>;
 const W_FIELDS = {
   position: true,
   scale: true,
@@ -286,7 +279,6 @@ const TRANSFORM_FIELDS = {
   chaos: true,
   finish: true,
   surfacePattern: true,
-  optics: true,
   emitter: true,
 } satisfies Fields<Transform>;
 const SCHEDULE_FIELDS = {
@@ -526,7 +518,6 @@ const SCENE_FIELDS = {
   fogTint: true,
   fogTintStrength: true,
   groundPlane: true,
-  finiteSolid: true,
   glass: true,
   chainTwist: true,
   mengerTwist: true,
@@ -841,16 +832,6 @@ function pattern(value: unknown, path: string): void {
   finiteOptional(entry, "strength", path);
 }
 
-function optics(value: unknown, path: string): void {
-  const entry = object(value, path, OPTICS_FIELDS);
-  enumeration(
-    required(entry, "model", path),
-    SURFACE_OPTICS_MODELS,
-    `${path}.model`,
-  );
-  finiteOptional(entry, "scale", path);
-}
-
 function wPlanes(value: unknown, path: string, min: number, max: number): void {
   const planes = object(value, path, W_PLANE_FIELDS);
   for (const key of Object.keys(W_PLANE_FIELDS)) {
@@ -1044,7 +1025,6 @@ function transform(
   if (entry.finish !== undefined) finish(entry.finish, `${path}.finish`);
   if (entry.surfacePattern !== undefined)
     pattern(entry.surfacePattern, `${path}.surfacePattern`);
-  if (entry.optics !== undefined) optics(entry.optics, `${path}.optics`);
   if (entry.emitter !== undefined) shape(entry.emitter, `${path}.emitter`);
   return value as Transform;
 }
@@ -1137,18 +1117,6 @@ function trap(value: unknown, path: string): void {
  * `resolveSphereInversion`, which refuses rather than throws.
  */
 function sphereInversionBlock(value: unknown, path: string): void {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError(`${path} must be an object`);
-  }
-  jsonValue(value, path, 0);
-}
-
-/**
- * The finite-solid block's verbatim twin: same contract, same reasoning —
- * `resolveFiniteSolid` refuses rather than throws, so the crossover carries
- * the block through untouched.
- */
-function finiteSolidBlock(value: unknown, path: string): void {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new TypeError(`${path} must be an object`);
   }
@@ -1722,9 +1690,6 @@ export function assertValidEvolutionSceneSnapshot(
   if (scene.tiling !== undefined) tiling(scene.tiling, "snapshot.tiling");
   if (scene.sphereInversion !== undefined) {
     sphereInversionBlock(scene.sphereInversion, "snapshot.sphereInversion");
-  }
-  if (scene.finiteSolid !== undefined) {
-    finiteSolidBlock(scene.finiteSolid, "snapshot.finiteSolid");
   }
   if (scene.glass !== undefined) {
     const glass = object(scene.glass, "snapshot.glass", GLASS_FIELDS);

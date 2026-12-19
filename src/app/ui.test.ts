@@ -3749,10 +3749,8 @@ describe("Ui.renderTransformEditor", () => {
     // 3 Shear W — always built, just collapsed for a w-less transform like
     // this one); a plain transform has no variations, so the Variations
     // group adds no range sliders (just a menu).
-    // 32 classic rows (Opacity among them) + the three optics rows (glass
-    // index, distortion, optical scale) + the Post group's 12 channel rows +
-    // the 4D group's 8 Post W rows.
-    expect(editorSliders()).toHaveLength(55);
+    // The Post group adds 12 channel rows and 8 Post W rows.
+    expect(editorSliders()).toHaveLength(52);
   });
 
   it("pairs every rendered dynamic range and retains formatted/unit readouts", () => {
@@ -4934,7 +4932,7 @@ describe("Ui.renderTransformEditor", () => {
     // 32 classic rows (Opacity among them) + the three optics rows (glass
     // index, distortion, optical scale) + the Post group's 12 channel rows +
     // the 4D group's 8 Post W rows.
-    expect(editorSliders()).toHaveLength(55);
+    expect(editorSliders()).toHaveLength(52);
 
     ui.renderTransformEditor(null, null, 1);
     expect(document.getElementById("transformEditor")?.children).toHaveLength(
@@ -5932,7 +5930,6 @@ describe("Ui finish editor", () => {
       "plastic",
       "metal",
       "chrome",
-      "glass",
       "translucent",
     ]);
     for (const id of ids) {
@@ -6084,41 +6081,6 @@ describe("Ui finish editor", () => {
       }
     });
 
-    it("keeps a non-head transform's rows live under a general Glass solid, which reads every map", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformList(two, 1, null);
-      ui.renderTransformEditor(two[1], 1, 2);
-      ui.setSurfaceEligibility(
-        "degraded",
-        "Word-tree render",
-        "finiteSolid",
-        null,
-        undefined,
-        true,
-      );
-
-      expect(finishInputsDisabled().every((disabled) => !disabled)).toBe(true);
-      expect(finishNote().classList.contains("hidden")).toBe(true);
-    });
-
-    it("disables a non-head transform's rows under a shaped glass preset, naming the preset rule", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformList(two, 1, null);
-      ui.renderTransformEditor(two[1], 1, 2);
-      ui.setSurfaceEligibility(
-        "degraded",
-        "Finite-solid render",
-        "finiteSolid",
-      );
-
-      expect(finishInputsDisabled().every((disabled) => disabled)).toBe(true);
-      expect(finishNote().textContent).toMatch(
-        /Glass presets shade every cell/,
-      );
-    });
-
     it("keeps the head transform's rows live on the same document", () => {
       const ui = new Ui(document);
       ui.bind(noopHandlers());
@@ -6243,294 +6205,6 @@ describe("Ui finish editor", () => {
       ui.setSurfaceEligibility("ineligible", "not marchable", null);
       expect(finishInputsDisabled()).toEqual(Array(8).fill(true));
       expect(finishNote().textContent).toContain("not marchable");
-    });
-  });
-
-  // The optics rows — the third material sibling's UI, one bundle pick and
-  // two sliders over. The contract under test: Glass materializes ONLY the
-  // model (the classic finish fields stay absent), the rows are dormant
-  // until a model exists, a drag opt-ins visibly and a drag back to the
-  // classic number removes the field (and the object), and every legacy
-  // bundle keeps its pre-optics meaning.
-  describe("Ui optics editor", () => {
-    function opticsSlider(label: string): HTMLInputElement {
-      const slider = [
-        ...document.querySelectorAll<HTMLInputElement>(
-          "#transformEditor .optics-row input[type=range]",
-        ),
-      ].find((s) => s.getAttribute("aria-label") === label);
-      if (!slider) throw new Error(`No optics slider ${label}`);
-      return slider;
-    }
-
-    function opticsReadout(label: string): HTMLElement {
-      const slider = opticsSlider(label);
-      const row = slider.closest(".optics-row");
-      const readout = row?.querySelector<HTMLElement>(".value");
-      if (!readout) throw new Error("No optics readout");
-      return readout;
-    }
-
-    function opticsRows(): HTMLInputElement[] {
-      return [
-        ...document.querySelectorAll<HTMLInputElement>(
-          "#transformEditor .optics-row input[type=range]",
-        ),
-      ];
-    }
-
-    function dragOptics(label: string, value: string): void {
-      const slider = opticsSlider(label);
-      slider.value = value;
-      slider.dispatchEvent(new Event("input"));
-    }
-
-    it("shows the Glass bundle and the two dormant rows for a map that authors no optics", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformEditor(plain, 0, 1);
-
-      expect(bundleSelect().value).toBe("classic");
-      expect(opticsSlider("Optics Glass index").value).toBe("1.45");
-      expect(opticsReadout("Optics Glass index").textContent).toBe("1.45");
-      expect(opticsSlider("Optics Distortion").value).toBe("0");
-      expect(opticsSlider("Optics Optical scale").value).toBe("26");
-      expect(opticsReadout("Optics Optical scale").textContent).toBe("1.00");
-      // Dormant while no optics model is authored: the leaves have nothing
-      // to tune, and the bundle is the visible way to opt in.
-      expect(opticsRows().every((s) => s.disabled)).toBe(true);
-    });
-
-    it("picking Glass materializes only the dielectric model, reads Glass, and wakes the rows", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(plain, 0, 1);
-
-      pickBundle("glass");
-
-      const geometry = lastGeometry(handlers);
-      expect(geometry.optics).toEqual({ model: "dielectric" });
-      expect(geometry.finish).toBeUndefined();
-      expect(bundleSelect().value).toBe("glass");
-      expect(opticsRows().every((s) => !s.disabled)).toBe(true);
-    });
-
-    it("drags a distortion value in, and dragging back to 0 removes optics outright", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(plain, 0, 1);
-
-      pickBundle("glass");
-      dragOptics("Optics Distortion", "0.08");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        distortion: 0.08,
-      });
-
-      dragOptics("Optics Distortion", "0");
-      const last = lastGeometry(handlers);
-      expect(last).toHaveProperty("optics");
-      // The leaf is gone but the model spine stays — the qualified Glass
-      // default is real data, not absence. The bundle still names it.
-      expect(last.optics).toEqual({ model: "dielectric" });
-      expect(bundleSelect().value).toBe("glass");
-    });
-
-    it("drags a glass index in, and dragging back to the qualified 1.45 removes the field", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(plain, 0, 1);
-
-      pickBundle("glass");
-      dragOptics("Optics Glass index", "1.7");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        ior: 1.7,
-      });
-
-      // Back to the qualified default: the leaf is gone, the model spine
-      // stays — the same removal rule the distortion row rides, at the
-      // index's own classic value.
-      dragOptics("Optics Glass index", "1.45");
-      expect(lastGeometry(handlers).optics).toEqual({ model: "dielectric" });
-      expect(bundleSelect().value).toBe("glass");
-
-      // The band's edges are reachable, and a first drag on a dormant row
-      // opts in exactly like the distortion row's.
-      dragOptics("Optics Glass index", "1.01");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        ior: 1.01,
-      });
-      dragOptics("Optics Glass index", "3");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        ior: 3,
-      });
-    });
-
-    it("maps the scale slider through its logarithmic grid, 1 landing exactly on the middle position", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(
-        { ...plain, optics: { model: "dielectric" } },
-        0,
-        1,
-      );
-
-      // Position 26 is the band's exact geometric centre: 1.
-      dragOptics("Optics Optical scale", "26");
-      expect(lastGeometry(handlers).optics).toEqual({ model: "dielectric" });
-
-      dragOptics("Optics Optical scale", "0");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        scale: 0.01,
-      });
-      dragOptics("Optics Optical scale", "52");
-      expect(lastGeometry(handlers).optics).toEqual({
-        model: "dielectric",
-        scale: 100,
-      });
-    });
-
-    it("picking a non-glass bundle clears authored optics", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(
-        { ...plain, optics: { model: "dielectric", distortion: 0.1 } },
-        0,
-        1,
-      );
-      expect(bundleSelect().value).toBe("glass");
-
-      pickBundle("matte");
-      const last = lastGeometry(handlers);
-      expect(last.optics).toBeUndefined();
-      expect(last.finish).toEqual({ specular: 0 });
-      expect(opticsRows().every((s) => s.disabled)).toBe(true);
-    });
-
-    it("keeps the Translucent bundle's legacy meaning: finish numbers only, never optics", () => {
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(plain, 0, 1);
-
-      pickBundle("translucent");
-
-      const geometry = lastGeometry(handlers);
-      expect(geometry.optics).toBeUndefined();
-      expect(geometry.finish).toEqual(
-        expect.objectContaining({ transmit: 0.35, reflect: 0.5 }),
-      );
-      expect(bundleSelect().value).toBe("translucent");
-    });
-
-    it("names a scale drift Glass, not Custom — the model is the bundle's spine", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformEditor(
-        { ...plain, optics: { model: "dielectric", scale: 3 } },
-        0,
-        1,
-      );
-      expect(bundleSelect().value).toBe("glass");
-    });
-
-    function opticsNote(): HTMLElement {
-      const note = document.querySelector<HTMLElement>("#transformOpticsNote");
-      if (!note) throw new Error("No optics note");
-      return note;
-    }
-
-    it("directs the optics note at the document: classic on an unknown route", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformEditor(plain, 0, 1);
-      expect(opticsNote().textContent).toBe(
-        "This scene keeps the classic finish: glass resolves inside a Glass solid (Scene / Look) and on emitter-only scenes.",
-      );
-    });
-
-    it("rewrites the optics note live as the eligibility outlook changes", () => {
-      const ui = new Ui(document);
-      ui.bind(noopHandlers());
-      ui.renderTransformEditor(plain, 0, 1);
-
-      ui.setSurfaceEligibility("eligible", null, "ifs", null, {
-        resolves: "closed-solid",
-        sliceCoupled: false,
-      });
-      expect(opticsNote().textContent).toBe(
-        "This emitter scene's glass resolves on the closed-solid transport at the next Surface entry.",
-      );
-
-      ui.setSurfaceEligibility("eligible", null, "ifs4", null, {
-        resolves: "closed-solid",
-        sliceCoupled: true,
-      });
-      expect(opticsNote().textContent).toBe(
-        "This emitter scene's glass resolves at the saved slice pose; scrubbing the slice away leaves it unresolved.",
-      );
-
-      ui.setSurfaceEligibility("eligible", null, "finiteSolid", null, {
-        resolves: "finite-cells",
-      });
-      expect(opticsNote().textContent).toBe(
-        "This scene's glass resolves: the finite-cell transport walks the construction's cells exactly.",
-      );
-
-      ui.setSurfaceEligibility("eligible", null, "escape");
-      expect(opticsNote().textContent).toBe(
-        "This scene keeps the classic finish: glass resolves inside a Glass solid (Scene / Look) and on emitter-only scenes.",
-      );
-    });
-
-    it("names the authored Glass's vacuous state at the pick on a non-resolving scene", () => {
-      // The panel-ia dormant-beside-reason rule, AT the pick: a Glass bundle
-      // pick on a general IFS materializes the model, and the note beside the
-      // rows must say that THIS map's glass renders classic here — not only
-      // the scene-level sentence about where glass resolves.
-      const handlers = noopHandlers();
-      const ui = new Ui(document);
-      ui.bind(handlers);
-      ui.renderTransformEditor(plain, 0, 1);
-      expect(opticsNote().textContent).toBe(
-        "This scene keeps the classic finish: glass resolves inside a Glass solid (Scene / Look) and on emitter-only scenes.",
-      );
-
-      pickBundle("glass");
-      expect(lastGeometry(handlers).optics).toEqual({ model: "dielectric" });
-      expect(opticsNote().textContent).toBe(
-        "Glass is authored but this scene renders it classic: transmission needs a Glass solid (Scene / Look) or emitter-only scene.",
-      );
-
-      // Every resolving outlook outranks the authored state: the note
-      // describes the boundary the document sits on, not the pick.
-      ui.setSurfaceEligibility("eligible", null, "finiteSolid", null, {
-        resolves: "finite-cells",
-      });
-      expect(opticsNote().textContent).toBe(
-        "This scene's glass resolves: the finite-cell transport walks the construction's cells exactly.",
-      );
-
-      // Dropping the model (any non-glass bundle clears it) returns the note
-      // to the plain classic sentence — after the document's own outlook
-      // reverts, which the refresh rides.
-      pickBundle("matte");
-      expect(lastGeometry(handlers).optics).toBeUndefined();
-      ui.setSurfaceEligibility("eligible", null, "ifs", null, {
-        resolves: false,
-      });
-      expect(opticsNote().textContent).toBe(
-        "This scene keeps the classic finish: glass resolves inside a Glass solid (Scene / Look) and on emitter-only scenes.",
-      );
     });
   });
 });
@@ -8044,9 +7718,9 @@ describe("Ui render mode switch", () => {
 
     ui.setSurfaceEligibility(
       "ineligible",
-      "Finite-solid scene refused: map 1 carries variations; the cell decomposition is pure affine",
+      "Sphere inversion: glass uses a zero-thickness slice",
     );
-    expect(modeBtn("surface").title).toContain("map 1 carries variations");
+    expect(modeBtn("surface").title).toContain("zero-thickness slice");
 
     // The bounce's own path: exit to points, then refresh in the returned
     // mode (deactivate → refreshUi → refreshSurfaceEligibility), then a
@@ -8055,10 +7729,10 @@ describe("Ui render mode switch", () => {
     ui.updateLabels(initialState(true));
     ui.setSurfaceEligibility(
       "ineligible",
-      "Finite-solid scene refused: map 1 carries variations; the cell decomposition is pure affine",
+      "Sphere inversion: glass uses a zero-thickness slice",
     );
     expect(modeBtn("surface").title).toBe(
-      "Surface render unavailable: Finite-solid scene refused: map 1 carries variations; the cell decomposition is pure affine",
+      "Surface render unavailable: Sphere inversion: glass uses a zero-thickness slice",
     );
     expect(modeBtn("surface").disabled).toBe(true);
 
@@ -8067,7 +7741,7 @@ describe("Ui render mode switch", () => {
       new Event("pointerdown", { bubbles: true }),
     );
     const toast = document.getElementById("toast") as HTMLElement;
-    expect(toast.textContent).toContain("map 1 carries variations");
+    expect(toast.textContent).toContain("zero-thickness slice");
   });
 
   it.each([
@@ -11101,7 +10775,7 @@ describe("Ui 4D surface session controls", () => {
       false,
     );
     expect(el("automaticMotionParkedHint").textContent).toContain(
-      "setting resumes in Points or Solid",
+      "Surface pauses automatic motion while rendering settles",
     );
     expect(
       (el("autoMotionToggle") as HTMLInputElement).getAttribute(

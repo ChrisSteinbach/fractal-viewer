@@ -13,13 +13,7 @@ import { doubleRotation, sierpinskiTetrahedron, swirlFlame } from "./presets";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
-import {
-  SURFACE_OPTICS_DISTORTION_CEILING,
-  SURFACE_OPTICS_IOR_CEILING,
-  SURFACE_OPTICS_IOR_FLOOR,
-  SURFACE_OPTICS_SCALE_CEILING,
-  SURFACE_OPTICS_SCALE_FLOOR,
-} from "./surface-optics";
+
 import { VARIATION_TYPES } from "./types";
 import type { Transform } from "./types";
 
@@ -1278,174 +1272,6 @@ describe("mutateSystem surface pattern", () => {
   });
 });
 
-describe("mutateSystem optics", () => {
-  const optickedMap: Transform = {
-    id: 0,
-    position: [0, 0.8, 0],
-    rotation: [0, 0, 0],
-    scale: [0.5, 0.5, 0.5],
-    optics: { model: "dielectric", scale: 1.5 },
-  };
-
-  it("keeps the model discrete and jitters a present scale within the resolver's band", () => {
-    const base = system({
-      transforms: [optickedMap, ...sierpinskiTetrahedron().slice(1)],
-    });
-    let sawChange = false;
-    for (let seed = 0; seed < 10; seed++) {
-      for (const wildcard of [false, true]) {
-        const optics = mutateSystem(base, mulberry32(seed), { wildcard })
-          .transforms[0].optics!;
-        expect(optics.model, `seed ${seed} wildcard=${wildcard}`).toBe(
-          "dielectric",
-        );
-        expect(
-          optics.scale,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeGreaterThanOrEqual(SURFACE_OPTICS_SCALE_FLOOR);
-        expect(
-          optics.scale,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeLessThanOrEqual(SURFACE_OPTICS_SCALE_CEILING);
-        if (optics.scale !== 1.5) sawChange = true;
-      }
-    }
-    expect(sawChange).toBe(true);
-  });
-
-  it("never materializes an absent optics block, wildcard included, and preserves sparsity", () => {
-    const plain = system();
-    const sparse = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric" } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    for (const wildcard of [false, true]) {
-      const plainMutant = mutateSystem(plain, mulberry32(4), { wildcard });
-      for (const transform of plainMutant.transforms) {
-        expect("optics" in transform).toBe(false);
-      }
-      const optics = mutateSystem(sparse, mulberry32(4), { wildcard })
-        .transforms[0].optics!;
-      expect(optics).toEqual({ model: "dielectric" });
-      expect("scale" in optics).toBe(false);
-    }
-  });
-
-  it("jitters a present distortion within its band and never materializes an absent one", () => {
-    const base = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric", distortion: 0.08 } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    let sawChange = false;
-    for (let seed = 0; seed < 10; seed++) {
-      for (const wildcard of [false, true]) {
-        const optics = mutateSystem(base, mulberry32(seed), { wildcard })
-          .transforms[0].optics!;
-        expect(
-          optics.distortion,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeGreaterThanOrEqual(0);
-        expect(
-          optics.distortion,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeLessThanOrEqual(SURFACE_OPTICS_DISTORTION_CEILING);
-        if (optics.distortion !== 0.08) sawChange = true;
-      }
-    }
-    expect(sawChange).toBe(true);
-    // A present zero never gains a bend it was not authored with, and an
-    // absent distortion stays absent.
-    const straight = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric", distortion: 0 } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    const absent = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric", scale: 1.5 } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    for (const wildcard of [false, true]) {
-      expect(
-        mutateSystem(straight, mulberry32(7), { wildcard }).transforms[0]
-          .optics!.distortion,
-      ).toBe(0);
-      expect(
-        "distortion" in
-          mutateSystem(absent, mulberry32(7), { wildcard }).transforms[0]
-            .optics!,
-      ).toBe(false);
-    }
-  });
-
-  it("jitters a present glass index within its band and never materializes an absent one", () => {
-    const base = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric", ior: 1.7 } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    let sawChange = false;
-    for (let seed = 0; seed < 10; seed++) {
-      for (const wildcard of [false, true]) {
-        const optics = mutateSystem(base, mulberry32(seed), { wildcard })
-          .transforms[0].optics!;
-        // The jitter stays inside the resolver's band — the resolved
-        // index pair stays a pair of valid, distinct-in-principle media;
-        // the mutator clamps, the resolver still refuses nothing here.
-        expect(
-          optics.ior,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeGreaterThanOrEqual(SURFACE_OPTICS_IOR_FLOOR);
-        expect(
-          optics.ior,
-          `seed ${seed} wildcard=${wildcard}`,
-        ).toBeLessThanOrEqual(SURFACE_OPTICS_IOR_CEILING);
-        if (optics.ior !== 1.7) sawChange = true;
-      }
-    }
-    expect(sawChange).toBe(true);
-    // An absent index stays absent, never a synthesized default.
-    const absent = system({
-      transforms: [
-        { ...optickedMap, optics: { model: "dielectric", scale: 1.5 } },
-        ...sierpinskiTetrahedron().slice(1),
-      ],
-    });
-    for (const wildcard of [false, true]) {
-      expect(
-        "ior" in
-          mutateSystem(absent, mulberry32(7), { wildcard }).transforms[0]
-            .optics!,
-      ).toBe(false);
-    }
-  });
-
-  it("clones the optics object without aliasing, final transform included", () => {
-    const finalOptics = { model: "dielectric" as const, scale: 2 };
-    const base = system({
-      transforms: [optickedMap, ...sierpinskiTetrahedron().slice(1)],
-      finalTransform: {
-        id: 0,
-        position: [0, 0, 0],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
-        optics: finalOptics,
-      },
-    });
-    const mutant = mutateSystem(base, mulberry32(8));
-    expect(mutant.transforms[0].optics).not.toBe(optickedMap.optics);
-    expect(mutant.finalTransform!.optics).toEqual(finalOptics);
-    expect(mutant.finalTransform!.optics).not.toBe(finalOptics);
-  });
-});
-
 describe("chaos row mutation", () => {
   const chiBase = system({
     transforms: sierpinskiTetrahedron().map((t, i) => ({
@@ -1692,16 +1518,14 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v15 output behind the algorithm version", () => {
+  it("pins the complete v16 output behind the algorithm version", () => {
     // Deliberate versioned output changes: v3 88abb300 -> v4 57a19825 -> v5
     // d57d3022 -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd ->
     // v10 1607b43a -> v11 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14
-    // f65353ab -> v15. Every value in this fixture sits inside its slider
-    // span, so v15's movement is only the version-fed stream seed: with the
-    // number held at 14, the v15 rule still produced f65353ab.
+    // f65353ab -> v15 46d75ce6. Removing map optics changes the v16 seed.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("46d75ce6");
+    ).toBe("f086cecc");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {

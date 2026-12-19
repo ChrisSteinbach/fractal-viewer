@@ -138,7 +138,6 @@ import { resolveTwist } from "./twist";
 import type { TwistAuthored } from "./twist";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
 import { transformFadesAtRoot } from "./surface-opacity";
-import { DIELECTRIC_IOR } from "./surface-dielectric";
 import {
   PATTERN_DEFAULT_SCALE,
   resolveSurfacePattern,
@@ -146,7 +145,6 @@ import {
 import type {
   ShapeTrap,
   SurfaceFinish,
-  SurfaceOptics,
   SurfacePattern,
   SymmetryParams,
   Transform,
@@ -1976,43 +1974,6 @@ function lerpSurfacePattern(
 }
 
 /**
- * The optical model's morph ({@link SurfaceOptics} — `lerpSurfacePattern`'s
- * rule without the strength fade, because the transport has no per-slot
- * weight to fade): the model is DISCRETE, so its boundary must be defined —
- * same model on both sides (including both absent) lerps `scale`
- * continuously through the default-1 fallback, `distortion` through the
- * default-0 fallback (the straight state) and `ior` through the qualified
- * `DIELECTRIC_IOR` fallback (absent on one side morphs
- * default <-> authored, endpoint-exact, sparse when both sides omit it); a
- * model CHANGE is a different optical object with no meaningful midpoint,
- * so the whole block pops at t = 0.5 — the pattern's own family-change
- * rule, minus the strength ramp it has and optics has no use for. Both
- * sides absent stays absent (never a synthesized block); endpoints are
- * exact by {@link lerpSystem}'s by-reference returns. The ior lerp stays
- * inside the resolver's band by convexity: both endpoints in band, the
- * interpolation strictly between them (t = 0/1 return the endpoints'
- * authored-or-default values exactly).
- */
-function lerpSurfaceOptics(
-  a: SurfaceOptics | undefined,
-  b: SurfaceOptics | undefined,
-  t: number,
-): SurfaceOptics | undefined {
-  if (a === b) return a;
-  if (a === undefined && b === undefined) return undefined;
-  if (a?.model !== b?.model) return t < 0.5 ? a : b;
-
-  const result: SurfaceOptics = { model: a!.model };
-  const scale = lerpOptional(a?.scale, b?.scale, 1, t);
-  if (scale !== undefined) result.scale = scale;
-  const distortion = lerpOptional(a?.distortion, b?.distortion, 0, t);
-  if (distortion !== undefined) result.distortion = distortion;
-  const ior = lerpOptional(a?.ior, b?.ior, DIELECTRIC_IOR, t);
-  if (ior !== undefined) result.ior = ior;
-  return result;
-}
-
-/**
  * The per-transform POST-AFFINE's morph: each of the nine matrix entries
  * and three translation components lerps with the IDENTITY as the absent
  * side's fallback — the fold lengths' rule (the classic value, never a
@@ -2123,9 +2084,6 @@ function lerpTransformPair(
     t,
   );
   if (surfacePattern !== undefined) result.surfacePattern = surfacePattern;
-
-  const optics = lerpSurfaceOptics(a.optics, b.optics, t);
-  if (optics !== undefined) result.optics = optics;
 
   return result;
 }
