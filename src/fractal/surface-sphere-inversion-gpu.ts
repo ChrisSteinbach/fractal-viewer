@@ -404,6 +404,14 @@ export function sphereInversionWgslSource(
   )
     throw new RangeError("sphereInversionWgslSource: shape out of range");
   const V = dim === 3 ? "vec3f" : "vec4f";
+  // A vec4 dot can round xyz differently even at w = 0. Deep inversions
+  // magnify that difference in the folded seed's membership value. abs
+  // preserves the squared norm and keeps the flat dot independent of the
+  // vec4 reduction on Chrome 159 (docs/gpu-bench-surface.md).
+  const foldDistance2 =
+    dim === 3
+      ? "dot(dv, dv)"
+      : "select(dot(dv, dv), dot(abs(dv.xyz), abs(dv.xyz)), dv.w == 0.0)";
   const T = workgroupTable ? "siTableWg" : "siTable";
   const center = dim === 3 ? `${T}[i].xyz` : `${T}[2u * i]`;
   const radius = dim === 3 ? `${T}[i].w` : `${T}[2u * i + 1u].x`;
@@ -511,7 +519,7 @@ fn siEstimate(q: ${V}) -> SiResult {
         }
         if (bestJ >= 0) {
           let dv = x - siCenter(u32(bestJ));
-          let d2 = dot(dv, dv);
+          let d2 = ${foldDistance2};
           let rj = siRadius(u32(bestJ));
           if (d2 < rj * rj) {
             found = bestJ;
@@ -526,7 +534,7 @@ fn siEstimate(q: ${V}) -> SiResult {
           continue;
         }
         let dv = x - siCenter(j);
-        let d2 = dot(dv, dv);
+        let d2 = ${foldDistance2};
         let rj = siRadius(j);
         if (d2 < rj * rj) {
           found = i32(j);

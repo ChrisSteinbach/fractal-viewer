@@ -630,6 +630,21 @@ plan expected a real driver might be, and still 1.9× under the slack.
 
 The flat reduction agreed to `maxDelta = 0` on all 700 queries.
 
+On December 20, 2026, Chrome 159 on the RX 7900 XTX produced 10 mismatches
+on the same 700 queries, with a maximum difference of `3.475e-5`. Chrome 158
+had returned identical values on that card. Both kernels classified all ten
+as members. The differing values were the folded seed distances carried
+by the membership signal. A four-component dot product can sum the first
+three squares differently even when the last component is zero.
+
+Adding the fourth square last fixed that comparison but changed the
+rotated Glass Cross Pearls frame. Both 4D fold searches now retain the
+four-component dot product for nonzero W and use a three-component dot
+product for zero W. Taking absolute values before squaring keeps the two
+reductions independent on this driver. Without it, selecting the 3D dot
+still left all ten mismatches. The maximum difference fell to `1.1921e-7`
+and all 700 passed the original `1e-6` tolerance.
+
 March rows:
 
 - `siOct6Kiss3`: 189/189 GPU/CPU hits of 5,184 rays, `maxAbsT` 6.49e-3.
