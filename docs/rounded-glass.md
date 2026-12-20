@@ -330,9 +330,9 @@ estimator rows and four exact transport rows on the quiet RX 7900 XTX.
 The built app also loaded the old scene-level and per-map glass links
 in Points and copied their original transforms.
 
-The production entry chunk fell from 2,824.40 to 2,587.14 kB (−8.4%),
-or 817.76 to 747.94 kB gzip. The Surface leg worker fell from 907.34 to
-756.51 kB. The PWA precache shrank from 5,370.72 to 4,988.69 KiB.
+The production entry chunk fell from 2,824.40 to 2,587.21 kB (−8.4%),
+or 817.76 to 747.97 kB gzip. The Surface leg worker fell from 907.34 to
+756.58 kB. The PWA precache shrank from 5,370.72 to 4,988.84 KiB.
 
 ## Live app
 
