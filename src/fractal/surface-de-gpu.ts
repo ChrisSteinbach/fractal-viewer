@@ -5002,23 +5002,12 @@ export interface SurfaceGpuShadeParams {
    * offset the calibration quartet would take — 240 under pattern+optics,
    * 224 under optics alone (`SURFACE_GPU_SHADE_OPTICS_BYTES` doc). Present
    * EXACTLY when the shade kernel was generated with the optics gate.
-   * `[0]` is the replay-pass index; `[1..3]` are reserved and packed 0.
+   * `[0]` is the replay-pass index; `[1]` is the pass count. The last two lanes stay zero.
    * Refuses to combine with the lighting tail (the codegen refuses that
    * pair too — both own the hit path's output). Absent — every caller
    * predating the transport — keeps the buffer byte for byte.
    */
   transport?: [number, number];
-  /**
-   * The curved solid's canonical-pose word, packed into the transport
-   * member's first reserved slot (`transport.z`) — `shade.transport.z` is
-   * exactly what the 4D closed-solid field's fast gate reads, so the flag
-   * is live per pass with the replay-pass word it rides. Present ONLY
-   * with `transport` (the member is the flag's only carrier); a 4D
-   * closed-solid kernel emitted without the fast body never reads the
-   * word, so packing it there is harmless and 0 is the byte-identical
-   * default.
-   */
-  transportCanonical?: boolean;
   /**
    * The pentagrid floor's 32-float wire (`packFloorPentagridUniforms`'s
    * output, the spec's once-per-build `pentagridWire`), packed as the
@@ -5118,11 +5107,7 @@ export function packSurfaceGpuShade(shade: SurfaceGpuShadeParams): ArrayBuffer {
     const transportOffset = 224 + (calibration ? 16 : 0);
     view.setFloat32(transportOffset, transport[0], true);
     view.setFloat32(transportOffset + 4, transport[1], true);
-    view.setFloat32(
-      transportOffset + 8,
-      shade.transportCanonical ? 1 : 0,
-      true,
-    );
+    view.setFloat32(transportOffset + 8, 0, true);
     view.setFloat32(transportOffset + 12, 0, true);
   }
   if (shade.lighting) {
@@ -10878,26 +10863,8 @@ ${surfacePatternShadeSourceWgsl()}`
   // light/specular product there, re-encode for the canvas.
   let linBase = pow(base, vec3f(2.2));
   var col = pow(linBase * lit + vec3f(specular * shadow), vec3f(1.0 / 2.2));`;
-  // The mesh band's interior stride rule (the declared-resolution
-  // treatment): inside the declared solid (f < 0) the stride caps at the
-  // declared cell radius — |f| overstates the clearance there (the
-  // blanket's constant -2r, the deep nodes' sd - r) — while outside it is
-  // the certified bound and steps unchanged. Absent, the line is today's
-  // text byte for byte.
   const solidMeshStrideLineWgsl = "abs(f) * params.stepScale";
-  // The closed-solid field's emission, per dimension. In 3D it is the
-  // condensation term at the root (the signed certified bound the primary
-  // march reads). In 4D the term's hypot form is a distance to the shape
-  // flat and reads ZERO throughout its interior — no negative region for
-  // a signed traversal — so the 4D field is the ADDITIVE-PENALTY form
-  // (condensation-de.ts's condensationSignedDistance4, mirrored):
-  // sigmaMin · sdShape + |local w|, union min — the textbook max-form
-  // intersection SDF is REFUSED here, because at w = 0 it reads
-  // max(sd, 0) = 0 inside (a zero-thickness member kills the negative
-  // region); the penalty form is exact at the canonical pose where the
-  // member's measure vanishes identically and degrades to honest
-  // refusals off it. Graph-directed selection and hybrid schedules are
-  // refused for this backend, so the emitter loop needs neither gate.
+  // Evaluate the signed field and membership at the same lifted point.
   const siLift = core === "sphereInv4" ? "liftSphereInv4(p)" : "p";
   const transportSolidFieldWgsl = `// The sphere-inversion SIGNED field (opticsBackend "sphereInversion") —
 // sphere-inversion-de${core4 ? "-4d" : ""}.ts's sphereInversionSignedDistance${core4 ? "4" : ""} in f32

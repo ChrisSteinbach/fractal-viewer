@@ -746,9 +746,7 @@ interface SurfaceStateProbe {
   mode: RenderMode;
   /** Which engine owns the session — null outside surface mode. */
   engine: "compute" | "webgl" | null;
-  /** The session's decided optical boundary backend — null outside
-   * surface mode. `"finiteSolid"` marks the finite cores' DDA backend,
-   * compute-only. */
+  /** Only exact sphere inversion uses an optical boundary query. */
   opticsBackend: "sphereInversion" | null;
   /** The renderer actually executing this surface session. */
   backend: { label: string | null; software: boolean } | null;

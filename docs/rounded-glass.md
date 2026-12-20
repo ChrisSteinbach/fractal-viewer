@@ -326,12 +326,13 @@ The two exact Pearls frames were pixel-identical to a fresh build of the
 pre-removal main branch at 960 × 540 and one antialias sample on the same
 adapter. Each preset's share link and three-band PNG matched its own
 single-band reference. The full Surface agreement suite passed with 167
-estimator rows and four exact transport rows on the quiet RX 7900 XTX. The built app also loaded the old scene-level and
-per-map glass links in Points and copied their original transforms.
+estimator rows and four exact transport rows on the quiet RX 7900 XTX.
+The built app also loaded the old scene-level and per-map glass links
+in Points and copied their original transforms.
 
-The production entry chunk fell from 2,824.40 to 2,587.15 kB (−8.4%),
-or 817.76 to 747.93 kB gzip. The Surface leg worker fell from 907.34 to
-756.51 kB. The PWA precache shrank from 5,370.72 to 4,988.70 KiB.
+The production entry chunk fell from 2,824.40 to 2,587.14 kB (−8.4%),
+or 817.76 to 747.94 kB gzip. The Surface leg worker fell from 907.34 to
+756.51 kB. The PWA precache shrank from 5,370.72 to 4,988.69 KiB.
 
 ## Live app
 

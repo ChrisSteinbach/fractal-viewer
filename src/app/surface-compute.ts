@@ -3450,14 +3450,7 @@ export interface SurfaceComputeRendererInit {
    * pair. */
   transportPipeline: GPUComputePipeline | null;
   transportPipelineNoSlab: GPUComputePipeline | null;
-  /** The 4D closed-solid glass session's built solid (`condensationSolidFor`
-   * kept past the wire): the canonical-pose fast body's per-pass gate is
-   * `condensationSolidPoseAdmission4` on the LIVE pose, which needs the
-   * maps and emitters the wire alone does not carry. Null for every other
-   * session. */
-  /** Finite optics only: processed paths per continuation submission.
-   * Zero preserves the uninterrupted diagnostic pipeline. */
-  /** Sphere-inversion glass only: the same continuation over the generic
+  /** Sphere-inversion glass only: continuation over the generic
    * path stride, on binding 16. Omitted selects the production quantum;
    * zero is the uninterrupted equivalence control. */
   sphereInversionTransportChunkPaths?: number;
@@ -5155,10 +5148,6 @@ export class SurfaceComputeRenderer {
   readonly adapterLabel: string | undefined;
   /** See {@link SurfaceComputeRendererInit.software}. */
   readonly software: boolean;
-  /** The 4D closed-solid session's built solid (init.condensationSolid4):
-   * the canonical-pose fast body's per-pass gate reads the LIVE pose
-   * against it every spec assembly. Null elsewhere; {@link setSystem}
-   * re-derives it with the target it swaps in. */
 
   /** Public over a NAMED init object rather than private over sixteen
    * positional GPU resources — see {@link SurfaceComputeRendererInit} for
@@ -6566,13 +6555,6 @@ export class SurfaceComputeRenderer {
     // replay lane can re-pack the SAME uniform with a new replay-pass word
     // per pass — the transport word is the one per-pass quantity, and the
     // write is 240/256 B against the dispatch it schedules.
-    // THE CURVED SOLID'S CANONICAL-POSE WORD rides the same member's first
-    // reserved slot: the 4D session's fast body dispatches exactly when
-    // the LIVE pose passes `condensationSolidPoseAdmission4` (zero slab,
-    // a w-preserving rotor, every map and emitter w-untouched and fixing
-    // w0) — recomputed per frame like every other view4 quantity, so a
-    // scrub off the canonical pose falls back to the general body
-    // mid-session and back.
     const shadeParamsBase: SurfaceGpuShadeParams = {
       invProjView: spec.invProjView,
       lightDir: spec.lightDir,
