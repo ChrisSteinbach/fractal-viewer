@@ -1,4 +1,4 @@
-import { presetTransforms } from "../fractal/presets";
+import { PRESET_RENDER_HINTS, presetTransforms } from "../fractal/presets";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { clearCompositionBlocks, presetLoadState } from "./preset-load";
 import {
@@ -9,6 +9,22 @@ import {
 } from "./state";
 
 describe("presetLoadState", () => {
+  it.each([
+    ["glassSwirl", { look: "colored" }],
+    ["glassMenger", { look: "sealed" }],
+    ["glassMenger4", undefined],
+    ["glassPearls", undefined],
+    ["glassPearls4", undefined],
+  ] as const)("opens %s in Glass with its own look", (preset, settings) => {
+    const previous = initialState(true);
+    previous.glass = { look: "colored", surroundings: "scene" };
+
+    const loaded = presetLoadState(previous, preset);
+
+    expect(PRESET_RENDER_HINTS[preset]).toBe("glass");
+    expect(loaded.glass).toEqual(settings);
+  });
+
   it("installs the preset's own transforms", () => {
     const loaded = presetLoadState(initialState(true), "menger");
 

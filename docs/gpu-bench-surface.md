@@ -785,7 +785,7 @@ RE-MEASURED on 2026-10-14 under the owned primary (the signed backends'
 entry rule; `docs/surface-dielectric-transport.md`), same box and flags.
 The legs' fixtures now carry `ownsPrimary` — the trace opens with the
 query's own crossing at the march's hit instead of the split — and the
-curved-solid legs' ULP ensemble (`ulpEnsemble: true`), because the
+ULP ensemble now used for all four sphere-inversion legs, because the
 owned-primary chain visits mid-trace anchored restarts beside the
 near-kissing tangencies where the twin's OWN answers bifurcate across one
 f32 ulp of the origin (measured on the near-cusp chain: three neighbours
