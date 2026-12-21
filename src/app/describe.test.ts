@@ -343,3 +343,34 @@ describe("describeScene", () => {
     expect(text).not.toContain("lens");
   });
 });
+
+describe("describeScene's floor clause (the scene's one floor)", () => {
+  const FLOOR = "standing on an endless floor";
+
+  it("names a floor Solid draws", () => {
+    const base = doc();
+    const state = doc({ solid: { ...base.solid, floorEnabled: true } });
+    expect(describeOf(state, "solid")).toContain(FLOOR);
+  });
+
+  it("names a floor Surface draws", () => {
+    expect(describeOf(doc({ groundPlane: true }), "surface")).toContain(FLOOR);
+  });
+
+  it("names the floor Glass draws with the scene's surroundings", () => {
+    const state = doc({ groundPlane: true, glass: { surroundings: "scene" } });
+    expect(describeOf(state, "glass")).toContain(FLOOR);
+  });
+
+  it("leaves Glass's studio floor to the backdrop phrase", () => {
+    const text = describeOf(doc({ groundPlane: true }), "glass");
+    expect(text).not.toContain(FLOOR);
+    expect(text).toContain("above a checkered studio floor");
+  });
+
+  it("never names a floor in Points, which draws none", () => {
+    expect(describeOf(doc({ groundPlane: true }), "points")).not.toContain(
+      FLOOR,
+    );
+  });
+});

@@ -189,12 +189,14 @@ import {
   detectXaosLeaks,
   resolveBalloonPalette,
   displayedIsNonFlat,
+  sceneFloorsDiffer,
 } from "./state";
 import type { XaosLeak } from "./state";
 import { MAX_VARIATION_WEIGHT } from "./persist";
 import {
   formatIterationCount,
   SCALAR_CONTROLS,
+  SCENE_FLOOR_CONTROL_IDS,
   shapeTrapGeometryBandMode,
   shapeTrapSelectValue,
   tilingClipSelectValue,
@@ -844,6 +846,13 @@ const CUSTOM_PALETTE_EDITOR_KINDS = [
 type CustomPaletteEditorKind = (typeof CUSTOM_PALETTE_EDITOR_KINDS)[number];
 const SURFACE_FLOOR_BALLOON_REASON =
   "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
+/** The Floor section's per-view timing line (docs/panel-ia.md, Floor). */
+const FLOOR_VIEW_HINTS = {
+  solid: "Balloon temporarily hides the floor without clearing settings.",
+  surface: "Turning the floor on or off restarts Surface.",
+  glass: "Floor changes redraw the glass.",
+  exactGlass: "Turning the floor on or off restarts the glass.",
+} as const;
 const GLASS_CLEAR_COLOR_REASON =
   "Clear glass has no color. Choose Colored or Sealed in Glass.";
 const GLASS_EXACT_COLOR_REASON =
@@ -3818,23 +3827,31 @@ export class Ui {
   private readonly surfaceTrapGeometryRow: HTMLElement;
   private readonly surfaceTrapGeometryLevels: HTMLElement;
   private readonly surfaceTrapGeometryCustom: HTMLElement;
-  // Floor remains independently authored while the effective Surface Balloon
-  // temporarily owns the enclosing geometry. The row stays discoverable; its
-  // checkbox disables beside the reason and its dependent settings collapse.
-  private readonly surfaceGroundPlaneCheckbox: HTMLInputElement;
-  private readonly surfaceGroundPlaneNote: HTMLElement;
-  private readonly surfaceGroundPlaneDependentRows: readonly HTMLElement[];
+  // The scene's one floor, in one section that shows among Solid's,
+  // Surface's and Glass's own settings. The floor stays authored while an
+  // effective Surface Balloon owns the enclosing geometry: the checkbox
+  // disables beside the reason and its dependent settings collapse. Solid's
+  // Balloon hides the floor without touching the editor.
+  private readonly floorSection: HTMLDetailsElement;
+  private readonly floorEnabledCheckbox: HTMLInputElement;
+  private readonly floorEnabledNote: HTMLElement;
+  private readonly floorViewHint: HTMLElement;
+  private readonly floorDifferNote: HTMLElement;
+  private readonly floorStudioNote: HTMLElement;
+  private readonly floorDependentRows: readonly HTMLElement[];
   /** The pentagrid pattern's authored details, visible only while the
    * section's pattern select reads "pentagrid" on top of the row's own
    * floor-visibility conditions. */
-  private readonly surfaceFloorPentagridRows: readonly HTMLElement[];
-  /** Solid's authored floor stays available while its effective Balloon
-   * suppresses the horizon; detail rows depend only on authored intent. */
-  private readonly solidFloorDependentRows: readonly HTMLElement[];
+  private readonly floorPentagridRows: readonly HTMLElement[];
+  /** Document facts the Floor section reflects, refreshed by updateLabels:
+   * whether a pre-join scene's two saved floors differ, and which kind of
+   * Glass is showing (studio surroundings set the floor aside; the exact
+   * sphere-inversion glass restarts on a floor toggle). */
+  private floorsDiffer = false;
+  private floorGlassStudio = false;
+  private floorExactGlass = false;
   private readonly flameHighlightPowerRow: HTMLElement;
   private readonly flameHighlightHint: HTMLElement;
-  /** Solid's twin of the pentagrid detail rows. */
-  private readonly solidFloorPentagridRows: readonly HTMLElement[];
 
   // One stable VIEW section owns the browser's single automatic-motion
   // choice. Its contextual rows explain what that choice drives here: the
@@ -4490,7 +4507,6 @@ export class Ui {
       this.byId<HTMLDetailsElement>("solidColorSection"),
       this.byId<HTMLDetailsElement>("solidSurfaceSection"),
       this.byId<HTMLDetailsElement>("solidLightingSection"),
-      this.byId<HTMLDetailsElement>("solidFloorSection"),
     ];
     this.surfaceCondensationSection = this.byId<HTMLDetailsElement>(
       "surfaceCondensationSection",
@@ -4512,7 +4528,6 @@ export class Ui {
       this.surfaceCondensationSection,
       this.surfaceTrapSection,
       this.byId<HTMLDetailsElement>("surfaceDepthSection"),
-      this.byId<HTMLDetailsElement>("surfaceFloorSection"),
     ];
     this.modeButtons = {
       points: this.byId("modePointsBtn"),
@@ -4653,44 +4668,31 @@ export class Ui {
     this.surfaceTrapGeometryRow = this.byId("surfaceTrapGeometryRow");
     this.surfaceTrapGeometryLevels = this.byId("surfaceTrapGeometryLevels");
     this.surfaceTrapGeometryCustom = this.byId("surfaceTrapGeometryCustom");
-    this.surfaceGroundPlaneCheckbox = this.byId("surfaceGroundPlaneCheckbox");
-    this.surfaceGroundPlaneNote = this.byId("surfaceGroundPlaneNote");
-    this.surfaceGroundPlaneDependentRows = [
-      this.byId("surfaceFloorPaletteTieRow"),
-      this.byId("surfaceFloorPatternRow"),
-      this.byId("surfaceFloorTileScaleRow"),
-      this.byId("surfaceFloorEmissionRow"),
+    this.floorSection = this.byId<HTMLDetailsElement>("floorSection");
+    this.floorEnabledCheckbox = this.byId("floorEnabledCheckbox");
+    this.floorEnabledNote = this.byId("floorEnabledNote");
+    this.floorViewHint = this.byId("floorViewHint");
+    this.floorDifferNote = this.byId("floorDifferNote");
+    this.floorStudioNote = this.byId("floorStudioNote");
+    this.floorDependentRows = [
+      this.byId("floorPaletteTieRow"),
+      this.byId("floorPatternRow"),
+      this.byId("floorTileScaleRow"),
+      this.byId("floorEmissionRow"),
     ];
-    this.surfaceFloorPentagridRows = [
-      "surfaceFloorPentagridShift0Row",
-      "surfaceFloorPentagridShift1Row",
-      "surfaceFloorPentagridShift2Row",
-      "surfaceFloorPentagridShift3Row",
-      "surfaceFloorPentagridShift4Row",
-      "surfaceFloorPentagridRotationRow",
-      "surfaceFloorPentagridRuleRow",
-      "surfaceFloorPentagridPaletteRow",
-      "surfaceFloorPentagridGroutRow",
+    this.floorPentagridRows = [
+      "floorPentagridShift0Row",
+      "floorPentagridShift1Row",
+      "floorPentagridShift2Row",
+      "floorPentagridShift3Row",
+      "floorPentagridShift4Row",
+      "floorPentagridRotationRow",
+      "floorPentagridRuleRow",
+      "floorPentagridPaletteRow",
+      "floorPentagridGroutRow",
     ].map((id) => this.byId(id));
     this.flameHighlightPowerRow = this.byId("flameHighlightPowerRow");
     this.flameHighlightHint = this.byId("flameHighlightHint");
-    this.solidFloorDependentRows = [
-      this.byId("solidFloorPaletteTieRow"),
-      this.byId("solidFloorPatternRow"),
-      this.byId("solidFloorTileScaleRow"),
-      this.byId("solidFloorEmissionRow"),
-    ];
-    this.solidFloorPentagridRows = [
-      "solidFloorPentagridShift0Row",
-      "solidFloorPentagridShift1Row",
-      "solidFloorPentagridShift2Row",
-      "solidFloorPentagridShift3Row",
-      "solidFloorPentagridShift4Row",
-      "solidFloorPentagridRotationRow",
-      "solidFloorPentagridRuleRow",
-      "solidFloorPentagridPaletteRow",
-      "solidFloorPentagridGroutRow",
-    ].map((id) => this.byId(id));
     this.viewControls = this.byId("viewControls");
     this.pointsLayoutRow = this.byId("pointsLayoutRow");
     this.pointsParallelViewsControls = this.byId("pointsParallelViewsControls");
@@ -6038,7 +6040,7 @@ export class Ui {
       renderMode: kind === null ? this.panelContext.renderMode : "surface",
     };
     this.syncBalloonRows(context);
-    this.syncSurfaceFloorRows(context);
+    this.syncFloorRows(context);
   }
 
   /** Apply the active Solid session's centre-density refusal result. The
@@ -6139,63 +6141,68 @@ export class Ui {
     this.balloonCustomPaletteEditor.editor.setDisabled(refused);
   }
 
-  /** Reflect the renderer's existing Balloon-over-Floor composition without
-   * coupling their persisted flags. Only an applicable, enabled Surface
-   * Balloon owns the enclosure; refused escape/bulb sessions leave Floor
-   * fully usable even when the authored Balloon checkbox remains checked. */
-  private syncSurfaceFloorRows(
-    context: PanelContext = this.panelContext,
-  ): void {
+  /** The scene floor's one section (state.ts's SceneFloor). It shows among
+   * Solid's, Surface's and Glass's own settings and edits the floor all
+   * three draw. Surface: only an applicable, enabled Balloon owns the
+   * enclosure — the checkbox disables beside the reason and the details
+   * collapse, while refused escape/bulb sessions leave Floor fully usable
+   * even with the authored Balloon checkbox checked. Solid's Balloon hides
+   * the floor renderer-side and never disables the editor. Rounded Glass
+   * with studio surroundings shows the floor dormant beside the reason. A
+   * pre-join scene whose two saved floors differ says so. Visibility reads
+   * the synced controls (updateLabels syncs the scalars from state before
+   * reaching this call, and the session-kind setter runs between state
+   * changes, where the synced values still are the state's). */
+  private syncFloorRows(context: PanelContext = this.panelContext): void {
+    const shown =
+      resolvePanelApplicability("floor", context).kind === "enabled";
+    this.floorSection.classList.toggle("hidden", !shown);
+    const glass = context.renderMode === "glass";
+    const studio = glass && !this.floorExactGlass && this.floorGlassStudio;
     const balloonOwnsSurface =
       context.renderMode === "surface" &&
       this.balloonEchoCheckbox.checked &&
       resolvePanelApplicability("balloon", context).kind === "enabled";
-    this.surfaceGroundPlaneCheckbox.disabled = balloonOwnsSurface;
-    this.surfaceGroundPlaneNote.textContent = balloonOwnsSurface
+    for (const id of SCENE_FLOOR_CONTROL_IDS)
+      this.setScalarDisabled(id, studio);
+    this.floorEnabledCheckbox.disabled = studio || balloonOwnsSurface;
+    this.floorEnabledNote.textContent = balloonOwnsSurface
       ? SURFACE_FLOOR_BALLOON_REASON
       : "";
-    this.surfaceGroundPlaneNote.classList.toggle("hidden", !balloonOwnsSurface);
+    this.floorEnabledNote.classList.toggle("hidden", !balloonOwnsSurface);
+    this.floorStudioNote.classList.toggle("hidden", !studio);
+    this.floorDifferNote.classList.toggle("hidden", !this.floorsDiffer);
+    const hint =
+      context.renderMode === "solid"
+        ? FLOOR_VIEW_HINTS.solid
+        : context.renderMode === "surface"
+          ? FLOOR_VIEW_HINTS.surface
+          : !glass || studio
+            ? ""
+            : this.floorExactGlass
+              ? FLOOR_VIEW_HINTS.exactGlass
+              : FLOOR_VIEW_HINTS.glass;
+    this.floorViewHint.textContent = hint;
+    this.floorViewHint.classList.toggle("hidden", hint === "");
     const showDependent =
-      !balloonOwnsSurface && this.surfaceGroundPlaneCheckbox.checked;
-    for (const row of this.surfaceGroundPlaneDependentRows) {
+      !balloonOwnsSurface && this.floorEnabledCheckbox.checked;
+    for (const row of this.floorDependentRows) {
       row.classList.toggle("hidden", !showDependent);
     }
-    // The pentagrid details additionally wait on the pattern itself, read
-    // off the select like the Balloon checkbox above — updateLabels syncs
-    // the scalars from state before reaching this call, and the other
-    // entry (the session-kind setter) runs between state changes where the
-    // synced value still is the state's.
     const showPentagrid =
       showDependent &&
-      this.scalarSelect("surfaceFloorPatternSelect").value === "pentagrid";
-    for (const row of this.surfaceFloorPentagridRows) {
+      this.scalarSelect("floorPatternSelect").value === "pentagrid";
+    for (const row of this.floorPentagridRows) {
       row.classList.toggle("hidden", !showPentagrid);
     }
   }
 
-  /** Collapse Solid's floor details while the authored toggle is off, and
-   * the pentagrid details until the pattern itself is selected. The Balloon
-   * precedence is renderer-side, so it never disables or clears the
-   * independently persisted editor. */
   /** Flame's highlight power is dependent detail of its switch: hidden
    * while the hue-keeping highlight is off (absent in the document). */
   private syncFlameHighlightRow(state: AppState): void {
     const on = state.flame.highlightPower !== undefined;
     this.flameHighlightPowerRow.classList.toggle("hidden", !on);
     this.flameHighlightHint.classList.toggle("hidden", !on);
-  }
-
-  private syncSolidFloorRows(state: AppState): void {
-    for (const row of this.solidFloorDependentRows) {
-      row.classList.toggle("hidden", !state.solid.floorEnabled);
-    }
-    // The pattern is read from state — updateLabels syncs the select from
-    // the same value before reaching this call.
-    const pentagrid =
-      state.solid.floorEnabled && state.solid.floorPattern === "pentagrid";
-    for (const row of this.solidFloorPentagridRows) {
-      row.classList.toggle("hidden", !pentagrid);
-    }
   }
 
   /** Reset the 4D slice controls to off/centered — called on every 4D entry so
@@ -7342,9 +7349,11 @@ export class Ui {
     // dimension changes. Surface route and Solid centre refusals disable that
     // authored editor in place without clearing its document state.
     this.syncBalloonRows(panelContext);
-    this.syncSolidFloorRows(state);
     this.syncFlameHighlightRow(state);
-    this.syncSurfaceFloorRows(panelContext);
+    this.floorsDiffer = sceneFloorsDiffer(state);
+    this.floorExactGlass = exactGlass;
+    this.floorGlassStudio = resolveGlass(state.glass).surroundings === "studio";
+    this.syncFloorRows(panelContext);
     // The shape trap independently states the same forward-orbit consumer
     // set; it is not inferred from Balloon's complementary refusal. Sub-rows
     // still wait for authored feature predicates below.

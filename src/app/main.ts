@@ -36,6 +36,7 @@ import { BlockView } from "./block-view";
 import type { SavedBlockView } from "./block-view";
 import { flameLookMorph } from "../fractal/flame-look-morph";
 import type { FlameLook } from "../fractal/flame-look-morph";
+import type { FloorPentagrid } from "../fractal/pentagrid-floor";
 import { canonicalJson, lerpSystem } from "../fractal/morph";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
@@ -742,6 +743,36 @@ function flamePerfEnabled(): boolean {
  * `?surfperf` convention), and it only READS live state: nothing here can
  * change what gets drawn.
  */
+/** One floor as a renderer receives it, for the state probes. A field
+ * the renderer's payload leaves out reads null. */
+interface FloorProbe {
+  pattern: number | null;
+  tileScale: number | null;
+  emission: number | null;
+  albedo: number[] | null;
+  pentagrid: FloorPentagrid | null;
+}
+
+function floorProbe(
+  floor: {
+    pattern?: number;
+    tileScale?: number;
+    emission?: number;
+    albedo?: readonly number[];
+    pentagrid?: FloorPentagrid;
+  } | null,
+): FloorProbe | null {
+  return floor
+    ? {
+        pattern: floor.pattern ?? null,
+        tileScale: floor.tileScale ?? null,
+        emission: floor.emission ?? null,
+        albedo: floor.albedo ? [...floor.albedo] : null,
+        pentagrid: floor.pentagrid ?? null,
+      }
+    : null;
+}
+
 interface SurfaceStateProbe {
   /** The live render mode; "surface" exactly while a session runs. */
   mode: RenderMode;
@@ -788,6 +819,13 @@ interface SurfaceStateProbe {
   } | null;
   /** Block swaps accepted over the page's life. */
   motionBlockSwaps: number;
+  /** The floors Solid and Surface are handed right now (scene.ts's
+   * `presentationFloors`), in any mode: null where that renderer draws
+   * none. Pattern is the numeric code (0 plain, 1 checker, 2 Penrose). */
+  floors: {
+    solid: FloorProbe | null;
+    surface: FloorProbe | null;
+  };
   /** A COMPLETED full-quality frame is on screen for the current view.
    * Any invalidation clears it. */
   settled: boolean;
@@ -16607,6 +16645,22 @@ async function main(): Promise<void> {
               flight.input.picture.frame.camera,
             ),
           revision: flight?.revision ?? 0,
+          // The look, surroundings and room the current picture was built
+          // with: the room's pattern is -1 for no floor.
+          look: flight?.input?.picture.settings.look ?? null,
+          surroundings: flight?.input?.picture.settings.surroundings ?? null,
+          room: (() => {
+            const room = flight?.input?.picture.frame.room;
+            return room
+              ? floorProbe({
+                  pattern: room.pattern,
+                  tileScale: room.tileScale,
+                  emission: room.emission,
+                  albedo: room.floorAlbedo,
+                  pentagrid: room.pentagrid?.block,
+                })
+              : null;
+          })(),
           previewCount: flight?.previewCount ?? 0,
           timing: flight?.timing,
           software: flight?.device?.gpu.software,
@@ -16710,6 +16764,13 @@ async function main(): Promise<void> {
         // The veil a dipping leg lays over the canvas (leg-dip.ts), as the
         // next paint draws it, or null.
         veil: scene.veilShown,
+        floors: (() => {
+          const floors = scene.presentationFloors();
+          return {
+            solid: floorProbe(floors.solid),
+            surface: floorProbe(floors.surface),
+          };
+        })(),
         settled: completed,
         settlePending: surfaceSettlePending,
         // The installed empty-space grid's identity (resolution, halfExtent,

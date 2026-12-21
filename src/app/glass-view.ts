@@ -34,6 +34,7 @@ import { surfaceTrapIndices } from "./surface-slots";
 import { createGlassStudioBackground } from "./preset-background";
 import {
   resolveSceneBackground,
+  sceneFloor,
   SURFACE_FLOOR_PATTERNS,
   systemIsNonFlat,
   type AppState,
@@ -160,23 +161,25 @@ export class GlassView {
     if (settings.surroundings === "studio") {
       room = { center, radius, ...GLASS_STUDIO, background: studioBackground };
     } else {
-      const { floorPattern, floorTileScale, floorEmission, floorPentagrid } =
-        state.surface;
-      const pattern = state.groundPlane
-        ? SURFACE_FLOOR_PATTERNS.indexOf(floorPattern)
+      // The scene's one floor, as Surface's block carries it: Glass and
+      // Surface read the same copy (state.ts's SceneFloor), which is what a
+      // pre-join link with two different floors showed in Glass before.
+      const floor = sceneFloor(state, "surface");
+      const pattern = floor.enabled
+        ? SURFACE_FLOOR_PATTERNS.indexOf(floor.pattern)
         : -1;
       const block =
-        pattern === 2 ? resolveFloorPentagrid(floorPentagrid) : undefined;
+        pattern === 2 ? resolveFloorPentagrid(floor.pentagrid) : undefined;
       room = {
         center,
         radius,
         background: resolveSceneBackground(state),
         shape: state.background.shape ?? "linear",
         pattern,
-        tileScale: floorTileScale,
-        emission: floorEmission,
+        tileScale: floor.tileScale,
+        emission: floor.emission,
         pentagrid: block
-          ? { block, derived: pentagridDerived(block, radius, floorTileScale) }
+          ? { block, derived: pentagridDerived(block, radius, floor.tileScale) }
           : undefined,
       };
     }

@@ -155,7 +155,6 @@ import {
   setFourDColor,
   setFourDDepthFade,
   setGlowBrightness,
-  setGroundPlane,
   setMorphDetail,
   setNumPoints,
   setPointSize,
@@ -165,12 +164,9 @@ import {
   setRenderStyle,
   setSolidAmbient,
   setSolidEnvLight,
-  setSolidFloorEmission,
-  setSolidFloorEnabled,
-  setSolidFloorPaletteTie,
-  setSolidFloorPattern,
-  setSolidFloorPentagrid,
-  setSolidFloorTileScale,
+  setSceneFloor,
+  sceneFloor,
+  sceneFloorsDiffer,
   setSolidIterations,
   setSolidLightAzimuth,
   setSolidLightElevation,
@@ -183,8 +179,6 @@ import {
   setSurfaceColorSpeed,
   setSurfaceDepthOfField,
   setSurfaceEnvLight,
-  setSurfaceFloorPaletteTie,
-  setSurfaceFloorPentagrid,
   setSurfaceLightAzimuth,
   setSurfaceLightElevation,
   setSurfacePaletteId,
@@ -207,6 +201,7 @@ import {
   setSphairahedronField,
   updateTransform,
 } from "./state";
+import type { AppState } from "./state";
 import {
   autoBackground,
   autoFloorAlbedo,
@@ -752,12 +747,174 @@ describe("setBalloonTintStrength", () => {
   });
 });
 
-describe("setGroundPlane", () => {
-  it("toggles the ground plane immutably, defaulting to off", () => {
+describe("the scene floor (setSceneFloor, sceneFloor, sceneFloorsDiffer)", () => {
+  it("writes one floor into Solid's and Surface's blocks without touching the old state", () => {
     const state = initialState(true);
-    const next = setGroundPlane(state, true);
+    const next = setSceneFloor(state, {
+      enabled: true,
+      pattern: "checker",
+      tileScale: 1.25,
+      emission: 2.5,
+    });
     expect(next.groundPlane).toBe(true);
+    expect(next.solid).toMatchObject({
+      floorEnabled: true,
+      floorPattern: "checker",
+      floorTileScale: 1.25,
+      floorEmission: 2.5,
+    });
+    expect(next.surface).toMatchObject({
+      floorPattern: "checker",
+      floorTileScale: 1.25,
+      floorEmission: 2.5,
+    });
     expect(state.groundPlane).toBe(false);
+    expect(state.solid.floorEnabled).toBe(DEFAULT_SOLID_FLOOR_ENABLED);
+  });
+
+  it("opens a fresh scene with the floor off in every view", () => {
+    const state = initialState(true);
+    expect(sceneFloor(state, "solid").enabled).toBe(false);
+    expect(sceneFloor(state, "surface").enabled).toBe(false);
+    expect(sceneFloorsDiffer(state)).toBe(false);
+  });
+
+  it("clamps tile size and floor light to the one shared range", () => {
+    const low = setSceneFloor(initialState(true), { tileScale: -5 });
+    expect(low.solid.floorTileScale).toBe(PARAM.surfaceFloorTileScale.min);
+    expect(low.surface.floorTileScale).toBe(PARAM.surfaceFloorTileScale.min);
+    const high = setSceneFloor(initialState(true), { emission: 99 });
+    expect(high.solid.floorEmission).toBe(PARAM.surfaceFloorEmission.max);
+    expect(high.surface.floorEmission).toBe(PARAM.surfaceFloorEmission.max);
+  });
+
+  it("reads Solid's block in Solid and Surface's everywhere else", () => {
+    const base = initialState(true);
+    const state: AppState = {
+      ...base,
+      solid: { ...base.solid, floorPattern: "checker" },
+      surface: { ...base.surface, floorPattern: "pentagrid" },
+    };
+    expect(sceneFloor({ ...state, renderMode: "solid" }).pattern).toBe(
+      "checker",
+    );
+    for (const renderMode of ["points", "flame", "surface", "glass"] as const) {
+      expect(sceneFloor({ ...state, renderMode }).pattern).toBe("pentagrid");
+    }
+  });
+
+  it("joins a saved scene's two floors on the next edit, taking the viewed one", () => {
+    const base = initialState(true);
+    const saved: AppState = {
+      ...base,
+      renderMode: "solid",
+      solid: {
+        ...base.solid,
+        floorEnabled: true,
+        floorPattern: "checker",
+        floorTileScale: 1.2,
+        floorPaletteTie: true,
+      },
+      surface: { ...base.surface, floorPentagrid: { grout: 3 } },
+    };
+    expect(sceneFloorsDiffer(saved)).toBe(true);
+    const next = setSceneFloor(saved, { emission: 0.5 });
+    expect(sceneFloorsDiffer(next)).toBe(false);
+    expect(next.groundPlane).toBe(true);
+    expect(next.surface).toMatchObject({
+      floorPattern: "checker",
+      floorTileScale: 1.2,
+      floorEmission: 0.5,
+      floorPaletteTie: true,
+    });
+    expect(next.surface.floorPentagrid).toBeUndefined();
+  });
+
+  it("joins from Surface's floor when the edit comes from Glass", () => {
+    const base = initialState(true);
+    const saved: AppState = {
+      ...base,
+      renderMode: "glass",
+      groundPlane: true,
+      solid: { ...base.solid, floorPattern: "pentagrid" },
+      surface: { ...base.surface, floorPattern: "checker" },
+    };
+    const next = setSceneFloor(saved, { tileScale: 0.9 });
+    expect(next.solid.floorEnabled).toBe(true);
+    expect(next.solid.floorPattern).toBe("checker");
+    expect(next.solid.floorTileScale).toBe(0.9);
+  });
+
+  it("calls two floors that look alike the same, whatever they hide", () => {
+    const base = initialState(true);
+    const bothOff: AppState = {
+      ...base,
+      solid: { ...base.solid, floorPattern: "checker", floorEmission: 3 },
+    };
+    expect(sceneFloorsDiffer(bothOff)).toBe(false);
+    const plain: AppState = {
+      ...base,
+      groundPlane: true,
+      solid: { ...base.solid, floorEnabled: true, floorTileScale: 1.5 },
+      surface: { ...base.surface, floorPentagrid: { palette: "moss" } },
+    };
+    expect(sceneFloorsDiffer(plain)).toBe(false);
+    const checker: AppState = {
+      ...plain,
+      solid: { ...plain.solid, floorPattern: "checker" },
+      surface: { ...plain.surface, floorPattern: "checker" },
+    };
+    expect(sceneFloorsDiffer(checker)).toBe(true);
+  });
+
+  it("removes the Penrose block from both blocks when the edit empties it", () => {
+    const one = setSceneFloor(initialState(true), {
+      pentagrid: { rotationDeg: 18 },
+    });
+    expect(one.solid.floorPentagrid).toEqual({ rotationDeg: 18 });
+    expect(one.surface.floorPentagrid).toEqual({ rotationDeg: 18 });
+    const cleared = setSceneFloor(one, { pentagrid: null });
+    expect(cleared.solid.floorPentagrid).toBeUndefined();
+    expect(cleared.surface.floorPentagrid).toBeUndefined();
+    const emptied = setSceneFloor(one, { pentagrid: {} });
+    expect(emptied.solid.floorPentagrid).toBeUndefined();
+    expect(emptied.surface.floorPentagrid).toBeUndefined();
+  });
+
+  it("keeps a Penrose edit when another field moves", () => {
+    const one = setSceneFloor(initialState(true), {
+      pentagrid: { palette: "moss" },
+    });
+    const two = setSceneFloor(one, { pattern: "pentagrid" });
+    expect(two.solid.floorPentagrid).toEqual({ palette: "moss" });
+    expect(two.surface.floorPentagrid).toEqual({ palette: "moss" });
+  });
+
+  it("gives each block its own copy of the Penrose details", () => {
+    const shifts = [0.1, 0.2, 0.3, 0.4, 0.5] as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    const next = setSceneFloor(initialState(true), { pentagrid: { shifts } });
+    expect(next.solid.floorPentagrid?.shifts).toEqual(shifts);
+    expect(next.solid.floorPentagrid).not.toBe(next.surface.floorPentagrid);
+    expect(next.solid.floorPentagrid?.shifts).not.toBe(
+      next.surface.floorPentagrid?.shifts,
+    );
+    shifts[0] = 9;
+    expect(next.surface.floorPentagrid?.shifts?.[0]).toBe(0.1);
+  });
+
+  it("writes Backdrop tint only while it is on", () => {
+    const on = setSceneFloor(initialState(true), { paletteTie: true });
+    expect(on.solid.floorPaletteTie).toBe(true);
+    expect(on.surface.floorPaletteTie).toBe(true);
+    const off = setSceneFloor(on, { paletteTie: false });
+    expect("floorPaletteTie" in off.solid).toBe(false);
+    expect("floorPaletteTie" in off.surface).toBe(false);
   });
 });
 
@@ -1455,91 +1612,19 @@ describe("setSolidAmbient", () => {
 });
 
 describe("Solid presentation setters", () => {
-  it("keeps Solid environment and floor intent independent and immutable", () => {
+  it("keeps Solid's environment light independent of Surface's and immutable", () => {
     const state = initialState(true);
-    const next = setSolidFloorEmission(
-      setSolidFloorTileScale(
-        setSolidFloorPattern(
-          setSolidFloorEnabled(setSolidEnvLight(state, 0.65), true),
-          "checker",
-        ),
-        1.25,
-      ),
-      2.5,
-    );
+    const next = setSolidEnvLight(state, 0.65);
 
-    expect(next.solid).toMatchObject({
-      envLight: 0.65,
-      floorEnabled: true,
-      floorPattern: "checker",
-      floorTileScale: 1.25,
-      floorEmission: 2.5,
-    });
+    expect(next.solid.envLight).toBe(0.65);
     expect(next.surface).toBe(state.surface);
     expect(state.solid.envLight).toBe(DEFAULT_SOLID_ENV_LIGHT);
-    expect(state.solid.floorEnabled).toBe(DEFAULT_SOLID_FLOOR_ENABLED);
   });
 
-  it("reuses Surface's numeric presentation ranges", () => {
+  it("reuses Surface's environment-light range", () => {
     expect(setSolidEnvLight(initialState(true), 5).solid.envLight).toBe(
       PARAM.surfaceEnvLight.max,
     );
-    expect(
-      setSolidFloorTileScale(initialState(true), -5).solid.floorTileScale,
-    ).toBe(PARAM.surfaceFloorTileScale.min);
-    expect(
-      setSolidFloorEmission(initialState(true), 99).solid.floorEmission,
-    ).toBe(PARAM.surfaceFloorEmission.max);
-  });
-});
-
-describe("pentagrid floor authoring setters (the sparse-block discipline)", () => {
-  it("writes a field only when the control moves, and removes the block outright when it empties", () => {
-    const state = initialState(true);
-    const one = setSolidFloorPentagrid(state, { rotationDeg: 18 });
-    expect(one.solid.floorPentagrid).toEqual({ rotationDeg: 18 });
-    const two = setSolidFloorPentagrid(one, {
-      ...one.solid.floorPentagrid,
-      grout: 1.4,
-    });
-    expect(two.solid.floorPentagrid).toEqual({ rotationDeg: 18, grout: 1.4 });
-    // Null removes the block outright — absence = the defaults.
-    const cleared = setSolidFloorPentagrid(two, null);
-    expect(cleared.solid.floorPentagrid).toBeUndefined();
-    // An empty block is the same as null: no field to render.
-    const emptied = setSolidFloorPentagrid(
-      setSolidFloorPentagrid(state, { grout: 2 }),
-      {},
-    );
-    expect(emptied.solid.floorPentagrid).toBeUndefined();
-  });
-
-  it("keeps the Solid and Surface blocks separate", () => {
-    const state = initialState(true);
-    const next = setSurfaceFloorPentagrid(
-      setSolidFloorPentagrid(state, { palette: "moss" }),
-      { palette: "marine" },
-    );
-    expect(next.solid.floorPentagrid).toEqual({ palette: "moss" });
-    expect(next.surface.floorPentagrid).toEqual({ palette: "marine" });
-    expect(state.solid.floorPentagrid).toBeUndefined();
-    expect(state.surface.floorPentagrid).toBeUndefined();
-  });
-
-  it("does not alias the caller's block or its shifts tuple", () => {
-    const state = initialState(true);
-    const shifts = [0.1, 0.2, 0.3, 0.4, 0.5] as [
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    const next = setSurfaceFloorPentagrid(state, { shifts });
-    const block = next.surface.floorPentagrid;
-    expect(block?.shifts).toEqual(shifts);
-    shifts[0] = 9;
-    expect(block?.shifts?.[0]).toBe(0.1);
   });
 });
 
@@ -2555,10 +2640,7 @@ describe("resolveFloorPaletteAlbedo", () => {
   it("ties every backdrop's own bottom stop while the floor's intent is authored", () => {
     for (const mode of ["dark", "haze"] as const) {
       const state = setBackgroundMode(
-        setSolidFloorPaletteTie(
-          setSurfaceFloorPaletteTie(initialState(true), true),
-          true,
-        ),
+        setSceneFloor(initialState(true), { paletteTie: true }),
         mode,
       );
       const expected = stopFloorAlbedo(
@@ -2580,7 +2662,7 @@ describe("resolveFloorPaletteAlbedo", () => {
     };
     const state = setBackgroundCustom(
       setBackgroundMode(
-        setSolidFloorPaletteTie(initialState(true), true),
+        setSceneFloor(initialState(true), { paletteTie: true }),
         "custom",
       ),
       custom,
@@ -2605,26 +2687,33 @@ describe("resolveFloorPaletteAlbedo", () => {
   it("stays neutral for a custom mode with no authored payload", () => {
     // The reducer seeds a payload before the mode, so this shape is only
     // reachable by hand — the defensive null keeps it honest anyway.
-    const state = setSolidFloorPaletteTie(
+    const state = setSceneFloor(
       { ...initialState(true), background: { mode: "custom" } },
-      true,
+      { paletteTie: true },
     );
     expect(resolveFloorPaletteAlbedo(state, "gradient", "solid")).toBeNull();
   });
 
-  it("ties a floor whose own intent is authored, and only that floor", () => {
+  it("ties a saved scene's floor whose own intent is authored, and only that floor", () => {
     const base = setBackgroundMode(
       setRampPaletteId(initialState(true), "sunset"),
       "auto",
     );
-    const solidOnly = setSolidFloorPaletteTie(base, true);
+    // Scenes saved before the floors were joined may tie one block alone.
+    const solidOnly: AppState = {
+      ...base,
+      solid: { ...base.solid, floorPaletteTie: true },
+    };
     expect(resolveFloorPaletteAlbedo(solidOnly, "gradient", "solid")).toEqual(
       autoFloorAlbedo("sunset"),
     );
     expect(
       resolveFloorPaletteAlbedo(solidOnly, "gradient", "surface"),
     ).toBeNull();
-    const surfaceOnly = setSurfaceFloorPaletteTie(base, true);
+    const surfaceOnly: AppState = {
+      ...base,
+      surface: { ...base.surface, floorPaletteTie: true },
+    };
     expect(
       resolveFloorPaletteAlbedo(surfaceOnly, "gradient", "surface"),
     ).toEqual(autoFloorAlbedo("sunset"));
@@ -2634,12 +2723,12 @@ describe("resolveFloorPaletteAlbedo", () => {
   });
 
   it("follows the active render mode's own palette select under auto", () => {
-    const state = setSolidFloorPaletteTie(
+    const state = setSceneFloor(
       setBackgroundMode(
         setRenderMode(setSolidPaletteId(initialState(true), "ember"), "solid"),
         "auto",
       ),
-      true,
+      { paletteTie: true },
     );
     expect(resolveFloorPaletteAlbedo(state, "gradient", "solid")).toEqual(
       autoFloorAlbedo("ember"),
@@ -2647,12 +2736,12 @@ describe("resolveFloorPaletteAlbedo", () => {
   });
 
   it("ties to the Flame echo's own palette only while that image is the backdrop", () => {
-    const state = setSurfaceFloorPaletteTie(
+    const state = setSceneFloor(
       setBackgroundMode(
         setBackgroundFlamePaletteId(initialState(true), "aurora"),
         "flame",
       ),
-      true,
+      { paletteTie: true },
     );
     expect(resolveFloorPaletteAlbedo(state, "flame", "surface")).toEqual(
       autoFloorAlbedo("aurora"),
@@ -2664,31 +2753,16 @@ describe("resolveFloorPaletteAlbedo", () => {
   });
 
   it("resolves the echo's Custom selection through the shared authored stops", () => {
-    const state = setSolidFloorPaletteTie(
+    const state = setSceneFloor(
       setBackgroundMode(
         setBackgroundFlamePaletteId(initialState(true), "custom"),
         "flame",
       ),
-      true,
+      { paletteTie: true },
     );
     expect(resolveFloorPaletteAlbedo(state, "flame", "solid")).toEqual(
       autoFloorAlbedo(state.customPalette!),
     );
-  });
-
-  it("clearing the tie removes the sparse field outright", () => {
-    const on = setSolidFloorPaletteTie(
-      setSurfaceFloorPaletteTie(initialState(true), true),
-      true,
-    );
-    expect(on.solid.floorPaletteTie).toBe(true);
-    expect(on.surface.floorPaletteTie).toBe(true);
-    const off = setSolidFloorPaletteTie(
-      setSurfaceFloorPaletteTie(on, false),
-      false,
-    );
-    expect(off.solid.floorPaletteTie).toBeUndefined();
-    expect(off.surface.floorPaletteTie).toBeUndefined();
   });
 });
 

@@ -2451,174 +2451,6 @@
           </label>
         </details>
 
-        <details
-          class="panel-section hidden"
-          id="solidFloorSection"
-          name="panel-section"
-        >
-          <summary>Floor</summary>
-          <p class="flame-hint">
-            Balloon temporarily hides the floor without clearing settings.
-          </p>
-          <p class="flame-hint">
-            The grey floor tints toward the backdrop's own colour while Backdrop
-            tint is on.
-          </p>
-          <label
-            class="checkbox-label"
-            id="solidFloorEnabledRow"
-            title="Floor under the Solid volume, catching its shadow"
-          >
-            <input type="checkbox" id="solidFloorEnabledCheckbox" />
-            Floor
-          </label>
-          <label
-            class="checkbox-label hidden"
-            id="solidFloorPaletteTieRow"
-            title="Tint the floor toward an Auto or Flame backdrop's palette colour"
-          >
-            <input type="checkbox" id="solidFloorPaletteTieCheckbox" />
-            Backdrop tint
-          </label>
-          <label class="select-label hidden" id="solidFloorPatternRow">
-            Floor pattern
-            <select id="solidFloorPatternSelect">
-              <option value="solid">Solid</option>
-              <option value="checker">Checkerboard</option>
-              <option value="pentagrid">Penrose</option>
-            </select>
-          </label>
-          <!-- The pentagrid pattern's authored details, revealed only while
-               the pattern itself is selected (ui.ts's syncSolidFloorRows).
-               Domains are the resolver's own (pentagrid-floor.ts): shifts
-               wrap to [0,1), rotation to [0,72), grout clamps to
-               [PENTAGRID_GROUT_MIN, MAX] — the sliders present exactly
-               those spans so a readout is never a value the resolver would
-               silently move. Edits are sparse-block writes (a field lands
-               in the document only once its own control moves) and are
-               live-reactive uniform rewrites, never a restart. -->
-          <label class="select-label hidden" id="solidFloorPentagridShift0Row">
-            Phason 1: <span id="solidFloorPentagridShift0Label">0.13</span>
-            <input
-              type="range"
-              id="solidFloorPentagridShift0Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.13"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridShift1Row">
-            Phason 2: <span id="solidFloorPentagridShift1Label">0.62</span>
-            <input
-              type="range"
-              id="solidFloorPentagridShift1Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.62"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridShift2Row">
-            Phason 3: <span id="solidFloorPentagridShift2Label">0.35</span>
-            <input
-              type="range"
-              id="solidFloorPentagridShift2Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.35"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridShift3Row">
-            Phason 4: <span id="solidFloorPentagridShift3Label">0.81</span>
-            <input
-              type="range"
-              id="solidFloorPentagridShift3Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.81"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridShift4Row">
-            Phason 5: <span id="solidFloorPentagridShift4Label">0.47</span>
-            <input
-              type="range"
-              id="solidFloorPentagridShift4Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.47"
-            />
-          </label>
-          <label
-            class="select-label hidden"
-            id="solidFloorPentagridRotationRow"
-          >
-            Rotation: <span id="solidFloorPentagridRotationLabel">0°</span>
-            <input
-              type="range"
-              id="solidFloorPentagridRotationSlider"
-              min="0"
-              max="71"
-              step="1"
-              value="0"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridRuleRow">
-            Color rule
-            <select id="solidFloorPentagridRuleSelect">
-              <option value="grey">Grey</option>
-              <option value="orientation">Orientation</option>
-              <option value="height">Height</option>
-              <option value="pair">Pair</option>
-            </select>
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridPaletteRow">
-            Palette
-            <select id="solidFloorPentagridPaletteSelect">
-              <option value="sunset">Sunset</option>
-              <option value="marine">Marine</option>
-              <option value="dusk">Dusk</option>
-              <option value="moss">Moss</option>
-            </select>
-          </label>
-          <label class="select-label hidden" id="solidFloorPentagridGroutRow">
-            Grout: <span id="solidFloorPentagridGroutLabel">1.00</span>
-            <input
-              type="range"
-              id="solidFloorPentagridGroutSlider"
-              min="0.25"
-              max="8"
-              step="0.05"
-              value="1"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorTileScaleRow">
-            Tile size: <span id="solidFloorTileScaleLabel">0.64×</span>
-            <input
-              type="range"
-              id="solidFloorTileScaleSlider"
-              min="0.1"
-              max="2"
-              step="0.01"
-              value="0.64"
-            />
-          </label>
-          <label class="select-label hidden" id="solidFloorEmissionRow">
-            Floor light: <span id="solidFloorEmissionLabel">0.00</span>
-            <input
-              type="range"
-              id="solidFloorEmissionSlider"
-              min="0"
-              max="4"
-              step="0.05"
-              value="0"
-            />
-          </label>
-        </details>
-
         <!-- Surface's renderer inspector is split at its concern and session
              seams. Scene color, Lighting, Depth and Floor apply across Surface
              sessions; Shape copies and Shape trap own their mutually
@@ -2968,180 +2800,6 @@
           </p>
         </details>
 
-        <details
-          class="panel-section hidden"
-          id="surfaceFloorSection"
-          name="panel-section"
-        >
-          <summary>Floor</summary>
-          <p class="flame-hint">
-            The grey floor tints toward the backdrop's own colour while Backdrop
-            tint is on.
-          </p>
-          <!-- The surface ground plane: an infinite floor under the
-               fractal, catching its shadow. Persisted (state.groundPlane),
-               surface-mode only — no explorer-echo counterpart. Visible for
-               BOTH "ifs" and "escape" surface sessions, including 4D. An
-               applicable, enabled shared Balloon temporarily disables this
-               authored presentation without clearing its saved value; a
-               refused escape/bulb Balloon leaves Floor usable. -->
-          <label
-            class="checkbox-label"
-            id="surfaceGroundPlaneRow"
-            title="Infinite floor under the fractal, catching its shadow (surface render)"
-          >
-            <input
-              type="checkbox"
-              id="surfaceGroundPlaneCheckbox"
-              aria-describedby="surfaceGroundPlaneNote"
-            />
-            Floor
-          </label>
-          <p
-            id="surfaceGroundPlaneNote"
-            class="flame-note hidden"
-            role="status"
-            aria-live="polite"
-          ></p>
-          <label
-            class="checkbox-label"
-            id="surfaceFloorPaletteTieRow"
-            title="Tint the floor toward an Auto or Flame backdrop's palette colour"
-          >
-            <input type="checkbox" id="surfaceFloorPaletteTieCheckbox" />
-            Backdrop tint
-          </label>
-          <label class="select-label" id="surfaceFloorPatternRow">
-            Floor pattern
-            <select id="surfaceFloorPatternSelect">
-              <option value="solid">Solid</option>
-              <option value="checker">Checkerboard</option>
-              <option value="pentagrid">Penrose</option>
-            </select>
-          </label>
-          <!-- The pentagrid pattern's authored details, revealed only while
-               the pattern itself is selected (ui.ts's
-               syncSurfaceFloorRows). Same domains and same sparse-write
-               rule as Solid's twins above; the ids are the section's own. -->
-          <label class="select-label" id="surfaceFloorPentagridShift0Row">
-            Phason 1: <span id="surfaceFloorPentagridShift0Label">0.13</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridShift0Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.13"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridShift1Row">
-            Phason 2: <span id="surfaceFloorPentagridShift1Label">0.62</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridShift1Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.62"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridShift2Row">
-            Phason 3: <span id="surfaceFloorPentagridShift2Label">0.35</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridShift2Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.35"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridShift3Row">
-            Phason 4: <span id="surfaceFloorPentagridShift3Label">0.81</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridShift3Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.81"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridShift4Row">
-            Phason 5: <span id="surfaceFloorPentagridShift4Label">0.47</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridShift4Slider"
-              min="0"
-              max="0.99"
-              step="0.01"
-              value="0.47"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridRotationRow">
-            Rotation: <span id="surfaceFloorPentagridRotationLabel">0°</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridRotationSlider"
-              min="0"
-              max="71"
-              step="1"
-              value="0"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridRuleRow">
-            Color rule
-            <select id="surfaceFloorPentagridRuleSelect">
-              <option value="grey">Grey</option>
-              <option value="orientation">Orientation</option>
-              <option value="height">Height</option>
-              <option value="pair">Pair</option>
-            </select>
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridPaletteRow">
-            Palette
-            <select id="surfaceFloorPentagridPaletteSelect">
-              <option value="sunset">Sunset</option>
-              <option value="marine">Marine</option>
-              <option value="dusk">Dusk</option>
-              <option value="moss">Moss</option>
-            </select>
-          </label>
-          <label class="select-label" id="surfaceFloorPentagridGroutRow">
-            Grout: <span id="surfaceFloorPentagridGroutLabel">1.00</span>
-            <input
-              type="range"
-              id="surfaceFloorPentagridGroutSlider"
-              min="0.25"
-              max="8"
-              step="0.05"
-              value="1"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorTileScaleRow">
-            Tile size: <span id="surfaceFloorTileScaleLabel">0.64×</span>
-            <input
-              type="range"
-              id="surfaceFloorTileScaleSlider"
-              min="0.1"
-              max="2"
-              step="0.01"
-              value="0.64"
-            />
-          </label>
-          <label class="select-label" id="surfaceFloorEmissionRow">
-            Floor light: <span id="surfaceFloorEmissionLabel">0.00</span>
-            <input
-              type="range"
-              id="surfaceFloorEmissionSlider"
-              min="0"
-              max="4"
-              step="0.05"
-              value="0"
-            />
-          </label>
-        </details>
-
         <!-- Glass's Scene color for scenes made of maps. Formula scenes show
              Surface's Scene color section instead, because their skin is
              colored from the same estimator outputs. -->
@@ -3346,6 +3004,197 @@
               </select>
             </label>
           </div>
+        </details>
+
+        <!-- The scene's one floor (state.ts's SceneFloor). One section, shown
+             last among Solid's, Surface's and Glass's own settings, so each
+             view lists Floor with its renderer; every row edits the floor
+             all three draw. -->
+        <details
+          class="panel-section hidden"
+          id="floorSection"
+          name="panel-section"
+        >
+          <summary>Floor</summary>
+          <p class="flame-hint">Solid, Surface and Glass share this floor.</p>
+          <p id="floorViewHint" class="flame-hint"></p>
+          <p
+            id="floorDifferNote"
+            class="flame-note hidden"
+            role="status"
+            aria-live="polite"
+          >
+            This saved scene gives Solid a different floor from Surface and
+            Glass. Your next floor edit gives all three this one.
+          </p>
+          <p id="floorStudioNote" class="flame-note-info hidden">
+            Studio surroundings bring their own floor. Choose This scene’s own
+            in Glass to show this one.
+          </p>
+          <p class="flame-hint">
+            The grey floor tints toward the backdrop's own colour while Backdrop
+            tint is on.
+          </p>
+          <label
+            class="checkbox-label"
+            id="floorEnabledRow"
+            title="Floor under the fractal, catching its shadow"
+          >
+            <input
+              type="checkbox"
+              id="floorEnabledCheckbox"
+              aria-describedby="floorEnabledNote"
+            />
+            Floor
+          </label>
+          <p
+            id="floorEnabledNote"
+            class="flame-note hidden"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <label
+            class="checkbox-label hidden"
+            id="floorPaletteTieRow"
+            title="Tint the floor toward an Auto or Flame backdrop's palette colour"
+          >
+            <input type="checkbox" id="floorPaletteTieCheckbox" />
+            Backdrop tint
+          </label>
+          <label class="select-label hidden" id="floorPatternRow">
+            Floor pattern
+            <select id="floorPatternSelect">
+              <option value="solid">Solid</option>
+              <option value="checker">Checkerboard</option>
+              <option value="pentagrid">Penrose</option>
+            </select>
+          </label>
+          <!-- The pentagrid pattern's authored details, revealed only while
+               the pattern itself is selected (ui.ts's syncFloorRows).
+               Domains are the resolver's own (pentagrid-floor.ts): shifts
+               wrap to [0,1), rotation to [0,72), grout clamps to
+               [PENTAGRID_GROUT_MIN, MAX] — the sliders present exactly
+               those spans so a readout is never a value the resolver would
+               silently move. Edits are sparse-block writes (a field lands
+               in the document only once its own control moves) and are
+               live-reactive uniform rewrites, never a restart. -->
+          <label class="select-label hidden" id="floorPentagridShift0Row">
+            Phason 1: <span id="floorPentagridShift0Label">0.13</span>
+            <input
+              type="range"
+              id="floorPentagridShift0Slider"
+              min="0"
+              max="0.99"
+              step="0.01"
+              value="0.13"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridShift1Row">
+            Phason 2: <span id="floorPentagridShift1Label">0.62</span>
+            <input
+              type="range"
+              id="floorPentagridShift1Slider"
+              min="0"
+              max="0.99"
+              step="0.01"
+              value="0.62"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridShift2Row">
+            Phason 3: <span id="floorPentagridShift2Label">0.35</span>
+            <input
+              type="range"
+              id="floorPentagridShift2Slider"
+              min="0"
+              max="0.99"
+              step="0.01"
+              value="0.35"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridShift3Row">
+            Phason 4: <span id="floorPentagridShift3Label">0.81</span>
+            <input
+              type="range"
+              id="floorPentagridShift3Slider"
+              min="0"
+              max="0.99"
+              step="0.01"
+              value="0.81"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridShift4Row">
+            Phason 5: <span id="floorPentagridShift4Label">0.47</span>
+            <input
+              type="range"
+              id="floorPentagridShift4Slider"
+              min="0"
+              max="0.99"
+              step="0.01"
+              value="0.47"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridRotationRow">
+            Rotation: <span id="floorPentagridRotationLabel">0°</span>
+            <input
+              type="range"
+              id="floorPentagridRotationSlider"
+              min="0"
+              max="71"
+              step="1"
+              value="0"
+            />
+          </label>
+          <label class="select-label hidden" id="floorPentagridRuleRow">
+            Color rule
+            <select id="floorPentagridRuleSelect">
+              <option value="grey">Grey</option>
+              <option value="orientation">Orientation</option>
+              <option value="height">Height</option>
+              <option value="pair">Pair</option>
+            </select>
+          </label>
+          <label class="select-label hidden" id="floorPentagridPaletteRow">
+            Palette
+            <select id="floorPentagridPaletteSelect">
+              <option value="sunset">Sunset</option>
+              <option value="marine">Marine</option>
+              <option value="dusk">Dusk</option>
+              <option value="moss">Moss</option>
+            </select>
+          </label>
+          <label class="select-label hidden" id="floorPentagridGroutRow">
+            Grout: <span id="floorPentagridGroutLabel">1.00</span>
+            <input
+              type="range"
+              id="floorPentagridGroutSlider"
+              min="0.25"
+              max="8"
+              step="0.05"
+              value="1"
+            />
+          </label>
+          <label class="select-label hidden" id="floorTileScaleRow">
+            Tile size: <span id="floorTileScaleLabel">0.64×</span>
+            <input
+              type="range"
+              id="floorTileScaleSlider"
+              min="0.1"
+              max="2"
+              step="0.01"
+              value="0.64"
+            />
+          </label>
+          <label class="select-label hidden" id="floorEmissionRow">
+            Floor light: <span id="floorEmissionLabel">0.00</span>
+            <input
+              type="range"
+              id="floorEmissionSlider"
+              min="0"
+              max="4"
+              step="0.05"
+              value="0"
+            />
+          </label>
         </details>
 
         <details

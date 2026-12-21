@@ -550,11 +550,38 @@ describe("read: state -> element value", () => {
     expect(spec.read(state)).toBe("ember");
   });
 
-  it("surfaceGroundPlaneCheckbox read reflects state.groundPlane", () => {
-    const spec = specById("surfaceGroundPlaneCheckbox");
-    const state = { ...initialState(true), groundPlane: true };
+  it("floorEnabledCheckbox reads Surface's floor in Surface", () => {
+    const spec = specById("floorEnabledCheckbox");
+    const state = {
+      ...initialState(true),
+      renderMode: "surface" as const,
+      groundPlane: true,
+    };
 
     expect(spec.read(state)).toBe(true);
+  });
+
+  it("floorEnabledCheckbox reads Solid's floor in Solid", () => {
+    const spec = specById("floorEnabledCheckbox");
+    const state = {
+      ...initialState(true),
+      renderMode: "solid" as const,
+      groundPlane: true,
+    };
+
+    expect(spec.read(state)).toBe(false);
+  });
+
+  it("floorPentagridGroutSlider reads the viewed floor's resolved grout", () => {
+    const spec = specById("floorPentagridGroutSlider");
+    const base = { ...initialState(true), renderMode: "glass" as const };
+    const state = {
+      ...base,
+      surface: { ...base.surface, floorPentagrid: { grout: 2.5 } },
+    };
+
+    expect(spec.read(state)).toBe("2.5");
+    expect(spec.read(base)).toBe("1");
   });
 });
 
@@ -1048,21 +1075,77 @@ describe("effects", () => {
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
     });
 
-    it("surfaceGroundPlaneCheckbox apply sets state.groundPlane and its effect re-enters the surface session", () => {
-      const spec = specById("surfaceGroundPlaneCheckbox");
-      const previous = initialState(true);
+    it("floorEnabledCheckbox turns the floor on for every view and re-enters a Surface session", () => {
+      const spec = specById("floorEnabledCheckbox");
+      const previous = {
+        ...initialState(true),
+        renderMode: "surface" as const,
+      };
       const state = applyScalarControl(previous, spec, true);
       const fx = mockEffects();
 
       expect(state.groundPlane).toBe(true);
+      expect(state.solid.floorEnabled).toBe(true);
 
       spec.effect?.(state, fx, previous);
 
-      // A variant-level change: the session re-enter re-derives the floor
-      // uniforms/kernel choice from state in one sweep — no direct scene
-      // call here, and no sweep to cancel (the floor has no Inflate
-      // replay, unlike the balloon checkbox above).
+      // A variant-level change for Surface: the session re-enter re-derives
+      // the floor uniforms/kernel choice from state in one sweep (and is a
+      // no-op outside a Surface session). No sweep to cancel: the floor has
+      // no Inflate replay, unlike the balloon checkbox above.
       expect(fx.restartSurfaceRender).toHaveBeenCalledTimes(1);
+    });
+
+    it("floorTileScaleSlider in Surface pushes both renderers' params without re-entering", () => {
+      const spec = specById("floorTileScaleSlider");
+      const previous = {
+        ...initialState(true),
+        renderMode: "surface" as const,
+      };
+      const state = applyScalarControl(previous, spec, "1.2");
+      const fx = mockEffects();
+
+      spec.effect?.(state, fx, previous);
+
+      expect(state.surface.floorTileScale).toBe(1.2);
+      expect(state.solid.floorTileScale).toBe(1.2);
+      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.setSolidParams).toHaveBeenCalledWith(state.solid);
+      expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
+    });
+
+    it("floorPentagridPaletteSelect in Glass authors the detail into both blocks", () => {
+      const spec = specById("floorPentagridPaletteSelect");
+      const previous = { ...initialState(true), renderMode: "glass" as const };
+      const state = applyScalarControl(previous, spec, "moss");
+      const fx = mockEffects();
+
+      spec.effect?.(state, fx, previous);
+
+      expect(state.surface.floorPentagrid).toEqual({ palette: "moss" });
+      expect(state.solid.floorPentagrid).toEqual({ palette: "moss" });
+      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
+    });
+
+    it("floorPentagridPaletteSelect drops the detail at its default", () => {
+      const spec = specById("floorPentagridPaletteSelect");
+      const previous = applyScalarControl(
+        { ...initialState(true), renderMode: "glass" as const },
+        spec,
+        "moss",
+      );
+      const state = applyScalarControl(previous, spec, "sunset");
+
+      expect(state.surface.floorPentagrid).toBeUndefined();
+      expect(state.solid.floorPentagrid).toBeUndefined();
+    });
+
+    it("floorPatternSelect ignores a value outside the pattern list", () => {
+      const spec = specById("floorPatternSelect");
+      const previous = initialState(true);
+
+      expect(applyScalarControl(previous, spec, "marble")).toBe(previous);
     });
 
     it("rampPalette effect re-bakes both views' ramp colors (recolor + applyFourDColor)", () => {
@@ -1836,16 +1919,10 @@ describe("effects", () => {
       expect(fx.restartSolidRender).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ["solidEnvLightSlider", "0.65"],
-      ["solidFloorEnabledCheckbox", true],
-      ["solidFloorPatternSelect", "checker"],
-      ["solidFloorTileScaleSlider", "1.2"],
-      ["solidFloorEmissionSlider", "1.5"],
-    ] as const)("%s applies presentation only through the scene", (id, raw) => {
-      const spec = specById(id);
+    it("solidEnvLightSlider applies presentation only through the scene", () => {
+      const spec = specById("solidEnvLightSlider");
       const previous = initialState(true);
-      const state = applyScalarControl(previous, spec, raw);
+      const state = applyScalarControl(previous, spec, "0.65");
       const fx = mockEffects();
 
       spec.effect?.(state, fx, previous);
@@ -1856,29 +1933,60 @@ describe("effects", () => {
       expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
     });
 
-    it("solidFloorPaletteTieCheckbox applies the sparse intent and re-derives through the backdrop pipeline", () => {
-      const spec = specById("solidFloorPaletteTieCheckbox");
+    it.each([
+      ["floorEnabledCheckbox", true],
+      ["floorPatternSelect", "checker"],
+      ["floorTileScaleSlider", "1.2"],
+      ["floorEmissionSlider", "1.5"],
+    ] as const)(
+      "%s in Solid is live presentation through the scene",
+      (id, raw) => {
+        const spec = specById(id);
+        const previous = {
+          ...initialState(true),
+          renderMode: "solid" as const,
+        };
+        const state = applyScalarControl(previous, spec, raw);
+        const fx = mockEffects();
+
+        spec.effect?.(state, fx, previous);
+
+        expect(fx.scene.setSolidParams).toHaveBeenCalledWith(state.solid);
+        expect(fx.postVoxel).not.toHaveBeenCalled();
+        expect(fx.restartSolidRender).not.toHaveBeenCalled();
+        // Surface rereads its params at entry; no session is drawing them.
+        expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
+      },
+    );
+
+    it("floorPaletteTieCheckbox applies the sparse intent to both blocks and re-derives through the backdrop pipeline", () => {
+      const spec = specById("floorPaletteTieCheckbox");
       const previous = initialState(true);
       const on = applyScalarControl(previous, spec, true);
       expect(on.solid.floorPaletteTie).toBe(true);
+      expect(on.surface.floorPaletteTie).toBe(true);
       const fx = mockEffects();
       spec.effect?.(on, fx, previous);
       expect(fx.trackAutoBackground).toHaveBeenCalledTimes(1);
       const off = applyScalarControl(on, spec, false);
       expect(off.solid.floorPaletteTie).toBeUndefined();
+      expect(off.surface.floorPaletteTie).toBeUndefined();
     });
 
-    it("surfaceFloorPaletteTieCheckbox applies the sparse intent and re-derives through the backdrop pipeline", () => {
-      const spec = specById("surfaceFloorPaletteTieCheckbox");
-      const previous = initialState(true);
-      const on = applyScalarControl(previous, spec, true);
-      expect(on.surface.floorPaletteTie).toBe(true);
-      expect(on.solid.floorPaletteTie).toBeUndefined();
+    it("a tile edit that joins a saved scene's floors re-derives the tie it moved", () => {
+      const spec = specById("floorTileScaleSlider");
+      const base = { ...initialState(true), renderMode: "solid" as const };
+      const previous = {
+        ...base,
+        solid: { ...base.solid, floorPaletteTie: true },
+      };
+      const state = applyScalarControl(previous, spec, "0.8");
       const fx = mockEffects();
-      spec.effect?.(on, fx, previous);
+
+      spec.effect?.(state, fx, previous);
+
+      expect(state.surface.floorPaletteTie).toBe(true);
       expect(fx.trackAutoBackground).toHaveBeenCalledTimes(1);
-      const off = applyScalarControl(on, spec, false);
-      expect(off.surface.floorPaletteTie).toBeUndefined();
     });
 
     it("solidPalette effect posts setPalette to the voxel worker", () => {

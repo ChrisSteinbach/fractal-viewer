@@ -101,7 +101,7 @@ try {
   // the floor toggle into the document.
   await page.waitForTimeout(8000);
   await page.evaluate(() => {
-    const cb = document.getElementById("surfaceGroundPlaneCheckbox");
+    const cb = document.getElementById("floorEnabledCheckbox");
     if (!cb.checked) cb.click();
   });
   await page.waitForTimeout(1500);

@@ -40,6 +40,27 @@ they say more.
   the fine editor rather than the construction path. Glass takes the
   dimension from the scene subject, including native 4D subject blocks
   carried over flat placeholder maps.
+
+  **One scene floor.** Solid, Surface and Glass draw one floor
+  (`SceneFloor`): on/off, pattern, tile size, floor light, the Penrose
+  details and Backdrop tint. The document keeps the two blocks it always
+  carried, Solid's `solid.floor*` and Surface's `groundPlane` +
+  `surface.floor*`, so every old link decodes unchanged, and the wire did
+  not move. Only `setSceneFloor` edits a floor. It starts from the floor
+  the current view draws (`sceneFloor`: Solid's block in Solid, Surface's
+  everywhere else, which is what Glass and the exact sphere-inversion glass
+  read) and writes the result into both blocks, each with its own copy of
+  the Penrose details. A link saved before the floors were joined may carry
+  two different floors: each view keeps drawing its own, so the link keeps
+  its resolved floors; `sceneFloorsDiffer` (which ignores what a floor
+  cannot show) lets the panel say so; the next floor edit makes them one,
+  taking the viewed floor. There are no per-renderer floor setters, so no
+  path can split the floors again. Composed preset rooms author the scene
+  floor too, so a Metal Studio or Glass Pearls room is now the floor Solid shows.
+  Tile size stays a fraction of the radius each renderer frames the object
+  with (Solid's cloud sphere, Surface's session ball, Glass's fitted
+  extent); the floor sits 1.02 of that radius below its center in all three.
+
 - `preset-load.ts` — `presetLoadState`, the whole document edit a preset
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,

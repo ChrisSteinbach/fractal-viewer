@@ -80,7 +80,7 @@
  *                 fired N times while a heavy fold settle is still running,
  *                 so every toggle lands mid-flight against a renderer with
  *                 GPU work still queued. --toggleId defaults to
- *                 #surfaceGroundPlaneCheckbox (the Floor toggle).
+ *                 #floorEnabledCheckbox (the Floor toggle).
  *   (no flag)     the exploratory arm that came first: one fresh page load
  *                 per (mR, fR, boxLimit) triple, enter Surface, watch, move
  *                 on — no toggling, so it speaks to the radii hypothesis
@@ -160,7 +160,7 @@ const DOCUMENT_PATH = typeof args.document === "string" ? args.document : null;
 const DOCUMENT = DOCUMENT_PATH
   ? JSON.parse(fs.readFileSync(DOCUMENT_PATH, "utf8"))
   : null;
-const TOGGLE_ID = args.toggleId ?? "surfaceGroundPlaneCheckbox";
+const TOGGLE_ID = args.toggleId ?? "floorEnabledCheckbox";
 const TOGGLES = Number(args.toggles ?? 0);
 const TOGGLE_GAP_MS = Number(args.toggleGapMs ?? 1200);
 const TILING = args.tiling ?? null;
@@ -520,9 +520,10 @@ async function runCase(browser, c) {
  *
  * The Floor default is the one edit a user can make from inside a surface
  * session — the transform list is points-mode only, but
- * #surfaceGroundPlaneCheckbox lives in the Surface Floor section, and its
- * control-spec effect is `fx.restartSurfaceRender()` -> `surfaceSession.enter()`,
- * which TERMINATES the running renderer and builds a new one — the same
+ * #floorEnabledCheckbox lives in the Floor section Surface shows, and its
+ * control-spec effect re-enters Surface on the flip
+ * (`fx.restartSurfaceRender()` -> `surfaceSession.enter()`), which
+ * TERMINATES the running renderer and builds a new one — the same
  * `RenderSession.exit()`/`terminate()` path a mode exit reaches directly.
  * With an expensive fold DE the settle runs for minutes, so every toggle
  * lands mid-flight, against a renderer with GPU work still queued.
@@ -641,7 +642,7 @@ async function runToggleArm(browser, c, toggles, gapMs) {
           };
         }
         const cb = document.getElementById(
-          window.__toggleId ?? "surfaceGroundPlaneCheckbox",
+          window.__toggleId ?? "floorEnabledCheckbox",
         );
         if (!cb) return { ok: false };
         // Mirror the real interaction: set + dispatch "change", which is the
@@ -658,7 +659,7 @@ async function runToggleArm(browser, c, toggles, gapMs) {
         };
       });
       if (!state.ok) {
-        result.detail = "no #surfaceGroundPlaneCheckbox (row hidden?)";
+        result.detail = "no #floorEnabledCheckbox (row hidden?)";
         break;
       }
       if (state.row) result.lastRow = state.row;

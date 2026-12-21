@@ -417,10 +417,19 @@ morphs into place instead of snapping (see **Presets** below).
     material look: these controls redraw only Solid,
     live, without changing Surface's Lighting state or
     re-accumulating the grid.
-  - **Floor** — adds a neutral-gray world-space floor below the sampled
-    volume, with **Solid**, **Checkerboard**, or **Penrose** pattern, **Tile size**
-    (0.10×–2.00× the cloud radius, default 0.64×), and emitted **Floor light**
-    (0–4, default 0). The floor uses the cloud's stable enclosing sphere: in
+  - **Floor** — the scene's one floor. Solid, Surface and Glass (with
+    **This scene’s own** surroundings) all show it, and one **Floor** section,
+    listed last among each of those views' own settings, edits it: a floor
+    set in Solid is the floor Surface and Glass draw, and the other way
+    round. A scene saved before the floors were joined may carry a different
+    floor in Solid from the one Surface and Glass show; each view keeps
+    drawing its own, the section says so, and the next floor edit gives all
+    three the floor of the view being edited. The floor adds a neutral-gray
+    world-space floor below the sampled volume, with **Solid**,
+    **Checkerboard**, or **Penrose** pattern, **Tile size** (0.10×–2.00× the
+    radius the view frames the object with — here the cloud's — default
+    0.64×), and emitted **Floor light** (0–4, default 0). The floor uses the
+    cloud's stable enclosing sphere: in
     4D it remains at the origin with the full 4D radius while the rotor and W
     slice move. Changes are live presentation work and never rebuild the voxel
     grid. **Backdrop tint** opts the floor into the scene-palette tie: with it
@@ -429,9 +438,8 @@ morphs into place instead of snapping (see **Presets** below).
     echo, the authored stops of **Dark**, **Haze** and **Custom** (a subtle
     cool cast for the built-in pairs) — at the grey's own brightness (the
     backdrop's derivation, floor-side), so floor and backdrop read as one
-    lighting environment. Off by default and
-    authored per floor, so a document that never checked the box renders the
-    neutral grey byte-identically; the tie itself is a live uniform rewrite
+    lighting environment. Off by default, so a document that never checked
+    the box renders the neutral grey byte-identically; the tie itself is a live uniform rewrite
     that re-derives from the document's palette ids on every load, never a
     persisted color. The Penrose color rules
     that paint their own palette are untouched, and the grout edge stays
@@ -919,19 +927,21 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   **W slice**, where it is an ordinary 3D plane like any other. (An
   off-centre slice shows a smaller shape floating above it, which is
   honest — it _is_ a smaller slice.) It is likewise a recompile-class
-  toggle. The pattern select offers **Penrose** — the same de Bruijn
-  pentagrid floor Solid's Floor section offers — with the same detail rows
+  toggle: the section says that turning the floor on or off restarts
+  Surface. It is the scene's one floor (see Solid's **Floor**, above), so
+  the same rows edit the floor Solid and Glass show. The pattern select
+  offers **Penrose**, the de Bruijn pentagrid floor, with its detail rows
   (five **Phason** shifts, **Rotation**, **Color rule**, **Palette**,
   **Grout**), authored sparsely and rewritten live: the details wait on the
   pattern itself, while the plane toggle above stays the recompile-class
-  change. The two independently persisted flags compose one way only: while
+  change. The Balloon and Floor flags compose one way only: while
   Balloon is applicable and on in Surface, the **Floor** checkbox stays
   visible but disables beside “Floor unavailable while Balloon encloses this
   Surface.” Its saved check and settings are retained, and return when Balloon
   goes off. A refused escape-time/Mandelbulb Balloon does not gate Floor; the
   floor remains editable and visible there. The floor's grey ties to the
-  backdrop exactly like Solid's (above) — its own
-  **Backdrop tint** checkbox, off by default. Expect the floor to
+  backdrop exactly as in Solid (above), through the same **Backdrop tint**
+  checkbox, off by default. Expect the floor to
   cost something on heavy fold systems — every pixel of floor used to be
   a cheap background miss and now pays a shadow march against the fractal
   — absorbed by the same bounded-progress machinery as every other
@@ -2346,7 +2356,12 @@ Surface or a map exceeds the generator's variation capacity.
 - **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This
-  scene’s own** uses the authored backdrop and floor.
+  scene’s own** uses the authored backdrop and the scene's one floor, which
+  the **Floor** section after Glass's own edits: the same floor Solid and
+  Surface show. With the studio, that section stays visible but disabled
+  beside the reason, and changing the look never changes either choice.
+  Exact sphere-inversion Glass always uses the scene's floor, and turning it
+  on or off restarts that glass.
 - Drag, pan, or zoom to inspect the coating. In 4D, use Shift-drag to turn,
   or enable **One-finger drag turns in 4D** in View on touch. The W slider
   cuts through the coating at the same plane as Surface. Glass has its own

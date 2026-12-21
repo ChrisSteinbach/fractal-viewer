@@ -482,6 +482,16 @@ the floor towards the light through the glass, gives it tinted shadows.
 `GLASS_STUDIO` holds the approved floor. Its glow of 1.4 is part of the look:
 without it the white tiles turn gray and the glass loses its contrast.
 
+Studio is the default. **This scene’s own** surroundings draw the scene's one
+floor instead, the floor Solid and Surface show (`state.ts`'s `SceneFloor`,
+read from Surface's block as before), with its pattern, tile size, floor
+light, Penrose details and Backdrop tint. The Floor section after Glass's own
+edits it; with the studio it stays visible and disabled beside the reason.
+The look is not part of either choice, so switching to Sealed keeps both the
+surroundings and the floor. The floor sits 1.02 times the fitted extent below
+its center and tiles in fractions of that extent, as Solid and Surface do with
+their own balls.
+
 One sample a frame while something moves, 64 for a finished picture.
 
 **Submissions.** Every pass is its own submission. A picture is cut into
