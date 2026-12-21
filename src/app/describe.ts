@@ -55,6 +55,7 @@ import { resolveGlass } from "../fractal/glass";
 
 import type { LegendPaletteControl } from "./legend-spec";
 import type { AppState, RenderMode } from "./state";
+import { floorOwnerFor, sceneFloor } from "./state";
 import type { PaletteSelection } from "../fractal/palette";
 import type { Transform } from "../fractal/types";
 import { analyzeBulbSystem } from "../fractal/bulb-de";
@@ -468,6 +469,18 @@ function finishFragment(state: AppState, mode: RenderMode): string | null {
   return "a mix of finishes";
 }
 
+/** Whether the described view draws the scene's one floor: Solid and
+ * Surface their own copies, Glass with its scene surroundings (the studio
+ * floor belongs to the background fragment). A Balloon's temporary hiding
+ * is not a look the post names. */
+function sceneFloorShown(state: AppState, mode: RenderMode): boolean {
+  if (mode !== "solid" && mode !== "surface" && mode !== "glass") return false;
+  if (mode === "glass" && resolveGlass(state.glass).surroundings === "studio") {
+    return false;
+  }
+  return sceneFloor(state, floorOwnerFor(mode)).enabled;
+}
+
 /** The look beat's background fragment — the one deliberate
  * default-mention: the atmosphere is what a post is about. */
 function backgroundFragment(inputs: DescribeInputs): string {
@@ -564,7 +577,7 @@ export function describeScene(inputs: DescribeInputs): string {
   const color = colorFragment(inputs);
   if (color) look.push(color);
   look.push(backgroundFragment(inputs));
-  if (mode === "surface" && state.groundPlane) {
+  if (sceneFloorShown(state, mode)) {
     look.push("standing on an endless floor");
   }
 

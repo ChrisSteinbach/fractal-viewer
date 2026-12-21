@@ -789,11 +789,11 @@ async function captureClip(outDir) {
     if (args.floor !== null) {
       // The Floor section's own controls, as a user sets them.
       await page.evaluate((pattern) => {
-        const section = document.getElementById("surfaceFloorSection");
+        const section = document.getElementById("floorSection");
         if (section && !section.open) section.open = true;
-        const box = document.getElementById("surfaceGroundPlaneCheckbox");
+        const box = document.getElementById("floorEnabledCheckbox");
         if (!box.checked) box.click();
-        const select = document.getElementById("surfaceFloorPatternSelect");
+        const select = document.getElementById("floorPatternSelect");
         select.value = pattern;
         select.dispatchEvent(new Event("input", { bubbles: true }));
         select.dispatchEvent(new Event("change", { bubbles: true }));

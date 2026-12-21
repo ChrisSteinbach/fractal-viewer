@@ -46,7 +46,10 @@ import { clamp, clone3 } from "../fractal/vec";
 import type { ShapeTrap, Transform, Vec3, Vec4 } from "../fractal/types";
 import type { SphereInversionTables } from "../fractal/sphere-inversion";
 import type { Mat4 } from "../fractal/flame";
-import { presentationFloorSpec } from "../fractal/presentation-floor";
+import {
+  presentationFloorSpec,
+  type PresentationFloorSpec,
+} from "../fractal/presentation-floor";
 import type { SubjectGuideSpec } from "./subject-guides";
 
 import type { VoxelMaxHierarchy } from "../fractal/voxel-max-hierarchy";
@@ -5095,6 +5098,17 @@ export class FractalScene {
   private applySolidPresentation(): void {
     const params = this.solidParams;
     if (!params) return;
+    packVoxelPresentation(this.voxelMaterial, {
+      envLight: params.envLight,
+      floor: this.solidFloorSpec(),
+    });
+  }
+
+  /** Solid's floor payload, null while the floor is off or the cloud has
+   * not yet installed its presentation sphere. */
+  private solidFloorSpec(): PresentationFloorSpec | null {
+    const params = this.solidParams;
+    if (!params) return null;
     const sphere = this.solidPresentationSphere;
     const ball =
       params.floorEnabled &&
@@ -5105,18 +5119,34 @@ export class FractalScene {
             radius: sphere.radius,
           }
         : null;
-    packVoxelPresentation(this.voxelMaterial, {
-      envLight: params.envLight,
-      floor: presentationFloorSpec(ball, {
-        pattern: params.floorPattern,
-        tileScale: params.floorTileScale,
-        emission: params.floorEmission,
-        pentagrid: params.floorPentagrid,
-        ...(this.solidFloorPaletteAlbedo !== null
-          ? { albedo: this.solidFloorPaletteAlbedo }
-          : {}),
-      }),
+    return presentationFloorSpec(ball, {
+      pattern: params.floorPattern,
+      tileScale: params.floorTileScale,
+      emission: params.floorEmission,
+      pentagrid: params.floorPentagrid,
+      ...(this.solidFloorPaletteAlbedo !== null
+        ? { albedo: this.solidFloorPaletteAlbedo }
+        : {}),
     });
+  }
+
+  /** The floors Solid and Surface are handed right now, for the
+   * `?surfacestate` diagnostics probe only. Surface's is the compute
+   * session's block while one is live and the WebGL arm's otherwise; null
+   * where that renderer draws no floor (off, no ball yet, or a Balloon
+   * variant). Solid's ignores Balloon, which hides the floor in-shader. */
+  presentationFloors(): {
+    solid: PresentationFloorSpec | null;
+    surface: SurfaceGroundPlaneSpec | null;
+  } {
+    return {
+      solid: this.solidFloorSpec(),
+      surface: this.surfaceComputeActive
+        ? this.surfaceComputeGroundPlane
+          ? this.surfaceGroundPlaneSpec()
+          : null
+        : this.surfaceWebglFloorSpec(),
+    };
   }
 
   /**
@@ -6053,6 +6083,18 @@ export class FractalScene {
     });
   }
 
+  /** The WebGL arm's floor: the stored intent where it is eligible — a
+   * ball exists and the active material is not the balloon variant. */
+  private surfaceWebglFloorSpec(): SurfaceGroundPlaneSpec | null {
+    const on4 = this.activeSurfaceMaterial === this.surfaceMaterial4;
+    const material = on4 ? this.surfaceMaterial4 : this.surfaceMaterial;
+    const balloonDefine = on4
+      ? material.defines.SURFACE4_BALLOON
+      : material.defines.SURFACE_BALLOON;
+    const eligible = this.surfaceGroundPlaneOn && balloonDefine !== 1;
+    return eligible ? this.surfaceGroundPlaneSpec() : null;
+  }
+
   /** Re-assert the stored floor intent against the installed
    * system: packs the plane arm into the 3D material exactly where it is
    * eligible — a ball exists and the balloon variant is not compiled
@@ -6062,12 +6104,7 @@ export class FractalScene {
    * ordering-proof against the install sequence. */
   private applySurfaceGroundPlane(): void {
     const on4 = this.activeSurfaceMaterial === this.surfaceMaterial4;
-    const material = on4 ? this.surfaceMaterial4 : this.surfaceMaterial;
-    const balloonDefine = on4
-      ? material.defines.SURFACE4_BALLOON
-      : material.defines.SURFACE_BALLOON;
-    const eligible = this.surfaceGroundPlaneOn && balloonDefine !== 1;
-    const spec = eligible ? this.surfaceGroundPlaneSpec() : null;
+    const spec = this.surfaceWebglFloorSpec();
     // Clear the inactive material's arm for the reason applySurfaceBalloon
     // does: a stale floor must not survive a 3D <-> 4D swap.
     packSurfaceGroundPlane(this.surfaceMaterial, on4 ? null : spec);

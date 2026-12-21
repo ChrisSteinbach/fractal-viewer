@@ -30,6 +30,7 @@ import { mulberry32 } from "../fractal/rng";
 import type { TilingSpec } from "../fractal/tiling";
 import {
   cloneFloorPentagridBlock,
+  resolveFloorPentagrid,
   type FloorPentagrid,
 } from "../fractal/pentagrid-floor";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
@@ -313,7 +314,8 @@ export interface SolidParams {
    * shader exactly. Live-reactive presentation only.
    */
   envLight: number;
-  /** Whether Solid requests the shared world-space presentation floor. */
+  /** Solid's copy of the scene floor's on/off ({@link SceneFloor}); every
+   * floor edit writes it together with {@link AppState.groundPlane}. */
   floorEnabled: boolean;
   /** Solid, checker, or pentagrid floor. */
   floorPattern: SurfaceFloorPattern;
@@ -503,13 +505,12 @@ export interface SurfaceParams {
   floorTileScale: number;
   /** Emitted floor radiance in linear light. Zero is the legacy floor. */
   floorEmission: number;
-  /** The pentagrid floor's sparse authored block — the Solid side's own
-   * field, separate from the Surface one by the same rule that keeps the
-   * two floor owners separate. Absent until authored. */
+  /** The pentagrid floor's sparse authored block. Surface's copy of the
+   * scene floor's Penrose details ({@link SceneFloor}): every floor edit
+   * writes Solid's copy with it. Absent until authored. */
   floorPentagrid?: Partial<FloorPentagrid>;
-  /** The Surface floor's own scene-palette tie intent — same sparse rule
-   * and same re-derivation as {@link SolidState.floorPaletteTie}, kept
-   * separate by the rule that keeps the two floor owners separate. */
+  /** Surface's copy of the scene floor's Backdrop tint intent — same
+   * sparse rule and same re-derivation as {@link SolidState.floorPaletteTie}. */
   floorPaletteTie?: boolean;
 }
 
@@ -963,7 +964,9 @@ export interface AppState {
    */
   fogTintStrength: number;
   /**
-   * Whether the surface render's ground plane is showing: an
+   * Surface's copy of the scene floor's on/off ({@link SceneFloor}) — the
+   * flag Surface and both kinds of Glass read; every floor edit writes it
+   * together with Solid's `floorEnabled`. For Surface: an
    * infinite floor beneath the session ball, catching the fractal's
    * penumbra shadow — see `scene.ts`'s `setSurfaceGroundPlane` and
    * `surface-material.ts`'s `SurfaceGroundPlaneSpec`/WGSL `PLANE` arm.
@@ -3158,91 +3161,160 @@ export function setSolidEnvLight(state: AppState, envLight: number): AppState {
   };
 }
 
-/** Store Solid's floor intent independently from Surface's floor toggle. */
-export function setSolidFloorEnabled(
-  state: AppState,
-  floorEnabled: boolean,
-): AppState {
-  return { ...state, solid: { ...state.solid, floorEnabled } };
+/**
+ * The scene's ONE floor: Solid, Surface and Glass ("This scene's own"
+ * surroundings, and the exact sphere-inversion glass) all draw it. The
+ * document keeps the two blocks it has always carried — Solid's
+ * `solid.floor*` and Surface's `groundPlane` + `surface.floor*` — so every
+ * old link still decodes, and every floor edit ({@link setSceneFloor})
+ * writes the same floor into both. A scene saved before the floors were
+ * joined may carry two different ones: each view keeps drawing its own
+ * (the link keeps its resolved floors) until the next floor edit, which
+ * gives both blocks the floor of the view being edited. The record is
+ * docs/modules/app-document-ui.md's `state` entry.
+ */
+export interface SceneFloor {
+  /** Solid's `floorEnabled`, Surface's top-level `groundPlane`. */
+  enabled: boolean;
+  pattern: SurfaceFloorPattern;
+  /** Tile width as a fraction of the radius of the ball the viewing
+   * renderer frames the object with; the Penrose floor's edge reads it too. */
+  tileScale: number;
+  /** Emitted floor radiance in linear light ("Floor light"). */
+  emission: number;
+  /** The Penrose floor's sparse authored details. */
+  pentagrid?: Partial<FloorPentagrid>;
+  /** The Backdrop tint opt-in. Sparse: absent is off. */
+  paletteTie?: boolean;
 }
 
-export function setSolidFloorPattern(
-  state: AppState,
-  floorPattern: SurfaceFloorPattern,
-): AppState {
-  return { ...state, solid: { ...state.solid, floorPattern } };
+/** Which document block a view draws its floor from. Solid draws its own;
+ * Surface and both kinds of Glass draw Surface's. Points and Flame draw no
+ * floor and report Surface's. */
+export type FloorOwner = "solid" | "surface";
+
+export function floorOwnerFor(renderMode: RenderMode): FloorOwner {
+  return renderMode === "solid" ? "solid" : "surface";
 }
 
-export function setSolidFloorTileScale(
+/** The floor one view draws — by default, the view the document is in. */
+export function sceneFloor(
   state: AppState,
-  floorTileScale: number,
-): AppState {
+  owner: FloorOwner = floorOwnerFor(state.renderMode),
+): SceneFloor {
+  const block = owner === "solid" ? state.solid : state.surface;
   return {
-    ...state,
-    solid: {
-      ...state.solid,
-      floorTileScale: clampToSpec(PARAM.solidFloorTileScale, floorTileScale),
-    },
+    enabled: owner === "solid" ? state.solid.floorEnabled : state.groundPlane,
+    pattern: block.floorPattern,
+    tileScale: block.floorTileScale,
+    emission: block.floorEmission,
+    ...(block.floorPentagrid ? { pentagrid: block.floorPentagrid } : {}),
+    ...(block.floorPaletteTie === true ? { paletteTie: true } : {}),
   };
 }
 
-export function setSolidFloorEmission(
-  state: AppState,
-  floorEmission: number,
-): AppState {
+/** What a floor shows, as a comparable key. Settings it cannot show are
+ * left out: everything behind a floor that is off, the tile size of a plain
+ * floor, and Penrose details under another pattern. */
+function sceneFloorLook(floor: SceneFloor): string {
+  if (!floor.enabled) return "off";
+  return JSON.stringify([
+    floor.pattern,
+    floor.pattern === "solid" ? null : floor.tileScale,
+    floor.emission,
+    floor.pattern === "pentagrid"
+      ? resolveFloorPentagrid(floor.pentagrid)
+      : null,
+    floor.paletteTie === true,
+  ]);
+}
+
+/** Whether Solid would show a different floor from Surface and Glass — only
+ * possible in a scene saved before the floors were joined. */
+export function sceneFloorsDiffer(state: AppState): boolean {
+  return (
+    sceneFloorLook(sceneFloor(state, "solid")) !==
+    sceneFloorLook(sceneFloor(state, "surface"))
+  );
+}
+
+/** One floor edit. `pentagrid: null` and `paletteTie: false` remove the
+ * sparse fields; an omitted key keeps the viewed floor's value. */
+export interface SceneFloorEdit {
+  enabled?: boolean;
+  pattern?: SurfaceFloorPattern;
+  tileScale?: number;
+  emission?: number;
+  pentagrid?: Partial<FloorPentagrid> | null;
+  paletteTie?: boolean;
+}
+
+type FloorBlock = Pick<
+  SurfaceParams,
+  | "floorPattern"
+  | "floorTileScale"
+  | "floorEmission"
+  | "floorPentagrid"
+  | "floorPaletteTie"
+>;
+
+/** Write one floor's appearance into a block, keeping the sparse rule:
+ * an empty Penrose block and an untied floor leave no field behind. Each
+ * block gets its own copy of the Penrose details. */
+function withSceneFloor<T extends FloorBlock>(block: T, floor: SceneFloor): T {
+  const { floorPentagrid: _pentagrid, floorPaletteTie: _tie, ...rest } = block;
   return {
-    ...state,
-    solid: {
-      ...state.solid,
-      floorEmission: clampToSpec(PARAM.solidFloorEmission, floorEmission),
-    },
-  };
+    ...rest,
+    floorPattern: floor.pattern,
+    floorTileScale: floor.tileScale,
+    floorEmission: floor.emission,
+    ...(floor.pentagrid && Object.keys(floor.pentagrid).length > 0
+      ? { floorPentagrid: cloneFloorPentagridBlock(floor.pentagrid) }
+      : {}),
+    ...(floor.paletteTie === true ? { floorPaletteTie: true } : {}),
+  } as T;
 }
 
 /**
- * Author the solid render's pentagrid floor block — the sparse form: a
- * field is written only once its own control moves, and an empty block
- * removes it outright (absence = the defaults, the resolver's total
- * resolution). Not clamped here — the resolver (fractal/pentagrid-floor.ts's
- * `resolveFloorPentagrid`) owns the domains, wrapping shifts and rotation,
- * clamping grout, and falling back on unknown ids; persistence validates
- * untrusted input in `decodeScene`. Live-reactive (uniform rewrites, no
- * restart).
+ * Edit the scene floor from the view the document is in. The edit starts
+ * from the floor that view draws ({@link sceneFloor}) and writes the result
+ * into BOTH document blocks, so Solid, Surface and Glass agree afterwards —
+ * including a pre-join scene whose saved floors differed, which takes the
+ * viewed one. Tile size and floor light clamp to their shared ranges; the
+ * Penrose details are not clamped here — `resolveFloorPentagrid` owns their
+ * domains, and persistence validates untrusted input in `decodeScene`.
  */
-export function setSolidFloorPentagrid(
-  state: AppState,
-  floorPentagrid: Partial<FloorPentagrid> | null,
-): AppState {
-  const { floorPentagrid: _dropped, ...solid } = state.solid;
-  return {
-    ...state,
-    solid: {
-      ...solid,
-      // A structural copy: the caller may keep authoring from the block it
-      // passed (the shifts tuple is a mutable array), and state must own its
-      // own — the aliasing hazard the sparse form's tuple carries.
-      ...(floorPentagrid && Object.keys(floorPentagrid).length > 0
-        ? { floorPentagrid: cloneFloorPentagridBlock(floorPentagrid) }
-        : {}),
-    },
+export function setSceneFloor(state: AppState, edit: SceneFloorEdit): AppState {
+  const viewed = sceneFloor(state);
+  const pentagrid =
+    edit.pentagrid === undefined
+      ? viewed.pentagrid
+      : (edit.pentagrid ?? undefined);
+  const paletteTie = edit.paletteTie ?? viewed.paletteTie === true;
+  const floor: SceneFloor = {
+    enabled: edit.enabled ?? viewed.enabled,
+    pattern: edit.pattern ?? viewed.pattern,
+    // Solid's ranges are Surface's (PARAM's solidFloor* entries reuse the
+    // same bounds), so one clamp serves both blocks.
+    tileScale: clampToSpec(
+      PARAM.surfaceFloorTileScale,
+      edit.tileScale ?? viewed.tileScale,
+    ),
+    emission: clampToSpec(
+      PARAM.surfaceFloorEmission,
+      edit.emission ?? viewed.emission,
+    ),
+    ...(pentagrid ? { pentagrid } : {}),
+    ...(paletteTie ? { paletteTie: true } : {}),
   };
-}
-
-/**
- * Author Solid's scene-palette tie intent — {@link SolidState.floorPaletteTie}.
- * Sparse boolean: `true` is the only written value; clearing removes the
- * field outright (absence = off, byte-identical to every document that never
- * touched the checkbox). Live-reactive: the tie is a packed albedo, not a
- * shader variant.
- */
-export function setSolidFloorPaletteTie(
-  state: AppState,
-  tie: boolean,
-): AppState {
-  const { floorPaletteTie: _dropped, ...solid } = state.solid;
   return {
     ...state,
-    solid: { ...solid, ...(tie ? { floorPaletteTie: true } : {}) },
+    groundPlane: floor.enabled,
+    solid: {
+      ...withSceneFloor(state.solid, floor),
+      floorEnabled: floor.enabled,
+    },
+    surface: withSceneFloor(state.surface, floor),
   };
 }
 
@@ -3397,78 +3469,6 @@ export function setSurfaceEnvLight(
       ...state.surface,
       envLight: clampToSpec(PARAM.surfaceEnvLight, envLight),
     },
-  };
-}
-
-export function setSurfaceFloorPattern(
-  state: AppState,
-  floorPattern: SurfaceFloorPattern,
-): AppState {
-  return { ...state, surface: { ...state.surface, floorPattern } };
-}
-
-export function setSurfaceFloorTileScale(
-  state: AppState,
-  floorTileScale: number,
-): AppState {
-  return {
-    ...state,
-    surface: {
-      ...state.surface,
-      floorTileScale: clampToSpec(PARAM.surfaceFloorTileScale, floorTileScale),
-    },
-  };
-}
-
-export function setSurfaceFloorEmission(
-  state: AppState,
-  floorEmission: number,
-): AppState {
-  return {
-    ...state,
-    surface: {
-      ...state.surface,
-      floorEmission: clampToSpec(PARAM.surfaceFloorEmission, floorEmission),
-    },
-  };
-}
-
-/**
- * Author the surface render's pentagrid floor block — the Surface twin of
- * {@link setSolidFloorPentagrid}, its own field by the same rule that keeps
- * the two floor owners separate. Sparse form: a field is written only once
- * its own control moves, an empty block removes it outright, the resolver
- * owns the domains. Live-reactive (uniform rewrites, no restart).
- */
-export function setSurfaceFloorPentagrid(
-  state: AppState,
-  floorPentagrid: Partial<FloorPentagrid> | null,
-): AppState {
-  const { floorPentagrid: _dropped, ...surface } = state.surface;
-  return {
-    ...state,
-    surface: {
-      ...surface,
-      ...(floorPentagrid && Object.keys(floorPentagrid).length > 0
-        ? { floorPentagrid: cloneFloorPentagridBlock(floorPentagrid) }
-        : {}),
-    },
-  };
-}
-
-/**
- * Author the Surface floor's scene-palette tie intent — the Surface twin of
- * {@link setSolidFloorPaletteTie}, its own field by the same rule that keeps
- * the two floor owners separate. Same sparse boolean.
- */
-export function setSurfaceFloorPaletteTie(
-  state: AppState,
-  tie: boolean,
-): AppState {
-  const { floorPaletteTie: _dropped, ...surface } = state.surface;
-  return {
-    ...state,
-    surface: { ...surface, ...(tie ? { floorPaletteTie: true } : {}) },
   };
 }
 
@@ -3958,19 +3958,6 @@ export function setFogTintStrength(
     ...state,
     fogTintStrength: clampToSpec(PARAM.fogTintStrength, fogTintStrength),
   };
-}
-
-/**
- * Toggle the surface ground plane — see
- * {@link AppState.groundPlane}. No validation boundary needed: unlike
- * `setFogTint`'s raw-string input, this reducer's own parameter is already
- * the checkbox's `boolean`.
- */
-export function setGroundPlane(
-  state: AppState,
-  groundPlane: boolean,
-): AppState {
-  return { ...state, groundPlane };
 }
 
 /** A document's morphable system: what `lerpSystem` interpolates, for

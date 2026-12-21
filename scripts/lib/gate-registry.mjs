@@ -65,6 +65,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  "scene-floor": {
+    script: "scene-floor.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-chaos": {
     script: "surface-chaos.verify.mjs",
     modeFlag: "--mode",

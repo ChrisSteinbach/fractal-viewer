@@ -97,7 +97,10 @@ import {
   nearestFlameIterationDetentIndex,
   nearestLogDetentIndex,
   resolveBalloonPalette,
+  sceneFloor,
   setAdaptiveResolution,
+  setSceneFloor,
+  SURFACE_FLOOR_PATTERNS,
   setAutoUpdate,
   setBackgroundFlamePaletteId,
   setBackgroundMode,
@@ -126,7 +129,6 @@ import {
   setFourDColor,
   setFourDDepthFade,
   setGlowBrightness,
-  setGroundPlane,
   setMorphDetail,
   setNumPoints,
   setPointSize,
@@ -135,12 +137,6 @@ import {
   setShowGuides,
   setSolidAmbient,
   setSolidEnvLight,
-  setSolidFloorEmission,
-  setSolidFloorEnabled,
-  setSolidFloorPaletteTie,
-  setSolidFloorPentagrid,
-  setSolidFloorPattern,
-  setSolidFloorTileScale,
   setSolidIterations,
   setSolidLightAzimuth,
   setSolidLightElevation,
@@ -153,11 +149,6 @@ import {
   setSurfaceColorSpeed,
   setSurfaceDepthOfField,
   setSurfaceEnvLight,
-  setSurfaceFloorEmission,
-  setSurfaceFloorPaletteTie,
-  setSurfaceFloorPentagrid,
-  setSurfaceFloorPattern,
-  setSurfaceFloorTileScale,
   setSurfaceLightAzimuth,
   setSurfaceLightElevation,
   setSurfacePaletteId,
@@ -183,7 +174,6 @@ import type {
   RenderStyle,
   SolidParams,
   SurfaceColorSource,
-  SurfaceFloorPattern,
   SurfaceParams,
 } from "./state";
 import type { BackgroundMode, BackgroundShape } from "./background";
@@ -1353,19 +1343,30 @@ function twistAngleLabel(value: number): string {
   return `${value.toFixed(2)}`;
 }
 
-// ——— The pentagrid floor's authored details ———
+// ——— The scene floor ———
 //
-// Eight controls in EACH Floor section (Solid's and Surface's ground plane),
-// revealed only while the section's pattern select reads "pentagrid" (ui.ts's
-// sync functions). Every write goes through
+// One Floor section, shown among Solid's, Surface's and Glass's own
+// settings, edits the scene's ONE floor (state.ts's `SceneFloor`). Every
+// control reads the floor the current view draws (`sceneFloor`) and writes
+// through `setSceneFloor`, which keeps Solid's and Surface's document blocks
+// equal — so what is authored in one view is what the other two show.
+//
+// Panel IA record (docs/panel-ia.md, Floor): Renderer. Consumers: Solid,
+// Surface (every session kind that shows Floor) and Glass (scene
+// surroundings, and the exact sphere-inversion glass), each in 3D and 4D.
+// Document lifetime. Edit behavior: live in Solid and Glass; in Surface,
+// turning the floor on or off re-enters the session (a variant-level
+// change) and every other row is live.
+//
+// The Penrose details are revealed only while the pattern select reads
+// "pentagrid" (ui.ts's syncFloorRows). Every write goes through
 // {@link authoredFloorPentagridField}: the sparse-block rule — a field lands
 // in the document only once its own control moves, and it drops again when
 // dragged back to its default, so absence stays byte-identically the
 // resolver's defaults. Domains are never re-clamped here: the resolver
 // (fractal/pentagrid-floor.ts's `resolveFloorPentagrid`) owns them, and the
 // sliders present exactly those spans so a readout is never a value the
-// resolver would silently move. All edits are live-reactive uniform
-// rewrites through the section's own params effect — never a restart.
+// resolver would silently move.
 
 /** The phason sliders' presented domain: the resolver wraps the shift to
  * [0, 1), and the slider offers its two-decimal interior — 0.99 is the last
@@ -1399,33 +1400,49 @@ function shiftsAtDefaults(shifts: FloorPentagrid["shifts"]): boolean {
   );
 }
 
-/** One floor section's pentagrid wiring: which block it authors, through
- * which reducer, and which params effect pushes the uniforms. */
-interface PentagridSectionWire {
-  readonly prefix: "solid" | "surface";
-  readonly resolved: (s: AppState) => FloorPentagrid;
-  readonly current: (s: AppState) => Partial<FloorPentagrid> | undefined;
-  readonly apply: (
-    s: AppState,
-    block: Partial<FloorPentagrid> | null,
-  ) => AppState;
-  readonly effect: ControlEffect;
+/** The viewed floor's Penrose details, resolved (absent = default). */
+function floorPentagrid(s: AppState): FloorPentagrid {
+  return resolveFloorPentagrid(sceneFloor(s).pentagrid);
 }
 
-const SOLID_PENTAGRID_WIRE: PentagridSectionWire = {
-  prefix: "solid",
-  resolved: (s) => resolveFloorPentagrid(s.solid.floorPentagrid),
-  current: (s) => s.solid.floorPentagrid,
-  apply: setSolidFloorPentagrid,
-  effect: solidParamsEffect,
-};
+/** Author one Penrose field into the viewed floor's sparse block. */
+function authorFloorPentagrid<F extends keyof FloorPentagrid>(
+  s: AppState,
+  field: F,
+  value: FloorPentagrid[F],
+  atDefault: (value: FloorPentagrid[F]) => boolean,
+): AppState {
+  return setSceneFloor(s, {
+    pentagrid: authoredFloorPentagridField(
+      sceneFloor(s).pentagrid,
+      field,
+      value,
+      atDefault,
+    ),
+  });
+}
 
-const SURFACE_PENTAGRID_WIRE: PentagridSectionWire = {
-  prefix: "surface",
-  resolved: (s) => resolveFloorPentagrid(s.surface.floorPentagrid),
-  current: (s) => s.surface.floorPentagrid,
-  apply: setSurfaceFloorPentagrid,
-  effect: surfaceParamsEffect,
+/** The scene floor's one effect. Solid's scene params are pushed in every
+ * view, because Solid does not re-read them on entry; Surface's are pushed
+ * where a Surface session may be drawing them (Surface, and Glass's exact
+ * sphere inversion) and are re-read at every Surface entry otherwise.
+ * Turning the floor on or off is a variant-level change for Surface, which
+ * re-enters (a no-op outside a Surface session). Rounded Glass rereads the
+ * document on its next frame. Backdrop tint re-derives through the backdrop
+ * pipeline whenever either block's tie moved: an edit from one view may
+ * also move the other block's (a pre-join scene's two floors joining). */
+const sceneFloorEffect: ControlEffect = (state, fx, previous) => {
+  fx.scene.setSolidParams(state.solid);
+  if (state.renderMode === "surface" || state.renderMode === "glass") {
+    fx.scene.setSurfaceParams(state.surface);
+  }
+  if (state.groundPlane !== previous.groundPlane) fx.restartSurfaceRender();
+  if (
+    state.solid.floorPaletteTie !== previous.solid.floorPaletteTie ||
+    state.surface.floorPaletteTie !== previous.surface.floorPaletteTie
+  ) {
+    fx.trackAutoBackground();
+  }
 };
 
 /** One phason-shift slider: reads its slot's RESOLVED value (absent =
@@ -1433,38 +1450,26 @@ const SURFACE_PENTAGRID_WIRE: PentagridSectionWire = {
  * whole shifts tuple — the block's one array field, untouched slots at their
  * resolved values — and the tuple drops once all five slots sit at the
  * defaults. */
-function pentagridShiftSlider(
-  wire: PentagridSectionWire,
-  index: number,
-): RangeControlSpec {
-  const cap = wire.prefix === "solid" ? "Solid" : "Surface";
-  const read = (s: AppState): number => wire.resolved(s).shifts[index];
+function pentagridShiftSlider(index: number): RangeControlSpec {
+  const read = (s: AppState): number => floorPentagrid(s).shifts[index];
   const write = (s: AppState, value: number): AppState => {
     // A fresh mutable tuple from the resolved shifts (resolveFloorPentagrid
     // never retains its result), the moved slot overlaid, whole tuple written.
     const shifts: [number, number, number, number, number] = [
-      ...wire.resolved(s).shifts,
+      ...floorPentagrid(s).shifts,
     ];
     shifts[index] = value;
-    return wire.apply(
-      s,
-      authoredFloorPentagridField(
-        wire.current(s),
-        "shifts",
-        shifts,
-        shiftsAtDefaults,
-      ),
-    );
+    return authorFloorPentagrid(s, "shifts", shifts, shiftsAtDefaults);
   };
   return {
     kind: "range",
-    id: `${wire.prefix}FloorPentagridShift${index}Slider`,
+    id: `floorPentagridShift${index}Slider`,
     label: {
-      id: `${wire.prefix}FloorPentagridShift${index}Label`,
+      id: `floorPentagridShift${index}Label`,
       text: (s) => read(s).toFixed(2),
     },
     numeric: numericControl(
-      `${cap} floor phason ${index + 1}`,
+      `Floor phason ${index + 1}`,
       0,
       PENTAGRID_SHIFT_SLIDER_MAX,
       0.01,
@@ -1473,35 +1478,26 @@ function pentagridShiftSlider(
     ),
     read: (s) => String(read(s)),
     apply: (s, raw) => write(s, Number(raw)),
-    effect: wire.effect,
+    effect: sceneFloorEffect,
   };
 }
 
 /** The grid rotation slider: whole degrees across the grid's own 72°
  * symmetry period (71 is the last distinct angle), dropping back out of the
  * block at the 0° default. */
-function pentagridRotationSlider(wire: PentagridSectionWire): RangeControlSpec {
-  const cap = wire.prefix === "solid" ? "Solid" : "Surface";
-  const read = (s: AppState): number => wire.resolved(s).rotationDeg;
+function pentagridRotationSlider(): RangeControlSpec {
+  const read = (s: AppState): number => floorPentagrid(s).rotationDeg;
   const write = (s: AppState, value: number): AppState =>
-    wire.apply(
-      s,
-      authoredFloorPentagridField(
-        wire.current(s),
-        "rotationDeg",
-        value,
-        (v) => Math.abs(v) < 0.5,
-      ),
-    );
+    authorFloorPentagrid(s, "rotationDeg", value, (v) => Math.abs(v) < 0.5);
   return {
     kind: "range",
-    id: `${wire.prefix}FloorPentagridRotationSlider`,
+    id: "floorPentagridRotationSlider",
     label: {
-      id: `${wire.prefix}FloorPentagridRotationLabel`,
+      id: "floorPentagridRotationLabel",
       text: (s) => `${read(s)}°`,
     },
     numeric: numericControl(
-      `${cap} floor rotation`,
+      "Floor rotation",
       0,
       PENTAGRID_ROTATION_PERIOD_DEG - 1,
       1,
@@ -1510,77 +1506,67 @@ function pentagridRotationSlider(wire: PentagridSectionWire): RangeControlSpec {
     ),
     read: (s) => String(read(s)),
     apply: (s, raw) => write(s, Number(raw)),
-    effect: wire.effect,
+    effect: sceneFloorEffect,
   };
 }
 
 /** The coloring-rule select: writes the rule id verbatim (the resolver
  * falls back on unknown ids), drops it at "grey". */
-function pentagridRuleSelect(wire: PentagridSectionWire): SelectControlSpec {
+function pentagridRuleSelect(): SelectControlSpec {
   return {
     kind: "select",
-    id: `${wire.prefix}FloorPentagridRuleSelect`,
-    read: (s) => wire.resolved(s).colorRule,
+    id: "floorPentagridRuleSelect",
+    read: (s) => floorPentagrid(s).colorRule,
     apply: (s, raw) =>
-      wire.apply(
+      authorFloorPentagrid(
         s,
-        authoredFloorPentagridField(
-          wire.current(s),
-          "colorRule",
-          raw as PentagridColorRule,
-          (v) => v === DEFAULT_FLOOR_PENTAGRID.colorRule,
-        ),
+        "colorRule",
+        raw as PentagridColorRule,
+        (v) => v === DEFAULT_FLOOR_PENTAGRID.colorRule,
       ),
-    effect: wire.effect,
+    effect: sceneFloorEffect,
   };
 }
 
 /** The palette select: one of the four authored cosine palettes, dropped at
  * "sunset". */
-function pentagridPaletteSelect(wire: PentagridSectionWire): SelectControlSpec {
+function pentagridPaletteSelect(): SelectControlSpec {
   return {
     kind: "select",
-    id: `${wire.prefix}FloorPentagridPaletteSelect`,
-    read: (s) => wire.resolved(s).palette,
+    id: "floorPentagridPaletteSelect",
+    read: (s) => floorPentagrid(s).palette,
     apply: (s, raw) =>
-      wire.apply(
+      authorFloorPentagrid(
         s,
-        authoredFloorPentagridField(
-          wire.current(s),
-          "palette",
-          raw as PentagridPalette,
-          (v) => v === DEFAULT_FLOOR_PENTAGRID.palette,
-        ),
+        "palette",
+        raw as PentagridPalette,
+        (v) => v === DEFAULT_FLOOR_PENTAGRID.palette,
       ),
-    effect: wire.effect,
+    effect: sceneFloorEffect,
   };
 }
 
 /** The grout slider: the resolver's own clamp range
  * ([PENTAGRID_GROUT_MIN, MAX]) presented exactly, dropped at the 1×
  * default. */
-function pentagridGroutSlider(wire: PentagridSectionWire): RangeControlSpec {
-  const cap = wire.prefix === "solid" ? "Solid" : "Surface";
-  const read = (s: AppState): number => wire.resolved(s).grout;
+function pentagridGroutSlider(): RangeControlSpec {
+  const read = (s: AppState): number => floorPentagrid(s).grout;
   const write = (s: AppState, value: number): AppState =>
-    wire.apply(
+    authorFloorPentagrid(
       s,
-      authoredFloorPentagridField(
-        wire.current(s),
-        "grout",
-        value,
-        (v) => Math.abs(v - DEFAULT_FLOOR_PENTAGRID.grout) <= 0.025,
-      ),
+      "grout",
+      value,
+      (v) => Math.abs(v - DEFAULT_FLOOR_PENTAGRID.grout) <= 0.025,
     );
   return {
     kind: "range",
-    id: `${wire.prefix}FloorPentagridGroutSlider`,
+    id: "floorPentagridGroutSlider",
     label: {
-      id: `${wire.prefix}FloorPentagridGroutLabel`,
+      id: "floorPentagridGroutLabel",
       text: (s) => read(s).toFixed(2),
     },
     numeric: numericControl(
-      `${cap} floor grout`,
+      "Floor grout",
       PENTAGRID_GROUT_MIN,
       PENTAGRID_GROUT_MAX,
       0.05,
@@ -1589,22 +1575,87 @@ function pentagridGroutSlider(wire: PentagridSectionWire): RangeControlSpec {
     ),
     read: (s) => String(read(s)),
     apply: (s, raw) => write(s, Number(raw)),
-    effect: wire.effect,
+    effect: sceneFloorEffect,
   };
 }
 
-/** One section's eight pentagrid rows in panel order. */
-function pentagridSectionControls(
-  wire: PentagridSectionWire,
-): ScalarControlSpec[] {
-  return [
-    ...[0, 1, 2, 3, 4].map((index) => pentagridShiftSlider(wire, index)),
-    pentagridRotationSlider(wire),
-    pentagridRuleSelect(wire),
-    pentagridPaletteSelect(wire),
-    pentagridGroutSlider(wire),
-  ];
-}
+/** The Floor section's controls in panel order. */
+const SCENE_FLOOR_CONTROLS: readonly ScalarControlSpec[] = [
+  {
+    kind: "checkbox",
+    id: "floorEnabledCheckbox",
+    read: (s) => sceneFloor(s).enabled,
+    apply: (s, checked) => setSceneFloor(s, { enabled: checked }),
+    effect: sceneFloorEffect,
+  },
+  {
+    // The scene-palette tie's opt-in: live (the tie is a packed albedo,
+    // never a shader variant); the re-derive rides the backdrop pipeline
+    // trackAutoBackground already drives, whose first act is the tie push.
+    kind: "checkbox",
+    id: "floorPaletteTieCheckbox",
+    read: (s) => sceneFloor(s).paletteTie === true,
+    apply: (s, checked) => setSceneFloor(s, { paletteTie: checked }),
+    effect: sceneFloorEffect,
+  },
+  {
+    kind: "select",
+    id: "floorPatternSelect",
+    read: (s) => sceneFloor(s).pattern,
+    apply: (s, raw) => {
+      const pattern = SURFACE_FLOOR_PATTERNS.find((p) => p === raw);
+      return pattern ? setSceneFloor(s, { pattern }) : s;
+    },
+    effect: sceneFloorEffect,
+  },
+  ...[0, 1, 2, 3, 4].map((index) => pentagridShiftSlider(index)),
+  pentagridRotationSlider(),
+  pentagridRuleSelect(),
+  pentagridPaletteSelect(),
+  pentagridGroutSlider(),
+  {
+    kind: "range",
+    id: "floorTileScaleSlider",
+    label: {
+      id: "floorTileScaleLabel",
+      text: (s) => `${sceneFloor(s).tileScale.toFixed(2)}×`,
+    },
+    numeric: numericControl(
+      "Floor tile size",
+      PARAM.surfaceFloorTileScale.min,
+      PARAM.surfaceFloorTileScale.max,
+      0.01,
+      (s) => sceneFloor(s).tileScale,
+      (s, tileScale) => setSceneFloor(s, { tileScale }),
+    ),
+    read: (s) => String(sceneFloor(s).tileScale),
+    apply: (s, raw) => setSceneFloor(s, { tileScale: Number(raw) }),
+    effect: sceneFloorEffect,
+  },
+  {
+    kind: "range",
+    id: "floorEmissionSlider",
+    label: {
+      id: "floorEmissionLabel",
+      text: (s) => sceneFloor(s).emission.toFixed(2),
+    },
+    numeric: numericControl(
+      "Floor light",
+      PARAM.surfaceFloorEmission.min,
+      PARAM.surfaceFloorEmission.max,
+      0.05,
+      (s) => sceneFloor(s).emission,
+      (s, emission) => setSceneFloor(s, { emission }),
+    ),
+    read: (s) => String(sceneFloor(s).emission),
+    apply: (s, raw) => setSceneFloor(s, { emission: Number(raw) }),
+    effect: sceneFloorEffect,
+  },
+];
+
+/** Every Floor-section control, for the panel's dormant (studio) state. */
+export const SCENE_FLOOR_CONTROL_IDS: readonly string[] =
+  SCENE_FLOOR_CONTROLS.map((control) => control.id);
 
 /** Renderer, 3D and 4D Glass, document lifetime. Coating geometry grows a
  * new skin, and tint and surroundings redraw the current skin live. */
@@ -2865,71 +2916,8 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
     apply: (s, raw) => setSolidEnvLight(s, Number(raw)),
     effect: solidParamsEffect,
   },
-  {
-    kind: "checkbox",
-    id: "solidFloorEnabledCheckbox",
-    read: (s) => s.solid.floorEnabled,
-    apply: (s, checked) => setSolidFloorEnabled(s, checked),
-    effect: solidParamsEffect,
-  },
-  {
-    // The scene-palette tie's opt-in: live (the tie is a packed albedo,
-    // never a shader variant); the re-derive rides the backdrop pipeline
-    // trackAutoBackground already drives, whose first act is the tie push.
-    kind: "checkbox",
-    id: "solidFloorPaletteTieCheckbox",
-    read: (s) => s.solid.floorPaletteTie === true,
-    apply: (s, checked) => setSolidFloorPaletteTie(s, checked),
-    effect: (s, fx) => fx.trackAutoBackground(),
-  },
-  {
-    kind: "select",
-    id: "solidFloorPatternSelect",
-    read: (s) => s.solid.floorPattern,
-    apply: (s, raw) => setSolidFloorPattern(s, raw as SurfaceFloorPattern),
-    effect: solidParamsEffect,
-  },
-  // The pentagrid floor's authored details (revealed by ui.ts's
-  // syncSolidFloorRows while the pattern itself is selected).
-  ...pentagridSectionControls(SOLID_PENTAGRID_WIRE),
-  {
-    kind: "range",
-    id: "solidFloorTileScaleSlider",
-    label: {
-      id: "solidFloorTileScaleLabel",
-      text: (s) => `${s.solid.floorTileScale.toFixed(2)}×`,
-    },
-    numeric: numericControl(
-      "Solid floor tile size",
-      PARAM.solidFloorTileScale.min,
-      PARAM.solidFloorTileScale.max,
-      0.01,
-      (s) => s.solid.floorTileScale,
-      setSolidFloorTileScale,
-    ),
-    read: (s) => String(s.solid.floorTileScale),
-    apply: (s, raw) => setSolidFloorTileScale(s, Number(raw)),
-    effect: solidParamsEffect,
-  },
-  {
-    kind: "range",
-    id: "solidFloorEmissionSlider",
-    label: {
-      id: "solidFloorEmissionLabel",
-      text: (s) => s.solid.floorEmission.toFixed(2),
-    },
-    numeric: numericControl(
-      "Solid floor light",
-      PARAM.solidFloorEmission.min,
-      PARAM.solidFloorEmission.max,
-      0.05,
-      (s) => s.solid.floorEmission,
-      setSolidFloorEmission,
-    ),
-    read: (s) => String(s.solid.floorEmission),
-    apply: (s, raw) => setSolidFloorEmission(s, Number(raw)),
-    effect: solidParamsEffect,
-  },
+  // The scene floor's one Floor section (Solid, Surface and Glass).
+  ...SCENE_FLOOR_CONTROLS,
   {
     // Like the flame palette: restarts accumulation in the worker (the
     // colors bake into avgRGB); the worker owns that restart.
@@ -3145,62 +3133,6 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
     effect: surfaceParamsEffect,
   },
   {
-    kind: "select",
-    id: "surfaceFloorPatternSelect",
-    read: (s) => s.surface.floorPattern,
-    apply: (s, raw) => setSurfaceFloorPattern(s, raw as SurfaceFloorPattern),
-    effect: surfaceParamsEffect,
-  },
-  {
-    // The Surface floor's own scene-palette tie opt-in — the Solid twin's
-    // live albedo rewrite, no restart.
-    kind: "checkbox",
-    id: "surfaceFloorPaletteTieCheckbox",
-    read: (s) => s.surface.floorPaletteTie === true,
-    apply: (s, checked) => setSurfaceFloorPaletteTie(s, checked),
-    effect: (s, fx) => fx.trackAutoBackground(),
-  },
-  // The Surface twin of Solid's pentagrid details above.
-  ...pentagridSectionControls(SURFACE_PENTAGRID_WIRE),
-  {
-    kind: "range",
-    id: "surfaceFloorTileScaleSlider",
-    label: {
-      id: "surfaceFloorTileScaleLabel",
-      text: (s) => `${s.surface.floorTileScale.toFixed(2)}×`,
-    },
-    numeric: numericControl(
-      "Surface floor tile size",
-      PARAM.surfaceFloorTileScale.min,
-      PARAM.surfaceFloorTileScale.max,
-      0.01,
-      (s) => s.surface.floorTileScale,
-      setSurfaceFloorTileScale,
-    ),
-    read: (s) => String(s.surface.floorTileScale),
-    apply: (s, raw) => setSurfaceFloorTileScale(s, Number(raw)),
-    effect: surfaceParamsEffect,
-  },
-  {
-    kind: "range",
-    id: "surfaceFloorEmissionSlider",
-    label: {
-      id: "surfaceFloorEmissionLabel",
-      text: (s) => s.surface.floorEmission.toFixed(2),
-    },
-    numeric: numericControl(
-      "Surface floor light",
-      PARAM.surfaceFloorEmission.min,
-      PARAM.surfaceFloorEmission.max,
-      0.05,
-      (s) => s.surface.floorEmission,
-      setSurfaceFloorEmission,
-    ),
-    read: (s) => String(s.surface.floorEmission),
-    apply: (s, raw) => setSurfaceFloorEmission(s, Number(raw)),
-    effect: surfaceParamsEffect,
-  },
-  {
     // Color speed: per-level decay of the "palette" source's orbit-trap
     // blend weight — flam3's "color speed" one render over. Only shown
     // while colorSource === "palette" (see ui.ts's surfaceColorSpeedRow
@@ -3224,25 +3156,6 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
     read: (s) => String(s.surface.colorSpeed),
     apply: (s, raw) => setSurfaceColorSpeed(s, Number(raw)),
     effect: surfaceParamsEffect,
-  },
-  {
-    // The surface ground plane checkbox: a persisted Floor toggle for the
-    // surface render alone — unlike the Balloon pair above, there is no
-    // explorer-echo counterpart in the points render. Ui only disables this
-    // authored checkbox while an applicable Surface Balloon encloses it; the
-    // reducer remains independent and never clears either flag. Like the
-    // shared Balloon checkbox, this is a VARIANT-level change
-    // (SURFACE_GROUND_PLANE recompile / compute params-struct size / shade
-    // arm), so the effect re-enters the surface session, which re-derives
-    // the floor uniforms/kernel choice from state in one sweep — no direct
-    // scene call, and no sweep to cancel (the floor has no Inflate replay).
-    kind: "checkbox",
-    id: "surfaceGroundPlaneCheckbox",
-    read: (s) => s.groundPlane,
-    apply: (s, checked) => setGroundPlane(s, checked),
-    effect: (s, fx) => {
-      fx.restartSurfaceRender();
-    },
   },
   {
     // Re-points the tracer's base-color dispatch. Unlike the flame/solid

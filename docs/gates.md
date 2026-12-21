@@ -62,6 +62,19 @@ reload, timeline keyframe load, and PNG agreement at
 GPU quiet baseline and the gate prints moving and settled timings. Record:
 `docs/rounded-glass.md`.
 
+The scene floor (built app): `node scripts/scene-floor.verify.mjs
+--mode=x11::0` (`--mode=sw` for SwiftShader behavior). In 3D (Menger Sponge)
+and native 4D (Hyper-Menger Sponge) it authors a Penrose floor in Solid and
+reads the floor Solid, Surface and Glass are each handed off the renderers'
+own inputs (`?surfacestate`'s `floors`, `?glassstate`'s `room`), not the
+panel. It checks Glass's studio default with the Floor section disabled, a
+switch to Sealed that keeps the surroundings and floor, an edit from Glass
+reaching both document blocks, and link reload into all three views. A
+hand-made link with two different saved floors keeps each view's own,
+shows the note, and joins on the next edit. Frames land in
+`scripts/out/scene-floor/`. Record: `docs/modules/app-document-ui.md`'s
+`state` entry.
+
 The panel's exact-numeric-companion gate (not an npm script — it needs
 layout and TRUSTED touch, neither of which jsdom has):
 `npm run build && npm run preview &` then

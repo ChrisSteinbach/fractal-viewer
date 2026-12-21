@@ -1503,18 +1503,18 @@ describe("Ui table-driven exact numeric controls", () => {
     new Ui(document);
     const ranges = SCALAR_CONTROLS.filter((spec) => spec.kind === "range");
 
-    // 47 plus the six sphere-inversion sliders (radius, seed size,
+    // 45 plus the six sphere-inversion sliders (radius, seed size,
     // half-thickness, cut radius, cut offset, depth), the ten chain-twist
     // sliders (rotation XYZ, offset XYZ, the three w-plane turns, the w
     // offset), the eleven Menger-carve sliders (levels, rotation XYZ,
     // offset XYZ, the three w-plane turns, the w offset), the eight
     // sphairahedron sliders (za, zb, z2, the inversion sphere's cx/cy/cz/
-    // cw/r), and the fourteen pentagrid floor sliders (five phason shifts,
-    // rotation and grout in BOTH Floor sections), Flame's highlight power,
+    // cw/r), and the seven pentagrid floor sliders (five phason shifts,
+    // rotation and grout, in the one Floor section), Flame's highlight power,
     // and the shape trap's three rotation angles.
     // Glass adds Thickness, Smoothness, Color strength and its own
     // presentation of the shared Color Contrast.
-    expect(ranges).toHaveLength(105);
+    expect(ranges).toHaveLength(96);
     for (const spec of ranges) {
       const slider = document.getElementById(spec.id);
       const number = exactInput(spec.id);
@@ -2677,23 +2677,21 @@ describe("Ui balloon tint", () => {
   });
 });
 
-describe("Ui surface ground plane row", () => {
-  function surfaceGroundPlaneRow(): HTMLElement {
-    return document.getElementById("surfaceGroundPlaneRow") as HTMLElement;
+describe("Ui floor section (Surface Balloon)", () => {
+  function floorEnabledRow(): HTMLElement {
+    return document.getElementById("floorEnabledRow") as HTMLElement;
   }
-  function surfaceGroundPlaneCheckbox(): HTMLInputElement {
-    return document.getElementById(
-      "surfaceGroundPlaneCheckbox",
-    ) as HTMLInputElement;
+  function floorEnabledCheckbox(): HTMLInputElement {
+    return document.getElementById("floorEnabledCheckbox") as HTMLInputElement;
   }
-  function surfaceGroundPlaneNote(): HTMLElement {
-    return document.getElementById("surfaceGroundPlaneNote") as HTMLElement;
+  function floorEnabledNote(): HTMLElement {
+    return document.getElementById("floorEnabledNote") as HTMLElement;
   }
-  function surfaceGroundPlaneDependentRows(): HTMLElement[] {
+  function floorDependentRows(): HTMLElement[] {
     return [
-      document.getElementById("surfaceFloorPatternRow") as HTMLElement,
-      document.getElementById("surfaceFloorTileScaleRow") as HTMLElement,
-      document.getElementById("surfaceFloorEmissionRow") as HTMLElement,
+      document.getElementById("floorPatternRow") as HTMLElement,
+      document.getElementById("floorTileScaleRow") as HTMLElement,
+      document.getElementById("floorEmissionRow") as HTMLElement,
     ];
   }
 
@@ -2723,16 +2721,14 @@ describe("Ui surface ground plane row", () => {
       });
 
       const blocked = kind === null || kind === "ifs";
-      expect(surfaceGroundPlaneRow().classList.contains("hidden")).toBe(false);
-      expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
-      expect(surfaceGroundPlaneCheckbox().disabled).toBe(blocked);
-      expect(surfaceGroundPlaneNote().textContent).toBe(
+      expect(floorEnabledRow().classList.contains("hidden")).toBe(false);
+      expect(floorEnabledCheckbox().checked).toBe(true);
+      expect(floorEnabledCheckbox().disabled).toBe(blocked);
+      expect(floorEnabledNote().textContent).toBe(
         blocked ? FLOOR_BALLOON_REASON : "",
       );
-      expect(surfaceGroundPlaneNote().classList.contains("hidden")).toBe(
-        !blocked,
-      );
-      for (const row of surfaceGroundPlaneDependentRows()) {
+      expect(floorEnabledNote().classList.contains("hidden")).toBe(!blocked);
+      for (const row of floorDependentRows()) {
         expect(row.classList.contains("hidden")).toBe(blocked);
       }
     },
@@ -2755,9 +2751,9 @@ describe("Ui surface ground plane row", () => {
         groundPlane,
       });
 
-      expect(surfaceGroundPlaneCheckbox().checked).toBe(groundPlane);
-      expect(surfaceGroundPlaneCheckbox().disabled).toBe(disabled);
-      for (const row of surfaceGroundPlaneDependentRows()) {
+      expect(floorEnabledCheckbox().checked).toBe(groundPlane);
+      expect(floorEnabledCheckbox().disabled).toBe(disabled);
+      for (const row of floorDependentRows()) {
         expect(row.classList.contains("hidden")).toBe(settingsHidden);
       }
     },
@@ -2773,39 +2769,37 @@ describe("Ui surface ground plane row", () => {
     };
     ui.setSurfaceSessionKind("ifs");
     ui.updateLabels(bothOn);
-    expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
-    expect(surfaceGroundPlaneCheckbox().disabled).toBe(true);
+    expect(floorEnabledCheckbox().checked).toBe(true);
+    expect(floorEnabledCheckbox().disabled).toBe(true);
 
     ui.setSurfaceSessionKind("escape");
-    expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
-    expect(surfaceGroundPlaneCheckbox().disabled).toBe(false);
+    expect(floorEnabledCheckbox().checked).toBe(true);
+    expect(floorEnabledCheckbox().disabled).toBe(false);
     expect(
-      surfaceGroundPlaneDependentRows().every(
-        (row) => !row.classList.contains("hidden"),
-      ),
+      floorDependentRows().every((row) => !row.classList.contains("hidden")),
     ).toBe(true);
 
     ui.setSurfaceSessionKind("ifs");
-    expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
-    expect(surfaceGroundPlaneCheckbox().disabled).toBe(true);
+    expect(floorEnabledCheckbox().checked).toBe(true);
+    expect(floorEnabledCheckbox().disabled).toBe(true);
 
     ui.updateLabels({ ...bothOn, balloonEcho: false });
-    expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
-    expect(surfaceGroundPlaneCheckbox().disabled).toBe(false);
-    expect(surfaceGroundPlaneNote().textContent).toBe("");
+    expect(floorEnabledCheckbox().checked).toBe(true);
+    expect(floorEnabledCheckbox().disabled).toBe(false);
+    expect(floorEnabledNote().textContent).toBe("");
   });
 
-  it("keeps Floor usable outside Surface despite a stale eligible kind", () => {
+  it("keeps Floor usable in Solid despite a Balloon and a stale eligible kind", () => {
     const ui = new Ui(document);
     ui.setSurfaceSessionKind("ifs");
     ui.updateLabels({
       ...initialState(true),
-      renderMode: "points",
+      renderMode: "solid",
       balloonEcho: true,
-      groundPlane: true,
+      solid: { ...initialState(true).solid, floorEnabled: true },
     });
-    expect(surfaceGroundPlaneCheckbox().disabled).toBe(false);
-    expect(surfaceGroundPlaneCheckbox().checked).toBe(true);
+    expect(floorEnabledCheckbox().disabled).toBe(false);
+    expect(floorEnabledCheckbox().checked).toBe(true);
   });
 
   it("exposes the adjacent refusal reason accessibly", () => {
@@ -2816,11 +2810,144 @@ describe("Ui surface ground plane row", () => {
       renderMode: "surface",
       balloonEcho: true,
     });
-    expect(surfaceGroundPlaneCheckbox().getAttribute("aria-describedby")).toBe(
-      "surfaceGroundPlaneNote",
+    expect(floorEnabledCheckbox().getAttribute("aria-describedby")).toBe(
+      "floorEnabledNote",
     );
-    expect(surfaceGroundPlaneNote().getAttribute("role")).toBe("status");
-    expect(surfaceGroundPlaneNote().getAttribute("aria-live")).toBe("polite");
+    expect(floorEnabledNote().getAttribute("role")).toBe("status");
+    expect(floorEnabledNote().getAttribute("aria-live")).toBe("polite");
+  });
+});
+
+describe("Ui floor section (one floor, three views)", () => {
+  const byId = (id: string): HTMLElement =>
+    document.getElementById(id) as HTMLElement;
+  const isHidden = (id: string): boolean =>
+    byId(id).classList.contains("hidden");
+  const inputOf = (id: string): HTMLInputElement =>
+    byId(id) as HTMLInputElement;
+
+  it.each([
+    ["points", true],
+    ["flame", true],
+    ["solid", false],
+    ["surface", false],
+    ["glass", false],
+  ] as const)("in %s, hides the section: %s", (renderMode, hidden) => {
+    const ui = new Ui(document);
+    ui.updateLabels({ ...initialState(true), renderMode });
+    expect(isHidden("floorSection")).toBe(hidden);
+  });
+
+  it("lists Floor after each view's own sections, just before Quality", () => {
+    const sections = Array.from(
+      document.querySelectorAll<HTMLDetailsElement>("details.panel-section"),
+    ).map((section) => section.id);
+    const floor = sections.indexOf("floorSection");
+    expect(sections[floor + 1]).toBe("rendererQualitySection");
+    for (const id of [
+      "solidLightingSection",
+      "surfaceDepthSection",
+      "glassSection",
+    ]) {
+      expect(sections.indexOf(id)).toBeLessThan(floor);
+    }
+  });
+
+  it("shows the floor each view draws", () => {
+    const ui = new Ui(document);
+    const base = initialState(true);
+    const saved = {
+      ...base,
+      solid: { ...base.solid, floorEnabled: true, floorTileScale: 1.5 },
+      surface: { ...base.surface, floorTileScale: 0.4 },
+    };
+    ui.updateLabels({ ...saved, renderMode: "solid" });
+    expect(inputOf("floorEnabledCheckbox").checked).toBe(true);
+    expect(byId("floorTileScaleLabel").textContent).toBe("1.50×");
+    ui.updateLabels({ ...saved, renderMode: "glass" });
+    expect(inputOf("floorEnabledCheckbox").checked).toBe(false);
+    expect(byId("floorTileScaleLabel").textContent).toBe("0.40×");
+  });
+
+  it("says when a saved scene's Solid floor differs, and only then", () => {
+    const ui = new Ui(document);
+    const base = { ...initialState(true), renderMode: "solid" as const };
+    ui.updateLabels(base);
+    expect(isHidden("floorDifferNote")).toBe(true);
+    ui.updateLabels({
+      ...base,
+      solid: { ...base.solid, floorEnabled: true },
+    });
+    expect(isHidden("floorDifferNote")).toBe(false);
+  });
+
+  it("joins a saved scene's floors when a control moves", () => {
+    const base = initialState(true);
+    const { handlers, current } = scalarHandlers({
+      ...base,
+      renderMode: "solid",
+      solid: { ...base.solid, floorEnabled: true, floorPattern: "checker" },
+    });
+    new Ui(document).bind(handlers);
+
+    inputOf("floorEmissionSlider").value = "1.5";
+    byId("floorEmissionSlider").dispatchEvent(new Event("input"));
+
+    expect(current().groundPlane).toBe(true);
+    expect(current().surface.floorPattern).toBe("checker");
+    expect(current().surface.floorEmission).toBe(1.5);
+  });
+
+  it.each([
+    ["solid", "Balloon temporarily hides the floor without clearing settings."],
+    ["surface", "Turning the floor on or off restarts Surface."],
+    ["glass", "Floor changes redraw the glass."],
+  ] as const)("states %s's edit timing", (renderMode, hint) => {
+    const ui = new Ui(document);
+    ui.setSurfaceSessionKind(renderMode === "surface" ? "ifs" : null);
+    ui.updateLabels({
+      ...initialState(true),
+      renderMode,
+      glass: { surroundings: "scene" },
+    });
+    expect(byId("floorViewHint").textContent).toBe(hint);
+    expect(isHidden("floorViewHint")).toBe(false);
+  });
+
+  it("sets the floor aside beside the reason under Glass's studio surroundings", () => {
+    const ui = new Ui(document);
+    ui.updateLabels({
+      ...initialState(true),
+      renderMode: "glass",
+      groundPlane: true,
+    });
+    expect(isHidden("floorStudioNote")).toBe(false);
+    expect(isHidden("floorViewHint")).toBe(true);
+    for (const id of [
+      "floorEnabledCheckbox",
+      "floorPatternSelect",
+      "floorTileScaleSlider",
+      "floorEmissionSlider",
+      "floorPaletteTieCheckbox",
+    ]) {
+      expect((byId(id) as HTMLInputElement).disabled).toBe(true);
+    }
+    // The dormant floor still shows what This scene's own would draw.
+    expect(isHidden("floorPatternRow")).toBe(false);
+  });
+
+  it("enables the floor again with This scene's own surroundings", () => {
+    const ui = new Ui(document);
+    const studio = {
+      ...initialState(true),
+      renderMode: "glass" as const,
+      groundPlane: true,
+    };
+    ui.updateLabels(studio);
+    ui.updateLabels({ ...studio, glass: { surroundings: "scene" } });
+    expect(isHidden("floorStudioNote")).toBe(true);
+    expect(inputOf("floorEnabledCheckbox").disabled).toBe(false);
+    expect(inputOf("floorTileScaleSlider").disabled).toBe(false);
   });
 });
 
@@ -2843,28 +2970,26 @@ describe("Ui pentagrid floor details", () => {
     "Palette",
     "Grout",
   ] as const;
-  const solidRows = (): string[] =>
-    PENTAGRID_TAILS.map((tail) => `solidFloorPentagrid${tail}Row`);
-  const surfaceRows = (): string[] =>
-    PENTAGRID_TAILS.map((tail) => `surfaceFloorPentagrid${tail}Row`);
+  const rows = (): string[] =>
+    PENTAGRID_TAILS.map((tail) => `floorPentagrid${tail}Row`);
 
   const hidden = (ids: string[]): boolean[] =>
     ids.map((id) => byId(id).classList.contains("hidden"));
 
-  it("reveals Solid's pentagrid details only while the floor is on and the pattern is pentagrid", () => {
+  it("reveals the pentagrid details in Solid only while the floor is on and the pattern is pentagrid", () => {
     const ui = new Ui(document);
     const base = { ...initialState(true), renderMode: "solid" as const };
 
     // Floor off (the default): every detail row collapsed.
     ui.updateLabels(base);
-    expect(hidden(solidRows())).toEqual(solidRows().map(() => true));
+    expect(hidden(rows())).toEqual(rows().map(() => true));
 
     // Floor on, pattern pentagrid: all nine revealed together.
     ui.updateLabels({
       ...base,
       solid: { ...base.solid, floorEnabled: true, floorPattern: "pentagrid" },
     });
-    expect(hidden(solidRows())).toEqual(solidRows().map(() => false));
+    expect(hidden(rows())).toEqual(rows().map(() => false));
 
     // Floor on, another pattern: collapsed again — the details belong to
     // the pattern, not to the floor toggle.
@@ -2872,10 +2997,10 @@ describe("Ui pentagrid floor details", () => {
       ...base,
       solid: { ...base.solid, floorEnabled: true, floorPattern: "checker" },
     });
-    expect(hidden(solidRows())).toEqual(solidRows().map(() => true));
+    expect(hidden(rows())).toEqual(rows().map(() => true));
   });
 
-  it("reveals Surface's pentagrid details under the same plane and pattern conditions", () => {
+  it("reveals the pentagrid details in Surface under the same conditions", () => {
     const ui = new Ui(document);
     ui.setSurfaceSessionKind("ifs");
     const base = {
@@ -2886,19 +3011,19 @@ describe("Ui pentagrid floor details", () => {
 
     // Plane on, pattern still its default: collapsed.
     ui.updateLabels(base);
-    expect(hidden(surfaceRows())).toEqual(surfaceRows().map(() => true));
+    expect(hidden(rows())).toEqual(rows().map(() => true));
 
     // Pattern pentagrid: revealed.
     ui.updateLabels({
       ...base,
       surface: { ...base.surface, floorPattern: "pentagrid" },
     });
-    expect(hidden(surfaceRows())).toEqual(surfaceRows().map(() => false));
+    expect(hidden(rows())).toEqual(rows().map(() => false));
 
     // An applicable, enabled Balloon owns the enclosure — every dependent
     // row collapses with it, pentagrid details included.
     ui.updateLabels({ ...base, balloonEcho: true });
-    expect(hidden(surfaceRows())).toEqual(surfaceRows().map(() => true));
+    expect(hidden(rows())).toEqual(rows().map(() => true));
   });
 
   it("displays the resolved block while the pattern is pentagrid", () => {
@@ -2920,25 +3045,25 @@ describe("Ui pentagrid floor details", () => {
 
     // Authored fields read their values; absent fields read the resolver's
     // defaults, so the sliders always display the effective pattern.
-    expect(inputOf("solidFloorPentagridShift0Slider").value).toBe("0.1");
-    expect(inputOf("solidFloorPentagridShift4Slider").value).toBe("0.5");
-    expect(inputOf("solidFloorPentagridRotationSlider").value).toBe("30");
-    expect(byId("solidFloorPentagridRotationLabel").textContent).toBe("30°");
-    expect(inputOf("solidFloorPentagridGroutSlider").value).toBe("2.5");
-    expect(byId("solidFloorPentagridGroutLabel").textContent).toBe("2.50");
-    expect(selectOf("solidFloorPentagridRuleSelect").value).toBe("grey");
-    expect(selectOf("solidFloorPentagridPaletteSelect").value).toBe("sunset");
+    expect(inputOf("floorPentagridShift0Slider").value).toBe("0.1");
+    expect(inputOf("floorPentagridShift4Slider").value).toBe("0.5");
+    expect(inputOf("floorPentagridRotationSlider").value).toBe("30");
+    expect(byId("floorPentagridRotationLabel").textContent).toBe("30°");
+    expect(inputOf("floorPentagridGroutSlider").value).toBe("2.5");
+    expect(byId("floorPentagridGroutLabel").textContent).toBe("2.50");
+    expect(selectOf("floorPentagridRuleSelect").value).toBe("grey");
+    expect(selectOf("floorPentagridPaletteSelect").value).toBe("sunset");
   });
 
   it("authors a sparse shifts tuple from one phason slider", () => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
-    inputOf("solidFloorPentagridShift2Slider").value = "0.5";
-    byId("solidFloorPentagridShift2Slider").dispatchEvent(new Event("input"));
+    inputOf("floorPentagridShift2Slider").value = "0.5";
+    byId("floorPentagridShift2Slider").dispatchEvent(new Event("input"));
 
     // Untouched slots ride their resolved defaults; no other field appears.
-    expect(current().solid.floorPentagrid).toEqual({
+    expect(current().surface.floorPentagrid).toEqual({
       shifts: [0.13, 0.62, 0.5, 0.81, 0.47],
     });
   });
@@ -2947,12 +3072,12 @@ describe("Ui pentagrid floor details", () => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
-    inputOf("solidFloorPentagridShift0Slider").value = "0.5";
-    byId("solidFloorPentagridShift0Slider").dispatchEvent(new Event("input"));
-    inputOf("solidFloorPentagridShift2Slider").value = "0.35";
-    byId("solidFloorPentagridShift2Slider").dispatchEvent(new Event("input"));
+    inputOf("floorPentagridShift0Slider").value = "0.5";
+    byId("floorPentagridShift0Slider").dispatchEvent(new Event("input"));
+    inputOf("floorPentagridShift2Slider").value = "0.35";
+    byId("floorPentagridShift2Slider").dispatchEvent(new Event("input"));
 
-    expect(current().solid.floorPentagrid).toEqual({
+    expect(current().surface.floorPentagrid).toEqual({
       shifts: [0.5, 0.62, 0.35, 0.81, 0.47],
     });
   });
@@ -2961,77 +3086,58 @@ describe("Ui pentagrid floor details", () => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
-    inputOf("solidFloorPentagridShift0Slider").value = "0.5";
-    byId("solidFloorPentagridShift0Slider").dispatchEvent(new Event("input"));
-    expect(current().solid.floorPentagrid).toBeDefined();
+    inputOf("floorPentagridShift0Slider").value = "0.5";
+    byId("floorPentagridShift0Slider").dispatchEvent(new Event("input"));
+    expect(current().surface.floorPentagrid).toBeDefined();
 
-    inputOf("solidFloorPentagridShift0Slider").value = "0.13";
-    byId("solidFloorPentagridShift0Slider").dispatchEvent(new Event("input"));
-    expect(current().solid.floorPentagrid).toBeUndefined();
+    inputOf("floorPentagridShift0Slider").value = "0.13";
+    byId("floorPentagridShift0Slider").dispatchEvent(new Event("input"));
+    expect(current().surface.floorPentagrid).toBeUndefined();
   });
 
   it.each([
-    ["solidFloorPentagridRotationSlider", "30", { rotationDeg: 30 }],
-    ["solidFloorPentagridGroutSlider", "2.5", { grout: 2.5 }],
+    ["floorPentagridRotationSlider", "30", { rotationDeg: 30 }],
+    ["floorPentagridGroutSlider", "2.5", { grout: 2.5 }],
   ] as const)("authors %s's field sparsely", (id, raw, expected) => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
     inputOf(id).value = raw;
     byId(id).dispatchEvent(new Event("input"));
-    expect(current().solid.floorPentagrid).toEqual(expected);
+    expect(current().surface.floorPentagrid).toEqual(expected);
 
     // Back at the default the field drops, the block going with it.
-    const dflt = id === "solidFloorPentagridRotationSlider" ? "0" : "1";
+    const dflt = id === "floorPentagridRotationSlider" ? "0" : "1";
     inputOf(id).value = dflt;
     byId(id).dispatchEvent(new Event("input"));
-    expect(current().solid.floorPentagrid).toBeUndefined();
+    expect(current().surface.floorPentagrid).toBeUndefined();
   });
 
   it.each([
-    ["solidFloorPentagridRuleSelect", "pair", { colorRule: "pair" }, "grey"],
-    [
-      "solidFloorPentagridPaletteSelect",
-      "marine",
-      { palette: "marine" },
-      "sunset",
-    ],
+    ["floorPentagridRuleSelect", "pair", { colorRule: "pair" }, "grey"],
+    ["floorPentagridPaletteSelect", "marine", { palette: "marine" }, "sunset"],
   ] as const)("authors and clears %s", (id, raw, expected, dflt) => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
     selectOf(id).value = raw;
     byId(id).dispatchEvent(new Event("change"));
-    expect(current().solid.floorPentagrid).toEqual(expected);
+    expect(current().surface.floorPentagrid).toEqual(expected);
 
     selectOf(id).value = dflt;
     byId(id).dispatchEvent(new Event("change"));
-    expect(current().solid.floorPentagrid).toBeUndefined();
+    expect(current().surface.floorPentagrid).toBeUndefined();
   });
 
-  it("authors Surface's block through its own field", () => {
+  it("authors Solid's and Surface's blocks together", () => {
     const { handlers, current } = scalarHandlers();
     new Ui(document).bind(handlers);
 
-    inputOf("surfaceFloorPentagridRotationSlider").value = "12";
-    byId("surfaceFloorPentagridRotationSlider").dispatchEvent(
-      new Event("input"),
-    );
-    expect(current().surface.floorPentagrid).toEqual({ rotationDeg: 12 });
-    expect(current().solid.floorPentagrid).toBeUndefined();
-  });
-
-  it("keeps one section's authored block while the other edits", () => {
-    const { handlers, current } = scalarHandlers();
-    new Ui(document).bind(handlers);
-
-    inputOf("solidFloorPentagridGroutSlider").value = "2.5";
-    byId("solidFloorPentagridGroutSlider").dispatchEvent(new Event("input"));
-    inputOf("surfaceFloorPentagridGroutSlider").value = "4";
-    byId("surfaceFloorPentagridGroutSlider").dispatchEvent(new Event("input"));
+    inputOf("floorPentagridGroutSlider").value = "2.5";
+    byId("floorPentagridGroutSlider").dispatchEvent(new Event("input"));
 
     expect(current().solid.floorPentagrid).toEqual({ grout: 2.5 });
-    expect(current().surface.floorPentagrid).toEqual({ grout: 4 });
+    expect(current().surface.floorPentagrid).toEqual({ grout: 2.5 });
   });
 });
 
@@ -3044,11 +3150,11 @@ describe("pentagrid floor markup pins", () => {
   const doc = new DOMParser().parseFromString(indexHtml, "text/html");
   const pentagridRanges = SCALAR_CONTROLS.filter(
     (spec): spec is RangeControlSpec =>
-      spec.kind === "range" && spec.id.includes("FloorPentagrid"),
+      spec.kind === "range" && spec.id.startsWith("floorPentagrid"),
   );
 
-  it("has one markup slider per pentagrid range spec, both sections", () => {
-    expect(pentagridRanges).toHaveLength(14);
+  it("has one markup slider per pentagrid range spec", () => {
+    expect(pentagridRanges).toHaveLength(7);
   });
 
   it.each(pentagridRanges.map((spec) => [spec.id, spec] as const))(
@@ -3062,21 +3168,17 @@ describe("pentagrid floor markup pins", () => {
     },
   );
 
-  it("offers the pentagrid pattern in both floor pattern selects", () => {
-    for (const id of ["solidFloorPatternSelect", "surfaceFloorPatternSelect"]) {
-      const values = Array.from(
-        (doc.getElementById(id) as HTMLSelectElement).options,
-      ).map((o) => o.value);
-      expect(values).toContain("pentagrid");
-    }
+  it("offers the pentagrid pattern in the floor pattern select", () => {
+    const values = Array.from(
+      (doc.getElementById("floorPatternSelect") as HTMLSelectElement).options,
+    ).map((o) => o.value);
+    expect(values).toContain("pentagrid");
   });
 
   it("offers exactly the resolver's color rules and palettes", () => {
     for (const [id, vocabulary] of [
-      ["solidFloorPentagridRuleSelect", PENTAGRID_COLOR_RULES],
-      ["surfaceFloorPentagridRuleSelect", PENTAGRID_COLOR_RULES],
-      ["solidFloorPentagridPaletteSelect", PENTAGRID_PALETTES],
-      ["surfaceFloorPentagridPaletteSelect", PENTAGRID_PALETTES],
+      ["floorPentagridRuleSelect", PENTAGRID_COLOR_RULES],
+      ["floorPentagridPaletteSelect", PENTAGRID_PALETTES],
     ] as const) {
       const values = Array.from(
         (doc.getElementById(id) as HTMLSelectElement).options,
@@ -7599,19 +7701,16 @@ describe("Ui render mode switch", () => {
     "solidColorSection",
     "solidSurfaceSection",
     "solidLightingSection",
-    "solidFloorSection",
   ] as const;
   const SURFACE_SECTION_IDS = [
     "surfaceColorSection",
     "surfaceCondensationSection",
     "surfaceTrapSection",
     "surfaceDepthSection",
-    "surfaceFloorSection",
   ] as const;
   const SURFACE_ALWAYS_SECTION_IDS = [
     "surfaceColorSection",
     "surfaceDepthSection",
-    "surfaceFloorSection",
   ] as const;
   const QUALITY_CONTROL_IDS = {
     points: "pointsQualityControls",
@@ -8824,6 +8923,7 @@ describe("Ui solid render controls", () => {
     const ui = new Ui(document);
     ui.updateLabels({
       ...initialState(true),
+      renderMode: "solid",
       solid: {
         ...initialState(true).solid,
         threshold: 0.6,
@@ -8876,24 +8976,22 @@ describe("Ui solid render controls", () => {
       "65%",
     );
     expect(
-      (document.getElementById("solidFloorEnabledCheckbox") as HTMLInputElement)
+      (document.getElementById("floorEnabledCheckbox") as HTMLInputElement)
         .checked,
     ).toBe(true);
     expect(
-      (document.getElementById("solidFloorPatternSelect") as HTMLSelectElement)
+      (document.getElementById("floorPatternSelect") as HTMLSelectElement)
         .value,
     ).toBe("checker");
     expect(
-      (document.getElementById("solidFloorTileScaleSlider") as HTMLInputElement)
+      (document.getElementById("floorTileScaleSlider") as HTMLInputElement)
         .value,
     ).toBe("1.2");
     expect(
-      (document.getElementById("solidFloorEmissionSlider") as HTMLInputElement)
+      (document.getElementById("floorEmissionSlider") as HTMLInputElement)
         .value,
     ).toBe("1.5");
-    expect(byId("solidFloorPatternRow").classList.contains("hidden")).toBe(
-      false,
-    );
+    expect(byId("floorPatternRow").classList.contains("hidden")).toBe(false);
   });
 
   it("applies the threshold slider's value to state.solid.threshold on input", () => {
@@ -8954,13 +9052,16 @@ describe("Ui solid render controls", () => {
 
   it.each([
     ["solidEnvLightSlider", "0.8", "envLight", 0.8],
-    ["solidFloorPatternSelect", "checker", "floorPattern", "checker"],
-    ["solidFloorTileScaleSlider", "1.4", "floorTileScale", 1.4],
-    ["solidFloorEmissionSlider", "2", "floorEmission", 2],
+    ["floorPatternSelect", "checker", "floorPattern", "checker"],
+    ["floorTileScaleSlider", "1.4", "floorTileScale", 1.4],
+    ["floorEmissionSlider", "2", "floorEmission", 2],
   ] as const)(
     "applies %s to Solid presentation",
     (id, value, key, expected) => {
-      const { handlers, current } = scalarHandlers();
+      const { handlers, current } = scalarHandlers({
+        ...initialState(true),
+        renderMode: "solid",
+      });
       const ui = new Ui(document);
       ui.bind(handlers);
       const input = document.getElementById(id) as HTMLInputElement;
@@ -8972,23 +9073,24 @@ describe("Ui solid render controls", () => {
     },
   );
 
-  it("stores Solid floor intent independently and gates only its detail rows", () => {
-    const { handlers, current } = scalarHandlers();
+  it("turns the scene floor on from Solid for every view, and Balloon gates no row", () => {
+    const { handlers, current } = scalarHandlers({
+      ...initialState(true),
+      renderMode: "solid",
+    });
     const ui = new Ui(document);
     ui.bind(handlers);
     const checkbox = document.getElementById(
-      "solidFloorEnabledCheckbox",
+      "floorEnabledCheckbox",
     ) as HTMLInputElement;
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event("change"));
     expect(current().solid.floorEnabled).toBe(true);
-    expect(current().groundPlane).toBe(false);
+    expect(current().groundPlane).toBe(true);
 
-    ui.updateLabels({ ...current(), renderMode: "solid", balloonEcho: true });
+    ui.updateLabels({ ...current(), balloonEcho: true });
     expect(checkbox.disabled).toBe(false);
-    expect(byId("solidFloorPatternRow").classList.contains("hidden")).toBe(
-      false,
-    );
+    expect(byId("floorPatternRow").classList.contains("hidden")).toBe(false);
   });
 
   it("reflects iterations and resolution into their sliders and labels", () => {
@@ -12638,14 +12740,14 @@ describe("panel accordion sections", () => {
       "surfaceCondensationSection",
       "surfaceTrapSection",
       "surfaceDepthSection",
-      "surfaceFloorSection",
+      "floorSection",
     ];
 
     expect(ids.slice(-workflowIds.length)).toEqual(workflowIds);
     expect(ids.indexOf("transformsSection")).toBeLessThan(
       ids.indexOf("captureSection"),
     );
-    expect(ids.indexOf("surfaceFloorSection")).toBeLessThan(
+    expect(ids.indexOf("floorSection")).toBeLessThan(
       ids.indexOf("rendererQualitySection"),
     );
     expect(ids.indexOf("rendererQualitySection")).toBeLessThan(
@@ -12712,7 +12814,6 @@ describe("panel accordion sections", () => {
       "Lighting",
       "Scene color",
       "Depth",
-      "Floor",
       "Scene color",
     ]);
     const solidLighting = sections().find(

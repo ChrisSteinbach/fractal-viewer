@@ -207,6 +207,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   sphere-inversion presets, link reload, export, refusals.
 - `scripts/panel-numeric-control.verify.mjs` — the panel's exact-numeric
   companions under trusted touch.
+- `scripts/scene-floor.verify.mjs` — the one scene floor across Solid,
+  Surface and Glass: switching, Sealed, reload, saved floor pairs.
 - `scripts/isolation-reload.verify.mjs` — the COOP/COEP first-visit reload.
 - `scripts/live-site.verify.mjs`, `scripts/live-4d-presets.verify.mjs` —
   post-deploy checks of the live origin (also run by `deploy.yml`).

@@ -44,6 +44,7 @@ import {
   setDepthLift,
   setFinalTransform,
   setGlass,
+  setSceneFloor,
   setFlamePaletteId,
   setMengerTwist,
   setSchedule,
@@ -146,18 +147,16 @@ export function presetLoadState(state: AppState, preset: Preset): AppState {
   // palette is fine", which is every preset that predates the table.
   const palette = PRESET_PALETTES[preset];
   if (palette) next = setFlamePaletteId(next, palette);
+  // A composed room authors the scene's one floor, so Solid, Surface and
+  // Glass's scene surroundings all show it (state.ts's SceneFloor).
   const room = PRESET_SURFACE_ROOMS[preset];
   if (room) {
-    next = {
-      ...next,
-      groundPlane: room.groundPlane,
-      surface: {
-        ...next.surface,
-        floorPattern: room.floorPattern,
-        floorTileScale: room.floorTileScale,
-        floorEmission: room.floorEmission,
-      },
-    };
+    next = setSceneFloor(next, {
+      enabled: room.groundPlane,
+      pattern: room.floorPattern,
+      tileScale: room.floorTileScale,
+      emission: room.floorEmission,
+    });
   }
   // The backdrop a composition was lit against (PRESET_BACKGROUNDS) —
   // set, never cleared, like the palette table.

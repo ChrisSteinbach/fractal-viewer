@@ -118,6 +118,30 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/presets.ts",
     ],
   },
+  {
+    // The scene's one floor: authored in Solid, read off what Solid,
+    // Surface and Glass are each handed, Sealed, edited from Glass, link
+    // reload, and a saved pair of floors kept and joined (3D and 4D).
+    name: "scene-floor",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/state.ts",
+      "src/app/persist.ts",
+      "src/app/control-spec.ts",
+      "src/app/panel-applicability.ts",
+      "src/app/preset-load.ts",
+      "src/app/ui.ts",
+      "src/app/glass-view.ts",
+      "src/app/scene.ts",
+      "src/app/voxel-material.ts",
+      "src/app/surface-material.ts",
+      "src/fractal/glass-optics.ts",
+      "src/fractal/glass-gpu.ts",
+      "src/fractal/pentagrid-floor.ts",
+      "src/fractal/presentation-floor.ts",
+    ],
+  },
   // ---- The frame cache's wired gates (the third child) --------------------
   {
     name: "surface-repro",

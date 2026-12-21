@@ -81,6 +81,12 @@ export const PANEL_APPLICABILITY_SPECS = {
     consumers: [{ renderModes: ["surface"] }],
     otherwise: { kind: "hidden" },
   },
+  // The scene's one floor (state.ts's SceneFloor): its section shows among
+  // the settings of each view that draws it. Points and Flame draw none.
+  floor: {
+    consumers: [{ renderModes: ["solid", "surface", "glass"] }],
+    otherwise: { kind: "hidden" },
+  },
   balloon: {
     consumers: [
       { renderModes: ["points", "flame", "solid"] },
