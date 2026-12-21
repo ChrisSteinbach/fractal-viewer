@@ -1,10 +1,13 @@
+import { PerspectiveCamera } from "three";
 import {
   compositeFlameBackdrop,
   FlameBackdropGenerator,
-  FlameBackdropMotionRefresh,
+  FlameBackdropViewRefresh,
+  flameBackdropWindow,
   FLAME_BACKDROP_DEBOUNCE_MS,
   FLAME_BACKDROP_ITERATIONS,
   FLAME_BACKDROP_MOTION_COOLDOWN_MS,
+  FLAME_BACKDROP_VIEW_QUIET_MS,
 } from "./flame-backdrop-generator";
 import type {
   FlameBackdropGeneratorDeps,
@@ -316,10 +319,9 @@ describe("FlameBackdropGenerator request policy", () => {
   });
 });
 
-describe("FlameBackdropMotionRefresh", () => {
-  it("waits for motion, an idle generator, settle, and the cooldown", async () => {
-    let now = 1_000;
-    let busy = false;
+describe("FlameBackdropViewRefresh", () => {
+  function follower() {
+    const clock = { now: 1_000, busy: false };
     const resolvers: (() => void)[] = [];
     const request = vi.fn(
       () =>
@@ -327,31 +329,63 @@ describe("FlameBackdropMotionRefresh", () => {
           resolvers.push(resolve);
         }),
     );
-    const refresh = new FlameBackdropMotionRefresh({
-      busy: () => busy,
+    const refresh = new FlameBackdropViewRefresh({
+      busy: () => clock.busy,
       request,
-      now: () => now,
+      now: () => clock.now,
     });
+    refresh.noteRequested([0]);
+    refresh.tick([0]);
+    return { clock, resolvers, request, refresh };
+  }
 
-    expect(refresh.tick(false)).toBe(false);
-    busy = true;
-    expect(refresh.tick(true)).toBe(false);
-    busy = false;
+  it("asks for nothing while the view matches the last request", () => {
+    const { clock, request, refresh } = follower();
+    clock.now += 10_000;
+    expect(refresh.tick([0])).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
 
-    expect(refresh.tick(true)).toBe(true);
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(refresh.tick(true)).toBe(false); // its request is still settling
+  it("asks for nothing while no backdrop should be drawn", () => {
+    const { request, refresh } = follower();
+    expect(refresh.tick(null)).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
 
-    now = 1_250;
+  it("paces a moving view by the idle generator, settle, and the cooldown", async () => {
+    const { clock, resolvers, request, refresh } = follower();
+    let view = 0;
+    const move = () => refresh.tick([++view]);
+
+    clock.busy = true;
+    expect(move()).toBe(false);
+    clock.busy = false;
+    expect(move()).toBe(true);
+    expect(move()).toBe(false); // its request is still settling
+
+    clock.now += 250;
     resolvers[0]();
     await Promise.resolve();
-    expect(refresh.tick(true)).toBe(false);
+    expect(move()).toBe(false);
 
-    now = 1_250 + FLAME_BACKDROP_MOTION_COOLDOWN_MS - 1;
-    expect(refresh.tick(true)).toBe(false);
-    now += 1;
-    expect(refresh.tick(true)).toBe(true);
+    clock.now += FLAME_BACKDROP_MOTION_COOLDOWN_MS - 1;
+    expect(move()).toBe(false);
+    clock.now += 1;
+    expect(move()).toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws the final view once it holds still, replacing work under way", () => {
+    const { clock, request, refresh } = follower();
+    clock.busy = true;
+    expect(refresh.tick([1])).toBe(false);
+    clock.now += FLAME_BACKDROP_VIEW_QUIET_MS - 1;
+    expect(refresh.tick([1])).toBe(false);
+    clock.now += 1;
+    expect(refresh.tick([1])).toBe(true);
+    clock.now += 10_000;
+    expect(refresh.tick([1])).toBe(false);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("contains a synchronous decorative request failure and backs off", () => {
@@ -359,19 +393,52 @@ describe("FlameBackdropMotionRefresh", () => {
     const request = vi.fn((): Promise<void> => {
       throw new Error("snapshot failed");
     });
-    const refresh = new FlameBackdropMotionRefresh({
+    const refresh = new FlameBackdropViewRefresh({
       busy: () => false,
       request,
       now: () => now,
     });
 
-    expect(refresh.tick(true)).toBe(false);
+    expect(refresh.tick([1])).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
     now += FLAME_BACKDROP_MOTION_COOLDOWN_MS - 1;
-    expect(refresh.tick(true)).toBe(false);
+    expect(refresh.tick([2])).toBe(false);
+    expect(request).toHaveBeenCalledTimes(1);
     now += 1;
-    expect(refresh.tick(true)).toBe(false);
+    expect(refresh.tick([3])).toBe(false);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("flameBackdropWindow", () => {
+  /** The matrix entries the window is read from. */
+  function projection(camera: PerspectiveCamera) {
+    camera.updateProjectionMatrix();
+    const e = camera.projectionMatrix.elements;
+    return [e[0], e[8], e[5]] as const;
+  }
+
+  it("shows the whole image to a centered full-canvas projection", () => {
+    const camera = new PerspectiveCamera(60, 1200 / 800);
+    expect(flameBackdropWindow(...projection(camera), 1200 / 800)).toEqual({
+      left: 0,
+      width: 1,
+    });
+  });
+
+  it("slides the image by half the panel's width", () => {
+    const camera = new PerspectiveCamera(60, 900 / 800);
+    camera.setViewOffset(900, 800, 0, 0, 1200, 800);
+    const window = flameBackdropWindow(...projection(camera), 1200 / 800);
+    expect(window.left).toBeCloseTo(150 / 1200, 9);
+    expect(window.width).toBeCloseTo(1, 9);
+  });
+
+  it("crops the image to a narrower pane around its center", () => {
+    const camera = new PerspectiveCamera(60, 900 / 800);
+    const window = flameBackdropWindow(...projection(camera), 1200 / 800);
+    expect(window.left).toBeCloseTo(0.125, 9);
+    expect(window.width).toBeCloseTo(0.75, 9);
   });
 });
 

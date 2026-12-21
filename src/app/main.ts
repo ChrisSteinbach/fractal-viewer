@@ -236,7 +236,7 @@ import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
 import type { SharedFrameBuffers } from "./flame-worker-core";
 import {
   FlameBackdropGenerator,
-  FlameBackdropMotionRefresh,
+  FlameBackdropViewRefresh,
   type FlameBackdropImage,
 } from "./flame-backdrop-generator";
 import type { RenderSessionDeps, RenderSessionHandle } from "./render-session";
@@ -3409,6 +3409,12 @@ async function main(): Promise<void> {
           tickLogic(frameNowMs);
           await cloudGenerator.settle();
           if (state.background.mode === "flame") {
+            if (state.renderMode === "points") {
+              // The live loop's follower on the virtual clock, so a moving
+              // clip redraws its background at the same bounded cadence.
+              scene.applyCamera(orbit);
+              flameBackdropViewRefresh.tick(flameBackdropView());
+            }
             await flameBackdropGenerator.settle();
           }
           // Frame-exactness for surface keyframes: the empty-space grid
@@ -6269,6 +6275,8 @@ async function main(): Promise<void> {
       return;
     }
     scene.setFlameBackdropImage(image);
+    // Only the newest request's image is ever delivered.
+    flameBackdropDeliveredView = flameBackdropViewRefresh.requestedView;
     liveBackgroundSource = "flame";
     // The tie follows the delivered image's own palette (the source flips
     // gradient → flame exactly here; the placeholder push before it tied
@@ -6290,9 +6298,17 @@ async function main(): Promise<void> {
     },
   });
 
-  /** Snapshot only authored/current scene inputs. All quality and transport
-   * knobs are fixed inside FlameBackdropGenerator's cheap CPU-only policy. */
-  function requestFlameBackdrop(): void {
+  /** The view the delivered image was drawn for (`?backdropstate`). */
+  let flameBackdropDeliveredView: readonly number[] | null = null;
+  /** Held while a Points Save PNG waits for its background, so the automatic
+   * orbit/tumble cannot turn the cloud past the picture being drawn. */
+  let backdropCaptureHold = false;
+
+  /** Everything about the VIEW the backdrop is drawn from: the camera, the
+   * canvas size and the 4D pose. Null while no backdrop should be drawn. The
+   * panel inset is deliberately absent: the scene places the one centered
+   * image for it. */
+  function flameBackdropView(): readonly number[] | null {
     if (
       state.background.mode !== "flame" ||
       state.sphereInversion ||
@@ -6300,15 +6316,30 @@ async function main(): Promise<void> {
       backgroundMorphHeld ||
       morphTween.active
     ) {
-      return;
+      return null;
     }
+    const { width, height } = scene.flameBackdropRenderSize();
+    const view = [...scene.flameBackdropProjectionMatrix(), width, height];
+    if (viewIs4D) {
+      view.push(...fourDView.matrix());
+      if (fourDView.sliceOn) view.push(liveSliceCenter());
+    }
+    return view;
+  }
+
+  /** Snapshot only authored/current scene inputs. All quality and transport
+   * knobs are fixed inside FlameBackdropGenerator's cheap CPU-only policy. */
+  function requestFlameBackdrop(): void {
+    const view = flameBackdropView();
+    if (view === null) return;
+    flameBackdropViewRefresh.noteRequested(view);
     const { width, height } = scene.flameBackdropRenderSize();
     const meshAssets = customMeshWires(currentDocument());
     flameBackdropGenerator.request({
       ...(meshAssets.length > 0 ? { meshAssets } : {}),
       transforms: state.transforms,
       finalTransform: state.finalTransform ?? null,
-      projection: scene.flameProjectionMatrix(),
+      projection: scene.flameBackdropProjectionMatrix(),
       width,
       height,
       // Fixed across refreshes: authored system/palette changes, not random
@@ -6335,11 +6366,10 @@ async function main(): Promise<void> {
     });
   }
 
-  /** Continuous orbit/tumble cannot call requestFlameBackdrop every frame:
-   * its trailing-edge debounce would never elapse. This pump waits for an
-   * idle generator, snapshots the latest view, then waits for that render to
-   * settle and cool down before another motion-driven refresh. */
-  const flameBackdropMotionRefresh = new FlameBackdropMotionRefresh({
+  /** Keeps the backdrop drawn for the live view, whatever moved it. Motion
+   * cannot call requestFlameBackdrop every frame: its trailing-edge debounce
+   * would never elapse. */
+  const flameBackdropViewRefresh = new FlameBackdropViewRefresh({
     busy: () => flameBackdropGenerator.busy,
     request: () => {
       requestFlameBackdrop();
@@ -6347,6 +6377,14 @@ async function main(): Promise<void> {
     },
     now: nowMs,
   });
+
+  /** Wait until the backdrop is drawn for the view on screen. */
+  async function settleFlameBackdropView(): Promise<void> {
+    const view = flameBackdropView();
+    if (view === null) return;
+    if (flameBackdropViewRefresh.isStale(view)) requestFlameBackdrop();
+    await flameBackdropGenerator.settle();
+  }
 
   /** Release a replace-load hold only when its terminal cloud is actually on
    * screen. A gradient target snaps then; a flame target starts one debounced
@@ -8109,7 +8147,16 @@ async function main(): Promise<void> {
       predictedMs: null,
       cancellable: false,
       holdsSurfaceTracer: false,
-      capture: () => scene.captureFrame(scale),
+      capture: async () => {
+        // A recorder is filming this motion, so it is never paused for one.
+        backdropCaptureHold = !recorderActive;
+        try {
+          await settleFlameBackdropView();
+          return await scene.captureFrame(scale);
+        } finally {
+          backdropCaptureHold = false;
+        }
+      },
     };
   }
 
@@ -16035,7 +16082,7 @@ async function main(): Promise<void> {
       // sync (applyFourDPose via the pending pose hint) only covers legs
       // whose cloud landed after the glide had already finished.
       if (!fourDTween.active) syncFourDSliceUi();
-    } else if (!evolutionModalOpen) {
+    } else if (!evolutionModalOpen && !backdropCaptureHold) {
       fourDView.tick(dt);
     }
   }
@@ -16478,11 +16525,11 @@ async function main(): Promise<void> {
     // orientation on refocus/exit.
     const dt = Math.min((now - lastMotionTickMs) / 1000, 0.1);
     lastMotionTickMs = now;
-    let automaticViewMoved = false;
     if (
       !viewIs4D &&
       autoOrbitOn &&
       !evolutionModalOpen &&
+      !backdropCaptureHold &&
       !gestures.gestureActive() &&
       !cameraTween.poseGliding
     ) {
@@ -16496,7 +16543,6 @@ async function main(): Promise<void> {
       // timeline leg's pose glide, the one camera motion that owns theta
       // itself, so it pauses for that too.
       orbit.spherical.theta -= dt * AUTO_ORBIT_RATE * autoOrbitSpeed;
-      automaticViewMoved = dt > 0;
     }
     scene.applyCamera(orbit);
     scene.updateFog();
@@ -16507,11 +16553,8 @@ async function main(): Promise<void> {
       // doesn't replay the gap as a jump. The point color re-derives
       // in-shader from the new rotation, so nothing else needs updating per
       // frame.
-      const automaticFourDMotion =
-        fourDTween.active || (fourDView.tumbleOn && !evolutionModalOpen);
       advanceFourDPose(dt);
       scene.setRot4(fourDView.matrix());
-      automaticViewMoved = automaticFourDMotion && dt > 0;
       if (state.renderStyle === "glow" && fourDResult) {
         // The 4D composer blooms the dedicated additive projection material,
         // so feed it the same density-adaptive exposure as flat Glow. Its
@@ -16552,17 +16595,10 @@ async function main(): Promise<void> {
         ) * state.glowBrightness,
       );
     }
-    // The decorative image snapshots the orbit camera and (in 4D) rotor, so
-    // automatic motion needs occasional new worker renders. Realtime only:
-    // an offline export awaits the backdrop BEFORE tickRender and must not
-    // launch a new asynchronous job after that frame's settle point.
-    flameBackdropMotionRefresh.tick(
-      !force &&
-        automaticViewMoved &&
-        state.background.mode === "flame" &&
-        !backgroundMorphHeld &&
-        !morphTween.active,
-    );
+    // Redraw the decorative image for the view just applied. Realtime only:
+    // an offline export follows the view in its own step, BEFORE this, and
+    // must not launch a new asynchronous job after that frame's settle point.
+    if (!force) flameBackdropViewRefresh.tick(flameBackdropView());
     // The "Watch it build" replay: while one is active, draw only the
     // buffer's first `revealed` points (generation order — see
     // scene.setDrawCount), ride the cursor on the newest landing (re-posed
@@ -16625,6 +16661,19 @@ async function main(): Promise<void> {
       saveIsolationHandoff({ renderMode: state.renderMode });
     },
   });
+
+  if (new URLSearchParams(window.location.search).has("backdropstate")) {
+    Object.assign(window, {
+      __backdropState: () => ({
+        busy: flameBackdropGenerator.busy,
+        shown: liveBackgroundSource === "flame",
+        fourD: viewIs4D,
+        view: flameBackdropView(),
+        delivered: flameBackdropDeliveredView,
+        ...scene.flameBackdropPlacement(),
+      }),
+    });
+  }
 
   if (new URLSearchParams(window.location.search).has("glassstate")) {
     Object.assign(window, {

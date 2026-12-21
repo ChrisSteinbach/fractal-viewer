@@ -84,10 +84,10 @@ export interface FlameBackdropGeneratorDeps {
   schedule?: (fn: () => void, delayMs: number) => () => void;
 }
 
-/** Dependencies for the automatic-view motion pump. Kept as a tiny injected
- * boundary so its cadence and busy/latest-wins decisions are deterministic in
- * tests and independent of requestAnimationFrame. */
-export interface FlameBackdropMotionRefreshDeps {
+/** Dependencies for the view follower. Kept as a tiny injected boundary so
+ * its cadence and busy/latest-wins decisions are deterministic in tests and
+ * independent of requestAnimationFrame. */
+export interface FlameBackdropViewRefreshDeps {
   /** Whether the ordinary debounce/worker pipeline already owns work. */
   busy: () => boolean;
   /** Snapshot the latest view and resolve once that pipeline drains. */
@@ -96,6 +96,40 @@ export interface FlameBackdropMotionRefreshDeps {
   now: () => number;
   /** Test/tuning override; production uses the exported default below. */
   cooldownMs?: number;
+}
+
+/** The part of the generated image a projection shows, as fractions of the
+ * image's width. Outside 0..1 the image has no pixels and its edge column is
+ * held. */
+export interface FlameBackdropWindow {
+  readonly left: number;
+  readonly width: number;
+}
+
+/**
+ * Where a live projection looks within the backdrop image. The image is
+ * always drawn for the CENTERED full-canvas projection. The panel inset only
+ * slides that picture sideways, and a four-up pane only crops it: neither
+ * changes the vertical field of view or the camera, so both are exact
+ * placements of the one image and never need a new render.
+ *
+ * `scaleX`, `shiftX` and `scaleY` are the perspective matrix's (0,0), (0,2)
+ * and (1,1) entries; `aspect` is the full canvas's.
+ */
+export function flameBackdropWindow(
+  scaleX: number,
+  shiftX: number,
+  scaleY: number,
+  aspect: number,
+): FlameBackdropWindow {
+  const width = scaleY / aspect / scaleX;
+  // Rounded so float noise cannot turn the whole image into a resample
+  // (and + 0, so a tiny negative does not round to -0).
+  const round = (value: number): number => Math.round(value * 1e9) / 1e9 + 0;
+  return {
+    left: round((1 + (shiftX - 1) * width) / 2),
+    width: round(width),
+  };
 }
 
 /** Fixed cheap-render policy. The equal estimator radii make the final
@@ -107,6 +141,10 @@ export const FLAME_BACKDROP_ITERATIONS = 1_000_000;
  * update per second on ordinary hardware: frequent enough to follow the slow
  * ambient orbit/tumble, bounded enough not to keep a CPU worker spinning. */
 export const FLAME_BACKDROP_MOTION_COOLDOWN_MS = 500;
+/** How long the view must hold still before its final image is requested
+ * without waiting for the cooldown. Longer than the gaps between pointer
+ * events in a slow drag, so a drag does not count as a run of stops. */
+export const FLAME_BACKDROP_VIEW_QUIET_MS = 150;
 const FLAME_BACKDROP_SUPERSAMPLE = 1;
 /**
  * Re-derived for the mean-density tone-map anchor (flame.ts's
@@ -139,33 +177,78 @@ interface BackdropJob {
   ready: boolean;
 }
 
+function sameView(a: readonly number[] | null, b: readonly number[]): boolean {
+  return (
+    a !== null &&
+    a.length === b.length &&
+    a.every((value, index) => value === b[index])
+  );
+}
+
 /**
- * Bounded pump for a Flame backdrop behind continuous automatic view motion.
- * A request is made only when the ordinary generator is idle. The pump then
- * waits for that request (and any authored request that supersedes it) to
- * settle before starting its cooldown, so motion can never keep resetting the
- * generator's trailing-edge debounce or suppress every terminal image.
+ * Keeps the Flame backdrop drawn for the view on screen, whatever moved it:
+ * a hand drag, a zoom, a 4D turn, a tween or the automatic orbit/tumble. The
+ * one rule is that the view of the last request must equal the live view.
+ *
+ * While the view moves, a request is made only when the ordinary generator is
+ * idle, and the next one waits for that request (and any authored request
+ * that supersedes it) to settle and cool down, so motion can never keep
+ * resetting the generator's trailing-edge debounce or suppress every terminal
+ * image. Once the view has held still, its final image is requested at once,
+ * replacing whatever was under way for a view already gone.
  */
-export class FlameBackdropMotionRefresh {
+export class FlameBackdropViewRefresh {
   private awaitingSettle = false;
   private nextEligibleMs = Number.NEGATIVE_INFINITY;
+  private lastSeen: readonly number[] | null = null;
+  private changedAtMs = Number.NEGATIVE_INFINITY;
+  private requested: readonly number[] | null = null;
   private readonly cooldownMs: number;
 
-  constructor(private readonly deps: FlameBackdropMotionRefreshDeps) {
+  constructor(private readonly deps: FlameBackdropViewRefreshDeps) {
     this.cooldownMs = deps.cooldownMs ?? FLAME_BACKDROP_MOTION_COOLDOWN_MS;
   }
 
-  /** Poll once per explorer frame. Returns true exactly when it starts work. */
-  tick(moving: boolean): boolean {
+  /** The view the newest request was drawn from. */
+  get requestedView(): readonly number[] | null {
+    return this.requested;
+  }
+
+  /** Record a request made outside {@link tick} (a palette edit, a new
+   * cloud), so the same view is not asked for twice. */
+  noteRequested(view: readonly number[]): void {
+    this.requested = view;
+  }
+
+  /** Whether `view` differs from the one the newest request was drawn from. */
+  isStale(view: readonly number[]): boolean {
+    return !sameView(this.requested, view);
+  }
+
+  /** Poll once per explorer frame with the live view, or null while no
+   * backdrop should be drawn. Returns true exactly when it starts work. */
+  tick(view: readonly number[] | null): boolean {
+    if (view === null) {
+      this.lastSeen = null;
+      return false;
+    }
+    const now = this.deps.now();
+    if (!sameView(this.lastSeen, view)) {
+      this.lastSeen = view;
+      this.changedAtMs = now;
+    }
+    if (!this.isStale(view)) return false;
+    const atRest = now - this.changedAtMs >= FLAME_BACKDROP_VIEW_QUIET_MS;
     if (
-      !moving ||
-      this.awaitingSettle ||
-      this.deps.busy() ||
-      this.deps.now() < this.nextEligibleMs
+      !atRest &&
+      (this.awaitingSettle || this.deps.busy() || now < this.nextEligibleMs)
     ) {
       return false;
     }
 
+    // Recorded before asking: a failed request is retried by the next view
+    // change, never in a loop on a parked one.
+    this.requested = view;
     let settled: Promise<void>;
     try {
       settled = this.deps.request();

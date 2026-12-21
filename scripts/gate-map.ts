@@ -142,6 +142,14 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/presentation-floor.ts",
     ],
   },
+  {
+    // The Points flame background against the live view, the panel and the
+    // saved PNG (3D and 4D).
+    name: "flame-backdrop-view",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: ["src/app/flame-backdrop-generator.ts", "src/app/scene.ts"],
+  },
   // ---- The frame cache's wired gates (the third child) --------------------
   {
     name: "surface-repro",

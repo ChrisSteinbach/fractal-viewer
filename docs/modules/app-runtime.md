@@ -261,6 +261,22 @@ they say more.
   plus its mean fog color, and exposes `settle()` to frame-exact export.
   Its snapshot carries the schedule/tiling/balloon-legality inputs the
   frozen plot order needs (tiling.ts's bullet). Pure controller, tested.
+  THE IMAGE IS ALWAYS DRAWN FOR THE CENTERED FULL-CANVAS PROJECTION
+  (`scene.flameBackdropProjectionMatrix`), never the panel's. The panel inset
+  is a sideways slide of that image and a four-up pane is a crop of it
+  (`flameBackdropWindow`), both exact, so `scene.syncProjection` re-places
+  the one image and the panel ease, Save PNG at any scale and thumbnails all
+  line up with no render of their own. With the panel open the image runs out
+  half the inset from the right edge; its edge column is held there, behind
+  the panel. `FlameBackdropViewRefresh` holds the ONE refresh rule: the view
+  of the last request (camera, canvas size, 4D rotor and slice) must equal
+  the live view, whatever moved it. Moving, it redraws at the motion cadence;
+  held still for 150ms, it requests the final view at once. Points only: the
+  live-camera Solid, Surface and Glass views re-place the image but do not
+  yet redraw it when the camera moves. A Points Save PNG first waits for the
+  background to match the view, holding the automatic orbit/tumble meanwhile
+  (not while recording). The timeline export runs the same follower on its
+  virtual clock. Gate: `scripts/flame-backdrop-view.verify.mjs`.
 - `flame-gpu-backend.ts` — drives flame WGSL kernels inside the flame worker
   behind `FlameAccumBackend` seam. Error-scoped resource creation
   (`FlameGpuSizeError`). `destroy()` defers the real `device.destroy()`
