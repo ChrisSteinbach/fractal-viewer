@@ -133,10 +133,12 @@ try {
 
   if (only.includes("fill")) {
     const sizes = (args.get("sizes") ?? "72,160").split(",").map(Number);
-    for (const [family, key] of boot.formulas) {
-      if (args.has("scenes") && !scenes.includes(key)) continue;
+    const keys = args.has("scenes")
+      ? scenes
+      : boot.formulas.map(([, key]) => key);
+    for (const key of keys) {
       for (const size of sizes) {
-        const { skippedMs, fullMs } = await page.evaluate(
+        const { family, skippedMs, fullMs } = await page.evaluate(
           ({ key, size }) =>
             window.glass.glassFillTimes(window.glass.engine, key, size),
           { key, size },
@@ -181,7 +183,7 @@ try {
         },
       );
       console.log(
-        `shimmer ${key} ${look}: 4D turn ${round(turn)}, camera only ${round(control)}, ratio ${round(turn / control)}`,
+        `shimmer ${key} ${look}: 4D turn ${round(turn)}, camera only ${round(control)}, ratio ${(turn / control).toFixed(4)}`,
       );
     }
   }

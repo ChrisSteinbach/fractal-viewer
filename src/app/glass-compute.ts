@@ -41,6 +41,10 @@ import {
   packGlassParams,
 } from "../fractal/glass-gpu";
 import type { GlassFrame } from "../fractal/glass-gpu";
+import {
+  glassLatticeSide,
+  glassNormalFootprint,
+} from "../fractal/glass-formula";
 import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
 import type { Vec3 } from "../fractal/types";
 import type { GlassFormula } from "./glass-source";
@@ -410,10 +414,11 @@ export function glassColorBuffer(palette: Vec3[]) {
   return f;
 }
 
-/** What one submission should take. A driver resets a card after seconds, so
- * this leaves room for a view that is harder than the last. */
-/** Each group samples an 8³ block. Bound the number of formula queries
- * per submission even when every block reaches the surface. */
+/** A slice group covers 512 sites. An escape group covers 256 columns
+ * of at most 26 sites each (10 cells × at most 1.25 pitches per cell,
+ * divided by a normal component of at least 0.5, plus the endpoint).
+ * Bound a hardware lattice submission to 212,992 queries. Software
+ * keeps the same 32,768 ceiling as a direct slice. */
 export async function fillGlassFormula(
   gpu: GlassDevice,
   formula: GlassFormula,
@@ -429,14 +434,23 @@ export async function fillGlassFormula(
     formula.fill,
   );
   const pass = gpu.bind(kernel, { 0: uniform, 1: cells }, bindings);
-  const blocks = Math.ceil(size / 8) ** 3;
-  const perSubmit = 64;
+  const lattice = formula.family === "escape4";
+  if (lattice) {
+    const clear = await gpu.pipeline("clear", () => GLASS_CLEAR);
+    gpu.dispatch(
+      gpu.bind(clear, { 0: uniform, 1: cells }),
+      glassGridGroups(size),
+    );
+  }
+  const side = lattice && skip ? glassLatticeSide(size) : Math.ceil(size / 8);
+  const blocks = side ** 3 * (lattice ? 2 : 1);
+  const perSubmit = lattice ? (gpu.software ? 4 : 32) : 64;
   const q = gpu.device.queue;
   for (let first = 0; first < blocks; first += perSubmit) {
     q.writeBuffer(
       uniform,
       4 * GLASS_PARAM_WORD.dispatchOffset,
-      new Uint32Array([first, Number(!skip)]),
+      new Uint32Array([first, lattice ? side : Number(!skip)]),
     );
     gpu.dispatch(pass, [Math.min(perSubmit, blocks - first)]);
     if ((first / perSubmit + 1) % 8 === 0) {
@@ -852,20 +866,22 @@ export class GlassCompute {
     };
     if (raw) traceBindings[6] = raw;
     if (inclusion) traceBindings[7] = inclusion.cells;
+    const secondaryFootprint = glassNormalFootprint(
+      p.formula?.family,
+      settings.look,
+    );
+    const traceKey = formulaCore
+      ? "trace formula:" + formulaCore.program
+      : core
+        ? "trace sealed"
+        : "trace:" + String(secondaryFootprint);
     const trace = gpu.bind(
-      await gpu.pipeline(
-        formulaCore
-          ? "trace formula:" + formulaCore.program
-          : core
-            ? "trace sealed"
-            : "trace",
-        () =>
-          formulaCore
-            ? glassTraceKernel(formulaCore.core())
-            : core
-              ? GLASS_TRACE_SEALED
-              : GLASS_TRACE,
-      ),
+      await gpu.pipeline(traceKey, () => {
+        if (core) return GLASS_TRACE_SEALED;
+        if (formulaCore || secondaryFootprint)
+          return glassTraceKernel(formulaCore?.core(), secondaryFootprint);
+        return GLASS_TRACE;
+      }),
       traceBindings,
       ...(formulaCore && formulaBindings ? [formulaBindings] : []),
     );

@@ -16802,7 +16802,15 @@ fn linkPostForward4(L: GpuMap4, x: vec4f) -> vec4f {
 }
 
 fn surfaceDE(${tiling ? "qIn: vec4f" : "pIn: vec3f"}, cutoff: f32, li: u32) -> f32 {
-  let q = foldQuerySector4(${tiling ? "qIn" : "liftEscape4(pIn)"});
+${
+  opts.glassField
+    ? `  return escapeEstimate4(liftEscape4(pIn));
+}
+
+fn escapeEstimate4(qIn: vec4f) -> f32 {
+`
+    : ""
+}  let q = foldQuerySector4(${tiling || opts.glassField ? "qIn" : "liftEscape4(pIn)"});
   var v = q;
   var dr = 1.0;
   var r = length(v);

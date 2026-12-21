@@ -20,7 +20,10 @@ import {
   glassVolume,
 } from "../../fractal/glass";
 import type { GlassGrid } from "../../fractal/glass";
-import { glassFormulaSeeds } from "../../fractal/glass-formula";
+import {
+  glassFormulaSeeds,
+  glassNormalFootprint,
+} from "../../fractal/glass-formula";
 import {
   depositCore,
   glassCore,
@@ -389,11 +392,10 @@ async function fixedStages(gpu: GlassDevice, frame: GlassFrame) {
   };
 }
 
-/** The app's generator on one side and the CPU chaos game on the other, with
- * unrelated random points. The skins can only agree as far as either cloud
- * fills the object, so the limit is a fraction of a cell. */
+/** The app's generator against independently seeded CPU points or the
+ * projected formula lattice. Compare the skin to a fraction of a cell. */
 async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
-  const { system, ball, pose, settings, quality } = picture;
+  const { system, ball, pose, settings, quality, formula } = picture;
   const result = await engine.render(picture, { samples: 64 });
   const cells = quality.size ** 3;
   const packed = await engine.gpu.job(() =>
@@ -417,11 +419,13 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
       raw: unpackVolume(await engine.gpu.readVolume("raw", grid.size)),
     })));
   let coreRays = 0;
-  const cloud = glassCloud(system, quality.points, 99);
+  const seeds = formula
+    ? glassFormulaSeeds(grid, formula.oracle(pose))
+    : glassSeeds(grid, glassCloud(system, quality.points, 99), pose);
   const theirs = glassVolume(
     grid,
-    glassSeeds(grid, cloud, pose),
-    glassPalette(system),
+    seeds,
+    formula?.palette ?? glassPalette(system),
   ).volume;
   const gaps: number[] = [];
   const unit = grid.radius / grid.h;
@@ -471,6 +475,10 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
             grid,
             volume: ours,
             tint: frame.tint,
+            secondaryFootprint: glassNormalFootprint(
+              formula?.family,
+              settings.look,
+            ),
             random,
             core:
               core && inclusion
@@ -810,6 +818,19 @@ export async function checkGlass() {
       });
     }
     const formulas = [];
+    // The usual fixture scans W. Exercise a nonzero cut scanned along X
+    // and trace through the filtered secondary normal at capture seams.
+    const brick = glassScene("mandelboxBrick", "clear", 32, 24, true);
+    brick.quality = { ...brick.quality, size: 32, light: 96 };
+    brick.pose = {
+      rotor: [0.6, 0, 0, -0.8, 0, 1, 0, 0, 0, 0, 1, 0, 0.8, 0, 0, 0.6],
+      slice: 0.2,
+    };
+    chains.push({
+      key: "mandelboxBrick",
+      ...(await wholeChain(engine, brick)),
+      bands: await bandSeams(engine, brick),
+    });
     for (const [family, key] of GLASS_FORMULA_FIXTURES) {
       const state = small(key);
       const measured = await engine.gpu.job(() =>

@@ -263,6 +263,9 @@ they say more.
   focused inclusion's descriptor participates in the shape key. Strips
   follow the measured pace, and
   `SUBMISSION_PIXELS` applies last (`glassStripRows`).
+  The 4D escape fill clears the atomic grid and dispatches bounded
+  groups of lattice columns. The trace pipeline key distinguishes
+  secondary normal footprints.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   `main.ts` owns the current session, moving preview, cancellable settle,

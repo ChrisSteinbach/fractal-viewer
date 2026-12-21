@@ -87,8 +87,9 @@ GPU tables, and live rotor and world slice are shared with Surface. A query
 near the set offers a cost that vanishes at the solid, then increases
 continuously through the seed band as it moves away. The three nearest-site
 passes propagate those offers in Euclidean grid units and the usual blur
-rounds the resulting coating. A block-center test can exclude blocks of
-8³ sites using the half diagonal plus the seed band's reach.
+rounds the resulting coating. Direct slice fills can exclude blocks of
+8³ sites using the half diagonal plus the seed band's reach. The 4D
+escape chains project fixed sites from the object's frame instead.
 
 Colored uses Surface's color channel, including trap colors on the
 escape-time chains, per-face colors for sphairahedra, and generation colors
@@ -129,7 +130,8 @@ matched within each device. The existing point and Sealed agreement rows also pa
 
 ### Formula shimmer
 
-RX 7900 XTX, 800 × 660, the same three 0.002-radian steps and 24 samples
+The original direct slice fill on the RX 7900 XTX, 800 × 660, used the
+same three 0.002-radian steps and 24 samples
 per step as the point-backed test. Values are 4D-turn shimmer divided by
 camera-only shimmer. The moving run uses the 96³ coating grid at the
 same measurement raster.
@@ -144,11 +146,101 @@ same measurement raster.
 | Twisted Hyper-Menger |          0.81 |           0.88 |         0.87 |          0.82 |
 | Hexagram Orb (4D)    |          0.66 |           1.02 |         1.43 |          0.82 |
 
-The five escape presets exceed the 1.10 limit, as does moving Clear on
+The five escape presets exceeded the 1.10 limit, as did moving Clear on
 Hexagram Orb. A five-query wider seed band in the W direction reduced
 some ratios and left Mandelbox Brick Clear at 2.19. With the single-slice
 seed band, maximum Thickness and Smoothness gave 3.00 on the same row.
-The renderer keeps the single-slice offers and the shared Glass defaults.
+
+### Stabilizing 4D turns
+
+On the escape chains a tiny turn changed the input to every orbit on
+the coating grid. The new fill evaluates the same intrinsic lattice sites
+as the object turns. Their pitch is `2.4 × radius / (N − 7)`, close to
+one default coating cell and independent of the rotor and slice. Each
+site offers its native formula cost plus the existing point cost to its
+eight nearest projected cells. The signed distance `dw` from the current
+slice, in cells, contributes `dw² / (1 − (dw/5)²)`. This exceeds the
+representable cost before the site leaves the five-cell band in either
+direction. The Sealed inclusion still marches the original formula at
+the exact world slice, and color comes from the live Surface attribute.
+
+The last row of the rotor gives the slice normal. Its largest absolute
+component is at least ½. Scanning columns along that axis bounds the
+length of every scan and avoids allocating a 4D volume. The GPU trims
+the covering cube to the escape ball and visits the band in each column.
+The CPU agreement check also walks all four axes exhaustively at 32⁴.
+On the RX 7900 XTX, all 2,800 occupied sites in the Mandelbox Brick
+fixture agreed and the mean normalized cost error was 1.06 × 10⁻⁷.
+The whole-picture check also scans along X with a nonzero slice of 0.2.
+Across 2,172 sites near that skin the largest CPU/GPU difference was
+0.002 cells. Three capture bands reproduced the whole picture exactly.
+
+The largest remaining changes on Mandelbox Brick were in the side
+faces seen through repeated bends. Clear still measured 1.30× moving
+and 1.36× settled in a four-cell band trial. Starting at the second
+interface, each ray samples the normal within a cube centered on its hit.
+The cube spans ¾ cell on escape chains and 3/16 cell on the 4D
+sphairahedron in Clear and Colored. The wider footprint softened the
+Orb's close-up too much. Even 3/16 cell took its settled Sealed ratio
+to 1.118, so that look retains the direct normal on this family.
+Both use the existing deterministic pixel and sample seed. The first
+normal, intersection positions and sharp core use their original queries.
+The tradeoff is softer secondary reflections and some grain at low sample
+counts. The 3D formulas, Menger carves, Vaults and point skins use the
+direct normal throughout.
+
+On December 20, 2026 the quiet RX 7900 XTX ran Chrome 159 at 800 × 660.
+Each number divides the 4D turn score by its camera-only control, both
+using the same seed, three 0.002-radian steps and 24 samples per step.
+Moving uses 96³, settled 160³.
+
+| Scene                | Settled Clear | Settled Sealed | Moving Clear | Moving Sealed |
+| -------------------- | ------------: | -------------: | -----------: | ------------: |
+| Mandelbox Brick      |        1.0680 |         0.9972 |       1.0338 |        0.9699 |
+| Mandelbox Column     |        0.9189 |         0.9139 |       0.9398 |        0.9156 |
+| Brick Rosette        |        0.8581 |         0.8963 |       0.8969 |        0.8910 |
+| Hybrid Shells        |        0.9286 |         0.9077 |       0.8892 |        0.8709 |
+| Turned Shells        |        1.0359 |         1.0420 |       0.9365 |        0.9677 |
+| Twisted Hyper-Menger |        0.8101 |         0.8839 |       0.8714 |        0.8215 |
+| Hexagram Orb (4D)    |        0.8517 |         1.0159 |       1.0225 |        0.8223 |
+
+The shape check compared the CPU Clear fields at the five escape
+presets' opening poses, with and without the lattice on the same
+`glassFormulaSeeds` oracle. At 160³, among sites within one cell of the
+old interface, the median absolute field change was 0.18–0.32 cells
+and the 95th percentile was 0.86–1.09 cells. The inside volumes
+(`glassVolume` alpha below zero) overlapped by 89–97% intersection over
+union. The two thin Shells were most sensitive. At 96³, moving the
+world slice by 0.1 of the ball radius changed every new field, with
+58–86% overlap against its own opening pose.
+
+The same card measured these median warm fill times (ms, three trials)
+on December 20 before the change and December 21 after it. Both runs
+reported a quiet baseline. The first number in each pair uses production
+skipping. The second covers the full grid of blocks. On the new escape
+path, both scan the slice band and include the atomic grid clear. Skipping
+trims the cube of columns enclosing the ball. The two other fills use
+the original block test and show the timing variability between runs.
+
+| Scene                |    96³ before |     96³ after |   160³ before |      160³ after |
+| -------------------- | ------------: | ------------: | ------------: | --------------: |
+| Mandelbox Brick      | 10.92 / 10.46 | 20.95 / 33.41 | 19.17 / 37.36 |  91.48 / 145.79 |
+| Mandelbox Column     |   8.41 / 5.96 | 22.63 / 26.28 | 31.84 / 27.49 |  93.73 / 103.36 |
+| Brick Rosette        |  11.07 / 5.11 | 22.57 / 37.67 | 20.37 / 38.79 | 132.99 / 176.44 |
+| Hybrid Shells        |  12.80 / 6.95 | 29.94 / 40.08 | 31.92 / 21.39 | 114.39 / 163.59 |
+| Turned Shells        |   9.57 / 7.89 | 34.73 / 36.31 | 25.82 / 26.84 | 103.73 / 165.62 |
+| Twisted Hyper-Menger |   2.02 / 1.63 |  10.06 / 6.80 |  10.43 / 7.12 |     9.36 / 9.69 |
+| Hexagram Orb (4D)    |  10.73 / 4.38 | 10.98 / 12.19 |  13.04 / 9.05 |   32.73 / 45.25 |
+
+Reproduce on a quiet hardware adapter with the X display set up as in
+`AGENTS.md`.
+
+```bash
+glass_scenes=mandelboxBrick,mandelboxColumn,brickRosette,hybridChainShells,turnedShells,mengerCarve4,sphairaOrb4
+node scripts/glass-engine.probe.mjs --only=shimmer --scenes="$glass_scenes" --looks=clear,sealed
+node scripts/glass-engine.probe.mjs --only=shimmer --scenes="$glass_scenes" --looks=clear,sealed --moving=96
+node scripts/glass-engine.probe.mjs --only=fill --scenes="$glass_scenes" --sizes=96,160
+```
 
 ### Exact sphere inversion
 
