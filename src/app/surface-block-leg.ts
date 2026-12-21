@@ -63,6 +63,11 @@
  *      drew the near-flat frames between two samples. Any continuous path
  *      from a mirrored map to an unmirrored one goes singular (the
  *      determinant changes sign), so this is no artifact of the lerp.
+ *      Holding a flipping scale at a small floor and jumping across it in
+ *      one frame was tried and refused on the owner's look: the march cost
+ *      held, but the shape went to plain smooth discs (4D: smooth domes)
+ *      mid-leg, and the dip looked better in 3D and 4D
+ *      (`docs/modules/app-surface-compute.md`).
  *      Forward kinds (escape, bulb) never invert a map and keep the sampled
  *      rule alone.
  *   4. ONE COMPILED PROGRAM holds along the path, when the caller supplies
