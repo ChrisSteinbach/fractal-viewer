@@ -314,11 +314,13 @@ palette and the legend both read it.
 **Map scenes** get their own Scene color section in Glass. By Transform
 stays the default and uses each map's Color Index, as before. By Height and
 By Radius are the Points and Solid ramps. They share the ramp palette, the
-custom gradient and Color Contrast with Points and Solid. The choice is
-stored as `glass.colorSource`, which is written only when it is not By
-Transform, so old links and scene files keep their map colors. Glass does
-not reuse Points' own color source, because every old link that used a ramp
-in Points would then change color in Glass.
+custom gradient and Color Contrast with Points and Solid. Palette (orbit
+trap), Orbit rings and Orbit sheets are Surface's orbit sources, below; they
+share Surface's palette, and the trap shares its Color speed. The choice is
+stored as `glass.colorSource`, under Surface's names for the orbit sources,
+and written only when it is not By Transform, so old links and scene files
+keep their map colors. Glass does not reuse Points' own color source, because
+every old link that used a ramp in Points would then change color in Glass.
 
 The ramps use Points' definitions, measured once per edit on the same fixed
 65,536-point cloud that sizes the glass. Height runs along Y from the lowest
@@ -328,6 +330,70 @@ frame, before the rotor, so a 4D turn does not recolor the glass. A point's
 label is its entry in the 256-entry ramp table, carried in the same 10-bit
 label as a map number, so the passes and the blur are unchanged. The ramp's
 center, offset and scale are appended to the uniform after the Sealed words.
+
+**Orbit sources on map scenes.** Surface colors a point on the surface by
+walking it back through the maps until the pieces are tiny. The trap blends
+the Color Index of each map met on the way, each step back weighted by Color
+speed. Rings take the walk's closest approach to the center of Surface's
+bound, and sheets its closest approach to the plane y = 0, both in units of
+the bound's radius. A point the chaos game plots has that walk behind it: its
+own recent orbit, newest step first. So Glass keeps, on each GPU thread, a
+window of the last steps: for each, the distance and |y| of the orbit point
+the step started from and its map's Color Index. A plotted point's color is
+read off that window. The CPU reference is `glassOrbitCoordinates` over the
+chaos game's recorded orbit (`runChaosGame`'s optional orbit buffer, and its
+4D twin's, which records w too).
+
+The window's length, center and radius are Surface's own, from its
+bounds-only build (`glassOrbitFrame`): Surface's descent depth, capped at 32
+steps, and its bound, which is the fitted ball or the origin ball in 3D and
+the origin ball in 4D. A scene Surface refuses, such as Barnsley's flat map,
+uses the glass's own ball and 16 steps. Measured by
+`scripts/glass-orbit-window.harness.ts` against Surface's CPU walk at 1,000
+cloud points per preset (mean difference on a 0 to 1 scale; Surface's depth
+in brackets):
+
+| Preset, source       | 4 steps | 8 steps | 16 steps | 32 steps | Glass's ball, 16 | Shipped     |
+| -------------------- | ------- | ------- | -------- | -------- | ---------------- | ----------- |
+| Sierpinski, rings    | 0.0760  | 0.0296  | 0.0054   | 0.0277   | 0.1516           | 0.0000 (14) |
+| Menger, rings        | 0.0608  | 0.0077  | 0.0326   | 0.0605   | 0.0344           | 0.0000 (9)  |
+| Menger, sheets       | 0.0534  | 0.0061  | 0.0272   | 0.0531   | 0.0277           | 0.0000 (9)  |
+| Pentatope, rings     | 0.0322  | 0.0105  | 0.0018   | 0.0086   | 0.1907           | 0.0000 (14) |
+| Tesseract, rings     | 0.0619  | 0.0064  | 0.0405   | 0.0743   | 0.0424           | 0.0000 (9)  |
+| Hyper-Menger, sheets | 0.0487  | 0.0055  | 0.0250   | 0.0484   | 0.0254           | 0.0000 (9)  |
+
+At Surface's depth and bound the difference is float rounding (at most
+3·10⁻⁵ on all ten rows the sheet prints). A shorter window misses the levels
+Surface reaches, a longer one adds orbit points Surface never visits, and
+Glass's own ball moves the rings' center by enough to cost up to 0.19. The
+trap uses the same window and weights; Surface's CPU record has no trap
+value to compare, so the GPU agreement check below pins it instead.
+
+A thread's window lives in its private memory and is not carried between
+batches. So when an orbit source is selected, every later skin batch first
+runs the window's length again before it plots; the Sealed core's batches
+carry no colors and skip it. Escapes and chaos-row restarts are not special
+cases: on both CPU and GPU the window is simply the last steps the orbit
+took.
+
+Point for point the colors are Surface's, but the picture is not. Surface
+colors the exact surface, and a point exactly on the Menger's top face stays
+on it all the way back, so its sheets value stays high. Glass's skin blends
+the colors of every point within its smoothing distance, and a point a
+hundredth of the radius under a face walks inward within a few steps back.
+Orbit colors change at every scale, so the blend is mottled and lower: by
+Orbit rings, Menger's faces read blue in Glass where Surface's read green,
+and by Orbit sheets Glass loses Surface's green top face. Height and Radius
+vary smoothly, so the same blend changes them little.
+
+In the built app on the RX 7900 XTX, at 480 by 320: on a Sealed Menger the
+orbit trap changed 31% of pixels against By Transform, Color speed 90% a
+further 29%, Orbit rings 30% and an Ember palette 31%, and Glass's Palette
+select changed Surface's to Ember too. Swirl, which Surface refuses, changed
+22% by the trap. Tesseract Dust by Orbit rings changed 20%, and its Sealed
+link reloaded with Orbit rings selected and 1.0% of pixels different.
+Menger's skin took 45 to 47 ms to build with an orbit source against 30 ms
+By Transform: the extra is the window being refilled each batch.
 
 **Formula scenes** show Surface's Scene color section, because they read
 Surface's color source and tables. By Transform, the orbit-trap palette,
@@ -354,21 +420,44 @@ each generation for the Vaults; a Height bar (low to high) or a Radius bar
 
 **Checks.** `npm run bench:gpu -- --glass-only` labels 1,024 fixed points
 with no ramp, with Height, with a 3D radius and with an off-center 4D
-radius, and compares the GPU labels with `glassRampLabel`. Two whole-chain
-rows, Swirl by Height and Tesseract Dust by Radius, grow the skin from
-unrelated points on each side. A smooth ramp colors neighbouring points
-alike, so the two skins must agree in color as well as in shape. The color
-is the mean channel difference, from 0 to 1, over cells within one cell of
-the skin. Measured on December 21, 2026:
+radius, and compares the GPU labels with `glassRampLabel`. For the orbit
+sources it runs 64 fixed orbit tracks of 48 steps, half in 3D and half in
+4D, through the GPU window, for each source at 9 steps with Color speed 0.5
+and at 32 steps with Color speed 1, and compares every label after the
+window fills with `glassOrbitCoordinates`.
+
+Whole-chain rows grow the skin from unrelated points on each side: Swirl by
+Height, Tesseract Dust by Radius, Menger by Orbit rings and Tesseract Dust by
+Palette, each at its shipped window, and Menger and Tesseract Dust by Orbit
+rings over a single step. Neighbouring points get alike colors, so the two
+skins must agree in color as well as in shape. The color is the mean channel
+difference, from 0 to 1, over cells within one cell of the skin. Two
+unrelated clouds differ in color by the source's own grain, ten times more
+for rings than for a ramp, so the check divides the GPU's difference by the
+CPU reference's difference from itself with a second seed. The single-step
+rows are there because a long window hides which orbit point a step
+records. Measured on December 21, 2026:
 
 | Largest difference                       | RX 7900 XTX | SwiftShader | Limit |
 | ---------------------------------------- | ----------- | ----------- | ----- |
 | Ramp label, in table entries             | 0           | 0           | 1     |
-| Color near the skin, Swirl by Height     | 0.0039      | 0.0035      | 0.03  |
-| Color near the skin, Tesseract by Radius | 0.0100      | 0.0099      | 0.03  |
+| Orbit label, in table entries            | 1           | 1           | 1     |
+| Color near the skin, Swirl by Height     | 1.08        | 0.97        | 1.25  |
+| Color near the skin, Tesseract by Radius | 1.01        | 0.99        | 1.25  |
+| Color near the skin, Menger by rings     | 1.01        | 0.99        | 1.25  |
+| Color near the skin, Tesseract by trap   | 1.02        | 1.03        | 1.25  |
+| Color near the skin, rings over one step | 0.99        | 1.00        | 1.25  |
 
-A deliberate error, reading the ramp from swapped X and Y, gave 0.317 and
-failed.
+The color rows are ratios to the reference's own seed-to-seed difference,
+which is 0.0036 for Swirl by Height, 0.0100 for Tesseract by Radius, 0.087
+for Menger by rings and 0.013 for Tesseract by trap. The limit is 1 plus
+three times the worst excess. Deliberate errors failed: a ramp read from
+swapped X and Y (0.317 when this was an absolute difference), a trap that
+ignored Color speed and rings at twice the distance (orbit labels 129 and
+128 entries off), and a window that recorded the point a step lands on
+instead of the one it starts from (22 on the single-step rows; 1.19 on
+Menger's 9-step row, which alone would have passed). The orbit rows add
+about 15 s to the SwiftShader run.
 
 In the built app on the RX 7900 XTX, By Height changed 21% of Swirl's
 pixels, a Sunset ramp a further 23%, and By Radius 25% of Tesseract Dust's.

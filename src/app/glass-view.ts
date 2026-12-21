@@ -5,10 +5,12 @@ import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
 import {
   glassGrid,
   glassMeasure,
+  glassOrbitFrame,
   glassTint,
+  isGlassOrbitSource,
   resolveGlass,
 } from "../fractal/glass";
-import type { GlassPose, GlassSystem } from "../fractal/glass";
+import type { GlassOrbitFrame, GlassPose, GlassSystem } from "../fractal/glass";
 import {
   GLASS_STUDIO,
   glassAdvance,
@@ -28,6 +30,7 @@ import {
   type GlassPointColor,
 } from "./glass-compute";
 import { glassFamily, glassFormula } from "./glass-source";
+import { surfaceTrapIndices } from "./surface-slots";
 import { createGlassStudioBackground } from "./preset-background";
 import {
   resolveSceneBackground,
@@ -85,6 +88,8 @@ export class GlassView {
   private state?: AppState;
   private system?: GlassSystem;
   private fit?: ReturnType<typeof glassMeasure>;
+  /** Measured on first use by an orbit source, then kept with the fit. */
+  private orbitFrame?: GlassOrbitFrame;
   private formula?: ReturnType<typeof glassFormula>;
   private fitKey = "";
 
@@ -108,6 +113,7 @@ export class GlassView {
         });
         if (!this.fit || key !== this.fitKey) {
           this.fit = glassMeasure(this.system);
+          this.orbitFrame = undefined;
           this.fitKey = key;
         }
       }
@@ -175,12 +181,14 @@ export class GlassView {
       };
     }
     let pointColor: GlassPointColor | undefined;
-    if (!formula && settings.colorSource !== "transform") {
-      const coloring = glassPointColoring(state);
-      pointColor = {
-        ramp: this.fit!.ramps[settings.colorSource],
-        palette: glassColoringPalette(coloring),
-      };
+    if (!formula) {
+      const fit = this.fit!;
+      pointColor = glassPointColor(
+        state,
+        system,
+        fit,
+        () => (this.orbitFrame ??= glassOrbitFrame(system, fit.ball)),
+      );
     }
     return {
       system,
@@ -193,6 +201,38 @@ export class GlassView {
       frame: { camera, room, width, height, tint: glassTint(settings) },
     };
   }
+}
+
+/** A map scene's colors, absent for By Transform. Height and Radius use the
+ * ramps measured with the fit; an orbit source measures from Surface's
+ * bound over Surface's walk depth, with Surface's per-map trap values and
+ * Color speed. */
+export function glassPointColor(
+  state: AppState,
+  system: GlassSystem,
+  fit: ReturnType<typeof glassMeasure>,
+  orbitFrame: () => GlassOrbitFrame,
+): GlassPointColor | undefined {
+  const source = resolveGlass(state.glass).colorSource;
+  if (source === "transform") return undefined;
+  const palette = glassColoringPalette(glassPointColoring(state));
+  if (!isGlassOrbitSource(source))
+    return { source: fit.ramps[source], palette };
+  const frame = orbitFrame();
+  return {
+    source: {
+      mode: source,
+      center: frame.center,
+      scale: 1 / frame.radius,
+      decay: state.surface.colorSpeed,
+      steps: frame.steps,
+      values: surfaceTrapIndices(
+        system.transforms,
+        system.transforms.map((_, baseIndex) => ({ baseIndex })),
+      ),
+    },
+    palette,
+  };
 }
 
 /** Raster reductions precede grid/point reductions. A parked view gets

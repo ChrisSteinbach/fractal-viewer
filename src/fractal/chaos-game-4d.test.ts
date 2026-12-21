@@ -282,6 +282,30 @@ describe("runChaosGame4 determinism", () => {
     );
   });
 
+  it("records each 4D orbit point, w included, without changing the run", () => {
+    const orbit = new Float32Array(400 * 4);
+    const a = runChaosGame4(
+      pentatopeGasket(),
+      400,
+      mulberry32(7),
+      null,
+      undefined,
+      undefined,
+      null,
+      null,
+      orbit,
+    );
+    const b = runChaosGame4(pentatopeGasket(), 400, mulberry32(7));
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+    const plotted = Array.from({ length: 400 }, (_, i) => [
+      b.positions[i * 3],
+      b.positions[i * 3 + 1],
+      b.positions[i * 3 + 2],
+      b.w[i],
+    ]).flat();
+    expect(Array.from(orbit)).toEqual(plotted);
+  });
+
   it("differs for a different seed", () => {
     const a = runChaosGame4(pentatopeGasket(), 400, mulberry32(7));
     const b = runChaosGame4(pentatopeGasket(), 400, mulberry32(8));

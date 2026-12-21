@@ -849,6 +849,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "fold-cost-split",
       "fold-phantom",
       "fold-radii-seam",
+      "glass-orbit-window",
       "hybrid-chain",
       "julia-flame",
       "lattice-tiling",

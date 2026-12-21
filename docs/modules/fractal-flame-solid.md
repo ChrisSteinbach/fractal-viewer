@@ -338,10 +338,14 @@ they say more.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
-  (496 bytes). All original offsets retain their layout. The appended
+  (512 bytes). All original offsets retain their layout. The appended
   lanes carry floor albedo, camera shift, the backdrop-image flag and the
   shared pentagrid wire, then the Sealed core at byte 432, then the point
-  ramp (center, offset, scale, mode) at byte 464. Mode 0 keeps the map
-  number, so an absent ramp deposits exactly as before. Flame and Surface
-  buffers retain their own layouts.
+  color (center, offset, scale, mode, the trap's decay) at byte 464 and
+  the orbit window's length at byte 496. Mode 0 keeps the map number, so
+  an absent source deposits exactly as before; 1 and 2 are Height and
+  Radius, 3 to 5 the orbit trap, rings and sheets. The orbit sources hook
+  each chaos-game step, before `pos = np`, into a private window of up to
+  `GLASS_ORBIT_STEPS_MAX` steps and read each map's trap value from
+  binding 11. Flame and Surface buffers retain their own layouts.
   Pinned by `npm run bench:gpu -- --glass-only`.

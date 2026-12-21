@@ -793,6 +793,23 @@ and sheets exactly, `none`/strength-zero exact albedo identities, and
 finite in-gamut output across a kind x axis x scale x strength x footprint
 grid.
 
+## The rounded glass's sheet
+
+### glass-orbit-window
+
+`scripts/glass-orbit-window.harness.ts` — how far back Glass's orbit sources
+look on map scenes, and from where. For each map preset Surface can draw
+(Sierpinski, Menger, Pentatope, Tesseract Dust, Hyper-Menger; Barnsley is
+refused for its flat map), it records the chaos game's orbit, reads Glass's
+rings and sheets over windows of 4 to 48 steps, and compares them with
+Surface's CPU walk (`evaluateSurfaceNativeCarriers`, `surfaceNativeCarriers4`)
+at 1,000 cloud points. Columns: each window at Surface's center and radius,
+Glass's own fitted ball at 16 steps, and what Glass ships (`glassOrbitFrame`).
+VERDICT: the best window is Surface's own descent depth; there, with
+Surface's bound, the difference is float rounding (at most 3·10⁻⁵), while
+Glass's ball costs up to 0.19 on rings. Record: `docs/rounded-glass.md`,
+"Orbit sources on map scenes". Writes `glass-orbit-window.json`.
+
 ## The Surprise Me generator's sheet
 
 ### surprise-residual

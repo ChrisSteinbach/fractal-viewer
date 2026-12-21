@@ -952,7 +952,15 @@ function shapeTrapRotationControl(
  * legend and the solid render's `"legacy"`-palette path already share.
  */
 export function surfaceColorLUT(state: AppState): Float32Array | null {
-  const { colorSource } = state.surface;
+  return surfaceColorLUTFor(state, state.surface.colorSource);
+}
+
+/** {@link surfaceColorLUT} for a named source: the table Surface would use
+ * if that source were selected. Glass's map scenes name their own. */
+export function surfaceColorLUTFor(
+  state: AppState,
+  colorSource: SurfaceColorSource,
+): Float32Array | null {
   if (colorSource === "transform") return null;
   if (colorSource === "height" || colorSource === "radius") {
     return buildColorModeLUT(
@@ -1668,6 +1676,41 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
         surfaceRamp: true,
         trackAutoBackground: true,
       }),
+  },
+  {
+    // Glass's presentation of Surface's palette, which the orbit sources
+    // sample in both renderers. The effect is surfacePalette's own.
+    kind: "select",
+    id: "glassOrbitPalette",
+    read: (s) => s.surface.paletteId,
+    apply: (s, raw) => setSurfacePaletteId(s, raw as PaletteSelection),
+    effect: (s, fx) => {
+      fx.scene.setSurfaceParams(s.surface);
+      const lut = surfaceColorLUT(s);
+      if (lut) fx.scene.setSurfaceColorLUT(lut);
+      fx.trackAutoBackground();
+    },
+  },
+  {
+    // Glass's presentation of Surface's Color speed: the orbit trap's
+    // per-step decay in both renderers.
+    kind: "range",
+    id: "glassColorSpeedSlider",
+    label: {
+      id: "glassColorSpeedLabel",
+      text: (s) => `${Math.round(s.surface.colorSpeed * 100)}%`,
+    },
+    numeric: numericControl(
+      "Glass color speed",
+      PARAM.surfaceColorSpeed.min,
+      PARAM.surfaceColorSpeed.max,
+      0.05,
+      (s) => s.surface.colorSpeed,
+      setSurfaceColorSpeed,
+    ),
+    read: (s) => String(s.surface.colorSpeed),
+    apply: (s, raw) => setSurfaceColorSpeed(s, Number(raw)),
+    effect: surfaceParamsEffect,
   },
   {
     kind: "range",

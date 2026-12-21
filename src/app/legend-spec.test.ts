@@ -2,7 +2,7 @@ import { deriveLegend } from "./legend-spec";
 import type { LegendInputs, LegendSpec, LegendSwatchItem } from "./legend-spec";
 import { initialState, MAX_COLOR_GAMMA } from "./state";
 import type { AppState } from "./state";
-import { surfaceColorLUT } from "./control-spec";
+import { surfaceColorLUT, surfaceColorLUTFor } from "./control-spec";
 import { buildColorModeLUT } from "../fractal/color";
 import { buildPaletteLUT } from "../fractal/palette";
 import {
@@ -1125,6 +1125,20 @@ describe("Glass legend", () => {
     const legend = bar(legendOf(palette));
     expect(legend.mid).toBe("sunset palette");
     expect(legend.gradient).toContain(lutRgb(surfaceColorLUT(palette)!, 0));
+  });
+
+  it("draws Surface's palette for a map scene's orbit rings, 3D and 4D", () => {
+    for (const preset of ["menger", "tesseract"] as const) {
+      const state = glass(preset, { look: "sealed", colorSource: "rings" });
+      const ember = {
+        ...state,
+        surface: { ...state.surface, paletteId: "ember" as const },
+      };
+      const legend = bar(legendOf(ember, { nonFlat: preset === "tesseract" }));
+      expect(legend.mid).toBe("ember palette");
+      const lut = surfaceColorLUTFor(ember, "rings")!;
+      expect(legend.gradient).toContain(lutRgb(lut, 255));
+    }
   });
 
   it("keys one chip for an escape chain colored By Transform", () => {

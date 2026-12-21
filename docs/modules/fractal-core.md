@@ -36,7 +36,9 @@ they say more.
   mutation carries it verbatim (no draws, so every stream is unchanged).
 - `chaos-game.ts` — IFS iterator: warm-up, escape-reset, bounds tracking.
   Injected RNG for reproducibility; optional `IterationRng` keeps morphs
-  point-for-point correspondent. `SymmetryParams.blend` fades kaleidoscope
+  point-for-point correspondent. An optional orbit buffer records each
+  plotted step's orbit point before the post-word and lens; it draws
+  nothing, and Glass's orbit sources walk it back. `SymmetryParams.blend` fades kaleidoscope
   weights continuously through `expandedSlotWeights`, the ONE expanded
   weight table the 4D preparer and both GPU flame packers also build;
   optional multi-system layers are byte-identical to classic when absent.
@@ -84,7 +86,7 @@ they say more.
   symmetry rotation, skipped by emitter steps. All eight CPU steppers and
   both Flame WGSL kernels carry it, forced by oracle tests.
 - `chaos-game-4d.ts` — 4D twin (`runChaosGame4`), same loop unrolled to four
-  coords. Kaleidoscope copies rotate in a PLANE, optionally with a `twist`
+  coords, with the same optional orbit buffer (w included). Kaleidoscope copies rotate in a PLANE, optionally with a `twist`
   (a double rotation — `affine4.ts`'s `symmetryRotation4`, which reproduces
   the 3D `symmetryRotation` entry for entry on the w-free planes).
 - `color.ts` — HSL→RGB and five color-mode palettes.

@@ -31,7 +31,14 @@ import {
   glassPalette,
   glassProjection,
 } from "./glass";
-import type { GlassGrid, GlassPose, GlassRamp, GlassSystem } from "./glass";
+import { GLASS_ORBIT_STEPS_MAX } from "./glass";
+import type {
+  GlassGrid,
+  GlassOrbit,
+  GlassPose,
+  GlassRamp,
+  GlassSystem,
+} from "./glass";
 import {
   GLASS_CORE_OFFER,
   GLASS_CORE_TRACE,
@@ -55,7 +62,7 @@ import {
   dielectricOpticsSource,
 } from "./surface-dielectric";
 
-export const GLASS_PARAMS_BYTES = 496;
+export const GLASS_PARAMS_BYTES = 512;
 export const GLASS_PARAMS = /* wgsl */ `
 struct GlassParams {
   N: u32, W: u32, costScale: u32, warm: u32,
@@ -81,7 +88,8 @@ struct GlassParams {
   fineLo: vec3f, fineH: f32,
   fineSize: u32, fineEps: f32, globalSize: u32, plotSkin: u32,
   rampCenter: vec4f,
-  rampLo: f32, rampScale: f32, rampMode: u32, rampPad: u32,
+  rampLo: f32, rampScale: f32, rampMode: u32, rampDecay: f32,
+  rampSteps: u32,
 }
 `;
 
@@ -109,7 +117,7 @@ export function packGlassParams(
   frame: GlassFrame,
   lightSize: number,
   core?: GlassCore,
-  ramp?: GlassRamp | null,
+  color?: GlassRamp | GlassOrbit | null,
 ): ArrayBuffer {
   const { camera, room, width, height, tint, tile } = frame;
   const buffer = new ArrayBuffer(GLASS_PARAMS_BYTES);
@@ -171,9 +179,14 @@ export function packGlassParams(
     u[114] = core.globalSize;
     u[GLASS_PARAM_WORD.plotSkin] = 1;
   }
-  if (ramp) {
-    f.set([...ramp.center, ramp.lo, ramp.scale], 116);
-    u[122] = ramp.mode === "height" ? 1 : 2;
+  if (color) {
+    const ramp = "lo" in color;
+    f.set([...color.center, ramp ? color.lo : 0, color.scale], 116);
+    u[122] = GLASS_COLOR_MODES.indexOf(color.mode);
+    if (!ramp) {
+      f[123] = color.decay;
+      u[124] = color.steps;
+    }
   }
   return buffer;
 }
@@ -210,15 +223,81 @@ fn offerGlass(p: vec4f, label: u32, extraCost: f32) {
 }
 `;
 
-/** glass.ts's glassRampLabel, or the map index when no ramp is set. The
- * point is the plotted intrinsic one, before any rotor or slice. */
+/** `rampMode` codes: 0 keeps the map index. */
+const GLASS_COLOR_MODES = [
+  "transform",
+  "height",
+  "radius",
+  "palette",
+  "rings",
+  "sheets",
+] as const;
+
+/** glass.ts's glassRampLabel and glassOrbitCoordinates, or the map index
+ * when neither is set. The point is the plotted intrinsic one, before any
+ * rotor or slice. The orbit window lives in private memory: one entry per
+ * step, holding the distance and |y| of the orbit point the step started
+ * from and the trap value of its map. */
 export const GLASS_POINT_LABEL = /* wgsl */ `
+var<private> glassWindow: array<vec3f, ${GLASS_ORBIT_STEPS_MAX}>;
+var<private> glassHead: u32;
+
+fn glassOrbitStep(value: f32, start: vec4f) {
+  if (P0.rampMode < 3u) { return; }
+  glassWindow[glassHead] = vec3f(length(start - P0.rampCenter), abs(start.y), value);
+  glassHead = (glassHead + 1u) % P0.rampSteps;
+}
+
+fn glassOrbitCoordinate() -> f32 {
+  let n = P0.rampSteps;
+  var weight = 1.0;
+  var sum = 0.0;
+  var norm = 0.0;
+  var low = 1e30;
+  for (var k = 0u; k < n; k++) {
+    let e = glassWindow[(glassHead + n - 1u - k) % n];
+    sum += weight * e.z;
+    norm += weight;
+    weight *= P0.rampDecay;
+    low = min(low, select(e.x, e.y, P0.rampMode == 5u));
+  }
+  if (P0.rampMode == 3u) { return sum / norm; }
+  return low * P0.rampScale;
+}
+
 fn glassPointLabel(p: vec4f, map: u32) -> u32 {
   if (P0.rampMode == 0u) { return map; }
-  var v = p.y;
-  if (P0.rampMode == 2u) { v = length(p - P0.rampCenter); }
-  let t = (v - P0.rampLo) * P0.rampScale;
+  var t: f32;
+  if (P0.rampMode >= 3u) {
+    t = glassOrbitCoordinate();
+  } else {
+    var v = p.y;
+    if (P0.rampMode == 2u) { v = length(p - P0.rampCenter); }
+    t = (v - P0.rampLo) * P0.rampScale;
+  }
   return min(u32(clamp(t, 0.0, 1.0) * 256.0), 255u);
+}
+`;
+
+/** Fixed orbit tracks of GLASS_ORBIT_TRACK steps each, for the orbit
+ * sources' bench leg: every step offers the orbit point it starts from and
+ * its map's trap value, and records the label a point plotted there gets. */
+export const GLASS_ORBIT_TRACK = 48;
+export const GLASS_FIXED_ORBIT =
+  UNIFORM +
+  GLASS_POINT_LABEL +
+  /* wgsl */ `
+struct GlassStep { start: vec4f, value: vec4f }
+@group(0) @binding(1) var<storage, read> steps: array<GlassStep>;
+@group(0) @binding(2) var<storage, read_write> labels: array<u32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let first = id.x * ${GLASS_ORBIT_TRACK}u;
+  if (first >= arrayLength(&steps)) { return; }
+  for (var s = 0u; s < ${GLASS_ORBIT_TRACK}u; s++) {
+    let e = steps[first + s];
+    glassOrbitStep(e.value.x, e.start);
+    labels[first + s] = glassPointLabel(vec4f(0.0), 0u);
+  }
 }
 `;
 
@@ -286,9 +365,18 @@ export function glassPointKernel(fourD: boolean, sealed = false): string {
     ? "vec4f(dot(params.projX, pp), dot(params.projY, pp), dot(params.projW, pp), dot(params.projS, pp)) + params.projC"
     : "vec4f(pp, 0.0)";
   // One invocation can do the warmup and the first plot batch together.
-  // Additional batches retain all the chains and set warm to zero.
+  // Additional batches retain all the chains and set warm to zero, or to
+  // the orbit window's length when an orbit source must refill it. Each
+  // step offers the orbit window the point it starts from and its map.
+  const step = "    pos = np;\n\n    if (PLOT) {";
+  if (source.split(step).length !== 2)
+    throw new Error("Flame orbit step marker changed");
   const orbit = source
     .slice(entry, begin)
+    .replace(
+      step,
+      `    glassOrbitStep(glassTrap[idx % params.baseTransformCount], ${fourD ? "pos" : "vec4f(pos, 0.0)"});\n${step}`,
+    )
     .replace(
       "if (PLOT && params.chaosEnabled",
       "if (n >= P0.warm && params.chaosEnabled",
@@ -302,6 +390,8 @@ export function glassPointKernel(fourD: boolean, sealed = false): string {
     /* wgsl */ `
 @group(0) @binding(8) var<uniform> P0: GlassParams;
 @group(0) @binding(9) var<storage, read_write> cells: array<atomic<u32>>;
+// Each base map's orbit-trap value (Surface's surfaceTrapIndices).
+@group(0) @binding(11) var<storage, read> glassTrap: array<f32>;
 ${GLASS_OFFER}
 ${GLASS_POINT_LABEL}
 ${sealed ? GLASS_CORE_OFFER : ""}
