@@ -2324,8 +2324,17 @@ Fern, Swirl, and Julia Set. The Glass button explains when a scene requires
 Surface or a map exceeds the generator's variation capacity.
 
 - **Look** offers Clear, Colored, and Sealed. Colored tints the coating
-  with the maps' colors. **Color strength** appears for Colored and starts
-  at 70%. Sealed shows the matte, map-colored fractal through a clear coating.
+  with the scene colors. **Color strength** appears for Colored and starts
+  at 70%. Sealed shows the matte fractal, in the scene colors, through a
+  clear coating.
+- **Scene color** decides those colors. Map scenes offer By Transform (each
+  map's Color Index, the default), By Height and By Radius, with the same
+  ramp palette and Color Contrast as Points and Solid. Formula scenes show
+  Surface's Scene color section and share its source and palette; Color
+  speed is hidden because Glass does not use it, and Shape trap is
+  available only for escape-time chains and Mandelbulbs. Clear has no color,
+  so the controls are disabled. Exact sphere-inversion Glass is always
+  Clear. The legend shows the colors in use and hides for Clear.
 - **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This

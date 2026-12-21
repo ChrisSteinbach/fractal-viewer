@@ -1,4 +1,5 @@
 import {
+  GLASS_COLOR_SOURCES,
   GLASS_LOOKS,
   GLASS_RANGES,
   GLASS_SURROUNDINGS,
@@ -1641,6 +1642,59 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
         ? setGlass(state, { ...state.glass, surroundings })
         : state;
     },
+  },
+  {
+    // Scene / Look for point-backed Glass, 3D and 4D. The skin regrows with
+    // the new labels; formula scenes use Surface's color source instead.
+    kind: "select",
+    id: "glassColorSource",
+    read: (state) => resolveGlass(state.glass).colorSource,
+    apply: (state, raw) => {
+      const colorSource = GLASS_COLOR_SOURCES.find((source) => source === raw);
+      return colorSource
+        ? setGlass(state, { ...state.glass, colorSource })
+        : state;
+    },
+  },
+  {
+    // Glass's presentation of the one authored ramp Points and Solid share.
+    kind: "select",
+    id: "glassRampPalette",
+    read: (s) => s.rampPaletteId,
+    apply: (s, raw) => setRampPaletteId(s, raw as PaletteSelection),
+    effect: (s, fx) =>
+      applyRenderColorInputEffects(s, fx, {
+        points: "both",
+        surfaceRamp: true,
+        trackAutoBackground: true,
+      }),
+  },
+  {
+    kind: "range",
+    id: "glassColorGammaSlider",
+    label: {
+      id: "glassColorGammaLabel",
+      text: (s) => s.colorGamma.toFixed(2),
+    },
+    numeric: numericControl(
+      "Glass color contrast",
+      PARAM.colorGamma.min,
+      PARAM.colorGamma.max,
+      0.01,
+      (s) => s.colorGamma,
+      setColorGamma,
+      {
+        rangeToNumber: sliderToColorGamma,
+        numberToRange: colorGammaToSlider,
+      },
+    ),
+    read: (s) => String(colorGammaToSlider(s.colorGamma)),
+    apply: (s, raw) => setColorGamma(s, sliderToColorGamma(Number(raw))),
+    effect: (s, fx) =>
+      applyRenderColorInputEffects(s, fx, {
+        points: "both",
+        surfaceRamp: true,
+      }),
   },
   // ——— Explorer: appearance ———
   {

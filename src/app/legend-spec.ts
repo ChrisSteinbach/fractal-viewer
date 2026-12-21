@@ -5,7 +5,7 @@ import {
   W_SIDE_PALETTES,
   wRampColor,
 } from "../fractal/color";
-import { glassTint } from "../fractal/glass";
+import { glassTint, resolveGlass } from "../fractal/glass";
 import type { PositionAxisColors } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import type { PaletteSelection, PaletteSpec } from "../fractal/palette";
@@ -13,6 +13,7 @@ import type { Transform, Vec3, WDepthColorMode } from "../fractal/types";
 import { to255 } from "../fractal/vec";
 import type { AppState } from "./state";
 import { surfaceColorLUT } from "./control-spec";
+import { glassColorRoute } from "./glass-source";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
 import {
   resolveSphereInversion,
@@ -233,11 +234,17 @@ function rampBar(gradient: string, mode: "height" | "radius"): LegendSpec {
  * identical palette.
  */
 function transformSwatches(transforms: readonly Transform[]): LegendSpec {
-  const count = transforms.length;
-  const palette = transformColors(
-    count,
-    transforms.map((t) => t.colorIndex),
+  return colorSwatches(
+    transformColors(
+      transforms.length,
+      transforms.map((t) => t.colorIndex),
+    ),
   );
+}
+
+/** The capped chip strip itself, over the colors a render actually wears. */
+function colorSwatches(palette: readonly Vec3[]): LegendSpec {
+  const count = palette.length;
   const items: LegendSwatchItem[] = [];
   const shown = Math.min(count, LEGEND_MAX_SWATCHES);
   for (let i = 0; i < shown; i++) {
@@ -259,17 +266,7 @@ function transformSwatches(transforms: readonly Transform[]): LegendSpec {
  * word-length story.
  */
 function faceSwatches(count: number): LegendSpec {
-  const palette = transformColors(count);
-  const items: LegendSwatchItem[] = [];
-  const shown = Math.min(count, LEGEND_MAX_SWATCHES);
-  for (let i = 0; i < shown; i++) {
-    const [r, g, b] = palette[i];
-    items.push({ kind: "swatch", color: cssRgb(r, g, b) });
-  }
-  if (count > LEGEND_MAX_SWATCHES) {
-    items.push({ kind: "label", text: `+${count - LEGEND_MAX_SWATCHES}` });
-  }
-  return { kind: "swatches", items };
+  return colorSwatches(transformColors(count));
 }
 
 /**
@@ -282,8 +279,8 @@ function faceSwatches(count: number): LegendSpec {
  * "gen 1" before generation 1, and the last shown generation after its chip,
  * so the strip reads as a range; the same cap and "+N" as the transform strip.
  */
-function generationSwatches(count: number): LegendSpec {
-  const palette = transformColors(count);
+function generationSwatches(palette: readonly Vec3[]): LegendSpec {
+  const count = palette.length;
   const items: LegendSwatchItem[] = [];
   const shown = Math.min(count, LEGEND_MAX_SWATCHES);
   for (let i = 0; i < shown; i++) {
@@ -331,7 +328,9 @@ function transformKey(state: AppState): LegendSpec {
   const resolution = resolveSphereInversion(state.sphereInversion);
   if (!resolution.ok) return { kind: "hidden" };
   return generationSwatches(
-    sphereInversionGenerationSlots(resolution.construction.depth),
+    transformColors(
+      sphereInversionGenerationSlots(resolution.construction.depth),
+    ),
   );
 }
 
@@ -349,6 +348,40 @@ function axisSwatches(axes: PositionAxisColors): LegendSpec {
     items.push({ kind: "swatch", color: cssRgb(r, g, b) });
   }
   return { kind: "swatches", items };
+}
+
+/**
+ * Glass keys the coloring its renderer actually draws (glass-color.ts):
+ * nothing for Clear or a fully faded Colored coating, nothing for exact
+ * sphere inversion whatever look a rounded scene left behind, and for
+ * Colored and Sealed the map, face or generation chips or the ramp or
+ * palette bar that the coating's tint and the sealed core both wear.
+ */
+function glassLegend(
+  state: AppState,
+  paletteName: LegendInputs["paletteName"],
+): LegendSpec {
+  const { look } = resolveGlass(state.glass);
+  if (
+    look === "clear" ||
+    (look === "colored" && !(glassTint(state.glass ?? {}) > 0))
+  )
+    return { kind: "hidden" };
+  const route = glassColorRoute(state);
+  if (!route || route.subject === "exact") return { kind: "hidden" };
+  const { coloring } = route;
+  if (coloring.kind === "slots") {
+    return coloring.slots === "generation"
+      ? generationSwatches(coloring.colors)
+      : colorSwatches(coloring.colors);
+  }
+  if (coloring.source === "height" || coloring.source === "radius") {
+    return rampBar(lutGradient(coloring.lut), coloring.source);
+  }
+  return paletteBar(
+    lutGradient(coloring.lut),
+    paletteName("surfacePalette", state.surface.paletteId),
+  );
 }
 
 /**
@@ -396,11 +429,7 @@ export function deriveLegend({
   // short-circuited every 4D document into the explorer's −w/+w ramp — a 4D
   // surface session rendered by-transform colors under a w-depth legend that
   // described nothing on screen.
-  if (state.renderMode === "glass") {
-    return glassTint(state.glass ?? {}) > 0
-      ? transformSwatches(state.transforms)
-      : { kind: "hidden" };
-  }
+  if (state.renderMode === "glass") return glassLegend(state, paletteName);
   if (state.renderMode === "surface") {
     const source = state.surface.colorSource;
     if (source === "transform") return transformKey(state);

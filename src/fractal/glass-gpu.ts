@@ -31,7 +31,7 @@ import {
   glassPalette,
   glassProjection,
 } from "./glass";
-import type { GlassGrid, GlassPose, GlassSystem } from "./glass";
+import type { GlassGrid, GlassPose, GlassRamp, GlassSystem } from "./glass";
 import {
   GLASS_CORE_OFFER,
   GLASS_CORE_TRACE,
@@ -55,7 +55,7 @@ import {
   dielectricOpticsSource,
 } from "./surface-dielectric";
 
-export const GLASS_PARAMS_BYTES = 464;
+export const GLASS_PARAMS_BYTES = 496;
 export const GLASS_PARAMS = /* wgsl */ `
 struct GlassParams {
   N: u32, W: u32, costScale: u32, warm: u32,
@@ -80,6 +80,8 @@ struct GlassParams {
   floorPentagrid: array<vec4f, 8>,
   fineLo: vec3f, fineH: f32,
   fineSize: u32, fineEps: f32, globalSize: u32, plotSkin: u32,
+  rampCenter: vec4f,
+  rampLo: f32, rampScale: f32, rampMode: u32, rampPad: u32,
 }
 `;
 
@@ -107,6 +109,7 @@ export function packGlassParams(
   frame: GlassFrame,
   lightSize: number,
   core?: GlassCore,
+  ramp?: GlassRamp | null,
 ): ArrayBuffer {
   const { camera, room, width, height, tint, tile } = frame;
   const buffer = new ArrayBuffer(GLASS_PARAMS_BYTES);
@@ -168,6 +171,10 @@ export function packGlassParams(
     u[114] = core.globalSize;
     u[GLASS_PARAM_WORD.plotSkin] = 1;
   }
+  if (ramp) {
+    f.set([...ramp.center, ramp.lo, ramp.scale], 116);
+    u[122] = ramp.mode === "height" ? 1 : 2;
+  }
   return buffer;
 }
 
@@ -199,6 +206,33 @@ fn offerGlass(p: vec4f, label: u32, extraCost: f32) {
     let c = vec3u(b) + corner;
     let i = (c.z * P0.N + c.y) * P0.N + c.x;
     if (key < atomicLoad(&cells[i])) { atomicMin(&cells[i], key); }
+  }
+}
+`;
+
+/** glass.ts's glassRampLabel, or the map index when no ramp is set. The
+ * point is the plotted intrinsic one, before any rotor or slice. */
+export const GLASS_POINT_LABEL = /* wgsl */ `
+fn glassPointLabel(p: vec4f, map: u32) -> u32 {
+  if (P0.rampMode == 0u) { return map; }
+  var v = p.y;
+  if (P0.rampMode == 2u) { v = length(p - P0.rampCenter); }
+  let t = (v - P0.rampLo) * P0.rampScale;
+  return min(u32(clamp(t, 0.0, 1.0) * 256.0), 255u);
+}
+`;
+
+/** The same fixed points as labels alone, for the ramp's bench leg. */
+export const GLASS_FIXED_LABELS =
+  UNIFORM +
+  GLASS_POINT_LABEL +
+  /* wgsl */ `
+struct GlassPoint { p: vec4f, label: vec4u }
+@group(0) @binding(1) var<storage, read> points: array<GlassPoint>;
+@group(0) @binding(2) var<storage, read_write> labels: array<u32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x < arrayLength(&points)) {
+    labels[id.x] = glassPointLabel(points[id.x].p, points[id.x].label.x);
   }
 }
 `;
@@ -269,6 +303,7 @@ export function glassPointKernel(fourD: boolean, sealed = false): string {
 @group(0) @binding(8) var<uniform> P0: GlassParams;
 @group(0) @binding(9) var<storage, read_write> cells: array<atomic<u32>>;
 ${GLASS_OFFER}
+${GLASS_POINT_LABEL}
 ${sealed ? GLASS_CORE_OFFER : ""}
 // Points' deterministic visibility thinning consumes no orbit draws.
 fn glassKeep(index: u32) -> f32 {
@@ -281,7 +316,7 @@ ${orbit}
       if (visible >= 1.0 || glassKeep(n * params.numChains + chainIdx) < visible) {
         let point = ${pos};
         ${sealed ? "offerCore(point); if (P0.plotSkin != 0u) {" : ""}
-        offerGlass(point, idx % params.baseTransformCount, 0.0);
+        offerGlass(point, glassPointLabel(${fourD ? "pp" : "vec4f(pp, 0.0)"}, idx % params.baseTransformCount), 0.0);
         ${sealed ? "}" : ""}
       }
 ${source.slice(end)}`

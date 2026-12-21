@@ -3,7 +3,12 @@
  * sheet, and the shimmer and speed measurements of `glass-engine.probe.mjs`.
  * The first five carry the camera and 4D pose of the approved pictures.
  */
-import { glassFit, glassGrid, glassTint } from "../../fractal/glass";
+import {
+  glassFit,
+  glassGrid,
+  glassMeasure,
+  glassTint,
+} from "../../fractal/glass";
 import type { GlassLook, GlassPose, GlassSystem } from "../../fractal/glass";
 import {
   GLASS_STUDIO,
@@ -25,7 +30,8 @@ import { packGlassParams } from "../../fractal/glass-gpu";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
-import { initialState, systemIsNonFlat } from "../state";
+import { initialState, setGlass, systemIsNonFlat } from "../state";
+import { glassColoringPalette, glassPointColoring } from "../glass-color";
 
 interface View {
   eye: Vec3;
@@ -155,6 +161,30 @@ export function glassScene(
         background: createGlassStudioBackground().custom!,
         ...GLASS_STUDIO,
       },
+    },
+  };
+}
+
+/** A Colored scene made of maps, colored by the shared Height or Radius
+ * ramp exactly as GlassView colors it. */
+export function glassRampScene(
+  key: Preset,
+  mode: "height" | "radius",
+  width: number,
+  height: number,
+  software: boolean,
+): GlassPicture {
+  const picture = glassScene(key, "colored", width, height, software);
+  if (picture.formula) throw new Error(`${key} is not made of maps`);
+  const state = setGlass(presetLoadState(initialState(true), key), {
+    look: "colored",
+    colorSource: mode,
+  });
+  return {
+    ...picture,
+    pointColor: {
+      ramp: glassMeasure(picture.system).ramps[mode],
+      palette: glassColoringPalette(glassPointColoring(state)),
     },
   };
 }

@@ -2,7 +2,12 @@
  * Both dimensions share the skin and picture; only the 4D view supplies a
  * rotor and a slice. See docs/rounded-glass.md. */
 import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
-import { glassFit, glassGrid, glassTint, resolveGlass } from "../fractal/glass";
+import {
+  glassGrid,
+  glassMeasure,
+  glassTint,
+  resolveGlass,
+} from "../fractal/glass";
 import type { GlassPose, GlassSystem } from "../fractal/glass";
 import {
   GLASS_STUDIO,
@@ -16,7 +21,12 @@ import {
   resolveFloorPentagrid,
 } from "../fractal/pentagrid-floor";
 import type { Transform } from "../fractal/types";
-import { glassQuality, type GlassPicture } from "./glass-compute";
+import { glassColoringPalette, glassPointColoring } from "./glass-color";
+import {
+  glassQuality,
+  type GlassPicture,
+  type GlassPointColor,
+} from "./glass-compute";
 import { glassFamily, glassFormula } from "./glass-source";
 import { createGlassStudioBackground } from "./preset-background";
 import {
@@ -74,7 +84,7 @@ const studioBackground = createGlassStudioBackground().custom!;
 export class GlassView {
   private state?: AppState;
   private system?: GlassSystem;
-  private fit?: ReturnType<typeof glassFit>;
+  private fit?: ReturnType<typeof glassMeasure>;
   private formula?: ReturnType<typeof glassFormula>;
   private fitKey = "";
 
@@ -97,7 +107,7 @@ export class GlassView {
             this.system.finalTransform && geometry(this.system.finalTransform),
         });
         if (!this.fit || key !== this.fitKey) {
-          this.fit = glassFit(this.system);
+          this.fit = glassMeasure(this.system);
           this.fitKey = key;
         }
       }
@@ -116,7 +126,7 @@ export class GlassView {
     const formula = this.formulaFor(state);
     const system = this.system!;
     const settings = resolveGlass(state.glass);
-    const ball = formula?.ball ?? this.fit!;
+    const ball = formula?.ball ?? this.fit!.ball;
     const quality = glassQuality(formula?.fourD ?? system.fourD, software);
     const grid = glassGrid(ball, pose, settings, quality.size);
     let camera = viewCamera;
@@ -164,9 +174,18 @@ export class GlassView {
           : undefined,
       };
     }
+    let pointColor: GlassPointColor | undefined;
+    if (!formula && settings.colorSource !== "transform") {
+      const coloring = glassPointColoring(state);
+      pointColor = {
+        ramp: this.fit!.ramps[settings.colorSource],
+        palette: glassColoringPalette(coloring),
+      };
+    }
     return {
       system,
       formula,
+      pointColor,
       ball,
       settings,
       pose,

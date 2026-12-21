@@ -1,9 +1,9 @@
 # Rounded glass
 
 A fractal's points grow a smooth, closed skin, and light bends through it.
-Clear is plain glass. Colored tints the glass with the map colors. Sealed
-shows a matte, map-colored fractal inside the clear coating. All three work
-in 3D and 4D.
+Clear is plain glass. Colored tints the glass with the scene colors. Sealed
+shows a matte fractal in those colors inside the clear coating. All three
+work in 3D and 4D. Which colors a scene shows is under Scene color below.
 
 The Glass mode uses the WebGPU engine in the app. The 54 map-based presets
 include the 15 explorer attractors Surface refuses. The escape-time family,
@@ -19,6 +19,7 @@ surroundings. The rounded skin offers studio or scene surroundings.
 | `src/fractal/glass-optics.ts`       | Reference for the light: crossing, bending, floor   |
 | `src/fractal/glass-gpu.ts`          | The same in WGSL, and the uniform they share        |
 | `src/app/glass-view.ts`             | Document inputs, the fit cache and moving quality   |
+| `src/app/glass-color.ts`            | Each scene's colors, for the picture and the legend |
 | `src/app/glass-compute.ts`          | The device, the passes, pacing, teardown            |
 | `src/app/gpu-bench/glass.ts`        | The check of the two against each other             |
 | `src/app/gpu-bench/glass-scenes.ts` | The ten reference scenes, shimmer and speed helpers |
@@ -91,9 +92,9 @@ rounds the resulting coating. Direct slice fills can exclude blocks of
 8³ sites using the half diagonal plus the seed band's reach. The 4D
 escape chains project fixed sites from the object's frame instead.
 
-Colored uses Surface's color channel, including trap colors on the
+Colored uses Surface's color source, including trap colors on the
 escape-time chains, per-face colors for sphairahedra, and generation colors
-for the Vaults. Sealed uses the native march and a pixel-scale hit tolerance
+for the Vaults (see Scene color). Sealed uses the native march and a pixel-scale hit tolerance
 inside the coating. The point coverage grid and its 8× close-up limit apply
 to the map presets.
 
@@ -304,6 +305,81 @@ largest Sealed whole-picture mean difference was 0.097 of 255 on the
 RX 7900 XTX and 0.113 on SwiftShader. The three capture bands matched pixel
 for pixel. The benchmark took 11 s on the card and 73 s on local SwiftShader.
 
+## Scene color
+
+Each Glass scene shows one color source, and the legend draws that same
+source. `src/app/glass-color.ts` is the one definition: the picture's
+palette and the legend both read it.
+
+**Map scenes** get their own Scene color section in Glass. By Transform
+stays the default and uses each map's Color Index, as before. By Height and
+By Radius are the Points and Solid ramps. They share the ramp palette, the
+custom gradient and Color Contrast with Points and Solid. The choice is
+stored as `glass.colorSource`, which is written only when it is not By
+Transform, so old links and scene files keep their map colors. Glass does
+not reuse Points' own color source, because every old link that used a ramp
+in Points would then change color in Glass.
+
+The ramps use Points' definitions, measured once per edit on the same fixed
+65,536-point cloud that sizes the glass. Height runs along Y from the lowest
+point to the highest. Radius is the distance from the origin in 3D and from
+the center of the 4D bounding box in 4D. Both are taken in the object's own
+frame, before the rotor, so a 4D turn does not recolor the glass. A point's
+label is its entry in the 256-entry ramp table, carried in the same 10-bit
+label as a map number, so the passes and the blur are unchanged. The ramp's
+center, offset and scale are appended to the uniform after the Sealed words.
+
+**Formula scenes** show Surface's Scene color section, because they read
+Surface's color source and tables. By Transform, the orbit-trap palette,
+Height, Radius, orbit rings and orbit sheets come from the same hit
+information Surface uses, and every formula family fills all of them. Shape
+trap is evaluated only by the escape-time chains and Mandelbulbs. Elsewhere
+Glass shows By Transform and disables that option. Color Speed is hidden in
+Glass: Surface applies it only in the map-descent hit information, which no
+Glass formula family uses, so it would change nothing.
+
+**Looks.** Colored tints the coating with the source and Sealed colors the
+matte core with it. Clear has no color, so the controls stay visible but
+disabled, with the reason beside them. The ten exact sphere-inversion
+presets are always Clear. Surface's Scene color section stays visible for
+them, disabled, and says Surface still uses those colors. Their legend is
+hidden even when an older document asks for Colored.
+
+**Legend.** Hidden in Clear, in Colored at zero Color strength, and for
+exact glass. Otherwise it shows the map colors for By Transform on map
+scenes; the single forward color for the escape-time chains, Mandelbulbs
+and Menger carves; one swatch per face for sphairahedra; the seed and then
+each generation for the Vaults; a Height bar (low to high) or a Radius bar
+(center to edge); and Surface's palette bar for the orbit sources.
+
+**Checks.** `npm run bench:gpu -- --glass-only` labels 1,024 fixed points
+with no ramp, with Height, with a 3D radius and with an off-center 4D
+radius, and compares the GPU labels with `glassRampLabel`. Two whole-chain
+rows, Swirl by Height and Tesseract Dust by Radius, grow the skin from
+unrelated points on each side. A smooth ramp colors neighbouring points
+alike, so the two skins must agree in color as well as in shape. The color
+is the mean channel difference, from 0 to 1, over cells within one cell of
+the skin. Measured on December 21, 2026:
+
+| Largest difference                       | RX 7900 XTX | SwiftShader | Limit |
+| ---------------------------------------- | ----------- | ----------- | ----- |
+| Ramp label, in table entries             | 0           | 0           | 1     |
+| Color near the skin, Swirl by Height     | 0.0039      | 0.0035      | 0.03  |
+| Color near the skin, Tesseract by Radius | 0.0100      | 0.0099      | 0.03  |
+
+A deliberate error, reading the ramp from swapped X and Y, gave 0.317 and
+failed.
+
+In the built app on the RX 7900 XTX, By Height changed 21% of Swirl's
+pixels, a Sunset ramp a further 23%, and By Radius 25% of Tesseract Dust's.
+A Sealed Tesseract Dust link reloaded with Radius selected and 0.5% of
+pixels different. The orbit-trap palette changed 11% of Mandelbox. The
+legends of Quasi-Sphere and 600-Cell Vault matched Surface's in Colored and
+Sealed, and Glass Pearls showed none. Against a build of the previous main
+branch, untouched formula scenes and an old Colored link were pixel-
+identical. Untouched map scenes differed by as much as two runs of the same
+build do (6–26%), because a preset frames itself from a live random cloud.
+
 ## The light
 
 Rays march the distance field and refine the hit on a smooth cubic read of
@@ -371,7 +447,8 @@ sweep runs it too, in shard 1. It takes the stages one by one on fixed input:
 the offers, the passes, the blur, two bends of 64 rays, and 64 spots of floor
 light. Then it runs the whole chain in two 3D scenes and two 4D ones with
 independent random points, compares the pictures, and checks that a picture
-made in bands has no seams.
+made in bands has no seams. Two more chains color the skin by a ramp (see
+Scene color).
 
 | Largest difference             | RX 7900 XTX | SwiftShader | Limit |
 | ------------------------------ | ----------- | ----------- | ----- |

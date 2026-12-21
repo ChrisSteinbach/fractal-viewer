@@ -27,6 +27,10 @@ import { clamp } from "./vec";
 export const GLASS_LOOKS = ["clear", "colored", "sealed"] as const;
 export type GlassLook = (typeof GLASS_LOOKS)[number];
 export const GLASS_SURROUNDINGS = ["studio", "scene"] as const;
+/** What a point-backed skin is colored by. Formula subjects use Surface's
+ * color source instead, so this setting never reaches them. */
+export const GLASS_COLOR_SOURCES = ["transform", "height", "radius"] as const;
+export type GlassColorSource = (typeof GLASS_COLOR_SOURCES)[number];
 export const GLASS_RANGES = {
   thickness: [2, 20],
   smoothness: [0, 100],
@@ -42,6 +46,8 @@ export interface GlassSettings {
   smoothness?: number;
   colorStrength?: number;
   surroundings?: (typeof GLASS_SURROUNDINGS)[number];
+  /** Point-backed subjects only. Absent is By Transform. */
+  colorSource?: GlassColorSource;
 }
 
 export function resolveGlass(
@@ -53,6 +59,7 @@ export function resolveGlass(
     smoothness: settings?.smoothness ?? 45,
     colorStrength: settings?.colorStrength ?? 70,
     surroundings: settings?.surroundings ?? "studio",
+    colorSource: settings?.colorSource ?? "transform",
   };
 }
 
@@ -63,6 +70,8 @@ export function compactGlass(input: unknown): GlassSettings | undefined {
   const settings: GlassSettings = {};
   if (raw.look === "colored" || raw.look === "sealed") settings.look = raw.look;
   if (raw.surroundings === "scene") settings.surroundings = raw.surroundings;
+  if (raw.colorSource === "height" || raw.colorSource === "radius")
+    settings.colorSource = raw.colorSource;
   const defaults = resolveGlass(settings);
   for (const key of ["thickness", "smoothness", "colorStrength"] as const) {
     const candidate = raw[key];
@@ -214,6 +223,95 @@ export function glassFit(system: GlassSystem): GlassBall {
   return glassBall(glassCloud(system, FIT_POINTS));
 }
 
+/** The fit and both point ramps, measured on one fit cloud. */
+export function glassMeasure(system: GlassSystem): {
+  ball: GlassBall;
+  ramps: Record<GlassRamp["mode"], GlassRamp>;
+} {
+  const cloud = glassCloud(system, FIT_POINTS);
+  return {
+    ball: glassBall(cloud),
+    ramps: {
+      height: glassRamp(cloud, "height"),
+      radius: glassRamp(cloud, "radius"),
+    },
+  };
+}
+
+/** A point skin's Height or Radius coordinate, normalized as Points does it
+ * (color.ts's buildColors and buildColors4): Height spans the cloud's raw Y,
+ * Radius the distance from the origin in 3D and from the cloud's 4D centre
+ * in 4D. Both are intrinsic, so a turn or a slice never recolors the skin. */
+export interface GlassRamp {
+  mode: "height" | "radius";
+  center: Vec4;
+  lo: number;
+  scale: number;
+}
+
+/** Measure once per edit on the fixed fit cloud, never per frame. */
+export function glassRamp(
+  cloud: Pick<GlassCloud, "positions" | "w">,
+  mode: GlassRamp["mode"],
+): GlassRamp {
+  const { positions, w } = cloud;
+  const count = positions.length / 3;
+  const center: Vec4 = [0, 0, 0, 0];
+  if (mode === "radius" && w && count) {
+    const lo = [Infinity, Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < 4; k++) {
+        const v = k === 3 ? w[i] : positions[i * 3 + k];
+        lo[k] = Math.min(lo[k], v);
+        hi[k] = Math.max(hi[k], v);
+      }
+    }
+    for (let k = 0; k < 4; k++) center[k] = (lo[k] + hi[k]) / 2;
+  }
+  const ramp: GlassRamp = { mode, center, lo: 0, scale: 1 };
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const v = glassRampCoordinate(
+      ramp,
+      positions[i * 3],
+      positions[i * 3 + 1],
+      positions[i * 3 + 2],
+      w?.[i] ?? 0,
+    );
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  if (!count) return ramp;
+  return { mode, center, lo: min, scale: 1 / (max - min || 1) };
+}
+
+function glassRampCoordinate(
+  ramp: GlassRamp,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+): number {
+  if (ramp.mode === "height") return y;
+  const [cx, cy, cz, cw] = ramp.center;
+  return Math.hypot(x - cx, y - cy, z - cz, w - cw);
+}
+
+/** The label a point offers under a ramp: one of 256 entries of the ramp's
+ * lookup table, the same quantization the formula sources use. */
+export function glassRampLabel(
+  ramp: GlassRamp,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+): number {
+  const t = (glassRampCoordinate(ramp, x, y, z, w) - ramp.lo) * ramp.scale;
+  return Math.min(255, Math.floor(clamp(t, 0, 1) * 256));
+}
+
 export function glassProjection(pose: GlassPose): Float64Array {
   return composeRotorProjection4(pose.rotor, [0, 0, 0, 0]);
 }
@@ -358,10 +456,12 @@ export function depositGlass(
   }
 }
 
+/** Without a ramp each point offers its map's index, By Transform. */
 export function glassSeeds(
   grid: GlassGrid,
   cloud: GlassCloud,
   pose: GlassPose | null,
+  ramp: GlassRamp | null = null,
 ): Uint32Array {
   const cells = new Uint32Array(grid.size ** 3).fill(GLASS_EMPTY);
   const rows = pose && glassProjection(pose);
@@ -371,15 +471,14 @@ export function glassSeeds(
     const i = visible?.[j] ?? j;
     const x = positions[i * 3],
       y = positions[i * 3 + 1],
-      z = positions[i * 3 + 2];
+      z = positions[i * 3 + 2],
+      pw = w?.[i] ?? 0;
+    const label = ramp
+      ? glassRampLabel(ramp, x, y, z, pw)
+      : transformIndices[i];
     if (rows)
-      depositGlass(
-        grid,
-        cells,
-        ...projectGlassPoint(rows, x, y, z, w?.[i] ?? 0),
-        transformIndices[i],
-      );
-    else depositGlass(grid, cells, x, y, z, 0, transformIndices[i]);
+      depositGlass(grid, cells, ...projectGlassPoint(rows, x, y, z, pw), label);
+    else depositGlass(grid, cells, x, y, z, 0, label);
   }
   return cells;
 }

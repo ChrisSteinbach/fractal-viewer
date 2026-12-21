@@ -14,6 +14,7 @@ import type {
   GlassBall,
   GlassGrid,
   GlassPose,
+  GlassRamp,
   GlassSettings,
   GlassSystem,
 } from "../fractal/glass";
@@ -79,9 +80,18 @@ export function glassQuality(
   };
 }
 
+/** A point skin colored by Height or Radius instead of by map. The labels
+ * index the ramp's 256-entry table. */
+export interface GlassPointColor {
+  ramp: GlassRamp;
+  palette: Vec3[];
+}
+
 export interface GlassPicture {
   system: GlassSystem;
   formula?: GlassFormula;
+  /** Point subjects only. Absent is By Transform. */
+  pointColor?: GlassPointColor;
   ball: GlassBall;
   settings: GlassSettings;
   pose: GlassPose | null;
@@ -101,6 +111,7 @@ export function glassShapeKey(
   const skin = grid ?? glassGrid(ball, pose, settings, quality.size);
   return JSON.stringify([
     p.formula?.key ?? system,
+    p.formula ? null : (p.pointColor ?? null),
     pose,
     skin,
     p.formula ? null : quality.points,
@@ -657,7 +668,9 @@ export class GlassCompute {
       b = gpu.buffer("grid B", n ** 3 * 8);
     const palette = gpu.upload(
       "palette",
-      glassColorBuffer(p.formula?.palette ?? glassPalette(p.system)),
+      glassColorBuffer(
+        p.formula?.palette ?? p.pointColor?.palette ?? glassPalette(p.system),
+      ),
     );
     if (p.formula && formulaBindings) {
       await fillGlassFormula(
@@ -806,7 +819,13 @@ export class GlassCompute {
     gpu.beginFrame();
     const uniform = gpu.upload(
       "params",
-      packGlassParams(grid, frame, quality.light, core),
+      packGlassParams(
+        grid,
+        frame,
+        quality.light,
+        core,
+        p.formula ? null : p.pointColor?.ramp,
+      ),
       true,
     );
     const volume = gpu.texture("volume", grid.size, true);
