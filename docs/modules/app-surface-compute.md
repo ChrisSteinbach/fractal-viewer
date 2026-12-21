@@ -257,7 +257,23 @@ they say more.
   determinant is a cubic, judged at its turning points too, where a half
   turn only touches zero). An emitter's step skips its post, as the
   analyzers price it. Forward kinds (escape, bulb) invert no map and keep
-  the sampled rule alone. THE SET PATH
+  the sampled rule alone. A MIRROR-FLIP BRIDGE was tried and REFUSED by
+  the owner on 2026-12-21. It held a flipping scale axis (W included) at
+  a tenth of its smaller end magnitude near the crossing, and jumped from
+  plus to minus that floor in one frame, so the leg was admitted and drawn
+  in place. Its cost was not the problem. MEASURED on the shared CPU
+  marcher, at the crossing frame of Sierpinski tetrahedron -> Chiral Lace
+  (every Y scale 0.5 -> -0.5): 16-19 steps a ray at floors 0.1-0.02,
+  against 6-23 elsewhere on the leg. On the RX 7900 XTX, with another GPU
+  client present, so uncertified, the leg's frames cost what its holds
+  did: WebGL 19-62 ms against 24-58, and 4D compute (swirl pentatope with
+  map 1's W mirrored) 253-356 ms against 228-268. The look was the
+  problem. In 3D the tetrahedron squashed into plain, smooth coloured
+  discs before the lace sharpened out of them. In 4D the mirrored map's
+  pieces swelled into large smooth domes across the frame. The owner chose
+  the dip for both, from side-by-side real exports. A flip therefore
+  dips, and the lever left is a better near-flat render, not the bridge.
+  THE SET PATH
   (`surfaceBlockLegPath`, the owner's accepted look) replaces that pop for
   the union kinds (ifs, ifs4): `morph.ts`'s `setAdmissibleEnds` grows an
   arriving map out of a duplicate of its nearest departing one, and holds
