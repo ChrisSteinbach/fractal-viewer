@@ -115,7 +115,7 @@ function timelineLegVerdicts(ui: Ui): void {
     motionSpeed: 1,
   });
   const longest: SurfaceLegForecast = {
-    outcome: "points",
+    outcome: "dips",
     refusal: {
       code: "flat",
       flat: [

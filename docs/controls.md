@@ -1245,7 +1245,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   floor and lighting it keeps included), 3D and 4D entries alike. They are
   judged only while Systems is open, off the page, after the Timeline's own
   lines; an unmarked entry still loads, and its leg just re-renders or
-  plays as Points.
+  fades out and in.
   **Lit interiors** loads complete lighting rigs. The **Glass** group opens
   Colored Glass Swirl, Sealed Glass Menger, and Clear Glass Hyper-Menger
   (4D). Glass Pearls and Glass Cross Pearls (4D) use exact Clear transport
@@ -1511,10 +1511,15 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   Each flagged
   Surface row after another says what its leg will do, judged as you author
   by the player's own verdict (`surface-leg-verdict.ts`): "Morphs in
-  Surface.", a brief re-render, or "Plays as Points:" with the reason and
+  Surface.", a brief re-render, or "Fades out and in:" with the reason and
   the change that lets it morph (a map whose scale changes sign flattens
-  mid-morph, so keep each sign). A live line under **📍 Add keyframe** says
-  the same of the leg this scene would add after a flagged Surface keyframe.
+  mid-morph, so keep each sign). A leg that cannot morph fades out and in:
+  the previous keyframe's picture fades to the empty backdrop over the first
+  half of the morph time, and the next keyframe's render fades in over the
+  second half, its orbit or tumble starting once it is fully shown. Flame
+  keyframes that cannot morph (a change of dimension, tiling, balloon or
+  mesh) do the same. A live line under **📍 Add keyframe** says the same of
+  the leg this scene would add after a flagged Surface keyframe.
   **⏺ Export clip** plays the timeline and downloads the result as a video.
   Whenever the browser can encode H.264 (WebCodecs), the export runs OFFLINE
   and frame-exact: the whole pipeline steps on a virtual clock —

@@ -58,6 +58,7 @@ import {
 } from "./orbit";
 import { rotatedW, wSupport } from "./rotor4";
 import { sliceMiddle } from "./four-d-view";
+import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
 import { predictCaptureMs, solidCaptureMsPerPx } from "./capture-cost";
 import {
@@ -1136,6 +1137,18 @@ export class FractalScene {
   // The flame mode's underlay quad — renderFlame draws it first, then the
   // screen-blended flame quad on top (see renderFlame's doc).
   private readonly backdropQuad: FullScreenQuad;
+  // The timeline dip's veil (leg-dip.ts): while a leg that cannot morph
+  // plays, every canvas paint ends by laying the backdrop, with the
+  // departure's held frame mixed over it, across the whole canvas. Null
+  // while no dip runs. The quads share the backdrop texture and the held
+  // frame; both blend, so one draw path serves the opaque and the
+  // translucent phases.
+  private veil: LegDipVeil | null = null;
+  private veilStill: THREE.FramebufferTexture | null = null;
+  private readonly veilBackdropQuad: FullScreenQuad;
+  private readonly veilStillQuad: FullScreenQuad;
+  /** A paint laid the veil since the last {@link finishVeilFrame}. */
+  private veilPainted = false;
 
   // Glow uses bloom post-processing; EDL renders to a depth target then shades.
   private readonly composer: EffectComposer;
@@ -1745,6 +1758,21 @@ export class FractalScene {
     this.backdropQuad = new FullScreenQuad(
       new THREE.MeshBasicMaterial({
         map: this.backdropTexture,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.veilBackdropQuad = new FullScreenQuad(
+      new THREE.MeshBasicMaterial({
+        map: this.backdropTexture,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.veilStillQuad = new FullScreenQuad(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
         depthTest: false,
         depthWrite: false,
       }),
@@ -2684,7 +2712,7 @@ export class FractalScene {
   ): void {
     const lights = lighting && resolveSurfaceLighting(lighting).lights;
     const show = visible && (lights === undefined || lights.length > 0);
-    if (show !== this.surfaceLightGuidesVisible) this.repaintForLightGuides();
+    if (show !== this.surfaceLightGuidesVisible) this.repaintOverlay();
     this.surfaceLightGuidesVisible = show;
     if (!show) return;
     const key = JSON.stringify(lights ?? classic);
@@ -2712,13 +2740,13 @@ export class FractalScene {
     if (this.classicGuide) {
       this.classicGuide.root.visible = lights === undefined;
     }
-    this.repaintForLightGuides();
+    this.repaintOverlay();
   }
 
-  /** A guide-only change repaints the canvas. In a Surface session that is a
-   * re-present of the retained frame, never a re-trace: `renderNeeded` is the
-   * trace's dirty bit there. */
-  private repaintForLightGuides(): void {
+  /** A change to an overlay alone (the light guides, a dip's veil) repaints
+   * the canvas. In a Surface session that is a re-present of the retained
+   * frame, never a re-trace: `renderNeeded` is the trace's dirty bit there. */
+  private repaintOverlay(): void {
     if (this.surfaceDisplayActive) this.surfaceCompositePending = true;
     else this.renderNeeded = true;
   }
@@ -2728,7 +2756,7 @@ export class FractalScene {
   setLightGuidesSuppressed(suppressed: boolean): void {
     if (suppressed === this.lightGuidesSuppressed) return;
     this.lightGuidesSuppressed = suppressed;
-    if (this.surfaceLightGuidesVisible) this.repaintForLightGuides();
+    if (this.surfaceLightGuidesVisible) this.repaintOverlay();
   }
 
   /** Run a synchronous paint-and-read of the canvas with the guides off:
@@ -2741,7 +2769,7 @@ export class FractalScene {
       return readback();
     } finally {
       this.surfaceLightGuidesVisible = shown;
-      if (shown) this.repaintForLightGuides();
+      if (shown) this.repaintOverlay();
     }
   }
 
@@ -4365,6 +4393,11 @@ export class FractalScene {
   }
 
   render(): void {
+    this.renderExplorer();
+    this.paintVeil();
+  }
+
+  private renderExplorer(): void {
     this.renderNeeded = false;
     if (this.pointsViewLayout === "four") {
       this.renderFourPointsViews();
@@ -4803,6 +4836,7 @@ export class FractalScene {
     this.renderer.autoClear = false;
     this.flameQuad.render(this.renderer);
     this.renderer.autoClear = autoClear;
+    this.paintVeil();
   }
 
   /** Present the opaque Glass frame with its own rendered surroundings. */
@@ -4816,6 +4850,114 @@ export class FractalScene {
     } finally {
       this.flameMaterial.blending = blending;
     }
+    this.paintVeil();
+  }
+
+  /**
+   * Lay the timeline dip's veil ({@link LegDipVeil}, leg-dip.ts) over every
+   * canvas paint from now on, or lift it (`null`, which also frees the held
+   * frame). Takes effect on the next paint.
+   */
+  setVeil(veil: LegDipVeil | null): void {
+    const was = this.veil;
+    this.veil = veil;
+    // A translucent veil shows the frame under it, so each new mix needs
+    // that frame presented again; an opaque one is laid on its own
+    // ({@link finishVeilFrame}). Lifting it repaints what it covered.
+    if ((veil !== null && veil.alpha < 1) || (veil === null && was !== null)) {
+      this.repaintOverlay();
+    }
+    if (veil === null) {
+      this.veilStill?.dispose();
+      this.veilStill = null;
+      (this.veilStillQuad.material as THREE.MeshBasicMaterial).map = null;
+    }
+  }
+
+  /** The dip's veil the next paint lays, or null (the gate's probe). */
+  get veilShown(): LegDipVeil | null {
+    return this.veil === null ? null : { ...this.veil };
+  }
+
+  /** Whether a dip's veil hides the whole canvas: nothing under it shows. */
+  get veilOpaque(): boolean {
+    return this.veil !== null && this.veil.alpha >= 1;
+  }
+
+  /**
+   * Hold what the canvas shows now as the dip's still. The caller has just
+   * re-presented the departure's frame in this same task
+   * ({@link presentSurfaceComposite}, {@link renderFlame}): the renderer
+   * runs without `preserveDrawingBuffer`, so only a paint made in this task
+   * is still there to copy. False when the copy could not be sized.
+   */
+  captureVeilStill(): boolean {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const width = Math.floor(size.x);
+    const height = Math.floor(size.y);
+    if (width < 1 || height < 1) return false;
+    const material = this.veilStillQuad.material as THREE.MeshBasicMaterial;
+    let still = this.veilStill;
+    if (
+      still === null ||
+      still.image.width !== width ||
+      still.image.height !== height
+    ) {
+      still?.dispose();
+      still = new THREE.FramebufferTexture(width, height);
+      // A buffer the resolution governor resizes mid-dip stretches the
+      // still; linear keeps that smooth.
+      still.minFilter = THREE.LinearFilter;
+      still.magFilter = THREE.LinearFilter;
+      this.veilStill = still;
+      material.map = still;
+      material.needsUpdate = true;
+    }
+    this.renderer.setRenderTarget(null);
+    this.renderer.copyFramebufferToTexture(still);
+    return true;
+  }
+
+  /**
+   * The end of a frame's paints. A frame that painted nothing leaves the
+   * canvas as it was, so an OPAQUE veil (fading out, or waiting) is laid
+   * here on its own: the frame shows its new mix whatever is underneath.
+   * A translucent veil (fading in) needs the frame under it repainted, so
+   * it waits for the next paint rather than darkening a cleared buffer.
+   */
+  finishVeilFrame(): void {
+    const veil = this.veil;
+    if (veil && !this.veilPainted && veil.alpha >= 1) {
+      this.paintVeil();
+    }
+    this.veilPainted = false;
+  }
+
+  /** Lay the veil over what the canvas holds now. Every canvas paint ends
+   * here, so a frame presented by any engine, at any time, carries it. */
+  private paintVeil(): void {
+    const veil = this.veil;
+    // Falsy, not null: a scene some tests assemble without the constructor
+    // has no veil field at all.
+    if (!veil) return;
+    const renderer = this.renderer;
+    renderer.setRenderTarget(null);
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      (this.veilBackdropQuad.material as THREE.MeshBasicMaterial).opacity =
+        veil.alpha;
+      this.veilBackdropQuad.render(renderer);
+      // The still only ever mixes in while the veil is opaque (leg-dip.ts).
+      if (veil.still > 0 && this.veilStill !== null) {
+        (this.veilStillQuad.material as THREE.MeshBasicMaterial).opacity =
+          veil.still * veil.alpha;
+        this.veilStillQuad.render(renderer);
+      }
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+    this.veilPainted = true;
   }
 
   /**
@@ -5067,6 +5209,7 @@ export class FractalScene {
     this.renderer.setRenderTarget(null);
     this.voxelQuad.render(this.renderer);
     this.renderSurfaceLightGuides(this.camera, this.viewportHeight);
+    this.paintVeil();
   }
 
   /**
@@ -10029,6 +10172,7 @@ export class FractalScene {
     if (target === null) {
       // Every Surface present ends here, so this one call covers them all.
       this.renderSurfaceLightGuides(this.camera, this.viewportHeight);
+      this.paintVeil();
       this.surfacePresentation = {
         color: src,
         layer,

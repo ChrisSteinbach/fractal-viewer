@@ -572,6 +572,7 @@ import {
   type TimelineStepContent,
 } from "./timeline";
 import { TimelinePlayer } from "./timeline-player";
+import { LegDip } from "./leg-dip";
 import {
   dropStaleThumbnailPatches,
   recordThumbnailPatch,
@@ -1910,17 +1911,28 @@ async function main(): Promise<void> {
           return;
         }
         const wasHolding = timelinePlayer.holding;
-        timelinePlayer.resume();
+        // A dipping leg's arrival is ready: its fade in plays first, and
+        // the hold starts when the dip ends (leg-dip.ts).
+        const dip = legDip !== null && legDip.mode === mode ? legDip : null;
+        if (dip !== null && wasHolding) {
+          const now = nowMs();
+          dip.clock.markReady(now);
+          timelinePlayer.resume(Math.max(0, (dip.clock.endMs() ?? now) - now));
+        } else {
+          timelinePlayer.resume();
+        }
         // A continuous-motion block's entry keyframe just converged (a
         // Surface session's: drew its first frame): its motion starts at the
         // resume instant (the virtual clock's parked reading in an offline
-        // export), the hold's first moment.
+        // export), the hold's first moment. A dipped leg's hold starts at
+        // the dip's end, and its motion with it (tickLegDip).
         if (
           pendingMotionBlock !== null &&
           wasHolding &&
           !timelinePlayer.holding
         ) {
-          if (mode === "flame") activateMotionBlock(nowMs());
+          if (dip !== null) dip.activate = true;
+          else if (mode === "flame") activateMotionBlock(nowMs());
           else if (mode === "surface") activateSurfaceMotionBlock(nowMs());
         }
       }
@@ -1967,6 +1979,7 @@ async function main(): Promise<void> {
     show: timelinePlayer,
     reducedMotion: prefersReducedMotion,
     onStopped: (notify) => {
+      endLegDip();
       landMotionBlock();
       landSurfaceMotionBlock();
       endMotionBlock();
@@ -2518,6 +2531,83 @@ async function main(): Promise<void> {
     surfaceMotionBlockWebglDe = null;
   }
 
+  // ── The dip: a block leg that cannot morph in place ─────────────────
+  // leg-dip.ts owns the look and its clock: the departure's held frame
+  // fades to the backdrop, the arrival enters its render out of sight, and
+  // the backdrop fades away over it. scene.ts lays the veil over every
+  // canvas paint. The leg itself is a cut behind it (launchTimelineLeg);
+  // the arrival's readiness is its render's completion signal
+  // (noteRenderProgress), and the block's motion and hold start at the
+  // dip's end.
+
+  /** The dipping leg, or null: its clock, the render mode its arrival
+   * enters, and whether the arrival's block motion waits on its end. */
+  let legDip: {
+    clock: LegDip;
+    mode: "surface" | "flame";
+    activate: boolean;
+  } | null = null;
+
+  /** Present the departure's frame again and hold it as the dip's still,
+   * in this one task (scene.captureVeilStill). False when nothing of it
+   * has drawn yet: the dip then starts on the bare backdrop. */
+  function holdLegDipStill(): boolean {
+    let presented = false;
+    if (surfaceActive()) presented = scene.presentSurfaceComposite();
+    else if (state.renderMode === "flame" && flameSession.hasFirstFrame) {
+      scene.renderFlame();
+      presented = true;
+    }
+    return presented && scene.captureVeilStill();
+  }
+
+  function beginLegDip(mode: "surface" | "flame", ms: number): void {
+    endLegDip();
+    const held = holdLegDipStill();
+    const clock = new LegDip(nowMs(), ms);
+    legDip = { clock, mode, activate: false };
+    scene.setVeil(held ? clock.veil(clock.startMs) : { still: 0, alpha: 1 });
+  }
+
+  function endLegDip(): void {
+    if (legDip === null) return;
+    legDip = null;
+    scene.setVeil(null);
+  }
+
+  /** One frame of a dip, polled from tickLogic before the timeline. */
+  function tickLegDip(now: number): void {
+    const dip = legDip;
+    if (dip === null) return;
+    if (!timelinePlayer.active) {
+      endLegDip();
+      return;
+    }
+    // The arrival's render went away before it was ready (Back, a session
+    // error): no signal is coming, so fade in over what is there. The
+    // hold-in-points resume in tickRender restarts the schedule.
+    if (
+      !dip.clock.ready &&
+      state.renderMode !== dip.mode &&
+      loadHints.mode === null &&
+      surfaceEntryProbe !== surfaceReprobeToken
+    ) {
+      dip.clock.markReady(now);
+    }
+    const end = dip.clock.endMs();
+    if (end !== null && now >= end) {
+      endLegDip();
+      // The hold's first moment, exactly: the export's motion clock must
+      // not depend on which frame noticed the end.
+      if (dip.activate && pendingMotionBlock !== null) {
+        if (dip.mode === "flame") activateMotionBlock(end);
+        else activateSurfaceMotionBlock(end);
+      }
+      return;
+    }
+    scene.setVeil(dip.clock.veil(now));
+  }
+
   /** Why the live session's program cannot draw `path`'s between-samples,
    * or null: `surface-leg-verdict.ts`'s injected path check. They all share
    * one map structure, so one frame answers for the leg: the WebGL tracer's
@@ -2988,6 +3078,12 @@ async function main(): Promise<void> {
     const snap = decodeScene(step.encoded);
     if (!snap) return false;
     const motion = motionLegKind(steps, index);
+    // The playback's own timing for this leg, not the stored one: the first
+    // step is a CUT (zero here), so the clip opens on the keyframe itself
+    // instead of morphing in from whatever the editor held (timeline.ts's
+    // playbackTimings).
+    const legMs = playbackTimings(steps)[index].morphMs;
+    let dip = false;
     if (motion === "inside") {
       const next = fromSnapshot(snap, state);
       const saved: SavedBlockView = { camera: snap.camera, fourD: snap.fourD };
@@ -2999,21 +3095,25 @@ async function main(): Promise<void> {
           launchSurfaceBlockLeg(next, admitted, saved, step.morphMs, index);
           return true;
         }
-        // Not drawable in place (see admitSurfaceMotionLeg): play the leg
-        // classically and restart the block's motion from its arrival.
+        // Not drawable in place (see admitSurfaceMotionLeg): dip through
+        // the backdrop and restart the block's motion from its arrival.
         console.info(
-          `Timeline: continuous-motion Surface leg re-enters the render (${admitted.refusal}).`,
+          `Timeline: continuous-motion Surface leg dips through the backdrop and re-enters the render (${admitted.refusal}).`,
         );
       } else if (canMorphInBlock(next)) {
         launchMotionBlockLeg(next, saved, step.morphMs);
         return true;
       } else {
-        // Not swappable in place (see canMorphInBlock): play the leg
-        // classically and restart the block's motion from its arrival.
+        // Not swappable in place (see canMorphInBlock): dip through the
+        // backdrop and restart the block's motion from its arrival.
         console.info(
-          "Timeline: continuous-motion leg re-enters the render (dimension, tiling, balloon or mesh assets changed).",
+          "Timeline: continuous-motion leg dips through the backdrop and re-enters the render (dimension, tiling, balloon or mesh assets changed).",
         );
       }
+      // The block's arrival re-enters its render behind the dip's veil, so
+      // the leg itself is a cut: the veil spends the leg's time instead.
+      dip = true;
+      beginLegDip(step.mode === "surface" ? "surface" : "flame", legMs);
     }
     endMotionBlock();
     if (motion === "enter" || motion === "inside") {
@@ -3022,12 +3122,9 @@ async function main(): Promise<void> {
     editSession.beginEdit("replace");
     const pose = snap.camera;
     const seed = legSeed(timeline.seed, index);
-    // The playback's own timing for this leg, not the stored one: the first
-    // step is a CUT (zero here), so the clip opens on the keyframe itself
-    // instead of morphing in from whatever the editor held (timeline.ts's
-    // playbackTimings). Zero lands the document, the background and both
-    // pose glides at once, under this leg's own seed.
-    const morphMs = playbackTimings(steps)[index].morphMs;
+    // Zero (the first step's cut, or a dip's) lands the document, the
+    // background and both pose glides at once, under this leg's own seed.
+    const morphMs = dip ? 0 : legMs;
     applyDecodedSnapshot(snap, pose === undefined, true, morphMs, seed);
     if (pose) cameraTween.glideToPose(pose, morphMs);
     // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
@@ -3059,6 +3156,7 @@ async function main(): Promise<void> {
    * panel closed when playback started, so nothing else on screen says so.
    */
   function finishTimelinePlayback(): void {
+    endLegDip();
     landMotionBlock();
     landSurfaceMotionBlock();
     endMotionBlock();
@@ -15803,6 +15901,9 @@ async function main(): Promise<void> {
     // must fire from inside that mode — the leg's own applyDecodedSnapshot is
     // what exits back to points. At most one of the two shows is ever active,
     // and between events this poll is one comparison (timeline-player.ts).
+    // A dipping leg first: its end starts the arrival's block motion, which
+    // must be running before a leg due at that same instant launches.
+    tickLegDip(now);
     const timelineEvent = timelinePlayer.frame();
     if (timelineEvent) {
       if (timelineEvent.kind === "leg") {
@@ -16004,6 +16105,12 @@ async function main(): Promise<void> {
   }
 
   function tickRender(now: number, force: boolean): void {
+    tickRenderModes(now, force);
+    // A dip's opaque veil changes every frame even when nothing traced.
+    scene.finishVeilFrame();
+  }
+
+  function tickRenderModes(now: number, force: boolean): void {
     syncLightGuideCapture();
     if (roundedGlassActive()) {
       lastMotionTickMs = now;
@@ -16141,11 +16248,23 @@ async function main(): Promise<void> {
           // machinery below never arms in this mode.
           surfaceComputeTick(now, force);
           syncSurfaceProgress();
+        } else if (
+          force &&
+          legDip !== null &&
+          !scene.needsRender &&
+          scene.presentSurfaceComposite()
+        ) {
+          // A dip's arrival holds still until the dip ends, so an export
+          // re-presents its last full trace under the fading veil rather
+          // than tracing the same frame again (MEASURED on SwiftShader's 4D
+          // tracer: about 36 s a frame).
         } else if (force) {
           scene.abandonSurfaceSettle();
           surfaceSettled = false;
           surfaceSettlePending = false;
-          scene.renderSurface("full");
+          // A dip's opaque veil hides the whole frame, so an export spends
+          // no full trace under it (finishVeilFrame lays the veil alone).
+          if (!scene.veilOpaque) scene.renderSurface("full");
         } else {
           const tier = surfaceRenderTier.frame(
             now,
@@ -16588,6 +16707,9 @@ async function main(): Promise<void> {
               },
         motionBlockSwaps: surfaceMotionBlockSwaps,
         motionBlockEntries: surfaceMotionBlockEntries,
+        // The veil a dipping leg lays over the canvas (leg-dip.ts), as the
+        // next paint draws it, or null.
+        veil: scene.veilShown,
         settled: completed,
         settlePending: surfaceSettlePending,
         // The installed empty-space grid's identity (resolution, halfExtent,
