@@ -315,13 +315,16 @@ export function glassFormula(
     oracle(pose) {
       const { stepScale } = f;
       if ("distance" in f) return { family, stepScale, distance: f.distance };
-      const { rotor, w0 } = view(pose);
+      if (!pose) throw new Error("Missing Glass slice pose.");
+      const { rotor, slice: w0 } = pose;
       const inverse = rotor.map(
         (_, i) => rotor[(i % 4) * 4 + Math.floor(i / 4)],
       );
       return {
         family,
         stepScale,
+        lattice:
+          family === "escape4" ? { pose, distance: f.distance4 } : undefined,
         distance: (p) => f.distance4(dielectricIntrinsicPoint(inverse, w0, p)),
       };
     },

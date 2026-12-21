@@ -383,6 +383,8 @@ export interface GlassTrace {
   grid: GlassGrid;
   volume: Float32Array;
   tint: number;
+  /** Width of the normal sampling footprint in cells after the first bend. */
+  secondaryFootprint?: number;
   random: () => number;
   rear: (o: Vec3, r: Vec3) => Vec3;
   core?: (o: Vec3, r: Vec3, limit: number) => { t: number; color: Vec3 } | null;
@@ -420,8 +422,13 @@ export function traceGlass(scene: GlassTrace, eye: Vec3, dir: Vec3): Vec3 {
     if (inside) thr = times(thr, glassBeer(grid, volume, o, r, t, tint));
     const depth = ray.depth + 1;
     if (depth > 200 || Math.max(...thr) < 0.004) continue;
-    const p = glassAdvance(o, r, t),
-      n = glassNormal(grid, volume, p);
+    const p = glassAdvance(o, r, t);
+    const width = scene.secondaryFootprint ?? 0;
+    const at =
+      width > 0 && depth > 1
+        ? (p.map((v) => v + (scene.random() - 0.5) * width * grid.h) as Vec3)
+        : p;
+    const n = glassNormal(grid, volume, at);
     const { reflected, transmitted, reflectance: f } = glassSplit(r, n, inside);
     const off = grid.h * 0.02 * (inside ? -1 : 1);
     const split = depth <= 2 && f < 1;

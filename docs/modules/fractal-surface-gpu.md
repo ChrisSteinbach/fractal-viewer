@@ -54,6 +54,9 @@ they say more.
   total.
   Glass calls the forward and subject estimator kernels as a WGSL library.
   Its group 1 reuses the Surface params and tables at their frozen offsets.
+  In that library `escapeEstimate4` takes an intrinsic point. The Sealed
+  march lifts the slice query before calling it, and the coating supplies
+  a 4D lattice point directly.
   The retained WGSL offsets stay fixed. Exact sphere-inversion March and
   Shade match the pre-removal source in both dimensions.
   `core:"affine"` emits the width-4 A/B + validity-slot REFINED ladder

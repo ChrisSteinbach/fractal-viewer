@@ -177,8 +177,8 @@ const UNIFORM =
 @group(0) @binding(0) var<uniform> P0: GlassParams;
 `;
 
-const OFFER = /* wgsl */ `
-fn offerGlass(p: vec4f, label: u32) {
+export const GLASS_OFFER = /* wgsl */ `
+fn offerGlass(p: vec4f, label: u32, extraCost: f32) {
   let dw = (p.w - P0.w0) / P0.h;
   let reach = f32(P0.W);
   if (abs(dw) > reach) { return; }
@@ -193,7 +193,7 @@ fn offerGlass(p: vec4f, label: u32) {
     let offset = abs(f - vec3f(corner));
     let r2 = dot(offset, offset);
     let far = max(offset.x, max(offset.y, offset.z));
-    let cost = r2 + 2.0 * D * mix(far, sqrt(r2), 0.4) + dw * dw;
+    let cost = r2 + 2.0 * D * mix(far, sqrt(r2), 0.4) + dw * dw + extraCost;
     if (cost >= reach * reach) { continue; }
     let key = (u32(cost * f32(P0.costScale)) << ${GLASS_LABEL_BITS}u) | label;
     let c = vec3u(b) + corner;
@@ -211,9 +211,9 @@ export const GLASS_FIXED_SEEDS =
 struct GlassPoint { p: vec4f, label: vec4u }
 @group(0) @binding(1) var<storage, read> points: array<GlassPoint>;
 @group(0) @binding(2) var<storage, read_write> cells: array<atomic<u32>>;
-${OFFER}
+${GLASS_OFFER}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x < arrayLength(&points)) { offerGlass(points[id.x].p, points[id.x].label.x); }
+  if (id.x < arrayLength(&points)) { offerGlass(points[id.x].p, points[id.x].label.x, 0.0); }
 }
 `;
 
@@ -268,7 +268,7 @@ export function glassPointKernel(fourD: boolean, sealed = false): string {
     /* wgsl */ `
 @group(0) @binding(8) var<uniform> P0: GlassParams;
 @group(0) @binding(9) var<storage, read_write> cells: array<atomic<u32>>;
-${OFFER}
+${GLASS_OFFER}
 ${sealed ? GLASS_CORE_OFFER : ""}
 // Points' deterministic visibility thinning consumes no orbit draws.
 fn glassKeep(index: u32) -> f32 {
@@ -281,7 +281,7 @@ ${orbit}
       if (visible >= 1.0 || glassKeep(n * params.numChains + chainIdx) < visible) {
         let point = ${pos};
         ${sealed ? "offerCore(point); if (P0.plotSkin != 0u) {" : ""}
-        offerGlass(point, idx % params.baseTransformCount);
+        offerGlass(point, idx % params.baseTransformCount, 0.0);
         ${sealed ? "}" : ""}
       }
 ${source.slice(end)}`
@@ -624,7 +624,7 @@ fn rnd() -> f32 {
 }
 `;
 
-export function glassTraceKernel(core = ""): string {
+export function glassTraceKernel(core = "", secondaryFootprint = 0): string {
   return (
     OPTICS +
     RANDOM +
@@ -673,7 +673,15 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
         done = true;
       } else {
         let p = o + r*t;
-        let n = normalAt(p);
+        ${
+          secondaryFootprint > 0
+            ? `var at = p;
+        if (depth > 1u) {
+          at += (vec3f(rnd(), rnd(), rnd()) - 0.5) * ${secondaryFootprint} * P0.h;
+        }
+        let n = normalAt(at);`
+            : "let n = normalAt(p);"
+        }
         let ei = select(1.0, IOR, ins);
         let et = select(IOR, 1.0, ins);
         let f = dielectricFresnel(min(1.0,abs(dot(n,r))),ei,et);

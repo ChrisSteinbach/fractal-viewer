@@ -332,7 +332,7 @@ export async function glassFillTimes(
       }
       times.push(middle(trials));
     }
-    return { skippedMs: times[0], fullMs: times[1] };
+    return { family: formula.family, skippedMs: times[0], fullMs: times[1] };
   });
 }
 

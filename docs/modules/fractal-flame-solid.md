@@ -319,9 +319,12 @@ they say more.
   refracted rays. The scalar sampler, crossing and matte shading are the
   oracle for the same WGSL operations. See `docs/rounded-glass.md`.
 - `glass-formula.ts` — smooth formula offers in the same fixed-point field
-  as point offers. CPU and WGSL share the block test and cost terms. Sealed
-  uses the native formula for the first inclusion hit. See
-  `docs/rounded-glass.md`.
+  as point offers. Escape-time 4D samples a fixed object-space lattice
+  and projects the columns crossing the live slice band. Other families
+  sample the slice directly. CPU and WGSL share the costs and bounds.
+  Sealed uses the native formula for the first inclusion hit. The 4D
+  escape and sphairahedron families filter secondary normals. See
+  `docs/rounded-glass.md` for shimmer and fill costs.
 - `glass-optics.ts` — the light's reference: camera, cubic crossing and
   normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
   come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its

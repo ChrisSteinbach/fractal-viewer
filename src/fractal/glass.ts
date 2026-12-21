@@ -310,6 +310,7 @@ export function depositGlass(
   z: number,
   w: number,
   label: number,
+  extraCost = 0,
 ): void {
   const { size, h, lo, slice, coat, costScale, reach, center } = grid;
   const dw = (w - slice) / h;
@@ -345,7 +346,8 @@ export function depositGlass(
     const cost =
       r2 +
       ((2 * coat) / h) * (0.6 * Math.max(dx, dy, dz) + 0.4 * Math.sqrt(r2)) +
-      dw * dw;
+      dw * dw +
+      extraCost;
     if (cost >= reach * reach) continue;
     const key =
       ((Math.floor(cost * costScale) << GLASS_LABEL_BITS) |
