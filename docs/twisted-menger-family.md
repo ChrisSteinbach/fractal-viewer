@@ -408,7 +408,7 @@ any carve of one dimension.
   twist the escape chain's absence means.
 - **The levels must match.** They are a whole number with nothing between two
   of them, and a change would open or close every hole of a level between two
-  frames. The Timeline says so and plays the leg as Points.
+  frames. The Timeline says so, and the leg fades out and in instead.
 - **3D to 4D does not morph in place**: `menger` and `menger4` are different
   kernels. Same verdict as `ifs` to `ifs4`.
 - **Only Surface shows the winding.** The Points cloud samples the arriving

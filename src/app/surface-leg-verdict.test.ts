@@ -148,7 +148,7 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(from, to, options(true));
 
     expect(surfaceLegForecastCopy(forecast, "row").text).toBe(
-      "Plays as Points: the Surface kind changes (Menger carve to 4D Menger carve). Keep one kind.",
+      "Fades out and in: the Surface kind changes (Menger carve to 4D Menger carve). Keep one kind.",
     );
   });
 
@@ -160,7 +160,7 @@ describe("surfaceLegForecast", () => {
     expect(forecast).toEqual({ outcome: "in-place" });
   });
 
-  it("plays a mirror flip as Points, naming the map and the scale", () => {
+  it("dips a mirror flip through the backdrop, naming the map and the scale", () => {
     // The owner's first timeline: map 1's Y scale 0.5 mirrored to -0.5.
     const from = withMap(presetDoc("default"), 0, (t) => ({
       ...t,
@@ -174,16 +174,16 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(from, to, options(true));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "flat", flat: [{ map: 0, part: "y" }] },
     });
     expect(surfaceLegForecastCopy(forecast, "row")).toEqual({
       tone: "warn",
-      text: "Plays as Points: map 1 flattens mid-morph as its Y scale changes sign. Keep each sign.",
+      text: "Fades out and in: map 1 flattens mid-morph as its Y scale changes sign. Keep each sign.",
     });
   });
 
-  it("plays a 4D map's W scale flip as Points", () => {
+  it("dips a 4D map's W scale flip through the backdrop", () => {
     const base = presetDoc("pentatope");
     const withW = (scale: number): AppState =>
       withMap(base, 0, (t) => ({ ...t, w: { ...t.w, scale } }));
@@ -191,7 +191,7 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(withW(0.5), withW(-0.6), options(true));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "flat", flat: [{ map: 0, part: "w" }] },
     });
   });
@@ -211,7 +211,7 @@ describe("surfaceLegForecast", () => {
     expect(forecast).toMatchObject({ outcome: "enters", landing: null });
   });
 
-  it("plays a fold that appears mid-leg as Points on WebGL", () => {
+  it("dips a fold that appears mid-leg on WebGL", () => {
     const from = presetDoc("sierpinski");
     const to: AppState = {
       ...from,
@@ -224,7 +224,7 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(from, to, options(false));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "webglEntry" },
     });
   });
@@ -264,7 +264,7 @@ describe("surfaceLegForecast", () => {
     expect(forecast).toMatchObject({ outcome: "lands" });
   });
 
-  it("plays a sphere-inversion scene as Points, by design", () => {
+  it("dips a sphere-inversion scene, by design", () => {
     const from: AppState = {
       ...presetDoc("default"),
       sphereInversion: {
@@ -275,15 +275,15 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(from, moved(from, 0.05), options(true));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "subject", subject: "sphere-inversion" },
     });
     expect(surfaceLegForecastCopy(forecast, "row").text).toBe(
-      "Plays as Points: sphere inversion scenes never morph in Surface.",
+      "Fades out and in: sphere inversion scenes never morph in Surface.",
     );
   });
 
-  it("plays a tiled keyframe as Points", () => {
+  it("dips a tiled keyframe", () => {
     const from = presetDoc("default");
     const to: AppState = {
       ...moved(from, 0.05),
@@ -293,19 +293,19 @@ describe("surfaceLegForecast", () => {
     const forecast = surfaceLegForecast(from, to, options(true));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "tiling" },
     });
   });
 
-  it("plays a floor switched on at one keyframe as Points", () => {
+  it("dips a floor switched on at one keyframe", () => {
     const from = presetDoc("default");
     const to: AppState = { ...moved(from, 0.05), groundPlane: true };
 
     const forecast = surfaceLegForecast(from, to, options(true));
 
     expect(forecast).toMatchObject({
-      outcome: "points",
+      outcome: "dips",
       refusal: { code: "fixed", field: "floor" },
     });
   });
@@ -490,7 +490,7 @@ describe("surfaceLegForecastCopy", () => {
     { outcome: "lands", program: "" },
     { outcome: "jumps", program: "" },
     ...refusals.map((refusal): SurfaceLegForecast => ({
-      outcome: "points",
+      outcome: "dips",
       refusal,
     })),
   ];
@@ -514,7 +514,7 @@ describe("surfaceLegForecastCopy", () => {
 
     for (const [outcome, tone] of tones) {
       expect(tone).toBe(
-        outcome === "points" || outcome === "jumps" ? "warn" : "ok",
+        outcome === "dips" || outcome === "jumps" ? "warn" : "ok",
       );
     }
   });
@@ -527,7 +527,7 @@ describe("surfaceLegForecastCopy", () => {
 
   it("names a multi-map flip by count, and the final transform by name", () => {
     const forecast: SurfaceLegForecast = {
-      outcome: "points",
+      outcome: "dips",
       refusal: {
         code: "flat",
         flat: [
@@ -541,7 +541,7 @@ describe("surfaceLegForecastCopy", () => {
     };
 
     expect(surfaceLegForecastCopy(forecast, "row").text).toBe(
-      "Plays as Points: 3 maps and the final transform flatten mid-morph as their Y scales change sign. Keep each sign.",
+      "Fades out and in: 3 maps and the final transform flatten mid-morph as their Y scales change sign. Keep each sign.",
     );
   });
 });

@@ -125,6 +125,38 @@ they say more.
   leg's glides share. Pure, tested. MEASURED before it, on Menger Sponge to
   Twisted Sponge Burst (saved distances 2.8 and 11.5): the camera held 2.8
   and finished inside the arrival, in both renderers, 3D and 4D.
+- `leg-dip.ts` — how a continuous-motion block leg that cannot morph in
+  place crosses (Surface or Flame, 3D and 4D): the OWNER'S CHOSEN LOOK,
+  picked on 2026-12-21 from three sample clips of one export (Sierpinski
+  tetrahedron to Chiral Lace, a mirror flip): the Points morph the leg used
+  to play, a dip through the backdrop, and a crossfade. The dip won. Over
+  the first half of the leg's morph the departure's last frame, held as a
+  still, fades to the empty backdrop; the backdrop holds while the arrival's
+  render is not ready; over the second half the backdrop fades away over
+  the arrival's render. Smoothstep both ways. The pure clock is here;
+  `scene.ts` lays the veil (the backdrop texture, the held still mixed over
+  it, then the whole at an opacity) at the end of EVERY canvas paint
+  (`paintVeil`: the explorer, Flame, Solid, Glass and every Surface
+  present), so a frame any engine presents, at any time, carries it, and
+  `finishVeilFrame` lays an opaque veil alone on a frame nothing painted.
+  The still is copied off the drawing buffer right after re-presenting the
+  departure in the same task (`captureVeilStill`; the renderer has no
+  `preserveDrawingBuffer`). `main.ts` cuts the leg behind the veil (the
+  document, backdrop and pose land at once), takes the arrival's render
+  completion (`noteRenderProgress`) as its readiness, resumes the player
+  with the rest of the dip as its lead, and starts the block's motion at
+  the dip's exact end, so an export keeps its authored length and its
+  motion clock. An export spends no WebGL full trace under an opaque veil,
+  and under a fading one it re-presents the arrival's one finished trace
+  (the arrival holds still until the dip ends), where every fade-in frame
+  once traced again: MEASURED on SwiftShader's 4D tracer, about 36 s a
+  frame.
+  MEASURED at introduction (RX 7900 XTX, 960x540, the owner's mirror-flip
+  timeline, morph 2 s, hold 1.5 s, 30 fps): 151 frames as authored, the
+  departure's 30 frames fading out and the arrival's 30 fading in, no
+  Points frame in the clip. The backdrop texture and Surface's own miss
+  colour differ by at most 2 levels mid-gradient, invisible under a fade.
+  Pure, tested; `scripts/timeline-motion-block.verify.mjs` gates it.
 - `drift-policy.ts` — show stop/advance conductor: guarded `stop()` (no-op
   during own leg or while idle) + `advance(launchLeg)` with own-leg guard.
   `ConductableShow` surface shared by drift and timeline player. Pure, tested.
@@ -378,8 +410,9 @@ they say more.
   before encoding. The block's motion starts at its entry keyframe's
   resume; an inside leg adopts the arriving document at launch and never
   leaves Flame. A leg that changes dimension, tiling, balloon or mesh
-  assets re-enters the render instead and restarts the block's motion
-  there. 4D entry normalization (w-support, colour bounds) stays the
+  assets dips through the backdrop instead (`leg-dip.ts`), re-entering the
+  render on its arrival behind the veil, and restarts the block's motion
+  at the dip's end. 4D entry normalization (w-support, colour bounds) stays the
   entry keyframe's for the whole block, and a kaleidoscope change
   crossfades through `lerpSymmetry`'s `blend` exactly as the Points morph
   does (`setSystem` carries it; both GPU packers thin rotated copies through
@@ -449,10 +482,13 @@ they say more.
   that one swap, and the mid-leg fallback re-enters on the arrival. The block starts on its entry keyframe's
   FIRST FRAME rather than at its resume. That is the hold the session
   door's adapter re-probe must leave standing (`surfaceEntryProbe`).
-  A leg re-enters the render (logged; the motion restarts at the arrival,
-  as Flame's does) when it cannot be drawn in place: tiling or glass at
-  either end, a different shape trap, `admitSurfaceBlockLeg`'s rules, a
-  session-kind or material-gate change, or an engine refusal mid-leg.
+  A leg the launch admission refuses DIPS THROUGH THE BACKDROP (logged;
+  `leg-dip.ts`, as Flame's does; the motion restarts at the dip's end):
+  tiling or glass at either end, a different shape trap,
+  `admitSurfaceBlockLeg`'s rules, or a session-kind or material-gate
+  change. An engine refusal mid-leg still re-enters the render on the
+  arrival directly, with no dip: it is rare, and the leg has already
+  morphed partway in Surface.
   On compute a live swap also waits until the last one was drawn
   (`surfaceComputeSwapUndrawn`): a swap cancels the frame in flight, and
   previews that outlast the 150 ms throttle used to draw nothing until the

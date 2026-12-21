@@ -218,8 +218,8 @@ they say more.
   (`SURFACE_OPACITY_UNREAD`) once a map authors one.
 - `surface-block-leg.ts` — whether one live Surface session draws a
   continuous-motion block's inside leg IN PLACE (the engines' system
-  swaps) or the leg plays classically and re-enters the render at its
-  arrival. Pure, and it re-derives nothing: `lerpSystem` draws the path at
+  swaps) or the leg dips through the backdrop (`leg-dip.ts`) and re-enters
+  the render at its arrival. Pure, and it re-derives nothing: `lerpSystem` draws the path at
   k / 32, `deriveSurfaceEligibility` routes each sample as the session door
   routes a document, `surfaceDescentRecordCount` prices it and
   `canonicalJson` (exported from `morph.ts` for it) compares blocks. The

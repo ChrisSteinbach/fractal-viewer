@@ -12,7 +12,8 @@
  * end frames built (an estimator refusal re-enters), one
  * material wire's gates, and on a set path the engine's program check: a
  * change ENTERS the path's program, except that a fold appearing on WebGL
- * plays as Points, whose fold tracer is too slow at the path's neutral walls. What only a
+ * dips instead (WebGL's fold tracer is too slow at the path's neutral
+ * walls). A refused leg DIPS THROUGH THE BACKDROP (`leg-dip.ts`). What only a
  * live session knows is INJECTED: the player passes its session, its
  * installed material wire and its engine's own check; the panel passes the
  * same three made from the departure keyframe's own frame.
@@ -522,8 +523,9 @@ export type SurfaceLegForecast =
   /** Launches in place, but its first frame needs another program: it
    * re-renders on its arrival without morphing. */
   | { outcome: "jumps"; program: string }
-  /** Plays as a Points morph, then renders its arrival in Surface. */
-  | { outcome: "points"; refusal: SurfaceLegRefusal };
+  /** Dips through the backdrop (leg-dip.ts): the departure fades out, and
+   * the arrival fades in once its Surface render has entered. */
+  | { outcome: "dips"; refusal: SurfaceLegRefusal };
 
 const SWAP_KINDS: ReadonlySet<SurfaceRouteKind> = new Set<SurfaceBlockKind>([
   "ifs",
@@ -627,7 +629,7 @@ export function surfaceLegForecast(
       return why === null ? null : { program: why };
     },
   });
-  if (!launch.admitted) return { outcome: "points", refusal: launch.refusal };
+  if (!launch.admitted) return { outcome: "dips", refusal: launch.refusal };
   const { session, path, departure, arrival } = launch;
   if (launch.enter !== null && path !== null) {
     // The session re-enters on the path's departure end, under the
@@ -755,14 +757,15 @@ function flatWords(flat: readonly SurfaceBlockLegFlatCrossing[]): string {
   }
   const flattens = plural ? "flatten" : "flattens";
   if (part === "post") {
-    return `${who} ${flattens} mid-morph as ${its} ${plural ? "post-affines mirror or half-turn" : "post-affine mirrors or half-turns"}. Make the post-affines more alike`;
+    return `${who} ${flattens} mid-morph as ${its} ${plural ? "post-affines mirror or half-turn" : "post-affine mirrors or half-turns"}. Keep the post-affines alike`;
   }
   const factor =
     part === "postW" ? "post W scale" : `${part.toUpperCase()} scale`;
   return `${who} ${flattens} mid-morph as ${its} ${factor}${plural ? "s change" : " changes"} sign. Keep each sign`;
 }
 
-/** Why a leg plays as Points, and the change that lets it morph. */
+/** Why a leg cannot morph and dips instead, and the change that lets it
+ * morph. */
 function refusalWords(refusal: SurfaceLegRefusal): string {
   switch (refusal.code) {
     case "subject":
@@ -833,10 +836,10 @@ export function surfaceLegForecastCopy(
         tone: "warn",
         text: `${say("jumps")} without a morph: the render setup changes between the keyframes.`,
       };
-    case "points":
+    case "dips":
       return {
         tone: "warn",
-        text: `${say("plays")} as Points: ${refusalWords(forecast.refusal)}.`,
+        text: `${say("fades")} out and in: ${refusalWords(forecast.refusal)}.`,
       };
   }
 }

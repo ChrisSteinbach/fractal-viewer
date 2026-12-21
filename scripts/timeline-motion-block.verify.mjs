@@ -453,6 +453,185 @@ async function runCase(page, { first, second, secondPalette }) {
   };
 }
 
+/** THE FLAME DIP's timing: K1's hold, the refused leg and K2's hold, one
+ * second each. */
+const FLAME_DIP_SEGMENT_S = 1;
+
+/**
+ * Author a two-keyframe Flame block whose one leg the block player must
+ * refuse, and export it: K1 the default 3D preset and K2 the 4D pentatope,
+ * both converged in Flame and flagged, every morph and hold
+ * FLAME_DIP_SEGMENT_S. A Flame leg that changes dimension cannot morph in
+ * the live session (canMorphInBlock), so it DIPS THROUGH THE BACKDROP
+ * (leg-dip.ts) as a refused Surface leg does. The hooks record the
+ * `?surfacestate` probe's mode and veil at every encode, and count the
+ * flame worker's session starts.
+ */
+async function runFlameDipCase(page) {
+  await page.goto(`${url}/?surfacestate`);
+  await page.evaluate(() => localStorage.removeItem("fractal-viewer:timeline"));
+  await page.reload();
+  await page.waitForFunction(
+    () =>
+      document.getElementById("timelineAddBtn") &&
+      typeof window.__surfaceState === "function",
+  );
+  const authored = await page.evaluate(async (segmentS) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const converge = async () => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < 120000) {
+        await wait(250);
+        const text = document.getElementById("flameProgress").textContent;
+        if (/\(100%\)/.test(text)) return true;
+      }
+      return false;
+    };
+    const fire = (el, type) =>
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+    const loadPreset = async (value) => {
+      const sel = document.getElementById("presetSelect");
+      sel.value = value;
+      fire(sel, "change");
+      await wait(3000);
+    };
+    const addFlameKeyframe = async () => {
+      const s = document.getElementById("flameIterationsSlider");
+      s.value = "0";
+      fire(s, "input");
+      fire(s, "change");
+      document.getElementById("modeFlameBtn").click();
+      const ok = await converge();
+      document.getElementById("timelineAddBtn").click();
+      await wait(500);
+      return ok;
+    };
+    await wait(2000);
+    await loadPreset("default");
+    const c1 = await addFlameKeyframe();
+    await loadPreset("pentatope");
+    const c2 = await addFlameKeyframe();
+    for (let i = 0; i < 2; i++) {
+      document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
+      await wait(200);
+    }
+    const rows = () => document.querySelectorAll(".timeline-step");
+    for (const field of [0, 1]) {
+      for (let r = 0; r < 2; r++) {
+        if (field === 0 && r === 0) continue;
+        const input = rows()[r].querySelectorAll("input[type='number']")[field];
+        input.value = String(segmentS);
+        fire(input, "change");
+        await wait(100);
+      }
+    }
+    const flagged = Array.from(rows()).every((r) =>
+      r.classList.contains("in-motion-block"),
+    );
+    window.__encodes = new Map();
+    const encode = VideoEncoder.prototype.encode;
+    VideoEncoder.prototype.encode = function (...a) {
+      if (!window.__encodes.has(this)) window.__encodes.set(this, []);
+      const s = window.__surfaceState();
+      window.__encodes
+        .get(this)
+        .push({ mode: s.mode, veil: s.veil, starts: window.__starts });
+      return encode.apply(this, a);
+    };
+    const create = URL.createObjectURL;
+    URL.createObjectURL = function (b) {
+      if (b instanceof Blob && /video/.test(b.type)) {
+        window.__clip = b.size;
+        window.__clipBlob = b;
+      }
+      return create.call(this, b);
+    };
+    window.__starts = 0;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...rest) {
+      if (m && m.type === "start") window.__starts++;
+      return post.call(this, m, ...rest);
+    };
+    window.__infos = [];
+    const info = console.info;
+    console.info = function (...a) {
+      window.__infos.push(String(a[0]));
+      return info.apply(this, a);
+    };
+    return { converged: c1 && c2, flagged };
+  }, FLAME_DIP_SEGMENT_S);
+  const clip = await exportClip(page, 30);
+  const infos = await page.evaluate(() => window.__infos);
+  return { ...authored, ...clip, infos };
+}
+
+/** The rows the Flame dip's export must pass (runFlameDipCase). */
+async function checkFlameDipClip(tag, r) {
+  const fps = 30;
+  check(
+    r.converged && r.flagged,
+    `${tag} both keyframes converged in Flame and show as a motion block`,
+  );
+  const seconds = 3 * FLAME_DIP_SEGMENT_S;
+  const expected = Math.round(seconds * fps);
+  check(
+    r.clip !== null && r.frames.length === expected,
+    `${tag} ${expected} frames encoded for the authored ${seconds} s (got ${r.frames.length}; ${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
+  );
+  const refusal = r.infos.find((m) =>
+    m.includes(
+      "continuous-motion leg dips through the backdrop and re-enters the render",
+    ),
+  );
+  check(
+    refusal !== undefined,
+    `${tag} the dimension-changing leg is refused, and says it dips (${refusal ?? r.infos.join(" | ")})`,
+  );
+  const f = r.frames;
+  const holdFrames = Math.round(FLAME_DIP_SEGMENT_S * fps);
+  const hold = f.slice(0, holdFrames);
+  const legEnd = f.findIndex((s, i) => i >= holdFrames && s.veil === null);
+  check(
+    hold.every((s) => s.mode === "flame" && s.veil === null),
+    `${tag} K1's hold is a bare Flame render (${hold.filter((s) => s.mode === "flame" && s.veil === null).length} of ${holdFrames} frames)`,
+  );
+  checkDip(
+    tag,
+    f.slice(holdFrames, legEnd < 0 ? f.length : legEnd),
+    f[legEnd],
+    {
+      fps,
+      legS: FLAME_DIP_SEGMENT_S,
+      mode: "flame",
+    },
+  );
+  const tail = legEnd < 0 ? [] : f.slice(legEnd);
+  check(
+    tail.length === holdFrames &&
+      tail.every((s) => s.mode === "flame" && s.veil === null) &&
+      tail[0].starts > hold.at(-1).starts,
+    `${tag} K2's hold is a bare Flame render in a new session (${tail.length} frames, session starts ${String(hold.at(-1)?.starts)} -> ${String(tail[0]?.starts)})`,
+  );
+  const clip = Buffer.from(r.clipB64, "base64");
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [
+          FLAME_DIP_SEGMENT_S * 0.5,
+          FLAME_DIP_SEGMENT_S * 1.5,
+          FLAME_DIP_SEGMENT_S * 2.5,
+        ])
+      : { error: "no clip" };
+  check(
+    pb.error === undefined &&
+      pb.frames.length === 3 &&
+      pb.frames.every((fr) => fr.shown !== null) &&
+      pb.frames[0].cover >= DECODE_MIN_COVER &&
+      pb.frames[1].cover < DECODE_MIN_COVER &&
+      pb.frames[2].cover >= DECODE_MIN_COVER,
+    `${tag} the clip shows a flame, the bare backdrop at the dip's midpoint, then a flame (${JSON.stringify(pb)})`,
+  );
+}
+
 /** How far in front of the camera a row-major projection*view matrix puts
  * a point: its clip-space w. At the orbit's own target, the orbit radius. */
 const depthAt = (m, [x, y, z]) => m[12] * x + m[13] * y + m[14] * z + m[15];
@@ -893,6 +1072,7 @@ async function runSurfaceCase(page, { preset, query, fps, mapEdit }) {
           session: s.session,
           swaps: s.motionBlockSwaps,
           block: s.motionBlock,
+          veil: s.veil,
         });
         return encode.apply(this, a);
       };
@@ -1111,13 +1291,15 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
   );
   checkSurfaceView(tag, run, r.cameras);
 
-  // THE REFUSED LEG: logged, played classically, and the block restarts
-  // in a fresh session on its arrival's first frame.
+  // THE REFUSED LEG: logged, it DIPS THROUGH THE BACKDROP (leg-dip.ts, the
+  // owner's chosen look), and the block restarts in a fresh session on its
+  // arrival once the dip ends.
   const reason = "the balloon is on at one keyframe only";
   const refusal = r.infos.find(
     (m) =>
-      m.includes("continuous-motion Surface leg re-enters the render") &&
-      m.includes(reason),
+      m.includes(
+        "continuous-motion Surface leg dips through the backdrop and re-enters the render",
+      ) && m.includes(reason),
   );
   check(
     refusal !== undefined,
@@ -1130,7 +1312,70 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
       after.slice(0, restart).every((s) => s.block === null) &&
       after[restart].session > session &&
       after[restart].block.session === after[restart].session,
-    `${tag} the refused leg plays classically and the block restarts in a new session (${restart} classic frames, session ${session} -> ${String(after[restart]?.session)})`,
+    `${tag} the block restarts in a new session after the refused leg (${restart} leg frames, session ${session} -> ${String(after[restart]?.session)})`,
+  );
+  checkDip(tag, after.slice(0, Math.max(0, restart)), after[restart], {
+    fps,
+    legS: SURFACE_SEGMENT_S,
+    mode: "surface",
+  });
+  // The dip's midpoint, decoded from the file: the bare backdrop, where a
+  // leg played as Points or straight into the arrival shows a picture.
+  const legStart = (end + 1) / fps;
+  const mid =
+    clip.length > 0
+      ? await decodeClip(clip, [legStart + SURFACE_SEGMENT_S / 2])
+      : { error: "no clip" };
+  check(
+    mid.error === undefined &&
+      mid.frames.every(
+        (fr) => fr.cover < DECODE_MIN_COVER && fr.shown !== null,
+      ),
+    `${tag} the clip shows the bare backdrop at the dip's midpoint (${JSON.stringify(mid)})`,
+  );
+}
+
+/**
+ * The rows a dipped leg's frames must pass (leg-dip.ts): `leg` is every
+ * frame the leg spends, from its launch to the arrival's block restart, and
+ * `arrival` that restart. The dip spends exactly the leg's authored morph
+ * (`legS`), so the clip keeps its length; every frame of it carries the
+ * veil; the departure's held frame fades out to the backdrop, opaque, over
+ * the first half, and the backdrop then fades away over the arrival's
+ * `mode` render; and the arrival's first block frame is bare.
+ */
+function checkDip(tag, leg, arrival, { fps, legS, mode }) {
+  const legFrames = Math.round(legS * fps);
+  check(
+    leg.length === legFrames && leg.every((s) => s.veil !== null),
+    `${tag} the dip spends the leg's ${legFrames} frames, every one under the veil (${leg.length} frames, ${leg.filter((s) => s.veil !== null).length} veiled)`,
+  );
+  if (leg.length === 0 || leg.some((s) => s.veil === null)) return;
+  const outs = leg.filter((s) => s.veil.alpha === 1 && s.veil.still > 0);
+  const ins = leg.filter((s) => s.veil.alpha < 1);
+  const nonIncreasing = (xs) => xs.every((x, i) => i === 0 || x <= xs[i - 1]);
+  check(
+    leg[0].veil.still === 1 &&
+      leg[0].veil.alpha === 1 &&
+      outs.length >= legFrames / 2 - 1 &&
+      nonIncreasing(outs.map((s) => s.veil.still)),
+    `${tag} the departure's held frame fades out to the backdrop, opaque, over the first half (still ${leg
+      .map((s) => s.veil.still.toFixed(2))
+      .join(" ")})`,
+  );
+  check(
+    ins.length >= legFrames / 2 - 1 &&
+      ins.every((s) => s.veil.still === 0) &&
+      nonIncreasing(ins.map((s) => s.veil.alpha)) &&
+      ins.at(-1).veil.alpha < 0.05 &&
+      ins.every((s) => s.mode === mode),
+    `${tag} the backdrop fades away over the arrival's ${mode} render in the second half (alpha ${leg
+      .map((s) => s.veil.alpha.toFixed(2))
+      .join(" ")})`,
+  );
+  check(
+    arrival !== undefined && arrival.veil === null,
+    `${tag} the veil is gone when the arrival's block motion starts`,
   );
 }
 
@@ -1919,6 +2164,10 @@ try {
         `${tag} each block frame's pose matches the 30 fps export at the same time (${compared} frames, worst |diff| ${worst.toExponential(2)})`,
       );
     }
+  }
+  if (runFlame) {
+    const r = await runFlameDipCase(page);
+    await checkFlameDipClip("Flame dip:", r);
   }
   if (runSurface) {
     // The Surface cases run in a browser of their own: the real driver's
