@@ -209,6 +209,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   companions under trusted touch.
 - `scripts/scene-floor.verify.mjs` — the one scene floor across Solid,
   Surface and Glass: switching, Sealed, reload, saved floor pairs.
+- `scripts/flame-backdrop-view.verify.mjs` — the Points flame background
+  follows hand view moves, the panel and Save PNG, 3D and 4D.
 - `scripts/isolation-reload.verify.mjs` — the COOP/COEP first-visit reload.
 - `scripts/live-site.verify.mjs`, `scripts/live-4d-presets.verify.mjs` —
   post-deploy checks of the live origin (also run by `deploy.yml`).

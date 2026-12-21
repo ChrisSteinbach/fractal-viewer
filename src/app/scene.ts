@@ -218,7 +218,11 @@ import {
   type TraceBackgroundImage,
   type TraceBackgroundReference,
 } from "../fractal/surface-background-layer";
-import type { FlameBackdropImage } from "./flame-backdrop-generator";
+import { flameBackdropWindow } from "./flame-backdrop-generator";
+import type {
+  FlameBackdropImage,
+  FlameBackdropWindow,
+} from "./flame-backdrop-generator";
 
 // Authored point/guide colors are already sRGB, so render them verbatim
 // instead of running Three.js's sRGB<->linear conversions.
@@ -1134,6 +1138,20 @@ export class FractalScene {
   private backdropImage: TraceBackgroundImage | null = null;
   private backdropImageMean: readonly [number, number, number] = [0, 0, 0];
   private backdropImageActive = false;
+  /** The delivered flame image as drawn, for the centered projection. What
+   * the canvas and {@link backdropImage} hold is this image PLACED for the
+   * live projection ({@link placeFlameBackdrop}). */
+  private backdropSource: HTMLCanvasElement | null = null;
+  /** The window {@link backdropCanvas} currently shows of the source. */
+  private backdropWindow: FlameBackdropWindow | null = null;
+  /** Recent placements of the current source. A capture lifts the panel
+   * inset and puts it back; returning the SAME image object is what keeps
+   * the Surface compositor from reading that round trip as an edit. */
+  private readonly backdropPlacements = new Map<
+    string,
+    TraceBackgroundImage & { readonly rgba: Uint8ClampedArray<ArrayBuffer> }
+  >();
+  private backdropRevision = 0;
   private readonly backdropCanvas: HTMLCanvasElement;
   private readonly backdropCtx: CanvasRenderingContext2D | null;
   private readonly backdropTexture: THREE.CanvasTexture;
@@ -3062,6 +3080,7 @@ export class FractalScene {
     this.backdrop = stops;
     this.backdropShape = shape;
     this.backdropImageActive = false;
+    this.backdropSource = null;
     if (
       this.surfaceComputeParams?.lighting === undefined &&
       this.surfaceDisplayActive &&
@@ -3115,6 +3134,10 @@ export class FractalScene {
    * canvas after first upload can silently leave the old GPU allocation bound.
    * A viewport-shaped worker image is therefore resampled into the fixed
    * canvas, and the exact resampled bytes become Surface's immutable source.
+   *
+   * The image must be drawn from {@link flameBackdropProjectionMatrix}; it is
+   * then placed for whatever projection is live, so the panel, a capture and
+   * a thumbnail all line up without a render of their own.
    */
   setFlameBackdropImage(image: FlameBackdropImage): void {
     const source = document.createElement("canvas");
@@ -3127,32 +3150,12 @@ export class FractalScene {
       0,
       0,
     );
-    this.backdropCtx.clearRect(0, 0, BACKDROP_CANVAS_PX, BACKDROP_CANVAS_PX);
-    this.backdropCtx.imageSmoothingEnabled = true;
-    this.backdropCtx.drawImage(
-      source,
-      0,
-      0,
-      BACKDROP_CANVAS_PX,
-      BACKDROP_CANVAS_PX,
-    );
-    const rgba = new Uint8ClampedArray(
-      this.backdropCtx.getImageData(
-        0,
-        0,
-        BACKDROP_CANVAS_PX,
-        BACKDROP_CANVAS_PX,
-      ).data,
-    );
-    this.backdropImage = {
-      width: BACKDROP_CANVAS_PX,
-      height: BACKDROP_CANVAS_PX,
-      rgba,
-      revision: image.revision,
-    };
+    this.backdropSource = source;
+    this.backdropWindow = null;
+    this.backdropPlacements.clear();
+    this.placeFlameBackdrop();
     this.backdropImageMean = image.meanRgb;
     this.backdropImageActive = true;
-    this.backdropTexture.needsUpdate = true;
     if (
       this.surfaceComputeParams?.lighting === undefined &&
       this.surfaceDisplayActive &&
@@ -3166,6 +3169,79 @@ export class FractalScene {
     }
     this.applyFogColor();
     this.voxelMaterial.uniforms.uBgImageOn.value = 1;
+  }
+
+  /** The live projection's window on the generated backdrop. */
+  private liveBackdropWindow(): FlameBackdropWindow {
+    const e = this.camera.projectionMatrix.elements;
+    return flameBackdropWindow(
+      e[0],
+      e[8],
+      e[5],
+      this.viewportWidth / this.viewportHeight,
+    );
+  }
+
+  /** Diagnostics: the window painted, beside the one the camera needs. */
+  flameBackdropPlacement(): {
+    placed: FlameBackdropWindow | null;
+    live: FlameBackdropWindow;
+  } {
+    return {
+      placed: this.backdropImageActive ? this.backdropWindow : null,
+      live: this.liveBackdropWindow(),
+    };
+  }
+
+  /** Show the part of the generated image the live projection looks at.
+   * Follows every projection change through {@link syncProjection}, and
+   * leaves dirtying the frame to that change's own caller. */
+  private placeFlameBackdrop(): void {
+    const source = this.backdropSource;
+    const ctx = this.backdropCtx;
+    if (source === null || !ctx) return;
+    const window = this.liveBackdropWindow();
+    const { left, width } = window;
+    if (
+      this.backdropWindow?.left === left &&
+      this.backdropWindow.width === width
+    ) {
+      return;
+    }
+    this.backdropWindow = window;
+    const size = BACKDROP_CANVAS_PX;
+    const key = `${String(left)}/${String(width)}`;
+    let image = this.backdropPlacements.get(key);
+    if (image) {
+      ctx.putImageData(new ImageData(image.rgba, size, size), 0, 0);
+      // Re-inserted, so the eviction below drops the least recently used.
+      this.backdropPlacements.delete(key);
+    } else {
+      ctx.clearRect(0, 0, size, size);
+      ctx.imageSmoothingEnabled = true;
+      const { width: w, height: h } = source;
+      // Past the image's sides, hold its edge columns. With the panel open
+      // that is half the inset on the right, all of it behind the panel.
+      if (left + width > 1)
+        ctx.drawImage(source, w - 1, 0, 1, h, 0, 0, size, size);
+      if (left < 0) {
+        ctx.drawImage(source, 0, 0, 1, h, 0, 0, (-left / width) * size, size);
+      }
+      ctx.drawImage(source, (-left / width) * size, 0, size / width, size);
+      image = {
+        width: size,
+        height: size,
+        rgba: new Uint8ClampedArray(ctx.getImageData(0, 0, size, size).data),
+        revision: ++this.backdropRevision,
+      };
+    }
+    this.backdropPlacements.set(key, image);
+    if (this.backdropPlacements.size > 3) {
+      const [oldest] = this.backdropPlacements.keys();
+      this.backdropPlacements.delete(oldest);
+    }
+    this.backdropImage = image;
+    this.backdropTexture.needsUpdate = true;
   }
 
   /** Paint the active source at an arbitrary capture size. */
@@ -4223,6 +4299,7 @@ export class FractalScene {
       this.camera.clearViewOffset();
     }
     this.camera.updateProjectionMatrix();
+    this.placeFlameBackdrop();
   }
 
   resize(width: number, height: number): void {
@@ -4775,8 +4852,25 @@ export class FractalScene {
    * a side effect of rendering).
    */
   flameProjectionMatrix(): Mat4 {
+    return this.projectionViewMatrix(this.camera.projectionMatrix);
+  }
+
+  /**
+   * {@link flameProjectionMatrix} for the decorative backdrop: the same
+   * camera, always centered on the full canvas. The panel inset and a four-up
+   * pane are placements of this one image ({@link flameBackdropWindow}).
+   */
+  flameBackdropProjectionMatrix(): Mat4 {
+    const projection = this.camera.projectionMatrix.clone();
+    const e = projection.elements;
+    e[0] = (e[5] * this.viewportHeight) / this.viewportWidth;
+    e[8] = 0;
+    return this.projectionViewMatrix(projection);
+  }
+
+  private projectionViewMatrix(projection: THREE.Matrix4): Mat4 {
     this.camera.updateMatrixWorld();
-    const combined = this.camera.projectionMatrix
+    const combined = projection
       .clone()
       .multiply(this.camera.matrixWorldInverse);
     // Matrix4.elements is column-major (WebGL convention); .transpose() before
@@ -7397,7 +7491,7 @@ export class FractalScene {
       return specs;
     }, false);
     const count = bands.length;
-    const captureBackground = this.currentSurfaceBackground(width, height);
+    const captureBackground = this.centeredSurfaceBackground(width, height);
     const deliverFrozen = async (
       pixels: Uint8Array | Uint8ClampedArray,
       metadataInSourceAlpha: boolean,
@@ -7413,7 +7507,7 @@ export class FractalScene {
       if (
         !traceBackgroundsEqual(
           captureBackground,
-          this.currentSurfaceBackground(width, height),
+          this.centeredSurfaceBackground(width, height),
         )
       ) {
         // The capture has consumed beta into flattened RGB. Its compact alpha
@@ -10080,6 +10174,18 @@ export class FractalScene {
       : fallback;
   }
 
+  /** {@link currentSurfaceBackground} placed for a capture's centered
+   * projection rather than for the panel's. */
+  private centeredSurfaceBackground(
+    width: number,
+    height: number,
+  ): TraceBackgroundReference {
+    return this.withCenteredProjection(
+      () => this.currentSurfaceBackground(width, height),
+      false,
+    );
+  }
+
   /** Bind an image reference. The live image reuses the CanvasTexture; a
    * capture-frozen older revision gets a short-lived DataTexture so a later
    * worker delivery cannot alter the export midway through its async drain. */
@@ -10315,7 +10421,7 @@ export class FractalScene {
     const ratio = this.exportPixelRatio(exportScale);
     const width = Math.floor(this.viewportWidth * ratio);
     const height = Math.floor(this.viewportHeight * ratio);
-    const captureBackground = this.currentSurfaceBackground(width, height);
+    const captureBackground = this.centeredSurfaceBackground(width, height);
     const captureDepthOfField = this.surfaceDepthOfField;
     // invalidate: false — this arms the offscreen capture job under the
     // centered camera; a capture job never presents (strip-planner's own
@@ -10420,7 +10526,7 @@ export class FractalScene {
       if (
         !traceBackgroundsEqual(
           captureBackground,
-          this.currentSurfaceBackground(width, height),
+          this.centeredSurfaceBackground(width, height),
         )
       ) {
         this.surfaceCompositePending = true;
