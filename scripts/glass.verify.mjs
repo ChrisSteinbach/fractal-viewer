@@ -180,6 +180,14 @@ async function slide(page, id, value) {
   }, value);
 }
 
+async function editColoredGlass(page) {
+  await page.selectOption("#glassLook", "colored");
+  await slide(page, "glassThicknessSlider", 11);
+  await slide(page, "glassSmoothnessSlider", 31);
+  await slide(page, "glassColorStrengthSlider", 61);
+  await page.selectOption("#glassSurroundings", "scene");
+}
+
 async function turn(page, fourthAxis) {
   const before = await read(page);
   const x = viewport.width * 0.45;
@@ -287,12 +295,7 @@ try {
     (await differingFraction(decoder, clearPng, sealedPng)) > 0.02,
     "Sealed interiors change the Menger image",
   );
-  await page.selectOption("#glassLook", "colored");
-
-  await slide(page, "glassThicknessSlider", 11);
-  await slide(page, "glassSmoothnessSlider", 31);
-  await slide(page, "glassColorStrengthSlider", 61);
-  await page.selectOption("#glassSurroundings", "scene");
+  await editColoredGlass(page);
   const settings = {
     look: "colored",
     thickness: 11,
@@ -336,6 +339,13 @@ try {
   const afterSlice = await settle(page, beforeSlice.revision);
   assert.notEqual(afterSlice.pose.slice, beforeSlice.pose.slice);
   await openPanelSection(page, "glassSection");
+  // Loading a preset clears the previous scene's Glass edits. Set up the
+  // non-default values on this scene before testing the Sealed share link.
+  assert.equal(
+    decodeDocumentHash(await page.evaluate(() => window.location.hash)).glass,
+    undefined,
+  );
+  await editColoredGlass(page);
   await page.selectOption("#glassLook", "sealed");
   await settle(page, afterSlice.revision);
   await panel(page, false);
