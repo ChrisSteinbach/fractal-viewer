@@ -13,6 +13,8 @@ import {
 import { runChaosGame4 } from "./chaos-game-4d";
 import { transformColors } from "./color";
 import { composeRotorProjection4 } from "./project4";
+import { buildSurfaceDE } from "./surface-de";
+import { buildSurfaceDE4 } from "./surface-de-4d";
 import { mulberry32 } from "./rng";
 import type {
   DepthLift,
@@ -28,9 +30,23 @@ export const GLASS_LOOKS = ["clear", "colored", "sealed"] as const;
 export type GlassLook = (typeof GLASS_LOOKS)[number];
 export const GLASS_SURROUNDINGS = ["studio", "scene"] as const;
 /** What a point-backed skin is colored by. Formula subjects use Surface's
- * color source instead, so this setting never reaches them. */
-export const GLASS_COLOR_SOURCES = ["transform", "height", "radius"] as const;
+ * color source instead, so this setting never reaches them. The orbit
+ * sources keep Surface's names: palette is its orbit trap. */
+export const GLASS_COLOR_SOURCES = [
+  "transform",
+  "height",
+  "radius",
+  "palette",
+  "rings",
+  "sheets",
+] as const;
 export type GlassColorSource = (typeof GLASS_COLOR_SOURCES)[number];
+export type GlassOrbitSource = "palette" | "rings" | "sheets";
+export function isGlassOrbitSource(
+  source: GlassColorSource,
+): source is GlassOrbitSource {
+  return source === "palette" || source === "rings" || source === "sheets";
+}
 export const GLASS_RANGES = {
   thickness: [2, 20],
   smoothness: [0, 100],
@@ -70,8 +86,8 @@ export function compactGlass(input: unknown): GlassSettings | undefined {
   const settings: GlassSettings = {};
   if (raw.look === "colored" || raw.look === "sealed") settings.look = raw.look;
   if (raw.surroundings === "scene") settings.surroundings = raw.surroundings;
-  if (raw.colorSource === "height" || raw.colorSource === "radius")
-    settings.colorSource = raw.colorSource;
+  const source = GLASS_COLOR_SOURCES.find((s) => s === raw.colorSource);
+  if (source && source !== "transform") settings.colorSource = source;
   const defaults = resolveGlass(settings);
   for (const key of ["thickness", "smoothness", "colorStrength"] as const) {
     const candidate = raw[key];
@@ -120,6 +136,8 @@ export interface GlassCloud {
   w?: Float32Array;
   transformIndices: Uint8Array;
   visible: Uint32Array | null;
+  /** Orbit positions before the post-word and lens, when asked for. */
+  orbit?: Float32Array;
 }
 
 export function glassPalette(system: GlassSystem): Vec3[] {
@@ -129,13 +147,19 @@ export function glassPalette(system: GlassSystem): Vec3[] {
   );
 }
 
+/** With `withOrbit`, the cloud also keeps each point's orbit position (stride
+ * 4 in 4D, 3 in 3D), which the orbit sources walk back. */
 export function glassCloud(
   system: GlassSystem,
   count: number,
   seed = GLASS_SEED,
+  withOrbit = false,
 ): GlassCloud {
   const { transforms, finalTransform, symmetry, schedule, depthLift } = system;
   const rng = mulberry32(seed);
+  const orbit = withOrbit
+    ? new Float32Array(count * (system.fourD ? 4 : 3))
+    : null;
   const cloud = system.fourD
     ? runChaosGame4(
         transforms.map(toTransform4),
@@ -146,6 +170,7 @@ export function glassCloud(
         undefined,
         schedule,
         depthLift,
+        orbit,
       )
     : runChaosGame(
         transforms,
@@ -156,13 +181,14 @@ export function glassCloud(
         undefined,
         schedule,
         depthLift,
+        orbit,
       );
   const visible = visiblePointIndices(
     cloud.transformIndices,
     cloud.count,
     preparePlotWeights(transforms, transforms.length),
   );
-  return { ...cloud, visible };
+  return { ...cloud, visible, ...(orbit && { orbit }) };
 }
 
 /** Points that size the object. Every map-made preset settles well within
@@ -308,7 +334,139 @@ export function glassRampLabel(
   z: number,
   w: number,
 ): number {
-  const t = (glassRampCoordinate(ramp, x, y, z, w) - ramp.lo) * ramp.scale;
+  return glassTableLabel(
+    (glassRampCoordinate(ramp, x, y, z, w) - ramp.lo) * ramp.scale,
+  );
+}
+
+/** The longest orbit window, in steps: the GPU keeps it in private memory.
+ * Surface walks deeper only for maps that shrink slower than 0.75. */
+export const GLASS_ORBIT_STEPS_MAX = 32;
+/** The window for a scene Surface cannot draw, so has no depth to match. */
+export const GLASS_ORBIT_STEPS_DEFAULT = 16;
+
+/** An orbit source: Surface's orbit trap, rings or sheets, read off the
+ * chaos game's own orbit. Distances are measured from `center` in units of
+ * 1/`scale`; the trap blends each step's map value with weights shrinking
+ * by `decay` (Surface's Color speed) per step back, over `steps` steps. */
+export interface GlassOrbit {
+  mode: GlassOrbitSource;
+  center: Vec4;
+  scale: number;
+  decay: number;
+  steps: number;
+  /** The trap value of each base map, Surface's `surfaceTrapIndices`. */
+  values: readonly number[];
+}
+
+/** Where an orbit source measures from, and how far back it looks. */
+export interface GlassOrbitFrame {
+  center: Vec4;
+  radius: number;
+  steps: number;
+  /** False when Surface refuses the scene and Glass's own ball stands in. */
+  surface: boolean;
+}
+
+/**
+ * Surface colors a surface point by walking it back through the maps until
+ * the pieces are tiny; a chaos-game point has that walk behind it, its own
+ * recent orbit. Matching Surface means measuring from Surface's bound — its
+ * fitted or origin ball in 3D, the origin ball in 4D — and looking back as
+ * many steps as Surface descends (`maxDepth`), so both come from Surface's
+ * own bounds-only build. A scene Surface refuses has no walk to match: it
+ * uses the glass's fitted ball and {@link GLASS_ORBIT_STEPS_DEFAULT}.
+ * Measurements: docs/rounded-glass.md, Scene color.
+ */
+export function glassOrbitFrame(
+  system: GlassSystem,
+  ball: GlassBall,
+): GlassOrbitFrame {
+  const options = { schedule: system.schedule ?? null, boundsOnly: true };
+  try {
+    const de = system.fourD
+      ? buildSurfaceDE4(
+          system.transforms,
+          system.finalTransform,
+          system.symmetry,
+          options,
+        )
+      : buildSurfaceDE(
+          system.transforms,
+          system.finalTransform,
+          system.symmetry,
+          options,
+        );
+    const center: Vec4 =
+      "boundCenter" in de ? [...de.boundCenter, 0] : [0, 0, 0, 0];
+    return {
+      center,
+      radius: de.boundingRadius,
+      steps: Math.min(de.maxDepth, GLASS_ORBIT_STEPS_MAX),
+      surface: true,
+    };
+  } catch {
+    return {
+      center: ball.center,
+      radius: ball.radius,
+      steps: GLASS_ORBIT_STEPS_DEFAULT,
+      surface: false,
+    };
+  }
+}
+
+/**
+ * Each point's orbit coordinate in [0, 1]; NaN until `steps` earlier points
+ * exist. For point `i` made by map `m[i]` from orbit point `p[i - 1]`, the
+ * trap blends `m[i], m[i-1], …` and rings and sheets take the closest
+ * approach of `p[i-1], p[i-2], …` — the order in which Surface's descent
+ * meets the same maps and points walking back from `p[i]`.
+ */
+export function glassOrbitCoordinates(
+  orbit: GlassOrbit,
+  positions: ArrayLike<number>,
+  stride: 3 | 4,
+  maps: ArrayLike<number>,
+  steps = orbit.steps,
+): Float32Array {
+  const count = maps.length;
+  const out = new Float32Array(count).fill(NaN);
+  const [cx, cy, cz, cw] = orbit.center;
+  for (let i = steps; i < count; i++) {
+    let value: number;
+    if (orbit.mode === "palette") {
+      let weight = 1;
+      let sum = 0;
+      let norm = 0;
+      for (let k = 0; k < steps; k++) {
+        sum += weight * orbit.values[maps[i - k]];
+        norm += weight;
+        weight *= orbit.decay;
+      }
+      value = sum / norm;
+    } else {
+      value = Infinity;
+      for (let k = 1; k <= steps; k++) {
+        const at = (i - k) * stride;
+        const d =
+          orbit.mode === "sheets"
+            ? Math.abs(positions[at + 1])
+            : Math.hypot(
+                positions[at] - cx,
+                positions[at + 1] - cy,
+                positions[at + 2] - cz,
+                (stride === 4 ? positions[at + 3] : 0) - cw,
+              );
+        value = Math.min(value, d * orbit.scale);
+      }
+    }
+    out[i] = clamp(value, 0, 1);
+  }
+  return out;
+}
+
+/** The 256-entry table label every ramp and orbit coordinate uses. */
+export function glassTableLabel(t: number): number {
   return Math.min(255, Math.floor(clamp(t, 0, 1) * 256));
 }
 
@@ -461,21 +619,36 @@ export function glassSeeds(
   grid: GlassGrid,
   cloud: GlassCloud,
   pose: GlassPose | null,
-  ramp: GlassRamp | null = null,
+  color: GlassRamp | GlassOrbit | null = null,
 ): Uint32Array {
   const cells = new Uint32Array(grid.size ** 3).fill(GLASS_EMPTY);
   const rows = pose && glassProjection(pose);
   const { positions, w, transformIndices, visible } = cloud;
+  const ramp = color && "lo" in color ? color : null;
+  let orbit: Float32Array | null = null;
+  if (color && !ramp) {
+    if (!cloud.orbit) throw new Error("Glass orbit colors need the orbit");
+    orbit = glassOrbitCoordinates(
+      color as GlassOrbit,
+      cloud.orbit,
+      w ? 4 : 3,
+      transformIndices,
+    );
+  }
   const count = visible?.length ?? transformIndices.length;
   for (let j = 0; j < count; ++j) {
     const i = visible?.[j] ?? j;
+    // A point without a whole orbit window behind it offers nothing.
+    if (orbit && Number.isNaN(orbit[i])) continue;
     const x = positions[i * 3],
       y = positions[i * 3 + 1],
       z = positions[i * 3 + 2],
       pw = w?.[i] ?? 0;
-    const label = ramp
-      ? glassRampLabel(ramp, x, y, z, pw)
-      : transformIndices[i];
+    const label = orbit
+      ? glassTableLabel(orbit[i])
+      : ramp
+        ? glassRampLabel(ramp, x, y, z, pw)
+        : transformIndices[i];
     if (rows)
       depositGlass(grid, cells, ...projectGlassPoint(rows, x, y, z, pw), label);
     else depositGlass(grid, cells, x, y, z, 0, label);

@@ -483,6 +483,15 @@ describe("palette field vocabulary", () => {
     ]);
   });
 
+  it("offers Glass's orbit palette exactly Surface's palette choices", () => {
+    const entries = (id: string): [string, string][] =>
+      Array.from(
+        document.querySelectorAll<HTMLOptionElement>(`#${id} option`),
+      ).map((option) => [option.value, option.textContent ?? ""]);
+
+    expect(entries("glassOrbitPalette")).toEqual(entries("surfacePalette"));
+  });
+
   it("keeps Surface gradient-only and in registry order", () => {
     const values = Array.from(
       document.querySelectorAll<HTMLOptionElement>("#surfacePalette option"),
@@ -1505,7 +1514,7 @@ describe("Ui table-driven exact numeric controls", () => {
     // and the shape trap's three rotation angles.
     // Glass adds Thickness, Smoothness, Color strength and its own
     // presentation of the shared Color Contrast.
-    expect(ranges).toHaveLength(104);
+    expect(ranges).toHaveLength(105);
     for (const spec of ranges) {
       const slider = document.getElementById(spec.id);
       const number = exactInput(spec.id);

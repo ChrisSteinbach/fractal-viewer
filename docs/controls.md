@@ -2329,7 +2329,10 @@ Surface or a map exceeds the generator's variation capacity.
   clear coating.
 - **Scene color** decides those colors. Map scenes offer By Transform (each
   map's Color Index, the default), By Height and By Radius, with the same
-  ramp palette and Color Contrast as Points and Solid. Formula scenes show
+  ramp palette and Color Contrast as Points and Solid, and Surface's
+  Palette (orbit trap), Orbit rings and Orbit sheets, which color each point
+  by the orbit that reached it and share Surface's Palette (and, for the
+  trap, Color speed). Formula scenes show
   Surface's Scene color section and share its source and palette; Color
   speed is hidden because Glass does not use it, and Shape trap is
   available only for escape-time chains and Mandelbulbs. Clear has no color,

@@ -1,7 +1,7 @@
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import { glassColorRoute, type GlassColorRoute } from "./glass-source";
 import { glassShapeTrap } from "./glass-color";
-import { resolveGlass } from "../fractal/glass";
+import { isGlassOrbitSource, resolveGlass } from "../fractal/glass";
 import {
   composeAffine,
   decomposeAffine,
@@ -829,8 +829,8 @@ interface TransformButtonOptions {
 /** Axis labels for the three rows in every editor group. */
 const AXES = ["X", "Y", "Z"] as const;
 
-/** The six rows that edit the shared `customPalette` slot (Balloon's own
- * row is separate). */
+/** The rows that edit the shared `customPalette` slot (Balloon's own row is
+ * separate). */
 const CUSTOM_PALETTE_EDITOR_KINDS = [
   "background",
   "flame",
@@ -839,6 +839,7 @@ const CUSTOM_PALETTE_EDITOR_KINDS = [
   "surface",
   "ramp",
   "glassRamp",
+  "glassOrbit",
 ] as const;
 type CustomPaletteEditorKind = (typeof CUSTOM_PALETTE_EDITOR_KINDS)[number];
 const SURFACE_FLOOR_BALLOON_REASON =
@@ -3760,6 +3761,8 @@ export class Ui {
   private readonly glassColorNote: HTMLElement;
   private readonly glassRampPaletteRow: HTMLElement;
   private readonly glassColorGammaRow: HTMLElement;
+  private readonly glassOrbitPaletteRow: HTMLElement;
+  private readonly glassColorSpeedRow: HTMLElement;
   private readonly surfaceColorSection: HTMLDetailsElement;
   private readonly surfaceColorGlassNote: HTMLElement;
 
@@ -4532,6 +4535,8 @@ export class Ui {
     this.glassColorNote = this.byId("glassColorNote");
     this.glassRampPaletteRow = this.byId("glassRampPaletteRow");
     this.glassColorGammaRow = this.byId("glassColorGammaRow");
+    this.glassOrbitPaletteRow = this.byId("glassOrbitPaletteRow");
+    this.glassColorSpeedRow = this.byId("glassColorSpeedRow");
     this.surfaceColorSection = this.byId("surfaceColorSection");
     this.surfaceColorGlassNote = this.byId("surfaceColorGlassNote");
     this.sphereInversionControls = this.byId("sphereInversionControls");
@@ -4957,6 +4962,7 @@ export class Ui {
       surface: this.mountRampEditor("surface"),
       ramp: this.mountRampEditor("ramp", "colorTimingHint"),
       glassRamp: this.mountRampEditor("glassRamp", "glassColorHint"),
+      glassOrbit: this.mountRampEditor("glassOrbit", "glassColorHint"),
     };
     this.balloonCustomPaletteEditor = this.mountRampEditor(
       "balloon",
@@ -5097,19 +5103,33 @@ export class Ui {
           : null;
 
     this.glassColorSection.classList.toggle("hidden", !points);
-    const ramp = resolveGlass(state.glass).colorSource !== "transform";
+    // Height and Radius use the shared ramp and contrast; the orbit sources
+    // use Surface's palette, and the trap its Color speed.
+    const pointSource = resolveGlass(state.glass).colorSource;
+    const ramp = pointSource === "height" || pointSource === "radius";
     this.glassRampPaletteRow.classList.toggle("hidden", !ramp);
     this.glassColorGammaRow.classList.toggle("hidden", !ramp);
+    this.glassOrbitPaletteRow.classList.toggle(
+      "hidden",
+      !isGlassOrbitSource(pointSource),
+    );
+    this.glassColorSpeedRow.classList.toggle(
+      "hidden",
+      pointSource !== "palette",
+    );
     const pointsDormant = points && reason !== null;
     this.glassColorNote.classList.toggle("hidden", !pointsDormant);
     for (const id of [
       "glassColorSource",
       "glassRampPalette",
       "glassColorGammaSlider",
+      "glassOrbitPalette",
+      "glassColorSpeedSlider",
     ]) {
       this.setScalarDisabled(id, pointsDormant);
     }
     this.customPaletteEditors.glassRamp.editor.setDisabled(pointsDormant);
+    this.customPaletteEditors.glassOrbit.editor.setDisabled(pointsDormant);
     const radius = this.scalarSelect("glassColorSource").querySelector(
       'option[value="radius"]',
     );
@@ -7894,6 +7914,7 @@ export class Ui {
       surface: state.surface.paletteId,
       ramp: state.rampPaletteId,
       glassRamp: state.rampPaletteId,
+      glassOrbit: state.surface.paletteId,
     };
     for (const kind of CUSTOM_PALETTE_EDITOR_KINDS) {
       const { row, editor } = this.customPaletteEditors[kind];

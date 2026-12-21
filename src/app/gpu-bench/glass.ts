@@ -15,12 +15,15 @@ import {
   glassCloud,
   glassGrid,
   glassNearest,
+  glassOrbitCoordinates,
   glassPalette,
   glassRampLabel,
   glassSeeds,
+  glassTableLabel,
   glassVolume,
+  GLASS_ORBIT_STEPS_MAX,
 } from "../../fractal/glass";
-import type { GlassGrid, GlassRamp } from "../../fractal/glass";
+import type { GlassGrid, GlassOrbit, GlassRamp } from "../../fractal/glass";
 import {
   glassFormulaSeeds,
   glassNormalFootprint,
@@ -39,6 +42,8 @@ import {
   GLASS_FIXED_SEEDS,
   GLASS_FIXED_CORE,
   GLASS_FIXED_LABELS,
+  GLASS_FIXED_ORBIT,
+  GLASS_ORBIT_TRACK,
   GLASS_NEAREST,
   GLASS_SHADOW,
   GLASS_TEXTURE,
@@ -71,12 +76,12 @@ import {
 } from "../glass-compute";
 import {
   GLASS_FORMULA_FIXTURES,
-  glassRampScene,
+  glassColorScene,
   glassScene,
 } from "./glass-scenes";
 
 /** Measured before it was set: see docs/rounded-glass.md's Scene color. */
-const RAMP_COLOR_LIMIT = 0.03;
+const SOURCE_COLOR_RATIO = 1.25;
 const RAYS = 64;
 /** Two bends per ray at three vec4 each, then the light at one floor spot. */
 const ANSWER = 7;
@@ -104,9 +109,11 @@ const LIMIT = {
   pictureBlock: 18,
   /** Ramp table entries between the f32 and f64 labels of one point. */
   rampLabel: 1,
-  /** Mean color channel difference near two ramp-colored skins grown from
-   * unrelated points. */
-  rampColor: RAMP_COLOR_LIMIT,
+  /** Near the skin, the GPU's colors against the reference's, over the
+   * reference against itself from a second seed. Two unrelated clouds
+   * differ in color by the source's own grain, which is ten times larger
+   * for orbit rings than for a ramp, so the bar is that grain. */
+  sourceColor: SOURCE_COLOR_RATIO,
 } as const;
 
 function within(value: number, limit: number, stage: string): number {
@@ -433,35 +440,56 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
     })));
   let coreRays = 0;
   const { pointColor } = picture;
-  const seeds = formula
-    ? glassFormulaSeeds(grid, formula.oracle(pose))
-    : glassSeeds(
-        grid,
-        glassCloud(system, quality.points, 99),
-        pose,
-        pointColor?.ramp,
-      );
-  const theirs = glassVolume(
-    grid,
-    seeds,
-    formula?.palette ?? pointColor?.palette ?? glassPalette(system),
-  ).volume;
+  const reference = (seed: number) =>
+    glassVolume(
+      grid,
+      formula
+        ? glassFormulaSeeds(grid, formula.oracle(pose))
+        : glassSeeds(
+            grid,
+            glassCloud(
+              system,
+              quality.points,
+              seed,
+              !!pointColor && "steps" in pointColor.source,
+            ),
+            pose,
+            pointColor?.source,
+          ),
+      formula?.palette ?? pointColor?.palette ?? glassPalette(system),
+    ).volume;
+  const theirs = reference(99);
   const gaps: number[] = [];
   const unit = grid.radius / grid.h;
-  let colorSum = 0;
+  const nearSkin = (i: number) => Math.abs(theirs[i]) * unit < 1;
+  const colorGap = (a: Float32Array) => {
+    let sum = 0;
+    let cells = 0;
+    for (let i = 3; i < a.length; i += 4)
+      if (nearSkin(i)) {
+        cells++;
+        for (let k = 1; k <= 3; k++)
+          sum += Math.abs(a[i - k] - theirs[i - k]) / 3;
+      }
+    return sum / cells;
+  };
   for (let i = 3; i < ours.length; i += 4)
-    if (Math.abs(theirs[i]) * unit < 1) {
-      gaps.push(Math.abs(ours[i] - theirs[i]) * unit);
-      for (let k = 1; k <= 3; k++)
-        colorSum += Math.abs(ours[i - k] - theirs[i - k]) / 3;
-    }
+    if (nearSkin(i)) gaps.push(Math.abs(ours[i] - theirs[i]) * unit);
   if (gaps.length < 200)
     throw new Error("Glass agreement found almost no skin");
-  // A smooth ramp colors neighbouring points alike, so two skins grown
-  // from unrelated points must agree in color as well as in shape.
-  const rampColor =
-    pointColor &&
-    within(colorSum / gaps.length, LIMIT.rampColor, "ramp color near skin");
+  // Two skins grown from unrelated points must agree in color as well as in
+  // shape, as closely as the reference agrees with itself from another seed.
+  let sourceColor: { gpu: number; reference: number; ratio: number } | null =
+    null;
+  if (pointColor) {
+    const gpu = colorGap(ours);
+    const floor = colorGap(reference(7));
+    sourceColor = {
+      gpu,
+      reference: floor,
+      ratio: within(gpu / floor, LIMIT.sourceColor, "color near skin"),
+    };
+  }
   gaps.sort((x, y) => x - y);
 
   // The picture stage starts from the GPU's own skin: it judges the light.
@@ -566,7 +594,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
   return {
     cells: gaps.length,
     coreRays,
-    rampColor,
+    sourceColor,
     chainMiddle: within(
       gaps[gaps.length >> 1],
       LIMIT.chainMiddle,
@@ -648,6 +676,92 @@ async function fixedLabels(gpu: GlassDevice, frame: GlassFrame) {
     points: count * ramps.length,
     off,
     worst: within(worst, LIMIT.rampLabel, "ramp labels"),
+  };
+}
+
+/** Orbit labels along fixed tracks: each track is a run of orbit points and
+ * maps, and every step after the window fills must label as
+ * glassOrbitCoordinates does. Three sources, two window lengths, two Color
+ * speeds, and tracks in 3D (w = 0) and 4D. */
+async function fixedOrbit(gpu: GlassDevice, frame: GlassFrame) {
+  const grid = glassGrid(
+    { center: [0, 0, 0, 0], radius: 1, extent: 1 },
+    null,
+    {},
+    16,
+  );
+  const tracks = 64;
+  const count = tracks * GLASS_ORBIT_TRACK;
+  const rng = mulberry32(17);
+  const positions = new Float32Array(count * 4);
+  const maps = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    const fourD = Math.floor(i / GLASS_ORBIT_TRACK) % 2 === 1;
+    positions.set(
+      [4 * rng() - 2, 4 * rng() - 2, 4 * rng() - 2, fourD ? 4 * rng() - 2 : 0],
+      i * 4,
+    );
+    maps[i] = Math.floor(rng() * 5);
+  }
+  const values = [0, 0.25, 0.6, 0.9, 1];
+  // Step s starts from point s - 1 of its own track; the first step of a
+  // track starts from its own point, which no compared label reaches.
+  const steps = new Float32Array(count * 8);
+  for (let i = 0; i < count; i++) {
+    const from = i % GLASS_ORBIT_TRACK ? i - 1 : i;
+    steps.set(positions.subarray(from * 4, from * 4 + 4), i * 8);
+    steps[i * 8 + 4] = values[maps[i]];
+  }
+  const pipeline = await gpu.pipeline("fixed orbit", () => GLASS_FIXED_ORBIT);
+  const input = gpu.upload("orbit steps", steps);
+  const output = gpu.buffer("orbit labels", count * 4);
+  let worst = 0;
+  let compared = 0;
+  const seen = new Set<number>();
+  for (const mode of ["palette", "rings", "sheets"] as const)
+    for (const [windowSteps, decay] of [
+      [9, 0.5],
+      [GLASS_ORBIT_STEPS_MAX, 1],
+    ]) {
+      const orbit: GlassOrbit = {
+        mode,
+        center: [0.3, -0.2, 0.1, 0.4],
+        scale: 1 / 2.2,
+        decay,
+        steps: windowSteps,
+        values,
+      };
+      const uniform = gpu.upload(
+        "orbit params",
+        packGlassParams(grid, frame, 16, undefined, orbit),
+        true,
+      );
+      gpu.dispatch(
+        gpu.bind(pipeline, { 0: uniform, 1: input, 2: output }),
+        [1],
+      );
+      const labels = new Uint32Array(await gpu.read(output, count * 4));
+      for (let t = 0; t < tracks; t++) {
+        const at = t * GLASS_ORBIT_TRACK;
+        const cpu = glassOrbitCoordinates(
+          orbit,
+          positions.subarray(at * 4, (at + GLASS_ORBIT_TRACK) * 4),
+          4,
+          maps.subarray(at, at + GLASS_ORBIT_TRACK),
+        );
+        for (let k = windowSteps; k < GLASS_ORBIT_TRACK; k++) {
+          const label = glassTableLabel(cpu[k]);
+          worst = Math.max(worst, Math.abs(label - labels[at + k]));
+          seen.add(label);
+          compared++;
+        }
+      }
+    }
+  if (seen.size < 100)
+    throw new Error("Glass orbit labels covered too little of the table");
+  return {
+    labels: compared,
+    worst: within(worst, LIMIT.rampLabel, "orbit labels"),
   };
 }
 
@@ -892,6 +1006,9 @@ export async function checkGlass() {
     const labels = await engine.gpu.job(() =>
       fixedLabels(engine.gpu, small("menger").frame),
     );
+    const orbitLabels = await engine.gpu.job(() =>
+      fixedOrbit(engine.gpu, small("menger").frame),
+    );
     const chains = [];
     for (const key of CHAIN_SCENES) {
       const picture = small(key);
@@ -914,16 +1031,29 @@ export async function checkGlass() {
         bands: await bandSeams(engine, picture),
       });
     }
-    for (const [key, mode] of [
-      ["swirl", "height"],
-      ["tesseract", "radius"],
+    // Orbit sources over Surface's own window, then over a single step: a
+    // long window hides which orbit point a step records (the nearest of
+    // ten is rarely the one that moved), and one step makes it the color.
+    for (const [key, mode, steps] of [
+      ["swirl", "height", 0],
+      ["tesseract", "radius", 0],
+      ["menger", "rings", 0],
+      ["tesseract", "palette", 0],
+      ["menger", "rings", 1],
+      ["tesseract", "rings", 1],
     ] as const) {
       const picture = {
-        ...glassRampScene(key, mode, 32, 24, true),
+        ...glassColorScene(key, mode, 32, 24, true),
         quality: small(key).quality,
       };
+      const source = picture.pointColor!.source;
+      if (steps && "steps" in source)
+        picture.pointColor = {
+          ...picture.pointColor!,
+          source: { ...source, steps },
+        };
       chains.push({
-        key: `${key} ${mode}`,
+        key: `${key} ${mode}${steps ? ` ${String(steps)} step` : ""}`,
         ...(await wholeChain(engine, picture)),
         bands: await bandSeams(engine, picture),
       });
@@ -958,6 +1088,7 @@ export async function checkGlass() {
       fixed,
       sealed,
       labels,
+      orbitLabels,
       chains,
       formulas,
     };

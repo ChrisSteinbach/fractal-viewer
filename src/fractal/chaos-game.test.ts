@@ -387,6 +387,32 @@ describe("runChaosGame with a final transform", () => {
     }
   });
 
+  it("records the unbent orbit point a final transform bends, without changing the run", () => {
+    const finalTransform: Transform = {
+      id: 0,
+      position: [1, -2, 0.5],
+      rotation: [0, 0, 0],
+      scale: [2, 2, 2],
+    };
+    const base = runChaosGame(twoMaps(), 400, mulberry32(9));
+    const orbit = new Float32Array(400 * 3);
+    const lensed = runChaosGame(
+      twoMaps(),
+      400,
+      mulberry32(9),
+      finalTransform,
+      undefined,
+      undefined,
+      null,
+      null,
+      orbit,
+    );
+    const plain = runChaosGame(twoMaps(), 400, mulberry32(9), finalTransform);
+
+    expect(Array.from(orbit)).toEqual(Array.from(base.positions));
+    expect(Array.from(lensed.positions)).toEqual(Array.from(plain.positions));
+  });
+
   it("leaves the cloud unchanged for an identity final transform", () => {
     const identity: Transform = {
       id: 0,

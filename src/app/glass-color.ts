@@ -1,13 +1,13 @@
 /**
  * What a Glass skin is colored by: one definition for the renderer's
  * palette, the legend and the panel, in 3D and 4D. Point subjects color by
- * map or by the shared Points/Solid Height and Radius ramps. Formula subjects
- * use Surface's color source and tables. See docs/rounded-glass.md.
+ * map, by the shared Points/Solid Height and Radius ramps, or by Surface's
+ * orbit sources through Surface's palette. Formula subjects use Surface's
+ * color source and tables. See docs/rounded-glass.md.
  */
-import { buildColorModeLUT, transformColors } from "../fractal/color";
+import { transformColors } from "../fractal/color";
 import { resolveGlass } from "../fractal/glass";
 import type { GlassFamily } from "../fractal/glass-formula";
-import { resolvePalette } from "../fractal/palette";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import {
@@ -15,7 +15,7 @@ import {
   sphereInversionGenerationSlots,
 } from "../fractal/sphere-inversion";
 import type { Vec3 } from "../fractal/types";
-import { surfaceColorLUT } from "./control-spec";
+import { surfaceColorLUTFor } from "./control-spec";
 import type { AppState, SurfaceColorSource } from "./state";
 import {
   sphairahedronShadeSlots,
@@ -75,9 +75,7 @@ export function glassFormulaColoring(
 ): GlassColoring {
   const source = glassFormulaColorSource(state, family);
   if (source !== "transform") {
-    // surfaceColorLUT reads the document's source, which is this one
-    // whenever it is not the shape-trap fallback above.
-    return lutColoring(source, surfaceColorLUT(state));
+    return lutColoring(source, surfaceColorLUTFor(state, source));
   }
   if (family === "sphaira" || family === "sphaira4") {
     const res =
@@ -115,14 +113,9 @@ export function glassPointColoring(state: AppState): GlassColoring {
     );
     return { kind: "slots", slots: "transform", colors };
   }
-  return lutColoring(
-    source,
-    buildColorModeLUT(
-      source,
-      state.colorGamma,
-      resolvePalette(state.rampPaletteId, state.customPalette),
-    ),
-  );
+  // Height and Radius are the Points/Solid ramps; the orbit sources sample
+  // Surface's palette. Surface's table builder already says which is which.
+  return lutColoring(source, surfaceColorLUTFor(state, source));
 }
 
 /** The palette a label indexes. */

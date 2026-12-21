@@ -932,6 +932,10 @@ export function plotPoint4(
  * morph-correspondence rationale. Omitted, every draw shares `rng` — the
  * original behavior, byte-identical for every existing caller.
  *
+ * An optional `orbit` buffer, length `numPoints * 4`, receives each
+ * recorded iteration's 4D orbit point, before the post-word and lens —
+ * `runChaosGame`'s parameter of the same name.
+ *
  * The per-run setup ({@link prepareChaosGame4}) and per-iteration stepping
  * ({@link stepOrbit4}, {@link plotPoint4}) this function drives are exported so
  * another consumer — e.g. a future 4D histogram accumulator that needs the
@@ -947,6 +951,7 @@ export function runChaosGame4(
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
   depthLift: DepthLift | null = null,
+  orbit: Float32Array | null = null,
 ): ChaosGame4Result {
   if (transforms.length === 0 || numPoints <= 0) {
     return emptyResult();
@@ -1171,6 +1176,14 @@ export function runChaosGame4(
     // Selection state for the next pick — stepOrbit4's escaped/index
     // contract exactly. Inert without chi rows.
     prevBase = escaped ? -1 : baseIdx;
+    // The orbit point itself, before the post-word and lens bend the
+    // plotted copy: what a caller walking the orbit back needs.
+    if (orbit !== null) {
+      orbit[i * 4] = x;
+      orbit[i * 4 + 1] = y;
+      orbit[i * 4 + 2] = z;
+      orbit[i * 4 + 3] = w;
+    }
 
     // --- inlined plotPoint4(prepared, x, y, z, w, rng, aux) -----------------
     // The plotted point is the orbit point, optionally bent by the schedule's

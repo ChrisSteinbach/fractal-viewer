@@ -8,6 +8,8 @@ import {
   glassField,
   glassGrid,
   glassNearest,
+  glassOrbitCoordinates,
+  glassOrbitFrame,
   glassPalette,
   glassRamp,
   glassRampLabel,
@@ -17,7 +19,9 @@ import {
   GLASS_EMPTY,
   GLASS_LABEL_BITS,
   GLASS_LABEL_MASK,
+  GLASS_ORBIT_STEPS_DEFAULT,
   type GlassCloud,
+  type GlassOrbit,
 } from "./glass";
 import { glassPointKernel, packGlassGenerator } from "./glass-gpu";
 import {
@@ -367,5 +371,115 @@ describe("glass point color ramps", () => {
     expect(labels(rotationMatrix4({ xw: 0.4 }))).toEqual(
       new Set([0, 128, 255]),
     );
+  });
+});
+
+describe("glass point orbit sources", () => {
+  function orbit(mode: GlassOrbit["mode"], steps: number): GlassOrbit {
+    return {
+      mode,
+      center: [0, 0, 0, 0],
+      scale: 0.25,
+      decay: 0.5,
+      steps,
+      values: [0, 1],
+    };
+  }
+
+  it("stores an orbit source under Surface's name", () => {
+    for (const colorSource of ["palette", "rings", "sheets"] as const)
+      expect(compactGlass({ colorSource })).toEqual({ colorSource });
+  });
+
+  it("blends the trap newest map first, each older step weighted by Color speed", () => {
+    const t = glassOrbitCoordinates(
+      orbit("palette", 2),
+      new Float32Array(12),
+      3,
+      [0, 1, 1, 0],
+    );
+    expect(Number.isNaN(t[0]) && Number.isNaN(t[1])).toBe(true);
+    expect(t[2]).toBeCloseTo(1);
+    expect(t[3]).toBeCloseTo(1 / 3);
+  });
+
+  it("takes rings from the points a step started from, never the point itself", () => {
+    // Distances 2, 1, 0 from the centre, in units of 1/scale = 4.
+    const positions = new Float32Array([2, 0, 0, 0, 1, 0, 0, 0, 0]);
+    const one = glassOrbitCoordinates(
+      orbit("rings", 1),
+      positions,
+      3,
+      [0, 0, 0],
+    );
+    expect(Array.from(one.subarray(1))).toEqual([0.5, 0.25]);
+    const two = glassOrbitCoordinates(
+      orbit("rings", 2),
+      positions,
+      3,
+      [0, 0, 0],
+    );
+    expect(two[2]).toBe(0.25);
+  });
+
+  it("measures 4D rings with w, and sheets by |y| alone", () => {
+    const positions = new Float32Array([0, -1, 0, 2, 0, 0, 0, 0]);
+    expect(
+      glassOrbitCoordinates(orbit("rings", 1), positions, 4, [0, 0])[1],
+    ).toBeCloseTo(Math.hypot(1, 2) / 4);
+    expect(
+      glassOrbitCoordinates(orbit("sheets", 1), positions, 4, [0, 0])[1],
+    ).toBe(0.25);
+  });
+
+  it("labels each point by its orbit, skipping points with no full window", () => {
+    const cloud: GlassCloud = {
+      positions: new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      transformIndices: new Uint8Array([1, 1, 0]),
+      visible: null,
+      orbit: new Float32Array([4, 0, 0, 2, 0, 0, 0, 0, 0]),
+    };
+    const ball = {
+      center: [0, 0, 0, 0] as [number, number, number, number],
+      radius: 1,
+      extent: 1,
+    };
+    const grid = glassGrid(ball, null, {}, 16);
+    const labels = Array.from(
+      glassSeeds(grid, cloud, null, orbit("rings", 1)),
+    ).filter((key) => key !== GLASS_EMPTY);
+    // Points 1 and 2 share a cell; point 2 (from |p1| = 2, label 128)
+    // and point 1 (from |p0| = 4, label 255) both offer it.
+    expect(new Set(labels.map((key) => key & GLASS_LABEL_MASK)).has(128)).toBe(
+      true,
+    );
+  });
+
+  it("follows Surface's bound and walk depth for a scene Surface draws", () => {
+    const system = {
+      transforms: presetTransforms("menger"),
+      finalTransform: null,
+      symmetry: { order: 1, plane: "xy" as const },
+      fourD: false,
+    };
+    const frame = glassOrbitFrame(system, glassBall(glassCloud(system, 4096)));
+    expect(frame.surface).toBe(true);
+    expect(frame.steps).toBe(9);
+  });
+
+  it("falls back to the glass ball for a scene Surface refuses", () => {
+    const system = {
+      transforms: presetTransforms("barnsley"),
+      finalTransform: PRESET_FINALS.barnsley?.() ?? null,
+      symmetry: { order: 1, plane: "xy" as const },
+      fourD: false,
+    };
+    const ball = glassBall(glassCloud(system, 4096));
+    expect(glassOrbitFrame(system, ball)).toEqual({
+      center: ball.center,
+      radius: ball.radius,
+      steps: GLASS_ORBIT_STEPS_DEFAULT,
+      surface: false,
+    });
   });
 });

@@ -13,6 +13,7 @@ import {
 import type {
   GlassBall,
   GlassGrid,
+  GlassOrbit,
   GlassPose,
   GlassRamp,
   GlassSettings,
@@ -80,10 +81,10 @@ export function glassQuality(
   };
 }
 
-/** A point skin colored by Height or Radius instead of by map. The labels
- * index the ramp's 256-entry table. */
+/** A point skin colored by Height, Radius or an orbit source instead of by
+ * map. The labels index the source's 256-entry table. */
 export interface GlassPointColor {
-  ramp: GlassRamp;
+  source: GlassRamp | GlassOrbit;
   palette: Vec3[];
 }
 
@@ -605,6 +606,8 @@ export class GlassCompute {
       "accumulate",
     );
     const slots = gpu.upload("slots", packed.slots);
+    const color = p.formula ? undefined : p.pointColor?.source;
+    const orbit = color && "steps" in color ? color : null;
     const params = gpu.upload("orbit", packed.params(p.pose, 0), true);
     const bindings: Resources = {
       0: params,
@@ -614,6 +617,7 @@ export class GlassCompute {
       7: packed.gearTable ? gpu.upload("gear", packed.gearTable) : slots,
       8: uniform,
       9: cells,
+      11: gpu.upload("trap", new Float32Array(orbit?.values ?? [0])),
     };
     if (inclusion) bindings[10] = inclusion.cells;
     const pass = gpu.bind(pipeline, bindings);
@@ -626,7 +630,14 @@ export class GlassCompute {
       : skin;
     let batch = 0;
     for (let i = 0; i < total;) {
-      const warm = i ? 0 : WARMUP_ITERATIONS;
+      // An orbit source's window lives in each invocation's private memory,
+      // so a later skin batch refills it before plotting. Core-only batches
+      // carry no colors.
+      const warm = i
+        ? orbit && i < skin
+          ? orbit.steps
+          : 0
+        : WARMUP_ITERATIONS;
       const end = i < skin ? skin : total;
       const n = Math.min(gpu.software || inclusion ? 64 : 128, end - i);
       q.writeBuffer(
@@ -824,7 +835,7 @@ export class GlassCompute {
         frame,
         quality.light,
         core,
-        p.formula ? null : p.pointColor?.ramp,
+        p.formula ? null : p.pointColor?.source,
       ),
       true,
     );

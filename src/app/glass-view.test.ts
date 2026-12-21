@@ -247,7 +247,7 @@ describe("Glass documents", () => {
     };
     const height = view.picture(ramp, null, camera, 320, 240, false);
     const lut = buildColorModeLUT("height", ramp.colorGamma, "dusk");
-    expect(height.pointColor?.ramp.mode).toBe("height");
+    expect(height.pointColor?.source.mode).toBe("height");
     expect(height.pointColor?.palette).toHaveLength(256);
     expect(height.pointColor?.palette[255]).toEqual(Array.from(lut.slice(765)));
     expect(height.ball).toBe(classic.ball);
@@ -286,7 +286,53 @@ describe("Glass documents", () => {
       240,
       false,
     );
-    expect(first.pointColor?.ramp.mode).toBe("radius");
+    expect(first.pointColor?.source.mode).toBe("radius");
+    expect(turned.pointColor).toEqual(first.pointColor);
+  });
+
+  it("colors a map scene's orbit by Surface's trap values, Color speed and depth", () => {
+    const view = new GlassView();
+    const loaded = presetLoadState(initialState(true), "menger");
+    const scene = setGlass(
+      { ...loaded, surface: { ...loaded.surface, colorSpeed: 0.3 } },
+      { look: "colored", colorSource: "palette" },
+    );
+    const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 45);
+    const { pointColor } = view.picture(scene, null, camera, 320, 240, false);
+    const source = pointColor?.source;
+    if (!source || !("steps" in source)) throw new Error("no orbit source");
+    expect(source.decay).toBe(0.3);
+    expect(source.steps).toBe(9);
+    expect(source.values).toEqual(
+      scene.transforms.map((_, i) => i / (scene.transforms.length - 1)),
+    );
+    expect(pointColor?.palette).toHaveLength(256);
+  });
+
+  it("keeps a 4D map scene's orbit rings through a turn", () => {
+    const view = new GlassView();
+    const scene = setGlass(presetLoadState(initialState(true), "tesseract"), {
+      look: "sealed",
+      colorSource: "rings",
+    });
+    const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 45);
+    const first = view.picture(
+      scene,
+      { rotor: rotationMatrix4({}), slice: 0 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    const turned = view.picture(
+      scene,
+      { rotor: rotationMatrix4({ xw: 0.3 }), slice: 0.1 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    expect(first.pointColor?.source.center).toEqual([0, 0, 0, 0]);
     expect(turned.pointColor).toEqual(first.pointColor);
   });
 

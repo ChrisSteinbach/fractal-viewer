@@ -89,6 +89,8 @@ describe("Glass Scene color panel", () => {
       "glassColorSource",
       "glassRampPalette",
       "glassColorGammaSlider",
+      "glassOrbitPalette",
+      "glassColorSpeedSlider",
     ]) {
       expect(byId<HTMLInputElement>(id).disabled, id).toBe(true);
     }
@@ -132,5 +134,29 @@ describe("Glass Scene color panel", () => {
       'option[value="radius"]',
     );
     expect(radius?.textContent).toBe("By 4D Radius (warm→cool)");
+  });
+
+  it("shows Surface's palette and Color speed for a map scene's orbit trap", () => {
+    panel(glass("menger", { look: "colored", colorSource: "palette" }));
+    expect(hidden("glassOrbitPaletteRow")).toBe(false);
+    expect(hidden("glassColorSpeedRow")).toBe(false);
+    expect(hidden("glassRampPaletteRow")).toBe(true);
+    expect(hidden("glassColorGammaRow")).toBe(true);
+  });
+
+  it("shows Surface's palette without Color speed for 4D orbit rings", () => {
+    panel(glass("tesseract", { look: "sealed", colorSource: "rings" }));
+    expect(hidden("glassOrbitPaletteRow")).toBe(false);
+    expect(hidden("glassColorSpeedRow")).toBe(true);
+  });
+
+  it("presents the document's Surface palette and Color speed", () => {
+    const state = glass("menger", { look: "colored", colorSource: "palette" });
+    panel({
+      ...state,
+      surface: { ...state.surface, paletteId: "ember", colorSpeed: 0.25 },
+    });
+    expect(byId<HTMLSelectElement>("glassOrbitPalette").value).toBe("ember");
+    expect(byId("glassColorSpeedLabel").textContent).toBe("25%");
   });
 });

@@ -1656,6 +1656,11 @@ export function plotPoint(
  * survives. Omitted/absent, the loop is byte-identical to before the
  * parameter existed — same stream, same output, zero extra draws.
  *
+ * An optional `orbit` buffer, length `numPoints * 3`, receives each
+ * recorded iteration's ORBIT point: the point the next map is applied to,
+ * before the post-word and the lens bend its plotted copy. It consumes no
+ * draws; Glass walks it back to color a point by its recent orbit.
+ *
  * The per-run setup ({@link prepareChaosGame}) and per-iteration stepping
  * ({@link stepOrbit}, {@link plotPoint}) this function drives are exported so
  * another consumer — e.g. a histogram accumulator that needs the same
@@ -1670,6 +1675,7 @@ export function runChaosGame(
   iterationRng?: IterationRng,
   schedule: HybridSchedule | null = null,
   depthLift: DepthLift | null = null,
+  orbit: Float32Array | null = null,
 ): ChaosGameResult {
   if (transforms.length === 0 || numPoints <= 0) {
     return {
@@ -1890,6 +1896,13 @@ export function runChaosGame(
     // contract exactly (an escape-reseed re-fuses the entry pick). Inert
     // without chi rows.
     prevBase = escaped ? -1 : baseIdx;
+    // The orbit point itself, before the post-word and lens below bend the
+    // plotted copy: what a caller walking the orbit back needs.
+    if (orbit !== null) {
+      orbit[i * 3] = x;
+      orbit[i * 3 + 1] = y;
+      orbit[i * 3 + 2] = z;
+    }
 
     // --- inlined plotPoint(prepared, x, y, z, rng, aux) ----------------------
     // The plotted point is the orbit point, optionally bent by the schedule's

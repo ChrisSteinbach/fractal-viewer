@@ -7,9 +7,15 @@ import {
   glassFit,
   glassGrid,
   glassMeasure,
+  glassOrbitFrame,
   glassTint,
 } from "../../fractal/glass";
-import type { GlassLook, GlassPose, GlassSystem } from "../../fractal/glass";
+import type {
+  GlassColorSource,
+  GlassLook,
+  GlassPose,
+  GlassSystem,
+} from "../../fractal/glass";
 import {
   GLASS_STUDIO,
   glassAdvance,
@@ -31,7 +37,7 @@ import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
 import { initialState, setGlass, systemIsNonFlat } from "../state";
-import { glassColoringPalette, glassPointColoring } from "../glass-color";
+import { glassPointColor } from "../glass-view";
 
 interface View {
   eye: Vec3;
@@ -165,11 +171,11 @@ export function glassScene(
   };
 }
 
-/** A Colored scene made of maps, colored by the shared Height or Radius
- * ramp exactly as GlassView colors it. */
-export function glassRampScene(
+/** A Colored scene made of maps, colored by Height, Radius or an orbit
+ * source exactly as GlassView colors it. */
+export function glassColorScene(
   key: Preset,
-  mode: "height" | "radius",
+  source: Exclude<GlassColorSource, "transform">,
   width: number,
   height: number,
   software: boolean,
@@ -178,14 +184,14 @@ export function glassRampScene(
   if (picture.formula) throw new Error(`${key} is not made of maps`);
   const state = setGlass(presetLoadState(initialState(true), key), {
     look: "colored",
-    colorSource: mode,
+    colorSource: source,
   });
+  const fit = glassMeasure(picture.system);
   return {
     ...picture,
-    pointColor: {
-      ramp: glassMeasure(picture.system).ramps[mode],
-      palette: glassColoringPalette(glassPointColoring(state)),
-    },
+    pointColor: glassPointColor(state, picture.system, fit, () =>
+      glassOrbitFrame(picture.system, fit.ball),
+    ),
   };
 }
 

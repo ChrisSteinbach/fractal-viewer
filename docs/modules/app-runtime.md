@@ -269,7 +269,10 @@ they say more.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   The fit cache also holds both point ramps, measured on the fit cloud, so
-  a ramp choice never refits.
+  a ramp choice never refits, and, once an orbit source asks,
+  `glassOrbitFrame` (Surface's bound and walk depth). `glassPointColor`
+  builds a map scene's source: Surface's per-map trap values
+  (`surfaceTrapIndices`) and Color speed for the orbit sources.
   `main.ts` owns the current session, moving preview, cancellable settle,
   and GPU capture. The 4D slice uses Surface's world plane and shared
   anchor. The thumbnail reads the last Glass image. A captured keyframe
@@ -286,8 +289,8 @@ they say more.
   escape-time, bulb and Menger families, faces for sphairahedra,
   generations for the Vaults, the shared LUT for the orbit and ramp
   sources. Shape trap falls back to By Transform outside the forward
-  families. Map scenes take map colors or the Points ramp
-  (`buildColorModeLUT` over the shared ramp palette and contrast).
+  families. Map scenes take map colors, the Points ramp, or Surface's
+  palette for the orbit sources, all through `surfaceColorLUTFor`.
 - `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but
