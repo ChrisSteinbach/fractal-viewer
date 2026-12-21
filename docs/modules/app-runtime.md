@@ -271,12 +271,14 @@ they say more.
   the panel. `FlameBackdropViewRefresh` holds the ONE refresh rule: the view
   of the last request (camera, canvas size, 4D rotor and slice) must equal
   the live view, whatever moved it. Moving, it redraws at the motion cadence;
-  held still for 150ms, it requests the final view at once. Points only: the
-  live-camera Solid, Surface and Glass views re-place the image but do not
-  yet redraw it when the camera moves. A Points Save PNG first waits for the
-  background to match the view, holding the automatic orbit/tumble meanwhile
-  (not while recording). The timeline export runs the same follower on its
-  virtual clock. Gate: `scripts/flame-backdrop-view.verify.mjs`.
+  held still for 150ms, it requests the final view at once. Every render mode
+  runs it (`tickRender`). Points, 3D Solid and unlit Surface only repaint a
+  new image, so they follow a move; Glass and a lit Surface trace the image
+  and would restart on each one, and Flame and 4D Solid bake their pose, so
+  those four redraw only at rest (`flameBackdropRestOnly`). Every Save PNG
+  first waits for the background to match the view, holding the automatic
+  orbit/tumble meanwhile (not while recording). The timeline and motion clip
+  exports run the same follower on their virtual clock. Gate: `scripts/flame-backdrop-view.verify.mjs`.
 - `flame-gpu-backend.ts` — drives flame WGSL kernels inside the flame worker
   behind `FlameAccumBackend` seam. Error-scoped resource creation
   (`FlameGpuSizeError`). `destroy()` defers the real `device.destroy()`

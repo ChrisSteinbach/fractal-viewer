@@ -388,6 +388,16 @@ describe("FlameBackdropViewRefresh", () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a moving view alone when asked to redraw only at rest", () => {
+    const { clock, request, refresh } = follower();
+    expect(refresh.tick([1], true)).toBe(false);
+    clock.now += 10_000;
+    expect(refresh.tick([2], true)).toBe(false);
+    clock.now += FLAME_BACKDROP_VIEW_QUIET_MS;
+    expect(refresh.tick([2], true)).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it("contains a synchronous decorative request failure and backs off", () => {
     let now = 10;
     const request = vi.fn((): Promise<void> => {

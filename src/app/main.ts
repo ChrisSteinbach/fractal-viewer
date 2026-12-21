@@ -3408,15 +3408,9 @@ async function main(): Promise<void> {
           virtualNowMs = frameNowMs;
           tickLogic(frameNowMs);
           await cloudGenerator.settle();
-          if (state.background.mode === "flame") {
-            if (state.renderMode === "points") {
-              // The live loop's follower on the virtual clock, so a moving
-              // clip redraws its background at the same bounded cadence.
-              scene.applyCamera(orbit);
-              flameBackdropViewRefresh.tick(flameBackdropView());
-            }
-            await flameBackdropGenerator.settle();
-          }
+          // A Flame still keeps the camera it was entered with.
+          if (state.renderMode !== "flame") scene.applyCamera(orbit);
+          await followFlameBackdropFrame();
           // Frame-exactness for surface keyframes: the empty-space grid
           // arrives on a REAL-time worker against this VIRTUAL clock, so
           // whether a frame traces with or without it would otherwise depend
@@ -3794,7 +3788,7 @@ async function main(): Promise<void> {
         frameMs,
         maxFrames,
         totalFrames,
-        stepFrame: (frameNowMs) => {
+        stepFrame: async (frameNowMs) => {
           virtualNowMs = frameNowMs;
           const dt = frameMs / 1000;
           frameAwait = false;
@@ -3804,7 +3798,7 @@ async function main(): Promise<void> {
           // motion.
           if (gestures.gestureActive()) {
             stopRun();
-            return Promise.resolve();
+            return;
           }
           if (kind === "tumble") {
             fourDView.step(dt);
@@ -3870,7 +3864,7 @@ async function main(): Promise<void> {
             // volume is world-space (its camera is a raymarcher uniform),
             // both assembled per frame in renderFrame below.
           }
-          return Promise.resolve();
+          await followFlameBackdropFrame();
         },
         running: () => running,
         renderParked: () => false,
@@ -6300,7 +6294,7 @@ async function main(): Promise<void> {
 
   /** The view the delivered image was drawn for (`?backdropstate`). */
   let flameBackdropDeliveredView: readonly number[] | null = null;
-  /** Held while a Points Save PNG waits for its background, so the automatic
+  /** Held while a Save PNG waits for its background, so the automatic
    * orbit/tumble cannot turn the cloud past the picture being drawn. */
   let backdropCaptureHold = false;
 
@@ -6377,6 +6371,30 @@ async function main(): Promise<void> {
     },
     now: nowMs,
   });
+
+  /** Whether a new backdrop waits for the view to hold still. Solid's and
+   * plain Surface's compositors repaint one for free, so they follow a move
+   * as Points does. Glass and a lit Surface trace the image itself, so each
+   * one restarts their render; Flame and a 4D Solid bake their pose and take
+   * a new one only where a turn ends. */
+  function flameBackdropRestOnly(): boolean {
+    return (
+      state.renderMode === "glass" ||
+      state.renderMode === "flame" ||
+      (state.renderMode === "surface" &&
+        state.surface.lighting !== undefined) ||
+      (state.renderMode === "solid" && viewIs4D)
+    );
+  }
+
+  /** One clip-export step of the live loop's follower, on the virtual clock:
+   * a moving clip redraws its background at the same bounded cadence, and
+   * the frame waits for it. */
+  async function followFlameBackdropFrame(): Promise<void> {
+    if (state.background.mode !== "flame") return;
+    flameBackdropViewRefresh.tick(flameBackdropView());
+    await flameBackdropGenerator.settle();
+  }
 
   /** Wait until the backdrop is drawn for the view on screen. */
   async function settleFlameBackdropView(): Promise<void> {
@@ -8147,16 +8165,7 @@ async function main(): Promise<void> {
       predictedMs: null,
       cancellable: false,
       holdsSurfaceTracer: false,
-      capture: async () => {
-        // A recorder is filming this motion, so it is never paused for one.
-        backdropCaptureHold = !recorderActive;
-        try {
-          await settleFlameBackdropView();
-          return await scene.captureFrame(scale);
-        } finally {
-          backdropCaptureHold = false;
-        }
-      },
+      capture: () => scene.captureFrame(scale),
     };
   }
 
@@ -8255,6 +8264,10 @@ async function main(): Promise<void> {
           return;
         }
       }
+      // Then for the background to be drawn for this view. A recorder is
+      // filming the motion, so it is never paused for one.
+      backdropCaptureHold = !recorderActive;
+      await settleFlameBackdropView();
       const image = await plan.capture(run);
       // A cancelled capture resolves null on every arm, which is also how
       // a refused encode resolves — the caller is the only one who knows
@@ -8295,6 +8308,7 @@ async function main(): Promise<void> {
       );
     } finally {
       surfaceCaptureFlight = false;
+      backdropCaptureHold = false;
       // Re-enable BEFORE the modal closes: hideExportProgress restores
       // focus to whatever held it when the modal opened — usually this
       // very button — and focusing a disabled button silently drops focus
@@ -10228,12 +10242,12 @@ async function main(): Promise<void> {
       if (fourDTween.active) advanceFourDPose(0);
       scene.setRot4(fourDView.matrix());
     }
+    // Glass traces its own camera, but the backdrop is drawn from the
+    // scene's, so the two must stay the same view.
+    scene.applyCamera(orbit);
     if (force || scene.needsRender || recorderActive) {
       if (glassSession.hasFirstFrame) scene.renderGlass();
-      else {
-        scene.applyCamera(orbit);
-        scene.render();
-      }
+      else scene.render();
     }
 
     const device = flight.device;
@@ -10396,6 +10410,10 @@ async function main(): Promise<void> {
           const device = await flight.ready;
           await flight.drawing;
           if (glassFlight !== flight || run.cancelled) return null;
+          // savePng has just waited for the background drawn for this view.
+          if (picture.settings.surroundings === "scene") {
+            picture.frame.backgroundImage = scene.centeredGlassBackdropImage();
+          }
           picture.quality = glassQuality(
             picture.formula?.fourD ?? picture.system.fourD,
             device.gpu.software,
@@ -16191,6 +16209,21 @@ async function main(): Promise<void> {
 
   function tickRender(now: number, force: boolean): void {
     tickRenderModes(now, force);
+    // Redraw the decorative image for the view just applied, in every mode.
+    // Realtime only: a clip export follows the view in its own step, BEFORE
+    // this, and must not launch a new asynchronous job after that frame's
+    // settle point. A capture holding the tracer has its background already.
+    if (
+      !force &&
+      offlineExport === null &&
+      motionExportStop === null &&
+      !surfaceCaptureFlight
+    ) {
+      flameBackdropViewRefresh.tick(
+        flameBackdropView(),
+        flameBackdropRestOnly(),
+      );
+    }
     // A dip's opaque veil changes every frame even when nothing traced.
     scene.finishVeilFrame();
   }
@@ -16224,6 +16257,7 @@ async function main(): Promise<void> {
           motionExportStop === null &&
           offlineExport === null &&
           !evolutionModalOpen &&
+          !backdropCaptureHold &&
           !gestures.gestureActive() &&
           !cameraTween.poseGliding
         ) {
@@ -16595,10 +16629,6 @@ async function main(): Promise<void> {
         ) * state.glowBrightness,
       );
     }
-    // Redraw the decorative image for the view just applied. Realtime only:
-    // an offline export follows the view in its own step, BEFORE this, and
-    // must not launch a new asynchronous job after that frame's settle point.
-    if (!force) flameBackdropViewRefresh.tick(flameBackdropView());
     // The "Watch it build" replay: while one is active, draw only the
     // buffer's first `revealed` points (generation order — see
     // scene.setDrawCount), ride the cursor on the newest landing (re-posed
