@@ -10163,6 +10163,11 @@ export class FractalScene {
       : undefined;
   }
 
+  /** {@link glassBackdropImage} placed for a capture's centered camera. */
+  centeredGlassBackdropImage(): TraceBackgroundImage | undefined {
+    return this.withCenteredProjection(() => this.glassBackdropImage(), false);
+  }
+
   /** The source the final compositor should show right now. */
   private currentSurfaceBackground(
     width = this.viewportWidth,

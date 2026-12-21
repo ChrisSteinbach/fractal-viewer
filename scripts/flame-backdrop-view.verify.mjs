@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Built-app gate: the Points "Flame background" stays lined up with the
+/** Built-app gate: the "Flame background" stays lined up with the
  * cloud (record: docs/modules/app-runtime.md's `flame-backdrop-generator`).
  *
  * In 3D and native 4D it turns and zooms the view by hand (and turns the
@@ -8,7 +8,9 @@
  * that the delivered background was drawn from the live view and that the
  * part of it on the canvas is the part the live projection looks at. The PNG
  * is read at the moment the app encodes it, when the projection must be the
- * centered one with the panel lifted.
+ * centered one with the panel lifted. Then, in Solid, Surface, Glass and
+ * Flame, it turns the view again and saves a PNG straight after. Surface
+ * and Glass must save the same picture with the panel open and closed.
  *
  *   npm run build && npm run preview &
  *   node scripts/flame-backdrop-view.verify.mjs [--mode=sw|x11::0] [--url=...]
@@ -16,10 +18,16 @@
  * Frames and PNGs land in scripts/out/flame-backdrop-view/ for eyeballing.
  */
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
-import { loadPreset, openApp } from "./lib/sphere-inversion-gate.mjs";
+import {
+  differingFraction,
+  loadPreset,
+  openApp,
+  openPanelSection,
+  waitSettled,
+} from "./lib/sphere-inversion-gate.mjs";
 
 const args = new Map(
   process.argv.slice(2).map((arg) => {
@@ -32,7 +40,7 @@ const url = String(args.get("url") ?? "https://localhost:4173").replace(
   "",
 );
 const mode = args.get("mode") ?? "sw";
-const timeout = Number(args.get("timeout") ?? 60_000);
+const timeout = Number(args.get("timeout") ?? 120_000);
 const viewport = { width: 1000, height: 600 };
 /** The panel's fixed desktop width (CSS px). */
 const PANEL = 300;
@@ -106,7 +114,7 @@ async function togglePanel(page) {
 }
 
 /** Save a PNG and check the background it was encoded with. */
-async function save(page, scale, file, where) {
+async function save(page, scale, file, where, centered = true) {
   await page.evaluate((value) => {
     window.__encodes.length = 0;
     const select = document.getElementById("exportScale");
@@ -121,14 +129,47 @@ async function save(page, scale, file, where) {
   const [png] = encodes;
   assert.equal(png.width, viewport.width * scale, `${where}: size`);
   assertAligned(png, where);
-  assert.deepEqual(png.live, { left: 0, width: 1 }, `${where}: centered`);
+  if (centered) {
+    assert.deepEqual(png.live, { left: 0, width: 1 }, `${where}: centered`);
+  }
+}
+
+async function enterMode(page, name) {
+  const button = `#mode${name}Btn`;
+  await page.waitForFunction(
+    (selector) => {
+      const b = document.querySelector(selector);
+      return b && !b.disabled && b.getAttribute("aria-disabled") !== "true";
+    },
+    button,
+    { timeout },
+  );
+  await page.click(button);
+  await page.waitForFunction(
+    (wanted) => window.__surfaceState().mode === wanted,
+    name.toLowerCase(),
+    { timeout },
+  );
+}
+
+/** Wait for a finished picture where the mode says when it has one. */
+async function waitRendered(page, name) {
+  if (name === "Surface") {
+    assert((await waitSettled(page, timeout)).ok, "Surface settles");
+  } else if (name === "Glass") {
+    await page.waitForFunction(() => window.__glassState().settled, null, {
+      timeout,
+    });
+  } else {
+    await page.waitForTimeout(1500);
+  }
 }
 
 async function runDimension(browser, preset, fourD) {
   const label = fourD ? "4d" : "3d";
   const { page, context, errors } = await openApp(browser, {
     url,
-    query: "backdropstate",
+    query: "backdropstate&glassstate&surfacesamples=1",
     contextOptions: { viewport, acceptDownloads: true },
     initScripts: [[ENCODE_RECORDER]],
   });
@@ -182,6 +223,62 @@ async function runDimension(browser, preset, fourD) {
   assert.deepEqual(closed.view, open.view, `${label}: the panel is no move`);
   await page.screenshot({ path: `${out}/${label}-panel-closed.png` });
   await save(page, 1, `${label}-png-panel-closed`, `${label} PNG, closed`);
+
+  // The other renderers, panel open again.
+  await togglePanel(page);
+  last = await settle(page, `${label} panel reopened`);
+  for (const name of ["Solid", "Surface", "Glass", "Flame"]) {
+    const started = Date.now();
+    await enterMode(page, name);
+    if (name === "Glass") {
+      await openPanelSection(page, "glassSection");
+      await page.selectOption("#glassSurroundings", "scene");
+    }
+    last = await settle(page, `${label} ${name}`);
+    const where = `${label}-${name.toLowerCase()}`;
+    // Flame's camera is frozen; only its fourth axis turns.
+    if (name !== "Flame") {
+      await moved(`${name} turn`, () => drag(page, 70, 20));
+    }
+    if (fourD) {
+      await moved(`${name} 4D turn`, () => drag(page, 60, 30, true));
+    }
+    if (mode === "sw" && name !== "Solid") {
+      // None of these finishes at this size in software in two minutes,
+      // whatever the background, so their finished pictures are the GPU run's.
+      log(`${label} ${name}: background follows; PNG SKIPPED on software`);
+      continue;
+    }
+    await waitRendered(page, name);
+    await page.screenshot({ path: `${out}/${where}.png` });
+    if (name !== "Flame") await drag(page, -40, 10);
+    await save(
+      page,
+      1,
+      `${where}-png`,
+      `${label} ${name} PNG`,
+      name === "Solid",
+    );
+    last = await settle(page, `${label} ${name} after the PNG`);
+    if (name === "Surface" || name === "Glass") {
+      // These two composite the background before the encode, so the state
+      // says nothing about it. The pixels do: the panel must leave no trace.
+      await togglePanel(page);
+      await settle(page, `${label} ${name} panel closed`);
+      await save(page, 1, `${where}-png-closed`, `${label} ${name}`, false);
+      const png = (file) => readFileSync(`${out}/${where}-${file}.png`);
+      const differing = await differingFraction(
+        page,
+        png("png"),
+        png("png-closed"),
+      );
+      log(`${label} ${name}: panel open and closed PNGs differ by`, differing);
+      assert(differing < 0.01, `${label} ${name}: the panel shows in the PNG`);
+      await togglePanel(page);
+      last = await settle(page, `${label} ${name} panel reopened`);
+    }
+    log(`${label} ${name}: ok (${Date.now() - started} ms)`);
+  }
 
   assert.deepEqual(errors, [], `${label}: errors`);
   await context.close();

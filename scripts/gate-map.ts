@@ -143,7 +143,7 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
-    // The Points flame background against the live view, the panel and the
+    // The flame background against the live view, the panel and the
     // saved PNG (3D and 4D).
     name: "flame-backdrop-view",
     kind: "gate",

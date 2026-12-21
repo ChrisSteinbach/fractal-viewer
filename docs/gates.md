@@ -75,14 +75,16 @@ shows the note, and joins on the next edit. Frames land in
 `scripts/out/scene-floor/`. Record: `docs/modules/app-document-ui.md`'s
 `state` entry.
 
-The Points flame background (built app): `node
+The flame background (built app): `node
 scripts/flame-backdrop-view.verify.mjs --mode=x11::0` (`--mode=sw` for
 SwiftShader behavior). In 3D (Menger Sponge) and native 4D (Hyper-Menger
 Sponge) it turns and zooms by hand, turns the fourth axis in 4D, toggles the
 panel, and saves 1× and 2× PNGs, one straight after a drag. It reads
 `?backdropstate`, not pixels: the delivered background must be drawn from
 the live view and placed for the live projection, and at the moment a PNG is
-encoded that projection must be the centered one. Frames land in
+encoded that projection must be the centered one. It then turns the view and
+saves a PNG in Solid, Surface, Glass and Flame. `--mode=sw` skips the Surface, Glass
+and Flame PNGs, which only the real driver settles in time. Frames land in
 `scripts/out/flame-backdrop-view/`. Record: `docs/modules/app-runtime.md`'s
 `flame-backdrop-generator` entry.
 

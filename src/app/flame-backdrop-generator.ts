@@ -226,8 +226,10 @@ export class FlameBackdropViewRefresh {
   }
 
   /** Poll once per explorer frame with the live view, or null while no
-   * backdrop should be drawn. Returns true exactly when it starts work. */
-  tick(view: readonly number[] | null): boolean {
+   * backdrop should be drawn. `restOnly` waits for the view to hold still,
+   * for renderers where every new image restarts expensive work. Returns true
+   * exactly when it starts work. */
+  tick(view: readonly number[] | null, restOnly = false): boolean {
     if (view === null) {
       this.lastSeen = null;
       return false;
@@ -241,7 +243,10 @@ export class FlameBackdropViewRefresh {
     const atRest = now - this.changedAtMs >= FLAME_BACKDROP_VIEW_QUIET_MS;
     if (
       !atRest &&
-      (this.awaitingSettle || this.deps.busy() || now < this.nextEligibleMs)
+      (restOnly ||
+        this.awaitingSettle ||
+        this.deps.busy() ||
+        now < this.nextEligibleMs)
     ) {
       return false;
     }
