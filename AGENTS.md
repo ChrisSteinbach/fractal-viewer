@@ -334,7 +334,7 @@ Read the named file's entry before changing a module.
   `block-motion`, `block-view`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-source`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

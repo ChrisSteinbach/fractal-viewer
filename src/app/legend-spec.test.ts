@@ -12,7 +12,15 @@ import {
   sierpinskiTetrahedron,
 } from "../fractal/presets";
 import { transformColors } from "../fractal/color";
-import { setSphereInversion, setSphairahedron } from "./state";
+import {
+  setGlass,
+  setRenderMode,
+  setSphereInversion,
+  setSphairahedron,
+} from "./state";
+import { presetLoadState } from "./preset-load";
+import type { Preset } from "../fractal/presets";
+import type { GlassSettings } from "../fractal/glass";
 import { PRESET_SPHAIRAHEDRONS } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { to255 } from "../fractal/vec";
@@ -1042,5 +1050,106 @@ describe("deriveLegend sphairahedron subject key", () => {
       ),
     );
     expect(captions(spec)).toEqual(["seed", "gen 1", "gen 4"]);
+  });
+});
+
+describe("Glass legend", () => {
+  function glass(preset: Preset, settings: GlassSettings = {}): AppState {
+    return setGlass(
+      setRenderMode(presetLoadState(initialState(true), preset), "glass"),
+      settings,
+    );
+  }
+
+  it("hides for Clear and for a fully faded Colored coating", () => {
+    expect(legendOf(glass("swirl"))).toEqual({ kind: "hidden" });
+    expect(
+      legendOf(glass("swirl", { look: "colored", colorStrength: 0 })),
+    ).toEqual({ kind: "hidden" });
+  });
+
+  it("hides for exact sphere inversion even with a Colored look left over", () => {
+    expect(legendOf(glass("glassPearls", { look: "colored" }))).toEqual({
+      kind: "hidden",
+    });
+    expect(legendOf(glass("glassPearls4", { look: "sealed" }))).toEqual({
+      kind: "hidden",
+    });
+  });
+
+  it("keys map colors for Colored and Sealed scenes made of maps", () => {
+    const state = glass("swirl", { look: "colored" });
+    const chips = transformColors(
+      state.transforms.length,
+      state.transforms.map((map) => map.colorIndex),
+    ).map(([r, g, b]) => ({
+      kind: "swatch",
+      color: `rgb(${to255(r)}, ${to255(g)}, ${to255(b)})`,
+    }));
+    expect(items(legendOf(state))).toEqual(chips);
+    expect(items(legendOf(glass("swirl", { look: "sealed" })))).toEqual(chips);
+  });
+
+  it("draws the shared Height ramp for Sealed in 3D", () => {
+    const state = {
+      ...glass("swirl", { look: "sealed", colorSource: "height" }),
+      rampPaletteId: "sunset" as const,
+      colorGamma: 1.5,
+    };
+    const legend = bar(legendOf(state));
+    const lut = buildColorModeLUT("height", 1.5, "sunset");
+    expect(legend.gradient).toContain(lutRgb(lut, 0));
+    expect(legend.gradient).toContain(lutRgb(lut, 255));
+    expect([legend.low, legend.high]).toEqual(["low", "high"]);
+  });
+
+  it("draws the Radius ramp for a native 4D scene", () => {
+    const legend = bar(
+      legendOf(glass("tesseract", { look: "colored", colorSource: "radius" }), {
+        nonFlat: true,
+      }),
+    );
+    expect([legend.low, legend.high]).toEqual(["center", "edge"]);
+  });
+
+  it("follows Surface's palette source on a formula scene", () => {
+    const state = glass("mandelboxClassic", { look: "colored" });
+    const palette = {
+      ...state,
+      surface: {
+        ...state.surface,
+        colorSource: "palette" as const,
+        paletteId: "sunset" as const,
+      },
+    };
+    const legend = bar(legendOf(palette));
+    expect(legend.mid).toBe("sunset palette");
+    expect(legend.gradient).toContain(lutRgb(surfaceColorLUT(palette)!, 0));
+  });
+
+  it("keys one chip for an escape chain colored By Transform", () => {
+    const state = glass("mandelboxClassic", { look: "sealed" });
+    expect(items(legendOf(state))).toHaveLength(1);
+  });
+
+  it("falls back to the transform chip when the formula has no live trap", () => {
+    const state = glass("mengerCarve", { look: "colored" });
+    const trap = {
+      ...state,
+      surface: { ...state.surface, colorSource: "shapeTrap" as const },
+    };
+    expect(legendOf(trap)).toEqual(legendOf(state));
+    expect(items(legendOf(state))).toHaveLength(1);
+  });
+
+  it("keys sphairahedron faces and Vault generations as Surface does", () => {
+    for (const preset of ["sphairaQuasisphere", "inversionVault4"] as const) {
+      const state = glass(preset, { look: "colored" });
+      expect(legendOf(state), preset).toEqual(
+        legendOf({ ...state, renderMode: "surface" }),
+      );
+    }
+    const vault = items(legendOf(glass("inversionVault4", { look: "sealed" })));
+    expect(vault[0]).toEqual({ kind: "label", text: "seed" });
   });
 });

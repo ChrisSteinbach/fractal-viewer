@@ -312,6 +312,11 @@ they say more.
   EVERY POINT OFFERS A COST TO ITS EIGHT NEAREST CELLS. One point kept per
   cell shimmers in a 4D turn, and more points do not cure it. The distance
   from the slice enters as `dw²`, measured under the bare rotor.
+  `glassMeasure` returns the fit with the Height and Radius ramps from the
+  same cloud, in the object's frame (Points' definitions: raw Y; radius
+  from the origin in 3D, from the 4D bounding-box center in 4D). A ramp
+  label is a 256-entry table index in the map-number bits; absent
+  `colorSource` is By Transform.
 - `glass-core.ts` — the Sealed inclusion in both dimensions. Lattice sites
   retain the maximum of the spatial footprint weighted by distance to the
   slice, packed as eight four-bit values per word. A settled close-up places
@@ -333,8 +338,10 @@ they say more.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
-  (464 bytes). All original offsets retain their layout. The appended
+  (496 bytes). All original offsets retain their layout. The appended
   lanes carry floor albedo, camera shift, the backdrop-image flag and the
-  shared pentagrid wire, then the Sealed core at byte 432. Flame and Surface
+  shared pentagrid wire, then the Sealed core at byte 432, then the point
+  ramp (center, offset, scale, mode) at byte 464. Mode 0 keeps the map
+  number, so an absent ramp deposits exactly as before. Flame and Surface
   buffers retain their own layouts.
   Pinned by `npm run bench:gpu -- --glass-only`.

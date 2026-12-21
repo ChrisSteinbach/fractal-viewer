@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { Ui } from "./ui";
+import type { UiHandlers } from "./ui";
+import { initialState, setGlass, setRenderMode } from "./state";
+import type { AppState } from "./state";
+import { presetLoadState } from "./preset-load";
+import type { Preset } from "../fractal/presets";
+import type { GlassSettings } from "../fractal/glass";
+import indexHtml from "./index.html?raw";
+
+/** Glass's Scene color in the panel: which editor shows for which subject,
+ * and how a Clear or exact scene keeps it dormant (docs/panel-ia.md). */
+const parsed = new DOMParser().parseFromString(indexHtml, "text/html");
+
+afterEach(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
+
+function panel(state: AppState): Ui {
+  document.body.replaceChildren();
+  for (const node of Array.from(parsed.body.children)) {
+    if (node.tagName === "SCRIPT") continue;
+    document.body.appendChild(document.importNode(node, true));
+  }
+  const ui = new Ui(document);
+  ui.bind(new Proxy({} as UiHandlers, { get: () => vi.fn() }));
+  ui.updateLabels(state);
+  return ui;
+}
+
+function glass(preset: Preset, settings: GlassSettings = {}): AppState {
+  return setGlass(
+    setRenderMode(presetLoadState(initialState(true), preset), "glass"),
+    settings,
+  );
+}
+
+const byId = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+const hidden = (id: string) => byId(id).classList.contains("hidden");
+
+describe("Glass Scene color panel", () => {
+  it("shows Glass's own section for a scene made of maps", () => {
+    panel(glass("swirl", { look: "colored" }));
+    expect(hidden("glassColorSection")).toBe(false);
+    expect(hidden("surfaceColorSection")).toBe(true);
+    expect(byId<HTMLSelectElement>("glassColorSource").disabled).toBe(false);
+    expect(hidden("glassColorNote")).toBe(true);
+  });
+
+  it("shows Surface's section for a formula scene, without Color speed", () => {
+    const state = glass("mandelboxClassic", { look: "sealed" });
+    panel({
+      ...state,
+      surface: { ...state.surface, colorSource: "palette" },
+    });
+    expect(hidden("glassColorSection")).toBe(true);
+    expect(hidden("surfaceColorSection")).toBe(false);
+    expect(hidden("surfacePaletteRow")).toBe(false);
+    expect(hidden("surfaceColorSpeedRow")).toBe(true);
+    expect(hidden("surfaceColorGlassNote")).toBe(true);
+  });
+
+  const shapeTrapOption = () =>
+    byId<HTMLSelectElement>("surfaceColorSource").querySelector(
+      'option[value="shapeTrap"]',
+    ) as HTMLOptionElement;
+
+  it("offers Shape trap in Glass for an escape-time chain", () => {
+    panel(glass("mandelboxPeace", { look: "colored" }));
+    expect(shapeTrapOption().disabled).toBe(false);
+  });
+
+  it("disables Shape trap in Glass for a Menger carve, which cannot evaluate it", () => {
+    panel(glass("mengerCarve", { look: "colored" }));
+    expect(shapeTrapOption().disabled).toBe(true);
+  });
+
+  it("keeps Shape trap enabled for the same Menger carve in Surface", () => {
+    panel(setRenderMode(glass("mengerCarve"), "surface"));
+    expect(shapeTrapOption().disabled).toBe(false);
+  });
+
+  it("keeps a map scene's Clear colors visible but disabled beside the reason", () => {
+    panel(glass("swirl", { colorSource: "height" }));
+    expect(hidden("glassColorSection")).toBe(false);
+    expect(hidden("glassColorNote")).toBe(false);
+    for (const id of [
+      "glassColorSource",
+      "glassRampPalette",
+      "glassColorGammaSlider",
+    ]) {
+      expect(byId<HTMLInputElement>(id).disabled, id).toBe(true);
+    }
+  });
+
+  it("disables a formula scene's Clear colors and describes them by the reason", () => {
+    panel(glass("mandelboxClassic"));
+    expect(byId<HTMLSelectElement>("surfaceColorSource").disabled).toBe(true);
+    expect(byId("surfaceColorGlassNote").textContent).toMatch(/Clear glass/);
+    expect(byId("surfaceColorSource").getAttribute("aria-describedby")).toBe(
+      "surfaceColorGlassNote",
+    );
+  });
+
+  it("disables Surface's colors for exact sphere inversion with a stale Colored look", () => {
+    panel(glass("glassPearls", { look: "colored" }));
+    expect(hidden("glassColorSection")).toBe(true);
+    expect(hidden("surfaceColorSection")).toBe(false);
+    expect(byId<HTMLSelectElement>("surfaceColorSource").disabled).toBe(true);
+    expect(byId("surfaceColorGlassNote").textContent).toMatch(/always clear/);
+  });
+
+  it("re-enables Surface's colors in Surface after a dormant Glass view", () => {
+    const ui = panel(glass("mandelboxClassic"));
+    ui.updateLabels(setRenderMode(glass("mandelboxClassic"), "surface"));
+    expect(byId<HTMLSelectElement>("surfaceColorSource").disabled).toBe(false);
+    expect(hidden("surfaceColorGlassNote")).toBe(true);
+  });
+
+  it("hides the ramp rows for By Transform", () => {
+    panel(glass("swirl", { look: "colored" }));
+    expect(hidden("glassRampPaletteRow")).toBe(true);
+    expect(hidden("glassColorGammaRow")).toBe(true);
+  });
+
+  it("shows the ramp rows for Radius and names it 4D Radius in 4D", () => {
+    panel(glass("tesseract", { look: "colored", colorSource: "radius" }));
+    expect(hidden("glassRampPaletteRow")).toBe(false);
+    expect(hidden("glassColorGammaRow")).toBe(false);
+    const radius = byId("glassColorSource").querySelector(
+      'option[value="radius"]',
+    );
+    expect(radius?.textContent).toBe("By 4D Radius (warm→cool)");
+  });
+});

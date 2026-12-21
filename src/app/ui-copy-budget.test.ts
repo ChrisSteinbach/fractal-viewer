@@ -16,6 +16,7 @@ import {
   foldChain,
   gearworks,
   hybridChainCube,
+  mandelboxClassic,
   mandelboxKifs,
   swirlPentatopeLens,
 } from "../fractal/presets";
@@ -226,6 +227,29 @@ function walkCases(): WalkCase[] {
     {
       label: "Glass",
       state: stateWith({ renderMode: "glass", glass: { look: "colored" } }),
+    },
+    {
+      label: "Glass Clear, ramp colors dormant",
+      state: stateWith({
+        renderMode: "glass",
+        glass: { colorSource: "height" },
+      }),
+    },
+    {
+      label: "Glass formula Clear",
+      state: stateWith({ renderMode: "glass", transforms: mandelboxClassic() }),
+    },
+    {
+      label: "Glass exact sphere inversion",
+      state: setSphereInversion(
+        stateWith({ renderMode: "glass", glass: { look: "colored" } }),
+        {
+          arrangement: "oct6",
+          radiusFraction: 0.99,
+          seed: { kind: "ball", size: 0.28 },
+          depth: 3,
+        },
+      ),
     },
     {
       label: "shape trap (surface escape)",

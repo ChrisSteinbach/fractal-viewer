@@ -1,5 +1,6 @@
 import { rotationMatrix4 } from "./affine4";
 import {
+  compactGlass,
   depositGlass,
   glassBall,
   glassBlur,
@@ -8,12 +9,15 @@ import {
   glassGrid,
   glassNearest,
   glassPalette,
+  glassRamp,
+  glassRampLabel,
   glassSeeds,
   glassTint,
   glassVolume,
   GLASS_EMPTY,
   GLASS_LABEL_BITS,
   GLASS_LABEL_MASK,
+  type GlassCloud,
 } from "./glass";
 import { glassPointKernel, packGlassGenerator } from "./glass-gpu";
 import {
@@ -295,5 +299,73 @@ describe("rounded glass transport", () => {
     expect(color[0]).toBeLessThan(color[2]);
     expect(color[0]).toBeGreaterThan(0.78);
     expect(color[2]).toBeLessThan(1);
+  });
+});
+
+describe("glass point color ramps", () => {
+  /** Three points on a vertical line, all from map 0. */
+  function line(w?: number[]): GlassCloud {
+    return {
+      positions: new Float32Array([0, -1, 0, 0, 1, 0, 0, 3, 0]),
+      w: w && new Float32Array(w),
+      transformIndices: new Uint8Array(3),
+      visible: null,
+    };
+  }
+
+  it("stores only a non-default color source", () => {
+    expect(compactGlass({ colorSource: "height" })).toEqual({
+      colorSource: "height",
+    });
+    expect(compactGlass({ colorSource: "radius" })).toEqual({
+      colorSource: "radius",
+    });
+    expect(compactGlass({ colorSource: "transform" })).toBeUndefined();
+    expect(compactGlass({ colorSource: "position" })).toBeUndefined();
+  });
+
+  it("spans Height over the cloud's raw Y like Points", () => {
+    const ramp = glassRamp(line(), "height");
+    expect(glassRampLabel(ramp, 0, -1, 0, 0)).toBe(0);
+    expect(glassRampLabel(ramp, 0, 1, 0, 0)).toBe(128);
+    expect(glassRampLabel(ramp, 0, 3, 0, 0)).toBe(255);
+    expect(glassRampLabel(ramp, 9, 9, 9, 9)).toBe(255);
+  });
+
+  it("measures 3D Radius from the origin like Points", () => {
+    const ramp = glassRamp(line(), "radius");
+    expect(ramp.center).toEqual([0, 0, 0, 0]);
+    expect(glassRampLabel(ramp, 0, 1, 0, 0)).toBe(0);
+    expect(glassRampLabel(ramp, 3, 0, 0, 0)).toBe(255);
+  });
+
+  it("measures 4D Radius from the cloud's 4D centre like 4D Points", () => {
+    const ramp = glassRamp(line([2, 2, 2]), "radius");
+    expect(ramp.center).toEqual([0, 1, 0, 2]);
+    expect(glassRampLabel(ramp, 0, 1, 0, 2)).toBe(0);
+    expect(glassRampLabel(ramp, 0, 3, 0, 2)).toBe(255);
+  });
+
+  it("offers ramp labels in place of map labels at every 4D pose", () => {
+    const cloud = line([0, 0, 0]);
+    const ramp = glassRamp(cloud, "height");
+    const ball = {
+      center: [0, 1, 0, 0] as [number, number, number, number],
+      radius: 3,
+      extent: 3,
+    };
+    const labels = (rotor: number[]) => {
+      const pose = { rotor, slice: 0 };
+      const grid = glassGrid(ball, pose, {}, 48);
+      return new Set(
+        Array.from(glassSeeds(grid, cloud, pose, ramp))
+          .filter((key) => key !== GLASS_EMPTY)
+          .map((key) => key & GLASS_LABEL_MASK),
+      );
+    };
+    expect(labels(rotationMatrix4({}))).toEqual(new Set([0, 128, 255]));
+    expect(labels(rotationMatrix4({ xw: 0.4 }))).toEqual(
+      new Set([0, 128, 255]),
+    );
   });
 });

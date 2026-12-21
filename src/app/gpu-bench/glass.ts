@@ -16,10 +16,11 @@ import {
   glassGrid,
   glassNearest,
   glassPalette,
+  glassRampLabel,
   glassSeeds,
   glassVolume,
 } from "../../fractal/glass";
-import type { GlassGrid } from "../../fractal/glass";
+import type { GlassGrid, GlassRamp } from "../../fractal/glass";
 import {
   glassFormulaSeeds,
   glassNormalFootprint,
@@ -37,6 +38,7 @@ import {
   GLASS_FIELD,
   GLASS_FIXED_SEEDS,
   GLASS_FIXED_CORE,
+  GLASS_FIXED_LABELS,
   GLASS_NEAREST,
   GLASS_SHADOW,
   GLASS_TEXTURE,
@@ -67,8 +69,14 @@ import {
   type GlassDevice,
   type GlassPicture,
 } from "../glass-compute";
-import { GLASS_FORMULA_FIXTURES, glassScene } from "./glass-scenes";
+import {
+  GLASS_FORMULA_FIXTURES,
+  glassRampScene,
+  glassScene,
+} from "./glass-scenes";
 
+/** Measured before it was set: see docs/rounded-glass.md's Scene color. */
+const RAMP_COLOR_LIMIT = 0.03;
 const RAYS = 64;
 /** Two bends per ray at three vec4 each, then the light at one floor spot. */
 const ANSWER = 7;
@@ -94,6 +102,11 @@ const LIMIT = {
   /** Display units of 255: the whole picture, then its worst 4x4 block. */
   pictureMean: 0.9,
   pictureBlock: 18,
+  /** Ramp table entries between the f32 and f64 labels of one point. */
+  rampLabel: 1,
+  /** Mean color channel difference near two ramp-colored skins grown from
+   * unrelated points. */
+  rampColor: RAMP_COLOR_LIMIT,
 } as const;
 
 function within(value: number, limit: number, stage: string): number {
@@ -419,21 +432,36 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
       raw: unpackVolume(await engine.gpu.readVolume("raw", grid.size)),
     })));
   let coreRays = 0;
+  const { pointColor } = picture;
   const seeds = formula
     ? glassFormulaSeeds(grid, formula.oracle(pose))
-    : glassSeeds(grid, glassCloud(system, quality.points, 99), pose);
+    : glassSeeds(
+        grid,
+        glassCloud(system, quality.points, 99),
+        pose,
+        pointColor?.ramp,
+      );
   const theirs = glassVolume(
     grid,
     seeds,
-    formula?.palette ?? glassPalette(system),
+    formula?.palette ?? pointColor?.palette ?? glassPalette(system),
   ).volume;
   const gaps: number[] = [];
   const unit = grid.radius / grid.h;
+  let colorSum = 0;
   for (let i = 3; i < ours.length; i += 4)
-    if (Math.abs(theirs[i]) * unit < 1)
+    if (Math.abs(theirs[i]) * unit < 1) {
       gaps.push(Math.abs(ours[i] - theirs[i]) * unit);
+      for (let k = 1; k <= 3; k++)
+        colorSum += Math.abs(ours[i - k] - theirs[i - k]) / 3;
+    }
   if (gaps.length < 200)
     throw new Error("Glass agreement found almost no skin");
+  // A smooth ramp colors neighbouring points alike, so two skins grown
+  // from unrelated points must agree in color as well as in shape.
+  const rampColor =
+    pointColor &&
+    within(colorSum / gaps.length, LIMIT.rampColor, "ramp color near skin");
   gaps.sort((x, y) => x - y);
 
   // The picture stage starts from the GPU's own skin: it judges the light.
@@ -538,6 +566,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
   return {
     cells: gaps.length,
     coreRays,
+    rampColor,
     chainMiddle: within(
       gaps[gaps.length >> 1],
       LIMIT.chainMiddle,
@@ -554,6 +583,71 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
       LIMIT.pictureBlock,
       "picture, worst block",
     ),
+  };
+}
+
+/** The point labels under each ramp, on fixed intrinsic points: map
+ * indices without a ramp, then Height, Radius from the origin as in 3D, and
+ * Radius from an off-origin 4D centre. */
+async function fixedLabels(gpu: GlassDevice, frame: GlassFrame) {
+  const grid = glassGrid(
+    { center: [0, 0, 0, 0], radius: 1, extent: 1 },
+    null,
+    {},
+    16,
+  );
+  const count = 1024;
+  const rng = mulberry32(11);
+  const points = new Float32Array(count * 8);
+  const maps = new Uint32Array(points.buffer);
+  for (let i = 0; i < count; i++) {
+    // Every fourth point keeps w at zero, as a 3D cloud does.
+    const w = i % 4 ? 4 * rng() - 2 : 0;
+    points.set([4 * rng() - 2, 4 * rng() - 2, 4 * rng() - 2, w], i * 8);
+    maps[i * 8 + 4] = i % 7;
+  }
+  const ramps: (GlassRamp | null)[] = [
+    null,
+    { mode: "height", center: [0, 0, 0, 0], lo: -1.5, scale: 1 / 3 },
+    { mode: "radius", center: [0, 0, 0, 0], lo: 0.2, scale: 1 / 2.5 },
+    { mode: "radius", center: [0.3, -0.2, 0.1, 0.4], lo: 0.1, scale: 1 / 2.8 },
+  ];
+  const pipeline = await gpu.pipeline("fixed labels", () => GLASS_FIXED_LABELS);
+  const input = gpu.upload("label points", points);
+  const output = gpu.buffer("labels", count * 4);
+  let worst = 0;
+  let off = 0;
+  const seen = new Set<number>();
+  for (const ramp of ramps) {
+    const uniform = gpu.upload(
+      "label params",
+      packGlassParams(grid, frame, 16, undefined, ramp),
+      true,
+    );
+    gpu.dispatch(gpu.bind(pipeline, { 0: uniform, 1: input, 2: output }), [
+      count / 64,
+    ]);
+    const labels = new Uint32Array(await gpu.read(output, count * 4));
+    for (let i = 0; i < count; i++) {
+      const p = points.subarray(i * 8, i * 8 + 4);
+      const cpu = ramp
+        ? glassRampLabel(ramp, p[0], p[1], p[2], p[3])
+        : maps[i * 8 + 4];
+      const difference = Math.abs(cpu - labels[i]);
+      if (!ramp && difference)
+        throw new Error(`Glass map label ${String(i)} changed`);
+      if (difference) off++;
+      worst = Math.max(worst, difference);
+      if (ramp) seen.add(cpu);
+    }
+  }
+  // The points must reach both ends of the tables and most of the middle.
+  if (!seen.has(0) || !seen.has(255) || seen.size < 200)
+    throw new Error("Glass ramp labels covered too little of the table");
+  return {
+    points: count * ramps.length,
+    off,
+    worst: within(worst, LIMIT.rampLabel, "ramp labels"),
   };
 }
 
@@ -795,6 +889,9 @@ export async function checkGlass() {
     const sealed = await engine.gpu.job(() =>
       fixedCore(engine.gpu, small("menger").frame),
     );
+    const labels = await engine.gpu.job(() =>
+      fixedLabels(engine.gpu, small("menger").frame),
+    );
     const chains = [];
     for (const key of CHAIN_SCENES) {
       const picture = small(key);
@@ -813,6 +910,20 @@ export async function checkGlass() {
       };
       chains.push({
         key: `${key} sealed`,
+        ...(await wholeChain(engine, picture)),
+        bands: await bandSeams(engine, picture),
+      });
+    }
+    for (const [key, mode] of [
+      ["swirl", "height"],
+      ["tesseract", "radius"],
+    ] as const) {
+      const picture = {
+        ...glassRampScene(key, mode, 32, 24, true),
+        quality: small(key).quality,
+      };
+      chains.push({
+        key: `${key} ${mode}`,
         ...(await wholeChain(engine, picture)),
         bands: await bandSeams(engine, picture),
       });
@@ -846,6 +957,7 @@ export async function checkGlass() {
       wallMs: performance.now() - start,
       fixed,
       sealed,
+      labels,
       chains,
       formulas,
     };

@@ -1,4 +1,7 @@
 import { glassUsesExactSpheres } from "./surface-optics-backend";
+import { glassColorRoute, type GlassColorRoute } from "./glass-source";
+import { glassShapeTrap } from "./glass-color";
+import { resolveGlass } from "../fractal/glass";
 import {
   composeAffine,
   decomposeAffine,
@@ -835,10 +838,15 @@ const CUSTOM_PALETTE_EDITOR_KINDS = [
   "solidRamp",
   "surface",
   "ramp",
+  "glassRamp",
 ] as const;
 type CustomPaletteEditorKind = (typeof CUSTOM_PALETTE_EDITOR_KINDS)[number];
 const SURFACE_FLOOR_BALLOON_REASON =
   "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
+const GLASS_CLEAR_COLOR_REASON =
+  "Clear glass has no color. Choose Colored or Sealed in Glass.";
+const GLASS_EXACT_COLOR_REASON =
+  "Exact sphere-inversion glass is always clear. Surface still uses these colors.";
 const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
 const FOG_FOUR_D_DORMANT_REASON =
   "Fog and Tint are kept; 4D Points dim with Depth fade instead.";
@@ -3745,6 +3753,15 @@ export class Ui {
   private readonly glassProgress: HTMLElement;
   private readonly glassZoomNote: HTMLElement;
   private readonly glassColorStrengthRow: HTMLElement;
+  /** Scene color in Glass: its own section for point subjects, Surface's
+   * for formula subjects. Clear and exact sphere inversion leave it
+   * dormant beside a reason. */
+  private readonly glassColorSection: HTMLDetailsElement;
+  private readonly glassColorNote: HTMLElement;
+  private readonly glassRampPaletteRow: HTMLElement;
+  private readonly glassColorGammaRow: HTMLElement;
+  private readonly surfaceColorSection: HTMLDetailsElement;
+  private readonly surfaceColorGlassNote: HTMLElement;
 
   // The surface render's mode-gated status block contains its trace progress
   // (see setSurfaceProgress). The document-derived eligibility verdict rides
@@ -4511,6 +4528,12 @@ export class Ui {
     this.glassProgress = this.byId("glassProgress");
     this.glassZoomNote = this.byId("glassZoomNote");
     this.glassColorStrengthRow = this.byId("glassColorStrengthRow");
+    this.glassColorSection = this.byId("glassColorSection");
+    this.glassColorNote = this.byId("glassColorNote");
+    this.glassRampPaletteRow = this.byId("glassRampPaletteRow");
+    this.glassColorGammaRow = this.byId("glassColorGammaRow");
+    this.surfaceColorSection = this.byId("surfaceColorSection");
+    this.surfaceColorGlassNote = this.byId("surfaceColorGlassNote");
     this.sphereInversionControls = this.byId("sphereInversionControls");
     this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
     this.sphereInversionNote = this.byId("sphereInversionNote");
@@ -4933,6 +4956,7 @@ export class Ui {
       solidRamp: this.mountRampEditor("solidRamp"),
       surface: this.mountRampEditor("surface"),
       ramp: this.mountRampEditor("ramp", "colorTimingHint"),
+      glassRamp: this.mountRampEditor("glassRamp", "glassColorHint"),
     };
     this.balloonCustomPaletteEditor = this.mountRampEditor(
       "balloon",
@@ -5052,6 +5076,71 @@ export class Ui {
   }
 
   /** {@link scalarInput} narrowed to a `<select>` (for `.options` access). */
+  /**
+   * Glass's Scene color. Point subjects get Glass's own section; formula
+   * subjects get Surface's, whose source and tables their fill evaluates.
+   * Color speed hides there (no Glass formula core weights its orbit trap),
+   * and Shape trap disables unless an escape chain or bulb carries one.
+   * Clear, and exact sphere inversion whatever look a rounded scene left,
+   * keep the section visible and dormant beside the reason.
+   */
+  private syncGlassColor(state: AppState, nonFlat: boolean): void {
+    const route: GlassColorRoute | null =
+      state.renderMode === "glass" ? glassColorRoute(state) : null;
+    const points = route?.subject === "points";
+    const formula = route !== null && !points;
+    const reason =
+      route?.subject === "exact"
+        ? GLASS_EXACT_COLOR_REASON
+        : route && resolveGlass(state.glass).look === "clear"
+          ? GLASS_CLEAR_COLOR_REASON
+          : null;
+
+    this.glassColorSection.classList.toggle("hidden", !points);
+    const ramp = resolveGlass(state.glass).colorSource !== "transform";
+    this.glassRampPaletteRow.classList.toggle("hidden", !ramp);
+    this.glassColorGammaRow.classList.toggle("hidden", !ramp);
+    const pointsDormant = points && reason !== null;
+    this.glassColorNote.classList.toggle("hidden", !pointsDormant);
+    for (const id of [
+      "glassColorSource",
+      "glassRampPalette",
+      "glassColorGammaSlider",
+    ]) {
+      this.setScalarDisabled(id, pointsDormant);
+    }
+    this.customPaletteEditors.glassRamp.editor.setDisabled(pointsDormant);
+    const radius = this.scalarSelect("glassColorSource").querySelector(
+      'option[value="radius"]',
+    );
+    if (radius) {
+      radius.textContent = nonFlat
+        ? "By 4D Radius (warm→cool)"
+        : "By Radius (warm→cool)";
+    }
+
+    if (formula) this.surfaceColorSection.classList.remove("hidden");
+    const surfaceDormant = formula && reason !== null;
+    this.surfaceColorGlassNote.textContent = surfaceDormant ? reason : "";
+    this.surfaceColorGlassNote.classList.toggle("hidden", !surfaceDormant);
+    const source = this.scalarSelect("surfaceColorSource");
+    for (const id of ["surfaceColorSource", "surfacePalette"]) {
+      this.setScalarDisabled(id, surfaceDormant);
+    }
+    this.customPaletteEditors.surface.editor.setDisabled(surfaceDormant);
+    if (surfaceDormant) {
+      source.setAttribute("aria-describedby", "surfaceColorGlassNote");
+    } else {
+      source.removeAttribute("aria-describedby");
+    }
+    if (route) this.surfaceColorSpeedRow.classList.add("hidden");
+    const trap = source.querySelector('option[value="shapeTrap"]');
+    if (trap instanceof HTMLOptionElement) {
+      trap.disabled =
+        route?.subject === "formula" && !glassShapeTrap(state, route.family);
+    }
+  }
+
   private scalarSelect(id: string): HTMLSelectElement {
     const input = this.scalarInput(id);
     if (!(input instanceof HTMLSelectElement)) {
@@ -7228,6 +7317,7 @@ export class Ui {
       "hidden",
       state.surface.colorSource !== "palette",
     );
+    this.syncGlassColor(state, nonFlat);
     // One shared Balloon presentation stays in place across renderer and
     // dimension changes. Surface route and Solid centre refusals disable that
     // authored editor in place without clearing its document state.
@@ -7803,6 +7893,7 @@ export class Ui {
       solidRamp: state.rampPaletteId,
       surface: state.surface.paletteId,
       ramp: state.rampPaletteId,
+      glassRamp: state.rampPaletteId,
     };
     for (const kind of CUSTOM_PALETTE_EDITOR_KINDS) {
       const { row, editor } = this.customPaletteEditors[kind];

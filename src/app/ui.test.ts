@@ -471,9 +471,11 @@ describe("palette field vocabulary", () => {
         "backgroundFlamePalette",
         "flamePalette",
         "solidRampPalette",
+        "glassRampPalette",
       ],
     );
     expect(legacyOptions.map((option) => option.textContent)).toEqual([
+      "Classic",
       "Classic",
       "Classic",
       "Classic",
@@ -1501,8 +1503,9 @@ describe("Ui table-driven exact numeric controls", () => {
     // cw/r), and the fourteen pentagrid floor sliders (five phason shifts,
     // rotation and grout in BOTH Floor sections), Flame's highlight power,
     // and the shape trap's three rotation angles.
-    // Glass adds Thickness, Smoothness and Color strength.
-    expect(ranges).toHaveLength(103);
+    // Glass adds Thickness, Smoothness, Color strength and its own
+    // presentation of the shared Color Contrast.
+    expect(ranges).toHaveLength(104);
     for (const spec of ranges) {
       const slider = document.getElementById(spec.id);
       const number = exactInput(spec.id);
@@ -12701,6 +12704,7 @@ describe("panel accordion sections", () => {
       "Scene color",
       "Depth",
       "Floor",
+      "Scene color",
     ]);
     const solidLighting = sections().find(
       (section) => section.id === "solidLightingSection",
@@ -12719,6 +12723,7 @@ describe("panel accordion sections", () => {
       "flameToneSection",
       "solidColorSection",
       "surfaceColorSection",
+      "glassColorSection",
     ]) {
       expect(details(id).querySelector("summary")?.textContent, id).toBe(
         "Scene color",

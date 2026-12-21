@@ -29,10 +29,7 @@ import {
   estimateMengerDistance4,
 } from "../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../fractal/menger-twist";
-import {
-  resolveShapeTrap,
-  type ResolvedShapeTrap,
-} from "../fractal/shape-trap";
+import type { ResolvedShapeTrap } from "../fractal/shape-trap";
 import {
   resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
@@ -48,7 +45,6 @@ import {
 import {
   resolveSphereInversion,
   SPHERE_INVERSION_STEP_SCALE,
-  sphereInversionGenerationSlots,
 } from "../fractal/sphere-inversion";
 import {
   buildSphereInversionDE,
@@ -76,15 +72,17 @@ import {
 import { dielectricIntrinsicPoint } from "../fractal/surface-dielectric";
 import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
 import type { Vec3, Vec4 } from "../fractal/types";
-import { surfaceColorLUT } from "./control-spec";
+import {
+  glassColoringPalette,
+  glassFormulaColoring,
+  glassFormulaColorSource,
+  glassPointColoring,
+  glassShapeTrap,
+  type GlassColoring,
+} from "./glass-color";
 import type { AppState } from "./state";
 import { glassForwardCore } from "./surface-eligibility";
-import {
-  sphairahedronShadeSlots,
-  sphereInversionShadeSlots,
-  surfaceForwardSlot,
-  surfaceSlotColors,
-} from "./surface-slots";
+import { glassUsesExactSpheres } from "./surface-optics-backend";
 
 export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
   key: string;
@@ -128,14 +126,12 @@ type Formula = Pick<GlassFormula, "maps" | "params"> & {
   center?: readonly number[];
   stepScale: number;
   trap?: ResolvedShapeTrap | null;
-  faceCount?: number;
-  generationSlots?: number;
   sphereInversionShape?: SurfaceGpuKernelOptions["sphereInversionShape"];
 } & ({ distance: (p: Vec3) => number } | { distance4: (p: Vec4) => number });
 
 function formula(state: AppState, family: GlassFamily): Formula {
   const run = { itemCount: 1 };
-  const trap = state.shapeTrap ? resolveShapeTrap(state.shapeTrap) : null;
+  const trap = glassShapeTrap(state, family);
   const system = [
     state.transforms,
     state.finalTransform ?? null,
@@ -207,7 +203,6 @@ function formula(state: AppState, family: GlassFamily): Formula {
         return {
           radius: de.boundingRadius,
           center: de.boundCenter,
-          faceCount: de.faceCount,
           stepScale,
           distance4: (p) => estimateSphairahedronDistance4(de, p),
           maps: packSphairaGpuTables(de),
@@ -218,7 +213,6 @@ function formula(state: AppState, family: GlassFamily): Formula {
       return {
         radius: de.boundingRadius,
         center: de.boundCenter,
-        faceCount: de.faceCount,
         stepScale,
         distance: (p) => estimateSphairahedronDistance(de, p),
         maps: packSphairaGpuTables(de),
@@ -239,7 +233,6 @@ function formula(state: AppState, family: GlassFamily): Formula {
         radius: de.boundingRadius,
         stepScale: SPHERE_INVERSION_STEP_SCALE,
         maps: tables.data,
-        generationSlots: sphereInversionGenerationSlots(de.depth),
         sphereInversionShape: {
           generators: tables.generatorCount,
           depth: tables.depth,
@@ -268,24 +261,8 @@ export function glassFormula(
   const c = f.center;
   const center: Vec4 = c ? [c[0], c[1], c[2], c[3] ?? 0] : [0, 0, 0, 0];
   const ball = { center, radius: f.radius, extent: f.radius };
-  const color =
-    state.surface.colorSource === "shapeTrap" && !f.trap
-      ? "transform"
-      : state.surface.colorSource;
-  const lut = color === "transform" ? null : surfaceColorLUT(state);
-  const palette: Vec3[] = lut
-    ? Array.from({ length: lut.length / 3 }, (_, i) => [
-        lut[i * 3],
-        lut[i * 3 + 1],
-        lut[i * 3 + 2],
-      ])
-    : f.faceCount
-      ? sphairahedronShadeSlots(f.faceCount).colors
-      : f.generationSlots
-        ? sphereInversionShadeSlots(f.generationSlots).colors
-        : surfaceSlotColors(state.transforms, [
-            surfaceForwardSlot(state.transforms),
-          ]);
+  const color = glassFormulaColorSource(state, family);
+  const palette = glassColoringPalette(glassFormulaColoring(state, family));
   const key = JSON.stringify([
     family,
     state.transforms,
@@ -329,4 +306,28 @@ export function glassFormula(
       };
     },
   };
+}
+
+/** Which renderer colors a Glass document, and with what. Exact sphere
+ * inversion is clear and has no coloring. Refused subjects have neither. */
+export type GlassColorRoute =
+  | { subject: "exact" }
+  | { subject: "formula"; family: GlassFamily; coloring: GlassColoring }
+  | { subject: "points"; coloring: GlassColoring };
+
+export function glassColorRoute(state: AppState): GlassColorRoute | null {
+  if (glassUsesExactSpheres(state.sphereInversion)) return { subject: "exact" };
+  let family: GlassFamily | null;
+  try {
+    family = glassFamily(state);
+  } catch {
+    return null;
+  }
+  return family
+    ? {
+        subject: "formula",
+        family,
+        coloring: glassFormulaColoring(state, family),
+      }
+    : { subject: "points", coloring: glassPointColoring(state) };
 }

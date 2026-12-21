@@ -268,6 +268,8 @@ they say more.
   secondary normal footprints.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
+  The fit cache also holds both point ramps, measured on the fit cloud, so
+  a ramp choice never refits.
   `main.ts` owns the current session, moving preview, cancellable settle,
   and GPU capture. The 4D slice uses Surface's world plane and shared
   anchor. The thumbnail reads the last Glass image. A captured keyframe
@@ -276,7 +278,16 @@ they say more.
   builders, GPU packers, bounds and color sources in both dimensions.
   Runtime pose lives outside the formula descriptor and participates in the
   skin rebuild key. Exact sphere inversion enters the Surface compute
-  session under the Glass mode.
+  session under the Glass mode. `glassColorRoute` names what a Glass scene
+  colors by (exact, formula or points); the panel and the legend read it.
+- `glass-color.ts` — ONE DEFINITION of a Glass scene's colors, read by the
+  picture's palette and by the legend, so the two cannot drift. Formula
+  scenes take Surface's source and tables: one forward slot for the
+  escape-time, bulb and Menger families, faces for sphairahedra,
+  generations for the Vaults, the shared LUT for the orbit and ramp
+  sources. Shape trap falls back to By Transform outside the forward
+  families. Map scenes take map colors or the Points ramp
+  (`buildColorModeLUT` over the shared ramp palette and contrast).
 - `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
   `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
   transfer fallback. A non-flat session retains entry geometry/support but

@@ -1,4 +1,5 @@
 import {
+  GLASS_COLOR_SOURCES,
   GLASS_LOOKS,
   GLASS_RANGES,
   GLASS_SURROUNDINGS,
@@ -478,6 +479,7 @@ const GLASS_FIELDS = {
   smoothness: true,
   colorStrength: true,
   surroundings: true,
+  colorSource: true,
 } satisfies Fields<GlassSettings>;
 
 const SCENE_FIELDS = {
@@ -1700,6 +1702,12 @@ export function assertValidEvolutionSceneSnapshot(
         glass.surroundings,
         GLASS_SURROUNDINGS,
         "snapshot.glass.surroundings",
+      );
+    if (glass.colorSource !== undefined)
+      enumeration(
+        glass.colorSource,
+        GLASS_COLOR_SOURCES,
+        "snapshot.glass.colorSource",
       );
     for (const [key, [min, max]] of Object.entries(GLASS_RANGES)) {
       if (glass[key] !== undefined) {

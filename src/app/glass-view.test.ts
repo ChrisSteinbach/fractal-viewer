@@ -1,3 +1,5 @@
+import { rotationMatrix4 } from "../fractal/affine4";
+import { buildColorModeLUT } from "../fractal/color";
 import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
 import { PRESET_NAMES } from "../fractal/presets";
 import { glassCamera } from "../fractal/glass-optics";
@@ -231,6 +233,72 @@ describe("Glass documents", () => {
     };
     expect(systemIsNonFlat(scene)).toBe(true);
     expect(displayedIsNonFlat(scene)).toBe(false);
+  });
+
+  it("colors a point skin with the shared ramp only once a source is chosen", () => {
+    const view = new GlassView();
+    const scene = presetLoadState(initialState(true), "swirl");
+    const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 45);
+    const classic = view.picture(scene, null, camera, 320, 240, false);
+    expect(classic.pointColor).toBeUndefined();
+    const ramp = {
+      ...setGlass(scene, { look: "colored", colorSource: "height" }),
+      rampPaletteId: "dusk" as const,
+    };
+    const height = view.picture(ramp, null, camera, 320, 240, false);
+    const lut = buildColorModeLUT("height", ramp.colorGamma, "dusk");
+    expect(height.pointColor?.ramp.mode).toBe("height");
+    expect(height.pointColor?.palette).toHaveLength(256);
+    expect(height.pointColor?.palette[255]).toEqual(Array.from(lut.slice(765)));
+    expect(height.ball).toBe(classic.ball);
+    expect(glassShapeKey(height)).not.toBe(glassShapeKey(classic));
+    const contrast = view.picture(
+      { ...ramp, colorGamma: 2 },
+      null,
+      camera,
+      320,
+      240,
+      false,
+    );
+    expect(glassShapeKey(contrast)).not.toBe(glassShapeKey(height));
+  });
+
+  it("keeps a 4D point ramp through a turn and a slice change", () => {
+    const view = new GlassView();
+    const scene = setGlass(presetLoadState(initialState(true), "tesseract"), {
+      look: "sealed",
+      colorSource: "radius",
+    });
+    const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 45);
+    const first = view.picture(
+      scene,
+      { rotor: rotationMatrix4({}), slice: 0 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    const turned = view.picture(
+      scene,
+      { rotor: rotationMatrix4({ xw: 0.3 }), slice: 0.1 },
+      camera,
+      320,
+      240,
+      false,
+    );
+    expect(first.pointColor?.ramp.mode).toBe("radius");
+    expect(turned.pointColor).toEqual(first.pointColor);
+  });
+
+  it("round-trips the point color source and drops By Transform", () => {
+    const scene = setGlass(initialState(true), { colorSource: "radius" });
+    expect(decodeScene(encodeScene(toSnapshot(scene)))?.glass).toEqual({
+      colorSource: "radius",
+    });
+    const back = setGlass(scene, { colorSource: "transform" });
+    expect(encodeScene(toSnapshot(back))).toBe(
+      encodeScene(toSnapshot(initialState(true))),
+    );
   });
 
   it("keeps Glass keyframes in the ordinary Points morph path", () => {
