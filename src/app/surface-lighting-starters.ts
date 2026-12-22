@@ -7,7 +7,11 @@
  * compute renders: the cathedral stays as it is. The cavern was lit along one
  * tower and nearly black elsewhere, so its two lights and ambient were
  * retuned to the look picked from labelled renders: a cool cavern around a
- * warm tower. Camera, palette and backdrop are unchanged. */
+ * warm tower. Camera, palette and backdrop are unchanged.
+ *
+ * Both open with a camera exposure (surface-exposure.ts), again the owner's
+ * pick from labelled renders: 1.8 stops for the dim cathedral, 1 for the
+ * brighter cavern. */
 import { mengerSponge } from "../fractal/presets";
 import type { SurfaceDiskLight } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
@@ -128,6 +132,7 @@ export function createSurfaceLightingStarter(
       ambient: [0.065, 0.055, 0.05],
       specular: 0.12,
       roughness: 0.52,
+      exposure: 1.8,
     };
   } else {
     pose = camera([1.05, -0.2, 0.95], [1.4, 0.4, -1.55], 0.65);
@@ -141,6 +146,7 @@ export function createSurfaceLightingStarter(
       ambient: [0.05, 0.11, 0.16],
       specular: 0.22,
       roughness: 0.42,
+      exposure: 1,
     };
   }
   return { ...toSnapshot(state), camera: pose };

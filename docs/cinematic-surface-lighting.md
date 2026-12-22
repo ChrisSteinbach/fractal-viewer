@@ -10,13 +10,12 @@ WHY. The classic last step clips: light brighter than white is white, the
 rest takes a 2.2 power. A fifth of Menger cathedral is then near black, and
 turning the lamps up burns out whatever stands beside them: 1.8 stops more
 would leave 17% of Balloon cavern with a channel at its ceiling, and 2% of
-the cathedral. Exposed by the same amount neither has one. The owner approved
-pictures of the cathedral developed the way a camera would.
+the cathedral. Exposed by the same amount neither has one.
 
 WHAT IT DOES. `SurfaceLighting.exposure` is in stops. The light, backdrop
 included, is multiplied by 2^stops and follows the AgX curve (Troy Sobotka;
 polynomial fit by Benjamin Wrensch, MIT, notice shipped with the build). Look
-contrast 1.08 and saturation 1.1 are fixed, so exposure is the only control.
+contrast 1.08 and saturation 1.4 are fixed, so exposure is the only control.
 Grey light, in screen levels:
 
 | Linear light       | 0.01 | 0.05 | 0.18 | 0.5 | 1   | 2   | 4   | 16  |
@@ -24,22 +23,40 @@ Grey light, in screen levels:
 | Classic            | 31   | 65   | 117  | 186 | 255 | 255 | 255 | 255 |
 | Exposed at 0 stops | 21   | 65   | 120  | 168 | 197 | 220 | 237 | 254 |
 
+THE LOOK IS THE OWNER'S PICK, from labelled pictures of both lit starters and
+a tilted 4D Menger sponge, each at three exposures and two saturations. Menger
+cathedral opens at 1.8 stops and Balloon cavern at 1. The saturation is 1.4,
+that of AgX's own "Punchy" look, over the softer 1.1. A document stores only
+its stops, so changing the look would recolor every saved scene that has one;
+`surface-exposure.test.ts` pins it.
+
 BRIGHT COLOR PALES. That is how the curve avoids clipping, and it shows on the
-wall beside a lamp: the cathedral's orange (215, 158, 95) becomes cream (226,
-201, 158) at 1.8 stops. Over the whole picture color is as strong as before:
-mean OKLab chroma over lightness 0.073 classic, 0.087 exposed; the cavern
-0.114, 0.107 at 1 stop.
+wall beside a lamp. The stronger saturation wins part of it back there, and
+over the whole picture color ends up stronger than classic (mean OKLab chroma
+over lightness):
+
+| 1200x750                        | Classic      | Saturation 1.1 | Saturation 1.4 |
+| ------------------------------- | ------------ | -------------- | -------------- |
+| Cathedral at 1.8, wall by lamp  | 215, 158, 95 | 226, 201, 158  | 233, 201, 146  |
+| Cathedral at 1.8, whole picture | 0.074        | 0.087          | 0.107          |
+| Cavern at 1, orange wall        | 169, 117, 88 | 177, 145, 122  | 184, 144, 115  |
+| Cavern at 1, whole picture      | 0.114        | 0.107          | 0.132          |
 
 THE SWITCH STARTS AT ONE STOP. The curve deepens shadows, so at 0 stops a dim
-room gets darker. Pixels under luma 32 at 960x600: Menger cathedral 19%
-classic, 29% at 0 stops, 13% at 1; Balloon cavern 9%, 11%, 6%.
+room gets darker. Pixels under luma 32 at 1200x750:
+
+| Scene            | Classic | 0 stops | 1 stop | 1.8 stops |
+| ---------------- | ------- | ------- | ------ | --------- |
+| Menger cathedral | 20%     | 31%     | 15%    | 4%        |
+| Balloon cavern   | 9%      | 12%     | 7%     | 0%        |
 
 ABSENT IS CLASSIC, AND 0 STOPS IS NOT. The panel's switch adds and removes
-the field. Six documents without it (both lit starters, a lit Menger with
-depth of field, a lit 4D pentatope, an unlit Menger with depth of field, an
-unlit pentatope) gave the same bytes as the build before this one, on the
+the field. Six documents without it (both lit starters' lights, a lit Menger
+with depth of field, a lit 4D pentatope, an unlit Menger with depth of field,
+an unlit pentatope) gave the same bytes as the build before this one, on the
 pane and in Save PNG: all six on WebGPU and the 3D ones on WebGL on an RX
-7900 XTX, the 4D ones on WebGL under SwiftShader.
+7900 XTX, the 4D ones on WebGL under SwiftShader. A scene saved from a starter
+before the starters had an exposure therefore keeps its classic look.
 
 IT IS A PRESENTATION STEP, like Surface's Depth of Field, so moving it
 recolors the finished picture and traces nothing. The compute renderer hands
@@ -72,20 +89,23 @@ levels (WebGPU and 3D WebGL on the RX 7900 XTX, 4D WebGL on SwiftShader):
 
 | Scene             | Classic | Exposed | Exposed, signed |
 | ----------------- | ------- | ------- | --------------- |
-| Menger cathedral  | 1.74    | 2.78    | 0.02            |
-| 4D pentatope, lit | 0.00    | 0.03    | 0.03            |
+| Menger cathedral  | 1.74    | 2.81    | 0.02            |
+| 4D pentatope, lit | 0.00    | 0.02    | 0.02            |
 
 Neither engine comes out brighter. What differs is detail finer than a pixel,
 which the two tracers resolve differently without an exposure too, and two
 stops make a dark difference larger. The gate's tolerance is twice the
-classic difference plus half a level.
+classic difference plus half a level. It pins the WebGL arm's empty-space grid
+(`?surfacegridres=48`): that grid is sized by a timing, so on a machine also
+running the unit tests a reloaded session marched through 32 cells instead of
+48, and its picture came out 2.4 levels from the session it was reloaded from.
 
 REJECTED:
 
 - The exposure as a traced field, in the frame spec or the lighting lanes:
   every slider step would trace again, for a step that needs only the average.
-- Contrast and saturation controls: the look the pictures used varied from
-  1.05 to 1.14 in contrast and 1.1 to 1.14 in saturation.
+- Contrast and saturation controls: one look for every scene, picked once from
+  pictures, leaves exposure as the only choice a scene has to make.
 - An exposure without a rig: those samples are clipped to 8 bits before they
   are averaged, so no highlight is left to bring back.
 
@@ -754,8 +774,9 @@ not real-driver timing claims.
 
 Systems offers two complete editable scene replacements through
 `createSurfaceLightingStarter`: Menger cathedral and Balloon cavern. Each owns
-its transforms, camera, constant stone palette, backdrop and rig, with
-eight parked-view samples as its initial Renderer setting.
+its transforms, camera, constant stone palette, backdrop and rig, camera
+exposure included (1.8 stops and 1), with eight parked-view samples as its
+initial Renderer setting.
 
 They ride the preset menu's own "Replace with preset" select as a **Lit
 interiors** optgroup rather than a second select beside it — one replacement

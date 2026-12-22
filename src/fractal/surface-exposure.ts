@@ -64,9 +64,13 @@ const STOPS_LIMIT = 16;
  * half float cannot hold much more. */
 const LIGHT_LIMIT = 65000;
 
-/** Contrast and saturation of the look, picked once for every scene. */
+/** Contrast and saturation of the look, one pair for every scene. A document
+ * stores only its stops, so changing either would recolor every saved scene
+ * that has an exposure. The saturation is that of AgX's own "Punchy" look; the
+ * owner picked it over 1.1 from labelled pictures, for the color a lamp keeps
+ * in its highlights. */
 const LOOK_CONTRAST = 1.08;
-const LOOK_SATURATION = 1.1;
+const LOOK_SATURATION = 1.4;
 
 const LOG2_MIN = -12.47393;
 const LOG2_SPAN = 16.499999;

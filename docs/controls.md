@@ -807,8 +807,9 @@ morphs into place instead of snapping (see **Presets** below).
   Surface render. Editing in Surface restarts convergence. Closing the section
   hides the guides; saved PNGs and Collection thumbnails omit them.
   A scene with authored lights also offers a **Camera exposure** switch. On, it
-  shows the scene the way a camera would. **Exposure** starts at +1 and
-  brightens or darkens the whole picture in stops, one stop doubling the light.
+  shows the scene the way a camera would. **Exposure** starts at +1, or where
+  the scene set it, and brightens or darkens the whole picture in stops, one
+  stop doubling the light.
   Bright spots fade out softly instead of burning out, and strong colors pale a
   little beside a lamp. Moving it recolors the finished picture at once,
   without rendering again. Off is the original picture. Saved PNGs, clips,
@@ -1264,7 +1265,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   judged only while Systems is open, off the page, after the Timeline's own
   lines; an unmarked entry still loads, and its leg just re-renders or
   fades out and in.
-  **Lit interiors** loads complete lighting rigs. The **Glass** group opens
+  **Lit interiors** loads complete lighting rigs, with their **Camera
+  exposure** switched on. The **Glass** group opens
   Colored Glass Swirl, Sealed Glass Menger, and Clear Glass Hyper-Menger
   (4D). Glass Pearls and Glass Cross Pearls (4D) use exact Clear transport
   with their authored studio. WebGPU is required for Glass.

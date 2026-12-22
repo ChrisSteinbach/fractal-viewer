@@ -4,23 +4,31 @@ import { fromSnapshot } from "./persist";
 import { initialState, setSurfaceLighting } from "./state";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import { pentatope } from "../fractal/presets";
-import type { SurfaceLighting } from "../fractal/surface-lighting";
+import {
+  DEFAULT_SURFACE_LIGHTING,
+  type SurfaceLighting,
+} from "../fractal/surface-lighting";
 
 afterEach(async () => {
   document.body.replaceChildren();
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 });
 
-function mount() {
+function mount(
+  lighting = createSurfaceLightingStarter("cathedral").surface.lighting,
+) {
   const host = document.createElement("div");
   const note = document.createElement("p");
   note.id = "surfaceAuthoredLightingNote";
   document.body.append(note, host);
   const onEdit = vi.fn();
   const controls = new SurfaceLightingControls(host, note, onEdit);
-  const state = fromSnapshot(
-    createSurfaceLightingStarter("cathedral"),
-    initialState(false),
+  const state = setSurfaceLighting(
+    fromSnapshot(
+      createSurfaceLightingStarter("cathedral"),
+      initialState(false),
+    ),
+    lighting,
   );
   state.renderMode = "surface";
   controls.sync(state);
@@ -194,7 +202,7 @@ describe("Surface lighting authoring controls", () => {
   });
 
   it("adds a camera exposure only once it is switched on, and removes it when off", () => {
-    const { controls, state, onEdit, input } = mount();
+    const { controls, state, onEdit, input } = mount(DEFAULT_SURFACE_LIGHTING);
     const change = (id: string, edit: (el: HTMLInputElement) => void) => {
       edit(input(id));
       input(id).dispatchEvent(new Event("change", { bubbles: true }));
@@ -230,10 +238,8 @@ describe("Surface lighting authoring controls", () => {
 
   it("does not carry one scene's exposure to another scene's lights", () => {
     const { controls, state, onEdit, input } = mount();
-    const exposed = { ...state.surface.lighting!, exposure: 3 };
-    controls.sync(setSurfaceLighting(state, exposed));
-    const cavern = createSurfaceLightingStarter("balloon-cavern");
-    controls.sync(setSurfaceLighting(state, cavern.surface.lighting));
+    expect(input("surfaceRigExposure").value).toBe("1.8");
+    controls.sync(setSurfaceLighting(state, DEFAULT_SURFACE_LIGHTING));
 
     input("surfaceRigExposureEnabled").checked = true;
     input("surfaceRigExposureEnabled").dispatchEvent(

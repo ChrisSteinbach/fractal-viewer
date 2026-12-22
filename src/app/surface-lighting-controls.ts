@@ -49,7 +49,7 @@ function aimedNormal(azimuth: number, elevation: number): Vec3 {
 
 /** Where the camera exposure starts when it is first switched on. The curve
  * deepens shadows, so at 0 stops a dim room gets darker instead: Menger
- * cathedral goes from 19% near black to 29%. One stop makes that 13%. */
+ * cathedral goes from 20% near black to 31%. One stop makes that 15%. */
 const FIRST_STOPS = 1;
 
 export class SurfaceLightingControls {
