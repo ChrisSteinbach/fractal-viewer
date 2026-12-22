@@ -244,9 +244,9 @@ with an intercept rather than a wider floor.
 
 With the workgroup floor, no submission outruns the i915 watchdog.
 
-Shading probes ride the width-1 greedy descent
-(`SURFACE_COMPUTE_SHADE_DE_WIDTH`, the probe-width verdict: 23.8x cheaper
-shading, eyeball-identical frames). The active list is host-compacted.
+Shading probes ride a narrow descent (`surfaceComputeShadeDeWidth`): width 4
+where the system expands few fold candidates, width 1 where it expands many
+(23.8x cheaper shading than the full beam on `mandelboxKifs`). The active list is host-compacted.
 Presents are progressive between every bounded piece.
 
 ### Compaction reads 4 B per active ray

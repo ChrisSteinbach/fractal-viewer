@@ -62,7 +62,6 @@ import type {
   SurfaceBlockSession,
 } from "./surface-block-frame";
 import {
-  SURFACE_COMPUTE_SHADE_DE_WIDTH,
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
@@ -439,7 +438,7 @@ export function surfaceLegComputeSettings(
   doc: Pick<SurfaceLegDocument, "surface">,
 ): SurfaceComputeSessionSettings {
   return {
-    shadeDeWidth: SURFACE_COMPUTE_SHADE_DE_WIDTH,
+    shadeDeWidth: undefined,
     lighting: doc.surface.lighting !== undefined,
     opticsBackend: undefined,
     transportMaxPaths: undefined,

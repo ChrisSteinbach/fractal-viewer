@@ -602,7 +602,8 @@ import type { Vec3 } from "./types";
  * descent `surfaceDEProbe` at that frontier width — the identical body
  * derived from the same template by token rename, so the two descents
  * cannot drift; width 1 is the old greedy descent, `surface-de.ts`'s
- * kept-for-tests vocabulary — and the probe taps call it while the
+ * kept-for-tests vocabulary, too short on sparse fold systems, which ship
+ * width 4 (`surfaceShadeDeWidth`) — and the probe taps call it while the
  * hit-info descent (already greedy width-1) and every other mode stay
  * untouched. The probe frontier is ALWAYS function-scope private arrays
  * regardless of `sharedFrontier`: narrow arrays are registers, which is

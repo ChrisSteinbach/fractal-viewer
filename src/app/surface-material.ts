@@ -194,9 +194,11 @@ export type {
  *
  * The three shading taps (normal gradient, penumbra shadow, ambient
  * occlusion) ride the 1-arg value form, which fold systems route to
- * `surfaceDEProbe` — a width-1 instantiation of the SAME descent template
+ * `surfaceDEProbe` — a narrower instantiation of the SAME descent template
  * (the WGSL twin's probe-width verdict ported to the fragment path; one
- * text, two names, so the bodies cannot drift). Taps light a hit the
+ * text, two names, so the bodies cannot drift). Its width is the system's
+ * `SURFACE_SHADE_W` define: 4 where the fold fan is small, 1 where it is
+ * large (`surfaceShadeDeWidth`). The figures below are width 1's. Taps light a hit the
  * full-width march already certified, never decide geometry — the march
  * and hit acceptance stay at FOLD_W. Measured (Iris Xe, real driver, cold
  * Mesa cache, `scripts/shade-width-ab.mjs`): the probe CUT the fold
@@ -348,32 +350,25 @@ const SURFACE_VERTEX = /* glsl */ `
   }
 `;
 
-/**
- * Default frontier width of the fold shading-probe descent (the WebGL port
- * of the compute twin's probe-width verdict): the value-form DE the
- * shading taps ride (normal gradient, penumbra shadow, ambient occlusion —
- * taps LIGHT a hit the full-width march already certified, never decide
- * geometry) runs a width-1 greedy descent instead of the FOLD_W frontier.
- * Width 1 is the old greedy descent the oracle keeps for tests — known to
- * overshoot, which reads as a slight lightening of deep-crease shadow/AO
- * and which the probe-width A/B measured as eyeball-identical frames at
- * 23.8x cheaper shading on the compute twin.
- */
-export const SURFACE_SHADE_DE_WIDTH = 1;
+/** The driver-side define carrying the fold shading probe's frontier width.
+ * The width is the SYSTEM's (`surfaceShadeDeWidth`: 4 where the fold fan is
+ * small, 1 where it is large), so it is a define beside SURFACE_FOLDS and
+ * the source text stays one build. */
+const SURFACE_SHADE_WIDTH_DEFINE = "SURFACE_SHADE_W";
 
-/** `?surfshadewidth=N` (1..SURFACE_FOLD_BEAM_WIDTH) overrides the shipped
- * probe width for A/B runs, read once at module load like scene.ts's
- * `?surfperf`. N equal to the beam width DISABLES the probe and reproduces
- * the pre-probe fragment source byte for byte — the WGSL
- * twin's A/A discipline (equal widths emit identical source). */
-function resolveShadeDeWidth(): number {
-  if (typeof window === "undefined") return SURFACE_SHADE_DE_WIDTH;
+/** `?surfshadewidth=N` (1..SURFACE_FOLD_BEAM_WIDTH) pins the probe width
+ * for A/B runs, read once at module load like scene.ts's `?surfperf`; null
+ * leaves it to the system. N equal to the beam width DISABLES the probe and
+ * reproduces the pre-probe fragment source byte for byte, the WGSL twin's
+ * A/A discipline (equal widths emit identical source). */
+function pinnedShadeDeWidth(): number | null {
+  if (typeof window === "undefined") return null;
   const raw = new URLSearchParams(window.location.search).get("surfshadewidth");
-  if (raw === null) return SURFACE_SHADE_DE_WIDTH;
+  if (raw === null) return null;
   const n = Number(raw);
   return Number.isInteger(n) && n >= 1 && n <= SURFACE_FOLD_BEAM_WIDTH
     ? n
-    : SURFACE_SHADE_DE_WIDTH;
+    : null;
 }
 
 /**
@@ -381,7 +376,7 @@ function resolveShadeDeWidth(): number {
  * branch-and-bound) as ONE template instantiated twice, mirroring
  * surface-de-gpu.ts's surfaceDEProbe derivation: the public `surfaceDE` at
  * width FOLD_W, plus (when the shade width differs) a `surfaceDEProbe`
- * copy at {@link SURFACE_SHADE_DE_WIDTH}. One text, two names: the bodies
+ * copy at the shading width. One text, two names: the bodies
  * cannot drift. Unlike the WGSL twin's module-scope frontier, the arrays
  * here are function-local, so the instances share scratch names safely and
  * only the function name and width vary.
@@ -1294,19 +1289,19 @@ const sphereInversionArmGlsl = (): string => /* glsl */ `
  * stripped in this body for the reason they always were — it is spliced
  * INTO another variant's source and has no shipped-bytes baseline of its
  * own, the precedent {@link stripGlslSource} later generalized. */
-const foldProbeGlsl = (shadeDeWidth: number): string =>
+const foldProbeGlsl = (shadeDeWidth: number | null): string =>
   shadeDeWidth === SURFACE_FOLD_BEAM_WIDTH
     ? ""
     : `
 #if SURFACE_FOLD_LENS
 #else
-${stripGlslComments(foldDescentGlsl("surfaceDEProbe", String(shadeDeWidth)))}
+${stripGlslComments(foldDescentGlsl("surfaceDEProbe", String(shadeDeWidth ?? SURFACE_SHADE_WIDTH_DEFINE)))}
 #endif`;
 
 /** The value form the shading taps call, routed per the probe rule (probe
  * under SURFACE_FOLDS, full descent elsewhere) — or the pre-probe text
  * verbatim when the probe is disabled. */
-const foldValueFormGlsl = (shadeDeWidth: number): string =>
+const foldValueFormGlsl = (shadeDeWidth: number | null): string =>
   shadeDeWidth === SURFACE_FOLD_BEAM_WIDTH
     ? `  /** Value form: the full descent, no early-out — every caller that needs
    * the DISTANCE rather than a hit decision (normal taps, shadow rays,
@@ -1318,7 +1313,7 @@ const foldValueFormGlsl = (shadeDeWidth: number): string =>
     : `  /** Value form: what the shading taps call — normal gradient, penumbra
    * shadow and occlusion probes; the march and hit acceptance use the
    * cutoff overload and stay full-width. Fold systems route it to the
-   * width-${String(shadeDeWidth)} shading-probe descent (the measured
+   * width-${String(shadeDeWidth ?? SURFACE_SHADE_WIDTH_DEFINE)} shading-probe descent (the measured
    * probe-width verdict). The affine ladder keeps the full descent, and
    * under the fold lens the public wrapper below owns the taps with
    * full-width cores — see foldProbeGlsl for why the lens
@@ -1336,12 +1331,13 @@ const foldValueFormGlsl = (shadeDeWidth: number): string =>
   }`;
 
 /**
- * Assemble the fragment source for one shading-probe width:
+ * Assemble the fragment source for one shading-probe width, or for the
+ * width each system's own define names (null, what ships);
  * `SURFACE_FOLD_BEAM_WIDTH` disables the probe and reproduces the
  * pre-probe source byte for byte. Exported for tests; the module ships
  * exactly one build (SURFACE_FRAGMENT below).
  */
-export function buildSurfaceFragment(shadeDeWidth: number): string {
+export function buildSurfaceFragment(shadeDeWidth: number | null): string {
   return /* glsl */ `
   precision highp float;
   precision highp sampler3D;
@@ -6256,9 +6252,9 @@ ${foldValueFormGlsl(shadeDeWidth)}
 `;
 }
 
-/** The one shipped fragment source, at the module-load-resolved probe
- * width. */
-const SURFACE_FRAGMENT = buildSurfaceFragment(resolveShadeDeWidth());
+/** The one shipped fragment source: the probe width is the system's define
+ * unless `?surfshadewidth` pinned it at module load. */
+const SURFACE_FRAGMENT = buildSurfaceFragment(pinnedShadeDeWidth());
 
 interface SurfacePostBuffers {
   group: THREE.UniformsGroup;
@@ -7497,6 +7493,7 @@ function installedSurfaceSystemProgram(
   };
   return {
     wantFolds: d.SURFACE_FOLDS as 0 | 1,
+    wantShadeWidth: (d[SURFACE_SHADE_WIDTH_DEFINE] as number | undefined) ?? 0,
     wantLens: d.SURFACE_FOLD_LENS as 0 | 1,
     wantSchedule: d.SURFACE_SCHEDULE === 1 ? 1 : 0,
     wantCondensation: d.SURFACE_CONDENSATION as 0 | 1,
@@ -7527,6 +7524,7 @@ export function surfaceSystemVariant(
   const wants = surfaceSystemWants(de);
   const {
     wantFolds,
+    wantShadeWidth,
     wantLens,
     wantSchedule,
     wantCondensation,
@@ -7563,6 +7561,7 @@ export function surfaceSystemVariant(
   ];
   return {
     wantFolds,
+    wantShadeWidth,
     wantLens,
     wantSchedule,
     wantCondensation,
@@ -7767,6 +7766,7 @@ export function setSurfaceSystem(
   // The compiled descent pair and its arms (surfaceSystemVariant's doc).
   const {
     wantFolds,
+    wantShadeWidth,
     wantLens,
     wantSchedule,
     wantCondensation,
@@ -7793,6 +7793,11 @@ export function setSurfaceSystem(
   const pattern = material.defines.SURFACE_PATTERN === 1 ? 1 : 0;
   if (variant.rebuild !== null) {
     material.defines.SURFACE_FOLDS = wantFolds;
+    if (wantShadeWidth > 0) {
+      material.defines[SURFACE_SHADE_WIDTH_DEFINE] = wantShadeWidth;
+    } else {
+      delete material.defines[SURFACE_SHADE_WIDTH_DEFINE];
+    }
     material.defines.SURFACE_FOLD_LENS = wantLens;
     // A previous escape-time or Mandelbulb session must hand the descent
     // bodies back — its shape trap with them (only the forward arms carry

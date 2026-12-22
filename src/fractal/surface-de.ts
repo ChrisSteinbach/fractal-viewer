@@ -3737,6 +3737,42 @@ export function surfaceDescentCostWeight(de: SurfaceDE): number {
   return weight;
 }
 
+/** Frontier width of the shading taps (normal, shadow, contact) on a fold
+ * system cheap enough to afford it. Width 1 follows one chain and answers
+ * with the evicted siblings' bounds, which are far too short on a sparse
+ * system: whole faces get a wrong normal and a shadow nothing casts.
+ * MEASURED in `docs/fold-de-performance-brief.md`. */
+export const SURFACE_SHADE_DE_WIDTH_WIDE = 4;
+
+/** Most candidates per level a system may expand and still get
+ * {@link SURFACE_SHADE_DE_WIDTH_WIDE}. Four chains of 243 candidates are the
+ * 972 one chain of `mandelboxKifs` expands, so no wide tap costs more than a
+ * width-1 tap that already ships. */
+export const SURFACE_SHADE_DE_FAN_LIMIT = 243;
+
+/** The shading taps' frontier width for a system expanding `fan` candidates
+ * per chain and level. ONE rule, for both dimensions and both engines. */
+export function surfaceShadeDeWidthForFan(fan: number): number {
+  return fan <= SURFACE_SHADE_DE_FAN_LIMIT ? SURFACE_SHADE_DE_WIDTH_WIDE : 1;
+}
+
+/** The shading taps' frontier width for a 3D system. Read only where fold
+ * maps route to the frontier; the affine ladder has no shading width. */
+export function surfaceShadeDeWidth(
+  de: Pick<SurfaceDE, "maps" | "schedule" | "foldFinal" | "symmetry">,
+): number {
+  const fan = (maps: readonly { foldKind: SurfaceFoldKind }[]): number =>
+    maps.reduce((sum, m) => sum + foldBranchCount(m.foldKind), 0);
+  const lens =
+    de.foldFinal && de.foldFinal.foldKind !== SURFACE_LENS_SWIRL
+      ? foldBranchCount(de.foldFinal.foldKind)
+      : 1;
+  return surfaceShadeDeWidthForFan(
+    lens *
+      Math.max(fan(de.maps) * de.symmetry.order, fan(de.schedule?.maps ?? [])),
+  );
+}
+
 /** Inverse-branch count of a fold family — 1 for a plain affine map. */
 function foldBranchCount(kind: SurfaceFoldKind): number {
   return kind === SURFACE_FOLD_NONE

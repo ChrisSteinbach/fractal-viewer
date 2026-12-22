@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * Shade-probe-width A/B: measures whether the new width-1 shading probe DE
- * (src/app/surface-material.ts's `SURFACE_SHADE_DE_WIDTH`, the WebGL twin
+ * (src/app/surface-material.ts's `SURFACE_SHADE_W` define, the WebGL twin
  * of the compute path's probe-width verdict) actually costs less than the
  * pre-change full-width descent, on the REAL Mesa/Iris driver.
  *
  * The A/B knob is the `?surfshadewidth=N` runtime query flag, not a source
- * edit: `resolveShadeDeWidth` (surface-material.ts) reads it once at module
+ * edit: `pinnedShadeDeWidth` (surface-material.ts) reads it once at module
  * load, and N equal to `SURFACE_FOLD_BEAM_WIDTH` (currently 12) short-circuits
  * `foldProbeGlsl`/`foldValueFormGlsl` to skip emitting the probe variant
  * entirely, reproducing the pre-change fragment source byte for byte. That

@@ -16,6 +16,7 @@ import {
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
   surfaceDescentCostWeight,
+  surfaceShadeDeWidth,
   surfaceOriginVisibleRadius,
   transformSeparatedSigmas,
   transformSigmas,
@@ -2518,6 +2519,44 @@ describe("buildSurfaceDE fold fields and depth sizing", () => {
       Math.max(8, Math.ceil(Math.log(DEPTH_RESOLUTION) / Math.log(slowest))),
     );
     expect(de.maxDepth).toBe(expected);
+  });
+});
+
+describe("surfaceShadeDeWidth", () => {
+  const folds = (
+    type: "boxfold" | "spherefold" | "mandelbox",
+    count: number,
+  ): Transform[] =>
+    Array.from({ length: count }, (_, id) => ({
+      id,
+      position: [0.1 * id, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.1, 0.1, 0.1],
+      variations: [{ type, weight: 1 }],
+    }));
+
+  it("lights a sparse spherefold pair with four chains", () => {
+    expect(surfaceShadeDeWidth(buildSurfaceDE(folds("spherefold", 2)))).toBe(4);
+  });
+
+  it("stays wide up to three mandelbox maps and narrows at the fourth", () => {
+    expect(surfaceShadeDeWidth(buildSurfaceDE(folds("mandelbox", 3)))).toBe(4);
+    expect(surfaceShadeDeWidth(buildSurfaceDE(folds("mandelbox", 4)))).toBe(1);
+  });
+
+  it("counts the kaleidoscope's sectors, which sweep every map", () => {
+    const base = folds("boxfold", 3);
+    const at = (order: number) =>
+      surfaceShadeDeWidth(buildSurfaceDE(base, null, { order, plane: "xz" }));
+    expect(at(3)).toBe(4);
+    expect(at(4)).toBe(1);
+  });
+
+  it("counts a fold lens's branches, which multiply every tap", () => {
+    const base = folds("mandelbox", 1);
+    const lens: Transform = { ...folds("boxfold", 1)[0], scale: [1, 1, 1] };
+    expect(surfaceShadeDeWidth(buildSurfaceDE(base))).toBe(4);
+    expect(surfaceShadeDeWidth(buildSurfaceDE(base, lens))).toBe(1);
   });
 });
 

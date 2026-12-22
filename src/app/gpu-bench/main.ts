@@ -27398,7 +27398,14 @@ async function runScratchFrame(
     route.kind === "ifs" && (de as SurfaceDE).foldFinal
       ? (de as SurfaceDE).visibleBoundingRadius
       : R;
-  const pose = buildSurfacePose({ visibleBoundingRadius: visR }, res, res);
+  const query = new URLSearchParams(location.search);
+  const pose = buildSurfacePose(
+    { visibleBoundingRadius: visR },
+    res,
+    res,
+    scratchNumberParam(query, "dist", SURFACE_POSE_DIST_FACTOR),
+  );
+  const shadeWidth = scratchNumberParam(query, "shadeWidth", 0);
   const invProjView = surfaceInvProjView({ boundingRadius: R }, pose);
   activity.setState("gpu", `gpu:scratch frame — ${route.core}`);
   const t0 = performance.now();
@@ -27406,6 +27413,7 @@ async function runScratchFrame(
     target,
     colors,
     trapIndices,
+    { shadeDeWidth: shadeWidth > 0 ? shadeWidth : undefined },
   );
   const rendererCreateMs = performance.now() - t0;
   try {

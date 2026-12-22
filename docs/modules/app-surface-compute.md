@@ -134,7 +134,8 @@ they say more.
   invent another. `?surfacefencegroup=1` is that old loop.
   Gate: `scripts/surface-fence-cost.verify.mjs`. Presents are
   progressive; shading probes ride
-  `SURFACE_COMPUTE_SHADE_DE_WIDTH`; unresolved rays keep that seed.
+  `surfaceComputeShadeDeWidth` (4 on sparse fold systems, 1 on dense, part
+  of the session's plan and so of its shape); unresolved rays keep that seed.
   SUPERSAMPLING rides the loop as `opts.samples`: N FRAMES at N sub-pixel
   offsets (`subPixelSample`), averaged in LINEAR light (averaging bytes
   is the edge-darkening bug) — N frames not N rays, so every per-ray
