@@ -371,12 +371,16 @@ dark, hard-edged caps in 3D, in 4D and through a thick slice. Widening the
 shadow taps alone left the caps, which are the normals' fault; widening the
 normals alone left the shadows.
 
-So the width is now the system's: 4 where it expands at most 243 candidates
-per chain and level, 1 above that (`surfaceShadeDeWidth` and
+So the width is now the system's: 4 up to a limit on the candidates it
+expands per chain and level, 1 above it (`surfaceShadeDeWidth` and
 `surfaceShadeDeWidth4`; a schedule counts its larger map set, and kaleidoscope
-sectors and a fold lens multiply). Four chains of 243 are the 972 candidates one chain of
-`mandelboxKifs` expands, so no wide tap costs more than a width-1 tap that
-already ships, and the existing pacing covers it.
+sectors and a fold lens multiply). The engines have different limits:
+
+- **Compute: 972**, `mandelboxKifs`' own count. The owner took its slower
+  frame for the better lighting.
+- **WebGL: 243.** Four chains of 243 are what one chain of `mandelboxKifs`
+  costs. Width 4 on `mandelboxKifs` itself lost the WebGL context on the
+  RX 7900 XTX, so there it stays at 1 and stays dark.
 
 MEASURED on the RX 7900 XTX (RADV, headed Chrome, dev build, `gpu:scratch`
 with `--dist=1.5 --shade-width=N`, one sample). "Dark" is the share of object
@@ -390,12 +394,23 @@ pixels more than 16/255 darker than the width-12 frame:
 | 3D boxfold, eight maps         |  216 |   192² |    10.8% |     0.2% |   288 ms |   768 ms |   1198 ms |
 | 3D mandelbox, three maps       |  243 |   192² |    54.3% |     0.3% |   194 ms |   471 ms |    730 ms |
 | 4D boxfold, three maps         |  243 |   128² |    21.3% |     0.0% |   105 ms |   189 ms |    347 ms |
-| `mandelboxKifs` (stays at 1)   |  972 |    96² |    49.0% |    19.8% |   271 ms |   980 ms |   5619 ms |
+| `mandelboxKifs` (compute only) |  972 |    96² |    49.0% |    19.8% |   271 ms |   980 ms |   5619 ms |
 | `hyperkifs` (stays at 1)       | 2592 |    64² |     0.4% |     0.0% |   235 ms |  1061 ms |   9244 ms |
 
-The last two rows were taken at the bench's usual distance. KNOWN LIMIT:
-`mandelboxKifs` is visibly darker than its reference, and width 4 mends only
-part of that for 1.8 times the frame (march and shade together).
+The last two rows were taken at the bench's usual distance.
+
+MEASURED in the app (same card, 960x600, `?surfacesamples=1`, one run each):
+`mandelboxKifs` from the menu settles in 15.5 s at width 4 against 7.7 s at
+width 1, and zoomed in, where hits fill the frame, in 40.0 s against 14.4 s.
+Four 4D mandelbox maps, the 4D limit, settle in 9.4 s, and in 6.3 s more at
+slice thickness 0.25. No run lost the device.
+
+KNOWN LIMIT: width 4 leaves 20% of `mandelboxKifs`' object pixels too dark.
+At 128², against width 1's march and shade together: width 4 takes 1.7 times
+as long (19.9% dark), width 6 2.7 times (7.1%), width 8 4.3 times (5.8%).
+Full width for some taps and width 4 for the rest is no bargain: 6.6 times
+for the normals (12.7% dark), 3.9 for the contact taps (16.5%), 2.8 for the
+shadow taps (14.4%).
 
 The fragment-path port (`?surfshadewidth` runtime A/B in
 `scripts/shade-width-ab.mjs`) then measured a second, unanticipated

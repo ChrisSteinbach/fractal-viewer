@@ -6154,7 +6154,7 @@ describe("the shading taps' width in a session's plan", () => {
 
   it("is four on a sparse fold system and one on a dense one", () => {
     const sparse = folds("spherefold", 2);
-    const dense = folds("mandelbox", 4);
+    const dense = folds("mandelbox", 13);
     expect(shadeSource(sparse)).toBe(shadeSource(sparse, 4));
     expect(shadeSource(sparse)).not.toBe(shadeSource(sparse, 1));
     expect(shadeSource(dense)).toBe(shadeSource(dense, 1));
