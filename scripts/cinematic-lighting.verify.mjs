@@ -242,8 +242,11 @@ async function savedDocument(page) {
   return { encoded, document };
 }
 
+/** What the page draws over the canvas. The vignette is part of it: a saved
+ * picture has none, and it alone put the exported PNG 6.4 levels from the
+ * Balloon cavern on screen. */
 const shotStyle =
-  "#panel,#help,#legend,#menuToggle,#loading,#error,#updateBanner,#renderError,#toast { visibility:hidden !important }";
+  "#panel,#help,#legend,#menuToggle,#loading,#error,#updateBanner,#renderError,#toast,#vignette,#backdrop { visibility:hidden !important }";
 async function screenshot(page, filename) {
   const bytes = await page
     .locator("#container canvas")
@@ -547,7 +550,7 @@ async function runCase(browser, scene, engine) {
       // Capture uses its own ray footprint, so this gates the subject rather
       // than claiming bit-exact agreement with the displayed still.
       assert(
-        row.export.diff.meanDiff < 8,
+        row.export.diff.meanDiff < 1,
         `${label}: exported PNG differs substantially from the settled Surface`,
       );
       row.singleExportBytes = single.bytes;

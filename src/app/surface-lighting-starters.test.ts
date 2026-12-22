@@ -17,11 +17,11 @@ describe("Surface lighting starting scenes", () => {
   });
 
   it.each([
-    ["cathedral", [0.065, -0.17, 0.72], 0.6, 7],
-    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 80],
+    ["cathedral", [0.065, -0.17, 0.72], 0.6, 7, 1.8],
+    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 80, 1],
   ] as const)(
-    "preserves %s's camera, light and geometry clearance",
-    (id, eye, zoom, flux) => {
+    "preserves %s's camera, light, exposure and geometry clearance",
+    (id, eye, zoom, flux, stops) => {
       const scene = createSurfaceLightingStarter(id);
       const camera = scene.camera!;
       const offset = sphericalToCartesian(camera);
@@ -44,6 +44,7 @@ describe("Surface lighting starting scenes", () => {
         : estimateDistanceRefined(de, actual);
       expect(clearance).toBeGreaterThan(0.02);
       expect(scene.surface.lighting!.lights[0].intensity).toBe(flux);
+      expect(scene.surface.lighting!.exposure).toBe(stops);
       // The mist these two were composed around is gone; nothing here may
       // quietly bring a medium back (see surface-lighting-starters.ts).
       expect(scene.surface.lighting).not.toHaveProperty("medium");

@@ -61,6 +61,11 @@ const out = "scripts/out/surface-exposure";
 const viewport = { width: 320, height: 200 };
 /** Two samples exercise the averaged light, which one sample never makes. */
 const SAMPLES = "surfacesamples=2";
+/** The WebGL arm times itself to size its empty-space grid, so on a loaded
+ * machine two sessions can march through different grids, and their pictures
+ * then differ in detail finer than a pixel: 48 cells against 32, 2.4 levels on
+ * average. Pinned, a reload compares with the session it came from. */
+const GRID = "surfacegridres=48";
 /** Screen levels of 255 a saved PNG may sit from the pane: the two curves
  * round separately, and the pane's light is stored in half floats. */
 const PNG_LEVELS = 2;
@@ -78,11 +83,15 @@ import { cloneSurfaceLighting, DEFAULT_SURFACE_LIGHTING } from "./src/fractal/su
 import { encodeScene, toSnapshot } from "./src/app/persist.ts";
 import { initialState } from "./src/app/state.ts";
 import { createSurfaceLightingStarter } from "./src/app/surface-lighting-starters.ts";
+// The cathedral opens with an exposure; the checks start from the classic
+// picture and switch one on.
+const cathedral = createSurfaceLightingStarter("cathedral");
+delete cathedral.surface.lighting!.exposure;
 const four = initialState(true);
 four.transforms = pentatope();
 four.surface = { ...four.surface, lighting: cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING) };
 export default {
-  "3d": encodeScene(createSurfaceLightingStarter("cathedral")),
+  "3d": encodeScene(cathedral),
   "4d": encodeScene(toSnapshot(four)),
 };`,
       resolveDir: REPO_ROOT,
@@ -141,7 +150,11 @@ async function settled(app, where) {
  * a drawer over the pane: open, it moves no framing, and the shared capture
  * hides it. */
 async function open(browser, link, engine, { extra = "", motion } = {}) {
-  const query = [engine === "compute" ? "surfacecompute" : "surfacegl", SAMPLES]
+  const query = [
+    engine === "compute" ? "surfacecompute" : "surfacegl",
+    SAMPLES,
+    GRID,
+  ]
     .concat(extra)
     .filter(Boolean)
     .join("&");

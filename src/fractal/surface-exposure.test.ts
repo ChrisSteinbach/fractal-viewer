@@ -51,8 +51,8 @@ describe("camera exposure", () => {
     }
   });
 
-  // A saturated hue dips by up to 0.055 of a screen level as it bleaches
-  // toward white, so the promise is what a screen can show, not exactness.
+  // A warm hue dips by up to 0.093 of a screen level as it bleaches toward
+  // white, so the promise is what a screen can show, not exactness.
   it("never gets visibly darker as light of any hue gets brighter", () => {
     const tenthOfALevel = 0.1 / 255;
     for (const hue of HUES) {
@@ -82,6 +82,17 @@ describe("camera exposure", () => {
     expect(luma(show(core, at(0))) - luma(show(glow, at(0)))).toBeGreaterThan(
       0.05,
     );
+  });
+
+  // A document stores only its stops, so a changed look would recolor every
+  // saved scene that has an exposure.
+  it("keeps the look the owner picked, for grey and for both lamp colors", () => {
+    const levels = (light: Vec3, stops: number): number[] =>
+      show(light, at(stops)).map((x) => Math.round(255 * x));
+    expect(levels([0.18, 0.18, 0.18], 0)).toEqual([120, 120, 120]);
+    expect(levels([1, 0.56, 0.22], 0)).toEqual([210, 174, 119]);
+    expect(levels([0.1, 0.056, 0.022], 1.8)).toEqual([165, 124, 70]);
+    expect(levels([0.016, 0.046, 0.1], 1)).toEqual([44, 92, 142]);
   });
 
   it("stays on the screen's scale for extreme and broken light", () => {

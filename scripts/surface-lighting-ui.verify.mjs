@@ -266,12 +266,13 @@ async function audit(page, label, active) {
   );
   report.audits.push(result);
   check(
-    // 19 sliders: two lights of eight (position xyz, azimuth, elevation,
-    // radius, intensity, plus the color input, which is not a range) and
-    // three shared material rows. It was 25 while the participating medium
-    // had its own six; the medium was removed on its measured cost.
+    // 20 sliders: two lights of eight (position xyz, azimuth, elevation,
+    // radius, intensity, plus the color input, which is not a range), three
+    // shared material rows, and the camera exposure, which both starters
+    // switch on. The participating medium had six more until it was removed
+    // on its measured cost.
     `${label}: complete paired editor`,
-    result.rows.length === 19 && result.unpaired.length === 0,
+    result.rows.length === 20 && result.unpaired.length === 0,
     { rows: result.rows.length, unpaired: result.unpaired },
   );
   check(
