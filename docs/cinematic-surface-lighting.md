@@ -1,5 +1,102 @@
 # Cinematic Surface lighting
 
+## CAMERA EXPOSURE — 22 December 2026
+
+**A lighting rig may carry a camera exposure. It replaces the last step, from
+averaged light to screen color, and nothing before it.** Module:
+`src/fractal/surface-exposure.ts`.
+
+WHY. The classic last step clips: light brighter than white is white, the
+rest takes a 2.2 power. A fifth of Menger cathedral is then near black, and
+turning the lamps up burns out whatever stands beside them: 1.8 stops more
+would leave 17% of Balloon cavern with a channel at its ceiling, and 2% of
+the cathedral. Exposed by the same amount neither has one. The owner approved
+pictures of the cathedral developed the way a camera would.
+
+WHAT IT DOES. `SurfaceLighting.exposure` is in stops. The light, backdrop
+included, is multiplied by 2^stops and follows the AgX curve (Troy Sobotka;
+polynomial fit by Benjamin Wrensch, MIT, notice shipped with the build). Look
+contrast 1.08 and saturation 1.1 are fixed, so exposure is the only control.
+Grey light, in screen levels:
+
+| Linear light       | 0.01 | 0.05 | 0.18 | 0.5 | 1   | 2   | 4   | 16  |
+| ------------------ | ---- | ---- | ---- | --- | --- | --- | --- | --- |
+| Classic            | 31   | 65   | 117  | 186 | 255 | 255 | 255 | 255 |
+| Exposed at 0 stops | 21   | 65   | 120  | 168 | 197 | 220 | 237 | 254 |
+
+BRIGHT COLOR PALES. That is how the curve avoids clipping, and it shows on the
+wall beside a lamp: the cathedral's orange (215, 158, 95) becomes cream (226,
+201, 158) at 1.8 stops. Over the whole picture color is as strong as before:
+mean OKLab chroma over lightness 0.073 classic, 0.087 exposed; the cavern
+0.114, 0.107 at 1 stop.
+
+THE SWITCH STARTS AT ONE STOP. The curve deepens shadows, so at 0 stops a dim
+room gets darker. Pixels under luma 32 at 960x600: Menger cathedral 19%
+classic, 29% at 0 stops, 13% at 1; Balloon cavern 9%, 11%, 6%.
+
+ABSENT IS CLASSIC, AND 0 STOPS IS NOT. The panel's switch adds and removes
+the field. Six documents without it (both lit starters, a lit Menger with
+depth of field, a lit 4D pentatope, an unlit Menger with depth of field, an
+unlit pentatope) gave the same bytes as the build before this one, on the
+pane and in Save PNG: all six on WebGPU and the 3D ones on WebGL on an RX
+7900 XTX, the 4D ones on WebGL under SwiftShader.
+
+IT IS A PRESENTATION STEP, like Surface's Depth of Field, so moving it
+recolors the finished picture and traces nothing. The compute renderer hands
+its averaged light over beside the bytes (`SurfaceComputeFrame.light`); the
+WebGL arm keeps the same average; `BLIT_FRAGMENT` develops either one before
+the depth-of-field gather. No tracer shader, kernel or lighting lane changed.
+Consequences:
+
+- The offline-export frame key leaves the exposure out. A forced frame is
+  presented again on every tick, so a leg that moves only the exposure
+  exports from one traced frame.
+- Captures develop on the CPU, band by band: a 4x export's light would not
+  fit in memory at once. The pane does not, because that costs 0.74 s for a
+  1920x1057 picture (V8, dev box) against one uniform.
+- While an exposure is on, a lit frame skips its classic bytes
+  (`lightOnly`), 0.4 s of main thread at that size for every present.
+- Across a continuous-motion leg stops blend evenly. Where one keyframe is
+  classic the curve fades in over the classic picture, since a switch would
+  jump the whole picture's brightness between two frames. Measured on a 4D
+  leg at 15 fps, mean luma: 24, 26, 27, 30, 31, 34, 36, 38, 39, 40; the same
+  leg without the exposure stays at 24.
+
+THE CURVE HAS TWO HALVES, GLSL and TypeScript, written from one set of
+constants. `scripts/surface-exposure.verify.mjs` compares them where they
+meet, a saved PNG against the pane: at most one level apart on both engines
+in 3D and 4D, bands identical to the whole picture.
+
+THE ENGINES, at +2 stops, 320x200, two samples, mean channel difference in
+levels (WebGPU and 3D WebGL on the RX 7900 XTX, 4D WebGL on SwiftShader):
+
+| Scene             | Classic | Exposed | Exposed, signed |
+| ----------------- | ------- | ------- | --------------- |
+| Menger cathedral  | 1.74    | 2.78    | 0.02            |
+| 4D pentatope, lit | 0.00    | 0.03    | 0.03            |
+
+Neither engine comes out brighter. What differs is detail finer than a pixel,
+which the two tracers resolve differently without an exposure too, and two
+stops make a dark difference larger. The gate's tolerance is twice the
+classic difference plus half a level.
+
+REJECTED:
+
+- The exposure as a traced field, in the frame spec or the lighting lanes:
+  every slider step would trace again, for a step that needs only the average.
+- Contrast and saturation controls: the look the pictures used varied from
+  1.05 to 1.14 in contrast and 1.1 to 1.14 in saturation.
+- An exposure without a rig: those samples are clipped to 8 bits before they
+  are averaged, so no highlight is left to bring back.
+
+LIMITS. A lit picture keeps its averaged light while it is on screen, 16 bytes
+a pixel (32 MB at 1920x1057), so that the switch works without a trace. A
+WebGL Save PNG frees the light, so the next exposure change traces once. Undo
+and redo restore the whole document, as for every other edit, so they trace
+too. Switching the exposure off after a frame that skipped its bytes encodes
+them from the averaged light, which can land one level from a fresh classic
+trace on about one channel in 100,000.
+
 ## SMOOTH AUTHORED LIGHTS — 8 December 2026
 
 **The transport no longer samples its disks, and the panel's starting rig

@@ -222,6 +222,11 @@ import {
   surfaceOpacityStates,
 } from "../fractal/surface-opacity";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
+import {
+  SURFACE_BYTE_TO_LIGHT,
+  SURFACE_OUTPUT_GAMMA,
+  surfaceMeanLight,
+} from "../fractal/surface-exposure";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import type { SphereInversionDE } from "../fractal/sphere-inversion";
 import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
@@ -638,24 +643,6 @@ export const SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN = 4;
  */
 export const SURFACE_COMPUTE_FENCE_GROUP_MAX = 8;
 
-/** The gamma both tracers encode their output with (surface-material.ts's
- * `pow(linBase * lit, 1/2.2)` and its WGSL mirror). Supersampling's
- * averaging has to undo it before summing and reapply it after, or
- * antialiased
- * edges come out too dark — the classic non-linear-average bug. */
-const SURFACE_OUTPUT_GAMMA = 2.2;
-
-/** Decode table for that gamma: byte -> linear light. 256 entries, so the
- * per-sample accumulation costs a table lookup per channel instead of a
- * `Math.pow` per channel per pixel. */
-const SRGB_TO_LINEAR = /* @__PURE__ */ (() => {
-  const table = new Float32Array(256);
-  for (let i = 0; i < 256; i++) {
-    table[i] = Math.pow(i / 255, SURFACE_OUTPUT_GAMMA);
-  }
-  return table;
-})();
-
 /**
  * Where inside its pixel sample `s` aims.
  *
@@ -675,6 +662,9 @@ export function subPixelSample(s: number): [number, number] {
     (0.5 + 0.569840290998053 * s) % 1,
   ];
 }
+
+/** The bytes of a frame whose caller asked for its light alone. */
+const NO_PIXELS = new Uint8Array(0);
 
 /** Re-encode a linear-light accumulator as RGBA8, reusing `alpha`'s alpha
  * channel (always opaque, but copied rather than assumed). */
@@ -701,11 +691,12 @@ function encodeLinearMean(
 
 /** Encode one linear HDR readback for presentation. The GPU values remain
  * unclipped until the progressive sample mean is formed; RGBA8 conversion
- * never feeds back into lighting accumulation. */
+ * never feeds back into lighting accumulation. Writes only RGB, so a caller's
+ * own `out` keeps its alpha. */
 export function encodeSurfaceComputeHdr(
   linear: Float32Array,
+  out: Uint8Array<ArrayBuffer> = new Uint8Array(linear.length).fill(255),
 ): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(linear.length);
   const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
   for (let p = 0; p < out.length; p += 4) {
     for (let c = 0; c < 3; c++) {
@@ -713,7 +704,6 @@ export function encodeSurfaceComputeHdr(
         255 * Math.pow(clamp(linear[p + c], 0, 1), invGamma),
       );
     }
-    out[p + 3] = 255;
   }
   return out;
 }
@@ -1333,6 +1323,11 @@ export interface SurfaceComputeFrameOptions {
    * needs no seed at all, having no wall budget to leave rays
    * unresolved by. */
   capture?: boolean;
+  /** The caller draws a lit session's frames from their light alone (a
+   * camera exposure), so every `pixels` comes back EMPTY. Encoding them is
+   * main-thread time, about 0.4 s for a 1920x1057 picture (V8, dev box), paid
+   * at every progressive present. Ignored by an unlit session. */
+  lightOnly?: boolean;
   /** Progressive present: called with the immutable legacy RGBA reference
    * plus its packed RGBA layer sidecar at most
    * every `progressIntervalMs` while rays are still marching. `done` /
@@ -1342,12 +1337,14 @@ export interface SurfaceComputeFrameOptions {
    * is shaded. The render-backend disclosure hook: main.ts drives the
    * surface progress row from them, so a compute settle reports honest
    * coverage the way the WebGL strip path's `surfaceRenderProgress()`
-   * does. `done` may be fractional. */
+   * does. `done` may be fractional. `light` is the partial picture's
+   * {@link SurfaceComputeFrame.light}. */
   onProgress?: (
     pixels: Uint8Array,
     layers: Uint8Array,
     done: number,
     total: number,
+    light?: Float32Array,
   ) => void;
   progressIntervalMs?: number;
   /** Progress alone, in {@link onProgress}'s tallies, while a frame with
@@ -1393,6 +1390,11 @@ export interface SurfaceComputeFrame {
   /** RGBA8, row 0 = bottom (the kernel's py=0 row is ndcY=-1), matching
    * an unflipped DataTexture under the shared blit quad. */
   pixels: Uint8Array;
+  /** Lit sessions only: the averaged light `pixels` clips and encodes, in the
+   * same row order. Linear and unclipped, four floats a pixel; the fourth is
+   * diagnostics, never color. What a camera exposure develops
+   * (`surface-exposure.ts`), and what the sample mean is summed from. */
+  light?: Float32Array;
   /** RGBA8 presentation sidecar, row order matching {@link pixels}: R
    * coverage, G fog, B beta, A signed CoC (focus 128, near-to-far monotonic;
    * uncovered/active/miss/exhausted 255). `pixels` stays the byte-identical
@@ -1470,10 +1472,8 @@ export interface SurfaceComputeFrame {
   };
 }
 
-/** Internal sample payload: retained until runSamples has added its raw
- * radiance, never reconstructed from the clipped presentation pixels. */
+/** One sample of a job, on its way into the mean. */
 interface SurfaceComputeSample extends SurfaceComputeFrame {
-  linearPixels?: Float32Array;
   /** A joint frame's earlier sample: its glass rays went to the joint pool
    * and its pixels, layers and transport tally are filled in afterwards. */
   deferred?: boolean;
@@ -5356,6 +5356,8 @@ export class SurfaceComputeRenderer {
       ? undefined
       : this.jointTransportJob(spec, opts, samples);
     const jobStart = performance.now();
+    /** The lit job's mean light, rewritten by each completed pass. */
+    let meanLight: Float32Array | null = null;
     /** A faded job's first frame, the one hiding the least: the census the
      * job reports. */
     let census: SurfaceComputeSample | null = null;
@@ -5372,15 +5374,13 @@ export class SurfaceComputeRenderer {
       lightingInvalid += frame.lightingVisibility?.invalid ?? 0;
       const px = frame.pixels;
       const layers = frame.layers;
+      const light = frame.light;
       for (let i = 0, p = 0, a = 0; i < rays; i++, p += 4, a += 3) {
-        accum[a] +=
-          state.weight * (frame.linearPixels?.[p] ?? SRGB_TO_LINEAR[px[p]]);
+        accum[a] += state.weight * (light?.[p] ?? SURFACE_BYTE_TO_LIGHT[px[p]]);
         accum[a + 1] +=
-          state.weight *
-          (frame.linearPixels?.[p + 1] ?? SRGB_TO_LINEAR[px[p + 1]]);
+          state.weight * (light?.[p + 1] ?? SURFACE_BYTE_TO_LIGHT[px[p + 1]]);
         accum[a + 2] +=
-          state.weight *
-          (frame.linearPixels?.[p + 2] ?? SRGB_TO_LINEAR[px[p + 2]]);
+          state.weight * (light?.[p + 2] ?? SURFACE_BYTE_TO_LIGHT[px[p + 2]]);
       }
       foldSurfaceComputeLayerSample(
         layerAccum,
@@ -5407,7 +5407,11 @@ export class SurfaceComputeRenderer {
         // renderer delivered before supersampling existed.
         out = { ...frame, wallMs, gpuMs };
       } else {
-        const mean = encodeLinearMean(accum, taken, px);
+        if (light) meanLight = surfaceMeanLight(accum, 1 / taken, meanLight);
+        const mean =
+          light && opts.lightOnly
+            ? NO_PIXELS
+            : encodeLinearMean(accum, taken, px);
         const layerMean = encodeSurfaceComputeLayerMean(
           layerAccum,
           taken,
@@ -5416,6 +5420,7 @@ export class SurfaceComputeRenderer {
         out = {
           ...(census ?? frame),
           pixels: mean,
+          ...(meanLight ? { light: meanLight } : {}),
           layers: layerMean,
           wallMs,
           gpuMs,
@@ -5424,7 +5429,13 @@ export class SurfaceComputeRenderer {
         };
         // The completed mean is what later samples present; their in-flight
         // prefill remains deliberately uncovered background.
-        opts.onProgress?.(mean, layerMean, (s + 1) * rays, samples * rays);
+        opts.onProgress?.(
+          mean,
+          layerMean,
+          (s + 1) * rays,
+          samples * rays,
+          meanLight ?? undefined,
+        );
       }
       if (out && this.lighting)
         out.lightingVisibility = {
@@ -5474,8 +5485,14 @@ export class SurfaceComputeRenderer {
                   opts.onHeldProgress?.(s * total + done, total * samples);
                 }
               : s === 0
-                ? (pixels, layers, done, total) => {
-                    opts.onProgress?.(pixels, layers, done, total * samples);
+                ? (pixels, layers, done, total, light) => {
+                    opts.onProgress?.(
+                      pixels,
+                      layers,
+                      done,
+                      total * samples,
+                      light,
+                    );
                   }
                 : undefined,
         },
@@ -7729,9 +7746,12 @@ export class SurfaceComputeRenderer {
         rays * 4,
         colorBytes,
       );
-      const partial = this.lighting
-        ? encodeSurfaceComputeHdr(new Float32Array(partialBytes))
-        : new Uint8Array(partialBytes);
+      const light = this.lighting ? new Float32Array(partialBytes) : undefined;
+      const partial = !light
+        ? new Uint8Array(partialBytes)
+        : opts.lightOnly
+          ? NO_PIXELS
+          : encodeSurfaceComputeHdr(light);
       const partialLayers = new Uint8Array(partialLayerBytes);
       tr("present readback END");
       if (token !== this.frameToken || this.isLost || this.destroyed) {
@@ -7754,6 +7774,7 @@ export class SurfaceComputeRenderer {
             marchSteps: spec.marchSteps,
           }),
         total,
+        light,
       );
       // The interval turns AFTER the whole present is paid — the sunk cost
       // prices the next gap, and `lastProgress` stays "when the screen was
@@ -9162,12 +9183,12 @@ export class SurfaceComputeRenderer {
       colorBytes,
       sampleIndex * jointStride,
     );
-    const linearPixels = this.lighting
-      ? new Float32Array(pixelBytes)
-      : undefined;
-    const pixels = linearPixels
-      ? encodeSurfaceComputeHdr(linearPixels)
-      : new Uint8Array(pixelBytes);
+    const light = this.lighting ? new Float32Array(pixelBytes) : undefined;
+    const pixels = !light
+      ? new Uint8Array(pixelBytes)
+      : opts.lightOnly
+        ? NO_PIXELS
+        : encodeSurfaceComputeHdr(light);
     const layers = new Uint8Array(layerBytes);
     if (token !== this.frameToken || this.isLost || this.destroyed) return null;
     // The tally is kept as rays LEAVE the active list, so it needs no
@@ -9184,10 +9205,10 @@ export class SurfaceComputeRenderer {
     return {
       pixels,
       layers,
-      ...(linearPixels
+      ...(light
         ? {
-            linearPixels,
-            lightingVisibility: surfaceComputeLightingVisibility(linearPixels),
+            light,
+            lightingVisibility: surfaceComputeLightingVisibility(light),
           }
         : {}),
       width,

@@ -186,6 +186,8 @@ import {
   glassUsesExactSpheres,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
+import { resolveSurfaceExposure } from "../fractal/surface-exposure";
+import { surfaceLightingEqual } from "../fractal/surface-lighting";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
 import { probeVariationSurface } from "./variation-surface-probe";
@@ -2841,6 +2843,8 @@ async function main(): Promise<void> {
    * panel's effects use. A ramp uploads only when its array changed. */
   function applySurfaceBlockLook(look: SurfaceLook): void {
     scene.setSurfaceParams(look.surface);
+    // After the rig, whose own field cannot say a curve is half faded in.
+    scene.setSurfaceExposure(look.exposure);
     if (look.colorLUT !== null && look.colorLUT !== surfaceMotionBlockLUT) {
       surfaceMotionBlockLUT = look.colorLUT;
       scene.setSurfaceColorLUT(look.colorLUT);
@@ -7598,7 +7602,8 @@ async function main(): Promise<void> {
                   surfaceComputePreviewProgress =
                     total > 0 ? done / total : null;
                 },
-                onProgress: (pixels, layers, done, total) => {
+                lightOnly: scene.surfaceExposed,
+                onProgress: (pixels, layers, done, total, light) => {
                   if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
                     return;
                   }
@@ -7608,12 +7613,14 @@ async function main(): Promise<void> {
                     spec.height,
                     layers,
                     spec,
+                    { light },
                   );
                   surfaceComputePreviewProgress =
                     total > 0 ? done / total : null;
                 },
               }
             : {
+                lightOnly: scene.surfaceExposed,
                 budgetMs: SURFACE_COMPUTE_PREVIEW_BUDGET_MS,
                 // A glass frame whose every ray has had its slot is down to
                 // its serial tail; a waiting pose gains nothing from it.
@@ -7632,6 +7639,7 @@ async function main(): Promise<void> {
             frame.height,
             frame.layers,
             spec,
+            { light: frame.light },
           );
           surfaceComputePreviewRevision = revision;
           // The completion pass feeds the governor NOTHING: it is by
@@ -7742,6 +7750,7 @@ async function main(): Promise<void> {
         // is sub-pixel structure no march budget or viewport reaches.
         // Pass 0 is the pre-supersampling settle exactly.
         samples: surfaceComputeSettleSamples,
+        lightOnly: scene.surfaceExposed,
         // Progressive presents: a full-resolution fold settle is tens of
         // seconds of bounded passes — the image develops on screen
         // (resolved rays shade in, unresolved ones keep backdrop) instead
@@ -7751,7 +7760,7 @@ async function main(): Promise<void> {
           if (surfaceComputeRenderer === renderer)
             surfaceComputeSettleProgress = total > 0 ? done / total : null;
         },
-        onProgress: (pixels, layers, done, total) => {
+        onProgress: (pixels, layers, done, total, light) => {
           if (surfaceComputeRenderer === renderer && surfaceActive()) {
             scene.presentSurfaceComputeFrame(
               pixels,
@@ -7759,6 +7768,7 @@ async function main(): Promise<void> {
               spec.height,
               layers,
               spec,
+              { light },
             );
             surfaceComputeSettleProgress = total > 0 ? done / total : null;
             // Which supersampling pass this coverage belongs to. `done`
@@ -7786,6 +7796,7 @@ async function main(): Promise<void> {
           frame.height,
           frame.layers,
           spec,
+          { light: frame.light },
         );
         // The empty-set notice, second cut. The FIRST completed settle of a
         // session is the honest place to say "there is nothing here", and
@@ -7899,7 +7910,9 @@ async function main(): Promise<void> {
     // live settle and the Save-PNG are one apiece. Motion also hides
     // per-frame aliasing that a still cannot. Revisit if the exporter ever
     // grows a quality tier to hang it on.
-    const frame = await renderer.renderFrame(spec);
+    const frame = await renderer.renderFrame(spec, {
+      lightOnly: scene.surfaceExposed,
+    });
     if (!frame || surfaceComputeRenderer !== renderer) return;
     scene.presentSurfaceComputeFrame(
       frame.pixels,
@@ -7907,6 +7920,7 @@ async function main(): Promise<void> {
       frame.height,
       frame.layers,
       spec,
+      { light: frame.light },
     );
     surfaceComputeForceKey = key;
   }
@@ -7949,6 +7963,7 @@ async function main(): Promise<void> {
         progressIntervalMs: SURFACE_COMPUTE_EXPORT_PROGRESS_MS,
         // Neither seeded by the live pane nor the seed for it.
         capture: true,
+        lightOnly: tile.lightOnly,
         // A saved PNG gets the same supersampling the pane it was saved from
         // does — the aliasing is scale-invariant (measured exponent
         // -0.21..-0.36 against output resolution, where a sphere's perimeter
@@ -7970,6 +7985,7 @@ async function main(): Promise<void> {
         ? {
             pixels: frame.pixels,
             ...(frame.layers ? { layers: frame.layers } : {}),
+            ...(frame.light ? { light: frame.light } : {}),
           }
         : null;
     });
@@ -15502,12 +15518,16 @@ async function main(): Promise<void> {
     onSurfaceLighting: (lighting, phase) => {
       stopShows({ notify: true });
       editSession.beginEdit("tweak");
+      const before = state.surface.lighting;
       const changedVariant =
-        (state.surface.lighting !== undefined) !== (lighting !== undefined);
+        (before !== undefined) !== (lighting !== undefined);
       state = setSurfaceLighting(state, lighting);
       if (surfaceActive()) {
         if (changedVariant) enterSurfaceSession();
-        else {
+        else if (before && lighting && surfaceLightingEqual(before, lighting)) {
+          // The exposure alone: the picture on screen is developed again.
+          scene.setSurfaceExposure(resolveSurfaceExposure(lighting.exposure));
+        } else {
           surfaceComputeRenderer?.cancel();
           surfaceComputeForceKey = null;
           surfaceSettled = false;

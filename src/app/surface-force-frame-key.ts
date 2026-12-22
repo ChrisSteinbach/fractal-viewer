@@ -55,6 +55,12 @@ import type { SurfaceComputeFrameSpec } from "./surface-compute";
  * `sphereInversion` and `sphairahedron` blocks are self-delimiting the same
  * way (tag, then COUNTS before their tuples).
  *
+ * THE CAMERA EXPOSURE IS THE ONE LOOK FIELD LEFT OUT, on purpose. Like the
+ * depth-of-field switch it belongs to the present, not the trace: a forced
+ * frame keeps its light and is presented again on every tick, so a leg that
+ * moves only the exposure exports correctly from one traced frame
+ * (`surfaceLightingLanes` does not carry the field, so it cannot leak in).
+ *
  * THE TARGET REVISION leads the list: the renderer's
  * `SurfaceComputeRenderer.targetRevision`, which changes whenever the
  * session's geometry changes in place (a continuous-motion block's system

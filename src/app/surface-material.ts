@@ -4,6 +4,7 @@ import {
   surfaceLightingUniforms,
   installSurfaceLightingUniforms,
 } from "./surface-lighting-material";
+import { surfaceExposureGlsl } from "../fractal/surface-exposure";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import type { BulbDE } from "../fractal/bulb-de";
@@ -6427,6 +6428,12 @@ const BLIT_FRAGMENT = /* glsl */ `
    * the sidecar's CoC byte in source alpha. Ordinary live/GLSL paths keep
    * it in uLayer.a. Both modes still force final output alpha to one. */
   uniform int uDofMetadataInSourceAlpha;
+  /** What uSrc holds: 0 finished bytes; 1 linear light; 2 a lit WebGL trace,
+   * gamma-encoded but unclipped. Nonzero only where a lit picture meets the
+   * canvas under a camera exposure. */
+  uniform int uLightSource;
+  /** Its gain, and the curve's share against the classic clip. */
+  uniform vec2 uExposure;
   uniform sampler2D uTraceBgImage;
   uniform int uTraceBgKind;
   uniform vec3 uTraceBgTop;
@@ -6445,6 +6452,14 @@ const BLIT_FRAGMENT = /* glsl */ `
   layout(location = 0) out vec4 outColor;
   layout(location = 1) out vec4 outLayer;
 
+  vec3 blitDecodeLight(vec3 rgb) {
+    return pow(max(rgb, vec3(0.0)), vec3(2.2));
+  }
+
+  vec3 blitEncodeLight(vec3 rgb) {
+    return pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
+  }
+${surfaceExposureGlsl()}
   float blitBackgroundShapeT(
     vec2 p,
     int shape,
@@ -6510,6 +6525,15 @@ const BLIT_FRAGMENT = /* glsl */ `
       }
     }
     vec3 rgb = source.rgb;
+    // Before the gather, because a capture develops its picture on the CPU
+    // and gathers the result here.
+    if (uLightSource != 0) {
+      rgb = surfaceExpose(
+        uLightSource == 1 ? rgb : blitDecodeLight(rgb),
+        uExposure.x,
+        uExposure.y
+      );
+    }
     if (uComposite == 1) {
       vec3 liveBg = blitBackground(
         uLiveBgImage,
@@ -6563,14 +6587,6 @@ const BLIT_FRAGMENT = /* glsl */ `
     vec2(-0.704, -0.458),
     vec2( 0.529, -0.733)
   );
-
-  vec3 blitDecodeLight(vec3 rgb) {
-    return pow(max(rgb, vec3(0.0)), vec3(2.2));
-  }
-
-  vec3 blitEncodeLight(vec3 rgb) {
-    return pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
-  }
 
   void main() {
     // ALPHA IS FORCED TO 1 HERE, and this is load-bearing: the tracers'
@@ -6843,6 +6859,8 @@ export function createSurfaceBlitMaterial(
       // second selects tiled compute capture's packed source alpha.
       uDepthOfField: { value: 0 },
       uDofMetadataInSourceAlpha: { value: 0 },
+      uLightSource: { value: 0 },
+      uExposure: { value: new THREE.Vector2(1, 1) },
       // Both image samplers always have a complete fallback texture bound;
       // kind 0 keeps the shipping analytic-gradient path active.
       uTraceBgImage: { value: src },

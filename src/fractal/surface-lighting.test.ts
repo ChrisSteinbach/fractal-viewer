@@ -2,6 +2,7 @@ import {
   DEFAULT_SURFACE_LIGHTING,
   cloneSurfaceLighting,
   resolveSurfaceLighting,
+  surfaceLightingEqual,
   surfaceLightingLanes,
   surfaceLightingRuntime,
 } from "./surface-lighting";
@@ -23,6 +24,15 @@ describe("authored Surface lighting", () => {
     copy.lights[0].color[0] = 0.9;
     expect(authored.lights[0].position[0]).not.toBe(999);
     expect(authored.lights[0].color[0]).not.toBe(0.9);
+  });
+
+  it("calls two rigs equal exactly when they trace the same light", () => {
+    const rig = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
+    expect(surfaceLightingEqual(rig, { ...rig, exposure: 2 })).toBe(true);
+    const dimmer = cloneSurfaceLighting(rig);
+    dimmer.lights[1].intensity /= 2;
+    expect(surfaceLightingEqual(rig, dimmer)).toBe(false);
+    expect(surfaceLightingEqual(rig, { ...rig, lights: [] })).toBe(false);
   });
 
   it("resolves render domains while preserving explicit zero flux", () => {

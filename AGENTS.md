@@ -219,6 +219,8 @@ touched; `npm run gate:affected` maps a diff onto them.
 - `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
 - `scripts/cinematic-lighting.verify.mjs` — authored Surface lighting on both
   engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
+- `scripts/surface-exposure.verify.mjs` — a lit scene's camera exposure
+  recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
   the user's camera: zoom through a Points round trip, keyframe pose on playback.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
@@ -311,7 +313,7 @@ Read the named file's entry before changing a module.
   `glass-core`, `glass-formula`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
-  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting).
+  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
   WGSL cores and the frozen params wire).
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,

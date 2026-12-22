@@ -2714,6 +2714,8 @@ function decodeSurfaceLighting(raw: unknown): SurfaceLighting | null {
   const ambient = vector(value.ambient);
   if (!ambient || !finite(value.specular) || !finite(value.roughness))
     return null;
+  // Absent is the classic picture, and stays absent.
+  if (value.exposure !== undefined && !finite(value.exposure)) return null;
   // A `medium` block is IGNORED rather than rejected. The participating
   // medium was removed on its measured cost, and a link or saved scene
   // written while it existed must still open — with its lights intact and
@@ -2723,6 +2725,7 @@ function decodeSurfaceLighting(raw: unknown): SurfaceLighting | null {
     ambient,
     specular: value.specular,
     roughness: value.roughness,
+    ...(value.exposure === undefined ? {} : { exposure: value.exposure }),
   };
 }
 

@@ -252,6 +252,9 @@ they say more.
   divergence, and an alpha hole in every WebGL surface Save-PNG. The
   present blit (`BLIT_FRAGMENT`) strips alpha to 1 as every surface
   present's last hop; coverage is read off the TRACE targets only.
+  It is also where a lit picture meets its camera exposure
+  (`uLightSource`, `uExposure`), from the averaged light of either engine
+  or from the unclipped trace target, and only on the way to the canvas.
   WHETHER A PACK RELINKS HAS ONE PREDICATE PER ARM FAMILY:
   `surfaceSystemVariant` (the IFS descent: fold core, fold lens, schedule,
   xaos, posts, condensation shapes and tiling key) and

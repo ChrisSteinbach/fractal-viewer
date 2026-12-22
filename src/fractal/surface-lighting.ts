@@ -25,6 +25,11 @@ export interface SurfaceLighting {
   /** Defaults for classic finish slots; authored finishes retain their lobe. */
   specular: number;
   roughness: number;
+  /** Camera exposure in stops, or absent for the classic picture. It belongs
+   * to the last step from averaged light to screen color
+   * (surface-exposure.ts), so the transport below never reads it and the
+   * frozen lanes do not carry it. */
+  exposure?: number;
 }
 
 export const SURFACE_LIGHTING_MAX_LIGHTS = 2;
@@ -110,6 +115,16 @@ export function resolveSurfaceLighting(
     specular: bounded(value.specular, 0, 1, 0.18),
     roughness: bounded(value.roughness, 0.03, 1, 0.32),
   };
+}
+
+/** Whether two rigs send the tracers the same light. Their exposures may
+ * differ: that is the last step's, and changing it retraces nothing. */
+export function surfaceLightingEqual(
+  a: SurfaceLighting,
+  b: SurfaceLighting,
+): boolean {
+  const lanes = surfaceLightingLanes(b);
+  return surfaceLightingLanes(a).every((value, i) => value === lanes[i]);
 }
 
 /** The fill an ambient-occlusion probe darkens under an authored rig: the

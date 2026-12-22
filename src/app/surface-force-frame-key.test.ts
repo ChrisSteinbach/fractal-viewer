@@ -108,6 +108,15 @@ describe("surfaceComputeForceFrameKey", () => {
     expect(surfaceComputeForceFrameKey(baseSpec())).not.toBe(original);
   });
 
+  it("leaves the camera exposure out: a forced frame is developed again, not traced", () => {
+    const lighting = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
+    expect(
+      surfaceComputeForceFrameKey(
+        baseSpec({ lighting: { ...lighting, exposure: 2 } }),
+      ),
+    ).toBe(surfaceComputeForceFrameKey(baseSpec({ lighting })));
+  });
+
   it("keys quality, image revisions and capture coordinates", () => {
     const lighting = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
     const runtime = surfaceLightingRuntime({

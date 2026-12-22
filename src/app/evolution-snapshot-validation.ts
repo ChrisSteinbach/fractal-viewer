@@ -444,6 +444,7 @@ const SURFACE_LIGHTING_FIELDS = {
   ambient: true,
   specular: true,
   roughness: true,
+  exposure: true,
 } satisfies Fields<SurfaceLighting>;
 const SURFACE_DISK_LIGHT_FIELDS = {
   position: true,
@@ -1499,6 +1500,9 @@ function surfaceLighting(value: unknown, path: string): void {
   tuple(required(entry, "ambient", path), 3, `${path}.ambient`);
   for (const key of ["specular", "roughness"] as const) {
     finite(required(entry, key, path), `${path}.${key}`);
+  }
+  if (entry.exposure !== undefined) {
+    finite(entry.exposure, `${path}.exposure`);
   }
 }
 

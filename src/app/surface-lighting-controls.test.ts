@@ -4,6 +4,7 @@ import { fromSnapshot } from "./persist";
 import { initialState, setSurfaceLighting } from "./state";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import { pentatope } from "../fractal/presets";
+import type { SurfaceLighting } from "../fractal/surface-lighting";
 
 afterEach(async () => {
   document.body.replaceChildren();
@@ -190,6 +191,56 @@ describe("Surface lighting authoring controls", () => {
     expect(
       input("surfaceRigKeyAzimuthNumber").getAttribute("aria-invalid"),
     ).toBe("true");
+  });
+
+  it("adds a camera exposure only once it is switched on, and removes it when off", () => {
+    const { controls, state, onEdit, input } = mount();
+    const change = (id: string, edit: (el: HTMLInputElement) => void) => {
+      edit(input(id));
+      input(id).dispatchEvent(new Event("change", { bubbles: true }));
+      const lighting = onEdit.mock.lastCall![0] as SurfaceLighting;
+      controls.sync(setSurfaceLighting(state, lighting));
+      return lighting;
+    };
+    const rows = input("surfaceRigExposure").closest("div.hidden");
+    expect(rows).not.toBeNull();
+
+    const on = change("surfaceRigExposureEnabled", (el) => {
+      el.checked = true;
+    });
+    expect(on.exposure).toBe(1);
+    expect(rows!.classList.contains("hidden")).toBe(false);
+
+    const brighter = change("surfaceRigExposureNumber", (el) => {
+      el.value = "1.5";
+    });
+    expect(brighter).toEqual({ ...state.surface.lighting, exposure: 1.5 });
+
+    const off = change("surfaceRigExposureEnabled", (el) => {
+      el.checked = false;
+    });
+    expect(off).toEqual(state.surface.lighting);
+    expect(off).not.toHaveProperty("exposure");
+
+    const again = change("surfaceRigExposureEnabled", (el) => {
+      el.checked = true;
+    });
+    expect(again.exposure).toBe(1.5);
+  });
+
+  it("does not carry one scene's exposure to another scene's lights", () => {
+    const { controls, state, onEdit, input } = mount();
+    const exposed = { ...state.surface.lighting!, exposure: 3 };
+    controls.sync(setSurfaceLighting(state, exposed));
+    const cavern = createSurfaceLightingStarter("balloon-cavern");
+    controls.sync(setSurfaceLighting(state, cavern.surface.lighting));
+
+    input("surfaceRigExposureEnabled").checked = true;
+    input("surfaceRigExposureEnabled").dispatchEvent(
+      new Event("change", { bubbles: true }),
+    );
+
+    expect(onEdit.mock.lastCall![0].exposure).toBe(1);
   });
 
   it("removes the optional rig when the master control is switched off", () => {

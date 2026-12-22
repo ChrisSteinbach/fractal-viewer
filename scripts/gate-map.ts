@@ -450,6 +450,21 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // The camera exposure, a present-time step: recolor without a trace, the
+    // shader's curve against the CPU's (Save PNG), bands, a clip, both
+    // engines (3D and 4D).
+    name: "surface-exposure",
+    kind: "gate",
+    cost: "full-render",
+    modules: [
+      "src/fractal/surface-exposure.ts",
+      "src/fractal/surface-lighting.ts",
+      "src/app/surface-compute.ts",
+      "src/app/surface-lighting-controls.ts",
+      "src/app/surface-material.ts",
+    ],
+  },
+  {
     name: "surface-transport-invalidation",
     kind: "gate",
     cost: "full-render",

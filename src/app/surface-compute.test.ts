@@ -4210,6 +4210,32 @@ describe("SurfaceComputeRenderer authored lighting", () => {
     expect(fences.length).toBeGreaterThan(0);
   });
 
+  it("hands over the averaged light its pixels were clipped from", async () => {
+    const { renderer, spec } = lightingDispatchHarness();
+    const presented: (Float32Array | undefined)[] = [];
+    const frame = await renderer.renderFrame(spec, {
+      samples: 2,
+      onProgress: (_pixels, _layers, _done, _total, light) => {
+        presented.push(light);
+      },
+    });
+    // 1.6 and 0: the mean the classic bytes round, still past white.
+    expect(frame!.light![0]).toBeCloseTo(0.8, 6);
+    expect(encodeSurfaceComputeHdr(frame!.light!)).toEqual(frame!.pixels);
+    expect(presented.at(-1)).toBe(frame!.light);
+  });
+
+  it("skips the bytes for a caller that draws from the light", async () => {
+    const { renderer, spec } = lightingDispatchHarness();
+    const frame = await renderer.renderFrame(spec, {
+      samples: 2,
+      lightOnly: true,
+    });
+    expect(frame!.pixels).toHaveLength(0);
+    expect(frame!.light![0]).toBeCloseTo(0.8, 6);
+    expect(frame!.layers).toHaveLength(spec.width * spec.height * 4);
+  });
+
   it("defers destruction while a lit dispatch is parked on submitted work", async () => {
     const { renderer, spec, dispatches, deviceDestroy, resume } =
       lightingDispatchHarness(true);
