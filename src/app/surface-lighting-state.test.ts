@@ -1,3 +1,4 @@
+import { pentatope } from "../fractal/presets";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
@@ -94,6 +95,26 @@ describe("authored Surface lighting state", () => {
     expect(decoded.surface.lighting).toEqual(state.surface.lighting);
   });
 
+  it.each([3, 4])(
+    "keeps a camera exposure through a link in %iD, and an absent one absent",
+    (dimension) => {
+      const rig = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
+      const state = setSurfaceLighting(initialState(false), rig);
+      if (dimension === 4) state.transforms = pentatope();
+      const reopen = (exposure?: number) => {
+        const lighting = exposure === undefined ? rig : { ...rig, exposure };
+        const scene = toSnapshot(setSurfaceLighting(state, lighting));
+        const decoded = decodeScene(encodeScene(scene));
+        assertValidEvolutionSceneSnapshot(decoded);
+        return fromSnapshot(decoded, initialState(false)).surface.lighting;
+      };
+      expect(reopen(1.7)?.exposure).toBe(1.7);
+      // Zero stops is the camera curve, not the classic picture.
+      expect(reopen(0)?.exposure).toBe(0);
+      expect(reopen()).not.toHaveProperty("exposure");
+    },
+  );
+
   it("opens a document written with a medium, keeping its lights and dropping the mist", () => {
     // The participating medium was removed on its measured cost, so a link
     // or saved scene from before that must still open — with its rig
@@ -127,6 +148,8 @@ describe("authored Surface lighting state", () => {
     },
     { ...DEFAULT_SURFACE_LIGHTING, ambient: [1, 2] },
     { ...DEFAULT_SURFACE_LIGHTING, specular: "0.5" },
+    { ...DEFAULT_SURFACE_LIGHTING, exposure: "1" },
+    { ...DEFAULT_SURFACE_LIGHTING, exposure: null },
     {
       ...DEFAULT_SURFACE_LIGHTING,
       lights: [{ ...DEFAULT_SURFACE_LIGHTING.lights[0], normal: [0, null, 1] }],
@@ -137,6 +160,7 @@ describe("authored Surface lighting state", () => {
 
   it("round-trips the same owned document through undo, Collection and Timeline", () => {
     const snapshot = createSurfaceLightingStarter("balloon-cavern");
+    snapshot.surface.lighting!.exposure = 1.25;
     const encoded = encodeScene(snapshot);
     const expected = cloneSurfaceLighting(snapshot.surface.lighting!);
     const values = new Map<string, string>();

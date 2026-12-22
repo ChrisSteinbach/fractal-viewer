@@ -372,6 +372,16 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   per-pass disk sampling read as grain (owner look gate, 2026-12-08); the
   classic tracers' own AO and fog apply under a rig. Record:
   `docs/cinematic-surface-lighting.md`.
+- `surface-exposure.ts` owns a rig's optional CAMERA EXPOSURE: stops to
+  gain, the AgX curve as TypeScript and as the GLSL generated from the same
+  constants, the blend between two exposures, and the gamma and decode table
+  both renderers average with. ABSENT IS CLASSIC, and resolves to null; 0
+  stops is not classic. A PRESENTATION STEP on finished averaged light: no
+  tracer, kernel, lane or frame key carries it (`surfaceLightingEqual`
+  ignores it for the same reason), so an edit recolors and never traces. The
+  pane develops in `BLIT_FRAGMENT`, captures on the CPU;
+  `scripts/surface-exposure.verify.mjs` holds the halves to each other.
+  Record: `docs/cinematic-surface-lighting.md`.
 - `glass.ts` owns settings, the intrinsic fit, projection, cost offers,
   and the separable minimum and blur passes.
   `glass-optics.ts` traces the rounded field and studio, with a hook for

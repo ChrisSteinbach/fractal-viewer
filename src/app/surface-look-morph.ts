@@ -28,6 +28,10 @@
  *   own palette blends the same way, and Inherit (no LUT) switches. An
  *   unchanged LUT stays `from`'s array throughout, so the caller can skip
  *   re-uploading it by identity.
+ * - THE CAMERA EXPOSURE BLENDS IN STOPS, and fades in or out where only one
+ *   end has one (`surfaceExposureBlend`). It is a field of its own here
+ *   because the blended rig cannot say "half classic, half exposed", and a
+ *   switch at t = 0.5 would jump the whole picture's brightness at once.
  * - EVERYTHING ELSE SWITCHES AT t = 0.5: the color source, the floor
  *   pattern, depth of field, the settle's sample count, the pentagrid's
  *   color rule and palette, the floor's palette tie. The blended params
@@ -52,6 +56,11 @@ import { nearestAngle } from "../fractal/morph";
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
+import {
+  resolveSurfaceExposure,
+  surfaceExposureBlend,
+} from "../fractal/surface-exposure";
+import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { resolveSurfaceLighting } from "../fractal/surface-lighting";
 import type {
   SurfaceDiskLight,
@@ -69,6 +78,9 @@ export interface SurfaceLook {
   /** `scene.setSurfaceParams`'s document: the light, the color source and
    * speed, the environment light, the floor, depth of field, the rig. */
   surface: SurfaceParams;
+  /** `scene.setSurfaceExposure`'s camera exposure; null is the classic
+   * picture. It wins over the rig's own field, which a blend cannot carry. */
+  exposure: SurfaceExposure | null;
   /** `scene.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
    * null for the per-map `"transform"` source, which samples no ramp. */
   colorLUT: Float32Array | null;
@@ -91,6 +103,7 @@ export function surfaceLookOf(state: AppState): SurfaceLook {
   const balloonPalette = resolveBalloonPalette(state);
   return {
     surface: state.surface,
+    exposure: resolveSurfaceExposure(state.surface.lighting?.exposure),
     colorLUT: surfaceColorLUT(state),
     fogDensity: state.fogDensity,
     fogTint: hexToRgb01(state.fogTint),
@@ -124,6 +137,7 @@ export function surfaceLookMorph(
     if (t >= 1) return to;
     return {
       surface: surface(t),
+      exposure: surfaceExposureBlend(from.exposure, to.exposure, t),
       colorLUT: colorLUT(t),
       fogDensity: lerp(from.fogDensity, to.fogDensity, t),
       fogTint: lerpVec3(from.fogTint, to.fogTint, t),

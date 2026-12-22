@@ -16,7 +16,9 @@
  * in package.json `dependencies` — including workbox-precaching, which sits
  * there (not in devDependencies) because vite-plugin-pwa bundles it into
  * the shipped service worker build of src/app/sw/sw.ts, and a devDependency
- * would be invisible to `npm audit --omit=dev`.
+ * would be invisible to `npm audit --omit=dev`. Code copied into `src/`
+ * instead of installed has its notice in `scripts/third-party-notices/`, one
+ * text file apiece, and those are appended.
  *
  * Fails loudly if a package in the closure is missing from node_modules or
  * ships no license file, so a new dependency can't silently ship unattributed.
@@ -89,6 +91,19 @@ const blocks = [...closure.values()]
     ].join("\n");
   });
 
+const copiedDir = join(root, "scripts/third-party-notices");
+const copied = readdirSync(copiedDir).sort();
+for (const file of copied) {
+  const [title, homepage, ...notice] = readFileSync(
+    join(copiedDir, file),
+    "utf8",
+  )
+    .trim()
+    .split("\n");
+  const rule = "=".repeat(72);
+  blocks.push([rule, title, homepage, rule, "", ...notice].join("\n"));
+}
+
 if (problems.length > 0) {
   console.error("collect-third-party-licenses: cannot attribute all packages:");
   for (const problem of problems) console.error(`  - ${problem}`);
@@ -98,8 +113,8 @@ if (problems.length > 0) {
 const header = [
   "Third-party software notices for Fractal Explorer",
   "",
-  "This build bundles the open-source packages below. Their license",
-  "notices are reproduced in full, as their licenses require.",
+  "This build contains the open-source software below. Its license",
+  "notices are reproduced in full, as those licenses require.",
   "",
   "Generated at build time by scripts/collect-third-party-licenses.mjs.",
   "",
@@ -107,6 +122,6 @@ const header = [
 
 writeFileSync(outFile, `${header}\n${blocks.join("\n\n")}\n`);
 console.log(
-  `collect-third-party-licenses: wrote ${closure.size} notices ` +
-    `(${[...closure.keys()].sort().join(", ")})`,
+  `collect-third-party-licenses: wrote ${blocks.length} notices ` +
+    `(${[...[...closure.keys()].sort(), ...copied].join(", ")})`,
 );

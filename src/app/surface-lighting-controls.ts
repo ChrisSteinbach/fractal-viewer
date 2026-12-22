@@ -1,7 +1,8 @@
 /** Scene / Look authoring for the shared displayed-space lighting rig.
  * Document lifetime; Surface consumes it in 3D/4D (all session kinds).
  * Points edits update placement guides live and apply on next Surface entry;
- * Surface edits restart convergence; Flame/Solid refuse edits. See
+ * Surface edits restart convergence, except the camera exposure, which
+ * recolors the finished picture; Flame/Solid refuse edits. See
  * docs/panel-ia.md. Guides are session-only View / Device aids, shown while
  * this editor is open in Points, independently of transform guide visibility.
  * Convenience ranges expand around imported values; only an explicit edit
@@ -10,6 +11,7 @@ import { hexToRgb, rgbToHex } from "../fractal/palette";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
+  surfaceLightingEqual,
   type SurfaceLighting,
 } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
@@ -45,9 +47,17 @@ function aimedNormal(azimuth: number, elevation: number): Vec3 {
   return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 }
 
+/** Where the camera exposure starts when it is first switched on. The curve
+ * deepens shadows, so at 0 stops a dim room gets darker instead: Menger
+ * cathedral goes from 19% near black to 29%. One stop makes that 13%. */
+const FIRST_STOPS = 1;
+
 export class SurfaceLightingControls {
   private readonly doc: Document;
   private draft = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
+  /** The exposure last set here. Switching it off removes the field from the
+   * document, and switching it back on returns to this. */
+  private stops = FIRST_STOPS;
   private enabled = false;
   private active = false;
   private readonly enable: HTMLInputElement;
@@ -104,6 +114,41 @@ export class SurfaceLightingControls {
     this.syncers.push(() => {
       lightCount.value = String(this.draft.lights.length);
       lightCount.disabled = !this.canEdit();
+    });
+
+    const exposed = this.checkbox(
+      this.body,
+      "surfaceRigExposureEnabled",
+      "Camera exposure",
+    );
+    const exposure = this.doc.createElement("div");
+    this.body.appendChild(exposure);
+    exposed.addEventListener("change", () => {
+      if (!this.canEdit()) return;
+      if (exposed.checked) this.draft.exposure = this.stops;
+      else delete this.draft.exposure;
+      this.emit("commit");
+      this.refresh();
+    });
+    this.numeric(
+      exposure,
+      "surfaceRigExposure",
+      "Exposure (stops)",
+      [-3, 5, 0.1],
+      () => this.draft.exposure ?? this.stops,
+      (rig, value) => {
+        rig.exposure = value;
+        this.stops = value;
+      },
+    );
+    this.hint(
+      exposure,
+      "Brightens dark rooms while bright spots fade softly instead of burning out.",
+    );
+    this.syncers.push(() => {
+      exposed.checked = this.draft.exposure !== undefined;
+      exposed.disabled = !this.canEdit();
+      exposure.classList.toggle("hidden", !exposed.checked);
     });
 
     for (const [index, name] of ["Key", "Rim"].entries()) {
@@ -225,11 +270,16 @@ export class SurfaceLightingControls {
       state.renderMode === "surface" || state.renderMode === "points";
     this.enabled = state.surface.lighting !== undefined;
     if (state.surface.lighting) {
+      const shown = this.draft;
       this.draft = cloneSurfaceLighting(state.surface.lighting);
+      if (this.draft.exposure !== undefined) this.stops = this.draft.exposure;
+      // Another scene's lights: its exposure is not this one's.
+      else if (!surfaceLightingEqual(shown, this.draft))
+        this.stops = FIRST_STOPS;
     }
     this.note.textContent =
       state.renderMode === "surface"
-        ? "Edits restart Surface convergence."
+        ? "Edits restart Surface convergence. Exposure recolors the finished picture at once."
         : state.renderMode === "points"
           ? "Edits apply on the next Surface render."
           : "Switch to Points to place lights or Surface to edit live.";

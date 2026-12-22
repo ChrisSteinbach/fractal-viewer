@@ -460,9 +460,11 @@ they say more.
   stays total. Endpoints are returned by reference. One module serves both
   dimensions: both tracers and the compute frame spec read the one
   document. The backdrop is NOT here, because the background tween already
-  crossfades it on morph legs. Every field it changes is one the
+  crossfades it on morph legs. Every field it changes but one is one the
   force-frame memo key already keys (the LUTs through their version
-  counters), so a look-only export frame re-traces.
+  counters), so a look-only export frame re-traces. The one is the camera
+  exposure, a field of its own beside the rig: it blends in stops, fades in
+  or out against a classic end, and is presented rather than traced.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
   (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
   it is unchanged), pulled out of main.ts's closure so it tests at all —
@@ -474,7 +476,9 @@ they say more.
   the PREVIOUS leg's frame for its whole dwell. EACH ABSENT FIELD MUST
   DEFAULT TO WHAT `packSurfaceGpuShade` DEFAULTS TO — a key that defaults
   differently re-creates the bug from the other side, keying two specs the
-  same that pack differently. The string is a plain `join("|")`, so every
+  same that pack differently. PRESENTATION STAYS OUT: depth of field and
+  the camera exposure are applied each time the frame is shown, so neither
+  is keyed. The string is a plain `join("|")`, so every
   optional block is tagged and fixed-length when present; the module doc
   carries the collision argument. STATE THE SPEC DOES NOT CARRY IS KEYED
   TOO. The geometry a session traces changes in place without any spec

@@ -293,6 +293,28 @@ describe("surfaceLookMorph lighting rig", () => {
     expect(look(0.5).surface.lighting).toBe(one);
   });
 
+  it("fades a camera exposure in from a classic keyframe instead of jumping", () => {
+    const rig = rigWith({});
+    const from = surfaceLookOf(stateWith({}, { lighting: rig }));
+    const to = surfaceLookOf(
+      stateWith({}, { lighting: { ...rig, exposure: 2 } }),
+    );
+    const look = surfaceLookMorph(from, to);
+
+    expect(look(0).exposure).toBeNull();
+    expect(look(0.25).exposure).toEqual({ gain: 4, amount: 0.25 });
+    expect(look(1).exposure).toEqual({ gain: 4, amount: 1 });
+  });
+
+  it("keeps the classic picture between two classic keyframes", () => {
+    const from = surfaceLookOf(stateWith({}, { lighting: rigWith({}) }));
+    const to = surfaceLookOf(
+      stateWith({}, { lighting: rigWith({ intensity: 50 }) }),
+    );
+
+    expect(surfaceLookMorph(from, to)(0.5).exposure).toBeNull();
+  });
+
   it("keeps a classic document's absent rig absent", () => {
     const from = surfaceLookOf(stateWith({}, { ambient: 0 }));
     const to = surfaceLookOf(stateWith({}, { ambient: 1 }));

@@ -111,7 +111,9 @@ When enabled, it performs one fixed nine-sample gather with a maximum radius of
 1.2% of the smaller source dimension. Each candidate first applies its own
 beta/background delta at its sampled UV, decodes the resulting color to linear
 light, then a source-disc reach test and a depth gate reject far color behind
-covered near geometry. Focal covered pixels take an exact crisp shortcut. This keeps work and blur radius bounded and makes
+covered near geometry. A lit picture's camera exposure is applied to each
+candidate before the gather, because a capture develops its picture on the CPU
+and gathers the result here. Focal covered pixels take an exact crisp shortcut. This keeps work and blur radius bounded and makes
 radial/image background edits participate in the same filter without a
 retrace.
 

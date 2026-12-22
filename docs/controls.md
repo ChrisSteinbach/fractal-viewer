@@ -806,6 +806,14 @@ morphs into place instead of snapping (see **Presets** below).
   rotates or slices. Points remains unlit, and edits take effect on the next
   Surface render. Editing in Surface restarts convergence. Closing the section
   hides the guides; saved PNGs and Collection thumbnails omit them.
+  A scene with authored lights also offers a **Camera exposure** switch. On, it
+  shows the scene the way a camera would. **Exposure** starts at +1 and
+  brightens or darkens the whole picture in stops, one stop doubling the light.
+  Bright spots fade out softly instead of burning out, and strong colors pale a
+  little beside a lamp. Moving it recolors the finished picture at once,
+  without rendering again. Off is the original picture. Saved PNGs, clips,
+  thumbnails and links keep the setting, and a continuous-motion Timeline block
+  fades between two exposures.
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
   **Environment**. Before you place lights, the same rows also show in
   **Points**, where a sun marker with an arrow shows which side the light comes

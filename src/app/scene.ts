@@ -178,6 +178,16 @@ import { BULB_ITERATIONS } from "../fractal/bulb-de";
 import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
 import { surfaceOpacityPasses } from "../fractal/surface-opacity";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
+import {
+  boundSurfaceLight,
+  encodeExposedSurface,
+  resolveSurfaceExposure,
+  SURFACE_BYTE_TO_LIGHT,
+  SURFACE_OUTPUT_GAMMA,
+  surfaceExposuresEqual,
+  surfaceMeanLight,
+} from "../fractal/surface-exposure";
+import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   surfaceDescentCostWeight,
@@ -203,6 +213,7 @@ import type { SurfaceParams } from "./state";
 import { unmaskedWebglRenderer } from "./render-backend";
 import type { SurfaceComputeFrameSpec } from "./surface-compute";
 import {
+  encodeSurfaceComputeHdr,
   fitSurfaceComputeRaster,
   subPixelSample,
   surfaceComputeTileRows,
@@ -928,6 +939,8 @@ export interface PointsInteractionView {
 export interface SurfaceComputeCaptureBand {
   pixels: Uint8Array;
   layers?: Uint8Array;
+  /** A lit band's averaged light, which a camera exposure develops. */
+  light?: Float32Array;
 }
 
 /**
@@ -1688,6 +1701,20 @@ export class FractalScene {
   /** Surface-owned retained-frame optical treatment. Metadata is produced
    * unconditionally, so this flag changes presentation without retracing. */
   private surfaceDepthOfField = false;
+  /** The camera exposure a lit picture is shown under, or null for the
+   * classic clip: presentation too, from the light kept in the fields below. */
+  private surfaceExposure: SurfaceExposure | null = null;
+  /** The averaged light behind {@link surfaceComputeTexture}, or null for a
+   * picture that has none: unlit, or a capture larger than the pane. */
+  private surfaceComputeLight: Float32Array | null = null;
+  /** {@link surfaceComputeTexture} does not hold that light's classic bytes,
+   * because an exposure was on and nothing needed them. */
+  private surfaceComputeBytesOwed = false;
+  /** The light behind {@link surfaceSampleTexture}: the WebGL arm's. */
+  private surfaceSampleLight: Float32Array | null = null;
+  /** The one of those two last shown under an exposure, on the GPU. */
+  private surfaceLightTexture: THREE.DataTexture | null = null;
+  private surfaceLightStale = false;
   /** The last source actually shown on the canvas, retained so a backdrop
    * tween can repaint it without re-tracing. */
   private surfacePresentation: {
@@ -3313,6 +3340,8 @@ export class FractalScene {
       this.surfaceLightingBackgroundTexture?.dispose();
       this.surfaceLightingBackgroundTexture = null;
       this.surfaceHdrReadback = null;
+      this.surfaceSampleLight = null;
+      this.releaseSurfaceLightTexture();
     }
     this.surfaceCompositePending = false;
   }
@@ -6476,6 +6505,7 @@ export class FractalScene {
     // Kept out of the tracer uniforms: metadata is always written, and the
     // saved switch controls only the retained-frame presentation pass.
     this.setSurfaceDepthOfField(params.depthOfField);
+    this.setSurfaceExposure(resolveSurfaceExposure(params.lighting?.exposure));
   }
 
   /** Toggle Surface's depth-aware presentation without invalidating the
@@ -6493,6 +6523,79 @@ export class FractalScene {
     ) {
       this.surfaceCompositePending = true;
     }
+  }
+
+  /** Set the camera exposure a lit picture is shown under, or null for the
+   * classic clip. The picture on screen is developed again from its light, so
+   * a slider drag never traces. A picture whose light is gone, which is one
+   * left by a WebGL Save PNG, has to be traced again. */
+  setSurfaceExposure(exposure: SurfaceExposure | null): void {
+    if (surfaceExposuresEqual(this.surfaceExposure, exposure)) return;
+    this.surfaceExposure = exposure;
+    if (!this.surfaceDisplayActive) return;
+    const shown = this.surfacePresentation;
+    if (shown !== null && this.surfaceLightOf(shown.color) !== null) {
+      this.surfaceCompositePending = true;
+    } else {
+      this.renderNeeded = true;
+    }
+  }
+
+  /** Whether a lit picture is currently shown under a camera exposure, so a
+   * trace may leave out its classic bytes. */
+  get surfaceExposed(): boolean {
+    return this.surfaceExposure !== null;
+  }
+
+  /** The light behind a picture: the array a finished one was averaged into,
+   * the texture itself for a lit WebGL trace (gamma-encoded, unclipped), or
+   * null where there is none. */
+  private surfaceLightOf(
+    picture: THREE.Texture,
+  ): Float32Array | THREE.Texture | null {
+    if (picture === this.surfaceComputeTexture) return this.surfaceComputeLight;
+    if (picture === this.surfaceSampleTexture) return this.surfaceSampleLight;
+    return picture.type === THREE.FloatType ? picture : null;
+  }
+
+  /** The GPU copy of `light`, uploaded only when its content changed. */
+  private uploadSurfaceLight(
+    light: Float32Array,
+    width: number,
+    height: number,
+  ): THREE.DataTexture {
+    let tex = this.surfaceLightTexture;
+    if (!tex || tex.image.width !== width || tex.image.height !== height) {
+      tex?.dispose();
+      tex = new THREE.DataTexture(
+        light,
+        width,
+        height,
+        THREE.RGBAFormat,
+        THREE.FloatType,
+      );
+      // Half floats filter linearly on every WebGL2 device, where 32-bit ones
+      // need an extension; previews stretch over the canvas like the bytes.
+      tex.internalFormat = "RGBA16F";
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      this.surfaceLightTexture = tex;
+      this.surfaceLightStale = true;
+    }
+    if (this.surfaceLightStale || tex.image.data !== light) {
+      boundSurfaceLight(light);
+      tex.image.data = light;
+      tex.needsUpdate = true;
+      this.surfaceLightStale = false;
+    }
+    return tex;
+  }
+
+  private releaseSurfaceLightTexture(): void {
+    this.surfaceLightTexture?.dispose();
+    this.surfaceLightTexture = null;
   }
 
   setSurfaceSettleSamples(samples: number): void {
@@ -7024,6 +7127,9 @@ export class FractalScene {
     this.surfaceComputeLayerTexture = null;
     this.surfaceComputeBackground = null;
     this.surfaceComputeMetadataInSourceAlpha = false;
+    this.surfaceComputeLight = null;
+    this.surfaceComputeBytesOwed = false;
+    this.releaseSurfaceLightTexture();
   }
 
   get surfaceComputeSessionActive(): boolean {
@@ -7306,6 +7412,9 @@ export class FractalScene {
    * stretch it over the canvas via the shared blit — presentation only,
    * deliberately not an invalidation: presents must not re-arm the
    * preview tier they themselves satisfy.
+   *
+   * `presentation.light` is a lit frame's averaged light, kept for the camera
+   * exposure. `pixels` may be empty beside it (a `lightOnly` frame).
    */
   presentSurfaceComputeFrame(
     pixels: Uint8Array | Uint8ClampedArray,
@@ -7316,6 +7425,7 @@ export class FractalScene {
     presentation?: {
       depthOfFieldOverride?: boolean;
       metadataInSourceAlpha?: boolean;
+      light?: Float32Array;
     },
   ): void {
     let tex = this.surfaceComputeTexture;
@@ -7334,8 +7444,13 @@ export class FractalScene {
       tex.wrapT = THREE.ClampToEdgeWrapping;
       this.surfaceComputeTexture = tex;
     }
-    (tex.image.data as Uint8Array).set(pixels);
-    tex.needsUpdate = true;
+    this.surfaceComputeLight = presentation?.light ?? null;
+    this.surfaceComputeBytesOwed = pixels.length === 0;
+    this.surfaceLightStale = true;
+    if (!this.surfaceComputeBytesOwed) {
+      (tex.image.data as Uint8Array).set(pixels);
+      tex.needsUpdate = true;
+    }
     let layerTex: THREE.DataTexture | null = null;
     let reference: TraceBackgroundReference | null = null;
     if (layers && traceSpec) {
@@ -7448,7 +7563,7 @@ export class FractalScene {
     exportScale: number,
     trace: (
       spec: SurfaceComputeFrameSpec,
-      tile: { index: number; count: number },
+      tile: { index: number; count: number; lightOnly: boolean },
     ) => Promise<SurfaceComputeCaptureBand | null>,
   ): Promise<ExportImage | null> {
     const ratio = this.exportPixelRatio(exportScale);
@@ -7466,6 +7581,7 @@ export class FractalScene {
     // capture arm. A checkbox change during a long tiled trace affects the
     // live pane afterward, never some bands but not others in the PNG.
     const captureDepthOfField = this.surfaceDepthOfField;
+    const captureExposure = this.surfaceExposure;
     // EVERY band's spec is assembled in this one synchronous span, before
     // any of them traces. A tiled export spans minutes, and the live
     // camera can move through it (auto-orbit, a drift leg, a tween still
@@ -7495,8 +7611,11 @@ export class FractalScene {
     const deliverFrozen = async (
       pixels: Uint8Array | Uint8ClampedArray,
       metadataInSourceAlpha: boolean,
+      light?: Float32Array,
     ): Promise<ExportImage | null> => {
-      const result = await this.deliverSurfaceCapture(
+      // Painted and snapshotted by the time this returns; only the PNG
+      // encode is still to come.
+      const delivery = this.deliverSurfaceCapture(
         pixels,
         width,
         height,
@@ -7504,6 +7623,18 @@ export class FractalScene {
         captureDepthOfField,
         metadataInSourceAlpha,
       );
+      const pane = this.renderer.getDrawingBufferSize(DRAW_SIZE);
+      if (light && pane.x === width && pane.y === height) {
+        // At the pane's own size the capture stays on screen as the live
+        // picture, so its light stays too and a later exposure change needs
+        // no trace. The depth filter reads a flattened picture's depth from
+        // its alpha, which moves over with it.
+        for (let p = 3; p < light.length; p += 4) light[p] = pixels[p] / 255;
+        this.surfaceComputeLight = light;
+        this.surfaceComputeBytesOwed = captureExposure !== null;
+        this.surfaceLightStale = true;
+      }
+      const result = await delivery;
       if (
         !traceBackgroundsEqual(
           captureBackground,
@@ -7520,6 +7651,10 @@ export class FractalScene {
         // re-present immediately without tracing the scene again.
         this.surfaceCompositePending = metadataInSourceAlpha;
       }
+      if (!surfaceExposuresEqual(captureExposure, this.surfaceExposure)) {
+        if (this.surfaceComputeLight) this.surfaceCompositePending = true;
+        else this.renderNeeded = true;
+      }
       return result;
     };
     // One band is the whole image: trace it and present its own pixels,
@@ -7528,8 +7663,19 @@ export class FractalScene {
     let metadataComplete = true;
     for (let index = 0; index < count; index++) {
       const band = bands[index];
-      const traced = await trace(band, { index, count });
+      const traced = await trace(band, {
+        index,
+        count,
+        lightOnly: captureExposure !== null,
+      });
       if (!traced) return null;
+      // Developed here, a band at a time, because a 4x export's light would
+      // not fit in memory at once.
+      let color = traced.pixels;
+      if (captureExposure && traced.light) {
+        color = new Uint8Array(traced.light.length).fill(255);
+        encodeExposedSurface(traced.light, 4, 1, captureExposure, color);
+      }
       const referenceBackground = snapshotTraceBackground({
         stops: { top: band.bgTop, bottom: band.bgBottom },
         shape: band.bgShape ?? { kind: "linear" },
@@ -7538,7 +7684,7 @@ export class FractalScene {
         ? compositeSurfaceBackgroundLayer({
             width,
             height: band.height,
-            legacyRgba: traced.pixels,
+            legacyRgba: color,
             layerRgba: traced.layers,
             referenceBackground,
             liveBackground: captureBackground,
@@ -7546,10 +7692,10 @@ export class FractalScene {
             traceExtent: band.bgExtent,
             outputAlpha: "circle-of-confusion",
           })
-        : traced.pixels;
+        : color;
       if (!traced.layers) metadataComplete = false;
       if (image === null) {
-        return deliverFrozen(pixels, metadataComplete);
+        return deliverFrozen(pixels, metadataComplete, traced.light);
       }
       // Row 0 is the bottom row on both sides (the kernel's py=0 row is
       // ndcY=-1), so a band's rows land contiguously at its own offset.
@@ -8572,6 +8718,7 @@ export class FractalScene {
     this.surfaceSampleHeight = height;
     if (total <= 1) {
       // A single-pass caller has no use for either accumulation pair.
+      this.surfaceSampleLight = null;
       this.surfaceSampleAccum = null;
       this.surfaceSampleLayerAccum = null;
       this.surfaceSampleCoc = null;
@@ -8762,7 +8909,7 @@ export class FractalScene {
           state.weight *
           (hdr
             ? Math.pow(Math.max(0, hdr[p + c]), SURFACE_OUTPUT_GAMMA)
-            : SRGB_TO_LINEAR[buf[p + c]]);
+            : SURFACE_BYTE_TO_LIGHT[buf[p + c]]);
         layerAccum[a + c] += state.weight * layerBuf[p + c];
       }
       // Signed CoC is monotone camera depth. Arithmetic averaging would let
@@ -8779,6 +8926,21 @@ export class FractalScene {
     if (states.length === 1) {
       tex.needsUpdate = true;
       layerTex.needsUpdate = true;
+    }
+    // The same image's light, for the camera exposure. Whole rounds only,
+    // like the mean, and never for a capture: at export scale a second float
+    // copy may not fit, so a capture develops its bytes from the sum.
+    if (
+      hdr &&
+      !this.surfaceCaptureFlight &&
+      this.surfaceSampleTaken % states.length === 0
+    ) {
+      this.surfaceSampleLight = surfaceMeanLight(
+        accum,
+        states.length / this.surfaceSampleTaken,
+        this.surfaceSampleLight,
+      );
+      this.surfaceLightStale = true;
     }
     if (SURFPERF) {
       // The accumulator's whole overhead, the number the host-side-vs-float-
@@ -8880,8 +9042,12 @@ export class FractalScene {
    * the far sentinel), deliberately not a near/far-cancelling mean. A
    * no-op at one pass, where the buffer already holds that pass verbatim and
    * a round trip through the table could only lose a least significant bit.
+   * A capture passes the camera exposure it froze, and gets the developed
+   * picture; the live pane develops its own in the blit.
    */
-  private encodeSurfaceSampleMean(): void {
+  private encodeSurfaceSampleMean(
+    exposure: SurfaceExposure | null = null,
+  ): void {
     const accum = this.surfaceSampleAccum;
     const layerAccum = this.surfaceSampleLayerAccum;
     const coc = this.surfaceSampleCoc;
@@ -8906,16 +9072,19 @@ export class FractalScene {
     if (states > 1) buf.set(this.surfacePassReadback!.color);
     const inv = states / this.surfaceSampleTaken;
     const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
+    if (exposure) encodeExposedSurface(accum, 3, inv, exposure, buf);
     for (let p = 0, a = 0, i = 0; p < buf.length; p += 4, a += 3, i++) {
-      buf[p] = Math.round(
-        255 * Math.min(1, Math.pow(accum[a] * inv, invGamma)),
-      );
-      buf[p + 1] = Math.round(
-        255 * Math.min(1, Math.pow(accum[a + 1] * inv, invGamma)),
-      );
-      buf[p + 2] = Math.round(
-        255 * Math.min(1, Math.pow(accum[a + 2] * inv, invGamma)),
-      );
+      if (!exposure) {
+        buf[p] = Math.round(
+          255 * Math.min(1, Math.pow(accum[a] * inv, invGamma)),
+        );
+        buf[p + 1] = Math.round(
+          255 * Math.min(1, Math.pow(accum[a + 1] * inv, invGamma)),
+        );
+        buf[p + 2] = Math.round(
+          255 * Math.min(1, Math.pow(accum[a + 2] * inv, invGamma)),
+        );
+      }
       layerBuf[p] = Math.round(layerAccum[a] * inv);
       layerBuf[p + 1] = Math.round(layerAccum[a + 1] * inv);
       layerBuf[p + 2] = Math.round(layerAccum[a + 2] * inv);
@@ -10273,7 +10442,8 @@ export class FractalScene {
 
   /** Stretch `src` over `target` (null = the canvas) via the shared opaque
    * compositor. Equal backgrounds take a literal legacy RGB copy; only an
-   * actual edit evaluates the sidecar delta. */
+   * actual edit evaluates the sidecar delta. On the canvas a lit picture is
+   * developed from its light under `exposure`, wherever that light is. */
   private blitSurface(
     src: THREE.Texture,
     target: THREE.WebGLRenderTarget | null,
@@ -10282,10 +10452,23 @@ export class FractalScene {
     liveOverride: TraceBackgroundReference | null = null,
     depthOfFieldOverride?: boolean,
     metadataInSourceAlpha = false,
+    exposure = this.surfaceExposure,
   ): void {
     const u = this.surfaceBlitMaterial.uniforms;
     const live = liveOverride ?? this.currentSurfaceBackground();
+    const light = target === null && exposure ? this.surfaceLightOf(src) : null;
     u.uSrc.value = src;
+    u.uLightSource.value = light === null ? 0 : 2;
+    if (light instanceof Float32Array) {
+      const { width, height } = src.image as { width: number; height: number };
+      u.uSrc.value = this.uploadSurfaceLight(light, width, height);
+      u.uLightSource.value = 1;
+    } else if (light === null) {
+      this.encodeOwedSurfaceBytes(src);
+    }
+    if (exposure) {
+      (u.uExposure.value as THREE.Vector2).set(exposure.gain, exposure.amount);
+    }
     u.uLayer.value = layer ?? src;
     u.uHasSource.value = 1;
     u.uHasLayer.value = layer === null ? 0 : 1;
@@ -10331,6 +10514,17 @@ export class FractalScene {
     }
   }
 
+  /** Fill in the classic bytes a frame traced under an exposure left out,
+   * now that the exposure is off and they are what is shown. */
+  private encodeOwedSurfaceBytes(src: THREE.Texture): void {
+    const tex = this.surfaceComputeTexture;
+    const light = this.surfaceComputeLight;
+    if (src !== tex || !light || !this.surfaceComputeBytesOwed) return;
+    encodeSurfaceComputeHdr(light, tex.image.data as Uint8Array<ArrayBuffer>);
+    tex.needsUpdate = true;
+    this.surfaceComputeBytesOwed = false;
+  }
+
   /**
    * Release {@link surfaceSampleAccum}/{@link surfaceSampleTexture} —
    * however a {@link captureSurfaceFrame} call ends (delivered, Cancelled,
@@ -10364,6 +10558,8 @@ export class FractalScene {
       this.surfacePresentation = null;
     }
     this.surfaceSampleAccum = null;
+    this.surfaceSampleLight = null;
+    this.releaseSurfaceLightTexture();
     this.surfaceSampleLayerAccum = null;
     this.surfaceSampleCoc = null;
     this.surfaceHdrReadback = null;
@@ -10428,6 +10624,7 @@ export class FractalScene {
     const height = Math.floor(this.viewportHeight * ratio);
     const captureBackground = this.centeredSurfaceBackground(width, height);
     const captureDepthOfField = this.surfaceDepthOfField;
+    const captureExposure = this.surfaceExposure;
     // invalidate: false — this arms the offscreen capture job under the
     // centered camera; a capture job never presents (strip-planner's own
     // rule), so nothing centered ever reaches the live canvas and the
@@ -10443,6 +10640,7 @@ export class FractalScene {
     // visibly worse than the screen it came from. Coverage below spans the
     // passes, and Cancel lands between them.
     this.beginSurfaceSamples(this.surfaceSettleSamples, width, height);
+    this.surfaceSampleLight = null;
     this.surfaceCaptureFlight = true;
     // Definite by the loop's first iteration; the initializer only tells
     // the compiler the `finally` cannot see it unassigned.
@@ -10482,9 +10680,12 @@ export class FractalScene {
           this.finishSurfaceFullFrame(passArm, width * height, outcome);
           if (outcome !== "done" || this.surfaceSampleTotal <= 1) break;
           this.foldSurfaceSample();
-          this.encodeSurfaceSampleMean();
           this.surfaceSampleIndex = pass + 1;
-          if (this.surfaceSampleIndex >= this.surfaceSampleTotal) break;
+          if (this.surfaceSampleIndex >= this.surfaceSampleTotal) {
+            // Only the last mean is ever seen, so only it is encoded.
+            this.encodeSurfaceSampleMean(captureExposure);
+            break;
+          }
           job = this.armSurfaceSamplePass(width, height);
         }
       } finally {
@@ -10524,6 +10725,8 @@ export class FractalScene {
             this.surfaceSettleBackground,
             captureBackground,
             captureDepthOfField,
+            false,
+            captureExposure,
           );
         }
         return exportImageFrom(this.renderer.domElement);
@@ -10537,6 +10740,9 @@ export class FractalScene {
         this.surfaceCompositePending = true;
       } else if (captureDepthOfField !== this.surfaceDepthOfField) {
         this.surfaceCompositePending = true;
+      }
+      if (!surfaceExposuresEqual(captureExposure, this.surfaceExposure)) {
+        this.renderNeeded = true;
       }
       return exported;
     } finally {
@@ -10627,23 +10833,6 @@ const SURFACE_PREVIEW_PRESENT_MS = 200;
 /** Present cadence (ms) for the settle job's progressive sharpening —
  * the view is parked; fewer drain gaps means better GPU utilization. */
 const SURFACE_SETTLE_PRESENT_MS = 600;
-/** Gamma the surface tracers encode their output with — the
- * `pow(lit, 1/2.2)` that ends surface-material.ts's shade path and its 4D
- * twin. The supersampling average has to undo it before summing and
- * reapply it after, or antialiased edges come out too dark
- * (surface-compute.ts states the same constant for the WebGPU arm's
- * accumulator; if a third consumer ever appears, hoist it). */
-const SURFACE_OUTPUT_GAMMA = 2.2;
-/** Decode table for that gamma: byte -> linear light. 256 entries, so a
- * pass costs a lookup per channel rather than a `Math.pow` per channel per
- * pixel. */
-const SRGB_TO_LINEAR = /* @__PURE__ */ (() => {
-  const table = new Float32Array(256);
-  for (let i = 0; i < 256; i++) {
-    table[i] = Math.pow(i / 255, SURFACE_OUTPUT_GAMMA);
-  }
-  return table;
-})();
 /** Cap on strips submitted per pump call — bounds the refill loop's own
  * CPU cost (draw setup + flush per strip) per animation frame when the
  * estimate prices strips near-free. */

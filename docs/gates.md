@@ -261,3 +261,13 @@ page-faulted the RX 7900 XTX, and the ring reset reaches every GPU client on
 the desktop (`docs/surface-glsl-tracers.md`). The skip also marks the matrix
 partial. Without `--display` it runs on SwiftShader, which runs that case.
 Header: the script; record: `docs/cinematic-surface-lighting.md`.
+
+The camera exposure (built app): `node scripts/surface-exposure.verify.mjs
+--mode=x11::0`. In 3D (Menger cathedral, both engines) and 4D (a lit
+Pentatope, WebGPU) it switches the exposure on, drags it, switches it off,
+reloads its link and saves it whole and in bands. Moving the exposure must
+trace nothing, off must return the classic bytes, a PNG must match the pane
+to two levels (the CPU curve against the shader's), and an exported clip must
+hold the pane's brightness. 4D WebGL runs on SwiftShader only, about four
+minutes: `--mode=sw --only=4d-webgl`. Record:
+`docs/cinematic-surface-lighting.md`.
