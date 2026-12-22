@@ -371,6 +371,15 @@ unseen), and the drain refuses past `SURFACE_CAPTURE_PREDICT_CEILING_MS`
 exporter fails the run, and the thumbnail path falls back to the explorer
 render.
 
+A motion clip's frame is priced from the last FULL frame: the picture on
+screen for the first, the frame before it for each later one. The recorder
+used to abandon the live picture first, which drops its cost, and the last
+preview priced the clip instead. A tiny preview does not over-predict by 4x
+but by a thousand: 57x38 pixels in 166 ms, nearly all of it waiting, priced a
+0.1 s frame at 170 s (RX 7900 XTX, 820x540), and the clip was refused. So a
+caller must not abandon the picture itself; `beginSurfaceFullFrame` does, once
+it has read the cost.
+
 The ceiling's currency changed meaning along with the drain fix:
 `spentMs` is batch-attributed busy wall time with the sync tax subtracted,
 so the same 60s budget now buys tracing where it used to buy joins.

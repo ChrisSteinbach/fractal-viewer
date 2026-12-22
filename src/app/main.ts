@@ -3926,9 +3926,13 @@ async function main(): Promise<void> {
               await ensureSurfaceComputeForceFrame();
             } else {
               // The WebGL tracer's full-tier frame, synchronously — the
-              // tier gate's force trio, run directly (the claim would
-              // otherwise suppress this branch in tickRender).
-              scene.abandonSurfaceSettle();
+              // tier gate's force arm, run directly (the claim would
+              // otherwise suppress this branch in tickRender). The live
+              // picture is NOT abandoned first: the frame does that itself,
+              // once it has priced itself from what the last full one cost.
+              // Without that cost the price came from the last preview, and
+              // one of 57x38 pixels, nearly all waiting, had a 0.1 s frame
+              // refused as "~3 min of GPU time".
               surfaceSettled = false;
               surfaceSettlePending = false;
               scene.renderSurface("full");

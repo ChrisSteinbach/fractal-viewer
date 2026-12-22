@@ -61,6 +61,10 @@
  *          clip is exactly the regression this certification exists to
  *          catch.
  *
+ *   leg 8  (real driver only) menger through SURFACE records the 3D orbit
+ *          clip, the 3D half of legs 6 and 7, on the tracer the app picks.
+ *          Pressed as soon as the picture is finished: a price taken from
+ *          the last, tiny preview once refused this clip as "~3 min".
  *
  * Every leg also checks WHERE the clip has its subject. The gate records with
  * the side panel open, and a clip used to keep the view as it sat beside the
@@ -1143,6 +1147,57 @@ try {
         toastsBefore6,
       );
     }
+
+    // ── leg 8: menger records the 3D orbit through Surface ────────────────
+    // Legs 6 and 7 are the 4D half. Whichever tracer the app picks for this
+    // plain system draws it, and only a real driver settles either in time.
+    if (args.mode === "sw") {
+      skip("leg 8: a software Surface settle is unbounded in a gate");
+      return;
+    }
+    await page.evaluate(() => {
+      document.getElementById("modePointsBtn").click();
+    });
+    await page.waitForTimeout(1200);
+    await loadPreset(page, "menger");
+    await page.waitForFunction(
+      () => !document.getElementById("modeSurfaceBtn").disabled,
+      undefined,
+      { timeout: 60_000 },
+    );
+    await page.evaluate(() => {
+      document.getElementById("modeSurfaceBtn").click();
+    });
+    const settled8 = await waitFor(
+      async () => {
+        const s = await page.evaluate(() => window.__surfaceState());
+        return s.settled ? s : null;
+      },
+      120_000,
+      "menger's Surface to settle",
+    );
+    if (!settled8) throw new Error("menger's Surface never settled");
+    ok(`leg 8: menger's 3D Surface settled (${settled8.engine})`);
+    await setControl("motionClipDurationSlider", "2");
+    await openCaptureSection();
+    const before8 = await page.evaluate(() => window.__mp4s.length);
+    const labelsBefore8 = await page.evaluate(() => window.__recLabels.length);
+    const toastsBefore8 = await page.evaluate(() => window.__toasts.length);
+    await page.click("#recordMotionBtn");
+    const samples8 = await sampleClip(
+      "the 3D surface orbit motion clip mp4",
+      before8,
+      240_000,
+    );
+    await verifyClip(
+      "leg 8",
+      samples8,
+      before8,
+      labelsBefore8,
+      4,
+      null,
+      toastsBefore8,
+    );
   } // runDefaultLegs
 
   // ── leg 7 (--surfacegl): the WebGL fallback tracer records the tumble ──
