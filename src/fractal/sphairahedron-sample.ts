@@ -72,7 +72,7 @@ import {
   type SphairahedronConstruction,
   type SphairahedronScratch,
 } from "./sphairahedron";
-import type { Rng } from "./rng";
+import { mulberry32, type Rng } from "./rng";
 
 /** Apply one face involution to `p` in place — the walk's step: the
  * inversion in a sphere face (`I(x) = c + R²(x−c)/|x−c|²`,
@@ -343,4 +343,85 @@ export function sampleSphairahedronCloud(
     ? walkCloud(construction, cap, rng, scratch)
     : sweepCloud(construction, cap, rng, scratch);
   return packCloud(dim, positions, w, faces, written);
+}
+
+/** The object ball's boundary samples and outside probes: 25-40 ms per
+ * construction, measured on the presets. */
+const OBJECT_BALL_POINTS = 10_000;
+const OBJECT_BALL_PROBES = 8_192;
+/** How far past the sampled reach a thin arm may still extend the ball. The
+ * walk under-reached by at most 7% over the presets and 24 constructions with
+ * a moved inversion sphere; solid found further out is not an arm. */
+const OBJECT_BALL_ARM = 1.25;
+const OBJECT_BALL_PAD = 1.04;
+
+/**
+ * The ball around the drawn object, for a consumer that sizes a volume or a
+ * camera on it (Glass). The construction's own `bound` is a MARCH ball: it
+ * holds every dent sphere's full extent, most of which is empty. MEASURED,
+ * `bound` radius over object radius: Quasi-Sphere 5.0, the other 3D presets
+ * 2.3 to 4.6, the 4D orb 13.
+ *
+ * The finite walk's cloud gives the center and reach, then probes of the
+ * estimate's sign outside it extend the reach over an arm the walk missed.
+ * `bound` stands wherever there is no compact object to fit: an infinite
+ * construction, an empty walk, or solid found well outside the cloud (a
+ * moved inversion sphere can turn the union inside out, a pocket in an
+ * unbounded solid). Deterministic, and one definition for both dimensions.
+ */
+export function sphairahedronObjectBall(
+  construction: SphairahedronConstruction,
+): SphairahedronConstruction["bound"] {
+  const { bound, dim, finite } = construction;
+  if (!finite) return bound;
+  const rng = mulberry32(1);
+  const cloud = sampleSphairahedronCloud(construction, OBJECT_BALL_POINTS, rng);
+  if (cloud.count === 0) return bound;
+  const w = "w" in cloud ? cloud.w : null;
+  const at = (i: number, k: number): number =>
+    k === 3 ? (w?.[i] ?? 0) : cloud.positions[i * 3 + k];
+  const center = new Array<number>(dim).fill(0).map((_, k) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < cloud.count; i++) {
+      lo = Math.min(lo, at(i, k));
+      hi = Math.max(hi, at(i, k));
+    }
+    return (lo + hi) / 2;
+  });
+  let sampled = 0;
+  for (let i = 0; i < cloud.count; i++) {
+    let d2 = 0;
+    for (let k = 0; k < dim; k++) d2 += (at(i, k) - center[k]) ** 2;
+    sampled = Math.max(sampled, Math.sqrt(d2));
+  }
+  let offset = 0;
+  for (let k = 0; k < dim; k++) offset += (center[k] - bound.center[k]) ** 2;
+  const arm = sampled * OBJECT_BALL_ARM;
+  const outer = Math.max(arm, bound.radius + Math.sqrt(offset));
+  const scratch = makeSphairahedronScratch(dim, 1);
+  const p = new Array<number>(dim).fill(0);
+  let reach = sampled;
+  for (let i = 0; i < OBJECT_BALL_PROBES; i++) {
+    // A uniform direction (a normalized Gaussian); every other probe spans
+    // the arm shell, the rest the way out to the march ball.
+    let length = 0;
+    for (let k = 0; k < dim; k++) {
+      p[k] =
+        Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+      length += p[k] ** 2;
+    }
+    length = Math.sqrt(length);
+    const near = i % 2 === 0;
+    const from = near ? sampled : arm;
+    const r = from * ((near ? arm : outer) / from) ** rng();
+    for (let k = 0; k < dim; k++) p[k] = center[k] + (p[k] / length) * r;
+    foldSphairahedron(construction, p, scratch);
+    if (scratch.capped || scratch.skippedPole) continue; // no sign here
+    if (sphairahedronTileSDF(construction, scratch.x) >= 0) continue;
+    if (!near) return bound;
+    reach = Math.max(reach, r);
+  }
+  const radius = reach * OBJECT_BALL_PAD;
+  return radius < bound.radius ? { center, radius } : bound;
 }

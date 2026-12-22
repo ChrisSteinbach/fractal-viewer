@@ -4,6 +4,7 @@ import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
 import { PRESET_NAMES } from "../fractal/presets";
 import { glassCamera } from "../fractal/glass-optics";
 import { glassCoreZoom } from "../fractal/glass-core";
+import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { glassDocumentRefusal, glassSystem, GlassView } from "./glass-view";
 import { glassFamily } from "./glass-source";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
@@ -115,6 +116,18 @@ describe("Glass documents", () => {
       thickness: 8,
     });
   });
+
+  it.each(["sphairaQuasisphere", "sphairaOrb4"] as const)(
+    "sizes the glass on %s itself, not on its mirror spheres",
+    (preset) => {
+      const scene = presetLoadState(initialState(true), preset);
+      const { ball } = new GlassView().formulaFor(scene)!;
+      const resolved = resolveSphairahedron(scene.sphairahedron!);
+      if (!resolved.ok) throw new Error(resolved.reasons.join());
+      expect(ball.radius).toBeLessThan(resolved.construction.bound.radius / 4);
+      expect(ball.extent).toBe(ball.radius);
+    },
+  );
 
   it("keeps Sealed's camera outside the core without changing its magnification", () => {
     const view = new GlassView();
