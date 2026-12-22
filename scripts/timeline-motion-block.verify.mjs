@@ -224,6 +224,16 @@
  * pentatope's w apex, so that the slice misses the set, decoded at 1.17%,
  * 0.11% and 0.00% and failed the row, alone.
  *
+ * THE OPENING ROW (`checkOpening`) reads the saved file's first two frames.
+ * It answers a report that every Surface clip opened on a grey split frame
+ * from the editor's old session. No clip did: that picture is the encoder
+ * round trip's test pattern, on an encoder thrown away before the cut, and
+ * the report's hook had pooled every VideoEncoder. MEASURED, every clip of
+ * both modes (Surface on the RX 7900 XTX, Flame on SwiftShader, 3D and 4D):
+ * frame 0 is the first keyframe, at most 0.24% of it changed by frame 1.
+ * NON-VACUITY: with the pattern put in place of the clip's own frame 0, the
+ * row fails.
+ *
  * THE VIEW AND STOP ROWS, NON-VACUITY. On a build whose block legs start no
  * glide and whose stop commits nothing, those rows fail and no other does:
  * Flame on SwiftShader, 4 view rows (3D 3.999 -> 5.054 landing at 3.944, 4D
@@ -613,6 +623,7 @@ async function checkFlameDipClip(tag, r) {
     `${tag} K2's hold is a bare Flame render in a new session (${tail.length} frames, session starts ${String(hold.at(-1)?.starts)} -> ${String(tail[0]?.starts)})`,
   );
   const clip = Buffer.from(r.clipB64, "base64");
+  await checkOpening(tag, clip, fps);
   const pb =
     clip.length > 0
       ? await decodeClip(clip, [
@@ -728,6 +739,35 @@ const decodeClip = (clip, times) => decodeClipIn(browser, clip, times);
 /** The least `cover` (percent) a decoded sample needs to count as a
  * picture. */
 const DECODE_MIN_COVER = 0.5;
+
+/** The most of the frame (percent) that may change between the file's first
+ * two frames: one frame of motion, never a different picture. */
+const OPENING_MAX_CHANGED = 10;
+
+/**
+ * THE OPENING ROW: the saved file's own first frame is a picture, and the
+ * same one as its second but for a frame of motion. Read from the file, never
+ * from a hook on every VideoEncoder: the export first encodes a test pattern
+ * (left half dark grey, right half light grey; video-encode.ts's
+ * encoderRoundTrips) on an encoder it then throws away, and a hook that pools
+ * encoders takes that for the clip's first frame. `cover` alone would pass
+ * the pattern, so the second frame is the reference. It is sampled first: a
+ * seek to the frame a fresh <video> already shows presents nothing.
+ */
+async function checkOpening(tag, clip, fps) {
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [1.5 / fps, 0.5 / fps])
+      : { error: "no clip" };
+  const opening = pb.frames?.[1];
+  check(
+    pb.error === undefined &&
+      pb.frames.every((f) => f.cover >= DECODE_MIN_COVER && f.shown !== null) &&
+      opening.shown < 0.5 / fps &&
+      opening.changed <= OPENING_MAX_CHANGED,
+    `${tag} the saved file opens on the first keyframe's picture (${JSON.stringify(pb)})`,
+  );
+}
 
 /**
  * The colour description in the clip's SPS: walk the MP4 head to avcC, then
@@ -1187,6 +1227,7 @@ async function checkSurfaceClip(tag, r, { fps, engine, mapEdit }) {
     `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps (got ${r.frames.length})`,
   );
   const clip = Buffer.from(r.clipB64, "base64");
+  await checkOpening(tag, clip, fps);
   const stsz = clip.indexOf(Buffer.from("stsz"));
   const samples = stsz < 0 ? -1 : clip.readUInt32BE(stsz + 12);
   check(
@@ -1728,6 +1769,7 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps: the entry's hold encodes nothing (got ${r.frames.length})`,
   );
   const clip = Buffer.from(r.clipB64, "base64");
+  await checkOpening(tag, clip, fps);
   const pb =
     clip.length > 0
       ? await decodeClip(clip, [seconds * 0.4, seconds * 0.7, seconds * 0.95])
@@ -1889,6 +1931,7 @@ async function checkSurfaceCarveClip(tag, r, { fps, engine, carve }) {
     `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps (got ${r.frames.length})`,
   );
   const clip = Buffer.from(r.clipB64, "base64");
+  await checkOpening(tag, clip, fps);
   const pb =
     clip.length > 0
       ? await decodeClip(clip, [seconds * 0.2, seconds * 0.5, seconds * 0.9])
@@ -1973,6 +2016,7 @@ try {
       `${tag} ${expected} frames encoded for the authored 3 s at ${fps} fps: the first keyframe's morph is a cut and adds none (got ${r.frames.length})`,
     );
     const clip = Buffer.from(r.clipB64, "base64");
+    await checkOpening(tag, clip, fps);
     const stsz = clip.indexOf(Buffer.from("stsz"));
     const samples = stsz < 0 ? -1 : clip.readUInt32BE(stsz + 12);
     check(

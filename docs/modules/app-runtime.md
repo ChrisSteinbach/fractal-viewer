@@ -410,7 +410,10 @@ they say more.
   morph from whatever the editor showed. One limit is accepted: a render keyframe whose timing is not a whole
   number of frames can add up to one frame, so a Surface-keyframe timeline at
   15 fps runs over its authored length, on every device alike.
-  `video-encode.ts` = WebCodecs H.264 adapter; `mp4-mux.ts` = dependency-free
+  `video-encode.ts` = WebCodecs H.264 adapter, which first round-trips a
+  half-dark, half-light test pattern through a throwaway encoder: a hook on
+  `VideoEncoder` sees that frame, the clip never holds it (the
+  timeline-motion-block gate's opening row reads the file). `mp4-mux.ts` = dependency-free
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
   converged still — authored clip length. A Surface entry deferred behind
