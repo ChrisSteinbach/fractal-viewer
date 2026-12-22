@@ -2,6 +2,7 @@ import {
   analyzeSurfaceSystem4,
   buildSurfaceDE4,
   deHasFolds4,
+  surfaceShadeDeWidth4,
   estimateDistance4,
   estimateDistance4Refined,
   foldBranchCount4,
@@ -773,6 +774,38 @@ describe("transformSigmas4", () => {
     expect(mapStrict).toBeGreaterThan(0);
     expect(lensStrict).toBeGreaterThan(0);
     expect(carrierStrict).toBeGreaterThan(0);
+  });
+});
+
+describe("surfaceShadeDeWidth4", () => {
+  const folds = (type: "boxfold" | "spherefold", count: number): Transform[] =>
+    Array.from({ length: count }, (_, id) => ({
+      id,
+      position: [0.1 * id, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.1, 0.1, 0.1],
+      variations: [{ type, weight: 1 }],
+      w: { rotation: { xw: 0.3 } },
+    }));
+
+  it("lights a sparse spherefold pair with four chains", () => {
+    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("spherefold", 2)))).toBe(
+      4,
+    );
+  });
+
+  it("counts the kaleidoscope's sectors", () => {
+    const at = (order: number) =>
+      surfaceShadeDeWidth4(
+        buildSurfaceDE4(folds("boxfold", 1), null, { order, plane: "xz" }),
+      );
+    expect(at(3)).toBe(4);
+    expect(at(4)).toBe(1);
+  });
+
+  it("counts the 4D fan: three 81-branch box folds are wide, a fourth narrows", () => {
+    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 3)))).toBe(4);
+    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 4)))).toBe(1);
   });
 });
 

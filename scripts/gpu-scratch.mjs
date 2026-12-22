@@ -12,6 +12,9 @@
  *   npm run gpu:scratch -- --scene=<preset-name> [--core=<id>] [--res=256]
  *   npm run gpu:scratch -- --doc='#v1=<payload>' [--core=<id>] [--res=256]
  *     [--w0=N] [--slab=N]              4D pose overrides (world units)
+ *     [--dist=N]                       camera distance in visible radii
+ *     [--shade-width=N]                pin the fold shading taps' width
+ *                                      (default: the system's own)
  *     [--budget=N]                     frame wall budget ms (default 20000)
  *     [--url=https://localhost:5173]   reuse a running dev server (the
  *                                      authoring loop's natural state); else
@@ -88,6 +91,8 @@ function parseArgs(argv) {
       case "res":
       case "budget":
       case "w0":
+      case "dist":
+      case "shade-width":
       case "slab":
         args[key] = value;
         break;
@@ -273,6 +278,10 @@ async function main() {
     query.set("res", args.res);
     if (args.w0 !== undefined) query.set("w0", args.w0);
     if (args.slab !== undefined) query.set("slab", args.slab);
+    if (args.dist !== undefined) query.set("dist", args.dist);
+    if (args["shade-width"] !== undefined) {
+      query.set("shadeWidth", args["shade-width"]);
+    }
     if (args.budget !== undefined) query.set("budget", args.budget);
     const targetUrl = new URL(
       `${base}/gpu-bench/index.html?${query.toString()}`,

@@ -72,7 +72,6 @@ import type {
   SurfaceBlockLegProgram,
 } from "../src/app/surface-block-leg";
 import {
-  SURFACE_COMPUTE_SHADE_DE_WIDTH,
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
@@ -142,7 +141,7 @@ const OUT_DIR = path.resolve(
 );
 
 const SETTINGS: SurfaceComputeSessionSettings = {
-  shadeDeWidth: SURFACE_COMPUTE_SHADE_DE_WIDTH,
+  shadeDeWidth: undefined,
   lighting: false,
   opticsBackend: undefined,
   transportMaxPaths: undefined,

@@ -42,6 +42,7 @@ import {
   calibrateSurfaceNativeCarriers,
 } from "./surface-pattern";
 import type { SurfaceNativeCalibration } from "./surface-pattern";
+import { surfaceShadeDeWidthForFan } from "./surface-de";
 import type { SurfaceDistanceSample } from "./surface-de";
 import {
   CONFORMAL_RATIO,
@@ -688,6 +689,23 @@ export function foldBranchCount4(kind: SurfaceFoldKind): number {
  * body) instead of the unrolled affine ladder. */
 export function deHasFolds4(de: SurfaceDE4): boolean {
   return de.maps.some((m) => m.foldKind !== SURFACE_FOLD_NONE);
+}
+
+/** The shading taps' frontier width for a 4D system: 3D's
+ * `surfaceShadeDeWidth` over the 4D fans, under the same limit. */
+export function surfaceShadeDeWidth4(
+  de: Pick<SurfaceDE4, "maps" | "schedule" | "foldFinal" | "symmetry">,
+): number {
+  const fan = (maps: readonly { foldKind: SurfaceFoldKind }[]): number =>
+    maps.reduce((sum, m) => sum + foldBranchCount4(m.foldKind), 0);
+  const lens =
+    de.foldFinal && de.foldFinal.foldKind !== SURFACE_LENS_SWIRL
+      ? foldBranchCount4(de.foldFinal.foldKind)
+      : 1;
+  return surfaceShadeDeWidthForFan(
+    lens *
+      Math.max(fan(de.maps) * de.symmetry.order, fan(de.schedule?.maps ?? [])),
+  );
 }
 
 /** True when the DOCUMENT is fold-shaped for a 4D surface session — any

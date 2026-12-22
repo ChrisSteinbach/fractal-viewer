@@ -237,9 +237,11 @@ they say more.
   thread gaps or graze faces into dropout speckle — measured + healed
   in `scripts/erosion-repro.harness.ts`). The three shading taps
   (normal/shadow/AO) ride the value form, which fold systems route to
-  `surfaceDEProbe` — a width-1 instantiation of the SAME fold-descent
+  `surfaceDEProbe` — a narrower instantiation of the SAME fold-descent
   template (the probe-width verdict on the fragment path; one text
-  two names, march/hit acceptance stay width 12). The fold-lens variant
+  two names, march/hit acceptance stay width 12). Its width is the driver
+  define `SURFACE_SHADE_W`, the system's own (`surfaceShadeDeWidth`), so a
+  swap that changes it relinks. The fold-lens variant
   deliberately carries no probe — the port was left undone when the
   surface-optimization seam closed.
   OUTPUT ALPHA IS THE COVERAGE FLAG AND MUST NEVER REACH THE

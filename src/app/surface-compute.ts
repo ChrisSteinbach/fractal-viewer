@@ -212,6 +212,7 @@ import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
 import {
   deHasFolds,
   SURFACE_FOLD_BEAM_WIDTH,
+  surfaceShadeDeWidth,
   type SurfaceDE,
 } from "../fractal/surface-de";
 import {
@@ -241,6 +242,7 @@ import {
   deHasFolds4,
   slabExact4,
   slabSupported4,
+  surfaceShadeDeWidth4,
 } from "../fractal/surface-de-4d";
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
@@ -439,19 +441,23 @@ export function setSurfaceComputeSchedulePins(pins: {
  * bench's private-variant default). */
 export const SURFACE_COMPUTE_WORKGROUP_SIZE = 64;
 
-/** Frontier width for the shade kernel's PROBE evals — the normal/shadow/
- * AO taps, the probe-width lever: they light a hit the full-width march
- * already certified, never decide geometry, so they ride the width-1
- * greedy descent. MEASURED VERDICT (gpu-bench shade A/B leg, real Iris
- * Xe, mandelboxKifs 96x54, identical 660-hit sets): full-width probe
- * shading 740 s/frame vs 31 s at width 1 (23.8x, thermally understated),
- * and at the hit-dominated near pose the full-width arm cannot even
- * converge a 900 s budget — while the images are eyeball-identical
- * (differences are a slight lightening of deep-crease shadow/AO from the
- * greedy DE's overshoot; 8.1% of pixels differ by >8/255, mean 23.5 on
- * those, no structural artifacts). Rerun via
- * `npm run bench:surface -- --display=:0 --surface-shade-width=1`. */
-export const SURFACE_COMPUTE_SHADE_DE_WIDTH = 1;
+/** Frontier width for the shade kernel's PROBE evals, the normal, shadow
+ * and contact taps. They light a hit the full-width march already certified
+ * and never decide geometry, so they run a narrower descent: width 4 where
+ * the system expands few candidates, width 1 where it expands many
+ * (`surfaceShadeDeWidth` and its 4D twin hold the rule; the measurements are
+ * in `docs/fold-de-performance-brief.md`). Inert for the affine ladders and
+ * the forward cores. Rerun the A/B with
+ * `npm run bench:surface -- --display=:0 --surface-shade-width=1,4`. */
+export function surfaceComputeShadeDeWidth(
+  target: SurfaceComputeAnyTarget,
+): number {
+  return target.kind === "ifs"
+    ? surfaceShadeDeWidth(target.de)
+    : target.kind === "ifs4"
+      ? surfaceShadeDeWidth4(target.de)
+      : 1;
+}
 
 /** Per-pass GPU-time target the adaptive `stepsThisPass` doubles toward —
  * the bench host loop's own pacing constant. Far under the ~7.5s i915
@@ -3612,7 +3618,8 @@ interface FrameBuffers extends FrameBindGroups {
  * exactly the settings the live pipelines were compiled with.
  */
 export interface SurfaceComputeSessionSettings {
-  shadeDeWidth: number;
+  /** The bench's pin; undefined takes {@link surfaceComputeShadeDeWidth}. */
+  shadeDeWidth: number | undefined;
   lighting: boolean;
   opticsBackend: "sphereInversion" | undefined;
   transportMaxPaths: number | undefined;
@@ -3675,8 +3682,9 @@ export function surfaceComputeSessionPlan(
   limits: Pick<GPUSupportedLimits, "maxComputeWorkgroupStorageSize">,
 ): SurfaceComputeSessionPlan {
   const { target, colors, trapIndices, materials } = system;
+  const shadeDeWidth =
+    settings.shadeDeWidth ?? surfaceComputeShadeDeWidth(target);
   const {
-    shadeDeWidth,
     lighting,
     opticsBackend,
     transportMaxPaths,
@@ -4349,7 +4357,7 @@ export class SurfaceComputeRenderer {
    * `de.maps[j]` for the IFS kinds (3D and 4D alike) — the same per-slot
    * inputs the GLSL packers take — and slot 0 alone for the escape kind
    * (one map, the GLSL `setEscapeSystem` shape). `opts.shadeDeWidth` overrides the shipped shade probe width
-   * ({@link SURFACE_COMPUTE_SHADE_DE_WIDTH}) — the gpu-bench A/B knob,
+   * ({@link surfaceComputeShadeDeWidth}) — the gpu-bench A/B knob,
    * never set by the app; inert for escape (its loop has no width).
    * Rejects with {@link SurfaceComputeUnavailableError} when WebGPU is
    * absent, or a plain error (compile/validation) the caller treats
@@ -4461,7 +4469,7 @@ export class SurfaceComputeRenderer {
         target,
         colors,
         trapIndices,
-        opts.shadeDeWidth ?? SURFACE_COMPUTE_SHADE_DE_WIDTH,
+        opts.shadeDeWidth,
         adapterStatus,
         opts.materials ?? null,
         opts.lighting ?? false,
@@ -4487,7 +4495,7 @@ export class SurfaceComputeRenderer {
     target: SurfaceComputeAnyTarget,
     colors: Vec3[],
     trapIndices: number[],
-    shadeDeWidth: number,
+    shadeDeWidth: number | undefined,
     adapterStatus: { label: string | undefined; software: boolean },
     materials: SurfaceMaterialSlots | null,
     lighting = false,

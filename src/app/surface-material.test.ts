@@ -39,7 +39,6 @@ import {
   SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
   SURFACE_GLSL_STRIP_BYTES,
   SURFACE_MAX_MAPS,
-  SURFACE_SHADE_DE_WIDTH,
 } from "./surface-material";
 
 import {
@@ -2124,6 +2123,7 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
       trapGeometry = 0,
       schedule = 0,
       chaos = 0,
+      source,
     }: {
       escape?: number;
       lens?: number;
@@ -2136,6 +2136,7 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
       trapGeometry?: number;
       schedule?: number;
       chaos?: number;
+      source?: string;
     } = {},
   ): string =>
     surfaceFragmentResolvedFor(
@@ -2146,7 +2147,7 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
       bulb,
       finish,
       pattern,
-      undefined,
+      source,
       trap,
       condensation,
       false,
@@ -2206,7 +2207,10 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
   });
 
   it("keeps the pre-lattice finite source bytes frozen", () => {
-    expect(sha256(sourceFor(a3))).toBe(
+    // The width-1 build, whose bytes these are; the shipped one differs
+    // only in the shading width token.
+    const source = buildSurfaceFragment(1);
+    expect(sha256(sourceFor(a3, { source }))).toBe(
       // Re-recorded for the alternatives chain's closing comment naming
       // the sphairahedron fold — one comment paragraph, no code motion
       // (the resolver's byte-identity discipline: the sha pins the
@@ -2223,7 +2227,7 @@ describe("compile-gated finite tiling in the 3D GLSL tracer", () => {
           0,
           0,
           0,
-          undefined,
+          source,
           null,
           null,
           false,
@@ -3189,10 +3193,40 @@ describe("buildSurfaceFragment shade probe", () => {
     );
   });
 
-  it("ships width 1 by default, so the module's own fragment source carries the probe", () => {
-    expect(SURFACE_SHADE_DE_WIDTH).toBe(1);
+  it("ships the probe sized by the system's define, not by a literal", () => {
     const material = createSurfaceMaterial();
-    expect(material.fragmentShader).toContain("surfaceDEProbe");
+    expect(material.fragmentShader).toContain("vec3 fcQ[SURFACE_SHADE_W];");
+  });
+
+  it("differs from the width-1 build in the width token alone", () => {
+    expect(buildSurfaceFragment(null).replaceAll("SURFACE_SHADE_W", "1")).toBe(
+      buildSurfaceFragment(1),
+    );
+  });
+
+  it("sizes the shading taps by the system: wide on a sparse fold pair, narrow on a dense fold set", () => {
+    const material = createSurfaceMaterial();
+    const fold = (type: "spherefold" | "mandelbox", count: number) =>
+      buildSurfaceDE(
+        Array.from({ length: count }, (_, id) => ({
+          id,
+          position: [0.1 * id - 0.2, 0.1, 0],
+          rotation: [0, 0.2 * id, 0],
+          scale: [0.12, 0.12, 0.12],
+          variations: [{ type, weight: 1 }],
+        })),
+      );
+    setSurfaceSystem(material, fold("spherefold", 2), [
+      [1, 0, 0],
+      [0, 1, 0],
+    ]);
+    expect(material.defines.SURFACE_SHADE_W).toBe(4);
+    setSurfaceSystem(
+      material,
+      fold("mandelbox", 4),
+      Array.from({ length: 4 }, () => [1, 0, 0]),
+    );
+    expect(material.defines.SURFACE_SHADE_W).toBe(1);
   });
 });
 
@@ -5155,7 +5189,7 @@ describe("box-branch decode duplication", () => {
   });
 
   it("gives the shipped build's narrow shading probe the same decode, token for token — its indentation is gone because foldProbeGlsl strips the instance, its code is not", () => {
-    // SURFACE_SHADE_DE_WIDTH is 1, so the shipped source carries a FIFTH
+    // The shipped width is the system's define, so the shipped source carries a FIFTH
     // copy: foldDescentGlsl instantiated as surfaceDEProbe. That one goes
     // out through stripGlslComments, which trims every line, so the shared
     // dedent above cannot line it up with the others — comparing per-line
@@ -5165,9 +5199,7 @@ describe("box-branch decode duplication", () => {
         .split("\n")
         .map((line) => line.trim())
         .join("\n");
-    const copies = boxBranchDecodes(
-      buildSurfaceFragment(SURFACE_SHADE_DE_WIDTH),
-    ).map(trimmed);
+    const copies = boxBranchDecodes(buildSurfaceFragment(null)).map(trimmed);
     expect(copies).toHaveLength(5);
     for (const [i, copy] of copies.entries()) {
       expect(copy, `copy ${String(i)}`).toBe(copies[0]);
@@ -5817,6 +5849,9 @@ describe("SURFACE_PATTERN variant", () => {
       ["3D bulb+balloon", [0, 0, 1, 0, 1]],
       ["3D bulb+plane", [0, 0, 0, 1, 1]],
     ];
+    // The pins hold the width-1 build; the shipped one differs only in
+    // the width token (the shade-probe tests).
+    const source = buildSurfaceFragment(1);
     for (const finish of [0, 1]) {
       for (const [name, [escape, lens, balloon, plane, bulb]] of variants) {
         const key = `${name} finish${finish}`;
@@ -5834,6 +5869,7 @@ describe("SURFACE_PATTERN variant", () => {
           bulb,
           finish,
           0,
+          source,
         );
         const emitted = surfaceFragmentFor(
           escape,
@@ -5843,6 +5879,7 @@ describe("SURFACE_PATTERN variant", () => {
           bulb,
           finish,
           0,
+          source,
         );
         expect(sha256(resolved).slice(0, 16), `${key} resolved`).toBe(
           expected.resolved,

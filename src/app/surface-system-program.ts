@@ -11,7 +11,7 @@
  * shader text into the worker's bundle.
  */
 import type { EscapeDE } from "../fractal/escape-de";
-import { SURFACE_FOLD_NONE } from "../fractal/surface-de";
+import { SURFACE_FOLD_NONE, surfaceShadeDeWidth } from "../fractal/surface-de";
 import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
 import type { SurfaceDE } from "../fractal/surface-de";
 import type { ShapeSpec } from "../fractal/shapes";
@@ -49,6 +49,9 @@ export function condensationShapeKey(shapes: readonly ShapeSpec[]): string {
  * optics gate), which a continuous-motion leg holds fixed. */
 export interface SurfaceSystemProgram {
   wantFolds: 0 | 1;
+  /** Frontier width of the fold core's shading taps; 0 where the program
+   * compiles no shading probe (affine cores, and under the fold lens). */
+  wantShadeWidth: number;
   wantLens: 0 | 1;
   wantSchedule: 0 | 1;
   wantCondensation: 0 | 1;
@@ -81,6 +84,7 @@ export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
     : null;
   return {
     wantFolds: hasFolds ? 1 : 0,
+    wantShadeWidth: hasFolds && !de.foldFinal ? surfaceShadeDeWidth(de) : 0,
     wantLens: de.foldFinal ? 1 : 0,
     wantSchedule: schedule ? 1 : 0,
     wantCondensation,
@@ -110,6 +114,10 @@ export function surfaceSystemProgramMismatch(
       "the descent core changes (fold frontier vs affine ladders)",
     ],
     [live.wantLens !== next.wantLens, "the fold lens appears or goes"],
+    [
+      live.wantShadeWidth !== next.wantShadeWidth,
+      "the shading taps' frontier width changes",
+    ],
     [
       live.wantSchedule !== next.wantSchedule,
       "the hybrid schedule appears or goes",

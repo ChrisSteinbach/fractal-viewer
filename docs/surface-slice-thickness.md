@@ -356,9 +356,11 @@ Refused alternatives. Several pieces per tap for a hit's own lighting: 64-131
 hits per 0.5-1 s dispatch. The frontier's full width for the normal taps alone:
 21.8 s on `hyperkifs`, and it draws the sixteen pieces' edges as rings.
 
-KNOWN LIMIT: a frontier scene's taps still run the width-1 body, at every
-thickness. On the sparse spherefold pair its shadows have hard edges the
-reference does not.
+The hard-edged dark patches the sparse spherefold pair used to show were the
+width-1 taps, at every thickness and in 3D too. Sparse fold systems now run
+width 4, which matches the full-width frame
+(`docs/fold-de-performance-brief.md` has the table). Dense ones, `hyperkifs`
+among them, keep width 1.
 
 The 4D lift gate now compares the bright side of each thick frame with the
 same object's at thickness 0. On the one-piece probe the Hyperbox and

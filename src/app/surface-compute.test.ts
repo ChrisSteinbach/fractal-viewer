@@ -67,6 +67,7 @@ import {
   surfaceComputeMaxFrameRays,
   surfaceComputeProgressDone,
   surfaceComputeSeedDispatches,
+  surfaceComputeSessionPlan,
   surfaceComputeTileRows,
   subPixelSample,
 } from "./surface-compute";
@@ -6114,5 +6115,48 @@ describe("surfaceComputeJointArenaBytes (the glass joint pool's size rules)", ()
       small.maxStorageBufferBindingSize,
     );
     expect(surfaceComputeJointArenaBytes(512 * 288, 4, small)).toBe(0);
+  });
+});
+
+describe("the shading taps' width in a session's plan", () => {
+  const folds = (type: "spherefold" | "mandelbox", count: number) =>
+    buildSurfaceDE(
+      Array.from({ length: count }, (_, id) => ({
+        id,
+        position: [0.1 * id, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [0.1, 0.1, 0.1],
+        variations: [{ type, weight: 1 }],
+      })),
+    );
+  const shadeSource = (
+    de: ReturnType<typeof buildSurfaceDE>,
+    shadeDeWidth?: number,
+  ): string =>
+    surfaceComputeSessionPlan(
+      {
+        target: { kind: "ifs", de },
+        colors: de.maps.map(() => [1, 1, 1]),
+        trapIndices: de.maps.map((_, i) => i),
+        materials: null,
+      },
+      {
+        shadeDeWidth,
+        lighting: false,
+        opticsBackend: undefined,
+        transportMaxPaths: undefined,
+        sphereInversionTransportChunkPaths: undefined,
+        sphereInversionExactNormal: false,
+        transportLogOff: false,
+      },
+      { maxComputeWorkgroupStorageSize: 16384 },
+    ).sources.shade;
+
+  it("is four on a sparse fold system and one on a dense one", () => {
+    const sparse = folds("spherefold", 2);
+    const dense = folds("mandelbox", 4);
+    expect(shadeSource(sparse)).toBe(shadeSource(sparse, 4));
+    expect(shadeSource(sparse)).not.toBe(shadeSource(sparse, 1));
+    expect(shadeSource(dense)).toBe(shadeSource(dense, 1));
   });
 });
