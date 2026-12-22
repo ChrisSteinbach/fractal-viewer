@@ -1228,7 +1228,8 @@ The three shading taps (normal/shadow/AO) ride the value form, which fold
 systems route to `surfaceDEProbe` — a narrower instantiation of the SAME
 fold-descent template (the probe-width verdict on the fragment path: one
 text, two names; march/hit acceptance stay width 12). The width is the
-system's, 4 on a sparse fold system and 1 on a dense one
+system's, 4 on a sparse fold system and 1 on a dense one, at a lower limit than
+the compute tracer's because width 4 on `mandelboxKifs` loses the context
 (`docs/fold-de-performance-brief.md`); the figures below are width 1's. On the
 RX 7900 XTX with `MESA_SHADER_CACHE_DISABLE=true`, the 3D spherefold pair's
 first compile took 276 ms at width 1, 336 ms at 4 and 477 ms at 12 (one run).

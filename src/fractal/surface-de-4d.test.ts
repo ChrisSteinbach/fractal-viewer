@@ -797,15 +797,15 @@ describe("surfaceShadeDeWidth4", () => {
   it("counts the kaleidoscope's sectors", () => {
     const at = (order: number) =>
       surfaceShadeDeWidth4(
-        buildSurfaceDE4(folds("boxfold", 1), null, { order, plane: "xz" }),
+        buildSurfaceDE4(folds("boxfold", 3), null, { order, plane: "xz" }),
       );
-    expect(at(3)).toBe(4);
-    expect(at(4)).toBe(1);
+    expect(at(4)).toBe(4);
+    expect(at(5)).toBe(1);
   });
 
-  it("counts the 4D fan: three 81-branch box folds are wide, a fourth narrows", () => {
-    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 3)))).toBe(4);
-    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 4)))).toBe(1);
+  it("counts the 4D fan: twelve 81-branch box folds are wide, a thirteenth narrows", () => {
+    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 12)))).toBe(4);
+    expect(surfaceShadeDeWidth4(buildSurfaceDE4(folds("boxfold", 13)))).toBe(1);
   });
 });
 

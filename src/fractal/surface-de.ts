@@ -3745,21 +3745,32 @@ export function surfaceDescentCostWeight(de: SurfaceDE): number {
 export const SURFACE_SHADE_DE_WIDTH_WIDE = 4;
 
 /** Most candidates per level a system may expand and still get
- * {@link SURFACE_SHADE_DE_WIDTH_WIDE}. Four chains of 243 candidates are the
- * 972 one chain of `mandelboxKifs` expands, so no wide tap costs more than a
- * width-1 tap that already ships. */
-export const SURFACE_SHADE_DE_FAN_LIMIT = 243;
+ * {@link SURFACE_SHADE_DE_WIDTH_WIDE}: `mandelboxKifs`' twelve 81-branch
+ * maps, whose lighting was visibly dark at width 1 and is worth 1.7 times
+ * the frame. `hyperkifs` (2592) stays narrow: width 1 already draws it to
+ * within 0.4% of the full-width frame. */
+export const SURFACE_SHADE_DE_FAN_LIMIT = 972;
+
+/** {@link SURFACE_SHADE_DE_FAN_LIMIT} on the WebGL tracer. Four chains of 243
+ * are what one chain of `mandelboxKifs` costs, which that engine survives;
+ * width 4 on `mandelboxKifs` itself LOST THE CONTEXT (RX 7900 XTX). */
+export const SURFACE_SHADE_DE_FAN_LIMIT_WEBGL = 243;
 
 /** The shading taps' frontier width for a system expanding `fan` candidates
- * per chain and level. ONE rule, for both dimensions and both engines. */
-export function surfaceShadeDeWidthForFan(fan: number): number {
-  return fan <= SURFACE_SHADE_DE_FAN_LIMIT ? SURFACE_SHADE_DE_WIDTH_WIDE : 1;
+ * per chain and level. ONE rule, for both dimensions; the engines differ in
+ * `limit`. */
+export function surfaceShadeDeWidthForFan(
+  fan: number,
+  limit = SURFACE_SHADE_DE_FAN_LIMIT,
+): number {
+  return fan <= limit ? SURFACE_SHADE_DE_WIDTH_WIDE : 1;
 }
 
 /** The shading taps' frontier width for a 3D system. Read only where fold
  * maps route to the frontier; the affine ladder has no shading width. */
 export function surfaceShadeDeWidth(
   de: Pick<SurfaceDE, "maps" | "schedule" | "foldFinal" | "symmetry">,
+  limit = SURFACE_SHADE_DE_FAN_LIMIT,
 ): number {
   const fan = (maps: readonly { foldKind: SurfaceFoldKind }[]): number =>
     maps.reduce((sum, m) => sum + foldBranchCount(m.foldKind), 0);
@@ -3770,6 +3781,7 @@ export function surfaceShadeDeWidth(
   return surfaceShadeDeWidthForFan(
     lens *
       Math.max(fan(de.maps) * de.symmetry.order, fan(de.schedule?.maps ?? [])),
+    limit,
   );
 }
 

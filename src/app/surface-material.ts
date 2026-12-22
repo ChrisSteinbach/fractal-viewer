@@ -198,7 +198,7 @@ export type {
  * (the WGSL twin's probe-width verdict ported to the fragment path; one
  * text, two names, so the bodies cannot drift). Its width is the system's
  * `SURFACE_SHADE_W` define: 4 where the fold fan is small, 1 where it is
- * large (`surfaceShadeDeWidth`). The figures below are width 1's. Taps light a hit the
+ * large (`surfaceShadeDeWidth`, at WebGL's own lower limit). The figures below are width 1's. Taps light a hit the
  * full-width march already certified, never decide geometry — the march
  * and hit acceptance stay at FOLD_W. Measured (Iris Xe, real driver, cold
  * Mesa cache, `scripts/shade-width-ab.mjs`): the probe CUT the fold

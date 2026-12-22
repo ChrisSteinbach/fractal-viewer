@@ -11,7 +11,11 @@
  * shader text into the worker's bundle.
  */
 import type { EscapeDE } from "../fractal/escape-de";
-import { SURFACE_FOLD_NONE, surfaceShadeDeWidth } from "../fractal/surface-de";
+import {
+  SURFACE_FOLD_NONE,
+  SURFACE_SHADE_DE_FAN_LIMIT_WEBGL,
+  surfaceShadeDeWidth,
+} from "../fractal/surface-de";
 import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
 import type { SurfaceDE } from "../fractal/surface-de";
 import type { ShapeSpec } from "../fractal/shapes";
@@ -84,7 +88,10 @@ export function surfaceSystemWants(de: SurfaceDE): SurfaceSystemWants {
     : null;
   return {
     wantFolds: hasFolds ? 1 : 0,
-    wantShadeWidth: hasFolds && !de.foldFinal ? surfaceShadeDeWidth(de) : 0,
+    wantShadeWidth:
+      hasFolds && !de.foldFinal
+        ? surfaceShadeDeWidth(de, SURFACE_SHADE_DE_FAN_LIMIT_WEBGL)
+        : 0,
     wantLens: de.foldFinal ? 1 : 0,
     wantSchedule: schedule ? 1 : 0,
     wantCondensation,
