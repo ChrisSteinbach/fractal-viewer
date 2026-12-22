@@ -328,7 +328,8 @@ they say more.
   anchor. The thumbnail reads the last Glass image. A captured keyframe
   stores Glass on its workflow entry and arrives through Points.
 - `glass-source.ts` — shares Surface's subject precedence, formula CPU
-  builders, GPU packers, bounds and color sources in both dimensions.
+  builders, GPU packers, bounds and color sources in both dimensions. A
+  sphairahedron's bound is measured instead (`sphairahedronObjectBall`).
   Runtime pose lives outside the formula descriptor and participates in the
   skin rebuild key. Exact sphere inversion enters the Surface compute
   session under the Glass mode. `glassColorRoute` names what a Glass scene

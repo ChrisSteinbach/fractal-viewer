@@ -33,11 +33,13 @@ import type { ResolvedShapeTrap } from "../fractal/shape-trap";
 import {
   resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
+  type SphairahedronConstruction,
 } from "../fractal/sphairahedron";
 import {
   buildSphairahedronDE,
   estimateSphairahedronDistance,
 } from "../fractal/sphairahedron-de";
+import { sphairahedronObjectBall } from "../fractal/sphairahedron-sample";
 import {
   buildSphairahedronDE4,
   estimateSphairahedronDistance4,
@@ -121,6 +123,19 @@ function view(pose: GlassPose | null) {
   return { rotor: pose.rotor, w0: pose.slice, sliceHalfW: 0 };
 }
 
+let sphairaFit:
+  { key: string; ball: SphairahedronConstruction["bound"] } | undefined;
+
+/** The measured object, never the DE's march ball: Glass sizes its volume,
+ * coating, room and camera on it. Kept for the last construction, since a
+ * formula is rebuilt on every document edit. */
+function sphairaBall(construction: SphairahedronConstruction) {
+  const key = JSON.stringify([construction.foldFaces, construction.pieces]);
+  if (sphairaFit?.key !== key)
+    sphairaFit = { key, ball: sphairahedronObjectBall(construction) };
+  return sphairaFit.ball;
+}
+
 type Formula = Pick<GlassFormula, "maps" | "params"> & {
   radius: number;
   center?: readonly number[];
@@ -198,11 +213,12 @@ function formula(state: AppState, family: GlassFamily): Formula {
         state.sphairahedron && resolveSphairahedron(state.sphairahedron);
       if (!res?.ok) throw new Error("Invalid sphairahedron construction.");
       const stepScale = SPHAIRAHEDRON_STEP_SCALE;
+      const { radius, center } = sphairaBall(res.construction);
       if (family === "sphaira4") {
         const de = buildSphairahedronDE4(res.construction);
         return {
-          radius: de.boundingRadius,
-          center: de.boundCenter,
+          radius,
+          center,
           stepScale,
           distance4: (p) => estimateSphairahedronDistance4(de, p),
           maps: packSphairaGpuTables(de),
@@ -211,8 +227,8 @@ function formula(state: AppState, family: GlassFamily): Formula {
       }
       const de = buildSphairahedronDE(res.construction);
       return {
-        radius: de.boundingRadius,
-        center: de.boundCenter,
+        radius,
+        center,
         stepScale,
         distance: (p) => estimateSphairahedronDistance(de, p),
         maps: packSphairaGpuTables(de),

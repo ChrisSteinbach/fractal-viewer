@@ -83,7 +83,14 @@ The accepted limit is 1.10 times the control.
 
 ## Formula-backed scenes
 
-The family builders supply the ball's center, scale and extent. The formulas,
+The family builders supply the ball's center, scale and extent, except for
+the sphairahedra. Their builder's ball holds every mirror sphere, most of it
+empty: 5.0 times the object's radius for Quasi-Sphere, which drew it as a
+speck, 2.3 to 4.6 times for the other 3D presets and 13 times for the 4D orb,
+whose skin came out as a misshapen blob. Glass measures the object instead
+(`sphairahedronObjectBall`), in both dimensions. An infinite terrain, or an
+inversion sphere that turns the solid inside out, has no compact object and
+keeps the builder's ball. The formulas,
 GPU tables, and live rotor and world slice are shared with Surface. A query
 near the set offers a cost that vanishes at the solid, then increases
 continuously through the seed band as it moves away. The three nearest-site
@@ -103,7 +110,8 @@ to the map presets.
 RX 7900 XTX, Chrome on the real adapter, quiet GPU baseline. Each entry is
 the median of three warm fills, including submission and completion.
 These timings cover seed evaluation only. The Euclidean passes, blur,
-lighting and ray trace run afterward.
+lighting and ray trace run afterward. The two Sphaira rows were re-timed once
+their ball fitted the object.
 
 | Core                | Fixture              | 72³ skipped / full (ms) | 96³ skipped / full (ms) | 160³ skipped / full (ms) |
 | ------------------- | -------------------- | ----------------------: | ----------------------: | -----------------------: |
@@ -112,15 +120,15 @@ lighting and ray trace run afterward.
 | Bulb                | Mandelbulb           |             1.17 / 5.68 |             2.41 / 2.44 |            11.68 / 13.87 |
 | Menger 3D           | Twisted Menger Carve |             0.85 / 0.80 |           12.89 / 11.76 |             8.47 / 15.16 |
 | Menger 4D           | Twisted Hyper-Menger |             5.42 / 3.65 |             1.56 / 6.79 |            11.53 / 41.44 |
-| Sphaira 3D          | Quasi-Sphere         |             5.52 / 5.42 |            13.14 / 6.34 |            22.35 / 37.09 |
-| Sphaira 4D          | Hexagram Orb (4D)    |             5.51 / 0.95 |             2.43 / 1.83 |            37.00 / 12.67 |
+| Sphaira 3D          | Quasi-Sphere         |             5.45 / 5.93 |           12.94 / 12.37 |            36.28 / 31.90 |
+| Sphaira 4D          | Hexagram Orb (4D)    |             5.50 / 5.43 |             8.94 / 7.47 |            35.65 / 32.34 |
 | Sphere inversion 3D | Octahedral Vault     |             5.48 / 5.50 |           10.62 / 11.11 |            38.08 / 23.94 |
 | Sphere inversion 4D | 600-Cell Vault       |           11.35 / 11.73 |           25.00 / 25.34 |          109.94 / 103.44 |
 
 Moving 4D formula previews cap the coating grid at 96³. A parked frame
 uses 160³ on hardware. Block skipping preserved all seeds in the 32³ CPU
 and GPU fixtures. Its timing varies by subject and grid size, with a large
-gain for the settled Menger carves and extra cost on the 4D sphairahedron.
+gain for the settled Menger carves.
 Repeat with `node scripts/glass-engine.probe.mjs --only=fill --sizes=72,96,160`.
 
 `npm run bench:gpu -- --glass-only` passed on the RX 7900 XTX and SwiftShader

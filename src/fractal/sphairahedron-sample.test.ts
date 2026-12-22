@@ -12,11 +12,13 @@ import {
 } from "./sphairahedron-de-4d";
 import {
   sampleSphairahedronCloud,
+  sphairahedronObjectBall,
   SPHAIRAHEDRON_POINTS_MAX,
   SPHAIRAHEDRON_POINTS_MIN_FOLDS,
   SPHAIRAHEDRON_SWEEP_BISECT_STEPS,
   SPHAIRAHEDRON_SWEEP_SCAN_STEPS,
 } from "./sphairahedron-sample";
+import { PRESET_SPHAIRAHEDRONS } from "./presets";
 import { mulberry32 } from "./rng";
 import type { Vec3, Vec4 } from "./types";
 
@@ -252,5 +254,64 @@ describe("sphairahedron-sample (the walk and the sweep)", () => {
     // study's measurement; pin it so a silent change cannot invalidate the
     // zero-set figures above.
     expect(SPHAIRAHEDRON_POINTS_MIN_FOLDS).toBe(24);
+  });
+});
+
+const POCKET: SphairahedronAuthored = {
+  family: "tetra333",
+  inversion: { cx: 0, cy: -0.4, cz: 0, r: 0.6 },
+};
+
+describe("sphairahedronObjectBall", () => {
+  const presets = Object.entries(PRESET_SPHAIRAHEDRONS).map(
+    ([name, block]) => [name, block()] as const,
+  );
+
+  it.each(presets)("holds all of %s", (_, block) => {
+    const construction = constructionOf(block);
+    const { dim, bound } = construction;
+    const ball = sphairahedronObjectBall(construction);
+    const de = dim === 3 ? buildSphairahedronDE(construction) : null;
+    const de4 = dim === 4 ? buildSphairahedronDE4(construction) : null;
+    const rng = mulberry32(77);
+    let outside = 0;
+    for (let i = 0; i < 20_000; i++) {
+      // Uniform radius, so most probes land near the object.
+      const n = bound.center.map(() => rng() * 2 - 1);
+      const r = ball.radius * (1 + 2 * rng());
+      const p = n.map((v, k) => ball.center[k] + (v / Math.hypot(...n)) * r);
+      const d = de
+        ? estimateSphairahedronDistance(de, p as Vec3)
+        : estimateSphairahedronDistance4(de4!, p as Vec4);
+      if (d < 0) outside++;
+    }
+    expect(outside).toBe(0);
+  });
+
+  it.each(presets)("fits %s closely, unlike the march ball", (_, block) => {
+    const construction = constructionOf(block);
+    const ball = sphairahedronObjectBall(construction);
+    const cloud = sampleSphairahedronCloud(construction, 5000, mulberry32(8));
+    let reach = 0;
+    for (let i = 0; i < cloud.count; i++) {
+      const w = "w" in cloud ? cloud.w[i] - ball.center[3] : 0;
+      const [x, y, z] = [0, 1, 2].map(
+        (k) => cloud.positions[i * 3 + k] - ball.center[k],
+      );
+      reach = Math.max(reach, Math.hypot(x, y, z, w));
+    }
+    expect(reach).toBeGreaterThan(0.85 * ball.radius);
+    expect(construction.bound.radius).toBeGreaterThan(2 * ball.radius);
+  });
+
+  it("keeps the construction's bound for an infinite terrain", () => {
+    const construction = constructionOf({ family: "prism2", z2: 1.5 });
+    expect(sphairahedronObjectBall(construction)).toBe(construction.bound);
+  });
+
+  it("keeps the construction's bound for a pocket in an unbounded solid", () => {
+    // The sphere sits inside the tiled side, which turns the union inside out.
+    const construction = constructionOf(POCKET);
+    expect(sphairahedronObjectBall(construction)).toBe(construction.bound);
   });
 });
