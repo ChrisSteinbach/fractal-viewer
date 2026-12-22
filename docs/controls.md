@@ -1905,7 +1905,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   the scene.
 - **Save PNG** — download the current frame as a PNG. The image is the bare
   render (fractal and backdrop) without the panel, help box, or vignette, so it
-  captures whatever depth style and color mode are active. The PNG is
+  captures whatever depth style and color mode are active. On screen the
+  picture moves aside for an open panel; the PNG has it in the middle of the
+  frame either way. The PNG is
   always the finished render of whatever mode you're in, never a
   stand-in caught from the explorer mid-startup. In the ✺ Flame render
   that means it waits for the accumulation to finish converging,
@@ -1922,7 +1924,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   take longer, never choppier. **Clip length** (2–60 s) and **Clip rate**
   (1–60 fps) are session-only knobs; **Capture size** sizes every frame,
   so a 2× or 4× clip renders at that multiple — and costs that many more
-  pixels per frame. While rolling the button shows the progress and a
+  pixels per frame. The clip has the picture in the middle of the frame, so
+  with the panel open it moves there, partly behind the panel, and back when
+  the clip is done. While rolling the button shows the progress and a
   second click ends the run early; the partial clip still saves. A hand on
   the scene, a mode switch, or a window resize stops it the same way.
   Points mode has no render session to record and refuses. A flat Solid
@@ -1932,7 +1936,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   render row converge per frame); the same per-frame re-render cost the
   Flame tumble clip has always carried, cancellable frame by frame.
 - **● Record video** — records the canvas as you drive it: orbit, drag sliders,
-  run a Drift or a timeline, and press the button again to finish. While
+  run a Drift or a timeline, and press the button again to finish. It records
+  what the screen shows, so close the panel first to have the picture in the
+  middle. While
   rolling it becomes **■ Stop** with the elapsed time, and it stops itself at
   the 2:00 cap. The clip downloads as MP4 where the browser can encode it and
   WebM otherwise, with its duration metadata patched in so players scrub it

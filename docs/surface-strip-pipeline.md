@@ -345,7 +345,14 @@ compute arm's own discipline one engine over — gated on the settled census
 being current (non-null exactly until a superseding invalidation abandons
 it) and on no capture owning the tracer; the pre-supersampling trace stays
 the fallback for a pose the mean doesn't cover (a save taken mid-preview or
-before pass 0 folded). Unit tests: `scene-surface-thumbnail.test.ts`. The
+before pass 0 folded). With the panel open the settled frame has its subject
+beside the panel, so the thumbnail keeps that part of it, the subject in the
+middle. A Save PNG then traces a view the pane does not show, so
+`liftSettledSurface` gives it buffers of its own and the settled mean, its
+light and its census come back as they were: the thumbnail, a recording and an
+exposure or backdrop edit after the save all still have the live picture.
+Unit tests: `scene-surface-thumbnail.test.ts`,
+`scene-panel-placement.test.ts`. The
 bisect levers this investigation added — `?surfacegrid=0` (refuse the grid),
 `?surfacegridres=N` (pin the build's resolution explicit, skipping the
 pilot) and the built grid's `{resolution, halfExtent, enabled}` on the

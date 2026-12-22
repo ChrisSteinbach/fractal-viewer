@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Built-app gate: the "Flame background" stays lined up with the
- * cloud (record: docs/modules/app-runtime.md's `flame-backdrop-generator`).
+ * cloud (record: docs/modules/app-runtime.md's `flame-backdrop-generator`),
+ * and the open side panel shifts the picture on screen but no saved one.
  *
  * In 3D and native 4D it turns and zooms the view by hand (and turns the
  * fourth axis in 4D), toggles the panel, and saves 1x and 2x PNGs, one of
@@ -12,6 +13,12 @@
  * Flame, it turns the view again and saves a PNG straight after. Surface
  * and Glass must save the same picture with the panel open and closed.
  *
+ * In every mode, with the panel open, the PNG is then the yardstick for the
+ * other two pictures of the same view: a Collection thumbnail must have the
+ * subject where the PNG has it, and the pane half a panel to the left, also
+ * straight after the save (whose centered picture used to stay on the pane
+ * in Surface).
+ *
  *   npm run build && npm run preview &
  *   node scripts/flame-backdrop-view.verify.mjs [--mode=sw|x11::0] [--url=...]
  *
@@ -20,8 +27,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { sidewaysShift } from "./lib/picture-shift.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import {
+  captureScene,
   differingFraction,
   loadPreset,
   openApp,
@@ -134,6 +143,32 @@ async function save(page, scale, file, where, centered = true) {
   }
 }
 
+/** Star the scene and return the JPEG its card got. */
+async function saveThumbnail(page) {
+  const jpeg = await page.evaluate(() => {
+    document.getElementById("saveCollectionBtn").click();
+    const saved = JSON.parse(localStorage.getItem("fractal-viewer:collection"));
+    const [newest] = Array.isArray(saved) ? saved : saved.scenes;
+    return newest.thumbnail.split(",")[1];
+  });
+  return Buffer.from(jpeg, "base64");
+}
+
+/** With the panel open, `file` being a PNG of the view as it is now. */
+async function checkPlacement(page, file, where) {
+  const png = readFileSync(`${out}/${file}.png`);
+  const offPng = async (picture) =>
+    Math.round(
+      (await sidewaysShift(page, png, picture)).shift * viewport.height,
+    );
+  const pane = await offPng(await captureScene(page));
+  const thumbnail = await offPng(await saveThumbnail(page));
+  log(`${where}: off the PNG by ${pane} px, thumbnail by ${thumbnail} px`);
+  // The comparison steps by 3.3 px.
+  assert(Math.abs(pane + PANEL / 2) <= 7, `${where}: clear of the panel`);
+  assert(Math.abs(thumbnail) <= 7, `${where}: the thumbnail is centered`);
+}
+
 async function enterMode(page, name) {
   const button = `#mode${name}Btn`;
   await page.waitForFunction(
@@ -212,6 +247,7 @@ async function runDimension(browser, preset, fourD) {
   await save(page, 2, `${label}-png-2x`, `${label} 2x PNG, panel open`);
   const open = await settle(page, `${label} after the PNGs`);
   assert.equal(open.live.left, last.live.left, `${label}: panel shift back`);
+  await checkPlacement(page, `${label}-png-panel-open`, `${label} Points`);
 
   await togglePanel(page);
   await page.waitForFunction(
@@ -252,17 +288,15 @@ async function runDimension(browser, preset, fourD) {
     await waitRendered(page, name);
     await page.screenshot({ path: `${out}/${where}.png` });
     if (name !== "Flame") await drag(page, -40, 10);
-    await save(
-      page,
-      1,
-      `${where}-png`,
-      `${label} ${name} PNG`,
-      name === "Solid",
-    );
+    // Surface and Glass composite it before the encode; see below.
+    const composites = name === "Surface" || name === "Glass";
+    await save(page, 1, `${where}-png`, `${label} ${name} PNG`, !composites);
     last = await settle(page, `${label} ${name} after the PNG`);
-    if (name === "Surface" || name === "Glass") {
-      // These two composite the background before the encode, so the state
-      // says nothing about it. The pixels do: the panel must leave no trace.
+    await waitRendered(page, name);
+    await checkPlacement(page, `${where}-png`, `${label} ${name}`);
+    if (composites) {
+      // The state says nothing about a background composited before the
+      // encode. The pixels do: the panel must leave no trace.
       await togglePanel(page);
       await settle(page, `${label} ${name} panel closed`);
       await save(page, 1, `${where}-png-closed`, `${label} ${name}`, false);

@@ -1460,7 +1460,7 @@ export class FractalScene {
    * across animation frames; {@link renderSurface}'s full tier runs them
    * to completion synchronously (offline export, thumbnails), and
    * {@link captureSurfaceFrame} drains them while yielding. */
-  private readonly surfaceSettleTarget: THREE.WebGLRenderTarget;
+  private surfaceSettleTarget: THREE.WebGLRenderTarget;
   /** Background snapshot baked into each MRT target's legacy RGB. The
    * sidecar attachment makes that RGB cheaply re-compositable against a
    * later live backdrop without touching the tracer. */
@@ -2161,7 +2161,7 @@ export class FractalScene {
       throw new Error("2D canvas context unavailable for the flame renderer.");
     }
     this.flameCtx = flameCtx;
-    this.flameTexture = new THREE.CanvasTexture(this.flameCanvas);
+    this.flameTexture = flameCanvasTexture(this.flameCanvas);
     this.flameMaterial = new THREE.MeshBasicMaterial({
       map: this.flameTexture,
       depthTest: false,
@@ -3162,7 +3162,7 @@ export class FractalScene {
    * A viewport-shaped worker image is therefore resampled into the fixed
    * canvas, and the exact resampled bytes become Surface's immutable source.
    *
-   * The image must be drawn from {@link flameBackdropProjectionMatrix}; it is
+   * The image must be drawn from {@link flameProjectionMatrix}; it is
    * then placed for whatever projection is live, so the panel, a capture and
    * a thumbnail all line up without a render of their own.
    */
@@ -3198,8 +3198,9 @@ export class FractalScene {
     this.voxelMaterial.uniforms.uBgImageOn.value = 1;
   }
 
-  /** The live projection's window on the generated backdrop. */
-  private liveBackdropWindow(): FlameBackdropWindow {
+  /** The live projection's window on an image drawn for the centered view:
+   * the generated backdrop and the Flame render. */
+  private liveWindow(): FlameBackdropWindow {
     const e = this.camera.projectionMatrix.elements;
     return flameBackdropWindow(
       e[0],
@@ -3216,7 +3217,7 @@ export class FractalScene {
   } {
     return {
       placed: this.backdropImageActive ? this.backdropWindow : null,
-      live: this.liveBackdropWindow(),
+      live: this.liveWindow(),
     };
   }
 
@@ -3227,7 +3228,7 @@ export class FractalScene {
     const source = this.backdropSource;
     const ctx = this.backdropCtx;
     if (source === null || !ctx) return;
-    const window = this.liveBackdropWindow();
+    const window = this.liveWindow();
     const { left, width } = window;
     if (
       this.backdropWindow?.left === left &&
@@ -4702,6 +4703,11 @@ export class FractalScene {
    * composite does, a no-op for the opaque WebGL canvas. Downsamples to at
    * most `maxDim` px on the long side and JPEG-compresses, so a whole
    * collection of thumbnails stays well within the localStorage budget.
+   *
+   * CENTERED IN EVERY MODE, whatever the panel covers. An arm that draws for
+   * the thumbnail draws the centered view; one that keeps the frame already
+   * on screen (Glass, a finished Surface) takes the part beside the panel,
+   * which has the subject in its middle.
    * Returns `""` when a 2D context is unavailable — the collection treats an
    * empty thumbnail as "no image" and renders a placeholder card.
    */
@@ -4720,26 +4726,35 @@ export class FractalScene {
       // A flame canvas that never received an image is 0×0, and drawImage
       // would throw on it; "" is the collection's own "no image" value.
       // (main.ts prefers the explorer capture during the first-frame gap,
-      // so this is belt-and-braces.)
+      // so this is belt-and-braces.) The wrapper places a generated backdrop,
+      // as in captureFlameFrame.
       return this.flameCanvas.width > 0
-        ? thumbnailFrom(
-            this.flameCanvas,
-            maxDim,
-            this.backdrop,
-            this.backdropShape,
-            "screen",
-            this.backdropImageActive ? this.backdropCanvas : null,
+        ? this.withCenteredProjection(
+            () =>
+              thumbnailFrom(
+                this.flameCanvas,
+                maxDim,
+                this.backdrop,
+                this.backdropShape,
+                "screen",
+                this.backdropImageActive ? this.backdropCanvas : null,
+              ),
+            false,
           )
         : "";
     }
-    if (mode === "glass") {
-      return thumbnailFrom(
-        this.flameCanvas,
+    /** A frame drawn for the screen, without the part behind the panel. */
+    const besidePanel = (frame: HTMLCanvasElement): string =>
+      thumbnailFrom(
+        frame,
         maxDim,
         this.backdrop,
         this.backdropShape,
+        "source-over",
+        null,
+        1 - this.rightInsetPx / this.viewportWidth,
       );
-    }
+    if (mode === "glass") return besidePanel(this.flameCanvas);
     if (mode === "surface" && this.surfaceComputeActive) {
       // A compute session's thumbnail re-presents the last traced frame —
       // a projection-independent blit, so the centered wrapper has nothing
@@ -4752,12 +4767,7 @@ export class FractalScene {
       // (projection-dependent) explorer cloud, and that path takes the
       // wrapper like every other painting arm.
       if (this.representSurfaceComputeFrame()) {
-        return thumbnailFrom(
-          this.renderer.domElement,
-          maxDim,
-          this.backdrop,
-          this.backdropShape,
-        );
+        return besidePanel(this.renderer.domElement);
       }
       return this.withCenteredProjection(() => {
         this.render();
@@ -4791,12 +4801,7 @@ export class FractalScene {
       // folded — falls through to the trace, which still draws the pose
       // the mean doesn't cover.
       this.presentSettledSurface();
-      return thumbnailFrom(
-        this.renderer.domElement,
-        maxDim,
-        this.backdrop,
-        this.backdropShape,
-      );
+      return besidePanel(this.renderer.domElement);
     }
     return this.withCenteredProjection(() => {
       if (mode === "solid") this.renderSolid();
@@ -4875,33 +4880,33 @@ export class FractalScene {
    * calling {@link applyCamera} again is what "freezes the camera" for a
    * flame render.
    *
+   * ALWAYS THE CENTERED FULL-CANVAS VIEW, never the panel's or a four-up
+   * pane's: Save PNG, the Collection and a motion clip keep the very image
+   * this draws. The panel only slides it on screen ({@link renderFlame}).
+   * The generated backdrop is drawn from the same matrix and placed the same
+   * way ({@link flameBackdropWindow}).
+   *
    * `updateMatrixWorld` is called explicitly first so this is correct
    * regardless of whether a normal render has already happened this frame
    * (Three.js otherwise only refreshes a camera's world/inverse matrices as
    * a side effect of rendering).
    */
   flameProjectionMatrix(): Mat4 {
-    return this.projectionViewMatrix(this.camera.projectionMatrix);
-  }
-
-  /**
-   * {@link flameProjectionMatrix} for the decorative backdrop: the same
-   * camera, always centered on the full canvas. The panel inset and a four-up
-   * pane are placements of this one image ({@link flameBackdropWindow}).
-   */
-  flameBackdropProjectionMatrix(): Mat4 {
-    const projection = this.camera.projectionMatrix.clone();
-    const e = projection.elements;
-    e[0] = (e[5] * this.viewportHeight) / this.viewportWidth;
-    e[8] = 0;
-    return this.projectionViewMatrix(projection);
-  }
-
-  private projectionViewMatrix(projection: THREE.Matrix4): Mat4 {
+    const { fov, near, far, zoom } = this.camera;
+    // Three's own arithmetic, so this equals the live projection to the last
+    // bit whenever nothing is inset.
+    const centered = new THREE.PerspectiveCamera(
+      fov,
+      this.viewportWidth / this.viewportHeight,
+      near,
+      far,
+    );
+    centered.zoom = zoom;
+    centered.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
-    const combined = projection
-      .clone()
-      .multiply(this.camera.matrixWorldInverse);
+    const combined = centered.projectionMatrix.multiply(
+      this.camera.matrixWorldInverse,
+    );
     // Matrix4.elements is column-major (WebGL convention); .transpose() before
     // reading it sequentially gives the row-major flattening flame.ts expects.
     return Array.from(combined.transpose().elements);
@@ -4939,7 +4944,7 @@ export class FractalScene {
       this.flameTexture.dispose();
       this.flameCanvas.width = width;
       this.flameCanvas.height = height;
-      this.flameTexture = new THREE.CanvasTexture(this.flameCanvas);
+      this.flameTexture = flameCanvasTexture(this.flameCanvas);
       this.flameMaterial.map = this.flameTexture;
     }
     this.flameCtx.putImageData(new ImageData(image, width, height), 0, 0);
@@ -4953,11 +4958,18 @@ export class FractalScene {
    * (frozen) 3D scene never draws. autoClear is suspended for the second
    * draw: the flame quad renders through its own pass, which would
    * otherwise clear the backdrop it is meant to composite over.
+   *
+   * The image is the centered view ({@link flameProjectionMatrix}); an open
+   * panel slides it, with the backdrop, clear of the panel. By whole device
+   * pixels, so the picture is moved and never resampled.
    */
   renderFlame(): void {
     this.renderNeeded = false;
     this.renderer.setRenderTarget(null);
     this.backdropQuad.render(this.renderer);
+    const { x: width } = this.renderer.getDrawingBufferSize(DRAW_SIZE);
+    this.flameTexture.offset.x =
+      Math.round(this.liveWindow().left * width) / width;
     const autoClear = this.renderer.autoClear;
     this.renderer.autoClear = false;
     this.flameQuad.render(this.renderer);
@@ -4965,10 +4977,12 @@ export class FractalScene {
     this.paintVeil();
   }
 
-  /** Present the opaque Glass frame with its own rendered surroundings. */
+  /** Present the opaque Glass frame with its own rendered surroundings. It
+   * was traced for the live view, panel and all, so it is never slid. */
   renderGlass(): void {
     this.renderNeeded = false;
     this.renderer.setRenderTarget(null);
+    this.flameTexture.offset.x = 0;
     const blending = this.flameMaterial.blending;
     this.flameMaterial.blending = THREE.NoBlending;
     try {
@@ -5095,19 +5109,22 @@ export class FractalScene {
    * choice. No `exportScale` parameter on purpose: a
    * flame session ACCUMULATES at the export size (see
    * {@link flameRenderSize}), so its canvas already is the export —
-   * re-scaling here would only interpolate.
+   * re-scaling here would only interpolate. It is already centered too; the
+   * wrapper is there to place a generated backdrop under it the same way.
    */
   captureFlameFrame(): Promise<ExportImage | null> {
-    const { width, height } = this.flameCanvas;
-    const out = document.createElement("canvas");
-    out.width = width;
-    out.height = height;
-    const ctx = out.getContext("2d");
-    if (!ctx) return Promise.resolve(null);
-    this.paintCurrentBackdrop(ctx, width, height);
-    ctx.globalCompositeOperation = "screen";
-    ctx.drawImage(this.flameCanvas, 0, 0);
-    return exportImageFrom(out);
+    return this.withCenteredProjection(() => {
+      const { width, height } = this.flameCanvas;
+      const out = document.createElement("canvas");
+      out.width = width;
+      out.height = height;
+      const ctx = out.getContext("2d");
+      if (!ctx) return Promise.resolve(null);
+      this.paintCurrentBackdrop(ctx, width, height);
+      ctx.globalCompositeOperation = "screen";
+      ctx.drawImage(this.flameCanvas, 0, 0);
+      return exportImageFrom(out);
+    }, false);
   }
 
   /**
@@ -6462,7 +6479,6 @@ export class FractalScene {
     this.surfaceComputeParams = params;
     packSurfaceLighting(this.surfaceMaterial, params.lighting);
     packSurface4Lighting(this.surfaceMaterial4, params.lighting);
-    const type = params.lighting ? THREE.FloatType : THREE.UnsignedByteType;
     if (
       params.lighting &&
       !this.surfaceComputeActive &&
@@ -6472,21 +6488,9 @@ export class FractalScene {
         "Cinematic Surface lighting needs floating-point render targets on this WebGL device.",
       );
     }
-    for (const target of [
-      this.surfacePreviewTarget,
-      this.surfaceSettleTarget,
-    ]) {
-      if (target.texture.type !== type) {
-        target.dispose();
-        target.texture.type = type;
-        // Float texture filtering is optional; nearest works on every device
-        // with EXT_color_buffer_float. Final accumulated images filter normally.
-        target.texture.minFilter = params.lighting
-          ? THREE.NearestFilter
-          : THREE.LinearFilter;
-        target.texture.magFilter = target.texture.minFilter;
-      }
-    }
+    const lit = params.lighting !== undefined;
+    fitSurfaceTarget(this.surfacePreviewTarget, lit);
+    fitSurfaceTarget(this.surfaceSettleTarget, lit);
     // Both tracers share the one SurfaceParams document — push to both so
     // whichever the next session activates is already current.
     for (const material of [this.surfaceMaterial, this.surfaceMaterial4]) {
@@ -7514,6 +7518,34 @@ export class FractalScene {
     return true;
   }
 
+  /**
+   * Take the live compute frame off the shelf, so that another can be
+   * presented without overwriting it. Returns what puts it back, on the
+   * canvas as well, or null when there is no frame to keep.
+   */
+  private liftSurfaceComputeFrame(): (() => void) | null {
+    const texture = this.surfaceComputeTexture;
+    if (!texture) return null;
+    const layer = this.surfaceComputeLayerTexture;
+    const background = this.surfaceComputeBackground;
+    const metadataInSourceAlpha = this.surfaceComputeMetadataInSourceAlpha;
+    const light = this.surfaceComputeLight;
+    const bytesOwed = this.surfaceComputeBytesOwed;
+    this.surfaceComputeTexture = null;
+    this.surfaceComputeLayerTexture = null;
+    return () => {
+      this.surfaceComputeTexture?.dispose();
+      this.surfaceComputeLayerTexture?.dispose();
+      this.surfaceComputeTexture = texture;
+      this.surfaceComputeLayerTexture = layer;
+      this.surfaceComputeBackground = background;
+      this.surfaceComputeMetadataInSourceAlpha = metadataInSourceAlpha;
+      this.surfaceComputeLight = light;
+      this.surfaceComputeBytesOwed = bytesOwed;
+      this.representSurfaceComputeFrame();
+    };
+  }
+
   /** Feed the preview governor a measured compute preview cost — the
    * compute path's analogue of the strip jobs' completed-trace samples. */
   /** Feed a compute preview's measured wall cost to the preview governor.
@@ -7613,6 +7645,11 @@ export class FractalScene {
       metadataInSourceAlpha: boolean,
       light?: Float32Array,
     ): Promise<ExportImage | null> => {
+      // The capture is the centered view. With the panel open the live view
+      // is another one, so its picture steps aside and is back on the canvas
+      // before this task ends: never traced again, never seen to move.
+      const live =
+        this.rightInsetPx > 0 ? this.liftSurfaceComputeFrame() : null;
       // Painted and snapshotted by the time this returns; only the PNG
       // encode is still to come.
       const delivery = this.deliverSurfaceCapture(
@@ -7623,6 +7660,10 @@ export class FractalScene {
         captureDepthOfField,
         metadataInSourceAlpha,
       );
+      if (live) {
+        live();
+        return delivery;
+      }
       const pane = this.renderer.getDrawingBufferSize(DRAW_SIZE);
       if (light && pane.x === width && pane.y === height) {
         // At the pane's own size the capture stays on screen as the live
@@ -10547,7 +10588,8 @@ export class FractalScene {
    * parked-recorder-frame path reads it directly whenever the sample
    * texture is absent, so it has to stay the one always-valid fallback
    * image — this capture leaves it holding the last pass traced into it,
-   * not shrunk.
+   * not shrunk ({@link liftSettledSurface} hands the capture another one
+   * where that pass is not the live view).
    */
   private releaseSurfaceSampleSequence(): void {
     this.surfacePassReadback = null;
@@ -10625,6 +10667,12 @@ export class FractalScene {
     const captureBackground = this.centeredSurfaceBackground(width, height);
     const captureDepthOfField = this.surfaceDepthOfField;
     const captureExposure = this.surfaceExposure;
+    // The capture is the centered view. With the panel open the live view is
+    // another one, so its picture steps aside and is back on the canvas in
+    // the task that paints the capture: never traced again, never seen to
+    // move.
+    const restoreLive =
+      this.rightInsetPx > 0 ? this.liftSettledSurface() : null;
     // invalidate: false — this arms the offscreen capture job under the
     // centered camera; a capture job never presents (strip-planner's own
     // rule), so nothing centered ever reaches the live canvas and the
@@ -10704,7 +10752,7 @@ export class FractalScene {
       ) {
         return null;
       }
-      const exported = await this.withPixelRatio(ratio, () => {
+      const delivery = this.withPixelRatio(ratio, () => {
         // The mean of the completed passes, or — for a single-pass
         // export, and for every caller that predates supersampling — the
         // traced target itself, byte for byte as before. The image reads the
@@ -10731,6 +10779,12 @@ export class FractalScene {
         }
         return exportImageFrom(this.renderer.domElement);
       });
+      if (restoreLive) {
+        restoreLive();
+        this.presentSettledSurface();
+        return await delivery;
+      }
+      const exported = await delivery;
       if (
         !traceBackgroundsEqual(
           captureBackground,
@@ -10746,8 +10800,49 @@ export class FractalScene {
       }
       return exported;
     } finally {
-      this.releaseSurfaceSampleSequence();
+      // A capture that delivered nothing painted nothing either: the canvas
+      // still shows the live picture, and only its buffers come back.
+      if (restoreLive) restoreLive();
+      else this.releaseSurfaceSampleSequence();
     }
+  }
+
+  /**
+   * Set the settled WebGL picture aside, with all that presents it again, so
+   * a capture can trace into buffers of its own. Returns what puts it back
+   * (once; again does nothing), or null while there is no settled picture.
+   */
+  private liftSettledSurface(): (() => void) | null {
+    const census = this.surfaceSettledRayCensus;
+    if (census === null) return null;
+    const target = this.surfaceSettleTarget;
+    const background = this.surfaceSettleBackground;
+    const mean = this.surfaceSampleTexture;
+    const meanLayer = this.surfaceSampleLayerTexture;
+    const meanReady = this.surfaceSampleMeanReady;
+    const light = this.surfaceSampleLight;
+    const taken = this.surfaceSampleTaken;
+    this.surfaceSettleTarget = target.clone();
+    this.surfaceSampleTexture = null;
+    this.surfaceSampleLayerTexture = null;
+    return () => {
+      if (this.surfaceSettleTarget === target) return;
+      this.releaseSurfaceSampleSequence();
+      this.surfaceSettleTarget.dispose();
+      this.surfaceSettleTarget = target;
+      // The rig may have been switched before the save's own wait covered it.
+      fitSurfaceTarget(
+        target,
+        this.surfaceComputeParams?.lighting !== undefined,
+      );
+      this.surfaceSettleBackground = background;
+      this.surfaceSampleTexture = mean;
+      this.surfaceSampleLayerTexture = meanLayer;
+      this.surfaceSampleMeanReady = meanReady;
+      this.surfaceSampleLight = light;
+      this.surfaceSampleTaken = taken;
+      this.surfaceSettledRayCensus = census;
+    };
   }
 
   /**
@@ -11306,6 +11401,19 @@ function sizeTarget(
   }
 }
 
+/** Give a WebGL trace target the storage its picture needs: unclipped light
+ * for a lit one, bytes for any other. A change of storage drops the picture. */
+function fitSurfaceTarget(target: THREE.WebGLRenderTarget, lit: boolean): void {
+  const type = lit ? THREE.FloatType : THREE.UnsignedByteType;
+  if (target.texture.type === type) return;
+  target.dispose();
+  target.texture.type = type;
+  // Float texture filtering is optional; nearest works on every device
+  // with EXT_color_buffer_float. Final accumulated images filter normally.
+  target.texture.minFilter = lit ? THREE.NearestFilter : THREE.LinearFilter;
+  target.texture.magFilter = target.texture.minFilter;
+}
+
 /** The classic light as {@link Scene.setSurfaceLightGuides} draws it: the two
  * angles the tracers read, and the ball the marker sits just outside. */
 export interface ClassicLightGuideSpec {
@@ -11591,6 +11699,8 @@ function shearMatrix4(shear: Vec3): THREE.Matrix4 {
  * factor), so the vignette painted here stays circular in the thumbnail's
  * own pixels, matching what a full-resolution capture of the same frame
  * would show.
+ *
+ * `share` is how much of `src`'s width to keep, from its left edge.
  */
 function thumbnailFrom(
   src: HTMLCanvasElement,
@@ -11599,10 +11709,12 @@ function thumbnailFrom(
   shape: BackgroundShape,
   composite: GlobalCompositeOperation = "source-over",
   backdropImage: HTMLCanvasElement | null = null,
+  share = 1,
 ): string {
-  const longSide = Math.max(src.width, src.height);
+  const srcWidth = Math.round(src.width * share);
+  const longSide = Math.max(srcWidth, src.height);
   const scale = longSide > maxDim ? maxDim / longSide : 1;
-  const w = Math.max(1, Math.round(src.width * scale));
+  const w = Math.max(1, Math.round(srcWidth * scale));
   const h = Math.max(1, Math.round(src.height * scale));
   const out = document.createElement("canvas");
   out.width = w;
@@ -11627,8 +11739,21 @@ function thumbnailFrom(
     );
   }
   ctx.globalCompositeOperation = composite;
-  ctx.drawImage(src, 0, 0, w, h);
+  ctx.drawImage(src, 0, 0, srcWidth, src.height, 0, 0, w, h);
   return out.toDataURL("image/jpeg", 0.72);
+}
+
+/**
+ * The texture on the canvas Flame and Glass share. MIRRORED sideways for the
+ * Flame: slid clear of an open panel, its image ends half the panel's width
+ * short of the right edge. All of that strip is behind the panel, but the
+ * panel is translucent and a recording has no panel, and a reflection leaves
+ * no seam where a held edge column or bare backdrop would.
+ */
+function flameCanvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.MirroredRepeatWrapping;
+  return texture;
 }
 
 /**

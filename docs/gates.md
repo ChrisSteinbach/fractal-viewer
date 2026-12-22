@@ -83,7 +83,10 @@ panel, and saves 1× and 2× PNGs, one straight after a drag. It reads
 `?backdropstate`, not pixels: the delivered background must be drawn from
 the live view and placed for the live projection, and at the moment a PNG is
 encoded that projection must be the centered one. It then turns the view and
-saves a PNG in Solid, Surface, Glass and Flame. `--mode=sw` skips the Surface, Glass
+saves a PNG in Solid, Surface, Glass and Flame. In every mode, Points too, with
+the panel open, pixels then say where the subject sits
+(`scripts/lib/picture-shift.mjs`): a Collection thumbnail where the PNG has it,
+the pane half a panel to the left. `--mode=sw` skips the Surface, Glass
 and Flame PNGs, which only the real driver settles in time. Frames land in
 `scripts/out/flame-backdrop-view/`. Record: `docs/modules/app-runtime.md`'s
 `flame-backdrop-generator` entry.
@@ -163,7 +166,9 @@ downloaded IMAGE contains, which no unit test reaches):
 `node scripts/flame-export.verify.mjs https://localhost:4173`. Every saved
 PNG is asked only which pinned reference it is closer to (the POINTS cloud
 or the converged FLAME; SOLID's phase, the TRACE) and whether it landed only
-once the accumulation FINISHED. Record and figures: `docs/architecture.md`.
+once the accumulation FINISHED. In 3D and 4D, at 1× and 2×, a PNG saved with
+the panel open must also line up with one from a session without the panel.
+Record and figures: `docs/architecture.md`.
 
 The forward-Surface camera gate (not an npm script — it asserts where the
 camera sits when a Surface session enters, which no unit test reaches): `npm
