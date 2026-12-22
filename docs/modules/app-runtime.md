@@ -12,11 +12,28 @@ they say more.
 - `scene.ts` — Three.js wrapper (scene, camera, renderer, point cloud, guide
   boxes, fog). Three.js confined to this file, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
-  `setRightInset` aims
-  projection clear of the desktop panel. Captures:
+  Captures:
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export
   scale (clamped to device limits + 8192px); flame accumulates at export size so
   `captureFlameFrame` reads native. Renders on demand via `needsRender` flag.
+  `setRightInset` aims the projection clear of the desktop panel, FOR THE
+  SCREEN ONLY: every saved picture is centered in the whole frame, panel open
+  or not. What is drawn for a save is drawn for the centered view
+  (`withCenteredProjection`). A Flame is ALWAYS accumulated for it
+  (`flameProjectionMatrix`), because its canvas is the export; `renderFlame`
+  slides the finished picture clear of the panel by whole device pixels, so a
+  panel toggle in Flame renders nothing. A thumbnail of the frame already on
+  screen (Glass, a finished Surface) keeps the part beside the panel. A
+  frame-exact clip, motion or timeline, holds the inset lifted
+  (`panelInsetTarget`). A Surface save beside an
+  open panel traces another view than the live one, so the live picture steps
+  aside whole and is back on the canvas in the task that painted the capture
+  (`liftSurfaceComputeFrame`, `liftSettledSurface`): left there, the capture
+  once stayed on the pane 150 px too far right, and the next thumbnail reused
+  it. With nothing inset the capture stays as the live picture. Record video
+  is the exception by design: it records the screen as it is. Tests:
+  `scene-panel-placement.test.ts`. Gates: `scripts/flame-export.verify.mjs`,
+  `scripts/motion-export.verify.mjs`, `scripts/flame-backdrop-view.verify.mjs`.
   A WebGL Surface system can be RETARGETED IN PLACE for a continuous-motion
   block (`retargetSurfaceSystem`, `-4`, `retargetEscapeSystem`,
   `retargetBulbSystem`, `retargetMengerSystem`; null, or why not with
@@ -262,7 +279,8 @@ they say more.
   Its snapshot carries the schedule/tiling/balloon-legality inputs the
   frozen plot order needs (tiling.ts's bullet). Pure controller, tested.
   THE IMAGE IS ALWAYS DRAWN FOR THE CENTERED FULL-CANVAS PROJECTION
-  (`scene.flameBackdropProjectionMatrix`), never the panel's. The panel inset
+  (`scene.flameProjectionMatrix`, as the Flame render itself is), never the
+  panel's. The panel inset
   is a sideways slide of that image and a four-up pane is a crop of it
   (`flameBackdropWindow`), both exact, so `scene.syncProjection` re-places
   the one image and the panel ease, Save PNG at any scale and thumbnails all
@@ -589,7 +607,10 @@ they say more.
   sticks false. Gate: `scripts/motion-export.verify.mjs` (surface legs
   need `--mode=x11::0`; `--surfacegl` = that arm alone). Its motion row
   judges the DECODED FILE's first and last frames, never the live canvas
-  mid-record: canvas sampling raced fast clips on a fast GPU.
+  mid-record: canvas sampling raced fast clips on a fast GPU. With the panel
+  open, the last frame must line up with a PNG saved straight after the clip,
+  and the pane must be back beside the panel. The run lifts the panel inset
+  and puts it back, each in one step.
 - `isolation-handoff.ts` — the session-only sessionStorage bridge
   carrying `renderMode` across the cross-origin-isolation reload
   (`register-sw.ts`'s `onBeforeIsolationReload`).

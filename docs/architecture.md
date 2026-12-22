@@ -1919,6 +1919,11 @@ explorer RE-SEEDS its chaos game on every mode switch, so a points reference
 does not survive one. Measured: the two distances came out 5.1 vs 5.1 when
 the image test was tried there.
 
+A last phase asks where the subject sits. The flame used to be accumulated for
+the view beside the open panel, and its canvas is the export, so every PNG,
+clip and thumbnail had the subject half a panel (150 px) to the left. It is
+accumulated for the centered view now, and only slid on screen.
+
 MEASURED at the fix: 16/16 on the fixed build, and on the pre-fix build 6
 failures naming every symptom. Phase 2's 2x save right after the
 Capture-size restart came back the POINTS EXPLORER at 1640x1080 — distance

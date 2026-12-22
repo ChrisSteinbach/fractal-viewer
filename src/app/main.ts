@@ -1504,10 +1504,17 @@ async function main(): Promise<void> {
   // breakpoint, and resizes all fold into one comparison) and eased so a
   // panel toggle glides rather than snaps; reduced motion snaps. Measured
   // once: the panel's width is fixed CSS; remeasuring per frame would force
-  // layout.
+  // layout. Lifted while a frame-exact clip is made: it is a saved picture, so
+  // it is centered in the whole frame like every other, whatever the panel
+  // does meanwhile.
   const panelWidthPx = document.getElementById("panel")?.offsetWidth ?? 300;
   const panelInsetTarget = (): number =>
-    state.panelOpen && window.innerWidth > MOBILE_BREAKPOINT ? panelWidthPx : 0;
+    state.panelOpen &&
+    window.innerWidth > MOBILE_BREAKPOINT &&
+    motionExportStop === null &&
+    offlineExport === null
+      ? panelWidthPx
+      : 0;
   let sceneRightInset = panelInsetTarget();
   let lastInsetTickMs = performance.now();
   scene.setRightInset(sceneRightInset);
@@ -3380,13 +3387,13 @@ async function main(): Promise<void> {
     lastMotionTickMs = t0;
     lastInsetTickMs = t0;
     startTimelinePlayback(false);
-    // Snap the projection inset to its closed-panel target rather than
-    // letting it ease across the clip's opening frames: deterministic
-    // framing from frame 0 (the realtime path glides instead — its clip
-    // honestly records whatever the screen did).
+    offlineExport = { completed: false };
+    // The run holds the panel inset lifted from here on (panelInsetTarget).
+    // Snapped rather than eased across the clip's opening frames:
+    // deterministic framing from frame 0 (the realtime path glides instead —
+    // its clip honestly records whatever the screen did).
     sceneRightInset = panelInsetTarget();
     scene.setRightInset(sceneRightInset);
-    offlineExport = { completed: false };
     ui.setTimelineExportProgress("0%");
     ui.setClipExportStatus({ phase: "running", done: 0, total: totalFrames });
     // The panel just closed over the progress readout, so say the run is
@@ -3750,11 +3757,6 @@ async function main(): Promise<void> {
     // The shows launch replace-loads mid-clip — a user reaching in of the
     // same class as every chokepoint below.
     stopShows({ notify: true });
-    // Snap the projection inset to its current target rather than letting
-    // it ease across the clip's opening frames (driveOfflineExport's
-    // framing-determinism rule).
-    sceneRightInset = panelInsetTarget();
-    scene.setRightInset(sceneRightInset);
     // The run owns the surface tracer's uniforms while it lives — the
     // Save-PNG capture's own claim. The live tier loop stands aside (no
     // preview races the driver's force frames), the pose push and the
@@ -3772,6 +3774,11 @@ async function main(): Promise<void> {
       stopWaiter = null;
     };
     motionExportStop = stopRun;
+    // The run holds the panel inset lifted from here on (panelInsetTarget).
+    // Snapped rather than eased across the clip's opening frames
+    // (driveOfflineExport's framing-determinism rule).
+    sceneRightInset = panelInsetTarget();
+    scene.setRightInset(sceneRightInset);
     // The wait's stop predicate doubles as the session-death guard: a
     // worker error exits its session and drops the app back to Points
     // WITHOUT passing a chokepoint (nothing stops the run), so the wait
@@ -3994,6 +4001,10 @@ async function main(): Promise<void> {
       window.removeEventListener("resize", onResize);
       motionExportStop = null;
       running = false;
+      // Clear of the panel again, in one step: an eased return would be a
+      // dozen Surface previews of a view nobody asked to see move.
+      sceneRightInset = panelInsetTarget();
+      scene.setRightInset(sceneRightInset);
       if (holdsSurfaceTracer) {
         surfaceCaptureFlight = false;
         // The clip's frames were forced renders at advancing poses, and
@@ -6317,7 +6328,7 @@ async function main(): Promise<void> {
       return null;
     }
     const { width, height } = scene.flameBackdropRenderSize();
-    const view = [...scene.flameBackdropProjectionMatrix(), width, height];
+    const view = [...scene.flameProjectionMatrix(), width, height];
     if (viewIs4D) {
       view.push(...fourDView.matrix());
       if (fourDView.sliceOn) view.push(liveSliceCenter());
@@ -6337,7 +6348,7 @@ async function main(): Promise<void> {
       ...(meshAssets.length > 0 ? { meshAssets } : {}),
       transforms: state.transforms,
       finalTransform: state.finalTransform ?? null,
-      projection: scene.flameBackdropProjectionMatrix(),
+      projection: scene.flameProjectionMatrix(),
       width,
       height,
       // Fixed across refreshes: authored system/palette changes, not random
@@ -8094,18 +8105,25 @@ async function main(): Promise<void> {
           surfaceComputeRenderer?.cancel();
         },
         ...exportWait.planRenderWait(surfacePresentationMode),
-        capture: (run) => {
+        capture: async (run) => {
           // Read at capture time, not plan time: awaitReady may have waited
           // out the compute gate, and that gate is what decides this.
           const renderer = surfaceComputeRenderer;
-          return renderer
+          const image = await (renderer
             ? captureSurfaceComputePng(renderer, scale, run)
             : scene.captureSurfaceFrame(scale, {
                 onProgress: (fraction) => {
                   run.report(fraction);
                 },
                 cancelled: () => run.cancelled,
-              });
+              }));
+          // The save stopped whatever the pane was still drawing. Its own
+          // picture stands in for that only when it exists and shows the same
+          // view, which beside an open panel it does not.
+          if (!surfaceSettled && (image === null || sceneRightInset > 0)) {
+            scene.invalidate();
+          }
+          return image;
         },
       };
     }
@@ -15960,13 +15978,13 @@ async function main(): Promise<void> {
     const cameraFovBeforeTween = orbit.fov;
     cameraTween.advance();
     if (orbit.fov !== cameraFovBeforeTween) syncContinuousZoomUi();
-    // Ease the projection toward the panel-aware inset. Skipped while a flame
-    // render is showing — its view is frozen by contract, and the projection
-    // must not drift under the baked image; the ease resumes (and catches up)
-    // on the way back to points/solid. dt-aware like the motion tick below,
-    // so a background-tab catch-up frame can't snap it.
+    // Ease the projection toward the panel-aware inset. A flame render's view
+    // is frozen, but the inset is no part of that view: it slides the finished
+    // picture (scene.renderFlame), so a panel toggle needs no new render.
+    // dt-aware like the motion tick below, so a background-tab catch-up frame
+    // can't snap it.
     const insetTarget = panelInsetTarget();
-    if (sceneRightInset !== insetTarget && state.renderMode !== "flame") {
+    if (sceneRightInset !== insetTarget) {
       const dtInset = Math.min((now - lastInsetTickMs) / 1000, 0.1);
       sceneRightInset =
         prefersReducedMotion() || Math.abs(insetTarget - sceneRightInset) < 0.5

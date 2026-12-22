@@ -61,6 +61,13 @@
  *          clip is exactly the regression this certification exists to
  *          catch.
  *
+ *
+ * Every leg also checks WHERE the clip has its subject. The gate records with
+ * the side panel open, and a clip used to keep the view as it sat beside the
+ * panel, half a panel to the left. The clip's last frame must line up with a
+ * PNG saved straight after it (`verifyPlacement`), and the pane must be back
+ * beside the panel.
+ *
  * `?motionfps=2` is the page-load frame-rate override the feature ships for
  * exactly this purpose: a 2s clip is 4 frames instead of the 30fps 60. At
  * 30fps the gate would pay 60 full re-renders per leg — each frame restarts
@@ -130,9 +137,12 @@
  * Written 2026-10-06. Exit 0 = every assertion held. Exit 1 = a real
  * failure.
  */
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { decodeClip } from "./lib/clip-decode.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { sidewaysShift } from "./lib/picture-shift.mjs";
+import { captureScene } from "./lib/sphere-inversion-gate.mjs";
 
 const args = {
   url: "https://localhost:4173",
@@ -234,6 +244,13 @@ const MOTION_FPS = 2;
  * (legs 2-6); the floor is reasoned, not measured against a still clip. */
 const MOTION_MIN_COVER = 0.5;
 const MOTION_MIN_SHARE = 0.25;
+
+/** Half the open side panel (CSS px): what a picture that is not centered is
+ * off by. */
+const HALF_PANEL_PX = 150;
+/** And how far a centered one may read off: the comparison steps by 3 px,
+ * and an ambient orbit can turn the view a little before the PNG. */
+const CENTERED_PX = 12;
 
 /** Mean absolute difference between two 64x64 grayscale vectors, 0..255. */
 function grayDistance(a, b) {
@@ -573,6 +590,34 @@ try {
     }, i);
 
   /**
+   * Where the clip has its subject, on an open side panel. The view keeps the
+   * clip's last pose, so a PNG saved now shows the same thing as the clip's
+   * last frame, and a PNG is centered in the whole frame. The clip must be
+   * too, and the pane must be back beside the panel: a clip used to record
+   * the view as it sat there, half a panel to the left.
+   */
+  const verifyPlacement = async (leg, lastPicture) => {
+    const download = page.waitForEvent("download", { timeout: 120_000 });
+    await page.evaluate(() => document.getElementById("savePngBtn").click());
+    const png = readFileSync(await (await download).path());
+    const { height } = page.viewportSize();
+    const shift = async (picture) =>
+      Math.round((await sidewaysShift(page, png, picture)).shift * height);
+    const clip = await shift(lastPicture);
+    if (Math.abs(clip) <= CENTERED_PX) {
+      ok(`${leg}: the clip is centered, panel open (${clip} px off a PNG)`);
+    } else {
+      bad(`${leg}: the clip sits ${clip} px from a PNG of the same view`);
+    }
+    const pane = await shift(await captureScene(page));
+    if (Math.abs(pane + HALF_PANEL_PX) <= CENTERED_PX) {
+      ok(`${leg}: the pane is clear of the panel again (${pane} px)`);
+    } else {
+      bad(`${leg}: the pane sits at ${pane} px, not -${HALF_PANEL_PX}`);
+    }
+  };
+
+  /**
    * The one clip-verdict block both recording legs share: exactly one mp4;
    * the progress ladder reached 100% before the blob (sampler sample or the
    * microtask-timed label log); the button is back at its idle label; the
@@ -686,7 +731,17 @@ try {
     // Not the live canvas while it records — that raced the clip (module
     // doc's instrument note).
     const lastAt = (wantFrames - 1) / MOTION_FPS;
-    const dec = await decodeClip(browser, bytes, [0.25, lastAt + 0.25]);
+    const decoded = await decodeClip(browser, bytes, [0.25, lastAt + 0.25], {
+      pictures: true,
+    });
+    const pictures = decoded.frames?.map((frame) => frame.picture) ?? [];
+    const dec = {
+      ...decoded,
+      frames: decoded.frames?.map((frame) => ({
+        ...frame,
+        picture: undefined,
+      })),
+    };
     // `shown` is the frame the <video> actually presented: frame 0 and the
     // last frame, or the row would judge a stale picture (clip-decode's
     // note — MEASURED on SwiftShader, a busy gate browser drew the first
@@ -719,6 +774,7 @@ try {
         );
       }
     }
+    if (landedAt) await verifyPlacement(leg, pictures[1]);
     if (motionPair !== null) {
       // Leg 7's re-settle pin: the settled pane before the run vs the pane
       // the live tier loop re-settled after it (the module doc's wedge

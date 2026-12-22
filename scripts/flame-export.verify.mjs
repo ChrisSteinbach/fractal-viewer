@@ -55,6 +55,14 @@
  * or "lit fraction" has to be tuned, and the question asked is exactly the
  * question the bug is about: is this the explorer's image or the flame's?
  *
+ * THE THIRD BUG, phase 6: OFF CENTRE. The flame was accumulated for the view
+ * beside the open side panel, so with the panel open every PNG had its
+ * subject half a panel (150 px) to the left. In 3D and 4D, at 1x and 2x, the
+ * phase saves the same view from two sessions, one with the panel open and
+ * one without, and lines the two pictures up (`lib/picture-shift.mjs`). On
+ * screen the picture must still sit clear of the panel, and follow it when
+ * it closes without accumulating anything again.
+ *
  * The blobs are read through a `URL.createObjectURL` hook rather than the
  * download machinery, so the assertion is on the bytes the app handed the
  * browser, and each is stamped with the moment it appeared — which is what
@@ -70,8 +78,15 @@
  *
  * Exit 0 = every assertion held. Exit 1 = a real failure.
  */
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { sidewaysShift } from "./lib/picture-shift.mjs";
+import {
+  captureScene,
+  loadPreset,
+  openApp,
+} from "./lib/sphere-inversion-gate.mjs";
 
 const args = { url: "https://localhost:4173", keepOpen: false };
 for (const arg of process.argv.slice(2)) {
@@ -133,7 +148,116 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
 
+/** Phase 6 in one dimension (see the module doc). */
+async function checkCentering(label, preset) {
+  const viewport = { width: 1000, height: 600 };
+  const HALF_PANEL = 150;
+  const boot = (hash) =>
+    openApp(browser, {
+      url: args.url,
+      hash,
+      contextOptions: { viewport, acceptDownloads: true },
+    });
+  /** A row: `b` shows the subject `want` CSS px further right than `a`. */
+  const sits = async (page, a, b, want, what) => {
+    const { shift } = await sidewaysShift(page, a, b);
+    const px = Math.round(shift * viewport.height);
+    // The comparison steps by a row of 3.3 px.
+    if (Math.abs(px - want) <= 4) ok(`phase 6: ${label} ${what} (${px} px)`);
+    else bad(`phase 6: ${label} ${what}: ${px} px, not ${want}`);
+  };
+
+  // One view for both sessions, off to a side so that a shift shows.
+  const first = await boot("");
+  await loadPreset(first.page, preset);
+  await first.page.mouse.move(350, 300);
+  await first.page.mouse.down();
+  await first.page.mouse.move(470, 345, { steps: 6 });
+  await first.page.mouse.up();
+  await first.page.waitForTimeout(1200);
+  const hash = await first.page.evaluate(() => location.hash);
+  await first.context.close();
+
+  const session = async (panelOpen) => {
+    const app = await boot(hash);
+    const { page } = app;
+    if (!panelOpen) {
+      await page.click("#menuToggle");
+      // Until the picture has finished moving to the middle, the reference
+      // would be off centre too.
+      await page.waitForTimeout(800);
+    }
+    await page.waitForFunction(
+      () => !document.getElementById("modeFlameBtn").disabled,
+    );
+    await page.evaluate(() => {
+      const budget = document.getElementById("flameIterationsSlider");
+      budget.value = "0"; // 1M iterations
+      budget.dispatchEvent(new Event("input", { bubbles: true }));
+      budget.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("modeFlameBtn").click();
+    });
+    /** Save PNG; it waits for the accumulation by itself (phase 3). */
+    const png = async (scale) => {
+      const download = page.waitForEvent("download", { timeout: 180_000 });
+      await page.evaluate((value) => {
+        const select = document.getElementById("exportScale");
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        document.getElementById("savePngBtn").click();
+      }, String(scale));
+      return readFileSync(await (await download).path());
+    };
+    return { ...app, png };
+  };
+  const [open, closed] = await Promise.all([session(true), session(false)]);
+  const [x1, want1] = await Promise.all([open.png(1), closed.png(1)]);
+  await sits(open.page, want1, x1, 0, "PNG is centred with the panel open");
+
+  const { page } = open;
+  await sits(
+    page,
+    x1,
+    await captureScene(page),
+    -HALF_PANEL,
+    "picture on screen sits clear of the panel",
+  );
+  // The panel's own glide moves the finished picture.
+  await page.evaluate(() => {
+    window.__restarts = 0;
+    const row = document.getElementById("flameProgress");
+    new MutationObserver(() => {
+      if (!/\(100%\)/.test(row.textContent)) window.__restarts++;
+    }).observe(row, { childList: true, characterData: true, subtree: true });
+  });
+  await page.click("#menuToggle");
+  await page.waitForTimeout(1200);
+  await sits(page, x1, await captureScene(page), 0, "follows a closing panel");
+  if ((await page.evaluate(() => window.__restarts)) === 0) {
+    ok(`phase 6: ${label} closing the panel accumulated nothing again`);
+  } else {
+    bad(`phase 6: ${label} closing the panel restarted the accumulation`);
+  }
+  await page.click("#menuToggle");
+  await page.waitForTimeout(1200);
+
+  const [x2, want2] = await Promise.all([open.png(2), closed.png(2)]);
+  await sits(page, want2, x2, 0, "2x PNG is centred with the panel open");
+  for (const app of [open, closed]) {
+    // The preview's self-signed certificate stops only the service worker.
+    const real = app.errors.filter((m) => !/SSL|service ?worker/i.test(m));
+    if (real.length) bad(`phase 6: ${label}: ${real.join(" | ")}`);
+    await app.context.close();
+  }
+}
+
 try {
+  // Pages of its own, so it runs beside the phases below.
+  const centering = Promise.all([
+    checkCentering("3D", "menger"),
+    checkCentering("4D", "hyperMenger"),
+  ]).catch((err) => bad(`phase 6: ${String(err)}`));
+
   const page = await browser.newPage({
     ignoreHTTPSErrors: true,
     viewport: { width: 820, height: 540 },
@@ -545,6 +669,9 @@ try {
       );
     }
   }
+
+  // ── phase 6: a save is centred whatever the panel covers ──────────────
+  await centering;
 
   // ── page errors ───────────────────────────────────────────────────────
   const realErrors = pageErrors.filter((m) => !/SSL|service worker/i.test(m));

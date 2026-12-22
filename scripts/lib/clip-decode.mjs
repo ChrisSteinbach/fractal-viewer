@@ -38,8 +38,16 @@ import http from "node:http";
  * [0, 0] and every seek lands on the first frame: MEASURED, the rows that
  * sampled three times had read frame 0 three times, every clip, both
  * modes. The rows now require each sample to land where it was asked.
+ *
+ * With `pictures`, each frame also carries `picture`, the whole frame as a
+ * PNG Buffer at the clip's own size (`picture-shift.mjs` lines it up).
  */
-export async function decodeClip(browser, clip, times = [0.5, 2.0, 3.5]) {
+export async function decodeClip(
+  browser,
+  clip,
+  times = [0.5, 2.0, 3.5],
+  { pictures = false } = {},
+) {
   const server = http.createServer((req, res) => {
     if (req.url === "/clip.mp4") {
       const size = clip.length;
@@ -73,7 +81,8 @@ export async function decodeClip(browser, clip, times = [0.5, 2.0, 3.5]) {
   const page = await browser.newPage();
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    return await page.evaluate(async (times) => {
+    const asked = { times, pictures };
+    const decoded = await page.evaluate(async ({ times, pictures }) => {
       const PRESENT_TIMEOUT_MS = 3000;
       const video = document.getElementById("v");
       if (video.readyState < 2) {
@@ -133,7 +142,23 @@ export async function decodeClip(browser, clip, times = [0.5, 2.0, 3.5]) {
           const median = (sorted[79] + sorted[80]) / 2;
           for (const y of line) if (Math.abs(y - median) > 12) off++;
         }
+        let picture = null;
+        if (pictures) {
+          const whole = new OffscreenCanvas(
+            video.videoWidth,
+            video.videoHeight,
+          );
+          whole.getContext("2d").drawImage(video, 0, 0);
+          const blob = await whole.convertToBlob();
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          picture = "";
+          for (let at = 0; at < bytes.length; at += 0x8000) {
+            picture += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+          }
+          picture = btoa(picture);
+        }
         frames.push({
+          ...(picture === null ? {} : { picture }),
           t,
           at: Math.round(video.currentTime * 1000) / 1000,
           shown: shown === null ? null : Math.round(shown * 1000) / 1000,
@@ -148,7 +173,11 @@ export async function decodeClip(browser, clip, times = [0.5, 2.0, 3.5]) {
         previous = luma;
       }
       return { duration: video.duration, frames };
-    }, times);
+    }, asked);
+    for (const frame of decoded.frames) {
+      if (frame.picture) frame.picture = Buffer.from(frame.picture, "base64");
+    }
+    return decoded;
   } catch (e) {
     return { error: String(e) };
   } finally {

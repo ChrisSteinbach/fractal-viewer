@@ -111,7 +111,8 @@ REJECTED:
 
 LIMITS. A lit picture keeps its averaged light while it is on screen, 16 bytes
 a pixel (32 MB at 1920x1057), so that the switch works without a trace. A
-WebGL Save PNG frees the light, so the next exposure change traces once. Undo
+WebGL Save PNG frees the light, so the next exposure change traces once
+(beside an open panel the live picture steps aside and keeps it). Undo
 and redo restore the whole document, as for every other edit, so they trace
 too. Switching the exposure off after a frame that skipped its bytes encodes
 them from the averaged light, which can land one level from a fresh classic
