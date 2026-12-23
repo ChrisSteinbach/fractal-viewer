@@ -173,3 +173,16 @@ bench:surface` (`--display=:0` for real-driver rows;
   kept in a variable: set it before every search, in that search's units. The
   classic kernels never see it. `real-light-gpu.test.ts` follows every call,
   and the bench compares the answers with the CPU estimators.
+- `real-light-cells.ts` — real light for pictures that are one of many: the
+  passes `realLightAsk`, `realLightFill` and `realLightGather`, their bindings
+  (16 on, after `real-light-gpu.ts`'s) and packers. They need the copy only and
+  compile twice for all scenes, once for estimates that leap. A CELL BELONGS TO
+  THE WORLD: its key is its place on a ladder of doubling sizes and names no
+  copy and no view. Every cell sends its paths out the same way, so what is
+  missing shows as a tone and not as grain. A PIXEL CHECKS WHAT ITS CELLS SAY
+  ABOUT A LAMP OR THE SUN: in half shadow it sends its own rays, and where they
+  agree on full light or none it sends one, for a shadow or a spot of sun can
+  be smaller than a cell. Those rays leave from the exact surface, as in a
+  finished picture. Eight storage buffers is the limit
+  of a pass; ask, fill and gather bind seven each. Held to
+  `real-light-cells-reference.ts` by the same bench.
