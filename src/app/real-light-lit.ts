@@ -235,18 +235,22 @@ export class RealLightLit {
     this.made.clear();
   }
 
-  /** One picture, or null when told to stop. */
+  /** One picture, or null when told to stop. `filled` is the table to draw it
+   * from once more, now that all its cells are lit. */
   async draw(
     pipelines: RealLightCopyPipelines & LitPipelines,
     group0: GPUBindGroup,
     view: RealLightView,
     copy: ShapeCopy,
     how: LitPicture,
+    filled: Table | null = null,
   ): Promise<LitFrame | null> {
     const { jobs, copies } = this;
     const { width, height } = view;
     this.makeBuffers(width * height);
-    const { table, flags, steps } = this.open(view, copy, how);
+    const { table, flags, steps } = filled
+      ? { table: filled, flags: 0, steps: 0 }
+      : this.open(view, copy, how);
     this.table = null;
     const { paths } = how;
     const group = realLightLitGroup(paths);
@@ -375,9 +379,16 @@ export class RealLightLit {
         if (!(await gather(true))) return null;
         frame = { ...(await this.read(width * height)), tally };
         if (!jobs.alive()) return null;
-      } else {
-        this.table = table;
-        const again = await this.draw(pipelines, group0, view, copy, how);
+      } else if (!filled) {
+        // From this table, however full: a new one would fill up the same way.
+        const again = await this.draw(
+          pipelines,
+          group0,
+          view,
+          copy,
+          how,
+          table,
+        );
         if (!again) return null;
         frame = again;
       }
