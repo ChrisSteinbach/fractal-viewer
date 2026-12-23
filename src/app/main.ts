@@ -3064,21 +3064,43 @@ async function main(): Promise<void> {
     enterSurfaceSession();
   }
 
-  /** Whether a compute preview is still tracing the system the block last
-   * swapped in. A swap cancels the frame in flight, so on a device whose
-   * previews outlast the live throttle (faded maps take several passes each)
-   * swapping on the clock alone drew nothing for a whole leg. */
-  function surfaceComputeSwapUndrawn(): boolean {
+  /** Whether the system the block last swapped in is still to be shown. A
+   * swap cancels the frame in flight, so on a device whose previews outlast
+   * the live throttle (faded maps take several passes each) swapping on the
+   * clock alone drew nothing for a whole leg. A compute preview of it ends the
+   * wait early, as quick as real light's are. */
+  function surfaceBlockSwapUndrawn(now: number): boolean {
+    const renderer = surfaceComputeRenderer;
+    if (surfaceComputeShowsTarget(renderer)) return false;
     return (
-      surfaceComputeRenderer !== null &&
-      surfaceComputePreviewFlight &&
-      surfaceComputePreviewRevision !== surfaceComputeRenderer.targetRevision
+      now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS ||
+      (renderer !== null && surfaceComputePreviewFlight)
+    );
+  }
+
+  /** Whether a compute preview has shown the system the session has now. */
+  function surfaceComputeShowsTarget(
+    renderer: SurfaceComputeRenderer | null,
+  ): boolean {
+    return (
+      renderer !== null &&
+      surfaceComputePreviewRevision === renderer.targetRevision
+    );
+  }
+
+  /** Whether the next tick swaps in another step of a live leg. A preview
+   * begun now would be thrown away, and in real light the kept light with it. */
+  function surfaceBlockSwapDue(): boolean {
+    return (
+      surfaceMotionBlock?.leg?.entering === null &&
+      offlineExport === null &&
+      surfaceComputeShowsTarget(surfaceComputeRenderer)
     );
   }
 
   /**
    * One Surface block frame, polled from tickLogic: the motion clock's view
-   * every frame, and the leg's swap on the live throttle (every frame in
+   * every frame, and the leg's swap once the last is shown (every frame in
    * the offline export, whose renderFrame then forces the full trace).
    */
   function tickSurfaceMotionBlock(now: number): void {
@@ -3113,14 +3135,8 @@ async function main(): Promise<void> {
     advanceSurfaceBlockView(block, now, smoothstep(t));
     if (leg === null || entering !== null) return;
     const legDone = t >= 1;
-    if (
-      offlineExport === null &&
-      !legDone &&
-      (now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS ||
-        surfaceComputeSwapUndrawn())
-    ) {
+    if (offlineExport === null && !legDone && surfaceBlockSwapUndrawn(now))
       return;
-    }
     surfaceMotionBlockLastSwapMs = now;
     const refused = swapSurfaceBlockFrame(block, leg, smoothstep(t));
     if (refused !== null) {
@@ -7706,6 +7722,10 @@ async function main(): Promise<void> {
         (surfaceComputePreviewPending || completionDue) &&
         !surfaceCaptureFlight
       ) {
+        if (surfaceBlockSwapDue()) {
+          await new Promise(requestAnimationFrame);
+          continue;
+        }
         // An invalidation outranks a due completion: the pose that frame
         // would have completed is stale, and the fresh one gets the
         // budgeted (measuring) treatment like any other.

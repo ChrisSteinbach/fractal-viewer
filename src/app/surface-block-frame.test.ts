@@ -64,13 +64,41 @@ describe("buildSurfaceBlockFrame", () => {
     });
 
     expect(frame.built.kind).toBe("ifs");
-    expect(frame.built.de).toEqual(
-      buildSurfaceDE(transforms, null, XZ, {
+    expect(frame.built.de).toEqual({
+      ...buildSurfaceDE(transforms, null, XZ, {
         condensationDepthBand: undefined,
         schedule: null,
       }),
-    );
+      patternCalibration: expect.anything(),
+    });
   });
+
+  it.each(["ifs", "ifs4"] as const)(
+    "calibrates patterns as the session entry does, but only where a map of the %s wears one",
+    (kind) => {
+      const build = kind === "ifs" ? buildSurfaceDE : buildSurfaceDE4;
+      const plain = kind === "ifs" ? defaultTransforms() : pentatope();
+      const patterned: Transform[] = plain.map((t, i) =>
+        i === 1 ? { ...t, surfacePattern: { kind: "wood", axis: "y" } } : t,
+      );
+      const calibrationOf = (transforms: Transform[]): unknown =>
+        (
+          buildSurfaceBlockFrame(session(kind), {
+            transforms,
+            finalTransform: null,
+            symmetry: XZ,
+          }).built.de as { patternCalibration: unknown }
+        ).patternCalibration;
+
+      const { patternCalibration } = build(patterned, null, XZ);
+      expect(patternCalibration.ringsInvSpan).toBeGreaterThan(0);
+      expect(calibrationOf(patterned)).toEqual(patternCalibration);
+      expect(calibrationOf(plain)).toMatchObject({
+        ringsInvSpan: 0,
+        sheetsInvSpan: 0,
+      });
+    },
+  );
 
   it("builds a scheduled frame under the session's schedule", () => {
     const transforms = presetTransforms("spongeOfFerns");
@@ -82,9 +110,10 @@ describe("buildSurfaceBlockFrame", () => {
       symmetry: XZ,
     });
 
-    expect(frame.built.de).toEqual(
-      buildSurfaceDE(transforms, null, XZ, { schedule }),
-    );
+    expect(frame.built.de).toEqual({
+      ...buildSurfaceDE(transforms, null, XZ, { schedule }),
+      patternCalibration: expect.anything(),
+    });
   });
 
   it("places a 3D IFS frame on its enclosure about the requested centre", () => {
