@@ -1908,6 +1908,15 @@ export const SURFACE_GPU_RAY_PLANE = 4;
 export const SURFACE_GPU_FRONTIER_ARRAYS = 14;
 
 export interface SurfaceGpuKernelOptions {
+  /**
+   * Shade mode only: end the text before the classic shading entry and
+   * emit the shape's own color, normal, floor, backdrop and distance as
+   * functions instead (`real-light-gpu.ts` appends the passes that call
+   * them). The color, normal and floor blocks are the classic entry's own
+   * text, cut out rather than restated, so real light can never draw a
+   * shape in other colors than today's light does.
+   */
+  realLight?: boolean;
   /** Emit only the formula field and its hit attribution. The caller owns
    * the entry point and group 0. The Surface params and tables use group 1. */
   glassField?: boolean;
@@ -6201,6 +6210,13 @@ fn rootHides(j: u32, depth: u32) -> bool {
   // ShadeParams member all key on this flag alone.
   const pattern = opts.pattern ?? false;
   const lighting = mode === "shade" && (opts.lighting ?? false);
+  const realLight = mode === "shade" && (opts.realLight ?? false);
+  if (realLight && (lighting || (opts.optics ?? false))) {
+    throw new Error(
+      "surface-de-gpu: real light replaces the classic shading entry, so it " +
+        "takes neither the authored-light entry nor the glass transport",
+    );
+  }
   // The optical transport gate (option doc): shade-mode only, structurally
   // inert elsewhere — and structurally EXCLUSIVE with the cinematic
   // lighting entry, which owns the same hit path's output.
@@ -6981,7 +6997,7 @@ ${condensationHitFold(q, scale, depth, best, state)}    }
   // the normal vanishes and the first shadow step blacks the pixel out.
   // Measured record, and what the taps cost with all sixteen samples:
   // docs/surface-slice-thickness.md.
-  const coverWinnerMarch = slabCover && mode === "march";
+  const coverWinnerMarch = slabCover && (mode === "march" || realLight);
   const coveredProbe = slabCover && mode === "shade";
   const probeDe =
     coveredProbe || probeWidth !== null ? "surfaceDEProbe" : "surfaceDE";
@@ -7229,6 +7245,189 @@ fn hash2(p: vec2f) -> f32 {
       ? `latticePresentationContains(${p}, params.w0, params.rotorInvR1, ${latticeRadiusExpr}, params.tilingPresentationR)`
       : `latticePresentationContains(${p}, ${latticeRadiusExpr}, params.tilingPresentationR)`;
 
+  // REAL LIGHT'S SEARCHES START FROM A REACH, not from infinity. Its callers
+  // know how near a surface has to be to matter to them (the few cells a copy
+  // can hold, the step a camera ray may take), so whatever lies further is
+  // dropped on sight and a search is over in a fraction of the time. An answer
+  // under the reach is the one a search from infinity gives; any other says
+  // only "no nearer than that". The reach is an argument handed over in a
+  // variable: whoever calls a search sets it first, every time, in the units
+  // of the search it calls, and the call may change it.
+  //
+  // A search handing one on converts the least distance it has so far, and
+  // makes it a hair shorter. A flat face of a box fold is the nearest point of
+  // many branches, and of many pieces of a thick slice, at once: with a hair
+  // more, each of them would take the longest way down to find it again (2.4
+  // times the work on a slice of Hyperbox KIFS). So an answer within a hair of
+  // the limit also says "no nearer", and `nearer` reads it that way, rounding
+  // included.
+  const searchStart = (sigma?: string): string =>
+    !realLight ? "1e30" : `realLightReach${sigma ? ` / params.${sigma}` : ""}`;
+  const handReach = (reach: string, indent: string): string =>
+    realLight ? `${indent}realLightReach = 0.999998 * (${reach});\n` : "";
+  const nearer = (found: string, best: string): string =>
+    `${realLight ? "1.000004 * " : ""}${found} < ${best}`;
+
+  // THE FOLD FAN BY ITS AXES. A box fold offers three preimages per axis, 27
+  // or 81 branches a map, and nearly all of them land far outside the level's
+  // ball, where a branch changes nothing. Where the columns of the map's
+  // inverse are square to each other, r squared is a sum of one term per axis,
+  // so an axis whose own term is already out of reach rules out every branch
+  // with that preimage. What is left, about one branch in thirty on Mandelbox
+  // KIFS, is walked in the usual order.
+  //
+  // The DISTANCE search drops every branch whose certificate or floor does not
+  // come under `best`: it could not lower it. The COLOR search follows the
+  // smallest key alone, so it first asks what key the branch nearest on every
+  // axis has, then looks only at those that could match it.
+  //
+  // A condensation band folds its shapes at every branch and a schedule
+  // changes the ball by level, so both keep the full loop. A covered thick
+  // slice skips whole runs by itself; it goes on doing so where the columns
+  // are not square.
+  const fanByAxes = realLight && !condensationShapes && !schedule;
+  const fanAxesVars = (d: 3 | 4): string => {
+    const at = ["x", "y", "z", "w"].slice(0, d);
+    const rows = at.map((_, r) => `r${r}`);
+    const least = (terms: string[], of: string): string =>
+      terms.reduce((a, b) => `${of}(${a}, ${b})`);
+    const pairs = at.flatMap((_, i) =>
+      at.slice(i + 1).map((_, k) => [i, i + 1 + k]),
+    );
+    return /* wgsl */ `          var fanBoxes = 0u;
+          var fanLast = 0u;
+          var fanAim = vec${d}f(0.0);
+          var fanSide = vec${d}f(0.0);
+          var fanSlack = 0.0;
+          var fanSquare = false;
+          if (kind == 1u || kind == 3u) {
+${at.map((a, i) => `            let fan${i} = vec${d}f(${rows.map((r) => `m.${r}.${a}`).join(", ")});\n`).join("")}            let fanSq = vec${d}f(${at.map((_, i) => `dot(fan${i}, fan${i})`).join(", ")});
+            let fanSkew = ${least(
+              pairs.map(([i, k]) => `abs(dot(fan${i}, fan${k}))`),
+              "max",
+            )};
+            fanSquare = fanSkew <= 1.0e-5 * ${least(
+              at.map((a) => `fanSq.${a}`),
+              "min",
+            )};
+            let fanTo = ${d === 3 ? "params.boundCenter - vec3f(m.r0.w, m.r1.w, m.r2.w)" : "-m.t"};
+            fanAim = vec${d}f(${at.map((_, i) => `dot(fan${i}, fanTo)`).join(", ")}) / fanSq;
+            fanSide = sqrt(fanSq);
+            fanSlack = 1.0e-4 * length(fanTo);
+          }
+`;
+  };
+  // Walk the boxes `open` leaves, given as the text that fills open0, open1
+  // and open2: per axis, which of its three preimages can matter.
+  const fanWalkText = (d: 3 | 4, open: string, never: string): string => {
+    const V = `vec${d}`;
+    return /* wgsl */ `              if (kind != 2u && fanSquare) {
+                let box = b % ${d === 3 ? "27u" : "81u"};
+                if (box == 0u) {
+${open}                  let open = ${V}u(open0) + 2u * ${V}u(open1) + 4u * ${V}u(open2);
+                  // One bit for each of the 27 boxes of three axes, in order.
+                  fanBoxes = open.x *
+                    ((open.y & 1u) | ((open.y & 2u) << 2u) | ((open.y & 4u) << 4u)) *
+                    ((open.z & 1u) | ((open.z & 2u) << 8u) | ((open.z & 4u) << 16u));
+                  fanLast = ${d === 3 ? "1u" : "open.w"};
+                  if (${never}) {
+                    fanBoxes = 0u;
+                  }
+                }
+                // On to the next box that can matter.
+                let rest = select(0u, fanBoxes >> (box % 27u), ((fanLast >> (box / 27u)) & 1u) == 1u);
+                if (rest == 0u) {
+                  b += 26u - box % 27u;
+                  continue;
+                }
+                b += firstTrailingBit(rest);
+              }
+`;
+  };
+  const fanDistanceText = (d: 3 | 4, extent: boolean): string => {
+    const V = `vec${d}f`;
+    return fanWalkText(
+      d,
+      /* wgsl */ `                  // A ball further out than this cannot lower \`best\`. A little
+                  // more than the tests themselves allow, for the rounding
+                  // between these sums and theirs. A floor rules nothing out
+                  // once \`best\` is inside the shape.
+                  let reach = R + min(best / (pScale * m.p0.z * sfSigma), 1.0e30);
+                  let far = ${V}(reach * 1.001 + fanSlack)${extent ? " + fanSide * abs(eu)" : ""};
+                  let high = ${V}(select(1.0e30, best * 1.0001, best > 0.0));
+                  let edge = pScale * absW * m.fold.w;
+                  let open0 = (fanSide * abs(pre0 - fanAim) <= far) &
+                    (edge * sfSigma * max(dUp, dDn) < high);
+                  let open1 = (fanSide * abs(pre1 - fanAim) <= far) &
+                    (edge * sfSigma * dUp < high);
+                  let open2 = (fanSide * abs(pre2 - fanAim) <= far) &
+                    (edge * sfSigma * dDn < high);
+`,
+      "max(edge * sfRd, pFloor) >= high.x",
+    );
+  };
+  const fanColorText = (d: 3 | 4, extent: boolean): string => {
+    const V = `vec${d}f`;
+    const one = `${V}(1.0)`;
+    // A thick slice's radius is that of the nearest point of its segment.
+    const share = (pre: string): string =>
+      extent
+        ? `max(fanSide * (abs(${pre} - fanAim) - abs(eu)), ${V}(0.0))`
+        : `fanSide * abs(${pre} - fanAim)`;
+    return fanWalkText(
+      d,
+      /* wgsl */ `                  // What each axis adds to r squared, for its three preimages.
+                  let share0 = ${share("pre0")};
+                  let share1 = ${share("pre1")};
+                  let share2 = ${share("pre2")};
+                  let least = min(share0, min(share1, share2));
+                  // The key of the branch nearest on every axis.
+                  let edge = pScale * absW * m.fold.w;
+                  let side = select(
+                    select(dDn, dUp, share1 == least),
+                    max(dUp, dDn),
+                    share0 == least,
+                  );${
+                    extent
+                      ? `
+                  let centre = fanSide * (select(
+                    select(pre2, pre1, share1 == least),
+                    pre0,
+                    share0 == least,
+                  ) - fanAim);
+                  var top = pScale * (length(centre) - R);`
+                      : `
+                  var top = pScale * (length(least) - R);`
+                  }
+                  let floor0 = max(pFloor, edge * max(sfRd, sfSigma * length(side)));
+                  if (floor0 > 0.0) {
+                    top = max(top, floor0);
+                  }
+                  top = min(top, lbKey);
+                  // As far as a branch may be and still match that, and a
+                  // little more for the rounding.
+                  let reach = (top / pScale + R) * 1.001 + fanSlack;
+                  let far = ${V}(reach * reach - dot(least * least, ${one})) + least * least;
+                  let high = ${V}(max(top, 0.0) * 1.0001);
+                  let open0 = (share0 * share0 <= far) &
+                    (edge * sfSigma * max(dUp, dDn) <= high);
+                  let open1 = (share1 * share1 <= far) &
+                    (edge * sfSigma * dUp <= high);
+                  let open2 = (share2 * share2 <= far) &
+                    (edge * sfSigma * dDn <= high);
+`,
+      "edge * sfRd > high.x",
+    );
+  };
+  // The certificate test the distance search's filter stands in for.
+  const dropFarText = fanByAxes
+    ? `            // Nothing past \`best\` can lower it.
+            if (cert >= best) {
+              continue;
+            }
+`
+    : "";
+
   // Hit-info descent bodies: one per core, selected
   // like the value descents — and under the lens, renamed `…Core` with
   // the argmin sweep wrapper owning the public name, exactly the value
@@ -7319,7 +7518,7 @@ ${rootHiddenGate("        ")}${
             ru = length(u);
           }
         }
-        for (var b = 0u; b < branchCount; b++) {
+${fanByAxes ? fanAxesVars(3) : ""}        for (var b = 0u; b < branchCount; b++) {
           var img: vec3f;
           var branchSigma: f32;
           var branchRd = 0.0;
@@ -7362,7 +7561,7 @@ ${rootHiddenGate("        ")}${
                 dDn = max(-fr.wall - v, vec3f(0.0));
               }
             }
-            var pre: vec3f;
+${fanByAxes ? fanColorText(3, false) : ""}            var pre: vec3f;
             if (kind == 2u) {
               pre = v;
               branchRd = sfRd;
@@ -8579,7 +8778,7 @@ ${
             ru = length(u);
           }
         }
-        for (var b = 0u; b < branchCount; b++) {
+${fanByAxes ? fanAxesVars(4) : ""}        for (var b = 0u; b < branchCount; b++) {
           var img: vec4f;
 ${
   slabExt
@@ -8635,7 +8834,7 @@ ${
                 dDn = max(-fr.wall - v, vec4f(0.0));
               }
             }
-            var pre: vec4f;
+${fanByAxes ? fanColorText(4, slabExt) : ""}            var pre: vec4f;
 ${
   slabExt
     ? `            var preExt = vec4f(0.0);
@@ -9417,9 +9616,9 @@ ${lensPost ? "  let pq = lensUnpost(p);\n" : ""}  let kind = u32(params.lensPara
     if (factor * (rq - params.boundingRadius) >= best) {
       continue;
     }
-    var term = factor * surfaceDECore(q, 0.0, li);
+${handReach("min(best / factor, 1.0e30)", "    ")}    var term = factor * surfaceDECore(q, 0.0, li);
     term = max(term, flr);
-    if (term < best) {
+    if (${nearer("term", "best")}) {
       best = term;
       bestQ = q;
     }
@@ -9680,9 +9879,9 @@ ${
 }    if (factor * (rq - params.boundingRadius) >= best) {
       continue;
     }
-    var term = factor * surfaceDECore(q, ${bodySlabExt ? "qExt, " : ""}0.0, li);
+${handReach("min(best / factor, 1.0e30)", "    ")}    var term = factor * surfaceDECore(q, ${bodySlabExt ? "qExt, " : ""}0.0, li);
     term = max(term, flr);
-    if (term < best) {
+    if (${nearer("term", "best")}) {
       best = term;
       bestQ = q;
 ${
@@ -9832,6 +10031,20 @@ ${
   // (balloon) and the mode entries are untouched. Zero thickness takes
   // the point body, value for value.
   const coverFraction = 1 / SLAB_COVER_PIECES;
+  // REAL LIGHT TAKES THE PIECES ONE AT A TIME. All of them in one go is a
+  // chain as many searches long, up to 150 ms for a single group of a fold
+  // system, and no job can be shorter than its longest chain. So it names the
+  // span of pieces a call answers for and keeps the least of them itself.
+  const coverPieces = realLight
+    ? "var i = realLightPieceFrom; i < realLightPieceTo"
+    : `var i = 0u; i < ${SLAB_COVER_PIECES}u`;
+  const coverPieceText = (at: string, bound: string, place: string): string =>
+    `${handReach(`${bound} + halfPiece`, "").trim()}
+      let d = surfaceDECovered(${at}, innerCutoff, li);
+      if (${nearer("d", `${bound} + halfPiece`)}) {
+        ${bound} = d - halfPiece;
+        ${place} = s;
+      }`;
   const coverValueWrapText = /* wgsl */ `// The nonlinear slab query's bounded midpoint cover
 // (surface-de-4d.ts's estimateDistance4SlabCover): ${SLAB_COVER_PIECES}
 // equally spaced piece midpoints on the lifted segment, each a POINT
@@ -9848,17 +10061,19 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   let e = rotorInvWCol4() * params.sliceHalfW;
   let halfPiece = length(e) * ${coverFraction};
   let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
-  var bound = 1e30;
-  for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
+  var bound = ${searchStart()};
+  for (${coverPieces}; i++) {
     let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
     ${
-      coverWinnerMarch
-        ? `let d = surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece;
+      realLight
+        ? coverPieceText("q0 + s * e", "bound", "slabWinS")
+        : coverWinnerMarch
+          ? `let d = surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece;
     if (d < bound) {
       bound = d;
       slabWinS = s;
     }`
-        : `bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);`
+          : `bound = min(bound, surfaceDECovered(q0 + s * e, innerCutoff, li) - halfPiece);`
     }
   }
   return max(bound, 0.0);
@@ -9903,7 +10118,7 @@ var<private> slabWinHalf: f32;`
   const coverPadText = (point: string, halfPiece: string): string =>
     probeWidth === null
       ? `slabWinPad = ${halfPiece};`
-      : `slabWinPad = min(${halfPiece}, ${coverProbeTarget}(${point}, 0.0, li));`;
+      : `${realLight ? `realLightReach = ${halfPiece};\n  ` : ""}slabWinPad = min(${halfPiece}, ${coverProbeTarget}(${point}, 0.0, li));`;
   const coverProbeWrapText = /* wgsl */ `// The covered shading probe (\`coveredProbe\`): the point estimate at the
 // WINNING sample (\`slabWinS\`, THE WINNING PIECE) less its pad.
 // The marched surface IS that level set, so the value is ~0 at the hit and
@@ -9915,7 +10130,7 @@ fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   }
   let e = rotorInvWCol4() * params.sliceHalfW;
   let innerCutoff = select(0.0, cutoff + slabWinPad, cutoff > 0.0);
-  return ${coverProbeTarget}(q0 + slabWinS * e, innerCutoff, li) - slabWinPad;
+${handReach("realLightReach + slabWinPad", "  ")}  return ${coverProbeTarget}(q0 + slabWinS * e, innerCutoff, li) - slabWinPad;
 }`;
   // The FLOOR's shadow and contact taps have no hit and so no winning
   // piece: they ask for the whole slab, at a coarser cover of their own
@@ -10034,7 +10249,7 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   let e = rotorInvWCol4() * params.sliceHalfW;
   var cuts: array<f32, ${tilingSlabCutsCap}>;
   let cutCount = tilingSlabCuts(q0, e, &cuts);
-  var bound = 1e30;
+  var bound = ${searchStart()};
   var k = 0u;
   loop {
     if (k + 1u >= cutCount) {
@@ -10056,17 +10271,19 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
     let halfLen = length(ext);
     let halfPiece = halfLen * ${coverFraction};
     let innerCutoff = select(0.0, cutoff + halfPiece, cutoff > 0.0);
-    var coverBound = 1e30;${coverWinnerMarch ? "\n    var coverS = 0.0;" : ""}
-    for (var i = 0u; i < ${SLAB_COVER_PIECES}u; i++) {
+    var coverBound = ${realLight ? "bound" : "1e30"};${coverWinnerMarch ? "\n    var coverS = 0.0;" : ""}
+    for (${coverPieces}; i++) {
       let s = -1.0 + (2.0 * f32(i) + 1.0) * ${coverFraction};
       ${
-        coverWinnerMarch
-          ? `let d = surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece;
+        realLight
+          ? coverPieceText("mid + s * ext", "coverBound", "coverS")
+          : coverWinnerMarch
+            ? `let d = surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece;
       if (d < coverBound) {
         coverBound = d;
         coverS = s;
       }`
-          : `coverBound = min(coverBound, surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece);`
+            : `coverBound = min(coverBound, surfaceDECovered(mid + s * ext, innerCutoff, li) - halfPiece);`
       }
     }
     let pieceBound = ${tiling?.clip ? "max(coverBound, tilingClipSdf(mid.xyz) - halfLen)" : "coverBound"};
@@ -10111,17 +10328,17 @@ fn surfaceDEProbe(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
     return 0.0;
   }
   let innerCutoff = select(0.0, cutoff + slabWinPad, cutoff > 0.0);
-  let inner = ${coverProbeTarget}(folded.point, innerCutoff, li) - slabWinPad;${
-    tiling?.clip
-      ? `
+${handReach("realLightReach + slabWinPad", "  ")}  let inner = ${coverProbeTarget}(folded.point, innerCutoff, li) - slabWinPad;${
+        tiling?.clip
+          ? `
   let wallMid = tilingFold(q0 + slabWinMid * e);
   if (!wallMid.ok) {
     return 0.0;
   }
   return max(inner, tilingClipSdf(wallMid.point.xyz) - slabWinHalf);`
-      : `
+          : `
   return inner;`
-  }
+      }
 }`
     : "";
   // The composed hit-info twin: the descent at the winning sample's folded
@@ -10300,9 +10517,9 @@ ${coverHitInfoWrapText}`
       ? "surfaceDEFractal"
       : "surfaceDEProbeFractal";
   const balloonHitWrapText = /* wgsl */ `fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
-  let dF = ${balloonValueDe}(p, 0.0, li);
+${handReach("1.0e30", "  ")}  let dF = ${balloonValueDe}(p, 0.0, li);
   let inv = balloonInvert(p);
-  let dS = inv.w * ${balloonValueDe}(inv.xyz, 0.0, li);
+${handReach("1.0e30", "  ")}  let dS = inv.w * ${balloonValueDe}(inv.xyz, 0.0, li);
   if (dS < dF) {
     var hi = surfaceDEHitInfoFractal(inv.xyz, li);
     hi.colorPos = inv.xyz;
@@ -10410,9 +10627,9 @@ fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
     let ext = 0.5 * (fb.point - fa.point);
     let mid = 0.5 * (fa.point + fb.point);
     let halfLen = length(ext);
-    var pieceBound = surfaceDETilingCore(mid, ext, 0.0, li);
+${handReach("bestD", "    ")}    var pieceBound = surfaceDETilingCore(mid, ext, 0.0, li);
     ${tiling?.clip ? `pieceBound = max(pieceBound, tilingClipSdf(mid.xyz) - halfLen);` : ""}
-    if (pieceBound < bestD) {
+    if (${nearer("pieceBound", "bestD")}) {
       bestD = pieceBound;
       bestStart = s0;
       bestEnd = s1;
@@ -13115,6 +13332,202 @@ ${floorFog}
     entry = entry.slice(0, entryStart) + source;
   }
 
+  if (realLight) {
+    // The classic entry's own text between two of its lines, so a color, a
+    // normal or a floor tile has one definition under both lights.
+    const classicText = (start: string, end: string, from = 0): string => {
+      const a = entry.indexOf(start, from);
+      const z = a < 0 ? -1 : entry.indexOf(end, a + start.length);
+      if (a < 0 || z < 0) {
+        throw new Error(`Real light lost the classic block: ${start.trim()}`);
+      }
+      return entry.slice(a, z);
+    };
+    const entryStart = entry.lastIndexOf("@compute @workgroup_size(");
+    const normalStart =
+      "  // Normal from the DE gradient (tetrahedron taps), probed at the hit's";
+    const baseText = classicText(
+      "  let hi = surfaceDEHitInfo(pos, li);",
+      normalStart,
+      entryStart,
+    );
+    const normalText = classicText(
+      normalStart,
+      "  // Soft shadow: DE penumbra",
+      entryStart,
+    ).replaceAll(`${probeDe}(`, "realLightTap(");
+    const floorText = groundPlane
+      ? classicText(
+          "  var floorAlbedo = params.groundAlbedo;",
+          "  let floorLinear = pow(floorAlbedo, vec3f(2.2));",
+          entry.indexOf("fn shadeGroundPlane("),
+        )
+      : "";
+    const source = `
+struct RealLightBase {
+  // Encoded color of the body or, for a metal, of its reflections; and the
+  // finish lanes (surface-finish.ts's fa and fb).
+  color: vec3f,
+  fa: vec4f,
+  fb: vec4f,
+}
+
+// Per-invocation setup some cores need before their first distance.
+fn realLightBegin(li: u32) {${
+      siCore && opts.sphereInversionWorkgroupTable ? "\n  siLoadTable(li);" : ""
+    }
+}
+
+// A ball that holds everything this scene can show: center, radius.
+fn realLightRegion() -> vec4f {
+  return ${
+    balloon
+      ? "vec4f(params.balloonCenter, params.balloonFar)"
+      : latticeTiling
+        ? "vec4f(vec3f(0.0), params.tilingPresentationR)"
+        : "vec4f(vec3f(0.0), params.visibleRadius * 1.02)"
+  };
+}
+
+// False where the estimator answers for a neighbor it does not know: a
+// lattice reads "open space" outside its presentation carrier, which says
+// nothing about the content just inside.
+fn realLightKnown(p: vec3f) -> bool {
+  return ${latticeTiling ? latticeContainsCall("p") : "true"};
+}
+
+// How far a search looks. Set before every call of one, in its own units.
+var<private> realLightReach: f32 = 1.0e30;
+${
+  slabCover
+    ? `// The pieces of a thick 4D slice the next search answers for.
+var<private> realLightPieceFrom: u32 = 0u;
+var<private> realLightPieceTo: u32 = ${SLAB_COVER_PIECES}u;
+`
+    : ""
+}
+// The estimate at p as far as it lies under \`reach\`; anything else means no
+// nearer than that. Under \`cutoff\` it may be rough.
+fn realLightDistance(p: vec3f, cutoff: f32, reach: f32, li: u32) -> f32 {${
+      slabCover
+        ? `
+  realLightPieceFrom = 0u;
+  realLightPieceTo = ${SLAB_COVER_PIECES}u;`
+        : ""
+    }
+  realLightReach = reach;
+  return surfaceDE(p, cutoff, li);
+}
+
+// A thick 4D slice through folds is searched piece by piece, and its distance
+// is the least of them. Every other shape is one piece.
+fn realLightPieces() -> u32 {
+  return ${
+    slabCover
+      ? `select(1u, ${SLAB_COVER_PIECES}u, params.sliceHalfW > 0.0)`
+      : "1u"
+  };
+}
+fn realLightPiece(p: vec3f, cutoff: f32, reach: f32, piece: u32, li: u32) -> f32 {${
+      slabCover
+        ? `
+  realLightPieceFrom = piece;
+  realLightPieceTo = piece + 1u;`
+        : ""
+    }
+  realLightReach = reach;
+  return surfaceDE(p, cutoff, li);
+}
+// Where in the slice the last search found its nearest point, and back: the
+// color and the normal are then taken there.
+fn realLightFound() -> f32 {
+  return ${coveredProbe ? "slabWinS" : "0.0"};
+}
+fn realLightLookAt(place: f32) {${
+      coveredProbe
+        ? `
+  slabWinS = place;
+  slabWinPad = length(rotorInvWCol4()) * params.sliceHalfW * ${coverFraction};`
+        : ""
+    }
+}
+
+// One of the four probes of a normal. They look all the way: near a thin edge
+// the estimate jumps, and a normal cut short there would not be today's.
+fn realLightTap(p: vec3f, cutoff: f32, li: u32) -> f32 {
+  realLightReach = 1.0e30;
+  return ${probeDe}(p, cutoff, li);
+}
+
+// The acceptance distance's extra factor: a swirl lens certifies hits wider
+// than the pixel (the march entry's own lensEpsScale).
+fn realLightEpsScale() -> f32 {
+  return ${
+    lens
+      ? `select(1.0, 1.0 / params.${core4 ? "lens4Fold" : "lensFold"}.y,
+    params.${core4 ? "lens4Params" : "lensParams"}.x == ${SURFACE_LENS_SWIRL}.0)`
+      : "1.0"
+  };
+}
+
+// Today's color at a surface point. t is the distance the pattern's filter
+// width is taken at.
+fn realLightBase(pos: vec3f, t: f32, rd: vec3f, li: u32) -> RealLightBase {
+  let R = params.boundingRadius;
+  let visR = params.visibleRadius;
+${baseText}${
+      material
+        ? `  // A metal's color is the color of what it reflects: white, or the
+  // surface's own as far as its reflection tint says (finishShade's rule).
+  let tinted = pow(mix(vec3f(1.0), pow(max(base, vec3f(0.0)), vec3f(2.2)), fb.y), vec3f(1.0 / 2.2));
+  return RealLightBase(mix(base, tinted, clamp(fa.z, 0.0, 1.0)), fa, fb);`
+        : `  return RealLightBase(base, vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0));`
+    }
+}
+
+fn realLightNormal(pos: vec3f, t: f32, rd: vec3f, li: u32) -> vec3f {
+  let R = params.boundingRadius;
+${normalText}  return n;
+}
+
+// How much of a tiled scene is still drawn here, 1 everywhere else.
+fn realLightCoverage(pos: vec3f) -> f32 {
+  return ${
+    latticeTiling
+      ? `latticePresentationVisibility(pos,
+    ${latticeRadiusExpr} * ${latticeFadeStartMultText}, params.tilingPresentationR)`
+      : "1.0"
+  };
+}
+
+// The floor's color as linear light, pattern included.
+fn realLightFloorColor(hp: vec3f, tp: f32) -> vec3f {${
+      groundPlane
+        ? `
+  let rel = hp.xz - params.groundBallC.xz;
+${floorText}  return pow(max(floorAlbedo, vec3f(0.0)), vec3f(2.2));`
+        : `
+  return vec3f(0.0);`
+    }
+}
+
+@group(0) @binding(12) var realLightBackdropTex: texture_2d<f32>;
+
+// The scene's Backdrop at a raster pixel, as linear light: its generated
+// image (top row first), or its gradient.
+fn realLightBackdrop(px: u32, py: u32, image: bool) -> vec3f {
+${backdropImageUvWgsl("full")}
+  var bg = ${BACKDROP_GRADIENT_WGSL};
+  if (image) {
+    bg = textureSampleLevel(realLightBackdropTex, lutSamp,
+      vec2f(imageUv.x, 1.0 - imageUv.y), 0.0).rgb;
+  }
+  return pow(max(bg, vec3f(0.0)), vec3f(2.2));
+}
+`;
+    entry = entry.slice(0, entryStart) + source;
+  }
+
   // Stage-2 branch-and-bound (surface-de.ts descendFold, the
   // in-loop case analysis): value no-ops, generated only on request.
   const stage2ChainHoist = bnbStage2
@@ -14009,7 +14422,7 @@ fn stateRadiusOf(state: u32, fallback: f32) -> f32 {
   let R = params.boundingRadius;
   let startR = length(q - params.boundCenter);
   let sphereBound = startR - R;
-  var best = 1e30;
+  var best = ${searchStart("finalSigmaMin")};
   var bailBelow = -1e30;
   if (cutoff > 0.0 && sphereBound * params.finalSigmaMin < cutoff) {
     bailBelow = cutoff;
@@ -14144,7 +14557,7 @@ ${rootHiddenGate("          ")}${
               ru = length(u);
             }
           }
-          for (var b = 0u; b < branchCount; b++) {
+${fanByAxes ? fanAxesVars(3) : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec3f;
             var branchSigma: f32;
             // The candidate's floor is knowable BEFORE the child
@@ -14226,7 +14639,7 @@ ${rootHiddenGate("          ")}${
                   dDn = max(-fr.wall - v, vec3f(0.0));
                 }
               }
-              var pre: vec3f;
+${fanByAxes ? fanDistanceText(3, false) : ""}              var pre: vec3f;
               if (kind == 2u) {
                 pre = v;
                 branchRd = sfRd;
@@ -14307,7 +14720,7 @@ ${
             if (candFloor > 0.0 && candFloor > cert) {
               cert = candFloor;
             }
-            // Past the escape radius deeper refinement cannot improve
+${dropFarText}            // Past the escape radius deeper refinement cannot improve
             // the min: fold the (floor-raised) certificate plain.
             if (r > params.escapeRadius) {
               if (cert < best) {
@@ -15114,7 +15527,7 @@ ${
     : `  let startR = length(q);
 `
 }  let sphereBound = startR - R;
-  var best = 1e30;
+  var best = ${searchStart("final4SigmaMin")};
   var bailBelow = -1e30;
   if (cutoff > 0.0 && sphereBound * params.final4SigmaMin < cutoff) {
     bailBelow = cutoff;
@@ -15763,7 +16176,7 @@ ${
 `;
   const fold4GroupSkipText = (
     w: number,
-  ): string => `              if (kind != 2u) {
+  ): string => `              if (kind != 2u${fanByAxes ? " && !fanSquare" : ""}) {
                 let run = select(b, b % 81u, kind == 3u);
                 if (run % 3u == 0u) {
                   if (run == 0u) {
@@ -15901,7 +16314,7 @@ ${
     : `  let startR = length(q);
 `
 }  let sphereBound = startR - R;
-  var best = 1e30;
+  var best = ${searchStart("final4SigmaMin")};
   var bailBelow = -1e30;
   if (cutoff > 0.0 && sphereBound * params.final4SigmaMin < cutoff) {
     bailBelow = cutoff;
@@ -16053,7 +16466,7 @@ ${
               ru = length(u);
             }
           }
-${slabCover ? fold4GroupSkipVars : ""}          for (var b = 0u; b < branchCount; b++) {
+${slabCover ? fold4GroupSkipVars : ""}${fanByAxes ? fanAxesVars(4) : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec4f;
 ${
   slabExt
@@ -16155,7 +16568,7 @@ ${
                   dDn = max(-fr.wall - v, vec4f(0.0));
                 }
               }
-${slabCover ? fold4GroupSkipText(w) : ""}              var pre: vec4f;
+${slabCover ? fold4GroupSkipText(w) : ""}${fanByAxes ? fanDistanceText(4, slabExt) : ""}              var pre: vec4f;
 ${
   slabExt
     ? `              var preExt = vec4f(0.0);
@@ -16277,7 +16690,7 @@ ${
             if (candFloor > 0.0 && candFloor > cert) {
               cert = candFloor;
             }
-            // Past the escape radius deeper refinement cannot improve
+${dropFarText}            // Past the escape radius deeper refinement cannot improve
             // the min: fold the (floor-raised) certificate plain.
             if (r > params.escapeRadius) {
               if (cert < best) {
@@ -17626,10 +18039,10 @@ ${lensPost ? "  let p = lensUnpost(pIn);\n" : ""}  let kind = u32(params.lensPar
     );
     let factor = absW * params.lensParams.w / params.lensFold.y;
     let innerCutoff = cutoff / factor;
-    return max(factor * surfaceDECore(q, innerCutoff, li), visBound);
+${handReach("min(realLightReach / factor, 1.0e30)", "    ")}    return max(factor * surfaceDECore(q, innerCutoff, li), visBound);
   }
   let fr = foldRadiiOf(params.lensFold);
-  var best = 1e30;
+  var best = ${searchStart()};
   var ru = 0.0;
   var pre0 = vec3f(0.0);
   var pre1 = vec3f(0.0);
@@ -17766,9 +18179,9 @@ ${lensPost ? "  let p = lensUnpost(pIn);\n" : ""}  let kind = u32(params.lensPar
     if (cutoff > 0.0) {
       innerCutoff = min(best, cutoff) / factor;
     }
-    var term = factor * surfaceDECore(q, innerCutoff, li);
+${handReach("min(best / factor, 1.0e30)", "    ")}    var term = factor * surfaceDECore(q, innerCutoff, li);
     term = max(term, flr);
-    if (term < best) {
+    if (${nearer("term", "best")}) {
       best = term;
       if (best <= visBound) {
         return visBound;
@@ -17873,7 +18286,7 @@ ${lens4LiftText}${
       dot(params.lens4MR3, pre),
     ) + params.lens4T;
     let factor = absW * params.lens4Params.w / params.lens4Fold.y;
-${lens4Refined ? "    let innerCutoff = cutoff / factor;\n" : ""}    return max(factor * surfaceDECore(q, ${bodySlabExt ? "vec4f(0.0), " : ""}${lens4Refined ? "innerCutoff" : "0.0"}, li), visBound);
+${lens4Refined ? "    let innerCutoff = cutoff / factor;\n" : ""}${handReach("min(realLightReach / factor, 1.0e30)", "    ")}    return max(factor * surfaceDECore(q, ${bodySlabExt ? "vec4f(0.0), " : ""}${lens4Refined ? "innerCutoff" : "0.0"}, li), visBound);
   }
   let fr = foldRadiiOf(params.lens4Fold);
 ${
@@ -17886,7 +18299,7 @@ ${
   }
 `
     : ``
-}  var best = 1e30;
+}  var best = ${searchStart()};
   var ru = 0.0;
   var pre0 = vec4f(0.0);
   var pre1 = vec4f(0.0);
@@ -18094,9 +18507,9 @@ ${
     : `    // refine=false arm (see THE REFINE SEAM): the plain frontier core
     // takes cutoff 0, exactly the oracle's \`refine ? innerCutoff : 0\`.
 `
-}    var term = factor * ${lens4CoreCall};
+}${handReach("min(best / factor, 1.0e30)", "    ")}    var term = factor * ${lens4CoreCall};
     term = max(term, flr);
-    if (term < best) {
+    if (${nearer("term", "best")}) {
       best = term;
       if (best <= visBound) {
         return visBound;
@@ -18169,21 +18582,29 @@ ${coverProbeWrapText}${coverFloorProbeWrapText}`
   // one template string so the probe twin cannot drift (the
   // probeLensWrapText discipline).
   const balloonDeWrapText = /* wgsl */ `fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
-  let dF = surfaceDEFractal(pIn, cutoff, li);${
+${realLight ? "  let reach = realLightReach;\n" : ""}  let dF = surfaceDEFractal(pIn, cutoff, li);${
     coverWinnerMarch ? "\n  let winF = slabWinS;" : ""
   }
   let inv = balloonInvert(pIn);
   let innerCutoff = select(0.0, cutoff / inv.w, cutoff > 0.0);
-  let dS = inv.w * surfaceDEFractal(inv.xyz, innerCutoff, li);${
-    coverWinnerMarch
+${handReach("min(min(reach, dF) / inv.w, 1.0e30)", "  ")}  let dS = inv.w * surfaceDEFractal(inv.xyz, innerCutoff, li);${
+    realLight
       ? `
+  if (${nearer("dS", "dF")}) {
+    return dS;
+  }${coverWinnerMarch ? "\n  slabWinS = winF;" : ""}
+  return dF;`
+      : `${
+          coverWinnerMarch
+            ? `
   // The winning piece belongs to the winning term (ties to the fractal).
   if (dF <= dS) {
     slabWinS = winF;
   }`
-      : ""
+            : ""
+        }
+  return min(dS, dF);`
   }
-  return min(dS, dF);
 }`;
   const balloonProbeWrapText = balloonDeWrapText
     .replace("fn surfaceDE(", "fn surfaceDEProbe(")
@@ -18279,7 +18700,7 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
   let e = rotorInvWCol4() * params.sliceHalfW;
   var cuts: array<f32, ${tilingSlabCutsCap}>;
   let cutCount = tilingSlabCuts(q0, e, &cuts);
-  var bound = 1e30;
+  var bound = ${searchStart()};
   var k = 0u;
   loop {
     if (k + 1u >= cutCount) {
@@ -18299,9 +18720,15 @@ fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
     let ext = 0.5 * (fb.point - fa.point);
     let mid = 0.5 * (fa.point + fb.point);
     let halfLen = length(ext);
-    let inner = surfaceDETilingCore(mid, ext, cutoff, li);
+${handReach("bound", "    ")}    let inner = surfaceDETilingCore(mid, ext, cutoff, li);
     let pieceBound = ${tilingSlabClipTerm};
-    bound = min(bound, pieceBound);
+    ${
+      realLight
+        ? `if (${nearer("pieceBound", "bound")}) {
+      bound = pieceBound;
+    }`
+        : "bound = min(bound, pieceBound);"
+    }
   }
   return max(bound, 0.0);
 }`

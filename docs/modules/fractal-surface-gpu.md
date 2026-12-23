@@ -160,3 +160,16 @@ bench:surface` (`--display=:0` for real-driver rows;
   `--surface-shade-width=N` reruns the probe-width A/B). Full record —
   every core in full, measured verdicts, bench legs and classifier
   design, the trap-normalizer history — in `docs/surface-gpu-kernels.md`.
+- `real-light-gpu.ts` — real light's passes, appended to a scene's `realLight`
+  entry library (`surface-de-gpu.ts`: the shape's distance, color, normal,
+  floor and backdrop as functions, their text cut out of the classic shading
+  entry). `REAL_LIGHT_SHAPE_PASSES_WGSL` asks the exact shape: scan, copy,
+  camera rays, floor. `REAL_LIGHT_FLOOD_WGSL` and the light passes need the
+  copy only and compile once for all scenes, except an escape-time shape's
+  (`REAL_LIGHT_CLOSE_PATHS_WGSL`), whose rays start on the exact shape. Own
+  bind group 1; the frozen Surface params wire is untouched. Held to
+  `real-light-reference.ts` by `npm run bench:gpu -- --real-light-only`.
+  THIS LIBRARY'S SEARCHES LOOK ONLY SO FAR. `realLightReach` is an argument
+  kept in a variable: set it before every search, in that search's units. The
+  classic kernels never see it. `real-light-gpu.test.ts` follows every call,
+  and the bench compares the answers with the CPU estimators.
