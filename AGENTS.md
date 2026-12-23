@@ -316,7 +316,7 @@ Read the named file's entry before changing a module.
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
   `real-light` (+ `-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
-  WGSL cores and the frozen params wire).
+  WGSL cores and the frozen params wire), `real-light-gpu`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
