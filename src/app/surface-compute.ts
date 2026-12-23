@@ -252,6 +252,7 @@ import {
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { clamp } from "../fractal/vec";
+import { gpuDone, gpuUnnoticed } from "./gpu-wait";
 import { webgpuAdapterStatus } from "./render-backend";
 
 type SurfaceComputeTraceSink = (line: string) => void;
@@ -2056,6 +2057,8 @@ export function shadeHitBudgetUs(
  * every real frame-loop dispatch belongs to. One throwaway fence is
  * enough to land the session on that same tick-aligned phase, so the
  * count stays 1: its own timing is discarded, not averaged away.
+ * (Firefox's figures here and below are from before `gpu-wait.ts`, with
+ * which its fence takes ~5 ms.)
  */
 export const SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES = 1;
 
@@ -2476,9 +2479,12 @@ export const SURFACE_COMPUTE_TS_QUERY_CAPACITY = 512;
  * fence price instead: where a fence is cheap (Chrome's ~2.4 ms, or
  * 0.35 ms on the round-trip this file now measures) the instrument is
  * free and engages; where a fence is a poll (~100 ms) the wall currency
- * stays exactly as shipped. The two known platforms are 40x apart and
- * the threshold sits an order of magnitude from each. The
- * `?surfacets` pins override in both directions.
+ * stays exactly as shipped. The two known platforms were 40x apart and
+ * the threshold sits an order of magnitude from each. `gpu-wait.ts` has
+ * since brought Firefox's fence to ~5 ms, but every reading is still one
+ * more wait in which Firefox has to be made to look: 1 s of a picture of
+ * 3 s. So such a browser keeps the wall currency whatever its fence costs.
+ * The `?surfacets` pins override in both directions.
  */
 export const SURFACE_COMPUTE_TS_FENCE_COST_MS =
   SURFACE_COMPUTE_FENCE_GROUP_MS / 12;
@@ -5047,6 +5053,8 @@ export class SurfaceComputeRenderer {
    * resolve's own submission+map would cost a second poll keeps the wall
    * currency. */
   private fenceMs: number | null = null;
+  /** That gate's verdict, from the calibration on. */
+  private readsClock = false;
   /** The GPU-side pass-duration instrument when the device exposes the
    * feature (see {@link SurfaceComputeTimestampInstrument}); null sizes
    * everything from the fence-subtracted wall share exactly as shipped. */
@@ -6380,7 +6388,10 @@ export class SurfaceComputeRenderer {
     bytes: number,
     offset = 0,
   ): Promise<ArrayBuffer> {
-    await staging.mapAsync(GPUMapMode.READ, offset, bytes);
+    await gpuDone(
+      this.device.queue,
+      staging.mapAsync(GPUMapMode.READ, offset, bytes),
+    );
     // Copy out BEFORE unmap(): unmap() detaches the range getMappedRange()
     // views, and a throw between map and unmap would leave the buffer
     // wedged mapped for every later mapAsync.
@@ -7190,7 +7201,7 @@ export class SurfaceComputeRenderer {
         SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES + SURFACE_COMPUTE_FENCE_PROBES;
       for (let i = 0; i < totalProbes; i++) {
         const { t0 } = submitDispatch(pipeline, bindGroup, 0);
-        await device.queue.onSubmittedWorkDone();
+        await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
         if (token !== this.frameToken || this.isLost || this.destroyed) {
           return false;
         }
@@ -7200,6 +7211,9 @@ export class SurfaceComputeRenderer {
       // still outstanding.
       stagedBytes = 0;
       this.fenceMs = surfaceComputeFenceRoundTripMs(probes);
+      this.readsClock =
+        this.fenceMs <= SURFACE_COMPUTE_TS_FENCE_COST_MS &&
+        !(await gpuUnnoticed(device.queue));
       // The trace lists EVERY timed probe, the alignment one included —
       // cheap context for reading a session's own calibration.
       // `surfaceComputeFenceRoundTripMs` is what discards the leading
@@ -7207,7 +7221,7 @@ export class SurfaceComputeRenderer {
       tr(
         `fence calibrated ms=${this.fenceMs.toFixed(2)} probes=${probes
           .map((ms) => ms.toFixed(2))
-          .join(",")}`,
+          .join(",")} clock=${this.readsClock ? "gpu" : "wall"}`,
       );
       return true;
     };
@@ -7490,19 +7504,17 @@ export class SurfaceComputeRenderer {
      * IS CHEAP: the session's own calibrated round-trip
      * ({@link SURFACE_COMPUTE_TS_FENCE_COST_MS}) decides, the same measured
      * per-session constant the wall currency subtracts, and a polled
-     * backend keeps the wall currency exactly as shipped. The
-     * `?surfacets` pins override either way.
+     * backend, even one made to look (`gpu-wait.ts`), keeps the wall
+     * currency exactly as shipped. The `?surfacets` pins override either way.
      */
     const flushGroup = async (): Promise<boolean> => {
       if (pending.length === 0) return true;
       const instrumented =
         tsInstrumentLive &&
-        (tsPin === true ||
-          (this.fenceMs !== null &&
-            this.fenceMs <= SURFACE_COMPUTE_TS_FENCE_COST_MS)) &&
+        (tsPin === true || this.readsClock) &&
         pending.every((d) => d.ts >= 0) &&
         tsGroupStartSlot >= 0;
-      await device.queue.onSubmittedWorkDone();
+      await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
       if (token !== this.frameToken || this.isLost || this.destroyed) {
         return false;
       }
@@ -8977,7 +8989,7 @@ export class SurfaceComputeRenderer {
               running = counter[0];
               if (running > 0) transportContinuationChunks++;
             } else {
-              await device.queue.onSubmittedWorkDone();
+              await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
               if (token !== this.frameToken || this.isLost || this.destroyed)
                 return null;
             }

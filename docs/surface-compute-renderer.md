@@ -1304,6 +1304,10 @@ and the bar is bit-exact. See "A band is bit-exact" below.
 
 ### The fence round-trip, and why Firefox is ~100x slower
 
+**Firefox no longer pays it: see "Firefox answers when asked" below, which
+brought its round-trip to 5 ms.** What follows is why the loop measures its own
+round-trip at all, and its Firefox figures are from before that.
+
 **MEASURED, and now SUBTRACTED — see the fix below.** A trivial WGSL kernel
 (one float written per invocation, so the GPU work is nothing) timed three
 ways on the same real AMD RX 7900 XTX, hardware adapters confirmed in both
@@ -1547,6 +1551,49 @@ fewer fences, and it is the next section.
 It was ENGINE-WIDE rather than specific to any feature: every
 compute-preferred session (fold-shaped 3D, escape-time, bulb and EVERY 4D
 system) runs this loop.
+
+#### Firefox answers when asked (`gpu-wait.ts`, 2026-12-23)
+
+The 100 ms tick is not the only time Firefox looks: it also notices finished
+work on the way whenever anything is submitted. So a wait that makes an empty
+submission, `queue.submit([])`, every 4 ms hears of it within milliseconds.
+Median of ten waits, one job at a time, Playwright Firefox 159.0 on the RX 7900
+XTX:
+
+| A job that Chrome reports after | 3 ms | 4 ms | 6 ms | 27 ms |
+| ------------------------------- | ---: | ---: | ---: | ----: |
+| Firefox, waiting                |  100 |  100 |  100 |   100 |
+| Firefox, empty submissions      |    9 |    9 |   13 |    31 |
+| One empty submit after the job  |  100 |  100 |  100 |   100 |
+
+One empty submission right behind the job does not help, because the job is not
+done yet when Firefox looks. An empty command buffer works no better than an
+empty list.
+
+Every wait of this renderer goes through `gpuDone`, `mapAsync` included. It asks
+each queue once: an empty job that goes unnoticed for 25 ms means the browser
+has to be made to look. Chrome's queues answer in 3 ms and are left alone, since
+the empty submissions made a picture of long jobs 4% slower there.
+
+The calibration above now reads 4.1 to 4.9 ms in Firefox, after an alignment
+probe of 51. That is under the pass-duration instrument's 25 ms ceiling, but each
+reading of the GPU's clock is one more wait in which Firefox has to be made to
+look, and it costs more than it is worth: with it the pictures below took 2.9,
+2.9, 3.3, 5.1 and 16.2 s. So a browser that has to be made to look goes on timing
+its groups by the wall. From the click on Surface to the finished picture at 800
+x 500, in the ordinary light:
+
+| Scene               | Firefox before | Firefox now | Chrome |
+| ------------------- | -------------: | ----------: | -----: |
+| Mandelbulb          |         25.1 s |       2.0 s |  1.6 s |
+| Mandelbox           |         25.1 s |       2.0 s |  1.8 s |
+| Pentatope (4D)      |         27.9 s |       2.3 s |  2.1 s |
+| 24-Cell Flake (4D)  |                |       4.1 s |  3.6 s |
+| Hyper-Menger Sponge |                |      15.2 s | 14.4 s |
+
+`scripts/surface-fence-cost.verify.mjs` holds each browser to its round-trip and
+its clock. In Firefox its lit picture at 640 x 360 went from 4,644 ms to 880, and
+the one at 1280 x 720, which was not finished after 300 s, takes 1.6 s.
 
 ### Fewer fences: dispatches are grouped, the fence is paid per group
 
@@ -2230,7 +2277,8 @@ Both capability and cost were measured on this machine (RX 7900 XTX,
 - **The engagement rule is therefore `fenceMs <= 25 ms`**
   (`SURFACE_COMPUTE_TS_FENCE_COST_MS` = `SURFACE_COMPUTE_FENCE_GROUP_MS/12`),
   the session's own calibration deciding: Chrome engages (2.4 ms), Firefox
-  stays on the wall currency exactly as shipped (99.9 ms). In-app, the
+  stays on the wall currency exactly as shipped (99.9 ms then; now that it is
+  made to look, because it has to be). In-app, the
   forced-GPU arm on Firefox confirmed the price the ceiling avoids: the same
   fixture settled 4228 ms on the wall currency and 7817 ms forced onto the
   GPU currency, with the ladder climbing in both.
