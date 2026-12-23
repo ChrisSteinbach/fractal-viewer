@@ -32,6 +32,10 @@
  *   end has one (`surfaceExposureBlend`). It is a field of its own here
  *   because the blended rig cannot say "half classic, half exposed", and a
  *   switch at t = 0.5 would jump the whole picture's brightness at once.
+ * - REAL LIGHT FADES IN OR OUT where only one end has it: `realLight` is its
+ *   share of the picture, and a picture in between is drawn in both lights and
+ *   mixed (`surface-compute.ts`). It is a field of its own here for the
+ *   exposure's reason.
  * - EVERYTHING ELSE SWITCHES AT t = 0.5: the color source, the floor
  *   pattern, depth of field, the settle's sample count, the pentagrid's
  *   color rule and palette, the floor's palette tie. The blended params
@@ -82,6 +86,9 @@ export interface SurfaceLook {
   /** `scene.setSurfaceExposure`'s camera exposure; null is the classic
    * picture. It wins over the rig's own field, which a blend cannot carry. */
   exposure: SurfaceExposure | null;
+  /** `scene.setSurfaceRealLightShare`'s: how much of the picture is in real
+   * light, 0 to 1. */
+  realLight: number;
   /** `scene.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
    * null for the per-map `"transform"` source, which samples no ramp. */
   colorLUT: Float32Array | null;
@@ -110,6 +117,7 @@ export function surfaceLookOf(
   return {
     surface: state.surface,
     exposure: resolveSurfaceExposure(surfaceExposureStops(state.surface, real)),
+    realLight: real ? 1 : 0,
     colorLUT: surfaceColorLUT(state),
     fogDensity: state.fogDensity,
     fogTint: hexToRgb01(state.fogTint),
@@ -144,6 +152,7 @@ export function surfaceLookMorph(
     return {
       surface: surface(t),
       exposure: surfaceExposureBlend(from.exposure, to.exposure, t),
+      realLight: lerp(from.realLight, to.realLight, t),
       colorLUT: colorLUT(t),
       fogDensity: lerp(from.fogDensity, to.fogDensity, t),
       fogTint: lerpVec3(from.fogTint, to.fogTint, t),
@@ -203,6 +212,7 @@ function surfaceParamsBlender(
 ): (t: number) => SurfaceParams {
   const lighting = lightingBlender(a.lighting, b.lighting);
   const pentagrid = pentagridBlender(a.floorPentagrid, b.floorPentagrid);
+  const realLight = a.realLight ?? b.realLight;
   return (t) => {
     const out: SurfaceParams = {
       ...(t < 0.5 ? a : b),
@@ -220,6 +230,8 @@ function surfaceParamsBlender(
     if (rig !== undefined) out.lighting = rig;
     const grid = pentagrid(t);
     if (grid !== undefined) out.floorPentagrid = grid;
+    // On all the way: its share does the fading.
+    if (realLight !== undefined) out.realLight = realLight;
     return out;
   };
 }

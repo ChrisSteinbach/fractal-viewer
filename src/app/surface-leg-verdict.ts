@@ -13,7 +13,9 @@
  * material wire's gates, and on a set path the engine's program check: a
  * change ENTERS the path's program, except that a fold appearing on WebGL
  * dips instead (WebGL's fold tracer is too slow at the path's neutral
- * walls). A refused leg DIPS THROUGH THE BACKDROP (`leg-dip.ts`). What only a
+ * walls). A leg into real light ENTERS too when WebGL draws its departure:
+ * only WebGPU has that light. A refused leg DIPS THROUGH THE BACKDROP
+ * (`leg-dip.ts`). What only a
  * live session knows is INJECTED: the player passes its session, its
  * installed material wire and its engine's own check; the panel passes the
  * same three made from the departure keyframe's own frame.
@@ -110,7 +112,6 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
     balloonEcho: s.balloonEcho,
     groundPlane: s.groundPlane,
     lighting: s.surface.lighting ?? null,
-    realLight: s.surface.realLight !== undefined,
   };
 }
 
@@ -240,6 +241,11 @@ export type SurfaceLegPathProgram =
 
 export interface SurfaceLegLaunchOptions {
   computeAvailable: boolean;
+  /** The engine that draws the departure, whose frame is given. */
+  engine(
+    session: SurfaceBlockSession,
+    frame: SurfaceBlockFrame,
+  ): SurfaceLegEngine;
   /** The session the leg morphs, or null when it cannot swap in place:
    * the live one for the player, the departure's own for the panel. */
   session: SurfaceBlockSession | null;
@@ -265,9 +271,9 @@ export type SurfaceLegLaunch =
       admitted: true;
       session: SurfaceBlockSession;
       path: SetAdmissibleEnds | null;
-      /** The program change a set path's leg ENTERS on, or null when it
-       * morphs on the live program. WebGL enters on any but a fold that
-       * appears. */
+      /** The program change a leg ENTERS on, a set path's or real light's,
+       * or null when it morphs on the live program. WebGL enters on any but a
+       * fold that appears. */
       enter: string | null;
       departure: SurfaceBlockFrame;
       arrival: SurfaceBlockFrame;
@@ -416,6 +422,12 @@ export function surfaceLegLaunch(
       enter = program.program;
     }
   }
+  if (
+    computeAvailable &&
+    to.surface.realLight !== undefined &&
+    options.engine(session, departed) === "webgl"
+  )
+    enter ??= "real light needs WebGPU";
   return {
     admitted: true,
     session,
@@ -603,9 +615,11 @@ export function surfaceLegForecast(
   const toEnd = surfaceLegEndOf(to);
   const departureSystem = morphSystemOf(from);
   const arrivalSystem = morphSystemOf(to);
+  // A leg holds all of these fixed.
   const settings = surfaceLegComputeSettings(from);
   const launch = surfaceLegLaunch(from, to, {
     computeAvailable,
+    engine: (session, frame) => options.engineOf(session, frame, from),
     session: surfaceLegSessionOf(from, computeAvailable),
     endFrame: (session, end) =>
       frames.end(
@@ -630,8 +644,8 @@ export function surfaceLegForecast(
     },
   });
   if (!launch.admitted) return { outcome: "dips", refusal: launch.refusal };
-  const { session, path, departure, arrival } = launch;
-  if (launch.enter !== null && path !== null) {
+  const { session, path, departure, arrival, enter } = launch;
+  if (enter !== null && path !== null) {
     // The session re-enters on the path's departure end, under the
     // arrival's document, and morphs on that program to the landing.
     const entry = frames.between(
@@ -647,11 +661,16 @@ export function surfaceLegForecast(
           surfaceLegComputeSettings(to),
         )
       : `the estimator refused the entry (${frameRefusalText(entry)})`;
-    return { outcome: "enters", program: launch.enter, landing };
+    return { outcome: "enters", program: enter, landing };
   }
   // The swaps between share one structure, so the midpoint answers for
-  // the first one; the landing is the arrival's own frame.
-  const engine = options.engineOf(session, departure, from);
+  // the first one; the landing is the arrival's own frame. Without a set path
+  // a leg only enters to change the engine.
+  const engine = options.engineOf(
+    session,
+    departure,
+    enter === null ? from : to,
+  );
   const mid = frames.between(
     session,
     surfaceBlockLegSystem(fromEnd, toEnd, path, 0.5),
@@ -685,6 +704,7 @@ export function surfaceLegForecast(
     arrival,
     settings,
   );
+  if (enter !== null) return { outcome: "enters", program: enter, landing };
   if (landing !== null) return { outcome: "lands", program: landing };
   return { outcome: "in-place" };
 }
@@ -724,7 +744,6 @@ const FIXED_WORDS: Record<FixedField, string> = {
   balloon: "the balloon is on at one keyframe only. Match it",
   floor: "the floor is on at one keyframe only. Match it",
   lighting: "the number of lights differs. Use as many at both keyframes",
-  realLight: "Real light is on at one keyframe only. Match it",
   carveLevels:
     "the Menger carve's levels differ. Use the same number at both keyframes",
 };

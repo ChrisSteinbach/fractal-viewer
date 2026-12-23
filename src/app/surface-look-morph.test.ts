@@ -307,6 +307,28 @@ describe("surfaceLookMorph lighting rig", () => {
     expect(surfaceLookOf(to, false).exposure).toEqual(classic);
   });
 
+  it("fades real light in where only the arrival has it", () => {
+    const from = surfaceLookOf(stateWith());
+    const to = surfaceLookOf(stateWith({}, { realLight: {} }));
+    const look = surfaceLookMorph(from, to);
+
+    expect(look(0).realLight).toBe(0);
+    expect(look(0).surface.realLight).toBeUndefined();
+    expect(look(0.25).realLight).toBe(0.25);
+    expect(look(0.25).surface.realLight).toEqual({});
+    expect(look(1).realLight).toBe(1);
+  });
+
+  it("fades real light out where only the departure has it", () => {
+    const from = surfaceLookOf(stateWith({}, { realLight: {} }));
+    const to = surfaceLookOf(stateWith());
+    const look = surfaceLookMorph(from, to);
+
+    expect(look(0.75).realLight).toBe(0.25);
+    expect(look(0.75).surface.realLight).toEqual({});
+    expect(look(1).surface.realLight).toBeUndefined();
+  });
+
   it("fades a camera exposure in from a classic keyframe instead of jumping", () => {
     const rig = rigWith({});
     const from = surfaceLookOf(stateWith({}, { lighting: rig }));
