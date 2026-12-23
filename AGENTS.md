@@ -328,7 +328,7 @@ Read the named file's entry before changing a module.
   `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
   `-worker-core`), `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
-  `gpu-wait`.
+  `real-light-compute`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `preset-morph-marks`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,

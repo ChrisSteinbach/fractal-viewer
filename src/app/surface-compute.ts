@@ -211,6 +211,7 @@ import {
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
 import {
   deHasFolds,
+  FOOTPRINT_DEPTH_FLOOR,
   SURFACE_FOLD_BEAM_WIDTH,
   surfaceShadeDeWidth,
   type SurfaceDE,
@@ -245,6 +246,7 @@ import {
 } from "../fractal/surface-background-layer";
 import {
   deHasFolds4,
+  SLAB_COVER_PIECES,
   slabExact4,
   slabSupported4,
   surfaceShadeDeWidth4,
@@ -252,7 +254,15 @@ import {
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { clamp } from "../fractal/vec";
+import {
+  REAL_LIGHT_CELLS,
+  REAL_LIGHT_PASSES,
+  REAL_LIGHT_PATHS,
+  resolveRealLightRig,
+} from "../fractal/real-light";
+import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
+import { RealLightCompute, type RealLightShape } from "./real-light-compute";
 import { webgpuAdapterStatus } from "./render-backend";
 
 type SurfaceComputeTraceSink = (line: string) => void;
@@ -1175,6 +1185,9 @@ export interface SurfaceComputeFrameSpec {
   /** Immutable, top-origin authored image used directly by lit rays. The
    * full-image coordinates also apply when this frame is a capture band. */
   lightingBackground?: TraceBackgroundImage;
+  /** Light the finished picture for real (`fractal/real-light.ts`) instead of
+   * with the classic or authored-lamp shading. */
+  realLight?: boolean;
   /** Environment-light strength — the ShadeParams tail (module doc in
    * `fractal/surface-de-gpu.ts`): how far the shade kernel's AMBIENT term
    * is tinted toward the backdrop sampled along the normal. Optional so
@@ -1412,6 +1425,15 @@ export interface SurfaceComputeFrame {
    * targets, so the two costs stay separately visible. */
   marchMs: number;
   shadeMs: number;
+  /** A picture in real light: what making the copy, looking and lighting
+   * took, and its longest single job. {@link marchMs} counts the copy too. */
+  realLight?: {
+    copyMs: number;
+    viewMs: number;
+    lightMs: number;
+    worstMs: number;
+    worstJob: string;
+  };
   passes: number;
   truncated: boolean;
   /** How many whole frames the image blends for its faded maps; absent for
@@ -3496,6 +3518,8 @@ export interface SurfaceComputeRendererInit {
   /** What {@link mapsBuf} was filled with, for the opacity states to flip
    * their flags in. Absent draws every faded map solid. */
   mapsData?: Float32Array<ArrayBuffer>;
+  /** {@link SurfaceComputeSessionPlan.realLightSource}. */
+  realLightSource?: SurfaceComputeSessionPlan["realLightSource"];
   shadeMapsBuf: GPUBuffer;
   lutTex: GPUTexture;
   /** Balloon-only LUT, allocated only for a target compiled with balloon. */
@@ -3677,6 +3701,10 @@ export interface SurfaceComputeSessionPlan {
   mapsData: Float32Array<ArrayBuffer>;
   shadeMapsData: Float32Array<ArrayBuffer>;
   opticsMapsData: Float32Array<ArrayBuffer> | null;
+  /** The distance library real light compiles behind its own passes, for a
+   * thick 4D slice or a thin one, and how many searches one of its distances
+   * takes. Generated on demand: most sessions never switch real light on. */
+  realLightSource: (thick: boolean) => { code: string; pieces: number };
 }
 
 /** Derive a session's {@link SurfaceComputeSessionPlan} — pure, no device:
@@ -4204,6 +4232,18 @@ export function surfaceComputeSessionPlan(
     mapsData,
     shadeMapsData,
     opticsMapsData,
+    realLightSource: (thick) => {
+      const slab = wantNoSlab ? thick : canSlab;
+      const cover = slab && slabCover;
+      return {
+        code: surfaceDeKernelWgsl({
+          ...kernelOptions("shade", slab, cover),
+          lighting: false,
+          realLight: true,
+        }),
+        pieces: thick && cover ? SLAB_COVER_PIECES : 1,
+      };
+    },
   };
 }
 
@@ -4297,6 +4337,36 @@ export function surfaceComputeSessionShapeMismatch(
  * pin for each. */
 const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
   new Set(["ifs", "ifs4", "escape", "escape4", "bulb", "menger", "menger4"]);
+
+/** `?reallightreference[=paths]`: a diagnostic that sends real light through
+ * the exact shape, one path a pass so no job runs long. How many paths a
+ * pixel gets, or 0 for the usual light. */
+const realLightReference = (): number => {
+  if (typeof location === "undefined") return 0;
+  const asked = new URLSearchParams(location.search).get("reallightreference");
+  return asked === null ? 0 : Math.max(0, Number(asked)) || REAL_LIGHT_PATHS;
+};
+
+/**
+ * How deep real light's copy descends for cells of this side: to pieces half
+ * a cell wide, which is as fine as such cells can show. The full depth is for
+ * the picture; on a Mandelbox KIFS it costs a copy 400 times as much and
+ * changes no cell. A shape with emitters or a schedule keeps its full depth,
+ * because its levels are not all alike.
+ */
+export function realLightCopyDepth(
+  target: SurfaceComputeAnyTarget,
+  maxDepth: number,
+  cell: number,
+): number {
+  if (!isDescentTarget(target)) return maxDepth;
+  const { de } = target;
+  if (de.schedule || de.condensation || de.maps.length === 0) return maxDepth;
+  const levels = Math.ceil(
+    Math.log(cell / (4 * de.boundingRadius)) / Math.log(de.slowestSigma),
+  );
+  return Math.min(maxDepth, Math.max(FOOTPRINT_DEPTH_FLOOR, levels));
+}
 
 /** The opacity states a session at `target` draws by flipping flags in
  * `mapsData`. Only a descent reads a map's opacity. */
@@ -4934,6 +5004,7 @@ export class SurfaceComputeRenderer {
       shadeBuf,
       mapsBuf,
       mapsData,
+      realLightSource: plan.realLightSource,
       shadeMapsBuf,
       lutTex,
       balloonLutTex,
@@ -5141,6 +5212,13 @@ export class SurfaceComputeRenderer {
   private mapsBuf: GPUBuffer;
   /** {@link SurfaceComputeRendererInit.mapsData}; follows the target. */
   private mapsData: Float32Array<ArrayBuffer> | null;
+  /** Follows the target, like the maps. */
+  private realLightSource: SurfaceComputeSessionPlan["realLightSource"] | null;
+  /** Made by the first picture that asks for real light. */
+  private realLight: RealLightCompute | null = null;
+  /** Real light could not run on this device. The frame that asked for it has
+   * no picture; the session should ask again without. */
+  onRealLightFailed: (() => void) | null = null;
   /** The frames whose mean draws {@link target}'s faded maps
    * (`surface-opacity.ts`): one state when nothing is faded. A frame with a
    * wall budget is a drag's preview and takes the shorter list. */
@@ -5210,6 +5288,7 @@ export class SurfaceComputeRenderer {
     this.shadeBuf = init.shadeBuf;
     this.mapsBuf = init.mapsBuf;
     this.mapsData = init.mapsData ?? null;
+    this.realLightSource = init.realLightSource ?? null;
     this.opacityStates = opacityStatesFor(init.target, this.mapsData);
     this.shadeMapsBuf = init.shadeMapsBuf;
     this.lutTex = init.lutTex;
@@ -5316,6 +5395,22 @@ export class SurfaceComputeRenderer {
     spec: SurfaceComputeFrameSpec,
     opts: SurfaceComputeFrameOptions,
   ): Promise<SurfaceComputeFrame | null> {
+    if (spec.realLight) {
+      try {
+        return await this.runRealLight(token, spec, opts);
+      } catch (error) {
+        if (this.destroyed || this.isLost) throw error;
+        console.error("Real light failed; this session does without.", error);
+        this.realLight?.destroy();
+        this.realLight = null;
+        this.onRealLightFailed?.();
+        return null;
+      }
+    }
+    // A parked view in the ordinary light: real light was switched off, and its
+    // copy is of no more use. Previews name no samples, and they are in the
+    // ordinary light either way.
+    if (opts.samples !== undefined) this.realLight?.release();
     const requested = Math.max(1, Math.floor(opts.samples ?? 1));
     const states = Number.isFinite(opts.budgetMs ?? Infinity)
       ? this.opacityStates.preview
@@ -5721,6 +5816,7 @@ export class SurfaceComputeRenderer {
     }
     this.target = system.target;
     this.mapsData = plan.mapsData;
+    this.realLightSource = plan.realLightSource;
     this.opacityStates = opacityStatesFor(system.target, plan.mapsData);
     this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
     // The speculative replay's prediction describes the old geometry's
@@ -5855,6 +5951,7 @@ export class SurfaceComputeRenderer {
   private destroyDevice(): void {
     if (this.deviceDestroyed) return;
     this.deviceDestroyed = true;
+    this.realLight?.destroy();
     this.device.destroy();
   }
 
@@ -6442,6 +6539,562 @@ export class SurfaceComputeRenderer {
     return surfaceComputePassDurationsMs(raw, pairs);
   }
 
+  /** One dispatch's share of the params uniform: budgets and the camera. */
+  private runParams(
+    spec: SurfaceComputeFrameSpec,
+    itemCount: number,
+    steps: number,
+  ): SurfaceGpuRunParams {
+    const { width, height } = spec;
+    return {
+      itemCount,
+      stepsThisPass: steps,
+      marchSteps: spec.marchSteps,
+      maxDepth: spec.maxDepth,
+      hitFloor: spec.hitFloor,
+      cutoff: 0,
+      footprint: 0,
+      fogDensity: spec.fogDensity,
+      focusDepth: spec.focusDepth,
+      pose: {
+        ro: spec.camPos,
+        right: [1, 0, 0],
+        up: [0, 1, 0],
+        fwd: spec.camForward,
+        tanHalf: 0,
+        aspect: width / Math.max(1, height),
+        rasterWidth: width,
+        rasterHeight: height,
+        // The ACCEPTANCE slope: eps = max(pixelEps * t, hitFloorEps) in
+        // the kernel's march — native-height derived, tier-independent.
+        pixelEps: spec.acceptPixelEps,
+      },
+    };
+  }
+
+  private realLightEngine(): RealLightCompute {
+    return (this.realLight ??= new RealLightCompute(this.device, {
+      balloon: this.balloonLutTex !== null,
+      mesh: this.meshSdfTex !== null,
+    }));
+  }
+
+  /** Compile real light while the first previews are drawn, so the first
+   * finished picture need not wait for it. `thick` is whether the 4D slice
+   * has a thickness. */
+  prepareRealLight(thick: boolean): void {
+    if (this.realLightSource === null || this.isLost || this.destroyed) return;
+    this.realLightEngine()
+      .prepare(this.realLightSource(thick).code, isForwardTarget(this.target))
+      // The picture itself meets the same failure and reports it.
+      .catch(() => undefined);
+  }
+
+  /**
+   * A finished picture drawn with real light: {@link runSamples}' branch that
+   * leaves the classic frame loop out altogether. `opts.samples` are its
+   * camera positions; the light paths of a pixel are spread over them, so more
+   * of them cost little. Its light is always linear, and a camera exposure
+   * develops it like any lit picture.
+   */
+  private async runRealLight(
+    token: number,
+    spec: SurfaceComputeFrameSpec,
+    opts: SurfaceComputeFrameOptions,
+  ): Promise<SurfaceComputeFrame | null> {
+    const alive = (): boolean =>
+      token === this.frameToken && !this.isLost && !this.destroyed;
+    const source = this.realLightSource;
+    if (source === null || !alive()) return null;
+    const start = performance.now();
+    this.prepareLightingBackground(spec.lightingBackground);
+    this.uploadRamps(spec);
+    const engine = this.realLightEngine();
+    const { target } = this;
+    const { width, height } = spec;
+    const thick = (spec.view4?.sliceHalfW ?? 0) > 0;
+    const pack = this.paramsPacker(spec);
+    const run = this.runParams(spec, 0, 0);
+    // The copy is of the shape alone, so its numbers name no camera.
+    const copyParams = (cell: number): ArrayBuffer =>
+      pack({
+        ...run,
+        maxDepth: realLightCopyDepth(target, spec.maxDepth, cell),
+        hitFloor: 0,
+        focusDepth: 0,
+        pose: {
+          ...run.pose!,
+          ro: [0, 0, 0],
+          fwd: [0, 0, -1],
+          aspect: 1,
+          rasterWidth: 1,
+          rasterHeight: 1,
+          pixelEps: 1e-3,
+        },
+      });
+    const params = pack(run);
+    // Offset 24, which every core packs from its own idea of the radius.
+    const visibleRadius = new Float32Array(params)[6];
+    const shade = this.shadeParams(spec, [0.5, 0.5], undefined, undefined);
+    const floor = spec.groundPlane;
+    const rig = resolveRealLightRig(spec.lightDir, spec.lighting);
+    const states = this.opacityStates.full;
+    const views = surfaceOpacityPasses(
+      states.length,
+      Math.max(1, Math.floor(opts.samples ?? 1)),
+    );
+    const viewsPerState = views / states.length;
+    const exact = realLightReference();
+    const rays = width * height;
+    const { code, pieces } = source(thick);
+    const key = [
+      this.targetRevisionValue,
+      thick,
+      ...new Uint32Array(copyParams((2 * visibleRadius) / REAL_LIGHT_CELLS)),
+      shade.colorSource,
+      shade.colorSpeed,
+      shade.balloonPalette,
+      spec.balloonTint,
+      spec.balloonTintStrength,
+      shade.patternCalibration,
+      spec.lutVersion,
+      spec.balloonLutVersion,
+    ].join("|");
+    const light = new Float32Array(rays * 4);
+    let layers: Uint8Array | null = null;
+    let jobs = 0;
+    let done = 0;
+    const spent = {
+      copyMs: 0,
+      viewMs: 0,
+      lightMs: 0,
+      worstMs: 0,
+      worstJob: "",
+    };
+    for (let s = 0; s < states.length; s++) {
+      const state = states[s];
+      if (states.length > 1) this.writeOpacityState(state);
+      const shape: RealLightShape = {
+        code,
+        maps: this.mapsBuf,
+        shadeMaps: this.shadeMapsBuf,
+        lut: this.lutTex,
+        sampler: this.lutSamp,
+        balloonLut: this.balloonLutTex,
+        mesh: this.meshSdfTex,
+        backdrop: spec.lightingBackground ? this.lightingBackgroundTex : null,
+        params,
+        copyParams,
+        shade: packSurfaceGpuShade(shade),
+        radius: visibleRadius,
+        leaps: isForwardTarget(target),
+        pieces,
+        key: `${String(s)}|${key}`,
+      };
+      const frame = await engine.render(
+        shape,
+        {
+          width,
+          height,
+          imageOffset: spec.bgOffset ?? [0, 0],
+          imageExtent: spec.bgExtent ?? [width, height],
+          invProjView: spec.invProjView,
+          eye: spec.camPos,
+          pixelAngle: spec.tracePixelEps,
+          rig,
+          behind: rig.sky
+            ? REAL_LIGHT_BEHIND.sky
+            : spec.lightingBackground
+              ? REAL_LIGHT_BEHIND.image
+              : REAL_LIGHT_BEHIND.gradient,
+          floor: floor
+            ? {
+                fadeStart: floor.fadeStart,
+                fadeEnd: floor.fadeEnd,
+                center: [floor.ballCenter[0], floor.ballCenter[2]],
+                glow: floor.emission ?? 0,
+                key: [
+                  floor.albedo,
+                  floor.pattern,
+                  floor.tileScale,
+                  floor.pentagridWire,
+                ].join("|"),
+              }
+            : null,
+          radius: visibleRadius,
+          views: viewsPerState,
+          jitter: subPixelSample,
+          passesPerView: exact
+            ? Math.ceil(exact / views)
+            : Math.ceil(
+                Math.max(4, REAL_LIGHT_PASSES / states.length) / viewsPerState,
+              ),
+          paths: exact ? 1 : REAL_LIGHT_PATHS / REAL_LIGHT_PASSES,
+          exact: exact > 0,
+        },
+        {
+          alive,
+          onWork: (fraction) => {
+            done = ((s + fraction) / states.length) * rays;
+            opts.onHeldProgress?.(done, rays);
+          },
+          // One state alone is a picture with a faded map solid or gone, and
+          // a capture shows nothing before its end.
+          ...(opts.onProgress && !opts.capture && states.length === 1
+            ? {
+                onPartial: ({ light, layers }) =>
+                  opts.onProgress?.(
+                    opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
+                    layers,
+                    done,
+                    rays,
+                    light,
+                  ),
+              }
+            : {}),
+        },
+      );
+      if (!frame) return null;
+      const { timings } = engine;
+      spent.copyMs += timings.copyMs;
+      spent.viewMs += timings.viewMs;
+      spent.lightMs += timings.lightMs;
+      if (timings.worstMs > spent.worstMs) {
+        spent.worstMs = timings.worstMs;
+        spent.worstJob = timings.worstJob;
+      }
+      for (const job of Object.values(timings.jobs)) jobs += job.count;
+      if (states.length === 1) {
+        light.set(frame.light);
+      } else {
+        for (let p = 0; p < light.length; p++)
+          light[p] += state.weight * frame.light[p];
+      }
+      if (layers === null) layers = frame.layers;
+      else if (state.leads) layers.set(frame.layers);
+    }
+    if (layers === null) return null;
+    let hit = 0;
+    for (let p = 0; p < layers.length; p += 4) if (layers[p] > 0) hit++;
+    return {
+      pixels: opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
+      light,
+      layers,
+      width,
+      height,
+      wallMs: performance.now() - start,
+      gpuMs: spent.copyMs + spent.viewMs + spent.lightMs,
+      marchMs: spent.copyMs + spent.viewMs,
+      shadeMs: spent.lightMs,
+      realLight: spent,
+      passes: jobs,
+      truncated: false,
+      ...(states.length > 1 ? { opacityStates: states.length } : {}),
+      counts: { hit, miss: rays - hit, exhausted: 0, active: 0, plane: 0 },
+      exhaustedIndices: [],
+    };
+  }
+
+  /** Bring the color ramps up to date. Returns the bytes it staged. */
+  private uploadRamps(spec: SurfaceComputeFrameSpec): number {
+    let staged = 0;
+    if (spec.lutVersion !== this.uploadedLutVersion) {
+      this.device.queue.writeTexture(
+        { texture: this.lutTex },
+        // Re-wrapped: the spec's bytes are scene.ts's live texture data
+        // (ArrayBufferLike-typed); 1KB per ramp change.
+        spec.lut ? new Uint8Array(spec.lut) : WHITE_LUT,
+        { bytesPerRow: 256 * 4 },
+        { width: 256, height: 1 },
+      );
+      this.uploadedLutVersion = spec.lutVersion;
+      staged += 256 * 4;
+    }
+    if (
+      this.balloonLutTex &&
+      spec.balloonLut &&
+      (spec.balloonLutVersion ?? 0) !== this.uploadedBalloonLutVersion
+    ) {
+      this.device.queue.writeTexture(
+        { texture: this.balloonLutTex },
+        new Uint8Array(spec.balloonLut),
+        { bytesPerRow: 256 * 4 },
+        { width: 256, height: 1 },
+      );
+      this.uploadedBalloonLutVersion = spec.balloonLutVersion ?? 0;
+      staged += 256 * 4;
+    }
+    return staged;
+  }
+
+  /** The shade uniform's fields for one frame at one sub-pixel position. */
+  private shadeParams(
+    spec: SurfaceComputeFrameSpec,
+    pixelJitter: [number, number],
+    lighting: SurfaceLighting | undefined,
+    runtime: SurfaceLightingRuntime | undefined,
+  ): SurfaceGpuShadeParams {
+    const { width, height } = spec;
+    // An absent bgOffset/bgExtent means an ordinary frame — this raster
+    // IS the full image (module doc on SurfaceComputeFrameSpec).
+    const bgOffset: [number, number] = spec.bgOffset ?? [0, 0];
+    const bgExtent: [number, number] = spec.bgExtent ?? [width, height];
+    // An absent bgShape means linear, the shape that shipped first.
+    const bgShape: BackgroundShapeSpec = spec.bgShape ?? {
+      kind: DEFAULT_BACKGROUND_SHAPE,
+    };
+    const bgCenter: [number, number] =
+      bgShape.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER;
+    const bgScale: [number, number] = bgShape.scale ?? [1, 1];
+
+    return {
+      invProjView: spec.invProjView,
+      lightDir: spec.lightDir,
+      ambient: spec.ambient,
+      lighting,
+      lightingRuntime: runtime,
+      lightingBackground: this.lighting && !!spec.lightingBackground,
+      bgTop: spec.bgTop,
+      bgBottom: spec.bgBottom,
+      colorSpeed: spec.colorSpeed,
+      tracePixelEps: spec.tracePixelEps,
+      colorSource: spec.colorSource,
+      shadowSteps: spec.shadowSteps,
+      aoTaps: spec.aoTaps,
+      dither: spec.dither,
+      balloonPalette: this.balloonLutTex !== null && !!spec.balloonLut,
+      fogTint: spec.fogTint,
+      fogTintStrength: spec.fogTintStrength,
+      // Ground and balloon kernels are mutually exclusive. Reuse the
+      // balloon tint tail for the floor's shading-only appearance so the
+      // frozen ShadeParams layout does not grow: (tile, emission, pattern).
+      balloonTint: spec.groundPlane
+        ? [
+            spec.groundPlane.tileScale ?? 0.64,
+            spec.groundPlane.emission ?? 0,
+            spec.groundPlane.pattern ?? 0,
+          ]
+        : spec.balloonTint,
+      balloonTintStrength: spec.balloonTintStrength,
+      // The pattern arm's native-carrier calibration, present exactly
+      // when the session compiled the pattern gate — the shade struct's
+      // conditional member at 224 (the buffer was sized 240 above).
+      patternCalibration:
+        spec.materials?.pattern === true
+          ? [
+              spec.materials.patternCalibration.ringsLow,
+              spec.materials.patternCalibration.ringsInvSpan,
+              spec.materials.patternCalibration.sheetsLow,
+              spec.materials.patternCalibration.sheetsInvSpan,
+            ]
+          : undefined,
+      // The pentagrid floor's wire, present exactly when the session
+      // compiled the floor tail (the target's groundPlane gate): the
+      // spec's once-per-build packed wire packs verbatim into the tail,
+      // so a live pattern/rule/palette/grout edit is a uniform rewrite.
+      floorPentagrid:
+        this.floorPattern && spec.groundPlane !== undefined
+          ? (spec.groundPlane.pentagridWire ??
+            new Float32Array(PENTAGRID_UNIFORM_FLOATS))
+          : undefined,
+      pixelJitter,
+      envStrength: spec.envLight,
+      bgOffset,
+      bgExtent,
+      bgCenter,
+      bgScale,
+      bgShape: backgroundShapeCode(bgShape.kind),
+    };
+  }
+
+  /** What packs the live target's params uniform, given the frame's own
+   * blocks: 4D view, balloon, floor, shape trap. */
+  private paramsPacker(
+    spec: SurfaceComputeFrameSpec,
+  ): (run: SurfaceGpuRunParams) => ArrayBuffer {
+    // One packer per frame, kind-routed once: the 4D packer additionally
+    // closes over the spec's live view (rotor/slice re-read per frame by
+    // scene.ts) — an ifs4 frame without one is a contract bug, thrown
+    // loud here rather than defaulted (a 4D frame with no pose has no
+    // meaningful default).
+    const target = this.target;
+    // A plane session's spec must carry the live floor block
+    // (view4/balloon's required-throw discipline — the 336-byte kernel
+    // struct has no meaningful default); a no-plane session ignores any
+    // stray spec.groundPlane — its buffer never grew.
+    const groundPlane =
+      target.groundPlane === true
+        ? (() => {
+            const gp = spec.groundPlane;
+            if (!gp) {
+              throw new Error(
+                "Surface compute: a ground-plane frame spec must carry groundPlane",
+              );
+            }
+            return gp;
+          })()
+        : null;
+    // The 4D kinds' live view, read once per frame — an ifs4/escape4
+    // frame without one is a contract bug, thrown loud rather than
+    // defaulted.
+    const view4 = isFourDTarget(target)
+      ? (() => {
+          const v = spec.view4;
+          if (!v) {
+            throw new Error(
+              `Surface compute: an ${target.kind} frame spec must carry view4`,
+            );
+          }
+          return v;
+        })()
+      : null;
+    // The trap session's live block, resolved once per frame — a
+    // trap-kernel frame spec must carry the document block (the trap-grown
+    // params struct has no meaningful default; the balloon's required-throw
+    // discipline). A trap-free session ignores any stray spec.shapeTrap —
+    // its buffer never grew.
+    const shapeTrap =
+      isForwardTarget(target) && target.shapeTrap !== undefined
+        ? (() => {
+            const st = spec.shapeTrap;
+            if (!st) {
+              throw new Error(
+                "Surface compute: a shape-trap frame spec must carry shapeTrap",
+              );
+            }
+            return resolveShapeTrap(st);
+          })()
+        : null;
+    return target.kind === "sphereInversion"
+      ? (run) =>
+          packSphereInversionGpuParams(
+            sphereInversionGpuTablesFor(target.de),
+            run,
+            groundPlane,
+          )
+      : target.kind === "sphereInversion4"
+        ? (run) =>
+            packSphereInversion4GpuParams(
+              sphereInversionGpuTablesFor(target.de),
+              view4!,
+              run,
+              groundPlane,
+            )
+        : target.kind === "menger"
+          ? // The carve packer's own variant block: the twist rows +
+            // levels word, the construction's box ball as both radii.
+            (run) => packMengerGpuParams(target.de, run, groundPlane)
+          : target.kind === "menger4"
+            ? // The carve packer one dimension up, behind the 4D view
+              // lift (the rotor transposed exactly packEscape4GpuParams's
+              // dance).
+              (run) => packMenger4GpuParams(target.de, view4!, run, groundPlane)
+            : target.kind === "sphairahedron"
+              ? // The fold packer's own variant block: the counts word,
+                // the tables riding binding 1.
+                (run) => packSphairaGpuParams(target.de, run, groundPlane)
+              : target.kind === "sphairahedron4"
+                ? // The fold packer one dimension up, behind the 4D view
+                  // lift (the rotor transposed exactly
+                  // packMenger4GpuParams's dance); the slab throws.
+                  (run) =>
+                    packSphaira4GpuParams(target.de, view4!, run, groundPlane)
+                : target.kind === "escape"
+                  ? (run) =>
+                      packEscapeGpuParams(
+                        target.de,
+                        run,
+                        groundPlane,
+                        shapeTrap,
+                        target.tiling ?? null,
+                      )
+                  : target.kind === "escape4"
+                    ? (run) =>
+                        packEscape4GpuParams(
+                          target.de,
+                          view4!,
+                          run,
+                          groundPlane,
+                          shapeTrap,
+                          target.tiling ?? null,
+                        )
+                    : target.kind === "bulb"
+                      ? // The escape packer's twin — one asymmetry, and it
+                        // is inside packBulbGpuParams: the ORBIT bailout and the
+                        // QUERY-space marching ball are different numbers for this
+                        // object, so the frozen radii take the latter.
+                        (run) =>
+                          packBulbGpuParams(
+                            target.de,
+                            run,
+                            groundPlane,
+                            shapeTrap,
+                            target.tiling ?? null,
+                          )
+                      : target.kind === "ifs4"
+                        ? (() => {
+                            // A balloon 4D session's spec must carry the live balloon
+                            // block, exactly as a 3D one's does.
+                            if (target.balloon === true) {
+                              const balloon = spec.balloon;
+                              if (!balloon) {
+                                throw new Error(
+                                  "Surface compute: a balloon frame spec must carry balloon",
+                                );
+                              }
+                              return (run: SurfaceGpuRunParams) =>
+                                packSurface4GpuParams(
+                                  target.de,
+                                  view4!,
+                                  run,
+                                  balloon,
+                                  null,
+                                  target.tiling ?? null,
+                                );
+                            }
+                            return (run: SurfaceGpuRunParams) =>
+                              packSurface4GpuParams(
+                                target.de,
+                                view4!,
+                                run,
+                                null,
+                                groundPlane,
+                                target.tiling ?? null,
+                              );
+                          })()
+                        : (() => {
+                            // A balloon session's spec must carry the live balloon
+                            // block (the R slider's per-frame door — view4's
+                            // required-throw discipline; the 320-byte kernel struct
+                            // has no meaningful default). A no-balloon session ignores
+                            // any stray spec.balloon — its buffer is 288 bytes.
+                            if (target.balloon === true) {
+                              const balloon = spec.balloon;
+                              if (!balloon) {
+                                throw new Error(
+                                  "Surface compute: a balloon frame spec must carry balloon",
+                                );
+                              }
+                              return (run: SurfaceGpuRunParams) =>
+                                packSurfaceGpuParams(
+                                  target.de,
+                                  run,
+                                  balloon,
+                                  null,
+                                  target.tiling ?? null,
+                                );
+                            }
+                            return (run: SurfaceGpuRunParams) =>
+                              packSurfaceGpuParams(
+                                target.de,
+                                run,
+                                null,
+                                groundPlane,
+                                target.tiling ?? null,
+                              );
+                          })();
+  }
+
   private async runFrame(
     token: number,
     spec: SurfaceComputeFrameSpec,
@@ -6549,106 +7202,17 @@ export class SurfaceComputeRenderer {
     const jointStride = joint ? frameBuffers.sampleStride : 0;
     const deferTransport = joint !== undefined && sampleIndex < joint.slots - 1;
 
-    // An absent bgOffset/bgExtent means an ordinary frame — this raster
-    // IS the full image (module doc on SurfaceComputeFrameSpec).
-    const bgOffset: [number, number] = spec.bgOffset ?? [0, 0];
-    const bgExtent: [number, number] = spec.bgExtent ?? [width, height];
-    // An absent bgShape means linear, the shape that shipped first.
-    const bgShape: BackgroundShapeSpec = spec.bgShape ?? {
-      kind: DEFAULT_BACKGROUND_SHAPE,
-    };
-    const bgCenter: [number, number] =
-      bgShape.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER;
-    const bgScale: [number, number] = bgShape.scale ?? [1, 1];
-
-    if (spec.lutVersion !== this.uploadedLutVersion) {
-      device.queue.writeTexture(
-        { texture: this.lutTex },
-        // Re-wrapped: the spec's bytes are scene.ts's live texture data
-        // (ArrayBufferLike-typed); 1KB per ramp change.
-        spec.lut ? new Uint8Array(spec.lut) : WHITE_LUT,
-        { bytesPerRow: 256 * 4 },
-        { width: 256, height: 1 },
-      );
-      this.uploadedLutVersion = spec.lutVersion;
-      stagedBytes += 256 * 4;
-    }
-    if (
-      this.balloonLutTex &&
-      spec.balloonLut &&
-      (spec.balloonLutVersion ?? 0) !== this.uploadedBalloonLutVersion
-    ) {
-      device.queue.writeTexture(
-        { texture: this.balloonLutTex },
-        new Uint8Array(spec.balloonLut),
-        { bytesPerRow: 256 * 4 },
-        { width: 256, height: 1 },
-      );
-      this.uploadedBalloonLutVersion = spec.balloonLutVersion ?? 0;
-      stagedBytes += 256 * 4;
-    }
-    // The shade uniform's fields, hoisted so the optical transport's
-    // replay lane can re-pack the SAME uniform with a new replay-pass word
-    // per pass — the transport word is the one per-pass quantity, and the
-    // write is 240/256 B against the dispatch it schedules.
-    const shadeParamsBase: SurfaceGpuShadeParams = {
-      invProjView: spec.invProjView,
-      lightDir: spec.lightDir,
-      ambient: spec.ambient,
-      lighting,
-      lightingRuntime: runtime,
-      lightingBackground: this.lighting && !!spec.lightingBackground,
-      bgTop: spec.bgTop,
-      bgBottom: spec.bgBottom,
-      colorSpeed: spec.colorSpeed,
-      tracePixelEps: spec.tracePixelEps,
-      colorSource: spec.colorSource,
-      shadowSteps: spec.shadowSteps,
-      aoTaps: spec.aoTaps,
-      dither: spec.dither,
-      balloonPalette: this.balloonLutTex !== null && !!spec.balloonLut,
-      fogTint: spec.fogTint,
-      fogTintStrength: spec.fogTintStrength,
-      // Ground and balloon kernels are mutually exclusive. Reuse the
-      // balloon tint tail for the floor's shading-only appearance so the
-      // frozen ShadeParams layout does not grow: (tile, emission, pattern).
-      balloonTint: spec.groundPlane
-        ? [
-            spec.groundPlane.tileScale ?? 0.64,
-            spec.groundPlane.emission ?? 0,
-            spec.groundPlane.pattern ?? 0,
-          ]
-        : spec.balloonTint,
-      balloonTintStrength: spec.balloonTintStrength,
-      // The pattern arm's native-carrier calibration, present exactly
-      // when the session compiled the pattern gate — the shade struct's
-      // conditional member at 224 (the buffer was sized 240 above).
-      patternCalibration:
-        spec.materials?.pattern === true
-          ? [
-              spec.materials.patternCalibration.ringsLow,
-              spec.materials.patternCalibration.ringsInvSpan,
-              spec.materials.patternCalibration.sheetsLow,
-              spec.materials.patternCalibration.sheetsInvSpan,
-            ]
-          : undefined,
-      // The pentagrid floor's wire, present exactly when the session
-      // compiled the floor tail (the target's groundPlane gate): the
-      // spec's once-per-build packed wire packs verbatim into the tail,
-      // so a live pattern/rule/palette/grout edit is a uniform rewrite.
-      floorPentagrid:
-        this.floorPattern && spec.groundPlane !== undefined
-          ? (spec.groundPlane.pentagridWire ??
-            new Float32Array(PENTAGRID_UNIFORM_FLOATS))
-          : undefined,
+    stagedBytes += this.uploadRamps(spec);
+    // Hoisted so the optical transport's replay lane can re-pack the SAME
+    // uniform with a new replay-pass word per pass — the transport word is
+    // the one per-pass quantity, and the write is 240/256 B against the
+    // dispatch it schedules.
+    const shadeParamsBase = this.shadeParams(
+      spec,
       pixelJitter,
-      envStrength: spec.envLight,
-      bgOffset,
-      bgExtent,
-      bgCenter,
-      bgScale,
-      bgShape: backgroundShapeCode(bgShape.kind),
-    };
+      lighting,
+      runtime,
+    );
     stage(
       this.shadeBuf,
       packSurfaceGpuShade(
@@ -6836,189 +7400,7 @@ export class SurfaceComputeRenderer {
     // interval however slowly the sweeps are feeding the queue.
     let lastHitDispatch = wallStart;
 
-    // One packer per frame, kind-routed once: the 4D packer additionally
-    // closes over the spec's live view (rotor/slice re-read per frame by
-    // scene.ts) — an ifs4 frame without one is a contract bug, thrown
-    // loud here rather than defaulted (a 4D frame with no pose has no
-    // meaningful default).
-    const target = this.target;
-    // A plane session's spec must carry the live floor block
-    // (view4/balloon's required-throw discipline — the 336-byte kernel
-    // struct has no meaningful default); a no-plane session ignores any
-    // stray spec.groundPlane — its buffer never grew.
-    const groundPlane =
-      target.groundPlane === true
-        ? (() => {
-            const gp = spec.groundPlane;
-            if (!gp) {
-              throw new Error(
-                "Surface compute: a ground-plane frame spec must carry groundPlane",
-              );
-            }
-            return gp;
-          })()
-        : null;
-    // The 4D kinds' live view, read once per frame — an ifs4/escape4
-    // frame without one is a contract bug, thrown loud rather than
-    // defaulted.
-    const view4 = isFourDTarget(target)
-      ? (() => {
-          const v = spec.view4;
-          if (!v) {
-            throw new Error(
-              `Surface compute: an ${target.kind} frame spec must carry view4`,
-            );
-          }
-          return v;
-        })()
-      : null;
-    // The trap session's live block, resolved once per frame — a
-    // trap-kernel frame spec must carry the document block (the trap-grown
-    // params struct has no meaningful default; the balloon's required-throw
-    // discipline). A trap-free session ignores any stray spec.shapeTrap —
-    // its buffer never grew.
-    const shapeTrap =
-      isForwardTarget(target) && target.shapeTrap !== undefined
-        ? (() => {
-            const st = spec.shapeTrap;
-            if (!st) {
-              throw new Error(
-                "Surface compute: a shape-trap frame spec must carry shapeTrap",
-              );
-            }
-            return resolveShapeTrap(st);
-          })()
-        : null;
-    const packParams: (run: SurfaceGpuRunParams) => ArrayBuffer =
-      target.kind === "sphereInversion"
-        ? (run) =>
-            packSphereInversionGpuParams(
-              sphereInversionGpuTablesFor(target.de),
-              run,
-              groundPlane,
-            )
-        : target.kind === "sphereInversion4"
-          ? (run) =>
-              packSphereInversion4GpuParams(
-                sphereInversionGpuTablesFor(target.de),
-                view4!,
-                run,
-                groundPlane,
-              )
-          : target.kind === "menger"
-            ? // The carve packer's own variant block: the twist rows +
-              // levels word, the construction's box ball as both radii.
-              (run) => packMengerGpuParams(target.de, run, groundPlane)
-            : target.kind === "menger4"
-              ? // The carve packer one dimension up, behind the 4D view
-                // lift (the rotor transposed exactly packEscape4GpuParams's
-                // dance).
-                (run) =>
-                  packMenger4GpuParams(target.de, view4!, run, groundPlane)
-              : target.kind === "sphairahedron"
-                ? // The fold packer's own variant block: the counts word,
-                  // the tables riding binding 1.
-                  (run) => packSphairaGpuParams(target.de, run, groundPlane)
-                : target.kind === "sphairahedron4"
-                  ? // The fold packer one dimension up, behind the 4D view
-                    // lift (the rotor transposed exactly
-                    // packMenger4GpuParams's dance); the slab throws.
-                    (run) =>
-                      packSphaira4GpuParams(target.de, view4!, run, groundPlane)
-                  : target.kind === "escape"
-                    ? (run) =>
-                        packEscapeGpuParams(
-                          target.de,
-                          run,
-                          groundPlane,
-                          shapeTrap,
-                          target.tiling ?? null,
-                        )
-                    : target.kind === "escape4"
-                      ? (run) =>
-                          packEscape4GpuParams(
-                            target.de,
-                            view4!,
-                            run,
-                            groundPlane,
-                            shapeTrap,
-                            target.tiling ?? null,
-                          )
-                      : target.kind === "bulb"
-                        ? // The escape packer's twin — one asymmetry, and it
-                          // is inside packBulbGpuParams: the ORBIT bailout and the
-                          // QUERY-space marching ball are different numbers for this
-                          // object, so the frozen radii take the latter.
-                          (run) =>
-                            packBulbGpuParams(
-                              target.de,
-                              run,
-                              groundPlane,
-                              shapeTrap,
-                              target.tiling ?? null,
-                            )
-                        : target.kind === "ifs4"
-                          ? (() => {
-                              // A balloon 4D session's spec must carry the live balloon
-                              // block, exactly as a 3D one's does.
-                              if (target.balloon === true) {
-                                const balloon = spec.balloon;
-                                if (!balloon) {
-                                  throw new Error(
-                                    "Surface compute: a balloon frame spec must carry balloon",
-                                  );
-                                }
-                                return (run: SurfaceGpuRunParams) =>
-                                  packSurface4GpuParams(
-                                    target.de,
-                                    view4!,
-                                    run,
-                                    balloon,
-                                    null,
-                                    target.tiling ?? null,
-                                  );
-                              }
-                              return (run: SurfaceGpuRunParams) =>
-                                packSurface4GpuParams(
-                                  target.de,
-                                  view4!,
-                                  run,
-                                  null,
-                                  groundPlane,
-                                  target.tiling ?? null,
-                                );
-                            })()
-                          : (() => {
-                              // A balloon session's spec must carry the live balloon
-                              // block (the R slider's per-frame door — view4's
-                              // required-throw discipline; the 320-byte kernel struct
-                              // has no meaningful default). A no-balloon session ignores
-                              // any stray spec.balloon — its buffer is 288 bytes.
-                              if (target.balloon === true) {
-                                const balloon = spec.balloon;
-                                if (!balloon) {
-                                  throw new Error(
-                                    "Surface compute: a balloon frame spec must carry balloon",
-                                  );
-                                }
-                                return (run: SurfaceGpuRunParams) =>
-                                  packSurfaceGpuParams(
-                                    target.de,
-                                    run,
-                                    balloon,
-                                    null,
-                                    target.tiling ?? null,
-                                  );
-                              }
-                              return (run: SurfaceGpuRunParams) =>
-                                packSurfaceGpuParams(
-                                  target.de,
-                                  run,
-                                  null,
-                                  groundPlane,
-                                  target.tiling ?? null,
-                                );
-                            })();
+    const packParams = this.paramsPacker(spec);
     // An ifs4 frame at the shipped sliceHalfW 0 rides the slab-free
     // kernel pair (measured 2.2-2.4x cheaper at every kaleidoscope order
     // — the slab's ext registers are occupancy tax even when dynamically
@@ -7052,31 +7434,7 @@ export class SurfaceComputeRenderer {
     /** One dispatch's params block, packed but not yet staged —
      * `stageDispatch` below decides whether a fence must come first. */
     const packRunParams = (itemCount: number, steps: number): ArrayBuffer => {
-      const run: SurfaceGpuRunParams = {
-        itemCount,
-        stepsThisPass: steps,
-        marchSteps: spec.marchSteps,
-        maxDepth: spec.maxDepth,
-        hitFloor: spec.hitFloor,
-        cutoff: 0,
-        footprint: 0,
-        fogDensity: spec.fogDensity,
-        focusDepth: spec.focusDepth,
-        pose: {
-          ro: spec.camPos,
-          right: [1, 0, 0],
-          up: [0, 1, 0],
-          fwd: spec.camForward,
-          tanHalf: 0,
-          aspect: width / Math.max(1, height),
-          rasterWidth: width,
-          rasterHeight: height,
-          // The ACCEPTANCE slope: eps = max(pixelEps * t, hitFloorEps) in
-          // the kernel's march — native-height derived, tier-independent.
-          pixelEps: spec.acceptPixelEps,
-        },
-      };
-      return packParams(run);
+      return packParams(this.runParams(spec, itemCount, steps));
     };
     const submitDispatch = (
       pipeline: GPUComputePipeline,

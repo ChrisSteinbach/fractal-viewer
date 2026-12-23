@@ -439,14 +439,26 @@ they say more.
   `surface-system-program.ts` and its 4D twin (`app-surface-webgl.md`),
   which took the chunk from 1.2 MB. It is precached with every other
   asset: absent offline, verdicts would fall back to the page and stall it.
+- `real-light-compute.ts` — draws a finished picture in real light
+  (`fractal/real-light.ts`): makes and keeps the scene's copy, plans the finer
+  ones a view needs, then alternates camera and light passes and hands back
+  averaged light with the same layers a classic frame has. `surface-compute.ts`
+  calls it for a full frame whose spec says `realLight`; previews never do. A
+  WebGPU error drops the engine, and the scene is drawn again in the ordinary
+  light with the reason in the panel. The copy is keyed by shape, slice and
+  colors, so a new camera or lamp reuses it. A finished picture in the ordinary
+  light gives the copy's memory back.
+- `job-pacer.ts` — how much work the next GPU job gets, from how long the last
+  ones took. A small job takes as long as its slowest ray, so it learns the
+  time of each size instead of assuming time follows size. Real light only.
 - `gpu-wait.ts` — waits for the GPU without waiting for the browser. Firefox
   notices finished work every 100 ms or when something is submitted, so while
   one of its queues is awaited it gets an empty submission every 4 ms. Each
   queue is asked once whether it needs that (`gpuUnnoticed`); Chrome's do not.
   The same answer picks Surface's clock: a browser that must be made to look
   times its groups of jobs by the wall clock, the other by the GPU's own. Every
-  wait of `surface-compute.ts` goes through `gpuDone`
-  (`docs/surface-compute-renderer.md`).
+  wait of `surface-compute.ts` and `real-light-compute.ts` goes through
+  `gpuDone` (`docs/surface-compute-renderer.md`).
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams
