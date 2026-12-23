@@ -315,7 +315,7 @@ Read the named file's entry before changing a module.
   `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
   `glass-core`, `glass-formula`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
-  `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
+  `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
   `real-light` (+ `-reference`, `-cells-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen

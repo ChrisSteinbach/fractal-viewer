@@ -4,7 +4,8 @@
  * They are not the searches the rest of Surface uses, which `npm run
  * bench:surface` checks. The caller says how far to look, what lies further is
  * left out, the pieces of a box fold are skipped axis by axis, and a thick 4D
- * slice is searched piece by piece. None of that may change a distance under
+ * slice is searched piece by piece. A shape made of blocks is searched by its
+ * boxes (`block-de.ts`). None of that may change a distance under
  * the limit, so every point is searched with a limit just over the answer,
  * with one well over it, with one under it, and with none.
  *
@@ -15,6 +16,11 @@ import {
   buildBalloon,
   estimateBalloonDistance,
 } from "../../fractal/balloon-de";
+import {
+  blockTree,
+  estimateBlockDistance,
+  packBlocks,
+} from "../../fractal/block-de";
 import { PRESET_FINALS, presetTransforms } from "../../fractal/presets";
 import { mulberry32 } from "../../fractal/rng";
 import {
@@ -22,6 +28,7 @@ import {
   deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
+  type SurfaceDE,
 } from "../../fractal/surface-de";
 import {
   buildSurfaceDE4,
@@ -33,6 +40,7 @@ import {
 import {
   packSurface4GpuParams,
   packSurfaceGpuParams,
+  SURFACE_GPU_BLOCKS_BINDING,
 } from "../../fractal/surface-de-gpu";
 import type { Transform, Vec3, Vec4 } from "../../fractal/types";
 import {
@@ -117,6 +125,31 @@ const FINAL_FOLD: Transform = {
   variations: [{ type: "mandelbox", weight: 1.1 }],
 };
 
+/** A final map that shrinks, turns and moves the whole shape. */
+const FINAL_AFFINE: Transform = {
+  id: 9,
+  position: [0.2, -0.1, 0.15],
+  rotation: [25, -40, 15],
+  scale: [0.8, 0.7, 0.9],
+};
+
+/** Uneven blocks in the corners of a box off the center, every other one
+ * mirrored. A sponge in the middle would look the same with either forgotten. */
+const BLOCK_MAPS: Transform[] = Array.from({ length: 8 }, (_, id) => {
+  const [x, y, z] = [id & 4, id & 2, id & 1].map((bit) => (bit ? 1 : -1));
+  const scale: Vec3 = [x > 0 ? 0.45 : 0.3, 0.4 * x * y, z > 0 ? 0.25 : -0.5];
+  const middle: Vec3 = [0.3, -0.2, 0.1];
+  return {
+    id,
+    position: [x, y, z].map(
+      (side, r) =>
+        middle[r] * (1 - scale[r]) + 0.6 * side * (1 - Math.abs(scale[r])),
+    ) as Vec3,
+    rotation: [0, 0, 0],
+    scale,
+  };
+});
+
 /** One map of each fold, small enough that no search runs out of room for the
  * branches it follows: the CPU's would then fall short, and real light's less
  * so, as it does not follow the ones that lie too far. */
@@ -146,7 +179,12 @@ function subject3(
   withBalloon = false,
 ): Subject {
   const de = buildSurfaceDE(maps, final);
-  const shape = deHasFolds(de) ? estimateDistance : estimateDistanceRefined;
+  const tree = blockTree(de);
+  const shape = deHasFolds(de)
+    ? estimateDistance
+    : tree
+      ? (of: SurfaceDE, p: Vec3) => estimateBlockDistance(of, tree, p)
+      : estimateDistanceRefined;
   const balloon = withBalloon ? buildBalloon(de, 1.2) : null;
   return {
     name,
@@ -175,10 +213,14 @@ function subject4(
   final: Transform | null = null,
 ): Subject {
   const de = buildSurfaceDE4(maps, final);
+  const tree = blockTree(de);
   const shape = deHasFolds4(de)
     ? estimateDistance4
     : (of: SurfaceDE4, p: Vec4, half: Vec4 | null) =>
-        estimateDistance4Refined(of, p, 0, half);
+        // A thick slice asks for a segment, which has no search by boxes.
+        tree && !half
+          ? estimateBlockDistance(of, tree, p)
+          : estimateDistance4Refined(of, p, 0, half);
   // Turned in the planes of x and w, and of y and z.
   const [c, s] = [Math.cos(0.5), Math.sin(0.5)];
   const rotor = [c, 0, 0, s, 0, c, s, 0, 0, -s, c, 0, -s, 0, 0, c];
@@ -245,6 +287,7 @@ async function search(
   params: ArrayBuffer,
   points: Float32Array,
   lanes: number,
+  blocks: ArrayBuffer | null,
 ): Promise<Float32Array> {
   const made: GPUBuffer[] = [];
   const buffer = (size: number, usage: number, data?: ArrayBufferView) => {
@@ -271,12 +314,16 @@ async function search(
           resource: { buffer: b },
         })),
       });
-    const own = group(0, {
-      0: buffer(params.byteLength, UNIFORM | COPY_DST, new Uint8Array(params)),
+    const uniform = (data: ArrayBuffer): GPUBuffer =>
+      buffer(data.byteLength, UNIFORM | COPY_DST, new Uint8Array(data));
+    const inputs: Record<number, GPUBuffer> = {
+      0: uniform(params),
       1: input(plan.mapsData),
       4: buffer(plan.shadeBufferSize, UNIFORM),
       5: input(plan.shadeMapsData),
-    });
+    };
+    if (blocks) inputs[SURFACE_GPU_BLOCKS_BINDING] = uniform(blocks);
+    const own = group(0, inputs);
     const mine = group(1, { 0: input(points), 1: found });
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
@@ -299,7 +346,9 @@ export async function checkRealLightSearches(
   device: GPUDevice,
 ): Promise<Record<string, Record<string, number>>> {
   const subjects = [
-    subject3("maps, balloon", presetTransforms("menger"), null, true),
+    subject3("maps, balloon", presetTransforms("sierpinski"), null, true),
+    subject3("blocks", BLOCK_MAPS, FINAL_AFFINE),
+    subject3("blocks of two sizes", presetTransforms("jerusalem")),
     subject3("folds", FOLD_MAPS),
     subject3("final fold", presetTransforms("sierpinski"), FINAL_FOLD),
     subject3(
@@ -308,6 +357,8 @@ export async function checkRealLightSearches(
       PRESET_FINALS.swirlTetrahedron?.(),
     ),
     subject4("4D maps, thick slice", presetTransforms("pentatope"), 0.1),
+    subject4("4D blocks", presetTransforms("hyperMenger"), 0),
+    subject4("4D blocks, thick slice", presetTransforms("hyperMenger"), 0.1),
     subject4("4D folds", FOLD_MAPS_4D, 0),
     subject4("4D folds, thick slice", FOLD_MAPS_4D, 0.1),
     subject4(
@@ -368,6 +419,9 @@ export async function checkRealLightSearches(
         subject.params,
         input,
         lanes,
+        code.includes("var<uniform> blockTree")
+          ? packBlocks(blockTree(subject.target.de))
+          : null,
       );
     const { code, pieces } = plan.realLightSource(subject.thick);
     const real = await run(code, REAL_ENTRY, points, LANES);

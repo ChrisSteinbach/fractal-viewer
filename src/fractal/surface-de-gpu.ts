@@ -2,6 +2,7 @@ import {
   BACKGROUND_SHAPE_WGSL,
   backgroundShapeSource,
 } from "./background-shape";
+import { blockSearchWgsl } from "./block-de";
 import {
   BULB_ITERATIONS,
   BULB_POWER,
@@ -1358,6 +1359,9 @@ export const SURFACE_GPU_MAP4_POST_VEC4 = 5;
 export const SURFACE_GPU_MAP4_STATE_VEC4 = 2;
 export const SURFACE_GPU_MAP4_STATE_STRIDE_VEC4 =
   SURFACE_GPU_MAP4_VEC4 + SURFACE_GPU_MAP4_STATE_VEC4;
+/** Where real light's kernels find the shape as a tree of boxes
+ * (`packBlocks`), all zero for a shape that is none. */
+export const SURFACE_GPU_BLOCKS_BINDING = 13;
 /** Byte size of the ShadeParams uniform (march "unproject" + mode
  * "shade"; layout contract in the module doc). 144 through the fog tint
  * pair, then 160 with `pixelJitter` at 144 — a WGSL uniform struct rounds
@@ -7286,6 +7290,34 @@ fn hash2(p: vec2f) -> f32 {
   // slice skips whole runs by itself; it goes on doing so where the columns
   // are not square.
   const fanByAxes = realLight && !condensationShapes && !schedule;
+
+  // A shape made of blocks has a search of its own (`block-de.ts`), where its
+  // maps are affine. Whether it is one is up to the shape, not to the kernel:
+  // a step on the Timeline may change it. Only point queries: a thick 4D slice
+  // asks for a segment.
+  const byBlocks =
+    realLight &&
+    (core === "affine" || core === "affine4") &&
+    !condensationShapes &&
+    !schedule &&
+    !chaos &&
+    !stateBounds;
+  const blockSearchText = byBlocks
+    ? blockSearchWgsl(SURFACE_GPU_BLOCKS_BINDING, rootHiddenGate)
+    : "";
+  const blockBranch = (
+    q: string,
+    levels: string,
+    sigma: string,
+    when = "",
+  ): string =>
+    byBlocks
+      ? `  if (blockTree.half.x > 0.0${when}) {
+    let enough = cutoff / params.${sigma};
+    return blockDistance(${q}, ${levels}, best, enough) * params.${sigma};
+  }
+`
+      : "";
   const fanAxesVars = (d: 3 | 4): string => {
     const at = ["x", "y", "z", "w"].slice(0, d);
     const rows = at.map((_, r) => `r${r}`);
@@ -15044,7 +15076,7 @@ ${rootHiddenCertGate("      ")}${
 
 fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
 ${descentPrologue}
-  // Chain A starts at the (lensed) query; B idles until beam selection
+${blockBranch("vec4f(q, 0.0)", "maxDepth", "finalSigmaMin")}  // Chain A starts at the (lensed) query; B idles until beam selection
   // fills it. Each chain carries the contraction accumulated INCLUDING
   // its own map and the radius it was selected at — scale * (r - R) is
   // its terminal bound. The validity chains carry no R field: unlike A/B
@@ -15563,9 +15595,9 @@ ${
   if (cutoff > 0.0 && sphereBound * params.final4SigmaMin < cutoff) {
     bailBelow = cutoff;
   }
-${
-  slabExt
-    ? `  // Chain A starts at the (lifted, lensed) query; B idles until beam
+${blockBranch("q", "params.maxDepth", "final4SigmaMin", slabExt ? " && !segment" : "")}${
+    slabExt
+      ? `  // Chain A starts at the (lifted, lensed) query; B idles until beam
   // selection fills it. Each chain carries the contraction accumulated
   // INCLUDING its own map, the radius it was selected at — scale *
   // (r - R) is its terminal bound — and its own segment half-extent,
@@ -15573,14 +15605,14 @@ ${
   // chains carry no R field: unlike A/B they never fold a terminal (see
   // past the loop), and expansion re-derives every child radius.
 `
-    : `  // Chain A starts at the (lifted, lensed) query; B idles until beam
+      : `  // Chain A starts at the (lifted, lensed) query; B idles until beam
   // selection fills it. Each chain carries the contraction accumulated
   // INCLUDING its own map and the radius it was selected at — scale *
   // (r - R) is its terminal bound. The validity chains carry no R
   // field: unlike A/B they never fold a terminal (see past the loop),
   // and expansion re-derives every child radius.
 `
-}  var aQ = q;
+  }  var aQ = q;
 ${
   slabExt
     ? `  var aExt = ext;
@@ -19039,7 +19071,7 @@ ${tilingProbeWrapText}`
   return surfaceDEMarchLens(pIn, cutoff, li);
 }`;
 
-  const estimator = /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${stateBoundHelperText}
+  const estimator = /* wgsl */ `${headerText}${tilingFoldText}${tilingSlabText}${latticeCarrierText}${tilingClipText}${scheduleHelperText}${chaosHelperText}${rootHiddenHelperText}${blockSearchText}${stateBoundHelperText}
 
 ${meshSdfHelperText}${trapGeometryHelperText}${condensationHelperText}${condensationExpandText()}${tiledBodyBlock}`;
   if (opts.glassField) {

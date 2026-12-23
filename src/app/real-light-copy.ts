@@ -45,6 +45,7 @@ import {
   realLightRowWords,
   type RealLightPlacedLevel,
 } from "../fractal/real-light-gpu";
+import { SURFACE_GPU_BLOCKS_BINDING } from "../fractal/surface-de-gpu";
 import type { Vec3 } from "../fractal/types";
 import { gpuDone } from "./gpu-wait";
 import { JOB_TARGET_MS } from "./job-pacer";
@@ -91,6 +92,8 @@ export interface RealLightShape {
   code: string;
   /** Group 0 beside the two uniforms this module keeps itself. */
   maps: GPUBuffer;
+  /** The shape as a tree of boxes (`packBlocks`), all zero if it is none. */
+  blocks: ArrayBuffer;
   shadeMaps: GPUBuffer;
   lut: GPUTexture;
   sampler: GPUSampler;
@@ -373,6 +376,7 @@ export class RealLightCopies {
         texture(7, "2d"),
         filtering(8),
         texture(12, "2d"),
+        buffer(SURFACE_GPU_BLOCKS_BINDING, "uniform"),
         ...(options.balloon ? [texture(10, "2d")] : []),
         ...(options.mesh ? [texture(11, "3d", "unfilterable-float")] : []),
       ],
@@ -648,6 +652,7 @@ export class RealLightCopies {
   /** Group 0 of every pass that asks the shape something. */
   shapeGroup(shape: RealLightShape, params: GPUBuffer): GPUBindGroup {
     const shade = this.jobs.write("shade", shape.shade);
+    const blocks = this.jobs.write("blocks", shape.blocks);
     return this.jobs.device.createBindGroup({
       layout: this.shapeLayout,
       entries: [
@@ -661,6 +666,7 @@ export class RealLightCopies {
           binding: 12,
           resource: (shape.backdrop ?? shape.lut).createView(),
         },
+        { binding: SURFACE_GPU_BLOCKS_BINDING, resource: { buffer: blocks } },
         ...(shape.balloonLut
           ? [{ binding: 10, resource: shape.balloonLut.createView() }]
           : []),

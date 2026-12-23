@@ -194,7 +194,10 @@ function lightSeen(
 
 async function checkCase(
   device: GPUDevice,
-  shared: Pick<RealLightShape, "maps" | "shadeMaps" | "lut" | "sampler">,
+  shared: Pick<
+    RealLightShape,
+    "maps" | "blocks" | "shadeMaps" | "lut" | "sampler"
+  >,
   test: Case,
 ): Promise<Record<string, number>> {
   const { eye, rig, cells } = test;
@@ -436,6 +439,7 @@ export async function checkRealLight(): Promise<{
   });
   const shared = {
     maps: buffer(),
+    blocks: new ArrayBuffer(16),
     shadeMaps: buffer(),
     lut,
     sampler: device.createSampler({ magFilter: "linear", minFilter: "linear" }),
