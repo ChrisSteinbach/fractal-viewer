@@ -89,29 +89,35 @@
  * | fences                 |    138 / 138 / 138 |      93 / 95 / 95 |
  * | Chrome LIT, 640x360    |    892 / 880 / 867 |   893 / 848 / 858 |
  *
- * TWO THINGS TO KNOW BEFORE RUNNING THE FIREFOX ARMS. It does not settle
- * this fixture at the DEFAULT 1280x720 inside 300 s at any group size, the
- * pre-grouping loop included, while 640x360 and 960x540 settle in 5-11 s —
- * so pass `--viewport=640x360` there (that is a standing Firefox question
- * of its own, not this gate's). AND THE CALIBRATION USED TO BE BIMODAL:
- * eight consecutive runs of this fixture calibrated 77.8, 78.3, 18.6,
- * 81.4, 37.2, 3.3, 59.0 and 67.2 ms, because the session's very FIRST
- * fence lands at a random phase of Firefox's ~100 ms polling tick while
- * every later back-to-back probe waits a near-full tick — so the minimum
- * of a run started cold was overwhelmingly that first, random-phase draw
- * rather than a stable constant (`scripts/webgpu-fence-phase.repro.mjs`
- * confirms the mechanism away from the app). The calibration now pays one
- * UNMEASURED aligning fence before any counted probe
- * (`SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES`), so every counted probe lands
- * at the same tick-aligned phase a real dispatch does. A lit FAIL whose
- * calibrated value reads well under one Firefox tick (~100 ms) still means
- * the calibration regressed — read the traced `probes=` list before
- * believing a low number.
+ * SINCE THEN FIREFOX ANSWERS WHEN ASKED (`src/app/gpu-wait.ts`; the record is
+ * docs/surface-compute-renderer.md). Its round-trip is 4.1-4.9 ms, and this
+ * gate fails when a wait costs more than 25 again. The Firefox figures above
+ * are from before that, when it did not settle this fixture at 1280x720 inside
+ * 300 s at any group size. One build, settle frame's own duration:
+ *
+ * | arm             | Firefox |  Chrome |
+ * | --------------- | ------: | ------: |
+ * | unlit, 1280x720 |  765 ms |  686 ms |
+ * | LIT, 1280x720   | 1575 ms | 1253 ms |
+ * | unlit, 640x360  |  469 ms |  420 ms |
+ * | LIT, 640x360    |  880 ms |  651 ms |
+ * | --cover4        |  481 ms |  404 ms |
+ *
+ * THE CALIBRATION USED TO BE BIMODAL THERE: eight consecutive runs of this
+ * fixture calibrated 77.8, 78.3, 18.6, 81.4, 37.2, 3.3, 59.0 and 67.2 ms,
+ * because the session's very FIRST fence lands at a random phase of Firefox's
+ * ~100 ms polling tick while every later back-to-back probe waits a near-full
+ * tick (`scripts/webgpu-fence-phase.repro.mjs` confirms the mechanism away
+ * from the app). So the calibration pays one UNMEASURED aligning fence before
+ * any counted probe (`SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES`), and the traced
+ * `probes=` list still shows it.
  *
  * EXIT CODES. 0 = the cap climbed off its floor, the session settled, and
  * fences came in under dispatches — the gate passes. 3 = the cap stayed
  * pinned at the workgroup floor across a real drain, OR every dispatch
- * paid its own fence (grouping never engaged) — the regression is back. 2 = INCONCLUSIVE: no WebGPU
+ * paid its own fence (grouping never engaged), OR a wait costs the
+ * browser's polling tick, OR the browser times its groups by the wrong
+ * clock — the regression is back. 2 = INCONCLUSIVE: no WebGPU
  * adapter, a software adapter, the session took the WebGL fragment arm, or
  * the settle never completed inside the timeout. A run that never exercised
  * the compute loop must not read as a pass. 1 = harness failure.
@@ -312,7 +318,9 @@ async function launch() {
  * the instrument because the caps live inside `runFrame`'s closure: nothing
  * on the probe surface reports a batch width. */
 function readTrace(lines) {
-  const fence = /fence calibrated ms=([\d.]+)/.exec(lines.join("\n"));
+  const fence = /fence calibrated ms=([\d.]+).*clock=(gpu|wall)/.exec(
+    lines.join("\n"),
+  );
   const caps = [];
   const litCaps = [];
   let shadeDispatches = 0;
@@ -359,6 +367,7 @@ function readTrace(lines) {
     frameMs,
     hits: Number.isFinite(hits) ? hits : null,
     fenceMs: fence ? Number(fence[1]) : null,
+    clock: fence ? fence[2] : null,
     firstCap,
     caps,
     litCaps,
@@ -547,33 +556,28 @@ async function main() {
     );
     return 3;
   }
-  // THE INSTRUMENT'S ENGAGEMENT IS A MEASURED RULE, NOT A BROWSER'S NAME:
-  // the session prices from the GPU instrument wherever its own calibrated
-  // fence round-trip is cheap enough for the after-fence resolve to be free
-  // (`SURFACE_COMPUTE_TS_FENCE_COST_MS`, transcribed below), and from the
-  // wall share otherwise. So the gate asserts the RULE in both directions
-  // on whatever browser it runs: under the ceiling with no gpu-priced group
-  // is the shipped regression (Chrome is the one that would catch it), over
-  // the ceiling with gpu-priced groups is the expensive-fence waste the
-  // rule exists to avoid (where Firefox would be). A run pinned with
-  // --ts=0/--ts=1 is the instrument's own A/B and skips both. THE FIRST
-  // VERSION OF THIS CHECK WAS NOT BROWSER-SCOPED despite its own comment,
-  // so Firefox's correct wall pricing failed every cover run (measured:
-  // ts=on, 47/47 groups wall-priced, fence 99.86 ms > 25 ms).
+  // NO BROWSER MAY MAKE A WAIT COST ITS POLLING TICK: `gpu-wait.ts` makes
+  // Firefox look for finished work, and its round-trip went from 100 ms to 5.
   const TS_FENCE_COST_MS = 25; // SURFACE_COMPUTE_FENCE_GROUP_MS / 12
-  if (TS_Q === "" && !TS_OFF && t.fenceMs !== null) {
-    if (t.fenceMs <= TS_FENCE_COST_MS && t.gpuGroups === 0) {
-      log(
-        `FAIL: fence ${t.fenceMs.toFixed(2)} ms is under the ${String(TS_FENCE_COST_MS)} ms ceiling but no group priced from the GPU instrument — the pass-duration instrument never engaged`,
-      );
-      return 3;
-    }
-    if (t.fenceMs > TS_FENCE_COST_MS && t.gpuGroups > 0) {
-      log(
-        `FAIL: fence ${t.fenceMs.toFixed(2)} ms is over the ${String(TS_FENCE_COST_MS)} ms ceiling but ${String(t.gpuGroups)} groups priced from the GPU instrument — the engagement rule did not bite`,
-      );
-      return 3;
-    }
+  if (t.fenceMs > TS_FENCE_COST_MS) {
+    log(
+      `FAIL: a fence costs ${t.fenceMs.toFixed(2)} ms — waits are paying the browser's polling tick again (src/app/gpu-wait.ts)`,
+    );
+    return 3;
+  }
+  // Chrome prices its groups from the GPU's own pass durations. Firefox has
+  // to be made to look for every reading, which took 1 s of a 3 s picture, so
+  // it stays on the wall (`SURFACE_COMPUTE_TS_FENCE_COST_MS`). A run pinned
+  // with --ts=0/--ts=1 is that instrument's own A/B and skips this.
+  const clock = BROWSER === "chrome" ? "gpu" : "wall";
+  if (
+    TS_Q === "" &&
+    (t.clock !== clock || t.gpuGroups > 0 !== (clock === "gpu"))
+  ) {
+    log(
+      `FAIL: ${BROWSER} chose the ${t.clock} clock and priced ${String(t.gpuGroups)} groups from the GPU's, where it should use the ${clock} clock`,
+    );
+    return 3;
   }
   log("PASS: the ladder climbed off its floor and the frame settled");
   return 0;

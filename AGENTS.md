@@ -326,7 +326,8 @@ Read the named file's entry before changing a module.
   `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
   `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
   `-worker-core`), `surface-block-frame`,
-  `surface-look-morph`, `surface-force-frame-key`, `render-backend`.
+  `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
+  `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `preset-morph-marks`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,

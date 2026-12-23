@@ -439,6 +439,14 @@ they say more.
   `surface-system-program.ts` and its 4D twin (`app-surface-webgl.md`),
   which took the chunk from 1.2 MB. It is precached with every other
   asset: absent offline, verdicts would fall back to the page and stall it.
+- `gpu-wait.ts` — waits for the GPU without waiting for the browser. Firefox
+  notices finished work every 100 ms or when something is submitted, so while
+  one of its queues is awaited it gets an empty submission every 4 ms. Each
+  queue is asked once whether it needs that (`gpuUnnoticed`); Chrome's do not.
+  The same answer picks Surface's clock: a browser that must be made to look
+  times its groups of jobs by the wall clock, the other by the GPU's own. Every
+  wait of `surface-compute.ts` goes through `gpuDone`
+  (`docs/surface-compute-renderer.md`).
 - `surface-look-morph.ts` — the Surface LOOK across a block leg, the
   sibling of `flame-look-morph.ts`: `surfaceLookOf(state)` projects a
   document into the scene setters' vocabulary (the SurfaceParams

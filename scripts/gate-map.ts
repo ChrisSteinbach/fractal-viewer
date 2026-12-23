@@ -848,13 +848,17 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "surface-teardown",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/surface-compute.ts", "src/fractal/surface-de-gpu.ts"],
+    modules: [
+      "src/app/surface-compute.ts",
+      "src/app/gpu-wait.ts",
+      "src/fractal/surface-de-gpu.ts",
+    ],
   },
   {
     name: "surface-fence-cost",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/surface-compute.ts"],
+    modules: ["src/app/surface-compute.ts", "src/app/gpu-wait.ts"],
   },
   // ---- Harness sheets (84) ---------------------------------------------------------
   // The sheets' exercised modules ride their OWN import closures (every sheet
