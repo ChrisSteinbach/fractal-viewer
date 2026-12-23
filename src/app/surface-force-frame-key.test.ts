@@ -61,6 +61,12 @@ function baseSpec(
 }
 
 describe("surfaceComputeForceFrameKey", () => {
+  it("tells a picture in real light from one in the ordinary light", () => {
+    expect(surfaceComputeForceFrameKey(baseSpec({ realLight: true }))).not.toBe(
+      surfaceComputeForceFrameKey(baseSpec()),
+    );
+  });
+
   it("invalidates every authored lighting edit under a parked camera", () => {
     const lighting = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
     const original = surfaceComputeForceFrameKey(baseSpec({ lighting }));

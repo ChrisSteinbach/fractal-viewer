@@ -110,6 +110,7 @@ export function surfaceLegEndOf(s: SurfaceLegDocument): SurfaceBlockLegEnd {
     balloonEcho: s.balloonEcho,
     groundPlane: s.groundPlane,
     lighting: s.surface.lighting ?? null,
+    realLight: s.surface.realLight !== undefined,
   };
 }
 
@@ -723,6 +724,7 @@ const FIXED_WORDS: Record<FixedField, string> = {
   balloon: "the balloon is on at one keyframe only. Match it",
   floor: "the floor is on at one keyframe only. Match it",
   lighting: "the number of lights differs. Use as many at both keyframes",
+  realLight: "Real light is on at one keyframe only. Match it",
   carveLevels:
     "the Menger carve's levels differ. Use the same number at both keyframes",
 };

@@ -100,7 +100,7 @@ import {
 } from "./surface-compute";
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
-import { setSurfaceLighting } from "./state";
+import { setSurfaceLighting, setSurfaceRealLight } from "./state";
 import {
   deriveSphairaGuides,
   specToScaffold,
@@ -187,6 +187,7 @@ import {
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
+import { surfaceExposureStops } from "../fractal/real-light";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
@@ -364,6 +365,7 @@ import {
   consumeIsolationHandoff,
   saveIsolationHandoff,
 } from "./isolation-handoff";
+import type { RealLightRefusal } from "./surface-lighting-controls";
 import { Ui } from "./ui";
 import type { TimelineLegVerdict } from "./ui";
 import type {
@@ -2763,7 +2765,7 @@ async function main(): Promise<void> {
     if (block === null) return;
     editSession.beginEdit("replace");
     const from = currentMorphSystem();
-    const fromLook = surfaceLookOf(state);
+    const fromLook = surfaceLookOf(state, surfaceComputeAvailable());
     state = next;
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
     dropStaleSelection();
@@ -2784,7 +2786,10 @@ async function main(): Promise<void> {
       entering: entering ? { sinceMs: now } : null,
       fromBall: admitted.fromBall,
       toBall: admitted.toBall,
-      look: surfaceLookMorph(fromLook, surfaceLookOf(state)),
+      look: surfaceLookMorph(
+        fromLook,
+        surfaceLookOf(state, surfaceComputeAvailable()),
+      ),
       arrival,
       startMs: now,
       ms: morphMs,
@@ -6401,7 +6406,7 @@ async function main(): Promise<void> {
       state.renderMode === "glass" ||
       state.renderMode === "flame" ||
       (state.renderMode === "surface" &&
-        state.surface.lighting !== undefined) ||
+        (state.surface.lighting !== undefined || scene.surfaceRealLight)) ||
       (state.renderMode === "solid" && viewIs4D)
     );
   }
@@ -7295,10 +7300,10 @@ async function main(): Promise<void> {
   // with the Timeline's leg verdicts, which judge sessions not yet entered.
   // A live OPTICS wire prefers compute too, checked at the call site where
   // the session's derived materials exist.
-  function surfaceComputeEligible(de: SurfaceDE): boolean {
+  function surfaceComputeEligible(de: SurfaceDE, doc = state): boolean {
     return surfaceComputePreferred(
       de,
-      state,
+      doc,
       surfaceComputeAvailable(),
       surfaceComputeForced,
     );
@@ -7317,6 +7322,14 @@ async function main(): Promise<void> {
     ])[0];
   }
 
+  /** Why real light cannot draw this scene here, for the panel. */
+  function realLightRefusal(): RealLightRefusal | null {
+    if (!surfaceComputeAvailable()) return "webgpu";
+    if (!surfaceActive()) return null;
+    if (surfaceRealLightFailed) return "failed";
+    return scene.surfaceSessionMaterials?.optics === true ? "glass" : null;
+  }
+
   function escapeSlotMaterials(
     patternCalibration: SurfaceNativeCalibration,
   ): SurfaceMaterialSlots | null {
@@ -7325,6 +7338,20 @@ async function main(): Promise<void> {
       [surfaceForwardSlot(state.transforms)],
       patternCalibration,
     );
+  }
+
+  /** Draw the parked view again under the document's new light. */
+  function restartSurfaceLight(): void {
+    surfaceComputeRenderer?.cancel();
+    surfaceComputeForceKey = null;
+    surfaceSettled = false;
+    surfaceComputeSettledRayCensus = null;
+    surfaceLightingVisibility = null;
+    surfaceSettlePending = false;
+    scene.abandonSurfaceSettle();
+    scene.abandonSurfacePreview();
+    scene.setSurfaceParams(state.surface);
+    scene.invalidate();
   }
 
   function teardownSurfaceCompute(): void {
@@ -7338,6 +7365,7 @@ async function main(): Promise<void> {
     surfaceComputePreviewProgress = null;
     surfaceComputeSettledRayCensus = null;
     surfaceLightingVisibility = null;
+    surfaceRealLightFailed = false;
     scene.exitSurfaceComputeSession();
     updateSoftwareRendererNote();
   }
@@ -7369,6 +7397,10 @@ async function main(): Promise<void> {
   }
 
   let sessionOpticsBackend: "sphereInversion" | undefined;
+  /** Real light broke down on this session's device. */
+  let surfaceRealLightFailed = false;
+  /** Without real light this session would run on WebGL. */
+  let surfaceComputeForRealLight = false;
 
   // The compute path's first-frame gate — the compile gate's twin, one
   // async resource over: device + pipeline instead of a GLSL link. Same
@@ -7461,6 +7493,14 @@ async function main(): Promise<void> {
           }.`,
         );
         updateSoftwareRendererNote();
+        renderer.onRealLightFailed = () => {
+          if (surfaceComputeRenderer !== renderer) return;
+          surfaceRealLightFailed = true;
+          scene.failSurfaceRealLight();
+          refreshUi();
+        };
+        if (scene.surfaceRealLight)
+          renderer.prepareRealLight(fourDView.sliceThickness > 0);
         renderer.onLost = () => {
           if (surfaceComputeRenderer !== renderer) return;
           console.warn(
@@ -7864,11 +7904,18 @@ async function main(): Promise<void> {
         ) {
           surfaceBlankNotice();
         }
+        const { realLight } = frame;
         console.debug(
           `Surface compute settle ${String(frame.width)}x${String(frame.height)}: ` +
             `${frame.wallMs.toFixed(0)}ms wall, ${String(frame.passes)} passes, ` +
             `hit ${String(frame.counts.hit)} / miss ${String(frame.counts.miss)} / ` +
-            `exhausted ${String(frame.counts.exhausted)}`,
+            `exhausted ${String(frame.counts.exhausted)}` +
+            (realLight
+              ? `; real light: copy ${realLight.copyMs.toFixed(0)}ms, ` +
+                `view ${realLight.viewMs.toFixed(0)}ms, ` +
+                `light ${realLight.lightMs.toFixed(0)}ms, ` +
+                `longest job ${realLight.worstMs.toFixed(0)}ms (${realLight.worstJob})`
+              : ""),
         );
       }
     } catch (error: unknown) {
@@ -9698,7 +9745,12 @@ async function main(): Promise<void> {
             ifsShadeSlots(de),
             de.patternCalibration,
           );
-          if (surfaceComputeAvailable() && surfaceComputeEligible(de)) {
+          const compute =
+            surfaceComputeAvailable() && surfaceComputeEligible(de);
+          surfaceComputeForRealLight =
+            compute &&
+            !surfaceComputeEligible(de, setSurfaceRealLight(state, undefined));
+          if (compute) {
             // The WebGPU compute path: no GLSL system upload — the fold
             // variant must never compile here (its ~25s Mesa link and the
             // kernel-confirmed i915 preemption hang at entry are what this
@@ -10833,6 +10885,7 @@ async function main(): Promise<void> {
     }
     ui.setPointsViewLayout(pointsViewLayout);
     ui.setPointsAxisProjection(pointsAxisProjection);
+    ui.setRealLightRefusal(realLightRefusal());
     ui.updateLabels(state);
     refreshSurfaceLightGuides();
     scene.setPointsAxisProjection(pointsAxisProjection);
@@ -15548,23 +15601,40 @@ async function main(): Promise<void> {
         if (changedVariant) enterSurfaceSession();
         else if (before && lighting && surfaceLightingEqual(before, lighting)) {
           // The exposure alone: the picture on screen is developed again.
-          scene.setSurfaceExposure(resolveSurfaceExposure(lighting.exposure));
-        } else {
-          surfaceComputeRenderer?.cancel();
-          surfaceComputeForceKey = null;
-          surfaceSettled = false;
-          surfaceComputeSettledRayCensus = null;
-          surfaceLightingVisibility = null;
-          surfaceSettlePending = false;
-          scene.abandonSurfaceSettle();
-          scene.abandonSurfacePreview();
-          scene.setSurfaceParams(state.surface);
-          scene.invalidate();
-        }
+          scene.setSurfaceExposure(
+            resolveSurfaceExposure(
+              surfaceExposureStops(state.surface, scene.surfaceRealLight),
+            ),
+          );
+        } else restartSurfaceLight();
       }
       if (phase === "commit") editSession.flush();
       ui.updateLabels(state);
       refreshSurfaceLightGuides();
+    },
+    // Real light is what the finished picture is drawn with; the previews and
+    // everything compiled for them stay. A session it moves to the other
+    // engine starts over there.
+    onSurfaceRealLight: (realLight, phase) => {
+      stopShows({ notify: true });
+      editSession.beginEdit("tweak");
+      const before = state.surface.realLight;
+      state = setSurfaceRealLight(state, realLight);
+      if (surfaceActive()) {
+        const engineMoves = realLight
+          ? surfaceComputeRenderer === null && surfaceComputeAvailable()
+          : surfaceComputeForRealLight;
+        if (before && realLight) {
+          scene.setSurfaceExposure(
+            resolveSurfaceExposure(
+              surfaceExposureStops(state.surface, scene.surfaceRealLight),
+            ),
+          );
+        } else if (engineMoves) enterSurfaceSession();
+        else restartSurfaceLight();
+      }
+      if (phase === "commit") editSession.flush();
+      ui.updateLabels(state);
     },
     onSurfaceLightingStarter: (id) => {
       void loadSceneSnapshot(
@@ -16199,12 +16269,16 @@ async function main(): Promise<void> {
         // Silent through pass 1, which is the frame this row has always
         // described; from pass 2 it says why the percentage is still climbing
         // under an image that already looks finished.
+        // Real light counts its own steps, so there it names itself instead.
         detail:
-          preview === null &&
-          surfaceComputeSettleSample !== null &&
-          surfaceComputeSettleSample > 1
-            ? `antialiasing pass ${String(surfaceComputeSettleSample)}/${String(surfaceComputeSettleSamples)}`
-            : undefined,
+          preview !== null
+            ? undefined
+            : scene.surfaceRealLight
+              ? "real light"
+              : surfaceComputeSettleSample !== null &&
+                  surfaceComputeSettleSample > 1
+                ? `antialiasing pass ${String(surfaceComputeSettleSample)}/${String(surfaceComputeSettleSamples)}`
+                : undefined,
         pct: formatRenderPercent(fraction),
         // The Skip button, on the engine it was originally reasoned would
         // never show one: a completion pass is a preview with a full render

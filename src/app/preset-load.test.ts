@@ -81,12 +81,17 @@ describe("presetLoadState", () => {
   it("keeps the user's balloon echo and Surface lighting", () => {
     const state = initialState(true);
     state.balloonEcho = true;
-    state.surface = { ...state.surface, lighting: DEFAULT_SURFACE_LIGHTING };
+    state.surface = {
+      ...state.surface,
+      lighting: DEFAULT_SURFACE_LIGHTING,
+      realLight: { exposure: 1.5 },
+    };
 
     const loaded = presetLoadState(state, "menger");
 
     expect(loaded.balloonEcho).toBe(true);
     expect(loaded.surface.lighting).toEqual(state.surface.lighting);
+    expect(loaded.surface.realLight).toEqual({ exposure: 1.5 });
   });
 
   it("lands a trap preset's color source on its trap", () => {

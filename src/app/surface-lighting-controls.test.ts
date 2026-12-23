@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { SurfaceLightingControls } from "./surface-lighting-controls";
 import { fromSnapshot } from "./persist";
-import { initialState, setSurfaceLighting } from "./state";
+import {
+  initialState,
+  setSurfaceLighting,
+  setSurfaceRealLight,
+  type AppState,
+} from "./state";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import { pentatope } from "../fractal/presets";
 import {
@@ -22,7 +27,8 @@ function mount(
   note.id = "surfaceAuthoredLightingNote";
   document.body.append(note, host);
   const onEdit = vi.fn();
-  const controls = new SurfaceLightingControls(host, note, onEdit);
+  const onRealLight = vi.fn();
+  const controls = new SurfaceLightingControls(host, note, onEdit, onRealLight);
   const state = setSurfaceLighting(
     fromSnapshot(
       createSurfaceLightingStarter("cathedral"),
@@ -33,7 +39,7 @@ function mount(
   state.renderMode = "surface";
   controls.sync(state);
   const input = (id: string) => document.getElementById(id) as HTMLInputElement;
-  return { controls, state, host, note, onEdit, input };
+  return { controls, state, host, note, onEdit, onRealLight, input };
 }
 
 describe("Surface lighting authoring controls", () => {
@@ -54,7 +60,10 @@ describe("Surface lighting authoring controls", () => {
       expect(number.getAttribute("aria-label")).toContain("exact value");
       expect(number.getAttribute("aria-describedby")).toContain(note.id);
     }
-    controls.sync({ ...state, renderMode: "solid" });
+    controls.sync({
+      ...setSurfaceRealLight(state, {}),
+      renderMode: "solid",
+    });
     expect(note.textContent).toContain("Switch to Points");
     for (const control of host.querySelectorAll<
       HTMLInputElement | HTMLSelectElement
@@ -258,9 +267,9 @@ describe("Surface lighting authoring controls", () => {
     expect(onEdit).toHaveBeenLastCalledWith(undefined, "commit");
     controls.sync(setSurfaceLighting(state, undefined));
     expect(input("surfaceRigEnabled").checked).toBe(false);
-    expect(
-      host.querySelector('input[type="range"]')?.closest(".hidden"),
-    ).not.toBeNull();
+    for (const range of host.querySelectorAll('input[type="range"]')) {
+      expect(range.closest(".hidden")).not.toBeNull();
+    }
   });
 
   it("does not emit edits from dormant controls", () => {
@@ -272,5 +281,118 @@ describe("Surface lighting authoring controls", () => {
     );
     expect(onEdit).not.toHaveBeenCalled();
     expect(state.surface.lighting!.lights[0].intensity).toBe(7);
+  });
+});
+
+describe("the Real light switch", () => {
+  /** A scene without a rig of its own, so the sun lights it. */
+  function mountSunlit(edit: (state: AppState) => AppState = (state) => state) {
+    const mounted = mount();
+    const state = {
+      ...edit(initialState(false)),
+      renderMode: "surface" as const,
+    };
+    mounted.controls.sync(state);
+    return { ...mounted, state };
+  }
+  const change = (el: HTMLInputElement, edit: Partial<HTMLInputElement>) => {
+    Object.assign(el, edit);
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const shown = (el: Element) => el.closest(".hidden") === null;
+
+  it("switches on with an empty block and off by removing it", () => {
+    const { controls, state, onRealLight, input } = mountSunlit();
+    expect(input("surfaceRealLight").checked).toBe(false);
+
+    change(input("surfaceRealLight"), { checked: true });
+    expect(onRealLight).toHaveBeenLastCalledWith({}, "commit");
+
+    controls.sync(setSurfaceRealLight(state, { exposure: 1.5 }));
+    expect(input("surfaceRealLight").checked).toBe(true);
+    change(input("surfaceRealLight"), { checked: false });
+    expect(onRealLight).toHaveBeenLastCalledWith(undefined, "commit");
+  });
+
+  it("writes an exposure once its slider moves, and drops it back at 0", () => {
+    const { controls, state, onRealLight, input } = mountSunlit();
+    expect(shown(input("surfaceRealLightExposure"))).toBe(false);
+    controls.sync(setSurfaceRealLight(state, {}));
+    expect(shown(input("surfaceRealLightExposure"))).toBe(true);
+
+    change(input("surfaceRealLightExposureNumber"), { value: "0.7" });
+    expect(onRealLight).toHaveBeenLastCalledWith({ exposure: 0.7 }, "commit");
+
+    controls.sync(setSurfaceRealLight(state, { exposure: 0.7 }));
+    change(input("surfaceRealLightExposureNumber"), { value: "0" });
+    expect(onRealLight).toHaveBeenLastCalledWith({}, "commit");
+  });
+
+  it("shows a lamp-lit scene its own exposure, at the one the picture uses", () => {
+    const { controls, state, onEdit, input } = mount(DEFAULT_SURFACE_LIGHTING);
+    controls.sync(setSurfaceRealLight(state, {}));
+
+    expect(shown(input("surfaceRealLightExposure"))).toBe(false);
+    expect(shown(input("surfaceRigExposureEnabled"))).toBe(false);
+    expect(shown(input("surfaceRigExposure"))).toBe(true);
+    expect(input("surfaceRigExposure").value).toBe("1");
+
+    change(input("surfaceRigExposureNumber"), { value: "2" });
+    expect(onEdit.mock.lastCall![0].exposure).toBe(2);
+  });
+
+  it("rests the classic material defaults, which bounced light has no use for", () => {
+    const { controls, state, host, input } = mount();
+    expect(input("surfaceRigSpecular").disabled).toBe(false);
+
+    controls.sync(setSurfaceRealLight(state, {}));
+
+    for (const id of ["AmbientRed", "Specular", "Roughness"]) {
+      expect(input(`surfaceRig${id}`).disabled).toBe(true);
+      expect(input(`surfaceRig${id}Number`).disabled).toBe(true);
+    }
+    expect(input("surfaceRigKeyIntensity").disabled).toBe(false);
+    expect(host.textContent).toContain(
+      "Real light uses bounced light and each transform's finish instead.",
+    );
+  });
+
+  it.each([
+    ["webgpu", "needs WebGPU"],
+    ["glass", "glass keeps its own light"],
+    ["failed", "could not run"],
+  ] as const)(
+    "greys out beside its reason when refused (%s)",
+    (refusal, says) => {
+      const { controls, state, onRealLight, input } = mountSunlit((s) =>
+        setSurfaceRealLight(s, {}),
+      );
+      expect(controls.real).toBe(true);
+
+      controls.setRealLightRefusal(refusal);
+      controls.sync(state);
+
+      const reason = document.getElementById("surfaceRealLightReason")!;
+      expect(reason.textContent).toContain(says);
+      expect(shown(reason)).toBe(true);
+      expect(input("surfaceRealLight").disabled).toBe(true);
+      // The scene still asks for it, and gets it where it can run.
+      expect(input("surfaceRealLight").checked).toBe(true);
+      expect(controls.real).toBe(false);
+      expect(shown(input("surfaceRealLightExposure"))).toBe(false);
+      change(input("surfaceRealLight"), { checked: false });
+      expect(onRealLight).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["points", false],
+    ["surface", false],
+    ["flame", true],
+    ["solid", true],
+  ] as const)("in %s mode its switch is disabled: %s", (mode, disabled) => {
+    const { controls, state, input } = mountSunlit();
+    controls.sync({ ...state, renderMode: mode });
+    expect(input("surfaceRealLight").disabled).toBe(disabled);
   });
 });

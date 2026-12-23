@@ -61,6 +61,7 @@ import {
   surfaceExposureBlend,
 } from "../fractal/surface-exposure";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
+import { surfaceExposureStops } from "../fractal/real-light";
 import { resolveSurfaceLighting } from "../fractal/surface-lighting";
 import type {
   SurfaceDiskLight,
@@ -98,12 +99,17 @@ export interface SurfaceLook {
   balloonLUT: Float32Array | null;
 }
 
-/** The look `state` shows: what a leg's two ends are taken through. */
-export function surfaceLookOf(state: AppState): SurfaceLook {
+/** The look `state` shows: what a leg's two ends are taken through. Real light
+ * develops it only where WebGPU can draw that. */
+export function surfaceLookOf(
+  state: AppState,
+  computeAvailable = true,
+): SurfaceLook {
   const balloonPalette = resolveBalloonPalette(state);
+  const real = computeAvailable && state.surface.realLight !== undefined;
   return {
     surface: state.surface,
-    exposure: resolveSurfaceExposure(state.surface.lighting?.exposure),
+    exposure: resolveSurfaceExposure(surfaceExposureStops(state.surface, real)),
     colorLUT: surfaceColorLUT(state),
     fogDensity: state.fogDensity,
     fogTint: hexToRgb01(state.fogTint),

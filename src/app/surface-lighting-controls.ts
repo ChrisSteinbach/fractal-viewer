@@ -1,5 +1,5 @@
-/** Scene / Look authoring for the shared displayed-space lighting rig.
- * Document lifetime; Surface consumes it in 3D/4D (all session kinds).
+/** Scene / Look authoring for real light and the displayed-space lighting rig.
+ * Document lifetime; Surface consumes them in 3D/4D (all session kinds).
  * Points edits update placement guides live and apply on next Surface entry;
  * Surface edits restart convergence, except the camera exposure, which
  * recolors the finished picture; Flame/Solid refuse edits. See
@@ -8,6 +8,10 @@
  * Convenience ranges expand around imported values; only an explicit edit
  * changes the document. Every range uses the panel's exact-number companion. */
 import { hexToRgb, rgbToHex } from "../fractal/palette";
+import {
+  REAL_LIGHT_LAMP_STOPS,
+  type SurfaceRealLight,
+} from "../fractal/real-light";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
@@ -19,6 +23,8 @@ import { enhanceRangeWithNumber } from "./range-number-control";
 import type { AppState } from "./state";
 
 type Phase = "input" | "commit";
+/** Lowest, highest, step. */
+type Bounds = [number, number, number];
 type RigEdit = (rig: SurfaceLighting, value: number) => void;
 
 const colorToHex = (rgb: Vec3): string =>
@@ -47,10 +53,25 @@ function aimedNormal(azimuth: number, elevation: number): Vec3 {
   return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 }
 
+/** Why real light cannot draw the scene here. */
+export type RealLightRefusal = "webgpu" | "glass" | "failed";
+const REAL_LIGHT_REASONS: Record<RealLightRefusal, string> = {
+  webgpu: "Real light needs WebGPU, which this browser does not provide.",
+  glass: "This scene's glass keeps its own light.",
+  failed: "Real light could not run here, so the ordinary light stays.",
+};
+const MATERIAL_HINT =
+  "These material defaults affect Classic finishes. Authored per-transform finishes keep their own appearance.";
+const REAL_MATERIAL_HINT =
+  "Real light uses bounced light and each transform's finish instead.";
+
 /** Where the camera exposure starts when it is first switched on. The curve
  * deepens shadows, so at 0 stops a dim room gets darker instead: Menger
  * cathedral goes from 20% near black to 31%. One stop makes that 15%. */
 const FIRST_STOPS = 1;
+
+/** Every camera exposure slider's range. */
+const STOPS: Bounds = [-3, 5, 0.1];
 
 export class SurfaceLightingControls {
   private readonly doc: Document;
@@ -60,6 +81,9 @@ export class SurfaceLightingControls {
   private stops = FIRST_STOPS;
   private enabled = false;
   private active = false;
+  /** What the document asks for; {@link real} is whether it gets it. */
+  private realLight: SurfaceRealLight | undefined;
+  private refusal: RealLightRefusal | null = null;
   private readonly enable: HTMLInputElement;
   private readonly body: HTMLElement;
   private readonly syncers: (() => void)[] = [];
@@ -71,8 +95,13 @@ export class SurfaceLightingControls {
       value: SurfaceLighting | undefined,
       phase: Phase,
     ) => void,
+    private readonly onRealLight: (
+      value: SurfaceRealLight | undefined,
+      phase: Phase,
+    ) => void,
   ) {
     this.doc = host.ownerDocument;
+    this.addRealLight();
     this.enable = this.checkbox(host, "surfaceRigEnabled", "Authored lights");
     this.enable.addEventListener("change", () => {
       if (!this.active) return;
@@ -134,8 +163,9 @@ export class SurfaceLightingControls {
       exposure,
       "surfaceRigExposure",
       "Exposure (stops)",
-      [-3, 5, 0.1],
-      () => this.draft.exposure ?? this.stops,
+      STOPS,
+      () =>
+        this.draft.exposure ?? (this.real ? REAL_LIGHT_LAMP_STOPS : this.stops),
       (rig, value) => {
         rig.exposure = value;
         this.stops = value;
@@ -148,7 +178,9 @@ export class SurfaceLightingControls {
     this.syncers.push(() => {
       exposed.checked = this.draft.exposure !== undefined;
       exposed.disabled = !this.canEdit();
-      exposure.classList.toggle("hidden", !exposed.checked);
+      // Real light has no other last step to offer.
+      exposed.parentElement?.classList.toggle("hidden", this.real);
+      exposure.classList.toggle("hidden", !this.real && !exposed.checked);
     });
 
     for (const [index, name] of ["Key", "Rim"].entries()) {
@@ -186,6 +218,7 @@ export class SurfaceLightingControls {
             angles[axis] = value;
             rig.lights[index].normal = aimedNormal(angles[0], angles[1]);
           },
+          undefined,
           3,
         );
       }
@@ -225,6 +258,7 @@ export class SurfaceLightingControls {
     }
 
     const material = this.detail(this.body, "Ambient fill and material");
+    const classic = (): boolean => this.canEdit() && !this.real;
     for (const [axis, label] of ["Red", "Green", "Blue"].entries()) {
       this.numeric(
         material,
@@ -235,6 +269,7 @@ export class SurfaceLightingControls {
         (rig, value) => {
           rig.ambient[axis] = value;
         },
+        classic,
       );
     }
     this.numeric(
@@ -246,6 +281,7 @@ export class SurfaceLightingControls {
       (rig, value) => {
         rig.specular = value;
       },
+      classic,
     );
     this.numeric(
       material,
@@ -256,19 +292,76 @@ export class SurfaceLightingControls {
       (rig, value) => {
         rig.roughness = value;
       },
+      classic,
     );
-    this.hint(
-      material,
-      "These material defaults affect Classic finishes. Authored per-transform finishes keep their own appearance.",
-    );
+    const materialHint = this.hint(material, MATERIAL_HINT);
+    this.syncers.push(() => {
+      materialHint.textContent = this.real ? REAL_MATERIAL_HINT : MATERIAL_HINT;
+    });
 
     this.refresh();
+  }
+
+  /** Whether real light draws this scene's finished Surface pictures. */
+  get real(): boolean {
+    return this.realLight !== undefined && this.refusal === null;
+  }
+
+  /** Shown at the next {@link sync}. */
+  setRealLightRefusal(refusal: RealLightRefusal | null): void {
+    this.refusal = refusal;
+  }
+
+  private addRealLight(): void {
+    const enable = this.checkbox(this.host, "surfaceRealLight", "Real light");
+    const reason = this.hint(this.host, "");
+    reason.id = "surfaceRealLightReason";
+    enable.setAttribute(
+      "aria-describedby",
+      `${reason.id} surfaceRealLightHint`,
+    );
+    const hint = this.hint(
+      this.host,
+      "Sunlight, sky and bounced light, as in a photograph. Finished pictures only; previews stay simple.",
+    );
+    hint.id = "surfaceRealLightHint";
+    enable.addEventListener("change", () => {
+      if (!this.active || this.refusal !== null) return;
+      // Off drops the block, and with it the exposure.
+      this.realLight = enable.checked ? {} : undefined;
+      this.onRealLight(this.realLight, "commit");
+      this.refresh();
+    });
+    const exposure = this.doc.createElement("div");
+    this.host.appendChild(exposure);
+    this.range(
+      exposure,
+      "surfaceRealLightExposure",
+      "Exposure (stops)",
+      STOPS,
+      () => this.realLight?.exposure ?? 0,
+      (value, phase) => {
+        this.realLight = value === 0 ? {} : { exposure: value };
+        this.onRealLight({ ...this.realLight }, phase);
+      },
+      () => this.active && this.real,
+    );
+    this.syncers.push(() => {
+      enable.checked = this.realLight !== undefined;
+      enable.disabled = !this.active || this.refusal !== null;
+      reason.textContent =
+        this.refusal === null ? "" : REAL_LIGHT_REASONS[this.refusal];
+      reason.classList.toggle("hidden", this.refusal === null);
+      // A scene with its own lamps keeps its exposure beside them.
+      exposure.classList.toggle("hidden", !this.real || this.enabled);
+    });
   }
 
   sync(state: AppState): void {
     this.active =
       state.renderMode === "surface" || state.renderMode === "points";
     this.enabled = state.surface.lighting !== undefined;
+    this.realLight = state.surface.realLight;
     if (state.surface.lighting) {
       const shown = this.draft;
       this.draft = cloneSurfaceLighting(state.surface.lighting);
@@ -315,11 +408,12 @@ export class SurfaceLightingControls {
     return detail;
   }
 
-  private hint(parent: HTMLElement, text: string): void {
+  private hint(parent: HTMLElement, text: string): HTMLElement {
     const hint = this.doc.createElement("p");
     hint.className = "flame-hint";
     hint.textContent = text;
     parent.appendChild(hint);
+    return hint;
   }
 
   private checkbox(
@@ -338,13 +432,40 @@ export class SurfaceLightingControls {
     return input;
   }
 
+  /** One number of the rig. */
   private numeric(
     parent: HTMLElement,
     id: string,
     title: string,
-    bounds: [number, number, number],
+    bounds: Bounds,
     read: () => number,
     edit: RigEdit,
+    canEdit = (): boolean => this.canEdit(),
+    precision = 12,
+  ): void {
+    this.range(
+      parent,
+      id,
+      title,
+      bounds,
+      read,
+      (value, phase) => {
+        edit(this.draft, value);
+        this.emit(phase);
+      },
+      canEdit,
+      precision,
+    );
+  }
+
+  private range(
+    parent: HTMLElement,
+    id: string,
+    title: string,
+    bounds: Bounds,
+    read: () => number,
+    write: (value: number, phase: Phase) => void,
+    canEdit: () => boolean,
     precision = 12,
   ): void {
     const row = this.doc.createElement("div");
@@ -363,9 +484,7 @@ export class SurfaceLightingControls {
     row.append(label, range);
     parent.appendChild(row);
     const update = (value: number, phase: Phase): void => {
-      if (!this.canEdit()) return;
-      edit(this.draft, value);
-      this.emit(phase);
+      if (canEdit()) write(value, phase);
     };
     const numeric = enhanceRangeWithNumber(range, {
       min: Number(range.min),
@@ -392,7 +511,7 @@ export class SurfaceLightingControls {
         step: bounds[2],
       });
       numeric.setValue(value);
-      numeric.setDisabled(!this.canEdit());
+      numeric.setDisabled(!canEdit());
       // Keep direct authored values exact. Longer imported/typed values
       // receive a full-width field instead of scrolling inside an 88px slot.
       const decimals = (String(value).split(".")[1] ?? "").length;

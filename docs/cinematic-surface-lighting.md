@@ -1,5 +1,8 @@
 # Cinematic Surface lighting
 
+Light that bounces, with a sun and a sky, is the **Real light** switch, on top
+of this page's lamps and camera exposure: `docs/surface-real-light.md`.
+
 ## CAMERA EXPOSURE — 22 December 2026
 
 **A lighting rig may carry a camera exposure. It replaces the last step, from

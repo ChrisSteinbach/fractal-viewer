@@ -33,6 +33,9 @@ Three.js, and Vite, and packaged as an installable, offline-capable PWA.
   with an optional shadow-catching **Floor** underneath and a **Balloon**
   mode that encloses the scene in its own sphere-inverted echo, the
   fractal's shadows falling on the cave wall around it.
+- **Real light** — a switch that lights a finished Surface picture, 3D or 4D,
+  the way a photograph is lit: a warm sun, a soft sky and light that bounces
+  from wall to wall, or the scene's own lamps. It needs WebGPU.
 - **Presets** — two dozen systems, from the Sierpinski tetrahedron and Menger
   sponge to icosahedron and dodecahedron flakes, fractal-flame classics, the
   Mandelbox, and a 4D group of tumbling polytope fractals.

@@ -2814,6 +2814,16 @@ describe("surfaceComputePreferred", () => {
     ).toBe(true);
   });
 
+  it("sends a scene in real light to compute", () => {
+    const transforms = mengerSponge();
+    const doc = docOf(transforms);
+    doc.surface = { ...doc.surface, realLight: {} };
+
+    expect(
+      surfaceComputePreferred(buildSurfaceDE(transforms), doc, true, false),
+    ).toBe(true);
+  });
+
   it("obeys the ?surfacecompute hatch", () => {
     const transforms = mengerSponge();
 

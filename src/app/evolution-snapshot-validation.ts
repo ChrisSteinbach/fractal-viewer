@@ -50,6 +50,7 @@ import {
   type SurfaceDiskLight,
   type SurfaceLighting,
 } from "../fractal/surface-lighting";
+import type { SurfaceRealLight } from "../fractal/real-light";
 import { SHAPE_TRAP_GEOMETRY_LEVEL_MAX } from "../fractal/shape-trap";
 import { TILING_GROUPS } from "../fractal/tiling";
 import type { FiniteTilingSpec, LatticeTilingSpec } from "../fractal/tiling";
@@ -415,6 +416,7 @@ const SOLID_FIELDS = {
 } satisfies Fields<SolidParams>;
 const SURFACE_FIELDS = {
   lighting: true,
+  realLight: true,
   antialiasSamples: true,
   depthOfField: true,
   lightAzimuth: true,
@@ -1514,6 +1516,13 @@ function surface(
   const entry = object(value, path, SURFACE_FIELDS);
   if (entry.lighting !== undefined)
     surfaceLighting(entry.lighting, `${path}.lighting`);
+  if (entry.realLight !== undefined) {
+    const real = object(entry.realLight, `${path}.realLight`, {
+      exposure: true,
+    } satisfies Fields<SurfaceRealLight>);
+    if (real.exposure !== undefined)
+      finite(real.exposure, `${path}.realLight.exposure`);
+  }
   const samples = finite(
     required(entry, "antialiasSamples", path),
     `${path}.antialiasSamples`,

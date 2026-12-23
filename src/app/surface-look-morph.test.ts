@@ -293,6 +293,20 @@ describe("surfaceLookMorph lighting rig", () => {
     expect(look(0.5).surface.lighting).toBe(one);
   });
 
+  it("takes real light through its own exposure, where it can be drawn", () => {
+    const from = stateWith({}, { realLight: {} });
+    const to = stateWith({}, { realLight: { exposure: 2 } });
+    const classic = surfaceLookOf(stateWith()).exposure;
+
+    const look = surfaceLookMorph(surfaceLookOf(from), surfaceLookOf(to));
+
+    const [dark, middle, bright] = [0, 0.5, 1].map((t) => look(t).exposure);
+    expect(dark).not.toEqual(classic);
+    expect(middle).not.toEqual(dark);
+    expect(middle).not.toEqual(bright);
+    expect(surfaceLookOf(to, false).exposure).toEqual(classic);
+  });
+
   it("fades a camera exposure in from a classic keyframe instead of jumping", () => {
     const rig = rigWith({});
     const from = surfaceLookOf(stateWith({}, { lighting: rig }));
