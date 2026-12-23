@@ -5,6 +5,10 @@ server in a real browser) and the harness-sheet conventions. These paragraphs
 moved word for word out of `AGENTS.md`'s Commands section when the file was
 split to fit smaller context windows. `AGENTS.md` keeps the npm commands, the
 X-cookie and quiet-machine rules, and a one-line index of these gates.
+Arguments are `--key=value`. The gates that read theirs through
+`scripts/lib/gate-args.mjs` stop at one they do not know: an address without its
+`--url=` used to be passed over, and the gate tested another build on its default
+port.
 
 The escape-time family's in-app gate (not an npm script — it drives a
 real build in a real browser): `npm run build && npm run preview &` then

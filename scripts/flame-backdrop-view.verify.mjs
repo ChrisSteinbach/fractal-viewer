@@ -27,6 +27,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { gateArgs } from "./lib/gate-args.mjs";
 import { sidewaysShift } from "./lib/picture-shift.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import {
@@ -38,12 +39,7 @@ import {
   waitSettled,
 } from "./lib/sphere-inversion-gate.mjs";
 
-const args = new Map(
-  process.argv.slice(2).map((arg) => {
-    const [key, ...pieces] = arg.replace(/^--/, "").split("=");
-    return [key, pieces.length ? pieces.join("=") : true];
-  }),
-);
+const args = gateArgs(["url", "mode", "timeout"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
   /\/+$/,
   "",
