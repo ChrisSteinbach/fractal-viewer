@@ -1,4 +1,5 @@
 import {
+  createLearningPreviewGovernor,
   createPreviewGovernor,
   createRenderTierScheduler,
   previewMaxDepth,
@@ -347,5 +348,176 @@ describe("createRenderTierScheduler", () => {
     tier.frame(1000, true);
     tier.reset();
     expect(tier.frame(1000 + TIER_SETTLE_MS, false)).toBeNull();
+  });
+});
+
+describe("createLearningPreviewGovernor", () => {
+  /** Repeatable noise between 0.9 and 1.1. */
+  const noise = (seed = 7): (() => number) => {
+    let s = seed;
+    return () => 0.9 + 0.2 * ((s = (s * 16807) % 2147483647) / 2147483647);
+  };
+  /** The scales of `count` pictures, each of which takes `cost(area, i)` ms. */
+  const run = (
+    cost: (area: number, i: number) => number,
+    count = 400,
+    governor = createLearningPreviewGovernor(),
+    seed?: number,
+  ): number[] => {
+    const shake = noise(seed);
+    return Array.from({ length: count }, (_, i) => {
+      const { scale } = governor;
+      governor.sample(cost(scale * scale, i) * shake());
+      return scale;
+    });
+  };
+  const last = (scales: number[]): number => scales.at(-1)!;
+  /** Whether nearly all of the second half has the last picture's scale: now
+   * and then it tries a finer one again. */
+  const settled = (scales: number[]): boolean => {
+    const later = scales.slice(scales.length / 2);
+    const same = later.filter((scale) => scale === last(scales)).length;
+    return same > 0.9 * later.length;
+  };
+
+  it("starts on the shipped preview scale", () => {
+    expect(createLearningPreviewGovernor().scale).toBe(PREVIEW_START_SCALE);
+  });
+
+  it("keeps its pictures sharp where small ones are no quicker", () => {
+    // What a 4D sponge takes: the slowest ray, at any size. A noisy moment
+    // may send it down now and then.
+    const later = Array.from({ length: 40 }, (_, i) =>
+      run((area) => 85 + 60 * area, 400, undefined, 1000 + 7 * i).slice(100),
+    ).flat();
+    const mean = later.reduce((sum, scale) => sum + scale, 0) / later.length;
+    expect(mean).toBeGreaterThan(0.6);
+    const coarse = later.filter((scale) => scale < 0.4);
+    expect(coarse.length).toBeLessThan(0.1 * later.length);
+  });
+
+  it("tries a finer size first unless its pictures are really slow", () => {
+    // A turn of a 4D shape: a copy, and a wait that no size shortens.
+    const governor = createLearningPreviewGovernor();
+    const scales = Array.from({ length: 45 }, () => {
+      const { scale } = governor;
+      governor.sample(20 + 17 + 3 * scale * scale, { fixedMs: 20 });
+      return scale;
+    });
+    expect(Math.min(...scales)).toBe(PREVIEW_START_SCALE);
+    expect(last(scales)).toBe(1);
+  });
+
+  it("finds out what size buys before it gives up most of the pixels", () => {
+    // A view so slow that its first pictures alone would call for the
+    // smallest there are, which are hardly quicker.
+    const scales = run((area) => 250 + 800 * area, 40);
+    expect(Math.min(...scales)).toBe(0.15);
+    expect(scales.filter((scale) => scale === 0.15)).toHaveLength(1);
+  });
+
+  it("stops where the pixels begin to count", () => {
+    const scales = run((area) => Math.max(100, 400 * area));
+    expect(last(scales)).toBe(0.55);
+    expect(settled(scales)).toBe(true);
+  });
+
+  it("takes the size that fits where time follows the pixels", () => {
+    for (const [perPicture, scale] of [
+      [20, 1],
+      [80, 0.55],
+      [280, 0.3],
+      [600, 0.22],
+      [20_000, 0.07],
+    ]) {
+      const scales = run((area) => perPicture * area);
+      expect(last(scales)).toBe(scale);
+      expect(settled(scales)).toBe(true);
+    }
+  });
+
+  it("does not go so coarse that little is left to see, just to save time", () => {
+    // 41 ms at 0.1, and 67 at the next size.
+    const scales = run((area) => 3000 * area);
+    expect(last(scales)).toBe(0.15);
+    expect(settled(scales)).toBe(true);
+  });
+
+  it("comes down within three pictures on a very slow device", () => {
+    expect(run((area) => 20_000 * area, 4).at(-1)).toBe(0.07);
+  });
+
+  it("goes back up at once when coming down has not helped there", () => {
+    const governor = createLearningPreviewGovernor();
+    const scales = Array.from({ length: 5 }, () => {
+      const { scale } = governor;
+      governor.sample(2000);
+      return scale;
+    });
+    expect(scales).toEqual([0.3, 0.3, 0.15, 0.3, 0.4]);
+  });
+
+  it("follows a view whose pictures become slow, and quick again", () => {
+    const governor = createLearningPreviewGovernor();
+    const light = (area: number): number => 5 + 20 * area;
+    const heavy = (area: number): number => 5 + 400 * area;
+    expect(last(run(light, 300, governor))).toBe(1);
+    const down = run(heavy, 300, governor);
+    expect(last(down)).toBeLessThanOrEqual(0.22);
+    expect(settled(down)).toBe(true);
+    expect(last(run(light, 300, governor))).toBe(1);
+  });
+
+  it("does not hold one bad moment against a size forever", () => {
+    // Anything else on the graphics card, just while this size is tried.
+    const governor = createLearningPreviewGovernor();
+    let tried = 0;
+    const scales = Array.from({ length: 800 }, () => {
+      const { scale } = governor;
+      const busy = scale === 0.4 && tried++ < 8;
+      governor.sample((busy ? 80 : 5) + 40 * scale * scale);
+      return scale;
+    });
+    expect(scales.slice(0, 40)).toContain(0.4);
+    expect(scales[40]).toBe(0.3);
+    expect(last(scales)).toBeGreaterThan(0.4);
+  });
+
+  it("leaves a coarse size that slow first pictures sent it to", () => {
+    // The first pictures of a costly scene, before the rays' jobs have found
+    // their size, take several times as long as the later ones.
+    const scales = run((area, i) => (i < 2 ? 900 : 45 + 250 * area), 60);
+    expect(scales.slice(0, 5)).toContain(0.15);
+    expect(last(scales)).toBeGreaterThanOrEqual(0.22);
+  });
+
+  it("looks at a second size when it knows only the coarsest", () => {
+    // Another cost from one picture to the next: what it knew is void.
+    const governor = createLearningPreviewGovernor();
+    run((area) => 20_000 * area, 30, governor);
+    expect(governor.scale).toBe(0.07);
+    const scales = run((area) => 60 + 10 * area, 100, governor);
+    expect(last(scales)).toBeGreaterThanOrEqual(0.3);
+  });
+
+  it("counts work that is the same at any size apart", () => {
+    // Making a copy, once in a while: no reason for a coarser picture.
+    const governor = createLearningPreviewGovernor();
+    const scales = Array.from({ length: 200 }, (_, i) => {
+      const { scale } = governor;
+      const fixedMs = i % 9 === 0 ? 300 : 2;
+      governor.sample(fixedMs + 5 + 25 * scale * scale, { fixedMs });
+      return scale;
+    });
+    expect(Math.min(...scales)).toBe(0.3);
+    expect(last(scales)).toBe(1);
+  });
+
+  it("forgets everything on reset", () => {
+    const governor = createLearningPreviewGovernor();
+    run((area) => 4000 * area, 100, governor);
+    governor.reset();
+    expect(governor.scale).toBe(PREVIEW_START_SCALE);
+    expect(last(run((area) => 20 * area, 300, governor))).toBe(1);
   });
 });

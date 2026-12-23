@@ -1349,9 +1349,10 @@ export interface SurfaceDEBuildOptions {
    * every other field as it was. */
   enclosureCenter?: Vec3;
   /** Skip the native-pattern pilot, nearly all of a build's cost, for a
-   * caller that reads only the bounds (`balloon-ball.ts`). The descriptor's
-   * `patternCalibration` is then the disabled one, so it must not be
-   * rendered from. */
+   * caller that reads only the bounds (`balloon-ball.ts`) or shades without
+   * patterns (`surface-block-frame.ts`). The descriptor's
+   * `patternCalibration` is then the disabled one, so no pattern may be
+   * rendered from it. */
   boundsOnly?: boolean;
 }
 

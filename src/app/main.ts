@@ -823,6 +823,8 @@ interface SurfaceStateProbe {
   } | null;
   /** Block swaps accepted over the page's life. */
   motionBlockSwaps: number;
+  /** How much of the session's picture is in real light, 0 to 1. */
+  realLight: number;
   /** The floors Solid and Surface are handed right now (scene.ts's
    * `presentationFloors`), in any mode: null where that renderer draws
    * none. Pattern is the numeric code (0 plain, 1 checker, 2 Penrose). */
@@ -7272,6 +7274,9 @@ async function main(): Promise<void> {
   // from the WebGL tier, and on a Firefox-class adapter (~10-20x slower
   // WebGPU) it was every preview of every fold session.
   const SURFACE_COMPUTE_PREVIEW_BUDGET_MS = 2000;
+  /** A preview in real light has no wall budget: it is never cut short, and
+   * says how far it is once it has taken this long, in ms. */
+  const SURFACE_PREVIEW_TELL_MS = 1000;
 
   // Progress cadence for an EXPORT-scale compute frame: twice the renderer's
   // live default, because each tick pays a full-frame readback and an export
@@ -7644,9 +7649,9 @@ async function main(): Promise<void> {
         const revision = renderer.targetRevision;
         const t0 = performance.now();
         surfaceComputePreviewCompleting = completing;
-        const frame = await renderer.renderFrame(
-          spec,
-          completing
+        const frame = await renderer.renderFrame(spec, {
+          motion: "live",
+          ...(completing
             ? {
                 // Unbudgeted, so it discloses and paints like the settle:
                 // each present replaces the pane with this pass's partial
@@ -7677,11 +7682,19 @@ async function main(): Promise<void> {
             : {
                 lightOnly: scene.surfaceExposed,
                 budgetMs: SURFACE_COMPUTE_PREVIEW_BUDGET_MS,
+                ...(spec.realLight
+                  ? {
+                      onHeldProgress: (done, total) => {
+                        if (performance.now() - t0 > SURFACE_PREVIEW_TELL_MS)
+                          surfaceComputePreviewProgress = done / total;
+                      },
+                    }
+                  : {}),
                 // A glass frame whose every ray has had its slot is down to
                 // its serial tail; a waiting pose gains nothing from it.
                 endTail: () => surfaceComputePreviewPending,
-              },
-        );
+              }),
+        });
         surfaceComputePreviewCompleting = false;
         surfaceComputePreviewProgress = null;
         if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
@@ -7722,7 +7735,12 @@ async function main(): Promise<void> {
           // buys back, so charging it for all of them only made the drag
           // coarse (MEASURED, RX 7900 XTX, dragging the Menger sponge with one
           // faded map: 250 ms a preview at 77x49, 300 ms at 242x154).
-          const rungMs = (performance.now() - t0) / (frame.opacityStates ?? 1);
+          // Real light's control looks for that by itself, and is told of the
+          // picture's own time alone: the first one of a move also waits for
+          // the last job of the finished picture it interrupts.
+          const rungMs = spec.realLight
+            ? frame.wallMs
+            : (performance.now() - t0) / (frame.opacityStates ?? 1);
           if (tailBound && tailCut === "yielded")
             scene.sampleSurfaceComputeCost(rungMs, false);
           if (
@@ -7735,6 +7753,7 @@ async function main(): Promise<void> {
             const dropped = scene.sampleSurfaceComputeCost(
               rungMs,
               frame.truncated,
+              frame.realLight?.fixedMs,
             );
             if (frame.truncated) {
               // A truncated preview that just dropped the rung must be
@@ -7971,8 +7990,10 @@ async function main(): Promise<void> {
     // multiplies by the frame count — a clip is hundreds of these, where the
     // live settle and the Save-PNG are one apiece. Motion also hides
     // per-frame aliasing that a still cannot. Revisit if the exporter ever
-    // grows a quality tier to hang it on.
+    // grows a quality tier to hang it on. In real light a camera position more
+    // costs little, and such a frame takes several.
     const frame = await renderer.renderFrame(spec, {
+      motion: "clip",
       lightOnly: scene.surfaceExposed,
     });
     if (!frame || surfaceComputeRenderer !== renderer) return;
@@ -16955,6 +16976,7 @@ async function main(): Promise<void> {
                 carve: surfaceMotionBlockLastSwap?.system.mengerTwist ?? null,
               },
         motionBlockSwaps: surfaceMotionBlockSwaps,
+        realLight: inSurface ? scene.surfaceRealLightShown : 0,
         motionBlockEntries: surfaceMotionBlockEntries,
         // The veil a dipping leg lays over the canvas (leg-dip.ts), as the
         // next paint draws it, or null.

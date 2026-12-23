@@ -61,10 +61,14 @@ export const REAL_LIGHT_BINDING = {
   seedsOut: 13,
   colorOut: 14,
   packed: 15,
+  probes: 16,
 } as const;
 
 /** Pixels are worked on in tiles of 8 x 8, one workgroup each. */
 export const REAL_LIGHT_TILE = 8;
+/** Tiles whose normals are probed at once: there is room for the probes of so
+ * many. */
+export const REAL_LIGHT_PROBE_TILES = 8192;
 /** Cells are worked on in blocks of 4 x 4 x 4, one workgroup each. */
 export const REAL_LIGHT_BLOCK = 4;
 /** Rays sent up from below to find where the shape touches its floor. */
@@ -76,6 +80,8 @@ export const REAL_LIGHT_BEHIND = { sky: 0, gradient: 1, image: 2 } as const;
 
 /** `job.flags`. */
 export const REAL_LIGHT_JOB_FRESH = 1;
+/** It is for a moving view. */
+export const REAL_LIGHT_JOB_MOVING = 2;
 
 /** Slots of the tally buffer, all u32. */
 export const REAL_LIGHT_TALLY = {
@@ -89,11 +95,22 @@ export const REAL_LIGHT_TALLY = {
   floorColor: 8,
   /** The ball the scan covers: center and radius, as float bits. */
   region: 12,
-  slots: 16,
+  /** Lit cells in use (`real-light-cells.ts`), and how often there was no
+   * room for one. */
+  asked: 16,
+  full: 17,
+  /** Pixels that found no lit cell and had to light themselves. */
+  alone: 18,
+  /** Cells that had light and got more. */
+  more: 19,
+  slots: 20,
 } as const;
 
 /** A camera ray gives up after this many exact distances. */
 export const REAL_LIGHT_VIEW_QUERIES = 260;
+/** One of a moving view asks for this many where the copy's cells look large,
+ * before the copy decides where it lands. */
+export const REAL_LIGHT_LARGE_ASKS = 32;
 
 const LEVEL_WGSL = /* wgsl */ `
 struct RealLightLevel {
@@ -149,9 +166,14 @@ struct RealLightJob {
   // of the cheap and the dear parts and the last one predicts the next.
   stride: u32,
   total: u32,
-  // Which piece of a thick 4D slice the scan and the bake ask about.
+  // Which piece of a thick 4D slice the scan and the bake ask about. For the
+  // camera rays of a moving view, after how many exact distances the copy
+  // decides where they land. Lit cells have their own use for it.
   piece: u32,
-  pad0: u32,
+  // Counts the pictures lit from cells, to tell which cells one needs. For the
+  // camera rays of a moving view, the bits of the largest cell that may decide
+  // so soon, at distance 1.
+  stamp: u32,
 }
 @group(1) @binding(${REAL_LIGHT_BINDING.job}) var<uniform> job: RealLightJob;
 @group(1) @binding(${REAL_LIGHT_BINDING.tally}) var<storage, read_write> rlTally: array<atomic<u32>>;
@@ -169,9 +191,6 @@ struct RealLightMake {
   h: f32,
   dim: vec3u,
   z0: u32,
-  // The scan's grid, which tells the bake what is certainly empty.
-  scanLo: vec3f,
-  scanH: f32,
   // The estimate leaps: ask around each cell as well.
   leaps: u32,
   // Words per row of packed distances.
@@ -343,11 +362,16 @@ fn realLightBake(
   let p = make.lo + (vec3f(c) + 0.5) * make.h;
   let seed = ${REAL_LIGHT_SEED_CELLS} * make.h;
   // Empty for certain: the nearest scanned point is further from the shape
-  // than this cell is from that point.
-  // (The hair settles which of two equally near points that is.)
-  let s = vec3u(clamp(floor((p - make.scanLo) / make.scanH + 0.001), vec3f(0.0), vec3f(f32(RL_SCAN) - 1.0)));
-  let sp = make.scanLo + (vec3f(s) + 0.5) * make.scanH;
-  var empty = rlScan[(s.z * RL_SCAN + s.y) * RL_SCAN + s.x] > distance(p, sp) + seed;
+  // than this cell is from that point. (The hair settles which of two equally
+  // near points that is.) A leaping estimate falls short, so its scan would
+  // only pass cells over with less than their own points can tell.
+  let region = realLightRegion();
+  let scanLo = region.xyz - region.w;
+  let scanH = 2.0 * region.w / f32(RL_SCAN);
+  let s = vec3u(clamp(floor((p - scanLo) / scanH + 0.001), vec3f(0.0), vec3f(f32(RL_SCAN) - 1.0)));
+  let sp = scanLo + (vec3f(s) + 0.5) * scanH;
+  var empty = make.leaps == 0u &&
+    rlScan[(s.z * RL_SCAN + s.y) * RL_SCAN + s.x] > distance(p, sp) + seed;
   if (!empty && make.parent >= 0) {
     let l = u32(make.parent);
     empty = (rlDistanceAt(l, p) - 1.0) * rl.levels[l].h > seed;
@@ -429,6 +453,11 @@ fn rlEps(t: f32) -> f32 {
 
 // Skip empty space with the copy, then finish on the exact shape. Makes at
 // most job.steps searches, so no job can run long on a costly shape.
+//
+// Rays that graze the surface ask many times. They are few, but the longest of
+// them sets the time of a whole picture. In a moving view the copy finishes
+// them: its surface is half a cell out. Where a cell looks large that would melt
+// the shape and close its openings, so a ray asks more often there.
 fn rlAdvance(ro: vec3f, rd: vec3f, reach: f32, before: vec4u, li: u32) -> vec4u {
   var phase = select(before.z & 15u, RL_FRESH, (job.flags & ${REAL_LIGHT_JOB_FRESH}u) != 0u);
   if (phase >= RL_HIT) {
@@ -465,6 +494,17 @@ fn rlAdvance(ro: vec3f, rd: vec3f, reach: f32, before: vec4u, li: u32) -> vec4u 
       // knows nothing of the shape outside it.
       prev = t;
       t += min((g - 2.0) * h, max(rlSpan(l, ro, inv).y - t, 0.0) + 0.02 * h);
+      continue;
+    }
+    let small = h <= bitcast<f32>(job.stamp) * t;
+    let enough = select(max(job.piece, ${REAL_LIGHT_LARGE_ASKS}u), job.piece, small);
+    if (asked >= enough && (job.flags & ${REAL_LIGHT_JOB_MOVING}u) != 0u) {
+      if (g < 0.5) {
+        kept = 0.0;
+        phase = RL_HIT;
+        break;
+      }
+      t += max(0.95 * g, 0.35) * h;
       continue;
     }
     if (left == 0u) {
@@ -615,6 +655,45 @@ fn rlRemember(at: u32, behind: vec3f, coverage: f32, coc: f32) {
   rlSide[at] = side;
 }
 
+// Four a pixel. As parts of a vector they could overwrite each other: a write to
+// one part may touch the whole.
+@group(1) @binding(${REAL_LIGHT_BINDING.probes}) var<storage, read_write> rlProbes: array<f32>;
+
+// How far along its ray a pixel sees the floor, and how far the shape: what
+// is not there, or hidden by the other, is below zero.
+fn rlFloorAndShape(state: vec4u, ro: vec3f, rd: vec3f) -> vec2f {
+  let t = select(-1.0, bitcast<f32>(state.x), (state.z & 15u) == RL_HIT);
+  let ft = rlFloorT(ro, rd);
+  let floorFirst = ft > 0.0 && (t < 0.0 || ft < t);
+  return select(vec2f(-1.0, t), vec2f(ft, -1.0), floorFirst);
+}
+
+// The four probes of each pixel's normal, wid.y saying which. Each has a
+// thread of its own: a picture of a costly shape waits for its slowest thread,
+// and one that makes all four takes four times as long.
+@compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
+fn realLightProbeNormals(
+  @builtin(workgroup_id) wid: vec3u,
+  @builtin(local_invocation_id) lid: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {
+  realLightBegin(li);
+  let px = rlPixelOf(wid.x, lid.xy);
+  if (any(px >= rl.raster)) {
+    return;
+  }
+  let state = rlPixels[px.y * rl.raster.x + px.x];
+  let rd = rlViewRay(px);
+  let t = rlFloorAndShape(state, rl.eye, rd).y;
+  if (t < 0.0) {
+    return;
+  }
+  realLightLookAt(bitcast<f32>(state.w));
+  let moving = (job.flags & ${REAL_LIGHT_JOB_MOVING}u) != 0u;
+  let near = realLightProbe(wid.y, rl.eye + rd * t, t, rd, moving, li);
+  rlProbes[(wid.x * ${REAL_LIGHT_TILE ** 2}u + li) * 4u + wid.y] = near;
+}
+
 // What each camera ray landed on, with today's color and normal. Whatever
 // shows behind it is added to the picture here; the light pass adds the rest.
 @compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
@@ -632,9 +711,10 @@ fn realLightResolve(
   let state = rlPixels[at];
   let ro = rl.eye;
   let rd = rlViewRay(px);
-  let t = select(-1.0, bitcast<f32>(state.x), (state.z & 15u) == RL_HIT);
-  let ft = rlFloorT(ro, rd);
-  let floorFirst = ft > 0.0 && (t < 0.0 || ft < t);
+  let seen = rlFloorAndShape(state, ro, rd);
+  let ft = seen.x;
+  let t = seen.y;
+  let floorFirst = ft > 0.0;
   var behind = rl.horizon;
   if (rl.behind != RL_BEHIND_SKY) {
     behind = realLightBackdrop(px.x, px.y, rl.behind == RL_BEHIND_IMAGE);
@@ -662,7 +742,9 @@ fn realLightResolve(
   let pos = ro + rd * t;
   realLightLookAt(bitcast<f32>(state.w));
   let base = realLightBase(pos, t, rd, li);
-  var n = realLightNormal(pos, t, rd, li);
+  let first = (wid.x * ${REAL_LIGHT_TILE ** 2}u + li) * 4u;
+  let probes = vec4f(rlProbes[first], rlProbes[first + 1u], rlProbes[first + 2u], rlProbes[first + 3u]);
+  var n = realLightNormalOf(probes, pos, t, rd, li);
   if (dot(n, rd) > 0.0) {
     n = normalize(n - rd * (dot(n, rd) * 1.02));
   }
@@ -913,7 +995,7 @@ struct RealLightLanding {
 
 /** Light rays through the copy, for shapes whose surface lies `solid` cells
  * out. */
-const copyRaysWgsl = (solid: number): string => /* wgsl */ `
+export const realLightCopyRaysWgsl = (solid: number): string => /* wgsl */ `
 const RL_SOLID = ${solid};
 // From the finest level that holds the start out into coarser ones.
 fn rlTraceCopy(ro: vec3f, rd: vec3f, tMin: f32, tMax: f32) -> RealLightHit {
@@ -984,7 +1066,7 @@ fn rlLand(hit: RealLightHit, p: vec3f, v: vec3f) -> RealLightLanding {
 `;
 
 /** All the way through the copy. */
-const FAR_RAYS_WGSL = /* wgsl */ `
+export const REAL_LIGHT_FAR_RAYS_WGSL = /* wgsl */ `
 fn rlTrace(ro: vec3f, rd: vec3f, tMax: f32) -> RealLightHit {
   return rlTraceCopy(ro, rd, 0.0, tMax);
 }
@@ -1157,51 +1239,18 @@ fn rlDirect(m: RealLightMaterial, p: vec3f, n: vec3f, v: vec3f) -> vec3f {
   return sum;
 }
 
-// One light path backward from a visible point.
-fn rlPath(p0: vec3f, n0: vec3f, v0: vec3f, m0: RealLightMaterial, offset0: f32) -> vec3f {
+// What light arrives at q along l, times carry, when q is a path's point b.
+fn rlArriving(q0: vec3f, l0: vec3f, carry0: vec3f, b0: u32) -> vec3f {
   var sum = vec3f(0.0);
-  var carry = vec3f(1.0);
-  var n = n0;
-  var v = v0;
-  var m = m0;
-  var q = p0 + n0 * offset0;
-  for (var b = 0u; b <= rl.bounces; b++) {
-    rlClose = b < ${REAL_LIGHT_CLOSE_POINTS}u;
-    var direct = carry * rlDirect(m, q, n, v);
-    if (b > 0u) {
-      // A bounce that happens to land beside a lamp would leave a bright dot.
-      direct *= min(1.0, 12.0 / max(max(direct.x, max(direct.y, direct.z)), 1.0e-6));
-    }
-    sum += direct;
-    if (b == rl.bounces) {
-      break;
-    }
-    let coat = rlCoatChance(m, max(dot(n, v), 0.0));
-    var l: vec3f;
-    if (rlRandom() < coat) {
-      l = reflect(-v, rlFacet(v, n, m.a));
-    } else {
-      l = rlCosine(n);
-    }
-    rlEvenAt = rlEvenCount;
-    if (dot(n, l) <= 1.0e-4) {
-      break;
-    }
-    carry *= rlReflect(m, n, v, l) / max(rlChance(m, n, v, l, coat), 1.0e-6);
-    let brightest = max(carry.x, max(carry.y, carry.z));
-    if (brightest <= 1.0e-3) {
-      break;
-    }
-    if (b > 1u) {
-      let keep = min(brightest, 0.95);
-      if (rlRandom() > keep) {
-        break;
-      }
-      carry /= keep;
-    }
+  var carry = carry0;
+  var q = q0;
+  var l = l0;
+  for (var b = b0; b < rl.bounces; b++) {
+    var n = vec3f(0.0, 1.0, 0.0);
+    var m = rlMatte(rl.floorColor);
+    let v = -l;
     let hit = rlTrace(q, l, 1.0e9);
     let ft = rlFloorT(q, l);
-    v = -l;
     if (ft > 0.0 && (hit.t < 0.0 || ft < hit.t)) {
       let p = q + l * ft;
       // Past its fade the floor is horizon.
@@ -1211,22 +1260,115 @@ fn rlPath(p0: vec3f, n0: vec3f, v0: vec3f, m0: RealLightMaterial, offset0: f32) 
       if (there <= 0.0) {
         break;
       }
-      n = vec3f(0.0, 1.0, 0.0);
-      m = rlMatte(rl.floorColor);
       q = p + n * (1.0e-3 * rl.radius);
-      continue;
-    }
-    if (hit.t < 0.0) {
+    } else if (hit.t < 0.0) {
       sum += carry * rlSky(l);
       break;
+    } else {
+      let p = q + l * hit.t;
+      let land = rlLand(hit, p, v);
+      n = land.n;
+      m = land.m;
+      q = p + n * land.lift;
     }
-    let p = q + l * hit.t;
-    let land = rlLand(hit, p, v);
-    n = land.n;
-    m = land.m;
-    q = p + n * land.lift;
+    rlClose = b + 1u < ${REAL_LIGHT_CLOSE_POINTS}u;
+    let direct = carry * rlDirect(m, q, n, v);
+    // A bounce that happens to land beside a lamp would leave a bright dot.
+    sum += direct * min(1.0, 12.0 / max(max(direct.x, max(direct.y, direct.z)), 1.0e-6));
+    if (b + 1u == rl.bounces) {
+      break;
+    }
+    let next = rlOnward(m, n, v, carry, b + 1u);
+    if (next.carry.x < 0.0) {
+      break;
+    }
+    carry = next.carry;
+    l = next.l;
   }
   return sum;
+}
+
+// Where a path goes on to from its point b, and what is left of it there. A
+// negative carry ends it.
+struct RealLightOnward {
+  l: vec3f,
+  carry: vec3f,
+}
+fn rlOnward(m: RealLightMaterial, n: vec3f, v: vec3f, before: vec3f, b: u32) -> RealLightOnward {
+  let done = RealLightOnward(n, vec3f(-1.0));
+  let coat = rlCoatChance(m, max(dot(n, v), 0.0));
+  var l: vec3f;
+  if (rlRandom() < coat) {
+    l = reflect(-v, rlFacet(v, n, m.a));
+  } else {
+    l = rlCosine(n);
+  }
+  rlEvenAt = rlEvenCount;
+  if (dot(n, l) <= 1.0e-4) {
+    return done;
+  }
+  let carry = before * rlReflect(m, n, v, l) / max(rlChance(m, n, v, l, coat), 1.0e-6);
+  let brightest = max(carry.x, max(carry.y, carry.z));
+  if (brightest <= 1.0e-3) {
+    return done;
+  }
+  if (b > 1u) {
+    let keep = min(brightest, 0.95);
+    if (rlRandom() > keep) {
+      return done;
+    }
+    return RealLightOnward(l, carry / keep);
+  }
+  return RealLightOnward(l, carry);
+}
+
+// One light path backward from a visible point.
+fn rlPath(p0: vec3f, n: vec3f, v: vec3f, m: RealLightMaterial, offset: f32) -> vec3f {
+  let q = p0 + n * offset;
+  rlClose = true;
+  let direct = rlDirect(m, q, n, v);
+  if (rl.bounces == 0u) {
+    return direct;
+  }
+  let next = rlOnward(m, n, v, vec3f(1.0), 0u);
+  if (next.carry.x < 0.0) {
+    return direct;
+  }
+  return direct + rlArriving(q, next.l, next.carry, 0u);
+}
+
+// What a pixel shows, from the camera pass's record of it.
+struct RealLightSeen {
+  p: vec3f,
+  n: vec3f,
+  m: RealLightMaterial,
+  coverage: f32,
+  // How far off the surface its light starts.
+  lift: f32,
+}
+fn rlSeen(g: vec4u, rd: vec3f) -> RealLightSeen {
+  let p = rl.eye + rd * bitcast<f32>(g.x);
+  let texel = unpack4x8unorm(g.z);
+  let base = min(pow(texel.xyz, vec3f(2.2)), vec3f(0.9));
+  if (g.w >> 30u != RL_SHAPE) {
+    return RealLightSeen(
+      p, vec3f(0.0, 1.0, 0.0), rlMatte(base), texel.w, 1.0e-3 * rl.radius
+    );
+  }
+  var n = rlOctDecode(unpack2x16snorm(g.y));
+  if (dot(n, rd) > 0.0) {
+    n = normalize(n - rd * (dot(n, rd) * 1.02));
+  }
+  let rough = f32(g.w & 1023u) / 1023.0;
+  let metal = f32((g.w >> 10u) & 1023u) / 1023.0;
+  let coat = f32((g.w >> 20u) & 1023u) / 1023.0 * 2.0;
+  let m = RealLightMaterial(
+    base,
+    mix(vec3f(0.04 * coat), base, metal),
+    max(rough * rough, 0.09),
+    metal
+  );
+  return RealLightSeen(p, n, m, texel.w, rlLift(p, n));
 }
 
 @compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
@@ -1245,28 +1387,10 @@ fn realLightPaths(
   let kind = g.w >> 30u;
   if (kind != RL_OPEN) {
     let rd = rlViewRay(px);
-    let p = rl.eye + rd * bitcast<f32>(g.x);
-    let texel = unpack4x8unorm(g.z);
-    let base = min(pow(texel.xyz, vec3f(2.2)), vec3f(0.9));
-    var n = vec3f(0.0, 1.0, 0.0);
-    var m = rlMatte(base);
-    var offset = 1.0e-3 * rl.radius;
-    if (kind == RL_SHAPE) {
-      n = rlOctDecode(unpack2x16snorm(g.y));
-      if (dot(n, rd) > 0.0) {
-        n = normalize(n - rd * (dot(n, rd) * 1.02));
-      }
-      let rough = f32(g.w & 1023u) / 1023.0;
-      let metal = f32((g.w >> 10u) & 1023u) / 1023.0;
-      let coat = f32((g.w >> 20u) & 1023u) / 1023.0 * 2.0;
-      m = RealLightMaterial(
-        base,
-        mix(vec3f(0.04 * coat), base, metal),
-        max(rough * rough, 0.09),
-        metal
-      );
-      offset = rlLift(p, n);
-    }
+    let seen = rlSeen(g, rd);
+    let p = seen.p;
+    let n = seen.n;
+    let m = seen.m;
     // One start per pixel of the whole picture, so a band of a large picture
     // draws the numbers the whole would.
     let whole = vec2u(vec2f(px) + rl.imageOffset);
@@ -1297,39 +1421,41 @@ fn realLightPaths(
       }
       rlEvenAt = 0u;
       rlEvenCount = count;
-      let one = rlPath(p, n, -rd, m, offset);
+      let one = rlPath(p, n, -rd, m, seen.lift);
       if (all(one >= vec3f(0.0)) && all(one < vec3f(1.0e6))) {
         sum += one;
       }
     }
     var color = sum / f32(rl.paths);
     if (kind == RL_FLOOR) {
-      color += base * rl.floorGlow;
+      color += m.color * rl.floorGlow;
     }
-    rlLight[at] += vec4f(color * texel.w, 0.0) * rl.weight;
+    rlLight[at] += vec4f(color * seen.coverage, 0.0) * rl.weight;
   }
 }
 `;
 
-const lightWgsl = (rays: string): string =>
+/** Light paths, and reading what the camera saw, behind the text that says
+ * what a ray runs into. */
+export const realLightWgsl = (rays: string): string =>
   LEVEL_WGSL + PICTURE_WGSL + LIGHT_HEAD_WGSL + rays + LIGHT_TAIL_WGSL;
 
 /** The light, the same for every shape. */
-export const REAL_LIGHT_PATHS_WGSL = lightWgsl(
-  copyRaysWgsl(REAL_LIGHT_SOLID_CELLS) + FAR_RAYS_WGSL,
+export const REAL_LIGHT_PATHS_WGSL = realLightWgsl(
+  realLightCopyRaysWgsl(REAL_LIGHT_SOLID_CELLS) + REAL_LIGHT_FAR_RAYS_WGSL,
 );
 /** The light of an escape-time shape, cheap enough to be asked itself at the
  * start of every ray; goes behind its library. */
-export const REAL_LIGHT_CLOSE_PATHS_WGSL = lightWgsl(
-  copyRaysWgsl(REAL_LIGHT_SOLID_CELLS_LEAPING) + CLOSE_RAYS_WGSL,
+export const REAL_LIGHT_CLOSE_PATHS_WGSL = realLightWgsl(
+  realLightCopyRaysWgsl(REAL_LIGHT_SOLID_CELLS_LEAPING) + CLOSE_RAYS_WGSL,
 );
 /** The reference light; goes behind a shape library. */
-export const REAL_LIGHT_EXACT_PATHS_WGSL = lightWgsl(EXACT_RAYS_WGSL);
+export const REAL_LIGHT_EXACT_PATHS_WGSL = realLightWgsl(EXACT_RAYS_WGSL);
 
 /** Bytes of `RealLightFrame`. */
 export const REAL_LIGHT_FRAME_BYTES = 256 + 6 * 16 + REAL_LIGHT_MAX_LEVELS * 32;
 export const REAL_LIGHT_JOB_BYTES = 32;
-export const REAL_LIGHT_MAKE_BYTES = 64;
+const REAL_LIGHT_MAKE_BYTES = 48;
 
 export interface RealLightPlacedLevel extends RealLightGrid {
   /** First slice inside the shared textures. */
@@ -1397,17 +1523,23 @@ export function packRealLightFrame(p: RealLightFrameParams): ArrayBuffer {
       72 + i * 12,
     );
   });
-  p.levels.forEach((level, i) => {
-    f.set([...level.lo, level.h], 88 + i * 8);
-    f.set([...level.dim, level.z0], 92 + i * 8);
+  f.set(packRealLightLevels(p.levels), 88);
+  return out;
+}
+
+/** `RealLightLevel`s, field for field. One that is not there has no size. */
+export function packRealLightLevels(
+  levels: readonly (RealLightGrid & { z0?: number })[],
+): Float32Array {
+  const out = new Float32Array(REAL_LIGHT_MAX_LEVELS * 8);
+  levels.forEach(({ lo, h, dim, z0 = 0 }, i) => {
+    out.set([...lo, h, ...dim, z0], i * 8);
   });
   return out;
 }
 
 export interface RealLightMakeParams {
   level: RealLightPlacedLevel;
-  scanLo: Vec3;
-  scanH: number;
   leaps: boolean;
   rowWords: number;
   cutoff: number;
@@ -1422,11 +1554,10 @@ export function packRealLightMake(p: RealLightMakeParams): ArrayBuffer {
   const i = new Int32Array(out);
   f.set([...p.level.lo, p.level.h], 0);
   u.set([...p.level.dim, p.level.z0], 4);
-  f.set([...p.scanLo, p.scanH], 8);
-  u[12] = p.leaps ? 1 : 0;
-  u[13] = p.rowWords;
-  f[14] = p.cutoff;
-  i[15] = p.parent;
+  u[8] = p.leaps ? 1 : 0;
+  u[9] = p.rowWords;
+  f[10] = p.cutoff;
+  i[11] = p.parent;
   return out;
 }
 

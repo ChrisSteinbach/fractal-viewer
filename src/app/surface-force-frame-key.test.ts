@@ -62,7 +62,7 @@ function baseSpec(
 
 describe("surfaceComputeForceFrameKey", () => {
   it("tells a picture in real light from one in the ordinary light", () => {
-    expect(surfaceComputeForceFrameKey(baseSpec({ realLight: true }))).not.toBe(
+    expect(surfaceComputeForceFrameKey(baseSpec({ realLight: 1 }))).not.toBe(
       surfaceComputeForceFrameKey(baseSpec()),
     );
   });

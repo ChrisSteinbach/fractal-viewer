@@ -16,7 +16,11 @@ function idleDevice(
     write?: (data: unknown) => void;
     dispatch?: (groups: number) => void;
     submit?: () => void;
+    clear?: (buffer: string) => void;
     raysLeft?: () => number;
+    /** There is a shape after all, as large as can be, and its lowest point is
+     * this far above the lowest there could be. */
+    lowest?: () => number;
   } = {},
 ) {
   const live = new Set<object>();
@@ -29,6 +33,12 @@ function idleDevice(
     const words = new Uint32Array(size / 4);
     words.fill(0xffffffff, REAL_LIGHT_TALLY.box, REAL_LIGHT_TALLY.box + 6);
     words[REAL_LIGHT_TALLY.active] = hears.raysLeft?.() ?? 0;
+    if (hears.lowest && words.length === REAL_LIGHT_TALLY.slots) {
+      const numbers = new Float32Array(words.buffer);
+      numbers.set([0, 0, 0, 1], REAL_LIGHT_TALLY.region);
+      words.fill(0, REAL_LIGHT_TALLY.box, REAL_LIGHT_TALLY.box + 6);
+      numbers[REAL_LIGHT_TALLY.floor] = hears.lowest();
+    }
     return words.buffer;
   };
   const pass = {
@@ -38,6 +48,7 @@ function idleDevice(
     end: () => undefined,
   };
   const device = {
+    limits: { maxBufferSize: 2 ** 28 },
     createBindGroupLayout: () => ({}),
     createPipelineLayout: () => ({}),
     createBindGroup: () => ({}),
@@ -46,9 +57,10 @@ function idleDevice(
       getCompilationInfo: () => Promise.resolve({ messages: [] }),
     }),
     createComputePipelineAsync: () => Promise.resolve({}),
-    createBuffer: ({ size }: GPUBufferDescriptor) =>
+    createBuffer: ({ size, label }: GPUBufferDescriptor) =>
       owned({
         size,
+        label,
         mapAsync: done,
         getMappedRange: (_: number, bytes = size) => answer(bytes),
         unmap: () => undefined,
@@ -57,6 +69,8 @@ function idleDevice(
     createCommandEncoder: () => ({
       beginComputePass: () => pass,
       copyBufferToBuffer: () => undefined,
+      copyBufferToTexture: () => undefined,
+      clearBuffer: ({ label }: GPUBuffer) => hears.clear?.(label),
       finish: () => ({}),
     }),
     queue: {
@@ -141,6 +155,7 @@ const nothing: RealLightShape = {
   leaps: false,
   pieces: 1,
   key: "nothing",
+  kin: "nothing",
 };
 const picture: RealLightPicture = {
   width: 16,
@@ -189,6 +204,166 @@ describe("the engine", () => {
     expect(live.size).toBe(0);
 
     expect(await engine.render(nothing, picture, { alive })).not.toBeNull();
+  });
+
+  it("shows a view that came to rest before its picture is finished", async () => {
+    const { device } = idleDevice(() => Promise.resolve(undefined));
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const order: string[] = [];
+    await engine
+      .render(nothing, picture, {
+        alive: () => true,
+        onSharp: ({ light }) =>
+          order.push(`sharp, ${String(light.length)} numbers`),
+      })
+      .then(() => order.push("finished"));
+    expect(order).toEqual([
+      `sharp, ${String(picture.width * picture.height * 4)} numbers`,
+      "finished",
+    ]);
+  });
+
+  it("tells how far a picture is, at rest or moving", async () => {
+    const { device } = idleDevice(() => Promise.resolve(undefined));
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const told: number[] = [];
+    const watch = {
+      alive: () => true,
+      onWork: (fraction: number) => told.push(fraction),
+    };
+    for (const draw of [
+      () => engine.move(nothing, picture, watch, { index: 0, count: 1 }),
+      () =>
+        engine.render(
+          nothing,
+          { ...picture, views: 3, passesPerView: 2 },
+          { ...watch, onSharp: () => undefined },
+        ),
+    ]) {
+      told.length = 0;
+      await draw();
+      expect(new Set(told).size).toBeGreaterThan(2);
+      expect(told).toEqual([...told].sort((a, b) => a - b));
+      expect(told[0]).toBe(0);
+      expect(told.at(-1)).toBeLessThanOrEqual(1);
+    }
+    expect(told.at(-1)).toBeCloseTo(1, 9);
+  });
+
+  it("finds the floor of a faded shape once, and goes on with all of it there", async () => {
+    const lowest = { all: 0.25, less: 0.5 };
+    const chosen: (keyof typeof lowest)[] = [];
+    const { device } = idleDevice(() => Promise.resolve(undefined), {
+      lowest: () => lowest[chosen.at(-1) ?? "all"],
+    });
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const heightOf = async (opacity: number): Promise<number> => {
+      const of = (["all", "less"] as const).map((which) => ({
+        weight: which === "all" ? opacity : 1 - opacity,
+        choose: () => void chosen.push(which),
+      }));
+      const frame = await engine.move(
+        nothing,
+        {
+          ...picture,
+          floor: {
+            fadeStart: 1,
+            fadeEnd: 2,
+            center: [0, 0],
+            glow: 0,
+            key: "tiles",
+            shapes: { key: String(opacity), of },
+          },
+        },
+        { alive: () => true },
+        { index: 0, count: 2 },
+      );
+      return frame?.floorY ?? NaN;
+    };
+
+    const under = await heightOf(0.5);
+    expect(chosen).toEqual(["less", "all"]);
+    expect(await heightOf(0.5)).toBe(under);
+    expect(chosen).toHaveLength(2);
+    // Once the piece is gone, the floor is under what is left.
+    expect((await heightOf(0)) - under).toBeCloseTo(0.25, 6);
+  });
+
+  it("leaves the maps alone once told to stop in the middle of a floor", async () => {
+    // Another scene's may be in their place by then. The first answer after a
+    // choice says that no ray is left, and the second where the floor is.
+    let answers = 0;
+    const chosen: string[] = [];
+    const { device } = idleDevice(() => Promise.resolve(undefined), {
+      lowest: () => {
+        if (chosen.length > 0) answers++;
+        return 0.5;
+      },
+    });
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const of = ["all", "less"].map((name) => ({
+      weight: 0.5,
+      choose: () => chosen.push(name),
+    }));
+    const floor = {
+      fadeStart: 1,
+      fadeEnd: 2,
+      center: [0, 0] as const,
+      glow: 0,
+      key: "tiles",
+      shapes: { key: "both", of },
+    };
+
+    const frame = await engine.move(
+      nothing,
+      { ...picture, floor },
+      { alive: () => answers < 2 },
+      { index: 0, count: 2 },
+    );
+
+    expect(frame).toBeNull();
+    expect(chosen).toEqual(["less"]);
+  });
+
+  it("films a clip the same whatever was on screen before it", async () => {
+    let tables = 0;
+    const { device } = idleDevice(() => Promise.resolve(undefined), {
+      clear: (buffer) => {
+        if (buffer.includes("lit keys")) tables++;
+      },
+    });
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const alive = (): boolean => true;
+    const move = (): Promise<unknown> =>
+      engine.move(nothing, picture, { alive }, { index: 0, count: 1 });
+    const film = (): Promise<unknown> =>
+      engine.film(nothing, picture, picture, alive);
+
+    // A row of pictures keeps its light,
+    await move();
+    await move();
+    expect(tables).toBe(1);
+    // but a clip starts from none, and leaves none behind.
+    await film();
+    await film();
+    expect(tables).toBe(2);
+    await move();
+    expect(tables).toBe(3);
   });
 
   it("keeps its jobs short whatever a ray costs, and however many it has", async () => {
