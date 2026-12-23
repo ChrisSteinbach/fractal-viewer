@@ -396,6 +396,38 @@ describe("createLearningPreviewGovernor", () => {
     expect(coarse.length).toBeLessThan(0.1 * later.length);
   });
 
+  it("does not take a quick start for what a coarse picture saves", () => {
+    // Quick pictures first, then slow ones, at any size: the change may come
+    // just as another size is tried.
+    for (let quick = 3; quick <= 20; quick++) {
+      const governor = createLearningPreviewGovernor();
+      const scales = Array.from({ length: 75 }, (_, i) => {
+        const { scale } = governor;
+        governor.sample(i < quick ? 24 : 39);
+        return scale;
+      });
+      expect(last(scales), `quick for ${quick} pictures`).toBe(1);
+    }
+  });
+
+  it("stays sharp whatever the machine's moods where size buys nothing", () => {
+    // Quick spells and slow ones of 4 to 20 pictures, in 60 short drags.
+    const ends = Array.from({ length: 60 }, (_, drag) => {
+      const random = noise(1000 + 77 * drag);
+      let slow = drag % 2 === 0;
+      let left = 0;
+      const ms = (area: number): number => {
+        if (left-- <= 0) {
+          slow = !slow;
+          left = 4 + 80 * (random() - 0.9);
+        }
+        return (slow ? 40 : 23) + 3 * area;
+      };
+      return last(run(ms, 75, undefined, 500 + drag));
+    });
+    expect(ends.filter((scale) => scale >= 0.75).length).toBeGreaterThan(56);
+  });
+
   it("tries a finer size first unless its pictures are really slow", () => {
     // A turn of a 4D shape: a copy, and a wait that no size shortens.
     const governor = createLearningPreviewGovernor();
@@ -417,7 +449,8 @@ describe("createLearningPreviewGovernor", () => {
   });
 
   it("stops where the pixels begin to count", () => {
-    const scales = run((area) => Math.max(100, 400 * area));
+    // 115 ms at 0.55 and 214 at the next size.
+    const scales = run((area) => Math.max(100, 380 * area));
     expect(last(scales)).toBe(0.55);
     expect(settled(scales)).toBe(true);
   });
@@ -425,8 +458,8 @@ describe("createLearningPreviewGovernor", () => {
   it("takes the size that fits where time follows the pixels", () => {
     for (const [perPicture, scale] of [
       [20, 1],
-      [80, 0.55],
-      [280, 0.3],
+      [80, 0.75],
+      [280, 0.4],
       [600, 0.22],
       [20_000, 0.07],
     ]) {
@@ -434,6 +467,13 @@ describe("createLearningPreviewGovernor", () => {
       expect(last(scales)).toBe(scale);
       expect(settled(scales)).toBe(true);
     }
+  });
+
+  it("leaves a size at once that it only tried and found too slow", () => {
+    const scales = run((area) => 5 + 100 * area, 60);
+    const tried = scales.slice(scales.indexOf(0.75));
+    expect(tried.findIndex((scale) => scale !== 0.75)).toBeLessThan(8);
+    expect(last(scales)).toBe(0.55);
   });
 
   it("does not go so coarse that little is left to see, just to save time", () => {
@@ -463,7 +503,7 @@ describe("createLearningPreviewGovernor", () => {
     const heavy = (area: number): number => 5 + 400 * area;
     expect(last(run(light, 300, governor))).toBe(1);
     const down = run(heavy, 300, governor);
-    expect(last(down)).toBeLessThanOrEqual(0.22);
+    expect(last(down)).toBeLessThanOrEqual(0.3);
     expect(settled(down)).toBe(true);
     expect(last(run(light, 300, governor))).toBe(1);
   });
@@ -474,7 +514,7 @@ describe("createLearningPreviewGovernor", () => {
     let tried = 0;
     const scales = Array.from({ length: 800 }, () => {
       const { scale } = governor;
-      const busy = scale === 0.4 && tried++ < 8;
+      const busy = scale === 0.4 && tried++ < 12;
       governor.sample((busy ? 80 : 5) + 40 * scale * scale);
       return scale;
     });
@@ -511,6 +551,32 @@ describe("createLearningPreviewGovernor", () => {
     });
     expect(Math.min(...scales)).toBe(0.3);
     expect(last(scales)).toBe(1);
+  });
+
+  it("does not take slow first pictures for what a coarse size takes", () => {
+    // Much like a room that was measured: slow first pictures, then 43 ms at
+    // 0.4, 48 at 0.55 and 64 at 0.75, where it used to stay.
+    const governor = createLearningPreviewGovernor();
+    const scales = Array.from({ length: 60 }, (_, i) => {
+      const { scale } = governor;
+      governor.sample(i < 4 ? 80 : 40 + 65 * scale ** 4 + 4 * scale);
+      return scale;
+    });
+    expect(scales).toContain(0.75);
+    expect(last(scales)).toBe(0.55);
+  });
+
+  it("allows as long for a picture in all, whatever part of it is fixed", () => {
+    // 48 ms at 0.55, which is quick enough, and 69 at the next size.
+    const governor = createLearningPreviewGovernor();
+    const scales = Array.from({ length: 100 }, () => {
+      const { scale } = governor;
+      governor.sample(20 + 4 + 80 * scale * scale, { fixedMs: 20 });
+      return scale;
+    });
+    expect(scales).toContain(0.75);
+    expect(Math.min(...scales.slice(scales.indexOf(0.55)))).toBe(0.55);
+    expect(last(scales)).toBe(0.55);
   });
 
   it("forgets everything on reset", () => {
