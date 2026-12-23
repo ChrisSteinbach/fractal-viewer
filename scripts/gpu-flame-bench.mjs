@@ -719,12 +719,15 @@ async function main() {
     // Prefer the port Vite actually announces (see spawnDevServer's doc);
     // fall back to the conventional default only if that announcement is
     // somehow never seen within the startup timeout.
+    let timer;
     const announcedPort = await Promise.race([
       spawned.portPromise,
-      new Promise((resolve) =>
-        setTimeout(() => resolve(null), DEV_SERVER_TIMEOUT_MS),
-      ),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), DEV_SERVER_TIMEOUT_MS);
+      }),
     ]);
+    // Left running, it would keep this process alive for the whole minute.
+    clearTimeout(timer);
     base = `https://localhost:${announcedPort ?? DEV_SERVER_PORT}`;
     try {
       await pollUntilUp(`${base}/gpu-bench/index.html`, DEV_SERVER_TIMEOUT_MS);
@@ -968,8 +971,12 @@ async function main() {
     // that don't set one (the flame scenarios' cpu/gpu/diff triple, and
     // leg A's/leg B's fixed canvases) — unchanged from before this leg
     // existed, then a bare index for anything past both.
+    // A run of one check alone leaves all of these canvases empty.
+    const drawn = !args.glassOnly && !args.realLightOnly;
     try {
-      for (const scenario of await page.locator(".scenario").all()) {
+      for (const scenario of drawn
+        ? await page.locator(".scenario").all()
+        : []) {
         const name = (await scenario.locator("h2").innerText())
           .split("—")[0]
           .trim();
