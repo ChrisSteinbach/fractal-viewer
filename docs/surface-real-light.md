@@ -132,14 +132,14 @@ shape before the copy's small cells decide where it lands (4 to 64 times) and th
 size of the picture all follow what the last pictures took. The finished picture is the same
 on every card.
 
-**A smaller picture is often no quicker.** It takes as long as its slowest ray: on
-the 4D Twisted Sponge a ninth of the pixels took 90 ms and the whole picture 110,
-so the size gives way last. `render-tier.ts` remembers what each size took, goes
-down only where that buys enough, and tries a finer size first while it knows
-only one. For the same reason each of the four probes of a normal has a thread
-of its own. That took the camera rays of the Twisted Sponge from 29 to 17 ms a
-picture, of the Hyper-Menger Sponge from 11.5 to 6, and of Mandelbox KIFS from
-15 to 10.
+**A smaller picture is often no quicker.** It takes as long as its slowest ray:
+on the 4D Twisted Sponge a ninth of the pixels took 90 ms and the whole picture
+110, so the size gives way last. `render-tier.ts` remembers what each size took,
+goes down only as far as every step makes pictures a fifth quicker, and tries a
+finer size first while it knows only one. For the same reason each of the four
+probes of a normal has a thread of its own. That took the camera rays of the
+Twisted Sponge from 29 to 17 ms a picture, of the Hyper-Menger Sponge from 11.5
+to 6, and of Mandelbox KIFS from 15 to 10.
 
 **Deep inside a shape the copy's cells look large.** Going by them there melted a
 sponge's walls into blobs and let light through. Three things keep them:

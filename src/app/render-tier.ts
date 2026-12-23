@@ -473,18 +473,24 @@ export function createPreviewGovernor(): PreviewGovernor {
   };
 }
 
-/** A picture may take this many times what one of no size at all would. */
-const LEARNING_SLACK = 1.25;
+/** What a picture may take, in ms: 25 a second, as in a film. For pictures that
+ * are to look photographed, a sharper one is worth more than a few more. */
+const LEARNING_TARGET_MS = 40;
+/** Going one rung coarser has to make pictures this many times as quick: a
+ * coarser picture has to be worth it. */
+const LEARNING_WORTH = 1.2;
 /** Pictures of this scale and under show little of the shape. A coarser one
  * than that is only for views where this one takes longer than so many ms. */
 const LEARNING_COARSE = 0.22;
 const LEARNING_COARSE_MS = 80;
-/** It is too slow at this many times its limit, and quick enough for a finer
- * rung if that one needs no more than this share of it. */
-const LEARNING_OVER = 1.2;
+/** A rung is too slow at this many times its limit. A finer one is taken if
+ * it needs no more than this share of its own limit, or no more than this
+ * many times what a picture takes now: then size buys next to nothing. */
+const LEARNING_OVER = 1.3;
 const LEARNING_SPARE = 0.9;
-/** A finer rung whose time is not known is tried if it could at worst take
- * this many times the limit. */
+const LEARNING_ALIKE = 1.15;
+/** A finer rung whose time is not known is tried if it is not expected to take
+ * more than this many times the limit, or if going back would not be worth it. */
 const LEARNING_TRIAL = 2;
 /** A rung is judged by the median of so many pictures, or of fewer that have
  * taken this long together, in ms. */
@@ -493,16 +499,20 @@ const LEARNING_MS = 250;
 /** The most rungs down at once while one size alone is known: to a quarter of
  * the pixels, which shows what size buys. */
 const LEARNING_LEAP = 2;
-/** How long another rung has to look better before it is taken, in ms: a
- * finer one to try, and any other. */
-const LEARNING_TRY_MS = 100;
-const LEARNING_SUSTAIN_MS = 300;
-/** What was seen of a rung is forgotten once the pictures take this many times
- * as long, or as short, as they did then. */
+/** How long a finer rung has to look better before it is taken, and how long a
+ * coarser one, in ms. A coarse picture is the greater loss. But there is no
+ * wait where pictures take more than {@link PREVIEW_PANIC_MS}, nor where this
+ * rung was only tried and found too slow. */
+const LEARNING_FINER_MS = 100;
+const LEARNING_COARSER_MS = 600;
+/** What was seen of the other rungs is forgotten once the pictures of this one
+ * take this many times as long, or as short, as they did at first, or when it
+ * was last used: the view has another cost now. */
 const LEARNING_DRIFT = 2;
-/** A finer rung that was too slow is tried again after pictures of this many
- * ms, then of twice as many, and so on. */
-const LEARNING_AGAIN_MS = 4000;
+/** A finer rung that was too slow, or is expected to be, is tried after
+ * pictures of this many ms, then of four times as many, and so on. Once three
+ * rungs are seen it is no guess any more, and the second wait comes first. */
+const LEARNING_AGAIN_MS = 1000;
 
 const median = (values: readonly number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -522,9 +532,16 @@ const median = (values: readonly number[]): number => {
  * its ladder there and got coarse pictures for nothing.
  *
  * This one FINDS OUT WHAT SIZE BUYS. It remembers how long the pictures of
- * each rung took. The two coarsest it knows tell what a picture would take at
- * no size at all, and that sets the limit where it is above the budget: a
- * coarser picture has to be worth it. Finer rungs are tried one at a time.
+ * each rung took and compares them. Where they take too long it goes coarser
+ * only as far as every rung down makes them a fifth quicker. Finer rungs are
+ * tried one at a time, and the line through the two coarsest it has seen tells
+ * what to expect of them.
+ *
+ * What else the machine does shows in these times too. MEASURED there, in a
+ * small pane: 25 ms for some pictures and 38 for the next, at every size. A
+ * quick spell at one size and a slow one at the next look like a cost of
+ * size. So a coarser rung is left again as soon as it is hardly quicker, and
+ * a finer one that is expected to be too slow is tried after a second.
  *
  * Pure and clock-free like the one above. `reset` takes no notice of a cost
  * weight, which is about the ordinary light's traces.
@@ -535,10 +552,9 @@ export function createLearningPreviewGovernor(): PreviewGovernor {
   const floor = PREVIEW_SCALE_RUNGS.length - 1;
 
   let rung = start;
-  /** What a picture of each rung takes beside its fixed part, as far as that
-   * is known. It is kept in step with the cost of the view, which has changed
-   * by `drift` since. */
-  const seen = new Map<number, { ms: number; drift: number }>();
+  /** What a picture of each rung took beside its fixed part, as far as that
+   * is known. */
+  const seen = new Map<number, number>();
   /** When a rung was last used, and how often it has been taken up. */
   const used = new Map([[start, { at: 0, times: 1 }]]);
   /** All pictures so far, in ms. */
@@ -546,64 +562,79 @@ export function createLearningPreviewGovernor(): PreviewGovernor {
   /** The last pictures of this rung, and how long all of them took. */
   let recent: { sized: number; fixed: number }[] = [];
   let spent = 0;
+  /** What those of this rung took when it was first judged, or last used. */
+  let atFirst: number | null = null;
   let fresh = true;
+  /** Whether this rung is on trial: finer, and its time was not known. */
+  let trying = false;
   /** The fixed part of a picture. */
   let always = 0;
   /** For how long the same direction has looked better. */
   let sustained = 0;
   let toward = 0;
 
-  /** What a picture of no size at all would take, as far as is known. */
+  /** What a picture of no size at all would take, as far as is known: where
+   * the line through the two coarsest rungs seen begins, and no more than any
+   * rung took. Where only the slowest rays count, the finer ones mislead. */
   function least(): number {
     const [coarse, fine] = [...seen.keys()].sort((a, b) => b - a);
     if (fine === undefined) return 0;
-    const [less, more] = [seen.get(coarse)!.ms, seen.get(fine)!.ms];
+    const [less, more] = [seen.get(coarse)!, seen.get(fine)!];
     const slope = Math.max(0, more - less) / (area(fine) - area(coarse));
-    return Math.max(0, less - slope * area(coarse));
+    return Math.max(0, Math.min(less - slope * area(coarse), ...seen.values()));
   }
 
   function wanted(): number {
-    const now = seen.get(rung)!.ms;
     const none = least();
-    const worth = Math.max(PREVIEW_TARGET_MS, LEARNING_SLACK * (always + none));
+    const sized = seen.get(rung)!;
+    /** What a whole picture of a rung takes, as seen or as expected. */
+    const takes = (at: number): number =>
+      always +
+      (seen.get(at) ?? none + ((sized - none) * area(at)) / area(rung));
+    const now = takes(rung);
     const limit = (at: number): number =>
-      (PREVIEW_SCALE_RUNGS[at] > LEARNING_COARSE
-        ? worth
-        : Math.max(worth, LEARNING_COARSE_MS)) - always;
-    const guess = (at: number): number =>
-      none + ((now - none) * area(at)) / area(rung);
+      PREVIEW_SCALE_RUNGS[at] > LEARNING_COARSE
+        ? LEARNING_TARGET_MS
+        : Math.max(LEARNING_TARGET_MS, LEARNING_COARSE_MS);
     // One size alone does not tell what size buys. A finer one tells it too,
     // and is what most views end with.
     if (
       seen.size === 1 &&
       rung > 0 &&
-      always + now <= LEARNING_TRIAL * PREVIEW_TARGET_MS
+      now <= LEARNING_TRIAL * LEARNING_TARGET_MS
     )
       return rung - 1;
-    if (rung < floor && now > LEARNING_OVER * limit(rung)) {
-      for (let i = rung + 1; i < floor; i++)
-        if ((seen.get(i)?.ms ?? guess(i)) <= limit(i)) return i;
-      return floor;
+    // Coarser until it is quick enough, as long as every step is worth it.
+    let best = rung;
+    for (let i = rung + 1; i <= floor; i++) {
+      if (takes(best) <= LEARNING_OVER * limit(best)) break;
+      if (takes(i) * LEARNING_WORTH ** (i - best) <= takes(best)) best = i;
     }
+    if (best !== rung) return best;
     for (let i = 0; i < rung; i++) {
-      const known = seen.get(i);
-      if (known && known.ms <= LEARNING_SPARE * limit(i)) return i;
+      const enough = Math.max(LEARNING_SPARE * limit(i), LEARNING_ALIKE * now);
+      if (seen.has(i) && takes(i) <= enough) return i;
     }
     const next = rung - 1;
     if (next < 0) return rung;
     const { at, times } = used.get(next) ?? { at: 0, times: 1 };
-    const again = clock - at > LEARNING_AGAIN_MS * 2 ** (times - 1);
+    const step = seen.size > 2 ? Math.max(times, 2) : times;
+    const again = clock - at > LEARNING_AGAIN_MS * 4 ** (step - 1);
     const tries =
       !seen.has(next) &&
-      (seen.size === 1 || guess(next) <= LEARNING_TRIAL * limit(next));
+      (seen.size === 1 ||
+        takes(next) <=
+          Math.max(LEARNING_TRIAL * limit(next), LEARNING_WORTH * now));
     return tries || again ? next : rung;
   }
 
   function moveTo(next: number): void {
+    trying = next < rung && !seen.has(next);
     rung = next;
     used.set(next, { at: clock, times: (used.get(next)?.times ?? 0) + 1 });
     recent = [];
     spent = 0;
+    atFirst = seen.get(next) ?? null;
     fresh = true;
     sustained = 0;
     toward = 0;
@@ -626,7 +657,6 @@ export function createLearningPreviewGovernor(): PreviewGovernor {
       used.get(rung)!.at = clock;
       if (skipped) return null;
       const fixed = Math.min(traceMs, opts?.fixedMs ?? 0);
-      const already = recent.length > 0;
       recent = [{ sized: traceMs - fixed, fixed }, ...recent].slice(
         0,
         LEARNING_PICTURES,
@@ -634,40 +664,29 @@ export function createLearningPreviewGovernor(): PreviewGovernor {
       spent += traceMs;
       always = median(recent.map((picture) => picture.fixed));
       const ms = median(recent.map(({ sized }) => sized));
-      const here = seen.get(rung);
-      const learning = recent.length < LEARNING_PICTURES && spent < LEARNING_MS;
-      if (!already || !here) {
-        seen.set(rung, { ms, drift: 1 });
-      } else {
-        const change = here.ms > 0 && !learning ? ms / here.ms : 1;
-        here.ms = ms;
-        for (const [i, other] of seen) {
-          if (i === rung) continue;
-          other.ms *= change;
-          other.drift *= change;
-          if (Math.abs(Math.log(other.drift)) > Math.log(LEARNING_DRIFT))
-            seen.delete(i);
-        }
+      seen.set(rung, ms);
+      if (recent.length < LEARNING_PICTURES && spent < LEARNING_MS) return null;
+      atFirst ??= ms;
+      if (Math.max(ms, atFirst) > LEARNING_DRIFT * Math.min(ms, atFirst)) {
+        seen.clear();
+        seen.set(rung, ms);
+        for (const one of used.values()) one.times = 1;
+        atFirst = ms;
       }
-      if (learning) return null;
 
       const want = wanted();
       const direction = Math.sign(want - rung);
       sustained = (direction === toward ? sustained : 0) + accrual;
       toward = direction;
+      const urgent = traceMs > PREVIEW_PANIC_MS;
+      const atOnce = urgent || trying;
+      trying = false;
       const long =
-        direction < 0 && !seen.has(want)
-          ? LEARNING_TRY_MS
-          : LEARNING_SUSTAIN_MS;
+        direction < 0 ? LEARNING_FINER_MS : atOnce ? 0 : LEARNING_COARSER_MS;
       if (direction === 0 || sustained < long) return null;
       // Where nothing is known, down a rung at a time, or if it is urgent as
       // far as it takes. But one size alone says nothing of what size buys.
-      const most =
-        traceMs <= PREVIEW_PANIC_MS
-          ? 1
-          : seen.size === 1
-            ? LEARNING_LEAP
-            : Infinity;
+      const most = !urgent ? 1 : seen.size === 1 ? LEARNING_LEAP : Infinity;
       moveTo(seen.has(want) ? want : Math.min(want, rung + most));
       return PREVIEW_SCALE_RUNGS[rung];
     },

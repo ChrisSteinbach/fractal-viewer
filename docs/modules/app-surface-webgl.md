@@ -31,17 +31,32 @@ they say more.
   `force` frames stay full. Pure, tested, injected clock.
   Pictures in real light have a control of their own
   (`createLearningPreviewGovernor`), because their time does not follow their
-  size: MEASURED on a 4D sponge (RX 7900 XTX), a ninth of the pixels took 90
-  ms where the whole picture took 110. It remembers what each rung took,
-  estimates what a picture of no size would take, and goes coarser only where
-  that buys enough; under a fifth of the size a view must be slower than 80 ms
-  a picture. While only one rung is known and its pictures are not really slow,
-  it tries a finer one first: going down first left a 4D turn small for a
-  second although every size took 40 ms. If they are slow it goes down two rungs
-  at most before it judges what size buys: straight to the smallest, the slowest
-  4D preset showed pictures 84 pixels wide that were hardly quicker than those
-  of 180. The part of a picture that is the same at any size (`fixedMs`) is left
-  out.
+  size: MEASURED on a 4D sponge (RX 7900 XTX), a ninth of the pixels took 90 ms
+  where the whole picture took 110. It remembers what each rung took and goes
+  coarser only as far as every rung on the way made pictures a fifth quicker. It
+  used to judge that by a line through two rungs, to what a picture of no size
+  would take. Quick first pictures set that too high, and a room stayed at 0.75
+  of the size with 77 ms although 0.55 took 45 to 50. While only one rung is
+  known and its pictures are not really slow, it tries a finer one first: going
+  down first left a 4D turn small for a second although every size took 40 ms.
+  If they are slow it goes down two rungs at most before it judges what size
+  buys: straight to the smallest, the slowest 4D preset showed pictures 84
+  pixels wide that were hardly quicker than those of 180.
+  Its budget is 40 ms, a film's 25 pictures a second, and 80 ms from 0.22 of the
+  size down, where a coarser picture would show little of the shape. It gives
+  way at 1.3 times that. With 33 ms, a turning 4D room went down to 0.4 of the
+  size.
+  WHAT ELSE THE MACHINE DOES LOOKS LIKE A COST OF SIZE. MEASURED in a pane of
+  240x150: pictures of 25 ms and then of 38 at every size, so a quick spell at
+  one rung and a slow one at the next said that size buys time. Of 20 drags two
+  ended at 0.3 of the size for nothing, 4.7 levels from the finished picture
+  instead of 0.9, and one at 0.55. So it goes coarser only after 600 ms of slow
+  pictures (at once if they take over 250 ms, or if the rung was only tried),
+  leaves a coarse rung again as soon as it is hardly quicker than a finer one
+  was, and tries a finer rung that it expects to be too slow after 1 s, or after
+  4 once it knows three. Twice or half the time at a rung means another view,
+  and all the rest is forgotten. In simulated drags of the same kind none ended
+  coarse; 12 to 38% did before.
 - `strip-planner.ts` — bounds every WebGL trace, previews included (closing
   the i915 preview-hang path); compute bounds its own submissions.
   Seeds unbind destination textures from all samplers: uniform branches
