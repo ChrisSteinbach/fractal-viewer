@@ -29,6 +29,19 @@ they say more.
   DEs — each buys ~2x fewer rays AND a shallower depth clamp.
   Capture/offline
   `force` frames stay full. Pure, tested, injected clock.
+  Pictures in real light have a control of their own
+  (`createLearningPreviewGovernor`), because their time does not follow their
+  size: MEASURED on a 4D sponge (RX 7900 XTX), a ninth of the pixels took 90
+  ms where the whole picture took 110. It remembers what each rung took,
+  estimates what a picture of no size would take, and goes coarser only where
+  that buys enough; under a fifth of the size a view must be slower than 80 ms
+  a picture. While only one rung is known and its pictures are not really slow,
+  it tries a finer one first: going down first left a 4D turn small for a
+  second although every size took 40 ms. If they are slow it goes down two rungs
+  at most before it judges what size buys: straight to the smallest, the slowest
+  4D preset showed pictures 84 pixels wide that were hardly quicker than those
+  of 180. The part of a picture that is the same at any size (`fixedMs`) is left
+  out.
 - `strip-planner.ts` — bounds every WebGL trace, previews included (closing
   the i915 preview-hang path); compute bounds its own submissions.
   Seeds unbind destination textures from all samplers: uniform branches

@@ -387,8 +387,9 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   under (`surfaceExposureStops`), the copy's grid and every constant the
   shaders and the CPU version share. ABSENT IS THE ORDINARY LIGHT, and a
   document stores the switch and an exposure, never the look.
-  `real-light-reference.ts` is the plain CPU version of every GPU pass, called
-  by its tests and the bench only: change a pass on both sides. One light for
+  `real-light-reference.ts` is the plain CPU version of every GPU pass, and
+  `real-light-cells-reference.ts` of the passes for a moving view. Their tests
+  and the bench alone call them: change a pass on both sides. One light for
   both dimensions, because the copy of a 4D slice is a 3D grid. Record:
   `docs/surface-real-light.md`.
 - `glass.ts` owns settings, the intrinsic fit, projection, cost offers,

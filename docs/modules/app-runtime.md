@@ -201,7 +201,8 @@ they say more.
   or `EXPORT_MODAL_GRACE_MS` (never-flash, `render-tier.ts`'s
   discipline), and its two stops stay apart on `ExportRun.stop` —
   `"cancel"` means DISCARD, the optional `"deliver"` means stop and
-  keep. Cancellation is a REQUEST, never an instant stop. Pure, tested.
+  keep. Cancellation is a REQUEST, never an instant stop. `aboutTime` words
+  a guess at how long something takes. Pure, tested.
 - `main.ts` — entry point; wires state <-> scene <-> ui <-> interactions.
   `?surfacestate` publishes `window.__surfaceState()`, the
   read-only settle latch `scripts/surface-repro.verify.mjs` — and any
@@ -529,10 +530,14 @@ they say more.
   change. An engine refusal mid-leg still re-enters the render on the
   arrival directly, with no dip: it is rare, and the leg has already
   morphed partway in Surface.
-  On compute a live swap also waits until the last one was drawn
-  (`surfaceComputeSwapUndrawn`): a swap cancels the frame in flight, and
-  previews that outlast the 150 ms throttle used to draw nothing until the
-  leg ended. A retarget drops the 3D distance grid; when playback stops with the
+  On compute a live swap goes ahead once the last one was drawn, no sooner
+  and no later (`surfaceBlockSwapUndrawn`): a swap cancels the frame in
+  flight, and previews that outlast WebGL's 150 ms throttle used to draw
+  nothing until the leg ended. MEASURED (RX 7900 XTX, 960x540, 3 s legs in
+  Real light): a step every 52 ms on the Menger sponge, where the throttle
+  held it at 164, and 80 ms on the 48 maps of the hyper-Menger, from 207
+  with the pattern pilot of `surface-block-frame.ts` gone as well.
+  A retarget drops the 3D distance grid; when playback stops with the
   session still live on the WebGL 3D arm, the block requests a grid for
   the system its last swap installed, under the scene's grid ticket (an
   install or a later retarget voids it, so a stale build never lands).
@@ -604,7 +609,11 @@ they say more.
   `scene.beginExportFrames`; `?motionfps=N` (gate-only) WINS over the
   rate slider. The WebGL arm's clip frames are synchronous drains the
   tier clock never sees; the unwind re-invalidates or the settled latch
-  sticks false. Gate: `scripts/motion-export.verify.mjs` (surface legs
+  sticks false. A clip or a Timeline with real light in it says how long it
+  will take before it is asked for (`realLightClipNote`), from the last finished
+  picture and what a clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`); while
+  it runs, every export says how much is left. Gate:
+  `scripts/motion-export.verify.mjs` (surface legs
   need `--mode=x11::0`; `--surfacegl` = that arm alone). Its motion row
   judges the DECODED FILE's first and last frames, never the live canvas
   mid-record: canvas sampling raced fast clips on a fast GPU. With the panel

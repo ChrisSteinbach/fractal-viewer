@@ -335,7 +335,12 @@ they say more.
   the ball the frame certifies. Pure, and it derives nothing of its own:
   the DE builders, `surface-slots.ts` and `balloon-de.ts` do it, called
   exactly as the session's entry calls them, so a swapped frame and a
-  fresh entry of the same system cannot disagree. ONE DEFINITION of the
+  fresh entry of the same system cannot disagree. ONE THING IS LEFT OUT: a
+  descent no map of which wears a surface pattern skips the native-pattern
+  pilot, which nothing else reads and which is nearly all of a build
+  (MEASURED in Node: 34 of 37 ms for the 48 maps of the hyper-Menger; in the
+  browser a live leg of it stalled the page for up to 484 ms, now 67).
+  ONE DEFINITION of the
   compute create-target for the seven swap kinds (`ifs`, `ifs4`, `escape`,
   `escape4`, `bulb`, `menger`, `menger4`): `surfaceComputeSwapTarget` builds main.ts's session
   entries' targets too (the shape trap's half,
@@ -378,7 +383,9 @@ they say more.
   applies), a session that swaps in place on the path's route kind, both
   end frames (an estimator refusal or authored glass), one material
   wire's gates, and on a set path the program check (a change ENTERS on
-  compute and refuses on WebGL). What only a live session knows is
+  compute and refuses on WebGL). A leg into real light also ENTERS when WebGL
+  draws its departure, since only WebGPU has that light. What only a live
+  session knows is
   INJECTED: main.ts passes its session, its installed wire and its
   engine's check; the panel passes the same three made from the departure
   keyframe's own frame (`surfaceLegSessionOf`). Every refusal carries a
@@ -439,24 +446,66 @@ they say more.
   `surface-system-program.ts` and its 4D twin (`app-surface-webgl.md`),
   which took the chunk from 1.2 MB. It is precached with every other
   asset: absent offline, verdicts would fall back to the page and stall it.
-- `real-light-compute.ts` — draws a finished picture in real light
-  (`fractal/real-light.ts`): has the scene's copy made, then alternates camera
-  and light passes and hands back averaged light with the same layers a classic
-  frame has. `surface-compute.ts` calls it for a full frame whose spec says
-  `realLight`; previews never do. A WebGPU error drops the engine, and the scene
-  is drawn again in the ordinary light with the reason in the panel. A finished
-  picture in the ordinary light gives the copy's memory back.
+- `real-light-compute.ts` — draws pictures in real light
+  (`fractal/real-light.ts`): a finished one (`render`), which has the scene's
+  copy made and then alternates camera and light passes; one of a view that
+  moves (`move`); one of a clip (`film`). All hand back linear light with the
+  same layers a classic frame has, the last two in half floats.
+  `surface-compute.ts` calls it for every frame whose spec says `realLight` and
+  names the kind in its `motion` option. A view that has come to rest is shown
+  from lit cells at full size first (`onSharp`). A WebGPU error drops the
+  engine, and the scene is drawn again in the ordinary light with the reason in
+  the panel. A picture in the ordinary light gives real light's memory back.
+  A share under 1, on a Timeline leg to or from the ordinary light, draws both
+  and mixes them as light (`runMixedLight`), the real one first: it knows where
+  the floor is.
 - `real-light-copy.ts` — every pass of real light that asks the exact shape:
   makes and keeps the scene's copy, finds the floor it stands on, traces camera
-  rays. The copy is keyed by shape, slice and colors, so a new camera or lamp
-  reuses it.
+  rays, looks up colors and normals. The copy is keyed by the maps themselves,
+  the slice and the colors, so a new camera or lamp reuses it, and so does a
+  Timeline step that only changes the light. A PICTURE HAS ONE FLOOR
+  (`floorHeight`). The shapes that a faded map's picture is the mean of share
+  theirs: under every piece that is at least a quarter there, and up past one
+  that fades out of sight (`sharedFloor`). Between the ordinary light, whose
+  floor hangs lower, and real light it rises for both halves. A tiled floor at
+  two heights shows its tiles twice. A shape that turns gets a rough
+  copy every picture in the place where the last one was, and nothing is read
+  back in between; a finished picture never uses a rough one. New room for a
+  copy is filled whole at once (`makeRoom`): a texture written to in parts is
+  first cleared by the browser, which made a picture 50 to 70 ms late whenever
+  a moving view got a finer copy. A picture waits
+  for its slowest thread, however small it is. So each of a normal's four probes
+  has a thread of its own, and the camera rays of a moving view (`glance`) go in
+  rounds that learn how many searches a ray should make in one. `survey` looks
+  around with a few of them, to see where finer copies are needed.
 - `real-light-levels.ts` — the arithmetic of the copies: the shape's box from
-  the scan, and the finer copies a close view needs. Pure and unit-tested.
+  the scan, and the finer copies a close view needs. A moving view keeps its
+  finer copies until others would do much better (`keepLevels`), or they would
+  change back and forth. Pure and unit-tested.
+- `real-light-lit.ts` — lights a picture from cells that keep their light
+  (`fractal/real-light-cells.ts`): the table and when it starts over, the work
+  handed over for new cells before their number is known, more light for old
+  ones in the time left. A clip has a table of its own, so that nothing drawn
+  before it shows in it.
+- `real-light-motion.ts` — a moving view's pictures: which copies they go by
+  and how much light they can afford. `Effort` sets a copy's size, a cell's
+  light paths and how often a camera ray may ask the exact shape: up a step
+  after six pictures that agree, down to what fits, sooner where pictures are
+  slow. So a slow card gets coarser light and not a slower view. The size of the
+  picture itself is `render-tier.ts`'s to choose, which finds out how much time
+  a smaller one saves. Finer copies go around what the last picture saw, of
+  whatever kind it was (`rested`), or what a look around finds once the camera
+  has STRAYED from that: behind a wall, a copy planned from what lay before it
+  lets light leak through.
 - `real-light-jobs.ts` — hands real light's work to the GPU in short jobs, one
   running while the next waits, keeps their times and the buffers they share.
+  Where the browser lets it read the GPU's own clock, that clock's times
+  replace the measured ones of a picture that is read back.
 - `job-pacer.ts` — how much work the next GPU job gets, from how long the last
   ones took. A small job takes as long as its slowest ray, so it learns the
-  time of each size instead of assuming time follows size. Real light only.
+  time of each size instead of assuming time follows size. A kind of work that
+  has not run yet starts with one unit, or where another it is known to be
+  `like` allows it to. Real light only.
 - `gpu-wait.ts` — waits for the GPU without waiting for the browser. Firefox
   notices finished work every 100 ms or when something is submitted, so while
   one of its queues is awaited it gets an empty submission every 4 ms. Each
@@ -490,7 +539,9 @@ they say more.
   force-frame memo key already keys (the LUTs through their version
   counters), so a look-only export frame re-traces. The one is the camera
   exposure, a field of its own beside the rig: it blends in stops, fades in
-  or out against a classic end, and is presented rather than traced.
+  or out against a classic end, and is presented rather than traced. REAL
+  LIGHT is a field of its own too, a share from 0 to 1, for the same reason: a
+  switch halfway would change the whole picture at once.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
   (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
   it is unchanged), pulled out of main.ts's closure so it tests at all —

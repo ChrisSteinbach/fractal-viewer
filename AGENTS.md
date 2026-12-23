@@ -222,8 +222,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
 - `scripts/surface-exposure.verify.mjs` — a lit scene's camera exposure
   recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
-- `scripts/surface-real-light.verify.mjs` — Real light on, off, saved and
-  against exact light, 3D and 4D.
+- `scripts/surface-real-light.verify.mjs` — Real light on, off, saved, moving,
+  in a clip and against exact light, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
   the user's camera: zoom through a Points round trip, keyframe pose on playback.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
@@ -317,9 +317,9 @@ Read the named file's entry before changing a module.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
-  `real-light` (+ `-reference`).
+  `real-light` (+ `-reference`, `-cells-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
-  WGSL cores and the frozen params wire), `real-light-gpu`.
+  WGSL cores and the frozen params wire), `real-light-gpu`, `real-light-cells`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
@@ -331,8 +331,8 @@ Read the named file's entry before changing a module.
   `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
   `-worker-core`), `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
-  `real-light-compute`, `real-light-copy`, `-levels`, `-jobs`, `job-pacer`,
-  `gpu-wait`.
+  `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
+  `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `preset-morph-marks`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,

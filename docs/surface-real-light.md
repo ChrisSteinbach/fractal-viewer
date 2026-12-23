@@ -1,18 +1,19 @@
 # Real light
 
-Surface's **Real light** switch lights a finished picture the way a photograph
-is lit: a sun and a sky, or the scene's own lamps, and the light that goes on
-from wall to wall. 3D and 4D, WebGPU only. Previews keep the ordinary light. The
-frames of a recorded clip are finished pictures and get real light, but as in
-the ordinary light each looks through a pixel once, so their edges are rougher
-than a still's.
+Surface's **Real light** switch lights the picture the way a photograph is lit: a
+sun and a sky, or the scene's own lamps, and the light that goes on from wall to
+wall. 3D and 4D, WebGPU only. It stays on while the view moves, in recorded clips
+and on the Timeline. Those pictures cannot spend a second on their light, so they
+read it from cells of space that keep it ("Moving pictures" below).
 
 | Part                                                   | Where                                                          |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
 | The recipe: every constant, the sun, sky and exposure  | `src/fractal/real-light.ts`                                    |
 | The shaders and their packers                          | `src/fractal/real-light-gpu.ts`                                |
 | The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
-| What draws a finished picture                          | `src/app/real-light-compute.ts`                                |
+| Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there   |
+| What draws a picture: finished, moving, or of a clip   | `src/app/real-light-compute.ts`                                |
+| What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                    |
 | What makes the copy and traces camera rays             | `real-light-copy.ts`, `real-light-levels.ts`                   |
 | What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`            |
 | Distances, colors, normals and floor tiles it asks for | `src/fractal/surface-de-gpu.ts`, the `realLight` entry library |
@@ -35,7 +36,7 @@ levels of 255 (the table below).
 The copy of a 4D slice is an ordinary 3D grid. Everything after the copy is
 therefore the same code in both dimensions, and a 4D scene costs no more.
 
-## How a picture is made
+## How a finished picture is made
 
 1. **Scan.** 64 x 64 x 64 points over the bounding ball find the shape's own
    box. The ball is too loose a box: a Menger Sponge fills 59% of its width.
@@ -82,13 +83,178 @@ cells. That keeps contact shadows finer than a cell.
 - **Glass** keeps its own light: with the Glass button on a sphere-inversion
   scene the switch rests.
 - **The floor** is laid where the shape really touches it, found by rays from
-  below, with today's tiles and glow.
-- **The Timeline** can go from one real-light keyframe to the next. A leg with
-  it at one end only is refused, like a balloon on at one end only.
+  below, with today's tiles and glow. A picture has one floor. Where it is the
+  mean of several shapes, as with a faded map, they share it: it lies under every
+  piece that is at least a quarter there, and comes up past one that fades out
+  of sight. On two floors the tiles would show twice.
+- **The Timeline** goes from any keyframe to any other. Between two scenes in
+  real light their sun, lamps and exposure blend. On the way to or from the
+  ordinary light both pictures are drawn and mixed as light, and the floor rises
+  for both: the ordinary one hangs a little below the ball around the shape.
 
 The look (sun, sky and strength) is the owner's pick from labelled pictures of
 six scenes. It is in the recipe, not in documents, which store only that the
 switch is on and its exposure.
+
+## Moving pictures
+
+A view that moves has some 30 ms for a picture. That is enough for the camera
+rays and a few light paths a pixel, and few paths make grain, another one in
+every picture. So the light is kept.
+
+1. **Lit cells.** Space is divided into cells, and a pixel reads its light from
+   the eight around the point it sees. A cell keeps what arrives there from all
+   around (nine harmonics a color channel) and how much of the sun and of each
+   lamp it sees. Only new ones need work: 16 to 256 paths through the copy. The
+   pixel brings its own exact color and normal, so the surface stays as fine as
+   its camera ray saw it.
+2. **Cells belong to the world**, not to the view. Their size is a step of a
+   ladder that doubles, chosen by how far away the camera sees them: about 48 of
+   them make up the height of a picture. So a place keeps its cell while the
+   camera moves, and nearly all cells in view are lit already. From one step to
+   the next the light fades over, so flying in shows no jump.
+3. **No grain.** All cells send their paths out in the same directions. Too few
+   of them give a slightly wrong tone, and next door nearly the same one.
+4. **Shadows finer than a cell.** Where the cells around a pixel see a lamp in
+   part, the pixel sends 32 shadow rays of its own. Where all of them agree, one
+   ray checks, because a thin shadow can lie between them.
+5. **More light with every picture.** Time that is left goes into more paths for
+   the cells in view, until they have 4,096. A view that comes to rest is shown
+   sharp from its cells first, and the finished picture replaces it.
+6. **A shape that turns or changes** needs a new copy for every picture: a rough
+   one, 64 to 224 cells long, in the place where the last one was. Its cells are
+   lit anew and mix in what they held before, as three times the new paths, or
+   less where their light has changed.
+
+**A slow card gets rougher pictures, and never a refusal.** The size of a turning
+shape's copy, the paths of a new cell, how often a camera ray may ask the exact
+shape before the copy's small cells decide where it lands (4 to 64 times) and the
+size of the picture all follow what the last pictures took. The finished picture is the same
+on every card.
+
+**A smaller picture is often no quicker.** It takes as long as its slowest ray: on
+the 4D Twisted Sponge a ninth of the pixels took 90 ms and the whole picture 110,
+so the size gives way last. `render-tier.ts` remembers what each size took, goes
+down only where that buys enough, and tries a finer size first while it knows
+only one. For the same reason each of the four probes of a normal has a thread
+of its own. That took the camera rays of the Twisted Sponge from 29 to 17 ms a
+picture, of the Hyper-Menger Sponge from 11.5 to 6, and of Mandelbox KIFS from
+15 to 10.
+
+**Deep inside a shape the copy's cells look large.** Going by them there melted a
+sponge's walls into blobs and let light through. Three things keep them:
+
+- Where a cell looks wider than 8 pixels, a camera ray asks the exact shape 32
+  times before the copy may decide where it lands, on every card.
+- Finer copies are planned at the start of a picture, around what the last one
+  saw that is still in view from where the camera is now.
+- Once the camera has come a quarter of the way to what it saw, it may have gone
+  through a wall, and nothing seen before is ahead of it. A quick look around,
+  48 rays across, then finds out what is. The first picture of a close-up needs
+  one too.
+
+MEASURED on 60 pictures of a flight inward, each 3% nearer, 480 x 300, as the
+distance from the same frames of a clip in blocks of 16 x 16 pixels, in levels
+of 255. Planning ahead without the look around was the worst of all, 105 off
+right behind a wall:
+
+|                          | Mean off, before / now | Worst   | ms a picture, inside |
+| ------------------------ | ---------------------- | ------- | -------------------- |
+| Menger Sponge            | 2.4 / 1.9              | 18 / 8  | 28 / 60              |
+| Hyper-Menger Sponge (4D) | 4.8 / 3.0              | 58 / 17 | 90 / 160             |
+
+**Clips** are drawn from the same kind of cells, but nothing in them depends on
+how fast the computer is: 8 camera positions a pixel, 1,024 paths a cell, 64
+cells from top to bottom, 64 shadow rays. They take over no light from the
+pictures before them. The panel says how long a clip will take before it is
+asked for, from the last finished picture: a frame of a camera move is taken to
+need 0.3 of its time, and one of a turning shape 0.5. MEASURED on an RX 7900 XTX
+at 800 x 500, in ms:
+
+| All presets       | Quickest | A quarter within | Half within | Three quarters | Slowest |
+| ----------------- | -------: | ---------------: | ----------: | -------------: | ------: |
+| Finished picture  |      243 |              326 |         388 |            558 |    9235 |
+| Clip, camera move |       54 |               83 |         100 |            137 |    4254 |
+| Clip, 4D turn     |       87 |              124 |         144 |            244 |    5389 |
+
+**On the Timeline** a leg inside one Surface session draws a new picture for every
+step, and takes the next step when the last one is on the screen. Building a step
+used to measure the shape for a map's surface pattern each time. It does so now
+only where a map has one: 37 ms before and 3 now on Hyper-Menger, in either light.
+
+What does not move in Surface stays as it was: the automatic 4D rotation rests
+there, and Drift shows a Surface scene once it is finished.
+
+### How long they take
+
+Chrome on an RX 7900 XTX at 1200 x 750, 2.5 seconds of a steady scripted drag, in
+ms. "First" is from the start of the move to its first picture, "between" the
+median from one picture to the next with the worst in brackets, and the last two
+are from letting go to the sharp and to the finished picture:
+
+| Scene                    | Move    | First | Between   | Picture size | Sharp | Finished |
+| ------------------------ | ------- | ----: | --------- | ------------ | ----: | -------: |
+| Octahedral Vault         | camera  |    75 | 24 (93)   | 1200 x 750   |     9 |      573 |
+| Metal Studio             | camera  |    80 | 20 (44)   | 1200 x 750   |   265 |      630 |
+| Mandelbulb               | camera  |    52 | 33 (61)   | 1200 x 750   |   251 |      528 |
+| Menger Sponge            | camera  |   105 | 33 (56)   | 900 x 563    |   366 |      885 |
+| Mandelbox KIFS           | camera  |   505 | 66 (92)   | 264 x 165    |  1531 |     9228 |
+| Tesseract Dust (4D)      | camera  |   113 | 28 (37)   | 1200 x 750   |    16 |      561 |
+| Hyper-Menger Sponge (4D) | camera  |   211 | 48 (86)   | 660 x 413    |   611 |     2403 |
+| Twisted Sponge (4D)      | camera  |   222 | 55 (117)  | 264 x 165    |  1149 |     4522 |
+| Hyperbox KIFS (4D)       | camera  |   408 | 83 (120)  | 264 x 165    |  2914 |    11989 |
+| Mandelbox Column (4D)    | 4D turn |    93 | 20 (53)   | 1200 x 750   |     4 |      793 |
+| Tesseract Dust (4D)      | 4D turn |   118 | 25 (58)   | 1200 x 750   |    25 |      538 |
+| 24-Cell Flake (4D)       | 4D turn |   169 | 38 (90)   | 900 x 563    |   516 |     1005 |
+| 600-Cell Vault (4D)      | 4D turn |   152 | 34 (87)   | 900 x 563    |   529 |      946 |
+| Hyper-Menger Sponge (4D) | 4D turn |   192 | 39 (90)   | 264 x 165    |   934 |     2686 |
+| Twisted Sponge (4D)      | 4D turn |   238 | 52 (119)  | 264 x 165    |  1323 |     4512 |
+| Hyperbox KIFS (4D)       | 4D turn |   485 | 130 (157) | 120 x 75     |  4396 |    17444 |
+
+Light scenes begin small and grow for about a second; the heaviest shrink
+instead. Firefox is a little slower: 50 ms between pictures of the Menger Sponge,
+30 of the Octahedral Vault, 35 of Tesseract Dust and 64 of the Hyper-Menger
+Sponge under a moving camera, 39 of Tesseract Dust and 51 of the 600-Cell Vault
+in a 4D turn. No slower card was at hand to measure on.
+
+### How close they are
+
+Mean difference from the finished picture per color channel, in levels of 255,
+480 x 300, after seven pictures of a move. Averaged over blocks of pixels it is
+the light that is off, and over single pixels their edges as well:
+
+|                               | 16 x 16 blocks | 4 x 4 blocks | Single pixels |
+| ----------------------------- | -------------: | -----------: | ------------: |
+| Moving view, all 79 presets   |           0.91 |         1.20 |          2.27 |
+| 4D turn, the 26 presets in 4D |           1.11 |         1.39 |          2.32 |
+| A clip's frame, all presets   |           0.48 |         0.63 |          1.01 |
+| Moving view, 22 other scenes  |           1.29 |         1.71 |          3.04 |
+| A clip's frame of those       |           0.55 |         0.82 |          1.30 |
+
+The other scenes have balloons, thick slices, tilings, lamps, faded maps, all
+floors, depth of field and a room lit from outside. The furthest off is Fern |
+Sponge (1% leak), by 11 to 12 levels, and there neither picture is right: its
+leaves are thinner than a cell of the copy ("Thin leaves" below). The next are at
+2 to 3.
+
+### Shimmer
+
+How calm pictures are from one to the next: the mean of |a − 2b + c| over all
+pixels of three in a row, which leaves out what changes evenly. Levels of 255,
+steps of 0.002 radians, 800 x 500, a camera move first and then a 4D turn:
+
+| Scene               | Moving view | Ordinary light | A clip      | Finished pictures |
+| ------------------- | ----------- | -------------- | ----------- | ----------------- |
+| 600-Cell Vault (4D) | 2.39 / 2.46 | 2.15 / 2.03    | 1.09 / 1.46 | 1.33 / 1.59       |
+| Hyper-Menger Sponge | 3.34 / 3.34 | 3.49 / 3.19    | 1.52 / 1.78 | 1.79 / 1.96       |
+| Tesseract Dust      | 1.19 / 1.52 | 1.24 / 1.44    | 0.60 / 0.88 | 0.48 / 0.79       |
+| 24-Cell Flake       | 2.30 / 2.09 | 2.59 / 1.75    | 1.11 / 1.06 | 0.87 / 0.95       |
+| Mandelbox Column    | 0.30 / 0.37 | 0.41 / 0.37    | 0.15 / 0.18 | 0.17 / 0.20       |
+
+A 4D turn was meant to shimmer at most 1.1 times as much as a camera move.
+Tesseract Dust (1.28) and Mandelbox Column (1.24) exceed that, and so do their
+finished pictures (1.65 and 1.14), each of which has light of its own from 512
+paths a pixel. What is left is the shape's edges, which come and go in a turn.
 
 ## How close to exact light
 
@@ -114,6 +280,12 @@ XTX, 400 x 250, exact pictures of 128 to 400 paths:
 
 The two interiors, where all light is bounced light, are the furthest off, and
 evenly so: the cathedral 3.3 levels darker, the vault 4.5 brighter.
+
+**Thin leaves come out too dark.** A leaf thinner than a cell is a cell thick in
+the copy, and narrow gaps between leaves are closed. At 240 x 150 the three fern
+presets are 12 to 20 levels darker than in exact light: Fern | Sponge 12, Sponge
+of Ferns 13, Fern | Sponge (1% leak) 20. Moving views and clips are off by the
+same.
 
 **The Mandelbox has no single exact answer close up.** The finer its estimate
 is asked to resolve it, the darker its cracks get. At 4x, with the surface
@@ -182,6 +354,12 @@ many times the steps. When not one job of a round was short, single slow rays
 are the cause, and the next round takes fewer. What is known about the sizes is
 carried over. Work is taken in a scattered order, so that one job predicts the
 next, and two jobs are in flight, so that the card never waits.
+
+A kind of work that has not run yet starts with a single unit. A finer copy
+would do that in the middle of a move, with some 25 tiny jobs, so it starts from
+what the level before it took, or the scan, taken 16 times. Over all presets a
+block of a finer level cost at most 13.7 times one of the level before, and one
+of the first level 1.5 times one of the scan.
 
 Two other rules were slower on the card. More steps only at a quarter of the
 target made the costliest pictures 15 to 28% slower, because their rounds were a
@@ -266,7 +444,17 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
 - **Exact starts for every bounce:** 4.10 there, but the light of the quaternion
   chains then takes 6 to 8 s instead of half a second.
 - **A limit for the probes of a normal.** Near a thin edge the estimate jumps,
-  and two fern presets changed visibly. Those probes look all the way.
+  and two fern presets changed visibly. Those probes look all the way, but for
+  a moving view's, where that does not show.
+- **A set number of searches a round** for a finished picture's camera rays.
+  With 1, 2 and 4 Hyperbox KIFS takes 27.9, 22.4 and 27.9 s at 1200 x 750, and
+  50 s with rounds that grow until a job takes its full 30 ms. As it is it took
+  21.5.
+- **More light only for those cells of a clip that need it.** It saved a tenth
+  of the time at most.
+- **Cells of a clip that remember their light when the shape turns**, as a moving
+  view's do. It hardly changed the shimmer, and without it every frame is the
+  same whatever came before.
 
 ## Checks
 
@@ -295,11 +483,24 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | Single pixels                                | 0.04%  | 0.12% |
   | A distance found by a search                 | 2.4e-5 | 1e-4  |
   | The same through a swirl (the device's sine) | 0.5%   | 2%    |
+  | The light a cell keeps, single cells         | 0.65%  | 3%    |
+  | The same, all cells together                 | 0.41%  | 1.3%  |
+  | How much a cell sees of the sun or a lamp    | 2e-4   | 0.002 |
+  | Where a cell's light is gathered, in cells   | 0.0037 | 0.015 |
+  | Cells with another number of light paths     | 0.8%   | 5%    |
+  | Cells a picture needs that nobody asked for  | 0.08%  | 0.25% |
+  | A picture read from cells: its mean light    | 0.04%  | 0.15% |
+  | and its single pixels                        | 0.05%  | 0.15% |
+  | How far from the surface a moving view's     |        |       |
+  | camera rays land, in cells of the copy       | 0.81   | 1     |
+  | The same on average, where cells look large  | 0.042  | 0.1   |
 
-  It takes 4 s on the card and 25 s on SwiftShader, half of that compiling the
-  4D final fold. Fourteen deliberate breaks of the searches: thirteen are
-  caught, and the other one is harmless. Five of the exact starts: four are
-  caught, and the fifth changes the light by 0.05%.
+  It takes 7 s on the card and 41 s on SwiftShader. Fourteen deliberate breaks
+  of the searches: thirteen are caught, and the other one is harmless. Five of
+  the exact starts: four are caught, and the fifth changes the light by 0.05%.
+  Twenty-two of the lit cells and the moving rays: nineteen are caught. One of
+  the others moves a soft shadow's edge by a tenth of a cell. The last two need
+  a shiny surface beside a narrow hole, and the made-up shape's holes are matt.
 
 - `real-light-gpu.test.ts` and `node scripts/surface-real-light.verify.mjs`,
   which holds the built app to all of the above (`docs/gates.md`).
