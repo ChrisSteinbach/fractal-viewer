@@ -10,18 +10,23 @@
  *   2. the exposure recolors it without tracing;
  *   3. a link reloads to the same picture;
  *   4. Save PNG matches the pane, whole and in bands;
- *   5. without WebGPU (`?surfacegl`) the switch rests beside its reason and
+ *   5. a dragged view (in 4D a shape that is turned) never stands still, and
+ *      its last moving picture shows what the finished one does;
+ *   6. a motion clip says beforehand how long it will take, is lit like the
+ *      pane and moves;
+ *   7. without WebGPU (`?surfacegl`) the switch rests beside its reason and
  *      the scene keeps the ordinary light;
- *   6. the picture is as close to exact light as docs/surface-real-light.md
+ *   8. the picture is as close to exact light as docs/surface-real-light.md
  *      says. `?reallightreference` draws that: the same light, sent through
  *      the exact shape instead of the coarse copy.
  * The last one runs in 3D, on a lamp-lit 4D Pentatope and on a Mandelbulb,
  * whose light rays start on the exact shape. Exact light through the 4D sponge
- * would take the gate ten minutes; the record has it measured by hand.
+ * would take the gate ten minutes; the record has it measured by hand. Timeline
+ * legs between the two lights are scripts/timeline-motion-block.verify.mjs's.
  *
- * On SwiftShader (`--mode=sw`) it checks 5 alone, in 3D and 4D. Pictures in
+ * On SwiftShader (`--mode=sw`) it checks 7 alone, in 3D and 4D. Pictures in
  * real light take minutes there: the 3D half of the rest passed on it once, in
- * 26 minutes. On a real card 5 runs in 3D only, because the 4D WebGL tracer has
+ * 26 minutes. On a real card 7 runs in 3D only, because the 4D WebGL tracer has
  * page-faulted an AMD driver (docs/surface-glsl-tracers.md).
  *
  *   npm run build && npm run preview &
@@ -31,8 +36,9 @@
  * Frames land in scripts/out/surface-real-light/ for eyeballing.
  */
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { decodeClip } from "./lib/clip-decode.mjs";
 import { guardFreshDist, REPO_ROOT } from "./lib/dist-freshness.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import {
@@ -66,6 +72,21 @@ const viewport = { width: 240, height: 150 };
 const PNG_LEVELS = 2;
 /** Paths a pixel of the exact picture. */
 const EXACT_PATHS = 128;
+/** The longest a dragged view may show one picture, in ms, and the fewest it
+ * may show in about two seconds. */
+const LONGEST_STILL = 1_000;
+const FEWEST_MOVING = 8;
+/** Levels of 255 a moving picture may sit from the finished one, on average
+ * over squares of 8 x 8 pixels: how sharp it is depends on the machine.
+ * MEASURED: 0.4 in 3D and 0.8 in 4D, and 76 and 81 on a build that moves in
+ * the ordinary light. */
+const MOVING_LEVELS = 3;
+/** The same for a clip's first frame, which shows the shape one step of the
+ * motion further on. MEASURED: 1.1 and 1.8. */
+const CLIP_LEVELS = 3;
+/** Frames a second of the clip, which is two seconds long: enough that one
+ * step of the motion is small. */
+const CLIP_FPS = 10;
 
 const log = (...line) => console.log("[surface-real-light.verify]", ...line);
 
@@ -124,6 +145,24 @@ function countCopies() {
   };
 }
 
+/** Call `window.__drawn`, when a check sets it, right after the app has drawn
+ * a frame: later the canvas is empty again. */
+function watchFrames() {
+  const next = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (draw) =>
+    next((time) => {
+      draw(time);
+      window.__drawn?.();
+    });
+}
+
+/** Open or close the panel, which covers a canvas this small. */
+async function showPanel(page, open) {
+  const toggle = page.locator("#menuToggle");
+  const closed = (await toggle.getAttribute("aria-label")) === "Open controls";
+  if (closed === open) await toggle.click();
+}
+
 async function settled(app, where) {
   const result = await waitSettled(app.page, settle);
   assert(result.ok, `${where}: settled (${JSON.stringify(result.state)})`);
@@ -137,16 +176,16 @@ async function open(browser, link, query = "") {
     query,
     hash: link.slice(link.indexOf("#")),
     contextOptions: { viewport, acceptDownloads: true },
-    initScripts: [[CLIPBOARD_STUB], [countCopies]],
+    initScripts: [[CLIPBOARD_STUB], [countCopies], [watchFrames]],
   });
   const { page } = app;
-  // What the web page draws over the canvas is not in a saved picture.
+  // What the web page draws over the canvas is not in a saved picture, and the
+  // help box would take the mouse.
   await page.addStyleTag({
-    content: "#vignette, #backdrop { display: none !important }",
+    content: `#vignette, #backdrop, #help { display: none !important }
+      #container canvas { outline: none !important }`,
   });
-  const toggle = page.locator("#menuToggle");
-  if ((await toggle.getAttribute("aria-label")) === "Open controls")
-    await toggle.click();
+  await showPanel(page, true);
   await page.waitForFunction(
     () => {
       const button = document.getElementById("modeSurfaceBtn");
@@ -194,6 +233,115 @@ function expose(page, stops) {
   }, stops);
 }
 
+/** Drag the view, or turn a 4D shape, and wait for the finished picture.
+ * Returns when each moving picture appeared, and the last of them: one of the
+ * same view as the finished one. */
+async function drag(app, turn, where) {
+  const { page } = app;
+  await showPanel(page, false);
+  // Copies that stay on the graphics card until the drag is over: MEASURED,
+  // reading every frame back made a moving picture take four times as long.
+  await page.evaluate((across) => {
+    const canvas = document.querySelector("#container canvas");
+    const { width, height } = canvas;
+    const sheet = new OffscreenCanvas(across * width, across * height);
+    const pen = sheet.getContext("2d");
+    const times = [];
+    window.__drag = { sheet, times };
+    window.__drawn = () => {
+      const { settled, settleActive } = window.__surfaceState();
+      if (settled || settleActive || times.length === across ** 2) return;
+      const x = (times.length % across) * width;
+      const y = Math.floor(times.length / across) * height;
+      pen.drawImage(canvas, x, y);
+      times.push(performance.now());
+    };
+  }, 16);
+  const box = await page.locator("#container canvas").first().boundingBox();
+  const x = box.x + box.width / 4;
+  const y = box.y + box.height / 2;
+  // The panel takes a moment to slide away.
+  await page.waitForFunction(
+    ([x, y]) => document.elementFromPoint(x, y)?.tagName === "CANVAS",
+    [x, y],
+  );
+  await page.mouse.move(x, y);
+  if (turn) await page.keyboard.down("Shift");
+  await page.mouse.down();
+  for (let step = 1; step <= 80; step++) {
+    await page.mouse.move(x + step, y + step / 4);
+    await page.waitForTimeout(25);
+  }
+  await page.mouse.up();
+  if (turn) await page.keyboard.up("Shift");
+  await settled(app, where);
+  const { times, png } = await page.evaluate(async (across) => {
+    window.__drawn = undefined;
+    const { sheet, times } = window.__drag;
+    const width = sheet.width / across;
+    const height = sheet.height / across;
+    const pen = sheet.getContext("2d");
+    const seen = [];
+    let last = null;
+    times.forEach((time, i) => {
+      const x = (i % across) * width;
+      const y = Math.floor(i / across) * height;
+      const picture = pen.getImageData(x, y, width, height);
+      const { data } = picture;
+      // Empty in a frame in which the app had nothing new to draw.
+      if (!data.some((value) => value > 0)) return;
+      if (last?.data.every((value, k) => value === data[k])) return;
+      seen.push(time);
+      last = picture;
+    });
+    if (last === null) return { times: seen, png: "" };
+    const copy = new OffscreenCanvas(width, height);
+    copy.getContext("2d").putImageData(last, 0, 0);
+    const bytes = await (await copy.convertToBlob()).arrayBuffer();
+    return {
+      times: seen,
+      png: btoa(String.fromCharCode(...new Uint8Array(bytes))),
+    };
+  }, 16);
+  assert(times.length >= FEWEST_MOVING, `${where}: ${times.length} pictures`);
+  return { times, last: Buffer.from(png, "base64") };
+}
+
+/** Record a two-second clip at the page's `?motionfps`. */
+async function film(app, where) {
+  const { page } = app;
+  await showPanel(page, true);
+  await openPanelSection(page, "captureSection");
+  await page.evaluate(() => {
+    const slider = document.getElementById("motionClipDurationSlider");
+    slider.value = "2";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const note = await page.locator("#recordMotionNote").innerText();
+  const download = page.waitForEvent("download", { timeout: settle });
+  await page.click("#recordMotionBtn");
+  const file = await (await download).path();
+  await settled(app, `${where}: after the clip`);
+  return { note, clip: readFileSync(file) };
+}
+
+/** A picture in squares of 8 x 8 pixels, as a PNG. */
+async function squares(page, png) {
+  const small = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes]));
+    const width = Math.round(picture.width / 8);
+    const height = Math.round(picture.height / 8);
+    const copy = new OffscreenCanvas(width, height);
+    const pen = copy.getContext("2d");
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(picture, 0, 0, width, height);
+    const out = await (await copy.convertToBlob()).arrayBuffer();
+    return btoa(String.fromCharCode(...new Uint8Array(out)));
+  }, png.toString("base64"));
+  return Buffer.from(small, "base64");
+}
+
 /** What both kinds of case measure pictures with. */
 function tools(compare, name) {
   const apart = async (a, b, what) => {
@@ -214,7 +362,7 @@ function tools(compare, name) {
   return { apart, near, shot };
 }
 
-/** 5. Without WebGPU. Returns the errors of both pages. */
+/** 7. Without WebGPU. Returns the errors of both pages. */
 async function withoutWebgpu(browser, compare, name, [link, lit]) {
   const { near, shot } = tools(compare, name);
   const plain = await open(browser, `#${link}`, "surfacegl");
@@ -274,14 +422,58 @@ async function runCase(browser, compare, name, test) {
   await app.context.close();
 
   let png = null;
+  let moving = "";
   if (saved) {
     // 3. and 4. The link, and the saved picture.
-    const reload = await open(browser, shared);
+    const reload = await open(browser, shared, `motionfps=${CLIP_FPS}`);
     const pane = await shot(reload, "reload");
     await near(real, pane, 0, "the link reloads the same picture");
     const whole = await savePng(reload.page, reload.consoleLines, 1, settle);
     writeFileSync(`${out}/${name}-saved.png`, whole.bytes);
     png = await near(pane, whole.bytes, PNG_LEVELS, "Save PNG is the pane");
+
+    // 5. While the view moves.
+    const { times, last } = await drag(reload, name === "4d", `${name}: drag`);
+    writeFileSync(`${out}/${name}-moving.png`, last);
+    const rest = await shot(reload, "rest");
+    const gaps = times.slice(1).map((time, i) => time - times[i]);
+    gaps.sort((a, b) => a - b);
+    const median = gaps[gaps.length >> 1];
+    assert(
+      gaps.at(-1) < LONGEST_STILL,
+      `${name}: the view stood still for ${gaps.at(-1).toFixed(0)} ms`,
+    );
+    const turned = await apart(pane, rest, "the drag");
+    assert(turned.meanDiff > 3, `${name}: the drag moved the view`);
+    const light = await squares(compare, rest);
+    const moved = await squares(compare, last);
+    const rough = await apart(moved, light, "moving and finished");
+    assert(
+      rough.meanDiff < MOVING_LEVELS,
+      `${name}: a moving picture is ${rough.meanDiff.toFixed(2)} levels from the finished one`,
+    );
+
+    // 6. A clip of it.
+    const { note, clip } = await film(reload, name);
+    writeFileSync(`${out}/${name}-clip.mp4`, clip);
+    const said = `${2 * CLIP_FPS} frames in real light: `;
+    assert(note.startsWith(said), `${name}: the clip's note is "${note}"`);
+    const played = await decodeClip(browser, clip, [0, 1.9], {
+      pictures: true,
+    });
+    assert.equal(played.error, undefined, `${name}: the clip plays`);
+    const [first, end] = played.frames;
+    writeFileSync(`${out}/${name}-clip.png`, first.picture);
+    const shown = await squares(compare, first.picture);
+    const filmed = await apart(shown, light, "the clip's first frame");
+    assert(
+      filmed.meanDiff < CLIP_LEVELS,
+      `${name}: the clip's first frame is ${filmed.meanDiff.toFixed(2)} levels from the pane`,
+    );
+    assert(end.changed > 1, `${name}: the clip moves (${end.changed}%)`);
+    moving =
+      `, moving every ${median.toFixed(0)} ms (at most ${gaps.at(-1).toFixed(0)})` +
+      ` and ${rough.meanDiff.toFixed(2)} levels from the finished picture, a clip ${filmed.meanDiff.toFixed(2)}`;
     errors.push(...reload.errors);
     await reload.context.close();
 
@@ -298,7 +490,7 @@ async function runCase(browser, compare, name, test) {
   if (name === "3d")
     errors.push(...(await withoutWebgpu(browser, compare, name, webgl)));
 
-  // 6. Exact light.
+  // 8. Exact light.
   let off = null;
   if (exact) {
     const query = `reallightreference=${EXACT_PATHS}`;
@@ -315,7 +507,8 @@ async function runCase(browser, compare, name, test) {
   log(
     `${name}: ok, relit in ${seconds.toFixed(1)} s` +
       (off ? `, ${off.meanDiff.toFixed(2)} levels from exact light` : "") +
-      (png ? `, Save PNG within ${png.maxDiff} of the pane` : ""),
+      (png ? `, Save PNG within ${png.maxDiff} of the pane` : "") +
+      moving,
   );
 }
 

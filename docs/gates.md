@@ -249,7 +249,12 @@ fit has come to rest) and export the leg: ONE session holds both holds and the
 leg, one swap per leg frame plus the landing, and every angle and offset the
 swaps install climbs from the first keyframe's to the second's. 3D on both
 modes (compute and `?surfacegl` on the real driver), 4D on the real driver.
-`--only=flame|surface|fold|carve` narrows either. Its header records
+THE LIGHT rows author two flagged keyframes of one scene, the second with Real
+light on, and export the leg on the real driver alone: a 3D preset starts on
+WebGL, so its leg enters WebGPU once and morphs in place from there, and a 4D
+one swaps in the session it has; the share of the picture in real light is 0
+through the first hold, each swap's own blend along the leg, and 1 through the
+second hold. `--only=flame|surface|fold|carve|light` narrows either. Its header records
 the measured runs and the non-vacuity cases. Record: `docs/modules/app-runtime.md`
 (`offline-export`, `block-motion`).
 
@@ -281,8 +286,11 @@ Real light (built app): `node scripts/surface-real-light.verify.mjs
 --mode=x11::0`. In 3D (Menger sponge) and 4D (Hyper-Menger sponge) it clicks
 the switch on and off again, which must restore the ordinary picture byte for
 byte, moves the exposure without a trace, reloads the link, and saves the
-picture whole and in bands. Without WebGPU the switch must rest beside its
+picture whole and in bands. Then it drags the view, in 4D turning the shape:
+pictures must keep coming, and the last of them must show the finished
+picture's light. A motion clip must say beforehand how long it takes, start with
+that light and move. Without WebGPU the switch must rest beside its
 reason. The Menger sponge, a lamp-lit 4D Pentatope and a Mandelbulb are also
-compared with exact light (`?reallightreference`). Two minutes. `--mode=sw`
+compared with exact light (`?reallightreference`). Under three minutes. `--mode=sw`
 checks the resting switch alone, in 3D and 4D, in one: pictures in real light
 take minutes on SwiftShader. Record: `docs/surface-real-light.md`.
