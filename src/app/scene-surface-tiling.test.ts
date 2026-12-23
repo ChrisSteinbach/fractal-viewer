@@ -66,6 +66,7 @@ describe("FractalScene Space tiling lifecycle", () => {
       Reflect.set(scene, "applySurfaceGroundPlane", vi.fn());
       Reflect.set(scene, "installSurfaceDepth", vi.fn());
       Reflect.set(scene, "surfacePreviewGovernor", { reset: vi.fn() });
+      Reflect.set(scene, "surfaceRealPreviewGovernor", { reset: vi.fn() });
       Reflect.set(scene, "stripEvidence", { reset: vi.fn() });
       Reflect.set(scene, "flushStripBacklog", vi.fn());
       const finite = resolveTiling({ group: dimension === 3 ? "a3" : "a4" })!;
@@ -136,6 +137,7 @@ describe("FractalScene Space tiling lifecycle", () => {
     Reflect.set(scene, "applySurfaceGroundPlane", vi.fn());
     Reflect.set(scene, "installSurfaceDepth", vi.fn());
     Reflect.set(scene, "surfacePreviewGovernor", { reset: vi.fn() });
+    Reflect.set(scene, "surfaceRealPreviewGovernor", { reset: vi.fn() });
     Reflect.set(scene, "stripEvidence", { reset: vi.fn() });
     Reflect.set(scene, "flushStripBacklog", vi.fn());
 

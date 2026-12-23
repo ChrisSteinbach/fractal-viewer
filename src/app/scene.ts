@@ -138,9 +138,11 @@ import {
 } from "./surface-material";
 import type { SurfaceGroundPlaneSpec } from "./surface-material";
 import {
+  createLearningPreviewGovernor,
   createPreviewGovernor,
   previewMaxDepth,
   type RenderTier,
+  type PreviewGovernor,
 } from "./render-tier";
 import {
   createStripPlanner,
@@ -185,9 +187,13 @@ import {
   SURFACE_BYTE_TO_LIGHT,
   SURFACE_OUTPUT_GAMMA,
   surfaceExposuresEqual,
+  surfaceLightFloats,
   surfaceMeanLight,
 } from "../fractal/surface-exposure";
-import type { SurfaceExposure } from "../fractal/surface-exposure";
+import type {
+  SurfaceExposure,
+  SurfaceLight,
+} from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
@@ -941,7 +947,7 @@ export interface SurfaceComputeCaptureBand {
   pixels: Uint8Array;
   layers?: Uint8Array;
   /** A lit band's averaged light, which a camera exposure develops. */
-  light?: Float32Array;
+  light?: SurfaceLight;
 }
 
 /**
@@ -1453,6 +1459,9 @@ export class FractalScene {
    * DE's own full depth — the contraction-aware clamp that keeps a
    * slow-map system from previewing as one giant core ball. */
   private readonly surfacePreviewGovernor = createPreviewGovernor();
+  /** The same for previews in real light, whose time follows their size far
+   * less. */
+  private readonly surfaceRealPreviewGovernor = createLearningPreviewGovernor();
   /** Full-resolution target every FULL-quality trace renders into as
    * adaptive scissored strips: a forced-completion readback
    * between strips keeps every GPU submission bounded, so a pathological
@@ -1628,6 +1637,7 @@ export class FractalScene {
    * last presented frame instead of tracing. */
   private surfaceComputeActive = false;
   private surfaceRealLightFailed = false;
+  private surfaceRealLightShare = 1;
   /** Whether that compute session is the 4D kind — set by {@link
    * enterSurfaceCompute4Session}. While true every frame spec carries the
    * live rotor/slice view4 for the affine4 kernel's params tail (per-frame,
@@ -1708,7 +1718,7 @@ export class FractalScene {
   private surfaceExposure: SurfaceExposure | null = null;
   /** The averaged light behind {@link surfaceComputeTexture}, or null for a
    * picture that has none: unlit, or a capture larger than the pane. */
-  private surfaceComputeLight: Float32Array | null = null;
+  private surfaceComputeLight: SurfaceLight | null = null;
   /** {@link surfaceComputeTexture} does not hold that light's classic bytes,
    * because an exposure was on and nothing needed them. */
   private surfaceComputeBytesOwed = false;
@@ -6479,6 +6489,7 @@ export class FractalScene {
     // The compute path reads the same document at frame-spec assembly —
     // snapshot it beside the uniform writes.
     this.surfaceComputeParams = params;
+    this.surfaceRealLightShare = 1;
     packSurfaceLighting(this.surfaceMaterial, params.lighting);
     packSurface4Lighting(this.surfaceMaterial4, params.lighting);
     if (
@@ -6518,7 +6529,7 @@ export class FractalScene {
     );
   }
 
-  /** Whether this session draws its finished pictures with real light. */
+  /** Whether this session draws its pictures with real light. */
   get surfaceRealLight(): boolean {
     return (
       this.surfaceComputeActive &&
@@ -6526,6 +6537,18 @@ export class FractalScene {
       !this.surfaceRealLightFailed &&
       this.surfaceMaterials?.optics !== true
     );
+  }
+
+  /** How much of the picture is in real light where the document asks for it,
+   * 0 to 1: less than all of it on a Timeline leg to or from a scene that does
+   * not. Setting the document's own parameters makes it whole again. */
+  setSurfaceRealLightShare(share: number): void {
+    this.surfaceRealLightShare = share;
+  }
+
+  /** How much of the session's picture is in real light, 0 to 1. */
+  get surfaceRealLightShown(): number {
+    return this.surfaceRealLight ? this.surfaceRealLightShare : 0;
   }
 
   /** Real light could not run on this session's device: from here on it draws
@@ -6584,7 +6607,7 @@ export class FractalScene {
    * null where there is none. */
   private surfaceLightOf(
     picture: THREE.Texture,
-  ): Float32Array | THREE.Texture | null {
+  ): SurfaceLight | THREE.Texture | null {
     if (picture === this.surfaceComputeTexture) return this.surfaceComputeLight;
     if (picture === this.surfaceSampleTexture) return this.surfaceSampleLight;
     return picture.type === THREE.FloatType ? picture : null;
@@ -6592,20 +6615,21 @@ export class FractalScene {
 
   /** The GPU copy of `light`, uploaded only when its content changed. */
   private uploadSurfaceLight(
-    light: Float32Array,
+    light: SurfaceLight,
     width: number,
     height: number,
   ): THREE.DataTexture {
+    const type =
+      light instanceof Float32Array ? THREE.FloatType : THREE.HalfFloatType;
     let tex = this.surfaceLightTexture;
-    if (!tex || tex.image.width !== width || tex.image.height !== height) {
+    if (
+      !tex ||
+      tex.type !== type ||
+      tex.image.width !== width ||
+      tex.image.height !== height
+    ) {
       tex?.dispose();
-      tex = new THREE.DataTexture(
-        light,
-        width,
-        height,
-        THREE.RGBAFormat,
-        THREE.FloatType,
-      );
+      tex = new THREE.DataTexture(light, width, height, THREE.RGBAFormat, type);
       // Half floats filter linearly on every WebGL2 device, where 32-bit ones
       // need an extension; previews stretch over the canvas like the bytes.
       tex.internalFormat = "RGBA16F";
@@ -6617,7 +6641,7 @@ export class FractalScene {
       this.surfaceLightStale = true;
     }
     if (this.surfaceLightStale || tex.image.data !== light) {
-      boundSurfaceLight(light);
+      if (light instanceof Float32Array) boundSurfaceLight(light);
       tex.image.data = light;
       tex.needsUpdate = true;
       this.surfaceLightStale = false;
@@ -6721,7 +6745,7 @@ export class FractalScene {
     // 336-byte params struct expects.
     this.surfaceComputeGroundPlane = groundPlane;
     this.placeSurfaceComputeSystem(de, tiling);
-    this.surfacePreviewGovernor.reset(surfaceDescentCostWeight(de));
+    this.resetSurfaceComputePreviews(surfaceDescentCostWeight(de));
     this.surfacePreviewPxCostMs = null;
     // A previous strip session's pooled fences must not linger into (or
     // past) a compute session — the strip machinery never arms here, so
@@ -6768,7 +6792,7 @@ export class FractalScene {
     // WebGL path's setEscapeSystem/setBulbSystem move.
     this.surfaceComputeGroundPlane = groundPlane;
     this.placeSurfaceComputeForward(maxDepth, ballRadius);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -6831,7 +6855,7 @@ export class FractalScene {
     this.surfaceComputeBalloon = balloon;
     this.surfaceComputeGroundPlane = groundPlane;
     this.placeSurfaceComputeSystem4(de);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -6860,7 +6884,7 @@ export class FractalScene {
     this.surfaceComputeBalloon = false;
     this.surfaceComputeGroundPlane = groundPlane;
     this.placeSurfaceComputeForward(ESCAPE_TIME_ITERATIONS, ballRadius);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -7041,7 +7065,7 @@ export class FractalScene {
       : null;
     this.surfaceComputeGroundPlane = groundPlane;
     this.installSurfaceDepth(depth, null);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -7079,7 +7103,7 @@ export class FractalScene {
       : null;
     this.surfaceComputeGroundPlane = groundPlane;
     this.installSurfaceDepth(depth, null);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -7125,7 +7149,7 @@ export class FractalScene {
       : null;
     this.surfaceComputeGroundPlane = groundPlane;
     this.installSurfaceDepth(depth, null);
-    this.surfacePreviewGovernor.reset();
+    this.resetSurfaceComputePreviews();
     this.surfacePreviewPxCostMs = null;
     this.flushStripBacklog();
   }
@@ -7181,7 +7205,8 @@ export class FractalScene {
    */
   surfaceComputeFrameSpec(tier: RenderTier): SurfaceComputeFrameSpec {
     const size = this.renderer.getDrawingBufferSize(DRAW_SIZE);
-    const scale = tier === "preview" ? this.surfacePreviewGovernor.scale : 1;
+    const scale =
+      tier === "preview" ? this.surfaceComputePreviewGovernor.scale : 1;
     // A live frame IS the image — it cannot tile the way a
     // capture does — so an enormous drawing buffer traces at the largest
     // raster the device can allocate for and blits up (the preview tier's
@@ -7258,6 +7283,7 @@ export class FractalScene {
     const preview = tier === "preview";
     const light = lightDirection(params.lightAzimuth, params.lightElevation);
     const focus = this.surfaceFocusPlane();
+    const realLight = this.surfaceRealLightShown;
     // A band traces the full image's pixels through a sub-frustum, so its
     // per-pixel cone footprint is the full image's, not its own raster's.
     const traceHeight = band ? band.fullHeight : height;
@@ -7284,9 +7310,11 @@ export class FractalScene {
       focusDepth: focus.depth,
       acceptPixelEps: angularPerPixel / Math.max(acceptHeight, 1),
       tracePixelEps: angularPerPixel / Math.max(traceHeight, 1),
+      // In real light only camera rays ask the exact shape, so a preview shows
+      // all of it.
       maxDepth: Math.max(
         this.surfaceMinimumDepth,
-        preview
+        preview && realLight === 0
           ? previewMaxDepth(
               this.surfaceFullMaxDepth,
               this.surfacePreviewGovernor.scale,
@@ -7315,9 +7343,10 @@ export class FractalScene {
             ? SURFACE_PREVIEW_AO_TAPS
             : SURFACE_FULL_AO_TAPS
           : 0,
-      hitFloor: preview
-        ? SURFACE_PREVIEW_HIT_FLOOR
-        : this.surfaceFullHitFloor(),
+      hitFloor:
+        preview && realLight === 0
+          ? SURFACE_PREVIEW_HIT_FLOOR
+          : this.surfaceFullHitFloor(),
       lightDir: [light.x, light.y, light.z],
       ...(params.lighting
         ? {
@@ -7331,7 +7360,7 @@ export class FractalScene {
               : {}),
           }
         : {}),
-      ...(!preview && this.surfaceRealLight ? { realLight: true } : {}),
+      ...(realLight > 0 ? { realLight } : {}),
       ambient: params.ambient,
       // The environment-light strength, mirroring uEnvLight.
       envLight: params.envLight,
@@ -7339,8 +7368,8 @@ export class FractalScene {
       // exactly like the lighting/backdrop fields around it, so a live
       // Fog slider drag tracks the compute path the same frame the GLSL
       // uniform does.
-      // Real light has clear air, and its previews show that already.
-      fogDensity: this.surfaceRealLight ? 0 : this.fogDensity,
+      // Real light has clear air.
+      fogDensity: realLight === 1 ? 0 : this.fogDensity,
       // The live fog tint — re-read at every spec assembly
       // exactly like fogDensity above; strength 0 keeps the shade
       // kernel's fog toward the pixel's own backdrop alone.
@@ -7460,7 +7489,7 @@ export class FractalScene {
     presentation?: {
       depthOfFieldOverride?: boolean;
       metadataInSourceAlpha?: boolean;
-      light?: Float32Array;
+      light?: SurfaceLight;
     },
   ): void {
     let tex = this.surfaceComputeTexture;
@@ -7577,6 +7606,19 @@ export class FractalScene {
     };
   }
 
+  /** The control that sizes this session's previews. */
+  private get surfaceComputePreviewGovernor(): PreviewGovernor {
+    return this.surfaceRealLightShown > 0
+      ? this.surfaceRealPreviewGovernor
+      : this.surfacePreviewGovernor;
+  }
+
+  /** A new shape takes its own time, in either light. */
+  private resetSurfaceComputePreviews(costWeight?: number): void {
+    this.surfacePreviewGovernor.reset(costWeight);
+    this.surfaceRealPreviewGovernor.reset();
+  }
+
   /** Feed the preview governor a measured compute preview cost — the
    * compute path's analogue of the strip jobs' completed-trace samples. */
   /** Feed a compute preview's measured wall cost to the preview governor.
@@ -7584,9 +7626,15 @@ export class FractalScene {
    * governor then panics through its warm-up (the truncated-preview
    * panic — see PreviewGovernor.sample). Returns the new scale when the
    * sample tipped a rung, else null — the caller re-kicks a truncated
-   * preview exactly when a drop happened. */
-  sampleSurfaceComputeCost(traceMs: number, truncated = false): number | null {
-    return this.surfacePreviewGovernor.sample(traceMs, { truncated });
+   * preview exactly when a drop happened. `fixedMs` of it would have been the
+   * same at any size. */
+  sampleSurfaceComputeCost(
+    traceMs: number,
+    truncated = false,
+    fixedMs = 0,
+  ): number | null {
+    const sample = { truncated, fixedMs };
+    return this.surfaceComputePreviewGovernor.sample(traceMs, sample);
   }
 
   /** Consume the dirty flag when the compute path kicks a frame for it —
@@ -7674,7 +7722,7 @@ export class FractalScene {
     const deliverFrozen = async (
       pixels: Uint8Array | Uint8ClampedArray,
       metadataInSourceAlpha: boolean,
-      light?: Float32Array,
+      light?: SurfaceLight,
     ): Promise<ExportImage | null> => {
       // The capture is the centered view. With the panel open the live view
       // is another one, so its picture steps aside and is back on the canvas
@@ -7696,7 +7744,11 @@ export class FractalScene {
         return delivery;
       }
       const pane = this.renderer.getDrawingBufferSize(DRAW_SIZE);
-      if (light && pane.x === width && pane.y === height) {
+      if (
+        light instanceof Float32Array &&
+        pane.x === width &&
+        pane.y === height
+      ) {
         // At the pane's own size the capture stays on screen as the live
         // picture, so its light stays too and a later exposure change needs
         // no trace. The depth filter reads a flattened picture's depth from
@@ -7746,7 +7798,8 @@ export class FractalScene {
       let color = traced.pixels;
       if (captureExposure && traced.light) {
         color = new Uint8Array(traced.light.length).fill(255);
-        encodeExposedSurface(traced.light, 4, 1, captureExposure, color);
+        const light = surfaceLightFloats(traced.light);
+        encodeExposedSurface(light, 4, 1, captureExposure, color);
       }
       const referenceBackground = snapshotTraceBackground({
         stops: { top: band.bgTop, bottom: band.bgBottom },
@@ -10531,7 +10584,7 @@ export class FractalScene {
     const light = target === null && exposure ? this.surfaceLightOf(src) : null;
     u.uSrc.value = src;
     u.uLightSource.value = light === null ? 0 : 2;
-    if (light instanceof Float32Array) {
+    if (light !== null && !(light instanceof THREE.Texture)) {
       const { width, height } = src.image as { width: number; height: number };
       u.uSrc.value = this.uploadSurfaceLight(light, width, height);
       u.uLightSource.value = 1;

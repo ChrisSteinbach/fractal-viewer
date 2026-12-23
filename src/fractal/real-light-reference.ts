@@ -32,35 +32,43 @@ import type { Vec3 } from "./types";
 
 // --- vectors ---------------------------------------------------------------
 
-type Mutable3 = [number, number, number];
-const dot = (a: Vec3, b: Vec3): number =>
+export type Mutable3 = [number, number, number];
+export const dot = (a: Vec3, b: Vec3): number =>
   a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** a + b * t */
-const along = (a: Vec3, b: Vec3, t: number): Mutable3 => [
+export const along = (a: Vec3, b: Vec3, t: number): Mutable3 => [
   a[0] + b[0] * t,
   a[1] + b[1] * t,
   a[2] + b[2] * t,
 ];
-const times = (a: Vec3, b: Vec3): Mutable3 => [
+export const times = (a: Vec3, b: Vec3): Mutable3 => [
   a[0] * b[0],
   a[1] * b[1],
   a[2] * b[2],
 ];
-const scaled = (a: Vec3, t: number): Mutable3 => [a[0] * t, a[1] * t, a[2] * t];
-const unit = (a: Vec3): Mutable3 => scaled(a, 1 / Math.hypot(...a));
-const mix = (a: Vec3, b: Vec3, t: number): Mutable3 => [
+export const scaled = (a: Vec3, t: number): Mutable3 => [
+  a[0] * t,
+  a[1] * t,
+  a[2] * t,
+];
+export const unit = (a: Vec3): Mutable3 => scaled(a, 1 / Math.hypot(...a));
+export const mix = (a: Vec3, b: Vec3, t: number): Mutable3 => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
 ];
-const largest = (a: Vec3): number => Math.max(a[0], a[1], a[2]);
-const clamp = (x: number, lo: number, hi: number): number =>
+export const largest = (a: Vec3): number => Math.max(a[0], a[1], a[2]);
+export const clamp = (x: number, lo: number, hi: number): number =>
   Math.min(Math.max(x, lo), hi);
-const smoothstep = (a: number, b: number, x: number): number => {
+export const smoothstep = (a: number, b: number, x: number): number => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-const map3 = (f: (axis: 0 | 1 | 2) => number): Mutable3 => [f(0), f(1), f(2)];
+export const map3 = (f: (axis: 0 | 1 | 2) => number): Mutable3 => [
+  f(0),
+  f(1),
+  f(2),
+];
 
 // --- the copy --------------------------------------------------------------
 
@@ -331,11 +339,11 @@ function sampled(
   return sum;
 }
 
-function realLightDistanceAt(copy: RealLightCopy, p: Vec3): number {
+export function realLightDistanceAt(copy: RealLightCopy, p: Vec3): number {
   return sampled(copy, copy.distance, 1, 0, p);
 }
 
-function levelAt(levels: readonly RealLightCopy[], p: Vec3): number {
+export function levelAt(levels: readonly RealLightCopy[], p: Vec3): number {
   for (let l = levels.length - 1; l >= 0; l--) {
     const { lo, h, dim } = levels[l];
     const inside = [0, 1, 2].every((a) => {
@@ -347,10 +355,14 @@ function levelAt(levels: readonly RealLightCopy[], p: Vec3): number {
   return -1;
 }
 
-const inverse = (rd: Vec3): Mutable3 =>
+export const inverse = (rd: Vec3): Mutable3 =>
   map3((a) => 1 / (Math.abs(rd[a]) < 1e-7 ? 1e-7 : rd[a]));
 
-function span(copy: RealLightGrid, ro: Vec3, inv: Vec3): [number, number] {
+export function span(
+  copy: RealLightGrid,
+  ro: Vec3,
+  inv: Vec3,
+): [number, number] {
   let near = -Infinity;
   let far = Infinity;
   for (let i = 0; i < 3; i++) {
@@ -477,17 +489,17 @@ export interface RealLightPoint {
   lift: number;
 }
 
-function hash(x: number): number {
+export function hash(x: number): number {
   const v = (Math.imul(x, 747796405) + 2891336453) >>> 0;
   const w = Math.imul(((v >>> ((v >>> 28) + 4)) ^ v) >>> 0, 277803737) >>> 0;
   return ((w >>> 22) ^ w) >>> 0;
 }
-const sequence = (start: number, i: number, step: number): number =>
+export const sequence = (start: number, i: number, step: number): number =>
   (((start + Math.imul(i, step)) >>> 0) >>> 8) / 16777216;
 
 /** The choices one light path makes: evenly spread numbers first, then plain
  * random ones. */
-class Choices {
+export class Choices {
   private at = 0;
   constructor(
     private readonly even: readonly number[],
@@ -528,7 +540,7 @@ function choicesOf(
   );
 }
 
-function basis(n: Vec3): [Vec3, Vec3, Vec3] {
+export function basis(n: Vec3): [Vec3, Vec3, Vec3] {
   const s = n[2] >= 0 ? 1 : -1;
   const a = -1 / (s + n[2]);
   const b = n[0] * n[1] * a;
@@ -538,14 +550,19 @@ function basis(n: Vec3): [Vec3, Vec3, Vec3] {
     n,
   ];
 }
-const inBasis = (b: readonly [Vec3, Vec3, Vec3], v: Vec3): Mutable3 =>
+export const inBasis = (b: readonly [Vec3, Vec3, Vec3], v: Vec3): Mutable3 =>
   map3((a) => b[0][a] * v[0] + b[1][a] * v[1] + b[2][a] * v[2]);
 
 const ggx = (nh: number, a: number): number =>
   (a * a) / (Math.PI * (nh * nh * (a * a - 1) + 1) ** 2);
 
 /** How much of light from l a surface sends toward v, cosine included. */
-function reflected(m: RealLightMaterial, n: Vec3, v: Vec3, l: Vec3): Mutable3 {
+export function reflected(
+  m: RealLightMaterial,
+  n: Vec3,
+  v: Vec3,
+  l: Vec3,
+): Mutable3 {
   const nl = dot(n, l);
   if (nl <= 0) return [0, 0, 0];
   const nv = Math.max(dot(n, v), 1e-4);
@@ -585,7 +602,7 @@ function cosineRay(n: Vec3, choices: Choices): Mutable3 {
 }
 
 /** A facet normal seen from v, chosen as often as it is seen. */
-function facet(v: Vec3, n: Vec3, a: number, choices: Choices): Mutable3 {
+export function facet(v: Vec3, n: Vec3, a: number, choices: Choices): Mutable3 {
   const b = basis(n);
   const vh = unit([a * dot(v, b[0]), a * dot(v, b[1]), dot(v, b[2])]);
   const len2 = vh[0] * vh[0] + vh[1] * vh[1];
@@ -628,7 +645,12 @@ export function realLightSky(rig: RealLightRig, rd: Vec3): Mutable3 {
     : mix(rig.horizon, rig.nadir, smoothstep(0, 0.25, -rd[1]));
 }
 
-function floorT(scene: RealLightScene, ro: Vec3, rd: Vec3): number {
+/** How far along a ray the floor is, or -1. */
+export function realLightFloorT(
+  scene: Pick<RealLightScene, "floor">,
+  ro: Vec3,
+  rd: Vec3,
+): number {
   const { floor } = scene;
   if (!floor || rd[1] > -1e-5 || ro[1] <= floor.y) return -1;
   return (floor.y - ro[1]) / rd[1];
@@ -697,15 +719,32 @@ function direct(
   return sum;
 }
 
-const matte = (color: Vec3): RealLightMaterial => ({
+export const matte = (color: Vec3): RealLightMaterial => ({
   color,
   f0: [0, 0, 0],
   a: 1,
   metal: 0,
 });
 
-/** The surface of the copy where a path lands. */
-function landing(copy: RealLightCopy, p: Vec3, v: Vec3): RealLightPoint {
+/** The floor where a path lands. */
+export const realLightFloorPoint = (
+  { floor, radius }: Pick<RealLightScene, "floor" | "radius">,
+  p: Vec3,
+  v: Vec3,
+): RealLightPoint => ({
+  p,
+  n: [0, 1, 0],
+  v,
+  material: matte(floor!.color),
+  lift: 1e-3 * radius,
+});
+
+/** Which way the copy's surface faces near p, where it has a slope there. */
+export function copyNormal(
+  copy: RealLightCopy,
+  p: Vec3,
+  otherwise: Vec3,
+): Vec3 {
   let g: Mutable3 = [0, 0, 0];
   for (const k of [
     [1, -1, -1],
@@ -714,7 +753,16 @@ function landing(copy: RealLightCopy, p: Vec3, v: Vec3): RealLightPoint {
     [1, 1, 1],
   ] as Vec3[])
     g = along(g, k, realLightDistanceAt(copy, along(p, k, copy.h)));
-  const n = dot(g, g) > 1e-12 ? unit(g) : v;
+  return dot(g, g) > 1e-12 ? unit(g) : otherwise;
+}
+
+/** The surface of the copy where a path lands. */
+export function realLightLanding(
+  copy: RealLightCopy,
+  p: Vec3,
+  v: Vec3,
+): RealLightPoint {
+  const n = copyNormal(copy, p, v);
   const texel = [0, 1, 2, 3].map((c) => sampled(copy, copy.look, 4, c, p));
   const color = map3((c) => Math.min(texel[c] ** 2.2, 0.9));
   return {
@@ -727,53 +775,56 @@ function landing(copy: RealLightCopy, p: Vec3, v: Vec3): RealLightPoint {
   };
 }
 
-/** One light path backward from a visible point. */
-function path(
-  scene: RealLightScene,
-  from: RealLightPoint,
+/** Where a path goes on to from its point b, and what is left of it there, or
+ * null where it ends. */
+function onward(
+  m: RealLightMaterial,
+  n: Vec3,
+  v: Vec3,
+  before: Vec3,
+  b: number,
   choices: Choices,
+): { l: Mutable3; carry: Mutable3 } | null {
+  const coat = coatChance(m, Math.max(dot(n, v), 0));
+  let l: Mutable3;
+  if (choices.next() < coat) {
+    const h = facet(v, n, m.a, choices);
+    l = along(scaled(v, -1), h, 2 * dot(v, h));
+  } else {
+    l = cosineRay(n, choices);
+  }
+  choices.plain();
+  if (dot(n, l) <= 1e-4) return null;
+  const carry = scaled(
+    times(before, reflected(m, n, v, l)),
+    1 / Math.max(chance(m, n, v, l, coat), 1e-6),
+  );
+  const brightest = largest(carry);
+  if (brightest <= 1e-3) return null;
+  if (b <= 1) return { l, carry };
+  const keep = Math.min(brightest, 0.95);
+  if (choices.next() > keep) return null;
+  return { l, carry: scaled(carry, 1 / keep) };
+}
+
+/** What light arrives at q along l, times `carry`, when q is a path's first
+ * point. The rays of its first points look closely, or none do. */
+export function realLightArriving(
+  scene: RealLightScene,
+  first: { q: Vec3; l: Vec3; carry: Vec3 },
+  choices: Choices,
+  close: boolean,
 ): Mutable3 {
   const { rig, floor } = scene;
+  let { q, l, carry } = first;
+  const traceAt = (b: number): typeof traceClose =>
+    close && b < REAL_LIGHT_CLOSE_POINTS ? traceClose : traceRealLight;
   let sum: Mutable3 = [0, 0, 0];
-  let carry: Mutable3 = [1, 1, 1];
-  let at = from;
-  for (let b = 0; b <= rig.bounces; b++) {
-    const { n, v, material: m } = at;
-    const q = along(at.p, n, at.lift);
-    const trace = b < REAL_LIGHT_CLOSE_POINTS ? traceClose : traceRealLight;
-    let straight = times(carry, direct(scene, m, q, n, v, choices, trace));
-    // A bounce that happens to land beside a lamp would leave a bright dot.
-    if (b > 0)
-      straight = scaled(
-        straight,
-        Math.min(1, 12 / Math.max(largest(straight), 1e-6)),
-      );
-    sum = along(sum, straight, 1);
-    if (b === rig.bounces) break;
-    const coat = coatChance(m, Math.max(dot(n, v), 0));
-    let l: Mutable3;
-    if (choices.next() < coat) {
-      const h = facet(v, n, m.a, choices);
-      l = along(scaled(v, -1), h, 2 * dot(v, h));
-    } else {
-      l = cosineRay(n, choices);
-    }
-    choices.plain();
-    if (dot(n, l) <= 1e-4) break;
-    carry = scaled(
-      times(carry, reflected(m, n, v, l)),
-      1 / Math.max(chance(m, n, v, l, coat), 1e-6),
-    );
-    const brightest = largest(carry);
-    if (brightest <= 1e-3) break;
-    if (b > 1) {
-      const keep = Math.min(brightest, 0.95);
-      if (choices.next() > keep) break;
-      carry = scaled(carry, 1 / keep);
-    }
-    const hit = trace(scene, q, l, 1e9);
-    const ft = floorT(scene, q, l);
-    const back = scaled(l, -1);
+  for (let b = 0; b < rig.bounces; b++) {
+    const hit = traceAt(b)(scene, q, l, 1e9);
+    const ft = realLightFloorT(scene, q, l);
+    const v = scaled(l, -1);
+    let at: RealLightPoint;
     if (floor && ft > 0 && (hit.t < 0 || ft < hit.t)) {
       const p = along(q, l, ft);
       const there = realLightFloorCoverage(floor, p);
@@ -781,22 +832,48 @@ function path(
       sum = along(sum, times(carry, floor.color), there * floor.glow);
       carry = scaled(carry, there);
       if (there <= 0) break;
-      at = {
-        p,
-        n: [0, 1, 0],
-        v: back,
-        material: matte(floor.color),
-        lift: 1e-3 * scene.radius,
-      };
-      continue;
+      at = realLightFloorPoint(scene, p, v);
+    } else if (hit.t < 0) {
+      return along(sum, times(carry, realLightSky(rig, l)), 1);
+    } else {
+      at = realLightLanding(scene.levels[hit.level], along(q, l, hit.t), v);
     }
-    if (hit.t < 0) {
-      sum = along(sum, times(carry, realLightSky(rig, l)), 1);
-      break;
-    }
-    at = landing(scene.levels[hit.level], along(q, l, hit.t), back);
+    const { n, material: m } = at;
+    q = along(at.p, n, at.lift);
+    const straight = times(
+      carry,
+      direct(scene, m, q, n, v, choices, traceAt(b + 1)),
+    );
+    // A bounce that happens to land beside a lamp would leave a bright dot.
+    sum = along(
+      sum,
+      straight,
+      Math.min(1, 12 / Math.max(largest(straight), 1e-6)),
+    );
+    if (b + 1 === rig.bounces) break;
+    const next = onward(m, n, v, carry, b + 1, choices);
+    if (!next) break;
+    ({ l, carry } = next);
   }
   return sum;
+}
+
+/** One light path backward from a visible point. */
+function path(
+  scene: RealLightScene,
+  { p, n, v, material: m, lift }: RealLightPoint,
+  choices: Choices,
+): Mutable3 {
+  const q = along(p, n, lift);
+  const straight = direct(scene, m, q, n, v, choices, traceClose);
+  if (scene.rig.bounces === 0) return straight;
+  const next = onward(m, n, v, [1, 1, 1], 0, choices);
+  if (!next) return straight;
+  return along(
+    straight,
+    realLightArriving(scene, { q, ...next }, choices, true),
+    1,
+  );
 }
 
 /** The mean of `paths` light paths from one point the camera sees, from path

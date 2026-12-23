@@ -13452,11 +13452,20 @@ fn realLightLookAt(place: f32) {${
     }
 }
 
-// One of the four probes of a normal. They look all the way: near a thin edge
-// the estimate jumps, and a normal cut short there would not be today's.
+// Stands in for the estimate in today's text for a normal, which asks for four
+// probes. It answers with those that are known already, and notes where one of
+// them would be.
+var<private> realLightProbes: vec4f;
+var<private> realLightProbeNext: u32;
+var<private> realLightProbeWanted: u32;
+var<private> realLightProbePoint: vec3f;
 fn realLightTap(p: vec3f, cutoff: f32, li: u32) -> f32 {
-  realLightReach = 1.0e30;
-  return ${probeDe}(p, cutoff, li);
+  let i = realLightProbeNext;
+  realLightProbeNext++;
+  if (i == realLightProbeWanted) {
+    realLightProbePoint = p;
+  }
+  return realLightProbes[i];
 }
 
 // The acceptance distance's extra factor: a swirl lens certifies hits wider
@@ -13485,9 +13494,31 @@ ${baseText}${
     }
 }
 
-fn realLightNormal(pos: vec3f, t: f32, rd: vec3f, li: u32) -> vec3f {
+// Today's normal at a surface point, from the estimates at its four probes.
+fn realLightNormalOf(probes: vec4f, pos: vec3f, t: f32, rd: vec3f, li: u32) -> vec3f {
+  realLightProbes = probes;
+  realLightProbeNext = 0u;
   let R = params.boundingRadius;
 ${normalText}  return n;
+}
+
+// The estimate at one of them. It looks all the way: near a thin edge the
+// estimate jumps, and a normal cut short there would not be today's. A moving
+// view's is, a few times its distance from the surface and at a tenth of it: a
+// probe that ends up inside a sponge can rule out next to nothing.
+fn realLightProbe(i: u32, pos: vec3f, t: f32, rd: vec3f, moving: bool, li: u32) -> f32 {
+  realLightProbeWanted = i;
+  _ = realLightNormalOf(vec4f(0.0), pos, t, rd, li);
+  let apart = max(shade.tracePixelEps * t, params.boundingRadius * 2.0e-4);
+  realLightReach = select(1.0e30, 8.0 * apart, moving);
+  return ${probeDe}(realLightProbePoint, select(0.0, 0.1 * apart, moving), li);
+}
+fn realLightNormal(pos: vec3f, t: f32, rd: vec3f, li: u32) -> vec3f {
+  var probes: vec4f;
+  for (var i = 0u; i < 4u; i++) {
+    probes[i] = realLightProbe(i, pos, t, rd, false, li);
+  }
+  return realLightNormalOf(probes, pos, t, rd, li);
 }
 
 // How much of a tiled scene is still drawn here, 1 everywhere else.

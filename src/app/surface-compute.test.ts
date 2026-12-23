@@ -130,6 +130,8 @@ import {
 import type { Transform } from "../fractal/types";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import type { SurfaceLight } from "../fractal/surface-exposure";
+import { RealLightCompute } from "./real-light-compute";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
@@ -3575,6 +3577,94 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
     live.renderer.destroy();
   });
 
+  describe("in real light", () => {
+    const system = (
+      transforms: Transform[],
+      colors: [number, number, number][] = [[1, 1, 1]],
+    ) => ({
+      target: {
+        kind: "ifs" as const,
+        de: buildSurfaceDE(transforms, null, { order: 1, plane: "xz" }),
+      },
+      colors,
+      trapIndices: [0],
+      materials: null,
+    });
+
+    /** The shapes whose copies the next picture asks for. */
+    async function shapesOf(
+      renderer: SurfaceComputeRenderer,
+    ): Promise<{ key: string; kin: string }[]> {
+      const move = vi
+        .spyOn(RealLightCompute.prototype, "move")
+        .mockResolvedValue({
+          light: new Uint16Array(16),
+          layers: new Uint8Array(16),
+          floorY: null,
+        });
+      await renderer.renderFrame(
+        { ...frameSpec(), realLight: 1 },
+        { motion: "live" },
+      );
+      const shapes = move.mock.calls.map(([{ key, kin }]) => ({ key, kin }));
+      move.mockRestore();
+      return shapes;
+    }
+
+    it("keeps the copy of a shape while a swap leaves its maps alone", async () => {
+      const { target } = system(defaultTransforms());
+      const { renderer } = await createPaletteResourceHarness(false, target);
+      const [before] = await shapesOf(renderer);
+      const revision = renderer.targetRevision;
+
+      expect(renderer.setSystem(system(defaultTransforms()))).toBeNull();
+
+      expect(renderer.targetRevision).not.toBe(revision);
+      expect(await shapesOf(renderer)).toEqual([before]);
+      renderer.destroy();
+    });
+
+    it("copies the next step of a morph anew, as kin to the last", async () => {
+      const { target } = system(defaultTransforms());
+      const { renderer } = await createPaletteResourceHarness(false, target);
+      const [before] = await shapesOf(renderer);
+
+      expect(
+        renderer.setSystem(system(nudged(defaultTransforms()))),
+      ).toBeNull();
+      const [moved] = await shapesOf(renderer);
+      expect(moved.key).not.toBe(before.key);
+      expect(moved.kin).toBe(before.kin);
+
+      expect(
+        renderer.setSystem(system(nudged(defaultTransforms()), [[1, 0, 0]])),
+      ).toBeNull();
+      const [colored] = await shapesOf(renderer);
+      expect(colored.key).not.toBe(moved.key);
+      renderer.destroy();
+    });
+
+    it("tells the pieces apart that a faded map hides", async () => {
+      const faded = (which: number): Transform[] =>
+        defaultTransforms().map((t, i) =>
+          i === which ? { ...t, opacity: 0.5 } : t,
+        );
+      const { target } = system(faded(0));
+      const { renderer } = await createPaletteResourceHarness(false, target);
+      const first = await shapesOf(renderer);
+
+      expect(renderer.setSystem(system(faded(1)))).toBeNull();
+      const second = await shapesOf(renderer);
+
+      expect(first).toHaveLength(2);
+      expect(second).toHaveLength(2);
+      const keys = new Set([...first, ...second].map(({ key }) => key));
+      // The one with everything there is the same shape in both.
+      expect(keys.size).toBe(3);
+      renderer.destroy();
+    });
+  });
+
   it("never hands a later session a revision an earlier one used, swaps included", async () => {
     const first = await createPaletteResourceHarness(false, {
       kind: "ifs",
@@ -4212,7 +4302,7 @@ describe("SurfaceComputeRenderer authored lighting", () => {
 
   it("hands over the averaged light its pixels were clipped from", async () => {
     const { renderer, spec } = lightingDispatchHarness();
-    const presented: (Float32Array | undefined)[] = [];
+    const presented: (SurfaceLight | undefined)[] = [];
     const frame = await renderer.renderFrame(spec, {
       samples: 2,
       onProgress: (_pixels, _layers, _done, _total, light) => {

@@ -47,6 +47,40 @@ export const SURFACE_BYTE_TO_LIGHT = /* @__PURE__ */ (() => {
   return table;
 })();
 
+/** A picture's linear light, 4 numbers a pixel: floats, or half floats just as
+ * the GPU wrote them. */
+export type SurfaceLight = Float32Array | Uint16Array;
+
+/** What every half float is worth, made when first needed. */
+let halves: Float32Array | null = null;
+function halfValues(): Float32Array {
+  if (halves) return halves;
+  halves = new Float32Array(1 << 16);
+  for (let i = 0; i < halves.length; i++) {
+    const exponent = (i >> 10) & 31;
+    const fraction = i & 1023;
+    const size =
+      exponent === 31
+        ? fraction === 0
+          ? Infinity
+          : NaN
+        : exponent === 0
+          ? fraction * 2 ** -24
+          : (1024 + fraction) * 2 ** (exponent - 25);
+    halves[i] = i >> 15 === 0 ? size : -size;
+  }
+  return halves;
+}
+
+/** The same light as floats, to calculate with. */
+export function surfaceLightFloats(light: SurfaceLight): Float32Array {
+  if (light instanceof Float32Array) return light;
+  const table = halfValues();
+  const out = new Float32Array(light.length);
+  for (let i = 0; i < light.length; i++) out[i] = table[light[i]];
+  return out;
+}
+
 /** A resolved exposure: what the last step needs, whatever authored it. */
 export interface SurfaceExposure {
   /** Multiplies the light: 2 to the authored stops. */

@@ -69,6 +69,7 @@ function bareScene() {
     surfaceGridEpoch: 0,
     surfaceZoomMagnification: 1,
     surfacePreviewGovernor: governor,
+    surfaceRealPreviewGovernor: governor,
     stripEvidence: evidence,
     flushStripBacklog: flush,
     renderNeeded: false,

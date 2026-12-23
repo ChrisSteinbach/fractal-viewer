@@ -226,7 +226,9 @@ import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import {
   SURFACE_BYTE_TO_LIGHT,
   SURFACE_OUTPUT_GAMMA,
+  surfaceLightFloats,
   surfaceMeanLight,
+  type SurfaceLight,
 } from "../fractal/surface-exposure";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import type { SphereInversionDE } from "../fractal/sphere-inversion";
@@ -262,8 +264,12 @@ import {
 } from "../fractal/real-light";
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
-import { RealLightCompute } from "./real-light-compute";
-import type { RealLightShape } from "./real-light-copy";
+import {
+  REAL_LIGHT_CLIP_VIEWS,
+  RealLightCompute,
+  type RealLightWatch,
+} from "./real-light-compute";
+import type { RealLightShape, RealLightView } from "./real-light-copy";
 import { webgpuAdapterStatus } from "./render-backend";
 
 type SurfaceComputeTraceSink = (line: string) => void;
@@ -706,9 +712,10 @@ function encodeLinearMean(
  * never feeds back into lighting accumulation. Writes only RGB, so a caller's
  * own `out` keeps its alpha. */
 export function encodeSurfaceComputeHdr(
-  linear: Float32Array,
-  out: Uint8Array<ArrayBuffer> = new Uint8Array(linear.length).fill(255),
+  light: SurfaceLight,
+  out: Uint8Array<ArrayBuffer> = new Uint8Array(light.length).fill(255),
 ): Uint8Array<ArrayBuffer> {
+  const linear = surfaceLightFloats(light);
   const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
   for (let p = 0; p < out.length; p += 4) {
     for (let c = 0; c < 3; c++) {
@@ -1186,9 +1193,10 @@ export interface SurfaceComputeFrameSpec {
   /** Immutable, top-origin authored image used directly by lit rays. The
    * full-image coordinates also apply when this frame is a capture band. */
   lightingBackground?: TraceBackgroundImage;
-  /** Light the finished picture for real (`fractal/real-light.ts`) instead of
-   * with the classic or authored-lamp shading. */
-  realLight?: boolean;
+  /** Light the picture for real (`fractal/real-light.ts`) instead of with the
+   * classic or authored-lamp shading. Less than 1 is a mixture of the two
+   * lights, with this share of the real one. */
+  realLight?: number;
   /** Environment-light strength — the ShadeParams tail (module doc in
    * `fractal/surface-de-gpu.ts`): how far the shade kernel's AMBIENT term
    * is tinted toward the backdrop sampled along the normal. Optional so
@@ -1359,7 +1367,7 @@ export interface SurfaceComputeFrameOptions {
     layers: Uint8Array,
     done: number,
     total: number,
-    light?: Float32Array,
+    light?: SurfaceLight,
   ) => void;
   progressIntervalMs?: number;
   /** Progress alone, in {@link onProgress}'s tallies, while a frame with
@@ -1389,6 +1397,10 @@ export interface SurfaceComputeFrameOptions {
    * states (`surface-opacity.ts`), even at 1.
    */
   samples?: number;
+  /** A picture in real light that is one of many: of a view that moves, made
+   * in the time of a frame, or of a clip. Absent, it is a finished one. The
+   * ordinary light has no use for it. */
+  motion?: "live" | "clip";
   /** Diagnostic-only raw optical record readback after a completed sample.
    * Allocates temporary staging only when requested; canceled jobs return
    * null. A multisample result carries its last completed sample's records. */
@@ -1406,10 +1418,11 @@ export interface SurfaceComputeFrame {
    * an unflipped DataTexture under the shared blit quad. */
   pixels: Uint8Array;
   /** Lit sessions only: the averaged light `pixels` clips and encodes, in the
-   * same row order. Linear and unclipped, four floats a pixel; the fourth is
+   * same row order. Linear and unclipped, four numbers a pixel; the fourth is
    * diagnostics, never color. What a camera exposure develops
-   * (`surface-exposure.ts`), and what the sample mean is summed from. */
-  light?: Float32Array;
+   * (`surface-exposure.ts`), and what the sample mean is summed from. Half
+   * floats only for a picture in real light that is one of many. */
+  light?: SurfaceLight;
   /** RGBA8 presentation sidecar, row order matching {@link pixels}: R
    * coverage, G fog, B beta, A signed CoC (focus 128, near-to-far monotonic;
    * uncovered/active/miss/exhausted 255). `pixels` stays the byte-identical
@@ -1427,13 +1440,17 @@ export interface SurfaceComputeFrame {
   marchMs: number;
   shadeMs: number;
   /** A picture in real light: what making the copy, looking and lighting
-   * took, and its longest single job. {@link marchMs} counts the copy too. */
+   * took, and its longest single job. {@link marchMs} counts the copy too.
+   * `fixedMs` is what a moving view's picture would have taken at any size,
+   * and `floorY` where the floor lies, if there is one. */
   realLight?: {
     copyMs: number;
     viewMs: number;
     lightMs: number;
     worstMs: number;
     worstJob: string;
+    fixedMs: number;
+    floorY: number | null;
   };
   passes: number;
   truncated: boolean;
@@ -3519,6 +3536,8 @@ export interface SurfaceComputeRendererInit {
   /** What {@link mapsBuf} was filled with, for the opacity states to flip
    * their flags in. Absent draws every faded map solid. */
   mapsData?: Float32Array<ArrayBuffer>;
+  /** {@link surfaceComputeMapsKey} of the plan. */
+  mapsKey?: string;
   /** {@link SurfaceComputeSessionPlan.realLightSource}. */
   realLightSource?: SurfaceComputeSessionPlan["realLightSource"];
   shadeMapsBuf: GPUBuffer;
@@ -4388,6 +4407,17 @@ function opacityStatesFor(
   };
 }
 
+/** Names a system's maps with their colors. */
+function surfaceComputeMapsKey(
+  plan: Pick<SurfaceComputeSessionPlan, "mapsData" | "shadeMapsData">,
+): string {
+  return [plan.mapsData, plan.shadeMapsData]
+    .map((data) =>
+      new Uint32Array(data.buffer, data.byteOffset, data.length).join(),
+    )
+    .join("|");
+}
+
 /** The last {@link SurfaceComputeRenderer.targetRevision} handed out. One
  * counter for the whole page, so no session ever repeats a revision an
  * earlier session used. */
@@ -5005,6 +5035,7 @@ export class SurfaceComputeRenderer {
       shadeBuf,
       mapsBuf,
       mapsData,
+      mapsKey: surfaceComputeMapsKey(plan),
       realLightSource: plan.realLightSource,
       shadeMapsBuf,
       lutTex,
@@ -5213,6 +5244,9 @@ export class SurfaceComputeRenderer {
   private mapsBuf: GPUBuffer;
   /** {@link SurfaceComputeRendererInit.mapsData}; follows the target. */
   private mapsData: Float32Array<ArrayBuffer> | null;
+  /** Follows the target too. A Timeline leg that only changes the light
+   * repeats it at every step, so real light keeps its copy of the shape. */
+  private mapsKey: string;
   /** Follows the target, like the maps. */
   private realLightSource: SurfaceComputeSessionPlan["realLightSource"] | null;
   /** Made by the first picture that asks for real light. */
@@ -5289,6 +5323,7 @@ export class SurfaceComputeRenderer {
     this.shadeBuf = init.shadeBuf;
     this.mapsBuf = init.mapsBuf;
     this.mapsData = init.mapsData ?? null;
+    this.mapsKey = init.mapsKey ?? "";
     this.realLightSource = init.realLightSource ?? null;
     this.opacityStates = opacityStatesFor(init.target, this.mapsData);
     this.shadeMapsBuf = init.shadeMapsBuf;
@@ -5342,7 +5377,7 @@ export class SurfaceComputeRenderer {
     this.framesInFlight++;
     const run = this.chain
       .then(() =>
-        this.runSamples(token, snapshot, opts).catch((error: unknown) => {
+        this.runLights(token, snapshot, opts).catch((error: unknown) => {
           // A destroyed/lost device rejects in-flight awaits — that is a
           // cancellation, not a render error. Anything else is logged once
           // and degrades to "no frame"; the session's lost-latch (not this
@@ -5358,6 +5393,31 @@ export class SurfaceComputeRenderer {
       });
     this.chain = run;
     return run;
+  }
+
+  /** One picture in the light its spec asks for. */
+  private async runLights(
+    token: number,
+    spec: SurfaceComputeFrameSpec,
+    opts: SurfaceComputeFrameOptions,
+  ): Promise<SurfaceComputeFrame | null> {
+    if (!spec.realLight) {
+      // Real light was switched off, and what it keeps is of no more use.
+      this.realLight?.release();
+      return this.runSamples(token, spec, opts);
+    }
+    try {
+      return await (spec.realLight < 1
+        ? this.runMixedLight(token, spec, opts)
+        : this.runRealLight(token, spec, opts));
+    } catch (error) {
+      if (this.destroyed || this.isLost) throw error;
+      console.error("Real light failed; this session does without.", error);
+      this.realLight?.destroy();
+      this.realLight = null;
+      this.onRealLightFailed?.();
+      return null;
+    }
   }
 
   /**
@@ -5396,22 +5456,6 @@ export class SurfaceComputeRenderer {
     spec: SurfaceComputeFrameSpec,
     opts: SurfaceComputeFrameOptions,
   ): Promise<SurfaceComputeFrame | null> {
-    if (spec.realLight) {
-      try {
-        return await this.runRealLight(token, spec, opts);
-      } catch (error) {
-        if (this.destroyed || this.isLost) throw error;
-        console.error("Real light failed; this session does without.", error);
-        this.realLight?.destroy();
-        this.realLight = null;
-        this.onRealLightFailed?.();
-        return null;
-      }
-    }
-    // A parked view in the ordinary light: real light was switched off, and its
-    // copy is of no more use. Previews name no samples, and they are in the
-    // ordinary light either way.
-    if (opts.samples !== undefined) this.realLight?.release();
     const requested = Math.max(1, Math.floor(opts.samples ?? 1));
     const states = Number.isFinite(opts.budgetMs ?? Infinity)
       ? this.opacityStates.preview
@@ -5817,6 +5861,7 @@ export class SurfaceComputeRenderer {
     }
     this.target = system.target;
     this.mapsData = plan.mapsData;
+    this.mapsKey = surfaceComputeMapsKey(plan);
     this.realLightSource = plan.realLightSource;
     this.opacityStates = opacityStatesFor(system.target, plan.mapsData);
     this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
@@ -6591,12 +6636,72 @@ export class SurfaceComputeRenderer {
       .catch(() => undefined);
   }
 
+  /** A picture on the way from the ordinary light to real light or back, on a
+   * Timeline leg: one in each, mixed as light. */
+  private async runMixedLight(
+    token: number,
+    spec: SurfaceComputeFrameSpec,
+    opts: SurfaceComputeFrameOptions,
+  ): Promise<SurfaceComputeFrame | null> {
+    const { realLight: share = 1, ...ordinary } = spec;
+    const { onProgress: _unmixed, onHeldProgress, ...quiet } = opts;
+    const rays = spec.width * spec.height;
+    const real = await this.runRealLight(
+      token,
+      { ...spec, fogDensity: 0 },
+      {
+        ...quiet,
+        lightOnly: true,
+        onHeldProgress: (done) => onHeldProgress?.(done / 2, rays),
+      },
+    );
+    if (!real?.light) return null;
+    // Both have the floor at one height.
+    const y = real.realLight?.floorY ?? null;
+    if (ordinary.groundPlane && y !== null)
+      ordinary.groundPlane = { ...ordinary.groundPlane, y };
+    const plain = await this.runSamples(token, ordinary, {
+      ...quiet,
+      lightOnly: false,
+      // As few states of faded maps as a preview has, but all of the picture.
+      budgetMs: opts.motion === "live" ? Number.MAX_SAFE_INTEGER : undefined,
+      onHeldProgress: (done, total) =>
+        onHeldProgress?.((rays * (1 + done / Math.max(1, total))) / 2, rays),
+    });
+    if (!plain) return null;
+    const light = new Float32Array(rays * 4);
+    const lit = surfaceLightFloats(real.light);
+    const classic = plain.light ? surfaceLightFloats(plain.light) : null;
+    for (let i = 0; i < light.length; i++) {
+      const own = classic?.[i] ?? SURFACE_BYTE_TO_LIGHT[plain.pixels[i]];
+      light[i] = own + (lit[i] - own) * share;
+    }
+    const layers = new Float32Array(rays * 3);
+    const nearest = new Uint8Array(rays).fill(255);
+    foldSurfaceComputeLayerSample(layers, nearest, plain.layers, 1 - share);
+    foldSurfaceComputeLayerSample(layers, nearest, real.layers, share);
+    return {
+      ...real,
+      pixels: opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
+      light,
+      layers: encodeSurfaceComputeLayerMean(layers, 1, nearest),
+      wallMs: plain.wallMs + real.wallMs,
+      gpuMs: plain.gpuMs + real.gpuMs,
+      marchMs: plain.marchMs + real.marchMs,
+      shadeMs: plain.shadeMs + real.shadeMs,
+      passes: plain.passes + real.passes,
+      truncated: plain.truncated,
+    };
+  }
+
   /**
-   * A finished picture drawn with real light: {@link runSamples}' branch that
-   * leaves the classic frame loop out altogether. `opts.samples` are its
+   * A picture drawn with real light: {@link runLights}' branch that leaves
+   * the classic frame loop out altogether. A finished one has `opts.samples`
    * camera positions; the light paths of a pixel are spread over them, so more
-   * of them cost little. Its light is always linear, and a camera exposure
-   * develops it like any lit picture.
+   * of them cost little. One of many (`opts.motion`) reads its light from
+   * cells. The light is always linear, and a camera exposure develops it like
+   * any lit picture. With `spec.realLight` below 1 it is the real part of a
+   * mixed one.
    */
   private async runRealLight(
     token: number,
@@ -6612,14 +6717,16 @@ export class SurfaceComputeRenderer {
     this.uploadRamps(spec);
     const engine = this.realLightEngine();
     const { target } = this;
-    const { width, height } = spec;
+    const { width, height, realLight: share = 1 } = spec;
     const thick = (spec.view4?.sliceHalfW ?? 0) > 0;
     const pack = this.paramsPacker(spec);
     const run = this.runParams(spec, 0, 0);
-    // The copy is of the shape alone, so its numbers name no camera.
+    // The copy is of the shape alone, so its numbers name no camera and no
+    // tier: a view that starts to move keeps the finished picture's.
     const copyParams = (cell: number): ArrayBuffer =>
       pack({
         ...run,
+        marchSteps: 0,
         maxDepth: realLightCopyDepth(target, spec.maxDepth, cell),
         hitFloor: 0,
         focusDepth: 0,
@@ -6639,17 +6746,23 @@ export class SurfaceComputeRenderer {
     const shade = this.shadeParams(spec, [0.5, 0.5], undefined, undefined);
     const floor = spec.groundPlane;
     const rig = resolveRealLightRig(spec.lightDir, spec.lighting);
-    const states = this.opacityStates.full;
+    const { motion } = opts;
+    const states =
+      motion === "live" ? this.opacityStates.preview : this.opacityStates.full;
     const views = surfaceOpacityPasses(
       states.length,
-      Math.max(1, Math.floor(opts.samples ?? 1)),
+      motion === "live"
+        ? 1
+        : motion === "clip"
+          ? REAL_LIGHT_CLIP_VIEWS
+          : Math.max(1, Math.floor(opts.samples ?? 1)),
     );
     const viewsPerState = views / states.length;
     const exact = realLightReference();
     const rays = width * height;
     const { code, pieces } = source(thick);
     const key = [
-      this.targetRevisionValue,
+      this.mapsKey,
       thick,
       ...new Uint32Array(copyParams((2 * visibleRadius) / REAL_LIGHT_CELLS)),
       shade.colorSource,
@@ -6661,16 +6774,62 @@ export class SurfaceComputeRenderer {
       spec.lutVersion,
       spec.balloonLutVersion,
     ].join("|");
-    const light = new Float32Array(rays * 4);
+    const view: RealLightView = {
+      width,
+      height,
+      imageOffset: spec.bgOffset ?? [0, 0],
+      imageExtent: spec.bgExtent ?? [width, height],
+      invProjView: spec.invProjView,
+      eye: spec.camPos,
+      pixelAngle: spec.tracePixelEps,
+      rig,
+      behind: rig.sky
+        ? REAL_LIGHT_BEHIND.sky
+        : spec.lightingBackground
+          ? REAL_LIGHT_BEHIND.image
+          : REAL_LIGHT_BEHIND.gradient,
+      floor: floor
+        ? {
+            fadeStart: floor.fadeStart,
+            fadeEnd: floor.fadeEnd,
+            center: [floor.ballCenter[0], floor.ballCenter[2]],
+            glow: floor.emission ?? 0,
+            key: [
+              floor.albedo,
+              floor.pattern,
+              floor.tileScale,
+              floor.pentagridWire,
+            ].join("|"),
+            // The same few shapes, moving or not, or the floor would jump.
+            ...(states.length > 1
+              ? {
+                  shapes: {
+                    key: JSON.stringify([key, this.opacityStates.preview]),
+                    of: this.opacityStates.preview.map((state) => ({
+                      weight: state.weight,
+                      choose: () => this.writeOpacityState(state),
+                    })),
+                  },
+                }
+              : {}),
+            ...(share < 1 ? { rising: { from: floor.y, share } } : {}),
+          }
+        : null,
+      radius: visibleRadius,
+    };
+    /** The mean over the opacity states, or the one state's own light. */
+    let light: SurfaceLight | null = null;
     let layers: Uint8Array | null = null;
     let jobs = 0;
     let done = 0;
-    const spent = {
+    const spent: NonNullable<SurfaceComputeFrame["realLight"]> = {
       copyMs: 0,
       viewMs: 0,
       lightMs: 0,
       worstMs: 0,
       worstJob: "",
+      fixedMs: 0,
+      floorY: null,
     };
     for (let s = 0; s < states.length; s++) {
       const state = states[s];
@@ -6690,91 +6849,88 @@ export class SurfaceComputeRenderer {
         radius: visibleRadius,
         leaps: isForwardTarget(target),
         pieces,
-        key: `${String(s)}|${key}`,
+        key: `${state.hidden.map(Number).join("")}|${key}`,
+        // One session draws one shape, or on a Timeline leg its next step.
+        kin: String(thick),
       };
-      const frame = await engine.render(
-        shape,
-        {
-          width,
-          height,
-          imageOffset: spec.bgOffset ?? [0, 0],
-          imageExtent: spec.bgExtent ?? [width, height],
-          invProjView: spec.invProjView,
-          eye: spec.camPos,
-          pixelAngle: spec.tracePixelEps,
-          rig,
-          behind: rig.sky
-            ? REAL_LIGHT_BEHIND.sky
-            : spec.lightingBackground
-              ? REAL_LIGHT_BEHIND.image
-              : REAL_LIGHT_BEHIND.gradient,
-          floor: floor
-            ? {
-                fadeStart: floor.fadeStart,
-                fadeEnd: floor.fadeEnd,
-                center: [floor.ballCenter[0], floor.ballCenter[2]],
-                glow: floor.emission ?? 0,
-                key: [
-                  floor.albedo,
-                  floor.pattern,
-                  floor.tileScale,
-                  floor.pentagridWire,
-                ].join("|"),
-              }
-            : null,
-          radius: visibleRadius,
-          views: viewsPerState,
-          jitter: subPixelSample,
-          passesPerView: exact
-            ? Math.ceil(exact / views)
-            : Math.ceil(
-                Math.max(4, REAL_LIGHT_PASSES / states.length) / viewsPerState,
-              ),
-          paths: exact ? 1 : REAL_LIGHT_PATHS / REAL_LIGHT_PASSES,
-          exact: exact > 0,
+      const watch: RealLightWatch = {
+        alive,
+        onWork: (fraction) => {
+          done = ((s + fraction) / states.length) * rays;
+          opts.onHeldProgress?.(done, rays);
         },
-        {
-          alive,
-          onWork: (fraction) => {
-            done = ((s + fraction) / states.length) * rays;
-            opts.onHeldProgress?.(done, rays);
-          },
-          // One state alone is a picture with a faded map solid or gone, and
-          // a capture shows nothing before its end.
-          ...(opts.onProgress && !opts.capture && states.length === 1
-            ? {
-                onPartial: ({ light, layers }) =>
-                  opts.onProgress?.(
-                    opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
-                    layers,
-                    done,
-                    rays,
-                    light,
-                  ),
-              }
-            : {}),
-        },
-      );
+      };
+      const frame =
+        motion === "live"
+          ? await engine.move(shape, view, watch, {
+              index: s,
+              count: states.length,
+            })
+          : motion === "clip"
+            ? await engine.film(
+                shape,
+                view,
+                { views: viewsPerState, jitter: subPixelSample },
+                alive,
+              )
+            : await engine.render(
+                shape,
+                {
+                  ...view,
+                  views: viewsPerState,
+                  jitter: subPixelSample,
+                  passesPerView: exact
+                    ? Math.ceil(exact / views)
+                    : Math.ceil(
+                        Math.max(4, REAL_LIGHT_PASSES / states.length) /
+                          viewsPerState,
+                      ),
+                  paths: exact ? 1 : REAL_LIGHT_PATHS / REAL_LIGHT_PASSES,
+                  exact: exact > 0,
+                },
+                {
+                  ...watch,
+                  // One state alone is a picture with a faded map solid or
+                  // gone, and a capture shows nothing before its end.
+                  ...(opts.onProgress && !opts.capture && states.length === 1
+                    ? {
+                        onSharp: ({ light, layers }) =>
+                          opts.onProgress?.(
+                            opts.lightOnly
+                              ? NO_PIXELS
+                              : encodeSurfaceComputeHdr(light),
+                            layers,
+                            done,
+                            rays,
+                            light,
+                          ),
+                      }
+                    : {}),
+                },
+              );
       if (!frame) return null;
       const { timings } = engine;
       spent.copyMs += timings.copyMs;
       spent.viewMs += timings.viewMs;
       spent.lightMs += timings.lightMs;
+      spent.fixedMs += timings.fixedMs;
+      spent.floorY ??= frame.floorY;
       if (timings.worstMs > spent.worstMs) {
         spent.worstMs = timings.worstMs;
         spent.worstJob = timings.worstJob;
       }
       for (const job of Object.values(timings.jobs)) jobs += job.count;
       if (states.length === 1) {
-        light.set(frame.light);
+        light = frame.light;
       } else {
-        for (let p = 0; p < light.length; p++)
-          light[p] += state.weight * frame.light[p];
+        const one = surfaceLightFloats(frame.light);
+        const mean: SurfaceLight = (light ??= new Float32Array(rays * 4));
+        for (let p = 0; p < mean.length; p++) mean[p] += state.weight * one[p];
       }
       if (layers === null) layers = frame.layers;
       else if (state.leads) layers.set(frame.layers);
     }
-    if (layers === null) return null;
+    if (light === null || layers === null) return null;
     let hit = 0;
     for (let p = 0; p < layers.length; p += 4) if (layers[p] > 0) hit++;
     return {

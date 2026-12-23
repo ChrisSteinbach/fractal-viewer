@@ -302,7 +302,7 @@ export class SurfaceLightingControls {
     this.refresh();
   }
 
-  /** Whether real light draws this scene's finished Surface pictures. */
+  /** Whether real light draws this scene in Surface. */
   get real(): boolean {
     return this.realLight !== undefined && this.refusal === null;
   }
@@ -322,7 +322,7 @@ export class SurfaceLightingControls {
     );
     const hint = this.hint(
       this.host,
-      "Sunlight, sky and bounced light, as in a photograph. Finished pictures only; previews stay simple.",
+      "Sunlight, sky and bounced light, as in a photograph, also while the view moves.",
     );
     hint.id = "surfaceRealLightHint";
     enable.addEventListener("change", () => {

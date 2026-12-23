@@ -143,6 +143,41 @@ describe("JobPacer", () => {
     expect(pacer.size("work")).toBe(before);
   });
 
+  it("starts a kind that has not run yet at what one like it allows", () => {
+    const pacer = new JobPacer();
+    drive(100000, (n) => 0.01 * n, pacer);
+    const known = pacer.size("work");
+    pacer.like("finer", "work", 16);
+    expect(pacer.size("finer")).toBe(known / 16);
+
+    // From here on it goes by its own jobs, whatever the other's do.
+    pacer.took("finer", known / 16, 2);
+    const own = pacer.size("finer");
+    pacer.like("finer", "work", 1);
+    expect(pacer.size("finer")).toBe(own);
+  });
+
+  it("starts from nothing when what it is said to be like has not run", () => {
+    const pacer = new JobPacer();
+    pacer.like("finer", "work", 16);
+    expect(pacer.size("finer")).toBe(1);
+  });
+
+  it("tells what a job will take from the nearest size that ran", () => {
+    const pacer = new JobPacer();
+    expect(pacer.expects("work", 1)).toBeNull();
+    pacer.took("work", 16, 8);
+    pacer.took("work", 64, 20);
+
+    expect(pacer.expects("work", 16)).toBe(8);
+    // Its slowest part may be in a smaller job as well.
+    expect(pacer.expects("work", 2)).toBe(8);
+    expect(pacer.expects("work", 128)).toBe(40);
+    // Nothing says what far more work takes.
+    expect(pacer.expects("work", 1000)).toBeNull();
+    expect(pacer.expects("other", 16)).toBeNull();
+  });
+
   it("knows each kind of work by itself", () => {
     const pacer = new JobPacer();
     drive(100000, (n) => 0.001 * n, pacer);

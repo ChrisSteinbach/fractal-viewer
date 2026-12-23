@@ -3,6 +3,7 @@ import {
   exposeSurfaceLight,
   resolveSurfaceExposure,
   surfaceExposureBlend,
+  surfaceLightFloats,
   type SurfaceExposure,
 } from "./surface-exposure";
 import type { Vec3 } from "./types";
@@ -157,5 +158,25 @@ describe("developing a whole picture", () => {
     );
     const second = show([1, 1, 1], exposure).map((x) => Math.round(255 * x));
     expect([...out]).toEqual([...first, 77, ...second, 255]);
+  });
+});
+
+describe("light in half floats", () => {
+  it("is the same light in floats", () => {
+    // 0, 1, -2, the largest there is, 1/3 as near as it gets, and the smallest.
+    const halves = [0, 0x3c00, 0xc000, 0x7bff, 0x3555, 1];
+    expect([...surfaceLightFloats(new Uint16Array(halves))]).toEqual([
+      0,
+      1,
+      -2,
+      65504,
+      0.333251953125,
+      2 ** -24,
+    ]);
+  });
+
+  it("is handed on as it is when it is in floats already", () => {
+    const light = new Float32Array([0.25, 7]);
+    expect(surfaceLightFloats(light)).toBe(light);
   });
 });

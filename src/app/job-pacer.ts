@@ -65,6 +65,22 @@ export class JobPacer {
     return 2 ** this.pace(kind).power;
   }
 
+  /** About how long a job of so many units will take in ms, or null when
+   * nothing close to its size has run. */
+  expects(kind: string, count: number): number | null {
+    const sizes = this.kinds.get(kind)?.sizes;
+    if (!sizes || sizes.size === 0) return null;
+    const power = Math.ceil(Math.log2(Math.max(1, count)));
+    let nearest = -Infinity;
+    for (const size of sizes.keys())
+      if (Math.abs(size - power) < Math.abs(nearest - power)) nearest = size;
+    const { ms } = sizes.get(nearest)!;
+    // Twice as much takes at most twice as long. A smaller job than any that
+    // ran may take as long as they did.
+    if (power > nearest) return power === nearest + 1 ? 2 * ms : null;
+    return ms;
+  }
+
   /** Tell what a job took that held as much as its size, or all there was to
    * do. A last job that held what was left over says little about any size. */
   took(kind: string, count: number, ms: number): void {
@@ -145,6 +161,13 @@ export class JobPacer {
       power = largest + Math.floor(Math.log2((room * before) / after));
     }
     this.kinds.set(as, { power: Math.max(0, power), jobs: 0, sizes });
+  }
+
+  /** A kind that has not run yet is like another that has, but a unit of it
+   * may take up to so many `times` as long. */
+  like(kind: string, other: string, times: number): void {
+    if (this.kinds.has(kind) || !this.kinds.has(other)) return;
+    this.goOn(other, 1, times, kind);
   }
 
   /** Start this kind over. */
