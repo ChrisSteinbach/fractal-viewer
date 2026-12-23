@@ -1,4 +1,5 @@
 import { resolveRealLightRig } from "../fractal/real-light";
+import { REAL_LIGHT_LIT_SLOTS } from "../fractal/real-light-cells";
 import {
   REAL_LIGHT_BEHIND,
   REAL_LIGHT_JOB_FRESH,
@@ -18,6 +19,9 @@ function idleDevice(
     submit?: () => void;
     clear?: (buffer: string) => void;
     raysLeft?: () => number;
+    /** How many lit cells are in use, halfway through a picture or once it is
+     * done. */
+    cells?: (done: boolean) => number;
     /** There is a shape after all, as large as can be, and its lowest point is
      * this far above the lowest there could be. */
     lowest?: () => number;
@@ -33,6 +37,8 @@ function idleDevice(
     const words = new Uint32Array(size / 4);
     words.fill(0xffffffff, REAL_LIGHT_TALLY.box, REAL_LIGHT_TALLY.box + 6);
     words[REAL_LIGHT_TALLY.active] = hears.raysLeft?.() ?? 0;
+    words[REAL_LIGHT_TALLY.asked] =
+      hears.cells?.(words.length > REAL_LIGHT_TALLY.slots) ?? 0;
     if (hears.lowest && words.length === REAL_LIGHT_TALLY.slots) {
       const numbers = new Float32Array(words.buffer);
       numbers.set([0, 0, 0, 1], REAL_LIGHT_TALLY.region);
@@ -365,6 +371,27 @@ describe("the engine", () => {
     expect(tables).toBe(2);
     await move();
     expect(tables).toBe(3);
+  });
+
+  it("films a frame that needs all the cells there are", async () => {
+    let tables = 0;
+    const { device } = idleDevice(() => Promise.resolve(undefined), {
+      clear: (buffer) => {
+        if (buffer.includes("lit keys")) tables++;
+      },
+      // The second camera position asks for more than the first lets expect.
+      cells: (done) => REAL_LIGHT_LIT_SLOTS / (done ? 1 : 2),
+    });
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const clip = { ...picture, views: 2 };
+
+    const frame = await engine.film(nothing, picture, clip, () => tables < 9);
+
+    expect(frame).not.toBeNull();
+    expect(tables).toBe(1);
   });
 
   it("keeps its jobs short whatever a ray costs, and however many it has", async () => {

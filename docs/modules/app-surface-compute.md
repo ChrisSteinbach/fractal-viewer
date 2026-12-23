@@ -490,7 +490,10 @@ they say more.
   (`fractal/real-light-cells.ts`): the table and when it starts over, the work
   handed over for new cells before their number is known, more light for old
   ones in the time left. A clip has a table of its own, so that nothing drawn
-  before it shows in it.
+  before it shows in it. Its frames see a place from several camera positions,
+  and one that needed more cells than expected is drawn once more, FROM THE SAME
+  TABLE however full that is: a new one would fill up the same way, and nearly
+  polished metal made such a clip run forever.
 - `real-light-motion.ts` — a moving view's pictures: which copies they go by
   and how much light they can afford. `Effort` sets a copy's size, a cell's
   light paths and how often a camera ray may ask the exact shape: up a step
