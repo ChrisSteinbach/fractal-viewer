@@ -400,6 +400,8 @@ export interface ControlEffects {
    * worker bakes the images into density.
    */
   syncSolidTiling(): void;
+  /** Say anew how long a clip will take: its frames have another size. */
+  refreshClipNotes(): void;
   /** Restart the whole flame render session — the Export-size select's only
    * path to a new accumulation while a flame render is active, since the
    * histogram/shared-frame dimensions are fixed at `start`; the flame twin
@@ -2246,6 +2248,7 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
       if (s.renderMode === "flame" && s.exportScale !== previous.exportScale) {
         fx.restartFlameRender();
       }
+      fx.refreshClipNotes();
     },
   },
   // ——— Symmetry (live in BOTH views: the 4D chaos game has a post-rotation

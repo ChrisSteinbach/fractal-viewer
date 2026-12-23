@@ -29,6 +29,9 @@
  * paint with no worker commit at all.
  */
 
+import { aboutTime } from "./export-progress";
+import { motionLegKind, playbackTimings, type TimelineStep } from "./timeline";
+
 /** Default frame rate of BOTH frame-exact exports — this motion clip and
  * the timeline's Export clip (`offline-export.ts`'s loop drives both) — so
  * "30 fps" has one meaning on every machine. Each export's own session
@@ -75,6 +78,51 @@ export const MOTION_CLIP_DEFAULT_SECONDS = 8;
 
 /** The automatic motion a supported session can record. */
 export type MotionKind = "tumble" | "orbit";
+
+/** What a clip's frame takes in real light, as a share of a finished picture
+ * of the same size. A camera that circles the shape finds most of the light
+ * there already. A shape that turns needs a new copy and new light for every
+ * frame. Typical values: `docs/surface-real-light.md` has the measurements. */
+export const REAL_LIGHT_CLIP_SHARE: Readonly<Record<MotionKind, number>> = {
+  orbit: 0.3,
+  tumble: 0.5,
+};
+
+/** How many frames of a timeline's clip are drawn in real light, each anew.
+ * `lit` says which of its keyframes have it. A keyframe that stands still is
+ * drawn once. */
+export function realLightTimelineFrames(
+  steps: readonly Pick<
+    TimelineStep,
+    "morphMs" | "holdMs" | "motionSpeed" | "mode"
+  >[],
+  lit: readonly boolean[],
+  fps: number,
+): number {
+  let frames = 0;
+  playbackTimings(steps).forEach(({ morphMs, holdMs }, i) => {
+    const step = steps[i];
+    if (step.mode !== "surface") return;
+    const inside = motionLegKind(steps, i) === "inside";
+    if (inside && (lit[i] || lit[i - 1])) frames += (morphMs / 1000) * fps;
+    if (lit[i])
+      frames += step.motionSpeed === undefined ? 1 : (holdMs / 1000) * fps;
+  });
+  return Math.round(frames);
+}
+
+/** What the panel says before an export with so many frames in real light, of
+ * so many ms each if that is known. */
+export function realLightClipNote(
+  frames: number,
+  frameMs: number | null,
+): string {
+  const one = frames === 1;
+  const many = `${String(frames)} ${one ? "frame" : "frames"} in real light`;
+  return frameMs === null
+    ? `${many}, ${one ? "" : "each one "}drawn in full.`
+    : `${many}: ${aboutTime(frames * frameMs)}.`;
+}
 
 export type MotionClipPlan =
   { ok: true; kind: MotionKind } | { ok: false; reason: string };
