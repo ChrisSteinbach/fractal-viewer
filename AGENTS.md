@@ -149,7 +149,7 @@ npm run dev           # Start Vite dev server (HTTPS, binds 0.0.0.0 for phones)
 npm run build         # Production build → dist/app/
 npm run smoke         # Headless WebGL smoke test (SwiftShader) — boots the app, asserts it renders
 npm run verify        # Warm gate runner (docs/gate-velocity.md): one build+preview+browser per gate batch
-npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*.ts kernels (CI runs it on SwiftShader)
+npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels (CI runs it on SwiftShader)
 npm run bench:surface # WebGPU fold-DE kernel agreement/timing — pins surface-de-gpu.ts (all cores) to its CPU oracles; add --display=:0 for real-driver timing (WITHOUT it the run is headless SwiftShader). Run it QUIET (below), never beside the test suite: a contended software device corrupts mid-run readbacks; the canary reports verdict=device-unreliable (exit 2, rerun). JUDGE THE ESCAPE ROWS ON --display=:0 — escChainKaleido's known SwiftShader-only false failure is the realization-coin-flip class the forward legs' boundary rings exclude pre-hoc; the flip cap stays untouched. Fixtures, caps, rows: docs/gpu-bench-surface.md
 npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): one scene, one production frame + eval probe; never a gate
 npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact agreement
@@ -221,6 +221,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
 - `scripts/surface-exposure.verify.mjs` — a lit scene's camera exposure
   recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
+- `scripts/surface-real-light.verify.mjs` — Real light on, off, saved and
+  against exact light, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
   the user's camera: zoom through a Points round trip, keyframe pose on playback.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline

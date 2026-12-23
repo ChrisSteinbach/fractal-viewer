@@ -63,6 +63,7 @@ import {
 } from "./schedule";
 import { resolveEqualNCalls, resolveSeed } from "./equal-n";
 import { checkGlass } from "./glass";
+import { checkRealLight } from "./real-light";
 import { applyScenarioShard, shardOwnsStandaloneChecks } from "./shard";
 import {
   deriveScratchRoute,
@@ -654,8 +655,16 @@ interface BenchResults {
     | { pass: false; reason: string }
     | SkippedResult
     | DelegatedResult;
+  /** Surface's real light against its CPU reference (`checkRealLight`). Run
+   * and delegated like `glass`; `?realLight=only` runs it by itself. */
+  realLight:
+    | Awaited<ReturnType<typeof checkRealLight>>
+    | { pass: false; reason: string }
+    | SkippedResult
+    | DelegatedResult;
   /** "fail" iff any scenario's `comparison.pass`/`displayDownsample.pass`, or
-   * the standalone `ss1DisplayDownsample.pass`, `glass.pass`, or either
+   * the standalone `ss1DisplayDownsample.pass`, `glass.pass`,
+   * `realLight.pass`, or either
    * adaptive-display arm, is `false`; "pass" only once every one of those has actually run
    * and all passed — including vacuously "skipped" before any scenario has
    * run, or when every GPU leg was skipped (no WebGPU in this browser: see
@@ -4725,14 +4734,15 @@ async function measureRedisplayCost(
 
 /**
  * Roll every scenario's `comparison`/`displayDownsample`, plus the standalone
- * `ss1DisplayDownsample` and glass checks and the two adaptive-display arms,
- * up into one verdict:
+ * `ss1DisplayDownsample`, glass and real light checks and the two
+ * adaptive-display arms, up into one verdict:
  *
  * - `"fail"`: at least one of those actually RAN and did not clear its
  *   thresholds — the kernel and its CPU oracle disagree.
  * - `"pass"`: at least one scenario's `comparison` ran, at least one
- *   scenario's `displayDownsample` ran, `ss1DisplayDownsample` and the glass
- *   check ran, AND both adaptive arms ran — and every one of those passed.
+ *   scenario's `displayDownsample` ran, `ss1DisplayDownsample`, the glass
+ *   check and the real light check ran, AND both adaptive arms ran — and
+ *   every one of those passed.
  * - `"skipped"`: nothing to fail, but not everything above ran either (no
  *   WebGPU in this browser, every GPU run failed, or the full sweep — every
  *   scenario plus the standalone checks — hasn't finished yet). Deliberately
@@ -4749,6 +4759,7 @@ function computeAgreement(
   ss1: BenchResults["ss1DisplayDownsample"],
   adaptive: BenchResults["adaptiveDisplay"],
   glass: BenchResults["glass"],
+  realLight: BenchResults["realLight"],
 ): "pass" | "fail" | "skipped" {
   const ranImage = scenarios.filter((s) => "pass" in s.comparison);
   const ranDisplay = scenarios.filter((s) => "pass" in s.displayDownsample);
@@ -4767,14 +4778,23 @@ function computeAgreement(
   const ss1Fail = "pass" in ss1 && !ss1.pass;
   const adaptiveFail = adaptiveArms.some((arm) => "pass" in arm && !arm.pass);
   const glassFail = "pass" in glass && !glass.pass;
-  if (anyImageFail || anyDisplayFail || ss1Fail || adaptiveFail || glassFail) {
+  const realLightFail = "pass" in realLight && !realLight.pass;
+  if (
+    anyImageFail ||
+    anyDisplayFail ||
+    ss1Fail ||
+    adaptiveFail ||
+    glassFail ||
+    realLightFail
+  ) {
     return "fail";
   }
   return ranImage.length > 0 &&
     ranDisplay.length > 0 &&
     ss1Ran &&
     adaptiveRan &&
-    covered(glass)
+    covered(glass) &&
+    covered(realLight)
     ? "pass"
     : "skipped";
 }
@@ -27687,6 +27707,7 @@ async function main(): Promise<void> {
       d4: { skipped: "not yet run" },
     },
     glass: { skipped: "not yet run" },
+    realLight: { skipped: "not yet run" },
     // "skipped" until every leg (every scenario's comparison/displayDownsample
     // plus the ss=1 and adaptive checks) actually runs — see computeAgreement.
     agreement: "skipped",
@@ -27703,6 +27724,7 @@ async function main(): Promise<void> {
       benchResults.ss1DisplayDownsample,
       benchResults.adaptiveDisplay,
       benchResults.glass,
+      benchResults.realLight,
     );
   }
 
@@ -27764,6 +27786,18 @@ async function main(): Promise<void> {
     }
   }
 
+  async function runRealLightCheck(): Promise<void> {
+    window.__BENCH_ACTIVE__ = "real-light";
+    activity.setState("gpu", "GPU real light check…");
+    try {
+      benchResults.realLight = navigator.gpu
+        ? await checkRealLight()
+        : { skipped: "no WebGPU in this browser" };
+    } catch (error) {
+      benchResults.realLight = { pass: false, reason: describeError(error) };
+    }
+  }
+
   async function runSurfaceSection(): Promise<void> {
     // Incremental publishing: partial surface results are visible on
     // __BENCH_RESULTS__ while the (potentially long) section runs.
@@ -27812,12 +27846,13 @@ async function main(): Promise<void> {
           activity.setState("gpu", "GPU adaptive check…");
           benchResults.adaptiveDisplay = await runAdaptiveDisplayCheck();
           await runGlassCheck();
+          await runRealLightCheck();
         } else {
           const delegated = { delegated: "run by shard 1" };
           benchResults.glass = delegated;
           benchResults.ss1DisplayDownsample = delegated;
           benchResults.adaptiveDisplay = { d3: delegated, d4: delegated };
-          benchResults.glass = delegated;
+          benchResults.realLight = delegated;
         }
         activity.setState("idle", "Done");
         recomputeAgreement();
@@ -27877,6 +27912,9 @@ async function main(): Promise<void> {
       renderResults();
     } else if (params.get("glass") === "only") {
       await runGlassCheck();
+      renderResults();
+    } else if (params.get("realLight") === "only") {
+      await runRealLightCheck();
       renderResults();
     } else {
       await runAll();

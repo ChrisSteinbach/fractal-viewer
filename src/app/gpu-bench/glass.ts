@@ -124,7 +124,8 @@ function within(value: number, limit: number, stage: string): number {
   return value;
 }
 
-function unpackVolume(packed: ArrayBuffer): Float32Array {
+/** Half floats as numbers. */
+export function unpackHalves(packed: ArrayBuffer): Float32Array {
   return Float32Array.from(new Uint16Array(packed), (bits) => {
     const exponent = (bits >> 10) & 31,
       fraction = bits & 1023;
@@ -309,7 +310,7 @@ async function fixedStages(gpu: GlassDevice, frame: GlassFrame) {
       groups,
     );
   }
-  const actual = unpackVolume(await gpu.read(b, count * 8));
+  const actual = unpackHalves(await gpu.read(b, count * 8));
   const expected = glassVolume(grid, seeds, palette).volume;
   let volume = 0;
   for (let i = 0; i < actual.length; i++)
@@ -421,7 +422,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
   const packed = await engine.gpu.job(() =>
     engine.gpu.read(engine.gpu.buffer("grid B", cells * 8), cells * 8),
   );
-  const ours = unpackVolume(packed);
+  const ours = unpackHalves(packed);
   const grid = glassGrid(ball, pose, settings, quality.size);
   const core =
     settings.look === "sealed"
@@ -436,7 +437,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
           core.words * 4,
         ),
       ),
-      raw: unpackVolume(await engine.gpu.readVolume("raw", grid.size)),
+      raw: unpackHalves(await engine.gpu.readVolume("raw", grid.size)),
     })));
   let coreRays = 0;
   const { pointColor } = picture;

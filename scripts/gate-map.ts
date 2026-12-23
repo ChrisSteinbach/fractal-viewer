@@ -465,6 +465,24 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // Real light: on and off, exposure, reload, saved pictures, the refusal
+    // without WebGPU, and the distance to exact light (3D and 4D).
+    name: "surface-real-light",
+    kind: "gate",
+    cost: "full-render",
+    modules: [
+      "src/fractal/real-light.ts",
+      "src/fractal/real-light-gpu.ts",
+      "src/fractal/surface-de-gpu.ts",
+      "src/fractal/surface-exposure.ts",
+      "src/app/real-light-compute.ts",
+      "src/app/job-pacer.ts",
+      "src/app/gpu-wait.ts",
+      "src/app/surface-compute.ts",
+      "src/app/surface-lighting-controls.ts",
+    ],
+  },
+  {
     name: "surface-transport-invalidation",
     kind: "gate",
     cost: "full-render",

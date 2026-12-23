@@ -203,9 +203,10 @@ async function audit(page, label, active) {
           continue;
         }
         const number = numbers[0];
+        // A row that rests with its feature off is hidden: nothing to judge.
+        if (range.offsetParent === null) continue;
         if (range.disabled !== number.disabled || number.disabled === active)
           availability.push(range.id);
-        if (range.offsetParent === null) continue;
         const box = number.getBoundingClientRect();
         const slider = range.getBoundingClientRect();
         const original = number.value;
