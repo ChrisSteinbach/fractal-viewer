@@ -308,7 +308,7 @@ import {
   MIN_GUIDE_SCALE,
   MAX_GUIDE_SCALE,
 } from "./constants";
-import type { ExportProgressInit } from "./export-progress";
+import { aboutTime, type ExportProgressInit } from "./export-progress";
 import {
   pointCountLabel,
   type FlameTilingOutcome,
@@ -403,7 +403,14 @@ export interface TimelineLegVerdict {
 }
 
 export type ClipExportStatus =
-  | { phase: "running"; done: number; total: number; detail?: string }
+  | {
+      phase: "running";
+      done: number;
+      total: number;
+      /** What is left at the pace so far, in ms. */
+      leftMs?: number;
+      detail?: string;
+    }
   | { phase: "saved"; partial: boolean; frames: number; fileName: string }
   | { phase: "failed"; message: string };
 
@@ -8079,6 +8086,19 @@ export class Ui {
     this.motionClipFpsNumeric.setValue(Math.round(fps), { force: true });
   }
 
+  /** How long each of the two frame-exact exports will take, or null where
+   * there is nothing to say. */
+  setClipNotes(motion: string | null, timeline: string | null): void {
+    for (const [id, text] of [
+      ["recordMotionNote", motion],
+      ["timelineExportNote", timeline],
+    ] as const) {
+      const note = this.byId(id);
+      note.classList.toggle("hidden", text === null);
+      this.setReasonNote(note, text ?? "");
+    }
+  }
+
   /** Sync the timeline export's rate readout (session-only, same pattern). */
   setTimelineExportFps(fps: number): void {
     this.timelineExportFpsLabel.textContent = `${String(Math.round(fps))}fps`;
@@ -8884,7 +8904,8 @@ export class Ui {
   /**
    * Drive the clip-export status card: a running export's frame count and
    * bar (with Stop), a finished one's outcome (with Dismiss), or null to
-   * hide it. `detail` rides after the count (a solid keyframe's sampling).
+   * hide it. The time left and `detail` ride after the count (a solid
+   * keyframe's sampling).
    */
   setClipExportStatus(status: ClipExportStatus | null): void {
     if (status === null) {
@@ -8898,8 +8919,8 @@ export class Ui {
       this.clipExportText.textContent = `Exporting clip — frame ${String(
         Math.min(status.done, status.total),
       )} of ${String(status.total)} (${String(Math.round(fraction * 100))}%)${
-        status.detail === undefined ? "" : ` · ${status.detail}`
-      }`;
+        status.leftMs === undefined ? "" : ` · ${aboutTime(status.leftMs)} left`
+      }${status.detail === undefined ? "" : ` · ${status.detail}`}`;
     } else if (status.phase === "saved") {
       this.clipExportText.textContent = `${
         status.partial ? "Partial clip saved" : "Clip saved"

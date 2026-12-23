@@ -3868,9 +3868,12 @@
             id="timelineExportBtn"
             type="button"
             title="Play the timeline while recording the canvas — downloads a video clip when it finishes"
+            aria-describedby="timelineExportNote"
           >
             ⏺ Export clip
           </button>
+          <!-- How long its frames in real light will take. -->
+          <p id="timelineExportNote" class="flame-note-info hidden"></p>
           <!-- See exportCollectionNote's comment above — same idiom,
                SHARED between Play and Export (see the timelineNote
                field's doc comment in ui.ts for why one note is safe: the
@@ -3966,9 +3969,16 @@
               />
             </label>
           </div>
-          <button class="btn btn-ghost" id="recordMotionBtn" type="button">
+          <button
+            class="btn btn-ghost"
+            id="recordMotionBtn"
+            type="button"
+            aria-describedby="recordMotionNote recordMotionHint"
+          >
             🎞 Record motion
           </button>
+          <!-- How long the clip will take, in real light. -->
+          <p id="recordMotionNote" class="flame-note-info hidden"></p>
           <p class="flame-hint" id="recordMotionHint">
             Records Flame, Solid or Surface automatic motion, one fully rendered
             frame at a time.

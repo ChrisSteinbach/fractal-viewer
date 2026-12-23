@@ -16261,6 +16261,19 @@ describe("Ui clip-export status card", () => {
     ).toBe("25%");
   });
 
+  it("says how much longer a running export takes", () => {
+    const ui = new Ui(document);
+    ui.setClipExportStatus({
+      phase: "running",
+      done: 30,
+      total: 120,
+      leftMs: 170_000,
+    });
+    expect(text()).toBe(
+      "Exporting clip — frame 30 of 120 (25%) · about 3 min left",
+    );
+  });
+
   it("offers Stop while running and Dismiss only once finished", () => {
     const ui = new Ui(document);
     ui.setClipExportStatus({ phase: "running", done: 1, total: 10 });
@@ -16309,6 +16322,33 @@ describe("Ui clip-export status card", () => {
     dismissBtn().click();
     expect(card().classList.contains("hidden")).toBe(true);
     expect(handlers.onClipExportStop).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ui clip notes", () => {
+  const note = (id: string): HTMLElement => document.getElementById(id)!;
+
+  it("says beside each button how long its clip will take", () => {
+    const ui = new Ui(document);
+
+    ui.setClipNotes("the camera's clip", "the timeline's clip");
+
+    const motion = note("recordMotionNote");
+    const timeline = note("timelineExportNote");
+    expect(motion.textContent).toBe("the camera's clip");
+    expect(timeline.textContent).toBe("the timeline's clip");
+    expect(motion.classList.contains("hidden")).toBe(false);
+    expect(timeline.classList.contains("hidden")).toBe(false);
+  });
+
+  it("hides a note with nothing to say", () => {
+    const ui = new Ui(document);
+    ui.setClipNotes("the camera's clip", null);
+
+    ui.setClipNotes(null, null);
+
+    expect(note("recordMotionNote").classList.contains("hidden")).toBe(true);
+    expect(note("timelineExportNote").classList.contains("hidden")).toBe(true);
   });
 });
 

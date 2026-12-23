@@ -451,6 +451,9 @@ import {
   MOTION_CLIP_MIN_FPS,
   MOTION_EXPORT_FPS,
   motionClipFrameCount,
+  REAL_LIGHT_CLIP_SHARE,
+  realLightClipNote,
+  realLightTimelineFrames,
   resolveMotionClip,
   resolveMotionExportFps,
   waitForFrameRestart,
@@ -3522,6 +3525,7 @@ async function main(): Promise<void> {
             phase: "running",
             done,
             total,
+            leftMs: ((performance.now() - t0) / done) * (total - done),
             ...(state.renderMode === "solid"
               ? { detail: sampledSolidStatusText(sampledSolidStatus) }
               : {}),
@@ -3621,6 +3625,11 @@ async function main(): Promise<void> {
   // four-d-worker-view.ts's exact comparison reads it directly.
   let lastProjectionSnapshot: number[] | null = null;
 
+  /** The rate a motion clip started now is recorded at. */
+  function motionClipRate(): number {
+    return motionFpsOverride ?? motionClipFps;
+  }
+
   function nonFlatOfActiveRenderSession(): boolean {
     if (surfaceActive()) return surfaceSessionIs4D;
     if (state.renderMode === "solid") return activeSolidNonFlat;
@@ -3662,7 +3671,7 @@ async function main(): Promise<void> {
     // the session slider, and a drag mid-run cannot retune a running
     // clip's clock (the encoder, the frame clock and the budget all read
     // this one snapshot).
-    const fps = motionFpsOverride ?? motionClipFps;
+    const fps = motionClipRate();
     try {
       // Pin the render resolution BEFORE reading the canvas size — the
       // encoder's dimensions are fixed for the whole clip (the timeline
@@ -3955,7 +3964,12 @@ async function main(): Promise<void> {
           ui.setRecordMotionState(
             `${String(Math.min(100, Math.round((done / total) * 100)))}%`,
           );
-          ui.setClipExportStatus({ phase: "running", done, total });
+          ui.setClipExportStatus({
+            phase: "running",
+            done,
+            total,
+            leftMs: ((performance.now() - t0) / done) * (total - done),
+          });
         },
         yieldToUi: () =>
           new Promise((resolve) => {
@@ -4060,6 +4074,58 @@ async function main(): Promise<void> {
       steps.some((step) => step.mode !== undefined) ? `${label}+` : label,
     );
     refreshTimelineLegVerdicts();
+    timelineLit = steps.map(
+      ({ mode, encoded }) =>
+        mode === "surface" &&
+        decodeScene(encoded)?.surface.realLight !== undefined,
+    );
+    syncClipNotes();
+  }
+
+  /** Which keyframes have real light. */
+  let timelineLit: boolean[] = [];
+  /** What a finished picture in real light took per pixel, in ms: the last one
+   * of this Surface session. */
+  let realLightPixelMs: number | null = null;
+
+  /** Say how long a clip in real light will take, before anyone asks for one.
+   * Other clips are drawn faster, or show their pace from the start. */
+  function syncClipNotes(): void {
+    const { width, height } = scene.canvas;
+    const pictureMs =
+      realLightPixelMs === null ? null : realLightPixelMs * width * height;
+    let motion: string | null = null;
+    if (pictureMs !== null) {
+      const kind = nonFlatOfActiveRenderSession() ? "tumble" : "orbit";
+      const frames = motionClipFrameCount(
+        motionClipDurationS,
+        motionClipRate(),
+        MAX_RECORDING_SECONDS * motionClipRate(),
+      );
+      motion = realLightClipNote(
+        frames,
+        pictureMs * REAL_LIGHT_CLIP_SHARE[kind] * state.exportScale ** 2,
+      );
+    }
+    // Where real light cannot be drawn its keyframes are in the ordinary one.
+    const refusal = realLightRefusal();
+    const frames =
+      refusal === "webgpu" || refusal === "failed"
+        ? 0
+        : realLightTimelineFrames(
+            timeline.all(),
+            timelineLit,
+            timelineExportFps,
+          );
+    ui.setClipNotes(
+      motion,
+      frames === 0
+        ? null
+        : realLightClipNote(
+            frames,
+            pictureMs && pictureMs * REAL_LIGHT_CLIP_SHARE.tumble,
+          ),
+    );
   }
 
   /** The frames an inline leg verdict builds: the client's fallback. */
@@ -7371,6 +7437,8 @@ async function main(): Promise<void> {
     surfaceComputeSettledRayCensus = null;
     surfaceLightingVisibility = null;
     surfaceRealLightFailed = false;
+    realLightPixelMs = null;
+    syncClipNotes();
     scene.exitSurfaceComputeSession();
     updateSoftwareRendererNote();
   }
@@ -7924,6 +7992,8 @@ async function main(): Promise<void> {
           surfaceBlankNotice();
         }
         const { realLight } = frame;
+        realLightPixelMs = realLight ? frame.wallMs / rays : null;
+        syncClipNotes();
         console.debug(
           `Surface compute settle ${String(frame.width)}x${String(frame.height)}: ` +
             `${frame.wallMs.toFixed(0)}ms wall, ${String(frame.passes)} passes, ` +
@@ -10907,6 +10977,7 @@ async function main(): Promise<void> {
     ui.setPointsViewLayout(pointsViewLayout);
     ui.setPointsAxisProjection(pointsAxisProjection);
     ui.setRealLightRefusal(realLightRefusal());
+    syncClipNotes();
     ui.updateLabels(state);
     refreshSurfaceLightGuides();
     scene.setPointsAxisProjection(pointsAxisProjection);
@@ -13700,6 +13771,7 @@ async function main(): Promise<void> {
       }
     },
     syncSolidTiling,
+    refreshClipNotes: syncClipNotes,
     restartFlameRender: () => {
       flameGpuFallbackHeldReason = null;
       flameSession.enter();
@@ -14831,6 +14903,7 @@ async function main(): Promise<void> {
     onMotionClipDurationInput: (seconds) => {
       motionClipDurationS = seconds;
       ui.setMotionClipDuration(seconds);
+      syncClipNotes();
     },
     onMotionClipFpsInput: (rawFps) => {
       // Clamp to the resolver's band: the slider's own domain is [1, 60],
@@ -14841,6 +14914,7 @@ async function main(): Promise<void> {
         Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
       );
       ui.setMotionClipFps(motionClipFps);
+      syncClipNotes();
     },
     onTimelineExportFpsInput: (rawFps) => {
       // The same band clamp as the motion clip's knob, one section over.
@@ -14849,6 +14923,7 @@ async function main(): Promise<void> {
         Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
       );
       ui.setTimelineExportFps(timelineExportFps);
+      syncClipNotes();
     },
     // Saved-scene collection. Save/copy act on the CURRENT document (the same
     // encodeScene(currentDocument()) the autosave uses — camera and non-flat

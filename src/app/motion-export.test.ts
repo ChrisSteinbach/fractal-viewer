@@ -4,6 +4,8 @@ import {
   MOTION_CLIP_MIN_SECONDS,
   MOTION_EXPORT_FPS,
   motionClipFrameCount,
+  realLightClipNote,
+  realLightTimelineFrames,
   resolveMotionClip,
   resolveMotionExportFps,
   waitForFrameRestart,
@@ -36,6 +38,58 @@ describe("resolveMotionExportFps", () => {
     // A valid override still wins over the slider — a gate must not depend
     // on session state it cannot see.
     expect(resolveMotionExportFps("2", 24)).toBe(2);
+  });
+});
+
+describe("realLightClipNote", () => {
+  it("says how many frames there are and how long they take together", () => {
+    expect(realLightClipNote(240, 500)).toBe(
+      "240 frames in real light: about 2 min.",
+    );
+  });
+
+  it("says only how many while no picture has shown what one takes", () => {
+    expect(realLightClipNote(240, null)).toBe(
+      "240 frames in real light, each one drawn in full.",
+    );
+  });
+
+  it("speaks of a single frame as one", () => {
+    expect(realLightClipNote(1, null)).toBe(
+      "1 frame in real light, drawn in full.",
+    );
+  });
+});
+
+describe("realLightTimelineFrames", () => {
+  const moving = {
+    morphMs: 2000,
+    holdMs: 1000,
+    mode: "surface",
+    motionSpeed: 1,
+  } as const;
+
+  it("counts the holds and the legs of a block that moves", () => {
+    // The first keyframe is cut to: a hold, then a leg and a hold.
+    expect(realLightTimelineFrames([moving, moving], [true, true], 30)).toBe(
+      30 + 60 + 30,
+    );
+  });
+
+  it("counts a leg between the two lights, but not the hold without", () => {
+    expect(realLightTimelineFrames([moving, moving], [true, false], 30)).toBe(
+      30 + 60,
+    );
+  });
+
+  it("counts a keyframe that stands still once", () => {
+    const still = { morphMs: 2000, holdMs: 1000, mode: "surface" } as const;
+    expect(realLightTimelineFrames([still, still], [true, true], 30)).toBe(2);
+  });
+
+  it("counts nothing where no keyframe is in Surface", () => {
+    const flame = { ...moving, mode: "flame" } as const;
+    expect(realLightTimelineFrames([flame, flame], [true, true], 30)).toBe(0);
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  aboutTime,
   createExportProgress,
   formatExportElapsed,
   formatRenderPercent,
@@ -115,6 +116,18 @@ describe("formatRenderPercent", () => {
 
   it("clamps a fraction above 1 to 100", () => {
     expect(formatRenderPercent(2)).toBe(100);
+  });
+});
+
+describe("aboutTime", () => {
+  it.each([
+    [900, "a few seconds"],
+    [43_000, "about 40 s"],
+    [100_000, "about 2 min"],
+    [40 * 60_000, "about 40 min"],
+    [100 * 60_000, "about 2 h"],
+  ])("says %i ms as '%s'", (ms, words) => {
+    expect(aboutTime(ms)).toBe(words);
   });
 });
 

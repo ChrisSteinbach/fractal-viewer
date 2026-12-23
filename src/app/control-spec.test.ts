@@ -86,6 +86,7 @@ function mockEffects(shared = false): ControlEffects {
     restartSolidRender: vi.fn(),
     applySolidTilingEdit: vi.fn(),
     syncSolidTiling: vi.fn(),
+    refreshClipNotes: vi.fn(),
     restartFlameRender: vi.fn(),
     restartFlameTilingRender: vi.fn(),
     setSurfaceLatticeScale: vi.fn(),

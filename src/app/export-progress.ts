@@ -116,6 +116,16 @@ export function formatExportElapsed(ms: number): string {
   return `${seconds}s`;
 }
 
+/** A guess at a length of time, in words: "about 40 s", "about 3 min". */
+export function aboutTime(ms: number): string {
+  const seconds = Math.max(0, ms) / 1000;
+  if (seconds < 10) return "a few seconds";
+  if (seconds < 90) return `about ${String(Math.round(seconds / 10) * 10)} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90) return `about ${String(minutes)} min`;
+  return `about ${String(Math.round(minutes / 60))} h`;
+}
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
