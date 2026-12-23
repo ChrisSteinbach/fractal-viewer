@@ -12,7 +12,9 @@ than a still's.
 | The recipe: every constant, the sun, sky and exposure  | `src/fractal/real-light.ts`                                    |
 | The shaders and their packers                          | `src/fractal/real-light-gpu.ts`                                |
 | The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
-| What runs them, in short jobs                          | `real-light-compute.ts`, `job-pacer.ts`, `gpu-wait.ts`         |
+| What draws a finished picture                          | `src/app/real-light-compute.ts`                                |
+| What makes the copy and traces camera rays             | `real-light-copy.ts`, `real-light-levels.ts`                   |
+| What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`            |
 | Distances, colors, normals and floor tiles it asks for | `src/fractal/surface-de-gpu.ts`, the `realLight` entry library |
 | The switch                                             | `src/app/surface-lighting-controls.ts`, `surface.realLight`    |
 | The checks                                             | the last section                                               |

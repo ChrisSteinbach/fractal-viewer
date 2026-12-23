@@ -30,11 +30,8 @@ import {
 } from "../../fractal/real-light-reference";
 import { DEFAULT_SURFACE_LIGHTING } from "../../fractal/surface-lighting";
 import type { Vec3 } from "../../fractal/types";
-import {
-  RealLightCompute,
-  type RealLightPicture,
-  type RealLightShape,
-} from "../real-light-compute";
+import { RealLightCompute, type RealLightPicture } from "../real-light-compute";
+import type { RealLightShape, ShapeCopy } from "../real-light-copy";
 import { webgpuAdapterStatus } from "../render-backend";
 import { unpackHalves } from "./glass";
 import { checkRealLightSearches } from "./real-light-search";
@@ -208,14 +205,11 @@ function within(value: number, limit: number, part: string): number {
 
 /** What a check needs to see inside the engine. */
 interface Inside {
-  copy: {
-    scan: { lo: Vec3; h: number };
-    levels: RealLightPlacedLevel[];
-    floorY: number | null;
-    floorColor: Vec3;
+  copies: {
+    copy: ShapeCopy;
+    atlas: { distance: GPUTexture; color: GPUTexture };
   };
-  atlas: { distance: GPUTexture; color: GPUTexture };
-  buffers: Map<string, GPUBuffer>;
+  jobs: { buffers: Map<string, GPUBuffer> };
 }
 
 async function readBuffer(
@@ -239,7 +233,7 @@ async function readBuffer(
 /** One level as the GPU made it. */
 async function readLevel(
   device: GPUDevice,
-  inside: Inside,
+  { atlas }: Inside["copies"],
   level: RealLightPlacedLevel,
 ): Promise<RealLightCopy> {
   const [w, h, d] = level.dim;
@@ -256,8 +250,8 @@ async function readLevel(
     });
   const distanceRow = realLightRowWords(w) * 4;
   const colorRow = Math.ceil((w * 4) / 256) * 256;
-  const halves = unpackHalves(await read(inside.atlas.distance, distanceRow));
-  const bytes = new Uint8Array(await read(inside.atlas.color, colorRow));
+  const halves = unpackHalves(await read(atlas.distance, distanceRow));
+  const bytes = new Uint8Array(await read(atlas.color, colorRow));
   const distance = new Float32Array(w * h * d);
   const look = new Float32Array(w * h * d * 4);
   for (let row = 0; row < h * d; row++) {
@@ -452,12 +446,12 @@ async function checkCase(
   try {
     const frame = await engine.render(shape, picture, { alive: () => true });
     if (!frame) throw new Error("Real light drew no picture");
-    const inside = engine as unknown as Inside;
+    const { copies, jobs } = engine as unknown as Inside;
     const at = (part: string): string => `${test.name}, ${part}`;
 
     const scan = scanRealLight(solid, [0, 0, 0], REGION, cells);
     if (!scan.grid) throw new Error("The reference found no shape");
-    const [first] = inside.copy.levels;
+    const [first] = copies.copy.levels;
     const gridOff = Math.max(
       ...[0, 1, 2].map((a) => Math.abs(first.lo[a] - scan.grid!.lo[a])),
       ...[0, 1, 2].map((a) => Math.abs(first.dim[a] - scan.grid!.dim[a])),
@@ -468,9 +462,9 @@ async function checkCase(
     const levels: RealLightCopy[] = [];
     let cellsOff = 0;
     let colorOff = 0;
-    for (const level of inside.copy.levels) {
+    for (const level of copies.copy.levels) {
       const mine = makeRealLightCopy(solid, scan, level, levels.at(-1));
-      const theirs = await readLevel(device, inside, level);
+      const theirs = await readLevel(device, copies, level);
       let off = 0;
       mine.distance.forEach((d, i) => {
         if (Math.abs(d - theirs.distance[i]) > 0.05) off++;
@@ -487,7 +481,7 @@ async function checkCase(
     within(cellsOff, LIMIT.cells, at("the copy's distances"));
     within(colorOff, LIMIT.color, at("the copy's colors"));
 
-    const { floorY, floorColor } = inside.copy;
+    const { floorY, floorColor } = copies.copy;
     const floorOff = Math.abs((floorY ?? Infinity) + BLOCK[1]) / first.h;
     within(floorOff, LIMIT.floor, at("the floor's height"));
     const floorColorOff = Math.max(
@@ -498,7 +492,7 @@ async function checkCase(
     const pixels = new Uint32Array(
       await readBuffer(device, WIDTH * HEIGHT * 16, (encoder, to) => {
         encoder.copyBufferToBuffer(
-          inside.buffers.get("pixels")!,
+          jobs.buffers.get("pixels")!,
           0,
           to,
           0,

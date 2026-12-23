@@ -440,14 +440,20 @@ they say more.
   which took the chunk from 1.2 MB. It is precached with every other
   asset: absent offline, verdicts would fall back to the page and stall it.
 - `real-light-compute.ts` — draws a finished picture in real light
-  (`fractal/real-light.ts`): makes and keeps the scene's copy, plans the finer
-  ones a view needs, then alternates camera and light passes and hands back
-  averaged light with the same layers a classic frame has. `surface-compute.ts`
-  calls it for a full frame whose spec says `realLight`; previews never do. A
-  WebGPU error drops the engine, and the scene is drawn again in the ordinary
-  light with the reason in the panel. The copy is keyed by shape, slice and
-  colors, so a new camera or lamp reuses it. A finished picture in the ordinary
-  light gives the copy's memory back.
+  (`fractal/real-light.ts`): has the scene's copy made, then alternates camera
+  and light passes and hands back averaged light with the same layers a classic
+  frame has. `surface-compute.ts` calls it for a full frame whose spec says
+  `realLight`; previews never do. A WebGPU error drops the engine, and the scene
+  is drawn again in the ordinary light with the reason in the panel. A finished
+  picture in the ordinary light gives the copy's memory back.
+- `real-light-copy.ts` — every pass of real light that asks the exact shape:
+  makes and keeps the scene's copy, finds the floor it stands on, traces camera
+  rays. The copy is keyed by shape, slice and colors, so a new camera or lamp
+  reuses it.
+- `real-light-levels.ts` — the arithmetic of the copies: the shape's box from
+  the scan, and the finer copies a close view needs. Pure and unit-tested.
+- `real-light-jobs.ts` — hands real light's work to the GPU in short jobs, one
+  running while the next waits, keeps their times and the buffers they share.
 - `job-pacer.ts` — how much work the next GPU job gets, from how long the last
   ones took. A small job takes as long as its slowest ray, so it learns the
   time of each size instead of assuming time follows size. Real light only.

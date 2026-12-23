@@ -262,7 +262,8 @@ import {
 } from "../fractal/real-light";
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
-import { RealLightCompute, type RealLightShape } from "./real-light-compute";
+import { RealLightCompute } from "./real-light-compute";
+import type { RealLightShape } from "./real-light-copy";
 import { webgpuAdapterStatus } from "./render-backend";
 
 type SurfaceComputeTraceSink = (line: string) => void;
