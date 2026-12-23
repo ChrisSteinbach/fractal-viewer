@@ -170,6 +170,9 @@ import {
   setSurfaceSystem4 as packSurfaceSystem4,
   setSurfaceView4 as packSurfaceView4,
 } from "./surface-material-4d";
+import { SURFACE_MAX_MAPS } from "./surface-system-program";
+import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
+import { surfaceMaterialsWithin } from "./surface-slots";
 import type { EscapeDE } from "../fractal/escape-de";
 import { ESCAPE_TIME_ITERATIONS } from "../fractal/escape-de";
 import { resolveShapeTrap } from "../fractal/shape-trap";
@@ -5731,8 +5734,14 @@ export class FractalScene {
   setSurfaceMaterials(materials: SurfaceMaterialSlots | null): void {
     this.renderNeeded = true;
     this.surfaceMaterials = materials;
-    packSurfaceMaterials(this.surfaceMaterial, materials);
-    packSurface4Materials(this.surfaceMaterial4, materials);
+    packSurfaceMaterials(
+      this.surfaceMaterial,
+      surfaceMaterialsWithin(materials, SURFACE_MAX_MAPS),
+    );
+    packSurface4Materials(
+      this.surfaceMaterial4,
+      surfaceMaterialsWithin(materials, SURFACE4_MAX_MAPS),
+    );
   }
 
   /**

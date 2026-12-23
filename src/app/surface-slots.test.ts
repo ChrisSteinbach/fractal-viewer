@@ -16,10 +16,12 @@ import {
   sphairahedronShadeSlots,
   surfaceSlotColors,
   surfaceForwardSlot,
+  surfaceMaterialsWithin,
   surfaceSlotMaterials,
   surfaceTrapIndices,
 } from "./surface-slots";
 import type { SurfaceSlot } from "./surface-slots";
+import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 
 function transform(overrides: Partial<Transform> = {}): Transform {
   return {
@@ -355,6 +357,29 @@ describe("surfaceSlotMaterials", () => {
     ];
     const slots: SurfaceSlot[] = [{ baseIndex: 0 }, { baseIndex: 2 }];
     expect(surfaceSlotMaterials(transforms, slots)).toBeNull();
+  });
+});
+
+describe("surfaceMaterialsWithin", () => {
+  it("hands a list that fits to the WebGL tracer unchanged", () => {
+    const materials = surfaceSlotMaterials(
+      [transform({ finish: { metalness: 1 } })],
+      [{ baseIndex: 0 }],
+    );
+    expect(surfaceMaterialsWithin(materials, 1)).toBe(materials);
+  });
+
+  it("keeps the WebGL tracer classic for the 4D Hyper-Menger Sponge's 48 metal parts", () => {
+    const transforms = presetTransforms("hyperMenger").map((t) => ({
+      ...t,
+      finish: { metalness: 1 },
+    }));
+    const materials = surfaceSlotMaterials(
+      transforms,
+      transforms.map((_, baseIndex) => ({ baseIndex })),
+    );
+    expect(materials?.slots).toHaveLength(48);
+    expect(surfaceMaterialsWithin(materials, SURFACE4_MAX_MAPS)).toBeNull();
   });
 });
 
