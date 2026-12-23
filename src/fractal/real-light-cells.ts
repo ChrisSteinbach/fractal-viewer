@@ -356,6 +356,14 @@ fn rlMirrored(m: RealLightMaterial, n: vec3f, rd: vec3f) -> vec3f {
   let l = reflect(rd, rlFacet(-rd, n, m.a));
   return select(sharp, l, dot(l, n) > 1.0e-3);
 }
+// How far away something counts as, for the size of its cells, that a coat of
+// roughness a shows at the end of this way, itself t away. It blurs it over
+// about a times the way, so finer cells would not show there. And cells half as
+// fine as elsewhere do for all of it: a clip's camera positions each need
+// others, and there is not room for them all.
+fn rlFarOff(a: f32, t: f32, way: f32) -> f32 {
+  return max(2.0 * (t + way), a * way / bitcast<f32>(job.steps));
+}
 fn rlShiny(m: RealLightMaterial) -> bool {
   return max(m.f0.x, max(m.f0.y, m.f0.z)) > 0.0;
 }
@@ -396,7 +404,7 @@ fn realLightAsk(
   if (rlShiny(seen.m) && rlSoft(seen.m) < 1.0) {
     let l = rlMirrored(seen.m, seen.n, rd);
     let far = rlMirror(q, l);
-    let on = t + distance(far.p, q);
+    let on = rlFarOff(seen.m.a, t, distance(far.p, q));
     if (far.kind == RL_SHAPE) {
       rlAskAt(rlAbove(far.p, far.land.n, far.land.lift, -l).xyz, on);
     } else if (far.kind == RL_FLOOR) {
@@ -923,28 +931,27 @@ fn rlStraight(shown: vec3f, m: RealLightMaterial, p: vec3f, n: vec3f, v: vec3f) 
   }
   return sum;
 }
-// How much of an even surrounding a coat mirrors: a fit to what rlReflect adds
-// up to over all directions, good to 0.035 for each a from 0.09 to 1. The
-// first part is that of a perfect mirror's facets, the second what they gain
-// at the edge.
+// How much of an even surrounding a coat mirrors: what rlReflect adds up to over
+// all directions. A perfect mirror's facets send on what they do not send to and
+// fro first; gain is a fit to what others gain at the edge.
 fn rlCoatShare(m: RealLightMaterial, nv: f32) -> vec3f {
   let a = m.a;
   let y = min(nv, 1.0);
-  let all = 0.938 + y * (-0.148 - 1.66 * a + y * (0.875 + 0.892 * a - 0.588 * y));
+  let again = rlRebound(a, y);
   let edge = (1.0 - y) * (1.0 - y);
   let gain = 0.876 * edge * edge / (1.0 + a * (9.31 + 17.85 * a - 16.44 * y));
-  return m.f0 * (all - gain) + gain;
+  return (m.f0 * (1.0 / (1.0 + again) - gain) + gain) * (1.0 + m.f0 * again);
 }
 
-// What a mirror at q, itself t away, shows along l.
-fn rlMirrorLight(q: vec3f, l: vec3f, t: f32) -> vec3f {
+// What a mirror of roughness a at q, itself t away, shows along l.
+fn rlMirrorLight(q: vec3f, l: vec3f, t: f32, a: f32) -> vec3f {
   let far = rlMirror(q, l);
   if (far.kind == RL_OPEN) {
     return rlSky(l);
   }
   let n = far.land.n;
   let near = far.p + n * far.land.lift;
-  let on = t + distance(far.p, q);
+  let on = rlFarOff(a, t, distance(far.p, q));
   if (far.kind == RL_FLOOR) {
     let b = rlSharpened(rlArrivedFloor(far.p, on), near, near, n);
     let lit = far.land.m.color * (b.even / PI + rl.floorGlow);
@@ -978,7 +985,7 @@ fn rlPixelLight(kind: u32, seen: RealLightSeen, rd: vec3f, t: f32) -> vec3f {
   let share = rlCoatShare(m, max(dot(seen.n, -rd), 1.0e-3));
   var light = a.soft;
   if (soft < 1.0) {
-    light = mix(rlMirrorLight(q, rlMirrored(m, seen.n, rd), t), light, soft);
+    light = mix(rlMirrorLight(q, rlMirrored(m, seen.n, rd), t, m.a), light, soft);
   }
   let coated = body * (1.0 - max(share.x, max(share.y, share.z))) + light * share;
   return straight + coated * above.w;

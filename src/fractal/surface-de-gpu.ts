@@ -62,6 +62,7 @@ import {
 } from "./surface-de";
 import { swirlLensShaderSource } from "./swirl-lens-shader";
 import { inversionDistanceShaderSource } from "./inversion";
+import { REAL_LIGHT_CHROME } from "./real-light";
 import {
   FINITE_TRANSPORT_BUFFER_HEADER_BYTES,
   SPHERE_INVERSION_JOINT_SAMPLES_MAX,
@@ -13518,9 +13519,10 @@ fn realLightBase(pos: vec3f, t: f32, rd: vec3f, li: u32) -> RealLightBase {
   let visR = params.visibleRadius;
 ${baseText}${
       material
-        ? `  // A metal's color is the color of what it reflects: white, or the
+        ? `  // A metal's color is the color of what it reflects: chrome's, or the
   // surface's own as far as its reflection tint says (finishShade's rule).
-  let tinted = pow(mix(vec3f(1.0), pow(max(base, vec3f(0.0)), vec3f(2.2)), fb.y), vec3f(1.0 / 2.2));
+  let chrome = vec3f(${REAL_LIGHT_CHROME.join(", ")});
+  let tinted = pow(mix(chrome, pow(max(base, vec3f(0.0)), vec3f(2.2)), fb.y), vec3f(1.0 / 2.2));
   return RealLightBase(mix(base, tinted, clamp(fa.z, 0.0, 1.0)), fa, fb);`
         : `  return RealLightBase(base, vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0));`
     }

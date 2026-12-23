@@ -4,6 +4,7 @@ import {
   REAL_LIGHT_MARGIN_CELLS,
   REAL_LIGHT_SUN,
   realLightFloodSteps,
+  realLightGloss,
   realLightGrid,
   resolveRealLightRig,
   surfaceExposureStops,
@@ -40,6 +41,24 @@ describe("what lights a scene", () => {
     expect(rig.sun).toEqual([0, 0, 0]);
     expect(Math.min(...rig.zenith, ...rig.horizon)).toBeGreaterThan(0);
     expect(rig.sky).toBe(true);
+  });
+});
+
+describe("how rough a finish is under real light", () => {
+  const roughness = (shininess: number, metalness: number): number =>
+    Math.sqrt(realLightGloss(shininess, metalness));
+
+  it("is nearly polished for the Metal finish, and soft for a plain one", () => {
+    expect(roughness(24, 1)).toBeCloseTo(0.3, 2);
+    expect(roughness(32, 0)).toBeCloseTo(0.49, 2);
+  });
+
+  it("falls as a metal's highlight gets tighter, down to nearly polished", () => {
+    const row = [1, 4, 12, 24, 96, 256].map((shine) => roughness(shine, 1));
+
+    expect(row).toEqual([...row].sort((a, b) => b - a));
+    expect(new Set(row.slice(0, 4)).size).toBe(4);
+    expect(row.slice(4)).toEqual([0.3, 0.3]);
   });
 });
 

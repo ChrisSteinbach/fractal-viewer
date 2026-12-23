@@ -287,14 +287,15 @@ minutes: `--mode=sw --only=4d-webgl`. Record:
 `docs/cinematic-surface-lighting.md`.
 
 Real light (built app): `node scripts/surface-real-light.verify.mjs
---mode=x11::0`. In 3D (Menger sponge) and 4D (Hyper-Menger sponge) it clicks
-the switch on and off again, which must restore the ordinary picture byte for
-byte, moves the exposure without a trace, reloads the link, and saves the
-picture whole and in bands. Then it drags the view, in 4D turning the shape:
-pictures must keep coming, and the last of them must show the finished
-picture's light. A motion clip must say beforehand how long it takes, start with
-that light and move. Without WebGPU the switch must rest beside its
-reason. The Menger sponge, a lamp-lit 4D Pentatope and a Mandelbulb are also
-compared with exact light (`?reallightreference`). Under three minutes. `--mode=sw`
-checks the resting switch alone, in 3D and 4D, in one: pictures in real light
-take minutes on SwiftShader. Record: `docs/surface-real-light.md`.
+--mode=x11::0`. In 3D (Menger sponge), in 4D (Hyper-Menger sponge) and on that
+sponge in metal, chrome and matt side by side it clicks the switch on and off
+again, which must restore the ordinary picture byte for byte, moves the exposure
+without a trace, reloads the link, and saves the picture whole and in bands.
+Then it drags the view, in 4D turning the shape: pictures must keep coming, and
+the last of them must show the finished picture's light. A motion clip must say
+beforehand how long it takes, start with that light and move. Without WebGPU the
+switch must rest beside its reason. The Menger sponge, a lamp-lit 4D Pentatope
+and a Mandelbulb are also compared with exact light (`?reallightreference`).
+Under three minutes. `--mode=sw` checks the resting switch alone, in 3D and 4D,
+in one: pictures in real light take minutes on SwiftShader. Record:
+`docs/surface-real-light.md`.

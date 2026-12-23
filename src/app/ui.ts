@@ -158,6 +158,8 @@ import {
 } from "./solid-render-status";
 import type { AppState, RenderMode } from "./state";
 import {
+  REAL_LIGHT_SMOOTHEST,
+  realLightGloss,
   realLightHasLamps,
   type SurfaceRealLight,
 } from "../fractal/real-light";
@@ -2360,6 +2362,8 @@ function routeShadesHeadOnly(kind: SurfaceRouteKind | null): boolean {
 }
 
 const FINISH_APPLICABILITY_NOTE_ID = "finishApplicabilityNote";
+const FINISH_REAL_LIGHT_NOTE =
+  "Real light shows this finish nearly polished, without sharp mirror images.";
 const PATTERN_APPLICABILITY_NOTE_ID = "patternApplicabilityNote";
 
 /** The HEAD transform of a forward-orbit session — the first with a
@@ -7170,6 +7174,7 @@ export class Ui {
     this.syncCustomPaletteEditors(state);
     this.syncBalloonCustomPaletteEditor(state);
     this.surfaceLightingControls.sync(state);
+    this.applyMaterialDisclosure();
     const authoredLighting = state.surface.lighting !== undefined;
     const realLight = this.surfaceLightingControls.real;
     this.surfaceLightingDisclosure.textContent = authoredLighting
@@ -12276,8 +12281,18 @@ export class Ui {
       material.disabled = refused;
       bundle.disabled = refused;
       for (const key of FINISH_FIELDS) rows[key].numeric.setDisabled(refused);
-      this.setReasonNote(note, reason("finish"));
-      note.classList.toggle("hidden", !refused);
+      const { shininess, metalness } = resolveSurfaceFinish(
+        editor.geometry.finish,
+      );
+      const dulled =
+        !refused &&
+        this.surfaceLightingControls.real &&
+        realLightGloss(shininess, metalness) === REAL_LIGHT_SMOOTHEST;
+      this.setReasonNote(
+        note,
+        dulled ? FINISH_REAL_LIGHT_NOTE : reason("finish"),
+      );
+      note.classList.toggle("hidden", !refused && !dulled);
       group.classList.toggle("material-inert", refused);
     }
     if (editor.patternControls) {
@@ -12335,6 +12350,7 @@ export class Ui {
       editor.geometry.finish,
     );
     this.syncMaterialSelect();
+    this.applyMaterialDisclosure();
     this.emitGeometry();
   }
 

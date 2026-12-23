@@ -106,10 +106,35 @@ export const REAL_LIGHT_PASSES = 16;
 export const REAL_LIGHT_MORE_PATHS = 4;
 export const REAL_LIGHT_GRAIN = 3 / 255;
 
+/** How many times as tight as its finish says a metal's highlight is here. The
+ * Metal finish then looks nearly polished, the owner's pick of four glosses on
+ * steel, gold and 4D copper. The ordinary light keeps to the finish. */
+export const REAL_LIGHT_METAL_SHINE = 10;
+/** Squared roughness of the smoothest finish. What a smoother one mirrors would
+ * need the exact shape. */
+export const REAL_LIGHT_SMOOTHEST = 0.09;
+/** The squared roughness of a finish: that of a highlight as wide as its
+ * exponent makes it. */
+export function realLightGloss(shininess: number, metalness: number): number {
+  const tighter = 1 + (REAL_LIGHT_METAL_SHINE - 1) * metalness;
+  const a = Math.sqrt(2 / (shininess * tighter + 2));
+  return Math.max(a, REAL_LIGHT_SMOOTHEST);
+}
+/** What a metal without a color of its own reflects, head on: chrome's share of
+ * red, green and blue. As a perfect mirror it would look like frosted glass. */
+export const REAL_LIGHT_CHROME: Vec3 = [0.549, 0.556, 0.554];
+/** Squared roughness of a metal wall that light meets on its way. The copy does
+ * not hold its small holes and edges, and those spread light widely. */
+export const REAL_LIGHT_FAR_METAL = 0.5;
+
 /** Bounces after the first hit: outdoors most light has left by the fifth;
  * a closed room lit by lamps still gains from the sixth. */
 const REAL_LIGHT_BOUNCES_SUN = 5;
 export const REAL_LIGHT_BOUNCES_LAMPS = 6;
+/** Metal walls send light on so many times as often. They can keep nine tenths
+ * of it each time, and the last bounces are what makes their holes glow. */
+export const REAL_LIGHT_METAL_BOUNCES = 2;
+
 /** Strength the owner approved the sun-lit pictures at. It is folded into the
  * light below, so that 0 stops is the approved look. */
 const APPROVED_EXPOSURE = 0.88;

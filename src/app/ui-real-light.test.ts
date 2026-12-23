@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import type { SurfaceFinish } from "../fractal/types";
 import indexHtml from "./index.html?raw";
 import { initialState } from "./state";
 import type { AppState, SurfaceParams } from "./state";
@@ -93,5 +94,24 @@ describe("the panel around the Real light switch", () => {
     expect(dormant()).toEqual([false, false, false]);
     expect(input("surfaceRealLight").disabled).toBe(true);
     expect(text("surfaceRealLightReason")).toContain("WebGPU");
+  });
+
+  it("says beside a mirror finish that it comes out nearly polished", () => {
+    const ui = new Ui(document);
+    const state = scene();
+    const [map] = state.transforms;
+    const showNote = (finish: SurfaceFinish, surface = {}): boolean => {
+      ui.renderTransformEditor({ ...map, finish }, 0, state.transforms.length);
+      ui.updateLabels(scene(surface));
+      const note = document.getElementById("finishApplicabilityNote")!;
+      return !note.classList.contains("hidden");
+    };
+    const metal = { shininess: 24, metalness: 1 };
+    const chrome = { shininess: 96, metalness: 1, reflectionTint: 0 };
+
+    expect(showNote(chrome)).toBe(true);
+    expect(text("finishApplicabilityNote")).toContain("nearly polished");
+    expect(showNote(metal)).toBe(false);
+    expect(showNote(chrome, { realLight: undefined })).toBe(false);
   });
 });

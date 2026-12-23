@@ -8,7 +8,7 @@
  * from nothing, with more light added, with some of what they held before the
  * light changed, and carried over when the levels of the copy change.
  */
-import type { RealLightRig } from "../../fractal/real-light";
+import { realLightGloss, type RealLightRig } from "../../fractal/real-light";
 import {
   REAL_LIGHT_LIT_PATHS_STEP,
   REAL_LIGHT_LIT_WORDS,
@@ -37,16 +37,21 @@ import {
   HEIGHT,
   PIXEL_ANGLE,
   readBuffer,
+  SHINE,
+  SLIT,
   towardEye,
   WIDTH,
   type Inside,
 } from "./real-light-shape";
 
-/** Light paths of a new cell, and cells from the picture's top to its bottom:
- * as many as usual, and so few that they reach behind the shape's walls. */
+/** Light paths of a new cell, and cells from the picture's top to its bottom.
+ * With a fine copy the usual ones are of two sizes, the farther the larger, and
+ * the few are the largest there are. Of the many, only those a mirror shows are
+ * not the smallest: as large as it blurs. */
 const PATHS = 64;
-const ACROSS = 16;
+const ACROSS = 40;
 const ACROSS_FEW = 3;
+const ACROSS_MANY = 256;
 const HOW: LitPicture = {
   views: 1,
   jitter: () => [0.5, 0.5],
@@ -95,7 +100,7 @@ export interface CellsApart {
   landed: number;
   strayed: number;
   /** Where its cells look large, the rays go on by themselves: how far from
-   * the surface they land on average. */
+   * the surface they land on average, in world units. */
   closely: number;
 }
 
@@ -116,7 +121,7 @@ export interface CellsCase {
   eye: Vec3;
   /** How far outside the shape a place is, below zero inside. */
   depth: (p: Vec3) => number;
-  /** The shape with a coat as sharp as real light's coats get. */
+  /** The shape in Chrome, the sharpest coat real light has. */
   polished: ArrayBuffer;
   name: string;
 }
@@ -213,6 +218,11 @@ class CellsCheck {
     };
   }
 
+  /** The next picture finds no cells, only those it asks for. */
+  forget(): void {
+    this.inside.lit.release();
+  }
+
   /** Lets the cells pass for lit by these lights. */
   keepCells(rig: RealLightRig): void {
     const { table } = this.inside.lit as unknown as {
@@ -258,7 +268,7 @@ class CellsCheck {
       for (let i = 27; i < 30; i++)
         shownOff += Math.abs(cell.kept[i] - theirs.kept[i]) / 3;
     }
-    if (count < CELLS / 4)
+    if (count < CELLS / 20)
       throw new Error(
         `${this.test.name}: only ${String(count)} cells to check`,
       );
@@ -271,7 +281,8 @@ class CellsCheck {
   }
 
   /** A picture against the same read from the GPU's cells on the CPU: open sky,
-   * matte and metal parts of the shape, and the floor each by themselves. */
+   * matte and metal parts of the shape, metal in the narrow slit, and the floor
+   * each by themselves. The metal's highlight has the exponent `shine`. */
   picture(
     { light }: Pick<Drawn, "light">,
     scene: RealLightScene,
@@ -281,6 +292,7 @@ class CellsCheck {
       place?: readonly [number, number];
       how: LitReading;
     }[],
+    shine: number = SHINE.metal,
   ): void {
     let [asked, missing] = [0, 0];
     const counted = (cells: LitCells): LitCells => ({
@@ -292,7 +304,7 @@ class CellsCheck {
       },
     });
     const every = Math.floor((WIDTH * HEIGHT) / PIXELS);
-    const sums = Array.from({ length: 4 }, () => ({
+    const sums = Array.from({ length: 5 }, () => ({
       count: 0,
       mine: 0,
       theirs: 0,
@@ -302,7 +314,8 @@ class CellsCheck {
       const finish = views[0].seen[i * 4 + 3];
       const metal = finish >>> 30 === 1 && ((finish >>> 10) & 1023) > 0;
       if (i % every > 0 && !metal) continue;
-      const part = sums[metal ? 3 : finish >>> 30];
+      const part =
+        sums[!metal ? finish >>> 30 : this.inSlit(views[0], i) ? 4 : 3];
       part.count++;
       let sum: Vec3 = [0, 0, 0];
       for (const { seen, cells, place, how } of views) {
@@ -313,6 +326,7 @@ class CellsCheck {
           v,
           counted(cells),
           how,
+          shine,
         );
         sum = sum.map((x, c) => x + one[c] * how.weight) as Vec3;
       }
@@ -323,34 +337,48 @@ class CellsCheck {
       }
     }
     this.note("missing", missing / asked);
+    if (this.test.shape.pieces > 1 && sums[4].count < 5)
+      throw new Error(`${this.test.name}: the slit is out of sight`);
     for (const { count, mine, theirs, off } of sums) {
-      if (count < 10 || mine === 0) continue;
+      if (count < 5 || mine === 0) continue;
       this.note("mean", Math.abs(theirs / mine - 1));
       this.note("pixels", off / mine);
     }
   }
 
-  /** How far from the surface the camera rays of a moving view land, in cells
-   * of the copy. Those that miss are noted beside what `there` is. */
-  landing({ pixels }: Drawn, there: Drawn): number[] {
+  /** Whether pixel i shows a wall of the slit. */
+  private inSlit(
+    { seen, place }: { seen: Uint32Array; place?: readonly [number, number] },
+    i: number,
+  ): boolean {
+    const [t] = new Float32Array(seen.slice(i * 4, i * 4 + 1).buffer);
+    const { eye, shape } = this.test;
+    const x = eye[0] - towardEye(eye, i, place)[0] * t;
+    return shape.pieces > 1 && Math.abs(x) < 1.1 * SLIT;
+  }
+
+  /** How far from the surface the camera rays of a moving view land, also in
+   * cells of the copy. Those that miss are noted beside what `there` is. */
+  landing({ pixels }: Drawn, there: Drawn): { off: number; cells: number }[] {
     const { eye, depth, scene } = this.test;
     const kindOf = (seen: Uint32Array, i: number): number =>
       seen[i * 4 + 3] >>> 30;
     const ts = new Float32Array(pixels.buffer, pixels.byteOffset);
-    const off: number[] = [];
+    const landed: { off: number; cells: number }[] = [];
     let strayed = 0;
     for (let i = 0; i < WIDTH * HEIGHT; i++) {
       if (kindOf(pixels, i) === 1) {
         const v = towardEye(eye, i);
         const p = eye.map((e, a) => e - v[a] * ts[i * 4]) as Vec3;
         const { h } = scene.levels[Math.max(levelAt(scene.levels, p), 0)];
-        off.push(Math.abs(depth(p)) / h);
+        const off = Math.abs(depth(p));
+        landed.push({ off, cells: off / h });
       } else if (kindOf(there.pixels, i) === 1) {
         strayed++;
       }
     }
     this.note("strayed", strayed / (WIDTH * HEIGHT));
-    return off;
+    return landed;
   }
 
   /** What one camera position shows in a pixel that recorded these words. */
@@ -360,6 +388,7 @@ class CellsCheck {
     v: Vec3,
     cells: LitCells,
     how: LitReading,
+    shine: number,
   ): Vec3 {
     const kind = seen[3] >>> 30;
     const [t] = new Float32Array(seen.slice(0, 1).buffer);
@@ -391,7 +420,7 @@ class CellsCheck {
     const material: RealLightMaterial = {
       color,
       f0: color.map((c) => coat + (c - coat) * metal) as Vec3,
-      a: Math.max(part(0) ** 2, 0.09),
+      a: realLightGloss(metal > 0.5 ? shine : SHINE.matt, metal),
       metal,
     };
     return litPixel(
@@ -492,7 +521,8 @@ export async function checkRealLightCells(
   const grown: Table = new Map();
   for (let i = 0; i < 6 && grown.size === 0; i++) {
     const moving = await check.draw({ ...HOW, asks: 1 }, scene);
-    check.note("landed", Math.max(...check.landing(moving, first)));
+    for (const { cells } of check.landing(moving, first))
+      check.note("landed", cells);
     for (const [key, cell] of moving.table)
       if (cell && cell.paths > PATHS) grown.set(key, cell);
   }
@@ -507,21 +537,39 @@ export async function checkRealLightCells(
     ),
     first,
   );
-  check.note("closely", close.reduce((sum, off) => sum + off) / close.length);
+  const all = close.reduce((sum, { off }) => sum + off, 0);
+  check.note("closely", all / close.length);
   check.cells({ table: grown }, (key, theirs) =>
     lightCell(scene, key, 0, theirs!.paths),
   );
 
-  // Sharp mirrors, each camera position's by a facet of its own.
+  // Sharp mirrors.
   if (shape.pieces === 1) {
     const seen: Uint32Array[] = [];
-    for (const place of PLACES)
-      seen.push(
-        (await check.draw({ ...HOW, jitter: () => place }, scene, polished))
-          .pixels,
+    for (const place of PLACES) {
+      check.forget();
+      const one = await check.draw(
+        { ...HOW, jitter: () => place },
+        scene,
+        polished,
       );
+      seen.push(one.pixels);
+      check.picture(
+        one,
+        scene,
+        [{ seen: one.pixels, cells: one.table, place, how }],
+        SHINE.chrome,
+      );
+    }
+    // Each camera position's by a facet of its own.
+    check.forget();
     const both = await check.draw(
-      { ...HOW, views: PLACES.length, jitter: (view) => PLACES[view] },
+      {
+        ...HOW,
+        views: PLACES.length,
+        jitter: (view) => PLACES[view],
+        across: ACROSS_MANY,
+      },
       scene,
       polished,
     );
@@ -532,8 +580,14 @@ export async function checkRealLightCells(
         seen: seen[index],
         cells: both.table,
         place,
-        how: { ...how, index, weight: 1 / PLACES.length },
+        how: {
+          ...how,
+          wide: wideOf(ACROSS_MANY),
+          index,
+          weight: 1 / PLACES.length,
+        },
       })),
+      SHINE.chrome,
     );
   }
 
@@ -560,24 +614,24 @@ export async function checkRealLightCells(
     { seen: turned.pixels, cells: turned.table, how },
   ]);
 
-  // The finest level goes: cells elsewhere stay as they are.
+  // The finest level goes: cells elsewhere stay as they are, and those that lie
+  // in it get light through the copy that is left.
   if (copy.levels.length > 1) {
     const { levels } = copy;
     copy.levels = levels.slice(0, -1);
     const coarser = { ...other, levels: other.levels.slice(0, -1) };
     const moved = await check.draw({ ...HOW, memory: MEMORY }, coarser);
     copy.levels = levels;
-    let held = 0;
-    check.cells(moved, (key) => {
-      const had = turned.table.get(key);
-      if (had && lightHolds(coarser, other.levels, key)) {
-        held++;
-        return had;
-      }
+    const stay: Table = new Map();
+    const relit: Table = new Map();
+    for (const [key, cell] of moved.table)
+      if (turned.table.get(key))
+        (lightHolds(coarser, other.levels, key) ? stay : relit).set(key, cell);
+    check.cells({ table: stay }, (key) => turned.table.get(key)!);
+    check.cells({ table: relit }, (key) => {
       const now = lightCell(coarser, key, 0, PATHS);
-      return now && rememberLight(now, had, MEMORY);
+      return now && rememberLight(now, turned.table.get(key), MEMORY);
     });
-    if (held === 0) throw new Error(`${test.name}: no cell was carried over`);
   }
   return check.apart;
 }

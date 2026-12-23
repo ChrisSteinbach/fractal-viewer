@@ -401,7 +401,10 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
 - `real-light.ts` owns the recipe of Surface's REAL LIGHT: the sun and sky,
   what lights a scene (`resolveRealLightRig`), the exposure it is developed
   under (`surfaceExposureStops`), the copy's grid and every constant the
-  shaders and the CPU version share. ABSENT IS THE ORDINARY LIGHT, and a
+  shaders and the CPU version share. It also says how a finish is read there:
+  `realLightGloss` makes a metal ten times as tight as its number, so that Metal
+  comes out nearly polished, and `REAL_LIGHT_CHROME` is what one without a color
+  reflects. The ordinary light asks neither. ABSENT IS THE ORDINARY LIGHT, and a
   document stores the switch and an exposure, never the look.
   `real-light-reference.ts` is the plain CPU version of every GPU pass, and
   `real-light-cells-reference.ts` of the passes for a moving view. Their tests
