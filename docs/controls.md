@@ -815,6 +815,15 @@ morphs into place instead of snapping (see **Presets** below).
   without rendering again. Off is the original picture. Saved PNGs, clips,
   thumbnails and links keep the setting, and a continuous-motion Timeline block
   fades between two exposures.
+  The **Real light** switch at the top of the section lights the finished
+  picture the way a photograph is lit: a warm sun, a soft sky, and light that
+  bounces from wall to wall and fills the shadows. It works in 3D and 4D and
+  needs WebGPU. **Light Angle** and **Light Height** turn the sun, and
+  **Exposure** brightens or darkens the picture at once. A scene with authored
+  lights is lit by those lamps instead of the sun, and its Backdrop stays.
+  While you move the view you see the simple light; the photographed one
+  returns when you stop. Fog, Ambient and Environment rest while it is on, and
+  sphere-inversion glass keeps its own light.
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
   **Environment**. Before you place lights, the same rows also show in
   **Points**, where a sun marker with an arrow shows which side the light comes

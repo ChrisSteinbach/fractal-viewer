@@ -439,7 +439,14 @@ describe("surfaceLegForecastCopy", () => {
     { code: "subject", subject: "sphere-inversion", reason: "" },
     { code: "subject", subject: "sphairahedron", reason: "" },
     ...(
-      ["schedule", "balloon", "floor", "lighting", "carveLevels"] as const
+      [
+        "schedule",
+        "balloon",
+        "floor",
+        "lighting",
+        "realLight",
+        "carveLevels",
+      ] as const
     ).map((field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" })),
     ...(["x", "y", "z", "w", "post", "postW", "fold"] as const).flatMap(
       (part): SurfaceLegRefusal[] => [

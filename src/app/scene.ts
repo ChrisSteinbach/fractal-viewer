@@ -188,6 +188,7 @@ import {
   surfaceMeanLight,
 } from "../fractal/surface-exposure";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
+import { surfaceExposureStops } from "../fractal/real-light";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   surfaceDescentCostWeight,
@@ -1626,6 +1627,7 @@ export class FractalScene {
    * compute path exists to avoid, and {@link captureThumbnail} reads the
    * last presented frame instead of tracing. */
   private surfaceComputeActive = false;
+  private surfaceRealLightFailed = false;
   /** Whether that compute session is the 4D kind — set by {@link
    * enterSurfaceCompute4Session}. While true every frame spec carries the
    * live rotor/slice view4 for the affine4 kernel's params tail (per-frame,
@@ -6509,7 +6511,33 @@ export class FractalScene {
     // Kept out of the tracer uniforms: metadata is always written, and the
     // saved switch controls only the retained-frame presentation pass.
     this.setSurfaceDepthOfField(params.depthOfField);
-    this.setSurfaceExposure(resolveSurfaceExposure(params.lighting?.exposure));
+    this.setSurfaceExposure(
+      resolveSurfaceExposure(
+        surfaceExposureStops(params, this.surfaceRealLight),
+      ),
+    );
+  }
+
+  /** Whether this session draws its finished pictures with real light. */
+  get surfaceRealLight(): boolean {
+    return (
+      this.surfaceComputeActive &&
+      this.surfaceComputeParams?.realLight !== undefined &&
+      !this.surfaceRealLightFailed &&
+      this.surfaceMaterials?.optics !== true
+    );
+  }
+
+  /** Real light could not run on this session's device: from here on it draws
+   * ordinary light. */
+  failSurfaceRealLight(): void {
+    this.surfaceRealLightFailed = true;
+    this.setSurfaceExposure(
+      resolveSurfaceExposure(
+        surfaceExposureStops(this.surfaceComputeParams ?? {}, false),
+      ),
+    );
+    this.renderNeeded = true;
   }
 
   /** Toggle Surface's depth-aware presentation without invalidating the
@@ -7119,6 +7147,7 @@ export class FractalScene {
    * frame holds megabytes of GPU memory nothing will re-present. */
   exitSurfaceComputeSession(): void {
     this.surfaceComputeActive = false;
+    this.surfaceRealLightFailed = false;
     this.surfaceComputeShapeTrap = false;
     this.surfaceComputeGroundPlane = false;
     this.surfaceCompute4 = false;
@@ -7302,6 +7331,7 @@ export class FractalScene {
               : {}),
           }
         : {}),
+      ...(!preview && this.surfaceRealLight ? { realLight: true } : {}),
       ambient: params.ambient,
       // The environment-light strength, mirroring uEnvLight.
       envLight: params.envLight,
@@ -7309,7 +7339,8 @@ export class FractalScene {
       // exactly like the lighting/backdrop fields around it, so a live
       // Fog slider drag tracks the compute path the same frame the GLSL
       // uniform does.
-      fogDensity: this.fogDensity,
+      // Real light has clear air, and its previews show that already.
+      fogDensity: this.surfaceRealLight ? 0 : this.fogDensity,
       // The live fog tint — re-read at every spec assembly
       // exactly like fogDensity above; strength 0 keeps the shade
       // kernel's fog toward the pixel's own backdrop alone.

@@ -1013,9 +1013,10 @@ function scheduleRecordCount(schedule: HybridSchedule | null): number {
  * lens-over-affine field class routes here too, off the fragile fold GLSL
  * entirely). Plain affine systems use WebGL's refined estimator and grid
  * unless an authored rig needs compute's separately scheduled surface and
- * mist visibility. A live OPTICS wire prefers compute the same way, but
- * the session's derived materials decide that, so `main.ts` checks it at
- * its call site: the closed-solid backend the routing admits on
+ * mist visibility, or real light, which only compute draws. A live OPTICS
+ * wire prefers compute the same way, but the session's derived materials
+ * decide that, so `main.ts` checks it at its call site: the closed-solid
+ * backend the routing admits on
  * condensation sessions is a compute capability (the GLSL fallback keeps
  * the lane for a hardware rasterizer, the software strip still strips it).
  * One more clause is CAPACITY, not shape: a system past the WebGL tracer's
@@ -1037,6 +1038,7 @@ export function surfaceComputePreferred(
       de.foldFinal !== null ||
       computeForced ||
       doc.surface.lighting !== undefined ||
+      doc.surface.realLight !== undefined ||
       surfaceDescentRecordCount(
         doc.transforms,
         doc.symmetry,

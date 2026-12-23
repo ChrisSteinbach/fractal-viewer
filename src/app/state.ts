@@ -69,6 +69,7 @@ import type { CondensationDepthBand } from "../fractal/condensation-de";
 import type { ShapeSpec } from "../fractal/shapes";
 import { cloneSurfaceLighting } from "../fractal/surface-lighting";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
+import type { SurfaceRealLight } from "../fractal/real-light";
 import type {
   BackgroundGradient,
   BackgroundMode,
@@ -433,6 +434,12 @@ export interface SurfaceParams {
    * retain the block. Sampling quality remains renderer state.
    */
   lighting?: SurfaceLighting;
+  /**
+   * Light the finished picture for real: sun and sky, or the rig above, with
+   * light bouncing between surfaces (`fractal/real-light.ts`). Present means
+   * on. WebGPU only; elsewhere the scene keeps its classic light.
+   */
+  realLight?: SurfaceRealLight;
   /** Samples per pixel used by the parked Surface settle and Save-PNG. */
   antialiasSamples: number;
   /**
@@ -3362,7 +3369,7 @@ export function setSurfaceLightAzimuth(
 
 /** Own the nested rig when crossing a document, history or render boundary. */
 export function cloneSurfaceParams(surface: SurfaceParams): SurfaceParams {
-  const { lighting, floorPentagrid, ...rest } = surface;
+  const { lighting, realLight, floorPentagrid, ...rest } = surface;
   return {
     ...rest,
     // The sparse pentagrid block is a plain data tree — own a fresh copy so
@@ -3373,6 +3380,7 @@ export function cloneSurfaceParams(surface: SurfaceParams): SurfaceParams {
     ...(lighting === undefined
       ? {}
       : { lighting: cloneSurfaceLighting(lighting) }),
+    ...(realLight === undefined ? {} : { realLight: { ...realLight } }),
   };
 }
 
@@ -3389,6 +3397,21 @@ export function setSurfaceLighting(
       ...(lighting === undefined
         ? {}
         : { lighting: cloneSurfaceLighting(lighting) }),
+    },
+  };
+}
+
+/** Switch real light on with its settings, or off. */
+export function setSurfaceRealLight(
+  state: AppState,
+  realLight: SurfaceRealLight | undefined,
+): AppState {
+  const { realLight: _previous, ...surface } = state.surface;
+  return {
+    ...state,
+    surface: {
+      ...surface,
+      ...(realLight === undefined ? {} : { realLight: { ...realLight } }),
     },
   };
 }

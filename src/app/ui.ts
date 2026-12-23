@@ -157,8 +157,15 @@ import {
   type SampledSolidStatus,
 } from "./solid-render-status";
 import type { AppState, RenderMode } from "./state";
+import {
+  realLightHasLamps,
+  type SurfaceRealLight,
+} from "../fractal/real-light";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import { SurfaceLightingControls } from "./surface-lighting-controls";
+import {
+  SurfaceLightingControls,
+  type RealLightRefusal,
+} from "./surface-lighting-controls";
 import {
   SURFACE_LIGHTING_STARTER_PREFIX,
   SURFACE_LIGHTING_STARTERS,
@@ -431,6 +438,12 @@ export interface UiHandlers {
    * Input is live; commit closes the undo burst and restarts convergence. */
   onSurfaceLighting?: (
     lighting: SurfaceLighting | undefined,
+    phase: "input" | "commit",
+  ) => void;
+  /** Real light switched on or off, or its camera exposure moved; absence is
+   * the ordinary light. Phases as {@link onSurfaceLighting}'s. */
+  onSurfaceRealLight?: (
+    realLight: SurfaceRealLight | undefined,
     phase: "input" | "commit",
   ) => void;
   /** Opening/closing the authored editor changes Points placement aids only. */
@@ -858,6 +871,10 @@ const GLASS_CLEAR_COLOR_REASON =
 const GLASS_EXACT_COLOR_REASON =
   "Exact sphere-inversion glass is always clear. Surface still uses these colors.";
 const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
+const FOG_REAL_SKY_REASON =
+  "Real light brings clear air and its own sky; Background, Fog and Tint are kept.";
+const FOG_REAL_LAMPS_REASON =
+  "Fog and Tint are kept; Real light shows clear air.";
 const FOG_FOUR_D_DORMANT_REASON =
   "Fog and Tint are kept; 4D Points dim with Depth fade instead.";
 const FOG_FOUR_D_BALLOON_REASON =
@@ -4219,6 +4236,8 @@ export class Ui {
       this.byId("surfaceAuthoredLightingControls"),
       this.byId("surfaceAuthoredLightingNote"),
       (lighting, phase) => this.handlers?.onSurfaceLighting?.(lighting, phase),
+      (realLight, phase) =>
+        this.handlers?.onSurfaceRealLight?.(realLight, phase),
     );
     this.byId("surfaceAuthoredLightingSection").addEventListener("toggle", () =>
       this.handlers?.onSurfaceLightingGuides?.(),
@@ -6043,6 +6062,12 @@ export class Ui {
     this.syncFloorRows(context);
   }
 
+  /** Why real light cannot draw this scene here, or null when it can. The
+   * panel shows it at the next {@link updateLabels}. */
+  setRealLightRefusal(refusal: RealLightRefusal | null): void {
+    this.surfaceLightingControls.setRealLightRefusal(refusal);
+  }
+
   /** Apply the active Solid session's centre-density refusal result. The
    * authored balloon flag remains checked while refused so switching to an
    * eligible system restores the user's intent rather than erasing it. */
@@ -6065,9 +6090,11 @@ export class Ui {
       state.renderMode === "points" &&
       !nonFlat &&
       (state.renderStyle === "depthFade" || state.renderStyle === "aerial");
+    const realLight =
+      state.renderMode === "surface" && this.surfaceLightingControls.real;
     const mainFog =
       state.renderMode === "solid" ||
-      state.renderMode === "surface" ||
+      (state.renderMode === "surface" && !realLight) ||
       pointsMainFog;
     const balloonHorizon = state.renderMode === "points" && state.balloonEcho;
 
@@ -6079,6 +6106,10 @@ export class Ui {
     if (!mainFog) {
       if (state.renderMode === "flame") {
         reason = FOG_FLAME_REASON;
+      } else if (realLight) {
+        reason = realLightHasLamps(state.surface.lighting)
+          ? FOG_REAL_LAMPS_REASON
+          : FOG_REAL_SKY_REASON;
       } else if (nonFlat) {
         reason = balloonHorizon
           ? FOG_FOUR_D_BALLOON_REASON
@@ -7133,16 +7164,19 @@ export class Ui {
     this.syncBalloonCustomPaletteEditor(state);
     this.surfaceLightingControls.sync(state);
     const authoredLighting = state.surface.lighting !== undefined;
+    const realLight = this.surfaceLightingControls.real;
     this.surfaceLightingDisclosure.textContent = authoredLighting
       ? "Authored lights override; changes restart Surface."
-      : state.renderMode === "points"
-        ? "Surface uses this light until you place your own."
-        : "Changes apply immediately; Environment is Surface-only.";
-    const environment = this.scalars.get("surfaceEnvLightSlider");
-    if (environment?.input instanceof HTMLInputElement) {
-      environment.input.disabled = authoredLighting;
-      environment.numeric?.setDisabled(authoredLighting);
-    }
+      : realLight
+        ? "Light Angle and Height turn the sun. Real light's own sky replaces Ambient and Environment."
+        : state.renderMode === "points"
+          ? "Surface uses this light until you place your own."
+          : "Changes apply immediately; Environment is Surface-only.";
+    this.setScalarDisabled("surfaceAmbientSlider", realLight);
+    this.setScalarDisabled(
+      "surfaceEnvLightSlider",
+      authoredLighting || realLight,
+    );
 
     // The Hybrid schedule rows reflect the DOCUMENT's block: the picker
     // shows the installed sentinel (the document stores B's maps, not

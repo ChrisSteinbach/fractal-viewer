@@ -20,6 +20,7 @@ import type {
   SurfaceDiskLight,
   SurfaceLighting,
 } from "../fractal/surface-lighting";
+import type { SurfaceRealLight } from "../fractal/real-light";
 import {
   SURFACE_PATTERN_AXES,
   SURFACE_PATTERN_KINDS,
@@ -2667,6 +2668,18 @@ function decodeSolidParams(
   };
 }
 
+/** Real light's switch: the block itself is the switch, its one field the
+ * camera exposure of a sun-lit scene. */
+function decodeRealLight(raw: unknown): SurfaceRealLight | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return null;
+  const { exposure } = raw as Record<string, unknown>;
+  if (exposure === undefined) return {};
+  return typeof exposure === "number" && Number.isFinite(exposure)
+    ? { exposure }
+    : null;
+}
+
 /** Validate structure without quantizing or normalizing authored world values.
  * Domain resolution belongs to the renderer; a saved rig must retain exactly
  * the finite values its author supplied, including a non-unit disk normal. */
@@ -2788,6 +2801,7 @@ function decodeSurfaceParams(
     | "floorPentagrid"
     | "floorPaletteTie"
     | "lighting"
+    | "realLight"
   >[] = [
     "lightAzimuth",
     "lightElevation",
@@ -2837,6 +2851,9 @@ function decodeSurfaceParams(
   const lighting =
     s.lighting === undefined ? undefined : decodeSurfaceLighting(s.lighting);
   if (lighting === null) return null;
+  const realLight =
+    s.realLight === undefined ? undefined : decodeRealLight(s.realLight);
+  if (realLight === null) return null;
 
   // The pentagrid floor's sparse authored block: written only when a field
   // decodes, absent = the defaults (the Solid side's discipline).
@@ -2867,6 +2884,7 @@ function decodeSurfaceParams(
     ...(floorPentagrid ? { floorPentagrid } : {}),
     ...(s.floorPaletteTie === true ? { floorPaletteTie: true } : {}),
     ...(lighting === undefined ? {} : { lighting }),
+    ...(realLight === undefined ? {} : { realLight }),
   };
 }
 
@@ -4310,6 +4328,9 @@ export function encodeScene(s: SceneSnapshot): string {
       ...(s.surface.lighting === undefined
         ? {}
         : { lighting: cloneSurfaceLighting(s.surface.lighting) }),
+      ...(s.surface.realLight === undefined
+        ? {}
+        : { realLight: { ...s.surface.realLight } }),
     },
     symmetry: {
       order: Math.round(s.symmetry.order),

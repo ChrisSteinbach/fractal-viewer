@@ -128,6 +128,8 @@ export interface SurfaceBlockLegEnd extends MorphSystem {
   groundPlane: boolean;
   /** Only its presence and its shape (the light count) are read here. */
   lighting?: SurfaceLighting | null;
+  /** Absent reads as off. */
+  realLight?: boolean;
 }
 
 /**
@@ -157,7 +159,7 @@ export type SurfaceBlockLegSubject = "sphere-inversion" | "sphairahedron";
 
 /** A field rule 2 holds fixed. */
 export type SurfaceBlockLegFixedField =
-  "schedule" | "balloon" | "floor" | "lighting" | "carveLevels";
+  "schedule" | "balloon" | "floor" | "lighting" | "realLight" | "carveLevels";
 
 /** Which rule refused a leg, with what a reader needs to act on it. The
  * `reason` beside it is the console's sentence; this is the panel's. */
@@ -762,6 +764,7 @@ function fixedFieldsOf(
     balloonEcho: end.balloonEcho,
     groundPlane: end.groundPlane,
     lighting: end.lighting ?? null,
+    realLight: end.realLight ?? false,
   };
 }
 
@@ -795,6 +798,12 @@ function fixedFieldChange(
     return {
       field: "lighting",
       reason: "the lighting rig differs in shape between the keyframes",
+    };
+  }
+  if ((from.realLight ?? false) !== (to.realLight ?? false)) {
+    return {
+      field: "realLight",
+      reason: "real light is on at one keyframe only",
     };
   }
   if (from.mengerTwist && to.mengerTwist) {
