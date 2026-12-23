@@ -22,6 +22,7 @@ import {
   REAL_LIGHT_TALLY as TALLY,
   REAL_LIGHT_TILE,
 } from "../fractal/real-light-gpu";
+import { REAL_LIGHT_MORE_PATHS } from "../fractal/real-light";
 import { JobPacer } from "./job-pacer";
 import {
   floorHeight,
@@ -380,6 +381,8 @@ export class RealLightCompute {
     jobs.uniform("frame", REAL_LIGHT_FRAME_BYTES);
     const across = Math.ceil(width / REAL_LIGHT_TILE);
     const tiles = across * Math.ceil(height / REAL_LIGHT_TILE);
+    jobs.buffer("noise", tiles * 8);
+    const steps = picture.exact ? 0 : paths * REAL_LIGHT_MORE_PATHS;
     const group1 = copies.viewGroup({
       frame: "frame",
       pixels: "pixels",
@@ -417,7 +420,7 @@ export class RealLightCompute {
           paths,
         });
         const lit = await jobs.paced("light", tiles, (first, n) => {
-          jobs.setJob({ first, total: tiles, across });
+          jobs.setJob({ first, total: tiles, across, steps });
           if (pipelines.own) jobs.submit(pipelines.own, group0, group1, n);
           else jobs.submit(pipelines.paths, copies.emptyGroup, group1, n);
         });

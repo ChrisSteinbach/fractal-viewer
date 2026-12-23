@@ -11,7 +11,9 @@ import {
   REAL_LIGHT_CLOSE_CELLS,
   REAL_LIGHT_CLOSE_POINTS,
   REAL_LIGHT_CLOSE_QUERIES,
+  REAL_LIGHT_GRAIN,
   REAL_LIGHT_LIFT_CELLS,
+  REAL_LIGHT_MORE_PATHS,
   REAL_LIGHT_OVER_CELLS,
   REAL_LIGHT_OWN_CELLS,
   REAL_LIGHT_RELIFT_CELLS,
@@ -515,29 +517,39 @@ export class Choices {
   }
 }
 
-/** The choices of path `i` of a pixel, `lamps` and `sun` being what lights
- * the scene. */
+/** The choices of path `i` of a pixel: where on the sun and the lamps the
+ * light straight from them starts, and which way the path itself goes on. */
 function choicesOf(
   pixel: number,
   i: number,
-  sun: boolean,
-  lamps: number,
-): Choices {
+  { sun, lamps }: RealLightRig,
+): { lights: Choices; onward: Choices } {
   const start = hash(pixel * 3 + 11);
-  const even: number[] = [];
-  const spread = (seed: number, steps: readonly number[]): void => {
+  const spread = (seed: number, steps: readonly number[]): number[] => {
     const seeds = [seed, hash(seed), hash((seed + 1) >>> 0)];
-    steps.forEach((step, k) => even.push(sequence(seeds[k], i, step)));
+    return steps.map((step, k) => sequence(seeds[k], i, step));
   };
-  if (sun) spread(start, [3242174889, 2447445414]);
-  for (let lamp = 0; lamp < lamps; lamp++)
-    spread(hash((start + 5 + lamp * 4) >>> 0), [3242174889, 2447445414]);
-  if (even.length <= 4)
-    spread(hash((start + 17) >>> 0), [3518319153, 2882110345, 2360945575]);
-  return new Choices(
-    even,
-    hash((pixel ^ hash((Math.imul(i, 2654435761) + 77) >>> 0)) >>> 0),
+  const place = [3242174889, 2447445414];
+  const plain = hash(
+    (pixel ^ hash((Math.imul(i, 2654435761) + 77) >>> 0)) >>> 0,
   );
+  return {
+    lights: new Choices(
+      [
+        ...(largest(sun) > 0 ? spread(start, place) : []),
+        ...lamps
+          .slice(0, 2)
+          .flatMap((_, lamp) =>
+            spread(hash((start + 5 + lamp * 4) >>> 0), place),
+          ),
+      ],
+      plain,
+    ),
+    onward: new Choices(
+      spread(hash((start + 17) >>> 0), [2654435769, ...place]),
+      plain,
+    ),
+  };
 }
 
 export function basis(n: Vec3): [Vec3, Vec3, Vec3] {
@@ -858,47 +870,71 @@ export function realLightArriving(
   return sum;
 }
 
-/** One light path backward from a visible point. */
-function path(
+/** A point the camera sees. Its lift is the shape's own if it has none. */
+type RealLightSeen = Omit<RealLightPoint, "lift"> & { lift?: number };
+
+/** One pass's light on a point the camera sees, from path number `had` on.
+ * `pixel` is the pixel's index in the whole picture. Light straight from the
+ * sun and the lamps takes `straight` paths, all other light `paths`. Also how
+ * much one of these differs from the next as seen on the screen, squared. */
+export function realLightPass(
   scene: RealLightScene,
-  { p, n, v, material: m, lift }: RealLightPoint,
-  choices: Choices,
-): Mutable3 {
-  const q = along(p, n, lift);
-  const straight = direct(scene, m, q, n, v, choices, traceClose);
-  if (scene.rig.bounces === 0) return straight;
-  const next = onward(m, n, v, [1, 1, 1], 0, choices);
-  if (!next) return straight;
-  return along(
-    straight,
-    realLightArriving(scene, { q, ...next }, choices, true),
-    1,
-  );
+  point: RealLightSeen,
+  pixel: number,
+  { had, straight, paths }: { had: number; straight: number; paths: number },
+): { light: Vec3; grain: number } {
+  const { rig } = scene;
+  const { p, n, v, material: m } = point;
+  const q = along(p, n, point.lift ?? liftOff(scene, p, n));
+  let light: Mutable3 = [0, 0, 0];
+  let bounced: Mutable3 = [0, 0, 0];
+  let square = 0;
+  for (let s = 0; s < paths; s++) {
+    const { lights, onward: way } = choicesOf(pixel, had + s, rig);
+    if (s < straight)
+      light = along(
+        light,
+        direct(scene, m, q, n, v, lights, traceClose),
+        1 / straight,
+      );
+    const next = rig.bounces > 0 && onward(m, n, v, [1, 1, 1], 0, way);
+    if (!next) continue;
+    const one = realLightArriving(scene, { q, ...next }, way, true);
+    bounced = along(bounced, one, 1 / paths);
+    square += largest(one) ** 2 / paths;
+  }
+  light = along(light, bounced, 1);
+  const bright = Math.max(largest(light), 1e-6);
+  const shown = Math.min(bright, 1) ** 0.909 / bright ** 2;
+  return {
+    light,
+    grain: Math.max(square - largest(bounced) ** 2, 0) * shown,
+  };
 }
 
-/** The mean of `paths` light paths from one point the camera sees, from path
- * `first` on. `pixel` is the pixel's index in the whole picture. */
-export function realLightAt(
+/** The mean of `paths` light paths from a point the camera sees, from path
+ * `first` on. */
+export const realLightAt = (
   scene: RealLightScene,
-  point: Omit<RealLightPoint, "lift"> & { lift?: number },
+  point: RealLightSeen,
   pixel: number,
   first: number,
   paths: number,
-): Vec3 {
-  const { rig } = scene;
-  const from = {
-    ...point,
-    lift: point.lift ?? liftOff(scene, point.p, point.n),
-  };
-  let sum: Mutable3 = [0, 0, 0];
-  for (let i = first; i < first + paths; i++) {
-    const choices = choicesOf(
-      pixel,
-      i,
-      largest(rig.sun) > 0,
-      Math.min(rig.lamps.length, 2),
-    );
-    sum = along(sum, path(scene, from, choices), 1 / paths);
-  }
-  return sum;
+): Vec3 =>
+  realLightPass(scene, point, pixel, { had: first, straight: paths, paths })
+    .light;
+
+/** How many paths each pixel of a tile gets in its pass number `pass` of
+ * `passes`: at least `least`, more where its light was grainy so far. `grain`
+ * is that of its pixels, added up over the passes before. */
+export function realLightPathsOf(
+  grain: number,
+  { pass, passes, least }: { pass: number; passes: number; least: number },
+): number {
+  const wanted = grain / Math.max(pass, 1) / (2.2 * REAL_LIGHT_GRAIN) ** 2;
+  return clamp(
+    Math.floor(wanted / passes),
+    least,
+    least * REAL_LIGHT_MORE_PATHS,
+  );
 }

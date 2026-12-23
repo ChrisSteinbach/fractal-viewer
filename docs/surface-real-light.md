@@ -55,7 +55,10 @@ therefore the same code in both dimensions, and a 4D scene costs no more.
    exact shape. Color, pattern, finish and normal are today's own shader text.
 6. **Light.** 16 passes, each shifted inside the pixel, of 32 paths: 512 a
    pixel. A path asks the sun and each lamp straight, then bounces: 5 times
-   outdoors, 6 between lamps.
+   outdoors, 6 between lamps. From the second pass on, blocks of 8 x 8 pixels
+   whose light is grainy get up to four times the paths. A large picture is saved
+   in bands, and each starts on a block's edge, so that it is the same as in one
+   piece.
 7. **Develop.** The camera curve of `surface-exposure.ts`, always.
 
 **Escape-time shapes** (Mandelbox, Mandelbulb, the quaternion sets) have
@@ -519,6 +522,7 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | Pixels where the camera sees something else  | 0.7%   | 2%    |
   | A picture's mean light                       | 0.02%  | 0.06% |
   | Single pixels                                | 0.04%  | 0.12% |
+  | Paths a grainy block gets in its next pass   | 0      | 3%    |
   | A distance found by a search                 | 2.4e-5 | 1e-4  |
   | The same through a swirl (the device's sine) | 0.5%   | 2%    |
   | The light a cell keeps, single cells         | 0.65%  | 3%    |

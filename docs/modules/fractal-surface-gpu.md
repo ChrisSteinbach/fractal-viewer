@@ -169,6 +169,10 @@ bench:surface` (`--display=:0` for real-driver rows;
   (`REAL_LIGHT_CLOSE_PATHS_WGSL`), whose rays start on the exact shape. Own
   bind group 1; the frozen Surface params wire is untouched. Held to
   `real-light-reference.ts` by `npm run bench:gpu -- --real-light-only`.
+  A TILE CHOOSES ITS OWN NUMBER OF PATHS after the first pass: up to four times
+  as many where its light is grainy, as shiny metal's is (`rlNoise`, and
+  `realLightPathsOf` on the CPU). A path's number picks its random directions,
+  so a tile goes on from the ones it has had.
   THIS LIBRARY'S SEARCHES LOOK ONLY SO FAR. `realLightReach` is an argument
   kept in a variable: set it before every search, in that search's units. The
   classic kernels never see it. `real-light-gpu.test.ts` follows every call,

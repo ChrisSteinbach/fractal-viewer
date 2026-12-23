@@ -13,11 +13,15 @@ import {
   resolveRealLightRig,
   type RealLightRig,
 } from "../../fractal/real-light";
-import { REAL_LIGHT_BEHIND } from "../../fractal/real-light-gpu";
+import {
+  REAL_LIGHT_BEHIND,
+  REAL_LIGHT_TILE,
+} from "../../fractal/real-light-gpu";
 import {
   makeRealLightCopy,
-  realLightAt,
   realLightFloorCoverage,
+  realLightPass,
+  realLightPathsOf,
   realLightSky,
   scanRealLight,
   type RealLightCopy,
@@ -51,10 +55,13 @@ import {
   type Inside,
 } from "./real-light-shape";
 
-const PATHS = 32;
+const PATHS = 16;
 const PASSES = 2;
 /** Every so many pixels the reference draws one as well. */
 const STRIDE = 5;
+/** Of up to so many tiles a scene that get some more paths in the second pass,
+ * it also works out how many. */
+const GRAINY_TILES = 3;
 
 /** Limits per part. Each is at least three times the worst seen on an RX 7900
  * XTX and on SwiftShader; the figures are in docs/surface-real-light.md. */
@@ -75,8 +82,11 @@ const LIMIT = {
   /** The picture's mean light, as a share of it, and a pixel's. */
   mean: 6e-4,
   pixel: 1.2e-3,
-  /** Cells: their light, as a share of it, one by one and all together, how much they see of the sun and the
-   * lamps, and how far apart their light is gathered, in their sides. */
+  /** The paths of a grainy tile, as a share of them. */
+  more: 0.03,
+  /** Cells: their light, as a share of it, one by one and all together, how
+   * much they see of the sun and the lamps, and how far apart their light is
+   * gathered, in their sides. */
   lit: 0.03,
   bright: 0.013,
   shown: 2e-3,
@@ -132,8 +142,8 @@ function firstSeen(solid: RealLightSolid, eye: Vec3, v: Vec3): Seen {
     : { kind: KIND.open, t: 0 };
 }
 
-/** What the reference makes of a pixel, with colors kept in 8 bits a channel
- * as the GPU keeps them. */
+/** What the reference makes of a pixel in one pass, with colors kept in 8 bits
+ * a channel as the GPU keeps them. */
 function lightSeen(
   scene: RealLightScene,
   depth: (p: Vec3) => number,
@@ -141,16 +151,17 @@ function lightSeen(
   eye: Vec3,
   v: Vec3,
   pixel: number,
-): Vec3 {
+  pass: Parameters<typeof realLightPass>[3],
+): ReturnType<typeof realLightPass> {
   const { solid, floor, rig } = scene;
   if (seen.kind === KIND.open)
-    return realLightSky(rig, v.map((x) => -x) as Vec3);
+    return { light: realLightSky(rig, v.map((x) => -x) as Vec3), grain: 0 };
   const p = eye.map((e, a) => e - v[a] * seen.t) as Vec3;
   const kept = (c: number): number => (Math.round(c * 255) / 255) ** 2.2;
   if (seen.kind === KIND.floor) {
     const color = FLOOR_COLOR.map((c) => kept(c ** (1 / 2.2))) as Vec3;
     const coverage = realLightFloorCoverage(floor!, p);
-    const light = realLightAt(
+    const { light, grain } = realLightPass(
       scene,
       {
         p,
@@ -160,19 +171,21 @@ function lightSeen(
         lift: 1e-3 * scene.radius,
       },
       pixel,
-      0,
-      PATHS * PASSES,
+      pass,
     );
-    return light.map(
-      (l, a) =>
-        rig.horizon[a] * (1 - coverage) +
-        (l + color[a] * floor!.glow) * coverage,
-    ) as Vec3;
+    return {
+      light: light.map(
+        (l, a) =>
+          rig.horizon[a] * (1 - coverage) +
+          (l + color[a] * floor!.glow) * coverage,
+      ) as Vec3,
+      grain,
+    };
   }
   const look = solid.look(p);
   const color = [0, 1, 2].map((c) => Math.min(kept(look[c]), 0.9)) as Vec3;
   const metal = look[3];
-  return realLightAt(
+  return realLightPass(
     scene,
     {
       p,
@@ -187,8 +200,7 @@ function lightSeen(
       },
     },
     pixel,
-    0,
-    PATHS * PASSES,
+    pass,
   );
 }
 
@@ -303,6 +315,19 @@ async function checkCase(
       }),
     );
     const ts = new Float32Array(pixels.buffer);
+    const across = Math.ceil(WIDTH / REAL_LIGHT_TILE);
+    const tiles = across * Math.ceil(HEIGHT / REAL_LIGHT_TILE);
+    const noise = new Uint32Array(
+      await readBuffer(device, tiles * 8, (encoder, to) => {
+        const from = jobs.buffers.get("noise")!;
+        encoder.copyBufferToBuffer(from, 0, to, 0, tiles * 8);
+      }),
+    );
+    // The paths each tile got in the second pass.
+    const more = Array.from(
+      { length: tiles },
+      (_, i) => noise[i * 2 + 1] - PATHS,
+    );
     const scene: RealLightScene = {
       levels,
       solid,
@@ -310,6 +335,37 @@ async function checkCase(
       floor: { ...picture.floor!, y: -BLOCK[1], color: FLOOR_COLOR },
       radius: REGION,
     };
+    const firstPass = { had: 0, straight: PATHS, paths: PATHS };
+    const grainy = more.flatMap((paths, i) =>
+      paths > PATHS * 1.2 && paths < PATHS * 3.6 ? [i] : [],
+    );
+    let moreOff = 0;
+    const some = Math.min(grainy.length, GRAINY_TILES);
+    for (let k = 0; k < some; k++) {
+      const tile = grainy[Math.floor((k * grainy.length) / some)];
+      let grain = 0;
+      let count = 0;
+      for (let j = 0; j < REAL_LIGHT_TILE ** 2; j++) {
+        const x = (tile % across) * REAL_LIGHT_TILE + (j % REAL_LIGHT_TILE);
+        const y =
+          Math.floor(tile / across) * REAL_LIGHT_TILE +
+          Math.floor(j / REAL_LIGHT_TILE);
+        const i = y * WIDTH + x;
+        const kind = pixels[i * 4 + 3] >>> 30;
+        if (kind === KIND.open) continue;
+        const seen = { kind, t: ts[i * 4] };
+        const v = towardEye(eye, i);
+        grain += lightSeen(scene, depth, seen, eye, v, i, firstPass).grain;
+        count++;
+      }
+      const paths = realLightPathsOf(grain / count, {
+        pass: 1,
+        passes: PASSES,
+        least: PATHS,
+      });
+      // The counts are rounded.
+      moreOff = Math.max(moreOff, (Math.abs(more[tile] - paths) - 1) / paths);
+    }
     let gpuSum = 0;
     let cpuSum = 0;
     let pixelOff = 0;
@@ -340,12 +396,23 @@ async function checkCase(
       // hundredth of a unit apart on a leaping estimate, and light that sets
       // out from the surface itself would show that instead of its own faults.
       const t = kind === KIND.open ? seen.t : ts[i * 4];
-      const mine = lightSeen(scene, depth, { kind: seen.kind, t }, eye, v, i);
+      const tile =
+        Math.floor(i / WIDTH / REAL_LIGHT_TILE) * across +
+        Math.floor((i % WIDTH) / REAL_LIGHT_TILE);
+      const [one, two] = [
+        firstPass,
+        { had: PATHS, straight: PATHS, paths: more[tile] },
+      ].map(
+        (pass) =>
+          lightSeen(scene, depth, { kind: seen.kind, t }, eye, v, i, pass)
+            .light,
+      );
       let off = 0;
       for (let c = 0; c < 3; c++) {
-        cpuSum += mine[c];
+        const mine = (one[c] + two[c]) / PASSES;
+        cpuSum += mine;
         gpuSum += frame.light[i * 4 + c];
-        off += Math.abs(mine[c] - frame.light[i * 4 + c]);
+        off += Math.abs(mine - frame.light[i * 4 + c]);
       }
       pixelOff += off;
     }
@@ -378,6 +445,8 @@ async function checkCase(
         LIMIT.pixel,
         at("the light of single pixels"),
       ),
+      moreOff: within(moreOff, LIMIT.more, at("the paths of grainy tiles")),
+      grainy: some,
       light: cpuSum / drawn / 3,
       litOff: within(lit.cells, LIMIT.lit, at("the light in cells")),
       brightOff: within(lit.bright, LIMIT.bright, at("all cells' light")),
@@ -497,6 +566,8 @@ export async function checkRealLight(): Promise<{
       out[test.name] = await checkCase(device, shared, test);
     if (out["close-up in pieces"].levels < 2)
       throw new Error("The close-up asked for no finer copy");
+    if (Object.values(out).reduce((sum, row) => sum + row.grainy, 0) < 5)
+      throw new Error("The scenes have too few grainy places");
     const searches = await checkRealLightSearches(device);
     if (failures.length > 0) throw new Error(failures[0]);
     for (const [name, row] of Object.entries(searches)) {

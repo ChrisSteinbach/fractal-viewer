@@ -25,6 +25,7 @@ import {
   REAL_LIGHT_CLOSE_CELLS,
   REAL_LIGHT_CLOSE_POINTS,
   REAL_LIGHT_CLOSE_QUERIES,
+  REAL_LIGHT_GRAIN,
   REAL_LIGHT_LIFT_CELLS,
   REAL_LIGHT_MAX_LEVELS,
   REAL_LIGHT_OVER_CELLS,
@@ -62,6 +63,7 @@ export const REAL_LIGHT_BINDING = {
   colorOut: 14,
   packed: 15,
   probes: 16,
+  noise: 17,
 } as const;
 
 /** Pixels are worked on in tiles of 8 x 8, one workgroup each. */
@@ -1322,19 +1324,17 @@ fn rlOnward(m: RealLightMaterial, n: vec3f, v: vec3f, before: vec3f, b: u32) -> 
   return RealLightOnward(l, carry);
 }
 
-// One light path backward from a visible point.
-fn rlPath(p0: vec3f, n: vec3f, v: vec3f, m: RealLightMaterial, offset: f32) -> vec3f {
-  let q = p0 + n * offset;
-  rlClose = true;
-  let direct = rlDirect(m, q, n, v);
+// One light path backward from a visible point q: the light that comes to it by
+// way of something else than straight from the sun and the lamps.
+fn rlPath(q: vec3f, n: vec3f, v: vec3f, m: RealLightMaterial) -> vec3f {
   if (rl.bounces == 0u) {
-    return direct;
+    return vec3f(0.0);
   }
   let next = rlOnward(m, n, v, vec3f(1.0), 0u);
   if (next.carry.x < 0.0) {
-    return direct;
+    return vec3f(0.0);
   }
-  return direct + rlArriving(q, next.l, next.carry, 0u);
+  return rlArriving(q, next.l, next.carry, 0u);
 }
 
 // What a pixel shows, from the camera pass's record of it.
@@ -1371,35 +1371,41 @@ fn rlSeen(g: vec4u, rd: vec3f) -> RealLightSeen {
   return RealLightSeen(p, n, m, texel.w, rlLift(p, n));
 }
 
-@compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
-fn realLightPaths(
-  @builtin(workgroup_id) wid: vec3u,
-  @builtin(local_invocation_id) lid: vec3u,
-  @builtin(local_invocation_index) li: u32,
-) {
-  rlBegin(li);
-  let px = rlPixelOf(wid.x, lid.xy);
+// How grainy a tile's light was so far, as a sum over its passes, and how many
+// paths each of its pixels has had.
+@group(1) @binding(${REAL_LIGHT_BINDING.noise}) var<storage, read_write> rlNoise: array<vec2u>;
+var<workgroup> rlGrain: array<vec2f, ${REAL_LIGHT_TILE ** 2}>;
+
+// One pixel's light in this pass: so many paths, from path number had on.
+// Returns how much one differs from the next, as seen on the screen.
+fn rlLightOf(px: vec2u, paths: u32, had: u32) -> vec2f {
   if (any(px >= rl.raster)) {
-    return;
+    return vec2f(0.0);
   }
   let at = px.y * rl.raster.x + px.x;
   let g = rlPixels[at];
   let kind = g.w >> 30u;
-  if (kind != RL_OPEN) {
-    let rd = rlViewRay(px);
-    let seen = rlSeen(g, rd);
-    let p = seen.p;
-    let n = seen.n;
-    let m = seen.m;
-    // One start per pixel of the whole picture, so a band of a large picture
-    // draws the numbers the whole would.
-    let whole = vec2u(vec2f(px) + rl.imageOffset);
-    let pixel = whole.y * u32(rl.imageExtent.x) + whole.x;
-    let start = rlHash(pixel * 3u + 11u);
-    var sum = vec3f(0.0);
-    for (var s = 0u; s < rl.paths; s++) {
-      let i = rl.passIndex * rl.paths + s;
-      rlRandomState = rlHash(pixel ^ rlHash(i * 2654435761u + 77u));
+  if (kind == RL_OPEN) {
+    return vec2f(0.0);
+  }
+  let rd = rlViewRay(px);
+  let seen = rlSeen(g, rd);
+  let m = seen.m;
+  let q = seen.p + seen.n * seen.lift;
+  // One start per pixel of the whole picture, so a band of a large picture
+  // draws the numbers the whole would.
+  let whole = vec2u(vec2f(px) + rl.imageOffset);
+  let pixel = whole.y * u32(rl.imageExtent.x) + whole.x;
+  let start = rlHash(pixel * 3u + 11u);
+  var straight = vec3f(0.0);
+  var bounced = vec3f(0.0);
+  var square = 0.0;
+  for (var s = 0u; s < paths; s++) {
+    let i = had + s;
+    rlRandomState = rlHash(pixel ^ rlHash(i * 2654435761u + 77u));
+    rlClose = true;
+    // Light straight from the sun and the lamps is smooth long before the rest.
+    if (s < rl.paths) {
       var count = 0u;
       if (rl.sun.x + rl.sun.y + rl.sun.z > 0.0) {
         rlEven[0] = rlSequence(start, i, 3242174889u);
@@ -1412,25 +1418,64 @@ fn realLightPaths(
         rlEven[count + 1u] = rlSequence(rlHash(seed), i, 2447445414u);
         count += 2u;
       }
-      if (count <= 4u) {
-        let seed = rlHash(start + 17u);
-        rlEven[count] = rlSequence(seed, i, 3518319153u);
-        rlEven[count + 1u] = rlSequence(rlHash(seed), i, 2882110345u);
-        rlEven[count + 2u] = rlSequence(rlHash(seed + 1u), i, 2360945575u);
-        count += 3u;
-      }
       rlEvenAt = 0u;
       rlEvenCount = count;
-      let one = rlPath(p, n, -rd, m, seen.lift);
-      if (all(one >= vec3f(0.0)) && all(one < vec3f(1.0e6))) {
-        sum += one;
-      }
+      straight += rlDirect(m, q, seen.n, -rd);
     }
-    var color = sum / f32(rl.paths);
-    if (kind == RL_FLOOR) {
-      color += m.color * rl.floorGlow;
+    // Whether the coat or the body sends the path on, and then where to.
+    let seed = rlHash(start + 17u);
+    rlEven[0] = rlSequence(seed, i, 2654435769u);
+    rlEven[1] = rlSequence(rlHash(seed), i, 3242174889u);
+    rlEven[2] = rlSequence(rlHash(seed + 1u), i, 2447445414u);
+    rlEvenAt = 0u;
+    rlEvenCount = 3u;
+    let one = rlPath(q, seen.n, -rd, m);
+    if (all(one >= vec3f(0.0)) && all(one < vec3f(1.0e6))) {
+      bounced += one;
+      let bright = max(one.x, max(one.y, one.z));
+      square += bright * bright;
     }
-    rlLight[at] += vec4f(color * seen.coverage, 0.0) * rl.weight;
+  }
+  bounced /= f32(paths);
+  let color = straight / f32(rl.paths) + bounced;
+  let glow = m.color * select(0.0, rl.floorGlow, kind == RL_FLOOR);
+  rlLight[at] += vec4f((color + glow) * seen.coverage, 0.0) * rl.weight;
+  let mean = max(bounced.x, max(bounced.y, bounced.z));
+  let bright = max(max(color.x, max(color.y, color.z)), 1.0e-6);
+  // The camera's curve takes about the 2.2nd root.
+  let shown = pow(min(bright, 1.0), 0.909) / (bright * bright);
+  return vec2f(max(square / f32(paths) - mean * mean, 0.0) * shown, 1.0);
+}
+
+// A tile whose light is grainy gets more paths in the passes that follow, up to
+// job.steps in one. Only passes before this one decide, so the mean stays true.
+@compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
+fn realLightPaths(
+  @builtin(workgroup_id) wid: vec3u,
+  @builtin(local_invocation_id) lid: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {
+  rlBegin(li);
+  let tile = rlScattered(wid.x);
+  var before = vec2u(0u);
+  if (rl.passIndex > 0u) {
+    before = rlNoise[tile];
+  }
+  let noise = bitcast<f32>(before.x) / f32(max(rl.passIndex, 1u));
+  let wanted = noise * rl.weight * ${(1 / (2.2 * REAL_LIGHT_GRAIN) ** 2).toFixed(1)};
+  let paths = clamp(u32(min(wanted, 1.0e6)), rl.paths, max(job.steps, rl.paths));
+  rlGrain[li] = rlLightOf(rlPixelOf(wid.x, lid.xy), paths, before.y);
+  storageBarrier();
+  workgroupBarrier();
+  if (li == 0u) {
+    var grain = vec2f(0.0);
+    for (var i = 0u; i < ${REAL_LIGHT_TILE ** 2}u; i++) {
+      grain += rlGrain[i];
+    }
+    rlNoise[tile] = vec2u(
+      bitcast<u32>(bitcast<f32>(before.x) + grain.x / max(grain.y, 1.0)),
+      before.y + paths
+    );
   }
 }
 `;
