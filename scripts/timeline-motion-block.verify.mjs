@@ -214,6 +214,22 @@
  * on the real driver: with the carve popping to its target instead of
  * gliding, the winding rows fail (3 in each 3D case, 4 in 4D) and no other.
  *
+ * THE LIGHT ROWS (`SURFACE_LIGHT_CASES`, real driver alone: SwiftShader has
+ * no WebGPU, and real light nothing else) export a leg from the ordinary
+ * light to real light: K1 a preset as it enters Surface, K2 the same document
+ * with Real light on, opened as a `#v1=` link. A 3D preset starts on WebGL, so
+ * the leg ENTERS a compute session once and morphs in place from there; a 4D
+ * one traces on compute already and swaps in the one session it has. They
+ * assert the authored length, a decode that is a picture, those sessions, the
+ * swap, blend, landing, pose and view rows above, and THE LIGHT ROW: K1's hold
+ * is all in the ordinary light, every swap of the leg draws as much of the
+ * picture in real light as its blend says, and K2's hold is all in real light.
+ *
+ * MEASURED at introduction, every light row passing. The real driver (RX 7900
+ * XTX, quiet baseline certified), 960x540: 3D sierpinski 22 s, 4D
+ * swirlPentatope 28 s. NON-VACUITY, on the real driver: with the light jumping
+ * to real at the leg's second step, the light row fails in both cases, alone.
+ *
  * THE DECODE, MEASURED when it was made to seek: before the origin
  * answered byte ranges, every clip's three samples were frame 0
  * (`seekable` [0, 0]; identical statistics at every time, every clip,
@@ -243,7 +259,7 @@
  * the same rows read 0.00e+0 off, frame for frame.
  *
  *   node scripts/timeline-motion-block.verify.mjs [--mode=sw|x11::0]
- *       [--only=flame|surface|fold|carve] [--unsafe-4d-webgl]
+ *       [--only=flame|surface|fold|carve|light] [--unsafe-4d-webgl]
  *       [--url=<url> | <url>]   # default :4173
  *
  * Serve a production build first (`npm run build && npm run preview`); the
@@ -265,8 +281,13 @@ for (const arg of process.argv.slice(2)) {
   else if (arg === "--unsafe-4d-webgl") unsafe4dWebgl = true;
   else if (!arg.startsWith("--")) url = arg;
 }
-if (only !== null && !["flame", "surface", "fold", "carve"].includes(only)) {
-  console.error(`--only must be flame, surface, fold or carve (got ${only})`);
+if (
+  only !== null &&
+  !["flame", "surface", "fold", "carve", "light"].includes(only)
+) {
+  console.error(
+    `--only must be flame, surface, fold, carve or light (got ${only})`,
+  );
   process.exit(2);
 }
 if (mode !== "sw" && !/^x11:.+/.test(mode)) {
@@ -1523,19 +1544,53 @@ const SURFACE_CARVE_CASES = {
   ],
 };
 
+/** The light cases, for the real driver alone. K1 is the preset as it enters
+ * Surface, and K2 the same document with Real light on. `engines` as in the
+ * fold cases: WebGL cannot draw real light, so a 3D leg enters compute. */
+const SURFACE_LIGHT_CASES = {
+  sw: [],
+  x11: [
+    {
+      name: "Surface 3D light",
+      preset: "sierpinski",
+      query: "",
+      light: true,
+      engines: ["webgl", "compute"],
+    },
+    {
+      name: "Surface 4D light",
+      preset: "swirlPentatope",
+      query: "",
+      // Toward the shape's broad end, as in the 4D fold case.
+      slice: -0.4,
+      light: true,
+      engines: ["compute", "compute"],
+    },
+  ],
+};
+
 /**
  * Author a two-keyframe timeline whose second keyframe is an edit of the
  * first, and export it: K1 the preset as it enters Surface through the
- * panel; K2 the same document with every map box-folded (`boxLimit`) or its
- * Menger block replaced (`carve`), opened as a shared link (the `#v1=` hash
- * a user pastes; the panel makes either edit one field at a time). Both
+ * panel; K2 the same document with every map box-folded (`boxLimit`), its
+ * Menger block replaced (`carve`) or Real light on (`light`), opened as a
+ * shared link (the `#v1=` hash a user pastes; the panel makes a map or block
+ * edit one field at a time). Both
  * rows flagged, every morph and hold SURFACE_SEGMENT_S. The hooks record
  * the `?surfacestate` probe at every encode. `slice` sets the W slice slider
  * before K1 enters Surface.
  */
 async function runSurfaceLinkCase(
   page,
-  { preset, query, fps, boxLimit = null, carve = null, slice = null },
+  {
+    preset,
+    query,
+    fps,
+    boxLimit = null,
+    carve = null,
+    slice = null,
+    light = false,
+  },
 ) {
   const drawnIn = () =>
     page.evaluate(async () => {
@@ -1602,7 +1657,7 @@ async function runSurfaceLinkCase(
   const k1 = await addKeyframe();
   // K2: K1's stored document, edited.
   const k2Hash = await page.evaluate(
-    ({ boxLimit, carve }) => {
+    ({ boxLimit, carve, light }) => {
       const steps = JSON.parse(
         localStorage.getItem("fractal-viewer:timeline"),
       ).steps;
@@ -1610,6 +1665,7 @@ async function runSurfaceLinkCase(
       while (b64.length % 4) b64 += "=";
       const doc = JSON.parse(decodeURIComponent(escape(atob(b64))));
       if (carve !== null) doc.mengerTwist = carve;
+      if (light) doc.surface = { ...doc.surface, realLight: {} };
       if (boxLimit !== null) {
         doc.transforms = doc.transforms.map((t) => ({
           ...t,
@@ -1621,7 +1677,7 @@ async function runSurfaceLinkCase(
       const json = unescape(encodeURIComponent(JSON.stringify(doc)));
       return `v1=${btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
     },
-    { boxLimit, carve },
+    { boxLimit, carve, light },
   );
   // A fresh load of the link: a hash-only goto would not reload the page.
   await page.goto("about:blank");
@@ -1701,6 +1757,7 @@ async function runSurfaceLinkCase(
         swaps: s.motionBlockSwaps,
         entries: s.motionBlockEntries,
         block: s.motionBlock,
+        realLight: s.realLight,
       });
       return encode.apply(this, a);
     };
@@ -1720,6 +1777,7 @@ async function runSurfaceLinkCase(
     };
     return {
       folds,
+      lights: steps.map((s) => docOf(s.encoded).surface.realLight ?? null),
       carves: steps.map((s) => docOf(s.encoded).mengerTwist ?? null),
       cutDisabled,
       steps: steps.map((s) => ({ mode: s.mode, motionSpeed: s.motionSpeed })),
@@ -1825,16 +1883,21 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     entered !== undefined && refused.length === 0,
     `${tag} the fold leg enters its path's program, and nothing re-enters the render (${entered ?? "no entry"}${refused.length ? `; ${refused.join(" | ")}` : ""})`,
   );
+  checkEnteredBlock(tag, r, { fps, engines });
+}
 
-  // THE BLOCK: K1's hold in its first session, then the session the leg
-  // entered holding the whole leg and K2's hold, with no frame between.
+/** THE BLOCK of a leg that entered a session of its own: K1's hold in the
+ * block's first session, then the entered one holding the whole leg and K2's
+ * hold, with no frame between. Returns the entered session's frames and which
+ * of them swapped. */
+function checkEnteredBlock(tag, r, { fps, engines, still }) {
   const f = r.frames;
   const first = f.findIndex((s) => s.block !== null);
   check(
     first === 0,
     `${tag} the clip opens on K1's arrival, with no lead-in from the editor's scene (first block frame ${first})`,
   );
-  if (first < 0) return;
+  if (first < 0) return null;
   const run = f.slice(first);
   const s1 = run[0].session;
   const split = run.findIndex((s) => s.session !== s1);
@@ -1864,20 +1927,21 @@ async function checkSurfaceFoldClip(tag, r, { fps, engines, enters }) {
     two.length > 0 && two.at(-1).entries - one[0].entries === 1,
     `${tag} the block entered once (entries ${one[0]?.entries} -> ${two.at(-1)?.entries})`,
   );
-  if (two.length === 0) return;
-  checkLegSwaps(tag, two, one.at(-1).swaps);
+  if (two.length === 0) return null;
+  const swapAt = checkLegSwaps(tag, two, one.at(-1).swaps, still);
   const poses = run.map((s) => s.block?.pose.join(",") ?? null);
   check(
     poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
     `${tag} the pose moves on every block frame, across the entry too (${poses.length} frames)`,
   );
   checkSurfaceView(tag, run, r.cameras);
+  return { frames: two, swapAt };
 }
 
 /** The swap rows of one leg drawn inside one session, whose frames are
- * `frames` (`before`: the swap count going in). Returns the indices of the
- * frames that swapped. */
-function checkLegSwaps(tag, frames, before) {
+ * `frames` (`before`: the swap count going in; `still`: both keyframes have
+ * the same maps). Returns the indices of the frames that swapped. */
+function checkLegSwaps(tag, frames, before, still = false) {
   const deltas = frames.map((s, i) =>
     i === 0 ? s.swaps - before : s.swaps - frames[i - 1].swaps,
   );
@@ -1899,8 +1963,8 @@ function checkLegSwaps(tag, frames, before) {
   );
   check(
     frames[swapAt.at(-1)]?.block?.onDocument === true &&
-      swapAt.slice(0, -1).every((i) => frames[i].block?.onDocument === false),
-    `${tag} the landing swap installs the arrival document's own system, and no earlier swap does`,
+      (still || swapAt.slice(0, -1).every((i) => !frames[i].block?.onDocument)),
+    `${tag} the landing swap installs the arrival document's own system${still ? "" : ", and no earlier swap does"}`,
   );
   return swapAt;
 }
@@ -1946,28 +2010,9 @@ async function checkSurfaceCarveClip(tag, r, { fps, engine, carve }) {
       ),
     `${tag} the clip decodes to a picture at each sampled time (${JSON.stringify(pb)})`,
   );
-  const refused = r.infos.filter((m) =>
-    m.includes("continuous-motion Surface leg"),
-  );
-  check(
-    refused.length === 0,
-    `${tag} nothing enters or re-enters the render (${refused.join(" | ") || "no log"})`,
-  );
   const run = r.frames;
-  if (run.length === 0) return;
-  const session = run[0].session;
-  check(
-    run.every(
-      (s) =>
-        s.mode === "surface" &&
-        s.session === session &&
-        s.engine === engine &&
-        s.block?.session === session &&
-        s.block.swappable,
-    ),
-    `${tag} ONE ${engine} session holds both holds and the whole leg (${run.filter((s) => s.session === session && s.engine === engine && s.block !== null).length} of ${run.length} frames in session ${session})`,
-  );
-  const swapAt = checkLegSwaps(tag, run, run[0].swaps);
+  const swapAt = checkOneSession(tag, r, engine);
+  if (swapAt === null) return;
   // THE TWIST WINDS: every angle and offset the swaps install runs
   // monotonically from K1's to K2's, through values between them.
   const lanes = [
@@ -1988,12 +2033,108 @@ async function checkSurfaceCarveClip(tag, r, { fps, engine, carve }) {
       `${tag} ${name} winds from ${a.toFixed(3)} to ${b.toFixed(3)} (${at.map((v) => v.toFixed(2)).join(" ")})`,
     );
   }
+}
+
+/** A block whose leg swaps in the session it already has: one of `engine`
+ * holds both holds and the leg. Returns which frames swapped. */
+function checkOneSession(tag, r, engine, still) {
+  const refused = r.infos.filter((m) =>
+    m.includes("continuous-motion Surface leg"),
+  );
+  check(
+    refused.length === 0,
+    `${tag} nothing enters or re-enters the render (${refused.join(" | ") || "no log"})`,
+  );
+  const run = r.frames;
+  if (run.length === 0) return null;
+  const session = run[0].session;
+  check(
+    run.every(
+      (s) =>
+        s.mode === "surface" &&
+        s.session === session &&
+        s.engine === engine &&
+        s.block?.session === session &&
+        s.block.swappable,
+    ),
+    `${tag} ONE ${engine} session holds both holds and the whole leg (${run.filter((s) => s.session === session && s.engine === engine && s.block !== null).length} of ${run.length} frames in session ${session})`,
+  );
+  const swapAt = checkLegSwaps(tag, run, run[0].swaps, still);
   const poses = run.map((s) => s.block?.pose.join(",") ?? null);
   check(
     poses.every((p, i) => p !== null && (i === 0 || p !== poses[i - 1])),
     `${tag} the pose moves on every block frame (${poses.length} frames)`,
   );
   checkSurfaceView(tag, run, r.cameras);
+  return swapAt;
+}
+
+/** The rows a leg from the ordinary light to real light must pass
+ * (SURFACE_LIGHT_CASES). */
+async function checkSurfaceLightClip(tag, r, { fps, engines }) {
+  const seconds = 3 * SURFACE_SEGMENT_S;
+  check(r.drawn, `${tag} both keyframes were added on a drawn Surface frame`);
+  check(
+    r.steps.length === 2 &&
+      r.steps.every(
+        (s) => s.mode === "surface" && s.motionSpeed !== undefined,
+      ) &&
+      r.flagged &&
+      r.lights[0] === null &&
+      r.lights[1] !== null,
+    `${tag} two flagged Surface keyframes, the second alone in real light (${JSON.stringify(r.lights)})`,
+  );
+  check(
+    r.clip !== null && r.clip > 0,
+    `${tag} a clip downloaded (${r.failure ?? `${String(r.clip)} bytes`}, ${r.secs} s)`,
+  );
+  const expected = Math.round(seconds * fps);
+  check(
+    r.frames.length === expected,
+    `${tag} ${expected} frames encoded for the authored ${seconds} s at ${fps} fps (got ${r.frames.length})`,
+  );
+  const clip = Buffer.from(r.clipB64, "base64");
+  await checkOpening(tag, clip, fps);
+  const pb =
+    clip.length > 0
+      ? await decodeClip(clip, [seconds * 0.2, seconds * 0.5, seconds * 0.9])
+      : { error: "no clip" };
+  check(
+    pb.error === undefined &&
+      pb.frames.every(
+        (f) =>
+          f.cover >= DECODE_MIN_COVER &&
+          Math.abs(f.at - f.t) <= 0.05 &&
+          f.shown !== null,
+      ),
+    `${tag} the clip decodes to a picture at each sampled time (${JSON.stringify(pb)})`,
+  );
+  let block;
+  if (engines[0] === engines[1]) {
+    const swapAt = checkOneSession(tag, r, engines[0], true);
+    block = swapAt && { frames: r.frames, swapAt };
+  } else {
+    const entered = r.infos.filter((m) =>
+      m.includes("continuous-motion Surface leg"),
+    );
+    check(
+      entered.length === 1 &&
+        entered[0].includes("enters WebGPU") &&
+        entered[0].includes("real light needs WebGPU"),
+      `${tag} the leg enters WebGPU once and says why (${entered.join(" | ") || "no log"})`,
+    );
+    block = checkEnteredBlock(tag, r, { fps, engines, still: true });
+  }
+  if (block === null) return;
+  const { frames, swapAt } = block;
+  const before = r.frames.slice(0, r.frames.indexOf(frames[swapAt[0]]));
+  check(
+    before.length > 0 &&
+      before.every((s) => s.realLight === 0) &&
+      swapAt.every((i) => frames[i].realLight === frames[i].block.blend) &&
+      frames.slice(swapAt.at(-1)).every((s) => s.realLight === 1),
+    `${tag} the light turns real with the blend (${swapAt.map((i) => frames[i].realLight.toFixed(2)).join(" ")})`,
+  );
 }
 
 try {
@@ -2228,7 +2369,7 @@ try {
         });
     try {
       const fps = SURFACE_FPS;
-      for (const c of only === "fold" || only === "carve"
+      for (const c of ["fold", "carve", "light"].includes(only)
         ? []
         : SURFACE_CASES[real ? "x11" : "sw"]) {
         if (c.gpuFault && !unsafe4dWebgl) {
@@ -2289,8 +2430,15 @@ try {
       }
       const key = real ? "x11" : "sw";
       const linkCases = [
-        ...(only === "carve" ? [] : SURFACE_FOLD_CASES[key]),
-        ...(only === "fold" ? [] : SURFACE_CARVE_CASES[key]),
+        ...(only === "carve" || only === "light"
+          ? []
+          : SURFACE_FOLD_CASES[key]),
+        ...(only === "fold" || only === "light"
+          ? []
+          : SURFACE_CARVE_CASES[key]),
+        ...(only === "fold" || only === "carve"
+          ? []
+          : SURFACE_LIGHT_CASES[key]),
       ];
       for (const c of linkCases) {
         const t0 = Date.now();
@@ -2306,6 +2454,8 @@ try {
           const r = await runSurfaceLinkCase(sp, { ...c, fps });
           if (c.carve !== undefined) {
             await checkSurfaceCarveClip(`${c.name}:`, r, { ...c, fps });
+          } else if (c.light) {
+            await checkSurfaceLightClip(`${c.name}:`, r, { ...c, fps });
           } else {
             await checkSurfaceFoldClip(`${c.name}:`, r, {
               fps,
