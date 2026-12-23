@@ -1,0 +1,417 @@
+/**
+ * Real light's distance searches against the CPU estimators.
+ *
+ * They are not the searches the rest of Surface uses, which `npm run
+ * bench:surface` checks. The caller says how far to look, what lies further is
+ * left out, the pieces of a box fold are skipped axis by axis, and a thick 4D
+ * slice is searched piece by piece. None of that may change a distance under
+ * the limit, so every point is searched with a limit just over the answer,
+ * with one well over it, with one under it, and with none.
+ *
+ * The color lookups skip pieces the same way. They have no CPU version, so
+ * they are held to today's, from the same generator.
+ */
+import {
+  buildBalloon,
+  estimateBalloonDistance,
+} from "../../fractal/balloon-de";
+import { PRESET_FINALS, presetTransforms } from "../../fractal/presets";
+import { mulberry32 } from "../../fractal/rng";
+import {
+  buildSurfaceDE,
+  deHasFolds,
+  estimateDistance,
+  estimateDistanceRefined,
+} from "../../fractal/surface-de";
+import {
+  buildSurfaceDE4,
+  deHasFolds4,
+  estimateDistance4,
+  estimateDistance4Refined,
+  type SurfaceDE4,
+} from "../../fractal/surface-de-4d";
+import {
+  packSurface4GpuParams,
+  packSurfaceGpuParams,
+} from "../../fractal/surface-de-gpu";
+import type { Transform, Vec3, Vec4 } from "../../fractal/types";
+import {
+  surfaceComputeSessionPlan,
+  type SurfaceComputeSessionPlan,
+  type SurfaceComputeTarget,
+} from "../surface-compute";
+
+/** One job per shape. */
+const POINTS = 64;
+/** How far each search may look, as multiples of the distance. */
+const REACHES = [1.001, 3, 0.5, 1e6];
+/** What the kernel writes for each point: a distance per reach, the place in
+ * the slice, and the color. */
+const LANES = 3;
+
+const KERNEL = /* wgsl */ `
+@group(1) @binding(0) var<storage, read> points: array<vec4f>;
+@group(1) @binding(1) var<storage, read_write> found: array<vec4f>;
+fn colorAt(p: vec3f, li: u32) -> vec4f {
+  let hi = surfaceDEHitInfo(p, li);
+  return vec4f(f32(hi.firstChoice), hi.trap, hi.rings, hi.sheets);
+}
+`;
+const REAL_ENTRY = /* wgsl */ `
+@compute @workgroup_size(${String(POINTS)}) fn search(
+  @builtin(global_invocation_id) id: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {
+  let p = points[id.x].xyz;
+  let reaches = points[id.x].w * vec4f(${REACHES.map((r) => r.toFixed(4)).join(", ")});
+  let at = id.x * ${String(LANES)}u;
+  for (var i = 0u; i < 4u; i++) {
+    // As the engine does: each piece looks no further than the last found.
+    var least = reaches[i];
+    for (var piece = 0u; piece < realLightPieces(); piece++) {
+      least = min(least, realLightPiece(p, 0.0, least, piece, li));
+    }
+    found[at][i] = least;
+  }
+  found[at + 1u].x = realLightFound();
+  found[at + 2u] = colorAt(p, li);
+}
+`;
+/** Today's color, at the same place in a thick slice: there the march finds it
+ * and hands it to the shading kernel. */
+const todayEntry = (thick: boolean): string => /* wgsl */ `
+@compute @workgroup_size(${String(POINTS)}) fn search(
+  @builtin(global_invocation_id) id: vec3u,
+  @builtin(local_invocation_index) li: u32,
+) {
+  let point = points[id.x];
+  ${thick ? "slabWinS = point.w;" : ""}
+  found[id.x] = colorAt(point.xyz, li);
+}
+`;
+
+interface Subject {
+  name: string;
+  target: Extract<SurfaceComputeTarget, { kind: "ifs" | "ifs4" }>;
+  params: ArrayBuffer;
+  radius: number;
+  /** Half the side of the box to draw points from. */
+  reach: number;
+  /** A 4D slice with some thickness. */
+  thick: boolean;
+  /** Its color lookups are told how far to look as well. */
+  colors: boolean;
+  distance: (p: Vec3) => number;
+  /** The distance to one piece of a thick slice, by the place of its middle,
+   * from -1 to 1. */
+  pieceAt?: (p: Vec3, place: number, pieces: number) => number;
+}
+
+const RUN = { itemCount: 1, marchSteps: 1, cutoff: 0 };
+
+const FINAL_FOLD: Transform = {
+  id: 9,
+  position: [0.1, 0.05, -0.1],
+  rotation: [0, 0, 0],
+  scale: [0.85, 0.85, 0.85],
+  variations: [{ type: "mandelbox", weight: 1.1 }],
+};
+
+/** One map of each fold, small enough that no search runs out of room for the
+ * branches it follows: the CPU's would then fall short, and real light's less
+ * so, as it does not follow the ones that lie too far. */
+const FOLD_MAPS: Transform[] = (
+  ["boxfold", "spherefold", "mandelbox"] as const
+).map((type, id) => ({
+  id,
+  position: [
+    [0.5, 0.15, -0.1],
+    [-0.4, 0.3, 0.25],
+    [0, -0.45, -0.2],
+  ][id] as Vec3,
+  rotation: [20 + 25 * id, 35 - 30 * id, 10 * id],
+  scale: [0.2, 0.2, 0.2],
+  variations: [{ type, weight: 1 }],
+}));
+/** The same maps, reaching into the fourth axis. */
+const FOLD_MAPS_4D: Transform[] = FOLD_MAPS.map((map, id) => ({
+  ...map,
+  w: { position: 0.2 - 0.2 * id, rotation: { xw: 15 + 10 * id } },
+}));
+
+function subject3(
+  name: string,
+  maps: Transform[],
+  final: Transform | null = null,
+  withBalloon = false,
+): Subject {
+  const de = buildSurfaceDE(maps, final);
+  const shape = deHasFolds(de) ? estimateDistance : estimateDistanceRefined;
+  const balloon = withBalloon ? buildBalloon(de, 1.2) : null;
+  return {
+    name,
+    target: { kind: "ifs", de, balloon: withBalloon },
+    params: packSurfaceGpuParams(
+      de,
+      RUN,
+      balloon && { ...balloon, far: 10 * balloon.rho },
+    ),
+    radius: de.visibleBoundingRadius,
+    // Out to where the mirror image is the nearest thing.
+    reach: (withBalloon ? 1.5 : 0.7) * de.visibleBoundingRadius,
+    thick: false,
+    colors: withBalloon || final !== null || deHasFolds(de),
+    distance: balloon
+      ? (p) => estimateBalloonDistance(shape, de, balloon, p).d
+      : (p) => shape(de, p),
+  };
+}
+
+/** `thickness` is half the slice's, as a share of the shape's radius. */
+function subject4(
+  name: string,
+  maps: Transform[],
+  thickness: number,
+  final: Transform | null = null,
+): Subject {
+  const de = buildSurfaceDE4(maps, final);
+  const shape = deHasFolds4(de)
+    ? estimateDistance4
+    : (of: SurfaceDE4, p: Vec4, half: Vec4 | null) =>
+        estimateDistance4Refined(of, p, 0, half);
+  // Turned in the planes of x and w, and of y and z.
+  const [c, s] = [Math.cos(0.5), Math.sin(0.5)];
+  const rotor = [c, 0, 0, s, 0, c, s, 0, 0, -s, c, 0, -s, 0, 0, c];
+  const w0 = 0.05 * de.boundingRadius;
+  const sliceHalfW = thickness * de.boundingRadius;
+  const half = rotor.slice(12).map((r) => r * sliceHalfW) as Vec4;
+  const at = (q: Vec3, w: number): Vec4 =>
+    [0, 1, 2, 3].map(
+      (i) =>
+        rotor[i] * q[0] +
+        rotor[4 + i] * q[1] +
+        rotor[8 + i] * q[2] +
+        rotor[12 + i] * w,
+    ) as Vec4;
+  return {
+    name,
+    target: { kind: "ifs4", de },
+    params: packSurface4GpuParams(de, { rotor, w0, sliceHalfW }, RUN),
+    radius: de.visibleBoundingRadius,
+    reach: 0.7 * de.visibleBoundingRadius,
+    thick: sliceHalfW > 0,
+    colors: final !== null || deHasFolds4(de),
+    distance: (p) => shape(de, at(p, w0), sliceHalfW > 0 ? half : null),
+    pieceAt: (p, place, pieces) =>
+      shape(de, at(p, w0 + place * sliceHalfW), null) - sliceHalfW / pieces,
+  };
+}
+
+/** Points in and around the shape, half of them led close to it, with their
+ * distance. */
+function pointsAbout({ distance, radius, reach }: Subject, seed: number) {
+  const random = mulberry32(seed);
+  const anywhere = (): Vec3 =>
+    [0, 1, 2].map(() => (2 * random() - 1) * reach) as Vec3;
+  const out = new Float32Array(POINTS * 4);
+  for (let i = 0; i < POINTS;) {
+    let p = anywhere();
+    let d = distance(p);
+    for (let step = i % 2 ? 3 : 0; step > 0 && d > 0; step--) {
+      const to = anywhere();
+      const away = Math.hypot(...to.map((x, a) => x - p[a]));
+      p = p.map((x, a) => x + (0.95 * d * (to[a] - x)) / away) as Vec3;
+      d = distance(p);
+    }
+    p = p.map(Math.fround) as Vec3;
+    d = distance(p);
+    // Limits are multiples of the distance, so it must not be next to none.
+    if (d < 2e-3 * radius) continue;
+    out.set([...p, d], i * 4);
+    i++;
+  }
+  return out;
+}
+
+const library = (code: string): string => {
+  const entry = code.lastIndexOf("@compute @workgroup_size(");
+  return entry < 0 ? code : code.slice(0, entry);
+};
+
+async function search(
+  device: GPUDevice,
+  pipeline: GPUComputePipeline,
+  plan: SurfaceComputeSessionPlan,
+  params: ArrayBuffer,
+  points: Float32Array,
+  lanes: number,
+): Promise<Float32Array> {
+  const made: GPUBuffer[] = [];
+  const buffer = (size: number, usage: number, data?: ArrayBufferView) => {
+    const b = device.createBuffer({ size, usage });
+    if (data) device.queue.writeBuffer(b, 0, data as Float32Array<ArrayBuffer>);
+    made.push(b);
+    return b;
+  };
+  const { STORAGE, UNIFORM, COPY_DST, COPY_SRC, MAP_READ } = GPUBufferUsage;
+  try {
+    const bytes = POINTS * lanes * 16;
+    const found = buffer(bytes, STORAGE | COPY_SRC);
+    const back = buffer(bytes, MAP_READ | COPY_DST);
+    const input = (data: ArrayBufferView): GPUBuffer =>
+      buffer(data.byteLength, STORAGE | COPY_DST, data);
+    const group = (
+      index: number,
+      buffers: Record<number, GPUBuffer>,
+    ): GPUBindGroup =>
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(index),
+        entries: Object.entries(buffers).map(([binding, b]) => ({
+          binding: Number(binding),
+          resource: { buffer: b },
+        })),
+      });
+    const own = group(0, {
+      0: buffer(params.byteLength, UNIFORM | COPY_DST, new Uint8Array(params)),
+      1: input(plan.mapsData),
+      4: buffer(plan.shadeBufferSize, UNIFORM),
+      5: input(plan.shadeMapsData),
+    });
+    const mine = group(1, { 0: input(points), 1: found });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, own);
+    pass.setBindGroup(1, mine);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    encoder.copyBufferToBuffer(found, 0, back, 0, bytes);
+    device.queue.submit([encoder.finish()]);
+    await back.mapAsync(GPUMapMode.READ);
+    return new Float32Array(back.getMappedRange()).slice();
+  } finally {
+    for (const b of made) b.destroy();
+  }
+}
+
+/** Every kind of search real light makes, on this browser's GPU. */
+export async function checkRealLightSearches(
+  device: GPUDevice,
+): Promise<Record<string, Record<string, number>>> {
+  const subjects = [
+    subject3("maps, balloon", presetTransforms("menger"), null, true),
+    subject3("folds", FOLD_MAPS),
+    subject3("final fold", presetTransforms("sierpinski"), FINAL_FOLD),
+    subject3(
+      "final swirl",
+      presetTransforms("swirlTetrahedron"),
+      PRESET_FINALS.swirlTetrahedron?.(),
+    ),
+    subject4("4D maps, thick slice", presetTransforms("pentatope"), 0.1),
+    subject4("4D folds", FOLD_MAPS_4D, 0),
+    subject4("4D folds, thick slice", FOLD_MAPS_4D, 0.1),
+    subject4(
+      "4D final fold, thick slice",
+      presetTransforms("pentatope"),
+      0.1,
+      FINAL_FOLD,
+    ),
+  ];
+  // Some shapes differ in their numbers alone.
+  const pipelines = new Map<string, GPUComputePipeline>();
+  const pipelineOf = async (code: string): Promise<GPUComputePipeline> => {
+    const pipeline =
+      pipelines.get(code) ??
+      (await device.createComputePipelineAsync({
+        layout: "auto",
+        compute: {
+          module: device.createShaderModule({ code }),
+          entryPoint: "search",
+        },
+      }));
+    pipelines.set(code, pipeline);
+    return pipeline;
+  };
+  const out: Record<string, Record<string, number>> = {};
+  for (const [i, subject] of subjects.entries()) {
+    const start = performance.now();
+    const points = pointsAbout(subject, 7 + i);
+    const cpuMs = performance.now() - start;
+    const plan = surfaceComputeSessionPlan(
+      {
+        target: subject.target,
+        colors: subject.target.de.maps.map(() => [1, 1, 1] as Vec3),
+        trapIndices: subject.target.de.maps.map((_, map) => map),
+        materials: null,
+      },
+      {
+        shadeDeWidth: undefined,
+        lighting: false,
+        opticsBackend: undefined,
+        transportMaxPaths: undefined,
+        sphereInversionTransportChunkPaths: undefined,
+        sphereInversionExactNormal: false,
+        transportLogOff: false,
+      },
+      device.limits,
+    );
+    const run = async (
+      code: string,
+      entry: string,
+      input: Float32Array,
+      lanes: number,
+    ) =>
+      search(
+        device,
+        await pipelineOf(library(code) + KERNEL + entry),
+        plan,
+        subject.params,
+        input,
+        lanes,
+      );
+    const { code, pieces } = plan.realLightSource(subject.thick);
+    const real = await run(code, REAL_ENTRY, points, LANES);
+    const today =
+      subject.colors &&
+      (await run(
+        plan.sources.shade,
+        todayEntry(pieces > 1),
+        points.map((x, k) =>
+          k % 4 === 3 ? real[(k >> 2) * LANES * 4 + 4] : x,
+        ),
+        1,
+      ));
+    let worst = 0;
+    let placeOff = 0;
+    let colorsOff = 0;
+    for (let k = 0; k < POINTS; k++) {
+      const d = points[k * 4 + 3];
+      const at = k * LANES * 4;
+      for (const [r, reach] of REACHES.entries())
+        worst = Math.max(
+          worst,
+          Math.abs(real[at + r] / d - Math.min(reach, 1)),
+        );
+      if (pieces > 1 && subject.pieceAt) {
+        const p = [...points.subarray(k * 4, k * 4 + 3)] as Vec3;
+        const there = subject.pieceAt(p, real[at + 4], pieces);
+        placeOff = Math.max(placeOff, Math.abs(there / d - 1));
+      }
+      if (
+        today &&
+        [0, 1, 2, 3].some(
+          (a) => Math.abs(real[at + 8 + a] - today[k * 4 + a]) > 1e-3,
+        )
+      )
+        colorsOff++;
+    }
+    out[subject.name] = {
+      worst,
+      placeOff,
+      colorsOff,
+      cpuMs,
+      ms: performance.now() - start,
+    };
+  }
+  return out;
+}

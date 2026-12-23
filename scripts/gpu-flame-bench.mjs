@@ -15,7 +15,7 @@
  * Usage:
  *   node scripts/gpu-flame-bench.mjs [--duration=4] [--scenarios=a,b]
  *                                     [--shard=i/n] [--backend-smoke]
- *                                     [--glass-only]
+ *                                     [--glass-only | --real-light-only]
  *     [--equal-n-calls=k] [--seed=s]   (noise-floor measurement only)
  *     [--url=https://host:port] [--headed] [--chrome=/path/to/chrome]
  *     [--swiftshader] [--out=bench-results] [--diagnostics]
@@ -63,7 +63,9 @@
  * small resolution. It has a separate verdict and a five-minute cap; it
  * never substitutes for the statistical agreement sweep.
  * `--glass-only` runs the rounded-glass check (src/app/gpu-bench/glass.ts)
- * without the flame sweep. The full sweep runs it too, in shard 1.
+ * without the flame sweep, and `--real-light-only` does the same for
+ * Surface's real light (src/app/gpu-bench/real-light.ts). The full sweep runs
+ * both too, in shard 1.
  * `--diagnostics` additionally saves partial-results.json once per second,
  * browser-events.jsonl (including exit code/signal and page crashes), and
  * browser-stderr.log. For launch-time stderr, repeat without --diagnostics
@@ -176,6 +178,7 @@ function parseArgs(argv) {
     seed: undefined,
     backendSmoke: false,
     glassOnly: false,
+    realLightOnly: false,
     diagnostics: false,
     url: undefined,
     headed: false,
@@ -218,6 +221,9 @@ function parseArgs(argv) {
       case "glass-only":
         args.glassOnly = true;
         break;
+      case "real-light-only":
+        args.realLightOnly = true;
+        break;
       case "diagnostics":
         args.diagnostics = true;
         break;
@@ -253,16 +259,21 @@ function parseArgs(argv) {
         throw new Error(`Unknown flag: --${key}`);
     }
   }
+  const alone = [args.backendSmoke, args.glassOnly, args.realLightOnly].filter(
+    Boolean,
+  ).length;
   if (
-    (args.backendSmoke || args.glassOnly) &&
+    alone > 0 &&
     (args.scenarios || args.shard || args.surface || args.surfaceOnly)
   ) {
     throw new Error(
-      "--backend-smoke and --glass-only cannot be combined with scenario/shard/surface selection",
+      "--backend-smoke, --glass-only and --real-light-only cannot be combined with scenario/shard/surface selection",
     );
   }
-  if (args.backendSmoke && args.glassOnly) {
-    throw new Error("choose one of --backend-smoke and --glass-only");
+  if (alone > 1) {
+    throw new Error(
+      "choose one of --backend-smoke, --glass-only and --real-light-only",
+    );
   }
   return args;
 }
@@ -677,7 +688,7 @@ async function main() {
     args.surfaceParams.surfaceAff4Sweep ||
     args.surfaceParams.surfaceSiGlassEnvelope;
   const benchTimeoutMs = benchWaitTimeoutMs({
-    backendSmoke: args.backendSmoke || args.glassOnly,
+    backendSmoke: args.backendSmoke || args.glassOnly || args.realLightOnly,
     surfaceRequested,
     surfaceHeavyLeg: Boolean(surfaceHeavyLeg),
     shard: args.shard,
@@ -689,6 +700,7 @@ async function main() {
   const resetWaitOnScenarioCompletion =
     !args.backendSmoke &&
     !args.glassOnly &&
+    !args.realLightOnly &&
     shouldResetWaitOnScenarioCompletion(surfaceRequested, args.shard);
   const outDir = path.resolve(REPO_ROOT, args.out);
   await mkdir(outDir, { recursive: true });
@@ -882,6 +894,7 @@ async function main() {
     if (args.seed) query.set("seed", args.seed);
     if (args.backendSmoke) query.set("backendSmoke", "1");
     if (args.glassOnly) query.set("glass", "only");
+    if (args.realLightOnly) query.set("realLight", "only");
     if (args.surfaceOnly) query.set("surface", "only");
     else if (args.surface) query.set("surface", "1");
     for (const [param, value] of Object.entries(args.surfaceParams)) {
@@ -1000,7 +1013,11 @@ async function main() {
     // The flame agreement gate applies exactly as before, but only when the
     // flame scenarios actually ran — under --surface-only the page skips
     // them by design, so their vacuous "skipped" must not fail the run.
-    const flameRan = !args.surfaceOnly && !args.backendSmoke && !args.glassOnly;
+    const flameRan =
+      !args.surfaceOnly &&
+      !args.backendSmoke &&
+      !args.glassOnly &&
+      !args.realLightOnly;
     if (!results) throw new Error("Bench published no results");
     if (
       args.backendSmoke &&
@@ -1012,6 +1029,11 @@ async function main() {
     if (args.glassOnly && results.glass?.pass !== true) {
       throw new Error(
         "Glass check did not pass: " + JSON.stringify(results.glass),
+      );
+    }
+    if (args.realLightOnly && results.realLight?.pass !== true) {
+      throw new Error(
+        "Real light check did not pass: " + JSON.stringify(results.realLight),
       );
     }
     if (flameRan && results && results.agreement === "fail") {

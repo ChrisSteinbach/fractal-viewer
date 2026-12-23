@@ -276,3 +276,13 @@ to two levels (the CPU curve against the shader's), and an exported clip must
 hold the pane's brightness. 4D WebGL runs on SwiftShader only, about four
 minutes: `--mode=sw --only=4d-webgl`. Record:
 `docs/cinematic-surface-lighting.md`.
+
+Real light (built app): `node scripts/surface-real-light.verify.mjs
+--mode=x11::0`. In 3D (Menger sponge) and 4D (Hyper-Menger sponge) it clicks
+the switch on and off again, which must restore the ordinary picture byte for
+byte, moves the exposure without a trace, reloads the link, and saves the
+picture whole and in bands. Without WebGPU the switch must rest beside its
+reason. The Menger sponge, a lamp-lit 4D Pentatope and a Mandelbulb are also
+compared with exact light (`?reallightreference`). Two minutes. `--mode=sw`
+checks the resting switch alone, in 3D and 4D, in one: pictures in real light
+take minutes on SwiftShader. Record: `docs/surface-real-light.md`.
