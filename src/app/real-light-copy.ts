@@ -399,6 +399,7 @@ export class RealLightCopies {
         buffer(B.light, "storage"),
         buffer(B.side, "storage"),
         buffer(B.probes, "storage"),
+        buffer(B.noise, "storage"),
       ],
     });
     this.makeLayout = device.createBindGroupLayout({
@@ -686,6 +687,7 @@ export class RealLightCopies {
   }): GPUBindGroup {
     const { jobs } = this;
     jobs.buffer("probes", REAL_LIGHT_PROBE_TILES * REAL_LIGHT_TILE ** 2 * 16);
+    jobs.buffer("noise", 8);
     return jobs.device.createBindGroup({
       layout: this.viewLayout,
       entries: [
@@ -697,6 +699,7 @@ export class RealLightCopies {
         { binding: B.light, resource: jobs.bound(names.light) },
         { binding: B.side, resource: jobs.bound(names.side) },
         { binding: B.probes, resource: jobs.bound("probes") },
+        { binding: B.noise, resource: jobs.bound("noise") },
       ],
     });
   }

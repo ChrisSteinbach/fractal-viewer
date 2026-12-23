@@ -8,6 +8,8 @@ import {
   floodRealLight,
   makeRealLightCopy,
   realLightAt,
+  realLightPass,
+  realLightPathsOf,
   scanRealLight,
   traceRealLight,
   type RealLightMaterial,
@@ -278,6 +280,26 @@ describe("the light on a surface", () => {
     const evenly = (wall.linear * lamp.intensity * series) / (4 * Math.PI);
     expect(sum(got) / 3 / ((wall.linear / Math.PI) * evenly)).toBeCloseTo(1, 1);
   }, 20_000);
+
+  it("differs from path to path only where it comes from uneven places", () => {
+    const pass = { had: 0, straight: 16, paths: 64 };
+    const point = { p: up, n: up, v: up, material: matte(0.4) };
+    const grain = (rig: RealLightRig): number =>
+      realLightPass(scene(ball, rig, 1.4), point, 5, pass).grain;
+    expect(grain(GLOW)).toBeCloseTo(0, 6);
+    expect(grain({ ...GLOW, zenith: [4, 4, 4] })).toBeGreaterThan(0.02);
+  });
+
+  it("takes more paths in a tile the grainier that was so far", () => {
+    const paths = (grain: number, pass: number): number =>
+      realLightPathsOf(grain, { pass, passes: 16, least: 32 });
+    expect(paths(0, 0)).toBe(32);
+    expect(paths(0.1, 1)).toBe(32);
+    // Twice the grain in twice the passes is the same grain.
+    expect(paths(0.8, 1)).toBeGreaterThan(50);
+    expect(paths(1.6, 2)).toBe(paths(0.8, 1));
+    expect(paths(100, 1)).toBe(128);
+  });
 
   it("comes back up from a floor", () => {
     const lit: RealLightScene = {

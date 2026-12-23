@@ -3369,12 +3369,15 @@ export const SURFACE_COMPUTE_MAX_TILE_RAYS = 4_000_000;
  * one `set`. Floored at ONE row, which no real device can refuse: an
  * export row is at most EXPORT_MAX_LONG_SIDE rays (~131 KB of ray
  * state) against a `maxStorageBufferBindingSize` whose SPEC MINIMUM is
- * 128 MiB. Pure so the bound is unit-tested.
+ * 128 MiB. Real light works in square blocks of pixels: given their side, every
+ * band starts on one's edge, as they lie in the whole image. Pure so the bound
+ * is unit-tested.
  */
 export function surfaceComputeTileRows(
   width: number,
   height: number,
   maxFrameRays: number,
+  block = 1,
 ): number {
   const cap = Math.max(
     1,
@@ -3382,7 +3385,9 @@ export function surfaceComputeTileRows(
   );
   const perTile = Math.max(1, Math.floor(cap / Math.max(1, width)));
   if (perTile >= height) return height;
-  return Math.ceil(height / Math.ceil(height / perTile));
+  const rows = Math.ceil(height / Math.ceil(height / perTile));
+  const up = Math.ceil(rows / block) * block;
+  return up <= perTile ? up : Math.floor(rows / block) * block || rows;
 }
 
 /**

@@ -100,12 +100,16 @@ export const REAL_LIGHT_MAX_LEVELS = 5;
 export const REAL_LIGHT_PATHS = 512;
 /** Passes of a finished picture, each shifted inside the pixel. */
 export const REAL_LIGHT_PASSES = 16;
+/** Where light is grainy a pass sends up to so many times the paths, until
+ * random ones would leave this much grain on the screen, of 1. Ours are spread
+ * evenly and leave a good deal less. */
+export const REAL_LIGHT_MORE_PATHS = 4;
+export const REAL_LIGHT_GRAIN = 3 / 255;
 
 /** Bounces after the first hit: outdoors most light has left by the fifth;
  * a closed room lit by lamps still gains from the sixth. */
 const REAL_LIGHT_BOUNCES_SUN = 5;
 export const REAL_LIGHT_BOUNCES_LAMPS = 6;
-
 /** Strength the owner approved the sun-lit pictures at. It is folded into the
  * light below, so that 0 stops is the approved look. */
 const APPROVED_EXPOSURE = 0.88;

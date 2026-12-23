@@ -198,6 +198,7 @@ import type {
   SurfaceLight,
 } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
+import { REAL_LIGHT_TILE } from "../fractal/real-light-gpu";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   surfaceDescentCostWeight,
@@ -7696,6 +7697,7 @@ export class FractalScene {
       width,
       height,
       this.surfaceComputeRayCap,
+      this.surfaceRealLightShown > 0 ? REAL_LIGHT_TILE : 1,
     );
     // Like the camera/background specs below, the optical choice is frozen at
     // capture arm. A checkbox change during a long tiled trace affects the

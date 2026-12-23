@@ -668,6 +668,15 @@ describe("surfaceComputeTileRows", () => {
     // (500k / 2000 px), not the 4M-ray constant's 2000-row whole image.
     expect(surfaceComputeTileRows(2000, 2000, 500_000)).toBe(250);
   });
+
+  it("starts every band on the edge of a block of pixels when asked", () => {
+    expect(surfaceComputeTileRows(2000, 2000, 500_000, 8)).toBe(248);
+    // A little taller where the device allows it, so there are no more bands.
+    expect(surfaceComputeTileRows(7680, 4228, Infinity, 8)).toBe(472);
+    expect(surfaceComputeTileRows(7680, 4228, Infinity)).toBe(470);
+    // A device that has no room for a block still gets its rows.
+    expect(surfaceComputeTileRows(2000, 2000, 10_000, 8)).toBe(5);
+  });
 });
 
 describe("fitSurfaceComputeRaster", () => {
