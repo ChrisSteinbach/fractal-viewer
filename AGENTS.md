@@ -56,6 +56,7 @@ Where things live:
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
 - `docs/rounded-glass.md` — the rounded-glass renderer.
+- `docs/surface-real-light.md` — Surface's Real light: sun, sky, bounces.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
