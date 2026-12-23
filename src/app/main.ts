@@ -2721,6 +2721,7 @@ async function main(): Promise<void> {
     const from = state;
     const launch = surfaceLegLaunch(from, next, {
       computeAvailable: surfaceComputeAvailable(),
+      engine: () => (surfaceComputeRenderer === null ? "webgl" : "compute"),
       session: block.session,
       // The last leg's arrival is this one's departure: one build.
       endFrame: (session, end) =>
@@ -2781,13 +2782,14 @@ async function main(): Promise<void> {
     surfaceGrid.cancel();
     block.ball = admitted.fromBall;
     const path = admitted.path;
-    const entering = admitted.enter !== null && path !== null;
+    const entering = admitted.enter !== null;
     const now = nowMs();
     const leg: SurfaceMotionLeg = {
       from,
       to: currentMorphSystem(),
       path,
-      departure: entering ? surfaceBlockLegEntryEnd(from, path) : from,
+      departure:
+        entering && path !== null ? surfaceBlockLegEntryEnd(from, path) : from,
       entering: entering ? { sinceMs: now } : null,
       fromBall: admitted.fromBall,
       toBall: admitted.toBall,
@@ -2806,7 +2808,7 @@ async function main(): Promise<void> {
     refreshUi();
     if (!entering) return;
     console.info(
-      `Timeline: continuous-motion Surface leg enters its path's program, then morphs in place (${admitted.enter ?? ""}).`,
+      `Timeline: continuous-motion Surface leg enters ${path === null ? "WebGPU" : "its path's program"}, then morphs in place (${admitted.enter ?? ""}).`,
     );
     surfaceEntrySystem = leg.departure;
     timelinePlayer.hold();
@@ -2862,6 +2864,7 @@ async function main(): Promise<void> {
     scene.setSurfaceParams(look.surface);
     // After the rig, whose own field cannot say a curve is half faded in.
     scene.setSurfaceExposure(look.exposure);
+    scene.setSurfaceRealLightShare(look.realLight);
     if (look.colorLUT !== null && look.colorLUT !== surfaceMotionBlockLUT) {
       surfaceMotionBlockLUT = look.colorLUT;
       scene.setSurfaceColorLUT(look.colorLUT);

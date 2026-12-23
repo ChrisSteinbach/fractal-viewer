@@ -325,25 +325,6 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
     });
   });
 
-  it("refuses real light that is on at one keyframe only", () => {
-    const from = { ...presetEnd("default"), realLight: true };
-    const to = moved(from, 0.05);
-
-    expect(
-      admitSurfaceBlockLeg(from, to, { computeAvailable: true }),
-    ).toMatchObject({ admitted: true });
-    expect(
-      admitSurfaceBlockLeg(
-        from,
-        { ...to, realLight: false },
-        { computeAvailable: true },
-      ),
-    ).toMatchObject({
-      admitted: false,
-      reason: "real light is on at one keyframe only",
-    });
-  });
-
   it("refuses a lighting rig whose light count changes", () => {
     const rig = DEFAULT_SURFACE_LIGHTING;
     const from: SurfaceBlockLegEnd = { ...presetEnd("default"), lighting: rig };

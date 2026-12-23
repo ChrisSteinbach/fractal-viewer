@@ -298,6 +298,42 @@ describe("surfaceLegForecast", () => {
     });
   });
 
+  it("morphs into real light, and out of it, in place on compute", () => {
+    const plain = presetDoc("default");
+    const lit: AppState = {
+      ...moved(plain, 0.05),
+      surface: { ...plain.surface, realLight: {} },
+    };
+
+    expect(surfaceLegForecast(plain, lit, options(true))).toEqual({
+      outcome: "in-place",
+    });
+    expect(surfaceLegForecast(lit, plain, options(true))).toEqual({
+      outcome: "in-place",
+    });
+  });
+
+  it("enters WebGPU for a leg into real light that WebGL sets out on", () => {
+    const from = presetDoc("default");
+    const to: AppState = {
+      ...moved(from, 0.05),
+      surface: { ...from.surface, realLight: {} },
+    };
+    const engines: SurfaceLegForecastOptions = {
+      ...options(true),
+      engineOf: (_session, _frame, doc) =>
+        doc.surface.realLight === undefined ? "webgl" : "compute",
+    };
+
+    expect(surfaceLegForecast(from, to, engines)).toMatchObject({
+      outcome: "enters",
+      landing: null,
+    });
+    expect(surfaceLegForecast(to, from, engines)).toEqual({
+      outcome: "in-place",
+    });
+  });
+
   it("dips a floor switched on at one keyframe", () => {
     const from = presetDoc("default");
     const to: AppState = { ...moved(from, 0.05), groundPlane: true };
@@ -317,6 +353,7 @@ describe("surfaceLegLaunch", () => {
 
     const launch = surfaceLegLaunch(from, moved(from, 0.05), {
       computeAvailable: true,
+      engine: () => "compute",
       session: null,
       endFrame: () => {
         throw new Error("no frame without a session");
@@ -338,6 +375,7 @@ describe("surfaceLegLaunch", () => {
 
     const launch = surfaceLegLaunch(from, moved(from, 0.05), {
       computeAvailable: true,
+      engine: () => "compute",
       session,
       endFrame: (s, end) =>
         frames.end(
@@ -375,6 +413,7 @@ describe("surfaceLegLaunch", () => {
 
     const launch = surfaceLegLaunch(from, to, {
       computeAvailable: true,
+      engine: () => "compute",
       session,
       endFrame: (s, end) =>
         frames.end(s, {
@@ -439,14 +478,7 @@ describe("surfaceLegForecastCopy", () => {
     { code: "subject", subject: "sphere-inversion", reason: "" },
     { code: "subject", subject: "sphairahedron", reason: "" },
     ...(
-      [
-        "schedule",
-        "balloon",
-        "floor",
-        "lighting",
-        "realLight",
-        "carveLevels",
-      ] as const
+      ["schedule", "balloon", "floor", "lighting", "carveLevels"] as const
     ).map((field): SurfaceLegRefusal => ({ code: "fixed", field, reason: "" })),
     ...(["x", "y", "z", "w", "post", "postW", "fold"] as const).flatMap(
       (part): SurfaceLegRefusal[] => [
