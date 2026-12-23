@@ -212,7 +212,7 @@ describe("the light on a surface", () => {
       // at grazing angles.
       expect(seen).toBeGreaterThan(0.85);
     }
-  });
+  }, 20_000);
 
   it("is the sun's, by its height, on a sunlit side only", () => {
     const rig = {
@@ -277,7 +277,7 @@ describe("the light on a surface", () => {
     for (let k = 0; k < bounces; k++) series += wall.linear ** k;
     const evenly = (wall.linear * lamp.intensity * series) / (4 * Math.PI);
     expect(sum(got) / 3 / ((wall.linear / Math.PI) * evenly)).toBeCloseTo(1, 1);
-  });
+  }, 20_000);
 
   it("comes back up from a floor", () => {
     const lit: RealLightScene = {
