@@ -119,6 +119,19 @@
  *   its QP-10 floor. It accepts quantizer mode and ignores the value (q18,
  *   q22 and q26 all coded 12.9 Mbps at 38.6 dB); its VP9 and AV1 spend
  *   15.6-17.5 Mbps whatever the ask.
+ * - How often a frame is a keyframe, in Chrome (the specks a skipped block
+ *   leaves; "off" is the samples of a frame more than 50 levels of 255
+ *   away, then the largest error):
+ *     keyframes          asked bpp   Mbps   PSNR-Y   off
+ *     2 s apart               0.35   18.6    39.0    38, 183
+ *     2 s apart               0.5    26.5    45.4    28, 182
+ *     every fifth frame       0.35   20.2    39.4   368, 178
+ *     every third             0.45   26.2    43.6    10, 182
+ *     every second            0.35   29.1    44.5     9, 180
+ *     every second            0.45   29.1    44.5     9, 155 to 180
+ *     every frame             0.35   37.0    46.7    13, 57
+ *   In Firefox, 2 s apart at 0.35: 20.4 Mbps, 47.0 dB, 4 and 57; every
+ *   second at 0.45: 32.1 Mbps, 48.8 dB, 17 and 59.
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -953,8 +966,31 @@ function matrix(meta) {
   const app = meta.appConfig;
   const avc = app.codec;
   const rows = [
-    { id: "app", ...app, note: "the session's own config, replayed" },
+    {
+      id: "app",
+      ...app,
+      keyframeEvery: meta.keyFrames[1],
+      note: "the session's own config, replayed",
+    },
   ];
+  // How often a frame stands alone, which is what clears the specks that
+  // skipped blocks leave: the spacing, then the rate at every second frame.
+  for (const [every, bpp] of [
+    [1, 0.35],
+    [2, 0.35],
+    [2, 0.45],
+    [3, 0.35],
+    [3, 0.45],
+    [5, 0.35],
+  ]) {
+    rows.push({
+      id: `h264-key${every}-bpp${bpp}`,
+      codec: avc,
+      bitrate: Math.round(meta.width * meta.height * meta.fps * bpp),
+      hardwareAcceleration: app.hardwareAcceleration ?? "no-preference",
+      keyframeEvery: every,
+    });
+  }
   // The bits-per-pixel-per-frame ladder the export's rate rule picks its
   // constant from (0.08 was the realtime capture's), unclamped, at the
   // app's own acceleration and codec string.
@@ -1092,7 +1128,7 @@ async function pageEncodeRow({ row }) {
       duration: ts(i + 1) - ts(i),
       colorSpace,
     });
-    const options = { keyFrame: i % (fps * 2) === 0 };
+    const options = { keyFrame: i % (row.keyframeEvery ?? fps * 2) === 0 };
     if (row.bitrateMode === "quantizer") {
       const key = row.codec.startsWith("avc1")
         ? "avc"
@@ -1257,6 +1293,21 @@ async function pageScoreRow({ row, encoded, crop }) {
     }
     return s / n;
   };
+  /** How many samples are off by more than 50 levels, and the largest: a
+   * speck is a few samples, which no mean over a frame can show. */
+  const far = (a, planes) => {
+    let count = 0;
+    let largest = 0;
+    let o = 0;
+    for (const plane of planes) {
+      for (const v of plane) {
+        const d = Math.abs(a[o++] - v);
+        if (d > 50) count++;
+        if (d > largest) largest = d;
+      }
+    }
+    return { count, largest };
+  };
   const psnr = (m) => (m === 0 ? 99 : 10 * Math.log10((255 * 255) / m));
   /** x264's SSIM: 8x8 windows on a 4-pixel stride, luma only. */
   const ssim = (a, b) => {
@@ -1336,7 +1387,8 @@ async function pageScoreRow({ row, encoded, crop }) {
     const pu = psnr(mse(src, ySize, U, cSize));
     const pv = psnr(mse(src, ySize + cSize, V, cSize));
     const s = ssim(src, Y);
-    perFrame.push({ py, pu, pv, ssim: s });
+    const { count, largest } = far(src, [Y, U, V]);
+    perFrame.push({ py, pu, pv, ssim: s, count, largest });
     if (py < worst.psnr) worst = { index: i, psnr: py };
   }
   const ok = perFrame.filter((f) => f !== null);
@@ -1444,6 +1496,9 @@ async function pageScoreRow({ row, encoded, crop }) {
     psnrV: mean("pv"),
     ssim: mean("ssim"),
     ssimMin: min("ssim"),
+    farSamples: mean("count"),
+    farFrames: ok.filter((f) => f.count > 0).length / ok.length,
+    farthest: Math.max(...ok.map((f) => f.largest)),
     worstFrame: worst.index,
     decodedFrames: ok.length,
     keyFrameBytes: avg(keyBytes),
@@ -1640,6 +1695,7 @@ function formatRow(row, r) {
     `${name} asked ${asked.padEnd(9)} got ${r.mbps.toFixed(2).padStart(6)} Mbps ` +
     `(${r.bitsPerPixel.toFixed(3)} bpp)  PSNR-Y ${r.psnrY.toFixed(2)} (min ${r.psnrYMin.toFixed(2)})  ` +
     `U/V ${r.psnrU.toFixed(1)}/${r.psnrV.toFixed(1)}  SSIM ${r.ssim.toFixed(4)} (min ${r.ssimMin.toFixed(4)})  ` +
+    `off>50 ${r.farSamples.toFixed(1)}/frame in ${Math.round(100 * r.farFrames)}% (most ${r.farthest})  ` +
     `key/delta ${Math.round((r.keyFrameBytes ?? 0) / 1000)}/${Math.round((r.deltaFrameBytes ?? 0) / 1000)} kB  ` +
     (r.qp
       ? `QP I ${r.qp.I?.mean ?? "-"} P ${r.qp.P?.mean ?? "-"} (max ${r.qp.P?.max ?? "-"})` +

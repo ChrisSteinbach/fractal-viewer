@@ -53,7 +53,7 @@
  * rather than shipped; when nothing round-trips the export refuses (null)
  * instead of saving a clip of nothing.
  *
- * THE RATE IS THIS EXPORT'S OWN ({@link offlineExportBitsPerSecond}), not
+ * THE RATE IS THIS EXPORT'S OWN ({@link offlineExportPlan}), not
  * the realtime capture's. A field clip of a Surface timeline showed blocks
  * and smears; read back, its P-frames sat at a median QP of 29 and reached
  * 42 on a 0.08 bits-per-pixel-per-frame budget. Re-encoding one capture's
@@ -67,14 +67,23 @@
  * not worth leaving H.264 (above) for. The record and its numbers: the
  * module doc and the probe's header.
  *
+ * A KEYFRAME EVERY SECOND FRAME, where the file has room for it
+ * ({@link offlineExportPlan}). Chrome's software encoder (OpenH264) leaves
+ * a 16x16 block as it was in the last frame, whatever the rate, when the
+ * block's summed difference is below the sum its skipped neighbours, or
+ * the block itself, were last skipped at (`WelsMdPSkipEnc`). A few pixels
+ * that changed a lot in an otherwise still block stay under that sum, so
+ * coloured specks stayed behind moving edges until the next keyframe, two
+ * seconds later. Twice the rate left as many; keyframes take them away.
+ *
  * Like `recorder.ts`, the `VideoEncoder` glue is verified in-browser; the
  * pure pieces (level ladder, codec candidates, even-dimension crop,
  * timestamp/keyframe math, the RGB->I420 matrix) are unit-tested.
  */
 import { buildMp4Header, type Mp4Sample } from "./mp4-mux";
 
-/** Keyframe cadence in seconds: seekability + error recovery without
- * spending bitrate on constant IDRs. */
+/** Keyframe cadence in seconds of a clip too long or too large for more:
+ * seekability and error recovery without spending the file on IDRs. */
 const KEYFRAME_INTERVAL_S = 2;
 
 /** Encoder queue depth the per-frame backpressure drains to. Small enough
@@ -102,14 +111,29 @@ export function evenDims(
   return { width: Math.max(2, width & ~1), height: Math.max(2, height & ~1) };
 }
 
-/** Bits per pixel per frame the frame-exact export spends. MEASURED
+/** Bits per pixel per frame a clip spends when its keyframes are
+ * {@link KEYFRAME_INTERVAL_S} seconds apart. MEASURED
  * (`scripts/video-export-quality.probe.mjs`, the module doc's record):
  * 0.35 is the lowest rung at which no frame of the hardest clip measured
  * reaches the software encoder's QP ceiling, at 30 and at 60 fps. The 0.08
  * this export inherited from the realtime capture pinned that clip's
  * P-frames at the ceiling, and the encoder then froze whole regions on
  * old frames. */
-export const OFFLINE_EXPORT_BITS_PER_PIXEL = 0.35;
+const SPARSE_BITS_PER_PIXEL = 0.35;
+
+/** Frames from one keyframe to the next in a clip with room for it: the
+ * widest spacing at which a speck (above) lasts one frame at most, and
+ * at which clips of real light showed none. */
+const DENSE_KEYFRAME_EVERY = 2;
+
+/** Bits per pixel per frame such a clip asks for: the lowest rate measured
+ * at which the frames between its keyframes are coded no worse than with
+ * the sparse spacing. */
+const DENSE_BITS_PER_PIXEL = 0.45;
+
+/** The most such a clip is planned to spend. Chrome's encoder does not hold
+ * its keyframes to the asked rate: measured, 0.43 to 0.6. */
+const DENSE_MOST_BITS_PER_PIXEL = 0.6;
 
 /** The rate floor, so a small canvas is never starved. */
 const OFFLINE_EXPORT_MIN_BITS_PER_SECOND = 8_000_000;
@@ -118,29 +142,46 @@ const OFFLINE_EXPORT_MIN_BITS_PER_SECOND = 8_000_000;
  * ceiling over the 120 s length cap, which an X upload (512 MB) takes. */
 export const OFFLINE_EXPORT_MAX_CLIP_BYTES = 450_000_000;
 
+/** What the frame-exact export asks its encoder for. */
+export interface OfflineExportPlan {
+  bitsPerSecond: number;
+  /** Frames from one keyframe to the next. */
+  keyframeEvery: number;
+}
+
 /**
- * The frame-exact export's encoder bitrate for a `seconds`-long clip:
- * {@link OFFLINE_EXPORT_BITS_PER_PIXEL} per pixel per frame, at least
- * 8 Mbps, and no more than keeps the planned clip inside
- * {@link OFFLINE_EXPORT_MAX_CLIP_BYTES}. Per FRAME, not per second:
- * 1-sample Surface frames carry per-pixel noise that a higher frame rate
- * does not make cheaper to code (measured: the same rate per frame gives the
- * same quality at 30 and at 60 fps). Content simpler than the rate needs
- * stops at the encoder's own QP floor and spends less.
+ * How a `seconds`-long clip is encoded: a keyframe every second frame at
+ * {@link DENSE_BITS_PER_PIXEL}, or, when that could pass
+ * {@link OFFLINE_EXPORT_MAX_CLIP_BYTES}, one every
+ * {@link KEYFRAME_INTERVAL_S} seconds at {@link SPARSE_BITS_PER_PIXEL} and no
+ * more than keeps the planned clip inside that size. At least 8 Mbps. Per
+ * FRAME, not per second: 1-sample Surface frames carry per-pixel noise that
+ * a higher frame rate does not make cheaper to code (measured: the same
+ * rate per frame gives the same quality at 30 and at 60 fps). Content
+ * simpler than the rate needs stops at the encoder's own QP floor and
+ * spends less.
  */
-export function offlineExportBitsPerSecond(
+export function offlineExportPlan(
   width: number,
   height: number,
   fps: number,
   seconds: number,
-): number {
-  const target = Math.round(
-    width * height * fps * OFFLINE_EXPORT_BITS_PER_PIXEL,
-  );
+): OfflineExportPlan {
+  const pixelsPerSecond = width * height * fps;
   const budget = Math.floor(
     (OFFLINE_EXPORT_MAX_CLIP_BYTES * 8) / Math.max(1, seconds),
   );
-  return Math.min(Math.max(target, OFFLINE_EXPORT_MIN_BITS_PER_SECOND), budget);
+  const dense = pixelsPerSecond * DENSE_MOST_BITS_PER_PIXEL <= budget;
+  const target = Math.round(
+    pixelsPerSecond * (dense ? DENSE_BITS_PER_PIXEL : SPARSE_BITS_PER_PIXEL),
+  );
+  return {
+    bitsPerSecond: Math.min(
+      Math.max(target, OFFLINE_EXPORT_MIN_BITS_PER_SECOND),
+      budget,
+    ),
+    keyframeEvery: dense ? DENSE_KEYFRAME_EVERY : fps * KEYFRAME_INTERVAL_S,
+  };
 }
 
 /** The H.264 level ladder (Annex A tables): level_idc with its macroblock
@@ -210,12 +251,6 @@ export function h264CodecCandidates(
  * arithmetic, the same virtual-clock stance as the driver loop. */
 export function frameTimestampUs(index: number, fps: number): number {
   return Math.round((index * 1_000_000) / fps);
-}
-
-/** Whether frame `index` should be forced to an IDR keyframe — frame 0 and
- * every {@link KEYFRAME_INTERVAL_S} seconds after. */
-export function isKeyFrameIndex(index: number, fps: number): boolean {
-  return index % (fps * KEYFRAME_INTERVAL_S) === 0;
 }
 
 /** The colour space every exported frame declares: BT.709 primaries,
@@ -581,7 +616,7 @@ export interface OfflineEncoderSession {
 
 /**
  * Probe for an H.264 encoder that can take `width`×`height`@`fps` frames
- * and open a session on it, at the rate {@link offlineExportBitsPerSecond}
+ * and open a session on it, at the rate {@link offlineExportPlan}
  * gives a clip planned to last `seconds`. Resolves `null` when WebCodecs is
  * missing or no candidate config is supported — the caller falls back to
  * the realtime capture. The session encodes at the even-cropped
@@ -596,7 +631,12 @@ export async function createOfflineEncoder(opts: {
   if (!offlineExportSupported()) return null;
   const { width, height } = evenDims(opts.width, opts.height);
   const { fps } = opts;
-  const bitrate = offlineExportBitsPerSecond(width, height, fps, opts.seconds);
+  const { bitsPerSecond: bitrate, keyframeEvery } = offlineExportPlan(
+    width,
+    height,
+    fps,
+    opts.seconds,
+  );
   let config: VideoEncoderConfig | null = null;
   probe: for (const codec of h264CodecCandidates(width, height, fps, bitrate)) {
     // The browser's own choice first, then software: a hardware path that
@@ -704,7 +744,7 @@ export async function createOfflineEncoder(opts: {
         frameTimestampUs(index + 1, fps) - frameTimestampUs(index, fps),
       );
       try {
-        encoder.encode(frame, { keyFrame: isKeyFrameIndex(index, fps) });
+        encoder.encode(frame, { keyFrame: index % keyframeEvery === 0 });
       } finally {
         frame.close();
       }

@@ -40,7 +40,7 @@ export function pickRecorderMime(
  * badly; upload targets re-encode anyway, so erring high costs only local
  * file size. The frame-exact export no longer uses this: it measured
  * starved at 0.08 and has its own rule (`video-encode.ts`'s
- * `offlineExportBitsPerSecond`).
+ * `offlineExportPlan`).
  */
 export function recordingBitsPerSecond(
   width: number,
