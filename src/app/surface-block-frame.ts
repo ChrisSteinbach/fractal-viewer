@@ -223,6 +223,11 @@ export function surfaceBlockOriginBound(built: SurfaceBlockBuiltDE): number {
   return built.de.boundingRadius;
 }
 
+/** Whether a frame can do without a descent's native-pattern pilot, nearly
+ * all of what it costs to build: only a map's surface pattern reads it. */
+const patternless = (transforms: MorphSystem["transforms"]): boolean =>
+  transforms.every(({ surfacePattern }) => surfacePattern === undefined);
+
 /**
  * Build the frame `system` installs on `session`. A 3D IFS frame certifies
  * its raw attractor about `enclosureCenter`, the leg's placement centre for
@@ -241,6 +246,7 @@ export function buildSurfaceBlockFrame(
       const de = buildSurfaceDE(transforms, finalTransform, symmetry, {
         condensationDepthBand: system.condensationDepthBand ?? undefined,
         schedule: session.schedule,
+        boundsOnly: patternless(transforms),
         ...(enclosureCenter ? { enclosureCenter } : {}),
       });
       const slots = ifsShadeSlots(de);
@@ -260,6 +266,7 @@ export function buildSurfaceBlockFrame(
       const de = buildSurfaceDE4(transforms, finalTransform, symmetry, {
         condensationDepthBand: system.condensationDepthBand ?? undefined,
         schedule: session.schedule,
+        boundsOnly: patternless(transforms),
       });
       const slots = ifsShadeSlots(de);
       const built: SurfaceBlockBuiltDE = { kind: "ifs4", de };
