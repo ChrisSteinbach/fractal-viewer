@@ -55,10 +55,10 @@ therefore the same code in both dimensions, and a 4D scene costs no more.
    exact shape. Color, pattern, finish and normal are today's own shader text.
 6. **Light.** 16 passes, each shifted inside the pixel, of 32 paths: 512 a
    pixel. A path asks the sun and each lamp straight, then bounces: 5 times
-   outdoors, 6 between lamps. From the second pass on, blocks of 8 x 8 pixels
-   whose light is grainy get up to four times the paths. A large picture is saved
-   in bands, and each starts on a block's edge, so that it is the same as in one
-   piece.
+   outdoors, 6 between lamps, and twice as often off metal. From the second pass
+   on, blocks of 8 x 8 pixels whose light is grainy get up to four times the
+   paths. A large picture is saved in bands, and each starts on a block's edge,
+   so that it is the same as in one piece.
 7. **Develop.** The camera curve of `surface-exposure.ts`, always.
 
 **Escape-time shapes** (Mandelbox, Mandelbulb, the quaternion sets) have
@@ -94,9 +94,10 @@ searched as before.
 - **Ambient and Environment** are replaced by the sky. **Fog** is off: real
   light shows clear air. The panel rests those rows beside the reason and the
   document keeps them.
-- **Finishes** become a metal share, a roughness and a coat. A metal reflects in
-  its own color as far as its reflection tint says. See-through finishes show
-  the Backdrop, least at their edges.
+- **Finishes** become a metal share, a roughness and a coat ("Metal" below). A
+  metal reflects in its own color as far as its reflection tint says, and like
+  chrome for the rest. See-through finishes show the Backdrop, least at their
+  edges.
 - **Glass** keeps its own light: with the Glass button on a sphere-inversion
   scene the switch rests.
 - **The floor** is laid where the shape really touches it, found by rays from
@@ -112,6 +113,38 @@ searched as before.
 The look (sun, sky and strength) is the owner's pick from labelled pictures of
 six scenes. It is in the recipe, not in documents, which store only that the
 switch is on and its exposure.
+
+### Metal
+
+- **Nearly polished.** The owner chose from four roughnesses, 0.53, 0.45, 0.38
+  and 0.30, on a steel Mandelbulb, a gold Menger Sponge and a copper
+  Hyper-Menger Sponge in 4D: "D (Nearly polished) looks best in all examples".
+  So a metal's highlight is ten times as tight here as its Shininess says
+  (`realLightGloss`), which puts the Metal finish at 0.30. That is also the
+  limit: a true mirror would need the exact shape in what it shows. The panel
+  says so beside a finish that asks for more, such as Chrome. Below 24 Shininess
+  still makes metal duller. The ordinary light keeps every finish as it was.
+- **Chrome reflects 55% of the light**, as the real one does (`REAL_LIGHT_CHROME`).
+  As the perfect mirror it is in the ordinary light, it was as bright as the sky
+  around it and looked like frosted glass.
+- **All light comes back.** Counting only light that bounces once inside the
+  roughness, the dullest metal loses a quarter of it, and a nearly polished one 1
+  to 5%. A factor by angle and roughness (`rlRebound`) gives the rest back: a
+  white metal under a white sky is as bright as the sky to within 2%, 4% at the
+  very edge.
+- **Holes glow.** Metal walls can keep nine tenths of the light at every bounce, so
+  the last bounces still show. Ten instead of five bring the mean red of a copper
+  close-up from 156 to 162 levels of 255; 14 bring it to 163.
+- **Far walls are duller** (a squared roughness of 0.5), whatever their finish.
+  The copy has none of their small holes and edges, which spread light widely. The
+  gold sponge then has 0.995 times the light it has with every wall exact, against
+  1.025 with walls at 0.25 and 0.973 with walls at 1.
+- **Grain.** Bounced light on shiny metal needs more paths than a matt wall. A
+  pass measures how much a block's paths differ, and the next ones send as many
+  as it takes to bring random paths down to 3 levels of 255, at most four times
+  the usual number. MEASURED, two finished pictures of gold with other random
+  numbers: 0.9 levels apart on average and 4.8 in the worst block, against 0.5
+  and 3.1 for matt walls.
 
 ## Moving pictures
 
@@ -142,6 +175,12 @@ every picture. So the light is kept.
    one, 64 to 224 cells long, in the place where the last one was. Its cells are
    lit anew and mix in what they held before, as three times the new paths, or
    less where their light has changed.
+7. **Metal.** What a dull coat mirrors is read from the harmonics around the
+   pixel. For nearly polished metal two thirds of it comes from a ray of its own,
+   which reads the cells where it lands. Those are twice as wide as elsewhere, or
+   as wide as the metal blurs them: a clip sees a place from eight camera
+   positions, each of them asks for others, and with fine ones a 1280 x 720 frame
+   of the copper sponge wanted more than the 524,288 there is room for.
 
 **A slow card gets rougher pictures, and never a refusal.** The size of a
 turning shape's copy, the paths of a new cell, how often a camera ray may ask
@@ -265,6 +304,15 @@ Sponge (1% leak), by 11 to 12 levels, and there neither picture is right: its
 leaves are thinner than a cell of the copy ("Thin leaves" below). The next are at
 2 to 3.
 
+Metal is further off than matt walls, because what it mirrors comes from larger
+cells. Blocks of 16 x 16 pixels, then single ones:
+
+|                            | Moving, metal | Moving, matt | Clip, metal | Clip, matt  |
+| -------------------------- | ------------- | ------------ | ----------- | ----------- |
+| Gold Menger Sponge         | 2.07 / 4.42   | 0.46 / 1.38  | 2.29 / 3.37 | 0.19 / 0.50 |
+| Copper Hyper-Menger Sponge | 1.37 / 5.05   | 0.72 / 2.03  | 1.39 / 2.90 | 0.22 / 0.69 |
+| Steel Mandelbulb           | 0.19 / 0.53   | 0.08 / 0.24  | 0.16 / 0.31 | 0.08 / 0.15 |
+
 ### Shimmer
 
 How calm pictures are from one to the next: the mean of |a − 2b + c| over all
@@ -283,6 +331,16 @@ A 4D turn was meant to shimmer at most 1.1 times as much as a camera move.
 Tesseract Dust (1.26) and Mandelbox Column (1.24) exceed that, and so do their
 finished pictures (1.61 and 1.14), each of which has light of its own from 512
 paths a pixel. What is left is the shape's edges, which come and go in a turn.
+
+Metal shows a highlight on every small edge. It shimmers twice as much as matt
+walls, in both lights, and less in real light than in the ordinary one. Close
+views, which are full of edges:
+
+| Metal finish                        | Moving view | Ordinary light | A clip | Finished pictures |
+| ----------------------------------- | ----------- | -------------- | ------ | ----------------- |
+| Gold Menger Sponge, camera move     | 10.7        | 13.6           | 6.9    |                   |
+| Copper Hyper-Menger, camera move    | 13.1        | 17.8           | 7.9    | 5.7               |
+| Copper Hyper-Menger Sponge, 4D turn | 13.7        | 17.4           | 8.6    | 6.7               |
 
 ## How close to exact light
 
@@ -312,6 +370,12 @@ evenly so: the cathedral 3.9 levels brighter, the vault 4.5 darker. The normal
 views of the two sponges, the cathedral and the Jerusalem Cube were measured with
 the search by boxes, for both pictures. With balls the cathedral was off by as
 much; its smallest blocks were drawn as bumps then, and are square pits now.
+
+**Metal carries the copy's faults further.** Its walls keep the light that should
+have left through holes smaller than a cell, which the copy closes. All light in
+the picture against exact light, 200 x 125: the gold Menger Sponge 0.995, the
+steel Mandelbulb 1.001, the copper Hyper-Menger Sponge 1.074. With matt walls the
+two sponges are at 1.013 and 1.026. In exact light every wall has its own finish.
 
 **Thin leaves come out too dark.** A leaf thinner than a cell is a cell thick in
 the copy, and narrow gaps between leaves are closed. At 240 x 150 the three fern
@@ -364,10 +428,17 @@ the light, never the copy:
 | Menger Sponge            |     1.0 s |       2.0 s |       3.8 s |
 | Hyper-Menger Sponge (4D) |     1.3 s |       3.7 s |       6.8 s |
 
+**Metal** takes up to half as long again as matt walls, because its light
+bounces more often. At 800 x 500 a gold Menger Sponge that fills the picture takes
+2.1 s and a matt one 1.4 s (15 s in the ordinary light), a copper Hyper-Menger
+Sponge 2.3 and 1.7 s, a steel Mandelbulb 0.9 s either way. The extra paths of
+grainy blocks add 7% to all 79 presets together. The median preset takes 0.02 s
+longer, and Inversion Vault the most: 1.0 s instead of 0.6.
+
 Firefox 159, 800 x 500, in both lights: Mandelbulb 2.0 and 1.1 s, Menger Sponge
 10.4 and 1.5 s, Hyper-Menger Sponge 15.2 and 3.2 s, 24-Cell Flake 4.1 and 1.5 s,
 Mandelbox KIFS over 35 and 9.5 s. Its pictures are Chrome's to within 0.07 levels
-of 255.
+of 255, and those of metal to within 0.12.
 
 ## No long jobs
 
@@ -496,6 +567,17 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
 - **Cells of a clip that remember their light when the shape turns**, as a moving
   view's do. It hardly changed the shimmer, and without it every frame is the
   same whatever came before.
+- **Other cures for grain on metal.** The same random directions for every pixel
+  turn grain into streaks. Sharing the bounced light of 24 neighbors blurs small
+  walls into each other. More paths for the first bounce only, or only for the
+  later ones, was no better than whole ones for the same time. Directions spread
+  evenly over two bounces at once gained nothing that could be measured.
+- **One factor for the light that rough metal loses.** Right head on, it made the
+  rims of dull metal up to twice too bright.
+- **Another share for the sharp ray of polished metal in a moving view.** With all
+  of it, two thirds, a third and none, the gold sponge was 5.7, 5.4, 6.8 and 8.4
+  levels off the finished picture in blocks of 4 x 4 pixels, and the copper one
+  7.1, 5.9, 7.1 and 9.2. So two thirds stayed.
 
 ## Checks
 
@@ -525,26 +607,32 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | Paths a grainy block gets in its next pass   | 0      | 3%    |
   | A distance found by a search                 | 2.4e-5 | 1e-4  |
   | The same through a swirl (the device's sine) | 0.5%   | 2%    |
-  | The light a cell keeps, single cells         | 0.65%  | 3%    |
-  | The same, all cells together                 | 0.41%  | 1.3%  |
+  | The light a cell keeps, single cells         | 1.6%   | 5%    |
+  | The same, all cells together                 | 0.48%  | 1.5%  |
   | How much a cell sees of the sun or a lamp    | 2e-4   | 0.002 |
-  | Where a cell's light is gathered, in cells   | 0.0037 | 0.015 |
+  | Where a cell's light is gathered, in cells   | 0.0048 | 0.015 |
   | Cells with another number of light paths     | 0.8%   | 5%    |
-  | Cells a picture needs that nobody asked for  | 0.08%  | 0.25% |
-  | A picture read from cells: its mean light    | 0.04%  | 0.15% |
-  | and its single pixels                        | 0.05%  | 0.15% |
+  | Cells a picture needs that nobody asked for  | 0.2%   | 0.7%  |
+  | A picture read from cells: its mean light    | 0.08%  | 0.17% |
+  | and its single pixels                        | 0.09%  | 0.3%  |
   | How far from the surface a moving view's     |        |       |
   | camera rays land, in cells of the copy       | 0.81   | 1     |
-  | The same on average, where cells look large  | 0.042  | 0.1   |
+  | The same on average, where cells look large, |        |       |
+  | in world units                               | 0.0079 | 0.025 |
 
-  It takes 7 s on the card and 41 s on SwiftShader. Fourteen deliberate breaks
+  Half floats rounded down make 0.03% of a picture's light by themselves. The
+  metal of a thin slit counts on its own: it is eight pixels.
+
+  It takes 8 s on the card and 56 s on SwiftShader. Fourteen deliberate breaks
   of the searches: thirteen are caught, and the other one is harmless. Nine of
   the search by boxes: seven are caught. Of the others, one changes none of
   20,000 distances and one leaves out blocks of a 20,000th of the shape. Five of
   the exact starts: four are caught, and the fifth changes the light by 0.05%.
-  Twenty-two of the lit cells and the moving rays: nineteen are caught. One of
-  the others moves a soft shadow's edge by a tenth of a cell. The last two need
-  a shiny surface beside a narrow hole, and the made-up shape's holes are matt.
+  Twelve of the light on metal and the extra paths: all are caught. Twenty-six
+  of the lit cells and the moving rays: twenty-two are caught. Three of the
+  others change the light by less than 0.05%: cells behind a wall fade out a
+  tenth of a cell further on, and mirrored cells are larger or smaller. The last
+  one needs a mirror that shows the inside of a narrow hole in the sun.
 
 - `real-light-gpu.test.ts` and `node scripts/surface-real-light.verify.mjs`,
   which holds the built app to all of the above (`docs/gates.md`).

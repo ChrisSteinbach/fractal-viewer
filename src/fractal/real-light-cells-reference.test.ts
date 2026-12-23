@@ -308,12 +308,16 @@ describe("a coat's share of the light", () => {
     for (const a of [0.1, 0.3, 0.6])
       for (const slant of [0.3, 0.7, 1]) {
         const v: Vec3 = [Math.sqrt(1 - slant * slant), slant, 0];
-        const material = { ...matte(0), f0: [1, 1, 1] as Vec3, a, metal: 1 };
+        // White metal, dark metal and a clear coat, one a channel.
+        const f0: Vec3 = [1, 0.5, 0.04];
+        const material = { ...matte(0), f0, a, metal: 1 };
         const at = seen(UP, UP, { material, v });
-        const [facets] = realLightAt(lit, at, 7, 0, 2048);
-        expect(Math.abs(coatShare(material, slant)[0] - facets)).toBeLessThan(
-          0.05,
-        );
+        const facets = realLightAt(lit, at, 7, 0, 2048);
+        coatShare(material, slant).forEach((share, c) => {
+          expect(Math.abs(share - facets[c]), `${a}, ${slant}`).toBeLessThan(
+            0.05,
+          );
+        });
       }
   });
 });

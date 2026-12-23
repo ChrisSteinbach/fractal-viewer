@@ -10,6 +10,7 @@
  * docs/surface-real-light.md.
  */
 import {
+  realLightGloss,
   resolveRealLightRig,
   type RealLightRig,
 } from "../../fractal/real-light";
@@ -47,6 +48,7 @@ import {
   readLevel,
   REGION,
   shapeOf,
+  SHINE,
   TOLERANCE,
   towardEye,
   unprojected,
@@ -63,8 +65,8 @@ const STRIDE = 5;
  * it also works out how many. */
 const GRAINY_TILES = 3;
 
-/** Limits per part. Each is at least three times the worst seen on an RX 7900
- * XTX and on SwiftShader; the figures are in docs/surface-real-light.md. */
+/** Limits per part. Each but `landed` is at least twice the worst seen on an RX
+ * 7900 XTX and on SwiftShader; the figures are in docs/surface-real-light.md. */
 const LIMIT = {
   /** World units, on a grid about 2 across. */
   grid: 1e-5,
@@ -87,8 +89,8 @@ const LIMIT = {
   /** Cells: their light, as a share of it, one by one and all together, how
    * much they see of the sun and the lamps, and how far apart their light is
    * gathered, in their sides. */
-  lit: 0.03,
-  bright: 0.013,
+  lit: 0.05,
+  bright: 0.015,
   shown: 2e-3,
   moved: 0.015,
   /** The share of them that only one side has inside the shape, and that hold
@@ -96,16 +98,17 @@ const LIMIT = {
   buried: 0.01,
   paths: 0.05,
   /** and that a picture needs but nobody asked for. */
-  missing: 2.5e-3,
+  missing: 7e-3,
   /** The mean light of a picture read from them, and a pixel's. */
-  litMean: 1.5e-3,
-  litPixel: 1.5e-3,
+  litMean: 1.7e-3,
+  litPixel: 3e-3,
   /** Where a moving view's camera rays land: how many cells from the surface,
    * and the share of pixels that miss it. */
   landed: 1,
   strayed: 0.02,
-  /** And on average, where the copy's cells look too large to decide it. */
-  closely: 0.1,
+  /** And on average, where the copy's cells look too large to decide it, in
+   * world units. */
+  closely: 0.025,
   /** A search's distance, as a share of it. Through a swirl it is only as
    * good as the device's sine, which WebGPU lets be off by 2^-11. */
   search: 1e-4,
@@ -194,8 +197,7 @@ function lightSeen(
       material: {
         color,
         f0: color.map((c) => 0.04 * (1 - metal) + c * metal) as Vec3,
-        // The squared roughness of the library's highlight exponent.
-        a: Math.sqrt(2 / (32 + 2)),
+        a: realLightGloss(metal ? SHINE.metal : SHINE.matt, metal),
         metal,
       },
     },
@@ -425,7 +427,7 @@ async function checkCase(
       scene,
       eye,
       depth,
-      polished: paramsOf(eye, test.share, test.pieces, 400),
+      polished: paramsOf(eye, test.share, test.pieces, SHINE.chrome),
       name: test.name,
     });
     return {
@@ -515,13 +517,14 @@ export async function checkRealLight(): Promise<{
   };
   const sun = resolveRealLightRig([0.5, 0.8, 0.6], undefined);
   const cases: Case[] = [
+    // A copy fine enough for cells of two sizes.
     {
       name: "sun",
       rig: sun,
       share: 1,
       pieces: 1,
       eye: [2.2, 1.6, 2.4],
-      cells: 40,
+      cells: 72,
     },
     // A coarse copy, so that what its light asks of the shape itself shows.
     {

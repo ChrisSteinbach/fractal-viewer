@@ -1,7 +1,8 @@
 /**
  * The shape and the camera that real light is checked with on the GPU: a ball
  * half sunk into a block, in the few lines of WGSL below, and the same on the
- * CPU. In pieces, as a thick 4D slice is, it is a row of such balls.
+ * CPU. In pieces, as a thick 4D slice is, it is a row of such balls, with a slit
+ * through them that the copy is too coarse to show.
  */
 import {
   realLightRowWords,
@@ -23,13 +24,18 @@ const BALL_RADIUS = 0.5;
 export const BLOCK: Vec3 = [0.8, 0.3, 0.6];
 export const REGION = 1.5;
 export const FLOOR_COLOR: Vec3 = [0.3, 0.25, 0.2];
-/** How far apart the balls of a shape in pieces are. */
+/** How far apart the balls of a shape in pieces are, and half the width of the
+ * slit across their row, where x is 0. */
 const APART = 0.3;
+export const SLIT = 0.015;
 /** The balls are metal, every second one the other color. No color sits where
  * 8 bits could round either way. */
 const METAL: Vec3 = [0.92, 0.52, 0.31];
 const OTHER_METAL: Vec3 = [0.33, 0.62, 0.92];
 const MATTE: Vec3 = [0.62, 0.71, 0.83];
+/** Highlight exponents: of the matt block, of the metal, which real light shows
+ * just as rough with these, and of the panel's Chrome. */
+export const SHINE = { matt: 32, metal: 3.2, chrome: 96 } as const;
 /** Where a normal's four probes are, and how far out. */
 const CORNERS: readonly Vec3[] = [
   [1, -1, -1],
@@ -71,7 +77,8 @@ fn realLightFound() -> f32 { return f32(found); }
 fn realLightLookAt(place: f32) { shown = u32(place); }
 fn ballAt(p: vec3f, piece: u32) -> f32 {
   let x = (f32(piece) - 0.5 * (params.pieces - 1.0)) * ${String(APART)};
-  return length(p - ${vec(BALL)} - vec3f(x, 0.0, 0.0)) - ${String(BALL_RADIUS)};
+  let ball = length(p - ${vec(BALL)} - vec3f(x, 0.0, 0.0)) - ${String(BALL_RADIUS)};
+  return select(ball, max(ball, ${String(SLIT)} - abs(p.x)), params.pieces > 1.0);
 }
 fn blockAt(p: vec3f) -> f32 {
   let q = abs(p) - ${vec(BLOCK)};
@@ -93,7 +100,7 @@ fn realLightBase(p: vec3f, t: f32, rd: vec3f, li: u32) -> RealLightBase {
     let color = select(${vec(METAL)}, ${vec(OTHER_METAL)}, shown % 2u == 1u);
     return RealLightBase(color, vec4f(0.4, params.shine, 1.0, 0.0), vec4f(0.0));
   }
-  return RealLightBase(${vec(MATTE)}, vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0));
+  return RealLightBase(${vec(MATTE)}, vec4f(0.4, ${String(SHINE.matt)}.0, 0.0, 0.0), vec4f(0.0));
 }
 // Unlike the estimate this goes on below zero, as a normal's probes must.
 fn depthAt(p: vec3f) -> f32 {
@@ -141,9 +148,10 @@ export function shapeOf(
   pieces: number,
 ): { solid: RealLightSolid; depth: (p: Vec3) => number } {
   const balls = (p: Vec3): number[] =>
-    Array.from({ length: pieces }, (_, i) =>
-      ballAt(p, (i - (pieces - 1) / 2) * APART),
-    );
+    Array.from({ length: pieces }, (_, i) => {
+      const ball = ballAt(p, (i - (pieces - 1) / 2) * APART);
+      return pieces > 1 ? Math.max(ball, SLIT - Math.abs(p[0])) : ball;
+    });
   const depth = (p: Vec3): number => Math.min(...balls(p), blockAt(p));
   return {
     depth,
@@ -223,7 +231,7 @@ export const paramsOf = (
   eye: Vec3,
   share: number,
   pieces: number,
-  shine = 32,
+  shine: number = SHINE.metal,
 ): ArrayBuffer =>
   new Float32Array([
     ...cameraAt(eye).forward,

@@ -195,25 +195,33 @@ describe("the light on a surface", () => {
     }
   });
 
-  it("never adds energy at a polished or a metal surface", () => {
+  it("never adds energy at a polished surface", () => {
     const lit = scene(ball, GLOW, 1.4);
     const v: Vec3 = [0.6, 0.8, 0];
-    for (const material of [
-      { color: [1, 1, 1], f0: [0.04, 0.04, 0.04], a: 0.1, metal: 0 },
-      { color: [1, 1, 1], f0: [1, 1, 1], a: 0.25, metal: 1 },
-    ] as RealLightMaterial[]) {
-      const [seen] = realLightAt(
-        lit,
-        { p: up, n: up, v, material },
-        5,
-        0,
-        4000,
-      );
-      expect(seen).toBeLessThan(1.02);
-      // The model drops what facets bounce twice, and what a coat turns back
-      // at grazing angles.
-      expect(seen).toBeGreaterThan(0.85);
-    }
+    const material: RealLightMaterial = {
+      color: [1, 1, 1],
+      f0: [0.04, 0.04, 0.04],
+      a: 0.1,
+      metal: 0,
+    };
+    const point = { p: up, n: up, v, material };
+    const [seen] = realLightAt(lit, point, 5, 0, 4000);
+    expect(seen).toBeLessThan(1.02);
+    // The model drops what a coat turns back at grazing angles.
+    expect(seen).toBeGreaterThan(0.85);
+  }, 20_000);
+
+  it("is all of it at a white metal, however rough and from any side", () => {
+    const lit = scene(ball, GLOW, 1.4);
+    for (const a of [0.1, 0.25, 0.5, 0.8])
+      for (const slant of [0.2, 0.6, 1]) {
+        const v: Vec3 = [Math.sqrt(1 - slant * slant), slant, 0];
+        const white: Vec3 = [1, 1, 1];
+        const material = { color: white, f0: white, a, metal: 1 };
+        const point = { p: up, n: up, v, material };
+        const [seen] = realLightAt(lit, point, 5, 0, 1500);
+        expect(Math.abs(seen - 1), `${a} at ${slant}`).toBeLessThan(0.03);
+      }
   }, 20_000);
 
   it("is the sun's, by its height, on a sunlit side only", () => {

@@ -11,8 +11,10 @@ import {
   REAL_LIGHT_CLOSE_CELLS,
   REAL_LIGHT_CLOSE_POINTS,
   REAL_LIGHT_CLOSE_QUERIES,
+  REAL_LIGHT_FAR_METAL,
   REAL_LIGHT_GRAIN,
   REAL_LIGHT_LIFT_CELLS,
+  REAL_LIGHT_METAL_BOUNCES,
   REAL_LIGHT_MORE_PATHS,
   REAL_LIGHT_OVER_CELLS,
   REAL_LIGHT_OWN_CELLS,
@@ -568,6 +570,15 @@ export const inBasis = (b: readonly [Vec3, Vec3, Vec3], v: Vec3): Mutable3 =>
 const ggx = (nh: number, a: number): number =>
   (a * a) / (Math.PI * (nh * nh * (a * a - 1) + 1) ** 2);
 
+/** What a rough coat gets back by light that bounces more than once inside its
+ * roughness, as a share of what bounces once: a fit, see the shader's. */
+export function rebound(a: number, nv: number): number {
+  const t = nv / (nv + a);
+  return (
+    t * (0.673 - 0.829 * t + 0.137 * nv) + a * nv * (2.712 * a - 0.76 * nv)
+  );
+}
+
 /** How much of light from l a surface sends toward v, cosine included. */
 export function reflected(
   m: RealLightMaterial,
@@ -590,8 +601,11 @@ export function reflected(
       nv * Math.sqrt(nl * nl * (1 - a2) + a2) +
       1e-7);
   const coat = ggx(nh, m.a) * visible;
+  const again = rebound(m.a, nv);
   const body = ((1 - m.metal) * (1 - largest(fresnel))) / Math.PI;
-  return map3((c) => (m.color[c] * body + fresnel[c] * coat) * nl);
+  return map3(
+    (c) => (m.color[c] * body + fresnel[c] * coat * (1 + m.f0[c] * again)) * nl,
+  );
 }
 
 function coatChance(m: RealLightMaterial, nv: number): number {
@@ -782,7 +796,9 @@ export function realLightLanding(
     n: dot(n, v) < 0 ? v : n,
     v,
     material:
-      texel[3] > 0.5 ? { color, f0: color, a: 0.25, metal: 1 } : matte(color),
+      texel[3] > 0.5
+        ? { color, f0: color, a: REAL_LIGHT_FAR_METAL, metal: 1 }
+        : matte(color),
     lift: REAL_LIGHT_RELIFT_CELLS * copy.h,
   };
 }
@@ -832,7 +848,7 @@ export function realLightArriving(
   const traceAt = (b: number): typeof traceClose =>
     close && b < REAL_LIGHT_CLOSE_POINTS ? traceClose : traceRealLight;
   let sum: Mutable3 = [0, 0, 0];
-  for (let b = 0; b < rig.bounces; b++) {
+  for (let b = 0; b < rig.bounces * REAL_LIGHT_METAL_BOUNCES; b++) {
     const hit = traceAt(b)(scene, q, l, 1e9);
     const ft = realLightFloorT(scene, q, l);
     const v = scaled(l, -1);
@@ -862,7 +878,8 @@ export function realLightArriving(
       straight,
       Math.min(1, 12 / Math.max(largest(straight), 1e-6)),
     );
-    if (b + 1 === rig.bounces) break;
+    const often = m.metal > 0.5 ? REAL_LIGHT_METAL_BOUNCES : 1;
+    if (b + 1 >= rig.bounces * often) break;
     const next = onward(m, n, v, carry, b + 1, choices);
     if (!next) break;
     ({ l, carry } = next);

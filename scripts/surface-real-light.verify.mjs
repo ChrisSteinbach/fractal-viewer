@@ -3,7 +3,8 @@
  * docs/surface-real-light.md; modules: src/fractal/real-light*.ts and
  * src/app/real-light-compute.ts).
  *
- * In 3D (Menger sponge) and 4D (Hyper-Menger sponge) it checks that:
+ * In 3D (Menger sponge), in 4D (Hyper-Menger sponge) and on that sponge in
+ * metal, chrome and matt side by side it checks that:
  *   1. a click on the switch relights the finished picture on WebGPU, and
  *      another click brings the ordinary picture back byte for byte and gives
  *      back the memory of the shape's copy;
@@ -31,7 +32,7 @@
  *
  *   npm run build && npm run preview &
  *   node scripts/surface-real-light.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3d|4d|lamps|bulb]
+ *     [--only=3d|4d|metal|lamps|bulb]
  *
  * Frames land in scripts/out/surface-real-light/ for eyeballing.
  */
@@ -87,10 +88,11 @@ const CLIP_FPS = 10;
 const log = (...line) => console.log("[surface-real-light.verify]", ...line);
 
 /** The documents, encoded by the app's own encoder. `link` is in the ordinary
- * light, and `saved` asks for its link and its PNG too. `webgl` is a scene both
- * without and with the switch on, small enough for the WebGL tracer. `exact` is
- * the most its real light may sit from the exact one, on average, in levels of
- * 255; without it that is not asked. */
+ * light, and `saved` asks for its link and its PNG too, and for a drag, which
+ * `turns` a 4D shape. `webgl` is a scene both without and with the switch on,
+ * small enough for the WebGL tracer. `exact` is the most its real light may sit
+ * from the exact one, on average, in levels of 255; without it that is not
+ * asked. The sponge in metal has 48 parts, each with a finish. */
 async function fixtures() {
   const result = await build({
     stdin: {
@@ -98,15 +100,20 @@ async function fixtures() {
 import { encodeScene, toSnapshot } from "./src/app/persist.ts";
 import { presetLoadState } from "./src/app/preset-load.ts";
 import { initialState } from "./src/app/state.ts";
-const scene = (preset, surface = {}) => {
+const scene = (preset, surface = {}, finishes = [undefined]) => {
   const state = presetLoadState(initialState(true), preset);
-  return encodeScene(toSnapshot({ ...state, surface: { ...state.surface, ...surface } }));
+  const transforms = state.transforms.map((map, i) => ({ ...map, finish: finishes[i % finishes.length] }));
+  return encodeScene(toSnapshot({ ...state, transforms, surface: { ...state.surface, ...surface } }));
 };
+const metal = { specular: 0.8, shininess: 24, metalness: 1, reflect: 0.45 };
+const chrome = { specular: 1, shininess: 96, metalness: 1, reflect: 0.9, reflectionTint: 0 };
+const matt = { specular: 0 };
 const webgl = (preset) =>
   [{}, { realLight: {} }].map((light) => scene(preset, { antialiasSamples: 1, ...light }));
 export default {
   "3d": { link: scene("menger"), saved: true, webgl: webgl("sierpinski"), exact: 2 },
-  "4d": { link: scene("hyperMenger"), saved: true, webgl: webgl("pentatope") },
+  "4d": { link: scene("hyperMenger"), saved: true, turns: true, webgl: webgl("pentatope") },
+  metal: { link: scene("hyperMenger", {}, [metal, chrome, matt]), saved: true, turns: true },
   lamps: { link: scene("pentatope", { lighting: DEFAULT_SURFACE_LIGHTING }), exact: 2 },
   bulb: { link: scene("mandelbulbClassic"), exact: 2 },
 };`,
@@ -384,7 +391,7 @@ async function withoutWebgpu(browser, compare, name, [link, lit]) {
 }
 
 async function runCase(browser, compare, name, test) {
-  const { link, saved, webgl, exact } = test;
+  const { link, saved, turns, webgl, exact } = test;
   const { apart, near, shot } = tools(compare, name);
   const errors = [];
   const copies = (app) => app.page.evaluate(() => window.__copies);
@@ -429,7 +436,7 @@ async function runCase(browser, compare, name, test) {
     png = await near(pane, whole.bytes, PNG_LEVELS, "Save PNG is the pane");
 
     // 5. While the view moves.
-    const { times, last } = await drag(reload, name === "4d", `${name}: drag`);
+    const { times, last } = await drag(reload, turns, `${name}: drag`);
     writeFileSync(`${out}/${name}-moving.png`, last);
     const rest = await shot(reload, "rest");
     const gaps = times.slice(1).map((time, i) => time - times[i]);

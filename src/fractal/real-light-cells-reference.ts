@@ -48,6 +48,7 @@ import {
   realLightFloorT,
   realLightLanding,
   realLightSky,
+  rebound,
   reflected,
   scaled,
   sequence,
@@ -660,11 +661,12 @@ function straightFrom(
  * seen at. */
 export function coatShare({ f0, a }: RealLightMaterial, nv: number): Vec3 {
   const y = Math.min(nv, 1);
-  const all =
-    0.938 + y * (-0.148 - 1.66 * a + y * (0.875 + 0.892 * a - 0.588 * y));
+  const again = rebound(a, y);
   const gain =
     (0.876 * (1 - y) ** 4) / (1 + a * (9.31 + 17.85 * a - 16.44 * y));
-  return map3((c) => f0[c] * (all - gain) + gain);
+  return map3(
+    (c) => (f0[c] * (1 / (1 + again) - gain) + gain) * (1 + f0[c] * again),
+  );
 }
 
 /** The way a coat sends light on toward the camera: a sharp mirror from one
@@ -688,15 +690,19 @@ function mirroredWay(
   return dot(l, n) > 1e-3 ? l : sharp;
 }
 
-/** What a mirror at q, itself t away, shows along l. */
+/** What a mirror of roughness a at q, itself t away, shows along l. */
 function mirrorLight(
   scene: RealLightScene,
   cells: LitCells,
   q: Vec3,
   l: Vec3,
-  t: number,
+  { t, a }: { t: number; a: number },
   how: LitReading,
 ): Vec3 {
+  // It blurs what it shows over about a times the way to it, and cells half as
+  // fine as elsewhere do for all of it.
+  const farOff = (way: number): number =>
+    Math.max(2 * (t + way), (a * way) / how.wide);
   const { rig, floor } = scene;
   const hit = traceRealLight(scene, q, l, 1e9);
   const ft = realLightFloorT(scene, q, l);
@@ -706,17 +712,21 @@ function mirrorLight(
     const there = realLightFloorCoverage(floor, p);
     if (there <= 0) return realLightSky(rig, l);
     const at = realLightFloorPoint(scene, p, v);
-    return mix(rig.horizon, floorLight(scene, cells, at, t + ft, how), there);
+    return mix(
+      rig.horizon,
+      floorLight(scene, cells, at, farOff(ft), how),
+      there,
+    );
   }
   if (hit.t < 0) return realLightSky(rig, l);
   const at = realLightLanding(scene.levels[hit.level], along(q, l, hit.t), v);
   const { p, n, material: m } = at;
   const from = above(scene, at);
-  const step = stepAt(scene, how.wide, from.q, t + hit.t);
+  const step = stepAt(scene, how.wide, from.q, farOff(hit.t));
   const found = arrived(scene, cells, step, from.q, p, n, n, 0);
-  const a = sharpened(scene, found, from, n, how);
-  const body = times(m.color, a.even);
-  const straight = straightFrom(scene, a.shown, at);
+  const light = sharpened(scene, found, from, n, how);
+  const body = times(m.color, light.even);
+  const straight = straightFrom(scene, light.shown, at);
   return along(straight, body, from.share / Math.PI);
 }
 
@@ -782,7 +792,14 @@ export function litPixel(
   const shows =
     soft < 1
       ? mix(
-          mirrorLight(scene, cells, q, mirroredWay(at, how), t, how),
+          mirrorLight(
+            scene,
+            cells,
+            q,
+            mirroredWay(at, how),
+            { t, a: m.a },
+            how,
+          ),
           a.soft,
           soft,
         )

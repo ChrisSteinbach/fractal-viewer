@@ -1117,7 +1117,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
     against the near-black default they render very nearly black, which is
     what a mirror does in an unlit room rather than a fault (the panel's own
     hint says so). Pair them with the **haze** backdrop, or a bright custom
-    one. Like the Color pair above and the fold lengths below, each field
+    one. With **Real light** on they need neither: **Metal** looks nearly
+    polished in the map's own color, **Chrome** looks like steel, and their
+    holes glow with the light that goes from wall to wall. They do not show a
+    sharp mirror image there, and a note beside such a finish says so.
+    Like the Color pair above and the fold lengths below, each field
     stays **unset** until you move its own slider, and dragging one back to
     its classic value clears it again — the whole finish with it once the
     last field goes, which is also exactly what **Classic** does — so a

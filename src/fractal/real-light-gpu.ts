@@ -25,15 +25,19 @@ import {
   REAL_LIGHT_CLOSE_CELLS,
   REAL_LIGHT_CLOSE_POINTS,
   REAL_LIGHT_CLOSE_QUERIES,
+  REAL_LIGHT_FAR_METAL,
   REAL_LIGHT_GRAIN,
   REAL_LIGHT_LIFT_CELLS,
   REAL_LIGHT_MAX_LEVELS,
+  REAL_LIGHT_METAL_BOUNCES,
+  REAL_LIGHT_METAL_SHINE,
   REAL_LIGHT_OVER_CELLS,
   REAL_LIGHT_OWN_CELLS,
   REAL_LIGHT_RELIFT_CELLS,
   REAL_LIGHT_SCAN_CELLS,
   REAL_LIGHT_SCAN_REACH_CELLS,
   REAL_LIGHT_SEED_CELLS,
+  REAL_LIGHT_SMOOTHEST,
   REAL_LIGHT_SOLID_CELLS,
   REAL_LIGHT_SOLID_CELLS_LEAPING,
   REAL_LIGHT_TAP_CELLS,
@@ -291,6 +295,12 @@ fn rlFloorT(ro: vec3f, rd: vec3f) -> f32 {
   return (rl.floorY - ro.y) / rd.y;
 }
 
+// The squared roughness of a finish: that of a highlight as wide as its
+// exponent makes it, which is tighter on metal than the finish says.
+fn rlGloss(shininess: f32, metal: f32) -> f32 {
+  let shine = shininess * mix(1.0, ${REAL_LIGHT_METAL_SHINE}.0, metal);
+  return max(sqrt(2.0 / (shine + 2.0)), ${REAL_LIGHT_SMOOTHEST});
+}
 fn rlOctEncode(n: vec3f) -> vec2f {
   let p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
   let folded = (1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
@@ -754,11 +764,10 @@ fn realLightResolve(
   let head = mix(0.04, 1.0, clamp(base.fa.z, 0.0, 1.0));
   let edge = head + (1.0 - head) * pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 5.0);
   let coverage = realLightCoverage(pos) * (1.0 - clamp(base.fb.x, 0.0, 1.0) * (1.0 - edge));
-  // Blinn-Phong's exponent as the roughness of the same width of highlight.
-  let rough = clamp(sqrt(sqrt(2.0 / (base.fa.y + 2.0))), 0.0, 1.0);
+  let metal = clamp(base.fa.z, 0.0, 1.0);
   let finish = vec3u(vec3f(
-    rough,
-    clamp(base.fa.z, 0.0, 1.0),
+    sqrt(rlGloss(base.fa.y, metal)),
+    metal,
     clamp(max(base.fa.x / 0.8, 0.5 * base.fa.w), 0.0, 1.0)
   ) * 1023.0 + 0.5);
   rlPixels[at] = vec4u(
@@ -919,6 +928,13 @@ fn rlGgx(nh: f32, a: f32) -> f32 {
   let d = nh * nh * (a2 - 1.0) + 1.0;
   return a2 / (PI * d * d);
 }
+// What a rough coat gets back by light that bounces more than once inside its
+// roughness, as a share of what bounces once. A fit: a white metal then mirrors
+// all light, within 2% for each a a finish can have, 4% at the very edge.
+fn rlRebound(a: f32, nv: f32) -> f32 {
+  let t = nv / (nv + a);
+  return t * (0.673 - 0.829 * t + 0.137 * nv) + a * nv * (2.712 * a - 0.76 * nv);
+}
 // How much of light from l a surface sends toward v, cosine included.
 fn rlReflect(m: RealLightMaterial, n: vec3f, v: vec3f, l: vec3f) -> vec3f {
   let nl = dot(n, l);
@@ -932,7 +948,7 @@ fn rlReflect(m: RealLightMaterial, n: vec3f, v: vec3f, l: vec3f) -> vec3f {
   let fresnel = m.f0 + (1.0 - m.f0) * pow(1.0 - vh, 5.0) * step(1.0e-6, max(m.f0.x, max(m.f0.y, m.f0.z)));
   let a2 = m.a * m.a;
   let visible = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1.0e-7);
-  let coat = fresnel * rlGgx(nh, m.a) * visible;
+  let coat = fresnel * rlGgx(nh, m.a) * visible * (1.0 + m.f0 * rlRebound(m.a, nv));
   let body = m.color * (1.0 - m.metal) * (1.0 - max(fresnel.x, max(fresnel.y, fresnel.z))) / PI;
   return (body + coat) * nl;
 }
@@ -1061,7 +1077,7 @@ fn rlLand(hit: RealLightHit, p: vec3f, v: vec3f) -> RealLightLanding {
   let color = min(pow(texel.rgb, vec3f(2.2)), vec3f(0.9));
   var m = rlMatte(color);
   if (texel.a > 0.5) {
-    m = RealLightMaterial(color, color, 0.25, 1.0);
+    m = RealLightMaterial(color, color, ${REAL_LIGHT_FAR_METAL}, 1.0);
   }
   return RealLightLanding(n, m, ${REAL_LIGHT_RELIFT_CELLS} * rl.levels[hit.level].h);
 }
@@ -1191,7 +1207,7 @@ fn rlLand(hit: RealLightHit, p: vec3f, v: vec3f) -> RealLightLanding {
   let color = min(pow(clamp(base.color, vec3f(0.0), vec3f(1.0)), vec3f(2.2)), vec3f(0.9));
   var m = rlMatte(color);
   if (base.fa.z > 0.5) {
-    m = RealLightMaterial(color, color, 0.25, 1.0);
+    m = RealLightMaterial(color, color, rlGloss(base.fa.y, 1.0), 1.0);
   }
   return RealLightLanding(n, m, rlLift(p, n));
 }
@@ -1247,7 +1263,7 @@ fn rlArriving(q0: vec3f, l0: vec3f, carry0: vec3f, b0: u32) -> vec3f {
   var carry = carry0;
   var q = q0;
   var l = l0;
-  for (var b = b0; b < rl.bounces; b++) {
+  for (var b = b0; b < rl.bounces * ${REAL_LIGHT_METAL_BOUNCES}u; b++) {
     var n = vec3f(0.0, 1.0, 0.0);
     var m = rlMatte(rl.floorColor);
     let v = -l;
@@ -1277,7 +1293,7 @@ fn rlArriving(q0: vec3f, l0: vec3f, carry0: vec3f, b0: u32) -> vec3f {
     let direct = carry * rlDirect(m, q, n, v);
     // A bounce that happens to land beside a lamp would leave a bright dot.
     sum += direct * min(1.0, 12.0 / max(max(direct.x, max(direct.y, direct.z)), 1.0e-6));
-    if (b + 1u == rl.bounces) {
+    if (b + 1u >= rl.bounces * select(1u, ${REAL_LIGHT_METAL_BOUNCES}u, m.metal > 0.5)) {
       break;
     }
     let next = rlOnward(m, n, v, carry, b + 1u);
@@ -1365,7 +1381,7 @@ fn rlSeen(g: vec4u, rd: vec3f) -> RealLightSeen {
   let m = RealLightMaterial(
     base,
     mix(vec3f(0.04 * coat), base, metal),
-    max(rough * rough, 0.09),
+    rough * rough,
     metal
   );
   return RealLightSeen(p, n, m, texel.w, rlLift(p, n));
