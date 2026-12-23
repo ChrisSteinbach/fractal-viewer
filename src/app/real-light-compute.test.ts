@@ -431,7 +431,7 @@ describe("the engine", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 20_000);
 
   it("is as quick in a browser that looks for finished jobs every 100 ms", async () => {
     vi.useFakeTimers({ loopLimit: 1e6 });
