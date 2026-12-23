@@ -295,3 +295,16 @@ export function surfaceSlotMaterials(
   }
   return finish ? { slots, finish: true, pattern: false, optics: false } : null;
 }
+
+/**
+ * The materials a WebGL tracer with room for `cap` slots installs: all of
+ * them, or `null` when they do not fit. Longer lists belong to WebGPU
+ * sessions (`surface-eligibility.ts` refuses WebGL past the same cap). The
+ * WebGL material draws nothing there, so it stays classic.
+ */
+export function surfaceMaterialsWithin(
+  materials: SurfaceMaterialSlots | null,
+  cap: number,
+): SurfaceMaterialSlots | null {
+  return materials !== null && materials.slots.length <= cap ? materials : null;
+}

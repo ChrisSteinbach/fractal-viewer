@@ -39,6 +39,10 @@ they say more.
   contiguity guard reads `includes(undefined)`, because `some` skips the
   hole an emitter past the end leaves; it moved out of main.ts so the
   block-leg sheet keys slots the way a session does.
+  `surfaceMaterialsWithin` keeps a list that is longer than a WebGL tracer's
+  uniform array away from that tracer, whose packer throws on it. Such a scene
+  is drawn by WebGPU; before, a finish on a map of a shape with more than 24
+  parts (the Hyper-Menger Sponge has 48) sent Surface back to Points.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the
