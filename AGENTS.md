@@ -313,7 +313,8 @@ Read the named file's entry before changing a module.
   `glass-core`, `glass-formula`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
-  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure).
+  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
+  `real-light` (+ `-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
   WGSL cores and the frozen params wire).
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,

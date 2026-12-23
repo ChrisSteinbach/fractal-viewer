@@ -382,6 +382,15 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   pane develops in `BLIT_FRAGMENT`, captures on the CPU;
   `scripts/surface-exposure.verify.mjs` holds the halves to each other.
   Record: `docs/cinematic-surface-lighting.md`.
+- `real-light.ts` owns the recipe of Surface's REAL LIGHT: the sun and sky,
+  what lights a scene (`resolveRealLightRig`), the exposure it is developed
+  under (`surfaceExposureStops`), the copy's grid and every constant the
+  shaders and the CPU version share. ABSENT IS THE ORDINARY LIGHT, and a
+  document stores the switch and an exposure, never the look.
+  `real-light-reference.ts` is the plain CPU version of every GPU pass, called
+  by its tests and the bench only: change a pass on both sides. One light for
+  both dimensions, because the copy of a 4D slice is a 3D grid. Record:
+  `docs/surface-real-light.md`.
 - `glass.ts` owns settings, the intrinsic fit, projection, cost offers,
   and the separable minimum and blur passes.
   `glass-optics.ts` traces the rounded field and studio, with a hook for
