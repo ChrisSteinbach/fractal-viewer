@@ -2,8 +2,7 @@ import {
   evenDims,
   frameTimestampUs,
   h264CodecCandidates,
-  isKeyFrameIndex,
-  offlineExportBitsPerSecond,
+  offlineExportPlan,
   offlineExportSupported,
   probeMatches,
   rgbaToI420,
@@ -77,32 +76,45 @@ describe("h264CodecCandidates", () => {
   });
 });
 
-describe("offlineExportBitsPerSecond", () => {
-  it("spends 0.35 bits per pixel per frame", () => {
-    // 1920 x 1080 x 30 x 0.35
-    expect(offlineExportBitsPerSecond(1920, 1080, 30, 10)).toBe(21_772_800);
+describe("offlineExportPlan", () => {
+  it("writes every second frame of a clip as a keyframe", () => {
+    // 1920 x 1080 x 30 x 0.45
+    expect(offlineExportPlan(1920, 1080, 30, 10)).toEqual({
+      bitsPerSecond: 27_993_600,
+      keyframeEvery: 2,
+    });
   });
 
   it("doubles the rate with the frame rate (the budget is per frame)", () => {
-    expect(offlineExportBitsPerSecond(1920, 1080, 60, 10)).toBe(43_545_600);
+    expect(offlineExportPlan(1920, 1080, 60, 10)).toEqual({
+      bitsPerSecond: 55_987_200,
+      keyframeEvery: 2,
+    });
   });
 
   it("never drops below the 8 Mbps floor on a small canvas", () => {
-    expect(offlineExportBitsPerSecond(640, 360, 30, 10)).toBe(8_000_000);
+    expect(offlineExportPlan(640, 360, 30, 10).bitsPerSecond).toBe(8_000_000);
   });
 
-  it("holds a long clip inside the 450 MB file budget", () => {
+  it("spaces the keyframes 2 seconds apart when the file would pass 450 MB", () => {
+    // 1080p60 at the 0.6 bits a pixel the close keyframes may take: 560 MB.
+    expect(offlineExportPlan(1920, 1080, 60, 60)).toEqual({
+      bitsPerSecond: 43_545_600,
+      keyframeEvery: 120,
+    });
+  });
+
+  it("holds the longest clip inside the 450 MB file budget", () => {
     // 1080p60 for the full 120 s would want 43.5 Mbps (653 MB).
-    expect(offlineExportBitsPerSecond(1920, 1080, 60, 120)).toBe(30_000_000);
-  });
-
-  it("lets a short clip spend its full per-frame rate", () => {
-    // 4K30 for 20 s: 87 Mbps, 218 MB, inside the budget.
-    expect(offlineExportBitsPerSecond(3840, 2160, 30, 20)).toBe(87_091_200);
+    expect(offlineExportPlan(1920, 1080, 60, 120).bitsPerSecond).toBe(
+      30_000_000,
+    );
   });
 
   it("budgets a sub-second clip as one second", () => {
-    expect(offlineExportBitsPerSecond(1920, 1080, 30, 0.2)).toBe(21_772_800);
+    expect(offlineExportPlan(3840, 2160, 60, 0.2)).toEqual(
+      offlineExportPlan(3840, 2160, 60, 1),
+    );
   });
 });
 
@@ -120,15 +132,6 @@ describe("frameTimestampUs", () => {
       expect(ts).toBeGreaterThan(last);
       last = ts;
     }
-  });
-});
-
-describe("isKeyFrameIndex", () => {
-  it("forces an IDR on frame 0 and every 2 seconds after", () => {
-    expect(isKeyFrameIndex(0, 30)).toBe(true);
-    expect(isKeyFrameIndex(59, 30)).toBe(false);
-    expect(isKeyFrameIndex(60, 30)).toBe(true);
-    expect(isKeyFrameIndex(61, 30)).toBe(false);
   });
 });
 

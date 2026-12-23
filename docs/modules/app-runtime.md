@@ -569,15 +569,17 @@ they say more.
   encoder. Both video exports show a status card (frame N of M, a bar,
   Stop) that stays up after the run naming the saved file. Gated by
   `scripts/timeline-motion-block.verify.mjs`'s playability rows.
-  THE RATE IS THE EXPORT'S OWN (`offlineExportBitsPerSecond`): 0.35 bits
-  per pixel per frame, at least 8 Mbps, and no more than keeps the
-  planned clip (its authored length, capped at `MAX_RECORDING_SECONDS`)
-  inside 450 MB. `h264CodecCandidates` takes each profile's first level
-  whose MaxBR carries that rate. The export used to borrow `recorder.ts`'s
-  realtime rule (~0.08), and a field clip of a Surface timeline (1852x960,
-  60 fps) showed blocks and smears. Its P-frames sat at a median QP of 29
-  and reached 42, the software encoder's ceiling: such a frame has no bits
-  left and keeps old content in skipped blocks.
+  THE RATE AND THE KEYFRAMES ARE THE EXPORT'S OWN (`offlineExportPlan`): a
+  keyframe every second frame at 0.45 bits per pixel per frame, or, when
+  the planned clip (its authored length, capped at `MAX_RECORDING_SECONDS`)
+  could pass 450 MB that way, one every 2 s at 0.35 and no more than keeps
+  it inside 450 MB; at least 8 Mbps. `h264CodecCandidates` takes each
+  profile's first level whose MaxBR carries that rate. THE 0.35: the
+  export used to borrow `recorder.ts`'s realtime rule (~0.08), and a field
+  clip of a Surface timeline (1852x960, 60 fps) showed blocks and smears.
+  Its P-frames sat at a median QP of 29 and reached 42, the software
+  encoder's ceiling: such a frame has no bits left and keeps old content
+  in skipped blocks.
   `scripts/video-export-quality.probe.mjs` re-encodes one capture's own
   encoder input under a settings matrix and scores each result against
   that lossless input. MEASURED (RX 7900 XTX box; Chrome 159's software
@@ -593,8 +595,24 @@ they say more.
   H.264's player reach. Firefox's encoder (x264, QP floor 10) reaches
   47.0 dB at 0.35. Firefox also hands back a malformed avcC record (every SPS/PPS
   header byte doubled), which `repairAvcC` (`video-encode.ts`) rewrites
-  before the muxer sees it. The rows, the field clip's
-  read-back and the Firefox findings: the probe's header.
+  before the muxer sees it. THE KEYFRAMES take away coloured specks that
+  stayed beside moving edges until the next keyframe. Chrome's OpenH264
+  leaves a 16x16 block as it was in the last frame when its summed
+  difference is below what its skipped neighbours, or the block itself,
+  were last skipped at, whatever the rate; a few pixels that changed a lot
+  stay under that sum. MEASURED on the same clip, samples of a frame off by
+  more than 50 levels of 255, and the largest error: 38 and 183 with
+  keyframes 2 s apart at 0.35 (18.6 Mbps, 39.0 dB); 28 and 182 at 0.5, so
+  more bits do not help (26.5 Mbps, 45.4 dB); 9 and 180 with every second
+  frame a keyframe, each for one frame only (29.1 Mbps, 44.5 dB); 13 and 57
+  with every frame one (37.0 Mbps, 46.7 dB). On clips of real light at
+  1280x720, the Menger Sponge from a moving camera and the 600-Cell Vault
+  turning in 4D, a sample that far off was in up to 37% and in 48% of the
+  frames; with every third frame a keyframe in 8%, with every second in
+  none, for about half as much file again. Firefox's x264 leaves no
+  specks (largest error 57 either way) and pays the same half for
+  nothing seen: no test tells the two encoders apart yet. The rows, the
+  field clip's read-back and the Firefox findings: the probe's header.
 - `motion-export.ts` — the motion-clip export's pure plan: the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space
