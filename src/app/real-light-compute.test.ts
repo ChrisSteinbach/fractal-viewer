@@ -142,6 +142,7 @@ function workingDevice(
 const nothing: RealLightShape = {
   code: "",
   maps: {} as GPUBuffer,
+  blocks: new ArrayBuffer(16),
   shadeMaps: {} as GPUBuffer,
   lut: { createView: () => ({}) } as unknown as GPUTexture,
   sampler: {} as GPUSampler,

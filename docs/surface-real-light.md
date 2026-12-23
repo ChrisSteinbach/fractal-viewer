@@ -65,6 +65,20 @@ enough to be asked themselves where light sets out: the rays from what the
 camera sees, and from the first bounce, go by the exact shape for their first 3
 cells. That keeps contact shadows finer than a cell.
 
+**Shapes made of blocks** (the sponges, Jerusalem Cube, Tesseract Dust) have a
+search of their own, which measures to boxes (`block-de.ts`). The others put a
+ball round every piece. Round a cube it reaches 1.7 times as far as the sides
+do, and round a 4D cube twice as far, so a camera ray through an opening keeps
+meeting the balls of blocks beside its way. The boxes give the exact distance,
+and most pieces are dropped on sight. MEASURED on an RX 7900 XTX at 1280 x 720,
+one picture of a moving view: the Menger cathedral 59 ms and 138 before, a
+turning 4D room at 0.4 of the size 34 and 92. There rays that had asked often
+enough used to stop in the openings and fill them with rubble: 2.8% of the
+blocks of 8 x 8 pixels were off by more than 24 levels, and 0.6% are now.
+Finished pictures are cleaner too. Where blocks overlap, the search by balls
+followed the wrong ones and left smooth sides rough. Every other shape is
+searched as before.
+
 ## What it does to a scene's settings
 
 - **No authored lights:** one warm sun from the scene's own Light angle and
@@ -98,7 +112,7 @@ switch is on and its exposure.
 
 ## Moving pictures
 
-A view that moves has some 30 ms for a picture. That is enough for the camera
+A view that moves has some 40 ms for a picture. That is enough for the camera
 rays and a few light paths a pixel, and few paths make grain, another one in
 every picture. So the light is kept.
 
@@ -126,11 +140,11 @@ every picture. So the light is kept.
    lit anew and mix in what they held before, as three times the new paths, or
    less where their light has changed.
 
-**A slow card gets rougher pictures, and never a refusal.** The size of a turning
-shape's copy, the paths of a new cell, how often a camera ray may ask the exact
-shape before the copy's small cells decide where it lands (4 to 64 times) and the
-size of the picture all follow what the last pictures took. The finished picture is the same
-on every card.
+**A slow card gets rougher pictures, and never a refusal.** The size of a
+turning shape's copy, the paths of a new cell, how often a camera ray may ask
+the exact shape before the copy's small cells decide where it lands (4 to 64
+times) and the size of the picture all follow what the last pictures took. The
+finished picture is the same on every card.
 
 **A smaller picture is often no quicker.** It takes as long as its slowest ray:
 on the 4D Twisted Sponge a ninth of the pixels took 90 ms and the whole picture
@@ -163,6 +177,15 @@ right behind a wall:
 | Menger Sponge            | 2.4 / 1.9              | 18 / 8  | 28 / 60              |
 | Hyper-Menger Sponge (4D) | 4.8 / 3.0              | 58 / 17 | 90 / 160             |
 
+Then blocks got their own search ("Shapes made of blocks" above). MEASURED on
+one path with balls and with boxes, against a clip with boxes: the Menger Sponge
+is off by 2.5 and 2.3 levels and takes 68 and 48 ms a picture inside; the
+Hyper-Menger Sponge is off by 4.4 and 2.4, at worst by 17 and 9, and takes 145
+and 58 ms.
+
+What stays off there is the light. It comes in through small openings, which 64
+paths find or miss, so walls look blotchy until the view rests.
+
 **Clips** are drawn from the same kind of cells, but nothing in them depends on
 how fast the computer is: 8 camera positions a pixel, 1,024 paths a cell, 64
 cells from top to bottom, 64 shadow rays. They take over no light from the
@@ -189,33 +212,35 @@ there, and Drift shows a Surface scene once it is finished.
 
 Chrome on an RX 7900 XTX at 1200 x 750, 2.5 seconds of a steady scripted drag, in
 ms. "First" is from the start of the move to its first picture, "between" the
-median from one picture to the next with the worst in brackets, and the last two
-are from letting go to the sharp and to the finished picture:
+median from one picture to the next with the worst in brackets, "picture size" the
+one shown for longest, and the last two are from letting go to the sharp and to
+the finished picture:
 
 | Scene                    | Move    | First | Between   | Picture size | Sharp | Finished |
 | ------------------------ | ------- | ----: | --------- | ------------ | ----: | -------: |
-| Octahedral Vault         | camera  |    75 | 24 (93)   | 1200 x 750   |     9 |      573 |
-| Metal Studio             | camera  |    80 | 20 (44)   | 1200 x 750   |   265 |      630 |
-| Mandelbulb               | camera  |    52 | 33 (61)   | 1200 x 750   |   251 |      528 |
-| Menger Sponge            | camera  |   105 | 33 (56)   | 900 x 563    |   366 |      885 |
-| Mandelbox KIFS           | camera  |   505 | 66 (92)   | 264 x 165    |  1531 |     9228 |
-| Tesseract Dust (4D)      | camera  |   113 | 28 (37)   | 1200 x 750   |    16 |      561 |
-| Hyper-Menger Sponge (4D) | camera  |   211 | 48 (86)   | 660 x 413    |   611 |     2403 |
-| Twisted Sponge (4D)      | camera  |   222 | 55 (117)  | 264 x 165    |  1149 |     4522 |
-| Hyperbox KIFS (4D)       | camera  |   408 | 83 (120)  | 264 x 165    |  2914 |    11989 |
-| Mandelbox Column (4D)    | 4D turn |    93 | 20 (53)   | 1200 x 750   |     4 |      793 |
-| Tesseract Dust (4D)      | 4D turn |   118 | 25 (58)   | 1200 x 750   |    25 |      538 |
-| 24-Cell Flake (4D)       | 4D turn |   169 | 38 (90)   | 900 x 563    |   516 |     1005 |
-| 600-Cell Vault (4D)      | 4D turn |   152 | 34 (87)   | 900 x 563    |   529 |      946 |
-| Hyper-Menger Sponge (4D) | 4D turn |   192 | 39 (90)   | 264 x 165    |   934 |     2686 |
-| Twisted Sponge (4D)      | 4D turn |   238 | 52 (119)  | 264 x 165    |  1323 |     4512 |
-| Hyperbox KIFS (4D)       | 4D turn |   485 | 130 (157) | 120 x 75     |  4396 |    17444 |
+| Octahedral Vault         | camera  |    87 | 26 (77)   | 1200 x 750   |    10 |      551 |
+| Metal Studio             | camera  |    97 | 23 (45)   | 1200 x 750   |     7 |      637 |
+| Mandelbulb               | camera  |    55 | 21 (31)   | 1200 x 750   |    17 |      538 |
+| Menger Sponge            | camera  |   103 | 32 (60)   | 1200 x 750   |    35 |      709 |
+| Mandelbox KIFS           | camera  |   359 | 59 (100)  | 264 x 165    |  1608 |     9207 |
+| Tesseract Dust (4D)      | camera  |    89 | 25 (40)   | 1200 x 750   |    16 |      499 |
+| Hyper-Menger Sponge (4D) | camera  |   109 | 41 (69)   | 1200 x 750   |   350 |      954 |
+| Twisted Sponge (4D)      | camera  |   191 | 84 (121)  | 480 x 300    |  1038 |     4404 |
+| Hyperbox KIFS (4D)       | camera  |   311 | 91 (218)  | 264 x 165    |  3002 |    12205 |
+| Mandelbox Column (4D)    | 4D turn |    53 | 22 (36)   | 1200 x 750   |    16 |      791 |
+| Tesseract Dust (4D)      | 4D turn |   113 | 26 (56)   | 1200 x 750   |    23 |      514 |
+| 24-Cell Flake (4D)       | 4D turn |   110 | 46 (100)  | 900 x 563    |   511 |     1003 |
+| 600-Cell Vault (4D)      | 4D turn |   113 | 38 (73)   | 900 x 563    |   518 |      882 |
+| Hyper-Menger Sponge (4D) | 4D turn |   113 | 48 (104)  | 900 x 563    |   560 |     1249 |
+| Twisted Sponge (4D)      | 4D turn |   214 | 83 (160)  | 360 x 225    |  1265 |     4354 |
+| Hyperbox KIFS (4D)       | 4D turn |   423 | 221 (505) | 480 x 300    |  3619 |    12449 |
 
-Light scenes begin small and grow for about a second; the heaviest shrink
-instead. Firefox is a little slower: 50 ms between pictures of the Menger Sponge,
-30 of the Octahedral Vault, 35 of Tesseract Dust and 64 of the Hyper-Menger
-Sponge under a moving camera, 39 of Tesseract Dust and 51 of the 600-Cell Vault
-in a 4D turn. No slower card was at hand to measure on.
+Pictures begin small and grow for about a second, as far as they stay quick
+enough; the heaviest two shapes try a few sizes first. Firefox is a little slower:
+40 ms between pictures of the Menger Sponge, 31 of the Octahedral Vault, 36 of
+Tesseract Dust and 52 of the Hyper-Menger Sponge under a moving camera, 37 of
+Tesseract Dust and 66 of the 600-Cell Vault in a 4D turn. No slower card was at
+hand to measure on.
 
 ### How close they are
 
@@ -246,14 +271,14 @@ steps of 0.002 radians, 800 x 500, a camera move first and then a 4D turn:
 | Scene               | Moving view | Ordinary light | A clip      | Finished pictures |
 | ------------------- | ----------- | -------------- | ----------- | ----------------- |
 | 600-Cell Vault (4D) | 2.39 / 2.46 | 2.15 / 2.03    | 1.09 / 1.46 | 1.33 / 1.59       |
-| Hyper-Menger Sponge | 3.34 / 3.34 | 3.49 / 3.19    | 1.52 / 1.78 | 1.79 / 1.96       |
-| Tesseract Dust      | 1.19 / 1.52 | 1.24 / 1.44    | 0.60 / 0.88 | 0.48 / 0.79       |
+| Hyper-Menger Sponge | 3.05 / 3.05 | 3.49 / 3.19    | 1.51 / 1.70 | 1.82 / 1.90       |
+| Tesseract Dust      | 1.13 / 1.43 | 1.24 / 1.44    | 0.58 / 0.85 | 0.47 / 0.76       |
 | 24-Cell Flake       | 2.30 / 2.09 | 2.59 / 1.75    | 1.11 / 1.06 | 0.87 / 0.95       |
 | Mandelbox Column    | 0.30 / 0.37 | 0.41 / 0.37    | 0.15 / 0.18 | 0.17 / 0.20       |
 
 A 4D turn was meant to shimmer at most 1.1 times as much as a camera move.
-Tesseract Dust (1.28) and Mandelbox Column (1.24) exceed that, and so do their
-finished pictures (1.65 and 1.14), each of which has light of its own from 512
+Tesseract Dust (1.26) and Mandelbox Column (1.24) exceed that, and so do their
+finished pictures (1.61 and 1.14), each of which has light of its own from 512
 paths a pixel. What is left is the shape's edges, which come and go in a turn.
 
 ## How close to exact light
@@ -262,24 +287,28 @@ paths a pixel. What is left is the shape's edges, which come and go in a turn.
 the exact shape. Mean difference per color channel in levels of 255, RX 7900
 XTX, 400 x 250, exact pictures of 128 to 400 paths:
 
-| Scene             | Normal view | 4x closer | 14 wheel clicks in |
-| ----------------- | ----------- | --------- | ------------------ |
-| Mandelbulb        | 0.22        | 1.63      | 1.89               |
-| Menger Sponge     | 0.87        | 1.95      | 1.35               |
-| Hyper-Menger (4D) | 0.13        | 0.72      | 1.64               |
-| Mandelbox         | 1.11        | 4.63      | 8.66               |
-| Menger cathedral  | 3.45        |           |                    |
-| Jerusalem Cube    | 0.34        |           |                    |
-| Gearworks         | 0.99        |           |                    |
-| Fold chain        | 0.90        |           |                    |
-| Icosahedron       | 2.90        |           |                    |
-| Sphairahedron orb | 0.17        |           |                    |
-| Pearls (4D)       | 0.18        |           |                    |
-| Rhombi lace       | 1.01        |           |                    |
-| Inside the vault  | 5.20        |           |                    |
+| Scene                     | Normal view | 4x closer | 14 wheel clicks in |
+| ------------------------- | ----------- | --------- | ------------------ |
+| Mandelbulb                | 0.22        | 1.63      | 1.89               |
+| Menger Sponge             | 0.53        | 1.95      | 1.35               |
+| Hyper-Menger Sponge (4D)  | 1.16        |           |                    |
+| Twisted Hyper-Menger (4D) | 0.13        | 0.72      | 1.64               |
+| Mandelbox                 | 1.11        | 4.63      | 8.66               |
+| Menger cathedral          | 4.18        |           |                    |
+| Jerusalem Cube            | 0.34        |           |                    |
+| Gearworks                 | 0.99        |           |                    |
+| Fold chain                | 0.90        |           |                    |
+| Icosahedron               | 2.90        |           |                    |
+| Sphairahedron orb         | 0.17        |           |                    |
+| Pearls (4D)               | 0.18        |           |                    |
+| Rhombi lace               | 1.01        |           |                    |
+| Inside the vault          | 5.20        |           |                    |
 
 The two interiors, where all light is bounced light, are the furthest off, and
-evenly so: the cathedral 3.3 levels darker, the vault 4.5 brighter.
+evenly so: the cathedral 3.9 levels brighter, the vault 4.5 darker. The normal
+views of the two sponges, the cathedral and the Jerusalem Cube were measured with
+the search by boxes, for both pictures. With balls the cathedral was off by as
+much; its smallest blocks were drawn as bumps then, and are square pits now.
 
 **Thin leaves come out too dark.** A leaf thinner than a cell is a cell thick in
 the copy, and narrow gaps between leaves are closed. At 240 x 150 the three fern
@@ -306,7 +335,7 @@ From the click on Surface to the finished picture, Chrome on an RX 7900 XTX,
 | 24-Cell Flake (4D)       |          3.6 s |      1.1 s |
 | Icosahedron              |         16.6 s |      1.2 s |
 | Menger Sponge            |         19.3 s |      1.0 s |
-| Hyper-Menger Sponge (4D) |         14.4 s |      2.5 s |
+| Hyper-Menger Sponge (4D) |         14.4 s |      1.3 s |
 | Twisted Sponge (4D)      |      over 25 s |      5.4 s |
 | Mandelbox KIFS           |      over 25 s |      7.4 s |
 | Hyperbox KIFS (4D)       |      over 25 s |     10.5 s |
@@ -322,15 +351,15 @@ Shaders compiled for the first time, in both lights: Mandelbulb 1.8 and 0.8 s,
 Menger Sponge 18.4 and 1.4 s, Hyper-Menger Sponge 13.6 and 3.1 s, 24-Cell Flake
 4.3 and 1.6 s.
 
-A new camera keeps the copy: a Mandelbulb is finished again 0.24 s after the
-last preview, the Hyper-Menger Sponge 1.5 s. More pixels cost the camera rays and
+A new camera keeps the copy: a Mandelbulb is finished again 0.3 s after the last
+preview, the Hyper-Menger Sponge 0.65 s. More pixels cost the camera rays and
 the light, never the copy:
 
 | Real light               | 800 x 500 | 2560 x 1440 | 3840 x 2160 |
 | ------------------------ | --------: | ----------: | ----------: |
 | Mandelbulb               |     0.7 s |       1.3 s |       2.0 s |
-| Menger Sponge            |     1.0 s |       2.8 s |       5.3 s |
-| Hyper-Menger Sponge (4D) |     2.5 s |       8.7 s |             |
+| Menger Sponge            |     1.0 s |       2.0 s |       3.8 s |
+| Hyper-Menger Sponge (4D) |     1.3 s |       3.7 s |       6.8 s |
 
 Firefox 159, 800 x 500, in both lights: Mandelbulb 2.0 and 1.1 s, Menger Sponge
 10.4 and 1.5 s, Hyper-Menger Sponge 15.2 and 3.2 s, 24-Cell Flake 4.1 and 1.5 s,
@@ -417,6 +446,7 @@ What they save at 800 x 500, whole picture, with the full searches first:
 | Icosahedron, camera rays          | 350 ms         | 238 ms      |
 | 24-cell, camera rays              | 556 ms         | 199 ms      |
 | Hyper-Menger, camera rays         | 1,487 ms       | 792 ms      |
+| The same, by boxes                |                | 332 ms      |
 | Hyperbox KIFS, a thick slice, all | never finished | 3.6 s       |
 
 All presets but two come out within 0.02 levels of the pictures the full
@@ -450,6 +480,14 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   With 1, 2 and 4 Hyperbox KIFS takes 27.9, 22.4 and 27.9 s at 1200 x 750, and
   50 s with rounds that grow until a job takes its full 30 ms. As it is it took
   21.5.
+- **Other ways through a crowd of blocks**, before they had a search of their
+  own. On that turning 4D room a picture took 92 ms. Collecting the rays that were
+  not done yet made it 107. To stop the search's check for pieces it had left out
+  early, 90; to leave out pieces that miss the slice, 91; to drop pieces too far
+  away on sight, 80; boxes for balls, 86. Without that check it took 29, and a
+  fifth of the picture was wrong. Longer strides and a coarser hit made the walls
+  swell. Boxes need no such check, and only that made them quick: 37 without it,
+  and 33 with the far pieces dropped.
 - **More light only for those cells of a clip that need it.** It saved a tenth
   of the time at most.
 - **Cells of a clip that remember their light when the shape turns**, as a moving
@@ -468,7 +506,7 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   (`gpu-bench/real-light.ts`). The light is compared at the GPU's own points: on
   a leaping estimate the two camera marches stop up to a hundredth of a unit
   apart, which light that sets out from the surface itself would show. Then the
-  searches above are asked for distances in eight small systems, 3D and 4D, and
+  searches above are asked for distances in twelve small systems, 3D and 4D, and
   compared with the CPU estimators (`gpu-bench/real-light-search.ts`). Worst
   seen on an RX 7900 XTX and on SwiftShader, and the limit:
 
@@ -496,7 +534,9 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | The same on average, where cells look large  | 0.042  | 0.1   |
 
   It takes 7 s on the card and 41 s on SwiftShader. Fourteen deliberate breaks
-  of the searches: thirteen are caught, and the other one is harmless. Five of
+  of the searches: thirteen are caught, and the other one is harmless. Nine of
+  the search by boxes: seven are caught. Of the others, one changes none of
+  20,000 distances and one leaves out blocks of a 20,000th of the shape. Five of
   the exact starts: four are caught, and the fifth changes the light by 0.05%.
   Twenty-two of the lit cells and the moving rays: nineteen are caught. One of
   the others moves a soft shadow's edge by a tenth of a cell. The last two need

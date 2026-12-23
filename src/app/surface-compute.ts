@@ -262,6 +262,7 @@ import {
   REAL_LIGHT_PATHS,
   resolveRealLightRig,
 } from "../fractal/real-light";
+import { blockTree, packBlocks } from "../fractal/block-de";
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
 import {
@@ -6837,6 +6838,9 @@ export class SurfaceComputeRenderer {
       const shape: RealLightShape = {
         code,
         maps: this.mapsBuf,
+        blocks: packBlocks(
+          isDescentTarget(target) ? blockTree(target.de) : null,
+        ),
         shadeMaps: this.shadeMapsBuf,
         lut: this.lutTex,
         sampler: this.lutSamp,

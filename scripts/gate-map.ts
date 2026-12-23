@@ -472,6 +472,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/fractal/block-de.ts",
       "src/fractal/real-light.ts",
       "src/fractal/real-light-gpu.ts",
       "src/fractal/real-light-cells.ts",

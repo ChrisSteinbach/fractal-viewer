@@ -125,6 +125,22 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   with: the build's `enclosure` on a plain system, else `balloonBall`. A
   lens system's ball is its origin-centred visible bound, and its legs
   place about the origin, so that ball is already exact there.
+- `block-de.ts` — SHAPES MADE OF BLOCKS (the sponges, Jerusalem Cube, Tesseract
+  Dust) searched by their boxes, in 3D and 4D with one text: a 3D shape is a 4D
+  one without end along w. `blockTree` recognises one. Every map only shrinks,
+  shifts and mirrors along the axes, and every corner of the shape's box belongs
+  to the shape, so a piece that is not followed any further can be taken for its
+  box. A tetrahedron leaves most of its box empty and keeps the search by balls,
+  as do turned and folded maps, kaleidoscopes, schedules, chaos, condensation
+  and thick 4D slices. `blockDistance` is the exact distance on every preset it
+  takes; it is the CPU version of `blockSearchWgsl`. REAL LIGHT ALONE USES IT:
+  its `affine` and `affine4` kernels carry both searches, and the `blockTree`
+  uniform (group 0, binding 13, `packBlocks`) says which one a shape gets. That
+  is up to the shape and not to the kernel, because a step on the Timeline may
+  change it. With balls the smallest blocks are drawn as bumps and with boxes as
+  square pits, so a leg that starts to turn such a shape changes that much at
+  its first step. Held to the CPU by `npm run bench:gpu -- --real-light-only`.
+  What it saves: `docs/surface-real-light.md`.
 - `balloon-ball.ts` — THE ONE BALLOON SPHERE. Points, Flame and Solid
   invert through Surface's own ball (`surfaceBalloonBall`: `balloonBall` /
   `balloonBall4` of a `boundsOnly` estimator build), never through the
