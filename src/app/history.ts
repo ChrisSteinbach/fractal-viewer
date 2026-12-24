@@ -77,8 +77,9 @@ export interface HistoryEntry {
    * 4D rotor drifts every tumble frame, which would defeat it even harder).
    * Optional because a caller may push a step with no pose (tests, or a future
    * non-camera caller); a `replaced` step with no pose falls back to
-   * auto-fitting the restored attractor. Ignored entirely for non-`replaced` (tweak) steps,
-   * which leave the live camera alone. */
+   * auto-fitting the restored attractor. A non-`replaced` (tweak) step leaves
+   * the live view alone, and reads only the 4D half, only where it brings a 4D
+   * scene back over a flat one. */
   pose?: ViewPose;
 }
 

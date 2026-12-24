@@ -227,6 +227,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   in a clip and against exact light, 3D and 4D.
 - `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
   authored, and the next preset starts clean, 3D and 4D.
+- `scripts/scene-restore.verify.mjs` — Undo, Redo and the collection bring back
+  the right view, 3D and 4D.
 - `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
   picking what is sharp, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps

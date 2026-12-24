@@ -175,14 +175,22 @@ const SLICE_MIDDLE_DEADBAND = 0.01;
 
 /** The point a cloud's slice slider has its zero on ({@link
  * FourDPose.sliceAnchor}): its bounds box's midpoint, with each coordinate
- * inside {@link SLICE_MIDDLE_DEADBAND} read as 0. Rounded to 1e-6 here, at
- * the one source, so a saved pose and the live view it was captured from
- * name the same plane and a save can't repaint a settled render. */
-export function sliceMiddle(boxCenter: Vec4, halfExtents: Vec4): Vec4 {
+ * inside {@link SLICE_MIDDLE_DEADBAND} read as 0. `inUse`, the middle the
+ * view measures from already, is kept within the same band: every cloud
+ * samples its shape anew, and an Undo must not move Surface's cut. Rounded to
+ * 1e-6 here, at the one source, so a saved pose and the live view it was
+ * captured from name the same plane and a save can't repaint a settled
+ * render. */
+export function sliceMiddle(
+  boxCenter: Vec4,
+  halfExtents: Vec4,
+  inUse: Vec4 = ORIGIN4,
+): Vec4 {
   const deadband = SLICE_MIDDLE_DEADBAND * Math.hypot(...halfExtents);
-  return boxCenter.map((v) =>
-    Math.abs(v) <= deadband ? 0 : Math.round(v * 1e6) / 1e6,
-  ) as Vec4;
+  return boxCenter.map((v, i) => {
+    if (Math.abs(v - inUse[i]) <= deadband) return inUse[i];
+    return Math.abs(v) <= deadband ? 0 : Math.round(v * 1e6) / 1e6;
+  }) as Vec4;
 }
 
 /**

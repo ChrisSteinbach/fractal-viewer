@@ -136,6 +136,16 @@ they say more.
 - `history.ts` — session-only undo/redo stacks (pure, tested).
 - `edit-session.ts` — burst-coalescing over `history.ts`: one undo checkpoint
   per slider drag + debounced save. All effects injected; pure, tested.
+  AN UNDO OR REDO OF AN EDIT LEAVES THE VIEW ALONE: the camera, the 4D turn and
+  slice, the speed of the motion, and the renderer. Its cloud lands as an edit
+  does and not as a replaced scene, because a replaced landing is a fresh visit,
+  which used to switch a 4D slice off, turn the shape and reset the speed. Only
+  a step over a replaced scene puts back the view that scene was left with. The
+  step says which it is through `load-hints.ts`, which also hands a step that
+  comes before the last one has landed what that one still owed (its renderer,
+  its view), and holds automatic motion while a renderer is on its way, so a
+  saved camera arrives as it was saved. Verified in a browser
+  (`scripts/scene-restore.verify.mjs`).
 - `collection.ts` — persistent multi-slot scene library (localStorage).
   `after(id)` is the drift slideshow's loop cursor. Entries carry optional
   `SavedSceneMode` (on the ENTRY, never inside `encoded`). `importScenes`

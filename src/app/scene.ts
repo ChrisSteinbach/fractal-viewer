@@ -3835,10 +3835,11 @@ export class FractalScene {
 
   /** The landed 4D cloud's slice zero (`four-d-view.ts`'s `sliceMiddle`),
    * read off the same box the cloud shader measures signed w in. A tiled
-   * cloud's box is the origin's own. */
-  fourDSliceMiddle(): Vec4 {
+   * cloud's box is the origin's own. `inUse` is the zero to keep if the cloud
+   * still agrees with it. */
+  fourDSliceMiddle(inUse?: Vec4): Vec4 {
     const b = this.fourDMaterial.uniforms.uBoxCenter4.value as THREE.Vector4;
-    return sliceMiddle([b.x, b.y, b.z, b.w], this.fourDHalfExtents);
+    return sliceMiddle([b.x, b.y, b.z, b.w], this.fourDHalfExtents, inUse);
   }
 
   /** The landed cloud's support in the rotated-w direction at the current

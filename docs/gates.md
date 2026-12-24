@@ -184,6 +184,14 @@ saved pose in Surface on playback. The camera is read from the persisted
 document after a `pagehide` flush. Fails 3 of 9 checks on the build where the
 fit ran on every entry (`surfaceFitOwed`, `docs/modules/app-runtime.md`).
 
+What brings a scene back (built app): `npm run build && npm run preview &` then
+`node scripts/scene-restore.verify.mjs`. With automatic motion on, in 3D and 4D:
+Undo and Redo of an edit leave the camera, the 4D turn and slice and the speed
+alone in all four renderers; two quick ones stay in the renderer; across a
+replaced scene each comes back as it was left, and so does a 4D scene that was
+made flat; a scene from the collection opens as it was saved. About a minute on
+SwiftShader. Policy: `src/app/load-hints.ts`.
+
 The continuous-motion timeline gate (not an npm script — it asserts what the
 frame-exact export hands the worker and the encoder): `npm run build && npm run
 preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a

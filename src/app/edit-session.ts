@@ -65,8 +65,9 @@ export interface EditSessionDeps {
    * restore never opens a burst — it handles the resulting bare save itself).
    * `pose` is the framing captured with the restored entry
    * — orbit camera plus, for a non-flat system, the 4D rotor/slice: the app
-   * restores it across a `replaced` step (instead of auto-fitting) and ignores
-   * it for a tweak step (which leaves the camera alone). */
+   * restores it across a `replaced` step (instead of auto-fitting). A tweak
+   * step leaves the live view alone (history.ts's `HistoryEntry.pose` names
+   * the one exception). */
   restore: (
     snapshot: string,
     replaced: boolean,

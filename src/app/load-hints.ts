@@ -51,14 +51,22 @@
  *   it always was: the fix draws the line at the load boundary, not inside
  *   the load's own tick.
  *
- * One await key covers all three hints because every arming site sits
- * immediately after an applyDecodedSnapshot/applyEdit that cleared all three
+ * One await key covers every hint because every arming site sits
+ * immediately after an applyDecodedSnapshot/applyEdit that cleared them all
  * on the load's behalf — at any moment the armed hints all belong to the same
  * load, and the clear that wiped the previous load's hints is the same call
  * that opened this load's window. The seed is the one hint consumed OUT of
  * the arrival handler (nextRenderSeed takes it at whichever session start
  * the mode hint triggers), so `takeSeed` stays unconditional, exactly as
  * before.
+ *
+ * A step back or forward says so here ({@link PendingLoadHints.expectStep}),
+ * for two reasons. A step over an edit in place must leave the view alone, so
+ * its request does not carry the `replaced` mark that starts a fresh visit;
+ * it never morphs, so the one request it sends is its landing all the same.
+ * And steps can outrun their clouds (a held Ctrl+Z): the next one supersedes
+ * a landing that still owed something, and takes it over
+ * ({@link PendingLoadHints.owedByStep}).
  *
  * Pure and DOM-free so the interleaving is pinned by unit tests — the
  * standing extraction discipline; main.ts keeps only the wiring.
@@ -74,6 +82,9 @@ export interface HintArrival {
   replaced: boolean;
 }
 
+/** A step back or forward: across a replaced scene, or over an edit in place. */
+export type HistoryStep = "step" | "inPlace";
+
 export class PendingLoadHints {
   private modeHint: RenderMode | null = null;
   private seedHint: number | null = null;
@@ -85,6 +96,11 @@ export class PendingLoadHints {
    * arrival's camera auto-fit. Its 4D half needs the landed cloud's bounds,
    * which is why it waits for the arrival rather than applying at click. */
   private viewHint: PresetView | null = null;
+  /** Which kind of step this load is, or null for any other load. */
+  private step: HistoryStep | null = null;
+  /** False once the awaited landing has come: without a worker it comes inside
+   * the apply, before anything is armed for it. */
+  private waiting = false;
   /** The request id the armed hints await — see the module doc. Stale (from
    * an older load) whenever nothing is armed, which is harmless: every take/
    * release no-ops on a null hint. */
@@ -102,6 +118,39 @@ export class PendingLoadHints {
    * reads "is the render this hold awaits still coming". */
   get mode(): RenderMode | null {
     return this.modeHint;
+  }
+
+  /**
+   * Whether the view the user is owed is already in place and only waits for
+   * its renderer: a document that brought its camera, or a step in place. It
+   * must reach that renderer as it stands, so automatic motion pauses until
+   * then. A preset does not count: its camera is still being fitted.
+   */
+  get viewWaits(): boolean {
+    return (
+      this.waiting &&
+      this.modeHint !== null &&
+      (this.poseArmed || this.step === "inPlace")
+    );
+  }
+
+  /**
+   * What the last step back or forward was still going to bring, for the next
+   * one to take over: the renderer, its seed and, `undefined` when none was
+   * coming, the 4D view. Null after any other load: a preset undone before it
+   * landed goes back to where the user was, not to the renderer it asked for.
+   */
+  get owedByStep(): {
+    mode: RenderMode | null;
+    seed: number | null;
+    pose: FourDPose | null | undefined;
+  } | null {
+    if (this.step === null) return null;
+    return {
+      mode: this.modeHint,
+      seed: this.seedHint,
+      pose: this.poseArmed ? this.poseHint : undefined,
+    };
   }
 
   /** Arm the render-mode hint. `null` is a real arm (onPreset passes
@@ -149,6 +198,21 @@ export class PendingLoadHints {
     return this.poseArmed ? (this.poseHint ?? undefined) : live;
   }
 
+  /** The load that just opened is a step back or forward (see the module doc).
+   * Said after its {@link clearAll} and before its request goes out. */
+  expectStep(step: HistoryStep): void {
+    this.step = step;
+  }
+
+  /** Whether `arrival` lands the awaited load: its own replaced request, or
+   * the only request of a step in place. */
+  private lands(arrival: HintArrival): boolean {
+    return (
+      arrival.id >= this.awaitId &&
+      (arrival.replaced || this.step === "inPlace")
+    );
+  }
+
   /**
    * Every edit/load path's "a fresh edit supersedes whatever was waiting":
    * applyEdit, applyDecodedSnapshot, and a manual render-mode switch — AND
@@ -166,6 +230,8 @@ export class PendingLoadHints {
     this.poseHint = null;
     this.poseArmed = false;
     this.viewHint = null;
+    this.step = null;
+    this.waiting = true;
     this.awaitId = this.nextRequestId();
   }
 
@@ -183,7 +249,7 @@ export class PendingLoadHints {
    * returns null AND leaves the hint armed for the real landing.
    */
   takeMode(arrival: HintArrival): RenderMode | null {
-    if (!arrival.replaced || arrival.id < this.awaitId) return null;
+    if (!this.lands(arrival)) return null;
     const mode = this.modeHint;
     this.modeHint = null;
     return mode;
@@ -193,7 +259,7 @@ export class PendingLoadHints {
    * {@link takeMode}'s exact gate: a stale replaced arrival returns null and
    * leaves the view armed for the real landing. */
   takeView(arrival: HintArrival): PresetView | null {
-    if (!arrival.replaced || arrival.id < this.awaitId) return null;
+    if (!this.lands(arrival)) return null;
     const view = this.viewHint;
     this.viewHint = null;
     return view;
@@ -228,7 +294,8 @@ export class PendingLoadHints {
    * waiting to land.
    */
   releasePose(arrival: HintArrival): void {
-    if (!arrival.replaced || arrival.id < this.awaitId) return;
+    if (!this.lands(arrival)) return;
+    this.waiting = false;
     this.poseHint = null;
     this.poseArmed = false;
   }

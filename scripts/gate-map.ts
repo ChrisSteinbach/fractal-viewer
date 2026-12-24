@@ -514,6 +514,25 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // Undo, Redo and the collection: the view each brings back, in every
+    // renderer, with automatic motion on (3D and 4D).
+    name: "scene-restore",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/collection.ts",
+      "src/app/edit-session.ts",
+      "src/app/four-d-view.ts",
+      "src/app/history.ts",
+      "src/app/load-hints.ts",
+      "src/app/orbit.ts",
+      "src/app/regen-scheduler.ts",
+      "src/app/rotor4.ts",
+      "src/app/transform-edit-effects.ts",
+      "src/app/ui.ts",
+    ],
+  },
+  {
     name: "surface-transport-invalidation",
     kind: "gate",
     cost: "full-render",
