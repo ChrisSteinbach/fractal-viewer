@@ -248,7 +248,7 @@ import type { FlameTilingOutcome } from "./point-tiling-outcome";
 import { voxelAccumBudgetBytes } from "./voxel-worker-core";
 import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
 import { CloudGenerator } from "./cloud-generator";
-import { PendingLoadHints } from "./load-hints";
+import { PendingLoadHints, type HistoryStep } from "./load-hints";
 import { SurfaceGridClient } from "./surface-grid-client";
 import { balloonClearsGridBox, surfaceGridSpec } from "../fractal/surface-grid";
 import type { SurfaceGrid } from "../fractal/surface-grid";
@@ -1904,7 +1904,7 @@ async function main(): Promise<void> {
     // collection's show keep running forever.
     if (!next) return false;
     editSession.beginEdit("replace");
-    applyDecodedSnapshot(next.snap, true, true, DRIFT_MORPH_MS);
+    applyDecodedSnapshot(next.snap, true, "morph", DRIFT_MORPH_MS);
     // Re-arm AFTER applyDecodedSnapshot, which clears the mode hint on
     // every load (a restored document must not trigger a stale preset hint —
     // this is not that: it's the show arming the entry's own display mode).
@@ -3207,7 +3207,7 @@ async function main(): Promise<void> {
     // Zero (the first step's cut, or a dip's) lands the document, the
     // background and both pose glides at once, under this leg's own seed.
     const morphMs = dip ? 0 : legMs;
-    applyDecodedSnapshot(snap, pose === undefined, true, morphMs, seed);
+    applyDecodedSnapshot(snap, pose === undefined, "morph", morphMs, seed);
     if (pose) cameraTween.glideToPose(pose, morphMs);
     // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
     // every load's behalf (the render-mode-hint pattern).
@@ -5101,6 +5101,7 @@ async function main(): Promise<void> {
     // releasePose below, discard) a pose the NEXT load is waiting to land
     // (load-hints.ts).
     const pendingPose = loadHints.poseFor(request);
+    let poseLanded = false;
     if (transition.resetFourD) {
       if (fourDTween.active) {
         // A timeline leg's rotor glide owns the view: the fresh-visit reset
@@ -5117,6 +5118,7 @@ async function main(): Promise<void> {
         // replaced request itself, so a morph's in-between arrivals can't
         // strand the terminal one pose-less.
         applyFourDPose(pendingPose);
+        poseLanded = true;
       } else {
         resetFourDView();
       }
@@ -5179,10 +5181,13 @@ async function main(): Promise<void> {
         () => cloudResultBalloonBall(request, result),
       );
       // A replaced landing brought (or will land) its own pose, or the
-      // fresh-visit reset: only an edit in place can outdate a saved anchor.
+      // fresh-visit reset: only an edit in place, or a step over one, can
+      // outdate a saved anchor.
       fourDView.landMiddle(
-        scene.fourDSliceMiddle(),
-        reshaped && !request.replaced,
+        scene.fourDSliceMiddle(
+          request.replaced ? undefined : fourDView.sliceAnchor,
+        ),
+        reshaped && !request.replaced && !poseLanded,
       );
       // setPoints4 dropped the previous cloud's color attribute; re-point the
       // shader at the CURRENT mode's source (re-baking for the baked modes).
@@ -11509,40 +11514,6 @@ async function main(): Promise<void> {
     applyActiveTransformEffect(plan, reuseGeometrySeed);
   }
 
-  /**
-   * Apply an already-decoded snapshot to the live app with
-   * whole-system-replacement semantics, the same path a boot-time
-   * hash/localStorage load takes. Any active flame/solid render is exited
-   * first (they are session-only overlays OF the document; the app "boots
-   * into the explorer" and so does a gallery load). Time travel exits too,
-   * but {@link restoreSnapshot} re-arms the mode it left so undo/redo lands
-   * back in the same renderer once the restored cloud arrives. View
-   * state stays live except where the restored document invalidates it: the
-   * selection is clamped/cleared exactly like removeTransform does, and the
-   * preset scaffold is cleared (preset-load decoration, not document
-   * state). `refit` re-frames the camera when the load is a whole-system
-   * replacement — symmetric with how the camera moved when that replacement
-   * was first applied; it rides the generation request so the fit happens
-   * when the restored cloud actually arrives.
-   *
-   * Cutting (or not) an undo checkpoint is the CALLER's business, not this
-   * function's: {@link restoreSnapshot} (EditSession's `restore`) must not
-   * checkpoint, while {@link loadEncodedScene} (a gallery load, a genuine
-   * user edit) checkpoints via `beginEdit("replace")` before calling in.
-   *
-   * So is morphing, via `morph`: a gallery load tweens the display to the
-   * restored system like a preset load does (regenerateReplaced), while
-   * time travel deliberately snaps — undo/redo should feel mechanical, and
-   * it avoids edit-session re-entrancy. The snap DISCARDS any in-flight
-   * morph rather than sending its terminal request: the replaced request
-   * below already covers the display with the restored document, and the
-   * terminal request's remembered `fit` could otherwise glide the camera
-   * away from a pose the caller is about to restore. `morphMs` stretches
-   * that tween for a collection drift leg, exactly like applyEdit's own
-   * `morphMs`; omitted, the click-feedback default governs. `morphSeed`
-   * pins the morph's generation seed for a timeline playback leg (see
-   * regenerateReplaced).
-   */
   /** A just-replaced document may have fewer maps (or no final lens) than
    * the selection points at: clear a selection that no longer exists. */
   function dropStaleSelection(): void {
@@ -11612,10 +11583,48 @@ async function main(): Promise<void> {
     scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
   }
 
+  /** How a decoded document arrives: tweened into the picture on screen, at
+   * once, or as a step back or forward, at once too. */
+  type DocumentArrival = "morph" | "snap" | HistoryStep;
+
+  /**
+   * Apply an already-decoded snapshot to the live app with
+   * whole-system-replacement semantics, the same path a boot-time
+   * hash/localStorage load takes. Any active flame/solid render is exited
+   * first (they are session-only overlays OF the document; the app "boots
+   * into the explorer" and so does a gallery load). Time travel exits too,
+   * but {@link restoreSnapshot} re-arms the mode it left so undo/redo lands
+   * back in the same renderer once the restored cloud arrives. View
+   * state stays live except where the restored document invalidates it: the
+   * selection is clamped/cleared exactly like removeTransform does, and the
+   * preset scaffold is cleared (preset-load decoration, not document
+   * state). `refit` re-frames the camera when the load is a whole-system
+   * replacement — symmetric with how the camera moved when that replacement
+   * was first applied; it rides the generation request so the fit happens
+   * when the restored cloud actually arrives.
+   *
+   * Cutting (or not) an undo checkpoint is the CALLER's business, not this
+   * function's: {@link restoreSnapshot} (EditSession's `restore`) must not
+   * checkpoint, while {@link loadEncodedScene} (a gallery load, a genuine
+   * user edit) checkpoints via `beginEdit("replace")` before calling in.
+   *
+   * So is the arrival: a gallery load tweens the display to the
+   * restored system like a preset load does (regenerateReplaced), while
+   * time travel deliberately snaps — undo/redo should feel mechanical, and
+   * it avoids edit-session re-entrancy. The snap DISCARDS any in-flight
+   * morph rather than sending its terminal request: the request
+   * below already covers the display with the restored document, and the
+   * terminal request's remembered `fit` could otherwise glide the camera
+   * away from a pose the caller is about to restore. `morphMs` stretches
+   * that tween for a collection drift leg, exactly like applyEdit's own
+   * `morphMs`; omitted, the click-feedback default governs. `morphSeed`
+   * pins the morph's generation seed for a timeline playback leg (see
+   * regenerateReplaced).
+   */
   function applyDecodedSnapshot(
     snap: SceneSnapshot,
     refit: boolean,
-    morph: boolean,
+    arrival: DocumentArrival,
     morphMs?: number,
     morphSeed?: number,
   ): void {
@@ -11637,6 +11646,9 @@ async function main(): Promise<void> {
     // its stale pose onto the NEXT non-flat visit. A timeline leg re-arms its
     // own glide right after.
     loadHints.clearAll();
+    if (arrival === "step" || arrival === "inPlace") {
+      loadHints.expectStep(arrival);
+    }
     fourDTween.cancel();
     // The balloon "Inflate" sweep is session-only replay motion over a
     // now-superseded document — the user just jumped states, so any in-flight
@@ -11661,7 +11673,7 @@ async function main(): Promise<void> {
     // target must still survive that gap after a load/undo lease is released.
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
     dropStaleSelection();
-    if (morph) {
+    if (arrival === "morph") {
       regenerateReplaced(morphFrom, refit, morphMs, morphSeed);
       // The backdrop crossfade: fade from the on-screen backdrop to the
       // restored document's over the same duration as the system morph — a
@@ -11676,7 +11688,9 @@ async function main(): Promise<void> {
       startBackgroundMorph(morphMs);
     } else {
       morphTween.finish();
-      regenerate(true, refit);
+      // A step over an edit in place is no fresh visit: unmarked, its landing
+      // leaves the turn, the slice and the speed of motion as they are.
+      regenerate(arrival !== "inPlace", refit);
       // Time travel snaps the backdrop with everything else (mechanical,
       // like the system snap just above).
       applyBackgroundNow();
@@ -11715,9 +11729,12 @@ async function main(): Promise<void> {
    * restored document's checkpoint-free debounced save on its own once this
    * returns (see edit-session.ts).
    *
-   * Camera handling matches how the framing moved when the step's edit was
-   * first applied: an ordinary parameter edit (`replaced` false) leaves it
-   * alone, while a step that crosses a whole-system replacement restores
+   * The view follows what the step's edit did to it when it was first applied.
+   * An ordinary edit (`replaced` false) left it alone, and so does the step:
+   * camera, 4D turn, slice and the speed of automatic motion stay as they are.
+   * Only an edit that made a 4D scene flat has no 4D view left to keep, so
+   * undoing it brings back the one that scene was last seen with. A step that
+   * crosses a whole-system replacement restores
    * the exact pre-replace `pose` the checkpoint captured out of band — the
    * same applyDecodedSnapshot-then-applyCameraPose shape as {@link
    * loadEncodedScene}. When that captured pose carries a 4D half (the
@@ -11807,25 +11824,33 @@ async function main(): Promise<void> {
     // re-entered when the restored cloud lands, through the same hint a
     // preset or .flame import uses. A Flame/Solid resume also reuses the
     // active seed, so stepping back to a document re-renders exactly the
-    // image it had rather than a resampled one.
-    const resumeMode = state.renderMode;
+    // image it had rather than a resampled one. A step whose cloud has not
+    // landed yet (a held Ctrl+Z) left Points on screen and owes all of this
+    // still; this one supersedes its landing and takes the debt over.
+    const owed = loadHints.owedByStep;
+    const resumeMode = owed?.mode ?? state.renderMode;
     const resumeSeed =
-      resumeMode === "flame"
+      owed?.seed ??
+      (resumeMode === "flame"
         ? activeFlameSeed
         : resumeMode === "solid"
           ? activeSolidSeed
-          : null;
+          : null);
     try {
       if (!snap) return; // can't happen: entries are encodeScene output
-      if (replaced && pose) {
-        applyDecodedSnapshot(snap, false, false);
-        applyCameraPose(pose.camera);
-        // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
-        // every load's behalf (the render-mode-hint pattern).
-        loadHints.armPose(pose.fourD ?? null);
+      // Poses are armed AFTER applyDecodedSnapshot, which clears the hint on
+      // every load's behalf (the render-mode-hint pattern).
+      if (replaced) {
+        applyDecodedSnapshot(snap, pose === undefined, "step");
+        if (pose) applyCameraPose(pose.camera);
+        loadHints.armPose(pose?.fourD ?? null);
+      } else if (owed?.pose !== undefined) {
+        // The view this edit was made in was itself still on its way.
+        applyDecodedSnapshot(snap, false, "step");
+        loadHints.armPose(owed.pose);
       } else {
-        applyDecodedSnapshot(snap, replaced, false);
-        if (replaced) loadHints.armPose(null);
+        applyDecodedSnapshot(snap, false, "inPlace");
+        if (!viewIs4D && pose?.fourD) loadHints.armPose(pose.fourD);
       }
       // Armed after the apply for the same reason as the pose above.
       if (resumeMode !== "points") {
@@ -11845,12 +11870,16 @@ async function main(): Promise<void> {
    * this scene is being looked at right now", shared by the persisted
    * document ({@link currentDocument}, whose `camera`/`fourD` fields this
    * deliberately mirrors) and the out-of-band capture onto each
-   * undo-history entry (the EditSession `pose` dep below).
+   * undo-history entry (the EditSession `pose` dep below). While a loaded
+   * document's cloud is on its way, the 4D half is the document's, not the
+   * outgoing picture's.
    */
   function viewPose(): ViewPose {
     return {
       camera: cameraPose(),
-      fourD: viewIs4D ? fourDPoseForDocument() : undefined,
+      fourD: loadHints.poseForDocument(
+        viewIs4D ? fourDPoseForDocument() : undefined,
+      ),
     };
   }
 
@@ -11885,12 +11914,7 @@ async function main(): Promise<void> {
    * instead.
    */
   function currentDocument(): SceneSnapshot {
-    const live = viewPose();
-    return {
-      ...toSnapshot(state),
-      ...live,
-      fourD: loadHints.poseForDocument(live.fourD),
-    };
+    return { ...toSnapshot(state), ...viewPose() };
   }
 
   function evolutionComparisonHistoryEndpoints(): EvolutionComparisonEndpoint[] {
@@ -11976,7 +12000,7 @@ async function main(): Promise<void> {
   async function loadSceneSnapshot(
     snap: SceneSnapshot,
     reconcileAfter = true,
-    morph = true,
+    arrival: DocumentArrival = "morph",
   ): Promise<boolean> {
     const ticket = ++sceneLoadTicket;
     const baseline = encodeScene(toSnapshot(state));
@@ -12030,7 +12054,7 @@ async function main(): Promise<void> {
     editSession.beginEdit("replace");
     evolutionReconciliationPaused = true;
     try {
-      applyDecodedSnapshot(snap, snap.camera === undefined, morph);
+      applyDecodedSnapshot(snap, snap.camera === undefined, arrival);
       if (snap.camera) applyCameraPose(snap.camera);
       // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
       // every load's behalf (the render-mode-hint pattern).
@@ -13381,7 +13405,7 @@ async function main(): Promise<void> {
             ? endpoint.node.snapshot
             : endpoint.snapshot) as SceneSnapshot,
           false,
-          evolutionComparisonAnimate,
+          evolutionComparisonAnimate ? "morph" : "snap",
         ),
       )
       .then((result) => {
@@ -13445,7 +13469,7 @@ async function main(): Promise<void> {
         loadSceneSnapshot(
           node.snapshot as SceneSnapshot,
           false,
-          evolutionComparisonAnimate,
+          evolutionComparisonAnimate ? "morph" : "snap",
         ),
       )
       .then((result) => {
@@ -15860,7 +15884,7 @@ async function main(): Promise<void> {
       void loadSceneSnapshot(
         createSurfaceLightingStarter(id, portrait),
         true,
-        false,
+        "snap",
       ).then((loaded) => {
         if (!loaded) return;
         loadHints.armMode("surface");
@@ -16380,7 +16404,9 @@ async function main(): Promise<void> {
    * is in flight it owns the rotor — the tumble stands aside instead of
    * composing on top and jittering the approach — and the slice uniforms
    * follow the glide's per-frame center lerp; the tumble resumes on the
-   * frame after the glide lands (fourDView.tick is a no-op while paused).
+   * frame after the glide lands (fourDView.tick is a no-op while paused). It
+   * also waits while a view already in place is on its way back into its
+   * renderer (loadHints.viewWaits).
    * Shared by the explorer's 4D frame path and the 4D surface render's
    * live-pose push — the two per-frame consumers of the pose, each pushing
    * to its own shader afterwards.
@@ -16396,7 +16422,11 @@ async function main(): Promise<void> {
       // sync (applyFourDPose via the pending pose hint) only covers legs
       // whose cloud landed after the glide had already finished.
       if (!fourDTween.active) syncFourDSliceUi();
-    } else if (!evolutionModalOpen && !backdropCaptureHold) {
+    } else if (
+      !evolutionModalOpen &&
+      !backdropCaptureHold &&
+      !loadHints.viewWaits
+    ) {
       fourDView.tick(dt);
     }
   }
@@ -16867,6 +16897,7 @@ async function main(): Promise<void> {
       autoOrbitOn &&
       !evolutionModalOpen &&
       !backdropCaptureHold &&
+      !loadHints.viewWaits &&
       !gestures.gestureActive() &&
       !cameraTween.poseGliding
     ) {

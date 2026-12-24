@@ -2224,10 +2224,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   (paused when the OS asks for reduced motion, until an explicit opt-in) and
   resets to that preference only when the system flips from non-flat to flat
   or a whole new flat system replaces it — never on a later edit, so a paused
-  or re-sped orbit survives ordinary parameter tweaks. The camera angle itself
-  is **Saved view** framing: it is captured with links, scene files, Collection
-  entries and Timeline keyframes, without turning camera motion into undoable
-  scene edits.
+  or re-sped orbit survives ordinary parameter tweaks and undoing them. The
+  camera angle itself is **Saved view** framing: it is captured with links,
+  scene files, Collection entries and Timeline keyframes, without turning camera
+  motion into undoable scene edits.
 
   The flat turntable also stays live in **Solid**: its world-space voxel
   accumulation is independent of the inspection camera. **Surface** keeps the
@@ -2376,7 +2376,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   view resets when the system flips from flat to non-flat, or a preset /
   Surprise Me replaces it; a loaded Saved view restores its pose over that
   baseline. A later parameter edit never resets it, so an in-progress
-  tumble/slice survives ordinary tweaks. See
+  tumble/slice survives ordinary tweaks and undoing them. See
   [4d-exploration.md](4d-exploration.md) for the design.
 
 ### ◇ Glass

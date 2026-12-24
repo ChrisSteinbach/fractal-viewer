@@ -90,6 +90,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  "scene-restore": {
+    script: "scene-restore.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-chaos": {
     script: "surface-chaos.verify.mjs",
     modeFlag: "--mode",

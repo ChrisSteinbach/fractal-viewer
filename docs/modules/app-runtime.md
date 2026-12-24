@@ -410,7 +410,9 @@ they say more.
   browser preference and speed is session-only. During non-flat Flame/Solid,
   manual endpoints are sent to the active worker once on release or after the
   interaction quiet period; automatic tumble stays parked. `FourDTween` is
-  the directed pose glide (rotor slerp + slice lerp).
+  the directed pose glide (rotor slerp + slice lerp). `sliceMiddle` keeps the
+  middle in use while a new cloud agrees with it to within sampling noise:
+  every cloud samples its shape anew, and an Undo would move Surface's cut.
 - `rotor4.ts` — SO(4) rotation as renormalizable unit-quaternion pair
   (`RotorPair`); `slerpRotorPair` + `normalizeRotorPair`.
 - `recorder.ts` / `mp4-duration.ts` / `webm-duration.ts` — video capture:

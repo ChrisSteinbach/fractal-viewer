@@ -838,6 +838,22 @@ describe("sliceMiddle", () => {
       sliceMiddle([-0.004, 0.002, 0.009, -0.01], [1.3, 1.3, 1.3, 1.3]),
     ).toEqual([0, 0, 0, 0]);
   });
+
+  it("keeps the middle in use when the same shape is sampled anew", () => {
+    expect(
+      sliceMiddle(
+        [0.003, 0, -0.002, 0.3668],
+        [0.9, 0.9, 0.9, 0.625],
+        [0, 0, 0, 0.373],
+      ),
+    ).toEqual([0, 0, 0, 0.373]);
+  });
+
+  it("leaves the middle in use once the shape has moved off it", () => {
+    expect(
+      sliceMiddle([0, 0, 0, 0.41], [0.9, 0.9, 0.9, 0.625], [0, 0, 0, 0.373]),
+    ).toEqual([0, 0, 0, 0.41]);
+  });
 });
 
 describe("tumbleRotor", () => {
