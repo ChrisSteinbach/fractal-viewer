@@ -531,6 +531,9 @@ result is serialized to a compact `v1=<base64url>` payload and written to both
 the URL hash (`history.replaceState`, so edits don't pile up in the back-button
 stack) and `localStorage`, debounced so slider drags don't thrash. On load the
 hash wins over storage — a pasted link beats the last locally saved document.
+A hash that changes under the running page, by a link pasted into the tab or by
+Back and Forward, makes the browser load nothing: `address-scenes.ts` names the
+scene and `main.ts` loads it like one from the collection.
 
 `decodeScene` is the one place that ingests untrusted input (a URL someone
 pastes), so it is a strict, **never-throwing** boundary: it rejects an unknown

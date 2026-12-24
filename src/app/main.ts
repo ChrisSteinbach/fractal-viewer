@@ -248,6 +248,7 @@ import type { FlameTilingOutcome } from "./point-tiling-outcome";
 import { voxelAccumBudgetBytes } from "./voxel-worker-core";
 import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
 import { CloudGenerator } from "./cloud-generator";
+import { AddressScenes } from "./address-scenes";
 import { PendingLoadHints, type HistoryStep } from "./load-hints";
 import { SurfaceGridClient } from "./surface-grid-client";
 import { balloonClearsGridBox, surfaceGridSpec } from "../fractal/surface-grid";
@@ -868,6 +869,8 @@ interface SurfaceStateProbe {
 
 declare global {
   interface Window {
+    /** The Navigation API, where the browser has it. lib.dom does not yet. */
+    navigation?: { currentEntry: NavigationHistoryEntry | null };
     __surfaceState?: () => SurfaceStateProbe;
     /** `?surfacetrace`'s ring buffer of frame-loop trace lines —
      * see setSurfaceComputeTrace. Diagnostics only, absent unless the URL
@@ -1482,6 +1485,10 @@ async function main(): Promise<void> {
     autoMotionUserChoice = viewerPrefs.autoMotion;
   }
   ui.setAutoMotionToggle(autoMotionEnabled());
+  // The first 4D scene of a flat visit may bring its own view (a link, a saved
+  // scene). It lands without the fresh-visit reset, which would tell the tumble
+  // of the choice, and used to turn by itself with motion switched off.
+  fourDView.tumbleOn = autoMotionEnabled();
 
   // The surface preview tier under user control: `false` means invalidations
   // never trace the cheap preview — the pane freezes on its last frame while
@@ -12071,6 +12078,24 @@ async function main(): Promise<void> {
     const snap = decodeScene(encoded);
     return snap ? loadSceneSnapshot(snap) : false;
   }
+
+  // A link pasted into this tab, Back and Forward: the same undoable load as a
+  // scene from the collection, the view with it. See address-scenes.ts.
+  const addressScenes = new AddressScenes(
+    () => window.navigation?.currentEntry?.key,
+  );
+  window.addEventListener("popstate", () => {
+    const { hash } = window.location;
+    const scene = addressScenes.follow(hash, encodeScene(currentDocument()));
+    if (scene) {
+      // Before any local mesh is read: a running show would change the scene
+      // under the load, which then refuses.
+      stopShows({ notify: true });
+      void loadSceneSnapshot(scene);
+    } else if (hash.startsWith("#v1=")) {
+      ui.flashToast("That link is damaged. The scene stays as it was.");
+    }
+  });
 
   function customMeshIdsForEncodedScenes(
     encodedScenes: readonly string[],

@@ -2435,6 +2435,10 @@ moment. So:
 
 - **Copy the address bar to share a fractal.** Opening that link recreates the
   exact system; a pasted link takes priority over any locally saved scene.
+- **Paste a link into a tab that already shows a scene.** The new scene and its
+  view arrive without a reload, in Points, one Undo away from what was there.
+  Back and Forward return to each scene as it was left. An address that names no
+  scene changes nothing, and a damaged link says so.
 - **Reloads restore your last scene** even without a link, from `localStorage`.
 - **Keep more than one with the Collection.** ★ Save to collection stores any
   number of systems in a persistent gallery; reload one from ▦ Gallery — the

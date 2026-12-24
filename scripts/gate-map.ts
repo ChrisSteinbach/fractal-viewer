@@ -514,12 +514,13 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
-    // Undo, Redo and the collection: the view each brings back, in every
-    // renderer, with automatic motion on (3D and 4D).
+    // Undo, Redo, the collection and a changed address: the scene and the view
+    // each brings back (3D and 4D).
     name: "scene-restore",
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/address-scenes.ts",
       "src/app/collection.ts",
       "src/app/edit-session.ts",
       "src/app/four-d-view.ts",

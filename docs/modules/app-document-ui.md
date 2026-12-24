@@ -116,6 +116,20 @@ they say more.
   only when present/finite and decode without coercion; family resolvers own
   defaults/domain. A post encodes only when present and non-identity as the
   strict 12-number `[m0..m8,tx,ty,tz]` wire. Absence stays byte-identical.
+- `address-scenes.ts` — the scene to show after the address changed in the same
+  tab: a pasted link, Back and Forward. The browser reloads nothing then, and the
+  page used to go on showing the old scene under the new address. A NEW ENTRY IS
+  WHAT ITS LINK SAYS, AN ENTRY GONE BACK TO IS WHAT IT SHOWED WHEN IT WAS LEFT:
+  the address of the latter lacks whatever was not saved (a camera turned by
+  hand), and that of a first visit or of a scene with local meshes names no scene
+  at all. The entry on screen again is its own link, opened once more, and gets
+  what that says. The memory is per page and keyed by the browser's own key for
+  the entry (Navigation API); without one, and after a reload, the address
+  decides. `popstate` and not `hashchange`: it runs in the task that changes the
+  address, before a save on its timer could write the old scene over the new one.
+  Our own saves replace the address in silence, so nothing loops. A damaged link
+  leaves the scene and says so. Pure, tested; in the browser:
+  `scripts/scene-restore.verify.mjs`.
 - `viewer-prefs.ts` — per-browser preferences under their own
   `fractal-viewer:prefs` localStorage key, deliberately OUTSIDE the scene
   document: a pref belongs to the person at this browser, so it

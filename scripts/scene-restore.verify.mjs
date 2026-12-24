@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/** Built-app gate for what brings a scene back: Undo and Redo, and the
- * collection (policy: src/app/load-hints.ts; wiring: main.ts).
+/** Built-app gate for what brings a scene back: Undo and Redo, the collection,
+ * and an address that changes in the tab (policy: src/app/load-hints.ts and
+ * src/app/address-scenes.ts; wiring: main.ts).
  *
  * With automatic motion on, as most visitors have it, in 3D and in 4D:
  *   1. Undo of an ordinary edit leaves the view alone in every renderer: the
@@ -13,9 +14,18 @@
  *   5. a scene opened from the collection arrives in its renderer with the
  *      view it was saved with.
  *
+ * With motion off, so that whole documents can be compared, links between 3D
+ * and 4D scenes, by the browser's own navigation and without a reload:
+ *   6. a pasted link shows its scene, and the address goes on naming it;
+ *   7. Back and Forward show every scene as it was left, the first visit's too,
+ *      and the link of the scene on screen, opened again, what it says;
+ *   8. of three links at once the last one stays;
+ *   9. an address without a scene, or with a damaged one, changes nothing;
+ *  10. an edit adds no history entry, and Undo goes back past the link.
+ *
  *   npm run build && npm run preview &
  *   node scripts/scene-restore.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3D|4D]
+ *     [--only=3D|4D|links]
  */
 import assert from "node:assert/strict";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
@@ -52,7 +62,7 @@ const SPEED = { "3D": "autoOrbitSpeed", "4D": "fourDTumbleSpeed" };
 
 /** Everything goes through the page's own controls but not the pointer: on
  * this small picture, small for speed, the panel starts closed. */
-async function open(browser) {
+async function open(browser, reducedMotion = "no-preference") {
   const app = await openApp(browser, {
     url,
     // Never the WebGL tracer in 4D on a real card: it has page-faulted an AMD
@@ -60,10 +70,14 @@ async function open(browser) {
     query: "surfacecompute",
     contextOptions: {
       viewport: { width: 420, height: 300 },
-      reducedMotion: "no-preference",
+      reducedMotion,
     },
   });
   app.page.setDefaultTimeout(20_000);
+  // It covers half of a picture this small, and a drag there turns nothing.
+  await app.page.evaluate(() => {
+    document.getElementById("help").style.display = "none";
+  });
   return app;
 }
 
@@ -86,11 +100,19 @@ const set = (page, selector, value) =>
   );
 
 /** The document a visitor would share now, the live view in it. Reading it
- * also ends the edit in progress, as leaving the page would. */
-async function documentNow(page) {
-  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  return page.evaluate(READ_DOCUMENT);
-}
+ * also ends the edit in progress, as leaving the page would. The address is
+ * caught on its way to the browser and stays as it is. */
+const documentNow = (page) =>
+  page.evaluate(() => {
+    let address = "";
+    history.replaceState = (_state, _title, to) => {
+      address = to;
+    };
+    window.dispatchEvent(new Event("pagehide"));
+    delete history.replaceState;
+    const wire = address.replace(/^#v1=/, "");
+    return JSON.parse(atob(wire.replace(/-/g, "+").replace(/_/g, "/")));
+  });
 
 const modeNow = (page) => page.evaluate(() => window.__surfaceState().mode);
 
@@ -152,12 +174,15 @@ const speed = (page, dim) =>
 
 /** Turn the shape by hand: the camera in 3D, the 4D turn with Shift. */
 async function turnByHand(page, dim, dx, dy) {
+  const before = view(await documentNow(page));
   if (dim === "4D") await page.keyboard.down("Shift");
   await page.mouse.move(150, 160);
   await page.mouse.down();
   await page.mouse.move(150 + dx, 160 + dy, { steps: 5 });
   await page.mouse.up();
   if (dim === "4D") await page.keyboard.up("Shift");
+  const after = view(await documentNow(page));
+  assert(!sameJson(before, after), `${dim}: the drag turned nothing`);
 }
 
 function assertSameView(actual, expected, where, turning = false) {
@@ -312,6 +337,153 @@ async function fromTheCollection(page, dim, scenes) {
   log(`${dim}: a scene from the collection opens as it was saved`);
 }
 
+/** What the links name: three shapes with a point count and a view of their
+ * own. */
+async function makeLinks(page) {
+  const links = {};
+  for (const [i, [key, dim]] of [
+    ["menger", "3D"],
+    ["pentatope", "4D"],
+    ["spiral", "3D"],
+  ].entries()) {
+    await preset(page, key);
+    await set(page, "#numPointsSlider", 3 + i);
+    if (dim === "4D") {
+      await set(page, "#fourDSliceToggle", true);
+      await set(page, "#fourDSliceSlider", 0.35);
+    }
+    await turnByHand(page, dim, 30 + 20 * i, 10);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    links[key] = {
+      hash: await page.evaluate(() => location.hash),
+      document: await page.evaluate(READ_DOCUMENT),
+    };
+  }
+  return links;
+}
+
+/** Put another address over the one in this tab, as a visitor does. */
+const paste = (page, hash) => page.goto(page.url().replace(/#.*/, "") + hash);
+
+/** The scene has landed, and its document, the view included, is `expected`,
+ * on screen and in the address. */
+async function assertShows(page, expected, where) {
+  await page
+    .waitForFunction(
+      (count) =>
+        document.getElementById("pointCount").textContent ===
+        `${count.toLocaleString()} pts`,
+      expected.numPoints,
+    )
+    .catch(async () => {
+      const found = await page.evaluate(
+        () => document.getElementById("pointCount").textContent,
+      );
+      assert.fail(`${where}: ${expected.numPoints} points, not "${found}"`);
+    });
+  await page.waitForTimeout(500);
+  for (const [what, found] of [
+    ["picture", await documentNow(page)],
+    ["address", await page.evaluate(READ_DOCUMENT)],
+  ]) {
+    const wrong = Object.keys({ ...expected, ...found }).filter(
+      (key) => !sameJson(found?.[key] ?? null, expected[key] ?? null),
+    );
+    assert.deepEqual(wrong, [], `${where}: the ${what} differs`);
+  }
+  assert.equal(await modeNow(page), "points", where);
+}
+
+async function addresses() {
+  const browser = await launchSurfaceBrowser(mode);
+  try {
+    const maker = await open(browser, "reduce");
+    const links = await makeLinks(maker.page);
+    await maker.context.close();
+
+    const { page, errors } = await open(browser, "reduce");
+    await page.evaluate(() => {
+      window.__sameTab = true;
+    });
+    await turnByHand(page, "3D", 60, 20);
+    const first = await documentNow(page);
+    assert.equal(await page.evaluate(() => location.hash), "", "no scene yet");
+
+    await paste(page, links.pentatope.hash);
+    await assertShows(page, links.pentatope.document, "a 4D link over 3D");
+    await turnByHand(page, "4D", 25, -15);
+    const left = await documentNow(page);
+    await enter(page, "solid");
+    await paste(page, links.menger.hash);
+    await assertShows(page, links.menger.document, "a 3D link over 4D Solid");
+    await paste(page, links.spiral.hash);
+    await assertShows(page, links.spiral.document, "a 3D link over 3D");
+    log(
+      "links: each shows its scene in the same tab, and the address names it",
+    );
+
+    await page.goBack();
+    await assertShows(page, links.menger.document, "Back to 3D");
+    await turnByHand(page, "3D", 25, -15);
+    await page.evaluate(() => location.assign(location.href));
+    await assertShows(page, links.menger.document, "its own link again");
+    await page.goBack();
+    await assertShows(page, left, "Back to 4D, turned by hand");
+    await page.goBack();
+    await assertShows(page, first, "Back to the first visit");
+    await page.goForward();
+    await assertShows(page, left, "Forward to 4D");
+    log(
+      "links: Back and Forward show every scene as it was left, its own link afresh",
+    );
+
+    await page.evaluate(
+      (hashes) => {
+        for (const hash of hashes) location.hash = hash;
+      },
+      ["menger", "pentatope", "spiral"].map((key) => links[key].hash),
+    );
+    await assertShows(page, links.spiral.document, "three links at once");
+    for (const [hash, says] of [
+      ["#about", ""],
+      ["#v1=eyJ0cmFuc2Zvcm1z", "That link is damaged"],
+    ]) {
+      await paste(page, hash);
+      await page.waitForTimeout(500);
+      assert(
+        sameJson(await documentNow(page), links.spiral.document),
+        `${hash}: the scene stays`,
+      );
+      assert.equal(await page.evaluate(() => location.hash), hash);
+      const toast = await page.evaluate(() => {
+        const { classList, textContent } = document.getElementById("toast");
+        return classList.contains("hidden") ? "" : textContent;
+      });
+      assert(says ? toast.includes(says) : !toast, `${hash}: said "${toast}"`);
+    }
+    log("links: the last of three stays, and an address without a scene waits");
+
+    const entries = await page.evaluate(() => history.length);
+    await set(page, "#pointSizeSlider", 2);
+    await assertShows(
+      page,
+      { ...links.spiral.document, pointSize: 2 },
+      "an edit",
+    );
+    assert.equal(await page.evaluate(() => history.length), entries, "entries");
+    await undo(page);
+    await assertShows(page, links.spiral.document, "Undo of the edit");
+    await undo(page);
+    await assertShows(page, links.pentatope.document, "Undo of the link");
+    log("links: an edit adds no entry, and Undo goes back past the link");
+
+    assert(await page.evaluate(() => window.__sameTab), "the page reloaded");
+    assert.deepEqual(errors, [], "links: no page or shader errors");
+  } finally {
+    await browser.close();
+  }
+}
+
 async function restores(dim, scenes) {
   const browser = await launchSurfaceBrowser(mode);
   try {
@@ -335,13 +507,15 @@ async function restores(dim, scenes) {
 
 await guardFreshDist({ url });
 // Side by side, each in a browser of its own: on a software renderer one
-// half's queued Surface work would hold up the other.
+// part's queued Surface work would hold up the others.
+const parts = {
+  "3D": () => restores("3D", ["menger", "spiral"]),
+  "4D": () => restores("4D", ["pentatope", "sixteenCell"]),
+  links: addresses,
+};
 await Promise.all(
-  Object.entries({
-    "3D": ["menger", "spiral"],
-    "4D": ["pentatope", "sixteenCell"],
-  })
-    .filter(([dim]) => !only || only === dim)
-    .map(([dim, scenes]) => restores(dim, scenes)),
+  Object.keys(parts)
+    .filter((part) => !only || only === part)
+    .map((part) => parts[part]()),
 );
 log("PASS");
