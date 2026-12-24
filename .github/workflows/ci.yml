@@ -77,9 +77,10 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    # Sized for the nightly run, the only one that still pays for coverage over
-    # every file: measured 13.5min mean, 16.4 max.
-    timeout-minutes: 20
+    # A pull request or a push takes up to 9min. The nightly run alone pays for
+    # coverage over every file: measured 16min mean, 19 max, and it differs by
+    # 40% from runner to runner.
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 20 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:changed": "node scripts/test-select.ts",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --testTimeout=30000",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/app/sw && tsc --noEmit -p scripts",
     "lint": "tsc --noEmit && tsc --noEmit -p src/app/sw && tsc --noEmit -p scripts && eslint --cache src/ \"scripts/**/*.ts\" && stylelint \"src/**/*.css\" && prettier --check --cache .",
     "lint:fix": "eslint src/ \"scripts/**/*.ts\" --fix && stylelint \"src/**/*.css\" --fix && prettier --write .",
