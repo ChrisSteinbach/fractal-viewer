@@ -29,9 +29,9 @@
  *      view and reproduce the pre-reload canvas frame BYTE FOR BYTE in the
  *      SCENE REGION (the panel is painted over the canvas, and its rows are
  *      not part of the render). The reload is forced through a unique query
- *      key: a URL differing only in its FRAGMENT never reloads, and the app
- *      reads the scene hash exactly once at boot — without the key this gate
- *      would silently measure the live session twice.
+ *      key: a URL differing only in its FRAGMENT never reloads, and one that
+ *      names the scene already open changes nothing — without the key this
+ *      gate would silently measure the live session twice.
  *      THIS CORRECTS THE NOTE THE THICKNESS WORK WAS PARKED WITH ("thickness
  *      is session view state and is NOT in the document; a reload keeps the
  *      scene/pose but not thickness"): MEASURED, the link carries 0.2 and the
@@ -40,16 +40,24 @@
  *      (`resetFourDView`) — the session-visible half of that note — but a
  *      shared scene's reload is the pose path, and the pose carries it.
  *
- *   2. CAPTURE CARRIES THE THICK RENDER. Three Save-PNGs, all through the
- *      same export pipeline (a canvas screenshot is NOT comparable to an
- *      export: the export enables depth of field after settle and never
- *      carries the panel — MEASURED 2.2-2.4/255 mean distance between the
- *      same render's export and its canvas): the explorer's capture, the
- *      h = 0 surface capture, and the h = 0.2 surface capture. The thick
- *      capture must differ from the h = 0 one (the slab reached the export)
- *      and must be closer to it than to the explorer's capture, by a factor
- *      of two — a wrong-subject export or a slab-less one fails both.
- *      MEASURED at radius 1.6: thick-vs-zero 0.105, thick-vs-explorer 0.515.
+ *   2. CAPTURE CARRIES THE THICK RENDER. Three Save-PNGs: the explorer's,
+ *      the h = 0 surface's and the h = 0.2 surface's. The shape in the thick
+ *      one must cover the pixels it covers on screen, and the shapes in the
+ *      other two must not. An export centers the scene in the whole picture
+ *      and the screen in the part left of the panel, so the two are the same
+ *      picture moved sideways by half of what the panel takes.
+ *      MEASURED (AMD RX 7900 XTX, 2026-12-24) as pixels both cover over
+ *      pixels either covers: thick 1.0000 (9005 on screen, the ray census of
+ *      h = 0.2), h = 0 0.0168, explorer 0.0051.
+ *
+ *      IT ASKS ABOUT THE OUTLINE, NOT THE BRIGHTNESS, for a reason. The row
+ *      used to compare 64x64 grey averages of the three exports with each
+ *      other: thick had to sit twice as close to h = 0 as to the explorer
+ *      (0.105 against 0.515 in September). Every fix of the light on this
+ *      shape moved that: 0.577 against 1.163 once thick slices of curved
+ *      folds got their shade back, 0.921 against 1.494 once sparse folds got
+ *      correct normals, and there it failed a right picture. The build before
+ *      the second fix reads the same 1.0000 / 0.0168 / 0.0051 here.
  *
  *   3. ENGINE AND PANEL, on every phase: the thickness row is ENABLED, every
  *      settle COMPLETES (the settle latch, not "pixels stopped moving"), and
@@ -62,9 +70,8 @@
  * session-only), rebuilt, same gate: the reload row FAILS —
  * `carriedThickness=0`, the slider comes back at 0, and the scene-region
  * identity reads 1.9542% changed / max 145, i.e. the h = 0 frame. The
- * capture row's own non-vacuity is its first assertion: an export that
- * ignored the slab makes `thick-vs-zero` exactly 0 and fails, and a
- * wrong-subject export lands at `thick-vs-points` 0 instead.
+ * capture row FAILS on an export traced at half-thickness 0 (thick 0.0168)
+ * and on one that keeps the panel's sideways shift (thick 0.0000).
  *
  * Exit 0 = every assertion held. Exit 1 = harness/setup failure. Exit 3 = a
  * real failure (the numbers are printed either way).
@@ -80,8 +87,8 @@
  * asked of fast frames compared against fast frames of the same build (the
  * three exports band under the same cap, all three alike). The identity
  * bar (`maxDelta === 0`) compares two same-tier renders, and the capture
- * comparisons are 64px-grayscale distances and a RATIO — tier-free by
- * construction; the settle latch is untouched. THE PILOT: one
+ * row's bar leaves room for the coarser screen picture (thick 0.9623 fast,
+ * 1.0000 full, against 0.9); the settle latch is untouched. THE PILOT: one
  * full-resolution sample, the fixture's ENTRY phase re-run with no tier
  * params after the fast pass, asserting the same entry predicates its fast
  * pass asserted — the run's fast-vs-full correspondence
@@ -94,9 +101,7 @@
  * 2026-10-02): full 12.1s -> fast 14.0s — a small LOSS on this box (the
  * full pass is already cheap here and the pilot's anchor costs ~2s); the
  * fast tier is for the settle/export-dominated machines the 300s budgets
- * were sized against, and it does not pretend to win everywhere. The
- * measured discrimination numbers are byte-identical across tiers
- * (0.1046/0.5093 — the 64px downscale erases the raster difference), both
+ * were sized against, and it does not pretend to win everywhere. Both
  * tiers' reload identities read maxDelta 0, and the pilot agreed.
  *
  * THE FRAME CACHE (wired 2026-10-03, scripts/lib/frame-cache-gate.mjs,
@@ -114,7 +119,7 @@
  * identity becomes FRESH-reload-vs-RECORDED-thick — one side fresh, per
  * the self-consistency rule — which is also what collapses the two h=0.2
  * settles to one: the live thick settle is skipped, the reload settle
- * runs. The capture row's discrimination recomputes from the (different
+ * runs. The capture row recomputes its outlines from the (different
  * key) bytes; capZero and the explorer's capPoints stay live — they are
  * the row's live anchors and cheap at h=0. A hit-path identity failure is
  * a FAIL naming the cached side (`--force` re-records); the compute
@@ -127,9 +132,8 @@
  * machine-quiet): full 12.5s cold -> 11.3s warm (both hits, identity max 0
  * against the recorded frame); fast 14.3s cold -> 12.7s warm (its own
  * entries — the tier params in env separate them; the pilot agreed both
- * runs); --force re-records under the same key hashes. The capture row's
- * discrimination read 0.1046/0.5093 on every run, live and replayed
- * alike. The settle collapse pays on the Iris-class machines the 300s
+ * runs); --force re-records under the same key hashes. The capture row
+ * reads the same live and replayed. The settle collapse pays on the Iris-class machines the 300s
  * budgets were sized against (~60 s/sample cover settles), where the hit
  * skips the run's dominant term.
  */
@@ -151,14 +155,19 @@ import {
   readDeviceSignature,
 } from "./lib/frame-cache-gate.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
+import { OVERLAY_SELECTORS } from "./lib/surface-browser-runner.mjs";
 import { COVER4_POSED_HASH } from "./lib/surface-cover-scene.mjs";
 
 const DEFAULT_SETTLE_MS = 300000;
 const DEFAULT_CAPTURE_MS = 300000;
 /** The framing this gate's capture comparisons run at — see the header. */
 const GATE_CAMERA_RADIUS = 1.6;
-/** The thick capture must beat the explorer's by this factor. */
-const CAPTURE_DISCRIMINATION = 2;
+/** A pixel is covered once a channel stands this far off its row's middle. */
+const OUTLINE_STEP = 24;
+/** The thick Save PNG must share this much of its outline with the screen… */
+const OUTLINE_SAME = 0.9;
+/** …and the two pictures it could be mistaken for, at most this much. */
+const OUTLINE_OTHER = 0.5;
 
 function parseArgs(argv) {
   const out = {
@@ -247,33 +256,105 @@ const SCENE_CROP_FN = `(imageWidth) => {
   return width;
 }`;
 
-/** 64x64 grayscale of a PNG's SCENE REGION, decoded in the page — there is
- * no image library on the Node side, and the browser is already here. */
-async function gray64(page, png) {
+/**
+ * How much of its outline the shape in each saved picture shares with the
+ * shape on screen: the pixels both cover over the pixels either covers. 1 is
+ * the same shape in the same place, whatever its light and colors.
+ *
+ * A pixel is covered when it stands off the middle color of its own row,
+ * since the backdrop only changes from top to bottom. The screen centers the
+ * scene in the part left of the panel and an export in the whole picture, so
+ * a saved picture is moved left by half of what the panel takes. The boxes
+ * the app draws over its canvas count in neither.
+ */
+async function outlineShares(page, shot, saved) {
   return page.evaluate(
-    async ({ b64, cropSource }) => {
+    async ({ shot64, saved64, cropSource, selectors, step }) => {
+      // Before the first await: the page's policy refuses eval after it.
       const cropWidth = (0, eval)(cropSource);
-      const raw = atob(b64);
-      const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(
-        new Blob([bytes], { type: "image/png" }),
-      );
-      const width = cropWidth(bitmap.width);
-      const size = 64;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(bitmap, 0, 0, width, bitmap.height, 0, 0, size, size);
-      const { data } = ctx.getImageData(0, 0, size, size);
-      const gray = new Array(size * size);
-      for (let i = 0; i < gray.length; i++) {
-        const p = i * 4;
-        gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+      const canvas = document.querySelector("#container canvas");
+      const frame = canvas.getBoundingClientRect();
+      const panel = document.getElementById("panel").getBoundingClientRect();
+      const decode = async (encoded) => {
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(
+          new Blob([bytes], { type: "image/png" }),
+        );
+        const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+          "2d",
+        );
+        g.drawImage(bitmap, 0, 0);
+        return g.getImageData(0, 0, bitmap.width, bitmap.height);
+      };
+      const screen = await decode(shot64);
+      const { width, height } = screen;
+      const crop = cropWidth(width);
+      const scale = width / frame.width;
+      const shift = Math.round(((frame.right - panel.left) * scale) / 2);
+      const boxes = selectors
+        .flatMap((selector) => [...document.querySelectorAll(selector)])
+        .map((element) => element.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0)
+        .map((box) => [
+          (box.left - frame.left) * scale - 4,
+          (box.top - frame.top) * scale - 4,
+          (box.right - frame.left) * scale + 4,
+          (box.bottom - frame.top) * scale + 4,
+        ]);
+      const covered = ({ data }, from) => {
+        const mask = new Uint8Array(crop * height);
+        const channel = new Uint8Array(crop);
+        for (let y = 0; y < height; y++) {
+          const at = (x, c) => data[(y * width + x + from) * 4 + c];
+          const middle = [0, 1, 2].map((c) => {
+            for (let x = 0; x < crop; x++) channel[x] = at(x, c);
+            return channel.slice().sort()[crop >> 1];
+          });
+          for (let x = 0; x < crop; x++) {
+            if (
+              middle.some((m, c) => Math.abs(at(x, c) - m) > step) &&
+              !boxes.some(
+                ([left, top, right, bottom]) =>
+                  x >= left && x < right && y >= top && y < bottom,
+              )
+            ) {
+              mask[y * crop + x] = 1;
+            }
+          }
+        }
+        return mask;
+      };
+      const onScreen = covered(screen, 0);
+      const shares = {};
+      for (const [name, encoded] of Object.entries(saved64)) {
+        const picture = await decode(encoded);
+        if (picture.width !== width || picture.height !== height) {
+          shares[name] = null;
+          continue;
+        }
+        const mask = covered(picture, shift);
+        let both = 0;
+        let either = 0;
+        for (let i = 0; i < mask.length; i++) {
+          both += mask[i] & onScreen[i];
+          either += mask[i] | onScreen[i];
+        }
+        shares[name] = either === 0 ? null : both / either;
       }
-      return { width, gray };
+      return { pixels: onScreen.reduce((sum, v) => sum + v, 0), shares };
     },
-    { b64: png.toString("base64"), cropSource: SCENE_CROP_FN },
+    {
+      shot64: shot.toString("base64"),
+      saved64: Object.fromEntries(
+        Object.entries(saved).map(([name, png]) => [
+          name,
+          png.toString("base64"),
+        ]),
+      ),
+      cropSource: SCENE_CROP_FN,
+      selectors: OVERLAY_SELECTORS,
+      step: OUTLINE_STEP,
+    },
   );
 }
 
@@ -326,13 +407,6 @@ async function sceneDiff(page, aPng, bPng) {
       cropSource: SCENE_CROP_FN,
     },
   );
-}
-
-/** Mean absolute difference between two equal-length grayscale vectors. */
-function grayDistance(a, b) {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
-  return sum / a.length;
 }
 
 /** Poll the settle latch until it completes or the budget runs out. */
@@ -412,6 +486,8 @@ async function enterSurface(page) {
   );
   if (mode !== "surface") await page.click("#modeSurfaceBtn");
 }
+
+const share = (value) => (typeof value === "number" ? value.toFixed(4) : "n/a");
 
 async function run() {
   const args = parseArgs(process.argv.slice(2));
@@ -671,8 +747,8 @@ async function run() {
     const carriedThickness =
       payload && payload.fourD ? payload.fourD.sliceThickness : null;
     // The unique query key is what forces a reload at all: with only the
-    // fragment changed, `page.goto` is a same-document navigation and the
-    // app never re-reads the scene (the lift gate's own unique-query rule).
+    // fragment changed, `page.goto` is a same-document navigation, and the
+    // app leaves a scene that is already open alone.
     const reloadUrl = shareLink.replace(
       /#/,
       `?surfacestate&surfacesamples=1${tierQueryString}&slabreload=1#`,
@@ -696,26 +772,26 @@ async function run() {
     const reloadShot = await canvasShot(page);
 
     // ── The measurements the verdict is stated in ──────────────────────
-    const capPointsGray = capPoints ? await gray64(page, capPoints) : null;
-    const capZeroGray = capZero ? await gray64(page, capZero) : null;
-    const capThickGray = capThick ? await gray64(page, capThick) : null;
-    const capThickVsZero =
-      capThickGray && capZeroGray
-        ? grayDistance(capThickGray.gray, capZeroGray.gray)
-        : null;
-    const capThickVsPoints =
-      capThickGray && capPointsGray
-        ? grayDistance(capThickGray.gray, capPointsGray.gray)
+    const outline =
+      thickShot && capPoints && capZero && capThick
+        ? await outlineShares(page, thickShot, {
+            thick: capThick,
+            zero: capZero,
+            points: capPoints,
+          })
         : null;
     const identity = await sceneDiff(page, thickShot, reloadShot);
 
     const entryOk = entry.entered && entry.settled;
     const thickOk = drove && invalidated && thickSettled;
+    const { thick, zero, points } = outline?.shares ?? {};
     const captureOk =
-      capThickVsZero !== null &&
-      capThickVsPoints !== null &&
-      capThickVsZero > 0 &&
-      capThickVsZero * CAPTURE_DISCRIMINATION < capThickVsPoints;
+      typeof thick === "number" &&
+      typeof zero === "number" &&
+      typeof points === "number" &&
+      thick >= OUTLINE_SAME &&
+      zero <= OUTLINE_OTHER &&
+      points <= OUTLINE_OTHER;
     const reloadOk =
       carriedThickness === 0.2 &&
       reloadMode !== "surface" &&
@@ -747,9 +823,11 @@ async function run() {
         `rowEnabled=${String(rowEnabled).padEnd(5)} ` +
         `engine=${String(entryEngine).padEnd(8)}(want compute) ` +
         `reloadEngine=${String(reloadEngine).padEnd(8)}\n` +
-        `  capture ${capThickGray ? `${capThickGray.width}px scene crop` : "n/a"} ` +
-        `thick-vs-zero=${capThickVsZero === null ? "n/a" : capThickVsZero.toFixed(4)} ` +
-        `thick-vs-points=${capThickVsPoints === null ? "n/a" : capThickVsPoints.toFixed(4)}\n` +
+        `  capture outline shared with the screen ` +
+        `(${outline ? outline.pixels : "n/a"} px there): ` +
+        `thick=${share(thick)} (want >= ${OUTLINE_SAME}) ` +
+        `zero=${share(zero)} points=${share(points)} ` +
+        `(want <= ${OUTLINE_OTHER})\n` +
         `  reload carriedThickness=${String(carriedThickness)} ` +
         `modeAfterReload=${String(reloadMode)} ` +
         `slider=${String(sliderBefore)}->${String(sliderAfter)} ` +

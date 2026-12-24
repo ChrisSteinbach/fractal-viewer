@@ -381,7 +381,7 @@ h = 0.2). MEASURED on the Iris Xe, headed Chrome, 14 September 2026:
 - **Reload restores the pose, thickness included.** The app's own share
   link carries `fourD.sliceThickness = 0.2`; a real reload — forced through
   a unique query key, because a fragment-only navigation never reloads and
-  the app reads the scene hash once at boot — comes back with the slider at
+  the app leaves a scene that is already open alone — comes back with the slider at
   0.2, takes compute, settles the thick view (census 9005 covered rays
   against 151 at h = 0) and reproduces the pre-reload canvas BYTE FOR BYTE
   in the scene region (0.0000% changed, max 0). This CORRECTS the note the
@@ -391,12 +391,22 @@ h = 0.2). MEASURED on the Iris Xe, headed Chrome, 14 September 2026:
   shared scene's pose carries it, which is the path a reload takes. Non-
   vacuity: `FourDView.pose()` forced to report 0, rebuilt — the row fails
   at `carriedThickness=0`, slider 0, and 1.9542% changed / max 145.
-- **Capture carries the thick render.** Three Save-PNGs through one export
-  pipeline — exports are NOT comparable to canvas screenshots (the export
-  enables depth of field after settle and never carries the panel; measured
-  2.2-2.4/255 between the same render's export and its canvas). The thick
-  export differs from the h = 0 export (0.1047) and sits 4.9x closer to it
-  than to the explorer's capture (0.5149), against a 2x gate.
+- **Capture carries the thick render.** Three Save-PNGs, the explorer's,
+  h = 0 and h = 0.2, each asked which pixels its shape covers. The thick one
+  must cover the pixels the shape covers on screen, moved sideways by half
+  of what the panel takes, and the other two must not. On the RX 7900 XTX,
+  24 December 2026, as pixels both cover over pixels either covers: thick
+  1.0000 (9005 on screen), h = 0 0.0168, explorer 0.0051, against bars of
+  0.9 and 0.5. An export traced at thickness 0 reads 0.0168 and one that
+  keeps the panel's shift 0.0000.
+
+  REFUTED: judging this by brightness. The row first compared 64x64 grey
+  averages and wanted the thick export twice as close to h = 0 as to the
+  explorer's. That read 0.105 against 0.515 in September and failed a right
+  picture in December (0.921 against 1.494), after two fixes of the light on
+  exactly this shape: the shade of thick curved folds, and the normals of
+  sparse fold scenes. The better the light, the further a lit body sits from
+  an almost empty slice. The outline is the same before and after both.
 
 ## The split-plus-cover arm (tiling × nonlinear folds)
 
