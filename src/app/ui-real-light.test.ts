@@ -64,7 +64,7 @@ describe("the panel around the Real light switch", () => {
     ui.updateLabels(scene({ lighting: DEFAULT_SURFACE_LIGHTING }));
 
     expect(input("fogSlider").disabled).toBe(true);
-    expect(text("fogNote")).toContain("clear air");
+    expect(text("fogNote")).toContain("Mist instead of Fog");
     expect(text("fogNote")).not.toContain("sky");
   });
 

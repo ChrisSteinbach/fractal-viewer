@@ -270,6 +270,12 @@ Together those are plausibly two orders of magnitude on the one term that
 costs everything. That was written unmeasured; the next section measures it,
 and corrects two things the paragraphs above got wrong.
 
+**REAL LIGHT HAS MIST SINCE DECEMBER 2026**, by all three of those and by one
+more that did not exist then: its shadow rays go through a coarse 3D copy of the
+shape instead of the shape itself. The same cathedral takes 4 to 5% longer with
+it than without (`docs/surface-real-light.md`, "Mist"). The light described in
+this file still has none.
+
 WHAT SURVIVED. Authored disk lights, their soft shadows, the ambient and
 material defaults, the per-transform finishes, the HDR pipeline, both
 engines, both dimensions, and the two starting compositions — which now

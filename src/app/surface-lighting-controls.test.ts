@@ -328,6 +328,36 @@ describe("the Real light switch", () => {
     expect(onRealLight).toHaveBeenLastCalledWith({}, "commit");
   });
 
+  it("keeps the exposure when the mist moves, and the mist when the exposure does", () => {
+    const { controls, state, onRealLight, input } = mountSunlit();
+    controls.sync(setSurfaceRealLight(state, { exposure: 0.7 }));
+
+    change(input("surfaceRealLightMistNumber"), { value: "0.3" });
+    const both = { exposure: 0.7, mist: 0.3 };
+    expect(onRealLight).toHaveBeenLastCalledWith(both, "commit");
+
+    controls.sync(setSurfaceRealLight(state, both));
+    change(input("surfaceRealLightExposureNumber"), { value: "0" });
+    expect(onRealLight).toHaveBeenLastCalledWith({ mist: 0.3 }, "commit");
+
+    controls.sync(setSurfaceRealLight(state, { mist: 0.3 }));
+    change(input("surfaceRealLightMistNumber"), { value: "0" });
+    expect(onRealLight).toHaveBeenLastCalledWith({}, "commit");
+  });
+
+  it("offers mist to sun-lit and lamp-lit scenes alike, in real light only", () => {
+    const { controls, state, input } = mount(DEFAULT_SURFACE_LIGHTING);
+    expect(shown(input("surfaceRealLightMist"))).toBe(false);
+
+    controls.sync(setSurfaceRealLight(state, { mist: 0.25 }));
+    expect(shown(input("surfaceRealLightMist"))).toBe(true);
+    expect(input("surfaceRealLightMist").value).toBe("0.25");
+
+    controls.setRealLightRefusal("webgpu");
+    controls.sync(setSurfaceRealLight(state, { mist: 0.25 }));
+    expect(shown(input("surfaceRealLightMist"))).toBe(false);
+  });
+
   it("shows a lamp-lit scene its own exposure, at the one the picture uses", () => {
     const { controls, state, onEdit, input } = mount(DEFAULT_SURFACE_LIGHTING);
     controls.sync(setSurfaceRealLight(state, {}));

@@ -821,12 +821,17 @@ morphs into place instead of snapping (see **Presets** below).
   needs WebGPU. **Light Angle** and **Light Height** turn the sun, and
   **Exposure** brightens or darkens the picture at once. A scene with authored
   lights is lit by those lamps instead of the sun, and its Backdrop stays.
+  **Mist** fills the air: lamps get halos, light falls in beams through openings
+  and past edges, and far parts of the shape fade. A little goes a long way on a
+  whole shape seen from outside; inside one it can take more. Moving it draws the
+  picture again.
   While you move the view, or turn a 4D shape, you see the same light a little
   more roughly; when you stop, the finished picture takes its place. Motion
   clips and Timeline exports are lit the same way, and the panel says how long
   one will take before you start it. A continuous-motion Timeline block fades
-  between the ordinary light and real light. Fog, Ambient and Environment rest
-  while it is on, and sphere-inversion glass keeps its own light.
+  between the ordinary light and real light, and from clear air to mist. Fog,
+  Ambient and Environment rest while it is on: Mist takes Fog's place.
+  Sphere-inversion glass keeps its own light.
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
   **Environment**. Before you place lights, the same rows also show in
   **Points**, where a sun marker with an arrow shows which side the light comes

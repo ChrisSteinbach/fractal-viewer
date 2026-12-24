@@ -44,6 +44,7 @@ import {
   realLightCopyRaysWgsl,
   realLightWgsl,
 } from "./real-light-gpu";
+import { REAL_LIGHT_MIST_WGSL, realLightAirCellsWgsl } from "./real-light-mist";
 
 /** More binding numbers in group 1, after {@link REAL_LIGHT_BINDING}. */
 export const REAL_LIGHT_LIT_BINDING = {
@@ -56,6 +57,7 @@ export const REAL_LIGHT_LIT_BINDING = {
   out: 22,
   points: 23,
   oldLevels: 24,
+  haze: 25,
 } as const;
 
 /** Room for this many lit cells, a power of two, and the words each takes. */
@@ -87,6 +89,8 @@ export const REAL_LIGHT_LIT_MOVE = 2;
 export const REAL_LIGHT_LIT_MORE = 4;
 /** `job.flags` of a gather: the picture's last camera position. */
 export const REAL_LIGHT_LIT_LAST = 1;
+/** `job.flags` of asking: only for the cells of the air that mist shows. */
+export const REAL_LIGHT_LIT_AIR = 1;
 
 /** A picture reports this many of the points it sees, evenly spread. */
 export const REAL_LIGHT_LIT_POINTS = [48, 32] as const;
@@ -145,6 +149,7 @@ const RL_TRIES = 40u;
 const RL_LADDER = ${f(REAL_LIGHT_LIT_LADDER)};
 const RL_LARGEST = ${f(REAL_LIGHT_LIT_LARGEST)};
 const RL_FLOOR_STEP = ${REAL_LIGHT_LIT_FLOOR}u;
+const RL_FADE = ${REAL_LIGHT_LIT_FADE};
 
 // --- which cells ----------------------------------------------------------
 
@@ -162,7 +167,7 @@ fn rlStepAt(l: u32, far: f32) -> vec2f {
   let least = ceil(log2(rl.levels[l].h / rl.radius) + RL_LADDER - 0.01);
   let x = clamp(log2(bitcast<f32>(job.steps) * far / rl.radius) + RL_LADDER, least, RL_LARGEST);
   let k = floor(x);
-  return vec2f(k, smoothstep(${REAL_LIGHT_LIT_FADE}, 1.0, x - k));
+  return vec2f(k, smoothstep(RL_FADE, 1.0, x - k));
 }
 fn rlLitKey(k: u32, c: vec3i) -> u32 {
   let at = vec3u(c & vec3i(511));
@@ -372,7 +377,8 @@ fn rlSoft(m: RealLightMaterial) -> f32 {
   return smoothstep(${REAL_LIGHT_LIT_SOFT[0]}, ${REAL_LIGHT_LIT_SOFT[1]}, m.a);
 }
 
-// The cells a pixel's light will be read from.
+// The cells a pixel's light will be read from. In mist, job.piece places on its
+// ray read cells of the air.
 @compute @workgroup_size(${REAL_LIGHT_TILE}, ${REAL_LIGHT_TILE})
 fn realLightAsk(
   @builtin(workgroup_id) wid: vec3u,
@@ -382,9 +388,12 @@ fn realLightAsk(
   if (any(px >= rl.raster)) {
     return;
   }
+  if (job.piece > 0u) {
+    rlAskAir(px, job.piece);
+  }
   let g = rlPixels[px.y * rl.raster.x + px.x];
   let kind = g.w >> 30u;
-  if (kind == RL_OPEN) {
+  if (kind == RL_OPEN || job.flags == ${REAL_LIGHT_LIT_AIR}u) {
     return;
   }
   let rd = rlViewRay(px);
@@ -1011,7 +1020,12 @@ fn realLightGather(
     rlClose = false;
     let rd = rlViewRay(px);
     let seen = rlSeen(g, rd);
-    light += rlPixelLight(kind, seen, rd, bitcast<f32>(g.x)) * seen.coverage * rl.weight;
+    let t = bitcast<f32>(g.x);
+    let shows = seen.coverage * rlThrough(t);
+    light += rlPixelLight(kind, seen, rd, t) * shows * rl.weight;
+  }
+  if (rl.mist > 0.0) {
+    light += rlMistOver(px) * rl.weight;
   }
   if ((job.flags & ${REAL_LIGHT_LIT_LAST}u) == 0u) {
     rlLight[at] = vec4f(light, 1.0);
@@ -1034,4 +1048,7 @@ export const realLightLitWgsl = (leaps: boolean): string =>
     realLightCopyRaysWgsl(
       leaps ? REAL_LIGHT_SOLID_CELLS_LEAPING : REAL_LIGHT_SOLID_CELLS,
     ) + REAL_LIGHT_FAR_RAYS_WGSL,
-  ) + LIT_WGSL;
+  ) +
+  LIT_WGSL +
+  REAL_LIGHT_MIST_WGSL +
+  realLightAirCellsWgsl(B.haze);

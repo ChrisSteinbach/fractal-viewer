@@ -449,7 +449,7 @@ export interface UiHandlers {
     lighting: SurfaceLighting | undefined,
     phase: "input" | "commit",
   ) => void;
-  /** Real light switched on or off, or its camera exposure moved; absence is
+  /** Real light switched on or off, or one of its sliders moved; absence is
    * the ordinary light. Phases as {@link onSurfaceLighting}'s. */
   onSurfaceRealLight?: (
     realLight: SurfaceRealLight | undefined,
@@ -881,9 +881,9 @@ const GLASS_EXACT_COLOR_REASON =
   "Exact sphere-inversion glass is always clear. Surface still uses these colors.";
 const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
 const FOG_REAL_SKY_REASON =
-  "Real light brings clear air and its own sky; Background, Fog and Tint are kept.";
+  "Real light has its own sky, and Mist instead of Fog (under Lighting). Background, Fog and Tint are kept.";
 const FOG_REAL_LAMPS_REASON =
-  "Fog and Tint are kept; Real light shows clear air.";
+  "Real light has Mist instead of Fog (under Lighting). Fog and Tint are kept.";
 const FOG_FOUR_D_DORMANT_REASON =
   "Fog and Tint are kept; 4D Points dim with Depth fade instead.";
 const FOG_FOUR_D_BALLOON_REASON =

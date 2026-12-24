@@ -260,6 +260,7 @@ import {
   REAL_LIGHT_CELLS,
   REAL_LIGHT_PASSES,
   REAL_LIGHT_PATHS,
+  realLightMistDensity,
   resolveRealLightRig,
 } from "../fractal/real-light";
 import { blockTree, packBlocks } from "../fractal/block-de";
@@ -1198,6 +1199,8 @@ export interface SurfaceComputeFrameSpec {
    * classic or authored-lamp shading. Less than 1 is a mixture of the two
    * lights, with this share of the real one. */
   realLight?: number;
+  /** How misty the air is in real light, 0 to 1. */
+  mist?: number;
   /** Environment-light strength — the ShadeParams tail (module doc in
    * `fractal/surface-de-gpu.ts`): how far the shade kernel's AMBIENT term
    * is tinted toward the backdrop sampled along the normal. Optional so
@@ -6822,6 +6825,7 @@ export class SurfaceComputeRenderer {
           }
         : null,
       radius: visibleRadius,
+      mist: realLightMistDensity(spec.mist, visibleRadius),
     };
     /** The mean over the opacity states, or the one state's own light. */
     let light: SurfaceLight | null = null;

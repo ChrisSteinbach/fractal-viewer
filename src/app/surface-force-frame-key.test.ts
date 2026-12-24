@@ -67,6 +67,15 @@ describe("surfaceComputeForceFrameKey", () => {
     );
   });
 
+  it("tells mist from clear air, and takes none at all for clear", () => {
+    const key = (mist?: number): string =>
+      surfaceComputeForceFrameKey(baseSpec({ realLight: 1, mist }));
+
+    expect(key(0.3)).not.toBe(key());
+    expect(key(0.3)).not.toBe(key(0.31));
+    expect(key(0)).toBe(key());
+  });
+
   it("invalidates every authored lighting edit under a parked camera", () => {
     const lighting = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
     const original = surfaceComputeForceFrameKey(baseSpec({ lighting }));

@@ -233,6 +233,27 @@ describe("the engine", () => {
     ]);
   });
 
+  it("does no work for mist in clear air", async () => {
+    const work = async (mist?: number): Promise<number> => {
+      let groups = 0;
+      const { device } = idleDevice(() => Promise.resolve(undefined), {
+        dispatch: (count) => {
+          groups += count;
+        },
+      });
+      const engine = new RealLightCompute(device, {
+        balloon: false,
+        mesh: false,
+      });
+      const alive = (): boolean => true;
+      await engine.render(nothing, { ...picture, mist }, { alive });
+      return groups;
+    };
+    const clear = await work();
+    expect(await work(0)).toBe(clear);
+    expect(await work(0.3)).toBeGreaterThan(clear);
+  });
+
   it("tells how far a picture is, at rest or moving", async () => {
     const { device } = idleDevice(() => Promise.resolve(undefined));
     const engine = new RealLightCompute(device, {

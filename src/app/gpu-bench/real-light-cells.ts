@@ -48,11 +48,11 @@ import {
  * With a fine copy the usual ones are of two sizes, the farther the larger, and
  * the few are the largest there are. Of the many, only those a mirror shows are
  * not the smallest: as large as it blurs. */
-const PATHS = 64;
+export const PATHS = 64;
 const ACROSS = 40;
 const ACROSS_FEW = 3;
 const ACROSS_MANY = 256;
-const HOW: LitPicture = {
+export const HOW: LitPicture = {
   views: 1,
   jitter: () => [0.5, 0.5],
   paths: PATHS,
@@ -72,7 +72,7 @@ const PLACES = [
   [0.8, 0.7],
 ] as const;
 
-type Table = Map<number, LitCell | null>;
+export type Table = Map<number, LitCell | null>;
 
 /** Differences from the CPU, as shares of the light there is. */
 export interface CellsApart {
@@ -126,7 +126,7 @@ export interface CellsCase {
   name: string;
 }
 
-class CellsCheck {
+export class CellsCheck {
   readonly apart: CellsApart = {
     cells: 0,
     bright: 0,
@@ -157,20 +157,20 @@ class CellsCheck {
     );
   }
 
-  /** The cells of the table in use, by their keys. */
-  private async readTable(): Promise<Table> {
+  /** The cells of the table in use, by their keys, or of the air of a finished
+   * picture, which has the other table. */
+  async readTable(air = false): Promise<Table> {
     const { lit, jobs } = this.inside;
-    const { set, cells } = (
-      lit as unknown as { table: { set: number; cells: number } }
-    ).table;
+    const { set } = lit as unknown as { set: 0 | 1 };
+    const of = String(air ? 1 - set : set);
     const size = (name: string): number => jobs.buffers.get(name)!.size / 4;
-    const [list, keys, kept] = await Promise.all([
-      this.readWords("lit list", cells),
-      this.readWords(`lit keys ${String(set)}`, size("lit keys 0")),
-      this.readWords(`lit cells ${String(set)}`, size("lit cells 0")),
+    const [keys, kept] = await Promise.all([
+      this.readWords(`lit keys ${of}`, size("lit keys 0")),
+      this.readWords(`lit cells ${of}`, size("lit cells 0")),
     ]);
     const table: Table = new Map();
-    for (const slot of list) {
+    for (let slot = 0; slot < keys.length; slot++) {
+      if (keys[slot] === 0) continue;
       const at = slot * REAL_LIGHT_LIT_WORDS;
       const head = kept[at + REAL_LIGHT_LIT_WORDS - 1];
       const paths = (head & 1023) * REAL_LIGHT_LIT_PATHS_STEP;
@@ -193,7 +193,7 @@ class CellsCheck {
     how: LitPicture,
     scene: RealLightScene,
     params = this.test.shape.params,
-    pixelAngle = this.test.picture.pixelAngle,
+    view: Partial<RealLightPicture> = {},
   ): Promise<Drawn> {
     const { engine, shape, picture } = this.test;
     const { lit, jobs, copies, begin } = this.inside;
@@ -202,7 +202,7 @@ class CellsCheck {
     const frame = await lit.draw(
       pipelines,
       copies.shapeGroup(shape, jobs.write("params", params)),
-      { ...picture, rig: scene.rig, pixelAngle },
+      { ...picture, rig: scene.rig, ...view },
       copies.copy!,
       how,
     );
@@ -453,24 +453,29 @@ function normalSeen(packed: number, v: Vec3): Vec3 {
   return turned.map((q) => q / length) as Vec3;
 }
 
+/** The scene of a case, on the floor the GPU found, with a wide sun and large
+ * lamps, for shadows with wide edges. */
+export function litScene({ engine, scene }: CellsCase): RealLightScene {
+  const { floorY, floorColor } = (engine as unknown as Inside).copies.copy!;
+  return {
+    ...scene,
+    floor: { ...scene.floor!, y: floorY!, color: floorColor },
+    rig: {
+      ...scene.rig,
+      sunCos: 0.95,
+      lamps: scene.rig.lamps.map((lamp) => ({ ...lamp, radius: 0.6 })),
+    },
+  };
+}
+
 /** Every way to light a cell, and pictures read from them. */
 export async function checkRealLightCells(
   test: CellsCase,
 ): Promise<CellsApart> {
   const check = new CellsCheck(test);
-  const { copies } = test.engine as unknown as Inside;
-  const copy = copies.copy!;
+  const copy = (test.engine as unknown as Inside).copies.copy!;
   const { shape, polished } = test;
-  const scene: RealLightScene = {
-    ...test.scene,
-    floor: { ...test.scene.floor!, y: copy.floorY!, color: copy.floorColor },
-    // A wide sun and large lamps, for shadows with wide edges.
-    rig: {
-      ...test.scene.rig,
-      sunCos: 0.95,
-      lamps: test.scene.rig.lamps.map((lamp) => ({ ...lamp, radius: 0.6 })),
-    },
-  };
+  const scene = litScene(test);
   const how = {
     wide: wideOf(ACROSS),
     shadows: HOW.shadows,
@@ -533,7 +538,7 @@ export async function checkRealLightCells(
       { ...HOW, asks: 1, across: HOW.across * tiny },
       scene,
       shape.params,
-      test.picture.pixelAngle * tiny,
+      { pixelAngle: test.picture.pixelAngle * tiny },
     ),
     first,
   );

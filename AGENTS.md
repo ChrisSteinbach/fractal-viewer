@@ -56,7 +56,7 @@ Where things live:
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
 - `docs/rounded-glass.md` — the rounded-glass renderer.
-- `docs/surface-real-light.md` — Surface's Real light: sun, sky, bounces.
+- `docs/surface-real-light.md` — Surface's Real light: sun, sky, bounces, mist.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
@@ -317,9 +317,10 @@ Read the named file's entry before changing a module.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
-  `real-light` (+ `-reference`, `-cells-reference`).
+  `real-light` (+ `-reference`, `-cells-reference`, `-mist-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
-  WGSL cores and the frozen params wire), `real-light-gpu`, `real-light-cells`.
+  WGSL cores and the frozen params wire), `real-light-gpu`, `real-light-cells`,
+  `real-light-mist`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.

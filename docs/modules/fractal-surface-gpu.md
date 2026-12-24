@@ -197,3 +197,13 @@ bench:surface` (`--display=:0` for real-driver rows;
   finished picture. Eight storage buffers is the limit
   of a pass; ask, fill and gather bind seven each. Held to
   `real-light-cells-reference.ts` by the same bench.
+- `real-light-mist.ts` — mist in real light: what a camera ray gets of the sun,
+  the lamps and the soft light around on its way, from a few places on it. The
+  soft light comes from lit cells of the air, in a finished picture too. THE
+  PLACES OF 4 x 4 PIXELS ARE ONE EVENLY SPREAD SET, and each pixel reads those
+  of the 4 x 4 around it, so there is no grain to average away. What it works out
+  for itself is how much mist there is and how bright each lamp makes it: edges
+  and halos are as sharp as the picture. LIGHT ON ITS WAY TO A WALL IS NOT
+  WEAKENED, so lit cells hold whatever the slider says, and no pass outside this
+  file and the frame's `mist` lanes knows of it. Exact light has a pass of its own
+  (`realLightMist`). Held to `real-light-mist-reference.ts` by the same bench.

@@ -19,9 +19,12 @@
  *      the scene keeps the ordinary light;
  *   8. the picture is as close to exact light as docs/surface-real-light.md
  *      says. `?reallightreference` draws that: the same light, sent through
- *      the exact shape instead of the coarse copy.
- * The last one runs in 3D, on a lamp-lit 4D Pentatope and on a Mandelbulb,
- * whose light rays start on the exact shape. Exact light through the 4D sponge
+ *      the exact shape instead of the coarse copy;
+ *   9. in mist, on the sponge in the sun and among the lamps of a 4D
+ *      Pentatope, all of this holds too, and without it the picture is byte for
+ *      byte the clear one again.
+ * Exact light runs in 3D, on that Pentatope and on a Mandelbulb, whose light
+ * rays start on the exact shape. Exact light through the 4D sponge
  * would take the gate ten minutes; the record has it measured by hand. Timeline
  * legs between the two lights are scripts/timeline-motion-block.verify.mjs's.
  *
@@ -32,7 +35,7 @@
  *
  *   npm run build && npm run preview &
  *   node scripts/surface-real-light.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3d|4d|metal|lamps|bulb]
+ *     [--only=3d|4d|metal|lamps|bulb|mist|mist-4d]
  *
  * Frames land in scripts/out/surface-real-light/ for eyeballing.
  */
@@ -73,6 +76,11 @@ const EXACT_PATHS = 128;
  * may show in about two seconds. */
 const LONGEST_STILL = 1_000;
 const FEWEST_MOVING = 8;
+/** And one drawn in bands from the whole one: in mist a pixel reads what those
+ * around it have caught too, and at the edge of a band others are around it. */
+const BAND_LEVELS = { clear: 0, mist: 2 };
+/** How far the mist's slider goes up, of 1. */
+const MIST = 0.35;
 /** Levels of 255 a moving picture may sit from the finished one, on average
  * over squares of 8 x 8 pixels: how sharp it is depends on the machine.
  * MEASURED: 0.4 in 3D and 0.8 in 4D, and 76 and 81 on a build that moves in
@@ -92,7 +100,8 @@ const log = (...line) => console.log("[surface-real-light.verify]", ...line);
  * `turns` a 4D shape. `webgl` is a scene both without and with the switch on,
  * small enough for the WebGL tracer. `exact` is the most its real light may sit
  * from the exact one, on average, in levels of 255; without it that is not
- * asked. The sponge in metal has 48 parts, each with a finish. */
+ * asked. `mist` is where its slider goes once the switch is on. The sponge in
+ * metal has 48 parts, each with a finish. */
 async function fixtures() {
   const result = await build({
     stdin: {
@@ -108,14 +117,17 @@ const scene = (preset, surface = {}, finishes = [undefined]) => {
 const metal = { specular: 0.8, shininess: 24, metalness: 1, reflect: 0.45 };
 const chrome = { specular: 1, shininess: 96, metalness: 1, reflect: 0.9, reflectionTint: 0 };
 const matt = { specular: 0 };
+const lamps = { link: scene("pentatope", { lighting: DEFAULT_SURFACE_LIGHTING }), lamps: true };
 const webgl = (preset) =>
   [{}, { realLight: {} }].map((light) => scene(preset, { antialiasSamples: 1, ...light }));
 export default {
   "3d": { link: scene("menger"), saved: true, webgl: webgl("sierpinski"), exact: 2 },
   "4d": { link: scene("hyperMenger"), saved: true, turns: true, webgl: webgl("pentatope") },
   metal: { link: scene("hyperMenger", {}, [metal, chrome, matt]), saved: true, turns: true },
-  lamps: { link: scene("pentatope", { lighting: DEFAULT_SURFACE_LIGHTING }), exact: 2 },
+  lamps: { ...lamps, exact: 2 },
   bulb: { link: scene("mandelbulbClassic"), exact: 2 },
+  mist: { link: scene("menger"), mist: ${MIST}, saved: true, exact: 2 },
+  "mist-4d": { ...lamps, mist: ${MIST}, saved: true, turns: true, exact: 2 },
 };`,
       resolveDir: REPO_ROOT,
       loader: "ts",
@@ -218,22 +230,25 @@ async function flip(app, on, where) {
   return settled(app, where);
 }
 
-/** Move the exposure and count the frames in which the picture was not the
- * finished one: any trace drops the settle latch for at least one. */
-function expose(page, stops) {
-  return page.evaluate(async (value) => {
-    const slider = document.getElementById("surfaceRealLightExposure");
-    let unsettled = 0;
-    const until = performance.now() + 700;
-    slider.value = String(value);
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-    slider.dispatchEvent(new Event("change", { bubbles: true }));
-    while (performance.now() < until) {
-      await new Promise(requestAnimationFrame);
-      if (!window.__surfaceState().settled) unsettled++;
-    }
-    return unsettled;
-  }, stops);
+/** Move a slider and count the frames in which the picture was not the finished
+ * one: any trace drops the settle latch for at least one. */
+function slide(page, id, value) {
+  return page.evaluate(
+    async ([id, value]) => {
+      const slider = document.getElementById(id);
+      let unsettled = 0;
+      const until = performance.now() + 700;
+      slider.value = value;
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      slider.dispatchEvent(new Event("change", { bubbles: true }));
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        if (!window.__surfaceState().settled) unsettled++;
+      }
+      return unsettled;
+    },
+    [id, String(value)],
+  );
 }
 
 /** Drag the view, or turn a 4D shape, and wait for the finished picture.
@@ -391,7 +406,7 @@ async function withoutWebgpu(browser, compare, name, [link, lit]) {
 }
 
 async function runCase(browser, compare, name, test) {
-  const { link, saved, turns, webgl, exact } = test;
+  const { link, lamps, saved, turns, webgl, exact, mist } = test;
   const { apart, near, shot } = tools(compare, name);
   const errors = [];
   const copies = (app) => app.page.evaluate(() => window.__copies);
@@ -404,16 +419,31 @@ async function runCase(browser, compare, name, test) {
   const seconds = (Date.now() - start) / 1000;
   assert.equal(state.engine, "compute", `${name}: real light is WebGPU's`);
   assert.equal(await copies(app), 2, `${name}: a copy of the shape is there`);
-  const real = await shot(app, "real");
+  let real = await shot(app, "real");
   const change = await apart(ordinary, real, "real light");
   assert(change.meanDiff > 3, `${name}: real light changes the picture`);
+  // 9. Mist, no mist and mist again.
+  if (mist) {
+    const clear = real;
+    const fill = async (amount) => {
+      const traced = await slide(app.page, "surfaceRealLightMist", amount);
+      assert(traced > 0, `${name}: mist ${amount} draws the picture anew`);
+      await settled(app, `${name}: mist ${amount}`);
+      return shot(app, amount > 0 ? "real" : "clear");
+    };
+    real = await fill(mist);
+    const veil = await apart(clear, real, "mist");
+    assert(veil.meanDiff > 3, `${name}: mist changes the picture`);
+    await near(clear, await fill(0), 0, "without mist it is as it was");
+    await near(real, await fill(mist), 0, "the same mist looks the same");
+  }
   await app.page.waitForTimeout(700);
   const shared = await copyLink(app.page);
 
   // 2. The exposure of a sun-lit scene; lamps have their own, which
   // surface-exposure.verify.mjs covers.
-  if (name !== "lamps") {
-    const traced = await expose(app.page, 1);
+  if (!lamps) {
+    const traced = await slide(app.page, "surfaceRealLightExposure", 1);
     assert.equal(traced, 0, `${name}: the exposure traced nothing`);
     const brighter = await apart(real, await shot(app, "brighter"), "exposure");
     assert(brighter.maxDiff > 8, `${name}: the exposure changes the picture`);
@@ -447,7 +477,8 @@ async function runCase(browser, compare, name, test) {
       `${name}: the view stood still for ${gaps.at(-1).toFixed(0)} ms`,
     );
     const turned = await apart(pane, rest, "the drag");
-    assert(turned.meanDiff > 3, `${name}: the drag moved the view`);
+    // Not on average: mist is much the same all around a small shape.
+    assert(turned.over8 > 0.05, `${name}: the drag moved the view`);
     const light = await squares(compare, rest);
     const moved = await squares(compare, last);
     const rough = await apart(moved, light, "moving and finished");
@@ -485,7 +516,14 @@ async function runCase(browser, compare, name, test) {
     const bands = await savePng(tiled.page, tiled.consoleLines, 1, settle);
     writeFileSync(`${out}/${name}-bands.png`, bands.bytes);
     assert(bands.tileCount > 1, `${name}: the capture was banded`);
-    await near(whole.bytes, bands.bytes, 0, "bands match the whole PNG");
+    const levels = mist ? BAND_LEVELS.mist : BAND_LEVELS.clear;
+    const cut = await near(
+      whole.bytes,
+      bands.bytes,
+      levels,
+      "bands match the whole PNG",
+    );
+    if (mist) moving += `, bands within ${cut.maxDiff} of the whole`;
     errors.push(...tiled.errors);
     await tiled.context.close();
   }

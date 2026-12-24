@@ -12,6 +12,7 @@ read it from cells of space that keep it ("Moving pictures" below).
 | The shaders and their packers                          | `src/fractal/real-light-gpu.ts`                                |
 | The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
 | Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there   |
+| Mist, and its CPU version                              | `real-light-mist.ts`, `real-light-mist-reference.ts` there     |
 | What draws a picture: finished, moving, or of a clip   | `src/app/real-light-compute.ts`                                |
 | What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                    |
 | What makes the copy and traces camera rays             | `real-light-copy.ts`, `real-light-levels.ts`                   |
@@ -91,9 +92,9 @@ searched as before.
   last step would clip what the bounces add.
 - **A rig without lamps** ("Ambient only") gets the sky without the sun: an
   overcast day, not darkness.
-- **Ambient and Environment** are replaced by the sky. **Fog** is off: real
-  light shows clear air. The panel rests those rows beside the reason and the
-  document keeps them.
+- **Ambient and Environment** are replaced by the sky, and **Fog** and its Tint
+  by Mist (below). The panel rests those rows beside the reason and the document
+  keeps them.
 - **Finishes** become a metal share, a roughness and a coat ("Metal" below). A
   metal reflects in its own color as far as its reflection tint says, and like
   chrome for the rest. See-through finishes show the Backdrop, least at their
@@ -145,6 +146,84 @@ switch is on and its exposure.
   the usual number. MEASURED, two finished pictures of gold with other random
   numbers: 0.9 levels apart on average and 4.8 in the worst block, against 0.5
   and 3.1 for matt walls.
+
+### Mist
+
+One slider, `realLight.mist`, from 0 to 1. Absent is clear air, and so is 0. It
+has a new name on purpose: old links may still carry the removed mist's `medium`
+block, and they stay clear. The slider lives in real light and goes with it.
+
+- **It is white, the same everywhere, and keeps no light.** What it takes out of
+  the picture behind it it sends elsewhere, more of it ahead than back
+  (Henyey-Greenstein, 0.4), and it sends the camera some of all the light that
+  passes. So an evenly bright room looks the same with it as without.
+- **Everything lights it:** the sun and the lamps with shadows, which makes the
+  shafts and halos, and the sky and all lit walls. Mist in a shaded corner is as
+  bright as what is around it, and takes its color.
+- **It takes Fog's place.** Fog and its Tint rest, so nothing fades twice.
+- **Light on its way to a wall is not weakened.** Mist gives back about as much of
+  it as it takes, and the walls stay as they were. No light has to be worked out
+  again for them when the slider moves.
+- **How thick it is goes by the size of the shape**, so the same number looks the
+  same on a small one. At 0.24, 0.32 and 0.40 it hides 10, 23 and 40% of what is
+  one radius away. Seen from outside, 0.30 is a flat haze and 0.45 nearly hides
+  the shape: 0.15 to 0.25 suits that. The upper half is for views deep inside,
+  where a radius is many times what the camera sees.
+- **It ends 12 radii from the camera**, and what is left of the backdrop shows
+  behind it.
+- **A lamp glows** in it as a ball would that is 0.7 times as wide as the lamp.
+
+How it is drawn (`real-light-mist.ts`):
+
+1. **A few places on the camera ray** ask what light gets there: four a pixel in
+   a moving view and for each camera position of a clip, and two in each of the 16
+   passes of a finished picture.
+2. **No grain.** The pixels of a block of 4 x 4 and the camera positions all take
+   other places, and together they are evenly spread. A pixel also reads what the
+   4 x 4 around it have found, as far as their rays are about as long. Any 4 x 4
+   pixels hold the whole set.
+3. **The sun** is asked for by one shadow ray a place through the copy, and only
+   inside the tube of shadow behind the ball around the shape. Everywhere else it
+   is sure to shine.
+4. **Lamps.** The places are spread by the angle the lamp sees them under, so most
+   are close to it. They only say what share of its light gets through. How bright
+   it makes the whole ray is a sum of its own, for every pixel, over 12 places that
+   are closer together toward both ends. Evenly spread ones made halos up to 15%
+   too dim.
+5. **Sky and walls** come from lit cells of the air, as in "Moving pictures"
+   below, and in a finished picture too: they make up a fifth of its height each
+   and get 1,024 paths. A place reads one of the eight cells around it, each as
+   often as it would count.
+
+MEASURED on an RX 7900 XTX in Chrome, 1600 x 1000, medians of five finished
+pictures of the same view with and without it, in ms. A moving view and a clip
+take no longer than without:
+
+| Scene, mist at 0.32                   | Clear |  Mist |       |
+| ------------------------------------- | ----: | ----: | ----: |
+| Inside the Hyper-Menger Sponge (4D)   | 5,288 | 5,336 | +0.9% |
+| Inside the Menger Sponge              | 3,257 | 3,363 | +3.3% |
+| Menger cathedral, two lamps           | 3,727 | 3,793 | +1.8% |
+| A room in the 4D sponge, the same two | 2,356 | 2,430 | +3.1% |
+
+At 1200 x 750 it was 4 to 7% in rooms, and 10.5% on the quickest picture there
+is, the Menger Sponge from outside.
+
+**As close to exact light as without mist, and calmer.** MEASURED on the same
+scenes, clear and with mist at 0.32, in levels of 255. "From exact light" is the
+mean difference at 400 x 250 from a picture whose light asks the exact shape,
+with 128 paths a pixel. "Shimmer" is how much a pixel of a slow camera move jumps
+beyond its steady change, over seven frames of a clip at 960 x 600, with mist at
+0.40:
+
+| Scene                                 | From exact light | Shimmer    |
+| ------------------------------------- | ---------------- | ---------- |
+| Inside the Hyper-Menger Sponge (4D)   | 4.9 / 2.7        | 14.2 / 7.7 |
+| Inside the Menger Sponge              | 7.3 / 6.3        | 8.2 / 7.6  |
+| Menger cathedral, two lamps           | 5.3 / 4.1        | 10.0 / 6.7 |
+| A room in the 4D sponge, the same two | 2.4 / 2.8        | 2.2 / 1.3  |
+
+Where a lamp's halo is all there is to see, a pixel jumps by 0.04.
 
 ## Moving pictures
 
@@ -584,7 +663,9 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
 - `real-light-reference.test.ts` holds the CPU version to physics: a shape of
   albedo 0.4 under a uniform sky sends back 0.4 everywhere, a lamp falls off
   with the square of its distance, the inside of a white ball adds up its
-  bounces as the formula says.
+  bounces as the formula says. `real-light-mist-reference.test.ts` does it for
+  mist: under a uniform sky it does not show, and the shadow of a ball and the
+  halo of a lamp are what 4,000 steps along the ray add up to.
 - `npm run bench:gpu` (`-- --real-light-only` alone) holds the GPU to the CPU,
   in CI on a software GPU as well. A made-up shape goes through every pass, part
   by part: the grid, the copy, the floor, what the camera sees and its light
@@ -619,9 +700,16 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | camera rays land, in cells of the copy       | 0.81   | 1     |
   | The same on average, where cells look large, |        |       |
   | in world units                               | 0.0079 | 0.025 |
+  | The light of all mist in a picture           | 0.07%  | 0.15% |
+  | and of its single pixels                     | 0.17%  | 0.4%  |
+  | Pixels whose mist is off by 2% or more       | 0.4%   | 1%    |
+  | Places in mist that have no lit cell to read | 3.2%   | 6.5%  |
 
   Half floats rounded down make 0.03% of a picture's light by themselves. The
-  metal of a thin slit counts on its own: it is eight pixels.
+  metal of a thin slit counts on its own: it is eight pixels. A finished picture
+  asks for its cells of the air once, for its first camera position, and passes
+  over the few places of the others that have none. In a picture of 48 x 32 pixels
+  those are many.
 
   It takes 8 s on the card and 56 s on SwiftShader. Fourteen deliberate breaks
   of the searches: thirteen are caught, and the other one is harmless. Nine of
@@ -632,7 +720,8 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   of the lit cells and the moving rays: twenty-two are caught. Three of the
   others change the light by less than 0.05%: cells behind a wall fade out a
   tenth of a cell further on, and mirrored cells are larger or smaller. The last
-  one needs a mirror that shows the inside of a narrow hole in the sun.
+  one needs a mirror that shows the inside of a narrow hole in the sun. Twelve of
+  the mist: all are caught.
 
 - `real-light-gpu.test.ts` and `node scripts/surface-real-light.verify.mjs`,
   which holds the built app to all of the above (`docs/gates.md`).

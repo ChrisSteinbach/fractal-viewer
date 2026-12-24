@@ -1,9 +1,15 @@
 import { pentatope } from "../fractal/presets";
+import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { SceneCollection } from "./collection";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { SceneHistory } from "./history";
 import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
-import { initialState, setSurfaceRealLight, type AppState } from "./state";
+import {
+  initialState,
+  setSurfaceLighting,
+  setSurfaceRealLight,
+  type AppState,
+} from "./state";
 import { TimelineStore } from "./timeline";
 
 function payload(encoded: string): Record<string, unknown> {
@@ -42,8 +48,13 @@ describe("the real light setting of a scene", () => {
   it.each([
     ["3D", (state: AppState) => state],
     ["4D", in4D],
-  ])("survives a link in %s, with and without an exposure", (_, dress) => {
-    for (const realLight of [{}, { exposure: -1.25 }]) {
+  ])("survives a link in %s, whatever is set", (_, dress) => {
+    for (const realLight of [
+      {},
+      { exposure: -1.25 },
+      { mist: 0.3 },
+      { exposure: 1, mist: 1 },
+    ]) {
       const state = setSurfaceRealLight(dress(initialState(false)), realLight);
       const decoded = decodeScene(encodeScene(toSnapshot(state)));
 
@@ -61,12 +72,45 @@ describe("the real light setting of a scene", () => {
     expect(restored.surface).not.toHaveProperty("realLight");
   });
 
-  it.each([[true], [null], [[]], [{ exposure: "2" }], [{ exposure: null }]])(
-    "refuses a link whose block is %j",
-    (raw) => {
-      expect(decodeScene(withRealLight(raw))).toBeNull();
-    },
-  );
+  it.each([
+    [true],
+    [null],
+    [[]],
+    [{ exposure: "2" }],
+    [{ exposure: null }],
+    [{ mist: "thick" }],
+    [{ mist: null }],
+  ])("refuses a link whose block is %j", (raw) => {
+    expect(decodeScene(withRealLight(raw))).toBeNull();
+  });
+
+  it.each([
+    ["thicker than there is", 7, { mist: 1 }],
+    ["thinner than none", -1, {}],
+    ["none", 0, {}],
+  ])("reads a mist %s as the nearest there is", (_, mist, realLight) => {
+    const decoded = decodeScene(withRealLight({ mist }));
+    expect(decoded?.surface.realLight).toEqual(realLight);
+  });
+
+  it("stays clear in a link that carries the mist removed long ago", () => {
+    const value = payload(
+      encodeScene(
+        toSnapshot(
+          setSurfaceLighting(initialState(false), DEFAULT_SURFACE_LIGHTING),
+        ),
+      ),
+    );
+    const surface = value.surface as Record<string, Record<string, unknown>>;
+    surface.lighting.medium = { density: 0.2, anisotropy: 0.3 };
+    surface.realLight = {};
+    const decoded = decodeScene(
+      "v1=" + Buffer.from(JSON.stringify(value), "utf8").toString("base64url"),
+    );
+
+    expect(decoded?.surface.realLight).toEqual({});
+    expect(decoded?.surface.lighting).not.toHaveProperty("medium");
+  });
 
   it("comes back from undo, the Collection and the Timeline", () => {
     const off = encodeScene(toSnapshot(initialState(false)));

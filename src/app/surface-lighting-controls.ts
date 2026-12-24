@@ -72,6 +72,7 @@ const FIRST_STOPS = 1;
 
 /** Every camera exposure slider's range. */
 const STOPS: Bounds = [-3, 5, 0.1];
+const MIST: Bounds = [0, 1, 0.01];
 
 export class SurfaceLightingControls {
   private readonly doc: Document;
@@ -327,11 +328,12 @@ export class SurfaceLightingControls {
     hint.id = "surfaceRealLightHint";
     enable.addEventListener("change", () => {
       if (!this.active || this.refusal !== null) return;
-      // Off drops the block, and with it the exposure.
+      // Off drops the block, and with it the exposure and the mist.
       this.realLight = enable.checked ? {} : undefined;
       this.onRealLight(this.realLight, "commit");
       this.refresh();
     });
+    const canEdit = (): boolean => this.active && this.real;
     const exposure = this.doc.createElement("div");
     this.host.appendChild(exposure);
     this.range(
@@ -341,10 +343,26 @@ export class SurfaceLightingControls {
       STOPS,
       () => this.realLight?.exposure ?? 0,
       (value, phase) => {
-        this.realLight = value === 0 ? {} : { exposure: value };
-        this.onRealLight({ ...this.realLight }, phase);
+        this.editRealLight({ exposure: value }, phase);
       },
-      () => this.active && this.real,
+      canEdit,
+    );
+    const mist = this.doc.createElement("div");
+    this.host.appendChild(mist);
+    this.range(
+      mist,
+      "surfaceRealLightMist",
+      "Mist",
+      MIST,
+      () => this.realLight?.mist ?? 0,
+      (value, phase) => {
+        this.editRealLight({ mist: value }, phase);
+      },
+      canEdit,
+    );
+    this.hint(
+      mist,
+      "Halos around lamps, beams through openings, and far parts that fade.",
     );
     this.syncers.push(() => {
       enable.checked = this.realLight !== undefined;
@@ -354,7 +372,19 @@ export class SurfaceLightingControls {
       reason.classList.toggle("hidden", this.refusal === null);
       // A scene with its own lamps keeps its exposure beside them.
       exposure.classList.toggle("hidden", !this.real || this.enabled);
+      mist.classList.toggle("hidden", !this.real);
     });
+  }
+
+  /** Real light's other settings stay. One at 0 is as good as absent, and is
+   * left out. */
+  private editRealLight(edit: SurfaceRealLight, phase: Phase): void {
+    const { exposure, mist } = { ...this.realLight, ...edit };
+    this.realLight = {
+      ...(exposure ? { exposure } : {}),
+      ...(mist ? { mist } : {}),
+    };
+    this.onRealLight({ ...this.realLight }, phase);
   }
 
   sync(state: AppState): void {

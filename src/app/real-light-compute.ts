@@ -15,7 +15,6 @@
  */
 import {
   REAL_LIGHT_CLOSE_PATHS_WGSL,
-  REAL_LIGHT_EXACT_PATHS_WGSL,
   REAL_LIGHT_FRAME_BYTES,
   REAL_LIGHT_JOB_BYTES,
   REAL_LIGHT_PATHS_WGSL,
@@ -23,6 +22,10 @@ import {
   REAL_LIGHT_TILE,
 } from "../fractal/real-light-gpu";
 import { REAL_LIGHT_MORE_PATHS } from "../fractal/real-light";
+import {
+  REAL_LIGHT_EXACT_MIST_WGSL,
+  REAL_LIGHT_MIST_PLACES_STILL,
+} from "../fractal/real-light-mist";
 import { JobPacer } from "./job-pacer";
 import {
   floorHeight,
@@ -47,6 +50,8 @@ import {
 const EXACT_JOB_MS = 250;
 /** Light paths of a new cell in a view that has just come to rest. */
 const REST_PATHS = 256;
+/** Light paths of each cell of the air that a finished picture has mist in. */
+const AIR_PATHS = 1024;
 /** How much of the work on a finished picture making its copy counts for, and
  * the sharp one that is shown before it. */
 const COPY_SHARE = 0.15;
@@ -99,7 +104,10 @@ export interface RealLightWatch {
 type Pipelines = RealLightCopyPipelines &
   LitPipelines & {
     paths: GPUComputePipeline;
+    /** Light that asks the shape itself, */
     own: GPUComputePipeline | null;
+    /** and what mist shows of it, in exact light. */
+    ownMist: GPUComputePipeline | null;
   };
 
 export class RealLightCompute {
@@ -126,17 +134,20 @@ export class RealLightCompute {
     leaps: boolean,
     exact = false,
   ): Promise<Pipelines> {
-    const [copy, lit, paths, own] = await Promise.all([
+    const own = (text: string, entry?: string): Promise<GPUComputePipeline> =>
+      this.ownLight(code + text, entry);
+    const [copy, lit, paths, light, mist] = await Promise.all([
       this.copies.prepare(code),
       this.lit.prepare(leaps),
       this.sharedLight(),
       exact
-        ? this.ownLight(code + REAL_LIGHT_EXACT_PATHS_WGSL)
+        ? own(REAL_LIGHT_EXACT_MIST_WGSL)
         : leaps
-          ? this.ownLight(code + REAL_LIGHT_CLOSE_PATHS_WGSL)
+          ? own(REAL_LIGHT_CLOSE_PATHS_WGSL)
           : null,
+      exact ? own(REAL_LIGHT_EXACT_MIST_WGSL, "realLightMist") : null,
     ]);
-    return { ...copy, ...lit, paths, own };
+    return { ...copy, ...lit, paths, own: light, ownMist: mist };
   }
 
   /** Give the memory back, a few hundred MB of it. The shaders stay, so the
@@ -165,12 +176,14 @@ export class RealLightCompute {
     return this.paths;
   }
 
-  private ownLight(code: string): Promise<GPUComputePipeline> {
-    let made = this.ownPaths.get(code);
+  private ownLight(code: string, entry?: string): Promise<GPUComputePipeline> {
+    const key = `${entry ?? ""}|${code}`;
+    let made = this.ownPaths.get(key);
     if (!made) {
-      made = this.lightPipeline("own light", code, this.copies.shapeLayout);
-      this.ownPaths.set(code, made);
-      made.catch(() => this.ownPaths.delete(code));
+      const { shapeLayout } = this.copies;
+      made = this.lightPipeline("own light", code, shapeLayout, entry);
+      this.ownPaths.set(key, made);
+      made.catch(() => this.ownPaths.delete(key));
     }
     return made;
   }
@@ -179,10 +192,11 @@ export class RealLightCompute {
     label: string,
     code: string,
     group0: GPUBindGroupLayout,
+    entry = "realLightPaths",
   ): Promise<GPUComputePipeline> {
     return this.jobs.pipeline(
       await this.jobs.module(label, code),
-      "realLightPaths",
+      entry,
       group0,
       this.copies.viewLayout,
     );
@@ -249,7 +263,7 @@ export class RealLightCompute {
   /** Sort the time of a picture from cells into its steps. */
   private sortTimes(): void {
     const { jobs, timings: t } = this;
-    t.lightMs = jobs.spent(["ask", "fill", "more", "gather"]);
+    t.lightMs = jobs.spent(["ask", "fill", "more", "haze", "gather"]);
     t.viewMs = jobs.spent(["view", "resolve"]);
     t.copyMs =
       Object.values(t.jobs).reduce((ms, job) => ms + job.ms, 0) -
@@ -391,6 +405,9 @@ export class RealLightCompute {
     });
     const { views, passesPerView } = picture;
     const passes = views * passesPerView;
+    const misty = picture.mist !== undefined && picture.mist > 0;
+    const places = picture.exact ? 1 : REAL_LIGHT_MIST_PLACES_STILL;
+    let air: GPUBindGroup | null = null;
     // Then a march and the light for each camera position. A march is told by
     // its rays, the light by its passes.
     const before = COPY_SHARE + (options.onSharp ? SHARP_SHARE : 0);
@@ -411,6 +428,10 @@ export class RealLightCompute {
       if (!seen) return null;
       const lightStart = performance.now();
       t.viewMs += lightStart - viewStart;
+      if (misty && !picture.exact && !air) {
+        air = await this.lit.air(pipelines, picture, copy, AIR_PATHS);
+        if (!air) return null;
+      }
       for (let i = 0; i < passesPerView; i++) {
         const pass = view * passesPerView + i;
         copies.frameUniform("frame", picture, copy, {
@@ -425,6 +446,16 @@ export class RealLightCompute {
           else jobs.submit(pipelines.paths, copies.emptyGroup, group1, n);
         });
         if (!lit) return null;
+        if (misty) {
+          const mist = (pass: "haze" | "mist"): Promise<boolean> =>
+            jobs.paced(pass, tiles, (first, n) => {
+              jobs.setJob({ first, total: tiles, across, steps: places });
+              if (air) jobs.submit(pipelines[pass], copies.emptyGroup, air, n);
+              else jobs.submit(pipelines.ownMist!, group0, group1, n);
+            });
+          if (air && !(await mist("haze"))) return null;
+          if (!(await mist("mist"))) return null;
+        }
         t.passes = pass + 1;
         jobs.report(from + share * (1 + (i + 1) / passesPerView));
       }

@@ -93,7 +93,7 @@ export interface LitReading {
 
 const HARMONICS = 9;
 /** Light arriving from all around, as what a surface collects of it. */
-const COLLECT = [
+export const COLLECT = [
   Math.PI,
   ...Array<number>(3).fill((2 * Math.PI) / 3),
   ...Array<number>(5).fill(Math.PI / 4),
@@ -122,9 +122,9 @@ const solidCells = ({ solid }: RealLightScene): number =>
 
 // --- which cells -----------------------------------------------------------
 
-const sideOf = ({ radius }: RealLightScene, k: number): number =>
+export const sideOf = ({ radius }: RealLightScene, k: number): number =>
   radius * 2 ** (k - REAL_LIGHT_LIT_LADDER);
-const copyAt = (
+export const copyAt = (
   { levels }: RealLightScene,
   q: Vec3,
 ): RealLightScene["levels"][number] => levels[Math.max(levelAt(levels, q), 0)];
@@ -190,7 +190,7 @@ export function litPlace(
 
 // --- lighting a cell -------------------------------------------------------
 
-function harmonics([x, y, z]: Vec3): number[] {
+export function harmonics([x, y, z]: Vec3): number[] {
   return [
     0.282095,
     0.488603 * y,
@@ -393,13 +393,17 @@ class Gathering {
   }
 }
 
+/** Which of the harmonics turn how fast: 0 for the first, then 1 and 2. */
+export const orderOf = (harmonic: number): number =>
+  Math.ceil(Math.sqrt(harmonic + 1)) - 1;
+
 /** What the harmonics count for in the image of a coat of roughness a,
  * mirrored from around r. */
 function softMirror(n: Vec3, r: Vec3, a: number): number[] {
   const lean = (1 - a) * (Math.sqrt(1 - a) + a);
   const y = harmonics(unit(mix(n, r, lean)));
   return y.map((x, h) => {
-    const order = Math.ceil(Math.sqrt(h + 1)) - 1;
+    const order = orderOf(h);
     return (x * Math.exp(-order * order * a * a)) / COLLECT[h];
   });
 }

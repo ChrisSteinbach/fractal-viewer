@@ -34,7 +34,8 @@ import type { Vec3 } from "../../fractal/types";
 import { RealLightCompute, type RealLightPicture } from "../real-light-compute";
 import type { RealLightShape } from "../real-light-copy";
 import { webgpuAdapterStatus } from "../render-backend";
-import { checkRealLightCells } from "./real-light-cells";
+import { checkRealLightCells, type CellsCase } from "./real-light-cells";
+import { checkRealLightMist } from "./real-light-mist";
 import { checkRealLightSearches } from "./real-light-search";
 import {
   BLOCK,
@@ -109,6 +110,13 @@ const LIMIT = {
   /** And on average, where the copy's cells look too large to decide it, in
    * world units. */
   closely: 0.025,
+  /** The places of a picture's mist that no cell of the air is there for, the
+   * light of all the mist, and a pixel's, and the share of pixels that are off
+   * by 2%. */
+  unasked: 0.065,
+  mist: 1.5e-3,
+  mistPixel: 4e-3,
+  mistEdge: 0.01,
   /** A search's distance, as a share of it. Through a swirl it is only as
    * good as the device's sine, which WebGPU lets be off by 2^-11. */
   search: 1e-4,
@@ -419,7 +427,7 @@ async function checkCase(
       pixelOff += off;
     }
     if (shapes < 50) throw new Error(`${test.name} shows too little shape`);
-    const lit = await checkRealLightCells({
+    const cellsCase: CellsCase = {
       engine,
       device,
       shape,
@@ -429,7 +437,9 @@ async function checkCase(
       depth,
       polished: paramsOf(eye, test.share, test.pieces, SHINE.chrome),
       name: test.name,
-    });
+    };
+    const lit = await checkRealLightCells(cellsCase);
+    const mist = await checkRealLightMist(cellsCase);
     return {
       levels: levels.length,
       cellsOff,
@@ -477,6 +487,25 @@ async function checkCase(
         lit.closely,
         LIMIT.closely,
         at("where a moving view's rays land close up"),
+      ),
+      airOff: within(mist.cells, LIMIT.lit, at("the light in the air")),
+      airBrightOff: within(
+        mist.bright,
+        LIMIT.bright,
+        at("all the air's light"),
+      ),
+      airBuriedOff: within(mist.buried, LIMIT.buried, at("air in the shape")),
+      unasked: within(mist.unasked, LIMIT.unasked, at("mist without light")),
+      mistOff: within(mist.mist, LIMIT.mist, at("a picture's mist")),
+      mistPixelOff: within(
+        mist.mistPixels,
+        LIMIT.mistPixel,
+        at("the mist of single pixels"),
+      ),
+      mistEdgeOff: within(
+        mist.mistEdges,
+        LIMIT.mistEdge,
+        at("the pixels whose mist is off"),
       ),
       worstMs: engine.timings.worstMs,
     };

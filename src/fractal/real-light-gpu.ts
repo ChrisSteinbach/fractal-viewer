@@ -22,6 +22,7 @@
  * them equally well at every zoom.
  */
 import {
+  REAL_LIGHT_AIR_ACROSS,
   REAL_LIGHT_CLOSE_CELLS,
   REAL_LIGHT_CLOSE_POINTS,
   REAL_LIGHT_CLOSE_QUERIES,
@@ -31,6 +32,7 @@ import {
   REAL_LIGHT_MAX_LEVELS,
   REAL_LIGHT_METAL_BOUNCES,
   REAL_LIGHT_METAL_SHINE,
+  REAL_LIGHT_MIST_REACH,
   REAL_LIGHT_OVER_CELLS,
   REAL_LIGHT_OWN_CELLS,
   REAL_LIGHT_RELIFT_CELLS,
@@ -162,6 +164,12 @@ struct RealLightFrame {
   // Two lamps: position and radius, facing, color times intensity.
   lamps: array<vec4f, 6>,
   levels: array<RealLightLevel, ${REAL_LIGHT_MAX_LEVELS}>,
+  // Mist: the share of the light it takes out of each unit of the way, how far
+  // from the camera it ends, and how wide a cell of air looks from a distance
+  // of 1.
+  mist: f32,
+  mistEnd: f32,
+  airWide: f32,
 }
 struct RealLightJob {
   first: u32,
@@ -277,6 +285,11 @@ fn rlCopyUv(l: u32, p: vec3f) -> vec3f {
 // Distance to the shape, in cells of level l.
 fn rlDistanceAt(l: u32, p: vec3f) -> f32 {
   return textureSampleLevel(rlDistanceTex, rlSampler, rlCopyUv(l, p), 0.0).x;
+}
+
+// How much of the light behind it the mist lets through on so long a way.
+fn rlThrough(t: f32) -> f32 {
+  return select(1.0, exp(-rl.mist * min(t, rl.mistEnd)), rl.mist > 0.0);
 }
 
 fn rlSky(rd: vec3f) -> vec3f {
@@ -651,7 +664,7 @@ fn realLightFloorMean(
 // pixel is covered, how much of it is live backdrop, and the nearest covered
 // focus. The first pass starts both sums.
 fn rlRemember(at: u32, behind: vec3f, coverage: f32, coc: f32) {
-  let open = 1.0 - coverage;
+  let open = (1.0 - coverage) * rlThrough(RL_FAR);
   let live = select(open, 0.0, rl.behind == RL_BEHIND_SKY);
   var light = rlLight[at];
   var side = rlSide[at];
@@ -1455,7 +1468,8 @@ fn rlLightOf(px: vec2u, paths: u32, had: u32) -> vec2f {
   bounced /= f32(paths);
   let color = straight / f32(rl.paths) + bounced;
   let glow = m.color * select(0.0, rl.floorGlow, kind == RL_FLOOR);
-  rlLight[at] += vec4f((color + glow) * seen.coverage, 0.0) * rl.weight;
+  let shows = seen.coverage * rlThrough(bitcast<f32>(g.x));
+  rlLight[at] += vec4f((color + glow) * shows, 0.0) * rl.weight;
   let mean = max(bounced.x, max(bounced.y, bounced.z));
   let bright = max(max(color.x, max(color.y, color.z)), 1.0e-6);
   // The camera's curve takes about the 2.2nd root.
@@ -1514,7 +1528,8 @@ export const REAL_LIGHT_CLOSE_PATHS_WGSL = realLightWgsl(
 export const REAL_LIGHT_EXACT_PATHS_WGSL = realLightWgsl(EXACT_RAYS_WGSL);
 
 /** Bytes of `RealLightFrame`. */
-export const REAL_LIGHT_FRAME_BYTES = 256 + 6 * 16 + REAL_LIGHT_MAX_LEVELS * 32;
+export const REAL_LIGHT_FRAME_BYTES =
+  256 + 6 * 16 + REAL_LIGHT_MAX_LEVELS * 32 + 16;
 export const REAL_LIGHT_JOB_BYTES = 32;
 const REAL_LIGHT_MAKE_BYTES = 48;
 
@@ -1548,6 +1563,9 @@ export interface RealLightFrameParams {
     glow: number;
   } | null;
   radius: number;
+  /** What share of the light mist takes out of each unit of the way, and how
+   * high the picture looks from a distance of 1; without it the air is clear. */
+  mist?: { density: number; across: number };
 }
 
 /** `RealLightFrame`, field for field. */
@@ -1585,6 +1603,15 @@ export function packRealLightFrame(p: RealLightFrameParams): ArrayBuffer {
     );
   });
   f.set(packRealLightLevels(p.levels), 88);
+  if (p.mist)
+    f.set(
+      [
+        p.mist.density,
+        REAL_LIGHT_MIST_REACH * p.radius,
+        p.mist.across / REAL_LIGHT_AIR_ACROSS,
+      ],
+      88 + REAL_LIGHT_MAX_LEVELS * 8,
+    );
   return out;
 }
 

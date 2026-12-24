@@ -329,6 +329,25 @@ describe("surfaceLookMorph lighting rig", () => {
     expect(look(1).surface.realLight).toBeUndefined();
   });
 
+  it("lets mist come up from clear air, and leaves the ends as they are", () => {
+    const clear = surfaceLookOf(stateWith({}, { realLight: {} }));
+    const misty = surfaceLookOf(stateWith({}, { realLight: { mist: 0.4 } }));
+    const look = surfaceLookMorph(clear, misty);
+
+    expect(look(0).surface.realLight).toEqual({});
+    expect(look(0.5).surface.realLight?.mist).toBeCloseTo(0.2);
+    expect(look(1).surface.realLight).toEqual({ mist: 0.4 });
+  });
+
+  it("brings mist along with real light, at its full strength", () => {
+    const plain = surfaceLookOf(stateWith());
+    const misty = surfaceLookOf(stateWith({}, { realLight: { mist: 0.4 } }));
+    const look = surfaceLookMorph(plain, misty);
+
+    expect(look(0.25).realLight).toBe(0.25);
+    expect(look(0.25).surface.realLight).toEqual({ mist: 0.4 });
+  });
+
   it("fades a camera exposure in from a classic keyframe instead of jumping", () => {
     const rig = rigWith({});
     const from = surfaceLookOf(stateWith({}, { lighting: rig }));
