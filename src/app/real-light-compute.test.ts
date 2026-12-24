@@ -57,7 +57,13 @@ function idleDevice(
     limits: { maxBufferSize: 2 ** 28 },
     createBindGroupLayout: () => ({}),
     createPipelineLayout: () => ({}),
-    createBindGroup: () => ({}),
+    // Like WebGPU, it does not bind a buffer that was never made.
+    createBindGroup: ({ entries }: GPUBindGroupDescriptor) => {
+      for (const { binding, resource } of entries)
+        if ("buffer" in resource && !(resource.buffer as GPUBuffer | undefined))
+          throw new TypeError(`Nothing to bind at ${String(binding)}`);
+      return {};
+    },
     createSampler: () => ({}),
     createShaderModule: () => ({
       getCompilationInfo: () => Promise.resolve({ messages: [] }),
@@ -252,6 +258,17 @@ describe("the engine", () => {
     const clear = await work();
     expect(await work(0)).toBe(clear);
     expect(await work(0.3)).toBeGreaterThan(clear);
+  });
+
+  it("draws a finished picture in mist that no quick one came before", async () => {
+    const { device } = idleDevice(() => Promise.resolve(undefined));
+    const engine = new RealLightCompute(device, {
+      balloon: false,
+      mesh: false,
+    });
+    const misty = { ...picture, mist: 0.3 };
+    const frame = await engine.render(nothing, misty, { alive: () => true });
+    expect(frame).not.toBeNull();
   });
 
   it("tells how far a picture is, at rest or moving", async () => {
