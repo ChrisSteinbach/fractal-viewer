@@ -512,6 +512,7 @@ import {
   systemIsNonFlat,
   displayedIsNonFlat,
   morphSystemOf,
+  RENDERER_NAMES,
   updateTransform,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
@@ -524,6 +525,7 @@ import {
 import type { ControlEffects } from "./control-spec";
 import {
   decodeScene,
+  encodeLink,
   encodeScene,
   fromSnapshot,
   loadScene,
@@ -1513,6 +1515,10 @@ async function main(): Promise<void> {
   // Light guides over Surface and Solid renders: per browser, off until asked.
   let lightMarkers = viewerPrefs.lightMarkers === true;
   ui.setLightMarkersToggle(lightMarkers);
+
+  // Whether a copied link asks for the renderer on screen: per browser too.
+  let linkRenderer = viewerPrefs.linkRenderer === true;
+  ui.setLinkRendererToggle(linkRenderer);
 
   // Shared frame clock for automatic motion (4D tumble and 3D auto-orbit).
   // Points advances either mechanism; flat Solid advances its live camera
@@ -7268,8 +7274,9 @@ async function main(): Promise<void> {
     }
   }
 
+  let bootProbe: Promise<void> = Promise.resolve();
   if (surfaceComputeBlock === null && SurfaceComputeRenderer.supported()) {
-    void probeAdapterWithRetries({
+    bootProbe = probeAdapterWithRetries({
       probe: () => SurfaceComputeRenderer.probeAdapterFresh(),
     }).then((ok) => {
       if (ok) noteSurfaceComputeRecovery();
@@ -7278,7 +7285,7 @@ async function main(): Promise<void> {
       refreshGlassEligibility();
     });
   } else if (glassAdapterAvailable) {
-    void probeGlassAdapter();
+    bootProbe = probeGlassAdapter();
   }
   let surfaceComputeRenderer: SurfaceComputeRenderer | null = null;
   // Latest-wins preview coalescing: `pending` latches every invalidation,
@@ -8740,7 +8747,7 @@ async function main(): Promise<void> {
       const preserveCamera =
         exactGlass || preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
       if (exactGlass && !surfaceComputeAvailable()) {
-        ui.flashToast(GLASS_WEBGPU_REASON);
+        refuseRenderer(GLASS_WEBGPU_REASON);
         queueMicrotask(() => surfaceSession.exit());
         return { post: () => {}, terminate: () => teardownSurfaceCompute() };
       }
@@ -8777,7 +8784,7 @@ async function main(): Promise<void> {
         state.sphairahedron ?? null,
       );
       if (sessionEligibility.status === "ineligible") {
-        ui.flashToast(
+        refuseRenderer(
           `Surface is unavailable: ${sessionEligibility.note ?? "this document has no supported surface estimator"}.`,
         );
         queueMicrotask(() => surfaceSession.exit());
@@ -8813,7 +8820,7 @@ async function main(): Promise<void> {
         isLatticeTilingSpec(surfaceTilingSpec) &&
         state.balloonEcho
       ) {
-        ui.flashToast(
+        refuseRenderer(
           "Lattice tiling is unavailable with Balloon: the infinite set has no finite enclosing ball. Choose finite reflections or turn Balloon off.",
         );
         queueMicrotask(() => surfaceSession.exit());
@@ -10264,6 +10271,13 @@ async function main(): Promise<void> {
     return openedLink.holdsView || loadHints.viewWaits || surfaceEntryPending();
   }
 
+  /** The renderer on screen, or the one on its way there. */
+  function rendererShown(): RenderMode {
+    return (
+      loadHints.mode ?? (surfaceEntryPending() ? "surface" : state.renderMode)
+    );
+  }
+
   function enterSurfaceSession(): void {
     const token = ++surfaceReprobeToken;
     if (
@@ -10708,6 +10722,19 @@ async function main(): Promise<void> {
     };
   }
 
+  /** Whether the renderer being entered is the one a link asks for. */
+  let openingLink = false;
+
+  /** Say why a renderer does not open. Whoever opened a link pressed nothing,
+   * so they are also told what asked. */
+  function refuseRenderer(reason: string): void {
+    ui.flashReason(
+      openingLink
+        ? `This link asks for ${RENDERER_NAMES[openedLink.asksFor]}. ${reason}`
+        : reason,
+    );
+  }
+
   // The one path between the render modes: exit whichever converging render
   // is active, then enter the target's session. Driving both steps through
   // the sessions' own enter/exit keeps their choreography (worker teardown,
@@ -10720,7 +10747,7 @@ async function main(): Promise<void> {
     if (target === "glass") {
       const reason = refreshGlassEligibility();
       if (reason) {
-        ui.flashToast(reason);
+        refuseRenderer(reason);
         if (!glassAdapterAvailable && SurfaceComputeRenderer.supported())
           void probeGlassAdapter();
         return;
@@ -10750,7 +10777,7 @@ async function main(): Promise<void> {
       target,
     );
     if (familyRefusal !== null) {
-      ui.flashToast(familyRefusal);
+      refuseRenderer(familyRefusal);
       return;
     }
     clearPendingTransformEdits();
@@ -10833,10 +10860,10 @@ async function main(): Promise<void> {
    * flame render freezes the camera into its projection snapshot at enter, so
    * complete any just-started fit glide instantly and push it to the scene
    * camera first; the solid and surface renders keep their camera live and
-   * can keep gliding. Two callers, both of them a load that already knows
-   * which renderer it wants — a preset's render-mode hint landing with its
-   * cloud (applyCloudResult) and the isolation-reload handoff restoring the
-   * pre-reload mode at boot — which is why the camera discipline lives here
+   * can keep gliding. Its callers are loads that already know which renderer
+   * they want — a render-mode hint landing with its cloud (applyCloudResult),
+   * and at boot the isolation-reload handoff restoring the pre-reload mode or
+   * a link asking for one — which is why the camera discipline lives here
    * once instead of at each site.
    */
   function enterLoadedRenderMode(
@@ -10855,7 +10882,9 @@ async function main(): Promise<void> {
       // the fit over a camera nothing authored for the object.
       surfaceFitOwed = false;
     }
+    openingLink = target === openedLink.asksFor;
     switchRenderMode(target);
+    openingLink = false;
     if (target === "glass" && state.renderMode !== "glass") {
       timelinePlayer.resume();
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
@@ -11684,7 +11713,7 @@ async function main(): Promise<void> {
       arrival === "morph" || arrival === "snap" ? "load" : arrival,
       refit,
     );
-    if (arrival !== "inPlace") openedLink.letGo();
+    if (arrival !== "inPlace") openedLink.close();
     fourDTween.cancel();
     // The balloon "Inflate" sweep is session-only replay motion over a
     // now-superseded document — the user just jumped states, so any in-flight
@@ -12002,7 +12031,7 @@ async function main(): Promise<void> {
         displayedEvolutionComparisonEndpoint(),
       ),
     persist: () => {
-      saveScene(currentDocument());
+      saveScene({ scene: currentDocument(), renderMode: openedLink.asksFor });
       scheduleTimelineNextLegVerdict();
       schedulePresetMorphMarks();
     },
@@ -12132,15 +12161,22 @@ async function main(): Promise<void> {
   );
   window.addEventListener("popstate", () => {
     const { hash } = window.location;
-    const scene = addressScenes.follow(hash, currentDocument());
-    if (scene) {
+    const link = addressScenes.follow(hash, {
+      scene: currentDocument(),
+      renderMode: rendererShown(),
+    });
+    if (link) {
       // Before any local mesh is read: a running show would change the scene
       // under the load, which then refuses.
       stopShows({ notify: true });
-      void loadSceneSnapshot(scene).then((loaded) => {
+      void loadSceneSnapshot(link.scene).then((loaded) => {
         if (!loaded) return;
         addressScenes.arrived();
-        openedLink.open(scene.camera ? cameraPose() : null);
+        if (link.renderMode !== "points") loadHints.armMode(link.renderMode);
+        openedLink.open(
+          link.renderMode,
+          link.scene.camera ? cameraPose() : null,
+        );
       });
     } else if (hash.startsWith("#v1=")) {
       ui.flashToast("That link is damaged. The scene stays as it was.");
@@ -12623,7 +12659,7 @@ async function main(): Promise<void> {
     if (effect === "auto") snapMorph();
     else {
       loadHints.willLand("load", true);
-      openedLink.letGo();
+      openedLink.close();
     }
     const morphFrom = currentMorphSystem();
     editSession.beginEdit(effect === "always" ? "replace" : "tweak");
@@ -14256,7 +14292,24 @@ async function main(): Promise<void> {
   // re-yields the same text within a session.
   let describeSeed = 0;
   let describeIncludeLink = false;
-  // The optional link rides the SAME document bytes Copy link uses, but a
+
+  /**
+   * A link to what is on screen. Built from CURRENT state rather than read off
+   * location.hash, which the autosave only writes on its 300ms debounce (so it
+   * can lag a just-made edit). origin + pathname drops any existing hash/query.
+   * currentDocument() includes camera + non-flat FourDPose: the link opens
+   * framed exactly as the sender sees it. It asks for the renderer on screen
+   * when the user wants that, and otherwise opens in Points.
+   */
+  const linkToScreen = (): { url: string; renderMode: RenderMode } => {
+    const renderMode = linkRenderer ? rendererShown() : "points";
+    const link = encodeLink({ scene: currentDocument(), renderMode });
+    return {
+      url: `${location.origin}${location.pathname}#${link}`,
+      renderMode,
+    };
+  };
+  // The optional link is the SAME one Copy link makes, but a
   // multi-kilobyte #v1= hash is far past what a microblog post can carry,
   // so it SHORTENS through da.gd (shorten-url.ts; is.gd and v.gd refuse
   // this domain outright — one shared backend, one blocklist, measured).
@@ -14272,6 +14325,7 @@ async function main(): Promise<void> {
   // our refinement, the stale-but-honest rule thumbnail-patch.ts carries.
   let describeLinkHold: {
     long: string;
+    renderMode: RenderMode;
     short: string | null;
     pending: boolean;
   } | null = null;
@@ -14298,21 +14352,22 @@ async function main(): Promise<void> {
       return;
     }
     if (describeLinkHold === null) {
-      describeLinkHold = {
-        long: `${location.origin}${location.pathname}#${encodeScene(
-          currentDocument(),
-        )}`,
-        short: null,
-        pending: false,
-      };
+      const { url, renderMode } = linkToScreen();
+      describeLinkHold = { long: url, renderMode, short: null, pending: false };
     }
     const hold = describeLinkHold;
+    const note = (): string | undefined => {
+      const facts = [
+        hold.renderMode === "points"
+          ? null
+          : `opens in ${RENDERER_NAMES[hold.renderMode]}`,
+        hold.short ? "shortened via da.gd" : null,
+      ].filter((fact) => fact !== null);
+      return facts.length > 0 ? `link ${facts.join(", ")}` : undefined;
+    };
     const text = `${description}\n\n${hold.short ?? hold.long}`;
     describeLastWritten = text;
-    ui.setDescribeText(
-      text,
-      hold.short ? "link shortened via da.gd" : undefined,
-    );
+    ui.setDescribeText(text, note());
     if (hold.short === null && !hold.pending) {
       hold.pending = true;
       void shortenUrl(hold.long).then((outcome) => {
@@ -14330,7 +14385,7 @@ async function main(): Promise<void> {
         }
         const swapped = `${describeLastDescription}\n\n${hold.short}`;
         describeLastWritten = swapped;
-        ui.setDescribeText(swapped, "link shortened via da.gd");
+        ui.setDescribeText(swapped, note());
       });
     }
   };
@@ -15484,16 +15539,13 @@ async function main(): Promise<void> {
         ui.flashToast("Local mesh scenes cannot be copied as links yet");
         return;
       }
-      // Build the link from CURRENT state rather than reading location.hash,
-      // which the autosave only writes on its 300ms debounce (so it can lag a
-      // just-made edit). origin + pathname drops any existing hash/query.
-      // currentDocument() includes camera + non-flat FourDPose: the link opens
-      // framed exactly as the sender sees it.
-      const link = `${location.origin}${location.pathname}#${encodeScene(
-        currentDocument(),
-      )}`;
-      void copyToClipboard(link).then((ok) =>
-        ui.flashToast(ok ? "Link copied" : "Couldn't copy the link"),
+      const { url, renderMode } = linkToScreen();
+      const copied =
+        renderMode === "points"
+          ? "Link copied"
+          : `Link copied. It opens in ${RENDERER_NAMES[renderMode]}.`;
+      void copyToClipboard(url).then((ok) =>
+        ui.flashToast(ok ? copied : "Couldn't copy the link"),
       );
     },
     onDescribeOpen: () => {
@@ -15814,6 +15866,7 @@ async function main(): Promise<void> {
       // and drops a 4D pose waiting for one: whatever load armed it, the user
       // just reached in over it.
       loadHints.clearAll();
+      if (openedLink.rendererChosen(mode)) editSession.flush();
       switchRenderMode(mode);
     },
     onPointsViewLayout: (layout) => {
@@ -15975,6 +16028,10 @@ async function main(): Promise<void> {
       lightMarkers = checked;
       updateViewerPrefs({ lightMarkers: checked });
       refreshSurfaceLightGuides();
+    },
+    onLinkRendererToggle: (checked) => {
+      linkRenderer = checked;
+      updateViewerPrefs({ linkRenderer: checked });
     },
     onSurfacePreviewToggle: (checked) => {
       surfacePreviewsEnabled = checked;
@@ -16213,17 +16270,29 @@ async function main(): Promise<void> {
   // HERE, after the boot cloud and the camera framing above, for the same
   // reason the preset hint waits for its cloud: flame freezes the camera into
   // its projection at enter and needs the framing settled first.
+  //
+  // Without a handoff, or with one that says Points, the address decides: it
+  // asks for a renderer while a link's is still the one to open in. That entry
+  // waits for the boot probe. Chrome's graphics process is often not up yet on
+  // a fresh page, and an entry that does not know opens Surface on the slower
+  // engine and refuses Glass.
   const isolationHandoff = consumeIsolationHandoff();
-  if (
-    opened?.fromAddress &&
-    opened.scene.camera &&
-    isolationHandoff?.viewHeld !== false
-  ) {
-    openedLink.open(cameraPose());
+  if (opened?.fromAddress) {
+    openedLink.open(
+      opened.renderMode,
+      opened.scene.camera && isolationHandoff?.viewHeld !== false
+        ? cameraPose()
+        : null,
+    );
   }
-  if (isolationHandoff) {
-    ({ surfaceFitOwed } = isolationHandoff);
+  const asksFor = openedLink.asksFor;
+  if (isolationHandoff) ({ surfaceFitOwed } = isolationHandoff);
+  if (isolationHandoff && isolationHandoff.renderMode !== "points") {
     enterLoadedRenderMode(isolationHandoff.renderMode);
+  } else if (asksFor !== "points") {
+    void bootProbe.then(() => {
+      if (openedLink.asksFor === asksFor) enterLoadedRenderMode(asksFor);
+    });
   }
 
   // Drift and timeline playback are unavailable under reduced motion — no

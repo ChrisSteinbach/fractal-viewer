@@ -226,6 +226,12 @@ they say more.
   A boot-restored camera does NOT settle it (its provenance is unknown;
   the reloaded doc opens in Points over a cloud framing). Verified in a
   browser; no unit test reaches this glue.
+  A LINK'S RENDERER WAITS FOR THE BOOT PROBE, in Points. On a fresh page Chrome
+  often has no graphics process yet and answers that there is no adapter, so
+  an entry at once would trace Surface on the slower engine and refuse Glass.
+  A renderer that does not open says why for as long as an Undo offer stands
+  (`refuseRenderer`), and names the link when that is what asked: its visitor
+  pressed nothing.
   SAVE-PNG'S ARM IS THE RENDER MODE'S, FULL STOP: a render that has not
   produced its picture yet is WAITED for behind the export
   modal (`planPngExport`'s `awaitReady`, disclosed and cancellable), never
@@ -646,7 +652,8 @@ they say more.
 - `isolation-handoff.ts` — the session-only sessionStorage bridge
   carrying `renderMode`, whether Surface still has to frame the object, and
   whether a link's view was still untouched, across the cross-origin-isolation
-  reload (`register-sw.ts`'s `onBeforeIsolationReload`).
+  reload (`register-sw.ts`'s `onBeforeIsolationReload`). One that says Points
+  leaves the renderer to the address: a link's may still have been on its way.
 - `register-sw.ts` — service-worker registration + COOP/COEP bootstrap.
   Takes an `onBeforeIsolationReload` hook, which the isolation reload —
   never the update reload — waits for, so a scene still on its way arrives

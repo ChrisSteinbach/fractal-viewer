@@ -165,8 +165,8 @@ export type RenderStyle = (typeof RENDER_STYLES)[number];
  * Distinct from {@link RenderStyle}, which picks a LOOK of the `"points"`
  * mode (fog, glow, depth of field, …) and persists with the scene. The
  * render mode is session-only, like the transform selection: never persisted,
- * so the app always boots into the explorer (see `persist.ts`'s
- * `SceneSnapshot`, which omits this field).
+ * so the app boots into the explorer (see `persist.ts`'s `SceneSnapshot`,
+ * which omits this field) unless a link asks for a renderer (`SceneLink`).
  */
 export const RENDER_MODES = [
   "points",
@@ -177,6 +177,15 @@ export const RENDER_MODES = [
 ] as const;
 
 export type RenderMode = (typeof RENDER_MODES)[number];
+
+/** What the panel calls each of them. */
+export const RENDERER_NAMES: Readonly<Record<RenderMode, string>> = {
+  points: "Points",
+  flame: "Flame",
+  solid: "Solid",
+  surface: "Surface",
+  glass: "Glass",
+};
 
 /**
  * The user's morph-detail preference: how a system morph's
@@ -861,10 +870,11 @@ export interface AppState {
   /**
    * Which renderer is displaying the attractor — see
    * {@link RENDER_MODES}. Session-only, like `selectedTransform` /
-   * `autoUpdate`: never persisted, so the app always boots into the
-   * `"points"` explorer (see `persist.ts`'s `SceneSnapshot`, which omits
-   * this field). The flame/solid/surface render SETTINGS ({@link flame} /
-   * {@link solid} / {@link surface}) persist independently of it.
+   * `autoUpdate`: never persisted, so the app boots into the `"points"`
+   * explorer (see `persist.ts`'s `SceneSnapshot`, which omits this field)
+   * unless a link asks for another renderer. The flame/solid/surface render
+   * SETTINGS ({@link flame} / {@link solid} / {@link surface}) persist
+   * independently of it.
    */
   renderMode: RenderMode;
   /**

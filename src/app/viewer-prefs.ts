@@ -10,10 +10,10 @@
  * localStorage key (`STORAGE_KEY` below) and never touches the URL, hash, or
  * `history` — localStorage only, always.
  *
- * Three prefs live here today — see {@link ViewerPrefs.autoMotion},
- * {@link ViewerPrefs.surfacePreview} and {@link ViewerPrefs.lightMarkers}. Writers should go through
- * {@link updateViewerPrefs}, which merges over the stored document — a bare
- * {@link saveViewerPrefs} of one field would silently drop the others.
+ * The prefs that live here today are {@link ViewerPrefs}'s fields. Writers
+ * should go through {@link updateViewerPrefs}, which merges over the stored
+ * document — a bare {@link saveViewerPrefs} of one field would silently drop
+ * the others.
  *
  * Deliberately does NOT import from persist.ts, even though the two share a
  * tiny "safe localStorage" helper and the same `deps?.storage ?? ...`
@@ -45,6 +45,10 @@ export interface ViewerPrefs {
    * whoever is editing at this browser, so it never travels with a link.
    * `undefined` = never chosen = off: those modes show a finished image. */
   lightMarkers?: boolean;
+  /** Whether a copied link asks to be opened in the renderer on screen. The
+   * habit is this person's; the link says which renderer. `undefined` = never
+   * chosen = off: a link opens in Points. */
+  linkRenderer?: boolean;
 }
 
 /** Injectable storage; defaults to `window.localStorage`. Mirrors persist.ts's PersistDeps. */
@@ -119,6 +123,9 @@ export function loadViewerPrefs(deps?: ViewerPrefsDeps): ViewerPrefs {
     }
     if (typeof p.lightMarkers === "boolean") {
       prefs.lightMarkers = p.lightMarkers;
+    }
+    if (typeof p.linkRenderer === "boolean") {
+      prefs.linkRenderer = p.linkRenderer;
     }
     return prefs;
   } catch {

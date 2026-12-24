@@ -412,7 +412,7 @@ async function assertShows(page, expected, where) {
     );
     assert.deepEqual(wrong, [], `${where}: the ${what} differs`);
   }
-  assert.equal(await modeNow(page), "points", where);
+  assert.equal(await modeNow(page), expected.openIn ?? "points", where);
 }
 
 async function addresses() {
@@ -439,7 +439,7 @@ async function addresses() {
     await paste(page, links.pentatope.hash);
     await assertShows(page, links.pentatope.document, "a 4D link over 3D");
     await turnByHand(page, "4D", 25, -15);
-    const left = await documentNow(page);
+    const left = { ...(await documentNow(page)), openIn: "solid" };
     await enter(page, "solid");
     await paste(page, links.menger.hash);
     await assertShows(page, links.menger.document, "a 3D link over 4D Solid");
@@ -461,7 +461,7 @@ async function addresses() {
     await page.goForward();
     await assertShows(page, left, "Forward to 4D");
     log(
-      "links: Back and Forward show every scene as it was left, its own link afresh",
+      "links: Back and Forward show every scene as it was left, in its renderer, its own link afresh",
     );
 
     await page.evaluate(

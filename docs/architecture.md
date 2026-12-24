@@ -599,8 +599,9 @@ replay the identical chaos game (or, for the surface render, its analytic
 equivalent) — same transforms, variations, final-transform lens, symmetry —
 and present the result differently. The four renderers are one **render
 mode** axis: a session-only `renderMode: "points" | "flame" |
-"solid" | "surface"` in `AppState` (never persisted — the app always boots
-into the points explorer), switched from a single segmented control at the
+"solid" | "surface"` in `AppState` (never part of the scene document — the app
+boots into the points explorer, and enters another renderer right after that
+only when a link asks for one), switched from a single segmented control at the
 top of the panel, so any pair of them is a direct switch, never a round-trip
 through the explorer. A preset can declare the mode it was authored to
 showcase (`PRESET_RENDER_HINTS` — the "Flame" optgroup's

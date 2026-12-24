@@ -260,8 +260,8 @@ describe("initialState", () => {
     expect(state.groundPlane).toBe(false);
   });
 
-  // The app always boots into the live explorer, never straight into a flame
-  // or solid render — see the headline "explorer-first" decision.
+  // The app boots into the live explorer; a renderer that a link asks for is
+  // entered from there.
   it("boots into the points render mode", () => {
     expect(initialState(true).renderMode).toBe("points");
   });

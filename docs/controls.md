@@ -225,10 +225,11 @@ morphs into place instead of snapping (see **Presets** below).
   current system: **∴ Points** (the live, interactive cloud), **✺ Flame**,
   **◆ Solid**, or **◈ Surface**. Each of the three renders brings its own
   accordion sections and a status block, all described below. The mode itself
-  is **This session** and never rides in a link, so a shared scene or scene file
-  always opens in Points — a **Collection** entry or a timeline keyframe can
-  still be _tagged_ with the mode it was saved from, which is what re-enters
-  the renderer on load (see those sections). If the browser turns out to be
+  is **This session**. A scene file always opens in Points, and so does a link,
+  unless whoever copied it ticked **Link opens in …** (see **Share**). A
+  **Collection** entry or a timeline keyframe is _tagged_ with the mode it was
+  saved from, which is what re-enters the renderer on load (see those
+  sections). If the browser turns out to be
   rasterizing WebGL in software instead of on the GPU, a warning at the top of
   the panel names the renderer in every mode: everything still works, but
   renders run 10–50× slower, and the fix is usually a browser GPU setting
@@ -1448,8 +1449,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   toast. A save made from a Flame/Solid render also **tags the entry with
   that mode** (shown as a ✺/◆ glyph on its card): loading it re-enters that
   renderer once the restored cloud lands, and the drift slideshow plays it
-  there. The tag lives only in your local collection — share links and the
-  autosave stay mode-less. **▦ Gallery (N)** (N tracks the live
+  there. The tag lives only in your local collection: a link names a renderer
+  only when you ask it to (see **Share**). **▦ Gallery (N)** (N tracks the live
   count) opens a modal grid of saved thumbnails; clicking one loads it as a
   whole-system replacement (the same undoable treatment as a preset load or
   Surprise Me) — so you can save a keeper, keep tweaking, and still load it
@@ -1468,6 +1469,13 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
 - **Share** — the current scene as a portable document, plus the
   app's one import door. **🔗 Copy link** copies a shareable `#v1=…` link
   built fresh from the current state, not the (debounced) address bar.
+  Everywhere but in Points a checkbox below it, **Link opens in Surface** (or
+  whichever renderer is on screen), lets the link open the way you see the
+  scene: in that renderer, from exactly where you are looking. Without it a
+  link opens in Points, as links always have. The choice is remembered in
+  **This browser** and applies to the link in a description too.
+  Where the browser cannot show that renderer, the scene opens in Points and a
+  message says why.
   **✍️ Describe** composes a short, post-sized description of the scene —
   the subject (sphere inversion, a Menger carve, a chain of folding maps,
   …), the map count and variation mix, and the active render's colors and
@@ -2440,11 +2448,16 @@ moment. So:
 - **Copy the address bar to share a fractal.** Opening that link recreates the
   exact system, in the view it was saved with, which stands still until somebody
   moves it. A pasted link takes priority over any locally saved scene.
+- **Let a link open in the renderer you are using.** 🔗 Copy link does that when
+  you tick **Link opens in …** below it (see **Share** above).
 - **Paste a link into a tab that already shows a scene.** The new scene and its
-  view arrive without a reload, in Points, one Undo away from what was there.
-  Back and Forward return to each scene as it was left. An address that names no
-  scene changes nothing, and a damaged link says so.
+  view arrive without a reload, one Undo away from what was there, in Points or
+  in the renderer the link asks for. Back and Forward return to each scene as it
+  was left, in the renderer it was left in. An address that names no scene
+  changes nothing, and a damaged link says so.
 - **Reloads restore your last scene** even without a link, from `localStorage`.
+  A page that a link opened in a renderer opens there again until you choose
+  another.
 - **Keep more than one with the Collection.** ★ Save to collection stores any
   number of systems in a persistent gallery; reload one from ▦ Gallery — the
   multi-slot counterpart to this single autosaved scene (see **Collection**
@@ -2462,8 +2475,9 @@ moment. So:
 Camera angle and 4D rotor/slice framing travel as **Saved view**, while
 selection and panel state stay local UI state. Render mode, Auto-update, Morph
 Detail, Adaptive resolution, Capture size and motion speed are **This session**;
-Quick previews, Show light markers and the shared auto-motion choice are
-**This browser**. Neither
-lifetime rides in the shared scene, though Collection and Timeline separately
-tag their entries with a renderer so those workflows can re-enter it. See
+Quick previews, Show light markers, **Link opens in …** and the shared
+auto-motion choice are **This browser**. Neither lifetime rides in the shared
+scene. A renderer can travel beside it: Collection and Timeline tag their
+entries with one so those workflows can re-enter it, and a link asks for one
+when its sender wants that. See
 `src/app/persist.ts` (the codec rejects malformed links rather than throwing).

@@ -102,6 +102,18 @@ describe("loadViewerPrefs", () => {
     expect(loadViewerPrefs({ storage: junk }).lightMarkers).toBeUndefined();
   });
 
+  it("keeps a stored choice about links and drops a non-boolean one", () => {
+    const stored = fakeStorage({
+      "fractal-viewer:prefs": '{"linkRenderer":true}',
+    });
+    expect(loadViewerPrefs({ storage: stored }).linkRenderer).toBe(true);
+
+    const junk = fakeStorage({
+      "fractal-viewer:prefs": '{"linkRenderer":"surface"}',
+    });
+    expect(loadViewerPrefs({ storage: junk }).linkRenderer).toBeUndefined();
+  });
+
   it("returns {} when getItem throws instead of propagating", () => {
     const storage = {
       getItem: () => {

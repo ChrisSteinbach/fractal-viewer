@@ -1,6 +1,7 @@
 import { mulberry32 } from "../fractal/rng";
 import { sanitizedMode, sanitizeThumbnailDataUrl } from "./collection";
 import type { SavedSceneMode } from "./collection";
+import { RENDERER_NAMES } from "./state";
 import {
   sanitizeSampledSolidStatus,
   type SampledSolidStatus,
@@ -197,14 +198,6 @@ function withContent(
   };
 }
 
-const PLAYS_IN: Record<"points" | SavedSceneMode, string> = {
-  points: "Points",
-  flame: "Flame",
-  solid: "Solid",
-  surface: "Surface",
-  glass: "Glass",
-};
-
 /**
  * The toast a row's Replace raises for keyframe `n` (1-based), given the
  * step as it was and the mode the replace wrote. A replace that keeps the
@@ -221,7 +214,7 @@ export function replacedKeyframeCopy(
 ): string {
   const head = `Keyframe ${String(n)} replaced`;
   if (before.mode === mode) return head;
-  const plays = `now plays in ${PLAYS_IN[mode ?? "points"]}`;
+  const plays = `now plays in ${RENDERER_NAMES[mode ?? "points"]}`;
   return before.motionSpeed !== undefined && !isMotionBlockMode(mode)
     ? `${head} — ${plays}, continuous motion off`
     : `${head} — ${plays}`;

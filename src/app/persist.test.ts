@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import {
+  decodeLink,
   decodeScene,
+  encodeLink,
   encodeScene,
   fromSnapshot,
   loadScene,
@@ -4979,6 +4981,86 @@ describe("loadScene", () => {
 
     expect(result).toBeNull();
   });
+
+  it("opens in the renderer the address asks for", () => {
+    const link = encodeLink({ scene: baseSnapshot(), renderMode: "surface" });
+
+    const result = loadScene({
+      location: { hash: "#" + link },
+      storage: { getItem: () => null, setItem: vi.fn() },
+    });
+
+    expect(result?.renderMode).toBe("surface");
+  });
+
+  it("opens the browser's own last scene in Points", () => {
+    const link = encodeLink({ scene: baseSnapshot(), renderMode: "surface" });
+
+    const result = loadScene({
+      location: { hash: "" },
+      storage: { getItem: () => link, setItem: vi.fn() },
+    });
+
+    expect(result?.renderMode).toBe("points");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Links — a scene plus the renderer its sender asks for
+// ---------------------------------------------------------------------------
+
+describe("encodeLink / decodeLink", () => {
+  const RENDERERS = ["flame", "solid", "surface", "glass"] as const;
+
+  it.each(RENDERERS)("carries a request for %s and the whole scene", (mode) => {
+    const scene = baseSnapshot();
+
+    const link = decodeLink(encodeLink({ scene, renderMode: mode }));
+
+    expect(link?.renderMode).toBe(mode);
+    expect(link && encodeScene(link.scene)).toBe(encodeScene(scene));
+  });
+
+  it("is the plain scene, byte for byte, when it asks for Points", () => {
+    const scene = baseSnapshot();
+
+    expect(encodeLink({ scene, renderMode: "points" })).toBe(
+      encodeScene(scene),
+    );
+  });
+
+  it.each(RENDERERS)(
+    "still opens as the same scene in versions that never heard of %s requests",
+    (mode) => {
+      const scene = baseSnapshot();
+
+      const result = decodeScene(encodeLink({ scene, renderMode: mode }));
+
+      expect(result && encodeScene(result)).toBe(encodeScene(scene));
+    },
+  );
+
+  it("opens a link from before renderers could be asked for in Points", () => {
+    expect(decodeLink(encodeScene(baseSnapshot()))?.renderMode).toBe("points");
+  });
+
+  it.each(["points", "wireframe", "", 3, null, ["surface"], { mode: "flame" }])(
+    "opens in Points when the request is not one it knows (%j)",
+    (openIn) => {
+      const payload = { ...baseSnapshot(), openIn };
+
+      const link = decodeLink("v1=" + b64url(JSON.stringify(payload)));
+
+      expect(link?.renderMode).toBe("points");
+    },
+  );
+
+  it.each(["", "v1=", "v1=invalid!!!", "v1=" + "bnVsbA", "v2=e30"])(
+    "is null for what is no scene (%j)",
+    (raw) => {
+      expect(decodeLink(raw)).toBeNull();
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -4993,7 +5075,7 @@ describe("saveScene", () => {
     const history = { replaceState: vi.fn() };
     const s = baseSnapshot();
 
-    saveScene(s, { history, storage });
+    saveScene({ scene: s, renderMode: "points" }, { history, storage });
 
     expect(setItem).toHaveBeenCalledWith(
       "fractal-viewer:scene",
@@ -5007,9 +5089,26 @@ describe("saveScene", () => {
     const storage = { getItem: () => null, setItem: vi.fn() };
     const s = baseSnapshot();
 
-    saveScene(s, { history, storage });
+    saveScene({ scene: s, renderMode: "points" }, { history, storage });
 
     expect(replaceState).toHaveBeenCalledWith(null, "", "#" + encodeScene(s));
+  });
+
+  it("goes on asking for a renderer in the address, never in storage", () => {
+    const setItem = vi.fn();
+    const replaceState = vi.fn();
+    const link = { scene: baseSnapshot(), renderMode: "glass" as const };
+
+    saveScene(link, {
+      history: { replaceState },
+      storage: { getItem: () => null, setItem },
+    });
+
+    expect(replaceState).toHaveBeenCalledWith(null, "", "#" + encodeLink(link));
+    expect(setItem).toHaveBeenCalledWith(
+      "fractal-viewer:scene",
+      encodeScene(link.scene),
+    );
   });
 
   it("keeps Evolution workspace metadata out of autosave and shared scene payloads", () => {
@@ -5026,10 +5125,13 @@ describe("saveScene", () => {
     const setItem = vi.fn();
     const replaceState = vi.fn();
 
-    saveScene(sessionAugmentedScene, {
-      history: { replaceState },
-      storage: { getItem: () => null, setItem },
-    });
+    saveScene(
+      { scene: sessionAugmentedScene, renderMode: "points" },
+      {
+        history: { replaceState },
+        storage: { getItem: () => null, setItem },
+      },
+    );
 
     for (const field of [
       "lineage",
@@ -5056,7 +5158,8 @@ describe("saveScene", () => {
       },
     };
 
-    expect(() => saveScene(baseSnapshot(), { history, storage })).not.toThrow();
+    const link = { scene: baseSnapshot(), renderMode: "points" as const };
+    expect(() => saveScene(link, { history, storage })).not.toThrow();
     expect(setItem).toHaveBeenCalled();
   });
 
@@ -5069,7 +5172,8 @@ describe("saveScene", () => {
       },
     };
 
-    expect(() => saveScene(baseSnapshot(), { history, storage })).not.toThrow();
+    const link = { scene: baseSnapshot(), renderMode: "points" as const };
+    expect(() => saveScene(link, { history, storage })).not.toThrow();
   });
 });
 

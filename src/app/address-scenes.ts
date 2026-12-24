@@ -7,12 +7,12 @@
  * come through here.
  *
  * A NEW ENTRY IS WHAT ITS LINK SAYS; AN ENTRY GONE BACK TO IS WHAT IT SHOWED
- * WHEN IT WAS LEFT. Its address is behind that by whatever was not saved, a
- * camera turned by hand above all, and some entries have no scene in it at
- * all: a visit before its first save, a scene with local meshes. The entry on
- * screen again is its own link, opened once more, and gets what that says. So
- * do an entry from before a reload, and all of them in a browser that does not
- * tell its entries apart.
+ * WHEN IT WAS LEFT, its renderer included. Its address is behind that by
+ * whatever was not saved, a camera turned by hand above all, and some entries
+ * have no scene in it at all: a visit before its first save, a scene with
+ * local meshes. The entry on screen again is its own link, opened once more,
+ * and gets what that says. So do an entry from before a reload, and all of
+ * them in a browser that does not tell its entries apart.
  *
  * A scene with local meshes arrives only once they are read. Whoever has gone
  * on by then, or was told that it cannot be read, left the entry with another
@@ -20,10 +20,10 @@
  *
  * Pure and DOM-free; main.ts listens and loads.
  */
-import { decodeScene, encodeScene, type SceneSnapshot } from "./persist";
+import { decodeLink, encodeLink, encodeScene, type SceneLink } from "./persist";
 
 export class AddressScenes {
-  /** The encoded scene each entry showed when it was left. */
+  /** What each entry showed when it was left, as a link to it. */
   private readonly left = new Map<string, string>();
   private entry: string | undefined;
   /** What was on screen, without its view, when this entry's own scene was
@@ -36,22 +36,22 @@ export class AddressScenes {
     this.entry = currentEntry();
   }
 
-  /** `hash` is the new address's, and `shown` the scene on screen. Null means
+  /** `hash` is the new address's, and `shown` what is on screen. Null means
    * there is nothing to load: the scene stays. */
-  follow(hash: string, shown: SceneSnapshot): SceneSnapshot | null {
+  follow(hash: string, shown: SceneLink): SceneLink | null {
     const from = this.entry;
     const scene = encodeScene({
-      ...shown,
+      ...shown.scene,
       camera: undefined,
       fourD: undefined,
     });
     if (from && scene !== this.stillShown) {
-      this.left.set(from, encodeScene(shown));
+      this.left.set(from, encodeLink(shown));
     }
     this.entry = this.currentEntry();
     const before =
       this.entry && this.entry !== from ? this.left.get(this.entry) : undefined;
-    const next = decodeScene(before ?? hash.replace(/^#/, ""));
+    const next = decodeLink(before ?? hash.replace(/^#/, ""));
     this.stillShown = next && scene;
     return next;
   }

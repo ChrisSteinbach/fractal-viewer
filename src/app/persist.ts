@@ -3,7 +3,9 @@
  *
  * `encodeScene` / `decodeScene` handle a compact `v1=<base64url>` wire format;
  * `loadScene` / `saveScene` bridge that format to the browser's address bar and
- * localStorage so the current scene is always share-ready.
+ * localStorage so the current scene is always share-ready. A copied link may
+ * also ask for a renderer (`encodeLink` / `decodeLink`), which the scene
+ * itself never says.
  *
  * All browser globals are accessed through injectable `PersistDeps` so the
  * module stays fully testable without a real DOM.
@@ -109,12 +111,14 @@ import type {
   AppState,
   BalloonPaletteSelection,
   FlameParams,
+  RenderMode,
   RenderStyle,
   SolidParams,
   SurfaceColorSource,
   SurfaceFloorPattern,
   SurfaceParams,
 } from "./state";
+import { sanitizedMode } from "./collection";
 import {
   PENTAGRID_COLOR_RULES,
   PENTAGRID_PALETTES,
@@ -285,9 +289,9 @@ export interface SceneSnapshot {
   showGuides: boolean;
   /**
    * Flame render-current-view settings (see {@link AppState.flame}). Note
-   * `AppState.renderMode` is intentionally NOT part of this snapshot — the
-   * app always boots into the point-cloud explorer, never straight into a
-   * flame/solid render.
+   * `AppState.renderMode` is intentionally NOT part of this snapshot: a scene
+   * is the same in every renderer. A link that asks for one says so beside its
+   * scene ({@link SceneLink}).
    */
   flame: FlameParams;
   /** Solid render settings (see {@link AppState.solid}); like `flame`, the
@@ -494,9 +498,19 @@ export interface SceneSnapshot {
   composedLook?: true;
 }
 
-/** The scene a page starts with. */
-export interface OpenedScene {
+/**
+ * A scene and the renderer to open it in, as a link carries them. The renderer
+ * is the sender's request, not part of the scene: {@link encodeScene} never
+ * writes it, so no gallery entry, scene file or undo step carries one.
+ */
+export interface SceneLink {
   scene: SceneSnapshot;
+  /** Points when the link does not ask. */
+  renderMode: RenderMode;
+}
+
+/** The scene a page starts with. */
+export interface OpenedScene extends SceneLink {
   /** Whether the address named it: a link, or this page loaded again. False
    * for the last session's, which the browser kept. */
   fromAddress: boolean;
@@ -4181,6 +4195,27 @@ function encodePaletteWire(
  * and reassigned from the array index on decode.
  */
 export function encodeScene(s: SceneSnapshot): string {
+  return encodePayload(scenePayload(s));
+}
+
+/**
+ * {@link encodeScene}'s string for a link. The renderer rides in the same
+ * payload as one more key, `openIn`, which every version without it skips: a
+ * visitor whose browser still runs one gets the scene in Points. A link that
+ * asks for Points, where every link opens, is the plain scene byte for byte.
+ */
+export function encodeLink({ scene, renderMode }: SceneLink): string {
+  const payload = scenePayload(scene);
+  return encodePayload(
+    renderMode === "points" ? payload : { ...payload, openIn: renderMode },
+  );
+}
+
+function encodePayload(payload: object): string {
+  return "v1=" + toBase64url(JSON.stringify(payload));
+}
+
+function scenePayload(s: SceneSnapshot): object {
   // A swirl lens's admitted radius depends on the final affine AND on the
   // raw ball derived from base maps, fold lengths, emitters and scheduled B.
   // Decimal rounding can push a valid endpoint over the cap after reload.
@@ -4711,7 +4746,22 @@ export function encodeScene(s: SceneSnapshot): string {
       sliceRelColor: s.fourD.sliceRelColor,
     };
   }
-  return "v1=" + toBase64url(JSON.stringify(payload));
+  return payload;
+}
+
+/**
+ * Decode a link: its scene, and the renderer it asks for. A request this
+ * version does not know opens in Points like none at all. `null` for anything
+ * {@link decodeScene} rejects; like it, never throws.
+ */
+export function decodeLink(raw: string): SceneLink | null {
+  const scene = decodeScene(raw);
+  if (!scene) return null;
+  // decodeScene has read this same payload, so reading it again cannot fail.
+  const { openIn } = JSON.parse(fromBase64url(raw.slice(3))) as {
+    openIn?: unknown;
+  };
+  return { scene, renderMode: sanitizedMode(openIn) ?? "points" };
 }
 
 /**
@@ -5180,29 +5230,33 @@ export function loadScene(deps?: PersistDeps): OpenedScene | null {
 
   if (loc?.hash) {
     const raw = loc.hash.startsWith("#") ? loc.hash.slice(1) : loc.hash;
-    const scene = decodeScene(raw);
-    if (scene !== null) return { scene, fromAddress: true };
+    const link = decodeLink(raw);
+    if (link !== null) return { ...link, fromAddress: true };
   }
 
   const scene = decodeScene(storage?.getItem(STORAGE_KEY) ?? "");
-  return scene && { scene, fromAddress: false };
+  return scene && { scene, renderMode: "points", fromAddress: false };
 }
 
 /**
- * Persist the snapshot to localStorage and, only when it has no local asset
+ * Persist the scene to localStorage and, only when it has no local asset
  * dependency, to the URL hash (silent `replaceState`, no new history entry).
  * A content-addressed local mesh is intentionally non-portable in this
  * release, so retaining an older portable hash would be actively misleading.
+ *
+ * Only the address asks for `renderMode`, the renderer an opened link is still
+ * to be opened in. The browser's own copy is the scene alone: a later visit
+ * without a link starts in Points.
  */
-export function saveScene(s: SceneSnapshot, deps?: PersistDeps): void {
-  const encoded = encodeScene(s);
+export function saveScene(link: SceneLink, deps?: PersistDeps): void {
+  const { scene } = link;
 
   // Keep the address bar share-ready without cluttering the back-button stack.
   const hist =
     deps?.history ?? (typeof history !== "undefined" ? history : undefined);
   if (hist) {
     try {
-      if (sceneHasCustomMeshes(s)) {
+      if (sceneHasCustomMeshes(scene)) {
         const loc =
           deps?.location ??
           (typeof window !== "undefined" ? window.location : undefined);
@@ -5212,7 +5266,7 @@ export function saveScene(s: SceneSnapshot, deps?: PersistDeps): void {
           `${loc?.pathname ?? ""}${loc?.search ?? ""}` || "/",
         );
       } else {
-        hist.replaceState(null, "", "#" + encoded);
+        hist.replaceState(null, "", "#" + encodeLink(link));
       }
     } catch {
       // SecurityError in sandboxed / cross-origin iframes — ignore silently.
@@ -5223,7 +5277,7 @@ export function saveScene(s: SceneSnapshot, deps?: PersistDeps): void {
     deps?.storage ??
     (typeof window !== "undefined" ? safeLocalStorage() : undefined);
   try {
-    storage?.setItem(STORAGE_KEY, encoded);
+    storage?.setItem(STORAGE_KEY, encodeScene(scene));
   } catch {
     // QuotaExceededError / private-mode SecurityError — ignore silently,
     // matching viewer-prefs.ts's saveViewerPrefs.
