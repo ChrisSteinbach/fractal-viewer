@@ -41,7 +41,7 @@ function params(overrides: Partial<CloudParams> = {}): CloudParams {
 }
 
 /** A minimal `CloudResult3D` tagged with `id`, standing in for whatever a
- * real worker (or the sync fallback) would eventually deliver. */
+ * real worker (or the main-thread fallback) would eventually deliver. */
 function fakeResult(id: number): CloudResult3D {
   return {
     id,
@@ -81,9 +81,10 @@ function fakeResult(id: number): CloudResult3D {
  * answers with `fakeResult(request.id)`; `onResult` records every delivery
  * in `delivered`. Passing `"returns-null"` or `"throws"` makes
  * `createWorker` fail the way a missing worker script or a construction-time
- * throw would, for the permanent-sync-mode tests; `"post-throws"` keeps the
- * worker healthy but makes the host's `post` throw synchronously on every
- * call, the way a structured-clone failure would.
+ * throw would, for the main-thread tests; `"post-throws"` keeps the worker
+ * healthy but makes the host's `post` throw synchronously on every call, the
+ * way a structured-clone failure would. `runDeferred` runs the tasks the
+ * main-thread fallback asked for.
  */
 function harness(
   brokenWorker?: "returns-null" | "throws" | "post-throws",
@@ -100,6 +101,7 @@ function harness(
   terminatedCount: () => number;
   deliverResult: (result: CloudResult) => void;
   triggerError: () => void;
+  runDeferred: () => void;
 } {
   const posted: CloudRequest[] = [];
   const delivered: {
@@ -108,6 +110,7 @@ function harness(
     elapsedMs: number;
   }[] = [];
   const computeSyncCalls: CloudRequest[] = [];
+  const deferred: (() => void)[] = [];
   let terminated = 0;
   let deliver: ((result: CloudResult) => void) | null = null;
   let fail: (() => void) | null = null;
@@ -147,6 +150,7 @@ function harness(
       delivered.push({ result, request, elapsedMs });
     },
     now,
+    defer: (task) => deferred.push(task),
   });
 
   return {
@@ -157,6 +161,9 @@ function harness(
     terminatedCount: () => terminated,
     deliverResult: (result: CloudResult) => deliver?.(result),
     triggerError: () => fail?.(),
+    runDeferred: () => {
+      for (const task of deferred.splice(0)) task();
+    },
   };
 }
 
@@ -302,24 +309,26 @@ describe("CloudGenerator request()", () => {
 });
 
 describe("CloudGenerator worker error recovery", () => {
-  it("retains full mesh wires for synchronous recovery after worker failure", () => {
+  it("retains full mesh wires for recovery on the main thread after worker failure", () => {
     const h = harness();
     const source = meshSource("c");
     h.generator.request(params({ meshAssets: [source] }));
 
     h.triggerError();
+    h.runDeferred();
 
     expect(h.computeSyncCalls).toHaveLength(1);
     expect(h.computeSyncCalls[0].meshAssets).toEqual([source]);
   });
 
-  it("a worker error mid-flight computes the freshest pending request synchronously, terminates the worker, and falls back to sync mode", () => {
+  it("a worker error mid-flight computes the freshest pending request on the main thread, terminates the worker, and stays there", () => {
     const h = harness();
 
     h.generator.request(params({ seed: 1 })); // A, in flight
     h.generator.request(params({ seed: 2 })); // B, parked
 
     h.triggerError();
+    h.runDeferred();
 
     expect(h.computeSyncCalls).toHaveLength(1);
     expect(h.computeSyncCalls[0].seed).toBe(2); // B, the freshest outstanding request
@@ -328,7 +337,8 @@ describe("CloudGenerator worker error recovery", () => {
     expect(h.terminatedCount()).toBe(1);
     expect(h.posted).toHaveLength(1); // B was parked, never actually posted to the worker
 
-    h.generator.request(params({ seed: 3 })); // now permanently synchronous
+    h.generator.request(params({ seed: 3 })); // now for good without a worker
+    h.runDeferred();
 
     expect(h.computeSyncCalls).toHaveLength(2);
     expect(h.delivered).toHaveLength(2);
@@ -336,12 +346,27 @@ describe("CloudGenerator worker error recovery", () => {
     expect(h.posted).toHaveLength(1); // nothing posted to the (dead) worker
   });
 
-  it("a worker error with nothing pending re-runs the in-flight request synchronously", () => {
+  it("a worker error does not lose that the request in flight replaced the scene", () => {
+    const h = harness();
+
+    h.generator.request(params({ seed: 1, replaced: true, fit: true })); // a load, in flight
+    h.generator.request(params({ seed: 2 })); // an edit on top of it, parked
+
+    h.triggerError();
+    h.runDeferred();
+
+    expect(h.delivered.map((d) => d.request)).toMatchObject([
+      { seed: 2, replaced: true, fit: true },
+    ]);
+  });
+
+  it("a worker error with nothing pending re-runs the in-flight request on the main thread", () => {
     const h = harness();
 
     h.generator.request(params({ seed: 5 })); // A, in flight, nothing parked
 
     h.triggerError();
+    h.runDeferred();
 
     expect(h.computeSyncCalls).toHaveLength(1);
     expect(h.computeSyncCalls[0].seed).toBe(5);
@@ -355,23 +380,26 @@ describe("CloudGenerator worker error recovery", () => {
 
     h.generator.request(params({ seed: 1 })); // A, in flight
     h.triggerError();
+    h.runDeferred();
     expect(h.computeSyncCalls).toHaveLength(1);
     expect(h.terminatedCount()).toBe(1);
 
     h.triggerError(); // fires again
+    h.runDeferred();
 
     expect(h.computeSyncCalls).toHaveLength(1); // unchanged
     expect(h.terminatedCount()).toBe(1); // unchanged
     expect(h.delivered).toHaveLength(1); // unchanged
   });
 
-  it("a synchronous post throw re-runs the request via the sync fallback instead of stranding the in-flight slot", async () => {
+  it("a synchronous post throw re-runs the request on the main thread instead of stranding the in-flight slot", async () => {
     const h = harness("post-throws");
 
     h.generator.request(params({ seed: 1 })); // the post throws synchronously
+    h.runDeferred();
 
-    // The fallback computed and delivered the request inline; the generator
-    // is fully drained, not stranded.
+    // The fallback computed and delivered the request; the generator is fully
+    // drained, not stranded.
     expect(h.posted).toHaveLength(0);
     expect(h.computeSyncCalls).toHaveLength(1);
     expect(h.computeSyncCalls[0].seed).toBe(1);
@@ -387,20 +415,22 @@ describe("CloudGenerator worker error recovery", () => {
     expect(h.delivered).toHaveLength(1);
     expect(h.terminatedCount()).toBe(1);
 
-    // Subsequent requests still resolve (permanent synchronous mode).
+    // Subsequent requests still resolve.
     h.generator.request(params({ seed: 2 }));
+    h.runDeferred();
     expect(h.computeSyncCalls).toHaveLength(2);
     expect(h.delivered).toHaveLength(2);
     expect(h.delivered[1].request.seed).toBe(2);
     await expect(h.generator.settle()).resolves.toBeUndefined();
   });
 
-  it("a successor post throw inside handleResult delivers only the fresher fallback result, not the stale one after it", () => {
+  it("a successor whose post throws is computed on the main thread, after the result that dispatched it", () => {
     // A bespoke host: the FIRST post succeeds so a successor can be parked,
     // the SECOND (posted from handleResult when the in-flight result
     // dispatches it) throws — the throw lands mid-handleResult.
     const posted: CloudRequest[] = [];
     const deliveredIds: number[] = [];
+    const deferred: (() => void)[] = [];
     let syncCalls = 0;
     let deliver: ((result: CloudResult) => void) | null = null;
     // Routed through an arrow (the harness's deliverResult idiom) — at this
@@ -424,50 +454,63 @@ describe("CloudGenerator worker error recovery", () => {
       onResult: (result) => {
         deliveredIds.push(result.id);
       },
+      defer: (task) => deferred.push(task),
     });
 
     generator.request(params({ seed: 1 })); // A posts fine
     generator.request(params({ seed: 2 })); // B parks
     deliverResult(fakeResult(1)); // A's result arrives; posting B throws
+    expect(deliveredIds).toEqual([1]);
 
-    // The fallback re-ran B (the fresher request) and delivered ONLY its
-    // result — A's older result is suppressed rather than arriving after
-    // it and moving the cloud backward.
+    deferred.shift()?.();
     expect(syncCalls).toBe(1);
-    expect(deliveredIds).toEqual([101]);
+    expect(deliveredIds).toEqual([1, 101]);
 
-    // Subsequent requests still resolve (permanent synchronous mode).
+    // Subsequent requests still resolve.
     generator.request(params({ seed: 3 }));
+    deferred.shift()?.();
     expect(syncCalls).toBe(2);
-    expect(deliveredIds).toEqual([101, 102]);
+    expect(deliveredIds).toEqual([1, 101, 102]);
   });
 });
 
 describe("CloudGenerator broken worker at construction", () => {
-  it("falls back to synchronous compute for every request when createWorker returns null", () => {
+  it.each(["returns-null", "throws"] as const)(
+    "computes every request on the main thread when createWorker %s",
+    (broken) => {
+      const h = harness(broken);
+
+      h.generator.request(params({ seed: 1 }));
+      h.runDeferred();
+      h.generator.request(params({ seed: 2 }));
+      h.runDeferred();
+
+      expect(h.posted).toHaveLength(0);
+      expect(h.computeSyncCalls).toHaveLength(2);
+      expect(h.delivered.map((d) => d.request.seed)).toEqual([1, 2]);
+    },
+  );
+
+  it("never delivers inside the request itself, so what a load arms after it is there in time", () => {
     const h = harness("returns-null");
 
-    h.generator.request(params({ seed: 1 }));
-    h.generator.request(params({ seed: 2 }));
+    h.generator.request(params());
 
-    expect(h.posted).toHaveLength(0);
-    expect(h.computeSyncCalls).toHaveLength(2);
-    expect(h.delivered).toHaveLength(2);
-    expect(h.delivered[0].request.seed).toBe(1);
-    expect(h.delivered[1].request.seed).toBe(2);
+    expect(h.delivered).toHaveLength(0);
+    h.runDeferred();
+    expect(h.delivered).toHaveLength(1);
   });
 
-  it("falls back to synchronous compute for every request when createWorker throws", () => {
-    const h = harness("throws");
+  it("computes only the latest of several requests made in one go, with the delivery flags of all", () => {
+    const h = harness("returns-null");
 
-    h.generator.request(params({ seed: 1 }));
+    h.generator.request(params({ seed: 1, replaced: true }));
     h.generator.request(params({ seed: 2 }));
+    h.runDeferred();
 
-    expect(h.posted).toHaveLength(0);
-    expect(h.computeSyncCalls).toHaveLength(2);
-    expect(h.delivered).toHaveLength(2);
-    expect(h.delivered[0].request.seed).toBe(1);
-    expect(h.delivered[1].request.seed).toBe(2);
+    expect(h.delivered.map((d) => d.request)).toMatchObject([
+      { seed: 2, replaced: true },
+    ]);
   });
 });
 
@@ -544,11 +587,11 @@ describe("CloudGenerator latency reporting", () => {
     expect(h.delivered.map((d) => d.elapsedMs)).toEqual([30, 15]);
   });
 
-  it("times the synchronous paths around the compute itself", () => {
+  it("times the main thread's runs around the compute itself", () => {
     let clock = 0;
     const delivered: number[] = [];
     const generator = new CloudGenerator({
-      createWorker: () => null, // permanent synchronous mode
+      createWorker: () => null,
       computeSync: (request) => {
         clock += 7; // the compute is what advances the clock
         return fakeResult(request.id);
@@ -557,6 +600,10 @@ describe("CloudGenerator latency reporting", () => {
         delivered.push(elapsedMs);
       },
       now: () => clock,
+      defer: (task) => {
+        clock += 100; // waiting for its turn is not computing
+        task();
+      },
     });
 
     generator.request(params());
@@ -608,15 +655,23 @@ describe("CloudGenerator settle()", () => {
     expect(settled).toBe(true);
   });
 
-  it("resolves immediately after request() in permanent synchronous fallback mode", async () => {
+  it("without a worker, resolves only once the request has been computed and delivered", async () => {
     const h = harness("returns-null");
+    let settled = false;
 
-    h.generator.request(params()); // computed and delivered inline already
+    h.generator.request(params());
+    h.generator.settle().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
 
-    await expect(h.generator.settle()).resolves.toBeUndefined();
+    h.runDeferred();
+    await Promise.resolve();
+    expect(settled).toBe(true);
   });
 
-  it("resolves after the synchronous re-run delivery triggered by a worker error", async () => {
+  it("resolves after the re-run delivery triggered by a worker error", async () => {
     const h = harness();
 
     h.generator.request(params({ seed: 1 })); // A, in flight
@@ -626,7 +681,8 @@ describe("CloudGenerator settle()", () => {
       settled = true;
     });
 
-    h.triggerError(); // re-runs A synchronously and delivers it, falling back
+    h.triggerError();
+    h.runDeferred(); // re-runs A on the main thread and delivers it
 
     await Promise.resolve();
     expect(settled).toBe(true);

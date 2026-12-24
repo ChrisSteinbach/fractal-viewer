@@ -267,8 +267,11 @@ they say more.
   the balloon sphere (`cloudResultBalloonBall`, over `balloon-ball.ts`); a
   cloud that landed with it off resolves one when the echo is enabled.
 - `cloud-generator.ts` — main-thread cloud worker client: at most one request
-  in flight, latest wins, OR-merges coalesced flags. Synchronous fallback if
-  worker crashes. `settle()` for offline export. Pure, tested.
+  in flight, latest wins, OR-merges coalesced flags. Without a worker (its
+  script is gone, it crashed) it computes on the main thread, each time in a
+  task of its own: A CLOUD NEVER LANDS INSIDE THE CALL THAT ASKED FOR IT, since
+  a load arms what its landing brings (renderer, view) just after its request
+  went out. `settle()` for offline export. Pure, tested.
 - `flame-backdrop-generator.ts` — optional backdrop worker controller over
   the existing flame protocol: one persistent CPU/transfer worker, fixed
   256px-class/1M-iteration blurred policy, 300ms trailing debounce, at most

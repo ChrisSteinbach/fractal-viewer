@@ -408,8 +408,8 @@ only decides which path to REQUEST, not run it. It computes
 request's `fourD` field (`cloudParams`), then hands the request to
 `cloudGenerator` (`cloud-generator.ts`) instead of calling the chaos game
 directly. A flat request takes the untouched `runChaosGame` path inside the
-worker (or synchronously on the main thread, in the boot/fallback cases),
-byte-identical to before this feature existed; a non-flat one lifts every
+worker (or on the main thread, in the boot/fallback cases), byte-identical to
+before this feature existed; a non-flat one lifts every
 transform (and the enabled final transform, if any) through `toTransform4` —
 now done worker-side, inside `cloud-worker-core.ts`'s `generateCloud` — and
 runs `runChaosGame4` instead, uploaded with `scene.setPoints4` rather than
@@ -1650,11 +1650,11 @@ tone-map, which re-reads its shared histogram buckets every frame, a cloud
 result is consumed exactly once — uploaded to the GPU and discarded — so
 there's nothing repeated for a shared buffer to pay for. And because the live
 cloud IS the app, unlike the optional flame/solid overlays, `cloud-generator.ts`
-carries a permanent synchronous fallback — the very same `generateCloud` run
-inline on the main thread — for when the worker can't be created, fails to
+carries a permanent fallback — the very same `generateCloud` run on the main
+thread, in a task of its own — for when the worker can't be created, fails to
 load, or crashes, so a dead worker degrades to janky-but-correct rather than a
-dead app. Boot's first generation deliberately takes that same synchronous
-path too, not as a fallback but by design, so first paint already shows a
+dead app. Boot's first generation deliberately runs there too, at once, not as a
+fallback but by design, so first paint already shows a
 cloud instead of a blank frame behind a worker round-trip.
 
 The flame worker's transport has two flavors:

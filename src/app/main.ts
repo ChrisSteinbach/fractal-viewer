@@ -4955,6 +4955,20 @@ async function main(): Promise<void> {
     if (sample) requestMorphSample(sample);
   }
 
+  /** Whether the live document's cloud, or a morph sample's, is 4D: what the
+   * next landing will be, where `viewIs4D` is what the last one was. */
+  function cloudIs4D(system = currentMorphSystem()): boolean {
+    return scenePartsAreNonFlat(
+      system.transforms,
+      system.finalTransform,
+      system.symmetry,
+      state.depthLift,
+      state.sphereInversion,
+      state.mengerTwist,
+      system.sphairahedron ?? state.sphairahedron,
+    );
+  }
+
   // Snapshot the current document into a generation request (see
   // cloud-worker-core.ts's CloudRequest). The seed is rolled here — a live
   // Math.random can't cross postMessage — which as a side effect makes each
@@ -5036,15 +5050,7 @@ async function main(): Promise<void> {
       // The depth lift reads the LIVE document like the schedule (it does
       // not interpolate): a nonzero w amount is 4D content.
       depthLift: state.depthLift ?? null,
-      fourD: scenePartsAreNonFlat(
-        transforms,
-        finalTransform,
-        symmetry,
-        state.depthLift,
-        state.sphereInversion,
-        state.mengerTwist,
-        morph?.system.sphairahedron ?? state.sphairahedron,
-      ),
+      fourD: cloudIs4D(morph?.system),
       colorMode: state.colorMode,
       colorGamma: state.colorGamma,
       // Resolved here (not the bare selection) — the "custom" sentinel has
@@ -5341,7 +5347,7 @@ async function main(): Promise<void> {
   // generateCloud) and posts back transferable buffers — zero-copy, no SAB
   // needed since each result is consumed once (contrast the flame's live
   // tone-map, which re-reads its shared frames). CloudGenerator holds the
-  // at-most-one-in-flight / latest-wins policy plus a permanent synchronous
+  // at-most-one-in-flight / latest-wins policy plus a permanent main-thread
   // fallback through the same generateCloud if the worker can't load (e.g. a
   // stale-deploy 404) or crashes — unlike the optional flame/solid overlays,
   // the live cloud IS the app, so it must outlive its worker. Constructed
@@ -5487,7 +5493,7 @@ async function main(): Promise<void> {
   // pointermove and a panel slider's input both fire many times per frame —
   // to at most ONE generation request per animation frame. With the worker
   // pipeline this bounds request-building and postMessage traffic to frame
-  // rate — and, in the generator's synchronous fallback mode, it is again all
+  // rate — and, in the generator's main-thread fallback mode, it is again all
   // that stops a single drag from running a whole chaos game on every input
   // event. Only the drag/slider sites schedule() through here; every one-shot
   // path still calls regenerate() directly (which cancels any pending frame
@@ -11653,9 +11659,10 @@ async function main(): Promise<void> {
     // its stale pose onto the NEXT non-flat visit. A timeline leg re-arms its
     // own glide right after.
     loadHints.clearAll();
-    if (arrival === "step" || arrival === "inPlace") {
-      loadHints.expectStep(arrival);
-    }
+    loadHints.willLand(
+      arrival === "morph" || arrival === "snap" ? "load" : arrival,
+      refit,
+    );
     fourDTween.cancel();
     // The balloon "Inflate" sweep is session-only replay motion over a
     // now-superseded document — the user just jumped states, so any in-flight
@@ -11831,13 +11838,16 @@ async function main(): Promise<void> {
     // re-entered when the restored cloud lands, through the same hint a
     // preset or .flame import uses. A Flame/Solid resume also reuses the
     // active seed, so stepping back to a document re-renders exactly the
-    // image it had rather than a resampled one. A step whose cloud has not
-    // landed yet (a held Ctrl+Z) left Points on screen and owes all of this
-    // still; this one supersedes its landing and takes the debt over.
-    const owed = loadHints.owedByStep;
-    const resumeMode = owed?.mode ?? state.renderMode;
+    // image it had rather than a resampled one. A load that has not landed yet
+    // (a held Ctrl+Z, a scene still morphing in) left Points on screen and owes
+    // all of this still; the step supersedes its landing and takes the debt
+    // over. Not when it takes the user back out of that very load, though: they
+    // have never been in the renderer it asked for.
+    const owed = loadHints.owed;
+    const resume = replaced && owed?.landing === "load" ? null : owed;
+    const resumeMode = resume?.mode ?? state.renderMode;
     const resumeSeed =
-      owed?.seed ??
+      resume?.seed ??
       (resumeMode === "flame"
         ? activeFlameSeed
         : resumeMode === "solid"
@@ -11851,13 +11861,25 @@ async function main(): Promise<void> {
         applyDecodedSnapshot(snap, pose === undefined, "step");
         if (pose) applyCameraPose(pose.camera);
         loadHints.armPose(pose?.fourD ?? null);
-      } else if (owed?.pose !== undefined) {
-        // The view this edit was made in was itself still on its way.
+      } else if (owed && owed.landing !== "inPlace") {
+        // The scene this edit was made in has not landed itself: the step
+        // brings it, with all it was to bring.
+        applyDecodedSnapshot(
+          snap,
+          owed.fit,
+          owed.landing === "load" ? "snap" : "step",
+        );
+        if (owed.pose !== undefined) {
+          loadHints.armPose(owed.pose ?? pose?.fourD ?? null);
+        }
+        loadHints.armView(owed.view);
+      } else if (pose?.fourD && !cloudIs4D()) {
+        // The edit made the scene flat and ended its 4D view, whatever cloud
+        // is still on screen.
         applyDecodedSnapshot(snap, false, "step");
-        loadHints.armPose(owed.pose);
+        loadHints.armPose(pose.fourD);
       } else {
         applyDecodedSnapshot(snap, false, "inPlace");
-        if (!viewIs4D && pose?.fourD) loadHints.armPose(pose.fourD);
       }
       // Armed after the apply for the same reason as the pose above.
       if (resumeMode !== "points") {
@@ -11877,16 +11899,18 @@ async function main(): Promise<void> {
    * this scene is being looked at right now", shared by the persisted
    * document ({@link currentDocument}, whose `camera`/`fourD` fields this
    * deliberately mirrors) and the out-of-band capture onto each
-   * undo-history entry (the EditSession `pose` dep below). While a loaded
+   * undo-history entry (the EditSession `pose` dep below). While the
    * document's cloud is on its way, the 4D half is the document's, not the
-   * outgoing picture's.
+   * outgoing picture's: a flat one has none.
    */
   function viewPose(): ViewPose {
     return {
       camera: cameraPose(),
-      fourD: loadHints.poseForDocument(
-        viewIs4D ? fourDPoseForDocument() : undefined,
-      ),
+      fourD: cloudIs4D()
+        ? loadHints.poseForDocument(
+            viewIs4D ? fourDPoseForDocument() : undefined,
+          )
+        : undefined,
     };
   }
 
@@ -12086,12 +12110,14 @@ async function main(): Promise<void> {
   );
   window.addEventListener("popstate", () => {
     const { hash } = window.location;
-    const scene = addressScenes.follow(hash, encodeScene(currentDocument()));
+    const scene = addressScenes.follow(hash, currentDocument());
     if (scene) {
       // Before any local mesh is read: a running show would change the scene
       // under the load, which then refuses.
       stopShows({ notify: true });
-      void loadSceneSnapshot(scene);
+      void loadSceneSnapshot(scene).then((loaded) => {
+        if (loaded) addressScenes.arrived();
+      });
     } else if (hash.startsWith("#v1=")) {
       ui.flashToast("That link is damaged. The scene stays as it was.");
     }
@@ -12571,6 +12597,7 @@ async function main(): Promise<void> {
     // waiting for its load's cloud, same staleness.
     loadHints.clearAll();
     if (effect === "auto") snapMorph();
+    else loadHints.willLand("load", true);
     const morphFrom = currentMorphSystem();
     editSession.beginEdit(effect === "always" ? "replace" : "tweak");
     const previousBackground = state.background;

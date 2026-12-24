@@ -262,70 +262,106 @@ describe("PendingLoadHints", () => {
       const counter = { id: 5 };
       const hints = hintsAt(counter);
       hints.clearAll();
-      hints.expectStep("inPlace");
+      hints.willLand("inPlace", false);
       counter.id = 6; // the apply posted the step's one request (5)
       hints.armMode("surface");
       expect(hints.takeMode({ id: 4, replaced: false })).toBeNull();
       expect(hints.takeMode({ id: 5, replaced: false })).toBe("surface");
     });
 
-    it("a step in place that leaves a flat scene lands the 4D view it brings", () => {
-      const hints = hintsAt({ id: 5 });
-      const seen = pose(0.3);
-      hints.clearAll();
-      hints.expectStep("inPlace");
-      hints.armPose(seen);
-      expect(hints.poseFor({ id: 5, replaced: false })).toBe(seen);
-      hints.releasePose({ id: 5, replaced: false });
-      expect(hints.poseForDocument(undefined)).toBeUndefined();
-    });
-
     it("a step across a replaced scene waits for the replaced landing", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
-      hints.expectStep("step");
+      hints.willLand("step", false);
       hints.armMode("solid");
       expect(hints.takeMode({ id: 5, replaced: false })).toBeNull();
       expect(hints.takeMode({ id: 6, replaced: true })).toBe("solid");
     });
 
-    it("the next load is not a step until it says so", () => {
+    it("the next load does not land in place unless it says so", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
-      hints.expectStep("inPlace");
+      hints.willLand("inPlace", false);
       hints.clearAll();
+      hints.willLand("load", false);
       hints.armMode("flame");
       expect(hints.takeMode({ id: 5, replaced: false })).toBeNull();
-      expect(hints.owedByStep).toBeNull();
     });
+  });
 
-    it("hands what a step still owed to the step that supersedes it", () => {
+  describe("owed", () => {
+    it("hands what a step was still going to bring to the step that supersedes it", () => {
       const hints = hintsAt({ id: 5 });
       const seen = pose(0.3);
       hints.clearAll();
-      hints.expectStep("step");
+      hints.willLand("step", false);
       hints.armPose(seen);
       hints.armMode("flame");
       hints.armSeed(42);
-      expect(hints.owedByStep).toEqual({ mode: "flame", seed: 42, pose: seen });
+      expect(hints.owed).toEqual({
+        landing: "step",
+        fit: false,
+        mode: "flame",
+        seed: 42,
+        view: null,
+        pose: seen,
+      });
     });
 
-    it("tells a scene without a 4D view from a step that brings none", () => {
+    it("hands on a preset's framing, and says nothing of a 4D view it starts afresh", () => {
+      const view = {
+        camera: {
+          eye: [0, 0, 2] as [number, number, number],
+          target: [0, 0, 0] as [number, number, number],
+          fov: 60,
+        },
+      };
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
-      hints.expectStep("step");
-      hints.armPose(null);
-      expect(hints.owedByStep?.pose).toBeNull();
-      hints.clearAll();
-      hints.expectStep("inPlace");
-      expect(hints.owedByStep?.pose).toBeUndefined();
-    });
-
-    it("owes nothing from a preset or a loaded scene, whose renderer the user has not been in", () => {
-      const hints = hintsAt({ id: 5 });
-      hints.clearAll();
+      hints.willLand("load", true);
       hints.armMode("surface");
-      expect(hints.owedByStep).toBeNull();
+      hints.armView(view);
+      expect(hints.owed).toEqual({
+        landing: "load",
+        fit: true,
+        mode: "surface",
+        seed: null,
+        view,
+        pose: undefined,
+      });
+    });
+
+    it("tells a scene that has no 4D view from one nothing was said about", () => {
+      const hints = hintsAt({ id: 5 });
+      hints.clearAll();
+      hints.willLand("load", false);
+      hints.armPose(null);
+      expect(hints.owed?.pose).toBeNull();
+    });
+
+    it("is nothing once the landing has come", () => {
+      const hints = hintsAt({ id: 5 });
+      hints.clearAll();
+      hints.willLand("inPlace", false);
+      hints.armMode("surface");
+      hints.releasePose({ id: 5, replaced: false });
+      expect(hints.owed).toBeNull();
+    });
+
+    it("is still owed after a cloud from before the load has landed", () => {
+      const hints = hintsAt({ id: 5 });
+      hints.clearAll();
+      hints.willLand("load", false);
+      hints.releasePose({ id: 4, replaced: true });
+      expect(hints.owed?.landing).toBe("load");
+    });
+
+    it("is nothing after a plain edit", () => {
+      const hints = hintsAt({ id: 5 });
+      hints.clearAll();
+      hints.willLand("load", true);
+      hints.clearAll();
+      expect(hints.owed).toBeNull();
     });
   });
 
@@ -333,6 +369,7 @@ describe("PendingLoadHints", () => {
     it("holds for a loaded scene on its way into its renderer, until it lands", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
+      hints.willLand("load", false);
       hints.armPose(null);
       expect(hints.viewWaits).toBe(false); // Points: it keeps turning
       hints.armMode("surface");
@@ -344,7 +381,7 @@ describe("PendingLoadHints", () => {
     it("holds for a step in place on its way back", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
-      hints.expectStep("inPlace");
+      hints.willLand("inPlace", false);
       hints.armMode("flame");
       expect(hints.viewWaits).toBe(true);
     });
@@ -352,6 +389,7 @@ describe("PendingLoadHints", () => {
     it("lets a preset turn, whose camera is still being fitted", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
+      hints.willLand("load", true);
       hints.armMode("surface");
       expect(hints.viewWaits).toBe(false);
     });
@@ -359,18 +397,10 @@ describe("PendingLoadHints", () => {
     it("lets go once the user takes the 4D view in hand", () => {
       const hints = hintsAt({ id: 5 });
       hints.clearAll();
+      hints.willLand("load", false);
       hints.armPose(pose());
       hints.armMode("surface");
       hints.clearPose();
-      expect(hints.viewWaits).toBe(false);
-    });
-
-    it("never holds for a landing that came before anything was armed, as without a worker", () => {
-      const hints = hintsAt({ id: 5 });
-      hints.clearAll();
-      hints.expectStep("inPlace");
-      hints.releasePose({ id: 5, replaced: false });
-      hints.armMode("surface");
       expect(hints.viewWaits).toBe(false);
     });
   });

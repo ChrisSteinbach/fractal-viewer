@@ -1,29 +1,43 @@
 import { AddressScenes } from "./address-scenes";
-import { encodeScene, toSnapshot } from "./persist";
+import { encodeScene, toSnapshot, type SceneSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state";
 import type { Preset } from "../fractal/presets";
 
-/** An encoded scene, seen from `theta`. */
-function scene(preset: Preset, theta: number): string {
-  return encodeScene({
+/** A scene, seen from `theta`. */
+function scene(preset: Preset, theta: number): SceneSnapshot {
+  return {
     ...toSnapshot(presetLoadState(initialState(false), preset)),
     camera: { target: [0, 0, 0], radius: 3, theta, phi: 1 },
-  });
+  };
 }
+
+const link = (shown: SceneSnapshot): string => "#" + encodeScene(shown);
 
 describe("AddressScenes", () => {
   const MENGER = scene("menger", 0.5);
   const PENTATOPE = scene("pentatope", 1);
+  const SPIRAL = scene("spiral", 1.5);
+
+  /** Follow a new address whose scene, if any, is on screen at once. */
+  function show(
+    scenes: AddressScenes,
+    hash: string,
+    shown: SceneSnapshot,
+  ): SceneSnapshot | null {
+    const next = scenes.follow(hash, shown);
+    if (next) scenes.arrived();
+    return next;
+  }
 
   it("opens the scene a pasted link names", () => {
     let entry = "first";
     const scenes = new AddressScenes(() => entry);
 
     entry = "second";
-    const next = scenes.follow("#" + PENTATOPE, MENGER);
+    const next = show(scenes, link(PENTATOPE), MENGER);
 
-    expect(next && encodeScene(next)).toBe(PENTATOPE);
+    expect(next && link(next)).toBe(link(PENTATOPE));
   });
 
   it("goes back to a scene as it was left, not as its address has it", () => {
@@ -31,10 +45,10 @@ describe("AddressScenes", () => {
     const scenes = new AddressScenes(() => entry);
     const turnedByHand = scene("menger", 2.25);
     entry = "second";
-    scenes.follow("#" + PENTATOPE, turnedByHand);
+    show(scenes, link(PENTATOPE), turnedByHand);
 
     entry = "first";
-    const back = scenes.follow("#" + MENGER, PENTATOPE);
+    const back = show(scenes, link(MENGER), PENTATOPE);
 
     expect(back?.camera?.theta).toBe(2.25);
   });
@@ -43,24 +57,24 @@ describe("AddressScenes", () => {
     let entry = "first";
     const scenes = new AddressScenes(() => entry);
     entry = "second";
-    scenes.follow("#" + PENTATOPE, MENGER);
+    show(scenes, link(PENTATOPE), MENGER);
 
     entry = "first";
-    const back = scenes.follow("", PENTATOPE);
+    const back = show(scenes, "", PENTATOPE);
 
-    expect(back && encodeScene(back)).toBe(MENGER);
+    expect(back && link(back)).toBe(link(MENGER));
   });
 
   it("goes forward again to the scene that was left by going back", () => {
     let entry = "first";
     const scenes = new AddressScenes(() => entry);
     entry = "second";
-    scenes.follow("#" + PENTATOPE, MENGER);
+    show(scenes, link(PENTATOPE), MENGER);
     entry = "first";
-    scenes.follow("#" + MENGER, scene("pentatope", 0.25));
+    show(scenes, link(MENGER), scene("pentatope", 0.25));
 
     entry = "second";
-    const forward = scenes.follow("#" + PENTATOPE, MENGER);
+    const forward = show(scenes, link(PENTATOPE), MENGER);
 
     expect(forward?.camera?.theta).toBe(0.25);
   });
@@ -69,10 +83,10 @@ describe("AddressScenes", () => {
     let entry = "first";
     const scenes = new AddressScenes(() => entry);
     entry = "second";
-    scenes.follow("#" + PENTATOPE, MENGER);
+    show(scenes, link(PENTATOPE), MENGER);
 
     entry = "third";
-    const again = scenes.follow("#" + PENTATOPE, scene("pentatope", 0.25));
+    const again = show(scenes, link(PENTATOPE), scene("pentatope", 0.25));
 
     expect(again?.camera?.theta).toBe(1);
   });
@@ -80,7 +94,7 @@ describe("AddressScenes", () => {
   it("opens the link of the scene on screen as the link says", () => {
     const scenes = new AddressScenes(() => "only");
 
-    const again = scenes.follow("#" + MENGER, scene("menger", 2.25));
+    const again = show(scenes, link(MENGER), scene("menger", 2.25));
 
     expect(again?.camera?.theta).toBe(0.5);
   });
@@ -93,16 +107,61 @@ describe("AddressScenes", () => {
 
       entry = "second";
 
-      expect(scenes.follow(hash, MENGER)).toBeNull();
+      expect(show(scenes, hash, MENGER)).toBeNull();
     },
   );
 
   it("goes by the address where the browser does not tell entries apart", () => {
     const scenes = new AddressScenes(() => undefined);
-    scenes.follow("#" + PENTATOPE, scene("menger", 2.25));
+    show(scenes, link(PENTATOPE), scene("menger", 2.25));
 
-    const back = scenes.follow("#" + MENGER, PENTATOPE);
+    const back = show(scenes, link(MENGER), PENTATOPE);
 
     expect(back?.camera?.theta).toBe(0.5);
+  });
+
+  /** Three visits, the middle one to a scene its address cannot name, and one
+   * step back to it: its scene has been asked for and has not arrived. */
+  function backToOneStillLoading(): {
+    scenes: AddressScenes;
+    go: (entry: string, hash: string, shown: SceneSnapshot) => string | null;
+  } {
+    let entry = "first";
+    const scenes = new AddressScenes(() => entry);
+    const go = (
+      to: string,
+      hash: string,
+      shown: SceneSnapshot,
+    ): string | null => {
+      entry = to;
+      const next = scenes.follow(hash, shown);
+      return next && link(next);
+    };
+    go("second", link(PENTATOPE), MENGER);
+    scenes.arrived();
+    go("third", link(SPIRAL), PENTATOPE);
+    scenes.arrived();
+    expect(go("second", "", SPIRAL)).toBe(link(PENTATOPE));
+    return { scenes, go };
+  }
+
+  it("keeps the scene of a visit that is left again before it is there", () => {
+    const { scenes, go } = backToOneStillLoading();
+
+    // Automatic motion has turned the scene that is still on screen.
+    go("first", link(MENGER), scene("spiral", 1.75));
+    scenes.arrived();
+
+    expect(go("second", "", MENGER)).toBe(link(PENTATOPE));
+  });
+
+  it("keeps what was made of the scene on screen where its own never came", () => {
+    const { scenes, go } = backToOneStillLoading();
+    const edited = { ...SPIRAL, pointSize: 2.5 };
+
+    go("first", link(MENGER), edited);
+    scenes.arrived();
+
+    expect(go("second", "", MENGER)).toBe(link(edited));
   });
 });
