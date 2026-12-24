@@ -101,9 +101,7 @@
  *                     completion pass or a settle appeared, or (with --skip)
  *                     the click landed but its handoff never resolved.
  */
-import { firefox } from "/home/christians/src/fractal/node_modules/playwright-core/index.mjs";
-import os from "node:os";
-import path from "node:path";
+import { firefox } from "playwright-core";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -116,10 +114,7 @@ const DISPLAY = args.display ?? ":0";
 const WATCH_MS = Number(args.watchMs ?? 180000);
 const POLL_MS = 250;
 const SKIP_SETTLE_TIMEOUT_MS = 30000;
-const FIREFOX_BIN = path.join(
-  os.homedir(),
-  ".cache/ms-playwright/firefox-1532/firefox/firefox",
-);
+const FIREFOX_BIN = firefox.executablePath();
 
 const [rawViewportW, rawViewportH] = String(args.viewport ?? "1920x1057")
   .split("x")

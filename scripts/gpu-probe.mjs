@@ -43,10 +43,7 @@ function parseArgs(argv) {
   const args = {
     browser: "chrome",
     chrome: "/usr/bin/google-chrome",
-    firefox: path.join(
-      os.homedir(),
-      ".cache/ms-playwright/firefox-1532/firefox/firefox",
-    ),
+    firefox: firefox.executablePath(),
     flags: "",
     out: undefined,
   };
