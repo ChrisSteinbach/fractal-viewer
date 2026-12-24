@@ -14,14 +14,21 @@
  * do an entry from before a reload, and all of them in a browser that does not
  * tell its entries apart.
  *
+ * A scene with local meshes arrives only once they are read. Whoever has gone
+ * on by then, or was told that it cannot be read, left the entry with another
+ * one's scene on screen: it keeps the one it had.
+ *
  * Pure and DOM-free; main.ts listens and loads.
  */
-import { decodeScene, type SceneSnapshot } from "./persist";
+import { decodeScene, encodeScene, type SceneSnapshot } from "./persist";
 
 export class AddressScenes {
   /** The encoded scene each entry showed when it was left. */
   private readonly left = new Map<string, string>();
   private entry: string | undefined;
+  /** What was on screen, without its view, when this entry's own scene was
+   * asked for. Null once that has arrived. */
+  private stillShown: string | null = null;
 
   /** `currentEntry` is the browser's own key for the history entry on screen,
    * which a replaced address keeps. */
@@ -29,14 +36,28 @@ export class AddressScenes {
     this.entry = currentEntry();
   }
 
-  /** `hash` is the new address's, and `shown` the encoded scene on screen.
-   * Null means there is nothing to load: the scene stays. */
-  follow(hash: string, shown: string): SceneSnapshot | null {
+  /** `hash` is the new address's, and `shown` the scene on screen. Null means
+   * there is nothing to load: the scene stays. */
+  follow(hash: string, shown: SceneSnapshot): SceneSnapshot | null {
     const from = this.entry;
-    if (from) this.left.set(from, shown);
+    const scene = encodeScene({
+      ...shown,
+      camera: undefined,
+      fourD: undefined,
+    });
+    if (from && scene !== this.stillShown) {
+      this.left.set(from, encodeScene(shown));
+    }
     this.entry = this.currentEntry();
     const before =
       this.entry && this.entry !== from ? this.left.get(this.entry) : undefined;
-    return decodeScene(before ?? hash.replace(/^#/, ""));
+    const next = decodeScene(before ?? hash.replace(/^#/, ""));
+    this.stillShown = next && scene;
+    return next;
+  }
+
+  /** The scene {@link follow} gave is on screen. */
+  arrived(): void {
+    this.stillShown = null;
   }
 }

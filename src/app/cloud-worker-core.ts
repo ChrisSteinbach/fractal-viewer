@@ -6,7 +6,7 @@
  * nothing but a GPU upload. `cloud-worker.ts` is the thin
  * `self.onmessage`/`postMessage` glue that runs this inside the real Worker;
  * `cloud-generator.ts` is the main-thread client that posts requests (and
- * calls {@link generateCloud} directly as its synchronous fallback — the same
+ * calls {@link generateCloud} directly as its main-thread fallback — the same
  * compute either way, which is what makes the fallback trustworthy).
  *
  * Unlike the flame/voxel worker cores there is no session state machine here:

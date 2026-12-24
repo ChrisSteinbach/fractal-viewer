@@ -8,7 +8,7 @@
  *
  * Generation runs in a Web Worker (see `cloud-generator.ts`), so
  * per-frame this bounds request-building and postMessage traffic — and in
- * the generator's synchronous fallback mode (worker failed to load or
+ * the generator's main-thread fallback mode (worker failed to load or
  * crashed) it is all that stops a drag from running a full, synchronous
  * O(numPoints) chaos game per input event.
  *

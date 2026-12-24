@@ -19,11 +19,13 @@
  * solid overlays, a dead worker here would mean a dead viewer): if the worker
  * can't be created, fails to load (e.g. a stale-deploy 404), or crashes, the
  * generator flips permanently to running {@link CloudGeneratorDeps.computeSync}
- * — the exact same pure `generateCloud` the worker runs — inline on the main
- * thread: coalesced-but-synchronous behavior, jankier but correct.
- * The freshest outstanding request is re-run synchronously at the moment of
- * failure (a synchronous post throw included), so a request can never be
- * silently lost to a crash.
+ * — the exact same pure `generateCloud` the worker runs — on the main thread:
+ * jankier but correct. Each run is a task of its own, never inside the call
+ * that asked for it: a load arms what its landing brings just after its
+ * request went out (`load-hints.ts`), so a cloud that landed at once would
+ * find nothing. The freshest outstanding request is re-run after a failure (a
+ * synchronous post throw included), so a request can never be silently lost to
+ * a crash.
  *
  * Everything is injected (worker factory, sync compute, delivery callback),
  * so the whole policy is unit-tested without a real Worker — the same
@@ -50,7 +52,7 @@ export interface CloudGeneratorDeps {
   /**
    * Spawn the generation worker, wiring `onResult`/`onError` to its message/
    * error events. Return `null` (or throw) when workers are unavailable —
-   * the generator then runs synchronously from the start. Called once, at
+   * the generator then runs on the main thread from the start. Called once, at
    * construction, so the worker script starts loading during boot and is
    * warm by the first drag. Logging the failure that `onError` reports is
    * the implementation's business (main.ts logs in its onerror wiring, like
@@ -61,12 +63,15 @@ export interface CloudGeneratorDeps {
     onError: () => void,
   ) => CloudWorkerHandle | null;
   /** The same pure compute the worker runs (`generateCloud`) — the
-   * synchronous fallback, and {@link CloudGenerator.generateSync}'s path. */
+   * main-thread fallback, and {@link CloudGenerator.generateSync}'s path. */
   computeSync: (request: CloudRequest) => CloudResult;
+  /** Run `task` once everything the current one still does is done. Defaults
+   * to a zero timeout; injected by tests. */
+  defer?: (task: () => void) => void;
   /** Deliver a finished result together with the request that produced it
    * (whose `replaced`/`fit` flags the arrival handler acts on) and the
    * generation's measured latency in ms — post→reply on the worker path,
-   * around the compute on the synchronous paths — which feeds the morph's
+   * around the compute on the main thread — which feeds the morph's
    * adaptive point budget (`morph-budget.ts`). Never called for a
    * result a newer `generateSync` has already superseded. */
   onResult: (
@@ -82,16 +87,17 @@ export interface CloudGeneratorDeps {
 export class CloudGenerator {
   private readonly deps: CloudGeneratorDeps;
   private readonly now: () => number;
+  private readonly defer: (task: () => void) => void;
   private worker: CloudWorkerHandle | null = null;
   /** Content ids already installed in the current persistent worker realm.
    * The authoritative request retained in `inFlight`/`pending` keeps its
-   * complete wires for synchronous recovery; only the posted clone is
+   * complete wires for recovery on the main thread; only the posted clone is
    * filtered. */
   private readonly workerMeshAssetIds = new LruMap<string, true>(
     MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   );
-  /** True once the generator has given up on the worker — permanent
-   * synchronous mode. Never reset: a worker that failed once (missing chunk,
+  /** True once the generator has given up on the worker and computes on the
+   * main thread. Never reset: a worker that failed once (missing chunk,
    * crash) would just fail again. */
   private broken = false;
   private nextId = 1;
@@ -100,8 +106,11 @@ export class CloudGenerator {
   /** Clock reading when {@link inFlight} was posted — the start of the
    * latency measurement `onResult` reports. */
   private sentAtMs = 0;
-  /** The single latest-wins slot for a request made while one is in flight. */
+  /** The single latest-wins slot for a request made while one is in flight,
+   * or, without a worker, waiting for its own task. */
   private pending: CloudRequest | null = null;
+  /** Whether that task is on its way. */
+  private deferred = false;
   /** Results with `id` below this were superseded by a `generateSync` and
    * must not be delivered (their arrival still dispatches `pending`). */
   private staleBelowId = 0;
@@ -112,6 +121,7 @@ export class CloudGenerator {
   constructor(deps: CloudGeneratorDeps) {
     this.deps = deps;
     this.now = deps.now ?? ((): number => performance.now());
+    this.defer = deps.defer ?? ((task): unknown => setTimeout(task, 0));
     try {
       this.worker = deps.createWorker(
         (result) => this.handleResult(result),
@@ -141,21 +151,37 @@ export class CloudGenerator {
   request(params: CloudParams): void {
     const request: CloudRequest = { ...params, id: this.nextId++ };
     if (this.broken) {
-      this.computeAndDeliver(request);
-      return;
+      this.park(request);
+      this.computePending();
+    } else if (this.inFlight !== null) {
+      this.park(request);
+    } else {
+      this.send(request);
     }
-    if (this.inFlight !== null) {
-      this.pending =
-        this.pending === null
-          ? request
-          : {
-              ...request,
-              replaced: this.pending.replaced || request.replaced,
-              fit: this.pending.fit || request.fit,
-            };
-      return;
-    }
-    this.send(request);
+  }
+
+  private park(request: CloudRequest): void {
+    this.pending =
+      this.pending === null
+        ? request
+        : {
+            ...request,
+            replaced: this.pending.replaced || request.replaced,
+            fit: this.pending.fit || request.fit,
+          };
+  }
+
+  /** Compute the parked request on the main thread, in a task of its own (see
+   * the module doc). */
+  private computePending(): void {
+    if (this.deferred) return;
+    this.deferred = true;
+    this.defer(() => {
+      this.deferred = false;
+      const request = this.pending;
+      this.pending = null;
+      if (request !== null) this.computeAndDeliver(request);
+    });
   }
 
   /**
@@ -178,9 +204,7 @@ export class CloudGenerator {
    * Resolves once the generator is fully drained: no request in flight,
    * nothing parked in `pending`, and every settled result already
    * delivered via `onResult` — not merely posted. Resolves immediately
-   * when already idle, including permanent synchronous-fallback mode,
-   * where every `request()` computes and delivers inline before
-   * returning. The offline frame-exact video export awaits this
+   * when already idle. The offline frame-exact video export awaits this
    * between issuing a frame's generation request and rendering/encoding
    * that frame, so each exported frame shows exactly its own sample
    * rather than a stale or still-computing one. Multiple concurrent
@@ -195,7 +219,7 @@ export class CloudGenerator {
     });
   }
 
-  /** Run `request` through the synchronous compute and deliver it, timing
+  /** Run `request` through the main-thread compute and deliver it, timing
    * the compute for `onResult`'s latency report. */
   private computeAndDeliver(request: CloudRequest): void {
     const startedAtMs = this.now();
@@ -242,10 +266,8 @@ export class CloudGenerator {
       // the request) leaves this request with no result and no error event
       // ever coming — the stranded in-flight slot would park every later
       // request and settle() forever. Take the same permanent fallback an
-      // async worker crash takes: handleError latches `broken` before
-      // anything it does can throw, and it clears inFlight/pending itself
-      // after capturing the freshest request to re-run — so inFlight must
-      // still be set when it is called here.
+      // async worker crash takes: handleError parks whatever is outstanding
+      // for its own task, so inFlight must still be set when it is called here.
       this.handleError();
     }
   }
@@ -265,12 +287,7 @@ export class CloudGenerator {
     // Post the successor BEFORE delivering: the worker starts on the newer
     // request while the main thread uploads this result.
     if (next !== null) this.send(next);
-    // If that send's post threw, the fallback inside it already computed and
-    // delivered `next` — the FRESHER request — inline; delivering this older
-    // result after it would move the cloud backward, so it is suppressed.
-    // (broken can only have become true inside the send above: once fallen
-    // back, the worker is null and this handler can never fire again.)
-    if (!this.broken && result.id >= this.staleBelowId) {
+    if (result.id >= this.staleBelowId) {
       this.deps.onResult(result, request, elapsedMs);
     }
     // If next !== null, inFlight is that successor and the generator is
@@ -286,26 +303,26 @@ export class CloudGenerator {
     this.worker = null;
     this.workerMeshAssetIds.clear();
     worker?.terminate();
-    // The freshest outstanding request still deserves its cloud — run it
-    // here, now. (pending is by construction newer than inFlight.)
-    const latest = this.pending ?? this.inFlight;
+    // The freshest outstanding request still deserves its cloud, with the
+    // delivery flags of the one it supersedes. (pending is by construction
+    // newer than inFlight.)
+    const { inFlight, pending } = this;
     this.inFlight = null;
-    this.pending = null;
-    if (latest !== null) {
-      this.computeAndDeliver(latest); // also flushes settle() waiters
-    }
+    this.pending = inFlight;
+    if (pending !== null) this.park(pending);
+    if (this.pending !== null) this.computePending();
     this.flushSettled();
   }
 
   /** Resolve and clear every {@link settle} waiter, if the generator has
    * just become fully idle. Called from the end of every method that can
    * leave it idle: `handleResult` (after posting any parked successor —
-   * see the comment there), `computeAndDeliver` (the broken-mode
-   * `request()` path and `generateSync`, the latter of which can leave a
-   * stale worker request in flight, in which case this correctly leaves
-   * waiters parked for that request's own arrival), and `handleError`
-   * (covers the case where an error arrives with nothing outstanding to
-   * re-run, so `computeAndDeliver` never fires). Redundant calls are
+   * see the comment there), `computeAndDeliver` (the main-thread fallback
+   * and `generateSync`, the latter of which can leave a stale worker
+   * request in flight, in which case this correctly leaves waiters parked
+   * for that request's own arrival), and `handleError` (covers the case
+   * where an error arrives with nothing outstanding to re-run, so
+   * `computeAndDeliver` never fires). Redundant calls are
    * harmless — idle is idle, and an empty waiter list is a no-op. */
   private flushSettled(): void {
     if (this.inFlight !== null || this.pending !== null) return;

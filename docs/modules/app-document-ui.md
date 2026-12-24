@@ -128,7 +128,10 @@ they say more.
   decides. `popstate` and not `hashchange`: it runs in the task that changes the
   address, before a save on its timer could write the old scene over the new one.
   Our own saves replace the address in silence, so nothing loops. A damaged link
-  leaves the scene and says so. Pure, tested; in the browser:
+  leaves the scene and says so. A scene with local meshes arrives only once they
+  are read: an entry left before that, or whose meshes could not be read, keeps
+  the scene it had, and not the one that was still on screen. Pure, tested; in
+  the browser:
   `scripts/scene-restore.verify.mjs`.
 - `viewer-prefs.ts` — per-browser preferences under their own
   `fractal-viewer:prefs` localStorage key, deliberately OUTSIDE the scene
@@ -154,11 +157,14 @@ they say more.
   slice, the speed of the motion, and the renderer. Its cloud lands as an edit
   does and not as a replaced scene, because a replaced landing is a fresh visit,
   which used to switch a 4D slice off, turn the shape and reset the speed. Only
-  a step over a replaced scene puts back the view that scene was left with. The
-  step says which it is through `load-hints.ts`, which also hands a step that
-  comes before the last one has landed what that one still owed (its renderer,
-  its view), and holds automatic motion while a renderer is on its way, so a
-  saved camera arrives as it was saved. Verified in a browser
+  a step over a replaced scene puts back the view that scene was left with, and
+  one over the edit that made a 4D scene flat its 4D view. Every load says how it
+  will land through `load-hints.ts`. A step that comes before that supersedes the
+  landing and takes over all it still owed: the renderer, the 4D view, the
+  framing. So two quick steps end where two slow ones do, and an edit undone
+  while its scene is still morphing in does not leave that scene in the last
+  one's view. The hints also hold automatic motion while a renderer is on its
+  way, so a saved camera arrives as it was saved. Verified in a browser
   (`scripts/scene-restore.verify.mjs`).
 - `collection.ts` — persistent multi-slot scene library (localStorage).
   `after(id)` is the drift slideshow's loop cursor. Entries carry optional

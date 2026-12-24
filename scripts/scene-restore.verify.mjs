@@ -10,18 +10,21 @@
  *      and stay in the renderer;
  *   3. Undo and Redo across a replaced scene bring back the view each scene
  *      was left with;
- *   4. undoing the edit that made a 4D scene flat brings back its 4D view;
+ *   4. undoing the edit that made a 4D scene flat brings back its 4D view, as
+ *      do two quick Undos that end there;
  *   5. a scene opened from the collection arrives in its renderer with the
- *      view it was saved with.
+ *      view it was saved with, also when an edit is made and undone while it is
+ *      still on its way;
+ *   6. all the same without the background worker that computes the points.
  *
  * With motion off, so that whole documents can be compared, links between 3D
  * and 4D scenes, by the browser's own navigation and without a reload:
- *   6. a pasted link shows its scene, and the address goes on naming it;
- *   7. Back and Forward show every scene as it was left, the first visit's too,
+ *   7. a pasted link shows its scene, and the address goes on naming it;
+ *   8. Back and Forward show every scene as it was left, the first visit's too,
  *      and the link of the scene on screen, opened again, what it says;
- *   8. of three links at once the last one stays;
- *   9. an address without a scene, or with a damaged one, changes nothing;
- *  10. an edit adds no history entry, and Undo goes back past the link.
+ *   9. of three links at once the last one stays;
+ *  10. an address without a scene, or with a damaged one, changes nothing;
+ *  11. an edit adds no history entry, and Undo goes back past the link.
  *
  *   npm run build && npm run preview &
  *   node scripts/scene-restore.verify.mjs [--mode=sw|x11::0] [--url=...]
@@ -59,10 +62,26 @@ const EDITS = {
   surface: ["surfaceLightAzimuthSlider", 10, (d) => d.surface.lightAzimuth],
 };
 const SPEED = { "3D": "autoOrbitSpeed", "4D": "fourDTumbleSpeed" };
+/** A scene from the menu that opens in Surface at once. */
+const READY_MADE = {
+  "3D": "starter:metal-studio",
+  "4D": "starter:copper-stars",
+};
+
+/** As if the script of the worker that computes the points were gone. */
+const NO_CLOUD_WORKER = () => {
+  const { Worker } = window;
+  window.Worker = class extends Worker {
+    constructor(url, options) {
+      if (String(url).includes("cloud-worker")) throw new Error("gone");
+      super(url, options);
+    }
+  };
+};
 
 /** Everything goes through the page's own controls but not the pointer: on
  * this small picture, small for speed, the panel starts closed. */
-async function open(browser, reducedMotion = "no-preference") {
+async function open(browser, reducedMotion = "no-preference", ...initScripts) {
   const app = await openApp(browser, {
     url,
     // Never the WebGL tracer in 4D on a real card: it has page-faulted an AMD
@@ -72,6 +91,7 @@ async function open(browser, reducedMotion = "no-preference") {
       viewport: { width: 420, height: 300 },
       reducedMotion,
     },
+    initScripts: initScripts.map((script) => [script]),
   });
   app.page.setDefaultTimeout(20_000);
   // It covers half of a picture this small, and a drag there turns nothing.
@@ -166,6 +186,23 @@ async function enter(page, target) {
 const undo = (page) => page.keyboard.press("Control+z");
 const redo = (page) => page.keyboard.press("Control+Shift+z");
 
+/** Two Undos, the second before the first one's cloud can have landed. */
+const undoTwice = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const press = () =>
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "z", ctrlKey: true }),
+          );
+        press();
+        setTimeout(() => {
+          press();
+          done();
+        }, 15);
+      }),
+  );
+
 const speed = (page, dim) =>
   page.evaluate(
     (id) => document.getElementById(id).textContent,
@@ -193,8 +230,8 @@ function assertSameView(actual, expected, where, turning = false) {
   );
 }
 
-async function stepsInPlace(page, dim) {
-  for (const target of Object.keys(EDITS)) {
+async function stepsInPlace(page, dim, targets = Object.keys(EDITS)) {
+  for (const target of targets) {
     const [slider, step, read] = EDITS[target];
     if (target !== "points") await enter(page, target);
     const was = read(await documentNow(page));
@@ -217,7 +254,7 @@ async function stepsInPlace(page, dim) {
       assert.equal(await speed(page, dim), rate, `${where}: the speed`);
     }
   }
-  log(`${dim}: Undo and Redo leave the view alone in every renderer`);
+  log(`${dim}: Undo and Redo leave the view alone in ${targets.join(", ")}`);
 }
 
 /** In Surface, where the last case left the page. */
@@ -229,20 +266,7 @@ async function heldUndo(page, dim) {
     await documentNow(page);
   }
   const edited = await documentNow(page);
-  await page.evaluate(
-    () =>
-      new Promise((done) => {
-        const press = () =>
-          window.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "z", ctrlKey: true }),
-          );
-        press();
-        setTimeout(() => {
-          press();
-          done();
-        }, 15);
-      }),
-  );
+  await undoTwice(page);
   const undone = await until(
     page,
     "surface",
@@ -292,23 +316,43 @@ async function acrossAReplacedScene(page, dim, scenes) {
 /** One flat map given a place in the fourth dimension, and robbed of it. */
 async function flatAndBack(page) {
   const w = '#transformEditor input[aria-label="Position W"]';
+  const moveW = async (value) => {
+    await page.evaluate(() =>
+      document.querySelector(".transform-btn:nth-of-type(2)").click(),
+    );
+    await set(page, w, value);
+    await page.waitForTimeout(400);
+  };
   await set(page, "#autoMotionToggle", false);
   await preset(page, "default");
-  await page.evaluate(() =>
-    document.querySelector(".transform-btn:nth-of-type(2)").click(),
-  );
-  await set(page, w, 0.4);
+  await moveW(0.4);
   await until(page, "points", (d) => d.fourD !== undefined, "made 4D");
   await set(page, "#fourDSliceToggle", true);
   await set(page, "#fourDSliceSlider", 0.2);
   await turnByHand(page, "4D", 35, 20);
   const solid = await documentNow(page);
-  await set(page, w, 0);
-  await until(page, "points", (d) => d.fourD === undefined, "made flat");
-  await undo(page);
-  await until(page, "points", (d) => d.fourD !== undefined, "made 4D again");
-  await page.waitForTimeout(400);
-  assertSameView(await documentNow(page), solid, "4D, flat and back");
+  for (const [where, goOn, goBack] of [
+    ["flat and back", () => {}, undo],
+    [
+      "flat, to another scene and back",
+      () => preset(page, "menger"),
+      undoTwice,
+    ],
+    ["flat, 4D again and back", () => moveW(0.3), undoTwice],
+  ]) {
+    await moveW(0);
+    await until(page, "points", (d) => d.fourD === undefined, "made flat");
+    await goOn();
+    await goBack(page);
+    await until(
+      page,
+      "points",
+      (d) => sameJson(d.transforms, solid.transforms),
+      `4D, ${where}`,
+    );
+    await page.waitForTimeout(400);
+    assertSameView(await documentNow(page), solid, `4D, ${where}`);
+  }
   await set(page, "#autoMotionToggle", true);
   log("4D: a scene made flat gets its 4D view back");
 }
@@ -322,18 +366,39 @@ async function fromTheCollection(page, dim, scenes) {
   await page.waitForFunction(
     () => document.getElementById("collectionCount").textContent !== "0",
   );
-  await preset(page, scenes[1]);
-  await click(page, "galleryBtn");
-  await page.evaluate(() =>
-    document.querySelector(".gallery-card-load").click(),
-  );
-  const opened = await until(
-    page,
-    "surface",
-    (d) => sameJson(d.transforms, saved.transforms),
-    `${dim}, from the collection`,
-  );
-  assertSameView(opened, saved, `${dim}, from the collection`);
+  for (const [where, editOnTheWay] of [
+    ["from the collection", false],
+    ["from the collection, an edit undone on its way", true],
+  ]) {
+    await preset(page, scenes[1]);
+    await click(page, "galleryBtn");
+    const stillInPoints = await page.evaluate(async (editOnTheWay) => {
+      document.querySelector(".gallery-card-load").click();
+      if (!editOnTheWay) return true;
+      await new Promise((done) => requestAnimationFrame(done));
+      // A minimised page's save ends the edit in progress: the load first,
+      // then the slider's.
+      const save = () => window.dispatchEvent(new Event("pagehide"));
+      save();
+      const slider = document.getElementById("pointSizeSlider");
+      slider.value = "2.75";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      save();
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ctrlKey: true }),
+      );
+      return window.__surfaceState().mode === "points";
+    }, editOnTheWay);
+    assert(stillInPoints, `${dim}, ${where}: it had arrived already`);
+    const opened = await until(
+      page,
+      "surface",
+      (d) => sameJson(d.transforms, saved.transforms),
+      `${dim}, ${where}`,
+    );
+    assertSameView(opened, saved, `${dim}, ${where}`);
+    assert.equal(opened.pointSize, saved.pointSize, `${dim}, ${where}`);
+  }
   log(`${dim}: a scene from the collection opens as it was saved`);
 }
 
@@ -484,6 +549,20 @@ async function addresses() {
   }
 }
 
+async function withoutTheWorker(browser, dim, scenes) {
+  const { page, errors } = await open(
+    browser,
+    "no-preference",
+    NO_CLOUD_WORKER,
+  );
+  await preset(page, scenes[0]);
+  await stepsInPlace(page, dim, ["surface"]);
+  await set(page, "#presetSelect", READY_MADE[dim]);
+  await until(page, "surface", (d) => d.composedLook, `${dim}, ready-made`);
+  assert.deepEqual(errors, [], `${dim}, no worker: no page or shader errors`);
+  log(`${dim}: the same without the worker that computes the points`);
+}
+
 async function restores(dim, scenes) {
   const browser = await launchSurfaceBrowser(mode);
   try {
@@ -500,6 +579,8 @@ async function restores(dim, scenes) {
     if (dim === "4D") await flatAndBack(page);
     await fromTheCollection(page, dim, scenes);
     assert.deepEqual(errors, [], `${dim}: no page or shader errors`);
+    await page.context().close();
+    await withoutTheWorker(browser, dim, scenes);
   } finally {
     await browser.close();
   }

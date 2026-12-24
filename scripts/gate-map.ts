@@ -521,6 +521,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "lifecycle",
     modules: [
       "src/app/address-scenes.ts",
+      "src/app/cloud-generator.ts",
       "src/app/collection.ts",
       "src/app/edit-session.ts",
       "src/app/four-d-view.ts",
