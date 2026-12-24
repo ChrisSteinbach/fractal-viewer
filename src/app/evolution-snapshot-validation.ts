@@ -524,6 +524,7 @@ const SCENE_FIELDS = {
   fogTint: true,
   fogTintStrength: true,
   groundPlane: true,
+  composedLook: true,
   glass: true,
   chainTwist: true,
   mengerTwist: true,
@@ -1865,5 +1866,7 @@ export function assertValidEvolutionSceneSnapshot(
   }
   if (scene.groundPlane !== undefined)
     boolean(scene.groundPlane, "snapshot.groundPlane");
+  if (scene.composedLook !== undefined && scene.composedLook !== true)
+    throw new TypeError("snapshot.composedLook must be true when present");
   assertSceneCustomMeshBudget(value as SceneSnapshot);
 }

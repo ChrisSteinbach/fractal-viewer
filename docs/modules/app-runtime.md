@@ -583,15 +583,15 @@ they say more.
   `scripts/video-export-quality.probe.mjs` re-encodes one capture's own
   encoder input under a settings matrix and scores each result against
   that lossless input. MEASURED (RX 7900 XTX box; Chrome 159's software
-  OpenH264; `metalStudio` at 1852x960, which was the canvas's device-pixel
-  size, so no upscale): 0.15 scored 29.4 dB PSNR-Y with P-frames on the
-  ceiling, 0.25 34.2 dB and still reaching it, 0.35 39.0 dB with the worst
-  P-frame at QP 35, and 0.5 45.4 dB. The need is per frame (60 fps at 0.35
-  scored 39.5 dB). The rate is a ceiling, not a spend: a 4D tumble coded
-  at 4.3 Mbps under every ask. Settled with it: constant mode codes as
-  variable does; Chrome refuses quantizer mode and Firefox ignores its
-  value; Chrome's Linux hardware encoder failed its first frame; VP9
-  undershot and lost; AV1 gained only 0.7-1.7 dB, not worth giving up
+  OpenH264; a chrome Mandelbulb on a checker floor at 1852x960, which was
+  the canvas's device-pixel size, so no upscale): 0.15 scored 29.4 dB
+  PSNR-Y with P-frames on the ceiling, 0.25 34.2 dB and still reaching it,
+  0.35 39.0 dB with the worst P-frame at QP 35, and 0.5 45.4 dB. The need
+  is per frame (60 fps at 0.35 scored 39.5 dB). The rate is a ceiling, not
+  a spend: a 4D tumble coded at 4.3 Mbps under every ask. Settled with it:
+  constant mode codes as variable does; Chrome refuses quantizer mode and
+  Firefox ignores its value; Chrome's Linux hardware encoder failed its first
+  frame; VP9 undershot and lost; AV1 gained only 0.7-1.7 dB, not worth giving up
   H.264's player reach. Firefox's encoder (x264, QP floor 10) reaches
   47.0 dB at 0.35. Firefox also hands back a malformed avcC record (every SPS/PPS
   header byte doubled), which `repairAvcC` (`video-encode.ts`) rewrites

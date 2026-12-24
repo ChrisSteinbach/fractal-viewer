@@ -225,6 +225,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
 - `scripts/surface-real-light.verify.mjs` — Real light on, off, saved, moving,
   in a clip and against exact light, 3D and 4D.
+- `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
+  authored, and the next preset starts clean, 3D and 4D.
 - `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
   picking what is sharp, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
@@ -344,7 +346,8 @@ Read the named file's entry before changing a module.
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
-  `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`.
+  `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
+  `surface-lighting-starters`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,

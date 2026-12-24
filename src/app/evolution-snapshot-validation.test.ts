@@ -159,6 +159,7 @@ function populatedSnapshot(): SceneSnapshot {
   snapshot.fogTint = "#abcdef";
   snapshot.fogTintStrength = 0.75;
   snapshot.groundPlane = true;
+  snapshot.composedLook = true;
   snapshot.background = {
     mode: "custom",
     custom: { top: [0.1, 0.2, 0.3], bottom: [0.7, 0.8, 0.9] },
@@ -589,6 +590,7 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
     ["bad fog scalar", (s) => (record(s).fogDensity = "0.2")],
     ["bad fog tint", (s) => (record(s).fogTint = "#abcd")],
     ["bad ground boolean", (s) => (record(s).groundPlane = 1)],
+    ["bad composed look", (s) => (record(s).composedLook = false)],
   ])("rejects malformed exact state: %s", (_name, change) => {
     expectPreflightRefusal(change);
   });

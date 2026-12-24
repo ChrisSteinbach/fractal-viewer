@@ -56,10 +56,15 @@ they say more.
   cannot show) lets the panel say so; the next floor edit makes them one,
   taking the viewed floor. There are no per-renderer floor setters, so no
   path can split the floors again. Composed preset rooms author the scene
-  floor too, so a Metal Studio or Glass Pearls room is now the floor Solid shows.
+  floor too, so a Glass Pearls room is now the floor Solid shows.
   Tile size stays a fraction of the radius each renderer frames the object
   with (Solid's cloud sphere, Surface's session ball, Glass's fitted
   extent); the floor sits 1.02 of that radius below its center in all three.
+
+  **A look composed for one shape.** `composedLook` marks a document whose
+  look belongs to the fractal on screen, as the ready-made scenes' does. The
+  next replacement of the system drops that look, and the mark with it
+  (`preset-load.ts` below). Nothing else reads it, and no control writes it.
 
 - `preset-load.ts` — `presetLoadState`, the whole document edit a preset
   load makes, as one pure reducer: the transforms and every side table
@@ -69,21 +74,30 @@ they say more.
   `clearCompositionBlocks`, which the Surprise Me roll (and so Drift) also
   runs; the chain twist and the depth lift have no preset table and are
   always cleared (a leftover 4D lift would turn a flat arrival into a 4D
-  scene). A new composition block belongs there. `main.ts`'s menu
+  scene). A new composition block belongs there. After a scene with
+  `composedLook` it first puts the look of a fresh visit in place of the
+  whole look, whatever fields that comes to have, and keeps only the point
+  count and what is not in a document. `main.ts` hands every replaced document
+  to the scene's materials whole (`pushDocumentLook`). `main.ts`'s menu
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
   menu does not make. What the load does besides the edit (the return to
   Points, the scaffold, the renderer hint) stays `main.ts`'s.
 - `preset-morph-marks.ts` — the preset menu's morph marks, the words and
   the documents. `presetMenuArrival` is the document a menu entry's load
-  authors over a scene: `presetLoadState` for a preset, and for a Lit
-  interiors starter its own scene, applied over the
+  authors over a scene: `presetLoadState` for a preset, and for a ready-made
+  scene its own document, applied over the
   current one as a scene load applies it. The camera is no part of it (a
   snapshot carries no pose), so a mark is kept per keyframe and arrival,
   never per orbit. `presetMorphMarkLabel` appends
   “· morphs” to a marked entry's name, and `presetMorphHintCopy` words the
   hint under the menu (checking; none; one; a count), each within the
   16-word hint budget at any count.
+- `surface-lighting-starters.ts` — the ready-made scenes, the preset menu's
+  first group: eight whole documents with camera, colors, light and, in 4D,
+  the turn and the slice. All open in real light and carry `composedLook`. A
+  second view serves screens taller than wide. The record is "Ready-made
+  scenes" in `docs/surface-real-light.md`.
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to

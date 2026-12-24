@@ -1,14 +1,21 @@
 import { PRESET_RENDER_HINTS, presetTransforms } from "../fractal/presets";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { fromSnapshot, toSnapshot } from "./persist";
 import { clearCompositionBlocks, presetLoadState } from "./preset-load";
 import {
   initialState,
   setChainTwist,
   setDepthLift,
+  setNumPoints,
   setSurfaceDepthOfField,
   setSurfaceFocus,
+  setSurfaceRealLight,
   systemIsNonFlat,
 } from "./state";
+import {
+  createSurfaceLightingStarter,
+  SURFACE_LIGHTING_STARTERS,
+} from "./surface-lighting-starters";
 
 describe("presetLoadState", () => {
   it.each([
@@ -104,7 +111,7 @@ describe("presetLoadState", () => {
   });
 
   it("lays a room preset's floor", () => {
-    const loaded = presetLoadState(initialState(true), "metalStudio");
+    const loaded = presetLoadState(initialState(true), "glassPearls");
 
     expect(loaded.groundPlane).toBe(true);
     expect(loaded.surface.floorPattern).toBe("checker");
@@ -117,6 +124,54 @@ describe("presetLoadState", () => {
     presetLoadState(state, "glassMenger");
 
     expect(JSON.stringify(state)).toBe(before);
+  });
+});
+
+describe("after a ready-made scene", () => {
+  const readyMade = (id: Parameters<typeof createSurfaceLightingStarter>[0]) =>
+    fromSnapshot(createSurfaceLightingStarter(id), initialState(true));
+
+  it.each(SURFACE_LIGHTING_STARTERS.map(({ id }) => id))(
+    "a preset chosen after %s arrives as on a fresh visit",
+    (id) => {
+      const loaded = presetLoadState(readyMade(id), "mandelbulbClassic");
+
+      expect(toSnapshot(loaded)).toEqual(
+        toSnapshot(presetLoadState(initialState(true), "mandelbulbClassic")),
+      );
+    },
+  );
+
+  it("keeps the point count, which is this device's choice", () => {
+    const state = setNumPoints(readyMade("cathedral"), 500_000);
+
+    expect(presetLoadState(state, "menger").numPoints).toBe(500_000);
+  });
+
+  it("still brings a preset's own room and backdrop", () => {
+    const loaded = presetLoadState(readyMade("cathedral"), "glassPearls");
+
+    expect(loaded.surface.floorPattern).toBe("checker");
+    expect(loaded.background).toEqual(
+      presetLoadState(initialState(true), "glassPearls").background,
+    );
+  });
+
+  it("clears its lamps and backdrop for a Surprise Me roll too", () => {
+    const cleared = clearCompositionBlocks(readyMade("balloon-cavern"));
+
+    expect(cleared.surface).toEqual(initialState(true).surface);
+    expect(cleared.background).toEqual({ mode: "dark" });
+    expect(cleared.balloonEcho).toBe(false);
+  });
+
+  it("does so once: a look chosen for the next fractal is kept again", () => {
+    const next = presetLoadState(readyMade("metal-studio"), "menger");
+    const lit = setSurfaceRealLight(next, { exposure: 1 });
+
+    const loaded = presetLoadState(lit, "sierpinski");
+
+    expect(loaded.surface.realLight).toEqual({ exposure: 1 });
   });
 });
 

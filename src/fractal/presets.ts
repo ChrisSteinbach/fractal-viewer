@@ -1492,23 +1492,6 @@ export function mandelbulbClassic(): Transform[] {
   return bulbMap();
 }
 
-/** The shipped look target for the metal room: neutral Chrome on a broad,
- * smooth-enough Mandelbulb subject. The room itself is preset side-state
- * below; keeping the transform finish here means exports/share links retain
- * the material exactly like a hand-authored Chrome choice. */
-export function metalStudio(): Transform[] {
-  return mandelbulbClassic().map((transform) => ({
-    ...transform,
-    finish: {
-      specular: 1,
-      shininess: 96,
-      metalness: 1,
-      reflect: 0.9,
-      reflectionTint: 0,
-    },
-  }));
-}
-
 /**
  * The same power with a pre-power offset. `t` is added BEFORE
  * the triplex power rather than after it, so it does not slide the object
@@ -2860,7 +2843,6 @@ const PRESETS = {
   // The surface FINISH showcase — four maps in four materials, one of
   // them deliberately unauthored (see fourFinishes).
   fourFinishes,
-  metalStudio,
   // The Surface swirl pair uses the original affine attractors unchanged;
   // their bounded plot-time deformation lives in PRESET_FINALS.
   swirlTetrahedron: sierpinskiTetrahedron,
@@ -3136,7 +3118,6 @@ export const PRESET_RENDER_HINTS: Partial<
   // Finishes are read by the surface tracers and by nothing else, so the
   // finish showcase opens where its subject exists.
   fourFinishes: "surface",
-  metalStudio: "surface",
   swirlTetrahedron: "surface",
   // The twisted sponge's payoff is the folded surface (as a cloud it reads
   // as a bent dust ball). All four of the family's presets hint it now: the
@@ -3510,12 +3491,6 @@ export const PRESET_SURFACE_ROOMS: Partial<
     }
   >
 > = {
-  metalStudio: {
-    groundPlane: true,
-    floorPattern: "checker",
-    floorTileScale: 0.64,
-    floorEmission: 1.4,
-  },
   // Exact sphere inversion uses its authored room.
   glassPearls: {
     groundPlane: true,

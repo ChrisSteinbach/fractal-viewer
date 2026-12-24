@@ -1005,6 +1005,16 @@ export interface AppState {
    * exactly as it always rendered.
    */
   groundPlane: boolean;
+  /**
+   * Present while the look (light, colors, backdrop, floor, balloon, fog) was
+   * composed for the fractal on screen, as every ready-made scene's is. A
+   * preset, Surprise Me or Drift that replaces the fractal then starts from
+   * the look of a fresh visit instead of inheriting lamps and a backdrop
+   * placed for a different shape (`preset-load.ts`'s
+   * `clearCompositionBlocks`). Absent on every other document, where the look
+   * is the visitor's own and is kept.
+   */
+  composedLook?: true;
 }
 
 /** An IFS needs at least one map. */

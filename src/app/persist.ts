@@ -489,6 +489,9 @@ export interface SceneSnapshot {
    * `balloonEcho`'s own no-coercion stance.
    */
   groundPlane?: boolean;
+  /** The look belongs to this fractal and leaves with it — see `state.ts`'s
+   * {@link AppState.composedLook}. Written only while true. */
+  composedLook?: true;
 }
 
 /** Injectable browser dependencies; each defaults to its real-global counterpart. */
@@ -581,6 +584,8 @@ export function toSnapshot(state: AppState): SceneSnapshot {
     // above: AppState.groundPlane is always defined, and there is no
     // legacy document whose meaning depends on this field's absence.
     groundPlane: state.groundPlane,
+    // Omitted, not undefined, while absent: depthLift's reason above.
+    ...(state.composedLook ? { composedLook: true as const } : {}),
   };
 }
 
@@ -654,6 +659,9 @@ export function fromSnapshot(
     fogTint: snapshot.fogTint ?? DEFAULT_FOG_TINT,
     fogTintStrength: snapshot.fogTintStrength ?? DEFAULT_FOG_TINT_STRENGTH,
     groundPlane: snapshot.groundPlane ?? false,
+    // Explicit for the schedule's reason: an ordinary scene loaded over a
+    // ready-made one is not itself ready-made.
+    composedLook: snapshot.composedLook,
   };
 }
 
@@ -4230,6 +4238,7 @@ export function encodeScene(s: SceneSnapshot): string {
     fogTint: string;
     fogTintStrength: number;
     groundPlane: boolean;
+    composedLook?: true;
     background?: {
       mode: BackgroundMode;
       top?: string;
@@ -4399,6 +4408,7 @@ export function encodeScene(s: SceneSnapshot): string {
     // fallback only matters for a hand-built SceneSnapshot that skipped
     // toSnapshot (which always supplies it). A boolean, so no rounding.
     groundPlane: s.groundPlane ?? false,
+    ...(s.composedLook ? { composedLook: true as const } : {}),
   };
   // background: omitted while pristine (`dark`, nothing authored,
   // shape linear, Flame palette Spectrum) so never-touched scenes keep their
@@ -4817,6 +4827,8 @@ export function encodeScene(s: SceneSnapshot): string {
  * `fromSnapshot` supplies the true default, `false`, so a link predating
  * the ground plane decodes here with the field absent and still boots with
  * the floor off, exactly as it always rendered.
+ *
+ * composedLook is kept only as a literal `true`; anything else is absent.
  */
 export function decodeScene(raw: string): SceneSnapshot | null {
   if (!raw.startsWith("v1=")) return null;
@@ -5134,6 +5146,7 @@ export function decodeScene(raw: string): SceneSnapshot | null {
       fogTint,
       fogTintStrength,
       groundPlane,
+      ...(o.composedLook === true ? { composedLook: true as const } : {}),
     };
   } catch {
     return null;

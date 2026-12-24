@@ -1,27 +1,45 @@
-/** Complete editable compositions. These are ordinary scene documents: no
- * preset-only renderer overrides.
+/** Complete editable compositions, all opening in real light. These are
+ * ordinary scene documents: no preset-only renderer overrides.
  *
- * Both were composed around a participating medium that was later removed on
- * its measured cost (see surface-lighting.ts), so the CPU reference review is
- * not what they render today. The owner judged both again on their settled
- * compute renders: the cathedral stays as it is. The cavern was lit along one
- * tower and nearly black elsewhere, so its two lights and ambient were
- * retuned to the look picked from labelled renders: a cool cavern around a
- * warm tower. Camera, palette and backdrop are unchanged.
+ * Every one sets `composedLook`: its camera, light, colors and backdrop were
+ * chosen for that one shape, so the next preset does not inherit them
+ * (`preset-load.ts`). In a browser without WebGPU, which real light needs, the
+ * 3D documents open in the ordinary light. The 4D ones, a sphere inversion and
+ * two of 48 maps, need WebGPU in any light: they stay in Points and say why.
  *
- * Both open with a camera exposure (surface-exposure.ts), again the owner's
- * pick from labelled renders: 1.8 stops for the dim cathedral, 1 for the
- * brighter cavern. */
-import { mengerSponge } from "../fractal/presets";
+ * The two interiors were composed around a participating medium that was later
+ * removed on its measured cost (see surface-lighting.ts), then judged again by
+ * the owner on settled compute renders: the cathedral stayed as it was, and
+ * the cavern, lit along one tower and nearly black elsewhere, had its two
+ * lights and ambient retuned to a cool cavern around a warm tower. Their
+ * camera exposure (surface-exposure.ts) is the owner's pick too: 1.8 stops for
+ * the dim cathedral, 1 for the brighter cavern. The strength of the mist in
+ * real light is the owner's pick from three. */
+import {
+  hyperMengerSpongeTransforms,
+  mandelboxKifs,
+  mandelbulbClassic,
+  mengerSponge,
+} from "../fractal/presets";
 import type { SurfaceDiskLight } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
+import type { SurfaceFinish, Transform, Vec3 } from "../fractal/types";
+import type { BackgroundParams } from "./background";
 import { sphericalFromCartesian, type CameraPose } from "./orbit";
 import { toSnapshot, type SceneSnapshot } from "./persist";
-import { initialState } from "./state";
+import { presetLoadState } from "./preset-load";
+import { presetCameraPose, presetRotorPair } from "./preset-view";
+import { normalizeRotorPair, type RotorPair } from "./rotor4";
+import { initialState, type AppState } from "./state";
 
 export const SURFACE_LIGHTING_STARTERS = [
-  { id: "cathedral", label: "Menger cathedral" },
-  { id: "balloon-cavern", label: "Balloon cavern" },
+  { id: "porcelain-lace", label: "Porcelain Lace" },
+  { id: "metal-studio", label: "Metal Studio" },
+  { id: "mandelbox-citadel", label: "Mandelbox Citadel" },
+  { id: "cathedral", label: "Menger Cathedral" },
+  { id: "balloon-cavern", label: "Balloon Cavern" },
+  { id: "porcelain-bowl", label: "Porcelain Bowl (4D)" },
+  { id: "copper-stars", label: "Copper Stars (4D)" },
+  { id: "sunlit-spire", label: "Sunlit Spire (4D)" },
 ] as const;
 
 export type SurfaceLightingStarterId =
@@ -52,6 +70,16 @@ export function surfaceLightingStarterFromValue(
   )?.id;
 }
 
+interface Composition {
+  state: AppState;
+  camera: CameraPose;
+  /** Where to stand on a screen taller than wide, for a subject the wide
+   * view would cut off at the sides. Absent keeps `camera`. */
+  portrait?: CameraPose;
+  /** How the 4D shape is turned, and the world `w` of the slice shown. */
+  fourD?: { pair: RotorPair; w0: number };
+}
+
 function light(
   position: Vec3,
   target: Vec3,
@@ -74,7 +102,7 @@ function light(
   };
 }
 
-function camera(eye: Vec3, target: Vec3, zoom: number): CameraPose {
+function interiorCamera(eye: Vec3, target: Vec3, zoom: number): CameraPose {
   const offset: Vec3 = [
     eye[0] - target[0],
     eye[1] - target[1],
@@ -88,42 +116,59 @@ function camera(eye: Vec3, target: Vec3, zoom: number): CameraPose {
   };
 }
 
+const view = (eye: Vec3, target: Vec3, fov: number): CameraPose =>
+  presetCameraPose({ camera: { eye, target, fov } });
+
 const encoded = (linear: Vec3): Vec3 => [
   Math.pow(linear[0], 1 / 2.2),
   Math.pow(linear[1], 1 / 2.2),
   Math.pow(linear[2], 1 / 2.2),
 ];
 
-/** Every call owns its transforms, colors, camera and nested rig. Callers load
- * the snapshot through the normal scene-replacement path, then enter Surface;
- * render mode is session state and deliberately absent from SceneSnapshot. */
-export function createSurfaceLightingStarter(
-  id: SurfaceLightingStarterId,
-): SceneSnapshot {
-  const state = initialState(true);
-  state.transforms = mengerSponge();
-  state.showGuides = false;
-  state.fogDensity = 0;
-  state.background = {
-    mode: "custom",
-    shape: "linear",
-    custom: {
-      top: encoded([0.011, 0.017, 0.028]),
-      bottom: encoded([0.003, 0.004, 0.008]),
-    },
+const backdrop = (top: Vec3, bottom: Vec3): BackgroundParams => ({
+  mode: "custom",
+  shape: "linear",
+  custom: { top, bottom },
+});
+
+/** What the ordinary light shows in place of real light's sky, and near it in
+ * color: pale enough to light the shadows too. */
+const studioBackdrop = (): BackgroundParams =>
+  backdrop([0.58, 0.61, 0.66], [0.435, 0.425, 0.415]);
+
+const NAVY: Vec3 = [0.24, 0.33, 0.47];
+const PORCELAIN: Vec3 = [0.9, 0.88, 0.84];
+
+/** A fresh visit's look without guides or fog, painted along `from`..`to`. */
+function painted(state: AppState, from: Vec3, to: Vec3 = from): AppState {
+  return {
+    ...state,
+    showGuides: false,
+    fogDensity: 0,
+    customPalette: { stops: [[...from], [...to]] },
+    surface: { ...state.surface, colorSource: "palette", paletteId: "custom" },
   };
-  state.surface = {
-    ...state.surface,
-    antialiasSamples: 8,
-    colorSource: "palette",
-    paletteId: "custom",
-  };
-  const base: Vec3 =
-    id === "cathedral" ? [0.76, 0.69, 0.56] : [0.61, 0.68, 0.7];
-  state.customPalette = { stops: [[...base], [...base]] };
-  let pose: CameraPose;
-  if (id === "cathedral") {
-    pose = camera([0.065, -0.17, 0.72], [-0.035, 0.13, -0.5], 0.6);
+}
+
+const finished = (
+  transforms: Transform[],
+  finish: SurfaceFinish,
+): Transform[] =>
+  transforms.map((transform) => ({ ...transform, finish: { ...finish } }));
+
+function interior(id: "cathedral" | "balloon-cavern"): Composition {
+  const cathedral = id === "cathedral";
+  const state = painted(
+    { ...initialState(true), transforms: mengerSponge() },
+    cathedral ? [0.76, 0.69, 0.56] : [0.61, 0.68, 0.7],
+  );
+  state.background = backdrop(
+    encoded([0.011, 0.017, 0.028]),
+    encoded([0.003, 0.004, 0.008]),
+  );
+  state.surface.antialiasSamples = 8;
+  if (cathedral) {
+    state.surface.realLight = { mist: 0.24 };
     state.surface.lighting = {
       lights: [
         light([0, 0.2, -1.05], [0.08, -0.1, 0.7], 0.07, [1, 0.56, 0.22], 7),
@@ -134,20 +179,228 @@ export function createSurfaceLightingStarter(
       roughness: 0.52,
       exposure: 1.8,
     };
-  } else {
-    pose = camera([1.05, -0.2, 0.95], [1.4, 0.4, -1.55], 0.65);
-    state.balloonEcho = true;
-    state.balloonRadius = 1.65;
-    state.surface.lighting = {
-      lights: [
-        light([1.7, 0.7, 0.3], [2.4, 0, -2], 0.2, [0.18, 0.58, 1], 80),
-        light([1.6, -0.3, -0.9], [0.2, 0.2, -0.2], 0.2, [1, 0.34, 0.1], 24),
-      ],
-      ambient: [0.05, 0.11, 0.16],
-      specular: 0.22,
-      roughness: 0.42,
-      exposure: 1,
+    return {
+      state,
+      camera: interiorCamera([0.065, -0.17, 0.72], [-0.035, 0.13, -0.5], 0.6),
     };
   }
-  return { ...toSnapshot(state), camera: pose };
+  state.balloonEcho = true;
+  state.balloonRadius = 1.65;
+  // Thinner than the cathedral's: at that strength the far wall fades out.
+  state.surface.realLight = { mist: 0.1 };
+  state.surface.lighting = {
+    lights: [
+      light([1.7, 0.7, 0.3], [2.4, 0, -2], 0.2, [0.18, 0.58, 1], 80),
+      light([1.6, -0.3, -0.9], [0.2, 0.2, -0.2], 0.2, [1, 0.34, 0.1], 24),
+    ],
+    ambient: [0.05, 0.11, 0.16],
+    specular: 0.22,
+    roughness: 0.42,
+    exposure: 1,
+  };
+  return {
+    state,
+    camera: interiorCamera([1.05, -0.2, 0.95], [1.4, 0.4, -1.55], 0.65),
+    // Turned toward the warm tower, which a tall view would cut off.
+    portrait: view([1.05, -0.2, 0.95], [0.55, 0.5, -1.55], 72),
+  };
+}
+
+/** Every call owns its transforms, colors, camera and nested rig. */
+const COMPOSITIONS: Record<SurfaceLightingStarterId, () => Composition> = {
+  cathedral: () => interior("cathedral"),
+  "balloon-cavern": () => interior("balloon-cavern"),
+
+  "porcelain-lace": () => {
+    const state = painted(
+      presetLoadState(initialState(true), "inversionRhombiLace"),
+      NAVY,
+      PORCELAIN,
+    );
+    state.background = studioBackdrop();
+    state.groundPlane = true;
+    state.surface.lightAzimuth = 130;
+    state.surface.lightElevation = 25;
+    state.surface.depthOfField = true;
+    state.surface.focus = [0.3, 0.42, 0.85];
+    state.surface.realLight = { blur: 0.03 };
+    return {
+      state,
+      camera: view([0.75, 0.62, 1.7], [0.12, 0.12, 0], 36),
+      portrait: view([0.9, 0.7, 2.35], [0.06, 0.2, 0], 46),
+    };
+  },
+
+  "metal-studio": () => {
+    const state = painted(
+      {
+        ...initialState(true),
+        transforms: finished(mandelbulbClassic(), {
+          specular: 1,
+          shininess: 96,
+          metalness: 1,
+          reflect: 0.9,
+          reflectionTint: 0,
+        }),
+      },
+      [0.77, 0.776, 0.78],
+    );
+    state.background = studioBackdrop();
+    state.groundPlane = true;
+    state.surface.lightAzimuth = 110;
+    state.surface.lightElevation = 18;
+    state.surface.realLight = {};
+    return {
+      state,
+      camera: view([2.1, 0.55, 2.3], [0, 0, 0], 42),
+      portrait: view([3.4, 0.95, 3.75], [0, 0, 0], 50),
+    };
+  },
+
+  // From near and low down its corners read as towers, and the small copies
+  // beside them as blocks that float.
+  "mandelbox-citadel": () => {
+    const state = painted(
+      { ...initialState(true), transforms: mandelboxKifs() },
+      [0.7, 0.635, 0.55],
+    );
+    state.background = studioBackdrop();
+    state.groundPlane = true;
+    state.surface.lightAzimuth = 155;
+    state.surface.lightElevation = 21;
+    state.surface.realLight = { exposure: 0.25 };
+    return {
+      state,
+      camera: view([2.5, -0.8, 2.8], [0.05, 0.3, 0], 56),
+      portrait: view([3.2, -0.8, 3.6], [0.05, 0.4, 0], 72),
+    };
+  },
+
+  "porcelain-bowl": () => {
+    const state = painted(
+      presetLoadState(initialState(true), "inversionVault4"),
+      PORCELAIN,
+      NAVY,
+    );
+    state.background = studioBackdrop();
+    state.groundPlane = true;
+    state.surface.lightAzimuth = 60;
+    state.surface.lightElevation = 30;
+    state.surface.realLight = {};
+    return {
+      state,
+      camera: view([1.9, 1.3, 0.2], [0, 0, 0], 45),
+      portrait: view([1.9, 1.3, 0.2], [0, 0, 0], 60),
+      fourD: {
+        pair: normalizeRotorPair(
+          [0.9797, -0.15591, -0.08687, -0.09126],
+          [0.93549, 0.10864, 0.1416, 0.30496],
+        )!,
+        w0: 0.1,
+      },
+    };
+  },
+
+  // The slice square to the sponge's (1, 1, 1) direction in x, y and w cuts
+  // its holes into six-pointed stars, on a prism no 3D sponge contains.
+  "copper-stars": () => {
+    const state = painted(
+      {
+        ...initialState(true),
+        transforms: finished(hyperMengerSpongeTransforms(), {
+          specular: 0.8,
+          shininess: 24,
+          metalness: 1,
+          reflect: 0.45,
+          reflectionTint: 1,
+        }),
+      },
+      [0.918, 0.69, 0.561],
+    );
+    state.background = studioBackdrop();
+    state.groundPlane = true;
+    state.surface.lightAzimuth = 110;
+    state.surface.lightElevation = 18;
+    state.surface.realLight = {};
+    return {
+      state,
+      camera: view([1.2, 0.35, 2.3], [0, -0.02, 0], 42),
+      portrait: view([1.35, 0.42, 2.75], [0.05, 0, 0], 60),
+      fourD: {
+        pair: presetRotorPair({
+          rotation: [
+            ["xw", Math.PI / 4],
+            ["yw", Math.atan(Math.SQRT1_2)],
+          ],
+          w0: 0,
+        }),
+        w0: 0,
+      },
+    };
+  },
+
+  "sunlit-spire": () => {
+    const state = painted(
+      {
+        ...initialState(true),
+        transforms: hyperMengerSpongeTransforms(),
+      },
+      [0.76, 0.69, 0.56],
+    );
+    state.background = backdrop([0.13, 0.157, 0.196], [0.07, 0.082, 0.11]);
+    state.surface.lightAzimuth = 25.1;
+    state.surface.lightElevation = 8.4;
+    state.surface.realLight = { exposure: 0.5, mist: 0.24 };
+    return {
+      state,
+      camera: {
+        target: [-0.32116, 0.0464, 0.13192],
+        radius: 1,
+        theta: -2.23842,
+        phi: 1.75974,
+        fov: 50,
+      },
+      portrait: {
+        target: [-0.32116, 0.0464, 0.13192],
+        radius: 1,
+        theta: -2.3,
+        phi: 1.8,
+        fov: 62,
+      },
+      fourD: {
+        pair: normalizeRotorPair(
+          [0.47167, 0.5101, -0.17565, -0.69747],
+          [0.3868, -0.4766, -0.01986, 0.78921],
+        )!,
+        w0: 0,
+      },
+    };
+  },
+};
+
+/** A starter's whole document. `portrait` asks for the framing of a screen
+ * taller than wide. Callers load it through the normal scene-replacement path,
+ * then enter Surface; render mode is session state and deliberately absent
+ * from SceneSnapshot. */
+export function createSurfaceLightingStarter(
+  id: SurfaceLightingStarterId,
+  portrait = false,
+): SceneSnapshot {
+  const composition = COMPOSITIONS[id]();
+  return {
+    ...toSnapshot({ ...composition.state, composedLook: true }),
+    camera: (portrait ? composition.portrait : undefined) ?? composition.camera,
+    ...(composition.fourD
+      ? {
+          fourD: {
+            pair: composition.fourD.pair,
+            sliceOn: true,
+            sliceCenter: 0,
+            sliceW: composition.fourD.w0,
+            sliceThickness: 0,
+            sliceRelColor: false,
+          },
+        }
+      : {}),
+  };
 }

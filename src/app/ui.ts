@@ -4228,7 +4228,7 @@ export class Ui {
     this.undoBtn = this.byId("undoBtn");
     this.redoBtn = this.byId("redoBtn");
     this.presetSelect = this.byId("presetSelect");
-    // The Lit interiors group rides the preset menu itself: one
+    // The Real light group rides the preset menu itself: one
     // "Replace with preset" door rather than a second select beside it. The
     // entries are minted here so SURFACE_LIGHTING_STARTERS stays the single
     // source of their ids and labels (index.html owns the PRESET names the
@@ -4534,7 +4534,7 @@ export class Ui {
         this.presetSelect.querySelectorAll("option"),
       )) {
         if (!option.value) continue;
-        // The Lit interiors entries live in that menu but are not systems a
+        // The Real light entries live in that menu but are not systems a
         // composition can take as a source — they are whole scene documents,
         // and `resolveScheduleSourceTransforms` reads `preset:`/`saved:` keys
         // only, so a cloned `preset:starter:…` would resolve to nothing.
@@ -5393,7 +5393,7 @@ export class Ui {
       const value = this.presetSelect.value;
       this.presetSelect.value = "";
       if (!value) return;
-      // The Lit interiors group shares the door, not the load path: a starter
+      // The Real light group shares the door, not the load path: a starter
       // is a whole scene snapshot (camera, backdrop, palette, rig), so it
       // routes to its own handler and never reaches onPreset.
       const starter = surfaceLightingStarterFromValue(value);

@@ -3613,29 +3613,39 @@
               aria-describedby="presetMorphHint"
             >
               <option value="" selected>Load a preset…</option>
-              <option value="default">Twisted Tetrahedron</option>
-              <option value="sierpinski">Sierpinski Tetrahedron</option>
-              <option value="menger">Menger Sponge</option>
-              <option value="spiral">Spiral</option>
-              <option value="pyramid">Sierpinski Pyramid</option>
-              <option value="octahedron">Octahedron Flake</option>
-              <option value="icosahedron">Icosahedron (12)</option>
-              <option value="dodecahedron">Dodecahedron (20)</option>
-              <option value="jerusalem">Jerusalem Cube</option>
-              <option value="chiral">Chiral Lace</option>
-              <option value="barnsley">Barnsley Fern</option>
-              <option value="curling">Curling Fern</option>
-              <option value="fernSponge">Fern | Sponge (isolated)</option>
-              <option value="fernSpongeLeak">Fern | Sponge (1% leak)</option>
-              <option value="spongeOfFerns">Sponge of Ferns</option>
-              <option value="gearworks">Gearworks</option>
-              <option value="starFoundry">Star Foundry</option>
-              <option value="mandelboxKifs">Mandelbox KIFS</option>
-              <option value="fourFinishes">Four Finishes</option>
-              <option value="metalStudio">Metal Studio</option>
-              <option value="swirlTetrahedron">Swirl Tetrahedron</option>
-              <option value="twistedSponge">Twisted Sponge</option>
-              <option value="twistedSpongeBurst">Twisted Sponge Burst</option>
+              <!-- Complete lit compositions, minted from
+                   SURFACE_LIGHTING_STARTERS so their ids and labels keep one
+                   definition. Their `starter:` values are not preset keys —
+                   see surface-lighting-starters.ts. First, because they show
+                   what the app can do and nothing else leads to them. -->
+              <optgroup
+                id="surfaceLightingStarterGroup"
+                label="Real light"
+              ></optgroup>
+              <optgroup label="3D">
+                <option value="default">Twisted Tetrahedron</option>
+                <option value="sierpinski">Sierpinski Tetrahedron</option>
+                <option value="menger">Menger Sponge</option>
+                <option value="spiral">Spiral</option>
+                <option value="pyramid">Sierpinski Pyramid</option>
+                <option value="octahedron">Octahedron Flake</option>
+                <option value="icosahedron">Icosahedron (12)</option>
+                <option value="dodecahedron">Dodecahedron (20)</option>
+                <option value="jerusalem">Jerusalem Cube</option>
+                <option value="chiral">Chiral Lace</option>
+                <option value="barnsley">Barnsley Fern</option>
+                <option value="curling">Curling Fern</option>
+                <option value="fernSponge">Fern | Sponge (isolated)</option>
+                <option value="fernSpongeLeak">Fern | Sponge (1% leak)</option>
+                <option value="spongeOfFerns">Sponge of Ferns</option>
+                <option value="gearworks">Gearworks</option>
+                <option value="starFoundry">Star Foundry</option>
+                <option value="mandelboxKifs">Mandelbox KIFS</option>
+                <option value="fourFinishes">Four Finishes</option>
+                <option value="swirlTetrahedron">Swirl Tetrahedron</option>
+                <option value="twistedSponge">Twisted Sponge</option>
+                <option value="twistedSpongeBurst">Twisted Sponge Burst</option>
+              </optgroup>
               <optgroup label="Space tiling">
                 <option value="tiledOctahedron">Tiled Octahedron · B3</option>
                 <option value="tiledPentatope">Tiled Pentatope · A4</option>
@@ -3738,14 +3748,6 @@
                 <option value="sphairaTerrain">Hexagram Terrain</option>
                 <option value="sphairaOrb4">Hexagram Orb (4D)</option>
               </optgroup>
-              <!-- Complete lit compositions, minted from
-                   SURFACE_LIGHTING_STARTERS so their ids and labels keep one
-                   definition. Their `starter:` values are not preset keys —
-                   see surface-lighting-starters.ts. -->
-              <optgroup
-                id="surfaceLightingStarterGroup"
-                label="Lit interiors"
-              ></optgroup>
             </select>
           </label>
           <!-- The preset menu's morph marks: shown while the timeline's last

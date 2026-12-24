@@ -11585,6 +11585,33 @@ async function main(): Promise<void> {
     }
   }
 
+  /**
+   * Hand the document's whole look to the scene, whose materials keep the last
+   * value pushed until its own control moves: the start-up, a loaded scene and
+   * a replaced system all owe it. Uniform writes only, inert for a renderer
+   * that is not on screen. Two parts are left to the caller: the backdrop,
+   * which a load may fade (applyBackgroundNow / startBackgroundMorph), and the
+   * floor and balloon of a live Surface session, which need a re-enter.
+   */
+  function pushDocumentLook(): void {
+    scene.setRenderStyle(state.renderStyle);
+    // Mirror onRenderStyle: never leave a stale glow exposure on a non-glow style.
+    if (state.renderStyle !== "glow") scene.setGlowExposure(1);
+    scene.setPointSize(state.pointSize);
+    scene.setFourDDepthFade(state.fourDDepthFade);
+    scene.setSolidParams(state.solid);
+    scene.setBalloonEchoEnabled(state.balloonEcho);
+    scene.setBalloonEchoRadius(state.balloonRadius);
+    scene.setSurfaceBalloonRadius(state.balloonRadius);
+    if (state.balloonEcho) syncBalloonPaletteToScene();
+    scene.setBalloonTint(
+      hexToRgb01(state.balloonTint),
+      state.balloonTintStrength,
+    );
+    scene.setFogDensity(state.fogDensity);
+    scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
+  }
+
   function applyDecodedSnapshot(
     snap: SceneSnapshot,
     refit: boolean,
@@ -11660,46 +11687,9 @@ async function main(): Promise<void> {
     // the subject arm for the decoded document's own block, if any.
     presetScaffoldEdges = null;
     scaffoldContent = "empty";
-    scene.setRenderStyle(state.renderStyle);
-    // Mirror onRenderStyle: never leave a stale glow exposure on a non-glow style.
-    if (state.renderStyle !== "glow") scene.setGlowExposure(1);
-    scene.setPointSize(state.pointSize);
-    scene.setFourDDepthFade(state.fourDDepthFade);
-    scene.setSolidParams(state.solid);
-    // The balloon pair: pushed unconditionally, like solid above — both scene
-    // channels are equality-guarded and inert for whichever renderer isn't
-    // active, so there is no harm in keeping both in sync with every load
-    // regardless of state.renderMode. A live surface session whose EFFECTIVE
-    // balloon on/off just changed needs a full re-enter to pick it up (a
-    // variant-level change — SURFACE_BALLOON compile / compute routing / grid
-    // on-off — not a uniform write), the same seam the shared Balloon checkbox
-    // effect uses (restartSurfaceRender in control-spec.ts). In practice this
-    // branch is unreachable HERE today: switchRenderMode("points") above has
-    // already exited any active surface session by this point, so
-    // state.renderMode is always "points" below — kept anyway as the honest
-    // invariant for this function (a surface session entered afterward
-    // re-derives the balloon fresh from state regardless of this branch — see
-    // surfaceSession's start()).
-    scene.setBalloonEchoEnabled(state.balloonEcho);
-    scene.setBalloonEchoRadius(state.balloonRadius);
-    scene.setSurfaceBalloonRadius(state.balloonRadius);
-    if (state.balloonEcho) syncBalloonPaletteToScene();
-    // The balloon tint pair: pushed unconditionally, right beside the radius
-    // it rides with — a restored document with a non-default tint would
-    // otherwise render untinted until an edit first moved it.
-    scene.setBalloonTint(
-      hexToRgb01(state.balloonTint),
-      state.balloonTintStrength,
-    );
-    // The fog density: pushed unconditionally, like the balloon pair just
-    // above — a restored document with a non-default density would otherwise
-    // render at the scene's default until a Fog edit first moved it.
-    scene.setFogDensity(state.fogDensity);
-    // Same push for the restored fog tint pair, right beside the
-    // density it rides with.
-    scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
+    pushDocumentLook();
     // No unconditional scene push for the restored ground plane here,
-    // unlike the balloon/fog pairs above: it has no explorer-mode
+    // unlike the balloon/fog pairs in pushDocumentLook: it has no explorer-mode
     // presence to keep in sync while renderMode is "points" (switchRenderMode
     // above already left it there) — a live surface session's flip is
     // instead covered by the restart condition right below, and a session
@@ -12534,7 +12524,14 @@ async function main(): Promise<void> {
     if (effect === "auto") snapMorph();
     const morphFrom = currentMorphSystem();
     editSession.beginEdit(effect === "always" ? "replace" : "tweak");
+    const previousBackground = state.background;
     applyReducer();
+    if (effect === "always") {
+      // A new system may bring a backdrop of its own, and one that replaces a
+      // ready-made scene arrives in a fresh look (preset-load.ts).
+      pushDocumentLook();
+      if (state.background !== previousBackground) applyBackgroundNow();
+    }
     pinCurrentCustomMeshes();
     markLandedPointCloudStale();
     if (effect === "always") {
@@ -14267,9 +14264,7 @@ async function main(): Promise<void> {
       applyEdit(() => {
         // The whole document edit is presetLoadState's (preset-load.ts):
         // the one definition the preset menu's morph marks judge too.
-        const previousBackground = state.background;
         state = presetLoadState(state, preset);
-        if (state.background !== previousBackground) applyBackgroundNow();
       }, "always");
       // The tumbling scaffold (Show guides toggles it with the grid/axes) —
       // the polytope presets carry one (see PRESET_SCAFFOLDS); every other
@@ -15860,8 +15855,10 @@ async function main(): Promise<void> {
       else endFocusPick();
     },
     onSurfaceLightingStarter: (id) => {
+      // The aspect of the part of the canvas the panel leaves free.
+      const portrait = scene.camera.aspect < 1;
       void loadSceneSnapshot(
-        createSurfaceLightingStarter(id),
+        createSurfaceLightingStarter(id, portrait),
         true,
         false,
       ).then((loaded) => {
@@ -16021,46 +16018,10 @@ async function main(): Promise<void> {
 
   const loading = document.getElementById("loading");
   if (loading) loading.style.display = "none";
-  scene.setRenderStyle(state.renderStyle);
-  scene.setPointSize(state.pointSize);
-  // Same push for the restored 4D depth-fade toggle: the uniform
-  // defaults to off, so a scene restored with the fade on would render
-  // without it until the checkbox first moved.
-  scene.setFourDDepthFade(state.fourDDepthFade);
-  // Push the restored solid threshold/lighting to the GPU uniforms: without
-  // this, a scene restored with non-default solid params would render with
-  // voxel-material.ts's hardcoded defaults until a solid slider first moved.
-  scene.setSolidParams(state.solid);
-  // Same push for the restored backdrop: the scene constructs on the dark
-  // default, so a document restored with haze/custom would render dark until
-  // the Background select first moved.
+  // The scene constructs on its own defaults, so whatever the restored
+  // document says otherwise has to be handed over before the first paint.
+  pushDocumentLook();
   applyBackgroundNow();
-  // Same push for the restored balloon pair: the scene constructs with the
-  // echo off / the surface balloon at its own default radius, so a document
-  // restored with the balloon on would render without it (or at the wrong
-  // size) until a balloon control first moved. Both channels pushed
-  // unconditionally like setSolidParams above — the boot render mode is
-  // always "points" (renderMode is never persisted), so
-  // setSurfaceBalloonRadius is inert here until a later surface entry, which
-  // re-derives the on/off flag itself from state.balloonEcho.
-  scene.setBalloonEchoEnabled(state.balloonEcho);
-  scene.setBalloonEchoRadius(state.balloonRadius);
-  scene.setSurfaceBalloonRadius(state.balloonRadius);
-  if (state.balloonEcho) syncBalloonPaletteToScene();
-  // Same push for the restored balloon tint pair, right beside the radius it
-  // rides with: a document restored with a non-default tint would otherwise
-  // render untinted until an edit first moved it.
-  scene.setBalloonTint(
-    hexToRgb01(state.balloonTint),
-    state.balloonTintStrength,
-  );
-  // Same push for the restored fog density: the scene constructs at density
-  // 1, so a document restored with a non-default value would render at the
-  // wrong density until a Fog edit first moved it.
-  scene.setFogDensity(state.fogDensity);
-  // Same push for the restored fog tint pair, right beside the density it
-  // rides with.
-  scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
   // Boot generation runs SYNCHRONOUSLY (generateSync) even though every later
   // regeneration goes through the worker: the first paint should
   // include the cloud, not an empty backdrop for a worker round-trip — and

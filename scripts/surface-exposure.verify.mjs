@@ -79,9 +79,10 @@ import { cloneSurfaceLighting, DEFAULT_SURFACE_LIGHTING } from "./src/fractal/su
 import { encodeScene, toSnapshot } from "./src/app/persist.ts";
 import { initialState } from "./src/app/state.ts";
 import { createSurfaceLightingStarter } from "./src/app/surface-lighting-starters.ts";
-// The cathedral opens with an exposure; the checks start from the classic
-// picture and switch one on.
+// The cathedral opens in real light and with an exposure; the checks start
+// from the classic picture and switch one on.
 const cathedral = createSurfaceLightingStarter("cathedral");
+delete cathedral.surface.realLight;
 delete cathedral.surface.lighting!.exposure;
 const four = initialState(true);
 four.transforms = pentatope();

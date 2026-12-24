@@ -36,7 +36,7 @@ describe("Glass documents", () => {
       .filter(({ route }) => route === "points")
       .map(({ preset }) => preset);
     expect(pointPresets).toHaveLength(55);
-    expect(routes.filter(({ route }) => route === "formula")).toHaveLength(30);
+    expect(routes.filter(({ route }) => route === "formula")).toHaveLength(29);
     expect(routes.filter(({ route }) => route === "exact")).toHaveLength(10);
     expect(pointPresets).toEqual(
       expect.arrayContaining([

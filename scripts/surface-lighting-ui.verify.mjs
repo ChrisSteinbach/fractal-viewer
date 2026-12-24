@@ -88,12 +88,16 @@ const sameCamera = (a, b) =>
   );
 let navigation = 0;
 
-async function fixtures() {
+/** The ready-made scenes with lamps of their own, framed for the viewport as
+ * the menu frames them. */
+async function fixtures(portrait) {
   const result = await build({
     stdin: {
       contents: `import { createSurfaceLightingStarter, SURFACE_LIGHTING_STARTERS } from "./src/app/surface-lighting-starters.ts";
 import { encodeScene } from "./src/app/persist.ts";
-export const fixtures = SURFACE_LIGHTING_STARTERS.map(({id,label}) => ({id,label,encoded:encodeScene(createSurfaceLightingStarter(id))}));`,
+export const fixtures = SURFACE_LIGHTING_STARTERS.map(({id,label}) => ({id,label,scene:createSurfaceLightingStarter(id,${portrait})}))
+  .filter(({scene}) => scene.surface.lighting)
+  .map(({id,label,scene}) => ({id,label,encoded:encodeScene(scene)}));`,
       resolveDir: process.cwd(),
       loader: "ts",
       sourcefile: "lighting-ui-fixtures.ts",
@@ -440,6 +444,11 @@ async function active(page, fixture, width) {
     (await page.locator("#presetSelect").inputValue()) === "",
     null,
   );
+  // The scene opens in real light where there is WebGPU, and there some of the
+  // editor rests. The whole of it belongs to the ordinary light.
+  await open(page, "surfaceAuthoredLightingSection");
+  const realLight = page.locator("#surfaceRealLight");
+  if (await realLight.isEnabled()) await realLight.tap();
   await audit(page, label, true);
   const saved = await saveDocument(page);
   check(
@@ -550,11 +559,6 @@ async function active(page, fixture, width) {
 await guardFreshDist({ url: options.url });
 await mkdir(path.dirname(options.out), { recursive: true });
 await mkdir(options.out, { recursive: false });
-const generated = await fixtures();
-await writeFile(
-  path.join(options.out, "fixtures.json"),
-  JSON.stringify(generated, null, 2),
-);
 const env = { ...process.env };
 delete env.DISPLAY;
 let browser;
@@ -583,6 +587,16 @@ try {
     });
     const page = await context.newPage();
     page.on("pageerror", (error) => report.errors.push(error.message));
+    const generated = await fixtures(viewport.width < viewport.height);
+    assert.equal(
+      generated.length,
+      2,
+      "each fixture is restored over the other",
+    );
+    await writeFile(
+      path.join(options.out, `fixtures-${viewport.width}.json`),
+      JSON.stringify(generated, null, 2),
+    );
     for (const [index, fixture] of generated.entries()) {
       log(
         `${options.phase}: ${fixture.id} at ${viewport.width}x${viewport.height}`,

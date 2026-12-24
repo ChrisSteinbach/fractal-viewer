@@ -80,6 +80,7 @@ import { to255 } from "../fractal/vec";
 import { FOUR_D_COLOR_MODES, SYMMETRY_PLANES } from "../fractal/types";
 import type { Transform, Vec3 } from "../fractal/types";
 import { bundledEmitterShape } from "./bundled-shapes";
+import { SURFACE_LIGHTING_STARTERS } from "./surface-lighting-starters";
 import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
 import { resolveTiling, type TilingSpec } from "../fractal/tiling";
 import {
@@ -865,7 +866,7 @@ describe("preset menu morph marks", () => {
     ui.setPresetMorphMarks(new Map([["starter:cathedral", true]]), "");
 
     expect(option("starter:cathedral").textContent).toBe(
-      "Menger cathedral · morphs",
+      "Menger Cathedral · morphs",
     );
   });
 
@@ -904,8 +905,10 @@ describe("preset menu morph marks", () => {
 
     const values = ui.presetMenuValues();
 
-    expect(values[0]).toBe("default");
-    expect(values).toContain("starter:cathedral");
+    expect(values.slice(0, SURFACE_LIGHTING_STARTERS.length)).toEqual(
+      SURFACE_LIGHTING_STARTERS.map(({ id }) => `starter:${id}`),
+    );
+    expect(values[SURFACE_LIGHTING_STARTERS.length]).toBe("default");
     expect(values).not.toContain("");
   });
 });
@@ -1408,7 +1411,7 @@ describe("Ui Xaos add-as-block gesture", () => {
     );
   });
 
-  it("leaves the preset menu's Lit interiors entries out of the clone", () => {
+  it("leaves the preset menu's ready-made scenes out of the clone", () => {
     // They share that menu but are whole scene documents, not systems a
     // composition can take as its source: main.ts's resolver reads
     // `preset:`/`saved:` keys, so a cloned `preset:starter:…` would resolve
@@ -3515,7 +3518,7 @@ describe("Ui authored Surface lighting", () => {
       Array.from(group.querySelectorAll("option")).map(
         (option) => option.value,
       ),
-    ).toEqual(["starter:cathedral", "starter:balloon-cavern"]);
+    ).toEqual(SURFACE_LIGHTING_STARTERS.map(({ id }) => `starter:${id}`));
     select.value = "starter:balloon-cavern";
     select.dispatchEvent(new Event("change"));
     expect(handlers.onSurfaceLightingStarter).toHaveBeenCalledWith(
