@@ -224,8 +224,9 @@ they say more.
   vanished on the next mode switch and a keyframe's pose lost to the fit
   on every playback; a scaled system looked unscaled for the same reason.
   A boot-restored camera does NOT settle it (its provenance is unknown;
-  the reloaded doc opens in Points over a cloud framing). Verified in a
-  browser; no unit test reaches this glue.
+  the reloaded doc opens in Points over a cloud framing), unless the address
+  asks for a renderer: whoever made that link was looking at the object, so
+  its close-up stays one. Verified in a browser; no unit test reaches this glue.
   A LINK'S RENDERER WAITS FOR THE BOOT PROBE, in Points. On a fresh page Chrome
   often has no graphics process yet and answers that there is no adapter, so
   an entry at once would trace Surface on the slower engine and refuse Glass.

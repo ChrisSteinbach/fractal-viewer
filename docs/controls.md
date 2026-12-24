@@ -1471,9 +1471,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   built fresh from the current state, not the (debounced) address bar.
   Everywhere but in Points a checkbox below it, **Link opens in Surface** (or
   whichever renderer is on screen), lets the link open the way you see the
-  scene: in that renderer, from exactly where you are looking. Without it a
-  link opens in Points, as links always have. The choice is remembered in
-  **This browser** and applies to the link in a description too.
+  scene: in that renderer, from exactly where you are looking, close-ups
+  included. Without it a link opens in Points, as links always have, and
+  Surface frames the whole object when it is first entered. The choice is
+  remembered in **This browser** and applies to the link in a description too.
   Where the browser cannot show that renderer, the scene opens in Points and a
   message says why.
   **✍️ Describe** composes a short, post-sized description of the scene —

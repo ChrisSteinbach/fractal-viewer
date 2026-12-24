@@ -16291,7 +16291,9 @@ async function main(): Promise<void> {
     enterLoadedRenderMode(isolationHandoff.renderMode);
   } else if (asksFor !== "points") {
     void bootProbe.then(() => {
-      if (openedLink.asksFor === asksFor) enterLoadedRenderMode(asksFor);
+      if (openedLink.asksFor === asksFor) {
+        enterLoadedRenderMode(asksFor, saved?.camera !== undefined);
+      }
     });
   }
 
