@@ -17,17 +17,17 @@
  *
  * `AppState.renderMode` does not, and deliberately so (see `state.ts`'s
  * `AppState.renderMode` doc and `persist.ts`'s `SceneSnapshot`, which omits
- * it): the app always boots into the `"points"` explorer, on every load, no
- * exception — a shared link must never silently drop its opener into a
- * flame/solid/surface render the recipient never asked for. That rule is
- * exactly right for every load EXCEPT this one: a preset's render-mode hint
- * (`PRESET_RENDER_HINTS`, see `presets.ts` / `main.ts`) or a manual mode
- * switch chosen inside the reload window is a real, current-session user
- * action, not scene content — yet the reload throws it away with nothing to
- * blame, because the restore that follows is a plain scene load, not a
- * preset load, so the hint never re-fires (picking a Flame-group
- * preset in the reload window leaves the app in Points mode after reload,
- * even though the authored system itself comes back correctly).
+ * it): the app boots into the `"points"` explorer unless a link asks for
+ * another renderer, which only its sender can make it do — a shared link must
+ * never silently drop its opener into a flame/solid/surface render nobody
+ * chose. That rule is exactly right for every load EXCEPT this one: a
+ * preset's render-mode hint (`PRESET_RENDER_HINTS`, see `presets.ts` /
+ * `main.ts`) or a manual mode switch chosen inside the reload window is a
+ * real, current-session user action, not scene content — yet the reload
+ * throws it away with nothing to blame, because the restore that follows is a
+ * plain scene load, not a preset load, so the hint never re-fires (picking a
+ * Flame-group preset in the reload window leaves the app in Points mode after
+ * reload, even though the authored system itself comes back correctly).
  *
  * This module is the narrow fix: `saveIsolationHandoff` is meant to be
  * called immediately before the isolation reload's own
@@ -84,7 +84,8 @@ import type { RenderMode } from "./state";
  */
 export interface IsolationHandoff {
   /** The render mode in effect just before the reload — see `state.ts`'s
-   * `AppState.renderMode` and `RENDER_MODES` for the vocabulary. */
+   * `AppState.renderMode` and `RENDER_MODES` for the vocabulary. Points leaves
+   * it to the address, where a link may still ask for another. */
   renderMode: RenderMode;
   /** Whether the next entry into Surface still has to frame the object. False
    * once the camera is one composed for it. */

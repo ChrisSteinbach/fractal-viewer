@@ -55,8 +55,8 @@
  *      auto-enters Surface as soon as its cloud lands (main.ts's
  *      `pendingRenderMode`), which would race this script's own
  *      "screenshot before entry, click, then poll with zero input"
- *      protocol — a `#v1=` document load always boots into the
- *      point-cloud explorer regardless of content (persist.ts), so a
+ *      protocol — a `#v1=` document that asks for no renderer boots into
+ *      the point-cloud explorer whatever its scene (persist.ts), so a
  *      hash sidesteps the hint entirely and every case below enters
  *      Surface through the exact same single action: clicking
  *      `#modeSurfaceBtn`.

@@ -196,10 +196,10 @@ it was saved, also when an edit is made and undone while it is still on its way;
 and the same once more without the background worker. Then links, between
 3D and 4D, by the browser's own navigation: a pasted one shows its scene without
 a reload, on screen and in the address, and so does the same one again; Back and
-Forward show each scene as it was left; of three at once the last stays; an
-address without a scene changes nothing; an edit adds no history entry. With
-`--mode=x11::0` 35 seconds, on SwiftShader about a minute and a half. Policy:
-`src/app/load-hints.ts` and `src/app/address-scenes.ts`.
+Forward show each scene as it was left, in the renderer it was left in; of three
+at once the last stays; an address without a scene changes nothing; an edit adds
+no history entry. With `--mode=x11::0` 35 seconds, on SwiftShader about a minute
+and a half. Policy: `src/app/load-hints.ts` and `src/app/address-scenes.ts`.
 
 The continuous-motion timeline gate (not an npm script — it asserts what the
 frame-exact export hands the worker and the encoder): `npm run build && npm run

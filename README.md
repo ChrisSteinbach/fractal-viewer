@@ -57,9 +57,10 @@ Three.js, and Vite, and packaged as an installable, offline-capable PWA.
 - **Collection & Timeline** — a persistent gallery of saved scenes, and an
   authored keyframe timeline played back as a chain of morphs — exportable
   as a frame-exact 30 fps MP4 clip (WebCodecs) or a live recording.
-- **Share everything** — scenes travel as copyable `#v1=` links, as small
-  JSON scene files, or as flam3/Apophysis `.flame` files (import and
-  export); collections and timelines back up to JSON and merge back in.
+- **Share everything** — scenes travel as copyable `#v1=` links that can open
+  in the renderer you are using, as small JSON scene files, or as
+  flam3/Apophysis `.flame` files (import and export); collections and
+  timelines back up to JSON and merge back in.
 - **Capture** — Save PNG at up to 4× screen resolution (a true re-render,
   not an upscale) and record MP4/WebM video straight off the canvas.
 - **PWA** — installable and works offline once loaded.

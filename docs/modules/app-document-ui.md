@@ -116,17 +116,26 @@ they say more.
   only when present/finite and decode without coercion; family resolvers own
   defaults/domain. A post encodes only when present and non-identity as the
   strict 12-number `[m0..m8,tx,ty,tz]` wire. Absence stays byte-identical.
-- `opened-link.ts` — the view a link brought, for as long as nobody has moved
-  it. IT STANDS STILL UNTIL SOMEBODY DOES: automatic motion waits (`main.ts`'s
-  `viewWaits`, in Points, flat Solid and "Watch it build") and the stored
-  preference is never written. The camera is compared, not its inputs, so every
-  way of moving it counts; a hand on the 4D turn or slice says so itself. Any
-  address with a camera holds its view, a reload's too, and another scene ends
-  it. Pure, tested.
+  A LINK MAY ASK FOR A RENDERER, BESIDE THE SCENE: `encodeLink` adds `openIn` to
+  the same JSON, `decodeLink` reads it back, and `encodeScene`, `SceneSnapshot`
+  and every other home of a scene know nothing of it. Points is spelled by
+  leaving it out, so those links are the bytes they always were; an older build
+  ignores the key, and a value nobody knows opens in Points. The address of an
+  opened link goes on asking (`opened-link.ts`); this browser's own copy never
+  does.
+- `opened-link.ts` — what a link asks of the page that opened it, until its
+  visitor decides otherwise. THE VIEW STANDS STILL UNTIL SOMEBODY MOVES IT:
+  automatic motion waits (`main.ts`'s `viewWaits`, in Points, flat Solid and
+  "Watch it build") and the stored preference is never written. The camera is
+  compared, not its inputs, so every way of moving it counts; a hand on the 4D
+  turn or slice says so itself. Any address with a camera holds its view, asking
+  or not. THE RENDERER IS ASKED FOR UNTIL ANOTHER IS CHOSEN, reloads and
+  dropped tabs included. Both end when another scene arrives. Pure, tested.
 - `address-scenes.ts` — the scene to show after the address changed in the same
   tab: a pasted link, Back and Forward. The browser reloads nothing then, and the
   page used to go on showing the old scene under the new address. A NEW ENTRY IS
-  WHAT ITS LINK SAYS, AN ENTRY GONE BACK TO IS WHAT IT SHOWED WHEN IT WAS LEFT:
+  WHAT ITS LINK SAYS, AN ENTRY GONE BACK TO IS WHAT IT SHOWED WHEN IT WAS LEFT,
+  in the renderer it was left in:
   the address of the latter lacks whatever was not saved (a camera turned by
   hand), and that of a first visit or of a scene with local meshes names no scene
   at all. The entry on screen again is its own link, opened once more, and gets
@@ -147,8 +156,9 @@ they say more.
   never the URL/hash/`history`. Never-throwing load with strict validation
   (`false` is a real choice and survives); writes go through
   `updateViewerPrefs` (merge over stored — a bare save of one field would
-  drop the others). Three prefs: `lightMarkers` — the light guides over
-  Surface and Solid renders, off unless chosen; `autoMotion` — one visible Automatic motion
+  drop the others). Four prefs: `lightMarkers` — the light guides over
+  Surface and Solid renders, off unless chosen; `linkRenderer` — whether a
+  copied link asks for the renderer on screen, off unless chosen; `autoMotion` — one visible Automatic motion
   checkbox and shared 3D auto-orbit / 4D auto-tumble choice, `undefined` =
   never chosen, so boot follows
   prefers-reduced-motion — and `surfacePreview` — the surface

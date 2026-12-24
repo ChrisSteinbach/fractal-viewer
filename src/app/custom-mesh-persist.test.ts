@@ -30,20 +30,27 @@ describe("local custom mesh persistence", () => {
     };
     const stored = new Map<string, string>();
     const urls: string[] = [];
-    saveScene(snapshot, {
-      location: { hash: "#old", pathname: "/viewer", search: "?quality=high" },
-      history: {
-        replaceState: (_data, _unused, url) => {
-          urls.push(String(url));
+    saveScene(
+      { scene: snapshot, renderMode: "points" },
+      {
+        location: {
+          hash: "#old",
+          pathname: "/viewer",
+          search: "?quality=high",
+        },
+        history: {
+          replaceState: (_data, _unused, url) => {
+            urls.push(String(url));
+          },
+        },
+        storage: {
+          getItem: (key) => stored.get(key) ?? null,
+          setItem: (key, value) => {
+            stored.set(key, value);
+          },
         },
       },
-      storage: {
-        getItem: (key) => stored.get(key) ?? null,
-        setItem: (key, value) => {
-          stored.set(key, value);
-        },
-      },
-    });
+    );
     expect(urls).toEqual(["/viewer?quality=high"]);
     expect([...stored.values()]).toEqual([encodeScene(snapshot)]);
   });

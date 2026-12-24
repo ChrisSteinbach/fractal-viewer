@@ -191,6 +191,7 @@ import type { BackgroundGradient } from "./background";
 import {
   DEFAULT_FLAME_PALETTE,
   RENDER_MODES,
+  RENDERER_NAMES,
   MAX_W_ANGLE,
   MAX_W_POSITION,
   MAX_W_SCALE,
@@ -778,6 +779,9 @@ export interface UiHandlers {
   /** The "Show light markers" checkbox moved: a per-browser viewer pref for
    * the light guides over Surface and Solid renders. */
   onLightMarkersToggle: (checked: boolean) => void;
+  /** The "Link opens in …" checkbox under Copy link moved: a per-browser
+   * viewer pref, and the renderer it names is the one on screen. */
+  onLinkRendererToggle: (checked: boolean) => void;
   /** The progress row's "Skip preview" button was clicked: abandon the
    * in-flight preview and start the full-detail render of this view now.
    * One-shot — the next move previews as usual. */
@@ -2973,8 +2977,9 @@ const TOAST_DURATION_MS = 1800;
  * {@link ToastAction} — paused while hovered or focused, restarted in
  * full on leave — longer than a plain confirmation's
  * {@link TOAST_DURATION_MS} so there's time to notice the action and
- * react, not just read the message. */
-const TOAST_ACTION_DURATION_MS = 6000;
+ * react, not just read the message. Also {@link Ui.flashReason}'s: a reason
+ * takes that long to read. */
+const TOAST_LONG_DURATION_MS = 6000;
 
 /** An optional call-to-action rendered inside a {@link Ui.flashToast} — e.g.
  * "Undo" after a destructive delete. Clicking it runs `onAction` and hides the
@@ -3267,6 +3272,9 @@ export class Ui {
   private readonly galleryBtn: HTMLButtonElement;
   private readonly copyLinkBtn: HTMLButtonElement;
   private readonly copyLinkTitle: string;
+  private readonly linkRendererRow: HTMLElement;
+  private readonly linkRendererToggle: HTMLInputElement;
+  private readonly linkRendererLabel: HTMLElement;
   private readonly describeSceneBtn: HTMLButtonElement;
   private readonly describeModal: HTMLElement;
   private readonly describeBackdrop: HTMLElement;
@@ -4304,6 +4312,9 @@ export class Ui {
     this.galleryBtn = this.byId("galleryBtn");
     this.copyLinkBtn = this.byId("copyLinkBtn");
     this.copyLinkTitle = this.copyLinkBtn.title;
+    this.linkRendererRow = this.byId("linkRendererRow");
+    this.linkRendererToggle = this.byId("linkRendererToggle");
+    this.linkRendererLabel = this.byId("linkRendererLabel");
     this.describeSceneBtn = this.byId("describeSceneBtn");
     this.describeModal = this.byId("describeModal");
     this.describeBackdrop = this.byId("describeBackdrop");
@@ -5500,6 +5511,9 @@ export class Ui {
       handlers.onDriftCollection(),
     );
     this.copyLinkBtn.addEventListener("click", () => handlers.onCopyLink());
+    this.linkRendererToggle.addEventListener("change", () => {
+      handlers.onLinkRendererToggle(this.linkRendererToggle.checked);
+    });
     this.describeSceneBtn.addEventListener("click", () =>
       handlers.onDescribeOpen(),
     );
@@ -7337,6 +7351,11 @@ export class Ui {
       surfaceKind: this.surfaceSessionKind,
     };
     this.panelContext = panelContext;
+    this.linkRendererRow.classList.toggle(
+      "hidden",
+      state.renderMode === "points",
+    );
+    this.linkRendererLabel.textContent = `Link opens in ${RENDERER_NAMES[state.renderMode]}`;
     this.syncTilingRows(state, nonFlat);
     this.syncPointsViewLayout();
     this.syncContextualGuidance(state, nonFlat);
@@ -8279,6 +8298,7 @@ export class Ui {
       : "This scene uses a local mesh. Save a scene file to share its bundled geometry; compact links cannot carry it.";
     this.copyLinkBtn.disabled = !available;
     this.copyLinkBtn.title = available ? this.copyLinkTitle : reason;
+    this.linkRendererToggle.disabled = !available;
     this.saveSceneFileBtn.disabled = false;
     this.saveSceneFileBtn.title = this.saveSceneFileTitle;
     this.setReasonNote(this.localAssetShareNote, reason);
@@ -9649,7 +9669,7 @@ export class Ui {
    * Flash a brief bottom-center confirmation ("Saved to collection", "Link
    * copied"), auto-hiding after {@link TOAST_DURATION_MS} — or, given an
    * `action` (e.g. "Undo" after a destructive delete), after the longer
-   * {@link TOAST_ACTION_DURATION_MS} instead — unless the pointer or focus
+   * {@link TOAST_LONG_DURATION_MS} instead — unless the pointer or focus
    * is holding it open: hover/focusin pause the countdown and leaving
    * restarts it in full. Re-arming (any fresh call, action or not) cancels
    * the previous hide and rebuilds the toast's content from scratch, so
@@ -9659,6 +9679,24 @@ export class Ui {
    * its own timer.
    */
   flashToast(message: string, action?: ToastAction): void {
+    this.showToast(
+      message,
+      action ? TOAST_LONG_DURATION_MS : TOAST_DURATION_MS,
+      action,
+    );
+  }
+
+  /** {@link flashToast} for a message that has to be read, not just noticed:
+   * why something did not happen, and what to do instead. */
+  flashReason(reason: string): void {
+    this.showToast(reason, TOAST_LONG_DURATION_MS);
+  }
+
+  private showToast(
+    message: string,
+    durationMs: number,
+    action?: ToastAction,
+  ): void {
     this.toast.replaceChildren(this.doc.createTextNode(message));
     if (action) this.toast.appendChild(this.buildToastActionButton(action));
     // An actionable toast opts its whole pill back into pointer events
@@ -9681,10 +9719,7 @@ export class Ui {
     if (this.toastTimer !== null) clearTimeout(this.toastTimer);
     this.toastTimer = this.toastHovered
       ? null
-      : setTimeout(
-          () => this.hideToast(),
-          action ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS,
-        );
+      : setTimeout(() => this.hideToast(), durationMs);
   }
 
   /** Hold the toast open: the pointer entered it, or focus landed inside it
@@ -9711,7 +9746,7 @@ export class Ui {
     if (this.toastTimer !== null) return;
     this.toastTimer = setTimeout(
       () => this.hideToast(),
-      this.toastIsActionable() ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS,
+      this.toastIsActionable() ? TOAST_LONG_DURATION_MS : TOAST_DURATION_MS,
     );
   }
 
@@ -10327,6 +10362,12 @@ export class Ui {
    * {@link setSurfacePreviewToggle} discipline. */
   setLightMarkersToggle(on: boolean): void {
     this.lightMarkersToggle.checked = on;
+  }
+
+  /** Seed "Link opens in …" from the stored viewer pref at boot, the same
+   * way. */
+  setLinkRendererToggle(on: boolean): void {
+    this.linkRendererToggle.checked = on;
   }
 
   /** Disclose a diagnostic query override beside the authored choice; no

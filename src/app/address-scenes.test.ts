@@ -1,7 +1,12 @@
 import { AddressScenes } from "./address-scenes";
-import { encodeScene, toSnapshot, type SceneSnapshot } from "./persist";
+import {
+  encodeLink,
+  encodeScene,
+  toSnapshot,
+  type SceneSnapshot,
+} from "./persist";
 import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { initialState, type RenderMode } from "./state";
 import type { Preset } from "../fractal/presets";
 
 /** A scene, seen from `theta`. */
@@ -14,6 +19,13 @@ function scene(preset: Preset, theta: number): SceneSnapshot {
 
 const link = (shown: SceneSnapshot): string => "#" + encodeScene(shown);
 
+const inPoints = (
+  scene: SceneSnapshot,
+): { scene: SceneSnapshot; renderMode: RenderMode } => ({
+  scene,
+  renderMode: "points",
+});
+
 describe("AddressScenes", () => {
   const MENGER = scene("menger", 0.5);
   const PENTATOPE = scene("pentatope", 1);
@@ -25,9 +37,9 @@ describe("AddressScenes", () => {
     hash: string,
     shown: SceneSnapshot,
   ): SceneSnapshot | null {
-    const next = scenes.follow(hash, shown);
+    const next = scenes.follow(hash, inPoints(shown));
     if (next) scenes.arrived();
-    return next;
+    return next && next.scene;
   }
 
   it("opens the scene a pasted link names", () => {
@@ -77,6 +89,30 @@ describe("AddressScenes", () => {
     const forward = show(scenes, link(PENTATOPE), MENGER);
 
     expect(forward?.camera?.theta).toBe(0.25);
+  });
+
+  it("opens a scene in the renderer its link asks for", () => {
+    let entry = "first";
+    const scenes = new AddressScenes(() => entry);
+    const asking = encodeLink({ scene: PENTATOPE, renderMode: "surface" });
+
+    entry = "second";
+    const next = scenes.follow("#" + asking, inPoints(MENGER));
+
+    expect(next?.renderMode).toBe("surface");
+  });
+
+  it("goes back to a scene in the renderer it was left in", () => {
+    let entry = "first";
+    const scenes = new AddressScenes(() => entry);
+    entry = "second";
+    scenes.follow(link(PENTATOPE), { scene: MENGER, renderMode: "flame" });
+    scenes.arrived();
+
+    entry = "first";
+    const back = scenes.follow(link(MENGER), inPoints(PENTATOPE));
+
+    expect(back?.renderMode).toBe("flame");
   });
 
   it("opens a link pasted a second time as the link says", () => {
@@ -134,8 +170,8 @@ describe("AddressScenes", () => {
       shown: SceneSnapshot,
     ): string | null => {
       entry = to;
-      const next = scenes.follow(hash, shown);
-      return next && link(next);
+      const next = scenes.follow(hash, inPoints(shown));
+      return next && link(next.scene);
     };
     go("second", link(PENTATOPE), MENGER);
     scenes.arrived();

@@ -186,6 +186,7 @@ function noopHandlers(): UiHandlers {
     onAutoOrbitSpeedInput: vi.fn(),
     onSurfacePreviewToggle: vi.fn(),
     onLightMarkersToggle: vi.fn(),
+    onLinkRendererToggle: vi.fn(),
     onSurfaceSkipPreview: vi.fn(),
     onFourDSliceToggle: vi.fn(),
     onFourDSliceInput: vi.fn(),
@@ -11573,6 +11574,65 @@ describe("Ui light markers switch", () => {
   });
 });
 
+describe("Ui choice of the renderer a link opens in", () => {
+  const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const row = () => byId("linkRendererRow");
+
+  it.each([
+    ["flame", "Link opens in Flame"],
+    ["solid", "Link opens in Solid"],
+    ["surface", "Link opens in Surface"],
+    ["glass", "Link opens in Glass"],
+  ] as const)("names the renderer on screen (%s)", (renderMode, label) => {
+    const ui = new Ui(document);
+
+    ui.updateLabels({ ...initialState(true), renderMode });
+
+    expect(row().classList.contains("hidden")).toBe(false);
+    expect(byId("linkRendererLabel").textContent).toBe(label);
+  });
+
+  it("is no choice in Points, where every link opens", () => {
+    const ui = new Ui(document);
+
+    ui.updateLabels(initialState(true));
+
+    expect(row().classList.contains("hidden")).toBe(true);
+  });
+
+  it("ships off, and reports the checkbox as it moves", () => {
+    const ui = new Ui(document);
+    const handlers = noopHandlers();
+    ui.bind(handlers);
+    expect(byId("linkRendererToggle").checked).toBe(false);
+
+    byId("linkRendererToggle").click();
+
+    expect(handlers.onLinkRendererToggle).toHaveBeenCalledWith(true);
+  });
+
+  it("takes the stored choice without reporting it", () => {
+    const ui = new Ui(document);
+    const handlers = noopHandlers();
+    ui.bind(handlers);
+
+    ui.setLinkRendererToggle(true);
+
+    expect(byId("linkRendererToggle").checked).toBe(true);
+    expect(handlers.onLinkRendererToggle).not.toHaveBeenCalled();
+  });
+
+  it("is off limits with the link itself", () => {
+    const ui = new Ui(document);
+
+    ui.setPortableLinkSharingAvailable(false);
+    expect(byId("linkRendererToggle").disabled).toBe(true);
+
+    ui.setPortableLinkSharingAvailable(true);
+    expect(byId("linkRendererToggle").disabled).toBe(false);
+  });
+});
+
 describe("Ui Surface Quality antialiasing", () => {
   it("reflects the saved sample count as a detent index and readable label", () => {
     const ui = new Ui(document);
@@ -15228,6 +15288,17 @@ describe("Ui toast", () => {
       expect(toastEl().classList.contains("hidden")).toBe(false);
 
       unhover();
+      vi.advanceTimersByTime(5999);
+      expect(toastEl().classList.contains("hidden")).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(toastEl().classList.contains("hidden")).toBe(true);
+    });
+
+    it("leaves a reason up long enough to read", () => {
+      const ui = new Ui(document);
+
+      ui.flashReason("Glass needs WebGPU. Try another browser.");
+
       vi.advanceTimersByTime(5999);
       expect(toastEl().classList.contains("hidden")).toBe(false);
       vi.advanceTimersByTime(1);
