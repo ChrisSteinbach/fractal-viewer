@@ -416,21 +416,10 @@ async function main() {
 
     // CRITICAL: page.goto() between two URLs that differ ONLY in the hash
     // fragment (same origin+path+query) is a SAME-DOCUMENT navigation per
-    // web platform semantics -- the browser does NOT reload the page, so
-    // the app's JS context (and with it, whatever scene was already
-    // loaded) survives untouched. The app has no `hashchange` listener
-    // (grepped: none exists) -- `loadScene()` only ever runs once at
-    // initial boot -- so a second `page.goto(differentHashSameOrigin)`
-    // silently strands the session on the FIRST scene forever, while
-    // location.hash in the address bar still updates (confirmed
-    // empirically with a throwaway diagnostic: a window.__marker set
-    // after the first load survives a second goto to a different-hash,
-    // same-origin, same-query URL; it does NOT survive when the query
-    // string also changes, e.g. adding/removing ?surfacegl). This
-    // wrapper forces a REAL navigation every time by bouncing through
-    // about:blank first -- the standard fix for this exact Playwright
-    // trap -- so no caller here can ever be silently testing a stale
-    // scene from a previous step.
+    // web platform semantics -- the browser does NOT reload the page. The app
+    // opens such a link in the running page, so the scene would be right but
+    // the session would be the earlier scene's. Every scene here is about a
+    // fresh start, and bouncing through about:blank forces a real one.
     async function gotoFresh(url, opts) {
       await page.goto("about:blank");
       await page.goto(url, opts);
