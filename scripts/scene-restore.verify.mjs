@@ -472,7 +472,13 @@ async function addresses() {
     });
     await turnByHand(page, "3D", 60, 20);
     const first = await documentNow(page);
-    assert.equal(await page.evaluate(() => location.hash), "", "no scene yet");
+    // An address names no scene until something writes it: an edit, a link, or
+    // the one reload of a first visit where the site sends no isolation headers.
+    const [address, reloaded] = await page.evaluate(() => [
+      location.hash,
+      performance.getEntriesByType("navigation")[0].type === "reload",
+    ]);
+    assert.equal(address !== "", reloaded, "the first address");
 
     await paste(page, links.pentatope.hash);
     await assertShows(page, links.pentatope.document, "a 4D link over 3D");

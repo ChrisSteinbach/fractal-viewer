@@ -171,7 +171,11 @@ export async function openApp(browser, options) {
   page.on("pageerror", (e) => errors.push(`pageerror ${String(e)}`));
   const q = query ? `?surfacestate&${query}` : "?surfacestate";
   await page.goto(`${url}/${q}${hash}`, { waitUntil: "load" });
-  await page.waitForFunction(() => typeof window.__surfaceState === "function");
+  // The live site cannot send the isolation headers, so it reloads a first
+  // visit once (register-sw.ts). A check starts on the page that stays.
+  await page.waitForFunction(
+    () => window.crossOriginIsolated && window.__surfaceState,
+  );
   return { context, page, errors, consoleLines };
 }
 
