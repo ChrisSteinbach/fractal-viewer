@@ -183,6 +183,8 @@ const SCENE_FIELDS = {
   fogTint: "primary",
   fogTintStrength: "primary",
   groundPlane: "primary",
+  // The look it describes comes whole from the primary parent.
+  composedLook: "primary",
 } satisfies Record<keyof SceneSnapshot, string>;
 
 // These values are compile-time tripwires: a newly-added document field must
@@ -967,6 +969,7 @@ function buildSnapshot(
   copyOptionalSceneField(snapshot, primary, "fogTint");
   copyOptionalSceneField(snapshot, primary, "fogTintStrength");
   copyOptionalSceneField(snapshot, primary, "groundPlane");
+  copyOptionalSceneField(snapshot, primary, "composedLook");
 
   // The Menger-carve block is one authored subject, never mixed: it rides
   // whole from the primary parent, like the other subject blocks above.

@@ -29,12 +29,16 @@ function mount(
   const onEdit = vi.fn();
   const onRealLight = vi.fn();
   const controls = new SurfaceLightingControls(host, note, onEdit, onRealLight);
-  const state = setSurfaceLighting(
-    fromSnapshot(
-      createSurfaceLightingStarter("cathedral"),
-      initialState(false),
+  // The cathedral's lamps, in the ordinary light.
+  const state = setSurfaceRealLight(
+    setSurfaceLighting(
+      fromSnapshot(
+        createSurfaceLightingStarter("cathedral"),
+        initialState(false),
+      ),
+      lighting,
     ),
-    lighting,
+    undefined,
   );
   state.renderMode = "surface";
   controls.sync(state);

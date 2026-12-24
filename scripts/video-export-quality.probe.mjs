@@ -36,9 +36,10 @@
  * THE CLIP is the Capture section's motion clip (`#recordMotionBtn`) of a
  * Surface preset at `?motionfps=N`: the same force frames and the same
  * encoder session as the Timeline export, without authoring a timeline.
- * The default preset, `metalStudio`, is a chrome Mandelbulb on a checker
- * floor: hard tile edges across the whole frame, a fog gradient, specular
- * glints — the content classes a field clip lost.
+ * The default, the ready-made scene Metal Studio with a checker floor and
+ * without its real light, is a chrome Mandelbulb: hard tile edges across the
+ * whole frame, a fog gradient, specular glints — the content classes a field
+ * clip lost. `--preset` takes any value of the preset menu.
  *
  * Usage (a served production build; the capture wants a real display — the
  * force frames are full-quality traces and SwiftShader takes minutes each
@@ -47,7 +48,7 @@
  *   npm run build && npm run preview &
  *   export XAUTHORITY=$(ls -t /run/user/$(id -u)/.mutter-Xwaylandauth.* | head -1)
  *   node scripts/video-export-quality.probe.mjs [url] --display=:0
- *     [--preset=metalStudio] [--floor=solid|checker|pentagrid]
+ *     [--preset=starter:metal-studio] [--floor=checker|solid|pentagrid]
  *     [--size=1852x960] [--fps=30] [--seconds=3]
  *     [--configs=app,h264-sw-8M,...] [--hw] [--browser=chromium|chrome|firefox]
  *     [--frames=<dir>]          re-score a saved capture (no app, no GPU)
@@ -78,8 +79,9 @@
  * verdict, so it does not certify a quiet machine.
  *
  * MEASURED — the record behind `video-encode.ts`'s rate rule (RX 7900 XTX
- * box, Chrome and Firefox 159 from Playwright, `metalStudio` at 1852x960
- * unless named; PSNR-Y is the clip mean, QP the P-frames' mean/max):
+ * box, Chrome and Firefox 159 from Playwright, the chrome Mandelbulb on a
+ * checker floor at 1852x960 unless named, then the preset `metalStudio`;
+ * PSNR-Y is the clip mean, QP the P-frames' mean/max):
  *
  * - The field clip (`--inspect`; a 57 s Surface timeline, 1852x960 at
  *   60 fps, 8.5 Mbps): 0.08 bits per pixel per frame, the realtime
@@ -144,8 +146,8 @@ const log = (s) => console.log(`[video-quality] ${s}`);
 const args = {
   url: "https://localhost:4173",
   display: null,
-  preset: "metalStudio",
-  floor: null,
+  preset: "starter:metal-studio",
+  floor: "checker",
   width: 1852,
   height: 960,
   fps: 30,
@@ -799,6 +801,12 @@ async function captureClip(outDir) {
       60_000,
       `preset ${args.preset} to enter Surface (it must carry the Surface hint)`,
     );
+    // The record is the ordinary light's, and a frame in real light takes
+    // many times as long.
+    await page.evaluate(() => {
+      const realLight = document.getElementById("surfaceRealLight");
+      if (realLight.checked && !realLight.disabled) realLight.click();
+    });
     if (args.floor !== null) {
       // The Floor section's own controls, as a user sets them.
       await page.evaluate((pattern) => {
@@ -1716,7 +1724,7 @@ const dir =
   path.join(
     REPO_ROOT,
     "scripts/out/video-quality",
-    `${args.preset}${args.floor ? `-${args.floor}` : ""}-${args.width}x${args.height}-${args.fps}fps`,
+    `${args.preset.replace(":", "-")}${args.floor ? `-${args.floor}` : ""}-${args.width}x${args.height}-${args.fps}fps`,
   );
 let meta;
 if (args.frames === null) {

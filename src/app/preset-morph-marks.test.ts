@@ -71,7 +71,7 @@ describe("presetMenuArrival", () => {
     );
   });
 
-  it("loads a Lit interiors starter as its own scene", () => {
+  it("loads a ready-made scene as its own document", () => {
     const arrival = presetMenuArrival(
       surfaceLightingStarterValue("cathedral"),
       initialState(true),

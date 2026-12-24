@@ -483,6 +483,14 @@ async function runCase(browser, scene, engine) {
       "#presetSelect",
       `starter:${scene === "slice4" ? "cathedral" : scene}`,
     );
+    // The scene opens in real light where there is WebGPU
+    // (surface-real-light.verify.mjs). This gate is the ordinary light's.
+    if (engine === "compute") {
+      await page
+        .locator("#surfaceRealLight:enabled")
+        .waitFor({ state: "attached" });
+      await uiClick(page, "#surfaceRealLight");
+    }
     const initial = await settled(page, engine, `${label}/starter`);
     row.checks.starterAutomaticEntry = true;
     let saved = await savedDocument(page);

@@ -1,60 +1,147 @@
 import { buildBalloon, estimateBalloonDistance } from "../fractal/balloon-de";
 import { buildSurfaceDE, estimateDistanceRefined } from "../fractal/surface-de";
-import type { Vec3 } from "../fractal/types";
-import { sphericalToCartesian } from "./orbit";
-import { decodeScene, encodeScene } from "./persist";
+import {
+  buildSurfaceDE4,
+  estimateDistance4Refined,
+} from "../fractal/surface-de-4d";
+import type { Vec3, Vec4 } from "../fractal/types";
+import { sphericalToCartesian, type CameraPose } from "./orbit";
+import { decodeScene, encodeScene, fromSnapshot } from "./persist";
+import { rotorMatrix } from "./rotor4";
+import { initialState, sceneIsNonFlat } from "./state";
 import {
   createSurfaceLightingStarter,
   SURFACE_LIGHTING_STARTERS,
 } from "./surface-lighting-starters";
 
-describe("Surface lighting starting scenes", () => {
-  it("offers only the two shipped interiors", () => {
-    expect(SURFACE_LIGHTING_STARTERS.map((entry) => entry.id)).toEqual([
-      "cathedral",
-      "balloon-cavern",
-    ]);
+function eyeOf(camera: CameraPose): Vec3 {
+  const offset = sphericalToCartesian(camera);
+  return [
+    offset[0] + camera.target[0],
+    offset[1] + camera.target[1],
+    offset[2] + camera.target[2],
+  ];
+}
+
+describe("the ready-made scenes", () => {
+  it.each(SURFACE_LIGHTING_STARTERS)(
+    "opens $label in real light, with a look of its own",
+    ({ id }) => {
+      const scene = createSurfaceLightingStarter(id);
+
+      expect(scene.surface.realLight).toBeDefined();
+      expect(scene.composedLook).toBe(true);
+      expect(scene.camera).toBeDefined();
+      expect(scene.showGuides).toBe(false);
+    },
+  );
+
+  it.each(SURFACE_LIGHTING_STARTERS)(
+    "says in the menu whether $label is four-dimensional",
+    ({ id, label }) => {
+      const scene = createSurfaceLightingStarter(id);
+      const nonFlat = sceneIsNonFlat(fromSnapshot(scene, initialState(true)));
+
+      expect(label.endsWith("(4D)")).toBe(nonFlat);
+      expect(scene.fourD !== undefined).toBe(nonFlat);
+    },
+  );
+
+  it.each(SURFACE_LIGHTING_STARTERS)(
+    "shares $label as a link without losing its view or light",
+    ({ id }) => {
+      const scene = createSurfaceLightingStarter(id);
+
+      const opened = decodeScene(encodeScene(scene))!;
+
+      expect(opened.surface.realLight).toEqual(scene.surface.realLight);
+      expect(opened.surface.lighting).toEqual(scene.surface.lighting);
+      expect(opened.surface.focus).toEqual(scene.surface.focus);
+      expect(opened.composedLook).toBe(true);
+      expect(opened.fourD).toEqual(scene.fourD);
+      const [eye, before] = [eyeOf(opened.camera!), eyeOf(scene.camera!)];
+      for (let i = 0; i < 3; i++) expect(eye[i]).toBeCloseTo(before[i], 8);
+      expect(opened.camera!.fov).toBeCloseTo(scene.camera!.fov!, 8);
+    },
+  );
+
+  it("stands elsewhere on a tall screen when the wide view would be cut off", () => {
+    const wide = createSurfaceLightingStarter("metal-studio");
+    const tall = createSurfaceLightingStarter("metal-studio", true);
+
+    expect(tall.camera!.radius).toBeGreaterThan(wide.camera!.radius);
+    expect({ ...tall, camera: wide.camera }).toEqual(wide);
   });
 
+  it("keeps the cathedral's one view on a tall screen", () => {
+    expect(createSurfaceLightingStarter("cathedral", true)).toEqual(
+      createSurfaceLightingStarter("cathedral"),
+    );
+  });
+
+  // The two interiors the owner approved, by their numbers.
   it.each([
-    ["cathedral", [0.065, -0.17, 0.72], 0.6, 7, 1.8],
-    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 80, 1],
+    ["cathedral", [0.065, -0.17, 0.72], 0.6, 7, 1.8, 0.24],
+    ["balloon-cavern", [1.05, -0.2, 0.95], 0.65, 80, 1, 0.1],
   ] as const)(
-    "preserves %s's camera, light, exposure and geometry clearance",
-    (id, eye, zoom, flux, stops) => {
+    "keeps %s's approved camera, lamps, exposure and mist",
+    (id, eye, zoom, flux, stops, mist) => {
       const scene = createSurfaceLightingStarter(id);
-      const camera = scene.camera!;
-      const offset = sphericalToCartesian(camera);
-      const actual: Vec3 = [
-        offset[0] + camera.target[0],
-        offset[1] + camera.target[1],
-        offset[2] + camera.target[2],
-      ];
+
+      const actual = eyeOf(scene.camera!);
       for (let i = 0; i < 3; i++) expect(actual[i]).toBeCloseTo(eye[i], 12);
-      expect(Math.tan((camera.fov! * Math.PI) / 360)).toBeCloseTo(zoom, 12);
-      expect(scene.transforms).toHaveLength(20);
-      const de = buildSurfaceDE(scene.transforms);
-      const clearance = scene.balloonEcho
-        ? estimateBalloonDistance(
-            estimateDistanceRefined,
-            de,
-            buildBalloon(de, scene.balloonRadius!),
-            actual,
-          ).d
-        : estimateDistanceRefined(de, actual);
-      expect(clearance).toBeGreaterThan(0.02);
+      expect(Math.tan((scene.camera!.fov! * Math.PI) / 360)).toBeCloseTo(
+        zoom,
+        12,
+      );
       expect(scene.surface.lighting!.lights[0].intensity).toBe(flux);
       expect(scene.surface.lighting!.exposure).toBe(stops);
-      // The mist these two were composed around is gone; nothing here may
-      // quietly bring a medium back (see surface-lighting-starters.ts).
+      expect(scene.surface.realLight).toEqual({ mist });
+      // The mist these two were first composed around was a part of the rig
+      // and is gone; the mist of real light is a separate field.
       expect(scene.surface.lighting).not.toHaveProperty("medium");
       expect(scene.groundPlane).toBe(false);
-      expect(scene.fogDensity).toBe(0);
       expect(scene.surface.antialiasSamples).toBe(8);
-      expect(decodeScene(encodeScene(scene))?.camera?.fov).toBeCloseTo(
-        camera.fov!,
-        8,
-      );
+    },
+  );
+
+  it.each([false, true])(
+    "stands clear of the walls in both 3D interiors (tall screen: %s)",
+    (portrait) => {
+      for (const id of ["cathedral", "balloon-cavern"] as const) {
+        const scene = createSurfaceLightingStarter(id, portrait);
+        const de = buildSurfaceDE(scene.transforms);
+        const eye = eyeOf(scene.camera!);
+        const clearance = scene.balloonEcho
+          ? estimateBalloonDistance(
+              estimateDistanceRefined,
+              de,
+              buildBalloon(de, scene.balloonRadius!),
+              eye,
+            ).d
+          : estimateDistanceRefined(de, eye);
+
+        expect(clearance).toBeGreaterThan(0.02);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "stands clear of the 4D spire's walls (tall screen: %s)",
+    (portrait) => {
+      const scene = createSurfaceLightingStarter("sunlit-spire", portrait);
+      const { pair, sliceW } = scene.fourD!;
+      const m = rotorMatrix(pair);
+      const seen = [...eyeOf(scene.camera!), sliceW!];
+      // The turn takes the shape to the view, so its transpose takes the
+      // camera back to the shape.
+      const eye = [0, 1, 2, 3].map((c) =>
+        seen.reduce((sum, value, r) => sum + m[r * 4 + c] * value, 0),
+      ) as Vec4;
+
+      expect(
+        estimateDistance4Refined(buildSurfaceDE4(scene.transforms), eye),
+      ).toBeGreaterThan(0.02);
     },
   );
 

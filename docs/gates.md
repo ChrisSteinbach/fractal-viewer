@@ -305,6 +305,16 @@ and a half and the lens two. `--mode=sw` checks the resting switch alone, in
 3D and 4D, in one: pictures in real light take minutes on SwiftShader. Record:
 `docs/surface-real-light.md`.
 
+Ready-made scenes (built app): `node scripts/ready-made-scenes.verify.mjs
+--mode=x11::0`. It chooses every scene of the menu's Real light group, 3D and 4D.
+The document must be the authored one, its camera and 4D turn included; the
+picture must finish, not be blank, and hold still. The preset chosen next must
+arrive as on a fresh visit, in the document and in the backdrop on screen, Undo
+must bring the scene back, and a tall screen must get its own view. Two minutes.
+`--mode=sw` leaves the pictures out and checks that without WebGPU the scenes open
+in the ordinary light or say why they cannot. Record:
+`docs/surface-real-light.md`.
+
 Depth of Field in the ordinary light (built app): `node
 scripts/surface-dof.verify.mjs --display=:0`. In 3D on WebGL the checkbox and a new
 backdrop must act without a trace. There and in 4D (Pentatope, WebGPU) it picks two

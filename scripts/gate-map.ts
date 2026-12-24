@@ -493,6 +493,27 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // The preset menu's ready-made scenes: opened as authored, finished, the
+    // preset after one, Undo, a tall screen and no WebGPU (3D and 4D).
+    name: "ready-made-scenes",
+    kind: "gate",
+    cost: "full-render",
+    modules: [
+      "src/app/background.ts",
+      "src/app/preset-load.ts",
+      "src/app/preset-view.ts",
+      "src/app/real-light-compute.ts",
+      "src/app/rotor4.ts",
+      "src/app/surface-compute.ts",
+      "src/app/surface-eligibility.ts",
+      "src/app/surface-lighting-starters.ts",
+      "src/app/ui.ts",
+      "src/fractal/presets.ts",
+      "src/fractal/real-light.ts",
+      "src/fractal/real-light-gpu.ts",
+    ],
+  },
+  {
     name: "surface-transport-invalidation",
     kind: "gate",
     cost: "full-render",

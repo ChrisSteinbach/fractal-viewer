@@ -14,7 +14,8 @@
  * preset was composed against (flame palette, floor room, backdrop) is
  * set-never-cleared: absent leaves the user's setting alone. Everything
  * else in the document (the balloon, fog, the Surface look) is the user's
- * and is kept.
+ * and is kept, except after a ready-made scene: its look was composed for
+ * the fractal being replaced (`AppState.composedLook`) and leaves with it.
  *
  * Pure: the handler keeps the side effects (the render-mode switch, the
  * backdrop repaint, the scaffold and the load hints).
@@ -35,10 +36,12 @@ import {
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
+import { fromSnapshot, toSnapshot } from "./persist";
 import { applyPresetBackground } from "./preset-background";
 import {
   DEFAULT_SYMMETRY_ORDER,
   DEFAULT_SYMMETRY_PLANE,
+  initialState,
   setChainTwist,
   setCondensationDepthBand,
   setDepthLift,
@@ -74,7 +77,10 @@ import type { AppState } from "./state";
  * and its 4D amounts turn a flat one into a 4D scene.
  */
 export function clearCompositionBlocks(state: AppState): AppState {
-  let next = setFinalTransform(state, null);
+  let next = setFinalTransform(
+    state.composedLook ? freshLook(state) : state,
+    null,
+  );
   // Order goes first so setSymmetryTwist's cap (twist <= order - 1) sees
   // the new order, and a stale twist is what makes a symmetry non-flat.
   next = setSymmetryOrder(next, DEFAULT_SYMMETRY_ORDER);
@@ -96,6 +102,20 @@ export function clearCompositionBlocks(state: AppState): AppState {
   next = setSurfaceFocus(next, undefined);
   next = setMengerTwist(next, null);
   return setSphairahedron(next, null);
+}
+
+/**
+ * `state` in the look of a fresh visit, `composedLook` gone with the rest. It
+ * goes through the saved form, the one list of what a scene holds, so a look
+ * field added later is covered. The system and the point count stay: how many
+ * points a device can draw is not the scene's to decide.
+ */
+function freshLook(state: AppState): AppState {
+  return {
+    ...fromSnapshot(toSnapshot(initialState(state.panelOpen)), state),
+    transforms: state.transforms,
+    numPoints: state.numPoints,
+  };
 }
 
 /** `state` with `preset` loaded into it (module doc). */

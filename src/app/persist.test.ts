@@ -6958,6 +6958,40 @@ describe("toSnapshot / fromSnapshot ground plane", () => {
   });
 });
 
+describe("a ready-made scene's look", () => {
+  it("round-trips through the link and onto the state", () => {
+    const s: SceneSnapshot = { ...baseSnapshot(), composedLook: true };
+
+    const result = decodeScene(encodeScene(s))!;
+
+    expect(result.composedLook).toBe(true);
+    const state = fromSnapshot(result, initialState(true));
+    expect(toSnapshot(state).composedLook).toBe(true);
+  });
+
+  it("leaves no trace in any other scene", () => {
+    const result = decodeScene(encodeScene(baseSnapshot()))!;
+
+    expect(result).not.toHaveProperty("composedLook");
+    expect(toSnapshot(initialState(true))).not.toHaveProperty("composedLook");
+  });
+
+  it.each([false, 1, "true", {}])("reads %j as absent", (value) => {
+    const raw = { ...baseSnapshot(), composedLook: value };
+
+    const result = decodeScene("v1=" + b64url(JSON.stringify(raw)));
+
+    expect(result).not.toBeNull();
+    expect(result).not.toHaveProperty("composedLook");
+  });
+
+  it("ends when an ordinary scene is loaded over it", () => {
+    const base: AppState = { ...initialState(true), composedLook: true };
+
+    expect(fromSnapshot(baseSnapshot(), base).composedLook).toBeUndefined();
+  });
+});
+
 describe("decodeScene transform chaos rows", () => {
   function chiTransforms(): SceneSnapshot["transforms"] {
     return [0, 1, 2].map((id) => ({
