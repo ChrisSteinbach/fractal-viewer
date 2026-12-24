@@ -164,8 +164,10 @@ they say more.
   framing. So two quick steps end where two slow ones do, and an edit undone
   while its scene is still morphing in does not leave that scene in the last
   one's view. The hints also hold automatic motion while a renderer is on its
-  way, so a saved camera arrives as it was saved. Verified in a browser
-  (`scripts/scene-restore.verify.mjs`).
+  way, so a saved camera arrives as it was saved; `main.ts`'s `viewWaits` holds
+  it on while a Surface entry still asks for a WebGPU adapter, in which time a
+  scene used to turn by up to 0.12 radians a second. Verified in a browser
+  (`scripts/scene-restore.verify.mjs`, `scripts/isolation-reload.verify.mjs`).
 - `collection.ts` — persistent multi-slot scene library (localStorage).
   `after(id)` is the drift slideshow's loop cursor. Entries carry optional
   `SavedSceneMode` (on the ENTRY, never inside `encoded`). `importScenes`

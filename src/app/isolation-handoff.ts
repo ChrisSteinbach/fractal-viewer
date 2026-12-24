@@ -36,6 +36,14 @@
  * the very next boot, to read it back and apply it on top of the restored
  * (always-`"points"`) scene.
  *
+ * With the mode goes whether Surface still owes the camera a fit of its own
+ * (`main.ts`'s `surfaceFitOwed`). The document brings the camera back but not
+ * where it came from, and a boot takes it for one that framed the points: a
+ * ready-made scene came back in Surface a third too far away.
+ *
+ * Both are only right once a scene that was chosen has arrived. Until then
+ * the app still shows the last one, so `main.ts` has the reload wait.
+ *
  * Why sessionStorage, not localStorage: this value's lifetime is exactly one
  * tab's session, precisely like `register-sw.ts`'s own `coi-reloaded`
  * dance-guard marker it rides alongside, and precisely like `renderMode`
@@ -65,15 +73,17 @@ import type { RenderMode } from "./state";
 // ---------------------------------------------------------------------------
 
 /**
- * The one-load-wide handoff payload: exactly the session-only
- * `AppState` slice the isolation reload would otherwise discard. A single
- * field today; more could join it later under the same one-shot,
- * read-and-clear contract without changing the storage key.
+ * The one-load-wide handoff payload: exactly the session-only state the
+ * isolation reload would otherwise discard. More could join it under the same
+ * one-shot, read-and-clear contract without changing the storage key.
  */
 export interface IsolationHandoff {
   /** The render mode in effect just before the reload — see `state.ts`'s
    * `AppState.renderMode` and `RENDER_MODES` for the vocabulary. */
   renderMode: RenderMode;
+  /** Whether the next entry into Surface still has to frame the object. False
+   * once the camera is one composed for it. */
+  surfaceFitOwed: boolean;
 }
 
 /**
@@ -155,7 +165,8 @@ export function saveIsolationHandoff(
  * absent; the stored text isn't valid JSON; the parsed value isn't a
  * non-null, non-array object; or `renderMode` isn't one of `RENDER_MODES`. A
  * successful read returns the payload with `renderMode` narrowed to
- * `RenderMode`.
+ * `RenderMode`. A payload that does not say whether the fit is owed (a page of
+ * the version before wrote it) owes it, like any boot.
  */
 export function consumeIsolationHandoff(
   deps?: IsolationHandoffDeps,
@@ -187,7 +198,10 @@ export function consumeIsolationHandoff(
     ) {
       return null;
     }
-    return { renderMode: p.renderMode as RenderMode };
+    return {
+      renderMode: p.renderMode as RenderMode,
+      surfaceFitOwed: p.surfaceFitOwed !== false,
+    };
   } catch {
     return null;
   }

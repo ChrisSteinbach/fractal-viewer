@@ -133,7 +133,9 @@ The catalogue of sheets and what each one's verdict was is in
 Reproduce the COOP/COEP first-visit reload locally:
 `node scripts/isolation-reload.verify.mjs` —
 serves the production build over a plain static server with no COOP/COEP
-and a deliberately delayed `sw.js`, widening the reload window on demand;
+and a deliberately delayed `sw.js`, widening the reload window on demand; a
+scene picked inside it, 3D or 4D, must stand in the end as when it is picked
+after the reload (`--mode=x11::0` for that part on a real card);
 `npm run preview` can trigger the same dance, but only at real localhost timing.
 
 The post-deploy live-site gate: `node scripts/live-site.verify.mjs [url]`

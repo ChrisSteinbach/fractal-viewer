@@ -34,6 +34,7 @@ import {
   decodeDocumentHash,
   imageContent,
   loadPreset,
+  near,
   openApp,
   READ_DOCUMENT,
   sameJson,
@@ -87,16 +88,6 @@ async function authored() {
     wide: decodeDocumentHash(`#${scene.wide}`),
     tall: decodeDocumentHash(`#${scene.tall}`),
   }));
-}
-
-/** Equal but for the last bits of a camera angle, which the menu computes in
- * Chrome and this gate in Node. */
-function near(a, b) {
-  if (typeof a === "number" && typeof b === "number")
-    return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
-  if (a === null || b === null || typeof a !== "object") return a === b;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => near(a[key], b[key]));
 }
 
 function assertAuthored(actual, expected, where) {

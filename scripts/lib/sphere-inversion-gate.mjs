@@ -125,6 +125,16 @@ export function decodeDocumentHash(linkOrHash) {
   }
 }
 
+/** Equal but for the last bits of a camera angle, which a save, another engine
+ * or the way back from a glide can change. */
+export function near(a, b) {
+  if (typeof a === "number" && typeof b === "number")
+    return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
+  if (a === null || b === null || typeof a !== "object") return a === b;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => near(a[key], b[key]));
+}
+
 /** Key-order-insensitive structural equality for JSON values. */
 export function sameJson(a, b) {
   const canon = (v) =>

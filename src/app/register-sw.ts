@@ -23,8 +23,9 @@
  * picks a Flame-group preset, or switches render mode by hand, inside the
  * reload window comes back in Points mode with no trace of the choice.
  * `registerServiceWorker` takes an `onBeforeIsolationReload`
- * hook, called in the instant before the reload fires, so the app can
- * snapshot whatever session-only state the reload is about to destroy.
+ * hook, called when the reload is due, so the app can snapshot whatever
+ * session-only state the reload is about to destroy. The reload waits for a
+ * promise it returns: a scene still on its way has nothing to snapshot yet.
  * Carrying that snapshot across the reload and restoring it afterward is the
  * app's problem, not this module's; this module only guarantees the hook
  * runs at the right moment, and that a failure inside it can never cost the
@@ -92,14 +93,16 @@ function readAndClearReloadMarker(): boolean {
   }
 }
 
-function reloadForIsolation(onBeforeIsolationReload?: () => void): void {
+async function reloadForIsolation(
+  onBeforeIsolationReload: ServiceWorkerHooks["onBeforeIsolationReload"],
+): Promise<void> {
   try {
     sessionStorage.setItem(RELOADED_KEY, "1");
   } catch {
     return; // couldn't persist the loop guard — don't risk reloading forever.
   }
   try {
-    onBeforeIsolationReload?.();
+    await onBeforeIsolationReload?.();
   } catch {
     // The handoff is armed only once the reload is actually going to happen
     // — but an app-side failure to capture state must never strand the page
@@ -115,7 +118,7 @@ function reloadForIsolation(onBeforeIsolationReload?: () => void): void {
  * does and exactly when it runs. */
 export interface ServiceWorkerHooks {
   onUpdateAvailable?: (acceptUpdate: () => void) => void;
-  onBeforeIsolationReload?: () => void;
+  onBeforeIsolationReload?: () => void | Promise<void>;
 }
 
 /**
@@ -125,12 +128,13 @@ export interface ServiceWorkerHooks {
  * in the module doc. `hooks.onUpdateAvailable`, when given, is handed an
  * `acceptUpdate` callback whenever a waiting (or replaced) worker is
  * detected; call it to apply the update, per the dance described above.
- * `hooks.onBeforeIsolationReload`, when given, fires immediately before the
- * isolation reload specifically — never the update reload — so the app can
- * snapshot whatever session-only state that reload is about to destroy;
- * any throw out of it is swallowed, because isolation matters
- * more than the carried state. The two live on one options object because
- * there are now two unrelated optional callbacks to pass instead of one.
+ * `hooks.onBeforeIsolationReload`, when given, runs before the isolation
+ * reload specifically — never the update reload — so the app can snapshot
+ * whatever session-only state that reload is about to destroy. The reload
+ * waits for a promise it returns; a throw or a rejection is swallowed,
+ * because isolation matters more than the carried state. The two live on one
+ * options object because there are now two unrelated optional callbacks to
+ * pass instead of one.
  */
 export function registerServiceWorker(hooks: ServiceWorkerHooks = {}): void {
   if (import.meta.env.DEV) return;
@@ -193,7 +197,7 @@ export function registerServiceWorker(hooks: ServiceWorkerHooks = {}): void {
     // request will be intercepted and served with COOP/COEP.
     navigator.serviceWorker.addEventListener(
       "controllerchange",
-      () => reloadForIsolation(onBeforeIsolationReload),
+      () => void reloadForIsolation(onBeforeIsolationReload),
       { once: true },
     );
   } else if (onUpdateAvailable) {
@@ -240,7 +244,7 @@ export function registerServiceWorker(hooks: ServiceWorkerHooks = {}): void {
             reg.active &&
             !navigator.serviceWorker.controller
           ) {
-            reloadForIsolation(onBeforeIsolationReload);
+            void reloadForIsolation(onBeforeIsolationReload);
             return;
           }
 
