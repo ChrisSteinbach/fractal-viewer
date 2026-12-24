@@ -500,9 +500,8 @@ function launchOptions(display) {
 
 /**
  * Load one document. The query is unique per leg because a URL that
- * differs only in its FRAGMENT does not reload, and this app reads the
- * scene hash exactly once, at boot — the trap `surface-4d-lift.verify.mjs`
- * documents falling into (three documents, three identical frames).
+ * differs only in its FRAGMENT does not reload: the app opens its scene in
+ * the running page, and every leg here wants a fresh start.
  *
  * `page.bringToFront()` is MANDATORY and not politeness: Mutter withholds
  * frame callbacks from occluded surfaces and the settle machinery this

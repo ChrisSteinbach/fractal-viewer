@@ -441,9 +441,8 @@ function launchOptions(display) {
 
 /**
  * Load one document. The query is unique per capture because a URL that
- * differs only in its FRAGMENT does not reload, and this app reads the
- * scene hash exactly once, at boot — the trap `surface-4d-lift.verify.mjs`
- * documents having fallen into (three documents, three identical frames).
+ * differs only in its FRAGMENT does not reload: the app opens its scene in
+ * the running page, and every capture here wants a fresh start.
  */
 async function openScene(page, { url, tag, hash, gl }) {
   const query = gl

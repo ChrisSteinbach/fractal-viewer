@@ -574,10 +574,8 @@ async function run() {
     const scenePredicates = new Map();
     for (const scene of SCENES) {
       // A unique query per scene, because navigating to a URL that differs
-      // only in its FRAGMENT does not reload — and this app reads the
-      // scene hash exactly once, at boot. Without it every scene after the
-      // first renders the first one (measured: three different documents,
-      // three identical hit counts).
+      // only in its FRAGMENT does not reload: the app opens the scene in the
+      // running page, and every scene here wants a fresh start.
       const url =
         `${args.url}/?surfacestate&scene=${scene.name}` +
         // The cover scenes pin 1 at every tier; the fast tier pins 1 on
