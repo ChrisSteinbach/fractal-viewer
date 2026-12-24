@@ -4939,7 +4939,8 @@ describe("loadScene", () => {
       storage,
     });
 
-    expect(result?.colorMode).toBe("height");
+    expect(result?.scene.colorMode).toBe("height");
+    expect(result?.fromAddress).toBe(true);
     // Storage should not have been consulted when the hash was valid.
     expect(storage.getItem).not.toHaveBeenCalled();
   });
@@ -4952,7 +4953,8 @@ describe("loadScene", () => {
 
     const result = loadScene({ location: { hash: "" }, storage });
 
-    expect(result?.colorMode).toBe("transform");
+    expect(result?.scene.colorMode).toBe("transform");
+    expect(result?.fromAddress).toBe(false);
     expect(storage.getItem).toHaveBeenCalledWith("fractal-viewer:scene");
   });
 
@@ -4964,7 +4966,7 @@ describe("loadScene", () => {
 
     const result = loadScene({ location: { hash: "#v1=invalid!!!" }, storage });
 
-    expect(result?.colorMode).toBe("transform");
+    expect(result?.scene.colorMode).toBe("transform");
   });
 
   it("returns null when both the hash and localStorage have nothing", () => {

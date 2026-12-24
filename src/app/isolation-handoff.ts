@@ -41,8 +41,13 @@
  * where it came from, and a boot takes it for one that framed the points: a
  * ready-made scene came back in Surface a third too far away.
  *
- * Both are only right once a scene that was chosen has arrived. Until then
- * the app still shows the last one, so `main.ts` has the reload wait.
+ * And whether the view is still the one a link brought, which stands still
+ * until somebody moves it (`opened-link.ts`). After the reload the address
+ * alone would say so of any scene in it, one picked and turning a moment ago
+ * included.
+ *
+ * All of it is only right once a scene that was chosen has arrived. Until
+ * then the app still shows the last one, so `main.ts` has the reload wait.
  *
  * Why sessionStorage, not localStorage: this value's lifetime is exactly one
  * tab's session, precisely like `register-sw.ts`'s own `coi-reloaded`
@@ -84,6 +89,9 @@ export interface IsolationHandoff {
   /** Whether the next entry into Surface still has to frame the object. False
    * once the camera is one composed for it. */
   surfaceFitOwed: boolean;
+  /** Whether automatic motion is still waiting for somebody to move the view
+   * a link brought. */
+  viewHeld: boolean;
 }
 
 /**
@@ -165,8 +173,9 @@ export function saveIsolationHandoff(
  * absent; the stored text isn't valid JSON; the parsed value isn't a
  * non-null, non-array object; or `renderMode` isn't one of `RENDER_MODES`. A
  * successful read returns the payload with `renderMode` narrowed to
- * `RenderMode`. A payload that does not say whether the fit is owed (a page of
- * the version before wrote it) owes it, like any boot.
+ * `RenderMode`. A payload that does not say whether the fit is owed or the
+ * view held (a page of an earlier version wrote it) reads as true for both,
+ * like any boot of an address with a scene.
  */
 export function consumeIsolationHandoff(
   deps?: IsolationHandoffDeps,
@@ -201,6 +210,7 @@ export function consumeIsolationHandoff(
     return {
       renderMode: p.renderMode as RenderMode,
       surfaceFitOwed: p.surfaceFitOwed !== false,
+      viewHeld: p.viewHeld !== false,
     };
   } catch {
     return null;

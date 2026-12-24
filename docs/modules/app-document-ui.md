@@ -116,6 +116,13 @@ they say more.
   only when present/finite and decode without coercion; family resolvers own
   defaults/domain. A post encodes only when present and non-identity as the
   strict 12-number `[m0..m8,tx,ty,tz]` wire. Absence stays byte-identical.
+- `opened-link.ts` — the view a link brought, for as long as nobody has moved
+  it. IT STANDS STILL UNTIL SOMEBODY DOES: automatic motion waits (`main.ts`'s
+  `viewWaits`, in Points, flat Solid and "Watch it build") and the stored
+  preference is never written. The camera is compared, not its inputs, so every
+  way of moving it counts; a hand on the 4D turn or slice says so itself. Any
+  address with a camera holds its view, a reload's too, and another scene ends
+  it. Pure, tested.
 - `address-scenes.ts` — the scene to show after the address changed in the same
   tab: a pasted link, Back and Forward. The browser reloads nothing then, and the
   page used to go on showing the old scene under the new address. A NEW ENTRY IS

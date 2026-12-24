@@ -644,9 +644,9 @@ they say more.
   and the pane must be back beside the panel. The run lifts the panel inset
   and puts it back, each in one step.
 - `isolation-handoff.ts` — the session-only sessionStorage bridge
-  carrying `renderMode`, and whether Surface still has to frame the object,
-  across the cross-origin-isolation reload (`register-sw.ts`'s
-  `onBeforeIsolationReload`).
+  carrying `renderMode`, whether Surface still has to frame the object, and
+  whether a link's view was still untouched, across the cross-origin-isolation
+  reload (`register-sw.ts`'s `onBeforeIsolationReload`).
 - `register-sw.ts` — service-worker registration + COOP/COEP bootstrap.
   Takes an `onBeforeIsolationReload` hook, which the isolation reload —
   never the update reload — waits for, so a scene still on its way arrives

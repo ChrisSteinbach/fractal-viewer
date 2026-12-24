@@ -39,11 +39,11 @@ fully drivable without a pointer — for some users this is the primary path,
 not a shortcut layer. Keys act only while the canvas has focus, so they never
 fight the panel's own sliders; held keys repeat for continuous motion.
 
-| Key        | Action                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Arrow keys | Orbit (the plain drag, one nudge at a time)                                                                                          |
-| `+` / `-`  | Zoom in / out (one wheel notch each)                                                                                                 |
-| Space      | Pause / resume Automatic motion — 3D auto-orbit or 4D auto-tumble, the same single choice as the panel checkbox (see **View** below) |
+| Key        | Action                                                                                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arrow keys | Orbit (the plain drag, one nudge at a time)                                                                                                                                                               |
+| `+` / `-`  | Zoom in / out (one wheel notch each)                                                                                                                                                                      |
+| Space      | Pause / resume Automatic motion — 3D auto-orbit or 4D auto-tumble, the same single choice as the panel checkbox (see **View** below). On a view a link has just opened, start the motion that waits there |
 
 Panning stays pointer-only (right-drag / two-finger drag); the orbit + zoom
 pair reaches every framing the auto-fit starts from. The key vocabulary lives
@@ -2210,6 +2210,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   it drives the 3D camera turntable for a flat system and the 4D XY+ZW rotor
   tumble for a non-flat one. The associated note states both mechanisms, so a
   choice made in either dimension is never a hidden change to another control.
+  **A view that came with a link stands still** when the page opens, in every
+  renderer, and Flame renders exactly that view. The motion waits, and the note
+  says so, until you move the view, press Space or use the checkbox. Your
+  preference stays as it was, and a visit without a link starts turning at once.
   The 4D tumble deliberately replaces automatic camera orbit: rotating hidden
   planes reveals the extra axis, while spinning only the already-projected 3D
   result would add motion without exposing more of the 4D structure. Manual
@@ -2434,7 +2438,8 @@ mirrored to `localStorage`. Explicit saves capture the view as it looks at that
 moment. So:
 
 - **Copy the address bar to share a fractal.** Opening that link recreates the
-  exact system; a pasted link takes priority over any locally saved scene.
+  exact system, in the view it was saved with, which stands still until somebody
+  moves it. A pasted link takes priority over any locally saved scene.
 - **Paste a link into a tab that already shows a scene.** The new scene and its
   view arrive without a reload, in Points, one Undo away from what was there.
   Back and Forward return to each scene as it was left. An address that names no
