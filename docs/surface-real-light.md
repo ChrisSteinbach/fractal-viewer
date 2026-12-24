@@ -153,6 +153,9 @@ One slider, `realLight.mist`, from 0 to 1. Absent is clear air, and so is 0. It
 has a new name on purpose: old links may still carry the removed mist's `medium`
 block, and they stay clear. The slider lives in real light and goes with it.
 
+- **Light mist looks best.** The owner chose from none, 0.24, 0.32 and 0.40 in
+  two 4D and two 3D scenes, two with the sun and two with lamps: "mist strength B
+  looks best in all cases", which is 0.24. A scene made to show mist gets that.
 - **It is white, the same everywhere, and keeps no light.** What it takes out of
   the picture behind it it sends elsewhere, more of it ahead than back
   (Henyey-Greenstein, 0.4), and it sends the camera some of all the light that
