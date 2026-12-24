@@ -130,7 +130,8 @@ they say more.
   compared, not its inputs, so every way of moving it counts; a hand on the 4D
   turn or slice says so itself. Any address with a camera holds its view, asking
   or not. THE RENDERER IS ASKED FOR UNTIL ANOTHER IS CHOSEN, reloads and
-  dropped tabs included. Both end when another scene arrives. Pure, tested.
+  dropped tabs included. Both end when another scene arrives. Pure, tested; in
+  the browser: `scripts/shared-link.verify.mjs`.
 - `address-scenes.ts` — the scene to show after the address changed in the same
   tab: a pasted link, Back and Forward. The browser reloads nothing then, and the
   page used to go on showing the old scene under the new address. A NEW ENTRY IS
