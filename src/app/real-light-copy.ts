@@ -141,6 +141,9 @@ export interface RealLightView {
   behind: number;
   floor: RealLightFloor | null;
   radius: number;
+  /** What share of the light mist takes out of each unit of the way; without it
+   * the air is clear. */
+  mist?: number;
 }
 export interface RealLightFloor {
   fadeStart: number;
@@ -752,6 +755,14 @@ export class RealLightCopies {
               }
             : null,
         radius: view.radius,
+        ...(view.mist
+          ? {
+              mist: {
+                density: view.mist,
+                across: view.pixelAngle * view.imageExtent[1],
+              },
+            }
+          : {}),
       }),
     );
   }

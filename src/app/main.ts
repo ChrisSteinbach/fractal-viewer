@@ -15743,7 +15743,10 @@ async function main(): Promise<void> {
         const engineMoves = realLight
           ? surfaceComputeRenderer === null && surfaceComputeAvailable()
           : surfaceComputeForRealLight;
-        if (before && realLight) {
+        if (before && realLight && before.mist !== realLight.mist) {
+          // Like the sun's sliders: quick pictures first.
+          scene.setSurfaceParams(state.surface);
+        } else if (before && realLight) {
           scene.setSurfaceExposure(
             resolveSurfaceExposure(
               surfaceExposureStops(state.surface, scene.surfaceRealLight),

@@ -493,7 +493,9 @@ they say more.
   before it shows in it. Its frames see a place from several camera positions,
   and one that needed more cells than expected is drawn once more, FROM THE SAME
   TABLE however full that is: a new one would fill up the same way, and nearly
-  polished metal made such a clip run forever.
+  polished metal made such a clip run forever. A finished picture in mist lights
+  its air once (`air`), from its first camera position, in the table that the
+  moving view is not using.
 - `real-light-motion.ts` — a moving view's pictures: which copies they go by
   and how much light they can afford. `Effort` sets a copy's size, a cell's
   light paths and how often a camera ray may ask the exact shape: up a step

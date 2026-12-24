@@ -13,6 +13,7 @@
  */
 import type { RealLightGrid } from "../fractal/real-light";
 import {
+  REAL_LIGHT_LIT_AIR,
   REAL_LIGHT_LIT_BINDING as L,
   REAL_LIGHT_LIT_LAST,
   REAL_LIGHT_LIT_MORE,
@@ -31,6 +32,7 @@ import {
   REAL_LIGHT_TALLY as TALLY,
   REAL_LIGHT_TILE,
 } from "../fractal/real-light-gpu";
+import { REAL_LIGHT_MIST_PLACES } from "../fractal/real-light-mist";
 import { gpuDone } from "./gpu-wait";
 import {
   floorHeight,
@@ -100,7 +102,13 @@ export interface LitPipelines {
   ask: GPUComputePipeline;
   fill: GPUComputePipeline;
   gather: GPUComputePipeline;
+  /** What the mist in front of each pixel catches. */
+  haze: GPUComputePipeline;
+  /** Adds that to a finished picture; the gather does it for the others. */
+  mist: GPUComputePipeline;
 }
+/** The two passes of the mist bind the same. */
+type LitLayout = Exclude<keyof LitPipelines, "mist">;
 
 /** The cells of one table, and what they were lit for. */
 interface Table {
@@ -120,7 +128,7 @@ interface Table {
 
 export class RealLightLit {
   private readonly made = new Map<boolean, Promise<LitPipelines>>();
-  private readonly layouts: Record<keyof LitPipelines, GPUBindGroupLayout>;
+  private readonly layouts: Record<LitLayout, GPUBindGroupLayout>;
   /** Null after a picture that was not finished: its cells are in a muddle. */
   private table: Table | null = null;
   private set: 0 | 1 = 0;
@@ -195,7 +203,9 @@ export class RealLightLit {
         buffer(B.light),
         buffer(B.side),
         buffer(L.out),
+        buffer(L.haze),
       ]),
+      haze: layout("haze", [buffer(B.pixels), buffer(B.light), buffer(L.haze)]),
     };
   }
 
@@ -210,12 +220,14 @@ export class RealLightLit {
           layout: GPUBindGroupLayout,
         ): Promise<GPUComputePipeline> =>
           this.jobs.pipeline(module, entry, this.copies.emptyLayout, layout);
-        const [ask, fill, gather] = await Promise.all([
+        const [ask, fill, gather, haze, mist] = await Promise.all([
           of("realLightAsk", this.layouts.ask),
           of("realLightFill", this.layouts.fill),
           of("realLightGather", this.layouts.gather),
+          of("realLightHaze", this.layouts.haze),
+          of("realLightMistOver", this.layouts.haze),
         ]);
-        return { ask, fill, gather };
+        return { ask, fill, gather, haze, mist };
       })();
       this.made.set(leaps, made);
       made.catch(() => this.made.delete(leaps));
@@ -247,20 +259,14 @@ export class RealLightLit {
   ): Promise<LitFrame | null> {
     const { jobs, copies } = this;
     const { width, height } = view;
-    this.makeBuffers(width * height);
+    const misty = view.mist !== undefined && view.mist > 0;
+    this.makeBuffers(width * height, misty);
     const { table, flags, steps } = filled
       ? { table: filled, flags: 0, steps: 0 }
       : this.open(view, copy, how);
     this.table = null;
     const { paths } = how;
-    const group = realLightLitGroup(paths);
-    if (paths !== this.paths)
-      jobs.pacer.goOn(
-        "fill",
-        this.paths * realLightLitGroup(this.paths),
-        paths * group,
-      );
-    this.paths = paths;
+    const group = this.groupOf(paths);
     const group1 = copies.viewGroup({
       frame: "frame",
       pixels: "pixels",
@@ -276,9 +282,10 @@ export class RealLightLit {
       new Float32Array([(view.pixelAngle * view.imageExtent[1]) / how.across])
         .buffer,
     )[0];
-    const submit = (pass: keyof LitPipelines, count: number): void => {
+    const submit = (pass: LitLayout, count: number): void => {
       jobs.submit(pipelines[pass], copies.emptyGroup, groups[pass], count);
     };
+    const places = misty ? REAL_LIGHT_MIST_PLACES : 0;
     // Half of the work on each camera position is its rays, and half the light
     // of its new cells.
     const share = 1 / how.views;
@@ -304,7 +311,13 @@ export class RealLightLit {
           unsure,
         ),
       );
-    const gather = (last: boolean): Promise<boolean> =>
+    const haze = (): Promise<boolean> =>
+      jobs.paced("haze", tiles, (first, count) => {
+        jobs.setJob({ first, total: tiles, across, steps: places });
+        submit("haze", count);
+      });
+    const gather = async (last: boolean): Promise<boolean> =>
+      (!misty || (await haze())) &&
       jobs.paced("gather", tiles, (first, count) => {
         jobs.setJob({
           first,
@@ -342,7 +355,8 @@ export class RealLightLit {
       );
       if (!seen) return null;
       const asked = await jobs.paced("ask", tiles, (first, count) => {
-        jobs.setJob({ first, total: tiles, across, steps: wide, stamp });
+        const job = { total: tiles, across, steps: wide, piece: places, stamp };
+        jobs.setJob({ first, ...job });
         submit("ask", count);
       });
       if (!asked) return null;
@@ -397,6 +411,67 @@ export class RealLightLit {
     else this.begun = until;
     this.table = table;
     return frame;
+  }
+
+  /** Light the air of a finished picture, from the camera rays there are, in
+   * cells of its own: it looks the same whatever was drawn before. Returns what
+   * its mist binds, or null when told to stop. */
+  async air(
+    pipelines: LitPipelines,
+    view: RealLightView,
+    copy: ShapeCopy,
+    paths: number,
+  ): Promise<GPUBindGroup | null> {
+    const { jobs, copies } = this;
+    const { width, height } = view;
+    this.makeBuffers(width * height, true);
+    // The table of the moving view stays for when it moves on.
+    const set = this.set === 0 ? 1 : 0;
+    this.clear(set);
+    copies.frameUniform("frame", view, copy, {
+      index: 0,
+      jitter: [0.5, 0.5],
+      weight: 1,
+      paths,
+    });
+    const groups = this.groups(set, "air");
+    const stamp = ++this.pictures;
+    const across = Math.ceil(width / REAL_LIGHT_TILE);
+    const tiles = across * Math.ceil(height / REAL_LIGHT_TILE);
+    const piece = REAL_LIGHT_MIST_PLACES;
+    const flags = REAL_LIGHT_LIT_AIR;
+    jobs.setTally(TALLY.asked, new Uint32Array(4));
+    const asked = await jobs.paced("ask", tiles, (first, count) => {
+      jobs.setJob({ first, total: tiles, across, flags, piece, stamp });
+      jobs.submit(pipelines.ask, copies.emptyGroup, groups.ask, count);
+    });
+    if (!asked) return null;
+    const total = (await jobs.readTally())[TALLY.asked];
+    if (!jobs.alive()) return null;
+    const group = this.groupOf(paths);
+    const filled = await jobs.paced(
+      "fill",
+      Math.ceil(total / group),
+      (first, count) => {
+        jobs.setJob({ first, across: 0, total, stamp });
+        jobs.submit(pipelines.fill, copies.emptyGroup, groups.fill, count);
+      },
+    );
+    return filled ? groups.haze : null;
+  }
+
+  /** Cells that one workgroup lights with so many paths each. What a job of
+   * them takes is known from those with the last number of paths. */
+  private groupOf(paths: number): number {
+    const group = realLightLitGroup(paths);
+    if (paths !== this.paths)
+      this.jobs.pacer.goOn(
+        "fill",
+        this.paths * realLightLitGroup(this.paths),
+        paths * group,
+      );
+    this.paths = paths;
+    return group;
   }
 
   /** Tell the pacer what a job took that turned out to hold so many groups of
@@ -472,9 +547,7 @@ export class RealLightLit {
       "lit old levels",
       packRealLightLevels(old?.grids ?? []).buffer as ArrayBuffer,
     );
-    const encoder = this.jobs.device.createCommandEncoder();
-    encoder.clearBuffer(this.jobs.buffers.get(`lit keys ${String(this.set)}`)!);
-    this.jobs.device.queue.submit([encoder.finish()]);
+    this.clear(this.set);
     const usable = old?.radius === radius;
     return {
       table: {
@@ -500,19 +573,30 @@ export class RealLightLit {
 
   // --- buffers -----------------------------------------------------------
 
-  private makeBuffers(rays: number): void {
+  /** Empty a table. */
+  private clear(set: 0 | 1): void {
+    const { device, buffers } = this.jobs;
+    const encoder = device.createCommandEncoder();
+    encoder.clearBuffer(buffers.get(`lit keys ${String(set)}`)!);
+    device.queue.submit([encoder.finish()]);
+  }
+
+  private makeBuffers(rays: number, misty: boolean): void {
     const { jobs } = this;
     jobs.buffer("pixels", rays * 16);
     jobs.buffer("light", rays * 16);
     jobs.buffer("side", rays * 8);
+    jobs.buffer("haze", misty ? rays * 16 : 16);
     jobs.uniform("frame", REAL_LIGHT_FRAME_BYTES);
     const slots = REAL_LIGHT_LIT_SLOTS;
     for (const set of [0, 1]) {
       jobs.buffer(`lit keys ${String(set)}`, slots * 4);
       jobs.buffer(`lit cells ${String(set)}`, slots * REAL_LIGHT_LIT_WORDS * 4);
     }
-    jobs.buffer("lit list", slots * 4);
-    jobs.buffer("lit asked at", slots * 4);
+    for (const whose of misty ? ["lit", "air"] : ["lit"]) {
+      jobs.buffer(`${whose} list`, slots * 4);
+      jobs.buffer(`${whose} asked at`, slots * 4);
+    }
     jobs.buffer("lit picture", rays * 12);
     const points = jobs.buffer("lit points", POINTS * 16);
     const encoder = jobs.device.createCommandEncoder();
@@ -520,7 +604,12 @@ export class RealLightLit {
     jobs.device.queue.submit([encoder.finish()]);
   }
 
-  private groups(set: 0 | 1): Record<keyof LitPipelines, GPUBindGroup> {
+  /** What the passes bind for a table of the picture's own cells, or of the air
+   * of a finished one. */
+  private groups(
+    set: 0 | 1,
+    whose: "lit" | "air" = "lit",
+  ): Record<LitLayout, GPUBindGroup> {
     const { jobs, copies, layouts } = this;
     const entry = (binding: number, name: string): GPUBindGroupEntry => ({
       binding,
@@ -528,7 +617,7 @@ export class RealLightLit {
     });
     const other = String(1 - set);
     const group = (
-      pass: keyof LitPipelines,
+      pass: LitLayout,
       entries: GPUBindGroupEntry[],
     ): GPUBindGroup =>
       jobs.device.createBindGroup({
@@ -546,13 +635,13 @@ export class RealLightLit {
     return {
       ask: group("ask", [
         entry(B.pixels, "pixels"),
-        entry(L.list, "lit list"),
-        entry(L.askedAt, "lit asked at"),
+        entry(L.list, `${whose} list`),
+        entry(L.askedAt, `${whose} asked at`),
         entry(L.points, "lit points"),
       ]),
       fill: group("fill", [
-        entry(L.list, "lit list"),
-        entry(L.askedAt, "lit asked at"),
+        entry(L.list, `${whose} list`),
+        entry(L.askedAt, `${whose} asked at`),
         entry(L.oldKeys, `lit keys ${other}`),
         entry(L.oldKept, `lit cells ${other}`),
         entry(L.oldLevels, "lit old levels"),
@@ -562,6 +651,12 @@ export class RealLightLit {
         entry(B.light, "light"),
         entry(B.side, "side"),
         entry(L.out, "lit picture"),
+        entry(L.haze, "haze"),
+      ]),
+      haze: group("haze", [
+        entry(B.pixels, "pixels"),
+        entry(B.light, "light"),
+        entry(L.haze, "haze"),
       ]),
     };
   }

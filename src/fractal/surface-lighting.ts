@@ -3,12 +3,13 @@
  * slice uses this same 3D vocabulary. Absent lighting selects the legacy
  * shader rather than a resolved rig.
  *
- * There is deliberately no participating medium. One shipped and was REMOVED
- * on its measured cost: a full-pane cathedral settle put 95% of GPU time in
- * the mist and did not reach 10% of its first antialiasing pass in five
+ * There is deliberately no participating medium in this light. One shipped and
+ * was REMOVED on its measured cost: a full-pane cathedral settle put 95% of GPU
+ * time in the mist and did not reach 10% of its first antialiasing pass in five
  * minutes on an RX 7900 XTX, where the same scene without it settles all
- * eight passes in 130 s. The record, and what a future medium would have to
- * do differently, is in docs/cinematic-surface-lighting.md. */
+ * eight passes in 130 s. The record is in docs/cinematic-surface-lighting.md.
+ * Mist is REAL LIGHT's (real-light-mist.ts), whose rays go through a coarse copy
+ * of the shape: there it adds a twentieth to a picture's time. */
 import type { Vec3 } from "./types";
 
 export interface SurfaceDiskLight {

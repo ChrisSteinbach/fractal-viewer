@@ -213,6 +213,8 @@ function surfaceParamsBlender(
   const lighting = lightingBlender(a.lighting, b.lighting);
   const pentagrid = pentagridBlender(a.floorPentagrid, b.floorPentagrid);
   const realLight = a.realLight ?? b.realLight;
+  // Where only one end has real light, its share takes the mist along.
+  const mist = [a, b].map((end) => (end.realLight ?? realLight)?.mist ?? 0);
   return (t) => {
     const out: SurfaceParams = {
       ...(t < 0.5 ? a : b),
@@ -231,7 +233,11 @@ function surfaceParamsBlender(
     const grid = pentagrid(t);
     if (grid !== undefined) out.floorPentagrid = grid;
     // On all the way: its share does the fading.
-    if (realLight !== undefined) out.realLight = realLight;
+    if (realLight !== undefined) {
+      const { mist: _ends, ...rest } = realLight;
+      const some = lerp(mist[0], mist[1], t);
+      out.realLight = some > 0 ? { ...rest, mist: some } : rest;
+    }
     return out;
   };
 }

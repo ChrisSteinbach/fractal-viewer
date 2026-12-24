@@ -7370,7 +7370,7 @@ export class FractalScene {
               : {}),
           }
         : {}),
-      ...(realLight > 0 ? { realLight } : {}),
+      ...(realLight > 0 ? { realLight, mist: params.realLight?.mist } : {}),
       ambient: params.ambient,
       // The environment-light strength, mirroring uEnvLight.
       envLight: params.envLight,
@@ -7378,7 +7378,7 @@ export class FractalScene {
       // exactly like the lighting/backdrop fields around it, so a live
       // Fog slider drag tracks the compute path the same frame the GLSL
       // uniform does.
-      // Real light has clear air.
+      // Real light has Mist instead.
       fogDensity: realLight === 1 ? 0 : this.fogDensity,
       // The live fog tint — re-read at every spec assembly
       // exactly like fogDensity above; strength 0 keeps the shade

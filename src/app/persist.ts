@@ -2668,16 +2668,23 @@ function decodeSolidParams(
   };
 }
 
-/** Real light's switch: the block itself is the switch, its one field the
- * camera exposure of a sun-lit scene. */
+/** Real light's switch: the block itself is the switch, and its fields are the
+ * camera exposure of a sun-lit scene and its mist. */
 function decodeRealLight(raw: unknown): SurfaceRealLight | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return null;
-  const { exposure } = raw as Record<string, unknown>;
-  if (exposure === undefined) return {};
-  return typeof exposure === "number" && Number.isFinite(exposure)
-    ? { exposure }
-    : null;
+  const { exposure, mist } = raw as Record<string, unknown>;
+  const out: SurfaceRealLight = {};
+  if (exposure !== undefined) {
+    if (typeof exposure !== "number" || !Number.isFinite(exposure)) return null;
+    out.exposure = exposure;
+  }
+  if (mist !== undefined) {
+    if (typeof mist !== "number" || !Number.isFinite(mist)) return null;
+    const some = Math.min(Math.max(mist, 0), 1);
+    if (some > 0) out.mist = some;
+  }
+  return out;
 }
 
 /** Validate structure without quantizing or normalizing authored world values.

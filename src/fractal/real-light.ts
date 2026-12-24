@@ -30,6 +30,8 @@ export interface SurfaceRealLight {
    * look as designed. A scene with its own lamps keeps its exposure on the
    * rig (`SurfaceLighting.exposure`), where it already was. */
   exposure?: number;
+  /** How misty the air is, 0 to 1; absent is clear air. */
+  mist?: number;
 }
 
 /** The camera exposure a scene is developed under, in stops, or undefined
@@ -158,6 +160,37 @@ const REAL_LIGHT_SKY = {
 /** Exposure of a lamp-lit scene that never set one. The rig's own light is
  * dim, and the classic encode would clip what the bounces add. */
 export const REAL_LIGHT_LAMP_STOPS = 1;
+
+/** On one radius of the shape the thickest mist there is takes the light down to
+ * 1/e this many times over, */
+const REAL_LIGHT_MIST_THICKEST = 8;
+/** and thinner ones are spaced as the eye tells them apart. */
+const REAL_LIGHT_MIST_POWER = 3;
+/** How much more light mist sends on ahead than back, from 0 for as much to 1
+ * for all of it (Henyey-Greenstein). */
+export const REAL_LIGHT_MIST_AHEAD = 0.4;
+/** Mist ends this many radii of the shape away from the camera. */
+export const REAL_LIGHT_MIST_REACH = 12;
+/** A lamp glows in it like a ball, this many times as wide as the lamp. */
+export const REAL_LIGHT_MIST_LAMP = 0.7;
+/** Cells of air from a picture's top to its bottom. */
+export const REAL_LIGHT_AIR_ACROSS = 5;
+/** Up to where the mist has taken this share of the light, they get no smaller
+ * toward the camera. */
+export const REAL_LIGHT_AIR_NEAR = 0.05;
+/** Away from the shape they are at least this large, as a share of the way
+ * to it. */
+export const REAL_LIGHT_AIR_AWAY = 0.25;
+
+/** What share of the light mist takes out of each unit of its way. */
+export function realLightMistDensity(
+  mist: number | undefined,
+  radius: number,
+): number {
+  if (!mist || !(radius > 0)) return 0;
+  const some = Math.min(Math.max(mist, 0), 1);
+  return (REAL_LIGHT_MIST_THICKEST * some ** REAL_LIGHT_MIST_POWER) / radius;
+}
 
 /** What lights one picture. */
 export interface RealLightRig {

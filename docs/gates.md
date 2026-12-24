@@ -296,6 +296,8 @@ the last of them must show the finished picture's light. A motion clip must say
 beforehand how long it takes, start with that light and move. Without WebGPU the
 switch must rest beside its reason. The Menger sponge, a lamp-lit 4D Pentatope
 and a Mandelbulb are also compared with exact light (`?reallightreference`).
-Under three minutes. `--mode=sw` checks the resting switch alone, in 3D and 4D,
-in one: pictures in real light take minutes on SwiftShader. Record:
+The sponge and the Pentatope then do it all once more in mist, which must leave
+no trace when its slider is back at 0. About four minutes on an RX 7900 XTX, of
+which mist takes one and a half. `--mode=sw` checks the resting switch alone, in
+3D and 4D, in one: pictures in real light take minutes on SwiftShader. Record:
 `docs/surface-real-light.md`.

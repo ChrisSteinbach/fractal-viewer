@@ -1519,9 +1519,11 @@ function surface(
   if (entry.realLight !== undefined) {
     const real = object(entry.realLight, `${path}.realLight`, {
       exposure: true,
+      mist: true,
     } satisfies Fields<SurfaceRealLight>);
     if (real.exposure !== undefined)
       finite(real.exposure, `${path}.realLight.exposure`);
+    if (real.mist !== undefined) finite(real.mist, `${path}.realLight.mist`);
   }
   const samples = finite(
     required(entry, "antialiasSamples", path),

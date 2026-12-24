@@ -404,13 +404,15 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   shaders and the CPU version share. It also says how a finish is read there:
   `realLightGloss` makes a metal ten times as tight as its number, so that Metal
   comes out nearly polished, and `REAL_LIGHT_CHROME` is what one without a color
-  reflects. The ordinary light asks neither. ABSENT IS THE ORDINARY LIGHT, and a
-  document stores the switch and an exposure, never the look.
-  `real-light-reference.ts` is the plain CPU version of every GPU pass, and
-  `real-light-cells-reference.ts` of the passes for a moving view. Their tests
-  and the bench alone call them: change a pass on both sides. One light for
-  both dimensions, because the copy of a 4D slice is a 3D grid. Record:
-  `docs/surface-real-light.md`.
+  reflects. The ordinary light asks neither. And `realLightMistDensity` turns
+  the Mist slider into what a unit of the way takes, by the size of the shape.
+  ABSENT IS THE ORDINARY LIGHT, and mist that is absent clear air. A document
+  stores the switch, an exposure and the slider, never the look.
+  `real-light-reference.ts` is the plain CPU version of every GPU pass,
+  `real-light-cells-reference.ts` of the passes for a moving view, and
+  `real-light-mist-reference.ts` of the mist. Their tests and the bench alone
+  call them: change a pass on both sides. One light for both dimensions, because
+  the copy of a 4D slice is a 3D grid. Record: `docs/surface-real-light.md`.
 - `glass.ts` owns settings, the intrinsic fit, projection, cost offers,
   and the separable minimum and blur passes.
   `glass-optics.ts` traces the rounded field and studio, with a hook for
