@@ -227,8 +227,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   in a clip and against exact light, 3D and 4D.
 - `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
   authored, and the next preset starts clean, 3D and 4D.
-- `scripts/scene-restore.verify.mjs` — Undo, Redo and the collection bring back
-  the right view, 3D and 4D.
+- `scripts/scene-restore.verify.mjs` — Undo, Redo, the collection, a pasted link
+  and Back bring the right scene and view, 3D and 4D.
 - `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
   picking what is sharp, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
@@ -342,7 +342,7 @@ Read the named file's entry before changing a module.
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
-  `preset-load`, `preset-morph-marks`, `persist`,
+  `preset-load`, `preset-morph-marks`, `persist`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
