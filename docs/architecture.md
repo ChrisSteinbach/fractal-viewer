@@ -1718,15 +1718,15 @@ the original `load` timing, since it never reloads at all.
 Neither everyday local surface forced that window open.
 `npm run dev` never reaches this code path at all — `register-sw.ts`
 registers no service worker in dev, which gets COOP/COEP natively from
-Vite's dev-server headers instead (above). `npm run preview` deliberately
-withholds those headers so the reload dance CAN fire against it
-(`vite.config.ts`), but the window it opens is real, unthrottled localhost
-timing, gone between registration and reload before a person — let alone a
-script — could act inside it. `scripts/isolation-reload.verify.mjs` is
-what actually closes that gap: it serves the production build over a
-plain static server with no COOP/COEP and deliberately delays `sw.js`'s
-response, widening the reload window on demand so an action taken inside
-it — like the render-mode switch this bug lost — can be reproduced and
+Vite's dev-server headers instead (above). `npm run preview` sends the same
+headers (Vite takes them over), so its pages never reload either, and on a local
+server without them the window is real, unthrottled localhost timing, gone
+between registration and reload before a person — let alone a script — could
+act inside it. `scripts/isolation-reload.verify.mjs` is what actually closes
+that gap: it serves the production build over a plain static server with no
+COOP/COEP (`scripts/lib/unisolated-server.mjs`) and deliberately delays
+`sw.js`'s response, widening the reload window on demand so an action taken
+inside it — like the render-mode switch this bug lost — can be reproduced and
 checked deterministically instead of by timing luck.
 
 A later deploy's worker no longer takes over an already-open tab uninvited —
