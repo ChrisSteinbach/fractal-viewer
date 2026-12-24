@@ -229,6 +229,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   authored, and the next preset starts clean, 3D and 4D.
 - `scripts/scene-restore.verify.mjs` — Undo, Redo, the collection, a pasted link
   and Back bring the right scene and view, 3D and 4D.
+- `scripts/shared-link.verify.mjs` — a link opens in the renderer it asks for
+  and holds its view, close-ups and a first visit included, 3D and 4D.
 - `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
   picking what is sharp, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps

@@ -201,6 +201,25 @@ at once the last stays; an address without a scene changes nothing; an edit adds
 no history entry. With `--mode=x11::0` 35 seconds, on SwiftShader about a minute
 and a half. Policy: `src/app/load-hints.ts` and `src/app/address-scenes.ts`.
 
+What a link does for whoever opens it (built app): `npm run build && npm run
+preview &` then `node scripts/shared-link.verify.mjs`, with automatic motion on,
+in 3D and 4D. Copy link writes the bytes it always wrote until **Link opens in
+…** is ticked, and then asks for the renderer on screen, in a description too.
+Such a link opens in Flame, Solid, Surface and Glass, once, from where it was
+sent, and again after a reload until another renderer is chosen; links from
+before and unknown requests open in Points. The view of any link stands still
+for ten seconds, to the pixel, and is the one Flame renders; a drag or Space
+starts the motion and writes no preference. A close-up of each of nine shapes
+that Surface frames anew stays one, and is framed anew without the request. The
+same on a first visit, which reloads itself, also when that comes before the
+browser has said whether it has WebGPU; in the same tab, with Back; and without
+WebGPU, where Points and the reason stay. The first visits run on a server of
+the check's own that sends no isolation headers, as GitHub Pages does
+(`scripts/lib/unisolated-server.mjs`, shared with the isolation-reload gate).
+About 50 seconds on the real card, and two and a half minutes on SwiftShader
+in two halves side by side (`--only=open,close` and
+`--only=copy,still,first,tab,refused`). Policy: `src/app/opened-link.ts`.
+
 The continuous-motion timeline gate (not an npm script — it asserts what the
 frame-exact export hands the worker and the encoder): `npm run build && npm run
 preview &` then `node scripts/timeline-motion-block.verify.mjs`. Builds a

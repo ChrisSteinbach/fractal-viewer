@@ -95,6 +95,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  "shared-link": {
+    script: "shared-link.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-chaos": {
     script: "surface-chaos.verify.mjs",
     modeFlag: "--mode",

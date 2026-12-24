@@ -535,6 +535,26 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // What a link does for whoever opens it: the renderer it asks for, the view
+    // that stands still, a close-up that stays one (3D and 4D).
+    name: "shared-link",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/address-scenes.ts",
+      "src/app/four-d-view.ts",
+      "src/app/isolation-handoff.ts",
+      "src/app/load-hints.ts",
+      "src/app/opened-link.ts",
+      "src/app/orbit.ts",
+      "src/app/persist.ts",
+      "src/app/register-sw.ts",
+      "src/app/surface-compute-reprobe.ts",
+      "src/app/ui.ts",
+      "src/app/viewer-prefs.ts",
+    ],
+  },
+  {
     name: "surface-transport-invalidation",
     kind: "gate",
     cost: "full-render",

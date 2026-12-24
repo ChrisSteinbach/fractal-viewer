@@ -232,7 +232,7 @@ they say more.
   an entry at once would trace Surface on the slower engine and refuse Glass.
   A renderer that does not open says why for as long as an Undo offer stands
   (`refuseRenderer`), and names the link when that is what asked: its visitor
-  pressed nothing.
+  pressed nothing. In the browser: `scripts/shared-link.verify.mjs`.
   SAVE-PNG'S ARM IS THE RENDER MODE'S, FULL STOP: a render that has not
   produced its picture yet is WAITED for behind the export
   modal (`planPngExport`'s `awaitReady`, disclosed and cancellable), never
