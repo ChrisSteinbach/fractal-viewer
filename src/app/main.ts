@@ -177,6 +177,7 @@ import {
   type SurfaceLegVerdictResult,
 } from "./surface-leg-verdict-worker-core";
 import { presetMenuArrival, presetMorphHintCopy } from "./preset-morph-marks";
+import { FOCUS_HINTS } from "./surface-focus-controls";
 import {
   surfaceLookMorph,
   surfaceLookOf,
@@ -281,6 +282,7 @@ import {
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
+import { waitForPick } from "./canvas-pick";
 import { clearCompositionBlocks, presetLoadState } from "./preset-load";
 import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
 import {
@@ -490,6 +492,7 @@ import {
   setCustomPalette,
   setFinalTransform,
   setPanelOpen,
+  setSurfaceFocus,
   setBackgroundCustom,
   setFogTint,
   setPositionAxisColors,
@@ -2796,6 +2799,7 @@ async function main(): Promise<void> {
       look: surfaceLookMorph(
         fromLook,
         surfaceLookOf(state, surfaceComputeAvailable()),
+        [admitted.fromBall.center, admitted.toBall.center],
       ),
       arrival,
       startMs: now,
@@ -2864,7 +2868,7 @@ async function main(): Promise<void> {
     scene.setSurfaceParams(look.surface);
     // After the rig, whose own field cannot say a curve is half faded in.
     scene.setSurfaceExposure(look.exposure);
-    scene.setSurfaceRealLightShare(look.realLight);
+    scene.setSurfaceRealLightShare(look.realLight, look.ordinaryBlur);
     if (look.colorLUT !== null && look.colorLUT !== surfaceMotionBlockLUT) {
       surfaceMotionBlockLUT = look.colorLUT;
       scene.setSurfaceColorLUT(look.colorLUT);
@@ -7343,6 +7347,9 @@ async function main(): Promise<void> {
   // aside on this flag, which is what lets a multi-minute export survive its
   // own responsiveness.
   let surfaceCaptureFlight = false;
+  // So does the lookup of the place that a click asks for, for a moment
+  // (pickSurfaceFocus).
+  let surfaceFocusLookup = false;
 
   // Preview frames carry a wall budget so a rung too heavy for this
   // device still completes (truncated — untraced rays show backdrop),
@@ -7720,7 +7727,8 @@ async function main(): Promise<void> {
       // place of the interrupted preview.
       while (
         (surfaceComputePreviewPending || completionDue) &&
-        !surfaceCaptureFlight
+        !surfaceCaptureFlight &&
+        !surfaceFocusLookup
       ) {
         if (surfaceBlockSwapDue()) {
           await new Promise(requestAnimationFrame);
@@ -7901,7 +7909,13 @@ async function main(): Promise<void> {
 
   async function runSurfaceComputeSettle(): Promise<void> {
     const renderer = surfaceComputeRenderer;
-    if (!renderer || surfaceComputeSettleFlight || surfaceCaptureFlight) return;
+    if (
+      !renderer ||
+      surfaceComputeSettleFlight ||
+      surfaceCaptureFlight ||
+      surfaceFocusLookup
+    )
+      return;
     surfaceComputeSettleFlight = true;
     surfaceComputeSettledRayCensus = null;
     surfaceLightingVisibility = null;
@@ -10963,6 +10977,79 @@ async function main(): Promise<void> {
     if (!spec) return { center: [0, 0, 0], radius: 1 };
     const { center, radius: frameRadius } = spec.frame;
     return { center: [center[0], center[1], center[2]], radius: frameRadius };
+  }
+
+  /** Make this place sharp, or the centre of the shape. */
+  function editSurfaceFocus(focus: Vec3 | undefined): void {
+    stopShows({ notify: true });
+    editSession.beginEdit("tweak");
+    state = setSurfaceFocus(state, focus);
+    // Like the sun's sliders: quick pictures first.
+    if (surfaceActive()) scene.setSurfaceParams(state.surface);
+    ui.updateLabels(state);
+  }
+
+  /** Ends the wait for a click that picks what is sharp, or null. */
+  let stopFocusPick: (() => void) | null = null;
+
+  function startFocusPick(): void {
+    endFocusPick();
+    stopFocusPick = waitForPick(scene.canvas, {
+      onPick: (across, up) => void pickSurfaceFocus(across, up),
+      onCancel: endFocusPick,
+    });
+    ui.setSurfaceFocusPicking("waiting");
+    // On a phone the panel lies over the picture.
+    if (state.panelOpen && window.innerWidth <= MOBILE_BREAKPOINT) {
+      state = setPanelOpen(state, false);
+      refreshUi();
+      ui.flashToast(FOCUS_HINTS.waiting);
+    }
+  }
+
+  function endFocusPick(): void {
+    stopFocusPick?.();
+    stopFocusPick = null;
+    ui.setSurfaceFocusPicking("off");
+  }
+
+  /** Make sharp what the picture shows at this place, from 0 to 1 across and
+   * up. A click on the backdrop leaves the wait on. */
+  async function pickSurfaceFocus(across: number, up: number): Promise<void> {
+    if (
+      surfaceFocusLookup ||
+      surfaceCaptureFlight ||
+      !surfaceActive() ||
+      !surfaceSession.hasFirstFrame
+    )
+      return;
+    const session = surfaceCompileToken;
+    let place: Vec3 | null;
+    surfaceFocusLookup = true;
+    try {
+      if (surfaceComputeRenderer) {
+        const spec = scene.surfaceComputeFrameSpec("full");
+        place = await surfaceComputeRenderer.placeAt(spec, [
+          Math.min(Math.floor(across * spec.width), spec.width - 1),
+          Math.min(Math.floor(up * spec.height), spec.height - 1),
+        ]);
+      } else {
+        place = await scene.surfacePlaceAt([2 * across - 1, 2 * up - 1]);
+      }
+    } finally {
+      surfaceFocusLookup = false;
+    }
+    if (session !== surfaceCompileToken || !surfaceActive()) return;
+    if (place !== null) {
+      endFocusPick();
+      editSurfaceFocus(place);
+      editSession.flush();
+      return;
+    }
+    ui.setSurfaceFocusPicking("missed");
+    if (!state.panelOpen) ui.flashToast(FOCUS_HINTS.missed);
+    // The lookup stopped whatever the pane was still drawing.
+    if (!surfaceSettled) scene.invalidate();
   }
 
   function refreshSurfaceLightGuides(): void {
@@ -15758,6 +15845,20 @@ async function main(): Promise<void> {
       if (phase === "commit") editSession.flush();
       ui.updateLabels(state);
     },
+    onSurfaceFocusDistance: (distance) => {
+      editSurfaceFocus(scene.surfaceFocusMovedTo(distance));
+    },
+    onSurfaceFocusSettled: () => {
+      editSession.flush();
+    },
+    onSurfaceFocusCentre: () => {
+      editSurfaceFocus(undefined);
+      editSession.flush();
+    },
+    onSurfaceFocusPick: (on) => {
+      if (on) startFocusPick();
+      else endFocusPick();
+    },
     onSurfaceLightingStarter: (id) => {
       void loadSceneSnapshot(
         createSurfaceLightingStarter(id),
@@ -16446,6 +16547,8 @@ async function main(): Promise<void> {
   }
 
   function tickRender(now: number, force: boolean): void {
+    if (stopFocusPick && !(surfaceActive() && state.surface.depthOfField))
+      endFocusPick();
     tickRenderModes(now, force);
     // Redraw the decorative image for the view just applied, in every mode.
     // Realtime only: a clip export follows the view in its own step, BEFORE
@@ -16572,6 +16675,7 @@ async function main(): Promise<void> {
       if (!surfaceCaptureFlight && scene.surfaceCompositeNeeded) {
         scene.presentSurfaceComposite();
       }
+      ui.setSurfaceFocusInView(scene.surfaceFocusInView);
       if (surfaceSession.hasFirstFrame) {
         // The interaction tier split (strips and all): an invalidated frame
         // traces the cheap preview immediately — a drag's first tick can
@@ -16587,7 +16691,7 @@ async function main(): Promise<void> {
         // spend seconds of GPU on an identical frame) and repaints the
         // preview otherwise; a recorded drag captures the preview frames the
         // user actually saw.
-        if (surfaceCaptureFlight) {
+        if (surfaceCaptureFlight || surfaceFocusLookup) {
           // A Save-PNG capture owns the tracer. It yields so its modal can
           // paint and its Cancel can be clicked, which means this tick runs
           // DURING the export — and every arm below would fight it (the

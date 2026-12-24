@@ -118,6 +118,44 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     expect(focus.depth).toBeCloseTo(6, 12);
   });
 
+  it("is sharp at the place the scene names, wherever the shape has its centre", () => {
+    const scene = bareScene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    camera.position.set(0, 0, 8);
+    camera.updateMatrixWorld();
+    Reflect.set(scene, "camera", camera);
+    Reflect.set(scene, "surfaceFocusBall", { center: [0, 0, 0], radius: 3 });
+    Reflect.set(scene, "surfaceComputeParams", { focus: [3, 0, 4] });
+
+    const focus = Reflect.apply(
+      Reflect.get(scene, "surfaceFocusPlane") as (...args: never[]) => {
+        depth: number;
+        ahead: number;
+      },
+      scene,
+      [],
+    );
+
+    // 4 in front of the camera and 3 to its side.
+    expect(focus.depth).toBeCloseTo(4, 12);
+    expect(focus.ahead).toBeCloseTo(4 / 5, 12);
+  });
+
+  it("traces again when the switch moves in real light, whose lens is in the picture", () => {
+    const scene = bareScene();
+    Reflect.set(scene, "surfaceDepthOfField", false);
+    Reflect.set(scene, "surfaceDisplayActive", true);
+    Reflect.set(scene, "surfacePresentation", null);
+    Reflect.set(scene, "renderNeeded", false);
+    Reflect.set(scene, "surfaceComputeActive", true);
+    Reflect.set(scene, "surfaceComputeParams", { realLight: {} });
+    Reflect.set(scene, "surfaceRealLightShare", 1);
+
+    scene.setSurfaceDepthOfField(true);
+
+    expect(scene.needsRender).toBe(true);
+  });
+
   it("re-presents retained metadata without touching the trace dirty bit", () => {
     const scene = bareScene();
     const blit = vi.fn();

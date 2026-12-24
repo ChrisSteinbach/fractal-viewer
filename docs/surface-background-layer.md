@@ -30,8 +30,8 @@ coc = clamp((cameraDepth - focusDepth) / enclosingBallRadius, -1, 1)
 byte = 128 + 127 * coc
 ```
 
-where `focusDepth` is the camera-forward projection of the active Surface
-enclosing-ball centre. Uncovered, exhausted, and not-yet-traced pixels use the
+where `focusDepth` is the camera-forward projection of the place the scene keeps
+sharp (`surface.focus`), or else of the active Surface enclosing-ball centre. Uncovered, exhausted, and not-yet-traced pixels use the
 far sentinel 255. The RGB contract and the trace-color terminal-status alpha
 are unchanged. Metadata is written whether the saved checkbox is on or off, so
 toggling the treatment or editing only the live background re-runs the bounded
@@ -121,6 +121,11 @@ The effect is enabled only when blitting to the canvas. Preview-to-settle seeds
 and supersample intermediates retain raw color and sidecar data, so the blur is
 never baked or applied twice. Presented alpha remains forced to 255; the
 tracer's status channels stay private.
+
+A picture in real light has the blur of a lens in it already
+(`docs/surface-real-light.md`, "Focus") and is not gathered. On a Timeline leg
+between the two lights the gather's largest radius goes by the share of the
+picture that is still in the ordinary light (`uDepthOfFieldShare`).
 
 ## Exact retained alternatives
 

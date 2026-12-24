@@ -26,8 +26,11 @@ import {
   REAL_LIGHT_EXACT_MIST_WGSL,
   REAL_LIGHT_MIST_PLACES_STILL,
 } from "../fractal/real-light-mist";
+import type { Vec3 } from "../fractal/types";
 import { JobPacer } from "./job-pacer";
+import { REAL_LIGHT_BLUR_JOBS, RealLightBlurs } from "./real-light-blur";
 import {
+  blurOf,
   floorHeight,
   RealLightCopies,
   type RealLightCopyPipelines,
@@ -36,6 +39,7 @@ import {
   type ShapeCopy,
 } from "./real-light-copy";
 import { RealLightJobs, type RealLightTimings } from "./real-light-jobs";
+import { lookAt } from "./real-light-levels";
 import { RealLightLit, type LitPipelines } from "./real-light-lit";
 import {
   litCellsAcross,
@@ -113,6 +117,7 @@ type Pipelines = RealLightCopyPipelines &
 export class RealLightCompute {
   private readonly jobs: RealLightJobs;
   private readonly copies: RealLightCopies;
+  private readonly blurs: RealLightBlurs;
   private readonly lit: RealLightLit;
   private readonly motion: RealLightMotion;
   private paths: Promise<GPUComputePipeline> | null = null;
@@ -123,7 +128,8 @@ export class RealLightCompute {
   constructor(device: GPUDevice, options: { balloon: boolean; mesh: boolean }) {
     this.jobs = new RealLightJobs(device);
     this.copies = new RealLightCopies(this.jobs, options);
-    this.lit = new RealLightLit(this.jobs, this.copies);
+    this.blurs = new RealLightBlurs(this.jobs, this.copies);
+    this.lit = new RealLightLit(this.jobs, this.copies, this.blurs);
     this.motion = new RealLightMotion(this.jobs, this.copies, this.lit);
     this.timings = this.jobs.timings;
   }
@@ -263,7 +269,14 @@ export class RealLightCompute {
   /** Sort the time of a picture from cells into its steps. */
   private sortTimes(): void {
     const { jobs, timings: t } = this;
-    t.lightMs = jobs.spent(["ask", "fill", "more", "haze", "gather"]);
+    t.lightMs = jobs.spent([
+      "ask",
+      "fill",
+      "more",
+      "haze",
+      "gather",
+      ...REAL_LIGHT_BLUR_JOBS,
+    ]);
     t.viewMs = jobs.spent(["view", "resolve"]);
     t.copyMs =
       Object.values(t.jobs).reduce((ms, job) => ms + job.ms, 0) -
@@ -296,6 +309,49 @@ export class RealLightCompute {
     if (!seen) return null;
     this.motion.rested(seen, view);
     return { copy, group0 };
+  }
+
+  /** The place that the only pixel of `view` shows, or null where there is
+   * nothing, and when `alive` said to stop. */
+  async look(
+    shape: RealLightShape,
+    view: RealLightView,
+    alive: () => boolean,
+  ): Promise<Vec3 | null> {
+    const { jobs, copies } = this;
+    const pipelines = await copies.prepare(shape.code);
+    if (!alive()) return null;
+    this.begin(shape, alive, true);
+    const copy = await copies.whole(shape, pipelines, true);
+    if (!copy) return null;
+    const group0 = copies.shapeGroup(shape, jobs.write("params", shape.params));
+    if (!(await copies.placeFloor(group0, pipelines, view, copy))) return null;
+    jobs.buffer("pixels", 16);
+    jobs.buffer("light", 16);
+    jobs.buffer("side", 8);
+    jobs.uniform("frame", REAL_LIGHT_FRAME_BYTES);
+    const group1 = copies.viewGroup({
+      frame: "frame",
+      pixels: "pixels",
+      light: "light",
+      side: "side",
+    });
+    copies.frameUniform("frame", view, copy, {
+      index: 0,
+      jitter: [0.5, 0.5],
+      weight: 1,
+      paths: 1,
+    });
+    if (!(await copies.look(pipelines, group0, group1, view))) return null;
+    const pixel = await jobs.read("pixels", 16);
+    await jobs.finishJobs();
+    if (!alive() || new Uint32Array(pixel)[3] >>> 30 === 0) return null;
+    const [t] = new Float32Array(pixel);
+    const at = ([0, 1] as const).map(
+      (a) => ((view.imageOffset[a] + 0.5) / view.imageExtent[a]) * 2 - 1,
+    );
+    const rd = lookAt(view.invProjView, at[0], at[1]);
+    return view.eye.map((e, a) => e + rd[a] * t) as Vec3;
   }
 
   /** One picture of a view that moves, or null when `alive` said to stop.
@@ -405,6 +461,11 @@ export class RealLightCompute {
     });
     const { views, passesPerView } = picture;
     const passes = views * passesPerView;
+    const lens = blurOf(picture, views);
+    // The reference leaves the lens to its camera positions alone.
+    const blur = lens && picture.exact ? { ...lens, far: 0 } : lens;
+    const blurred =
+      blur && blur.far > 0 ? await this.blurs.open(picture, blur) : null;
     const misty = picture.mist !== undefined && picture.mist > 0;
     const places = picture.exact ? 1 : REAL_LIGHT_MIST_PLACES_STILL;
     let air: GPUBindGroup | null = null;
@@ -415,12 +476,16 @@ export class RealLightCompute {
     for (let view = 0; view < views; view++) {
       const from = before + 2 * view * share;
       const jitter = picture.jitter(view);
-      copies.frameUniform("frame", picture, copy, {
-        index: view,
-        jitter,
-        weight: 1 / views,
-        paths,
-      });
+      const position = (): void =>
+        copies.frameUniform("frame", picture, copy, {
+          index: view,
+          view,
+          jitter,
+          weight: 1 / views,
+          paths,
+          blur,
+        });
+      position();
       const viewStart = performance.now();
       const seen = await jobs.part(from, share, () =>
         copies.look(pipelines, group0, group1, picture),
@@ -429,16 +494,18 @@ export class RealLightCompute {
       const lightStart = performance.now();
       t.viewMs += lightStart - viewStart;
       if (misty && !picture.exact && !air) {
-        air = await this.lit.air(pipelines, picture, copy, AIR_PATHS);
+        air = await this.lit.air(pipelines, picture, copy, AIR_PATHS, blur);
         if (!air) return null;
       }
       for (let i = 0; i < passesPerView; i++) {
         const pass = view * passesPerView + i;
         copies.frameUniform("frame", picture, copy, {
           index: pass,
+          view,
           jitter,
           weight: 1 / passes,
           paths,
+          blur,
         });
         const lit = await jobs.paced("light", tiles, (first, n) => {
           jobs.setJob({ first, total: tiles, across, steps });
@@ -459,8 +526,13 @@ export class RealLightCompute {
         t.passes = pass + 1;
         jobs.report(from + share * (1 + (i + 1) / passesPerView));
       }
+      if (blurred) {
+        position();
+        if (!(await blurred.sort(view === 0))) return null;
+      }
       t.lightMs += performance.now() - lightStart;
     }
+    if (blurred && !(await blurred.blend())) return null;
     await jobs.finishJobs();
     const frame = await this.readPicture(picture);
     return jobs.alive() ? frame : null;

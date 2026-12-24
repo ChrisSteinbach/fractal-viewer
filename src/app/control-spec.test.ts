@@ -2136,6 +2136,33 @@ describe("effects", () => {
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
     });
 
+    it("surfaceLensBlurSlider sets real light's lens in percent of the picture's height", () => {
+      const spec = specById("surfaceLensBlurSlider");
+      const base = initialState(true);
+      const real = {
+        ...base,
+        surface: { ...base.surface, realLight: { mist: 0.24 } },
+      };
+      expect(spec.read(real)).toBe("1.2");
+
+      const strong = applyScalarControl(real, spec, "4");
+      expect(strong.surface.realLight).toEqual({ mist: 0.24, blur: 0.04 });
+      const none = applyScalarControl(real, spec, "0");
+      expect(none.surface.realLight).toEqual({ mist: 0.24, blur: 0 });
+      // The usual blur is not written down.
+      const usual = applyScalarControl(strong, spec, "1.2");
+      expect(usual.surface.realLight).toEqual({ mist: 0.24 });
+      // Ordinary light has no such lens.
+      expect(applyScalarControl(base, spec, "4").surface).toBe(base.surface);
+
+      const fx = mockEffects();
+      spec.effect?.(strong, fx, real);
+      expect(fx.scene.setSurfaceParams).toHaveBeenCalledExactlyOnceWith(
+        strong.surface,
+      );
+      expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
+    });
+
     it("surfaceAntialiasSlider restarts active refinement after a genuine change", () => {
       const spec = specById("surfaceAntialiasSlider");
       const previous = {

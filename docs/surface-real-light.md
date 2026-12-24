@@ -13,12 +13,15 @@ read it from cells of space that keep it ("Moving pictures" below).
 | The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
 | Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there   |
 | Mist, and its CPU version                              | `real-light-mist.ts`, `real-light-mist-reference.ts` there     |
+| Focus blur, and its CPU version                        | `real-light-lens.ts`, `real-light-lens-reference.ts` there     |
 | What draws a picture: finished, moving, or of a clip   | `src/app/real-light-compute.ts`                                |
 | What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                    |
 | What makes the copy and traces camera rays             | `real-light-copy.ts`, `real-light-levels.ts`                   |
+| What blurs what is out of focus                        | `real-light-blur.ts`                                           |
 | What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`            |
 | Distances, colors, normals and floor tiles it asks for | `src/fractal/surface-de-gpu.ts`, the `realLight` entry library |
 | The switch                                             | `src/app/surface-lighting-controls.ts`, `surface.realLight`    |
+| What is sharp, and picking it                          | `surface-focus.ts`, `-controls.ts`, `canvas-pick.ts`           |
 | The checks                                             | the last section                                               |
 
 ## Why it works this way
@@ -227,6 +230,89 @@ beyond its steady change, over seven frames of a clip at 960 x 600, with mist at
 | A room in the 4D sponge, the same two | 2.4 / 2.8        | 2.2 / 1.3  |
 
 Where a lamp's halo is all there is to see, a pixel jumps by 0.04.
+
+### Focus
+
+With **Depth of Field** on, this light has a camera with a real lens. What is
+nearer or further than the sharp place blurs, and past a blurred edge shows what
+one side of the lens can see behind it. The ordinary light keeps its own blur,
+which smears a finished picture by its depth.
+
+- **What is sharp** is `surface.focus`, a place in displayed space, and the same
+  for both lights. Absent is the centre of the shape, as ever. It is picked by
+  clicking or tapping the picture, or set by its distance. Everything as far ahead
+  of the camera as that place is sharp. It stays where it is while the camera
+  moves, and in 4D the shape turns through it. A place on the shape itself would
+  leave the slice after a small turn, and nothing in the picture would be sharp.
+- **How much it blurs** is `realLight.blur`: the radius of the disc that a point
+  infinitely far off turns into, as a share of the picture's height. So a view and
+  the same view closer up are blurred alike. Absent is 0.012, as much as the
+  ordinary light can blur, and 0.05 is the most. From 0.03 on it looks like a
+  macro photo.
+- **The lens closes while the camera flies past the sharp place**
+  (`realLightLensOpen`), from where it sees it 73° beside the way ahead. There is no
+  sharp plane behind a camera, and else the whole picture would turn sharp from
+  one frame to the next.
+- **On the Timeline** the sharp place moves in a straight line from one keyframe to
+  the next, and the strength of the blur changes evenly. A keyframe without a place
+  of its own counts as the centre of its shape. On the way to or from the ordinary
+  light each of the two pictures keeps its own blur.
+
+How it is drawn (`real-light-lens.ts`):
+
+1. **Every camera position looks from another point of the lens** and aims at where
+   the pixel's ray meets the sharp plane. Light, mist and cells work as without.
+2. **A few positions are enough, because pixels share them.** The light of each goes
+   into one of five layers: strong and mild blur in front, what is sharp, mild and
+   strong blur behind. At the end every point of a blurred layer is spread over a
+   disc. It is a share of the point's own blur, 1.6 divided by the root of the number
+   of positions. Then the layers are put together from front to back. What is sharp
+   is never touched.
+3. **A finished picture has twice the positions** it has without a lens, 8 at least,
+   and no more light paths. A clip has its 8. A moving view has one, the middle of the
+   lens: all its blur comes from the discs, and what a blurred edge hides is filled in
+   from around it.
+4. **Strong blur is worked out in cells** of 2, 4 or 8 pixels and blended in between.
+   More blur takes hardly longer.
+5. **A band of a saved picture** is traced with more rows on either side, as far as
+   the blur reaches. It is the same as in one piece then, byte for byte.
+
+**How close it is** to the plain mean of 1,024 positions, which is what a real lens
+does. MEASURED at 600 x 375 with a blur of 0.04, the root of the mean square in
+levels of 255. "Plain" is what 16 positions make without layers:
+
+| Scene                               | Plain | Finished | A clip | Moving |
+| ----------------------------------- | ----: | -------: | -----: | -----: |
+| Menger Sponge                       |   2.5 |      1.5 |    2.7 |    5.2 |
+| Menger cathedral, two lamps         |   5.2 |      1.5 |    3.9 |    4.1 |
+| The same, sharp further in          |   5.9 |      1.6 |    2.9 |    7.9 |
+| Inside the Hyper-Menger Sponge (4D) |  12.8 |      4.5 |    6.9 |   10.3 |
+| The same, sharp further in          |  16.4 |      3.9 |    5.8 |   12.7 |
+
+What is left sits around small bright glints. A lens turns each into a disc with a
+clean edge, and a few positions make a softer one.
+
+**What it takes.** MEASURED on an RX 7900 XTX in Chrome, 1600 x 1000, medians of
+five, in ms: without a lens, with a blur of 0.012, and with one of 0.04. A finished
+picture pays for its camera rays, of which there are twice as many:
+
+| Scene                               | Finished             | A clip's frame     | Moving          |
+| ----------------------------------- | -------------------- | ------------------ | --------------- |
+| Menger Sponge                       | 971 / 1305 / 1364    | 231 / 243 / 260    | 70 / 71 / 80    |
+| Hyper-Menger Sponge (4D)            | 512 / 800 / 774      | 86 / 85 / 84       | 27 / 26 / 26    |
+| Menger cathedral, two lamps         | 3713 / 4430 / 4890   | 347 / 410 / 484    | 99 / 106 / 101  |
+| Inside the Hyper-Menger Sponge (4D) | 5296 / 10296 / 12174 | 1648 / 2082 / 2508 | 165 / 166 / 166 |
+
+**Blurred pictures are calmer.** MEASURED on seven pictures of a slow camera move at
+960 x 600, without a lens and with a blur of 0.03 to 0.04: how much a pixel jumps
+beyond its steady change, in levels of 255 ("Shimmer" below):
+
+| Scene                               | Moving view  | A clip      |
+| ----------------------------------- | ------------ | ----------- |
+| Menger Sponge                       | 2.62 / 0.83  | 1.21 / 0.45 |
+| Hyper-Menger Sponge (4D)            | 0.45 / 0.16  | 0.20 / 0.07 |
+| Menger cathedral, two lamps         | 9.02 / 1.31  | 5.08 / 0.85 |
+| Inside the Hyper-Menger Sponge (4D) | 13.08 / 2.52 | 9.72 / 1.86 |
 
 ## Moving pictures
 
@@ -656,6 +742,17 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   evenly over two bounces at once gained nothing that could be measured.
 - **One factor for the light that rough metal loses.** Right head on, it made the
   rims of dull metal up to twice too bright.
+- **Focus blur from more camera positions alone.** 96 took 2.1 s on the Menger
+  Sponge at 1200 x 750 and 18 to 25 s inside the 4D sponge. Some 300 are needed until
+  no grain shows: inside the 4D sponge the plain mean of 32 was still 10.5 levels
+  off, and 16 in layers are 5.3.
+- **Three or seven layers instead of five.** All came out within 0.4 levels of each
+  other. With five, strong blur has layers of its own that can be coarse.
+- **Discs of another size.** A share of 0.15, 0.25, 0.35 and 0.5 of the blur, for 16
+  positions, left the 4D sponge 7.5, 6.0, 5.3 and 5.3 levels off and the cathedral
+  2.5, 2.2, 2.2 and 2.5. Less shows grain, and more smears what lies behind edges.
+- **Random points of a disc** instead of all in it. With 16 of them inside the 4D
+  sponge, sharp further in, pictures were 6.8 levels off, and 4.6 with all.
 - **Another share for the sharp ray of polished metal in a moving view.** With all
   of it, two thirds, a third and none, the gold sponge was 5.7, 5.4, 6.8 and 8.4
   levels off the finished picture in blocks of 4 x 4 pixels, and the copper one
@@ -668,7 +765,10 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   with the square of its distance, the inside of a white ball adds up its
   bounces as the formula says. `real-light-mist-reference.test.ts` does it for
   mist: under a uniform sky it does not show, and the shadow of a ball and the
-  halo of a lamp are what 4,000 steps along the ray add up to.
+  halo of a lamp are what 4,000 steps along the ray add up to. And
+  `real-light-lens-reference.test.ts` does it for the lens: rays from all over it
+  meet where things are sharp, a far point becomes a disc that keeps its light,
+  and a sharp edge stays clean in front of a blurred wall.
 - `npm run bench:gpu` (`-- --real-light-only` alone) holds the GPU to the CPU,
   in CI on a software GPU as well. A made-up shape goes through every pass, part
   by part: the grid, the copy, the floor, what the camera sees and its light
@@ -687,7 +787,7 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | The floor's color                            | 2e-4   | 1e-3  |
   | Pixels where the camera sees something else  | 0.7%   | 2%    |
   | A picture's mean light                       | 0.02%  | 0.06% |
-  | Single pixels                                | 0.04%  | 0.12% |
+  | Single pixels                                | 0.05%  | 0.12% |
   | Paths a grainy block gets in its next pass   | 0      | 3%    |
   | A distance found by a search                 | 2.4e-5 | 1e-4  |
   | The same through a swirl (the device's sine) | 0.5%   | 2%    |
@@ -707,6 +807,8 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   | and of its single pixels                     | 0.17%  | 0.4%  |
   | Pixels whose mist is off by 2% or more       | 0.4%   | 1%    |
   | Places in mist that have no lit cell to read | 3.2%   | 6.5%  |
+  | The light of a blurred picture               | 0.01%  | 0.04% |
+  | and of its single pixels                     | 0.02%  | 0.06% |
 
   Half floats rounded down make 0.03% of a picture's light by themselves. The
   metal of a thin slit counts on its own: it is eight pixels. A finished picture
@@ -714,17 +816,27 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   over the few places of the others that have none. In a picture of 48 x 32 pixels
   those are many.
 
-  It takes 8 s on the card and 56 s on SwiftShader. Fourteen deliberate breaks
-  of the searches: thirteen are caught, and the other one is harmless. Nine of
-  the search by boxes: seven are caught. Of the others, one changes none of
-  20,000 distances and one leaves out blocks of a 20,000th of the shape. Five of
-  the exact starts: four are caught, and the fifth changes the light by 0.05%.
-  Twelve of the light on metal and the extra paths: all are caught. Twenty-six
-  of the lit cells and the moving rays: twenty-two are caught. Three of the
-  others change the light by less than 0.05%: cells behind a wall fade out a
-  tenth of a cell further on, and mirrored cells are larger or smaller. The last
-  one needs a mirror that shows the inside of a narrow hole in the sun. Twelve of
-  the mist: all are caught.
+  A lens is checked in two parts (`gpu-bench/real-light-lens.ts`): what each camera
+  position sees through it, which has to keep the limits of a sharp picture, and
+  the blurred picture made of what they saw. In these scenes everything has
+  something like it next to it, and mistakes at the edge of a disc went unnoticed.
+  So the second part also gets pictures that are made up, of single bright dots
+  at every distance.
+
+  It takes 10 s on the card and 70 s on SwiftShader. The lens is two and twelve of
+  those. Fourteen deliberate breaks of the searches: thirteen are caught, and the
+  other one is harmless. Nine of the search by boxes: seven are caught. Of the
+  others, one changes none of 20,000 distances and one leaves out blocks of a
+  20,000th of the shape. Five of the exact starts: four are caught, and the fifth
+  changes the light by 0.05%. Twelve of the light on metal and the extra paths:
+  all are caught. Twenty-six of the lit cells and the moving rays: twenty-two are
+  caught. Three of the others change the light by less than 0.05%: cells behind a
+  wall fade out a tenth of a cell further on, and mirrored cells are larger or
+  smaller. The last one needs a mirror that shows the inside of a narrow hole in
+  the sun. Twelve of the mist: all are caught. Twenty-eight of the lens:
+  twenty-seven are caught. The other one looks at the mist from the middle of the
+  lens. In two misty pictures it changes a pixel by 0.1 and 0.35 levels of 255 on
+  average, and by 7 at most.
 
 - `real-light-gpu.test.ts` and `node scripts/surface-real-light.verify.mjs`,
   which holds the built app to all of the above (`docs/gates.md`).

@@ -1,10 +1,12 @@
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
+import { realLightLensBlur } from "../fractal/real-light";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
 } from "../fractal/surface-lighting";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
+import type { Vec3 } from "../fractal/types";
 import { initialState } from "./state";
 import type { AppState, SurfaceParams } from "./state";
 import { surfaceLookMorph, surfaceLookOf } from "./surface-look-morph";
@@ -19,6 +21,12 @@ function stateWith(
   return { ...base, ...overrides, surface: { ...base.surface, ...surface } };
 }
 
+/** Two shapes with their middle at the origin. */
+const AT_ORIGIN: [Vec3, Vec3] = [
+  [0, 0, 0],
+  [0, 0, 0],
+];
+
 /** The default two-light rig with light 0 edited. */
 function rigWith(edit: Partial<SurfaceLighting["lights"][0]>): SurfaceLighting {
   const rig = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
@@ -30,7 +38,7 @@ describe("surfaceLookMorph endpoints", () => {
   it("returns each endpoint by reference, and past them", () => {
     const from = surfaceLookOf(stateWith({}, { ambient: 0 }));
     const to = surfaceLookOf(stateWith({}, { ambient: 1 }));
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0)).toBe(from);
     expect(look(-0.5)).toBe(from);
@@ -68,7 +76,7 @@ describe("surfaceLookMorph numbers", () => {
       ),
     );
 
-    const quarter = surfaceLookMorph(from, to)(0.25).surface;
+    const quarter = surfaceLookMorph(from, to, AT_ORIGIN)(0.25).surface;
 
     expect(quarter.lightElevation).toBeCloseTo(20, 12);
     expect(quarter.ambient).toBeCloseTo(0.25, 12);
@@ -84,20 +92,18 @@ describe("surfaceLookMorph numbers", () => {
 
     // 170 -> -170 is +20 through 180, so a quarter of the way is 175; the
     // raw numeric lerp would swing back through 85.
-    expect(surfaceLookMorph(from, to)(0.25).surface.lightAzimuth).toBeCloseTo(
-      175,
-      9,
-    );
+    expect(
+      surfaceLookMorph(from, to, AT_ORIGIN)(0.25).surface.lightAzimuth,
+    ).toBeCloseTo(175, 9);
   });
 
   it("wraps the azimuth back into the panel's range past 180", () => {
     const from = surfaceLookOf(stateWith({}, { lightAzimuth: 170 }));
     const to = surfaceLookOf(stateWith({}, { lightAzimuth: -170 }));
 
-    expect(surfaceLookMorph(from, to)(0.75).surface.lightAzimuth).toBeCloseTo(
-      -175,
-      9,
-    );
+    expect(
+      surfaceLookMorph(from, to, AT_ORIGIN)(0.75).surface.lightAzimuth,
+    ).toBeCloseTo(-175, 9);
   });
 
   it("lerps the fog's density and strength, and its tint as sRGB", () => {
@@ -108,7 +114,7 @@ describe("surfaceLookMorph numbers", () => {
       stateWith({ fogDensity: 3, fogTint: "#ffffff", fogTintStrength: 1 }),
     );
 
-    const mid = surfaceLookMorph(from, to)(0.5);
+    const mid = surfaceLookMorph(from, to, AT_ORIGIN)(0.5);
 
     expect(mid.fogDensity).toBeCloseTo(2, 12);
     expect(mid.fogTint).toEqual([0.5, 0.5, 0.5]);
@@ -131,7 +137,7 @@ describe("surfaceLookMorph numbers", () => {
       }),
     );
 
-    const mid = surfaceLookMorph(from, to)(0.5);
+    const mid = surfaceLookMorph(from, to, AT_ORIGIN)(0.5);
 
     expect(mid.balloonRadius).toBeCloseTo(1.6, 12);
     expect(mid.balloonTint).toEqual([0.5, 0, 0.5]);
@@ -153,7 +159,7 @@ describe("surfaceLookMorph switches", () => {
         { colorSource: "radius", floorPattern: "checker", depthOfField: true },
       ),
     );
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).surface).toMatchObject({
       colorSource: "height",
@@ -172,7 +178,7 @@ describe("surfaceLookMorph switches", () => {
     const to = surfaceLookOf(
       stateWith({}, { antialiasSamples: 32, floorPaletteTie: true }),
     );
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).surface.antialiasSamples).toBe(8);
     expect("floorPaletteTie" in look(0.49).surface).toBe(false);
@@ -192,7 +198,7 @@ describe("surfaceLookMorph color ramp", () => {
     const a = buildPaletteLUT("spectrum");
     const b = buildPaletteLUT("ember");
 
-    const mid = surfaceLookMorph(from, to)(0.5).colorLUT;
+    const mid = surfaceLookMorph(from, to, AT_ORIGIN)(0.5).colorLUT;
 
     expect(mid).not.toBeNull();
     for (const i of [0, 1, 2, 300, 765, 766, 767]) {
@@ -205,7 +211,7 @@ describe("surfaceLookMorph color ramp", () => {
       stateWith({}, { colorSource: "palette", paletteId: "spectrum" }),
     );
     const to = surfaceLookOf(stateWith({}, { colorSource: "height" }));
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).colorLUT).toBe(from.colorLUT);
     expect(look(0.5).colorLUT).toBe(to.colorLUT);
@@ -221,7 +227,9 @@ describe("surfaceLookMorph color ramp", () => {
       stateWith({}, { colorSource: "palette", paletteId: "spectrum" }),
     );
 
-    expect(surfaceLookMorph(from, to)(0.3).colorLUT).toBe(from.colorLUT);
+    expect(surfaceLookMorph(from, to, AT_ORIGIN)(0.3).colorLUT).toBe(
+      from.colorLUT,
+    );
   });
 
   it("blends two concrete balloon palettes entry-wise", () => {
@@ -230,7 +238,7 @@ describe("surfaceLookMorph color ramp", () => {
     const a = buildPaletteLUT("sunset");
     const b = buildPaletteLUT("lagoon");
 
-    const quarter = surfaceLookMorph(from, to)(0.25).balloonLUT;
+    const quarter = surfaceLookMorph(from, to, AT_ORIGIN)(0.25).balloonLUT;
 
     expect(quarter?.[100]).toBeCloseTo(
       (a?.[100] ?? NaN) * 0.75 + (b?.[100] ?? NaN) * 0.25,
@@ -241,7 +249,7 @@ describe("surfaceLookMorph color ramp", () => {
   it("switches the balloon palette at the midpoint when one end inherits", () => {
     const from = surfaceLookOf(stateWith({ balloonPaletteId: "inherit" }));
     const to = surfaceLookOf(stateWith({ balloonPaletteId: "lagoon" }));
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).balloonLUT).toBeNull();
     expect(look(0.5).balloonLUT).toBe(to.balloonLUT);
@@ -260,7 +268,7 @@ describe("surfaceLookMorph lighting rig", () => {
       ),
     );
 
-    const rig = surfaceLookMorph(from, to)(0.5).surface.lighting;
+    const rig = surfaceLookMorph(from, to, AT_ORIGIN)(0.5).surface.lighting;
 
     expect(rig?.lights[0].intensity).toBeCloseTo(40, 9);
     expect(rig?.specular).toBeCloseTo((0.18 + 0.5) / 2, 9);
@@ -274,8 +282,8 @@ describe("surfaceLookMorph lighting rig", () => {
       stateWith({}, { lighting: rigWith({ normal: [0, 0, 1] }) }),
     );
 
-    const normal = surfaceLookMorph(from, to)(0.5).surface.lighting?.lights[0]
-      .normal;
+    const normal = surfaceLookMorph(from, to, AT_ORIGIN)(0.5).surface.lighting
+      ?.lights[0].normal;
 
     // Halfway between +x and +z is 45 degrees: equal x and z. Lerping the
     // authored vectors would land at [2, 0, 0.5], nearer to +x.
@@ -287,7 +295,7 @@ describe("surfaceLookMorph lighting rig", () => {
     const one = { ...two, lights: two.lights.slice(0, 1) };
     const from = surfaceLookOf(stateWith({}, { lighting: two }));
     const to = surfaceLookOf(stateWith({}, { lighting: one }));
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).surface.lighting).toBe(two);
     expect(look(0.5).surface.lighting).toBe(one);
@@ -298,7 +306,11 @@ describe("surfaceLookMorph lighting rig", () => {
     const to = stateWith({}, { realLight: { exposure: 2 } });
     const classic = surfaceLookOf(stateWith()).exposure;
 
-    const look = surfaceLookMorph(surfaceLookOf(from), surfaceLookOf(to));
+    const look = surfaceLookMorph(
+      surfaceLookOf(from),
+      surfaceLookOf(to),
+      AT_ORIGIN,
+    );
 
     const [dark, middle, bright] = [0, 0.5, 1].map((t) => look(t).exposure);
     expect(dark).not.toEqual(classic);
@@ -310,7 +322,7 @@ describe("surfaceLookMorph lighting rig", () => {
   it("fades real light in where only the arrival has it", () => {
     const from = surfaceLookOf(stateWith());
     const to = surfaceLookOf(stateWith({}, { realLight: {} }));
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0).realLight).toBe(0);
     expect(look(0).surface.realLight).toBeUndefined();
@@ -322,7 +334,7 @@ describe("surfaceLookMorph lighting rig", () => {
   it("fades real light out where only the departure has it", () => {
     const from = surfaceLookOf(stateWith({}, { realLight: {} }));
     const to = surfaceLookOf(stateWith());
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.75).realLight).toBe(0.25);
     expect(look(0.75).surface.realLight).toEqual({});
@@ -332,7 +344,7 @@ describe("surfaceLookMorph lighting rig", () => {
   it("lets mist come up from clear air, and leaves the ends as they are", () => {
     const clear = surfaceLookOf(stateWith({}, { realLight: {} }));
     const misty = surfaceLookOf(stateWith({}, { realLight: { mist: 0.4 } }));
-    const look = surfaceLookMorph(clear, misty);
+    const look = surfaceLookMorph(clear, misty, AT_ORIGIN);
 
     expect(look(0).surface.realLight).toEqual({});
     expect(look(0.5).surface.realLight?.mist).toBeCloseTo(0.2);
@@ -342,7 +354,7 @@ describe("surfaceLookMorph lighting rig", () => {
   it("brings mist along with real light, at its full strength", () => {
     const plain = surfaceLookOf(stateWith());
     const misty = surfaceLookOf(stateWith({}, { realLight: { mist: 0.4 } }));
-    const look = surfaceLookMorph(plain, misty);
+    const look = surfaceLookMorph(plain, misty, AT_ORIGIN);
 
     expect(look(0.25).realLight).toBe(0.25);
     expect(look(0.25).surface.realLight).toEqual({ mist: 0.4 });
@@ -354,7 +366,7 @@ describe("surfaceLookMorph lighting rig", () => {
     const to = surfaceLookOf(
       stateWith({}, { lighting: { ...rig, exposure: 2 } }),
     );
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0).exposure).toBeNull();
     expect(look(0.25).exposure).toEqual({ gain: 4, amount: 0.25 });
@@ -367,14 +379,148 @@ describe("surfaceLookMorph lighting rig", () => {
       stateWith({}, { lighting: rigWith({ intensity: 50 }) }),
     );
 
-    expect(surfaceLookMorph(from, to)(0.5).exposure).toBeNull();
+    expect(surfaceLookMorph(from, to, AT_ORIGIN)(0.5).exposure).toBeNull();
   });
 
   it("keeps a classic document's absent rig absent", () => {
     const from = surfaceLookOf(stateWith({}, { ambient: 0 }));
     const to = surfaceLookOf(stateWith({}, { ambient: 1 }));
 
-    expect("lighting" in surfaceLookMorph(from, to)(0.5).surface).toBe(false);
+    expect(
+      "lighting" in surfaceLookMorph(from, to, AT_ORIGIN)(0.5).surface,
+    ).toBe(false);
+  });
+});
+
+describe("surfaceLookMorph focus", () => {
+  it("moves the focus from one end's place to the other's", () => {
+    const from = surfaceLookOf(
+      stateWith({}, { depthOfField: true, focus: [1, 0, 0] }),
+    );
+    const to = surfaceLookOf(
+      stateWith({}, { depthOfField: true, focus: [3, 2, 0] }),
+    );
+
+    const quarter = surfaceLookMorph(from, to, AT_ORIGIN)(0.25).surface;
+
+    expect(quarter.focus).toEqual([1.5, 0.5, 0]);
+  });
+
+  it("starts at the centre of the shape where the departure picked nothing", () => {
+    const from = surfaceLookOf(stateWith({}, { depthOfField: true }));
+    const to = surfaceLookOf(
+      stateWith({}, { depthOfField: true, focus: [2, 2, 2] }),
+    );
+
+    const look = surfaceLookMorph(from, to, [
+      [0, 1, 0],
+      [9, 9, 9],
+    ]);
+
+    expect(look(0.5).surface.focus).toEqual([1, 1.5, 1]);
+  });
+
+  it("stays with the centre of the shape where neither end picked anything", () => {
+    const from = surfaceLookOf(stateWith({}, { depthOfField: true }));
+    const to = surfaceLookOf(stateWith({}, { depthOfField: true }));
+
+    const { surface } = surfaceLookMorph(from, to, AT_ORIGIN)(0.25);
+
+    expect("focus" in surface).toBe(false);
+  });
+
+  it("is there from the start where only the arrival is blurred at all", () => {
+    const from = surfaceLookOf(stateWith({}, { focus: [9, 9, 9] }));
+    const to = surfaceLookOf(
+      stateWith({}, { depthOfField: true, focus: [1, 2, 3] }),
+    );
+
+    const { surface } = surfaceLookMorph(from, to, AT_ORIGIN)(0.25);
+
+    expect(surface.focus).toEqual([1, 2, 3]);
+  });
+});
+
+describe("surfaceLookMorph lens blur", () => {
+  /** What a leg draws at `t`: how far its lens blurs what is in real light,
+   * how much of the picture that is, and the blur of the rest. */
+  const blursOf = (
+    from: Partial<SurfaceParams>,
+    to: Partial<SurfaceParams>,
+    t: number,
+  ): { lens: number; share: number; ordinary: number } => {
+    const look = surfaceLookMorph(
+      surfaceLookOf(stateWith({}, from)),
+      surfaceLookOf(stateWith({}, to)),
+      AT_ORIGIN,
+    )(t);
+    return {
+      lens: realLightLensBlur(look.surface),
+      share: look.realLight,
+      ordinary: look.surface.depthOfField ? look.ordinaryBlur : 0,
+    };
+  };
+
+  it("opens the lens slowly from a scene that is sharp all over", () => {
+    const sharp = { realLight: {} };
+    const blurred = { realLight: { blur: 0.04 }, depthOfField: true };
+
+    expect(blursOf(sharp, blurred, 0.25).lens).toBeCloseTo(0.01, 12);
+    expect(blursOf(blurred, sharp, 0.25).lens).toBeCloseTo(0.03, 12);
+  });
+
+  it("goes from the usual blur to a strong one", () => {
+    const usual = { realLight: {}, depthOfField: true };
+    const strong = { realLight: { blur: 0.036 }, depthOfField: true };
+
+    expect(blursOf(usual, strong, 0.5).lens).toBeCloseTo(0.024, 12);
+  });
+
+  it("leaves a lens that is the same at both ends as it is", () => {
+    const usual = stateWith({}, { realLight: {}, depthOfField: true });
+
+    const { surface } = surfaceLookMorph(
+      surfaceLookOf(usual),
+      surfaceLookOf(usual),
+      AT_ORIGIN,
+    )(0.5);
+
+    expect(surface.realLight).toEqual({});
+    expect(surface.depthOfField).toBe(true);
+  });
+
+  it("keeps real light's lens as it fades out to a sharp ordinary scene", () => {
+    const real = { realLight: { blur: 0.03 }, depthOfField: true };
+
+    expect(blursOf(real, {}, 0.75)).toEqual({
+      lens: 0.03,
+      share: 0.25,
+      ordinary: 0,
+    });
+  });
+
+  it("keeps the ordinary blur as it fades out to a sharp scene in real light", () => {
+    const ordinary = { depthOfField: true };
+
+    expect(blursOf(ordinary, { realLight: {} }, 0.75)).toEqual({
+      lens: 0,
+      share: 0.75,
+      ordinary: 1,
+    });
+  });
+
+  it("switches at the middle where real light cannot be drawn", () => {
+    const from = stateWith({}, { realLight: {} });
+    const to = stateWith({}, { realLight: {}, depthOfField: true });
+
+    const look = surfaceLookMorph(
+      surfaceLookOf(from, false),
+      surfaceLookOf(to, false),
+      AT_ORIGIN,
+    );
+
+    expect(look(0.49).surface.depthOfField).toBe(false);
+    expect(look(0.5).surface.depthOfField).toBe(true);
   });
 });
 
@@ -394,7 +540,7 @@ describe("surfaceLookMorph pentagrid floor", () => {
     );
 
     const grid = resolveFloorPentagrid(
-      surfaceLookMorph(from, to)(0.75).surface.floorPentagrid,
+      surfaceLookMorph(from, to, AT_ORIGIN)(0.75).surface.floorPentagrid,
     );
 
     // 0.95 -> 0.05 is +0.1 across 1, and 70 -> 2 is +4 across 72: three
@@ -408,7 +554,8 @@ describe("surfaceLookMorph pentagrid floor", () => {
     const from = surfaceLookOf(stateWith({}, {}));
     const to = surfaceLookOf(stateWith({}, { floorPentagrid: { grout: 3 } }));
 
-    const grid = surfaceLookMorph(from, to)(0.5).surface.floorPentagrid;
+    const grid = surfaceLookMorph(from, to, AT_ORIGIN)(0.5).surface
+      .floorPentagrid;
 
     // The default grout is 1.
     expect(grid?.grout).toBeCloseTo(2, 12);
@@ -427,7 +574,7 @@ describe("surfaceLookMorph pentagrid floor", () => {
         { floorPentagrid: { colorRule: "height", palette: "marine" } },
       ),
     );
-    const look = surfaceLookMorph(from, to);
+    const look = surfaceLookMorph(from, to, AT_ORIGIN);
 
     expect(look(0.49).surface.floorPentagrid).toMatchObject({
       colorRule: "grey",
@@ -443,9 +590,9 @@ describe("surfaceLookMorph pentagrid floor", () => {
     const from = surfaceLookOf(stateWith({}, { ambient: 0 }));
     const to = surfaceLookOf(stateWith({}, { ambient: 1 }));
 
-    expect("floorPentagrid" in surfaceLookMorph(from, to)(0.5).surface).toBe(
-      false,
-    );
+    expect(
+      "floorPentagrid" in surfaceLookMorph(from, to, AT_ORIGIN)(0.5).surface,
+    ).toBe(false);
   });
 });
 

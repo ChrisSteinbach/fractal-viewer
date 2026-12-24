@@ -45,6 +45,7 @@ import {
   REAL_LIGHT_TAP_CELLS,
   REAL_LIGHT_TOUCH_CELLS,
   REAL_LIGHT_UNDER_CELLS,
+  type RealLightBlur,
   type RealLightGrid,
   type RealLightRig,
 } from "./real-light";
@@ -170,6 +171,20 @@ struct RealLightFrame {
   mist: f32,
   mistEnd: f32,
   airWide: f32,
+  // Which of a picture's camera positions this is, from 0 on.
+  view: u32,
+  // A lens: which way it looks, its radius, or 0 for a single point, and how
+  // far off, along that way, things are sharp.
+  ahead: vec3f,
+  lens: f32,
+  focus: f32,
+  // How far it blurs what is infinitely far off, in pixels, or 0 for not at
+  // all; what share of its blur a point is spread over, and at most how far;
+  // and how many pixels a coarse cell has.
+  blur: f32,
+  spread: f32,
+  largest: f32,
+  coarse: u32,
 }
 struct RealLightJob {
   first: u32,
@@ -243,11 +258,76 @@ fn rlPixelOf(tile: u32, local: vec2u) -> vec2u {
   return vec2u(i % job.across, i / job.across) * ${REAL_LIGHT_TILE}u + local;
 }
 
-fn rlViewRay(px: vec2u) -> vec3f {
+fn rlHash(x: u32) -> u32 {
+  let v = x * 747796405u + 2891336453u;
+  let w = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+fn rlSequence(start: u32, i: u32, step: u32) -> f32 {
+  return f32((start + i * step) >> 8u) / 16777216.0;
+}
+// Two directions square to n and to each other, and n.
+fn rlBasis(n: vec3f) -> mat3x3f {
+  let s = select(-1.0, 1.0, n.z >= 0.0);
+  let a = -1.0 / (s + n.z);
+  let b = n.x * n.y * a;
+  return mat3x3f(
+    vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x),
+    vec3f(b, s + n.y * n.y * a, -n.y),
+    n
+  );
+}
+// The number of a pixel in the whole picture, which its random numbers start
+// from: a band of a large picture then draws the numbers the whole would.
+fn rlPixelNumber(px: vec2u) -> u32 {
+  let whole = vec2u(vec2f(px) + rl.imageOffset);
+  return whole.y * u32(rl.imageExtent.x) + whole.x;
+}
+
+// Evenly spread points in a square, in a random order that keeps every run of
+// 2, 4, 8 and so on of them evenly spread (Sobol points, Owen scrambled).
+fn rlScramble(x: u32, seed: u32) -> u32 {
+  var v = reverseBits(x) + seed;
+  v ^= v * 0x6c50b47cu;
+  v ^= v * 0xb82f1e52u;
+  v ^= v * 0xc7afe638u;
+  v ^= v * 0x8d22f6e6u;
+  return reverseBits(v);
+}
+fn rlSpreadPoint(i: u32, seed: u32) -> vec2f {
+  let at = rlScramble(i, seed);
+  var y = 0u;
+  var column = 0x80000000u;
+  for (var rest = at; rest != 0u; rest >>= 1u) {
+    y ^= select(0u, column, (rest & 1u) != 0u);
+    column ^= column >> 1u;
+  }
+  let p = vec2u(
+    rlScramble(reverseBits(at), rlHash(seed)),
+    rlScramble(y, rlHash(seed + 1u))
+  );
+  return vec2f(p >> vec2u(8u)) / 16777216.0;
+}
+struct RealLightRay {
+  ro: vec3f,
+  rd: vec3f,
+}
+// A pixel's ray at this camera position. With a lens it starts anywhere on the
+// lens, and all of them meet where things are sharp.
+fn rlCamera(px: vec2u) -> RealLightRay {
   let ndc = (vec2f(px) + rl.imageOffset + rl.jitter) / rl.imageExtent * 2.0 - 1.0;
   let nearP = rl.invProjView * vec4f(ndc, -1.0, 1.0);
   let farP = rl.invProjView * vec4f(ndc, 1.0, 1.0);
-  return normalize(farP.xyz / farP.w - nearP.xyz / nearP.w);
+  let rd = normalize(farP.xyz / farP.w - nearP.xyz / nearP.w);
+  if (rl.lens <= 0.0) {
+    return RealLightRay(rl.eye, rd);
+  }
+  let point = rlSpreadPoint(rl.view, rlHash(rlPixelNumber(px) * 3u + 29u));
+  let r = rl.lens * sqrt(point.x);
+  let turn = 6.2831853 * point.y;
+  let on = rlBasis(rl.ahead) * vec3f(r * cos(turn), r * sin(turn), 0.0);
+  let sharp = rd * (rl.focus / dot(rd, rl.ahead));
+  return RealLightRay(rl.eye + on, normalize(sharp - on));
 }
 
 fn rlInverse(rd: vec3f) -> vec3f {
@@ -326,9 +406,12 @@ fn rlOctDecode(e: vec2f) -> vec3f {
 }
 `;
 
+/** What every pass that works on a picture begins with. */
+export const REAL_LIGHT_PICTURE_WGSL = LEVEL_WGSL + PICTURE_WGSL;
+
 /** The passes that ask the exact shape. They call the realLight* functions a
  * distance library emits for them (`surface-de-gpu.ts`, `realLight`). */
-export const REAL_LIGHT_SHAPE_PASSES_WGSL = /* wgsl */ `${LEVEL_WGSL}${PICTURE_WGSL}${MAKE_WGSL}
+export const REAL_LIGHT_SHAPE_PASSES_WGSL = /* wgsl */ `${REAL_LIGHT_PICTURE_WGSL}${MAKE_WGSL}
 @group(1) @binding(${REAL_LIGHT_BINDING.scan}) var<storage, read_write> rlScan: array<f32>;
 @group(1) @binding(${REAL_LIGHT_BINDING.cells}) var<storage, read_write> rlCells: array<u32>;
 @group(1) @binding(${REAL_LIGHT_BINDING.seedsOut}) var<storage, read_write> rlSeedsOut: array<u32>;
@@ -604,7 +687,8 @@ fn realLightMarch(
     return;
   }
   let at = px.y * rl.raster.x + px.x;
-  let after = rlAdvance(rl.eye, rlViewRay(px), 1.0e9, rlPixels[at], li);
+  let ray = rlCamera(px);
+  let after = rlAdvance(ray.ro, ray.rd, 1.0e9, rlPixels[at], li);
   rlPixels[at] = after;
   if ((after.z & 15u) < RL_HIT) {
     atomicAdd(&rlTally[${REAL_LIGHT_TALLY.active}u], 1u);
@@ -662,14 +746,17 @@ fn realLightFloorMean(
 
 // The picture's side information, summed over its passes: how much of the
 // pixel is covered, how much of it is live backdrop, and the nearest covered
-// focus. The first pass starts both sums.
+// focus. The first pass starts both sums. With a lens every camera position
+// starts a light of its own, which is put away before the next.
 fn rlRemember(at: u32, behind: vec3f, coverage: f32, coc: f32) {
   let open = (1.0 - coverage) * rlThrough(RL_FAR);
   let live = select(open, 0.0, rl.behind == RL_BEHIND_SKY);
   var light = rlLight[at];
   var side = rlSide[at];
-  if (rl.passIndex == 0u) {
+  if (rl.passIndex == 0u || rl.blur > 0.0) {
     light = vec4f(0.0);
+  }
+  if (rl.passIndex == 0u) {
     side = vec2u(0u, 255u);
   }
   rlLight[at] = light + vec4f(behind * open, 1.0) * rl.weight;
@@ -708,14 +795,15 @@ fn realLightProbeNormals(
     return;
   }
   let state = rlPixels[px.y * rl.raster.x + px.x];
-  let rd = rlViewRay(px);
-  let t = rlFloorAndShape(state, rl.eye, rd).y;
+  let ray = rlCamera(px);
+  let rd = ray.rd;
+  let t = rlFloorAndShape(state, ray.ro, rd).y;
   if (t < 0.0) {
     return;
   }
   realLightLookAt(bitcast<f32>(state.w));
   let moving = (job.flags & ${REAL_LIGHT_JOB_MOVING}u) != 0u;
-  let near = realLightProbe(wid.y, rl.eye + rd * t, t, rd, moving, li);
+  let near = realLightProbe(wid.y, ray.ro + rd * t, t, rd, moving, li);
   rlProbes[(wid.x * ${REAL_LIGHT_TILE ** 2}u + li) * 4u + wid.y] = near;
 }
 
@@ -734,8 +822,9 @@ fn realLightResolve(
   }
   let at = px.y * rl.raster.x + px.x;
   let state = rlPixels[at];
-  let ro = rl.eye;
-  let rd = rlViewRay(px);
+  let ray = rlCamera(px);
+  let ro = ray.ro;
+  let rd = ray.rd;
   let seen = rlFloorAndShape(state, ro, rd);
   let ft = seen.x;
   let t = seen.y;
@@ -897,14 +986,6 @@ var<private> rlEven: array<f32, 8>;
 var<private> rlEvenAt: u32;
 var<private> rlEvenCount: u32;
 
-fn rlHash(x: u32) -> u32 {
-  let v = x * 747796405u + 2891336453u;
-  let w = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
-  return (w >> 22u) ^ w;
-}
-fn rlSequence(start: u32, i: u32, step: u32) -> f32 {
-  return f32((start + i * step) >> 8u) / 16777216.0;
-}
 fn rlRandom() -> f32 {
   if (rlEvenAt < rlEvenCount) {
     rlEvenAt++;
@@ -912,17 +993,6 @@ fn rlRandom() -> f32 {
   }
   rlRandomState = rlHash(rlRandomState);
   return f32(rlRandomState >> 8u) / 16777216.0;
-}
-
-fn rlBasis(n: vec3f) -> mat3x3f {
-  let s = select(-1.0, 1.0, n.z >= 0.0);
-  let a = -1.0 / (s + n.z);
-  let b = n.x * n.y * a;
-  return mat3x3f(
-    vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x),
-    vec3f(b, s + n.y * n.y * a, -n.y),
-    n
-  );
 }
 
 struct RealLightMaterial {
@@ -1375,8 +1445,9 @@ struct RealLightSeen {
   // How far off the surface its light starts.
   lift: f32,
 }
-fn rlSeen(g: vec4u, rd: vec3f) -> RealLightSeen {
-  let p = rl.eye + rd * bitcast<f32>(g.x);
+fn rlSeen(g: vec4u, ray: RealLightRay) -> RealLightSeen {
+  let rd = ray.rd;
+  let p = ray.ro + rd * bitcast<f32>(g.x);
   let texel = unpack4x8unorm(g.z);
   let base = min(pow(texel.xyz, vec3f(2.2)), vec3f(0.9));
   if (g.w >> 30u != RL_SHAPE) {
@@ -1417,14 +1488,12 @@ fn rlLightOf(px: vec2u, paths: u32, had: u32) -> vec2f {
   if (kind == RL_OPEN) {
     return vec2f(0.0);
   }
-  let rd = rlViewRay(px);
-  let seen = rlSeen(g, rd);
+  let ray = rlCamera(px);
+  let rd = ray.rd;
+  let seen = rlSeen(g, ray);
   let m = seen.m;
   let q = seen.p + seen.n * seen.lift;
-  // One start per pixel of the whole picture, so a band of a large picture
-  // draws the numbers the whole would.
-  let whole = vec2u(vec2f(px) + rl.imageOffset);
-  let pixel = whole.y * u32(rl.imageExtent.x) + whole.x;
+  let pixel = rlPixelNumber(px);
   let start = rlHash(pixel * 3u + 11u);
   var straight = vec3f(0.0);
   var bounced = vec3f(0.0);
@@ -1513,7 +1582,7 @@ fn realLightPaths(
 /** Light paths, and reading what the camera saw, behind the text that says
  * what a ray runs into. */
 export const realLightWgsl = (rays: string): string =>
-  LEVEL_WGSL + PICTURE_WGSL + LIGHT_HEAD_WGSL + rays + LIGHT_TAIL_WGSL;
+  REAL_LIGHT_PICTURE_WGSL + LIGHT_HEAD_WGSL + rays + LIGHT_TAIL_WGSL;
 
 /** The light, the same for every shape. */
 export const REAL_LIGHT_PATHS_WGSL = realLightWgsl(
@@ -1529,7 +1598,7 @@ export const REAL_LIGHT_EXACT_PATHS_WGSL = realLightWgsl(EXACT_RAYS_WGSL);
 
 /** Bytes of `RealLightFrame`. */
 export const REAL_LIGHT_FRAME_BYTES =
-  256 + 6 * 16 + REAL_LIGHT_MAX_LEVELS * 32 + 16;
+  256 + 6 * 16 + REAL_LIGHT_MAX_LEVELS * 32 + 64;
 export const REAL_LIGHT_JOB_BYTES = 32;
 const REAL_LIGHT_MAKE_BYTES = 48;
 
@@ -1566,6 +1635,10 @@ export interface RealLightFrameParams {
   /** What share of the light mist takes out of each unit of the way, and how
    * high the picture looks from a distance of 1; without it the air is clear. */
   mist?: { density: number; across: number };
+  /** Which of the picture's camera positions this is. */
+  view?: number;
+  /** Without it everything is sharp. */
+  blur?: RealLightBlur | null;
 }
 
 /** `RealLightFrame`, field for field. */
@@ -1612,6 +1685,15 @@ export function packRealLightFrame(p: RealLightFrameParams): ArrayBuffer {
       ],
       88 + REAL_LIGHT_MAX_LEVELS * 8,
     );
+  u[91 + REAL_LIGHT_MAX_LEVELS * 8] = p.view ?? 0;
+  if (p.blur) {
+    const { ahead, radius, focus, far, spread, largest, cell } = p.blur;
+    f.set(
+      [...ahead, radius, focus, far, spread, largest],
+      92 + REAL_LIGHT_MAX_LEVELS * 8,
+    );
+    u[100 + REAL_LIGHT_MAX_LEVELS * 8] = cell;
+  }
   return out;
 }
 

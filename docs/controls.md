@@ -835,14 +835,22 @@ morphs into place instead of snapping (see **Presets** below).
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
   **Environment**. Before you place lights, the same rows also show in
   **Points**, where a sun marker with an arrow shows which side the light comes
-  from; edits there take effect on the next Surface render. Surface's separate **Depth** section owns a **Depth of
-  Field** checkbox (off by default). It automatically focuses on the active
-  Surface framing centre, leaving that region crisp while applying a bounded,
-  depth-aware blur in front of and behind it. The checkbox is a saved Surface
-  look, independent of Points' **Depth Style**, and changes only the retained
-  presentation: it does not restart or multiply distance-estimator work.
-  Preview, progressive settle, supersampling, the live Background compositor,
-  PNG capture, offline frames, and thumbnails all use the same setting.
+  from; edits there take effect on the next Surface render.
+  Surface's separate **Depth** section has a **Depth of Field** checkbox, off by
+  default. It keeps one place sharp and blurs what is nearer or further, like a
+  camera. At first that is the centre of the shape. **Pick focus** waits for a
+  click or a tap on the picture and makes that place sharp; the view can still be
+  turned and zoomed first, and Esc stops waiting. **Focus distance** moves the
+  sharp place nearer or further, and **Use centre** goes back to the centre. The
+  place stays where it is while the camera moves. In 4D the shape turns through it.
+  With **Real light** on, the picture is seen through a real lens: soft edges show
+  what is behind them, and **Blur** sets how strong it is. 1.2% is as much as
+  without Real light, and from 3% on it looks like a close-up of something small. A
+  continuous-motion Timeline block moves the focus from one keyframe's place to the
+  next one's. In the ordinary light the checkbox acts at once, because it blurs the
+  finished picture; a new focus, and every change in Real light, draws the picture
+  again. Links, scene files, saved PNGs, clips and thumbnails keep all of it. It
+  is independent of Points' **Depth Style**.
   The Lighting fields form Surface's independently persisted analytic-material
   look: each is a plain shader input that updates only Surface, live, without
   changing Solid's lighting. **Environment** is Surface-only: from 0–100% (default

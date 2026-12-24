@@ -148,6 +148,7 @@ import {
   setSurfaceColorSource,
   setSurfaceColorSpeed,
   setSurfaceDepthOfField,
+  setSurfaceLensBlur,
   setSurfaceEnvLight,
   setSurfaceLightAzimuth,
   setSurfaceLightElevation,
@@ -1168,6 +1169,16 @@ function solidColorModeEffect(dimension: "flat" | "fourD"): ControlEffect {
     }
   };
 }
+
+/** The blur of real light's lens in percent of the picture's height. */
+const lensBlurPercent = (state: AppState): number =>
+  Number(
+    (
+      100 * (state.surface.realLight?.blur ?? PARAM.surfaceLensBlur.default)
+    ).toFixed(3),
+  );
+const setLensBlurPercent = (state: AppState, percent: number): AppState =>
+  setSurfaceLensBlur(state, Number((percent / 100).toFixed(5)));
 
 /** Compact constructor for the required model-domain metadata on range
  * controls. Decimal precision follows the declared numeric step unless a
@@ -3051,13 +3062,36 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
   },
   {
     // Surface owns its own optical treatment instead of borrowing Points'
-    // RenderStyle. Metadata is retained regardless of this choice, so the
-    // checkbox only re-presents the current frame and never restarts tracing.
+    // RenderStyle. Metadata is retained regardless of this choice, so in
+    // ordinary light the checkbox only re-presents the current frame. In real
+    // light the scene traces it again, through the lens.
     kind: "checkbox",
     id: "surfaceDepthOfFieldCheckbox",
     read: (s) => s.surface.depthOfField,
     apply: (s, checked) => setSurfaceDepthOfField(s, checked),
     effect: (s, fx) => fx.scene.setSurfaceDepthOfField(s.surface.depthOfField),
+  },
+  {
+    // The lens of real light, shown only there: ordinary light has one
+    // strength of blur. In percent of the picture's height.
+    kind: "range",
+    id: "surfaceLensBlurSlider",
+    label: {
+      id: "surfaceLensBlurLabel",
+      text: (s) => `${lensBlurPercent(s)}%`,
+    },
+    numeric: numericControl(
+      "Lens blur",
+      PARAM.surfaceLensBlur.min * 100,
+      PARAM.surfaceLensBlur.max * 100,
+      0.1,
+      lensBlurPercent,
+      setLensBlurPercent,
+      { precision: 2 },
+    ),
+    read: (s) => String(lensBlurPercent(s)),
+    apply: (s, raw) => setLensBlurPercent(s, Number(raw)),
+    effect: surfaceParamsEffect,
   },
   {
     kind: "range",

@@ -13,6 +13,7 @@ import type {
   RealLightSolid,
 } from "../../fractal/real-light-reference";
 import type { Vec3 } from "../../fractal/types";
+import type { RealLightBlurs } from "../real-light-blur";
 import type { RealLightCopies, RealLightShape } from "../real-light-copy";
 import type { RealLightJobs } from "../real-light-jobs";
 import type { RealLightLit } from "../real-light-lit";
@@ -260,6 +261,7 @@ export interface Inside {
   copies: RealLightCopies;
   jobs: RealLightJobs;
   lit: RealLightLit;
+  blurs: RealLightBlurs;
   begin: (shape: RealLightShape, alive: () => boolean, goesOn: boolean) => void;
 }
 

@@ -13,6 +13,7 @@
  */
 import {
   REAL_LIGHT_MAX_LEVELS,
+  type RealLightBlur,
   type RealLightGrid,
 } from "../fractal/real-light";
 import {
@@ -37,7 +38,9 @@ import {
 } from "../fractal/real-light-gpu";
 import { REAL_LIGHT_MIST_PLACES } from "../fractal/real-light-mist";
 import { gpuDone } from "./gpu-wait";
+import type { RealLightBlurs } from "./real-light-blur";
 import {
+  blurOf,
   floorHeight,
   type RealLightCopies,
   type RealLightCopyPipelines,
@@ -151,6 +154,7 @@ export class RealLightLit {
   constructor(
     private readonly jobs: RealLightJobs,
     private readonly copies: RealLightCopies,
+    private readonly blurs: RealLightBlurs,
   ) {
     const buffer = (
       binding: number,
@@ -277,6 +281,8 @@ export class RealLightLit {
       side: "side",
     });
     const groups = this.groups(table.set);
+    const blur = blurOf(view, how.views);
+    const blurred = blur ? await this.blurs.open(view, blur, true) : null;
     const stamp = ++this.pictures;
     const across = Math.ceil(width / REAL_LIGHT_TILE);
     const tiles = across * Math.ceil(height / REAL_LIGHT_TILE);
@@ -319,19 +325,24 @@ export class RealLightLit {
         jobs.setJob({ first, total: tiles, across, steps: places });
         submit("haze", count);
       });
-    const gather = async (last: boolean): Promise<boolean> =>
-      (!misty || (await haze())) &&
-      jobs.paced("gather", tiles, (first, count) => {
+    // With a lens every camera position gives out its own light, to be sorted.
+    const gather = async (v: number): Promise<boolean> => {
+      const last = v + 1 === how.views;
+      if (misty && !(await haze())) return false;
+      const gathered = await jobs.paced("gather", tiles, (first, count) => {
         jobs.setJob({
           first,
           total: tiles,
           across,
           steps: wide,
           piece: how.shadows,
-          flags: last ? REAL_LIGHT_LIT_LAST : 0,
+          flags: last || blurred ? REAL_LIGHT_LIT_LAST : 0,
         });
         submit("gather", count);
       });
+      if (!gathered || !blurred) return gathered;
+      return (await blurred.sort(v === 0)) && (!last || blurred.blend());
+    };
 
     const had = table.cells;
     const moving = how.asks !== undefined;
@@ -352,6 +363,7 @@ export class RealLightLit {
         jitter: how.jitter(v),
         weight: share,
         paths,
+        blur,
       });
       const seen = await half(2 * v, () =>
         copies.look(pipelines, group0, group1, view, how.asks),
@@ -376,7 +388,7 @@ export class RealLightLit {
             submit("fill", count),
           );
       }
-      if (!(await gather(v + 1 === how.views))) return null;
+      if (!(await gather(v))) return null;
     }
 
     let frame = await this.read(width * height);
@@ -393,7 +405,7 @@ export class RealLightLit {
     if (until > lit) {
       if (!(await fill(how.views - 1, lit, until))) return null;
       if (how.views === 1) {
-        if (!(await gather(true))) return null;
+        if (!(await gather(0))) return null;
         frame = { ...(await this.read(width * height)), tally };
         if (!jobs.alive()) return null;
       } else if (!filled) {
@@ -424,6 +436,7 @@ export class RealLightLit {
     view: RealLightView,
     copy: ShapeCopy,
     paths: number,
+    blur: RealLightBlur | null,
   ): Promise<GPUBindGroup | null> {
     const { jobs, copies } = this;
     const { width, height } = view;
@@ -436,6 +449,7 @@ export class RealLightLit {
       jitter: [0.5, 0.5],
       weight: 1,
       paths,
+      blur,
     });
     const groups = this.groups(set, "air");
     const stamp = ++this.pictures;

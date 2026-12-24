@@ -419,6 +419,7 @@ const SURFACE_FIELDS = {
   realLight: true,
   antialiasSamples: true,
   depthOfField: true,
+  focus: true,
   lightAzimuth: true,
   lightElevation: true,
   ambient: true,
@@ -1520,10 +1521,12 @@ function surface(
     const real = object(entry.realLight, `${path}.realLight`, {
       exposure: true,
       mist: true,
+      blur: true,
     } satisfies Fields<SurfaceRealLight>);
     if (real.exposure !== undefined)
       finite(real.exposure, `${path}.realLight.exposure`);
     if (real.mist !== undefined) finite(real.mist, `${path}.realLight.mist`);
+    if (real.blur !== undefined) finite(real.blur, `${path}.realLight.blur`);
   }
   const samples = finite(
     required(entry, "antialiasSamples", path),
@@ -1533,6 +1536,7 @@ function surface(
     throw new RangeError(`${path}.antialiasSamples is not an authored detent`);
   }
   boolean(required(entry, "depthOfField", path), `${path}.depthOfField`);
+  if (entry.focus !== undefined) tuple(entry.focus, 3, `${path}.focus`);
   param(
     required(entry, "lightAzimuth", path),
     PARAM.surfaceLightAzimuth,

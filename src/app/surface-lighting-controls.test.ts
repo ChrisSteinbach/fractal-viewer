@@ -358,6 +358,16 @@ describe("the Real light switch", () => {
     expect(shown(input("surfaceRealLightMist"))).toBe(false);
   });
 
+  it("leaves the blur of the lens alone, also a blur of 0", () => {
+    const { controls, state, input, onRealLight } = mount(undefined);
+    for (const blur of [0, 0.03]) {
+      controls.sync(setSurfaceRealLight(state, { blur, mist: 0.3 }));
+      input("surfaceRealLightMist").value = "0";
+      input("surfaceRealLightMist").dispatchEvent(new Event("input"));
+      expect(onRealLight.mock.lastCall![0]).toEqual({ blur });
+    }
+  });
+
   it("shows a lamp-lit scene its own exposure, at the one the picture uses", () => {
     const { controls, state, onEdit, input } = mount(DEFAULT_SURFACE_LIGHTING);
     controls.sync(setSurfaceRealLight(state, {}));

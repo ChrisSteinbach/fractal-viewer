@@ -36,8 +36,18 @@
  *   share of the picture, and a picture in between is drawn in both lights and
  *   mixed (`surface-compute.ts`). It is a field of its own here for the
  *   exposure's reason.
+ * - THE FOCUS MOVES IN A STRAIGHT LINE from one end's place to the other's. An
+ *   end that names none has the centre of its shape. Both naming none stays
+ *   none: the focus then follows the centre of the shape as it morphs. An end
+ *   without Depth of Field has the other's focus, or the blur that comes in
+ *   would look for its place first.
+ * - A LENS OPENS AND CLOSES. Between two ends in real light its blur lerps,
+ *   down to none for an end without Depth of Field. Where only one end has
+ *   real light, each light keeps its own blur and takes it along as it fades
+ *   (`ordinaryBlur`). Between two ends in ordinary light depth of field
+ *   switches like everything below.
  * - EVERYTHING ELSE SWITCHES AT t = 0.5: the color source, the floor
- *   pattern, depth of field, the settle's sample count, the pentagrid's
+ *   pattern, the settle's sample count, the pentagrid's
  *   color rule and palette, the floor's palette tie. The blended params
  *   spread the midpoint's side, so a SurfaceParams field added later rides
  *   the switch instead of dropping out of a leg.
@@ -65,7 +75,7 @@ import {
   surfaceExposureBlend,
 } from "../fractal/surface-exposure";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
-import { surfaceExposureStops } from "../fractal/real-light";
+import { realLightLensBlur, surfaceExposureStops } from "../fractal/real-light";
 import { resolveSurfaceLighting } from "../fractal/surface-lighting";
 import type {
   SurfaceDiskLight,
@@ -86,9 +96,11 @@ export interface SurfaceLook {
   /** `scene.setSurfaceExposure`'s camera exposure; null is the classic
    * picture. It wins over the rig's own field, which a blend cannot carry. */
   exposure: SurfaceExposure | null;
-  /** `scene.setSurfaceRealLightShare`'s: how much of the picture is in real
-   * light, 0 to 1. */
+  /** `scene.setSurfaceRealLightShare`'s pair: how much of the picture is in
+   * real light, 0 to 1, */
   realLight: number;
+  /** and how much of its own blur the rest of it has, 0 or 1. */
+  ordinaryBlur: number;
   /** `scene.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
    * null for the per-map `"transform"` source, which samples no ramp. */
   colorLUT: Float32Array | null;
@@ -118,6 +130,7 @@ export function surfaceLookOf(
     surface: state.surface,
     exposure: resolveSurfaceExposure(surfaceExposureStops(state.surface, real)),
     realLight: real ? 1 : 0,
+    ordinaryBlur: state.surface.depthOfField ? 1 : 0,
     colorLUT: surfaceColorLUT(state),
     fogDensity: state.fogDensity,
     fogTint: hexToRgb01(state.fogTint),
@@ -132,15 +145,19 @@ export function surfaceLookOf(
 
 /**
  * A per-sample look blender for one leg (module doc). `t` is the same morph
- * parameter the leg's `lerpSystem` sample uses. Everything that does not
- * depend on `t` (the resolved rigs, whether each LUT changes) is settled
- * once here, not per sample.
+ * parameter the leg's `lerpSystem` sample uses. `centers` is where the shape
+ * has its middle at both ends (`surface-block-leg.ts`'s balls). Everything
+ * that does not depend on `t` (the resolved rigs, whether each LUT changes) is
+ * settled once here, not per sample.
  */
 export function surfaceLookMorph(
   from: SurfaceLook,
   to: SurfaceLook,
+  centers: readonly [Vec3, Vec3],
 ): (t: number) => SurfaceLook {
-  const surface = surfaceParamsBlender(from.surface, to.surface);
+  const params = surfaceParamsBlender(from.surface, to.surface);
+  const focus = focusBlender(from.surface, to.surface, centers);
+  const blur = blurBlender(from, to);
   const colorLUT =
     from.surface.colorSource === to.surface.colorSource
       ? lutBlender(from.colorLUT, to.colorLUT)
@@ -149,10 +166,19 @@ export function surfaceLookMorph(
   return (t) => {
     if (t <= 0) return from;
     if (t >= 1) return to;
+    const surface = params(t);
+    const { depthOfField, lens, ordinaryBlur } = blur(t);
+    surface.depthOfField = depthOfField;
+    if (lens !== null && realLightLensBlur(surface) !== lens)
+      surface.realLight = { ...surface.realLight, blur: lens };
+    const place = focus(t);
+    if (place === undefined) delete surface.focus;
+    else surface.focus = place;
     return {
-      surface: surface(t),
+      surface,
       exposure: surfaceExposureBlend(from.exposure, to.exposure, t),
       realLight: lerp(from.realLight, to.realLight, t),
+      ordinaryBlur,
       colorLUT: colorLUT(t),
       fogDensity: lerp(from.fogDensity, to.fogDensity, t),
       fogTint: lerpVec3(from.fogTint, to.fogTint, t),
@@ -239,6 +265,49 @@ function surfaceParamsBlender(
       out.realLight = some > 0 ? { ...rest, mist: some } : rest;
     }
     return out;
+  };
+}
+
+/** Where the picture is sharp, or nothing where no end says so. */
+function focusBlender(
+  from: SurfaceParams,
+  to: SurfaceParams,
+  centers: readonly [Vec3, Vec3],
+): (t: number) => Vec3 | undefined {
+  const [a, b] = [
+    (from.depthOfField || !to.depthOfField ? from : to).focus,
+    (to.depthOfField || !from.depthOfField ? to : from).focus,
+  ];
+  if (a === undefined && b === undefined) return () => undefined;
+  return (t) => lerpVec3(a ?? centers[0], b ?? centers[1], t);
+}
+
+/** Depth of field by the light that each end really has: the blur of its lens,
+ * or null between two ends in ordinary light, and whether the ordinary light
+ * has a blur of its own. An end without one of the two lights takes that
+ * light's from the other end, where alone it is seen. */
+function blurBlender(
+  from: SurfaceLook,
+  to: SurfaceLook,
+): (t: number) => {
+  depthOfField: boolean;
+  lens: number | null;
+  ordinaryBlur: number;
+} {
+  const lit = [from, to].find(({ realLight }) => realLight > 0);
+  if (lit === undefined) {
+    return (t) => {
+      const { surface, ordinaryBlur } = t < 0.5 ? from : to;
+      return { depthOfField: surface.depthOfField, lens: null, ordinaryBlur };
+    };
+  }
+  const [a, b] = [from, to].map((end) =>
+    realLightLensBlur((end.realLight > 0 ? end : lit).surface),
+  );
+  const { ordinaryBlur } = from.realLight > 0 ? to : from;
+  return (t) => {
+    const lens = lerp(a, b, t);
+    return { depthOfField: lens > 0 || ordinaryBlur > 0, lens, ordinaryBlur };
   };
 }
 

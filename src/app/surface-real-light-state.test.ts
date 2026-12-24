@@ -54,6 +54,8 @@ describe("the real light setting of a scene", () => {
       { exposure: -1.25 },
       { mist: 0.3 },
       { exposure: 1, mist: 1 },
+      { blur: 0 },
+      { mist: 0.1, blur: 0.04 },
     ]) {
       const state = setSurfaceRealLight(dress(initialState(false)), realLight);
       const decoded = decodeScene(encodeScene(toSnapshot(state)));
@@ -80,6 +82,8 @@ describe("the real light setting of a scene", () => {
     [{ exposure: null }],
     [{ mist: "thick" }],
     [{ mist: null }],
+    [{ blur: "soft" }],
+    [{ blur: null }],
   ])("refuses a link whose block is %j", (raw) => {
     expect(decodeScene(withRealLight(raw))).toBeNull();
   });
@@ -91,6 +95,14 @@ describe("the real light setting of a scene", () => {
   ])("reads a mist %s as the nearest there is", (_, mist, realLight) => {
     const decoded = decodeScene(withRealLight({ mist }));
     expect(decoded?.surface.realLight).toEqual(realLight);
+  });
+
+  it.each([
+    ["stronger than there is", 7, 0.05],
+    ["weaker than none", -1, 0],
+  ])("reads a blur %s as the nearest there is", (_, blur, nearest) => {
+    const decoded = decodeScene(withRealLight({ blur }));
+    expect(decoded?.surface.realLight).toEqual({ blur: nearest });
   });
 
   it("stays clear in a link that carries the mist removed long ago", () => {

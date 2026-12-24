@@ -10,7 +10,6 @@
  * docs/surface-real-light.md.
  */
 import {
-  realLightGloss,
   resolveRealLightRig,
   type RealLightRig,
 } from "../../fractal/real-light";
@@ -20,14 +19,10 @@ import {
 } from "../../fractal/real-light-gpu";
 import {
   makeRealLightCopy,
-  realLightFloorCoverage,
-  realLightPass,
   realLightPathsOf,
-  realLightSky,
   scanRealLight,
   type RealLightCopy,
   type RealLightScene,
-  type RealLightSolid,
 } from "../../fractal/real-light-reference";
 import { DEFAULT_SURFACE_LIGHTING } from "../../fractal/surface-lighting";
 import type { Vec3 } from "../../fractal/types";
@@ -35,14 +30,15 @@ import { RealLightCompute, type RealLightPicture } from "../real-light-compute";
 import type { RealLightShape } from "../real-light-copy";
 import { webgpuAdapterStatus } from "../render-backend";
 import { checkRealLightCells, type CellsCase } from "./real-light-cells";
+import { checkRealLightLens } from "./real-light-lens";
 import { checkRealLightMist } from "./real-light-mist";
+import { comparePixels, lightSeen, type PixelRay } from "./real-light-pixels";
 import { checkRealLightSearches } from "./real-light-search";
 import {
   BLOCK,
   FLOOR_COLOR,
   HEIGHT,
   LIBRARY,
-  normalOf,
   paramsOf,
   PIXEL_ANGLE,
   readBuffer,
@@ -50,7 +46,6 @@ import {
   REGION,
   shapeOf,
   SHINE,
-  TOLERANCE,
   towardEye,
   unprojected,
   WIDTH,
@@ -60,8 +55,6 @@ import {
 
 const PATHS = 16;
 const PASSES = 2;
-/** Every so many pixels the reference draws one as well. */
-const STRIDE = 5;
 /** Of up to so many tiles a scene that get some more paths in the second pass,
  * it also works out how many. */
 const GRAINY_TILES = 3;
@@ -78,9 +71,8 @@ const LIMIT = {
   /** The floor's height in cells, and its color in linear light. */
   floor: 0.04,
   floorColor: 1e-3,
-  /** World units along a camera ray, and the share of pixels that see
-   * something else or further off than that: grazing rays. */
-  hit: 0.02,
+  /** The share of pixels that see something else or further off: grazing
+   * rays. */
   apart: 0.02,
   /** The picture's mean light, as a share of it, and a pixel's. */
   mean: 6e-4,
@@ -117,6 +109,9 @@ const LIMIT = {
   mist: 1.5e-3,
   mistPixel: 4e-3,
   mistEdge: 0.01,
+  /** The light of a picture blurred by a lens, and a pixel's. */
+  blur: 4e-4,
+  blurPixel: 6e-4,
   /** A search's distance, as a share of it. Through a swirl it is only as
    * good as the device's sine, which WebGPU lets be off by 2^-11. */
   search: 1e-4,
@@ -132,86 +127,6 @@ interface Case {
   pieces: number;
   eye: Vec3;
   cells: number;
-}
-
-const KIND = { open: 0, shape: 1, floor: 2 } as const;
-interface Seen {
-  kind: number;
-  t: number;
-}
-
-/** The first thing a camera ray meets, by the exact shape alone. */
-function firstSeen(solid: RealLightSolid, eye: Vec3, v: Vec3): Seen {
-  const floor = v[1] > 0 ? (eye[1] + BLOCK[1]) / v[1] : Infinity;
-  for (let t = 0; t < Math.min(floor, 20);) {
-    const d = solid.distance(eye.map((e, a) => e - v[a] * t) as Vec3);
-    if (d < TOLERANCE * t) return { kind: KIND.shape, t };
-    t += d;
-  }
-  return floor < Infinity
-    ? { kind: KIND.floor, t: floor }
-    : { kind: KIND.open, t: 0 };
-}
-
-/** What the reference makes of a pixel in one pass, with colors kept in 8 bits
- * a channel as the GPU keeps them. */
-function lightSeen(
-  scene: RealLightScene,
-  depth: (p: Vec3) => number,
-  seen: Seen,
-  eye: Vec3,
-  v: Vec3,
-  pixel: number,
-  pass: Parameters<typeof realLightPass>[3],
-): ReturnType<typeof realLightPass> {
-  const { solid, floor, rig } = scene;
-  if (seen.kind === KIND.open)
-    return { light: realLightSky(rig, v.map((x) => -x) as Vec3), grain: 0 };
-  const p = eye.map((e, a) => e - v[a] * seen.t) as Vec3;
-  const kept = (c: number): number => (Math.round(c * 255) / 255) ** 2.2;
-  if (seen.kind === KIND.floor) {
-    const color = FLOOR_COLOR.map((c) => kept(c ** (1 / 2.2))) as Vec3;
-    const coverage = realLightFloorCoverage(floor!, p);
-    const { light, grain } = realLightPass(
-      scene,
-      {
-        p,
-        n: [0, 1, 0],
-        v,
-        material: { color, f0: [0, 0, 0], a: 1, metal: 0 },
-        lift: 1e-3 * scene.radius,
-      },
-      pixel,
-      pass,
-    );
-    return {
-      light: light.map(
-        (l, a) =>
-          rig.horizon[a] * (1 - coverage) +
-          (l + color[a] * floor!.glow) * coverage,
-      ) as Vec3,
-      grain,
-    };
-  }
-  const look = solid.look(p);
-  const color = [0, 1, 2].map((c) => Math.min(kept(look[c]), 0.9)) as Vec3;
-  const metal = look[3];
-  return realLightPass(
-    scene,
-    {
-      p,
-      n: normalOf(depth, p),
-      v,
-      material: {
-        color,
-        f0: color.map((c) => 0.04 * (1 - metal) + c * metal) as Vec3,
-        a: realLightGloss(metal ? SHINE.metal : SHINE.matt, metal),
-        metal,
-      },
-    },
-    pixel,
-    pass,
-  );
 }
 
 async function checkCase(
@@ -346,6 +261,7 @@ async function checkCase(
       radius: REGION,
     };
     const firstPass = { had: 0, straight: PATHS, paths: PATHS };
+    const ray = (i: number): PixelRay => ({ ro: eye, v: towardEye(eye, i) });
     const grainy = more.flatMap((paths, i) =>
       paths > PATHS * 1.2 && paths < PATHS * 3.6 ? [i] : [],
     );
@@ -362,10 +278,14 @@ async function checkCase(
           Math.floor(j / REAL_LIGHT_TILE);
         const i = y * WIDTH + x;
         const kind = pixels[i * 4 + 3] >>> 30;
-        if (kind === KIND.open) continue;
-        const seen = { kind, t: ts[i * 4] };
-        const v = towardEye(eye, i);
-        grain += lightSeen(scene, depth, seen, eye, v, i, firstPass).grain;
+        if (kind === 0) continue;
+        grain += lightSeen(
+          { scene, depth },
+          { kind, t: ts[i * 4] },
+          ray(i),
+          i,
+          firstPass,
+        ).grain;
         count++;
       }
       const paths = realLightPathsOf(grain / count, {
@@ -376,57 +296,21 @@ async function checkCase(
       // The counts are rounded.
       moreOff = Math.max(moreOff, (Math.abs(more[tile] - paths) - 1) / paths);
     }
-    let gpuSum = 0;
-    let cpuSum = 0;
-    let pixelOff = 0;
-    let shapes = 0;
-    let drawn = 0;
-    let apart = 0;
-    for (let i = 0; i < WIDTH * HEIGHT; i += STRIDE) {
-      const v = towardEye(eye, i);
-      const seen = firstSeen(solid, eye, v);
-      const kind = pixels[i * 4 + 3] >>> 30;
-      // Past its fade the floor is there no more, but still hides the sky.
-      const gone =
-        seen.kind === KIND.floor &&
-        realLightFloorCoverage(
-          scene.floor!,
-          eye.map((e, a) => e - v[a] * seen.t) as Vec3,
-        ) === 0;
-      drawn++;
-      if (
-        kind !== (gone ? KIND.open : seen.kind) ||
-        Math.abs(seen.t - ts[i * 4]) > LIMIT.hit
-      ) {
-        apart++;
-        continue;
-      }
-      if (kind === KIND.shape) shapes++;
-      // The light of the GPU's own point. The two marches stop up to a
-      // hundredth of a unit apart on a leaping estimate, and light that sets
-      // out from the surface itself would show that instead of its own faults.
-      const t = kind === KIND.open ? seen.t : ts[i * 4];
-      const tile =
-        Math.floor(i / WIDTH / REAL_LIGHT_TILE) * across +
-        Math.floor((i % WIDTH) / REAL_LIGHT_TILE);
-      const [one, two] = [
-        firstPass,
-        { had: PATHS, straight: PATHS, paths: more[tile] },
-      ].map(
-        (pass) =>
-          lightSeen(scene, depth, { kind: seen.kind, t }, eye, v, i, pass)
-            .light,
-      );
-      let off = 0;
-      for (let c = 0; c < 3; c++) {
-        const mine = (one[c] + two[c]) / PASSES;
-        cpuSum += mine;
-        gpuSum += frame.light[i * 4 + c];
-        off += Math.abs(mine - frame.light[i * 4 + c]);
-      }
-      pixelOff += off;
-    }
-    if (shapes < 50) throw new Error(`${test.name} shows too little shape`);
+    const seen = comparePixels({
+      scene,
+      depth,
+      pixels,
+      light: frame.light,
+      ray,
+      passes: (i) => {
+        const tile =
+          Math.floor(i / WIDTH / REAL_LIGHT_TILE) * across +
+          Math.floor((i % WIDTH) / REAL_LIGHT_TILE);
+        return [firstPass, { had: PATHS, straight: PATHS, paths: more[tile] }];
+      },
+    });
+    if (seen.shapes < 50)
+      throw new Error(`${test.name} shows too little shape`);
     const cellsCase: CellsCase = {
       engine,
       device,
@@ -440,26 +324,23 @@ async function checkCase(
     };
     const lit = await checkRealLightCells(cellsCase);
     const mist = await checkRealLightMist(cellsCase);
+    const lens = await checkRealLightLens(cellsCase, PATHS);
     return {
       levels: levels.length,
       cellsOff,
       colorOff,
       floorOff,
       floorColorOff,
-      apart: within(apart / drawn, LIMIT.apart, at("what the camera sees")),
-      meanOff: within(
-        Math.abs(gpuSum / cpuSum - 1),
-        LIMIT.mean,
-        at("the picture's light"),
-      ),
+      apart: within(seen.apart, LIMIT.apart, at("what the camera sees")),
+      meanOff: within(seen.mean, LIMIT.mean, at("the picture's light")),
       pixelOff: within(
-        pixelOff / cpuSum,
+        seen.pixels,
         LIMIT.pixel,
         at("the light of single pixels"),
       ),
       moreOff: within(moreOff, LIMIT.more, at("the paths of grainy tiles")),
       grainy: some,
-      light: cpuSum / drawn / 3,
+      light: seen.light,
       litOff: within(lit.cells, LIMIT.lit, at("the light in cells")),
       brightOff: within(lit.bright, LIMIT.bright, at("all cells' light")),
       shownOff: within(lit.shown, LIMIT.shown, at("the lights cells see")),
@@ -507,6 +388,28 @@ async function checkCase(
         LIMIT.mistEdge,
         at("the pixels whose mist is off"),
       ),
+      lensApart: within(
+        lens.seen.apart,
+        LIMIT.apart,
+        at("what the camera sees through a lens"),
+      ),
+      lensMeanOff: within(
+        lens.seen.mean,
+        LIMIT.mean,
+        at("the light through a lens"),
+      ),
+      lensPixelOff: within(
+        lens.seen.pixels,
+        LIMIT.pixel,
+        at("the light of single pixels through a lens"),
+      ),
+      blurOff: within(lens.mean, LIMIT.blur, at("a blurred picture")),
+      blurPixelOff: within(
+        lens.pixels,
+        LIMIT.blurPixel,
+        at("the pixels of a blurred picture"),
+      ),
+      ...lens.layers,
       worstMs: engine.timings.worstMs,
     };
   } finally {
@@ -600,6 +503,9 @@ export async function checkRealLight(): Promise<{
       throw new Error("The close-up asked for no finer copy");
     if (Object.values(out).reduce((sum, row) => sum + row.grainy, 0) < 5)
       throw new Error("The scenes have too few grainy places");
+    for (const layer of ["nearest", "near", "sharp", "far", "farthest"])
+      if (Object.values(out).reduce((sum, row) => sum + row[layer], 0) < 500)
+        throw new Error(`Hardly anything is in the ${layer} layer of a blur`);
     const searches = await checkRealLightSearches(device);
     if (failures.length > 0) throw new Error(failures[0]);
     for (const [name, row] of Object.entries(searches)) {

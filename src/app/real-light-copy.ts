@@ -19,9 +19,12 @@ import {
   REAL_LIGHT_SCAN_CELLS,
   REAL_LIGHT_MAX_LEVELS,
   REAL_LIGHT_SOLID_CELLS,
+  realLightBlur,
   realLightFloodSteps,
   realLightGrid,
+  type RealLightBlur,
   type RealLightGrid,
+  type RealLightLens,
   type RealLightRig,
 } from "../fractal/real-light";
 import {
@@ -144,6 +147,16 @@ export interface RealLightView {
   /** What share of the light mist takes out of each unit of the way; without it
    * the air is clear. */
   mist?: number;
+  /** Without one everything is sharp. */
+  lens?: RealLightLens | null;
+}
+/** What the lens does to a picture from so many camera positions. */
+export function blurOf(
+  { lens, pixelAngle, imageExtent }: RealLightView,
+  views: number,
+): RealLightBlur | null {
+  const picture = { height: imageExtent[1], pixelAngle };
+  return lens ? realLightBlur(lens, picture, views) : null;
 }
 export interface RealLightFloor {
   fadeStart: number;
@@ -168,10 +181,13 @@ export interface RealLightFloor {
 /** One camera position of a picture. */
 export interface RealLightPass {
   index: number;
+  /** The number of the camera position, if it has several passes. */
+  view?: number;
   /** Where in the pixel it aims, and how much it counts. */
   jitter: readonly [number, number];
   weight: number;
   paths: number;
+  blur?: RealLightBlur | null;
 }
 
 interface ShapePipelines {
@@ -740,6 +756,7 @@ export class RealLightCopies {
         imageExtent: view.imageExtent,
         jitter: pass.jitter,
         pass: pass.index,
+        view: pass.view ?? pass.index,
         weight: pass.weight,
         rig: view.rig,
         behind: view.behind,
@@ -755,6 +772,7 @@ export class RealLightCopies {
               }
             : null,
         radius: view.radius,
+        blur: pass.blur,
         ...(view.mist
           ? {
               mist: {

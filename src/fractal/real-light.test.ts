@@ -1,15 +1,20 @@
 import {
   REAL_LIGHT_BOUNCES_LAMPS,
   REAL_LIGHT_CELLS,
+  REAL_LIGHT_LENS_BLUR,
   REAL_LIGHT_MARGIN_CELLS,
   REAL_LIGHT_SUN,
+  realLightBlur,
   realLightFloodSteps,
   realLightGloss,
   realLightGrid,
+  realLightLensBlur,
+  realLightLensOpen,
   resolveRealLightRig,
   surfaceExposureStops,
 } from "./real-light";
 import { DEFAULT_SURFACE_LIGHTING } from "./surface-lighting";
+import type { Vec3 } from "./types";
 
 describe("what lights a scene", () => {
   it("gives a scene without lamps the sun from its own light direction, and a sky", () => {
@@ -89,6 +94,73 @@ describe("the camera exposure under real light", () => {
         false,
       ),
     ).toBe(1.8);
+  });
+});
+
+describe("the lens", () => {
+  const ahead: Vec3 = [0, 0, -1];
+  /** A picture so many pixels high, always of the same view. */
+  const picture = (height: number) => ({ height, pixelAngle: 0.8 / height });
+
+  it("is there with Depth of Field, and as strong as the scene has it", () => {
+    const depthOfField = true;
+
+    expect(realLightLensBlur({ depthOfField: false })).toBe(0);
+    expect(realLightLensBlur({ depthOfField })).toBe(REAL_LIGHT_LENS_BLUR);
+    expect(realLightLensBlur({ depthOfField, realLight: {} })).toBe(
+      REAL_LIGHT_LENS_BLUR,
+    );
+    expect(realLightLensBlur({ depthOfField, realLight: { blur: 0 } })).toBe(0);
+  });
+
+  it("closes bit by bit as the camera flies past the sharp place", () => {
+    const way = Array.from({ length: 101 }, (_, i) =>
+      realLightLensOpen(Math.cos((Math.PI * i) / 100)),
+    );
+
+    expect(way[0]).toBe(1);
+    expect(way[50]).toBeCloseTo(0, 12);
+    expect(way.slice(51)).toEqual(Array(50).fill(0));
+    way.slice(1).forEach((open, i) => {
+      expect(way[i] - open).toBeGreaterThanOrEqual(0);
+      expect(way[i] - open).toBeLessThan(0.17);
+    });
+    // Wide open for all that a picture 120 degrees across can show.
+    expect(realLightLensOpen(Math.cos(Math.PI / 3))).toBe(1);
+  });
+
+  it("is as wide in the scene for a small picture as for a large one", () => {
+    const of = { ahead, focus: 3, blur: 0.02 };
+    const small = realLightBlur(of, picture(400), 32)!;
+    const large = realLightBlur(of, picture(4000), 32)!;
+
+    expect(large.radius).toBeCloseTo(small.radius, 12);
+    expect(large.far).toBeCloseTo(10 * small.far, 12);
+    expect(large.largest).toBeCloseTo(10 * small.largest, 12);
+  });
+
+  it("leaves less to each camera position the more there are", () => {
+    const blurs = [1, 8, 32].map((views) =>
+      realLightBlur({ ahead, focus: 3, blur: 0.02 }, picture(1000), views)!,
+    );
+
+    expect(blurs.map(({ spread }) => spread)).toEqual([
+      1,
+      1.6 / Math.sqrt(8),
+      1.6 / Math.sqrt(32),
+    ]);
+    // A single one looks through its middle and has all of the blur to do.
+    expect(blurs[0].radius).toBe(0);
+    expect(blurs[1].radius).toBeGreaterThan(0);
+    expect(blurs[2].radius).toBe(blurs[1].radius);
+  });
+
+  it("is none without blur, or where the sharp plane is behind the camera", () => {
+    const lens = { ahead, focus: 3, blur: 0.02 };
+
+    expect(realLightBlur({ ...lens, blur: 0 }, picture(400), 8)).toBeNull();
+    expect(realLightBlur({ ...lens, focus: 0 }, picture(400), 8)).toBeNull();
+    expect(realLightBlur({ ...lens, focus: -2 }, picture(400), 8)).toBeNull();
   });
 });
 

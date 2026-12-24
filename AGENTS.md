@@ -56,7 +56,8 @@ Where things live:
 - `docs/tiling-contract.md`, `docs/surface-dielectric-transport.md`,
   `docs/surface-slice-thickness.md` — tiling, glass/optics, 4D slabs.
 - `docs/rounded-glass.md` — the rounded-glass renderer.
-- `docs/surface-real-light.md` — Surface's Real light: sun, sky, bounces, mist.
+- `docs/surface-real-light.md` — Surface's Real light: sun, sky, bounces, mist,
+  focus blur.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
@@ -224,6 +225,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
 - `scripts/surface-real-light.verify.mjs` — Real light on, off, saved, moving,
   in a clip and against exact light, 3D and 4D.
+- `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
+  picking what is sharp, 3D and 4D.
 - `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
   the user's camera: zoom through a Points round trip, keyframe pose on playback.
 - `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
@@ -317,10 +320,10 @@ Read the named file's entry before changing a module.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
-  `real-light` (+ `-reference`, `-cells-reference`, `-mist-reference`).
+  `real-light` (+ `-reference`, `-cells-`, `-mist-`, `-lens-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
   WGSL cores and the frozen params wire), `real-light-gpu`, `real-light-cells`,
-  `real-light-mist`.
+  `real-light-mist`, `real-light-lens`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
@@ -333,15 +336,15 @@ Read the named file's entry before changing a module.
   `-worker-core`), `surface-block-frame`,
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
-  `-jobs`, `job-pacer`, `gpu-wait`.
+  `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `preset-morph-marks`, `persist`,
   `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
-  `constants`, `interactions`, `slider-scroll-guard`, `color-picker`,
-  `color-picker-anchor`.
+  `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
+  `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,

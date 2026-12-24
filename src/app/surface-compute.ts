@@ -258,14 +258,19 @@ import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 import {
   REAL_LIGHT_CELLS,
+  REAL_LIGHT_LENS_VIEWS,
   REAL_LIGHT_PASSES,
   REAL_LIGHT_PATHS,
+  realLightBlur,
   realLightMistDensity,
   resolveRealLightRig,
+  type RealLightLens,
 } from "../fractal/real-light";
 import { blockTree, packBlocks } from "../fractal/block-de";
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
+import { reachOfBlur, rowsForBlur } from "./real-light-blur";
+import { depthInOrdinaryLight, placeAtDepth } from "./surface-focus";
 import {
   REAL_LIGHT_CLIP_VIEWS,
   RealLightCompute,
@@ -1201,6 +1206,13 @@ export interface SurfaceComputeFrameSpec {
   realLight?: number;
   /** How misty the air is in real light, 0 to 1. */
   mist?: number;
+  /** How far the camera's lens blurs things in real light, sharp at
+   * `focusDepth` ({@link REAL_LIGHT_LENS_BLUR}). Absent is all sharp. */
+  lensBlur?: number;
+  /** How much of the ordinary blur the picture still gets on its way to the
+   * screen where the scene has Depth of Field, 0 to 1: that of its share of
+   * ordinary light. Absent is all of it. */
+  blurOwed?: number;
   /** Environment-light strength — the ShadeParams tail (module doc in
    * `fractal/surface-de-gpu.ts`): how far the shade kernel's AMBIENT term
    * is tinted toward the backdrop sampled along the normal. Optional so
@@ -3373,21 +3385,25 @@ export const SURFACE_COMPUTE_MAX_TILE_RAYS = 4_000_000;
  * export row is at most EXPORT_MAX_LONG_SIDE rays (~131 KB of ray
  * state) against a `maxStorageBufferBindingSize` whose SPEC MINIMUM is
  * 128 MiB. Real light works in square blocks of pixels: given their side, every
- * band starts on one's edge, as they lie in the whole image. Pure so the bound
- * is unit-tested.
+ * band starts on one's edge, as they lie in the whole image. A band that is
+ * traced with rows `beyond` its own ({@link surfaceComputeLensRows}) leaves room
+ * for them, but has no fewer of its own, or the export would hardly get on.
+ * Pure so the bound is unit-tested.
  */
 export function surfaceComputeTileRows(
   width: number,
   height: number,
   maxFrameRays: number,
   block = 1,
+  beyond = 0,
 ): number {
   const cap = Math.max(
     1,
     Math.min(maxFrameRays, SURFACE_COMPUTE_MAX_TILE_RAYS),
   );
-  const perTile = Math.max(1, Math.floor(cap / Math.max(1, width)));
-  if (perTile >= height) return height;
+  const fits = Math.max(1, Math.floor(cap / Math.max(1, width)));
+  if (fits >= height) return height;
+  const perTile = Math.max(1, fits - 2 * beyond, Math.min(fits, beyond));
   const rows = Math.ceil(height / Math.ceil(height / perTile));
   const up = Math.ceil(rows / block) * block;
   return up <= perTile ? up : Math.floor(rows / block) * block || rows;
@@ -4366,6 +4382,62 @@ export function surfaceComputeSessionShapeMismatch(
  * pin for each. */
 const SURFACE_COMPUTE_SWAP_KINDS: ReadonlySet<SurfaceComputeAnyTarget["kind"]> =
   new Set(["ifs", "ifs4", "escape", "escape4", "bulb", "menger", "menger4"]);
+
+/** Camera positions of a finished picture in real light: the scene's own
+ * samples. A lens takes more, and at least as many as a clip has, or single
+ * ones would show. */
+function realLightStillViews(samples: number, lens: boolean): number {
+  const views = Math.max(1, Math.floor(samples));
+  return lens
+    ? Math.max(REAL_LIGHT_CLIP_VIEWS, views * REAL_LIGHT_LENS_VIEWS)
+    : views;
+}
+
+/** The lens that real light looks through, or null for none. */
+function realLightLensOf(spec: SurfaceComputeFrameSpec): RealLightLens | null {
+  const { camForward: ahead, focusDepth: focus, lensBlur: blur = 0 } = spec;
+  return blur > 0 ? { ahead, focus, blur } : null;
+}
+
+/** Rows that a band of a saved picture may be traced with on either side of its
+ * own, for the blur of what is in them ({@link rowsForBlur}). The fewest camera
+ * positions reach farthest. */
+export function surfaceComputeLensRows(spec: SurfaceComputeFrameSpec): number {
+  const lens = realLightLensOf(spec);
+  const picture = {
+    height: spec.bgExtent?.[1] ?? spec.height,
+    pixelAngle: spec.tracePixelEps,
+  };
+  const blur = lens && realLightBlur(lens, picture, REAL_LIGHT_CLIP_VIEWS);
+  return blur ? reachOfBlur(blur) : 0;
+}
+
+/** How the light paths of a finished picture in real light are shared out over
+ * its camera positions, of which it needs so many or as many passes. A lens
+ * takes more positions, but no more paths. */
+export function realLightPasses(
+  views: number,
+  least: number,
+  lens: boolean,
+): { passesPerView: number; paths: number } {
+  const passesPerView = Math.ceil(least / views);
+  const paths = REAL_LIGHT_PATHS / REAL_LIGHT_PASSES;
+  if (!lens) return { passesPerView, paths };
+  const without = views / REAL_LIGHT_LENS_VIEWS;
+  const usual = without * Math.ceil(least / without);
+  return {
+    passesPerView,
+    paths: Math.ceil((paths * usual) / (views * passesPerView)),
+  };
+}
+
+/** How many pixels of a picture in real light are covered. */
+function coveredCounts(layers: Uint8Array): SurfaceComputeFrame["counts"] {
+  let hit = 0;
+  for (let p = 0; p < layers.length; p += 4) if (layers[p] > 0) hit++;
+  const miss = layers.length / 4 - hit;
+  return { hit, miss, exhausted: 0, active: 0, plane: 0 };
+}
 
 /** `?reallightreference[=paths]`: a diagnostic that sends real light through
  * the exact shape, one path a pass so no job runs long. How many paths a
@@ -5379,6 +5451,27 @@ export class SurfaceComputeRenderer {
             : {}),
         }
       : spec;
+    return this.queue((token) => this.runLights(token, snapshot, opts));
+  }
+
+  /**
+   * The place that a pixel of a picture shows, counted from its left and its
+   * bottom edge, or null for the backdrop. Also null when superseded, as a
+   * frame is, because it waits its turn among them. It is exact in real light,
+   * and to 1/127 of the shape's radius in ordinary light.
+   */
+  placeAt(
+    spec: SurfaceComputeFrameSpec,
+    pixel: readonly [number, number],
+  ): Promise<Vec3 | null> {
+    return this.queue((token) => this.findPlace(token, spec, pixel));
+  }
+
+  /** Do a piece of work once those asked for before it are done or have
+   * stopped. */
+  private queue<T>(
+    work: (token: number) => Promise<T | null>,
+  ): Promise<T | null> {
     const token = ++this.frameToken;
     // Counted from here to the .finally below, whatever the outcome —
     // this is the span destroy() waits out before it is safe to actually
@@ -5386,7 +5479,7 @@ export class SurfaceComputeRenderer {
     this.framesInFlight++;
     const run = this.chain
       .then(() =>
-        this.runLights(token, snapshot, opts).catch((error: unknown) => {
+        work(token).catch((error: unknown) => {
           // A destroyed/lost device rejects in-flight awaits — that is a
           // cancellation, not a render error. Anything else is logged once
           // and degrades to "no frame"; the session's lost-latch (not this
@@ -6657,7 +6750,9 @@ export class SurfaceComputeRenderer {
     const rays = spec.width * spec.height;
     const real = await this.runRealLight(
       token,
-      { ...spec, fogDensity: 0 },
+      // The ordinary light is blurred on the way to the screen, and that blur
+      // makes way for the lens as its light does.
+      { ...spec, fogDensity: 0, lensBlur: (spec.lensBlur ?? 0) * share },
       {
         ...quiet,
         lightOnly: true,
@@ -6717,14 +6812,64 @@ export class SurfaceComputeRenderer {
     spec: SurfaceComputeFrameSpec,
     opts: SurfaceComputeFrameOptions,
   ): Promise<SurfaceComputeFrame | null> {
-    const alive = (): boolean =>
-      token === this.frameToken && !this.isLost && !this.destroyed;
-    const source = this.realLightSource;
-    if (source === null || !alive()) return null;
-    const start = performance.now();
+    const { motion, samples = 1 } = opts;
+    const { height, bgOffset: [x, bottom] = [0, 0] } = spec;
+    const states =
+      motion === "live" ? this.opacityStates.preview : this.opacityStates.full;
+    const lens = realLightLensOf(spec);
+    const still = realLightStillViews(samples, lens !== null);
+    const views = surfaceOpacityPasses(
+      states.length,
+      motion === "live"
+        ? 1
+        : motion === "clip"
+          ? REAL_LIGHT_CLIP_VIEWS
+          : // A lens in exact light: every path from a place of its own on it.
+            lens
+            ? Math.max(realLightReference(), still)
+            : still,
+    );
+    const full = spec.bgExtent?.[1] ?? height;
+    const picture = { height: full, pixelAngle: spec.tracePixelEps };
+    const blur = lens && realLightBlur(lens, picture, views / states.length);
+    const rows = blur
+      ? rowsForBlur(blur, { bottom, height }, full)
+      : { bottom, height };
+    const wide: SurfaceComputeFrameSpec =
+      rows.height === height
+        ? spec
+        : { ...spec, height: rows.height, bgOffset: [x, rows.bottom] };
+    const frame = await this.drawRealLight(token, wide, opts, {
+      states,
+      views,
+      lens,
+    });
+    if (!frame || wide === spec) return frame;
+    const from = spec.width * (bottom - rows.bottom) * 4;
+    const to = from + spec.width * height * 4;
+    const layers = frame.layers.slice(from, to);
+    return {
+      ...frame,
+      pixels: frame.pixels.slice(from, to),
+      light: frame.light?.slice(from, to),
+      layers,
+      height,
+      counts: coveredCounts(layers),
+    };
+  }
+
+  /** What the engine is told of a frame: the view, and the shape in each state
+   * of its faded maps. */
+  private realLightScene(
+    spec: SurfaceComputeFrameSpec,
+    states: readonly SurfaceOpacityState[],
+    lens: RealLightLens | null,
+  ): {
+    view: RealLightView;
+    shapeOf: (state: SurfaceOpacityState) => RealLightShape;
+  } {
     this.prepareLightingBackground(spec.lightingBackground);
     this.uploadRamps(spec);
-    const engine = this.realLightEngine();
     const { target } = this;
     const { width, height, realLight: share = 1 } = spec;
     const thick = (spec.view4?.sliceHalfW ?? 0) > 0;
@@ -6755,21 +6900,7 @@ export class SurfaceComputeRenderer {
     const shade = this.shadeParams(spec, [0.5, 0.5], undefined, undefined);
     const floor = spec.groundPlane;
     const rig = resolveRealLightRig(spec.lightDir, spec.lighting);
-    const { motion } = opts;
-    const states =
-      motion === "live" ? this.opacityStates.preview : this.opacityStates.full;
-    const views = surfaceOpacityPasses(
-      states.length,
-      motion === "live"
-        ? 1
-        : motion === "clip"
-          ? REAL_LIGHT_CLIP_VIEWS
-          : Math.max(1, Math.floor(opts.samples ?? 1)),
-    );
-    const viewsPerState = views / states.length;
-    const exact = realLightReference();
-    const rays = width * height;
-    const { code, pieces } = source(thick);
+    const { code, pieces } = this.realLightSource!(thick);
     const key = [
       this.mapsKey,
       thick,
@@ -6826,7 +6957,94 @@ export class SurfaceComputeRenderer {
         : null,
       radius: visibleRadius,
       mist: realLightMistDensity(spec.mist, visibleRadius),
+      lens,
     };
+    const shapeOf = (state: SurfaceOpacityState): RealLightShape => ({
+      code,
+      maps: this.mapsBuf,
+      blocks: packBlocks(isDescentTarget(target) ? blockTree(target.de) : null),
+      shadeMaps: this.shadeMapsBuf,
+      lut: this.lutTex,
+      sampler: this.lutSamp,
+      balloonLut: this.balloonLutTex,
+      mesh: this.meshSdfTex,
+      backdrop: spec.lightingBackground ? this.lightingBackgroundTex : null,
+      params,
+      copyParams,
+      shade: packSurfaceGpuShade(shade),
+      radius: visibleRadius,
+      leaps: isForwardTarget(target),
+      pieces,
+      key: `${state.hidden.map(Number).join("")}|${key}`,
+      // One session draws one shape, or on a Timeline leg its next step.
+      kin: String(thick),
+    });
+    return { view, shapeOf };
+  }
+
+  private async findPlace(
+    token: number,
+    spec: SurfaceComputeFrameSpec,
+    [x, y]: readonly [number, number],
+  ): Promise<Vec3 | null> {
+    const alive = (): boolean =>
+      token === this.frameToken && !this.isLost && !this.destroyed;
+    if (!alive()) return null;
+    const { width, height } = spec;
+    const one: SurfaceComputeFrameSpec = {
+      ...spec,
+      width: 1,
+      height: 1,
+      bgOffset: [x, y],
+      bgExtent: [width, height],
+    };
+    if (spec.realLight && this.realLightSource) {
+      const states = this.opacityStates.preview;
+      const state = states.find(({ leads }) => leads)!;
+      if (states.length > 1) this.writeOpacityState(state);
+      const { view, shapeOf } = this.realLightScene(one, states, null);
+      return this.realLightEngine().look(shapeOf(state), view, alive);
+    }
+    const params = this.paramsPacker(one)(this.runParams(one, 0, 0));
+    const depth = await depthInOrdinaryLight(
+      spec.focusDepth,
+      new Float32Array(params)[6],
+      async (focusDepth) => {
+        const looked = { ...one, focusDepth };
+        // A capture's picture: the next one on screen takes nothing from it.
+        const frame = await this.runSamples(token, looked, { capture: true });
+        return frame && frame.layers;
+      },
+    );
+    const at = [(2 * x + 1) / width - 1, (2 * y + 1) / height - 1] as const;
+    return depth === null ? null : placeAtDepth(spec, at, depth);
+  }
+
+  private async drawRealLight(
+    token: number,
+    spec: SurfaceComputeFrameSpec,
+    opts: SurfaceComputeFrameOptions,
+    {
+      states,
+      views,
+      lens,
+    }: {
+      states: readonly SurfaceOpacityState[];
+      views: number;
+      lens: RealLightLens | null;
+    },
+  ): Promise<SurfaceComputeFrame | null> {
+    const alive = (): boolean =>
+      token === this.frameToken && !this.isLost && !this.destroyed;
+    if (this.realLightSource === null || !alive()) return null;
+    const start = performance.now();
+    const engine = this.realLightEngine();
+    const { view, shapeOf } = this.realLightScene(spec, states, lens);
+    const { motion } = opts;
+    const viewsPerState = views / states.length;
+    const exact = realLightReference();
+    const { width, height } = spec;
+    const rays = width * height;
     /** The mean over the opacity states, or the one state's own light. */
     let light: SurfaceLight | null = null;
     let layers: Uint8Array | null = null;
@@ -6844,28 +7062,7 @@ export class SurfaceComputeRenderer {
     for (let s = 0; s < states.length; s++) {
       const state = states[s];
       if (states.length > 1) this.writeOpacityState(state);
-      const shape: RealLightShape = {
-        code,
-        maps: this.mapsBuf,
-        blocks: packBlocks(
-          isDescentTarget(target) ? blockTree(target.de) : null,
-        ),
-        shadeMaps: this.shadeMapsBuf,
-        lut: this.lutTex,
-        sampler: this.lutSamp,
-        balloonLut: this.balloonLutTex,
-        mesh: this.meshSdfTex,
-        backdrop: spec.lightingBackground ? this.lightingBackgroundTex : null,
-        params,
-        copyParams,
-        shade: packSurfaceGpuShade(shade),
-        radius: visibleRadius,
-        leaps: isForwardTarget(target),
-        pieces,
-        key: `${state.hidden.map(Number).join("")}|${key}`,
-        // One session draws one shape, or on a Timeline leg its next step.
-        kin: String(thick),
-      };
+      const shape = shapeOf(state);
       const watch: RealLightWatch = {
         alive,
         onWork: (fraction) => {
@@ -6892,13 +7089,13 @@ export class SurfaceComputeRenderer {
                   ...view,
                   views: viewsPerState,
                   jitter: subPixelSample,
-                  passesPerView: exact
-                    ? Math.ceil(exact / views)
-                    : Math.ceil(
-                        Math.max(4, REAL_LIGHT_PASSES / states.length) /
-                          viewsPerState,
-                      ),
-                  paths: exact ? 1 : REAL_LIGHT_PATHS / REAL_LIGHT_PASSES,
+                  ...(exact
+                    ? { passesPerView: Math.ceil(exact / views), paths: 1 }
+                    : realLightPasses(
+                        viewsPerState,
+                        Math.max(4, REAL_LIGHT_PASSES / states.length),
+                        lens !== null,
+                      )),
                   exact: exact > 0,
                 },
                 {
@@ -6944,8 +7141,6 @@ export class SurfaceComputeRenderer {
       else if (state.leads) layers.set(frame.layers);
     }
     if (light === null || layers === null) return null;
-    let hit = 0;
-    for (let p = 0; p < layers.length; p += 4) if (layers[p] > 0) hit++;
     return {
       pixels: opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
       light,
@@ -6960,7 +7155,7 @@ export class SurfaceComputeRenderer {
       passes: jobs,
       truncated: false,
       ...(states.length > 1 ? { opacityStates: states.length } : {}),
-      counts: { hit, miss: rays - hit, exhausted: 0, active: 0, plane: 0 },
+      counts: coveredCounts(layers),
       exhaustedIndices: [],
     };
   }

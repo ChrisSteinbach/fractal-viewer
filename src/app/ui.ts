@@ -164,6 +164,11 @@ import {
   type SurfaceRealLight,
 } from "../fractal/real-light";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
+import type { FocusInView } from "./surface-focus";
+import {
+  SurfaceFocusControls,
+  type FocusPicking,
+} from "./surface-focus-controls";
 import {
   SurfaceLightingControls,
   type RealLightRefusal,
@@ -455,6 +460,15 @@ export interface UiHandlers {
     realLight: SurfaceRealLight | undefined,
     phase: "input" | "commit",
   ) => void;
+  /** The place that Surface's Depth of Field is sharp at moves to a distance
+   * along the view, which settles once the slider is let go, */
+  onSurfaceFocusDistance?: (distance: number) => void;
+  onSurfaceFocusSettled?: () => void;
+  /** goes back to the centre of the shape, */
+  onSurfaceFocusCentre?: () => void;
+  /** or is picked by the next click on the picture, which this waits for or
+   * gives up. */
+  onSurfaceFocusPick?: (on: boolean) => void;
   /** Opening/closing the authored editor changes Points placement aids only. */
   onSurfaceLightingGuides?: () => void;
   /** The Systems section opened or closed: its preset morph marks are
@@ -3218,6 +3232,7 @@ export class Ui {
   private readonly presetMorphHint: HTMLElement;
   private readonly surfaceLightingStarterGroup: HTMLOptGroupElement;
   private readonly surfaceLightingControls: SurfaceLightingControls;
+  private readonly surfaceFocusControls: SurfaceFocusControls;
   private readonly surfaceLightingDisclosure: HTMLElement;
   private readonly surfaceRendererLightingGroup: HTMLElement;
   private readonly surpriseBtn: HTMLButtonElement;
@@ -4249,6 +4264,16 @@ export class Ui {
       (lighting, phase) => this.handlers?.onSurfaceLighting?.(lighting, phase),
       (realLight, phase) =>
         this.handlers?.onSurfaceRealLight?.(realLight, phase),
+    );
+    this.surfaceFocusControls = new SurfaceFocusControls(
+      this.byId<HTMLDetailsElement>("surfaceDepthSection"),
+      {
+        onDistance: (distance) =>
+          this.handlers?.onSurfaceFocusDistance?.(distance),
+        onDistanceSettled: () => this.handlers?.onSurfaceFocusSettled?.(),
+        onCentre: () => this.handlers?.onSurfaceFocusCentre?.(),
+        onPick: (on) => this.handlers?.onSurfaceFocusPick?.(on),
+      },
     );
     this.byId("surfaceAuthoredLightingSection").addEventListener("toggle", () =>
       this.handlers?.onSurfaceLightingGuides?.(),
@@ -6079,6 +6104,16 @@ export class Ui {
     this.surfaceLightingControls.setRealLightRefusal(refusal);
   }
 
+  /** Whether the next click on the picture picks what is sharp. */
+  setSurfaceFocusPicking(picking: FocusPicking): void {
+    this.surfaceFocusControls.setPicking(picking);
+  }
+
+  /** How far off the sharp place is, as the camera moves. */
+  setSurfaceFocusInView(seen: FocusInView | null): void {
+    this.surfaceFocusControls.follow(seen);
+  }
+
   /** Apply the active Solid session's centre-density refusal result. The
    * authored balloon flag remains checked while refused so switching to an
    * eligible system restores the user's intent rather than erasing it. */
@@ -7177,6 +7212,7 @@ export class Ui {
     this.applyMaterialDisclosure();
     const authoredLighting = state.surface.lighting !== undefined;
     const realLight = this.surfaceLightingControls.real;
+    this.surfaceFocusControls.sync(state, realLight, displayedIsNonFlat(state));
     this.surfaceLightingDisclosure.textContent = authoredLighting
       ? "Authored lights override; changes restart Surface."
       : realLight

@@ -328,7 +328,7 @@ export class SurfaceLightingControls {
     hint.id = "surfaceRealLightHint";
     enable.addEventListener("change", () => {
       if (!this.active || this.refusal !== null) return;
-      // Off drops the block, and with it the exposure and the mist.
+      // Off drops the block, and with it all that is set in it.
       this.realLight = enable.checked ? {} : undefined;
       this.onRealLight(this.realLight, "commit");
       this.refresh();
@@ -376,15 +376,14 @@ export class SurfaceLightingControls {
     });
   }
 
-  /** Real light's other settings stay. One at 0 is as good as absent, and is
-   * left out. */
+  /** Real light's other settings stay, the blur of its lens too. An exposure or
+   * mist of 0 is as good as absent, and is left out. */
   private editRealLight(edit: SurfaceRealLight, phase: Phase): void {
-    const { exposure, mist } = { ...this.realLight, ...edit };
-    this.realLight = {
-      ...(exposure ? { exposure } : {}),
-      ...(mist ? { mist } : {}),
-    };
-    this.onRealLight({ ...this.realLight }, phase);
+    const next = { ...this.realLight, ...edit };
+    if (!next.exposure) delete next.exposure;
+    if (!next.mist) delete next.mist;
+    this.realLight = next;
+    this.onRealLight({ ...next }, phase);
   }
 
   sync(state: AppState): void {

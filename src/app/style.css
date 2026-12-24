@@ -128,6 +128,11 @@ body {
   touch-action: none;
 }
 
+/* The next click or tap on the picture picks a place (canvas-pick.ts). */
+canvas.picking {
+  cursor: crosshair;
+}
+
 /* The four-view workspace remains one canvas/one interaction surface. This
    inert grid supplies only the quadrant dividers and human-readable camera
    labels; scene.ts uses the same panel-uncovered rectangle for its scissor
@@ -1565,7 +1570,8 @@ summary.editor-group-title {
   color: var(--text);
 }
 
-.mirror-btn[aria-pressed="true"] {
+.mirror-btn[aria-pressed="true"],
+#surfaceFocusPickBtn[aria-pressed="true"] {
   border-color: var(--accent-strong);
   background: linear-gradient(
     180deg,

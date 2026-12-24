@@ -2789,15 +2789,64 @@
           <summary>Depth</summary>
           <label
             class="checkbox-label"
-            title="Apply bounded depth-aware blur around the automatically focused Surface centre"
+            title="Blur what is nearer or farther than the sharp place, as a camera does"
           >
             <input type="checkbox" id="surfaceDepthOfFieldCheckbox" />
             Depth of Field
           </label>
-          <p class="flame-hint">
-            Focus follows the Surface centre. Changes apply immediately without
-            retracing.
-          </p>
+          <div id="surfaceFocusControls" class="hidden">
+            <p id="surfaceFocusHint" class="flame-hint" role="status"></p>
+            <div class="btn-row">
+              <button
+                class="btn btn-ghost"
+                id="surfaceFocusPickBtn"
+                type="button"
+                aria-pressed="false"
+                aria-describedby="surfaceFocusHint"
+                title="The next click or tap on the picture picks what is sharp"
+              >
+                Pick focus
+              </button>
+              <button
+                class="btn btn-ghost"
+                id="surfaceFocusCentreBtn"
+                type="button"
+                title="Make the centre of the shape sharp again"
+              >
+                Use centre
+              </button>
+            </div>
+            <label
+              class="select-label"
+              title="How far in front of the camera the picture is sharp"
+            >
+              Focus distance
+              <input
+                type="range"
+                id="surfaceFocusDistanceSlider"
+                min="0"
+                max="1"
+                step="0.005"
+                value="0.5"
+              />
+            </label>
+            <label
+              class="select-label hidden"
+              id="surfaceLensBlurRow"
+              title="How large the farthest points blur, in percent of the picture's height"
+            >
+              Blur: <span id="surfaceLensBlurLabel">1.2%</span>
+              <input
+                type="range"
+                id="surfaceLensBlurSlider"
+                min="0"
+                max="5"
+                step="0.1"
+                value="1.2"
+              />
+            </label>
+          </div>
+          <p id="surfaceDepthTiming" class="flame-hint"></p>
         </details>
 
         <!-- Glass's Scene color for scenes made of maps. Formula scenes show

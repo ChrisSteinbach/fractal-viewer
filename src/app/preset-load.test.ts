@@ -5,6 +5,8 @@ import {
   initialState,
   setChainTwist,
   setDepthLift,
+  setSurfaceDepthOfField,
+  setSurfaceFocus,
   systemIsNonFlat,
 } from "./state";
 
@@ -146,6 +148,18 @@ describe("clearCompositionBlocks", () => {
       mengerTwist: cleared.mengerTwist,
       sphairahedron: cleared.sphairahedron,
     }).toEqual({ symmetry: bare.symmetry });
+  });
+
+  it("forgets the place that was picked to be sharp on the last system", () => {
+    const picked = setSurfaceDepthOfField(
+      setSurfaceFocus(initialState(true), [1, 2, 3]),
+      true,
+    );
+
+    const { surface } = clearCompositionBlocks(picked);
+
+    expect(surface).not.toHaveProperty("focus");
+    expect(surface.depthOfField).toBe(true);
   });
 
   it("drops a depth lift, so a Surprise Me roll arrives unlifted", () => {

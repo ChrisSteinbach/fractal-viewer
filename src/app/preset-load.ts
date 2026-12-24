@@ -51,6 +51,7 @@ import {
   setShapeTrap,
   setSphairahedron,
   setSphereInversion,
+  setSurfaceFocus,
   setSymmetryOrder,
   setSymmetryPlane,
   setSymmetryTwist,
@@ -91,6 +92,8 @@ export function clearCompositionBlocks(state: AppState): AppState {
   next = setSphereInversion(next, null);
   next = setChainTwist(next, null);
   next = setGlass(next, {});
+  // A place picked on the last system means nothing on the next.
+  next = setSurfaceFocus(next, undefined);
   next = setMengerTwist(next, null);
   return setSphairahedron(next, null);
 }

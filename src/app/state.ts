@@ -69,7 +69,11 @@ import type { CondensationDepthBand } from "../fractal/condensation-de";
 import type { ShapeSpec } from "../fractal/shapes";
 import { cloneSurfaceLighting } from "../fractal/surface-lighting";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { SurfaceRealLight } from "../fractal/real-light";
+import {
+  REAL_LIGHT_LENS_BLUR,
+  REAL_LIGHT_LENS_MOST_BLUR,
+  type SurfaceRealLight,
+} from "../fractal/real-light";
 import type {
   BackgroundGradient,
   BackgroundMode,
@@ -443,12 +447,20 @@ export interface SurfaceParams {
   /** Samples per pixel used by the parked Surface settle and Save-PNG. */
   antialiasSamples: number;
   /**
-   * Bounded, depth-aware screen-space blur over the completed/progressive
-   * Surface image. The focal plane follows the active Surface framing centre.
-   * Off is the legacy identity path and the default for new and decoded
-   * documents. Presentation-only: changing it must not re-run the tracer.
+   * Blur what is nearer or farther than {@link focus}. In ordinary light this
+   * is a bounded blur over the finished picture, and changing it never runs
+   * the tracer again; in real light it is the lens of the camera
+   * (`realLight.blur`), and part of the picture. Off is the legacy identity
+   * path and the default for new and decoded documents.
    */
   depthOfField: boolean;
+  /**
+   * The place that is sharp under {@link depthOfField}, and with it everything
+   * as far off along the camera's view. It is a place in the picture's own
+   * space, so it stays put while the camera moves and while a 4D shape turns.
+   * Absent is the centre of the shape. Switching the blur off keeps it.
+   */
+  focus?: Vec3;
   /** Light's horizontal angle in degrees. Same physical meaning as
    * {@link SolidParams.lightAzimuth} — `PARAM.surfaceLightAzimuth` reuses its
    * `MIN_SOLID_LIGHT_AZIMUTH`/`MAX_SOLID_LIGHT_AZIMUTH` range. Live-reactive
@@ -1653,6 +1665,11 @@ export const PARAM = defineParams({
     min: MIN_SURFACE_ENV_LIGHT,
     max: MAX_SURFACE_ENV_LIGHT,
     default: DEFAULT_SURFACE_ENV_LIGHT,
+  },
+  surfaceLensBlur: {
+    min: 0,
+    max: REAL_LIGHT_LENS_MOST_BLUR,
+    default: REAL_LIGHT_LENS_BLUR,
   },
   surfaceFloorTileScale: {
     min: MIN_SURFACE_FLOOR_TILE_SCALE,
@@ -3369,9 +3386,10 @@ export function setSurfaceLightAzimuth(
 
 /** Own the nested rig when crossing a document, history or render boundary. */
 export function cloneSurfaceParams(surface: SurfaceParams): SurfaceParams {
-  const { lighting, realLight, floorPentagrid, ...rest } = surface;
+  const { lighting, realLight, floorPentagrid, focus, ...rest } = surface;
   return {
     ...rest,
+    ...(focus === undefined ? {} : { focus: [...focus] }),
     // The sparse pentagrid block is a plain data tree — own a fresh copy so
     // two params objects never alias one shifts array.
     ...(floorPentagrid === undefined
@@ -3416,6 +3434,18 @@ export function setSurfaceRealLight(
   };
 }
 
+/** Set how strongly real light's lens blurs, as a share of the picture's
+ * height. The ordinary light has no such lens. */
+export function setSurfaceLensBlur(state: AppState, blur: number): AppState {
+  if (state.surface.realLight === undefined) return state;
+  const { blur: _previous, ...rest } = state.surface.realLight;
+  const next = clampToSpec(PARAM.surfaceLensBlur, blur);
+  return setSurfaceRealLight(
+    state,
+    next === PARAM.surfaceLensBlur.default ? rest : { ...rest, blur: next },
+  );
+}
+
 /** Set the authored settle/capture sample count to a supported detent. */
 export function setSurfaceAntialiasSamples(
   state: AppState,
@@ -3436,6 +3466,18 @@ export function setSurfaceDepthOfField(
   depthOfField: boolean,
 ): AppState {
   return { ...state, surface: { ...state.surface, depthOfField } };
+}
+
+/** Set the place that is sharp, or go back to the centre of the shape. */
+export function setSurfaceFocus(
+  state: AppState,
+  focus: Vec3 | undefined,
+): AppState {
+  const { focus: _previous, ...surface } = state.surface;
+  return {
+    ...state,
+    surface: { ...surface, ...(focus === undefined ? {} : { focus }) },
+  };
 }
 
 /** Set the surface render's light height above the horizon (degrees),

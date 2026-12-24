@@ -396,8 +396,9 @@ fn realLightAsk(
   if (kind == RL_OPEN || job.flags == ${REAL_LIGHT_LIT_AIR}u) {
     return;
   }
-  let rd = rlViewRay(px);
-  let seen = rlSeen(g, rd);
+  let ray = rlCamera(px);
+  let rd = ray.rd;
+  let seen = rlSeen(g, ray);
   let t = bitcast<f32>(g.x);
   if (kind == RL_FLOOR) {
     rlAskFloor(seen.p, t);
@@ -1018,8 +1019,9 @@ fn realLightGather(
   var light = rlLight[at].xyz;
   if (kind != RL_OPEN) {
     rlClose = false;
-    let rd = rlViewRay(px);
-    let seen = rlSeen(g, rd);
+    let ray = rlCamera(px);
+    let rd = ray.rd;
+    let seen = rlSeen(g, ray);
     let t = bitcast<f32>(g.x);
     let shows = seen.coverage * rlThrough(t);
     light += rlPixelLight(kind, seen, rd, t) * shows * rl.weight;

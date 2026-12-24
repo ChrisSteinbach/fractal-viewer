@@ -197,7 +197,11 @@ import type {
   SurfaceExposure,
   SurfaceLight,
 } from "../fractal/surface-exposure";
-import { surfaceExposureStops } from "../fractal/real-light";
+import {
+  realLightLensBlur,
+  realLightLensOpen,
+  surfaceExposureStops,
+} from "../fractal/real-light";
 import { REAL_LIGHT_TILE } from "../fractal/real-light-gpu";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
@@ -224,8 +228,16 @@ import type { SurfaceParams } from "./state";
 import { unmaskedWebglRenderer } from "./render-backend";
 import type { SurfaceComputeFrameSpec } from "./surface-compute";
 import {
+  depthInOrdinaryLight,
+  focusMovedTo,
+  placeAtDepth,
+  type FocusCamera,
+  type FocusInView,
+} from "./surface-focus";
+import {
   encodeSurfaceComputeHdr,
   fitSurfaceComputeRaster,
+  surfaceComputeLensRows,
   subPixelSample,
   surfaceComputeTileRows,
 } from "./surface-compute";
@@ -1642,6 +1654,8 @@ export class FractalScene {
   private surfaceComputeActive = false;
   private surfaceRealLightFailed = false;
   private surfaceRealLightShare = 1;
+  /** How much of its own blur the ordinary light of such a picture has. */
+  private surfaceOrdinaryBlur = 1;
   /** Whether that compute session is the 4D kind — set by {@link
    * enterSurfaceCompute4Session}. While true every frame spec carries the
    * live rotor/slice view4 for the affine4 kernel's params tail (per-frame,
@@ -1705,6 +1719,10 @@ export class FractalScene {
   private surfaceComputeLayerTexture: THREE.DataTexture | null = null;
   private surfaceComputeBackground: TraceBackgroundReference | null = null;
   private surfaceComputeMetadataInSourceAlpha = false;
+  /** How much of the ordinary blur that picture still gets on its way to the
+   * screen, where the scene has Depth of Field: all of it, or what the lens of
+   * its real light has not done. */
+  private surfaceComputeBlurOwed = 1;
   /** Background edits are presentation work while Surface owns the canvas.
    * They never set renderNeeded (the trace dirty bit); tickRender consumes
    * this latch through presentSurfaceComposite. */
@@ -6499,7 +6517,7 @@ export class FractalScene {
     // The compute path reads the same document at frame-spec assembly —
     // snapshot it beside the uniform writes.
     this.surfaceComputeParams = params;
-    this.surfaceRealLightShare = 1;
+    this.setSurfaceRealLightShare(1);
     packSurfaceLighting(this.surfaceMaterial, params.lighting);
     packSurface4Lighting(this.surfaceMaterial4, params.lighting);
     if (
@@ -6551,9 +6569,12 @@ export class FractalScene {
 
   /** How much of the picture is in real light where the document asks for it,
    * 0 to 1: less than all of it on a Timeline leg to or from a scene that does
-   * not. Setting the document's own parameters makes it whole again. */
-  setSurfaceRealLightShare(share: number): void {
+   * not. `ordinaryBlur` is 0 where that scene has no Depth of Field: then the
+   * rest of the picture, in ordinary light, is sharp whatever the lens does.
+   * Setting the document's own parameters makes it whole again. */
+  setSurfaceRealLightShare(share: number, ordinaryBlur = 1): void {
     this.surfaceRealLightShare = share;
+    this.surfaceOrdinaryBlur = ordinaryBlur;
   }
 
   /** How much of the session's picture is in real light, 0 to 1. */
@@ -6576,10 +6597,13 @@ export class FractalScene {
   /** Toggle Surface's depth-aware presentation without invalidating the
    * expensive trace. The next presentation of an in-flight frame reads the
    * field directly; an already retained frame is re-blitted immediately by
-   * the normal composite latch consumed from the animation loop. */
+   * the normal composite latch consumed from the animation loop. In real light
+   * the blur is a lens's, and part of the picture: that one is traced again. */
   setSurfaceDepthOfField(on: boolean): void {
     if (this.surfaceDepthOfField === on) return;
     this.surfaceDepthOfField = on;
+    if (this.surfaceDisplayActive && this.surfaceRealLightShown > 0)
+      this.renderNeeded = true;
     const presentation = this.surfacePresentation;
     if (
       this.surfaceDisplayActive &&
@@ -7194,6 +7218,7 @@ export class FractalScene {
     this.surfaceComputeLayerTexture = null;
     this.surfaceComputeBackground = null;
     this.surfaceComputeMetadataInSourceAlpha = false;
+    this.surfaceComputeBlurOwed = 1;
     this.surfaceComputeLight = null;
     this.surfaceComputeBytesOwed = false;
     this.releaseSurfaceLightTexture();
@@ -7236,24 +7261,94 @@ export class FractalScene {
     return this.surfaceComputeFrameSpecAt(tier, fit.width, fit.height, size.y);
   }
 
-  /** Camera-aligned autofocus plane through the active Surface enclosing-ball
-   * centre. Both renderer backends receive this same projected depth so the
-   * focal region cannot drift when the camera or 4D view moves. */
+  /** The plane that is sharp, square to the camera's view: through the place the
+   * document names, or else through the centre of the active Surface. Both
+   * renderer backends receive this same projected depth so the focal region
+   * cannot drift when the camera or 4D view moves. */
   private surfaceFocusPlane(): {
     forward: THREE.Vector3;
     depth: number;
+    /** Cosine of the angle between the view and that place. */
+    ahead: number;
   } {
     const forward = this.camera.getWorldDirection(SURFACE_CAMERA_FORWARD);
+    const place =
+      this.surfaceComputeParams?.focus ?? this.surfaceFocusBall?.center;
+    if (!place) return { forward, depth: 1, ahead: 1 };
+    const away = SURFACE_FOCUS_AWAY.set(...place).sub(this.camera.position);
+    const depth = away.dot(forward);
+    return { forward, depth, ahead: depth / Math.max(away.length(), 1e-30) };
+  }
+
+  /** How far off the sharp place is from here, or null in no Surface session. */
+  get surfaceFocusInView(): FocusInView | null {
     const ball = this.surfaceFocusBall;
-    if (!ball) return { forward, depth: 1 };
-    const [x, y, z] = ball.center;
+    if (!this.surfaceDisplayActive || !ball) return null;
     return {
-      forward,
-      depth:
-        (x - this.camera.position.x) * forward.x +
-        (y - this.camera.position.y) * forward.y +
-        (z - this.camera.position.z) * forward.z,
+      distance: this.surfaceFocusPlane().depth,
+      radius: ball.radius,
     };
+  }
+
+  /** The place that is sharp once the focus is moved to `distance`. */
+  surfaceFocusMovedTo(distance: number): Vec3 {
+    const { forward } = this.surfaceFocusPlane();
+    const place = this.surfaceComputeParams?.focus ??
+      this.surfaceFocusBall?.center ?? [0, 0, 0];
+    return focusMovedTo(distance, place, {
+      camPos: this.camera.position.toArray(),
+      camForward: forward.toArray(),
+    });
+  }
+
+  /**
+   * The place that a point of a WebGL session's picture shows, or null for the
+   * backdrop. The point is from -1 to 1 across and up. One pixel is traced for
+   * it, more often where that is far from the focus (`surface-focus.ts`).
+   */
+  async surfacePlaceAt(at: readonly [number, number]): Promise<Vec3 | null> {
+    // A picture in progress has its numbers where this pixel's go.
+    if (this.surfacePreviewActive) this.abandonSurfacePreview();
+    if (this.surfaceSettleActive) this.abandonSurfaceSettle();
+    const states = this.activeSurfaceOpacityStates;
+    this.installSurfaceOpacityState(
+      states,
+      states.findIndex(({ leads }) => leads),
+    );
+    const { y: height } = this.renderer.getDrawingBufferSize(DRAW_SIZE);
+    this.setSurfaceFrameUniforms("full", height, height);
+    const u = this.activeSurfaceMaterial.uniforms;
+    const toWorld = u.uInvProjView.value as THREE.Matrix4;
+    const plane = u.uFocusPlane.value as THREE.Vector4;
+    const camera: FocusCamera = {
+      invProjView: toWorld.toArray(),
+      camPos: this.camera.position.toArray(),
+      camForward: [plane.x, plane.y, plane.z],
+    };
+    // The only pixel of a picture looks through its middle.
+    toWorld.multiply(new THREE.Matrix4().makeTranslation(at[0], at[1], 0));
+    const target = new THREE.WebGLRenderTarget(1, 1, {
+      count: 2,
+      depthBuffer: false,
+    });
+    const layer = new Uint8Array(4);
+    try {
+      const depth = await depthInOrdinaryLight(
+        plane.w,
+        u.uVisibleRadius.value as number,
+        (focus) => {
+          plane.w = focus;
+          this.renderer.setRenderTarget(target);
+          this.surfaceQuad.render(this.renderer);
+          this.renderer.setRenderTarget(null);
+          this.renderer.readRenderTargetPixels(target, 0, 0, 1, 1, layer, 0, 1);
+          return layer;
+        },
+      );
+      return depth === null ? null : placeAtDepth(camera, at, depth);
+    } finally {
+      target.dispose();
+    }
   }
 
   private surfaceComputeFrameSpecAt(
@@ -7370,7 +7465,18 @@ export class FractalScene {
               : {}),
           }
         : {}),
-      ...(realLight > 0 ? { realLight, mist: params.realLight?.mist } : {}),
+      ...(realLight > 0
+        ? {
+            realLight,
+            mist: params.realLight?.mist,
+            lensBlur:
+              realLightLensBlur({
+                ...params,
+                depthOfField: this.surfaceDepthOfField,
+              }) * realLightLensOpen(focus.ahead),
+            blurOwed: (1 - realLight) * this.surfaceOrdinaryBlur,
+          }
+        : {}),
       ambient: params.ambient,
       // The environment-light strength, mirroring uEnvLight.
       envLight: params.envLight,
@@ -7499,6 +7605,7 @@ export class FractalScene {
     presentation?: {
       depthOfFieldOverride?: boolean;
       metadataInSourceAlpha?: boolean;
+      blurOwed?: number;
       light?: SurfaceLight;
     },
   ): void {
@@ -7561,6 +7668,8 @@ export class FractalScene {
     this.surfaceComputeBackground = reference;
     this.surfaceComputeMetadataInSourceAlpha =
       presentation?.metadataInSourceAlpha ?? false;
+    this.surfaceComputeBlurOwed =
+      presentation?.blurOwed ?? traceSpec?.blurOwed ?? 1;
     this.blitSurface(
       tex,
       null,
@@ -7599,6 +7708,7 @@ export class FractalScene {
     const layer = this.surfaceComputeLayerTexture;
     const background = this.surfaceComputeBackground;
     const metadataInSourceAlpha = this.surfaceComputeMetadataInSourceAlpha;
+    const blurOwed = this.surfaceComputeBlurOwed;
     const light = this.surfaceComputeLight;
     const bytesOwed = this.surfaceComputeBytesOwed;
     this.surfaceComputeTexture = null;
@@ -7610,6 +7720,7 @@ export class FractalScene {
       this.surfaceComputeLayerTexture = layer;
       this.surfaceComputeBackground = background;
       this.surfaceComputeMetadataInSourceAlpha = metadataInSourceAlpha;
+      this.surfaceComputeBlurOwed = blurOwed;
       this.surfaceComputeLight = light;
       this.surfaceComputeBytesOwed = bytesOwed;
       this.representSurfaceComputeFrame();
@@ -7693,12 +7804,6 @@ export class FractalScene {
     // measure.
     const width = Math.floor(this.viewportWidth * ratio);
     const height = Math.floor(this.viewportHeight * ratio);
-    const rows = surfaceComputeTileRows(
-      width,
-      height,
-      this.surfaceComputeRayCap,
-      this.surfaceRealLightShown > 0 ? REAL_LIGHT_TILE : 1,
-    );
     // Like the camera/background specs below, the optical choice is frozen at
     // capture arm. A checkbox change during a long tiled trace affects the
     // live pane afterward, never some bands but not others in the PNG.
@@ -7715,20 +7820,27 @@ export class FractalScene {
     // centered camera; nothing paints the live canvas, so the wrapper's
     // capture invalidation would be a phantom pose change costing a full
     // re-settle after every compute Save-PNG.
-    const bands = this.withCenteredProjection(() => {
-      const specs: SurfaceComputeFrameSpec[] = [];
+    const { bands, rows } = this.withCenteredProjection(() => {
+      const band = (bottom: number, rows: number): SurfaceComputeFrameSpec =>
+        this.surfaceComputeFrameSpecAt("full", width, rows, height, {
+          bottom,
+          fullHeight: height,
+        });
+      const rows = surfaceComputeTileRows(
+        width,
+        height,
+        this.surfaceComputeRayCap,
+        this.surfaceRealLightShown > 0 ? REAL_LIGHT_TILE : 1,
+        surfaceComputeLensRows(band(0, height)),
+      );
+      const bands: SurfaceComputeFrameSpec[] = [];
       for (let bottom = 0; bottom < height; bottom += rows) {
-        const bandHeight = Math.min(rows, height - bottom);
-        specs.push(
-          this.surfaceComputeFrameSpecAt("full", width, bandHeight, height, {
-            bottom,
-            fullHeight: height,
-          }),
-        );
+        bands.push(band(bottom, Math.min(rows, height - bottom)));
       }
-      return specs;
+      return { bands, rows };
     }, false);
     const count = bands.length;
+    const { blurOwed = 1 } = bands[0];
     const captureBackground = this.centeredSurfaceBackground(width, height);
     const deliverFrozen = async (
       pixels: Uint8Array | Uint8ClampedArray,
@@ -7749,6 +7861,7 @@ export class FractalScene {
         ratio,
         captureDepthOfField,
         metadataInSourceAlpha,
+        blurOwed,
       );
       if (live) {
         live();
@@ -7783,8 +7896,10 @@ export class FractalScene {
         this.renderNeeded = true;
       } else if (captureDepthOfField !== this.surfaceDepthOfField) {
         // CoC survived in source alpha, so a switch moved during capture can
-        // re-present immediately without tracing the scene again.
+        // re-present immediately without tracing the scene again. A lens cannot
+        // be taken out of a picture, or put in.
         this.surfaceCompositePending = metadataInSourceAlpha;
+        if (this.surfaceRealLightShown > 0) this.renderNeeded = true;
       }
       if (!surfaceExposuresEqual(captureExposure, this.surfaceExposure)) {
         if (this.surfaceComputeLight) this.surfaceCompositePending = true;
@@ -7853,6 +7968,7 @@ export class FractalScene {
     ratio: number,
     depthOfField: boolean,
     metadataInSourceAlpha: boolean,
+    blurOwed: number,
   ): Promise<ExportImage | null> {
     return this.withPixelRatio(ratio, () => {
       this.presentSurfaceComputeFrame(
@@ -7861,7 +7977,11 @@ export class FractalScene {
         height,
         undefined,
         undefined,
-        { depthOfFieldOverride: depthOfField, metadataInSourceAlpha },
+        {
+          depthOfFieldOverride: depthOfField,
+          metadataInSourceAlpha,
+          blurOwed,
+        },
       );
       return exportImageFrom(this.renderer.domElement);
     });
@@ -10618,12 +10738,16 @@ export class FractalScene {
     // Filtering belongs only to the final presentation. Intermediate seed,
     // sample and settle copies must keep raw color/metadata or later passes
     // would blur twice and lose the unfiltered trace.
+    const owed =
+      src === this.surfaceComputeTexture ? this.surfaceComputeBlurOwed : 1;
     u.uDepthOfField.value =
       target === null &&
+      owed > 0 &&
       (depthOfFieldOverride ?? this.surfaceDepthOfField) &&
       (layer !== null || metadataInSourceAlpha)
         ? 1
         : 0;
+    u.uDepthOfFieldShare.value = owed;
     u.uDofMetadataInSourceAlpha.value =
       target === null && metadataInSourceAlpha ? 1 : 0;
     const liveDisposable = this.setSurfaceBlitBackground("Live", live);
@@ -11006,6 +11130,7 @@ export class FractalScene {
 
 const ZERO = new THREE.Vector3();
 const SURFACE_CAMERA_FORWARD = new THREE.Vector3(0, 0, -1);
+const SURFACE_FOCUS_AWAY = new THREE.Vector3();
 const NO_SHEAR: Vec3 = [0, 0, 0];
 /** Scratch for `applyFogColor`'s tint lerp. */
 const FOG_TINT_COLOR = new THREE.Color();
