@@ -95,14 +95,16 @@ describe("TimelinePlayer clock jumps past the end with legs still unfired", () =
     let t = 0;
     const player = new TimelinePlayer(() => t);
 
-    // due: [0, 1500]; end due: 3800.
+    // due: [0, 1500, 3800]; end due: 3900.
     player.start([
       { morphMs: 1000, holdMs: 500 },
       { morphMs: 2000, holdMs: 300 },
+      { morphMs: 100, holdMs: 0 },
     ]);
+    player.frame();
 
     t = 1_000_000;
-    expect(player.frame()).toEqual({ kind: "leg", index: 1 });
+    expect(player.frame()).toEqual({ kind: "leg", index: 2 });
     expect(player.active).toBe(true); // done not reported yet
     expect(player.frame()).toEqual({ kind: "done" });
     expect(player.active).toBe(false);
@@ -115,17 +117,54 @@ describe("TimelinePlayer coincident 0/0 step", () => {
     let t = 0;
     const player = new TimelinePlayer(() => t);
 
-    // due: [0, 0] (leg 0 and leg 1 coincide); end due: 1000.
+    // due: [0, 500, 500] (leg 1 and leg 2 coincide); end due: 1500.
+    player.start([
+      { morphMs: 0, holdMs: 500 },
+      { morphMs: 0, holdMs: 0 },
+      { morphMs: 1000, holdMs: 0 },
+    ]);
+    player.frame();
+
+    t = 500;
+    expect(player.frame()).toEqual({ kind: "leg", index: 2 });
+
+    t = 1499;
+    expect(player.frame()).toBe(null);
+    t = 1500;
+    expect(player.frame()).toEqual({ kind: "done" });
+  });
+
+  it("opens on the first step even so, and then goes on at once", () => {
+    const player = new TimelinePlayer(() => 0);
+
+    // A camera path that starts moving at once: both legs are due at 0.
     player.start([
       { morphMs: 0, holdMs: 0 },
       { morphMs: 1000, holdMs: 0 },
     ]);
 
+    expect(player.frame()).toEqual({ kind: "leg", index: 0 });
     expect(player.frame()).toEqual({ kind: "leg", index: 1 });
-
-    t = 999;
     expect(player.frame()).toBe(null);
-    t = 1000;
+  });
+
+  it("goes on from a first step it had to wait for, without a hold", () => {
+    let t = 0;
+    const player = new TimelinePlayer(() => t);
+    player.start([
+      { morphMs: 0, holdMs: 0 },
+      { morphMs: 1000, holdMs: 0 },
+    ]);
+    player.frame();
+    player.hold();
+    t = 5000;
+    expect(player.frame()).toBe(null);
+
+    player.resume();
+    expect(player.frame()).toEqual({ kind: "leg", index: 1 });
+    t = 5999;
+    expect(player.frame()).toBe(null);
+    t = 6000;
     expect(player.frame()).toEqual({ kind: "done" });
   });
 });
@@ -436,8 +475,10 @@ describe("TimelinePlayer held legs", () => {
       { morphMs: 100, holdMs: 50 },
     ]);
 
-    // Blow the clock past every due time before the very first poll — the
-    // catch-up rule fires only the latest, leg 2.
+    player.frame();
+
+    // Blow the clock past every due time — the catch-up rule fires only the
+    // latest, leg 2.
     t = 1_000_000;
     expect(player.frame()).toEqual({ kind: "leg", index: 2 });
 
