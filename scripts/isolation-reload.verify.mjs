@@ -473,15 +473,26 @@ async function main() {
 
     // --- Assert the outcome after the reload --------------------------------
     if (reloadOk) {
+      // The new page is isolated before the app in it has started: give it as
+      // long as the first one had to get into Flame.
+      const flameActive = await page
+        .waitForFunction(
+          () =>
+            document
+              .getElementById("modeFlameBtn")
+              ?.getAttribute("aria-pressed") === "true",
+          undefined,
+          { timeout: PRESET_TIMEOUT_MS, polling: 100 },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
       // Re-evaluate fresh rather than reusing anything captured before the
       // reload — the page navigated out from under us, so any earlier
       // handle would now be stale.
       const post = await page.evaluate(() => ({
         isolated: window.crossOriginIsolated,
-        flameActive:
-          document
-            .getElementById("modeFlameBtn")
-            ?.getAttribute("aria-pressed") === "true",
         hash: location.hash,
       }));
       record(
@@ -491,8 +502,8 @@ async function main() {
       );
       record(
         "post-reload: render mode is Flame (the isolation handoff)",
-        post.flameActive === true,
-        post.flameActive
+        flameActive,
+        flameActive
           ? undefined
           : 'modeFlameBtn aria-pressed !== "true" — the render-mode hint was lost across the reload',
       );
