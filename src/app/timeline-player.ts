@@ -86,6 +86,13 @@
  * That's intended: a 0/0 step is a no-op frame in the authored sequence,
  * not a scene anyone would see anyway at zero duration.
  *
+ * THE FIRST STEP IS THE EXCEPTION: a poll that finds it unfired returns it,
+ * and nothing else, whatever is due besides. It is what the next leg sets out
+ * from, and it is always a cut (`timeline.ts`'s `playbackTimings`), so without
+ * a hold it would be such a 0/0 step: the run would leave from whatever the
+ * editor held, and a camera path that starts moving at once would lose its
+ * first keyframe.
+ *
  * ## Battery: idle frames do no work proportional to elapsed time
  *
  * `frame()` keeps a `nextLeg` cursor and only ever advances it forward, so
@@ -283,7 +290,8 @@ export class TimelinePlayer {
    *
    * - `{ kind: "leg", index }` — the latest not-yet-fired leg whose due
    *   time has elapsed (see the module header's catch-up rule for why only
-   *   the latest, never a burst). The player stays active.
+   *   the latest, never a burst), but always leg 0 first. The player stays
+   *   active.
    * - `{ kind: "done" }` — every leg has fired AND the run's end due time
    *   has elapsed. Deactivates the player (`active` becomes `false`).
    *
@@ -300,6 +308,7 @@ export class TimelinePlayer {
     while (this.nextLeg < this.due.length && this.due[this.nextLeg] <= t) {
       latestFired = this.nextLeg;
       this.nextLeg++;
+      if (latestFired === 0) break;
     }
     if (latestFired !== -1) return { kind: "leg", index: latestFired };
 

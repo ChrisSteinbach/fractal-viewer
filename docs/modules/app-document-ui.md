@@ -161,7 +161,8 @@ they say more.
   `setThumbnail(id, picture, holding)` patches only a step that still
   holds the document a late correction was taken of. Pure, tested.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
-  start, catch-up fires only LATEST due leg. `hold()`/`resume()` suspend for
+  start, catch-up fires only LATEST due leg, but always the first leg first (a
+  first keyframe without a hold used to be skipped). `hold()`/`resume()` suspend for
   render keyframes (content-dependent realtime clip length). main.ts's
   `launchTimelineLeg` wires the morph + camera pose glide + 4D rotor/slice
   glide per leg (a zero-length morph lands at once under the leg's own seed:
