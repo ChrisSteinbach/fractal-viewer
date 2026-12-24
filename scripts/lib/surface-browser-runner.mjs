@@ -59,7 +59,8 @@ export const RELEASE_VIEWPORT = Object.freeze({ width: 960, height: 540 });
 export const RELEASE_DEVICE_SCALE_FACTOR = 1;
 export const RELEASE_SETTLE_STAGE = 8;
 
-const OVERLAY_SELECTORS = Object.freeze([
+/** What the app draws over its canvas, for a check to leave out. */
+export const OVERLAY_SELECTORS = Object.freeze([
   "#panel",
   "#help",
   "#legend",
