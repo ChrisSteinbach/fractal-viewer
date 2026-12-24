@@ -65,10 +65,22 @@
  *      scene survived too (`location.hash` still starts with `#v1=` — the
  *      pre-existing behavior this fix must not regress).
  *
+ *   6. Picks a ready-made scene, in 3D and in 4D, and an ordinary preset, whose
+ *      points are still being computed when the worker takes control, and
+ *      asserts that each stands in the end exactly as when it is picked after
+ *      the reload: in Surface, with its camera and its 4D turn. Without the
+ *      wait for a scene on its way they come back in Points; without
+ *      `surfaceFitOwed` in the handoff the 3D scene's camera is a third too far
+ *      away; without finishing the glide the preset is framed halfway. Where the
+ *      browser has no WebGPU, the reload must wait for that answer too, or the
+ *      scene comes back in Points, and the camera must not turn meanwhile. A
+ *      visitor has that window for as long as the app takes to download a second
+ *      time, 5 MB.
+ *
  * Usage:
  *   npm run build   # once, if dist/app doesn't exist yet
  *   node scripts/isolation-reload.verify.mjs [--sw-delay=5000]
- *     [--timeout=60000] [--shot=/path/to/screenshot.png]
+ *     [--timeout=60000] [--shot=/path/to/screenshot.png] [--mode=sw|x11::0]
  *
  *   --sw-delay  milliseconds to delay ONLY the sw.js response by, widening
  *               the reload window deterministically (default 5000).
@@ -77,8 +89,10 @@
  *               service-worker install/activate dance (default 60000).
  *   --shot      optional screenshot path, written at the end whether the run
  *               passed or failed.
+ *   --mode      where step 6 runs, which needs WebGPU: on SwiftShader (default)
+ *               or on the X display.
  *
- * Exit code is non-zero unless every assertion in step 3-5 above passes.
+ * Exit code is non-zero unless every assertion in step 3-6 above passes.
  */
 import { createServer } from "node:http";
 import { mkdir, readFile, stat } from "node:fs/promises";
@@ -87,6 +101,8 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { near, READ_DOCUMENT } from "./lib/sphere-inversion-gate.mjs";
+import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -108,6 +124,25 @@ const PRESET_TIMEOUT_MS = 20_000;
 /** `PRESET_RENDER_HINTS.swirl === "flame"` — see src/fractal/presets.ts. */
 const PRESET_VALUE = "swirl";
 
+/** What step 6 picks. The ready-made scenes bring a camera and a 4D turn of
+ * their own; the preset is framed by a glide as it lands, and keeps turning in
+ * Points until then. All open in Surface, and without WebGPU the app asks for
+ * it once more at that door. (The 4D scenes need it.) */
+const PICKS = {
+  "3D scene": { preset: "starter:metal-studio" },
+  "4D scene": { preset: "starter:porcelain-bowl" },
+  "3D scene without WebGPU": { preset: "starter:metal-studio", webgpu: false },
+  preset: { preset: "mandelboxClassic" },
+};
+/** How long the points of a scene take in step 6, longer than a service worker
+ * needs to install from this machine, and how long the browser takes to say
+ * that it has no WebGPU. */
+const SLOW_MS = 2_000;
+/** How long the app takes, after it starts, to settle for no WebGPU (it asks
+ * three times, surface-compute-reprobe.ts). Only then does it ask again at the
+ * door to Surface. */
+const VERDICT_MS = 1_500;
+
 /** Viewport width matters here beyond the usual "big enough to render":
  * `src/app/main.ts` computes `panelOpen = window.innerWidth > MOBILE_BREAKPOINT`
  * (640, src/app/constants.ts) once, at boot, and `#panel` (which hosts
@@ -128,6 +163,7 @@ function parseArgs(argv) {
     swDelay: 5_000,
     timeout: 60_000,
     shot: undefined,
+    mode: "sw",
   };
   for (const raw of argv) {
     if (!raw.startsWith("--")) {
@@ -147,6 +183,9 @@ function parseArgs(argv) {
         break;
       case "shot":
         args.shot = value;
+        break;
+      case "mode":
+        args.mode = value;
         break;
       default:
         throw new Error(`Unknown flag: --${key}`);
@@ -198,9 +237,10 @@ function resolveRequestPath(root, pathname) {
 
 /** The one fetch pipeline: resolve -> traversal-check -> directory-to-index
  * -> 404 -> correct Content-Type -> send, with the `sw.js` response alone
- * delayed by `swDelayMs` (this script's whole point: a wide, deterministic
- * isolation-reload window). Never sets COOP/COEP — see this file's header. */
-async function handleRequest(req, res, root, swDelayMs) {
+ * held back until `beforeWorker` resolves (this script's whole point: a wide,
+ * deterministic isolation-reload window). Never sets COOP/COEP — see this
+ * file's header. */
+async function handleRequest(req, res, root, beforeWorker) {
   const requestUrl = new URL(req.url ?? "/", "http://isolation-reload.invalid");
   const resolved = resolveRequestPath(root, requestUrl.pathname);
   if (!resolved) {
@@ -236,16 +276,13 @@ async function handleRequest(req, res, root, swDelayMs) {
     res.end(body);
   };
 
-  if (requestUrl.pathname === "/sw.js" && swDelayMs > 0) {
-    setTimeout(send, swDelayMs);
-  } else {
-    send();
-  }
+  if (requestUrl.pathname === "/sw.js") await beforeWorker();
+  send();
 }
 
-function createDistServer(root, swDelayMs) {
+function createDistServer(root, beforeWorker) {
   return createServer((req, res) => {
-    handleRequest(req, res, root, swDelayMs).catch((err) => {
+    handleRequest(req, res, root, beforeWorker).catch((err) => {
       console.error(
         `[isolation-reload] server error: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
       );
@@ -275,6 +312,119 @@ function listenOnEphemeralPort(server) {
 }
 
 // ---------------------------------------------------------------------------
+// Step 6: a scene still on its way
+// ---------------------------------------------------------------------------
+
+/** Runs in the page before the app: the points of a scene take `ms`, a browser
+ * without WebGPU takes as long to say so once a scene is picked, and the
+ * renderer on screen when the service worker takes control is written down. */
+const SLOW_PAGE = ({ ms, webgpu }) => {
+  const { Worker } = window;
+  window.Worker = class extends Worker {
+    constructor(url, options) {
+      super(url, options);
+      this.slow = String(url).includes("cloud-worker");
+    }
+    get onmessage() {
+      return super.onmessage;
+    }
+    set onmessage(handler) {
+      super.onmessage =
+        this.slow && handler
+          ? (event) => setTimeout(handler, ms, event)
+          : handler;
+    }
+  };
+  if (!webgpu) {
+    let picked = false;
+    window.addEventListener("change", () => (picked = true), true);
+    navigator.gpu.requestAdapter = () =>
+      new Promise((resolve) => setTimeout(resolve, picked ? ms : 0, null));
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    sessionStorage.setItem("at-takeover", window.__surfaceState().mode);
+  });
+};
+
+/** A first visit that picks a scene while the service worker is held back, or
+ * once the reload is over, and what stands there in the end. */
+async function firstVisit(mode, { preset, webgpu = true }, picked) {
+  let letWorkerCome = () => {};
+  const held = new Promise((resolve) => {
+    letWorkerCome = resolve;
+  });
+  const server = createDistServer(DIST_DIR, () => held);
+  const port = await listenOnEphemeralPort(server);
+  const browser = await launchSurfaceBrowser(mode);
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 960, height: 540 },
+    });
+    await context.addInitScript(SLOW_PAGE, { ms: SLOW_MS, webgpu });
+    const page = await context.newPage();
+    const pick = async () => {
+      if (!webgpu) await page.waitForTimeout(VERDICT_MS);
+      await page.evaluate((value) => {
+        const select = document.getElementById("presetSelect");
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }, preset);
+    };
+    await page.goto(`http://127.0.0.1:${port}/?surfacestate`);
+    await page.waitForFunction(() => window.__surfaceState);
+    if (picked === "before") await pick();
+    letWorkerCome();
+    await page.waitForFunction(
+      () => window.crossOriginIsolated && window.__surfaceState,
+      undefined,
+      { timeout: BOOT_TIMEOUT_MS },
+    );
+    if (picked === "after") await pick();
+    await page
+      .waitForFunction(
+        () => window.__surfaceState().mode === "surface",
+        undefined,
+        { timeout: PRESET_TIMEOUT_MS },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(1_500);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    const { camera, fourD } = await page.evaluate(READ_DOCUMENT);
+    const [now, atTakeover] = await page.evaluate(() => [
+      window.__surfaceState().mode,
+      sessionStorage.getItem("at-takeover"),
+    ]);
+    return { view: { mode: now, camera, fourD: fourD ?? null }, atTakeover };
+  } finally {
+    await browser.close();
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+async function scenesOnTheirWay(mode, record) {
+  // Two browsers at a time: more would slow the install they all race.
+  for (const [name, pick] of Object.entries(PICKS)) {
+    const [before, after] = await Promise.all(
+      ["before", "after"].map((picked) => firstVisit(mode, pick, picked)),
+    );
+    if (name === "preset") {
+      for (const { view } of [before, after]) delete view.camera.theta;
+    }
+    record(
+      `${name}: still on its way when the worker took control`,
+      before.atTakeover === "points",
+      `it was in ${before.atTakeover}`,
+    );
+    record(
+      `${name}: picked before the reload it stands as when picked after it`,
+      after.view.mode === "surface" && near(before.view, after.view),
+      `${JSON.stringify(before.view)} against ${JSON.stringify(after.view)}`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -300,7 +450,10 @@ async function main() {
   let browser = null;
   let pass = false;
   try {
-    server = createDistServer(DIST_DIR, args.swDelay);
+    server = createDistServer(
+      DIST_DIR,
+      () => new Promise((resolve) => setTimeout(resolve, args.swDelay)),
+    );
     const port = await listenOnEphemeralPort(server);
     const base = `http://127.0.0.1:${port}`;
     console.error(
@@ -538,6 +691,8 @@ async function main() {
         );
       }
     }
+
+    await scenesOnTheirWay(args.mode, record);
 
     pass = results.length > 0 && results.every((r) => r.ok);
     console.error("[isolation-reload] ======== SUMMARY ========");

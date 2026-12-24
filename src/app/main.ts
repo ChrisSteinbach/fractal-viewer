@@ -2654,7 +2654,7 @@ async function main(): Promise<void> {
       !dip.clock.ready &&
       state.renderMode !== dip.mode &&
       loadHints.mode === null &&
-      surfaceEntryProbe !== surfaceReprobeToken
+      !surfaceEntryPending()
     ) {
       dip.clock.markReady(now);
     }
@@ -3513,8 +3513,7 @@ async function main(): Promise<void> {
         // frames per Surface entry.
         renderParked: () =>
           timelinePlayer.holding &&
-          (state.renderMode !== "points" ||
-            surfaceEntryProbe === surfaceReprobeToken),
+          (state.renderMode !== "points" || surfaceEntryPending()),
         nextParkSignal: () =>
           new Promise<void>((resolve) => {
             offlineParkWaiter = resolve;
@@ -10243,6 +10242,17 @@ async function main(): Promise<void> {
    * (the timeline export's renderParked). */
   let surfaceEntryProbe: number | null = null;
 
+  /** Whether a Surface entry waits on such a probe right now. */
+  function surfaceEntryPending(): boolean {
+    return surfaceEntryProbe === surfaceReprobeToken;
+  }
+
+  /** Whether the view on screen is the one a renderer is about to open with:
+   * automatic motion leaves it alone until then. */
+  function viewWaits(): boolean {
+    return loadHints.viewWaits || surfaceEntryPending();
+  }
+
   function enterSurfaceSession(): void {
     const token = ++surfaceReprobeToken;
     if (
@@ -16173,15 +16183,19 @@ async function main(): Promise<void> {
   // but `renderMode` is session-only (state.ts) and would not, so a preset's
   // render-mode hint or a manual mode switch chosen in there used to vanish
   // with nothing to blame: the restore is a plain scene load, so the hint
-  // never re-fires. The page wrote its mode out on the way into the reload
-  // (see onBeforeIsolationReload at the end of main) and this reads it back,
+  // never re-fires. The page wrote its mode out on the way into the reload,
+  // and whether its camera still has to be fitted to the Surface object
+  // (see onBeforeIsolationReload at the end of main), and this reads it back,
   // exactly once — a consume CLEARS, so no later load can re-arm it and no
   // ordinary boot is affected. Applied HERE, after the boot cloud and the
   // camera framing above, for the same reason the preset hint waits for its
   // cloud: flame freezes the camera into its projection at enter and needs
   // the framing settled first.
   const isolationHandoff = consumeIsolationHandoff();
-  if (isolationHandoff) enterLoadedRenderMode(isolationHandoff.renderMode);
+  if (isolationHandoff) {
+    ({ surfaceFitOwed } = isolationHandoff);
+    enterLoadedRenderMode(isolationHandoff.renderMode);
+  }
 
   // Drift and timeline playback are unavailable under reduced motion — no
   // motion means no show: both toggles disable themselves with an explanation
@@ -16457,8 +16471,8 @@ async function main(): Promise<void> {
    * composing on top and jittering the approach — and the slice uniforms
    * follow the glide's per-frame center lerp; the tumble resumes on the
    * frame after the glide lands (fourDView.tick is a no-op while paused). It
-   * also waits while a view already in place is on its way back into its
-   * renderer (loadHints.viewWaits).
+   * also waits while the view on screen is on its way into a renderer
+   * (viewWaits).
    * Shared by the explorer's 4D frame path and the 4D surface render's
    * live-pose push — the two per-frame consumers of the pose, each pushing
    * to its own shader afterwards.
@@ -16474,11 +16488,7 @@ async function main(): Promise<void> {
       // sync (applyFourDPose via the pending pose hint) only covers legs
       // whose cloud landed after the glide had already finished.
       if (!fourDTween.active) syncFourDSliceUi();
-    } else if (
-      !evolutionModalOpen &&
-      !backdropCaptureHold &&
-      !loadHints.viewWaits
-    ) {
+    } else if (!evolutionModalOpen && !backdropCaptureHold && !viewWaits()) {
       fourDView.tick(dt);
     }
   }
@@ -16933,7 +16943,7 @@ async function main(): Promise<void> {
     if (
       timelinePlayer.holding &&
       loadHints.mode === null &&
-      surfaceEntryProbe !== surfaceReprobeToken
+      !surfaceEntryPending()
     ) {
       timelinePlayer.resume();
     }
@@ -16949,7 +16959,7 @@ async function main(): Promise<void> {
       autoOrbitOn &&
       !evolutionModalOpen &&
       !backdropCaptureHold &&
-      !loadHints.viewWaits &&
+      !viewWaits() &&
       !gestures.gestureActive() &&
       !cameraTween.poseGliding
     ) {
@@ -17064,17 +17074,24 @@ async function main(): Promise<void> {
   // at module scope: the isolation reload discards this page, so it is handed a
   // callback that captures what the reloaded one cannot recover on its own —
   // a flush so the document in the hash is the CURRENT one rather than
-  // whatever survived the save debounce, and the session-only render mode
-  // this boot's consumeIsolationHandoff reads back. Wiring it here rather
-  // than at module scope is what puts `state`/`editSession` in reach; the
-  // registration itself is unaffected by the later call, since register-sw
-  // schedules its own work off `load` (or immediately, when it already knows
-  // this page is about to reload for isolation).
+  // whatever survived the save debounce, and the session-only state this
+  // boot's consumeIsolationHandoff reads back. A scene still on its way has
+  // yet to bring its camera, its 4D turn and its renderer, so the reload
+  // waits for it, and for a Surface entry not decided yet; a camera still
+  // gliding arrives at once. Wiring it here rather than at module scope is
+  // what puts `state`/`editSession` in reach; the registration itself is
+  // unaffected by the later call, since register-sw schedules its own work off
+  // `load` (or immediately, when it already knows this page is about to reload
+  // for isolation).
   registerServiceWorker({
     onUpdateAvailable: showUpdateBanner,
-    onBeforeIsolationReload: () => {
+    onBeforeIsolationReload: async () => {
+      while (loadHints.owed || surfaceEntryPending()) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      cameraTween.finish();
       editSession.flush();
-      saveIsolationHandoff({ renderMode: state.renderMode });
+      saveIsolationHandoff({ renderMode: state.renderMode, surfaceFitOwed });
     },
   });
 

@@ -29,12 +29,13 @@ function fakeStorage(initial: Record<string, string> = {}) {
 // ---------------------------------------------------------------------------
 
 describe("saveIsolationHandoff / consumeIsolationHandoff round-trip", () => {
-  it("round-trips a saved render mode through save then consume", () => {
+  it.each([
+    { renderMode: "flame", surfaceFitOwed: true },
+    { renderMode: "surface", surfaceFitOwed: false },
+  ] as const)("round-trips %o through save then consume", (handoff) => {
     const storage = fakeStorage();
-    saveIsolationHandoff({ renderMode: "flame" }, { storage });
-    expect(consumeIsolationHandoff({ storage })).toEqual({
-      renderMode: "flame",
-    });
+    saveIsolationHandoff(handoff, { storage });
+    expect(consumeIsolationHandoff({ storage })).toEqual(handoff);
   });
 });
 
@@ -45,11 +46,12 @@ describe("saveIsolationHandoff / consumeIsolationHandoff round-trip", () => {
 describe("consumeIsolationHandoff", () => {
   it("clears the entry on consume, so a second consume returns null", () => {
     const storage = fakeStorage();
-    saveIsolationHandoff({ renderMode: "solid" }, { storage });
+    saveIsolationHandoff(
+      { renderMode: "solid", surfaceFitOwed: true },
+      { storage },
+    );
 
-    expect(consumeIsolationHandoff({ storage })).toEqual({
-      renderMode: "solid",
-    });
+    expect(consumeIsolationHandoff({ storage })?.renderMode).toBe("solid");
     expect(consumeIsolationHandoff({ storage })).toBeNull();
   });
 
@@ -65,6 +67,13 @@ describe("consumeIsolationHandoff", () => {
 
     expect(consumeIsolationHandoff({ storage })).toBeNull();
     expect(storage.store["fractal-viewer:isolation-handoff"]).toBeUndefined();
+  });
+
+  it("still owes the fit when the page before the reload did not say", () => {
+    const storage = fakeStorage({
+      "fractal-viewer:isolation-handoff": '{"renderMode":"surface"}',
+    });
+    expect(consumeIsolationHandoff({ storage })?.surfaceFitOwed).toBe(true);
   });
 
   it("rejects an unknown render-mode string", () => {
@@ -114,7 +123,10 @@ describe("saveIsolationHandoff", () => {
       removeItem: () => {},
     };
     expect(() =>
-      saveIsolationHandoff({ renderMode: "flame" }, { storage }),
+      saveIsolationHandoff(
+        { renderMode: "flame", surfaceFitOwed: true },
+        { storage },
+      ),
     ).not.toThrow();
   });
 });
