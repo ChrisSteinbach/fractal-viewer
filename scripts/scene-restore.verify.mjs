@@ -34,6 +34,13 @@ import assert from "node:assert/strict";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { gateArgs } from "./lib/gate-args.mjs";
 import {
+  click,
+  documentNow,
+  modeNow,
+  set,
+  until,
+} from "./lib/page-controls.mjs";
+import {
   openApp,
   READ_DOCUMENT,
   sameJson,
@@ -101,41 +108,6 @@ async function open(browser, reducedMotion = "no-preference", ...initScripts) {
   return app;
 }
 
-const click = (page, id) =>
-  page.evaluate((id) => document.getElementById(id).click(), id);
-
-const set = (page, selector, value) =>
-  page.evaluate(
-    ([selector, value]) => {
-      const el = document.querySelector(selector);
-      if (el.type === "checkbox") {
-        if (el.checked !== value) el.click();
-        return;
-      }
-      el.value = String(value);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    },
-    [selector, value],
-  );
-
-/** The document a visitor would share now, the live view in it. Reading it
- * also ends the edit in progress, as leaving the page would. The address is
- * caught on its way to the browser and stays as it is. */
-const documentNow = (page) =>
-  page.evaluate(() => {
-    let address = "";
-    history.replaceState = (_state, _title, to) => {
-      address = to;
-    };
-    window.dispatchEvent(new Event("pagehide"));
-    delete history.replaceState;
-    const wire = address.replace(/^#v1=/, "");
-    return JSON.parse(atob(wire.replace(/-/g, "+").replace(/_/g, "/")));
-  });
-
-const modeNow = (page) => page.evaluate(() => window.__surfaceState().mode);
-
 /** How a scene is looked at; `turnless` leaves out what automatic motion
  * changes. */
 const turnless = ({ camera: { theta: _theta, ...camera }, fourD }) => ({
@@ -143,22 +115,6 @@ const turnless = ({ camera: { theta: _theta, ...camera }, fourD }) => ({
   slice: fourD && { ...fourD, p: null, q: null },
 });
 const view = ({ camera, fourD }) => ({ camera, fourD: fourD ?? null });
-
-/** Wait until the renderer is `target` and the document passes. A software
- * renderer can hold the page for half a minute, so it is asked once more after
- * the time is up. */
-async function until(page, target, passes, what) {
-  const started = Date.now();
-  for (;;) {
-    const late = Date.now() - started > 20_000;
-    if ((await modeNow(page)) === target) {
-      const document = await documentNow(page);
-      if (passes(document)) return document;
-    }
-    assert(!late, `${what}: still in ${await modeNow(page)}`);
-    await page.waitForTimeout(60);
-  }
-}
 
 /** Wait until no load or camera glide moves the framing any more. */
 async function atRest(page) {

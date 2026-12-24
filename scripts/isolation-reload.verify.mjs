@@ -29,17 +29,17 @@
  * never reaches this code path at all — `register-sw.ts` registers no
  * service worker in dev, which gets COOP/COEP natively from Vite's
  * dev-server headers instead, so `wantsIsolationReload` is false and the
- * dance never arms. `npm run preview` deliberately withholds those headers
- * (see the comment on `server.headers` in `vite.config.ts`) precisely so
- * the reload CAN fire against a real production build — but the window it
- * opens is unthrottled localhost timing, over between registration and
- * reload before a person, let alone a script, could act inside it. Hence
- * the inline `node:http` server below, which likewise sends NO
- * `Cross-Origin-Opener-Policy` / `Cross-Origin-Embedder-Policy` headers at
- * all, plus `--sw-delay`, which widens the resulting window to a
- * deterministic, generous size (by delaying only the `sw.js` response) so
- * an action taken inside it — like the render-mode switch this bug lost —
- * is reproduced by timing DISCIPLINE rather than timing luck.
+ * dance never arms. `npm run preview` sends the same headers (Vite takes
+ * them over from `server.headers`), so its pages are isolated from the start.
+ * And on a local server without them the window is unthrottled localhost
+ * timing, over between registration and reload before a person, let alone a
+ * script, could act inside it. Hence the server of its own
+ * (`lib/unisolated-server.mjs`), which sends NO `Cross-Origin-Opener-Policy` /
+ * `Cross-Origin-Embedder-Policy` headers at all, plus `--sw-delay`, which
+ * widens the resulting window to a deterministic, generous size (by delaying
+ * only the `sw.js` response) so an action taken inside it — like the
+ * render-mode switch this bug lost — is reproduced by timing DISCIPLINE rather
+ * than timing luck.
  *
  * What this script does, end to end:
  *   1. Serves `dist/app` from `http://127.0.0.1:<port>` with no COOP/COEP,
@@ -94,19 +94,14 @@
  *
  * Exit code is non-zero unless every assertion in step 3-6 above passes.
  */
-import { createServer } from "node:http";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { near, READ_DOCUMENT } from "./lib/sphere-inversion-gate.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, "..");
-const DIST_DIR = path.resolve(REPO_ROOT, "dist/app");
+import { serveUnisolated } from "./lib/unisolated-server.mjs";
 
 /** Timeout for the very first navigation's `load` event. Independent of
  * `--timeout` (which governs the much longer post-interaction reload wait
@@ -205,113 +200,6 @@ function parseArgs(argv) {
 }
 
 // ---------------------------------------------------------------------------
-// Static server — deliberately COOP/COEP-less (that is the entire point)
-// ---------------------------------------------------------------------------
-
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".webmanifest": "application/manifest+json; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".wasm": "application/wasm",
-  ".txt": "text/plain; charset=utf-8",
-};
-const DEFAULT_MIME_TYPE = "application/octet-stream";
-
-/** Resolve a request pathname against `root`, refusing to leave it. Returns
- * the resolved absolute path, or `null` if the request would escape `root`
- * (path traversal via `..` segments, decoded or not). */
-function resolveRequestPath(root, pathname) {
-  const decoded = decodeURIComponent(pathname);
-  const relative = decoded === "/" ? "index.html" : `.${decoded}`;
-  const resolved = path.resolve(root, relative);
-  const rootWithSep = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
-  if (resolved !== root && !resolved.startsWith(rootWithSep)) return null;
-  return resolved;
-}
-
-/** The one fetch pipeline: resolve -> traversal-check -> directory-to-index
- * -> 404 -> correct Content-Type -> send, with the `sw.js` response alone
- * held back until `beforeWorker` resolves (this script's whole point: a wide,
- * deterministic isolation-reload window). Never sets COOP/COEP — see this
- * file's header. */
-async function handleRequest(req, res, root, beforeWorker) {
-  const requestUrl = new URL(req.url ?? "/", "http://isolation-reload.invalid");
-  const resolved = resolveRequestPath(root, requestUrl.pathname);
-  if (!resolved) {
-    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Forbidden: path traversal rejected\n");
-    return;
-  }
-
-  let filePath = resolved;
-  let stats = await stat(filePath).catch(() => null);
-  if (stats?.isDirectory()) {
-    filePath = path.join(filePath, "index.html");
-    stats = await stat(filePath).catch(() => null);
-  }
-  if (!stats || !stats.isFile()) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(`Not found: ${requestUrl.pathname}\n`);
-    return;
-  }
-
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] ?? DEFAULT_MIME_TYPE;
-  const body = await readFile(filePath);
-
-  const send = () => {
-    // Deliberately NO Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy
-    // here — sending them would make the isolation reload never arm at all,
-    // which defeats the entire purpose of this server (see header doc).
-    res.writeHead(200, {
-      "Content-Type": contentType,
-      "Content-Length": body.length,
-    });
-    res.end(body);
-  };
-
-  if (requestUrl.pathname === "/sw.js") await beforeWorker();
-  send();
-}
-
-function createDistServer(root, beforeWorker) {
-  return createServer((req, res) => {
-    handleRequest(req, res, root, beforeWorker).catch((err) => {
-      console.error(
-        `[isolation-reload] server error: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
-      );
-      if (!res.headersSent) {
-        res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-      }
-      res.end("Internal server error\n");
-    });
-  });
-}
-
-/** Bind to port 0 and resolve with whatever port the OS actually assigned —
- * so parallel runs of this script never collide. */
-function listenOnEphemeralPort(server) {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.removeListener("error", reject);
-      const address = server.address();
-      if (!address || typeof address === "string") {
-        reject(new Error("server did not bind to a TCP port"));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Step 6: a scene still on its way
 // ---------------------------------------------------------------------------
 
@@ -353,8 +241,7 @@ async function firstVisit(mode, { preset, webgpu = true }, picked) {
   const held = new Promise((resolve) => {
     letWorkerCome = resolve;
   });
-  const server = createDistServer(DIST_DIR, () => held);
-  const port = await listenOnEphemeralPort(server);
+  const server = await serveUnisolated(() => held);
   const browser = await launchSurfaceBrowser(mode);
   try {
     const context = await browser.newContext({
@@ -370,7 +257,7 @@ async function firstVisit(mode, { preset, webgpu = true }, picked) {
         select.dispatchEvent(new Event("change", { bubbles: true }));
       }, preset);
     };
-    await page.goto(`http://127.0.0.1:${port}/?surfacestate`);
+    await page.goto(`${server.url}/?surfacestate`);
     await page.waitForFunction(() => window.__surfaceState);
     if (picked === "before") await pick();
     letWorkerCome();
@@ -397,7 +284,6 @@ async function firstVisit(mode, { preset, webgpu = true }, picked) {
     return { view: { mode: now, camera, fourD: fourD ?? null }, atTakeover };
   } finally {
     await browser.close();
-    server.closeAllConnections();
     server.close();
   }
 }
@@ -450,14 +336,12 @@ async function main() {
   let browser = null;
   let pass = false;
   try {
-    server = createDistServer(
-      DIST_DIR,
+    server = await serveUnisolated(
       () => new Promise((resolve) => setTimeout(resolve, args.swDelay)),
     );
-    const port = await listenOnEphemeralPort(server);
-    const base = `http://127.0.0.1:${port}`;
+    const base = server.url;
     console.error(
-      `[isolation-reload] serving ${DIST_DIR} at ${base}/ with NO COOP/COEP (sw.js delayed ${args.swDelay}ms)`,
+      `[isolation-reload] serving dist/app at ${base}/ with NO COOP/COEP (sw.js delayed ${args.swDelay}ms)`,
     );
 
     // The SwiftShader launch recipe, copied from scripts/webgl-smoke.mjs (see
@@ -704,7 +588,7 @@ async function main() {
     console.error(`[isolation-reload] VERDICT: ${pass ? "PASS" : "FAIL"}`);
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (server) await new Promise((resolve) => server.close(() => resolve()));
+    server?.close();
   }
   process.exitCode = pass ? 0 : 1;
 }

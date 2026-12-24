@@ -36,10 +36,10 @@ export default defineConfig({
     // cross-origin isolated so `npm run dev` exercises the flame renderer's
     // SharedArrayBuffer transport. Production gets the same headers injected
     // by the hand-written service worker (src/app/sw/sw.ts) instead, because
-    // GitHub Pages cannot send them. `npm run preview` deliberately does NOT
-    // set them, so the service-worker path — including the first-visit
-    // reload-once bootstrap in register-sw.ts — can be exercised locally
-    // against the real production build.
+    // GitHub Pages cannot send them. `npm run preview` sends these too
+    // (Vite's preview.headers default to them), so its pages never need the
+    // first visit's one reload (register-sw.ts). A server without them, to
+    // try that on: scripts/lib/unisolated-server.mjs.
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "require-corp",
