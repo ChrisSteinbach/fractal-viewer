@@ -30,8 +30,8 @@ function fakeStorage(initial: Record<string, string> = {}) {
 
 describe("saveIsolationHandoff / consumeIsolationHandoff round-trip", () => {
   it.each([
-    { renderMode: "flame", surfaceFitOwed: true },
-    { renderMode: "surface", surfaceFitOwed: false },
+    { renderMode: "flame", surfaceFitOwed: true, viewHeld: false },
+    { renderMode: "surface", surfaceFitOwed: false, viewHeld: true },
   ] as const)("round-trips %o through save then consume", (handoff) => {
     const storage = fakeStorage();
     saveIsolationHandoff(handoff, { storage });
@@ -47,7 +47,7 @@ describe("consumeIsolationHandoff", () => {
   it("clears the entry on consume, so a second consume returns null", () => {
     const storage = fakeStorage();
     saveIsolationHandoff(
-      { renderMode: "solid", surfaceFitOwed: true },
+      { renderMode: "solid", surfaceFitOwed: true, viewHeld: false },
       { storage },
     );
 
@@ -69,11 +69,15 @@ describe("consumeIsolationHandoff", () => {
     expect(storage.store["fractal-viewer:isolation-handoff"]).toBeUndefined();
   });
 
-  it("still owes the fit when the page before the reload did not say", () => {
+  it("reads what the page before the reload did not say like any start", () => {
     const storage = fakeStorage({
       "fractal-viewer:isolation-handoff": '{"renderMode":"surface"}',
     });
-    expect(consumeIsolationHandoff({ storage })?.surfaceFitOwed).toBe(true);
+    expect(consumeIsolationHandoff({ storage })).toEqual({
+      renderMode: "surface",
+      surfaceFitOwed: true,
+      viewHeld: true,
+    });
   });
 
   it("rejects an unknown render-mode string", () => {
@@ -124,7 +128,7 @@ describe("saveIsolationHandoff", () => {
     };
     expect(() =>
       saveIsolationHandoff(
-        { renderMode: "flame", surfaceFitOwed: true },
+        { renderMode: "flame", surfaceFitOwed: true, viewHeld: false },
         { storage },
       ),
     ).not.toThrow();

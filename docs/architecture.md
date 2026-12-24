@@ -493,8 +493,9 @@ commit once on release, while wheel and keyboard bursts commit after 150 ms of
 quiet, restarting the active accumulation at that settled endpoint. A pose-less
 fresh visit resets to a
 baseline only on a flat-to-non-flat transition or a whole-system replacement;
-a loaded Saved view restores its pose over that baseline. An ordinary parameter
-edit never resets it. The 4D presets (`pentatope`,
+a loaded Saved view restores its pose over that baseline, and one that came with
+a link stands still until somebody moves it (`opened-link.ts`). An ordinary
+parameter edit never resets it. The 4D presets (`pentatope`,
 `doubleRotation`, and the later wave — `tesseract`, `sixteenCell`,
 `twentyFourCell`, `duoprism`, `hyperfern` — all in `presets.ts`; the earlier
 standalone `presets4.ts` is gone, merged into the same factory record every
@@ -1702,10 +1703,11 @@ under the last scene's camera. It waits as well for a Surface entry that still
 asks for a WebGPU adapter, since the app reads Points until the answer. A
 camera still gliding arrives at once. The hook then flushes the debounced edit
 session, so the hash holds the CURRENT document rather than whatever survived
-the save delay, and writes the live render mode, and whether Surface still has
-to frame the object, through `isolation-handoff.ts`'s `saveIsolationHandoff`: a
-one-load-wide sessionStorage bridge, distinct from but riding alongside the
-loop-guard marker above, that the next boot reads back with
+the save delay, and writes the live render mode, whether Surface still has to
+frame the object, and whether a link's view was still untouched, through
+`isolation-handoff.ts`'s `saveIsolationHandoff`: a one-load-wide sessionStorage
+bridge, distinct from but riding alongside the loop-guard marker above, that the
+next boot reads back with
 `consumeIsolationHandoff`'s read-and-clear — so no later,
 unrelated reload can re-arm a stale mode — and applies it once the boot
 cloud and the camera framing have settled. The same fix moves registration

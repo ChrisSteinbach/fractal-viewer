@@ -4043,6 +4043,9 @@ export class Ui {
    * manual view gestures remain live (currently Surface, so refinement can
    * settle). The shared preference remains editable for the next live home. */
   private automaticMotionParked = false;
+  /** True while automatic motion waits for somebody to move the view a link
+   * brought (`opened-link.ts`). */
+  private automaticMotionHeld = false;
   private readonly colorModeRow: HTMLElement;
   /** The 4D Color select's wrapper — {@link colorModeRow}'s non-flat sibling
    * in the Scene color section: exactly one of the pair shows, and
@@ -5915,7 +5918,8 @@ export class Ui {
    * The contextual tumble-speed row hides in that session: ambient motion
    * PARKS there — every tick would invalidate the frame and pin the tier
    * scheduler in preview, so the settle could never arm. The one preference
-   * checkbox stays visible beside its parked/next-Points disclosure.
+   * checkbox stays visible beside its parked/next-Points disclosure. A view a
+   * link brought makes motion wait the same way, wherever it could run.
    */
   private syncViewRows(): void {
     const sliceOn = this.fourDSliceToggle.checked;
@@ -5924,20 +5928,21 @@ export class Ui {
       !this.viewIsNonFlat || this.panelContext.renderMode !== "glass",
     );
     const motionOn = this.autoMotionToggle.checked;
+    const motionWaits = this.automaticMotionParked || this.automaticMotionHeld;
     this.syncContinuousZoomAvailability();
     this.threeDSavedViewScope.classList.toggle("hidden", this.viewIsNonFlat);
     this.fourDSavedViewScope.classList.toggle("hidden", !this.viewIsNonFlat);
     this.autoOrbitRow.classList.toggle(
       "hidden",
-      this.viewIsNonFlat || this.automaticMotionParked || !motionOn,
+      this.viewIsNonFlat || motionWaits || !motionOn,
     );
     this.automaticMotionParkedHint.classList.toggle(
       "hidden",
-      !this.automaticMotionParked,
+      !this.automaticMotionParked && !(this.automaticMotionHeld && motionOn),
     );
     this.fourDTumbleRow.classList.toggle(
       "hidden",
-      !this.viewIsNonFlat || this.automaticMotionParked || !motionOn,
+      !this.viewIsNonFlat || motionWaits || !motionOn,
     );
     this.fourDSliceToggleRow.classList.toggle(
       "hidden",
@@ -6321,6 +6326,12 @@ export class Ui {
    * they already run. */
   setFourDTumbleActive(on: boolean): void {
     this.fourDTumbleActive = on;
+  }
+
+  /** Whether automatic motion waits for somebody to move the view a link
+   * brought. Wording and rows: callers follow with {@link updateLabels}. */
+  setMotionHeld(held: boolean): void {
+    this.automaticMotionHeld = held;
   }
 
   /** Reflect the single browser-owned automatic-motion choice. Used at boot
@@ -7317,7 +7328,9 @@ export class Ui {
         ? "Glass pauses automatic motion for refinement and keeps manual turns live."
         : state.renderMode === "surface"
           ? "Surface pauses automatic motion while rendering settles; your setting resumes in Points or Solid."
-          : "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it.";
+          : this.automaticMotionParked
+            ? "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it."
+            : "Paused to keep the view you opened. Move it to start.";
     const panelContext: PanelContext = {
       renderMode: state.renderMode,
       dimension: nonFlat ? "nonFlat" : "flat",
@@ -7859,9 +7872,10 @@ export class Ui {
       // tumbling read as a broken view, and the paused wording points back at
       // the control that parked it just as the running one introduces the
       // motion.
-      const subject = this.fourDTumbleActive
-        ? "Auto-tumbling 4D IFS"
-        : "4D IFS (tumble paused)";
+      const subject =
+        this.fourDTumbleActive && !this.automaticMotionHeld
+          ? "Auto-tumbling 4D IFS"
+          : "4D IFS (tumble paused)";
       this.setHelpLines(
         this.pointsViewLayout === "four"
           ? this.mouse

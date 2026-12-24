@@ -439,6 +439,7 @@ import {
 } from "./solid-render-status";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { ViewPose } from "./history";
+import { OpenedLink } from "./opened-link";
 import { LruMap } from "./lru-map";
 import { RenderSession } from "./render-session";
 import {
@@ -936,7 +937,8 @@ async function main(): Promise<void> {
   }
 
   const panelOpen = window.innerWidth > MOBILE_BREAKPOINT;
-  const saved = loadScene();
+  const opened = loadScene();
+  const saved = opened?.scene ?? null;
   let customMeshStore: CustomMeshStore | null = null;
   const customMeshWireCache = new LruMap<string, SerializedPreparedMeshAsset>(
     MAX_CUSTOM_MESH_RUNTIME_ASSETS,
@@ -1450,6 +1452,11 @@ async function main(): Promise<void> {
   // pauses without touching the user's browser preference. Closing the modal
   // resumes it; reopening reconciles any resulting view drift visibly.
   let evolutionModalOpen = false;
+  // Automatic motion waits the same way for a view a link brought.
+  const openedLink = new OpenedLink(() => {
+    ui.setMotionHeld(openedLink.holdsView);
+    ui.updateLabels(state);
+  });
   let evolutionReconciliationPaused = false;
   let reconcileEvolutionDocument = (): void => {};
   // The ONE explicit automatic-view-motion choice. undefined = untouched, so both
@@ -3802,6 +3809,8 @@ async function main(): Promise<void> {
     // The shows launch replace-loads mid-clip — a user reaching in of the
     // same class as every chokepoint below.
     stopShows({ notify: true });
+    // The clip turns the view itself, a link's too.
+    openedLink.letGo();
     // The run owns the surface tracer's uniforms while it lives — the
     // Save-PNG capture's own claim. The live tier loop stands aside (no
     // preview races the driver's force frames), the pose push and the
@@ -4719,6 +4728,7 @@ async function main(): Promise<void> {
     // different motion — stop the run (partial clip saved), the same
     // "user reached in" contract every chokepoint gives the exports.
     stopMotionExportIfRunning();
+    openedLink.letGo();
     fourDTween.cancel();
     motionBlock?.view.releaseFourD();
     surfaceMotionBlock?.view.releaseFourD();
@@ -4729,6 +4739,7 @@ async function main(): Promise<void> {
   // land here, so camera orbit, rotor tumble, help wording, and the persisted
   // preference cannot diverge across dimensions.
   function applyAutoMotionToggle(checked: boolean): void {
+    openedLink.letGo();
     autoMotionUserChoice = checked;
     autoOrbitOn = checked;
     fourDView.tumbleOn = checked;
@@ -10247,10 +10258,10 @@ async function main(): Promise<void> {
     return surfaceEntryProbe === surfaceReprobeToken;
   }
 
-  /** Whether the view on screen is the one a renderer is about to open with:
-   * automatic motion leaves it alone until then. */
+  /** Whether automatic motion leaves the view on screen alone: a renderer is
+   * about to open with it, or a link brought it and nobody has moved it. */
   function viewWaits(): boolean {
-    return loadHints.viewWaits || surfaceEntryPending();
+    return openedLink.holdsView || loadHints.viewWaits || surfaceEntryPending();
   }
 
   function enterSurfaceSession(): void {
@@ -11673,6 +11684,7 @@ async function main(): Promise<void> {
       arrival === "morph" || arrival === "snap" ? "load" : arrival,
       refit,
     );
+    if (arrival !== "inPlace") openedLink.letGo();
     fourDTween.cancel();
     // The balloon "Inflate" sweep is session-only replay motion over a
     // now-superseded document — the user just jumped states, so any in-flight
@@ -12126,7 +12138,9 @@ async function main(): Promise<void> {
       // under the load, which then refuses.
       stopShows({ notify: true });
       void loadSceneSnapshot(scene).then((loaded) => {
-        if (loaded) addressScenes.arrived();
+        if (!loaded) return;
+        addressScenes.arrived();
+        openedLink.open(scene.camera ? cameraPose() : null);
       });
     } else if (hash.startsWith("#v1=")) {
       ui.flashToast("That link is damaged. The scene stays as it was.");
@@ -12607,7 +12621,10 @@ async function main(): Promise<void> {
     // waiting for its load's cloud, same staleness.
     loadHints.clearAll();
     if (effect === "auto") snapMorph();
-    else loadHints.willLand("load", true);
+    else {
+      loadHints.willLand("load", true);
+      openedLink.letGo();
+    }
     const morphFrom = currentMorphSystem();
     editSession.beginEdit(effect === "always" ? "replace" : "tweak");
     const previousBackground = state.background;
@@ -16056,6 +16073,11 @@ async function main(): Promise<void> {
         !activeSolidNonFlat
       )
         return;
+      if (openedLink.holdsView && autoMotionEnabled()) {
+        // Motion is on and only waits: this starts it, the choice stands.
+        openedLink.letGo();
+        return;
+      }
       const on = !autoMotionEnabled();
       ui.setAutoMotionToggle(on);
       applyAutoMotionToggle(on);
@@ -16184,14 +16206,21 @@ async function main(): Promise<void> {
   // render-mode hint or a manual mode switch chosen in there used to vanish
   // with nothing to blame: the restore is a plain scene load, so the hint
   // never re-fires. The page wrote its mode out on the way into the reload,
-  // and whether its camera still has to be fitted to the Surface object
-  // (see onBeforeIsolationReload at the end of main), and this reads it back,
-  // exactly once — a consume CLEARS, so no later load can re-arm it and no
-  // ordinary boot is affected. Applied HERE, after the boot cloud and the
-  // camera framing above, for the same reason the preset hint waits for its
-  // cloud: flame freezes the camera into its projection at enter and needs
-  // the framing settled first.
+  // whether its camera still has to be fitted to the Surface object and
+  // whether its view was still the opened one (see onBeforeIsolationReload at
+  // the end of main), and this reads it back, exactly once — a consume CLEARS,
+  // so no later load can re-arm it and no ordinary boot is affected. Applied
+  // HERE, after the boot cloud and the camera framing above, for the same
+  // reason the preset hint waits for its cloud: flame freezes the camera into
+  // its projection at enter and needs the framing settled first.
   const isolationHandoff = consumeIsolationHandoff();
+  if (
+    opened?.fromAddress &&
+    opened.scene.camera &&
+    isolationHandoff?.viewHeld !== false
+  ) {
+    openedLink.open(cameraPose());
+  }
   if (isolationHandoff) {
     ({ surfaceFitOwed } = isolationHandoff);
     enterLoadedRenderMode(isolationHandoff.renderMode);
@@ -16326,6 +16355,7 @@ async function main(): Promise<void> {
     const cameraFovBeforeTween = orbit.fov;
     cameraTween.advance();
     if (orbit.fov !== cameraFovBeforeTween) syncContinuousZoomUi();
+    if (openedLink.holdsView) openedLink.look(cameraPose());
     // Ease the projection toward the panel-aware inset. A flame render's view
     // is frozen, but the inset is no part of that view: it slides the finished
     // picture (scene.renderFlame), so a panel toggle needs no new render.
@@ -16652,6 +16682,7 @@ async function main(): Promise<void> {
           offlineExport === null &&
           !evolutionModalOpen &&
           !backdropCaptureHold &&
+          !viewWaits() &&
           !gestures.gestureActive() &&
           !cameraTween.poseGliding
         ) {
@@ -17091,7 +17122,11 @@ async function main(): Promise<void> {
       }
       cameraTween.finish();
       editSession.flush();
-      saveIsolationHandoff({ renderMode: state.renderMode, surfaceFitOwed });
+      saveIsolationHandoff({
+        renderMode: state.renderMode,
+        surfaceFitOwed,
+        viewHeld: openedLink.holdsView,
+      });
     },
   });
 

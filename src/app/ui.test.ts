@@ -10927,6 +10927,73 @@ describe("Ui 4D surface session controls", () => {
     expect(el("fourDTumbleRow").classList.contains("hidden")).toBe(true);
   });
 
+  // A link's view stands still until somebody moves it; motion is not off.
+  it.each([
+    ["flat", {}, "autoOrbitRow"],
+    ["4D", { transforms: nonFlatTransforms() }, "fourDTumbleRow"],
+  ])(
+    "says why a view that a link brought stands still (%s)",
+    (_name, scene, speedRow) => {
+      const ui = new Ui(document);
+      const state = { ...initialState(true), ...scene };
+      (el("autoMotionToggle") as HTMLInputElement).checked = true;
+
+      ui.setMotionHeld(true);
+      ui.updateLabels(state);
+
+      const hint = el("automaticMotionParkedHint");
+      expect(hint.classList.contains("hidden")).toBe(false);
+      expect(hint.textContent).toBe(
+        "Paused to keep the view you opened. Move it to start.",
+      );
+      expect((el("autoMotionToggle") as HTMLInputElement).checked).toBe(true);
+      expect(el(speedRow).classList.contains("hidden")).toBe(true);
+
+      ui.setMotionHeld(false);
+      ui.updateLabels(state);
+
+      expect(hint.classList.contains("hidden")).toBe(true);
+      expect(el(speedRow).classList.contains("hidden")).toBe(false);
+    },
+  );
+
+  it("does not say a view is held where the user keeps motion off", () => {
+    const ui = new Ui(document);
+    (el("autoMotionToggle") as HTMLInputElement).checked = false;
+
+    ui.setMotionHeld(true);
+    ui.updateLabels(initialState(true));
+
+    expect(el("automaticMotionParkedHint").classList.contains("hidden")).toBe(
+      true,
+    );
+  });
+
+  it("gives a renderer's own reason first while a view is held", () => {
+    const ui = new Ui(document);
+
+    ui.setMotionHeld(true);
+    ui.updateLabels({ ...initialState(true), renderMode: "surface" as const });
+
+    expect(el("automaticMotionParkedHint").textContent).toContain(
+      "Surface pauses automatic motion",
+    );
+  });
+
+  it("does not claim that a held 4D view is tumbling", () => {
+    const ui = new Ui(document);
+
+    ui.setMotionHeld(true);
+    ui.updateLabels({
+      ...initialState(true),
+      transforms: nonFlatTransforms(),
+    });
+
+    expect(el("helpText").firstElementChild?.textContent).toBe(
+      "4D IFS (tumble paused)",
+    );
+  });
+
   // Guards against the gate keying on render mode alone rather than the
   // non-flat predicate main.ts actually routes a surface session on.
   it("keeps flat Surface View visible but parks its automatic orbit", () => {

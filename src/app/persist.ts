@@ -494,6 +494,14 @@ export interface SceneSnapshot {
   composedLook?: true;
 }
 
+/** The scene a page starts with. */
+export interface OpenedScene {
+  scene: SceneSnapshot;
+  /** Whether the address named it: a link, or this page loaded again. False
+   * for the last session's, which the browser kept. */
+  fromAddress: boolean;
+}
+
 /** Injectable browser dependencies; each defaults to its real-global counterpart. */
 export interface PersistDeps {
   location?: { hash: string; pathname?: string; search?: string };
@@ -5158,11 +5166,11 @@ export function decodeScene(raw: string): SceneSnapshot | null {
 // ---------------------------------------------------------------------------
 
 /**
- * Return the stored scene, or `null` if none exists. The URL hash takes
- * priority over localStorage — a pasted shared link beats the last local
+ * Return the scene to start with, or `null` if there is none. The URL hash
+ * takes priority over localStorage — a pasted shared link beats the last local
  * session. If the hash is absent or invalid, falls back to localStorage.
  */
-export function loadScene(deps?: PersistDeps): SceneSnapshot | null {
+export function loadScene(deps?: PersistDeps): OpenedScene | null {
   const loc =
     deps?.location ??
     (typeof window !== "undefined" ? window.location : undefined);
@@ -5172,16 +5180,12 @@ export function loadScene(deps?: PersistDeps): SceneSnapshot | null {
 
   if (loc?.hash) {
     const raw = loc.hash.startsWith("#") ? loc.hash.slice(1) : loc.hash;
-    const result = decodeScene(raw);
-    if (result !== null) return result;
+    const scene = decodeScene(raw);
+    if (scene !== null) return { scene, fromAddress: true };
   }
 
-  if (storage) {
-    const saved = storage.getItem(STORAGE_KEY);
-    if (saved !== null) return decodeScene(saved);
-  }
-
-  return null;
+  const scene = decodeScene(storage?.getItem(STORAGE_KEY) ?? "");
+  return scene && { scene, fromAddress: false };
 }
 
 /**
