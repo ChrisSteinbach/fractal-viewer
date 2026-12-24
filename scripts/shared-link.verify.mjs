@@ -292,7 +292,14 @@ async function opensIn(browser, dim, scene, target) {
   assertScene(opened, scene, where);
   await page.waitForTimeout(500);
   const modes = await page.evaluate(() => window.__modes);
-  assert.deepEqual(modes, ["points", target], `${where}: entered once`);
+  // A page that starts fast is in its renderer by its first frame, so Points
+  // need not be among them.
+  assert.deepEqual(
+    modes.filter((mode) => mode !== "points"),
+    [target],
+    `${where}: entered once`,
+  );
+  assert.equal(modes.at(-1), target, `${where}: and still in it`);
   // Hiding the page writes its address, which goes on asking.
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await page.reload();
