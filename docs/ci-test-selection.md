@@ -40,7 +40,10 @@ before the change, so it is the next thing to split.
 ## Coverage
 
 Nightly and manual runs only. It enforces no minimum, so it never decided a
-PR, and its instrumentation forces a single worker.
+PR, and its instrumentation forces a single worker. Instrumented code also runs
+up to seven times slower: two nights were red over tests that take about 2s
+without it. So `test:coverage` allows a test 30s instead of 5, and the job has 30
+minutes instead of 20.
 
 ## Panel contrast
 

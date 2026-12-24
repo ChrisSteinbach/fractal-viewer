@@ -21,10 +21,14 @@ const lens = (far: number, focus: number, views: number): RealLightBlur => {
   const picture = { height: SIZE, pixelAngle: PIXEL };
   return realLightBlur({ ahead: AHEAD, focus, blur }, picture, views)!;
 };
+/** How far across and up a pixel's middle is, at a depth of 1. */
+const middleOf = (pixel: number): [number, number] => [
+  ((pixel % SIZE) + 0.5 - SIZE / 2) * PIXEL,
+  (Math.floor(pixel / SIZE) + 0.5 - SIZE / 2) * PIXEL,
+];
 /** Through the middle of the lens and the middle of a pixel. */
 function through(pixel: number): Vec3 {
-  const x = ((pixel % SIZE) + 0.5 - SIZE / 2) * PIXEL;
-  const y = (Math.floor(pixel / SIZE) + 0.5 - SIZE / 2) * PIXEL;
+  const [x, y] = middleOf(pixel);
   const far = Math.hypot(x, y, 1);
   return [x / far, y / far, -1 / far];
 }
@@ -40,13 +44,15 @@ interface Board {
   light: number;
   covers: (x: number, y: number) => boolean;
 }
+const fromTheFront = (boards: readonly Board[]): Board[] =>
+  [...boards].sort((a, b) => a.depth - b.depth);
 /** What the camera positions see of boards, one after the other. */
 function photograph(
   boards: readonly Board[],
   blur: RealLightBlur,
   views: number,
 ): LensPicture {
-  const near = [...boards].sort((a, b) => a.depth - b.depth);
+  const near = fromTheFront(boards);
   const positions = Array.from({ length: views }, (_, view) => {
     const light = new Float64Array(SIZE * SIZE * 3);
     const blurs = new Float64Array(SIZE * SIZE);
@@ -61,6 +67,35 @@ function photograph(
     return { light, blur: blurs };
   });
   return { width: SIZE, height: SIZE, positions };
+}
+/** Points spread evenly over a disc of radius 1, along a spiral. */
+const SPIRAL = Array.from({ length: 1024 }, (_, i): [number, number] => {
+  const r = Math.sqrt((i + 0.5) / 1024);
+  const turn = i * Math.PI * (3 - Math.sqrt(5));
+  return [r * Math.cos(turn), r * Math.sin(turn)];
+});
+/** What a real lens makes of boards, one float a pixel: the mean over very many
+ * of its points, by plain optics instead of the code under test. All ways through
+ * the lens to one pixel meet in the sharp plane. At any other depth they are
+ * apart as on the lens, times how far off that depth is. */
+function trueLight(
+  boards: readonly Board[],
+  { focus, radius }: RealLightBlur,
+): Float64Array {
+  const near = fromTheFront(boards);
+  return Float64Array.from({ length: SIZE * SIZE }, (_, pixel) => {
+    const [x, y] = middleOf(pixel);
+    let light = 0;
+    for (const [u, v] of SPIRAL)
+      light += near.find(({ depth, covers }) => {
+        const off = radius * (1 - depth / focus);
+        return covers(
+          EYE[0] + x * depth + u * off,
+          EYE[1] + y * depth + v * off,
+        );
+      })!.light;
+    return light / SPIRAL.length;
+  });
 }
 /** One color of a picture, along the row through its middle. */
 const middleRow = (picture: ArrayLike<number>): number[] =>
@@ -201,30 +236,26 @@ describe("a picture through a lens", () => {
     }
   });
 
-  /** The mean of many camera positions, and how far a plain mean and a blurred
-   * picture of 32 are from it. */
+  /** How far the plain mean of 32 camera positions, and the blurred picture of
+   * them, are from what the lens really makes of these boards. */
   function against(
     boards: readonly Board[],
     focus: number,
   ): { plain: number; blurred: number } {
-    const meanOf = ({ positions }: LensPicture): Float64Array => {
-      const mean = new Float64Array(SIZE * SIZE * 3);
-      for (const { light } of positions)
-        for (let i = 0; i < mean.length; i++)
-          mean[i] += light[i] / positions.length;
-      return mean;
-    };
-    const many = meanOf(photograph(boards, lens(5, focus, 1024), 1024));
-    const apart = (picture: Float64Array): number =>
-      Math.sqrt(
-        picture.reduce((sum, l, i) => sum + (l - many[i]) ** 2, 0) /
-          many.length,
-      );
     const blur = lens(5, focus, 32);
-    const few = photograph(boards, blur, 32);
+    const { positions, ...size } = photograph(boards, blur, 32);
+    const picture = throughLens(blur, { ...size, positions });
+    const exact = trueLight(boards, blur);
+    const apart = (light: (pixel: number) => number): number =>
+      Math.sqrt(
+        exact.reduce((sum, l, i) => sum + (light(i) - l) ** 2, 0) /
+          exact.length,
+      );
     return {
-      plain: apart(meanOf(few)),
-      blurred: apart(throughLens(blur, few)),
+      plain: apart((i) =>
+        positions.reduce((sum, { light }) => sum + light[i * 3] / 32, 0),
+      ),
+      blurred: apart((i) => picture[i * 3]),
     };
   }
   /** Of every three strips this wide, the first. */
