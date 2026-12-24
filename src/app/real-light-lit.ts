@@ -11,7 +11,10 @@
  * TIME LEFT OVER GOES INTO MORE LIGHT for cells that have some already, until
  * they are as good as those of a picture at rest.
  */
-import type { RealLightGrid } from "../fractal/real-light";
+import {
+  REAL_LIGHT_MAX_LEVELS,
+  type RealLightGrid,
+} from "../fractal/real-light";
 import {
   REAL_LIGHT_LIT_AIR,
   REAL_LIGHT_LIT_BINDING as L,
@@ -588,6 +591,8 @@ export class RealLightLit {
     jobs.buffer("side", rays * 8);
     jobs.buffer("haze", misty ? rays * 16 : 16);
     jobs.uniform("frame", REAL_LIGHT_FRAME_BYTES);
+    // A finished picture lights its air with it, also before any moving one.
+    jobs.uniform("lit old levels", REAL_LIGHT_MAX_LEVELS * 32);
     const slots = REAL_LIGHT_LIT_SLOTS;
     for (const set of [0, 1]) {
       jobs.buffer(`lit keys ${String(set)}`, slots * 4);
