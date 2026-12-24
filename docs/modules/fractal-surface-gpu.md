@@ -207,3 +207,12 @@ bench:surface` (`--display=:0` for real-driver rows;
   WEAKENED, so lit cells hold whatever the slider says, and no pass outside this
   file and the frame's `mist` lanes knows of it. Exact light has a pass of its own
   (`realLightMist`). Held to `real-light-mist-reference.ts` by the same bench.
+- `real-light-lens.ts` — focus blur in real light. The camera's rays through a
+  lens are `rlCamera`'s (`real-light-gpu.ts`), which every pass asks, so light,
+  mist and cells know of no lens. This file has the five passes that make few
+  camera positions enough: sort each one's light into five layers by its blur,
+  spread the layers, put them together from front to back. NO SHAPE IS ASKED, so
+  they compile twice in all, for light in floats and in half floats. Bindings 26
+  to 32 of group 1. HALF FLOATS ARE ROUNDED BEFORE THEY ARE PACKED (`rlPack`): an
+  AMD card cuts off what does not fit, and pictures came out 0.4 to 0.8% too dark.
+  Held to `real-light-lens-reference.ts` by the same bench.

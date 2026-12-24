@@ -32,6 +32,9 @@ export interface SurfaceRealLight {
   exposure?: number;
   /** How misty the air is, 0 to 1; absent is clear air. */
   mist?: number;
+  /** How strongly the lens blurs what is out of focus, where the scene has
+   * Depth of Field; absent is {@link REAL_LIGHT_LENS_BLUR}. */
+  blur?: number;
 }
 
 /** The camera exposure a scene is developed under, in stops, or undefined
@@ -190,6 +193,92 @@ export function realLightMistDensity(
   if (!mist || !(radius > 0)) return 0;
   const some = Math.min(Math.max(mist, 0), 1);
   return (REAL_LIGHT_MIST_THICKEST * some ** REAL_LIGHT_MIST_POWER) / radius;
+}
+
+/** How far the lens blurs what is infinitely far off: the radius of the disc
+ * that a point turns into, as a share of the picture's height. This is as much
+ * as ordinary light can blur. */
+export const REAL_LIGHT_LENS_BLUR = 0.012;
+/** The most that a scene may ask for. */
+export const REAL_LIGHT_LENS_MOST_BLUR = 0.05;
+/** With a lens a finished picture has so many times the camera positions, and
+ * as many light paths as without. */
+export const REAL_LIGHT_LENS_VIEWS = 2;
+/** Each camera position spreads what it sees over a share of its blur: this
+ * over the square root of their number. */
+const REAL_LIGHT_LENS_SPREAD = 1.6;
+/** The largest disc of a point, in discs of one infinitely far off. Only what
+ * is nearer than a third of the way to the sharp plane blurs more, and the
+ * camera positions do the rest. */
+const REAL_LIGHT_LENS_LARGEST = 2;
+/** Pixels along the cells that strong blur is worked out in, for largest discs
+ * up to so many pixels. */
+const REAL_LIGHT_LENS_CELLS = [
+  [36, 2],
+  [144, 4],
+  [Infinity, 8],
+] as const;
+
+/** How strongly the lens of a scene blurs: not at all without Depth of Field. */
+export function realLightLensBlur({
+  depthOfField,
+  realLight,
+}: {
+  depthOfField: boolean;
+  realLight?: SurfaceRealLight;
+}): number {
+  return depthOfField ? (realLight?.blur ?? REAL_LIGHT_LENS_BLUR) : 0;
+}
+
+/** The lens closes while the camera flies past the place it is sharp at, or the
+ * whole picture would turn sharp from one frame to the next. `ahead` is the
+ * cosine of the angle that the camera sees it at: 1 straight ahead, 0 beside
+ * the camera. A place that is in the picture is far above this. */
+const LENS_CLOSES_AT = 0.3;
+export function realLightLensOpen(ahead: number): number {
+  const s = Math.min(Math.max(ahead / LENS_CLOSES_AT, 0), 1);
+  return s * s * (3 - 2 * s);
+}
+
+/** The lens of a scene, for any size of picture. */
+export interface RealLightLens {
+  /** The way the camera looks, */
+  ahead: Vec3;
+  /** how far off, along that way, things are sharp, */
+  focus: number;
+  /** and {@link REAL_LIGHT_LENS_BLUR} of this scene. */
+  blur: number;
+}
+
+/** What it comes to in one picture. */
+export interface RealLightBlur extends Omit<RealLightLens, "blur"> {
+  /** Radius of the lens itself, or 0 where one camera position stands for all
+   * of it. */
+  radius: number;
+  /** In pixels: the disc of a point infinitely far off, */
+  far: number;
+  /** what share of its blur a point is spread over, */
+  spread: number;
+  /** and, in pixels again, the largest disc and the side of a coarse cell. */
+  largest: number;
+  cell: number;
+}
+
+/** The blur of a picture so many pixels high, whose pixels look this large from
+ * a distance of 1. Null when all of it is sharp, also where the sharp plane is
+ * behind the camera. */
+export function realLightBlur(
+  { ahead, focus, blur }: RealLightLens,
+  picture: { height: number; pixelAngle: number },
+  views: number,
+): RealLightBlur | null {
+  const far = blur * picture.height;
+  if (!(focus > 0) || !(far > 0)) return null;
+  const spread = Math.min(1, REAL_LIGHT_LENS_SPREAD / Math.sqrt(views));
+  const largest = Math.max(1, REAL_LIGHT_LENS_LARGEST * spread * far);
+  const [, cell] = REAL_LIGHT_LENS_CELLS.find(([most]) => largest <= most)!;
+  const radius = views > 1 ? far * picture.pixelAngle * focus : 0;
+  return { ahead, focus, radius, far, spread, largest, cell };
 }
 
 /** What lights one picture. */

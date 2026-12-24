@@ -20,7 +20,10 @@ import type {
   SurfaceDiskLight,
   SurfaceLighting,
 } from "../fractal/surface-lighting";
-import type { SurfaceRealLight } from "../fractal/real-light";
+import {
+  REAL_LIGHT_LENS_MOST_BLUR,
+  type SurfaceRealLight,
+} from "../fractal/real-light";
 import {
   SURFACE_PATTERN_AXES,
   SURFACE_PATTERN_KINDS,
@@ -2669,11 +2672,11 @@ function decodeSolidParams(
 }
 
 /** Real light's switch: the block itself is the switch, and its fields are the
- * camera exposure of a sun-lit scene and its mist. */
+ * camera exposure of a sun-lit scene, its mist and the blur of its lens. */
 function decodeRealLight(raw: unknown): SurfaceRealLight | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return null;
-  const { exposure, mist } = raw as Record<string, unknown>;
+  const { exposure, mist, blur } = raw as Record<string, unknown>;
   const out: SurfaceRealLight = {};
   if (exposure !== undefined) {
     if (typeof exposure !== "number" || !Number.isFinite(exposure)) return null;
@@ -2683,6 +2686,10 @@ function decodeRealLight(raw: unknown): SurfaceRealLight | null {
     if (typeof mist !== "number" || !Number.isFinite(mist)) return null;
     const some = Math.min(Math.max(mist, 0), 1);
     if (some > 0) out.mist = some;
+  }
+  if (blur !== undefined) {
+    if (typeof blur !== "number" || !Number.isFinite(blur)) return null;
+    out.blur = Math.min(Math.max(blur, 0), REAL_LIGHT_LENS_MOST_BLUR);
   }
   return out;
 }
@@ -2802,6 +2809,7 @@ function decodeSurfaceParams(
     keyof SurfaceParams,
     | "antialiasSamples"
     | "depthOfField"
+    | "focus"
     | "colorSource"
     | "paletteId"
     | "floorPattern"
@@ -2861,6 +2869,9 @@ function decodeSurfaceParams(
   const realLight =
     s.realLight === undefined ? undefined : decodeRealLight(s.realLight);
   if (realLight === null) return null;
+  // A focus that names no place goes back to the centre of the shape.
+  const { focus } = s;
+  const place = isVec3(focus) ? focus : undefined;
 
   // The pentagrid floor's sparse authored block: written only when a field
   // decodes, absent = the defaults (the Solid side's discipline).
@@ -2872,6 +2883,7 @@ function decodeSurfaceParams(
       typeof s.depthOfField === "boolean"
         ? s.depthOfField
         : DEFAULT_SURFACE_DEPTH_OF_FIELD,
+    ...(place === undefined ? {} : { focus: place }),
     lightAzimuth: clampToSpec(PARAM.surfaceLightAzimuth, out.lightAzimuth),
     lightElevation: clampToSpec(
       PARAM.surfaceLightElevation,
@@ -4320,6 +4332,10 @@ export function encodeScene(s: SceneSnapshot): string {
       // Optional and off by default: legacy/default documents keep their
       // compact wire while an enabled treatment round-trips explicitly.
       ...(s.surface.depthOfField ? { depthOfField: true as const } : {}),
+      // As exact as the camera's own place, which can be very near it.
+      ...(s.surface.focus === undefined
+        ? {}
+        : { focus: [...s.surface.focus] as Vec3 }),
       lightAzimuth: round4(s.surface.lightAzimuth),
       lightElevation: round4(s.surface.lightElevation),
       ambient: round4(s.surface.ambient),

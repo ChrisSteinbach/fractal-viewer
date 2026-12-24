@@ -8,6 +8,7 @@ import {
 import { JOB_TARGET_MS } from "./job-pacer";
 import { RealLightCompute, type RealLightPicture } from "./real-light-compute";
 import type { RealLightShape } from "./real-light-copy";
+import type { Vec3 } from "../fractal/types";
 
 /** A device that does no work, for an engine that draws a scene with nothing
  * in it. Counts what it handed out and did not get back. */
@@ -25,6 +26,8 @@ function idleDevice(
     /** There is a shape after all, as large as can be, and its lowest point is
      * this far above the lowest there could be. */
     lowest?: () => number;
+    /** How far off the thing in the only pixel is; null for the backdrop. */
+    distance?: () => number | null;
   } = {},
 ) {
   const live = new Set<object>();
@@ -35,6 +38,12 @@ function idleDevice(
   // Every scanned point says "nowhere near".
   const answer = (size: number): ArrayBuffer => {
     const words = new Uint32Array(size / 4);
+    if (hears.distance && size === 16) {
+      const far = hears.distance();
+      words[3] = far === null ? 0 : 1 << 30;
+      new Float32Array(words.buffer)[0] = far ?? 0;
+      return words.buffer;
+    }
     words.fill(0xffffffff, REAL_LIGHT_TALLY.box, REAL_LIGHT_TALLY.box + 6);
     words[REAL_LIGHT_TALLY.active] = hears.raysLeft?.() ?? 0;
     words[REAL_LIGHT_TALLY.asked] =
@@ -188,6 +197,9 @@ const picture: RealLightPicture = {
   paths: 1,
 };
 
+/** Takes a place in the picture to one on the view along -z. */
+const AHEAD = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1];
+
 describe("the engine", () => {
   beforeAll(() => {
     const flags = {
@@ -269,6 +281,58 @@ describe("the engine", () => {
     const misty = { ...picture, mist: 0.3 };
     const frame = await engine.render(nothing, misty, { alive: () => true });
     expect(frame).not.toBeNull();
+  });
+
+  it("puts what a lens sees together only where there is something to blur", async () => {
+    const lens = { ahead: [0, 0, -1] as Vec3, focus: 3, blur: 0.05 };
+    const work = async (view: Partial<RealLightPicture>): Promise<number> => {
+      let groups = 0;
+      const { device } = idleDevice(() => Promise.resolve(undefined), {
+        dispatch: (count) => {
+          groups += count;
+        },
+      });
+      const engine = new RealLightCompute(device, {
+        balloon: false,
+        mesh: false,
+      });
+      const alive = (): boolean => true;
+      await engine.render(
+        nothing,
+        { ...picture, views: 8, ...view },
+        { alive },
+      );
+      return groups;
+    };
+    const sharp = await work({});
+
+    expect(await work({ lens })).toBeGreaterThan(sharp);
+    // Its sharp plane is behind the camera, or nothing blurs.
+    expect(await work({ lens: { ...lens, focus: -1 } })).toBe(sharp);
+    expect(await work({ lens: { ...lens, blur: 0 } })).toBe(sharp);
+    // Exact light has a camera position for every light path.
+    const exact = await work({ exact: true });
+    expect(await work({ exact: true, lens })).toBe(exact);
+  });
+
+  it("tells where the thing in a pixel is, and nothing of the backdrop", async () => {
+    const look = (far: number | null): Promise<Vec3 | null> => {
+      const { device } = idleDevice(() => Promise.resolve(undefined), {
+        distance: () => far,
+      });
+      const engine = new RealLightCompute(device, {
+        balloon: false,
+        mesh: false,
+      });
+      // The pixel in the middle of a picture that looks along -z.
+      const pixel = { ...picture, width: 1, height: 1, invProjView: AHEAD };
+      const at = { imageOffset: [7, 3], imageExtent: [15, 7] } as const;
+      return engine.look(nothing, { ...pixel, ...at }, () => true);
+    };
+
+    expect(await look(null)).toBeNull();
+    const place = await look(2.5);
+    place!.forEach((x, a) => expect(x).toBeCloseTo([0, 0, 0.5][a], 6));
   });
 
   it("tells how far a picture is, at rest or moving", async () => {

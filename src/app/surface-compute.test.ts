@@ -69,6 +69,7 @@ import {
   surfaceComputeSeedDispatches,
   surfaceComputeSessionPlan,
   surfaceComputeTileRows,
+  realLightPasses,
   subPixelSample,
 } from "./surface-compute";
 import type {
@@ -669,6 +670,25 @@ describe("surfaceComputeTileRows", () => {
     expect(surfaceComputeTileRows(2000, 2000, 500_000)).toBe(250);
   });
 
+  it("leaves room for the rows that a band is traced with beyond its own", () => {
+    const [w, h] = [7680, 4228];
+    for (const beyond of [30, 90]) {
+      const rows = surfaceComputeTileRows(w, h, Infinity, 8, beyond);
+      expect((rows + 2 * beyond) * w).toBeLessThanOrEqual(
+        SURFACE_COMPUTE_MAX_TILE_RAYS,
+      );
+    }
+    // None are beyond the whole image.
+    expect(surfaceComputeTileRows(1920, 1057, Infinity, 8, 90)).toBe(1057);
+  });
+
+  it("gets on however far a band has to be traced beyond its own rows", () => {
+    // 520 rows fit. With 300 beyond on both sides that leaves none.
+    const rows = surfaceComputeTileRows(7680, 4228, Infinity, 8, 300);
+    expect(rows).toBeGreaterThan(250);
+    expect(rows).toBeLessThanOrEqual(300);
+  });
+
   it("starts every band on the edge of a block of pixels when asked", () => {
     expect(surfaceComputeTileRows(2000, 2000, 500_000, 8)).toBe(248);
     // A little taller where the device allows it, so there are no more bands.
@@ -676,6 +696,22 @@ describe("surfaceComputeTileRows", () => {
     expect(surfaceComputeTileRows(7680, 4228, Infinity)).toBe(470);
     // A device that has no room for a block still gets its rows.
     expect(surfaceComputeTileRows(2000, 2000, 10_000, 8)).toBe(5);
+  });
+});
+
+describe("the light paths of a finished picture in real light", () => {
+  const paths = (views: number, least: number, lens: boolean): number => {
+    const { passesPerView, paths } = realLightPasses(views, least, lens);
+    return views * passesPerView * paths;
+  };
+
+  it("are no more with a lens, but start from more places on it", () => {
+    for (const samples of [4, 16])
+      expect(paths(2 * samples, 16, true)).toBe(paths(samples, 16, false));
+  });
+
+  it("are as many as ever where a lens takes more places than samples ask for", () => {
+    expect(paths(8, 16, true)).toBeGreaterThanOrEqual(paths(1, 16, false));
   });
 });
 

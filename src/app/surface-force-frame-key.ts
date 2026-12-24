@@ -132,7 +132,15 @@ export function surfaceComputeForceFrameKey(
             : []),
         ]
       : []),
-    ...(spec.realLight ? ["realLight", spec.realLight, spec.mist ?? 0] : []),
+    ...(spec.realLight
+      ? [
+          "realLight",
+          spec.realLight,
+          spec.mist ?? 0,
+          spec.lensBlur ?? 0,
+          spec.blurOwed ?? 1,
+        ]
+      : []),
     // The session's authored finishes: a timeline leg whose document
     // authors a different finish on some transform repaints every hit
     // pixel under a parked camera — fog's own rationale, per slot. Keyed

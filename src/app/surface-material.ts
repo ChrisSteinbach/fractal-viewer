@@ -6424,6 +6424,8 @@ const BLIT_FRAGMENT = /* glsl */ `
   /** Final-presentation-only depth of field. The expensive tracers always
    * retain CoC; this runtime branch decides whether a blit filters it. */
   uniform int uDepthOfField;
+  /** How much of it a picture still gets that has some of a lens's blur. */
+  uniform float uDepthOfFieldShare;
   /** Tiled compute capture flattens RGB+background on the CPU and carries
    * the sidecar's CoC byte in source alpha. Ordinary live/GLSL paths keep
    * it in uLayer.a. Both modes still force final output alpha to one. */
@@ -6652,7 +6654,7 @@ ${surfaceExposureGlsl()}
     }
 
     vec2 sourceSize = vec2(textureSize(uSrc, 0));
-    float maxRadiusPx = max(
+    float maxRadiusPx = uDepthOfFieldShare * max(
       1.0,
       min(sourceSize.x, sourceSize.y) * 0.012
     );
@@ -6858,6 +6860,7 @@ export function createSurfaceBlitMaterial(
       // only for a canvas/capture present, never for an offscreen seed; the
       // second selects tiled compute capture's packed source alpha.
       uDepthOfField: { value: 0 },
+      uDepthOfFieldShare: { value: 1 },
       uDofMetadataInSourceAlpha: { value: 0 },
       uLightSource: { value: 0 },
       uExposure: { value: new THREE.Vector2(1, 1) },

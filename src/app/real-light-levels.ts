@@ -119,7 +119,7 @@ const HIT = 3;
 
 /** The direction a camera looks in at a place in its picture, from -1 to 1
  * across and up. */
-function lookAt(m: ArrayLike<number>, x: number, y: number): Vec3 {
+export function lookAt(m: ArrayLike<number>, x: number, y: number): Vec3 {
   const [near, far] = [-1, 1].map((z) => {
     const w = m[3] * x + m[7] * y + m[11] * z + m[15];
     return [0, 1, 2].map(

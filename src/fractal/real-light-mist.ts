@@ -58,6 +58,7 @@ fn rlPhase(c: f32) -> f32 {
 // The way of a camera ray through the mist: up to what it sees, and where that
 // is not all there, on behind it.
 struct RealLightWay {
+  ro: vec3f,
   rd: vec3f,
   near: f32,
   // How much of what is behind shows.
@@ -77,7 +78,8 @@ fn rlWayOf(px: vec2u) -> RealLightWay {
   }
   let first = 1.0 - rlThrough(near);
   let whole = first + open * (rlThrough(near) - rlThrough(rl.mistEnd));
-  return RealLightWay(rlViewRay(px), near, open, first, whole);
+  let ray = rlCamera(px);
+  return RealLightWay(ray.ro, ray.rd, near, open, first, whole);
 }
 // How much that is up to t.
 fn rlTook(w: RealLightWay, t: f32) -> f32 {
@@ -101,7 +103,7 @@ fn rlShaded(w: RealLightWay) -> vec2f {
   let level = rl.levels[0];
   let size = level.dim * level.h;
   let r = 0.5 * length(size);
-  let eye = rl.eye - level.lo - 0.5 * size;
+  let eye = w.ro - level.lo - 0.5 * size;
   let up = dot(w.rd, rl.sunDir);
   let high = dot(eye, rl.sunDir);
   let a = w.rd - rl.sunDir * up;
@@ -138,7 +140,7 @@ fn rlShaded(w: RealLightWay) -> vec2f {
 // those are close together where the lamp is bright.
 fn rlPassing(i: u32, w: RealLightWay) -> vec4f {
   let lamp = rl.lamps[i * 3u];
-  let to = lamp.xyz - rl.eye;
+  let to = lamp.xyz - w.ro;
   let at = dot(to, w.rd);
   let off = to - w.rd * at;
   let soft = ${f(REAL_LIGHT_MIST_LAMP)} * lamp.w;
@@ -151,7 +153,7 @@ fn rlPassingAt(lamp: vec4f, w: RealLightWay, u: f32) -> f32 {
 // What a lamp makes of the mist at t, for each unit of its angle and its gap.
 fn rlGlow(i: u32, w: RealLightWay, t: f32) -> f32 {
   let lamp = rl.lamps[i * 3u];
-  let to = lamp.xyz - rl.eye - w.rd * t;
+  let to = lamp.xyz - w.ro - w.rd * t;
   let soft = ${f(REAL_LIGHT_MIST_LAMP)} * lamp.w;
   let l = to / sqrt(dot(to, to) + soft * soft);
   let shed = max(-dot(l, rl.lamps[i * 3u + 1u].xyz), 0.0);
@@ -198,13 +200,13 @@ fn rlCatch(px: vec2u, w: RealLightWay, n: u32) -> RealLightCaught {
     let rank = rlRank(px, s);
     let u = rlSpread(rank, n);
     let t = rlWhere(w, u * w.whole);
-    let air = rlAirLight(rl.eye + w.rd * t, w.rd, t, rank);
+    let air = rlAirLight(w.ro + w.rd * t, w.rd, t, rank);
     out.around += air.xyz * air.w;
     out.places += air.w;
     let across = rlSequence(0x3c6ef372u, rank, 3242174889u);
     let around = 2.0 * PI * rlSequence(0x9e3779b9u, rank, 2447445414u);
     if (part > 0.0) {
-      let p = rl.eye + w.rd * rlWhere(w, mix(shaded.x, shaded.y, u));
+      let p = w.ro + w.rd * rlWhere(w, mix(shaded.x, shaded.y, u));
       let c = mix(rl.sunCos, 1.0, across);
       let r = sqrt(max(0.0, 1.0 - c * c));
       let l = normalize(rlBasis(rl.sunDir) * vec3f(r * cos(around), r * sin(around), c));
@@ -218,7 +220,7 @@ fn rlCatch(px: vec2u, w: RealLightWay, n: u32) -> RealLightCaught {
         let lamp = rl.lamps[i * 3u];
         let b = rlBasis(rl.lamps[i * 3u + 1u].xyz);
         let r = sqrt(across) * lamp.w;
-        let p = rl.eye + w.rd * place;
+        let p = w.ro + w.rd * place;
         let to = lamp.xyz + b[0] * (r * cos(around)) + b[1] * (r * sin(around)) - p;
         let far = max(length(to), 1.0e-6);
         out.could[i] += glow;
@@ -360,7 +362,7 @@ fn rlAskAir(px: vec2u, n: u32) {
   for (var s = 0u; s < n; s++) {
     let rank = rlRank(px, s);
     let t = rlWhere(w, rlSpread(rank, n) * w.whole);
-    rlClaim(rlAirKey(rl.eye + w.rd * t, t, rank));
+    rlClaim(rlAirKey(w.ro + w.rd * t, t, rank));
   }
 }
 

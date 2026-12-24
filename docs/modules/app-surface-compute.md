@@ -329,7 +329,8 @@ they say more.
   woodGrain), are the frame's own certified radius following the probe's
   extremes, not a choice between balls. The lighting bound only scales
   the shadow ray's offset, so each frame keeps its own. The focus ball
-  only sets the depth-of-field focal plane, so it takes the placement. A
+  only sets the depth-of-field focal plane, so it takes the placement, unless
+  the scene names a place of its own to keep sharp (`surface.focus`). A
   4D block keeps its ENTRY keyframe's w-support, the Flame blocks'
   precedent: the world slice plane does not depend on it, but the slab
   half-width and the legacy normalized centres scale with it.
@@ -496,6 +497,12 @@ they say more.
   polished metal made such a clip run forever. A finished picture in mist lights
   its air once (`air`), from its first camera position, in the table that the
   moving view is not using.
+- `real-light-blur.ts` — runs the passes of the lens
+  (`fractal/real-light-lens.ts`) for one picture: `sort` after every camera
+  position, `blend` at the end. `rowsForBlur` says which more rows a band of a
+  saved picture has to be traced with, so that it comes out as in one piece, and
+  `surfaceComputeTileRows` leaves room for them. PICTURES IN EXACT LIGHT DO NOT
+  USE IT: they are the plain mean of as many positions as light paths.
 - `real-light-motion.ts` — a moving view's pictures: which copies they go by
   and how much light they can afford. `Effort` sets a copy's size, a cell's
   light paths and how often a camera ray may ask the exact shape: up a step
@@ -564,7 +571,8 @@ they say more.
   differently re-creates the bug from the other side, keying two specs the
   same that pack differently. PRESENTATION STAYS OUT: depth of field and
   the camera exposure are applied each time the frame is shown, so neither
-  is keyed. The string is a plain `join("|")`, so every
+  is keyed. But what is sharp is (`focusDepth`), because the frame's layer bytes
+  tell how far a pixel is from it, and so is the lens of real light (`lensBlur`). The string is a plain `join("|")`, so every
   optional block is tagged and fixed-length when present; the module doc
   carries the collision argument. STATE THE SPEC DOES NOT CARRY IS KEYED
   TOO. The geometry a session traces changes in place without any spec

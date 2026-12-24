@@ -297,7 +297,17 @@ beforehand how long it takes, start with that light and move. Without WebGPU the
 switch must rest beside its reason. The Menger sponge, a lamp-lit 4D Pentatope
 and a Mandelbulb are also compared with exact light (`?reallightreference`).
 The sponge and the Pentatope then do it all once more in mist, which must leave
-no trace when its slider is back at 0. About four minutes on an RX 7900 XTX, of
-which mist takes one and a half. `--mode=sw` checks the resting switch alone, in
+no trace when its slider is back at 0. Both sponges do it once more through a
+lens: the place that was clicked must look as it does without one and the rest
+must not, and switching Depth of Field off must restore the picture byte for byte.
+About six minutes on an RX 7900 XTX, of which mist takes one
+and a half and the lens two. `--mode=sw` checks the resting switch alone, in
 3D and 4D, in one: pictures in real light take minutes on SwiftShader. Record:
 `docs/surface-real-light.md`.
+
+Depth of Field in the ordinary light (built app): `node
+scripts/surface-dof.verify.mjs --display=:0`. In 3D on WebGL the checkbox and a new
+backdrop must act without a trace. There and in 4D (Pentatope, WebGPU) it picks two
+places by clicking them: each must be sharp when it was picked and blurred when the
+other was, a click beside the shape must go on waiting, Esc must stop that, and
+"Use centre" must bring the first picture back byte for byte. 25 seconds.

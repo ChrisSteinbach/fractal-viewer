@@ -344,6 +344,22 @@ they say more.
   prose policies and mode dormancy; the subject precedence copies
   `scene-dimension.ts`'s and the family comes from the SAME analyzers
   the renderers route through.
+- `surface-focus-controls.ts` — what Depth of Field keeps sharp, in Surface's
+  Depth section: Pick focus, Use centre and the distance (tested). THE DOCUMENT
+  KEEPS A PLACE AND THE PANEL SHOWS A DISTANCE, which changes with the camera, so
+  `follow` is told of it every frame. The slider goes by the shape's radius, from
+  0.02 to 10 of them in equal ratios, and a place beyond an end becomes the end.
+  The ends stay put during a drag, or the thumb would slip away from the pointer.
+  The hint is a live region: its text is only written when it changes.
+- `surface-focus.ts` — the arithmetic of it (pure, tested): the place that a
+  distance or a clicked pixel stands for, and how far off it is. A picture in the
+  ordinary light keeps depth in 127 steps to a radius and no further than one, so
+  `depthInOrdinaryLight` draws the clicked pixel again with the focus moved on
+  until the thing is in reach.
+- `canvas-pick.ts` — waits for one click or tap on the picture (tested). Drags,
+  pinches, the wheel and the right button stay the camera's meanwhile, so the view
+  can be turned before picking. Esc stops it. A press that moves more than 5 px by
+  mouse or 14 by finger is a drag.
 - `color-picker.ts` — the in-app picker (saturation/value field, hue strip,
   hex box) that replaces the platform colour chooser for a touch or pen tap
   and on Android (tested; `tapGetsInAppPicker` is that one predicate, which

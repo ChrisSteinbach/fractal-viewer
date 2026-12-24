@@ -76,6 +76,22 @@ describe("surfaceComputeForceFrameKey", () => {
     expect(key(0)).toBe(key());
   });
 
+  it("tells a stronger lens from a weaker one, and takes none as sharp", () => {
+    const key = (lensBlur?: number): string =>
+      surfaceComputeForceFrameKey(baseSpec({ realLight: 1, lensBlur }));
+
+    expect(key(0.012)).not.toBe(key());
+    expect(key(0.012)).not.toBe(key(0.04));
+    expect(key(0)).toBe(key());
+  });
+
+  it("tells a mixed picture whose ordinary half is blurred from a sharp one", () => {
+    const key = (blurOwed: number): string =>
+      surfaceComputeForceFrameKey(baseSpec({ realLight: 0.5, blurOwed }));
+
+    expect(key(0.5)).not.toBe(key(0));
+  });
+
   it("invalidates every authored lighting edit under a parked camera", () => {
     const lighting = cloneSurfaceLighting(DEFAULT_SURFACE_LIGHTING);
     const original = surfaceComputeForceFrameKey(baseSpec({ lighting }));

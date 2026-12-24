@@ -22,7 +22,10 @@
  *      the exact shape instead of the coarse copy;
  *   9. in mist, on the sponge in the sun and among the lamps of a 4D
  *      Pentatope, all of this holds too, and without it the picture is byte for
- *      byte the clear one again.
+ *      byte the clear one again;
+ *  10. through a lens, on both sponges, all of this holds too. A click on the
+ *      picture picks the place that is sharp, and without Depth of Field the
+ *      picture is byte for byte the sharp one again.
  * Exact light runs in 3D, on that Pentatope and on a Mandelbulb, whose light
  * rays start on the exact shape. Exact light through the 4D sponge
  * would take the gate ten minutes; the record has it measured by hand. Timeline
@@ -35,7 +38,7 @@
  *
  *   npm run build && npm run preview &
  *   node scripts/surface-real-light.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3d|4d|metal|lamps|bulb|mist|mist-4d]
+ *     [--only=3d|4d|metal|lamps|bulb|mist|mist-4d|lens|lens-4d]
  *
  * Frames land in scripts/out/surface-real-light/ for eyeballing.
  */
@@ -56,6 +59,7 @@ import {
   savePng,
   waitSettled,
 } from "./lib/sphere-inversion-gate.mjs";
+import { pickFocus, squareAround } from "./lib/surface-focus-gate.mjs";
 
 const args = gateArgs(["url", "mode", "timeout", "only"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
@@ -81,6 +85,13 @@ const FEWEST_MOVING = 8;
 const BAND_LEVELS = { clear: 0, mist: 2 };
 /** How far the mist's slider goes up, of 1. */
 const MIST = 0.35;
+/** How strongly the lens blurs, in percent of the picture's height. */
+const BLUR = 4;
+/** Levels of 255 that a square of this many pixels around the picked place may
+ * sit from the picture without a lens, on average. MEASURED: 1.5 in 3D and 1.3
+ * in 4D. */
+const PICKED_SQUARE = 9;
+const PICKED_LEVELS = 4;
 /** Levels of 255 a moving picture may sit from the finished one, on average
  * over squares of 8 x 8 pixels: how sharp it is depends on the machine.
  * MEASURED: 0.4 in 3D and 0.8 in 4D, and 76 and 81 on a build that moves in
@@ -100,8 +111,9 @@ const log = (...line) => console.log("[surface-real-light.verify]", ...line);
  * `turns` a 4D shape. `webgl` is a scene both without and with the switch on,
  * small enough for the WebGL tracer. `exact` is the most its real light may sit
  * from the exact one, on average, in levels of 255; without it that is not
- * asked. `mist` is where its slider goes once the switch is on. The sponge in
- * metal has 48 parts, each with a finish. */
+ * asked. `mist` is where its slider goes once the switch is on, and `lens` the
+ * place in the picture, across and down, that is clicked to be sharp. The sponge
+ * in metal has 48 parts, each with a finish. */
 async function fixtures() {
   const result = await build({
     stdin: {
@@ -128,6 +140,8 @@ export default {
   bulb: { link: scene("mandelbulbClassic"), exact: 2 },
   mist: { link: scene("menger"), mist: ${MIST}, saved: true, exact: 2 },
   "mist-4d": { ...lamps, mist: ${MIST}, saved: true, turns: true, exact: 2 },
+  lens: { link: scene("menger"), lens: [0.45, 0.55], saved: true, exact: 2 },
+  "lens-4d": { link: scene("hyperMenger"), lens: [0.385, 0.42], saved: true, turns: true },
 };`,
       resolveDir: REPO_ROOT,
       loader: "ts",
@@ -360,6 +374,14 @@ async function squares(page, png) {
   return Buffer.from(small, "base64");
 }
 
+/** Click Depth of Field, and wait for the finished picture. */
+async function flipLens(app, where) {
+  await openPanelSection(app.page, "surfaceDepthSection");
+  await app.page.locator("#surfaceDepthOfFieldCheckbox").click();
+  await app.page.waitForTimeout(300);
+  await settled(app, where);
+}
+
 /** What both kinds of case measure pictures with. */
 function tools(compare, name) {
   const apart = async (a, b, what) => {
@@ -406,7 +428,7 @@ async function withoutWebgpu(browser, compare, name, [link, lit]) {
 }
 
 async function runCase(browser, compare, name, test) {
-  const { link, lamps, saved, turns, webgl, exact, mist } = test;
+  const { link, lamps, saved, turns, webgl, exact, mist, lens } = test;
   const { apart, near, shot } = tools(compare, name);
   const errors = [];
   const copies = (app) => app.page.evaluate(() => window.__copies);
@@ -437,6 +459,38 @@ async function runCase(browser, compare, name, test) {
     await near(clear, await fill(0), 0, "without mist it is as it was");
     await near(real, await fill(mist), 0, "the same mist looks the same");
   }
+  // 10. The lens, none and the lens again.
+  let place = null;
+  if (lens) {
+    const sharp = real;
+    await flipLens(app, `${name}: Depth of Field`);
+    const usual = await apart(sharp, await shot(app, "centre"), "the lens");
+    assert(usual.maxDiff > 8, `${name}: the lens changes the picture`);
+    const traced = await slide(app.page, "surfaceLensBlurSlider", BLUR);
+    assert(traced > 0, `${name}: a stronger blur draws the picture anew`);
+    await settled(app, `${name}: blur ${BLUR}`);
+    const { waits } = await pickFocus(app.page, lens);
+    assert(!waits, `${name}: the click picked a place`);
+    await app.page.waitForTimeout(300);
+    await settled(app, `${name}: picked`);
+    // The panel, which covers a canvas this small, stepped aside for it.
+    await showPanel(app.page, true);
+    real = await shot(app, "real");
+    const all = await apart(sharp, real, "a stronger lens");
+    place = await apart(
+      await squareAround(compare, sharp, lens, PICKED_SQUARE),
+      await squareAround(compare, real, lens, PICKED_SQUARE),
+      "the picked place",
+    );
+    assert(
+      place.meanDiff < PICKED_LEVELS && all.over8 > 0.03,
+      `${name}: ${place.meanDiff.toFixed(2)} levels from sharp where it was picked, ${(100 * all.over8).toFixed(1)}% blurred`,
+    );
+    await flipLens(app, `${name}: no Depth of Field`);
+    await near(sharp, await shot(app, "sharp"), 0, "off is as it was");
+    await flipLens(app, `${name}: Depth of Field again`);
+    await near(real, await shot(app, "again"), 0, "and on as it was, too");
+  }
   await app.page.waitForTimeout(700);
   const shared = await copyLink(app.page);
 
@@ -448,6 +502,7 @@ async function runCase(browser, compare, name, test) {
     const brighter = await apart(real, await shot(app, "brighter"), "exposure");
     assert(brighter.maxDiff > 8, `${name}: the exposure changes the picture`);
   }
+  if (lens) await flipLens(app, `${name}: no Depth of Field in the end`);
   await flip(app, false, `${name}: switched off`);
   await near(ordinary, await shot(app, "off"), 0, "off is as it was");
   assert.equal(await copies(app), 0, `${name}: off gives the memory back`);
@@ -548,6 +603,9 @@ async function runCase(browser, compare, name, test) {
   log(
     `${name}: ok, relit in ${seconds.toFixed(1)} s` +
       (off ? `, ${off.meanDiff.toFixed(2)} levels from exact light` : "") +
+      (place
+        ? `, sharp within ${place.meanDiff.toFixed(2)} where it was picked`
+        : "") +
       (png ? `, Save PNG within ${png.maxDiff} of the pane` : "") +
       moving,
   );

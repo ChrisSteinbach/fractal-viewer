@@ -1186,10 +1186,13 @@ bound's derivation and the measured tables.
 Both the WebGL tracer and WebGPU compute renderer end in the same retained
 presentation boundary: RGBA8 color plus an RGBA8 sidecar containing coverage,
 fog, live-background weight, and signed camera-space circle of confusion. The
-focal plane passes through the active enclosing-ball centre and moves with the
-camera. Surface's optional depth of field is therefore a fixed-work
-screen-space gather, not another DE/shade pass; toggling it and changing only
-the background re-present retained data. Filtering is final-presentation-only,
+focal plane faces the camera and passes through the place the scene keeps sharp
+(`surface.focus`), or else through the active enclosing-ball centre. Surface's
+optional depth of field is therefore a fixed-work screen-space gather, not
+another DE/shade pass; toggling it and changing only the background re-present
+retained data. Another focus traces again, because the circle of confusion is
+measured from it. In real light a lens does the blurring instead
+(`docs/surface-real-light.md`, "Focus"). Filtering is final-presentation-only,
 so preview/settle intermediates, progressive strips, and supersampling remain
 raw. WebGPU capture traces bands but assembles their CoC in color alpha before
 one full-image gather, avoiding both band seams and a second 4× RGBA image.
