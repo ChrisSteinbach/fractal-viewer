@@ -95,6 +95,16 @@ and Flame PNGs, which only the real driver settles in time. Frames land in
 `scripts/out/flame-backdrop-view/`. Record: `docs/modules/app-runtime.md`'s
 `flame-backdrop-generator` entry.
 
+A dying graphics process (built app): `node scripts/graphics-loss.verify.mjs`
+(`--mode=x11::0` for the real driver). It ends the test browser's own graphics
+process, as a driver fault does, and the picture must come back as it was: the
+backdrop, a flame background, glow and disc points, a lamp's label, a finished
+flame and finished glass, in 3D and 4D. Without the repainting every case fails,
+54 to 100 % of the picture changed. Each has a browser of its own. 45 seconds on an
+RX 7900 XTX, a minute on SwiftShader, which leaves glass out. Frames land in
+`scripts/out/graphics-loss/`. Record: `docs/modules/app-runtime.md`'s `scene.ts`
+entry.
+
 The panel's exact-numeric-companion gate (not an npm script — it needs
 layout and TRUSTED touch, neither of which jsdom has):
 `npm run build && npm run preview &` then

@@ -150,6 +150,18 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "lifecycle",
     modules: ["src/app/flame-backdrop-generator.ts", "src/app/scene.ts"],
   },
+  {
+    // What is left of the picture when the browser's graphics process dies:
+    // Points, Flame and Glass, 3D and 4D.
+    name: "graphics-loss",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/flame-worker-core.ts",
+      "src/app/glass-compute.ts",
+      "src/app/scene.ts",
+    ],
+  },
   // ---- The frame cache's wired gates (the third child) --------------------
   {
     name: "surface-repro",

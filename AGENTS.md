@@ -213,6 +213,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   Surface and Glass: switching, Sealed, reload, saved floor pairs.
 - `scripts/flame-backdrop-view.verify.mjs` — the flame background
   follows hand view moves, the panel and Save PNG, every mode, 3D and 4D.
+- `scripts/graphics-loss.verify.mjs` — the picture outlives the browser's
+  graphics process: backdrop, points, finished flame and glass, 3D and 4D.
 - `scripts/isolation-reload.verify.mjs` — the COOP/COEP first-visit reload.
 - `scripts/live-site.verify.mjs`, `scripts/live-4d-presets.verify.mjs` —
   post-deploy checks of the live origin (also run by `deploy.yml`).
