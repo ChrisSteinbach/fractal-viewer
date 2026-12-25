@@ -223,7 +223,7 @@ const CLOSE = 340;
  * default eye, `zoom` 0.5, and the BAILOUT ball as the marching ball for
  * every fixture. That is what the app itself does — `buildEscapeDE` pins
  * `boundingRadius` to `ESCAPE_TIME_RADIUS` for every escape system and
- * main.ts frames a new session on exactly that ball — so no panel here is
+ * a new session is framed on exactly that ball — so no panel here is
  * framed by a fit this harness invented, and every fixture shares ONE pose.
  */
 const ZOOM = 0.5;

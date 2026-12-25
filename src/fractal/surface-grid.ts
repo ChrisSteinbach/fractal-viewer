@@ -148,8 +148,8 @@ import type { Vec3 } from "./types";
  * (`surface-material-4d.ts`'s `setSurfaceView4`), so the sliced set a grid
  * would have to bound moves every frame and a build would be invalidated as
  * fast as it completed — where this module's whole premise is that ONE
- * build serves a whole session (`main.ts` requests exactly one per 3D
- * surface enter, against a frozen DE). So `buildSurfaceGrid` takes
+ * build serves a whole session (`surface-session.ts` requests exactly one
+ * per 3D start, against a frozen DE). So `buildSurfaceGrid` takes
  * `SurfaceDE` and there is deliberately no `surface-grid-4d.ts`.
  */
 

@@ -523,7 +523,7 @@ export function surfaceBlockLegPath(
 
 /** How the session door routes one sample, or why it cannot. The balloon
  * over a Menger carve is the one refusal here the document gate leaves to
- * the door itself (main.ts's carve entry), so it is restated from its
+ * the door itself (surface-plan.ts), so it is restated from its
  * wording's owner: such a keyframe never enters Surface. */
 function routeSample(
   sample: SurfaceBlockLegEnd,

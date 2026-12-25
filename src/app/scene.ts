@@ -1084,7 +1084,7 @@ export class FractalScene {
   private fogTint: [number, number, number] = [1, 1, 1];
   private fogTintStrength = 0;
   // The live surface session's unified per-slot materials, or null for a
-  // classic+none document — SESSION state set beside the system itself (main.ts
+  // classic+none document — SESSION state set beside the system itself (planSurface
   // computes it once per surface enter through surface-slots.ts's gate).
   // Three readers: setSurfaceMaterials pushes it into both fragment
   // materials' uniform lanes + independent finish/pattern defines, and
@@ -5450,7 +5450,7 @@ export class FractalScene {
   ): void {
     this.renderNeeded = true;
     // packSurfaceSystem resets the material's grid uniforms; the texture
-    // itself is ours to free. This install is what main.ts requests a grid
+    // itself is ours to free. This install is what the session requests a grid
     // for, under the ticket issued here.
     this.dropSurfaceGridTexture();
     this.surfaceGridEpoch++;
@@ -5700,7 +5700,7 @@ export class FractalScene {
    * actually draws one of them — on the compute route the materials stay
    * out of the scene graph, so the define flip costs no compile), and the
    * stored list rides every compute frame spec for the offline
-   * force-frame memo key. main.ts calls this once per surface enter,
+   * force-frame memo key. A session calls this once as it starts,
    * beside {@link setSurfaceBalloon}/{@link setSurfaceGroundPlane}, with
    * `surface-slots.ts`'s gate already applied — a classic-resolving
    * document passes `null` and both engines compile literally today's
@@ -8778,7 +8778,7 @@ export class FractalScene {
    * KHR_parallel_shader_compile where the driver offers it (polling
    * completion instead of blocking); where it doesn't, this degrades to
    * the same one-off synchronous compile as before, just before the first
-   * frame rather than inside it. main.ts gates the session's first-frame
+   * frame rather than inside it. The session gates its first-frame
    * flag on the returned promise, keeping the live explorer on screen
    * until the tracer is actually ready to draw.
    */
@@ -9229,7 +9229,7 @@ export class FractalScene {
   /**
    * Share of the completed settle frame that drew something, or null if no
    * settle pass has completed since the last {@link beginSurfaceSettle}.
-   * main.ts's blank-frame notice reads this on the WebGL arm, where
+   * The blank-frame notice reads this on the WebGL arm, where
    * `surface-compute.ts` hands it `(hit + plane) / rays` directly.
    * Same units — a fraction of the settle frame's pixels — and the same
    * classification, so the two engines cannot disagree about whether a
@@ -10832,7 +10832,7 @@ export class FractalScene {
       cancelled?: () => boolean;
     },
   ): Promise<ExportImage | null> {
-    // A compute session never compiled the fold GLSL. main.ts
+    // A compute session never compiled the fold GLSL. SurfaceFrames
     // routes captures to captureSurfaceComputeFrame before this can
     // matter; refusing keeps an accidental caller from paying the ~25s
     // Mesa link the mode exists to avoid.

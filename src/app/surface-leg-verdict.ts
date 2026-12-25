@@ -567,7 +567,7 @@ export function surfaceLegSessionOf(
 
 /** The engine a session entered on `doc`, whose frame is `frame`, runs:
  * the session door's own choice (`surfaceComputePreferred`, which
- * `main.ts` routes the live session by) for one not yet entered. Every
+ * `surface-plan.ts` routes the live session by) for one not yet entered. Every
  * kind but a 3D IFS is compute-shaped. */
 export function surfaceLegEngineOf(
   frame: SurfaceBlockFrame,
@@ -591,7 +591,7 @@ export interface SurfaceLegForecastOptions {
   computeAvailable: boolean;
   frames: SurfaceLegFrames;
   /** The engine a session entered on `doc`, whose frame is `frame`, runs:
-   * the session door's own choice (`main.ts`). */
+   * the session's own choice (`surface-plan.ts`). */
   engineOf(
     session: SurfaceBlockSession,
     frame: SurfaceBlockFrame,

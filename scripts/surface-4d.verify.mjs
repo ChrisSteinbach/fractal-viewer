@@ -167,7 +167,7 @@ const EXTRA_QUERY = QUERY_FLAG ? QUERY_FLAG.split("=").slice(1).join("=") : "";
 // WebGPU genuinely available, so a real routing decision is being
 // exercised, not a forced fallback.
 const VERIFY_ROUTING_MODE = EXTRA_ARGS.includes("--verify-routing");
-/** name -> whether main.ts's routing should land this scene on compute.
+/** name -> whether the app's routing should land this scene on compute.
  * ALL THREE read true now the order-keyed split is gone, but for two
  * different reasons kept distinct in this table on purpose:
  * plain4/kaleido4 have a real fragment fallback and compute is simply the
@@ -719,7 +719,7 @@ async function main() {
 
       const failReasons = [];
       if (!forceWebgl) {
-        // The un-flagged arm asserts main.ts's actual ROUTING DECISION for
+        // The un-flagged arm asserts the app's actual ROUTING DECISION for
         // this scene against EXPECT_COMPUTE_BY_SCENE — the same
         // expectation table --verify-routing uses, so a future routing
         // change edits that one table and both modes follow. The width
@@ -1068,7 +1068,7 @@ async function main() {
     /**
      * ROUTING-VERIFY mode (supersedes 916813c's shape-keyed
      * split): loads the PLAIN hash URL (no ?surfacegl, no stub — WebGPU
-     * genuinely available) and asserts main.ts's routing lands this scene
+     * genuinely available) and asserts the app's routing lands this scene
      * on the engine EXPECT_COMPUTE_BY_SCENE says it should:
      *   expectCompute=true  -> "WebGPU compute tracer active" console
      *     line, a visible "· WebGPU" progress sample, settles.

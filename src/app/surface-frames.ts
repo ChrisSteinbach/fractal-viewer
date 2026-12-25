@@ -57,7 +57,7 @@ export interface SurfaceFramesDeps extends Omit<
       | "takeSurfaceSettleContextLost"
       | "veilOpaque"
     >;
-  readonly ui: Pick<Ui, "setSurfaceProgress"> & {
+  readonly ui: Pick<Ui, "flashToast" | "setSurfaceProgress"> & {
     readonly glass: Pick<GlassPanel, "setProgress">;
   };
   /** Whether the session draws exact spheres for Glass, whose panel has a
@@ -76,7 +76,7 @@ export interface SurfaceFramesDeps extends Omit<
 }
 
 export class SurfaceFrames {
-  readonly settle = new SurfaceSettle();
+  readonly settle: SurfaceSettle;
   readonly compute: SurfaceComputeFrames;
   /** Whether a moving view shows quick previews. Off, the last picture stays
    * until the view rests, and the finished one starts at once. */
@@ -94,6 +94,10 @@ export class SurfaceFrames {
   private webglPreviewDue = false;
 
   constructor(private readonly app: SurfaceFramesDeps) {
+    this.settle = new SurfaceSettle(() => {
+      const { blankNotice } = app.facts();
+      if (blankNotice !== null) app.ui.flashToast(blankNotice);
+    });
     this.compute = new SurfaceComputeFrames({
       ...app,
       settle: this.settle,
@@ -264,10 +268,7 @@ export class SurfaceFrames {
         "WebGL context lost — the frame did not render. Try reloading.",
       );
     }
-    this.settle.land(
-      scene.surfaceCoveredFraction,
-      this.app.facts().blankNotice,
-    );
+    this.settle.land(scene.surfaceCoveredFraction);
   }
 
   private tellProgress(): void {

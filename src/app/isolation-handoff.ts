@@ -37,7 +37,7 @@
  * (always-`"points"`) scene.
  *
  * With the mode goes whether Surface still owes the camera a fit of its own
- * (`main.ts`'s `surfaceFitOwed`). The document brings the camera back but not
+ * (`SurfaceSession.fitOwed`). The document brings the camera back but not
  * where it came from, and a boot takes it for one that framed the points: a
  * ready-made scene came back in Surface a third too far away.
  *

@@ -20,7 +20,7 @@ import type { Transform, Vec3 } from "../fractal/types";
  * distance estimator: a color per slot for the "By Transform" source, and a
  * palette coordinate per slot for the orbit-trap "Palette" source. Both are
  * pure functions of the document's transforms and the DE's slot list, so
- * `main.ts` computes them once at session enter and `gpu-bench/`'s surface
+ * `surface-plan.ts` computes them once at session enter and `gpu-bench/`'s surface
  * section — which drives the production `SurfaceComputeRenderer` — shares the
  * exact same keying rather than re-deriving it.
  *

@@ -455,10 +455,7 @@ export class SurfaceComputeFrames {
         counts.exhausted,
         exhaustedIndices,
       );
-      settle.land(
-        frame.truncated || rays === 0 ? null : drawn / rays,
-        this.app.facts().blankNotice,
-      );
+      settle.land(frame.truncated || rays === 0 ? null : drawn / rays);
       this.app.onFinished(frame);
       console.debug(finishedLine(frame));
     } catch (error: unknown) {

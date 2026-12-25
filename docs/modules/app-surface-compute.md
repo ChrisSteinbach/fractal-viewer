@@ -19,20 +19,25 @@ they say more.
   and downshifts through a 64/48/32 ladder to stay under a 3s budget, floored
   at 32, never skipped; the result's own `resolution`/`halfExtent` are what
   was actually built.
+- `surface-grid-requests.ts` — which session asks that worker for a grid, and
+  when one that came goes into the scene: never while a picture is being saved
+  (it changes how many steps a ray takes, so rows traced after it would not
+  match those before), and never for a system that was swapped since.
+  `surfaceGridHolds` refuses a tiled scene, and a balloon whose shell reaches
+  into the grid's box at the radius the session starts with. A session on WebGPU
+  cancels the one still on its way.
 - `surface-slots.ts` — the three per-slot shading inputs every surface tracer
   takes (per-slot "By Transform" colors, orbit-trap palette coordinates,
   and RESOLVED finishes), keyed on `baseIndex` into the DOCUMENT's
   transforms. Honors an authored `Transform.colorIndex`, else the
-  surface's own even spread — pure, shared by `main.ts` and `gpu-bench/`
+  surface's own even spread — pure, shared by the app and `gpu-bench/`
   so neither drifts from it. `surfaceSlotsAuthorFinish` is the finish
   COMPILE GATE's predicate — keyed on the SLOT list, so a weight-0
   transform's authored finish cannot force the parametric program;
-  main.ts derives the gated list ONCE per surface enter (forward
+  a session's plan derives the gated list ONCE per surface enter (forward
   sessions pass ONE slot, the head transform's, matching firstChoice 0,
-  and EVERY routing arm must assign it — the 4D chain's shipped
-  unassigned for one review round, so the declaration now carries no
-  initializer and tsc's definite-assignment analysis refuses the next
-  one). `ifsShadeSlots` is the IFS slot list itself, 3D and 4D: the maps,
+  and EVERY kind must have it — the 4D chain's shipped
+  without for one review round, so `SurfacePlan.materials` is required). `ifsShadeSlots` is the IFS slot list itself, 3D and 4D: the maps,
   then ONE slot per base condensation emitter however many C0 records its
   symmetry expands to. Keying on bare `de.maps` undercounts a condensation
   system, and the WebGL packer throws on the short color list. Its
@@ -203,7 +208,7 @@ they say more.
   one swap per leg frame, the landing on the arrival's own system. A
   system EDIT still re-enters.
   scene.ts presents frames as a DataTexture through the shared surface
-  blit; main.ts routes and choreographs. Where a fragment arm exists,
+  blit; `surface-session.ts` routes it. Where a fragment arm exists,
   fallback is one-way — create failure or device loss re-enters the
   untouched WebGL path (`?surfacegl` forces it); compute-only routes exit
   with the disclosed toast instead. Full record in
@@ -219,6 +224,36 @@ they say more.
   must match the session compile gate"), so the scene stayed blank until a
   reload. The `lamps` check of `scripts/glass-controls.verify.mjs` holds it,
   3D and 4D. Add a session's new fact here, never as a variable beside it.
+- `surface-session.ts` — how a session starts and ends, 3D and 4D, on either
+  engine, for the Surface button and for Glass's exact spheres: asks
+  `surface-plan.ts`, puts the object into the scene, then waits for the WebGPU
+  renderer or for the link of the WebGL program with the points still on screen.
+  Every start has its own number (`serial`), against which each late answer is
+  checked: a renderer that comes for a session that is over is destroyed, a
+  failure of one is ignored. Where WebGPU fails, at the start or later, it enters
+  again without. `fitOwed` moves the camera once to an object that its cloud does
+  not show (`docs/modules/app-runtime.md` has the rule and its history). What
+  the rest of the app does then comes as events (`onEntered`, `onFirstPicture`,
+  `onLeft`), so the class is tested without a browser.
+- `surface-plan.ts` — what a session draws, decided before anything is touched,
+  so all of it can be tested: document and browser in; estimator, engine,
+  materials, camera framing and the panel's words out, or why nothing starts. It
+  reads the gate's `kind` and never classifies again, and the kinds that a
+  timeline leg can swap in place are built by the leg's own
+  `surface-block-frame.ts`. Before, this was a thousand lines in `main()` with
+  one arm for each kind; old and new were compared on 40,000 scenes (every
+  preset, every ready-made scene and random mixtures, with failing and late
+  answers in between), and everything they told the scene, the panel and the
+  graphics card was the same.
+- `surface-door.ts` — a session's way in. When no graphics card answered and
+  that is a while ago, it asks once more before it enters, whatever the answer
+  is. A newer entry or another choice of renderer supersedes one that waits.
+- `webgpu-access.ts` — whether this page may draw on WebGPU: for Surface (never
+  after a card died or with `?surfacegl`, again when a card answers that did not
+  before) and for Glass (whether a card answered). The retries are
+  `surface-compute-reprobe.ts`'s.
+- `surface-query.ts` — what the address asks of Surface: `?surfacegl`,
+  `?surfacecompute`, `?surfacemaxrays=N`, `?latticewindow=` and `?latticefade=`.
 - `surface-frames.ts` — what a running session draws in each frame of the page,
   3D and 4D, on either engine: previews while the view moves, the finished
   picture once it rests, then nothing. It holds the tier clock, the previews
@@ -252,14 +287,14 @@ they say more.
   write, every decision leaf pinned over the shipped presets. Callers go
   through `surfaceEligibilityOf`, which takes the parts of the document by
   name: a chain twist and a Menger carve have the same fields, and in a list of
-  twelve arguments Glass once handed one over as the other. `kind`
-  exists so `surfaceSession.start`'s own re-derivation can one day consume
-  the one shared answer; it does not yet. `surface-block-leg.ts` reads it
+  twelve arguments Glass once handed one over as the other. `kind` is
+  what a session's plan goes by too, so the button and the session cannot
+  disagree. `surface-block-leg.ts` reads it
   per sample of a block leg. `surfaceComputePreferred` is the plain-IFS
   routing beside it: where WebGPU is up, a fold, a fold final, a lighting
   rig, the `?surfacecompute` hatch or a descent record count past the
-  WebGL tracer's maps sends an IFS document to compute. `main.ts`'s
-  session door and the leg verdict's engine choice both call it, so the
+  WebGL tracer's maps sends an IFS document to compute. A session's
+  plan and the leg verdict's engine choice both call it, so the
   verdict worker, which has no session, routes a keyframe as the page
   would. `surfaceTakesMinutesOnWebgl` says whether WebGL takes many minutes
   over a shape of folds or one lit by lamps, in 3D and 4D: parts times levels
@@ -398,12 +433,12 @@ they say more.
   browser a live leg of it stalled the page for up to 484 ms, now 67).
   ONE DEFINITION of the
   compute create-target for the seven swap kinds (`ifs`, `ifs4`, `escape`,
-  `escape4`, `bulb`, `menger`, `menger4`): `surfaceComputeSwapTarget` builds main.ts's session
-  entries' targets too (the shape trap's half,
+  `escape4`, `bulb`, `menger`, `menger4`): `surfaceComputeSwapTarget` builds a session's own
+  target too (the shape trap's half,
   `surfaceComputeShapeTrapTarget`, moved here from main.ts), so a block
   cannot plan a target the session was not created from. The session
-  record (`surfaceBlockSessionOf`) resolves the entry's flags as main.ts
-  does: a descent's floor yields to its balloon, a forward orbit never
+  record (`surfaceBlockSessionOf`) is the session's own too:
+  a descent's floor yields to its balloon, a forward orbit never
   balloons and keeps its floor, a live chain twist drops the trap (the
   twist itself is each frame's system's, never the session's), and the
   optical model is admitted exactly when the installed wire carries it.

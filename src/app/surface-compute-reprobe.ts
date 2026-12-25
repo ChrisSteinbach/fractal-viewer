@@ -5,8 +5,8 @@
  *
  * The measured defect (2026-10-10, real Chrome on the AMD RX 7900 XTX,
  * `--display=:0`): the boot probe RACES Chrome's GPU-process
- * initialization, and losing the race latched `surfaceComputeBlock =
- * "unavailable"` one-way for the whole page — six of six fresh contexts
+ * initialization, and losing the race latched "unavailable"
+ * one-way for the whole page — six of six fresh contexts
  * booting the same sphaira document routed every later Surface session to
  * the WebGL fallback with no diagnostics, while the same document in a
  * context whose probe had already succeeded took the compute engine. The
@@ -28,7 +28,7 @@
  *    before the routing decision — a page that lost the race recovers on
  *    its first Surface click instead of needing a reload. A failed
  *    re-probe re-stamps the verdict time, which throttles the next door
- *    the same way; the caller supersedes a pending probe (any mode
+ *    the same way; `surface-door.ts` supersedes a pending probe (any mode
  *    switch, any newer entry) by token, and its continuation re-checks
  *    the render mode it was kicked from before entering.
  *

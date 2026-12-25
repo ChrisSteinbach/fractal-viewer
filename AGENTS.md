@@ -170,9 +170,9 @@ glxinfo -B | grep "OpenGL renderer"   # MUST be a REAL driver
 
 The development machine is WHATEVER MACHINE IS AVAILABLE, so the check names
 no vendor: the renderer line must name a real hardware driver, never
-SwiftShader/llvmpipe. The Iris/i915
-figures quoted across the docs are records of the machines they were MEASURED
-on, not expectations about the machine at hand; a claim a gate re-measures
+SwiftShader/llvmpipe. The docs'
+Iris/i915 figures are records of the machines they were MEASURED on, not
+expectations of the one at hand; a claim a gate re-measures
 here gets this machine's number beside the old one, never silently
 substituted for it.
 
@@ -338,11 +338,11 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`),
-  `surface-frames`, `-settle`, `-progress`, `-session-facts`, `-slots`,
-  `-eligibility`, `-block-leg`, `-block-frame`, `-look-morph`,
-  `-force-frame-key`, `surface-grid-worker`/`-client`,
+  `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
+  `-door`, `-query`, `-slots`, `-eligibility`, `-block-leg`, `-block-frame`,
+  `-look-morph`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
   `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
-  `surface-picture` (+ `-frame`), `render-backend`,
+  `surface-picture` (+ `-frame`), `render-backend`, `webgpu-access`,
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,

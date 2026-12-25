@@ -190,7 +190,7 @@ export type SphereInversionFragmentArmLimit =
 
 /**
  * WHY the 3D fragment arm cannot carry these tables, or null when it can —
- * the ONE capacity answer the Surface gate, main.ts's routing and the
+ * the ONE capacity answer the Surface gate, a session's plan and the
  * material's own guard share. `"dimension"` is 4D, which has no fragment arm
  * at all; the other two are the std140 block's caps.
  */

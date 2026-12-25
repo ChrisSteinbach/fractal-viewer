@@ -284,7 +284,7 @@ function deriveSphereInversionEligibility(
  * arrangement fits them the two readings agree — so a per-dimension "3D
  * always has an arm" was true by coincidence, not by construction. One 3D
  * arrangement past the generator cap separates them: the gate would admit
- * the session, main.ts would take the WebGL branch, and
+ * the session, it would start on WebGL, and
  * `setSphereInversionSystem` would throw a RangeError into a render that had
  * already been promised. Asking the construction closes that door before it
  * can open.
@@ -1005,7 +1005,7 @@ function scheduleRecordCount(schedule: HybridSchedule | null): number {
 
 /**
  * Whether a 3D IFS session entered on `doc`, built into `de`, runs on
- * WebGPU compute: the session door's choice (`main.ts`), for the live
+ * WebGPU compute: the session's own choice (`surface-plan.ts`), for the live
  * session and for one not yet entered (the Timeline's leg verdicts,
  * `surface-leg-verdict.ts`), so the two cannot disagree. The other kinds
  * need no test: every escape-time, bulb and 4D session is compute-shaped.
@@ -1104,7 +1104,7 @@ export function surfaceTakesMinutesOnWebgl(
  * The descent record count the tracers' caps price, in both dimensions:
  * active recursive maps plus symmetry-expanded emitter records plus the
  * schedule's B-table records. This is the ONE definition — the records
- * gates below price it, and main.ts's 3D compute-routing seam reads the
+ * gates below price it, and `surfaceComputePreferred` reads the
  * same function, so the gate that admits a 25..48-record system and the
  * routing that sends it to the only tracer that carries it can never
  * disagree about the count.
