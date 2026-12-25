@@ -23,16 +23,18 @@ import {
   type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
 import type { SceneSnapshot } from "./persist";
+import {
+  canonical,
+  evolutionSceneContentDigest,
+  sha256Hex,
+  type SceneContentDigest,
+} from "./evolution-identity";
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 
-export const CROSSOVER_ALGORITHM_VERSION = "crossover-v1" as const;
-
-/** Exact semantic SHA-256 identity. Canonicalization is synchronous and the
- * digest implementation is dependency-free, so the prepared-parent boundary
- * behaves identically in browsers and tests without leaking async into the
- * pure kernel. */
-export type SceneContentDigest = `scene-sha256-${string}`;
+/** Version 2 mixes the geometry of a single map trait by trait, and no longer
+ * loses a map's post-affine. */
+export const CROSSOVER_ALGORITHM_VERSION = "crossover-v2" as const;
 
 export interface EvolutionTopologyV1 {
   readonly version: 1;
@@ -203,158 +205,6 @@ function refusal(
 
 function errorDetail(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function semanticTransform(transform: Transform): Record<string, unknown> {
-  const { id: _id, ...semantic } = transform;
-  return semantic;
-}
-
-function semanticScene(snapshot: SceneSnapshot): Record<string, unknown> {
-  const semantic = structuredClone(snapshot);
-  const projected = semantic as unknown as Record<string, unknown>;
-  delete projected.camera;
-  delete projected.fourD;
-  projected.transforms = semantic.transforms.map(semanticTransform);
-  if (semantic.finalTransform !== undefined) {
-    projected.finalTransform = semanticTransform(semantic.finalTransform);
-  }
-  if (semantic.schedule !== undefined) {
-    projected.schedule = {
-      ...semantic.schedule,
-      transforms: semantic.schedule.transforms.map(semanticTransform),
-    };
-  }
-  return projected;
-}
-
-function canonical(value: unknown): string {
-  if (value === undefined) return "u";
-  if (value === null) return "l";
-  if (typeof value === "boolean") return value ? "b1" : "b0";
-  if (typeof value === "number") {
-    if (!Number.isFinite(value))
-      throw new TypeError("digest numbers must be finite");
-    return `n${Object.is(value, -0) ? "-0" : String(value)};`;
-  }
-  if (typeof value === "string") {
-    let codeUnits = "";
-    for (let index = 0; index < value.length; index += 1) {
-      codeUnits += value.charCodeAt(index).toString(16).padStart(4, "0");
-    }
-    return `s${value.length}:${codeUnits}`;
-  }
-  if (Array.isArray(value)) {
-    return `a${value.length}:[${value.map(canonical).join("")}]`;
-  }
-  if (isRecord(value)) {
-    const keys = Object.keys(value).sort();
-    return `o${keys.length}:{${keys
-      .map((key) => `${canonical(key)}${canonical(value[key])}`)
-      .join("")}}`;
-  }
-  throw new TypeError(`unsupported digest value: ${typeof value}`);
-}
-
-const SHA256_ROUND_CONSTANTS = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-  0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
-  0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-  0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-]);
-
-function rotateRight(value: number, count: number): number {
-  return (value >>> count) | (value << (32 - count));
-}
-
-/** Small synchronous SHA-256 used only on bounded scene documents. */
-function sha256Hex(text: string): string {
-  const source = new TextEncoder().encode(text);
-  const paddedLength = Math.ceil((source.length + 9) / 64) * 64;
-  const bytes = new Uint8Array(paddedLength);
-  bytes.set(source);
-  bytes[source.length] = 0x80;
-  const view = new DataView(bytes.buffer);
-  const bitLength = source.length * 8;
-  view.setUint32(paddedLength - 8, Math.floor(bitLength / 0x1_0000_0000));
-  view.setUint32(paddedLength - 4, bitLength >>> 0);
-
-  const state = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-    0x1f83d9ab, 0x5be0cd19,
-  ]);
-  const words = new Uint32Array(64);
-  for (let offset = 0; offset < bytes.length; offset += 64) {
-    for (let index = 0; index < 16; index += 1) {
-      words[index] = view.getUint32(offset + index * 4);
-    }
-    for (let index = 16; index < 64; index += 1) {
-      const before15 = words[index - 15];
-      const before2 = words[index - 2];
-      const sigma0 =
-        rotateRight(before15, 7) ^ rotateRight(before15, 18) ^ (before15 >>> 3);
-      const sigma1 =
-        rotateRight(before2, 17) ^ rotateRight(before2, 19) ^ (before2 >>> 10);
-      words[index] =
-        (words[index - 16] + sigma0 + words[index - 7] + sigma1) >>> 0;
-    }
-    let [a, b, c, d, e, f, g, h] = state;
-    for (let index = 0; index < 64; index += 1) {
-      const bigSigma1 =
-        rotateRight(e, 6) ^ rotateRight(e, 11) ^ rotateRight(e, 25);
-      const choose = (e & f) ^ (~e & g);
-      const temp1 =
-        (h +
-          bigSigma1 +
-          choose +
-          SHA256_ROUND_CONSTANTS[index] +
-          words[index]) >>>
-        0;
-      const bigSigma0 =
-        rotateRight(a, 2) ^ rotateRight(a, 13) ^ rotateRight(a, 22);
-      const majority = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (bigSigma0 + majority) >>> 0;
-      h = g;
-      g = f;
-      f = e;
-      e = (d + temp1) >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (temp1 + temp2) >>> 0;
-    }
-    state[0] = (state[0] + a) >>> 0;
-    state[1] = (state[1] + b) >>> 0;
-    state[2] = (state[2] + c) >>> 0;
-    state[3] = (state[3] + d) >>> 0;
-    state[4] = (state[4] + e) >>> 0;
-    state[5] = (state[5] + f) >>> 0;
-    state[6] = (state[6] + g) >>> 0;
-    state[7] = (state[7] + h) >>> 0;
-  }
-  return [...state].map((word) => word.toString(16).padStart(8, "0")).join("");
-}
-
-/** Exact semantic digest of a validated document. Transform ids are omitted,
- * and so is the view (the camera and the 4D pose): a scene stays the same scene
- * from wherever it is seen, and automatic motion moves the view all the time.
- * Every other field and sparse property presence remains an input. */
-export function evolutionSceneContentDigest(
-  snapshot: SceneSnapshot | ImmutableSceneSnapshot,
-): SceneContentDigest {
-  assertValidEvolutionSceneSnapshot(snapshot);
-  return `scene-sha256-${sha256Hex(canonical(semanticScene(snapshot)))}`;
 }
 
 function ownTopology(
@@ -689,14 +539,26 @@ function buildBaseTransform(
   coordinates: EvolutionCrossoverCoordinates,
   index: number,
 ): Transform {
-  const geometry = donor(prepared, coordinates, "geometry", index);
+  // Among several maps, where one stands, how it is turned and how large it is
+  // belong together. A shape of a single map has little else to mix, and two
+  // Mandelbulbs nothing at all: there each may come from either parent.
+  const single = prepared.primary.snapshot.transforms.length === 1;
+  const geometry = (trait: "position" | "rotation" | "scale"): Transform =>
+    donor(
+      prepared,
+      coordinates,
+      single ? `geometry:${trait}` : "geometry",
+      index,
+    );
+  const sized = geometry("scale");
   const result: Transform = {
     id: index,
-    position: clone(geometry.position),
-    rotation: clone(geometry.rotation),
-    scale: clone(geometry.scale),
+    position: clone(geometry("position").position),
+    rotation: clone(geometry("rotation").rotation),
+    scale: clone(sized.scale),
   };
-  copyOptionalTransformField(result, geometry, "shear");
+  copyOptionalTransformField(result, sized, "shear");
+  copyOptionalTransformField(result, sized, "post");
   const variations = donor(prepared, coordinates, "variations", index);
   copyOptionalTransformField(result, variations, "variations");
   const w = donor(prepared, coordinates, "w", index);
@@ -857,7 +719,7 @@ function childTopology(
       "topology",
     ]),
   );
-  const token = `topology-crossover-v1-${tokenDigest}`;
+  const token = `topology-${CROSSOVER_ALGORITHM_VERSION}-${tokenDigest}`;
   return Object.freeze({
     version: 1,
     token,

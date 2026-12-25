@@ -2145,7 +2145,7 @@ function evaluateFoldSurfaceNativeCarriersRaw(
 /** Mirrors `composeVariations`' active filter exactly: a variation entry
  * only warps space when its weight is finite and nonzero, so THAT is the
  * eligibility criterion — not the mere presence of the array. */
-function hasActiveVariations(t: Transform): boolean {
+export function hasActiveVariations(t: Transform): boolean {
   return (
     t.variations?.some((v) => Number.isFinite(v.weight) && v.weight !== 0) ??
     false
@@ -2191,7 +2191,7 @@ function exactFlam3Refusal(label: string, t: Transform): string | null {
  * containing its inner branch — so the fold's own radii move the contraction
  * gate with them (measured: exactly one shipped system, `mandelboxKifs`, is
  * close enough to cross the Surface/escape-time seam). */
-function foldLipschitz(v: Variation): number {
+export function foldLipschitz(v: Variation): number {
   return (
     Math.abs(v.weight) *
     (v.type === "boxfold" ? 1 : sphereFoldLipschitz(resolveFoldRadii(v)))

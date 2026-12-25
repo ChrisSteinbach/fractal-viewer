@@ -1,3 +1,4 @@
+import { MUTATION_DOMAINS } from "../fractal/mutate-system";
 import type { Preset } from "../fractal/presets";
 import type { SavedScene } from "./collection";
 import { EvolutionLab } from "./evolution-lab";
@@ -749,6 +750,19 @@ describe("what the next variations may change", () => {
         scale,
       }));
     expect(places(app.screen)).toEqual(places(root));
+  });
+
+  it("says in plain words why a tile stays empty", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    for (const domain of MUTATION_DOMAINS) dialog.onEvolutionLock(domain, true);
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.tiles).toEqual(
+      Array.from({ length: 8 }, () => ({
+        reason: "Nothing left to change. Unlock a trait.",
+      })),
+    );
   });
 
   it("ends the tiles in the making when a lock changes", async () => {

@@ -49,10 +49,8 @@ import {
   type EvolutionComparisonLoadResult,
   type EvolutionComparisonSlot,
 } from "./evolution-comparison";
-import {
-  CROSSOVER_ALGORITHM_VERSION,
-  evolutionSceneContentDigest,
-} from "./evolution-crossover";
+import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import {
   decideEvolutionMutationAttempt,
   evolutionChildOrdinal,
@@ -66,6 +64,7 @@ import {
 import {
   collectionSceneLabel,
   comparisonFailure,
+  emptyTileReason,
   EVOLUTION_SLOTS,
   evolutionNodeLabel,
   evolutionWorkspaceView,
@@ -659,13 +658,12 @@ export class EvolutionLab {
           return;
         }
       } else {
-        const slot = `for slot ${String(tile + 1)}`;
         ui.setMutationCellUnavailable(
           tile,
-          surface === null
-            ? `No quality-gated child found ${slot}`
-            : (surface.eligibility?.note ??
-                `No Surface-compatible child found ${slot}`),
+          emptyTileReason(
+            made.accepted ? "surface-incompatible" : made.rejection.reason,
+            lockedDomains.length > 0,
+          ),
         );
       }
       tile += 1;

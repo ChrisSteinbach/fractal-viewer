@@ -1,17 +1,31 @@
 import { MIN_OCCUPIED_CELLS } from "../fractal/random-system";
-import { presetTransforms, sierpinskiTetrahedron } from "../fractal/presets";
-import { SEEDED_MUTATION_ALGORITHM_VERSION } from "../fractal/mutate-system";
+import {
+  presetTransforms,
+  sierpinskiTetrahedron,
+  type Preset,
+} from "../fractal/presets";
+import {
+  MUTATION_DOMAINS,
+  SEEDED_MUTATION_ALGORITHM_VERSION,
+  type MutationDomain,
+} from "../fractal/mutate-system";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import { mulberry32 } from "../fractal/rng";
 import { initialState } from "./state";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import {
   EVOLUTION_CANDIDATE_QUALITY_PROBES,
   createEvolutionMutationCandidate,
+  evaluateEvolutionCandidateQuality,
+  judgeEvolutionChild,
   ownEvolutionSceneSnapshot,
+  type EvolutionChildRefusal,
   type EvolutionMutationCandidate,
   type EvolutionMutationCandidateResult,
 } from "./evolution-candidate";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
+import { presetLoadState } from "./preset-load";
+import { surfaceShows } from "./surface-picture-frame";
 
 const REQUEST = {
   algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
@@ -152,7 +166,9 @@ describe("Evolution exact-document mutation candidates", () => {
 
   it("returns a structured two-probe rejection and no candidate below threshold", () => {
     const parent = scheduledParent();
-    parent.transforms = [];
+    parent.transforms = parent.transforms
+      .slice(0, 3)
+      .map((transform) => ({ ...transform, scale: [0.1, 0.1, 0.1] }));
     delete parent.schedule;
     const result = createEvolutionMutationCandidate(parent, REQUEST);
     expect(result.accepted).toBe(false);
@@ -315,6 +331,127 @@ describe("Evolution exact-document mutation candidates", () => {
     expect(owned.surface.lightAzimuth).not.toBe(99);
     expect(Object.isFrozen(owned.surface)).toBe(true);
   });
+});
+
+describe("a child is judged by the picture it gets", () => {
+  const LOCKS = MUTATION_DOMAINS;
+  const sceneOf = (preset: Preset): SceneSnapshot =>
+    toSnapshot(presetLoadState(initialState(false), preset));
+  const child = (
+    parent: SceneSnapshot,
+    childOrdinal: number,
+    lockedDomains: readonly MutationDomain[] = [],
+  ): EvolutionMutationCandidateResult =>
+    createEvolutionMutationCandidate(parent, {
+      ...REQUEST,
+      childOrdinal,
+      profile: { wildcard: childOrdinal === 7, lockedDomains },
+    });
+  /** Whether a child counts as one, whatever its cloud is like. */
+  const judge = (
+    snapshot: SceneSnapshot,
+    ...parents: SceneSnapshot[]
+  ): EvolutionChildRefusal | null => {
+    const [owned, ...family] = [snapshot, ...parents].map(
+      ownEvolutionSceneSnapshot,
+    );
+    const rng = (probe: 0 | 1) => mulberry32(5 + probe);
+    const quality = evaluateEvolutionCandidateQuality(owned, rng);
+    return judgeEvolutionChild(owned, family, quality, rng);
+  };
+
+  it.each([
+    "mandelbulbClassic",
+    "mandelbulbRotated",
+    "mandelboxClassic",
+    "hybridChainCube",
+    // 4D
+    "mandelboxBrick",
+    "hybridChainQuaternion",
+  ] as const)(
+    "%s, which only Surface can show, has eight children of its kind, and so does each of them",
+    (preset) => {
+      const root = sceneOf(preset);
+      expect(surfaceShows(root)).toBe("alone");
+      const first = Array.from({ length: 8 }, (_, i) =>
+        accepted(child(root, i)),
+      );
+      const picked = structuredClone(first[2].snapshot) as SceneSnapshot;
+      const second = Array.from({ length: 8 }, (_, i) =>
+        accepted(child(picked, i)),
+      );
+      for (const { snapshot } of [...first, ...second]) {
+        expect(surfaceShows(snapshot as SceneSnapshot)).toBe("alone");
+      }
+    },
+  );
+
+  it("a set of shrinking folds never has a child that only Surface can show", () => {
+    for (const preset of ["mandelboxKifs", "hyperkifs"] as const) {
+      const root = sceneOf(preset);
+      for (let i = 0; i < 8; i++) {
+        const { snapshot } = accepted(child(root, i));
+        expect(surfaceShows(snapshot as SceneSnapshot)).toBe(true);
+      }
+    }
+    expect(judge(sceneOf("mandelboxClassic"), sceneOf("sierpinski"))).toBe(
+      "other-kind",
+    );
+    expect(judge(sceneOf("sierpinski"), sceneOf("mandelboxClassic"))).toBe(
+      "other-kind",
+    );
+  });
+
+  it("is refused when it looks like a parent of its own", () => {
+    const parent = sceneOf("sierpinski");
+    const result = child(parent, 0, LOCKS);
+    expect(result.accepted).toBe(false);
+    if (!result.accepted) expect(result.rejection.reason).toBe("copy");
+
+    // Another view of the same scene is the same scene.
+    const turned = {
+      ...structuredClone(parent),
+      camera: { target: [0, 0, 0], radius: 3, theta: 1, phi: 1 },
+    } as SceneSnapshot;
+    expect(judge(turned, parent)).toBe("copy");
+    const moved = structuredClone(parent);
+    moved.transforms[0].position[0] += 0.1;
+    expect(judge(moved, parent)).toBeNull();
+    expect(judge(moved, parent, structuredClone(moved))).toBe("copy");
+  });
+
+  it("does not look different for a map's weight where no map is picked", () => {
+    const heavier = (scene: SceneSnapshot): SceneSnapshot => ({
+      ...scene,
+      transforms: scene.transforms.map((map, i) =>
+        i === 0 ? { ...map, weight: 1.5 } : map,
+      ),
+    });
+    for (const [preset, refusal] of [
+      ["mandelboxClassic", "copy"],
+      ["hybridChainCube", "copy"],
+      ["sierpinski", null],
+    ] as const) {
+      const parent = sceneOf(preset);
+      expect(judge(heavier(parent), parent), preset).toBe(refusal);
+    }
+  });
+
+  it.each(["swirlTetrahedron", "swirlPentatope"] as const)(
+    "%s swirls no further than Surface can draw",
+    (preset) => {
+      const root = sceneOf(preset);
+      for (let i = 0; i < 8; i++) {
+        const { snapshot } = accepted(child(root, i));
+        const scene = snapshot as SceneSnapshot;
+        expect(evaluateEvolutionSurfaceAdmission(scene, true).admitted).toBe(
+          true,
+        );
+      }
+      const locked = accepted(child(root, 7, ["finalLens"])).snapshot;
+      expect(locked.finalTransform).toEqual(root.finalTransform);
+    },
+  );
 });
 
 describe("Evolution mutation candidates and the sphairahedron block", () => {

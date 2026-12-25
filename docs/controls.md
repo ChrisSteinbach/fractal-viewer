@@ -1326,9 +1326,13 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   rather than nothing. Like a preset it morphs in and is a single undo step.
 - **🧬 Evolve** — opens the session-local **Evolution Lab**, the middle ground
   between precise sliders and a total reroll. Its 3×3 neighborhood keeps the
-  selected node in the center and progressively admits up to eight strict,
-  quality-gated children around it; the last slot uses the bolder **wild**
-  profile. A node owns the exact full scene and saved view that was scored and
+  selected node in the center and progressively admits eight children around it;
+  the last slot uses the bolder **wild** profile. A child is judged by the
+  picture it gets: by how much its points fill, or, for a shape that only Surface
+  can show, by whether it still is one. One that looks like its parent is rolled
+  again. The wild child gets another warp, but where a fold or a power is the
+  shape itself, one of its maps is turned instead. A preview stays empty only
+  when eight tries gave nothing, and says why. A node owns the exact full scene and saved view that was scored and
   previewed. Clicking a child uses the ordinary undoable, custom-mesh-aware
   replace-load and retains its parent and siblings instead of discarding the
   path. **Parent**, **Forward**, and **Branch** revisit retained alternatives;
@@ -1394,13 +1398,15 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   selection.
 
   **Ordered parents** makes primary and secondary ownership explicit before
-  **Breed child** runs the versioned `crossover-v1` policy. Certified relatives
+  **Breed child** runs the versioned `crossover-v2` policy. Certified relatives
   pair by their session-only topology keys; unrelated roots and Collection
   scenes require equal map and emitter-role counts and pair in stable role
   order. Whole authored blocks are inherited independently, both Xaos axes are
-  remapped, and fresh map IDs are assigned. The result must pass the same strict
-  two-probe quality gate, the custom-mesh budget, and—when enabled—the neutral
-  Surface gate before it can become a node. Parent order, content digests, seed,
+  remapped, and fresh map IDs are assigned. A shape of a single map inherits its
+  position, turn and size one by one, so that two Mandelbulbs have something to
+  mix. The result is judged as a varied child is, against both parents, and a
+  copy of either is rolled again; it must also pass the custom-mesh budget
+  and—when enabled—the neutral Surface gate before it can become a node. Parent order, content digests, seed,
   ordinal, accepted attempt, pairing kind, and resulting topology are retained
   as session provenance. A two-Collection child returns through its visibly
   named **Workspace anchor**; that navigation edge is not presented as genetic

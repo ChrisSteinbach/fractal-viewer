@@ -3,7 +3,7 @@ import {
   evolutionHistoryAuthority,
   evolutionSnapshotForHistoryAuthority,
 } from "./evolution-history";
-import { evolutionSceneContentDigest } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import {
   EvolutionComparisonSession,
   type EvolutionComparisonEndpoint,

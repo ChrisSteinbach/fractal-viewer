@@ -203,8 +203,9 @@ The Evolve dialog (built app): `npm run build && npm run preview &` then
 controls, in 3D and 4D side by side: opening leaves the scene alone and fills all
 eight tiles; a picked tile, Parent and Forward bring exactly the scenes they name;
 A shows on the canvas and leaving it restores the selection; two pinned scenes
-breed; a branch is pruned; saving adds just the scene; a locked trait stays; Undo
-after closing is recognized; another scene detaches the dialog until a new root is
+breed a child that is neither of them; a branch is pruned; saving adds just the
+scene; a locked trait stays, and with all of them locked the tiles say why they
+stay empty; Undo after closing is recognized; another scene detaches the dialog until a new root is
 made; closing half-way stops the tiles. It passed on the code inside `main()`
 before that became `src/app/evolution-lab.ts`, and on the module after. Beside
 that it holds the previews against the live view: the tile in the middle shows

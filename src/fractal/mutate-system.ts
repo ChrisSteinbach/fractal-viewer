@@ -24,6 +24,11 @@
  * independent probes, before it's handed back.
  */
 import type { MorphSystem } from "./morph";
+import {
+  limitGrowth,
+  mutationNeeds,
+  type MutationNeeds,
+} from "./mutation-needs";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
@@ -61,9 +66,9 @@ import { clamp } from "./vec";
  * gentle nudge, but a grid of only-gentle nudges risks looking like the same
  * system eight times over at a glance. The wildcard cell widens every jitter
  * range ({@link WILDCARD_SPREAD}) AND adds one structural kick (a variation
- * swap, or — for a purely-affine map with nothing to swap — a full rotation
- * reroll) so at least one cell in the grid reads as a genuinely different
- * exploration direction, not just noise.
+ * swap, or — for a map with nothing to swap, or one whose formula is the shape
+ * itself — a full rotation reroll) so at least one cell in the grid reads as a
+ * genuinely different exploration direction, not just noise.
  */
 export interface MutationOptions {
   /** One "wildcard" cell per grid: jitter scaled up plus one structural kick. */
@@ -170,8 +175,13 @@ export interface MutationOptions {
  * Version 16 retires per-map refraction jitter. It consumed draws on
  * previously supported optical maps, so a version 15 node must not replay
  * against the new schema. Glass settings belong to the scene.
+ *
+ * Version 17's cause: a child keeps what its shape is drawn by. The wild kick
+ * turns a map that folds space or raises it to a power instead of swapping its
+ * formula ({@link carriesShapeFormula}), and `mutation-needs.ts` says how far
+ * each trait may go. Version 16 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 16 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 17 as const;
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;
 
@@ -1972,12 +1982,26 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
   return result;
 }
 
+/** Whether the map carries a formula that is a shape of its own, as folding
+ * space and raising it to a power are. The wildcard turns such a map: with any
+ * other warp in the formula's place the shape is gone. Of 14 scenes that only
+ * Surface can draw, 12 then showed a speck, loose dust or nothing; turned, all
+ * of them stay whole and look new, 3D and 4D. */
+function carriesShapeFormula(map: Transform): boolean {
+  return (map.variations ?? []).some(
+    ({ type, weight }) =>
+      weight !== 0 &&
+      (isFoldVariationType(type) || type === "bulb" || type === "qsquare"),
+  );
+}
+
 /**
  * The wildcard cell's structural kick (see {@link MutationOptions.wildcard}
  * and {@link WILDCARD_SPREAD}), applied to one uniformly-chosen map ON TOP
  * OF its already-widened field jitter:
  *
- * - if `baseMap` carries at least one non-`linear` variation, one
+ * - if `baseMap` carries at least one non-`linear` variation, and none that is
+ *   a shape of its own ({@link carriesShapeFormula}), one
  *   uniformly-chosen non-linear entry's `type` is replaced by a type drawn
  *   uniformly from {@link NON_LINEAR_VARIATION_TYPES} minus every type the
  *   map ALREADY carries — its (already-jittered) weight is left alone, so
@@ -1992,12 +2016,11 @@ function jitterTransform(rng: Rng, base: Transform, spread: number): Transform {
  *   parameters, exactly as picking a fresh type in the editor would (and
  *   {@link jitterVariationEntry} never materializes one here either, so a
  *   swap can't introduce a fold length the old type lacked);
- * - otherwise (a purely affine map, one with only a `linear` entry, or the
- *   degenerate map already carrying every non-linear warp — no unused type
- *   to swap TO) the map's rotation is rerolled ENTIRELY, uniform `±π` per
- *   axis — a bolder structural change than any additive jitter could read
- *   as, standing in for the variation swap this map has no variation to
- *   receive.
+ * - otherwise (a map with a formula of that kind, a purely affine map, one
+ *   with only a `linear` entry, or the degenerate map already carrying every
+ *   non-linear warp — no unused type to swap TO) the map's rotation is rerolled
+ *   ENTIRELY, uniform `±π` per axis — a bolder structural change than any
+ *   additive jitter could read as, standing in for the variation swap.
  *
  * Decided from `baseMap` (not the already-jittered `jitteredMap`) so the
  * branch taken reflects the base system's own structure, not an artifact of
@@ -2011,7 +2034,7 @@ function applyStructuralKick(
   const nonLinearIndices = (baseMap.variations ?? []).flatMap((v, i) =>
     v.type !== "linear" ? [i] : [],
   );
-  if (nonLinearIndices.length > 0) {
+  if (nonLinearIndices.length > 0 && !carriesShapeFormula(baseMap)) {
     const pick = nonLinearIndices[Math.floor(rng() * nonLinearIndices.length)];
     const carried = new Set(baseMap.variations!.map((v) => v.type));
     const candidates = NON_LINEAR_VARIATION_TYPES.filter(
@@ -2173,6 +2196,7 @@ interface SeededMutationContext {
   nodeSeed: number;
   childOrdinal: number;
   wildcard: boolean;
+  needs: MutationNeeds;
 }
 
 /** FNV-1a followed by a small integer avalanche. Length-prefixed parts avoid
@@ -2263,6 +2287,7 @@ function mutateSpatialGeometry(
   base: Transform,
   rng: Rng,
   spread: number,
+  { evenScale }: MutationNeeds,
 ): void {
   result.rotation = [
     wrapAngle(
@@ -2303,6 +2328,14 @@ function mutateSpatialGeometry(
     jitterScaleAxis(rng, base.scale[1], SCALE_JITTER_HALF_RANGE, spread),
     jitterScaleAxis(rng, base.scale[2], SCALE_JITTER_HALF_RANGE, spread),
   ];
+  if (evenScale) {
+    // A W scale of its own cannot follow, being another domain's: then the
+    // whole map keeps its size.
+    const all = base.w?.scale === undefined && base.scale[0] !== 0;
+    const factor = all ? result.scale[0] / base.scale[0] : 1;
+    result.scale = base.scale.map((v) => v * factor) as Vec3;
+    return;
+  }
   if (base.shear !== undefined) {
     result.shear = [
       jitterWithinSpan(rng, base.shear[0], SHEAR_JITTER * spread, SHEAR_CLAMP),
@@ -2317,11 +2350,13 @@ function mutateNonlinearVariations(
   base: Transform,
   rng: Rng,
   spread: number,
+  { strength }: MutationNeeds,
 ): void {
   if (base.variations !== undefined) {
-    result.variations = base.variations.map((variation) =>
-      jitterVariationEntry(rng, variation, spread),
-    );
+    result.variations = base.variations.map((variation) => {
+      const entry = jitterVariationEntry(rng, variation, spread);
+      return strength ? { ...entry, weight: variation.weight } : entry;
+    });
   }
 }
 
@@ -2330,8 +2365,14 @@ function mutateFourDExtension(
   base: Transform,
   rng: Rng,
   spread: number,
+  { evenScale }: MutationNeeds,
 ): void {
-  if (base.w !== undefined) result.w = jitterW(rng, base.w, spread);
+  if (base.w === undefined) return;
+  result.w = jitterW(rng, base.w, spread);
+  if (evenScale) {
+    if (base.w.scale !== undefined) result.w.scale = base.w.scale;
+    if (base.w.shear !== undefined) result.w.shear = { ...base.w.shear };
+  }
 }
 
 /**
@@ -2437,7 +2478,9 @@ function wildcardOwner(baseMap: Transform): MutationDomain {
   const hasUnusedNonlinearType = NON_LINEAR_VARIATION_TYPES.some(
     (type) => !carried.has(type),
   );
-  return hasNonlinearEntry && hasUnusedNonlinearType
+  return hasNonlinearEntry &&
+    hasUnusedNonlinearType &&
+    !carriesShapeFormula(baseMap)
     ? "nonlinearVariations"
     : "spatialGeometry";
 }
@@ -2458,17 +2501,26 @@ function buildSeededMutant(
         baseMap,
         derivedMutationRng(context, attempt, "spatialGeometry", key),
         spread,
+        context.needs,
       );
       // The post-affine rides the same lockable domain (it is affine
       // geometry), but derives its own stream — the map key's `:post`
       // suffix keeps it from disturbing the geometry stream's consumption —
       // and only fires for a document already carrying a post.
-      mutatePost(
-        result,
-        baseMap,
-        derivedMutationRng(context, attempt, "spatialGeometry", `${key}:post`),
-        spread,
-      );
+      if (!context.needs.evenScale) {
+        mutatePost(
+          result,
+          baseMap,
+          derivedMutationRng(
+            context,
+            attempt,
+            "spatialGeometry",
+            `${key}:post`,
+          ),
+          spread,
+        );
+      }
+      limitGrowth(result, baseMap, "spatialGeometry");
     }
     if (!lockedDomains.has("nonlinearVariations")) {
       mutateNonlinearVariations(
@@ -2476,7 +2528,9 @@ function buildSeededMutant(
         baseMap,
         derivedMutationRng(context, attempt, "nonlinearVariations", key),
         spread,
+        context.needs,
       );
+      limitGrowth(result, baseMap, "nonlinearVariations");
     }
     if (!lockedDomains.has("fourDExtension")) {
       mutateFourDExtension(
@@ -2484,7 +2538,9 @@ function buildSeededMutant(
         baseMap,
         derivedMutationRng(context, attempt, "fourDExtension", key),
         spread,
+        context.needs,
       );
+      limitGrowth(result, baseMap, "fourDExtension");
     }
     if (!lockedDomains.has("mapSelectionXaos")) {
       mutateMapSelectionXaos(
@@ -2626,6 +2682,7 @@ export function mutateSystemSeeded(
     nodeSeed: request.nodeSeed,
     childOrdinal: request.childOrdinal,
     wildcard: request.profile?.wildcard ?? false,
+    needs: mutationNeeds(base),
   };
   const selectedAttempt = selectSeededAttempt(base, context);
   return buildSeededMutant(

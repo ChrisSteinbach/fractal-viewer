@@ -5,7 +5,7 @@ import {
   acquireEvolutionCollectionParent,
   type EvolutionCollectionParentDeps,
 } from "./evolution-collection-parent";
-import { evolutionSceneContentDigest } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import { initialState } from "./state";
 

@@ -233,7 +233,7 @@ function expectPreflightRefusal(change: Corruption, detail?: RegExp): void {
   expect(candidate.rejection.reason).toBe("preflight-refusal");
 }
 
-describe("crossover-v1 exact SceneSnapshot validation", () => {
+describe("crossover exact SceneSnapshot validation", () => {
   it("accepts exact codec-valid sparse and resolver-owned values", () => {
     const primary = populatedSnapshot();
     const secondary = populatedSnapshot();
@@ -446,7 +446,7 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
         Object.assign(record(s.balloonCustomPalette), { futurePalette: 1 }),
     ],
   ])("rejects an unknown member at the %s boundary", (_name, change) => {
-    expectPreflightRefusal(change, /not a crossover-v1 field/);
+    expectPreflightRefusal(change, /not a crossover field/);
   });
 
   it.each<[string, Corruption]>([
@@ -661,7 +661,7 @@ describe("crossover-v1 exact SceneSnapshot validation", () => {
   });
 });
 
-describe("crossover-v1 validation of the sphere-inversion block", () => {
+describe("crossover validation of the sphere-inversion block", () => {
   it("accepts a block the resolver refuses, unknown keys included, because the document preserves it verbatim", () => {
     const snapshot = toSnapshot(initialState(false));
     snapshot.sphereInversion = {
@@ -688,7 +688,7 @@ describe("crossover-v1 validation of the sphere-inversion block", () => {
   });
 });
 
-describe("crossover-v1 validation of the sphairahedron block", () => {
+describe("crossover validation of the sphairahedron block", () => {
   it("accepts a block the resolver refuses, unknown keys included, because the document preserves it verbatim", () => {
     const snapshot = toSnapshot(initialState(false));
     snapshot.sphairahedron = {

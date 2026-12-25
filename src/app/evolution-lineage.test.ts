@@ -4,7 +4,7 @@ import {
   type LineageNodeInput,
   type ReleasedLineageNode,
 } from "./evolution-lineage";
-import { evolutionSceneContentDigest } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import { initialState } from "./state";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 

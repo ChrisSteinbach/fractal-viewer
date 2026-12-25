@@ -1,4 +1,5 @@
 import { systemIsFlat, systemPartsAreNonFlat } from "./affine4";
+import { analyzeBulbSystem } from "./bulb-de";
 import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,
@@ -9,9 +10,16 @@ import {
 import { resolveSphereInversion } from "./sphere-inversion";
 import type { MutationDomain } from "./mutate-system";
 import type { MorphSystem } from "./morph";
-import { doubleRotation, sierpinskiTetrahedron, swirlFlame } from "./presets";
+import {
+  doubleRotation,
+  presetTransforms,
+  sierpinskiTetrahedron,
+  swirlFlame,
+} from "./presets";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
+import { analyzeSurfaceSystem } from "./surface-de";
+import { analyzeSurfaceSystem4 } from "./surface-de-4d";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
 
 import { VARIATION_TYPES } from "./types";
@@ -1518,14 +1526,15 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v16 output behind the algorithm version", () => {
+  it("pins the complete v17 output behind the algorithm version", () => {
     // Deliberate versioned output changes: v3 88abb300 -> v4 57a19825 -> v5
     // d57d3022 -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd ->
     // v10 1607b43a -> v11 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14
-    // f65353ab -> v15 46d75ce6. Removing map optics changes the v16 seed.
+    // f65353ab -> v15 46d75ce6 -> v16 f086cecc. The wild kick turns a map with
+    // a fold from v17 on, and the version is part of every seed.
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("f086cecc");
+    ).toBe("c956faca");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {
@@ -1658,6 +1667,111 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).toThrow(
       `Unsupported seeded mutation algorithm version: ${SEEDED_MUTATION_ALGORITHM_VERSION + 1}`,
     );
+  });
+});
+
+describe("a shape that is drawn by its formula", () => {
+  /** Eight children of `base`, the last one wild, as the Evolve dialog asks
+   * for them. */
+  const children = (
+    base: MorphSystem,
+    lockedDomains: readonly MutationDomain[] = [],
+  ): MorphSystem[] =>
+    Array.from({ length: 8 }, (_, childOrdinal) =>
+      mutateSystemSeeded(base, {
+        algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
+        nodeSeed: 77,
+        childOrdinal,
+        profile: { wildcard: childOrdinal === 7, lockedDomains },
+      }),
+    );
+  const types = ({ transforms }: MorphSystem) =>
+    transforms.map(({ variations }) => variations?.map(({ type }) => type));
+
+  it.each([
+    "mandelboxClassic",
+    "foldChain",
+    "mandelbulbClassic",
+    "mandelboxKifs",
+    // 4D
+    "mandelboxBrick",
+    "hybridChainQuaternion",
+    "hyperkifs",
+  ] as const)("keeps the formulas of %s, and turns a map when wild", (id) => {
+    const base = system({ transforms: presetTransforms(id) });
+    const all = children(base);
+    for (const child of all) expect(types(child)).toEqual(types(base));
+    // An ordinary nudge turns an axis by 0.12 at most, a wild one by 0.264.
+    const furthest = Math.max(
+      ...all[7].transforms.flatMap(({ rotation }, i) =>
+        rotation.map((angle, axis) =>
+          angularDiff(angle, base.transforms[i].rotation[axis]),
+        ),
+      ),
+    );
+    expect(furthest).toBeGreaterThan(0.3);
+  });
+
+  it("is not turned while its geometry is locked", () => {
+    const base = system({ transforms: presetTransforms("mandelboxClassic") });
+    expect(
+      children(base, ["spatialGeometry"])[7].transforms[0].rotation,
+    ).toEqual(base.transforms[0].rotation);
+  });
+
+  it.each([
+    "mandelbulbClassic",
+    "mandelbulbOffset",
+    "mandelbulbRotated",
+  ] as const)("stays a Mandelbulb: %s", (id) => {
+    const base = system({ transforms: presetTransforms(id) });
+    for (const { transforms, finalTransform, symmetry } of children(base)) {
+      const bulb = analyzeBulbSystem(transforms, finalTransform, symmetry);
+      expect(bulb.status).toBe("eligible");
+      expect(transforms).not.toEqual(base.transforms);
+    }
+  });
+
+  it.each(["mandelboxKifs", "hyperkifs", "doubleRotation"] as const)(
+    "stays a set of shrinking copies: %s",
+    (id) => {
+      const base = system({ transforms: presetTransforms(id) });
+      const judge = systemIsFlat(base.transforms)
+        ? analyzeSurfaceSystem
+        : analyzeSurfaceSystem4;
+      for (const { transforms, finalTransform, symmetry } of children(base)) {
+        expect(
+          judge(transforms, finalTransform, null, symmetry).reasons,
+        ).toEqual([]);
+      }
+    },
+  );
+
+  it("keeps every axis of a map alike where a shape trap has geometry", () => {
+    const base = system({
+      transforms: presetTransforms("foldChainGear").map((map, i) =>
+        // One map with a W scale of its own, which cannot follow the others.
+        i === 0 ? { ...map, w: { scale: map.scale[0], position: 0.1 } } : map,
+      ),
+      shapeTrap: {
+        shape: {
+          parts: [
+            { primitive: { kind: "sphere", radius: 1 }, combine: "union" },
+          ],
+        },
+        geometry: true,
+      },
+    });
+    const sizes = new Set<number>();
+    for (const child of children(base)) {
+      for (const { scale, w } of child.transforms) {
+        for (const axis of [...scale, w?.scale ?? scale[0]]) {
+          expect(axis).toBeCloseTo(scale[0], 12);
+        }
+      }
+      sizes.add(child.transforms[1].scale[0]);
+    }
+    expect(sizes.size).toBe(8);
   });
 });
 

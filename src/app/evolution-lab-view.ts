@@ -4,6 +4,7 @@ import {
   type MutationDomain,
 } from "../fractal/mutate-system";
 import { breedingObstacle } from "./evolution-breeding";
+import type { EvolutionChildRefusal } from "./evolution-candidate";
 import type {
   EvolutionComparisonEndpoint,
   EvolutionComparisonLoadResult,
@@ -154,6 +155,26 @@ export function evolutionWorkspaceView(
         ? "Displayed scene is outside this lineage. Start a new root to continue."
         : `Selected ${selected.kind === "root" ? "root" : selected.id}. Automatic view motion is paused while this dialog is open.`),
   };
+}
+
+/** What a tile says when no try gave a child worth showing. `someLocked`:
+ * there are traits that had to stay as they are. */
+export function emptyTileReason(
+  refusal: EvolutionChildRefusal | "surface-incompatible",
+  someLocked: boolean,
+): string {
+  switch (refusal) {
+    case "copy":
+      return someLocked
+        ? "Nothing left to change. Unlock a trait."
+        : "Nothing here to change.";
+    case "quality-below-threshold":
+      return "Only loose dust came out. Generate again.";
+    case "other-kind":
+      return "The shape was lost every time. Generate again.";
+    case "surface-incompatible":
+      return "Surface can draw none of these. Generate again.";
+  }
 }
 
 /** Why a pinned scene did not come on screen. */

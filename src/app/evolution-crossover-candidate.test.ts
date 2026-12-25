@@ -1,10 +1,12 @@
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import { sierpinskiTetrahedron, type Preset } from "../fractal/presets";
+import { presetLoadState } from "./preset-load";
 import { initialState } from "./state";
+import { surfaceShows } from "./surface-picture-frame";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
 import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
 import {
-  CROSSOVER_V1_MAX_ATTEMPTS,
+  CROSSOVER_MAX_ATTEMPTS,
   createEvolutionCrossoverCandidate,
   type EvolutionCrossoverCandidate,
   type EvolutionCrossoverCandidateRequest,
@@ -28,6 +30,12 @@ function snapshot(): SceneSnapshot {
   return result;
 }
 
+/** A scene of the same kind that looks different. */
+function sibling(scene = snapshot()): SceneSnapshot {
+  for (const transform of scene.transforms) transform.position[0] += 0.03;
+  return scene;
+}
+
 function accepted(
   result: EvolutionCrossoverCandidateResult,
 ): EvolutionCrossoverCandidate {
@@ -36,7 +44,7 @@ function accepted(
   return result.candidate;
 }
 
-describe("crossover-v1 strict candidate gate", () => {
+describe("crossover strict candidate gate", () => {
   it.each([
     ["non-boolean Surface policy", { ...REQUEST, surfaceRequired: 1 }],
     ["negative-zero ordinal", { ...REQUEST, childOrdinal: -0 }],
@@ -60,10 +68,7 @@ describe("crossover-v1 strict candidate gate", () => {
 
   it("returns the first deterministic two-probe exact document with complete provenance", () => {
     const primary = snapshot();
-    const secondary = snapshot();
-    secondary.transforms.forEach((transform) => {
-      transform.position[0] += 0.03;
-    });
+    const secondary = sibling();
     const first = accepted(
       createEvolutionCrossoverCandidate(
         { snapshot: primary },
@@ -87,9 +92,7 @@ describe("crossover-v1 strict candidate gate", () => {
       pairingKind: "unrelated-role-order-v1",
       surfaceRequired: false,
     });
-    expect(first.profile.acceptedAttempt).toBeLessThan(
-      CROSSOVER_V1_MAX_ATTEMPTS,
-    );
+    expect(first.profile.acceptedAttempt).toBeLessThan(CROSSOVER_MAX_ATTEMPTS);
     expect(first.surfaceEligibility).toBeNull();
     expect(Object.isFrozen(first.snapshot)).toBe(true);
     expect(Object.isFrozen(first.topology.slotKeys)).toBe(true);
@@ -108,6 +111,13 @@ describe("crossover-v1 strict candidate gate", () => {
           rotation: [0, 0, 0],
           scale: [0, 0, 0],
         },
+        {
+          id: 1,
+          position: [parent === primary ? 0.1 : 0.2, 0, 0],
+          rotation: [parent === primary ? 0.1 : 0.2, 0, 0],
+          scale: [0, 0, 0],
+          colorIndex: parent === primary ? 0.1 : 0.2,
+        },
       ];
     }
     const result = createEvolutionCrossoverCandidate(
@@ -119,10 +129,12 @@ describe("crossover-v1 strict candidate gate", () => {
     if (result.accepted) return;
     expect(result.rejection).toMatchObject({ reason: "attempts-exhausted" });
     if (result.rejection.reason !== "attempts-exhausted") return;
-    expect(result.rejection.attempts).toHaveLength(CROSSOVER_V1_MAX_ATTEMPTS);
+    expect(result.rejection.attempts).toHaveLength(CROSSOVER_MAX_ATTEMPTS);
     expect(
       result.rejection.attempts.every(
-        (failure) => failure.reason === "quality-below-threshold",
+        (failure) =>
+          failure.reason === "quality-below-threshold" ||
+          failure.reason === "copy",
       ),
     ).toBe(true);
     expect("candidate" in result).toBe(false);
@@ -132,7 +144,7 @@ describe("crossover-v1 strict candidate gate", () => {
     const candidate = accepted(
       createEvolutionCrossoverCandidate(
         { snapshot: snapshot() },
-        { snapshot: snapshot() },
+        { snapshot: sibling() },
         { ...REQUEST, surfaceRequired: true },
       ),
     );
@@ -168,6 +180,7 @@ describe("crossover-v1 strict candidate gate", () => {
         }),
       );
     }
+    sibling(secondary);
     const unconstrained = createEvolutionCrossoverCandidate(
       { snapshot: primary },
       { snapshot: secondary },
@@ -203,6 +216,61 @@ describe("crossover-v1 strict candidate gate", () => {
       laterRequest,
     );
     expect(after).toEqual(before);
+  });
+
+  const sceneOf = (preset: Preset): SceneSnapshot =>
+    toSnapshot(presetLoadState(initialState(false), preset));
+
+  it.each([
+    "mandelbulbClassic",
+    "mandelboxClassic",
+    "hybridChainCube",
+    // 4D
+    "mandelboxBrick",
+    "hybridChainQuaternion",
+  ] as const)("breeds two of a shape that only Surface can show: %s", (id) => {
+    const primary = sceneOf(id);
+    const secondary = sceneOf(id);
+    for (const map of secondary.transforms) {
+      map.rotation = [map.rotation[0] + 0.2, map.rotation[1], map.rotation[2]];
+      map.scale = map.scale.map((v) => v * 0.95) as typeof map.scale;
+      map.colorIndex = 0.3;
+    }
+    const { snapshot: child } = accepted(
+      createEvolutionCrossoverCandidate(
+        { snapshot: primary },
+        { snapshot: secondary },
+        REQUEST,
+      ),
+    );
+    expect(surfaceShows(child as SceneSnapshot)).toBe("alone");
+  });
+
+  it("never breeds a copy of a parent, and refuses a pair that gives no other", () => {
+    const [a, b] = [snapshot(), sibling()];
+    const maps = [a, b].map(({ transforms }) => JSON.stringify(transforms));
+    for (let childOrdinal = 0; childOrdinal < 40; childOrdinal++) {
+      const { snapshot: child } = accepted(
+        createEvolutionCrossoverCandidate(
+          { snapshot: a },
+          { snapshot: b },
+          { ...REQUEST, childOrdinal },
+        ),
+      );
+      expect(maps).not.toContain(JSON.stringify(child.transforms));
+    }
+
+    const twins = createEvolutionCrossoverCandidate(
+      { snapshot: snapshot() },
+      { snapshot: snapshot() },
+      REQUEST,
+    );
+    expect(twins.accepted).toBe(false);
+    if (twins.accepted || twins.rejection.reason !== "attempts-exhausted")
+      return;
+    expect(twins.rejection.attempts.map(({ reason }) => reason)).toEqual(
+      Array.from({ length: CROSSOVER_MAX_ATTEMPTS }, () => "copy"),
+    );
   });
 
   it("preflights missing custom resources before any candidate attempt", () => {

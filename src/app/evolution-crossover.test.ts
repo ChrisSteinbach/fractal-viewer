@@ -7,13 +7,13 @@ import { toSnapshot, type SceneSnapshot } from "./persist";
 import {
   CROSSOVER_ALGORITHM_VERSION,
   createEvolutionCrossoverAttempt,
-  evolutionSceneContentDigest,
   prepareEvolutionCrossover,
   rebuildCrossoverChaos,
   type EvolutionCrossoverAttempt,
   type EvolutionCrossoverParentInput,
   type EvolutionTopologyV1,
 } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 
 function snapshot(): SceneSnapshot {
   const result = toSnapshot(initialState(false));
@@ -83,7 +83,7 @@ function customEmitter(id: CustomMeshAssetId) {
   };
 }
 
-describe("crossover-v1 exact content identity", () => {
+describe("crossover exact content identity", () => {
   it("has a golden SHA-256 semantic digest and ignores transform ids", () => {
     const first = snapshot();
     first.transforms[0].position[0] = -0;
@@ -168,7 +168,7 @@ describe("crossover-v1 exact content identity", () => {
   });
 });
 
-describe("crossover-v1 pairing and xaos", () => {
+describe("crossover pairing and xaos", () => {
   it("pairs related parents by topology key, ignoring document order and ids", () => {
     const primary = snapshot();
     const secondary = snapshot();
@@ -339,7 +339,7 @@ describe("crossover-v1 pairing and xaos", () => {
   });
 });
 
-describe("crossover-v1 field policy", () => {
+describe("crossover field policy", () => {
   it("is deterministic, owns inputs, assigns canonical ids, and carries primary presentation", () => {
     const primary = snapshot();
     const secondary = snapshot();
@@ -386,6 +386,7 @@ describe("crossover-v1 field policy", () => {
     p.rotation = [0.1, 0.2, 0.3];
     p.scale = [0.4, 0.5, 0.6];
     p.shear = [0.01, 0.02, 0.03];
+    p.post = { m: [1, 0, 0, 0, 0.9, 0, 0, 0, 1], t: [0.1, 0, 0] };
     p.variations = [
       {
         type: "mandelbox",
@@ -431,10 +432,11 @@ describe("crossover-v1 field policy", () => {
         child.rotation,
         child.scale,
         child.shear,
+        child.post,
       ];
       expect([
-        [p.position, p.rotation, p.scale, p.shear],
-        [s.position, s.rotation, s.scale, s.shear],
+        [p.position, p.rotation, p.scale, p.shear, p.post],
+        [s.position, s.rotation, s.scale, s.shear, s.post],
       ]).toContainEqual(geometry);
       expect([p.variations, s.variations]).toContainEqual(child.variations);
       expect([p.w, s.w]).toContainEqual(child.w);
@@ -455,6 +457,28 @@ describe("crossover-v1 field policy", () => {
     }
     expect(sawSparseW).toBe(true);
     expect(sawMixedBlocks).toBe(true);
+  });
+
+  it("mixes where a single map stands, how it is turned and how large it is", () => {
+    const [primary, secondary] = [snapshot(), snapshot()];
+    primary.transforms = primary.transforms.slice(0, 1);
+    secondary.transforms = secondary.transforms.slice(0, 1);
+    Object.assign(secondary.transforms[0], {
+      position: [9, 9, 9],
+      rotation: [1, 1, 1],
+      scale: [0.7, 0.7, 0.7],
+    });
+    const plan = prepared({ snapshot: primary }, { snapshot: secondary });
+    const [other] = secondary.transforms;
+    const mixes = new Set(
+      Array.from({ length: 64 }, (_, seed) => {
+        const child = attempt(plan, seed).snapshot.transforms[0];
+        return (["position", "rotation", "scale"] as const)
+          .map((trait) => (child[trait][0] === other[trait][0] ? "B" : "A"))
+          .join("");
+      }),
+    );
+    expect(mixes.size).toBe(8);
   });
 
   it("takes globals whole, resets local ids, and never carries morph-only symmetry blend", () => {

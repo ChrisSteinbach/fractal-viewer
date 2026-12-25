@@ -16,8 +16,8 @@ import {
   CROSSOVER_ALGORITHM_VERSION,
   prepareEvolutionCrossover,
   type EvolutionCrossoverParentInput,
-  type SceneContentDigest,
 } from "./evolution-crossover";
+import type { SceneContentDigest } from "./evolution-identity";
 import {
   createEvolutionCrossoverCandidate,
   type EvolutionCrossoverCandidateResult,
@@ -214,18 +214,19 @@ export function breedingFailure(
     return result.rejection.refusal.detail;
   }
   const last = result.rejection.attempts.at(-1);
-  if (!last) return "all deterministic attempts were rejected";
+  if (!last) return "no child came out";
   switch (last.reason) {
     case "kernel-refusal":
       return last.refusal.detail;
     case "quality-below-threshold":
-      return "all deterministic attempts fell below the strict quality threshold";
+      return "only loose dust came out";
+    case "other-kind":
+      return "the shape was lost every time";
+    case "copy":
+      return "A and B are so alike that every child was a copy of one of them";
     case "quality-error":
       return last.detail;
     case "surface-incompatible":
-      return (
-        last.eligibility.note ??
-        "all deterministic attempts lacked a supported Surface route"
-      );
+      return "Surface could draw none of the children";
   }
 }

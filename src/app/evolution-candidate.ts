@@ -8,11 +8,12 @@
  * Rejected documents are diagnostics only and can never be mistaken for a
  * lineage node.
  *
- * The score counts a point cloud, so it cannot judge a scene only Surface can
- * draw (Wood Grain reaches past the chaos game's escape limit; Mandelbox Rings
- * and the Mandelbulbs are escape-time sets with no such cloud). When the
- * PARENT's own cloud is out of range, its children are judged by whether
- * Surface can draw them instead ({@link judgedBySurface}).
+ * A CHILD IS JUDGED BY THE PICTURE IT GETS ({@link judgeEvolutionChild}). The
+ * score counts a point cloud and says nothing of a shape that only Surface can
+ * show, such as a Mandelbox or a Mandelbulb: there Surface decides, and a child
+ * has to be such a shape again. Nor does it say anything of a family whose own
+ * cloud is out of the probe's range (Wood Grain reaches past the chaos game's
+ * escape limit). And a child that looks like a parent of its own is none.
  */
 import {
   MUTATION_DOMAINS,
@@ -29,17 +30,26 @@ import {
 } from "../fractal/random-system";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
+import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+import {
+  analyzeSwirlLensRadius,
+  setSwirlLensRadius,
+} from "../fractal/swirl-lens-edit";
 import type { MorphSystem } from "../fractal/morph";
 import type { HybridSchedule, Transform } from "../fractal/types";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import { evolutionSceneLooks } from "./evolution-identity";
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 import type { SceneSnapshot } from "./persist";
+import { surfaceShows } from "./surface-picture-frame";
 
 /** Version boundary for the app-layer probe derivation and acceptance rule.
- * Version 2 added the {@link judgedBySurface} arm. */
-export const EVOLUTION_CANDIDATE_QUALITY_VERSION = 2 as const;
+ * Version 2 let Surface judge families whose cloud is out of range. Version 3
+ * lets it judge every shape that it alone can show, keeps children in their
+ * parents' kind, and refuses copies of a parent. */
+export const EVOLUTION_CANDIDATE_QUALITY_VERSION = 3 as const;
 export const EVOLUTION_CANDIDATE_QUALITY_PROBES = 2 as const;
 
 export type DeepReadonly<T> = T extends (...args: never[]) => unknown
@@ -79,8 +89,13 @@ export interface EvolutionMutationCandidate {
   readonly resourceIds: readonly CustomMeshAssetId[];
 }
 
+/** Why a child is none: too few points to be a shape, a scene that is shown in
+ * another way than its parents, or one that looks like one of them. */
+export type EvolutionChildRefusal =
+  "quality-below-threshold" | "other-kind" | "copy";
+
 export interface EvolutionMutationRejection {
-  readonly reason: "quality-below-threshold";
+  readonly reason: EvolutionChildRefusal;
   readonly nodeSeed: number;
   readonly childOrdinal: number;
   readonly algorithmVersion: SeededMutationAlgorithmVersion;
@@ -179,6 +194,33 @@ export function morphSystemFromSnapshot(
   };
 }
 
+/** Surface draws a swirl up to a radius. A child whose maps grew past it swirls
+ * as far as it may, at its own size, if its parent was within. */
+function withinSwirlLimit(
+  parent: ImmutableSceneSnapshot,
+  child: MorphSystem,
+): MorphSystem {
+  const radiusOf = (system: MorphSystem): number | null => {
+    const swirl = analyzeSwirlLensRadius(
+      system.transforms,
+      system.finalTransform,
+      system.symmetry,
+      (parent.schedule as HybridSchedule | undefined) ?? null,
+    );
+    return swirl.available ? swirl.radius : null;
+  };
+  const radius = radiusOf(child);
+  if (radius === null || radius <= SWIRL_LENS_MAX_RADIUS) return child;
+  const before = radiusOf(morphSystemFromSnapshot(parent));
+  if (before === null || before > SWIRL_LENS_MAX_RADIUS) return child;
+  const fitted = setSwirlLensRadius(
+    child.finalTransform!,
+    radius,
+    SWIRL_LENS_MAX_RADIUS,
+  );
+  return fitted.ok ? { ...child, finalTransform: fitted.transform } : child;
+}
+
 function candidateSnapshot(
   parent: ImmutableSceneSnapshot,
   mutated: MorphSystem,
@@ -225,33 +267,44 @@ export function evaluateEvolutionCandidateQuality(
   });
 }
 
-function strictQuality(
-  snapshot: ImmutableSceneSnapshot,
-  request: SeededMutationRequest,
-): EvolutionCandidateQuality {
-  return evaluateEvolutionCandidateQuality(snapshot, (probe) =>
-    qualityRng(request, probe),
+const onlyInSurface = (scene: ImmutableSceneSnapshot): boolean =>
+  surfaceShows(scene as SceneSnapshot) === "alone";
+
+/** How likely a map is to be picked cannot be seen where nothing is picked: with
+ * a single map, and in a shape whose maps take turns. */
+const looksOf = (scene: ImmutableSceneSnapshot): string =>
+  evolutionSceneLooks(
+    scene,
+    scene.transforms.length === 1 || onlyInSurface(scene),
   );
-}
 
 /**
- * The acceptance arm for a child that failed the point-cloud score: true when
- * the parent's own cloud is out of the probe's range on every probe, so the
- * score says nothing about this family, AND Surface can draw the child. A thin
- * parent is in range and gets no waiver.
+ * Judge a child by what will be seen of it, or return null when it is a good
+ * one. `quality` is its own score, `rngForProbe` what that was made with: the
+ * score of the parents is asked for only when it can make a difference.
  */
-function judgedBySurface(
-  parent: ImmutableSceneSnapshot,
+export function judgeEvolutionChild(
   child: ImmutableSceneSnapshot,
-  request: SeededMutationRequest,
-): boolean {
-  return (
-    strictQuality(parent, request).scores.every(
+  parents: readonly ImmutableSceneSnapshot[],
+  quality: EvolutionCandidateQuality,
+  rngForProbe: (probe: 0 | 1) => Rng,
+): EvolutionChildRefusal | null {
+  const looks = looksOf(child);
+  if (parents.some((parent) => looksOf(parent) === looks)) return "copy";
+  const alone = onlyInSurface(child);
+  if (!parents.some((parent) => onlyInSurface(parent) === alone))
+    return "other-kind";
+  if (alone || quality.minimum >= quality.threshold) return null;
+  const outOfRange = parents.some((parent) =>
+    evaluateEvolutionCandidateQuality(parent, rngForProbe).scores.every(
       (score) => score === UNACCEPTABLE_BOUNDS_SCORE,
-    ) &&
+    ),
+  );
+  return outOfRange &&
     evaluateEvolutionSurfaceAdmission(child as unknown as SceneSnapshot, true)
       .admitted
-  );
+    ? null
+    : "quality-below-threshold";
 }
 
 /**
@@ -262,9 +315,9 @@ function judgedBySurface(
  * document. Transform appearance follows the kernel's `appearance` lock.
  *
  * Both strict probes score that exact owned document with its effective
- * schedule; a family out of their range is judged by Surface instead
- * ({@link judgedBySurface}). A failure returns no snapshot and therefore cannot be admitted as
- * a lineage node. The function does not pin custom meshes or mutate any
+ * schedule, and {@link judgeEvolutionChild} decides. A failure returns no
+ * snapshot and therefore cannot be admitted as a lineage node. The function
+ * does not pin custom meshes or mutate any
  * runtime cache; accepted resource IDs are handed to the caller for bounded
  * lease management on admission.
  */
@@ -285,16 +338,26 @@ export function createEvolutionMutationCandidate(
     morphSystemFromSnapshot(ownedParent),
     normalizedRequest,
   );
-  const snapshot = candidateSnapshot(ownedParent, mutated);
-  const quality = strictQuality(snapshot, normalizedRequest);
-  if (
-    quality.minimum < quality.threshold &&
-    !judgedBySurface(ownedParent, snapshot, normalizedRequest)
-  ) {
+  const snapshot = candidateSnapshot(
+    ownedParent,
+    profile.lockedDomains.includes("finalLens")
+      ? mutated
+      : withinSwirlLimit(ownedParent, mutated),
+  );
+  const rngForProbe = (probe: 0 | 1): Rng =>
+    qualityRng(normalizedRequest, probe);
+  const quality = evaluateEvolutionCandidateQuality(snapshot, rngForProbe);
+  const refusal = judgeEvolutionChild(
+    snapshot,
+    [ownedParent],
+    quality,
+    rngForProbe,
+  );
+  if (refusal !== null) {
     return Object.freeze({
       accepted: false,
       rejection: Object.freeze({
-        reason: "quality-below-threshold",
+        reason: refusal,
         nodeSeed: request.nodeSeed,
         childOrdinal: request.childOrdinal,
         algorithmVersion: request.algorithmVersion,

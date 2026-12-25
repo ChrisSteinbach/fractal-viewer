@@ -20,7 +20,7 @@ import type { SceneSnapshot } from "./persist";
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
-} from "./evolution-crossover";
+} from "./evolution-identity";
 
 export const LINEAGE_NODE_CAP = 64;
 export const LINEAGE_RESOURCE_REFERENCE_CAP = LINEAGE_NODE_CAP * 4;

@@ -16,7 +16,7 @@ import type { EvolutionExternalComparisonEndpointInput } from "./evolution-compa
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
-} from "./evolution-crossover";
+} from "./evolution-identity";
 import { decodeScene, type SceneSnapshot } from "./persist";
 import {
   assertSceneCustomMeshBudget,

@@ -14,7 +14,7 @@ import type {
   LineageNode,
   LineageNodeId,
 } from "./evolution-lineage";
-import type { SceneContentDigest } from "./evolution-crossover";
+import type { SceneContentDigest } from "./evolution-identity";
 
 export type EvolutionSelectionResult =
   | { readonly selected: true; readonly node: LineageNode }
