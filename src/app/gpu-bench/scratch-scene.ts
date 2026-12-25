@@ -84,7 +84,7 @@ import { presetRotorPair } from "../preset-view";
 import { DEFAULT_SYMMETRY_ORDER, DEFAULT_SYMMETRY_PLANE } from "../state";
 import { decodeScene } from "../persist";
 import {
-  deriveSurfaceEligibility,
+  surfaceEligibilityOf,
   type SurfaceRouteKind,
 } from "../surface-eligibility";
 
@@ -304,20 +304,7 @@ const IDENTITY_VIEW4: SurfaceGpu4View = {
 /** Route + build. Throws with the gate's note when the document routes
  * nowhere, or with the builder's error when the DE build refuses. */
 export function deriveScratchRoute(scene: ScratchScene): ScratchRoute {
-  const eligibility = deriveSurfaceEligibility(
-    scene.transforms,
-    scene.finalTransform,
-    scene.symmetry,
-    { computeAvailable: true },
-    scene.schedule,
-    null,
-    null,
-    scene.condensationDepthBand,
-    scene.sphereInversion,
-    scene.chainTwist,
-    scene.mengerTwist,
-    scene.sphairahedron ?? null,
-  );
+  const eligibility = surfaceEligibilityOf(scene, { computeAvailable: true });
   if (eligibility.status === "ineligible" || eligibility.kind === null) {
     throw new Error(
       eligibility.note ?? "the scene routes to no Surface renderer",

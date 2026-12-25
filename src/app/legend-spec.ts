@@ -14,7 +14,7 @@ import { to255 } from "../fractal/vec";
 import type { AppState } from "./state";
 import { surfaceColorLUT } from "./control-spec";
 import { glassColorRoute } from "./glass-source";
-import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { surfaceEligibilityOf } from "./surface-eligibility";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
@@ -444,17 +444,7 @@ export function deriveLegend({
     // proved whatever availability it needed).
     if (source === "shapeTrap") {
       const kind = state.shapeTrap
-        ? deriveSurfaceEligibility(
-            state.transforms,
-            state.finalTransform ?? null,
-            state.symmetry,
-            { computeAvailable: true },
-            state.schedule ?? null,
-            state.shapeTrap ?? null,
-            state.tiling ?? null,
-            state.condensationDepthBand,
-            state.sphereInversion ?? null,
-          ).kind
+        ? surfaceEligibilityOf(state, { computeAvailable: true }).kind
         : null;
       if (kind !== "escape" && kind !== "bulb" && kind !== "escape4") {
         return transformKey(state);

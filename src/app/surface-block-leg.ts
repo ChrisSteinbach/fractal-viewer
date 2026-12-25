@@ -107,7 +107,7 @@ import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { HybridSchedule, Vec3 } from "../fractal/types";
 import {
-  deriveSurfaceEligibility,
+  surfaceEligibilityOf,
   MENGER_BALLOON_REFUSAL,
   surfaceDescentRecordCount,
 } from "./surface-eligibility";
@@ -528,23 +528,18 @@ export function surfaceBlockLegPath(
 function routeSample(
   sample: SurfaceBlockLegEnd,
   computeAvailable: boolean,
-): ReturnType<typeof deriveSurfaceEligibility> {
+): ReturnType<typeof surfaceEligibilityOf> {
   if (sample.mengerTwist && sample.balloonEcho) {
     return { status: "ineligible", note: MENGER_BALLOON_REFUSAL, kind: null };
   }
-  return deriveSurfaceEligibility(
-    sample.transforms,
-    sample.finalTransform,
-    sample.symmetry,
+  return surfaceEligibilityOf(
+    {
+      ...sample,
+      condensationDepthBand: sample.condensationDepthBand ?? undefined,
+      sphereInversion: null,
+      sphairahedron: null,
+    },
     { computeAvailable },
-    sample.schedule ?? null,
-    sample.shapeTrap ?? null,
-    sample.tiling ?? null,
-    sample.condensationDepthBand ?? undefined,
-    null,
-    sample.chainTwist ?? null,
-    sample.mengerTwist ?? null,
-    null,
   );
 }
 

@@ -1241,27 +1241,61 @@ function chainTwistRefusals(
 const CHAIN_TWIST_DISCLOSURE =
   "the chain twist rotates the orbit point between links";
 
+/** {@link deriveSurfaceEligibility} for a whole document, every part by its
+ * name. A chain twist and a Menger carve have the same fields, so in a list of
+ * twelve arguments the compiler takes one for the other. */
+export function surfaceEligibilityOf(
+  document: SurfaceEligibilityDocument,
+  opts: SurfaceEligibilityOptions,
+): SurfaceEligibilityResult {
+  return deriveSurfaceEligibility(
+    document.transforms,
+    document.finalTransform ?? null,
+    document.symmetry,
+    opts,
+    document.schedule ?? null,
+    document.shapeTrap ?? null,
+    document.tiling ?? null,
+    document.condensationDepthBand,
+    document.sphereInversion ?? null,
+    document.chainTwist ?? null,
+    document.mengerTwist ?? null,
+    document.sphairahedron ?? null,
+  );
+}
+
 /** Glass reuses the forward formula classifier without Surface's
  * engine or tiling restrictions. The subject blocks route independently. */
+function glassForwardRoute(document: SurfaceEligibilityDocument) {
+  const { kind, note } = surfaceEligibilityOf(
+    {
+      ...document,
+      tiling: null,
+      sphereInversion: null,
+      mengerTwist: null,
+      sphairahedron: null,
+    },
+    COMPLETE_SURFACE_PRODUCT_CAPABILITIES,
+  );
+  const forward = kind === "escape" || kind === "escape4" || kind === "bulb";
+  return { core: forward ? kind : null, note };
+}
+
 export function glassForwardCore(
   state: AppState,
 ): "escape" | "escape4" | "bulb" | null {
-  const { kind } = deriveSurfaceEligibility(
-    state.transforms,
-    state.finalTransform ?? null,
-    state.symmetry,
-    { computeAvailable: true },
-    state.schedule,
-    state.shapeTrap,
-    null,
-    state.condensationDepthBand,
-    null,
-    null,
-    state.chainTwist,
-  );
-  return kind === "escape" || kind === "escape4" || kind === "bulb"
-    ? kind
-    : null;
+  return glassForwardRoute(state).core;
+}
+
+/** Why a forward formula cannot be drawn with the chain twist or the shape
+ * trap that the scene gives it, or null. Glass says so as Surface does: grown
+ * on the points of its maps, the scene would be another object. */
+export function glassForwardRefusal(state: AppState): string | null {
+  if (!state.chainTwist && !state.shapeTrap) return null;
+  const { core, note } = glassForwardRoute(state);
+  if (core !== null) return null;
+  const plain = { ...state, chainTwist: null, shapeTrap: null };
+  return glassForwardRoute(plain).core === null ? null : note;
 }
 
 export function deriveSurfaceEligibility(
@@ -1965,23 +1999,12 @@ export function deriveSurfaceEligibility(
 export function deriveSurfaceDocumentEligibility(
   document: SurfaceEligibilityDocument,
 ): SurfaceEligibilityResult {
-  return deriveSurfaceEligibility(
-    document.transforms,
-    document.finalTransform ?? null,
-    document.symmetry,
+  // chainTwist is deliberately left out (the derivation's escape-lift clause
+  // would change evolution admission — its own decision to make); mengerTwist
+  // and sphairahedron are not: the subject-block precedence is a
+  // document-level routing fact, the same one sphereInversion already rides.
+  return surfaceEligibilityOf(
+    { ...document, chainTwist: null },
     COMPLETE_SURFACE_PRODUCT_CAPABILITIES,
-    document.schedule ?? null,
-    document.shapeTrap ?? null,
-    document.tiling ?? null,
-    document.condensationDepthBand,
-    document.sphereInversion ?? null,
-    // chainTwist is deliberately NOT passed (the derivation's escape-lift
-    // clause would change evolution admission — its own decision to make);
-    // mengerTwist and sphairahedron are: the subject-block precedence is a
-    // document-level routing fact, the same one sphereInversion already
-    // rides.
-    null,
-    document.mengerTwist ?? null,
-    document.sphairahedron ?? null,
   );
 }

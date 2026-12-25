@@ -48,11 +48,12 @@ import {
   glassLatticeSide,
   glassNormalFootprint,
 } from "../fractal/glass-formula";
+import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
 import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
 import type { Vec3 } from "../fractal/types";
 import type { GlassFormula } from "./glass-source";
 import { webgpuAdapterStatus } from "./render-backend";
-import { surfaceComputeTileRows } from "./surface-compute";
+import { meshSdfTexture, surfaceComputeTileRows } from "./surface-compute";
 
 export interface GlassQuality {
   size: number;
@@ -165,6 +166,7 @@ export class GlassDevice {
   private readonly used = new Set<string>();
   private backdropTexture?: GPUTexture;
   private backdrop?: TraceBackgroundImage;
+  private meshes?: { atlas: MeshSdfAtlas; texture: GPUTexture };
   private active = false;
   private closing = false;
   private gone = false;
@@ -313,6 +315,16 @@ export class GlassDevice {
     }
     this.backdrop = image;
     return this.backdropTexture.createView();
+  }
+
+  /** An atlas never changes, so its texture serves until another is asked
+   * for. */
+  meshView(atlas: MeshSdfAtlas): GPUTextureView {
+    if (this.meshes?.atlas !== atlas) {
+      this.meshes?.texture.destroy();
+      this.meshes = { atlas, texture: meshSdfTexture(this.device, atlas) };
+    }
+    return this.meshes.texture.createView();
   }
 
   beginFrame() {
@@ -482,15 +494,20 @@ export async function fillGlassFormula(
   }
 }
 
+/** What a formula's skin reads, and what its inclusion reads. */
 export function glassFormulaBindings(
   gpu: GlassDevice,
   formula: GlassFormula,
   pose: GlassPose | null,
-): Resources {
-  const params = gpu.upload("formula params", formula.params(pose), true);
-  return formula.maps
-    ? { 0: params, 1: gpu.upload("formula tables", formula.maps) }
-    : { 0: params };
+): { skin: Resources; inclusion: Resources } {
+  const inclusion: Resources = {
+    0: gpu.upload("formula params", formula.params(pose), true),
+  };
+  if (formula.maps) inclusion[1] = gpu.upload("formula tables", formula.maps);
+  const { meshes } = formula;
+  if (!meshes) return { skin: inclusion, inclusion };
+  const skin = { ...inclusion, 11: gpu.meshView(meshes.atlas) };
+  return { skin, inclusion: meshes.geometry ? skin : inclusion };
 }
 
 const SUBMISSION_MS = 50;
@@ -869,7 +886,7 @@ export class GlassCompute {
         volume,
         options,
         raw,
-        formulaBindings,
+        formulaBindings?.skin,
         inclusion,
       );
       this.shapeKey = shape;
@@ -917,7 +934,7 @@ export class GlassCompute {
         return GLASS_TRACE;
       }),
       traceBindings,
-      ...(formulaCore && formulaBindings ? [formulaBindings] : []),
+      ...(formulaCore && formulaBindings ? [formulaBindings.inclusion] : []),
     );
     return {
       start,

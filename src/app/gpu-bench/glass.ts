@@ -82,6 +82,7 @@ import {
 } from "../glass-compute";
 import {
   GLASS_FORMULA_FIXTURES,
+  GLASS_FORWARD_FIXTURES,
   glassColorScene,
   glassOutdoors,
   glassScene,
@@ -127,6 +128,12 @@ const LIMIT = {
    * differ in color by the source's own grain, which is ten times larger
    * for orbit rings than for a ramp, so the bar is that grain. */
   sourceColor: SOURCE_COLOR_RATIO,
+  /** The part of a formula's seeds that a shape trap colors otherwise than
+   * the reference. A 4D site inside the object also has a cost, so its
+   * chaotic orbit counts. A trap that is off by a little gives at least 0.05
+   * and 0.24. */
+  trapColor: 0.01,
+  trapColor4: 0.15,
 } as const;
 
 function within(value: number, limit: number, stage: string): number {
@@ -1020,8 +1027,10 @@ async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
   const bytes = size ** 3 * Uint32Array.BYTES_PER_ELEMENT;
   const grid = glassGrid(ball, pose, settings, size);
   const oracle = formula.oracle(pose);
-  const expected = glassFormulaSeeds(grid, oracle, undefined, false);
-  const skipped = glassFormulaSeeds(grid, oracle);
+  const { trap } = oracle;
+  const label = trap && ((p: Vec3) => glassTableLabel(trap(p)));
+  const expected = glassFormulaSeeds(grid, oracle, label, false);
+  const skipped = glassFormulaSeeds(grid, oracle, label);
   if (skipped.some((key, i) => key !== expected[i]))
     throw new Error(`${oracle.family}: block skipping lost a CPU seed`);
 
@@ -1031,19 +1040,19 @@ async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
     true,
   );
   const buffer = gpu.buffer("formula check seeds", bytes);
-  const bindings = glassFormulaBindings(gpu, formula, pose);
+  const { skin } = glassFormulaBindings(gpu, formula, pose);
   await fillGlassFormula(
     gpu,
     formula,
     uniform,
     buffer,
-    bindings,
+    skin,
     size,
     undefined,
     false,
   );
   const full = new Uint32Array(await gpu.read(buffer, bytes));
-  await fillGlassFormula(gpu, formula, uniform, buffer, bindings, size);
+  await fillGlassFormula(gpu, formula, uniform, buffer, skin, size);
   const sampled = new Uint32Array(await gpu.read(buffer, bytes));
   if (sampled.some((key, i) => key !== full[i]))
     throw new Error(`${oracle.family}: block skipping lost a GPU seed`);
@@ -1051,6 +1060,8 @@ async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
   let seeds = 0;
   let different = 0;
   let sum = 0;
+  let labels = 0;
+  let mislabeled = 0;
   for (let i = 0; i < full.length; i++) {
     const cpu = expected[i];
     const gpu = full[i];
@@ -1061,6 +1072,13 @@ async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
     const cost = (word: number) =>
       word === GLASS_EMPTY ? limit : word >>> GLASS_LABEL_BITS;
     sum += Math.abs(cost(cpu) - cost(gpu)) / limit;
+    // Inside the object an orbit goes on for as long as it is followed, and a
+    // chain makes much of the last bit of a float on the way.
+    if (!trap || cpu === GLASS_EMPTY || gpu === GLASS_EMPTY) continue;
+    if (cost(cpu) === 0) continue;
+    labels++;
+    const off = (cpu & GLASS_LABEL_MASK) - (gpu & GLASS_LABEL_MASK);
+    if (Math.abs(off) > 1) mislabeled++;
   }
   if (seeds === 0)
     throw new Error(`${oracle.family}: formula produced no seeds`);
@@ -1069,6 +1087,13 @@ async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
     seeds,
     different,
     meanCost: within(sum / seeds, 0.0001, `${oracle.family} formula seed cost`),
+    ...(trap && {
+      mislabeled: within(
+        mislabeled / labels,
+        oracle.lattice ? LIMIT.trapColor4 : LIMIT.trapColor,
+        `${oracle.family} trap color`,
+      ),
+    }),
   };
 }
 
@@ -1193,6 +1218,13 @@ export async function checkGlass() {
       if (measured.family !== family)
         throw new Error(`${key} reached ${measured.family}`);
       formulas.push({ key, ...measured });
+    }
+    for (const [name, key, edit] of GLASS_FORWARD_FIXTURES) {
+      const picture = glassScene(key, "colored", 32, 24, true, edit);
+      const measured = await engine.gpu.job(() =>
+        checkFormulaSeeds(engine.gpu, picture),
+      );
+      formulas.push({ key: `${key}, ${name}`, ...measured });
     }
     return {
       pass: true as const,
