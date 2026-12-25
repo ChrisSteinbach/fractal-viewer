@@ -6,12 +6,11 @@
  * Graduates the reporter's throwaway repro script (which caught the BROKEN
  * behavior) into a permanent check of the FIXED contract.
  * The bug: on the WebGPU compute surface path, a preview frame truncated at
- * its SURFACE_COMPUTE_PREVIEW_BUDGET_MS wall budget (main.ts) while the
+ * its PREVIEW_BUDGET_MS wall budget (surface-compute-frames.ts) while the
  * interaction-tier governor is already at its floor rung used to be the
- * preview's FINAL word — runSurfaceComputePreviewLoop drained and
- * surfaceComputeTick fired the full settle straight away, with no progress
- * disclosure (syncSurfaceProgress hid the row for every compute preview) and
- * no Skip button (skippable rode a WebGL-only phase). That is the exact
+ * preview's FINAL word — the preview loop drained and the full settle fired
+ * straight away, with no progress disclosure (the row was hidden for every
+ * compute preview) and no Skip button (skippable rode a WebGL-only phase). That is the exact
  * "quit on the user's behalf" pattern the no-automatic-give-up line of
  * work removed from the WebGL strip path — just missed here. Fixed
  * behavior: a truncated floor-rung frame on a PARKED view re-runs UNBUDGETED
@@ -190,7 +189,7 @@ const HASH = enc(scene);
 
 // ---- console-line / progress-row parsing -----------------------------------
 
-// Mirrors main.ts's runSurfaceComputePreviewLoop console.debug template:
+// Mirrors surface-compute-frames.ts's previewLine:
 // `Surface compute preview ${w}x${h}: ${wallMs}ms wall, ${passes} passes` +
 // `${truncated ? " (truncated)" : ""}, hit ${hit} / miss ${miss} / ` +
 // `exhausted ${exhausted} / active ${active}` — post-fix, the same slot
@@ -198,12 +197,12 @@ const HASH = enc(scene);
 // preview that finished inside its wall budget.
 const PREVIEW_LINE_RE =
   /^Surface compute preview (\d+)x(\d+): ([\d.]+)ms wall, (\d+) passes(?: \((\w+)\))?, hit (\d+) \/ miss (\d+) \/ exhausted (\d+) \/ active (\d+)/;
-// Mirrors runSurfaceComputeSettle's console.debug template (no truncated/
+// Mirrors surface-compute-frames.ts's finishedLine (no truncated/
 // completion tag, no active count — the settle always runs to completion).
 const SETTLE_LINE_RE =
   /^Surface compute settle (\d+)x(\d+): ([\d.]+)ms wall, (\d+) passes, hit (\d+) \/ miss (\d+) \/ exhausted (\d+)/;
 // U+00B7 MIDDLE DOT (not a period or a bullet) — see ui.ts's
-// setSurfaceProgress / main.ts's syncSurfaceProgress. The percentage
+// setSurfaceProgress / surface-progress.ts. The percentage
 // carries ONE DECIMAL below 10% (export-progress.ts's
 // formatRenderPercent), and a completion pass opens at ~4%, so `[\d.]+`
 // is load-bearing: `\d+` would miss every sample of a short pass and

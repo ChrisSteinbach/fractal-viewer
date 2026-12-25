@@ -97,7 +97,7 @@ import {
   SurfaceComputeUnavailableError,
   type SurfaceComputeAnyTarget,
 } from "./surface-compute";
-import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
+import { SurfaceFrames } from "./surface-frames";
 import {
   createSurfaceLightingStarter,
   surfaceLightingStarterTip,
@@ -108,10 +108,7 @@ import {
   specToScaffold,
   type SubjectGuideSpec,
 } from "./subject-guides";
-import {
-  exactSurfaceRayCensus,
-  type SurfaceRayCensus,
-} from "./surface-ray-census";
+import type { SurfaceRayCensus } from "./surface-ray-census";
 import {
   isSoftwareRendererLabel,
   softwareWarningText,
@@ -383,7 +380,6 @@ import {
 import {
   EXPORT_MODAL_SLOW_PREDICTION_MS,
   createExportProgress,
-  formatRenderPercent,
 } from "./export-progress";
 import type { ExportRun } from "./export-progress";
 import { createExportWait } from "./export-wait";
@@ -431,7 +427,6 @@ import {
   type OfflineEncoderSession,
 } from "./video-encode";
 import { createResolutionGovernor } from "./resolution-governor";
-import { createRenderTierScheduler } from "./render-tier";
 import {
   addTransform,
   appendXaosBlock,
@@ -1154,34 +1149,31 @@ async function main(): Promise<void> {
   // it survives across the idle frames in between — reset only when a
   // restore actually fires or governing stops.
   let lastRenderedFrameAtMs: number | null = null;
-  // Surface-mode interaction tier: cheap preview traces while the view is
-  // moving, one full-quality settle frame once it parks. Owns the surface
-  // render's cost outright — the resolution governor takes its flame-style
-  // restore path there (see governResolution).
-  const surfaceRenderTier = createRenderTierScheduler();
-  // Whether the settle target holds a COMPLETED full-quality frame for the
-  // CURRENT (uninvalidated) view — the recorder's parked repaints re-present
-  // it instead of re-tracing seconds of identical pixels. Any
-  // invalidation clears it.
-  let surfaceSettled = false;
-  // Exact status tally belonging to surfaceSettled on the compute arm. The
-  // WebGL arm retains its equivalent in FractalScene beside its readback.
-  let surfaceComputeSettledRayCensus: SurfaceRayCensus | null = null;
-  let surfaceLightingVisibility: { exhausted: number; invalid: number } | null =
-    null;
-  // A settle verdict the tier scheduler fired while a preview strip job was
-  // still mid-flight: held here until the preview completes, then
-  // begun. A fresh invalidation supersedes it.
-  let surfaceSettlePending = false;
-  // The WebGL compile gate owes the session its first traced frame: the
-  // gate's one-shot scene.invalidate() can be consumed by another draw
-  // before the tier clock reads it — 2ca508b's race, on the fallback arm
-  // — and on a re-enter after a failed compute create() the entry glide
-  // has already spent itself, so no camera motion follows to mask the
-  // loss. OR'd into the tier read until the preview actually traces; the
-  // tier answers "preview" to any invalidated frame, so one surviving
-  // read is a guaranteed first frame.
-  let surfaceWebglPreviewPending = false;
+  // Surface's pictures: a quick one while the view moves, the finished one once
+  // it rests. That sees to what they cost, so the resolution governor only
+  // restores there (see governResolution).
+  const surfaceFrames = new SurfaceFrames({
+    scene,
+    ui,
+    facts: () => surfaceFacts,
+    active: surfaceActive,
+    inGlass: () => surfacePresentationMode === "glass",
+    hasFirstFrame: () => surfaceSession.hasFirstFrame,
+    samples: effectiveSurfaceSettleSamples,
+    recording: () => recorderActive,
+    fadingIn: () => legDip !== null,
+    viewMovedAside: () => sceneRightInset > 0,
+    swapDue: surfaceBlockSwapDue,
+    nextFrame: () => new Promise(requestAnimationFrame),
+    onFinished: ({ realLight, wallMs, width, height }) => {
+      if (surfacePresentationMode === "glass")
+        noteRenderProgress("glass", 1, 1);
+      realLightPixelMs = realLight ? wallMs / (width * height) : null;
+      syncClipNotes();
+    },
+    onBroken: () => reenterWithoutSurfaceCompute("failed"),
+    showError: showRenderError,
+  });
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {
       recorderActive = recording;
@@ -1509,10 +1501,10 @@ async function main(): Promise<void> {
   // like autoMotion above, never the share URL; absent = never chosen =
   // previews on. Both engines honor it — the compute and strip paths share
   // the same two-tier choreography.
-  let surfacePreviewsEnabled = viewerPrefs.surfacePreview !== false;
+  surfaceFrames.previews = viewerPrefs.surfacePreview !== false;
   // Programmatic `checked` writes fire no change event, so this seed cannot
   // re-enter the handler (which would re-save the pref at boot).
-  ui.setSurfacePreviewToggle(surfacePreviewsEnabled);
+  ui.setSurfacePreviewToggle(surfaceFrames.previews);
   // Light guides over Surface and Solid renders: per browser, off until asked.
   let lightMarkers = viewerPrefs.lightMarkers === true;
   ui.setLightMarkersToggle(lightMarkers);
@@ -2301,7 +2293,7 @@ async function main(): Promise<void> {
     if (
       state.renderMode !== "surface" ||
       surfaceCompileToken !== block.sessionToken ||
-      surfaceComputeRenderer !== null
+      surfaceFrames.compute.renderer !== null
     ) {
       return;
     }
@@ -2709,7 +2701,7 @@ async function main(): Promise<void> {
         estimator: error instanceof Error ? error.message : String(error),
       };
     }
-    const renderer = surfaceComputeRenderer;
+    const renderer = surfaceFrames.compute.renderer;
     const built = frame.built;
     const mismatch =
       renderer !== null
@@ -2745,7 +2737,8 @@ async function main(): Promise<void> {
     const from = state;
     const launch = surfaceLegLaunch(from, next, {
       computeAvailable: surfaceComputeAvailable(),
-      engine: () => (surfaceComputeRenderer === null ? "webgl" : "compute"),
+      engine: () =>
+        surfaceFrames.compute.renderer === null ? "webgl" : "compute",
       session: block.session,
       // The last leg's arrival is this one's departure: one build.
       endFrame: (session, end) =>
@@ -2990,7 +2983,7 @@ async function main(): Promise<void> {
       frame.materials,
     );
     if (gates !== null) return gates;
-    const renderer = surfaceComputeRenderer;
+    const renderer = surfaceFrames.compute.renderer;
     const refused =
       renderer !== null
         ? (renderer.setSystem(surfaceBlockComputeSystem(session, frame)) ??
@@ -3095,21 +3088,11 @@ async function main(): Promise<void> {
    * clock alone drew nothing for a whole leg. A compute preview of it ends the
    * wait early, as quick as real light's are. */
   function surfaceBlockSwapUndrawn(now: number): boolean {
-    const renderer = surfaceComputeRenderer;
-    if (surfaceComputeShowsTarget(renderer)) return false;
+    const { compute } = surfaceFrames;
+    if (compute.showsTarget) return false;
     return (
       now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS ||
-      (renderer !== null && surfaceComputePreviewFlight)
-    );
-  }
-
-  /** Whether a compute preview has shown the system the session has now. */
-  function surfaceComputeShowsTarget(
-    renderer: SurfaceComputeRenderer | null,
-  ): boolean {
-    return (
-      renderer !== null &&
-      surfaceComputePreviewRevision === renderer.targetRevision
+      (compute.renderer !== null && compute.previewInFlight)
     );
   }
 
@@ -3119,7 +3102,7 @@ async function main(): Promise<void> {
     return (
       surfaceMotionBlock?.leg?.entering === null &&
       offlineExport === null &&
-      surfaceComputeShowsTarget(surfaceComputeRenderer)
+      surfaceFrames.compute.showsTarget
     );
   }
 
@@ -3554,8 +3537,8 @@ async function main(): Promise<void> {
           // task-crossing awaits happen here, and tickRender's force paint
           // stays the final synchronous act before the encode (the
           // drawing-buffer/composite rule in OfflineExportDeps).
-          if (surfaceActive() && surfaceComputeRenderer) {
-            await ensureSurfaceComputeForceFrame();
+          if (surfaceActive() && surfaceFrames.compute.renderer) {
+            await surfaceFrames.compute.drawClipFrame();
           }
           tickRender(frameNowMs, true);
         },
@@ -3825,7 +3808,7 @@ async function main(): Promise<void> {
     // itself), and the flag self-heals at the unwind exactly as the
     // capture's does.
     const holdsSurfaceTracer = surfaceMode;
-    if (holdsSurfaceTracer) surfaceCaptureFlight = true;
+    if (holdsSurfaceTracer) surfaceFrames.captureHeld = true;
     lastProjectionSnapshot = null;
     let running = true;
     let stopWaiter: (() => void) | null = null;
@@ -3981,23 +3964,7 @@ async function main(): Promise<void> {
           // tickRender's own tier/force branches, so the driver paints
           // directly.
           if (surfaceSession.hasFirstFrame) {
-            if (surfaceComputeRenderer) {
-              // The compute force frame traces and presents (the canvas
-              // blit is inside ensureSurfaceComputeForceFrame's present).
-              await ensureSurfaceComputeForceFrame();
-            } else {
-              // The WebGL tracer's full-tier frame, synchronously — the
-              // tier gate's force arm, run directly (the claim would
-              // otherwise suppress this branch in tickRender). The live
-              // picture is NOT abandoned first: the frame does that itself,
-              // once it has priced itself from what the last full one cost.
-              // Without that cost the price came from the last preview, and
-              // one of 57x38 pixels, nearly all waiting, had a 0.1 s frame
-              // refused as "~3 min of GPU time".
-              surfaceSettled = false;
-              surfaceSettlePending = false;
-              scene.renderSurface("full");
-            }
+            await surfaceFrames.drawClipFrame();
           } else {
             // The first-frame gap: the explorer view shows (the flag
             // doesn't gate this branch in tickRender).
@@ -4076,7 +4043,7 @@ async function main(): Promise<void> {
       sceneRightInset = panelInsetTarget();
       scene.setRightInset(sceneRightInset);
       if (holdsSurfaceTracer) {
-        surfaceCaptureFlight = false;
+        surfaceFrames.captureHeld = false;
         // The clip's frames were forced renders at advancing poses, and
         // the tracer claim suppressed the tier branches that would have
         // recorded each invalidation — so after the unwind the tier clock
@@ -4636,7 +4603,7 @@ async function main(): Promise<void> {
   /** Push the live 4D view to the Surface slice tracer, unless a capture
    * owns its uniforms (tickRender's 4D surface branch says why). */
   function pushSurface4View(): void {
-    if (surfaceCaptureFlight) return;
+    if (surfaceFrames.captureHeld) return;
     scene.setSurface4View(
       fourDView.matrix(),
       // A block's leg can install a system larger than the cloud the slice
@@ -7182,116 +7149,6 @@ async function main(): Promise<void> {
   } else if (glassAdapterAvailable) {
     bootProbe = probeGlassAdapter();
   }
-  let surfaceComputeRenderer: SurfaceComputeRenderer | null = null;
-  // Latest-wins preview coalescing: `pending` latches every invalidation,
-  // the single driver loop re-checks it after each completed frame — a
-  // drag presents previews at whatever rate frames finish, each with the
-  // freshest camera, instead of restarting (and never finishing) per rAF.
-  let surfaceComputePreviewFlight = false;
-  /** The {@link SurfaceComputeRenderer.targetRevision} the last presented
-   * preview drew. */
-  let surfaceComputePreviewRevision = -1;
-  let surfaceComputePreviewPending = false;
-  // The preview in flight is the unbudgeted COMPLETION pass — the one preview
-  // frame that can outlive an invalidation, so the kick path cancels it
-  // explicitly instead of waiting out a wall budget.
-  let surfaceComputePreviewCompleting = false;
-  let surfaceComputeSettleFlight = false;
-  // Memo key of the last completed offline-export force frame: dwell
-  // frames re-present it instead of re-tracing seconds of identical
-  // pixels (the strip path re-traces per frame — affordable there only
-  // because affine systems are cheap; a fold settle is not).
-  let surfaceComputeForceKey: string | null = null;
-  // Fraction of the in-flight compute SETTLE's rays fully resolved (the
-  // progress row's compute-path feed — null outside a settle, so the row
-  // hides exactly like the strip path's idle state).
-  let surfaceComputeSettleProgress: number | null = null;
-  /**
-   * Samples per pixel the compute SETTLE traces. Previews stay at 1 — a
-   * preview exists to be cheap, and its whole job is to be replaced.
-   *
-   * WHY IT IS ON BY DEFAULT, with no setting to turn it off. Pass 0 is the
-   * pre-supersampling settle exactly — same rays, same wall, same image,
-   * and it presents its partials the way it always did — so nothing a
-   * user had before arrives later or looks different. Every pass after it only
-   * refines, presents when it lands, and dies the instant the camera moves
-   * (the renderer's own token). So the cost is paid only by a parked view,
-   * which is the one case where the extra quality is what the user is
-   * waiting for, and the progress row discloses the passes as they run
-   * rather than guessing at anyone's patience (the no-automatic-give-up
-   * line).
-   *
-   * EIGHT, not sixteen: 16 spp was measured removing 67-73% of the
-   * impulse rate, but its own coverage curve is steepest early — the
-   * distribution's tail is what the last doublings buy — and eight keeps a
-   * settle's total wall inside the same order of magnitude as the frame the
-   * user already waited for.
-   */
-  /**
-   * Below this fraction of a settle's rays hitting anything, the session
-   * says so. NOT zero, which was the second cut's mistake and would
-   * essentially never fire: the marcher accepts a hit at `uAcceptPixelEps`
-   * — the settle frame's pixel footprint, far coarser than any analytic
-   * epsilon — so a few rays catch even a system scaled so hard that every
-   * orbit escapes on its first pass.
-   *
-   * MEASURED at the entry pose, 1024x640 = 655360 rays. The nine shipped
-   * Escape-time presets hit 32752-67313 rays (5.0-10.3%), the thinnest of
-   * them being `mandelboxRings`, which is a DUST of filaments with no
-   * measurable volume at all. A Mandelbox pre-scaled by 8, whose set is
-   * degenerate, hits 126 (0.019%). That is a ~260x gap, and this sits in
-   * it: 50x below the thinnest real object, 5x above the degenerate one.
-   * At 655360 rays it means "fewer than 655 pixels", which is dust on a
-   * backdrop rather than a picture.
-   */
-  const SURFACE_BLANK_HIT_FRACTION = 0.001;
-  // Which of those passes is in flight (1-based), for the row's trailing
-  // detail token — null outside a settle, and left null through pass 1, so
-  // an ordinary settle's row reads exactly as it did before supersampling.
-  let surfaceComputeSettleSample: number | null = null;
-  let surfaceComputeSettleSamples = effectiveSurfaceSettleSamples();
-  // The same for the preview loop's COMPLETION pass. Separate field rather
-  // than a phase-tagged one, because the two loops overlap for exactly as
-  // long as a superseded settle takes to notice its cancel(): a shared field
-  // would let that settle's teardown null the fresh preview's coverage. The
-  // preview wins that tie in the row — it is the trace still running.
-  let surfaceComputePreviewProgress: number | null = null;
-  // A Save-PNG capture owns the surface tracer. Both engines yield
-  // mid-capture now, so the rAF loop runs DURING an export — and every path
-  // below would fight it: the compute arms all open with renderer.cancel(),
-  // and the strip arms would re-size the target being drained and overwrite
-  // the frozen full-tier uniforms. Everything that touches the tracer stands
-  // aside on this flag, which is what lets a multi-minute export survive its
-  // own responsiveness.
-  let surfaceCaptureFlight = false;
-  // So does the lookup of the place that a click asks for, for a moment
-  // (surfacePlaceAt).
-  let surfaceFocusLookup = false;
-
-  // Preview frames carry a wall budget so a rung too heavy for this
-  // device still completes (truncated — untraced rays show backdrop),
-  // presents, and SAMPLES: the governor's panic path then drops the rung.
-  // Without it, continuous motion could cancel every over-heavy preview
-  // before a single measurement existed and the ladder would never learn.
-  //
-  // It is a MEASUREMENT device and nothing more. A truncated frame is a
-  // verdict about the rung, never a verdict about the pose: when the ladder
-  // has no cheaper rung left and no invalidation is waiting, the loop re-runs
-  // the frame UNBUDGETED and lets it finish — see
-  // runSurfaceComputePreviewLoop's completion pass. Budgeting the last
-  // preview of a parked session is the automatic give-up that was removed
-  // from the WebGL tier, and on a Firefox-class adapter (~10-20x slower
-  // WebGPU) it was every preview of every fold session.
-  const SURFACE_COMPUTE_PREVIEW_BUDGET_MS = 2000;
-  /** A preview in real light has no wall budget: it is never cut short, and
-   * says how far it is once it has taken this long, in ms. */
-  const SURFACE_PREVIEW_TELL_MS = 1000;
-
-  // Progress cadence for an EXPORT-scale compute frame: twice the renderer's
-  // live default, because each tick pays a full-frame readback and an export
-  // is 1-16x the live frame's pixels. The modal discloses coverage, not the
-  // instantaneous rate — a second between updates reads the same.
-  const SURFACE_COMPUTE_EXPORT_PROGRESS_MS = 1000;
 
   // How long nextPaint() waits on rAF before starting the work anyway Long
   // enough for a real compositor frame at 60Hz, short enough that a hidden
@@ -7340,7 +7197,7 @@ async function main(): Promise<void> {
   function realLightRefusal(): RealLightRefusal | null {
     if (!surfaceComputeAvailable()) return "webgpu";
     if (!surfaceActive()) return null;
-    if (surfaceRealLightFailed) return "failed";
+    if (surfaceFacts.realLightFailed) return "failed";
     return scene.surfaceSessionMaterials?.optics === true ? "glass" : null;
   }
 
@@ -7354,32 +7211,9 @@ async function main(): Promise<void> {
     );
   }
 
-  /** Draw the parked view again under the document's new light. */
-  function restartSurfaceLight(): void {
-    surfaceComputeRenderer?.cancel();
-    surfaceComputeForceKey = null;
-    surfaceSettled = false;
-    surfaceComputeSettledRayCensus = null;
-    surfaceLightingVisibility = null;
-    surfaceSettlePending = false;
-    scene.abandonSurfaceSettle();
-    scene.abandonSurfacePreview();
-    scene.setSurfaceParams(state.surface);
-    scene.invalidate();
-  }
-
   function teardownSurfaceCompute(): void {
-    surfaceComputeRenderer?.destroy();
-    surfaceComputeRenderer = null;
-    surfaceComputePreviewPending = false;
-    surfaceComputePreviewCompleting = false;
-    surfaceComputeSettleFlight = false;
-    surfaceComputeForceKey = null;
-    surfaceComputeSettleProgress = null;
-    surfaceComputePreviewProgress = null;
-    surfaceComputeSettledRayCensus = null;
-    surfaceLightingVisibility = null;
-    surfaceRealLightFailed = false;
+    surfaceFrames.compute.end();
+    surfaceFacts.realLightFailed = false;
     realLightPixelMs = null;
     syncClipNotes();
     scene.exitSurfaceComputeSession();
@@ -7399,7 +7233,7 @@ async function main(): Promise<void> {
       );
       return;
     }
-    const compute = surfaceComputeRenderer;
+    const compute = surfaceFrames.compute.renderer;
     if (compute !== null && compute.software) {
       ui.setSoftwareRendererNote(
         softwareWarningText(
@@ -7411,9 +7245,6 @@ async function main(): Promise<void> {
     }
     ui.setSoftwareRendererNote(null);
   }
-
-  /** Real light broke down on this session's device. */
-  let surfaceRealLightFailed = false;
 
   // The compute path's first-frame gate — the compile gate's twin, one
   // async resource over: device + pipeline instead of a GLSL link. Same
@@ -7492,7 +7323,7 @@ async function main(): Promise<void> {
           renderer.destroy();
           return;
         }
-        surfaceComputeRenderer = renderer;
+        surfaceFrames.compute.begin(renderer);
         // What this device can allocate for ONE frame: the scene sizes every
         // frame it asks for against it — the live pane fits under it, a
         // capture tiles under it. Only knowable now, since the enters above
@@ -7509,15 +7340,15 @@ async function main(): Promise<void> {
         );
         updateSoftwareRendererNote();
         renderer.onRealLightFailed = () => {
-          if (surfaceComputeRenderer !== renderer) return;
-          surfaceRealLightFailed = true;
+          if (surfaceFrames.compute.renderer !== renderer) return;
+          surfaceFacts.realLightFailed = true;
           scene.failSurfaceRealLight();
           refreshUi();
         };
         if (scene.surfaceRealLight)
           renderer.prepareRealLight(fourDView.sliceThickness > 0);
         renderer.onLost = () => {
-          if (surfaceComputeRenderer !== renderer) return;
+          if (surfaceFrames.compute.renderer !== renderer) return;
           console.warn(
             "Surface compute device lost; re-entering via the WebGL tracer.",
           );
@@ -7530,20 +7361,7 @@ async function main(): Promise<void> {
           noteRenderProgress("surface", 1, 1);
         else notifyRenderSignal();
         scene.invalidate();
-        // First frame without waiting for a camera nudge: entry invalidations
-        // (the escape branch's framing glide included) fire while create() is
-        // still in flight, where the preview kick no-ops for want of a
-        // renderer, and the one-shot invalidate above can be consumed by the
-        // scene's own draw before the tier clock reads it — so a session
-        // could sit blank until the next camera motion. Kick directly now
-        // that the renderer exists; the preview loop's latest-wins coalescing
-        // makes a redundant kick free, and the tier clock's settle follows as
-        // usual. Previews off: arm the settle directly instead — an entry IS
-        // a parked view, and the pending latch is exactly as un-losable as
-        // the kick (surfaceComputeTick consumes it, and a glide's
-        // invalidations supersede it through the same latch).
-        if (surfacePreviewsEnabled) kickSurfaceComputePreview();
-        else surfaceSettlePending = true;
+        surfaceFrames.drawFirst();
       })
       .catch((error: unknown) => {
         if (token !== surfaceCompileToken || !surfaceActive()) {
@@ -7566,534 +7384,6 @@ async function main(): Promise<void> {
             : "failed",
         );
       });
-  }
-
-  function kickSurfaceComputePreview(): void {
-    surfaceComputePreviewPending = true;
-    if (surfaceComputePreviewFlight) {
-      // The completion pass is the one preview frame with no wall budget, so
-      // a fresh invalidation cannot simply wait it out — supersede it here
-      // and let the loop pick the new pose up on its next turn. Budgeted
-      // frames are deliberately left alone: they resolve within
-      // SURFACE_COMPUTE_PREVIEW_BUDGET_MS anyway, and cancelling one would
-      // throw away the governor sample the ladder needs most while the view
-      // is moving.
-      if (surfaceComputePreviewCompleting) surfaceComputeRenderer?.cancel();
-      return;
-    }
-    void runSurfaceComputePreviewLoop();
-  }
-
-  /**
-   * The compute path's preview driver: one frame per invalidation,
-   * latest-wins — plus the COMPLETION pass, the frame that runs with NO
-   * wall budget when the ladder has nothing cheaper left and the view has
-   * parked.
-   *
-   * Why the pass exists: {@link SURFACE_COMPUTE_PREVIEW_BUDGET_MS} cuts a
-   * preview the device cannot afford so the governor gets a sample and
-   * drops a rung. At the FLOOR rung there is no drop to make, so a
-   * truncated floor frame used to be the preview's last word — the loop
-   * drained, the settle fired, and the user was handed a mostly-backdrop
-   * pane and a multi-minute full render nobody asked for. That is the
-   * automatic give-up that was removed from the WebGL tier and replaced by
-   * a Skip button, and on a Firefox-class adapter (~10-20x slower WebGPU)
-   * it was EVERY preview of every fold session. So the truncated frame
-   * stays an intermediate paint, and the pass re-runs the same rung to
-   * completion: progressive presents as rays resolve, honest coverage in
-   * the progress row, and the Skip button live throughout for the user who
-   * would rather have the settle now.
-   *
-   * Dropping the budget costs no safety: every submission the renderer
-   * makes is bounded by its own measured pass sizing (the i915 watchdog
-   * discipline in surface-compute.ts), which is what keeps the equally
-   * unbudgeted SETTLE safe — the wall budget only ever decided when to
-   * stop, never how big a piece of work to send. And the pass is nearly
-   * free against what follows it: the floor rung traces ~200x fewer rays
-   * than the full frame, at a shallower depth clamp. MEASURED on the
-   * reporter's case (Firefox 151 WebGPU, 1920x1057, 20-map Menger + fold
-   * lens + balloon): two 2.1s truncated floor previews resolving 5% of
-   * their rays, then a completion pass that resolved all 9916 in 13.8s
-   * and disclosed 3.9% -> 97% while it did — where the settle behind it
-   * was still at 48% after 179s. ~4% of the wall, for the only whole
-   * image the user sees in the first several minutes.
-   */
-  async function runSurfaceComputePreviewLoop(): Promise<void> {
-    const renderer = surfaceComputeRenderer;
-    if (!renderer) {
-      surfaceComputePreviewPending = false;
-      return;
-    }
-    surfaceComputePreviewFlight = true;
-    // Latched by a truncated frame the governor could not answer with a
-    // cheaper rung: the loop's one reason to render again with no fresh
-    // invalidation behind it.
-    let completionDue = false;
-    try {
-      // A loop already in flight when a capture starts would resume from its
-      // await and cancel the export; leave `pending` latched — a >1x
-      // capture's ratio restore raises an invalidation that re-kicks it, a
-      // mid-capture pose change stays latched in scene.needsRender (the
-      // capture tick never clears it), and a 1x capture raises nothing by
-      // design but presents its own full-detail frame of the same pose in
-      // place of the interrupted preview.
-      while (
-        (surfaceComputePreviewPending || completionDue) &&
-        !surfaceCaptureFlight &&
-        !surfaceFocusLookup
-      ) {
-        if (surfaceBlockSwapDue()) {
-          await new Promise(requestAnimationFrame);
-          continue;
-        }
-        // An invalidation outranks a due completion: the pose that frame
-        // would have completed is stale, and the fresh one gets the
-        // budgeted (measuring) treatment like any other.
-        const completing = !surfaceComputePreviewPending;
-        surfaceComputePreviewPending = false;
-        completionDue = false;
-        if (surfaceComputeRenderer !== renderer) return;
-        // Supersede whatever is in flight — a stale settle or an older
-        // preview; latest wins, exactly the cloud generator's slot rule.
-        renderer.cancel();
-        const spec = scene.surfaceComputeFrameSpec("preview");
-        const revision = renderer.targetRevision;
-        const t0 = performance.now();
-        surfaceComputePreviewCompleting = completing;
-        const frame = await renderer.renderFrame(spec, {
-          motion: "live",
-          ...(completing
-            ? {
-                // Unbudgeted, so it discloses and paints like the settle:
-                // each present replaces the pane with this pass's partial
-                // (unresolved rays read as their seeded backdrop), and the
-                // ray tallies feed "Preview · WebGPU N%" + the Skip
-                // button through syncSurfaceProgress.
-                onHeldProgress: (done, total) => {
-                  surfaceComputePreviewProgress =
-                    total > 0 ? done / total : null;
-                },
-                lightOnly: scene.surfaceExposed,
-                onProgress: (pixels, layers, done, total, light) => {
-                  if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
-                    return;
-                  }
-                  scene.presentSurfaceComputeFrame(
-                    pixels,
-                    spec.width,
-                    spec.height,
-                    layers,
-                    spec,
-                    { light },
-                  );
-                  surfaceComputePreviewProgress =
-                    total > 0 ? done / total : null;
-                },
-              }
-            : {
-                lightOnly: scene.surfaceExposed,
-                budgetMs: SURFACE_COMPUTE_PREVIEW_BUDGET_MS,
-                ...(spec.realLight
-                  ? {
-                      onHeldProgress: (done, total) => {
-                        if (performance.now() - t0 > SURFACE_PREVIEW_TELL_MS)
-                          surfaceComputePreviewProgress = done / total;
-                      },
-                    }
-                  : {}),
-                // A glass frame whose every ray has had its slot is down to
-                // its serial tail; a waiting pose gains nothing from it.
-                endTail: () => surfaceComputePreviewPending,
-              }),
-        });
-        surfaceComputePreviewCompleting = false;
-        surfaceComputePreviewProgress = null;
-        if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
-          return;
-        }
-        if (frame) {
-          scene.presentSurfaceComputeFrame(
-            frame.pixels,
-            frame.width,
-            frame.height,
-            frame.layers,
-            spec,
-            { light: frame.light },
-          );
-          surfaceComputePreviewRevision = revision;
-          // The completion pass feeds the governor NOTHING: it is by
-          // construction the frame that did not fit, measured under a
-          // regime (no budget, parked view) the interactive ladder never
-          // renders in. Its seconds-to-minutes cost would only pin the EMA
-          // high and hold the rung down long after the pose it belonged to
-          // is gone.
-          // A glass preview cut in its transport's SERIAL TAIL (every ray
-          // already had its slot) is not a verdict on the rung: that tail
-          // is the frame's longest traces, the same length at any raster,
-          // and a smaller rung only starts cold again (measured: the 3D
-          // glass starter's 480x270 first preview cut at 2s, the drop to
-          // 112x63 still took 0.86s). A YIELDED frame ended for a waiting
-          // pose, and its wall up to the tail is the rung's own work, so it
-          // samples as a whole frame. A BUDGET cut feeds the governor
-          // nothing and, parked, takes the completion pass at its own rung,
-          // where the pool's pending prediction makes it warm.
-          const tailCut = frame.truncated
-            ? frame.transport?.tailCut
-            : undefined;
-          const tailBound = !completing && tailCut !== undefined;
-          // A faded preview is several frames. The rung is judged on one of
-          // them: most of a small frame is round trips no smaller raster
-          // buys back, so charging it for all of them only made the drag
-          // coarse (MEASURED, RX 7900 XTX, dragging the Menger sponge with one
-          // faded map: 250 ms a preview at 77x49, 300 ms at 242x154).
-          // Real light's control looks for that by itself, and is told of the
-          // picture's own time alone: the first one of a move also waits for
-          // the last job of the finished picture it interrupts.
-          const rungMs = spec.realLight
-            ? frame.wallMs
-            : (performance.now() - t0) / (frame.opacityStates ?? 1);
-          if (tailBound && tailCut === "yielded")
-            scene.sampleSurfaceComputeCost(rungMs, false);
-          if (
-            tailBound &&
-            tailCut === "budget" &&
-            !surfaceComputePreviewPending
-          )
-            completionDue = true;
-          if (!completing && !tailBound) {
-            const dropped = scene.sampleSurfaceComputeCost(
-              rungMs,
-              frame.truncated,
-              frame.realLight?.fixedMs,
-            );
-            if (frame.truncated) {
-              // A truncated preview that just dropped the rung must be
-              // RE-RUN: a parked entry has no further invalidations coming,
-              // so without this re-kick the panic verdict would fire after
-              // the session's last preview and the pane would hold the
-              // truncated frame's backdrop until the full settle lands
-              // (measured 45s of black on Firefox's ~10-20x slower WebGPU
-              // where Chrome's preview completes in 0.4s). At the dropped
-              // rung the re-run usually completes inside the same wall budget
-              // and paints real content, which the pane holds until the
-              // settle presents over it.
-              //
-              // No drop means the floor rung (any truncation panics, and
-              // panic saturates there), so the ladder has answered as far
-              // as it can — the completion pass takes it from here, which
-              // is also why this cannot loop: `completing` frames are
-              // never truncated and never sampled.
-              if (dropped !== null) surfaceComputePreviewPending = true;
-              else completionDue = true;
-            }
-          }
-          console.debug(
-            `Surface compute preview ${String(frame.width)}x${String(frame.height)}: ` +
-              `${frame.wallMs.toFixed(0)}ms wall, ${String(frame.passes)} passes` +
-              `${frame.truncated ? (tailBound ? ` (transport tail ${tailCut})` : " (truncated)") : completing ? " (completion)" : ""}, ` +
-              `hit ${String(frame.counts.hit)} / miss ${String(frame.counts.miss)} / ` +
-              `exhausted ${String(frame.counts.exhausted)} / active ${String(frame.counts.active)}`,
-          );
-        }
-      }
-    } catch (error: unknown) {
-      // renderFrame never rejects — the renderer catches every internal
-      // failure itself (a latched device loss and a deliberate destroy
-      // included: those resolve null as cancellations, and the session's
-      // onLost owns the recovery) — so what reaches this catch is the loop
-      // body's own arithmetic throwing: spec assembly, the present, the
-      // console line. That used to escape the `void` call at the kick site
-      // as an unhandled rejection, its frame silently dropped. Log it, and
-      // only while this renderer still owns the session — a replaced
-      // renderer means a superseded frame, which the body's own staleness
-      // checks also return silently on. No re-entry here: the settle that
-      // follows the same persistent failure owns the block-and-reenter
-      // recovery, and a transient one self-heals on the next kick (the
-      // finally below clears the flight flags either way).
-      if (surfaceComputeRenderer !== renderer) return;
-      console.warn("Surface compute preview failed unexpectedly.", error);
-    } finally {
-      surfaceComputePreviewFlight = false;
-      surfaceComputePreviewCompleting = false;
-      surfaceComputePreviewProgress = null;
-      // A session that began while this loop wound down asked for its first
-      // preview, and found the loop still taken.
-      if (surfaceComputePreviewPending && surfaceComputeRenderer !== renderer)
-        void runSurfaceComputePreviewLoop();
-    }
-  }
-
-  async function runSurfaceComputeSettle(): Promise<void> {
-    const renderer = surfaceComputeRenderer;
-    if (
-      !renderer ||
-      surfaceComputeSettleFlight ||
-      surfaceCaptureFlight ||
-      surfaceFocusLookup
-    )
-      return;
-    surfaceComputeSettleFlight = true;
-    surfaceComputeSettledRayCensus = null;
-    surfaceLightingVisibility = null;
-    surfaceComputeSettleSamples = effectiveSurfaceSettleSamples();
-    try {
-      renderer.cancel();
-      const spec = scene.surfaceComputeFrameSpec("full");
-      const frame = await renderer.renderFrame(spec, {
-        // The settle is the one frame worth supersampling — it is what a
-        // parked view finally shows, and the escape-time objects' speckle
-        // is sub-pixel structure no march budget or viewport reaches.
-        // Pass 0 is the pre-supersampling settle exactly.
-        samples: surfaceComputeSettleSamples,
-        lightOnly: scene.surfaceExposed,
-        // Progressive presents: a full-resolution fold settle is tens of
-        // seconds of bounded passes — the image develops on screen
-        // (resolved rays shade in, unresolved ones keep backdrop) instead
-        // of parking on the last preview. An invalidation cancels via the
-        // preview loop's cancel() and this resolves null.
-        onHeldProgress: (done, total) => {
-          if (surfaceComputeRenderer === renderer)
-            surfaceComputeSettleProgress = total > 0 ? done / total : null;
-        },
-        onProgress: (pixels, layers, done, total, light) => {
-          if (surfaceComputeRenderer === renderer && surfaceActive()) {
-            scene.presentSurfaceComputeFrame(
-              pixels,
-              spec.width,
-              spec.height,
-              layers,
-              spec,
-              { light },
-            );
-            surfaceComputeSettleProgress = total > 0 ? done / total : null;
-            // Which supersampling pass this coverage belongs to. `done`
-            // spans the whole job, so the pass is just which N-th of it we
-            // are in — floored, 1-based, and clamped because the final
-            // present lands exactly on the end.
-            surfaceComputeSettleSample =
-              total > 0
-                ? Math.min(
-                    surfaceComputeSettleSamples,
-                    Math.floor((done / total) * surfaceComputeSettleSamples) +
-                      1,
-                  )
-                : null;
-          }
-        },
-      });
-      if (surfaceComputeRenderer !== renderer || !surfaceActive()) {
-        return;
-      }
-      if (frame) {
-        scene.presentSurfaceComputeFrame(
-          frame.pixels,
-          frame.width,
-          frame.height,
-          frame.layers,
-          spec,
-          { light: frame.light },
-        );
-        // The empty-set notice, second cut. The FIRST completed settle of a
-        // session is the honest place to say "there is nothing here", and
-        // its own hit count is the honest evidence: a frame that drew
-        // essentially nothing at the entry pose IS blank, by the renderer's
-        // own arithmetic, so this cannot disagree with what the user is
-        // looking at.
-        //
-        // The first cut asked `probeEscapeFill` instead, before rendering,
-        // and that was the wrong instrument: it samples the bailout ball's
-        // VOLUME, and an escape-time set is often a thin fractal with
-        // essentially none. The shipped `mandelboxRings` preset reads
-        // 0.0000% fill at 65536 samples and renders ~38k surface hits —
-        // a dust of filaments. The probe was right; the question was wrong.
-        //
-        // FIRST settle only, because after that the camera has moved and a
-        // blank frame means "you navigated into a void", which is a
-        // different sentence. At entry the session has just glided to frame
-        // the bounding ball (see fitToBounds above), so the whole object is
-        // in view and zero hits means there is no object.
-        //
-        // BOTH ENGINES ANSWER THIS. This arm counts ray STATUSES the
-        // kernel already reports; the WebGL strip arm decodes the terminal
-        // status its tracer writes into alpha, in the readback the strip
-        // arm's supersampling accumulator already pays for (`scene.ts`'s
-        // `surfaceRayCensus`, fired from tickRender). Same fraction
-        // of the same settle frame, and `plane` counts as drawn on both —
-        // a fallback session used to render an empty set in silence, which
-        // was the notice's original complaint surviving inside its own fix.
-        const firstSettle = !surfaceSettled;
-        surfaceSettled = true;
-        if (surfacePresentationMode === "glass")
-          noteRenderProgress("glass", 1, 1);
-        const drawn = frame.counts.hit + frame.counts.plane;
-        const rays = frame.width * frame.height;
-        surfaceLightingVisibility = frame.lightingVisibility ?? null;
-        surfaceComputeSettledRayCensus = exactSurfaceRayCensus(
-          rays,
-          drawn,
-          frame.counts.miss,
-          frame.counts.exhausted,
-          frame.exhaustedIndices,
-        );
-        if (
-          firstSettle &&
-          surfaceFacts.blankNotice &&
-          !frame.truncated &&
-          rays > 0 &&
-          drawn / rays < SURFACE_BLANK_HIT_FRACTION
-        ) {
-          surfaceFacts.blankNotice();
-        }
-        const { realLight } = frame;
-        realLightPixelMs = realLight ? frame.wallMs / rays : null;
-        syncClipNotes();
-        console.debug(
-          `Surface compute settle ${String(frame.width)}x${String(frame.height)}: ` +
-            `${frame.wallMs.toFixed(0)}ms wall, ${String(frame.passes)} passes, ` +
-            `hit ${String(frame.counts.hit)} / miss ${String(frame.counts.miss)} / ` +
-            `exhausted ${String(frame.counts.exhausted)}` +
-            (realLight
-              ? `; real light: copy ${realLight.copyMs.toFixed(0)}ms, ` +
-                `view ${realLight.viewMs.toFixed(0)}ms, ` +
-                `light ${realLight.lightMs.toFixed(0)}ms, ` +
-                `longest job ${realLight.worstMs.toFixed(0)}ms (${realLight.worstJob})`
-              : ""),
-        );
-      }
-    } catch (error: unknown) {
-      // renderFrame never rejects — the renderer catches every internal
-      // failure itself (a latched device loss and a deliberate destroy
-      // included: those resolve null as cancellations, and the session's
-      // onLost owns the recovery) — so what reaches this catch is the loop
-      // body's own arithmetic throwing: spec assembly, the present, the
-      // ray census, the blank notice. That used to escape the `void` call
-      // in surfaceComputeTick as an unhandled rejection, the settle
-      // silently dropped — inconsistent with the create-failure contract,
-      // which falls back. Mirror the device-loss contract instead: latch
-      // the same one-way block ("failed") and re-enter, so the routing's
-      // fallback ladder runs — the WebGL tracer, or the toast-and-exit for
-      // compute-only shapes. The guards are onLost's own plus one:
-      // renderer identity means a replaced renderer already re-entered,
-      // and `renderer.lost` keeps a loss-driven failure from re-running
-      // the ladder onLost owns (a loss resolves frames null and fires the
-      // callback exactly once — a second block-and-reenter from here would
-      // be a duplicate). The finally below still clears the flight flags,
-      // so the flight latch self-heals as before.
-      if (surfaceComputeRenderer !== renderer || renderer.lost) return;
-      console.warn(
-        "Surface compute settle failed unexpectedly; re-entering via the WebGL tracer.",
-        error,
-      );
-      reenterWithoutSurfaceCompute("failed");
-    } finally {
-      surfaceComputeSettleFlight = false;
-      surfaceComputeSettleProgress = null;
-      surfaceComputeSettleSample = null;
-    }
-  }
-
-  // Offline-export force frames: trace the full-quality frame on the compute
-  // path's own async clock BEFORE tickRender(force) paints — the awaitable
-  // renderFrame dep — and memoize by view/params so the step's dwell frames
-  // re-present instead of re-tracing an identical settle per exported frame.
-  async function ensureSurfaceComputeForceFrame(): Promise<void> {
-    const renderer = surfaceComputeRenderer;
-    if (!renderer) return;
-    const spec = scene.surfaceComputeFrameSpec("full");
-    const key = surfaceComputeForceFrameKey(
-      spec,
-      surfaceFacts.sphereInversion,
-      surfaceFacts.sphairahedron,
-      renderer.targetRevision,
-    );
-    if (key === surfaceComputeForceKey) return;
-    renderer.cancel();
-    // Single-sampled on purpose: this is the OFFLINE VIDEO path, and its cost
-    // multiplies by the frame count — a clip is hundreds of these, where the
-    // live settle and the Save-PNG are one apiece. Motion also hides
-    // per-frame aliasing that a still cannot. Revisit if the exporter ever
-    // grows a quality tier to hang it on. In real light a camera position more
-    // costs little, and such a frame takes several.
-    const frame = await renderer.renderFrame(spec, {
-      motion: "clip",
-      lightOnly: scene.surfaceExposed,
-    });
-    if (!frame || surfaceComputeRenderer !== renderer) return;
-    scene.presentSurfaceComputeFrame(
-      frame.pixels,
-      frame.width,
-      frame.height,
-      frame.layers,
-      spec,
-      { light: frame.light },
-    );
-    surfaceComputeForceKey = key;
-  }
-
-  // Save-PNG while a compute surface session is live: trace at export size
-  // off-canvas — in device-sized bands — then present + read in one
-  // synchronous span (scene.captureSurfaceComputeFrame).
-  function captureSurfaceComputePng(
-    renderer: SurfaceComputeRenderer,
-    scale: number,
-    run: ExportRun,
-  ): Promise<ExportImage | null> {
-    return scene.captureSurfaceComputeFrame(scale, async (spec, tile) => {
-      // Cancel lands BETWEEN tiles as readily as inside one: the modal's
-      // onCancel supersedes the frame in flight, but the next tile would open
-      // a fresh one — an export that kept tracing after its own cancellation.
-      if (run.cancelled) return null;
-      renderer.cancel();
-      const t0 = performance.now();
-      const frame = await renderer.renderFrame(spec, {
-        // The engine-disclosure hook the live settle already uses,
-        // pointed at the export modal instead of the progress row. The
-        // partial pixels are deliberately ignored: the capture presents
-        // exactly once, at export pixel ratio, inside
-        // captureSurfaceComputeFrame's own present-and-read span, and a
-        // progressive present would fight that.
-        onProgress: (_pixels, _layers, done, total) => {
-          run.report(
-            total > 0 ? (tile.index + done / total) / tile.count : null,
-          );
-        },
-        onHeldProgress: (done, total) => {
-          run.report(
-            total > 0 ? (tile.index + done / total) / tile.count : null,
-          );
-        },
-        // Every tick costs a width*height*4 readback and an export traces
-        // 1-16x the live frame's rays, so halve the live cadence: the
-        // modal reads coverage, it doesn't need the live rate.
-        progressIntervalMs: SURFACE_COMPUTE_EXPORT_PROGRESS_MS,
-        // Neither seeded by the live pane nor the seed for it.
-        capture: true,
-        lightOnly: tile.lightOnly,
-        // A saved PNG gets the same supersampling the pane it was saved from
-        // does — the aliasing is scale-invariant (measured exponent
-        // -0.21..-0.36 against output resolution, where a sphere's perimeter
-        // law is -0.98), so exporting larger does not fix it and an unsampled
-        // export would be visibly worse than the screen it came from. The
-        // modal's coverage report already spans the passes (`done`/`total`
-        // are the whole job's), and Cancel still lands between them.
-        samples: effectiveSurfaceSettleSamples(),
-      });
-      if (frame) {
-        console.debug(
-          `Surface compute export tile ${String(tile.index + 1)}/${String(tile.count)} ` +
-            `${String(frame.width)}x${String(frame.height)}: ` +
-            `${(performance.now() - t0).toFixed(0)}ms wall, ` +
-            `${String(frame.passes)} passes, hit ${String(frame.counts.hit)}`,
-        );
-      }
-      return frame
-        ? {
-            pixels: frame.pixels,
-            ...(frame.layers ? { layers: frame.layers } : {}),
-            ...(frame.light ? { light: frame.light } : {}),
-          }
-        : null;
-    });
   }
 
   /** What a Save-PNG is about to do, resolved once so the modal and the
@@ -8176,7 +7466,7 @@ async function main(): Promise<void> {
       // not assert an engine).
       const engine = !surfaceSession.hasFirstFrame
         ? ""
-        : surfaceComputeRenderer
+        : surfaceFrames.compute.renderer
           ? " · WebGPU"
           : " · WebGL";
       return {
@@ -8187,7 +7477,7 @@ async function main(): Promise<void> {
         // decides — a cheap frame never flashes a modal and an expensive one
         // shows without having to be predicted; the WebGL drain has a
         // measured prediction and uses it.
-        predictedMs: surfaceComputeRenderer
+        predictedMs: surfaceFrames.compute.renderer
           ? null
           : scene.predictSurfaceCaptureMs(scale),
         cancellable: true,
@@ -8196,29 +7486,10 @@ async function main(): Promise<void> {
           // The WebGL drain polls `run.cancelled` instead, so this is a
           // no-op on that arm — which is also what it was before, as a
           // missing hook.
-          surfaceComputeRenderer?.cancel();
+          surfaceFrames.compute.cancel();
         },
         ...exportWait.planRenderWait(surfacePresentationMode),
-        capture: async (run) => {
-          // Read at capture time, not plan time: awaitReady may have waited
-          // out the compute gate, and that gate is what decides this.
-          const renderer = surfaceComputeRenderer;
-          const image = await (renderer
-            ? captureSurfaceComputePng(renderer, scale, run)
-            : scene.captureSurfaceFrame(scale, {
-                onProgress: (fraction) => {
-                  run.report(fraction);
-                },
-                cancelled: () => run.cancelled,
-              }));
-          // The save stopped whatever the pane was still drawing. Its own
-          // picture stands in for that only when it exists and shows the same
-          // view, which beside an open panel it does not.
-          if (!surfaceSettled && (image === null || sceneRightInset > 0)) {
-            scene.invalidate();
-          }
-          return image;
-        },
+        capture: (run) => surfaceFrames.savePng(scale, run),
       };
     }
     if (state.renderMode === "solid") {
@@ -8361,7 +7632,7 @@ async function main(): Promise<void> {
       },
     });
     ui.setSavePngBusy(true);
-    surfaceCaptureFlight = plan.holdsSurfaceTracer;
+    surfaceFrames.captureHeld = plan.holdsSurfaceTracer;
     try {
       // Let the modal reach the screen before anything blocking starts.
       // The surface drains yield on their own, but the solid raymarch is
@@ -8376,9 +7647,9 @@ async function main(): Promise<void> {
       // microtask passes here when the render is already exportable, which
       // is every export that could reach this code before the wait existed.
       if (plan.awaitReady) {
-        surfaceCaptureFlight = false;
+        surfaceFrames.captureHeld = false;
         const blocked = await plan.awaitReady(run);
-        surfaceCaptureFlight = plan.holdsSurfaceTracer;
+        surfaceFrames.captureHeld = plan.holdsSurfaceTracer;
         if (run.cancelled) {
           ui.flashToast(
             captureMode === "solid"
@@ -8435,7 +7706,7 @@ async function main(): Promise<void> {
             : "Couldn't encode the PNG",
       );
     } finally {
-      surfaceCaptureFlight = false;
+      surfaceFrames.captureHeld = false;
       backdropCaptureHold = false;
       // Re-enable BEFORE the modal closes: hideExportProgress restores
       // focus to whatever held it when the modal opened — usually this
@@ -8463,90 +7734,6 @@ async function main(): Promise<void> {
       requestAnimationFrame(() => setTimeout(done, 0));
       setTimeout(done, NEXT_PAINT_FALLBACK_MS);
     });
-  }
-
-  // The compute path's per-frame choreography — the strip choreography's
-  // twin with async frames: invalidations preview (latest-wins), the tier
-  // clock's settle verdict waits out the preview flight, the recorder
-  // re-presents parked frames so captureStream keeps receiving paints.
-  function surfaceComputeTick(now: number, force: boolean): void {
-    if (force) {
-      // ensureSurfaceComputeForceFrame already traced and presented on
-      // this task's await chain — this paint just re-presents so the
-      // paint and the encode that follows share one task.
-      scene.representSurfaceComputeFrame();
-      return;
-    }
-    const tier = surfaceRenderTier.frame(now, scene.needsRender);
-    if (tier === "preview") {
-      scene.clearRenderNeeded();
-      surfaceSettled = false;
-      surfaceComputeSettledRayCensus = null;
-      surfaceLightingVisibility = null;
-      surfaceSettlePending = false;
-      surfaceComputeForceKey = null;
-      if (surfacePreviewsEnabled) {
-        kickSurfaceComputePreview();
-      } else {
-        // Previews off: the pane freezes on its last presented frame while
-        // the view moves. Cancel the in-flight settle directly — the preview
-        // loop's supersede cancel() is the one that normally does this — so a
-        // stale-pose settle stops burning GPU and stops presenting over the
-        // frozen frame; the tier clock re-arms the full render once the view
-        // parks.
-        surfaceComputeRenderer?.cancel();
-      }
-    } else if (tier === "full") {
-      surfaceSettlePending = true;
-    }
-    if (surfaceSettlePending && !surfaceComputePreviewFlight) {
-      surfaceSettlePending = false;
-      void runSurfaceComputeSettle();
-    }
-    if (
-      recorderActive &&
-      !surfaceComputePreviewFlight &&
-      !surfaceComputeSettleFlight
-    ) {
-      scene.representSurfaceComputeFrame();
-    }
-  }
-
-  /**
-   * Abandon the in-flight preview and start the full-detail render of the
-   * current view NOW — the one-shot escape from a grinding preview (the
-   * progress row's Skip button), and the immediate effect of flipping the
-   * Quick previews pref off mid-grind. One-shot by construction: nothing
-   * here touches the pref, so the next invalidation previews as usual.
-   * No-op outside a live surface session or when no preview is actually in
-   * flight (skipping a running settle would only restart it).
-   */
-  function skipSurfacePreviewNow(): void {
-    if (!surfaceActive() || !surfaceSession.hasFirstFrame) {
-      return;
-    }
-    if (surfaceComputeRenderer) {
-      if (!surfaceComputePreviewFlight && !surfaceComputePreviewPending) {
-        return;
-      }
-      // Latest-wins in reverse: drop the pending latch so the loop drains,
-      // cancel the frame it is awaiting, and arm the settle — which
-      // surfaceComputeTick fires the moment the flight clears. A budgeted
-      // frame is seconds at most, but the completion pass is exactly as
-      // unbounded as a WebGL preview job — this is the arm the Skip button
-      // drives there, not just the pref flip.
-      surfaceComputePreviewPending = false;
-      surfaceComputeRenderer.cancel();
-      surfaceSettlePending = true;
-      return;
-    }
-    if (!scene.surfacePreviewActive) return;
-    // The strip path: the settle verdict is usually ALREADY latched behind
-    // the grinding preview (tickRender holds it off while the job runs) —
-    // abandoning the job is the whole skip; the latch below covers the
-    // sub-TIER_SETTLE_MS window where the clock hasn't fired yet.
-    scene.abandonSurfacePreview();
-    surfaceSettlePending = true;
   }
 
   // Transform-driven re-entry rebuilds the Surface renderer but remains one
@@ -9936,17 +9123,7 @@ async function main(): Promise<void> {
             surfaceSession.markFirstFrame();
             noteRenderProgress("surface", 1, 1);
             scene.invalidate();
-            // First frame without waiting for a camera nudge: the invalidate
-            // above is one-shot, and any other draw can consume it before the
-            // tier clock reads it — 2ca508b's race on this arm. On the
-            // fallback re-enter (compute create() failed, or no WebGPU at
-            // all) the entry glide already spent itself during the first
-            // entry, so no camera motion follows to mask the loss and the
-            // session sits on the live explorer frame until a nudge. The
-            // pending flag rides the tier read until the preview actually
-            // traces — un-losable by construction, and a redundant preview is
-            // free.
-            surfaceWebglPreviewPending = true;
+            surfaceFrames.drawFirst();
           })
           .catch((error: unknown) => {
             if (token !== surfaceCompileToken) return;
@@ -9995,12 +9172,7 @@ async function main(): Promise<void> {
       // materials, whose compilation would queue behind the fold program on
       // serializing drivers. The gate's resolution performs that retirement;
       // the panel selection itself survives throughout.
-      surfaceRenderTier.reset();
-      surfaceWebglPreviewPending = false;
-      surfaceSettled = false;
-      surfaceComputeSettledRayCensus = null;
-      surfaceLightingVisibility = null;
-      surfaceSettlePending = false;
+      surfaceFrames.reset();
       state = setRenderMode(state, surfacePresentationMode);
       scene.setSurfaceDisplayActive(true);
       scene.setGuidesVisible(false);
@@ -10448,7 +9620,7 @@ async function main(): Promise<void> {
       current: settleImmediately || flight.shown === key,
       finished: flight.settled === goal,
       restedMs: settleImmediately ? Infinity : now - flight.changedAt,
-      previews: surfacePreviewsEnabled,
+      previews: surfaceFrames.previews,
       started: glassSession.hasFirstFrame,
     });
     if (next === null) return;
@@ -10985,7 +10157,7 @@ async function main(): Promise<void> {
       return {
         seen: scene.surfaceFocusInView,
         movedTo: (distance) => scene.surfaceFocusMovedTo(distance),
-        placeAt: surfacePlaceAt,
+        placeAt: (across, up) => surfaceFrames.placeAt(across, up),
       };
     const frame = roundedGlassActive()
       ? glassFlight?.input?.picture.frame
@@ -11020,34 +10192,6 @@ async function main(): Promise<void> {
       refreshUi();
       ui.flashToast(FOCUS_HINTS.waiting);
     }
-  }
-
-  /** What a Surface session shows at a click, exact glass included. */
-  async function surfacePlaceAt(
-    across: number,
-    up: number,
-  ): Promise<Vec3 | null | undefined> {
-    if (surfaceCaptureFlight || !surfaceSession.hasFirstFrame) return undefined;
-    const session = surfaceCompileToken;
-    let place: Vec3 | null;
-    surfaceFocusLookup = true;
-    try {
-      if (surfaceComputeRenderer) {
-        const spec = scene.surfaceComputeFrameSpec("full");
-        place = await surfaceComputeRenderer.placeAt(spec, [
-          Math.min(Math.floor(across * spec.width), spec.width - 1),
-          Math.min(Math.floor(up * spec.height), spec.height - 1),
-        ]);
-      } else {
-        place = await scene.surfacePlaceAt([2 * across - 1, 2 * up - 1]);
-      }
-    } finally {
-      surfaceFocusLookup = false;
-    }
-    if (session !== surfaceCompileToken || !surfaceActive()) return undefined;
-    // The lookup stopped whatever the pane was still drawing.
-    if (!surfaceSettled) scene.invalidate();
-    return place;
   }
 
   function refreshSurfaceLightGuides(): void {
@@ -12699,7 +11843,7 @@ async function main(): Promise<void> {
       flameSession.enter();
     },
     setSurfaceLatticeScale: (cellScale) => {
-      surfaceComputeRenderer?.setLatticeScale(cellScale);
+      surfaceFrames.compute.renderer?.setLatticeScale(cellScale);
       scene.setSurfaceLatticeScale(cellScale);
     },
     restartSurfaceRender: () => {
@@ -14435,7 +13579,7 @@ async function main(): Promise<void> {
               surfaceExposureStops(state.surface, scene.surfaceRealLight),
             ),
           );
-        } else restartSurfaceLight();
+        } else surfaceFrames.relight(state.surface);
       }
       if (phase === "commit") editSession.flush();
       ui.updateLabels(state);
@@ -14451,7 +13595,7 @@ async function main(): Promise<void> {
       state = setSurfaceRealLight(state, realLight);
       if (surfaceActive()) {
         const engineMoves = realLight
-          ? surfaceComputeRenderer === null && surfaceComputeAvailable()
+          ? surfaceFrames.compute.renderer === null && surfaceComputeAvailable()
           : surfaceFacts.computeForRealLight;
         if (before && realLight && before.mist !== realLight.mist) {
           // Like the sun's sliders: quick pictures first.
@@ -14463,7 +13607,7 @@ async function main(): Promise<void> {
             ),
           );
         } else if (engineMoves) enterSurfaceSession();
-        else restartSurfaceLight();
+        else surfaceFrames.relight(state.surface);
       }
       if (phase === "commit") editSession.flush();
       ui.updateLabels(state);
@@ -14508,13 +13652,13 @@ async function main(): Promise<void> {
       updateViewerPrefs({ linkRenderer: checked });
     },
     onSurfacePreviewToggle: (checked) => {
-      surfacePreviewsEnabled = checked;
+      surfaceFrames.previews = checked;
       updateViewerPrefs({ surfacePreview: checked });
-      if (!checked) skipSurfacePreviewNow();
+      if (!checked) surfaceFrames.skipPreview();
       else scene.invalidate();
     },
     onSurfaceSkipPreview: () => {
-      skipSurfacePreviewNow();
+      surfaceFrames.skipPreview();
     },
   });
 
@@ -15068,112 +14212,6 @@ async function main(): Promise<void> {
     }
   }
 
-  /**
-   * The no-automatic-give-up verdict's legibility affordance: honest
-   * coverage of the in-flight preview/settle, so the user — not a
-   * prediction — decides whether a heavy pose is worth the wait. Called
-   * every surface tick on both paths; null hides the row (instant renders
-   * and settled frames, the common case). Compute settles — and compute
-   * previews that outrun their wall budget at the floor rung — feed it from
-   * onProgress ray tallies; the label's backend token says which engine
-   * owns the session — WebGPU compute vs the WebGL tracer.
-   */
-  function syncSurfaceProgress(): void {
-    // The label's backend token is the disclosure's minimal cut: after a day
-    // of silently software-rendered sessions, "which engine is this?" must
-    // not require the console breadcrumb.
-    if (surfaceComputeRenderer !== null) {
-      // Compute sessions: onProgress ray tallies feed the row, from the
-      // settle and from the preview loop's unbudgeted completion pass alike.
-      // Budgeted previews still never reach it — bounded work needs no
-      // disclosure, and at 2s the first onProgress would barely fire before
-      // the frame did, flickering the row through every drag. The preview
-      // wins the tie: while a superseded settle is still noticing its
-      // cancel(), the preview is the trace actually running.
-      const preview = surfaceComputePreviewProgress;
-      const fraction = preview ?? surfaceComputeSettleProgress;
-      if (surfacePresentationMode === "glass") {
-        ui.glass.setProgress(
-          fraction === null
-            ? surfaceSettled
-              ? ""
-              : "Preparing Glass…"
-            : `${preview !== null ? "Preview" : "Full detail"} · WebGPU ${formatRenderPercent(fraction)}%`,
-          fraction ?? 0,
-        );
-        return;
-      }
-      if (fraction === null) {
-        ui.setSurfaceProgress(null);
-        return;
-      }
-      // "(software)" rides the engine token: a SwiftShader-class
-      // adapter must not read as the real GPU; the warning note carries
-      // the full story.
-      const engine = surfaceComputeRenderer.software
-        ? "WebGPU (software)"
-        : "WebGPU";
-      ui.setSurfaceProgress({
-        label: `${preview !== null ? "Preview" : "Full detail"} · ${engine}`,
-        // The supersampling passes, disclosed the way the engine reason is —
-        // TRAILING, so the coverage percentage stays the prominent read.
-        // Silent through pass 1, which is the frame this row has always
-        // described; from pass 2 it says why the percentage is still climbing
-        // under an image that already looks finished.
-        // Real light counts its own steps, so there it names itself instead.
-        detail:
-          preview !== null
-            ? undefined
-            : scene.surfaceRealLight
-              ? "real light"
-              : surfaceComputeSettleSample !== null &&
-                  surfaceComputeSettleSample > 1
-                ? `antialiasing pass ${String(surfaceComputeSettleSample)}/${String(surfaceComputeSettleSamples)}`
-                : undefined,
-        pct: formatRenderPercent(fraction),
-        // The Skip button, on the engine it was originally reasoned would
-        // never show one: a completion pass is a preview with a full render
-        // to skip TO, which is the whole rule.
-        skippable: preview !== null,
-      });
-      return;
-    }
-    const progress = scene.surfaceRenderProgress();
-    if (progress === null) {
-      ui.setSurfaceProgress(null);
-      return;
-    }
-    const pct = formatRenderPercent(progress.fraction);
-    // The trailing detail token says why compute passed on a fold system —
-    // "compute unavailable" / "compute failed" — and stays absent when WebGL
-    // is the natural engine. Trailing, so the engine token and percentage
-    // keep the prominent read. A grinding preview is skippable: the Skip
-    // button rides the row exactly while there is a full render to skip TO —
-    // never during settles. The strip arm's supersampling passes are
-    // disclosed exactly as the compute arm's are — trailing, silent through
-    // pass 1, and BEHIND the engine-reason token when both apply, since why
-    // this session is on WebGL at all outranks which pass it is on.
-    // `fraction` already spans the whole sequence, so the percentage stays
-    // monotone instead of resetting eight times.
-    const detail = [
-      surfaceFacts.webglDetail,
-      progress.phase === "settle" && progress.sample > 1
-        ? `antialiasing pass ${String(progress.sample)}/${String(progress.samples)}`
-        : null,
-    ]
-      .filter((token): token is string => token !== null)
-      .join(" · ");
-    ui.setSurfaceProgress({
-      label:
-        progress.phase === "preview"
-          ? "Preview · WebGL"
-          : "Full detail · WebGL",
-      pct,
-      detail: detail === "" ? undefined : detail,
-      skippable: progress.phase === "preview",
-    });
-  }
-
   function tickRender(now: number, force: boolean): void {
     if (focusPicker.waiting && focusView() === null) focusPicker.stop();
     tickRenderModes(now, force);
@@ -15186,7 +14224,7 @@ async function main(): Promise<void> {
       !force &&
       offlineExport === null &&
       motionExportStop === null &&
-      !surfaceCaptureFlight
+      !surfaceFrames.captureHeld
     ) {
       flameBackdropViewRefresh.tick(
         flameBackdropView(),
@@ -15292,7 +14330,7 @@ async function main(): Promise<void> {
       // A grid the worker delivered while a capture held the tracer lands on
       // the first tick that owns the uniforms again — before this frame's
       // arms, so nothing traces half-gridded.
-      if (!surfaceCaptureFlight && pendingSurfaceGrid !== null) {
+      if (!surfaceFrames.captureHeld && pendingSurfaceGrid !== null) {
         const parked = pendingSurfaceGrid;
         pendingSurfaceGrid = null;
         applySurfaceGrid(parked.grid, parked.ticket);
@@ -15301,172 +14339,11 @@ async function main(): Promise<void> {
       // image exists. Repaint that cached trace before the tier scheduler:
       // renderNeeded remains reserved for camera/DE/material changes, so this
       // cannot arm a preview or throw away a settled frame.
-      if (!surfaceCaptureFlight && scene.surfaceCompositeNeeded) {
+      if (!surfaceFrames.captureHeld && scene.surfaceCompositeNeeded) {
         scene.presentSurfaceComposite();
       }
       if (surfaceSession.hasFirstFrame) {
-        // The interaction tier split (strips and all): an invalidated frame
-        // traces the cheap preview immediately — a drag's first tick can
-        // never hitch on a full trace — and once the view has been quiet for
-        // TIER_SETTLE_MS the full-quality frame renders as an INTERRUPTIBLE
-        // strip job spread across animation frames, sharpening the parked
-        // preview progressively; any fresh invalidation abandons it and
-        // previews instead. Offline-export frames (force) bypass the
-        // scheduler — they run on the virtual clock and are keepsakes, always
-        // full (renderSurface's full tier strips synchronously, so even those
-        // submissions stay bounded). A recorder repaint of a PARKED view
-        // re-presents the settled image when one exists (a re-trace would
-        // spend seconds of GPU on an identical frame) and repaints the
-        // preview otherwise; a recorded drag captures the preview frames the
-        // user actually saw.
-        if (surfaceCaptureFlight || surfaceFocusLookup) {
-          // A Save-PNG capture owns the tracer. It yields so its modal can
-          // paint and its Cancel can be clicked, which means this tick runs
-          // DURING the export — and every arm below would fight it (the
-          // compute arms open with renderer.cancel(); the strip arms re-size
-          // the target being drained and overwrite the frozen full-tier
-          // uniforms). The progress sync still runs so the in-panel row
-          // clears: while the modal is up, IT owns the disclosure, and a
-          // stale "Full detail 43%" behind the scrim would outlive the job it
-          // described.
-          syncSurfaceProgress();
-        } else if (surfaceComputeRenderer) {
-          // The WebGPU compute path: async bounded-pass frames instead of
-          // scissor strips — same tier clock, same preview/settle
-          // choreography, presented through the shared blit. The strip
-          // machinery below never arms in this mode.
-          surfaceComputeTick(now, force);
-          syncSurfaceProgress();
-        } else if (
-          force &&
-          legDip !== null &&
-          !scene.needsRender &&
-          scene.presentSurfaceComposite()
-        ) {
-          // A dip's arrival holds still until the dip ends, so an export
-          // re-presents its last full trace under the fading veil rather
-          // than tracing the same frame again (MEASURED on SwiftShader's 4D
-          // tracer: about 36 s a frame).
-        } else if (force) {
-          scene.abandonSurfaceSettle();
-          surfaceSettled = false;
-          surfaceSettlePending = false;
-          // A dip's opaque veil hides the whole frame, so an export spends
-          // no full trace under it (finishVeilFrame lays the veil alone).
-          if (!scene.veilOpaque) scene.renderSurface("full");
-        } else {
-          const tier = surfaceRenderTier.frame(
-            now,
-            scene.needsRender || surfaceWebglPreviewPending,
-          );
-          if (tier === "preview") {
-            scene.abandonSurfaceSettle();
-            surfaceSettled = false;
-            surfaceSettlePending = false;
-            if (!surfacePreviewsEnabled) {
-              // Previews off: the pane freezes on its last frame while the
-              // view moves — consume the invalidation so the tier clock can
-              // quiet, and let the settle below develop the new pose over the
-              // held image once it fires.
-              surfaceWebglPreviewPending = false;
-              scene.clearRenderNeeded();
-            } else if (scene.surfacePreviewActive) {
-              // Latest-wins COALESCING — kickSurfaceComputePreview's
-              // rule, which the strip path never got. renderSurface("preview")
-              // ARMS a fresh job, discarding the in-flight one's partial, so
-              // on a renderer where a preview spans frames every invalidation
-              // killed the job before it could present: a continuous drag
-              // painted NOTHING for its whole duration, while the row read
-              // "Preview · WebGL 0%" and previewActive stayed true (measured
-              // under SwiftShader at 100ms move cadence: 6s of drag, the
-              // canvas byte-identical at every 300ms sample — the tier's
-              // "every move traces a quick preview" promise delivering the
-              // opposite of a preview).
-              //
-              // Step the job instead and leave the invalidation LATCHED —
-              // nothing but the arm below consumes scene.needsRender — so the
-              // next job arms at the freshest camera, exactly as the compute
-              // loop re-reads its `pending` after each completed frame. Pose
-              // coherence is free here: armSurfacePreview snapshots the
-              // camera into uniforms (setSurfaceFrameUniforms), so a job that
-              // spans frames traces ONE pose rather than tearing across the
-              // gesture. A device that finishes a preview inside its arming
-              // call — every healthy GPU on a fold-free system — never
-              // reaches this branch, and behaves exactly as before.
-              scene.stepSurfacePreview();
-            } else {
-              surfaceWebglPreviewPending = false;
-              scene.renderSurface("preview");
-            }
-          } else {
-            // The settle verdict fires on the tier clock, but on systems
-            // whose previews span frames (the bounded strip jobs) the
-            // preview may still be mid-flight — let it finish first: it
-            // is the cheapest route to a COMPLETE image of the parked
-            // view, and beginning the full-resolution job now would both
-            // abandon that progress and seed itself from a partial.
-            if (tier === "full") surfaceSettlePending = true;
-            if (scene.surfacePreviewActive) scene.stepSurfacePreview();
-          }
-          // The !surfaceSettleActive guard exists for the skip path — a skip
-          // inside the TIER_SETTLE_MS window begins the settle at once, and
-          // the clock's own late "full" verdict must not restart the running
-          // job it was a duplicate of.
-          if (
-            !scene.surfacePreviewActive &&
-            surfaceSettlePending &&
-            !scene.surfaceSettleActive
-          ) {
-            surfaceSettlePending = false;
-            // With previews off there is no preview of this pose to seed
-            // from — hold the target's own last settled frame instead.
-            scene.beginSurfaceSettle(
-              surfacePreviewsEnabled ? "preview" : "hold",
-            );
-          }
-          syncSurfaceProgress();
-          if (scene.surfaceSettleActive) {
-            if (scene.stepSurfaceSettle()) {
-              // A settle that ran against a dead context publishes nothing
-              // (no census, no present — the pump aborted at its first
-              // queueful), and the honest user-facing outcome is the render
-              // error banner, not a silent dark pane that reads as "the
-              // system rendered nothing".
-              if (scene.takeSurfaceSettleContextLost()) {
-                console.warn(
-                  "Surface render: the WebGL context was lost mid-frame.",
-                );
-                showRenderError(
-                  "WebGL context lost — the frame did not render. Try reloading.",
-                );
-              }
-              // The WebGL arm's half of the blank-frame notice. Same
-              // question, same units and the same five conditions as the
-              // compute arm's (see runSurfaceComputeSettle): the first settle
-              // only, and only a frame that FINISHED — which here is what a
-              // true return means, the strip settle having no cost ceiling to
-              // truncate against. The coverage fraction comes off the alpha
-              // flag the tracer writes, counted in the readback the
-              // supersampling accumulator already pays for.
-              const firstSettle = !surfaceSettled;
-              surfaceSettled = true;
-              const drawn = scene.surfaceCoveredFraction;
-              if (
-                firstSettle &&
-                surfaceFacts.blankNotice &&
-                drawn !== null &&
-                drawn < SURFACE_BLANK_HIT_FRACTION
-              ) {
-                surfaceFacts.blankNotice();
-              }
-            }
-          } else if (recorderActive && !scene.surfacePreviewActive) {
-            // Previews off: no re-trace — captureStream freezes on the
-            // last painted frame, which is exactly what the pane shows.
-            if (surfaceSettled) scene.presentSettledSurface();
-            else if (surfacePreviewsEnabled) scene.renderSurface("preview");
-          }
-        }
+        surfaceFrames.tick(now, force);
       } else {
         scene.updateFog();
         if (scene.needsRender || recorderActive || force) scene.render();
@@ -15742,15 +14619,15 @@ async function main(): Promise<void> {
     );
     window.__surfaceState = () => {
       const inSurface = surfaceActive();
-      const compute = inSurface ? surfaceComputeRenderer : null;
+      const compute = inSurface ? surfaceFrames.compute.renderer : null;
       // A synchronous edit invalidates the current picture before the next
       // animation frame consumes the trace dirty bit.
-      const completed = surfaceSettled && !scene.needsRender;
+      const completed = surfaceFrames.settle.done && !scene.needsRender;
       const census =
         !inSurface || !completed
           ? null
           : compute !== null
-            ? surfaceComputeSettledRayCensus
+            ? surfaceFrames.settle.census
             : scene.surfaceRayCensus;
       const strips =
         stripDiagnostics && inSurface && compute === null
@@ -15780,8 +14657,8 @@ async function main(): Promise<void> {
               lightingVisibility:
                 compute !== null &&
                 completed &&
-                surfaceLightingVisibility !== null
-                  ? { ...surfaceLightingVisibility }
+                surfaceFrames.settle.lightingVisibility !== null
+                  ? { ...surfaceFrames.settle.lightingVisibility }
                   : null,
             }
           : {}),
@@ -15835,7 +14712,7 @@ async function main(): Promise<void> {
           };
         })(),
         settled: completed,
-        settlePending: surfaceSettlePending,
+        settlePending: surfaceFrames.settle.due,
         // The installed empty-space grid's identity (resolution, halfExtent,
         // live enabled flag) — which grid was actually built is the fact a
         // boot-to-boot determinism investigation reads, and the worker's
@@ -15844,11 +14721,11 @@ async function main(): Promise<void> {
         grid: inSurface ? scene.surfaceGridInfo : null,
         previewActive:
           compute !== null
-            ? surfaceComputePreviewFlight || surfaceComputePreviewPending
+            ? surfaceFrames.compute.previewActive
             : scene.surfacePreviewActive,
         settleActive:
           compute !== null
-            ? surfaceComputeSettleFlight
+            ? surfaceFrames.compute.finishInFlight
             : scene.surfaceSettleActive,
         latticePresentation: inSurface
           ? surfaceFacts.latticePresentation === null
@@ -15862,9 +14739,9 @@ async function main(): Promise<void> {
                     ...strips,
                     scheduler: {
                       offlineExport: offlineExport !== null,
-                      captureFlight: surfaceCaptureFlight,
+                      captureFlight: surfaceFrames.captureHeld,
                       needsRender: scene.needsRender,
-                      previewPending: surfaceWebglPreviewPending,
+                      previewPending: surfaceFrames.firstPreviewDue,
                     },
                   }
                 : null,

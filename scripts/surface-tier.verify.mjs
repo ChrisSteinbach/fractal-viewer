@@ -44,6 +44,8 @@ const BASE = (process.argv[2] ?? "https://localhost:5173").replace(/\/+$/, "");
  * 800x600 Menger close-up is upward of half an hour of SwiftShader work in
  * ONE submission), so even these lax bounds discriminate sharply. */
 const SHOT_BOUND_MS = 120_000;
+/** How long a drag may take to show its first preview. */
+const PREVIEW_BOUND_MS = 60_000;
 /** The close-up settle grind gets extra queue-drain headroom. */
 const CLOSE_SHOT_BOUND_MS = 280_000;
 
@@ -230,8 +232,16 @@ async function main() {
     await page.waitForTimeout(500);
     const settled1 = await stableShot("surface-tier-1-settled.jpg", 300_000);
     await dragStart();
-    await page.waitForTimeout(1_500);
-    const midDrag = await shot("surface-tier-2-middrag.jpg");
+    // When the first preview shows is up to the software renderer: one look at
+    // 1.5s caught the settled frame, still on the canvas, in about half of the
+    // runs. So look until one is there.
+    const softBy = settled1.length * 0.9;
+    const dragDeadline = Date.now() + PREVIEW_BOUND_MS;
+    let midDrag;
+    do {
+      await page.waitForTimeout(500);
+      midDrag = await shot("surface-tier-2-middrag.jpg");
+    } while (midDrag.length >= softBy && Date.now() < dragDeadline);
     await dragEnd();
     await page.waitForTimeout(500);
     const settled2 = await stableShot("surface-tier-3-resettled.jpg", 300_000);

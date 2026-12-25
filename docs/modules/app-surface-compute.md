@@ -219,6 +219,32 @@ they say more.
   must match the session compile gate"), so the scene stayed blank until a
   reload. The `lamps` check of `scripts/glass-controls.verify.mjs` holds it,
   3D and 4D. Add a session's new fact here, never as a variable beside it.
+- `surface-frames.ts` — what a running session draws in each frame of the page,
+  3D and 4D, on either engine: previews while the view moves, the finished
+  picture once it rests, then nothing. It holds the tier clock, the previews
+  switch, the claim of a PNG or a clip on the tracer (`captureHeld`), and the
+  whole of the WebGL side; the WebGPU side is `surface-compute-frames.ts`, one
+  object it owns. `tick` is the Surface part of `tickRenderModes`; `main()`
+  keeps what comes before it (camera, 4D pose, a parked grid, the repaint of a
+  new backdrop). New rules about when a picture is due go here, with a test.
+- `surface-compute-frames.ts` — the order of a session's pictures on WebGPU,
+  whose renderer draws one at a time and answers later: previews coalesce to
+  the newest view, one that did not fit its 2 s is drawn again smaller, and at
+  the smallest size once more WITHOUT a limit
+  (`docs/surface-strip-pipeline.md` has what that costs). What is measured and
+  what is not decides the next preview's size: a cut in glass's slowest rays
+  says nothing about the size, and the unlimited one is never sampled. Every
+  answer is checked against the renderer it came from, for sessions end while
+  one is on its way. Also a clip's frames (one sample, kept while
+  `surface-force-frame-key.ts` stays the same) and a PNG's bands.
+- `surface-settle.ts` — whether the finished picture is due, on screen, and
+  what its rays say, one object for both engines; with
+  `SURFACE_BLANK_HIT_FRACTION`, below which a session says that its formula
+  drew next to nothing, and the measurement behind it. AS SHIPPED the message
+  comes at every rest of a view that shows nothing, not only the first: `clear`
+  makes the next picture a first one again.
+- `surface-progress.ts` — the text of the progress row, for WebGPU, Glass and
+  WebGL. Pure.
 - `surface-eligibility.ts` — the Surface gate as a pure derivation:
   document in, `{status, note, kind}` out — the routing across
   the five analyzers TESTABLE instead of an untestable closure inside
@@ -608,10 +634,9 @@ they say more.
   Compared by eye with the settled live view on 31 scenes of every route, and
   by `scripts/evolution-lab.verify.mjs`. Tested.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
-  (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
-  it is unchanged), pulled out of main.ts's closure so it tests at all —
-  `capture-cost.ts`'s pattern, and the extraction is what let the
-  stale-frame bug get a regression test. It must key EVERY spec field that
+  (`SurfaceComputeFrames.drawClipFrame` re-PRESENTS instead of re-tracing when
+  it is unchanged). It came out of main.ts's closure to test at all, which is
+  what let the stale-frame bug get a regression test. It must key EVERY spec field that
   repaints a HIT, and missing one fails SILENTLY: fog, envLight and the
   backdrop SHAPE triple all landed after the key and none were
   added, so an atmosphere-only timeline leg under a parked camera exported

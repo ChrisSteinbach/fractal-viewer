@@ -451,7 +451,7 @@ completion, with progress disclosed rather than bounded.
 The unbudgeted completion pass carried that same line across the WebGPU
 seam, where all three affordances — always-arms settle, always-completes
 preview, disclosed progress — had been missed. A compute preview is
-wall-budgeted (`main.ts`'s `SURFACE_COMPUTE_PREVIEW_BUDGET_MS`, 2s) so the
+wall-budgeted (`surface-compute-frames.ts`'s `PREVIEW_BUDGET_MS`, 2s) so the
 rung ladder can learn during motion — that budget is legitimate and
 unchanged. But at the FLOOR rung, a truncated frame used to be the preview's
 LAST word: there was nothing cheaper to drop to, so the loop drained and the
@@ -459,7 +459,7 @@ settle fired over a mostly-backdrop pane, with the truncation undisclosed
 and unskippable. The budget stays a MEASUREMENT device; what changed is the
 terminal state on a parked view — a floor-rung truncation now re-runs the
 same rung UNBUDGETED to completion, with progressive presents, a "Preview ·
-WebGPU N%" row label, and a live Skip button (`skipSurfacePreviewNow`'s
+WebGPU N%" row label, and a live Skip button (`SurfaceFrames.skipPreview`'s
 compute arm had already implemented the handoff; only its visibility was
 missing). Bounded submissions, not the budget, carry watchdog safety — the
 settle is equally unbudgeted.

@@ -1151,7 +1151,7 @@ describe("the 4D escape-time chain, measured before a preset ships", () => {
     }
 
     // Guard the guard: a blank panel makes the deliverable meaningless, and
-    // `SURFACE_BLANK_HIT_FRACTION` (0.001) is main.ts's own bar for "this
+    // `SURFACE_BLANK_HIT_FRACTION` (0.001) is the app's own bar for "this
     // frame drew essentially nothing".
     for (const c of [...ranked, ...controlRows]) {
       expect(
