@@ -696,11 +696,12 @@ Eight deliberate errors were each caught: the cost weight, the cut-off at the
 extent, the reach of the passes, the blur's width, the glass index, the split
 of the light, the floor's brightness, and the 4D slice distance.
 
-**What it costs CI.** The engine check took 68 s on SwiftShader in the
-December 17, 2026 PR sweep's first shard. On the development machine the
-same check took 35 s on SwiftShader and 8 s on the card. It has no job of its own, which would add a runner and its setup.
-Shard 1 took 8 minutes on the nightly of 2026-12-17, against 23 for the
-longest shard, so the sweep does not get longer.
+**What it costs CI.** The check has no job of its own, which would add a runner
+and its setup: the sweep's first shard runs it, beside the other checks that
+belong to no scenario. On the development machine it took 35 s on SwiftShader and
+8 s on the card on December 17, 2026. With the rows added since, it took 139 s
+and 44 s on December 25. The first shard took 22 minutes that day, against 24
+for the longest, so what is added here from now on makes the sweep longer.
 
 `node scripts/glass-engine.probe.mjs` draws the ten reference scenes in all
 three looks to `scripts/out/glass-engine/` and prints the shimmer and speed tables.
