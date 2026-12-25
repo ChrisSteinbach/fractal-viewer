@@ -109,13 +109,8 @@ in `docs/4d-exploration.md`; the rules are below.
   `escape-de-4d.ts` importing every constant, link code and estimate form from
   `escape-de.ts` is the second: what a chain IS has one definition across both
   dimensions, and only the maps' arithmetic is duplicated under the twin-file
-  convention. `inversion.ts` (`inversionBallScale`) SHIPPED as the helper the
-  4D slab work and the balloon lift agreed to share, before its second caller
-  exists rather than after — the balloon lift did NOT need it
-  (slice-then-invert keeps the inversion 3D and the slab rides both terms
-  untouched), and the spherefold slab port that would consume it stays REFUSED
-  on the slab work's own measurements (`slabExact4`), so what is still owed is
-  that port, not the identity.
+  convention. `inversion.ts` (`inversionBallScale`) is shared ahead of its
+  second caller, the spherefold slab port, which stays REFUSED (`slabExact4`).
 - **An unlifted gap is disclosed, not quietly filed.** A session that ends
   3D-only says so in the PR description and in its closing summary, as
   unfinished work. The bead is the tracking; it is not the disclosure.
@@ -207,6 +202,8 @@ touched; `npm run gate:affected` maps a diff onto them.
 - `scripts/explorer-balloon-4d.verify.mjs` — the 4D explorer balloon echo.
 - `scripts/sphere-inversion-family.verify.mjs` (+ `-glass`) — the
   sphere-inversion presets, link reload, export, refusals.
+- `scripts/glass.verify.mjs`, `scripts/glass-controls.verify.mjs` — the rounded
+  skin and its own controls; the shared ones in every kind of Glass, 3D and 4D.
 - `scripts/panel-numeric-control.verify.mjs` — the panel's exact-numeric
   companions under trusted touch.
 - `scripts/scene-floor.verify.mjs` — the one scene floor across Solid,
@@ -354,7 +351,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
-  `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
+  `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
   `surface-lighting-starters`, `glass-panel`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
@@ -362,7 +359,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

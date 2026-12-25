@@ -1084,7 +1084,7 @@
                 max="2.5"
                 step="0.05"
                 value="1"
-                aria-describedby="fogNote"
+                aria-describedby="backgroundNote fogNote"
               />
             </label>
 
@@ -1106,7 +1106,7 @@
                     id="fogTintColor"
                     value="#ffffff"
                     aria-label="Fog tint color"
-                    aria-describedby="fogNote"
+                    aria-describedby="backgroundNote fogNote"
                 /></label>
                 <label class="position-axis-label">
                   <input
@@ -1117,7 +1117,7 @@
                     step="0.01"
                     value="0"
                     aria-label="Fog tint strength"
-                    aria-describedby="fogNote"
+                    aria-describedby="backgroundNote fogNote"
                   />
                 </label>
               </div>
@@ -3356,28 +3356,48 @@
               <input type="checkbox" id="surfacePreviewToggle" checked />
               Quick previews
             </label>
-            <label class="select-label">
-              Antialiasing:
-              <span id="surfaceAntialiasLabel">8 samples/pixel</span>
-              <input
-                type="range"
-                id="surfaceAntialiasSlider"
-                min="0"
-                max="4"
-                step="1"
-                value="3"
-                aria-describedby="surfaceAntialiasNote"
-              />
-            </label>
-            <p
-              id="surfaceAntialiasNote"
-              class="flame-note"
-              role="status"
-              aria-live="polite"
-            >
-              Applies to settled renders and PNG saves; quick previews use 1
-              sample/pixel.
-            </p>
+            <div id="surfaceAntialiasRow">
+              <label class="select-label">
+                Antialiasing:
+                <span id="surfaceAntialiasLabel">8 samples/pixel</span>
+                <input
+                  type="range"
+                  id="surfaceAntialiasSlider"
+                  min="0"
+                  max="4"
+                  step="1"
+                  value="3"
+                  aria-describedby="surfaceAntialiasNote"
+                />
+              </label>
+              <p
+                id="surfaceAntialiasNote"
+                class="flame-note"
+                role="status"
+                aria-live="polite"
+              >
+                Applies to settled renders and PNG saves; quick previews use 1
+                sample/pixel.
+              </p>
+            </div>
+            <!-- Rounded Glass: each sample is a path of light through it. -->
+            <div id="glassSamplesRow" class="hidden">
+              <label
+                class="select-label"
+                title="More samples take longer and leave less grain in the glass, on screen and in saved pictures"
+              >
+                Refinement:
+                <span id="glassSamplesLabel">64 samples/pixel</span>
+                <input
+                  type="range"
+                  id="glassSamplesSlider"
+                  min="0"
+                  max="4"
+                  step="1"
+                  value="2"
+                />
+              </label>
+            </div>
           </div>
         </details>
 

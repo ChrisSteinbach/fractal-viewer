@@ -148,7 +148,12 @@ they say more.
   ball to a ball exactly, returning 0 — "no information", so a caller's
   bound degrades conservatively — when the region swallows the centre.
   `signedInversionBallScale` keeps the sign for generalized balls (a ball
-  holding the centre maps to a complement).
+  holding the centre maps to a complement). It was written as the helper that the
+  4D slab work and the balloon lift agreed to share, before a second caller
+  existed. The balloon lift did not need it: it slices and then inverts, which
+  keeps the inversion 3D, and the slab rides both terms untouched. The spherefold
+  slab port that would use it stays refused on the slab work's own measurements
+  (`slabExact4`), so that port is what is still owed.
 - `flame-look-morph.ts` — the non-geometry half of a continuous-motion
   timeline leg: palette + tonemap/estimator blend beside `lerpSystem`
   (which leaves colour to the app). Palettes blend as their shared 256×3

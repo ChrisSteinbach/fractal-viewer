@@ -53,6 +53,11 @@ export const GLASS_RANGES = {
   colorStrength: [0, 100],
 } as const;
 
+/** Samples a pixel of the finished picture. Each is one path of light through
+ * the glass, so four times as many leave half the grain. */
+export const GLASS_SAMPLE_CHOICES = [16, 32, 64, 128, 256] as const;
+export const GLASS_SAMPLES = 64;
+
 /** What the skin and its tint are made from, in percent. Thickness is a share
  * of the radius, smoothness 100% is a blur of a tenth of it, and the default
  * color strength is the approved recipe's 2.2. Absent means the default. */
@@ -64,6 +69,8 @@ export interface GlassSettings {
   surroundings?: (typeof GLASS_SURROUNDINGS)[number];
   /** Point-backed subjects only. Absent is By Transform. */
   colorSource?: GlassColorSource;
+  /** One of {@link GLASS_SAMPLE_CHOICES}. */
+  samples?: number;
 }
 
 export function resolveGlass(
@@ -76,7 +83,17 @@ export function resolveGlass(
     colorStrength: settings?.colorStrength ?? 70,
     surroundings: settings?.surroundings ?? "studio",
     colorSource: settings?.colorSource ?? "transform",
+    samples: settings?.samples ?? GLASS_SAMPLES,
   };
+}
+
+/** The choice nearest to a number of samples, by how many times more it is. */
+export function glassSampleChoice(samples: number): number {
+  const off = (choice: number) =>
+    Math.abs(Math.log2(choice / Math.max(samples, 1)));
+  return GLASS_SAMPLE_CHOICES.reduce((best, choice) =>
+    off(choice) < off(best) ? choice : best,
+  );
 }
 
 /** Canonical optional document block, shared by the editor and v1 codec. */
@@ -96,11 +113,14 @@ export function compactGlass(input: unknown): GlassSettings | undefined {
     const value = clamp(candidate, min, max);
     if (value !== defaults[key]) settings[key] = value;
   }
+  if (typeof raw.samples === "number" && Number.isFinite(raw.samples)) {
+    const samples = glassSampleChoice(raw.samples);
+    if (samples !== GLASS_SAMPLES) settings.samples = samples;
+  }
   return Object.keys(settings).length ? settings : undefined;
 }
 
 export const GLASS_SEED = 0x5eed1234;
-export const GLASS_SAMPLES = 64;
 export const GLASS_EMPTY = 0xffffffff;
 export const GLASS_LABEL_BITS = 10;
 export const GLASS_LABEL_MASK = (1 << GLASS_LABEL_BITS) - 1;

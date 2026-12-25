@@ -140,7 +140,7 @@ describe("Glass in the panel", () => {
     });
   });
 
-  it.each(["background", "sceneLight"] as const)(
+  it.each(["background", "fog", "sceneLight"] as const)(
     "sets the scene's %s aside in the studio only, in 3D and 4D",
     (id) => {
       for (const dimension of ["flat", "nonFlat"] as const) {
@@ -170,6 +170,37 @@ describe("Glass in the panel", () => {
       }
     },
   );
+
+  it("offers Depth of Field in every kind of glass, and samples of the kind it is", () => {
+    const kind = (
+      id: "depthOfField" | "surfaceSamples" | "glassSamples",
+      scene: PanelContext,
+    ) => resolvePanelApplicability(id, scene).kind;
+    for (const dimension of ["flat", "nonFlat"] as const) {
+      const exact = glassScene("exact", undefined, dimension);
+      expect(kind("depthOfField", exact)).toBe("enabled");
+      expect(kind("surfaceSamples", exact)).toBe("enabled");
+      expect(kind("glassSamples", exact)).toBe("hidden");
+      for (const subject of ["points", "bulb", "menger4"] as const)
+        for (const surroundings of ["studio", "scene"] as const) {
+          const rounded = glassScene(subject, surroundings, dimension);
+          expect(kind("depthOfField", rounded)).toBe("enabled");
+          expect(kind("surfaceSamples", rounded)).toBe("hidden");
+          expect(kind("glassSamples", rounded)).toBe("enabled");
+        }
+      const surface = context("surface", null, dimension);
+      expect(kind("depthOfField", surface)).toBe("enabled");
+      expect(kind("surfaceSamples", surface)).toBe("enabled");
+      expect(kind("glassSamples", surface)).toBe("hidden");
+      for (const mode of ["points", "flame", "solid"] as const)
+        for (const id of [
+          "depthOfField",
+          "surfaceSamples",
+          "glassSamples",
+        ] as const)
+          expect(kind(id, context(mode, null, dimension))).toBe("hidden");
+    }
+  });
 
   it("keeps placed lights for Surface, whatever Glass draws", () => {
     for (const scene of [

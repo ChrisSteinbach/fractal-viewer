@@ -484,6 +484,7 @@ const GLASS_FIELDS = {
   colorStrength: true,
   surroundings: true,
   colorSource: true,
+  samples: true,
 } satisfies Fields<GlassSettings>;
 
 const SCENE_FIELDS = {

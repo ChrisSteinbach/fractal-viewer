@@ -1,6 +1,11 @@
 import { glassCamera } from "../fractal/glass-optics";
 import { lightFrom } from "../fractal/vec";
-import { glassLens, glassRoom } from "./glass-room";
+import {
+  glassFocusInView,
+  glassFocusMovedTo,
+  glassLens,
+  glassRoom,
+} from "./glass-room";
 import { initialState, setGlass, type AppState } from "./state";
 
 const ball = { center: [0, 0, 0] as [number, number, number], extent: 2 };
@@ -69,6 +74,29 @@ describe("the lens in front of rounded glass", () => {
       return lens.radius / lens.focus;
     };
     expect(blur([0, 0, 4])).toBeCloseTo(blur([0, 0, -20]), 12);
+  });
+
+  it("tells the panel how far off the sharp place is, and moves it along the view", () => {
+    const frame = {
+      camera,
+      room: glassRoom(initialState(true), ball),
+      tint: 0,
+      width: 100,
+      height: 100,
+    };
+    expect(glassFocusInView(withLens(), frame)).toEqual({
+      distance: 5,
+      radius: 2,
+    });
+    const picked = withLens([1, 0, 3]);
+    expect(glassFocusInView(picked, frame).distance).toBeCloseTo(2, 12);
+    const moved = glassFocusMovedTo(picked, frame, 4);
+    // It stays where it is in the picture.
+    [2, 0, 1].forEach((v, k) => expect(moved[k]).toBeCloseTo(v, 12));
+    expect(glassFocusInView(withLens(moved), frame).distance).toBeCloseTo(
+      4,
+      12,
+    );
   });
 
   it("closes for a place behind the camera", () => {

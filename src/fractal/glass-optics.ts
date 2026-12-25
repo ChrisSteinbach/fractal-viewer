@@ -418,6 +418,22 @@ export function glassShadow(
   return T;
 }
 
+/** Where a ray meets the floor, and how much of it the distance leaves in the
+ * picture. Null for a ray that shows none. */
+function glassFloorHit(
+  { center, radius, pattern }: GlassRoom,
+  o: Vec3,
+  r: Vec3,
+): { t: number; p: Vec3; seen: number } | null {
+  const y = center[1] - 1.02 * radius;
+  if (pattern < 0 || r[1] >= -1e-6 || o[1] <= y) return null;
+  const t = (y - o[1]) / r[1];
+  const p = glassAdvance(o, r, t);
+  const away = Math.hypot(p[0] - center[0], p[2] - center[2]);
+  const fade = clamp((away / radius - 4) / 6, 0, 1);
+  return fade === 1 ? null : { t, p, seen: 1 - fade * fade * (3 - 2 * fade) };
+}
+
 export function glassRear(
   room: GlassRoom,
   o: Vec3,
@@ -426,15 +442,11 @@ export function glassRear(
   shadow: (p: Vec3) => Vec3,
   pixelAngle = 0,
 ): Vec3 {
-  const y = room.center[1] - 1.02 * room.radius;
-  const linear = sky.map((c) => c ** 2.2) as Vec3;
-  if (room.pattern < 0 || r[1] >= -1e-6 || o[1] <= y) return linear;
-  const t = (y - o[1]) / r[1],
-    p = glassAdvance(o, r, t);
+  const floor = glassFloorHit(room, o, r);
+  if (!floor) return sky.map((c) => c ** 2.2) as Vec3;
+  const { t, p, seen } = floor;
   const x = p[0] - room.center[0],
     z = p[2] - room.center[2];
-  const fade = clamp((Math.hypot(x, z) / room.radius - 4) / 6, 0, 1);
-  if (fade === 1) return linear;
   const cell = Math.max(room.tileScale * room.radius, 1e-4);
   const even = (Math.floor(x / cell) + Math.floor(z / cell)) % 2 === 0;
   const tone = room.pattern === 1 && even ? 0.035 : 1;
@@ -455,7 +467,6 @@ export function glassRear(
   const sh = shadow(p);
   const { direction, ambient, floorTint } = glassLighting(room);
   const fogDistance = t - clamp(dot(glassAdvance(room.center, o, -1), r), 0, t);
-  const seen = 1 - fade * fade * (3 - 2 * fade);
   const clear = 1 - glassFog(fogDistance, room, room.fog?.density ?? 1);
   return sky.map((bg, k) => {
     const light =
@@ -577,4 +588,23 @@ export function traceGlass(scene: GlassTrace, eye: Vec3, dir: Vec3): Vec3 {
       });
   }
   return sum;
+}
+
+/** The place that this ray of the camera shows, for the click that picks what
+ * is sharp: on the glass, on what it holds when the camera is inside, or on the
+ * floor. Null for the sky. */
+export function glassPlace(
+  scene: GlassTrace,
+  room: GlassRoom,
+  eye: Vec3,
+  dir: Vec3,
+): Vec3 | null {
+  let depth = -1;
+  const met = (at: number) => {
+    depth = at;
+  };
+  traceGlass({ ...scene, met }, eye, dir);
+  if (depth < 0) return glassFloorHit(room, eye, dir)?.p ?? null;
+  const front = Math.max(0, glassInterval(scene.grid, eye, dir)[0]);
+  return glassAdvance(eye, dir, front + depth);
 }

@@ -16,6 +16,7 @@ import {
   glassSeeds,
   glassTint,
   glassVolume,
+  resolveGlass,
   GLASS_EMPTY,
   GLASS_LABEL_BITS,
   GLASS_LABEL_MASK,
@@ -326,6 +327,19 @@ describe("glass point color ramps", () => {
     });
     expect(compactGlass({ colorSource: "transform" })).toBeUndefined();
     expect(compactGlass({ colorSource: "position" })).toBeUndefined();
+  });
+
+  it("stores only a number of samples that is offered, and not the usual one", () => {
+    expect(compactGlass({ samples: 128 })).toEqual({ samples: 128 });
+    expect(compactGlass({ samples: 64 })).toBeUndefined();
+    // Halfway between two by how many times more: 90 is 1.41 × 64.
+    expect(compactGlass({ samples: 92 })).toEqual({ samples: 128 });
+    expect(compactGlass({ samples: 89 })).toBeUndefined();
+    expect(compactGlass({ samples: 1e9 })).toEqual({ samples: 256 });
+    expect(compactGlass({ samples: -5 })).toEqual({ samples: 16 });
+    for (const samples of ["128", NaN, Infinity, null])
+      expect(compactGlass({ samples })).toBeUndefined();
+    expect(resolveGlass({}).samples).toBe(64);
   });
 
   it("spans Height over the cloud's raw Y like Points", () => {

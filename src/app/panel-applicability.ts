@@ -106,6 +106,10 @@ const GLASS_FORMULAS = [
   "sphereInv4",
 ] as const satisfies readonly GlassSubject[];
 
+/** The studio keeps the scene's sky and fog out for one reason, said once. */
+const STUDIO_SKY_REASON =
+  "The studio has its own sky and no fog. Choose This scene’s own in Glass to use these.";
+
 /** Semantic applicability by renderer, dimension, Surface session and Glass
  * scene. Document and runtime predicates (emitter weight, authored traps,
  * conformal folds) remain with their feature owner and compose with this
@@ -136,11 +140,37 @@ export const PANEL_APPLICABILITY_SPECS = {
       { renderModes: ["points", "flame", "solid", "surface"] },
       { glassSurroundings: ["scene"] },
     ],
+    otherwise: { kind: "disabled", reason: STUDIO_SKY_REASON },
+  },
+  // Fog and its tint. In Points the depth style and Balloon decide too, and in
+  // Surface Real light does (ui.ts's syncFogRows).
+  fog: {
+    consumers: [
+      { renderModes: ["points", "solid", "surface"] },
+      { glassSurroundings: ["scene"] },
+    ],
+    refusals: [
+      { when: { glassSurroundings: ["studio"] }, reason: STUDIO_SKY_REASON },
+    ],
     otherwise: {
       kind: "disabled",
-      reason:
-        "The studio has its own sky. Choose This scene’s own in Glass to use this one.",
+      reason: "Fog and Tint are kept; Flame has no depth-fog pass.",
     },
+  },
+  // Points has a depth style of its own, and Solid none.
+  depthOfField: {
+    consumers: [{ renderModes: ["surface", "glass"] }],
+    otherwise: { kind: "hidden" },
+  },
+  // Quality. Exact glass is drawn by a Surface session, so it has its samples.
+  // One of the rounded skin's is a whole path of light, and needs more of them.
+  surfaceSamples: {
+    consumers: [{ renderModes: ["surface"] }, { glassSubjects: ["exact"] }],
+    otherwise: { kind: "hidden" },
+  },
+  glassSamples: {
+    consumers: [{ glassSubjects: ["points", ...GLASS_FORMULAS] }],
+    otherwise: { kind: "hidden" },
   },
   // The one light above the scene: Light Angle, Light Height, Ambient and
   // Environment. Solid has rows of its own, and Flame is unlit.

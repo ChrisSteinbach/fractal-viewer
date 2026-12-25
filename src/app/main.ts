@@ -5,7 +5,7 @@ import {
   type GlassPicture,
   type GlassResult,
 } from "./glass-compute";
-import { GLASS_SAMPLES, glassGrid, type GlassPose } from "../fractal/glass";
+import { glassGrid, type GlassPose } from "../fractal/glass";
 import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
 import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../fractal/glass-core";
 import {
@@ -180,6 +180,9 @@ import {
   type SurfaceLegVerdictResult,
 } from "./surface-leg-verdict-worker-core";
 import { presetMenuArrival, presetMorphHintCopy } from "./preset-morph-marks";
+import { FocusPicker, type FocusView } from "./focus-picker";
+import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
+import { nextGlassPicture, nextGlassRung } from "./glass-schedule";
 import { FOCUS_HINTS } from "./surface-focus-controls";
 import {
   surfaceLookMorph,
@@ -289,7 +292,6 @@ import {
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
-import { waitForPick } from "./canvas-pick";
 import { clearCompositionBlocks, presetLoadState } from "./preset-load";
 import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
 import {
@@ -7288,7 +7290,7 @@ async function main(): Promise<void> {
   // own responsiveness.
   let surfaceCaptureFlight = false;
   // So does the lookup of the place that a click asks for, for a moment
-  // (pickSurfaceFocus).
+  // (surfacePlaceAt).
   let surfaceFocusLookup = false;
 
   // Preview frames carry a wall budget so a rung too heavy for this
@@ -10256,14 +10258,21 @@ async function main(): Promise<void> {
     ready: Promise<GlassCompute>;
     device?: GlassCompute;
     drawing?: Promise<void>;
-    capture: boolean;
+    /** Save PNG or a click that picks what is sharp has the device. */
+    held: boolean;
     input?: {
       state: AppState;
       view: string;
+      /** The scene in this view. */
       key: string;
+      /** And with how many samples. */
+      goal: string;
       picture: GlassPicture;
     };
+    /** The `key` of the picture on screen and the samples it has, and its
+     * `goal` once it is there. */
     shown: string;
+    shownSamples: number;
     settled: string;
     changedAt: number;
     rung: number;
@@ -10285,8 +10294,9 @@ async function main(): Promise<void> {
     start: () => {
       const flight: GlassFlight = {
         ready: GlassCompute.create(),
-        capture: false,
+        held: false,
         shown: "",
+        shownSamples: 0,
         settled: "",
         changedAt: 0,
         rung: 1,
@@ -10462,7 +10472,7 @@ async function main(): Promise<void> {
     }
 
     const device = flight.device;
-    if (!device || flight.capture) return;
+    if (!device || flight.held) return;
     const { width, height } = scene.canvas;
     if (width === 0 || height === 0) return;
     const pose = glassPose();
@@ -10496,20 +10506,27 @@ async function main(): Promise<void> {
         frameSettings,
         image?.revision,
       ]);
-      if (flight.input?.key !== key) {
+      const goal = JSON.stringify([key, picture.settings.samples]);
+      if (flight.input?.goal !== goal) {
         flight.changedAt = now;
         flight.revision++;
         renderComplete.glass = false;
         renderCoverage.glass = 0;
-        if (flight.settled === key) noteRenderProgress("glass", 1, 1);
+        if (flight.settled === goal) noteRenderProgress("glass", 1, 1);
       }
-      flight.input = { state, view, picture, key };
+      flight.input = { state, view, picture, key, goal };
     }
     if (flight.drawing) return;
-    const { picture, key } = flight.input;
-    if (flight.settled === key) return;
-    const moving = !settleImmediately && flight.shown !== key;
-    if (!settleImmediately && !moving && now - flight.changedAt < 160) return;
+    const { picture, key, goal } = flight.input;
+    const next = nextGlassPicture({
+      current: settleImmediately || flight.shown === key,
+      finished: flight.settled === goal,
+      restedMs: settleImmediately ? Infinity : now - flight.changedAt,
+      previews: surfacePreviewsEnabled,
+      started: glassSession.hasFirstFrame,
+    });
+    if (next === null) return;
+    const moving = next === "quick";
 
     const rung = moving ? flight.rung : 0;
     const size = glassRaster(
@@ -10537,8 +10554,15 @@ async function main(): Promise<void> {
     }
     const cancelled = () =>
       glassFlight !== flight ||
-      flight.capture ||
-      (!moving && flight.input?.key !== key);
+      flight.held ||
+      (!moving && flight.input?.goal !== goal);
+    const show = ({ pixels, width, height, samples }: GlassResult) => {
+      scene.setFlameImage(pixels, width, height);
+      scene.renderGlass();
+      flight.shown = key;
+      flight.shownSamples = samples;
+      glassSession.markFirstFrame();
+    };
     const start = performance.now();
     const label = device.gpu.software
       ? "Glass · WebGPU (software)"
@@ -10546,7 +10570,15 @@ async function main(): Promise<void> {
     if (moving) ui.glass.setProgress(`${label} · preview`);
     flight.drawing = device
       .render(render, {
-        samples: moving ? 1 : GLASS_SAMPLES,
+        samples: moving ? 1 : picture.settings.samples,
+        resume: !moving,
+        // An exported frame is only ever the finished picture, and grain that
+        // is gone does not come back when the samples start anew.
+        refined: (image) => {
+          const better =
+            flight.shown !== key || image.samples > flight.shownSamples;
+          if (better && !settleImmediately && !cancelled()) show(image);
+        },
         cancelled,
         progress: (done, total) => {
           if (!moving && !cancelled())
@@ -10556,29 +10588,16 @@ async function main(): Promise<void> {
             );
         },
       })
-      .then(({ pixels, ...timing }) => {
+      .then((image) => {
         if (cancelled()) return;
-        scene.setFlameImage(pixels, timing.width, timing.height);
-        scene.renderGlass();
+        show(image);
+        const { pixels: _, ...timing } = image;
         flight.timing = { ...timing, totalMs: performance.now() - start };
-        flight.shown = key;
-        flight.settled = moving ? "" : key;
-        glassSession.markFirstFrame();
+        flight.settled = moving ? "" : goal;
         if (moving) {
           flight.previewCount++;
           if (flight.previewCount === 1) return;
-          flight.rung = Math.min(
-            4,
-            Math.max(
-              1,
-              rung +
-                (flight.timing.totalMs > 38
-                  ? 1
-                  : flight.timing.totalMs < 22
-                    ? -1
-                    : 0),
-            ),
-          );
+          flight.rung = nextGlassRung(rung, flight.timing.totalMs);
         } else {
           noteRenderProgress("glass", 1, 1);
         }
@@ -10609,14 +10628,9 @@ async function main(): Promise<void> {
       cancellable: true,
       holdsSurfaceTracer: false,
       capture: async (run) => {
-        if (
-          !flight ||
-          glassFlight !== flight ||
-          flight.capture ||
-          run.cancelled
-        )
+        if (!flight || glassFlight !== flight || flight.held || run.cancelled)
           return null;
-        flight.capture = true;
+        flight.held = true;
         try {
           const device = await flight.ready;
           await flight.drawing;
@@ -10644,6 +10658,7 @@ async function main(): Promise<void> {
               );
             },
             {
+              samples: picture.settings.samples,
               cancelled: () => run.cancelled || glassFlight !== flight,
               progress: (done, total) => run.report(done / total),
             },
@@ -10656,10 +10671,39 @@ async function main(): Promise<void> {
           if (run.cancelled || glassFlight !== flight) return null;
           throw error;
         } finally {
-          flight.capture = false;
+          flight.held = false;
         }
       },
     };
+  }
+
+  /** What rounded Glass shows at a click. A picture in progress gives way, and
+   * starts again. */
+  async function glassPlaceAt(
+    across: number,
+    up: number,
+  ): Promise<Vec3 | null | undefined> {
+    const flight = glassFlight;
+    if (!flight?.device || !flight.input || flight.held) return undefined;
+    const { picture } = flight.input;
+    const { width, height } = picture.frame;
+    const at = (share: number, pixels: number) =>
+      Math.min(Math.floor(share * pixels), pixels - 1);
+    flight.held = true;
+    try {
+      await flight.drawing;
+      if (glassFlight !== flight) return undefined;
+      const place = await flight.device.placeAt(picture, [
+        at(across, width),
+        at(1 - up, height),
+      ]);
+      return glassFlight === flight ? place : undefined;
+    } catch (error) {
+      if (glassFlight === flight) failGlass(error);
+      return undefined;
+    } finally {
+      flight.held = false;
+    }
   }
 
   /** What opens the renderer being entered when nobody pressed its button: the
@@ -11008,16 +11052,42 @@ async function main(): Promise<void> {
     ui.updateLabels(state);
   }
 
-  /** Ends the wait for a click that picks what is sharp, or null. */
-  let stopFocusPick: (() => void) | null = null;
+  /** The picture that Depth of Field blurs now, if any. */
+  function focusView(): FocusView | null {
+    if (!state.surface.depthOfField) return null;
+    if (surfaceActive())
+      return {
+        seen: scene.surfaceFocusInView,
+        movedTo: (distance) => scene.surfaceFocusMovedTo(distance),
+        placeAt: surfacePlaceAt,
+      };
+    const frame = roundedGlassActive()
+      ? glassFlight?.input?.picture.frame
+      : undefined;
+    if (!frame) return null;
+    return {
+      seen: glassFocusInView(state, frame),
+      movedTo: (distance) => glassFocusMovedTo(state, frame, distance),
+      placeAt: glassPlaceAt,
+    };
+  }
+
+  const focusPicker = new FocusPicker({
+    canvas: scene.canvas,
+    view: focusView,
+    tell: (picking) => {
+      ui.setSurfaceFocusPicking(picking);
+      if (picking === "missed" && !state.panelOpen)
+        ui.flashToast(FOCUS_HINTS.missed);
+    },
+    onPicked: (place) => {
+      editSurfaceFocus(place);
+      editSession.flush();
+    },
+  });
 
   function startFocusPick(): void {
-    endFocusPick();
-    stopFocusPick = waitForPick(scene.canvas, {
-      onPick: (across, up) => void pickSurfaceFocus(across, up),
-      onCancel: endFocusPick,
-    });
-    ui.setSurfaceFocusPicking("waiting");
+    focusPicker.start();
     // On a phone the panel lies over the picture.
     if (state.panelOpen && window.innerWidth <= MOBILE_BREAKPOINT) {
       state = setPanelOpen(state, false);
@@ -11026,22 +11096,12 @@ async function main(): Promise<void> {
     }
   }
 
-  function endFocusPick(): void {
-    stopFocusPick?.();
-    stopFocusPick = null;
-    ui.setSurfaceFocusPicking("off");
-  }
-
-  /** Make sharp what the picture shows at this place, from 0 to 1 across and
-   * up. A click on the backdrop leaves the wait on. */
-  async function pickSurfaceFocus(across: number, up: number): Promise<void> {
-    if (
-      surfaceFocusLookup ||
-      surfaceCaptureFlight ||
-      !surfaceActive() ||
-      !surfaceSession.hasFirstFrame
-    )
-      return;
+  /** What a Surface session shows at a click, exact glass included. */
+  async function surfacePlaceAt(
+    across: number,
+    up: number,
+  ): Promise<Vec3 | null | undefined> {
+    if (surfaceCaptureFlight || !surfaceSession.hasFirstFrame) return undefined;
     const session = surfaceCompileToken;
     let place: Vec3 | null;
     surfaceFocusLookup = true;
@@ -11058,17 +11118,10 @@ async function main(): Promise<void> {
     } finally {
       surfaceFocusLookup = false;
     }
-    if (session !== surfaceCompileToken || !surfaceActive()) return;
-    if (place !== null) {
-      endFocusPick();
-      editSurfaceFocus(place);
-      editSession.flush();
-      return;
-    }
-    ui.setSurfaceFocusPicking("missed");
-    if (!state.panelOpen) ui.flashToast(FOCUS_HINTS.missed);
+    if (session !== surfaceCompileToken || !surfaceActive()) return undefined;
     // The lookup stopped whatever the pane was still drawing.
     if (!surfaceSettled) scene.invalidate();
+    return place;
   }
 
   function refreshSurfaceLightGuides(): void {
@@ -14501,7 +14554,8 @@ async function main(): Promise<void> {
       ui.updateLabels(state);
     },
     onSurfaceFocusDistance: (distance) => {
-      editSurfaceFocus(scene.surfaceFocusMovedTo(distance));
+      const view = focusView();
+      if (view) editSurfaceFocus(view.movedTo(distance));
     },
     onSurfaceFocusSettled: () => {
       editSession.flush();
@@ -14512,7 +14566,7 @@ async function main(): Promise<void> {
     },
     onSurfaceFocusPick: (on) => {
       if (on) startFocusPick();
-      else endFocusPick();
+      else focusPicker.stop();
     },
     onSurfaceLightingStarter: (id) => {
       // The aspect of the part of the canvas the panel leaves free.
@@ -15206,9 +15260,9 @@ async function main(): Promise<void> {
   }
 
   function tickRender(now: number, force: boolean): void {
-    if (stopFocusPick && !(surfaceActive() && state.surface.depthOfField))
-      endFocusPick();
+    if (focusPicker.waiting && focusView() === null) focusPicker.stop();
     tickRenderModes(now, force);
+    ui.setSurfaceFocusInView(focusView()?.seen ?? null);
     // Redraw the decorative image for the view just applied, in every mode.
     // Realtime only: a clip export follows the view in its own step, BEFORE
     // this, and must not launch a new asynchronous job after that frame's
@@ -15335,7 +15389,6 @@ async function main(): Promise<void> {
       if (!surfaceCaptureFlight && scene.surfaceCompositeNeeded) {
         scene.presentSurfaceComposite();
       }
-      ui.setSurfaceFocusInView(scene.surfaceFocusInView);
       if (surfaceSession.hasFirstFrame) {
         // The interaction tier split (strips and all): an invalidated frame
         // traces the cheap preview immediately — a drag's first tick can
@@ -15726,7 +15779,7 @@ async function main(): Promise<void> {
         return {
           mode: state.renderMode,
           firstFrame: glassSession.hasFirstFrame,
-          settled: !!flight?.settled && flight.settled === flight.input?.key,
+          settled: !!flight?.settled && flight.settled === flight.input?.goal,
           dimension: flight?.input?.picture.pose ? 4 : 3,
           pose: flight?.input?.picture.pose ?? null,
           camera: flight?.input?.picture.frame.camera ?? null,

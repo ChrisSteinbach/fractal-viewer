@@ -10,11 +10,13 @@ import {
   type GlassLens,
   type GlassRoom,
 } from "../fractal/glass-optics";
+import type { GlassFrame } from "../fractal/glass-gpu";
 import {
   pentagridDerived,
   resolveFloorPentagrid,
 } from "../fractal/pentagrid-floor";
 import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
+import type { Vec3 } from "../fractal/types";
 import { lightFrom } from "../fractal/vec";
 import { hexToRgb01 } from "./constants";
 import { createGlassStudioBackground } from "./preset-background";
@@ -24,6 +26,7 @@ import {
   SURFACE_FLOOR_PATTERNS,
   type AppState,
 } from "./state";
+import { focusMovedTo, type FocusInView } from "./surface-focus";
 
 const studioBackground = createGlassStudioBackground().custom!;
 
@@ -68,20 +71,53 @@ export function glassRoom(
   };
 }
 
-/** The lens of a scene with Depth of Field, sharp where Surface is: at the
- * picked place, or the middle of the shape. It blurs by the same share of the
+/** The place that is sharp, seen from the camera: at the picked place, or the
+ * middle of the shape, as in Surface. */
+function sharpPlace(
+  { surface }: AppState,
+  { eye, forward }: GlassCamera,
+  center: Vec3,
+): { away: number; depth: number } {
+  const to = glassAdvance(surface.focus ?? center, eye, -1);
+  return {
+    away: Math.hypot(...to),
+    depth: to.reduce((sum, a, k) => sum + a * forward[k], 0),
+  };
+}
+
+/** The lens of a scene with Depth of Field. It blurs by the same share of the
  * picture as Real light's does, and closes for a place beside the camera. */
 export function glassLens(
-  { surface }: AppState,
-  { eye, forward, tanHalfFov }: GlassCamera,
-  center: GlassRoom["center"],
+  state: AppState,
+  camera: GlassCamera,
+  center: Vec3,
 ): GlassLens | undefined {
-  const away = glassAdvance(surface.focus ?? center, eye, -1);
-  const focus = away.reduce((sum, a, k) => sum + a * forward[k], 0);
+  const { away, depth: focus } = sharpPlace(state, camera, center);
   const blur =
-    realLightLensBlur(surface) *
-    realLightLensOpen(focus / Math.max(Math.hypot(...away), 1e-30));
+    realLightLensBlur(state.surface) *
+    realLightLensOpen(focus / Math.max(away, 1e-30));
   return blur > 0
-    ? { radius: 2 * blur * tanHalfFov * focus, focus }
+    ? { radius: 2 * blur * camera.tanHalfFov * focus, focus }
     : undefined;
+}
+
+/** How far off the sharp place is, for the panel. */
+export function glassFocusInView(
+  state: AppState,
+  { camera, room }: GlassFrame,
+): FocusInView {
+  const { depth } = sharpPlace(state, camera, room.center);
+  return { distance: depth, radius: room.radius };
+}
+
+/** The sharp place once the panel moves it to a distance. */
+export function glassFocusMovedTo(
+  { surface }: AppState,
+  { camera, room }: GlassFrame,
+  distance: number,
+): Vec3 {
+  return focusMovedTo(distance, surface.focus ?? room.center, {
+    camPos: camera.eye,
+    camForward: camera.forward,
+  });
 }

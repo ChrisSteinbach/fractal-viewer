@@ -893,7 +893,6 @@ const FLOOR_VIEW_HINTS = {
   glass: "Floor changes redraw the glass.",
   exactGlass: "Turning the floor on or off restarts the glass.",
 } as const;
-const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
 const FOG_REAL_SKY_REASON =
   "Real light has its own sky, and Mist instead of Fog (under Lighting). Background, Fog and Tint are kept.";
 const FOG_REAL_LAMPS_REASON =
@@ -4581,7 +4580,6 @@ export class Ui {
     this.surfaceSections = [
       this.surfaceCondensationSection,
       this.surfaceTrapSection,
-      this.byId<HTMLDetailsElement>("surfaceDepthSection"),
     ];
     this.modeButtons = {
       points: this.byId("modePointsBtn"),
@@ -6047,25 +6045,24 @@ export class Ui {
 
   /** Apply Fog/Tint's exact consumer record from docs/panel-ia.md. Both are
    * authored Scene / Look state and therefore stay visible across renderer
-   * changes. The active consumer gate is intentionally feature-owned rather
-   * than a panel-applicability registry entry: Points depth style and the
-   * authored Balloon flag are document predicates beyond that registry's
-   * renderer/dimension/session-kind axes.
+   * changes. The registry answers for the renderer and the Glass scene; what
+   * is left here are document predicates beyond its axes: Points' depth style,
+   * the authored Balloon flag and Real light.
    *
    * Density and tint split only in Points: Balloon reuses density for its
    * bounded radial horizon, but has its own independent Balloon Tint. */
-  private syncFogRows(state: AppState, nonFlat: boolean): void {
+  private syncFogRows(state: AppState, context: PanelContext): void {
+    const applies = resolvePanelApplicability("fog", context);
+    const nonFlat = context.dimension === "nonFlat";
+    const points = state.renderMode === "points";
     const pointsMainFog =
-      state.renderMode === "points" &&
       !nonFlat &&
       (state.renderStyle === "depthFade" || state.renderStyle === "aerial");
     const realLight =
       state.renderMode === "surface" && this.surfaceLightingControls.real;
     const mainFog =
-      state.renderMode === "solid" ||
-      (state.renderMode === "surface" && !realLight) ||
-      pointsMainFog;
-    const balloonHorizon = state.renderMode === "points" && state.balloonEcho;
+      applies.kind === "enabled" && !realLight && (!points || pointsMainFog);
+    const balloonHorizon = points && state.balloonEcho;
 
     this.setScalarDisabled("fogSlider", !mainFog && !balloonHorizon);
     this.fogTintColorInput.disabled = !mainFog;
@@ -6073,8 +6070,9 @@ export class Ui {
 
     let reason = "";
     if (!mainFog) {
-      if (state.renderMode === "flame") {
-        reason = FOG_FLAME_REASON;
+      if (applies.kind === "disabled") {
+        // The studio's reason already stands above, beside Background.
+        reason = context.glass ? "" : applies.reason;
       } else if (realLight) {
         reason = realLightHasLamps(state.surface.lighting)
           ? FOG_REAL_LAMPS_REASON
@@ -7148,7 +7146,7 @@ export class Ui {
     this.surfaceLightingControls.sync(state, panelContext);
     this.applyMaterialDisclosure();
     const realLight = this.surfaceLightingControls.real;
-    this.surfaceFocusControls.sync(state, realLight, nonFlat);
+    this.surfaceFocusControls.sync(state, panelContext, realLight);
     const light = sceneLightRows(state, panelContext, realLight);
     this.surfaceRendererLightingGroup.classList.toggle("hidden", !light);
     if (light) {
@@ -7270,22 +7268,20 @@ export class Ui {
     for (const section of this.pointsSections) {
       section.classList.toggle("hidden", rendering);
     }
-    this.syncFogRows(state, nonFlat);
+    this.syncFogRows(state, panelContext);
     for (const section of this.flameSections) {
       section.classList.toggle("hidden", state.renderMode !== "flame");
     }
     for (const section of this.solidSections) {
       section.classList.toggle("hidden", state.renderMode !== "solid");
     }
+    // Glass has Surface's group, with samples of its own for the rounded skin.
+    const quality = state.renderMode === "glass" ? "surface" : state.renderMode;
     for (const [mode, controls] of Object.entries(
       this.rendererQualityControls,
     )) {
-      controls.classList.toggle("hidden", mode !== state.renderMode);
+      controls.classList.toggle("hidden", mode !== quality);
     }
-    this.byId("rendererQualitySection").classList.toggle(
-      "hidden",
-      state.renderMode === "glass",
-    );
     this.adaptiveResolutionRow.classList.toggle(
       "hidden",
       state.renderMode !== "points" && state.renderMode !== "solid",

@@ -83,9 +83,9 @@ describe("Ui table-driven exact numeric controls", () => {
     // cw/r), and the seven pentagrid floor sliders (five phason shifts,
     // rotation and grout, in the one Floor section), Flame's highlight power,
     // and the shape trap's three rotation angles.
-    // Glass adds Thickness, Smoothness, Color strength and its own
-    // presentation of the shared Color Contrast. Real light adds its lens.
-    expect(ranges).toHaveLength(97);
+    // Glass adds Thickness, Smoothness, Color strength, its samples and its
+    // own presentation of the shared Color Contrast. Real light adds its lens.
+    expect(ranges).toHaveLength(98);
     for (const spec of ranges) {
       const slider = document.getElementById(spec.id);
       const number = exactInput(spec.id);

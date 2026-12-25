@@ -316,7 +316,8 @@ they say more.
   same cloud, in the object's frame (Points' definitions: raw Y; radius
   from the origin in 3D, from the 4D bounding-box center in 4D). A ramp
   label is a 256-entry table index in the map-number bits; absent
-  `colorSource` is By Transform.
+  `colorSource` is By Transform. `samples` is one of `GLASS_SAMPLE_CHOICES`,
+  absent at the usual 64.
 - `glass-core.ts` — the Sealed inclusion in both dimensions. Lattice sites
   retain the maximum of the spatial footprint weighted by distance to the
   slice, packed as eight four-bit values per word. A settled close-up places
@@ -335,8 +336,10 @@ they say more.
   come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its
   glow belongs to the look. A room without `light` and `fog` is the studio;
   with them it is lit and fogged by Surface's formula, and a camera with a
-  `lens` blurs what is not at its focus (`glassCameraRay`). Reads the grid by an explicit 64-tap spline, on
-  purpose not the eight hardware reads of the WGSL.
+  `lens` blurs what is not at its focus (`glassCameraRay`). `glassPlace` is the
+  place that a camera's ray shows, for the click that picks the focus. Reads the
+  grid by an explicit 64-tap spline, on purpose not the eight hardware reads of
+  the WGSL.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
@@ -351,5 +354,6 @@ they say more.
   Radius, 3 to 5 the orbit trap, rings and sheets. The orbit sources hook
   each chaos-game step, before `pos = np`, into a private window of up to
   `GLASS_ORBIT_STEPS_MAX` steps and read each map's trap value from
-  binding 11. Flame and Surface buffers retain their own layouts.
+  binding 11. The frame number `GLASS_PLACE` asks the trace for a pixel's place
+  instead of its light. Flame and Surface buffers retain their own layouts.
   Pinned by `npm run bench:gpu -- --glass-only`.

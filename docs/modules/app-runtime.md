@@ -370,7 +370,9 @@ they say more.
   `SUBMISSION_PIXELS` applies last (`glassStripRows`).
   The 4D escape fill clears the atomic grid and dispatches bounded
   groups of lattice columns. The trace pipeline key distinguishes
-  secondary normal footprints.
+  secondary normal footprints. A finished picture can go on to more samples
+  (`resume`) and is shown on its way (`refined`); `placeAt` tells which place a
+  pixel shows, by the same trace kernel.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   The fit cache also holds both point ramps, measured on the fit cloud, so
@@ -384,7 +386,11 @@ they say more.
   stores Glass on its workflow entry and arrives through Points.
 - `glass-room.ts` — what stands around rounded Glass (the studio, or the
   scene's own floor, backdrop, light and fog) and the lens it is seen
-  through, from the settings that Surface reads. Tested.
+  through, from the settings that Surface reads. It also tells the panel how far
+  off the sharp place is, and moves it. Tested.
+- `glass-schedule.ts` — which picture rounded Glass draws next, a quick one or the
+  finished one, and how coarse the next quick one is. Pure and tested; `main.ts`
+  asks it every frame. Exact glass has Surface's `render-tier.ts`.
 - `glass-source.ts` — shares Surface's subject precedence, formula CPU
   builders, GPU packers, bounds and color sources in both dimensions. A
   sphairahedron's bound is measured instead (`sphairahedronObjectBall`).

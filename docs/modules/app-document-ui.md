@@ -481,8 +481,9 @@ they say more.
   prose policies and mode dormancy; the subject precedence copies
   `scene-dimension.ts`'s and the family comes from the SAME analyzers
   the renderers route through.
-- `surface-focus-controls.ts` — what Depth of Field keeps sharp, in Surface's
-  Depth section: Pick focus, Use centre and the distance (tested). THE DOCUMENT
+- `surface-focus-controls.ts` — what Depth of Field keeps sharp, in the Depth
+  section of Surface and Glass: Pick focus, Use centre and the distance (tested).
+  THE DOCUMENT
   KEEPS A PLACE AND THE PANEL SHOWS A DISTANCE, which changes with the camera, so
   `follow` is told of it every frame. The slider goes by the shape's radius, from
   0.02 to 10 of them in equal ratios, and a place beyond an end becomes the end.
@@ -493,6 +494,11 @@ they say more.
   ordinary light keeps depth in 127 steps to a radius and no further than one, so
   `depthInOrdinaryLight` draws the clicked pixel again with the focus moved on
   until the thing is in reach.
+- `focus-picker.ts` — Pick focus from the click to the place (tested): it waits
+  (`canvas-pick.ts`), asks the picture on screen, and drops the answer when Esc
+  came first or the picture went away. SURFACE AND GLASS EACH ANSWER FOR THEIR OWN
+  PICTURE through one `FocusView`, which `main.ts` makes for the renderer that is
+  on; the panel's distance goes the same way.
 - `canvas-pick.ts` — waits for one click or tap on the picture (tested). Drags,
   pinches, the wheel and the right button stay the camera's meanwhile, so the view
   can be turned before picking. Esc stops it. A press that moves more than 5 px by

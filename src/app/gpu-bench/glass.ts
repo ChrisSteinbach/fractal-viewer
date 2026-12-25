@@ -59,11 +59,13 @@ import {
   glassInterval,
   glassLighting,
   glassNormal,
+  glassPlace,
   glassRear,
   glassShadow,
   glassSplit,
   glassUnit,
   traceGlass,
+  type GlassTrace,
 } from "../../fractal/glass-optics";
 import type { Preset } from "../../fractal/presets";
 import { mulberry32 } from "../../fractal/rng";
@@ -76,6 +78,7 @@ import {
   glassGridGroups,
   type GlassDevice,
   type GlassPicture,
+  type GlassResult,
 } from "../glass-compute";
 import {
   GLASS_FORMULA_FIXTURES,
@@ -105,6 +108,10 @@ const LIMIT = {
   directionWorst: 0.4,
   fresnel: 0.03,
   light: 0.03,
+  /** Cells between the places of a click, and clicks that graze the outline
+   * and go past it in one of the two. */
+  place: 0.06,
+  placeEdge: 1,
   /** Cells between two skins grown from unrelated points. */
   chainMiddle: 0.08,
   chainWorst: 0.6,
@@ -421,6 +428,46 @@ async function fixedStages(gpu: GlassDevice, frame: GlassFrame) {
 
 /** The app's generator against independently seeded CPU points or the
  * projected formula lattice. Compare the skin to a fraction of a cell. */
+/** The place that a click finds, all over the picture and more often in its
+ * middle, where the glass is. */
+async function clickedPlaces(
+  engine: GlassCompute,
+  picture: GlassPicture,
+  optics: Omit<GlassTrace, "rear">,
+) {
+  const { width, height, camera, room } = picture.frame;
+  const places: number[] = [];
+  const on = { glass: 0, floor: 0, sky: 0, edge: 0 };
+  const [, floor] = glassAdvance(room.center, [0, -1.02, 0], room.radius);
+  const middle = (q: number, size: number) => Math.abs(q / size - 0.5) < 0.25;
+  for (let y = 0; y < height; y += 2)
+    for (let x = 0; x < width; x += 2) {
+      if (!(middle(x, width) && middle(y, height)) && (x % 4 || y % 4))
+        continue;
+      const { o, r } = glassCameraRay(
+        camera,
+        [((x + 0.5) / width) * 2 - 1, ((y + 0.5) / height) * 2 - 1],
+        width / height,
+        [0, 0],
+      );
+      const rear = (): Vec3 => [0, 0, 0];
+      const reference = glassPlace({ ...optics, rear }, room, o, r);
+      const found = await engine.placeAt(picture, [x, y]);
+      if (reference && found) {
+        const off = glassAdvance(found, reference, -1);
+        places.push(Math.hypot(...off) / optics.grid.h);
+        on[Math.abs(reference[1] - floor) < 1e-9 ? "floor" : "glass"]++;
+      } else on[reference || found ? "edge" : "sky"]++;
+    }
+  if (on.glass < 5 || on.floor < 5 || on.sky < 5)
+    throw new Error(`Glass places are one-sided: ${JSON.stringify(on)}`);
+  return {
+    ...on,
+    edge: within(on.edge, LIMIT.placeEdge, "places at an edge"),
+    worst: within(Math.max(...places), LIMIT.place, "place"),
+  };
+}
+
 async function wholeChain(
   engine: GlassCompute,
   picture: GlassPicture,
@@ -513,6 +560,39 @@ async function wholeChain(
   };
   const pixelAngle = (2 * camera.tanHalfFov) / height;
   const random = mulberry32(5);
+  const optics = {
+    grid,
+    volume: ours,
+    tint: frame.tint,
+    secondaryFootprint: glassNormalFootprint(formula?.family, settings.look),
+    random,
+    core:
+      core && inclusion
+        ? (o: Vec3, r: Vec3, limit: number) => {
+            const hit = glassCoreHit(
+              grid,
+              core,
+              inclusion.cells,
+              inclusion.raw,
+              o,
+              r,
+              limit,
+            );
+            if (!hit) return null;
+            coreRays++;
+            return {
+              t: hit.t,
+              color: glassCoreColor(
+                grid,
+                inclusion.raw,
+                glassAdvance(o, r, hit.t),
+                hit.normal,
+                room,
+              ),
+            };
+          }
+        : undefined,
+  };
   const blocks = new Map<number, number>();
   let mean = 0;
   for (let y = 0; y < height; y++)
@@ -535,40 +615,7 @@ async function wholeChain(
         let met = -1;
         const light = traceGlass(
           {
-            grid,
-            volume: ours,
-            tint: frame.tint,
-            secondaryFootprint: glassNormalFootprint(
-              formula?.family,
-              settings.look,
-            ),
-            random,
-            core:
-              core && inclusion
-                ? (o, r, limit) => {
-                    const hit = glassCoreHit(
-                      grid,
-                      core,
-                      inclusion.cells,
-                      inclusion.raw,
-                      o,
-                      r,
-                      limit,
-                    );
-                    if (!hit) return null;
-                    coreRays++;
-                    return {
-                      t: hit.t,
-                      color: glassCoreColor(
-                        grid,
-                        inclusion.raw,
-                        glassAdvance(o, r, hit.t),
-                        hit.normal,
-                        room,
-                      ),
-                    };
-                  }
-                : undefined,
+            ...optics,
             rear: (o, r) =>
               glassRear(
                 room,
@@ -609,9 +656,12 @@ async function wholeChain(
     }
   if (core && coreRays < 64)
     throw new Error("Sealed reference saw too few core hits");
+
   return {
     cells: gaps.length,
     coreRays,
+    // A color source leaves the shape as it is.
+    places: pointColor ? null : await clickedPlaces(engine, picture, optics),
     sourceColor,
     chainMiddle: within(
       gaps[gaps.length >> 1],
@@ -942,6 +992,27 @@ async function bandSeams(engine: GlassCompute, picture: GlassPicture) {
   return count;
 }
 
+/** A finished picture is shown on its way, and with more samples it goes on
+ * from the ones it has: the same picture as in one go. */
+async function refinement(engine: GlassCompute, picture: GlassPicture) {
+  const shown: number[] = [];
+  const refined = ({ samples }: GlassResult) => {
+    shown.push(samples);
+  };
+  const once = await engine.render(picture, { samples: 40, refined });
+  await engine.render(picture, { samples: 16 });
+  const more = await engine.render(picture, {
+    samples: 40,
+    resume: true,
+    refined,
+  });
+  if (shown.join() !== "8,32,32")
+    throw new Error(`Glass was shown at ${shown.join()} samples on its way`);
+  if (more.pixels.some((x, i) => x !== once.pixels[i]))
+    throw new Error("Glass changed when its samples went on");
+  return shown;
+}
+
 async function checkFormulaSeeds(gpu: GlassDevice, picture: GlassPicture) {
   const { formula, ball, pose, settings, frame } = picture;
   if (!formula) throw new Error("Missing Glass formula fixture");
@@ -1035,6 +1106,7 @@ export async function checkGlass() {
         key,
         ...(await wholeChain(engine, picture)),
         bands: await bandSeams(engine, picture),
+        shownAt: await refinement(engine, picture),
       });
     }
     for (const key of ["menger", "tesseract"] as const) {

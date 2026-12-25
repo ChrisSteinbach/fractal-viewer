@@ -32,6 +32,7 @@ import {
   GLASS_FIELD,
   GLASS_NEAREST,
   GLASS_PARAM_WORD,
+  GLASS_PLACE,
   GLASS_RESOLVE,
   GLASS_SHADOW,
   GLASS_TEXTURE,
@@ -138,9 +139,16 @@ export interface GlassRenderOptions {
   resume?: boolean;
   /** Samples a pixel of the finished image. */
   samples?: number;
+  /** Shown the image on its way there, each time with four times the samples
+   * and so with half the grain. */
+  refined?: (image: GlassResult) => void;
   cancelled?: () => boolean;
   progress?: (done: number, total: number) => void;
 }
+
+/** The samples of the first image that {@link GlassRenderOptions.refined} is
+ * shown: a preview has one, and a full window of eight is quickly there. */
+const REFINED_FROM = 8;
 
 type Binding = GPUBuffer | GPUTextureView | GPUSampler;
 type Resources = Record<number, Binding>;
@@ -792,10 +800,9 @@ export class GlassCompute {
     this.queued = 0;
   }
 
-  private async renderTile(
-    p: GlassPicture,
-    options: GlassRenderOptions,
-  ): Promise<GlassResult> {
+  /** Everything up to the first sample: the skin, the floor's light and the
+   * tracer, each made anew only when the last picture had another. */
+  private async prepare(p: GlassPicture, options: GlassRenderOptions) {
     const start = performance.now();
     const gpu = this.gpu;
     const { frame, ball, pose, settings, quality } = p;
@@ -823,9 +830,7 @@ export class GlassCompute {
       frameSettings,
       backgroundImage?.revision,
     ]);
-    const samples = options.samples ?? GLASS_SAMPLES;
-    const resume =
-      options.resume && this.imageKey === image && this.accumulated < samples;
+    const held = this.imageKey === image ? this.accumulated : 0;
     this.imageKey = "";
     gpu.beginFrame();
     const uniform = gpu.upload(
@@ -854,7 +859,6 @@ export class GlassCompute {
         : undefined;
     const light = gpu.texture("shadow", quality.light);
     const acc = gpu.buffer("accumulate", count * 16);
-    const output = gpu.buffer("output", count * 4);
     if (rebuild) {
       this.shapeKey = "";
       this.shadowKey = "";
@@ -915,8 +919,55 @@ export class GlassCompute {
       traceBindings,
       ...(formulaCore && formulaBindings ? [formulaBindings] : []),
     );
-    const resolve = await gpu.pipeline("resolve", () => GLASS_RESOLVE);
-    for (let i = resume ? this.accumulated : 0; i < samples; i++) {
+    return {
+      start,
+      width,
+      height,
+      image,
+      held,
+      uniform,
+      acc,
+      trace,
+      rebuilt: rebuild,
+      buildMs,
+      focusedCore: core && core.globalSize > 0,
+      cap: formulaCore ? FORMULA_SUBMISSION_PIXELS : undefined,
+    };
+  }
+
+  private async renderTile(
+    p: GlassPicture,
+    options: GlassRenderOptions,
+  ): Promise<GlassResult> {
+    const gpu = this.gpu;
+    const ready = await this.prepare(p, options);
+    const { width, height, uniform, acc, rebuilt, buildMs, focusedCore } =
+      ready;
+    const samples = options.samples ?? GLASS_SAMPLES;
+    const output = gpu.buffer("output", width * height * 4);
+    const resolve = gpu.bind(
+      await gpu.pipeline("resolve", () => GLASS_RESOLVE),
+      { 0: uniform, 1: acc, 2: output },
+    );
+    const result = async (samples: number): Promise<GlassResult> => {
+      gpu.dispatch(resolve, [Math.ceil(width / 8), Math.ceil(height / 8)]);
+      const bytes = await gpu.read(output, width * height * 4);
+      if (this.queued) this.measure();
+      return {
+        pixels: new Uint8ClampedArray(bytes),
+        width,
+        height,
+        samples,
+        rebuilt,
+        buildMs,
+        totalMs: performance.now() - ready.start,
+        focusedCore,
+      };
+    };
+    const first = options.resume && ready.held < samples ? ready.held : 0;
+    let shown = REFINED_FROM;
+    while (shown <= first) shown *= 4;
+    for (let i = first; i < samples; i++) {
       gpu.check(options.cancelled);
       gpu.device.queue.writeBuffer(
         uniform,
@@ -924,49 +975,74 @@ export class GlassCompute {
         new Uint32Array([i]),
       );
       await this.raster(
-        trace,
+        ready.trace,
         uniform,
         width,
         height,
         options,
         true,
-        formulaCore ? FORMULA_SUBMISSION_PIXELS : undefined,
+        ready.cap,
       );
       options.progress?.(i + 1, samples);
+      if (options.refined && i + 1 === shown && shown < samples) {
+        options.refined(await result(shown));
+        shown *= 4;
+      }
     }
     gpu.check(options.cancelled);
-    gpu.dispatch(gpu.bind(resolve, { 0: uniform, 1: acc, 2: output }), [
-      Math.ceil(width / 8),
-      Math.ceil(height / 8),
-    ]);
-    const pixels = new Uint8ClampedArray(await gpu.read(output, count * 4));
-    if (this.queued) this.measure();
-    if (rebuild) gpu.prune();
-    this.imageKey = image;
+    const finished = await result(samples);
+    if (rebuilt) gpu.prune();
+    this.imageKey = ready.image;
     this.accumulated = samples;
-    return {
-      pixels,
-      width,
-      height,
-      samples,
-      rebuilt: rebuild,
-      buildMs,
-      totalMs: performance.now() - start,
-      focusedCore: core && core.globalSize > 0,
-    };
+    return finished;
   }
 
-  async render(
+  /** The place that one pixel of the picture shows, across and down from its
+   * top left corner. Null for the sky. */
+  async placeAt(
+    picture: GlassPicture,
+    [x, y]: readonly [number, number],
+  ): Promise<Vec3 | null> {
+    const tile = { x, y, width: 1, height: 1 };
+    return this.job(async () => {
+      const { uniform, acc, trace } = await this.prepare(
+        { ...picture, frame: { ...picture.frame, tile } },
+        {},
+      );
+      this.gpu.device.queue.writeBuffer(
+        uniform,
+        4 * GLASS_PARAM_WORD.dispatchOffset,
+        new Uint32Array([0, 0]),
+      );
+      this.gpu.device.queue.writeBuffer(
+        uniform,
+        4 * GLASS_PARAM_WORD.frame,
+        new Uint32Array([GLASS_PLACE]),
+      );
+      this.gpu.dispatch(trace, [1, 1]);
+      const [px, py, pz, met] = new Float32Array(await this.gpu.read(acc, 16));
+      return met > 0 ? [px, py, pz] : null;
+    });
+  }
+
+  render(
     picture: GlassPicture,
     options: GlassRenderOptions = {},
   ): Promise<GlassResult> {
+    return this.job(() => this.renderTile(picture, options), options.cancelled);
+  }
+
+  private async job<T>(
+    run: () => Promise<T>,
+    cancelled?: () => boolean,
+  ): Promise<T> {
     try {
-      return await this.gpu.job(() => this.renderTile(picture, options));
+      return await this.gpu.job(run);
     } catch (error) {
       this.imageKey = "";
       // The stage invalidates its own key before writing. A stopped
       // picture keeps any skin and shadow it finished before cancellation.
-      if (!options.cancelled?.()) {
+      if (!cancelled?.()) {
         this.shapeKey = "";
         this.shadowKey = "";
       }
@@ -996,6 +1072,7 @@ export class GlassCompute {
         {
           ...options,
           resume: false,
+          refined: undefined,
           progress: (done) =>
             options.progress?.(y * total + tile.height * done, height * total),
         },
