@@ -204,6 +204,59 @@ describe("Glass in the panel", () => {
     expect(button.title).toBe("Render the fractal in glass");
   });
 
+  it.each<[string, Preset]>([
+    ["3D", "menger"],
+    ["4D", "tesseract"],
+  ])(
+    "rests the scene's backdrop and light in the studio of a %s scene",
+    (_, preset) => {
+      const backdrop = ["background", "backgroundShape"];
+      const light = [
+        "surfaceLightAzimuthSlider",
+        "surfaceLightElevationSlider",
+        "surfaceAmbientSlider",
+        "surfaceEnvLightSlider",
+      ];
+      const rests = (ids: string[]) =>
+        ids.map((id) => byId<HTMLInputElement>(id).disabled);
+      const ui = panel(glass(preset));
+      expect(rests(backdrop)).toEqual([true, true]);
+      expect(byId("backgroundNote").textContent).toContain("its own sky");
+      expect(hidden("surfaceRendererLightingGroup")).toBe(false);
+      expect(rests(light)).toEqual([true, true, true, true]);
+      expect(byId("surfaceLightingDisclosure").textContent).toContain(
+        "its own light",
+      );
+      for (const id of light)
+        expect(byId(id).getAttribute("aria-describedby")).toContain(
+          "surfaceLightingDisclosure",
+        );
+
+      ui.updateLabels({
+        ...glass(preset, { surroundings: "scene" }),
+        groundPlane: true,
+      });
+      expect(rests(backdrop)).toEqual([false, false]);
+      expect(hidden("backgroundNote")).toBe(true);
+      expect(rests(light)).toEqual([false, false, false, false]);
+    },
+  );
+
+  it("gives the backdrop back to a scene that leaves the studio for Solid", () => {
+    const ui = panel(glass("menger"));
+    ui.updateLabels(setRenderMode(glass("menger"), "solid"));
+    expect(byId<HTMLSelectElement>("background").disabled).toBe(false);
+    expect(hidden("backgroundNote")).toBe(true);
+  });
+
+  it("keeps the exact glass of the pearls in the scene's backdrop and light", () => {
+    panel(glass("glassPearls4"));
+    expect(byId<HTMLSelectElement>("background").disabled).toBe(false);
+    expect(byId<HTMLInputElement>("surfaceLightAzimuthSlider").disabled).toBe(
+      false,
+    );
+  });
+
   it("keeps the floor's Glass timing when the exact session reports its kind", () => {
     const ui = panel(glass("glassPearls4"));
     ui.setSurfaceSessionKind("sphereInversion");

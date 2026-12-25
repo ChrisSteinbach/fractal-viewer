@@ -977,11 +977,12 @@
           <!-- The scene backdrop: shown by every renderer, not just the
                explorer, so unlike Depth Style it stays live in the 4D
                view too. Flame selects the generated image source; Custom
-               reveals the two-stop pickers below. -->
+               reveals the two-stop pickers below. It rests beside
+               #backgroundNote while Glass stands in the studio. -->
           <div id="backgroundRow">
             <label class="select-label">
               Background
-              <select id="background">
+              <select id="background" aria-describedby="backgroundNote">
                 <option value="dark">Dark</option>
                 <option value="haze">Haze</option>
                 <option value="auto">Auto</option>
@@ -990,6 +991,13 @@
               </select>
             </label>
           </div>
+
+          <p
+            id="backgroundNote"
+            class="flame-note flame-note-info hidden"
+            role="status"
+            aria-live="polite"
+          ></p>
 
           <!-- The backdrop's gradient SHAPE: orthogonal to the gradient
                Background choices above — every gradient mode can be linear
@@ -1000,7 +1008,7 @@
           <div id="backgroundShapeRow">
             <label class="select-label">
               Gradient shape
-              <select id="backgroundShape">
+              <select id="backgroundShape" aria-describedby="backgroundNote">
                 <option value="linear">Vertical</option>
                 <option value="radial">Radial</option>
               </select>
@@ -1144,15 +1152,19 @@
           </details>
           <div id="surfaceAuthoredLightingControls"></div>
           <div id="surfaceRendererLightingGroup" class="hidden">
-            <p id="surfaceLightingDisclosure" class="flame-hint">
-              Changes affect only Surface and apply immediately. Environment is
-              Surface-only.
-            </p>
+            <!-- What this light does here, or why its rows rest
+                 (surface-lighting-controls.ts's sceneLightRows). -->
+            <p
+              id="surfaceLightingDisclosure"
+              class="flame-hint"
+              role="status"
+            ></p>
             <label class="select-label">
               Light Angle: <span id="surfaceLightAzimuthLabel">135°</span>
               <input
                 type="range"
                 id="surfaceLightAzimuthSlider"
+                aria-describedby="surfaceLightingDisclosure"
                 min="-180"
                 max="180"
                 step="5"
@@ -1164,6 +1176,7 @@
               <input
                 type="range"
                 id="surfaceLightElevationSlider"
+                aria-describedby="surfaceLightingDisclosure"
                 min="5"
                 max="85"
                 step="5"
@@ -1175,6 +1188,7 @@
               <input
                 type="range"
                 id="surfaceAmbientSlider"
+                aria-describedby="surfaceLightingDisclosure"
                 min="0"
                 max="0.8"
                 step="0.05"
@@ -1186,6 +1200,7 @@
               <input
                 type="range"
                 id="surfaceEnvLightSlider"
+                aria-describedby="surfaceLightingDisclosure"
                 min="0"
                 max="1"
                 step="0.05"

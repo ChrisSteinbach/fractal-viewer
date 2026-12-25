@@ -140,6 +140,51 @@ describe("Glass in the panel", () => {
     });
   });
 
+  it.each(["background", "sceneLight"] as const)(
+    "sets the scene's %s aside in the studio only, in 3D and 4D",
+    (id) => {
+      for (const dimension of ["flat", "nonFlat"] as const) {
+        for (const subject of ["points", "escape", "escape4"] as const) {
+          expect(
+            resolvePanelApplicability(
+              id,
+              glassScene(subject, "scene", dimension),
+            ),
+          ).toEqual({ kind: "enabled" });
+          expect(
+            resolvePanelApplicability(
+              id,
+              glassScene(subject, "studio", dimension),
+            ),
+          ).toEqual({
+            kind: "disabled",
+            reason: expect.stringMatching(/^The studio has its own/),
+          });
+        }
+        expect(
+          resolvePanelApplicability(
+            id,
+            glassScene("exact", undefined, dimension),
+          ),
+        ).toEqual({ kind: "enabled" });
+      }
+    },
+  );
+
+  it("keeps placed lights for Surface, whatever Glass draws", () => {
+    for (const scene of [
+      glassScene("exact"),
+      glassScene("points", "scene"),
+      glassScene("bulb"),
+      glassScene(null),
+    ]) {
+      expect(resolvePanelApplicability("placedLight", scene)).toEqual({
+        kind: "disabled",
+        reason: "Real light and placed lights are for Surface.",
+      });
+    }
+  });
+
   it("draws the scene's floor in its own surroundings and sets it aside in the studio", () => {
     for (const subject of ["points", "bulb", "exact"] as const) {
       expect(

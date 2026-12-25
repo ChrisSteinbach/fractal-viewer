@@ -1042,7 +1042,6 @@ describe("Ui independent renderer lighting", () => {
     expect(group.classList.contains("hidden")).toBe(false);
     expect(group.contains(disclosure)).toBe(true);
     const disclosureText = disclosure.textContent?.replace(/\s+/g, " ");
-    expect(disclosureText).toContain("Surface-only");
     expect(disclosureText).toContain("apply immediately");
   });
 

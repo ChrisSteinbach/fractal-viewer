@@ -168,6 +168,7 @@ import {
   type FocusPicking,
 } from "./surface-focus-controls";
 import {
+  sceneLightRows,
   SurfaceLightingControls,
   type RealLightRefusal,
 } from "./surface-lighting-controls";
@@ -7080,6 +7081,17 @@ export class Ui {
     // an owner's own disabled state (a one-transform Remove) wins afterwards.
     this.sphereInversionPresent = state.sphereInversion !== undefined;
     if (!this.sphereInversionPresent) this.releaseSphereInversionDormancy();
+    // What the ACTIVE mode draws: a sphere-inversion block's dimension in
+    // Surface, the preserved transforms' in Points/Flame/Solid (state.ts).
+    const nonFlat = displayedIsNonFlat(state);
+    this.viewIsNonFlat = nonFlat;
+    const panelContext: PanelContext = {
+      renderMode: state.renderMode,
+      dimension: nonFlat ? "nonFlat" : "flat",
+      surfaceKind: this.surfaceSessionKind,
+      glass: glassContext(state),
+    };
+    this.panelContext = panelContext;
     this.transformCount.textContent = String(state.transforms.length);
     const transformLimitReached = state.transforms.length >= MAX_TRANSFORMS;
     this.addBtn.disabled = transformLimitReached;
@@ -7133,23 +7145,20 @@ export class Ui {
     }
     this.syncCustomPaletteEditors(state);
     this.syncBalloonCustomPaletteEditor(state);
-    this.surfaceLightingControls.sync(state);
+    this.surfaceLightingControls.sync(state, panelContext);
     this.applyMaterialDisclosure();
-    const authoredLighting = state.surface.lighting !== undefined;
     const realLight = this.surfaceLightingControls.real;
-    this.surfaceFocusControls.sync(state, realLight, displayedIsNonFlat(state));
-    this.surfaceLightingDisclosure.textContent = authoredLighting
-      ? "Authored lights override; changes restart Surface."
-      : realLight
-        ? "Light Angle and Height turn the sun. Real light's own sky replaces Ambient and Environment."
-        : state.renderMode === "points"
-          ? "Surface uses this light until you place your own."
-          : "Changes apply immediately; Environment is Surface-only.";
-    this.setScalarDisabled("surfaceAmbientSlider", realLight);
-    this.setScalarDisabled(
-      "surfaceEnvLightSlider",
-      authoredLighting || realLight,
-    );
+    this.surfaceFocusControls.sync(state, realLight, nonFlat);
+    const light = sceneLightRows(state, panelContext, realLight);
+    this.surfaceRendererLightingGroup.classList.toggle("hidden", !light);
+    if (light) {
+      const { text, rest } = light;
+      this.setReasonNote(this.surfaceLightingDisclosure, text);
+      this.setScalarDisabled("surfaceLightAzimuthSlider", rest.turn);
+      this.setScalarDisabled("surfaceLightElevationSlider", rest.turn);
+      this.setScalarDisabled("surfaceAmbientSlider", rest.ambient);
+      this.setScalarDisabled("surfaceEnvLightSlider", rest.environment);
+    }
 
     // The Hybrid schedule rows reflect the DOCUMENT's block: the picker
     // shows the installed sentinel (the document stores B's maps, not
@@ -7225,10 +7234,6 @@ export class Ui {
     // tracer poses the 4D attractor live. Flame and Solid accept settled
     // manual rotor/slice edits by restarting their active worker; Surface
     // re-poses and re-marches every frame.
-    // What the ACTIVE mode draws: a sphere-inversion block's dimension in
-    // Surface, the preserved transforms' in Points/Flame/Solid (state.ts).
-    const nonFlat = displayedIsNonFlat(state);
-    this.viewIsNonFlat = nonFlat;
     this.pointsParallelViewsNote.textContent = nonFlat
       ? "When on, X, Y, and Z use parallel views of the projected 4D scene. Current, 4D rotation, and the W slice are unchanged."
       : "When on, X, Y, and Z keep the same size at every depth. Current stays perspective.";
@@ -7245,13 +7250,6 @@ export class Ui {
           : this.automaticMotionParked
             ? "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it."
             : "Paused to keep the view you opened. Move it to start.";
-    const panelContext: PanelContext = {
-      renderMode: state.renderMode,
-      dimension: nonFlat ? "nonFlat" : "flat",
-      surfaceKind: this.surfaceSessionKind,
-      glass: glassContext(state),
-    };
-    this.panelContext = panelContext;
     this.linkRendererRow.classList.toggle(
       "hidden",
       state.renderMode === "points",
@@ -7307,21 +7305,11 @@ export class Ui {
       resolvePanelApplicability("surfaceColor", panelContext).kind !==
         "enabled",
     );
-    // The classic light's rows also show in Points while no lights are
-    // placed: they steer the Light marker there, and Surface reads them on its
-    // next entry. A placed rig overrides them, so Points drops them then.
     // View / Device, browser lifetime: only Surface and Solid read it. Points
     // shows its guides while the Lighting section is open; Flame is unlit.
     this.lightMarkersRow.classList.toggle(
       "hidden",
       state.renderMode !== "surface" && state.renderMode !== "solid",
-    );
-    this.surfaceRendererLightingGroup.classList.toggle(
-      "hidden",
-      surfaceInspectorApplicability.kind !== "enabled" &&
-        !(
-          state.renderMode === "points" && state.surface.lighting === undefined
-        ),
     );
     // The surface palette select means anything for "palette", "rings",
     // "sheets" and "shapeTrap" — all four sample the user-selected palette

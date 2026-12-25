@@ -2,7 +2,8 @@
  * Document lifetime; Surface consumes them in 3D/4D (all session kinds).
  * Points edits update placement guides live and apply on next Surface entry;
  * Surface edits restart convergence, except the camera exposure, which
- * recolors the finished picture; Flame/Solid refuse edits. See
+ * recolors the finished picture; Flame/Solid/Glass refuse edits. The one light
+ * above a scene is {@link sceneLightRows}, which Glass reads too. See
  * docs/panel-ia.md. Guides are session-only View / Device aids, shown while
  * this editor is open in Points, independently of transform guide visibility.
  * Convenience ranges expand around imported values; only an explicit edit
@@ -12,6 +13,7 @@ import {
   REAL_LIGHT_LAMP_STOPS,
   type SurfaceRealLight,
 } from "../fractal/real-light";
+import { resolveGlass } from "../fractal/glass";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
@@ -19,8 +21,12 @@ import {
   type SurfaceLighting,
 } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
+import {
+  resolvePanelApplicability,
+  type PanelContext,
+} from "./panel-applicability";
 import { enhanceRangeWithNumber } from "./range-number-control";
-import type { AppState } from "./state";
+import { sceneFloor, type AppState } from "./state";
 
 type Phase = "input" | "commit";
 /** Lowest, highest, step. */
@@ -73,6 +79,59 @@ const FIRST_STOPS = 1;
 /** Every camera exposure slider's range. */
 const STOPS: Bounds = [-3, 5, 0.1];
 const MIST: Bounds = [0, 1, 0.01];
+
+/** What the rows of the scene's one light do here: a line beside them, and
+ * which of them rest. */
+export interface SceneLightRows {
+  text: string;
+  rest: { turn: boolean; ambient: boolean; environment: boolean };
+}
+const ALL_REST = { turn: true, ambient: true, environment: true };
+const NONE_REST = { turn: false, ambient: false, environment: false };
+
+/** Null where the rows do not show. `real` is whether real light draws the
+ * scene in Surface. */
+export function sceneLightRows(
+  state: AppState,
+  context: PanelContext,
+  real: boolean,
+): SceneLightRows | null {
+  const applies = resolvePanelApplicability("sceneLight", context);
+  if (applies.kind === "hidden") return null;
+  if (applies.kind === "disabled") {
+    return { text: applies.reason, rest: ALL_REST };
+  }
+  const { renderMode, glass } = context;
+  if (glass) {
+    // Glass has no shade of its own. The light falls on the floor, and on what
+    // Sealed encloses.
+    const sealed =
+      glass.subject !== "exact" && resolveGlass(state.glass).look === "sealed";
+    if (!sealed && !sceneFloor(state, "surface").enabled) {
+      return {
+        text:
+          glass.subject === "exact"
+            ? "Nothing here catches the light. Turn on the floor."
+            : "Nothing here catches the light. Turn on the floor or choose Sealed.",
+        rest: ALL_REST,
+      };
+    }
+    return { text: "Changes apply immediately.", rest: NONE_REST };
+  }
+  const placed = state.surface.lighting !== undefined;
+  // Placed lights override this one, so Points drops its rows then.
+  if (placed && renderMode === "points") return null;
+  return {
+    text: placed
+      ? "Authored lights override; changes restart Surface."
+      : real
+        ? "Light Angle and Height turn the sun. Real light's own sky replaces Ambient and Environment."
+        : renderMode === "points"
+          ? "Surface uses this light until you place your own."
+          : "Changes apply immediately.",
+    rest: { turn: false, ambient: real, environment: placed || real },
+  };
+}
 
 export class SurfaceLightingControls {
   private readonly doc: Document;
@@ -386,9 +445,9 @@ export class SurfaceLightingControls {
     this.onRealLight({ ...next }, phase);
   }
 
-  sync(state: AppState): void {
-    this.active =
-      state.renderMode === "surface" || state.renderMode === "points";
+  sync(state: AppState, context: PanelContext): void {
+    const applies = resolvePanelApplicability("placedLight", context);
+    this.active = applies.kind === "enabled";
     this.enabled = state.surface.lighting !== undefined;
     this.realLight = state.surface.realLight;
     if (state.surface.lighting) {
@@ -400,11 +459,11 @@ export class SurfaceLightingControls {
         this.stops = FIRST_STOPS;
     }
     this.note.textContent =
-      state.renderMode === "surface"
-        ? "Edits restart Surface convergence. Exposure recolors the finished picture at once."
-        : state.renderMode === "points"
-          ? "Edits apply on the next Surface render."
-          : "Switch to Points to place lights or Surface to edit live.";
+      applies.kind === "disabled"
+        ? applies.reason
+        : state.renderMode === "surface"
+          ? "Edits restart Surface convergence. Exposure recolors the finished picture at once."
+          : "Edits apply on the next Surface render.";
     this.refresh();
   }
 

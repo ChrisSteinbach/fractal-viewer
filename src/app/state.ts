@@ -3804,6 +3804,11 @@ export function setSymmetryTwist(state: AppState, twist: number): AppState {
  * instead of re-deriving on every color-mode flip. (The explorer's default
  * ramp is `"legacy"` — no gradient — so a fresh scene's auto backdrop is
  * the dark ground until a palette actually enters the picture.)
+ *
+ * Glass shows two of those selects, so there the color source decides: one
+ * that samples Surface's palette brings that palette, and every other keeps
+ * the explorer's ramp. The look decides nothing, so the sky stays as it is
+ * when Clear glass turns Colored.
  */
 export function activeScenePalette(state: AppState): PaletteSpec {
   const id =
@@ -3811,10 +3816,28 @@ export function activeScenePalette(state: AppState): PaletteSpec {
       ? state.flame.paletteId
       : state.renderMode === "solid"
         ? state.solid.paletteId
-        : state.renderMode === "surface"
+        : state.renderMode === "surface" || glassSamplesSurfacePalette(state)
           ? state.surface.paletteId
           : state.rampPaletteId;
   return resolvePalette(id, state.customPalette);
+}
+
+/** Whether Surface's palette colors the glass, in 3D and 4D: a formula takes
+ * Surface's own color source, and points may take one of its orbit sources. */
+function glassSamplesSurfacePalette(state: AppState): boolean {
+  if (state.renderMode !== "glass") return false;
+  const formula =
+    state.sphereInversion ??
+    state.mengerTwist ??
+    state.sphairahedron ??
+    glassForwardCore(state);
+  const source = formula ? state.surface.colorSource : state.glass?.colorSource;
+  return (
+    source === "palette" ||
+    source === "rings" ||
+    source === "sheets" ||
+    source === "shapeTrap"
+  );
 }
 
 /**

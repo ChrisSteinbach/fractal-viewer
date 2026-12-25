@@ -129,6 +129,49 @@ export const PANEL_APPLICABILITY_SPECS = {
     ],
     otherwise: { kind: "hidden" },
   },
+  // The backdrop behind the scene. Exact glass and every other renderer draw
+  // it, and so does rounded Glass once it leaves the studio.
+  background: {
+    consumers: [
+      { renderModes: ["points", "flame", "solid", "surface"] },
+      { glassSurroundings: ["scene"] },
+    ],
+    otherwise: {
+      kind: "disabled",
+      reason:
+        "The studio has its own sky. Choose This scene’s own in Glass to use this one.",
+    },
+  },
+  // The one light above the scene: Light Angle, Light Height, Ambient and
+  // Environment. Solid has rows of its own, and Flame is unlit.
+  sceneLight: {
+    consumers: [
+      { renderModes: ["points", "surface"] },
+      { glassSurroundings: ["scene"] },
+    ],
+    refusals: [
+      {
+        when: { glassSurroundings: ["studio"] },
+        reason:
+          "The studio has its own light. Choose This scene’s own in Glass to use this one.",
+      },
+    ],
+    otherwise: { kind: "hidden" },
+  },
+  // Real light, and the lights placed in a scene.
+  placedLight: {
+    consumers: [{ renderModes: ["points", "surface"] }],
+    refusals: [
+      {
+        when: { renderModes: ["glass"] },
+        reason: "Real light and placed lights are for Surface.",
+      },
+    ],
+    otherwise: {
+      kind: "disabled",
+      reason: "Switch to Points to place lights or Surface to edit live.",
+    },
+  },
   spaceTiling: {
     consumers: [{ renderModes: ["points", "flame", "solid", "surface"] }],
     otherwise: {

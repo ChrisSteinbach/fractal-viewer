@@ -836,7 +836,12 @@ morphs into place instead of snapping (see **Presets** below).
   The contextual **Lighting** section holds **Light Angle**, **Light Height**, **Ambient**, and
   **Environment**. Before you place lights, the same rows also show in
   **Points**, where a sun marker with an arrow shows which side the light comes
-  from; edits there take effect on the next Surface render.
+  from; edits there take effect on the next Surface render. ◇ Glass takes the
+  same light in the scene's own surroundings, in 3D and 4D: it falls on the floor
+  and on what **Sealed** encloses, and it throws the shadow. The studio has a
+  light of its own, so the rows rest there beside the reason, as they do in Glass
+  where nothing would catch the light. Real light and authored lights are for
+  Surface, and Glass draws a scene that has them in the ordinary light.
   Surface's separate **Depth** section has a **Depth of Field** checkbox, off by
   default. It keeps one place sharp and blurs what is nearer or further, like a
   camera. At first that is the centre of the shape. **Pick focus** waits for a
@@ -854,8 +859,8 @@ morphs into place instead of snapping (see **Presets** below).
   is independent of Points' **Depth Style**.
   The Lighting fields form Surface's independently persisted analytic-material
   look: each is a plain shader input that updates only Surface, live, without
-  changing Solid's lighting. **Environment** is Surface-only: from 0–100% (default
-  35%), it tints the light itself toward the **Background**
+  changing Solid's lighting. **Environment**, which Solid does not have, tints
+  the light itself, from 0–100% (default 35%), toward the **Background**
   gradient, sampled along each point's own shading normal — a two-stop
   sky-above/ground-below environment, so the render sits IN its backdrop
   instead of floating in front of it (a surface facing up over the default
@@ -1869,7 +1874,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   control existed), **Auto**, which derives a darkened gradient
   from the active render's own palette — the flame/solid/surface palette
   while that render is showing, the color-ramp palette in the Points
-  explorer — so the backdrop always harmonizes with the fractal and follows
+  explorer, and in Glass whichever of those two its **Color source** draws on
+  — so the backdrop always harmonizes with the fractal and follows
   palette edits, gradient-editor drags, and render-mode switches live
   (palettes with no gradient, like Classic, keep the Dark ground; the
   derived stops are clamped dark enough that the attractor keeps contrast),
@@ -1884,7 +1890,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   render must finish, then rests briefly before snapshotting the latest pose,
   so continuous motion cannot starve the worker's debounce or turn it into a
   per-frame job. One backdrop for the whole app —
-  Points, Flame, Solid, and Surface all show it, and Save PNG / video
+  Points, Flame, Solid, and Surface all show it, and so does Glass in the
+  scene's own surroundings (its studio has a sky of its own, and the controls
+  rest there); Save PNG / video
   captures render exactly what's on screen. Depth Fade and Aerial Haze's fog
   also tints toward it, so switching the backdrop re-tints the fog to match
   (the **Fog** and **Tint** controls below set how thick that atmosphere is
@@ -2450,9 +2458,10 @@ Surface or a map exceeds the generator's variation capacity.
 - **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This
-  scene’s own** uses the authored backdrop and the scene's one floor, which
+  scene’s own** uses the authored backdrop, the light of the **Lighting**
+  section and the scene's one floor, which
   the **Floor** section after Glass's own edits: the same floor Solid and
-  Surface show. With the studio, that section stays visible but disabled
+  Surface show. With the studio, those controls stay visible but disabled
   beside the reason, and changing the look never changes either choice.
   Exact sphere-inversion Glass always uses the scene's floor, and turning it
   on or off restarts that glass.
