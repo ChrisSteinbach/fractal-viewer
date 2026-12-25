@@ -17,8 +17,8 @@ import ts from "typescript";
  */
 const LIMITS: Record<string, number> = {
   "src/app/main.ts": 10_250,
-  "src/app/ui.ts": 10_400,
-  "src/app/scene.ts": 7_450,
+  "src/app/ui.ts": 10_050,
+  "src/app/scene.ts": 7_400,
 };
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;

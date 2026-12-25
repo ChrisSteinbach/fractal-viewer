@@ -337,6 +337,16 @@ they say more.
   the status line and one-finger 4D turning. `glassContext` is the one answer
   to what Glass draws and what stands around it; everything else in the panel
   asks the rule table with it.
+- `formula-panel.ts` — Chain twist and Shape trap, for Surface and Glass: which
+  rows show, that each rests beside its reason while the other is in use
+  (`chainTwistGate`; no estimator has both), and where an authored trap would
+  show when nothing shows it. Rows through W stay on a formula that refuses
+  them, because clearing them is the way out. A twist slider's range is ±3.14,
+  not ±π: a range input counts its steps from the minimum, so from −π the middle
+  was −0.0016 and no slider could end a twist.
+- `edit-hints.ts` — the short line in each section, and in a map's editor, that
+  says what a change does in the renderer that draws now. One table, pure and
+  tested; `ui.ts` only writes it.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
   render mode. Mode content above the accordion (undo row, render progress).

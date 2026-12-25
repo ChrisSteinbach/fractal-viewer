@@ -106,6 +106,12 @@ const GLASS_FORMULAS = [
   "sphereInv4",
 ] as const satisfies readonly GlassSubject[];
 
+/** Forward orbits, 3D and 4D: they take a chain twist and a shape trap. */
+const FORWARD_FORMULAS = [
+  { renderModes: ["surface"], surfaceKinds: ["escape", "bulb"] },
+  { glassSubjects: ["escape", "escape4", "bulb"] },
+] as const satisfies ConsumerSpec;
+
 /** The studio keeps the scene's sky and fog out for one reason, said once. */
 const STUDIO_SKY_REASON =
   "The studio has its own sky and no fog. Choose This scene’s own in Glass to use these.";
@@ -209,10 +215,6 @@ export const PANEL_APPLICABILITY_SPECS = {
       reason: "Glass draws one copy of the attractor.",
     },
   },
-  surfaceInspector: {
-    consumers: [{ renderModes: ["surface"] }],
-    otherwise: { kind: "hidden" },
-  },
   // The scene's one floor (state.ts's SceneFloor): its section shows among
   // the settings of each view that draws it. Points and Flame draw none.
   floor: {
@@ -245,28 +247,51 @@ export const PANEL_APPLICABILITY_SPECS = {
       reason: BALLOON_CENTRE_REFUSAL_REASON,
     },
   },
+  // Relief, sheets and inflation move plotted points, so a renderer that
+  // follows a formula has nothing to move.
+  depthLift: {
+    consumers: [
+      { renderModes: ["points", "flame", "solid"] },
+      { glassSubjects: ["points"] },
+    ],
+    refusals: [
+      {
+        when: { renderModes: ["glass"] },
+        reason:
+          "This glass is drawn from a formula, not from plotted points, so it ignores the depth lift.",
+      },
+    ],
+    otherwise: {
+      kind: "disabled",
+      reason:
+        "Surface traces the estimator, not plotted points, so it ignores the depth lift.",
+    },
+  },
   surfaceTrap: {
-    consumers: [{ renderModes: ["surface"], surfaceKinds: ["escape", "bulb"] }],
+    consumers: FORWARD_FORMULAS,
     otherwise: { kind: "hidden" },
   },
   chainTwist: {
     // The twist composes with the escape-time chain AND, since the bulb
     // core's lift, with the lone Mandelbulb render — so its section shows
-    // while either is what Surface marches (escape4 sessions report kind
-    // "escape" — one kind covers both dimensions' chain). Every row stays
-    // enabled on the bulb: its 3D rows are live, and its w rows (refused
-    // there, no fourth axis) must remain editable so an authored one can
-    // be cleared. The IFS routes disclose the dormancy on the eligibility
-    // note, and this section stays hidden beside a subject it cannot touch.
-    consumers: [{ renderModes: ["surface"], surfaceKinds: ["escape", "bulb"] }],
+    // while either is what Surface or Glass draws (Surface's escape4 sessions
+    // report kind "escape" — one kind covers both dimensions' chain). The IFS
+    // routes disclose the dormancy on the eligibility note, and this section
+    // stays hidden beside a subject it cannot touch.
+    consumers: FORWARD_FORMULAS,
     otherwise: { kind: "hidden" },
   },
   surfaceCondensation: {
     consumers: [{ renderModes: ["surface"], surfaceKinds: ["ifs"] }],
     otherwise: { kind: "hidden" },
   },
+  // A trap as part of the object, on a chain of conformal folds
+  // (surface-eligibility.ts's surfaceTrapGeometryRestriction).
   surfaceTrapGeometry: {
-    consumers: [{ renderModes: ["surface"], surfaceKinds: ["escape"] }],
+    consumers: [
+      { renderModes: ["surface"], surfaceKinds: ["escape"] },
+      { glassSubjects: ["escape", "escape4"] },
+    ],
     otherwise: { kind: "hidden" },
   },
 } as const satisfies Record<string, PanelApplicabilitySpec>;

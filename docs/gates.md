@@ -78,9 +78,14 @@ takes the palette that colors the glass, as Surface does. `fog`: Fog and Tint on
 the scene's own floor and glass, resting in the studio. `focus`: Depth of Field,
 sharp where a click picked and blurred elsewhere, a click on the backdrop, Esc,
 the distance and the way back. `quality`: Refinement for the rounded skin and
-Antialiasing for exact spheres. `previews`: a drag with and without Quick
-previews. `fog`, `focus` and `quality` also compare Save PNG, a turn in Surface
-and a reload with the picture on screen. Record: `docs/rounded-glass.md`.
+Antialiasing for exact spheres. `formula`: the chain twist, a shape trap as
+color (one with a formula, one from a mesh) and as geometry on Mandelbox,
+Mandelbox Brick (4D) and Mandelbulb, still drawn from the formula, each resting
+beside the other. `lift`: the Depth lift moves a skin that is grown on points,
+and rests on a formula and on exact spheres with its value kept. `previews`: a
+drag with and without Quick previews. `fog`, `focus`, `quality` and `formula`
+also compare Save PNG, a turn in Surface and a page that loads the scene anew
+with the picture on screen. Record: `docs/rounded-glass.md`.
 
 The scene floor (built app): `node scripts/scene-floor.verify.mjs
 --mode=x11::0` (`--mode=sw` for SwiftShader behavior). In 3D (Menger Sponge)

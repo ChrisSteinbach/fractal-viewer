@@ -352,7 +352,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
-  `surface-lighting-starters`, `glass-panel`, `panel-applicability`.
+  `surface-lighting-starters`, `glass-panel`, `formula-panel`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,

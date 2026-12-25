@@ -95,8 +95,14 @@ async function open(preset, { antialias = false } = {}) {
       await app.settle();
       return captureScene(page, `${out}/${preset}-${name}.png`);
     },
+    shows: (id) =>
+      page.evaluate(
+        (id) => !document.getElementById(id).closest(".hidden"),
+        id,
+      ),
     /** Move a control that the panel offers, as a visitor would. */
     async set(id, value) {
+      assert(await app.shows(id), `${preset}: #${id} is offered`);
       assert(!(await page.isDisabled(`#${id}`)), `${preset}: #${id} is live`);
       await set(page, `#${id}`, value);
     },
@@ -126,11 +132,19 @@ async function open(preset, { antialias = false } = {}) {
       await app.set("floorEnabledCheckbox", true);
     },
     /** The same document in a page that has just loaded. The view may differ:
-     * only a shared link keeps it. */
-    async reload() {
-      // The address follows an edit after a moment.
-      await page.waitForTimeout(600);
-      await page.reload();
+     * only a `link` that asks for Glass keeps it. */
+    async reload({ link = false } = {}) {
+      if (link) {
+        const scene = { ...(await documentNow(page)), openIn: "glass" };
+        const [address] = page.url().split("#");
+        const wire = Buffer.from(JSON.stringify(scene)).toString("base64url");
+        await page.goto("about:blank");
+        await page.goto(`${address}#v1=${wire}`);
+      } else {
+        // The address follows an edit after a moment.
+        await page.waitForTimeout(600);
+        await page.reload();
+      }
       await page.waitForFunction(() => window.__glassState);
       await openPanel();
       if ((await page.getAttribute("#modeGlassBtn", "aria-pressed")) !== "true")
@@ -250,8 +264,9 @@ async function each(presets, run) {
 }
 
 /** That a picture is still there in Save PNG, after a turn in Surface, and in
- * a page that loads the scene anew. */
-async function lasts(app, name, picture) {
+ * a page that loads the scene anew: by its `link` where entering Glass from the
+ * points would frame the scene anew. */
+async function lasts(app, name, picture, { link } = {}) {
   const by = async (what, png) => {
     const off = await moved(picture, png);
     assert(off < 1, `${app.preset}: ${name} ${what}: ${off}`);
@@ -260,7 +275,7 @@ async function lasts(app, name, picture) {
   await app.mode("Surface");
   await app.mode("Glass");
   await by("after Surface", await app.picture(`${name}-after-surface`));
-  await app.reload();
+  await app.reload({ link });
   await by("after a reload", await app.picture(`${name}-reloaded`));
 }
 
@@ -491,6 +506,107 @@ const checks = {
       const [rough, less] = [await roughness(plain), await roughness(fine)];
       assert(rough > 1.2 * less, `${preset}: ${rough}, ${less}`);
       await lasts(app, "antialias", fine);
+      await app.close();
+    });
+  },
+
+  /** What a scene may add to an escape-time chain or a Mandelbulb: a twist
+   * between the steps of its orbit, or a shape that traps it, as a color and
+   * on chains also as a part of the object. */
+  async formula() {
+    const presets = ["mandelboxClassic", "mandelboxBrick", "mandelbulbClassic"];
+    await each(presets, async (preset) => {
+      const app = await open(preset);
+      const turn = "chainTwistRotationXSlider";
+      const chain = preset !== "mandelbulbClassic";
+      const changed = async (before, name) => {
+        const picture = await app.picture(name);
+        const by = await moved(before, picture);
+        assert(by > 0.5, `${preset} shows ${name}: ${by}`);
+        const { formula } = await app.page.evaluate(() =>
+          window.__glassState(),
+        );
+        assert(formula, `${preset}: ${name} is drawn from the formula`);
+        return picture;
+      };
+      await app.set("glassLook", "colored");
+      await app.set("surfaceColorSource", "transform");
+      const plain = await app.picture("formula");
+      const isPlain = async (name) => {
+        const by = await moved(plain, await app.picture(name));
+        assert(by < 1, `${preset} is as it was, ${name}: ${by}`);
+      };
+
+      await app.set(turn, 0.6);
+      let twisted = await changed(plain, "twist");
+      assert.match(await app.rests(["surfaceTrapShape"]), /twist to zero/);
+      assert.equal(
+        await app.shows("chainTwistXWSlider"),
+        preset === "mandelboxBrick",
+        preset,
+      );
+      if (preset === "mandelboxBrick") {
+        await app.set("chainTwistXWSlider", 0.5);
+        twisted = await changed(twisted, "twist-w");
+      }
+      await lasts(app, "twist", twisted, { link: true });
+      if (preset === "mandelboxBrick") await app.set("chainTwistXWSlider", 0);
+      await app.set(turn, 0);
+      await isPlain("twist-none");
+
+      // The star is a mesh, the gear has a formula of its own.
+      await app.set("surfaceTrapShape", "star");
+      assert.match(await app.rests([turn]), /Choose None as the trap shape/);
+      await isPlain("trap-unseen");
+      await app.set("surfaceColorSource", "shapeTrap");
+      const star = await changed(plain, "trap-star");
+      await app.set("surfaceTrapScaleSlider", 2);
+      await changed(star, "trap-star-large");
+      await app.set("surfaceTrapShape", "gear");
+      let trapped = await changed(star, "trap-gear");
+      assert.equal(await app.shows("surfaceTrapGeometryCheckbox"), chain);
+      if (chain) {
+        await app.set("surfaceTrapGeometryCheckbox", true);
+        trapped = await changed(trapped, "trap-gear-solid");
+      }
+      await lasts(app, "trap", trapped, { link: true });
+      await app.set("surfaceTrapShape", "");
+      await app.set("surfaceColorSource", "transform");
+      await isPlain("trap-none");
+      await app.close();
+    });
+  },
+
+  /** The Depth lift moves plotted points, and a skin that is grown on them
+   * follows. A formula has none; what was set for other renderers stays. */
+  async lift() {
+    await each(["menger", "tesseract"], async (preset) => {
+      const app = await open(preset);
+      const flat = await app.picture("lift-none");
+      await app.set("depthLiftZSlider", 1);
+      const by = await moved(flat, await app.picture("lift"));
+      assert(by > 1, `${preset} is lifted: ${by}`);
+      await app.set("depthLiftZSlider", 0);
+      assert(await same(flat, await app.picture("lift-none-again")), preset);
+      await app.close();
+    });
+    const formulas = ["mandelboxClassic", "mandelboxBrick"];
+    await each([...formulas, "glassPearls", "glassPearls4"], async (preset) => {
+      const app = await open(preset);
+      const plain = await app.picture("unlifted");
+      await app.mode("Points");
+      await app.set("depthLiftZSlider", 1);
+      await app.mode("Glass");
+      const reason = await app.rests([
+        "depthLiftZSlider",
+        "depthLiftWSlider",
+        "depthLiftInflateZSlider",
+        "depthLiftInflateWSlider",
+      ]);
+      assert.match(reason, /drawn from a formula/);
+      assert(await same(plain, await app.picture("unlifted-still")), preset);
+      assert.equal(await app.value("depthLiftZSlider"), "1", preset);
+      assert.equal((await documentNow(app.page)).depthLift.z, 1, preset);
       await app.close();
     });
   },
