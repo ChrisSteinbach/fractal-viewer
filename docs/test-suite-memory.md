@@ -137,7 +137,8 @@ survived.
 
 ## The fix, and the one that was rejected
 
-`src/app/ui.test.ts` now carries
+`src/app/ui.test.ts` got (it lives in `ui-panel.fixture.ts` since the file was
+split by panel section, and every file of the panel's tests calls it)
 
 ```ts
 afterEach(async () => {
@@ -181,7 +182,7 @@ with a healthy sawtooth instead of 4 GB never collected).
 ## The rule
 
 A jsdom test file must let the event loop turn. If a file builds the DOM
-(`ui.test.ts` rebuilds the whole panel per test) and runs long enough to
+(the panel's tests rebuild the whole panel per test) and runs long enough to
 accumulate queued environment tasks, it needs one macrotask drain per test:
 
 ```ts

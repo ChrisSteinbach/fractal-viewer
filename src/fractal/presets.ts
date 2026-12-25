@@ -2990,7 +2990,7 @@ export function snowCrystal(): Transform[] {
  * This record is the single source of truth for both the {@link Preset} type
  * and the menu↔factory mapping ({@link presetTransforms}), so adding a preset
  * is one edit and the option list in `index.html` is checked against these keys
- * by `ui.test.ts`.
+ * by `ui-library.test.ts`.
  */
 const PRESETS = {
   default: defaultTransforms,

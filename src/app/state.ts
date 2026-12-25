@@ -205,7 +205,7 @@ export const RENDERER_NAMES: Readonly<Record<RenderMode, string>> = {
  *   recording wants.
  *
  * This array is the single source of truth for the {@link MorphDetail} type,
- * and ui.test.ts pins the panel select's options against it — the same
+ * and ui-timeline.test.ts pins the panel select's options against it — the same
  * discipline as {@link RENDER_STYLES}. The preference is session-only, like
  * `autoUpdate` / {@link AppState.renderMode}: a viewing preference for THIS
  * device/sitting, not scene content, so `persist.ts`'s `SceneSnapshot`

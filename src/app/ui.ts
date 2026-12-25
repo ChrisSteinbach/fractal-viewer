@@ -2672,7 +2672,7 @@ function formatXaosLeak(value: number): string {
 /**
  * The human-readable name for a palette id, read from the panel `<select>`
  * that picked it — index.html's option labels are the app's single source of
- * palette display names (ui.test.ts pins the option values to
+ * palette display names (ui-color.test.ts pins the option values to
  * `FLAME_PALETTE_IDS`), so the legend reuses them instead of introducing a
  * second copy that could drift. Falls back to the raw id if an option is ever
  * missing.
@@ -4531,7 +4531,7 @@ export class Ui {
     this.scheduleInstalledOption = installedOption;
     // The Presets group clones the preset menu's own entries — index.html's
     // option list stays the single source of preset display names (the
-    // same list ui.test.ts pins against PRESET_NAMES) — value-prefixed so
+    // same list ui-library.test.ts pins against PRESET_NAMES) — value-prefixed so
     // main.ts can tell a preset source from a saved-scene one.
     const schedulePresetsGroup = this.byId<HTMLOptGroupElement>(
       "scheduleSourcePresets",
