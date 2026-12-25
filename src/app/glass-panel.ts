@@ -1,7 +1,8 @@
-/** Glass's part of the panel: its own section, its Scene color, the mode
- * button's refusal and the status line above the accordion. What each shared
- * control does in Glass is decided in panel-applicability.ts; this reflects
- * the answers that only Glass's own parts show. See docs/panel-ia.md. */
+/** Glass's part of the panel: its own section, its Scene color, what rests in
+ * its studio, the mode button's refusal and the status line above the
+ * accordion. What each shared control does in Glass is decided in
+ * panel-applicability.ts; this reflects the answers that only Glass's own
+ * parts show. See docs/panel-ia.md. */
 import { isGlassOrbitSource, resolveGlass } from "../fractal/glass";
 import { glassShapeTrap } from "./glass-color";
 import { glassSubject } from "./glass-source";
@@ -35,7 +36,7 @@ export interface GlassPanelParts {
   setDisabled: (id: string, disabled: boolean) => void;
   /** The same for the custom gradient editor beside a palette. */
   setRampDisabled: (
-    kind: "glassRamp" | "glassOrbit" | "surface",
+    kind: "glassRamp" | "glassOrbit" | "surface" | "background",
     disabled: boolean,
   ) => void;
 }
@@ -94,9 +95,29 @@ export class GlassPanel {
     } else {
       look.removeAttribute("aria-describedby");
     }
+    this.syncBackdrop(context);
     this.show("glassColorSection", applies("glassColor"));
     this.syncPointColor(state, context);
     this.syncFormulaColor(state, context);
+  }
+
+  /** The studio brings a sky, so the scene's backdrop rests meanwhile. */
+  private syncBackdrop(context: PanelContext): void {
+    const applies = resolvePanelApplicability("background", context);
+    const reason = applies.kind === "disabled" ? applies.reason : null;
+    const rests = reason !== null;
+    this.tell("backgroundNote", reason);
+    for (const id of [
+      "background",
+      "backgroundShape",
+      "backgroundFlamePalette",
+    ]) {
+      this.parts.setDisabled(id, rests);
+    }
+    this.parts.setRampDisabled("background", rests);
+    for (const id of ["backgroundTop", "backgroundBottom"]) {
+      this.get<HTMLInputElement>(id).disabled = rests;
+    }
   }
 
   /** Why the scene's glass has no color, or null when it has. */

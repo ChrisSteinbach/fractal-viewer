@@ -10442,6 +10442,8 @@ async function main(): Promise<void> {
         glassSession.exit();
         return;
       }
+      // The color source decides which palette an Auto backdrop follows.
+      if (state.background.mode === "auto") trackAutoBackground();
     }
     if (glassIsNonFlat()) {
       if (fourDTween.active) advanceFourDPose(0);

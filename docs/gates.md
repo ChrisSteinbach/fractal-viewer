@@ -70,7 +70,11 @@ The shared controls in Glass (built app): `node
 scripts/glass-controls.verify.mjs --mode=x11::0 [--only=<check>,…]`. Every
 check opens its own page, in 3D and 4D, so any one runs alone. `lamps`: Glass
 Pearls and Glass Cross Pearls (4D) with placed lights enter Glass without a
-warning, on WebGPU, as the same picture as without them. Record:
+warning, on WebGPU, as the same picture as without them. `light`: Light Angle,
+Light Height, Ambient and Environment each change the picture and come back, last
+through a reload, and rest beside a reason in the studio and once no floor
+catches them. `backdrop`: the studio's sky and the scene's own, and Auto, which
+takes the palette that colors the glass, as Surface does. Record:
 `docs/rounded-glass.md`.
 
 The scene floor (built app): `node scripts/scene-floor.verify.mjs

@@ -129,6 +129,7 @@ import {
   setCustomPalette,
   setExportScale,
   setFinalTransform,
+  setGlass,
   setSchedule,
   setShapeTrap,
   setTiling,
@@ -201,7 +202,10 @@ import {
   setSphairahedronField,
   updateTransform,
 } from "./state";
-import type { AppState } from "./state";
+import type { AppState, SurfaceColorSource } from "./state";
+import { presetLoadState } from "./preset-load";
+import type { GlassColorSource } from "../fractal/glass";
+import type { Preset } from "../fractal/presets";
 import {
   autoBackground,
   autoFloorAlbedo,
@@ -2601,6 +2605,56 @@ describe("activeScenePalette", () => {
       "surface",
     );
     expect(activeScenePalette(state)).toBe("moss");
+  });
+
+  /** A Glass scene with a palette of its own on each side. */
+  const glassScene = (preset: Preset): AppState => ({
+    ...setRenderMode(
+      setSurfacePaletteId(
+        setRampPaletteId(presetLoadState(initialState(true), preset), "ember"),
+        "moss",
+      ),
+      "glass",
+    ),
+  });
+
+  it.each<[string, Preset]>([
+    ["3D", "menger"],
+    ["4D", "tesseract"],
+  ])(
+    "follows the palette of the color source in %s Glass grown on points",
+    (_, preset) => {
+      const state = glassScene(preset);
+      const palette = (colorSource: GlassColorSource) =>
+        activeScenePalette(setGlass(state, { look: "colored", colorSource }));
+      expect(palette("transform")).toBe("ember");
+      expect(palette("height")).toBe("ember");
+      expect(palette("radius")).toBe("ember");
+      expect(palette("palette")).toBe("moss");
+      expect(palette("rings")).toBe("moss");
+      expect(palette("sheets")).toBe("moss");
+    },
+  );
+
+  it.each<[string, Preset]>([
+    ["a chain in 3D", "mandelboxClassic"],
+    ["a chain in 4D", "mandelboxBrick"],
+    ["a carved sponge in 4D", "mengerCarve4"],
+  ])("follows Surface's color source in Glass made of %s", (_, preset) => {
+    const state = glassScene(preset);
+    const palette = (colorSource: SurfaceColorSource) =>
+      activeScenePalette(setSurfaceColorSource(state, colorSource));
+    expect(palette("transform")).toBe("ember");
+    expect(palette("rings")).toBe("moss");
+    expect(palette("shapeTrap")).toBe("moss");
+  });
+
+  it("keeps the sky when Clear glass turns Colored", () => {
+    const state = glassScene("menger");
+    const palettes = (["clear", "colored", "sealed"] as const).map((look) =>
+      activeScenePalette(setGlass(state, { look, colorSource: "rings" })),
+    );
+    expect(palettes).toEqual(["moss", "moss", "moss"]);
   });
 
   it("resolves a custom selection to the customPalette payload object", () => {
