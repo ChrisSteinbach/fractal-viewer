@@ -7842,6 +7842,10 @@ async function main(): Promise<void> {
       surfaceComputePreviewFlight = false;
       surfaceComputePreviewCompleting = false;
       surfaceComputePreviewProgress = null;
+      // A session that began while this loop wound down asked for its first
+      // preview, and found the loop still taken.
+      if (surfaceComputePreviewPending && surfaceComputeRenderer !== renderer)
+        void runSurfaceComputePreviewLoop();
     }
   }
 
