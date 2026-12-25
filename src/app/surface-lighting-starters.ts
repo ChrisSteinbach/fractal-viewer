@@ -5,7 +5,7 @@
  * chosen for that one shape, so the next preset does not inherit them
  * (`preset-load.ts`). In a browser without WebGPU, which real light needs, the
  * 3D documents open in the ordinary light. The 4D ones, a sphere inversion and
- * two of 48 maps, need WebGPU in any light: they stay in Points and say why.
+ * three of 48 maps, need WebGPU in any light: they stay in Points and say why.
  *
  * The two interiors were composed around a participating medium that was later
  * removed on its measured cost (see surface-lighting.ts), then judged again by
@@ -16,10 +16,12 @@
  * the dim cathedral, 1 for the brighter cavern. The strength of the mist in
  * real light is the owner's pick from three. */
 import {
+  christmasTree,
   hyperMengerSpongeTransforms,
   mandelboxKifs,
   mandelbulbClassic,
   mengerSponge,
+  snowCrystal,
 } from "../fractal/presets";
 import type { SurfaceDiskLight } from "../fractal/surface-lighting";
 import type { SurfaceFinish, Transform, Vec3 } from "../fractal/types";
@@ -28,7 +30,11 @@ import { sphericalFromCartesian, type CameraPose } from "./orbit";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
 import { presetCameraPose, presetRotorPair } from "./preset-view";
-import { normalizeRotorPair, type RotorPair } from "./rotor4";
+import {
+  identityRotorPair,
+  normalizeRotorPair,
+  type RotorPair,
+} from "./rotor4";
 import { initialState, type AppState } from "./state";
 
 export const SURFACE_LIGHTING_STARTERS = [
@@ -37,9 +43,15 @@ export const SURFACE_LIGHTING_STARTERS = [
   { id: "mandelbox-citadel", label: "Mandelbox Citadel" },
   { id: "cathedral", label: "Menger Cathedral" },
   { id: "balloon-cavern", label: "Balloon Cavern" },
+  { id: "christmas-tree", label: "Christmas Tree" },
   { id: "porcelain-bowl", label: "Porcelain Bowl (4D)" },
   { id: "copper-stars", label: "Copper Stars (4D)" },
   { id: "sunlit-spire", label: "Sunlit Spire (4D)" },
+  {
+    id: "snow-crystal",
+    label: "Snow Crystal (4D)",
+    tip: "Every slice is another snowflake. Try Slice position in View.",
+  },
 ] as const;
 
 export type SurfaceLightingStarterId =
@@ -60,6 +72,15 @@ export function surfaceLightingStarterValue(
   return `${SURFACE_LIGHTING_STARTER_PREFIX}${id}`;
 }
 
+/** What to try in the scene, told once it has opened, or null for one that
+ * needs no word. */
+export function surfaceLightingStarterTip(
+  id: SurfaceLightingStarterId,
+): string | null {
+  const entry = SURFACE_LIGHTING_STARTERS.find((starter) => starter.id === id)!;
+  return "tip" in entry ? entry.tip : null;
+}
+
 /** The menu value back to a starter id, or `undefined` for anything else —
  * an unprefixed preset key included, so a caller can branch on one call. */
 export function surfaceLightingStarterFromValue(
@@ -76,8 +97,9 @@ interface Composition {
   /** Where to stand on a screen taller than wide, for a subject the wide
    * view would cut off at the sides. Absent keeps `camera`. */
   portrait?: CameraPose;
-  /** How the 4D shape is turned, and the world `w` of the slice shown. */
-  fourD?: { pair: RotorPair; w0: number };
+  /** How the 4D shape is turned, and the world `w` of the slice shown. Surface
+   * draws that slice alone. `whole` lets Points and Flame show all of it. */
+  fourD?: { pair: RotorPair; w0: number; whole?: true };
 }
 
 function light(
@@ -136,6 +158,20 @@ const backdrop = (top: Vec3, bottom: Vec3): BackgroundParams => ({
 const studioBackdrop = (): BackgroundParams =>
   backdrop([0.58, 0.61, 0.66], [0.435, 0.425, 0.415]);
 
+const FIR_GREEN: Vec3 = [0.07, 0.2, 0.13];
+
+/** Fir green, lighter toward the top, and gold from the star up. Entries, for
+ * the stops of a palette would blend the one into the other. */
+const firRamp = (): Vec3[] =>
+  Array.from({ length: 256 }, (_, i) => {
+    const height = i / 255;
+    if (height >= 0.773) return [0.98, 0.76, 0.34];
+    const lighter = Math.min(1, Math.max(0, (height - 0.1) / 0.75));
+    return [0.16, 0.37, 0.21].map(
+      (top, c) => FIR_GREEN[c] + (top - FIR_GREEN[c]) * lighter,
+    ) as Vec3;
+  });
+
 const NAVY: Vec3 = [0.24, 0.33, 0.47];
 const PORCELAIN: Vec3 = [0.9, 0.88, 0.84];
 
@@ -149,6 +185,22 @@ function painted(state: AppState, from: Vec3, to: Vec3 = from): AppState {
     surface: { ...state.surface, colorSource: "palette", paletteId: "custom" },
   };
 }
+
+/** `painted` in every renderer, by height or by distance from the middle. The
+ * other scenes are chosen for Surface and keep the ordinary colors outside it;
+ * a tree has to be green and snow white. */
+const paintedThroughout = (
+  state: AppState,
+  by: "height" | "radius",
+): AppState => ({
+  ...state,
+  colorMode: by,
+  fourDColor: by,
+  rampPaletteId: "custom",
+  flame: { ...state.flame, paletteId: "custom" },
+  solid: { ...state.solid, paletteId: "custom" },
+  surface: { ...state.surface, colorSource: by },
+});
 
 const finished = (
   transforms: Transform[],
@@ -276,6 +328,40 @@ const COMPOSITIONS: Record<SurfaceLightingStarterId, () => Composition> = {
     };
   },
 
+  // By night. The star does not shine: a small warm lamp hangs just in front
+  // of it, a large cool one is the moon, and the mist shows the light of both.
+  "christmas-tree": () => {
+    const state = paintedThroughout(
+      painted(
+        { ...initialState(true), transforms: christmasTree() },
+        FIR_GREEN,
+      ),
+      "height",
+    );
+    state.customPalette = { kind: "ramp", entries: firRamp() };
+    state.background = backdrop(
+      encoded([0.01, 0.022, 0.075]),
+      encoded([0.1, 0.075, 0.105]),
+    );
+    state.groundPlane = true;
+    state.surface.realLight = { mist: 0.16 };
+    state.surface.lighting = {
+      lights: [
+        light([0.04, 1.14, 0.38], [0.04, 0.5, -0.2], 0.09, [1, 0.68, 0.34], 17),
+        light([-2.74, 2.3, -0.11], [0, 0, 0], 0.7, [0.45, 0.62, 1], 190),
+      ],
+      ambient: [0.02, 0.03, 0.05],
+      specular: 0.12,
+      roughness: 0.5,
+      exposure: 1.35,
+    };
+    return {
+      state,
+      camera: view([1.22, -0.35, 3.66], [0, 0.05, 0], 41),
+      portrait: view([1.88, -0.5, 5.65], [0, 0.12, 0], 41),
+    };
+  },
+
   "porcelain-bowl": () => {
     const state = painted(
       presetLoadState(initialState(true), "inversionVault4"),
@@ -376,6 +462,43 @@ const COMPOSITIONS: Record<SurfaceLightingStarterId, () => Composition> = {
       },
     };
   },
+
+  // White on a dark ground and lit from the side, as Wilson Bentley
+  // photographed snowflakes. The slice picks which one it is.
+  "snow-crystal": () => {
+    const state = paintedThroughout(
+      painted(
+        { ...initialState(true), transforms: snowCrystal() },
+        [0.8, 0.88, 0.96],
+        [0.93, 0.96, 0.99],
+      ),
+      "radius",
+    );
+    state.background = {
+      ...backdrop(
+        encoded([0.0025, 0.005, 0.016]),
+        encoded([0.0065, 0.014, 0.042]),
+      ),
+      shape: "radial",
+    };
+    state.surface.realLight = {};
+    state.surface.lighting = {
+      lights: [
+        light([-2.6, 2.3, 1.5], [0, 0, 0], 0.4, [0.92, 0.96, 1], 120),
+        light([2.8, -1.6, 1.3], [0, 0, 0], 0.7, [0.42, 0.6, 1], 26),
+      ],
+      ambient: [0.03, 0.04, 0.06],
+      specular: 0.12,
+      roughness: 0.5,
+      exposure: 1.2,
+    };
+    return {
+      state,
+      camera: view([0.42, 0.24, 2.75], [0, 0, 0], 45),
+      portrait: view([0.89, 0.51, 5.81], [0, 0, 0], 45),
+      fourD: { pair: identityRotorPair(), w0: -0.2, whole: true },
+    };
+  },
 };
 
 /** A starter's whole document. `portrait` asks for the framing of a screen
@@ -394,7 +517,7 @@ export function createSurfaceLightingStarter(
       ? {
           fourD: {
             pair: composition.fourD.pair,
-            sliceOn: true,
+            sliceOn: !composition.fourD.whole,
             sliceCenter: 0,
             sliceW: composition.fourD.w0,
             sliceThickness: 0,

@@ -356,21 +356,23 @@ async function points(page, fixture, next, width) {
     ) && same(restored.document.camera, fixture.document.camera),
     restored.document.camera,
   );
-  await open(page, "atmosphereSection");
-  await page.locator("#fogSliderNumber").fill("0.25");
-  await page.locator("#fogSliderNumber").press("Enter");
+  // An edit that has nothing to do with the lamps, in 3D and in 4D.
+  await open(page, "cloudSection");
+  await page.locator("#pointSizeSliderNumber").fill("1.5");
+  await page.locator("#pointSizeSliderNumber").press("Enter");
   await page.waitForFunction(
     () =>
       JSON.parse(
         atob(location.hash.slice(4).replace(/-/g, "+").replace(/_/g, "/")),
-      ).fogDensity === 0.25,
+      ).pointSize === 1.5,
   );
   await page.click("#undoBtn");
   await page.waitForFunction(
-    () =>
+    (original) =>
       JSON.parse(
         atob(location.hash.slice(4).replace(/-/g, "+").replace(/_/g, "/")),
-      ).fogDensity === 0,
+      ).pointSize === original,
+    fixture.document.pointSize,
   );
   check(
     `${label}: Undo keeps dormant rig intact`,
@@ -588,11 +590,7 @@ try {
     const page = await context.newPage();
     page.on("pageerror", (error) => report.errors.push(error.message));
     const generated = await fixtures(viewport.width < viewport.height);
-    assert.equal(
-      generated.length,
-      2,
-      "each fixture is restored over the other",
-    );
+    assert(generated.length > 1, "each fixture is restored over the next");
     await writeFile(
       path.join(options.out, `fixtures-${viewport.width}.json`),
       JSON.stringify(generated, null, 2),
@@ -602,7 +600,12 @@ try {
         `${options.phase}: ${fixture.id} at ${viewport.width}x${viewport.height}`,
       );
       if (options.phase !== "active")
-        await points(page, fixture, generated[1 - index], viewport.width);
+        await points(
+          page,
+          fixture,
+          generated[(index + 1) % generated.length],
+          viewport.width,
+        );
       else await active(page, fixture, viewport.width);
     }
     await context.close();

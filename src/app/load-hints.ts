@@ -1,11 +1,13 @@
 /**
  * The pending load-hint policy: a whole-system load arms up to
- * four hints that wait for the loaded cloud to actually LAND before they
+ * five hints that wait for the loaded cloud to actually LAND before they
  * fire — the render mode a preset/gallery entry/timeline step was authored
  * for, the deterministic accumulator seed a timeline render
  * keyframe pins, the saved 4D rotor/slice pose a document
- * carries, and the authored view (camera, and 4D pose) a preset carries in
- * place of the auto-fit. Deferring them to arrival is the point: entering the
+ * carries, the authored view (camera, and 4D pose) a preset carries in
+ * place of the auto-fit, and that the load is a ready-made scene of the menu,
+ * which may have a tip for its visitor.
+ * Deferring them to arrival is the point: entering the
  * hinted renderer THEN — not at click time — lets the flame's frozen
  * projection snapshot a camera already fitted to the NEW attractor, and
  * applying the pose THEN lands it on top of the fresh-visit reset instead of
@@ -112,6 +114,9 @@ export class PendingLoadHints {
    * arrival's camera auto-fit. Its 4D half needs the landed cloud's bounds,
    * which is why it waits for the arrival rather than applying at click. */
   private viewHint: PresetView | null = null;
+  /** The load is a ready-made scene. Its tip is what to try there, said with
+   * the first picture of the renderer the mode hint names. */
+  private readyMadeHint: { tip: string | null } | null = null;
   /** How the last load lands, or null after a plain edit, which owes nothing. */
   private landing: Landing | null = null;
   private fit = false;
@@ -189,6 +194,11 @@ export class PendingLoadHints {
     this.viewHint = view;
   }
 
+  /** Arm that a ready-made scene is on its way. `null` where it has no tip. */
+  armReadyMade(tip: string | null): void {
+    this.readyMadeHint = { tip };
+  }
+
   /**
    * Arm the loaded document's 4D Saved-view field. `null` is a real arm: it
    * prevents a delayed persistence tick from attaching the outgoing live
@@ -243,6 +253,7 @@ export class PendingLoadHints {
     this.poseHint = null;
     this.poseArmed = false;
     this.viewHint = null;
+    this.readyMadeHint = null;
     this.landing = null;
     this.waiting = false;
     this.awaitId = this.nextRequestId();
@@ -276,6 +287,15 @@ export class PendingLoadHints {
     const view = this.viewHint;
     this.viewHint = null;
     return view;
+  }
+
+  /** Consume that hint on the awaited load's own landing, as {@link takeMode}
+   * does its renderer. Null for any other load. */
+  takeReadyMade(arrival: HintArrival): { tip: string | null } | null {
+    if (!this.lands(arrival)) return null;
+    const hint = this.readyMadeHint;
+    this.readyMadeHint = null;
+    return hint;
   }
 
   /** Consume the seed hint — unconditional, at whichever flame/solid session

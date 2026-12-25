@@ -94,10 +94,12 @@ they say more.
   hint under the menu (checking; none; one; a count), each within the
   16-word hint budget at any count.
 - `surface-lighting-starters.ts` — the ready-made scenes, the preset menu's
-  first group: eight whole documents with camera, colors, light and, in 4D,
+  first group: ten whole documents with camera, colors, light and, in 4D,
   the turn and the slice. All open in real light and carry `composedLook`. A
-  second view serves screens taller than wide. The record is "Ready-made
-  scenes" in `docs/surface-real-light.md`.
+  second view serves screens taller than wide. A scene may have a `tip`, said once
+  with its first picture and never over a refusal; `load-hints.ts` carries it to
+  the landing. The record is "Ready-made scenes" in
+  `docs/surface-real-light.md`.
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to

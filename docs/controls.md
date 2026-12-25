@@ -1295,11 +1295,12 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   judged only while Systems is open, off the page, after the Timeline's own
   lines; an unmarked entry still loads, and its leg just re-renders or
   fades out and in.
-  The first group, **Real light**, holds eight complete scenes made for that
-  light, three of them in 4D, each with its own camera, colors and backdrop.
+  The first group, **Real light**, holds ten complete scenes made for that
+  light, four of them in 4D, each with its own camera, colors and backdrop.
   The next preset after one starts from the ordinary look again. A tall screen
   gets a view of its own. Without WebGPU the 3D ones open in the ordinary
-  light, and the 4D ones stay in Points. The **Glass** group opens
+  light, and the 4D ones stay in Points. In the Snow Crystal
+  every **Slice position** is another snowflake. The **Glass** group opens
   Colored Glass Swirl, Sealed Glass Menger, and Clear Glass Hyper-Menger
   (4D). Glass Pearls and Glass Cross Pearls (4D) use exact Clear transport
   with their authored studio. WebGPU is required for Glass.

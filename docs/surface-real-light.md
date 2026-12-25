@@ -317,7 +317,7 @@ beyond its steady change, in levels of 255 ("Shimmer" below):
 ## Ready-made scenes
 
 The switch starts off, so a visitor who never opens the Lighting section would not
-meet any of this. The preset menu therefore begins with a group of eight scenes
+meet any of this. The preset menu therefore begins with a group of ten scenes
 that open in it (`surface-lighting-starters.ts`). The seconds are from the click
 to the finished picture, on an RX 7900 XTX at 960 x 540:
 
@@ -328,9 +328,11 @@ to the finished picture, on an RX 7900 XTX at 960 x 540:
 | Mandelbox Citadel   | Mandelbox KIFS in limestone, from low down                  | Low sun   | 5.8 |
 | Menger Cathedral    | Inside a Menger Sponge, in mist                             | Two lamps | 2.7 |
 | Balloon Cavern      | Between a sponge and its balloon, in thin mist              | Two lamps | 2.3 |
+| Christmas Tree      | A fir whose every branch is the whole tree, with baubles    | Two lamps | 3.7 |
 | Porcelain Bowl (4D) | 600-Cell Vault, cut where it opens like a bowl              | Sun       | 2.4 |
 | Copper Stars (4D)   | Hyper-Menger Sponge, cut where its holes are stars          | Low sun   | 2.8 |
 | Sunlit Spire (4D)   | Inside another cut of it, in mist, toward the sun           | Low sun   | 2.8 |
+| Snow Crystal (4D)   | Four kinds of growth along w: each cut another snowflake    | Two lamps | 1.5 |
 
 Each is an ordinary scene document, to edit, save and share like any other.
 
@@ -345,6 +347,8 @@ Each is an ordinary scene document, to edit, save and share like any other.
   where the first would cut off its sides. That is every scene but the
   cathedral. The menu picks the view when it opens the scene, and a saved link
   keeps the one it was saved with.
+- **A tip.** The Snow Crystal says once, when it has opened, that every slice is
+  another snowflake.
 - **Without WebGPU** the 3D ones open in the ordinary light. The 4D ones stay in
   Points and say why: a 4D sphere inversion and 48 maps in 4D are more than
   WebGL draws in any light.

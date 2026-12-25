@@ -257,6 +257,36 @@ describe("PendingLoadHints", () => {
     });
   });
 
+  describe("a ready-made scene", () => {
+    it("is told apart once, on its own landing, with its tip", () => {
+      const hints = hintsAt({ id: 4 });
+      hints.clearAll();
+      hints.armReadyMade("Try the slice");
+      expect(hints.takeReadyMade({ id: 3, replaced: true })).toBeNull();
+      expect(hints.takeReadyMade({ id: 4, replaced: true })).toEqual({
+        tip: "Try the slice",
+      });
+      expect(hints.takeReadyMade({ id: 5, replaced: true })).toBeNull();
+    });
+
+    it("needs no tip", () => {
+      const hints = hintsAt({ id: 4 });
+      hints.clearAll();
+      hints.armReadyMade(null);
+      expect(hints.takeReadyMade({ id: 4, replaced: true })).toEqual({
+        tip: null,
+      });
+    });
+
+    it("is forgotten when another load comes first", () => {
+      const hints = hintsAt({ id: 4 });
+      hints.clearAll();
+      hints.armReadyMade("Try the slice");
+      hints.clearAll();
+      expect(hints.takeReadyMade({ id: 4, replaced: true })).toBeNull();
+    });
+  });
+
   describe("steps back and forward", () => {
     it("a step in place enters its renderer on its own request, though nothing was replaced", () => {
       const counter = { id: 5 };
