@@ -16,7 +16,6 @@ function input(scene: string): LineageNodeInput {
   return {
     encodedScene: scene,
     snapshot,
-    thumbnail: new Uint8ClampedArray([1, 2, 3, 255]),
     seed: 7,
     profile: { algorithm: "test" },
   };

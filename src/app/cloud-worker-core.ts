@@ -753,6 +753,35 @@ export function sphereInversionColorSlots(
   return Array.from({ length: count }, () => ({}));
 }
 
+/** What "By Transform" colours a landed cloud's points by. */
+export function cloudColorSlots(
+  { generationCount }: Pick<CloudResult, "generationCount">,
+  transforms: readonly Pick<Transform, "colorIndex">[],
+): readonly Pick<Transform, "colorIndex">[] {
+  return generationCount === undefined
+    ? transforms
+    : sphereInversionColorSlots(generationCount);
+}
+
+/** The box around a 4D cloud's `center` in which its signed w is measured, as
+ * half its edges. A tiled cloud's centre is the origin its carrier sits on,
+ * not the middle of what its sample reached. */
+export function cloudHalfExtents4({
+  bounds: b,
+  pointTiling,
+}: Pick<CloudResult4D, "bounds" | "pointTiling">): Vec4 {
+  const half =
+    pointTiling?.availability === "active"
+      ? (low: number, high: number) => Math.max(Math.abs(low), Math.abs(high))
+      : (low: number, high: number) => (high - low) / 2;
+  return [
+    half(b.minX, b.maxX),
+    half(b.minY, b.maxY),
+    half(b.minZ, b.maxZ),
+    half(b.minW, b.maxW),
+  ];
+}
+
 let cachedSphereInversionSampler: {
   key: string;
   sampler: SphereInversionSampler | null;

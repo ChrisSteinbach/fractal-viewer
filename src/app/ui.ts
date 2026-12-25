@@ -139,6 +139,7 @@ import {
 } from "../fractal/tiling";
 import type { MutationDomain } from "../fractal/mutate-system";
 import type { EvolutionComparisonSlot } from "./evolution-comparison";
+import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import {
   isMotionBlockMode,
@@ -8894,30 +8895,26 @@ export class Ui {
     }
   }
 
-  /** Fill the center cell with the current system's thumbnail. */
-  setMutationCurrent(
-    pixels: Uint8ClampedArray<ArrayBufferLike>,
-    size: number,
-    tag = "current",
-  ): void {
+  /** Fill the center cell with the current system's picture, or a word. */
+  setMutationCurrent(picture: EvolutionPicture, tag = "current"): void {
     this.mutationCenter?.replaceChildren(
-      this.thumbCanvas(pixels, size),
+      this.mutationPicture(picture),
       this.mutationTag(tag),
     );
   }
 
-  /** Fill candidate cell `index` (0..7) and enable its button; `wild` tags
-   * the grid's one bolder wildcard mutation. */
+  /** Fill candidate cell `index` (0..7) with its picture, or a word until it
+   * has one, and enable its button; `wild` tags the grid's one bolder wildcard
+   * mutation. */
   setMutationCell(
     index: number,
-    pixels: Uint8ClampedArray<ArrayBufferLike>,
-    size: number,
+    picture: EvolutionPicture,
     wild: boolean,
     retainedLabel?: string,
   ): void {
     const cell = this.mutationCells[index];
     if (!cell) return;
-    cell.replaceChildren(this.thumbCanvas(pixels, size));
+    cell.replaceChildren(this.mutationPicture(picture));
     if (wild) {
       cell.appendChild(this.mutationTag("wild"));
       cell.setAttribute(
@@ -8935,16 +8932,16 @@ export class Ui {
   setMutationCellUnavailable(index: number, reason: string): void {
     const cell = this.mutationCells[index];
     if (!cell) return;
-    cell.replaceChildren(this.mutationPlaceholder());
+    cell.replaceChildren(this.mutationPlaceholder(reason));
     cell.setAttribute("aria-label", reason);
     cell.title = reason;
     cell.disabled = true;
   }
 
-  private mutationPlaceholder(): HTMLElement {
+  private mutationPlaceholder(text = "…"): HTMLElement {
     const empty = this.doc.createElement("div");
     empty.className = "mutation-cell-empty";
-    empty.textContent = "…";
+    empty.textContent = text;
     return empty;
   }
 
@@ -8955,20 +8952,19 @@ export class Ui {
     return tag;
   }
 
-  /** Paint an RGBA pixel buffer (mutation-thumbs.ts's output) into a fresh
-   * square canvas. jsdom — the DOM test environment — has no 2d context, so
-   * the canvas simply stays blank there. */
-  private thumbCanvas(
-    pixels: Uint8ClampedArray<ArrayBufferLike>,
-    size: number,
-  ): HTMLCanvasElement {
+  /** jsdom — the DOM test environment — has no 2d context, so the canvas
+   * simply stays blank there. */
+  private mutationPicture(picture: EvolutionPicture): HTMLElement {
+    if (typeof picture === "string") return this.mutationPlaceholder(picture);
+    const size = Math.sqrt(picture.pixels.length / 4);
     const canvas = this.doc.createElement("canvas");
+    canvas.classList.toggle("is-rough", picture.rough);
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(pixels), size, size),
+        new ImageData(new Uint8ClampedArray(picture.pixels), size, size),
         0,
         0,
       );

@@ -14339,7 +14339,10 @@ describe("Ui file import/export", () => {
 
 describe("Ui mutation grid", () => {
   const SIZE = 4;
-  const pixels = () => new Uint8ClampedArray(SIZE * SIZE * 4);
+  const picture = (rough = false) => ({
+    pixels: new Uint8ClampedArray(SIZE * SIZE * 4),
+    rough,
+  });
   const cells = () =>
     Array.from(document.querySelectorAll("#mutationGrid .mutation-cell"));
   const workspace = (
@@ -14409,13 +14412,36 @@ describe("Ui mutation grid", () => {
     const ui = new Ui(document);
     ui.bind(handlers);
     ui.openMutations();
-    ui.setMutationCell(4, pixels(), SIZE, false);
+    ui.setMutationCell(4, picture(), false);
     // Candidate 4 sits AFTER the center, at DOM position 5.
     const cell = cells()[5] as HTMLButtonElement;
     expect(cell.disabled).toBe(false);
     expect(cell.querySelector("canvas")).not.toBeNull();
     cell.click();
     expect(handlers.onMutationPick).toHaveBeenCalledWith(4);
+  });
+
+  it("a cell whose picture is still being drawn says so and can be picked", () => {
+    const handlers = noopHandlers();
+    const ui = new Ui(document);
+    ui.bind(handlers);
+    ui.openMutations();
+    ui.setMutationCell(4, "Drawing…", false);
+    const cell = cells()[5] as HTMLButtonElement;
+    expect(cell.textContent).toBe("Drawing…");
+    cell.click();
+    expect(handlers.onMutationPick).toHaveBeenCalledWith(4);
+  });
+
+  it("marks a picture that a better one will replace", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.openMutations();
+    const canvas = () => cells()[0].querySelector("canvas");
+    ui.setMutationCell(0, picture(true), false);
+    expect(canvas()?.classList.contains("is-rough")).toBe(true);
+    ui.setMutationCell(0, picture(), false);
+    expect(canvas()?.classList.contains("is-rough")).toBe(false);
   });
 
   it("a still-unfilled cell stays disabled and never fires a pick", () => {
@@ -14432,7 +14458,7 @@ describe("Ui mutation grid", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());
     ui.openMutations();
-    ui.setMutationCell(7, pixels(), SIZE, true);
+    ui.setMutationCell(7, picture(), true);
     const cell = cells()[8];
     expect(cell.querySelector(".mutation-cell-tag")?.textContent).toBe("wild");
   });
@@ -15062,6 +15088,7 @@ describe("Ui mutation grid", () => {
 
     const cell = cells()[2] as HTMLButtonElement;
     expect(cell.disabled).toBe(true);
+    expect(cell.textContent).toBe("No quality-gated child found");
     expect(cell.title).toBe("No quality-gated child found");
     expect(cell.getAttribute("aria-label")).toBe(
       "No quality-gated child found",
@@ -15072,7 +15099,7 @@ describe("Ui mutation grid", () => {
     const ui = new Ui(document);
     ui.bind(noopHandlers());
     ui.openMutations();
-    ui.setMutationCell(0, pixels(), SIZE, false);
+    ui.setMutationCell(0, picture(), false);
     ui.resetMutationCells();
     const cell = cells()[0] as HTMLButtonElement;
     expect(cell.disabled).toBe(true);
@@ -16073,7 +16100,11 @@ describe("Ui modal focus trap", () => {
       document.querySelector(".mutation-preview-summary"),
     );
 
-    ui.setMutationCell(0, new Uint8ClampedArray(4 * 4 * 4), 4, false);
+    ui.setMutationCell(
+      0,
+      { pixels: new Uint8ClampedArray(4 * 4 * 4), rough: false },
+      false,
+    );
     document.querySelector<HTMLElement>(".mutation-preview-summary")!.focus();
     pressTab(true);
 

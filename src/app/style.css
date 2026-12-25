@@ -3012,8 +3012,7 @@ summary.editor-group-title {
     transform 0.15s ease;
 }
 
-/* Still filling in (the grid builds one cell per frame) — inert until its
-   thumbnail lands. */
+/* Still filling in (the grid makes one variation per frame), or without one. */
 .mutation-cell:disabled {
   cursor: default;
 }
@@ -3033,11 +3032,18 @@ summary.editor-group-title {
   background: rgb(10 10 14);
 }
 
+/* Its points, while the Surface picture that a pick opens is being drawn. */
+.mutation-cell canvas.is-rough {
+  opacity: 0.4;
+}
+
 .mutation-cell-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  padding: 0 8px;
+  font-size: 12px;
+  text-align: center;
 }
 
 /* The inert center: the system being mutated, visually pinned. */

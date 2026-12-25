@@ -552,7 +552,7 @@ treatment a preset load gets, which is what makes it non-destructive: keep a
 discovery, keep tweaking, and it's still there to load back.
 
 Evolution Lab deliberately is not a third persistence layer. Its exact,
-unrounded node snapshots, thumbnails, topology certificates, algorithm
+unrounded node snapshots, previews, topology certificates, algorithm
 profiles, ancestry, A/B pins, and acquired Collection authorities live only
 for the lifetime of the currently loaded page; reloading or closing the tab
 discards that workspace. Autosave, hash links, scene files, and Collection

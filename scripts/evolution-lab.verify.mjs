@@ -18,9 +18,14 @@
  *   9. closing it half-way stops the tiles.
  * A sphere-inversion scene is refused with its reason.
  *
+ * Beside that it holds the previews against the live view, again in 3D and in
+ * 4D: the tile in the middle shows what is on screen, a tile that is picked
+ * showed what then comes on screen, and both do so in Points, in Surface, and
+ * for a shape that only Surface can show.
+ *
  *   npm run build && npm run preview &
  *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3D|4D]
+ *     [--only=3D|4D|refused|previews-3D|previews-4D]
  *
  * Frames land in scripts/out/evolution-lab/ for eyeballing.
  */
@@ -28,15 +33,19 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { gateArgs } from "./lib/gate-args.mjs";
-import { click, documentNow, set } from "./lib/page-controls.mjs";
+import { click, documentNow, modeNow, set } from "./lib/page-controls.mjs";
 import {
   decodeDocumentHash,
   loadPreset,
   openApp,
   sameJson,
   TOAST_RECORDER,
+  waitSettled,
 } from "./lib/sphere-inversion-gate.mjs";
-import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
+import {
+  launchSurfaceBrowser,
+  OVERLAY_SELECTORS,
+} from "./lib/surface-browser-runner.mjs";
 
 const args = gateArgs(["url", "mode", "only"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
@@ -350,6 +359,156 @@ async function leg(browser, dim) {
   }
 }
 
+/** How far two pictures are apart: 0 for the same, about 1 for two that have
+ * nothing in common but their backdrop. Both are looked at from some distance,
+ * where the grain of a point cloud does not show. */
+const apart = (page, a, b) =>
+  page.evaluate(
+    async ([a, b]) => {
+      const edge = 44;
+      const look = async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = new OffscreenCanvas(edge, edge);
+        const context = canvas.getContext("2d");
+        context.imageSmoothingQuality = "high";
+        context.drawImage(image, 0, 0, edge, edge);
+        return context
+          .getImageData(0, 0, edge, edge)
+          .data.filter((_, at) => at % 4 !== 3);
+      };
+      const [first, second] = [await look(a), await look(b)];
+      const mean = first.reduce((sum, v) => sum + v, 0) / first.length;
+      let off = 0;
+      let contrast = 0;
+      first.forEach((v, at) => {
+        off += Math.abs(v - second[at]);
+        contrast += Math.abs(v - mean);
+      });
+      return off / contrast;
+    },
+    [a, b],
+  );
+
+/** The tile's picture once it is the one that stays: 8 is the middle one. */
+async function pictureOf(page, index, what) {
+  const selector =
+    index === 8 ? ".mutation-cell-current" : "button.mutation-cell";
+  const at = index === 8 ? 0 : index;
+  await page
+    .waitForFunction(
+      ([selector, at]) =>
+        document
+          .querySelectorAll(`#mutationGrid ${selector}`)
+          [at].querySelector("canvas:not(.is-rough)"),
+      [selector, at],
+      { timeout: 90_000 },
+    )
+    .catch(() => {
+      throw new Error(`${what}: the preview never comes`);
+    });
+  return page.evaluate(
+    ([selector, at]) =>
+      document
+        .querySelectorAll(`#mutationGrid ${selector}`)
+        [at].querySelector("canvas")
+        .toDataURL(),
+    [selector, at],
+  );
+}
+
+/** The middle of the canvas as it is on screen, when it has come to rest. */
+async function onScreen(page, renderer, what) {
+  // A pick arrives in Points and morphs there first.
+  await page.waitForTimeout(2_500);
+  const late = Date.now() + 15_000;
+  while ((await modeNow(page)) !== renderer && Date.now() < late)
+    await page.waitForTimeout(250);
+  assert.equal(await modeNow(page), renderer, `${what}: the renderer`);
+  if (renderer === "surface") {
+    const settled = await waitSettled(page, 120_000);
+    assert(settled.ok, `${what}: Surface does not finish`);
+  }
+  const { width, height } = page.viewportSize();
+  const clip = { x: (width - height) / 2, y: 0, width: height, height };
+  const shot = await page.screenshot({ clip });
+  return `data:image/png;base64,${shot.toString("base64")}`;
+}
+
+/** Pictures of one scene are 0.05 to 0.09 apart, those of another renderer or
+ * of a variation 0.15 to 1.3. */
+const SAME = 0.16;
+
+async function previews(browser, dim) {
+  const { page, errors, context } = await openApp(browser, {
+    url,
+    query: "surfacecompute",
+    contextOptions: { viewport: { width: 700, height: 500 } },
+  });
+  page.setDefaultTimeout(20_000);
+  const same = async (live, tile, what) => {
+    const off = await apart(page, live, tile);
+    assert(off < SAME, `${what}: ${off.toFixed(2)} apart from the live view`);
+    return off.toFixed(2);
+  };
+  try {
+    await page.evaluate(
+      (selectors) => {
+        const toggle = document.getElementById("menuToggle");
+        if (toggle.textContent === "✕") toggle.click();
+        const style = document.createElement("style");
+        style.textContent = `${selectors.join(",")}{visibility:hidden!important}`;
+        document.head.append(style);
+      },
+      [...OVERLAY_SELECTORS, "#vignette"],
+    );
+    const alone = { "3D": "mandelboxClassic", "4D": "mandelboxBrick" }[dim];
+    let inPoints = null;
+    const legs = [
+      [START[dim], "points"],
+      [START[dim], "surface"],
+      [alone, "surface"],
+    ];
+    // A single Surface preview takes a software renderer the better part of a
+    // minute.
+    if (mode === "sw") {
+      legs.length = 1;
+      log(`${dim} previews of Surface are checked with --mode=x11::0 only`);
+    }
+    for (const [preset, renderer] of legs) {
+      const what = `${dim} ${preset} in ${renderer}`;
+      await set(page, "#presetSelect", preset);
+      await set(page, "#showGuides", false);
+      if (renderer === "surface") await click(page, "modeSurfaceBtn");
+      const before = await onScreen(page, renderer, what);
+      await openLab(page);
+      await idle(page, what);
+      if (/outside this lineage/.test(await text(page, "evolutionStatus"))) {
+        await click(page, "evolutionResetBtn");
+        await idle(page, `${what}, new root`);
+      }
+      const current = await pictureOf(page, 8, what);
+      const now = await same(before, current, what);
+      const picked = await pictureOf(page, 2, what);
+      await pick(page, 2);
+      await click(page, "mutationCloseBtn");
+      const after = await onScreen(page, renderer, `${what}, picked`);
+      const then = await same(after, picked, `${what}, picked`);
+      log(`${what}: the preview is ${now} apart, and ${then} once picked`);
+      if (renderer === "points") inPoints = current;
+      else if (preset === START[dim]) {
+        const off = await apart(page, before, inPoints);
+        log(`${dim} the preview of Points is ${off.toFixed(2)} apart from it`);
+        assert(off > 1.5 * now, `${what}: it is not the preview of Points`);
+      }
+    }
+    assert.deepEqual(errors, [], `${dim}: no errors on the page`);
+  } finally {
+    await context.close();
+  }
+}
+
 /** The Lab changes maps, and here a construction stands in for them. */
 async function refused(browser) {
   const { page, context } = await openApp(browser, {
@@ -383,6 +542,8 @@ const parts = {
   "3D": () => leg(browser, "3D"),
   "4D": () => leg(browser, "4D"),
   refused: () => refused(browser),
+  "previews-3D": () => previews(browser, "3D"),
+  "previews-4D": () => previews(browser, "4D"),
 };
 try {
   // Pages of their own and nothing measured: the parts run side by side.

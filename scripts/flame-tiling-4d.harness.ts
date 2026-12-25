@@ -42,7 +42,7 @@
  * poseTilingForContent -> resolvePointTilingPlan (4D) — 171 cells, asserted.
  * TWO POSES: P0 "identity" (identity rotor, sliceCenter 0) and P1
  * "w-mixing" (rotation {xw: 0.63}, sliceCenter 0.37), slice width 0.12
- * (scene.ts's FOUR_D_SLICE_WIDTH, restated — that module pulls in Three.js).
+ * (`points-look.ts`'s FOUR_D_SLICE_WIDTH).
  * The view is the flame lattice view policy (flame-worker-core.ts's
  * `applyPointTilingViewPolicy` lattice branch): pivot [0,0,0,0] and
  * `invWAmp = 1/presentation.outerRadius`, asserted against the policy's own
@@ -459,6 +459,7 @@ import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de";
 import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
 import { resolveTiling, type LatticeTilingSpec } from "../src/fractal/tiling";
 import type { SymmetryParams } from "../src/fractal/types";
+import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
 
 // ------------------------------------------------------- predeclared limits
 
@@ -502,9 +503,6 @@ const MAX_NORMALIZED_L1 = 0.3;
 
 // ------------------------------------------------------------ frozen policy
 
-/** `scene.ts`'s FOUR_D_SLICE_WIDTH, restated rather than imported (that
- * module pulls in Three.js). */
-const SLICE_WIDTH = 0.12;
 /** The adversarial pose the point-tiling and solid-tiling sheets pinned. */
 const POSE1_XW_ANGLE = 0.63;
 const POSE1_SLICE_CENTER = 0.37;
@@ -670,7 +668,7 @@ function buildPose(label: string, rotor: number[], sliceCenter: number): Pose {
     invWAmp: 1 / Math.max(PLAN.tiling.presentation.outerRadius, 1e-6),
     sliceOn: true,
     sliceCenter,
-    sliceWidth: SLICE_WIDTH,
+    sliceWidth: FOUR_D_SLICE_WIDTH,
     sliceRelativeColor: false,
   };
   const multipliers = sliceCeilings({ projection, view });
@@ -1182,7 +1180,7 @@ describe("4D Flame slice-aware lattice proposal sheet", () => {
     expect(PLAN.tiling.radius).toBe(R);
 
     console.log(
-      `[flame-tiling-4d] fixture: pentatope lifted, R=${R}, attempts=${ATTEMPTS}, hist=${HIST}x${HIST}, sliceWidth=${SLICE_WIDTH}, cells=${PLAN.upper.length}, outerRadius=${PLAN.tiling.presentation.outerRadius}`,
+      `[flame-tiling-4d] fixture: pentatope lifted, R=${R}, attempts=${ATTEMPTS}, hist=${HIST}x${HIST}, sliceWidth=${FOUR_D_SLICE_WIDTH}, cells=${PLAN.upper.length}, outerRadius=${PLAN.tiling.presentation.outerRadius}`,
     );
 
     for (const pose of POSES) {

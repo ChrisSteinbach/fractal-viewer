@@ -229,7 +229,8 @@ touched; `npm run gate:affected` maps a diff onto them.
   in a clip and against exact light, 3D and 4D.
 - `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
   authored, and the next preset starts clean, 3D and 4D.
-- `scripts/evolution-lab.verify.mjs` — the Evolve dialog's controls, 3D and 4D.
+- `scripts/evolution-lab.verify.mjs` — the Evolve dialog's controls, and its
+  previews against the live view, 3D and 4D.
 - `scripts/scene-restore.verify.mjs` — Undo, Redo, the collection, a pasted link
   and Back bring the right scene and view, 3D and 4D.
 - `scripts/shared-link.verify.mjs` — a link opens in the renderer it asks for
@@ -344,7 +345,7 @@ Read the named file's entry before changing a module.
 - `docs/modules/app-surface-compute.md` — `surface-compute`,
   `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
   `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
-  `-worker-core`), `surface-block-frame`,
+  `-worker-core`), `surface-block-frame`, `surface-picture` (+ `-frame`),
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
@@ -358,7 +359,8 @@ Read the named file's entry before changing a module.
   `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
   `surface-lighting-starters`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
-  `framing-bounds`, `morph-tween`, `morph-budget`, `mutation-thumbs`,
+  `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
+  `points-look`, `point-raster`, `picture-view`, `cloud-request`,
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
@@ -449,11 +451,10 @@ Not taste. A commit here is a DECISION RECORD — what was measured, what was
 refuted, what a number cost — and per-item commits are the unit a later
 reader bisects, blames and quotes. Squashing collapses them into one blob:
 the messages survive, the ADDRESSABILITY does not, and `git log --oneline`
-stops being a readable index of why the code is the way it is, which makes
-the multi-item rule one section up pointless.
+stops being a readable index of why the code is the way it is.
 
 DO NOT infer the method from recent PRs: most of `main` landed squashed,
-the mistake this note exists to stop, not the convention to copy.
+by mistake.
 
 **REBASE ONTO `main` BEFORE MERGING.** From behind, the branch replays onto a
 moved base: the merged tree is content no sweep has seen, so the push run

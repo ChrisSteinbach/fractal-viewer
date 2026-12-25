@@ -1500,8 +1500,8 @@ function occupancyIoU(a: Float32Array, b: Float32Array): number {
  * Additive orthographic point splat on {@link EYE}'s view basis, with
  * `de-preview.ts`'s backdrop, so the lens sheet reads beside the marched
  * ones. A point cloud has no surface to march; this is not a ninth marcher
- * but the scatter `mutation-thumbs.ts` does for the mutation grid, minus
- * the per-transform colouring this sheet has no use for.
+ * but a plain scatter, without the per-transform colouring this sheet has no
+ * use for.
  */
 function splatPanel(points: Float32Array): PanelStats {
   const started = Date.now();

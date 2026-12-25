@@ -53,9 +53,8 @@
  * the identity rotor at sliceCenter 0; P1 "w-mixing" is a genuine xw rotation
  * of 0.63 rad (`rotationMatrix4({xw: 0.63})`) at sliceCenter 0.37 — the
  * adversarial pose the point-tiling decision sheet already pinned, reused for
- * continuity. Both use the app's shipped slice width, the literal 0.12
- * (`scene.ts`'s `FOUR_D_SLICE_WIDTH`; the constant is restated rather than
- * imported because that module pulls in Three.js). Slice weight is
+ * continuity. Both use the app's shipped slice width (`points-look.ts`'s
+ * `FOUR_D_SLICE_WIDTH`). Slice weight is
  * `sliceWeight(s, center, width, 0)` everywhere — Solid's floor-0
  * convention, NOT the flame's 0.06 — with `s = clamp(sRaw*invWAmp, -1, 1)`,
  * and a deposit whose weight falls below `accumulateVoxels4`'s
@@ -260,6 +259,7 @@ import {
   type TilingSpec,
 } from "../src/fractal/tiling";
 import type { SymmetryParams, Vec4 } from "../src/fractal/types";
+import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
 
 // ------------------------------------------------------- predeclared limits
 
@@ -279,9 +279,6 @@ const UNBIAS_REL_TOLERANCE_LATTICE = 0.2;
 /** `accumulateVoxels4`'s own skip: below this a deposit rounds away to
  * nothing in the packed texture. */
 const SKIP_WEIGHT = 1e-3;
-/** `scene.ts`'s FOUR_D_SLICE_WIDTH, restated rather than imported (that
- * module pulls in Three.js). */
-const SLICE_WIDTH = 0.12;
 /** The adversarial pose the point-tiling decision sheet pinned. */
 const POSE1_XW_ANGLE = 0.63;
 const POSE1_SLICE_CENTER = 0.37;
@@ -714,7 +711,7 @@ function viewFor(arm: Arm, pose: Pose): View {
     rotorProj: composeRotorProjection4(pose.rotor, [0, 0, 0, 0]),
     invWAmp: 1 / arm.radiusForAmplitude,
     sliceCenter: pose.sliceCenter,
-    sliceWidth: SLICE_WIDTH,
+    sliceWidth: FOUR_D_SLICE_WIDTH,
   };
 }
 
@@ -1390,7 +1387,7 @@ function buildUntiled(pose: Pose, attempts: number, n: number): UntiledVolume {
     rotorProj: composeRotorProjection4(pose.rotor, [0, 0, 0, 0]),
     invWAmp: 1 / R,
     sliceCenter: pose.sliceCenter,
-    sliceWidth: SLICE_WIDTH,
+    sliceWidth: FOUR_D_SLICE_WIDTH,
   };
   const start = Date.now();
   let maxRadius = 0;
@@ -1636,7 +1633,7 @@ describe("4D Solid tiling representation sheet", () => {
       };
     });
     console.log(
-      `[solid-tiling-4d] fixture: pentatope, R=${R}, attempts=${ATTEMPTS}, native=${NATIVE}, fine=${FINE}, sliceWidth=${SLICE_WIDTH}`,
+      `[solid-tiling-4d] fixture: pentatope, R=${R}, attempts=${ATTEMPTS}, native=${NATIVE}, fine=${FINE}, sliceWidth=${FOUR_D_SLICE_WIDTH}`,
     );
     console.table(rows);
 

@@ -839,7 +839,7 @@ Routed through it:
 
 **NOT routed, by decision:** the IFS renderers' engine choice (the Points
 chaos-game request's `fourD`, the Flame and Solid workers, the symmetry and
-tiling edit guards, transform-edit planning, mutation thumbnails). Until the
+tiling edit guards, transform-edit planning). Until the
 family has a Points/Flame/Solid representation, those modes draw the PRESERVED
 transforms, and their engines must follow the transforms' own flatness. The 3D
 engine cannot run a non-flat system (`chaos-game.ts`'s `symmetryRotation`
@@ -988,8 +988,8 @@ estimator's scan cost.
 - **Watch it build** refuses with a toast: a boundary sample has no generation
   order to replay.
 - **Evolution Lab** refuses with a toast (it mutates the replaced transform
-  system), and a lineage node carrying a block gets a blank thumbnail rather
-  than its transforms' attractor.
+  system). A lineage node that carries a block, as breeding with a saved scene
+  can make one, is pictured by its boundary sample, as Points shows it.
 - **Balloon.** The Points echo stays hidden over a landed sample (keyed on the
   landed cloud, like the lattice gate); the checkbox stays enabled with a note,
   because Surface's session refusal asks the user to turn Balloon off.

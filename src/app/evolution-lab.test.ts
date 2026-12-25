@@ -1,6 +1,7 @@
 import type { Preset } from "../fractal/presets";
 import type { SavedScene } from "./collection";
 import { EvolutionLab } from "./evolution-lab";
+import type { EvolutionPicture } from "./evolution-pictures";
 import { decodeScene, encodeScene, toSnapshot } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
@@ -25,7 +26,22 @@ vi.mock("../fractal/mesh-shapes", async (original) => ({
 const sceneOf = (preset: Preset): SceneSnapshot =>
   toSnapshot(presetLoadState(initialState(false), preset));
 
-type Tile = { label?: string; wild?: boolean; reason?: string } | null;
+type Tile = {
+  picture?: string;
+  label?: string;
+  wild?: boolean;
+  reason?: string;
+} | null;
+
+/** Pictures that tell which renderer they are of. */
+const PICTURES = {
+  points: new Uint8ClampedArray([1, 1, 1, 255]),
+  surface: new Uint8ClampedArray([2, 2, 2, 255]),
+};
+const nameOf = (picture: EvolutionPicture): string => {
+  if (typeof picture === "string") return picture;
+  return picture.pixels === PICTURES.points ? "points" : "surface";
+};
 
 /** The app as the Lab sees it: one scene on screen, a dialog that keeps what
  * it was told to show, and frames that pass when the test lets them. */
@@ -34,12 +50,17 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
   const app = {
     screen,
     dialogOpen: false,
+    /** Whether the user is in Surface. */
+    surface: false,
+    current: "",
     tiles: [] as Tile[],
     view: null as EvolutionWorkspaceView | null,
     toasts: [] as string[],
     saved: [] as string[],
     collection: [] as SavedScene[],
     arrivals: [] as string[],
+    /** The renderers that scenes were opened in. */
+    renderers: [] as string[],
     loadsCancelled: 0,
     /** How a load ends: at once by default, or when the test says so. */
     load: (scene: SceneSnapshot): Promise<boolean> => {
@@ -63,16 +84,14 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
       openMutations: () => {
         app.dialogOpen = true;
       },
-      closeMutations: () => {
-        app.dialogOpen = false;
-        lab.handlers.onEvolutionClose();
-      },
       resetMutationCells: () => {
         app.tiles = Array.from({ length: 8 }, () => null);
       },
-      setMutationCurrent: () => {},
-      setMutationCell: (index, _pixels, _size, wild, label) => {
-        app.tiles[index] = { label, wild };
+      setMutationCurrent: (picture) => {
+        app.current = nameOf(picture);
+      },
+      setMutationCell: (index, picture, wild, label) => {
+        app.tiles[index] = { picture: nameOf(picture), label, wild };
       },
       setMutationCellUnavailable: (index, reason) => {
         app.tiles[index] = { reason };
@@ -82,8 +101,9 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
       },
     },
     currentDocument: () => app.screen,
-    loadScene: (scene, arrival) => {
+    loadScene: (scene, arrival, renderer) => {
       app.arrivals.push(arrival);
+      app.renderers.push(renderer);
       return app.load(scene);
     },
     cancelSceneLoad: () => {
@@ -95,11 +115,20 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     settleView: () => {},
     rollSeed: () => seed++,
     nextFrame: (run) => frames.push(run),
+    surfaceShown: () => app.surface,
+    pictureView: () => ({ width: 4, height: 3 }),
+    pointsPicture: () => PICTURES.points,
+    surfacePictures: {
+      draw: () => Promise.resolve(PICTURES.surface),
+      skip: () => {},
+      release: () => {},
+    },
   });
+  const frame = (): void => frames.splice(0).forEach((run) => run());
   /** Let everything that was started come to its end. */
   const settle = async (): Promise<void> => {
     do {
-      while (frames.length > 0) frames.shift()!();
+      while (frames.length > 0) frame();
       await new Promise((done) => setTimeout(done, 0));
     } while (frames.length > 0);
   };
@@ -108,8 +137,7 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     lab,
     dialog: lab.handlers,
     settle,
-    /** One frame, and what follows from it at once. */
-    frame: () => frames.shift()?.(),
+    frame,
     open: async () => {
       lab.handlers.onOpenMutations();
       await settle();
@@ -169,6 +197,31 @@ describe("opening the Lab", () => {
     expect(app.view?.nodeCount).toBe(17);
   });
 
+  it.each(["sierpinski", "pentatope"] as const)(
+    "shows %s and its variations in the renderer that is on screen",
+    async (preset) => {
+      for (const renderer of ["points", "surface"]) {
+        const { app, open } = openApp(sceneOf(preset));
+        app.surface = renderer === "surface";
+        await open();
+        expect(app.current).toBe(renderer);
+        expect(app.tiles.map((tile) => tile?.picture)).toEqual(
+          Array.from({ length: 8 }, () => renderer),
+        );
+      }
+    },
+  );
+
+  it("shows a scene that is none of the family's", async () => {
+    const { app, lab, settle, open } = openApp();
+    await open();
+    app.current = "";
+    app.screen = sceneOf("menger");
+    lab.reconcile();
+    await settle();
+    expect(app.current).toBe("points");
+  });
+
   it("refuses a sphere-inversion scene and says why", async () => {
     const { app, open } = openApp(sceneOf("inversionPearls"));
     await open();
@@ -189,6 +242,34 @@ describe("walking through the family", () => {
     expect(app.view?.nodeCount).toBe(17);
     expect(app.tiles.every((tile) => tile?.label)).toBe(true);
   });
+
+  it.each(["sierpinski", "pentatope"] as const)(
+    "opens a variation of %s in the renderer that its picture shows",
+    async (preset) => {
+      const { app, dialog, settle, open } = openApp(sceneOf(preset));
+      await open();
+      dialog.onMutationPick(0);
+      await settle();
+      app.surface = true;
+      dialog.onMutationPick(0);
+      await settle();
+      expect(app.renderers).toEqual(["points", "surface"]);
+      expect(app.current).toBe("surface");
+    },
+  );
+
+  it.each(["mandelboxClassic", "mandelboxBrick"] as const)(
+    "opens variations of %s in Surface, which alone can show them",
+    async (preset) => {
+      const { app, dialog, settle, open } = openApp(sceneOf(preset));
+      await open();
+      const ready = app.tiles.findIndex((tile) => tile?.label);
+      expect(app.tiles[ready]?.picture).toBe("surface");
+      dialog.onMutationPick(ready);
+      await settle();
+      expect(app.renderers).toEqual(["surface"]);
+    },
+  );
 
   it("goes back to the parent and forward again to the same child", async () => {
     const { app, dialog, settle, open } = openApp();
@@ -344,6 +425,47 @@ describe("a scene that changes without the Lab", () => {
     expect(app.view?.comparisonActive).toBeNull();
     expect(app.view?.comparisonPending).toBe(false);
     expect(app.view?.detached).toBe(true);
+  });
+});
+
+/** Surface opening is one: it does so a moment after a pick. */
+describe("a panel that redraws while the scene stays the same", () => {
+  it("lets the variations of a pick be made", async () => {
+    const { app, lab, dialog, frame, settle, open } = openApp();
+    await open();
+    dialog.onMutationPick(0);
+    await Promise.resolve();
+    frame();
+    lab.reconcile();
+    await settle();
+    expect(app.tiles.every((tile) => tile?.label)).toBe(true);
+    expect(app.view?.busy).toBe(false);
+  });
+
+  it("lets a pinned scene finish loading", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    dialog.onEvolutionComparePin("A");
+    const loads = heldLoads(app);
+    dialog.onEvolutionCompareShow("A");
+    lab.reconcile();
+    loads[0].arrive();
+    await settle();
+    expect(app.loadsCancelled).toBe(0);
+    expect(app.view?.comparisonActive).toBe("A");
+  });
+
+  it("goes on with a comparison", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    dialog.onEvolutionComparePin("A");
+    dialog.onMutationPick(0);
+    await settle();
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    lab.reconcile();
+    expect(app.view?.comparisonActive).toBe("A");
+    expect(app.view?.detached).toBe(false);
   });
 });
 

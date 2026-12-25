@@ -37,7 +37,6 @@ function exactInput(
   return {
     encodedScene: "same-rounded-wire",
     snapshot,
-    thumbnail: new Uint8ClampedArray([1, 2, 3, 255]),
     seed: label.length,
     profile: { algorithm: "test", label },
   };

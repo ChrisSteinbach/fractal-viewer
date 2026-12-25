@@ -203,6 +203,18 @@ export function buildBalloonFromBall(
   };
 }
 
+/** What both Surface tracers march an echo with: {@link buildBalloonFromBall}
+ * and how far out a ray is followed ({@link BALLOON_FAR_CAP_RHO}). */
+export function balloonMarch(
+  ball: { center: Vec3; radius: number },
+  rMult: number,
+): Balloon & { far: number } {
+  return {
+    ...buildBalloonFromBall(ball, rMult),
+    far: BALLOON_FAR_CAP_RHO * ball.radius,
+  };
+}
+
 /** A wrapped estimate with its term attribution: `shell` when the echo
  * term won the min STRICTLY — ties go to the fractal term, the
  * convention the shader arms' hit-info argmin must mirror. */
