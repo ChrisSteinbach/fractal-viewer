@@ -1086,6 +1086,23 @@ describe("closing the Lab", () => {
     expect(app.view?.nodeCount).toBe(10);
   });
 
+  it("leaves the tiles of a pick that is still loading for the next time", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const loads = heldLoads(app);
+    dialog.onMutationPick(2);
+    app.dialogOpen = false;
+    dialog.onEvolutionClose();
+    const drawn = app.pictures.length;
+    loads[0].arrive();
+    await settle();
+    expect(app.pictures).toHaveLength(drawn);
+    expect(app.view?.nodeCount).toBe(9);
+    await open();
+    expect(app.view?.nodeCount).toBe(17);
+    expect(app.tiles.filter((tile) => tile?.label)).toHaveLength(8);
+  });
+
   it("drops a collection scene that is still being fetched", async () => {
     const { app, dialog, settle, open } = openApp();
     app.collection = [saved("one", sceneOf("menger"))];
