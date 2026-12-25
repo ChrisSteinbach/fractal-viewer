@@ -209,6 +209,7 @@ import {
   subjectRenderModeRefusal,
   surfaceComputePreferred,
   surfaceEligibilityHasRoute,
+  surfaceTakesMinutesOnWebgl,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
 import { resolveMengerTwist } from "../fractal/menger-twist";
@@ -7644,8 +7645,7 @@ async function main(): Promise<void> {
           console.warn(
             "Surface compute device lost; re-entering via the WebGL tracer.",
           );
-          surfaceComputeBlock = "failed";
-          enterSurfaceSession();
+          reenterWithoutSurfaceCompute("failed");
         };
         refreshGuides();
         refreshUi();
@@ -7684,14 +7684,11 @@ async function main(): Promise<void> {
         // reads (a fresh stamp means the NEXT entry enters directly — the
         // page just answered this question — and one older than the gate
         // re-asks before routing). "failed" stays one-way by measurement.
-        surfaceComputeBlock =
+        reenterWithoutSurfaceCompute(
           error instanceof SurfaceComputeUnavailableError
             ? "unavailable"
-            : "failed";
-        if (surfaceComputeBlock === "unavailable") {
-          surfaceComputeUnavailableAt = nowMs();
-        }
-        enterSurfaceSession();
+            : "failed",
+        );
       });
   }
 
@@ -8107,8 +8104,7 @@ async function main(): Promise<void> {
         "Surface compute settle failed unexpectedly; re-entering via the WebGL tracer.",
         error,
       );
-      surfaceComputeBlock = "failed";
-      enterSurfaceSession();
+      reenterWithoutSurfaceCompute("failed");
     } finally {
       surfaceComputeSettleFlight = false;
       surfaceComputeSettleProgress = null;
@@ -8791,6 +8787,19 @@ async function main(): Promise<void> {
       if (sessionEligibility.status === "ineligible") {
         refuseRenderer(
           `Surface is unavailable: ${sessionEligibility.note ?? "this document has no supported surface estimator"}.`,
+        );
+        queueMicrotask(() => surfaceSession.exit());
+        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
+      }
+      // Nobody asked for the wait: a scene that opens by itself does not begin
+      // many minutes of WebGL. Whoever presses Surface does.
+      if (
+        openedBy !== null &&
+        !surfaceComputeAvailable() &&
+        surfaceTakesMinutesOnWebgl(state, sessionEligibility.kind)
+      ) {
+        refuseRenderer(
+          "Without WebGPU this scene takes many minutes to draw. Press Surface to start.",
         );
         queueMicrotask(() => surfaceSession.exit());
         return { post: () => {}, terminate: () => teardownSurfaceCompute() };
@@ -10323,6 +10332,16 @@ async function main(): Promise<void> {
     surfaceSession.enter();
   }
 
+  /** The session's WebGPU renderer failed: enter again without one. A scene
+   * that opened by itself still does, so the start may refuse the wait. */
+  function reenterWithoutSurfaceCompute(block: SurfaceComputeBlock): void {
+    surfaceComputeBlock = block;
+    if (block === "unavailable") surfaceComputeUnavailableAt = nowMs();
+    openedBy = surfaceOpenedBy;
+    enterSurfaceSession();
+    openedBy = null;
+  }
+
   // Glass shares the staged first-frame gate, with one owner of its GPU
   // queue. Preview work finishes so a continuous drag always gets pictures.
   // A stale full-detail render yields at the engine's next submission.
@@ -10905,7 +10924,7 @@ async function main(): Promise<void> {
       surfaceFitOwed = false;
     }
     if (readyMade) openedBy = { by: "readyMade", tip: readyMade.tip };
-    else if (target === openedLink.asksFor)
+    else if (target === openedLink.asksFor && !loadHints.isStep)
       openedBy = { by: "link", tip: null };
     switchRenderMode(target);
     openedBy = null;

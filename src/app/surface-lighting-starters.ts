@@ -6,6 +6,8 @@
  * (`preset-load.ts`). In a browser without WebGPU, which real light needs, the
  * 3D documents open in the ordinary light. The 4D ones, a sphere inversion and
  * three of 48 maps, need WebGPU in any light: they stay in Points and say why.
+ * So do the Mandelbox and the Christmas tree, over which WebGL takes many
+ * minutes (`surfaceTakesMinutesOnWebgl`).
  *
  * The two interiors were composed around a participating medium that was later
  * removed on its measured cost (see surface-lighting.ts), then judged again by
