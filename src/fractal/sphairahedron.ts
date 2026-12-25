@@ -1047,8 +1047,16 @@ function buildInfinite(opts: BuildOptions): { scene: BuiltScene } {
       inside: false,
     })),
   ];
+  // In the tile: two below the lowest ball, and midway between the walls, so
+  // that it lies off every one of them. (Types 4 and 9 have a wall through the
+  // origin. A point ON a wall leaves it to rounding which side of the image of
+  // that wall is solid, and whether anything is seen of the finite form.)
   const probe = new Array<number>(dim).fill(0);
+  const midway = (axis: 0 | 1): number =>
+    ws.corners.reduce((sum, { q }) => sum + q[axis], 0) / ws.corners.length;
+  probe[0] = midway(0);
   probe[1] = Math.min(...balls.map((b) => b.height)) - 2;
+  probe[2] = midway(1);
   // Orient the divide's solid side by the probe.
   const dVal = dot(divide.n, probe) - divide.h;
   terms.push({

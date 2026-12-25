@@ -3939,11 +3939,7 @@ export const PRESET_SPHAIRAHEDRONS: Partial<
       r: 0.6249999999999999,
     },
   }),
-  // The type-9 crater field at (0.3, 0.2) — the parameters whose bare
-  // reflected reference COLLAPSES the image construction for every
-  // parameter tried (union <= 1 sample); only the picker's radius variants
-  // rescue it, which is why a preset carries the picker's J and not the
-  // reference's.
+  // The type-9 crater field at (0.3, 0.2).
   sphairaCraters9: () => ({
     family: "cube9",
     za: 0.3,

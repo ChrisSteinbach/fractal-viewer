@@ -210,9 +210,18 @@ measured, not derived: the compact side's 92nd-percentile radius × 1.18,
 camera on the other side, with a dense re-sample pass when the compact
 side registers fewer than 300 samples. Capped folds are excluded from
 every sign reading (a capped fold's tile SDF is not a membership reading).
-Type 9's reflected J collapses the image construction for every parameter
-tried (union ≤ 1 sample); (0.3, 0.2) works through the picker's radius
-variants. All of this is rendering stance, not mathematics — the
+CORRECTED: the study read that type 9's reflected J collapses the image
+construction for every parameter tried (union ≤ 1 sample), and that a radius
+variant rescues (0.3, 0.2). The radius cannot do that: it only scales the
+picture about its centre. What the study saw was rounding. The point that
+decides which side of each face is solid, two below the lowest ball on the
+vertical axis, lies ON a wall of types 4 and 9, so its image could fall to
+either side of that wall's image. On the wrong side Points drew nothing and
+Surface a huge plain ball; the crater field of type 4 was gone at the radii
+0.58 and 0.61 and there at 0.59, 0.60 and 0.62. The point now lies midway
+between the walls. With that, the reflected J gives a shape for every parameter
+tried, and the same census at each of the three radii. The six presets keep
+their picks. All of this is rendering stance, not mathematics — the
 quasi-sphere deforms continuously with J, and the panels disclose which J
 rule each used.
 
@@ -599,9 +608,7 @@ normal and one over the divide centroid at the wall triangle's scale, each
 candidate judged by an 8000-sample census of the DE sign (capped folds
 excluded from every reading, fixed seed); the first candidate whose union
 is a bounded blob with ≥ 12 minority-side samples wins, and a zero-union
-sweep REFUSES. Type 9's collapsed reflected reference is rescued by the
-radius variants exactly as measured in the study (pinned in
-`sphairahedron-controls.test.ts`).
+sweep REFUSES.
 
 **Points.** `sphairahedron-sample.ts` is the sampler, TWO ARMS dispatched
 on the construction itself:
@@ -752,8 +759,7 @@ authoring-time run of the picker — a preset factory stays pure and instant
 paste equal to `authoredPickerInversion` on the block's infinite form, so
 it cannot drift from the deterministic chooser. The sheets' parameters:
 cube type 1 at the canonical interior (0.5, 1.0) — the quasisphere; type 4
-(0.4, 0.3) and type 9 (0.3, 0.2) crater fields (type 9's bare reflected
-reference collapses the image construction — the paste IS the rescue); the
+(0.4, 0.3) and type 9 (0.3, 0.2) crater fields; the
 finite tetra orb, J = (0, 0.4, 0) r 0.6 (the limit set IS the image
 sphere, hexagram-patterned by the group); the prism terrain at mid relief
 z2 = 1.5; and the tetra4 lift one dimension up (J = (0, 3.5, 0, 0) r 7 —

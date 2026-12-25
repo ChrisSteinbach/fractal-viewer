@@ -109,8 +109,8 @@ export function pickSphairahedronInversion(
     }
   }
   // Ladder two: spheres over the divide's three-face vertices' centroid,
-  // at the vertex triangle's own span — rescues parameters whose
-  // reflected reference collapses the image construction (type 9's).
+  // at the vertex triangle's own span — for parameters whose reflected
+  // reference leaves the census too small a blob to see (many of type 9's).
   const tri = construction.vertices.filter((v) => v.faces.length === 3);
   if (tri.length >= 3) {
     const dc = [0, 1, 2].map(
