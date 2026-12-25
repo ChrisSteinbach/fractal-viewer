@@ -100,7 +100,7 @@ export function breedingObstacle(
   );
   return preflight.accepted
     ? null
-    : `These endpoints cannot breed: ${preflight.refusal.detail}.`;
+    : `A and B cannot breed: ${preflight.refusal.detail}.`;
 }
 
 /** Which child of this pair is still free, by the ones that were kept: the

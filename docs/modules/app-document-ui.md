@@ -198,9 +198,12 @@ they say more.
   `judgeEvolutionChild` decides for mutated and bred children alike. A cloud is
   scored by how much of its bounds it fills, but a shape that only Surface can
   show has none worth the name: there Surface decides, and a child has to be such
-  a shape again, as one of a cloud has to have a cloud. A child that looks like a
-  parent of its own is none; the view, the ids and how likely a map is picked
-  where none is picked do not count. BEFORE: seven of eight tiles of the
+  a shape again, as one of a cloud has to have a cloud. Of a Menger carve and a
+  sphairahedron the shape has to be there (`subjectIsWhole`). A child that looks
+  like a parent of its own is none; the view, the ids, how likely a map is picked
+  where none is picked, and what a carve or a sphairahedron hides do not count.
+  `prepareEvolutionCrossover` refuses two different kinds of shape and sphere
+  inversions, whose child was the first parent once more. BEFORE: seven of eight tiles of the
   Mandelbulbs stayed empty, after a pick also those of Hybrid Chain Cube; two
   Mandelboxes bred a copy of one of them in 104 of 137 tries, two Mandelbulbs
   never bred at all.

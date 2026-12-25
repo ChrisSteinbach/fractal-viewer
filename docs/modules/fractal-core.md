@@ -207,7 +207,9 @@ they say more.
   bumps `SEEDED_MUTATION_ALGORITHM_VERSION`, whose doc comment lists every
   version's cause. PDJ is excluded from wildcard type swaps because its
   zero-default map is constant, but an authored PDJ still mutates.
-  Quality-gated by `scoreSystem`. Drift and breeding never call it.
+  Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
+  that is a Menger carve or a sphairahedron it varies the block, not the maps
+  behind it (`subject-variation.ts`).
 - `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
   its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
   where a shape trap has geometry, and maps that shrink space go on shrinking it
@@ -271,7 +273,7 @@ they say more.
   rerolls up to 40×. Injected `Rng`; never rolls the optional post-affine,
   whose absence stays identity. PDJ is excluded from type rolls: this
   generator authors no parameters, and PDJ's zero defaults are constant.
-- `rng.ts` — seedable mulberry32 PRNG.
+- `rng.ts` — seedable mulberry32 PRNG, and `uniform`.
 - `shapes.ts` — the multi-system epic's shape library: ONE document-facing
   `ShapeSpec` vocabulary (flat posed-part list, max 8 parts — no
   recursion, GPU packers need fixed blocks; Tier-1 primitives + the
@@ -297,6 +299,26 @@ they say more.
   active scene's canonical id set, preserving stable catalog dispatch while
   analytic scenes allocate and upload nothing. Two-scene cache proof:
   `docs/mesh-sdf-delivery.md`.
+- `subject-variation.ts` — how a scene that is a Menger carve or a
+  sphairahedron is varied and bred, 3D and 4D: its block changes, and the maps
+  that it hides stay. A CARVE turns and shifts and is whole at every setting. Of
+  a SPHAIRAHEDRON the heights change and the centre of the inversion sphere,
+  which decides what part of the endless landscape comes to the front. THE RADIUS
+  FOLLOWS, because it only scales the picture: the shape reaches
+  `r² / (2 · away)`, and `away`, from the centre to the endless solid, is found
+  by looking in 400 directions. That is up to 25 % off what Surface shows of a
+  wild child, where the spread of sampled points was up to 126 % off: the farther
+  out, the fewer there are. LOST, and drawn again: a centre inside the solid
+  (the shape turns inside out), a shape that grows out of the ball Surface draws
+  it in (19 of 366 before the rule), and a face 1000 times larger than the shape
+  (a centre 0.000003 from a ball filled its tile with one plain color).
+  IT WRITES A FIELD THAT IS ABSENT, which no other mutation does: the turn of a
+  carve, the heights, and the centre's `w` in 4D. The panel writes those only once
+  they are moved, and they are what such a scene is about. A bred child has each
+  setting from one of its parents; whether it is finite goes with the first, and
+  so does the size of a mixed shape. MEASURED, 360 children of the six
+  sphairahedra: no empty tile, 0.74 to 1.22 of the parent's size. Sphere
+  inversions stay out; the dialog refuses them on opening.
 - `types.ts` — type vocabulary: `Transform`/`Transform4`, `Vec3`/`Vec4`,
   `Bounds`/`Bounds4`, `WExtension`; `VARIATION_TYPES`/`COLOR_MODES`/
   `FOUR_D_COLOR_MODES`/`SYMMETRY_PLANES` const arrays (single source of
@@ -503,4 +525,4 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
 - `variations4.ts` — same 104 types, bit-exact at `w=0`; every exact-flam3
   batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
   its resolvers are imported so authored/default meaning cannot diverge.
-- `vec.ts` — `clamp`, `clone3`, `to255` helpers.
+- `vec.ts` — `clamp`, `wrapAngle`, `clone3`, `to255` helpers.

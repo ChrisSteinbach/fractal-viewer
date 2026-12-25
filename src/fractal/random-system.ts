@@ -6,7 +6,7 @@ import {
 } from "./affine4";
 import { ESCAPE_LIMIT, runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
-import type { Rng } from "./rng";
+import { uniform, type Rng } from "./rng";
 import { SYMMETRY_PLANES, VARIATION_TYPES } from "./types";
 import type {
   Bounds,
@@ -393,10 +393,6 @@ const FOUR_D_MIN_W_EXTENT = 0.1;
  * tuned to keep that already-inherent tail rare, not to eliminate it.
  */
 const FOUR_D_RADIUS_CAP = ESCAPE_LIMIT * 0.5;
-
-function uniform(rng: Rng, min: number, max: number): number {
-  return min + rng() * (max - min);
-}
 
 function randomVec3(rng: Rng, min: number, max: number): Vec3 {
   return [

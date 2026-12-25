@@ -1,4 +1,6 @@
+import { SEEDED_MUTATION_ALGORITHM_VERSION } from "../fractal/mutate-system";
 import { sierpinskiTetrahedron, type Preset } from "../fractal/presets";
+import { createEvolutionMutationCandidate } from "./evolution-candidate";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state";
 import { surfaceShows } from "./surface-picture-frame";
@@ -244,6 +246,36 @@ describe("crossover strict candidate gate", () => {
       ),
     );
     expect(surfaceShows(child as SceneSnapshot)).toBe("alone");
+  });
+
+  it.each([
+    "mengerCarve",
+    "sphairaQuasisphere",
+    // 4D
+    "mengerCarve4",
+    "sphairaOrb4",
+  ] as const)("breeds two variations of %s, and never a copy", (id) => {
+    const parents = [1, 2].map((childOrdinal) => {
+      const result = createEvolutionMutationCandidate(sceneOf(id), {
+        algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
+        nodeSeed: 5,
+        childOrdinal,
+      });
+      if (!result.accepted) throw new Error(result.rejection.reason);
+      return result.candidate.snapshot;
+    });
+    const blockOf = (scene: (typeof parents)[number]): string =>
+      JSON.stringify(scene.mengerTwist ?? scene.sphairahedron);
+    for (let childOrdinal = 0; childOrdinal < 20; childOrdinal++) {
+      const { snapshot: child } = accepted(
+        createEvolutionCrossoverCandidate(
+          { snapshot: parents[0] },
+          { snapshot: parents[1] },
+          { ...REQUEST, childOrdinal },
+        ),
+      );
+      expect(parents.map(blockOf)).not.toContain(blockOf(child));
+    }
   });
 
   it("never breeds a copy of a parent, and refuses a pair that gives no other", () => {

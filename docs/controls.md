@@ -1331,8 +1331,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   picture it gets: by how much its points fill, or, for a shape that only Surface
   can show, by whether it still is one. One that looks like its parent is rolled
   again. The wild child gets another warp, but where a fold or a power is the
-  shape itself, one of its maps is turned instead. A preview stays empty only
-  when eight tries gave nothing, and says why. A node owns the exact full scene and saved view that was scored and
+  shape itself, one of its maps is turned instead. Of a **Menger carve** and a
+  **sphairahedron**, which hide their maps, the shape itself varies: how the
+  carve is turned and offset, or the heights of the sphairahedron and where its
+  sphere is centred. Its size, its family and how deep a carve goes stay. A
+  preview stays empty only when eight tries gave nothing, and says why. A node owns the exact full scene and saved view that was scored and
   previewed. Clicking a child uses the ordinary undoable, custom-mesh-aware
   replace-load and retains its parent and siblings instead of discarding the
   path. **Parent**, **Forward**, and **Branch** revisit retained alternatives;
@@ -1404,7 +1407,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   order. Whole authored blocks are inherited independently, both Xaos axes are
   remapped, and fresh map IDs are assigned. A shape of a single map inherits its
   position, turn and size one by one, so that two Mandelbulbs have something to
-  mix. The result is judged as a varied child is, against both parents, and a
+  mix. Two Menger carves, or two sphairahedra of one family, mix their settings
+  one by one. Different kinds of shape do not breed, and neither do sphere
+  inversions; the dialog says so. The result is judged as a varied child is, against both parents, and a
   copy of either is rolled again; it must also pass the custom-mesh budget
   and—when enabled—the neutral Surface gate before it can become a node. Parent order, content digests, seed,
   ordinal, accepted attempt, pairing kind, and resulting topology are retained

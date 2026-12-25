@@ -339,6 +339,127 @@ describe("crossover pairing and xaos", () => {
   });
 });
 
+describe("crossover of special shapes", () => {
+  const seeds = Array.from({ length: 32 }, (_, seed) => seed);
+  const sceneOf = (
+    subject: Partial<SceneSnapshot>,
+    maps?: Transform[],
+  ): SceneSnapshot => ({
+    ...snapshot(),
+    ...(maps && { transforms: maps }),
+    ...subject,
+  });
+
+  it.each([
+    [
+      "Menger carves",
+      "mengerTwist",
+      { mengerTwist: { levels: 4, rotation: [0.1, 0.2, 0.3] } },
+      { mengerTwist: { levels: 3, rotation: [1.1, 1.2, 1.3] } },
+    ],
+    [
+      "sphairahedra",
+      "sphairahedron",
+      { sphairahedron: { family: "cube1", za: 0.5, zb: 1 } },
+      { sphairahedron: { family: "cube1", za: 0.4, zb: 0.8 } },
+    ],
+  ] as const)(
+    "mixes the settings of two %s, and keeps the maps they hide",
+    (_, block, one, other) => {
+      // The maps are not seen: neither how many nor which roles matters.
+      const [map] = sierpinskiTetrahedron();
+      const primary = sceneOf(one as Partial<SceneSnapshot>);
+      const secondary = sceneOf(other as Partial<SceneSnapshot>, [map]);
+      const plan = prepared({ snapshot: primary }, { snapshot: secondary });
+      expect(plan.pairing.kind).toBe("primary-maps-v1");
+      const blocks = seeds.map((seed) => {
+        const { [block]: mixed, ...rest } = attempt(plan, seed).snapshot;
+        const { [block]: _block, ...parent } = primary;
+        expect(rest).toEqual(parent);
+        return JSON.stringify(mixed);
+      });
+      expect(blocks).toContain(JSON.stringify(primary[block]));
+      expect(blocks).toContain(JSON.stringify(secondary[block]));
+      expect(new Set(blocks).size).toBeGreaterThan(2);
+    },
+  );
+
+  it("gives a child the 4D view that its shape needs, and no other", () => {
+    const pose = {
+      pair: { p: [1, 0, 0, 0], q: [1, 0, 0, 0] },
+      sliceOn: true,
+      sliceCenter: 0.2,
+      sliceThickness: 0.3,
+      sliceRelColor: true,
+    } as unknown as SceneSnapshot["fourD"];
+    const flat = sceneOf({ mengerTwist: { rotation: [0.1, 0.2, 0.3] } });
+    const deep = sceneOf({
+      mengerTwist: { rotation: [1, 1, 1], w: { rotation: { xw: 0.4 } } },
+      fourD: pose,
+    });
+    for (const [primary, secondary] of [
+      [flat, deep],
+      [deep, flat],
+    ]) {
+      const plan = prepared({ snapshot: primary }, { snapshot: secondary });
+      const seen = new Set<boolean>();
+      for (const seed of seeds) {
+        const { mengerTwist, fourD } = attempt(plan, seed).snapshot;
+        const isDeep = mengerTwist?.w?.rotation?.xw !== undefined;
+        expect(fourD).toEqual(isDeep ? pose : undefined);
+        seen.add(isDeep);
+      }
+      expect(seen.size).toBe(2);
+    }
+  });
+
+  it.each([
+    [
+      "different-kinds",
+      { mengerTwist: {} },
+      { sphairahedron: { family: "cube1" } },
+    ],
+    [
+      "different-kinds",
+      { sphairahedron: { family: "cube1" } },
+      { sphairahedron: { family: "cube4" } },
+    ],
+    ["different-kinds", {}, { mengerTwist: {} }],
+    ["sphere-inversion", { sphereInversion: {} }, { sphereInversion: {} }],
+    ["sphere-inversion", {}, { sphereInversion: {} }],
+  ] as const)("refuses to breed %s: %j and %j", (code, one, other) => {
+    const [a, b] = [one, other].map((subject) => ({
+      snapshot: sceneOf(subject as Partial<SceneSnapshot>),
+    }));
+    for (const result of [
+      prepareEvolutionCrossover(a, b),
+      prepareEvolutionCrossover(b, a),
+    ])
+      expect(result).toMatchObject({ accepted: false, refusal: { code } });
+  });
+
+  it("refuses a child whose shape was lost", () => {
+    const solid = (cy: number) =>
+      sceneOf({
+        sphairahedron: {
+          family: "tetra333",
+          inversion: { cx: 0, cy, cz: 0, r: 0.6 },
+        },
+      });
+    const plan = prepared({ snapshot: solid(0.4) }, { snapshot: solid(-0.4) });
+    const codes = seeds.map((nodeSeed) => {
+      const result = createEvolutionCrossoverAttempt(plan, {
+        algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
+        nodeSeed,
+        childOrdinal: 7,
+        attempt: 0,
+      });
+      return result.accepted ? null : result.refusal.code;
+    });
+    expect(new Set(codes)).toEqual(new Set([null, "lost-shape"]));
+  });
+});
+
 describe("crossover field policy", () => {
   it("is deterministic, owns inputs, assigns canonical ids, and carries primary presentation", () => {
     const primary = snapshot();
@@ -579,20 +700,6 @@ describe("crossover field policy", () => {
         child.symmetry,
       );
       expect("blend" in child.symmetry).toBe(false);
-    }
-  });
-
-  it("carries the sphairahedron block whole from the primary parent, never mixed", () => {
-    const primary = snapshot();
-    const secondary = snapshot();
-    primary.sphairahedron = { family: "cube1", za: 0.5, zb: 1.0 };
-    secondary.sphairahedron = { family: "prism2", z2: 1.5 };
-    const plan = prepared({ snapshot: primary }, { snapshot: secondary });
-    for (let seed = 0; seed < 32; seed += 1) {
-      const child = attempt(plan, seed).snapshot;
-      // One authored subject, never mixed: the child carries the PRIMARY's
-      // block verbatim (the other subject blocks' rule).
-      expect(child.sphairahedron).toEqual(primary.sphairahedron);
     }
   });
 

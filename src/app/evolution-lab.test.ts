@@ -175,7 +175,7 @@ const saved = (id: string, scene: SceneSnapshot): SavedScene => ({
 });
 
 describe("opening the Lab", () => {
-  it.each(["sierpinski", "pentatope"] as const)(
+  it.each(["sierpinski", "mengerCarve", "pentatope", "sphairaOrb4"] as const)(
     "puts eight variations of %s around the scene on screen",
     async (preset) => {
       const before = sceneOf(preset);
@@ -701,7 +701,7 @@ describe("comparing A and B", () => {
 });
 
 describe("breeding", () => {
-  it.each(["sierpinski", "pentatope"] as const)(
+  it.each(["sierpinski", "mengerCarve", "pentatope", "sphairaOrb4"] as const)(
     "brings a child of two variations of %s on screen",
     async (preset) => {
       const { app, dialog, settle, open } = openApp(sceneOf(preset));
@@ -720,6 +720,20 @@ describe("breeding", () => {
       expect(app.view?.backLabel).toBe("← Retained parent");
     },
   );
+
+  it.each([
+    ["mengerCarve", "menger", "they are different kinds of shape"],
+    ["sphairaOrb4", "inversionPearls", "a sphere inversion has no children"],
+  ] as const)("says why %s and %s cannot breed", async (one, other, why) => {
+    const { app, dialog, settle, open } = openApp(sceneOf(one));
+    app.collection = [saved("other", sceneOf(other))];
+    await open();
+    dialog.onEvolutionComparePin("A");
+    dialog.onEvolutionCompareCollectionPin("B", "other");
+    await settle();
+    expect(app.view?.breedReady).toBe(false);
+    expect(app.view?.breedStatus).toBe(`A and B cannot breed: ${why}.`);
+  });
 
   it("does not breed a scene with itself", async () => {
     const { app, dialog, settle, open } = openApp();

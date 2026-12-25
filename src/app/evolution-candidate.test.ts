@@ -11,6 +11,7 @@ import {
 } from "../fractal/mutate-system";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
 import { mulberry32 } from "../fractal/rng";
+import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import { initialState } from "./state";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import {
@@ -34,15 +35,6 @@ const REQUEST = {
   profile: {
     wildcard: true,
     lockedDomains: ["appearance" as const],
-  },
-} as const;
-
-const WILDCARD_REQUEST = {
-  algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
-  nodeSeed: 0x51a7cafe,
-  childOrdinal: 3,
-  profile: {
-    wildcard: true,
   },
 } as const;
 
@@ -454,15 +446,88 @@ describe("a child is judged by the picture it gets", () => {
   );
 });
 
-describe("Evolution mutation candidates and the sphairahedron block", () => {
-  it("preserves the block untouched, wildcard included (the mutation grid authors no moduli)", () => {
-    const parent = scheduledParent();
-    parent.sphairahedron = { family: "cube1", za: 0.5, zb: 1.0 };
-    const candidate = accepted(
-      createEvolutionMutationCandidate(parent, WILDCARD_REQUEST),
+describe("a scene of a special shape", () => {
+  const sceneOf = (preset: Preset): SceneSnapshot =>
+    toSnapshot(presetLoadState(initialState(false), preset));
+  const child = (
+    parent: SceneSnapshot,
+    childOrdinal: number,
+  ): EvolutionMutationCandidateResult =>
+    createEvolutionMutationCandidate(parent, {
+      ...REQUEST,
+      childOrdinal,
+      profile: { wildcard: childOrdinal === 7 },
+    });
+  const judge = (
+    snapshot: SceneSnapshot,
+    parent: SceneSnapshot,
+  ): EvolutionChildRefusal | null => {
+    const [owned, family] = [snapshot, parent].map(ownEvolutionSceneSnapshot);
+    const rng = (probe: 0 | 1) => mulberry32(5 + probe);
+    const quality = evaluateEvolutionCandidateQuality(owned, rng);
+    return judgeEvolutionChild(owned, [family], quality, rng);
+  };
+
+  const isNonFlat = (scene: SceneSnapshot): boolean =>
+    scenePartsAreNonFlat(
+      scene.transforms,
+      scene.finalTransform ?? null,
+      scene.symmetry,
+      scene.depthLift,
+      scene.sphereInversion,
+      scene.mengerTwist,
+      scene.sphairahedron,
     );
-    // The block rides the parent document whole — never jittered, never
-    // dropped, never re-fetched from the family defaults.
-    expect(candidate.snapshot.sphairahedron).toEqual(parent.sphairahedron);
+
+  it.each([
+    ["mengerCarve", 3],
+    ["sphairaQuasisphere", 3],
+    ["sphairaCraters4", 3],
+    ["sphairaCraters9", 3],
+    ["sphairaTerrain", 3],
+    ["sphairaOrb", 3],
+    ["mengerCarve4", 4],
+    ["sphairaOrb4", 4],
+  ] as const)("%s has eight %dD children of its shape", (preset, dimension) => {
+    const root = sceneOf(preset);
+    for (let i = 0; i < 8; i++) {
+      const { snapshot } = accepted(child(root, i));
+      const { mengerTwist, sphairahedron, ...rest } = snapshot;
+      const { mengerTwist: carve, sphairahedron: solid, ...parent } = root;
+      expect(rest).toEqual(parent);
+      expect(mengerTwist ?? sphairahedron).not.toEqual(carve ?? solid);
+      expect(isNonFlat(snapshot as SceneSnapshot)).toBe(dimension === 4);
+    }
+  });
+
+  it("refuses a child whose shape was lost", () => {
+    const orb = sceneOf("sphairaOrb");
+    const insideOut = structuredClone(orb);
+    insideOut.sphairahedron!.inversion!.cy = -0.4;
+    expect(judge(insideOut, orb)).toBe("other-kind");
+    const lower = structuredClone(orb);
+    lower.sphairahedron!.inversion!.cy = 0.35;
+    expect(judge(lower, orb)).toBeNull();
+  });
+
+  it("does not look different for what it hides, or for a default written out", () => {
+    const carve = sceneOf("mengerCarve4");
+    const solid = sceneOf("sphairaQuasisphere");
+    for (const parent of [carve, solid]) {
+      const other = structuredClone(parent);
+      other.transforms[0].position[0] += 0.3;
+      other.symmetry = { order: 5, plane: "xy" };
+      expect(judge(other, parent)).toBe("copy");
+    }
+    const bare = { ...solid, sphairahedron: { family: "cube1" } };
+    const written = {
+      ...solid,
+      sphairahedron: { family: "cube1", za: 0.5, zb: 1 },
+    };
+    expect(judge(written, bare)).toBe("copy");
+    const still = { ...carve, mengerTwist: {} };
+    expect(judge({ ...carve, mengerTwist: { offset: [0, 0, 0] } }, still)).toBe(
+      "copy",
+    );
   });
 });

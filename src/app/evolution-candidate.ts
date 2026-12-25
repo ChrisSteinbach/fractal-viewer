@@ -13,7 +13,9 @@
  * show, such as a Mandelbox or a Mandelbulb: there Surface decides, and a child
  * has to be such a shape again. Nor does it say anything of a family whose own
  * cloud is out of the probe's range (Wood Grain reaches past the chaos game's
- * escape limit). And a child that looks like a parent of its own is none.
+ * escape limit), or of a Menger carve and a sphairahedron, which are not made
+ * of the maps it scores. And a child that looks like a parent of its own is
+ * none.
  */
 import {
   MUTATION_DOMAINS,
@@ -30,6 +32,7 @@ import {
 } from "../fractal/random-system";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
+import { subjectIsWhole, subjectOf } from "../fractal/subject-variation";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import {
   analyzeSwirlLensRadius,
@@ -181,7 +184,8 @@ function qualityRng(request: SeededMutationRequest, probe: number) {
   );
 }
 
-/** The maps of a scene, as the chaos game takes them. */
+/** The shape of a scene: its maps, as the chaos game takes them, or the block
+ * that is drawn instead of them. */
 export function morphSystemFromSnapshot(
   snapshot: ImmutableSceneSnapshot,
 ): MorphSystem {
@@ -191,6 +195,8 @@ export function morphSystemFromSnapshot(
     symmetry: snapshot.symmetry,
     shapeTrap: snapshot.shapeTrap as MorphSystem["shapeTrap"],
     condensationDepthBand: snapshot.condensationDepthBand,
+    mengerTwist: snapshot.mengerTwist as MorphSystem["mengerTwist"],
+    sphairahedron: snapshot.sphairahedron,
   };
 }
 
@@ -228,6 +234,8 @@ function candidateSnapshot(
   const draft = structuredClone(parent) as SceneSnapshot;
   draft.transforms = mutated.transforms;
   draft.symmetry = mutated.symmetry;
+  if (mutated.mengerTwist) draft.mengerTwist = mutated.mengerTwist;
+  if (mutated.sphairahedron) draft.sphairahedron = mutated.sphairahedron;
   if (parent.finalTransform === undefined) {
     // Preserve both forms of document absence rather than materializing the
     // kernel's null: a truly missing key stays missing, while a caller's own
@@ -291,6 +299,8 @@ export function judgeEvolutionChild(
 ): EvolutionChildRefusal | null {
   const looks = looksOf(child);
   if (parents.some((parent) => looksOf(parent) === looks)) return "copy";
+  if (subjectOf(child))
+    return subjectIsWhole(child as SceneSnapshot) ? null : "other-kind";
   const alone = onlyInSurface(child);
   if (!parents.some((parent) => onlyInSurface(parent) === alone))
     return "other-kind";
