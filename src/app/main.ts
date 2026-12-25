@@ -10118,7 +10118,7 @@ async function main(): Promise<void> {
               "Surface tracer failed to compile; returning to explorer.",
               error,
             );
-            showRenderError();
+            showRenderError("Surface could not start in this browser.");
             surfaceSession.exit();
           });
       } catch (error) {

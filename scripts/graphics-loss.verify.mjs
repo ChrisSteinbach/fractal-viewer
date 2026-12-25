@@ -12,7 +12,8 @@
  *   npm run build && npm run preview &
  *   node scripts/graphics-loss.verify.mjs [--mode=sw|x11::0] [--url=...]
  *
- * Glass needs the real driver. Frames land in scripts/out/graphics-loss/ for
+ * Glass needs the real driver, and only SwiftShader is slow enough to be ended
+ * while it starts Surface. Frames land in scripts/out/graphics-loss/ for
  * eyeballing.
  */
 import assert from "node:assert/strict";
@@ -70,6 +71,21 @@ const settledGlass = (page) =>
     timeout: 90_000,
   });
 
+/** Surface draws one pixel to prove its new program. On SwiftShader that takes
+ * about four seconds, time enough to end the process meanwhile. */
+async function startSurface(page) {
+  await click(page, "modeSurfaceBtn");
+  await page.waitForTimeout(1_500);
+}
+
+/** Built again at once, the program would end the process a second time. */
+const surfaceGaveUp = (page) =>
+  page.waitForFunction(
+    () => !document.getElementById("renderError").matches(".hidden"),
+    undefined,
+    { timeout: 15_000 },
+  );
+
 const showLighting = (page) =>
   page.evaluate(() => {
     let section = document.getElementById("surfaceAuthoredLightingSection");
@@ -77,8 +93,8 @@ const showLighting = (page) =>
       section.open = true;
   });
 
-/** `prepare` leads to the picture, and `isBack` waits for what takes longer than
- * the 3D view to return. */
+/** `prepare` leads to the picture, `last` to what is under way when the process
+ * ends, and `isBack` waits for what takes longer than the 3D view to return. */
 const CASES = [
   { name: "backdrop-3d", preset: "starter:christmas-tree" },
   { name: "backdrop-4d", preset: "starter:snow-crystal" },
@@ -97,9 +113,21 @@ const CASES = [
   },
   { name: "finished-flame-3d", preset: "menger", prepare: finishedFlame },
   { name: "finished-flame-4d", preset: "pentatope", prepare: finishedFlame },
-  // Finished glass takes minutes on SwiftShader.
   ...(mode === "sw"
-    ? []
+    ? [
+        {
+          name: "surface-start-3d",
+          preset: "starter:mandelbox-citadel",
+          last: startSurface,
+          isBack: surfaceGaveUp,
+        },
+        {
+          name: "surface-start-4d",
+          preset: "pentatope",
+          last: startSurface,
+          isBack: surfaceGaveUp,
+        },
+      ]
     : [
         {
           name: "finished-glass-3d",
@@ -118,7 +146,7 @@ const CASES = [
 
 /** Every case has a browser of its own, never the one `npm run verify` shares:
  * Chrome refuses a page WebGL after repeated losses. */
-async function outlives({ name, preset, prepare, isBack }) {
+async function outlives({ name, preset, prepare, last, isBack }) {
   const browser = await chromium.launch({
     executablePath: chromium.executablePath(),
     headless: false,
@@ -149,6 +177,7 @@ async function outlives({ name, preset, prepare, isBack }) {
         ),
     );
     const session = await browser.newBrowserCDPSession();
+    await last?.(page);
     await session.send("Browser.crashGpuProcess").catch(() => {});
     await returned;
     await isBack?.(page);

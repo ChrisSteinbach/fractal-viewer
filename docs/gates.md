@@ -99,11 +99,13 @@ A dying graphics process (built app): `node scripts/graphics-loss.verify.mjs`
 (`--mode=x11::0` for the real driver). It ends the test browser's own graphics
 process, as a driver fault does, and the picture must come back as it was: the
 backdrop, a flame background, glow and disc points, a lamp's label, a finished
-flame and finished glass, in 3D and 4D. Without the repainting every case fails,
-54 to 100 % of the picture changed. Each has a browser of its own. 45 seconds on an
-RX 7900 XTX, a minute on SwiftShader, which leaves glass out. Frames land in
-`scripts/out/graphics-loss/`. Record: `docs/modules/app-runtime.md`'s `scene.ts`
-entry.
+flame and finished glass, in 3D and 4D. Without the repainting every one of them
+fails, 54 to 100 % of the picture changed. SwiftShader is too slow for the glass, but
+slow enough to be ended while Surface draws the first pixel of a new program: there
+the page must be back in Points, and not build that program again. Each case has a
+browser of its own. 45 seconds on an RX 7900 XTX, a minute on SwiftShader. Frames
+land in `scripts/out/graphics-loss/`. Record: `docs/modules/app-runtime.md`'s
+`scene.ts` entry.
 
 The panel's exact-numeric-companion gate (not an npm script — it needs
 layout and TRUSTED touch, neither of which jsdom has):
