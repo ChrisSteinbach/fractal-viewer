@@ -175,6 +175,10 @@ interface Family {
   rootSurface: SurfaceEligibilityResult;
 }
 
+/** Whether two cameras, or two 4D poses, are the same one. */
+const same = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 const messageOf = (error: unknown, otherwise: string): string =>
   error instanceof Error ? error.message : otherwise;
 
@@ -371,10 +375,41 @@ export class EvolutionLab {
     }
     this.deps.settleView();
     this.reconcile();
-    if (!this.family && !this.startRoot()) return;
+    if (this.family) this.followView();
+    else if (!this.startRoot()) return;
     ui.openMutations();
     this.render();
     if (this.selected()?.childIds.length === 0) this.fillTiles();
+  }
+
+  /** The view may have moved while the dialog was closed. Every scene that was
+   * kept on the view of the selected one moves along, so that the tiles show the
+   * scene as it is seen now and a pick does not turn it back. A scene that was
+   * bred out of the collection keeps the view it brought. */
+  private followView(): void {
+    const { lineage, workspace, comparison } = this.family!;
+    const selected = lineage.current();
+    if (!selected || workspace.detached || comparison.active()) return;
+    const { camera, fourD } = this.deps.currentDocument();
+    const before = selected.snapshot;
+    for (const { id, snapshot } of lineage.all()) {
+      const goesAlong = (part: "camera" | "fourD"): boolean =>
+        id === selected.id ||
+        (snapshot[part] !== undefined && same(snapshot[part], before[part]));
+      const scene = { ...snapshot } as SceneSnapshot;
+      if (camera && goesAlong("camera")) scene.camera = camera;
+      if (fourD && goesAlong("fourD")) scene.fourD = fourD;
+      if (
+        same(scene.camera, snapshot.camera) &&
+        same(scene.fourD, snapshot.fourD)
+      )
+        continue;
+      lineage.reframe(id, {
+        snapshot: scene,
+        encodedScene: encodeScene(scene),
+      });
+      this.pictures.forget(id);
+    }
   }
 
   /** The scene on screen becomes a new root; false when it cannot. */

@@ -565,9 +565,10 @@ disclosing the creative path that produced it. Any future durable workspace
 would need a separate, explicit, versioned storage and export design rather
 than an optional field added to the scene codec.
 
-Within that page-local lifetime, lineage reconciliation uses the same exact,
-ID-neutral SHA-256 scene digest as crossover authority; the rounded portable
-wire is never treated as proof that the displayed scene still equals a node.
+Within that page-local lifetime, lineage reconciliation uses the same exact
+SHA-256 scene digest as crossover authority, which leaves out transform ids and
+the view (camera and 4D pose); the rounded portable wire is never treated as
+proof that the displayed scene still equals a node.
 Ordinary undo entries remain compact encoded strings, but may carry a small
 opaque exact-scene digest token while a matching lineage or pinned comparison
 authority exists. That token lets undo/redo resolve the graph-owned unrounded
