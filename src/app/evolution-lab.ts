@@ -838,6 +838,8 @@ export class EvolutionLab {
     ) {
       this.chosenBranches.set(sourceId, nodeId);
     }
+    // Closed in the meantime, the dialog draws its tiles when it opens again.
+    if (!this.deps.ui.mutationsOpen()) return;
     this.render();
     if (result.node.childIds.length === 0) this.fillTiles();
   }
