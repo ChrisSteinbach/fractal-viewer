@@ -1053,7 +1053,7 @@ try {
 
     // ── leg 6: swirlPentatope records the 4D tumble through Surface compute ─
     // The surface arm's per-frame convergence is the force-frame trace, not a
-    // flame budget: the record path's own ensureSurfaceComputeForceFrame
+    // flame budget: the record path's own drawClipFrame (surface-frames.ts)
     // supersedes any settle in flight and traces single-sampled frames at the
     // committed pose. No settle wait before recording — the clip's frames
     // ARE the readiness. 480s: SwiftShader compute is the slow path, and 4

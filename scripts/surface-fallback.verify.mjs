@@ -13,12 +13,10 @@
  * read noticed it, and on this fallback path the camera-entry glide has
  * already spent itself (no further motion to invalidate on its own
  * behalf) — so the canvas could sit on the frozen live-explorer frame
- * until the user dragged the view. THE FIX (src/app/main.ts): a
- * `surfaceWebglPreviewPending` flag set the instant the compile gate
- * resolves, OR'd into `tickRender`'s tier read
- * (`surfaceRenderTier.frame(now, scene.needsRender || surfaceWebglPreviewPending)`)
- * and cleared only once a preview actually traces — un-losable by
- * construction.
+ * until the user dragged the view. THE FIX (src/app/surface-frames.ts): a
+ * `webglPreviewDue` flag set the instant the compile gate resolves, OR'd
+ * into the tier clock's read of `scene.needsRender` and cleared only once a
+ * preview actually traces — un-losable by construction.
  *
  * THE HARNESS. Launched under SwiftShader (the webgl-smoke/surface-tier
  * recipe) with WebGPU switched off via `--disable-features=WebGPU` PLUS an

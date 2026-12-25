@@ -3113,9 +3113,8 @@ function crossedProgressQuartile(
 /**
  * Pulls the engine token ("WebGPU", "WebGPU (software)", "WebGL") out of a
  * surface progress label for {@link Ui.setSurfaceProgress}'s one-shot
- * live-region announcement. main.ts's syncSurfaceProgress always writes
- * "<Preview|Full detail> · <engine>" (see its setSurfaceProgress call
- * sites) — the part after the separator is the engine. Returns null for a
+ * live-region announcement. surface-progress.ts always writes
+ * "<Preview|Full detail> · <engine>" — the part after the separator is the engine. Returns null for a
  * label with no " · " (defensive; every real caller includes one).
  */
 function surfaceProgressEngine(label: string): string | null {

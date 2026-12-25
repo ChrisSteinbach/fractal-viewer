@@ -42,7 +42,7 @@
  *     and after one finishes. This script waits on the app's own latch
  *     instead — `window.__surfaceState()`, published by `?surfacestate`
  *     (main.ts's SurfaceStateProbe): a read-only view of
- *     main.ts's `surfaceSettled` (a COMPLETED full-quality frame is on
+ *     surface-settle.ts's `done` (a COMPLETED full-quality frame is on
  *     screen for the CURRENT, uninvalidated view) plus the in-flight
  *     preview/settle flags of whichever engine owns the session. The
  *     verdict is

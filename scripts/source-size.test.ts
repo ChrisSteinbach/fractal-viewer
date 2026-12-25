@@ -10,13 +10,14 @@ import ts from "typescript";
  *
  * A limit is what the file holds now and a little ROOM for wiring. New
  * behaviour goes into a module of its own, which gets what it needs from the
- * app as arguments and is tested without a browser: `src/app/evolution-lab.ts`,
- * which came out of `main.ts`, is the pattern. When something moves out, its limit comes down with it.
+ * app as arguments and is tested without a browser: `src/app/evolution-lab.ts`
+ * and `src/app/surface-frames.ts`, which came out of `main.ts`, are the
+ * pattern. When something moves out, its limit comes down with it.
  *
  * Only lines that hold code count, so nobody has to delete a comment to fit.
  */
 const LIMITS: Record<string, number> = {
-  "src/app/main.ts": 10_250,
+  "src/app/main.ts": 9_650,
   "src/app/ui.ts": 10_050,
   "src/app/scene.ts": 7_400,
 };
@@ -24,7 +25,7 @@ const LIMITS: Record<string, number> = {
 const ROOM = 300;
 /** The variables that all of `main()` can reassign: what makes a part of it
  * impossible to move or test on its own. */
-const MAIN_SHARED_LETS = 151;
+const MAIN_SHARED_LETS = 131;
 
 const parse = (text: string) =>
   ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true);

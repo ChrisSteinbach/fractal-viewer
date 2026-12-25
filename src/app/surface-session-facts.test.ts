@@ -19,6 +19,7 @@ describe("what a Surface session decides at its start", () => {
       forwardRadius: 2,
       opticsBackend: "sphereInversion",
       computeForRealLight: true,
+      realLightFailed: true,
       webglDetail: "compute failed",
       blankNotice: () => {},
     });
@@ -35,6 +36,7 @@ describe("what a Surface session decides at its start", () => {
       forwardRadius: null,
       opticsBackend: undefined,
       computeForRealLight: false,
+      realLightFailed: false,
       webglDetail: null,
       blankNotice: null,
     });

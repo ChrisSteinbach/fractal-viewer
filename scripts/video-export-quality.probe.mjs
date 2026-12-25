@@ -22,8 +22,8 @@
  *
  * The reference is the encoder's own input, NOT a Save-PNG of the same
  * pose. A PNG is traced at the document's antialiasing count, while a video
- * force frame is single-sampled on purpose (`ensureSurfaceComputeForceFrame`
- * in main.ts), so a PNG comparison would charge the encoder for aliasing it
+ * force frame is single-sampled on purpose (`drawClipFrame` in
+ * surface-compute-frames.ts), so a PNG comparison would charge the encoder for aliasing it
  * never saw.
  *
  * WHAT IT RECORDS beside the scores, to rule out an upscale: the canvas's

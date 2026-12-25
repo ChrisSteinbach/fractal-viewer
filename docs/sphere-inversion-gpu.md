@@ -490,8 +490,8 @@ escape4 rows. That turns the CPU ratios above into the real-driver claim.
 ## 8. Offline export, force frames, capture tiling, teardown
 
 - **Force-frame key: no change.** The construction and depth are CREATE-TIME in
-  the first cut: an edit restarts the session, and `teardownSurfaceCompute`
-  clears `surfaceComputeForceKey` (main.ts:4706). Ground plane, finishes, the
+  the first cut: an edit restarts the session, and the end of a session clears
+  the key (`SurfaceComputeFrames.end`). Ground plane, finishes, the
   lighting rig and `view4` are already keyed. If a later cut makes any
   sphere-inversion quantity a live per-frame spec field, it must join
   `surfaceComputeForceFrameKey` with a tag literal, per that module's collision

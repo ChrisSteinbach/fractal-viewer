@@ -45,6 +45,8 @@ export interface SurfaceSessionFacts {
   opticsBackend: "sphereInversion" | undefined;
   /** Without real light this session would run on WebGL. */
   computeForRealLight: boolean;
+  /** Real light broke down on this session's graphics card. */
+  realLightFailed: boolean;
   /** Why the session runs on WebGL where WebGPU would have been its home, for
    * the progress row. Null where WebGL is the natural engine. */
   webglDetail: string | null;
@@ -69,6 +71,7 @@ export function newSurfaceSession(
     forwardRadius: null,
     opticsBackend: undefined,
     computeForRealLight: false,
+    realLightFailed: false,
     webglDetail: null,
     blankNotice: null,
   };

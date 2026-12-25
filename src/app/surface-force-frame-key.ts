@@ -7,13 +7,10 @@ import { surfaceLightingLanes } from "../fractal/surface-lighting";
 import type { SurfaceComputeFrameSpec } from "./surface-compute";
 
 /**
- * The offline-export force-frame memo key (`ensureSurfaceComputeForceFrame`,
- * main.ts), pulled out of main.ts's closure so it can be tested without the
- * app's whole boot sequence — `capture-cost.ts`'s pattern applied to the
- * force-frame door: the function was already a pure `(spec) => string`, so
- * extraction cost nothing but the move.
+ * The offline-export force-frame memo key, for `drawClipFrame` in
+ * `surface-compute-frames.ts`.
  *
- * `ensureSurfaceComputeForceFrame` re-presents the LAST traced frame instead
+ * `drawClipFrame` re-presents the LAST traced frame instead
  * of re-tracing whenever this key comes back unchanged, so the key's whole
  * job is to change exactly when the shaded pixels would. Missing a field
  * here does not throw or warn — it silently re-presents a stale frame for as
