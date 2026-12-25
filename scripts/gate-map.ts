@@ -119,6 +119,28 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // The controls Glass shares with the other renderers, in exact and
+    // rounded Glass (3D and 4D): placed lights left out of exact glass.
+    name: "glass-controls",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/control-spec.ts",
+      "src/app/glass-compute.ts",
+      "src/app/glass-source.ts",
+      "src/app/glass-view.ts",
+      "src/app/panel-applicability.ts",
+      "src/app/state.ts",
+      "src/app/surface-compute.ts",
+      "src/app/surface-optics-backend.ts",
+      "src/app/ui.ts",
+      "src/fractal/glass-core.ts",
+      "src/fractal/glass-formula.ts",
+      "src/fractal/glass-gpu.ts",
+      "src/fractal/glass-optics.ts",
+    ],
+  },
+  {
     // The scene's one floor: authored in Solid, read off what Solid,
     // Surface and Glass are each handed, Sealed, edited from Glass, link
     // reload, and a saved pair of floors kept and joined (3D and 4D).

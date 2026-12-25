@@ -259,6 +259,15 @@ pixel for pixel. Their share links reproduced those frames and the three-band
 PNG matched the single-band PNG in both dimensions. The 4D gate also scrubbed
 the live slice and checked the visible zero-thickness restriction.
 
+**Placed lights stay out of it.** They enter a Surface picture where a hit is
+shaded, and exact glass bends the ray there instead, so the shader builder
+refuses the two together. The app used to ask for both when a scene with
+placed lights opened in Glass: the build failed, Glass closed with "Glass
+needs WebGPU", its button locked, and the failure moved Surface to WebGL for
+the rest of the visit, in 3D and 4D. `sessionLight`
+(`src/app/surface-optics-backend.ts`) now gives a glass session the plain
+light the document keeps beside them. The document keeps its placed lights.
+
 ## Point-backed Sealed
 
 The coating defaults to 9% of the fitted radius. The same seeded chaos game

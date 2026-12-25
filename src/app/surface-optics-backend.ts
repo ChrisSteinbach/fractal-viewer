@@ -5,6 +5,7 @@ import {
   sphereInversionAuthorsOptics,
   type SphereInversionAuthored,
 } from "../fractal/sphere-inversion";
+import type { SurfaceParams } from "./state";
 
 /** The seed kinds whose glass the look gate RENDERED (the pearls are balls,
  * the lace is a shell). The signed field is sound for a cut shell too — its
@@ -42,4 +43,17 @@ export function sphereInversionGlassMaterials(
     (material) => ({ ...material, optics: { model: "dielectric" as const } }),
   );
   return { ...block, materials };
+}
+
+/** The light a session draws. Glass bends light where other sessions shade a
+ * hit, so placed lights have nowhere to enter: a glass session draws the plain
+ * light the document keeps beside them, without their camera exposure. */
+export function sessionLight(
+  params: SurfaceParams,
+  glass: boolean,
+): SurfaceParams {
+  if (!glass || !params.lighting) return params;
+  const plain = { ...params };
+  delete plain.lighting;
+  return plain;
 }
