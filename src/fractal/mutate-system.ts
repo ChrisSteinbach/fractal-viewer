@@ -30,13 +30,19 @@ import {
   type MutationNeeds,
 } from "./mutation-needs";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
-import { mulberry32 } from "./rng";
+import { mulberry32, uniform } from "./rng";
 import type { Rng } from "./rng";
 import { resolveSphereInversion } from "./sphere-inversion";
 import type {
   SphereInversionAuthored,
   SphereInversionAuthoredSeed,
 } from "./sphere-inversion";
+import {
+  sphairahedronVariations,
+  subjectOf,
+  varyCarve,
+  type SubjectDice,
+} from "./subject-variation";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
 import {
   SURFACE_PATTERN_SCALE_MAX,
@@ -59,7 +65,7 @@ import {
   isParametricVariationType,
   JULIA_POWER_FLOOR,
 } from "./variations";
-import { clamp } from "./vec";
+import { clamp, wrapAngle } from "./vec";
 
 /**
  * One "wildcard" cell per mutation grid: every other cell is a
@@ -179,7 +185,9 @@ export interface MutationOptions {
  * Version 17's cause: a child keeps what its shape is drawn by. The wild kick
  * turns a map that folds space or raises it to a power instead of swapping its
  * formula ({@link carriesShapeFormula}), and `mutation-needs.ts` says how far
- * each trait may go. Version 16 nodes refuse rather than re-derive.
+ * each trait may go. And a Menger carve or a sphairahedron is varied instead of
+ * the maps that it hides ({@link mutateSubject}). Version 16 nodes refuse rather
+ * than re-derive.
  */
 export const SEEDED_MUTATION_ALGORITHM_VERSION = 17 as const;
 export type SeededMutationAlgorithmVersion =
@@ -204,6 +212,10 @@ export type SeededMutationAlgorithmVersion =
  * any version. Absent optional fields remain absent. The wildcard may replace
  * the type of an existing nonlinear entry, but never creates an entry or an
  * optional block.
+ *
+ * Of a Menger carve or a sphairahedron, how it is laid out in space belongs to
+ * `spatialGeometry`, its fourth dimension to `fourDExtension`, and the finishes
+ * of its faces to `appearance` (`subject-variation.ts`).
  */
 export const MUTATION_DOMAINS = [
   "spatialGeometry",
@@ -234,17 +246,6 @@ export interface SeededMutationRequest {
   nodeSeed: number;
   childOrdinal: number;
   profile?: SeededMutationProfile;
-}
-
-const TWO_PI = Math.PI * 2;
-
-/** Uniform draw in `[min, max)`, the same shape as `random-system.ts`'s
- * private helper of the same name — duplicated rather than imported since
- * that one isn't exported and this module stays a thin, self-contained
- * perturbation layer over `random-system.ts`'s public surface
- * ({@link scoreSystem}, {@link MIN_OCCUPIED_CELLS}). */
-function uniform(rng: Rng, min: number, max: number): number {
-  return min + rng() * (max - min);
 }
 
 /**
@@ -540,19 +541,6 @@ const MUTATION_MAX_ATTEMPTS = 8;
  * reason as {@link MUTATION_MAX_ATTEMPTS}: a mutant starts closer to a
  * healthy attractor than a blind roll does, so it needs less convincing). */
 const MUTATION_STABILITY_PROBES = 2;
-
-/** Wrap `angle` into `(-π, π]`, the same convention `ui.ts`'s `wrapDegrees`
- * uses in degrees: a mutated rotation component must stay a legal Euler
- * angle, never accumulate past a full turn. Single-pass, not a modulo loop:
- * every angle this module wraps starts inside `[-π, π]` (or, for the
- * wildcard reroll, `[-π, π)`) and is nudged by at most
- * `{@link ROTATION_JITTER} * {@link WILDCARD_SPREAD}`, so it can cross a
- * `±π` boundary at most once. */
-function wrapAngle(angle: number): number {
-  if (angle > Math.PI) return angle - TWO_PI;
-  if (angle <= -Math.PI) return angle + TWO_PI;
-  return angle;
-}
 
 /** Jitter one scale axis: multiply the MAGNITUDE by a `U(1 ± halfRange)`
  * factor, clamp the magnitude, then reapply the original sign — a negative
@@ -2656,6 +2644,58 @@ function selectSeededAttempt(
   return bestAttempt;
 }
 
+/** How often a sphairahedron is drawn again when its shape was lost. */
+const SUBJECT_MAX_ATTEMPTS = 24;
+
+/** A scene whose shape is a block and not its maps: the block is varied, and
+ * the maps, which are not seen, stay. As above, what is locked has no say in
+ * which draw is taken. */
+function mutateSubject(
+  base: MorphSystem,
+  context: SeededMutationContext,
+  lockedDomains: ReadonlySet<MutationDomain>,
+): MorphSystem {
+  const { wildcard } = context;
+  const dice = (
+    attempt: number,
+    locked: ReadonlySet<MutationDomain>,
+  ): SubjectDice => {
+    const rng = (domain: MutationDomain): Rng | null =>
+      locked.has(domain)
+        ? null
+        : derivedMutationRng(context, attempt, domain, "subject");
+    return {
+      wild: wildcard,
+      geometry: rng("spatialGeometry"),
+      fourD: rng("fourDExtension"),
+    };
+  };
+  if (base.mengerTwist) {
+    const mengerTwist = varyCarve(base.mengerTwist, dice(0, lockedDomains));
+    return { ...base, mengerTwist };
+  }
+  const block = base.sphairahedron!;
+  const variation = sphairahedronVariations(block);
+  const unlocked = new Set<MutationDomain>();
+  let attempt = 0;
+  while (
+    attempt < SUBJECT_MAX_ATTEMPTS &&
+    variation(dice(attempt, unlocked)) === null
+  )
+    attempt++;
+  const sphairahedron = {
+    ...(variation(dice(attempt, lockedDomains)) ?? block),
+  };
+  if (block.finishes && !lockedDomains.has("appearance")) {
+    const rng = derivedMutationRng(context, attempt, "appearance", "subject");
+    const spread = wildcard ? WILDCARD_SPREAD : 1;
+    sphairahedron.finishes = block.finishes.map(
+      (finish) => finish && jitterFinish(rng, finish, spread),
+    );
+  }
+  return { ...base, sphairahedron };
+}
+
 /**
  * Deterministically mutate one lineage child using versioned, independently
  * derived RNG streams. Within a chosen attempt, a map/domain pair never
@@ -2684,13 +2724,10 @@ export function mutateSystemSeeded(
     wildcard: request.profile?.wildcard ?? false,
     needs: mutationNeeds(base),
   };
+  const lockedDomains = new Set(request.profile?.lockedDomains ?? []);
+  if (subjectOf(base)) return mutateSubject(base, context, lockedDomains);
   const selectedAttempt = selectSeededAttempt(base, context);
-  return buildSeededMutant(
-    base,
-    context,
-    selectedAttempt,
-    new Set(request.profile?.lockedDomains ?? []),
-  );
+  return buildSeededMutant(base, context, selectedAttempt, lockedDomains);
 }
 
 /**

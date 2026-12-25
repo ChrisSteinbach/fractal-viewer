@@ -3,11 +3,19 @@
  *
  * Parent order is semantic: the primary owns document-level presentation and
  * child slot order, while independently-derived named streams choose whole
- * genetic blocks from the paired transforms. Nothing in this module consults
+ * genetic blocks from the paired transforms. Of a Menger carve and of a
+ * sphairahedron it is the block that is bred, setting by setting
+ * (subject-variation.ts); the maps behind it are not seen, so they stay the
+ * primary's, and need not be as many. Nothing in this module consults
  * runtime capability, mutates an input, pins an asset, or adds a lineage node.
  */
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import { mulberry32 } from "../fractal/rng";
+import {
+  crossSubjects,
+  kindOfShape,
+  subjectOf,
+} from "../fractal/subject-variation";
 import {
   type HybridSchedule,
   type SymmetryParams,
@@ -32,8 +40,9 @@ import {
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 
-/** Version 2 mixes the geometry of a single map trait by trait, and no longer
- * loses a map's post-affine. */
+/** Version 2 mixes the geometry of a single map trait by trait, and the
+ * settings of a Menger carve and a sphairahedron, and no longer loses a map's
+ * post-affine. */
 export const CROSSOVER_ALGORITHM_VERSION = "crossover-v2" as const;
 
 export interface EvolutionTopologyV1 {
@@ -49,7 +58,7 @@ export interface EvolutionCrossoverParentInput {
 }
 
 export type EvolutionCrossoverPairingKind =
-  "related-slot-v1" | "unrelated-role-order-v1";
+  "related-slot-v1" | "unrelated-role-order-v1" | "primary-maps-v1";
 
 export interface EvolutionCrossoverPairing {
   readonly kind: EvolutionCrossoverPairingKind;
@@ -75,6 +84,9 @@ export type EvolutionCrossoverRefusalCode =
   | "invalid-primary"
   | "invalid-secondary"
   | "invalid-coordinates"
+  | "sphere-inversion"
+  | "different-kinds"
+  | "lost-shape"
   | "invalid-related-topology"
   | "transform-count-mismatch"
   | "emitter-count-mismatch"
@@ -146,17 +158,15 @@ const SCENE_FIELDS = {
   schedule: "schedule",
   condensationDepthBand: "condensationDepthBand",
   // The depth lift is one presentation of the whole scene, never mixed:
-  // it rides whole from the primary parent, like sphereInversion.
+  // it rides whole from the primary parent.
   depthLift: "primary",
   shapeTrap: "shapeTrap",
   tiling: "tiling",
-  // The sphere-inversion block is one authored subject, never mixed: it
-  // rides whole from the primary parent, like the look fields below.
-  sphereInversion: "primary",
+  sphereInversion: "refused",
   glass: "primary",
   chainTwist: "primary",
-  mengerTwist: "primary",
-  sphairahedron: "primary",
+  mengerTwist: "crossSubjects",
+  sphairahedron: "crossSubjects",
   numPoints: "primary",
   pointSize: "primary",
   colorMode: "primary",
@@ -353,6 +363,34 @@ function unrelatedPairing(
   });
 }
 
+/** The maps are not seen, and not mixed either. */
+function primaryMaps({
+  snapshot,
+}: PreparedEvolutionCrossoverParent): EvolutionCrossoverPairing {
+  return Object.freeze({
+    kind: "primary-maps-v1",
+    secondaryIndexByChildSlot: Object.freeze(
+      snapshot.transforms.map((_, index) => index),
+    ),
+  });
+}
+
+/** Whether what the two are made of can be mixed at all. */
+function refuseKinds(
+  primary: ImmutableSceneSnapshot,
+  secondary: ImmutableSceneSnapshot,
+): EvolutionCrossoverRefusal | null {
+  if (primary.sphereInversion || secondary.sphereInversion) {
+    return refusal("sphere-inversion", "a sphere inversion has no children");
+  }
+  const [one, other] = [primary, secondary].map((snapshot) =>
+    kindOfShape(snapshot as SceneSnapshot),
+  );
+  return one === other
+    ? null
+    : refusal("different-kinds", "they are different kinds of shape");
+}
+
 export function prepareEvolutionCrossover(
   primaryInput: EvolutionCrossoverParentInput,
   secondaryInput: EvolutionCrossoverParentInput,
@@ -393,8 +431,16 @@ export function prepareEvolutionCrossover(
       }
     }
   }
+  const kindRefusal = refuseKinds(primary.snapshot, secondary.snapshot);
+  if (kindRefusal) {
+    return Object.freeze({ accepted: false, refusal: kindRefusal });
+  }
   let pairing = relatedPairing(primary, secondary);
-  if (pairing === null) pairing = unrelatedPairing(primary, secondary);
+  if (pairing === null) {
+    pairing = subjectOf(primary.snapshot)
+      ? primaryMaps(primary)
+      : unrelatedPairing(primary, secondary);
+  }
   if ("code" in pairing) {
     return Object.freeze({ accepted: false, refusal: pairing });
   }
@@ -731,6 +777,44 @@ function childTopology(
   });
 }
 
+/** The 4D pose is Saved-view framing for the SCENE's dimension, which the child
+ * decides (scene-dimension.ts), and not its parents: the primary's, or the
+ * secondary's where the primary has none. */
+function takePose(
+  child: SceneSnapshot,
+  { primary, secondary }: PreparedEvolutionCrossover,
+): SceneSnapshot {
+  delete child.fourD;
+  const nonFlat = scenePartsAreNonFlat(
+    child.transforms,
+    child.finalTransform ?? null,
+    child.symmetry,
+    child.depthLift,
+    child.sphereInversion,
+    child.mengerTwist,
+    child.sphairahedron,
+  );
+  const pose = primary.snapshot.fourD ?? secondary.snapshot.fourD;
+  if (nonFlat && pose) child.fourD = clone(pose) as SceneSnapshot["fourD"];
+  return child;
+}
+
+/** Null when the shape was lost. */
+function buildSubjectSnapshot(
+  prepared: PreparedEvolutionCrossover,
+  coordinates: EvolutionCrossoverCoordinates,
+): SceneSnapshot | null {
+  const [primary, secondary] = [prepared.primary, prepared.secondary].map(
+    (parent) => parent.snapshot as SceneSnapshot,
+  );
+  const subject = crossSubjects(primary, secondary, (trait) =>
+    secondaryWins(prepared, coordinates, "subject", trait),
+  );
+  return (
+    subject && takePose(Object.assign(clone(primary), clone(subject)), prepared)
+  );
+}
+
 function buildSnapshot(
   prepared: PreparedEvolutionCrossover,
   coordinates: EvolutionCrossoverCoordinates,
@@ -790,7 +874,6 @@ function buildSnapshot(
   const tilingParent = chosenParent(prepared, coordinates, "tiling").snapshot;
   copyOptionalSceneField(snapshot, tilingParent, "tiling");
 
-  copyOptionalSceneField(snapshot, primary, "sphereInversion");
   copyOptionalSceneField(snapshot, primary, "depthLift");
   copyOptionalSceneField(snapshot, primary, "glass");
   copyOptionalSceneField(snapshot, primary, "chainTwist");
@@ -809,36 +892,7 @@ function buildSnapshot(
   copyOptionalSceneField(snapshot, primary, "groundPlane");
   copyOptionalSceneField(snapshot, primary, "composedLook");
 
-  // The Menger-carve block is one authored subject, never mixed: it rides
-  // whole from the primary parent, like the other subject blocks above.
-  copyOptionalSceneField(snapshot, primary, "mengerTwist");
-  // The sphairahedron block, one subject over — same rule.
-  copyOptionalSceneField(snapshot, primary, "sphairahedron");
-
-  // The 4D pose is Saved-view framing for the SCENE's dimension, which a
-  // copied sphere-inversion block decides (scene-dimension.ts) — the
-  // Menger-carve block after it, and the sphairahedron block after that,
-  // the same subject-block shape.
-  if (
-    scenePartsAreNonFlat(
-      transforms,
-      finalTransform ?? null,
-      symmetry,
-      snapshot.depthLift,
-      snapshot.sphereInversion,
-      snapshot.mengerTwist,
-      snapshot.sphairahedron,
-    )
-  ) {
-    if (primary.fourD !== undefined) {
-      snapshot.fourD = clone(primary.fourD) as SceneSnapshot["fourD"];
-    } else if (prepared.secondary.snapshot.fourD !== undefined) {
-      snapshot.fourD = clone(
-        prepared.secondary.snapshot.fourD,
-      ) as SceneSnapshot["fourD"];
-    }
-  }
-  return snapshot;
+  return takePose(snapshot, prepared);
 }
 
 export function createEvolutionCrossoverAttempt(
@@ -849,9 +903,11 @@ export function createEvolutionCrossoverAttempt(
   if (coordinateRefusal) {
     return Object.freeze({ accepted: false, refusal: coordinateRefusal });
   }
-  let snapshot: SceneSnapshot;
+  let snapshot: SceneSnapshot | null;
   try {
-    snapshot = buildSnapshot(prepared, coordinates);
+    snapshot = subjectOf(prepared.primary.snapshot)
+      ? buildSubjectSnapshot(prepared, coordinates)
+      : buildSnapshot(prepared, coordinates);
   } catch (error) {
     const detail = errorDetail(error);
     const code = detail.includes("chaos permutation")
@@ -860,6 +916,12 @@ export function createEvolutionCrossoverAttempt(
         ? "invalid-chaos-value"
         : "invalid-child";
     return Object.freeze({ accepted: false, refusal: refusal(code, detail) });
+  }
+  if (snapshot === null) {
+    return Object.freeze({
+      accepted: false,
+      refusal: refusal("lost-shape", "the shape was lost"),
+    });
   }
   try {
     assertSceneCustomMeshBudget(snapshot);

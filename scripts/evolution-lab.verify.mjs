@@ -22,8 +22,9 @@
  *
  * Beside that it holds the previews against the live view, again in 3D and in
  * 4D: the tile in the middle shows what is on screen, a tile that is picked
- * showed what then comes on screen, and both do so in Points, in Surface, and
- * for a shape that only Surface can show, none of which leaves a tile empty.
+ * showed what then comes on screen, and both do so in Points, in Surface, for a
+ * shape that only Surface can show, and for one that is not made of maps, none
+ * of which leaves a tile empty.
  *
  *   npm run build && npm run preview &
  *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
@@ -489,11 +490,13 @@ async function previews(browser, dim) {
       [...OVERLAY_SELECTORS, "#vignette"],
     );
     const alone = { "3D": "mandelboxClassic", "4D": "mandelboxBrick" }[dim];
+    const mapless = { "3D": "sphairaCraters4", "4D": "mengerCarve4" }[dim];
     let inPoints = null;
     const legs = [
       [START[dim], "points"],
       [START[dim], "surface"],
       [alone, "surface"],
+      [mapless, "surface"],
     ];
     // A single Surface preview takes a software renderer the better part of a
     // minute.

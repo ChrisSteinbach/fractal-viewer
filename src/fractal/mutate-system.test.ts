@@ -11,6 +11,8 @@ import { resolveSphereInversion } from "./sphere-inversion";
 import type { MutationDomain } from "./mutate-system";
 import type { MorphSystem } from "./morph";
 import {
+  PRESET_MENGER_TWISTS,
+  PRESET_SPHAIRAHEDRONS,
   doubleRotation,
   presetTransforms,
   sierpinskiTetrahedron,
@@ -1772,6 +1774,102 @@ describe("a shape that is drawn by its formula", () => {
       sizes.add(child.transforms[1].scale[0]);
     }
     expect(sizes.size).toBe(8);
+  });
+});
+
+describe("a scene whose shape is a block and not its maps", () => {
+  const child = (
+    base: MorphSystem,
+    childOrdinal: number,
+    lockedDomains: readonly MutationDomain[] = [],
+  ): MorphSystem =>
+    mutateSystemSeeded(base, {
+      algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
+      nodeSeed: 77,
+      childOrdinal,
+      profile: { wildcard: childOrdinal === 7, lockedDomains },
+    });
+  const FINISHES = [{ metalness: 0.5, shininess: 40 }, null];
+  const SUBJECTS: readonly (readonly [string, Partial<MorphSystem>])[] = [
+    ["carve", { mengerTwist: PRESET_MENGER_TWISTS.mengerCarve!() }],
+    ["4D carve", { mengerTwist: PRESET_MENGER_TWISTS.mengerCarve4!() }],
+    ["solid", { sphairahedron: PRESET_SPHAIRAHEDRONS.sphairaCraters4!() }],
+    [
+      "4D solid",
+      {
+        sphairahedron: {
+          ...PRESET_SPHAIRAHEDRONS.sphairaOrb4!(),
+          finishes: FINISHES,
+        },
+      },
+    ],
+  ];
+  /** How it is laid out in space, its fourth dimension, and its finishes. */
+  const parts = ({ mengerTwist, sphairahedron }: MorphSystem) => {
+    const { w, ...space } = mengerTwist ?? {};
+    const { finishes, inversion, ...heights } = sphairahedron ?? {};
+    const { cw, ...centre } = inversion ?? {};
+    return {
+      // The radius follows whatever else moves, to keep the size.
+      spatialGeometry: { ...space, ...heights, ...centre, r: 0 },
+      fourDExtension: { ...w, cw },
+      appearance: finishes,
+    };
+  };
+
+  it.each(SUBJECTS)("varies the %s, and not the maps it hides", (_, block) => {
+    const base = system(block);
+    const all = Array.from({ length: 8 }, (_, i) => child(base, i));
+    for (const { mengerTwist, sphairahedron, ...hidden } of all) {
+      const { mengerTwist: carve, sphairahedron: solid, ...maps } = base;
+      expect(hidden).toEqual(maps);
+      expect({ mengerTwist, sphairahedron }).not.toEqual({
+        mengerTwist: carve,
+        sphairahedron: solid,
+      });
+    }
+    expect(new Set(all.map((system) => JSON.stringify(system))).size).toBe(8);
+    expect(child(base, 3)).toEqual(all[3]);
+  });
+
+  it.each(SUBJECTS)(
+    "leaves a locked part of the %s alone, and varies the others the same",
+    (_, block) => {
+      const base = system(block);
+      const domains = [
+        "spatialGeometry",
+        "fourDExtension",
+        "appearance",
+      ] as const;
+      for (const ordinal of [2, 7]) {
+        const free = parts(child(base, ordinal));
+        for (const locked of domains)
+          expect(parts(child(base, ordinal, [locked])), locked).toEqual({
+            ...free,
+            [locked]: parts(base)[locked],
+          });
+      }
+      expect(parts(child(base, 2, domains))).toEqual(parts(base));
+    },
+  );
+
+  it("varies the finishes that its faces have, and adds none", () => {
+    const { sphairahedron } = child(system(SUBJECTS[3][1]), 1);
+    const [first, second] = sphairahedron!.finishes!;
+    expect(Object.keys(first!).sort()).toEqual(["metalness", "shininess"]);
+    expect(first).not.toEqual(FINISHES[0]);
+    expect(second).toBeNull();
+    expect(child(system(SUBJECTS[2][1]), 1).sphairahedron).not.toHaveProperty(
+      "finishes",
+    );
+  });
+
+  it("leaves a block that the app refuses as it is", () => {
+    for (const refused of [
+      { mengerTwist: { levels: 99 } },
+      { sphairahedron: { family: "cube1", za: 99 } },
+    ])
+      expect(child(system(refused), 1)).toEqual(system(refused));
   });
 });
 

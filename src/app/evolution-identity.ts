@@ -4,6 +4,7 @@
  * same scene from wherever it is seen, and automatic motion moves the view all
  * the time.
  */
+import { drawnSettings, subjectOf } from "../fractal/subject-variation";
 import type { Transform } from "../fractal/types";
 import type { ImmutableSceneSnapshot } from "./evolution-candidate";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
@@ -169,6 +170,17 @@ export function evolutionSceneContentDigest(
   return `scene-sha256-${sha256Hex(canonical(semanticScene(snapshot)))}`;
 }
 
+/** What a Menger carve or a sphairahedron hides of its scene. */
+const BEHIND_A_SUBJECT = [
+  "transforms",
+  "finalTransform",
+  "symmetry",
+  "schedule",
+  "chainTwist",
+  "condensationDepthBand",
+  "depthLift",
+] as const satisfies readonly (keyof SceneSnapshot)[];
+
 /** Text that is the same for two scenes that look the same. `mapsInTurn`: no
  * map is picked at random, so it does not matter how likely each one is. */
 export function evolutionSceneLooks(
@@ -176,6 +188,12 @@ export function evolutionSceneLooks(
   mapsInTurn: boolean,
 ): string {
   const semantic = semanticScene(snapshot);
+  const subject = subjectOf(snapshot);
+  if (subject) {
+    for (const field of BEHIND_A_SUBJECT) delete semantic[field];
+    semantic[subject] = drawnSettings(snapshot as SceneSnapshot);
+    return canonical(semantic);
+  }
   const transforms = (semantic.transforms as Transform[]).map(
     ({ weight = 1, ...map }) => ({
       ...map,

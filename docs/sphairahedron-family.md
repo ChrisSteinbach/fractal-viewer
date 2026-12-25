@@ -352,11 +352,11 @@ its moduli swap are both in-region; their midpoint is not), so a region
 gate on midpoints would break a legal morph, and out-of-region
 intermediates render coherently (measured in the study). Cross-family and
 infinite↔finite pairs are replace-loads, disclosed by the morph driver.
-The mutation grid authors no moduli and no family changes — the block is
-preserved untouched, wildcard included (the random-system precedent: it
-authors no parameters it cannot defend, and the region inequalities are
-exactly what a random nudge cannot guarantee). The 4D stance carries
-forward: the tetra4 family is exploration evidence the loop lifts;
+SUPERSEDED: the mutation grid first left the block untouched, because the
+region inequalities are exactly what a random nudge cannot guarantee. It now
+varies the moduli and the sphere's centre and draws again what falls outside
+(`src/fractal/subject-variation.ts`); the family never changes. The 4D stance
+carries forward: the tetra4 family is exploration evidence the loop lifts;
 discreteness for a 4D cell is NOT claimed.
 
 ## The Surface render (compute cores + fallback arm)
@@ -738,7 +738,9 @@ midpoint is not), so a midpoint gate would break a legal glide;
 out-of-region intermediates render coherently (measured: the past-cusp
 parameters fold with the same algorithm), and the cusp swap's midpoint is
 a pinned legal morph state. The cloud request reads the block off the
-morph SAMPLE. Mutation preserves the block untouched, wildcard included.
+morph SAMPLE. The Evolve dialog varies and breeds the block
+(`src/fractal/subject-variation.ts`): moduli and centre, with the radius fitted
+to keep the size, family and finiteness fixed.
 
 **The mode doors.** Flame and Solid refuse the family at the mode doors —
 one funnel in `switchRenderMode` (tooltips, a mid-session leave-with-toast,

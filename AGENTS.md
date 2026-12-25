@@ -284,7 +284,7 @@ Each is stated in full, with its evidence, in the module entry named.
   decodes absent to the shipped behavior. An editor writes a field only once
   its control moves, and removes it when the control returns to classic.
   Morphs keep a field absent when both ends lack it; mutations and the
-  random generator never add one.
+  random generator never add one (exception: `subject-variation`).
 - **ONE DEFINITION, IMPORTED.** Shared algebra, resolvers and vocabulary
   (fold radii, palette ramps, background shape, sample offsets, software-
   renderer detection) live in one module and every consumer imports it.
@@ -319,12 +319,10 @@ Each is stated in full, with its evidence, in the module entry named.
 
 ### Module index
 
-Read the named file's entry before changing a module.
-
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
   `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `morph`,
   `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `presets` (and its side tables), `project4`,
-  `random-system`, `rng`, `shapes`, `types`, `variation-catalog`,
+  `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,

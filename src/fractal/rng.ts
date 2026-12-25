@@ -16,6 +16,11 @@ export function mulberry32(seed: number): Rng {
   };
 }
 
+/** Uniform draw in `[min, max)`. */
+export function uniform(rng: Rng, min: number, max: number): number {
+  return min + rng() * (max - min);
+}
+
 /**
  * A per-iteration random stream: {@link begin} rewinds it to a
  * deterministic origin for iteration `i`, and {@link draw} then yields that

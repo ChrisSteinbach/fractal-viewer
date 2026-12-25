@@ -113,11 +113,9 @@
  * have no meaningful interpolation — the morph is a replace-load, disclosed
  * by the morph driver like any other subject replacement.
  *
- * MUTATION STANCE (decided here, wired by the mutation child): the mutation
- * grid authors no moduli and no family changes — `mutateSystem` preserves
- * the block untouched, wildcard included, on the random-system precedent
- * (it authors no parameters it cannot defend: the region inequalities are
- * exactly what a random nudge cannot guarantee).
+ * MUTATION STANCE (`subject-variation.ts`): the moduli and the inversion's
+ * centre vary, and what falls outside the region is drawn again. The family,
+ * and whether the shape is finite, never change.
  *
  * THE 4D STANCE (the study's, carried forward): the fold, the inversion
  * algebra and the estimators are dimension-free and run at n = 4 unchanged;
