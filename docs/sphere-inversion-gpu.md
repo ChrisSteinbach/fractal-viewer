@@ -154,7 +154,7 @@ with its disclosure.
   tables fit a uniform block (section 6).
 - **4D: COMPUTE-ONLY, disclosed.** Entry is refused without an adapter and a
   mid-session device loss exits the mode with the toast, exactly as fold-shaped
-  and escape-shaped 4D sessions do (main.ts:5894, :6084). The reason is
+  and escape-shaped 4D sessions do. The reason is
   structural, not taste: the 600-cell's tables are 461 KiB, far past any
   guaranteed uniform block, and the 4D fragment tracer has no data-texture
   binding mechanism. The engine asymmetry has precedent (3D escape has a GLSL
@@ -643,7 +643,7 @@ named ahead of the missing adapter. The renderer-availability option the
 persistence work stubbed is gone; availability is the compute fact plus that
 table.
 
-**Session door** (`src/app/main.ts`). The routing arm reads the gate's
+**Session plan** (`src/app/surface-plan.ts`). It reads the gate's
 `sphereInversion`/`sphereInversion4` kind instead of re-classifying. It
 refuses Balloon (`sphereInversionSessionRefusal`), resolves the construction,
 builds `buildSphereInversionDE`/`buildSphereInversionDE4`, and creates the
@@ -841,8 +841,8 @@ take main.ts's WebGL branch and throw a `RangeError` inside
 PHRASE of the family's standing refusal idiom (`X render on WebGPU compute,
 which is unavailable here`) or null when the arm can draw it. The 4D
 sentence is unchanged; a capacity refusal names the cap rather than the
-dimension, which in 3D would be a non-explanation. main.ts's mid-session
-compute-loss toast embeds the same phrase, so the two moments cannot
+dimension, which in 3D would be a non-explanation. A session that
+loses WebGPU asks the same gate again, so the two moments cannot
 disagree about the reason. The capacity answer itself moved to
 `fractal/surface-sphere-inversion-gpu.ts` — beside the table wire that
 determines it, and pure, because the gate imports no Three.js — and returns

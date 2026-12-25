@@ -99,7 +99,11 @@ function setUp(over: Partial<SurfaceFramesDeps> = {}) {
     sampleSurfaceComputeCost: () => null,
     captureSurfaceComputeFrame: vi.fn(),
   };
-  const ui = { setSurfaceProgress: vi.fn(), glass: { setProgress: vi.fn() } };
+  const ui = {
+    flashToast: vi.fn(),
+    setSurfaceProgress: vi.fn(),
+    glass: { setProgress: vi.fn() },
+  };
   let facts = noSurfaceSession();
   const app = {
     facts: () => facts,
@@ -131,6 +135,7 @@ function setUp(over: Partial<SurfaceFramesDeps> = {}) {
     gl,
     did,
     app,
+    facts: () => facts,
     move: () => scene.invalidate(),
     /** One frame of the page, 16 ms later. */
     tick: (force = false) => frames.tick((now += 16), force),
@@ -279,6 +284,16 @@ describe("a session on WebGL", () => {
     did.length = 0;
     tick();
     expect(did).toEqual(["finished again"]);
+  });
+
+  it("says what the session has to say of an empty first picture", async () => {
+    const { move, tick, rest, gl, ui, facts } = setUp();
+    facts().blankNotice = "Nothing is there.";
+    gl.covered = 0;
+    move();
+    tick();
+    await rest();
+    expect(ui.flashToast).toHaveBeenCalledWith("Nothing is there.");
   });
 
   it("says so when the graphics context was lost under the picture", async () => {

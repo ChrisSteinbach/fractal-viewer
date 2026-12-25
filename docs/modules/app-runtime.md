@@ -71,7 +71,7 @@ they say more.
   the backlog every frame — the mispriced-probe stacking the pool exists to
   stop. It drops the empty-space grid and CLOSES THE GRID DOOR
   (`surfaceRetargetedSinceInstall`): `setSurfaceGrid` refuses any build
-  until the next 3D install, because the only grid main.ts ever requests
+  until the next 3D install, because the only grid a session ever requests
   is the install's, and its floors would skip through a retargeted
   surface. A compute session retargets through
   `SurfaceComputeRenderer.setSystem` instead (refused here), and the scene
@@ -237,7 +237,7 @@ they say more.
   document pins its camera (a pose-less scene deterministically auto-fits,
   but does not reproduce the reporter's inspection framing).
   THE SURFACE BAILOUT-BALL FIT IS OWED ONCE PER CLOUD FRAMING, NOT ONCE PER
-  ENTRY (`surfaceFitOwed`): the forward arms (escape, bulb, 4D chain,
+  ENTRY (`SurfaceSession.fitOwed`): the forward arms (escape, bulb, 4D chain,
   Menger, the lattice cell) glide out to frame their ball because the
   explorer camera was framed on escape-reset debris inside the solid. A
   fit-intent cloud landing sets the debt and the first entry that fits
@@ -252,7 +252,7 @@ they say more.
   A boot-restored camera does NOT settle it (its provenance is unknown;
   the reloaded doc opens in Points over a cloud framing), unless the address
   asks for a renderer: whoever made that link was looking at the object, so
-  its close-up stays one. Verified in a browser; no unit test reaches this glue.
+  its close-up stays one. In the browser: `scripts/surface-camera-keep.verify.mjs`.
   A LINK'S RENDERER WAITS FOR THE BOOT PROBE, in Points. On a fresh page Chrome
   often has no graphics process yet and answers that there is no adapter, so
   an entry at once would trace Surface on the slower engine and refuse Glass.
@@ -488,7 +488,7 @@ they say more.
   faststart muxer (handles B-frame reordering). Render keyframes PARK the
   clock while the render converges, then dwell the step's hold on the
   converged still — authored clip length. A Surface entry deferred behind
-  the session door's adapter re-probe parks too (`surfaceEntryProbe`): the
+  the session door's adapter re-probe parks too (`SurfaceSession.opening`): the
   mode still reads Points until the probe lands, and before this park
   every frame of that wait was encoded against the held player clock.
   The timeline-motion-block gate measured two or three such frames per

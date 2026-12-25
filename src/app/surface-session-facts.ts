@@ -52,7 +52,7 @@ export interface SurfaceSessionFacts {
   webglDetail: string | null;
   /** What to say if the session's first finished picture is empty. Null for
    * maps that contract, whose attractor is never empty. */
-  blankNotice: (() => void) | null;
+  blankNotice: string | null;
 }
 
 /** A session on this scene that has not decided anything yet. */
@@ -63,8 +63,8 @@ export function newSurfaceSession(
     is4D: false,
     slabAvailable: true,
     blockKind: null,
-    sphereInversionBlock: surfaceBlockText(scene.sphereInversion),
-    sphairahedronBlock: surfaceBlockText(scene.sphairahedron),
+    sphereInversionBlock: blockText(scene.sphereInversion),
+    sphairahedronBlock: blockText(scene.sphairahedron),
     sphereInversion: null,
     sphairahedron: null,
     latticePresentation: null,
@@ -82,7 +82,16 @@ export function noSurfaceSession(): SurfaceSessionFacts {
   return newSurfaceSession({});
 }
 
-/** A subject block as text, to tell whether it was edited. */
-export function surfaceBlockText(block: object | undefined): string {
-  return JSON.stringify(block ?? null);
+/** Whether the session draws the subject block that the scene has now. */
+export function drawsBlocksOf(
+  session: SurfaceSessionFacts,
+  scene: Pick<AppState, "sphereInversion" | "sphairahedron">,
+): boolean {
+  return (
+    blockText(scene.sphereInversion) === session.sphereInversionBlock &&
+    blockText(scene.sphairahedron) === session.sphairahedronBlock
+  );
 }
+
+const blockText = (block: object | undefined): string =>
+  JSON.stringify(block ?? null);

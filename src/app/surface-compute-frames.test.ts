@@ -117,7 +117,8 @@ const request = (
 function setUp(over: Partial<SurfaceComputeFramesDeps> = {}) {
   let view = 0;
   const shown: string[] = [];
-  const settle = new SurfaceSettle();
+  const onEmpty = vi.fn();
+  const settle = new SurfaceSettle(onEmpty);
   const facts = noSurfaceSession();
   const scene = {
     surfaceExposed: false,
@@ -160,6 +161,7 @@ function setUp(over: Partial<SurfaceComputeFramesDeps> = {}) {
     scene,
     settle,
     facts,
+    onEmpty,
     app,
     shown,
     move: () => {
@@ -367,16 +369,14 @@ describe("the finished picture", () => {
   });
 
   it("says that a formula drew next to nothing", async () => {
-    const { frames, facts } = setUp();
+    const { frames, onEmpty } = setUp();
     const { renderer, asked } = fakeRenderer();
-    const notice = vi.fn();
-    facts.blankNotice = notice;
     frames.begin(renderer);
     void frames.finish();
     await asked[0].answer({
       counts: { hit: 0, plane: 0, miss: 100, exhausted: 0, active: 0 },
     });
-    expect(notice).toHaveBeenCalledTimes(1);
+    expect(onEmpty).toHaveBeenCalledTimes(1);
   });
 
   it("is not shown once the session that asked for it is gone", async () => {

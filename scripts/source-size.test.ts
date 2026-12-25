@@ -17,7 +17,7 @@ import ts from "typescript";
  * Only lines that hold code count, so nobody has to delete a comment to fit.
  */
 const LIMITS: Record<string, number> = {
-  "src/app/main.ts": 9_650,
+  "src/app/main.ts": 8_450,
   "src/app/ui.ts": 10_050,
   "src/app/scene.ts": 7_400,
 };
@@ -25,7 +25,7 @@ const LIMITS: Record<string, number> = {
 const ROOM = 300;
 /** The variables that all of `main()` can reassign: what makes a part of it
  * impossible to move or test on its own. */
-const MAIN_SHARED_LETS = 131;
+const MAIN_SHARED_LETS = 116;
 
 const parse = (text: string) =>
   ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true);

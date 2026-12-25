@@ -439,7 +439,7 @@ the public `surfaceDE` overloads, mirroring `descendLens`. The cores' own
 lens from `uLens*`.
 
 **`SURFACE_ESCAPE`**: replaces the descent bodies wholesale with
-`escape-de.ts`'s forward loop. `setEscapeSystem` packs it; main.ts routes
+`escape-de.ts`'s forward loop. `setEscapeSystem` packs it; a session routes
 here when the IFS gate refuses but `analyzeEscapeSystem` admits. It has been
 the FALLBACK since the escape compute port, with `surface-compute.ts`'s
 WebGPU renderer preferred whenever an adapter exists — same marcher, tiers,

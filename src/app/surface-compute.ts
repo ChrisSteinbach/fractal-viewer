@@ -56,8 +56,9 @@
  * and returns finished RGBA8 frames. scene.ts owns presentation (DataTexture
  * upload + the shared surface blit to the one WebGL canvas, so capture and
  * the recorder keep working unchanged) and assembles frame specs (camera,
- * tier budgets, live SurfaceParams). main.ts owns routing and choreography
- * (preview/settle cadence, fallback to the WebGL tracer).
+ * tier budgets, live SurfaceParams). `surface-session.ts` owns the routing and
+ * the fallback to the WebGL tracer, `surface-compute-frames.ts` the cadence of
+ * previews and settles.
  *
  * No Three.js here, deliberately: inputs are plain arrays and numbers, so
  * the module's contract is the kernel's byte-layout contract plus a handful
@@ -5173,7 +5174,7 @@ export class SurfaceComputeRenderer {
       return;
     this.lossDelivered = true;
     // Never from inside the assignment itself: the handler RE-ENTERS the
-    // surface session, and its assigning caller is mid-setup (main.ts marks
+    // surface session, and its assigning caller is mid-setup (it marks
     // the session's first frame several statements below this line — on the
     // re-entered WebGL session, which has not drawn anything yet). A
     // microtask is also how the ordinary path arrives, so a delivered loss

@@ -3,8 +3,9 @@
  * Browser verification that a forward (escape-time) Surface session keeps the
  * camera the user composed.
  *
- * WHY THIS IS A SCRIPT. The bailout-ball fit lives in main.ts's session door
- * (`surfaceFitOwed`, `fitBallCamera`), glue no unit test reaches. It used to
+ * WHY THIS IS A SCRIPT. The session decides when it fits the camera to the
+ * bailout ball (`SurfaceSession.fitOwed`, which has unit tests), and main.ts
+ * when that is owed, glue no unit test reaches. It used to
  * run on EVERY Surface entry, so: a zoom vanished on the next Points round
  * trip, a timeline keyframe's saved pose lost to the fit on every playback,
  * and a system the author had scaled looked unscaled again. Three scenarios,

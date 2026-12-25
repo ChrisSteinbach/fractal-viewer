@@ -2,9 +2,9 @@
  * MEASUREMENT PROBE — which engine should a continuous-motion Surface block
  * prefer for a FOLD-FREE, UNLIT 3D system when a WebGPU adapter exists?
  *
- * Today's routing sends that shape to the WebGL tracer (main.ts's
- * `surfaceComputeEligible`: no folds, no fold final, no lighting rig, at most
- * SURFACE_MAX_MAPS records), and that arm's speed leans on the empty-space
+ * Today's routing sends that shape to the WebGL tracer
+ * (`surfaceComputePreferred`: no folds, no fold final, no lighting rig, at
+ * most SURFACE_MAX_MAPS records), and that arm's speed leans on the empty-space
  * grid. A block cannot have the grid: its floors bound the DE they were built
  * from, so the in-place retarget drops it and refuses late builds — a block
  * leg marches GRIDLESS for its whole life. So the question is not "WebGL or

@@ -40,7 +40,7 @@
  *     whole sweep inside 57.5-62.6%). READ THE FITTED COLUMN FOR SHAPE AND THE
  *     BAILOUT COLUMN FOR WHAT A SESSION OPENS ON — a preset owes the second,
  *     because `buildEscapeDE4` pins `boundingRadius` to the bailout ball and
- *     main.ts frames a new escape session on exactly that.
+ *     a new escape session is framed on exactly that.
  *
  *     AND THE TEMPTING EXPLANATION FOR THAT DROP IS WRONG, which is why the
  *     A/B at the foot of that test exists. "The rotation makes the object
@@ -947,7 +947,7 @@ describe("the 4D escape-time chain, measured before a preset ships", () => {
   it("ranks a PRESET SHORTLIST at the entry pose — the deliverable", () => {
     // WHAT A PRESET OWES, and why the ranking column is `hits(R4)`.
     // `buildEscapeDE4` pins `boundingRadius` to the bailout ball for every
-    // system, and main.ts frames a new escape session on exactly that ball —
+    // system, and a new escape session is framed on exactly that ball —
     // so an object reaching only ~2.0 of a radius-4 ball opens as a speck a
     // quarter of the pane wide, which is the framing argument that
     // SUBSTITUTED `foldChainBoulder`'s original chain. Fitted hits are printed

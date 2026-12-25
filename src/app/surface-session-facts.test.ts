@@ -3,9 +3,9 @@ import {
   PRESET_SPHERE_INVERSIONS,
 } from "../fractal/presets";
 import {
+  drawsBlocksOf,
   newSurfaceSession,
   noSurfaceSession,
-  surfaceBlockText,
 } from "./surface-session-facts";
 
 describe("what a Surface session decides at its start", () => {
@@ -21,7 +21,7 @@ describe("what a Surface session decides at its start", () => {
       computeForRealLight: true,
       realLightFailed: true,
       webglDetail: "compute failed",
-      blankNotice: () => {},
+      blankNotice: "Nothing is there.",
     });
 
     expect(newSurfaceSession({})).toEqual({
@@ -52,11 +52,20 @@ describe("what a Surface session decides at its start", () => {
     const scene = { sphereInversion: spheres(), sphairahedron: solid() };
     const session = newSurfaceSession(scene);
 
-    expect(surfaceBlockText(spheres())).toBe(session.sphereInversionBlock);
-    expect(surfaceBlockText(solid())).toBe(session.sphairahedronBlock);
-    expect(surfaceBlockText({ ...scene.sphereInversion, depth: 1 })).not.toBe(
-      session.sphereInversionBlock,
+    expect(
+      drawsBlocksOf(session, {
+        sphereInversion: spheres(),
+        sphairahedron: solid(),
+      }),
+    ).toBe(true);
+    expect(
+      drawsBlocksOf(session, {
+        ...scene,
+        sphereInversion: { ...scene.sphereInversion, depth: 1 },
+      }),
+    ).toBe(false);
+    expect(drawsBlocksOf(session, { ...scene, sphairahedron: undefined })).toBe(
+      false,
     );
-    expect(surfaceBlockText(undefined)).not.toBe(session.sphairahedronBlock);
   });
 });

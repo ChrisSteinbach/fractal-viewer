@@ -1689,7 +1689,7 @@ const HUNT = 200;
 /**
  * Render the SHIPPED estimator at the app's own framing: the marching ball is
  * the BAILOUT ball (what `buildEscapeDE` pins `boundingRadius` to and what
- * main.ts frames a new escape session on), never a fitted one — a cross-family
+ * a new escape session is framed on), never a fitted one — a cross-family
  * chain that draws in tight has to be seen doing that, since the app will show
  * it at this stand-off.
  */

@@ -210,14 +210,15 @@ the panel open must also line up with one from a session without the panel.
 Record and figures: `docs/architecture.md`.
 
 The forward-Surface camera gate (not an npm script — it asserts where the
-camera sits when a Surface session enters, which no unit test reaches): `npm
+camera sits when a Surface session enters, in the whole app): `npm
 run dev &` then `node scripts/surface-camera-keep.verify.mjs`
 (SwiftShader; the URL is a positional argument). Loads the Classic Mandelbox,
 asserts the fresh load FITS the bailout ball, that a wheel zoom survives a
 Points round trip, and that a two-keyframe timeline lands each keyframe's own
 saved pose in Surface on playback. The camera is read from the persisted
 document after a `pagehide` flush. Fails 3 of 9 checks on the build where the
-fit ran on every entry (`surfaceFitOwed`, `docs/modules/app-runtime.md`).
+fit ran on every entry (`SurfaceSession.fitOwed`,
+`docs/modules/app-runtime.md`).
 
 The Evolve dialog (built app): `npm run build && npm run preview &` then
 `node scripts/evolution-lab.verify.mjs`. It works the dialog through its own

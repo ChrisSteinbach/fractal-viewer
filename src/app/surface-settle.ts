@@ -31,6 +31,9 @@ export class SurfaceSettle {
   /** How often a placed light could not be told from its shadow. */
   lightingVisibility: { exhausted: number; invalid: number } | null = null;
 
+  /** `onEmpty` is told of a first picture that drew next to nothing. */
+  constructor(private readonly onEmpty: () => void) {}
+
   /** The view or the scene changed, so what is on screen is of before. */
   clear(): void {
     this.done = false;
@@ -46,18 +49,17 @@ export class SurfaceSettle {
 
   /**
    * It landed. `drawn` is the share of its rays that hit anything, or null
-   * where the picture cannot tell. Where that is next to nothing, `notice`
-   * says so: a frame that drew nothing with the whole object in view IS empty,
-   * by the renderer's own count, so this cannot disagree with the screen.
+   * where the picture cannot tell. Next to nothing, with the whole object in
+   * view, IS an empty set by the renderer's own count, so what is said of it
+   * cannot disagree with the screen.
    * Asking the set for its volume beforehand did: an escape-time set is often
    * so thin that none is found, and `mandelboxRings` reads 0.0000% at 65536
    * samples while ~38k of its rays hit.
    */
-  land(drawn: number | null, notice: (() => void) | null): void {
+  land(drawn: number | null): void {
     const first = !this.done;
     this.done = true;
-    if (first && drawn !== null && drawn < SURFACE_BLANK_HIT_FRACTION) {
-      notice?.();
-    }
+    if (first && drawn !== null && drawn < SURFACE_BLANK_HIT_FRACTION)
+      this.onEmpty();
   }
 }

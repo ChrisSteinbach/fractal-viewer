@@ -19,13 +19,6 @@ import {
   symmetryIsNonFlat,
   toTransform4,
 } from "../fractal/affine4";
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import {
-  resolveSphereInversion,
-  sphereInversionGenerationSlots,
-} from "../fractal/sphere-inversion";
-import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
-import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
 import { rotatedW, rotorMatrix, wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
@@ -51,34 +44,15 @@ import {
   fourDColorNeedsAttribute,
   W_SIDE_PALETTES,
 } from "../fractal/color";
-import { twistWIsNonTrivial } from "../fractal/twist";
-import { analyzeEscapeSystem, buildEscapeDE } from "../fractal/escape-de";
-import { buildEscapeDE4 } from "../fractal/escape-de-4d";
-import { buildBulbDE } from "../fractal/bulb-de";
-import { buildBalloon, buildBalloonFromBall } from "../fractal/balloon-de";
+import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import {
   isResolvedLatticeTiling,
   isLatticeTilingSpec,
-  resolveTiling,
-  type ResolvedLatticeTiling,
-  type ResolvedTiling,
 } from "../fractal/tiling";
+import { type ResolvedLatticePresentation } from "../fractal/lattice-march";
 import {
-  latticeCameraFitBounds,
-  type LatticePresentationPolicy,
-  type ResolvedLatticePresentation,
-} from "../fractal/lattice-march";
-import {
-  chamberContentFit,
-  poseTilingForContent,
-} from "../fractal/chamber-content";
-import {
-  analyzeSurfaceSystem,
   emitterOnlySurfaceBandRefusal,
-  buildSurfaceDE,
-  deHasFolds,
-  surfaceOriginVisibleRadius,
   type SurfaceBall,
   type SurfaceDE,
 } from "../fractal/surface-de";
@@ -87,15 +61,9 @@ import {
   type SolidTilingSessionResolution,
 } from "../fractal/solid-tiling-session";
 import {
-  isForwardTarget,
-  isSphereInversionTarget,
-  isMengerTarget,
-  isSphairahedronTarget,
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
   SurfaceComputeRenderer,
-  SurfaceComputeUnavailableError,
-  type SurfaceComputeAnyTarget,
 } from "./surface-compute";
 import { SurfaceFrames } from "./surface-frames";
 import {
@@ -109,46 +77,18 @@ import {
   type SubjectGuideSpec,
 } from "./subject-guides";
 import type { SurfaceRayCensus } from "./surface-ray-census";
-import {
-  isSoftwareRendererLabel,
-  softwareWarningText,
-  surfaceWebglDetail,
-  type SurfaceComputeBlock,
-} from "./render-backend";
-import {
-  probeAdapterWithRetries,
-  surfaceComputeReprobeDue,
-} from "./surface-compute-reprobe";
-import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  deHasFolds4,
-  slabSupported4,
-} from "../fractal/surface-de-4d";
-import {
-  SURFACE_LENS_SWIRL,
-  SWIRL_LENS_MAX_RADIUS,
-} from "../fractal/swirl-lens";
+import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
+import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,
 } from "./swirl-radius-control";
-import {
-  sphereInversionShadeSlots,
-  sphairahedronShadeSlots,
-  ifsShadeSlots,
-  surfaceSlotColors,
-  surfaceForwardSlot,
-  surfaceSlotMaterials,
-  surfaceTrapIndices,
-} from "./surface-slots";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockComputeSystem,
   surfaceBlockEntryBall,
   surfaceBlockMaterialsRefusal,
   surfaceBlockSessionOf,
-  surfaceComputeSwapTarget,
   type SurfaceBlockFrame,
   type SurfaceBlockSession,
 } from "./surface-block-frame";
@@ -185,43 +125,19 @@ import {
   type SurfaceLook,
 } from "./surface-look-morph";
 import { SurfacePictures } from "./surface-picture";
-import {
-  glassUsesExactSpheres,
-  sessionLight,
-  sphereInversionGlassMaterials,
-} from "./surface-optics-backend";
-import {
-  newSurfaceSession,
-  noSurfaceSession,
-  surfaceBlockText,
-} from "./surface-session-facts";
+import { glassUsesExactSpheres } from "./surface-optics-backend";
+import { drawsBlocksOf } from "./surface-session-facts";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
 import { probeVariationSurface } from "./variation-surface-probe";
 import {
-  MENGER_BALLOON_REFUSAL,
-  chainTwistGate,
   surfaceEligibilityOf,
-  sphereInversionComputeOnlySubject,
   sphereInversionRenderModeRefusal,
-  sphereInversionSessionRefusal,
   sphairahedronRenderModeRefusal,
-  sphairahedronSessionRefusal,
   subjectRenderModeRefusal,
-  surfaceComputePreferred,
-  surfaceTakesMinutesOnWebgl,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import { buildMengerDE } from "../fractal/menger-de";
-import { buildMengerDE4 } from "../fractal/menger-de-4d";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
-import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
-import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import { sphairahedronFragmentArmLimit } from "./surface-material";
 import {
   classifyTransformEdit,
   cloudShapeEdited,
@@ -247,16 +163,18 @@ import {
   FlameBackdropViewRefresh,
   type FlameBackdropImage,
 } from "./flame-backdrop-generator";
-import type { RenderSessionDeps, RenderSessionHandle } from "./render-session";
+import type { RenderSessionHandle } from "./render-session";
 import type { FlameTilingOutcome } from "./point-tiling-outcome";
 import { voxelAccumBudgetBytes } from "./voxel-worker-core";
 import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
 import { CloudGenerator } from "./cloud-generator";
 import { AddressScenes } from "./address-scenes";
 import { PendingLoadHints, type HistoryStep } from "./load-hints";
-import { SurfaceGridClient } from "./surface-grid-client";
-import { balloonClearsGridBox, surfaceGridSpec } from "../fractal/surface-grid";
-import type { SurfaceGrid } from "../fractal/surface-grid";
+import { SurfaceGridRequests } from "./surface-grid-requests";
+import { parseSurfaceQuery } from "./surface-query";
+import { SurfaceSession } from "./surface-session";
+import type { Opener } from "./surface-door";
+import { WebgpuAccess } from "./webgpu-access";
 import type {
   SurfaceGridRequest,
   SurfaceGridResult,
@@ -476,7 +394,6 @@ import {
   applyPrimaryCustomPaletteEffects,
   applyRenderColorInputEffects,
   applyScalarControl,
-  surfaceColorLUT,
 } from "./control-spec";
 import type { ControlEffects } from "./control-spec";
 import {
@@ -962,17 +879,26 @@ async function main(): Promise<void> {
   setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
-  let surfacePresentationMode: "surface" | "glass" = "surface";
+  const surfaceQuery = parseSurfaceQuery(window.location.search);
+  const webgpu = new WebgpuAccess(
+    {
+      supported: () => SurfaceComputeRenderer.supported(),
+      askCard: () => SurfaceComputeRenderer.probeAdapterFresh(),
+      now: () => nowMs(),
+      onSurfaceChanged: () => refreshSurfaceEligibility(),
+      onGlassChanged: () => refreshGlassEligibility(),
+    },
+    surfaceQuery.webglOnly,
+  );
 
   function surfaceActive(): boolean {
-    return state.renderMode === surfacePresentationMode;
+    return surfaceSession.active;
   }
 
   function roundedGlassActive(): boolean {
-    return state.renderMode === "glass" && surfacePresentationMode !== "glass";
+    return state.renderMode === "glass" && surfaceSession.mode !== "glass";
   }
 
-  let glassAdapterAvailable = SurfaceComputeRenderer.supported();
   let glassDoorState: AppState | undefined;
   let glassDoorReason: string | null = null;
 
@@ -982,18 +908,10 @@ async function main(): Promise<void> {
       glassDoorReason = glassDocumentRefusal(state);
     }
     const exact = glassUsesExactSpheres(state.sphereInversion);
-    const available =
-      glassAdapterAvailable && (!exact || surfaceComputeAvailable());
+    const available = webgpu.card && (!exact || webgpu.available);
     const reason = available ? glassDoorReason : GLASS_WEBGPU_REASON;
     ui.glass.setEligibility(reason);
     return reason;
-  }
-
-  async function probeGlassAdapter(): Promise<void> {
-    glassAdapterAvailable = await probeAdapterWithRetries({
-      probe: () => SurfaceComputeRenderer.probeAdapterFresh(),
-    });
-    refreshGlassEligibility();
   }
   installColorPickerAnchor(document);
   installColorPicker(document);
@@ -1152,12 +1070,12 @@ async function main(): Promise<void> {
   // Surface's pictures: a quick one while the view moves, the finished one once
   // it rests. That sees to what they cost, so the resolution governor only
   // restores there (see governResolution).
-  const surfaceFrames = new SurfaceFrames({
+  const surfaceFrames: SurfaceFrames = new SurfaceFrames({
     scene,
     ui,
-    facts: () => surfaceFacts,
+    facts: () => surfaceSession.facts,
     active: surfaceActive,
-    inGlass: () => surfacePresentationMode === "glass",
+    inGlass: () => surfaceSession.mode === "glass",
     hasFirstFrame: () => surfaceSession.hasFirstFrame,
     samples: effectiveSurfaceSettleSamples,
     recording: () => recorderActive,
@@ -1166,13 +1084,96 @@ async function main(): Promise<void> {
     swapDue: surfaceBlockSwapDue,
     nextFrame: () => new Promise(requestAnimationFrame),
     onFinished: ({ realLight, wallMs, width, height }) => {
-      if (surfacePresentationMode === "glass")
-        noteRenderProgress("glass", 1, 1);
+      if (surfaceSession.mode === "glass") noteRenderProgress("glass", 1, 1);
       realLightPixelMs = realLight ? wallMs / (width * height) : null;
       syncClipNotes();
     },
-    onBroken: () => reenterWithoutSurfaceCompute("failed"),
+    onBroken: () => surfaceSession.enterWithoutWebgpu("failed"),
     showError: showRenderError,
+  });
+  const surfaceGrid = new SurfaceGridRequests({
+    scene,
+    createWorker: (onResult, onError) => {
+      if (typeof Worker === "undefined") return null;
+      const worker = new Worker(
+        new URL("./surface-grid-worker.ts", import.meta.url),
+        { type: "module" },
+      );
+      return createWorkerHost<SurfaceGridRequest, SurfaceGridResult>(
+        worker,
+        onResult,
+        onError,
+        onError,
+      );
+    },
+    meshes: () => {
+      const document = currentDocument();
+      return {
+        assets: customMeshWires(document),
+        bakes: customMeshBakeWires(document),
+      };
+    },
+    override: surfaceGridOverride,
+  });
+  const surfaceSession: SurfaceSession = new SurfaceSession({
+    scene,
+    ui,
+    webgpu,
+    frames: surfaceFrames,
+    grid: surfaceGrid,
+    createRenderer: (...ask) => SurfaceComputeRenderer.create(...ask),
+    query: surfaceQuery,
+    doc: surfaceEntryDocument,
+    renderMode: () => state.renderMode,
+    samples: effectiveSurfaceSettleSamples,
+    fitCamera: (bounds) => {
+      const { fov, aspect } = scene.camera;
+      cameraTween.fitToBounds(bounds, { fov, aspect });
+    },
+    placeSlice: placeSurfaceSlice,
+    sliceIsThick: () => fourDView.sliceThickness > 0,
+    refreshLightGuides: refreshSurfaceLightGuides,
+    refreshBalloonPalette: syncBalloonPaletteToScene,
+    refuse: refuseRenderer,
+    showError: showRenderError,
+    refreshUi,
+    onEntered: (mode) => {
+      renderComplete[mode] = false;
+      renderCoverage[mode] = 0;
+      state = setRenderMode(state, mode);
+      trackAutoBackground();
+      refreshUi();
+    },
+    onRendererChanged: () => {
+      if (surfaceFrames.compute.renderer === null) {
+        realLightPixelMs = null;
+        syncClipNotes();
+      }
+      updateSoftwareRendererNote();
+    },
+    onReady: () => {
+      refreshGuides();
+      refreshUi();
+    },
+    onFirstPicture: (mode) => {
+      applyPendingThumbnailPatches(mode);
+      // Exact spheres have the Glass button's own progress, and are finished
+      // with their finished picture.
+      if (mode === "surface") noteRenderProgress(mode, 1, 1);
+      else notifyRenderSignal();
+    },
+    onLeft: (replaced) => {
+      if (!replaced) {
+        state = setRenderMode(state, "points");
+        trackAutoBackground();
+      }
+      dropStalePendingThumbnails();
+      refreshGuides();
+      refreshUi();
+      // A show or an export may have waited for this session.
+      notifyRenderSignal();
+    },
+    onWaitOver: notifyRenderSignal,
   });
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {
@@ -1244,7 +1245,7 @@ async function main(): Promise<void> {
     morphKeyframe: () => surfaceMotionKeyframe(timeline.all())?.encoded ?? null,
     morphVerdict: (from, to, current) =>
       surfaceLegVerdicts.judge(
-        surfaceLegAsk(from, to, "next", surfaceComputeAvailable()),
+        surfaceLegAsk(from, to, "next", webgpu.available),
         SURFACE_LEG_VERDICT_PRIORITY.live,
         current,
       ),
@@ -1256,7 +1257,7 @@ async function main(): Promise<void> {
       height: window.innerHeight,
     }),
     pointsPicture,
-    surfacePictures: new SurfacePictures(() => surfaceComputeAvailable()),
+    surfacePictures: new SurfacePictures(() => webgpu.available),
   });
 
   // The most recently ARRIVED generation (cached by applyCloudResult), so
@@ -2292,14 +2293,17 @@ async function main(): Promise<void> {
     if (block === null || de === null) return;
     if (
       state.renderMode !== "surface" ||
-      surfaceCompileToken !== block.sessionToken ||
+      surfaceSession.serial !== block.sessionToken ||
       surfaceFrames.compute.renderer !== null
     ) {
       return;
     }
-    // A block admits no tiling (surfaceLegLaunch), so the session is
-    // untiled.
-    requestSurfaceGridFor(de, false);
+    const { balloonEcho, balloonRadius } = state;
+    // A block admits no tiling (surfaceLegLaunch).
+    surfaceGrid.request(de, {
+      tiled: false,
+      balloon: balloonEcho ? balloonRadius : null,
+    });
   }
 
   /** The block's entry keyframe converged and the schedule resumed: start
@@ -2497,7 +2501,7 @@ async function main(): Promise<void> {
   interface ActiveSurfaceMotionBlock {
     segments: MotionSegment[];
     startMs: number;
-    /** The session the block swaps into: surfaceCompileToken at activation.
+    /** The session the block swaps into: its serial at activation.
      * Any re-entry ends the block. */
     sessionToken: number;
     view: BlockView;
@@ -2579,6 +2583,21 @@ async function main(): Promise<void> {
    * whenever the block ends. */
   let surfaceEntrySystem: MorphSystem | null = null;
 
+  /** The scene as a session that starts now draws it. */
+  function surfaceEntryDocument(): AppState {
+    if (surfaceEntrySystem === null) return state;
+    const { transforms, finalTransform, symmetry, ...rest } =
+      surfaceEntrySystem;
+    return {
+      ...state,
+      transforms,
+      finalTransform: finalTransform ?? undefined,
+      symmetry,
+      shapeTrap: rest.shapeTrap ?? undefined,
+      condensationDepthBand: rest.condensationDepthBand ?? undefined,
+    };
+  }
+
   /** The block's entry keyframe drew its first Surface frame and the
    * schedule resumed: start the motion clock from the view that keyframe
    * glided to. */
@@ -2586,12 +2605,12 @@ async function main(): Promise<void> {
     const pending = pendingMotionBlock;
     pendingMotionBlock = null;
     if (pending === null) return;
-    const kind = surfaceFacts.blockKind;
+    const kind = surfaceSession.facts.blockKind;
     surfaceMotionBlock = {
       segments: blockSegments(timeline.all(), pending.first),
       startMs: now,
-      sessionToken: surfaceCompileToken,
-      view: createBlockView(surfaceFacts.is4D),
+      sessionToken: surfaceSession.serial,
+      view: createBlockView(surfaceSession.facts.is4D),
       session: kind === null ? null : surfaceBlockSessionOf(kind, state),
       ball: null,
       leg: null,
@@ -2660,7 +2679,7 @@ async function main(): Promise<void> {
       !dip.clock.ready &&
       state.renderMode !== dip.mode &&
       loadHints.mode === null &&
-      !surfaceEntryPending()
+      !surfaceSession.opening
     ) {
       dip.clock.markReady(now);
     }
@@ -2731,12 +2750,12 @@ async function main(): Promise<void> {
     if (block === null || state.renderMode !== "surface") {
       return { refusal: "no Surface block is running" };
     }
-    if (surfaceCompileToken !== block.sessionToken) {
+    if (surfaceSession.serial !== block.sessionToken) {
       return { refusal: "the Surface session was re-entered" };
     }
     const from = state;
     const launch = surfaceLegLaunch(from, next, {
-      computeAvailable: surfaceComputeAvailable(),
+      computeAvailable: webgpu.available,
       engine: () =>
         surfaceFrames.compute.renderer === null ? "webgl" : "compute",
       session: block.session,
@@ -2788,7 +2807,7 @@ async function main(): Promise<void> {
     if (block === null) return;
     editSession.beginEdit("replace");
     const from = currentMorphSystem();
-    const fromLook = surfaceLookOf(state, surfaceComputeAvailable());
+    const fromLook = surfaceLookOf(state, webgpu.available);
     state = next;
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
     dropStaleSelection();
@@ -2810,11 +2829,10 @@ async function main(): Promise<void> {
       entering: entering ? { sinceMs: now } : null,
       fromBall: admitted.fromBall,
       toBall: admitted.toBall,
-      look: surfaceLookMorph(
-        fromLook,
-        surfaceLookOf(state, surfaceComputeAvailable()),
-        [admitted.fromBall.center, admitted.toBall.center],
-      ),
+      look: surfaceLookMorph(fromLook, surfaceLookOf(state, webgpu.available), [
+        admitted.fromBall.center,
+        admitted.toBall.center,
+      ]),
       arrival,
       startMs: now,
       ms: morphMs,
@@ -2830,10 +2848,9 @@ async function main(): Promise<void> {
     );
     surfaceEntrySystem = leg.departure;
     timelinePlayer.hold();
-    // The block's motion owns the view; the entry keeps the camera.
-    preserveSurfaceCameraOnNextEntry = true;
     syncSurfaceSettleSamples();
-    enterSurfaceSession();
+    // The block's motion owns the view.
+    surfaceSession.enter({ keepCamera: true });
   }
 
   /**
@@ -2853,7 +2870,7 @@ async function main(): Promise<void> {
     const leg = block?.leg ?? null;
     if (block === null || leg === null || leg.entering === null) return true;
     if (
-      surfaceCompileToken === block.sessionToken ||
+      surfaceSession.serial === block.sessionToken ||
       !surfaceSession.hasFirstFrame
     ) {
       return false;
@@ -2862,8 +2879,8 @@ async function main(): Promise<void> {
     leg.entering = null;
     leg.startMs = now;
     surfaceEntrySystem = null;
-    block.sessionToken = surfaceCompileToken;
-    const kind = surfaceFacts.blockKind;
+    block.sessionToken = surfaceSession.serial;
+    const kind = surfaceSession.facts.blockKind;
     block.session = kind === null ? null : surfaceBlockSessionOf(kind, state);
     timelinePlayer.resume(leg.ms);
     surfaceMotionBlockLastSwapMs = now;
@@ -3020,7 +3037,7 @@ async function main(): Promise<void> {
     );
     // Pushed here, not left to tickRender: the export's compute force
     // frame assembles its spec before tickRender runs.
-    if (surfaceFacts.is4D) pushSurface4View();
+    if (surfaceSession.facts.is4D) pushSurface4View();
   }
 
   /** An engine refused a frame mid-leg: land the arrival's look and saved
@@ -3038,7 +3055,7 @@ async function main(): Promise<void> {
     pendingMotionBlock = { first: leg.arrival };
     timelinePlayer.hold();
     syncSurfaceSettleSamples();
-    enterSurfaceSession();
+    surfaceSession.enter();
   }
 
   /** The block is ending with a leg in flight (a stop, or the run's end
@@ -3062,12 +3079,12 @@ async function main(): Promise<void> {
         "Timeline: the stopped Surface leg re-enters the render on its arrival (its entry had not drawn).",
       );
       syncSurfaceSettleSamples();
-      enterSurfaceSession();
+      surfaceSession.enter();
       return;
     }
     if (
       state.renderMode !== "surface" ||
-      surfaceCompileToken !== block.sessionToken
+      surfaceSession.serial !== block.sessionToken
     ) {
       return;
     }
@@ -3079,7 +3096,7 @@ async function main(): Promise<void> {
     );
     applySurfaceBlockLook(leg.look(1));
     syncSurfaceSettleSamples();
-    enterSurfaceSession();
+    surfaceSession.enter();
   }
 
   /** Whether the system the block last swapped in is still to be shown. A
@@ -3125,7 +3142,7 @@ async function main(): Promise<void> {
     const entering = block.leg?.entering ?? null;
     if (
       state.renderMode !== "surface" ||
-      (entering === null && surfaceCompileToken !== block.sessionToken)
+      (entering === null && surfaceSession.serial !== block.sessionToken)
     ) {
       // The session went away under the block. A leg in flight had already
       // adopted its arrival's document: leave that keyframe's view on it.
@@ -3510,7 +3527,7 @@ async function main(): Promise<void> {
         // frames per Surface entry.
         renderParked: () =>
           timelinePlayer.holding &&
-          (state.renderMode !== "points" || surfaceEntryPending()),
+          (state.renderMode !== "points" || surfaceSession.opening),
         nextParkSignal: () =>
           new Promise<void>((resolve) => {
             offlineParkWaiter = resolve;
@@ -3528,7 +3545,11 @@ async function main(): Promise<void> {
           // so a gliding leg exported each frame at the previous frame's
           // rotor and slice. The glide samples by absolute time, so
           // tickRender's own advance later this frame lands on the same pose.
-          if (surfaceActive() && surfaceFacts.is4D && fourDTween.active) {
+          if (
+            surfaceActive() &&
+            surfaceSession.facts.is4D &&
+            fourDTween.active
+          ) {
             advanceFourDPose(0);
             pushSurface4View();
           }
@@ -3657,7 +3678,7 @@ async function main(): Promise<void> {
   }
 
   function nonFlatOfActiveRenderSession(): boolean {
-    if (surfaceActive()) return surfaceFacts.is4D;
+    if (surfaceActive()) return surfaceSession.facts.is4D;
     if (state.renderMode === "solid") return activeSolidNonFlat;
     return activeFlameNonFlat;
   }
@@ -3885,14 +3906,18 @@ async function main(): Promise<void> {
               const commitKey = JSON.stringify([
                 fourDView.matrix(),
                 liveSliceCenter(),
-                surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
+                surfaceSession.facts.slabAvailable
+                  ? fourDView.sliceThickness
+                  : 0,
               ]);
               if (commitKey !== lastCommitted) {
                 lastCommitted = commitKey;
                 scene.setSurface4View(
                   fourDView.matrix(),
                   liveSliceCenter(),
-                  surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
+                  surfaceSession.facts.slabAvailable
+                    ? fourDView.sliceThickness
+                    : 0,
                   fourDView.sliceAnchor,
                 );
               }
@@ -4197,7 +4222,7 @@ async function main(): Promise<void> {
       to,
       where,
       computeAvailable,
-      computeForced: surfaceComputeForced,
+      computeForced: surfaceQuery.computeForced,
     };
   }
 
@@ -4215,7 +4240,7 @@ async function main(): Promise<void> {
     const run = ++timelineLegVerdictRun;
     const current = (): boolean => run === timelineLegVerdictRun;
     const steps = timeline.all();
-    const computeAvailable = surfaceComputeAvailable();
+    const computeAvailable = webgpu.available;
     timelineLegVerdictsCompute = computeAvailable;
     const shown = new Map<string, TimelineLegVerdict>();
     const pending: { id: string; ask: SurfaceLegVerdictAsk }[] = [];
@@ -4265,7 +4290,7 @@ async function main(): Promise<void> {
    * boot's own judgment, a failed session later. Every latch reaches
    * refreshSurfaceEligibility, which calls this. */
   function syncTimelineLegVerdictsCompute(): void {
-    const computeAvailable = surfaceComputeAvailable();
+    const computeAvailable = webgpu.available;
     if (
       timelineLegVerdictsCompute !== null &&
       timelineLegVerdictsCompute !== computeAvailable
@@ -4308,7 +4333,7 @@ async function main(): Promise<void> {
       last.encoded,
       encodeScene(currentDocument()),
       "next",
-      surfaceComputeAvailable(),
+      webgpu.available,
     );
     const current = (): boolean => run === timelineNextLegRun;
     void surfaceLegVerdicts
@@ -4362,7 +4387,7 @@ async function main(): Promise<void> {
     // The arrivals are authored over the scene as the pass began: an edit
     // since starts a newer pass anyway.
     const base = state;
-    const computeAvailable = surfaceComputeAvailable();
+    const computeAvailable = webgpu.available;
     presetMorphMarksCompute = computeAvailable;
     const values = ui.presetMenuValues();
     const marks = new Map<string, boolean>();
@@ -4586,12 +4611,26 @@ async function main(): Promise<void> {
     if (patchedTimeline) refreshTimelineUi();
   }
 
-  // Push the current soft-slice view state to the scene shader. Shared by
-  // resetFourDView() and the three slice handlers that have a POINT-CLOUD
-  // meaning — on/center/relative-color — each of which mutates a fourDView
-  // slice field and then re-uploads the trio. The fourth, slab thickness
-  // deliberately does not come here: it is surface-tracer-only, and the
-  // cloud's slice has a fixed Gaussian width of its own.
+  /** Push the live 4D view to the Surface slice tracer, unless a capture
+   * owns its uniforms (tickRender's 4D surface branch says why). */
+  function pushSurface4View(): void {
+    if (!surfaceFrames.captureHeld) placeSurfaceSlice();
+  }
+
+  /** The same for a session that starts, whose tracer no capture has yet. */
+  function placeSurfaceSlice(): void {
+    scene.setSurface4View(
+      fourDView.matrix(),
+      // A block's leg can install a system larger than the cloud the slice
+      // fraction is read against; the tracer takes the saved plane itself.
+      fourDView.effectiveSliceCenter(scene.fourDWSupport(), !sliceOutgrewCloud),
+      // Sessions whose fold set breaks segment exactness clamp the slab
+      // thickness to 0 (the row is hidden too).
+      surfaceSession.facts.slabAvailable ? fourDView.sliceThickness : 0,
+      fourDView.sliceAnchor,
+    );
+  }
+
   /**
    * The normalized slice centre every renderer actually draws at: the WORLD
    * hyperplane the view carries, read against THIS session's cloud, or the
@@ -4600,26 +4639,16 @@ async function main(): Promise<void> {
    * untouched — rewriting it would make a reloaded link copy a different
    * document — so the plane lives here, on the display side of the line.
    */
-  /** Push the live 4D view to the Surface slice tracer, unless a capture
-   * owns its uniforms (tickRender's 4D surface branch says why). */
-  function pushSurface4View(): void {
-    if (surfaceFrames.captureHeld) return;
-    scene.setSurface4View(
-      fourDView.matrix(),
-      // A block's leg can install a system larger than the cloud the slice
-      // fraction is read against; the tracer takes the saved plane itself.
-      fourDView.effectiveSliceCenter(scene.fourDWSupport(), !sliceOutgrewCloud),
-      // Sessions whose fold set breaks segment exactness clamp the slab
-      // thickness to 0 (the row is hidden too).
-      surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
-      fourDView.sliceAnchor,
-    );
-  }
-
   function liveSliceCenter(): number {
     return fourDView.effectiveSliceCenter(scene.fourDWSupport());
   }
 
+  // Push the current soft-slice view state to the scene shader. Shared by
+  // resetFourDView() and the three slice handlers that have a POINT-CLOUD
+  // meaning — on/center/relative-color — each of which mutates a fourDView
+  // slice field and then re-uploads the trio. The fourth, slab thickness
+  // deliberately does not come here: it is surface-tracer-only, and the
+  // cloud's slice has a fixed Gaussian width of its own.
   function pushFourDSlice(): void {
     scene.setFourDSlice(
       fourDView.sliceOn,
@@ -5192,8 +5221,8 @@ async function main(): Promise<void> {
     refreshSurfaceLightGuides();
     // Whatever this arrival frames, a fit-intent landing leaves the camera on
     // the explorer's cloud (or a preset's view over it): a forward Surface
-    // entry owes its own fit of the object (surfaceFitOwed).
-    if (request.fit) surfaceFitOwed = true;
+    // entry owes its own fit of the object (SurfaceSession.fitOwed).
+    if (request.fit) surfaceSession.fitOwed = true;
     const presetView = loadHints.takeView(request);
     if (presetView) {
       applyPresetView(presetView);
@@ -5286,104 +5315,6 @@ async function main(): Promise<void> {
       // is already sized for this device (morph-budget.ts).
       morphBudget.note(elapsedMs, request.numPoints);
       applyCloudResult(result, request);
-    },
-  });
-
-  // The surface render's empty-space-skipping grid builder: a worker-side
-  // buildSurfaceGrid whose result the sphere tracer samples to skip provably
-  // empty space. One request per 3D surface-session enter (the session
-  // freezes its DE at start, so nothing invalidates a grid mid-session);
-  // every session boundary re-stamps or cancels the outstanding id, so a late
-  // build can never land on the wrong system. Unlike the cloud there is NO
-  // sync fallback — a lost worker just means gridless (correct, slower)
-  // marching, and the client stays quiet.
-  //
-  // A build that lands while a capture owns the tracer waits here first:
-  // the grid is a live uniform write, and a capture's frame is traced
-  // across many task turns.
-  let pendingSurfaceGrid: { grid: SurfaceGrid; ticket: number } | null = null;
-  // The scene's grid ticket at the outstanding request: the client only
-  // delivers its latest request's build, so this is that build's ticket.
-  let surfaceGridRequestTicket = -1;
-  const applySurfaceGrid = (grid: SurfaceGrid, ticket: number): void => {
-    // A build for a system the scene has since retargeted in place is
-    // refused there (its floors bound the old DE), and changes nothing.
-    if (!scene.setSurfaceGrid(grid, ticket)) return;
-    // The tier loop treats this like any other invalidation: re-preview,
-    // then re-settle — now with the faster march. An in-flight settle
-    // job is superseded the same frame, so its gridless strips never mix
-    // with grid-assisted ones on screen.
-    scene.invalidate();
-  };
-  /**
-   * Request the empty-space grid for `de`, the 3D system the WebGL tracer
-   * has installed or retargeted to, under the scene's current grid ticket;
-   * or cancel the outstanding request where the grid would be invalid (a
-   * lattice session, a balloon shell inside the grid box, or the
-   * `?surfacegrid` refusal). The session entry's request, and a
-   * continuous-motion block's when it ends on the WebGL 3D arm.
-   */
-  function requestSurfaceGridFor(de: SurfaceDE, tiled: boolean): void {
-    const valid =
-      !tiled &&
-      (!state.balloonEcho ||
-        balloonClearsGridBox(
-          buildBalloon(de, state.balloonRadius),
-          surfaceGridSpec(de).halfExtent,
-        ));
-    if (!valid || surfaceGridOverride.refuse) {
-      surfaceGrid.cancel();
-      return;
-    }
-    const document = currentDocument();
-    const meshAssets = customMeshWires(document);
-    const meshBakes = customMeshBakeWires(document);
-    surfaceGridRequestTicket = scene.surfaceGridTicket;
-    surfaceGrid.request(
-      de,
-      surfaceGridOverride.resolution ?? undefined,
-      meshAssets.length > 0 ? meshAssets : undefined,
-      meshBakes.length > 0 ? meshBakes : undefined,
-      // A pinned resolution is explicit: the worker skips its measured
-      // pilot slab and builds exactly this grid, so the pin holds across
-      // boots instead of being re-downshifted from wall-clock jitter.
-      surfaceGridOverride.resolution !== null ? { explicit: true } : undefined,
-    );
-  }
-
-  const surfaceGrid = new SurfaceGridClient({
-    createWorker: (onResult, onError) => {
-      if (typeof Worker === "undefined") return null;
-      const worker = new Worker(
-        new URL("./surface-grid-worker.ts", import.meta.url),
-        { type: "module" },
-      );
-      return createWorkerHost<SurfaceGridRequest, SurfaceGridResult>(
-        worker,
-        onResult,
-        onError,
-        onError,
-      );
-    },
-    onGrid: (grid) => {
-      // A capture owns the tracer's uniforms for the whole of its drain.
-      // Uploading a grid mid-drain keeps the SURFACE identical — the
-      // floors are conservative either way — but changes the
-      // march-step/skip-cap regime (the eroded-detail class) partway down
-      // the frame, so rows traced before the upload sample it differently
-      // from rows traced after. Hold it for the tick that owns the
-      // uniforms again; the export is the only thing waiting on them.
-      if (scene.surfaceCaptureBusy) {
-        pendingSurfaceGrid = { grid, ticket: surfaceGridRequestTicket };
-        return;
-      }
-      applySurfaceGrid(grid, surfaceGridRequestTicket);
-    },
-    onError: (error) => {
-      console.warn(
-        "Surface-grid worker failed; marching without empty-space skipping.",
-        error,
-      );
     },
   });
 
@@ -6969,98 +6900,6 @@ async function main(): Promise<void> {
     // late-thumbnail correction.
     onFirstFrame: () => applyPendingThumbnailPatches("solid"),
   });
-
-  // The surface render session: sphere-trace the attractor as an implicit
-  // surface against the analytic distance estimator. No worker and no
-  // accumulation — buildSurfaceDE is pure math (analytic inverses + a small
-  // seeded bounding probe, a few ms) and the whole "session" is GPU uniforms,
-  // so the render is ready the moment start() returns. The RenderSession
-  // skeleton still buys the choreography every render shares:
-  // exit-on-undo/redo (via applyDecodedSnapshot's switchRenderMode), error →
-  // exit, and the repaint-on-leaving discipline. Like the solid render the DE
-  // is world-space, so the camera stays LIVE.
-
-  // What the running session decided at its start (surface-session-facts.ts).
-  let surfaceFacts = noSurfaceSession();
-
-  // Monotonic token guarding the async shader-compile gate: each
-  // start() takes a fresh one, and a compile promise resolving for a
-  // superseded session (exited, or re-entered with a different system) must
-  // not mark the CURRENT session's first frame or report its progress.
-  let surfaceCompileToken = 0;
-
-  // --- The WebGPU compute path for FOLD 3D surface sessions ---
-  //
-  // The spike's measured verdict on real Iris Xe: the WGSL image kernel
-  // traces mandelboxKifs at ~49µs/ray where the WebGL fragment tracer is
-  // unbounded (>1300µs/ray), compiles in ~0.1-0.3s where the fold GLSL links
-  // in ~25s on Mesa, and its bounded multi-pass dispatch respects the i915
-  // watchdog by construction — so fold sessions PREFER compute when a WebGPU
-  // adapter exists, and the WebGL fragment tracer stays THE fallback
-  // (affine/escape/lens/4D sessions never route here at all). `?surfacegl`
-  // forces the WebGL path (the ?flameperf-style escape hatch); a device
-  // loss sets the one-way "failed" memo and re-enters, which routes the
-  // same system through the WebGL branch — grid build included, since the
-  // compute path skips the grid request on purpose (49µs/ray was measured
-  // gridless; the multi-second fold grid build buys nothing this path
-  // needs — measure before wiring). The block carries its REASON so the
-  // WebGL session's detail token can say why compute passed — "flag" is
-  // the user's own ?surfacegl escape hatch (a deliberate choice needs no
-  // caveat), "unavailable" is a missing adapter, "failed" a create failure
-  // or device loss. Only "failed" is one-way for the page's life (a dead
-  // device never returns — the onLost/settle latches); "unavailable" is
-  // the recoverable class — the GPU process comes up — so the boot ladder
-  // retries before latching it and the session door re-probes a stale
-  // verdict (surface-compute-reprobe.ts, wired below); "flag" is one-way
-  // by choice.
-  const surfaceQuery = new URLSearchParams(window.location.search);
-  // Renderer-only lattice presentation diagnostics. The executable edge
-  // gate sweeps candidate fade/window pairs through these query values; they
-  // never enter AppState, persistence, copied links, undo, or authoring UI.
-  // Invalid/partial pairs fall back to the frozen module policy.
-  const latticePresentationPolicy = (():
-    LatticePresentationPolicy | undefined => {
-    const outerRaw = surfaceQuery.get("latticewindow");
-    const fadeRaw = surfaceQuery.get("latticefade");
-    if (outerRaw === null && fadeRaw === null) return undefined;
-    const outerRadiusMult = outerRaw === null ? NaN : Number(outerRaw);
-    const fadeStartRadiusMult = fadeRaw === null ? NaN : Number(fadeRaw);
-    return Number.isFinite(outerRadiusMult) &&
-      outerRadiusMult >= 1 &&
-      Number.isFinite(fadeStartRadiusMult) &&
-      fadeStartRadiusMult >= 0 &&
-      fadeStartRadiusMult <= outerRadiusMult
-      ? { outerRadiusMult, fadeStartRadiusMult }
-      : undefined;
-  })();
-  let surfaceComputeBlock: SurfaceComputeBlock | null = surfaceQuery.has(
-    "surfacegl",
-  )
-    ? "flag"
-    : null;
-  // When the "unavailable" class was last latched or re-failed (nowMs()),
-  // the session door's re-probe stale gate reads it. 0 never reads as
-  // fresh: a page that never latched has no door probe to make.
-  let surfaceComputeUnavailableAt = 0;
-  // `?surfacecompute` is `?surfacegl`'s mirror: it makes a session PREFER the
-  // compute tracer on the shapes whose routing rule sends them to WebGL. That
-  // is plain affine 3D alone — 4D above symmetry order 1 used to be the other
-  // one, and this flag is how it stopped being: the rule sending it to WebGL
-  // could not be re-measured until the flag existed, and once it could, it
-  // was 12x wrong. The remaining rule is a performance verdict, not a
-  // capability one (`core:"affine"` serves that shape in production already),
-  // so this selects a supported path and never a new one.
-  //
-  // It exists because a routing verdict that cannot be re-measured cannot be
-  // maintained. Without it the two arms are comparable only on the shapes
-  // where they already overlap, so a rule that was right when it was written
-  // can only be confirmed, never overturned. `?surfacegl` WINS if both are
-  // given: a block refuses `surfaceComputeAvailable()` first and this flag
-  // never sees the branch (and the "flag" verdict, unlike "unavailable", is
-  // one-way by choice — the re-probe never overrules the user's own hatch).
-  const surfaceComputeForced = new URLSearchParams(window.location.search).has(
-    "surfacecompute",
-  );
   // `?motionfps=N` — the motion-clip rate override the verification gate
   // uses to record a 2-3 frame clip (see resolveMotionExportFps). The
   // encoder probe and the driver's frame clock read the SAME value, so a
@@ -7078,146 +6917,20 @@ async function main(): Promise<void> {
     const fps = resolveMotionExportFps(motionFpsParam, Number.NaN);
     return Number.isFinite(fps) ? fps : null;
   })();
-  // `?surfacemaxrays=N` stands in for the device's own per-frame ray ceiling
-  // — the ?surfshadewidth-style escape hatch for the sizing that ceiling
-  // drives. A real device only bands an export at 2-4x (~8-32M rays), which
-  // is minutes of tracing to look at; pretending the ceiling is small bands a
-  // CHEAP export the same way, which is what
-  // scripts/surface-export-tile.verify.mjs measures against the untiled arm —
-  // and what turns a field report into an answer.
-  const surfaceComputeMaxRaysFlag = ((): number | null => {
-    const raw = new URLSearchParams(window.location.search).get(
-      "surfacemaxrays",
-    );
-    const n = raw === null ? NaN : Number.parseInt(raw, 10);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  })();
-  // Modern Firefox EXPOSES navigator.gpu while requestAdapter() can still
-  // return null (WebGPU ships progressively per platform), so the sync
-  // supported() gate admits fold-4D entry on the OBJECT alone and the
-  // failure then surfaces as a mid-entry toast + mode exit — a user who
-  // misses the toast just sees no preview ever appear. Probe a real
-  // adapter at boot and latch the same block a failed create() would have
-  // set: the eligibility gate then refuses fold-4D up front with the
-  // honest note, and every compute-preferring shape routes its WebGL
-  // fallback directly instead of through a doomed create(). A session
-  // already mid-entry when the probe lands keeps its own create() verdict
-  // — same end state, narrower window.
-  //
-  // The verdict is the RECOVERABLE class, so the boot probe is a LADDER
-  // (surface-compute-reprobe.ts), not a one-shot: it re-asks a fresh
-  // requestAdapter() on a short doubling backoff before the latch, because
-  // the probe races Chrome's GPU-process initialization and losing the
-  // race was the DEFAULT outcome of a fresh page (measured 6/6 on the AMD
-  // RX 7900 XTX, 2026-10-10 — a silently-WebGL page on a compute-capable
-  // machine). A mid-latch from a create() failure recovers here too: a
-  // ladder success clears an "unavailable" block whatever set it. The
-  // session door's re-probe below covers the stragglers a ladder this
-  // short cannot.
-  //
-  // A probe verdict lands through one of two noters — recovery clears and
-  // re-derives the panel gate, a fresh failure stamps the verdict time the
-  // door's stale gate reads — so the ladder and the door share one answer
-  // instead of duplicating the latch.
-  function noteSurfaceComputeRecovery(): void {
-    if (surfaceComputeBlock === "unavailable") {
-      surfaceComputeBlock = null;
-      refreshSurfaceEligibility();
-    }
-  }
-
-  function noteSurfaceComputeUnavailable(): void {
-    if (surfaceComputeBlock === null) {
-      surfaceComputeBlock = "unavailable";
-      refreshSurfaceEligibility();
-    }
-    if (surfaceComputeBlock === "unavailable") {
-      surfaceComputeUnavailableAt = nowMs();
-    }
-  }
-
-  let bootProbe: Promise<void> = Promise.resolve();
-  if (surfaceComputeBlock === null && SurfaceComputeRenderer.supported()) {
-    bootProbe = probeAdapterWithRetries({
-      probe: () => SurfaceComputeRenderer.probeAdapterFresh(),
-    }).then((ok) => {
-      if (ok) noteSurfaceComputeRecovery();
-      else noteSurfaceComputeUnavailable();
-      glassAdapterAvailable = ok;
-      refreshGlassEligibility();
-    });
-  } else if (glassAdapterAvailable) {
-    bootProbe = probeGlassAdapter();
-  }
+  /** Settled once a graphics card has answered, or has not. */
+  const bootProbe = webgpu.askAtStart();
 
   // How long nextPaint() waits on rAF before starting the work anyway Long
   // enough for a real compositor frame at 60Hz, short enough that a hidden
   // tab's paused rAF costs the export nothing worth noticing.
   const NEXT_PAINT_FALLBACK_MS = 120;
 
-  // Compute is on the table at all — no block latched, an API present. The
-  // escape branch consults this alone (a pure-fold map is always
-  // compute-shaped, and so is a CHAIN of them — the kernel cycles the
-  // list); the 3D IFS branch adds its shape test below. The 4D branch
-  // consults this alone too — EVERY 4D system is compute-shaped,
-  // kaleidoscope included, and the measurement that moved that line is at
-  // the branch itself.
-  function surfaceComputeAvailable(): boolean {
-    return surfaceComputeBlock === null && SurfaceComputeRenderer.supported();
-  }
-
-  // The 3D IFS branch's routing rule (folds, a fold lens, a rig, capacity)
-  // is surfaceComputePreferred's (surface-eligibility.ts): one definition
-  // with the Timeline's leg verdicts, which judge sessions not yet entered.
-  // A live OPTICS wire prefers compute too, checked at the call site where
-  // the session's derived materials exist.
-  function surfaceComputeEligible(de: SurfaceDE, doc = state): boolean {
-    return surfaceComputePreferred(
-      de,
-      doc,
-      surfaceComputeAvailable(),
-      surfaceComputeForced,
-    );
-  }
-
-  /** A FORWARD-ORBIT session's one shade slot: the first active map's
-   * explorer color — the exact pick `setEscapeSystem`'s (and
-   * `setBulbSystem`'s) GLSL packing takes. The bulb gate is single-map, and
-   * an escape CHAIN still shades from one slot: a forward orbit applies
-   * every link in turn and CHOOSES none, so its hit-info reports
-   * `firstChoice = 0` at any chain length and the head link's color is the
-   * one the "By Transform" source can honestly use. */
-  function escapeSlotColor(): Vec3 {
-    return surfaceSlotColors(state.transforms, [
-      surfaceForwardSlot(state.transforms),
-    ])[0];
-  }
-
   /** Why real light cannot draw this scene here, for the panel. */
   function realLightRefusal(): RealLightRefusal | null {
-    if (!surfaceComputeAvailable()) return "webgpu";
+    if (!webgpu.available) return "webgpu";
     if (!surfaceActive()) return null;
-    if (surfaceFacts.realLightFailed) return "failed";
+    if (surfaceSession.facts.realLightFailed) return "failed";
     return scene.surfaceSessionMaterials?.optics === true ? "glass" : null;
-  }
-
-  function escapeSlotMaterials(
-    patternCalibration: SurfaceNativeCalibration,
-  ): SurfaceMaterialSlots | null {
-    return surfaceSlotMaterials(
-      state.transforms,
-      [surfaceForwardSlot(state.transforms)],
-      patternCalibration,
-    );
-  }
-
-  function teardownSurfaceCompute(): void {
-    surfaceFrames.compute.end();
-    surfaceFacts.realLightFailed = false;
-    realLightPixelMs = null;
-    syncClipNotes();
-    scene.exitSurfaceComputeSession();
-    updateSoftwareRendererNote();
   }
 
   // ONE warning element, two possible facts — the boot-time WebGL
@@ -7244,146 +6957,6 @@ async function main(): Promise<void> {
       return;
     }
     ui.setSoftwareRendererNote(null);
-  }
-
-  // The compute path's first-frame gate — the compile gate's twin, one
-  // async resource over: device + pipeline instead of a GLSL link. Same
-  // token discipline, same deferred canvas-guide retirement
-  // rationale (see the GLSL gate below), same failure contract — except
-  // failure here FALLS BACK (memo + re-enter routes the WebGL path)
-  // rather than exiting the mode: the WebGL tracer is the fallback, not
-  // the error state.
-  function beginSurfaceComputeGate(
-    token: number,
-    target: SurfaceComputeAnyTarget,
-    materials: SurfaceMaterialSlots | null,
-  ): void {
-    // Per-slot shading inputs by kind: the IFS sessions (3D and 4D alike)
-    // shade de.maps[j] (the shared slot derivation); the two FORWARD
-    // sessions (escape and bulb) have ONE slot — the active map's color,
-    // trap index 0, the GLSL setEscapeSystem/setBulbSystem shape; a
-    // sphere-inversion session has one slot per GENERATION (its hit-info
-    // reports the word length as firstChoice).
-    let slotColors: Vec3[];
-    let slotTraps: number[];
-    if (isSphereInversionTarget(target)) {
-      const slots = sphereInversionShadeSlots(
-        sphereInversionGenerationSlots(target.de.depth),
-      );
-      slotColors = slots.colors;
-      slotTraps = slots.trapIndices;
-    } else if (isForwardTarget(target)) {
-      slotColors = [escapeSlotColor()];
-      slotTraps = [0];
-    } else if (isMengerTarget(target)) {
-      // The carve family: one slot — the hit-info pins firstChoice 0 (the
-      // carve chooses no map), the forward families' exact shape. The
-      // winning-level trap feeds the palette coordinate like the escape
-      // fraction does.
-      slotColors = [escapeSlotColor()];
-      slotTraps = [0];
-    } else if (isSphairahedronTarget(target)) {
-      // The sphairahedron fold: one slot per FACE — the hit-info's
-      // firstChoice is the fold's last-move face, so "By Transform" wears
-      // one hue per face exactly as the sphere-inversion route wears one
-      // per generation (the same transformColors spread, no authored
-      // colorIndex to honour — the block has no transforms). Each slot's
-      // trap coordinate is its face index over faceCount − 1, the kernel
-      // trap ramp's own normalization shape. Colors and traps do not
-      // depend on the authored finishes, so the derivation runs without
-      // the block — the session arm passes it where materials matter.
-      const shade = sphairahedronShadeSlots(target.de.faceCount);
-      slotColors = shade.colors;
-      slotTraps = shade.trapIndices;
-    } else {
-      slotColors = surfaceSlotColors(
-        state.transforms,
-        ifsShadeSlots(target.de),
-      );
-      slotTraps = surfaceTrapIndices(
-        state.transforms,
-        ifsShadeSlots(target.de),
-      );
-    }
-    SurfaceComputeRenderer.create(
-      target,
-      slotColors,
-      slotTraps,
-      // Material lanes and codegen flags share one session definition.
-      {
-        materials,
-        lighting:
-          sessionLight(state.surface, surfaceFacts.opticsBackend !== undefined)
-            .lighting !== undefined,
-        opticsBackend: surfaceFacts.opticsBackend,
-      },
-    )
-      .then((renderer) => {
-        if (token !== surfaceCompileToken || !surfaceActive()) {
-          renderer.destroy();
-          return;
-        }
-        surfaceFrames.compute.begin(renderer);
-        // What this device can allocate for ONE frame: the scene sizes every
-        // frame it asks for against it — the live pane fits under it, a
-        // capture tiles under it. Only knowable now, since the enters above
-        // all ran while create() was in flight.
-        scene.setSurfaceComputeRayCap(
-          surfaceComputeMaxRaysFlag ?? renderer.maxFrameRays,
-        );
-        // Field-debuggability breadcrumb (the ?surfacegl escape hatch's
-        // counterpart): one line saying which tracer owns this session.
-        console.info(
-          `Surface render: WebGPU compute tracer active${
-            renderer.adapterLabel ? ` (${renderer.adapterLabel})` : ""
-          }.`,
-        );
-        updateSoftwareRendererNote();
-        renderer.onRealLightFailed = () => {
-          if (surfaceFrames.compute.renderer !== renderer) return;
-          surfaceFacts.realLightFailed = true;
-          scene.failSurfaceRealLight();
-          refreshUi();
-        };
-        if (scene.surfaceRealLight)
-          renderer.prepareRealLight(fourDView.sliceThickness > 0);
-        renderer.onLost = () => {
-          if (surfaceFrames.compute.renderer !== renderer) return;
-          console.warn(
-            "Surface compute device lost; re-entering via the WebGL tracer.",
-          );
-          reenterWithoutSurfaceCompute("failed");
-        };
-        refreshGuides();
-        refreshUi();
-        surfaceSession.markFirstFrame();
-        if (surfacePresentationMode === "surface")
-          noteRenderProgress("surface", 1, 1);
-        else notifyRenderSignal();
-        scene.invalidate();
-        surfaceFrames.drawFirst();
-      })
-      .catch((error: unknown) => {
-        if (token !== surfaceCompileToken || !surfaceActive()) {
-          return;
-        }
-        console.warn(
-          "Surface compute unavailable; falling back to the WebGL tracer.",
-          error,
-        );
-        // "unavailable" (no adapter for this context) vs "failed" (device/
-        // pipeline creation died) — the progress row's detail token tells
-        // them apart. An "unavailable" verdict is the recoverable class:
-        // stamp the verdict time the session door's re-probe stale gate
-        // reads (a fresh stamp means the NEXT entry enters directly — the
-        // page just answered this question — and one older than the gate
-        // re-asks before routing). "failed" stays one-way by measurement.
-        reenterWithoutSurfaceCompute(
-          error instanceof SurfaceComputeUnavailableError
-            ? "unavailable"
-            : "failed",
-        );
-      });
   }
 
   /** What a Save-PNG is about to do, resolved once so the modal and the
@@ -7488,7 +7061,7 @@ async function main(): Promise<void> {
           // missing hook.
           surfaceFrames.compute.cancel();
         },
-        ...exportWait.planRenderWait(surfacePresentationMode),
+        ...exportWait.planRenderWait(surfaceSession.mode),
         capture: (run) => surfaceFrames.savePng(scale, run),
       };
     }
@@ -7736,1616 +7309,19 @@ async function main(): Promise<void> {
     });
   }
 
-  // Transform-driven re-entry rebuilds the Surface renderer but remains one
-  // continuous inspection gesture. The start consumes this one-shot before
-  // any routing arm can auto-fit an escape-family bailout ball.
-  let preserveSurfaceCameraOnNextEntry = false;
-  // Whether the camera still frames the explorer's CLOUD rather than the
-  // Surface object, so the next Surface entry whose object is not that
-  // cloud (the escape/bulb/Menger bailout balls, the lattice cell) owes a
-  // fit of its own. A whole-system load's auto-fit frames the cloud — for
-  // a forward map escape-reset debris inside the solid — and sets this; the
-  // entry's fit settles it. Every LATER entry (a Points round trip, a
-  // device-loss fallback, a lighting variant change, Restart) keeps the
-  // camera the user composed: the fit used to run on all of them, so a
-  // zoom or a scaled system was reset on the next switch, and a timeline
-  // keyframe's saved pose lost to it on every playback.
-  let surfaceFitOwed = true;
-
-  /**
-   * Run a Surface session entry with {@link surfaceEntrySystem} in place of
-   * the document's system, when one is set: the entry builds from the
-   * document at every arm, so the override rides the document for exactly
-   * the entry's synchronous span and the document is restored after.
-   * Nothing the entry does later reads the system from the document (the
-   * compile and create continuations check only the token and the mode).
-   */
-  function withSurfaceEntrySystem<T>(enter: () => T): T {
-    const system = surfaceEntrySystem;
-    if (system === null) return enter();
-    const document = state;
-    const entered: AppState = {
-      ...document,
-      transforms: system.transforms,
-      finalTransform: system.finalTransform ?? undefined,
-      symmetry: system.symmetry,
-      shapeTrap: system.shapeTrap ?? undefined,
-      condensationDepthBand: system.condensationDepthBand ?? undefined,
-    };
-    state = entered;
-    try {
-      return enter();
-    } finally {
-      state =
-        state === entered
-          ? document
-          : {
-              ...state,
-              transforms: document.transforms,
-              finalTransform: document.finalTransform,
-              symmetry: document.symmetry,
-              shapeTrap: document.shapeTrap,
-              condensationDepthBand: document.condensationDepthBand,
-            };
-    }
-  }
-
-  const surfaceSessionDeps: RenderSessionDeps<never> = {
-    start: () => {
-      surfaceOpenedBy = openedBy;
-      const exactGlass = surfacePresentationMode === "glass";
-      const preserveCamera =
-        exactGlass || preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
-      if (exactGlass && !surfaceComputeAvailable()) {
-        refuseRenderer(GLASS_WEBGPU_REASON);
-        queueMicrotask(() => surfaceSession.exit());
-        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
-      }
-      preserveSurfaceCameraOnNextEntry = false;
-      surfaceFacts = newSurfaceSession(state);
-      // Re-run the shared document gate at the session door. The button has
-      // already used this answer, but timeline/isolation restores and
-      // mid-session document changes can bypass the button. In particular a
-      // scheduled document whose inverse analysis fails must never fall
-      // through to an escape renderer that ignores B.
-      const sessionEligibility = surfaceEligibilityOf(
-        exactGlass ? { ...state, shapeTrap: null, tiling: null } : state,
-        { computeAvailable: surfaceComputeAvailable() },
-      );
-      if (sessionEligibility.status === "ineligible") {
-        refuseRenderer(
-          `Surface is unavailable: ${sessionEligibility.note ?? "this document has no supported surface estimator"}.`,
-        );
-        queueMicrotask(() => surfaceSession.exit());
-        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
-      }
-      // Nobody asked for the wait: a scene that opens by itself does not begin
-      // many minutes of WebGL. Whoever presses Surface does.
-      if (
-        openedBy !== null &&
-        !surfaceComputeAvailable() &&
-        surfaceTakesMinutesOnWebgl(state, sessionEligibility.kind)
-      ) {
-        refuseRenderer(
-          "Without WebGPU this scene takes many minutes to draw. Press Surface to start.",
-        );
-        queueMicrotask(() => surfaceSession.exit());
-        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
-      }
-      // The chain twist, resolved once at the session door — the escape
-      // arms read its verdict (skip tiling/trap the eligibility refused,
-      // pass the block into the builders); the IFS arms ignore it (the
-      // dormant disclosure rode the eligibility note). A w-bearing twist
-      // lifts the SESSION to the 4D arm even on a flat document — the
-      // twist's w extension makes the SET 4D — so the dimension split
-      // below reads `twistIs4D` beside the scene's own flatness.
-      const twistGate = chainTwistGate(state.chainTwist);
-      const twistLive = twistGate.verdict === "live";
-      const twistIs4D =
-        twistLive &&
-        state.chainTwist !== undefined &&
-        twistWIsNonTrivial(state.chainTwist);
-      // Resolve the finite reflection group exactly once at the session
-      // door. Both engines receive this same canonical record; neither
-      // renderer is allowed to re-derive roots or interpret the authored
-      // group independently. Finite tiling feeds the outer Balloon wrapper;
-      // only the infinite lattice lacks the enclosing ball it needs.
-      // The lattice arm resolves ONLY after the relevant DE exists: h =
-      // cellScale * R derives from the estimator's certified radius, and
-      // which radius is the authority depends on the arm (visible for the
-      // inverse descents, bounding for the forward orbits). resolveTiling
-      // THROWS for a lattice block without that radius, so each arm below
-      // resolves against its own DE — never here, where no DE exists yet.
-      const surfaceTilingSpec = exactGlass ? undefined : state.tiling;
-      if (
-        surfaceTilingSpec &&
-        isLatticeTilingSpec(surfaceTilingSpec) &&
-        state.balloonEcho
-      ) {
-        refuseRenderer(
-          "Lattice tiling is unavailable with Balloon: the infinite set has no finite enclosing ball. Choose finite reflections or turn Balloon off.",
-        );
-        queueMicrotask(() => surfaceSession.exit());
-        return { post: () => {}, terminate: () => teardownSurfaceCompute() };
-      }
-      // Session replacement can arrive from a previously ballooned scene.
-      // Clear that stored/material arm before either tiled system installer
-      // runs; otherwise its deliberate simultaneous-composition guard would
-      // mistake stale renderer state for this (already validated) document.
-      if (surfaceTilingSpec) {
-        scene.setSurfaceBalloon(false, state.balloonRadius);
-      }
-      // Set when this session routes to the WebGPU compute path — fold 3D,
-      // escape, ifs4 and bulb kinds alike — the gate below then awaits
-      // device + pipeline instead of the GLSL link.
-      let computeTarget: SurfaceComputeAnyTarget | null = null;
-      // Resolve the authored tiling block against ONE arm's estimator
-      // authority radius — the exact rule the shader wrappers and packers
-      // enforce (a lattice block resolved against a different radius
-      // throws at pack). Each arm calls this with its own authority after
-      // its DE exists; finite blocks ignore the radius.
-      const resolveSurfaceTiling = (radius: number): ResolvedTiling | null => {
-        const resolved = resolveTiling(
-          surfaceTilingSpec,
-          radius,
-          latticePresentationPolicy,
-        );
-        surfaceFacts.latticePresentation =
-          resolved && isResolvedLatticeTiling(resolved)
-            ? resolved.presentation
-            : null;
-        return resolved;
-      };
-      // The session-level clip pose: an authored clip WITHOUT a pose is
-      // placed on the measured chamber content (chamber-content.ts) so the
-      // trim is actually visible — the canned catalog shapes are unit-sized
-      // at the origin, while the chamber content of every shipped system
-      // sits 0.4-1.6 units out, so an unposed clip overlaps nothing and the
-      // frame renders empty. FORWARD systems get the bailout ball's
-      // {origin, boundingRadius} fit instead: their chaos game samples
-      // escape-reset debris, not the set, and the set fills the ball. The
-      // authored document keeps the unposed clip; an authored pose wins.
-      const poseTilingForSession = (
-        raw: ResolvedTiling | null,
-        forward: boolean,
-        radius: number,
-        fourD: boolean,
-      ): ResolvedTiling | null => {
-        if (!raw) return null;
-        const fit = forward
-          ? { center: [0, 0, 0] as Vec3, radius }
-          : chamberContentFit(
-              state.transforms,
-              state.finalTransform ?? null,
-              raw,
-              fourD,
-              state.symmetry,
-              state.schedule ?? null,
-            );
-        return poseTilingForContent(raw, fit);
-      };
-      // The lattice camera fit: target the CANONICAL CELL around the
-      // origin, never the global lattice (docs/tiling-contract.md's
-      // camera paragraph) — the explorer's cloud fit frames the untiled
-      // attractor, which sits far inside the window and opens the session
-      // staring at the middle of the floor.
-      const fitLatticeCamera = (
-        tiling: ResolvedLatticeTiling,
-        fourD: boolean,
-      ): void => {
-        if (preserveCamera) return;
-        surfaceFitOwed = false;
-        cameraTween.fitToBounds(
-          latticeCameraFitBounds(tiling.h, tiling.radius, fourD),
-          { fov: scene.camera.fov, aspect: scene.camera.aspect },
-        );
-      };
-      // The forward arms' camera fit: glide out to frame the session's
-      // bounding ball of radius `r` about the origin (the escape, bulb,
-      // 4D-chain and Menger arms, whose explorer cloud is escape-reset
-      // debris inside the solid). ONE definition for all four — they each
-      // restated this box, and each gated it on the same preserve flag.
-      const fitBallCamera = (r: number): void => {
-        surfaceFacts.forwardRadius = r;
-        refreshSurfaceLightGuides();
-        if (preserveCamera) return;
-        surfaceFitOwed = false;
-        cameraTween.fitToBounds(
-          {
-            minX: -r,
-            maxX: r,
-            minY: -r,
-            maxY: r,
-            minZ: -r,
-            maxZ: r,
-            minR: 0,
-            maxR: r,
-          },
-          { fov: scene.camera.fov, aspect: scene.camera.aspect },
-        );
-      };
-      // The session's authored materials, gated (null = classic+none) —
-      // assigned by the same routing arms that build the DE (every arm,
-      // the 4D chain's included — it shipped one review round without its
-      // assignment, an authored head finish rendering classic there
-      // alone), then applied once at the common tail below
-      // (scene.setSurfaceMaterials) and handed to the compute gate. ONE
-      // derivation per enter, three readers. No initializer: every path
-      // to a read assigns first, and tsc's definite-assignment analysis
-      // is what PROVES a future arm cannot fall through to the tail
-      // classic-by-omission — the exact shape of the bug the initializer
-      // would hide.
-      let sessionMaterials: SurfaceMaterialSlots | null;
-      // A grid the PREVIOUS session parked behind a capture must not greet
-      // this one either: a surface→surface restart
-      // (restartSurfaceRender — the balloon toggle's path) re-enters
-      // without ever running deactivate, so its boundary clear can't
-      // cover this door.
-      pendingSurfaceGrid = null;
-      try {
-        if (
-          sessionEligibility.kind === "sphereInversion" ||
-          sessionEligibility.kind === "sphereInversion4"
-        ) {
-          // A SPHERE-INVERSION block: the scene's subject, replacing the
-          // transform system (whose kaleidoscope, final lens and finishes
-          // stay dormant — the gate's note says so). The door above has
-          // already refused a refused block, tiling, a shape trap and, with
-          // no fragment arm, a missing compute adapter, so this arm reads the
-          // gate's kind rather than re-classifying. Balloon is the session
-          // half of the refusal.
-          const balloonRefusal = sphereInversionSessionRefusal({
-            balloonEcho: !exactGlass && state.balloonEcho,
-          });
-          if (balloonRefusal) {
-            ui.flashToast(balloonRefusal);
-            queueMicrotask(() => surfaceSession.exit());
-            return {
-              post: () => {},
-              terminate: () => teardownSurfaceCompute(),
-            };
-          }
-          const resolution = resolveSphereInversion(state.sphereInversion!);
-          if (!resolution.ok) {
-            throw new Error(resolution.reasons.join("; "));
-          }
-          const construction = resolution.construction;
-          const fourD = construction.dim === 4;
-          // null exactly when the WebGL arm can draw this construction: 4D
-          // and any block past the arm's caps are compute-only, and the
-          // phrase is the gate's own so the toast below cannot restate it.
-          const computeOnlySubject =
-            sphereInversionComputeOnlySubject(construction);
-          // CONSTRUCTION FIXED AT CREATE: the kernel tables pack from this
-          // DE once, and a block edit restarts the session
-          // (syncSphereInversionSurfaceSession).
-          const de = fourD
-            ? buildSphereInversionDE4(construction)
-            : buildSphereInversionDE(construction);
-          surfaceFacts.sphereInversion = construction;
-          surfaceFacts.is4D = fourD;
-          // The block's materials, keyed on GENERATION (the hit
-          // attribution), and the glass backend — decided ONCE here, never
-          // re-routed mid-session (a block edit restarts the session). The
-          // admission is the panel note's own answer; refused glass shades
-          // opaque and the gate note says why. The optical radius is the
-          // estimator's origin-centred bounding radius, the ball the look
-          // gate's transport measured against.
-          const authored = state.sphereInversion!;
-          sessionMaterials = sphereInversionShadeSlots(
-            sphereInversionGenerationSlots(de.depth),
-            exactGlass ? sphereInversionGlassMaterials(authored) : authored,
-            de.boundingRadius,
-            exactGlass,
-          ).materials;
-          surfaceFacts.opticsBackend =
-            sessionMaterials?.optics === true ? "sphereInversion" : undefined;
-          ui.setSurfaceSessionKind("sphereInversion");
-          surfaceFacts.blankNotice = () => {
-            ui.flashToast(
-              "This sphere-inversion scene rendered almost nothing — fewer than one ray in a thousand hit it. Try a larger seed, or a camera closer to the generators.",
-            );
-          };
-          const R = de.boundingRadius;
-          if (fourD) {
-            // Thickness is held at zero (SPHERE_INVERSION_SLAB_REFUSAL,
-            // disclosed on the row); the packer throws on any other value.
-            surfaceFacts.slabAvailable = false;
-            ui.setFourDSlabAvailable(false, "sphereInversion");
-          }
-          if (surfaceComputeAvailable()) {
-            computeTarget = {
-              kind: fourD ? "sphereInversion4" : "sphereInversion",
-              de,
-              groundPlane: state.groundPlane,
-            };
-            scene.enterSurfaceComputeSphereInversionSession(
-              fourD,
-              state.groundPlane,
-              R,
-              de.depth,
-            );
-            if (fourD) {
-              scene.setSurface4View(
-                fourDView.matrix(),
-                liveSliceCenter(),
-                0,
-                fourDView.sliceAnchor,
-              );
-            }
-          } else if (computeOnlySubject) {
-            // Reachable only through mid-session compute loss: the gate
-            // refuses ENTRY without compute while this construction has no
-            // fragment arm. Never hand the session to a WebGL tracer — it
-            // would draw the transform system instead of the block.
-            ui.flashToast(
-              `Surface render stopped: ${computeOnlySubject} need WebGPU compute, which just became unavailable.`,
-            );
-            queueMicrotask(() => surfaceSession.exit());
-          } else {
-            // ?surfacegl, no adapter or a device loss in 3D: the
-            // SURFACE_SPHERE_INVERSION fragment arm, the WGSL core's GLSL
-            // twin over the same table wire and generation slots. The branch
-            // above already sent every construction the arm cannot hold, so
-            // what arrives here fits its block by that one decision; the
-            // guard states the half of it a reader checks first.
-            if (fourD) {
-              throw new Error(
-                "sphere-inversion fragment arm is 3D only; 4D is compute-only",
-              );
-            }
-            surfaceFacts.webglDetail = surfaceWebglDetail({
-              computeShaped: true,
-              supported: SurfaceComputeRenderer.supported(),
-              block: surfaceComputeBlock,
-            });
-            const slots = sphereInversionShadeSlots(
-              sphereInversionGenerationSlots(de.depth),
-            );
-            // One material for every generation: the arm reads slot 0 for
-            // the shared lanes, so one slot carries it under the 24-slot
-            // material cap at any depth.
-            if (sessionMaterials) {
-              sessionMaterials = {
-                ...sessionMaterials,
-                slots: sessionMaterials.slots.slice(0, 1),
-              };
-            }
-            scene.setSphereInversionSystem(de, slots.colors);
-          }
-          // No camera refit: the forward families glide out to their
-          // bailout ball because their explorer cloud is escape-reset
-          // debris inside the solid, but a sphere-inversion Points cloud is
-          // an exact boundary sample of this same set, so the explorer's
-          // framing already fits the object. Fitting the enclosing ball
-          // instead opened the oct6 pearls at a quarter of the pane.
-          surfaceGrid.cancel();
-        } else if (
-          sessionEligibility.kind === "menger" ||
-          sessionEligibility.kind === "menger4"
-        ) {
-          // A MENGER-CARVE block: the scene's subject, replacing the
-          // transform system (whose kaleidoscope, final lens, finishes and
-          // any chain twist stay dormant — the gate's note says so). The
-          // door above has already refused a refused block, tiling and a
-          // shape trap, so this arm reads the gate's kind rather than
-          // re-classifying. Balloon is the session half of the refusal; the
-          // 4D slab is held at zero (the packer throws on any other value).
-          const balloonRefusal = state.balloonEcho
-            ? MENGER_BALLOON_REFUSAL
-            : null;
-          if (balloonRefusal) {
-            ui.flashToast(balloonRefusal);
-            queueMicrotask(() => surfaceSession.exit());
-            return {
-              post: () => {},
-              terminate: () => teardownSurfaceCompute(),
-            };
-          }
-          const mengerBlock = state.mengerTwist!;
-          const mengerResolution = resolveMengerTwist(mengerBlock);
-          if (!mengerResolution.ok) {
-            throw new Error(mengerResolution.reasons.join("; "));
-          }
-          const mengerConstruction = mengerResolution.construction;
-          const menger4D = mengerConstruction.dim === 4;
-          // A block edit restarts the session (the panel's edit-timing
-          // contract); a continuous-motion block swaps the carve in place,
-          // since nothing of it compiles in. Built per dimension so the
-          // compute target's kind/DE pairing narrows.
-          const mengerDe3 = menger4D ? null : buildMengerDE(mengerConstruction);
-          const mengerDe4 = menger4D
-            ? buildMengerDE4(mengerConstruction)
-            : null;
-          const mengerDe = (mengerDe3 ?? mengerDe4)!;
-          surfaceFacts.is4D = menger4D;
-          surfaceFacts.blockKind = menger4D ? "menger4" : "menger";
-          // The transforms are dormant (the gate's note), so the session is
-          // classic: null — no finish/pattern/optics slot is derived from a
-          // system the render does not draw.
-          sessionMaterials = null;
-          ui.setSurfaceSessionKind("menger");
-          // No empty-set notice: the enclosing box contributes its own
-          // surface at every setting (menger-de.ts's NO MEMBERSHIP HOLE
-          // paragraph), so the family has no blank-frame signal to fire.
-          if (menger4D) {
-            // Thickness is held at zero (MENGER_SLAB_REFUSAL, disclosed on
-            // the row); the packer throws on any other value.
-            surfaceFacts.slabAvailable = false;
-            ui.setFourDSlabAvailable(false, "menger");
-          }
-          const mengerR = mengerDe.boundingRadius;
-          if (surfaceComputeAvailable()) {
-            computeTarget = surfaceComputeSwapTarget(
-              mengerDe3 !== null
-                ? { kind: "menger", de: mengerDe3 }
-                : { kind: "menger4", de: mengerDe4! },
-              {
-                balloon: false,
-                groundPlane: state.groundPlane,
-                shapeTrap: null,
-              },
-            );
-            scene.enterSurfaceComputeMengerSession(
-              menger4D,
-              state.groundPlane,
-              mengerR,
-              mengerDe.maxDepth,
-            );
-            if (menger4D) {
-              scene.setSurface4View(
-                fourDView.matrix(),
-                liveSliceCenter(),
-                0,
-                fourDView.sliceAnchor,
-              );
-            }
-          } else if (menger4D) {
-            // Reachable only through mid-session compute loss: the gate
-            // refuses ENTRY without compute while no 4D fragment arm
-            // exists (the escape4 verdict one family over).
-            ui.flashToast(
-              "Surface render stopped: the 4D hyper-Menger needs WebGPU compute, which just became unavailable.",
-            );
-            queueMicrotask(() => surfaceSession.exit());
-          } else {
-            // ?surfacegl, no adapter or a device loss in 3D: the
-            // SURFACE_MENGER fragment arm, the WGSL core's GLSL twin.
-            surfaceFacts.webglDetail = surfaceWebglDetail({
-              computeShaped: true,
-              supported: SurfaceComputeRenderer.supported(),
-              block: surfaceComputeBlock,
-            });
-            scene.setMengerSystem(
-              mengerDe3 ?? buildMengerDE(mengerConstruction),
-              escapeSlotColor(),
-            );
-          }
-          // The explorer camera was framed on the placeholder transforms'
-          // cloud — for this family the session frames the construction's
-          // own box ball instead (the forward arms' glide, whose cloud is
-          // escape-reset debris inside the solid for the same reason).
-          fitBallCamera(mengerR);
-          surfaceGrid.cancel();
-        } else if (
-          sessionEligibility.kind === "sphairahedron" ||
-          sessionEligibility.kind === "sphairahedron4"
-        ) {
-          // A SPHAIRAHEDRON block: the scene's subject, replacing the
-          // transform system (whose kaleidoscope, final lens and finishes
-          // stay dormant — the gate's note says so). The door above has
-          // already refused a refused block, tiling and a shape trap, so
-          // this arm reads the gate's kind rather than re-classifying.
-          // Balloon is the session half of the refusal; the 4D slab is
-          // held at zero (the packer throws on any other value).
-          const balloonRefusal = sphairahedronSessionRefusal({
-            balloonEcho: state.balloonEcho,
-          });
-          if (balloonRefusal) {
-            ui.flashToast(balloonRefusal);
-            queueMicrotask(() => surfaceSession.exit());
-            return {
-              post: () => {},
-              terminate: () => teardownSurfaceCompute(),
-            };
-          }
-          const resolution = resolveSphairahedron(state.sphairahedron!);
-          if (!resolution.ok) {
-            throw new Error(resolution.reasons.join("; "));
-          }
-          const construction = resolution.construction;
-          const fourD = construction.dim === 4;
-          // CONSTRUCTION FIXED AT CREATE: the face/term/piece tables pack
-          // from this DE once, and a block edit restarts the session
-          // (syncSphairahedronSurfaceSession). Built per dimension so the
-          // compute target's kind/DE pairing narrows.
-          const de3 = fourD ? null : buildSphairahedronDE(construction);
-          const de4 = fourD ? buildSphairahedronDE4(construction) : null;
-          const de = (de3 ?? de4)!;
-          surfaceFacts.sphairahedron = construction;
-          surfaceFacts.is4D = fourD;
-          // The transforms are dormant (the gate's note), so nothing is
-          // derived from them — the session's materials ride the block's OWN
-          // per-face finishes (sphairahedronShadeSlots), null when the field
-          // is absent or every face is classic: the classic kernels,
-          // byte-identically.
-          const shade = sphairahedronShadeSlots(
-            de.faceCount,
-            state.sphairahedron,
-          );
-          sessionMaterials = shade.materials;
-          ui.setSurfaceSessionKind("sphairahedron");
-          if (fourD) {
-            // Thickness is held at zero (SPHAIRAHEDRON_SLAB_REFUSAL,
-            // disclosed on the row); the packer throws on any other value.
-            surfaceFacts.slabAvailable = false;
-            ui.setFourDSlabAvailable(false, "sphairahedron");
-          }
-          const R = de.boundingRadius;
-          const faceColors = shade.colors;
-          if (surfaceComputeAvailable()) {
-            computeTarget =
-              de3 !== null
-                ? {
-                    kind: "sphairahedron",
-                    de: de3,
-                    groundPlane: state.groundPlane,
-                  }
-                : {
-                    kind: "sphairahedron4",
-                    de: de4!,
-                    groundPlane: state.groundPlane,
-                  };
-            scene.enterSurfaceComputeSphairahedronSession(
-              fourD,
-              state.groundPlane,
-              de.boundCenter,
-              R,
-              de.foldCap,
-            );
-            if (fourD) {
-              scene.setSurface4View(
-                fourDView.matrix(),
-                liveSliceCenter(),
-                0,
-                fourDView.sliceAnchor,
-              );
-            }
-          } else {
-            // ?surfacegl, no adapter or a device loss in 3D: the
-            // SURFACE_SPHAIRA fragment arm, the WGSL core's GLSL twin over
-            // the same table wire and per-face slots. The arm's caps cover
-            // every shipped construction (the per-construction limit asked,
-            // never assumed) — past them the construction is compute-only,
-            // and mid-session loss exits with the gate's toast.
-            if (fourD) {
-              throw new Error(
-                "sphairahedron fragment arm is 3D only; 4D is compute-only",
-              );
-            }
-            const armLimit = sphairahedronFragmentArmLimit({
-              faceCount: de.faceCount,
-              termCount: de.termCount,
-              pieceCount: de.pieceCount,
-            });
-            if (armLimit !== null) {
-              ui.flashToast(
-                `Surface render stopped: this sphairahedron (past the ${armLimit} cap) needs WebGPU compute, which just became unavailable.`,
-              );
-              queueMicrotask(() => surfaceSession.exit());
-            } else {
-              surfaceFacts.webglDetail = surfaceWebglDetail({
-                computeShaped: true,
-                supported: SurfaceComputeRenderer.supported(),
-                block: surfaceComputeBlock,
-              });
-              scene.setSphairahedronSystem(
-                de3 ?? buildSphairahedronDE(construction),
-                faceColors,
-              );
-            }
-          }
-          // No camera refit: the explorer's Points cloud is an exact
-          // boundary sample of this same set (the inverse-iteration walk),
-          // so the explorer's framing already fits the object — the
-          // sphere-inversion arm's rationale, one family over.
-          surfaceGrid.cancel();
-        } else if (
-          // The SCENE's dimension (scene-dimension.ts), which a
-          // sphere-inversion block decides — the arm above takes every
-          // routable block, so this reads the transforms' flatness here.
-          scenePartsAreNonFlat(
-            state.transforms,
-            state.finalTransform ?? null,
-            state.symmetry,
-            // Surface never draws the plotted-point lift (scene-dimension.ts).
-            null,
-            state.sphereInversion,
-            state.mengerTwist,
-            state.sphairahedron,
-          ) ||
-          // The chain twist's w extension makes the SET 4D even on a
-          // flat document — the 4D chain's SO(4) rows are the only
-          // estimator that can apply it, so a flat escape document
-          // carrying one lifts to this arm (the eligibility derivation
-          // made the same call and routed kind escape4; a refused or
-          // dormant twist never reaches here live).
-          (twistIs4D &&
-            analyzeEscapeSystem(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-            ).status === "eligible")
-        ) {
-          // A 4D system: the w = sliceCenter cross-section (or slab) of the
-          // rotor-posed attractor. Rotor + slice are LIVE per frame
-          // (tickRender pushes them every tick): unlike flame/solid-4D's
-          // frozen pose snapshot — frozen there because a pose change
-          // invalidates their whole accumulation — the surface recomputes
-          // every pixel every frame, so the 4D pose stays exactly as live as
-          // the camera. The document's kaleidoscope rides into the DE: the 4D
-          // descent sweeps its sectors — w-planes and twists included — so
-          // the surfaced set is the plotted set. The 4D kind PREFERS the
-          // compute renderer (the affine4 kernel core; rotor/slice ride every
-          // frame spec); the fragment tracer is the fallback arm (?surfacegl
-          // / no adapter / device loss).
-          surfaceFacts.is4D = true;
-          if (
-            analyzeSurfaceSystem4(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.schedule ?? null,
-              state.symmetry,
-              state.condensationDepthBand,
-            ).status === "ineligible"
-          ) {
-            // The 4D IFS gate refused, so the FORWARD-ORBIT complement one
-            // dimension up — `analyzeEscapeSystem4`'s chain of
-            // non-contracting folds and quaternion squares. The 3D branch
-            // below reads the two gates in exactly this order for exactly
-            // this reason; there is no 4D Mandelbulb arm beside it, because a
-            // triplex power has no fourth component (bulb-de.ts's model
-            // refusal, which the 4D escape gate inherits by refusing a bulb
-            // LINK).
-            //
-            // COMPUTE-ONLY, and by the shipped precedent rather than a
-            // shortcut: the fragment 4D tracer carries no fold GLSL and an
-            // escape chain is fold-shaped by nature — so, exactly like a
-            // fold-shaped 4D session, entry is refused when compute is
-            // unavailable rather than handed to a tracer that cannot render
-            // it.
-            const de = buildEscapeDE4(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-              // The chain twist rides the document: the eligibility gate
-              // already refused a refused block, a dormant one is absent
-              // here, and a live one's SO(4) rows compose into the 4D
-              // wire. The session skips tiling/trap when it is live (the
-              // refusals below), mirroring the 3D arm.
-              twistLive ? (state.chainTwist ?? null) : null,
-            );
-            // Lattice: the forward chain's marching ball is the
-            // estimator authority (escape4's packer pins the same radius);
-            // the clip pose is the bailout ball's. A live twist refuses
-            // tiling — the eligibility's combination policy, which the
-            // session honors by not posing a clip at all.
-            const surfaceTiling = twistLive
-              ? null
-              : poseTilingForSession(
-                  resolveSurfaceTiling(de.boundingRadius),
-                  true,
-                  de.boundingRadius,
-                  true,
-                );
-            if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
-              fitLatticeCamera(surfaceTiling, true);
-            }
-            // The head link's finish, exactly as the 3D escape/bulb arms
-            // take it: the 4D chain's kernels leave firstChoice at 0 too,
-            // so slot 0 is the whole wire one dimension up. This arm
-            // shipped without the assignment for one review round — an
-            // authored head finish rendered classic on a 4D chain alone.
-            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
-            ui.setSurfaceSessionKind("escape");
-            surfaceFacts.blockKind = "escape4";
-            // A forward orbit cannot thread a segment, so there is no
-            // slab at any thickness (escape-de-4d.ts's NO SLAB
-            // paragraph) — the panel row disables with its own reason on
-            // the tooltip (the session kind routes it): the cover that
-            // answers the IFS descent's nonlinear folds cannot reach
-            // here, because a forward orbit has no branch enumeration to
-            // sample the segment through.
-            surfaceFacts.slabAvailable = false;
-            ui.setFourDSlabAvailable(false);
-            surfaceFacts.blankNotice = () => {
-              ui.flashToast(
-                "This 4D chain rendered almost nothing — fewer than one ray in a thousand hit it. Its escape-time set may be empty, too thin to see, or missed by this w-slice; try another slice, or a smaller weight or scale on one of the links.",
-              );
-            };
-            if (surfaceComputeAvailable()) {
-              // The 3D escape arm's trap wiring, one dimension up — the
-              // channel's 4D half is this ONE core (no fragment mirror
-              // exists by design). A live twist refuses the trap (the
-              // eligibility's combination policy), so the target
-              // carries none.
-              computeTarget = surfaceComputeSwapTarget(
-                { kind: "escape4", de },
-                {
-                  balloon: false,
-                  groundPlane: state.groundPlane,
-                  shapeTrap: twistLive ? null : (state.shapeTrap ?? null),
-                  tiling: surfaceTiling ?? undefined,
-                },
-              );
-              scene.enterSurfaceComputeEscape4Session(
-                state.groundPlane,
-                de.boundingRadius,
-                twistLive ? null : (state.shapeTrap ?? null),
-              );
-              scene.setSurface4View(
-                fourDView.matrix(),
-                liveSliceCenter(),
-                0,
-                fourDView.sliceAnchor,
-              );
-              surfaceGrid.cancel();
-              // The explorer cloud of a non-contracting 4D system is the
-              // same escape-reset debris the 3D branch frames away from,
-              // and it sits inside the solid for the same reason.
-              fitBallCamera(de.boundingRadius);
-            } else {
-              // The fold-4D refusal's wording, one family over — reachable
-              // only through mid-session compute loss, since the
-              // eligibility gate refuses ENTRY without compute.
-              ui.flashToast(
-                "Surface render stopped: 4D escape-time chains need WebGPU compute, which just became unavailable.",
-              );
-              queueMicrotask(() => surfaceSession.exit());
-            }
-          } else {
-            const de = buildSurfaceDE4(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-              {
-                condensationDepthBand: state.condensationDepthBand,
-                schedule: state.schedule ?? null,
-              },
-            );
-            // Lattice: the shared origin-visible authority remains the 4D
-            // descent's FULL visible radius
-            // estimator authority (never the slice-adjusted one), the
-            // camera frames the canonical cell, not the lattice, and the
-            // clip pose is measured from the folded 4D content.
-            const originVisibleRadius = surfaceOriginVisibleRadius(de);
-            const surfaceTiling = poseTilingForSession(
-              resolveSurfaceTiling(originVisibleRadius),
-              false,
-              originVisibleRadius,
-              true,
-            );
-            if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
-              fitLatticeCamera(surfaceTiling, true);
-            }
-            sessionMaterials = surfaceSlotMaterials(
-              state.transforms,
-              ifsShadeSlots(de),
-              de.patternCalibration,
-            );
-            // An IFS-shaped 4D session — the balloon's live shape one
-            // dimension up, so its rows stay reachable.
-            ui.setSurfaceSessionKind("ifs");
-            surfaceFacts.blockKind = "ifs4";
-            // The slice-thickness slider is live wherever the slab is
-            // SOUND: boxfold/affine systems take the exact segment path,
-            // and nonlinear fold sets (spherefold/mandelbox, recursive or
-            // in the final lens) are answered by the bounded midpoint
-            // cover the compute kernels and the CPU oracle share. Under a
-            // FINITE reflection group the slab composes: the wall split
-            // for segment-exact fold sets, and the split-plus-cover
-            // composition (each folded piece covered at its own midpoints)
-            // for the nonlinear ones. The lattice arm, a swirl final, and
-            // condensation each refuse, and each names itself in the
-            // panel's reason.
-            surfaceFacts.slabAvailable =
-              slabSupported4(de) &&
-              (surfaceTiling === null ||
-                !isResolvedLatticeTiling(surfaceTiling));
-            ui.setFourDSlabAvailable(
-              surfaceFacts.slabAvailable,
-              surfaceTiling
-                ? isResolvedLatticeTiling(surfaceTiling)
-                  ? "tiling"
-                  : surfaceFacts.slabAvailable
-                    ? null
-                    : de.foldFinal?.foldKind === SURFACE_LENS_SWIRL
-                      ? "swirl"
-                      : "condensation"
-                : de.foldFinal?.foldKind === SURFACE_LENS_SWIRL
-                  ? "swirl"
-                  : de.condensation !== undefined
-                    ? "condensation"
-                    : null,
-            );
-            // Routing by MEASURED verdict: PLAIN 4D prefers compute, EVERY 4D
-            // SESSION PREFERS COMPUTE, kaleidoscope included. The fragment 4D
-            // tracer is the fallback arm (`?surfacegl` / no adapter / device
-            // loss), which is the 3D fold/escape arrangement one dimension
-            // up.
-            //
-            // MEASURED 2026-08-17 on real Iris Xe (TGL GT2) through
-            // ANGLE/Mesa, 1024x640, identity rotor, centred slice,
-            // production build, one FRESH session per cell, both arms
-            // FORCED so neither is the routing rule measuring itself:
-            //
-            //   node scripts/slice-cliff.probe.mjs <url> --display=:0 \
-            //     --arm=both --scenes=<plain4|kaleido4> --slices=0 --settle=1
-            //
-            //   plain4   (3 maps, order 1)          WebGL  11.5s  compute 3.0s
-            //   kaleido4 (2 maps, order 6, twist 1) WebGL 637.5s  compute 53.1s
-            //
-            // THE ORDER-6 ROW IS WHY THIS LINE MOVED. It used to read WebGL
-            // 147s against compute 179s — a 1.2x for the fragment arm that
-            // sat inside its own run-to-run spread (147/444/604/637s at
-            // nominally identical conditions, because the strip pump's cost
-            // evidence starts class-pessimistic and ratchets off the job's
-            // own measurements, so an expensive scene's total is
-            // path-dependent), so the rule stood on a null result. A
-            // later pass found the compute arm's hit-shade sizer asking for a
-            // batch width that was its own cost model's attribution pivot
-            // rather than anything about the scene, and fixing that took the
-            // compute row to 53.1s. That is 2.8x faster than the FASTEST run
-            // the fragment arm has ever recorded here and 12x this cell's,
-            // with a ~5% run-to-run spread against a 4x one — no longer a
-            // null result in either magnitude or repeatability. First frame
-            // moves the same way: 0.21s against 4.86s.
-            //
-            // Both arms settle the SAME picture: 8 supersampling passes at
-            // `subPixelSample`'s offsets, which `scene.ts`'s strip pump and
-            // `surface-compute.ts` share by import, and
-            // `scripts/surface-4d.verify.mjs` step (e) holds them to an
-            // object-mask IoU on BOTH scenes.
-            //
-            // FOLD-shaped 4D systems remain compute-ONLY rather than
-            // compute-PREFERRING: the fragment 4D tracer carries no fold GLSL
-            // (deliberately — the 3D fold GLSL already sits at Mesa's link
-            // cliff, and a 243-branch 4D body there would be unshippable), so
-            // there is no fragment arm to fall back to. That is the one thing
-            // `foldShaped4` still decides here. At order > 1 the DE's own
-            // superlinear order cost (x13.5 per query at order 6 on the CPU
-            // oracle, matched on the GPU, and paid identically by BOTH arms)
-            // is disclosed by the honest progress row, never a refusal —
-            // which is why the kaleido4 row is still tens of seconds after a
-            // 12x.
-            //
-            // `?surfacegl` is the escape hatch that keeps this
-            // re-measurable: rerun the two commands before changing this
-            // line.
-            const foldShaped4 =
-              deHasFolds4(de) ||
-              (de.foldFinal !== null &&
-                de.foldFinal.foldKind !== SURFACE_LENS_SWIRL);
-            if (surfaceComputeAvailable()) {
-              // No GLSL system upload — the enter twin owns the session
-              // resets, and the live view flows through setSurface4View into
-              // the scene state every frame spec re-reads. The balloon and
-              // the floor lift with the session, and their precedence is the
-              // 3D compute arm's — the two never compile together, and the
-              // balloon wins.
-              const groundPlane4 = state.groundPlane && !state.balloonEcho;
-              computeTarget = surfaceComputeSwapTarget(
-                { kind: "ifs4", de },
-                {
-                  balloon: state.balloonEcho,
-                  groundPlane: groundPlane4,
-                  shapeTrap: null,
-                  tiling: surfaceTiling ?? undefined,
-                },
-              );
-              scene.enterSurfaceCompute4Session(
-                de,
-                state.balloonEcho,
-                groundPlane4,
-              );
-              // The GLSL 4D tracer is not this session's renderer: clear
-              // any previous GLSL session's closed-solid stamp, so the
-              // tail's materials install cannot compile a signed query
-              // over a material that carries no condensation shapes.
-            } else if (foldShaped4) {
-              // Reachable only through mid-session compute loss (device
-              // loss / create failure re-enter this routing with the block
-              // latched) — the eligibility gate refuses fold-4D ENTRY when
-              // compute is unavailable. There is no tracer that can render
-              // this session: exit the mode with the reason rather than
-              // hand a fold-blind tracer the wrong object. Deferred a tick
-              // exactly like the build-failure fallback below — enter()
-              // stores the handle only after start() returns, and exit()
-              // has to see it.
-              ui.flashToast(
-                "Surface render stopped: 4D folds need WebGPU compute, which just became unavailable.",
-              );
-              queueMicrotask(() => surfaceSession.exit());
-            } else {
-              // The WebGL session says why compute passed. Every 4D system is
-              // compute-shaped, so this arm is always an explanation owed —
-              // except for the deliberate `?surfacegl` flag, which
-              // `surfaceWebglDetail` returns null for on its own.
-              surfaceFacts.webglDetail = surfaceWebglDetail({
-                computeShaped: true,
-                supported: SurfaceComputeRenderer.supported(),
-                block: surfaceComputeBlock,
-              });
-              scene.setSurfaceSystem4(
-                de,
-                surfaceSlotColors(state.transforms, ifsShadeSlots(de)),
-                surfaceTrapIndices(state.transforms, ifsShadeSlots(de)),
-                surfaceTiling,
-              );
-            }
-            scene.setSurface4View(
-              fourDView.matrix(),
-              liveSliceCenter(),
-              surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
-              fourDView.sliceAnchor,
-            );
-            // No grid for the 4D surface (the live rotor/slice would
-            // invalidate one per frame) — and a still-building 3D grid from
-            // a previous session must not land mid-4D-session.
-            surfaceGrid.cancel();
-          }
-        } else if (
-          analyzeSurfaceSystem(
-            state.transforms,
-            state.finalTransform ?? null,
-            state.schedule ?? null,
-            state.symmetry,
-            state.condensationDepthBand,
-          ).status === "ineligible"
-        ) {
-          // The IFS gate refused — so one of the two FORWARD-ORBIT
-          // complements (the escape-time folds, or the Mandelbulb). Neither
-          // map has an attractor to descend onto; each has an escape-time
-          // set whose boundary Surface marches by iterating the map FORWARD
-          // from every query, and that is what the mode renders for them.
-          // Both kinds PREFER the compute renderer like every fold-shaped
-          // session (the kernels' forward-orbit cores); the
-          // SURFACE_ESCAPE/SURFACE_BULB GLSL variants are the fallback arms
-          // (?surfacegl / no adapter / device loss). No grid for either —
-          // the empty-space chain's validity argument is IFS-specific. The
-          // order of the two tests below MATTERS only in the sense that the
-          // gates are disjoint by construction (a pure fold is not a pure
-          // triplex power), so it reads as the eligibility function's own
-          // order and nothing more.
-          surfaceFacts.is4D = false;
-          // Both shapes are compute-shaped — compute is their home, so a
-          // WebGL session says why it passed (null for the deliberate
-          // ?surfacegl flag).
-          const forwardWebglDetail = (): void => {
-            surfaceFacts.webglDetail = surfaceWebglDetail({
-              computeShaped: true,
-              supported: SurfaceComputeRenderer.supported(),
-              block: surfaceComputeBlock,
-            });
-          };
-          // Neither forward session ever takes the balloon (measured for
-          // the folds and for the bulb alike: a filled solid's interior
-          // reaches the ball center, so its echo swallows the camera —
-          // scene.ts nulls the ball and renders plain), so their compute
-          // preference stands regardless of the shared toggle, and the
-          // panel hides the rows outright rather than leaving them
-          // visible-but-inert (ui.setSurfaceSessionKind).
-          //
-          // The GROUND PLANE survives where the balloon degenerates, for
-          // both — and since neither balloons there is no precedence to
-          // resolve here, unlike the IFS compute arm below.
-          let R: number;
-          if (
-            analyzeEscapeSystem(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-            ).status === "eligible"
-          ) {
-            ui.setSurfaceSessionKind("escape");
-            surfaceFacts.blockKind = "escape";
-            const de = buildEscapeDE(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-              // The chain twist rides the document (the eligibility gate
-              // already refused a refused block and routed a w-bearing
-              // one to the 4D arm, so a live twist here is w-free).
-              twistLive ? (state.chainTwist ?? null) : null,
-            );
-            // Lattice: the forward chain's bailout marching ball is the
-            // estimator authority; the clip pose is the bailout ball's.
-            // A live twist refuses tiling — the eligibility's combination
-            // policy, which the session honors by not posing a clip.
-            const surfaceTiling = twistLive
-              ? null
-              : poseTilingForSession(
-                  resolveSurfaceTiling(de.boundingRadius),
-                  true,
-                  de.boundingRadius,
-                  false,
-                );
-            if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
-              fitLatticeCamera(surfaceTiling, false);
-            }
-            R = de.boundingRadius;
-            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
-            // The gate admits shapes whose non-escaping set is EMPTY, and
-            // this mode then draws a background gradient with a live
-            // progress row and nothing anywhere saying why — the same
-            // silent-failure class as a blanked lens settle. A chain whose
-            // composite expands too hard escapes on its first pass
-            // everywhere: `mbox2 pre-scale 4`, `boxfold6 x3`, and a lone
-            // spherefold at any weight (which this covers too). Armed here,
-            // where the chain length is known; FIRED by the settle, on the
-            // evidence below.
-            surfaceFacts.blankNotice = () => {
-              ui.flashToast(
-                de.links.length > 1
-                  ? // The chain admits POWER links, and the wording
-                    // follows ("weight or scale", not "fold weight"): a
-                    // triplex power carries no fold weight, and its SCALE is
-                    // the knob that matters. Deliberately no cross-family
-                    // special case beyond that — the closed-form stiffness
-                    // bound that would have named the offending link fires
-                    // across a whole range that measurably renders
-                    // (escape-de.ts's POWER LINKS paragraph), which is the
-                    // blank notice's own second-cut lesson.
-                    "This chain rendered almost nothing — fewer than one ray in a thousand hit it. Its escape-time set may be empty or too thin to see; try a smaller weight or scale on one of the links."
-                  : "This fold rendered almost nothing — fewer than one ray in a thousand hit it. Its escape-time set may be empty or too thin to see; try a smaller fold weight or scale.",
-              );
-            };
-            if (surfaceComputeAvailable()) {
-              // The shape-trap channel — create-time geometry on the
-              // target (the kernels bake the SDF), the live pose block
-              // riding every frame spec off the scene's stored
-              // document block. A live twist refuses the trap (the
-              // eligibility's combination policy), so the target
-              // carries none.
-              computeTarget = surfaceComputeSwapTarget(
-                { kind: "escape", de },
-                {
-                  balloon: false,
-                  groundPlane: state.groundPlane,
-                  shapeTrap: twistLive ? null : (state.shapeTrap ?? null),
-                  tiling: surfaceTiling ?? undefined,
-                },
-              );
-              scene.enterSurfaceComputeEscapeSession(
-                state.groundPlane,
-                de.boundingRadius,
-                twistLive ? null : (state.shapeTrap ?? null),
-              );
-            } else {
-              forwardWebglDetail();
-              scene.setEscapeSystem(
-                de,
-                escapeSlotColor(),
-                twistLive ? null : (state.shapeTrap ?? null),
-                surfaceTiling,
-              );
-            }
-          } else {
-            // The Mandelbulb — the escape arm one formula over.
-            // buildBulbDE throws on a system analyzeBulbSystem refuses,
-            // which the eligibility gate has already excluded; the outer
-            // catch is the backstop either way.
-            ui.setSurfaceSessionKind("bulb");
-            surfaceFacts.blockKind = "bulb";
-            surfaceFacts.blankNotice = () => {
-              ui.flashToast(
-                "This power rendered almost nothing — fewer than one ray in a thousand hit it. Try a smaller scale on the map.",
-              );
-            };
-            const de = buildBulbDE(
-              state.transforms,
-              state.finalTransform ?? null,
-              state.symmetry,
-              twistLive ? (state.chainTwist ?? null) : null,
-            );
-            // Lattice: the bulb's query-space marching ball is the
-            // estimator authority; the clip pose is the bailout ball's.
-            const surfaceTiling = poseTilingForSession(
-              resolveSurfaceTiling(de.boundingRadius),
-              true,
-              de.boundingRadius,
-              false,
-            );
-            if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
-              fitLatticeCamera(surfaceTiling, false);
-            }
-            sessionMaterials = escapeSlotMaterials(de.patternCalibration);
-            // NOT the orbit bailout: the bulb's marching ball is its own
-            // query-space bound, the one number every radius here wants.
-            R = de.boundingRadius;
-            if (surfaceComputeAvailable()) {
-              // The escape arm's trap wiring, one formula over.
-              computeTarget = surfaceComputeSwapTarget(
-                { kind: "bulb", de },
-                {
-                  balloon: false,
-                  groundPlane: state.groundPlane,
-                  shapeTrap: state.shapeTrap ?? null,
-                  tiling: surfaceTiling ?? undefined,
-                },
-              );
-              scene.enterSurfaceComputeBulbSession(
-                state.groundPlane,
-                de.boundingRadius,
-                state.shapeTrap ?? null,
-              );
-            } else {
-              forwardWebglDetail();
-              scene.setBulbSystem(
-                de,
-                escapeSlotColor(),
-                state.shapeTrap ?? null,
-                surfaceTiling,
-              );
-            }
-          }
-          surfaceGrid.cancel();
-          // The explorer camera was framed on the chaos game's cloud —
-          // for a non-contracting map that is escape-reset debris near
-          // the origin, which sits INSIDE the escape-time solid: the
-          // session would open on a featureless interior wall. Glide out
-          // to frame the bailout ball instead; the user dives back in
-          // from a view that shows the object. (Exactly as true of the
-          // Mandelbulb, whose chaos-game cloud is the same debris and
-          // whose solid likewise contains the origin — measured 100% of a
-          // 0.1R neighbourhood of the centre interior.)
-          fitBallCamera(R);
-        } else {
-          surfaceFacts.is4D = false;
-          // An ordinary IFS session — the balloon's live shape, so its
-          // controls stay reachable (subject to the 4D/off gates elsewhere).
-          ui.setSurfaceSessionKind("ifs");
-          surfaceFacts.blockKind = "ifs";
-          const de = buildSurfaceDE(
-            state.transforms,
-            state.finalTransform ?? null,
-            state.symmetry,
-            {
-              condensationDepthBand: state.condensationDepthBand,
-              schedule: state.schedule ?? null,
-            },
-          );
-          // Lattice: the 3D descent's certified origin-visible radius restores
-          // a plain tight ball's bound-centre offset; final lenses already
-          // carry that offset in visibleBoundingRadius. The camera frames the
-          // canonical cell, and the clip pose is measured from the folded 3D
-          // content.
-          const originVisibleRadius = surfaceOriginVisibleRadius(de);
-          const surfaceTiling = poseTilingForSession(
-            resolveSurfaceTiling(originVisibleRadius),
-            false,
-            originVisibleRadius,
-            false,
-          );
-          if (surfaceTiling && isResolvedLatticeTiling(surfaceTiling)) {
-            fitLatticeCamera(surfaceTiling, false);
-          }
-          // The 3D FOLD core's transport is a MEASURED refusal on real
-          // hardware: a fold transport invocation exceeds the kernel
-          // driver's GPU-job timeout at every budget that exercises the
-          // work-list (the width-12 frontier's dynamic indexing spills to
-          // scratch inside the transport's deep call nesting — the
-          // kernel-confirmed GPU-job reset, every attempt, `ring gfx
-          // timeout`), so a fold session renders classic, disclosed,
-          // until the spill is fixed or a per-invocation time bound
-          // exists. The affine ladder carries no frontier and is
-          // measured OK, as is the 4D pair (fold4 included — its
-          // frontier does not spill under the transport's nesting).
-          sessionMaterials = surfaceSlotMaterials(
-            state.transforms,
-            ifsShadeSlots(de),
-            de.patternCalibration,
-          );
-          const compute =
-            surfaceComputeAvailable() && surfaceComputeEligible(de);
-          surfaceFacts.computeForRealLight =
-            compute &&
-            !surfaceComputeEligible(de, setSurfaceRealLight(state, undefined));
-          if (compute) {
-            // The WebGPU compute path: no GLSL system upload — the fold
-            // variant must never compile here (its ~25s Mesa link and the
-            // kernel-confirmed i915 preemption hang at entry are what this
-            // path removes) — and no grid request: the kernel marches
-            // gridless by decision (49µs/ray was measured without it; the
-            // fallback re-enter requests one when it routes the WebGL
-            // branch). Balloon sessions PREFER compute (the kernels carry
-            // the inverted-union wrapper; the GLSL arm remains the
-            // ?surfacegl/no-adapter fallback): the flag on the target
-            // compiles the wrapper, and the scene stores the same value at
-            // enterSurfaceComputeSession so every frame spec attaches the
-            // live balloon block — state.balloonEcho is the one source both
-            // reads come from, at the same moment. The balloon's
-            // grid-validity rule therefore has NOTHING to gate on this
-            // route: no core in surface-de-gpu.ts reads a grid in either
-            // dimension, so a compute balloon session is gridless for the
-            // reason every compute session is, not for the balloon's. The
-            // rule reaches these systems only through the fallback re-enter
-            // below (?surfacegl / no adapter / device loss).
-            //
-            // The ground plane yields to an active balloon: the two never
-            // compile together (surface-de-gpu.ts's groundPlane+balloon
-            // codegen throw), so this is the one place both reads resolve
-            // down to a single flag, at the same moment — fed to both the
-            // compute target and the scene's stored intent below.
-            const groundPlane = state.groundPlane && !state.balloonEcho;
-            computeTarget = surfaceComputeSwapTarget(
-              { kind: "ifs", de },
-              {
-                balloon: state.balloonEcho,
-                groundPlane,
-                shapeTrap: null,
-                tiling: surfaceTiling ?? undefined,
-              },
-            );
-            scene.enterSurfaceComputeSession(
-              de,
-              state.balloonEcho,
-              groundPlane,
-              surfaceTiling,
-            );
-          } else {
-            // This session runs the WebGL tracer — the progress row says why
-            // compute passed, when it did (null for affine systems and the
-            // ?surfacegl flag: deliberate choices).
-            surfaceFacts.webglDetail = surfaceWebglDetail({
-              computeShaped: deHasFolds(de) || de.foldFinal !== null,
-              supported: SurfaceComputeRenderer.supported(),
-              block: surfaceComputeBlock,
-            });
-            scene.setSurfaceSystem(
-              de,
-              surfaceSlotColors(state.transforms, ifsShadeSlots(de)),
-              surfaceTrapIndices(state.transforms, ifsShadeSlots(de)),
-              surfaceTiling,
-            );
-            // Kick the empty-space grid build. Async and optional: the
-            // session renders gridless until it lands, and a superseding
-            // session boundary drops it by id.
-            //
-            // In balloon mode it is CONDITIONAL (re-opening the balloon's
-            // earlier blanket refusal): the grid's floors bound the FRACTAL
-            // alone, not the union, and the shell can be nearer than any
-            // floor admits — but exactly while the shell CLEARS the grid box
-            // those floors are valid again, which the rest state satisfies on
-            // every measured system and both inflation regimes fail. This is
-            // the REQUEST half of that decision and it is asked ONCE, at the
-            // entry radius: a built grid stays valid at every radius the
-            // predicate admits, so a radius sweep re-answers only the
-            // per-frame enable (scene.setSurfaceBalloonRadius -> the
-            // uGridEnabled write), never this. `surfaceGridSpec`'s halfExtent
-            // is resolution-independent (visibleBoundingRadius * 1.03), so a
-            // worker downshift cannot move the predicate under the decision
-            // made here. The cancel keeps the session-boundary invariant
-            // (re-stamp or cancel the outstanding id) so an earlier enter's
-            // in-flight build can't land in a session that refused one.
-            //
-            // The disclosed cost of asking once: a session ENTERED
-            // mid-inflation marches gridless for its whole life, even
-            // once the radius settles back to rest. That is the cheap
-            // direction (gridless is correct, only slower) and it is
-            // barely reachable — the shipped radius is the rest one, the
-            // balloon checkbox re-enters the session, and the Inflate
-            // sweep starts from rest rather than being entered from.
-            // A lattice session never requests a grid: the empty-space
-            // chain's floors bound the ATTRACTOR inside the cube, but the
-            // rendered content is the infinite mirrored lattice, which
-            // repeats beyond any box — the floors would bound nothing.
-            requestSurfaceGridFor(de, Boolean(surfaceTiling));
-          }
-        }
-        // The surface balloon — lifted to 4D as well, so no dimension gate
-        // here any more. This stores the live on/rMult pair (the compute
-        // frame specs and both fragment tracers' uniforms derive from it);
-        // the scene's own gate is what keeps it off where there is no ball to
-        // certify against — a forward-orbit session in either dimension nulls
-        // that ball, because a filled solid's echo swallows the camera. On
-        // the compute route the fragment materials stay untouched by the
-        // session, so the uniform write is inert until a fallback re-enter
-        // compiles one.
-        if (!exactGlass && state.balloonEcho) syncBalloonPaletteToScene();
-        scene.setSurfaceBalloon(
-          !exactGlass && state.balloonEcho,
-          state.balloonRadius,
-        );
-        // The session's authored materials — the arms' gated derivation
-        // applied once for both engines: the fragment materials' lanes +
-        // defines (inert until a WebGL session draws them) and the compute
-        // frame specs' disclosure both read the scene's stored value; the
-        // compute renderer's own copy rides create() below. null (a classic
-        // document) keeps every program literally today's text.
-        scene.setSurfaceMaterials(sessionMaterials);
-        // The ground plane — lifted to 4D likewise. This stores the live
-        // intent; the scene's own gate keeps it off under the balloon variant
-        // (the pack layer force-drops the plane define when the balloon
-        // lands) and re-asserts it per install, so this needs no `&&
-        // !state.balloonEcho`.
-        scene.setSurfaceGroundPlane(state.groundPlane);
-        // Lighting/color settings + (when the colorSource needs one) the
-        // ramp LUT: pushed at entry so a fresh session reflects the
-        // persisted SurfaceParams; the control-spec effects keep them live
-        // from there.
-        syncSurfaceSettleSamples();
-        scene.setSurfaceParams(state.surface);
-        const lut = surfaceColorLUT(state);
-        if (lut) scene.setSurfaceColorLUT(lut);
-        // Gate the first frame on the tracer's program compile: the
-        // fold-frontier variant links in ~25s on desktop Mesa (worse on
-        // mobile drivers), and drawing before it is ready would spend that
-        // stall INSIDE a frame with the main thread blocked. compileAsync
-        // uses KHR_parallel_shader_compile where available; meanwhile
-        // animate() keeps showing the live explorer — the same startup-gap
-        // choreography as the flame/solid workers' first frame. Both the
-        // completion and the render-complete signal (which holding shows /
-        // timeline render keyframes depart on) wait for it.
-        const token = ++surfaceCompileToken;
-        if (computeTarget) {
-          beginSurfaceComputeGate(token, computeTarget, sessionMaterials);
-          return {
-            post: () => {},
-            terminate: () => {
-              // Session boundary (exit or re-enter): the renderer, its
-              // in-flight frames, and the presentation flags die with the
-              // handle — RenderSession calls this before any new start().
-              teardownSurfaceCompute();
-            },
-          };
-        }
-        scene
-          .compileSurfaceMaterial()
-          .then(() => {
-            if (token !== surfaceCompileToken) return;
-            if (!surfaceActive()) return;
-            // compileAsync resolves on compile COMPLETION, not success —
-            // prove the program draws before declaring the session live
-            // (a crashed driver compiler reports only at first use).
-            if (!scene.probeSurfaceProgram()) {
-              throw new Error("surface tracer program failed to link");
-            }
-            // Now that the tracer is about to take over the canvas, retire
-            // its guide presentation. The panel selection remains authored
-            // UI state; selectedBox() independently gates hit-testing outside
-            // flat Points. Deferred to HERE because rebuilding guides
-            // re-links their programs, and on drivers that serialize compiles
-            // (Mesa) the gated explorer's next frame would join the queue
-            // BEHIND the multi-second fold compile.
-            refreshGuides();
-            refreshUi();
-            surfaceSession.markFirstFrame();
-            noteRenderProgress("surface", 1, 1);
-            scene.invalidate();
-            surfaceFrames.drawFirst();
-          })
-          .catch((error: unknown) => {
-            if (token !== surfaceCompileToken) return;
-            if (!surfaceActive()) return;
-            console.error(
-              "Surface tracer failed to compile; returning to explorer.",
-              error,
-            );
-            showRenderError("Surface could not start in this browser.");
-            surfaceSession.exit();
-          });
-      } catch (error) {
-        // Unreachable while the segmented control's gate tracks
-        // analyzeSurfaceSystem, but a build failure must fall back to the
-        // explorer rather than strand the mode (the flame/solid
-        // worker-error contract). Deferred a tick: enter() only stores the
-        // handle after start() returns, and exit() has to see it.
-        console.error(
-          "Surface render failed to build; returning to explorer.",
-          error,
-        );
-        showRenderError();
-        queueMicrotask(() => surfaceSession.exit());
-      }
-      // GLSL sessions have nothing compute-scoped, but a compute route
-      // that THREW after enterSurfaceComputeSession lands here too — the
-      // teardown (idempotent, a no-op for pure-GLSL sessions) clears the
-      // scene's compute flag either way.
-      return { post: () => {}, terminate: () => teardownSurfaceCompute() };
-    },
-    clearNotes: () => {
-      // The adjacent Surface eligibility note is DOCUMENT-derived, not
-      // session-scoped — refreshSurfaceEligibility owns it, so there is
-      // nothing here to clear on exit.
-    },
-    resetProgress: () => {
-      // Instant render, but the flag must never carry stale-true across
-      // sessions, like the flame/solid resets.
-      renderComplete[surfacePresentationMode] = false;
-      renderCoverage[surfacePresentationMode] = 0; // ...and its fraction form, like the flame/solid resets.
-    },
-    activate: () => {
-      // The compile gate keeps the explorer image up until the tracer is
-      // ready, but Surface already owns canvas input. Hide guide presentation
-      // immediately without rebuilding it: updateGuides disposes/re-links
-      // materials, whose compilation would queue behind the fold program on
-      // serializing drivers. The gate's resolution performs that retirement;
-      // the panel selection itself survives throughout.
-      surfaceFrames.reset();
-      state = setRenderMode(state, surfacePresentationMode);
-      scene.setSurfaceDisplayActive(true);
-      scene.setGuidesVisible(false);
-      trackAutoBackground(); // see the flame session's activate
-      refreshUi();
-      // The render-complete signal — the budget-met event a holding
-      // collection show or timeline render keyframe departs on — fires
-      // when the compile gate in start() resolves and marks the first
-      // frame, not here: the DE upload is instant, but the tracer program
-      // may still be linking.
-      if (surfaceSession.hasFirstFrame && surfacePresentationMode === "surface")
-        noteRenderProgress("surface", 1, 1);
-    },
-    deactivate: () => {
-      scene.setSurfaceDisplayActive(false);
-      // The 4D flag dies with the session (tickRender's surface branch is
-      // unreachable once the mode resets, but stale-true costs nothing to
-      // preclude). So do in-flight settle/preview strip jobs — nothing steps
-      // them outside this mode, and a stale planner must not greet the next
-      // session.
-      scene.abandonSurfaceSettle();
-      scene.abandonSurfacePreview();
-      // Progress is pose state, not document state — a dead session's
-      // percent must not greet the next one. Neither must its backend
-      // detail token.
-      ui.setSurfaceProgress(null);
-      if (surfacePresentationMode === "glass") ui.glass.setProgress("");
-      // A grid still building for this session is nobody's business once the
-      // session ends — drop it so its late arrival can't touch the next
-      // mode's frame. The next 3D session's request supersedes by id anyway;
-      // this just keeps settle() honest for the offline exporter.
-      surfaceGrid.cancel();
-      // ...and one that already LANDED but parked behind a capture dies
-      // with the session too: tickRender applies whatever is parked in ANY
-      // later surface session — AFTER that session's own grid clear — so a
-      // stale park would hand e.g. a balloon session the fold grid the
-      // balloon's own gridless rule exists to keep away from the shell.
-      pendingSurfaceGrid = null;
-      surfaceFacts = noSurfaceSession();
-      ui.setFourDSlabAvailable(true);
-      // A dead session's shape must not greet the next one — the same
-      // "session-scoped progress/detail, not document state" reset every
-      // other routing flag on this line gets.
-      ui.setSurfaceSessionKind(null);
-      // Reset only the mode this session owns — see the flame session's
-      // deactivate for why this is not a blind write.
-      if (surfaceActive()) {
-        state = setRenderMode(state, "points");
-        surfacePresentationMode = "surface";
-        trackAutoBackground(); // see the flame session's deactivate
-        // Repaint the explorer over the last traced frame: the tracer shares
-        // the one canvas and the same render-on-demand gate.
-        scene.invalidate();
-      }
-      dropStalePendingThumbnails(); // see the flame session's deactivate
-      refreshGuides();
-      refreshUi();
-      // A parked offline export's early-exit wake — see the flame
-      // session's deactivate.
-      notifyRenderSignal();
-    },
-    // The surface twin of the flame session's late-thumbnail
-    // correction. This session's first frame is its TRACER coming up — the
-    // compile gate resolving, or the compute renderer's create — so a
-    // re-capture reads whatever has presented by then, which is exactly the
-    // rule captureThumbnail("surface") already follows for a save made here:
-    // the last traced frame if there is one, the honest explorer render if
-    // there is not.
-    onFirstFrame: () => {
-      applyPendingThumbnailPatches(surfacePresentationMode);
-      if (!surfaceOpenedBy?.tip) return;
-      ui.flashReason(surfaceOpenedBy.tip);
-      surfaceOpenedBy.tip = null;
-    },
-  };
-  // Every entry runs under an entering leg's departure system, when one is
-  // set (withSurfaceEntrySystem).
-  const surfaceSession = new RenderSession<never>({
-    ...surfaceSessionDeps,
-    start: () => withSurfaceEntrySystem(surfaceSessionDeps.start),
-  });
-
-  // The one path into a Surface session, and the "unavailable" class's
-  // second recovery lever: when the block still reads "unavailable" and
-  // the verdict is stale (surfaceComputeReprobeDue), the entry awaits ONE
-  // fresh probe before the routing decision — a page that lost the boot
-  // probe's race against Chrome's GPU-process init recovers on its first
-  // Surface click instead of needing a reload. A failed re-probe re-stamps
-  // the verdict time (throttling the next door), a success clears the
-  // block through the boot ladder's noter. The verdict-gate exclusions are
-  // the policy's own: "flag" is the user's explicit ?surfacegl, "failed"
-  // is a dead device that never returns, and a verdict stamped moments ago
-  // is fresh evidence (the create-failure and settle/device-loss re-enters
-  // below ride this and enter directly, exactly as they did).
-  //
-  // A pending re-probe is SUPERSEDED, not queued: any newer
-  // enterSurfaceSession call or any switchRenderMode bumps the token, and
-  // the continuation also re-checks the render mode it was kicked from —
-  // so a user who clicks Flame mid-probe never gets yanked into Surface
-  // when the probe lands, and an exit back to Points (renderMode changed)
-  // cancels the pending entry the same way. The probe itself is one fast
-  // requestAdapter round-trip: imperceptible when the GPU process is up,
-  // and fast-failing when the adapter genuinely does not exist.
-  let surfaceReprobeToken = 0;
-  /** The re-probe token a deferred Surface entry waits on, or null. While it
-   * is still the live token, the entry is coming: the session door has
-   * already consumed a timeline leg's mode hint, but the mode stays Points
-   * until the probe lands, so tickRender's points-mode release must leave a
-   * timeline hold on that entry standing, and an offline export parks on it
-   * (the timeline export's renderParked). */
-  let surfaceEntryProbe: number | null = null;
-
-  /** Whether a Surface entry waits on such a probe right now. */
-  function surfaceEntryPending(): boolean {
-    return surfaceEntryProbe === surfaceReprobeToken;
-  }
-
   /** Whether automatic motion leaves the view on screen alone: a renderer is
    * about to open with it, or a link brought it and nobody has moved it. */
   function viewWaits(): boolean {
-    return openedLink.holdsView || loadHints.viewWaits || surfaceEntryPending();
+    return (
+      openedLink.holdsView || loadHints.viewWaits || surfaceSession.opening
+    );
   }
 
   /** The renderer on screen, or the one on its way there. */
   function rendererShown(): RenderMode {
     return (
-      loadHints.mode ?? (surfaceEntryPending() ? "surface" : state.renderMode)
+      loadHints.mode ?? (surfaceSession.opening ? "surface" : state.renderMode)
     );
-  }
-
-  function enterSurfaceSession(): void {
-    const token = ++surfaceReprobeToken;
-    if (
-      surfaceComputeReprobeDue({
-        block: surfaceComputeBlock,
-        supported: SurfaceComputeRenderer.supported(),
-        unavailableAt: surfaceComputeUnavailableAt,
-        now: nowMs(),
-      })
-    ) {
-      const kickMode = state.renderMode;
-      const kickedBy = openedBy;
-      surfaceEntryProbe = token;
-      void SurfaceComputeRenderer.probeAdapterFresh().then((ok) => {
-        try {
-          if (surfaceEntryProbe === token) surfaceEntryProbe = null;
-          if (token !== surfaceReprobeToken) return;
-          if (state.renderMode !== kickMode) return;
-          if (ok) noteSurfaceComputeRecovery();
-          else surfaceComputeUnavailableAt = nowMs();
-          openedBy = kickedBy;
-          surfaceSession.enter();
-        } finally {
-          openedBy = null;
-          // An offline export parked on this deferred entry re-checks its
-          // park: the entry has happened, or it was superseded and nothing
-          // else may signal.
-          notifyRenderSignal();
-        }
-      });
-      return;
-    }
-    surfaceSession.enter();
-  }
-
-  /** The session's WebGPU renderer failed: enter again without one. A scene
-   * that opened by itself still does, so the start may refuse the wait. */
-  function reenterWithoutSurfaceCompute(block: SurfaceComputeBlock): void {
-    surfaceComputeBlock = block;
-    if (block === "unavailable") surfaceComputeUnavailableAt = nowMs();
-    openedBy = surfaceOpenedBy;
-    enterSurfaceSession();
-    openedBy = null;
   }
 
   // Glass shares the staged first-frame gate, with one owner of its GPU
@@ -9414,7 +7390,7 @@ async function main(): Promise<void> {
         (error: unknown) => {
           if (glassFlight !== flight) return;
           failGlass(error);
-          void probeGlassAdapter();
+          void webgpu.askForGlass();
         },
       );
       return {
@@ -9428,13 +7404,13 @@ async function main(): Promise<void> {
     },
     activate: () => {
       state = setRenderMode(state, "glass");
-      if (surfaceFitOwed) {
+      if (surfaceSession.fitOwed) {
         const formula = glassView.formulaFor(state);
         if (formula) {
           const fit = glassGrid(formula.ball, glassPose(), state.glass);
           const [x, y, z] = fit.center;
           const radius = fit.bound;
-          surfaceFitOwed = false;
+          surfaceSession.fitOwed = false;
           cameraTween.fitToBounds(
             {
               minX: x - radius,
@@ -9804,22 +7780,11 @@ async function main(): Promise<void> {
     }
   }
 
-  /** What opens the renderer being entered when nobody pressed its button: the
-   * link that asks for it, or a ready-made scene, whose tip is said with the
-   * first picture. */
-  interface Opener {
-    by: "link" | "readyMade";
-    tip: string | null;
-  }
-  let openedBy: Opener | null = null;
-  /** The same for the Surface session on screen. */
-  let surfaceOpenedBy: Opener | null = null;
-
   /** Say why a renderer does not open. Whoever opened a link pressed nothing,
    * so they are also told what asked. */
-  function refuseRenderer(reason: string): void {
+  function refuseRenderer(reason: string, opener: Opener | null = null): void {
     ui.flashReason(
-      openedBy?.by === "link"
+      opener?.by === "link"
         ? `This link asks for ${RENDERER_NAMES[openedLink.asksFor]}. ${reason}`
         : reason,
     );
@@ -9832,28 +7797,24 @@ async function main(): Promise<void> {
   // direct flame↔solid switch is exactly an exit followed by an enter — no
   // third path to keep correct. A no-op when the target is already active
   // (clicking the lit segment must not restart a converging render).
-  function switchRenderMode(target: RenderMode): void {
+  function switchRenderMode(
+    target: RenderMode,
+    opener: Opener | null = null,
+  ): void {
     if (target === state.renderMode) return;
     if (target === "glass") {
       const reason = refreshGlassEligibility();
       if (reason) {
-        refuseRenderer(reason);
-        if (!glassAdapterAvailable && SurfaceComputeRenderer.supported())
-          void probeGlassAdapter();
+        refuseRenderer(reason, opener);
+        // A card that did not answer a moment ago may answer the next press.
+        if (webgpu.supported && !webgpu.card) void webgpu.askForGlass();
         return;
       }
     }
-    // A real mode switch supersedes a pending session-door re-probe: its
-    // continuation must not enter Surface behind a mode the user just
-    // chose instead. The early return above deliberately does NOT bump —
-    // a no-op click on the lit Surface segment during a pending MID-SESSION
-    // re-enter (the kick mode is "surface") would orphan that re-enter and
-    // strand a stale document in the live session; leaving the pending
-    // probe alive lets it complete the re-enter it was kicked for. A
-    // pending points-door kick is self-guarding: its continuation only
-    // enters while the render mode still reads the kick mode, so a real
-    // switch away cancels it either way (token here, mode check there).
-    surfaceReprobeToken++;
+    // A Surface session that still waits for the graphics card must not open
+    // over the renderer chosen now. Pressing the button that is lit returned
+    // above: there the session may be waiting to start again with an edit.
+    surfaceSession.supersede();
     // A mode change ends the motion clip: its renderer session is the
     // clip's subject (every chokepoint finalizes the partial clip).
     stopMotionExportIfRunning();
@@ -9867,7 +7828,7 @@ async function main(): Promise<void> {
       target,
     );
     if (familyRefusal !== null) {
-      refuseRenderer(familyRefusal);
+      refuseRenderer(familyRefusal, opener);
       return;
     }
     clearPendingTransformEdits();
@@ -9924,10 +7885,6 @@ async function main(): Promise<void> {
     else if (state.renderMode === "solid") solidSession.exit();
     else if (surfaceActive()) surfaceSession.exit();
     else if (roundedGlassActive()) glassSession.exit();
-    surfacePresentationMode =
-      target === "glass" && glassUsesExactSpheres(state.sphereInversion)
-        ? "glass"
-        : "surface";
     // Session exit deactivates to Points and refreshes the UI, which can
     // restore a dormant Four layout. Reassert the TARGET layout after that
     // exit and before any new session starts: Flame snapshots its projection
@@ -9940,9 +7897,13 @@ async function main(): Promise<void> {
       flameGpuFallbackHeldReason = null;
       flameSession.enter();
     } else if (target === "solid") solidSession.enter();
-    else if (target === "surface" || surfacePresentationMode === "glass")
-      enterSurfaceSession();
-    else if (target === "glass") glassSession.enter();
+    else if (target === "surface")
+      surfaceSession.enter({ mode: target, opener });
+    else if (target === "glass") {
+      if (glassUsesExactSpheres(state.sphereInversion))
+        surfaceSession.enter({ mode: target, opener });
+      else glassSession.enter();
+    }
   }
 
   /**
@@ -9971,13 +7932,13 @@ async function main(): Promise<void> {
       // cloud. Only a Surface hint settles the debt — a load that lands in
       // Points leaves it alone, so a manual entry afterwards still gets
       // the fit over a camera nothing authored for the object.
-      surfaceFitOwed = false;
+      surfaceSession.fitOwed = false;
     }
-    if (readyMade) openedBy = { by: "readyMade", tip: readyMade.tip };
+    let opener: Opener | null = null;
+    if (readyMade) opener = { by: "readyMade", tip: readyMade.tip };
     else if (target === openedLink.asksFor && !loadHints.isStep)
-      openedBy = { by: "link", tip: null };
-    switchRenderMode(target);
-    openedBy = null;
+      opener = { by: "link", tip: null };
+    switchRenderMode(target, opener);
     if (target === "glass" && state.renderMode !== "glass") {
       timelinePlayer.resume();
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
@@ -10124,8 +8085,8 @@ async function main(): Promise<void> {
   function lightMarkerBall(): { center: Vec3; radius: number } {
     // A forward Surface session's cloud is escape debris inside the object,
     // so its own ball is the subject's bound.
-    if (surfaceActive() && surfaceFacts.forwardRadius !== null) {
-      return { center: [0, 0, 0], radius: surfaceFacts.forwardRadius };
+    if (surfaceActive() && surfaceSession.facts.forwardRadius !== null) {
+      return { center: [0, 0, 0], radius: surfaceSession.facts.forwardRadius };
     }
     const b = attractorFramingBounds();
     const radius = b
@@ -10263,9 +8224,8 @@ async function main(): Promise<void> {
     ui.renderXaosSection(state.transforms);
     refreshSurfaceEligibility();
     syncSphereInversionModes();
-    syncSphereInversionSurfaceSession();
     syncSphairahedronModes();
-    syncSphairahedronSurfaceSession();
+    syncSubjectSurfaceSession();
     syncSubjectModeButtons();
     // A block edit that reached the document through anything but the panel
     // pipeline (an undo/redo step, a loaded link) still reshapes the subject
@@ -10274,52 +8234,24 @@ async function main(): Promise<void> {
     evolutionLab.reconcile();
   }
 
-  // Decision 8 (docs/sphere-inversion-gpu.md): the construction is fixed at
-  // session create, so a live Surface session whose block changed — added,
-  // edited, removed, by undo, a timeline leg or an import alike — RESTARTS,
-  // and the door re-derives the route from the new document (a refused
-  // block exits with its reason). Compared on the authored JSON, the form
-  // the document persists; the session records it at start, so the restart
-  // itself cannot re-trigger.
-  function syncSphereInversionSurfaceSession(): void {
-    if (
+  /** A session draws the subject block it was started with (decision 8,
+   * docs/sphere-inversion-gpu.md). So a block that was added, edited or removed,
+   * by hand, by undo, by a timeline leg or an import, starts the session again
+   * and may change its engine, or end it with a reason. Glass has two renderers,
+   * one for the exact spheres alone, and may have to change over. */
+  function syncSubjectSurfaceSession(): void {
+    const glassHasOther = (): boolean =>
       state.renderMode === "glass" &&
-      (surfacePresentationMode === "glass") !==
-        glassUsesExactSpheres(state.sphereInversion)
-    ) {
+      roundedGlassActive() === glassUsesExactSpheres(state.sphereInversion);
+    if (glassHasOther()) {
       queueMicrotask(() => {
-        if (
-          state.renderMode !== "glass" ||
-          (surfacePresentationMode === "glass") ===
-            glassUsesExactSpheres(state.sphereInversion)
-        )
-          return;
+        if (!glassHasOther()) return;
         switchRenderMode("points");
         switchRenderMode("glass");
       });
-      return;
+    } else if (surfaceActive() && !drawsBlocksOf(surfaceSession.facts, state)) {
+      controlEffects.restartSurfaceRender();
     }
-    if (!surfaceActive()) return;
-    if (
-      surfaceBlockText(state.sphereInversion) ===
-      surfaceFacts.sphereInversionBlock
-    ) {
-      return;
-    }
-    controlEffects.restartSurfaceRender();
-  }
-
-  // The sphairahedron restart, one subject over — the same construction-
-  // fixed-at-create rule (the kernel tables pack from the DE once), keyed
-  // on the authored JSON the session entered with.
-  function syncSphairahedronSurfaceSession(): void {
-    if (!surfaceActive()) return;
-    if (
-      surfaceBlockText(state.sphairahedron) === surfaceFacts.sphairahedronBlock
-    ) {
-      return;
-    }
-    controlEffects.restartSurfaceRender();
   }
 
   // A sphere-inversion block has no Flame or Sampled Solid representation
@@ -10426,7 +8358,7 @@ async function main(): Promise<void> {
   ): SurfaceEligibilityResult {
     return surfaceEligibilityOf(
       { ...state, transforms, finalTransform },
-      { computeAvailable: surfaceComputeAvailable() },
+      { computeAvailable: webgpu.available },
     );
   }
 
@@ -10565,8 +8497,7 @@ async function main(): Promise<void> {
         return;
       case "reenter-surface":
         if (!surfaceActive()) return;
-        preserveSurfaceCameraOnNextEntry = plan.preserveSurfaceView;
-        enterSurfaceSession();
+        surfaceSession.enter({ keepCamera: plan.preserveSurfaceView });
         return;
       case "none":
       case "next-entry":
@@ -11849,13 +9780,13 @@ async function main(): Promise<void> {
     restartSurfaceRender: () => {
       if (surfaceActive()) {
         syncSurfaceSettleSamples();
-        enterSurfaceSession();
+        surfaceSession.enter();
       }
     },
     // The refreshUi chokepoint owns every consequence of a block edit: the
     // Flame/Solid refusal and flame-backdrop placeholder
     // (syncSphereInversionModes), the Surface restart keyed on the block's
-    // authored JSON (syncSphereInversionSurfaceSession, a no-op when nothing
+    // authored JSON (syncSubjectSurfaceSession, a no-op when nothing
     // changed), and the transform editor's dormant-material notes.
     syncSphereInversion: () => refreshUi(),
     syncMengerTwist: () => refreshUi(),
@@ -13571,7 +11502,7 @@ async function main(): Promise<void> {
         (before !== undefined) !== (lighting !== undefined);
       state = setSurfaceLighting(state, lighting);
       if (surfaceActive()) {
-        if (changedVariant) enterSurfaceSession();
+        if (changedVariant) surfaceSession.enter();
         else if (before && lighting && surfaceLightingEqual(before, lighting)) {
           // The exposure alone: the picture on screen is developed again.
           scene.setSurfaceExposure(
@@ -13595,8 +11526,8 @@ async function main(): Promise<void> {
       state = setSurfaceRealLight(state, realLight);
       if (surfaceActive()) {
         const engineMoves = realLight
-          ? surfaceFrames.compute.renderer === null && surfaceComputeAvailable()
-          : surfaceFacts.computeForRealLight;
+          ? surfaceFrames.compute.renderer === null && webgpu.available
+          : surfaceSession.facts.computeForRealLight;
         if (before && realLight && before.mist !== realLight.mist) {
           // Like the sun's sliders: quick pictures first.
           scene.setSurfaceParams(state.surface);
@@ -13606,7 +11537,7 @@ async function main(): Promise<void> {
               surfaceExposureStops(state.surface, scene.surfaceRealLight),
             ),
           );
-        } else if (engineMoves) enterSurfaceSession();
+        } else if (engineMoves) surfaceSession.enter();
         else surfaceFrames.relight(state.surface);
       }
       if (phase === "commit") editSession.flush();
@@ -13687,7 +11618,7 @@ async function main(): Promise<void> {
       viewIs4D ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceFacts.is4D ||
+      surfaceSession.facts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     touchTurnsFourD: () =>
       state.renderMode === "glass" && ui.glass.touchTurnsFourD(),
@@ -13696,7 +11627,7 @@ async function main(): Promise<void> {
         state.renderMode === "points" ||
         (state.renderMode === "flame" && activeFlameNonFlat) ||
         (state.renderMode === "solid" && activeSolidNonFlat) ||
-        (surfaceActive() && surfaceFacts.is4D) ||
+        (surfaceActive() && surfaceSession.facts.is4D) ||
         (roundedGlassActive() && glassIsNonFlat());
       if (!acceptsRotor) return;
       // Grabbing the rotor cancels a pose glide / pending pose — the user's
@@ -13716,7 +11647,7 @@ async function main(): Promise<void> {
       fourDView.sliceOn ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceFacts.is4D ||
+      surfaceSession.facts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     // The [ / ] keys: the slice slider's own handler logic —
     // pose-control release, center write, push — plus the panel sync the
@@ -13904,7 +11835,8 @@ async function main(): Promise<void> {
     );
   }
   const asksFor = openedLink.asksFor;
-  if (isolationHandoff) ({ surfaceFitOwed } = isolationHandoff);
+  if (isolationHandoff)
+    ({ surfaceFitOwed: surfaceSession.fitOwed } = isolationHandoff);
   if (isolationHandoff && isolationHandoff.renderMode !== "points") {
     enterLoadedRenderMode(isolationHandoff.renderMode);
   } else if (asksFor !== "points") {
@@ -14303,7 +12235,7 @@ async function main(): Promise<void> {
       // below skips the shared viewIs4D block, so this branch owns its own
       // motion dt, exactly like that block's (clamped for the same
       // backgrounded-tab reason).
-      if (surfaceFacts.is4D) {
+      if (surfaceSession.facts.is4D) {
         const dt4 = Math.min((now - lastMotionTickMs) / 1000, 0.1);
         lastMotionTickMs = now;
         // The ambient tumble PARKS in surface mode: every tick would
@@ -14327,14 +12259,7 @@ async function main(): Promise<void> {
         // export sends whatever pose the glide actually reached.
         pushSurface4View();
       }
-      // A grid the worker delivered while a capture held the tracer lands on
-      // the first tick that owns the uniforms again — before this frame's
-      // arms, so nothing traces half-gridded.
-      if (!surfaceFrames.captureHeld && pendingSurfaceGrid !== null) {
-        const parked = pendingSurfaceGrid;
-        pendingSurfaceGrid = null;
-        applySurfaceGrid(parked.grid, parked.ticket);
-      }
+      if (!surfaceFrames.captureHeld) surfaceGrid.release();
       // A backdrop edit is a compositing-only invalidation once any Surface
       // image exists. Repaint that cached trace before the tier scheduler:
       // renderNeeded remains reserved for camera/DE/material changes, so this
@@ -14395,7 +12320,7 @@ async function main(): Promise<void> {
     if (
       timelinePlayer.holding &&
       loadHints.mode === null &&
-      !surfaceEntryPending()
+      !surfaceSession.opening
     ) {
       timelinePlayer.resume();
     }
@@ -14538,14 +12463,14 @@ async function main(): Promise<void> {
   registerServiceWorker({
     onUpdateAvailable: showUpdateBanner,
     onBeforeIsolationReload: async () => {
-      while (loadHints.owed || surfaceEntryPending()) {
+      while (loadHints.owed || surfaceSession.opening) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       cameraTween.finish();
       editSession.flush();
       saveIsolationHandoff({
         renderMode: state.renderMode,
-        surfaceFitOwed,
+        surfaceFitOwed: surfaceSession.fitOwed,
         viewHeld: openedLink.holdsView,
       });
     },
@@ -14640,7 +12565,9 @@ async function main(): Promise<void> {
         // fallback's material carries and the compute spec packs) — the
         // lane-live signal the transport gates read: a transmission
         // fixture is live only where the routing ADMITTED the session.
-        opticsBackend: !inSurface ? null : (surfaceFacts.opticsBackend ?? null),
+        opticsBackend: !inSurface
+          ? null
+          : (surfaceSession.facts.opticsBackend ?? null),
         backend: !inSurface
           ? null
           : compute !== null
@@ -14666,7 +12593,7 @@ async function main(): Promise<void> {
         // Which session is live (every entry bumps it) and the
         // continuous-motion block running in it: a block leg that morphs in
         // place adds swaps without moving the session.
-        session: surfaceCompileToken,
+        session: surfaceSession.serial,
         motionBlock:
           surfaceMotionBlock === null
             ? null
@@ -14685,7 +12612,7 @@ async function main(): Promise<void> {
                   fov: orbit.fov,
                   roll: orbit.roll,
                 },
-                sliceW: surfaceFacts.is4D ? scene.surfaceSliceW : null,
+                sliceW: surfaceSession.facts.is4D ? scene.surfaceSliceW : null,
                 blend: surfaceMotionBlockLastSwap?.blend ?? null,
                 onDocument:
                   surfaceMotionBlockLastSwap === null
@@ -14728,9 +12655,9 @@ async function main(): Promise<void> {
             ? surfaceFrames.compute.finishInFlight
             : scene.surfaceSettleActive,
         latticePresentation: inSurface
-          ? surfaceFacts.latticePresentation === null
+          ? surfaceSession.facts.latticePresentation === null
             ? null
-            : { ...surfaceFacts.latticePresentation }
+            : { ...surfaceSession.facts.latticePresentation }
           : null,
         ...(stripDiagnostics
           ? {

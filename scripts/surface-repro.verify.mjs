@@ -50,7 +50,7 @@
  *         !previewActive && !settleActive && !settlePending
  *     held continuously for --dwell ms — the dwell covers late
  *     invalidations that legitimately re-settle the view, above all the
- *     empty-space grid landing from its worker (main.ts's `onGrid` calls
+ *     empty-space grid landing from its worker (`surface-grid-requests.ts` calls
  *     `scene.invalidate()`, which supersedes an already-latched settle).
  *
  * MEASURED VERDICT (2026-08-10, Iris Xe real driver via --mode=x11::0,
@@ -536,7 +536,7 @@ async function waitForSettled(page, dwellMs, budgetMs) {
       }
     } else {
       // Any invalidation restarts the dwell — the grid landing mid-settle is
-      // the expected one (main.ts's onGrid invalidates), and this is exactly
+      // the expected one (its arrival invalidates), and this is exactly
       // the window a canvas-polling harness would freeze a mixed frame in.
       heldSince = null;
     }

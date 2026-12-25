@@ -1031,7 +1031,8 @@ stands unchanged.
 `scene.ts` presents frames as a DataTexture through the shared surface blit
 (the one WebGL canvas — capture/recorder unchanged) and assembles specs with
 uniform-exact camera/eps/tier quantities (acceptance eps stays native-height
-— the tier-pinned acceptance rule). `main.ts` routes and choreographs it:
+— the tier-pinned acceptance rule). `surface-session.ts` routes to it and
+`surface-compute-frames.ts` drives it:
 the same tier clock and preview governor, latest-wins preview coalescing,
 plus the unbudgeted completion pass — the preview frame is the one an
 invalidation must CANCEL rather than wait out, since it is the only one with
@@ -1749,8 +1750,8 @@ that raster does not complete inside 180 s to be observed at all.
 A LOST DEVICE DOES NOT COME BACK IN THAT TAB. Across 20 probe reps that
 actually killed one, 0 recovered: the replacement device cannot allocate
 8 MB, and `requestDevice()` itself sometimes rejects with the same error —
-at 0 ms, 500 ms and 3000 ms after the loss alike. So main.ts's one-way
-`surfaceComputeBlock = "failed"` latch is CORRECT rather than merely
+at 0 ms, 500 ms and 3000 ms after the loss alike. So the one-way
+"failed" verdict (`webgpu-access.ts`) is CORRECT rather than merely
 conservative, and a retry-on-loss is a measured won't-do.
 
 CHROME IS UNAFFECTED — 0/10 at 32 and at 512 bare submits a fence, and

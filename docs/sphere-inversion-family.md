@@ -831,7 +831,7 @@ keeps the transforms'.
 Routed through it:
 
 - `surface-eligibility.ts` (the route kind's dimension);
-- the Surface session door in `main.ts` (its 4D branch);
+- the Surface session's plan (`surface-plan.ts`);
 - `state.ts`'s `sceneIsNonFlat`, and `displayedIsNonFlat`, which the panel's
   dimensional gating in `ui.ts` (4D view rows, 4D color, legend, title) now
   reads;

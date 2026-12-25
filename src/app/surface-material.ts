@@ -9484,7 +9484,7 @@ export function installSurfaceTiling(
  * `uSymOrder`/`uSymPlane` are the query-space wedge fold's own order and
  * plane (never the descent's sector sweep, whose `uSymStep` pair stays
  * inert). Throws past {@link SURFACE_MAX_MAPS} links — the caller gates on
- * the active-map count first (main.ts's eligibility arm), exactly as the
+ * the active-map count first (the Surface gate), exactly as the
  * IFS packer's cap is gated, so reaching the throw is a bug.
  */
 /**
@@ -10265,13 +10265,11 @@ export const SURFACE_SPHAIRA_MAX_TERMS = 8;
 export const SURFACE_SPHAIRA_MAX_PIECES = 2;
 
 /**
- * The ONE routing answer the sphaira fragment arm turns on: null when the
- * WebGL tracer can draw this construction, else the cap it past — the
- * subject phrase the gate names and the routing seam reads, exactly
- * `sphereInversionComputeOnlySubject`'s discipline (a per-dimension "3D
- * always has an arm" would be true by coincidence, and one construction
- * past a cap would throw a RangeError into a render that had already been
- * promised).
+ * The cap that keeps the WebGL tracer from drawing this construction, or null.
+ * Every shipped family fits, which a test holds, so neither the gate nor a
+ * session's plan asks: a family that did not fit would have to be refused
+ * there, before a render is promised that {@link setSphairahedronSystem}
+ * refuses.
  */
 export function sphairahedronFragmentArmLimit(de: {
   faceCount: number;

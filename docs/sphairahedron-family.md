@@ -540,7 +540,7 @@ pattern and optics are NEVER passed; the wire cannot smuggle the
 family's refused arms in.
 
 Edit timing is RESTART (the block-JSON latch →
-`syncSphairahedronSurfaceSession` → session re-enter), the same
+`syncSubjectSurfaceSession` → session re-enter), the same
 create-time contract as every compute material edit, disclosed on the
 group's note. The panel rows are hand-built (`onSphairahedronPick`
 pattern, not control-spec entries — the bundle payload `FINISH_BUNDLES`

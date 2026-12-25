@@ -205,12 +205,11 @@
  * `spherefold3 pre-scale 6 -> mbox2` all probe empty, and every one of
  * them passes this gate. So {@link probeEscapeFill} exists: a seeded,
  * deterministic sample of the bailout ball, asking
- * {@link escapeSetContains} rather than thresholding a distance, so the
- * mode can say "this chain's set looks empty" instead of showing nothing.
- * main.ts calls it once per surface session, at the single moment the DE
- * is built, and reports a zero as a toast without refusing the
- * render — a probe is not a proof, and a set thinner than the sample
- * reads 0. It is deliberately NOT part of {@link analyzeEscapeSystem} (a
+ * {@link escapeSetContains} rather than thresholding a distance. The mode
+ * says "rendered almost nothing" by a finished picture's hits instead
+ * (`surface-frames.ts`), and never refuses the render — a probe is not a
+ * proof, and a set thinner than the sample reads 0. It is deliberately NOT
+ * part of {@link analyzeEscapeSystem} (a
  * structural gate that runs on every state change must stay cheap, and
  * this costs 1.2-3.2 ms measured) and NOT computed in
  * {@link buildEscapeDE} (a build has callers that never want the answer);
@@ -1877,7 +1876,7 @@ export function escapeShapeTrap(
  * and ~38k surface hits in a 1024x640 frame that is one of the prettiest
  * objects the app ships. So `0` here means "the set has no measurable
  * volume", NOT "there is nothing to draw", and a caller wanting the second
- * must ask the marcher (main.ts fires its blank-frame notice off a completed
+ * must ask the marcher (`surface-frames.ts` tells it by a completed
  * settle's own hit count for that reason).
  *
  * What it is genuinely for: comparing how much of the ball two systems fill,
