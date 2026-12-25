@@ -208,6 +208,17 @@ they say more.
   untouched WebGL path (`?surfacegl` forces it); compute-only routes exit
   with the disclosed toast instead. Full record in
   `docs/surface-compute-renderer.md`.
+- `surface-session-facts.ts` — what one Surface session decides when it
+  starts (4D or not, the block kind, its construction, the glass transport,
+  why it is on WebGL, what to say when nothing is drawn) as ONE record, new
+  at every start and empty after the end. They were thirteen variables of
+  `main()` that each start cleared by hand, and a start that forgot one
+  handed it on: from the evening of 25 December 2026 a scene of exact glass
+  spheres left `opticsBackend` behind, the next compute session was compiled
+  without its placed lights, and every frame was refused ("lighting presence
+  must match the session compile gate"), so the scene stayed blank until a
+  reload. The `lamps` check of `scripts/glass-controls.verify.mjs` holds it,
+  3D and 4D. Add a session's new fact here, never as a variable beside it.
 - `surface-eligibility.ts` — the Surface gate as a pure derivation:
   document in, `{status, note, kind}` out — the routing across
   the five analyzers TESTABLE instead of an untestable closure inside

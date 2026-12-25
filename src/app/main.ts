@@ -23,7 +23,6 @@ import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
-  type SphereInversionConstruction,
 } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
@@ -154,7 +153,6 @@ import {
   surfaceBlockSessionOf,
   surfaceComputeSwapTarget,
   type SurfaceBlockFrame,
-  type SurfaceBlockKind,
   type SurfaceBlockSession,
 } from "./surface-block-frame";
 import {
@@ -195,6 +193,11 @@ import {
   sessionLight,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
+import {
+  newSurfaceSession,
+  noSurfaceSession,
+  surfaceBlockText,
+} from "./surface-session-facts";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
@@ -218,10 +221,7 @@ import {
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import { buildMengerDE } from "../fractal/menger-de";
 import { buildMengerDE4 } from "../fractal/menger-de-4d";
-import {
-  resolveSphairahedron,
-  type SphairahedronConstruction,
-} from "../fractal/sphairahedron";
+import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
 import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
 import { sphairahedronFragmentArmLimit } from "./surface-material";
@@ -2594,12 +2594,12 @@ async function main(): Promise<void> {
     const pending = pendingMotionBlock;
     pendingMotionBlock = null;
     if (pending === null) return;
-    const kind = surfaceSessionBlockKind;
+    const kind = surfaceFacts.blockKind;
     surfaceMotionBlock = {
       segments: blockSegments(timeline.all(), pending.first),
       startMs: now,
       sessionToken: surfaceCompileToken,
-      view: createBlockView(surfaceSessionIs4D),
+      view: createBlockView(surfaceFacts.is4D),
       session: kind === null ? null : surfaceBlockSessionOf(kind, state),
       ball: null,
       leg: null,
@@ -2870,7 +2870,7 @@ async function main(): Promise<void> {
     leg.startMs = now;
     surfaceEntrySystem = null;
     block.sessionToken = surfaceCompileToken;
-    const kind = surfaceSessionBlockKind;
+    const kind = surfaceFacts.blockKind;
     block.session = kind === null ? null : surfaceBlockSessionOf(kind, state);
     timelinePlayer.resume(leg.ms);
     surfaceMotionBlockLastSwapMs = now;
@@ -3027,7 +3027,7 @@ async function main(): Promise<void> {
     );
     // Pushed here, not left to tickRender: the export's compute force
     // frame assembles its spec before tickRender runs.
-    if (surfaceSessionIs4D) pushSurface4View();
+    if (surfaceFacts.is4D) pushSurface4View();
   }
 
   /** An engine refused a frame mid-leg: land the arrival's look and saved
@@ -3545,7 +3545,7 @@ async function main(): Promise<void> {
           // so a gliding leg exported each frame at the previous frame's
           // rotor and slice. The glide samples by absolute time, so
           // tickRender's own advance later this frame lands on the same pose.
-          if (surfaceActive() && surfaceSessionIs4D && fourDTween.active) {
+          if (surfaceActive() && surfaceFacts.is4D && fourDTween.active) {
             advanceFourDPose(0);
             pushSurface4View();
           }
@@ -3674,7 +3674,7 @@ async function main(): Promise<void> {
   }
 
   function nonFlatOfActiveRenderSession(): boolean {
-    if (surfaceActive()) return surfaceSessionIs4D;
+    if (surfaceActive()) return surfaceFacts.is4D;
     if (state.renderMode === "solid") return activeSolidNonFlat;
     return activeFlameNonFlat;
   }
@@ -3902,14 +3902,14 @@ async function main(): Promise<void> {
               const commitKey = JSON.stringify([
                 fourDView.matrix(),
                 liveSliceCenter(),
-                surface4SlabAvailable ? fourDView.sliceThickness : 0,
+                surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
               ]);
               if (commitKey !== lastCommitted) {
                 lastCommitted = commitKey;
                 scene.setSurface4View(
                   fourDView.matrix(),
                   liveSliceCenter(),
-                  surface4SlabAvailable ? fourDView.sliceThickness : 0,
+                  surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
                   fourDView.sliceAnchor,
                 );
               }
@@ -4644,7 +4644,7 @@ async function main(): Promise<void> {
       fourDView.effectiveSliceCenter(scene.fourDWSupport(), !sliceOutgrewCloud),
       // Sessions whose fold set breaks segment exactness clamp the slab
       // thickness to 0 (the row is hidden too).
-      surface4SlabAvailable ? fourDView.sliceThickness : 0,
+      surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
       fourDView.sliceAnchor,
     );
   }
@@ -7013,20 +7013,8 @@ async function main(): Promise<void> {
   // exit, and the repaint-on-leaving discipline. Like the solid render the DE
   // is world-space, so the camera stays LIVE.
 
-  // Whether the ACTIVE surface session traces the 4D DE — frozen at start()
-  // together with the DE itself (the session snapshots geometry at enter;
-  // the live document's flatness may drift until the next enter). Gates
-  // tickRender's per-frame rotor/slice push.
-  let surfaceSessionIs4D = false;
-  let surfaceLatticePresentation: ResolvedLatticePresentation | null = null;
-  // False while the live 4D surface session cannot take a slab at all
-  // (a swirl final or condensation — `slabSupported4` — or the lattice
-  // Space tiling arm), where the view pushes clamp the slice thickness to
-  // 0 and the panel disables the row with its reason. Spherefold/mandelbox
-  // fold sets ARE supported through the bounded midpoint cover, tiled or
-  // not (the finite wall split composes with it); only the lattice walls
-  // have no crossing enumeration. Session-scoped like the flag above.
-  let surface4SlabAvailable = true;
+  // What the running session decided at its start (surface-session-facts.ts).
+  let surfaceFacts = noSurfaceSession();
 
   // Monotonic token guarding the async shader-compile gate: each
   // start() takes a fresh one, and a compile promise resolving for a
@@ -7218,12 +7206,6 @@ async function main(): Promise<void> {
   // progress row's compute-path feed — null outside a settle, so the row
   // hides exactly like the strip path's idle state).
   let surfaceComputeSettleProgress: number | null = null;
-  /** What to say if this session's first settle renders NOTHING —
-   * armed by the routing that knows which object is being marched, fired by
-   * the settle that knows whether any ray hit it. Null for the IFS arms,
-   * whose attractors are non-empty by the gate's own contraction test, and
-   * outside a surface session. */
-  let surfaceBlankNotice: (() => void) | null = null;
   /**
    * Samples per pixel the compute SETTLE traces. Previews stay at 1 — a
    * preview exists to be cheap, and its whole job is to be replaced.
@@ -7274,13 +7256,6 @@ async function main(): Promise<void> {
   // would let that settle's teardown null the fresh preview's coverage. The
   // preview wins that tie in the row — it is the trace still running.
   let surfaceComputePreviewProgress: number | null = null;
-  // The surface progress row's trailing WebGL detail token: why THIS session
-  // runs the WebGL tracer when compute would have been its home ("compute
-  // unavailable" / "compute failed"), null when WebGL is the natural engine
-  // (affine/4D, or the ?surfacegl flag — escape sessions belong to the
-  // compute-homed set). Session-scoped: set by start()'s routing, cleared
-  // with the session.
-  let surfaceWebglDetailToken: string | null = null;
   // A Save-PNG capture owns the surface tracer. Both engines yield
   // mid-capture now, so the rAF loop runs DURING an export — and every path
   // below would fight it: the compute arms all open with renderer.cancel(),
@@ -7437,11 +7412,8 @@ async function main(): Promise<void> {
     ui.setSoftwareRendererNote(null);
   }
 
-  let sessionOpticsBackend: "sphereInversion" | undefined;
   /** Real light broke down on this session's device. */
   let surfaceRealLightFailed = false;
-  /** Without real light this session would run on WebGL. */
-  let surfaceComputeForRealLight = false;
 
   // The compute path's first-frame gate — the compile gate's twin, one
   // async resource over: device + pipeline instead of a GLSL link. Same
@@ -7510,9 +7482,9 @@ async function main(): Promise<void> {
       {
         materials,
         lighting:
-          sessionLight(state.surface, sessionOpticsBackend !== undefined)
+          sessionLight(state.surface, surfaceFacts.opticsBackend !== undefined)
             .lighting !== undefined,
-        opticsBackend: sessionOpticsBackend,
+        opticsBackend: surfaceFacts.opticsBackend,
       },
     )
       .then((renderer) => {
@@ -7965,12 +7937,12 @@ async function main(): Promise<void> {
         );
         if (
           firstSettle &&
-          surfaceBlankNotice &&
+          surfaceFacts.blankNotice &&
           !frame.truncated &&
           rays > 0 &&
           drawn / rays < SURFACE_BLANK_HIT_FRACTION
         ) {
-          surfaceBlankNotice();
+          surfaceFacts.blankNotice();
         }
         const { realLight } = frame;
         realLightPixelMs = realLight ? frame.wallMs / rays : null;
@@ -8030,8 +8002,8 @@ async function main(): Promise<void> {
     const spec = scene.surfaceComputeFrameSpec("full");
     const key = surfaceComputeForceFrameKey(
       spec,
-      surfaceSessionSphereInversion,
-      surfaceSessionSphairahedron,
+      surfaceFacts.sphereInversion,
+      surfaceFacts.sphairahedron,
       renderer.targetRevision,
     );
     if (key === surfaceComputeForceKey) return;
@@ -8592,24 +8564,6 @@ async function main(): Promise<void> {
   // zoom or a scaled system was reset on the next switch, and a timeline
   // keyframe's saved pose lost to it on every playback.
   let surfaceFitOwed = true;
-  // The forward session's object radius about the origin, null otherwise.
-  let forwardObjectRadius: number | null = null;
-  // The sphere-inversion construction the live Surface session froze at
-  // create (null for every other kind), and the authored block JSON the
-  // session was entered with — the construction-edit restart's comparison
-  // (syncSphereInversionSurfaceSession) and the force-frame key's input.
-  let surfaceSessionSphereInversion: SphereInversionConstruction | null = null;
-  /** The live session's route kind when a continuous-motion block can swap
-   * its system in place (surface-block-frame.ts), else null: set by the
-   * swap kinds' entry arms, cleared at every session door. */
-  let surfaceSessionBlockKind: SurfaceBlockKind | null = null;
-  let surfaceSessionSphereInversionBlock = "null";
-  // The sphairahedron construction the live Surface session froze at create
-  // (null for every other kind), and the authored block JSON the session
-  // was entered with — the construction-edit restart's comparison
-  // (syncSphairahedronSurfaceSession) and the force-frame key's input.
-  let surfaceSessionSphairahedron: SphairahedronConstruction | null = null;
-  let surfaceSessionSphairahedronBlock = "null";
 
   /**
    * Run a Surface session entry with {@link surfaceEntrySystem} in place of
@@ -8661,18 +8615,7 @@ async function main(): Promise<void> {
         return { post: () => {}, terminate: () => teardownSurfaceCompute() };
       }
       preserveSurfaceCameraOnNextEntry = false;
-      surfaceLatticePresentation = null;
-      // A forward arm names its object's radius at its camera fit, below.
-      forwardObjectRadius = null;
-      surfaceSessionBlockKind = null;
-      surfaceSessionSphereInversion = null;
-      surfaceSessionSphereInversionBlock = JSON.stringify(
-        state.sphereInversion ?? null,
-      );
-      surfaceSessionSphairahedron = null;
-      surfaceSessionSphairahedronBlock = JSON.stringify(
-        state.sphairahedron ?? null,
-      );
+      surfaceFacts = newSurfaceSession(state);
       // Re-run the shared document gate at the session door. The button has
       // already used this answer, but timeline/isolation restores and
       // mid-session document changes can bypass the button. In particular a
@@ -8760,7 +8703,7 @@ async function main(): Promise<void> {
           radius,
           latticePresentationPolicy,
         );
-        surfaceLatticePresentation =
+        surfaceFacts.latticePresentation =
           resolved && isResolvedLatticeTiling(resolved)
             ? resolved.presentation
             : null;
@@ -8816,7 +8759,7 @@ async function main(): Promise<void> {
       // debris inside the solid). ONE definition for all four — they each
       // restated this box, and each gated it on the same preserve flag.
       const fitBallCamera = (r: number): void => {
-        forwardObjectRadius = r;
+        surfaceFacts.forwardRadius = r;
         refreshSurfaceLightGuides();
         if (preserveCamera) return;
         surfaceFitOwed = false;
@@ -8846,10 +8789,6 @@ async function main(): Promise<void> {
       // classic-by-omission — the exact shape of the bug the initializer
       // would hide.
       let sessionMaterials: SurfaceMaterialSlots | null;
-      // Recomputed by the routing below; only the plain-affine 3D branch
-      // keeps null unconditionally — WebGL is its natural engine, nothing to
-      // explain.
-      surfaceWebglDetailToken = null;
       // A grid the PREVIOUS session parked behind a capture must not greet
       // this one either: a surface→surface restart
       // (restartSurfaceRender — the balloon toggle's path) re-enters
@@ -8896,8 +8835,8 @@ async function main(): Promise<void> {
           const de = fourD
             ? buildSphereInversionDE4(construction)
             : buildSphereInversionDE(construction);
-          surfaceSessionSphereInversion = construction;
-          surfaceSessionIs4D = fourD;
+          surfaceFacts.sphereInversion = construction;
+          surfaceFacts.is4D = fourD;
           // The block's materials, keyed on GENERATION (the hit
           // attribution), and the glass backend — decided ONCE here, never
           // re-routed mid-session (a block edit restarts the session). The
@@ -8912,10 +8851,10 @@ async function main(): Promise<void> {
             de.boundingRadius,
             exactGlass,
           ).materials;
-          sessionOpticsBackend =
+          surfaceFacts.opticsBackend =
             sessionMaterials?.optics === true ? "sphereInversion" : undefined;
           ui.setSurfaceSessionKind("sphereInversion");
-          surfaceBlankNotice = () => {
+          surfaceFacts.blankNotice = () => {
             ui.flashToast(
               "This sphere-inversion scene rendered almost nothing — fewer than one ray in a thousand hit it. Try a larger seed, or a camera closer to the generators.",
             );
@@ -8924,7 +8863,7 @@ async function main(): Promise<void> {
           if (fourD) {
             // Thickness is held at zero (SPHERE_INVERSION_SLAB_REFUSAL,
             // disclosed on the row); the packer throws on any other value.
-            surface4SlabAvailable = false;
+            surfaceFacts.slabAvailable = false;
             ui.setFourDSlabAvailable(false, "sphereInversion");
           }
           if (surfaceComputeAvailable()) {
@@ -8968,7 +8907,7 @@ async function main(): Promise<void> {
                 "sphere-inversion fragment arm is 3D only; 4D is compute-only",
               );
             }
-            surfaceWebglDetailToken = surfaceWebglDetail({
+            surfaceFacts.webglDetail = surfaceWebglDetail({
               computeShaped: true,
               supported: SurfaceComputeRenderer.supported(),
               block: surfaceComputeBlock,
@@ -9032,8 +8971,8 @@ async function main(): Promise<void> {
             ? buildMengerDE4(mengerConstruction)
             : null;
           const mengerDe = (mengerDe3 ?? mengerDe4)!;
-          surfaceSessionIs4D = menger4D;
-          surfaceSessionBlockKind = menger4D ? "menger4" : "menger";
+          surfaceFacts.is4D = menger4D;
+          surfaceFacts.blockKind = menger4D ? "menger4" : "menger";
           // The transforms are dormant (the gate's note), so the session is
           // classic: null — no finish/pattern/optics slot is derived from a
           // system the render does not draw.
@@ -9045,7 +8984,7 @@ async function main(): Promise<void> {
           if (menger4D) {
             // Thickness is held at zero (MENGER_SLAB_REFUSAL, disclosed on
             // the row); the packer throws on any other value.
-            surface4SlabAvailable = false;
+            surfaceFacts.slabAvailable = false;
             ui.setFourDSlabAvailable(false, "menger");
           }
           const mengerR = mengerDe.boundingRadius;
@@ -9085,7 +9024,7 @@ async function main(): Promise<void> {
           } else {
             // ?surfacegl, no adapter or a device loss in 3D: the
             // SURFACE_MENGER fragment arm, the WGSL core's GLSL twin.
-            surfaceWebglDetailToken = surfaceWebglDetail({
+            surfaceFacts.webglDetail = surfaceWebglDetail({
               computeShaped: true,
               supported: SurfaceComputeRenderer.supported(),
               block: surfaceComputeBlock,
@@ -9136,8 +9075,8 @@ async function main(): Promise<void> {
           const de3 = fourD ? null : buildSphairahedronDE(construction);
           const de4 = fourD ? buildSphairahedronDE4(construction) : null;
           const de = (de3 ?? de4)!;
-          surfaceSessionSphairahedron = construction;
-          surfaceSessionIs4D = fourD;
+          surfaceFacts.sphairahedron = construction;
+          surfaceFacts.is4D = fourD;
           // The transforms are dormant (the gate's note), so nothing is
           // derived from them — the session's materials ride the block's OWN
           // per-face finishes (sphairahedronShadeSlots), null when the field
@@ -9152,7 +9091,7 @@ async function main(): Promise<void> {
           if (fourD) {
             // Thickness is held at zero (SPHAIRAHEDRON_SLAB_REFUSAL,
             // disclosed on the row); the packer throws on any other value.
-            surface4SlabAvailable = false;
+            surfaceFacts.slabAvailable = false;
             ui.setFourDSlabAvailable(false, "sphairahedron");
           }
           const R = de.boundingRadius;
@@ -9208,7 +9147,7 @@ async function main(): Promise<void> {
               );
               queueMicrotask(() => surfaceSession.exit());
             } else {
-              surfaceWebglDetailToken = surfaceWebglDetail({
+              surfaceFacts.webglDetail = surfaceWebglDetail({
                 computeShaped: true,
                 supported: SurfaceComputeRenderer.supported(),
                 block: surfaceComputeBlock,
@@ -9263,7 +9202,7 @@ async function main(): Promise<void> {
           // compute renderer (the affine4 kernel core; rotor/slice ride every
           // frame spec); the fragment tracer is the fallback arm (?surfacegl
           // / no adapter / device loss).
-          surfaceSessionIs4D = true;
+          surfaceFacts.is4D = true;
           if (
             analyzeSurfaceSystem4(
               state.transforms,
@@ -9322,7 +9261,7 @@ async function main(): Promise<void> {
             // authored head finish rendered classic on a 4D chain alone.
             sessionMaterials = escapeSlotMaterials(de.patternCalibration);
             ui.setSurfaceSessionKind("escape");
-            surfaceSessionBlockKind = "escape4";
+            surfaceFacts.blockKind = "escape4";
             // A forward orbit cannot thread a segment, so there is no
             // slab at any thickness (escape-de-4d.ts's NO SLAB
             // paragraph) — the panel row disables with its own reason on
@@ -9330,9 +9269,9 @@ async function main(): Promise<void> {
             // answers the IFS descent's nonlinear folds cannot reach
             // here, because a forward orbit has no branch enumeration to
             // sample the segment through.
-            surface4SlabAvailable = false;
+            surfaceFacts.slabAvailable = false;
             ui.setFourDSlabAvailable(false);
-            surfaceBlankNotice = () => {
+            surfaceFacts.blankNotice = () => {
               ui.flashToast(
                 "This 4D chain rendered almost nothing — fewer than one ray in a thousand hit it. Its escape-time set may be empty, too thin to see, or missed by this w-slice; try another slice, or a smaller weight or scale on one of the links.",
               );
@@ -9410,7 +9349,7 @@ async function main(): Promise<void> {
             // An IFS-shaped 4D session — the balloon's live shape one
             // dimension up, so its rows stay reachable.
             ui.setSurfaceSessionKind("ifs");
-            surfaceSessionBlockKind = "ifs4";
+            surfaceFacts.blockKind = "ifs4";
             // The slice-thickness slider is live wherever the slab is
             // SOUND: boxfold/affine systems take the exact segment path,
             // and nonlinear fold sets (spherefold/mandelbox, recursive or
@@ -9422,16 +9361,16 @@ async function main(): Promise<void> {
             // for the nonlinear ones. The lattice arm, a swirl final, and
             // condensation each refuse, and each names itself in the
             // panel's reason.
-            surface4SlabAvailable =
+            surfaceFacts.slabAvailable =
               slabSupported4(de) &&
               (surfaceTiling === null ||
                 !isResolvedLatticeTiling(surfaceTiling));
             ui.setFourDSlabAvailable(
-              surface4SlabAvailable,
+              surfaceFacts.slabAvailable,
               surfaceTiling
                 ? isResolvedLatticeTiling(surfaceTiling)
                   ? "tiling"
-                  : surface4SlabAvailable
+                  : surfaceFacts.slabAvailable
                     ? null
                     : de.foldFinal?.foldKind === SURFACE_LENS_SWIRL
                       ? "swirl"
@@ -9545,7 +9484,7 @@ async function main(): Promise<void> {
               // compute-shaped, so this arm is always an explanation owed —
               // except for the deliberate `?surfacegl` flag, which
               // `surfaceWebglDetail` returns null for on its own.
-              surfaceWebglDetailToken = surfaceWebglDetail({
+              surfaceFacts.webglDetail = surfaceWebglDetail({
                 computeShaped: true,
                 supported: SurfaceComputeRenderer.supported(),
                 block: surfaceComputeBlock,
@@ -9560,7 +9499,7 @@ async function main(): Promise<void> {
             scene.setSurface4View(
               fourDView.matrix(),
               liveSliceCenter(),
-              surface4SlabAvailable ? fourDView.sliceThickness : 0,
+              surfaceFacts.slabAvailable ? fourDView.sliceThickness : 0,
               fourDView.sliceAnchor,
             );
             // No grid for the 4D surface (the live rotor/slice would
@@ -9591,12 +9530,12 @@ async function main(): Promise<void> {
           // gates are disjoint by construction (a pure fold is not a pure
           // triplex power), so it reads as the eligibility function's own
           // order and nothing more.
-          surfaceSessionIs4D = false;
+          surfaceFacts.is4D = false;
           // Both shapes are compute-shaped — compute is their home, so a
           // WebGL session says why it passed (null for the deliberate
           // ?surfacegl flag).
           const forwardWebglDetail = (): void => {
-            surfaceWebglDetailToken = surfaceWebglDetail({
+            surfaceFacts.webglDetail = surfaceWebglDetail({
               computeShaped: true,
               supported: SurfaceComputeRenderer.supported(),
               block: surfaceComputeBlock,
@@ -9622,7 +9561,7 @@ async function main(): Promise<void> {
             ).status === "eligible"
           ) {
             ui.setSurfaceSessionKind("escape");
-            surfaceSessionBlockKind = "escape";
+            surfaceFacts.blockKind = "escape";
             const de = buildEscapeDE(
               state.transforms,
               state.finalTransform ?? null,
@@ -9658,7 +9597,7 @@ async function main(): Promise<void> {
             // spherefold at any weight (which this covers too). Armed here,
             // where the chain length is known; FIRED by the settle, on the
             // evidence below.
-            surfaceBlankNotice = () => {
+            surfaceFacts.blankNotice = () => {
               ui.flashToast(
                 de.links.length > 1
                   ? // The chain admits POWER links, and the wording
@@ -9710,8 +9649,8 @@ async function main(): Promise<void> {
             // which the eligibility gate has already excluded; the outer
             // catch is the backstop either way.
             ui.setSurfaceSessionKind("bulb");
-            surfaceSessionBlockKind = "bulb";
-            surfaceBlankNotice = () => {
+            surfaceFacts.blockKind = "bulb";
+            surfaceFacts.blankNotice = () => {
               ui.flashToast(
                 "This power rendered almost nothing — fewer than one ray in a thousand hit it. Try a smaller scale on the map.",
               );
@@ -9775,11 +9714,11 @@ async function main(): Promise<void> {
           // 0.1R neighbourhood of the centre interior.)
           fitBallCamera(R);
         } else {
-          surfaceSessionIs4D = false;
+          surfaceFacts.is4D = false;
           // An ordinary IFS session — the balloon's live shape, so its
           // controls stay reachable (subject to the 4D/off gates elsewhere).
           ui.setSurfaceSessionKind("ifs");
-          surfaceSessionBlockKind = "ifs";
+          surfaceFacts.blockKind = "ifs";
           const de = buildSurfaceDE(
             state.transforms,
             state.finalTransform ?? null,
@@ -9822,7 +9761,7 @@ async function main(): Promise<void> {
           );
           const compute =
             surfaceComputeAvailable() && surfaceComputeEligible(de);
-          surfaceComputeForRealLight =
+          surfaceFacts.computeForRealLight =
             compute &&
             !surfaceComputeEligible(de, setSurfaceRealLight(state, undefined));
           if (compute) {
@@ -9871,7 +9810,7 @@ async function main(): Promise<void> {
             // This session runs the WebGL tracer — the progress row says why
             // compute passed, when it did (null for affine systems and the
             // ?surfacegl flag: deliberate choices).
-            surfaceWebglDetailToken = surfaceWebglDetail({
+            surfaceFacts.webglDetail = surfaceWebglDetail({
               computeShaped: deHasFolds(de) || de.foldFinal !== null,
               supported: SurfaceComputeRenderer.supported(),
               block: surfaceComputeBlock,
@@ -10089,7 +10028,6 @@ async function main(): Promise<void> {
       // detail token.
       ui.setSurfaceProgress(null);
       if (surfacePresentationMode === "glass") ui.glass.setProgress("");
-      surfaceWebglDetailToken = null;
       // A grid still building for this session is nobody's business once the
       // session ends — drop it so its late arrival can't touch the next
       // mode's frame. The next 3D session's request supersedes by id anyway;
@@ -10101,14 +10039,12 @@ async function main(): Promise<void> {
       // stale park would hand e.g. a balloon session the fold grid the
       // balloon's own gridless rule exists to keep away from the shell.
       pendingSurfaceGrid = null;
-      surfaceSessionIs4D = false;
-      surface4SlabAvailable = true;
+      surfaceFacts = noSurfaceSession();
       ui.setFourDSlabAvailable(true);
       // A dead session's shape must not greet the next one — the same
       // "session-scoped progress/detail, not document state" reset every
       // other routing flag on this line gets.
       ui.setSurfaceSessionKind(null);
-      surfaceBlankNotice = null;
       // Reset only the mode this session owns — see the flame session's
       // deactivate for why this is not a blind write.
       if (surfaceActive()) {
@@ -11016,8 +10952,8 @@ async function main(): Promise<void> {
   function lightMarkerBall(): { center: Vec3; radius: number } {
     // A forward Surface session's cloud is escape debris inside the object,
     // so its own ball is the subject's bound.
-    if (surfaceActive() && forwardObjectRadius !== null) {
-      return { center: [0, 0, 0], radius: forwardObjectRadius };
+    if (surfaceActive() && surfaceFacts.forwardRadius !== null) {
+      return { center: [0, 0, 0], radius: surfaceFacts.forwardRadius };
     }
     const b = attractorFramingBounds();
     const radius = b
@@ -11221,8 +11157,8 @@ async function main(): Promise<void> {
     }
     if (!surfaceActive()) return;
     if (
-      JSON.stringify(state.sphereInversion ?? null) ===
-      surfaceSessionSphereInversionBlock
+      surfaceBlockText(state.sphereInversion) ===
+      surfaceFacts.sphereInversionBlock
     ) {
       return;
     }
@@ -11235,8 +11171,7 @@ async function main(): Promise<void> {
   function syncSphairahedronSurfaceSession(): void {
     if (!surfaceActive()) return;
     if (
-      JSON.stringify(state.sphairahedron ?? null) ===
-      surfaceSessionSphairahedronBlock
+      surfaceBlockText(state.sphairahedron) === surfaceFacts.sphairahedronBlock
     ) {
       return;
     }
@@ -14517,7 +14452,7 @@ async function main(): Promise<void> {
       if (surfaceActive()) {
         const engineMoves = realLight
           ? surfaceComputeRenderer === null && surfaceComputeAvailable()
-          : surfaceComputeForRealLight;
+          : surfaceFacts.computeForRealLight;
         if (before && realLight && before.mist !== realLight.mist) {
           // Like the sun's sliders: quick pictures first.
           scene.setSurfaceParams(state.surface);
@@ -14608,7 +14543,7 @@ async function main(): Promise<void> {
       viewIs4D ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceSessionIs4D ||
+      surfaceFacts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     touchTurnsFourD: () =>
       state.renderMode === "glass" && ui.glass.touchTurnsFourD(),
@@ -14617,7 +14552,7 @@ async function main(): Promise<void> {
         state.renderMode === "points" ||
         (state.renderMode === "flame" && activeFlameNonFlat) ||
         (state.renderMode === "solid" && activeSolidNonFlat) ||
-        (surfaceActive() && surfaceSessionIs4D) ||
+        (surfaceActive() && surfaceFacts.is4D) ||
         (roundedGlassActive() && glassIsNonFlat());
       if (!acceptsRotor) return;
       // Grabbing the rotor cancels a pose glide / pending pose — the user's
@@ -14637,7 +14572,7 @@ async function main(): Promise<void> {
       fourDView.sliceOn ||
       activeFlameNonFlat ||
       activeSolidNonFlat ||
-      surfaceSessionIs4D ||
+      surfaceFacts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     // The [ / ] keys: the slice slider's own handler logic —
     // pose-control release, center write, push — plus the panel sync the
@@ -15221,7 +15156,7 @@ async function main(): Promise<void> {
     // `fraction` already spans the whole sequence, so the percentage stays
     // monotone instead of resetting eight times.
     const detail = [
-      surfaceWebglDetailToken,
+      surfaceFacts.webglDetail,
       progress.phase === "settle" && progress.sample > 1
         ? `antialiasing pass ${String(progress.sample)}/${String(progress.samples)}`
         : null,
@@ -15330,7 +15265,7 @@ async function main(): Promise<void> {
       // below skips the shared viewIs4D block, so this branch owns its own
       // motion dt, exactly like that block's (clamped for the same
       // backgrounded-tab reason).
-      if (surfaceSessionIs4D) {
+      if (surfaceFacts.is4D) {
         const dt4 = Math.min((now - lastMotionTickMs) / 1000, 0.1);
         lastMotionTickMs = now;
         // The ambient tumble PARKS in surface mode: every tick would
@@ -15518,11 +15453,11 @@ async function main(): Promise<void> {
               const drawn = scene.surfaceCoveredFraction;
               if (
                 firstSettle &&
-                surfaceBlankNotice &&
+                surfaceFacts.blankNotice &&
                 drawn !== null &&
                 drawn < SURFACE_BLANK_HIT_FRACTION
               ) {
-                surfaceBlankNotice();
+                surfaceFacts.blankNotice();
               }
             }
           } else if (recorderActive && !scene.surfacePreviewActive) {
@@ -15828,7 +15763,7 @@ async function main(): Promise<void> {
         // fallback's material carries and the compute spec packs) — the
         // lane-live signal the transport gates read: a transmission
         // fixture is live only where the routing ADMITTED the session.
-        opticsBackend: !inSurface ? null : (sessionOpticsBackend ?? null),
+        opticsBackend: !inSurface ? null : (surfaceFacts.opticsBackend ?? null),
         backend: !inSurface
           ? null
           : compute !== null
@@ -15873,7 +15808,7 @@ async function main(): Promise<void> {
                   fov: orbit.fov,
                   roll: orbit.roll,
                 },
-                sliceW: surfaceSessionIs4D ? scene.surfaceSliceW : null,
+                sliceW: surfaceFacts.is4D ? scene.surfaceSliceW : null,
                 blend: surfaceMotionBlockLastSwap?.blend ?? null,
                 onDocument:
                   surfaceMotionBlockLastSwap === null
@@ -15916,9 +15851,9 @@ async function main(): Promise<void> {
             ? surfaceComputeSettleFlight
             : scene.surfaceSettleActive,
         latticePresentation: inSurface
-          ? surfaceLatticePresentation === null
+          ? surfaceFacts.latticePresentation === null
             ? null
-            : { ...surfaceLatticePresentation }
+            : { ...surfaceFacts.latticePresentation }
           : null,
         ...(stripDiagnostics
           ? {

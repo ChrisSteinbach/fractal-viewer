@@ -286,15 +286,20 @@ const exact = (preset) => preset.startsWith("glassPearls");
 const checks = {
   /** Glass bends light where other renderers shade a hit, so it has no use
    * for placed lights. Asking for both used to end the session, and with it
-   * WebGPU for the rest of the visit. */
+   * WebGPU for the rest of the visit. The next scene's placed lights shine
+   * again: a session that took itself for the glass before it never drew. */
   async lamps() {
-    for (const preset of ["glassPearls", "glassPearls4"]) {
+    const pairs = { glassPearls: "menger", glassPearls4: "tesseract" };
+    await each(Object.keys(pairs), async (preset) => {
       const app = await open(preset);
       const plain = await app.picture("plain-light");
-      await app.mode("Points");
-      await openPanelSection(app.page, "surfaceAuthoredLightingSection");
-      await app.page.check("#surfaceRigEnabled");
-      await waitDocument(app.page, (doc) => doc.surface?.lighting);
+      const placeLights = async () => {
+        await app.mode("Points");
+        await openPanelSection(app.page, "surfaceAuthoredLightingSection");
+        await app.page.check("#surfaceRigEnabled");
+        await waitDocument(app.page, (doc) => doc.surface?.lighting);
+      };
+      await placeLights();
       await app.mode("Glass");
       const lamps = await app.picture("placed-lights");
       const { probe } = await pollSurfaceState(app.page, "glass");
@@ -302,8 +307,18 @@ const checks = {
       assert.equal(probe.opticsBackend, "sphereInversion", preset);
       assert.deepEqual(await app.page.evaluate(() => window.__toasts), []);
       assert(await same(plain, lamps), `${preset} is the same glass`);
+
+      const next = pairs[preset];
+      await app.mode("Points");
+      await loadPreset(app.page, next);
+      await placeLights();
+      await app.mode("Surface");
+      await app.settleSurface();
+      const lit = (await pollSurfaceState(app.page, "surface")).probe;
+      assert.equal(lit.engine, "compute", next);
+      assert(lit.lightingVisibility, `${next} after ${preset} has its lights`);
       await app.close();
-    }
+    });
   },
 
   /** The scene's one light. It falls on the floor and in the shadows, so with
