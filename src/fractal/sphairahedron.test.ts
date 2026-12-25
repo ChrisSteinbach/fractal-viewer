@@ -14,6 +14,9 @@ import {
   makeSphairahedronScratch,
 } from "./sphairahedron";
 import type { SphairahedronAuthored } from "./sphairahedron";
+import { sampleSphairahedronCloud } from "./sphairahedron-sample";
+import { PRESET_SPHAIRAHEDRONS } from "./presets";
+import { mulberry32 } from "./rng";
 
 function resolved(authored: SphairahedronAuthored) {
   const r = resolveSphairahedron(authored);
@@ -351,6 +354,27 @@ describe("sphairahedron authored-form refusals", () => {
         (f) => typeof f.solidInside === "boolean",
       ),
     ).toBe(true);
+  });
+
+  it("shows the finite form at every radius of its sphere", () => {
+    // The radius only scales the picture. With the deciding point on a wall,
+    // rounding took types 4 and 9 away at 0.58, 0.61 and 0.71.
+    for (const make of Object.values(PRESET_SPHAIRAHEDRONS)) {
+      const block = make();
+      const empty = Array.from({ length: 60 }, (_, i) => 0.4 + i / 100).filter(
+        (r) =>
+          sampleSphairahedronCloud(
+            resolved({ ...block, inversion: { ...block.inversion, r } })
+              .construction,
+            50,
+            mulberry32(1),
+          ).count === 0,
+      );
+      expect({ family: block.family, empty }).toEqual({
+        family: block.family,
+        empty: [],
+      });
+    }
   });
 
   it("refuses an inversion sphere that degenerates a seed ball image", () => {

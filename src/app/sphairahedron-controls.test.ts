@@ -251,7 +251,7 @@ describe("sphairahedron-authoring: the deterministic picker", () => {
     expect(finite.ok).toBe(true);
   });
 
-  it("rescues cube9 at (0.3, 0.2), whose reflected reference collapses the image construction", () => {
+  it("finds a sphere for cube9 at (0.3, 0.2)", () => {
     const block: SphairahedronAuthored = { family: "cube9", za: 0.3, zb: 0.2 };
     const resolution = resolveSphairahedron(block);
     if (!resolution.ok) throw new Error(resolution.reasons.join("; "));
