@@ -199,7 +199,6 @@ import { probeVariationSurface } from "./variation-surface-probe";
 import {
   MENGER_BALLOON_REFUSAL,
   chainTwistGate,
-  deriveSurfaceDocumentEligibility,
   deriveSurfaceEligibility,
   sphereInversionComputeOnlySubject,
   sphereInversionRenderModeRefusal,
@@ -208,7 +207,6 @@ import {
   sphairahedronSessionRefusal,
   subjectRenderModeRefusal,
   surfaceComputePreferred,
-  surfaceEligibilityHasRoute,
   surfaceTakesMinutesOnWebgl,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
@@ -295,55 +293,8 @@ import {
   CUSTOM_PALETTE_ID,
   resolvePalette,
 } from "../fractal/palette";
-import {
-  MUTATION_DOMAINS,
-  SEEDED_MUTATION_ALGORITHM_VERSION,
-  type MutationDomain,
-} from "../fractal/mutate-system";
 import { mulberry32 } from "../fractal/rng";
-import { renderSystemThumb } from "./mutation-thumbs";
-import {
-  createEvolutionMutationCandidate,
-  type ImmutableSceneSnapshot,
-} from "./evolution-candidate";
-import {
-  EvolutionLineage,
-  type LineageNode,
-  type LineageProfile,
-} from "./evolution-lineage";
-import {
-  EvolutionWorkspaceSelection,
-  promoteEvolutionSelection,
-} from "./evolution-workspace";
-import {
-  evolutionHistoryAuthority,
-  evolutionSnapshotForHistoryAuthority,
-} from "./evolution-history";
-import {
-  EvolutionComparisonSession,
-  evolutionComparisonEndpointMatchesSnapshot,
-  type EvolutionComparisonEndpoint,
-  type EvolutionComparisonSlot,
-} from "./evolution-comparison";
-import { acquireEvolutionCollectionParent } from "./evolution-collection-parent";
-import {
-  CROSSOVER_ALGORITHM_VERSION,
-  deriveCrossoverSeed32,
-  evolutionSceneContentDigest,
-  prepareEvolutionCrossover,
-  type EvolutionCrossoverParentInput,
-  type EvolutionTopologyV1,
-  type SceneContentDigest,
-} from "./evolution-crossover";
-import { createEvolutionCrossoverCandidate } from "./evolution-crossover-candidate";
-import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
-import {
-  decideEvolutionMutationAttempt,
-  evolutionChildOrdinal,
-  evolutionNextPassOrdinal,
-  pruneEvolutionNodeBookkeeping,
-  reserveEvolutionCrossoverOrdinal,
-} from "./evolution-generation";
+import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
 import {
   BOOT_CAMERA_POSITION,
@@ -408,7 +359,6 @@ import {
   setPinnedCustomMeshAssets,
   serializeCustomMeshAsset,
   serializeMeshSdfBake,
-  type CustomMeshAssetId,
   type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
   touchInstalledCustomMeshAssets,
@@ -1264,6 +1214,33 @@ async function main(): Promise<void> {
       ),
   });
 
+  // Automatic motion waits while its dialog is open: a root keeps the view it
+  // is opened on, and A and B are compared at rest.
+  const evolutionLab = new EvolutionLab({
+    ui,
+    collection,
+    currentDocument: () => currentDocument(),
+    loadScene: (scene, arrival) => loadSceneSnapshot(scene, false, arrival),
+    cancelSceneLoad: () => {
+      sceneLoadTicket += 1;
+      pendingSceneLoadRelease?.();
+    },
+    saveToCollection: (encoded) => saveDocumentToCollection(encoded),
+    hydrateMeshes: async (ids) => {
+      if (ids.length > 0) await hydrateCustomMeshIds(ids, assetStore());
+    },
+    settleView: () => {
+      stopShows({ notify: true });
+      cameraTween.finish();
+      const fourDGlideLanded = fourDTween.active;
+      fourDTween.finish();
+      if (fourDGlideLanded) applyFourDPose(fourDView.pose());
+      scene.applyCamera(orbit);
+    },
+    rollSeed,
+    nextFrame: (run) => requestAnimationFrame(run),
+  });
+
   // The most recently ARRIVED generation (cached by applyCloudResult), so
   // a color-mode change can recolor the existing cloud (see `recolor`) instead
   // of re-rolling the RNG and drawing a brand-new random sample of the
@@ -1454,17 +1431,11 @@ async function main(): Promise<void> {
   // additionally pauses it while interactions reports a gesture in progress.
   let autoOrbitOn = true;
   let autoOrbitSpeed = 1;
-  // While Evolution Lab compares exact saved views, ambient orbit/tumble
-  // pauses without touching the user's browser preference. Closing the modal
-  // resumes it; reopening reconciles any resulting view drift visibly.
-  let evolutionModalOpen = false;
   // Automatic motion waits the same way for a view a link brought.
   const openedLink = new OpenedLink(() => {
     ui.setMotionHeld(openedLink.holdsView);
     ui.updateLabels(state);
   });
-  let evolutionReconciliationPaused = false;
-  let reconcileEvolutionDocument = (): void => {};
   // The ONE explicit automatic-view-motion choice. undefined = untouched, so both
   // the flat camera turntable and non-flat rotor tumble follow the reduced-
   // motion default; once chosen, the browser-owned preference survives every
@@ -11240,7 +11211,7 @@ async function main(): Promise<void> {
     // pipeline (an undo/redo step, a loaded link) still reshapes the subject
     // guides — the pipeline's own hook covers only onScalarControl.
     if (subjectGuidesStale()) refreshSubjectGuides();
-    if (!evolutionReconciliationPaused) reconcileEvolutionDocument();
+    evolutionLab.reconcile();
   }
 
   // Decision 8 (docs/sphere-inversion-gpu.md): the construction is fixed at
@@ -11863,11 +11834,8 @@ async function main(): Promise<void> {
     signal: AbortSignal,
     authority?: string,
   ): Promise<boolean> {
-    const snap = (evolutionSnapshotForHistoryAuthority(
-      evolutionLineage,
-      evolutionComparisonHistoryEndpoints(),
-      authority,
-    ) ?? decodeScene(snapshot)) as SceneSnapshot | null;
+    const snap =
+      evolutionLab.sceneForHistory(authority) ?? decodeScene(snapshot);
     if (!snap) return false; // can't happen: entries are encodeScene output
     let release = (): void => {};
     try {
@@ -11920,12 +11888,9 @@ async function main(): Promise<void> {
         : undefined;
     preparedHistoryRestore = undefined;
     if (pendingPrepared && !prepared) pendingPrepared.release();
-    const snap = (evolutionSnapshotForHistoryAuthority(
-      evolutionLineage,
-      evolutionComparisonHistoryEndpoints(),
-      authority,
-    ) ?? decodeScene(snapshot)) as SceneSnapshot | null;
-    evolutionReconciliationPaused = true;
+    const snap =
+      evolutionLab.sceneForHistory(authority) ?? decodeScene(snapshot);
+    const resumeReconciling = evolutionLab.pauseReconciling();
     // Undo/redo is an edit to the document, not a change of where the user
     // is: come back to the renderer they were in. applyDecodedSnapshot drops
     // to Points (every load's opening), so the mode is captured first and
@@ -11981,10 +11946,10 @@ async function main(): Promise<void> {
         if (resumeSeed !== null) loadHints.armSeed(resumeSeed);
       }
     } finally {
-      evolutionReconciliationPaused = false;
+      resumeReconciling();
       prepared?.release();
     }
-    reconcileEvolutionDocument();
+    evolutionLab.reconcile();
   }
 
   /**
@@ -12042,20 +12007,6 @@ async function main(): Promise<void> {
     return { ...toSnapshot(state), ...viewPose() };
   }
 
-  function evolutionComparisonHistoryEndpoints(): EvolutionComparisonEndpoint[] {
-    const comparison = evolutionComparison;
-    if (!comparison) return [];
-    return (["A", "B"] as const).flatMap((slot) => {
-      const pin = comparison.resolve(slot);
-      return pin.state === "available" ? [pin.endpoint] : [];
-    });
-  }
-
-  function displayedEvolutionComparisonEndpoint(): EvolutionComparisonEndpoint | null {
-    const active = evolutionComparison?.active();
-    return active?.pin.state === "available" ? active.pin.endpoint : null;
-  }
-
   // Session-only undo/redo plus the edit-burst / debounced-save policy layered
   // over it (see edit-session.ts). The injected deps are the app's real
   // capabilities: encode and persist the live scene document, apply a restored
@@ -12066,13 +12017,7 @@ async function main(): Promise<void> {
   // Ctrl+Shift+Z call undo()/redo(); the page-hide handlers below call flush().
   const editSession = new EditSession({
     snapshot: () => encodeScene(toSnapshot(state)),
-    authority: () =>
-      evolutionHistoryAuthority(
-        evolutionLineage,
-        evolutionWorkspace,
-        currentDocument(),
-        displayedEvolutionComparisonEndpoint(),
-      ),
+    authority: () => evolutionLab.historyAuthority(),
     persist: () => {
       saveScene({ scene: currentDocument(), renderMode: openedLink.asksFor });
       scheduleTimelineNextLegVerdict();
@@ -12177,7 +12122,7 @@ async function main(): Promise<void> {
       return false;
     }
     editSession.beginEdit("replace");
-    evolutionReconciliationPaused = true;
+    const resumeReconciling = evolutionLab.pauseReconciling();
     try {
       applyDecodedSnapshot(snap, snap.camera === undefined, arrival);
       if (snap.camera) applyCameraPose(snap.camera);
@@ -12185,10 +12130,10 @@ async function main(): Promise<void> {
       // every load's behalf (the render-mode-hint pattern).
       loadHints.armPose(snap.fourD ?? null);
     } finally {
-      evolutionReconciliationPaused = false;
+      resumeReconciling();
       releaseTarget();
     }
-    if (reconcileAfter) reconcileEvolutionDocument();
+    if (reconcileAfter) evolutionLab.reconcile();
     return true;
   }
 
@@ -12769,1229 +12714,6 @@ async function main(): Promise<void> {
     presetScaffoldEdges = null;
     scaffoldContent = "empty";
   }
-
-  // ── Evolution Lab ──────────────────────────────────────────────────────
-  // Session-local retained exploration around an exact full document. The
-  // 3×3 grid remains the progressively filled neighborhood, but candidates
-  // become bounded lineage nodes on admission, so navigating away never
-  // discards siblings. The graph owns exact unrounded snapshots; encoded
-  // strings are reconciliation/Collection keys only.
-  const MUTATION_CELLS = 8;
-  const MUTATION_ATTEMPTS_PER_CELL = 8;
-  /** Canvas pixels per thumbnail — ~2× the dialog's ~85-160px CSS cells so
-   * they stay crisp on hidpi screens. */
-  const MUTATION_THUMB_SIZE = 220;
-  let evolutionLineage: EvolutionLineage | null = null;
-  let evolutionWorkspace: EvolutionWorkspaceSelection | null = null;
-  let evolutionComparison: EvolutionComparisonSession | null = null;
-  const evolutionNodeReleases = new Map<string, () => void>();
-  const evolutionExternalReleases = new Map<string, () => void>();
-  const evolutionNextOrdinal = new Map<string, number>();
-  const evolutionNextCrossoverOrdinal = new Map<string, number>();
-  const evolutionChosenBranches = new Map<string, string>();
-  const evolutionLockedDomains = new Set<MutationDomain>();
-  let evolutionSurfaceConstraintEnabled = false;
-  let evolutionRootSurfaceEligibility: SurfaceEligibilityResult | null = null;
-  let evolutionBuildToken = 0;
-  let evolutionTopologyCounter = 0;
-  let evolutionExternalAuthorityCounter = 0;
-  let evolutionCollectionPinTicket = 0;
-  let mutationVisibleNodeIds: (string | undefined)[] = [];
-  let evolutionBusy = false;
-  let evolutionGenerating = false;
-  let evolutionBreeding = false;
-  let evolutionSelectionTicket = 0;
-  let evolutionComparisonAnimate = true;
-  let evolutionComparisonPending = false;
-  let evolutionComparisonStatus =
-    "Pin the selected node as A or B to compare it full-canvas.";
-  let evolutionBreedStatus =
-    "Pin two compatible endpoints, choose their order, then breed a quality-gated child.";
-
-  function deriveEvolutionSeed(parts: readonly (number | string)[]): number {
-    let hash = 0x811c9dc5;
-    for (const part of parts) {
-      const value = String(part);
-      const framed = `${String(value.length)}:${value}`;
-      for (let index = 0; index < framed.length; index++) {
-        hash ^= framed.charCodeAt(index);
-        hash = Math.imul(hash, 0x01000193);
-      }
-    }
-    hash ^= hash >>> 16;
-    hash = Math.imul(hash, 0x7feb352d);
-    hash ^= hash >>> 15;
-    hash = Math.imul(hash, 0x846ca68b);
-    return (hash ^ (hash >>> 16)) >>> 0;
-  }
-
-  function morphFromEvolutionSnapshot(
-    snapshot: SceneSnapshot | ImmutableSceneSnapshot,
-  ): MorphSystem {
-    return {
-      transforms: snapshot.transforms as Transform[],
-      finalTransform:
-        (snapshot.finalTransform as Transform | undefined) ?? null,
-      symmetry: snapshot.symmetry,
-      shapeTrap: snapshot.shapeTrap as MorphSystem["shapeTrap"],
-      condensationDepthBand: snapshot.condensationDepthBand,
-      tiling: snapshot.tiling as MorphSystem["tiling"],
-    };
-  }
-
-  function evolutionThumbnail(
-    snapshot: SceneSnapshot | ImmutableSceneSnapshot,
-    seed: number,
-    ordinal: number | string,
-  ): Uint8ClampedArray<ArrayBuffer> {
-    // A lineage node carrying a sphere-inversion block would otherwise show
-    // its preserved transforms' attractor, a different object: leave it
-    // blank instead.
-    if (snapshot.sphereInversion !== undefined) {
-      return new Uint8ClampedArray(
-        MUTATION_THUMB_SIZE * MUTATION_THUMB_SIZE * 4,
-      );
-    }
-    return renderSystemThumb(
-      morphFromEvolutionSnapshot(snapshot),
-      MUTATION_THUMB_SIZE,
-      mulberry32(
-        deriveEvolutionSeed([
-          "evolution-thumbnail-v1",
-          seed,
-          ordinal,
-          MUTATION_THUMB_SIZE,
-        ]),
-      ),
-      (snapshot.schedule as SceneSnapshot["schedule"]) ?? null,
-    );
-  }
-
-  function mintEvolutionTopology(transformCount: number): {
-    token: string;
-    slotKeys: string[];
-  } {
-    const token = `topology-${String(evolutionTopologyCounter++)}-${rollSeed().toString(16).padStart(8, "0")}`;
-    return {
-      token,
-      slotKeys: Array.from(
-        { length: transformCount },
-        (_, index) => `${token}:slot:${String(index)}`,
-      ),
-    };
-  }
-
-  function topologyProfile(node: LineageNode): EvolutionTopologyV1 {
-    const token = node.profile.topologyToken;
-    const keys = node.profile.topologySlotKeys;
-    if (
-      typeof token !== "string" ||
-      !Array.isArray(keys) ||
-      keys.some((key) => typeof key !== "string") ||
-      keys.length !== node.snapshot.transforms.length ||
-      new Set(keys).size !== keys.length
-    ) {
-      throw new Error("Lineage topology metadata is invalid");
-    }
-    return { version: 1, token, slotKeys: [...(keys as readonly string[])] };
-  }
-
-  function rootEvolutionProfile(snapshot: SceneSnapshot): LineageProfile {
-    const topology = mintEvolutionTopology(snapshot.transforms.length);
-    return {
-      algorithm: "evolution-root-v1",
-      topologyToken: topology.token,
-      topologySlotKeys: topology.slotKeys,
-    };
-  }
-
-  function mutationEvolutionProfile(
-    parent: LineageNode,
-    candidate: ReturnType<typeof createEvolutionMutationCandidate> & {
-      accepted: true;
-    },
-  ): LineageProfile {
-    const topology = topologyProfile(parent);
-    return {
-      algorithm: "seeded-mutation-v1",
-      algorithmVersion: candidate.candidate.algorithmVersion,
-      mutationNodeSeed: candidate.candidate.nodeSeed,
-      childOrdinal: candidate.candidate.childOrdinal,
-      wildcard: candidate.candidate.profile.wildcard,
-      lockedDomains: [...candidate.candidate.profile.lockedDomains],
-      qualityProbeVersion: candidate.candidate.quality.probeVersion,
-      qualityScores: [...candidate.candidate.quality.scores],
-      topologyToken: topology.token,
-      topologySlotKeys: topology.slotKeys,
-    };
-  }
-
-  function releaseEvolutionNode(id: string): void {
-    const release = evolutionNodeReleases.get(id);
-    if (!release) return;
-    evolutionNodeReleases.delete(id);
-    release();
-  }
-
-  function releaseEvolutionExternalAuthority(authorityId: string): void {
-    const release = evolutionExternalReleases.get(authorityId);
-    if (!release) return;
-    evolutionExternalReleases.delete(authorityId);
-    release();
-  }
-
-  function createOrResetEvolutionRoot(): boolean {
-    const replacesExistingLineage = evolutionLineage !== null;
-    const snapshot = currentDocument();
-    const rootSurfaceEligibility = deriveSurfaceDocumentEligibility(snapshot);
-    const seed = rollSeed();
-    const resourceIds = sceneCustomMeshIds(snapshot);
-    let release: () => void;
-    try {
-      release = pinCustomMeshAssets(resourceIds);
-    } catch (error) {
-      ui.flashToast(
-        `Evolution root not created: ${
-          error instanceof Error ? error.message : "asset cache is busy"
-        }`,
-      );
-      return false;
-    }
-    const input = {
-      encodedScene: encodeScene(snapshot),
-      snapshot,
-      thumbnail: evolutionThumbnail(snapshot, seed, "root"),
-      seed,
-      profile: rootEvolutionProfile(snapshot),
-      resourceIds,
-    };
-    try {
-      if (evolutionLineage === null) {
-        evolutionLineage = new EvolutionLineage(input, {
-          onRelease: (node) => releaseEvolutionNode(node.id),
-        });
-        evolutionWorkspace = new EvolutionWorkspaceSelection(evolutionLineage);
-        evolutionComparison = new EvolutionComparisonSession(evolutionLineage, {
-          onExternalRelease: (endpoint) =>
-            releaseEvolutionExternalAuthority(endpoint.authorityId),
-        });
-      } else {
-        evolutionWorkspace?.cancelPending();
-        evolutionComparison?.invalidateDisplay();
-        evolutionLineage.reset(input);
-        evolutionWorkspace?.noteReset();
-      }
-      evolutionNodeReleases.set(evolutionLineage.currentId!, release);
-      evolutionNextOrdinal.clear();
-      evolutionNextCrossoverOrdinal.clear();
-      evolutionChosenBranches.clear();
-      evolutionRootSurfaceEligibility = rootSurfaceEligibility;
-      // The policy belongs to this root, not to the browser or the previous
-      // lineage. Every successful reset starts with an explicit opt-in.
-      evolutionSurfaceConstraintEnabled = false;
-      const externalPins = (["A", "B"] as const).filter((slot) => {
-        const pin = evolutionComparison?.resolve(slot);
-        return pin?.state === "available" && pin.endpoint.kind === "external";
-      });
-      evolutionComparisonStatus = replacesExistingLineage
-        ? externalPins.length > 0
-          ? "Collection pins remain available; retained pins from the previous root now resolve as missing."
-          : "Retained pins from the previous root now resolve as missing; pin this selected root to replace them."
-        : "Pin the selected node as A or B to compare it full-canvas.";
-      evolutionBreedStatus =
-        "Pin two compatible endpoints, choose their order, then breed a quality-gated child.";
-      evolutionBuildToken += 1;
-      return true;
-    } catch (error) {
-      release();
-      ui.flashToast(
-        `Evolution root not created: ${
-          error instanceof Error ? error.message : "lineage cap rejected it"
-        }`,
-      );
-      return false;
-    }
-  }
-
-  function mutationNodeLabel(node: LineageNode, index: number): string {
-    const ordinal = node.profile.childOrdinal;
-    const wild = node.profile.wildcard === true;
-    return `${wild ? "Wildcard child" : "Child"} ${
-      typeof ordinal === "number" ? String(ordinal + 1) : String(index + 1)
-    }`;
-  }
-
-  function chosenEvolutionBranch(current: LineageNode): string | null {
-    const chosen = evolutionChosenBranches.get(current.id);
-    if (chosen && current.childIds.includes(chosen)) return chosen;
-    const preferred = evolutionLineage?.preferredChildId(current.id);
-    if (preferred && current.childIds.includes(preferred)) return preferred;
-    return current.childIds[0] ?? null;
-  }
-
-  function evolutionEndpointLabel(
-    slot: EvolutionComparisonSlot,
-    endpoint: EvolutionComparisonEndpoint,
-  ): string {
-    if (endpoint.kind === "external") {
-      return `${slot} · ${endpoint.label} · Collection`;
-    }
-    return `${slot} · ${endpoint.node.id} · ${
-      endpoint.node.kind === "root"
-        ? "Root"
-        : mutationNodeLabel(endpoint.node, 0)
-    }`;
-  }
-
-  function availableEvolutionParents():
-    readonly [EvolutionComparisonEndpoint, EvolutionComparisonEndpoint] | null {
-    const comparison = evolutionComparison;
-    if (!comparison) return null;
-    const primary = comparison.resolve("A");
-    const secondary = comparison.resolve("B");
-    if (primary.state !== "available" || secondary.state !== "available") {
-      return null;
-    }
-    return [primary.endpoint, secondary.endpoint];
-  }
-
-  function evolutionEndpointDigest(
-    endpoint: EvolutionComparisonEndpoint,
-  ): SceneContentDigest {
-    return endpoint.kind === "lineage"
-      ? endpoint.node.contentDigest
-      : endpoint.contentDigest;
-  }
-
-  function evolutionEndpointResources(
-    endpoint: EvolutionComparisonEndpoint,
-  ): readonly CustomMeshAssetId[] {
-    return endpoint.kind === "lineage"
-      ? sceneCustomMeshIds(endpoint.node.snapshot as unknown as SceneSnapshot)
-      : endpoint.resourceIds;
-  }
-
-  function evolutionCrossoverParent(
-    endpoint: EvolutionComparisonEndpoint,
-  ): EvolutionCrossoverParentInput {
-    return endpoint.kind === "lineage"
-      ? {
-          snapshot: endpoint.node.snapshot,
-          topology: topologyProfile(endpoint.node),
-        }
-      : { snapshot: endpoint.snapshot };
-  }
-
-  function sameEvolutionEndpoint(
-    first: EvolutionComparisonEndpoint,
-    second: EvolutionComparisonEndpoint,
-  ): boolean {
-    return first.kind === "lineage" && second.kind === "lineage"
-      ? first.nodeId === second.nodeId
-      : first.kind === "external" && second.kind === "external"
-        ? first.authorityId === second.authorityId
-        : false;
-  }
-
-  function evolutionBreedAvailability(): {
-    ready: boolean;
-    note: string;
-  } {
-    if (evolutionLineage && evolutionLineage.size >= evolutionLineage.nodeCap) {
-      return {
-        ready: false,
-        note: "Lineage cap reached. Prune a branch or start a new root before breeding.",
-      };
-    }
-    const parents = availableEvolutionParents();
-    if (!parents) {
-      return {
-        ready: false,
-        note: "Pin two available endpoints before breeding.",
-      };
-    }
-    if (
-      parents[0].kind === "lineage" &&
-      parents[1].kind === "lineage" &&
-      parents[0].nodeId === parents[1].nodeId
-    ) {
-      return {
-        ready: false,
-        note: "A and B must name different retained nodes.",
-      };
-    }
-    const availableResourceIds = new Set(
-      parents.flatMap((endpoint) => [...evolutionEndpointResources(endpoint)]),
-    );
-    const preflight = prepareEvolutionCrossover(
-      evolutionCrossoverParent(parents[0]),
-      evolutionCrossoverParent(parents[1]),
-      { availableResourceIds },
-    );
-    if (!preflight.accepted) {
-      return {
-        ready: false,
-        note: `These endpoints cannot breed: ${preflight.refusal.detail}.`,
-      };
-    }
-    return { ready: true, note: evolutionBreedStatus };
-  }
-
-  function syncEvolutionWorkspace(status?: string): void {
-    const lineage = evolutionLineage;
-    const workspace = evolutionWorkspace;
-    const current = lineage?.current() ?? null;
-    if (!lineage || !workspace || !current) return;
-    const branches = current.childIds.flatMap((id, index) => {
-      const node = lineage.node(id);
-      return node ? [{ id, label: mutationNodeLabel(node, index) }] : [];
-    });
-    const branch = chosenEvolutionBranch(current);
-    const surfaceConstraintAvailable =
-      evolutionRootSurfaceEligibility !== null &&
-      surfaceEligibilityHasRoute(evolutionRootSurfaceEligibility);
-    const comparison = evolutionComparison;
-    const comparisonPins = (["A", "B"] as const).map((slot) => {
-      const pin = comparison?.resolve(slot) ?? { state: "empty" as const };
-      if (pin.state === "empty") {
-        return { slot, state: pin.state, label: `${slot} · empty` };
-      }
-      if (pin.state === "missing") {
-        return {
-          slot,
-          state: pin.state,
-          label: `${slot} · ${pin.nodeId} · missing/pruned`,
-        };
-      }
-      return {
-        slot,
-        state: pin.state,
-        label: evolutionEndpointLabel(slot, pin.endpoint),
-      };
-    });
-    const comparisonActive = comparison?.activeSlot ?? null;
-    const activeComparison = comparison?.active();
-    const comparisonStatus = evolutionComparisonPending
-      ? evolutionComparisonStatus
-      : activeComparison
-        ? activeComparison.pin.state === "available"
-          ? `Full canvas displays ${evolutionEndpointLabel(activeComparison.slot, activeComparison.pin.endpoint)}; lineage selection remains ${current.id}. Comparison only.`
-          : `Full canvas displays former ${activeComparison.slot}, but that pin is missing/pruned. Exit comparison to restore selected ${current.id}.`
-        : evolutionComparisonStatus;
-    const breedAvailability = evolutionBreedAvailability();
-    ui.setEvolutionWorkspace({
-      detached: workspace.detached,
-      busy: evolutionBusy,
-      nodeCount: lineage.size,
-      nodeCap: lineage.nodeCap,
-      currentLabel:
-        current.kind === "root" ? "current root" : `current ${current.id}`,
-      backLabel:
-        current.kind === "crossover" &&
-        current.geneticParents.every((parent) => parent.kind === "external")
-          ? "← Workspace anchor"
-          : current.kind === "crossover"
-            ? "← Retained parent"
-            : "← Parent",
-      canBack: current.parentIds.length > 0,
-      canForward: branch !== null,
-      branches,
-      selectedBranchId: branch,
-      lockedDomains: MUTATION_DOMAINS.filter((domain) =>
-        evolutionLockedDomains.has(domain),
-      ),
-      surfaceConstraintChecked: evolutionSurfaceConstraintEnabled,
-      surfaceConstraintAvailable,
-      surfaceConstraintNote: surfaceConstraintAvailable
-        ? "Future children must have a supported Surface route; degraded routes are allowed."
-        : (evolutionRootSurfaceEligibility?.note ??
-          "This root has no supported Surface route."),
-      comparisonPins,
-      comparisonActive,
-      comparisonPending: evolutionComparisonPending,
-      comparisonAnimate: evolutionComparisonAnimate,
-      comparisonStatus,
-      collectionScenes: collection.all().map((entry) => ({
-        id: entry.id,
-        label: collectionEvolutionLabel(entry.createdAt),
-      })),
-      breedReady: breedAvailability.ready,
-      breedStatus: breedAvailability.note,
-      status:
-        status ??
-        (workspace.detached
-          ? "Displayed scene is outside this lineage. Start a new root to continue."
-          : `Selected ${current.kind === "root" ? "root" : current.id}. Automatic view motion is paused while this dialog is open.`),
-    });
-  }
-
-  function renderEvolutionNeighborhood(): void {
-    const lineage = evolutionLineage;
-    const workspace = evolutionWorkspace;
-    const current = lineage?.current() ?? null;
-    evolutionBuildToken += 1;
-    if (evolutionGenerating) {
-      evolutionGenerating = false;
-      evolutionBusy = false;
-    }
-    if (evolutionBreeding) {
-      evolutionBreeding = false;
-      evolutionBusy = false;
-    }
-    mutationVisibleNodeIds = [];
-    ui.resetMutationCells();
-    if (!lineage || !workspace || !current) return;
-    if (workspace.detached) {
-      const snapshot = currentDocument();
-      ui.setMutationCurrent(
-        evolutionThumbnail(snapshot, rollSeed(), "detached"),
-        MUTATION_THUMB_SIZE,
-        "displayed",
-      );
-      syncEvolutionWorkspace();
-      return;
-    }
-    ui.setMutationCurrent(current.thumbnail, MUTATION_THUMB_SIZE, "current");
-    const shown = current.childIds.slice(-MUTATION_CELLS);
-    shown.forEach((id, index) => {
-      const node = lineage.node(id);
-      if (!node) return;
-      mutationVisibleNodeIds[index] = id;
-      ui.setMutationCell(
-        index,
-        node.thumbnail,
-        MUTATION_THUMB_SIZE,
-        node.profile.wildcard === true,
-        `Load retained ${mutationNodeLabel(node, index).toLowerCase()}`,
-      );
-    });
-    syncEvolutionWorkspace();
-  }
-
-  function buildMutationGrid(): void {
-    const lineage = evolutionLineage;
-    const workspace = evolutionWorkspace;
-    const parent = lineage?.current() ?? null;
-    if (!lineage || !workspace || !parent || workspace.detached) return;
-    if (lineage.size >= lineage.nodeCap) {
-      syncEvolutionWorkspace(
-        "Lineage cap reached. Prune a branch or start a new root.",
-      );
-      return;
-    }
-    const token = ++evolutionBuildToken;
-    evolutionBreeding = false;
-    const parentId = parent.id;
-    const baseOrdinal = evolutionNextOrdinal.get(parentId) ?? 0;
-    evolutionNextOrdinal.set(
-      parentId,
-      evolutionNextPassOrdinal(
-        baseOrdinal,
-        MUTATION_CELLS,
-        MUTATION_ATTEMPTS_PER_CELL,
-      ),
-    );
-    const lockedDomains = MUTATION_DOMAINS.filter((domain) =>
-      evolutionLockedDomains.has(domain),
-    );
-    mutationVisibleNodeIds = [];
-    ui.resetMutationCells();
-    ui.setMutationCurrent(parent.thumbnail, MUTATION_THUMB_SIZE, "current");
-    evolutionBusy = true;
-    evolutionGenerating = true;
-    syncEvolutionWorkspace("Generating retained children…");
-    let cell = 0;
-    let attempt = 0;
-    let lastSurfaceRefusalNote: string | null = null;
-    const step = (): void => {
-      if (token !== evolutionBuildToken) {
-        return;
-      }
-      if (
-        !ui.mutationsOpen() ||
-        lineage.currentId !== parentId ||
-        workspace.detached
-      ) {
-        evolutionGenerating = false;
-        evolutionBusy = false;
-        syncEvolutionWorkspace();
-        return;
-      }
-      if (lineage.size >= lineage.nodeCap) {
-        evolutionGenerating = false;
-        evolutionBusy = false;
-        syncEvolutionWorkspace(
-          "Lineage cap reached. Prune a branch or start a new root.",
-        );
-        return;
-      }
-      const childOrdinal = evolutionChildOrdinal(
-        baseOrdinal,
-        cell,
-        attempt,
-        MUTATION_ATTEMPTS_PER_CELL,
-      );
-      const result = createEvolutionMutationCandidate(
-        parent.snapshot as SceneSnapshot,
-        {
-          algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
-          nodeSeed: parent.seed,
-          childOrdinal,
-          profile: {
-            wildcard: cell === MUTATION_CELLS - 1,
-            lockedDomains,
-          },
-        },
-      );
-      if (!result.accepted) {
-        const decision = decideEvolutionMutationAttempt(
-          attempt,
-          MUTATION_ATTEMPTS_PER_CELL,
-          null,
-          false,
-        );
-        if (decision.kind === "retry") {
-          attempt = decision.nextAttempt;
-          requestAnimationFrame(step);
-          return;
-        }
-        ui.setMutationCellUnavailable(
-          cell,
-          `No quality-gated child found for slot ${String(cell + 1)}`,
-        );
-      } else {
-        const candidate = result.candidate;
-        const snapshot = candidate.snapshot as unknown as SceneSnapshot;
-        const surfaceAdmission = evaluateEvolutionSurfaceAdmission(
-          snapshot,
-          evolutionSurfaceConstraintEnabled,
-        );
-        if (!surfaceAdmission.admitted) {
-          lastSurfaceRefusalNote = surfaceAdmission.eligibility.note;
-          const decision = decideEvolutionMutationAttempt(
-            attempt,
-            MUTATION_ATTEMPTS_PER_CELL,
-            candidate,
-            false,
-          );
-          if (decision.kind === "retry") {
-            attempt = decision.nextAttempt;
-            requestAnimationFrame(step);
-            return;
-          }
-          ui.setMutationCellUnavailable(
-            cell,
-            lastSurfaceRefusalNote ??
-              `No Surface-compatible child found for slot ${String(cell + 1)}`,
-          );
-          cell += 1;
-          attempt = 0;
-          lastSurfaceRefusalNote = null;
-          if (cell < MUTATION_CELLS) {
-            requestAnimationFrame(step);
-          } else {
-            evolutionGenerating = false;
-            evolutionBusy = false;
-            syncEvolutionWorkspace("Eight-child generation pass complete.");
-          }
-          return;
-        }
-        const admitted = decideEvolutionMutationAttempt(
-          attempt,
-          MUTATION_ATTEMPTS_PER_CELL,
-          candidate,
-          true,
-        );
-        if (admitted.kind !== "admit") {
-          throw new Error("Admitted Evolution candidate lost its gate result");
-        }
-        const thumbnail = evolutionThumbnail(
-          admitted.candidate.snapshot,
-          admitted.candidate.nodeSeed,
-          admitted.candidate.childOrdinal,
-        );
-        let release: () => void;
-        try {
-          release = pinCustomMeshAssets(admitted.candidate.resourceIds);
-        } catch (error) {
-          evolutionGenerating = false;
-          evolutionBusy = false;
-          ui.setMutationCellUnavailable(
-            cell,
-            error instanceof Error ? error.message : "Asset cache is busy",
-          );
-          syncEvolutionWorkspace("Generation paused by the custom-mesh cap.");
-          return;
-        }
-        const added = lineage.addMutation(parentId, {
-          encodedScene: encodeScene(snapshot),
-          snapshot,
-          thumbnail,
-          seed: admitted.candidate.nodeSeed,
-          profile: mutationEvolutionProfile(parent, result),
-          resourceIds: admitted.candidate.resourceIds,
-        });
-        if (!added.added) {
-          release();
-          evolutionGenerating = false;
-          evolutionBusy = false;
-          ui.setMutationCellUnavailable(
-            cell,
-            `Lineage ${added.reason.replaceAll("-", " ")} reached`,
-          );
-          syncEvolutionWorkspace(
-            "Lineage cap reached. Prune a branch or start a new root.",
-          );
-          return;
-        }
-        evolutionNodeReleases.set(added.node.id, release);
-        mutationVisibleNodeIds[cell] = added.node.id;
-        ui.setMutationCell(
-          cell,
-          added.node.thumbnail,
-          MUTATION_THUMB_SIZE,
-          admitted.candidate.profile.wildcard,
-          `Load retained ${mutationNodeLabel(added.node, cell).toLowerCase()}`,
-        );
-      }
-      cell += 1;
-      attempt = 0;
-      lastSurfaceRefusalNote = null;
-      if (cell < MUTATION_CELLS) {
-        requestAnimationFrame(step);
-      } else {
-        evolutionGenerating = false;
-        evolutionBusy = false;
-        syncEvolutionWorkspace("Eight-child generation pass complete.");
-      }
-    };
-    requestAnimationFrame(step);
-  }
-
-  function requestEvolutionNode(nodeId: string): void {
-    const workspace = evolutionWorkspace;
-    if (
-      !workspace ||
-      evolutionComparison?.activeSlot !== null ||
-      evolutionComparisonPending
-    ) {
-      return;
-    }
-    const sourceId = evolutionLineage?.currentId ?? null;
-    const selectionTicket = ++evolutionSelectionTicket;
-    evolutionBuildToken += 1;
-    evolutionGenerating = false;
-    evolutionBreeding = false;
-    evolutionBusy = true;
-    syncEvolutionWorkspace("Loading exact retained scene…");
-    void workspace
-      .select(nodeId, (node) =>
-        loadSceneSnapshot(node.snapshot as SceneSnapshot, false),
-      )
-      .then((result) => {
-        if (selectionTicket !== evolutionSelectionTicket) return;
-        evolutionBusy = false;
-        if (!result.selected) {
-          if (result.reason === "superseded") {
-            reconcileEvolutionDocument();
-          }
-          syncEvolutionWorkspace(
-            result.reason === "superseded"
-              ? "A newer lineage selection replaced that request."
-              : "Retained scene was not loaded; selection stayed unchanged.",
-          );
-          return;
-        }
-        if (sourceId !== null) {
-          const source = evolutionLineage?.node(sourceId);
-          if (source?.childIds.includes(nodeId)) {
-            evolutionChosenBranches.set(sourceId, nodeId);
-          }
-        }
-        renderEvolutionNeighborhood();
-        if (result.node.childIds.length === 0) buildMutationGrid();
-      })
-      .catch((error: unknown) => {
-        if (selectionTicket !== evolutionSelectionTicket) return;
-        console.warn("Evolution selection failed unexpectedly.", error);
-        evolutionBusy = false;
-        syncEvolutionWorkspace(
-          "Retained scene was not loaded; selection stayed unchanged.",
-        );
-      });
-  }
-
-  function pickMutation(index: number): void {
-    const nodeId = mutationVisibleNodeIds.at(index);
-    if (nodeId) requestEvolutionNode(nodeId);
-  }
-
-  function comparisonFailureStatus(
-    slot: EvolutionComparisonSlot,
-    reason: "empty" | "missing" | "load-failed" | "superseded",
-  ): string {
-    switch (reason) {
-      case "empty":
-        return `${slot} is empty. Pin the selected node first.`;
-      case "missing":
-        return `${slot} is missing or was pruned. Pin the selected node to replace it.`;
-      case "load-failed":
-        return `${slot} was not displayed; the previous canvas and lineage selection are unchanged.`;
-      case "superseded":
-        return "A newer comparison request replaced that switch.";
-    }
-  }
-
-  function requestEvolutionComparison(slot: EvolutionComparisonSlot): void {
-    const comparison = evolutionComparison;
-    const workspace = evolutionWorkspace;
-    if (!comparison || !workspace || workspace.detached) return;
-    evolutionCollectionPinTicket += 1;
-    evolutionBuildToken += 1;
-    evolutionGenerating = false;
-    evolutionBreeding = false;
-    evolutionBusy = true;
-    evolutionComparisonPending = true;
-    evolutionComparisonStatus = comparison.activeSlot
-      ? `Full canvas remains ${comparison.activeSlot} while pinned ${slot} loads; lineage selection is unchanged.`
-      : `The selected node remains on canvas while pinned ${slot} loads through the exact scene path.`;
-    syncEvolutionWorkspace();
-    void comparison
-      .show(slot, (endpoint) =>
-        loadSceneSnapshot(
-          (endpoint.kind === "lineage"
-            ? endpoint.node.snapshot
-            : endpoint.snapshot) as SceneSnapshot,
-          false,
-          evolutionComparisonAnimate ? "morph" : "snap",
-        ),
-      )
-      .then((result) => {
-        if (!result.displayed && result.reason === "superseded") return;
-        evolutionBusy = false;
-        evolutionComparisonPending = false;
-        if (!result.displayed) {
-          if (result.reason === "pruned-after-load") {
-            comparison.invalidateDisplay();
-            workspace.noteOutsideEdit();
-            evolutionComparisonStatus = `${slot} changed or was pruned while loading. The displayed scene is detached; start a new root or exit recovery.`;
-            renderEvolutionNeighborhood();
-            return;
-          }
-          evolutionComparisonStatus = comparisonFailureStatus(
-            slot,
-            result.reason,
-          );
-          syncEvolutionWorkspace();
-          return;
-        }
-        evolutionComparisonStatus = `Displaying ${slot} for comparison only.`;
-        renderEvolutionNeighborhood();
-      })
-      .catch((error: unknown) => {
-        console.warn("Evolution comparison load failed unexpectedly.", error);
-        evolutionBusy = false;
-        evolutionComparisonPending = false;
-        evolutionComparisonStatus = comparisonFailureStatus(
-          slot,
-          "load-failed",
-        );
-        syncEvolutionWorkspace();
-      });
-  }
-
-  function restoreEvolutionSelection(
-    clearAfter?: EvolutionComparisonSlot,
-  ): void {
-    const comparison = evolutionComparison;
-    const workspace = evolutionWorkspace;
-    const selected = evolutionLineage?.current() ?? null;
-    if (!comparison || !workspace || !selected) return;
-    if (comparison.activeSlot === null && !evolutionComparisonPending) {
-      if (clearAfter) {
-        comparison.clear(clearAfter);
-        evolutionComparisonStatus = `${clearAfter} cleared.`;
-        syncEvolutionWorkspace();
-      }
-      return;
-    }
-    evolutionBuildToken += 1;
-    evolutionGenerating = false;
-    evolutionBreeding = false;
-    evolutionBusy = true;
-    evolutionComparisonPending = true;
-    evolutionComparisonStatus = `Full canvas remains ${comparison.activeSlot ?? "on its current scene"} while selected ${selected.id} is restored.`;
-    syncEvolutionWorkspace();
-    void comparison
-      .restore(selected, (node) =>
-        loadSceneSnapshot(
-          node.snapshot as SceneSnapshot,
-          false,
-          evolutionComparisonAnimate ? "morph" : "snap",
-        ),
-      )
-      .then((result) => {
-        if (!result.restored && result.reason === "superseded") return;
-        evolutionBusy = false;
-        evolutionComparisonPending = false;
-        if (clearAfter) comparison.clear(clearAfter);
-        if (result.restored) {
-          workspace.noteSelectionDisplayed();
-          evolutionComparisonStatus = clearAfter
-            ? `${clearAfter} cleared; selected ${selected.id} restored.`
-            : `Comparison ended; selected ${selected.id} restored.`;
-        } else {
-          workspace.noteOutsideEdit();
-          evolutionComparisonStatus =
-            "Selected node could not be restored. The displayed scene is detached; start a new root to continue.";
-        }
-        renderEvolutionNeighborhood();
-      })
-      .catch((error: unknown) => {
-        console.warn("Evolution restore failed unexpectedly.", error);
-        evolutionBusy = false;
-        evolutionComparisonPending = false;
-        if (clearAfter) comparison.clear(clearAfter);
-        workspace.noteOutsideEdit();
-        evolutionComparisonStatus =
-          "Selected node could not be restored. The displayed scene is detached; start a new root to continue.";
-        renderEvolutionNeighborhood();
-      });
-  }
-
-  function collectionEvolutionLabel(createdAt: number): string {
-    return `Saved ${new Date(createdAt).toLocaleString()}`;
-  }
-
-  async function pinEvolutionCollectionScene(
-    slot: EvolutionComparisonSlot,
-    collectionId: string,
-  ): Promise<void> {
-    const comparison = evolutionComparison;
-    const workspace = evolutionWorkspace;
-    const entry = collection
-      .all()
-      .find((candidate) => candidate.id === collectionId);
-    if (
-      !comparison ||
-      !workspace ||
-      workspace.detached ||
-      comparison.activeSlot !== null ||
-      evolutionComparisonPending ||
-      evolutionBusy ||
-      !entry
-    ) {
-      return;
-    }
-    const ticket = ++evolutionCollectionPinTicket;
-    const authorityId = `collection-authority-${String(evolutionExternalAuthorityCounter++)}`;
-    const label = collectionEvolutionLabel(entry.createdAt);
-    evolutionBusy = true;
-    evolutionComparisonStatus = `Acquiring ${label} as exact endpoint ${slot}…`;
-    syncEvolutionWorkspace();
-    const result = await acquireEvolutionCollectionParent(
-      { encoded: entry.encoded },
-      { authorityId, label },
-      {
-        pin: (resourceIds) => pinCustomMeshAssets(resourceIds),
-        hydrate: async (resourceIds) => {
-          if (resourceIds.length > 0) {
-            await hydrateCustomMeshIds(resourceIds, assetStore());
-          }
-        },
-      },
-    );
-    if (
-      ticket !== evolutionCollectionPinTicket ||
-      comparison !== evolutionComparison ||
-      workspace !== evolutionWorkspace
-    ) {
-      if (result.acquired) result.parent.release();
-      return;
-    }
-    evolutionBusy = false;
-    if (!result.acquired) {
-      evolutionComparisonStatus = `Collection endpoint ${slot} was not acquired: ${result.detail}.`;
-      syncEvolutionWorkspace();
-      return;
-    }
-    evolutionExternalReleases.set(authorityId, result.parent.release);
-    try {
-      comparison.pinExternal(slot, result.parent.endpoint);
-    } catch (error) {
-      releaseEvolutionExternalAuthority(authorityId);
-      evolutionComparisonStatus = `Collection endpoint ${slot} was not pinned: ${
-        error instanceof Error ? error.message : "invalid authority"
-      }.`;
-      syncEvolutionWorkspace();
-      return;
-    }
-    evolutionComparisonStatus = `${slot} pinned to ${label}; the Collection entry may now change without altering this exact authority.`;
-    evolutionBreedStatus =
-      "Choose which pinned endpoint is primary, then breed a quality-gated child.";
-    syncEvolutionWorkspace();
-  }
-
-  function crossoverRejectionNote(
-    result: Exclude<
-      ReturnType<typeof createEvolutionCrossoverCandidate>,
-      { readonly accepted: true }
-    >,
-  ): string {
-    if (result.rejection.reason === "preflight-refusal") {
-      return result.rejection.refusal.detail;
-    }
-    const last = result.rejection.attempts.at(-1);
-    if (!last) return "all deterministic attempts were rejected";
-    switch (last.reason) {
-      case "kernel-refusal":
-        return last.refusal.detail;
-      case "quality-below-threshold":
-        return "all deterministic attempts fell below the strict quality threshold";
-      case "quality-error":
-        return last.detail;
-      case "surface-incompatible":
-        return (
-          last.eligibility.note ??
-          "all deterministic attempts lacked a supported Surface route"
-        );
-    }
-  }
-
-  /** Reconstruct the next admitted ordinal from bounded graph provenance when
-   * an inactive pair has fallen out of the recent-pair cache. Failed attempts
-   * remain cached for the most recent graph-cap pairs. */
-  function retainedEvolutionCrossoverOrdinalFloor(
-    lineage: EvolutionLineage,
-    primaryDigest: SceneContentDigest,
-    secondaryDigest: SceneContentDigest,
-  ): number {
-    let floor = 0;
-    for (const node of lineage.all()) {
-      if (node.kind !== "crossover") continue;
-      const [primary, secondary] = node.geneticParents;
-      const ordinal = node.profile.childOrdinal;
-      if (
-        primary?.contentDigest === primaryDigest &&
-        secondary?.contentDigest === secondaryDigest &&
-        typeof ordinal === "number" &&
-        Number.isSafeInteger(ordinal) &&
-        ordinal >= 0
-      ) {
-        floor = Math.max(floor, ordinal + 1);
-      }
-    }
-    return floor;
-  }
-
-  function requestEvolutionBreed(primarySlot: EvolutionComparisonSlot): void {
-    const comparison = evolutionComparison;
-    const lineage = evolutionLineage;
-    const workspace = evolutionWorkspace;
-    const selected = lineage?.current() ?? null;
-    const parentsBySlot = availableEvolutionParents();
-    if (
-      !comparison ||
-      !lineage ||
-      !workspace ||
-      !selected ||
-      !parentsBySlot ||
-      workspace.detached ||
-      comparison.activeSlot !== null ||
-      evolutionComparisonPending ||
-      evolutionBusy ||
-      !evolutionBreedAvailability().ready
-    ) {
-      return;
-    }
-    const primary = primarySlot === "A" ? parentsBySlot[0] : parentsBySlot[1];
-    const secondary = primarySlot === "A" ? parentsBySlot[1] : parentsBySlot[0];
-    const primaryDigest = evolutionEndpointDigest(primary);
-    const secondaryDigest = evolutionEndpointDigest(secondary);
-    const childOrdinal = reserveEvolutionCrossoverOrdinal(
-      evolutionNextCrossoverOrdinal,
-      primaryDigest,
-      secondaryDigest,
-      lineage.nodeCap,
-      retainedEvolutionCrossoverOrdinalFloor(
-        lineage,
-        primaryDigest,
-        secondaryDigest,
-      ),
-    );
-    const root = lineage.rootId ? lineage.node(lineage.rootId) : null;
-    if (!root) return;
-    const nodeSeed = deriveCrossoverSeed32([
-      "evolution-breed-session-v1",
-      root.seed,
-      primaryDigest,
-      secondaryDigest,
-      childOrdinal,
-    ]);
-    const token = ++evolutionBuildToken;
-    evolutionBreeding = true;
-    evolutionBusy = true;
-    evolutionBreedStatus = `Breeding ${primarySlot} primary with ${primarySlot === "A" ? "B" : "A"} secondary through deterministic quality gates…`;
-    syncEvolutionWorkspace();
-    requestAnimationFrame(() => {
-      const currentParents = availableEvolutionParents();
-      if (
-        token !== evolutionBuildToken ||
-        !evolutionBreeding ||
-        !currentParents ||
-        !sameEvolutionEndpoint(
-          primary,
-          primarySlot === "A" ? currentParents[0] : currentParents[1],
-        ) ||
-        !sameEvolutionEndpoint(
-          secondary,
-          primarySlot === "A" ? currentParents[1] : currentParents[0],
-        )
-      ) {
-        return;
-      }
-      const availableResourceIds = new Set([
-        ...evolutionEndpointResources(primary),
-        ...evolutionEndpointResources(secondary),
-      ]);
-      const result = createEvolutionCrossoverCandidate(
-        evolutionCrossoverParent(primary),
-        evolutionCrossoverParent(secondary),
-        {
-          algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
-          nodeSeed,
-          childOrdinal,
-          surfaceRequired: evolutionSurfaceConstraintEnabled,
-        },
-        { availableResourceIds },
-      );
-      if (token !== evolutionBuildToken) return;
-      if (!result.accepted) {
-        evolutionBreeding = false;
-        evolutionBusy = false;
-        evolutionBreedStatus = `Breed refused: ${crossoverRejectionNote(result)}.`;
-        syncEvolutionWorkspace();
-        return;
-      }
-      const candidate = result.candidate;
-      const snapshot = candidate.snapshot as unknown as SceneSnapshot;
-      let release: () => void;
-      try {
-        release = pinCustomMeshAssets(candidate.resourceIds);
-      } catch (error) {
-        evolutionBreeding = false;
-        evolutionBusy = false;
-        evolutionBreedStatus = `Breed paused by the custom-mesh cap: ${
-          error instanceof Error ? error.message : "asset cache is busy"
-        }.`;
-        syncEvolutionWorkspace();
-        return;
-      }
-      let added: ReturnType<EvolutionLineage["addCrossover"]>;
-      try {
-        const graphParent = (
-          endpoint: EvolutionComparisonEndpoint,
-        ): Parameters<EvolutionLineage["addCrossover"]>[0][number] =>
-          endpoint.kind === "lineage"
-            ? { kind: "lineage", nodeId: endpoint.nodeId }
-            : {
-                kind: "external",
-                contentDigest: endpoint.contentDigest,
-              };
-        const graphParents: Parameters<EvolutionLineage["addCrossover"]>[0] = [
-          graphParent(primary),
-          graphParent(secondary),
-        ];
-        added = lineage.addCrossover(
-          graphParents,
-          {
-            encodedScene: encodeScene(snapshot),
-            snapshot,
-            thumbnail: evolutionThumbnail(
-              candidate.snapshot,
-              nodeSeed,
-              `breed:${String(childOrdinal)}`,
-            ),
-            seed: nodeSeed,
-            profile: {
-              algorithm: CROSSOVER_ALGORITHM_VERSION,
-              ...candidate.profile,
-            },
-            resourceIds: candidate.resourceIds,
-          },
-          primary.kind === "external" && secondary.kind === "external"
-            ? { navigationAnchorId: selected.id }
-            : {},
-        );
-      } catch (error) {
-        release();
-        evolutionBreeding = false;
-        evolutionBusy = false;
-        evolutionBreedStatus = `Breed was not retained: ${
-          error instanceof Error ? error.message : "invalid lineage state"
-        }.`;
-        syncEvolutionWorkspace();
-        return;
-      }
-      if (!added.added) {
-        release();
-        evolutionBreeding = false;
-        evolutionBusy = false;
-        evolutionBreedStatus = `Breed was not retained: lineage ${added.reason.replaceAll("-", " ")} reached.`;
-        syncEvolutionWorkspace();
-        return;
-      }
-      evolutionNodeReleases.set(added.node.id, release);
-      evolutionBreeding = false;
-      evolutionBusy = false;
-      evolutionBreedStatus = `Created ${added.node.id} from ordered ${primarySlot}/${primarySlot === "A" ? "B" : "A"} parents.`;
-      requestEvolutionNode(added.node.id);
-    });
-  }
-
-  reconcileEvolutionDocument = (): void => {
-    const workspace = evolutionWorkspace;
-    if (!workspace) return;
-    evolutionCollectionPinTicket += 1;
-    evolutionBuildToken += 1;
-    evolutionGenerating = false;
-    evolutionBreeding = false;
-    evolutionBusy = false;
-    if (evolutionComparisonPending) {
-      // An outside document edit wins over a comparison load that is still
-      // hydrating. Cancel both independent tickets so a late target cannot
-      // land after this reconciliation and become an undisclosed override.
-      sceneLoadTicket += 1;
-      pendingSceneLoadRelease?.();
-      evolutionComparison?.cancelPending();
-      evolutionComparisonPending = false;
-    }
-    const activeComparison = evolutionComparison?.active();
-    if (activeComparison) {
-      if (
-        activeComparison.pin.state === "available" &&
-        evolutionComparisonEndpointMatchesSnapshot(
-          activeComparison.pin.endpoint,
-          currentDocument(),
-        )
-      ) {
-        if (ui.mutationsOpen()) renderEvolutionNeighborhood();
-        return;
-      }
-      evolutionComparison?.invalidateDisplay();
-      workspace.noteOutsideEdit();
-      evolutionComparisonStatus =
-        "Comparison ended because the displayed scene changed outside A/B. The lineage selection stayed unchanged and is now detached.";
-      if (ui.mutationsOpen()) renderEvolutionNeighborhood();
-      return;
-    }
-    try {
-      workspace.reconcile(evolutionSceneContentDigest(currentDocument()));
-    } catch {
-      workspace.noteOutsideEdit();
-    }
-    if (ui.mutationsOpen()) renderEvolutionNeighborhood();
-  };
 
   // The one place control-spec.ts's declared effects meet the app's real
   // capabilities: scene pushes, render-session forwards, and the refreshers.
@@ -14644,215 +13366,7 @@ async function main(): Promise<void> {
     // ends a running drift show — the show's own legs take the same path
     // with a longer morph (see driftPolicy's launchLeg).
     onSurprise: () => rollSurpriseSystem(),
-    // Evolution Lab: the old mutation entry point now opens a retained,
-    // bounded neighborhood. Exact-node navigation still funnels through the
-    // normal async replace-load transaction above.
-    onOpenMutations: () => {
-      // The Lab mutates the transform system, which a sphere-inversion block
-      // replaces as the subject: every cell would show the same sample.
-      if (state.sphereInversion) {
-        ui.flashToast(
-          "Evolution Lab is not available for a sphere-inversion scene: it mutates the transform system the scene replaces",
-        );
-        return;
-      }
-      stopShows({ notify: true });
-      // The workspace root owns one exact saved view. Land any directed view
-      // glide before capturing it; merely pausing ambient orbit/tumble would
-      // otherwise let these already-active tweens keep moving underneath the
-      // selected root after the Lab opened.
-      cameraTween.finish();
-      const fourDGlideLanded = fourDTween.active;
-      fourDTween.finish();
-      if (fourDGlideLanded) applyFourDPose(fourDView.pose());
-      scene.applyCamera(orbit);
-      evolutionModalOpen = true;
-      ui.openMutations();
-      if (!evolutionLineage) {
-        if (!createOrResetEvolutionRoot()) {
-          ui.closeMutations();
-          return;
-        }
-      } else {
-        reconcileEvolutionDocument();
-      }
-      renderEvolutionNeighborhood();
-      const current = evolutionLineage?.current();
-      if (
-        current &&
-        current.childIds.length === 0 &&
-        evolutionWorkspace?.detached === false
-      ) {
-        buildMutationGrid();
-      }
-    },
-    onMutationPick: (index) => pickMutation(index),
-    onMutateAgain: () => buildMutationGrid(),
-    onEvolutionBack: () => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      const target = evolutionLineage?.current()?.parentIds[0];
-      if (target) requestEvolutionNode(target);
-    },
-    onEvolutionForward: () => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      const current = evolutionLineage?.current();
-      if (!current) return;
-      const target = chosenEvolutionBranch(current);
-      if (target) requestEvolutionNode(target);
-    },
-    onEvolutionBranch: (nodeId) => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      const current = evolutionLineage?.current();
-      if (!current?.childIds.includes(nodeId)) return;
-      evolutionChosenBranches.set(current.id, nodeId);
-      syncEvolutionWorkspace();
-    },
-    onEvolutionPrune: (nodeId) => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      const lineage = evolutionLineage;
-      const current = lineage?.current();
-      if (!lineage || !current?.childIds.includes(nodeId)) return;
-      evolutionBuildToken += 1;
-      evolutionGenerating = false;
-      evolutionBreeding = false;
-      evolutionBusy = false;
-      const result = lineage.prune(nodeId, current.id);
-      if (!result.pruned) return;
-      pruneEvolutionNodeBookkeeping(
-        result.removedIds,
-        evolutionNextOrdinal,
-        evolutionChosenBranches,
-      );
-      evolutionChosenBranches.delete(current.id);
-      renderEvolutionNeighborhood();
-      ui.flashToast(
-        result.removedIds.length === 1
-          ? "Branch pruned"
-          : `${String(result.removedIds.length)} lineage nodes pruned`,
-      );
-    },
-    onEvolutionReset: () => {
-      if (
-        evolutionComparison?.activeSlot !== null ||
-        evolutionComparisonPending
-      ) {
-        return;
-      }
-      evolutionGenerating = false;
-      evolutionBusy = false;
-      if (!createOrResetEvolutionRoot()) return;
-      renderEvolutionNeighborhood();
-      buildMutationGrid();
-      ui.flashToast("Displayed scene is the new Evolution root");
-    },
-    onEvolutionSave: () => {
-      if (
-        evolutionComparison?.activeSlot !== null ||
-        evolutionComparisonPending
-      ) {
-        return;
-      }
-      if (
-        !evolutionLineage ||
-        !evolutionWorkspace ||
-        !promoteEvolutionSelection(
-          evolutionLineage,
-          evolutionWorkspace,
-          saveDocumentToCollection,
-        )
-      ) {
-        return;
-      }
-      syncEvolutionWorkspace(
-        "Saved the selected scene to Collection without lineage or ancestry.",
-      );
-    },
-    onEvolutionComparePin: (slot) => {
-      const current = evolutionLineage?.current();
-      const comparison = evolutionComparison;
-      if (
-        !current ||
-        !comparison ||
-        evolutionWorkspace?.detached !== false ||
-        evolutionBusy ||
-        comparison.activeSlot !== null
-      ) {
-        return;
-      }
-      if (!comparison.pin(slot, current.id)) return;
-      evolutionComparisonStatus = `${slot} pinned to selected ${current.id}.`;
-      evolutionBreedStatus =
-        "Choose which pinned endpoint is primary, then breed a quality-gated child.";
-      syncEvolutionWorkspace();
-    },
-    onEvolutionCompareCollectionPin: (slot, collectionId) => {
-      void pinEvolutionCollectionScene(slot, collectionId);
-    },
-    onEvolutionCompareShow: (slot) => requestEvolutionComparison(slot),
-    onEvolutionCompareClear: (slot) => restoreEvolutionSelection(slot),
-    onEvolutionCompareExit: () => restoreEvolutionSelection(),
-    onEvolutionCompareAnimate: (enabled) => {
-      evolutionComparisonAnimate = enabled;
-      evolutionComparisonStatus = enabled
-        ? "Comparison switches will use the existing reduced-motion-aware morph feedback."
-        : "Comparison switches will snap to exact endpoints.";
-      syncEvolutionWorkspace();
-    },
-    onEvolutionBreed: (primarySlot) => requestEvolutionBreed(primarySlot),
-    onEvolutionSurfaceConstraint: (enabled) => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      const available =
-        evolutionRootSurfaceEligibility !== null &&
-        surfaceEligibilityHasRoute(evolutionRootSurfaceEligibility);
-      evolutionSurfaceConstraintEnabled = enabled && available;
-      if (evolutionBreeding) {
-        evolutionBuildToken += 1;
-        evolutionBreeding = false;
-        evolutionBusy = false;
-        evolutionBreedStatus =
-          "Breed cancelled because the Surface-compatible policy changed.";
-      }
-      if (evolutionGenerating) {
-        renderEvolutionNeighborhood();
-      }
-      // An async retained-node load also owns `evolutionBusy`. Policy changes
-      // are safe during it, but must not make the load look completed.
-      if (evolutionBusy) return;
-      syncEvolutionWorkspace(
-        available
-          ? `Surface-compatible generation ${evolutionSurfaceConstraintEnabled ? "enabled" : "disabled"}. Generate variations to use the new policy.`
-          : (evolutionRootSurfaceEligibility?.note ??
-              "This root has no supported Surface route."),
-      );
-    },
-    onEvolutionLock: (domain, locked) => {
-      if (evolutionComparison?.activeSlot !== null) return;
-      if (!MUTATION_DOMAINS.includes(domain)) return;
-      if (locked) evolutionLockedDomains.add(domain);
-      else evolutionLockedDomains.delete(domain);
-      if (evolutionGenerating) {
-        renderEvolutionNeighborhood();
-        syncEvolutionWorkspace(
-          "Trait locks changed. Generate variations to use the new profile.",
-        );
-      } else if (evolutionBusy) {
-        // Preserve the in-flight load status. Its completion refreshes the
-        // workspace from these newly updated locks.
-        return;
-      } else {
-        syncEvolutionWorkspace(
-          "Trait locks updated for the next generated children.",
-        );
-      }
-    },
-    onEvolutionClose: () => {
-      evolutionModalOpen = false;
-      evolutionBuildToken += 1;
-      evolutionCollectionPinTicket += 1;
-      evolutionGenerating = false;
-      evolutionBreeding = false;
-      evolutionBusy = false;
-    },
+    ...evolutionLab.handlers,
     // The ambient drift show's toggle. Session-only, never persisted; the
     // button is disabled under reduced motion (syncMotionAvailability), and
     // the guard here covers a preference flip that raced the disable.
@@ -16643,7 +15157,7 @@ async function main(): Promise<void> {
       // sync (applyFourDPose via the pending pose hint) only covers legs
       // whose cloud landed after the glide had already finished.
       if (!fourDTween.active) syncFourDSliceUi();
-    } else if (!evolutionModalOpen && !backdropCaptureHold && !viewWaits()) {
+    } else if (!ui.mutationsOpen() && !backdropCaptureHold && !viewWaits()) {
       fourDView.tick(dt);
     }
   }
@@ -16805,7 +15319,7 @@ async function main(): Promise<void> {
           autoOrbitOn &&
           motionExportStop === null &&
           offlineExport === null &&
-          !evolutionModalOpen &&
+          !ui.mutationsOpen() &&
           !backdropCaptureHold &&
           !viewWaits() &&
           !gestures.gestureActive() &&
@@ -17113,7 +15627,7 @@ async function main(): Promise<void> {
     if (
       !viewIs4D &&
       autoOrbitOn &&
-      !evolutionModalOpen &&
+      !ui.mutationsOpen() &&
       !backdropCaptureHold &&
       !viewWaits() &&
       !gestures.gestureActive() &&

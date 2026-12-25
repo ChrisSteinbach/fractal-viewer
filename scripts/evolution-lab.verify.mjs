@@ -1,0 +1,397 @@
+#!/usr/bin/env node
+/** Built-app gate for the Evolution Lab, the dialog behind "Evolve" (the
+ * controller: src/app/evolution-lab.ts).
+ *
+ * It works the dialog through its own controls, in 3D and in 4D, and reads
+ * back the document a visitor would share:
+ *   1. it opens without touching the scene and fills all eight tiles;
+ *   2. picking a tile loads another scene and gets eight tiles of its own;
+ *      Parent and Forward bring back exactly the scenes they name;
+ *   3. A and B show their scenes on the canvas and leave the selection alone;
+ *   4. two pinned scenes breed a child, and it is what is on screen;
+ *   5. pruning a branch drops its scenes, and saving adds just the scene to
+ *      the collection;
+ *   6. a locked trait stays as it is in the next children;
+ *   7. Undo after closing goes back to the scene before, and the Lab knows it
+ *      again when it is reopened;
+ *   8. a scene loaded from outside detaches the Lab until a new root is made;
+ *   9. closing it half-way stops the tiles.
+ * A sphere-inversion scene is refused with its reason.
+ *
+ *   npm run build && npm run preview &
+ *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
+ *     [--only=3D|4D]
+ *
+ * Frames land in scripts/out/evolution-lab/ for eyeballing.
+ */
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { gateArgs } from "./lib/gate-args.mjs";
+import { click, documentNow, set } from "./lib/page-controls.mjs";
+import {
+  decodeDocumentHash,
+  loadPreset,
+  openApp,
+  sameJson,
+  TOAST_RECORDER,
+} from "./lib/sphere-inversion-gate.mjs";
+import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
+
+const args = gateArgs(["url", "mode", "only"]);
+const url = String(args.get("url") ?? "https://localhost:4173").replace(
+  /\/+$/,
+  "",
+);
+const mode = args.get("mode") ?? "sw";
+const only = args.get("only");
+const out = "scripts/out/evolution-lab";
+const started = Date.now();
+const log = (line) =>
+  console.log(
+    `[evolution-lab] ${((Date.now() - started) / 1000).toFixed(0)} s ${line}`,
+  );
+
+/** A start for each dimension: small systems, so breeding finds a partner. */
+const START = { "3D": "sierpinski", "4D": "pentatope" };
+/** What loads from outside in step 8. */
+const OUTSIDE = { "3D": "menger", "4D": "tesseract" };
+
+const text = (page, id) =>
+  page.evaluate((id) => document.getElementById(id).textContent.trim(), id);
+const nodes = async (page) =>
+  Number((await text(page, "evolutionCount")).split("/")[0]);
+
+/** What a tile shows and whether it can be picked. */
+const tiles = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("#mutationGrid button.mutation-cell")].map(
+      (cell) => ({
+        ready: !cell.disabled,
+        title: cell.title || cell.getAttribute("aria-label"),
+        text: cell.textContent.trim(),
+      }),
+    ),
+  );
+
+/** Wait for the dialog to stop working: its Generate button says so. */
+async function idle(page, what) {
+  await page
+    .waitForFunction(
+      () =>
+        !document.getElementById("mutationAgainBtn").disabled ||
+        /detached|outside this lineage/i.test(
+          document.getElementById("evolutionStatus").textContent,
+        ),
+      null,
+      { timeout: 60_000 },
+    )
+    .catch(async () => {
+      throw new Error(
+        `${what}: still busy, "${await text(page, "evolutionStatus")}"`,
+      );
+    });
+}
+
+/** The scene without the view: the camera of a scene that arrives may still
+ * glide, and two scenes are told apart by their shape. */
+const scene = ({ camera: _camera, fourD: _fourD, ...rest }) => rest;
+
+async function sceneIs(page, expected, what) {
+  let now;
+  for (let i = 0; i < 100; i++) {
+    now = scene(await documentNow(page));
+    if (sameJson(now, scene(expected))) return;
+    await page.waitForTimeout(100);
+  }
+  const keys = new Set([...Object.keys(now), ...Object.keys(scene(expected))]);
+  const differing = [...keys].filter(
+    (key) => !sameJson(now[key], expected[key]),
+  );
+  assert.fail(
+    `${what}: another scene is on screen; differs in ${differing
+      .map(
+        (key) =>
+          `${key} (${JSON.stringify(now[key])?.slice(0, 160)} for ${JSON.stringify(expected[key])?.slice(0, 160)})`,
+      )
+      .join("; ")}`,
+  );
+}
+
+async function openLab(page) {
+  await click(page, "mutateBtn");
+  await page.waitForFunction(
+    () =>
+      !document.getElementById("mutationModal").classList.contains("hidden"),
+  );
+}
+
+async function pick(page, index) {
+  await page.evaluate(
+    (index) =>
+      document
+        .querySelectorAll("#mutationGrid button.mutation-cell")
+        [index].click(),
+    index,
+  );
+  await idle(page, `picking tile ${String(index + 1)}`);
+}
+
+async function allTilesReady(page, what) {
+  const shown = await tiles(page);
+  assert.equal(shown.length, 8, `${what}: eight tiles`);
+  const dead = shown.filter((tile) => !tile.ready);
+  assert.equal(
+    dead.length,
+    0,
+    `${what}: ${String(dead.length)} of 8 tiles stay empty (${dead[0]?.title})`,
+  );
+}
+
+async function leg(browser, dim) {
+  const app = await openApp(browser, {
+    url,
+    // Never the WebGL tracer in 4D on a real card: it has page-faulted an AMD
+    // driver (docs/surface-glsl-tracers.md).
+    query: "surfacecompute",
+    contextOptions: { viewport: { width: 1100, height: 800 } },
+    initScripts: [[TOAST_RECORDER]],
+  });
+  const { page, errors, context } = app;
+  page.setDefaultTimeout(20_000);
+  try {
+    await loadPreset(page, START[dim]);
+    await page.waitForTimeout(1_500);
+    const root = await documentNow(page);
+
+    // 1. Opening.
+    await openLab(page);
+    await idle(page, "opening");
+    await allTilesReady(page, `${dim} first tiles`);
+    assert.equal(await nodes(page), 9, `${dim}: the root and eight children`);
+    await sceneIs(page, root, `${dim}: opening the Lab`);
+    await page.screenshot({ path: `${out}/${dim}-open.png` });
+    log(`${dim} opens on the scene as it is, all eight tiles filled`);
+
+    // 2. Picking, Parent, Forward.
+    await pick(page, 2);
+    const child = await documentNow(page);
+    assert(!sameJson(scene(child), scene(root)), `${dim}: a tile is a change`);
+    assert.equal(await nodes(page), 17, `${dim}: the child has eight too`);
+    await allTilesReady(page, `${dim} the child's tiles`);
+    await click(page, "evolutionBackBtn");
+    await idle(page, "Parent");
+    await sceneIs(page, root, `${dim}: Parent`);
+    await click(page, "evolutionForwardBtn");
+    await idle(page, "Forward");
+    await sceneIs(page, child, `${dim}: Forward`);
+    assert.equal(await nodes(page), 17, `${dim}: walking adds nothing`);
+    log(`${dim} a picked tile, Parent and Forward show the scenes they name`);
+
+    // 3. Comparing.
+    await click(page, "evolutionComparePinA");
+    await click(page, "evolutionBackBtn");
+    await idle(page, "Parent again");
+    await click(page, "evolutionComparePinB");
+    await click(page, "evolutionCompareShowA");
+    await page.waitForFunction(() =>
+      /Full canvas displays A/.test(
+        document.getElementById("evolutionCompareStatus").textContent,
+      ),
+    );
+    await sceneIs(page, child, `${dim}: Show A`);
+    assert.match(
+      await text(page, "evolutionCompareStatus"),
+      /selection remains/,
+      `${dim}: the selection stays`,
+    );
+    await click(page, "evolutionCompareExit");
+    await idle(page, "Exit comparison");
+    await sceneIs(page, root, `${dim}: Exit comparison`);
+    log(`${dim} A shows on the canvas, and leaving it restores the selection`);
+
+    // 4. Breeding.
+    const beforeBreed = await nodes(page);
+    await click(page, "evolutionBreedBtn");
+    await idle(page, "Breed");
+    const bred = await text(page, "evolutionBreedStatus");
+    assert.match(bred, /^Created /, `${dim}: breeding (${bred})`);
+    const bredScene = await documentNow(page);
+    assert(
+      !sameJson(scene(bredScene), scene(root)),
+      `${dim}: the bred child is on screen`,
+    );
+    assert.equal(
+      await nodes(page),
+      beforeBreed + 9,
+      `${dim}: the bred child and its tiles`,
+    );
+    log(`${dim} breeding: ${bred}`);
+
+    // 5. Pruning and saving.
+    await click(page, "evolutionBackBtn");
+    await idle(page, "Parent of the bred child");
+    const beforePrune = await nodes(page);
+    await click(page, "evolutionPruneBtn");
+    await idle(page, "Prune");
+    assert((await nodes(page)) < beforePrune, `${dim}: pruning drops scenes`);
+    const collection = () =>
+      page.evaluate(() =>
+        JSON.parse(localStorage.getItem("fractal-viewer:collection") ?? "[]"),
+      );
+    const savedBefore = await collection();
+    const selected = await documentNow(page);
+    await click(page, "evolutionSaveBtn");
+    assert.match(
+      await text(page, "evolutionStatus"),
+      /^Saved the selected scene/,
+      `${dim}: saving says so`,
+    );
+    const savedAfter = await collection();
+    assert.equal(savedAfter.length, savedBefore.length + 1, `${dim}: saved`);
+    const fresh = savedAfter.find(
+      ({ id }) => !savedBefore.some((entry) => entry.id === id),
+    );
+    assert(
+      sameJson(scene(decodeDocumentHash(`#${fresh.encoded}`)), scene(selected)),
+      `${dim}: the saved scene is the selected one, and nothing else`,
+    );
+    log(`${dim} pruning drops a branch, saving adds just the scene`);
+
+    // 6. A locked trait.
+    await click(page, "evolutionResetBtn");
+    await idle(page, "New root");
+    assert.equal(await nodes(page), 9, `${dim}: a new root starts over`);
+    await page.evaluate(() => {
+      document.getElementById("evolutionLocks").open = true;
+    });
+    await set(page, '[data-evolution-domain="spatialGeometry"]', true);
+    await click(page, "mutationAgainBtn");
+    await idle(page, "Generate with a lock");
+    const lockedRoot = await documentNow(page);
+    await pick(page, 0);
+    const lockedChild = await documentNow(page);
+    const places = (d) =>
+      d.transforms.map(({ position, rotation, scale }) => [
+        position,
+        rotation,
+        scale,
+      ]);
+    assert.deepEqual(
+      places(lockedChild),
+      places(lockedRoot),
+      `${dim}: locked geometry stays`,
+    );
+    await set(page, '[data-evolution-domain="spatialGeometry"]', false);
+    log(`${dim} a locked trait stays as it is`);
+
+    // 7. Undo, and knowing the scene again.
+    await click(page, "evolutionResetBtn");
+    await idle(page, "New root before Undo");
+    const beforePick = await documentNow(page);
+    await pick(page, 0);
+    await click(page, "mutationCloseBtn");
+    await page.keyboard.press("Control+z");
+    await sceneIs(page, beforePick, `${dim}: Undo after closing`);
+    await openLab(page);
+    await idle(page, "reopening");
+    assert.match(
+      await text(page, "evolutionStatus"),
+      /^Selected root/,
+      `${dim}: the Lab knows the scene again`,
+    );
+    log(`${dim} Undo goes back, and the Lab knows the scene again`);
+
+    // 8. A scene from outside.
+    await click(page, "mutationCloseBtn");
+    await loadPreset(page, OUTSIDE[dim]);
+    await page.waitForTimeout(1_500);
+    await openLab(page);
+    await idle(page, "reopening on another scene");
+    assert.match(
+      await text(page, "evolutionStatus"),
+      /outside this lineage/,
+      `${dim}: another scene detaches the Lab`,
+    );
+    const outside = await documentNow(page);
+    await click(page, "evolutionResetBtn");
+    await idle(page, "New root from another scene");
+    await sceneIs(page, outside, `${dim}: New root`);
+    assert.equal(await nodes(page), 9, `${dim}: the new root's tiles`);
+    log(`${dim} another scene detaches it until a new root is made`);
+
+    // 9. Closing half-way. All eight take a tenth of a second, so the page
+    // itself has to close the dialog when the first new one is there.
+    const full = await nodes(page);
+    await page.evaluate(() => {
+      const grid = document.getElementById("mutationGrid");
+      document.getElementById("mutationAgainBtn").click();
+      new MutationObserver((_changes, watching) => {
+        if (!grid.querySelector("button:not([disabled])")) return;
+        watching.disconnect();
+        document.getElementById("mutationCloseBtn").click();
+      }).observe(grid, { subtree: true, attributeFilter: ["disabled"] });
+    });
+    await page.waitForFunction(() =>
+      document.getElementById("mutationModal").classList.contains("hidden"),
+    );
+    await page.waitForTimeout(1_500);
+    await openLab(page);
+    await idle(page, "reopening after closing half-way");
+    const made = (await nodes(page)) - full;
+    assert(
+      made > 0 && made < 8,
+      `${dim}: closing half-way stops the tiles (${String(made)} of 8 made)`,
+    );
+    log(`${dim} closing half-way stops at ${String(made)} of 8 tiles`);
+    assert.deepEqual(errors, [], `${dim}: no errors on the page`);
+  } finally {
+    await context.close();
+  }
+}
+
+/** The Lab changes maps, and here a construction stands in for them. */
+async function refused(browser) {
+  const { page, context } = await openApp(browser, {
+    url,
+    query: "surfacecompute",
+    contextOptions: { viewport: { width: 1100, height: 800 } },
+    initScripts: [[TOAST_RECORDER]],
+  });
+  try {
+    await loadPreset(page, "inversionPearls");
+    await page.waitForTimeout(500);
+    await click(page, "mutateBtn");
+    await page.waitForTimeout(300);
+    const toasts = await page.evaluate(() => window.__toasts);
+    assert(
+      toasts.some((toast) =>
+        /not available for a sphere-inversion/.test(toast),
+      ),
+      `the refusal is said: ${JSON.stringify(toasts)}`,
+    );
+    log("a sphere-inversion scene is refused with its reason");
+  } finally {
+    await context.close();
+  }
+}
+
+await guardFreshDist({ url });
+mkdirSync(out, { recursive: true });
+const browser = await launchSurfaceBrowser(mode);
+const parts = {
+  "3D": () => leg(browser, "3D"),
+  "4D": () => leg(browser, "4D"),
+  refused: () => refused(browser),
+};
+try {
+  // Pages of their own and nothing measured: the parts run side by side.
+  await Promise.all(
+    Object.keys(parts)
+      .filter((part) => !only || only === part)
+      .map((part) => parts[part]()),
+  );
+  log("PASS");
+} finally {
+  await browser.close();
+}

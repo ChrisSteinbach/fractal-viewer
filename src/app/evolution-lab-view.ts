@@ -1,0 +1,179 @@
+/** What the Evolution Lab's dialog shows and says, out of the Lab's state. */
+import {
+  MUTATION_DOMAINS,
+  type MutationDomain,
+} from "../fractal/mutate-system";
+import { breedingObstacle } from "./evolution-breeding";
+import type {
+  EvolutionComparisonEndpoint,
+  EvolutionComparisonLoadResult,
+  EvolutionComparisonSession,
+  EvolutionComparisonSlot,
+} from "./evolution-comparison";
+import type { EvolutionLineage, LineageNode } from "./evolution-lineage";
+import {
+  surfaceEligibilityHasRoute,
+  type SurfaceEligibilityResult,
+} from "./surface-eligibility";
+import type { EvolutionWorkspaceView } from "./ui";
+
+export const EVOLUTION_SLOTS = ["A", "B"] as const;
+
+export interface EvolutionLabState {
+  readonly lineage: EvolutionLineage;
+  readonly comparison: EvolutionComparisonSession;
+  /** The scene on screen is none of the family's. */
+  readonly detached: boolean;
+  readonly busy: boolean;
+  /** The branch that Forward follows. */
+  readonly branch: string | null;
+  readonly lockedDomains: ReadonlySet<MutationDomain>;
+  readonly surfaceOnly: boolean;
+  readonly rootSurface: SurfaceEligibilityResult;
+  readonly comparisonPending: boolean;
+  readonly comparisonAnimate: boolean;
+  readonly comparisonStatus: string;
+  readonly breedStatus: string;
+  readonly collection: readonly {
+    readonly id: string;
+    readonly createdAt: number;
+  }[];
+}
+
+/** `index` numbers a child that does not know its own number. */
+export function evolutionNodeLabel(node: LineageNode, index: number): string {
+  const { childOrdinal, wildcard } = node.profile;
+  const number = typeof childOrdinal === "number" ? childOrdinal : index;
+  return `${wildcard === true ? "Wildcard child" : "Child"} ${String(number + 1)}`;
+}
+
+export function collectionSceneLabel(createdAt: number): string {
+  return `Saved ${new Date(createdAt).toLocaleString()}`;
+}
+
+function endpointLabel(
+  slot: EvolutionComparisonSlot,
+  endpoint: EvolutionComparisonEndpoint,
+): string {
+  if (endpoint.kind === "external") {
+    return `${slot} · ${endpoint.label} · Collection`;
+  }
+  const { node } = endpoint;
+  return `${slot} · ${node.id} · ${
+    node.kind === "root" ? "Root" : evolutionNodeLabel(node, 0)
+  }`;
+}
+
+function pinView(
+  comparison: EvolutionComparisonSession,
+  slot: EvolutionComparisonSlot,
+): EvolutionWorkspaceView["comparisonPins"][number] {
+  const pin = comparison.resolve(slot);
+  switch (pin.state) {
+    case "empty":
+      return { slot, state: "empty", label: `${slot} · empty` };
+    case "missing":
+      return {
+        slot,
+        state: "missing",
+        label: `${slot} · ${pin.nodeId} · missing/pruned`,
+      };
+    case "available":
+      return {
+        slot,
+        state: "available",
+        label: endpointLabel(slot, pin.endpoint),
+      };
+  }
+}
+
+function comparisonStatus(
+  { comparison, comparisonPending, comparisonStatus }: EvolutionLabState,
+  selected: LineageNode,
+): string {
+  const active = comparison.active();
+  if (comparisonPending || !active) return comparisonStatus;
+  return active.pin.state === "available"
+    ? `Full canvas displays ${endpointLabel(active.slot, active.pin.endpoint)}; lineage selection remains ${selected.id}. Comparison only.`
+    : `Full canvas displays former ${active.slot}, but that pin is missing/pruned. Exit comparison to restore selected ${selected.id}.`;
+}
+
+function backLabel(selected: LineageNode): string {
+  if (selected.kind !== "crossover") return "← Parent";
+  return selected.geneticParents.every(({ kind }) => kind === "external")
+    ? "← Workspace anchor"
+    : "← Retained parent";
+}
+
+/** `status` is what just happened; without it the dialog says where it is. */
+export function evolutionWorkspaceView(
+  state: EvolutionLabState,
+  selected: LineageNode,
+  status?: string,
+): EvolutionWorkspaceView {
+  const { lineage, comparison, rootSurface, detached } = state;
+  const hasSurface = surfaceEligibilityHasRoute(rootSurface);
+  const obstacle = breedingObstacle(lineage, comparison);
+  return {
+    detached,
+    busy: state.busy,
+    nodeCount: lineage.size,
+    nodeCap: lineage.nodeCap,
+    currentLabel:
+      selected.kind === "root" ? "current root" : `current ${selected.id}`,
+    backLabel: backLabel(selected),
+    canBack: selected.parentIds.length > 0,
+    canForward: state.branch !== null,
+    branches: selected.childIds.flatMap((id, index) => {
+      const node = lineage.node(id);
+      return node ? [{ id, label: evolutionNodeLabel(node, index) }] : [];
+    }),
+    selectedBranchId: state.branch,
+    lockedDomains: MUTATION_DOMAINS.filter((domain) =>
+      state.lockedDomains.has(domain),
+    ),
+    surfaceConstraintChecked: state.surfaceOnly,
+    surfaceConstraintAvailable: hasSurface,
+    surfaceConstraintNote: hasSurface
+      ? "Future children must have a supported Surface route; degraded routes are allowed."
+      : (rootSurface.note ?? "This root has no supported Surface route."),
+    comparisonPins: EVOLUTION_SLOTS.map((slot) => pinView(comparison, slot)),
+    comparisonActive: comparison.activeSlot,
+    comparisonPending: state.comparisonPending,
+    comparisonAnimate: state.comparisonAnimate,
+    comparisonStatus: comparisonStatus(state, selected),
+    collectionScenes: state.collection.map(({ id, createdAt }) => ({
+      id,
+      label: collectionSceneLabel(createdAt),
+    })),
+    breedReady: obstacle === null,
+    breedStatus: obstacle ?? state.breedStatus,
+    status:
+      status ??
+      (detached
+        ? "Displayed scene is outside this lineage. Start a new root to continue."
+        : `Selected ${selected.kind === "root" ? "root" : selected.id}. Automatic view motion is paused while this dialog is open.`),
+  };
+}
+
+/** Why a pinned scene did not come on screen. */
+export function comparisonFailure(
+  slot: EvolutionComparisonSlot,
+  reason: Exclude<
+    EvolutionComparisonLoadResult,
+    { readonly displayed: true }
+  >["reason"],
+): string {
+  switch (reason) {
+    case "empty":
+      return `${slot} is empty. Pin the selected node first.`;
+    case "missing":
+      return `${slot} is missing or was pruned. Pin the selected node to replace it.`;
+    case "pruned-after-load":
+      return `${slot} changed or was pruned while loading. The displayed scene is detached; start a new root or exit recovery.`;
+    case "load-failed":
+      return `${slot} was not displayed; the previous canvas and lineage selection are unchanged.`;
+    case "superseded":
+      return "A newer comparison request replaced that switch.";
+  }
+}

@@ -33,6 +33,7 @@ import type { MorphSystem } from "../fractal/morph";
 import type { HybridSchedule, Transform } from "../fractal/types";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 import type { SceneSnapshot } from "./persist";
 
@@ -152,28 +153,9 @@ function validateCoordinates(request: SeededMutationRequest): void {
   }
 }
 
-/** Stable dependency-free 32-bit derivation for the strict quality arm. It
- * is intentionally separate from the mutation kernel's domain streams. */
-function deriveQualitySeed(parts: readonly (number | string)[]): number {
-  let hash = 0x811c9dc5;
-  for (const part of parts) {
-    const value = String(part);
-    const framed = `${value.length}:${value}`;
-    for (let i = 0; i < framed.length; i++) {
-      hash ^= framed.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193);
-    }
-  }
-  hash ^= hash >>> 16;
-  hash = Math.imul(hash, 0x7feb352d);
-  hash ^= hash >>> 15;
-  hash = Math.imul(hash, 0x846ca68b);
-  return (hash ^ (hash >>> 16)) >>> 0;
-}
-
 function qualityRng(request: SeededMutationRequest, probe: number) {
   return mulberry32(
-    deriveQualitySeed([
+    deriveEvolutionSeed([
       "evolution-candidate-quality",
       EVOLUTION_CANDIDATE_QUALITY_VERSION,
       request.algorithmVersion,
@@ -184,7 +166,8 @@ function qualityRng(request: SeededMutationRequest, probe: number) {
   );
 }
 
-function morphSystemFromSnapshot(
+/** The maps of a scene, as the chaos game takes them. */
+export function morphSystemFromSnapshot(
   snapshot: ImmutableSceneSnapshot,
 ): MorphSystem {
   return {

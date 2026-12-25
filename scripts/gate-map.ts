@@ -527,6 +527,19 @@ export const GATE_MAP: GateMapEntry[] = [
     ],
   },
   {
+    // The Evolve dialog through its own controls (3D and 4D).
+    name: "evolution-lab",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/collection.ts",
+      "src/app/evolution-*",
+      "src/app/history.ts",
+      "src/app/mutation-thumbs.ts",
+      "src/fractal/mutate-system.ts",
+    ],
+  },
+  {
     // Undo, Redo, the collection and a changed address: the scene and the view
     // each brings back (3D and 4D).
     name: "scene-restore",

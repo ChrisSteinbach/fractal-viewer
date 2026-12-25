@@ -1,0 +1,554 @@
+import type { Preset } from "../fractal/presets";
+import type { SavedScene } from "./collection";
+import { EvolutionLab } from "./evolution-lab";
+import { decodeScene, encodeScene, toSnapshot } from "./persist";
+import type { SceneSnapshot } from "./persist";
+import { presetLoadState } from "./preset-load";
+import { initialState } from "./state";
+import type { EvolutionWorkspaceView } from "./ui";
+
+/** Custom shapes held right now, so that a scene which leaves the family
+ * without letting go of its own shows. */
+const leases = vi.hoisted(() => ({ held: 0 }));
+vi.mock("../fractal/mesh-shapes", async (original) => ({
+  ...(await original<object>()),
+  pinCustomMeshAssets: () => {
+    let held = true;
+    leases.held += 1;
+    return () => {
+      if (held) leases.held -= 1;
+      held = false;
+    };
+  },
+}));
+
+const sceneOf = (preset: Preset): SceneSnapshot =>
+  toSnapshot(presetLoadState(initialState(false), preset));
+
+type Tile = { label?: string; wild?: boolean; reason?: string } | null;
+
+/** The app as the Lab sees it: one scene on screen, a dialog that keeps what
+ * it was told to show, and frames that pass when the test lets them. */
+function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
+  leases.held = 0;
+  const app = {
+    screen,
+    dialogOpen: false,
+    tiles: [] as Tile[],
+    view: null as EvolutionWorkspaceView | null,
+    toasts: [] as string[],
+    saved: [] as string[],
+    collection: [] as SavedScene[],
+    arrivals: [] as string[],
+    loadsCancelled: 0,
+    /** How a load ends: at once by default, or when the test says so. */
+    load: (scene: SceneSnapshot): Promise<boolean> => {
+      bringOnScreen(scene);
+      return Promise.resolve(true);
+    },
+  };
+  /** As the app does it: drawing its panels in between, which reconciles. */
+  const bringOnScreen = (scene: SceneSnapshot): void => {
+    const resume = lab.pauseReconciling();
+    app.screen = scene;
+    lab.reconcile();
+    resume();
+  };
+  const frames: (() => void)[] = [];
+  let seed = 1;
+  const lab: EvolutionLab = new EvolutionLab({
+    ui: {
+      flashToast: (message) => app.toasts.push(message),
+      mutationsOpen: () => app.dialogOpen,
+      openMutations: () => {
+        app.dialogOpen = true;
+      },
+      closeMutations: () => {
+        app.dialogOpen = false;
+        lab.handlers.onEvolutionClose();
+      },
+      resetMutationCells: () => {
+        app.tiles = Array.from({ length: 8 }, () => null);
+      },
+      setMutationCurrent: () => {},
+      setMutationCell: (index, _pixels, _size, wild, label) => {
+        app.tiles[index] = { label, wild };
+      },
+      setMutationCellUnavailable: (index, reason) => {
+        app.tiles[index] = { reason };
+      },
+      setEvolutionWorkspace: (view) => {
+        app.view = view;
+      },
+    },
+    currentDocument: () => app.screen,
+    loadScene: (scene, arrival) => {
+      app.arrivals.push(arrival);
+      return app.load(scene);
+    },
+    cancelSceneLoad: () => {
+      app.loadsCancelled += 1;
+    },
+    collection: { all: () => app.collection },
+    saveToCollection: (encoded) => app.saved.push(encoded),
+    hydrateMeshes: () => Promise.resolve(),
+    settleView: () => {},
+    rollSeed: () => seed++,
+    nextFrame: (run) => frames.push(run),
+  });
+  /** Let everything that was started come to its end. */
+  const settle = async (): Promise<void> => {
+    do {
+      while (frames.length > 0) frames.shift()!();
+      await new Promise((done) => setTimeout(done, 0));
+    } while (frames.length > 0);
+  };
+  return {
+    app,
+    lab,
+    dialog: lab.handlers,
+    settle,
+    /** One frame, and what follows from it at once. */
+    frame: () => frames.shift()?.(),
+    open: async () => {
+      lab.handlers.onOpenMutations();
+      await settle();
+    },
+  };
+}
+
+/** A load that waits for the test, as one that has to fetch its shapes. */
+function heldLoads(app: ReturnType<typeof openApp>["app"]) {
+  const waiting: { arrive: () => void; fail: () => void }[] = [];
+  app.load = (scene) =>
+    new Promise((resolve) => {
+      waiting.push({
+        arrive: () => {
+          app.screen = scene;
+          resolve(true);
+        },
+        fail: () => resolve(false),
+      });
+    });
+  return waiting;
+}
+
+const saved = (id: string, scene: SceneSnapshot): SavedScene => ({
+  id,
+  encoded: encodeScene(scene),
+  thumbnail: "",
+  createdAt: 0,
+});
+
+describe("opening the Lab", () => {
+  it.each(["sierpinski", "pentatope"] as const)(
+    "puts eight variations of %s around the scene on screen",
+    async (preset) => {
+      const before = sceneOf(preset);
+      const { app, open } = openApp(before);
+      await open();
+      expect(app.tiles.filter((tile) => tile?.label)).toHaveLength(8);
+      expect(app.tiles.map((tile) => tile?.wild)).toEqual([
+        ...Array.from({ length: 7 }, () => false),
+        true,
+      ]);
+      expect(app.screen).toBe(before);
+    },
+  );
+
+  it("comes back with the newest eight of the variations it has", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    dialog.onMutateAgain();
+    await settle();
+    const newest = app.tiles;
+    app.dialogOpen = false;
+    dialog.onEvolutionClose();
+    await open();
+    expect(app.tiles).toEqual(newest);
+    expect(app.view?.nodeCount).toBe(17);
+  });
+
+  it("refuses a sphere-inversion scene and says why", async () => {
+    const { app, open } = openApp(sceneOf("inversionPearls"));
+    await open();
+    expect(app.dialogOpen).toBe(false);
+    expect(app.toasts[0]).toMatch(/not available for a sphere-inversion scene/);
+  });
+});
+
+describe("walking through the family", () => {
+  it("brings a picked variation on screen and makes eight of it", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const root = app.screen;
+    dialog.onMutationPick(2);
+    await settle();
+    expect(app.screen).not.toEqual(root);
+    expect(app.view?.status).toMatch(/generation pass complete/);
+    expect(app.view?.nodeCount).toBe(17);
+    expect(app.tiles.every((tile) => tile?.label)).toBe(true);
+  });
+
+  it("goes back to the parent and forward again to the same child", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const root = app.screen;
+    dialog.onMutationPick(5);
+    await settle();
+    const child = app.screen;
+    dialog.onEvolutionBack();
+    await settle();
+    expect(app.screen).toEqual(root);
+    dialog.onEvolutionForward();
+    await settle();
+    expect(app.screen).toEqual(child);
+    expect(app.view?.nodeCount).toBe(17);
+  });
+
+  it("follows the branch that was chosen last", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const branches = app.view!.branches;
+    dialog.onEvolutionBranch(branches[6].id);
+    expect(app.view?.selectedBranchId).toBe(branches[6].id);
+    dialog.onEvolutionForward();
+    await settle();
+    expect(app.view?.currentLabel).toBe(`current ${branches[6].id}`);
+  });
+
+  it("stays where it is when a scene does not load", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const root = app.screen;
+    app.load = () => Promise.resolve(false);
+    dialog.onMutationPick(0);
+    await settle();
+    expect(app.screen).toBe(root);
+    expect(app.view?.status).toMatch(/selection stayed unchanged/);
+    expect(app.view?.busy).toBe(false);
+    expect(app.view?.currentLabel).toBe("current root");
+  });
+
+  it("ends at the newer of two picks", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const [, , second] = app.view!.branches;
+    const loads = heldLoads(app);
+    dialog.onMutationPick(1);
+    dialog.onMutationPick(2);
+    loads[1].arrive();
+    loads[0].arrive();
+    await settle();
+    expect(app.view?.currentLabel).toBe(`current ${second.id}`);
+  });
+
+  it("drops a pruned branch with everything under it", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    dialog.onMutationPick(0);
+    await settle();
+    const pruned = app.view!.currentLabel.replace("current ", "");
+    dialog.onEvolutionBack();
+    await settle();
+    dialog.onEvolutionPrune(pruned);
+    expect(app.view?.nodeCount).toBe(8);
+    expect(app.view?.branches.map(({ id }) => id)).not.toContain(pruned);
+    expect(app.toasts.at(-1)).toBe("9 lineage nodes pruned");
+  });
+
+  it("holds the custom shapes of the scenes it keeps, and no others", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    dialog.onMutationPick(0);
+    await settle();
+    expect(leases.held).toBe(17);
+    dialog.onEvolutionBack();
+    await settle();
+    dialog.onEvolutionPrune(app.view!.branches[0].id);
+    expect(leases.held).toBe(8);
+    dialog.onEvolutionReset();
+    await settle();
+    expect(leases.held).toBe(9);
+  });
+
+  it("stops at the most scenes a family may hold", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    for (let round = 0; round < 7; round++) {
+      dialog.onMutateAgain();
+      await settle();
+    }
+    expect(app.view?.nodeCount).toBe(64);
+    expect(app.view?.status).toMatch(/^Lineage cap reached/);
+    expect(app.view?.busy).toBe(false);
+    const last = app.tiles;
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.tiles).toBe(last);
+  });
+});
+
+describe("a scene that changes without the Lab", () => {
+  it("is found again when Undo brings back one of the family", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    const root = app.screen;
+    dialog.onMutationPick(0);
+    await settle();
+    app.screen = root;
+    lab.reconcile();
+    expect(app.view?.status).toMatch(/^Selected root/);
+  });
+
+  it("detaches the Lab until it becomes a new root", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    app.screen = sceneOf("menger");
+    lab.reconcile();
+    expect(app.view?.detached).toBe(true);
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.view?.nodeCount).toBe(9);
+    dialog.onEvolutionReset();
+    await settle();
+    expect(app.view?.detached).toBe(false);
+    expect(app.tiles.every((tile) => tile?.label)).toBe(true);
+    expect(app.screen).toEqual(sceneOf("menger"));
+  });
+
+  it("ends a comparison and detaches the Lab", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    dialog.onEvolutionComparePin("A");
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    app.screen = sceneOf("menger");
+    lab.reconcile();
+    expect(app.view?.comparisonActive).toBeNull();
+    expect(app.view?.comparisonStatus).toMatch(/^Comparison ended because/);
+    expect(app.view?.detached).toBe(true);
+  });
+
+  it("wins over a pinned scene that is still loading", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    dialog.onEvolutionComparePin("A");
+    const loads = heldLoads(app);
+    dialog.onEvolutionCompareShow("A");
+    app.screen = sceneOf("menger");
+    lab.reconcile();
+    expect(app.loadsCancelled).toBe(1);
+    loads[0].fail();
+    await settle();
+    expect(app.view?.comparisonActive).toBeNull();
+    expect(app.view?.comparisonPending).toBe(false);
+    expect(app.view?.detached).toBe(true);
+  });
+});
+
+describe("the undo history", () => {
+  it("gets the exact scene back that its text only rounds", async () => {
+    const { app, lab, dialog, settle, open } = openApp();
+    await open();
+    dialog.onMutationPick(3);
+    await settle();
+    const exact = app.screen;
+    expect(decodeScene(encodeScene(exact))).not.toEqual(exact);
+    expect(lab.sceneForHistory(lab.historyAuthority())).toEqual(exact);
+  });
+
+  it("has only the text of a scene that was edited", async () => {
+    const { app, lab, open } = openApp();
+    await open();
+    app.screen = { ...app.screen, pointSize: app.screen.pointSize + 1 };
+    expect(lab.historyAuthority()).toBeUndefined();
+    expect(lab.sceneForHistory(undefined)).toBeNull();
+  });
+});
+
+describe("comparing A and B", () => {
+  async function withPinnedChild() {
+    const opened = openApp();
+    const { app, dialog, settle, open } = opened;
+    await open();
+    const root = app.screen;
+    dialog.onMutationPick(1);
+    await settle();
+    const child = app.screen;
+    dialog.onEvolutionComparePin("A");
+    dialog.onEvolutionBack();
+    await settle();
+    return { ...opened, root, child };
+  }
+
+  it("shows a pinned scene and gives the selected one back", async () => {
+    const { app, dialog, settle, root, child } = await withPinnedChild();
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    expect(app.screen).toEqual(child);
+    expect(app.view?.comparisonStatus).toMatch(/lineage selection remains/);
+    dialog.onEvolutionCompareExit();
+    await settle();
+    expect(app.screen).toEqual(root);
+    expect(app.view?.comparisonActive).toBeNull();
+    expect(app.view?.currentLabel).toBe("current root");
+  });
+
+  it("gives the selected one back before the shown pin goes", async () => {
+    const { app, dialog, settle, root } = await withPinnedChild();
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    dialog.onEvolutionCompareClear("A");
+    await settle();
+    expect(app.screen).toEqual(root);
+    expect(app.view?.comparisonPins[0].state).toBe("empty");
+  });
+
+  it("switches at once when the animation is off", async () => {
+    const { app, dialog, settle } = await withPinnedChild();
+    dialog.onEvolutionCompareAnimate(false);
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    expect(app.arrivals.at(-1)).toBe("snap");
+  });
+
+  it("keeps a pinned collection scene when the collection changes", async () => {
+    const { app, dialog, settle, open } = openApp();
+    const kept = sceneOf("menger");
+    app.collection = [saved("one", kept)];
+    await open();
+    dialog.onEvolutionCompareCollectionPin("B", "one");
+    await settle();
+    app.collection = [];
+    dialog.onEvolutionCompareShow("B");
+    await settle();
+    expect(encodeScene(app.screen)).toBe(encodeScene(kept));
+  });
+
+  it("says so when a collection scene cannot be read", async () => {
+    const { app, dialog, settle, open } = openApp();
+    app.collection = [{ ...saved("one", sceneOf("menger")), encoded: "?" }];
+    await open();
+    dialog.onEvolutionCompareCollectionPin("B", "one");
+    await settle();
+    expect(app.view?.comparisonPins[1].state).toBe("empty");
+    expect(app.view?.comparisonStatus).toMatch(/B was not acquired/);
+    expect(app.view?.busy).toBe(false);
+    expect(leases.held).toBe(9);
+  });
+});
+
+describe("breeding", () => {
+  it.each(["sierpinski", "pentatope"] as const)(
+    "brings a child of two variations of %s on screen",
+    async (preset) => {
+      const { app, dialog, settle, open } = openApp(sceneOf(preset));
+      await open();
+      const root = app.screen;
+      dialog.onEvolutionComparePin("A");
+      dialog.onMutationPick(1);
+      await settle();
+      const second = app.screen;
+      dialog.onEvolutionComparePin("B");
+      dialog.onEvolutionBreed("A");
+      await settle();
+      expect(app.view?.breedStatus).toMatch(/^Created .* ordered A\/B/);
+      expect(app.screen).not.toEqual(root);
+      expect(app.screen).not.toEqual(second);
+      expect(app.view?.backLabel).toBe("← Retained parent");
+    },
+  );
+
+  it("does not breed a scene with itself", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    dialog.onEvolutionComparePin("A");
+    dialog.onEvolutionComparePin("B");
+    expect(app.view?.breedReady).toBe(false);
+    dialog.onEvolutionBreed("A");
+    await settle();
+    expect(app.view?.nodeCount).toBe(9);
+  });
+});
+
+describe("what the next variations may change", () => {
+  it("leaves a locked trait as it is", async () => {
+    const { app, dialog, settle, open } = openApp(sceneOf("pentatope"));
+    await open();
+    const root = app.screen;
+    dialog.onEvolutionLock("spatialGeometry", true);
+    dialog.onMutateAgain();
+    await settle();
+    dialog.onMutationPick(0);
+    await settle();
+    const places = (scene: SceneSnapshot) =>
+      scene.transforms.map(({ position, rotation, scale }) => ({
+        position,
+        rotation,
+        scale,
+      }));
+    expect(places(app.screen)).toEqual(places(root));
+  });
+
+  it("ends the tiles in the making when a lock changes", async () => {
+    const { app, dialog, frame, settle, open } = openApp();
+    await open();
+    dialog.onMutateAgain();
+    frame();
+    dialog.onEvolutionLock("appearance", true);
+    await settle();
+    expect(app.view?.status).toMatch(/^Trait locks changed/);
+    expect(app.view?.busy).toBe(false);
+    expect(app.view?.nodeCount).toBe(10);
+  });
+
+  it("keeps saying that a scene loads when a lock changes", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    const loads = heldLoads(app);
+    dialog.onMutationPick(0);
+    dialog.onEvolutionLock("appearance", true);
+    expect(app.view?.busy).toBe(true);
+    expect(app.view?.status).toMatch(/^Loading/);
+    loads[0].arrive();
+    await settle();
+    expect(app.view?.busy).toBe(false);
+  });
+});
+
+describe("closing the Lab", () => {
+  it("ends the tiles in the making", async () => {
+    const { app, dialog, frame, settle, open } = openApp();
+    await open();
+    dialog.onMutateAgain();
+    frame();
+    app.dialogOpen = false;
+    dialog.onEvolutionClose();
+    await settle();
+    await open();
+    expect(app.view?.nodeCount).toBe(10);
+  });
+
+  it("drops a collection scene that is still being fetched", async () => {
+    const { app, dialog, settle, open } = openApp();
+    app.collection = [saved("one", sceneOf("menger"))];
+    await open();
+    dialog.onEvolutionCompareCollectionPin("A", "one");
+    app.dialogOpen = false;
+    dialog.onEvolutionClose();
+    await settle();
+    await open();
+    expect(app.view?.comparisonPins[0].state).toBe("empty");
+    expect(leases.held).toBe(9);
+  });
+});
+
+it("saves the selected scene alone to the collection", async () => {
+  const { app, dialog, settle, open } = openApp();
+  await open();
+  dialog.onMutationPick(4);
+  await settle();
+  dialog.onEvolutionSave();
+  expect(app.saved).toEqual([encodeScene(app.screen)]);
+});

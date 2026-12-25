@@ -198,6 +198,17 @@ saved pose in Surface on playback. The camera is read from the persisted
 document after a `pagehide` flush. Fails 3 of 9 checks on the build where the
 fit ran on every entry (`surfaceFitOwed`, `docs/modules/app-runtime.md`).
 
+The Evolve dialog (built app): `npm run build && npm run preview &` then
+`node scripts/evolution-lab.verify.mjs`. It works the dialog through its own
+controls, in 3D and 4D side by side: opening leaves the scene alone and fills all
+eight tiles; a picked tile, Parent and Forward bring exactly the scenes they name;
+A shows on the canvas and leaving it restores the selection; two pinned scenes
+breed; a branch is pruned; saving adds just the scene; a locked trait stays; Undo
+after closing is recognized; another scene detaches the dialog until a new root is
+made; closing half-way stops the tiles. 10 seconds with `--mode=x11::0`, 17 on
+SwiftShader. It passed on the code inside `main()` before that became
+`src/app/evolution-lab.ts`, and on the module after.
+
 What brings a scene back (built app): `npm run build && npm run preview &` then
 `node scripts/scene-restore.verify.mjs`. With automatic motion on, in 3D and 4D:
 Undo and Redo of an edit leave the camera, the 4D turn and slice and the speed

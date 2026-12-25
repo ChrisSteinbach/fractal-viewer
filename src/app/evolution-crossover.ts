@@ -23,6 +23,7 @@ import {
   type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
 import type { SceneSnapshot } from "./persist";
+import { deriveEvolutionSeed } from "./evolution-seed";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 
 export const CROSSOVER_ALGORITHM_VERSION = "crossover-v1" as const;
@@ -257,23 +258,6 @@ function canonical(value: unknown): string {
   throw new TypeError(`unsupported digest value: ${typeof value}`);
 }
 
-function avalanche32(hash: number): number {
-  let mixed = hash ^ (hash >>> 16);
-  mixed = Math.imul(mixed, 0x7feb352d);
-  mixed ^= mixed >>> 15;
-  mixed = Math.imul(mixed, 0x846ca68b);
-  return (mixed ^ (mixed >>> 16)) >>> 0;
-}
-
-function fnvArm(value: string, initial: number): number {
-  let hash = initial >>> 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return avalanche32(hash);
-}
-
 const SHA256_ROUND_CONSTANTS = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
   0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
@@ -367,18 +351,6 @@ export function evolutionSceneContentDigest(
 ): SceneContentDigest {
   assertValidEvolutionSceneSnapshot(snapshot);
   return `scene-sha256-${sha256Hex(canonical(semanticScene(snapshot)))}`;
-}
-
-/** Stable length-framed 32-bit derivation used by each independent stream. */
-export function deriveCrossoverSeed32(
-  parts: readonly (number | string)[],
-): number {
-  let framed = "";
-  for (const part of parts) {
-    const value = String(part);
-    framed += `${value.length}:${value}`;
-  }
-  return fnvArm(framed, 0x811c9dc5);
 }
 
 function ownTopology(
@@ -640,7 +612,7 @@ export function evolutionCrossoverStreamSeed(
   block: string,
   slot = "global",
 ): number {
-  return deriveCrossoverSeed32(streamParts(prepared, coordinates, block, slot));
+  return deriveEvolutionSeed(streamParts(prepared, coordinates, block, slot));
 }
 
 function secondaryWins(
