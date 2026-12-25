@@ -4,6 +4,7 @@ import {
   matchesPanelConsumers,
   resolvePanelApplicability,
   type GlassContext,
+  type PanelApplicabilityId,
   type PanelContext,
   type PanelDimension,
   type SurfaceSessionKind,
@@ -234,26 +235,6 @@ describe("Glass in the panel", () => {
 });
 
 describe("panel applicability registry", () => {
-  it.each(["flat", "nonFlat"] as const)(
-    "enables the Surface inspector only in Surface for %s systems",
-    (dimension) => {
-      for (const kind of [null, "ifs", "escape", "bulb"] as const) {
-        expect(
-          resolvePanelApplicability(
-            "surfaceInspector",
-            context("surface", kind, dimension),
-          ),
-        ).toEqual({ kind: "enabled" });
-      }
-      expect(
-        resolvePanelApplicability(
-          "surfaceInspector",
-          context("points", null, dimension),
-        ),
-      ).toEqual({ kind: "hidden" });
-    },
-  );
-
   it("keeps Balloon enabled in Points, Flame, and Solid regardless of stale session state", () => {
     for (const renderMode of RENDER_MODES.filter(
       (mode) => mode !== "surface" && mode !== "glass",
@@ -372,8 +353,87 @@ describe("panel applicability registry", () => {
   );
 });
 
+describe("a forward formula's own controls", () => {
+  const SUBJECTS = [
+    "points",
+    "escape",
+    "escape4",
+    "bulb",
+    "menger",
+    "menger4",
+    "sphaira",
+    "sphaira4",
+    "sphereInv",
+    "sphereInv4",
+    "exact",
+    null,
+  ] as const;
+  const shownIn = (id: PanelApplicabilityId): unknown[] =>
+    SUBJECTS.filter(
+      (subject) =>
+        resolvePanelApplicability(id, glassScene(subject)).kind === "enabled",
+    );
+
+  it("offers Chain twist and Shape trap in Glass on chains and the Mandelbulb", () => {
+    expect(shownIn("chainTwist")).toEqual(["escape", "escape4", "bulb"]);
+    expect(shownIn("surfaceTrap")).toEqual(["escape", "escape4", "bulb"]);
+  });
+
+  it("offers a trap as geometry in Glass on chains alone", () => {
+    expect(shownIn("surfaceTrapGeometry")).toEqual(["escape", "escape4"]);
+  });
+
+  it("offers Chain twist in Surface where Surface follows a forward orbit", () => {
+    for (const kind of ["ifs", "escape", "bulb", "sphereInversion"] as const) {
+      expect(
+        resolvePanelApplicability("chainTwist", context("surface", kind)).kind,
+      ).toBe(kind === "escape" || kind === "bulb" ? "enabled" : "hidden");
+    }
+  });
+});
+
+describe("the Depth lift", () => {
+  it.each(["flat", "nonFlat"] as const)(
+    "moves whatever is drawn from plotted points in %s",
+    (dimension) => {
+      const scenes = [
+        context("points", null, dimension),
+        context("flame", null, dimension),
+        context("solid", null, dimension),
+        glassScene("points", "studio", dimension),
+      ];
+      for (const scene of scenes) {
+        expect(resolvePanelApplicability("depthLift", scene)).toEqual({
+          kind: "enabled",
+        });
+      }
+    },
+  );
+
+  it.each(["escape", "escape4", "bulb", "menger4", "exact"] as const)(
+    "rests beside its reason in the %s glass",
+    (subject) => {
+      expect(
+        resolvePanelApplicability("depthLift", glassScene(subject)),
+      ).toEqual({
+        kind: "disabled",
+        reason: expect.stringMatching(/drawn from a formula/) as string,
+      });
+    },
+  );
+
+  it("rests beside Surface's own reason in Surface", () => {
+    expect(
+      resolvePanelApplicability("depthLift", context("surface", "ifs")),
+    ).toEqual({
+      kind: "disabled",
+      reason: expect.stringMatching(/^Surface traces/) as string,
+    });
+  });
+});
+
 describe("the sphere-inversion Surface session", () => {
-  it("disables Balloon, hides the trap and condensation rows, and keeps the inspector", () => {
+  it("disables Balloon and hides the trap and condensation rows", () => {
     const active = context("surface", "sphereInversion");
     expect(resolvePanelApplicability("balloon", active).kind).toBe("disabled");
     for (const id of [
@@ -383,8 +443,5 @@ describe("the sphere-inversion Surface session", () => {
     ] as const) {
       expect(resolvePanelApplicability(id, active)).toEqual({ kind: "hidden" });
     }
-    expect(resolvePanelApplicability("surfaceInspector", active)).toEqual({
-      kind: "enabled",
-    });
   });
 });

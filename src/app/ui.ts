@@ -1,3 +1,5 @@
+import { editHints, type EditHintId } from "./edit-hints";
+import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
 import {
   composeAffine,
@@ -211,7 +213,6 @@ import {
   formatIterationCount,
   SCALAR_CONTROLS,
   SCENE_FLOOR_CONTROL_IDS,
-  shapeTrapGeometryBandMode,
   shapeTrapSelectValue,
   tilingClipSelectValue,
 } from "./control-spec";
@@ -229,7 +230,6 @@ import {
   MENGER_SLAB_REFUSAL,
   SPHERE_INVERSION_SLAB_REFUSAL,
   SPHAIRAHEDRON_SLAB_REFUSAL,
-  surfaceTrapGeometryRestriction,
   type SurfaceEligibilityRecovery,
   type SurfaceEligibilityResult,
   type SurfaceRouteKind,
@@ -3219,8 +3219,6 @@ export class Ui {
   private readonly backdrop: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly transformCount: HTMLElement;
-  /** Short, current-renderer consequence beside the shared transform editor. */
-  private readonly transformTimingHint: HTMLElement;
   private readonly transformList: HTMLElement;
   private readonly addBtn: HTMLButtonElement;
   private readonly addEmitterSelect: HTMLSelectElement;
@@ -3496,7 +3494,6 @@ export class Ui {
   // table-driven (see SCALAR_CONTROLS); the palette remains authorable while
   // off, while the radius/tint rows are dependent detail.
   private readonly balloonEchoCheckbox: HTMLInputElement;
-  private readonly balloonTimingHint: HTMLElement;
   private readonly balloonNote: HTMLElement;
   private readonly balloonPaletteSelect: HTMLSelectElement;
   private readonly balloonRadiusRow: HTMLElement;
@@ -3510,7 +3507,6 @@ export class Ui {
   private readonly balloonTintRow: HTMLElement;
   private readonly balloonTintColorInput: HTMLInputElement;
   private readonly colorGammaRow: HTMLElement;
-  private readonly colorTimingHint: HTMLElement;
   private readonly rampPaletteRow: HTMLElement;
   private readonly positionColorsRow: HTMLElement;
   private readonly colorDimensionalRefusal: HTMLElement;
@@ -3566,7 +3562,6 @@ export class Ui {
   private readonly fogTintColorInput: HTMLInputElement;
   private readonly fogTintStrengthInput: HTMLInputElement;
   private readonly fogNote: HTMLElement;
-  private readonly symmetryEditHint: HTMLElement;
   /** Space tiling is shared authored Scene / Look state. Its editor remains
    * visible in every renderer; these rows disclose the active renderer's
    * next-entry/restart behavior and all composition refusals. The arm
@@ -3597,9 +3592,7 @@ export class Ui {
       numeric: RangeNumberControl;
     }
   >;
-  private readonly depthLiftEditHint: HTMLElement;
   private readonly depthLiftDormantNote: HTMLElement;
-  private readonly scheduleEditHint: HTMLElement;
   /** The Xaos section's controls — see the UiHandlers Xaos trio for the
    * contract each drives. `xaosAddSource` shares the schedule picker's
    * exact vocabulary (its Presets group is cloned from the same
@@ -3612,7 +3605,6 @@ export class Ui {
   private readonly xaosAddSource: HTMLSelectElement;
   private readonly xaosAddSourceSaved: HTMLOptGroupElement;
   private readonly xaosBalanceWeights: HTMLInputElement;
-  private readonly xaosEditHint: HTMLElement;
   private readonly xaosLeakRows: HTMLElement;
   private readonly xaosMatrixNote: HTMLElement;
   private readonly xaosMatrixContainer: HTMLElement;
@@ -3630,13 +3622,8 @@ export class Ui {
   private readonly pointsSections: readonly HTMLDetailsElement[];
   private readonly flameSections: readonly HTMLDetailsElement[];
   private readonly solidSections: readonly HTMLDetailsElement[];
-  private readonly surfaceSections: readonly HTMLDetailsElement[];
-  /** Surface's two session-sensitive sections. Shape copies require an
-   * emitter-backed IFS route; Shape trap belongs to forward-orbit routes. */
+  /** Shape copies need an emitter on an IFS route. */
   private readonly surfaceCondensationSection: HTMLDetailsElement;
-  private readonly surfaceTrapSection: HTMLDetailsElement;
-  private readonly chainTwistSection: HTMLDetailsElement;
-  private readonly chainTwist4DRows: HTMLElement;
   // The Menger carve section (the second subject block): the owner's
   // checkbox + field sliders, the Flame/Solid refusal note, and the 4D rows
   // the block's own w extension reaches.
@@ -3754,7 +3741,6 @@ export class Ui {
   // the row containers its seed kind shows or hides, the kind-dependent size
   // caption, the selects' authored-value options, and one disclosure per row.
   private readonly sphereInversionControls: HTMLElement;
-  private readonly sphereInversionTimingHint: HTMLElement;
   private readonly sphereInversionNote: HTMLElement;
   private readonly sphereInversionSizeRow: HTMLElement;
   private readonly sphereInversionSizeCaption: HTMLElement;
@@ -3811,6 +3797,7 @@ export class Ui {
 
   /** Glass's own section and colors, its mode button and its status line. */
   readonly glass: GlassPanel;
+  private readonly formula: FormulaPanel;
 
   // The surface render's mode-gated status block contains its trace progress
   // (see setSurfaceProgress). The document-derived eligibility verdict rides
@@ -3840,7 +3827,6 @@ export class Ui {
   /** Adaptive resolution currently has implementations in Points and Solid. */
   private readonly adaptiveResolutionRow: HTMLElement;
   private readonly surfaceAntialiasNote: HTMLElement;
-  private readonly captureSizeTimingHint: HTMLElement;
   // The surface render's own settings block: lighting sliders plus the
   // base-color source/palette selects, the same mode-section pattern one
   // render mode over. surfacePaletteRow additionally gates on colorSource
@@ -3853,17 +3839,7 @@ export class Ui {
   /** Condensation level-band detail, visible only for an emitter-backed IFS
    * Surface session whose Shape copies section is applicable. */
   private readonly surfaceCondensationCustom: HTMLElement;
-  // The shape trap section is the balloon's COMPLEMENT: visible exactly for
-  // the forward-orbit (escape-family) session kinds, where Balloon refuses.
-  private readonly surfaceTrapControls: HTMLElement;
   private readonly surfaceTrapPrimitiveEditor: HTMLElement;
-  private readonly surfaceTrapThresholdRow: HTMLElement;
-  /** Geometry is the trap block's optional distance-union use. Its row is
-   * limited to conformal fold-only escape sessions; its level controls wait
-   * for the checkbox, and the endpoint pair for Custom. */
-  private readonly surfaceTrapGeometryRow: HTMLElement;
-  private readonly surfaceTrapGeometryLevels: HTMLElement;
-  private readonly surfaceTrapGeometryCustom: HTMLElement;
   // The scene's one floor, in one section that shows among Solid's,
   // Surface's and Glass's own settings. The floor stays authored while an
   // effective Surface Balloon owns the enclosing geometry: the checkbox
@@ -4209,7 +4185,6 @@ export class Ui {
     this.backdrop = this.byId("backdrop");
     this.panel = this.byId("panel");
     this.transformCount = this.byId("transformCount");
-    this.transformTimingHint = this.byId("transformTimingHint");
     this.transformList = this.byId("transformList");
     this.addBtn = this.byId("addBtn");
     this.addEmitterSelect = this.byId("addEmitterSelect");
@@ -4430,7 +4405,6 @@ export class Ui {
     this.exportDeliverBtn.remove();
     this.glowBrightnessRow = this.byId("glowBrightnessRow");
     this.balloonEchoCheckbox = this.byId("balloonEchoCheckbox");
-    this.balloonTimingHint = this.byId("balloonTimingHint");
     this.balloonNote = this.byId("balloonNote");
     this.balloonPaletteSelect = this.byId("balloonPalette");
     this.balloonRadiusRow = this.byId("balloonRadiusRow");
@@ -4438,7 +4412,6 @@ export class Ui {
     this.balloonTintRow = this.byId("balloonTintRow");
     this.balloonTintColorInput = this.byId("balloonTintColor");
     this.colorGammaRow = this.byId("colorGammaRow");
-    this.colorTimingHint = this.byId("colorTimingHint");
     this.rampPaletteRow = this.byId("rampPaletteRow");
     this.positionColorsRow = this.byId("positionColorsRow");
     this.colorDimensionalRefusal = this.byId("colorDimensionalRefusal");
@@ -4480,7 +4453,6 @@ export class Ui {
     this.fogTintColorInput = this.byId("fogTintColor");
     this.fogTintStrengthInput = this.byId("fogTintStrength");
     this.fogNote = this.byId("fogNote");
-    this.symmetryEditHint = this.byId("symmetryEditHint");
     this.tilingControls = this.byId("tilingControls");
     this.tilingTimingHint = this.byId("tilingTimingHint");
     this.tilingNote = this.byId("tilingNote");
@@ -4491,9 +4463,7 @@ export class Ui {
     this.scheduleSnapshotBtn = this.byId("scheduleSnapshotBtn");
     this.scheduleDepthSlider = this.byId("scheduleDepthSlider");
     this.scheduleDepthLabel = this.byId("scheduleDepthLabel");
-    this.depthLiftEditHint = this.byId("depthLiftEditHint");
     this.depthLiftDormantNote = this.byId("depthLiftDormantNote");
-    this.scheduleEditHint = this.byId("scheduleEditHint");
     // The sentinel the picker shows while a block is installed (the
     // document stores B's MAPS, not their source, so no source name can be
     // honestly re-selected after a reload/undo).
@@ -4517,7 +4487,6 @@ export class Ui {
     this.xaosAddSource = this.byId("xaosAddSource");
     this.xaosAddSourceSaved = this.byId("xaosAddSourceSaved");
     this.xaosBalanceWeights = this.byId("xaosBalanceWeights");
-    this.xaosEditHint = this.byId("xaosEditHint");
     this.xaosLeakRows = this.byId("xaosLeakRows");
     this.xaosMatrixNote = this.byId("xaosMatrixNote");
     this.xaosMatrixContainer = this.byId("xaosMatrixContainer");
@@ -4565,10 +4534,6 @@ export class Ui {
     this.surfaceCondensationSection = this.byId<HTMLDetailsElement>(
       "surfaceCondensationSection",
     );
-    this.surfaceTrapSection =
-      this.byId<HTMLDetailsElement>("surfaceTrapSection");
-    this.chainTwistSection = this.byId<HTMLDetailsElement>("chainTwistSection");
-    this.chainTwist4DRows = this.byId("chainTwist4DRows");
     this.mengerTwistSection =
       this.byId<HTMLDetailsElement>("mengerTwistSection");
     this.mengerTwistControls = this.byId("mengerTwistControls");
@@ -4577,10 +4542,6 @@ export class Ui {
     this.surfaceRendererLightingGroup = this.byId(
       "surfaceRendererLightingGroup",
     );
-    this.surfaceSections = [
-      this.surfaceCondensationSection,
-      this.surfaceTrapSection,
-    ];
     this.modeButtons = {
       points: this.byId("modePointsBtn"),
       flame: this.byId("modeFlameBtn"),
@@ -4601,8 +4562,10 @@ export class Ui {
         this.customPaletteEditors[kind].editor.setDisabled(disabled);
       },
     });
+    this.formula = new FormulaPanel(doc, (id, disabled) => {
+      this.setScalarDisabled(id, disabled);
+    });
     this.sphereInversionControls = this.byId("sphereInversionControls");
-    this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
     this.sphereInversionNote = this.byId("sphereInversionNote");
     this.sphereInversionSizeRow = this.byId("sphereInversionSizeRow");
     this.sphereInversionSizeCaption = this.byId("sphereInversionSizeCaption");
@@ -4700,7 +4663,6 @@ export class Ui {
     };
     this.adaptiveResolutionRow = this.byId("adaptiveResolutionRow");
     this.surfaceAntialiasNote = this.byId("surfaceAntialiasNote");
-    this.captureSizeTimingHint = this.byId("captureSizeTimingHint");
     this.flameSupersampleNote = this.byId("flameSupersampleNote");
     this.flameBackendNote = this.byId("flameBackendNote");
     this.flameProgress = this.byId("flameProgress");
@@ -4709,12 +4671,7 @@ export class Ui {
     this.surfacePaletteRow = this.byId("surfacePaletteRow");
     this.surfaceColorSpeedRow = this.byId("surfaceColorSpeedRow");
     this.surfaceCondensationCustom = this.byId("surfaceCondensationCustom");
-    this.surfaceTrapControls = this.byId("surfaceTrapControls");
     this.surfaceTrapPrimitiveEditor = this.byId("surfaceTrapPrimitiveEditor");
-    this.surfaceTrapThresholdRow = this.byId("surfaceTrapThresholdRow");
-    this.surfaceTrapGeometryRow = this.byId("surfaceTrapGeometryRow");
-    this.surfaceTrapGeometryLevels = this.byId("surfaceTrapGeometryLevels");
-    this.surfaceTrapGeometryCustom = this.byId("surfaceTrapGeometryCustom");
     this.floorSection = this.byId<HTMLDetailsElement>("floorSection");
     this.floorEnabledCheckbox = this.byId("floorEnabledCheckbox");
     this.floorEnabledNote = this.byId("floorEnabledNote");
@@ -6710,111 +6667,27 @@ export class Ui {
     this.handlers?.onDepthLift(amounts, phase);
   }
 
-  /**
-   * Keep operational copy about the renderer the user is looking at. The
-   * longer cross-renderer explanation lives in optional panel disclosures;
-   * controls keep describing these short, visible nodes so keyboard and
-   * assistive-technology users hear the consequence before editing.
-   */
-  private syncContextualGuidance(state: AppState, nonFlat: boolean): void {
-    const mode = state.renderMode;
-    const deferredGeometry = nonFlat || state.balloonEcho;
-    // This node belongs to the Points-only Scene color section. Renderer-
-    // specific color sections describe their own controls directly.
-    this.colorTimingHint.textContent = "Changes apply immediately in Points.";
+  /** A map editor's own line of the same table, which exists only while the
+   * editor does. */
+  private editHint(id: EditHintId, final = false): HTMLElement {
+    const hint = this.doc.createElement("p");
+    hint.className = "flame-hint";
+    hint.id = id;
+    hint.textContent = editHints(this.panelContext, { final })[id];
+    return hint;
+  }
 
-    if (mode === "points") {
-      this.transformTimingHint.textContent =
-        "Geometry follows Auto-update; color changes apply immediately.";
-      this.xaosEditHint.textContent = "Changes update Points immediately.";
-      this.balloonTimingHint.textContent =
-        "Changes apply immediately in Points.";
-      this.symmetryEditHint.textContent =
-        "Changes update Points; switching between 3D and 4D regenerates them.";
-      this.scheduleEditHint.textContent =
-        "Choosing a source copies it. Changes update Points immediately.";
-      this.depthLiftEditHint.textContent =
-        "Changes update Points; switching between 3D and 4D regenerates them.";
-      this.captureSizeTimingHint.textContent = "Used by the next capture.";
-    } else if (mode === "flame" || mode === "solid") {
-      const label = mode === "flame" ? "Flame" : "Solid";
-      this.transformTimingHint.textContent = deferredGeometry
-        ? `Geometry changes apply next time you enter ${label}.`
-        : `${label} restarts after geometry changes settle.`;
-      this.xaosEditHint.textContent = deferredGeometry
-        ? `Changes apply next time you enter ${label}.`
-        : `Changes restart ${label} after editing stops.`;
-      this.balloonTimingHint.textContent =
-        mode === "solid"
-          ? "Changes apply immediately in Solid."
-          : "Changes restart Flame.";
-      this.symmetryEditHint.textContent = `Changes restart ${label} within the same dimension; 3D/4D changes return to Points.`;
-      this.scheduleEditHint.textContent = `Choosing a source copies it. ${
-        deferredGeometry
-          ? `Changes apply next time you enter ${label}.`
-          : `Changes restart ${label} after editing stops.`
-      }`;
-      this.depthLiftEditHint.textContent = deferredGeometry
-        ? `Changes apply next time you enter ${label}.`
-        : `Changes restart ${label} after editing stops.`;
-      this.captureSizeTimingHint.textContent =
-        mode === "flame"
-          ? "Changing size restarts Flame at the new dimensions; motion clips use it too."
-          : // Solid refuses motion clips; only a capture reads the size.
-            "Used by the next capture.";
-    } else if (mode === "glass") {
-      this.transformTimingHint.textContent = "Map edits grow a new Glass skin.";
-      this.xaosEditHint.textContent = "Changes grow a new Glass skin.";
-      this.balloonTimingHint.textContent = "";
-      this.symmetryEditHint.textContent = "Changes grow a new Glass skin.";
-      this.scheduleEditHint.textContent =
-        "Choosing a source copies it. Schedule edits grow a new Glass skin.";
-      this.depthLiftEditHint.textContent = "Depth lift grows a new Glass skin.";
-      this.captureSizeTimingHint.textContent = "Used by the next capture.";
-    } else {
-      this.transformTimingHint.textContent =
-        "Geometry changes restart Surface; unsupported changes return to Points.";
-      this.xaosEditHint.textContent = "Changes restart Surface when supported.";
-      this.balloonTimingHint.textContent =
-        "On/off and palette changes restart Surface; size and tint stay live.";
-      this.symmetryEditHint.textContent =
-        "Changes apply next time you enter Surface.";
-      this.scheduleEditHint.textContent =
-        "Choosing a source copies it. Changes restart Surface when supported.";
-      this.depthLiftEditHint.textContent = "Used by Points, Flame and Solid.";
-      this.captureSizeTimingHint.textContent =
-        "Used by the next capture or motion clip.";
+  /** Say in each section what a change does in the renderer that draws now
+   * (edit-hints.ts). */
+  private syncEditHints(state: AppState, nonFlat: boolean): void {
+    const hints = editHints(this.panelContext, {
+      deferred: nonFlat || state.balloonEcho,
+      final: state.selectedTransform === "final",
+    });
+    for (const [id, text] of Object.entries(hints)) {
+      const hint = this.doc.getElementById(id);
+      if (hint) hint.textContent = text;
     }
-
-    if (mode === "points") {
-      this.sphereInversionTimingHint.textContent =
-        "Construction edits regenerate Points (following Auto-update).";
-    } else if (mode === "surface") {
-      this.sphereInversionTimingHint.textContent =
-        "Construction edits restart Surface.";
-    } else {
-      this.sphereInversionTimingHint.textContent =
-        "Unavailable in this renderer; the note below says why.";
-    }
-    const transformColorTiming = this.doc.getElementById(
-      "transformColorTimingHint",
-    );
-    if (transformColorTiming) {
-      transformColorTiming.textContent =
-        mode === "points"
-          ? "Index recolors Points immediately; Speed is used by Flame and Solid."
-          : mode === "surface"
-            ? "Index restarts an IFS Surface using Palette; Speed is saved for Flame and Solid."
-            : `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`;
-    }
-    const materialTiming =
-      mode === "surface"
-        ? "Changes restart Surface when this map is used."
-        : "Used next time you enter an eligible Surface.";
-    const finishTiming = this.doc.getElementById("transformFinishTimingHint");
-    if (finishTiming) finishTiming.textContent = materialTiming;
-    const patternTiming = this.doc.getElementById("transformPatternTimingHint");
-    if (patternTiming) patternTiming.textContent = materialTiming;
   }
 
   /** Keep space tiling's authored status visible across renderer changes.
@@ -7176,20 +7049,17 @@ export class Ui {
     }
 
     // The Depth lift rows reflect the DOCUMENT's block (absent = both 0).
-    // Surface traces the estimator and never the plotted points, so the
-    // section is refused there with its reason beside the controls.
     const lift = resolveDepthLift(state.depthLift);
-    const liftRefused = state.renderMode === "surface";
+    const liftRule = resolvePanelApplicability("depthLift", panelContext);
+    const liftReason = liftRule.kind === "disabled" ? liftRule.reason : "";
     for (const [key, row] of Object.entries(this.depthLiftRows)) {
       const value = lift[key as keyof ResolvedDepthLift];
       row.numeric.setValue(value);
       row.label.textContent = value === 0 ? "off" : value.toFixed(2);
-      row.numeric.setDisabled(liftRefused);
+      row.numeric.setDisabled(liftReason !== "");
     }
-    this.depthLiftDormantNote.textContent = liftRefused
-      ? "Surface traces the estimator, not plotted points, so it ignores the depth lift."
-      : "";
-    this.depthLiftDormantNote.classList.toggle("hidden", !liftRefused);
+    this.setReasonNote(this.depthLiftDormantNote, liftReason);
+    this.depthLiftDormantNote.classList.toggle("hidden", liftReason === "");
 
     this.finalTransformToggle.checked = state.finalTransform !== undefined;
     this.sphereInversionPresent = state.sphereInversion !== undefined;
@@ -7255,7 +7125,7 @@ export class Ui {
     this.linkRendererLabel.textContent = `Link opens in ${RENDERER_NAMES[state.renderMode]}`;
     this.syncTilingRows(state, nonFlat);
     this.syncPointsViewLayout();
-    this.syncContextualGuidance(state, nonFlat);
+    this.syncEditHints(state, nonFlat);
     // A non-flat system in Surface mode is always the 4D tracer: the session
     // routes on this same predicate (main.ts's systemPartsAreNonFlat branch),
     // ahead of the flat-only escape-time and fold/affine paths.
@@ -7286,16 +7156,6 @@ export class Ui {
       "hidden",
       state.renderMode !== "points" && state.renderMode !== "solid",
     );
-    const surfaceInspectorApplicability = resolvePanelApplicability(
-      "surfaceInspector",
-      panelContext,
-    );
-    for (const section of this.surfaceSections) {
-      section.classList.toggle(
-        "hidden",
-        surfaceInspectorApplicability.kind !== "enabled",
-      );
-    }
     this.byId("surfaceColorSection").classList.toggle(
       "hidden",
       resolvePanelApplicability("surfaceColor", panelContext).kind !==
@@ -7333,37 +7193,7 @@ export class Ui {
     this.syncFlameHighlightRow(state);
     this.floorsDiffer = sceneFloorsDiffer(state);
     this.syncFloorRows(panelContext);
-    // The shape trap independently states the same forward-orbit consumer
-    // set; it is not inferred from Balloon's complementary refusal. Sub-rows
-    // still wait for authored feature predicates below.
-    const surfaceTrapApplicability = resolvePanelApplicability(
-      "surfaceTrap",
-      panelContext,
-    );
-    this.surfaceTrapSection.classList.toggle(
-      "hidden",
-      surfaceTrapApplicability.kind !== "enabled",
-    );
-    this.surfaceTrapControls.classList.toggle("hidden", !state.shapeTrap);
-    // The chain twist's section, one applicability read beside the trap's:
-    // visible while an escape-shaped or bulb session marches (escape4
-    // reports kind "escape"). Its 4D rows show when the SET is 4D —
-    // the document is non-flat, or the authored block already carries a w
-    // extension — and hide on a flat 3D chain, where those sliders would
-    // silently author an unreachable lift. The eligibility note beside the
-    // gate carries the dormant/refused scope. NO control is disabled on a
-    // bulb session: the bulb core applies the 3D rows (bulb-de.ts's CHAIN
-    // TWIST paragraph), and a w row already authored into the block must
-    // stay editable, because clearing it is the way out of the gate's
-    // "clear the twist's w rows" refusal.
-    this.chainTwistSection.classList.toggle(
-      "hidden",
-      resolvePanelApplicability("chainTwist", panelContext).kind !== "enabled",
-    );
-    this.chainTwist4DRows.classList.toggle(
-      "hidden",
-      !nonFlat && !twistWIsNonTrivial(state.chainTwist ?? {}),
-    );
+    this.formula.sync(state, panelContext);
     // The Menger carve's section — always reachable (it AUTHORS the second
     // subject block), its controls disabled beside the mode reason in
     // Flame/Solid, whose renders refuse the family. Its 4D rows show when
@@ -7386,40 +7216,6 @@ export class Ui {
       shapeTrapSelectValue(state),
       "trap",
       (shape) => this.handlers?.onShapeTrapShape(shape),
-    );
-    this.surfaceTrapThresholdRow.classList.toggle(
-      "hidden",
-      state.shapeTrap?.mode !== "threshold",
-    );
-    // Color trapping is valid on every forward-orbit object. Geometry is
-    // narrower: only a conformal fold-only escape chain has the derivative
-    // contract needed to pull a posed SDF back into the distance union. Keep
-    // the color controls reachable on bulbs/power/anisotropic chains while
-    // hiding the inapplicable geometry switch itself.
-    const trapGeometryRestriction = state.shapeTrap
-      ? surfaceTrapGeometryRestriction(state.transforms, nonFlat)
-      : null;
-    const trapGeometryApplicability = resolvePanelApplicability(
-      "surfaceTrapGeometry",
-      panelContext,
-    );
-    const trapGeometryRelevant =
-      state.shapeTrap !== undefined &&
-      trapGeometryApplicability.kind === "enabled" &&
-      trapGeometryRestriction === null;
-    this.surfaceTrapGeometryRow.classList.toggle(
-      "hidden",
-      !trapGeometryRelevant,
-    );
-    this.surfaceTrapGeometryLevels.classList.toggle(
-      "hidden",
-      !trapGeometryRelevant || state.shapeTrap?.geometry !== true,
-    );
-    this.surfaceTrapGeometryCustom.classList.toggle(
-      "hidden",
-      !trapGeometryRelevant ||
-        state.shapeTrap?.geometry !== true ||
-        shapeTrapGeometryBandMode(state) !== "custom",
     );
     const condensationApplicability = resolvePanelApplicability(
       "surfaceCondensation",
@@ -11798,34 +11594,12 @@ export class Ui {
   ): ColorControls {
     const group = this.createEditorGroup("Color", openGroup);
 
-    // The two fields do not share one reach. Index also steers a Surface
-    // render, but only under its Palette (orbit-trap) color source —
-    // `surface-slots.ts`'s `surfaceTrapIndices` reads the authored slot there
-    // without walking it, since the surface descends a map rather than picking
-    // one. Speed stays narrower: it only moves the coordinate in a Flame or
-    // Solid render with a gradient palette active, the two that actually walk
-    // it (`flame.ts`'s accumulateFlame and `voxel.ts`'s accumulateVoxels, plus
-    // their 4D twins) — and nothing else on screen would say so. The group is
-    // NOT hidden by render mode, though: it is document data that also arrives
-    // by `.flame` import, so it stays visible and editable wherever the user
-    // is, and a one-line note in the panel's existing hint idiom (the dim
-    // `.flame-hint` paragraph index.html uses for the render-mode and 4D
-    // notes) carries the caveat instead.
-    const hint = this.doc.createElement("p");
-    hint.className = "flame-hint";
-    hint.id = "transformColorTimingHint";
-    const mode = this.panelContext.renderMode;
+    // The two fields do not share one reach, and nothing else on screen would
+    // say so. The group is not hidden by render mode: it is document data that
+    // also arrives by `.flame` import, so it stays visible and editable
+    // wherever the user is, and a short note says what it does here.
     const isFinal = target === "final";
-    hint.textContent =
-      isFinal && (mode === "points" || mode === "surface")
-        ? "Final color is used by Flame and Solid gradient palettes."
-        : mode === "points"
-          ? "Index recolors Points immediately and Opacity regenerates it; Speed is used by Flame and Solid."
-          : mode === "surface"
-            ? "Opacity fades this map's piece in an IFS Surface; Index recolors Palette; Speed is unused."
-            : isFinal
-              ? `Changes restart ${mode === "flame" ? "Flame" : "Solid"} when its gradient palette uses them.`
-              : `Changes restart ${mode === "flame" ? "Flame" : "Solid"}; Index and Speed need a gradient palette.`;
+    const hint = this.editHint("transformColorTimingHint", isFinal);
     group.appendChild(hint);
     if (isFinal) {
       this.appendPanelExplainer(
@@ -11979,13 +11753,7 @@ export class Ui {
     // The scope note, in the Color group's hint idiom: every other render
     // mode ignores a finish, while an applicable active Surface re-enters
     // once at the editor's settlement boundary.
-    const hint = this.doc.createElement("p");
-    hint.className = "flame-hint";
-    hint.id = "transformFinishTimingHint";
-    hint.textContent =
-      this.panelContext.renderMode === "surface"
-        ? "Changes restart Surface when this map is used."
-        : "Used next time you enter an eligible Surface.";
+    const hint = this.editHint("transformFinishTimingHint");
     group.appendChild(hint);
     this.appendPanelExplainer(
       group,
@@ -12496,13 +12264,7 @@ export class Ui {
     // ignores a pattern, and a control that moves nothing on screen would
     // otherwise teach that the group is broken. An applicable active Surface
     // re-enters once at the editor's settlement boundary.
-    const hint = this.doc.createElement("p");
-    hint.className = "flame-hint";
-    hint.id = "transformPatternTimingHint";
-    hint.textContent =
-      this.panelContext.renderMode === "surface"
-        ? "Changes restart Surface when this map is used."
-        : "Used next time you enter an eligible Surface.";
+    const hint = this.editHint("transformPatternTimingHint");
     group.appendChild(hint);
     this.appendPanelExplainer(
       group,

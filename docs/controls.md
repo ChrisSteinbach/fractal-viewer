@@ -922,18 +922,25 @@ morphs into place instead of snapping (see **Presets** below).
   change generated shader structure; mode also re-enters by policy so both
   engines switch coherently. The outer trap pose, size, crossing bar and fade
   remain live. The row appears only for the escape-time and Mandelbulb
-  families. **Use as geometry** additionally unions the posed shape into the
+  families, in Surface and in Glass, where every edit grows a new skin. A trap
+  shows as the **Shape trap** color or as geometry; until one of them is chosen
+  the section says so. **Use as geometry** additionally unions the posed shape into the
   marched object on conformal fold-only escape chains; power-link and
   Mandelbulb sessions keep the color controls but do not offer this geometry
   switch, and inverse-descent Surface routes refuse an authored geometry flag
   rather than ignore it. When that flag is the disclosed refusal, a recovery
-  button under the mode switch offers **Turn trap geometry off**; Shape trap stays
-  Surface-only. The recovery uses the same authored edit as the checkbox and
+  button under the mode switch offers **Turn trap geometry off**. The recovery
+  uses the same authored edit as the checkbox and
   preserves the trap's color state. **Geometry levels** selects **All**, **Root only**, or **Custom**
   inclusive post-link levels; custom exposes the minimum and maximum sliders
   and stores them as one sorted interval. Toggling geometry or changing its
   band restarts Surface because it changes the distance field. `Mandelbox
 Peace` is the color example; `Fold Chain Gear` is the geometry example.
+  The same formulas have an **Escape chain twist** section, in Surface and in
+  Glass: a rotation and an offset that join every step of the orbit, with three
+  turns through W and a W offset where the scene is 4D. A scene has either a
+  twist or a trap. While one is in use, the other's controls rest beside the
+  reason: set the twist to zero, or choose **None** as the trap shape.
   The shared top-level **Balloon** section carries the same authored object
   into Surface, here traced as real geometry rather than echoed
   points: the scene becomes the union of the attractor and its
@@ -2188,8 +2195,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   the scene 4D. Both sliders run −3 to 3 world units with exact-value
   fields; both at 0 removes the block. Points updates immediately; Flame and
   Solid restart after editing stops, and a change that crosses between 3D
-  and 4D regenerates. Surface traces the estimator rather than plotted
-  points, so the section is disabled there with its reason. The lift rides
+  and 4D regenerates. Glass grows a new skin for a scene that it draws from
+  points. Surface traces the estimator rather than plotted points, and Glass
+  does so for a formula, so the section is disabled there with its reason and
+  keeps its values. The lift rides
   scene files and shared links; a `.flame` export drops it with a warning.
   **Inflate (z)** and **Inflate 4D (w)** (−1.57 to 1.57 radians) are
   different: they tilt each map's output out of the plane, folding the
@@ -2463,6 +2472,9 @@ Surface or a map exceeds the generator's variation capacity.
   available only for escape-time chains and Mandelbulbs. Clear has no color,
   so the controls are disabled. Exact sphere-inversion Glass is always
   Clear. The legend shows the colors in use and hides for Clear.
+- **Escape chain twist** and **Shape trap** work on escape-time chains and
+  Mandelbulbs, and **Depth lift** on scenes made of points, as described for
+  Surface and Points above.
 - **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This

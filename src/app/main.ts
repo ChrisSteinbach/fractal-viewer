@@ -15760,6 +15760,7 @@ async function main(): Promise<void> {
           mode: state.renderMode,
           firstFrame: glassSession.hasFirstFrame,
           settled: !!flight?.settled && flight.settled === flight.input?.goal,
+          formula: !!flight?.input?.picture.formula,
           dimension: flight?.input?.picture.pose ? 4 : 3,
           pose: flight?.input?.picture.pose ?? null,
           camera: flight?.input?.picture.frame.camera ?? null,

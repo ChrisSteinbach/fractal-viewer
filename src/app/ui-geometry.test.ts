@@ -111,13 +111,8 @@ describe("shared Shape catalog roles", () => {
       "Trap shape",
     );
     expect(select.getAttribute("aria-describedby")).toBe(
-      "trapShapeCatalogHint",
+      "trapShapeCatalogHint surfaceTrapNote",
     );
-    expect(
-      document
-        .getElementById("trapShapeCatalogHint")
-        ?.textContent?.replace(/\s+/g, " "),
-    ).toContain("Choosing a shape restarts Surface");
     expect(
       document
         .querySelector("#surfaceTrapSection .panel-explainer")
@@ -396,14 +391,15 @@ describe("Ui escape chain twist on a Mandelbulb session", () => {
     }
   });
 
-  it("keeps the static hint instead of a refusal reason", () => {
+  it("says what an edit does instead of refusing it", () => {
     const ui = new Ui(document);
     ui.setSurfaceSessionKind("bulb");
     ui.updateLabels(bulbState());
 
-    expect(
-      document.getElementById("chainTwistHint")?.textContent?.trim(),
-    ).toMatch(/^Applies to the Surface escape-time and Mandelbulb renders/);
+    expect(document.getElementById("chainTwistHint")?.textContent).toBe(
+      "Edits restart Surface.",
+    );
+    expect(hidden("chainTwistNote")).toBe(true);
   });
 
   it("keeps an authored w row editable so it can be cleared", () => {

@@ -4,6 +4,7 @@ import type { UiHandlers } from "./ui";
 import {
   initialState,
   setSchedule,
+  setChainTwist,
   setShapeTrap,
   setSphereInversion,
   setSphairahedron,
@@ -238,6 +239,31 @@ function walkCases(): WalkCase[] {
     {
       label: "Glass formula Clear",
       state: stateWith({ renderMode: "glass", transforms: mandelboxClassic() }),
+    },
+    {
+      label: "Glass formula with a chain twist",
+      state: setChainTwist(
+        stateWith({ renderMode: "glass", transforms: mandelboxClassic() }),
+        { rotation: [0.4, 0, 0] },
+      ),
+    },
+    {
+      label: "Glass formula Clear, its shape trap unseen",
+      state: setShapeTrap(
+        stateWith({ renderMode: "glass", transforms: mandelboxClassic() }),
+        { shape: GEAR_SHAPE },
+      ),
+    },
+    {
+      label: "Glass formula Colored, its shape trap unseen",
+      state: setShapeTrap(
+        stateWith({
+          renderMode: "glass",
+          transforms: mandelboxClassic(),
+          glass: { look: "colored" },
+        }),
+        { shape: GEAR_SHAPE },
+      ),
     },
     {
       label: "Glass exact sphere inversion",
@@ -514,6 +540,8 @@ describe("panel copy budget", () => {
       expect(seen).toContain("timelineNextLeg");
       expect(seen).toContain("timelineReplaceHint");
       expect(seen).toContain("finalSwirlRadiusNote");
+      expect(seen).toContain("chainTwistNote");
+      expect(seen).toContain("surfaceTrapNote");
     },
   );
 });

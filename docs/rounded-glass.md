@@ -111,11 +111,11 @@ An escape-time chain takes all of the scene's chain twist, in 3D and 4D, and a
 Mandelbulb takes its 3D rows. Both take a shape trap as the source of their
 color, and a chain of conformal folds takes it as a part of the object too.
 Glass reads the same document fields through the same builders and kernels as
-Surface.
+Surface, and the panel shows the same two sections for them.
 
 A trap that is neither a part of the object nor the chosen color stays out of
 the kernel and out of the shape key. It costs nothing, and moving it redraws
-nothing.
+nothing. The panel then says what would show it.
 
 Six of the trap shapes (star, faceted crystal, heart, trefoil, moon and
 snowflake) have no formula. Their baked distances are in a texture that Surface
@@ -150,6 +150,9 @@ one entry on Mandelbox, and 0.04% on Mandelbulb, on both devices (limit 1%). In
 There 6.6% were off on the card and 6.1% in SwiftShader (limit 15%). A trap that
 was 1.25 times too large, moved by 0.2, turned by 0.5 radians or faded by 0.1
 gave at least 26% on Mandelbox, 5% on Mandelbulb and 24% in 4D.
+
+`scripts/glass-controls.verify.mjs` moves the same controls in the built app
+(`docs/gates.md`).
 
 ### Formula fill times
 

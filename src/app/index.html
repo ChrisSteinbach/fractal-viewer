@@ -1283,10 +1283,8 @@
           name="panel-section"
         >
           <summary>Escape chain twist</summary>
-          <p id="chainTwistHint" class="flame-hint">
-            Applies to the Surface escape-time and Mandelbulb renders; edits
-            restart it.
-          </p>
+          <p id="chainTwistHint" class="flame-hint"></p>
+          <p id="chainTwistNote" class="flame-note-info hidden"></p>
           <details class="panel-explainer">
             <summary>What the twist does</summary>
             <p>
@@ -1301,8 +1299,9 @@
             <input
               type="range"
               id="chainTwistRotationXSlider"
-              min="-3.141592653589793"
-              max="3.141592653589793"
+              aria-describedby="chainTwistHint chainTwistNote"
+              min="-3.14"
+              max="3.14"
               step="0.01"
               value="0"
             />
@@ -1312,8 +1311,9 @@
             <input
               type="range"
               id="chainTwistRotationYSlider"
-              min="-3.141592653589793"
-              max="3.141592653589793"
+              aria-describedby="chainTwistHint chainTwistNote"
+              min="-3.14"
+              max="3.14"
               step="0.01"
               value="0"
             />
@@ -1323,8 +1323,9 @@
             <input
               type="range"
               id="chainTwistRotationZSlider"
-              min="-3.141592653589793"
-              max="3.141592653589793"
+              aria-describedby="chainTwistHint chainTwistNote"
+              min="-3.14"
+              max="3.14"
               step="0.01"
               value="0"
             />
@@ -1334,6 +1335,7 @@
             <input
               type="range"
               id="chainTwistOffsetXSlider"
+              aria-describedby="chainTwistHint chainTwistNote"
               min="-2"
               max="2"
               step="0.01"
@@ -1345,6 +1347,7 @@
             <input
               type="range"
               id="chainTwistOffsetYSlider"
+              aria-describedby="chainTwistHint chainTwistNote"
               min="-2"
               max="2"
               step="0.01"
@@ -1356,6 +1359,7 @@
             <input
               type="range"
               id="chainTwistOffsetZSlider"
+              aria-describedby="chainTwistHint chainTwistNote"
               min="-2"
               max="2"
               step="0.01"
@@ -1368,8 +1372,9 @@
               <input
                 type="range"
                 id="chainTwistXWSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                aria-describedby="chainTwistHint chainTwistNote"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="0"
               />
@@ -1379,8 +1384,9 @@
               <input
                 type="range"
                 id="chainTwistYWSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                aria-describedby="chainTwistHint chainTwistNote"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="0"
               />
@@ -1390,8 +1396,9 @@
               <input
                 type="range"
                 id="chainTwistZWSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                aria-describedby="chainTwistHint chainTwistNote"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="0"
               />
@@ -1401,6 +1408,7 @@
               <input
                 type="range"
                 id="chainTwistWOffsetSlider"
+                aria-describedby="chainTwistHint chainTwistNote"
                 min="-2"
                 max="2"
                 step="0.01"
@@ -1423,9 +1431,7 @@
           name="panel-section"
         >
           <summary>Menger carve</summary>
-          <p id="mengerTwistHint" class="flame-hint">
-            Replaces the transforms in Surface; edits restart it.
-          </p>
+          <p id="mengerTwistHint" class="flame-hint"></p>
           <details class="panel-explainer">
             <summary>What the carve does</summary>
             <p>
@@ -1461,8 +1467,8 @@
               <input
                 type="range"
                 id="mengerTwistRotationXSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="0"
               />
@@ -1472,8 +1478,8 @@
               <input
                 type="range"
                 id="mengerTwistRotationYSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="-0.93"
               />
@@ -1483,8 +1489,8 @@
               <input
                 type="range"
                 id="mengerTwistRotationZSlider"
-                min="-3.141592653589793"
-                max="3.141592653589793"
+                min="-3.14"
+                max="3.14"
                 step="0.01"
                 value="0"
               />
@@ -1528,8 +1534,8 @@
                 <input
                   type="range"
                   id="mengerTwistXWSlider"
-                  min="-3.141592653589793"
-                  max="3.141592653589793"
+                  min="-3.14"
+                  max="3.14"
                   step="0.01"
                   value="0"
                 />
@@ -1539,8 +1545,8 @@
                 <input
                   type="range"
                   id="mengerTwistYWSlider"
-                  min="-3.141592653589793"
-                  max="3.141592653589793"
+                  min="-3.14"
+                  max="3.14"
                   step="0.01"
                   value="0"
                 />
@@ -1550,8 +1556,8 @@
                 <input
                   type="range"
                   id="mengerTwistZWSlider"
-                  min="-3.141592653589793"
-                  max="3.141592653589793"
+                  min="-3.14"
+                  max="3.14"
                   step="0.01"
                   value="0"
                 />
@@ -1584,9 +1590,7 @@
           name="panel-section"
         >
           <summary>Sphairahedron</summary>
-          <p id="sphairahedronTimingHint" class="flame-hint">
-            Points redraws (following Auto-update); Surface restarts on release.
-          </p>
+          <p id="sphairahedronTimingHint" class="flame-hint"></p>
           <details class="panel-explainer">
             <summary>What the sphairahedron does</summary>
             <p>
@@ -2600,15 +2604,13 @@
                for escape-family sessions; panel-applicability.ts owns that
                three-axis consumer rule. Painted by the "Shape trap" color
                source above. -->
-          <p id="trapShapeCatalogHint" class="flame-hint">
-            Choosing a shape restarts Surface; its pose and fade stay live.
-          </p>
+          <p id="trapShapeCatalogHint" class="flame-hint"></p>
           <details class="panel-explainer">
             <summary>How shape traps work</summary>
             <p>
               Trap shapes use the same library and Custom shape composer as
-              Transforms → Add emitter shape, but color or carve the Surface
-              instead of emitting points.
+              Transforms → Add emitter shape, but color the object or become
+              part of it instead of emitting points.
             </p>
           </details>
           <label
@@ -2618,13 +2620,14 @@
             Trap shape
             <select
               id="surfaceTrapShape"
-              aria-describedby="trapShapeCatalogHint"
+              aria-describedby="trapShapeCatalogHint surfaceTrapNote"
             >
               <option value="">None</option>
               <option value="custom">Custom shape…</option>
               <option value="authored" hidden>Authored shape</option>
             </select>
           </label>
+          <p id="surfaceTrapNote" class="flame-note-info hidden"></p>
           <div id="surfaceTrapControls" class="hidden">
             <div id="surfaceTrapPrimitiveEditor" class="hidden"></div>
             <div id="surfaceTrapGeometryRow" class="hidden">
