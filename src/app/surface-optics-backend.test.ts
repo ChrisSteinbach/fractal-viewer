@@ -1,8 +1,11 @@
 import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { initialState } from "./state";
 import {
   SPHERE_INVERSION_GLASS_MAX_DEPTH,
   glassUsesExactSpheres,
+  sessionLight,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
 
@@ -49,5 +52,30 @@ describe("exact Glass for sphere inversion", () => {
     ]);
     expect(authored.materials).toEqual([{ finish: { metalness: 1 } }]);
     expect(sphereInversionGlassMaterials(glass)).toBe(glass);
+  });
+});
+
+describe("the light a session draws", () => {
+  const { surface } = initialState(false);
+  const lit = {
+    ...surface,
+    ambient: 0.4,
+    lighting: { ...DEFAULT_SURFACE_LIGHTING, exposure: 1 },
+  };
+
+  it("leaves placed lights out of glass and keeps the plain light beside them", () => {
+    const drawn = sessionLight(lit, true);
+    expect(drawn).not.toHaveProperty("lighting");
+    expect(drawn.ambient).toBe(0.4);
+  });
+
+  it("does not edit the document's own lights", () => {
+    sessionLight(lit, true);
+    expect(lit.lighting.exposure).toBe(1);
+  });
+
+  it("gives every other session the document's light as it is", () => {
+    expect(sessionLight(lit, false)).toBe(lit);
+    expect(sessionLight(surface, true)).toBe(surface);
   });
 });

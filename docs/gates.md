@@ -66,6 +66,13 @@ reload, timeline keyframe load, and PNG agreement at
 GPU quiet baseline and the gate prints moving and settled timings. Record:
 `docs/rounded-glass.md`.
 
+The shared controls in Glass (built app): `node
+scripts/glass-controls.verify.mjs --mode=x11::0 [--only=<check>,…]`. Every
+check opens its own page, in 3D and 4D, so any one runs alone. `lamps`: Glass
+Pearls and Glass Cross Pearls (4D) with placed lights enter Glass without a
+warning, on WebGPU, as the same picture as without them. Record:
+`docs/rounded-glass.md`.
+
 The scene floor (built app): `node scripts/scene-floor.verify.mjs
 --mode=x11::0` (`--mode=sw` for SwiftShader behavior). In 3D (Menger Sponge)
 and native 4D (Hyper-Menger Sponge) it authors a Penrose floor in Solid and

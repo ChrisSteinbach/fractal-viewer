@@ -189,6 +189,7 @@ import {
 import { SurfacePictures } from "./surface-picture";
 import {
   glassUsesExactSpheres,
+  sessionLight,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
@@ -7506,7 +7507,9 @@ async function main(): Promise<void> {
       // Material lanes and codegen flags share one session definition.
       {
         materials,
-        lighting: state.surface.lighting !== undefined,
+        lighting:
+          sessionLight(state.surface, sessionOpticsBackend !== undefined)
+            .lighting !== undefined,
         opticsBackend: sessionOpticsBackend,
       },
     )

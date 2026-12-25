@@ -244,6 +244,7 @@ import { SURFACE_COLOR_SOURCES } from "./state";
 import type { SurfaceParams } from "./state";
 import { unmaskedWebglRenderer } from "./render-backend";
 import type { SurfaceComputeFrameSpec } from "./surface-compute";
+import { sessionLight } from "./surface-optics-backend";
 import {
   depthInOrdinaryLight,
   focusMovedTo,
@@ -6452,7 +6453,12 @@ export class FractalScene {
    * string maps to the shader's integer dispatch via its position in
    * `SURFACE_COLOR_SOURCES` — the single source of truth both sides key on.
    */
-  setSurfaceParams(params: SurfaceParams): void {
+  setSurfaceParams(authored: SurfaceParams): void {
+    // Materials are installed first, so they say whether this is glass.
+    const params = sessionLight(
+      authored,
+      this.surfaceMaterials?.optics === true,
+    );
     this.renderNeeded = true;
     // The compute path reads the same document at frame-spec assembly —
     // snapshot it beside the uniform writes.
