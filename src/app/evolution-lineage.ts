@@ -149,8 +149,8 @@ interface StoredNode {
   readonly id: LineageNodeId;
   readonly kind: LineageNodeKind;
   readonly contentDigest: SceneContentDigest;
-  readonly encodedScene: string;
-  readonly snapshot: ImmutableLineageSceneSnapshot;
+  encodedScene: string;
+  snapshot: ImmutableLineageSceneSnapshot;
   readonly seed: number;
   readonly profile: LineageProfile;
   readonly resourceIds: readonly string[];
@@ -263,13 +263,14 @@ function ownSnapshot(snapshot: SceneSnapshot): ImmutableLineageSceneSnapshot {
   return owned;
 }
 
-function ownInput(input: LineageNodeInput): OwnedInput {
-  if (
-    typeof input.encodedScene !== "string" ||
-    input.encodedScene.length === 0
-  ) {
+function assertEncodedScene(encodedScene: string): void {
+  if (typeof encodedScene !== "string" || encodedScene.length === 0) {
     throw new TypeError("Lineage encodedScene must be a non-empty string");
   }
+}
+
+function ownInput(input: LineageNodeInput): OwnedInput {
+  assertEncodedScene(input.encodedScene);
   const derivedDigest = evolutionSceneContentDigest(input.snapshot);
   if (input.contentDigest !== undefined) {
     assertContentDigest(input.contentDigest);
@@ -582,6 +583,24 @@ export class EvolutionLineage {
       this.nodesById.get(id)?.childIds.includes(preferred)
       ? preferred
       : null;
+  }
+
+  /**
+   * Keep a scene under another view. The scene itself has to stay the same;
+   * so do its id, its digest and its place in the family then.
+   */
+  reframe(
+    id: LineageNodeId,
+    view: Pick<LineageNodeInput, "encodedScene" | "snapshot">,
+  ): void {
+    this.ensureActive();
+    const node = this.requireNode(id);
+    assertEncodedScene(view.encodedScene);
+    if (evolutionSceneContentDigest(view.snapshot) !== node.contentDigest) {
+      throw new TypeError("Only the view of a retained scene can change");
+    }
+    node.encodedScene = view.encodedScene;
+    node.snapshot = ownSnapshot(view.snapshot);
   }
 
   /**

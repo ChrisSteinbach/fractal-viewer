@@ -6,7 +6,7 @@ import {
 } from "./evolution-lineage";
 import { evolutionSceneContentDigest } from "./evolution-crossover";
 import { initialState } from "./state";
-import { toSnapshot } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./persist";
 
 function input(
   label: string,
@@ -153,6 +153,33 @@ describe("EvolutionLineage ownership and ordering", () => {
     ).toThrow("cannot contain cycles");
     expect(lineage.size).toBe(1);
     expect(lineage.node(lineage.rootId!)?.childIds).toEqual([]);
+  });
+});
+
+describe("EvolutionLineage views", () => {
+  it("keeps a scene in its place under another view, and only that scene", () => {
+    const lineage = new EvolutionLineage(input("root"));
+    const child = added(lineage.addMutation(lineage.rootId!, input("child")));
+    const turned = structuredClone(child.snapshot) as SceneSnapshot;
+    turned.camera = { target: [0, 0, 0], radius: 9, theta: 1, phi: 1 };
+
+    lineage.reframe(child.id, { snapshot: turned, encodedScene: "v1=turned" });
+
+    const kept = lineage.node(child.id)!;
+    expect(kept.snapshot.camera?.radius).toBe(9);
+    expect({ ...kept, snapshot: null }).toEqual({
+      ...child,
+      snapshot: null,
+      encodedScene: "v1=turned",
+    });
+    turned.camera.radius = 1;
+    expect(lineage.node(child.id)?.snapshot.camera?.radius).toBe(9);
+
+    turned.transforms[0].position[0] += 1;
+    expect(() =>
+      lineage.reframe(child.id, { snapshot: turned, encodedScene: "v1=x" }),
+    ).toThrow(/Only the view/);
+    expect(lineage.node(child.id)?.encodedScene).toBe("v1=turned");
   });
 });
 

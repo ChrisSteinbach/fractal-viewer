@@ -17,7 +17,8 @@ const AUTHORITY_PREFIX = "evolution-scene\0";
 
 /** Return a token only when the selected retained node is the exact document
  * displayed now. This digest check prevents a sub-precision outside edit from
- * borrowing the selected node's identity before reconciliation runs. */
+ * borrowing the selected node's identity before reconciliation runs. History
+ * keeps the view beside the scene, and the digest does not cover it. */
 export function evolutionHistoryAuthority(
   lineage: EvolutionLineage | null,
   workspace: EvolutionWorkspaceSelection | null,
@@ -32,8 +33,8 @@ export function evolutionHistoryAuthority(
   let displayedDigest: SceneContentDigest;
   let retainedDigest: SceneContentDigest;
   try {
-    displayedDigest = historySceneDigest(displayed);
-    retainedDigest = historySceneDigest(retained);
+    displayedDigest = evolutionSceneContentDigest(displayed);
+    retainedDigest = evolutionSceneContentDigest(retained);
   } catch {
     return undefined;
   }
@@ -48,17 +49,6 @@ function comparisonSnapshot(
   return endpoint.kind === "lineage"
     ? endpoint.node.snapshot
     : endpoint.snapshot;
-}
-
-/** History stores camera/FourDPose out of band. Compare the exact authored
- * scene independently so ordinary orbit/tumble after the Lab closes does not
- * discard a node token; redo can then restore the unrounded scene plus the
- * separately parked live pose. */
-function historySceneDigest(
-  snapshot: SceneSnapshot | ImmutableSceneSnapshot,
-): SceneContentDigest {
-  const { camera: _camera, fourD: _fourD, ...scene } = snapshot;
-  return evolutionSceneContentDigest(scene);
 }
 
 /** Resolve a token only while its exact retained node still exists and still
@@ -78,11 +68,11 @@ export function evolutionSnapshotForHistoryAuthority(
     first.id === currentId ? -1 : second.id === currentId ? 1 : 0,
   );
   for (const node of nodes) {
-    if (historySceneDigest(node.snapshot) === digest) return node.snapshot;
+    if (node.contentDigest === digest) return node.snapshot;
   }
   for (const endpoint of comparisonEndpoints) {
     const snapshot = comparisonSnapshot(endpoint);
-    if (historySceneDigest(snapshot) === digest) return snapshot;
+    if (evolutionSceneContentDigest(snapshot) === digest) return snapshot;
   }
   return null;
 }

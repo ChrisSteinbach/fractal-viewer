@@ -209,7 +209,8 @@ made; closing half-way stops the tiles. It passed on the code inside `main()`
 before that became `src/app/evolution-lab.ts`, and on the module after. Beside
 that it holds the previews against the live view: the tile in the middle shows
 what is on screen, and a tile that is picked showed what then comes on screen,
-in Points, in Surface and for a shape that only Surface can show, 3D and 4D. Seen
+in Points, in Surface and for a shape that only Surface can show, 3D and 4D; and
+after a drag with the dialog closed it knows the scene and shows it turned. Seen
 from some distance (44 pixels across), the two are 0.05 to 0.09 apart where
 another variation, or the same scene in the other renderer, is 0.15 to 1.3; the
 limit is 0.16, and a Surface preview must also be nearer than the one of Points.

@@ -187,6 +187,12 @@ they say more.
   `evolution-breeding.ts`, `evolution-crossover.ts` and
   `evolution-crossover-candidate.ts` (breeding), `evolution-seed.ts` (the one
   seed derivation they share) and `evolution-lab-view.ts` (what the dialog says).
+  THE VIEW IS NO PART OF WHICH SCENE IT IS: the digest leaves out the camera and
+  the 4D pose, because automatic motion, which is on by default, moves them all
+  the time. With them in, every second opening said that the scene was none of
+  the family's. On opening, `followView()` moves the family onto the view on
+  screen (`EvolutionLineage.reframe`), but for a scene bred from the collection
+  that has its own.
 - `evolution-pictures.ts` — the dialog's pictures. ONE RULE: A TILE SHOWS ITS
   SCENE THE WAY A PICK OPENS IT, and `rendererFor` is what both ask. That is
   Surface while Surface is on screen and, wherever the user is, for the shapes

@@ -217,6 +217,8 @@ function semanticTransform(transform: Transform): Record<string, unknown> {
 function semanticScene(snapshot: SceneSnapshot): Record<string, unknown> {
   const semantic = structuredClone(snapshot);
   const projected = semantic as unknown as Record<string, unknown>;
+  delete projected.camera;
+  delete projected.fourD;
   projected.transforms = semantic.transforms.map(semanticTransform);
   if (semantic.finalTransform !== undefined) {
     projected.finalTransform = semanticTransform(semantic.finalTransform);
@@ -344,8 +346,10 @@ function sha256Hex(text: string): string {
   return [...state].map((word) => word.toString(16).padStart(8, "0")).join("");
 }
 
-/** Exact semantic digest of a validated document. Transform ids are omitted;
- * every other field and sparse property presence remains an input. */
+/** Exact semantic digest of a validated document. Transform ids are omitted,
+ * and so is the view (the camera and the 4D pose): a scene stays the same scene
+ * from wherever it is seen, and automatic motion moves the view all the time.
+ * Every other field and sparse property presence remains an input. */
 export function evolutionSceneContentDigest(
   snapshot: SceneSnapshot | ImmutableSceneSnapshot,
 ): SceneContentDigest {

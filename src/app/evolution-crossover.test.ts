@@ -84,7 +84,7 @@ function customEmitter(id: CustomMeshAssetId) {
 }
 
 describe("crossover-v1 exact content identity", () => {
-  it("has a golden SHA-256 semantic digest and ignores only transform ids", () => {
+  it("has a golden SHA-256 semantic digest and ignores transform ids", () => {
     const first = snapshot();
     first.transforms[0].position[0] = -0;
     const digest = evolutionSceneContentDigest(first);
@@ -128,8 +128,22 @@ describe("crossover-v1 exact content identity", () => {
     expect(evolutionSceneContentDigest(positiveZero)).not.toBe(digest);
 
     const explicitAbsence = structuredClone(first);
-    explicitAbsence.camera = undefined;
+    explicitAbsence.schedule = undefined;
     expect(evolutionSceneContentDigest(explicitAbsence)).not.toBe(digest);
+  });
+
+  it("is the same from wherever the scene is seen", () => {
+    const scene = snapshot();
+    const digest = evolutionSceneContentDigest(scene);
+    scene.camera = { target: [1, 2, 3], radius: 4, theta: 0.5, phi: 0.6 };
+    scene.fourD = {
+      pair: { p: [1, 0, 0, 0], q: [1, 0, 0, 0] },
+      sliceOn: true,
+      sliceCenter: 0.2,
+      sliceThickness: 0.1,
+      sliceRelColor: false,
+    };
+    expect(evolutionSceneContentDigest(scene)).toBe(digest);
   });
 
   it("rejects nonfinite exact data before hashing", () => {

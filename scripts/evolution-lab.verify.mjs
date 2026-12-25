@@ -436,6 +436,13 @@ async function onScreen(page, renderer, what) {
   return `data:image/png;base64,${shot.toString("base64")}`;
 }
 
+async function drag(page, from, to) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 8 });
+  await page.mouse.up();
+}
+
 /** Pictures of one scene are 0.05 to 0.09 apart, those of another renderer or
  * of a variation 0.15 to 1.3. */
 const SAME = 0.16;
@@ -458,7 +465,8 @@ async function previews(browser, dim) {
         const toggle = document.getElementById("menuToggle");
         if (toggle.textContent === "✕") toggle.click();
         const style = document.createElement("style");
-        style.textContent = `${selectors.join(",")}{visibility:hidden!important}`;
+        style.textContent = `${selectors.join(",")}{visibility:hidden!important}
+          canvas{outline:none!important}`;
         document.head.append(style);
       },
       [...OVERLAY_SELECTORS, "#vignette"],
@@ -496,8 +504,25 @@ async function previews(browser, dim) {
       const after = await onScreen(page, renderer, `${what}, picked`);
       const then = await same(after, picked, `${what}, picked`);
       log(`${what}: the preview is ${now} apart, and ${then} once picked`);
-      if (renderer === "points") inPoints = current;
-      else if (preset === START[dim]) {
+      if (renderer === "points") {
+        inPoints = current;
+        // Turned while the dialog is closed, it is still the same scene.
+        await drag(page, [250, 200], [430, 270]);
+        const turned = await onScreen(page, renderer, `${what}, turned`);
+        const by = await apart(page, turned, picked);
+        assert(
+          by > SAME,
+          `${what}: the drag turns the view (${by.toFixed(2)})`,
+        );
+        await openLab(page);
+        await idle(page, `${what}, turned`);
+        const status = await text(page, "evolutionStatus");
+        assert.doesNotMatch(status, /outside this lineage/, `${what}, turned`);
+        const again = await pictureOf(page, 8, `${what}, turned`);
+        const still = await same(turned, again, `${what}, turned`);
+        log(`${what}: turned by hand it is ${still} apart, and still the same`);
+        await click(page, "mutationCloseBtn");
+      } else if (preset === START[dim]) {
         const off = await apart(page, before, inPoints);
         log(`${dim} the preview of Points is ${off.toFixed(2)} apart from it`);
         assert(off > 1.5 * now, `${what}: it is not the preview of Points`);

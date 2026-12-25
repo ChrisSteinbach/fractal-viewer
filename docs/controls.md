@@ -1362,7 +1362,11 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   pause while the Lab is open without changing the saved motion preference.
   Undo, redo, Collection loads, or editor changes reattach when the displayed
   document matches a retained node by its exact semantic digest; otherwise the
-  Lab visibly detaches and offers a new root. Undo/redo carries a page-local
+  Lab visibly detaches and offers a new root. The view does not count: a scene
+  that was turned, zoomed or moved by automatic motion is still the same one.
+  Opening the Lab again moves the family onto the view then on screen, so its
+  previews are drawn anew and a pick does not turn back; only a scene that was
+  bred from a Collection scene keeps the view it brought. Undo/redo carries a page-local
   retained-node token beside its ordinary rounded history wire, so revisiting
   an unpruned node restores the unrounded scene and saved view without keeping
   pruned node assets alive.

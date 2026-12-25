@@ -61,6 +61,8 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     arrivals: [] as string[],
     /** The renderers that scenes were opened in. */
     renderers: [] as string[],
+    /** The scenes that a picture was drawn of. */
+    pictures: [] as SceneSnapshot[],
     loadsCancelled: 0,
     /** How a load ends: at once by default, or when the test says so. */
     load: (scene: SceneSnapshot): Promise<boolean> => {
@@ -117,7 +119,10 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     nextFrame: (run) => frames.push(run),
     surfaceShown: () => app.surface,
     pictureView: () => ({ width: 4, height: 3 }),
-    pointsPicture: () => PICTURES.points,
+    pointsPicture: (scene) => {
+      app.pictures.push(scene);
+      return PICTURES.points;
+    },
     surfacePictures: {
       draw: () => Promise.resolve(PICTURES.surface),
       skip: () => {},
@@ -227,6 +232,139 @@ describe("opening the Lab", () => {
     await open();
     expect(app.dialogOpen).toBe(false);
     expect(app.toasts[0]).toMatch(/not available for a sphere-inversion scene/);
+  });
+});
+
+describe("opening the Lab again after the view has moved", () => {
+  /** What a drag, a zoom or automatic motion leaves behind. */
+  const turned = (scene: SceneSnapshot): SceneSnapshot => ({
+    ...scene,
+    camera: { target: [0, 0, 0], radius: 7, theta: 1, phi: 1.2 },
+    ...(scene.fourD && {
+      fourD: { ...scene.fourD, sliceCenter: scene.fourD.sliceCenter + 0.3 },
+    }),
+  });
+  const seen = ({ camera, fourD }: SceneSnapshot) => ({ camera, fourD });
+  const withView = (preset: Preset): SceneSnapshot => ({
+    ...sceneOf(preset),
+    camera: { target: [0, 0, 0], radius: 4, theta: 0, phi: 1 },
+    ...(preset === "pentatope" && {
+      fourD: {
+        pair: { p: [1, 0, 0, 0], q: [1, 0, 0, 0] },
+        sliceOn: true,
+        sliceCenter: 0,
+        sliceThickness: 0.2,
+        sliceRelColor: false,
+      },
+    }),
+  });
+
+  it.each(["sierpinski", "pentatope"] as const)(
+    "keeps the family of %s and shows it the way it is seen now",
+    async (preset) => {
+      const { app, dialog, settle, open } = openApp(withView(preset));
+      await open();
+      dialog.onMutationPick(3);
+      await settle();
+      dialog.onEvolutionClose();
+      app.screen = turned(app.screen);
+      const view = seen(app.screen);
+      const pictures = app.pictures.length;
+
+      await open();
+      expect(app.view?.detached).toBe(false);
+      expect(app.view?.nodeCount).toBe(17);
+      // The scene in the middle and the eight around it are drawn anew.
+      const redrawn = app.pictures.slice(pictures);
+      expect(redrawn).toHaveLength(9);
+      expect(redrawn.map(seen)).toEqual(redrawn.map(() => view));
+
+      for (const go of [
+        () => dialog.onMutationPick(0),
+        dialog.onEvolutionBack,
+        dialog.onEvolutionBack,
+      ]) {
+        go();
+        await settle();
+        expect(seen(app.screen)).toEqual(view);
+      }
+    },
+  );
+
+  it("draws nothing anew when the view stayed as it was", async () => {
+    const { app, dialog, open } = openApp(withView("sierpinski"));
+    await open();
+    dialog.onEvolutionClose();
+    const pictures = app.pictures.length;
+    await open();
+    expect(app.pictures).toHaveLength(pictures);
+  });
+
+  it("finds the scene that Undo brought back and shows it as it is seen now", async () => {
+    const { app, lab, dialog, settle, open } = openApp(withView("pentatope"));
+    await open();
+    const root = app.screen;
+    dialog.onMutationPick(0);
+    await settle();
+    dialog.onEvolutionClose();
+    app.screen = turned(root);
+    lab.reconcile();
+    await open();
+    expect(app.view?.currentLabel).toBe("current root");
+    dialog.onMutationPick(1);
+    await settle();
+    expect(seen(app.screen)).toEqual(seen(turned(root)));
+  });
+
+  it("leaves a scene that was bred out of the collection its own view", async () => {
+    const { app, dialog, settle, open } = openApp(withView("sierpinski"));
+    const kept = turned(withView("sierpinski"));
+    kept.transforms = kept.transforms.map((map) => ({
+      ...map,
+      rotation: [0.3, 0, 0],
+    }));
+    app.collection = [saved("one", kept)];
+    await open();
+    dialog.onEvolutionCompareCollectionPin("A", "one");
+    await settle();
+    dialog.onEvolutionComparePin("B");
+    dialog.onEvolutionBreed("A");
+    await settle();
+    expect(app.view?.breedStatus).toMatch(/^Created /);
+    const bred = app.view!.currentLabel;
+    dialog.onEvolutionBack();
+    await settle();
+    dialog.onEvolutionClose();
+    app.screen = {
+      ...app.screen,
+      camera: { target: [1, 0, 0], radius: 5, theta: 2, phi: 1 },
+    };
+    await open();
+    dialog.onEvolutionForward();
+    await settle();
+    expect(app.view?.currentLabel).toBe(bred);
+    expect(app.screen.camera).toEqual(kept.camera);
+  });
+
+  it("does not take the view of a comparison for that of the family", async () => {
+    const { app, dialog, settle, open } = openApp(withView("sierpinski"));
+    await open();
+    dialog.onMutationPick(0);
+    await settle();
+    dialog.onEvolutionComparePin("A");
+    dialog.onEvolutionBack();
+    await settle();
+    dialog.onEvolutionCompareShow("A");
+    await settle();
+    dialog.onEvolutionClose();
+    app.screen = turned(app.screen);
+    await open();
+    expect(app.view?.comparisonActive).toBe("A");
+    expect(app.view?.detached).toBe(false);
+    dialog.onEvolutionCompareExit();
+    await settle();
+    expect(app.view?.currentLabel).toBe("current root");
+    expect(seen(app.screen)).toEqual(seen(withView("sierpinski")));
   });
 });
 
