@@ -460,7 +460,7 @@ const AUDIT_SOURCE = (stateLabel) => {
   /* ── selects: color-scheme + opaque popup body + option rows ────────────
      DOCUMENT-wide, not #panel-scoped: the evolution modal's selects live
      outside #panel and the popup contract is theirs too (their CSS-level
-     pin lives in ui.test.ts, since this walk never opens their modal). */
+     pin lives in style.test.ts, since this walk never opens their modal). */
   for (const select of document.querySelectorAll("select")) {
     if (!isRendered(select)) continue;
     out.visibleSelects += 1;

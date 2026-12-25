@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Kept apart from ui.test.ts on purpose: a test that reads the disk runs on
-// every change (scripts/test-select.ts), and ui.test.ts takes minutes.
+// Kept apart from the panel's tests on purpose: a test that reads the disk runs
+// on every change (scripts/test-select.ts), and those take over a minute.
 
 describe("panel dark color scheme", () => {
   const readCss = () => readFileSync(join(__dirname, "style.css"), "utf8");

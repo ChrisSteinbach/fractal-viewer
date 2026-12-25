@@ -6,7 +6,7 @@ be shown independent runs the check.**
 
 ## Why
 
-Every PR ran every test file, and `ui.test.ts` alone is minutes. The GPU sweep
+Every PR ran every test file, and `ui.test.ts` alone was minutes. The GPU sweep
 was all-or-nothing and over-selected: a colour picker whose files are all
 outside the bench's import closure ran all 63 shards, about 620 runner-minutes.
 Of nine consecutive full PR sweeps, four had nothing that could reach GPU code.
@@ -29,13 +29,38 @@ selection locally; `node scripts/test-select.ts --list` prints it.
 
 Rule 2 is the cost to watch. One file read inside a slow test file puts that
 file on every run, which is why the stylesheet checks live in
-`style.test.ts` rather than in `ui.test.ts`; `test-select.test.ts` pins that.
+`style.test.ts` rather than with the panel's tests; `test-select.test.ts` pins
+that for all of them.
 
 Measured at introduction, 278 test files: a documentation change selects 18
 (about 25s of test time, most of it the planner tests), the colour picker's
 diff 20, a change to `ui.ts` 23 including `ui.test.ts` (269s on the development
 machine). `ui.test.ts`'s closure was reached by 15 of the 40 code commits
-before the change, so it is the next thing to split.
+before the change, which made it the next thing to split.
+
+## The panel's tests
+
+`ui.test.ts` had grown to 1,100 tests in 18,000 lines and took 276 to 437s of
+the nightly run, about 40% of it. Every test builds the whole panel, and two
+things made that slow. Neither was a test:
+
+- **jsdom 30.1.0 and 30.1.1 walk the whole page on each `document.…` read that
+  follows an insertion** (their new named access on `document`; repaired in
+  30.1.2). One panel cost 287ms on the development machine, and 91ms with
+  30.1.3. The unchanged file went from 322 to 93s. When every jsdom test turns
+  slow at once, profile one panel before changing the tests.
+- **One file runs on one worker.** `ui.test.ts` keeps the panel as a whole
+  (accordion, ranges, exact-number fields), and sixteen `ui-*.test.ts` files
+  hold one part each, over the markup, handlers and lookups of
+  `ui-panel.fixture.ts`. With eight workers the same 1,100 tests take 28s. Run
+  as the nightly does (coverage, one worker, 677s in all on the development
+  machine), the largest of them, `ui-color.test.ts`, takes 16s.
+
+A split does not narrow what a change to `ui.ts` selects, since every one of
+these files imports it; it lets the workers share them. Keeping one built panel
+for the tests that only read it was planned and dropped: the 98 tests that read
+only the markup cost 30ms each, and a panel kept between the others would carry
+one test's state into the next.
 
 ## Coverage
 

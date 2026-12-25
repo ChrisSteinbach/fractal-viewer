@@ -46,7 +46,7 @@ export type { BackgroundShape } from "../fractal/background-shape";
  * `"flame"`, the generated 2D echo of the current system, and `"custom"`, the
  * user-authored two-stop gradient (a single flat color = top equals bottom).
  * Single source of truth for the {@link BackgroundMode} type, the UI select's
- * options (pinned by ui.test.ts) and the persistence validator (`persist.ts`)
+ * options (pinned by ui-background-fog.test.ts) and the persistence validator (`persist.ts`)
  * — the `RENDER_STYLES` discipline.
  */
 export const BACKGROUND_MODES = [

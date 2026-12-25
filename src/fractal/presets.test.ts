@@ -2026,7 +2026,7 @@ describe("the 4D escape-time presets", () => {
   });
 
   // Registered, or the menu entry in index.html points at nothing —
-  // `ui.test.ts`'s preset-menu check compares the <option> values against
+  // `ui-library.test.ts`'s preset-menu check compares the <option> values against
   // PRESET_NAMES, so this is the other half of that pair.
   it("registers all three under their menu values", () => {
     expect(PRESET_NAMES).toContain("mandelboxBrick");

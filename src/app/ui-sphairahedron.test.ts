@@ -34,7 +34,7 @@ function hidden(id: string): boolean {
 
 /** Handlers whose every member is an unused vi.fn() — the bind() calls
  * here care about one optional member each, and the interface's breadth
- * makes a literal listing noise (ui.test.ts keeps the spelled-out copy). */
+ * makes a literal listing noise (ui-panel.fixture.ts keeps the spelled-out copy). */
 function noopHandlers(): UiHandlers {
   return new Proxy({}, { get: () => vi.fn() }) as unknown as UiHandlers;
 }

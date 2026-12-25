@@ -118,7 +118,8 @@ npx vitest run \
   src/app/scene-file.test.ts \
   src/app/control-spec.test.ts \
   src/app/interactions.test.ts \
-  src/app/ui.test.ts
+  src/app/ui.test.ts \
+  src/app/ui-flame-solid.test.ts
 ```
 
 Run the deterministic construction and traversal records separately so their

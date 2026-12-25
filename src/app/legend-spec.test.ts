@@ -29,7 +29,7 @@ import { to255 } from "../fractal/vec";
  * `deriveLegend` over `state` with the panel's three non-state inputs at
  * their ordinary values — the showcase disarmed, the system flat, and a
  * palette-name lookup handing back the raw id. The real lookup reads
- * index.html's `<option>` labels, which is `ui.test.ts`'s to cover; here a
+ * index.html's `<option>` labels, which is `ui-color.test.ts`'s to cover; here a
  * caption reading "sunset palette" says the derivation asked for the right
  * palette. Each test overrides exactly the input its behavior turns on.
  */

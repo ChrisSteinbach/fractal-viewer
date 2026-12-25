@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { reachesApp, selectTests } from "./test-select";
 import type { SourceTree } from "./gpu-ci-impact";
@@ -80,28 +80,41 @@ describe("unit test selection", () => {
   });
 
   it(
-    "leaves the slow panel tests out of an unrelated change to this checkout",
-    // The walk parses the panel test's whole import closure (140 files), which
+    "leaves the panel's tests out of an unrelated change to this checkout",
+    // The walk parses the panel tests' whole import closure (140 files), which
     // is the point of the case. It takes 1.5 to 3.5 s alone and overran
     // vitest's 5 s default inside a full npm test (5.2 s measured).
     { timeout: 30_000 },
     () => {
-      // ui.test.ts takes minutes. It stays selectable only while it reads
-      // nothing off disk; a file reader added there puts it on every run.
+      // Together these take over a minute. They stay selectable only while
+      // they read nothing off disk; a file reader added to one of them puts it
+      // on every run, and one added to their fixture puts them all there.
       const root = new URL("..", import.meta.url);
-      const pair = ["src/app/style.test.ts", "src/app/ui.test.ts"];
-      const files = execFileSync(
+      const read = (file: string) => readFileSync(new URL(file, root), "utf8");
+      const checkout = execFileSync(
         "git",
         ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         { cwd: root, encoding: "utf8" },
       )
         .split("\0")
-        .filter((file) => !file.endsWith(".test.ts") || pair.includes(file));
+        .filter((file) => file && existsSync(new URL(file, root)));
+      const panel = checkout.filter(
+        (file) =>
+          /^src\/app\/ui[\w-]*\.test\.ts$/.test(file) &&
+          read(file).includes('from "./ui-panel.fixture"'),
+      );
+      expect(panel).toContain("src/app/ui.test.ts");
+      expect(panel.length).toBeGreaterThan(10);
+      const kept = ["src/app/style.test.ts", ...panel];
 
       const selection = selectTests(
         {
-          files: new Set(files),
-          read: (file) => readFileSync(new URL(file, root), "utf8"),
+          files: new Set(
+            checkout.filter(
+              (file) => !file.endsWith(".test.ts") || kept.includes(file),
+            ),
+          ),
+          read,
         },
         ["src/app/style.css"],
       );
