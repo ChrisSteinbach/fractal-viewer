@@ -309,6 +309,8 @@ Each is stated in full, with its evidence, in the module entry named.
 - **THE SCENE DOCUMENT IS NOT THE BROWSER'S.** Per-browser preferences
   (`viewer-prefs.ts`) never ride the `#v1=` hash. Undo snapshots carry no
   camera or pose. A restore never rewrites the document it restored.
+- **THE BIG FILES MAY NOT GROW.** `main.ts`, `ui.ts` and `scene.ts` have a
+  limit (`scripts/source-size.test.ts`): new behavior gets a tested module.
 - **A MEMO KEY MUST KEY EVERYTHING IT GUARDS.** `surface-force-frame-key.ts`
   keys every spec field that repaints a hit, and defaults each absent field
   to the packer's default.
