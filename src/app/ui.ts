@@ -1,7 +1,4 @@
-import { glassUsesExactSpheres } from "./surface-optics-backend";
-import { glassColorRoute, type GlassColorRoute } from "./glass-source";
-import { glassShapeTrap } from "./glass-color";
-import { isGlassOrbitSource, resolveGlass } from "../fractal/glass";
+import { glassContext, GlassPanel } from "./glass-panel";
 import {
   composeAffine,
   decomposeAffine,
@@ -895,10 +892,6 @@ const FLOOR_VIEW_HINTS = {
   glass: "Floor changes redraw the glass.",
   exactGlass: "Turning the floor on or off restarts the glass.",
 } as const;
-const GLASS_CLEAR_COLOR_REASON =
-  "Clear glass has no color. Choose Colored or Sealed in Glass.";
-const GLASS_EXACT_COLOR_REASON =
-  "Exact sphere-inversion glass is always clear. Surface still uses these colors.";
 const FOG_FLAME_REASON = "Fog and Tint are kept; Flame has no depth-fog pass.";
 const FOG_REAL_SKY_REASON =
   "Real light has its own sky, and Mist instead of Fog (under Lighting). Background, Fog and Tint are kept.";
@@ -3816,22 +3809,8 @@ export class Ui {
    * release pass must restore. */
   private sphairahedronDormancyApplied = false;
 
-  private readonly glassSection: HTMLDetailsElement;
-  private readonly glassStatus: HTMLElement;
-  private readonly glassProgress: HTMLElement;
-  private readonly glassZoomNote: HTMLElement;
-  private readonly glassColorStrengthRow: HTMLElement;
-  /** Scene color in Glass: its own section for point subjects, Surface's
-   * for formula subjects. Clear and exact sphere inversion leave it
-   * dormant beside a reason. */
-  private readonly glassColorSection: HTMLDetailsElement;
-  private readonly glassColorNote: HTMLElement;
-  private readonly glassRampPaletteRow: HTMLElement;
-  private readonly glassColorGammaRow: HTMLElement;
-  private readonly glassOrbitPaletteRow: HTMLElement;
-  private readonly glassColorSpeedRow: HTMLElement;
-  private readonly surfaceColorSection: HTMLDetailsElement;
-  private readonly surfaceColorGlassNote: HTMLElement;
+  /** Glass's own section and colors, its mode button and its status line. */
+  readonly glass: GlassPanel;
 
   // The surface render's mode-gated status block contains its trace progress
   // (see setSurfaceProgress). The document-derived eligibility verdict rides
@@ -3901,13 +3880,9 @@ export class Ui {
    * section's pattern select reads "pentagrid" on top of the row's own
    * floor-visibility conditions. */
   private readonly floorPentagridRows: readonly HTMLElement[];
-  /** Document facts the Floor section reflects, refreshed by updateLabels:
-   * whether a pre-join scene's two saved floors differ, and which kind of
-   * Glass is showing (studio surroundings set the floor aside; the exact
-   * sphere-inversion glass restarts on a floor toggle). */
+  /** Whether a pre-join scene's two saved floors differ, refreshed by
+   * updateLabels for the Floor section. */
   private floorsDiffer = false;
-  private floorGlassStudio = false;
-  private floorExactGlass = false;
   private readonly flameHighlightPowerRow: HTMLElement;
   private readonly flameHighlightHint: HTMLElement;
 
@@ -4015,6 +3990,7 @@ export class Ui {
     renderMode: "points",
     dimension: "flat",
     surfaceKind: null,
+    glass: null,
   };
   /** Full DOCUMENT-derived Surface gate result, pushed on every eligibility
    * refresh. The shared transform editor needs all three axes: `status` and
@@ -4602,7 +4578,6 @@ export class Ui {
       "surfaceRendererLightingGroup",
     );
     this.surfaceSections = [
-      this.byId<HTMLDetailsElement>("surfaceColorSection"),
       this.surfaceCondensationSection,
       this.surfaceTrapSection,
       this.byId<HTMLDetailsElement>("surfaceDepthSection"),
@@ -4619,19 +4594,14 @@ export class Ui {
     this.flameStatus = this.byId("flameStatus");
     this.solidStatus = this.byId("solidStatus");
     this.surfaceStatus = this.byId("surfaceStatus");
-    this.glassSection = this.byId("glassSection");
-    this.glassStatus = this.byId("glassStatus");
-    this.glassProgress = this.byId("glassProgress");
-    this.glassZoomNote = this.byId("glassZoomNote");
-    this.glassColorStrengthRow = this.byId("glassColorStrengthRow");
-    this.glassColorSection = this.byId("glassColorSection");
-    this.glassColorNote = this.byId("glassColorNote");
-    this.glassRampPaletteRow = this.byId("glassRampPaletteRow");
-    this.glassColorGammaRow = this.byId("glassColorGammaRow");
-    this.glassOrbitPaletteRow = this.byId("glassOrbitPaletteRow");
-    this.glassColorSpeedRow = this.byId("glassColorSpeedRow");
-    this.surfaceColorSection = this.byId("surfaceColorSection");
-    this.surfaceColorGlassNote = this.byId("surfaceColorGlassNote");
+    this.glass = new GlassPanel(doc, {
+      setDisabled: (id, disabled) => {
+        this.setScalarDisabled(id, disabled);
+      },
+      setRampDisabled: (kind, disabled) => {
+        this.customPaletteEditors[kind].editor.setDisabled(disabled);
+      },
+    });
     this.sphereInversionControls = this.byId("sphereInversionControls");
     this.sphereInversionTimingHint = this.byId("sphereInversionTimingHint");
     this.sphereInversionNote = this.byId("sphereInversionNote");
@@ -5162,85 +5132,6 @@ export class Ui {
   }
 
   /** {@link scalarInput} narrowed to a `<select>` (for `.options` access). */
-  /**
-   * Glass's Scene color. Point subjects get Glass's own section; formula
-   * subjects get Surface's, whose source and tables their fill evaluates.
-   * Color speed hides there (no Glass formula core weights its orbit trap),
-   * and Shape trap disables unless an escape chain or bulb carries one.
-   * Clear, and exact sphere inversion whatever look a rounded scene left,
-   * keep the section visible and dormant beside the reason.
-   */
-  private syncGlassColor(state: AppState, nonFlat: boolean): void {
-    const route: GlassColorRoute | null =
-      state.renderMode === "glass" ? glassColorRoute(state) : null;
-    const points = route?.subject === "points";
-    const formula = route !== null && !points;
-    const reason =
-      route?.subject === "exact"
-        ? GLASS_EXACT_COLOR_REASON
-        : route && resolveGlass(state.glass).look === "clear"
-          ? GLASS_CLEAR_COLOR_REASON
-          : null;
-
-    this.glassColorSection.classList.toggle("hidden", !points);
-    // Height and Radius use the shared ramp and contrast; the orbit sources
-    // use Surface's palette, and the trap its Color speed.
-    const pointSource = resolveGlass(state.glass).colorSource;
-    const ramp = pointSource === "height" || pointSource === "radius";
-    this.glassRampPaletteRow.classList.toggle("hidden", !ramp);
-    this.glassColorGammaRow.classList.toggle("hidden", !ramp);
-    this.glassOrbitPaletteRow.classList.toggle(
-      "hidden",
-      !isGlassOrbitSource(pointSource),
-    );
-    this.glassColorSpeedRow.classList.toggle(
-      "hidden",
-      pointSource !== "palette",
-    );
-    const pointsDormant = points && reason !== null;
-    this.glassColorNote.classList.toggle("hidden", !pointsDormant);
-    for (const id of [
-      "glassColorSource",
-      "glassRampPalette",
-      "glassColorGammaSlider",
-      "glassOrbitPalette",
-      "glassColorSpeedSlider",
-    ]) {
-      this.setScalarDisabled(id, pointsDormant);
-    }
-    this.customPaletteEditors.glassRamp.editor.setDisabled(pointsDormant);
-    this.customPaletteEditors.glassOrbit.editor.setDisabled(pointsDormant);
-    const radius = this.scalarSelect("glassColorSource").querySelector(
-      'option[value="radius"]',
-    );
-    if (radius) {
-      radius.textContent = nonFlat
-        ? "By 4D Radius (warm→cool)"
-        : "By Radius (warm→cool)";
-    }
-
-    if (formula) this.surfaceColorSection.classList.remove("hidden");
-    const surfaceDormant = formula && reason !== null;
-    this.surfaceColorGlassNote.textContent = surfaceDormant ? reason : "";
-    this.surfaceColorGlassNote.classList.toggle("hidden", !surfaceDormant);
-    const source = this.scalarSelect("surfaceColorSource");
-    for (const id of ["surfaceColorSource", "surfacePalette"]) {
-      this.setScalarDisabled(id, surfaceDormant);
-    }
-    this.customPaletteEditors.surface.editor.setDisabled(surfaceDormant);
-    if (surfaceDormant) {
-      source.setAttribute("aria-describedby", "surfaceColorGlassNote");
-    } else {
-      source.removeAttribute("aria-describedby");
-    }
-    if (route) this.surfaceColorSpeedRow.classList.add("hidden");
-    const trap = source.querySelector('option[value="shapeTrap"]');
-    if (trap instanceof HTMLOptionElement) {
-      trap.disabled =
-        route?.subject === "formula" && !glassShapeTrap(state, route.family);
-    }
-  }
-
   private scalarSelect(id: string): HTMLSelectElement {
     const input = this.scalarInput(id);
     if (!(input instanceof HTMLSelectElement)) {
@@ -5949,10 +5840,6 @@ export class Ui {
    */
   private syncViewRows(): void {
     const sliceOn = this.fourDSliceToggle.checked;
-    this.byId("glassTouchTurnRow").classList.toggle(
-      "hidden",
-      !this.viewIsNonFlat || this.panelContext.renderMode !== "glass",
-    );
     const motionOn = this.autoMotionToggle.checked;
     const motionWaits = this.automaticMotionParked || this.automaticMotionHeld;
     this.syncContinuousZoomAvailability();
@@ -6121,9 +6008,13 @@ export class Ui {
     this.panelContext = { ...this.panelContext, surfaceKind: kind };
     const context: PanelContext = {
       ...this.panelContext,
-      // A non-null kind arrives from an active Surface session. Use that
-      // renderer immediately; updateLabels will reconcile the full context.
-      renderMode: kind === null ? this.panelContext.renderMode : "surface",
+      // A non-null kind arrives from an active Surface session, or from exact
+      // Glass. Use that renderer immediately; updateLabels will reconcile the
+      // full context.
+      renderMode:
+        kind === null || this.panelContext.glass
+          ? this.panelContext.renderMode
+          : "surface",
     };
     this.syncBalloonRows(context);
     this.syncFloorRows(context);
@@ -6262,32 +6153,34 @@ export class Ui {
    * reaching this call, and the session-kind setter runs between state
    * changes, where the synced values still are the state's). */
   private syncFloorRows(context: PanelContext = this.panelContext): void {
-    const shown =
-      resolvePanelApplicability("floor", context).kind === "enabled";
-    this.floorSection.classList.toggle("hidden", !shown);
-    const glass = context.renderMode === "glass";
-    const studio = glass && !this.floorExactGlass && this.floorGlassStudio;
+    const applicability = resolvePanelApplicability("floor", context);
+    this.floorSection.classList.toggle(
+      "hidden",
+      applicability.kind === "hidden",
+    );
+    const refused = applicability.kind === "disabled";
     const balloonOwnsSurface =
       context.renderMode === "surface" &&
       this.balloonEchoCheckbox.checked &&
       resolvePanelApplicability("balloon", context).kind === "enabled";
     for (const id of SCENE_FLOOR_CONTROL_IDS)
-      this.setScalarDisabled(id, studio);
-    this.floorEnabledCheckbox.disabled = studio || balloonOwnsSurface;
+      this.setScalarDisabled(id, refused);
+    this.floorEnabledCheckbox.disabled = refused || balloonOwnsSurface;
     this.floorEnabledNote.textContent = balloonOwnsSurface
       ? SURFACE_FLOOR_BALLOON_REASON
       : "";
     this.floorEnabledNote.classList.toggle("hidden", !balloonOwnsSurface);
-    this.floorStudioNote.classList.toggle("hidden", !studio);
+    this.floorStudioNote.textContent = refused ? applicability.reason : "";
+    this.floorStudioNote.classList.toggle("hidden", !refused);
     this.floorDifferNote.classList.toggle("hidden", !this.floorsDiffer);
     const hint =
       context.renderMode === "solid"
         ? FLOOR_VIEW_HINTS.solid
         : context.renderMode === "surface"
           ? FLOOR_VIEW_HINTS.surface
-          : !glass || studio
+          : context.glass === null || refused
             ? ""
-            : this.floorExactGlass
+            : context.glass.subject === "exact"
               ? FLOOR_VIEW_HINTS.exactGlass
               : FLOOR_VIEW_HINTS.glass;
     this.floorViewHint.textContent = hint;
@@ -6337,11 +6230,6 @@ export class Ui {
     this.fourDTumbleSpeedNumeric.setValue(1, { force: true });
     this.fourDTumbleSpeedLabel.textContent = "1.0×";
     this.fourDTumbleActive = on;
-  }
-
-  /** View / Device. A touch gesture preference for native 4D Glass in this session. */
-  glassTouchTurnsFourD(): boolean {
-    return this.byId<HTMLInputElement>("glassTouchTurn").checked;
   }
 
   /** Mirror a tumble on/off that did NOT come from the panel control — today
@@ -7361,6 +7249,7 @@ export class Ui {
       renderMode: state.renderMode,
       dimension: nonFlat ? "nonFlat" : "flat",
       surfaceKind: this.surfaceSessionKind,
+      glass: glassContext(state),
     };
     this.panelContext = panelContext;
     this.linkRendererRow.classList.toggle(
@@ -7374,11 +7263,11 @@ export class Ui {
     // A non-flat system in Surface mode is always the 4D tracer: the session
     // routes on this same predicate (main.ts's systemPartsAreNonFlat branch),
     // ahead of the flat-only escape-time and fold/affine paths.
-    const exactGlass =
-      state.renderMode === "glass" &&
-      glassUsesExactSpheres(state.sphereInversion);
+    // Exact glass runs that same session.
     this.fourDSurfaceLive =
-      nonFlat && (state.renderMode === "surface" || exactGlass);
+      nonFlat &&
+      (state.renderMode === "surface" ||
+        panelContext.glass?.subject === "exact");
     this.panelTitle.textContent = nonFlat ? "4D IFS Fractal" : "3D IFS Fractal";
     for (const section of this.pointsSections) {
       section.classList.toggle("hidden", rendering);
@@ -7399,29 +7288,6 @@ export class Ui {
       "hidden",
       state.renderMode === "glass",
     );
-    this.glassSection.classList.toggle(
-      "hidden",
-      resolvePanelApplicability("glassInspector", panelContext).kind !==
-        "enabled",
-    );
-    this.byId("roundedGlassControls").classList.toggle("hidden", exactGlass);
-    this.byId("glassTimingHint").classList.toggle("hidden", exactGlass);
-    this.byId("glassExactNote").classList.toggle("hidden", !exactGlass);
-    const look = this.scalarSelect("glassLook");
-    for (const option of look.options) {
-      option.hidden = exactGlass && option.value !== "clear";
-    }
-    look.disabled = exactGlass;
-    if (exactGlass) {
-      look.value = "clear";
-      look.setAttribute("aria-describedby", "glassExactNote");
-    } else {
-      look.removeAttribute("aria-describedby");
-    }
-    this.glassColorStrengthRow.classList.toggle(
-      "hidden",
-      state.glass?.look !== "colored",
-    );
     this.adaptiveResolutionRow.classList.toggle(
       "hidden",
       state.renderMode !== "points" && state.renderMode !== "solid",
@@ -7436,6 +7302,11 @@ export class Ui {
         surfaceInspectorApplicability.kind !== "enabled",
       );
     }
+    this.byId("surfaceColorSection").classList.toggle(
+      "hidden",
+      resolvePanelApplicability("surfaceColor", panelContext).kind !==
+        "enabled",
+    );
     // The classic light's rows also show in Points while no lights are
     // placed: they steer the Light marker there, and Surface reads them on its
     // next entry. A placed rig overrides them, so Points drops them then.
@@ -7470,15 +7341,13 @@ export class Ui {
       "hidden",
       state.surface.colorSource !== "palette",
     );
-    this.syncGlassColor(state, nonFlat);
+    this.glass.sync(state, panelContext);
     // One shared Balloon presentation stays in place across renderer and
     // dimension changes. Surface route and Solid centre refusals disable that
     // authored editor in place without clearing its document state.
     this.syncBalloonRows(panelContext);
     this.syncFlameHighlightRow(state);
     this.floorsDiffer = sceneFloorsDiffer(state);
-    this.floorExactGlass = exactGlass;
-    this.floorGlassStudio = resolveGlass(state.glass).surroundings === "studio";
     this.syncFloorRows(panelContext);
     // The shape trap independently states the same forward-orbit consumer
     // set; it is not inferred from Balloon's complementary refusal. Sub-rows
@@ -7593,7 +7462,6 @@ export class Ui {
     // keyboard shortcuts time-travel the document in every mode.
     this.flameStatus.classList.toggle("hidden", state.renderMode !== "flame");
     this.solidStatus.classList.toggle("hidden", state.renderMode !== "solid");
-    this.glassStatus.classList.toggle("hidden", state.renderMode !== "glass");
     this.recordMotionBtn.disabled = state.renderMode === "glass";
     this.byId("recordMotionRow").classList.toggle(
       "hidden",
@@ -10160,27 +10028,6 @@ export class Ui {
     flame.title = note ?? "Fractal-flame exposure of the current view";
     solid.title =
       note ?? "Sampled voxel-density Solid; distinct from analytic Surface";
-  }
-
-  setGlassEligibility(reason: string | null): void {
-    const button = this.modeButtons.glass;
-    // A refused door still exposes its reason to keyboard and touch.
-    button.setAttribute("aria-disabled", String(reason !== null));
-    const title = reason ?? "Render the fractal in glass";
-    if (button.title !== title) button.title = title;
-  }
-
-  setGlassZoomLimited(limited: boolean): void {
-    this.glassZoomNote.classList.toggle("hidden", !limited);
-  }
-
-  setGlassProgress(label: string, fraction = 0): void {
-    if (this.glassProgress.textContent !== label)
-      this.glassProgress.textContent = label;
-    this.glassProgress.style.setProperty(
-      "--progress",
-      `${String(100 * fraction)}%`,
-    );
   }
 
   /**

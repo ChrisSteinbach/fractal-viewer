@@ -35,7 +35,7 @@ the frozen layouts, refusals and measured verdicts that this file only names.
 Where things live:
 
 - `docs/modules/*.md` — one entry per module: what it owns, its invariants
-  and settled verdicts (the old Architecture section, split by subsystem).
+  and settled verdicts, by subsystem.
 - `docs/gates.md` — the hand-run browser gates and the harness-sheet
   conventions.
 - `docs/architecture.md` — how the whole thing works (narrative).
@@ -355,7 +355,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
-  `surface-lighting-starters`.
+  `surface-lighting-starters`, `glass-panel`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,

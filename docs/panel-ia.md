@@ -143,14 +143,18 @@ Hiding and disabling therefore mean different things. Hidden detail has no
 meaning in the parent's current state. Disabled authored state still has
 meaning, but the current consumer cannot apply or safely accept it.
 
-Renderer, dimension and active Surface-session applicability is matched by the
+Renderer, dimension, active Surface session and Glass scene are matched by the
 pure registry in `src/app/panel-applicability.ts`. Its clauses are alternatives
 (OR); fields within a clause must all match (AND); omitted axes mean any value,
 while an explicit `null` Surface kind means pre-routing rather than a wildcard.
-The registry supplies only that three-axis answer. Feature owners still combine
-it with document and runtime predicates such as emitter weight, trap presence
-and conformal-fold restrictions, leaving one final owner for each row's hidden
-or disabled state.
+Glass has two axes of its own, which only match while it is drawing: its
+subject (exact spheres, a formula family, or a skin grown on points) and its
+surroundings (the studio, or the scene's own). A control that stays in place
+but does nothing in some of these contexts names each with a `refusals` entry,
+whose reason is the text the panel shows beside it. The registry supplies only
+that answer. Feature owners still combine it with document and runtime
+predicates such as emitter weight, trap presence and conformal-fold
+restrictions, leaving one final owner for each row's hidden or disabled state.
 
 ## Copy budget and contrast
 

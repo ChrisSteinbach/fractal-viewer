@@ -3,6 +3,7 @@ import {
   BALLOON_CENTRE_REFUSAL_REASON,
   matchesPanelConsumers,
   resolvePanelApplicability,
+  type GlassContext,
   type PanelContext,
   type PanelDimension,
   type SurfaceSessionKind,
@@ -12,7 +13,19 @@ const context = (
   renderMode: PanelContext["renderMode"],
   surfaceKind: SurfaceSessionKind | null,
   dimension: PanelDimension = "flat",
-): PanelContext => ({ renderMode, dimension, surfaceKind });
+): PanelContext => ({ renderMode, dimension, surfaceKind, glass: null });
+
+/** A Glass scene. Exact glass is always in the scene's own surroundings. */
+const glassScene = (
+  subject: GlassContext["subject"],
+  surroundings: GlassContext["surroundings"] = subject === "exact"
+    ? "scene"
+    : "studio",
+  dimension: PanelDimension = "flat",
+): PanelContext => ({
+  ...context("glass", null, dimension),
+  glass: { subject, surroundings },
+});
 
 describe("panel consumer matching", () => {
   it("ORs clauses and ANDs fields within a clause", () => {
@@ -67,6 +80,83 @@ describe("panel consumer matching", () => {
   });
 });
 
+describe("the Glass axis", () => {
+  it("matches the subject and the surroundings together", () => {
+    const consumers = [
+      { glassSubjects: ["points"], glassSurroundings: ["scene"] },
+    ] as const;
+    expect(
+      matchesPanelConsumers(glassScene("points", "scene"), consumers),
+    ).toBe(true);
+    expect(
+      matchesPanelConsumers(glassScene("points", "studio"), consumers),
+    ).toBe(false);
+    expect(matchesPanelConsumers(glassScene("bulb", "scene"), consumers)).toBe(
+      false,
+    );
+  });
+
+  it("matches nothing in another renderer, or while Glass refuses the scene", () => {
+    const anySubject = [{ glassSubjects: ["points", "exact"] }] as const;
+    expect(matchesPanelConsumers(context("points", null), anySubject)).toBe(
+      false,
+    );
+    expect(matchesPanelConsumers(glassScene(null), anySubject)).toBe(false);
+  });
+});
+
+describe("Glass in the panel", () => {
+  it.each(["flat", "nonFlat"] as const)(
+    "colors a skin grown on points from Glass's own section in %s",
+    (dimension) => {
+      const scene = glassScene("points", "studio", dimension);
+      expect(resolvePanelApplicability("glassColor", scene)).toEqual({
+        kind: "enabled",
+      });
+      expect(resolvePanelApplicability("surfaceColor", scene)).toEqual({
+        kind: "hidden",
+      });
+    },
+  );
+
+  it.each([
+    "escape",
+    "escape4",
+    "bulb",
+    "menger",
+    "menger4",
+    "sphaira",
+    "sphaira4",
+    "sphereInv",
+    "sphereInv4",
+    "exact",
+  ] as const)("keeps Surface's Scene color for %s", (subject) => {
+    const scene = glassScene(subject);
+    expect(resolvePanelApplicability("surfaceColor", scene)).toEqual({
+      kind: "enabled",
+    });
+    expect(resolvePanelApplicability("glassColor", scene)).toEqual({
+      kind: "hidden",
+    });
+  });
+
+  it("draws the scene's floor in its own surroundings and sets it aside in the studio", () => {
+    for (const subject of ["points", "bulb", "exact"] as const) {
+      expect(
+        resolvePanelApplicability("floor", glassScene(subject, "scene")),
+      ).toEqual({ kind: "enabled" });
+    }
+    const studio = resolvePanelApplicability("floor", glassScene("points"));
+    expect(studio.kind).toBe("disabled");
+    expect(studio.kind === "disabled" && studio.reason).toMatch(
+      /Choose This scene’s own in Glass/,
+    );
+    expect(resolvePanelApplicability("floor", context("points", null))).toEqual(
+      { kind: "hidden" },
+    );
+  });
+});
+
 describe("panel applicability registry", () => {
   it.each(["flat", "nonFlat"] as const)(
     "enables the Surface inspector only in Surface for %s systems",
@@ -103,7 +193,7 @@ describe("panel applicability registry", () => {
   it.each(["flat", "nonFlat"] as const)(
     "discloses dormant Balloon and tiling in %s Glass",
     (dimension) => {
-      const glass = context("glass", null, dimension);
+      const glass = glassScene("points", "studio", dimension);
       expect(resolvePanelApplicability("glassInspector", glass)).toEqual({
         kind: "enabled",
       });
