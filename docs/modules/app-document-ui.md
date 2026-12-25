@@ -327,6 +327,16 @@ they say more.
   `docs/flame-interop.md` "Brightness"); export inverts it at the exported
   frame.
   DOMParser-tied (jsdom tests). Pure, tested.
+- `panel-applicability.ts` — which shared control does something in which
+  renderer, dimension, Surface session and Glass scene, and the reason the
+  panel shows where it does nothing. A table and a matcher, pure and tested;
+  the contract is in `docs/panel-ia.md`.
+- `glass-panel.ts` — Glass's part of the panel, handed to `ui.ts` as
+  `ui.glass`: its section, its Scene color (its own rows for a skin grown on
+  points, Surface's section for a formula's skin), the mode button's refusal,
+  the status line and one-finger 4D turning. `glassContext` is the one answer
+  to what Glass draws and what stands around it; everything else in the panel
+  asks the rule table with it.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
   render mode. Mode content above the accordion (undo row, render progress).

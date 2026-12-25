@@ -1,3 +1,5 @@
+import type { GLASS_SURROUNDINGS } from "../fractal/glass";
+import type { GlassSubject } from "./glass-source";
 import type { RenderMode } from "./state";
 
 /** The system axis used by panel applicability. This is deliberately not a
@@ -11,22 +13,37 @@ export type PanelDimension = "flat" | "nonFlat";
 export type SurfaceSessionKind =
   "ifs" | "escape" | "bulb" | "sphereInversion" | "menger" | "sphairahedron";
 
+export type GlassSurroundings = (typeof GLASS_SURROUNDINGS)[number];
+
+/** What Glass is drawing, and what stands around it. */
+export interface GlassContext {
+  /** `null` while Glass refuses the document. */
+  subject: GlassSubject | null;
+  /** Exact glass always stands in the scene's own surroundings. */
+  surroundings: GlassSurroundings;
+}
+
 export interface PanelContext {
   renderMode: RenderMode;
   dimension: PanelDimension;
   /** `null` means that Surface has not routed an active session. */
   surfaceKind: SurfaceSessionKind | null;
+  /** `null` in every other renderer. */
+  glass: GlassContext | null;
 }
 
 export interface ConsumerClause {
   renderModes?: readonly RenderMode[];
   dimensions?: readonly PanelDimension[];
   surfaceKinds?: readonly (SurfaceSessionKind | null)[];
+  glassSubjects?: readonly GlassSubject[];
+  glassSurroundings?: readonly GlassSurroundings[];
 }
 
 /** Clauses are OR alternatives; fields inside one clause are AND constraints.
  * An omitted field is a wildcard, while an explicit `null` Surface kind means
- * pre-routing and never acts as a wildcard. */
+ * pre-routing and never acts as a wildcard. A Glass field matches only while
+ * Glass is drawing. */
 export type ConsumerSpec = readonly ConsumerClause[];
 
 export type PanelApplicability =
@@ -38,22 +55,35 @@ type InapplicableResult = Exclude<PanelApplicability, { kind: "enabled" }>;
 
 interface PanelApplicabilitySpec {
   consumers: ConsumerSpec;
+  /** Where a control stays in place, dormant, beside a reason of its own. The
+   * first that matches answers; `otherwise` answers for the rest. */
+  refusals?: readonly { when: ConsumerClause; reason: string }[];
   otherwise: InapplicableResult;
+}
+
+function matchesClause(
+  { renderMode, dimension, surfaceKind, glass }: PanelContext,
+  clause: ConsumerClause,
+): boolean {
+  const { renderModes, dimensions, surfaceKinds } = clause;
+  const { glassSubjects, glassSurroundings } = clause;
+  const subject = glass?.subject ?? null;
+  return (
+    (renderModes === undefined || renderModes.includes(renderMode)) &&
+    (dimensions === undefined || dimensions.includes(dimension)) &&
+    (surfaceKinds === undefined || surfaceKinds.includes(surfaceKind)) &&
+    (glassSubjects === undefined ||
+      (subject !== null && glassSubjects.includes(subject))) &&
+    (glassSurroundings === undefined ||
+      (glass !== null && glassSurroundings.includes(glass.surroundings)))
+  );
 }
 
 export function matchesPanelConsumers(
   context: PanelContext,
   consumers: ConsumerSpec,
 ): boolean {
-  return consumers.some(
-    (clause) =>
-      (clause.renderModes === undefined ||
-        clause.renderModes.includes(context.renderMode)) &&
-      (clause.dimensions === undefined ||
-        clause.dimensions.includes(context.dimension)) &&
-      (clause.surfaceKinds === undefined ||
-        clause.surfaceKinds.includes(context.surfaceKind)),
-  );
+  return consumers.some((clause) => matchesClause(context, clause));
 }
 
 /** One refusal, one explanation in Solid and Surface: both reject the
@@ -62,12 +92,41 @@ export function matchesPanelConsumers(
 export const BALLOON_CENTRE_REFUSAL_REASON =
   "Balloon unavailable — this solid fills its enclosing-ball centre.";
 
-/** Semantic applicability for the first foundation controls. Document and
- * runtime predicates (emitter weight, authored traps, conformal folds) remain
- * with their feature owner and compose with this three-axis answer in ui.ts. */
+/** The formula families of Glass: the skin is filled from the estimator, not
+ * grown on points. */
+const GLASS_FORMULAS = [
+  "escape",
+  "escape4",
+  "bulb",
+  "menger",
+  "menger4",
+  "sphaira",
+  "sphaira4",
+  "sphereInv",
+  "sphereInv4",
+] as const satisfies readonly GlassSubject[];
+
+/** Semantic applicability by renderer, dimension, Surface session and Glass
+ * scene. Document and runtime predicates (emitter weight, authored traps,
+ * conformal folds) remain with their feature owner and compose with this
+ * answer in the panel. */
 export const PANEL_APPLICABILITY_SPECS = {
   glassInspector: {
     consumers: [{ renderModes: ["glass"] }],
+    otherwise: { kind: "hidden" },
+  },
+  // Scene color in Glass: a section of its own where the skin grows on points.
+  glassColor: {
+    consumers: [{ glassSubjects: ["points"] }],
+    otherwise: { kind: "hidden" },
+  },
+  // Surface's Scene color, which a formula's skin samples too. Exact glass
+  // has no color, but Surface still draws the same scene with these.
+  surfaceColor: {
+    consumers: [
+      { renderModes: ["surface"] },
+      { glassSubjects: ["exact", ...GLASS_FORMULAS] },
+    ],
     otherwise: { kind: "hidden" },
   },
   spaceTiling: {
@@ -84,13 +143,29 @@ export const PANEL_APPLICABILITY_SPECS = {
   // The scene's one floor (state.ts's SceneFloor): its section shows among
   // the settings of each view that draws it. Points and Flame draw none.
   floor: {
-    consumers: [{ renderModes: ["solid", "surface", "glass"] }],
+    consumers: [
+      { renderModes: ["solid", "surface"] },
+      { glassSurroundings: ["scene"] },
+    ],
+    refusals: [
+      {
+        when: { glassSurroundings: ["studio"] },
+        reason:
+          "Studio surroundings bring their own floor. Choose This scene’s own in Glass to show this one.",
+      },
+    ],
     otherwise: { kind: "hidden" },
   },
   balloon: {
     consumers: [
       { renderModes: ["points", "flame", "solid"] },
       { renderModes: ["surface"], surfaceKinds: [null, "ifs"] },
+    ],
+    refusals: [
+      {
+        when: { renderModes: ["glass"] },
+        reason: "Balloon is unavailable in Glass.",
+      },
     ],
     otherwise: {
       kind: "disabled",
@@ -129,11 +204,14 @@ export function resolvePanelApplicability(
   id: PanelApplicabilityId,
   context: PanelContext,
 ): PanelApplicability {
-  if (id === "balloon" && context.renderMode === "glass") {
-    return { kind: "disabled", reason: "Balloon is unavailable in Glass." };
-  }
   const spec: PanelApplicabilitySpec = PANEL_APPLICABILITY_SPECS[id];
-  return matchesPanelConsumers(context, spec.consumers)
-    ? { kind: "enabled" }
+  if (matchesPanelConsumers(context, spec.consumers)) {
+    return { kind: "enabled" };
+  }
+  const refusal = spec.refusals?.find(({ when }) =>
+    matchesClause(context, when),
+  );
+  return refusal
+    ? { kind: "disabled", reason: refusal.reason }
     : spec.otherwise;
 }

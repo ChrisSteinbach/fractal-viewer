@@ -324,6 +324,20 @@ export function glassFormula(
   };
 }
 
+/** What Glass draws: exact clear balls, a formula family through its own
+ * estimator, or a skin grown on the points of a system of maps. */
+export type GlassSubject = "exact" | "points" | GlassFamily;
+
+/** Null when the document's subject block is invalid: Glass refuses it. */
+export function glassSubject(state: AppState): GlassSubject | null {
+  if (glassUsesExactSpheres(state.sphereInversion)) return "exact";
+  try {
+    return glassFamily(state) ?? "points";
+  } catch {
+    return null;
+  }
+}
+
 /** Which renderer colors a Glass document, and with what. Exact sphere
  * inversion is clear and has no coloring. Refused subjects have neither. */
 export type GlassColorRoute =
@@ -332,18 +346,14 @@ export type GlassColorRoute =
   | { subject: "points"; coloring: GlassColoring };
 
 export function glassColorRoute(state: AppState): GlassColorRoute | null {
-  if (glassUsesExactSpheres(state.sphereInversion)) return { subject: "exact" };
-  let family: GlassFamily | null;
-  try {
-    family = glassFamily(state);
-  } catch {
-    return null;
-  }
-  return family
-    ? {
-        subject: "formula",
-        family,
-        coloring: glassFormulaColoring(state, family),
-      }
-    : { subject: "points", coloring: glassPointColoring(state) };
+  const subject = glassSubject(state);
+  if (subject === null) return null;
+  if (subject === "exact") return { subject };
+  if (subject === "points")
+    return { subject, coloring: glassPointColoring(state) };
+  return {
+    subject: "formula",
+    family: subject,
+    coloring: glassFormulaColoring(state, subject),
+  };
 }

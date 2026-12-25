@@ -8,8 +8,8 @@ import type { Preset } from "../fractal/presets";
 import type { GlassSettings } from "../fractal/glass";
 import indexHtml from "./index.html?raw";
 
-/** Glass's Scene color in the panel: which editor shows for which subject,
- * and how a Clear or exact scene keeps it dormant (docs/panel-ia.md). */
+/** Glass's part of the panel, driven through the real markup
+ * (docs/panel-ia.md). */
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");
 
 afterEach(async () => {
@@ -158,5 +158,57 @@ describe("Glass Scene color panel", () => {
     });
     expect(byId<HTMLSelectElement>("glassOrbitPalette").value).toBe("ember");
     expect(byId("glassColorSpeedLabel").textContent).toBe("25%");
+  });
+});
+
+describe("Glass in the panel", () => {
+  it("shows its section and status line in Glass only", () => {
+    const ui = panel(glass("swirl"));
+    expect(hidden("glassSection")).toBe(false);
+    expect(hidden("glassStatus")).toBe(false);
+    ui.updateLabels(setRenderMode(glass("swirl"), "points"));
+    expect(hidden("glassSection")).toBe(true);
+    expect(hidden("glassStatus")).toBe(true);
+  });
+
+  it("offers touch turning for a 4D scene and not for a flat one", () => {
+    const ui = panel(glass("tesseract"));
+    expect(hidden("glassTouchTurnRow")).toBe(false);
+    ui.updateLabels(glass("swirl"));
+    expect(hidden("glassTouchTurnRow")).toBe(true);
+  });
+
+  it("shows exact glass as Clear, whatever look a rounded scene left", () => {
+    const ui = panel(glass("glassPearls", { look: "sealed" }));
+    const look = byId<HTMLSelectElement>("glassLook");
+    expect(look.value).toBe("clear");
+    expect(look.disabled).toBe(true);
+    expect(look.getAttribute("aria-describedby")).toBe("glassExactNote");
+    expect(hidden("glassExactNote")).toBe(false);
+    expect(hidden("roundedGlassControls")).toBe(true);
+    ui.updateLabels(glass("swirl", { look: "sealed" }));
+    expect(look.value).toBe("sealed");
+    expect(look.disabled).toBe(false);
+    expect(hidden("roundedGlassControls")).toBe(false);
+  });
+
+  it("keeps a refused mode button in reach, with its reason", () => {
+    const ui = panel(initialState(true));
+    ui.glass.setEligibility("Glass needs WebGPU.");
+    const button = byId<HTMLButtonElement>("modeGlassBtn");
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.title).toBe("Glass needs WebGPU.");
+    ui.glass.setEligibility(null);
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    expect(button.title).toBe("Render the fractal in glass");
+  });
+
+  it("keeps the floor's Glass timing when the exact session reports its kind", () => {
+    const ui = panel(glass("glassPearls4"));
+    ui.setSurfaceSessionKind("sphereInversion");
+    expect(byId("floorViewHint").textContent).toBe(
+      "Turning the floor on or off restarts the glass.",
+    );
   });
 });

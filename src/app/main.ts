@@ -988,7 +988,7 @@ async function main(): Promise<void> {
     const available =
       glassAdapterAvailable && (!exact || surfaceComputeAvailable());
     const reason = available ? glassDoorReason : GLASS_WEBGPU_REASON;
-    ui.setGlassEligibility(reason);
+    ui.glass.setEligibility(reason);
     return reason;
   }
 
@@ -10092,7 +10092,7 @@ async function main(): Promise<void> {
       // percent must not greet the next one. Neither must its backend
       // detail token.
       ui.setSurfaceProgress(null);
-      if (surfacePresentationMode === "glass") ui.setGlassProgress("");
+      if (surfacePresentationMode === "glass") ui.glass.setProgress("");
       surfaceWebglDetailToken = null;
       // A grid still building for this session is nobody's business once the
       // session ends — drop it so its late arrival can't touch the next
@@ -10359,13 +10359,13 @@ async function main(): Promise<void> {
       notifyRenderSignal();
     },
     clearNotes: () => {
-      ui.setGlassProgress("");
-      ui.setGlassZoomLimited(false);
+      ui.glass.setProgress("");
+      ui.glass.setZoomLimited(false);
     },
     resetProgress: () => {
       renderComplete.glass = false;
       renderCoverage.glass = 0;
-      ui.setGlassProgress("Preparing Glass…");
+      ui.glass.setProgress("Preparing Glass…");
     },
     onFirstFrame: () => applyPendingThumbnailPatches("glass"),
   });
@@ -10479,7 +10479,7 @@ async function main(): Promise<void> {
         backgroundImage,
       );
       const { backgroundImage: image, ...frameSettings } = picture.frame;
-      ui.setGlassZoomLimited(
+      ui.glass.setZoomLimited(
         !picture.formula &&
           picture.settings.look === "sealed" &&
           glassCoreZoom(picture.ball.extent, orbit.target, camera) >
@@ -10537,14 +10537,14 @@ async function main(): Promise<void> {
     const label = device.gpu.software
       ? "Glass · WebGPU (software)"
       : "Glass · WebGPU";
-    if (moving) ui.setGlassProgress(`${label} · preview`);
+    if (moving) ui.glass.setProgress(`${label} · preview`);
     flight.drawing = device
       .render(render, {
         samples: moving ? 1 : GLASS_SAMPLES,
         cancelled,
         progress: (done, total) => {
           if (!moving && !cancelled())
-            ui.setGlassProgress(
+            ui.glass.setProgress(
               `${label} · ${String(done)}/${String(total)} samples`,
               done / total,
             );
@@ -14571,7 +14571,7 @@ async function main(): Promise<void> {
       surfaceSessionIs4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     touchTurnsFourD: () =>
-      state.renderMode === "glass" && ui.glassTouchTurnsFourD(),
+      state.renderMode === "glass" && ui.glass.touchTurnsFourD(),
     onFourDRotate: ({ xw, yw, zw }) => {
       const acceptsRotor =
         state.renderMode === "points" ||
@@ -15118,7 +15118,7 @@ async function main(): Promise<void> {
       const preview = surfaceComputePreviewProgress;
       const fraction = preview ?? surfaceComputeSettleProgress;
       if (surfacePresentationMode === "glass") {
-        ui.setGlassProgress(
+        ui.glass.setProgress(
           fraction === null
             ? surfaceSettled
               ? ""
