@@ -372,7 +372,8 @@ they say more.
   groups of lattice columns. The trace pipeline key distinguishes
   secondary normal footprints. A finished picture can go on to more samples
   (`resume`) and is shown on its way (`refined`); `placeAt` tells which place a
-  pixel shows, by the same trace kernel.
+  pixel shows, by the same trace kernel. A trap with a mesh shape brings its
+  baked distances (`meshView`), in one texture until another shape is chosen.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   The fit cache also holds both point ramps, measured on the fit cloud, so
@@ -398,6 +399,9 @@ they say more.
   skin rebuild key. Exact sphere inversion enters the Surface compute
   session under the Glass mode. `glassColorRoute` names what a Glass scene
   colors by (exact, formula or points); the panel and the legend read it.
+  `glassFamily` throws the reason where a chain twist or a shape trap leaves a
+  forward formula without an estimator, as it does for a broken block: grown
+  on points the scene would be another object.
 - `glass-color.ts` — ONE DEFINITION of a Glass scene's colors, read by the
   picture's palette and by the legend, so the two cannot drift. Formula
   scenes take Surface's source and tables: one forward slot for the

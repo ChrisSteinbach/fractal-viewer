@@ -22,6 +22,11 @@ import {
   glassCamera,
 } from "../../fractal/glass-optics";
 import { PRESET_VIEWS, type Preset } from "../../fractal/presets";
+import {
+  ORBIT_RING_SHAPE,
+  STAR_PRISM_SHAPE,
+  type ShapeSpec,
+} from "../../fractal/shapes";
 import type { Vec3 } from "../../fractal/types";
 import { lightFrom } from "../../fractal/vec";
 import {
@@ -37,7 +42,14 @@ import { packGlassParams } from "../../fractal/glass-gpu";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
-import { initialState, setGlass, systemIsNonFlat } from "../state";
+import {
+  initialState,
+  setChainTwist,
+  setGlass,
+  setShapeTrap,
+  systemIsNonFlat,
+  type AppState,
+} from "../state";
 import { glassPointColor } from "../glass-view";
 
 interface View {
@@ -129,8 +141,9 @@ export function glassScene(
   width: number,
   height: number,
   software: boolean,
+  edit = (state: AppState): AppState => state,
 ): GlassPicture {
-  const state = presetLoadState(initialState(true), key);
+  const state = edit(presetLoadState(initialState(true), key));
   const family = glassFamily(state);
   const formula = family ? glassFormula(state, family) : undefined;
   const system = glassPresetSystem(key);
@@ -359,6 +372,51 @@ export const GLASS_FORMULA_FIXTURES = [
   ["sphereInv4", "inversionVault4"],
 ] as const satisfies readonly [string, Preset][];
 
+const trapped =
+  (shape: ShapeSpec, geometry: boolean) =>
+  (state: AppState): AppState => ({
+    ...setShapeTrap(state, { shape, scale: 0.8, geometry }),
+    surface: {
+      ...state.surface,
+      colorSource: geometry ? "transform" : "shapeTrap",
+    },
+  });
+
+/** Forward formulas with what a scene may give them: a twist between the
+ * links, or a trap that is part of the object or only its color. The ring is
+ * analytic, and the star a mesh, whose distances come out of a texture. */
+export const GLASS_FORWARD_FIXTURES: readonly (readonly [
+  string,
+  Preset,
+  (state: AppState) => AppState,
+])[] = [
+  [
+    "twist",
+    "mandelboxClassic",
+    (state) =>
+      setChainTwist(state, { rotation: [0.2, 0.1, 0], offset: [0.05, 0, 0] }),
+  ],
+  [
+    "twist in W",
+    "mandelboxBrick",
+    (state) =>
+      setChainTwist(state, {
+        rotation: [0.1, 0, 0],
+        w: { rotation: { xw: 0.2 }, offset: 0.05 },
+      }),
+  ],
+  [
+    "twist",
+    "mandelbulbClassic",
+    (state) => setChainTwist(state, { rotation: [0.2, 0.1, 0] }),
+  ],
+  ["ring geometry", "mandelboxClassic", trapped(ORBIT_RING_SHAPE, true)],
+  ["star geometry", "mandelboxBrick", trapped(STAR_PRISM_SHAPE, true)],
+  ["star color", "mandelboxClassic", trapped(STAR_PRISM_SHAPE, false)],
+  ["ring color", "mandelboxBrick", trapped(ORBIT_RING_SHAPE, false)],
+  ["star color", "mandelbulbClassic", trapped(STAR_PRISM_SHAPE, false)],
+];
+
 export async function glassFillTimes(
   engine: GlassCompute,
   key: Preset,
@@ -376,8 +434,8 @@ export async function glassFillTimes(
       true,
     );
     const cells = gpu.buffer("formula probe cells", size ** 3 * 4);
-    const bindings = glassFormulaBindings(gpu, formula, picture.pose);
-    await fillGlassFormula(gpu, formula, uniform, cells, bindings, size);
+    const { skin } = glassFormulaBindings(gpu, formula, picture.pose);
+    await fillGlassFormula(gpu, formula, uniform, cells, skin, size);
     await gpu.device.queue.onSubmittedWorkDone();
     const times = [];
     for (const skip of [true, false]) {
@@ -389,7 +447,7 @@ export async function glassFillTimes(
           formula,
           uniform,
           cells,
-          bindings,
+          skin,
           size,
           undefined,
           skip,

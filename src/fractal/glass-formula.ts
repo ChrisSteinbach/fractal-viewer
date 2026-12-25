@@ -42,6 +42,8 @@ export interface GlassEstimator {
   stepScale: number;
   distance: (p: Vec3) => number;
   lattice?: { pose: GlassPose; distance: (q: Vec4) => number };
+  /** The palette coordinate of a shape trap that colors the skin. */
+  trap?: (p: Vec3) => number;
 }
 
 const BLOCK_REACH = Math.sqrt(3) * 3.5 + 2;
@@ -336,19 +338,19 @@ export function glassFormulaKernels(
   trap: ResolvedShapeTrap | null,
   sphereInversionShape?: SurfaceGpuKernelOptions["sphereInversionShape"],
 ) {
-  const options: SurfaceGpuKernelOptions = {
-    core: family,
-    mode: "eval",
-    width: 4,
-    workgroupSize: 64,
-    sharedFrontier: false,
-    bnbStage2: false,
-    glassField: true,
-    shapeTrap: trap?.spec,
-    shapeTrapGeometry: trap,
-    sphereInversionShape,
-  };
-  const library = () => surfaceDeKernelWgsl(options);
+  const library = (used: ResolvedShapeTrap | null) =>
+    surfaceDeKernelWgsl({
+      core: family,
+      mode: "eval",
+      width: 4,
+      workgroupSize: 64,
+      sharedFrontier: false,
+      bnbStage2: false,
+      glassField: true,
+      shapeTrap: used?.spec,
+      shapeTrapGeometry: used,
+      sphereInversionShape,
+    });
   return {
     family,
     program: JSON.stringify([
@@ -362,7 +364,7 @@ export function glassFormulaKernels(
     ]),
     fill: () =>
       GLASS_PARAMS +
-      library() +
+      library(trap) +
       /* wgsl */ `
 @group(0) @binding(0) var<uniform> P0: GlassParams;
 
@@ -379,8 +381,10 @@ fn seedLabel(p: vec3f) -> u32 {
 }
 ` +
       (family === "escape4" ? ESCAPE_LATTICE : SLICE_SEEDS),
+    // The inclusion takes its colors from the skin's volume, so a trap that is
+    // only a color stays out of it.
     core: () =>
-      library() +
+      library(trap?.geometry ? trap : null) +
       GLASS_CORE_SHADE +
       /* wgsl */ `
 fn coreRadiance(o: vec3f, r: vec3f, limit: f32) -> vec4f {

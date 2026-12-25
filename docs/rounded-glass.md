@@ -105,6 +105,52 @@ for the Vaults (see Scene color). Sealed uses the native march and a pixel-scale
 inside the coating. The point coverage grid and its 8× close-up limit apply
 to the map presets.
 
+### Chain twist and shape traps
+
+An escape-time chain takes all of the scene's chain twist, in 3D and 4D, and a
+Mandelbulb takes its 3D rows. Both take a shape trap as the source of their
+color, and a chain of conformal folds takes it as a part of the object too.
+Glass reads the same document fields through the same builders and kernels as
+Surface.
+
+A trap that is neither a part of the object nor the chosen color stays out of
+the kernel and out of the shape key. It costs nothing, and moving it redraws
+nothing.
+
+Six of the trap shapes (star, faceted crystal, heart, trefoil, moon and
+snowflake) have no formula. Their baked distances are in a texture that Surface
+reads too (`meshSdfTexture`), and the fill binds it. Sealed's core binds it only
+where the trap is a part of the object, because the core takes its color from
+the skin's labels.
+
+**What no formula can draw is refused.** No estimator has a twist and a trap at
+once, a trap as geometry on a Mandelbulb or a power chain, or a turn through W
+on a Mandelbulb. Glass then gives Surface's reason (`glassForwardRefusal`).
+Grown on the points of its maps, such a scene would be another object.
+
+Up to December 25, 2026, it was. The twist reached the routing in the place of
+the Menger carve, a block with the same fields, so nothing warned. A twisted
+Mandelbox came out as eight small cubes grown on points, and a twisted
+Mandelbulb as nothing. The six mesh shapes ended in a shader error and a return
+to Points. Now every caller names the parts of the scene
+(`surfaceEligibilityOf`).
+
+**Checks.** `npm run bench:gpu -- --glass-only` has eight rows for this, on
+Mandelbox, Mandelbox Brick (4D) and Mandelbulb: a twist on each, through W in
+4D; a ring and a star as geometry; a star and a ring as color. Like the other
+formula rows they compare which sites get a seed, and its cost, with the CPU
+estimator. On the RX 7900 XTX and in SwiftShader no site differed, and no
+row's mean cost by more than 0.000005 (limit 0.0001).
+
+The three color rows also compare every seed's place in the palette. An orbit
+that starts inside the object is chaotic, so its place is noise, and only sites
+with a cost count: those outside. On December 25, 2026 none was off by more than
+one entry on Mandelbox, and 0.04% on Mandelbulb, on both devices (limit 1%). In
+4D a site inside the object has a cost as well, its distance from the slice.
+There 6.6% were off on the card and 6.1% in SwiftShader (limit 15%). A trap that
+was 1.25 times too large, moved by 0.2, turned by 0.5 radians or faded by 0.1
+gave at least 26% on Mandelbox, 5% on Mandelbulb and 24% in 4D.
+
 ### Formula fill times
 
 RX 7900 XTX, Chrome on the real adapter, quiet GPU baseline. Each entry is

@@ -6173,7 +6173,7 @@ fn rootHides(j: u32, depth: u32) -> bool {
     ...(condensationShapes ? shapeSpecsMeshIds(condensationShapes) : []),
   ];
   const meshIds = [
-    ...(shapeTrap && (mode === "shade" || shapeTrapGeometry)
+    ...(shapeTrap && (mode === "shade" || shapeTrapGeometry || opts.glassField)
       ? shapeMeshIds(shapeTrap)
       : []),
     ...(condensationShapes ? shapeSpecsMeshIds(condensationShapes) : []),

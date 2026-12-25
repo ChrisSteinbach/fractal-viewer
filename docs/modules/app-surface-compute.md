@@ -208,7 +208,10 @@ they say more.
   document in, `{status, note, kind}` out — the routing across
   the five analyzers TESTABLE instead of an untestable closure inside
   `main()`; `refreshSurfaceEligibility` is one call into this plus the ui
-  write, every decision leaf pinned over the shipped presets. `kind`
+  write, every decision leaf pinned over the shipped presets. Callers go
+  through `surfaceEligibilityOf`, which takes the parts of the document by
+  name: a chain twist and a Menger carve have the same fields, and in a list of
+  twelve arguments Glass once handed one over as the other. `kind`
   exists so `surfaceSession.start`'s own re-derivation can one day consume
   the one shared answer; it does not yet. `surface-block-leg.ts` reads it
   per sample of a block leg. `surfaceComputePreferred` is the plain-IFS

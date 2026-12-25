@@ -328,7 +328,8 @@ they say more.
   as point offers. Escape-time 4D samples a fixed object-space lattice
   and projects the columns crossing the live slice band. Other families
   sample the slice directly. CPU and WGSL share the costs and bounds.
-  Sealed uses the native formula for the first inclusion hit. The 4D
+  Sealed uses the native formula for the first inclusion hit; a trap that
+  only colors the skin is left out of that kernel. The 4D
   escape and sphairahedron families filter secondary normals. See
   `docs/rounded-glass.md` for shimmer and fill costs.
 - `glass-optics.ts` — the light's reference: camera, cubic crossing and

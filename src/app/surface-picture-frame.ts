@@ -79,7 +79,7 @@ import type {
   SurfaceComputeSessionSystem,
 } from "./surface-compute";
 import {
-  deriveSurfaceEligibility,
+  surfaceEligibilityOf,
   type SurfaceEligibilityDocument,
   type SurfaceRouteKind,
 } from "./surface-eligibility";
@@ -99,20 +99,7 @@ type SurfaceDocument = SurfaceEligibilityDocument & { balloonEcho?: boolean };
 
 /** How Surface draws the scene with WebGPU, or null where it refuses to. */
 function surfaceRoute(scene: SurfaceDocument): SurfaceRouteKind | null {
-  const { kind } = deriveSurfaceEligibility(
-    scene.transforms,
-    scene.finalTransform ?? null,
-    scene.symmetry,
-    { computeAvailable: true },
-    scene.schedule ?? null,
-    scene.shapeTrap ?? null,
-    scene.tiling ?? null,
-    scene.condensationDepthBand,
-    scene.sphereInversion ?? null,
-    scene.chainTwist ?? null,
-    scene.mengerTwist ?? null,
-    scene.sphairahedron ?? null,
-  );
+  const { kind } = surfaceEligibilityOf(scene, { computeAvailable: true });
   // Neither has a ball that a balloon could be blown up around.
   const endless =
     kind === "sphairahedron" ||

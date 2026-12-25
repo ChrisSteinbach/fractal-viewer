@@ -6,15 +6,18 @@
 import {
   buildBulbDE,
   BULB_STEP_SCALE,
+  bulbShapeTrap,
   estimateBulbDistance,
 } from "../fractal/bulb-de";
 import {
   buildEscapeDE,
   ESCAPE_STEP_SCALE,
+  escapeShapeTrap,
   estimateEscapeDistance,
 } from "../fractal/escape-de";
 import {
   buildEscapeDE4,
+  escapeShapeTrap4,
   estimateEscapeDistance4,
 } from "../fractal/escape-de-4d";
 import { type GlassPose, type GlassBall } from "../fractal/glass";
@@ -29,7 +32,10 @@ import {
   estimateMengerDistance4,
 } from "../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../fractal/menger-twist";
+import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
+import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
 import type { ResolvedShapeTrap } from "../fractal/shape-trap";
+import { shapeMeshIds } from "../fractal/shapes";
 import {
   resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
@@ -83,11 +89,14 @@ import {
   type GlassColoring,
 } from "./glass-color";
 import type { AppState } from "./state";
-import { glassForwardCore } from "./surface-eligibility";
+import { glassForwardCore, glassForwardRefusal } from "./surface-eligibility";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 
 export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
   key: string;
+  /** Baked distances for the mesh shapes of a trap, and whether they are part
+   * of the object or only color it. */
+  meshes?: { atlas: MeshSdfAtlas; geometry: boolean };
   ball: GlassBall;
   fourD: boolean;
   palette: Vec3[];
@@ -96,9 +105,18 @@ export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
   oracle: (pose: GlassPose | null) => GlassEstimator;
 }
 
+/** The trap that a formula's skin shows: as a shape of its own, or as the
+ * chosen color. An authored trap that is neither costs nothing. */
+function trapInUse(state: AppState, family: GlassFamily) {
+  const trap = glassShapeTrap(state, family);
+  const colored = glassFormulaColorSource(state, family) === "shapeTrap";
+  return trap?.geometry || colored ? trap : null;
+}
+
 /** Preserve the formula families' subject precedence. A Surface refusal
  * on a point system is immaterial here, including nonlinear variations,
- * schedules, and noncontractive intermediate morphs. */
+ * schedules, and noncontractive intermediate morphs. A formula that its own
+ * twist or trap leaves without an estimator is refused like a broken block. */
 export function glassFamily(state: AppState): GlassFamily | null {
   if (state.sphereInversion) {
     const res = resolveSphereInversion(state.sphereInversion);
@@ -115,7 +133,10 @@ export function glassFamily(state: AppState): GlassFamily | null {
     if (!res.ok) throw new Error(res.reasons.join(". "));
     return res.construction.dim === 4 ? "sphaira4" : "sphaira";
   }
-  return glassForwardCore(state);
+  const core = glassForwardCore(state);
+  const refusal = core ? null : glassForwardRefusal(state);
+  if (refusal) throw new Error(refusal);
+  return core;
 }
 
 function view(pose: GlassPose | null) {
@@ -142,11 +163,14 @@ type Formula = Pick<GlassFormula, "maps" | "params"> & {
   stepScale: number;
   trap?: ResolvedShapeTrap | null;
   sphereInversionShape?: SurfaceGpuKernelOptions["sphereInversionShape"];
-} & ({ distance: (p: Vec3) => number } | { distance4: (p: Vec4) => number });
+} & (
+    | { distance: (p: Vec3) => number; trapAt?: (p: Vec3) => number }
+    | { distance4: (p: Vec4) => number; trapAt4?: (p: Vec4) => number }
+  );
 
 function formula(state: AppState, family: GlassFamily): Formula {
   const run = { itemCount: 1 };
-  const trap = glassShapeTrap(state, family);
+  const trap = trapInUse(state, family);
   const system = [
     state.transforms,
     state.finalTransform ?? null,
@@ -161,6 +185,7 @@ function formula(state: AppState, family: GlassFamily): Formula {
         stepScale: ESCAPE_STEP_SCALE,
         trap,
         distance: (p) => estimateEscapeDistance(de, p, undefined, trap),
+        trapAt: trap ? (p) => escapeShapeTrap(de, trap, p) : undefined,
         maps: packEscapeGpuMaps(de),
         params: () => packEscapeGpuParams(de, run, null, trap),
       };
@@ -172,6 +197,7 @@ function formula(state: AppState, family: GlassFamily): Formula {
         stepScale: ESCAPE_STEP_SCALE,
         trap,
         distance4: (p) => estimateEscapeDistance4(de, p, undefined, trap),
+        trapAt4: trap ? (p) => escapeShapeTrap4(de, trap, p) : undefined,
         maps: packEscape4GpuMaps(de),
         params: (p) => packEscape4GpuParams(de, view(p), run, null, trap),
       };
@@ -183,6 +209,7 @@ function formula(state: AppState, family: GlassFamily): Formula {
         stepScale: BULB_STEP_SCALE,
         trap,
         distance: (p) => estimateBulbDistance(de, p),
+        trapAt: trap ? (p) => bulbShapeTrap(de, trap, p) : undefined,
         params: () => packBulbGpuParams(de, run, null, trap),
       };
     }
@@ -279,6 +306,7 @@ export function glassFormula(
   const ball = { center, radius: f.radius, extent: f.radius };
   const color = glassFormulaColorSource(state, family);
   const palette = glassColoringPalette(glassFormulaColoring(state, family));
+  const meshIds = f.trap ? shapeMeshIds(f.trap.spec) : [];
   const key = JSON.stringify([
     family,
     state.transforms,
@@ -294,6 +322,9 @@ export function glassFormula(
   ]);
   return {
     key,
+    meshes: meshIds.length
+      ? { atlas: activeMeshSdfAtlas(meshIds), geometry: !!f.trap?.geometry }
+      : undefined,
     params: f.params,
     maps: f.maps,
     palette,
@@ -307,18 +338,30 @@ export function glassFormula(
     fourD: "distance4" in f,
     oracle(pose) {
       const { stepScale } = f;
-      if ("distance" in f) return { family, stepScale, distance: f.distance };
+      const colored = color === "shapeTrap";
+      if ("distance" in f) {
+        const { distance, trapAt: trap } = f;
+        return {
+          family,
+          stepScale,
+          distance,
+          trap: colored ? trap : undefined,
+        };
+      }
       if (!pose) throw new Error("Missing Glass slice pose.");
       const { rotor, slice: w0 } = pose;
       const inverse = rotor.map(
         (_, i) => rotor[(i % 4) * 4 + Math.floor(i / 4)],
       );
+      const intrinsic = (p: Vec3) => dielectricIntrinsicPoint(inverse, w0, p);
+      const { distance4, trapAt4 } = f;
       return {
         family,
         stepScale,
         lattice:
-          family === "escape4" ? { pose, distance: f.distance4 } : undefined,
-        distance: (p) => f.distance4(dielectricIntrinsicPoint(inverse, w0, p)),
+          family === "escape4" ? { pose, distance: distance4 } : undefined,
+        distance: (p) => distance4(intrinsic(p)),
+        trap: colored && trapAt4 ? (p) => trapAt4(intrinsic(p)) : undefined,
       };
     },
   };

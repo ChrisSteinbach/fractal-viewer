@@ -204,7 +204,7 @@ import { probeVariationSurface } from "./variation-surface-probe";
 import {
   MENGER_BALLOON_REFUSAL,
   chainTwistGate,
-  deriveSurfaceEligibility,
+  surfaceEligibilityOf,
   sphereInversionComputeOnlySubject,
   sphereInversionRenderModeRefusal,
   sphereInversionSessionRefusal,
@@ -8678,19 +8678,9 @@ async function main(): Promise<void> {
       // mid-session document changes can bypass the button. In particular a
       // scheduled document whose inverse analysis fails must never fall
       // through to an escape renderer that ignores B.
-      const sessionEligibility = deriveSurfaceEligibility(
-        state.transforms,
-        state.finalTransform ?? null,
-        state.symmetry,
+      const sessionEligibility = surfaceEligibilityOf(
+        exactGlass ? { ...state, shapeTrap: null, tiling: null } : state,
         { computeAvailable: surfaceComputeAvailable() },
-        state.schedule ?? null,
-        exactGlass ? null : (state.shapeTrap ?? null),
-        exactGlass ? null : (state.tiling ?? null),
-        state.condensationDepthBand,
-        state.sphereInversion ?? null,
-        state.chainTwist ?? null,
-        state.mengerTwist ?? null,
-        state.sphairahedron ?? null,
       );
       if (sessionEligibility.status === "ineligible") {
         refuseRenderer(
@@ -11355,19 +11345,9 @@ async function main(): Promise<void> {
     transforms: Transform[],
     finalTransform: Transform | null,
   ): SurfaceEligibilityResult {
-    return deriveSurfaceEligibility(
-      transforms,
-      finalTransform,
-      state.symmetry,
+    return surfaceEligibilityOf(
+      { ...state, transforms, finalTransform },
       { computeAvailable: surfaceComputeAvailable() },
-      state.schedule ?? null,
-      state.shapeTrap ?? null,
-      state.tiling ?? null,
-      state.condensationDepthBand,
-      state.sphereInversion ?? null,
-      state.chainTwist ?? null,
-      state.mengerTwist ?? null,
-      state.sphairahedron ?? null,
     );
   }
 

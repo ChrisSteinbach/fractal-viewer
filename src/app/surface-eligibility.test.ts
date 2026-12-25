@@ -49,6 +49,7 @@ import {
   surfaceComputePreferred,
   surfaceTakesMinutesOnWebgl,
   surfaceEligibilityHasRoute,
+  surfaceEligibilityOf,
 } from "./surface-eligibility";
 import type { SurfaceEligibilityDocument } from "./surface-eligibility";
 import { SURFACE_MAX_MAPS } from "./surface-material";
@@ -2416,6 +2417,18 @@ describe("the chain twist's routing", () => {
     const result = derive(mboxChain, { rotation: [Number.NaN, 0, 0] });
     expect(result.status).toBe("ineligible");
     expect(result.note).toContain("chain twist refused");
+  });
+
+  it("is never taken for a Menger carve, which has the same fields", () => {
+    const twist = { rotation: [0.3, 0, 0] } as const;
+    const document = { ...initialState(true), transforms: mboxChain };
+    const route = (block: "chainTwist" | "mengerTwist") =>
+      surfaceEligibilityOf(
+        { ...document, [block]: twist },
+        { computeAvailable: true },
+      ).kind;
+    expect(route("chainTwist")).toBe("escape");
+    expect(route("mengerTwist")).toBe("menger");
   });
 
   it("refuses a shape trap beside a live twist", () => {

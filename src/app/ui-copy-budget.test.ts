@@ -23,7 +23,7 @@ import {
 import { GEAR_SHAPE } from "../fractal/shapes";
 import { resolveTiling } from "../fractal/tiling";
 import type { Transform } from "../fractal/types";
-import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { surfaceEligibilityOf } from "./surface-eligibility";
 import { presetMorphHintCopy } from "./preset-morph-marks";
 import { surfaceLegForecastCopy } from "./surface-leg-verdict";
 import type { SurfaceLegForecast } from "./surface-leg-verdict";
@@ -362,20 +362,9 @@ function renderPanel(entry: WalkCase): void {
   ui.updateLabels(entry.state);
   // main.ts's refresh order, minus the parts that need a live renderer: the
   // Surface gate verdict, the transform list, then the selected editor.
-  const eligibility = deriveSurfaceEligibility(
-    entry.state.transforms,
-    entry.state.finalTransform ?? null,
-    entry.state.symmetry,
-    { computeAvailable: true },
-    entry.state.schedule ?? null,
-    entry.state.shapeTrap ?? null,
-    entry.state.tiling ?? null,
-    entry.state.condensationDepthBand,
-    entry.state.sphereInversion ?? null,
-    entry.state.chainTwist ?? null,
-    entry.state.mengerTwist ?? null,
-    entry.state.sphairahedron ?? null,
-  );
+  const eligibility = surfaceEligibilityOf(entry.state, {
+    computeAvailable: true,
+  });
   ui.setSurfaceEligibility(
     eligibility.status,
     eligibility.note,
