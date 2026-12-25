@@ -74,8 +74,13 @@ warning, on WebGPU, as the same picture as without them. `light`: Light Angle,
 Light Height, Ambient and Environment each change the picture and come back, last
 through a reload, and rest beside a reason in the studio and once no floor
 catches them. `backdrop`: the studio's sky and the scene's own, and Auto, which
-takes the palette that colors the glass, as Surface does. Record:
-`docs/rounded-glass.md`.
+takes the palette that colors the glass, as Surface does. `fog`: Fog and Tint on
+the scene's own floor and glass, resting in the studio. `focus`: Depth of Field,
+sharp where a click picked and blurred elsewhere, a click on the backdrop, Esc,
+the distance and the way back. `quality`: Refinement for the rounded skin and
+Antialiasing for exact spheres. `previews`: a drag with and without Quick
+previews. `fog`, `focus` and `quality` also compare Save PNG, a turn in Surface
+and a reload with the picture on screen. Record: `docs/rounded-glass.md`.
 
 The scene floor (built app): `node scripts/scene-floor.verify.mjs
 --mode=x11::0` (`--mode=sw` for SwiftShader behavior). In 3D (Menger Sponge)

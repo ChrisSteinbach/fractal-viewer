@@ -220,8 +220,16 @@ describe("Glass in the panel", () => {
       const rests = (ids: string[]) =>
         ids.map((id) => byId<HTMLInputElement>(id).disabled);
       const ui = panel(glass(preset));
+      const fog = ["fogSlider", "fogTintColor", "fogTintStrength"];
       expect(rests(backdrop)).toEqual([true, true]);
+      expect(rests(fog)).toEqual([true, true, true]);
       expect(byId("backgroundNote").textContent).toContain("its own sky");
+      // One reason for both, said once.
+      expect(hidden("fogNote")).toBe(true);
+      for (const id of fog)
+        expect(byId(id).getAttribute("aria-describedby")).toContain(
+          "backgroundNote",
+        );
       expect(hidden("surfaceRendererLightingGroup")).toBe(false);
       expect(rests(light)).toEqual([true, true, true, true]);
       expect(byId("surfaceLightingDisclosure").textContent).toContain(
@@ -237,8 +245,30 @@ describe("Glass in the panel", () => {
         groundPlane: true,
       });
       expect(rests(backdrop)).toEqual([false, false]);
+      expect(rests(fog)).toEqual([false, false, false]);
       expect(hidden("backgroundNote")).toBe(true);
       expect(rests(light)).toEqual([false, false, false, false]);
+    },
+  );
+
+  it.each<[string, Preset, Preset]>([
+    ["3D", "menger", "glassPearls"],
+    ["4D", "tesseract", "glassPearls4"],
+  ])(
+    "offers Surface's samples to exact glass and the skin's own to rounded glass in %s",
+    (_, rounded, exact) => {
+      const ui = panel(glass(rounded));
+      expect(hidden("rendererQualitySection")).toBe(false);
+      expect(hidden("surfaceQualityControls")).toBe(false);
+      expect(hidden("glassSamplesRow")).toBe(false);
+      expect(hidden("surfaceAntialiasRow")).toBe(true);
+      ui.updateLabels(glass(exact));
+      expect(hidden("glassSamplesRow")).toBe(true);
+      expect(hidden("surfaceAntialiasRow")).toBe(false);
+      expect(byId<HTMLInputElement>("fogSlider").disabled).toBe(false);
+      ui.updateLabels(setRenderMode(glass(rounded), "surface"));
+      expect(hidden("glassSamplesRow")).toBe(true);
+      expect(hidden("surfaceAntialiasRow")).toBe(false);
     },
   );
 

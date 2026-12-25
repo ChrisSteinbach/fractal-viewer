@@ -1,9 +1,13 @@
-/** Where Surface's Depth of Field is sharp: the click that picks a place, the
- * way back to the centre of the shape, and the distance to it. Renderer
- * authoring with document lifetime. Every Surface session kind reads it, in 3D
- * and 4D, and no other renderer does; an edit draws the picture again. The
- * distance is along the camera's view, so it changes with the camera while the
- * place stays where it is. See docs/panel-ia.md. */
+/** Where Depth of Field is sharp: the click that picks a place, the way back to
+ * the centre of the shape, and the distance to it. Renderer authoring with
+ * document lifetime. Every Surface session kind and Glass read it, in 3D and 4D,
+ * and no other renderer does; an edit draws the picture again. The distance is
+ * along the camera's view, so it changes with the camera while the place stays
+ * where it is. See docs/panel-ia.md. */
+import {
+  resolvePanelApplicability,
+  type PanelContext,
+} from "./panel-applicability";
 import {
   enhanceRangeWithNumber,
   type RangeNumberControl,
@@ -41,6 +45,8 @@ export const FOCUS_HINTS = {
 export const FOCUS_TIMING = {
   ordinary: "The blur switches at once. A new focus draws the picture again.",
   real: "Real light sees through a lens, so every change draws the picture again.",
+  glass:
+    "Glass is seen through a lens, so every change draws the picture again.",
 };
 
 export class SurfaceFocusControls {
@@ -104,19 +110,28 @@ export class SurfaceFocusControls {
     });
   }
 
-  /** Show the scene's own settings, as `real` light or the ordinary light draws
-   * them, of a shape that is `nonFlat` in 4D. */
+  /** Show the scene's own settings. `real` is whether real light draws it in
+   * Surface. */
   sync(
-    { surface: { depthOfField, focus } }: AppState,
+    { surface: { depthOfField, focus, realLight } }: AppState,
+    context: PanelContext,
     real: boolean,
-    nonFlat: boolean,
   ): void {
+    const applies = resolvePanelApplicability("depthOfField", context);
+    this.section.classList.toggle("hidden", applies.kind !== "enabled");
+    // Exact glass is blurred like Surface's ordinary light: once it is drawn.
+    const { glass } = context;
+    const rounded = glass !== null && glass.subject !== "exact";
     this.controls.classList.toggle("hidden", !depthOfField);
-    this.blurRow.classList.toggle("hidden", !real);
-    this.timing.textContent = real ? FOCUS_TIMING.real : FOCUS_TIMING.ordinary;
+    // The strength is Real light's. Rounded glass has that same lens, and takes
+    // the strength that a scene set for it.
+    const strength = rounded ? realLight !== undefined : real && !glass;
+    this.blurRow.classList.toggle("hidden", !strength);
+    this.timing.textContent =
+      FOCUS_TIMING[rounded ? "glass" : strength ? "real" : "ordinary"];
     this.centre.disabled = focus === undefined;
     this.picked = focus !== undefined;
-    this.nonFlat = nonFlat;
+    this.nonFlat = context.dimension === "nonFlat";
     this.tell();
   }
 

@@ -96,6 +96,8 @@ export class GlassPanel {
       look.removeAttribute("aria-describedby");
     }
     this.syncBackdrop(context);
+    this.show("surfaceAntialiasRow", applies("surfaceSamples"));
+    this.show("glassSamplesRow", applies("glassSamples"));
     this.show("glassColorSection", applies("glassColor"));
     this.syncPointColor(state, context);
     this.syncFormulaColor(state, context);

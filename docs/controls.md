@@ -753,8 +753,10 @@ morphs into place instead of snapping (see **Presets** below).
   trying on machines whose previews come out coarse, like a slow WebGPU
   stack; flipping it off mid-grind takes effect immediately). It is a
   **This browser**, remembered on this device and never carried by a shared
-  link. Beside it, **Antialiasing** selects 1, 2, 4, 8, or 16 samples per
-  pixel (default 8). This is a saved Surface render setting: changing it
+  link. Glass follows it too. Beside it, **Antialiasing** selects 1, 2, 4, 8, or
+  16 samples per
+  pixel (default 8), in Surface and in exact sphere-inversion Glass. This is a
+  saved Surface render setting: changing it
   cancels and restarts the parked view's refinement, and Save PNG uses the
   same count. Moving previews and offline video frames remain one sample so
   the interactive and frame-sequence costs do not multiply. The diagnostic
@@ -842,7 +844,8 @@ morphs into place instead of snapping (see **Presets** below).
   light of its own, so the rows rest there beside the reason, as they do in Glass
   where nothing would catch the light. Real light and authored lights are for
   Surface, and Glass draws a scene that has them in the ordinary light.
-  Surface's separate **Depth** section has a **Depth of Field** checkbox, off by
+  In Surface and Glass a separate **Depth** section has a **Depth of Field**
+  checkbox, off by
   default. It keeps one place sharp and blurs what is nearer or further, like a
   camera. At first that is the centre of the shape. **Pick focus** waits for a
   click or a tap on the picture and makes that place sharp; the view can still be
@@ -851,7 +854,10 @@ morphs into place instead of snapping (see **Presets** below).
   place stays where it is while the camera moves. In 4D the shape turns through it.
   With **Real light** on, the picture is seen through a real lens: soft edges show
   what is behind them, and **Blur** sets how strong it is. 1.2% is as much as
-  without Real light, and from 3% on it looks like a close-up of something small. A
+  without Real light, and from 3% on it looks like a close-up of something small.
+  Glass is seen through such a lens too, so what shows in and through it blurs by
+  its own distance, and it takes the **Blur** of a scene that has Real light. Exact
+  sphere-inversion Glass blurs like Surface's ordinary light. A
   continuous-motion Timeline block moves the focus from one keyframe's place to the
   next one's. In the ordinary light the checkbox acts at once, because it blurs the
   finished picture; a new focus, and every change in Real light, draws the picture
@@ -1929,7 +1935,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   fog-bearing depth styles (Depth Fade and Aerial Haze), the ◆ Solid render
   (which grew true depth fog with this control, so solids read a touch
   hazier than they once did), every ◈ Surface tracer (the 4D slice
-  included), and the balloon echo's fade horizon above. The ✺ Flame render
+  included), ◇ Glass with **This scene’s own** surroundings, where it lies on the
+  floor and over the glass, and the balloon echo's fade horizon above. Glass's
+  studio has its own sky and no fog. The ✺ Flame render
   is a 2D exposure with no depth to fog, and the 4D projection's **Depth
   fade** option is a brightness fade rather than fog, so those main render
   paths stay untouched. When Balloon is on in Points, **Fog** remains live
@@ -2458,8 +2466,8 @@ Surface or a map exceeds the generator's variation capacity.
 - **Thickness** starts at 8% of the fitted radius, or 9% for Sealed. **Smoothness** starts at
   45%. At 100%, the blur has a standard deviation of one tenth of the fitted radius.
 - **Surroundings** starts with a checkered studio floor and sky. **This
-  scene’s own** uses the authored backdrop, the light of the **Lighting**
-  section and the scene's one floor, which
+  scene’s own** uses the authored backdrop with its **Fog** and **Tint**, the
+  light of the **Lighting** section and the scene's one floor, which
   the **Floor** section after Glass's own edits: the same floor Solid and
   Surface show. With the studio, those controls stay visible but disabled
   beside the reason, and changing the look never changes either choice.
@@ -2469,6 +2477,15 @@ Surface or a map exceeds the generator's variation capacity.
   or enable **One-finger drag turns in 4D** in View on touch. The W slider
   cuts through the coating at the same plane as Surface. Glass has its own
   thickness in all four dimensions.
+- **Depth of Field** in the **Depth** section keeps one place sharp, the one that
+  **Pick focus** and a click on the picture choose: on the glass, or on the floor.
+  It works in the studio as well.
+- **Refinement** in the **Quality** section sets how finely a picture at rest is
+  drawn: 16, 32, 64 (the usual), 128 or 256 samples per pixel. More take longer
+  and leave less grain in the glass. The picture shows while it refines, and Save
+  PNG uses the same number. Without **Quick previews** the last picture stays until
+  the view stands still. Exact sphere-inversion Glass has Surface's
+  **Antialiasing** there instead.
 - Sealed adds detail around the visible fractal after a close-up settles.
   The Glass section shows a notice when zoom passes its 8× detail limit.
 - Automatic motion pauses in Glass so the view can refine after a move.

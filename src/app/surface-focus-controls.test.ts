@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { pentatope } from "../fractal/presets";
 import indexHtml from "./index.html?raw";
-import { initialState } from "./state";
+import { presetLoadState } from "./preset-load";
+import { initialState, setRenderMode } from "./state";
 import type { AppState, SurfaceParams } from "./state";
 import { FOCUS_HINTS, FOCUS_TIMING } from "./surface-focus-controls";
 import { Ui, type UiHandlers } from "./ui";
@@ -97,6 +98,41 @@ describe("the panel's focus controls", () => {
     expect(text("surfaceLensBlurLabel")).toBe("4%");
     expect(text("surfaceDepthTiming")).toBe(FOCUS_TIMING.real);
   });
+
+  it.each([
+    ["3D", "menger", "glassPearls"],
+    ["4D", "tesseract", "glassPearls4"],
+  ] as const)(
+    "tell of rounded glass that it has a lens, and of exact glass that it has none, in %s",
+    (_, rounded, exact) => {
+      const { ui } = panel();
+      const glass = (preset: typeof rounded | typeof exact, blur?: number) => {
+        const state = presetLoadState(initialState(true), preset);
+        ui.updateLabels({
+          ...setRenderMode(state, "glass"),
+          surface: {
+            ...state.surface,
+            depthOfField: true,
+            realLight: blur === undefined ? undefined : { blur },
+          },
+        });
+        expect(hidden("surfaceDepthSection")).toBe(false);
+        expect(hidden("surfaceFocusControls")).toBe(false);
+      };
+
+      glass(rounded);
+      expect(text("surfaceDepthTiming")).toBe(FOCUS_TIMING.glass);
+      expect(hidden("surfaceLensBlurRow")).toBe(true);
+      // The strength that the scene's Real light has.
+      glass(rounded, 0.03);
+      expect(hidden("surfaceLensBlurRow")).toBe(false);
+      expect(text("surfaceDepthTiming")).toBe(FOCUS_TIMING.glass);
+
+      glass(exact, 0.03);
+      expect(text("surfaceDepthTiming")).toBe(FOCUS_TIMING.ordinary);
+      expect(hidden("surfaceLensBlurRow")).toBe(true);
+    },
+  );
 
   it("say what is sharp, in 3D and in 4D", () => {
     const { ui } = panel();

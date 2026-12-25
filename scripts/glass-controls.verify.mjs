@@ -11,16 +11,17 @@
  * scripts/out/glass-controls/.
  */
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { gateArgs } from "./lib/gate-args.mjs";
-import { set } from "./lib/page-controls.mjs";
+import { documentNow, set } from "./lib/page-controls.mjs";
 import {
   captureScene,
   compareFrames,
   loadPreset,
   openApp,
   openPanelSection,
+  savePng,
   TOAST_RECORDER,
   waitDocument,
 } from "./lib/sphere-inversion-gate.mjs";
@@ -28,6 +29,7 @@ import {
   launchSurfaceBrowser,
   pollSurfaceState,
 } from "./lib/surface-browser-runner.mjs";
+import { pickFocus, squareAround } from "./lib/surface-focus-gate.mjs";
 
 const args = gateArgs(["url", "mode", "timeout", "only"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
@@ -43,23 +45,36 @@ mkdirSync(out, { recursive: true });
 const browser = await launchSurfaceBrowser(mode);
 const blank = await (await browser.newContext()).newPage();
 
-/** A page of its own on one scene, and what the checks do with it. */
-async function open(preset, { glass = true } = {}) {
-  const { page, errors, context } = await openApp(browser, {
-    url,
-    query: "glassstate&surfacesamples=1",
-    contextOptions: { viewport: { width: 640, height: 360 } },
-    initScripts: [[TOAST_RECORDER]],
+/** The page darkens the edges of the view, and all of it under an open panel. A
+ * saved picture has none of that. */
+const UNDIMMED = () =>
+  addEventListener("DOMContentLoaded", () => {
+    const style = document.createElement("style");
+    style.textContent = "#vignette, #backdrop { display: none !important }";
+    document.head.append(style);
   });
-  const openPanel = async () => {
+
+/** A page of its own on one scene, and what the checks do with it. */
+async function open(preset, { antialias = false } = {}) {
+  const { page, errors, context, consoleLines } = await openApp(browser, {
+    url,
+    // One sample a pixel is enough of exact glass, except for its own check.
+    query: antialias ? "glassstate" : "glassstate&surfacesamples=1",
+    // As on a phone, the open panel lies over the view without moving it.
+    contextOptions: { viewport: { width: 640, height: 360 } },
+    initScripts: [[TOAST_RECORDER], [UNDIMMED]],
+  });
+  const openPanel = async (open = true) => {
     const menu = page.locator("#menuToggle");
-    if ((await menu.getAttribute("aria-label")) === "Open controls")
-      await menu.click();
+    const now = open ? "Open controls" : "Close controls";
+    if ((await menu.getAttribute("aria-label")) === now) await menu.click();
   };
   await openPanel();
   await loadPreset(page, preset);
   const app = {
     page,
+    preset,
+    openPanel,
     /** Wait for the finished picture of the scene as it is now. */
     async settle() {
       const end = Date.now() + timeout;
@@ -129,6 +144,20 @@ async function open(preset, { glass = true } = {}) {
         await page.waitForTimeout(100);
       }
     },
+    /** Save PNG at the size of the view. */
+    async saved(name) {
+      await openPanel();
+      const { bytes } = await savePng(page, consoleLines, 1, timeout);
+      writeFileSync(`${out}/${preset}-${name}.png`, bytes);
+      return bytes;
+    },
+    /** Click what is to be sharp, and what the panel says then. */
+    async pick(place) {
+      await openPanel();
+      const said = await pickFocus(page, place);
+      await openPanel();
+      return said;
+    },
     async mode(name) {
       await page.click(`#mode${name}Btn`);
       await page.waitForFunction(
@@ -142,10 +171,7 @@ async function open(preset, { glass = true } = {}) {
       await context.close();
     },
   };
-  if (
-    glass &&
-    (await page.getAttribute("#modeGlassBtn", "aria-pressed")) !== "true"
-  )
+  if ((await page.getAttribute("#modeGlassBtn", "aria-pressed")) !== "true")
     await app.mode("Glass");
   return app;
 }
@@ -156,6 +182,50 @@ const same = async (a, b) => {
 };
 /** Mean difference over the picture, of 255. */
 const moved = async (a, b) => (await compareFrames(blank, a, b)).meanDiff;
+
+/** The same over a square around a place in it, from 0 to 1 across and down. */
+const SQUARE = 31;
+const movedAt = async (place, a, b) =>
+  moved(
+    await squareAround(blank, a, place, SQUARE),
+    await squareAround(blank, b, place, SQUARE),
+  );
+
+/** Mean difference between neighboring pixels, of 255: the edges in a picture
+ * and its grain. With `around`, the place near that one, from 0 to 1 across
+ * and down, whose square has the most. */
+const roughness = (png, around) =>
+  blank.evaluate(
+    async ([b64, around, side]) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const { width, height } = image;
+      const g = new OffscreenCanvas(width, height).getContext("2d");
+      g.drawImage(image, 0, 0);
+      const { data } = g.getImageData(0, 0, width, height);
+      const step = (x, y) => {
+        const i = 4 * (y * width + x);
+        return Math.abs(data[i + 1] - data[i + 5]);
+      };
+      const over = (left, top, w, h) => {
+        let sum = 0;
+        for (let y = top; y < top + h; y++)
+          for (let x = left; x < left + w; x++) sum += step(x, y);
+        return sum / (w * h);
+      };
+      if (!around) return over(0, 0, width - 1, height);
+      const [x, y] = [around[0] * width, around[1] * height].map(Math.floor);
+      let best = null;
+      for (let dx = -40; dx <= 40; dx += 4) {
+        const rough = over(x + dx - (side >> 1), y - (side >> 1), side, side);
+        if (!best || rough > best.rough)
+          best = { rough, place: [(x + dx + 0.5) / width, around[1]] };
+      }
+      return best.place;
+    },
+    [png.toString("base64"), around, SQUARE],
+  );
 
 /** The sky's color in the picture's top left corner. */
 const corner = (png) =>
@@ -177,6 +247,21 @@ async function each(presets, run) {
       while (list.length) await run(list.shift());
     }),
   );
+}
+
+/** That a picture is still there in Save PNG, after a turn in Surface, and in
+ * a page that loads the scene anew. */
+async function lasts(app, name, picture) {
+  const by = async (what, png) => {
+    const off = await moved(picture, png);
+    assert(off < 1, `${app.preset}: ${name} ${what}: ${off}`);
+  };
+  await by("in Save PNG", await app.saved(`${name}-saved`));
+  await app.mode("Surface");
+  await app.mode("Glass");
+  await by("after Surface", await app.picture(`${name}-after-surface`));
+  await app.reload();
+  await by("after a reload", await app.picture(`${name}-reloaded`));
 }
 
 /** A skin grown on points and exact spheres, 3D and 4D. */
@@ -285,6 +370,161 @@ const checks = {
       await app.reload();
       const reloaded = await corner(await app.picture("sky-reloaded"));
       assert(near(reloaded, await corner(custom)), `${preset}: ${reloaded}`);
+      await app.close();
+    });
+  },
+
+  /** Fog and its tint: on the floor and over the glass. The studio has a haze
+   * of its own instead. */
+  async fog() {
+    const ids = ["fogSlider", "fogTintColor", "fogTintStrength"];
+    await each(SCENES, async (preset) => {
+      const app = await open(preset);
+      if (!exact(preset)) {
+        assert.match(await app.rests(ids), /studio has its own sky and no fog/);
+        await app.outdoors();
+      }
+      await app.set("fogSlider", 0);
+      const clear = await app.picture("fog-none");
+      await app.set("fogSlider", 2.5);
+      const thick = await app.picture("fog-thick");
+      const fogged = await moved(clear, thick);
+      assert(fogged > 1, `${preset} stands in the fog: ${fogged}`);
+      await app.set("fogTintColor", "#ff3010");
+      await app.set("fogTintStrength", 1);
+      const red = await app.picture("fog-red");
+      const tinted = await moved(thick, red);
+      assert(tinted > 1, `${preset} takes the fog's tint: ${tinted}`);
+      await lasts(app, "fog", red);
+      await app.set("fogTintStrength", 0);
+      await app.set("fogSlider", 0);
+      const back = await moved(clear, await app.picture("fog-none-again"));
+      assert(back < 1, `${preset}: the fog lifts again: ${back}`);
+      await app.close();
+    });
+  },
+
+  /** Depth of Field: sharp at the shape's centre, at a place that a click on
+   * the picture picks, and at a distance. */
+  async focus() {
+    const backdrop = [0.02, 0.02];
+    await each(SCENES, async (preset) => {
+      const app = await open(preset);
+      const sharp = await app.picture("focus-off");
+      // Two places on the floor with an edge between its tiles.
+      const near = await roughness(sharp, [0.87, 0.93]);
+      const far = await roughness(sharp, [0.87, 0.62]);
+      await app.set("surfaceDepthOfFieldCheckbox", true);
+      const centre = await app.picture("focus-centre");
+      const by = await moved(sharp, centre);
+      assert(by > 0.5, `${preset} is seen through a lens: ${by}`);
+      for (const [place, other] of [
+        [near, far],
+        [far, near],
+      ]) {
+        const { waits, hint } = await app.pick(place);
+        assert(!waits && hint.startsWith("The picked place"), hint);
+        const picture = await app.picture(`focus-${place.join("-")}`);
+        const here = await movedAt(place, sharp, picture);
+        const there = await movedAt(other, sharp, picture);
+        assert(
+          there > 1 && there > 4 * here,
+          `${preset}: sharp where it was picked (${here}), not elsewhere (${there})`,
+        );
+      }
+      const { focus } = (await documentNow(app.page)).surface;
+      const { waits, hint } = await app.pick(backdrop);
+      assert(waits && hint.startsWith("Only backdrop"), `${preset}: ${hint}`);
+      await app.page.keyboard.press("Escape");
+      const pick = app.page.locator("#surfaceFocusPickBtn");
+      assert.equal(await pick.getAttribute("aria-pressed"), "false", preset);
+      assert.deepEqual((await documentNow(app.page)).surface.focus, focus);
+
+      // Along the view to the place that was picked first.
+      const distance = "surfaceFocusDistanceSliderNumber";
+      const away = Number(await app.value(distance));
+      await app.set(distance, away / 2);
+      const nearer = await app.picture("focus-nearer");
+      const blurred = await movedAt(far, sharp, nearer);
+      assert(blurred > 1, `${preset}: the far floor blurs: ${blurred}`);
+      await lasts(app, "focus", nearer);
+      await openPanelSection(app.page, "surfaceDepthSection");
+      await app.page.click("#surfaceFocusCentreBtn");
+      const again = await moved(centre, await app.picture("focus-again"));
+      assert(again < 1, `${preset}: sharp at the centre again: ${again}`);
+      await app.close();
+    });
+  },
+
+  /** How finely a finished picture is drawn. Rounded glass has samples of its
+   * own; exact glass has Surface's antialiasing. */
+  async quality() {
+    await each(["menger", "tesseract"], async (preset) => {
+      const app = await open(preset);
+      const samples = () =>
+        app.page.evaluate(() => window.__glassState().timing.samples);
+      const usual = await app.picture("samples-usual");
+      assert.equal(await samples(), 64, preset);
+      await app.set("glassSamplesSlider", 4);
+      const fine = await app.picture("samples-256");
+      assert.equal(await samples(), 256, preset);
+      await app.set("glassSamplesSlider", 0);
+      const coarse = await app.picture("samples-16");
+      assert.equal(await samples(), 16, preset);
+      const grain = await moved(coarse, fine);
+      const less = await moved(usual, fine);
+      assert(grain > 1.3 * less && less > 0, `${preset}: ${grain}, ${less}`);
+      await app.set("glassSamplesSlider", 4);
+      assert(await same(fine, await app.picture("samples-again")), preset);
+      await lasts(app, "samples", fine);
+      assert.equal(await samples(), 256, `${preset} keeps its samples`);
+      assert.equal((await documentNow(app.page)).glass.samples, 256);
+      await app.close();
+    });
+    // Exact glass has Surface's own samples, which smooth its picture as well.
+    await each(["glassPearls", "glassPearls4"], async (preset) => {
+      const app = await open(preset, { antialias: true });
+      await app.set("surfaceAntialiasSlider", 0);
+      const plain = await app.picture("antialias-1");
+      await app.set("surfaceAntialiasSlider", 2);
+      const fine = await app.picture("antialias-4");
+      const [rough, less] = [await roughness(plain), await roughness(fine)];
+      assert(rough > 1.2 * less, `${preset}: ${rough}, ${less}`);
+      await lasts(app, "antialias", fine);
+      await app.close();
+    });
+  },
+
+  /** Quick previews, or the last picture until the view stands still. */
+  async previews() {
+    await each(["menger", "tesseract"], async (preset) => {
+      const app = await open(preset);
+      const count = () =>
+        app.page.evaluate(() => window.__glassState().previewCount);
+      const turn = async () => {
+        const before = await count();
+        await app.page.mouse.move(200, 200);
+        await app.page.mouse.down();
+        for (let i = 1; i <= 12; i++) {
+          await app.page.mouse.move(200 + 4 * i, 200);
+          await app.page.waitForTimeout(16);
+        }
+        await app.page.mouse.up();
+        await app.settle();
+        return (await count()) - before;
+      };
+      const opening = await app.picture("previews-opening");
+      await app.set("surfacePreviewToggle", true);
+      await app.openPanel(false);
+      const quick = await turn();
+      assert(quick > 1, `${preset} follows the hand: ${quick}`);
+      const turned = await app.picture("previews-on");
+      assert((await moved(opening, turned)) > 1, `${preset} turned`);
+      await app.set("surfacePreviewToggle", false);
+      assert.equal(await turn(), 0, `${preset} holds its last picture`);
+      const held = await app.picture("previews-off");
+      assert((await moved(turned, held)) > 1, `${preset} turned at rest`);
+      await app.set("surfacePreviewToggle", true);
       await app.close();
     });
   },

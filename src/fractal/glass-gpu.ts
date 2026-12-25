@@ -734,13 +734,21 @@ ${pentagridFloorAlbedoSource({
 ${backgroundShapeSource({ ...BACKGROUND_SHAPE_WGSL, field: (name) => "P0.bg" + name })}
 fn toLin(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(2.2)); }
 fn toDisp(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2)); }
-fn rear(o: vec3f, r: vec3f, bg: vec3f) -> vec3f {
-  if (P0.floorPattern < 0 || r.y >= -1e-6 || o.y <= P0.fY) { return toLin(bg); }
+/** How far along a ray the floor is, and how much of it the distance leaves in
+ * the picture: nothing for a ray that shows none. */
+fn floorHit(o: vec3f, r: vec3f) -> vec2f {
+  if (P0.floorPattern < 0 || r.y >= -1e-6 || o.y <= P0.fY) { return vec2f(0.0); }
   let t = (P0.fY - o.y) / r.y;
+  let d = (o + r*t).xz - P0.fC.xz;
+  return vec2f(t,1.0 - smoothstep(4.0*P0.fR,10.0*P0.fR,length(d)));
+}
+fn rear(o: vec3f, r: vec3f, bg: vec3f) -> vec3f {
+  let under = floorHit(o,r);
+  let t = under.x;
+  let fade = under.y;
+  if (fade <= 0.0) { return toLin(bg); }
   let h = o + r*t;
   let d = h.xz - P0.fC.xz;
-  let fade = 1.0 - smoothstep(4.0*P0.fR,10.0*P0.fR,length(d));
-  if (fade <= 0.0) { return toLin(bg); }
   let c = floor(d / max(P0.tileScale*P0.fR,1e-4));
   let even = ((i32(c.x) + i32(c.y)) & 1) == 0;
   var alb = P0.floorAlbedo * select(1.0, 0.035, P0.floorPattern == 1 && even);
@@ -781,6 +789,10 @@ fn rnd() -> f32 {
   return f32(seed >> 8u)*(1.0/16777216.0);
 }
 `;
+
+/** Not a pass of the picture: the middle of every pixel leaves its place in the
+ * sums instead of light (`placeMet`). */
+export const GLASS_PLACE = 0xffffffff;
 
 export function glassTraceKernel(core = "", secondaryFootprint = 0): string {
   return (
@@ -883,10 +895,20 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   }
   return sum;
 }
+/** The place the camera's ray shows, once trace() has followed it: on the glass
+ * or in it, or on the floor. Nothing in w for the sky. */
+fn placeMet(eye: vec3f, dir: vec3f) -> vec4f {
+  if (met >= 0.0) {
+    return vec4f(eye + dir*(max(ballHit(eye,dir).x,0.0) + met),1.0);
+  }
+  let under = floorHit(eye,dir);
+  return vec4f(eye + dir*under.x,select(0.0,1.0,under.y > 0.0));
+}
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let local = id.xy + P0.dispatchOffset;
   if (any(local >= P0.tile)) { return; }
   let pixel = local + P0.offset;
+  let asked = P0.frame == ${GLASS_PLACE}u;
   let extent = vec2f(f32(P0.width),f32(P0.height));
   seed = pcg(pixel.x + pixel.y * P0.width + P0.frame * 26699u);
   let uv = (vec2f(pixel)+0.5)/extent;
@@ -894,11 +916,11 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   if (P0.backgroundImageOn != 0u) {
     bg = textureSampleLevel(backdrop, smp, uv, 0.0).rgb;
   }
-  let jitter = vec2f(rnd(), rnd());
+  let jitter = select(vec2f(rnd(), rnd()), vec2f(0.5), asked);
   let ndc = ((vec2f(pixel) + jitter) / extent * 2.0 - 1.0 - vec2f(2.0 * P0.shiftX, 0.0))*P0.tn;
   var eye = P0.eye;
   var dir = normalize(P0.fw + P0.rt*ndc.x*(extent.x/extent.y) - P0.up*ndc.y);
-  if (P0.lens > 0.0) {
+  if (P0.lens > 0.0 && !asked) {
     let at = P0.lens*lensPoint(pixel.x + pixel.y*P0.width);
     let shift = P0.rt*at.x + P0.up*at.y;
     eye += shift;
@@ -907,6 +929,7 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   let seen = min(trace(eye,dir,bg),vec3f(4.0));
   let c = fogged(seen,met,bg);
   let i = local.y*P0.tile.x + local.x;
+  if (asked) { acc[i] = placeMet(eye,dir); return; }
   if (P0.frame == 0u) { acc[i] = vec4f(c,1.0); }
   else { acc[i] += vec4f(c,1.0); }
 }

@@ -2,6 +2,7 @@ import {
   GLASS_COLOR_SOURCES,
   GLASS_LOOKS,
   GLASS_RANGES,
+  GLASS_SAMPLE_CHOICES,
   GLASS_SURROUNDINGS,
   resolveGlass,
 } from "../fractal/glass";
@@ -1691,6 +1692,13 @@ function glassRange(
   };
 }
 
+const glassSamples = (state: AppState): number =>
+  resolveGlass(state.glass).samples;
+const setGlassSamples = (state: AppState, samples: number): AppState =>
+  setGlass(state, { ...state.glass, samples });
+const glassSampleDetent = (samples: number): number =>
+  GLASS_SAMPLE_CHOICES.findIndex((choice) => choice === samples);
+
 export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
   {
     kind: "select",
@@ -3052,13 +3060,40 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
         detentValue(raw, SURFACE_ANTIALIAS_DETENTS),
       ),
     effect: (s, fx, previous) => {
+      // Exact glass is a Surface session too. Nothing restarts without one.
       if (
-        s.renderMode === "surface" &&
+        (s.renderMode === "surface" || s.renderMode === "glass") &&
         s.surface.antialiasSamples !== previous.surface.antialiasSamples
       ) {
         fx.restartSurfaceRender();
       }
     },
+  },
+  {
+    // The same for the rounded skin, 3D and 4D. Its picture goes on from the
+    // samples it has, or starts anew with fewer.
+    kind: "range",
+    id: "glassSamplesSlider",
+    label: {
+      id: "glassSamplesLabel",
+      text: (s) => `${String(glassSamples(s))} samples/pixel`,
+    },
+    numeric: numericControl(
+      "Glass samples",
+      GLASS_SAMPLE_CHOICES[0],
+      GLASS_SAMPLE_CHOICES[GLASS_SAMPLE_CHOICES.length - 1],
+      1,
+      glassSamples,
+      setGlassSamples,
+      {
+        allowedValues: GLASS_SAMPLE_CHOICES,
+        rangeToNumber: (raw) => detentValue(String(raw), GLASS_SAMPLE_CHOICES),
+        numberToRange: glassSampleDetent,
+      },
+    ),
+    read: (s) => String(glassSampleDetent(glassSamples(s))),
+    apply: (s, raw) =>
+      setGlassSamples(s, detentValue(raw, GLASS_SAMPLE_CHOICES)),
   },
   {
     // Surface owns its own optical treatment instead of borrowing Points'

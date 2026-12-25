@@ -545,7 +545,23 @@ picture, of 255, against 1,024 samples, with the time on the RX 7900 XTX:
 One sample of plain glass is grainy as it is, so a moving picture keeps the
 lens and shows where the focus goes.
 
-One sample a frame while something moves, 64 for a finished picture.
+**What a click makes sharp.** The trace kernel itself says which place a pixel
+shows: asked for the frame number `GLASS_PLACE`, it follows one ray through the
+middle of the pixel, without the lens, and writes the place of the first hit
+instead of its light (`placeMet`; `glassPlace` is the reference). So a pick
+finds the glass, what the glass holds when the camera is inside it, or the
+floor, with the skin and the picture's own camera, and nothing for the sky. The
+picture in progress stops for it and starts again.
+
+**Samples.** One a frame while something moves. A finished picture has 64
+unless the scene asks for 16, 32, 128 or 256 (`glass.samples`, the panel's
+**Refinement**), and Save PNG has the same number. Twice the samples take twice
+the time and leave 0.7 of the grain, as the table shows. It is a field of its own
+beside Surface's Antialiasing: a sample here is a path through the glass, and a
+scene saved with one or two for its edges would get very grainy glass. The
+picture is shown on its way at 8, 32 and 128 samples. A higher number goes on
+from the samples there are, which gives the same picture to the bit as asking
+for it at once.
 
 **Submissions.** Every pass is its own submission. A picture is cut into
 strips of whole workgroups. Small strips cost a fast card twice the time and
@@ -606,6 +622,11 @@ Their worst block may differ by 8 instead of 18. The right picture differs by
 4 to 5, and one without the lens, the fog, its tint, the light's hue or with
 the light 10° off by 9 to 63.
 
+In every scene of another shape it also asks for the places of some 74 clicks,
+most of them in the middle, and at least five on the glass, on the floor and in
+the sky. And it stops one picture in 3D and 4D at 16 samples, goes on to 40, and
+compares every byte with the one that had 40 at once.
+
 | Largest difference             | RX 7900 XTX | SwiftShader | Limit |
 | ------------------------------ | ----------- | ----------- | ----- |
 | Offer, in steps of its integer | 1           | 1           | 1     |
@@ -614,6 +635,7 @@ the light 10° off by 9 to 63.
 | Direction after a bend, 90%    | 0.0027      | 0.0005      | 0.02  |
 | Direction after a bend, worst  | 0.044       | 0.0026      | 0.4   |
 | Floor light                    | 0.0025      | 0.0003      | 0.03  |
+| Place of a click, in cells     | 0.013       | 0.0000      | 0.06  |
 | Picture mean, of 255           | 0.61        | 0.46        | 0.9   |
 | Picture, worst block, of 255   | 7.5         | 6.3         | 18    |
 
@@ -682,8 +704,10 @@ at allocation. Updating the previous allocation with a smaller image only
 rewrites its lower-left corner. The browser gate checks a full-size, half-size,
 full-size sequence with distinct colors.
 
-After 160 ms at the same view Glass starts its 64-sample refinement. Moving
-again cancels the obsolete refinement between submissions. PNG capture
+After 160 ms at the same view Glass starts its refinement
+(`glass-schedule.ts`). Moving again cancels the obsolete refinement between
+submissions. Without Quick previews, which is this browser's own choice as in
+Surface, the last picture stays until then. PNG capture
 freezes the centered view and uses full-image coordinates across storage-sized
 bands. The document omits each default Glass value and the entire block when
 all settings are at their defaults.

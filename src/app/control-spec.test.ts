@@ -2178,6 +2178,28 @@ describe("effects", () => {
       expect(fx.restartSurfaceRender).toHaveBeenCalledTimes(1);
     });
 
+    it("surfaceAntialiasSlider restarts exact glass, which a Surface session draws", () => {
+      const spec = specById("surfaceAntialiasSlider");
+      const previous = { ...initialState(true), renderMode: "glass" as const };
+      const fx = mockEffects();
+      spec.effect?.(applyScalarControl(previous, spec, "4"), fx, previous);
+      expect(fx.restartSurfaceRender).toHaveBeenCalledTimes(1);
+    });
+
+    it("glassSamplesSlider keeps the usual number out of the document", () => {
+      const spec = specById("glassSamplesSlider");
+      const base = initialState(true);
+      expect(spec.read(base)).toBe("2");
+      expect(spec.label?.text(base)).toBe("64 samples/pixel");
+      const fine = applyScalarControl(base, spec, "4");
+      expect(fine.glass).toEqual({ samples: 256 });
+      expect(spec.read(fine)).toBe("4");
+      expect(applyScalarControl(fine, spec, "2").glass).toBeUndefined();
+      expect(
+        spec.kind === "range" && spec.numeric.apply(base, 16).glass,
+      ).toEqual({ samples: 16 });
+    });
+
     it("surfaceAntialiasSlider does not restart outside Surface or for an unchanged choice", () => {
       const spec = specById("surfaceAntialiasSlider");
       const points = initialState(true);

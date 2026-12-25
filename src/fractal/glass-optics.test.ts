@@ -7,6 +7,7 @@ import {
   glassCameraRay,
   glassFogged,
   glassLighting,
+  glassPlace,
   glassRear,
   glassShadowMap,
   type GlassRoom,
@@ -115,6 +116,62 @@ describe("the room around rounded glass", () => {
     );
     seen({ density: 1, tint: [1, 0, 0], strength: 1 }, 50).forEach((c, k) =>
       expect(c).toBeCloseTo(k ? 0 : 1, 12),
+    );
+  });
+
+  it("tells what a click on the picture shows: the glass, the floor or the sky", () => {
+    // A ball of glass, 0.8 in radius.
+    const grid = glassGrid(
+      { center: [0, 0, 0, 0], radius: 1, extent: 1 },
+      null,
+      {},
+      40,
+    );
+    const volume = new Float32Array(grid.size ** 3 * 4);
+    for (let i = 0; i < grid.size ** 3; i++) {
+      const at = [
+        i % grid.size,
+        Math.floor(i / grid.size) % grid.size,
+        Math.floor(i / grid.size ** 2),
+      ].map((n, k) => grid.lo[k] + n * grid.h);
+      volume[4 * i + 3] = (Math.hypot(...at) - 0.8) / grid.radius;
+    }
+    const place = (
+      eye: Vec3,
+      dir: Vec3,
+      room = studio,
+      core?: (o: Vec3, r: Vec3, limit: number) => { t: number; color: Vec3 },
+    ) =>
+      glassPlace(
+        {
+          grid,
+          volume,
+          tint: 0,
+          random: () => 0.5,
+          rear: () => [0, 0, 0],
+          core,
+        },
+        room,
+        eye,
+        dir,
+      );
+    const near = (at: Vec3 | null, to: Vec3) =>
+      to.forEach((v, k) => expect(at![k]).toBeCloseTo(v, 2));
+
+    near(place([0, 0, 5], [0, 0, -1]), [0, 0, 0.8]);
+    near(place([3, 1, 0], [0, -1, 0]), [3, -1.02, 0]);
+    expect(place([3, 1, 0], [0, 1, 0])).toBeNull();
+    expect(place([3, 1, 0], [0, -1, 0], { ...studio, pattern: -1 })).toBeNull();
+    // Out where the floor has faded into the sky.
+    expect(place([30, 1, 0], [0, -1, 0])).toBeNull();
+    // From inside the glass: its far side, or what it holds on the way there.
+    near(place([0, 0, 0.5], [0, 0, -1]), [0, 0, -0.8]);
+    near(
+      place([0, 0, 0.5], [0, 0, -1], studio, () => ({
+        t: 0.3,
+        color: [1, 1, 1],
+      })),
+      [0, 0, 0.2],
     );
   });
 
