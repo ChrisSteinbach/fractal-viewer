@@ -165,7 +165,11 @@ they say more.
   call `device.destroy()` twice. Same shape as `flame-gpu-backend.ts`
   (OPS there, frames here); pinned by `surface-compute.test.ts` over a
   fake device and by `scripts/surface-teardown.verify.mjs` on real
-  Firefox.
+  Firefox. A session that starts while the last one's preview loop in
+  `main.ts` still unwinds finds that loop taken, so the loop starts the
+  waiting one as it ends. Without that, 11 of 72 fast switches between
+  Surface and exact Glass showed nothing until the finished picture
+  (RX 7900 XTX, December 25, 2026).
   THE SESSION IS ONE PLAN, AND THE ONE LIVE RETARGET STAYS INSIDE IT.
   `surfaceComputeSessionPlan(system, settings, limits)` is the pure
   derivation `create()` builds from: the generated WGSL of every entry
