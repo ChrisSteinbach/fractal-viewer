@@ -382,6 +382,9 @@ they say more.
   and GPU capture. The 4D slice uses Surface's world plane and shared
   anchor. The thumbnail reads the last Glass image. A captured keyframe
   stores Glass on its workflow entry and arrives through Points.
+- `glass-room.ts` — what stands around rounded Glass (the studio, or the
+  scene's own floor, backdrop, light and fog) and the lens it is seen
+  through, from the settings that Surface reads. Tested.
 - `glass-source.ts` — shares Surface's subject precedence, formula CPU
   builders, GPU packers, bounds and color sources in both dimensions. A
   sphairahedron's bound is measured instead (`sphairahedronObjectBall`).

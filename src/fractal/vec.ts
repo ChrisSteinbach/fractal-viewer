@@ -12,6 +12,18 @@ export function wrapAngle(angle: number): number {
   return angle;
 }
 
+/** Toward a light at this horizontal angle and height above the horizon, both
+ * in degrees: a unit vector. */
+export function lightFrom(azimuth: number, height: number): Vec3 {
+  const az = (azimuth * Math.PI) / 180;
+  const el = (height * Math.PI) / 180;
+  return [
+    Math.cos(el) * Math.cos(az),
+    Math.sin(el),
+    Math.cos(el) * Math.sin(az),
+  ];
+}
+
 /** Return a shallow copy of a Vec3 tuple. */
 export function clone3(v: Vec3): Vec3 {
   return [v[0], v[1], v[2]];

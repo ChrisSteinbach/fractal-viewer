@@ -53,7 +53,7 @@ import type { TraceBackgroundImage } from "./surface-background-layer";
 import type { GlassCamera, GlassRoom } from "./glass-optics";
 import {
   GLASS_FLOOR_ALBEDO,
-  GLASS_LIGHT,
+  glassLighting,
   glassShadowMap,
 } from "./glass-optics";
 import {
@@ -62,7 +62,7 @@ import {
   dielectricOpticsSource,
 } from "./surface-dielectric";
 
-export const GLASS_PARAMS_BYTES = 512;
+export const GLASS_PARAMS_BYTES = 576;
 export const GLASS_PARAMS = /* wgsl */ `
 struct GlassParams {
   N: u32, W: u32, costScale: u32, warm: u32,
@@ -89,7 +89,11 @@ struct GlassParams {
   fineSize: u32, fineEps: f32, globalSize: u32, plotSkin: u32,
   rampCenter: vec4f,
   rampLo: f32, rampScale: f32, rampMode: u32, rampDecay: f32,
-  rampSteps: u32,
+  rampSteps: u32, ambient: f32, lens: f32, focus: f32,
+  floorTint: vec3f, environment: f32,
+  fogTint: vec3f, fogStrength: f32,
+  fogFloor: f32, fogGlass: f32, lmAxis: vec2f,
+  lmStretch: f32,
 }
 `;
 
@@ -130,7 +134,8 @@ export function packGlassParams(
   );
   f.set([...grid.center, grid.bound, ...room.center, room.radius], 12);
   const shadow = glassShadowMap(grid, room, lightSize);
-  f.set([...GLASS_LIGHT, shadow.y], 20);
+  const light = glassLighting(room);
+  f.set([...light.direction, shadow.y], 20);
   f.set(
     [
       ...camera.eye,
@@ -188,6 +193,25 @@ export function packGlassParams(
       u[124] = color.steps;
     }
   }
+  const { lens } = camera;
+  const { fog } = room;
+  f.set(
+    [
+      light.ambient,
+      lens?.radius ?? 0,
+      lens?.focus ?? 0,
+      ...light.floorTint,
+      light.environment,
+      ...(fog?.tint ?? [0, 0, 0]),
+      fog?.strength ?? 0,
+      // The studio's floor has its haze, and its glass none.
+      fog?.density ?? 1,
+      fog?.density ?? 0,
+      ...shadow.axis,
+      shadow.stretch,
+    ],
+    125,
+  );
   return buffer;
 }
 
@@ -695,7 +719,8 @@ export const GLASS_SHADOW =
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let pixel = id.xy + P0.dispatchOffset;
   if (any(pixel >= vec2u(P0.LM))) { return; }
-  let xz = P0.lmLo + (vec2f(pixel)+0.5)*P0.lmH;
+  let at = P0.lmLo + (vec2f(pixel)+0.5)*P0.lmH*vec2f(P0.lmStretch,1.0);
+  let xz = at.x*P0.lmAxis + at.y*vec2f(-P0.lmAxis.y,P0.lmAxis.x);
   textureStore(dst, pixel, vec4f(visibility(vec3f(xz.x,P0.fY,xz.y)),1.0));
 }
 `;
@@ -722,17 +747,25 @@ fn rear(o: vec3f, r: vec3f, bg: vec3f) -> vec3f {
   if (P0.floorPattern == 2) {
     alb = floorPentagridAlbedo(d, 2.0 * P0.tn * t / f32(P0.height));
   }
-  let uv = (h.xz - P0.lmLo) / (P0.lmH * f32(P0.LM));
+  let at = vec2f(dot(h.xz,P0.lmAxis),dot(h.xz,vec2f(-P0.lmAxis.y,P0.lmAxis.x)));
+  let uv = (at - P0.lmLo) / (P0.lmH * f32(P0.LM) * vec2f(P0.lmStretch,1.0));
   var sh = vec3f(1.0);
   if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) {
     sh = textureSampleLevel(lightMap,smp,uv,0.0).rgb;
   }
-  let et = 0.65 + 0.35*vec3f(205.0,214.0,225.0)/225.0;
-  let lit = (0.25 + sh*(0.75*P0.L.y))*et;
+  let lit = (P0.ambient + sh*((1.0-P0.ambient)*P0.L.y))*P0.floorTint;
   let k = toDisp(lit + P0.emission)*alb;
   let di = t - clamp(dot(P0.fC-o,r),0.0,t);
-  let coverage = fade*exp(-0.12*pow(di/P0.fR,2.0));
-  return toLin(mix(bg,k,coverage));
+  let clear = exp(-0.12*pow(di*P0.fogFloor/P0.fR,2.0));
+  let far = (fade*(1.0-clear)*P0.fogStrength)*(P0.fogTint-bg);
+  return toLin(mix(bg,k,fade*clear) + far);
+}
+/** The scene's fog over the glass, so far behind where the ray enters the
+ * ball around it. The studio has none. */
+fn fogged(c: vec3f, depth: f32, bg: vec3f) -> vec3f {
+  if (P0.fogGlass <= 0.0 || depth < 0.0) { return c; }
+  let lost = 1.0 - exp(-0.12*pow(depth*P0.fogGlass/P0.fR,2.0));
+  return toLin(mix(toDisp(c),mix(bg,P0.fogTint,P0.fogStrength),lost));
 }
 `;
 
@@ -760,6 +793,17 @@ export function glassTraceKernel(core = "", secondaryFootprint = 0): string {
 ${REAR}
 ${core}
 struct GlassRay { o: vec3f, inside: u32, r: vec3f, depth: u32, thr: vec3f }
+/** How far behind the front of the ball the camera's own ray met something. */
+var<private> met: f32;
+/** A point of the lens for this pass. The passes cover it evenly, from
+ * another start in every pixel. */
+fn lensPoint(pixel: u32) -> vec2f {
+  let a = pcg(pixel);
+  let start = vec2f(vec2u(a, pcg(a)) >> vec2u(8u))*(1.0/16777216.0);
+  let q = fract(start + f32(P0.frame)*vec2f(0.7548776662,0.5698402910));
+  let turn = 6.283185307*q.y;
+  return sqrt(q.x)*vec2f(cos(turn),sin(turn));
+}
 fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   // At most two siblings await us. After that depth, sample one branch.
   var stack: array<GlassRay, 2>;
@@ -768,6 +812,7 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   var o = eye; var r = dir;
   var ins = length(eye-P0.bC) < P0.bR && cubicAt((eye-P0.lo)/P0.h) < 0.0;
   var depth = 0u; var thr = vec3f(1.0);
+  met = -1.0;
   for (var guard = 0; guard < 260; guard++) {
     let startOrigin = o;
     let b = ballHit(o,r);
@@ -781,6 +826,7 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
     if (ins) {
       let hit = coreRadiance(o, r, select(t, b.y-travel, t < 0.0));
       if (hit.a >= 0.0) {
+        if (guard == 0) { met = hit.a; }
         sum += thr * beer(o,r,hit.a) * hit.rgb;
         done = true;
       }
@@ -792,6 +838,7 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
       done = true;
     }
     if (!done) {
+      if (guard == 0) { met = t; }
       if (ins) { thr *= beer(o,r,t); }
       depth++;
       if (depth > 200u || max(thr.x,max(thr.y,thr.z)) < 0.004) {
@@ -849,8 +896,16 @@ fn trace(eye: vec3f, dir: vec3f, bg: vec3f) -> vec3f {
   }
   let jitter = vec2f(rnd(), rnd());
   let ndc = ((vec2f(pixel) + jitter) / extent * 2.0 - 1.0 - vec2f(2.0 * P0.shiftX, 0.0))*P0.tn;
-  let dir = normalize(P0.fw + P0.rt*ndc.x*(extent.x/extent.y) - P0.up*ndc.y);
-  let c = min(trace(P0.eye,dir,bg),vec3f(4.0));
+  var eye = P0.eye;
+  var dir = normalize(P0.fw + P0.rt*ndc.x*(extent.x/extent.y) - P0.up*ndc.y);
+  if (P0.lens > 0.0) {
+    let at = P0.lens*lensPoint(pixel.x + pixel.y*P0.width);
+    let shift = P0.rt*at.x + P0.up*at.y;
+    eye += shift;
+    dir = normalize(dir*(P0.focus/dot(dir,P0.fw)) - shift);
+  }
+  let seen = min(trace(eye,dir,bg),vec3f(4.0));
+  let c = fogged(seen,met,bg);
   let i = local.y*P0.tile.x + local.x;
   if (P0.frame == 0u) { acc[i] = vec4f(c,1.0); }
   else { acc[i] += vec4f(c,1.0); }

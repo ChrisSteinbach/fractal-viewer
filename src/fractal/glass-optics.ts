@@ -29,6 +29,16 @@ export interface GlassCamera {
   tanHalfFov: number;
   /** Horizontal displacement of the optical center as a fraction of the full raster. */
   shiftX?: number;
+  /** Absent is a pinhole, with everything sharp. */
+  lens?: GlassLens;
+}
+
+/** A thin lens: rays start on a disc and meet on the plane that is sharp. */
+export interface GlassLens {
+  /** Radius of the disc, in the scene's units. */
+  radius: number;
+  /** How far off the sharp plane is, along the view. */
+  focus: number;
 }
 
 /** Right-handed camera with a vertical field of view, in degrees. */
@@ -55,6 +65,24 @@ export function glassCamera(
   };
 }
 
+/** The light of a scene, by Surface's settings. */
+export interface GlassLight {
+  /** Toward the light, a unit vector above the horizon. */
+  direction: Vec3;
+  /** The share that comes from everywhere. The rest comes from the light. */
+  ambient: number;
+  /** How far the backdrop colors the light. */
+  environment: number;
+}
+
+/** The fog of a scene, by Surface's settings. */
+export interface GlassFog {
+  density: number;
+  /** What it fades to besides the backdrop, and how much of that. */
+  tint: Vec3;
+  strength: number;
+}
+
 export interface GlassRoom {
   center: Vec3;
   /** The object's extent. The floor lies just below it and scales with it. */
@@ -67,6 +95,10 @@ export interface GlassRoom {
   emission: number;
   floorAlbedo?: Vec3;
   pentagrid?: { block: FloorPentagrid; derived: PentagridDerived };
+  /** Absent is the studio's light. */
+  light?: GlassLight;
+  /** Absent is the studio's: some haze on the floor, and none on the glass. */
+  fog?: GlassFog;
 }
 
 export const GLASS_FLOOR_ALBEDO: Vec3 = [0.62, 0.62, 0.62];
@@ -85,17 +117,80 @@ const elevation = (50 * Math.PI) / 180;
 const diagonal = Math.cos(elevation) * Math.SQRT1_2;
 export const GLASS_LIGHT: Vec3 = [-diagonal, Math.sin(elevation), diagonal];
 
+/** Surface's environment tint: the hue of a piece of backdrop, never its
+ * brightness. */
+export function glassEnvironment(sky: readonly number[], strength: number) {
+  const most = Math.max(...sky, 1e-4);
+  return sky.map((c) => 1 + (c / most - 1) * strength) as Vec3;
+}
+
+/** The studio's light is Surface's own at its default settings, under the
+ * studio's sky. Sealed's inside is lit in fixed colors, so nothing tints it. */
+const STUDIO_LIGHT = {
+  direction: GLASS_LIGHT,
+  ambient: 0.25,
+  environment: 0,
+  floorTint: glassEnvironment([205, 214, 225], 0.35),
+};
+
+/** The light of a room, and what the sky above makes of it on the floor. */
+export function glassLighting({
+  light,
+  background,
+}: Pick<GlassRoom, "light" | "background">) {
+  if (!light) return STUDIO_LIGHT;
+  return {
+    ...light,
+    floorTint: glassEnvironment(background.top, light.environment),
+  };
+}
+
+/** The square of floor that keeps the light's way through the glass. A low
+ * light throws the shadow far, so the square is then turned toward it and
+ * drawn out. */
 export function glassShadowMap(grid: GlassGrid, room: GlassRoom, size: number) {
+  const light = glassLighting(room).direction;
   const y = room.center[1] - 1.02 * room.radius;
-  const t = (grid.center[1] - y) / GLASS_LIGHT[1];
+  const t = (grid.center[1] - y) / light[1];
   const extent = 2.6 * grid.bound;
+  const stretch = Math.max(1, (1.1 * grid.bound) / light[1] / extent);
+  const level = Math.hypot(light[0], light[2]);
+  const axis: [number, number] =
+    stretch > 1 ? [light[0] / level, light[2] / level] : [1, 0];
+  const x = grid.center[0] - light[0] * t;
+  const z = grid.center[2] - light[2] * t;
   return {
     y,
     h: (2 * extent) / size,
+    /** The corner, along the axis and across it. */
     lo: [
-      grid.center[0] - GLASS_LIGHT[0] * t - extent,
-      grid.center[2] - GLASS_LIGHT[2] * t - extent,
+      x * axis[0] + z * axis[1] - extent * stretch,
+      z * axis[0] - x * axis[1] - extent,
     ],
+    axis,
+    stretch,
+  };
+}
+
+/** The ray of a place in the picture, from -1 to 1 across and down, that
+ * starts at a point of the lens' unit disc. */
+export function glassCameraRay(
+  camera: GlassCamera,
+  [across, down]: readonly [number, number],
+  aspect: number,
+  [u, v]: readonly [number, number] = [0, 0],
+): { o: Vec3; r: Vec3 } {
+  const { eye, forward, right, up, tanHalfFov, shiftX = 0, lens } = camera;
+  const x = (across - 2 * shiftX) * tanHalfFov * aspect;
+  const r = glassUnit(
+    glassAdvance(glassAdvance(forward, right, x), up, -down * tanHalfFov),
+  );
+  if (!lens || lens.radius <= 0) return { o: eye, r };
+  const shift = scale(glassAdvance(scale(right, u), up, v), lens.radius);
+  const sharp = scale(r, lens.focus / dot(r, forward));
+  return {
+    o: glassAdvance(eye, shift, 1),
+    r: glassUnit(glassAdvance(sharp, shift, -1)),
   };
 }
 
@@ -291,8 +386,8 @@ export function glassShadow(
   volume: Float32Array,
   origin: Vec3,
   tint: number,
+  r = GLASS_LIGHT,
 ): Vec3 {
-  const r = GLASS_LIGHT;
   let o = glassAdvance(
     origin,
     r,
@@ -358,16 +453,42 @@ export function glassRear(
         )
       : neutral.map((value) => value * tone);
   const sh = shadow(p);
+  const { direction, ambient, floorTint } = glassLighting(room);
   const fogDistance = t - clamp(dot(glassAdvance(room.center, o, -1), r), 0, t);
-  const coverage =
-    (1 - fade * fade * (3 - 2 * fade)) *
-    Math.exp(-0.12 * (fogDistance / room.radius) ** 2);
+  const seen = 1 - fade * fade * (3 - 2 * fade);
+  const clear = 1 - glassFog(fogDistance, room, room.fog?.density ?? 1);
   return sky.map((bg, k) => {
     const light =
-      (0.25 + sh[k] * (0.75 * GLASS_LIGHT[1])) *
-      (0.65 + (0.35 * [205, 214, 225][k]) / 225);
+      (ambient + sh[k] * (1 - ambient) * direction[1]) * floorTint[k];
     const color = (light + room.emission) ** (1 / 2.2) * albedo[k];
-    return (bg + (color - bg) * coverage) ** 2.2;
+    const far = glassFogColor(bg, k, room);
+    return (bg + (far + (color - far) * clear - bg) * seen) ** 2.2;
+  }) as Vec3;
+}
+
+/** Surface's depth fog: how much of a thing is lost so far off. */
+function glassFog(distance: number, room: GlassRoom, density: number): number {
+  return 1 - Math.exp(-0.12 * ((distance * density) / room.radius) ** 2);
+}
+
+/** What a channel fades to: the backdrop, as far as no tint is set. */
+function glassFogColor(bg: number, k: number, { fog }: GlassRoom): number {
+  return fog ? bg + (fog.tint[k] - bg) * fog.strength : bg;
+}
+
+/** The scene's fog over the glass itself, `depth` along the ray from where it
+ * enters the ball around the glass. The studio has none. */
+export function glassFogged(
+  room: GlassRoom,
+  light: Vec3,
+  depth: number,
+  sky: Vec3,
+): Vec3 {
+  if (!room.fog) return light;
+  const lost = glassFog(depth, room, room.fog.density);
+  return light.map((c, k) => {
+    const shown = c ** (1 / 2.2);
+    return (shown + (glassFogColor(sky[k], k, room) - shown) * lost) ** 2.2;
   }) as Vec3;
 }
 
@@ -388,6 +509,9 @@ export interface GlassTrace {
   random: () => number;
   rear: (o: Vec3, r: Vec3) => Vec3;
   core?: (o: Vec3, r: Vec3, limit: number) => { t: number; color: Vec3 } | null;
+  /** Told when the camera's own ray meets something: how far that is from
+   * where the ray enters the ball around the glass. */
+  met?: (depth: number) => void;
 }
 
 /** Follow both children at the first two interfaces. Subsequent choices are
@@ -411,6 +535,7 @@ export function traceGlass(scene: GlassTrace, eye: Vec3, dir: Vec3): Vec3 {
     let thr = ray.throughput;
     const core = inside && scene.core?.(o, r, t < 0 ? end - travel : t);
     if (core) {
+      if (guard === 0) scene.met?.(core.t);
       const beer = glassBeer(grid, volume, o, r, core.t, tint);
       sum = glassAdvance(sum, times(times(thr, beer), core.color), 1);
       continue;
@@ -419,6 +544,7 @@ export function traceGlass(scene: GlassTrace, eye: Vec3, dir: Vec3): Vec3 {
       sum = glassAdvance(sum, times(thr, scene.rear(ray.o, r)), 1);
       continue;
     }
+    if (guard === 0) scene.met?.(t);
     if (inside) thr = times(thr, glassBeer(grid, volume, o, r, t, tint));
     const depth = ray.depth + 1;
     if (depth > 200 || Math.max(...thr) < 0.004) continue;

@@ -333,16 +333,20 @@ they say more.
 - `glass-optics.ts` — the light's reference: camera, cubic crossing and
   normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
   come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its
-  glow belongs to the look. Reads the grid by an explicit 64-tap spline, on
+  glow belongs to the look. A room without `light` and `fog` is the studio;
+  with them it is lit and fogged by Surface's formula, and a camera with a
+  `lens` blurs what is not at its focus (`glassCameraRay`). Reads the grid by an explicit 64-tap spline, on
   purpose not the eight hardware reads of the WGSL.
 - `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
   replacing the deposit, with Flame's own text untouched, and throw when the
   text they replace is missing. The grid has its own uniform
-  (512 bytes). All original offsets retain their layout. The appended
+  (576 bytes). All original offsets retain their layout. The appended
   lanes carry floor albedo, camera shift, the backdrop-image flag and the
   shared pentagrid wire, then the Sealed core at byte 432, then the point
   color (center, offset, scale, mode, the trap's decay) at byte 464 and
-  the orbit window's length at byte 496. Mode 0 keeps the map number, so
+  the orbit window's length at byte 496, then from byte 500 the room's
+  ambient light, the lens and its focus, the floor's tint, the fog and the
+  light map's axis and stretch. Mode 0 keeps the map number, so
   an absent source deposits exactly as before; 1 and 2 are Height and
   Radius, 3 to 5 the orbit trap, rings and sheets. The orbit sources hook
   each chaos-game step, before `pos = np`, into a private window of up to

@@ -509,6 +509,42 @@ surroundings and the floor. The floor sits 1.02 times the fitted extent below
 its center and tiles in fractions of that extent, as Solid and Surface do with
 their own balls.
 
+**The scene's own light and fog.** With its own surroundings a scene is also
+lit and fogged by Surface's settings, with Surface's arithmetic
+(`glassLighting`, `glassRear` and `glassFogged`; `glass-room.ts` reads them
+from the document). The studio's fixed light is that same formula at Surface's
+defaults, 135° around and 50° high with 25% ambient and 35% environment, under
+the studio's sky. So a scene whose light nobody touched keeps it, and only
+takes the hue of its own backdrop, as it does in Surface. Light, ambient and
+environment fall on the floor, in the shadows and on Sealed's inside. Clear
+and Colored glass has no shade of its own and shows them where it bends or
+mirrors the floor. Fog lies on the floor and over the glass; the studio keeps
+its own haze on the floor and none on the glass. None of these settings
+changes a studio picture: eight scenes in the three looks were the same before
+and after, with at most one pixel of a picture off by one step of 255.
+
+A low light throws the shadow far. Below 25° the light map turns toward the
+light and is drawn out, so that the whole shadow stays on it.
+
+**Depth of Field** is a lens and works in both surroundings. Rays start on a
+disc and meet on the plane that is sharp, so what is seen in and through the
+glass blurs by its own way to the eye. `glassLens` gives it Real light's
+default blur, 1.2% of the picture's height for what is infinitely far off, and
+closes it for a place beside the camera. The samples of a pixel cover the disc
+by a low-discrepancy sequence, from another start in every pixel. The lens
+adds no visible grain of its own. Mean grain over the middle of an 800 × 560
+picture, of 255, against 1,024 samples, with the time on the RX 7900 XTX:
+
+| Samples | Menger, Clear | with the lens | Tesseract, Sealed | with the lens |
+| ------- | ------------- | ------------- | ----------------- | ------------- |
+| 1       | 24.9          | 28.5          | 22.2              | 31.7          |
+| 16      | 5.5, 77 ms    | 5.4           | 5.3, 163 ms       | 6.0           |
+| 64      | 2.7, 237 ms   | 2.6           | 2.6, 539 ms       | 2.7           |
+| 256     | 1.2, 916 ms   | 1.2           | 1.2, 2.1 s        | 1.2           |
+
+One sample of plain glass is grainy as it is, so a moving picture keeps the
+lens and shows where the focus goes.
+
 One sample a frame while something moves, 64 for a finished picture.
 
 **Submissions.** Every pass is its own submission. A picture is cut into
@@ -564,7 +600,11 @@ the offers, the passes, the blur, two bends of 64 rays, and 64 spots of floor
 light. Then it runs the whole chain in two 3D scenes and two 4D ones with
 independent random points, compares the pictures, and checks that a picture
 made in bands has no seams. Two more chains color the skin by a ramp (see
-Scene color).
+Scene color). Two stand outdoors (`glassOutdoors`), Colored in 3D and Sealed
+in 4D: a low light, a backdrop that colors it, tinted fog and a wide lens.
+Their worst block may differ by 8 instead of 18. The right picture differs by
+4 to 5, and one without the lens, the fog, its tint, the light's hue or with
+the light 10° off by 9 to 63.
 
 | Largest difference             | RX 7900 XTX | SwiftShader | Limit |
 | ------------------------------ | ----------- | ----------- | ----- |

@@ -133,8 +133,10 @@ export interface GlassResult {
   focusedCore?: boolean;
 }
 export interface GlassRenderOptions {
-  /** Add to an identical image only. A capture always starts fresh. */
+  /** Go on from the samples that this very image already has, if it needs
+   * more. A capture always starts fresh. */
   resume?: boolean;
+  /** Samples a pixel of the finished image. */
   samples?: number;
   cancelled?: () => boolean;
   progress?: (done: number, total: number) => void;
@@ -812,6 +814,7 @@ export class GlassCompute {
       frame.room.center,
       frame.room.radius,
       frame.room.pattern >= 0,
+      frame.room.light?.direction,
       frame.tint,
     ]);
     const { backgroundImage, ...frameSettings } = frame;
@@ -820,12 +823,9 @@ export class GlassCompute {
       frameSettings,
       backgroundImage?.revision,
     ]);
-    const resume = options.resume && this.imageKey === image;
-    const first = resume ? this.accumulated : 0;
-    const samples = Math.min(
-      options.samples ?? GLASS_SAMPLES,
-      GLASS_SAMPLES - first,
-    );
+    const samples = options.samples ?? GLASS_SAMPLES;
+    const resume =
+      options.resume && this.imageKey === image && this.accumulated < samples;
     this.imageKey = "";
     gpu.beginFrame();
     const uniform = gpu.upload(
@@ -916,12 +916,12 @@ export class GlassCompute {
       ...(formulaCore && formulaBindings ? [formulaBindings] : []),
     );
     const resolve = await gpu.pipeline("resolve", () => GLASS_RESOLVE);
-    for (let i = 0; i < samples; i++) {
+    for (let i = resume ? this.accumulated : 0; i < samples; i++) {
       gpu.check(options.cancelled);
       gpu.device.queue.writeBuffer(
         uniform,
         4 * GLASS_PARAM_WORD.frame,
-        new Uint32Array([first + i]),
+        new Uint32Array([i]),
       );
       await this.raster(
         trace,
@@ -943,12 +943,12 @@ export class GlassCompute {
     if (this.queued) this.measure();
     if (rebuild) gpu.prune();
     this.imageKey = image;
-    this.accumulated = first + samples;
+    this.accumulated = samples;
     return {
       pixels,
       width,
       height,
-      samples: this.accumulated,
+      samples,
       rebuilt: rebuild,
       buildMs,
       totalMs: performance.now() - start,
