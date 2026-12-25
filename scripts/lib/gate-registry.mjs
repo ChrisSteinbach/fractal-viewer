@@ -75,6 +75,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  "graphics-loss": {
+    script: "graphics-loss.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-exposure": {
     script: "surface-exposure.verify.mjs",
     modeFlag: "--mode",

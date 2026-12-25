@@ -14095,6 +14095,17 @@ async function main(): Promise<void> {
       balloonSweepStartMs = null;
     },
   };
+  scene.onFlameImageLost = () => {
+    // Glass lost its WebGPU device too and has to trace the picture again.
+    if (glassFlight) glassSession.enter();
+    // Flame's session still has it, as after a move of the exposure slider.
+    else if (!controlEffects.presentSharedFlameFrame())
+      flameSession.post({
+        type: "setExposure",
+        exposure: state.flame.exposure,
+      });
+  };
+
   /**
    * Resolve the Hybrid schedule picker's source value to the transform list
    * system B will be stripped from: `"preset:<key>"` through the preset

@@ -31,8 +31,18 @@ they say more.
   (`liftSurfaceComputeFrame`, `liftSettledSurface`): left there, the capture
   once stayed on the pane 150 px too far right, and the next thumbnail reused
   it. With nothing inset the capture stays as the live picture. Record video
-  is the exception by design: it records the screen as it is. Tests:
-  `scene-panel-placement.test.ts`. Gates: `scripts/flame-export.verify.mjs`,
+  is the exception by design: it records the screen as it is.
+  Every canvas a texture is made of (backdrop, a flame background's source, point
+  sprites, light-guide labels, Flame's and Glass's picture) paints itself again on
+  `contextrestored` (`repaintWhenEmptied`). When the browser's graphics process
+  dies, 2D canvases come back empty half a second before the WebGL context does,
+  and three uploads what it finds: every scene lost its backdrop, glow points
+  vanished, finished flames and glass went black. No copy of those is kept
+  (`onFlameImageLost`): Flame's session delivers its picture again, and Glass,
+  whose WebGPU device died too, starts over. `willReadFrequently` is no way out:
+  Chrome's software mode empties those canvases too. The panel's own small
+  previews are not covered. Tests: `scene-panel-placement.test.ts`. Gates:
+  `scripts/graphics-loss.verify.mjs`, `scripts/flame-export.verify.mjs`,
   `scripts/motion-export.verify.mjs`, `scripts/flame-backdrop-view.verify.mjs`.
   A WebGL Surface system can be RETARGETED IN PLACE for a continuous-motion
   block (`retargetSurfaceSystem`, `-4`, `retargetEscapeSystem`,

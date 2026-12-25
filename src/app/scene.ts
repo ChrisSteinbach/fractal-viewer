@@ -371,6 +371,16 @@ function glowTexture(): THREE.Texture {
   });
 }
 
+/** Have `repaint` fill a 2D canvas again when the browser hands it back empty.
+ * When the browser's graphics process dies, every 2D canvas loses its picture,
+ * and with the returning WebGL context three uploads its textures from them. */
+function repaintWhenEmptied(
+  canvas: HTMLCanvasElement,
+  repaint: () => void,
+): void {
+  canvas.addEventListener("contextrestored", repaint);
+}
+
 function sprite(
   draw: (ctx: CanvasRenderingContext2D, c: number) => void,
 ): THREE.Texture {
@@ -378,9 +388,13 @@ function sprite(
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
-  if (ctx) draw(ctx, size / 2);
   const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
+  const paint = (): void => {
+    if (ctx) draw(ctx, size / 2);
+    tex.needsUpdate = true;
+  };
+  paint();
+  repaintWhenEmptied(canvas, paint);
   return tex;
 }
 
@@ -1178,6 +1192,8 @@ export class FractalScene {
    * the canvas and {@link backdropImage} hold is this image PLACED for the
    * live projection ({@link placeFlameBackdrop}). */
   private backdropSource: HTMLCanvasElement | null = null;
+  /** The image itself, to paint that canvas again if it is lost. */
+  private backdropPixels: ImageData | null = null;
   /** The window {@link backdropCanvas} currently shows of the source. */
   private backdropWindow: FlameBackdropWindow | null = null;
   /** Recent placements of the current source. A capture lifts the panel
@@ -1220,6 +1236,9 @@ export class FractalScene {
   // The 2D canvas retains true per-pixel alpha (transparent where the histogram
   // was never hit); captureFlameFrame composites it over the background color.
   private readonly flameCanvas: HTMLCanvasElement;
+  /** The canvas, which Glass shares, came back empty and needs its picture once
+   * more. A copy kept for that would cost as much memory as the largest export. */
+  onFlameImageLost: (() => void) | null = null;
   private readonly flameCtx: CanvasRenderingContext2D;
   private flameTexture: THREE.CanvasTexture;
   private readonly flameMaterial: THREE.MeshBasicMaterial;
@@ -1836,6 +1855,7 @@ export class FractalScene {
       );
     }
     this.backdropTexture = new THREE.CanvasTexture(this.backdropCanvas);
+    repaintWhenEmptied(this.backdropCanvas, () => this.repaintBackdrop());
     this.scene.background = this.backdropTexture;
     this.backdropQuad = new FullScreenQuad(
       new THREE.MeshBasicMaterial({
@@ -2195,6 +2215,7 @@ export class FractalScene {
       throw new Error("2D canvas context unavailable for the flame renderer.");
     }
     this.flameCtx = flameCtx;
+    repaintWhenEmptied(this.flameCanvas, () => this.onFlameImageLost?.());
     this.flameTexture = flameCanvasTexture(this.flameCanvas);
     this.flameMaterial = new THREE.MeshBasicMaterial({
       map: this.flameTexture,
@@ -3142,6 +3163,7 @@ export class FractalScene {
     this.backdropShape = shape;
     this.backdropImageActive = false;
     this.backdropSource = null;
+    this.backdropPixels = null;
     if (
       this.surfaceComputeParams?.lighting === undefined &&
       this.surfaceDisplayActive &&
@@ -3153,19 +3175,7 @@ export class FractalScene {
     } else {
       this.renderNeeded = true;
     }
-    if (this.backdropCtx) {
-      paintBackdropGradient(
-        this.backdropCtx,
-        BACKDROP_CANVAS_PX,
-        BACKDROP_CANVAS_PX,
-        stops,
-        this.backgroundShapeSpecForImage(
-          this.viewportWidth,
-          this.viewportHeight,
-        ),
-      );
-      this.backdropTexture.needsUpdate = true;
-    }
+    this.paintBackdrop();
     this.applyFogColor();
     const spec = this.backgroundShapeSpecForImage(
       this.viewportWidth,
@@ -3206,11 +3216,9 @@ export class FractalScene {
     source.height = image.height;
     const sourceCtx = source.getContext("2d");
     if (!sourceCtx || !this.backdropCtx) return;
-    sourceCtx.putImageData(
-      new ImageData(image.rgba, image.width, image.height),
-      0,
-      0,
-    );
+    this.backdropPixels = new ImageData(image.rgba, image.width, image.height);
+    sourceCtx.putImageData(this.backdropPixels, 0, 0);
+    repaintWhenEmptied(source, () => this.repaintBackdrop());
     this.backdropSource = source;
     this.backdropWindow = null;
     this.backdropPlacements.clear();
@@ -3306,6 +3314,33 @@ export class FractalScene {
     this.backdropTexture.needsUpdate = true;
   }
 
+  /** Paint the gradient on the backdrop's canvas, for the live viewport. */
+  private paintBackdrop(): void {
+    if (!this.backdropCtx) return;
+    paintBackdropGradient(
+      this.backdropCtx,
+      BACKDROP_CANVAS_PX,
+      BACKDROP_CANVAS_PX,
+      this.backdrop,
+      this.backgroundShapeSpecForImage(this.viewportWidth, this.viewportHeight),
+    );
+    this.backdropTexture.needsUpdate = true;
+  }
+
+  /** The backdrop's canvases came back empty. A generated image has two, which
+   * return in either order, so each return paints both. */
+  private repaintBackdrop(): void {
+    if (this.backdropImageActive && this.backdropPixels) {
+      this.backdropSource
+        ?.getContext("2d")
+        ?.putImageData(this.backdropPixels, 0, 0);
+      this.backdropWindow = null;
+      this.backdropPlacements.clear();
+      this.placeFlameBackdrop();
+    } else this.paintBackdrop();
+    this.invalidate();
+  }
+
   /** Paint the active source at an arbitrary capture size. */
   private paintCurrentBackdrop(
     ctx: CanvasRenderingContext2D,
@@ -3341,16 +3376,7 @@ export class FractalScene {
       this.viewportWidth,
       this.viewportHeight,
     );
-    if (this.backdropCtx) {
-      paintBackdropGradient(
-        this.backdropCtx,
-        BACKDROP_CANVAS_PX,
-        BACKDROP_CANVAS_PX,
-        this.backdrop,
-        spec,
-      );
-      this.backdropTexture.needsUpdate = true;
-    }
+    this.paintBackdrop();
     for (const material of [this.voxelMaterial]) {
       const u = material.uniforms;
       (u.uBgCenter.value as THREE.Vector2).set(
@@ -11659,8 +11685,7 @@ function guideSprite(
   lift: number,
 ): {
   entry: GuideSprite;
-  ctx: CanvasRenderingContext2D | null;
-  texture: THREE.CanvasTexture;
+  paint: (draw: (ctx: CanvasRenderingContext2D) => void) => void;
 } {
   const canvas = document.createElement("canvas");
   canvas.width = width * 3;
@@ -11675,10 +11700,20 @@ function guideSprite(
   );
   sprite.center.set(0.5, lift);
   sprite.renderOrder = 1;
+  const ctx = canvas.getContext("2d");
+  let drawn: ((ctx: CanvasRenderingContext2D) => void) | null = null;
+  const repaint = (): void => {
+    if (!ctx || !drawn) return;
+    drawn(ctx);
+    texture.needsUpdate = true;
+  };
+  repaintWhenEmptied(canvas, repaint);
   return {
     entry: { sprite, width, height },
-    ctx: canvas.getContext("2d"),
-    texture,
+    paint(draw) {
+      drawn = draw;
+      repaint();
+    },
   };
 }
 
@@ -11688,22 +11723,21 @@ function drawGuideLabel(
   text: string,
   hex: string,
 ): void {
-  const { ctx, texture } = label;
-  if (!ctx) return;
-  ctx.clearRect(0, 0, 216, 84);
-  ctx.fillStyle = "rgba(10, 14, 25, 0.92)";
-  ctx.beginPath();
-  ctx.roundRect(3, 3, 210, 78, 15);
-  ctx.fill();
-  ctx.strokeStyle = `#${hex}`;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "600 36px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 108, 43);
-  texture.needsUpdate = true;
+  label.paint((ctx) => {
+    ctx.clearRect(0, 0, 216, 84);
+    ctx.fillStyle = "rgba(10, 14, 25, 0.92)";
+    ctx.beginPath();
+    ctx.roundRect(3, 3, 210, 78, 15);
+    ctx.fill();
+    ctx.strokeStyle = `#${hex}`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 36px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 108, 43);
+  });
 }
 
 /** A guide arrow along local +Z, one unit long. */
@@ -11747,8 +11781,7 @@ function classicLightGuide(): {
     new THREE.MeshBasicMaterial({ color: tint }),
   );
   const sun = guideSprite(34, 34, 0.5);
-  if (sun.ctx) {
-    const ctx = sun.ctx;
+  sun.paint((ctx) => {
     ctx.translate(51, 51);
     ctx.lineCap = "round";
     const draw = (stroke: string, width: number, fill: string, r: number) => {
@@ -11769,7 +11802,7 @@ function classicLightGuide(): {
     // A dark rim under the glyph keeps it readable on a light backdrop.
     draw("#0a0e19", 14, "#0a0e19", 24);
     draw("#ffd45c", 7, "#ffd45c", 19);
-  }
+  });
   const label = guideSprite(72, 28, -0.65);
   drawGuideLabel(label, "Light", "ffd45c");
   const root = new THREE.Group();
