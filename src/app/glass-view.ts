@@ -12,16 +12,10 @@ import {
 } from "../fractal/glass";
 import type { GlassOrbitFrame, GlassPose, GlassSystem } from "../fractal/glass";
 import {
-  GLASS_STUDIO,
   glassAdvance,
   glassInterval,
   type GlassCamera,
-  type GlassRoom,
 } from "../fractal/glass-optics";
-import {
-  pentagridDerived,
-  resolveFloorPentagrid,
-} from "../fractal/pentagrid-floor";
 import type { Transform } from "../fractal/types";
 import { glassColoringPalette, glassPointColoring } from "./glass-color";
 import {
@@ -31,14 +25,8 @@ import {
 } from "./glass-compute";
 import { glassFamily, glassFormula } from "./glass-source";
 import { surfaceTrapIndices } from "./surface-slots";
-import { createGlassStudioBackground } from "./preset-background";
-import {
-  resolveSceneBackground,
-  sceneFloor,
-  SURFACE_FLOOR_PATTERNS,
-  systemIsNonFlat,
-  type AppState,
-} from "./state";
+import { glassLens, glassRoom } from "./glass-room";
+import { systemIsNonFlat, type AppState } from "./state";
 
 export const GLASS_WEBGPU_REASON =
   "Glass needs WebGPU. Enable hardware acceleration or try another browser.";
@@ -80,8 +68,6 @@ export function glassSystem(state: AppState): GlassSystem {
     fourD: systemIsNonFlat(state),
   };
 }
-
-const studioBackground = createGlassStudioBackground().custom!;
 
 /** The fit has no pose, appearance or resolution input. Keep it across
  * camera changes, coating edits and color-only map edits. */
@@ -156,33 +142,8 @@ export class GlassView {
         };
       }
     }
-    const { center, extent: radius } = grid;
-    let room: GlassRoom;
-    if (settings.surroundings === "studio") {
-      room = { center, radius, ...GLASS_STUDIO, background: studioBackground };
-    } else {
-      // The scene's one floor, as Surface's block carries it: Glass and
-      // Surface read the same copy (state.ts's SceneFloor), which is what a
-      // pre-join link with two different floors showed in Glass before.
-      const floor = sceneFloor(state, "surface");
-      const pattern = floor.enabled
-        ? SURFACE_FLOOR_PATTERNS.indexOf(floor.pattern)
-        : -1;
-      const block =
-        pattern === 2 ? resolveFloorPentagrid(floor.pentagrid) : undefined;
-      room = {
-        center,
-        radius,
-        background: resolveSceneBackground(state),
-        shape: state.background.shape ?? "linear",
-        pattern,
-        tileScale: floor.tileScale,
-        emission: floor.emission,
-        pentagrid: block
-          ? { block, derived: pentagridDerived(block, radius, floor.tileScale) }
-          : undefined,
-      };
-    }
+    const lens = glassLens(state, camera, grid.center);
+    if (lens) camera = { ...camera, lens };
     let pointColor: GlassPointColor | undefined;
     if (!formula) {
       const fit = this.fit!;
@@ -201,7 +162,13 @@ export class GlassView {
       settings,
       pose,
       quality,
-      frame: { camera, room, width, height, tint: glassTint(settings) },
+      frame: {
+        camera,
+        room: glassRoom(state, grid),
+        width,
+        height,
+        tint: glassTint(settings),
+      },
     };
   }
 }

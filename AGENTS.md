@@ -173,9 +173,9 @@ export DISPLAY=:0
 glxinfo -B | grep "OpenGL renderer"   # MUST be a REAL driver
 ```
 
-The development machine is WHATEVER MACHINE IS AVAILABLE (an Iris Xe before,
-an AMD RX 7900 XTX now), so the check names no vendor: the renderer line must
-name a real hardware driver, never SwiftShader/llvmpipe. The Iris/i915
+The development machine is WHATEVER MACHINE IS AVAILABLE, so the check names
+no vendor: the renderer line must name a real hardware driver, never
+SwiftShader/llvmpipe. The Iris/i915
 figures quoted across the docs are records of the machines they were MEASURED
 on, not expectations about the machine at hand; a claim a gate re-measures
 here gets this machine's number beside the old one, never silently
@@ -362,7 +362,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,
   `resolution-governor`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-source`, `glass-color`,
+  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `offline-export`, `motion-export`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

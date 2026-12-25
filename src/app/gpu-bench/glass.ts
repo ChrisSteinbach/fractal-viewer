@@ -53,8 +53,11 @@ import {
 import {
   GLASS_LIGHT,
   glassAdvance,
+  glassCameraRay,
   glassCrossing,
+  glassFogged,
   glassInterval,
+  glassLighting,
   glassNormal,
   glassRear,
   glassShadow,
@@ -77,6 +80,7 @@ import {
 import {
   GLASS_FORMULA_FIXTURES,
   glassColorScene,
+  glassOutdoors,
   glassScene,
 } from "./glass-scenes";
 
@@ -107,6 +111,8 @@ const LIMIT = {
   /** Display units of 255: the whole picture, then its worst 4x4 block. */
   pictureMean: 0.9,
   pictureBlock: 18,
+  /** Outdoors a light 10 degrees off is 9 to 11, and a right one 4 to 5. */
+  outdoorsBlock: 8,
   /** Ramp table entries between the f32 and f64 labels of one point. */
   rampLabel: 1,
   /** Near the skin, the GPU's colors against the reference's, over the
@@ -415,7 +421,11 @@ async function fixedStages(gpu: GlassDevice, frame: GlassFrame) {
 
 /** The app's generator against independently seeded CPU points or the
  * projected formula lattice. Compare the skin to a fraction of a cell. */
-async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
+async function wholeChain(
+  engine: GlassCompute,
+  picture: GlassPicture,
+  pictureBlock: number = LIMIT.pictureBlock,
+) {
   const { system, ball, pose, settings, quality, formula } = picture;
   const result = await engine.render(picture, { samples: 64 });
   const cells = quality.size ** 3;
@@ -513,20 +523,16 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
       const samples = 64;
       for (let s = 0; s < samples; s++) {
         const ndc = (q: number, size: number) =>
-          (((q + random()) / size) * 2 - 1) * camera.tanHalfFov;
-        const dir = glassUnit(
-          glassAdvance(
-            glassAdvance(
-              camera.forward,
-              camera.right,
-              ((ndc(x, width) - 2 * (camera.shiftX ?? 0) * camera.tanHalfFov) *
-                width) /
-                height,
-            ),
-            camera.up,
-            -ndc(y, height),
-          ),
-        );
+          ((q + random()) / size) * 2 - 1;
+        const across = ndc(x, width);
+        const down = ndc(y, height);
+        const out = Math.sqrt(random());
+        const turn = 2 * Math.PI * random();
+        const ray = glassCameraRay(camera, [across, down], width / height, [
+          out * Math.cos(turn),
+          out * Math.sin(turn),
+        ]);
+        let met = -1;
         const light = traceGlass(
           {
             grid,
@@ -558,6 +564,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
                         inclusion.raw,
                         glassAdvance(o, r, hit.t),
                         hit.normal,
+                        room,
                       ),
                     };
                   }
@@ -568,16 +575,26 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
                 o,
                 r,
                 sky,
-                (p) => glassShadow(grid, ours, p, frame.tint),
+                (p) =>
+                  glassShadow(
+                    grid,
+                    ours,
+                    p,
+                    frame.tint,
+                    glassLighting(room).direction,
+                  ),
                 pixelAngle,
               ),
+            met: (depth) => {
+              met = depth;
+            },
           },
-          camera.eye,
-          dir,
-        );
+          ray.o,
+          ray.r,
+        ).map((c) => Math.min(c, 4)) as Vec3;
         sum = glassAdvance(
           sum,
-          light.map((c) => Math.min(c, 4)) as Vec3,
+          met < 0 ? light : glassFogged(room, light, met, sky),
           1 / samples,
         );
       }
@@ -609,7 +626,7 @@ async function wholeChain(engine: GlassCompute, picture: GlassPicture) {
     pictureMean: within(Math.abs(mean), LIMIT.pictureMean, "picture"),
     pictureBlock: within(
       Math.max(...Array.from(blocks.values(), Math.abs)),
-      LIMIT.pictureBlock,
+      pictureBlock,
       "picture, worst block",
     ),
   };
@@ -885,6 +902,7 @@ async function fixedCore(gpu: GlassDevice, frame: GlassFrame) {
       raw,
       glassAdvance(o, direction, ref.t),
       ref.normal,
+      frame.room,
     );
     color = Math.max(
       color,
@@ -1001,9 +1019,9 @@ export async function checkGlass() {
     const fixed = await engine.gpu.job(() =>
       fixedStages(engine.gpu, small("menger").frame),
     );
-    const sealed = await engine.gpu.job(() =>
-      fixedCore(engine.gpu, small("menger").frame),
-    );
+    const sealed = [];
+    for (const { frame } of [small("menger"), glassOutdoors(small("menger"))])
+      sealed.push(await engine.gpu.job(() => fixedCore(engine.gpu, frame)));
     const labels = await engine.gpu.job(() =>
       fixedLabels(engine.gpu, small("menger").frame),
     );
@@ -1032,6 +1050,28 @@ export async function checkGlass() {
         bands: await bandSeams(engine, picture),
       });
     }
+    // The scene's own light, fog and lens. The kernel draws the displayed 3D
+    // object, so the 4D row proves the same arithmetic on a slice.
+    const outdoors: [string, GlassPicture][] = [
+      ["menger outdoors", glassOutdoors(small("menger"))],
+      [
+        "tesseract sealed outdoors",
+        glassOutdoors({
+          ...glassScene("tesseract", "sealed", 32, 24, true),
+          quality: {
+            ...small("tesseract").quality,
+            coreSize: 64,
+            corePoints: 1048576,
+          },
+        }),
+      ],
+    ];
+    for (const [key, picture] of outdoors)
+      chains.push({
+        key,
+        ...(await wholeChain(engine, picture, LIMIT.outdoorsBlock)),
+        bands: await bandSeams(engine, picture),
+      });
     // Orbit sources over Surface's own window, then over a single step: a
     // long window hides which orbit point a step records (the nearest of
     // ten is rarely the one that moved), and one step makes it the color.

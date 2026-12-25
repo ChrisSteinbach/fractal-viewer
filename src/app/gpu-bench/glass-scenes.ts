@@ -23,6 +23,7 @@ import {
 } from "../../fractal/glass-optics";
 import { PRESET_VIEWS, type Preset } from "../../fractal/presets";
 import type { Vec3 } from "../../fractal/types";
+import { lightFrom } from "../../fractal/vec";
 import {
   GlassCompute,
   fillGlassFormula,
@@ -192,6 +193,36 @@ export function glassColorScene(
     pointColor: glassPointColor(state, picture.system, fit, () =>
       glassOrbitFrame(picture.system, fit.ball),
     ),
+  };
+}
+
+/** The same scene out of the studio: a low light that throws the shadow into
+ * view and draws its square out, a backdrop that colors it, tinted fog over
+ * the glass as well, and a lens wide enough to blur a small picture. */
+export function glassOutdoors(picture: GlassPicture): GlassPicture {
+  const { frame } = picture;
+  const { room, camera } = frame;
+  const away = glassAdvance(room.center, camera.eye, -1);
+  return {
+    ...picture,
+    frame: {
+      ...frame,
+      camera: {
+        ...camera,
+        lens: { radius: room.radius, focus: Math.hypot(...away) },
+      },
+      room: {
+        ...room,
+        background: { top: [0.25, 0.4, 0.8], bottom: [0.9, 0.6, 0.35] },
+        emission: 0,
+        light: {
+          direction: lightFrom(105, 20),
+          ambient: 0.08,
+          environment: 0.8,
+        },
+        fog: { density: 0.8, tint: [0.3, 0.75, 0.4], strength: 0.9 },
+      },
+    },
   };
 }
 

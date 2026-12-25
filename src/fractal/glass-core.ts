@@ -14,12 +14,13 @@ import {
   type GlassPose,
 } from "./glass";
 import {
-  GLASS_LIGHT,
   glassAdvance,
+  glassEnvironment,
+  glassLighting,
   glassSample,
   glassUnit,
 } from "./glass-optics";
-import type { GlassCamera } from "./glass-optics";
+import type { GlassCamera, GlassRoom } from "./glass-optics";
 import type { Vec3, Vec4 } from "./types";
 import { clamp } from "./vec";
 
@@ -284,7 +285,9 @@ export function glassCoreColor(
   raw: Float32Array,
   p: Vec3,
   n: Vec3,
+  room: Pick<GlassRoom, "light" | "background">,
 ): Vec3 {
+  const { direction, ambient, environment } = glassLighting(room);
   const distance = (v: Vec3) => glassSample(grid, raw, v) + grid.coat;
   let occ = 0,
     weight = 1,
@@ -299,7 +302,7 @@ export function glassCoreColor(
   let shadow = 1,
     t = 0.02 * grid.radius;
   for (let i = 0; i < 24; i++) {
-    const q = glassAdvance(p, GLASS_LIGHT, t);
+    const q = glassAdvance(p, direction, t);
     const d = distance(glassAdvance(q, n, 0.012 * grid.radius));
     shadow = Math.min(shadow, (10 * Math.max(d - 0.3 * grid.h, 0)) / t);
     if (
@@ -312,12 +315,22 @@ export function glassCoreColor(
   const sun =
     Math.max(
       0,
-      n.reduce((d, x, k) => d + x * GLASS_LIGHT[k], 0),
+      n.reduce((d, x, k) => d + x * direction[k], 0),
     ) * shadow;
+  const { bottom, top } = room.background;
+  const up = n[1] * 0.5 + 0.5;
+  const hue = glassEnvironment(
+    bottom.map((b, k) => b + (top[k] - b) * up),
+    environment,
+  );
+  // The studio's two lights, in the scene's proportion.
+  const from = [ambient / 0.25, (1 - ambient) / 0.75];
   return [0, 1, 2].map(
     (k) =>
       glassSample(grid, raw, p, k) ** 2.2 *
-      ([0.3, 0.32, 0.36][k] * ao + [1.15, 1.12, 1.05][k] * sun),
+      ([0.3, 0.32, 0.36][k] * from[0] * ao +
+        [1.15, 1.12, 1.05][k] * from[1] * sun) *
+      hue[k],
   ) as Vec3;
 }
 
@@ -397,7 +410,12 @@ fn coreShade(p: vec3f, n: vec3f) -> vec3f {
     t += max(d,0.01*P0.R0);
   }
   let sun = max(0.0,dot(n,P0.L))*sh;
-  return pow(rawAt(p).rgb,vec3f(2.2)) * (vec3f(0.30,0.32,0.36)*ao + vec3f(1.15,1.12,1.05)*sun);
+  // The studio's two lights, in the scene's proportion and its sky's hue.
+  let lit = vec3f(0.30,0.32,0.36)*(P0.ambient/0.25*ao)
+          + vec3f(1.15,1.12,1.05)*((1.0-P0.ambient)/0.75*sun);
+  let sky = mix(P0.bgBottom,P0.bgTop,n.y*0.5+0.5);
+  let hue = mix(vec3f(1.0),sky/max(max(sky.r,max(sky.g,sky.b)),1e-4),P0.environment);
+  return pow(rawAt(p).rgb,vec3f(2.2)) * lit * hue;
 }
 `;
 

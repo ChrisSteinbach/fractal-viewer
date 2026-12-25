@@ -25,6 +25,7 @@ import {
   pentagridFloorAlbedoSource,
 } from "../fractal/pentagrid-floor";
 import type { Vec3 } from "../fractal/types";
+import { lightFrom } from "../fractal/vec";
 import {
   VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN,
   type VoxelMaxHierarchy,
@@ -1998,13 +1999,7 @@ export function lightDirection(
   azimuthDeg: number,
   elevationDeg: number,
 ): THREE.Vector3 {
-  const az = (azimuthDeg * Math.PI) / 180;
-  const el = (elevationDeg * Math.PI) / 180;
-  return new THREE.Vector3(
-    Math.cos(el) * Math.cos(az),
-    Math.sin(el),
-    Math.cos(el) * Math.sin(az),
-  ).normalize();
+  return new THREE.Vector3(...lightFrom(azimuthDeg, elevationDeg)).normalize();
 }
 
 /**
