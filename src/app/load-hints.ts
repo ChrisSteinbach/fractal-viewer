@@ -6,7 +6,7 @@
  * keyframe pins, the saved 4D rotor/slice pose a document
  * carries, the authored view (camera, and 4D pose) a preset carries in
  * place of the auto-fit, and that the load is a ready-made scene of the menu,
- * which may have a tip for its visitor.
+ * which opens in its renderer by itself and may have a tip for its visitor.
  * Deferring them to arrival is the point: entering the
  * hinted renderer THEN — not at click time — lets the flame's frozen
  * projection snapshot a camera already fitted to the NEW attractor, and
@@ -192,6 +192,12 @@ export class PendingLoadHints {
    * `PRESET_VIEWS[preset] ?? null`: most presets auto-fit). */
   armView(view: PresetView | null): void {
     this.viewHint = view;
+  }
+
+  /** Whether the last load was a step back or forward: it returns to the
+   * renderer its user had chosen, and nothing opens by itself. */
+  get isStep(): boolean {
+    return this.landing === "step" || this.landing === "inPlace";
   }
 
   /** Arm that a ready-made scene is on its way. `null` where it has no tip. */

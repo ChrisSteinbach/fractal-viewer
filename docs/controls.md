@@ -1299,7 +1299,9 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   light, four of them in 4D, each with its own camera, colors and backdrop.
   The next preset after one starts from the ordinary look again. A tall screen
   gets a view of its own. Without WebGPU the 3D ones open in the ordinary
-  light, and the 4D ones stay in Points. In the Snow Crystal
+  light, and the 4D ones stay in Points. So do the Mandelbox Citadel and the
+  Christmas Tree, which take many minutes there: press **Surface** to start
+  them. In the Snow Crystal
   every **Slice position** is another snowflake. The **Glass** group opens
   Colored Glass Swirl, Sealed Glass Menger, and Clear Glass Hyper-Menger
   (4D). Glass Pearls and Glass Cross Pearls (4D) use exact Clear transport

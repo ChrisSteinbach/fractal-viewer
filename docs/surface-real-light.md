@@ -349,9 +349,36 @@ Each is an ordinary scene document, to edit, save and share like any other.
   keeps the one it was saved with.
 - **A tip.** The Snow Crystal says once, when it has opened, that every slice is
   another snowflake.
-- **Without WebGPU** the 3D ones open in the ordinary light. The 4D ones stay in
-  Points and say why: a 4D sphere inversion and 48 maps in 4D are more than
-  WebGL draws in any light.
+- **Without WebGPU** the 3D ones open in the ordinary light, except two. The 4D
+  ones stay in Points and say why: a 4D sphere inversion and 48 maps in 4D are
+  more than WebGL draws in any light.
+
+**Two scenes wait for a press on Surface there.** MEASURED on WebGL at 1440 x 900 on
+the same card. "Steps" are the parts of the shape times the levels one distance
+query goes through:
+
+| Scene             | Steps            | First rough picture          | Finished          |
+| ----------------- | ---------------- | ---------------------------- | ----------------- |
+| Porcelain Lace    | 4 x 14 = 56      | 0.4 s                        | 5 s               |
+| Menger Cathedral  | 20 x 9 = 180     | 10 s                         | about six minutes |
+| Balloon Cavern    | 20 x 9 = 180     | 11 s                         | about six minutes |
+| Christmas Tree    | 13 x 50 = 650    | 29 % of it was there at 45 s | not waited for    |
+| Mandelbox Citadel | 12 x 100 = 1,200 | 35 % of it was there at 40 s | not waited for    |
+
+The top of the tree is 0.83 as large as the whole, so its copies shrink slowly. Steps
+alone cost little: without its lamps the tree finished in 13 s at 640 x 400, where the
+cathedral with its lamps took 79. A lamp's soft shadow makes every pixel ask again
+and again, and folds multiply the paths at each level. So a shape of folds or one lit
+by lamps with more than 400 steps stays in Points when it opens by itself, from this
+menu or by a link that asks for Surface. It says why, and pressing Surface starts it
+(`surfaceTakesMinutesOnWebgl`, 3D and 4D). Points shows both shapes at once. The two
+interiors have nothing to show there, and a rough picture soon.
+
+Such long work can also end badly. In 3 of some 30 short runs of the tree the page
+lost its WebGL context, each time within ten seconds. Chrome's log named the cause
+once: `vkAcquireNextImageKHR() hangs`, its own compositor giving up on its next image
+while the card was busy. That test browser composites through Vulkan, which Chrome on
+Linux does not do unless told to. The kernel recorded nothing.
 
 ## Moving pictures
 

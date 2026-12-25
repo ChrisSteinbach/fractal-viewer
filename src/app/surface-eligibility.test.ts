@@ -13,7 +13,7 @@ import {
   sierpinskiTetrahedron,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
-import { mandelboxKifs, mengerSponge } from "../fractal/presets";
+import { christmasTree, mandelboxKifs, mengerSponge } from "../fractal/presets";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { initialState } from "./state";
@@ -47,6 +47,7 @@ import {
   sphereInversionSessionRefusal,
   subjectRenderModeRefusal,
   surfaceComputePreferred,
+  surfaceTakesMinutesOnWebgl,
   surfaceEligibilityHasRoute,
 } from "./surface-eligibility";
 import type { SurfaceEligibilityDocument } from "./surface-eligibility";
@@ -2769,6 +2770,69 @@ describe("the sphairahedron's routing", () => {
       "Balloon is not available with a sphairahedron",
     );
     expect(sphairahedronSessionRefusal({ balloonEcho: false })).toBeNull();
+  });
+});
+
+describe("surfaceTakesMinutesOnWebgl", () => {
+  /** A document holding `transforms`, lit by a lamp or not. */
+  function docOf(transforms: Transform[], lamp = true) {
+    const doc = { ...initialState(true), transforms };
+    if (lamp) doc.surface.lighting = structuredClone(DEFAULT_SURFACE_LIGHTING);
+    return doc;
+  }
+  /** Two copies side by side, each `size` as large as the whole. */
+  const pair = (size: number): Transform[] =>
+    [-0.3, 0.3].map((x, id) => ({
+      id,
+      position: [x, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [size, size, size],
+    }));
+
+  it("is so for a lamp-lit shape whose copies shrink slowly", () => {
+    expect(surfaceTakesMinutesOnWebgl(docOf(christmasTree()), "ifs")).toBe(
+      true,
+    );
+  });
+
+  it("is not so for one whose copies shrink fast", () => {
+    expect(surfaceTakesMinutesOnWebgl(docOf(mengerSponge()), "ifs")).toBe(
+      false,
+    );
+  });
+
+  it("is so for many folds in any light", () => {
+    expect(
+      surfaceTakesMinutesOnWebgl(docOf(mandelboxKifs(), false), "ifs"),
+    ).toBe(true);
+  });
+
+  it("is not so without folds or a lamp", () => {
+    expect(
+      surfaceTakesMinutesOnWebgl(docOf(christmasTree(), false), "ifs"),
+    ).toBe(false);
+  });
+
+  it("tells the same apart in 4D", () => {
+    const inFourD = (transforms: Transform[]) =>
+      transforms.map((t) => ({
+        ...t,
+        w: { position: 0.1, scale: t.scale[0] },
+      }));
+    const slow = [0.83, 0.4, 0.4, 0.4, 0.4]
+      .flatMap(pair)
+      .map((t, id) => ({ ...t, id }));
+
+    expect(surfaceTakesMinutesOnWebgl(docOf(inFourD(slow)), "ifs4")).toBe(true);
+    expect(surfaceTakesMinutesOnWebgl(docOf(inFourD(pair(0.4))), "ifs4")).toBe(
+      false,
+    );
+  });
+
+  it("is not so for a shape that follows one orbit", () => {
+    expect(surfaceTakesMinutesOnWebgl(docOf(christmasTree()), "bulb")).toBe(
+      false,
+    );
   });
 });
 

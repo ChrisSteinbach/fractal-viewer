@@ -349,7 +349,8 @@ arrive as on a fresh visit, in the document and in the backdrop on screen, Undo
 must bring the scene back, and a tall screen must get its own view. A scene with a
 tip must say it once, and another slice of the snow crystal must be another picture.
 Three minutes. `--mode=sw` leaves the pictures out and checks that without WebGPU
-the scenes open in the ordinary light or say why they cannot. Record:
+the scenes open in the ordinary light or say why they stay in Points, that a slow one
+starts when Surface is pressed, and that a link to one says the same. Record:
 `docs/surface-real-light.md`.
 
 Depth of Field in the ordinary light (built app): `node

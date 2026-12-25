@@ -71,11 +71,12 @@ async function authored() {
   const result = await build({
     stdin: {
       contents: `import { createSurfaceLightingStarter, SURFACE_LIGHTING_STARTERS, surfaceLightingStarterTip, surfaceLightingStarterValue } from "./src/app/surface-lighting-starters.ts";
-        import { encodeScene } from "./src/app/persist.ts";
+        import { encodeLink, encodeScene } from "./src/app/persist.ts";
         export default SURFACE_LIGHTING_STARTERS.map(({ id, label }) => ({
           id, label, value: surfaceLightingStarterValue(id), tip: surfaceLightingStarterTip(id),
           wide: encodeScene(createSurfaceLightingStarter(id)),
           tall: encodeScene(createSurfaceLightingStarter(id, true)),
+          link: encodeLink({ scene: createSurfaceLightingStarter(id), renderMode: "surface" }),
         }));`,
       resolveDir: REPO_ROOT,
       loader: "ts",
@@ -269,33 +270,78 @@ async function tall(browser, scene) {
   }
 }
 
-/** Without WebGPU: in the ordinary light, or the reason it stays in Points. */
-async function withoutWebgpu(browser, scene) {
+/** A browser that has WebGPU and no graphics card behind it, which a page only
+ * learns by asking. */
+const NO_ADAPTER = () => {
+  if (window.GPU) GPU.prototype.requestAdapter = () => Promise.resolve(null);
+};
+
+/** Opens the app without WebGPU, has `open` bring a scene, and returns the
+ * renderer that is on screen then and what was said. A link comes to a page
+ * that does not know yet: it opens Surface and learns there. */
+async function plainVisit(browser, hash, open) {
   const { context, page } = await openApp(browser, {
     url,
-    query: "surfacegl",
+    hash,
+    query: hash ? "" : "surfacegl",
     contextOptions: { viewport: { width: 240, height: 150 } },
-    initScripts: [[TOAST_RECORDER]],
+    initScripts: [[TOAST_RECORDER], ...(hash ? [[NO_ADAPTER]] : [])],
   });
   try {
-    await openPanel(page);
-    await loadPreset(page, scene.value);
+    await open(page);
     await page.waitForFunction(
       () =>
         window.__surfaceState().mode === "surface" || window.__toasts.length,
       undefined,
       { timeout: 60_000 },
     );
+    const shown = await modeNow(page);
     const said = await page.evaluate(() => window.__toasts);
-    const shown = await page.evaluate(() => window.__surfaceState().mode);
     const document = await waitDocument(page, (d) => d.composedLook === true);
-    assert(document.surface.realLight, `${scene.id}: real light stays saved`);
-    if (shown !== "surface")
-      assert.match(said.join(" "), /WebGPU/, `${scene.id}: says why`);
-    return shown === "surface" ? "opens" : `stays in Points: “${said[0]}”`;
-  } finally {
+    assert(document.surface.realLight, "real light stays saved");
+    if (shown === "points") {
+      assert.equal(said.length, 1, `one reason: ${said.join(" / ")}`);
+      assert.match(said[0], /WebGPU/, "says why");
+    }
+    return { page, context, shown, said };
+  } catch (error) {
     await context.close();
+    throw error;
   }
+}
+
+/** Without WebGPU: in the ordinary light, or the reason it stays in Points.
+ * WebGL cannot draw the 4D ones, and would take many minutes over two others:
+ * it begins when Surface is pressed, and a link to them says the same. Only one
+ * is started, because a software renderer is not done with the tree when the
+ * next page has to open. */
+async function withoutWebgpu(browser, scene) {
+  const slow = ["mandelbox-citadel", "christmas-tree"].includes(scene.id);
+  const visit = await plainVisit(browser, "", async (page) => {
+    await openPanel(page);
+    await loadPreset(page, scene.value);
+  });
+  const stays = slow || scene.wide.fourD !== undefined;
+  assert.equal(visit.shown, stays ? "points" : "surface", scene.id);
+  if (scene.id === "mandelbox-citadel") {
+    await click(visit.page, "modeSurfaceBtn");
+    await visit.page.waitForFunction(
+      () => window.__surfaceState().mode === "surface",
+    );
+    await visit.page.waitForTimeout(500);
+    assert.equal(await modeNow(visit.page), "surface", "pressed, it starts");
+  }
+  await visit.context.close();
+  if (slow) {
+    const linked = await plainVisit(browser, `#${scene.link}`, () => {});
+    await linked.context.close();
+    assert.equal(linked.shown, "points", `a link to ${scene.id}`);
+    assert.equal(
+      linked.said[0],
+      `This link asks for Surface. ${visit.said[0]}`,
+    );
+  }
+  return stays ? `stays in Points: “${visit.said[0]}”` : "opens";
 }
 
 await guardFreshDist({ url });

@@ -257,6 +257,20 @@ describe("PendingLoadHints", () => {
     });
   });
 
+  it("tells a step back or forward from a scene that opens", () => {
+    const hints = hintsAt({ id: 4 });
+    expect(hints.isStep).toBe(false);
+    for (const [landing, isStep] of [
+      ["load", false],
+      ["step", true],
+      ["inPlace", true],
+    ] as const) {
+      hints.clearAll();
+      hints.willLand(landing, false);
+      expect(hints.isStep, landing).toBe(isStep);
+    }
+  });
+
   describe("a ready-made scene", () => {
     it("is told apart once, on its own landing, with its tip", () => {
       const hints = hintsAt({ id: 4 });

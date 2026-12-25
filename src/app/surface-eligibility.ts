@@ -38,6 +38,7 @@ import type { TwistAuthored, TwistConstruction } from "../fractal/twist";
 import { systemHasActiveQSquare } from "../fractal/qjulia-de";
 import {
   analyzeSurfaceSystem,
+  buildSurfaceDE,
   deHasFolds,
   dedupeScheduleTransforms,
   emitterOnlySurfaceBandRefusal,
@@ -51,6 +52,7 @@ import type {
 } from "../fractal/surface-de";
 import {
   analyzeSurfaceSystem4,
+  buildSurfaceDE4,
   systemFoldShaped4,
   transformStageSigmas4,
 } from "../fractal/surface-de-4d";
@@ -1045,6 +1047,57 @@ export function surfaceComputePreferred(
         doc.schedule ?? null,
       ) > SURFACE_MAX_MAPS)
   );
+}
+
+/** From how much work for one distance query, as parts times levels, WebGL
+ * takes many minutes over a shape of folds or one lit by lamps. */
+export const SURFACE_WEBGL_QUERY_STEPS = 400;
+
+/**
+ * Whether it does over this scene. A shape whose copies shrink slowly goes
+ * through many levels for every distance. Folds multiply its paths at each of
+ * them, and for a lamp's soft shadow every pixel asks again and again. MEASURED
+ * in `docs/surface-real-light.md` ("Ready-made scenes"). Escape-time families
+ * follow one orbit a query and have no such levels; folds in 4D never reach
+ * WebGL.
+ *
+ * It decides for a scene that opens by itself, and never refuses one: whoever
+ * presses Surface gets the picture, with its progress shown.
+ */
+export function surfaceTakesMinutesOnWebgl(
+  doc: Pick<
+    AppState,
+    | "surface"
+    | "transforms"
+    | "finalTransform"
+    | "symmetry"
+    | "schedule"
+    | "condensationDepthBand"
+  >,
+  kind: SurfaceRouteKind | null,
+): boolean {
+  if (kind !== "ifs" && kind !== "ifs4") return false;
+  const { transforms, symmetry, finalTransform = null, schedule = null } = doc;
+  const options = {
+    condensationDepthBand: doc.condensationDepthBand,
+    schedule,
+  };
+  let asksAgain = !!doc.surface.lighting?.lights.length;
+  let levels: number;
+  if (kind === "ifs") {
+    const de = buildSurfaceDE(transforms, finalTransform, symmetry, options);
+    asksAgain ||= deHasFolds(de);
+    levels = de.maxDepth;
+  } else {
+    levels = buildSurfaceDE4(
+      transforms,
+      finalTransform,
+      symmetry,
+      options,
+    ).maxDepth;
+  }
+  const parts = surfaceDescentRecordCount(transforms, symmetry, schedule);
+  return asksAgain && parts * levels > SURFACE_WEBGL_QUERY_STEPS;
 }
 
 /**

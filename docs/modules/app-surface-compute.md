@@ -217,7 +217,14 @@ they say more.
   WebGL tracer's maps sends an IFS document to compute. `main.ts`'s
   session door and the leg verdict's engine choice both call it, so the
   verdict worker, which has no session, routes a keyframe as the page
-  would. Opacity 0 on every map that would draw refuses the IFS routes with
+  would. `surfaceTakesMinutesOnWebgl` says whether WebGL takes many minutes
+  over a shape of folds or one lit by lamps, in 3D and 4D: parts times levels
+  of one distance query, over `SURFACE_WEBGL_QUERY_STEPS`. A scene that opens by
+  itself (the menu's ready-made ones, a link that asks for Surface) then stays in
+  Points and says so. It refuses nobody who presses Surface. The session keeps who
+  opened it, because a page often learns only on the way in that WebGPU has no
+  graphics card behind it, and may lose the card later. Opacity 0 on every map
+  that would draw refuses the IFS routes with
   the reason, rather than entering a blank frame; the escape-time,
   and Mandelbulb notes disclose that Opacity is not read
   (`SURFACE_OPACITY_UNREAD`) once a map authors one.
