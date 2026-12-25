@@ -178,7 +178,9 @@ they say more.
   `evolution-lab.test.ts` drives the whole dialog without a browser. The app
   tells it of every other change with `reconcile()`, and holds that off with
   `pauseReconciling()` while a scene arrives in several steps. The rules are pure
-  modules beside it: `evolution-candidate.ts` (what counts as a variation),
+  modules beside it: `evolution-candidate.ts` (what counts as a variation:
+  A CHILD IS JUDGED BY THE PICTURE IT GETS, below), `evolution-identity.ts` (when
+  two scenes are the same one, and when they look the same),
   `evolution-surface-constraint.ts`, `evolution-generation.ts` (which number a
   child gets), `evolution-lineage.ts` (the family tree and its limits),
   `evolution-provenance.ts` (how each scene was made), `evolution-workspace.ts`
@@ -193,6 +195,15 @@ they say more.
   the family's. On opening, `followView()` moves the family onto the view on
   screen (`EvolutionLineage.reframe`), but for a scene bred from the collection
   that has its own.
+  `judgeEvolutionChild` decides for mutated and bred children alike. A cloud is
+  scored by how much of its bounds it fills, but a shape that only Surface can
+  show has none worth the name: there Surface decides, and a child has to be such
+  a shape again, as one of a cloud has to have a cloud. A child that looks like a
+  parent of its own is none; the view, the ids and how likely a map is picked
+  where none is picked do not count. BEFORE: seven of eight tiles of the
+  Mandelbulbs stayed empty, after a pick also those of Hybrid Chain Cube; two
+  Mandelboxes bred a copy of one of them in 104 of 137 tries, two Mandelbulbs
+  never bred at all.
 - `evolution-pictures.ts` — the dialog's pictures. ONE RULE: A TILE SHOWS ITS
   SCENE THE WAY A PICK OPENS IT, and `rendererFor` is what both ask. That is
   Surface while Surface is on screen and, wherever the user is, for the shapes

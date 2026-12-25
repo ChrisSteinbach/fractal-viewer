@@ -197,8 +197,9 @@ they say more.
   a duplicate is not nothing. Mirror flips and every other warp stay
   classic. Tests: `morph-set-path.test.ts`.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
-  nudge of every field, optional keys preserved; `wildcard` adds structural
-  kicks. Clamps mirror slider spans, and a span WIDENS to include the source
+  nudge of every field, optional keys preserved; `wildcard` adds a structural
+  kick: another warp in place of one, but a TURN of a map whose formula is the
+  shape itself (the folds, `bulb`, `qsquare`). Clamps mirror slider spans, and a span WIDENS to include the source
   value (`clampFromSource`): a value outside it (Wood Grain's 33.6, a flat
   axis at 0, an imported `julianPower` of 5) is nudged from where it is, never
   further out, and an exact 0 scale or weight stays 0. Real domains
@@ -207,6 +208,17 @@ they say more.
   version's cause. PDJ is excluded from wildcard type swaps because its
   zero-default map is constant, but an authored PDJ still mutates.
   Quality-gated by `scoreSystem`. Drift and breeding never call it.
+- `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
+  its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
+  where a shape trap has geometry, and maps that shrink space go on shrinking it
+  (`limitGrowth`). Asked per trait and from the parent alone, so a lock on one
+  trait never moves another. MEASURED WITHOUT IT, over 90 scenes: the Mandelbulbs
+  lost all their ordinary children, Fold Chain Gear all of them in Surface, and
+  the KIFS scenes, whose maps stretch 0.912 of the 0.999 allowed, 20 of 21: with
+  one map past the limit Surface takes the folds for a chain, which is an empty
+  picture. Growth stops at `10^(-4/128)`, past which Surface leaves a smooth ball
+  for detail, and not at the contraction limit. With it no scene has an empty
+  tile and Surface refuses no child of a scene it draws.
 - `palette.ts` — Iq cosine-gradient palettes (`buildPaletteLUT` → 256×3 LUT)
   - full-resolution `RampPalette` (`{kind:"ramp"}`, up to `MAX_RAMP_ENTRIES`),
     the authored AND imported form of Custom, plus the legacy 2–8-stop

@@ -6,7 +6,7 @@
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
-} from "./evolution-crossover";
+} from "./evolution-identity";
 import type { ImmutableSceneSnapshot } from "./evolution-candidate";
 import type { EvolutionComparisonEndpoint } from "./evolution-comparison";
 import type { EvolutionLineage } from "./evolution-lineage";

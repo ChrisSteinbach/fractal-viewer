@@ -6,12 +6,12 @@ import {
   type GlassSettings,
 } from "../fractal/glass";
 /**
- * Exact, rejecting runtime validator for crossover-v1 SceneSnapshot inputs.
+ * Exact, rejecting runtime validator for crossover SceneSnapshot inputs.
  *
  * This is intentionally not the portable codec: it never repairs, clamps,
  * rounds, migrates, or drops a field. Every versioned object boundary has an
  * exhaustive key whitelist tied to its TypeScript interface, so a newly-added
- * document field fails compilation until crossover-v1 assigns a policy.
+ * document field fails compilation until crossover assigns a policy.
  */
 import { MAX_SCHEDULE_DEPTH, MAX_TRANSFORMS } from "../fractal/chaos-game";
 import {
@@ -545,7 +545,7 @@ function object(
   }
   for (const key of Reflect.ownKeys(value)) {
     if (typeof key !== "string" || !Object.hasOwn(fields, key)) {
-      throw new TypeError(`${path}.${String(key)} is not a crossover-v1 field`);
+      throw new TypeError(`${path}.${String(key)} is not a crossover field`);
     }
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (
@@ -1679,7 +1679,7 @@ function hex(value: unknown, path: string): void {
   }
 }
 
-/** Reject any non-exact or out-of-domain crossover-v1 authority in place. */
+/** Reject any non-exact or out-of-domain crossover authority in place. */
 export function assertValidEvolutionSceneSnapshot(
   value: unknown,
 ): asserts value is SceneSnapshot {

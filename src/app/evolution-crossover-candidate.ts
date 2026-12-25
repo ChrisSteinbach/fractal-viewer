@@ -1,9 +1,10 @@
-/** Strict exact-document candidate gate layered over crossover-v1. */
-import { MIN_OCCUPIED_CELLS } from "../fractal/random-system";
-import { mulberry32 } from "../fractal/rng";
+/** Strict exact-document candidate gate layered over evolution-crossover.ts. */
+import { mulberry32, type Rng } from "../fractal/rng";
 import {
   evaluateEvolutionCandidateQuality,
+  judgeEvolutionChild,
   type EvolutionCandidateQuality,
+  type EvolutionChildRefusal,
   type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
 import {
@@ -18,8 +19,9 @@ import {
   type EvolutionCrossoverPreflightOptions,
   type EvolutionCrossoverRefusal,
   type EvolutionTopologyV1,
-  type SceneContentDigest,
+  type PreparedEvolutionCrossover,
 } from "./evolution-crossover";
+import type { SceneContentDigest } from "./evolution-identity";
 import {
   evaluateEvolutionSurfaceAdmission,
   type EvolutionSurfaceAdmission,
@@ -27,8 +29,8 @@ import {
 import type { SurfaceEligibilityResult } from "./surface-eligibility";
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
 
-/** Fixed reproduction budget for crossover-v1, not a caller preference. */
-export const CROSSOVER_V1_MAX_ATTEMPTS = 8 as const;
+/** Fixed reproduction budget, not a caller preference. */
+export const CROSSOVER_MAX_ATTEMPTS = 8 as const;
 
 export interface EvolutionCrossoverCandidateRequest {
   readonly algorithmVersion: typeof CROSSOVER_ALGORITHM_VERSION;
@@ -78,7 +80,7 @@ export type EvolutionCrossoverAttemptFailure =
     }
   | {
       readonly attempt: number;
-      readonly reason: "quality-below-threshold";
+      readonly reason: EvolutionChildRefusal;
       readonly quality: EvolutionCandidateQuality;
     }
   | {
@@ -129,19 +131,24 @@ function coordinates(
   });
 }
 
-function qualityForAttempt(
-  attempt: EvolutionCrossoverAttempt,
-  prepared: Parameters<typeof evolutionCrossoverStreamSeed>[0],
-): EvolutionCandidateQuality {
-  return evaluateEvolutionCandidateQuality(attempt.snapshot, (probe) =>
+/** Judge a bred child as a mutated one is, against both of its parents. */
+function judgeAttempt(
+  { snapshot, coordinates }: EvolutionCrossoverAttempt,
+  prepared: PreparedEvolutionCrossover,
+): {
+  readonly quality: EvolutionCandidateQuality;
+  readonly refusal: EvolutionChildRefusal | null;
+} {
+  const rngForProbe = (probe: 0 | 1): Rng =>
     mulberry32(
-      evolutionCrossoverStreamSeed(
-        prepared,
-        attempt.coordinates,
-        `quality:${probe}`,
-      ),
-    ),
-  );
+      evolutionCrossoverStreamSeed(prepared, coordinates, `quality:${probe}`),
+    );
+  const quality = evaluateEvolutionCandidateQuality(snapshot, rngForProbe);
+  const parents = [prepared.primary.snapshot, prepared.secondary.snapshot];
+  return {
+    quality,
+    refusal: judgeEvolutionChild(snapshot, parents, quality, rngForProbe),
+  };
 }
 
 function ownEligibility(
@@ -190,9 +197,9 @@ function validateRequest(
 }
 
 /**
- * Build attempts in ascending order and return the first document that passes
- * both strict scheduled quality probes and the optional capability-neutral
- * Surface gate. Rejected attempts expose diagnostics only; no rejected
+ * Build attempts in ascending order and return the first document that is a
+ * good child of its parents ({@link judgeEvolutionChild}) and passes the
+ * optional capability-neutral Surface gate. Rejected attempts expose diagnostics only; no rejected
  * snapshot escapes this function and no graph/resource side effect occurs.
  */
 export function createEvolutionCrossoverCandidate(
@@ -228,7 +235,7 @@ export function createEvolutionCrossoverCandidate(
   const failures: EvolutionCrossoverAttemptFailure[] = [];
   for (
     let attemptIndex = 0;
-    attemptIndex < CROSSOVER_V1_MAX_ATTEMPTS;
+    attemptIndex < CROSSOVER_MAX_ATTEMPTS;
     attemptIndex += 1
   ) {
     const built = createEvolutionCrossoverAttempt(
@@ -245,9 +252,9 @@ export function createEvolutionCrossoverCandidate(
       );
       continue;
     }
-    let quality: EvolutionCandidateQuality;
+    let judged: ReturnType<typeof judgeAttempt>;
     try {
-      quality = qualityForAttempt(built.attempt, preflight.prepared);
+      judged = judgeAttempt(built.attempt, preflight.prepared);
     } catch (error) {
       failures.push(
         Object.freeze({
@@ -258,13 +265,10 @@ export function createEvolutionCrossoverCandidate(
       );
       continue;
     }
-    if (quality.minimum < MIN_OCCUPIED_CELLS) {
+    const { quality, refusal } = judged;
+    if (refusal !== null) {
       failures.push(
-        Object.freeze({
-          attempt: attemptIndex,
-          reason: "quality-below-threshold",
-          quality,
-        }),
+        Object.freeze({ attempt: attemptIndex, reason: refusal, quality }),
       );
       continue;
     }

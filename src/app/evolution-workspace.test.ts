@@ -4,7 +4,7 @@ import {
   EvolutionWorkspaceSelection,
   promoteEvolutionSelection,
 } from "./evolution-workspace";
-import { evolutionSceneContentDigest } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import { initialState } from "./state";
 import { encodeScene, toSnapshot } from "./persist";
 

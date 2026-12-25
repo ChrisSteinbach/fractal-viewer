@@ -5,7 +5,7 @@ import {
   type EvolutionComparisonEndpoint,
   type EvolutionExternalComparisonEndpointInput,
 } from "./evolution-comparison";
-import { evolutionSceneContentDigest } from "./evolution-crossover";
+import { evolutionSceneContentDigest } from "./evolution-identity";
 import { EvolutionLineage, type LineageNodeInput } from "./evolution-lineage";
 import { initialState } from "./state";
 import { toSnapshot, type SceneSnapshot } from "./persist";

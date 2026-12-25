@@ -323,7 +323,7 @@ Read the named file's entry before changing a module.
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
   `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `morph`,
-  `mutate-system`, `palette`, `palette-ramp`, `presets` (and its side tables), `project4`,
+  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `presets` (and its side tables), `project4`,
   `random-system`, `rng`, `shapes`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,

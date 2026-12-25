@@ -8,10 +8,12 @@
  *   2. picking a tile loads another scene and gets eight tiles of its own;
  *      Parent and Forward bring back exactly the scenes they name;
  *   3. A and B show their scenes on the canvas and leave the selection alone;
- *   4. two pinned scenes breed a child, and it is what is on screen;
+ *   4. two pinned scenes breed a child that is neither of them, and it is what
+ *      is on screen;
  *   5. pruning a branch drops its scenes, and saving adds just the scene to
  *      the collection;
- *   6. a locked trait stays as it is in the next children;
+ *   6. a locked trait stays as it is in the next children, and with all of them
+ *      locked the tiles say why they stay empty;
  *   7. Undo after closing goes back to the scene before, and the Lab knows it
  *      again when it is reopened;
  *   8. a scene loaded from outside detaches the Lab until a new root is made;
@@ -21,7 +23,7 @@
  * Beside that it holds the previews against the live view, again in 3D and in
  * 4D: the tile in the middle shows what is on screen, a tile that is picked
  * showed what then comes on screen, and both do so in Points, in Surface, and
- * for a shape that only Surface can show.
+ * for a shape that only Surface can show, none of which leaves a tile empty.
  *
  *   npm run build && npm run preview &
  *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
@@ -226,10 +228,12 @@ async function leg(browser, dim) {
     const bred = await text(page, "evolutionBreedStatus");
     assert.match(bred, /^Created /, `${dim}: breeding (${bred})`);
     const bredScene = await documentNow(page);
-    assert(
-      !sameJson(scene(bredScene), scene(root)),
-      `${dim}: the bred child is on screen`,
-    );
+    for (const parent of [root, child]) {
+      assert(
+        !sameJson(scene(bredScene), scene(parent)),
+        `${dim}: the bred child is on screen, and no copy of a parent`,
+      );
+    }
     assert.equal(
       await nodes(page),
       beforeBreed + 9,
@@ -291,8 +295,21 @@ async function leg(browser, dim) {
       places(lockedRoot),
       `${dim}: locked geometry stays`,
     );
-    await set(page, '[data-evolution-domain="spatialGeometry"]', false);
-    log(`${dim} a locked trait stays as it is`);
+    const lockAll = (locked) =>
+      page.evaluate((locked) => {
+        for (const box of document.querySelectorAll("[data-evolution-domain]"))
+          if (box.checked !== locked) box.click();
+      }, locked);
+    await lockAll(true);
+    await click(page, "mutationAgainBtn");
+    await idle(page, "Generate with everything locked");
+    for (const tile of await tiles(page)) {
+      assert.equal(tile.text, "Nothing left to change. Unlock a trait.");
+    }
+    await lockAll(false);
+    log(
+      `${dim} a locked trait stays as it is, and with all of them it says so`,
+    );
 
     // 7. Undo, and knowing the scene again.
     await click(page, "evolutionResetBtn");
@@ -496,10 +513,12 @@ async function previews(browser, dim) {
         await click(page, "evolutionResetBtn");
         await idle(page, `${what}, new root`);
       }
+      await allTilesReady(page, what);
       const current = await pictureOf(page, 8, what);
       const now = await same(before, current, what);
       const picked = await pictureOf(page, 2, what);
       await pick(page, 2);
+      await allTilesReady(page, `${what}, picked`);
       await click(page, "mutationCloseBtn");
       const after = await onScreen(page, renderer, `${what}, picked`);
       const then = await same(after, picked, `${what}, picked`);
