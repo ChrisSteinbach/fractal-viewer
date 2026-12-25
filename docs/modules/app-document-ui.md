@@ -207,6 +207,17 @@ they say more.
   Mandelbulbs stayed empty, after a pick also those of Hybrid Chain Cube; two
   Mandelboxes bred a copy of one of them in 104 of 137 tries, two Mandelbulbs
   never bred at all.
+  THE MORPH OPTION ASKS THE TIMELINE, and has no rule of its own: `morphKeyframe`
+  is `timeline.ts`'s `surfaceMotionKeyframe`, `morphVerdict` the verdict client
+  that also judges the live line and the preset marks. The answer takes its time,
+  so a tile and a bred child wait for it with their ticket in hand; with the
+  option off nothing waits. `evolutionCrossoverCandidates` offers one good child
+  after another until one is taken. MEASURED with one preset as the last keyframe
+  and another on screen: where the scene on screen itself morphs (280 pairs), all
+  2,240 tiles filled at the first try; where it does not (441 pairs), none of
+  3,528 did in eight. So it does not try longer, it says the Timeline's reason. A
+  pass takes a few tenths of a second more, for Swirl Tetrahedron 3 s in all and
+  for the 4D one 10 (2 without), where one verdict takes a quarter of a second.
 - `evolution-pictures.ts` — the dialog's pictures. ONE RULE: A TILE SHOWS ITS
   SCENE THE WAY A PICK OPENS IT, and `rendererFor` is what both ask. That is
   Surface while Surface is on screen and, wherever the user is, for the shapes
@@ -261,7 +272,9 @@ they say more.
   imported legacy file reaches it. Optional `motionSpeed`
   (Flame and Surface steps — `isMotionBlockMode`; absent = classic; one
   sanitizer for storage, replace and file import) flags a continuous-motion
-  block: a run of flagged steps of ONE render mode. `motionLegKind` reads a
+  block: a run of flagged steps of ONE render mode. `surfaceMotionKeyframe` is
+  the last step when it is a flagged Surface one: what the live line, the preset
+  marks and the Evolve dialog's morph option judge from. `motionLegKind` reads a
   leg as classic / enter / inside / leave from its two ends' flags — a leg
   between flagged steps of different modes is a block boundary, read as
   enter — and `inheritedMotionSpeed` gives a newly flagged step the nearest

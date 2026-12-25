@@ -4572,6 +4572,23 @@
             Future children must have a supported Surface route; degraded routes
             are allowed.
           </p>
+          <label>
+            <input
+              id="evolutionMorphs"
+              type="checkbox"
+              aria-describedby="evolutionMorphsNote"
+            />
+            Only children that morph from the last keyframe
+          </label>
+          <p
+            id="evolutionMorphsNote"
+            class="mutation-hint"
+            role="status"
+            aria-live="polite"
+          >
+            Needs a Surface keyframe with continuous motion at the end of the
+            Timeline.
+          </p>
         </div>
         <details id="evolutionLocks" class="evolution-locks">
           <summary class="evolution-locks-summary">

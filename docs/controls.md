@@ -1360,12 +1360,23 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   nonlinear variations, the final lens, 4D extension fields, map selection or
   Xaos, and appearance. Locks affect only children generated next; they never
   rewrite retained nodes, and one lock does not shift the deterministic random
-  streams of unrelated domains. **Surface-compatible children only** applies
+  streams of unrelated domains.
+
+  Two options look at Surface. **Surface-compatible children only** applies
   the same document-level Surface analysis before a child is retained. Eligible
   and degraded routes pass, including compute-only 4D routes regardless of the
   current device; an ineligible root disables the option with the renderer's
-  shared refusal reason. Rejected attempts stay inside their child's reserved
-  seeded lane, so they cannot shift later siblings. Automatic orbit and tumble
+  shared refusal reason. **Only children that morph from the last keyframe** is
+  for building a Timeline: every new child, the wild one and a bred one included,
+  is then a scene that the Timeline's last keyframe would morph into in Surface,
+  by the verdict that also writes the line under **Add keyframe** and marks the
+  presets that morph. It needs a Surface keyframe with continuous motion at the
+  end of the Timeline and stays off until you switch it on. Where nothing morphs,
+  as from a tiled scene or a sphairahedron, the tiles say so and the line above
+  them gives the Timeline's reason. Rejected attempts stay inside their child's
+  reserved seeded lane, so they cannot shift later siblings.
+
+  Automatic orbit and tumble
   pause while the Lab is open without changing the saved motion preference.
   Undo, redo, Collection loads, or editor changes reattach when the displayed
   document matches a retained node by its exact semantic digest; otherwise the

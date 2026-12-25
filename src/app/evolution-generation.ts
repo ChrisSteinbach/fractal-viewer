@@ -23,18 +23,18 @@ export function evolutionNextPassOrdinal(
 
 export type EvolutionMutationAttemptDecision<T> =
   | { readonly kind: "admit"; readonly candidate: T }
-  | { readonly kind: "retry"; readonly nextAttempt: number }
+  | { readonly kind: "retry" }
   | { readonly kind: "exhausted" };
 
 /** One mutation cell's side-effect boundary. A candidate crosses into lineage
- * ownership only after both strict quality and optional Surface policy admit
+ * ownership only after strict quality and every optional Surface policy admit
  * it; every other attempt either advances within the fixed lane or exhausts
  * without exposing a candidate to lease/node creation. */
 export function decideEvolutionMutationAttempt<T>(
   attempt: number,
   attemptsPerCell: number,
   candidate: T | null,
-  surfaceAdmitted: boolean,
+  admitted: boolean,
 ): EvolutionMutationAttemptDecision<T> {
   if (
     !Number.isSafeInteger(attempt) ||
@@ -45,12 +45,10 @@ export function decideEvolutionMutationAttempt<T>(
   ) {
     throw new RangeError("Evolution mutation attempt is outside its cell lane");
   }
-  if (candidate !== null && surfaceAdmitted) {
+  if (candidate !== null && admitted) {
     return { kind: "admit", candidate };
   }
-  return attempt + 1 < attemptsPerCell
-    ? { kind: "retry", nextAttempt: attempt + 1 }
-    : { kind: "exhausted" };
+  return { kind: attempt + 1 < attemptsPerCell ? "retry" : "exhausted" };
 }
 
 /** Retire per-node UI/generation metadata when graph pruning releases nodes.

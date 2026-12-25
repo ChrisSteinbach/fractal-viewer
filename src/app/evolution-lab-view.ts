@@ -31,6 +31,9 @@ export interface EvolutionLabState {
   readonly lockedDomains: ReadonlySet<MutationDomain>;
   readonly surfaceOnly: boolean;
   readonly rootSurface: SurfaceEligibilityResult;
+  readonly morphOnly: boolean;
+  /** There is a keyframe that new children can be asked to morph from. */
+  readonly morphKeyframe: boolean;
   readonly comparisonPending: boolean;
   readonly comparisonAnimate: boolean;
   readonly comparisonStatus: string;
@@ -138,6 +141,11 @@ export function evolutionWorkspaceView(
     surfaceConstraintNote: hasSurface
       ? "Future children must have a supported Surface route; degraded routes are allowed."
       : (rootSurface.note ?? "This root has no supported Surface route."),
+    morphConstraintChecked: state.morphOnly && state.morphKeyframe,
+    morphConstraintAvailable: state.morphKeyframe,
+    morphConstraintNote: state.morphKeyframe
+      ? "Each new child then goes on from your Timeline in Surface, without a fade or a jump."
+      : "Needs a Surface keyframe with continuous motion at the end of the Timeline.",
     comparisonPins: EVOLUTION_SLOTS.map((slot) => pinView(comparison, slot)),
     comparisonActive: comparison.activeSlot,
     comparisonPending: state.comparisonPending,
@@ -157,13 +165,23 @@ export function evolutionWorkspaceView(
   };
 }
 
-/** What a tile says when no try gave a child worth showing. `someLocked`:
- * there are traits that had to stay as they are. */
+/** Why a try gave no child to show: it was not worth it, or one of the two
+ * Surface options turned it down. */
+export type EmptyTileRefusal =
+  EvolutionChildRefusal | "surface-incompatible" | "no-morph";
+
+/** What a tile says when none of its tries gave a child to show. An option
+ * that turned one down has the word, since it can be switched off; otherwise
+ * the last try has it. `someLocked`: there are traits that had to stay as they
+ * are. */
 export function emptyTileReason(
-  refusal: EvolutionChildRefusal | "surface-incompatible",
+  refusals: readonly EmptyTileRefusal[],
   someLocked: boolean,
 ): string {
-  switch (refusal) {
+  const said = (["no-morph", "surface-incompatible"] as const).find((option) =>
+    refusals.includes(option),
+  );
+  switch (said ?? refusals.at(-1)) {
     case "copy":
       return someLocked
         ? "Nothing left to change. Unlock a trait."
@@ -174,7 +192,17 @@ export function emptyTileReason(
       return "The shape was lost every time. Generate again.";
     case "surface-incompatible":
       return "Surface can draw none of these. Generate again.";
+    case "no-morph":
+      return "None of these morphs from the last keyframe.";
+    case undefined:
+      return "No child came out. Generate again.";
   }
+}
+
+/** What the dialog says when no child at all morphs from the last keyframe.
+ * `verdict` is the Timeline's line on one of them. */
+export function noMorphStatus(verdict: string): string {
+  return `No child morphs from the last keyframe. ${verdict}`.trim();
 }
 
 /** Why a pinned scene did not come on screen. */

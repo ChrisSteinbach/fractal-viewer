@@ -201,7 +201,8 @@ fit ran on every entry (`surfaceFitOwed`, `docs/modules/app-runtime.md`).
 The Evolve dialog (built app): `npm run build && npm run preview &` then
 `node scripts/evolution-lab.verify.mjs`. It works the dialog through its own
 controls, in 3D and 4D side by side: opening leaves the scene alone and fills all
-eight tiles; a picked tile, Parent and Forward bring exactly the scenes they name;
+eight tiles, and the option for children that morph says that it needs a
+keyframe; a picked tile, Parent and Forward bring exactly the scenes they name;
 A shows on the canvas and leaving it restores the selection; two pinned scenes
 breed a child that is neither of them; a branch is pruned; saving adds just the
 scene; a locked trait stays, and with all of them locked the tiles say why they
@@ -216,8 +217,12 @@ drag with the dialog closed it knows the scene and shows it turned. Seen
 from some distance (44 pixels across), the two are 0.05 to 0.09 apart where
 another variation, or the same scene in the other renderer, is 0.15 to 1.3; the
 limit is 0.16, and a Surface preview must also be nearer than the one of Points.
-Forty seconds with `--mode=x11::0`. SwiftShader takes half as long, but there one
-Surface preview takes most of a minute, so only those of Points are compared.
+With a keyframe it asks for children that morph from it, of a warped scene in 3D
+and one in 4D: all eight tiles fill, and once the wild one is picked the
+Timeline's own line says that it morphs; from a tiled scene nothing does, and the
+dialog says why. Fifty seconds with `--mode=x11::0`. SwiftShader takes half as long, but there one
+Surface preview takes most of a minute, so only those of Points are compared and
+nothing morphs.
 
 What brings a scene back (built app): `npm run build && npm run preview &` then
 `node scripts/scene-restore.verify.mjs`. With automatic motion on, in 3D and 4D:

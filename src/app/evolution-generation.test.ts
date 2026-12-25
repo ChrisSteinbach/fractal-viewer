@@ -43,14 +43,7 @@ describe("Evolution fixed child-ordinal lanes", () => {
           rejection !== "surface",
         );
         if (decision.kind === "admit") admitted = true;
-        if (attempt < 7) {
-          expect(decision).toEqual({
-            kind: "retry",
-            nextAttempt: attempt + 1,
-          });
-        } else {
-          expect(decision).toEqual({ kind: "exhausted" });
-        }
+        expect(decision).toEqual({ kind: attempt < 7 ? "retry" : "exhausted" });
       }
       expect(admitted).toBe(false);
     }

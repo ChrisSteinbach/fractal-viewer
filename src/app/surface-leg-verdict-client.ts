@@ -1,8 +1,9 @@
 /**
  * The main-thread client for the Surface leg verdict worker. The
- * Timeline's leg verdicts (its rows and the live line under Add keyframe)
- * and the preset menu's morph marks ask it, and it judges each leg OFF the
- * main thread, by `surface-leg-verdict-worker-core.ts`'s one function.
+ * Timeline's leg verdicts (its rows and the live line under Add keyframe),
+ * the preset menu's morph marks and the Evolve dialog's morph option ask
+ * it, and it judges each leg OFF the main thread, by
+ * `surface-leg-verdict-worker-core.ts`'s one function.
  *
  * WHY A WORKER (MEASURED 2026-12-08, CPU-side, the dev box): a verdict
  * builds the leg's end frames and its midpoint, each a distance-estimator
@@ -15,13 +16,13 @@
  * live line re-judged it on every settled edit.
  *
  * Policy: at most one request in flight. Waiting requests are served by
- * priority ({@link SURFACE_LEG_VERDICT_PRIORITY}: the live line, then
- * rows, then marks), oldest first within one. A request no asker still
- * wants (`current` false) is dropped before it is sent, so a superseded
- * pass costs at most the leg already in flight. Verdicts are kept by
- * everything the judgment reads ({@link surfaceLegVerdictKey}), so an
- * unedited leg is judged once whoever asks, and an identical request
- * already waiting shares the answer.
+ * priority ({@link SURFACE_LEG_VERDICT_PRIORITY}: the live line and
+ * Evolve, then rows, then marks), oldest first within one. A request no
+ * asker still wants (`current` false) is dropped before it is sent, so a
+ * superseded pass costs at most the leg already in flight. Verdicts are
+ * kept by everything the judgment reads ({@link surfaceLegVerdictKey}),
+ * so an unedited leg is judged once whoever asks, and an identical
+ * request already waiting shares the answer.
  *
  * Fallback: a leg is judged INLINE, by the same function, when no worker
  * serves (none can be made, or it crashed: the shipped behavior, slow legs

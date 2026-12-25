@@ -14,6 +14,7 @@ import {
   motionLegKind,
   playbackTimings,
   replacedKeyframeCopy,
+  surfaceMotionKeyframe,
   timelineDurationMs,
 } from "./timeline";
 import type { SampledSolidStatus } from "./solid-render-status";
@@ -1555,6 +1556,24 @@ describe("motionLegKind", () => {
       "enter",
       "inside",
     ]);
+  });
+});
+
+describe("surfaceMotionKeyframe", () => {
+  const flagged = { mode: "surface" as const, motionSpeed: 1 };
+
+  it("is the last keyframe when that is a flagged Surface one", () => {
+    const last = { ...flagged, motionSpeed: 2 };
+    expect(surfaceMotionKeyframe([flagged, last])).toBe(last);
+  });
+
+  it.each([
+    ["the timeline is empty", []],
+    ["the last keyframe is not flagged", [flagged, { mode: "surface" }]],
+    ["it plays in Flame", [flagged, { mode: "flame", motionSpeed: 1 }]],
+    ["it plays in Points", [flagged, {}]],
+  ] as const)("is none when %s", (_when, steps) => {
+    expect(surfaceMotionKeyframe(steps)).toBeNull();
   });
 });
 

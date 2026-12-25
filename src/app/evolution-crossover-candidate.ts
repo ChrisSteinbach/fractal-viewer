@@ -92,6 +92,11 @@ export type EvolutionCrossoverAttemptFailure =
       readonly attempt: number;
       readonly reason: "surface-incompatible";
       readonly eligibility: SurfaceEligibilityResult;
+    }
+  | {
+      readonly attempt: number;
+      readonly reason: "refused-by-caller";
+      readonly detail: string;
     };
 
 export type EvolutionCrossoverCandidateRejection =
@@ -197,25 +202,28 @@ function validateRequest(
 }
 
 /**
- * Build attempts in ascending order and return the first document that is a
- * good child of its parents ({@link judgeEvolutionChild}) and passes the
- * optional capability-neutral Surface gate. Rejected attempts expose diagnostics only; no rejected
- * snapshot escapes this function and no graph/resource side effect occurs.
+ * Build attempts in ascending order and offer each document that is a good
+ * child of its parents ({@link judgeEvolutionChild}) and passes the optional
+ * capability-neutral Surface gate. A caller that cannot use the child says why
+ * and gets the next one; what this returns once the attempts are used up tells
+ * what was wrong with each. No other rejected snapshot escapes this function,
+ * and no graph/resource side effect occurs.
  */
-export function createEvolutionCrossoverCandidate(
+export function* evolutionCrossoverCandidates(
   primary: EvolutionCrossoverParentInput,
   secondary: EvolutionCrossoverParentInput,
   request: EvolutionCrossoverCandidateRequest,
   preflightOptions: EvolutionCrossoverPreflightOptions = {},
-): EvolutionCrossoverCandidateResult {
+): Generator<
+  EvolutionCrossoverCandidate,
+  EvolutionCrossoverCandidateRejection,
+  string
+> {
   const requestRefusal = validateRequest(request);
   if (requestRefusal) {
     return Object.freeze({
-      accepted: false,
-      rejection: Object.freeze({
-        reason: "preflight-refusal",
-        refusal: requestRefusal,
-      }),
+      reason: "preflight-refusal",
+      refusal: requestRefusal,
     });
   }
   const preflight = prepareEvolutionCrossover(
@@ -225,106 +233,89 @@ export function createEvolutionCrossoverCandidate(
   );
   if (!preflight.accepted) {
     return Object.freeze({
-      accepted: false,
-      rejection: Object.freeze({
-        reason: "preflight-refusal",
-        refusal: preflight.refusal,
-      }),
+      reason: "preflight-refusal",
+      refusal: preflight.refusal,
     });
   }
   const failures: EvolutionCrossoverAttemptFailure[] = [];
-  for (
-    let attemptIndex = 0;
-    attemptIndex < CROSSOVER_MAX_ATTEMPTS;
-    attemptIndex += 1
-  ) {
-    const built = createEvolutionCrossoverAttempt(
-      preflight.prepared,
-      coordinates(request, attemptIndex),
+  for (let attempt = 0; attempt < CROSSOVER_MAX_ATTEMPTS; attempt += 1) {
+    const built = buildAttempt(preflight.prepared, request, attempt);
+    if (!("snapshot" in built)) {
+      failures.push(Object.freeze(built));
+      continue;
+    }
+    const detail = yield built;
+    failures.push(
+      Object.freeze({ attempt, reason: "refused-by-caller", detail }),
     );
-    if (!built.accepted) {
-      failures.push(
-        Object.freeze({
-          attempt: attemptIndex,
-          reason: "kernel-refusal",
-          refusal: built.refusal,
-        }),
-      );
-      continue;
-    }
-    let judged: ReturnType<typeof judgeAttempt>;
-    try {
-      judged = judgeAttempt(built.attempt, preflight.prepared);
-    } catch (error) {
-      failures.push(
-        Object.freeze({
-          attempt: attemptIndex,
-          reason: "quality-error",
-          detail: detail(error),
-        }),
-      );
-      continue;
-    }
-    const { quality, refusal } = judged;
-    if (refusal !== null) {
-      failures.push(
-        Object.freeze({ attempt: attemptIndex, reason: refusal, quality }),
-      );
-      continue;
-    }
-    const admission = evaluateEvolutionSurfaceAdmission(
-      built.attempt.snapshot as unknown as Parameters<
-        typeof evaluateEvolutionSurfaceAdmission
-      >[0],
-      request.surfaceRequired,
-    );
-    if (!admission.admitted) {
-      failures.push(
-        Object.freeze({
-          attempt: attemptIndex,
-          reason: "surface-incompatible",
-          eligibility: Object.freeze({ ...admission.eligibility }),
-        }),
-      );
-      continue;
-    }
-    const surfaceEligibility = ownEligibility(admission);
-    const profile: EvolutionCrossoverProfileV1 = Object.freeze({
-      algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
-      primaryContentDigest: built.attempt.primaryContentDigest,
-      secondaryContentDigest: built.attempt.secondaryContentDigest,
-      nodeSeed: request.nodeSeed >>> 0,
-      childOrdinal: request.childOrdinal,
-      acceptedAttempt: attemptIndex,
-      pairingKind: built.attempt.pairing.kind,
-      topologyToken: built.attempt.topology.token,
-      topologySlotKeys: built.attempt.topology.slotKeys,
-      qualityProbeVersion: quality.probeVersion,
-      qualityScores: quality.scores,
-      surfaceRequired: request.surfaceRequired,
-      surfaceEligibility,
-    });
-    return Object.freeze({
-      accepted: true,
-      candidate: Object.freeze({
-        snapshot: built.attempt.snapshot,
-        topology: built.attempt.topology,
-        resourceIds: built.attempt.resourceIds,
-        quality,
-        surfaceEligibility,
-        profile,
-      }),
-    });
   }
   return Object.freeze({
-    accepted: false,
-    rejection: Object.freeze({
-      reason: "attempts-exhausted",
-      algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
-      nodeSeed: request.nodeSeed >>> 0,
-      childOrdinal: request.childOrdinal,
-      surfaceRequired: request.surfaceRequired,
-      attempts: Object.freeze(failures),
-    }),
+    reason: "attempts-exhausted",
+    algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
+    nodeSeed: request.nodeSeed >>> 0,
+    childOrdinal: request.childOrdinal,
+    surfaceRequired: request.surfaceRequired,
+    attempts: Object.freeze(failures),
+  });
+}
+
+/** One attempt: a child worth offering, or why it is none. */
+function buildAttempt(
+  prepared: PreparedEvolutionCrossover,
+  request: EvolutionCrossoverCandidateRequest,
+  attempt: number,
+): EvolutionCrossoverCandidate | EvolutionCrossoverAttemptFailure {
+  const built = createEvolutionCrossoverAttempt(
+    prepared,
+    coordinates(request, attempt),
+  );
+  if (!built.accepted) {
+    return { attempt, reason: "kernel-refusal", refusal: built.refusal };
+  }
+  const { snapshot, topology, resourceIds } = built.attempt;
+  let judged: ReturnType<typeof judgeAttempt>;
+  try {
+    judged = judgeAttempt(built.attempt, prepared);
+  } catch (error) {
+    return { attempt, reason: "quality-error", detail: detail(error) };
+  }
+  const { quality, refusal } = judged;
+  if (refusal !== null) return { attempt, reason: refusal, quality };
+  const admission = evaluateEvolutionSurfaceAdmission(
+    snapshot as unknown as Parameters<
+      typeof evaluateEvolutionSurfaceAdmission
+    >[0],
+    request.surfaceRequired,
+  );
+  if (!admission.admitted) {
+    return {
+      attempt,
+      reason: "surface-incompatible",
+      eligibility: Object.freeze({ ...admission.eligibility }),
+    };
+  }
+  const surfaceEligibility = ownEligibility(admission);
+  const profile: EvolutionCrossoverProfileV1 = Object.freeze({
+    algorithmVersion: CROSSOVER_ALGORITHM_VERSION,
+    primaryContentDigest: built.attempt.primaryContentDigest,
+    secondaryContentDigest: built.attempt.secondaryContentDigest,
+    nodeSeed: request.nodeSeed >>> 0,
+    childOrdinal: request.childOrdinal,
+    acceptedAttempt: attempt,
+    pairingKind: built.attempt.pairing.kind,
+    topologyToken: topology.token,
+    topologySlotKeys: topology.slotKeys,
+    qualityProbeVersion: quality.probeVersion,
+    qualityScores: quality.scores,
+    surfaceRequired: request.surfaceRequired,
+    surfaceEligibility,
+  });
+  return Object.freeze({
+    snapshot,
+    topology,
+    resourceIds,
+    quality,
+    surfaceEligibility,
+    profile,
   });
 }
