@@ -8928,6 +8928,12 @@ export class FractalScene {
    * microseconds — and `getError` after it is the verdict main.ts's gate
    * needs to fail into the render-error path instead of presenting a
    * black canvas on a dying context.
+   *
+   * That draw can also take the context along: when a software renderer is not
+   * done with a large program after 12 s, Chrome ends its graphics process. The
+   * page hears of it a moment later, so there is no error yet, but the pixel
+   * never arrives. Taken for a success, the program was built again at once,
+   * and after a second loss Chrome refuses the page WebGL altogether.
    */
   probeSurfaceProgram(): boolean {
     const size = this.renderer.getDrawingBufferSize(DRAW_SIZE);
@@ -8950,9 +8956,14 @@ export class FractalScene {
     gl.getError();
     this.surfaceQuad.render(this.renderer);
     gl.readBuffer(gl.COLOR_ATTACHMENT1);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC_PIXEL);
+    // No pixel equals both marks, so one of them is overwritten if any arrives.
+    const arrived = [1, 2].some((mark) => {
+      SYNC_PIXEL.fill(mark);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC_PIXEL);
+      return SYNC_PIXEL.some((channel) => channel !== mark);
+    });
     gl.readBuffer(gl.COLOR_ATTACHMENT0);
-    const ok = gl.getError() === gl.NO_ERROR;
+    const ok = arrived && gl.getError() === gl.NO_ERROR;
     target.scissorTest = false;
     target.scissor.set(0, 0, target.width, target.height);
     this.renderer.setRenderTarget(null);

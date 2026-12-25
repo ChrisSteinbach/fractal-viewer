@@ -41,7 +41,14 @@ they say more.
   (`onFlameImageLost`): Flame's session delivers its picture again, and Glass,
   whose WebGPU device died too, starts over. `willReadFrequently` is no way out:
   Chrome's software mode empties those canvases too. The panel's own small
-  previews are not covered. Tests: `scene-panel-placement.test.ts`. Gates:
+  previews are not covered.
+  A WebGL Surface program counts as working only when the one pixel it is asked
+  for arrives (`probeSurfaceProgram`, 3D and 4D). A context lost on that draw is
+  reported a moment too late to be an error, and building the program again at
+  once ended the graphics process a second time, after which Chrome refuses the
+  page WebGL. MEASURED on SwiftShader: the Christmas Tree's program (68 KB) is not
+  through its first draw after 12 s, when Chrome ends the process; the Mandelbox
+  Citadel's (41 KB) needs 4 s. Tests: `scene-panel-placement.test.ts`. Gates:
   `scripts/graphics-loss.verify.mjs`, `scripts/flame-export.verify.mjs`,
   `scripts/motion-export.verify.mjs`, `scripts/flame-backdrop-view.verify.mjs`.
   A WebGL Surface system can be RETARGETED IN PLACE for a continuous-motion
