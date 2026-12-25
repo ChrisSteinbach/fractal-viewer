@@ -1333,11 +1333,21 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   replace-load and retains its parent and siblings instead of discarding the
   path. **Parent**, **Forward**, and **Branch** revisit retained alternatives;
   branches can be pruned, and **New root from displayed scene** deliberately
-  starts over. The graph is capped at 64 nodes and 12 MiB of thumbnails, with
-  no silent eviction. At the 220×220 RGBA preview size, 64 raw thumbnail
-  buffers measure 11.82 MiB; per-node generation/navigation metadata is swept
-  with prune, and A/B owns at most two external authorities. **Generate 8
-  variations** can add another retained set until those caps are reached.
+  starts over. The graph is capped at 64 nodes, with no silent eviction;
+  per-node generation/navigation metadata and previews are swept with prune,
+  and A/B owns at most two external authorities. **Generate 8 variations** can
+  add another retained set until that cap is reached.
+
+  **A preview shows what picking it opens**: the scene in its own colors,
+  palette, depth style, fog, backdrop, balloon, tiling and special shape, from
+  its saved camera and 4D view. In Surface that is a Surface picture, and the
+  pick stays in Surface. The shapes that only Surface can show (the Mandelbulb
+  and the escape-time chains) get one wherever the app is, and open there.
+  Every other pick opens in Points and is shown so, also from Flame, Solid and
+  Glass, whose own looks appear once you switch back. Surface previews are
+  drawn one after another, the selected scene first, and can take some seconds
+  each; until then a scene's points stand in for it, dimmed. They need WebGPU:
+  without it the points stay, and a shape without any says **No preview**.
 
   **Keep traits unchanged** exposes independent locks for spatial geometry,
   nonlinear variations, the final lens, 4D extension fields, map selection or
@@ -1394,13 +1404,7 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
 
   Nothing is added to Collection implicitly. **Save current to Collection** is
   the only promotion action, and lineage/provenance never enters autosave,
-  links, scene files, or Collection data. Cells remain fixed-angle **By
-  Transform scatter** previews: they show orbit geometry, map selection, Xaos,
-  scheduled post-word composition, and map identity color. They do not simulate
-  renderer-specific appearance. **Finish** and **Pattern** appear only after
-  loading in Surface, while **Color speed** appears only through Flame/Solid
-  structural coloring; matching previews do not prove those authored fields
-  are equal.
+  links, scene files, or Collection data.
 
 - **▶ Drift** — next to **Surprise Me**: an ambient, ever-evolving
   show for leaving the explorer running (a TV via the PWA, a second screen).

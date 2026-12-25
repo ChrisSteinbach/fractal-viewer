@@ -14,7 +14,6 @@ function input(key: string, snapshot?: SceneSnapshot): LineageNodeInput {
   return {
     encodedScene: key,
     snapshot: snapshot ?? toSnapshot(initialState(true)),
-    thumbnail: new Uint8ClampedArray([1, 2, 3, 255]),
     seed: 7,
     profile: { algorithm: "comparison-test" },
   };

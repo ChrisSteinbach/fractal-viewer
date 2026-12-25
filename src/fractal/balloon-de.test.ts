@@ -1,10 +1,12 @@
 import {
   BALLOON_CENTER_FLOOR,
+  BALLOON_FAR_CAP_RHO,
   BALLOON_RHO_MARGIN,
   balloonPaletteCoordinate,
   balloonBall,
   balloonBall4,
   balloonEnclosure,
+  balloonMarch,
   buildBalloon,
   buildBalloon4,
   buildBalloonFromBall,
@@ -876,6 +878,14 @@ describe("buildBalloonFromBall", () => {
     });
     center[0] = 99;
     expect(balloon.center).toEqual([1, -2, 3]);
+  });
+
+  it("is what both Surface tracers march, together with how far out", () => {
+    const ball = { center: [1, -2, 3] as Vec3, radius: 4 };
+    expect(balloonMarch(ball, 1.6)).toEqual({
+      ...buildBalloonFromBall(ball, 1.6),
+      far: 4 * BALLOON_FAR_CAP_RHO,
+    });
   });
 });
 

@@ -187,6 +187,18 @@ they say more.
   `evolution-breeding.ts`, `evolution-crossover.ts` and
   `evolution-crossover-candidate.ts` (breeding), `evolution-seed.ts` (the one
   seed derivation they share) and `evolution-lab-view.ts` (what the dialog says).
+- `evolution-pictures.ts` — the dialog's pictures. ONE RULE: A TILE SHOWS ITS
+  SCENE THE WAY A PICK OPENS IT, and `rendererFor` is what both ask. That is
+  Surface while Surface is on screen and, wherever the user is, for the shapes
+  that Points has only stray dots of (escape-time chains, the Mandelbulb);
+  otherwise Points, also for a scene that Surface refuses. A pick made in
+  Flame, Solid or Glass lands in Points, as every other load does. Points
+  pictures (`points-picture.ts`) come one a frame; Surface pictures
+  (`surface-picture.ts`) one after another, the current tile first, with the
+  dimmed points in their place until then. Pictures are kept by scene for as
+  long as the family keeps it. Closing the dialog gives the graphics card
+  back. Without WebGPU the points stay, or the tile says that there is no
+  preview. Pure but for its injected painters, tested.
 - `edit-session.ts` — burst-coalescing over `history.ts`: one undo checkpoint
   per slider drag + debounced save. All effects injected; pure, tested.
   AN UNDO OR REDO OF AN EDIT LEAVES THE VIEW ALONE: the camera, the 4D turn and

@@ -120,9 +120,18 @@ they say more.
   cost sizes each intermediate to ~one frame's chaos game, clamped
   `[MIN, MAX]`. The session-owned Performance → Morph Detail select trades
   smoothness for density. Pure, tested.
-- `mutation-thumbs.ts` — mutation grid thumbnail renderer: canvas-free
-  chaos-game scatter into RGBA buffer, fixed oblique view, additive
-  per-transform color. main.ts owns the 3x3 modal grid. Pure, tested.
+- `points-picture.ts` — a small square Points picture of a scene that is not
+  on screen, for the tiles of the Evolve dialog: the middle of the canvas it
+  would open on, without the guides and grids over it. It asks for the live
+  view's own cloud (`cloud-request.ts`: the one place that reads a
+  `CloudParams` off a document), takes the scene's saved camera
+  (`picture-view.ts`) and 4D view, and draws with `points-look.ts`'s sizes,
+  fog, echo and bloom, which `scene.ts` imports too. 40,000 points on the CPU
+  (`point-raster.ts`, at three times the size) in 30 to 80 ms; each stands for
+  several of the scene's own, so a tile is as bright as the view. The
+  shaders' arithmetic is repeated by hand: a change to a Points shader in
+  `scene.ts` belongs here too, and `scripts/evolution-lab.verify.mjs` compares
+  tiles with the live canvas in 3D and 4D. Pure, tested.
 - `drift.ts` — ambient "Drift" show: dwell/advance state machine (injected
   clock), fires Surprise-Me rolls or saved-scene legs. Can HOLD awaiting an
   external signal (render convergence). Session-only, stops on user edits.

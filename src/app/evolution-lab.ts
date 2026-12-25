@@ -25,8 +25,6 @@ import {
   SEEDED_MUTATION_ALGORITHM_VERSION,
   type MutationDomain,
 } from "../fractal/mutate-system";
-import { mulberry32 } from "../fractal/rng";
-import type { HybridSchedule } from "../fractal/types";
 import type { SceneCollection } from "./collection";
 import {
   breedChild,
@@ -39,7 +37,6 @@ import {
 } from "./evolution-breeding";
 import {
   createEvolutionMutationCandidate,
-  morphSystemFromSnapshot,
   type EvolutionMutationCandidateResult,
   type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
@@ -47,6 +44,7 @@ import { acquireEvolutionCollectionParent } from "./evolution-collection-parent"
 import {
   EvolutionComparisonSession,
   evolutionComparisonEndpointMatchesSnapshot,
+  type EvolutionComparisonEndpoint,
   sameEvolutionEndpoint,
   type EvolutionComparisonLoadResult,
   type EvolutionComparisonSlot,
@@ -77,15 +75,17 @@ import {
   type AddLineageNodeResult,
   type LineageNode,
 } from "./evolution-lineage";
+import {
+  EvolutionPictures,
+  type EvolutionPicturesDeps,
+} from "./evolution-pictures";
 import { mutationProvenance, rootProvenance } from "./evolution-provenance";
-import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 import {
   EvolutionWorkspaceSelection,
   promoteEvolutionSelection,
   type EvolutionSelectionResult,
 } from "./evolution-workspace";
-import { renderSystemThumb } from "./mutation-thumbs";
 import { encodeScene, type SceneSnapshot } from "./persist";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import {
@@ -97,9 +97,8 @@ import type { Ui, UiHandlers } from "./ui";
 
 const TILES = 8;
 const ATTEMPTS_PER_TILE = 8;
-/** Canvas pixels per preview: about twice the dialog's tiles, so that they
- * stay crisp on a dense screen. */
-const PREVIEW_SIZE = 220;
+/** Names the picture of a scene on screen that is none of the family's. */
+const DISPLAYED = "displayed";
 
 const FAMILY_FULL = "Lineage cap reached. Prune a branch or start a new root.";
 const NOTHING_PINNED =
@@ -112,10 +111,9 @@ const NOT_RESTORED =
   "Selected node could not be restored. The displayed scene is detached; start a new root to continue.";
 
 /** What the Lab needs of the rest of the app. */
-export interface EvolutionLabDeps {
+export interface EvolutionLabDeps extends EvolutionPicturesDeps {
   readonly ui: Pick<
     Ui,
-    | "closeMutations"
     | "flashToast"
     | "mutationsOpen"
     | "openMutations"
@@ -127,12 +125,13 @@ export interface EvolutionLabDeps {
   >;
   /** The scene on screen, with its view. */
   readonly currentDocument: () => SceneSnapshot;
-  /** Bring a scene on screen as a step that can be undone; false when it did
-   * not arrive. The Lab knows what it asked for, so the app does not
-   * {@link EvolutionLab.reconcile} after this one. */
+  /** Bring a scene on screen as a step that can be undone, in Surface or in
+   * Points; false when it did not arrive. The Lab knows what it asked for, so
+   * the app does not {@link EvolutionLab.reconcile} after this one. */
   readonly loadScene: (
     scene: SceneSnapshot,
     arrival: "morph" | "snap",
+    renderer: "points" | "surface",
   ) => Promise<boolean>;
   /** Give up on a scene that is still on its way. */
   readonly cancelSceneLoad: () => void;
@@ -142,8 +141,6 @@ export interface EvolutionLabDeps {
   /** End what still moves the view: a root keeps the one it is opened on. */
   readonly settleView: () => void;
   readonly rollSeed: () => number;
-  /** Run the next piece of work after the page has had a frame to itself. */
-  readonly nextFrame: (run: () => void) => void;
 }
 
 type EvolutionLabHandlers = Pick<
@@ -232,12 +229,14 @@ export class EvolutionLab {
     onEvolutionClose: () => {
       this.pinTicket += 1;
       this.stopWork();
+      this.pictures.rest();
     },
     onEvolutionLock: (domain, locked) => this.lock(domain, locked),
     onEvolutionSurfaceConstraint: (enabled) => this.constrainToSurface(enabled),
   };
 
   private family: Family | null = null;
+  private readonly pictures: EvolutionPictures;
   /** What the dialog is busy with. Loading a scene survives a change of the
    * locks; making tiles and breeding start over with the new ones. */
   private work: "tiles" | "breeding" | "scene" | null = null;
@@ -267,7 +266,9 @@ export class EvolutionLab {
   private comparisonStatus = NOTHING_PINNED;
   private breedStatus = NOTHING_BRED;
 
-  constructor(private readonly deps: EvolutionLabDeps) {}
+  constructor(private readonly deps: EvolutionLabDeps) {
+    this.pictures = new EvolutionPictures(deps);
+  }
 
   /** What the undo history remembers beside a scene's text, which is rounded:
    * the retained scene that is on screen exactly as it is kept. */
@@ -307,10 +308,12 @@ export class EvolutionLab {
     };
   }
 
-  /** The scene on screen changed without the Lab: an edit, Undo, a load. Find
-   * it in the family, or say that it is none of it. */
+  /** The scene on screen may have changed without the Lab: an edit, Undo, a
+   * load. Find it in the family, or say that it is none of it. The panel also
+   * redraws for other reasons, as when Surface opens; the Lab then goes on with
+   * what it is doing. */
   reconcile(): void {
-    if (!this.family || this.reconcilingPaused) return;
+    if (!this.family || this.reconcilingPaused || this.showsOwnScene()) return;
     const { workspace, comparison } = this.family;
     this.pinTicket += 1;
     this.stopWork();
@@ -321,20 +324,11 @@ export class EvolutionLab {
       comparison.cancelPending();
       this.comparisonPending = false;
     }
-    const shown = comparison.active();
-    if (shown) {
-      if (
-        shown.pin.state !== "available" ||
-        !evolutionComparisonEndpointMatchesSnapshot(
-          shown.pin.endpoint,
-          this.deps.currentDocument(),
-        )
-      ) {
-        comparison.invalidateDisplay();
-        workspace.noteOutsideEdit();
-        this.comparisonStatus =
-          "Comparison ended because the displayed scene changed outside A/B. The lineage selection stayed unchanged and is now detached.";
-      }
+    if (comparison.active()) {
+      comparison.invalidateDisplay();
+      workspace.noteOutsideEdit();
+      this.comparisonStatus =
+        "Comparison ended because the displayed scene changed outside A/B. The lineage selection stayed unchanged and is now detached.";
     } else {
       try {
         workspace.reconcile(
@@ -345,6 +339,24 @@ export class EvolutionLab {
       }
     }
     if (this.deps.ui.mutationsOpen()) this.render();
+  }
+
+  /** Whether the scene on screen is still the one that the Lab put there. */
+  private showsOwnScene(): boolean {
+    const { lineage, workspace, comparison } = this.family!;
+    const pin = comparison.active()?.pin;
+    const node = lineage.current();
+    let shown: EvolutionComparisonEndpoint | null = null;
+    if (pin) shown = pin.state === "available" ? pin.endpoint : null;
+    else if (node && !workspace.detached)
+      shown = { kind: "lineage", nodeId: node.id, node };
+    return (
+      shown !== null &&
+      evolutionComparisonEndpointMatchesSnapshot(
+        shown,
+        this.deps.currentDocument(),
+      )
+    );
   }
 
   private open(): void {
@@ -358,15 +370,10 @@ export class EvolutionLab {
       return;
     }
     this.deps.settleView();
+    this.reconcile();
+    if (!this.family && !this.startRoot()) return;
     ui.openMutations();
-    if (this.family) {
-      this.reconcile();
-    } else if (this.startRoot()) {
-      this.render();
-    } else {
-      ui.closeMutations();
-      return;
-    }
+    this.render();
     if (this.selected()?.childIds.length === 0) this.fillTiles();
   }
 
@@ -382,7 +389,6 @@ export class EvolutionLab {
       const root = {
         encodedScene: encodeScene(scene),
         snapshot: scene,
-        thumbnail: previewOf(scene, seed, "root"),
         seed,
         profile: rootProvenance(token, scene.transforms.length),
         resourceIds: sceneCustomMeshIds(scene),
@@ -402,7 +408,10 @@ export class EvolutionLab {
           : "Retained pins from the previous root now resolve as missing; pin this selected root to replace them.";
       } else {
         const lineage = new EvolutionLineage(root, {
-          onRelease: ({ id }) => releaseFrom(this.nodeReleases, id),
+          onRelease: ({ id }) => {
+            releaseFrom(this.nodeReleases, id);
+            this.pictures.forget(id);
+          },
         });
         this.family = {
           lineage,
@@ -488,23 +497,17 @@ export class EvolutionLab {
     const { ui } = this.deps;
     if (this.work === "scene") this.workTicket += 1;
     else this.stopWork();
-    this.tileNodeIds = [];
-    ui.resetMutationCells();
+    this.emptyTiles();
     const selected = this.selected();
     if (!this.family || !selected) return;
     const { lineage, workspace } = this.family;
     if (workspace.detached) {
-      ui.setMutationCurrent(
-        previewOf(
-          this.deps.currentDocument(),
-          this.deps.rollSeed(),
-          "detached",
-        ),
-        PREVIEW_SIZE,
-        "displayed",
+      this.pictures.forget(DISPLAYED);
+      this.pictures.show(DISPLAYED, this.deps.currentDocument(), (picture) =>
+        ui.setMutationCurrent(picture, "displayed"),
       );
     } else {
-      ui.setMutationCurrent(selected.thumbnail, PREVIEW_SIZE, "current");
+      this.showCurrent(selected);
       selected.childIds.slice(-TILES).forEach((id, tile) => {
         const child = lineage.node(id);
         if (child) this.showTile(tile, child);
@@ -513,14 +516,41 @@ export class EvolutionLab {
     this.sync();
   }
 
+  private emptyTiles(): void {
+    this.tileNodeIds = [];
+    this.pictures.clear();
+    this.deps.ui.resetMutationCells();
+  }
+
+  private showCurrent(node: LineageNode): void {
+    this.pictures.show(node.id, node.snapshot as SceneSnapshot, (picture) =>
+      this.deps.ui.setMutationCurrent(picture, "current"),
+    );
+  }
+
   private showTile(tile: number, child: LineageNode): void {
     this.tileNodeIds[tile] = child.id;
-    this.deps.ui.setMutationCell(
-      tile,
-      child.thumbnail,
-      PREVIEW_SIZE,
-      child.profile.wildcard === true,
-      `Load retained ${evolutionNodeLabel(child, tile).toLowerCase()}`,
+    const label = `Load retained ${evolutionNodeLabel(child, tile).toLowerCase()}`;
+    this.pictures.show(child.id, child.snapshot as SceneSnapshot, (picture) =>
+      this.deps.ui.setMutationCell(
+        tile,
+        picture,
+        child.profile.wildcard === true,
+        label,
+      ),
+    );
+  }
+
+  /** Bring a scene of the family on screen the way its picture shows it. */
+  private load(
+    snapshot: ImmutableSceneSnapshot,
+    arrival: "morph" | "snap",
+  ): Promise<boolean> {
+    const scene = snapshot as SceneSnapshot;
+    return this.deps.loadScene(
+      scene,
+      arrival,
+      this.pictures.rendererFor(scene),
     );
   }
 
@@ -543,9 +573,8 @@ export class EvolutionLab {
     const lockedDomains = MUTATION_DOMAINS.filter((domain) =>
       this.lockedDomains.has(domain),
     );
-    this.tileNodeIds = [];
-    ui.resetMutationCells();
-    ui.setMutationCurrent(parent.thumbnail, PREVIEW_SIZE, "current");
+    this.emptyTiles();
+    this.showCurrent(parent);
     this.work = "tiles";
     this.sync("Generating retained children…");
 
@@ -619,14 +648,12 @@ export class EvolutionLab {
     made: EvolutionMutationCandidateResult & { accepted: true },
   ): string | null {
     const { candidate } = made;
-    const { nodeSeed, childOrdinal } = candidate;
     let added: AddLineageNodeResult;
     try {
       added = this.keep(candidate, (input) =>
         this.family!.lineage.addMutation(parent.id, {
           ...input,
-          thumbnail: previewOf(candidate.snapshot, nodeSeed, childOrdinal),
-          seed: nodeSeed,
+          seed: candidate.nodeSeed,
           profile: mutationProvenance(parent, made),
         }),
       );
@@ -693,7 +720,7 @@ export class EvolutionLab {
     let result: EvolutionSelectionResult;
     try {
       result = await workspace.select(nodeId, (node) =>
-        this.deps.loadScene(node.snapshot as SceneSnapshot, "morph"),
+        this.load(node.snapshot, "morph"),
       );
     } catch (error) {
       console.warn("Evolution selection failed unexpectedly.", error);
@@ -858,10 +885,7 @@ export class EvolutionLab {
       result = await comparison.show(slot, (endpoint) => {
         const { snapshot } =
           endpoint.kind === "lineage" ? endpoint.node : endpoint;
-        return this.deps.loadScene(
-          snapshot as unknown as SceneSnapshot,
-          this.arrival(),
-        );
+        return this.load(snapshot, this.arrival());
       });
     } catch (error) {
       console.warn("Evolution comparison load failed unexpectedly.", error);
@@ -908,7 +932,7 @@ export class EvolutionLab {
     let restored = false;
     try {
       const result = await comparison.restore(selected, (node) =>
-        this.deps.loadScene(node.snapshot as SceneSnapshot, this.arrival()),
+        this.load(node.snapshot, this.arrival()),
       );
       if (!result.restored && result.reason === "superseded") return;
       restored = result.restored;
@@ -982,7 +1006,7 @@ export class EvolutionLab {
    * its id when it was kept. */
   private addBred(plan: EvolutionBreeding): string | null {
     const { lineage } = this.family!;
-    const { primarySlot, primary, secondary, nodeSeed, childOrdinal } = plan;
+    const { primarySlot, primary, secondary, nodeSeed } = plan;
     const bred = breedChild(plan, this.surfaceOnly);
     if (!bred.accepted) {
       this.breedStatus = `Breed refused: ${breedingFailure(bred)}.`;
@@ -996,11 +1020,6 @@ export class EvolutionLab {
           lineageParents(plan),
           {
             ...input,
-            thumbnail: previewOf(
-              candidate.snapshot,
-              nodeSeed,
-              `breed:${String(childOrdinal)}`,
-            ),
             seed: nodeSeed,
             profile: {
               algorithm: CROSSOVER_ALGORITHM_VERSION,
@@ -1064,25 +1083,4 @@ function releaseFrom(releases: Map<string, () => void>, id: string): void {
   const release = releases.get(id);
   releases.delete(id);
   release?.();
-}
-
-/** A scene's picture for a tile. */
-function previewOf(
-  scene: ImmutableSceneSnapshot,
-  seed: number,
-  name: number | string,
-): Uint8ClampedArray<ArrayBuffer> {
-  // Its maps are a stand-in for the construction: nothing rather than a
-  // picture of something else.
-  if (scene.sphereInversion !== undefined) {
-    return new Uint8ClampedArray(PREVIEW_SIZE * PREVIEW_SIZE * 4);
-  }
-  return renderSystemThumb(
-    morphSystemFromSnapshot(scene),
-    PREVIEW_SIZE,
-    mulberry32(
-      deriveEvolutionSeed(["evolution-thumbnail-v1", seed, name, PREVIEW_SIZE]),
-    ),
-    (scene.schedule as HybridSchedule | undefined) ?? null,
-  );
 }

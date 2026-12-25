@@ -23,10 +23,9 @@ import {
 } from "../fractal/background-shape";
 import type { BackgroundShapeSpec } from "../fractal/background-shape";
 import {
-  BALLOON_FAR_CAP_RHO,
-  BALLOON_RHO_MARGIN,
   balloonBall,
   balloonBall4,
+  balloonMarch,
   buildBalloonFromBall,
 } from "../fractal/balloon-de";
 import type { Balloon } from "../fractal/balloon-de";
@@ -61,6 +60,24 @@ import {
 } from "./orbit";
 import { rotatedW, wSupport } from "./rotor4";
 import { sliceMiddle } from "./four-d-view";
+import {
+  BALLOON_ECHO_DIM,
+  BALLOON_ECHO_POINT_SIZE,
+  balloonEcho,
+  BASE_POINT_SIZE,
+  BLOOM,
+  DISC_POINT_SIZE,
+  DOF_APERTURE,
+  DOF_MAX_BLUR,
+  DOF_POINT_SIZE,
+  EDL,
+  fogBand,
+  FOUR_D_BASE_INTENSITY,
+  FOUR_D_SLICE_WIDTH,
+  GLOW_BASE_OPACITY,
+  GLOW_POINT_SIZE,
+  pointsFogColor,
+} from "./points-look";
 import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
 import { predictCaptureMs, solidCaptureMsPerPx } from "./capture-cost";
@@ -288,29 +305,6 @@ function backdropMidpoint(
 // behind them and can't drift when the backdrop changes — including the
 // live Background control: setBackground recomputes the midpoint on every
 // backdrop change.
-const FOG_MARGIN = 1.2;
-
-// Authored base point size per render style. The UI scales all of them by a
-// single multiplier (see {@link FractalScene.setPointSize}) so each style keeps
-// its own relative tuning as the user dials the cloud up or down.
-const BASE_POINT_SIZE = 0.02; // depthFade + aerial
-const DISC_POINT_SIZE = 0.025; // edl
-const GLOW_POINT_SIZE = 0.042; // glow
-const DOF_POINT_SIZE = 0.024; // dof
-// The balloon echo (see setBalloonEchoEnabled): its own fixed
-// point size and color-dim multiplier — deliberately NOT wired into
-// setPointSize's per-style scaling, so the echo reads as a distinct, dimmer
-// backdrop cloud regardless of the main cloud's point-size slider.
-// BALLOON_ECHO_DIM stays a MODULE CONSTANT rather than becoming a
-// slider: it is this additive-points arm's own baseline — an additive
-// cloud drawn at full source brightness blows out against the main cloud —
-// not a user knob. The authored knob is the tint pair (uEchoTint/
-// uEchoTintStrength, see BALLOON_ECHO_VERTEX and setBalloonTint), which
-// reaches brightness through a black tint: mix(base, black, s) equals
-// base * (1 - s).
-const BALLOON_ECHO_POINT_SIZE = 0.016;
-const BALLOON_ECHO_DIM = 0.5;
-const GLOW_BASE_OPACITY = 0.28; // glow additive blend
 // The "Watch it build" replay cursor: the bright spark pinned to the
 // newest revealed point. Sized well above every per-style point size so the
 // current chaos-game landing reads as THE point even over a dense cloud (or
@@ -332,17 +326,6 @@ const GUIDE_HIGHLIGHT_LINE_OPACITY = 1.0;
 const GUIDE_HIGHLIGHT_FACE_OPACITY = 0.3;
 const GUIDE_DIMMED_LINE_OPACITY = 0.25;
 const GUIDE_DIMMED_FACE_OPACITY = 0.04;
-// 4D projection: per-point additive contribution and the soft w-slice's
-// Gaussian sigma (in signed normalized-w units; the slice slider spans [-1, 1]).
-// The intensity is pitched like GLOW_BASE_OPACITY but far lower: the projected
-// sheets of a 4D attractor stack tens-to-hundreds of points per pixel, and the
-// palette only reads while the sum stays below saturation — density then shows
-// up as brightness, exactly like the flame's log-density display.
-const FOUR_D_BASE_INTENSITY = 0.055;
-// Exported for the 4D flame and solid renders: main.ts sends this same width
-// into those workers, so their CPU slice windows match the shader's exactly.
-export const FOUR_D_SLICE_WIDTH = 0.12;
-
 function color(rgb: Vec3): THREE.Color {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]);
 }
@@ -2002,8 +1985,8 @@ export class FractalScene {
         uOrthographic: { value: 0 },
         uParallelPointScale: { value: 1 },
         uFocus: { value: 9 },
-        uAperture: { value: 3.5 },
-        uMaxBlur: { value: 14 },
+        uAperture: { value: DOF_APERTURE },
+        uMaxBlur: { value: DOF_MAX_BLUR },
       },
       vertexShader: DOF_VERTEX,
       fragmentShader: DOF_FRAGMENT,
@@ -2026,8 +2009,8 @@ export class FractalScene {
         uDepthStyle: { value: 0 },
         uGlowExposure: { value: 1 },
         uFocus: { value: 9 },
-        uAperture: { value: 3.5 },
-        uMaxBlur: { value: 14 },
+        uAperture: { value: DOF_APERTURE },
+        uMaxBlur: { value: DOF_MAX_BLUR },
         uIntensity: { value: FOUR_D_BASE_INTENSITY },
         uSliceOn: { value: 0 },
         uSliceCenter: { value: 0 },
@@ -2175,11 +2158,13 @@ export class FractalScene {
     // it in step with every adaptive ratio change from then on.
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    // strength, radius, threshold — only cores brighter than `threshold` bloom.
-    // A lower threshold lets the cloud's denser veins catch light; modest
-    // radius/strength keep the blur from flooding the frame with grey haze.
     this.composer.addPass(
-      new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.4, 0.58),
+      new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        BLOOM.strength,
+        BLOOM.radius,
+        BLOOM.threshold,
+      ),
     );
 
     const depthTexture = new THREE.DepthTexture(buffer.x, buffer.y);
@@ -2194,10 +2179,10 @@ export class FractalScene {
         tColor: { value: null },
         tDepth: { value: null },
         uResolution: { value: this.edlResolution },
-        uStrength: { value: 55 },
-        uRadius: { value: 1.5 },
-        uCap: { value: 0.16 },
-        uFloor: { value: 0.32 },
+        uStrength: { value: EDL.strength },
+        uRadius: { value: EDL.radius },
+        uCap: { value: EDL.cap },
+        uFloor: { value: EDL.floor },
         cameraNear: { value: this.camera.near },
         cameraFar: { value: this.camera.far },
       },
@@ -3623,41 +3608,18 @@ export class FractalScene {
     if (!this.balloonEchoEnabled) return;
     const sphere = this.balloonSphere();
     if (!sphere) return;
+    const echo = balloonEcho(sphere, this.balloonEchoRadius, this.fogDensity);
     const u = this.balloonEchoMaterial.uniforms;
-    (u.uEchoCenter.value as THREE.Vector3).set(...sphere.center);
-    u.uEchoR.value = this.balloonEchoRadius * sphere.radius;
-    // balloon-de.ts's renderer-neutral palette coordinate divides the exact
-    // visible-3D pre-inversion source radius by the certified, margined rho.
-    // In 4D `source` is projectPoint4's result, so both dimensional branches
-    // meet at the same formula in BALLOON_ECHO_VERTEX.
-    u.uEchoRho.value = sphere.radius * BALLOON_RHO_MARGIN;
-    // The vertex shader runs in float32, unlike the CPU DE oracle's float64
-    // (fractal/balloon-de.ts's BALLOON_CENTER_FLOOR, 1e-12): a point landing
-    // near the true center accumulates float32 rounding noise in `dot(d, d)`
-    // well above `(1e-12 * rho)²`, which would swamp that floor and let a
-    // near-center point invert to an enormous (or NaN-adjacent) position.
-    // 1e-6 — its square is `1e-12 * rho²` — sits safely above that noise at
-    // typical scene scales while staying visually indistinguishable from
-    // the true center.
-    const floor = 1e-6 * sphere.radius;
-    u.uEchoFloor2.value = floor * floor;
-    // BALLOON_FAR_CAP_RHO (10, fractal/balloon-de.ts): the balloon epic's
-    // shared far-cap vocabulary — the DE march caps rays at this same
-    // multiple of rho before falling through to the background, so the
-    // echo cloud's own radial fade dissolves it against the SAME horizon
-    // rather than an unrelated number.
-    //
-    // The Fog control stretches this same fade, so "thin fog"
-    // reads consistently between the explorer's depth fog and the
-    // balloon. Bounded at density 0.15 (~6.7x stretch) rather than
-    // following fogDensity all the way to 0: the fade also bounds the
-    // sphere inversion's run to infinity (see this module's balloon-echo
-    // vertex shader / fractal/balloon-de.ts's module doc), so it must
-    // never fully disable no matter how thin the fog reads.
-    const fadeEnd =
-      (BALLOON_FAR_CAP_RHO * sphere.radius) / Math.max(this.fogDensity, 0.15);
-    u.uEchoFadeEnd.value = fadeEnd;
-    u.uEchoFadeStart.value = 0.45 * fadeEnd;
+    (u.uEchoCenter.value as THREE.Vector3).set(...echo.center);
+    u.uEchoR.value = echo.R;
+    // The echo's own palette divides a point's distance from the centre by
+    // this, as it was before the inversion. In 4D that point is
+    // projectPoint4's result, so both dimensions meet at the same formula in
+    // BALLOON_ECHO_VERTEX.
+    u.uEchoRho.value = echo.rho;
+    u.uEchoFloor2.value = echo.floor2;
+    u.uEchoFadeStart.value = echo.fadeStart;
+    u.uEchoFadeEnd.value = echo.fadeEnd;
   }
 
   /**
@@ -4024,25 +3986,19 @@ export class FractalScene {
    * setting meaningful. Strength 0 leaves the midpoint untouched.
    */
   private applyFogColor(): void {
-    if (this.backdropImageActive && this.backdropImage !== null) {
-      this.fog.color.setRGB(...this.backdropImageMean);
-    } else {
-      this.fog.color.copy(
-        backdropMidpoint(
-          this.backdrop,
-          this.backgroundShapeSpecForImage(
-            this.viewportWidth,
-            this.viewportHeight,
-          ),
-        ),
-      );
-    }
-    if (this.fogTintStrength > 0) {
-      this.fog.color.lerp(
-        FOG_TINT_COLOR.setRGB(...this.fogTint),
-        this.fogTintStrength,
-      );
-    }
+    const mean =
+      this.backdropImageActive && this.backdropImage !== null
+        ? this.backdropImageMean
+        : backgroundMeanColor(
+            this.backdrop,
+            this.backgroundShapeSpecForImage(
+              this.viewportWidth,
+              this.viewportHeight,
+            ),
+          );
+    this.fog.color.setRGB(
+      ...pointsFogColor(mean, this.fogTint, this.fogTintStrength),
+    );
   }
 
   /**
@@ -4086,19 +4042,6 @@ export class FractalScene {
   /**
    * Tighten the fog band to bracket the point cloud at the current distance.
    * No-op unless a depth-fading style (depthFade/aerial) is active.
-   *
-   * `fogDensity` scales the fog DISTANCE UNIT: a larger density
-   * packs both edges tighter around the camera (fog reaches full strength
-   * over a shorter span), a smaller one pushes `far` out, thinning the fog
-   * toward nothing. `near` deliberately does NOT keep retreating below its
-   * density-1 baseline as density falls under 1 (`Math.max(d, 1)` floors
-   * the divisor there) — only `far` needs to diverge to approximate "no
-   * fog"; a `near` that retreated too would just pull the fog-free zone
-   * further behind the camera for no visible benefit. `d <= 0` (the
-   * slider's own floor) pushes `far` out to a practically unreachable
-   * distance instead of dividing by zero — the `Fog` object stays
-   * installed, so `setRenderStyle`'s own fog on/off switching is
-   * untouched; the band just never visibly reaches anything.
    */
   updateFog(): void {
     this.updateFogFor(this.camera);
@@ -4110,20 +4053,11 @@ export class FractalScene {
     const fog = this.scene.fog;
     if (!bounds || bounds.radius === 0 || !(fog instanceof THREE.Fog)) return;
 
-    const camDist = camera.position.distanceTo(bounds.center);
-    const d = this.fogDensity;
-    let near = Math.max(
-      0.1,
-      camDist - (bounds.radius * FOG_MARGIN) / Math.max(d, 1),
+    const { near, far } = fogBand(
+      camera.position.distanceTo(bounds.center),
+      bounds.radius,
+      this.fogDensity,
     );
-    let far =
-      d > 0
-        ? camDist + (bounds.radius * FOG_MARGIN) / d
-        : camDist + bounds.radius * FOG_MARGIN * 1.0e6;
-    if (far - near < 0.5) {
-      near = camDist - 0.5;
-      far = camDist + 0.5;
-    }
     fog.near = near;
     fog.far = far;
   }
@@ -4151,12 +4085,7 @@ export class FractalScene {
       camera.position.y - c.y,
       camera.position.z - c.z,
     );
-    let near = Math.max(0.1, camDist - radius * FOG_MARGIN);
-    let far = camDist + radius * FOG_MARGIN;
-    if (far - near < 0.5) {
-      near = camDist - 0.5;
-      far = camDist + 0.5;
-    }
+    const { near, far } = fogBand(camDist, radius);
     u.uFadeNear.value = near;
     u.uFadeFar.value = far;
   }
@@ -6143,28 +6072,12 @@ export class FractalScene {
     this.renderNeeded = true;
   }
 
-  /** The live balloon parameter block derived from the stored ball +
-   * rMult — ONE definition (fractal/balloon-de.ts's buildBalloon
-   * convention with the march far cap alongside) for both the GLSL
-   * uniforms and the compute frame spec: rho takes the
-   * certification margin, R is the normalized radius in world units, and
-   * the far cap is the oracle's shared horizon. Null without an
-   * installed ball. */
-  private surfaceBalloonSpec(): {
-    center: Vec3;
-    rho: number;
-    R: number;
-    far: number;
-  } | null {
+  /** The live balloon parameter block derived from the stored ball + rMult
+   * (`balloon-de.ts`'s `balloonMarch`), for both the GLSL uniforms and the
+   * compute frame spec. Null without an installed ball. */
+  private surfaceBalloonSpec(): ReturnType<typeof balloonMarch> | null {
     const ball = this.surfaceBalloonBall;
-    if (!ball) return null;
-    const balloon = buildBalloonFromBall(ball, this.surfaceBalloonRMult);
-    return {
-      center: balloon.center,
-      rho: balloon.rho,
-      R: balloon.R,
-      far: BALLOON_FAR_CAP_RHO * ball.radius,
-    };
+    return ball && balloonMarch(ball, this.surfaceBalloonRMult);
   }
 
   /** Re-derive the balloon uniform spec from the stored on/rMult and the
@@ -11170,8 +11083,6 @@ const ZERO = new THREE.Vector3();
 const SURFACE_CAMERA_FORWARD = new THREE.Vector3(0, 0, -1);
 const SURFACE_FOCUS_AWAY = new THREE.Vector3();
 const NO_SHEAR: Vec3 = [0, 0, 0];
-/** Scratch for `applyFogColor`'s tint lerp. */
-const FOG_TINT_COLOR = new THREE.Color();
 /** Scratch for `renderSurface`'s per-call drawing-buffer query. */
 const DRAW_SIZE = new THREE.Vector2();
 /** Predicted in-flight GPU work (ms) the pipelined strip pump keeps

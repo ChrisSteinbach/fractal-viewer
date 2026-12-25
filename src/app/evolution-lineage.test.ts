@@ -15,7 +15,6 @@ function input(
   return {
     encodedScene: `v1=${label}`,
     snapshot: toSnapshot(initialState(true)),
-    thumbnail: new Uint8ClampedArray([1, 2, 3, 255]),
     seed: label.length,
     profile: { algorithm: "mutation-v1", label },
     ...overrides,
@@ -73,50 +72,41 @@ describe("EvolutionLineage ownership and ordering", () => {
     ]);
   });
 
-  it("owns thumbnail, profile, and resource inputs and returns defensive snapshots", () => {
-    const thumbnail = new Uint8ClampedArray([9, 8, 7, 6]);
+  it("owns profile, resource, and scene inputs and returns frozen snapshots", () => {
     const nested = { locks: ["geometry"] };
     const profile = { algorithm: "mutation-v2", nested };
     const resourceIds = ["mesh-a", "mesh-a", "mesh-b"];
     const snapshot = toSnapshot(initialState(true));
     snapshot.transforms[0].position[0] = 0.123456789;
     const lineage = new EvolutionLineage(
-      input("root", { snapshot, thumbnail, profile, resourceIds }),
+      input("root", { snapshot, profile, resourceIds }),
     );
     const rootId = lineage.rootId!;
 
-    thumbnail[0] = 0;
     nested.locks.push("appearance");
     resourceIds.push("mesh-c");
     snapshot.transforms[0].position[0] = 9;
-    const firstRead = lineage.node(rootId)!;
-    firstRead.thumbnail[1] = 0;
 
-    const secondRead = lineage.node(rootId)!;
-    expect(Array.from(secondRead.thumbnail)).toEqual([9, 8, 7, 6]);
-    expect(secondRead.profile).toEqual({
+    const read = lineage.node(rootId)!;
+    expect(read.profile).toEqual({
       algorithm: "mutation-v2",
       nested: { locks: ["geometry"] },
     });
-    expect(secondRead.resourceIds).toEqual(["mesh-a", "mesh-b"]);
-    expect(secondRead.snapshot.transforms[0].position[0]).toBe(0.123456789);
-    expect(Object.isFrozen(secondRead.snapshot)).toBe(true);
-    expect(Object.isFrozen(secondRead.snapshot.transforms)).toBe(true);
-    expect(Object.isFrozen(secondRead.snapshot.transforms[0].position)).toBe(
-      true,
-    );
-    expect(Object.isFrozen(secondRead.profile)).toBe(true);
+    expect(read.resourceIds).toEqual(["mesh-a", "mesh-b"]);
+    expect(read.snapshot.transforms[0].position[0]).toBe(0.123456789);
+    expect(Object.isFrozen(read.snapshot)).toBe(true);
+    expect(Object.isFrozen(read.snapshot.transforms)).toBe(true);
+    expect(Object.isFrozen(read.snapshot.transforms[0].position)).toBe(true);
+    expect(Object.isFrozen(read.profile)).toBe(true);
     expect(
       Object.isFrozen(
-        (secondRead.profile.nested as { locks: readonly string[] }).locks,
+        (read.profile.nested as { locks: readonly string[] }).locks,
       ),
     ).toBe(true);
-    expect(Object.isFrozen(secondRead.parentIds)).toBe(true);
-    expect(Object.isFrozen(secondRead.geneticParents)).toBe(true);
-    expect(Object.isFrozen(secondRead.childIds)).toBe(true);
-    expect(secondRead.contentDigest).toBe(
-      evolutionSceneContentDigest(secondRead.snapshot),
-    );
+    expect(Object.isFrozen(read.parentIds)).toBe(true);
+    expect(Object.isFrozen(read.geneticParents)).toBe(true);
+    expect(Object.isFrozen(read.childIds)).toBe(true);
+    expect(read.contentDigest).toBe(evolutionSceneContentDigest(read.snapshot));
   });
 
   it("verifies supplied content digests without trusting valid-looking lies", () => {
@@ -364,7 +354,6 @@ describe("EvolutionLineage DAG pruning", () => {
       ["mesh-a"],
       ["mesh-b"],
     ]);
-    expect(released.map((node) => node.thumbnailBytes)).toEqual([4, 4]);
   });
 
   it("uses root reachability so pruning one parent never drops a shared child or descendant", () => {
@@ -544,41 +533,6 @@ describe("EvolutionLineage caps and lifetime", () => {
     expect(replacement.id).toBe("lineage-2");
   });
 
-  it("enforces aggregate thumbnail bytes and returns capacity after prune", () => {
-    const lineage = new EvolutionLineage(
-      input("root", { thumbnail: new Uint8ClampedArray(3) }),
-      { thumbnailByteCap: 7 },
-    );
-    const root = lineage.rootId!;
-    const first = added(
-      lineage.addMutation(
-        root,
-        input("first", { thumbnail: new Uint8ClampedArray(4) }),
-      ),
-    );
-    expect(lineage.thumbnailBytes).toBe(7);
-    expect(
-      lineage.addMutation(
-        root,
-        input("too-big", { thumbnail: new Uint8ClampedArray(1) }),
-      ),
-    ).toEqual({
-      added: false,
-      reason: "thumbnail-byte-cap",
-      limit: 7,
-      requested: 8,
-    });
-
-    lineage.prune(first.id);
-    expect(lineage.thumbnailBytes).toBe(3);
-    expect(
-      lineage.addMutation(
-        root,
-        input("now-fits", { thumbnail: new Uint8ClampedArray(4) }),
-      ).added,
-    ).toBe(true);
-  });
-
   it("bounds de-duplicated external resource references", () => {
     const lineage = new EvolutionLineage(
       input("root", { resourceIds: ["a", "a"] }),
@@ -615,18 +569,12 @@ describe("EvolutionLineage caps and lifetime", () => {
     const child = added(lineage.addMutation(oldRoot, input("child")));
     lineage.visit(child.id);
 
-    const replacementThumb = new Uint8ClampedArray([7, 7]);
-    const replacement = lineage.reset(
-      input("new-root", { thumbnail: replacementThumb }),
-    );
-    replacementThumb[0] = 0;
+    const replacement = lineage.reset(input("new-root"));
 
     expect(replacement.id).toBe("lineage-2");
     expect(lineage.rootId).toBe(replacement.id);
     expect(lineage.currentId).toBe(replacement.id);
     expect(lineage.size).toBe(1);
-    expect(lineage.thumbnailBytes).toBe(2);
-    expect(Array.from(lineage.current()!.thumbnail)).toEqual([7, 7]);
     expect(lineage.back()).toBeNull();
     expect(lineage.forward()).toBeNull();
     expect(released).toEqual([oldRoot, child.id]);
@@ -635,16 +583,14 @@ describe("EvolutionLineage caps and lifetime", () => {
   it("validates a replacement root before releasing the live graph", () => {
     const released: string[] = [];
     const lineage = new EvolutionLineage(input("root"), {
-      thumbnailByteCap: 4,
+      resourceReferenceCap: 1,
       onRelease: (node) => released.push(node.id),
     });
     const oldRoot = lineage.rootId!;
 
     expect(() =>
-      lineage.reset(
-        input("too-large", { thumbnail: new Uint8ClampedArray(5) }),
-      ),
-    ).toThrow("root exceeds the thumbnail byte cap");
+      lineage.reset(input("too-large", { resourceIds: ["a", "b"] })),
+    ).toThrow("root exceeds the resource reference cap");
     expect(lineage.rootId).toBe(oldRoot);
     expect(lineage.size).toBe(1);
     expect(released).toEqual([]);
@@ -663,7 +609,6 @@ describe("EvolutionLineage caps and lifetime", () => {
     expect(lineage.rootId).toBeNull();
     expect(lineage.currentId).toBeNull();
     expect(lineage.size).toBe(0);
-    expect(lineage.thumbnailBytes).toBe(0);
     expect(released).toEqual(["lineage-0", child.id]);
     expect(() => lineage.reset(input("new"))).toThrow("session is disposed");
 

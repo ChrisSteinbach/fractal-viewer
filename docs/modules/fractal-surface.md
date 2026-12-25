@@ -70,6 +70,8 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   doc's) — and the estimator composed under
   the union must be far-field SOUND (a true lower bound outside the
   ball; the escape heuristic's `|q|` is not).
+  `balloonMarch` is what both tracers march with (centre, margined rho, `R`
+  and the far cap), one definition for the live view and the Evolve pictures.
   Balloon on/`R` persist in the scene document; `R` is authored NORMALIZED
   (multiples of the raw ball radius, `buildBalloon`'s `rMult`), one
   continuous parameter across the explorer echo and the surface balloon.

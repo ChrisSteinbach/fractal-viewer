@@ -186,6 +186,7 @@ import {
   surfaceLookOf,
   type SurfaceLook,
 } from "./surface-look-morph";
+import { SurfacePictures } from "./surface-picture";
 import {
   glassUsesExactSpheres,
   sphereInversionGlassMaterials,
@@ -260,10 +261,12 @@ import type {
   SurfaceGridResult,
 } from "./surface-grid-worker-core";
 import type { CloudParams } from "./cloud-generator";
+import { cloudIsNonFlat, documentCloudParams } from "./cloud-request";
 import {
+  cloudColorSlots,
+  cloudHalfExtents4,
   cloudResultBalloonBall,
   generateCloud,
-  sphereInversionColorSlots,
 } from "./cloud-worker-core";
 import { presetCameraPose, presetFourDPose } from "./preset-view";
 import type {
@@ -307,9 +310,10 @@ import {
   smoothstep,
   type CameraPose,
 } from "./orbit";
+import { FOUR_D_SLICE_WIDTH } from "./points-look";
+import { pointsPicture } from "./points-picture";
 import {
   type ExportImage,
-  FOUR_D_SLICE_WIDTH,
   FractalScene,
   SurfaceCaptureCostError,
 } from "./scene";
@@ -1220,7 +1224,11 @@ async function main(): Promise<void> {
     ui,
     collection,
     currentDocument: () => currentDocument(),
-    loadScene: (scene, arrival) => loadSceneSnapshot(scene, false, arrival),
+    loadScene: async (scene, arrival, renderer) => {
+      const loaded = await loadSceneSnapshot(scene, false, arrival);
+      if (loaded && renderer === "surface") loadHints.armMode("surface");
+      return loaded;
+    },
     cancelSceneLoad: () => {
       sceneLoadTicket += 1;
       pendingSceneLoadRelease?.();
@@ -1239,6 +1247,13 @@ async function main(): Promise<void> {
     },
     rollSeed,
     nextFrame: (run) => requestAnimationFrame(run),
+    surfaceShown: () => rendererShown() === "surface",
+    pictureView: () => ({
+      width: window.innerHeight * scene.camera.aspect,
+      height: window.innerHeight,
+    }),
+    pointsPicture,
+    surfacePictures: new SurfacePictures(() => surfaceComputeAvailable()),
   });
 
   // The most recently ARRIVED generation (cached by applyCloudResult), so
@@ -4946,20 +4961,6 @@ async function main(): Promise<void> {
     if (sample) requestMorphSample(sample);
   }
 
-  /** Whether the live document's cloud, or a morph sample's, is 4D: what the
-   * next landing will be, where `viewIs4D` is what the last one was. */
-  function cloudIs4D(system = currentMorphSystem()): boolean {
-    return scenePartsAreNonFlat(
-      system.transforms,
-      system.finalTransform,
-      system.symmetry,
-      state.depthLift,
-      state.sphereInversion,
-      state.mengerTwist,
-      system.sphairahedron ?? state.sphairahedron,
-    );
-  }
-
   // Snapshot the current document into a generation request (see
   // cloud-worker-core.ts's CloudRequest). The seed is rolled here — a live
   // Math.random can't cross postMessage — which as a side effect makes each
@@ -4971,39 +4972,17 @@ async function main(): Promise<void> {
   // live state as usual. The 4D routing flag follows the SAMPLED system's own
   // flatness, not the document's: mid-morph a flat↔4D pair takes the 4D path
   // exactly while the interpolated maps carry live w blocks
-  // (scenePartsAreNonFlat is sceneIsNonFlat's formula over bare parts: a
-  // sphere-inversion block's own dimension wins, and without one it is
-  // systemIsNonFlat's, so plain requests route identically to before).
+  // (cloud-request.ts's cloudIsNonFlat).
   function cloudParams(
     replaced: boolean,
     fit: boolean,
     morph?: MorphSample,
   ): CloudParams {
-    const { transforms, finalTransform, symmetry, tiling } =
-      morph?.system ?? currentMorphSystem();
     const meshAssets = customMeshWires(
       morph ? morphSnapshot(morph.system) : toSnapshot(state),
     );
     return {
-      transforms,
-      finalTransform,
-      // The scheduled-hybrid post-word reads the LIVE DOCUMENT even
-      // mid-morph — deliberately not part of the morph sample, because the
-      // schedule does not interpolate (lerpSystem never sees it): on a
-      // replace-load the document already IS the target, so the TARGET's
-      // block applies from the leg's first intermediate request — exactly
-      // where the background SHAPE pops (pushBackground reads the current
-      // document's shape the same way).
-      schedule: state.schedule ?? null,
-      // Raw authored state only. The worker resolves the estimator authority
-      // radius, session clip pose and point-image plan in its own realm; a
-      // resolved finite plan contains singleton metadata which structured
-      // clone must not duplicate.
-      tiling: tiling ?? null,
-      // Balloon wins the presentation conflict. Keeping it in the same
-      // request snapshot lets a delayed result disclose the policy it
-      // actually generated under instead of consulting the live checkbox.
-      balloonEcho: state.balloonEcho,
+      ...documentCloudParams(state, morph?.system),
       // Intermediates run at the adaptive budget — sized from measured
       // generation latency so each frame's request fits in roughly one
       // animation frame on this device (morph-budget.ts), scaled by the
@@ -5022,33 +5001,6 @@ async function main(): Promise<void> {
             )
           : state.numPoints,
       seed: morph?.seed ?? rollSeed(),
-      symmetry,
-      // A sphere-inversion block replaces the transform system as the
-      // cloud's subject (the worker samples its seed orbit), so it reads the
-      // LIVE document like the schedule — never interpolated, the target's
-      // block pops at a replace-load's first push — and decides `fourD`.
-      // The Menger-carve block is the second subject block, after it (the
-      // derivation's own order): Points draws menger-sample.ts's rejection
-      // boundary sample of the carved surface. The sphairahedron block is
-      // the third, and it INTERPOLATES (the family's decided morph stance —
-      // the moduli lerp through buildSphairahedron): the request carries
-      // the SAMPLE's block when a morph is in flight, whose cross-family/
-      // one-sided pairs pop the target's block (lerpSphairahedron returns
-      // it by reference), so both stances read one path.
-      sphereInversion: state.sphereInversion ?? null,
-      mengerTwist: state.mengerTwist ?? null,
-      sphairahedron: morph?.system.sphairahedron ?? state.sphairahedron ?? null,
-      // The depth lift reads the LIVE document like the schedule (it does
-      // not interpolate): a nonzero w amount is 4D content.
-      depthLift: state.depthLift ?? null,
-      fourD: cloudIs4D(morph?.system),
-      colorMode: state.colorMode,
-      colorGamma: state.colorGamma,
-      // Resolved here (not the bare selection) — the "custom" sentinel has
-      // no payload to cross the wire with; see palette.ts's PaletteSpec.
-      rampPalette: resolvePalette(state.rampPaletteId, state.customPalette),
-      // Absent = legacy identity; a plain data payload, nothing to resolve.
-      positionAxisColors: state.positionAxisColors,
       replaced,
       fit,
       ...(meshAssets.length > 0 ? { meshAssets } : {}),
@@ -5156,27 +5108,13 @@ async function main(): Promise<void> {
       // flip arrives with its own replacement result, so release it here
       // instead of retaining two large provenance buffers at once.
       lastResult = null;
-      const b4 = result.bounds;
-      const tiled = result.pointTiling?.availability === "active";
       scene.setPoints4(
         result.positions,
         result.w,
         result.pivot,
         result.radius,
         result.originRadius,
-        tiled
-          ? [
-              Math.max(Math.abs(b4.minX), Math.abs(b4.maxX)),
-              Math.max(Math.abs(b4.minY), Math.abs(b4.maxY)),
-              Math.max(Math.abs(b4.minZ), Math.abs(b4.maxZ)),
-              Math.max(Math.abs(b4.minW), Math.abs(b4.maxW)),
-            ]
-          : [
-              (b4.maxX - b4.minX) / 2,
-              (b4.maxY - b4.minY) / 2,
-              (b4.maxZ - b4.minZ) / 2,
-              (b4.maxW - b4.minW) / 2,
-            ],
+        cloudHalfExtents4(result),
         result.center,
         result.tilingOriginRadius,
         result.pointTiling?.availability === "active"
@@ -5496,18 +5434,6 @@ async function main(): Promise<void> {
     (handle) => cancelAnimationFrame(handle),
   );
 
-  // The "By Transform" slots a landed cloud's per-point indices address: the
-  // document's transforms, or a sphere-inversion sample's generations
-  // (cloud-worker-core.ts's generationCount), so one generation wears one hue
-  // in Points as in Surface.
-  function pointColorSlots(
-    result: CloudResult,
-  ): readonly Pick<Transform, "colorIndex">[] {
-    return result.generationCount === undefined
-      ? state.transforms
-      : sphereInversionColorSlots(result.generationCount);
-  }
-
   // Rebuild only the color buffer over the cached cloud and push it to the
   // scene. Leaves positions (and thus the RNG) untouched, so switching color
   // mode recolors the same shape instantly. No-op before the first generation.
@@ -5518,7 +5444,7 @@ async function main(): Promise<void> {
     if (!lastResult) return;
     const colors = buildColors(
       lastResult,
-      pointColorSlots(lastResult),
+      cloudColorSlots(lastResult, state.transforms),
       // The replay showcase presents by-transform coloring without ever
       // writing the document — folded here, the one place the displayed 3D
       // mode is derived.
@@ -5549,10 +5475,12 @@ async function main(): Promise<void> {
         // those inputs ignore them.
         colors: buildColors4(
           fourDResult,
-          pointColorSlots(fourDResult).length,
+          cloudColorSlots(fourDResult, state.transforms).length,
           mode,
           resolvePalette(state.rampPaletteId, state.customPalette),
-          pointColorSlots(fourDResult).map((t) => t.colorIndex),
+          cloudColorSlots(fourDResult, state.transforms).map(
+            (t) => t.colorIndex,
+          ),
           state.colorGamma,
           state.positionAxisColors,
           fourDResult.canonicalColorSource,
@@ -5586,10 +5514,12 @@ async function main(): Promise<void> {
         colors: dimColorsExcept(
           buildColors4(
             fourDResult,
-            pointColorSlots(fourDResult).length,
+            cloudColorSlots(fourDResult, state.transforms).length,
             "transform",
             resolvePalette(state.rampPaletteId, state.customPalette),
-            pointColorSlots(fourDResult).map((t) => t.colorIndex),
+            cloudColorSlots(fourDResult, state.transforms).map(
+              (t) => t.colorIndex,
+            ),
             1,
             undefined,
             fourDResult.canonicalColorSource,
@@ -5606,7 +5536,7 @@ async function main(): Promise<void> {
         dimColorsExcept(
           buildColors(
             lastResult,
-            pointColorSlots(lastResult),
+            cloudColorSlots(lastResult, state.transforms),
             "transform",
             state.colorGamma,
             resolvePalette(state.rampPaletteId, state.customPalette),
@@ -11932,7 +11862,7 @@ async function main(): Promise<void> {
           loadHints.armPose(owed.pose ?? pose?.fourD ?? null);
         }
         loadHints.armView(owed.view);
-      } else if (pose?.fourD && !cloudIs4D()) {
+      } else if (pose?.fourD && !cloudIsNonFlat(state)) {
         // The edit made the scene flat and ended its 4D view, whatever cloud
         // is still on screen.
         applyDecodedSnapshot(snap, false, "step");
@@ -11965,7 +11895,7 @@ async function main(): Promise<void> {
   function viewPose(): ViewPose {
     return {
       camera: cameraPose(),
-      fourD: cloudIs4D()
+      fourD: cloudIsNonFlat(state)
         ? loadHints.poseForDocument(
             viewIs4D ? fourDPoseForDocument() : undefined,
           )

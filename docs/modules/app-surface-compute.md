@@ -565,6 +565,30 @@ they say more.
   or out against a classic end, and is presented rather than traced. REAL
   LIGHT is a field of its own too, a share from 0 to 1, for the same reason: a
   switch halfway would change the whole picture at once.
+- `surface-picture.ts` — small square Surface pictures of scenes that are not
+  on screen, for the tiles of the Evolve dialog: one after another, by one
+  WebGPU renderer of their own, so the live session is not touched. Traced
+  three times as large and averaged as light, then developed with the scene's
+  exposure. Mostly 0.2 to 0.6 s each on the RX 7900 XTX; fold-heavy maps 3 to
+  6 s, Real light 1.4 to 5.4 s. A larger trace costs far less than more
+  samples of a small one, since most of the time is waiting for the card to
+  answer. Real light falls back to the ordinary light where it fails, a lost
+  card is not asked again until `release()`, and `skip()` ends the picture
+  under way. No WebGL twin: a picture that is only a help is not worth a
+  program that may compile for a minute, nor the 4D one that can take the
+  driver down. Tested with a stand-in renderer.
+- `surface-picture-frame.ts` — what that renderer is asked for: every route's
+  system and one frame of it, 3D and 4D, from the document alone. What
+  `main.ts` decides over a session's life (which ball is framed, how the clip
+  shape is posed, where the slice lies, how deep to look) is decided here in
+  one place out of the same parts: `surface-block-frame.ts`,
+  `chamber-content.ts`, `balloonMarch`, `adaptiveSurfaceDetail`. The hit
+  distance is the whole canvas's, not the small picture's, or fine threads
+  would swell. `surfaceShows` says whether Surface has a picture at all, and
+  where it is the only one that has. LEFT OUT: the ordinary light's Depth of
+  Field (a blur over the finished picture) and the image of a Flame backdrop.
+  Compared by eye with the settled live view on 31 scenes of every route, and
+  by `scripts/evolution-lab.verify.mjs`. Tested.
 - `surface-force-frame-key.ts` — the offline-export force-frame memo key
   (`ensureSurfaceComputeForceFrame` re-PRESENTS instead of re-tracing when
   it is unchanged), pulled out of main.ts's closure so it tests at all —

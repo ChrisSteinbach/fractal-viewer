@@ -10,12 +10,11 @@
  * nodes; an all-external crossover instead uses one explicit current-node
  * workspace anchor as a non-genetic reachability edge.
  *
- * Every authority-bearing input is copied on admission. Read methods return a
- * fresh thumbnail copy, while profiles and resource-id lists are recursively
+ * Every authority-bearing input is copied on admission, and recursively
  * frozen. A refused admission takes ownership of nothing. Prune, reset, and
  * dispose notify the optional release hook exactly once for every removed
- * node, allowing an integration layer to retire thumbnail/object-URL or
- * custom-mesh leases without this pure model importing those systems.
+ * node, allowing an integration layer to retire its picture or custom-mesh
+ * leases without this pure model importing those systems.
  */
 import type { SceneSnapshot } from "./persist";
 import {
@@ -24,7 +23,6 @@ import {
 } from "./evolution-crossover";
 
 export const LINEAGE_NODE_CAP = 64;
-export const LINEAGE_THUMBNAIL_BYTE_CAP = 12 * 1024 * 1024;
 export const LINEAGE_RESOURCE_REFERENCE_CAP = LINEAGE_NODE_CAP * 4;
 
 export type LineageNodeId = string;
@@ -59,8 +57,6 @@ export interface LineageNodeInput {
   /** Exact full authored scene and saved view. Unlike the encoded key this is
    * not rounded by the portable codec. */
   readonly snapshot: SceneSnapshot;
-  /** Opaque thumbnail bytes. Evolution currently supplies RGBA pixels. */
-  readonly thumbnail: Uint8ClampedArray;
   /** Mutation/crossover seed, retained as unsigned 32-bit provenance. */
   readonly seed: number;
   /** Versioned mutation/crossover profile. */
@@ -96,18 +92,13 @@ export interface LineageCrossoverNavigation {
   readonly navigationAnchorId?: LineageNodeId;
 }
 
-/**
- * A defensive node snapshot. The thumbnail is a fresh copy on every read;
- * mutating it cannot reach back into the graph.
- */
+/** A frozen node snapshot: nothing done to it reaches back into the graph. */
 export interface LineageNode {
   readonly id: LineageNodeId;
   readonly kind: LineageNodeKind;
   readonly contentDigest: SceneContentDigest;
   readonly encodedScene: string;
   readonly snapshot: ImmutableLineageSceneSnapshot;
-  readonly thumbnail: Uint8ClampedArray;
-  readonly thumbnailBytes: number;
   readonly seed: number;
   readonly profile: LineageProfile;
   readonly resourceIds: readonly string[];
@@ -121,21 +112,17 @@ export interface LineageNode {
 
 export interface ReleasedLineageNode {
   readonly id: LineageNodeId;
-  readonly thumbnailBytes: number;
   readonly resourceIds: readonly string[];
 }
 
 export interface EvolutionLineageOptions {
   readonly nodeCap?: number;
-  /** Aggregate thumbnail bytes retained by the graph, not a per-node cap. */
-  readonly thumbnailByteCap?: number;
   /** Aggregate node-to-resource references, after per-node de-duplication. */
   readonly resourceReferenceCap?: number;
   readonly onRelease?: (node: ReleasedLineageNode) => void;
 }
 
-export type LineageCapReason =
-  "node-cap" | "thumbnail-byte-cap" | "resource-reference-cap";
+export type LineageCapReason = "node-cap" | "resource-reference-cap";
 
 export type AddLineageNodeResult =
   | { readonly added: true; readonly node: LineageNode }
@@ -164,7 +151,6 @@ interface StoredNode {
   readonly contentDigest: SceneContentDigest;
   readonly encodedScene: string;
   readonly snapshot: ImmutableLineageSceneSnapshot;
-  readonly thumbnail: Uint8ClampedArray;
   readonly seed: number;
   readonly profile: LineageProfile;
   readonly resourceIds: readonly string[];
@@ -177,7 +163,6 @@ interface OwnedInput {
   readonly contentDigest: SceneContentDigest;
   readonly encodedScene: string;
   readonly snapshot: ImmutableLineageSceneSnapshot;
-  readonly thumbnail: Uint8ClampedArray;
   readonly seed: number;
   readonly profile: LineageProfile;
   readonly resourceIds: readonly string[];
@@ -321,7 +306,6 @@ function ownInput(input: LineageNodeInput): OwnedInput {
     contentDigest: derivedDigest,
     encodedScene: input.encodedScene,
     snapshot: ownSnapshot(input.snapshot),
-    thumbnail: new Uint8ClampedArray(input.thumbnail),
     seed: input.seed,
     profile: cloneProfileValue(input.profile, new Set()) as LineageProfile,
     resourceIds: Object.freeze(resourceIds),
@@ -334,14 +318,12 @@ function ownInput(input: LineageNodeInput): OwnedInput {
  */
 export class EvolutionLineage {
   readonly nodeCap: number;
-  readonly thumbnailByteCap: number;
   readonly resourceReferenceCap: number;
 
   private nodesById = new Map<LineageNodeId, StoredNode>();
   private rootIdValue: LineageNodeId | null = null;
   private currentIdValue: LineageNodeId | null = null;
   private nextId = 0;
-  private thumbnailBytesValue = 0;
   private resourceReferenceCountValue = 0;
   private backHistory: LineageNodeId[] = [];
   private forwardHistory: LineageNodeId[] = [];
@@ -353,10 +335,6 @@ export class EvolutionLineage {
     this.nodeCap = positiveInteger(
       options.nodeCap ?? LINEAGE_NODE_CAP,
       "Lineage node cap",
-    );
-    this.thumbnailByteCap = nonnegativeInteger(
-      options.thumbnailByteCap ?? LINEAGE_THUMBNAIL_BYTE_CAP,
-      "Lineage thumbnail byte cap",
     );
     this.resourceReferenceCap = nonnegativeInteger(
       options.resourceReferenceCap ?? LINEAGE_RESOURCE_REFERENCE_CAP,
@@ -381,10 +359,6 @@ export class EvolutionLineage {
 
   get currentId(): LineageNodeId | null {
     return this.currentIdValue;
-  }
-
-  get thumbnailBytes(): number {
-    return this.thumbnailBytesValue;
   }
 
   get resourceReferenceCount(): number {
@@ -660,7 +634,6 @@ export class EvolutionLineage {
     this.assertRootFits(owned);
     const released = [...this.nodesById.values()];
     this.nodesById = new Map();
-    this.thumbnailBytesValue = 0;
     this.resourceReferenceCountValue = 0;
     this.backHistory = [];
     this.forwardHistory = [];
@@ -679,7 +652,6 @@ export class EvolutionLineage {
     this.nodesById.clear();
     this.rootIdValue = null;
     this.currentIdValue = null;
-    this.thumbnailBytesValue = 0;
     this.resourceReferenceCountValue = 0;
     this.backHistory = [];
     this.forwardHistory = [];
@@ -695,7 +667,7 @@ export class EvolutionLineage {
     input: LineageNodeInput,
   ): AddLineageNodeResult {
     const resourceIds = [...new Set(input.resourceIds ?? [])];
-    const cap = this.capRefusal(input.thumbnail.byteLength, resourceIds.length);
+    const cap = this.capRefusal(resourceIds.length);
     if (cap) return cap;
     const owned = ownInput(input);
     const node = this.installNode(kind, parentIds, geneticParents, owned);
@@ -703,7 +675,6 @@ export class EvolutionLineage {
   }
 
   private capRefusal(
-    thumbnailBytes: number,
     resourceReferences: number,
   ): Exclude<AddLineageNodeResult, { readonly added: true }> | null {
     if (this.size + 1 > this.nodeCap) {
@@ -712,15 +683,6 @@ export class EvolutionLineage {
         reason: "node-cap",
         limit: this.nodeCap,
         requested: this.size + 1,
-      };
-    }
-    const requestedBytes = this.thumbnailBytesValue + thumbnailBytes;
-    if (requestedBytes > this.thumbnailByteCap) {
-      return {
-        added: false,
-        reason: "thumbnail-byte-cap",
-        limit: this.thumbnailByteCap,
-        requested: requestedBytes,
       };
     }
     const requestedReferences =
@@ -737,9 +699,6 @@ export class EvolutionLineage {
   }
 
   private assertRootFits(root: OwnedInput): void {
-    if (root.thumbnail.byteLength > this.thumbnailByteCap) {
-      throw new RangeError("Lineage root exceeds the thumbnail byte cap");
-    }
     if (root.resourceIds.length > this.resourceReferenceCap) {
       throw new RangeError("Lineage root exceeds the resource reference cap");
     }
@@ -758,7 +717,6 @@ export class EvolutionLineage {
       contentDigest: input.contentDigest,
       encodedScene: input.encodedScene,
       snapshot: input.snapshot,
-      thumbnail: input.thumbnail,
       seed: input.seed,
       profile: input.profile,
       resourceIds: input.resourceIds,
@@ -770,7 +728,6 @@ export class EvolutionLineage {
     for (const parentId of parentIds) {
       this.requireNode(parentId).childIds.push(id);
     }
-    this.thumbnailBytesValue += node.thumbnail.byteLength;
     this.resourceReferenceCountValue += node.resourceIds.length;
     return node;
   }
@@ -801,7 +758,6 @@ export class EvolutionLineage {
     }
     for (const node of removed) {
       this.nodesById.delete(node.id);
-      this.thumbnailBytesValue -= node.thumbnail.byteLength;
       this.resourceReferenceCountValue -= node.resourceIds.length;
     }
     this.backHistory = this.backHistory.filter((id) => reachable.has(id));
@@ -837,8 +793,6 @@ export class EvolutionLineage {
       contentDigest: node.contentDigest,
       encodedScene: node.encodedScene,
       snapshot: node.snapshot,
-      thumbnail: new Uint8ClampedArray(node.thumbnail),
-      thumbnailBytes: node.thumbnail.byteLength,
       seed: node.seed,
       profile: node.profile,
       resourceIds: node.resourceIds,
@@ -875,7 +829,6 @@ export class EvolutionLineage {
       this.onRelease(
         Object.freeze({
           id: node.id,
-          thumbnailBytes: node.thumbnail.byteLength,
           resourceIds: node.resourceIds,
         }),
       );
