@@ -338,7 +338,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute`,
-  `surface-grid-worker`/`-client`, `surface-slots`, `surface-eligibility`,
+  `surface-grid-worker`/`-client`, `surface-slots`, `surface-session-facts`, `surface-eligibility`,
   `surface-block-leg`, `surface-leg-verdict` (+ `-client`, `-worker`,
   `-worker-core`), `surface-block-frame`, `surface-picture` (+ `-frame`),
   `surface-look-morph`, `surface-force-frame-key`, `render-backend`,
