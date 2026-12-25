@@ -10,7 +10,9 @@
  *   3. the preset chosen after it arrives as on a fresh visit, in the document
  *      and in the backdrop on screen;
  *   4. Undo brings it back whole;
- *   5. a screen taller than wide gets the camera made for it.
+ *   5. a screen taller than wide gets the camera made for it;
+ *   6. a scene with something to try says so once it has opened, and in the
+ *      snow crystal another slice is another picture.
  *
  * On SwiftShader (`--mode=sw`), where a picture in real light takes minutes, it
  * leaves the pictures out and checks instead that without WebGPU
@@ -29,13 +31,16 @@ import { mkdirSync } from "node:fs";
 import { build } from "esbuild";
 import { guardFreshDist, REPO_ROOT } from "./lib/dist-freshness.mjs";
 import { gateArgs } from "./lib/gate-args.mjs";
+import { click, modeNow, set } from "./lib/page-controls.mjs";
 import {
   captureScene,
   decodeDocumentHash,
+  differingFraction,
   imageContent,
   loadPreset,
   near,
   openApp,
+  openPanelSection,
   READ_DOCUMENT,
   sameJson,
   TOAST_RECORDER,
@@ -65,10 +70,10 @@ const log = (line) => console.log(`[ready-made-scenes] ${line}`);
 async function authored() {
   const result = await build({
     stdin: {
-      contents: `import { createSurfaceLightingStarter, SURFACE_LIGHTING_STARTERS, surfaceLightingStarterValue } from "./src/app/surface-lighting-starters.ts";
+      contents: `import { createSurfaceLightingStarter, SURFACE_LIGHTING_STARTERS, surfaceLightingStarterTip, surfaceLightingStarterValue } from "./src/app/surface-lighting-starters.ts";
         import { encodeScene } from "./src/app/persist.ts";
         export default SURFACE_LIGHTING_STARTERS.map(({ id, label }) => ({
-          id, label, value: surfaceLightingStarterValue(id),
+          id, label, value: surfaceLightingStarterValue(id), tip: surfaceLightingStarterTip(id),
           wide: encodeScene(createSurfaceLightingStarter(id)),
           tall: encodeScene(createSurfaceLightingStarter(id, true)),
         }));`,
@@ -160,10 +165,34 @@ async function choose(page, scene, expected) {
   assertAuthored(await documentNow(page), expected, scene.id);
 }
 
+/** The slice the scene opened on and the one its slider goes to next are two
+ * pictures of one document. Undo has left the page in Points. */
+async function anotherSlice(page, scene) {
+  await click(page, "modeSurfaceBtn");
+  const first = await finished(page, scene);
+  await openPanelSection(page, "viewControls");
+  await set(page, "#fourDSliceSlider", -0.6);
+  const second = await finished(page, scene, "-another-slice");
+  const changed = await differingFraction(page, first, second);
+  assert(
+    changed > 0.1,
+    `${scene.id}: another slice is another picture (${changed.toFixed(3)})`,
+  );
+}
+
+async function finished(page, scene, suffix = "") {
+  await page.waitForTimeout(500);
+  const done = await waitSettled(page, settle);
+  assert(done.ok, `${scene.id}${suffix}: finished`);
+  assert.equal(await modeNow(page), "surface", `${scene.id}${suffix}`);
+  return captureScene(page, `${out}/${scene.id}${suffix}.png`);
+}
+
 async function wide(browser, scene, fresh) {
   const { context, page, errors } = await openApp(browser, {
     url,
     contextOptions: { viewport: WIDE },
+    initScripts: [[TOAST_RECORDER]],
   });
   try {
     const started = Date.now();
@@ -188,6 +217,8 @@ async function wide(browser, scene, fresh) {
           (await page.evaluate(() => window.__surfaceState().settled)),
         `${scene.id}: nothing moves once it is finished`,
       );
+      const said = await page.evaluate(() => window.__toasts);
+      assert.deepEqual(said, scene.tip ? [scene.tip] : [], `${scene.id}: tip`);
     }
 
     await loadPreset(page, NEXT[scene.wide.fourD !== undefined]);
@@ -208,6 +239,7 @@ async function wide(browser, scene, fresh) {
     await waitDocument(page, (document) => document.composedLook === true);
     await page.waitForTimeout(500);
     assertAuthored(await documentNow(page), scene.wide, `undo to ${scene.id}`);
+    if (!software && scene.tip) await anotherSlice(page, scene);
     assert.deepEqual(errors, [], `${scene.id}: no page or shader errors`);
     return seconds;
   } finally {

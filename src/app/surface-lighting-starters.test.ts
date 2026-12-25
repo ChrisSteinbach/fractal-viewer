@@ -12,6 +12,7 @@ import { initialState, sceneIsNonFlat } from "./state";
 import {
   createSurfaceLightingStarter,
   SURFACE_LIGHTING_STARTERS,
+  surfaceLightingStarterTip,
 } from "./surface-lighting-starters";
 
 function eyeOf(camera: CameraPose): Vec3 {
@@ -64,6 +65,40 @@ describe("the ready-made scenes", () => {
       expect(opened.camera!.fov).toBeCloseTo(scene.camera!.fov!, 8);
     },
   );
+
+  it.each(["christmas-tree", "snow-crystal"] as const)(
+    "gives %s its own colors in every renderer",
+    (id) => {
+      const scene = createSurfaceLightingStarter(id);
+
+      expect(scene.surface.paletteId).toBe("custom");
+      expect(scene.flame.paletteId).toBe("custom");
+      expect(scene.solid.paletteId).toBe("custom");
+      expect(scene.rampPaletteId).toBe("custom");
+      expect(scene.colorMode).toBe(scene.surface.colorSource);
+      expect(scene.fourDColor).toBe(scene.surface.colorSource);
+    },
+  );
+
+  it("shows every slice of the snow crystal at once outside Surface", () => {
+    expect(createSurfaceLightingStarter("snow-crystal").fourD!.sliceOn).toBe(
+      false,
+    );
+    expect(createSurfaceLightingStarter("copper-stars").fourD!.sliceOn).toBe(
+      true,
+    );
+  });
+
+  it("tells in a few words what to try in the snow crystal, and only there", () => {
+    const told = SURFACE_LIGHTING_STARTERS.filter(
+      ({ id }) => surfaceLightingStarterTip(id) !== null,
+    );
+
+    expect(told.map(({ id }) => id)).toEqual(["snow-crystal"]);
+    expect(
+      surfaceLightingStarterTip("snow-crystal")!.split(/\s+/).length,
+    ).toBeLessThanOrEqual(16);
+  });
 
   it("stands elsewhere on a tall screen when the wide view would be cut off", () => {
     const wide = createSurfaceLightingStarter("metal-studio");

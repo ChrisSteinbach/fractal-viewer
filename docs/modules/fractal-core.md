@@ -229,6 +229,8 @@ they say more.
   showcase: four corner maps under a boxfold lens, three finishes and
   one deliberately UNAUTHORED control, since a showcase that authors
   every map cannot show what absence renders) + add-transform, plus
+  `christmasTree` and `snowCrystal`, which are no `Preset` keys: they are the
+  shapes of two ready-made scenes (`surface-lighting-starters.ts`), plus
   `Partial<Record<Preset, …>>` SIDE TABLES main.ts's preset handler
   consumes: `PRESET_SCAFFOLDS` (4D wireframes), `PRESET_RENDER_HINTS`
   (the renderer a preset was authored for), and `PRESET_FINALS`

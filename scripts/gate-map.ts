@@ -500,6 +500,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/background.ts",
+      "src/app/load-hints.ts",
       "src/app/preset-load.ts",
       "src/app/preset-view.ts",
       "src/app/real-light-compute.ts",

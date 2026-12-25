@@ -29,6 +29,7 @@ import {
   appendTransform,
   barnsleyFern,
   chiralLace,
+  christmasTree,
   curlingFern,
   defaultTransforms,
   dodecahedronFlake,
@@ -86,6 +87,7 @@ import {
   sierpinskiTetrahedron,
   sixteenCellFlake,
   sixteenCellWireframe,
+  snowCrystal,
   spiral,
   starFoundry,
   swirlFlame,
@@ -110,11 +112,16 @@ import {
 import {
   analyzeSurfaceSystem,
   buildSurfaceDE,
+  estimateDistanceRefined,
   SURFACE_FOLD_SPHEREFOLD,
 } from "./surface-de";
-import { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-4d";
+import {
+  analyzeSurfaceSystem4,
+  buildSurfaceDE4,
+  estimateDistance4Refined,
+} from "./surface-de-4d";
 import { SURFACE_LENS_SWIRL, SWIRL_LENS_MAX_RADIUS } from "./swirl-lens";
-import type { Transform, Vec4 } from "./types";
+import type { Transform, Vec3, Vec4 } from "./types";
 
 describe("presets", () => {
   it("defaultTransforms has four maps", () => {
@@ -2258,6 +2265,103 @@ describe("starFoundry (Tier-3 mesh condensation preset)", () => {
     // 1.4 of 5.4 total weight, the same balanced share as Gearworks.
     expect(emitted / numPoints).toBeGreaterThan(0.2);
     expect(emitted / numPoints).toBeLessThan(0.33);
+  });
+});
+
+describe("christmasTree", () => {
+  const tree = christmasTree();
+  const de = buildSurfaceDE(tree);
+  const distance = (p: Vec3) => estimateDistanceRefined(de, p);
+  const maps = tree.filter((t) => !t.emitter).map(composeAffine);
+  const [above, ...ring] = maps;
+  const emitting = (kind: string) =>
+    tree.filter((t) => t.emitter?.parts[0].primitive.kind === kind);
+  const star = composeAffine(emitting("mesh")[0]);
+  const place = ({ m, t }: (typeof maps)[number], p: Vec3) =>
+    [0, 1, 2].map(
+      (r) => m[r * 3] * p[0] + m[r * 3 + 1] * p[1] + m[r * 3 + 2] * p[2] + t[r],
+    ) as Vec3;
+
+  it("lays the whole tree down as each of its seven branches, foot to the trunk", () => {
+    expect(ring).toHaveLength(7);
+    for (const branch of ring) {
+      const [x, , z] = place(branch, [0, -1, 0]);
+      expect(Math.hypot(x, z)).toBeCloseTo(0, 12);
+      const [tipX, tipY, tipZ] = place(branch, [0, 1, 0]);
+      expect(Math.hypot(tipX, tipZ)).toBeCloseTo(0.794, 3);
+      expect(tipY).toBeLessThan(place(branch, [0, -1, 0])[1]);
+    }
+  });
+
+  it("puts a star on its top and on the tip of every branch", () => {
+    for (const middle of [star.t, ...ring.map((map) => place(map, star.t))])
+      expect(distance(middle)).toBeLessThan(0);
+  });
+
+  it("has no smaller stars sticking out of the one on top", () => {
+    // Where a side point of the star would stand, taken up four rings.
+    let point = place(star, [
+      0.97 * Math.cos((234 * Math.PI) / 180),
+      0.97 * Math.sin((234 * Math.PI) / 180),
+      0,
+    ]);
+    for (let i = 0; i < 4; i++) point = place(above, point);
+
+    expect(distance(point)).toBeGreaterThan(0.005);
+  });
+
+  it("carries its seventeen baubles itself and copies them to no branch", () => {
+    const baubles = emitting("sphere").flatMap((t) =>
+      t.emitter!.parts.map((part) => part.pose!.offset!),
+    );
+
+    expect(baubles).toHaveLength(17);
+    for (const bauble of baubles) expect(distance(bauble)).toBeLessThan(0);
+    // A few of the places a copy would hang are inside the tree itself.
+    const copies = maps.flatMap((map) => baubles.map((p) => place(map, p)));
+    const clear = copies.filter((p) => distance(p) > 0.002);
+    expect(clear.length / copies.length).toBeGreaterThan(0.85);
+  });
+
+  it("is a shape Surface draws", () => {
+    expect(analyzeSurfaceSystem(tree).status).toBe("eligible");
+  });
+});
+
+describe("snowCrystal", () => {
+  const crystal = snowCrystal();
+
+  it("gives each kind of growth a quarter of the w axis", () => {
+    const growing = (w: number) =>
+      crystal.filter((t) => Math.abs(w - t.w!.position!) < t.w!.scale!).length;
+
+    expect([-0.75, -0.25, 0.25, 0.75].map(growing)).toEqual([7, 19, 13, 9]);
+    expect([-0.51, -0.01, 0.49, 0.99].map(growing)).toEqual([7, 19, 13, 9]);
+  });
+
+  it("grows six arms alike in every slice", () => {
+    const de = buildSurfaceDE4(crystal);
+    const rng = mulberry32(5);
+    const [c, s] = [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)];
+    let near = 0;
+    for (let i = 0; i < 400; i++) {
+      const [x, y, w] = [rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1];
+      const z = rng() * 0.2 - 0.1;
+
+      const here = estimateDistance4Refined(de, [x, y, z, w]);
+      const next = [x * c - y * s, x * s + y * c, z, w] as Vec4;
+
+      expect(estimateDistance4Refined(de, next)).toBeCloseTo(here, 10);
+      if (here < 0.01) near++;
+    }
+    expect(near).toBeGreaterThan(50);
+  });
+
+  it("is a 4D shape Surface draws", () => {
+    expect(
+      systemPartsAreNonFlat(crystal, null, { order: 1, plane: "xz" }, null),
+    ).toBe(true);
+    expect(analyzeSurfaceSystem4(crystal).status).not.toBe("ineligible");
   });
 });
 

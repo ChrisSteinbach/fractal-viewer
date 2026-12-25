@@ -99,7 +99,10 @@ import {
   type SurfaceComputeAnyTarget,
 } from "./surface-compute";
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
-import { createSurfaceLightingStarter } from "./surface-lighting-starters";
+import {
+  createSurfaceLightingStarter,
+  surfaceLightingStarterTip,
+} from "./surface-lighting-starters";
 import { setSurfaceLighting, setSurfaceRealLight } from "./state";
 import {
   deriveSphairaGuides,
@@ -5346,8 +5349,9 @@ async function main(): Promise<void> {
     // entry's bailout-ball fit used to cancel the pose glide this load
     // armed, on every playback).
     const target = loadHints.takeMode(request);
+    const readyMade = loadHints.takeReadyMade(request);
     if (target !== null) {
-      enterLoadedRenderMode(target, !request.fit);
+      enterLoadedRenderMode(target, !request.fit, readyMade);
     }
     if (backgroundMorphHeld && request.replaced) {
       finishBackgroundMorphHold();
@@ -8743,6 +8747,7 @@ async function main(): Promise<void> {
 
   const surfaceSessionDeps: RenderSessionDeps<never> = {
     start: () => {
+      surfaceOpenedBy = openedBy;
       const exactGlass = surfacePresentationMode === "glass";
       const preserveCamera =
         exactGlass || preserveSurfaceCameraOnNextEntry || !surfaceFitOwed;
@@ -10221,7 +10226,12 @@ async function main(): Promise<void> {
     // rule captureThumbnail("surface") already follows for a save made here:
     // the last traced frame if there is one, the honest explorer render if
     // there is not.
-    onFirstFrame: () => applyPendingThumbnailPatches(surfacePresentationMode),
+    onFirstFrame: () => {
+      applyPendingThumbnailPatches(surfacePresentationMode);
+      if (!surfaceOpenedBy?.tip) return;
+      ui.flashReason(surfaceOpenedBy.tip);
+      surfaceOpenedBy.tip = null;
+    },
   };
   // Every entry runs under an entering leg's departure system, when one is
   // set (withSurfaceEntrySystem).
@@ -10289,6 +10299,7 @@ async function main(): Promise<void> {
       })
     ) {
       const kickMode = state.renderMode;
+      const kickedBy = openedBy;
       surfaceEntryProbe = token;
       void SurfaceComputeRenderer.probeAdapterFresh().then((ok) => {
         try {
@@ -10297,8 +10308,10 @@ async function main(): Promise<void> {
           if (state.renderMode !== kickMode) return;
           if (ok) noteSurfaceComputeRecovery();
           else surfaceComputeUnavailableAt = nowMs();
+          openedBy = kickedBy;
           surfaceSession.enter();
         } finally {
+          openedBy = null;
           // An offline export parked on this deferred entry re-checks its
           // park: the entry has happened, or it was superseded and nothing
           // else may signal.
@@ -10722,14 +10735,22 @@ async function main(): Promise<void> {
     };
   }
 
-  /** Whether the renderer being entered is the one a link asks for. */
-  let openingLink = false;
+  /** What opens the renderer being entered when nobody pressed its button: the
+   * link that asks for it, or a ready-made scene, whose tip is said with the
+   * first picture. */
+  interface Opener {
+    by: "link" | "readyMade";
+    tip: string | null;
+  }
+  let openedBy: Opener | null = null;
+  /** The same for the Surface session on screen. */
+  let surfaceOpenedBy: Opener | null = null;
 
   /** Say why a renderer does not open. Whoever opened a link pressed nothing,
    * so they are also told what asked. */
   function refuseRenderer(reason: string): void {
     ui.flashReason(
-      openingLink
+      openedBy?.by === "link"
         ? `This link asks for ${RENDERER_NAMES[openedLink.asksFor]}. ${reason}`
         : reason,
     );
@@ -10869,6 +10890,7 @@ async function main(): Promise<void> {
   function enterLoadedRenderMode(
     target: RenderMode,
     authoredCamera = false,
+    readyMade: { tip: string | null } | null = null,
   ): void {
     if (target === "flame") {
       cameraTween.finish();
@@ -10882,9 +10904,11 @@ async function main(): Promise<void> {
       // the fit over a camera nothing authored for the object.
       surfaceFitOwed = false;
     }
-    openingLink = target === openedLink.asksFor;
+    if (readyMade) openedBy = { by: "readyMade", tip: readyMade.tip };
+    else if (target === openedLink.asksFor)
+      openedBy = { by: "link", tip: null };
     switchRenderMode(target);
-    openingLink = false;
+    openedBy = null;
     if (target === "glass" && state.renderMode !== "glass") {
       timelinePlayer.resume();
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
@@ -14052,7 +14076,6 @@ async function main(): Promise<void> {
       balloonSweepStartMs = null;
     },
   };
-
   /**
    * Resolve the Hybrid schedule picker's source value to the transform list
    * system B will be stripped from: `"preset:<key>"` through the preset
@@ -16020,6 +16043,7 @@ async function main(): Promise<void> {
       ).then((loaded) => {
         if (!loaded) return;
         loadHints.armMode("surface");
+        loadHints.armReadyMade(surfaceLightingStarterTip(id));
       });
     },
     // The surface preview tier under user control. Off abandons an active
