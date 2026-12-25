@@ -155,11 +155,12 @@ function ownExternalEndpoint(
   });
 }
 
-function sameEndpoint(
+/** Whether both name the same scene: the retained node, or the one copy taken
+ * from the collection. */
+export function sameEvolutionEndpoint(
   first: EvolutionComparisonEndpoint,
   second: EvolutionComparisonEndpoint,
 ): boolean {
-  if (first.kind !== second.kind) return false;
   return first.kind === "lineage" && second.kind === "lineage"
     ? first.nodeId === second.nodeId
     : first.kind === "external" && second.kind === "external"
@@ -302,7 +303,7 @@ export class EvolutionComparisonSession {
     const retained = this.resolve(slot);
     if (
       retained.state !== "available" ||
-      !sameEndpoint(retained.endpoint, pin.endpoint)
+      !sameEvolutionEndpoint(retained.endpoint, pin.endpoint)
     ) {
       return { displayed: false, reason: "pruned-after-load" };
     }

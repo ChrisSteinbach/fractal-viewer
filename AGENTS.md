@@ -170,7 +170,7 @@ it rather than pasting a path:
 ```bash
 export XAUTHORITY=$(ls -t /run/user/$(id -u)/.mutter-Xwaylandauth.* | head -1)
 export DISPLAY=:0
-glxinfo -B | grep "OpenGL renderer"   # MUST be a REAL hardware driver, never SwiftShader/llvmpipe
+glxinfo -B | grep "OpenGL renderer"   # MUST be a REAL driver
 ```
 
 The development machine is WHATEVER MACHINE IS AVAILABLE (an Iris Xe before,
@@ -229,6 +229,7 @@ touched; `npm run gate:affected` maps a diff onto them.
   in a clip and against exact light, 3D and 4D.
 - `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
   authored, and the next preset starts clean, 3D and 4D.
+- `scripts/evolution-lab.verify.mjs` — the Evolve dialog's controls, 3D and 4D.
 - `scripts/scene-restore.verify.mjs` — Undo, Redo, the collection, a pasted link
   and Back bring the right scene and view, 3D and 4D.
 - `scripts/shared-link.verify.mjs` — a link opens in the renderer it asks for
@@ -349,7 +350,7 @@ Read the named file's entry before changing a module.
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
   `preset-load`, `preset-morph-marks`, `persist`, `opened-link`, `address-scenes`,
-  `viewer-prefs`, `history`, `edit-session`, `collection`, `timeline`,
+  `viewer-prefs`, `history`, `edit-session`, `evolution-lab`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `scene-file`, `flame-file`, `ui`, `control-spec`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,

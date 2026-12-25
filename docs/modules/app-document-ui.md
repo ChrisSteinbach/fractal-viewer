@@ -171,6 +171,22 @@ they say more.
   with the progress row's one-shot Skip button as the in-the-moment
   escape (both engines). Pure, tested.
 - `history.ts` — session-only undo/redo stacks (pure, tested).
+- `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
+  happens and in which order. It holds the family, the tickets that drop late
+  loads, and nothing of the page: `main.ts` hands it the scene on screen, a
+  loader and a few more (`EvolutionLabDeps`) and binds its `handlers`, so
+  `evolution-lab.test.ts` drives the whole dialog without a browser. The app
+  tells it of every other change with `reconcile()`, and holds that off with
+  `pauseReconciling()` while a scene arrives in several steps. The rules are pure
+  modules beside it: `evolution-candidate.ts` (what counts as a variation),
+  `evolution-surface-constraint.ts`, `evolution-generation.ts` (which number a
+  child gets), `evolution-lineage.ts` (the family tree and its limits),
+  `evolution-provenance.ts` (how each scene was made), `evolution-workspace.ts`
+  (the selection), `evolution-history.ts` (exact scenes for Undo),
+  `evolution-comparison.ts` and `evolution-collection-parent.ts` (A and B),
+  `evolution-breeding.ts`, `evolution-crossover.ts` and
+  `evolution-crossover-candidate.ts` (breeding), `evolution-seed.ts` (the one
+  seed derivation they share) and `evolution-lab-view.ts` (what the dialog says).
 - `edit-session.ts` — burst-coalescing over `history.ts`: one undo checkpoint
   per slider drag + debounced save. All effects injected; pure, tested.
   AN UNDO OR REDO OF AN EDIT LEAVES THE VIEW ALONE: the camera, the 4D turn and

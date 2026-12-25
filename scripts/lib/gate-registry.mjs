@@ -80,6 +80,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  "evolution-lab": {
+    script: "evolution-lab.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "surface-exposure": {
     script: "surface-exposure.verify.mjs",
     modeFlag: "--mode",

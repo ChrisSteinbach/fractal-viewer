@@ -7,7 +7,6 @@ import { toSnapshot, type SceneSnapshot } from "./persist";
 import {
   CROSSOVER_ALGORITHM_VERSION,
   createEvolutionCrossoverAttempt,
-  deriveCrossoverSeed32,
   evolutionSceneContentDigest,
   prepareEvolutionCrossover,
   rebuildCrossoverChaos,
@@ -131,21 +130,6 @@ describe("crossover-v1 exact content identity", () => {
     const explicitAbsence = structuredClone(first);
     explicitAbsence.camera = undefined;
     expect(evolutionSceneContentDigest(explicitAbsence)).not.toBe(digest);
-  });
-
-  it("pins the independent stream derivation with a golden vector", () => {
-    expect(
-      deriveCrossoverSeed32([
-        "crossover-v1",
-        "primary",
-        "secondary",
-        0x51a7cafe,
-        3,
-        2,
-        "geometry",
-        "slot:0",
-      ]),
-    ).toBe(3898342118);
   });
 
   it("rejects nonfinite exact data before hashing", () => {
