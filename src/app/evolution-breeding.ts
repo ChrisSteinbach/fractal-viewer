@@ -7,6 +7,7 @@
  * those two and back.
  */
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { ImmutableSceneSnapshot } from "./evolution-candidate";
 import type {
   EvolutionComparisonEndpoint,
   EvolutionComparisonSession,
@@ -19,7 +20,8 @@ import {
 } from "./evolution-crossover";
 import type { SceneContentDigest } from "./evolution-identity";
 import {
-  createEvolutionCrossoverCandidate,
+  evolutionCrossoverCandidates,
+  type EvolutionCrossoverCandidateRejection,
   type EvolutionCrossoverCandidateResult,
 } from "./evolution-crossover-candidate";
 import { reserveEvolutionCrossoverOrdinal } from "./evolution-generation";
@@ -164,11 +166,15 @@ export function planBreeding(
   };
 }
 
-export function breedChild(
+/** The first good child of the pair. `refuse` has the last word on each: a
+ * sentence for the dialog that says why the child will not do, or null when it
+ * will. */
+export async function breedChild(
   { primary, secondary, nodeSeed, childOrdinal }: EvolutionBreeding,
   surfaceRequired: boolean,
-): EvolutionCrossoverCandidateResult {
-  return createEvolutionCrossoverCandidate(
+  refuse?: (child: ImmutableSceneSnapshot) => Promise<string | null>,
+): Promise<EvolutionCrossoverCandidateResult> {
+  const children = evolutionCrossoverCandidates(
     crossoverParent(primary),
     crossoverParent(secondary),
     {
@@ -184,6 +190,15 @@ export function breedChild(
       ]),
     },
   );
+  let next = children.next();
+  while (refuse && !next.done) {
+    const why = await refuse(next.value.snapshot);
+    if (why === null) break;
+    next = children.next(why);
+  }
+  return next.done
+    ? { accepted: false, rejection: next.value }
+    : { accepted: true, candidate: next.value };
 }
 
 /** The parents as the family records them. */
@@ -203,19 +218,29 @@ export function lineageParents({
   return [parent(primary), parent(secondary)];
 }
 
-/** What stood in the way of a child, in the dialog's words. */
-export function breedingFailure(
-  result: Exclude<
-    EvolutionCrossoverCandidateResult,
-    { readonly accepted: true }
-  >,
-): string {
-  if (result.rejection.reason === "preflight-refusal") {
-    return result.rejection.refusal.detail;
+/** Why no child came of it, as the dialog says it. */
+export function breedingFailure({
+  rejection,
+}: Exclude<
+  EvolutionCrossoverCandidateResult,
+  { readonly accepted: true }
+>): string {
+  if (rejection.reason === "attempts-exhausted") {
+    // A good child that was turned down says more than one that came to
+    // nothing: what turned it down can be switched off.
+    for (const attempt of rejection.attempts) {
+      if (attempt.reason === "refused-by-caller") return attempt.detail;
+    }
   }
-  const last = result.rejection.attempts.at(-1);
-  if (!last) return "no child came out";
-  switch (last.reason) {
+  return `Breed refused: ${obstacleOf(rejection)}.`;
+}
+
+function obstacleOf(rejection: EvolutionCrossoverCandidateRejection): string {
+  if (rejection.reason === "preflight-refusal") return rejection.refusal.detail;
+  const last = rejection.attempts.at(-1);
+  switch (last?.reason) {
+    case undefined:
+      return "no child came out";
     case "kernel-refusal":
       return last.refusal.detail;
     case "quality-below-threshold":
@@ -225,6 +250,7 @@ export function breedingFailure(
     case "copy":
       return "A and B are so alike that every child was a copy of one of them";
     case "quality-error":
+    case "refused-by-caller":
       return last.detail;
     case "surface-incompatible":
       return "Surface could draw none of the children";

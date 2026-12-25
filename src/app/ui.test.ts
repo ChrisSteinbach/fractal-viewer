@@ -133,6 +133,7 @@ function noopHandlers(): UiHandlers {
     onEvolutionClose: vi.fn(),
     onEvolutionLock: vi.fn(),
     onEvolutionSurfaceConstraint: vi.fn(),
+    onEvolutionMorphConstraint: vi.fn(),
     onDriftToggle: vi.fn(),
     onScalarControl: vi.fn(),
     onRegenerate: vi.fn(),
@@ -14366,6 +14367,9 @@ describe("Ui mutation grid", () => {
     surfaceConstraintAvailable: true,
     surfaceConstraintNote:
       "Future children must have a supported Surface route; degraded routes are allowed.",
+    morphConstraintChecked: false,
+    morphConstraintAvailable: true,
+    morphConstraintNote: "New children go on from your Timeline.",
     comparisonPins: [
       { slot: "A", state: "empty", label: "A · empty" },
       {
@@ -14578,7 +14582,7 @@ describe("Ui mutation grid", () => {
     expect(comparison.open).toBe(false);
   });
 
-  it("routes retained navigation, prune, reset, save, lock, and Surface constraint controls", () => {
+  it("routes retained navigation, prune, reset, save, lock, and both Surface constraint controls", () => {
     const handlers = noopHandlers();
     const ui = new Ui(document);
     ui.bind(handlers);
@@ -14605,6 +14609,7 @@ describe("Ui mutation grid", () => {
     ) as HTMLInputElement;
     surfaceConstraint.checked = true;
     surfaceConstraint.dispatchEvent(new Event("change"));
+    document.getElementById("evolutionMorphs")?.click();
 
     expect(handlers.onEvolutionBack).toHaveBeenCalledOnce();
     expect(handlers.onEvolutionForward).toHaveBeenCalledOnce();
@@ -14617,6 +14622,7 @@ describe("Ui mutation grid", () => {
       true,
     );
     expect(handlers.onEvolutionSurfaceConstraint).toHaveBeenCalledWith(true);
+    expect(handlers.onEvolutionMorphConstraint).toHaveBeenCalledWith(true);
   });
 
   it("renders and routes keyboard/touch-sized A/B pin, show, clear, animation, and exit controls", () => {
@@ -15037,6 +15043,29 @@ describe("Ui mutation grid", () => {
     expect(
       document.getElementById("evolutionSurfaceCompatibilityNote")?.textContent,
     ).toBe(refusal);
+  });
+
+  it.each([
+    [{ morphConstraintAvailable: true }, { checked: true, disabled: false }],
+    [{ morphConstraintAvailable: false }, { checked: false, disabled: true }],
+    [{ comparisonActive: "A" as const }, { checked: true, disabled: true }],
+    [{ detached: true }, { checked: true, disabled: true }],
+  ])("shows the morph option and its note with %j", (state, shown) => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    ui.openMutations();
+    ui.setEvolutionWorkspace(
+      workspace({
+        busy: true,
+        morphConstraintChecked: true,
+        morphConstraintNote: "What it needs.",
+        ...state,
+      }),
+    );
+    expect(document.getElementById("evolutionMorphs")).toMatchObject(shown);
+    expect(document.getElementById("evolutionMorphsNote")?.textContent).toBe(
+      "What it needs.",
+    );
   });
 
   it("visibly detaches and leaves only new-root recovery enabled", () => {
@@ -16080,6 +16109,9 @@ describe("Ui modal focus trap", () => {
       surfaceConstraintAvailable: true,
       surfaceConstraintNote:
         "Future children must have a supported Surface route; degraded routes are allowed.",
+      morphConstraintChecked: false,
+      morphConstraintAvailable: false,
+      morphConstraintNote: "Needs a keyframe.",
       comparisonPins: [
         { slot: "A", state: "empty", label: "A · empty" },
         { slot: "B", state: "empty", label: "B · empty" },

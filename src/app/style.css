@@ -2675,6 +2675,8 @@ summary.editor-group-title {
 }
 
 .evolution-status {
+  /* The dialog scrolls, so a second line need not be squeezed under the tiles. */
+  flex: none;
   min-height: 1.4em;
   margin: -4px 0 10px;
   color: var(--text-dim);

@@ -431,15 +431,15 @@ they say more.
   `engineOf` the panel's verdicts pass.
 - `surface-leg-verdict-worker-core.ts`, `surface-leg-verdict-worker.ts`,
   `surface-leg-verdict-client.ts` — the panel's leg verdicts OFF the main
-  thread: the Timeline rows, the live line under Add keyframe and the
-  preset menu's morph marks. A request is the two encoded keyframes, the
-  line it is worded for, compute availability and the hatch;
+  thread: the Timeline rows, the live line under Add keyframe, the
+  preset menu's morph marks and the Evolve dialog's morph option. A request
+  is the two encoded keyframes, the line it is worded for, compute availability and the hatch;
   `judgeSurfaceLegVerdict` decodes both, forecasts over `initialState`'s
   base with `surfaceLegEngineOf`, and words it (null when a keyframe does
   not decode or the forecast throws). The worker keeps its own
   `SurfaceLegFrames`, so an unedited departure builds once. The client
-  keeps one request in flight, serves the live line before rows and rows
-  before marks, drops a waiting request its asker has superseded, shares
+  keeps one request in flight, serves the live line and Evolve before rows and
+  rows before marks, drops a waiting request its asker has superseded, shares
   identical waiting requests, and keeps 512 verdicts by everything the
   judgment reads (`surfaceLegVerdictKey`). It judges INLINE, by the same
   function, when no worker can be made, after a crash (for good), and for

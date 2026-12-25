@@ -7,6 +7,11 @@ import { decodeScene, encodeScene, toSnapshot } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state";
+import {
+  SurfaceLegFrames,
+  type SurfaceLegForecastCopy,
+} from "./surface-leg-verdict";
+import { judgeSurfaceLegVerdict } from "./surface-leg-verdict-worker-core";
 import type { EvolutionWorkspaceView } from "./ui";
 
 /** Custom shapes held right now, so that a scene which leaves the family
@@ -26,6 +31,23 @@ vi.mock("../fractal/mesh-shapes", async (original) => ({
 
 const sceneOf = (preset: Preset): SceneSnapshot =>
   toSnapshot(presetLoadState(initialState(false), preset));
+
+type Verdict = SurfaceLegForecastCopy | null;
+
+const legFrames = new SurfaceLegFrames(16);
+/** What the Timeline says of the way from one scene to another. */
+const verdictOn = (from: string, to: string): Verdict =>
+  judgeSurfaceLegVerdict(
+    {
+      id: 0,
+      from,
+      to,
+      where: "next",
+      computeAvailable: true,
+      computeForced: false,
+    },
+    legFrames,
+  ).verdict;
 
 type Tile = {
   picture?: string;
@@ -65,6 +87,18 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     /** The scenes that a picture was drawn of. */
     pictures: [] as SceneSnapshot[],
     loadsCancelled: 0,
+    /** The Timeline's last keyframe, while it is one to morph from. */
+    keyframe: null as string | null,
+    /** Every way that the Timeline was asked about, and what it said. */
+    asked: [] as {
+      from: string;
+      to: string;
+      current: () => boolean;
+      tone?: "ok" | "warn";
+    }[],
+    /** What it says to that. */
+    verdict: (from: string, to: string): Promise<Verdict> =>
+      Promise.resolve(verdictOn(from, to)),
     /** How a load ends: at once by default, or when the test says so. */
     load: (scene: SceneSnapshot): Promise<boolean> => {
       bringOnScreen(scene);
@@ -116,6 +150,14 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
     saveToCollection: (encoded) => app.saved.push(encoded),
     hydrateMeshes: () => Promise.resolve(),
     settleView: () => {},
+    morphKeyframe: () => app.keyframe,
+    morphVerdict: async (from, to, current) => {
+      const question: (typeof app.asked)[number] = { from, to, current };
+      app.asked.push(question);
+      const verdict = await app.verdict(from, to);
+      question.tone = verdict?.tone;
+      return verdict;
+    },
     rollSeed: () => seed++,
     nextFrame: (run) => frames.push(run),
     surfaceShown: () => app.surface,
@@ -802,6 +844,232 @@ describe("what the next variations may change", () => {
     loads[0].arrive();
     await settle();
     expect(app.view?.busy).toBe(false);
+  });
+});
+
+describe("asking for children that morph from the last keyframe", () => {
+  const FADES = "Next leg fades out and in: keep one kind.";
+  /** The text of every scene that got a picture since `from`. */
+  const drawnSince = (app: ReturnType<typeof openApp>["app"], from: number) =>
+    app.pictures.slice(from).map((scene) => encodeScene(scene));
+
+  /** The Lab on a scene that is the last keyframe too, with the option on. */
+  async function openAsking(preset: Preset = "sierpinski") {
+    const opened = openApp(sceneOf(preset));
+    opened.app.keyframe = encodeScene(opened.app.screen);
+    await opened.open();
+    opened.dialog.onEvolutionMorphConstraint(true);
+    return opened;
+  }
+
+  it("is off at first, and then the Timeline is not asked", async () => {
+    const { app, open } = openApp();
+    app.keyframe = encodeScene(app.screen);
+    await open();
+    expect(app.view?.morphConstraintAvailable).toBe(true);
+    expect(app.view?.morphConstraintChecked).toBe(false);
+    expect(app.asked).toEqual([]);
+  });
+
+  it("says what it needs while there is no keyframe to morph from", async () => {
+    const { app, dialog, settle, open } = openApp();
+    await open();
+    expect(app.view?.morphConstraintAvailable).toBe(false);
+    expect(app.view?.morphConstraintNote).toMatch(
+      /^Needs a Surface keyframe with continuous motion/,
+    );
+    dialog.onEvolutionMorphConstraint(true);
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.view?.morphConstraintChecked).toBe(false);
+    expect(app.tiles.filter((tile) => tile?.label)).toHaveLength(8);
+  });
+
+  it.each(["sierpinski", "mengerCarve", "pentatope"] as const)(
+    "fills all eight tiles of %s with scenes that do",
+    async (preset) => {
+      const { app, dialog, settle } = await openAsking(preset);
+      const before = app.pictures.length;
+      dialog.onMutateAgain();
+      await settle();
+      expect(app.tiles.map((tile) => tile?.wild)).toEqual([
+        ...Array.from({ length: 7 }, () => false),
+        true,
+      ]);
+      expect(drawnSince(app, before)).toEqual(
+        app.asked.filter(({ tone }) => tone === "ok").map(({ to }) => to),
+      );
+    },
+  );
+
+  it.each(["tiledOctahedron", "sphairaOrb4"] as const)(
+    "says so when nothing made of %s does, in the Timeline's words",
+    async (preset) => {
+      const { app, dialog, settle } = await openAsking(preset);
+      dialog.onMutateAgain();
+      await settle();
+      expect(app.tiles).toEqual(
+        Array.from({ length: 8 }, () => ({
+          reason: "None of these morphs from the last keyframe.",
+        })),
+      );
+      expect(app.view?.status).toBe(
+        `No child morphs from the last keyframe. ${verdictOn(app.keyframe!, app.keyframe!)?.text}`,
+      );
+      expect(app.view?.busy).toBe(false);
+    },
+  );
+
+  it("passes over the ones that do not, for a pick's children too", async () => {
+    const { app, dialog, settle } = await openAsking();
+    app.verdict = () =>
+      Promise.resolve(
+        app.asked.length % 3 === 0
+          ? { tone: "ok", text: "" }
+          : { tone: "warn", text: FADES },
+      );
+    dialog.onMutateAgain();
+    await settle();
+    dialog.onMutationPick(0);
+    await settle();
+    expect(app.tiles.filter((tile) => tile?.label)).toHaveLength(8);
+    expect(app.view?.status).toMatch(/pass complete/);
+    // Every third of them passes: eight for the root, and eight for the pick.
+    expect(app.asked).toHaveLength(48);
+    expect(app.asked.every(({ from }) => from === app.keyframe)).toBe(true);
+    const drawn = new Set(drawnSince(app, 0));
+    for (const { to, tone } of app.asked) {
+      expect(drawn.has(to)).toBe(tone === "ok");
+    }
+  });
+
+  it("offers no scene that the Timeline cannot judge", async () => {
+    const { app, dialog, settle } = await openAsking();
+    app.verdict = () => Promise.resolve(null);
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.tiles.filter((tile) => tile?.label)).toEqual([]);
+    expect(app.view?.status).toBe("No child morphs from the last keyframe.");
+  });
+
+  /** A and B pinned in the root and one of its children. */
+  async function openPair(preset: Preset) {
+    const opened = await openAsking(preset);
+    opened.dialog.onEvolutionComparePin("A");
+    opened.dialog.onMutationPick(1);
+    await opened.settle();
+    opened.dialog.onEvolutionComparePin("B");
+    opened.app.asked.length = 0;
+    return opened;
+  }
+
+  it.each(["sierpinski", "pentatope"] as const)(
+    "breeds two scenes of %s into one that does",
+    async (preset) => {
+      const { app, dialog, frame, settle } = await openPair(preset);
+      app.verdict = () =>
+        Promise.resolve(
+          app.asked.length < 3
+            ? { tone: "warn", text: FADES }
+            : { tone: "ok", text: "" },
+        );
+      dialog.onEvolutionBreed("A");
+      frame();
+      await Promise.resolve();
+      await settle();
+      expect(app.view?.breedStatus).toMatch(/^Created /);
+      expect(encodeScene(app.screen)).toBe(app.asked[2].to);
+    },
+  );
+
+  it("breeds none, and says so, when no child of the two does", async () => {
+    const { app, dialog, settle } = await openPair("sierpinski");
+    app.verdict = () => Promise.resolve({ tone: "warn", text: FADES });
+    const { screen } = app;
+    const kept = app.view?.nodeCount;
+    dialog.onEvolutionBreed("A");
+    await settle();
+    expect(app.view?.breedStatus).toBe(
+      `No child morphs from the last keyframe. ${FADES}`,
+    );
+    expect(app.view?.nodeCount).toBe(kept);
+    expect(app.screen).toBe(screen);
+    expect(app.view?.busy).toBe(false);
+  });
+
+  /** The Timeline takes its time until the test lets it speak. */
+  function heldVerdicts(app: ReturnType<typeof openApp>["app"]) {
+    const waiting: ((verdict: Verdict) => void)[] = [];
+    app.verdict = () => new Promise((resolve) => waiting.push(resolve));
+    return waiting;
+  }
+
+  it.each([
+    ["the dialog closes", "onEvolutionClose"],
+    ["it is switched off", "onEvolutionMorphConstraint"],
+  ] as const)("drops the tile it waits for when %s", async (_when, leave) => {
+    const { app, dialog, settle } = await openAsking();
+    const verdicts = heldVerdicts(app);
+    const kept = app.view!.nodeCount;
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.view?.busy).toBe(true);
+    expect(app.asked[0].current()).toBe(true);
+    dialog[leave](false);
+    expect(app.asked[0].current()).toBe(false);
+    verdicts[0]({ tone: "ok", text: "" });
+    await settle();
+    app.dialogOpen = false;
+    dialog.onOpenMutations();
+    await settle();
+    expect(app.view?.nodeCount).toBe(kept);
+    expect(app.view?.busy).toBe(false);
+  });
+
+  it("drops the child it breeds when a pin goes in the meantime", async () => {
+    const { app, dialog, settle } = await openPair("sierpinski");
+    const verdicts = heldVerdicts(app);
+    const kept = app.view?.nodeCount;
+    dialog.onEvolutionBreed("A");
+    await settle();
+    dialog.onEvolutionCompareClear("B");
+    verdicts[0]({ tone: "ok", text: "" });
+    await settle();
+    expect(app.view?.nodeCount).toBe(kept);
+    expect(app.view?.busy).toBe(false);
+  });
+
+  it("stops breeding when it is switched, and says so", async () => {
+    const { app, dialog, settle } = await openPair("sierpinski");
+    const verdicts = heldVerdicts(app);
+    dialog.onEvolutionBreed("A");
+    await settle();
+    dialog.onEvolutionMorphConstraint(false);
+    expect(app.view?.breedStatus).toMatch(/^Breeding stopped/);
+    expect(app.view?.busy).toBe(false);
+    const kept = app.view?.nodeCount;
+    verdicts[0]({ tone: "ok", text: "" });
+    await settle();
+    expect(app.view?.nodeCount).toBe(kept);
+  });
+
+  it("goes by the keyframe there is, and holds for the next root", async () => {
+    const { app, lab, dialog, settle, open } = await openAsking();
+    dialog.onEvolutionClose();
+    app.keyframe = null;
+    await open();
+    expect(app.view?.morphConstraintChecked).toBe(false);
+    dialog.onMutateAgain();
+    await settle();
+    expect(app.asked).toEqual([]);
+
+    app.screen = sceneOf("menger");
+    lab.reconcile();
+    app.keyframe = encodeScene(app.screen);
+    dialog.onEvolutionReset();
+    await settle();
+    expect(app.view?.morphConstraintChecked).toBe(true);
+    expect(app.asked[0].from).toBe(app.keyframe);
   });
 });
 

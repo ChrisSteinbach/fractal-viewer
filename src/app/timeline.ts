@@ -755,6 +755,20 @@ export function motionLegKind(
 }
 
 /**
+ * The keyframe from which the next one would morph in Surface: the last one,
+ * when it is a flagged Surface keyframe. The live line under Add keyframe, the
+ * preset menu's marks and the Evolve dialog's morph option all judge from it.
+ */
+export function surfaceMotionKeyframe<
+  Step extends Pick<TimelineStep, "motionSpeed" | "mode">,
+>(steps: readonly Step[]): Step | null {
+  const last = steps.at(-1);
+  return last?.mode === "surface" && last.motionSpeed !== undefined
+    ? last
+    : null;
+}
+
+/**
  * The speed a newly flagged step `index` starts with: the nearest flagged
  * step BEFORE it, so a block authored left to right keeps one speed unless
  * the author changes it; {@link DEFAULT_MOTION_SPEED} when none precedes.

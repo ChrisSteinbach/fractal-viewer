@@ -4,7 +4,8 @@
  *
  * It works the dialog through its own controls, in 3D and in 4D, and reads
  * back the document a visitor would share:
- *   1. it opens without touching the scene and fills all eight tiles;
+ *   1. it opens without touching the scene and fills all eight tiles; the
+ *      option for children that morph says that it needs a keyframe;
  *   2. picking a tile loads another scene and gets eight tiles of its own;
  *      Parent and Forward bring back exactly the scenes they name;
  *   3. A and B show their scenes on the canvas and leave the selection alone;
@@ -26,9 +27,15 @@
  * shape that only Surface can show, and for one that is not made of maps, none
  * of which leaves a tile empty.
  *
+ * And with a Surface keyframe in continuous motion it asks for children that
+ * morph from it, once more in 3D and in 4D, of a scene whose wild children
+ * mostly do not: all eight tiles still fill, and of the wild one, once picked,
+ * the Timeline says that it morphs. From a tiled scene nothing does, and every
+ * tile and the status line say so.
+ *
  *   npm run build && npm run preview &
  *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3D|4D|refused|previews-3D|previews-4D]
+ *     [--only=3D|4D|refused|morphs-3D|morphs-4D|previews-3D|previews-4D]
  *
  * Frames land in scripts/out/evolution-lab/ for eyeballing.
  */
@@ -68,6 +75,10 @@ const log = (line) =>
 const START = { "3D": "sierpinski", "4D": "pentatope" };
 /** What loads from outside in step 8. */
 const OUTSIDE = { "3D": "menger", "4D": "tesseract" };
+/** Scenes with another warp in every wild child, and scenes that never morph. */
+const WARPED = { "3D": "swirlTetrahedron", "4D": "swirlPentatope" };
+const TILED = { "3D": "tiledOctahedron", "4D": "tiledPentatope" };
+const NO_MORPH = "None of these morphs from the last keyframe.";
 
 const text = (page, id) =>
   page.evaluate((id) => document.getElementById(id).textContent.trim(), id);
@@ -149,6 +160,13 @@ async function pick(page, index) {
   await idle(page, `picking tile ${String(index + 1)}`);
 }
 
+/** "Only children that morph from the last keyframe" */
+const morphOption = (page) =>
+  page.evaluate(() => {
+    const { checked, disabled } = document.getElementById("evolutionMorphs");
+    return { checked, disabled };
+  });
+
 async function allTilesReady(page, what) {
   const shown = await tiles(page);
   assert.equal(shown.length, 8, `${what}: eight tiles`);
@@ -182,6 +200,16 @@ async function leg(browser, dim) {
     await allTilesReady(page, `${dim} first tiles`);
     assert.equal(await nodes(page), 9, `${dim}: the root and eight children`);
     await sceneIs(page, root, `${dim}: opening the Lab`);
+    assert.deepEqual(
+      await morphOption(page),
+      { checked: false, disabled: true },
+      `${dim}: there is no keyframe to morph from`,
+    );
+    assert.match(
+      await text(page, "evolutionMorphsNote"),
+      /^Needs a Surface keyframe with continuous motion/,
+      `${dim}: the morph option says what it needs`,
+    );
     await page.screenshot({ path: `${out}/${dim}-open.png` });
     log(`${dim} opens on the scene as it is, all eight tiles filled`);
 
@@ -556,6 +584,96 @@ async function previews(browser, dim) {
   }
 }
 
+/** Only children that morph from the Timeline's last keyframe. */
+async function morphs(browser, dim) {
+  if (mode === "sw") {
+    // One page in Surface keeps a software renderer from all the others.
+    log(`${dim} what morphs is checked with --mode=x11::0 only`);
+    return;
+  }
+  const { page, errors, context } = await openApp(browser, {
+    url,
+    query: "surfacecompute",
+    contextOptions: { viewport: { width: 700, height: 500 } },
+  });
+  page.setDefaultTimeout(60_000);
+  try {
+    await loadPreset(page, WARPED[dim]);
+    await click(page, "modeSurfaceBtn");
+    await click(page, "timelineAddBtn");
+    await page.evaluate(() =>
+      document.querySelector(".timeline-step-motion-toggle").click(),
+    );
+    await click(page, "modePointsBtn");
+    await openLab(page);
+    await idle(page, "opening with a keyframe");
+    assert.deepEqual(
+      await morphOption(page),
+      { checked: false, disabled: false },
+      `${dim}: with a keyframe the option is there, and off`,
+    );
+    await click(page, "evolutionMorphs");
+    // Another warp mostly does not morph: once in forty times none of the eight
+    // tries for the wild tile does.
+    let wild;
+    for (let pass = 0; pass < 3 && !wild?.ready; pass++) {
+      await click(page, "mutationAgainBtn");
+      await idle(page, "Generate what morphs");
+      const shown = await tiles(page);
+      wild = shown.pop();
+      assert(
+        shown.every(({ ready }) => ready),
+        `${dim}: the tiles of what morphs fill`,
+      );
+      if (!wild.ready) assert.equal(wild.text, NO_MORPH);
+    }
+    assert(wild.ready, `${dim}: a wild child that morphs`);
+    await pick(page, 7);
+    await click(page, "mutationCloseBtn");
+    // The Timeline's line is there while the scene shows in Surface.
+    await click(page, "modeSurfaceBtn");
+    await page
+      .waitForFunction(() => {
+        const line = document.getElementById("timelineNextLeg");
+        return (
+          !line.classList.contains("hidden") &&
+          /^Next leg morphs in Surface/.test(line.textContent.trim())
+        );
+      })
+      .catch(async () => {
+        const said = await text(page, "timelineNextLeg");
+        throw new Error(`${dim}: the picked wild child: "${said}"`);
+      });
+    await click(page, "modePointsBtn");
+    log(`${dim} all tiles fill, and the Timeline morphs into the wild one`);
+
+    await loadPreset(page, TILED[dim]);
+    await openLab(page);
+    await idle(page, "opening on a tiled scene");
+    await click(page, "evolutionResetBtn");
+    await idle(page, "a tiled root");
+    assert.deepEqual(
+      await morphOption(page),
+      { checked: true, disabled: false },
+      `${dim}: the option holds for the new root`,
+    );
+    for (const tile of await tiles(page)) {
+      assert.equal(tile.text, NO_MORPH);
+    }
+    const said = await text(page, "evolutionStatus");
+    assert.match(
+      said,
+      /^No child morphs from the last keyframe\. Next leg fades out and in: /,
+      `${dim}: the status line says why`,
+    );
+    await page.screenshot({ path: `${out}/${dim}-no-morph.png` });
+    log(`${dim} ${said}`);
+    assert.deepEqual(errors, [], `${dim}: no errors on the page`);
+  } finally {
+    await context.close();
+  }
+}
+
 /** The Lab changes maps, and here a construction stands in for them. */
 async function refused(browser) {
   const { page, context } = await openApp(browser, {
@@ -589,6 +707,8 @@ const parts = {
   "3D": () => leg(browser, "3D"),
   "4D": () => leg(browser, "4D"),
   refused: () => refused(browser),
+  "morphs-3D": () => morphs(browser, "3D"),
+  "morphs-4D": () => morphs(browser, "4D"),
   "previews-3D": () => previews(browser, "3D"),
   "previews-4D": () => previews(browser, "4D"),
 };

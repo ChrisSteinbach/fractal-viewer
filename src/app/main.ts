@@ -539,6 +539,7 @@ import {
   motionLegKind,
   playbackTimings,
   replacedKeyframeCopy,
+  surfaceMotionKeyframe,
   TIMELINE_CAP,
   timelineDurationMs,
   TimelineStore,
@@ -1245,6 +1246,13 @@ async function main(): Promise<void> {
       if (fourDGlideLanded) applyFourDPose(fourDView.pose());
       scene.applyCamera(orbit);
     },
+    morphKeyframe: () => surfaceMotionKeyframe(timeline.all())?.encoded ?? null,
+    morphVerdict: (from, to, current) =>
+      surfaceLegVerdicts.judge(
+        surfaceLegAsk(from, to, "next", surfaceComputeAvailable()),
+        SURFACE_LEG_VERDICT_PRIORITY.live,
+        current,
+      ),
     rollSeed,
     nextFrame: (run) => requestAnimationFrame(run),
     surfaceShown: () => rendererShown() === "surface",
@@ -4317,13 +4325,8 @@ async function main(): Promise<void> {
    * keeps the last one, so a settled edit never blanks it. */
   function refreshTimelineNextLegVerdict(): void {
     const run = ++timelineNextLegRun;
-    const last = timeline.all().at(-1);
-    if (
-      last === undefined ||
-      last.mode !== "surface" ||
-      last.motionSpeed === undefined ||
-      state.renderMode !== "surface"
-    ) {
+    const last = surfaceMotionKeyframe(timeline.all());
+    if (last === null || state.renderMode !== "surface") {
       ui.setTimelineNextLegVerdict(null);
       return;
     }
@@ -4379,13 +4382,8 @@ async function main(): Promise<void> {
   function refreshPresetMorphMarks(): void {
     const run = ++presetMorphMarksRun;
     const current = (): boolean => run === presetMorphMarksRun;
-    const last = timeline.all().at(-1);
-    if (
-      last === undefined ||
-      last.mode !== "surface" ||
-      last.motionSpeed === undefined ||
-      !ui.presetSectionOpen()
-    ) {
+    const last = surfaceMotionKeyframe(timeline.all());
+    if (last === null || !ui.presetSectionOpen()) {
       presetMorphMarksCompute = null;
       ui.setPresetMorphMarks(null, null);
       return;

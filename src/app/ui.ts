@@ -575,6 +575,7 @@ export interface UiHandlers {
   /** Require future mutation/crossover children to retain a capability-neutral
    * Surface route. */
   onEvolutionSurfaceConstraint: (enabled: boolean) => void;
+  onEvolutionMorphConstraint: (enabled: boolean) => void;
   /** "▶ Drift" was clicked: toggle the ambient drift show — session-only, like
    * the auto-orbit/tumble motion; main.ts owns the policy. */
   onDriftToggle: () => void;
@@ -3160,6 +3161,9 @@ export interface EvolutionWorkspaceView {
   readonly surfaceConstraintChecked: boolean;
   readonly surfaceConstraintAvailable: boolean;
   readonly surfaceConstraintNote: string;
+  readonly morphConstraintChecked: boolean;
+  readonly morphConstraintAvailable: boolean;
+  readonly morphConstraintNote: string;
   readonly comparisonPins: readonly {
     readonly slot: EvolutionComparisonSlot;
     readonly state: "empty" | "available" | "missing";
@@ -3387,6 +3391,8 @@ export class Ui {
   private readonly evolutionLockInputs: readonly HTMLInputElement[];
   private readonly evolutionSurfaceCompatible: HTMLInputElement;
   private readonly evolutionSurfaceCompatibilityNote: HTMLElement;
+  private readonly evolutionMorphs: HTMLInputElement;
+  private readonly evolutionMorphsNote: HTMLElement;
   private readonly evolutionComparePinA: HTMLButtonElement;
   private readonly evolutionComparePinB: HTMLButtonElement;
   private readonly evolutionCompareShowA: HTMLButtonElement;
@@ -4378,6 +4384,8 @@ export class Ui {
     this.evolutionSurfaceCompatibilityNote = this.byId(
       "evolutionSurfaceCompatibilityNote",
     );
+    this.evolutionMorphs = this.byId("evolutionMorphs");
+    this.evolutionMorphsNote = this.byId("evolutionMorphsNote");
     this.evolutionComparePinA = this.byId("evolutionComparePinA");
     this.evolutionComparePinB = this.byId("evolutionComparePinB");
     this.evolutionCompareShowA = this.byId("evolutionCompareShowA");
@@ -5628,6 +5636,9 @@ export class Ui {
       handlers.onEvolutionSurfaceConstraint(
         this.evolutionSurfaceCompatible.checked,
       ),
+    );
+    this.evolutionMorphs.addEventListener("change", () =>
+      handlers.onEvolutionMorphConstraint(this.evolutionMorphs.checked),
     );
     for (const input of this.evolutionLockInputs) {
       input.addEventListener("change", () => {
@@ -8664,12 +8675,18 @@ export class Ui {
     }
     this.evolutionSurfaceCompatible.checked =
       view.surfaceConstraintAvailable && view.surfaceConstraintChecked;
-    // Like the trait locks, this stays operable during a progressive build:
-    // its handler invalidates the build token before stale work can commit.
+    // Like the trait locks, this and the next stay operable during a progressive
+    // build: their handlers invalidate the build token before stale work can
+    // commit.
     this.evolutionSurfaceCompatible.disabled =
       view.detached || comparing || !view.surfaceConstraintAvailable;
     this.evolutionSurfaceCompatibilityNote.textContent =
       view.surfaceConstraintNote;
+    this.evolutionMorphs.checked =
+      view.morphConstraintAvailable && view.morphConstraintChecked;
+    this.evolutionMorphs.disabled =
+      view.detached || comparing || !view.morphConstraintAvailable;
+    this.evolutionMorphsNote.textContent = view.morphConstraintNote;
 
     const pins = new Map(view.comparisonPins.map((pin) => [pin.slot, pin]));
     const pinA = pins.get("A");

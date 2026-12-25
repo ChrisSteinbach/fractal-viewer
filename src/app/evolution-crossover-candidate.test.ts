@@ -9,7 +9,7 @@ import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
 import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
 import {
   CROSSOVER_MAX_ATTEMPTS,
-  createEvolutionCrossoverCandidate,
+  evolutionCrossoverCandidates,
   type EvolutionCrossoverCandidate,
   type EvolutionCrossoverCandidateRequest,
   type EvolutionCrossoverCandidateResult,
@@ -21,6 +21,16 @@ const REQUEST: EvolutionCrossoverCandidateRequest = {
   childOrdinal: 3,
   surfaceRequired: false,
 };
+
+/** The first child that is offered, or why there is none. */
+function createEvolutionCrossoverCandidate(
+  ...request: Parameters<typeof evolutionCrossoverCandidates>
+): EvolutionCrossoverCandidateResult {
+  const first = evolutionCrossoverCandidates(...request).next();
+  return first.done
+    ? { accepted: false, rejection: first.value }
+    : { accepted: true, candidate: first.value };
+}
 
 function snapshot(): SceneSnapshot {
   const result = toSnapshot(initialState(false));
@@ -302,6 +312,35 @@ describe("crossover strict candidate gate", () => {
       return;
     expect(twins.rejection.attempts.map(({ reason }) => reason)).toEqual(
       Array.from({ length: CROSSOVER_MAX_ATTEMPTS }, () => "copy"),
+    );
+  });
+
+  it("offers the next child when one is refused, and at last says why", () => {
+    const children = evolutionCrossoverCandidates(
+      { snapshot: snapshot() },
+      { snapshot: sibling() },
+      REQUEST,
+    );
+    const offered: number[] = [];
+    let next = children.next();
+    while (!next.done) {
+      offered.push(next.value.profile.acceptedAttempt);
+      next = children.next(`not number ${String(offered.length)}`);
+    }
+    expect(offered.length).toBeGreaterThan(1);
+    expect(offered).toEqual([...new Set(offered)].sort((a, b) => a - b));
+    const rejection = next.value;
+    if (rejection.reason !== "attempts-exhausted")
+      throw new Error(rejection.reason);
+    expect(rejection.attempts).toHaveLength(CROSSOVER_MAX_ATTEMPTS);
+    expect(
+      rejection.attempts.filter(({ reason }) => reason === "refused-by-caller"),
+    ).toEqual(
+      offered.map((attempt, index) => ({
+        attempt,
+        reason: "refused-by-caller",
+        detail: `not number ${String(index + 1)}`,
+      })),
     );
   });
 

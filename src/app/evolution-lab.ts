@@ -50,6 +50,7 @@ import {
   type EvolutionComparisonSlot,
 } from "./evolution-comparison";
 import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
+import type { EvolutionCrossoverCandidateResult } from "./evolution-crossover-candidate";
 import { evolutionSceneContentDigest } from "./evolution-identity";
 import {
   decideEvolutionMutationAttempt,
@@ -68,6 +69,8 @@ import {
   EVOLUTION_SLOTS,
   evolutionNodeLabel,
   evolutionWorkspaceView,
+  noMorphStatus,
+  type EmptyTileRefusal,
 } from "./evolution-lab-view";
 import {
   EvolutionLineage,
@@ -92,6 +95,7 @@ import {
   surfaceEligibilityHasRoute,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
+import type { SurfaceLegForecastCopy } from "./surface-leg-verdict";
 import type { Ui, UiHandlers } from "./ui";
 
 const TILES = 8;
@@ -103,9 +107,8 @@ const FAMILY_FULL = "Lineage cap reached. Prune a branch or start a new root.";
 const NOTHING_PINNED =
   "Pin the selected node as A or B to compare it full-canvas.";
 const NOTHING_BRED =
-  "Pin two compatible endpoints, choose their order, then breed a quality-gated child.";
-const READY_TO_BREED =
-  "Choose which pinned endpoint is primary, then breed a quality-gated child.";
+  "Pin two scenes as A and B, choose which comes first, then breed a child.";
+const READY_TO_BREED = "Choose which of A and B comes first, then breed.";
 const NOT_RESTORED =
   "Selected node could not be restored. The displayed scene is detached; start a new root to continue.";
 
@@ -139,6 +142,16 @@ export interface EvolutionLabDeps extends EvolutionPicturesDeps {
   readonly hydrateMeshes: (ids: readonly CustomMeshAssetId[]) => Promise<void>;
   /** End what still moves the view: a root keeps the one it is opened on. */
   readonly settleView: () => void;
+  /** The Timeline's keyframe from which the next one would morph in Surface,
+   * encoded; null while there is none. */
+  readonly morphKeyframe: () => string | null;
+  /** The Timeline's word on the way from that keyframe to another scene. Takes
+   * its time; a question that is no longer `current` need not be answered. */
+  readonly morphVerdict: (
+    from: string,
+    to: string,
+    current: () => boolean,
+  ) => Promise<SurfaceLegForecastCopy | null>;
   readonly rollSeed: () => number;
 }
 
@@ -163,6 +176,7 @@ type EvolutionLabHandlers = Pick<
   | "onEvolutionClose"
   | "onEvolutionLock"
   | "onEvolutionSurfaceConstraint"
+  | "onEvolutionMorphConstraint"
 >;
 
 /** What there is once a first root was made. */
@@ -236,6 +250,7 @@ export class EvolutionLab {
     },
     onEvolutionLock: (domain, locked) => this.lock(domain, locked),
     onEvolutionSurfaceConstraint: (enabled) => this.constrainToSurface(enabled),
+    onEvolutionMorphConstraint: (enabled) => this.constrainToMorphs(enabled),
   };
 
   private family: Family | null = null;
@@ -264,6 +279,8 @@ export class EvolutionLab {
 
   private readonly lockedDomains = new Set<MutationDomain>();
   private surfaceOnly = false;
+  /** Holds only while there is a keyframe to morph from. */
+  private morphOnly = false;
   private comparisonPending = false;
   private comparisonAnimate = true;
   private comparisonStatus = NOTHING_PINNED;
@@ -514,6 +531,8 @@ export class EvolutionLab {
           branch: this.branchOf(selected),
           lockedDomains: this.lockedDomains,
           surfaceOnly: this.surfaceOnly,
+          morphOnly: this.morphOnly,
+          morphKeyframe: this.deps.morphKeyframe() !== null,
           comparisonPending: this.comparisonPending,
           comparisonAnimate: this.comparisonAnimate,
           comparisonStatus: this.comparisonStatus,
@@ -607,19 +626,23 @@ export class EvolutionLab {
     const lockedDomains = MUTATION_DOMAINS.filter((domain) =>
       this.lockedDomains.has(domain),
     );
+    const morphFrom = this.morphFrom();
     this.emptyTiles();
     this.showCurrent(parent);
     this.work = "tiles";
     this.sync("Generating retained children…");
 
     let tile = 0;
-    let attempt = 0;
+    /** What was wrong with each try for the tile so far. */
+    let refusals: EmptyTileRefusal[] = [];
+    let unmorphed: string | null = null;
     const finish = (status: string): void => {
       this.work = null;
       this.sync(status);
     };
-    const step = (): void => {
+    const step = async (): Promise<void> => {
       if (ticket !== this.workTicket) return;
+      const attempt = refusals.length;
       const made = createEvolutionMutationCandidate(
         parent.snapshot as SceneSnapshot,
         {
@@ -634,44 +657,82 @@ export class EvolutionLab {
           profile: { wildcard: tile === TILES - 1, lockedDomains },
         },
       );
-      const surface = made.accepted
-        ? evaluateEvolutionSurfaceAdmission(
-            made.candidate.snapshot as unknown as SceneSnapshot,
-            this.surfaceOnly,
-          )
-        : null;
+      let refusal: EmptyTileRefusal | null = null;
+      if (!made.accepted) {
+        refusal = made.rejection.reason;
+      } else if (
+        !evaluateEvolutionSurfaceAdmission(
+          made.candidate.snapshot as unknown as SceneSnapshot,
+          this.surfaceOnly,
+        ).admitted
+      ) {
+        refusal = "surface-incompatible";
+      } else if (morphFrom !== null) {
+        const why = await this.whyNoMorph(
+          morphFrom,
+          made.candidate.snapshot,
+          ticket,
+        );
+        if (ticket !== this.workTicket) return;
+        if (why !== null) {
+          refusal = "no-morph";
+          unmorphed = why;
+        }
+      }
+      if (refusal !== null) refusals.push(refusal);
       const decision = decideEvolutionMutationAttempt(
         attempt,
         ATTEMPTS_PER_TILE,
         made.accepted ? made : null,
-        surface?.admitted === true,
+        refusal === null,
       );
       if (decision.kind === "retry") {
-        attempt = decision.nextAttempt;
-        nextFrame(step);
+        nextFrame(() => void step());
         return;
       }
       if (decision.kind === "admit") {
-        const refusal = this.addTile(tile, parent, decision.candidate);
-        if (refusal !== null) {
-          finish(refusal);
+        const full = this.addTile(tile, parent, decision.candidate);
+        if (full !== null) {
+          finish(full);
           return;
         }
       } else {
         ui.setMutationCellUnavailable(
           tile,
-          emptyTileReason(
-            made.accepted ? "surface-incompatible" : made.rejection.reason,
-            lockedDomains.length > 0,
-          ),
+          emptyTileReason(refusals, lockedDomains.length > 0),
         );
       }
       tile += 1;
-      attempt = 0;
-      if (tile < TILES) nextFrame(step);
-      else finish("Eight-child generation pass complete.");
+      refusals = [];
+      if (tile < TILES) nextFrame(() => void step());
+      else
+        finish(
+          unmorphed !== null && this.tileNodeIds.length === 0
+            ? unmorphed
+            : "Eight-child generation pass complete.",
+        );
     };
-    nextFrame(step);
+    nextFrame(() => void step());
+  }
+
+  /** The keyframe that new children have to morph from, while they have to. */
+  private morphFrom(): string | null {
+    return this.morphOnly ? this.deps.morphKeyframe() : null;
+  }
+
+  /** Why a scene does not morph from the keyframe, for the dialog to say, or
+   * null when it does. */
+  private async whyNoMorph(
+    keyframe: string,
+    scene: ImmutableSceneSnapshot,
+    ticket: number,
+  ): Promise<string | null> {
+    const verdict = await this.deps.morphVerdict(
+      keyframe,
+      encodeScene(scene as unknown as SceneSnapshot),
+      () => ticket === this.workTicket,
+    );
+    return verdict?.tone === "ok" ? null : noMorphStatus(verdict?.text ?? "");
   }
 
   /** Keep a child and show it. Returns why no further one can be kept. */
@@ -1008,16 +1069,34 @@ export class EvolutionLab {
     if (!plan) return;
     const ticket = ++this.workTicket;
     this.work = "breeding";
-    this.breedStatus = `Breeding ${primarySlot} primary with ${primarySlot === "A" ? "B" : "A"} secondary through deterministic quality gates…`;
+    this.breedStatus = `Breeding ${primarySlot} with ${primarySlot === "A" ? "B" : "A"}…`;
     this.sync();
-    this.deps.nextFrame(() => {
-      if (ticket !== this.workTicket) return;
-      this.breedStatus = READY_TO_BREED;
-      const childId = this.stillPinned(plan) ? this.addBred(plan) : null;
-      this.work = null;
-      if (childId === null) this.sync();
-      else void this.select(childId);
-    });
+    this.deps.nextFrame(() => void this.breedPlanned(plan, ticket));
+  }
+
+  private async breedPlanned(
+    plan: EvolutionBreeding,
+    ticket: number,
+  ): Promise<void> {
+    if (ticket !== this.workTicket) return;
+    const morphFrom = this.morphFrom();
+    const bred = this.stillPinned(plan)
+      ? await breedChild(
+          plan,
+          this.surfaceOnly,
+          morphFrom === null
+            ? undefined
+            : (child) => this.whyNoMorph(morphFrom, child, ticket),
+        )
+      : null;
+    if (ticket !== this.workTicket) return;
+    this.breedStatus = READY_TO_BREED;
+    // A pin can be cleared while its child is still looked at.
+    const childId =
+      bred && this.stillPinned(plan) ? this.addBred(plan, bred) : null;
+    this.work = null;
+    if (childId === null) this.sync();
+    else void this.select(childId);
   }
 
   private stillPinned({
@@ -1035,14 +1114,16 @@ export class EvolutionLab {
     );
   }
 
-  /** Breed the planned child and keep it. Says what became of it, and returns
-   * its id when it was kept. */
-  private addBred(plan: EvolutionBreeding): string | null {
+  /** Keep the child of the pair. Says what became of it, and returns its id
+   * when it was kept. */
+  private addBred(
+    plan: EvolutionBreeding,
+    bred: EvolutionCrossoverCandidateResult,
+  ): string | null {
     const { lineage } = this.family!;
     const { primarySlot, primary, secondary, nodeSeed } = plan;
-    const bred = breedChild(plan, this.surfaceOnly);
     if (!bred.accepted) {
-      this.breedStatus = `Breed refused: ${breedingFailure(bred)}.`;
+      this.breedStatus = breedingFailure(bred);
       return null;
     }
     const { candidate } = bred;
@@ -1081,19 +1162,36 @@ export class EvolutionLab {
     const { rootSurface } = this.family;
     const available = surfaceEligibilityHasRoute(rootSurface);
     this.surfaceOnly = enabled && available;
+    this.startOver(
+      !available
+        ? (rootSurface.note ?? "This root has no supported Surface route.")
+        : this.surfaceOnly
+          ? "New children will be ones that Surface can draw. Generate variations to see them."
+          : "New children no longer have to be ones that Surface can draw.",
+    );
+  }
+
+  private constrainToMorphs(enabled: boolean): void {
+    if (!this.selectedUnlessComparing()) return;
+    this.morphOnly = enabled;
+    this.startOver(
+      enabled
+        ? "New children will morph from the last keyframe. Generate variations to see them."
+        : "New children no longer have to morph from the last keyframe.",
+    );
+  }
+
+  /** What new children have to be has changed: the ones in the making are
+   * dropped. */
+  private startOver(status: string): void {
     if (this.work === "breeding") {
       this.stopWork();
       this.breedStatus =
-        "Breed cancelled because the Surface-compatible policy changed.";
+        "Breeding stopped: what a child has to be has changed.";
     }
     if (this.work === "tiles") this.render();
     // A scene that is loading goes on, and the dialog goes on saying so.
-    if (this.work === "scene") return;
-    this.sync(
-      available
-        ? `Surface-compatible generation ${this.surfaceOnly ? "enabled" : "disabled"}. Generate variations to use the new policy.`
-        : (rootSurface.note ?? "This root has no supported Surface route."),
-    );
+    if (this.work !== "scene") this.sync(status);
   }
 
   private lock(domain: MutationDomain, locked: boolean): void {

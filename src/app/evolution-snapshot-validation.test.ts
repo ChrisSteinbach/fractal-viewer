@@ -6,7 +6,7 @@ import {
   CROSSOVER_ALGORITHM_VERSION,
   prepareEvolutionCrossover,
 } from "./evolution-crossover";
-import { createEvolutionCrossoverCandidate } from "./evolution-crossover-candidate";
+import { evolutionCrossoverCandidates } from "./evolution-crossover-candidate";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { toSnapshot, type SceneSnapshot } from "./persist";
 import type { RampPalette } from "../fractal/palette";
@@ -218,7 +218,7 @@ function expectPreflightRefusal(change: Corruption, detail?: RegExp): void {
     throw new Error("malformed secondary was accepted");
   expect(secondaryResult.refusal.code).toBe("invalid-secondary");
 
-  const candidate = createEvolutionCrossoverCandidate(
+  const first = evolutionCrossoverCandidates(
     { snapshot: malformedPrimary },
     { snapshot: populatedSnapshot() },
     {
@@ -227,10 +227,9 @@ function expectPreflightRefusal(change: Corruption, detail?: RegExp): void {
       childOrdinal: 0,
       surfaceRequired: false,
     },
-  );
-  expect(candidate.accepted).toBe(false);
-  if (candidate.accepted) throw new Error("malformed input produced a child");
-  expect(candidate.rejection.reason).toBe("preflight-refusal");
+  ).next();
+  if (!first.done) throw new Error("malformed input produced a child");
+  expect(first.value.reason).toBe("preflight-refusal");
 }
 
 describe("crossover exact SceneSnapshot validation", () => {
