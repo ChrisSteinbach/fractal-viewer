@@ -485,6 +485,7 @@ they say more.
   restart-on-settled-`setFourDView` contract.
 - `voxel-material.ts` — GLSL3 raymarcher `ShaderMaterial` for voxel volume.
 - `worker-host.ts` — disconnects queued events before terminating a worker.
+  If the initial post fails, the host releases the worker before throwing.
   A departing Flame or Solid worker wakes a parked export, but only the
   active mode may return to Points.
 - `flame-session.ts` — starts the 3D or 4D worker, owns its seed, backend
@@ -501,7 +502,9 @@ they say more.
   4D view key includes the rotor and the active slice.
 - `render-session.ts` — `enter`/`exit`/`terminate` + first-frame-gate for
   Flame, Solid, Surface and Glass controllers. `renderMode` is session-only, never
-  persisted. An optional `onFirstFrame` fires on the false→true
+  persisted. Entry detaches the old handle before termination. If startup
+  throws, the gate stays closed and the session deactivates, including on
+  restart. An optional `onFirstFrame` fires on the false→true
   TRANSITION alone (the flame marks per progress event, so the
   gate absorbs the repeats), which is one wiring per session rather than
   five call sites that could each forget one.

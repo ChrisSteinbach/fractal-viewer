@@ -1,3 +1,4 @@
+import type { RenderSessionHandle } from "./render-session";
 import type { createSceneAssets } from "./scene-assets";
 import type { RenderProgress } from "./render-progress";
 import type { Guides } from "./guides";
@@ -101,4 +102,18 @@ export function createWorkerHost<Command, Event>(
       worker.terminate();
     },
   };
+}
+
+/** The session only takes ownership once the initial message was accepted. */
+export function postWorkerStart<C>(
+  host: RenderSessionHandle<C>,
+  command: C,
+): RenderSessionHandle<C> {
+  try {
+    host.post(command);
+    return host;
+  } catch (error) {
+    host.terminate();
+    throw error;
+  }
 }

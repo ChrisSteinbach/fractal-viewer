@@ -236,3 +236,50 @@ describe("RenderSession exit", () => {
     expect(h.log).toEqual(["clearNotes", "deactivate"]);
   });
 });
+
+describe("synchronous start failure", () => {
+  it("deactivates without opening a session when allocation throws", () => {
+    const deactivate = vi.fn();
+    const activate = vi.fn();
+    const error = new Error("allocation failed");
+    const session = new RenderSession({
+      start: () => {
+        throw error;
+      },
+      clearNotes: vi.fn(),
+      resetProgress: vi.fn(),
+      activate,
+      deactivate,
+    });
+    expect(() => session.enter()).toThrow(error);
+    expect(activate).not.toHaveBeenCalled();
+    expect(deactivate).toHaveBeenCalledOnce();
+    expect(session.hasFirstFrame).toBe(false);
+  });
+
+  it("never posts to or terminates the old handle again after a failed restart", () => {
+    const old = { post: vi.fn(), terminate: vi.fn() };
+    const error = new Error("restart failed");
+    const session = new RenderSession<string>({
+      start: vi
+        .fn()
+        .mockReturnValueOnce(old)
+        .mockImplementation(() => {
+          throw error;
+        }),
+      clearNotes: vi.fn(),
+      resetProgress: vi.fn(),
+      activate: vi.fn(),
+      deactivate: vi.fn(),
+    });
+    session.enter();
+    session.markFirstFrame();
+    expect(() => session.enter()).toThrow(error);
+    session.post("late");
+    session.markFirstFrame();
+    expect(session.hasFirstFrame).toBe(false);
+    session.exit();
+    expect(old.post).not.toHaveBeenCalled();
+    expect(old.terminate).toHaveBeenCalledOnce();
+  });
+});

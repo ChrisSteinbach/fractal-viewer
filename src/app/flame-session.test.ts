@@ -8,14 +8,14 @@ function setup(isolated = false) {
   let seed = 5;
   const app = {
     state,
-    createWorker: () => {
+    createWorker: vi.fn(() => {
       const worker = {
         postMessage: vi.fn(),
         terminate: vi.fn(),
       } as unknown as Worker;
       workers.push(worker);
       return worker;
-    },
+    }),
     isolated: () => isolated,
     coarsePointer: () => false,
     deviceMemory: () => undefined,
@@ -112,4 +112,22 @@ it("a shared frame can be tone mapped again until its session ends", () => {
   expect(app.scene.setFlameImage).toHaveBeenCalledTimes(2);
   flame.flameSession.exit();
   expect(flame.presentSharedFlameFrame()).toBe(false);
+});
+
+it("a failed worker allocation during restart releases the old flame and restores Points", () => {
+  const { app, flame, workers } = setup();
+  const failure = new Error("no worker");
+  const report = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    app.createWorker.mockImplementationOnce(() => {
+      throw failure;
+    });
+    flame.restart();
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+    expect(app.state.renderMode).toBe("points");
+    expect(flame.dimensions).toBeNull();
+    expect(app.showRenderError).toHaveBeenCalledOnce();
+  } finally {
+    report.mockRestore();
+  }
 });
