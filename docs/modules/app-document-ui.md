@@ -78,11 +78,11 @@ they say more.
   `composedLook` it first puts the look of a fresh visit in place of the
   whole look, whatever fields that comes to have, and keeps only the point
   count and what is not in a document. `main.ts` hands every replaced document
-  to the scene's materials whole (`pushDocumentLook`). `main.ts`'s menu
+  to the scene's materials whole (`pushDocumentLook`). `scene-navigation.ts`'s menu
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
   menu does not make. What the load does besides the edit (the return to
-  Points, the renderer hint) stays `main.ts`'s.
+  Points, the renderer hint) belongs to that same handler.
 - `preset-morph-marks.ts` — the preset menu's morph marks, the words and
   the documents. `presetMenuArrival` is the document a menu entry's load
   authors over a scene: `presetLoadState` for a preset, and for a ready-made
@@ -323,6 +323,25 @@ they say more.
   dip's exact end, whichever frame notices it, so a clip keeps its authored
   length. A picture only counts while its renderer is on screen: one that was
   just left can still have its last word on the way. Pure, tested.
+- `scene-restore.ts` applies a decoded scene to the live app. A new load
+  releases the previous target's mesh pins. A slow load must still own its
+  request and find the same document before it can create a checkpoint.
+  Undo and Redo carry any pending landing forward and apply the document
+  without taking a new checkpoint. The evolution history authority travels
+  with prepared mesh pins. Tested with both delayed and immediate arrivals.
+- `scene-navigation.ts` handles presets, shared links, Back, Forward and
+  the first visit's isolation reload. It applies the camera before Flame
+  takes its projection, waits for the landed cloud to place a 4D slice and
+  keeps an authored close-up across Surface entries. A pending link waits
+  for the graphics probe and yields to another choice. Tested.
+- `scene-assets.ts` opens local storage on first use and retains bounded
+  caches of the source and distance grids for worker requests. A scene
+  without local meshes never opens the store. Tested.
+- `scene-library.ts` manages the collection, file imports, backups and
+  the mesh checks before playing a sequence. Scene, timeline and collection
+  exports use one manifest builder. A later selection supersedes an earlier
+  read before trying the flame decoder too. The live document and timeline
+  are checked again after storing bundled meshes. Tested.
 - `scene-file.ts` — JSON import/export: single-scene + collection backup +
   timeline backup sharing `{app, kind, version}` envelope. `decodeImportFile`
   is the never-throwing trust boundary (entries keep ORIGINAL encoded

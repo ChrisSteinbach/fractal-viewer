@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Built-app gate for what brings a scene back: Undo and Redo, the collection,
  * and an address that changes in the tab (policy: src/app/load-hints.ts and
- * src/app/address-scenes.ts; wiring: main.ts).
+ * src/app/address-scenes.ts, scene-restore.ts and scene-navigation.ts).
  *
  * With automatic motion on, as most visitors have it, in 3D and in 4D:
  *   1. Undo of an ordinary edit leaves the view alone in every renderer: the

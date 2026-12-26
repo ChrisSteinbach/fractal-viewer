@@ -1,3 +1,7 @@
+import { createSceneAssets } from "./scene-assets";
+import { createSceneLibrary } from "./scene-library";
+import { createSceneRestore } from "./scene-restore";
+import { createSceneNavigation } from "./scene-navigation";
 import {
   GlassCompute,
   glassQuality,
@@ -131,8 +135,7 @@ import type { FlameTilingOutcome } from "./point-tiling-outcome";
 import { voxelAccumBudgetBytes } from "./voxel-worker-core";
 import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
 import { CloudGenerator } from "./cloud-generator";
-import { AddressScenes } from "./address-scenes";
-import { PendingLoadHints, type HistoryStep } from "./load-hints";
+import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
 import { SurfaceMotionBlock } from "./surface-motion-block";
@@ -151,7 +154,6 @@ import {
   cloudResultBalloonBall,
   generateCloud,
 } from "./cloud-worker-core";
-import { presetCameraPose, presetFourDPose } from "./preset-view";
 import type {
   CloudRequest,
   CloudResult,
@@ -163,14 +165,11 @@ import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
 import {
   defaultFinalTransform,
-  PRESET_RENDER_HINTS,
   PRESET_NAMES,
-  PRESET_VIEWS,
-  type PresetView,
   presetTransforms,
 } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";
-import { clearCompositionBlocks, presetLoadState } from "./preset-load";
+import { clearCompositionBlocks } from "./preset-load";
 import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
 import {
   buildPaletteLUT,
@@ -217,32 +216,10 @@ import {
   sceneHasCustomMeshes,
 } from "./scene-mesh-assets";
 import {
-  CUSTOM_MESH_SDF_RESOLUTION,
-  MAX_CUSTOM_MESH_OBJ_BYTES,
-} from "../fractal/custom-mesh";
-import {
-  bakeMeshSdf,
-  hasMeshAsset,
-  hasMeshSdfBake,
-  installCustomMeshAsset,
-  installSerializedCustomMeshAsset,
-  installSerializedMeshSdfBake,
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   pinCustomMeshAssets,
-  prepareWorkerValidatedCustomMeshAsset,
   setPinnedCustomMeshAssets,
-  serializeCustomMeshAsset,
-  serializeMeshSdfBake,
-  type SerializedMeshSdfBake,
-  type SerializedPreparedMeshAsset,
-  touchInstalledCustomMeshAssets,
 } from "../fractal/mesh-shapes";
-import {
-  CustomMeshImportCancelledError,
-  importCustomMeshObj,
-  type CustomMeshImportJob,
-} from "./custom-mesh-importer";
-import { CustomMeshStore } from "./custom-mesh-store";
 import {
   hydrateCustomMeshIds,
   hydrateSceneCustomMeshes,
@@ -266,7 +243,6 @@ import {
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { ViewPose } from "./history";
 import { OpenedLink } from "./opened-link";
-import { LruMap } from "./lru-map";
 import { RenderSession } from "./render-session";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
@@ -331,7 +307,6 @@ import {
 import type { ControlEffects } from "./control-spec";
 import {
   decodeScene,
-  encodeLink,
   encodeScene,
   fromSnapshot,
   loadScene,
@@ -345,22 +320,6 @@ import {
   updateViewerPrefs,
 } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
-import {
-  decodeImportFile,
-  encodeCollectionFile,
-  encodeSceneFile,
-  encodeTimelineFile,
-  MAX_IMPORT_FILE_BYTES,
-} from "./scene-file";
-import {
-  encodePortableMeshManifest,
-  validatePortableMeshManifest,
-  type PortableMeshManifestWire,
-} from "./portable-mesh-manifest";
-import {
-  importPortableCustomMeshSources,
-  readPortableCustomMeshSources,
-} from "./portable-mesh-transfer";
 import { decodeFlameFile, encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import { MorphBudget } from "./morph-budget";
@@ -709,52 +668,8 @@ async function main(): Promise<void> {
   const panelOpen = window.innerWidth > MOBILE_BREAKPOINT;
   const opened = loadScene();
   const saved = opened?.scene ?? null;
-  let customMeshStore: CustomMeshStore | null = null;
-  const customMeshWireCache = new LruMap<string, SerializedPreparedMeshAsset>(
-    MAX_CUSTOM_MESH_RUNTIME_ASSETS,
-  );
-  const customMeshBakeWireCache = new LruMap<string, SerializedMeshSdfBake>(
-    MAX_CUSTOM_MESH_RUNTIME_ASSETS,
-  );
-  const assetStore = (): CustomMeshStore =>
-    (customMeshStore ??= new CustomMeshStore());
-  const customMeshWires = (
-    snapshot: SceneSnapshot,
-  ): SerializedPreparedMeshAsset[] => {
-    const ids = sceneCustomMeshIds(snapshot);
-    touchInstalledCustomMeshAssets(ids);
-    return ids.map((id) => {
-      let wire = customMeshWireCache.get(id);
-      if (!wire) {
-        wire = serializeCustomMeshAsset(id);
-        customMeshWireCache.set(id, wire);
-      } else if (!hasMeshAsset(id)) {
-        // Source-wire retention and the prepared-asset registry have
-        // independent LRU lifetimes. Reinstall from the already validated
-        // local wire when those lifetimes cross instead of treating a cache
-        // hit as proof that the live registry still owns the source.
-        installCustomMeshAsset(prepareWorkerValidatedCustomMeshAsset(wire));
-        const bakeWire = customMeshBakeWireCache.get(id);
-        if (bakeWire) installSerializedMeshSdfBake(bakeWire);
-      }
-      return wire;
-    });
-  };
-  const customMeshBakeWires = (
-    snapshot: SceneSnapshot,
-  ): SerializedMeshSdfBake[] =>
-    sceneCustomMeshIds(snapshot).map((id) => {
-      let wire = customMeshBakeWireCache.get(id);
-      if (!wire) {
-        wire = serializeMeshSdfBake(
-          bakeMeshSdf(id, CUSTOM_MESH_SDF_RESOLUTION),
-        );
-        customMeshBakeWireCache.set(id, wire);
-      } else if (!hasMeshSdfBake(id, CUSTOM_MESH_SDF_RESOLUTION)) {
-        installSerializedMeshSdfBake(wire);
-      }
-      return wire;
-    });
+  const { assetStore, customMeshWires, customMeshBakeWires } =
+    createSceneAssets();
   if (saved && sceneHasCustomMeshes(saved)) {
     try {
       await hydrateSceneCustomMeshes(saved, assetStore());
@@ -1045,10 +960,7 @@ async function main(): Promise<void> {
       if (loaded && renderer === "surface") loadHints.armMode("surface");
       return loaded;
     },
-    cancelSceneLoad: () => {
-      sceneLoadTicket += 1;
-      pendingSceneLoadRelease?.();
-    },
+    cancelSceneLoad: () => cancelSceneLoad(),
     saveToCollection: (encoded) => saveDocumentToCollection(encoded),
     hydrateMeshes: async (ids) => {
       if (ids.length > 0) await hydrateCustomMeshIds(ids, assetStore());
@@ -1345,9 +1257,7 @@ async function main(): Promise<void> {
     lightMarkers,
   );
 
-  // Whether a copied link asks for the renderer on screen: per browser too.
-  let linkRenderer = viewerPrefs.linkRenderer === true;
-  ui.setLinkRendererToggle(linkRenderer);
+  ui.setLinkRendererToggle(viewerPrefs.linkRenderer === true);
 
   // The time between frames for motion that goes on by itself: the 4D tumble,
   // and the camera's circle around a flat scene.
@@ -1515,14 +1425,19 @@ async function main(): Promise<void> {
   const drift = new DriftPlayback({
     reducedMotion: prefersReducedMotion,
     collection,
-    holdMeshes: preflightEncodedScenes,
+    holdMeshes: (encoded) => preflightEncodedScenes(encoded),
     rendering: () =>
       state.renderMode !== "points" &&
       !renderProgress.finished(state.renderMode),
     roll: rollSurpriseSystem,
     load: (scene, ms, mode) => {
       editSession.beginEdit("replace");
-      applyDecodedSnapshot(scene, true, "morph", ms);
+      applyDecodedSnapshot({
+        snap: scene,
+        refit: true,
+        arrival: "morph",
+        morphMs: ms,
+      });
       // After the load, which clears the one before's.
       if (mode) loadHints.armMode(mode);
     },
@@ -1639,10 +1554,16 @@ async function main(): Promise<void> {
     reducedMotion: prefersReducedMotion,
     doc: () => state,
     exporting: () => timelineClip.busy,
-    holdMeshes: preflightEncodedScenes,
+    holdMeshes: (encoded) => preflightEncodedScenes(encoded),
     load: (scene, { fit, ms, seed }) => {
       editSession.beginEdit("replace");
-      applyDecodedSnapshot(scene, fit, "morph", ms, seed);
+      applyDecodedSnapshot({
+        snap: scene,
+        refit: fit,
+        arrival: "morph",
+        morphMs: ms,
+        morphSeed: seed,
+      });
     },
     hints: loadHints,
     surfaceOpening: () => surfaceSession.opening,
@@ -1874,7 +1795,7 @@ async function main(): Promise<void> {
     mode: () => state.renderMode,
     solidStatus: () => sampledSolidStatus,
     stopShows,
-    loadEncodedScene,
+    loadEncodedScene: (encoded) => loadEncodedScene(encoded),
     armMode: (mode) => loadHints.armMode(mode),
   });
 
@@ -2757,30 +2678,6 @@ async function main(): Promise<void> {
     orbit.infiniteZoom =
       pose.infiniteZoom === true || orbit.fov < DEFAULT_CAMERA_FOV;
     syncContinuousZoomUi();
-  }
-
-  /**
-   * Land a preset's authored view (PRESET_VIEWS) on its cloud's arrival:
-   * the camera, and for a 4D scene the rotor and slice, normalized against
-   * the landed cloud's own bounds (preset-view.ts) — the bounds the Surface
-   * tracer multiplies the slice back out by. A view whose scene landed flat
-   * keeps only its camera.
-   */
-  function applyPresetView(view: PresetView): void {
-    applyCameraPose(presetCameraPose(view));
-    if (view.fourD && viewIs4D && fourDResult) {
-      applyFourDPose(
-        presetFourDPose(
-          view.fourD,
-          fourDResult.bounds,
-          scene.fourDSliceMiddle(),
-        ),
-      );
-    }
-    // The replace edit's debounce may have saved before its cloud arrived.
-    // Persist the landed framing now so reload and Copy Link carry the same
-    // camera and world slice; flushing adds no second undo checkpoint.
-    editSession.flush();
   }
 
   // Grabbing the camera mid-glide should feel like a normal orbit, not a
@@ -4632,44 +4529,6 @@ async function main(): Promise<void> {
     }
   }
 
-  /**
-   * Enter `target` on behalf of a LOAD rather than the mode control: the
-   * flame render freezes the camera into its projection snapshot at enter, so
-   * complete any just-started fit glide instantly and push it to the scene
-   * camera first; the solid and surface renders keep their camera live and
-   * can keep gliding. Its callers are loads that already know which renderer
-   * they want — a render-mode hint landing with its cloud (applyCloudResult),
-   * and at boot the isolation-reload handoff restoring the pre-reload mode or
-   * a link asking for one — which is why the camera discipline lives here
-   * once instead of at each site.
-   */
-  function enterLoadedRenderMode(
-    target: RenderMode,
-    authoredCamera = false,
-    readyMade: { tip: string | null } | null = null,
-  ): void {
-    if (target === "flame") {
-      cameraTween.finish();
-      scene.applyCamera(orbit);
-    }
-    if ((target === "surface" || target === "glass") && authoredCamera) {
-      // The load's own camera is the framing: this entry keeps it, and so
-      // does every later one until another whole-system load re-frames the
-      // cloud. Only a Surface hint settles the debt — a load that lands in
-      // Points leaves it alone, so a manual entry afterwards still gets
-      // the fit over a camera nothing authored for the object.
-      surfaceSession.fitOwed = false;
-    }
-    let opener: Opener | null = null;
-    if (readyMade) opener = { by: "readyMade", tip: readyMade.tip };
-    else if (target === openedLink.asksFor && !loadHints.isStep)
-      opener = { by: "link", tip: null };
-    switchRenderMode(target, opener);
-    if (target === "glass" && state.renderMode !== "glass") {
-      goOnWithoutPicture();
-    }
-  }
-
   /** Make this place sharp, or the centre of the shape. */
   function editSurfaceFocus(focus: Vec3 | undefined): void {
     stopShows({ notify: true });
@@ -5179,289 +5038,48 @@ async function main(): Promise<void> {
     scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
   }
 
-  /** How a decoded document arrives: tweened into the picture on screen, at
-   * once, or as a step back or forward, at once too. */
-  type DocumentArrival = "morph" | "snap" | HistoryStep;
-
-  /**
-   * Apply an already-decoded snapshot to the live app with
-   * whole-system-replacement semantics, the same path a boot-time
-   * hash/localStorage load takes. Any active flame/solid render is exited
-   * first (they are session-only overlays OF the document; the app "boots
-   * into the explorer" and so does a gallery load). Time travel exits too,
-   * but {@link restoreSnapshot} re-arms the mode it left so undo/redo lands
-   * back in the same renderer once the restored cloud arrives. View
-   * state stays live except where the restored document invalidates it: the
-   * selection is clamped/cleared exactly like removeTransform does. `refit`
-   * re-frames the camera when the load is a whole-system
-   * replacement — symmetric with how the camera moved when that replacement
-   * was first applied; it rides the generation request so the fit happens
-   * when the restored cloud actually arrives.
-   *
-   * Cutting (or not) an undo checkpoint is the CALLER's business, not this
-   * function's: {@link restoreSnapshot} (EditSession's `restore`) must not
-   * checkpoint, while {@link loadEncodedScene} (a gallery load, a genuine
-   * user edit) checkpoints via `beginEdit("replace")` before calling in.
-   *
-   * So is the arrival: a gallery load tweens the display to the
-   * restored system like a preset load does (regenerateReplaced), while
-   * time travel deliberately snaps — undo/redo should feel mechanical, and
-   * it avoids edit-session re-entrancy. The snap DISCARDS any in-flight
-   * morph rather than sending its terminal request: the request
-   * below already covers the display with the restored document, and the
-   * terminal request's remembered `fit` could otherwise glide the camera
-   * away from a pose the caller is about to restore. `morphMs` stretches
-   * that tween for a collection drift leg, exactly like applyEdit's own
-   * `morphMs`; omitted, the click-feedback default governs. `morphSeed`
-   * pins the morph's generation seed for a timeline playback leg (see
-   * regenerateReplaced).
-   */
-  function applyDecodedSnapshot(
-    snap: SceneSnapshot,
-    refit: boolean,
-    arrival: DocumentArrival,
-    morphMs?: number,
-    morphSeed?: number,
-  ): void {
-    clearPendingTransformEdits();
-    // Undo/redo and a gallery load are the user reaching in: both end the
-    // drift show — this is the one chokepoint on their shared path. Notify:
-    // the show's own collection legs also pass through here, but under the
-    // policy's own-leg guard the stop no-ops before ever reaching the toast —
-    // only a genuine undo/redo or manual load actually stops (and announces)
-    // anything.
-    stopShows({ notify: true });
-    switchRenderMode("points");
-    // A restored document must not trigger a preset hint armed just before
-    // the time travel / gallery load — nor inherit a 4D pose armed for a load
-    // it just superseded (callers that WANT a pose re-arm it right after this
-    // returns, mirroring the mode hint). The pose GLIDE is superseded the
-    // same way: left alive, a leg's still-flying glide would freeze when this
-    // load lands flat (animate()'s 4D block stops advancing it) and then snap
-    // its stale pose onto the NEXT non-flat visit. A timeline leg re-arms its
-    // own glide right after.
-    loadHints.clearAll();
-    loadHints.willLand(
-      arrival === "morph" || arrival === "snap" ? "load" : arrival,
-      refit,
-    );
-    if (arrival !== "inPlace") openedLink.close();
-    fourDTween.cancel();
-    // The balloon "Inflate" sweep is session-only replay motion over a
-    // now-superseded document — the user just jumped states, so any in-flight
-    // sweep is cancelled exactly like a genuine control edit would
-    // (control-spec.ts's cancelBalloonSweep effect), rather than continuing
-    // to animate a radius the restored document didn't author.
-    balloonSweepStartMs = null;
-    // The pre-load display target — the morph's `from` endpoint (a chained
-    // restart ignores it and resumes from the live sample; see
-    // MorphTween.start). Captured before fromSnapshot replaces the document.
-    const morphFrom = currentMorphSystem();
-    // Captured for the balloon re-entry check below — fromSnapshot is about
-    // to overwrite state.balloonEcho with the restored document's value.
-    const previousBalloonEcho = state.balloonEcho;
-    // Captured for the ground plane re-entry check below, the balloon's own
-    // precedent — fromSnapshot is about to overwrite state.groundPlane with
-    // the restored document's value.
-    const previousGroundPlane = state.groundPlane;
-    state = fromSnapshot(snap, state);
-    // Publish the authored target's residency at the same moment as its state.
-    // The display morph may not post its first request until the next rAF; the
-    // target must still survive that gap after a load/undo lease is released.
-    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-    dropStaleSelection();
-    if (arrival === "morph") {
-      regenerateReplaced(morphFrom, refit, morphMs, morphSeed);
-      // The backdrop crossfade: fade from the on-screen backdrop to the
-      // restored document's over the same duration as the system morph — a
-      // timeline/drift leg or gallery load moves the background like
-      // everything else. Reduced motion snaps, exactly as regenerateReplaced
-      // itself does for the system. An `"auto"` target resolves from the
-      // restored document's palette — the morph adopts the target's palette
-      // instantly, so the crossfade IS the smooth re-derivation between the
-      // two scenes' derived backdrops; a leg that also switches render mode
-      // re-derives when that mode lands (trackAutoBackground via the
-      // session's activate).
-      startBackgroundMorph(morphMs);
-    } else {
-      morphTween.finish();
-      // A step over an edit in place is no fresh visit: unmarked, its landing
-      // leaves the turn, the slice and the speed of motion as they are.
-      regenerate(arrival !== "inPlace", refit);
-      // Time travel snaps the backdrop with everything else (mechanical,
-      // like the system snap just above).
-      applyBackgroundNow();
-    }
-    pushDocumentLook();
-    // No unconditional scene push for the restored ground plane here,
-    // unlike the balloon/fog pairs in pushDocumentLook: it has no explorer-mode
-    // presence to keep in sync while renderMode is "points" (switchRenderMode
-    // above already left it there) — a live surface session's flip is
-    // instead covered by the restart condition right below, and a session
-    // entered afterward re-derives the floor fresh from state regardless
-    // (surfaceSession's own start()), the same balloon precedent noted above.
-    if (
-      surfaceActive() &&
-      (state.balloonEcho !== previousBalloonEcho ||
-        state.groundPlane !== previousGroundPlane)
-    ) {
-      controlEffects.restartSurfaceRender();
-    }
-    guides.refresh();
-    refreshUi();
-  }
-
-  /**
-   * Apply a history snapshot — {@link EditSession}'s injected `restore`. Decodes
-   * the entry and hands it to {@link applyDecodedSnapshot}. It must NOT cut an
-   * undo checkpoint (an undo/redo is not itself an edit) — the session arms the
-   * restored document's checkpoint-free debounced save on its own once this
-   * returns (see edit-session.ts).
-   *
-   * The view follows what the step's edit did to it when it was first applied.
-   * An ordinary edit (`replaced` false) left it alone, and so does the step:
-   * camera, 4D turn, slice and the speed of automatic motion stay as they are.
-   * Only an edit that made a 4D scene flat has no 4D view left to keep, so
-   * undoing it brings back the one that scene was last seen with. A step that
-   * crosses a whole-system replacement restores
-   * the exact pre-replace `pose` the checkpoint captured out of band — the
-   * same applyDecodedSnapshot-then-applyCameraPose shape as {@link
-   * loadEncodedScene}. When that captured pose carries a 4D half (the
-   * checkpointed system was non-flat), the rotor/slice come back the same
-   * way the gallery load's saved 4D pose does: armed as the pending pose
-   * hint, so applyCloudResult lands it with the restored cloud where the
-   * fresh-visit reset would otherwise fire — an immediate applyFourDPose
-   * here would just be stomped at arrival. A `replaced` step with no
-   * captured pose (defensive — the app always supplies one via the
-   * EditSession `pose` dep) falls back to auto-fitting the restored
-   * attractor.
-   */
-  let preparedHistoryRestore:
-    { snapshot: string; authority?: string; release: () => void } | undefined;
-
-  async function prepareHistoryRestore(
-    snapshot: string,
-    signal: AbortSignal,
-    authority?: string,
-  ): Promise<boolean> {
-    const snap =
-      evolutionLab.sceneForHistory(authority) ?? decodeScene(snapshot);
-    if (!snap) return false; // can't happen: entries are encodeScene output
-    let release = (): void => {};
-    try {
-      release = pinCustomMeshAssets(sceneCustomMeshIds(snap));
-      signal.addEventListener(
-        "abort",
-        () => {
-          release();
-          if (preparedHistoryRestore?.release === release) {
-            preparedHistoryRestore = undefined;
-          }
-        },
-        { once: true },
-      );
-      assertSceneCustomMeshBudget(snap);
-      if (sceneHasCustomMeshes(snap)) {
-        await hydrateSceneCustomMeshes(snap, assetStore());
-      }
-      if (signal.aborted) {
-        release();
-        return false;
-      }
-      preparedHistoryRestore?.release();
-      preparedHistoryRestore = { snapshot, authority, release };
-      return true;
-    } catch (error) {
-      release();
-      if (!signal.aborted) {
-        ui.flashToast(
-          `Undo/redo not applied: ${
-            error instanceof Error ? error.message : "local mesh asset failed"
-          }`,
-        );
-      }
-      return false;
-    }
-  }
-
-  function restoreSnapshot(
-    snapshot: string,
-    replaced: boolean,
-    pose?: ViewPose,
-    authority?: string,
-  ): void {
-    const pendingPrepared = preparedHistoryRestore;
-    const prepared =
-      pendingPrepared?.snapshot === snapshot &&
-      pendingPrepared.authority === authority
-        ? pendingPrepared
-        : undefined;
-    preparedHistoryRestore = undefined;
-    if (pendingPrepared && !prepared) pendingPrepared.release();
-    const snap =
-      evolutionLab.sceneForHistory(authority) ?? decodeScene(snapshot);
-    const resumeReconciling = evolutionLab.pauseReconciling();
-    // Undo/redo is an edit to the document, not a change of where the user
-    // is: come back to the renderer they were in. applyDecodedSnapshot drops
-    // to Points (every load's opening), so the mode is captured first and
-    // re-entered when the restored cloud lands, through the same hint a
-    // preset or .flame import uses. A Flame/Solid resume also reuses the
-    // active seed, so stepping back to a document re-renders exactly the
-    // image it had rather than a resampled one. A load that has not landed yet
-    // (a held Ctrl+Z, a scene still morphing in) left Points on screen and owes
-    // all of this still; the step supersedes its landing and takes the debt
-    // over. Not when it takes the user back out of that very load, though: they
-    // have never been in the renderer it asked for.
-    const owed = loadHints.owed;
-    const resume = replaced && owed?.landing === "load" ? null : owed;
-    const resumeMode = resume?.mode ?? state.renderMode;
-    const resumeSeed =
-      resume?.seed ??
-      (resumeMode === "flame"
-        ? activeFlameSeed
-        : resumeMode === "solid"
-          ? activeSolidSeed
-          : null);
-    try {
-      if (!snap) return; // can't happen: entries are encodeScene output
-      // Poses are armed AFTER applyDecodedSnapshot, which clears the hint on
-      // every load's behalf (the render-mode-hint pattern).
-      if (replaced) {
-        applyDecodedSnapshot(snap, pose === undefined, "step");
-        if (pose) applyCameraPose(pose.camera);
-        loadHints.armPose(pose?.fourD ?? null);
-      } else if (owed && owed.landing !== "inPlace") {
-        // The scene this edit was made in has not landed itself: the step
-        // brings it, with all it was to bring.
-        applyDecodedSnapshot(
-          snap,
-          owed.fit,
-          owed.landing === "load" ? "snap" : "step",
-        );
-        if (owed.pose !== undefined) {
-          loadHints.armPose(owed.pose ?? pose?.fourD ?? null);
-        }
-        loadHints.armView(owed.view);
-      } else if (pose?.fourD && !cloudIsNonFlat(state)) {
-        // The edit made the scene flat and ended its 4D view, whatever cloud
-        // is still on screen.
-        applyDecodedSnapshot(snap, false, "step");
-        loadHints.armPose(pose.fourD);
-      } else {
-        applyDecodedSnapshot(snap, false, "inPlace");
-      }
-      // Armed after the apply for the same reason as the pose above.
-      if (resumeMode !== "points") {
-        loadHints.armMode(resumeMode);
-        if (resumeSeed !== null) loadHints.armSeed(resumeSeed);
-      }
-    } finally {
-      resumeReconciling();
-      prepared?.release();
-    }
-    evolutionLab.reconcile();
-  }
-
+  const {
+    cancelSceneLoad,
+    applyDecodedSnapshot,
+    prepareHistoryRestore,
+    restoreSnapshot,
+    loadSceneSnapshot,
+    loadEncodedScene,
+  } = createSceneRestore({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    ui,
+    evolutionLab,
+    loadHints,
+    openedLink,
+    clearPendingTransformEdits,
+    stopShows,
+    switchRenderMode,
+    currentMorphSystem,
+    dropStaleSelection,
+    regenerateReplaced,
+    startBackgroundMorph,
+    regenerate,
+    applyBackgroundNow,
+    pushDocumentLook,
+    surfaceActive,
+    refreshUi,
+    applyCameraPose,
+    cancelGlide: () => fourDTween.cancel(),
+    stopBalloon: () => {
+      balloonSweepStartMs = null;
+    },
+    finishMorph: () => morphTween.finish(),
+    restartSurface: () => controlEffects.restartSurfaceRender(),
+    refreshGuides: () => guides.refresh(),
+    flameSeed: () => activeFlameSeed,
+    solidSeed: () => activeSolidSeed,
+    pin: pinCustomMeshAssets,
+    hydrate: (snap) => hydrateSceneCustomMeshes(snap, assetStore()),
+    checkpoint: () => editSession.beginEdit("replace"),
+  });
   /**
    * The live view framing — the orbit camera plus, while the displayed
    * system is non-flat, the 4D rotor/slice pose. The ONE definition of "how
@@ -5555,456 +5173,70 @@ async function main(): Promise<void> {
   });
   window.addEventListener("pagehide", () => editSession.flush());
 
-  /**
-   * Load a saved (encoded) scene from the collection gallery as a
-   * whole-system replacement — the same treatment a preset load / Surprise
-   * Me gets. Unlike {@link restoreSnapshot} (EditSession's checkpoint-free
-   * `restore`), a gallery load IS a genuine user edit, so it cuts its own
-   * "replace" undo checkpoint (making the load undoable and arming the
-   * debounced save) via `beginEdit("replace")` before applying, and
-   * restores the framing: the pose saved with the scene when there is one,
-   * an auto-fit for entries with no stored pose — and the saved 4D view
-   * pose when the document carries one, armed as the pose hint so it lands
-   * with the restored cloud (the fresh-visit reset at arrival would stomp
-   * an immediate apply; see applyCloudResult). A corrupt entry (decode
-   * returns null — can't happen for our own encodeScene output, but the
-   * collection is untrusted localStorage) is ignored rather than blanking
-   * the current scene; the boolean return says whether the load actually
-   * applied, so onLoadFromCollection never arms a render-mode hint for a
-   * load that never happened.
-   */
-  let sceneLoadTicket = 0;
-  let pendingSceneLoadRelease: (() => void) | null = null;
-
-  async function loadSceneSnapshot(
-    snap: SceneSnapshot,
-    reconcileAfter = true,
-    arrival: DocumentArrival = "morph",
-  ): Promise<boolean> {
-    const ticket = ++sceneLoadTicket;
-    const baseline = encodeScene(toSnapshot(state));
-    pendingSceneLoadRelease?.();
-    let releasePinnedTarget: () => void;
-    try {
-      releasePinnedTarget = pinCustomMeshAssets(sceneCustomMeshIds(snap));
-    } catch (error) {
-      ui.flashToast(
-        `Scene not loaded: ${
-          error instanceof Error ? error.message : "asset cache is busy"
-        }`,
-      );
-      return false;
-    }
-    let targetPinned = true;
-    const releaseTarget = (): void => {
-      if (!targetPinned) return;
-      targetPinned = false;
-      releasePinnedTarget();
-      if (pendingSceneLoadRelease === releaseTarget) {
-        pendingSceneLoadRelease = null;
-      }
-    };
-    pendingSceneLoadRelease = releaseTarget;
-    try {
-      assertSceneCustomMeshBudget(snap);
-      if (sceneHasCustomMeshes(snap)) {
-        await hydrateSceneCustomMeshes(snap, assetStore());
-      }
-    } catch (error) {
-      releaseTarget();
-      if (ticket === sceneLoadTicket) {
-        ui.flashToast(
-          `Scene not loaded: ${
-            error instanceof Error ? error.message : "local mesh asset failed"
-          }`,
-        );
-      }
-      return false;
-    }
-    if (ticket !== sceneLoadTicket) {
-      releaseTarget();
-      return false;
-    }
-    if (encodeScene(toSnapshot(state)) !== baseline) {
-      releaseTarget();
-      ui.flashToast("Scene changed while local assets were loading");
-      return false;
-    }
-    editSession.beginEdit("replace");
-    const resumeReconciling = evolutionLab.pauseReconciling();
-    try {
-      applyDecodedSnapshot(snap, snap.camera === undefined, arrival);
-      if (snap.camera) applyCameraPose(snap.camera);
-      // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
-      // every load's behalf (the render-mode-hint pattern).
-      loadHints.armPose(snap.fourD ?? null);
-    } finally {
-      resumeReconciling();
-      releaseTarget();
-    }
-    if (reconcileAfter) evolutionLab.reconcile();
-    return true;
-  }
-
-  async function loadEncodedScene(encoded: string): Promise<boolean> {
-    const snap = decodeScene(encoded);
-    return snap ? loadSceneSnapshot(snap) : false;
-  }
-
-  // A link pasted into this tab, Back and Forward: the same undoable load as a
-  // scene from the collection, the view with it. See address-scenes.ts.
-  const addressScenes = new AddressScenes(
-    () => window.navigation?.currentEntry?.key,
-  );
-  window.addEventListener("popstate", () => {
-    const { hash } = window.location;
-    const link = addressScenes.follow(hash, {
-      scene: currentDocument(),
-      renderMode: rendererShown(),
-    });
-    if (link) {
-      // Before any local mesh is read: a running show would change the scene
-      // under the load, which then refuses.
-      stopShows({ notify: true });
-      void loadSceneSnapshot(link.scene).then((loaded) => {
-        if (!loaded) return;
-        addressScenes.arrived();
-        if (link.renderMode !== "points") loadHints.armMode(link.renderMode);
-        openedLink.open(
-          link.renderMode,
-          link.scene.camera ? cameraPose() : null,
-        );
-      });
-    } else if (hash.startsWith("#v1=")) {
-      ui.flashToast("That link is damaged. The scene stays as it was.");
-    }
+  const navigation = createSceneNavigation({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    ui,
+    loadHints,
+    openedLink,
+    surfaceSession,
+    currentDocument,
+    rendererShown,
+    cameraPose,
+    applyCameraPose,
+    applyFourDPose,
+    switchRenderMode,
+    goOnWithoutPicture,
+    stopShows,
+    editSession,
+    applyEdit,
+    loadSceneSnapshot,
+    copyToClipboard,
+    bounds4: () => (viewIs4D && fourDResult ? fourDResult.bounds : null),
+    middle: () => scene.fourDSliceMiddle(),
+    finishCamera: () => cameraTween.finish(),
+    pushCamera: () => scene.applyCamera(orbit),
+    baseUrl: () => location.origin + location.pathname,
+    addressKey: () => window.navigation?.currentEntry?.key,
+    linkRenderer: viewerPrefs.linkRenderer === true,
+    savePreference: (linkRenderer) => updateViewerPrefs({ linkRenderer }),
+    wait: () => new Promise((resolve) => setTimeout(resolve, 50)),
+    saveHandoff: saveIsolationHandoff,
   });
-
-  function customMeshIdsForEncodedScenes(
-    encodedScenes: readonly string[],
-  ): ReturnType<typeof sceneCustomMeshIds> {
-    const ids = [] as ReturnType<typeof sceneCustomMeshIds>;
-    for (const encoded of encodedScenes) {
-      const snapshot = decodeScene(encoded);
-      if (!snapshot) throw new Error("a saved scene is corrupt");
-      assertSceneCustomMeshBudget(snapshot);
-      ids.push(...sceneCustomMeshIds(snapshot));
-    }
-    return ids;
-  }
-
-  async function portableManifestForEncodedScenes(
-    encodedScenes: readonly string[],
-  ): Promise<PortableMeshManifestWire | undefined> {
-    const ids = customMeshIdsForEncodedScenes(encodedScenes);
-    if (ids.length === 0) return undefined;
-    const sources = await readPortableCustomMeshSources(ids, assetStore());
-    return encodePortableMeshManifest(sources, ids);
-  }
-
-  function assertPortableExportSize(text: string): void {
-    if (new TextEncoder().encode(text).byteLength > MAX_IMPORT_FILE_BYTES) {
-      throw new RangeError(
-        `portable file exceeds the ${MAX_IMPORT_FILE_BYTES / (1024 * 1024)} MiB limit`,
-      );
-    }
-  }
-
-  async function preflightEncodedScenes(
-    encodedScenes: readonly string[],
-  ): Promise<(() => void) | null> {
-    const ids = [] as ReturnType<typeof sceneCustomMeshIds>;
-    try {
-      for (const encoded of encodedScenes) {
-        const snapshot = decodeScene(encoded);
-        if (!snapshot) throw new Error("a saved scene is corrupt");
-        assertSceneCustomMeshBudget(snapshot);
-        ids.push(...sceneCustomMeshIds(snapshot));
-      }
-      const release = pinCustomMeshAssets([...new Set(ids)]);
-      try {
-        if (ids.length > 0) await hydrateCustomMeshIds(ids, assetStore());
-        return release;
-      } catch (error) {
-        release();
-        throw error;
-      }
-    } catch (error) {
-      ui.flashToast(
-        `Saved sequence not started: ${
-          error instanceof Error ? error.message : "local mesh asset failed"
-        }`,
-      );
-      return null;
-    }
-  }
-
-  let activeCustomMeshImport: CustomMeshImportJob | null = null;
-  let customMeshImportTicket = 0;
-
-  async function importCustomMeshFile(file: File): Promise<void> {
-    const ticket = ++customMeshImportTicket;
-    activeCustomMeshImport?.cancel();
-    activeCustomMeshImport = null;
-    if (file.size > MAX_CUSTOM_MESH_OBJ_BYTES) {
-      ui.flashToast("That OBJ exceeds the local mesh import limit");
-      return;
-    }
-    let text: string;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(
-        await file.arrayBuffer(),
-      );
-    } catch {
-      if (ticket === customMeshImportTicket) {
-        ui.flashToast("Couldn't read that OBJ as valid UTF-8");
-      }
-      return;
-    }
-    if (ticket !== customMeshImportTicket) return;
-    const target = state.selectedTransform;
-    if (typeof target !== "number" || state.transforms[target] === undefined) {
-      ui.flashToast("Select a transform before importing an OBJ emitter");
-      return;
-    }
-    const baseline = encodeScene(toSnapshot(state));
-    const job = importCustomMeshObj(text, file.name);
-    activeCustomMeshImport = job;
-    ui.flashToast("Validating and baking local mesh…", {
-      label: "Cancel",
-      onAction: () => {
-        if (activeCustomMeshImport === job) job.cancel();
-      },
-    });
-    try {
-      const result = await job.promise;
-      if (
-        ticket !== customMeshImportTicket ||
-        activeCustomMeshImport !== job ||
-        state.selectedTransform !== target ||
-        encodeScene(toSnapshot(state)) !== baseline
-      ) {
-        ui.flashToast(
-          "Mesh import finished after the scene changed; nothing applied",
-        );
-        return;
-      }
-      const shape = {
-        parts: [
-          {
-            primitive: { kind: "mesh" as const, meshId: result.source.id },
-            combine: "union" as const,
-          },
-        ],
-      };
-      const candidate = setTransformEmitter(state, target, shape);
-      assertSceneCustomMeshBudget(toSnapshot(candidate));
-      await assetStore().putSourceAndInitialBake(result.source, result.bake);
-      if (
-        ticket !== customMeshImportTicket ||
-        activeCustomMeshImport !== job ||
-        state.selectedTransform !== target ||
-        encodeScene(toSnapshot(state)) !== baseline
-      ) {
-        ui.flashToast(
-          "Mesh was stored locally, but the changed scene was left untouched",
-        );
-        return;
-      }
-      installSerializedCustomMeshAsset(result.source);
-      installSerializedMeshSdfBake(result.bake);
+  const { applyPresetView, enterLoadedRenderMode, linkToScreen } = navigation;
+  window.addEventListener("popstate", () =>
+    navigation.follow(window.location.hash),
+  );
+  const {
+    handlers: libraryHandlers,
+    saveDocumentToCollection,
+    refreshScheduleSavedScenes,
+    importSceneFile,
+    preflightEncodedScenes,
+  } = createSceneLibrary({
+    state: () => state,
+    ui,
+    assetStore,
+    editSession,
+    timeline,
+    timelinePlayback,
+    timelineEditor,
+    importFlameText,
+    loadEncodedScene,
+    drift,
+    collection,
+    currentDocument,
+    thumbnails,
+    loadHints,
+    downloadBlob,
+    solidStatus: () => sampledSolidStatus,
+    applyEmitter: (target, shape) =>
       applyDiscreteTransformEdit(() => {
         state = setTransformEmitter(state, target, shape);
-      });
-      // A local mesh must clear any old portable hash immediately; do not
-      // leave the address bar misleading during the ordinary save debounce.
-      editSession.flush();
-      ui.flashToast(`Imported local mesh “${result.source.name}”`);
-    } catch (error) {
-      if (activeCustomMeshImport !== job) return;
-      if (error instanceof CustomMeshImportCancelledError) {
-        ui.flashToast("Mesh import cancelled");
-        return;
-      }
-      ui.flashToast(
-        `Mesh import failed: ${
-          error instanceof Error ? error.message : "validation failed"
-        }`,
-      );
-    } finally {
-      if (activeCustomMeshImport === job) activeCustomMeshImport = null;
-    }
-  }
-
-  /**
-   * Import a picked or dropped JSON export file — the shared sink behind
-   * the panel's "⬆ Import file" and the window drop listeners. A `"scene"`
-   * file loads through the exact gallery-load path above ({@link
-   * loadEncodedScene}: an undoable replace, morphing in, framed by its
-   * saved camera pose); a `"collection"` backup merges into the saved-scene
-   * library (`SceneCollection.importScenes` — deduped against what's
-   * already saved) and opens the gallery so the merge is visible, not just
-   * claimed by a toast; a `"timeline"` backup REPLACES the authored
-   * timeline wholesale (`TimelineStore.replaceAll` — a sequence isn't
-   * mergeable the way a grab-bag collection is), with an Undo toast handing
-   * the outgoing sequence back when there was one. The bytes are untrusted
-   * (`scene-file.ts`'s `decodeImportFile` is the validation boundary), so
-   * every failure lands as a toast, never a throw — including a file too
-   * large to be a plausible export, rejected before it is read into memory.
-   */
-  let sceneFileImportTicket = 0;
-
-  async function importSceneFile(file: File): Promise<void> {
-    const ticket = ++sceneFileImportTicket;
-    const sceneBaseline = encodeScene(toSnapshot(state));
-    const timelineBaseline = JSON.stringify([timeline.seed, timeline.all()]);
-    if (/\.obj$/i.test(file.name)) {
-      await importCustomMeshFile(file);
-      return;
-    }
-    // The shared picker is last-selection-wins across formats. Invalidate an
-    // older OBJ worker before reading JSON/XML; a later OBJ already invalidates
-    // this import through sceneFileImportTicket above.
-    customMeshImportTicket += 1;
-    activeCustomMeshImport?.cancel();
-    activeCustomMeshImport = null;
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      ui.flashToast("That file is too large to import");
-      return;
-    }
-    let text: string;
-    try {
-      text = await file.text();
-    } catch {
-      ui.flashToast("Couldn't read that file");
-      return;
-    }
-    const imported = decodeImportFile(text);
-    if (imported === null) {
-      // Not our JSON envelope — maybe a flam3/Apophysis .flame file
-      // Its decoder is the same kind of never-throwing trust boundary, so
-      // trying it on arbitrary text is safe and cheap.
-      if (await importFlameText(text)) return;
-      ui.flashToast("Not a scene, collection, timeline, or .flame file");
-      return;
-    }
-    if (ticket !== sceneFileImportTicket) return;
-    if (
-      imported.kind === "scene" &&
-      encodeScene(toSnapshot(state)) !== sceneBaseline
-    ) {
-      ui.flashToast("Scene changed while the file was loading");
-      return;
-    }
-    if (imported.assets !== undefined) {
-      ui.flashToast("Validating bundled mesh assets…");
-      try {
-        const validated = await validatePortableMeshManifest(imported.assets);
-        if (validated === null) {
-          throw new Error("a bundled mesh does not match its content digest");
-        }
-        await importPortableCustomMeshSources(
-          validated.sources,
-          assetStore(),
-          undefined,
-          () => ticket === sceneFileImportTicket,
-        );
-      } catch (error) {
-        if (ticket === sceneFileImportTicket) {
-          ui.flashToast(
-            `File not imported: ${
-              error instanceof Error
-                ? error.message
-                : "bundled mesh validation failed"
-            }`,
-          );
-        }
-        return;
-      }
-      if (ticket !== sceneFileImportTicket) return;
-      if (
-        imported.kind === "scene" &&
-        encodeScene(toSnapshot(state)) !== sceneBaseline
-      ) {
-        ui.flashToast(
-          "Bundled meshes were stored, but the changed scene was left untouched",
-        );
-        return;
-      }
-    }
-    if (imported.kind === "scene") {
-      // decodeImportFile pre-validated the payload, so this load can't
-      // actually miss — the guard just keeps loadEncodedScene's contract
-      // local instead of trusting it at a distance.
-      if (await loadEncodedScene(imported.encoded))
-        ui.flashToast("Scene loaded");
-      return;
-    }
-    if (imported.kind === "timeline") {
-      if (imported.steps.length === 0) {
-        ui.flashToast("No usable keyframes in that file");
-        return;
-      }
-      if (
-        imported.assets !== undefined &&
-        JSON.stringify([timeline.seed, timeline.all()]) !== timelineBaseline
-      ) {
-        ui.flashToast(
-          "Bundled meshes were stored, but the changed timeline was left untouched",
-        );
-        return;
-      }
-      // An import is an authoring edit: like every onTimeline* handler it
-      // stops a running playback FIRST (a run resolves steps by index at
-      // leg time — swapping the sequence under it would desynchronize the
-      // show from what it's playing).
-      timelinePlayback.stop({ notify: true });
-      // Snapshot the outgoing timeline for the Undo toast below (the
-      // gallery delete-toast pattern): replaceAll is a wholesale swap, and
-      // the replaced sequence may hold the only copy of its scenes
-      // anywhere.
-      const prevSteps = timeline.all();
-      const prevSeed = timeline.seed;
-      timeline.replaceAll(imported.steps, imported.seed);
-      timelineEditor.refresh();
-      const n = timeline.size;
-      const count = `${n} keyframe${n === 1 ? "" : "s"}`;
-      if (prevSteps.length === 0) {
-        ui.flashToast(`Timeline imported — ${count}`);
-        return;
-      }
-      ui.flashToast(`Timeline replaced — ${count}`, {
-        label: "Undo",
-        onAction: () => {
-          // The undo is itself a timeline edit — same stop-first rule as
-          // the import above (a replay of the imported sequence may
-          // already be running by the time the toast is clicked).
-          timelinePlayback.stop({ notify: true });
-          timeline.replaceAll(prevSteps, prevSeed);
-          timelineEditor.refresh();
-        },
-      });
-      return;
-    }
-    if (imported.scenes.length === 0) {
-      ui.flashToast("No usable scenes in that file");
-      return;
-    }
-    drift.collectionChanges();
-    const added = collection.importScenes(imported.scenes);
-    if (added === 0) {
-      // Every entry was either already saved or (rarely) too old to survive
-      // a full collection's cap eviction — either way, nothing changed.
-      ui.flashToast("Nothing new to add from that file");
-      return;
-    }
-    ui.setCollectionCount(collection.size);
-    refreshScheduleSavedScenes();
-    ui.openGallery(collection.all());
-    ui.flashToast(
-      added === 1 ? "Imported 1 scene" : `Imported ${added} scenes`,
-    );
-  }
+      }),
+  });
 
   /**
    * Try `text` as a flam3/Apophysis `.flame` file — the fallback
@@ -6510,42 +5742,6 @@ async function main(): Promise<void> {
     }
   }
 
-  /** Keep the Hybrid schedule picker's AND the Xaos "Add system as
-   * isolated block" picker's Saved scenes groups tracking the collection
-   * — called at boot and after every collection mutation (save, delete,
-   * import), never per updateLabels tick (see ui.setScheduleSavedScenes /
-   * ui.setXaosAddSourceSavedScenes). One entries list, two independent
-   * pickers. */
-  function refreshScheduleSavedScenes(): void {
-    const entries = collection
-      .all()
-      .map((e) => ({ id: e.id, createdAt: e.createdAt }));
-    ui.setScheduleSavedScenes(entries);
-    ui.setXaosAddSourceSavedScenes(entries);
-  }
-
-  /** The one explicit Collection-promotion path, shared by the panel action
-   * and Evolution Lab's selected-node action. Lineage navigation/generation
-   * never calls it implicitly. */
-  function saveDocumentToCollection(
-    encoded = encodeScene(currentDocument()),
-  ): void {
-    const { gapMode, thumbnail } = thumbnails.picture();
-    drift.collectionChanges();
-    const entry = collection.add(
-      encoded,
-      thumbnail,
-      state.renderMode === "points" ? undefined : state.renderMode,
-      state.renderMode === "solid" ? sampledSolidStatus : undefined,
-    );
-    if (gapMode) {
-      thumbnails.note("collection", entry.id, gapMode, encoded);
-    }
-    ui.setCollectionCount(collection.size);
-    refreshScheduleSavedScenes();
-    ui.flashToast("Saved to collection");
-  }
-
   // Every simple scalar control (slider/select/checkbox bound to one state
   // field) shares the one pipeline in onScalarControl below, driven by
   // control-spec.ts's SCALAR_CONTROLS table. Its `view` guard replaces the
@@ -6566,22 +5762,6 @@ async function main(): Promise<void> {
   let describeSeed = 0;
   let describeIncludeLink = false;
 
-  /**
-   * A link to what is on screen. Built from CURRENT state rather than read off
-   * location.hash, which the autosave only writes on its 300ms debounce (so it
-   * can lag a just-made edit). origin + pathname drops any existing hash/query.
-   * currentDocument() includes camera + non-flat FourDPose: the link opens
-   * framed exactly as the sender sees it. It asks for the renderer on screen
-   * when the user wants that, and otherwise opens in Points.
-   */
-  const linkToScreen = (): { url: string; renderMode: RenderMode } => {
-    const renderMode = linkRenderer ? rendererShown() : "points";
-    const link = encodeLink({ scene: currentDocument(), renderMode });
-    return {
-      url: `${location.origin}${location.pathname}#${link}`,
-      renderMode,
-    };
-  };
   // The optional link is the SAME one Copy link makes, but a
   // multi-kilobyte #v1= hash is far past what a microblog post can carry,
   // so it SHORTENS through da.gd (shorten-url.ts; is.gd and v.gd refuse
@@ -6688,25 +5868,7 @@ async function main(): Promise<void> {
         state = removeTransform(state);
       });
     },
-    onUndo: () => editSession.undo(),
-    onRedo: () => editSession.redo(),
-    onPreset: (preset) => {
-      switchRenderMode("points");
-      applyEdit(() => {
-        // The whole document edit is presetLoadState's (preset-load.ts):
-        // the one definition the preset menu's morph marks judge too.
-        state = presetLoadState(state, preset);
-      }, "always");
-      // A preset authored for a specific renderer (the Flame optgroup)
-      // arms its render-mode hint AFTER applyEdit (which clears it); the
-      // arriving cloud consumes it — see applyCloudResult — so the showcase
-      // preset actually shows up in the renderer its menu group promises.
-      loadHints.armMode(PRESET_RENDER_HINTS[preset] ?? null);
-      // The saved view a preset is composed at (PRESET_VIEWS) replaces the
-      // arrival's auto-fit, and lands with the cloud for the same reason the
-      // mode hint does: its 4D slice normalizes against that cloud's bounds.
-      loadHints.armView(PRESET_VIEWS[preset] ?? null);
-    },
+    ...navigation.handlers,
     // The Hybrid schedule trio. Installs go through setSchedule (which
     // strips to the affine part and clamps depth), as ordinary undoable
     // document edits; the picker's own display re-syncs from the document
@@ -7094,80 +6256,9 @@ async function main(): Promise<void> {
       ui.setMotionClipFps(motionClip.rate);
       clipNotes.refresh();
     },
-
-    // Saved-scene collection. Save/copy act on the CURRENT document (the same
-    // encodeScene(currentDocument()) the autosave uses — camera and non-flat
-    // FourDPose included, so a loaded entry restores its framing); the thumbnail is a
-    // downsampled snapshot of what is actually showing — reachable in every
-    // render mode, so a save made from a flame/solid render captures the
-    // rendered frame and tags the entry with the mode it came from (loading
-    // it re-enters that renderer, and a drift-collection leg plays it there).
-    // During a render's first-frame gap the screen still shows the explorer
-    // (the sessions' first-frame gate), so the thumbnail honestly captures
-    // that instead — the tag stays the render's, which is what the save meant
-    // — and the late correction comes back once that render's first frame
-    // lands and re-photographs the entry, so the gap costs a briefly-wrong
-    // picture rather than a permanent one.
-    onSaveToCollection: () => saveDocumentToCollection(),
-    onOpenGallery: () => {
-      ui.openGallery(collection.all());
-    },
-    onDriftCollection: () => void drift.playCollection(),
+    ...libraryHandlers,
     ...timelineEditor.handlers,
-    onLoadFromCollection: (id) => {
-      const entry = collection.all().find((s) => s.id === id);
-      if (!entry) return; // deleted between render and click — nothing to load.
-      ui.closeGallery();
-      // A tagged entry re-enters the renderer it was saved from when its
-      // restored cloud lands — the preset-hint path. Armed only when the load
-      // actually applied (a corrupt entry must not leave a stale hint), and
-      // AFTER it: applyDecodedSnapshot clears the hint.
-      void loadEncodedScene(entry.encoded).then((loaded) => {
-        if (loaded && entry.mode) loadHints.armMode(entry.mode);
-      });
-    },
-    onDeleteFromCollection: (id) => {
-      // Snapshot the entry before removing it: the Undo toast's
-      // collection.restore(entry) needs the exact object back — id, encoded,
-      // thumbnail, createdAt, mode — and once it's gone from the collection
-      // there's nothing left to re-derive that from. A stale id (already
-      // gone — a double click, or a raced second delete) finds nothing and
-      // skips the whole thing; remove() would no-op too, but there's no
-      // point flashing an Undo for a delete that didn't actually happen.
-      const entry = collection.all().find((s) => s.id === id);
-      if (!entry) return;
-      drift.collectionChanges();
-      collection.remove(id);
-      ui.setCollectionCount(collection.size);
-      refreshScheduleSavedScenes();
-      ui.renderGallery(collection.all()); // refresh the still-open modal in place.
-      ui.flashToast("Deleted from collection", {
-        label: "Undo",
-        onAction: () => {
-          drift.collectionChanges();
-          collection.restore(entry);
-          ui.setCollectionCount(collection.size);
-          refreshScheduleSavedScenes();
-          // Same refresh as the delete above — consistent whether the
-          // gallery modal is currently open or closed.
-          ui.renderGallery(collection.all());
-        },
-      });
-    },
-    onCopyLink: () => {
-      if (sceneHasCustomMeshes(currentDocument())) {
-        ui.flashToast("Local mesh scenes cannot be copied as links yet");
-        return;
-      }
-      const { url, renderMode } = linkToScreen();
-      const copied =
-        renderMode === "points"
-          ? "Link copied"
-          : `Link copied. It opens in ${RENDERER_NAMES[renderMode]}.`;
-      void copyToClipboard(url).then((ok) =>
-        ui.flashToast(ok ? copied : "Couldn't copy the link"),
-      );
-    },
+
     onDescribeOpen: () => {
       describeSeed = Math.floor(Math.random() * 0x7fffffff);
       describeIncludeLink = false;
@@ -7195,33 +6286,7 @@ async function main(): Promise<void> {
       if (!includeLink) describeLinkHold = null;
       refreshDescribeText();
     },
-    // The file counterpart of Copy link: the SAME document bytes — camera +
-    // non-flat FourDPose included — wrapped in the JSON file envelope instead
-    // of a URL, for keeping scenes where a link doesn't fit (archives, email
-    // attachments, version control). Asset-free documents retain the exact v1
-    // envelope; local meshes select v2 and carry each canonical source once.
-    onSaveSceneFile: () => {
-      const document = currentDocument();
-      const encoded = encodeScene(document);
-      const stamp = Date.now();
-      void portableManifestForEncodedScenes([encoded])
-        .then((assets) => {
-          const text = encodeSceneFile(encoded, stamp, assets);
-          assertPortableExportSize(text);
-          downloadBlob(
-            new Blob([text], { type: "application/json" }),
-            `fractal-scene-${stamp}.json`,
-          );
-          ui.flashToast("Scene file saved");
-        })
-        .catch((error: unknown) =>
-          ui.flashToast(
-            `Scene file not saved: ${
-              error instanceof Error ? error.message : "mesh export failed"
-            }`,
-          ),
-        );
-    },
+
     // flam3/Apophysis interop: the system's XY shadow as a .flame file
     // (flame-file.ts; docs/flame-interop.md). Projection compromises — 3D/4D
     // structure, x/y-axis kaleidoscopes — surface exactly like the import
@@ -7247,73 +6312,7 @@ async function main(): Promise<void> {
       );
       ui.flashToast(`Flame file saved${flameNotesSuffix("export", warnings)}`);
     },
-    // The collection's escape hatch from this browser profile:
-    // everything the gallery holds — encoded scenes, mode tags, thumbnails —
-    // as one JSON backup file importSceneFile can merge back anywhere.
-    onExportCollection: () => {
-      // The button disables at zero, but guard the race anyway (a delete
-      // landing between the last count sync and this click).
-      if (collection.size === 0) return;
-      const scenes = collection.all();
-      const stamp = Date.now();
-      void portableManifestForEncodedScenes(
-        scenes.map((entry) => entry.encoded),
-      )
-        .then((assets) => {
-          const text = encodeCollectionFile(scenes, stamp, assets);
-          assertPortableExportSize(text);
-          downloadBlob(
-            new Blob([text], { type: "application/json" }),
-            `fractal-collection-${stamp}.json`,
-          );
-          const n = scenes.length;
-          ui.flashToast(n === 1 ? "Exported 1 scene" : `Exported ${n} scenes`);
-        })
-        .catch((error: unknown) =>
-          ui.flashToast(
-            `Collection not exported: ${
-              error instanceof Error ? error.message : "mesh export failed"
-            }`,
-          ),
-        );
-    },
-    // The timeline's own escape hatch — the collection backup's exact pattern
-    // one section over: the authored sequence (steps, timings, render-mode
-    // tags) PLUS its determinism seed, as one JSON file the shared import
-    // sink restores anywhere. Carrying the seed means the restored timeline
-    // replays — and video-exports — the same morphs, not just the same
-    // scenes.
-    onExportTimeline: () => {
-      // The button disables at zero, but guard the race anyway (an edit
-      // landing between the last renderTimeline sync and this click).
-      if (timeline.size === 0) return;
-      const steps = timeline.all();
-      const seed = timeline.seed;
-      const stamp = Date.now();
-      void portableManifestForEncodedScenes(steps.map((step) => step.encoded))
-        .then((assets) => {
-          const text = encodeTimelineFile(steps, seed, stamp, assets);
-          assertPortableExportSize(text);
-          downloadBlob(
-            new Blob([text], { type: "application/json" }),
-            `fractal-timeline-${stamp}.json`,
-          );
-          const n = steps.length;
-          ui.flashToast(
-            n === 1 ? "Exported 1 keyframe" : `Exported ${n} keyframes`,
-          );
-        })
-        .catch((error: unknown) =>
-          ui.flashToast(
-            `Timeline not exported: ${
-              error instanceof Error ? error.message : "mesh export failed"
-            }`,
-          ),
-        );
-    },
-    onImportFile: (file) => {
-      void importSceneFile(file);
-    },
+
     onSavePng: () => void still.save(),
     onExportCancel: () => {
       exportProgress.requestCancel();
@@ -7634,10 +6633,7 @@ async function main(): Promise<void> {
       updateViewerPrefs({ lightMarkers: checked });
       lightGuides.setOverRenders(checked);
     },
-    onLinkRendererToggle: (checked) => {
-      linkRenderer = checked;
-      updateViewerPrefs({ linkRenderer: checked });
-    },
+
     onSurfacePreviewToggle: (checked) => {
       surfaceFrames.previews = checked;
       updateViewerPrefs({ surfacePreview: checked });
@@ -7881,27 +6877,7 @@ async function main(): Promise<void> {
   // waits for the boot probe. Chrome's graphics process is often not up yet on
   // a fresh page, and an entry that does not know opens Surface on the slower
   // engine and refuses Glass.
-  const isolationHandoff = consumeIsolationHandoff();
-  if (opened?.fromAddress) {
-    openedLink.open(
-      opened.renderMode,
-      opened.scene.camera && isolationHandoff?.viewHeld !== false
-        ? cameraPose()
-        : null,
-    );
-  }
-  const asksFor = openedLink.asksFor;
-  if (isolationHandoff)
-    ({ surfaceFitOwed: surfaceSession.fitOwed } = isolationHandoff);
-  if (isolationHandoff && isolationHandoff.renderMode !== "points") {
-    enterLoadedRenderMode(isolationHandoff.renderMode);
-  } else if (asksFor !== "points") {
-    void bootProbe.then(() => {
-      if (openedLink.asksFor === asksFor) {
-        enterLoadedRenderMode(asksFor, saved?.camera !== undefined);
-      }
-    });
-  }
+  navigation.boot(opened, consumeIsolationHandoff(), bootProbe);
 
   // Drift and timeline playback are unavailable under reduced motion — no
   // motion means no show: both toggles disable themselves with an explanation
@@ -8321,18 +7297,7 @@ async function main(): Promise<void> {
   // for isolation).
   registerServiceWorker({
     onUpdateAvailable: showUpdateBanner,
-    onBeforeIsolationReload: async () => {
-      while (loadHints.owed || surfaceSession.opening) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      cameraTween.finish();
-      editSession.flush();
-      saveIsolationHandoff({
-        renderMode: state.renderMode,
-        surfaceFitOwed: surfaceSession.fitOwed,
-        viewHeld: openedLink.holdsView,
-      });
-    },
+    onBeforeIsolationReload: navigation.beforeReload,
   });
 
   if (new URLSearchParams(window.location.search).has("backdropstate")) {

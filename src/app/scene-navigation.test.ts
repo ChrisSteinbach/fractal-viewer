@@ -1,0 +1,112 @@
+import { createSceneNavigation, type NavigationDeps } from "./scene-navigation";
+import { PendingLoadHints } from "./load-hints";
+import { OpenedLink } from "./opened-link";
+import { initialState } from "./state";
+import { encodeLink, toSnapshot } from "./persist";
+import type { CameraPose } from "./orbit";
+function setup() {
+  let state = initialState(false);
+  const camera: CameraPose = { target: [0, 0, 0], radius: 7, phi: 1, theta: 2 };
+  const scene = { ...toSnapshot(state), camera };
+  const app = {
+    state: () => state,
+    replace: (s) => {
+      state = s;
+    },
+    ui: { flashToast: vi.fn() },
+    loadHints: new PendingLoadHints(() => 1),
+    openedLink: new OpenedLink(vi.fn()),
+    surfaceSession: { opening: false, fitOwed: true },
+    currentDocument: () => scene,
+    rendererShown: () => state.renderMode,
+    cameraPose: () => camera,
+    applyCameraPose: vi.fn(),
+    applyFourDPose: vi.fn(),
+    bounds4: () => null,
+    middle: () => [0, 0, 0, 0],
+    finishCamera: vi.fn(),
+    pushCamera: vi.fn(),
+    switchRenderMode: vi.fn(),
+    goOnWithoutPicture: vi.fn(),
+    stopShows: vi.fn(),
+    editSession: { flush: vi.fn(), undo: vi.fn(), redo: vi.fn() },
+    applyEdit: (fn) => fn(),
+    loadSceneSnapshot: vi.fn(async () => true),
+    copyToClipboard: vi.fn(async () => true),
+    baseUrl: () => "https://example.org/",
+    addressKey: () => undefined,
+    linkRenderer: false,
+    savePreference: vi.fn(),
+    wait: vi.fn(async () => {
+      app.loadHints.clearAll();
+    }),
+    saveHandoff: vi.fn(),
+  } satisfies NavigationDeps;
+  return { app, nav: createSceneNavigation(app), scene };
+}
+it("a link with an authored camera waits for the boot probe and keeps its framing", async () => {
+  const { nav, app, scene } = setup();
+  nav.boot(
+    { fromAddress: true, scene, renderMode: "surface" },
+    null,
+    Promise.resolve(),
+  );
+  expect(app.switchRenderMode).not.toHaveBeenCalled();
+  expect(app.openedLink.holdsView).toBe(true);
+  await Promise.resolve();
+  expect(app.switchRenderMode).toHaveBeenCalledWith("surface", {
+    by: "link",
+    tip: null,
+  });
+  expect(app.surfaceSession.fitOwed).toBe(false);
+});
+it("a new scene supersedes a pending link renderer", async () => {
+  const { nav, app, scene } = setup();
+  nav.boot(
+    { fromAddress: true, scene, renderMode: "surface" },
+    null,
+    Promise.resolve(),
+  );
+  app.openedLink.close();
+  await Promise.resolve();
+  expect(app.switchRenderMode).not.toHaveBeenCalled();
+});
+it("a reload preserves a hand-moved link view and the renderer used before reload", () => {
+  const { nav, app, scene } = setup();
+  nav.boot(
+    { fromAddress: true, scene, renderMode: "surface" },
+    { viewHeld: false, renderMode: "flame", surfaceFitOwed: true },
+    Promise.resolve(),
+  );
+  expect(app.openedLink.holdsView).toBe(false);
+  expect(app.finishCamera).toHaveBeenCalledBefore(app.pushCamera);
+  expect(app.pushCamera).toHaveBeenCalledBefore(app.switchRenderMode);
+  expect(app.switchRenderMode).toHaveBeenCalledWith("flame", null);
+});
+it("waits for the owed landing and flushes before handing off", async () => {
+  const { app, nav } = setup();
+  app.loadHints.clearAll();
+  app.loadHints.willLand("load", true);
+  await nav.beforeReload();
+  expect(app.wait).toHaveBeenCalledBefore(app.finishCamera);
+  expect(app.editSession.flush).toHaveBeenCalledBefore(app.saveHandoff);
+});
+it("does not arm a renderer or park a camera after a refused link", async () => {
+  const { app, nav, scene } = setup();
+  app.loadSceneSnapshot.mockResolvedValue(false);
+  nav.follow("#" + encodeLink({ scene, renderMode: "solid" }));
+  await Promise.resolve();
+  expect(app.stopShows).toHaveBeenCalledBefore(app.loadSceneSnapshot);
+  expect(app.loadHints.mode).toBeNull();
+  expect(app.openedLink.holdsView).toBe(false);
+});
+it("including a renderer changes only the link", () => {
+  const { app, nav, scene } = setup();
+  app.state().renderMode = "solid";
+  expect(nav.linkToScreen().renderMode).toBe("points");
+  nav.handlers.onLinkRendererToggle(true);
+  expect(nav.linkToScreen().url).toBe(
+    "https://example.org/#" + encodeLink({ scene, renderMode: "solid" }),
+  );
+  expect(app.savePreference).toHaveBeenCalledWith(true);
+});
