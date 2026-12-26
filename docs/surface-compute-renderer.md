@@ -1028,7 +1028,7 @@ stands unchanged.
 
 ### Presentation and routing
 
-`scene.ts` presents frames as a DataTexture through the shared surface blit
+`surface-scene-capture.ts` presents frames as a DataTexture through the shared surface blit
 (the one WebGL canvas — capture/recorder unchanged) and assembles specs with
 uniform-exact camera/eps/tier quantities (acceptance eps stays native-height
 — the tier-pinned acceptance rule). `surface-session.ts` routes to it and
@@ -1270,7 +1270,7 @@ of headroom still exports in ~144 MB pieces (~176 MB before the ray state's
 staging twin went away; the 4M-ray cap itself is unchanged — it was chosen
 against the watchdog and the allocator, not against the byte count).
 
-`scene.ts`'s `captureSurfaceComputeFrame` traces the export as full-width
+`surface-scene-capture.ts`'s `captureSurfaceComputeFrame` traces the export as full-width
 BANDS. Every band's spec is assembled in ONE synchronous span, because a
 tiled export must outlive an auto-orbit/drift camera move — this is the
 compute answer to the WebGL drain's frozen-uniforms approach. Each band is a
@@ -2653,7 +2653,7 @@ before either export, so the arms differ only in their ray cap.
 `SurfaceComputeFrameSpec` grows an optional `bgShape` — the same
 optional/required split as `bgOffset`/`bgExtent`: absent defaults to
 `{kind: "linear"}`, so gpu-bench's spec literals compile unchanged.
-`scene.ts`'s `surfaceComputeFrameSpecAt` derives it from the live
+`surface-scene-compute.ts`'s `surfaceComputeFrameSpecAt` derives it from the live
 `backdropShape` field and, for `"radial"`, computes `scale` via
 `backgroundRadialScale` of `bgExtent` — the FULL image `bgOffset`/
 `bgExtent` already name, NOT of this call's own `width`/`height`. That

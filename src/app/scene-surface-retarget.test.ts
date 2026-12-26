@@ -1,3 +1,4 @@
+import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { buildBulbDE } from "../fractal/bulb-de";
 import { buildEscapeDE } from "../fractal/escape-de";
@@ -26,7 +27,7 @@ import { buildSurfaceDE } from "../fractal/surface-de";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import type { SurfaceGrid } from "../fractal/surface-grid";
 import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
-import { FractalScene } from "./scene";
+import type { FractalScene } from "./scene";
 import { createSurfaceMaterial } from "./surface-material";
 import { createSurfaceMaterial4 } from "./surface-material-4d";
 
@@ -51,7 +52,7 @@ function bareScene() {
   const governor = { reset: vi.fn() };
   const evidence = { reset: vi.fn() };
   const flush = vi.fn();
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const fields: Record<string, unknown> = {
     surfaceMaterial: material,
     surfaceMaterial4: material4,
@@ -75,7 +76,7 @@ function bareScene() {
     renderNeeded: false,
   };
   for (const [key, value] of Object.entries(fields)) {
-    Reflect.set(scene, key, value);
+    Reflect.set(key in scene["surface"] ? scene["surface"] : scene, key, value);
   }
   return { scene, material, material4, governor, evidence, flush };
 }
@@ -93,7 +94,10 @@ function placement(scene: FractalScene): Record<string, unknown> {
       "surfaceSlowestSigma",
       "surfaceFullMaxDepth",
       "surfaceDeFoldClass",
-    ].map((key) => [key, Reflect.get(scene, key)]),
+    ].map((key) => [
+      key,
+      Reflect.get(key in scene["surface"] ? scene["surface"] : scene, key),
+    ]),
   );
 }
 
@@ -138,8 +142,8 @@ describe("FractalScene 3D Surface retarget", () => {
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
     scene.setSurfaceSystem(from, colors, traps);
-    Reflect.set(scene, "surfacePreviewPxCostMs", 0.02);
-    Reflect.set(scene, "surfaceFullPxCostMs", 0.5);
+    Reflect.set(scene["surface"], "surfacePreviewPxCostMs", 0.02);
+    Reflect.set(scene["surface"], "surfaceFullPxCostMs", 0.5);
     Reflect.set(scene, "renderNeeded", false);
     governor.reset.mockClear();
     evidence.reset.mockClear();
@@ -150,9 +154,9 @@ describe("FractalScene 3D Surface retarget", () => {
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
-    expect(Reflect.get(scene, "surfacePreviewPxCostMs")).toBe(0.02);
+    expect(Reflect.get(scene["surface"], "surfacePreviewPxCostMs")).toBe(0.02);
     // The completed full frame priced a system that is gone.
-    expect(Reflect.get(scene, "surfaceFullPxCostMs")).toBeNull();
+    expect(Reflect.get(scene["surface"], "surfaceFullPxCostMs")).toBeNull();
     expect(scene.needsRender).toBe(true);
   });
 
@@ -168,10 +172,10 @@ describe("FractalScene 3D Surface retarget", () => {
     expect(scene.retargetSurfaceSystem(folds, foldColors, [])).toMatch(
       /descent core/,
     );
-    Reflect.set(scene, "surfaceComputeActive", true);
+    Reflect.set(scene["surface"], "surfaceComputeActive", true);
     expect(scene.retargetSurfaceSystem(to, colors, traps)).toMatch(/compute/);
-    Reflect.set(scene, "surfaceComputeActive", false);
-    Reflect.set(scene, "activeSurfaceMaterial", material4);
+    Reflect.set(scene["surface"], "surfaceComputeActive", false);
+    Reflect.set(scene["surface"], "activeSurfaceMaterial", material4);
     expect(scene.retargetSurfaceSystem(to, colors, traps)).toMatch(
       /not installed on this tracer/,
     );
@@ -317,7 +321,9 @@ describe("FractalScene forward-orbit Surface retarget", () => {
     ).toBeNull();
 
     expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
-    expect(Reflect.get(retargeted.scene, "surfaceShapeTrap")).toBe(moved);
+    expect(Reflect.get(retargeted.scene["surface"], "surfaceShapeTrap")).toBe(
+      moved,
+    );
     expect(retargeted.governor.reset).not.toHaveBeenCalled();
     // A Mandelbulb is another arm of the same material: refused.
     expect(
@@ -449,7 +455,11 @@ describe("FractalScene Surface installs after a 4D session", () => {
       const fresh = bareScene();
       install(fresh.scene);
       const after4D = bareScene();
-      Reflect.set(after4D.scene, "activeSurfaceMaterial", after4D.material4);
+      Reflect.set(
+        after4D.scene["surface"],
+        "activeSurfaceMaterial",
+        after4D.material4,
+      );
 
       install(after4D.scene);
 
@@ -485,7 +495,7 @@ describe("FractalScene compute Surface retarget", () => {
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
     scene.enterSurfaceComputeSession(from, false, true);
-    Reflect.set(scene, "surfacePreviewPxCostMs", 0.02);
+    Reflect.set(scene["surface"], "surfacePreviewPxCostMs", 0.02);
     Reflect.set(scene, "renderNeeded", false);
     governor.reset.mockClear();
     evidence.reset.mockClear();
@@ -496,7 +506,7 @@ describe("FractalScene compute Surface retarget", () => {
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
-    expect(Reflect.get(scene, "surfacePreviewPxCostMs")).toBe(0.02);
+    expect(Reflect.get(scene["surface"], "surfacePreviewPxCostMs")).toBe(0.02);
     expect(scene.needsRender).toBe(true);
   });
 
@@ -520,7 +530,9 @@ describe("FractalScene compute Surface retarget", () => {
     });
 
     expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
-    expect(Reflect.get(retargeted.scene, "surfaceGroundBall")).toBeNull();
+    expect(
+      Reflect.get(retargeted.scene["surface"], "surfaceGroundBall"),
+    ).toBeNull();
   });
 
   it("places a forward orbit on its marching ball and never balloons it", () => {
@@ -533,7 +545,9 @@ describe("FractalScene compute Surface retarget", () => {
     retargeted.scene.retargetSurfaceComputeSystem({ kind: "bulb", de });
 
     expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
-    expect(Reflect.get(retargeted.scene, "surfaceBalloonBall")).toBeNull();
+    expect(
+      Reflect.get(retargeted.scene["surface"], "surfaceBalloonBall"),
+    ).toBeNull();
   });
 
   it.each([
@@ -602,8 +616,8 @@ describe("FractalScene Surface leg placement", () => {
 
     scene.setSurfaceLegPlacement(ball);
 
-    expect(Reflect.get(scene, "surfaceFocusBall")).toEqual(ball);
-    expect(Reflect.get(scene, "surfaceBalloonBall")).toEqual(ball);
+    expect(Reflect.get(scene["surface"], "surfaceFocusBall")).toEqual(ball);
+    expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toEqual(ball);
     expect(material.uniforms.uGroundBallR.value).toBe(2.5);
     expect(
       (
@@ -618,9 +632,9 @@ describe("FractalScene Surface leg placement", () => {
 
     scene.setSurfaceLegPlacement({ center: [0, 0, 0], radius: 3 });
 
-    expect(Reflect.get(scene, "surfaceBalloonBall")).toBeNull();
-    expect(Reflect.get(scene, "surfaceGroundBall")).toBeNull();
-    expect(Reflect.get(scene, "surfaceFocusBall")).toEqual({
+    expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toBeNull();
+    expect(Reflect.get(scene["surface"], "surfaceGroundBall")).toBeNull();
+    expect(Reflect.get(scene["surface"], "surfaceFocusBall")).toEqual({
       center: [0, 0, 0],
       radius: 3,
     });

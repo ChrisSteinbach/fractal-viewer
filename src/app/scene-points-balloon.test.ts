@@ -1,5 +1,7 @@
+import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
-import { BALLOON_ECHO_VERTEX, FractalScene } from "./scene";
+import type { FractalScene } from "./scene";
+import { BALLOON_ECHO_VERTEX } from "./scene";
 import { BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
 import { projectedOrigin4 } from "../fractal/project4";
 import type { SurfaceBall } from "../fractal/surface-de";
@@ -17,7 +19,7 @@ function sceneWithoutRenderer(
   voxelUniforms: Record<string, TestUniform>;
   setAttribute: ReturnType<typeof vi.fn>;
 } {
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const uniforms: Record<string, TestUniform> = {
     uEchoUsePalette: { value: usePalette },
     uEchoPalette: { value: null },
@@ -28,15 +30,17 @@ function sceneWithoutRenderer(
   Reflect.set(scene, "balloonPaletteEnabled", usePalette > 0);
   Reflect.set(scene, "balloonPaletteLUTVersion", 0);
   Reflect.set(scene, "balloonEchoEnabled", enabled);
-  Reflect.set(scene, "surfaceBalloonOn", false);
+  Reflect.set(scene["surface"], "surfaceBalloonOn", false);
   Reflect.set(scene, "renderNeeded", false);
   Reflect.set(scene, "pointGeometry", { setAttribute });
   const surfaceUniforms = {
     uBalloonColorLUT: { value: null },
     uBalloonPaletteEnabled: { value: 0 },
   };
-  Reflect.set(scene, "surfaceMaterial", { uniforms: surfaceUniforms });
-  Reflect.set(scene, "surfaceMaterial4", {
+  Reflect.set(scene["surface"], "surfaceMaterial", {
+    uniforms: surfaceUniforms,
+  });
+  Reflect.set(scene["surface"], "surfaceMaterial4", {
     uniforms: {
       uBalloonColorLUT: { value: null },
       uBalloonPaletteEnabled: { value: 0 },
@@ -176,7 +180,7 @@ describe("the one Balloon sphere over landed geometry", () => {
   const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
   function uploadScene(enabled = true) {
-    const scene = Object.create(FractalScene.prototype) as FractalScene;
+    const scene = sceneWithSurface();
     const uniforms = {
       uEchoCenter: { value: new THREE.Vector3() },
       uEchoR: { value: 0 },

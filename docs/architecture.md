@@ -516,7 +516,7 @@ radius-proportional near plane. The optional `fov`/`infiniteZoom` pose fields
 travel with saved views and timeline camera glides; legacy poses omit them and
 retain the 60° contract.
 
-Analytic Surface is the detail-generating consumer. `scene.ts` retains each
+Analytic Surface is the detail-generating consumer. `surface-scene.ts` retains each
 3D/4D session's unmagnified maximum depth plus its slowest certified IFS
 contraction, then derives a live full-tier depth from lens magnification for
 both WebGL and WebGPU. Forward escape/bulb paths add one step per octave; all
@@ -892,9 +892,7 @@ not another accumulation channel. The payload audit and the condition for ever
 reopening that decision are recorded in
 `docs/solid-voxel-payload-decision.md`.
 
-`voxel-material.ts` is the GPU side — a Three.js GLSL3 `ShaderMaterial` (one
-of four places Three.js appears in the shipped app, alongside `scene.ts`,
-`interactions.ts`, and the surface render's own `surface-material.ts`, below)
+`voxel-material.ts` is the GPU side — a Three.js GLSL3 `ShaderMaterial`
 that raymarches the volume behind a full-screen quad:
 reconstruct each pixel's camera ray, intersect the grid's box, sample one
 dithered **fixed lattice** until packed trilinear density crosses the strict

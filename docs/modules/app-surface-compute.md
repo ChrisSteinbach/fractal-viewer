@@ -207,7 +207,7 @@ they say more.
   driver (SwiftShader has no adapter), 3D and 4D: one session per block,
   one swap per leg frame, the landing on the arrival's own system. A
   system EDIT still re-enters.
-  scene.ts presents frames as a DataTexture through the shared surface
+  surface-scene-capture.ts presents frames as a DataTexture through the shared surface
   blit; `surface-session.ts` routes it. Where a fragment arm exists,
   fallback is one-way — create failure or device loss re-enters the
   untouched WebGL path (`?surfacegl` forces it); compute-only routes exit

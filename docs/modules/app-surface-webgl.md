@@ -9,6 +9,31 @@ and measured records live in this file and the module's own header.
 Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
+- `surface-scene.ts` — one Surface owner per canvas. The host supplies the
+  renderer and camera, live viewport and scene inputs, centered capture
+  and overlay drawing. The operations below use the same typed receiver.
+  Only a background change with a retained layer, its trace background
+  and no traced lighting can repaint without retracing.
+- `surface-scene-systems.ts` installs and retargets the 3D and 4D materials.
+  Grid tickets expire on replacement. Changing a live view and delivering a
+  grid both respect the capture hold.
+- `surface-scene-compute.ts` places the compute systems and builds the
+  camera, focus and frame inputs. `surface-scene-core.ts` shares depth
+  budgets, background snapshots and the final composite between engines.
+- `surface-scene-job.ts` defines the strip job, budgets, target storage and
+  diagnostics. `surface-scene-policy.ts` decides when a drained queue may
+  present, counts only completed pixels and prevents a lost context from
+  publishing a census. Tested without a renderer.
+- `surface-scene-pump.ts` drives every WebGL trace through the same bounded
+  submissions and fence accounting. Capture drains differ in how they wait.
+  A present owes a refill even if the next tick misses another deadline.
+- `surface-scene-preview.ts` owns the cost evidence, preview passes and
+  progress. `surface-scene-settle.ts` probes the program, accumulates
+  complete passes and retains the picture and ray census.
+- `surface-scene-capture.ts` presents compute frames and saves both engines.
+  A centered capture lifts the live picture and restores it on exit, including
+  cancellation. Existing scene tests use the real Surface owner with a test
+  camera and renderer through `scene-surface.fixture.ts`.
 - `render-tier.ts` — surface-mode interaction tier: invalidated
   frames trace a cheap preview into an offscreen target at an adaptive
   (scale, depth) rung picked from measured trace cost
@@ -79,7 +104,7 @@ they say more.
   predicted cost.
   THE EVIDENCE CHAIN: the price starts
   at a class-pessimistic ms/px, RATCHETS up as the job's own measurements
-  reveal worse pixels, and chains across job re-arms via scene.ts. A
+  reveal worse pixels, and chains across job re-arms via surface-scene-preview.ts. A
   COMPLETED job's whole-frame observation REPLACES the floor in BOTH
   directions (x10 tier-gap safety) — down matters, or a measured-cheap
   fold system stays pinned at class-floor micro-strips whose readback
@@ -349,7 +374,7 @@ they say more.
   for value.
   Rotor + w-slice are LIVE per-frame view uniforms (`setSurfaceView4`),
   unlike Flame/Solid's settled-restart worker contract — the slider is normalized
-  rotated-w, and `scene.ts`'s `setSurface4View` converts it to the
+  rotated-w, and `surface-scene-systems.ts`'s `setSurface4View` converts it to the
   tracer's world `uW0` through `wSupport`, measured from the slice anchor's
   rotated w (`FourDView.sliceAnchor`), so one slider
   position is one hyperplane across every mode; 24-map cap matching 3D's —

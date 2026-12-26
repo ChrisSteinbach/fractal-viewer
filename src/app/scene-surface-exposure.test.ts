@@ -1,6 +1,6 @@
+import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
-import { FractalScene } from "./scene";
 import { encodeSurfaceComputeHdr } from "./surface-compute";
 import { createSurfaceBlitMaterial } from "./surface-material";
 
@@ -9,7 +9,7 @@ const BRIGHTER = resolveSurfaceExposure(1);
 /** A scene showing Surface, whose blit pass records what it was given instead
  * of drawing. */
 function surfaceScene() {
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const material = createSurfaceBlitMaterial(new THREE.Texture());
   const drawn: { source: number; data: unknown; gain: number }[] = [];
   const stubs = {
@@ -41,7 +41,11 @@ function surfaceScene() {
     renderNeeded: false,
   };
   for (const [name, value] of Object.entries(stubs)) {
-    Reflect.set(scene, name, value);
+    Reflect.set(
+      name in scene["surface"] ? scene["surface"] : scene,
+      name,
+      value,
+    );
   }
   return { scene, drawn };
 }
