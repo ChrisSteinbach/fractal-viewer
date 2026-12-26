@@ -1866,7 +1866,7 @@ TV 0.00523), keeping the real emitter prefix and appended plan live together.
 
 ## Save-PNG readiness
 
-`main.ts` decides, for each render mode, what a Save-PNG press is allowed to
+`still-export.ts` decides, for each render mode, what a Save-PNG press is allowed to
 capture and when. The rule is simple to state and was not always followed:
 Save-PNG's arm is the render mode's, full stop. A render that has not
 produced its picture yet is waited for behind the export modal

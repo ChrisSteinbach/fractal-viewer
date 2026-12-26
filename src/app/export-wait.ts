@@ -5,7 +5,7 @@
  * Extracted from main.ts on the `export-progress.ts` precedent — that
  * module is the same feature's other half, the modal's timing policy,
  * already DOM-free and tested; this one is the wait that modal discloses.
- * main.ts's `planPngExport` arms spread {@link
+ * still-export.ts's `planPngExport` arms spread {@link
  * ExportWaitPolicy.planRenderWait}'s result into their plans, and
  * contribute nothing of their own to the rules here — which is the point:
  * the policy is order-sensitive (the ties-go-to-budget re-check, the
@@ -71,7 +71,7 @@ export interface ExportWaitDeps {
   notifyRenderSignal: () => void;
 }
 
-/** The wait half of a Save-PNG plan: what main.ts's `planPngExport` arms
+/** The wait half of a Save-PNG plan: what still-export.ts's `planPngExport` arms
  * spread into their `PngExportPlan`. `awaitReady` blocks until the mode's
  * own render IS the picture the capture will read, resolving null when it
  * is (a cancel resolves null too — `run.cancelled` is the caller's to
@@ -138,7 +138,7 @@ export function createExportWait(deps: ExportWaitDeps): ExportWaitPolicy {
    * capture.
    *
    * {@link planRenderWait} is the only reader, which is the point of it
-   * being a predicate: no arm of main.ts's `planPngExport` restates the
+   * being a predicate: no arm of still-export.ts's `planPngExport` restates the
    * rule, so no future arm can offer the action by copying its neighbour.
    */
   function renderExportOffersEarlySave(mode: ExportWaitMode): boolean {
@@ -223,7 +223,7 @@ export function createExportWait(deps: ExportWaitDeps): ExportWaitPolicy {
    *
    * Built here rather than arm by arm so that "which modes offer the
    * early save" is one predicate consulted in one place: an arm of
-   * main.ts's `planPngExport` asks for its mode's wait and receives
+   * still-export.ts's `planPngExport` asks for its mode's wait and receives
    * whatever affordances that mode has earned, and cannot spell out a
    * different answer. `taken` is settled from the world at the moment the
    * wait resolves — a `"deliver"` stop that the finished render beat to
@@ -240,7 +240,7 @@ export function createExportWait(deps: ExportWaitDeps): ExportWaitPolicy {
         label: EXPORT_SAVE_EARLY_LABEL,
         // The wait is parked on nothing but render signals, and the next
         // one can be a whole accumulation chunk away — the same reason
-        // main.ts's savePng Cancel wakes it.
+        // still-export.ts's Cancel wakes it.
         onDeliver: deps.notifyRenderSignal,
         taken: () => early,
       },

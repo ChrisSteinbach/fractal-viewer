@@ -40,7 +40,6 @@ import {
 import {
   buildColors,
   buildColors4,
-  dimColorsExcept,
   fourDColorNeedsAttribute,
   W_SIDE_PALETTES,
 } from "../fractal/color";
@@ -192,7 +191,7 @@ import {
 } from "./orbit";
 import { FOUR_D_SLICE_WIDTH } from "./points-look";
 import { pointsPicture } from "./points-picture";
-import { type ExportImage, FractalScene } from "./scene";
+import { FractalScene } from "./scene";
 import { attachInteractions } from "./interactions";
 import { registerServiceWorker } from "./register-sw";
 import {
@@ -248,11 +247,12 @@ import {
   hydrateCustomMeshIds,
   hydrateSceneCustomMeshes,
 } from "./custom-mesh-hydrator";
+import { createExportProgress } from "./export-progress";
 import {
-  EXPORT_MODAL_SLOW_PREDICTION_MS,
-  createExportProgress,
-} from "./export-progress";
-import type { ExportRun } from "./export-progress";
+  createStillExport,
+  nextPaint,
+  type PngExportPlan,
+} from "./still-export";
 import { createExportWait } from "./export-wait";
 import {
   beginSampledSolidStatus,
@@ -260,8 +260,6 @@ import {
   progressSampledSolidStatus,
   resolveSampledSolidResolution,
   restartSampledSolidStatus,
-  sampledSolidFileTag,
-  sampledSolidSnapshotText,
   sampledSolidStatusText,
   type SampledSolidStatus,
 } from "./solid-render-status";
@@ -271,7 +269,7 @@ import { OpenedLink } from "./opened-link";
 import { LruMap } from "./lru-map";
 import { RenderSession } from "./render-session";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
-import { SurfaceCaptureCostError } from "./capture-cost";
+
 import { ClipNotes } from "./clip-notes";
 import { downloadBlob } from "./download";
 import { ClipMaker } from "./offline-export";
@@ -372,7 +370,7 @@ import {
   CameraTween,
   fourDFramingBounds,
 } from "./camera-tween";
-import { BuildReplay, SPOTLIGHT_DIM } from "./build-replay";
+import { createBuildShowcase } from "./build-showcase";
 import { MorphTween, MORPH_TWEEN_MS, type MorphSample } from "./morph-tween";
 import {
   BackgroundTween,
@@ -380,25 +378,10 @@ import {
   resolveBackground,
 } from "./background";
 import type { BackgroundGradient } from "./background";
-import {
-  inheritedMotionSpeed,
-  replacedKeyframeCopy,
-  surfaceMotionKeyframe,
-  TIMELINE_CAP,
-  timelineDurationMs,
-  TimelineStore,
-  type TimelineStepContent,
-} from "./timeline";
+import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
+import { createTimelineEditor } from "./timeline-editor";
 import { TimelinePlayer } from "./timeline-player";
-import {
-  dropStaleThumbnailPatches,
-  recordThumbnailPatch,
-  resolveThumbnailPatches,
-} from "./thumbnail-patch";
-import type {
-  PendingThumbnailPatch,
-  ThumbnailPatchStore,
-} from "./thumbnail-patch";
+import { createThumbnails } from "./thumbnail-patch";
 import type { MorphSystem } from "../fractal/morph";
 import { createFrameCoalescer } from "./regen-scheduler";
 
@@ -998,7 +981,7 @@ async function main(): Promise<void> {
       refreshUi();
     },
     onFirstPicture: (mode) => {
-      applyPendingThumbnailPatches(mode);
+      thumbnails.firstFrame(mode);
       // Exact spheres have the Glass button's own progress, and are finished
       // with their finished picture.
       if (mode === "surface") noteRenderProgress(mode, 1, 1);
@@ -1009,7 +992,7 @@ async function main(): Promise<void> {
         state = setRenderMode(state, "points");
         trackAutoBackground();
       }
-      dropStalePendingThumbnails();
+      thumbnails.dropStale();
       guides.refresh();
       refreshUi();
       // A show or an export may have waited for this session.
@@ -1346,7 +1329,7 @@ async function main(): Promise<void> {
     scene,
     doc: () => state,
     fourD: () => viewIs4D,
-    buildWatched: () => replayShowcase !== null,
+    buildWatched: () => showcase.active,
   });
   const lightGuides = new LightGuides(
     {
@@ -1382,136 +1365,32 @@ async function main(): Promise<void> {
     show: (px) => scene.setRightInset(px),
   });
 
-  // The "Watch it build" replay: reveals the displayed cloud in
-  // chaos-game generation order — the buffers arrive in exactly the order
-  // the orbit plotted them — so the app can SHOW what the About dialog
-  // explains: one point hopping between random transforms, its landings
-  // accreting into the attractor. Session-only view state (never in
-  // AppState/undo, like the tumble); animate()'s explorer branch polls it
-  // once per frame. Deliberately not gated on prefers-reduced-motion: it
-  // only ever plays as the direct result of a "▶ Watch it build" click, and
-  // an explicitly requested animation is exactly the motion that setting
-  // preserves.
-  const buildReplay = new BuildReplay(() => performance.now());
-  // The narration line the replay pill currently shows, so the per-frame
-  // poll touches the DOM only when the phase actually flips — and doubles as
-  // the "display is still dirty" flag after the replay goes idle on its own.
-  let replayCaption: string | null = null;
-  // The map index whose spotlight colors are currently painted over the point
-  // buffer, or null while the cloud wears its ordinary colors. Compared
-  // against the frame's `spotlight` each poll so the color re-bake runs once
-  // per step, not once per frame; endReplayDisplay reads it to know a repaint
-  // is owed even when the showcase's own color override never armed (the
-  // user's mode already was "transform").
-  let replaySpotlight: number | null = null;
-  // Whether the panel was open the moment "Watch it build" closed it, so
-  // endReplayDisplay can restore it once the replay ends — null while no
-  // replay's close is pending restoration. Set once, in onWatchBuild, right
-  // before the panel is forced shut; consumed (and reset to null) the first
-  // time endReplayDisplay runs afterward, whichever of natural completion or
-  // cancellation gets there first.
-  let panelOpenBeforeReplay: boolean | null = null;
-  // The replay's showcase overrides: while a replay plays, the display
-  // presents its most didactic view regardless of the user's current settings
-  // — by-transform coloring (each landing's parent map is legible), guide
-  // boxes visible (the point visibly hops BETWEEN the transforms), and the
-  // view's automatic motion running (auto-orbit in 3D, tumble in 4D; not
-  // forced under reduced motion — unlike the replay itself, ambient spin is
-  // not what the click asked for). Armed by onWatchBuild, disarmed exactly
-  // once in endReplayDisplay, panelOpenBeforeReplay's lifecycle exactly.
-  //
-  // DISPLAY-LAYER ONLY, like the replay: AppState.colorMode/fourDColor/
-  // showGuides are never touched — recolor()/applyFourDColor()/guides.ts
-  // fold this flag into what they derive instead — so undo
-  // snapshots, the debounced save, share links, and the pagehide flush can
-  // never capture the temporary values, by construction. The motion flags
-  // (autoOrbitOn / fourDView.tumbleOn) ARE session state, so their priors are
-  // remembered here; the sticky user choice stays untouched — a showcase is a
-  // programmatic write, not a user toggle.
-  let replayShowcase: {
-    /** Bake by-transform colors while set (skipped — and no re-bake owed —
-     * when the user's own mode already was "transform"). */
-    color: boolean;
-    /** Prior motion flag to restore: autoOrbitOn (3D) or fourDView.tumbleOn
-     * (4D); null = motion left untouched (reduced motion). */
-    motionWasOn: boolean | null;
-    /** Which view armed the showcase. Frozen: a flatness flip only ever
-     * arrives with a landing generation, which cancels the replay first. */
-    fourD: boolean;
-  } | null = null;
-
-  // Restore the normal display after a replay: full cloud, no cursor, no
-  // caption, true point count. Reads lastResult/fourDResult for the count —
-  // a replay can only have started over an arrived cloud, so one exists.
-  function endReplayDisplay(): void {
-    scene.setDrawCount(null);
-    scene.setReplayCursor(null);
-    scene.setGuideHighlight(null);
-    ui.setReplayCaption(null);
-    replayCaption = null;
-    // The spotlight phase paints dimmed colors straight over the point
-    // buffer; if one was showing, a repaint is owed below even when the
-    // showcase's color override never armed (the user's own mode already was
-    // "transform", so `showcase.color` alone wouldn't re-bake).
-    const spotlightWasShowing = replaySpotlight !== null;
-    replaySpotlight = null;
-    const result = viewIs4D ? fourDResult : lastResult;
-    if (result) {
-      ui.setPointCount(
-        result.count,
-        result.pointTiling,
-        landedPointTilingMatchesAuthored,
-      );
-    }
-    // Disarm the showcase overrides: put the motion flag back and
-    // re-derive guides/colors from the (never-touched) document. Cleared
-    // BEFORE the refreshers run so they fold the user's own settings again.
-    if (replayShowcase !== null) {
-      const showcase = replayShowcase;
-      replayShowcase = null;
-      if (showcase.motionWasOn !== null) {
-        if (showcase.fourD) {
-          fourDView.tumbleOn = showcase.motionWasOn;
-          // Put the help box's motion wording back with it — the
-          // showcase forced it on without the user's checkbox knowing.
-          ui.setFourDTumbleActive(showcase.motionWasOn);
-        } else autoOrbitOn = showcase.motionWasOn;
-      }
-      guides.refresh();
-      if (showcase.color || spotlightWasShowing) {
-        if (showcase.fourD) applyFourDColor();
-        else recolor();
-      }
-      ui.setReplayShowcaseLegend(false);
-      ui.updateLabels(state);
-    }
-    // Reopen the panel "Watch it build" closed to clear the stage — but only
-    // above the mobile breakpoint, where the panel is the primary always-open
-    // surface; a phone genuinely wants it gone over the small canvas, so it
-    // stays closed there even once the replay ends. Covers BOTH exits:
-    // natural completion (this runs from animate()'s own idle transition) and
-    // cancellation (a regeneration landing, or a render-mode switch, both via
-    // cancelReplay) — endReplayDisplay is the one chokepoint all three
-    // already share.
-    if (panelOpenBeforeReplay !== null) {
-      if (window.innerWidth > MOBILE_BREAKPOINT) {
-        state = setPanelOpen(state, panelOpenBeforeReplay);
-        ui.updateLabels(state);
-      }
-      panelOpenBeforeReplay = null;
-    }
-  }
-
-  // Stop any replay and clean the display. Safe to call when idle; the
-  // caption check covers the one-frame window where the replay has already
-  // gone idle by itself but animate() hasn't cleaned up yet (e.g. a render-
-  // mode switch landing in that same frame).
-  function cancelReplay(): void {
-    if (!buildReplay.active && replayCaption === null) return;
-    buildReplay.cancel();
-    endReplayDisplay();
-  }
-
+  const showcase = createBuildShowcase({
+    now: () => performance.now(),
+    state: () => state,
+    scene,
+    ui,
+    fourDView,
+    fourD: () => viewIs4D,
+    cloud3: () => lastResult,
+    cloud4: () => fourDResult,
+    tilingMatches: () => landedPointTilingMatchesAuthored,
+    orbitOn: () => autoOrbitOn,
+    orbit: (on) => {
+      autoOrbitOn = on;
+    },
+    panel: (open) => {
+      state = setPanelOpen(state, open);
+    },
+    wide: () => window.innerWidth > MOBILE_BREAKPOINT,
+    points: () => switchRenderMode("points"),
+    stopShows,
+    snapMorph,
+    prefersReducedMotion,
+    refreshGuides: () => guides.refresh(),
+    applyFourDColor,
+    recolor,
+  });
   // The replace-load system morph: when a preset load / Surprise Me / gallery
   // load replaces the system, the attractor tweens from the old shape to the
   // new one instead of snapping — see regenerateReplaced. The morph is
@@ -1925,23 +1804,6 @@ async function main(): Promise<void> {
     await flight.drawing;
   }
 
-  // Reflect the timeline document in its panel section — rows, count, and
-  // the total-duration label (the recorder's own m:ss formatter, so the
-  // status line and the recording button speak the same dialect). A render
-  // keyframe holds playback for however long its render takes to
-  // converge, so once any step carries a mode the authored total is only a
-  // floor — the "+" says so.
-  function refreshTimelineUi(): void {
-    const steps = timeline.all();
-    const label = formatElapsed(Math.round(timelineDurationMs(steps) / 1000));
-    ui.renderTimeline(
-      steps,
-      steps.some((step) => step.mode !== undefined) ? `${label}+` : label,
-    );
-    legForecasts.timelineChanged();
-    clipNotes.timelineChanged();
-  }
-
   /** For legs that are judged on this page. */
   const inlineLegFrames = new SurfaceLegFrames(32);
   const legForecasts = new LegForecasts({
@@ -1980,167 +1842,41 @@ async function main(): Promise<void> {
     panel: ui,
   });
 
-  // The render mode a save made RIGHT NOW would be tagged with while its
-  // session is still inside its first-frame gap — i.e. exactly when
-  // captureCurrentThumbnail falls through to the explorer capture. null
-  // whenever the capture already matches the tag (the points explorer, or a
-  // render that has produced its picture), so there is nothing to correct
-  // later. The two are one predicate deliberately: the late thumbnail
-  // correction must arm exactly when the fall-through happens and never
-  // otherwise.
-  function thumbnailGapMode(): SavedSceneMode | null {
-    if (state.renderMode === "points") return null;
-    const session =
-      state.renderMode === "flame"
+  const thumbnails = createThumbnails({
+    mode: () => state.renderMode,
+    hasFirstFrame: (mode) =>
+      (mode === "flame"
         ? flameSession
-        : state.renderMode === "solid"
+        : mode === "solid"
           ? solidSession
           : roundedGlassActive()
             ? glassSession
-            : surfaceSession;
-    return session.hasFirstFrame ? null : state.renderMode;
-  }
-
-  // The displayed frame as a small gallery/timeline thumbnail: mode-aware
-  // — a capture from a flame/solid render reads the rendered frame, except
-  // during the render's first-frame gap, when the screen honestly still
-  // shows the explorer. Shared by "★ Save to collection" and "📍 Add
-  // keyframe".
-  //
-  // The gap capture is CORRECT and stays the immediate answer — a thumbnail
-  // must be instant, so a save is never blocked on a convergence the way
-  // Save-PNG waits behind its export modal. Beside it sits a later
-  // correction: a save made in the gap records a pending patch
-  // (notePendingThumbnailPatch) that re-photographs the entry once the
-  // render's own first frame lands, if the document has not moved on
-  // meanwhile. See thumbnail-patch.ts.
-  function captureCurrentThumbnail(): string {
-    const mode =
-      state.renderMode !== "points" && thumbnailGapMode() === null
-        ? state.renderMode
-        : "points";
-    return snapshotThumbnail(mode);
-  }
-
-  function snapshotThumbnail(mode: RenderMode): string {
-    return scene.captureThumbnail(
-      mode === "glass" && surfaceActive() ? "surface" : mode,
-    );
-  }
-
-  // What "📍 Add keyframe" and a loaded row's Replace capture — ONE capture,
-  // so a replaced keyframe holds exactly what adding this scene would have
-  // filed: the document (system, camera, and the 4D pose — a pose still
-  // waiting to land counts, loadHints.poseForDocument), a picture of what
-  // is showing, the renderer showing it, and in Solid the sampled session's
-  // status. Same tagging rule as onSaveToCollection: the renderer on screen,
-  // so a Replace clicked before a load re-entered its renderer files Points
-  // (the toast says so; replacedKeyframeCopy). `gapMode` is the render whose
-  // first frame a gap picture waits for, armed by the caller once it knows
-  // the step's id.
-  function captureKeyframe(): {
-    content: TimelineStepContent;
-    gapMode: SavedSceneMode | null;
-  } {
-    const encoded = encodeScene(currentDocument());
-    const gapMode = thumbnailGapMode();
-    return {
-      content: {
-        encoded,
-        thumbnail: captureCurrentThumbnail(),
-        mode: state.renderMode === "points" ? undefined : state.renderMode,
-        ...(state.renderMode === "solid"
-          ? { solidStatus: sampledSolidStatus }
-          : {}),
-      },
-      gapMode,
-    };
-  }
-
-  // The late thumbnail corrections in flight: entries saved during a render's
-  // first-frame gap, each waiting for its own render mode's first frame.
-  // Session state by decision — never persisted, since a reload legitimately
-  // abandons them (the live document it comes back to may not be the one they
-  // froze at all).
-  let pendingThumbnailPatches: PendingThumbnailPatch[] = [];
-
-  // Arm a correction for an entry just saved in `mode`'s first-frame gap.
-  // `encoded` is the document the entry FROZE — the invalidation key the
-  // correction is checked against later (thumbnail-patch.ts).
-  function notePendingThumbnailPatch(
-    store: ThumbnailPatchStore,
-    id: string,
-    mode: SavedSceneMode,
-    encoded: string,
-  ): void {
-    pendingThumbnailPatches = recordThumbnailPatch(pendingThumbnailPatches, {
-      store,
-      id,
-      mode,
-      encoded,
-    });
-  }
-
-  // Drop the corrections that can never land now — called from each session's
-  // deactivate, where a mode exit (Back, a worker error, an undo that
-  // time-travels the document, a session that died without ever rendering)
-  // has just returned the app to the explorer.
-  function dropStalePendingThumbnails(): void {
-    pendingThumbnailPatches = dropStaleThumbnailPatches(
-      pendingThumbnailPatches,
-      state.renderMode === "points" ? null : state.renderMode,
-    );
-  }
-
-  // `mode`'s session just produced its first frame (RenderSession's
-  // onFirstFrame): re-photograph every entry saved during its startup gap
-  // that is still a picture of the live document, and drop the rest.
-  //
-  // The invalidation rule lives in resolveThumbnailPatches and is the
-  // non-obvious half: a saved entry froze a DOCUMENT, so a correction is only
-  // the same picture while the live one still encodes to the same string AND
-  // the live render mode is still the tag. An edit, a preset load, an undo, a
-  // camera move (the pose rides the document) or leaving the mode all
-  // drop the patch and leave the point-cloud thumbnail alone — stale but
-  // honest beats sharp and wrong.
-  //
-  // One capture serves the whole surviving list: every one of them matched
-  // the same document and the same mode.
-  function applyPendingThumbnailPatches(mode: SavedSceneMode): void {
-    if (pendingThumbnailPatches.length === 0) return;
-    const { apply, keep } = resolveThumbnailPatches(pendingThumbnailPatches, {
-      frameMode: mode,
-      mode: state.renderMode === "points" ? null : state.renderMode,
-      encoded: encodeScene(currentDocument()),
-    });
-    pendingThumbnailPatches = keep;
-    if (apply.length === 0) return;
-    const thumbnail = snapshotThumbnail(mode);
-    let patchedCollection = false;
-    let patchedTimeline = false;
-    for (const patch of apply) {
-      // A false return is an entry that went away under us — deleted, or (in
-      // the collection) bumped by a later save of the same document, which
-      // mints a fresh id — or a keyframe that no longer holds the document
-      // the picture is of (a Replace, or its Undo, since the save). Nothing
-      // to do: the correction dies with it. Every setter runs: a `||=` here
-      // would skip it for each entry after the first one patched in the same
-      // store, so the second of two keyframes saved in one gap kept its
-      // point-cloud picture.
-      if (patch.store === "collection") {
-        if (collection.setThumbnail(patch.id, thumbnail)) {
-          patchedCollection = true;
-        }
-      } else if (timeline.setThumbnail(patch.id, thumbnail, patch.encoded)) {
-        patchedTimeline = true;
-      }
-    }
-    // Refresh whichever surface shows the picture. renderGallery on a closed
-    // modal is a harmless rebuild of hidden DOM — the delete handler's own
-    // idiom (it refreshes the still-open modal in place the same way).
-    if (patchedCollection) ui.renderGallery(collection.all());
-    if (patchedTimeline) refreshTimelineUi();
-  }
+            : surfaceSession
+      ).hasFirstFrame,
+    surfaceActive,
+    encoded: () => encodeScene(currentDocument()),
+    capture: (mode) => scene.captureThumbnail(mode),
+    collection,
+    timeline,
+    refreshGallery: () => ui.renderGallery(collection.all()),
+    refreshTimeline: () => timelineEditor.refresh(),
+  });
+  const timelineEditor = createTimelineEditor({
+    timeline,
+    timelinePlayback,
+    timelineClip,
+    motionClip,
+    ui,
+    clipNotes,
+    legForecasts,
+    thumbnails,
+    encoded: () => encodeScene(currentDocument()),
+    mode: () => state.renderMode,
+    solidStatus: () => sampledSolidStatus,
+    stopShows,
+    loadEncodedScene,
+    armMode: (mode) => loadHints.armMode(mode),
+  });
 
   /** Push the live 4D view to the Surface slice tracer, unless a capture
    * owns its uniforms (tickRender's 4D surface branch says why). */
@@ -2270,18 +2006,7 @@ async function main(): Promise<void> {
     autoMotionUserChoice = checked;
     autoOrbitOn = checked;
     fourDView.tumbleOn = checked;
-    // A build replay may be temporarily forcing the active mechanism on. A
-    // user choice made during that override becomes the value restored at the
-    // end, while the finite showcase remains explicit and uninterrupted.
-    if (replayShowcase !== null && replayShowcase.motionWasOn !== null) {
-      replayShowcase.motionWasOn = checked;
-      if (replayShowcase.fourD) {
-        fourDView.tumbleOn = true;
-        ui.setFourDTumbleActive(true);
-      } else {
-        autoOrbitOn = true;
-      }
-    }
+    showcase.motionChosen(checked);
     // The canvas help box opens by naming the motion, so a pause has to reach
     // it; ui.ts has already recorded the contextual flag on either input
     // path, and this repaint updates the canvas wording.
@@ -2482,7 +2207,7 @@ async function main(): Promise<void> {
   // Snap any in-flight morph straight to its target by sending its terminal
   // request immediately — the ONLY cancellation shape MorphTween supports
   // (see morph-tween.ts's "No cancel()"). No-op when idle. Call sites mirror
-  // cancelReplay's checklist: ordinary edits (applyEdit / regenerate),
+  // showcase.cancel's checklist: ordinary edits (applyEdit / regenerate),
   // entering a flame/solid render, and starting a build replay — while a NEW
   // replace-load deliberately does NOT snap (regenerateReplaced chain-restarts
   // the tween instead) and undo/redo discards rather than snaps (see
@@ -2550,7 +2275,7 @@ async function main(): Promise<void> {
     // A landing generation replaces the buffers a replay was revealing —
     // stop it and show the fresh cloud whole. (scene.setPoints* also clears
     // the prefix defensively, but the caption/cursor/count are app state.)
-    cancelReplay();
+    showcase.cancel();
     const reshaped =
       landedRequest !== null && cloudShapeEdited(landedRequest, request);
     landedRequest = request;
@@ -2857,7 +2582,7 @@ async function main(): Promise<void> {
       // The replay showcase presents by-transform coloring without ever
       // writing the document — folded here, the one place the displayed 3D
       // mode is derived.
-      replayShowcase?.color ? "transform" : state.colorMode,
+      showcase.byTransform ? "transform" : state.colorMode,
       state.colorGamma,
       resolvePalette(state.rampPaletteId, state.customPalette),
       state.positionAxisColors,
@@ -2876,7 +2601,7 @@ async function main(): Promise<void> {
     if (!viewIs4D || !fourDResult) return;
     // The replay showcase's by-transform override — the 4D sibling of
     // recolor()'s fold, same display-only rationale.
-    const mode = replayShowcase?.color ? "transform" : state.fourDColor;
+    const mode = showcase.byTransform ? "transform" : state.fourDColor;
     if (fourDColorNeedsAttribute(mode)) {
       scene.setFourDColorSource({
         // Height/Radius follow the shared ramp palette and contrast;
@@ -2898,82 +2623,6 @@ async function main(): Promise<void> {
     } else {
       scene.setFourDColorSource({ sides: W_SIDE_PALETTES[mode] });
     }
-  }
-
-  // Paint the replay's spotlight step: by-transform colors with every map
-  // EXCEPT `spotlight` dimmed to a ghost, so that one map's landings — a
-  // shrunken copy of the whole attractor — read alone. Bakes "transform" mode
-  // explicitly rather than through recolor()'s showcase fold: the fold is a
-  // no-op override when the user's own mode already is "transform", but the
-  // spotlight's dim must apply either way. `null` restores the showcase's
-  // ordinary colors (the showcase refreshers, which are what the natural
-  // spotlight→done transition wears into the finale). Display-layer only,
-  // like everything else the replay touches: the baked buffer goes straight
-  // to the scene, never through AppState.
-  function applyReplaySpotlight(spotlight: number | null): void {
-    replaySpotlight = spotlight;
-    if (spotlight === null) {
-      if (viewIs4D) applyFourDColor();
-      else recolor();
-      return;
-    }
-    if (viewIs4D) {
-      if (!fourDResult) return;
-      scene.setFourDColorSource({
-        colors: dimColorsExcept(
-          buildColors4(
-            fourDResult,
-            cloudColorSlots(fourDResult, state.transforms).length,
-            "transform",
-            resolvePalette(state.rampPaletteId, state.customPalette),
-            cloudColorSlots(fourDResult, state.transforms).map(
-              (t) => t.colorIndex,
-            ),
-            1,
-            undefined,
-            fourDResult.canonicalColorSource,
-          ),
-          fourDResult.transformIndices,
-          fourDResult.count,
-          spotlight,
-          SPOTLIGHT_DIM,
-        ),
-      });
-    } else {
-      if (!lastResult) return;
-      scene.setColors(
-        dimColorsExcept(
-          buildColors(
-            lastResult,
-            cloudColorSlots(lastResult, state.transforms),
-            "transform",
-            state.colorGamma,
-            resolvePalette(state.rampPaletteId, state.customPalette),
-            state.positionAxisColors,
-            lastResult.canonicalColorSource,
-          ),
-          lastResult.transformIndices,
-          lastResult.count,
-          spotlight,
-          SPOTLIGHT_DIM,
-        ),
-      );
-    }
-  }
-
-  // The base map whose landing the replay's hop cursor is sitting on, read
-  // off the displayed result's per-point transformIndices — base-map indexed
-  // on both paths (each folds its kaleidoscope copies back to their base
-  // map), exactly like by-transform coloring, so the index lines up with the
-  // guide boxes. Null when the buffer isn't there to ask (a replay can only
-  // have started over an arrived cloud, but the poll shares frames with
-  // landings — stay defensive, not clever).
-  function replayLandingMap(cursor: number | null): number | null {
-    if (cursor === null) return null;
-    const indices = viewIs4D
-      ? fourDResult?.transformIndices
-      : lastResult?.transformIndices;
-    return indices?.[cursor] ?? null;
   }
 
   // The bounds a camera fit of the current view should frame: the 4D branch
@@ -3706,9 +3355,6 @@ async function main(): Promise<void> {
 
   /** The view the delivered image was drawn for (`?backdropstate`). */
   let flameBackdropDeliveredView: readonly number[] | null = null;
-  /** Held while a Save PNG waits for its background, so the automatic
-   * orbit/tumble cannot turn the cloud past the picture being drawn. */
-  let backdropCaptureHold = false;
 
   /** Everything about the VIEW the backdrop is drawn from: the camera, the
    * canvas size and the 4D pose. Null while no backdrop should be drawn. The
@@ -4022,7 +3668,7 @@ async function main(): Promise<void> {
       }
       // Whatever late thumbnail correction this render still owed is owed
       // nothing now — the mode is over.
-      dropStalePendingThumbnails();
+      thumbnails.dropStale();
       guides.refresh();
       refreshUi();
       // An offline export parked on this render: an early exit — worker
@@ -4033,7 +3679,7 @@ async function main(): Promise<void> {
     },
     // The flame's first image lands: any entry saved during the startup gap
     // can now be re-photographed as the flame it was tagged with.
-    onFirstFrame: () => applyPendingThumbnailPatches("flame"),
+    onFirstFrame: () => thumbnails.firstFrame("flame"),
   });
 
   // The solid voxel render's worker-event handler: "grid" is this session's
@@ -4341,7 +3987,7 @@ async function main(): Promise<void> {
         // and the same render-on-demand gate.
         scene.invalidate();
       }
-      dropStalePendingThumbnails(); // see the flame session's deactivate
+      thumbnails.dropStale(); // see the flame session's deactivate
       guides.refresh();
       refreshUi();
       // A parked offline export's early-exit wake — see the flame
@@ -4350,15 +3996,10 @@ async function main(): Promise<void> {
     },
     // The first accumulated grid: the solid twin of the flame session's own
     // late-thumbnail correction.
-    onFirstFrame: () => applyPendingThumbnailPatches("solid"),
+    onFirstFrame: () => thumbnails.firstFrame("solid"),
   });
   /** Settled once a graphics card has answered, or has not. */
   const bootProbe = webgpu.askAtStart();
-
-  // How long nextPaint() waits on rAF before starting the work anyway Long
-  // enough for a real compositor frame at 60Hz, short enough that a hidden
-  // tab's paused rAF costs the export nothing worth noticing.
-  const NEXT_PAINT_FALLBACK_MS = 120;
 
   /** Why real light cannot draw this scene here, for the panel. */
   function realLightRefusal(): RealLightRefusal | null {
@@ -4394,54 +4035,6 @@ async function main(): Promise<void> {
     ui.setSoftwareRendererNote(null);
   }
 
-  /** What a Save-PNG is about to do, resolved once so the modal and the
-   * capture cannot disagree about which engine is tracing. */
-  interface PngExportPlan {
-    /** The modal's subtitle: what actually saves, and on which engine. */
-    detail: string;
-    /** Measured evidence, feeding ONE decision — whether to skip the
-     * modal's grace period. Never displayed: the surface predictor
-     * over-predicts ~4x off preview evidence, and a wrong "~90s" is the
-     * patience-guessing that was reverted. Null = let the grace period
-     * decide, which is right whenever the capture yields. */
-    predictedMs: number | null;
-    /** False states honestly that the work cannot be interrupted, and
-     * hides Cancel rather than offering a dead button. */
-    cancellable: boolean;
-    /** True while this capture owns the surface tracer, so the surface
-     * tick and the compute loops stand aside for it. */
-    holdsSurfaceTracer: boolean;
-    /** Stops the work early. The WebGL drain polls `run.cancelled`
-     * instead, so its plan leaves this out. */
-    onCancel?: () => void;
-    /** Block until the mode's own render IS the picture this plan will
-     * capture. Resolves null when it is, or a user-presentable note when it
-     * never will be. `savePng` stands `holdsSurfaceTracer` down for its
-     * duration — a surface export that held the tracer here would be
-     * waiting for a first frame it had itself prevented. */
-    awaitReady?: (run: ExportRun) => Promise<string | null>;
-    /** The export modal's second action, present only for a wait
-     * with a partial to hand over — see export-wait.ts's
-     * `renderExportOffersEarlySave`. `taken()` is read back AFTER the
-     * capture: it answers what actually happened rather than what was
-     * pressed, so a press the finished render beat to the line does not get
-     * labelled rough. */
-    deliverEarly?: {
-      label: string;
-      onDeliver: () => void;
-      taken: () => boolean;
-    };
-    capture: (run: ExportRun) => Promise<ExportImage | null>;
-  }
-
-  // The wait policy itself — the readiness rule (flame waits for its BUDGET,
-  // solid/surface for a first frame), the early-save affordance with its
-  // restart-gap latch, and the ties-go-to-budget awaitReady loop — is
-  // `export-wait.ts`, extracted on the export-progress.ts precedent so those
-  // order-sensitive rules are unit-tested instead of resting on the browser
-  // gate alone. This wiring contributes exactly the live signals the module
-  // cannot own; every dep is read at wait time, never captured here, so this
-  // sits safely above the surfaceSession const it names.
   const exportWait = createExportWait({
     flameComplete: () => renderProgress.finished("flame"),
     flameCoverage: () => renderProgress.share("flame"),
@@ -4456,294 +4049,26 @@ async function main(): Promise<void> {
     notifyRenderSignal: () => renderProgress.changed(),
   });
 
-  /**
-   * Pick the capture arm for the current mode. The arm is the MODE's, full
-   * stop: a render that has not produced its picture yet is waited
-   * for through `awaitReady`, never silently swapped for the explorer's. The
-   * explorer arm is reached by being in points mode, and by nothing else.
-   */
-  function planPngExport(scale: number): PngExportPlan {
-    if (roundedGlassActive()) return glassPngPlan(scale);
-    if (surfaceActive()) {
-      const size = scene.exportSize(scale);
-      const dims = `${String(size.width)} × ${String(size.height)}`;
-      // WHICH tracer owns the session is settled at the same instant as its
-      // first frame — the compute gate's resolution marks both — so before
-      // then there is no engine to name, and the detail line says only the
-      // size rather than guessing one (the disclosure rule: a label must
-      // not assert an engine).
-      const engine = !surfaceSession.hasFirstFrame
-        ? ""
-        : surfaceFrames.compute.renderer
-          ? " · WebGPU"
-          : " · WebGL";
-      return {
-        detail: `${dims}${engine}`,
-        // Used for ONE thing: whether the modal skips its grace period and
-        // shows at once. Nothing is refused on it. Bounded compute
-        // passes yield by construction, so for those the grace period alone
-        // decides — a cheap frame never flashes a modal and an expensive one
-        // shows without having to be predicted; the WebGL drain has a
-        // measured prediction and uses it.
-        predictedMs: surfaceFrames.compute.renderer
-          ? null
-          : scene.predictSurfaceCaptureMs(scale),
-        cancellable: true,
-        holdsSurfaceTracer: true,
-        onCancel: () => {
-          // The WebGL drain polls `run.cancelled` instead, so this is a
-          // no-op on that arm — which is also what it was before, as a
-          // missing hook.
-          surfaceFrames.compute.cancel();
-        },
-        ...exportWait.planRenderWait(surfaceSession.mode),
-        capture: (run) => surfaceFrames.savePng(scale, run),
-      };
-    }
-    if (state.renderMode === "solid") {
-      const size = scene.exportSize(scale);
-      return {
-        detail: `${String(size.width)} × ${String(size.height)} · ${sampledSolidStatusText(sampledSolidStatus)}`,
-        // One synchronous raymarch at export scale: it can report no coverage
-        // mid-draw, so this decides the ONE thing left — whether the modal
-        // skips its grace period. That decision is MEASURED: the previous
-        // export's own ms/px at this volume, pose and threshold, times this
-        // export's pixels. `scale > 1` alone had opened a modal on a 320×240
-        // scale-2 export that finished in 274ms, flashing it for ~270ms —
-        // precisely the noise the grace period exists to absorb — while being
-        // right about the 1920×1080 case it was written for.
-        //
-        // The fallback is TODAY'S HEURISTIC verbatim rather than a
-        // pessimistic class prior, and deliberately: a solid march has no
-        // cost class to be pessimistic about. Its per-pixel work spans
-        // "every ray misses the box" to "every ray runs the full
-        // marchStepsForGrid loop", so a prior pitched high enough to cover
-        // the second end would show a modal on every FIRST export in the
-        // app — the same flash, moved rather than removed. (The surface
-        // arm declines its own fold prior for the mirror-image reason: it
-        // is calibrated ~100x past typical pixels.) Export scale remains
-        // the one knob known to make an unmeasured export slow, so it goes
-        // on deciding the unmeasured case, and one export teaches it.
-        predictedMs:
-          scene.predictSolidCaptureMs(scale) ??
-          (scale > 1 ? EXPORT_MODAL_SLOW_PREDICTION_MS + 1 : null),
-        // Cancellable for the WAIT, not the raymarch. This arm read `false`
-        // while it could only ever BE that one uninterruptible submission,
-        // and hiding a dead button was right. Now the long pole is a fresh
-        // session's voxel grid, which a Cancel genuinely ends — and a Cancel
-        // landing in the raymarch that follows still has an effect, since the
-        // finished frame is then discarded rather than downloaded.
-        cancellable: true,
-        holdsSurfaceTracer: false,
-        ...exportWait.planRenderWait("solid"),
-        capture: () => scene.captureSolidFrame(scale),
-      };
-    }
-    if (state.renderMode === "flame") {
-      // A flame session ACCUMULATES at the export size, so the capture is a
-      // 2D composite of the canvas the worker has been filling plus the PNG
-      // encode — nothing is rendered here. What this arm waits for instead is
-      // that accumulation meeting its budget; see export-wait.ts's
-      // renderExportReady for why a mid-accumulation frame is the wrong
-      // picture rather than merely an early one.
-      const size = flameRenderDims ?? scene.flameRenderSize(state.exportScale);
-      return {
-        detail: `${String(size.width)} × ${String(size.height)}`,
-        // The wait yields on the worker's own progress events, so the grace
-        // period alone decides whether it earns a modal: a flame that has
-        // already converged still saves instantly and silently, exactly as
-        // it did before.
-        predictedMs: null,
-        cancellable: true,
-        holdsSurfaceTracer: false,
-        // The one wait that offers the early save: this canvas is
-        // already the export, at the export size, so stopping the wait
-        // delivers what is on screen at the resolution asked for — and the
-        // budget it is waiting out scales with the export AREA, so 4x is
-        // 16x the wait and exactly where the escape is worth having.
-        ...exportWait.planRenderWait("flame"),
-        capture: () => scene.captureFlameFrame(),
-      };
-    }
-    // Points: the explorer IS the picture, and it is already on screen.
-    const size = scene.exportSize(scale);
-    return {
-      detail: `${String(size.width)} × ${String(size.height)}`,
-      predictedMs: null,
-      cancellable: false,
-      holdsSurfaceTracer: false,
-      capture: () => scene.captureFrame(scale),
-    };
-  }
-
-  /** Hand a captured still to the browser as a timestamped download.
-   * `rough` says the user cut a render's wait short and this file is the
-   * unfinished picture they asked for — the toast is the only record of
-   * that once the modal is gone, and a file that looks noisier than the
-   * screen it came from should not have to be explained by memory. */
-  function deliverPng(
-    image: ExportImage | null,
-    rough = false,
-    solidStatus?: SampledSolidStatus,
-  ): void {
-    if (!image) {
-      ui.flashToast(
-        solidStatus
-          ? `PNG export failed · ${sampledSolidStatusText(endSampledSolidStatus(solidStatus, "failed"))} · no file saved`
-          : "Couldn't encode the PNG",
-      );
-      return;
-    }
-    downloadBlob(
-      image.blob,
-      solidStatus
-        ? `fractal-${sampledSolidFileTag(solidStatus)}-${Date.now()}.png`
-        : `fractal-${Date.now()}.png`,
-    );
-    // The device ceilings may have clamped the export below the chosen
-    // multiple (scene.exportPixelRatio / the flame memory clamp), so
-    // report the size that actually saved.
-    ui.flashToast(
-      `Saved ${image.width}×${image.height} PNG${rough ? " · rough" : ""}${solidStatus ? ` · ${sampledSolidSnapshotText(solidStatus)}` : ""}`,
-    );
-  }
-
-  /**
-   * Capture a still behind the export modal: the modal discloses measured
-   * coverage, Cancel stops the work, and nothing else decides when an
-   * export has gone on long enough — the surface arms carry no cost
-   * ceiling, so there is no refusal to escalate past and no consented retry
-   * to disclose.
-   */
-  async function savePng(scale: number): Promise<void> {
-    // A Save-PNG capture would fight the motion clip for the tracer
-    // (compute: the capture's cancel() kills the driver's in-flight force
-    // frame) — the clip yields, partial clip saved, before the modal opens.
-    motionClip.stop();
-    const captureMode = state.renderMode;
-    const plan = planPngExport(scale);
-    const run = exportProgress.begin({
-      title: "Saving PNG",
-      detail: plan.detail,
-      predictedMs: plan.predictedMs,
-      cancellable: plan.cancellable,
-      // Absent on every arm but flame's, which is what keeps the modal a
-      // one-button dialog everywhere else.
-      deliverEarly: plan.deliverEarly,
-      onCancel: () => {
-        plan.onCancel?.();
-        // Wake a wait parked in export-wait.ts's awaitRenderExportable — its
-        // only other wake-ups are the render's own signals, and a solid grid
-        // or a flame chunk can be seconds away — a Cancel must not have to
-        // wait one out before it takes effect.
-        renderProgress.changed();
-      },
-    });
-    ui.setSavePngBusy(true);
-    surfaceFrames.captureHeld = plan.holdsSurfaceTracer;
-    try {
-      // Let the modal reach the screen before anything blocking starts.
-      // The surface drains yield on their own, but the solid raymarch is
-      // one synchronous submission — without this its modal would only
-      // paint after the render it exists to disclose.
-      await nextPaint();
-      // Wait for the mode's own render to BE the picture this export will
-      // save, with the surface-tracer claim STOOD DOWN for the
-      // duration: a surface session's first frame arrives on the very tick
-      // that claim tells to stand aside, so holding it across the wait would
-      // be waiting for a frame we had just prevented. Nothing but a
-      // microtask passes here when the render is already exportable, which
-      // is every export that could reach this code before the wait existed.
-      if (plan.awaitReady) {
-        surfaceFrames.captureHeld = false;
-        const blocked = await plan.awaitReady(run);
-        surfaceFrames.captureHeld = plan.holdsSurfaceTracer;
-        if (run.cancelled) {
-          ui.flashToast(
-            captureMode === "solid"
-              ? `PNG export cancelled · ${sampledSolidStatusText(endSampledSolidStatus(sampledSolidStatus, "cancelled"))} · no file saved`
-              : "Export cancelled",
-          );
-          return;
-        }
-        if (blocked !== null) {
-          ui.flashToast(blocked);
-          return;
-        }
-      }
-      // Then for the background to be drawn for this view. A recorder is
-      // filming the motion, so it is never paused for one.
-      backdropCaptureHold = !recorder.recording;
-      await settleFlameBackdropView();
-      const image = await plan.capture(run);
-      // A cancelled capture resolves null on every arm, which is also how
-      // a refused encode resolves — the caller is the only one who knows
-      // which happened.
-      if (run.cancelled) {
-        ui.flashToast(
-          captureMode === "solid"
-            ? `PNG export cancelled · ${sampledSolidStatusText(endSampledSolidStatus(sampledSolidStatus, "cancelled"))} · no file saved`
-            : "Export cancelled",
-        );
-        return;
-      }
-      deliverPng(
-        image,
-        plan.deliverEarly?.taken() ?? false,
-        captureMode === "solid" ? sampledSolidStatus : undefined,
-      );
-    } catch (err: unknown) {
-      if (run.cancelled) {
-        ui.flashToast(
-          captureMode === "solid"
-            ? `PNG export cancelled · ${sampledSolidStatusText(endSampledSolidStatus(sampledSolidStatus, "cancelled"))} · no file saved`
-            : "Export cancelled",
-        );
-        return;
-      }
-      // No surface arm refuses on cost any more, so anything reaching here is
-      // a genuine failure. A SurfaceCaptureCostError still carries a
-      // user-presentable message — only the synchronous drain raises one now,
-      // which this path cannot reach, but honouring the message costs nothing
-      // and beats swallowing it.
-      ui.flashToast(
-        captureMode === "solid"
-          ? `PNG export failed · ${sampledSolidStatusText(endSampledSolidStatus(sampledSolidStatus, "failed"))} · no file saved`
-          : err instanceof SurfaceCaptureCostError
-            ? err.message
-            : "Couldn't encode the PNG",
-      );
-    } finally {
-      surfaceFrames.captureHeld = false;
-      backdropCaptureHold = false;
-      // Re-enable BEFORE the modal closes: hideExportProgress restores
-      // focus to whatever held it when the modal opened — usually this
-      // very button — and focusing a disabled button silently drops focus
-      // to <body>, stranding a keyboard user after every export.
-      ui.setSavePngBusy(false);
-      run.end();
-    }
-  }
-
-  /** Resolve once the browser has had a chance to PAINT. rAF alone fires
-   * before the frame is composited, so the trailing macrotask is what
-   * makes "the modal is on screen now" true rather than merely scheduled.
-   * Raced against a timeout because rAF is PAUSED in a hidden tab: an
-   * export started just before a tab switch must still begin, rather than
-   * waiting for the user to come back to it. */
-  function nextPaint(): Promise<void> {
-    return new Promise((resolve) => {
-      let settled = false;
-      const done = (): void => {
-        if (settled) return;
-        settled = true;
-        resolve();
-      };
-      requestAnimationFrame(() => setTimeout(done, 0));
-      setTimeout(done, NEXT_PAINT_FALLBACK_MS);
-    });
-  }
-
+  const still = createStillExport({
+    state: () => state,
+    scene,
+    ui,
+    surfaceSession,
+    surfaceFrames,
+    renderProgress,
+    exportProgress,
+    exportWait,
+    solidStatus: () => sampledSolidStatus,
+    recording: () => recorder.recording,
+    giveWay: () => motionClip.giveWay(),
+    roundedGlassActive,
+    glassPngPlan,
+    surfaceActive,
+    flameRenderDims: () => flameRenderDims,
+    settleFlameBackdropView,
+    downloadBlob,
+    nextPaint,
+  });
   /** Whether automatic motion leaves the view on screen alone: a renderer is
    * about to open with it, or a link brought it and nobody has moved it. */
   function viewWaits(): boolean {
@@ -4887,7 +4212,7 @@ async function main(): Promise<void> {
       renderProgress.restart("glass");
       ui.glass.setProgress("Preparing Glass…");
     },
-    onFirstFrame: () => applyPendingThumbnailPatches("glass"),
+    onFirstFrame: () => thumbnails.firstFrame("glass"),
   });
 
   function glassIsNonFlat(): boolean {
@@ -5268,7 +4593,7 @@ async function main(): Promise<void> {
     // strand a partial cloud (or the narration pill) behind the flame/solid
     // render.
     if (target !== "points") {
-      cancelReplay();
+      showcase.cancel();
       drift.rendererOpens();
       timelinePlayback.rendererOpens();
       // The morph ends, too: the flame/solid start commands snapshot the
@@ -6641,7 +5966,7 @@ async function main(): Promise<void> {
       const prevSteps = timeline.all();
       const prevSeed = timeline.seed;
       timeline.replaceAll(imported.steps, imported.seed);
-      refreshTimelineUi();
+      timelineEditor.refresh();
       const n = timeline.size;
       const count = `${n} keyframe${n === 1 ? "" : "s"}`;
       if (prevSteps.length === 0) {
@@ -6656,7 +5981,7 @@ async function main(): Promise<void> {
           // already be running by the time the toast is clicked).
           timelinePlayback.stop({ notify: true });
           timeline.replaceAll(prevSteps, prevSeed);
-          refreshTimelineUi();
+          timelineEditor.refresh();
         },
       });
       return;
@@ -7205,16 +6530,16 @@ async function main(): Promise<void> {
   function saveDocumentToCollection(
     encoded = encodeScene(currentDocument()),
   ): void {
-    const gapMode = thumbnailGapMode();
+    const { gapMode, thumbnail } = thumbnails.picture();
     drift.collectionChanges();
     const entry = collection.add(
       encoded,
-      captureCurrentThumbnail(),
+      thumbnail,
       state.renderMode === "points" ? undefined : state.renderMode,
       state.renderMode === "solid" ? sampledSolidStatus : undefined,
     );
     if (gapMode) {
-      notePendingThumbnailPatch("collection", entry.id, gapMode, encoded);
+      thumbnails.note("collection", entry.id, gapMode, encoded);
     }
     ui.setCollectionCount(collection.size);
     refreshScheduleSavedScenes();
@@ -7696,91 +7021,7 @@ async function main(): Promise<void> {
       if (state.renderMode === "flame") controlEffects.restartFlameRender();
     },
     onRegenerate: () => regenerate(),
-    // "▶ Watch it build": replay the DISPLAYED cloud's own generation order —
-    // no regeneration, no RNG roll, so the shape the user has been looking at
-    // is exactly the one that re-accretes. Leaves any flame/solid render (the
-    // replay lives in the points view) and closes the About dialog + panel so
-    // the stage is actually watchable.
-    onWatchBuild: () => {
-      // The replay reveals the chaos game's generation order. A
-      // sphere-inversion cloud is an independent boundary sample with no
-      // order to reveal, so the replay is refused rather than faked.
-      if (state.sphereInversion) {
-        ui.flashToast(
-          "Watch it build replays the chaos game; a sphere-inversion scene is sampled, not iterated",
-        );
-        return;
-      }
-      switchRenderMode("points");
-      // A replay and the drift show can't share the stage: a drift leg's
-      // regeneration would kill the replay a few seconds in. Notify:
-      // "Watch it build" is its own action, not the drift control — the
-      // drift show ending is a side effect the user didn't ask for, as with an
-      // edit, a step back in time or a scene loaded.
-      stopShows({ notify: true });
-      // Snap any in-flight morph before replaying: the replay reveals the
-      // displayed buffer, which should be the settled target, not a mid-morph
-      // intermediate. (Morph landings cancel a replay naturally via
-      // applyCloudResult, so an unsnapped morph would kill the replay a frame
-      // in anyway.)
-      snapMorph();
-      ui.closeAbout();
-      // Remember whether the panel was open so endReplayDisplay can restore
-      // it once the replay ends — closed here unconditionally so the stage is
-      // watchable, same as ever. ??= so a restart mid-replay (the About
-      // dialog's button is still reachable) keeps the FIRST start's memory
-      // instead of overwriting it with the forced-closed state (the showcase
-      // guard below is its twin).
-      panelOpenBeforeReplay ??= state.panelOpen;
-      state = setPanelOpen(state, false);
-      ui.updateLabels(state);
-      const count = viewIs4D ? fourDResult?.count : lastResult?.count;
-      // The map count sizes the spotlight tour: one step per base
-      // transform, skipped entirely by BuildReplay for single-map systems.
-      buildReplay.start(count ?? 0, state.transforms.length);
-      // Arm the showcase overrides (see replayShowcase's doc): by-
-      // transform colors, guides on, and the view's auto-motion running for
-      // the duration of the replay, restored by endReplayDisplay. Only when
-      // the replay actually started (a 0-point cloud leaves it idle, and an
-      // armed showcase would then never be disarmed), and only when not
-      // already armed (a restart must keep the FIRST start's priors — the
-      // current motion flag is the showcase's own forced value by then).
-      if (buildReplay.active && replayShowcase === null) {
-        const fourD = viewIs4D;
-        const color =
-          (fourD ? state.fourDColor : state.colorMode) !== "transform";
-        // Motion is a showcase EXTRA, not what the click asked for, so unlike
-        // the replay itself it stays off under reduced motion. The sticky
-        // auto-motion choice is deliberately not consulted or written: this
-        // is a programmatic write, not a user toggle, and the prior flag
-        // comes back verbatim on disarm.
-        let motionWasOn: boolean | null = null;
-        if (!prefersReducedMotion()) {
-          if (fourD) {
-            motionWasOn = fourDView.tumbleOn;
-            fourDView.tumbleOn = true;
-            // A showcase write never touches the user's checkbox, so the help
-            // box's motion wording is told separately — the
-            // updateLabels below repaints it.
-            ui.setFourDTumbleActive(true);
-          } else {
-            motionWasOn = autoOrbitOn;
-            autoOrbitOn = true;
-          }
-        }
-        replayShowcase = { color, motionWasOn, fourD };
-        guides.refresh();
-        if (color) {
-          if (fourD) applyFourDColor();
-          else recolor();
-        }
-        // The legend must narrate the showcase's by-transform colors, not
-        // the document's mode (ui.ts folds the flag into updateLegend); the
-        // extra sync repaints it now.
-        ui.setReplayShowcaseLegend(true);
-        ui.updateLabels(state);
-      }
-    },
+    onWatchBuild: showcase.watch,
     // "Inflate": animate the balloon's radius from a crumpled near-center
     // ball out to its rest size — tickLogic's absolute-time poll pushes the
     // sweep every frame while balloonSweepStartMs is set, in Points, Solid,
@@ -7853,11 +7094,7 @@ async function main(): Promise<void> {
       ui.setMotionClipFps(motionClip.rate);
       clipNotes.refresh();
     },
-    onTimelineExportFpsInput: (rate) => {
-      timelineClip.rate = rate;
-      ui.setTimelineExportFps(timelineClip.rate);
-      clipNotes.refresh();
-    },
+
     // Saved-scene collection. Save/copy act on the CURRENT document (the same
     // encodeScene(currentDocument()) the autosave uses — camera and non-flat
     // FourDPose included, so a loaded entry restores its framing); the thumbnail is a
@@ -7876,140 +7113,7 @@ async function main(): Promise<void> {
       ui.openGallery(collection.all());
     },
     onDriftCollection: () => void drift.playCollection(),
-    // Animation timeline. Authoring edits (add/remove/move/ retime) act on
-    // the persistent TimelineStore and re-render the section — and each one
-    // stops a running playback FIRST: the run captured its schedule at start
-    // and resolves steps by index at leg time, so editing
-    // under it would desynchronize the show from the sequence it's playing.
-    // Those stops notify: mid-playback the panel is the user reaching in from
-    // a control that isn't the lit Play toggle. While nothing is playing they
-    // no-op, like every policy stop.
-    onTimelineAddKeyframe: () => {
-      timelinePlayback.stop({ notify: true });
-      // A keyframe added from a flame/solid render is tagged with that mode
-      // — the same capture rule as onSaveToCollection's: playback
-      // re-enters the renderer and holds until it converges. And the same
-      // first-frame-gap correction.
-      const { content, gapMode } = captureKeyframe();
-      const step = timeline.add(
-        content.encoded,
-        content.thumbnail,
-        content.mode,
-        content.solidStatus,
-      );
-      // The store refuses at cap rather than evicting part of an authored
-      // sequence (timeline.ts) — say so instead of silently doing nothing.
-      if (!step) {
-        ui.flashToast(`Timeline is full (${TIMELINE_CAP} keyframes)`);
-        return;
-      }
-      if (gapMode) {
-        notePendingThumbnailPatch(
-          "timeline",
-          step.id,
-          gapMode,
-          content.encoded,
-        );
-      }
-      refreshTimelineUi();
-      ui.flashToast("Keyframe added");
-    },
-    onTimelinePlayToggle: () => void timelinePlayback.toggle(),
-    onTimelineExport: () => {
-      motionClip.stop();
-      void timelineClip.toggle();
-    },
-    // A row's picture: load that keyframe into the editor to change it — the
-    // gallery load's exact path (onLoadFromCollection), so the scene being
-    // edited is one Undo away, the keyframe's camera and 4D pose frame the
-    // load, and its renderer is re-entered when the cloud lands. A show is
-    // stopped first, before any mesh hydration: the load would stop it on
-    // applying anyway, and a show still running across the hydration would
-    // change the scene under it and refuse the load. Only a load that applied
-    // marks the row (ui.setTimelineLoaded), which then offers Replace. The
-    // mark is session state and moves only with the next keyframe load: an
-    // edit, another load, undo or a show leaves it, so a preset loaded over
-    // the keyframe can still be written into it — Replace writes whatever
-    // the editor holds, and its toast offers Undo.
-    onTimelineLoadStep: (id) => {
-      const step = timeline.all().find((s) => s.id === id);
-      if (!step) return; // removed between render and click.
-      stopShows({ notify: true });
-      void loadEncodedScene(step.encoded).then((loaded) => {
-        if (!loaded) return;
-        if (step.mode) loadHints.armMode(step.mode);
-        ui.setTimelineLoaded(id);
-      });
-    },
-    // The loaded row's Replace: the current scene, captured exactly as Add
-    // would capture it, written into that keyframe in place — same id,
-    // place, timings and ↻ flag (dropped, and said so, when the renderer
-    // now on screen cannot carry one). A timeline edit like the others, so
-    // it stops a running playback first; refreshTimelineUi then re-judges
-    // the legs either side of it, whose verdicts are keyed by the two
-    // keyframes' documents, along with the live line and the preset marks.
-    // The scene document is untouched, so there is no Undo step for it:
-    // the toast's Undo hands the keyframe's old scene back instead.
-    onTimelineReplaceStep: (id) => {
-      timelinePlayback.stop({ notify: true });
-      const at = timeline.all().findIndex((s) => s.id === id);
-      if (at === -1) return; // removed between render and click.
-      const { content, gapMode } = captureKeyframe();
-      const before = timeline.replace(id, content);
-      if (!before) return;
-      if (gapMode) {
-        notePendingThumbnailPatch("timeline", id, gapMode, content.encoded);
-      }
-      refreshTimelineUi();
-      ui.flashToast(replacedKeyframeCopy(at + 1, before, content.mode), {
-        label: "Undo",
-        onAction: () => {
-          timelinePlayback.stop({ notify: true });
-          if (timeline.revertReplace(before)) refreshTimelineUi();
-        },
-      });
-    },
-    onTimelineRemoveStep: (id) => {
-      timelinePlayback.stop({ notify: true });
-      const steps = timeline.all();
-      const at = steps.findIndex((s) => s.id === id);
-      if (at === -1) return; // raced double-click — nothing to remove.
-      const step = steps[at];
-      timeline.remove(id);
-      refreshTimelineUi();
-      // Undo (the collection delete's own pattern): a removed keyframe
-      // may be the only copy of its scene anywhere — the live document has
-      // long since moved on — so the toast hands the exact step back to
-      // TimelineStore.restore at its old index.
-      ui.flashToast("Keyframe removed", {
-        label: "Undo",
-        onAction: () => {
-          timeline.restore(step, at);
-          refreshTimelineUi();
-        },
-      });
-    },
-    onTimelineMoveStep: (id, delta) => {
-      timelinePlayback.stop({ notify: true });
-      timeline.move(id, delta);
-      refreshTimelineUi();
-    },
-    onTimelineStepTiming: (id, timing) => {
-      timelinePlayback.stop({ notify: true });
-      timeline.setTiming(id, timing);
-      refreshTimelineUi();
-    },
-    onTimelineStepMotion: (id, enabled, speed) => {
-      timelinePlayback.stop({ notify: true });
-      const steps = timeline.all();
-      const index = steps.findIndex((s) => s.id === id);
-      if (index === -1) return;
-      timeline.setMotion(
-        id,
-        enabled ? (speed ?? inheritedMotionSpeed(steps, index)) : undefined,
-      );
-      refreshTimelineUi();
-    },
+    ...timelineEditor.handlers,
     onLoadFromCollection: (id) => {
       const entry = collection.all().find((s) => s.id === id);
       if (!entry) return; // deleted between render and click — nothing to load.
@@ -8210,16 +7314,7 @@ async function main(): Promise<void> {
     onImportFile: (file) => {
       void importSceneFile(file);
     },
-    onSavePng: () => {
-      // One capture at a time: the modal's scrim blocks the button once it is
-      // up, but the grace period leaves a window where a second press would
-      // start a second export over the first.
-      if (exportProgress.active) return;
-      // Recording pins 1x: a hi-res capture resizes the shared canvas
-      // mid-stream, which MediaRecorder capture doesn't survive (the flame
-      // branch never resizes, so it's exempt).
-      void savePng(recorder.recording ? 1 : state.exportScale);
-    },
+    onSavePng: () => void still.save(),
     onExportCancel: () => {
       exportProgress.requestCancel();
     },
@@ -8362,10 +7457,7 @@ async function main(): Promise<void> {
       // The replay's own panel memory is consumed un-applied: the user just
       // took manual control of the panel, so their toggle wins over both
       // the replay's own restore and this handler's flip-from-closed below.
-      if (!state.panelOpen && (buildReplay.active || replayCaption !== null)) {
-        panelOpenBeforeReplay = null;
-        cancelReplay();
-      }
+      if (!state.panelOpen) showcase.openingPanel();
       state = setPanelOpen(state, !state.panelOpen);
       ui.updateLabels(state);
     },
@@ -8834,7 +7926,7 @@ async function main(): Promise<void> {
   // Boot-time render of the timeline section: the store loaded whatever the
   // last session authored; every later edit re-renders through the same
   // helper.
-  refreshTimelineUi();
+  timelineEditor.refresh();
 
   // While a flame render is active, accumulation/downsample/tone-map all
   // happen in the worker (see flame-worker-core.ts) and arrive as "progress"
@@ -8986,7 +8078,7 @@ async function main(): Promise<void> {
       // sync (applyFourDPose via the pending pose hint) only covers legs
       // whose cloud landed after the glide had already finished.
       if (!fourDTween.active) syncFourDSliceUi();
-    } else if (!ui.mutationsOpen() && !backdropCaptureHold && !viewWaits()) {
+    } else if (!ui.mutationsOpen() && !still.holdsBackdrop && !viewWaits()) {
       fourDView.tick(dt);
     }
   }
@@ -9033,7 +8125,7 @@ async function main(): Promise<void> {
           autoOrbitOn &&
           !clips.making &&
           !ui.mutationsOpen() &&
-          !backdropCaptureHold &&
+          !still.holdsBackdrop &&
           !viewWaits() &&
           !gestures.gestureActive() &&
           !cameraTween.poseGliding
@@ -9137,7 +8229,7 @@ async function main(): Promise<void> {
       !viewIs4D &&
       autoOrbitOn &&
       !ui.mutationsOpen() &&
-      !backdropCaptureHold &&
+      !still.holdsBackdrop &&
       !viewWaits() &&
       !gestures.gestureActive() &&
       !cameraTween.poseGliding
@@ -9204,42 +8296,7 @@ async function main(): Promise<void> {
         ) * state.glowBrightness,
       );
     }
-    // The "Watch it build" replay: while one is active, draw only the
-    // buffer's first `revealed` points (generation order — see
-    // scene.setDrawCount), ride the cursor on the newest landing (re-posed
-    // every frame, so in 4D it follows the tumble), tick the visible point
-    // count, and narrate the current phase. Once the replay's done-linger
-    // expires it goes idle by itself; the still-set caption marks the display
-    // as needing that one final cleanup.
-    const replayFrame = buildReplay.frame();
-    if (replayFrame !== null) {
-      scene.setDrawCount(
-        replayFrame.phase === "done" ? null : replayFrame.revealed,
-      );
-      scene.setReplayCursor(replayFrame.cursor);
-      ui.setReplayPointCount(replayFrame.revealed);
-      // The spotlight tour: re-bake the dimmed colors only when the
-      // spotlighted map changes (once per step, and once more for the null
-      // that restores the finale's full colors — never per frame).
-      if (replayFrame.spotlight !== replaySpotlight) {
-        applyReplaySpotlight(replayFrame.spotlight);
-      }
-      // Guide-box emphasis rides the story: the hop phase flashes the box of
-      // the map the cursor point just landed in, the spotlight phase pins it
-      // on the spotlighted map; every other phase clears it.
-      // setGuideHighlight compares first, so the per-frame repeats are free.
-      scene.setGuideHighlight(
-        replayFrame.phase === "hop"
-          ? replayLandingMap(replayFrame.cursor)
-          : replayFrame.spotlight,
-      );
-      if (replayFrame.caption !== replayCaption) {
-        ui.setReplayCaption(replayFrame.caption);
-        replayCaption = replayFrame.caption;
-      }
-    } else if (replayCaption !== null) {
-      endReplayDisplay();
-    }
+    showcase.tick();
     // Render on demand: every visual change above marked the scene
     // dirty through its setter (per-frame setters compare first), so a frame
     // where nothing moved skips the GPU entirely — the compositor keeps

@@ -1,3 +1,6 @@
+import type { RenderMode } from "./state";
+import type { SceneCollection } from "./collection";
+import type { TimelineStore } from "./timeline";
 import type { SavedSceneMode } from "./collection";
 
 /**
@@ -6,7 +9,7 @@ import type { SavedSceneMode } from "./collection";
  * A ★ Save to collection / 📍 Add keyframe taken during a flame/solid/surface
  * render's first-frame gap files an entry TAGGED with that render mode
  * (`SavedScene.mode`/`TimelineStep.mode`) carrying a
- * POINT-CLOUD picture: main.ts's `captureCurrentThumbnail` falls through to
+ * POINT-CLOUD picture: the shared `picture` falls through to
  * the explorer capture there, because during the gap the screen honestly
  * still shows the explorer. The entry itself is correct — it re-enters the
  * tracer on load — only its picture disagrees with its glyph.
@@ -33,8 +36,8 @@ import type { SavedSceneMode } from "./collection";
  *
  * Pure, like the two stores it addresses: ids and `encoded` strings are
  * opaque comparable values here — this module never decodes one, the same
- * stance `collection.ts`, `timeline.ts` and `history.ts` take. main.ts owns
- * the stores, the capture, and the render sessions; the patches themselves
+ * stance `collection.ts`, `timeline.ts` and `history.ts` take. main.ts connects
+ * the stores and the render sessions. The patches themselves
  * are session state and are deliberately never persisted (a reload
  * legitimately abandons them).
  */
@@ -127,4 +130,131 @@ export function resolveThumbnailPatches(
     else if (patch.encoded === live.encoded) apply.push(patch);
   }
   return { apply, keep };
+}
+
+/** Corrections shared by the two stores. One photograph serves every entry
+ * still showing this document when the renderer produces its first frame. */
+export function createThumbnails(app: {
+  mode: () => RenderMode;
+  hasFirstFrame: (mode: SavedSceneMode) => boolean;
+  surfaceActive: () => boolean;
+  encoded: () => string;
+  capture: (mode: RenderMode) => string;
+  collection: Pick<SceneCollection, "setThumbnail">;
+  timeline: Pick<TimelineStore, "setThumbnail">;
+  refreshGallery: () => void;
+  refreshTimeline: () => void;
+}) {
+  const { collection, timeline } = app;
+  function thumbnailGapMode(): SavedSceneMode | null {
+    const mode = app.mode();
+    return mode === "points" || app.hasFirstFrame(mode) ? null : mode;
+  }
+  function snapshotThumbnail(mode: RenderMode): string {
+    return app.capture(
+      mode === "glass" && app.surfaceActive() ? "surface" : mode,
+    );
+  }
+  function picture() {
+    const gapMode = thumbnailGapMode();
+    return {
+      gapMode,
+      thumbnail: snapshotThumbnail(gapMode === null ? app.mode() : "points"),
+    };
+  }
+  function currentMode() {
+    const mode = app.mode();
+    return mode === "points" ? null : mode;
+  }
+  // The late thumbnail corrections in flight: entries saved during a render's
+  // first-frame gap, each waiting for its own render mode's first frame.
+  // Session state by decision — never persisted, since a reload legitimately
+  // abandons them (the live document it comes back to may not be the one they
+  // froze at all).
+  let pendingThumbnailPatches: PendingThumbnailPatch[] = [];
+
+  // Arm a correction for an entry just saved in `mode`'s first-frame gap.
+  // `encoded` is the document the entry FROZE — the invalidation key the
+  // correction is checked against later (thumbnail-patch.ts).
+  function notePendingThumbnailPatch(
+    store: ThumbnailPatchStore,
+    id: string,
+    mode: SavedSceneMode,
+    encoded: string,
+  ): void {
+    pendingThumbnailPatches = recordThumbnailPatch(pendingThumbnailPatches, {
+      store,
+      id,
+      mode,
+      encoded,
+    });
+  }
+
+  // Drop the corrections that can never land now — called from each session's
+  // deactivate, where a mode exit (Back, a worker error, an undo that
+  // time-travels the document, a session that died without ever rendering)
+  // has just returned the app to the explorer.
+  function dropStalePendingThumbnails(): void {
+    pendingThumbnailPatches = dropStaleThumbnailPatches(
+      pendingThumbnailPatches,
+      currentMode(),
+    );
+  }
+
+  // `mode`'s session just produced its first frame (RenderSession's
+  // onFirstFrame): re-photograph every entry saved during its startup gap
+  // that is still a picture of the live document, and drop the rest.
+  //
+  // The invalidation rule lives in resolveThumbnailPatches and is the
+  // non-obvious half: a saved entry froze a DOCUMENT, so a correction is only
+  // the same picture while the live one still encodes to the same string AND
+  // the live render mode is still the tag. An edit, a preset load, an undo, a
+  // camera move (the pose rides the document) or leaving the mode all
+  // drop the patch and leave the point-cloud thumbnail alone — stale but
+  // honest beats sharp and wrong.
+  //
+  // One capture serves the whole surviving list: every one of them matched
+  // the same document and the same mode.
+  function applyPendingThumbnailPatches(mode: SavedSceneMode): void {
+    if (pendingThumbnailPatches.length === 0) return;
+    const { apply, keep } = resolveThumbnailPatches(pendingThumbnailPatches, {
+      frameMode: mode,
+      mode: currentMode(),
+      encoded: app.encoded(),
+    });
+    pendingThumbnailPatches = keep;
+    if (apply.length === 0) return;
+    const thumbnail = snapshotThumbnail(mode);
+    let patchedCollection = false;
+    let patchedTimeline = false;
+    for (const patch of apply) {
+      // A false return is an entry that went away under us — deleted, or (in
+      // the collection) bumped by a later save of the same document, which
+      // mints a fresh id — or a keyframe that no longer holds the document
+      // the picture is of (a Replace, or its Undo, since the save). Nothing
+      // to do: the correction dies with it. Every setter runs: a `||=` here
+      // would skip it for each entry after the first one patched in the same
+      // store, so the second of two keyframes saved in one gap kept its
+      // point-cloud picture.
+      if (patch.store === "collection") {
+        if (collection.setThumbnail(patch.id, thumbnail)) {
+          patchedCollection = true;
+        }
+      } else if (timeline.setThumbnail(patch.id, thumbnail, patch.encoded)) {
+        patchedTimeline = true;
+      }
+    }
+    // Refresh whichever surface shows the picture. renderGallery on a closed
+    // modal is a harmless rebuild of hidden DOM — the delete handler's own
+    // idiom (it refreshes the still-open modal in place the same way).
+    if (patchedCollection) app.refreshGallery();
+    if (patchedTimeline) app.refreshTimeline();
+  }
+
+  return {
+    picture,
+    note: notePendingThumbnailPatch,
+    dropStale: dropStalePendingThumbnails,
+    firstFrame: applyPendingThumbnailPatches,
+  };
 }

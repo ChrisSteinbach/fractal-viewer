@@ -479,7 +479,7 @@ export interface UiHandlers {
   /**
    * The Hybrid schedule section's System B picker changed: `source` is
    * `""` (None — remove the block), `"preset:<key>"` (a preset menu entry)
-   * or `"saved:<id>"` (a saved-scene collection entry). main.ts resolves
+   * or `"saved:<id>"` (a saved-scene collection entry). timeline-editor.ts resolves
    * the source's transforms and installs their stripped affine part via
    * `state.ts`'s `setSchedule` — an ordinary undoable document edit.
    */
@@ -688,7 +688,7 @@ export interface UiHandlers {
   ) => void;
   /** A Flame or Surface timeline row's continuous-motion toggle or speed changed:
    * `enabled` false unflags the step; true flags it, with `speed` the
-   * row's committed speed or undefined for "inherit" (main.ts resolves). */
+   * row's committed speed or undefined for "inherit" (timeline-editor.ts resolves). */
   onTimelineStepMotion: (id: string, enabled: boolean, speed?: number) => void;
   /** "🔗 Copy link" was clicked: copy a shareable URL of the current scene. */
   onCopyLink: () => void;
@@ -3422,7 +3422,7 @@ export class Ui {
   private readonly clipExportStopBtn: HTMLButtonElement;
   private readonly clipExportDismissBtn: HTMLButtonElement;
 
-  // replayCaption is the narration pill main.ts drives during the replay
+  // replayCaption is the narration pill build-showcase.ts drives during the replay
   // via setReplayCaption.
   private readonly aboutBtn: HTMLButtonElement;
   private readonly aboutModal: HTMLElement;
@@ -3997,7 +3997,7 @@ export class Ui {
    * that is parked. Deliberately not the checkbox — unlike `sliceOn` (see
    * updateLabels' syncViewRows call), the control is not the truth: a
    * build replay's showcase forces the tumble on for its duration WITHOUT
-   * touching the user's control (main.ts's replayShowcase), and the help box
+   * touching the user's control (build-showcase.ts), and the help box
    * describes the canvas, not the panel. Kept in step by
    * {@link setFourDTumbleActive}, {@link resetFourDTumbleSpeed}, and the toggle's
    * own change handler. */
@@ -8797,7 +8797,7 @@ export class Ui {
   }
 
   /**
-   * (Re)build the timeline rows in playback order: called by main.ts at boot
+   * (Re)build the timeline rows in playback order: called by timeline-editor.ts at boot
    * and after every timeline edit (add/remove/move/retime/replace).
    * `durationLabel` arrives preformatted (e.g. "0:18") — main.ts owns
    * formatting the summed morph/hold milliseconds into a clock label. All
