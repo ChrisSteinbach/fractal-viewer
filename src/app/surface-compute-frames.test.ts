@@ -148,6 +148,7 @@ function setUp(over: Partial<SurfaceComputeFramesDeps> = {}) {
     samples: () => 4,
     swapDue: () => false,
     nextFrame: turn,
+    onPresented: vi.fn(),
     onFinished: vi.fn(),
     onBroken: vi.fn(),
     ...over,

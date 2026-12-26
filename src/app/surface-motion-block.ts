@@ -74,7 +74,7 @@ export interface SurfaceMotionBlockDeps {
   readonly doc: () => AppState;
   readonly now: () => number;
   readonly webgpu: Pick<WebgpuAccess, "available">;
-  readonly session: Pick<SurfaceSession, "facts" | "hasFirstFrame" | "serial">;
+  readonly session: Pick<SurfaceSession, "facts" | "canDraw" | "serial">;
   readonly compute: Pick<
     SurfaceComputeFrames,
     "previewInFlight" | "renderer" | "showsTarget"
@@ -367,7 +367,7 @@ export class SurfaceMotionBlock {
     const { app, running } = this;
     const leg = running?.leg;
     if (!running || !leg || leg.waitingSince === null) return true;
-    if (!app.session.hasFirstFrame) return false;
+    if (!app.session.canDraw) return false;
     running.startMs += now - leg.waitingSince;
     running.serial = app.session.serial;
     running.session = this.sessionNow();

@@ -1,3 +1,4 @@
+import { createThumbnails } from "./thumbnail-patch";
 import type { Preset } from "../fractal/presets";
 import { presetLoadState } from "./preset-load";
 import { initialState, setRenderMode, type RenderMode } from "./state";
@@ -26,9 +27,13 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     fail: (error: Error) => void;
   }[] = [];
   let programLinks = true;
+  const pictures: (() => void)[] = [];
   const frames = {
     reset: () => {},
-    drawFirst: () => void did.push("draws"),
+    drawFirst: (present?: () => void) => {
+      did.push("draws");
+      if (present) pictures.push(present);
+    },
     compute: {
       renderer: null as SurfaceComputeRenderer | null,
       begin(renderer: SurfaceComputeRenderer) {
@@ -57,7 +62,9 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     onLeft: vi.fn((replaced: boolean) => {
       if (!replaced) state = setRenderMode(state, "points");
     }),
-    onFirstPicture: () => void did.push("first picture"),
+    onFirstPicture: vi.fn((_mode: "glass" | "surface"): void => {
+      did.push("first picture");
+    }),
     onRendererChanged: vi.fn(),
   };
   const session = new SurfaceSession({
@@ -96,6 +103,7 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
   });
   return {
     session,
+    pictures,
     did,
     app,
     asked,
@@ -138,19 +146,19 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("a session that starts", () => {
   it("has the canvas at once, and draws when WebGPU is ready", async () => {
-    const { session, shown, ready, did, frames } = setUp();
+    const { session, shown, ready, did, frames, pictures } = setUp();
     session.enter();
     expect(shown()).toBe("surface");
     expect(session.hasFirstFrame).toBe(false);
     expect(did).not.toContain("draws");
     const renderer = await ready();
-    expect(session.hasFirstFrame).toBe(true);
+    expect(session.canDraw).toBe(true);
     expect(frames.compute.renderer).toBe(renderer);
-    expect(did.slice(-3)).toEqual([
-      "first picture",
-      "scene invalidate",
-      "draws",
-    ]);
+    expect(did.slice(-2)).toEqual(["scene invalidate", "draws"]);
+    expect(session.hasFirstFrame).toBe(false);
+    pictures[0]();
+    expect(session.hasFirstFrame).toBe(true);
+    expect(did.at(-1)).toBe("first picture");
   });
 
   it("draws on WebGL when the program is linked, with a grid", async () => {
@@ -159,7 +167,7 @@ describe("a session that starts", () => {
     await turn();
     expect(asked).toHaveLength(0);
     expect(did).toContain("grid");
-    expect(session.hasFirstFrame).toBe(true);
+    expect(session.canDraw).toBe(true);
   });
 
   it("does not start with what an earlier one decided", async () => {
@@ -173,10 +181,12 @@ describe("a session that starts", () => {
   });
 
   it("says a ready-made scene's tip with the first picture, once", async () => {
-    const { session, ready, did } = setUp();
+    const { session, ready, did, pictures } = setUp();
     session.enter({ opener: { by: "readyMade", tip: "Look around." } });
     expect(did).not.toContain("Look around.");
     const renderer = await ready();
+    expect(did).not.toContain("Look around.");
+    pictures[0]();
     renderer.onLost!();
     await turn();
     expect(did.filter((what) => what === "Look around.")).toHaveLength(1);
@@ -241,7 +251,7 @@ describe("WebGPU that fails", () => {
     await turn();
     expect(webgpu.refusal).toBe(why);
     expect(shown()).toBe("surface");
-    expect(session.hasFirstFrame).toBe(true);
+    expect(session.canDraw).toBe(true);
     expect(asked).toHaveLength(1);
   });
 
@@ -252,7 +262,7 @@ describe("WebGPU that fails", () => {
     renderer.onLost!();
     await turn();
     expect(webgpu.refusal).toBe("failed");
-    expect(session.hasFirstFrame).toBe(true);
+    expect(session.canDraw).toBe(true);
     expect(asked).toHaveLength(1);
   });
 
@@ -321,7 +331,7 @@ describe("a session that cannot start", () => {
     session.enter();
     await turn();
     expect(shown()).toBe("surface");
-    expect(session.hasFirstFrame).toBe(true);
+    expect(session.canDraw).toBe(true);
   });
 });
 
@@ -387,5 +397,69 @@ describe("a session that ends", () => {
     expect(session.mode).toBe("glass");
     session.exit();
     expect(session.mode).toBe("surface");
+  });
+});
+
+describe("photographing a session during startup", () => {
+  it.each([
+    ["mandelboxClassic", "surface", true],
+    ["mandelboxBrick", "surface", true],
+    ["menger", "surface", false],
+    ["pentatope", "surface", false],
+    ["glassPearls", "glass", true],
+    ["glassPearls4", "glass", true],
+  ] as const)(
+    "repairs the collection and timeline only after %s presents",
+    async (preset, mode, compute) => {
+      const { session, ready, app, pictures, shown } = setUp(preset, compute);
+      const collection = { setThumbnail: vi.fn(() => true) };
+      const timeline = { setThumbnail: vi.fn(() => true) };
+      const photos = createThumbnails({
+        mode: shown,
+        hasFirstFrame: () => session.hasFirstFrame,
+        surfaceActive: () => session.active,
+        encoded: () => "same document",
+        capture: (source) => source,
+        collection,
+        timeline,
+        refreshGallery: vi.fn(),
+        refreshTimeline: vi.fn(),
+      });
+      app.onFirstPicture.mockImplementation(photos.firstFrame);
+      session.enter({ mode });
+      expect(photos.picture()).toEqual({ gapMode: mode, thumbnail: "points" });
+      photos.note("collection", "early", mode, "same document");
+      if (compute) await ready();
+      else await turn();
+      expect(session.canDraw).toBe(true);
+      expect(collection.setThumbnail).not.toHaveBeenCalled();
+      expect(photos.picture()).toEqual({ gapMode: mode, thumbnail: "points" });
+      photos.note("timeline", "later", mode, "same document");
+      pictures[0]();
+      expect(collection.setThumbnail).toHaveBeenCalledWith("early", "surface");
+      expect(timeline.setThumbnail).toHaveBeenCalledWith(
+        "later",
+        "surface",
+        "same document",
+      );
+      expect(photos.picture()).toEqual({ gapMode: null, thumbnail: "surface" });
+    },
+  );
+  it("ignores presentation after exit or after a replacement is ready", async () => {
+    const { session, ready, app, pictures } = setUp();
+    session.enter();
+    await ready();
+    session.exit();
+    pictures[0]();
+    expect(session.canDraw).toBe(false);
+    session.enter();
+    await ready();
+    session.enter();
+    await ready();
+    pictures[1]();
+    expect(session.hasFirstFrame).toBe(false);
+    expect(app.onFirstPicture).not.toHaveBeenCalled();
+    pictures[2]();
+    expect(app.onFirstPicture).toHaveBeenCalledOnce();
   });
 });

@@ -29,7 +29,7 @@ import type { Ui } from "./ui";
 
 export interface SurfaceFramesDeps extends Omit<
   SurfaceComputeFramesDeps,
-  "scene" | "settle" | "held"
+  "scene" | "settle" | "held" | "onPresented"
 > {
   readonly scene: SurfaceComputeFramesDeps["scene"] &
     Pick<
@@ -64,7 +64,7 @@ export interface SurfaceFramesDeps extends Omit<
    * progress row of its own. */
   readonly inGlass: () => boolean;
   /** Whether the session can draw yet: its tracer takes a while to be ready. */
-  readonly hasFirstFrame: () => boolean;
+  readonly canDraw: () => boolean;
   /** Whether the canvas is being recorded, which needs it painted even while
    * nothing changes. */
   readonly recording: () => boolean;
@@ -92,6 +92,13 @@ export class SurfaceFrames {
    * needs drawing can be used up by another draw before the clock reads it,
    * and with no move of the view to follow, the session would show nothing. */
   private webglPreviewDue = false;
+  private firstPicture?: () => void;
+
+  private presented(): void {
+    const notify = this.firstPicture;
+    this.firstPicture = undefined;
+    notify?.();
+  }
 
   constructor(private readonly app: SurfaceFramesDeps) {
     this.settle = new SurfaceSettle(() => {
@@ -100,6 +107,7 @@ export class SurfaceFrames {
     });
     this.compute = new SurfaceComputeFrames({
       ...app,
+      onPresented: () => this.presented(),
       settle: this.settle,
       held: () => this.captureHeld || this.lookingUp,
     });
@@ -112,6 +120,7 @@ export class SurfaceFrames {
 
   /** A session starts: nothing of the last one's pictures counts any more. */
   reset(): void {
+    this.firstPicture = undefined;
     this.clock.reset();
     this.webglPreviewDue = false;
     this.settle.clear();
@@ -122,7 +131,8 @@ export class SurfaceFrames {
    * to move: whatever moved it at the start is over by now, and asked for
    * pictures that nothing could draw yet.
    */
-  drawFirst(): void {
+  drawFirst(onPresented?: () => void): void {
+    this.firstPicture = onPresented;
     if (this.compute.renderer === null) this.webglPreviewDue = true;
     else if (this.previews) this.compute.preview();
     else this.settle.due = true;
@@ -154,6 +164,7 @@ export class SurfaceFrames {
     // nearly all waiting, had a frame of 0.1 s refused as "~3 min of GPU time".
     this.settle.clear();
     this.app.scene.renderSurface("full");
+    this.presented();
   }
 
   private tickCompute(now: number, force: boolean): void {
@@ -203,7 +214,10 @@ export class SurfaceFrames {
     scene.abandonSurfaceSettle();
     this.settle.clear();
     // Under a veil that hides the whole picture there is none to draw.
-    if (!scene.veilOpaque) scene.renderSurface("full");
+    if (!scene.veilOpaque) {
+      scene.renderSurface("full");
+      this.presented();
+    }
   }
 
   private tickWebgl(now: number): void {
@@ -267,6 +281,10 @@ export class SurfaceFrames {
       this.app.showError(
         "WebGL context lost — the frame did not render. Try reloading.",
       );
+    } else {
+      // Only a completed WebGL mean can be re-presented by a thumbnail
+      // without a synchronous trace that interrupts the strip pump.
+      this.presented();
     }
     this.settle.land(scene.surfaceCoveredFraction);
   }
@@ -302,7 +320,7 @@ export class SurfaceFrames {
    * start it over.
    */
   skipPreview(): void {
-    if (!this.app.active() || !this.app.hasFirstFrame()) return;
+    if (!this.app.active() || !this.app.canDraw()) return;
     const { scene } = this.app;
     if (this.compute.renderer !== null) {
       if (!this.compute.previewActive) return;
@@ -354,7 +372,7 @@ export class SurfaceFrames {
    * null for the backdrop, and undefined where nothing can be said.
    */
   async placeAt(across: number, up: number): Promise<Vec3 | null | undefined> {
-    if (this.captureHeld || !this.app.hasFirstFrame()) return undefined;
+    if (this.captureHeld || !this.app.canDraw()) return undefined;
     const { scene } = this.app;
     const { renderer } = this.compute;
     const session = this.app.facts();

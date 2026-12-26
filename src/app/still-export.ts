@@ -73,7 +73,7 @@ interface StillDeps {
     | "captureFrame"
   >;
   ui: Pick<Ui, "flashToast" | "setSavePngBusy">;
-  surfaceSession: Pick<SurfaceSession, "mode" | "hasFirstFrame">;
+  surfaceSession: Pick<SurfaceSession, "mode" | "canDraw">;
   surfaceFrames: Pick<SurfaceFrames, "captureHeld" | "savePng"> & {
     compute: Pick<SurfaceFrames["compute"], "renderer" | "cancel">;
   };
@@ -139,7 +139,7 @@ export function createStillExport(app: StillDeps) {
       // then there is no engine to name, and the detail line says only the
       // size rather than guessing one (the disclosure rule: a label must
       // not assert an engine).
-      const engine = !surfaceSession.hasFirstFrame
+      const engine = !surfaceSession.canDraw
         ? ""
         : surfaceFrames.compute.renderer
           ? " · WebGPU"

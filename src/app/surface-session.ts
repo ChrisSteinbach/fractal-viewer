@@ -113,7 +113,7 @@ export interface SurfaceSessionDeps {
   readonly onRendererChanged: () => void;
   /** The tracer is ready. */
   readonly onReady: () => void;
-  /** The session can draw. Shows and exports wait for this. */
+  /** The current generation has a picture a thumbnail can use. */
   readonly onFirstPicture: (mode: SurfaceSessionMode) => void;
   /** The session is over: by itself, or because another renderer (`replaced`)
    * was chosen. */
@@ -138,6 +138,7 @@ export class SurfaceSession {
   serial = 0;
   private entry: SurfaceEntry | null = null;
   private readonly door: SurfaceDoor;
+  private drawable = false;
   private readonly shell: RenderSession<never>;
 
   constructor(private readonly app: SurfaceSessionDeps) {
@@ -175,6 +176,11 @@ export class SurfaceSession {
   }
 
   /** Whether its tracer can draw yet. */
+  get canDraw(): boolean {
+    return this.drawable;
+  }
+
+  /** A completed picture has been presented by this generation. */
   get hasFirstFrame(): boolean {
     return this.shell.hasFirstFrame;
   }
@@ -413,14 +419,19 @@ export class SurfaceSession {
 
   private ready(): void {
     const { app } = this;
+    const { serial } = this;
+    this.drawable = true;
     app.onReady();
-    this.shell.markFirstFrame();
+    if (!this.live(serial)) return;
     app.scene.invalidate();
-    app.frames.drawFirst();
+    app.frames.drawFirst(() => {
+      if (this.live(serial)) this.shell.markFirstFrame();
+    });
   }
 
   private endRenderer(): void {
     const { app } = this;
+    this.drawable = false;
     app.frames.compute.end();
     this.facts.realLightFailed = false;
     app.scene.exitSurfaceComputeSession();

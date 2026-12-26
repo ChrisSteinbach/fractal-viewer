@@ -99,6 +99,8 @@ export interface SurfaceComputeFramesDeps {
    * throw away a preview begun now. */
   readonly swapDue: () => boolean;
   readonly nextFrame: () => Promise<unknown>;
+  /** A preview or finished frame is available for reuse. */
+  readonly onPresented: () => void;
   /** A finished picture is on screen. */
   readonly onFinished: (picture: SurfaceComputeFrame) => void;
   /** Drawing broke down in a way that will come again: go on without WebGPU. */
@@ -310,6 +312,7 @@ export class SurfaceComputeFrames {
       spec,
       { light },
     );
+    this.app.onPresented();
   }
 
   /** What a quick preview is drawn with. */

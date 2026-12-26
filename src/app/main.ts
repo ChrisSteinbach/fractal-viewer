@@ -462,8 +462,7 @@ interface SurfaceStateProbe {
   /** Exact terminal statuses for the current completed settle pass. */
   census: SurfaceRayCensus | null;
   lightingVisibility?: { exhausted: number; invalid: number } | null;
-  /** The session has traced its first frame (past the compile/pipeline
-   * gate). Until then the canvas still shows the explorer. */
+  /** The session has presented a frame a thumbnail can reuse. */
   firstFrame: boolean;
   /** The live session's identity: every session entry bumps it. */
   session: number;
@@ -745,7 +744,7 @@ async function main(): Promise<void> {
     facts: () => surfaceSession.facts,
     active: surfaceActive,
     inGlass: () => surfaceSession.mode === "glass",
-    hasFirstFrame: () => surfaceSession.hasFirstFrame,
+    canDraw: () => surfaceSession.canDraw,
     samples: effectiveSurfaceSettleSamples,
     recording: () => recorder.recording,
     fadingIn: () => timelinePlayback.dips,
@@ -824,14 +823,13 @@ async function main(): Promise<void> {
     onReady: () => {
       guides.refresh();
       refreshUi();
-    },
-    onFirstPicture: (mode) => {
-      thumbnails.firstFrame(mode);
-      // Exact spheres have the Glass button's own progress, and are finished
-      // with their finished picture.
-      if (mode === "surface") noteRenderProgress(mode, 1, 1);
+      // A capture can drive the tracer itself. Waiting for presentation
+      // here would strand a clip that holds the live frame loop.
+      if (surfaceSession.mode === "surface")
+        noteRenderProgress("surface", 1, 1);
       else renderProgress.changed();
     },
+    onFirstPicture: (mode) => thumbnails.firstFrame(mode),
     onLeft: (replaced) => {
       if (!replaced) rendererModes.surface.leave();
       thumbnails.dropStale();
@@ -1479,7 +1477,7 @@ async function main(): Promise<void> {
     },
     placeSlice: placeSurfaceSlice,
     settle: followFlameBackdropFrame,
-    surfaceDrawn: () => surfaceSession.hasFirstFrame,
+    surfaceDrawn: () => surfaceSession.canDraw,
     drawSurface: () => surfaceFrames.drawClipFrame(),
     paint: (now) => tickRender(now, true),
   });
@@ -2771,7 +2769,7 @@ async function main(): Promise<void> {
         ? flameSession.hasFirstFrame
         : mode === "solid"
           ? solidSession.hasFirstFrame
-          : surfaceSession.hasFirstFrame,
+          : surfaceSession.canDraw,
     renderMode: () => state.renderMode,
     nextRenderSignal: () => renderProgress.next(),
     notifyRenderSignal: () => renderProgress.changed(),
@@ -5359,7 +5357,7 @@ async function main(): Promise<void> {
       if (!surfaceFrames.captureHeld && scene.surfaceCompositeNeeded) {
         scene.presentSurfaceComposite();
       }
-      if (surfaceSession.hasFirstFrame) {
+      if (surfaceSession.canDraw) {
         surfaceFrames.tick(now, force);
       } else {
         scene.updateFog();

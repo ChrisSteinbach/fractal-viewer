@@ -109,7 +109,7 @@ function setUp(over: Partial<SurfaceFramesDeps> = {}) {
     facts: () => facts,
     active: () => true,
     inGlass: () => false,
-    hasFirstFrame: () => true,
+    canDraw: () => true,
     samples: () => 1,
     recording: () => false,
     fadingIn: () => false,
@@ -247,6 +247,20 @@ describe("a session on WebGL", () => {
     expect(did).toEqual(["finished, over the hold"]);
   });
 
+  it.each([false, true])(
+    "reuses a WebGL mean only when it landed, lost context %s",
+    async (lost) => {
+      const { frames, gl, tick, rest } = setUp();
+      gl.lost = lost;
+      const presented = vi.fn();
+      frames.drawFirst(presented);
+      tick();
+      expect(presented).not.toHaveBeenCalled();
+      await rest();
+      expect(presented).toHaveBeenCalledTimes(lost ? 0 : 1);
+    },
+  );
+
   it("draws its first picture though something else used up the note", () => {
     const { frames, scene, tick, did } = setUp();
     frames.drawFirst();
@@ -333,6 +347,24 @@ describe("a session on WebGPU", () => {
     all.frames.compute.begin(gpu.renderer);
     return { ...all, gpu };
   };
+
+  it.each([true, false])(
+    "publishes the first reusable frame after the blit with previews %s",
+    async (previews) => {
+      const { frames, gpu, tick, scene, rest } = begin();
+      const blit = vi.spyOn(scene, "presentSurfaceComputeFrame");
+      const presented = vi.fn();
+      frames.previews = previews;
+      frames.drawFirst(presented);
+      if (!previews) tick();
+      expect(presented).not.toHaveBeenCalled();
+      await gpu.answer();
+      expect(blit).toHaveBeenCalledBefore(presented);
+      await rest();
+      await gpu.answer();
+      expect(presented).toHaveBeenCalledOnce();
+    },
+  );
 
   it("finishes the view at rest once its preview has landed", async () => {
     const { frames, move, tick, rest, gpu, did } = begin();
