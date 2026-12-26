@@ -10,6 +10,7 @@ import {
   CameraTween,
   CAMERA_TRACK_TAU_MS,
   CAMERA_TWEEN_MS,
+  ballFramingBounds,
   fourDFramingBounds,
 } from "./camera-tween";
 
@@ -66,6 +67,24 @@ describe("fourDFramingBounds", () => {
 
     expect(box.minR).toBe(0);
     expect(box.maxR).toBe(6);
+  });
+});
+
+describe("ballFramingBounds", () => {
+  it("frames the whole ball around its center, with room to spare", () => {
+    const fit = expectedFit(
+      ballFramingBounds({ center: [1, 2, 3], radius: 6 }),
+    );
+
+    const exact = expectedFit(fourDFramingBounds([1, 2, 3, 0], 6));
+    expect(fit.target).toEqual([1, 2, 3]);
+    expect(fit.radius).toBeGreaterThan(exact.radius);
+  });
+
+  it("frames a ball without a size from a distance all the same", () => {
+    const point = ballFramingBounds({ center: [0, 0, 0], radius: 0 });
+
+    expect(expectedFit(point).radius).toBeGreaterThan(0);
   });
 });
 

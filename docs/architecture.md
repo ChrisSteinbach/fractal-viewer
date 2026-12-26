@@ -347,9 +347,9 @@ fallback design.
 
 `main.ts` holds the single `AppState`, mutates it only through the pure reducers
 in `state.ts`, and after each change calls the relevant refreshers
-(`regenerate` → re-run the chaos game; `refreshGuides` → rebuild the wireframe
-boxes; `refreshUi` → update labels and the transform list). The animation loop
-applies the orbit camera, retightens the fog, and renders.
+(`regenerate` → re-run the chaos game; `guides.refresh` → draw the boxes and
+lines around the cloud; `refreshUi` → update labels and the transform list). The
+animation loop applies the orbit camera, retightens the fog, and renders.
 
 ## The 4D extension
 
@@ -500,9 +500,11 @@ parameter edit never resets it. The 4D presets (`pentatope`,
 `twentyFourCell`, `duoprism`, `hyperfern` — all in `presets.ts`; the earlier
 standalone `presets4.ts` is gone, merged into the same factory record every
 other preset lives in) span static polytope flakes and dynamic w-rotation
-systems, and each polytope preset also carries a legibility scaffold
-(`PRESET_SCAFFOLDS`) — its own wireframe edges, tumbled through the identical
-rotation so the projection's motion reads as genuinely 4D at a glance.
+systems. Around a polytope flake the Points view also draws the polytope's own
+edges (`polytopes.ts`, `src/app/guides.ts`), tumbled through the identical
+rotation so the projection's motion reads as genuinely 4D at a glance. Which
+polytope, if any, is read from the scene's maps, so the edges stay through an
+Undo, a reload and a link.
 
 Continuous zoom extends the same `OrbitCamera`/`CameraPose` rather than adding
 a second camera. `orbit.ts` converts dolly input into one continuous

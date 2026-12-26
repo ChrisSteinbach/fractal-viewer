@@ -1692,7 +1692,8 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   regardless. **This session**, like Auto-update — never persisted.
 - **Point Size** — slider scaling the rendered point size from 0.25× to 4× the
   authored size; applies live (no regenerate) and carries across depth styles.
-- **Show guides** — toggle the grid, axes, and transform boxes.
+- **Show guides** — toggle the grid, the axes, the transform boxes and a 4D
+  polytope's wireframe.
 - **Adaptive resolution** — in **Performance** while Points or Solid is
   active, on by default: when frames get slow the explorer
   quietly draws at a lower internal resolution and scales it up, stepping down
@@ -2328,7 +2329,10 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   **24-Cell Flake**, **Double-Rotation Spiral**, or **Hyperfern** (Barnsley's
   fern curling through w instead of z); with **Show guides** on, the polytope
   presets tumble their own wireframe (5-cell, 16-cell, duoprism, tesseract,
-  24-cell edges) through the same rotation. The group is keyed to where its
+  24-cell edges) through the same rotation. It stays through a small edit, an
+  Undo, a reload and a link, and goes once a lens, a kaleidoscope, a tiling, a
+  schedule or a depth lift gives the cloud another form. The group is keyed to
+  where its
   systems _live_ — outside the `w = 0` hyperplane — rather than to how they
   render, so it is not an IFS-attractor group by definition: a 4D
   escape-time chain, which ◈ Surface marches as the **W slice** of an

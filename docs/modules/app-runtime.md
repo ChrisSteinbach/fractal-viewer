@@ -89,6 +89,22 @@ they say more.
   it: the compute frame spec at assembly, and the tracers through the
   balloon and floor re-applies a placement itself makes. Pinned by
   `scene-surface-retarget.test.ts`, each guarantee mutation-checked.
+- `guides.ts` — what Points draws around the cloud while Show guides is on: the
+  grid and axes, a box for each map in the flat view, a sphairahedron's spheres
+  and walls (`subject-guides.ts`), and the wireframe of a 4D polytope
+  (`polytopes.ts`). All of it is worked out from the scene, the renderer and the
+  dimension of the cloud on screen, with nothing remembered from how the scene was
+  opened. While the presets' wireframes were handed over at the menu and cleared
+  in three other places, one of those cleared them again as the cloud arrived, and
+  they were never seen. The wireframe is left out wherever the maps alone do
+  not make the cloud (a lens, a kaleidoscope, a tiling, a schedule, a depth lift,
+  a subject block): in pictures of the presets that have one of these on a
+  polytope's maps the lines stood beside the cloud. `refresh` draws everything
+  again; `refreshChanged`, for an edit in place and a landed cloud, only what
+  changed. Browser gate: `scripts/guides.verify.mjs`.
+- `light-guides.ts` — when the light's markers show (in Points while the lights'
+  section is open, over Surface and Solid while Show light markers is on, never
+  in a clip) and the ball the sun stands outside of.
 - `orbit.ts` — spherical orbit-camera math (pure, tested). `CameraPose.roll`
   (optional, `(−π, π]`, absent = upright and never written for 0) turns the
   view about its line of sight through `cameraUpVector` → Three's

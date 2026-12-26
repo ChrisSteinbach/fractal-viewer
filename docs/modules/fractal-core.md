@@ -244,6 +244,15 @@ they say more.
   RGBA buffer). `rampEntriesFromHex` / `rampEntriesFromIndexed` are the ONE
   entry parsers; `.flame` import calls them. Every output is byte-quantized
   and keeps the blend flag absent when it was absent.
+- `polytopes.ts` — the corners and edges of the five 4D polytopes among the
+  presets (whose maps are made from the corners), and `polytopeOf`: which of them
+  a scene's maps make. A map belongs to a corner that it leaves in place, and a
+  scene to a polytope while that holds for more than half of the maps and of the
+  corners. So it still does after an edit or two, and a saved or linked scene is
+  recognized like the preset. The corners must reach into w, or the 3D octahedron,
+  which has six of the 16-cell's eight, would count. Of the menu's presets the five
+  are recognized and the five others that start from the same maps; every other
+  one is not (all pinned).
 - `presets.ts` — default + named systems (`fourFinishes` is the FINISH
   showcase: four corner maps under a boxfold lens, three finishes and
   one deliberately UNAUTHORED control, since a showcase that authors
@@ -251,7 +260,7 @@ they say more.
   `christmasTree` and `snowCrystal`, which are no `Preset` keys: they are the
   shapes of two ready-made scenes (`surface-lighting-starters.ts`), plus
   `Partial<Record<Preset, …>>` SIDE TABLES main.ts's preset handler
-  consumes: `PRESET_SCAFFOLDS` (4D wireframes), `PRESET_RENDER_HINTS`
+  consumes: `PRESET_RENDER_HINTS`
   (the renderer a preset was authored for), and `PRESET_FINALS`
   (the plot-time lens a composition is built around;
   ABSENT MEANS CLEAR, so no lens survives a preset load into a system

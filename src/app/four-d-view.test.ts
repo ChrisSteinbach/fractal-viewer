@@ -582,7 +582,6 @@ describe("viewTransition", () => {
     expect(viewTransition(false, false, false)).toEqual({
       resetFourD: false,
       resetAutoOrbit: false,
-      clearScaffold: false,
     });
   });
 
@@ -590,23 +589,20 @@ describe("viewTransition", () => {
     expect(viewTransition(false, false, true)).toEqual({
       resetFourD: false,
       resetAutoOrbit: true,
-      clearScaffold: false,
     });
   });
 
-  it("resets the auto-orbit and clears the scaffold when a w-slider flattens a 4D system", () => {
+  it("resets the auto-orbit when a w-slider flattens a 4D system", () => {
     expect(viewTransition(false, true, false)).toEqual({
       resetFourD: false,
       resetAutoOrbit: true,
-      clearScaffold: true,
     });
   });
 
-  it("resets the auto-orbit and clears the scaffold for a 4D-to-flat whole-system replacement", () => {
+  it("resets the auto-orbit for a 4D-to-flat whole-system replacement", () => {
     expect(viewTransition(false, true, true)).toEqual({
       resetFourD: false,
       resetAutoOrbit: true,
-      clearScaffold: true,
     });
   });
 
@@ -614,7 +610,6 @@ describe("viewTransition", () => {
     expect(viewTransition(true, false, false)).toEqual({
       resetFourD: true,
       resetAutoOrbit: false,
-      clearScaffold: false,
     });
   });
 
@@ -622,7 +617,6 @@ describe("viewTransition", () => {
     expect(viewTransition(true, false, true)).toEqual({
       resetFourD: true,
       resetAutoOrbit: false,
-      clearScaffold: false,
     });
   });
 
@@ -633,7 +627,6 @@ describe("viewTransition", () => {
     expect(viewTransition(true, true, false)).toEqual({
       resetFourD: false,
       resetAutoOrbit: false,
-      clearScaffold: false,
     });
   });
 
@@ -645,7 +638,6 @@ describe("viewTransition", () => {
     expect(viewTransition(true, true, true)).toEqual({
       resetFourD: true,
       resetAutoOrbit: false,
-      clearScaffold: false,
     });
   });
 });

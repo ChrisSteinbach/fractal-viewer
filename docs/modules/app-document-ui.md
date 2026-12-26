@@ -82,7 +82,7 @@ they say more.
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
   menu does not make. What the load does besides the edit (the return to
-  Points, the scaffold, the renderer hint) stays `main.ts`'s.
+  Points, the renderer hint) stays `main.ts`'s.
 - `preset-morph-marks.ts` — the preset menu's morph marks, the words and
   the documents. `presetMenuArrival` is the document a menu entry's load
   authors over a scene: `presetLoadState` for a preset, and for a ready-made

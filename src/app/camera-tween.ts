@@ -27,6 +27,7 @@
  * mirroring `edit-session.ts`'s injected `schedule`. Under reduced motion it
  * skips the glide entirely and snaps the camera to the fit in one step.
  */
+import type { SurfaceBall } from "../fractal/surface-de";
 import type { Bounds, Vec3, Vec4 } from "../fractal/types";
 import {
   DEFAULT_CAMERA_FOV,
@@ -87,6 +88,26 @@ export function fourDFramingBounds(center: Vec4, radius: number): Bounds {
     maxZ: center[2] + h,
     minR: 0,
     maxR: radius,
+  };
+}
+
+/**
+ * The box to frame a ball by, with room around it: a cube that holds the ball,
+ * which the fit then reads by its corners. For the constructions whose guides
+ * are all there is to see. A ball without a size still gets a box.
+ */
+export function ballFramingBounds({ center, radius }: SurfaceBall): Bounds {
+  const r = Math.max(radius, 1e-6);
+  const distance = Math.hypot(...center);
+  return {
+    minX: center[0] - r,
+    maxX: center[0] + r,
+    minY: center[1] - r,
+    maxY: center[1] + r,
+    minZ: center[2] - r,
+    maxZ: center[2] + r,
+    minR: Math.max(0, distance - r),
+    maxR: distance + r,
   };
 }
 

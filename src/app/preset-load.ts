@@ -18,7 +18,7 @@
  * the fractal being replaced (`AppState.composedLook`) and leaves with it.
  *
  * Pure: the handler keeps the side effects (the render-mode switch, the
- * backdrop repaint, the scaffold and the load hints).
+ * backdrop repaint and the load hints).
  */
 import {
   PRESET_FINALS,
