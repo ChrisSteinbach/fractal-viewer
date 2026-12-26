@@ -103,6 +103,7 @@ import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
 import { SurfaceMotionBlock } from "./surface-motion-block";
 import { SurfaceSession } from "./surface-session";
+import { createRendererSwitch } from "./renderer-switch";
 import type { Opener } from "./surface-door";
 import { WebgpuAccess } from "./webgpu-access";
 import type {
@@ -2859,89 +2860,29 @@ async function main(): Promise<void> {
     );
   }
 
-  // The one path between the render modes: exit whichever converging render
-  // is active, then enter the target's session. Driving both steps through
-  // the sessions' own enter/exit keeps their choreography (worker teardown,
-  // note/progress resets, the active flag + UI refresh) authoritative, so a
-  // direct flame↔solid switch is exactly an exit followed by an enter — no
-  // third path to keep correct. A no-op when the target is already active
-  // (clicking the lit segment must not restart a converging render).
-  function switchRenderMode(
-    target: RenderMode,
-    opener: Opener | null = null,
-  ): void {
-    if (target === state.renderMode) return;
-    if (target === "glass") {
-      const reason = refreshGlassEligibility();
-      if (reason) {
-        refuseRenderer(reason, opener);
-        // A card that did not answer a moment ago may answer the next press.
-        if (webgpu.supported && !webgpu.card) void webgpu.askForGlass();
-        return;
-      }
-    }
-    // A Surface session that still waits for the graphics card must not open
-    // over the renderer chosen now. Pressing the button that is lit returned
-    // above: there the session may be waiting to start again with an edit.
-    surfaceSession.supersede();
-    // A mode change ends the motion clip: its renderer session is the
-    // clip's subject (every chokepoint finalizes the partial clip).
-    motionClip.stop();
-    // Every door into a renderer funnels through here (the mode control,
-    // load hints, shows), so the subject blocks' Flame/Solid refusals live
-    // here once — the composite (the sphere-inversion family's, then the
-    // sphairahedron one's; the same door, one subject over).
-    const familyRefusal = subjectRenderModeRefusal(
-      state.sphereInversion,
-      state.sphairahedron,
-      target,
-    );
-    if (familyRefusal !== null) {
-      refuseRenderer(familyRefusal, opener);
-      return;
-    }
-    clearPendingTransformEdits();
-    // The replay lives in the points view; leaving it mid-replay must not
-    // strand a partial cloud (or the narration pill) behind the flame/solid
-    // render.
-    if (target !== "points") {
+  const switchRenderMode = createRendererSwitch({
+    state: () => state,
+    glassRefusal: refreshGlassEligibility,
+    retryGlass: () => {
+      if (webgpu.supported && !webgpu.card) void webgpu.askForGlass();
+    },
+    refuse: refuseRenderer,
+    stopClip: () => motionClip.stop(),
+    clearEdits: clearPendingTransformEdits,
+    finishView: () => {
       showcase.cancel();
       drift.rendererOpens();
       timelinePlayback.rendererOpens();
-      // The morph ends, too: the flame/solid start commands snapshot the
-      // DOCUMENT's system, so snap the display to it — and animate() stops
-      // polling the tween during a render, so an unsnapped morph would
-      // otherwise resume, stale, on exit.
       snapMorph();
-      // And a 4D pose glide, for the same freeze: the render's worker
-      // snapshot reads fourDView.matrix() at enter (see fourDRenderSnapshot),
-      // so an in-flight glide must LAND first — the exact mirror of
-      // cameraTween.finish() on the flame path in applyCloudResult.
       fourDTween.finish();
-    }
-    if (state.renderMode === "flame") flameSession.exit();
-    else if (state.renderMode === "solid") solidSession.exit();
-    else if (surfaceActive()) surfaceSession.exit();
-    else if (roundedGlassActive()) glassSession.exit();
-    // Session exit deactivates to Points and refreshes the UI, which can
-    // restore a dormant Four layout. Reassert the TARGET layout after that
-    // exit and before any new session starts: Flame snapshots its projection
-    // inside start(), before activate() changes renderMode, and every
-    // non-Points renderer needs the normal full-view projection there.
-    scene.setPointsViewLayout(
-      target === "points" ? pointsViewLayout : "single",
-    );
-    if (target === "flame") {
-      flame.restart();
-    } else if (target === "solid") solidSession.enter();
-    else if (target === "surface")
-      surfaceSession.enter({ mode: target, opener });
-    else if (target === "glass") {
-      if (glassUsesExactSpheres(state.sphereInversion))
-        surfaceSession.enter({ mode: target, opener });
-      else glassSession.enter();
-    }
-  }
+    },
+    pointsLayout: () => pointsViewLayout,
+    setLayout: (layout) => scene.setPointsViewLayout(layout),
+    flame: { restart: flame.restart, exit: () => flameSession.exit() },
+    solid: solidSession,
+    glass: glassSession,
+    surface: surfaceSession,
+  });
 
   /** Make this place sharp, or the centre of the shape. */
   function editSurfaceFocus(focus: Vec3 | undefined): void {
