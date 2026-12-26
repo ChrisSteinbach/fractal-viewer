@@ -11,6 +11,7 @@
 // MP4/H.264 is strongly preferred (X rejects WebM uploads); WebM is the
 // fallback for browsers that cannot record MP4 (e.g. Firefox).
 
+import { downloadBlob } from "./download";
 import { patchMp4Duration } from "./mp4-duration";
 import { patchWebmDuration } from "./webm-duration";
 
@@ -263,16 +264,4 @@ async function finishClip(
     // Keep the unpatched clip rather than losing the recording.
   }
   downloadBlob(clip, filename);
-}
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  // Give the download time to begin before releasing the blob URL.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
 }

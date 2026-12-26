@@ -1,5 +1,7 @@
 import type { ResolutionGovernor } from "./resolution-governor";
+import type { RenderMode } from "./state";
 import {
+  AdaptiveResolution,
   createResolutionGovernor,
   GOVERNOR_DOWN_MS,
   GOVERNOR_DOWN_SUSTAIN_MS,
@@ -255,5 +257,98 @@ describe("createResolutionGovernor", () => {
     const results = feed(governor, 50, samplesToStep - 1);
     expect(results.every((r) => r === null)).toBe(true);
     expect(governor.sample(50)).toBe(RESOLUTION_SCALE_STEPS[1]);
+  });
+});
+
+describe("AdaptiveResolution", () => {
+  /** Frames `gap` ms apart, from `from` on: when the last of them was. */
+  function run(
+    adaptive: AdaptiveResolution,
+    from: number,
+    gap: number,
+    count: number,
+    drawn = true,
+  ): number {
+    let now = from;
+    for (let i = 0; i < count; i++) adaptive.frame((now += gap), drawn);
+    return now;
+  }
+  function setUp() {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const app = { filmed: false, mode: "points" as RenderMode, on: true };
+    /** Each other size that the picture had. */
+    const scales: number[] = [];
+    let now = 1;
+    const adaptive = new AdaptiveResolution({
+      on: () => app.on,
+      filmed: () => app.filmed,
+      mode: () => app.mode,
+      setScale: (scale) => {
+        if (scale !== now) scales.push((now = scale));
+      },
+    });
+    return { adaptive, app, scales };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("gives up pixels when one slow frame follows another", () => {
+    const { adaptive, scales } = setUp();
+    run(adaptive, 0, 60, 60);
+    expect(scales[0]).toBe(RESOLUTION_SCALE_STEPS[1]);
+  });
+
+  it("does not take the pauses between pictures for slow frames", () => {
+    const { adaptive, scales } = setUp();
+    let now = 0;
+    for (let i = 0; i < 100; i++) {
+      now = run(adaptive, now, 60, 1);
+      now = run(adaptive, now, 60, 1, false);
+    }
+    expect(scales).toEqual([]);
+  });
+
+  it("gives them back once the picture has rested for a while", () => {
+    const { adaptive, scales } = setUp();
+    let now = run(adaptive, 0, 60, 60);
+    const soft = scales.length;
+    now = run(adaptive, now, 100, GOVERNOR_IDLE_RESTORE_MS / 100 - 1, false);
+    expect(scales).toHaveLength(soft);
+    run(adaptive, now, 100, 5, false);
+    // Once, and not with every frame from then on.
+    expect(scales.slice(soft)).toEqual([1]);
+  });
+
+  it("starts anew after it was at rest", () => {
+    const { adaptive, scales } = setUp();
+    const slow = Math.floor(GOVERNOR_DOWN_SUSTAIN_MS / 60);
+    const now = run(adaptive, 0, 60, slow);
+    adaptive.rest();
+
+    // The first frame has none before it, and what was slow is forgotten.
+    run(adaptive, now + 5000, 60, slow);
+
+    expect(scales).toEqual([]);
+  });
+
+  it("works in Solid as in Points", () => {
+    const { adaptive, app, scales } = setUp();
+    app.mode = "solid";
+    run(adaptive, 0, 60, 60);
+    expect(scales[0]).toBe(RESOLUTION_SCALE_STEPS[1]);
+  });
+
+  it.each([
+    ["the user has switched it off", { on: false }],
+    ["the picture is on its way into a video", { filmed: true }],
+    ["Flame is shown", { mode: "flame" }],
+    ["Surface is shown", { mode: "surface" }],
+    ["Glass is shown", { mode: "glass" }],
+  ] as const)("keeps the full resolution while %s", (_, change) => {
+    const { adaptive, app, scales } = setUp();
+    const now = run(adaptive, 0, 60, 60);
+    const soft = scales.length;
+    Object.assign(app, change);
+    run(adaptive, now, 60, 60);
+    expect(scales.slice(soft)).toEqual([1]);
   });
 });

@@ -11,7 +11,7 @@
  * frame time the device actually produces once it's rendering. This module
  * turns a stream of measured dt samples into a resolution-scale decision the
  * same way `morph-budget.ts` turns measured generation latency into a
- * point-count decision: main.ts's animate loop feeds every rendered frame's
+ * point-count decision: {@link AdaptiveResolution} feeds every rendered frame's
  * dt to {@link ResolutionGovernor.sample} and applies whatever scale comes
  * back to the renderer's drawing-buffer size.
  *
@@ -57,11 +57,11 @@
  * genuinely slow device just earns its way back down again once interaction
  * and sampling resume.
  *
- * Pure and clock-free like `exposure.ts` and `morph-budget.ts`: dt arrives as
- * a plain number the caller measured against its own clock, so tests drive
- * the governor directly with synthetic samples — no fake timers, no
- * `requestAnimationFrame`.
+ * Pure and clock-free like `exposure.ts` and `morph-budget.ts`: times arrive as
+ * plain numbers from the caller's own clock, so tests drive it directly with
+ * synthetic ones — no fake timers, no `requestAnimationFrame`.
  */
+import type { RenderMode } from "./state";
 
 /** Resolution scale ladder, full resolution first. Discrete steps with
  * hysteresis (rather than a continuous scale) so every change is worth its
@@ -242,4 +242,64 @@ export function createResolutionGovernor(): ResolutionGovernor {
       forgetAll();
     },
   };
+}
+
+export interface AdaptiveResolutionDeps {
+  /** The user's switch. */
+  readonly on: () => boolean;
+  /** Whether the canvas is on its way into a video: that is a keepsake, and an
+   * encoder takes pictures of one size only. */
+  readonly filmed: () => boolean;
+  readonly mode: () => RenderMode;
+  readonly setScale: (scale: number) => void;
+}
+
+/**
+ * The governor at work: it is told of every frame of the page, and its steps
+ * take effect. Only frames that follow each other are measured. Between two with
+ * a pause between them lies the pause, not the computer's pace.
+ */
+export class AdaptiveResolution {
+  private readonly governor = createResolutionGovernor();
+  /** The frame that the next one is measured against. */
+  private before: number | null = null;
+  /** The last frame that was drawn, however long ago. */
+  private drawn: number | null = null;
+
+  constructor(private readonly app: AdaptiveResolutionDeps) {}
+
+  /** Full resolution, and nothing is measured. */
+  rest(): void {
+    this.governor.reset();
+    this.app.setScale(1);
+    this.before = null;
+  }
+
+  /** One frame of the page at `now`. It may not have been `drawn`, because
+   * nothing had changed. */
+  frame(now: number, drawn: boolean): void {
+    const { filmed, mode, on } = this.app;
+    // The other renderers see to their own cost, and what they finish is for the
+    // whole resolution.
+    const governed = mode() === "points" || mode() === "solid";
+    if (!on() || filmed() || !governed) {
+      this.rest();
+      return;
+    }
+    const { before } = this;
+    this.before = drawn ? now : null;
+    if (drawn) {
+      this.drawn = now;
+      if (before !== null) this.step(this.governor.sample(now - before));
+    } else if (this.drawn !== null) {
+      this.step(this.governor.idleRestore(now - this.drawn), " (idle restore)");
+    }
+  }
+
+  private step(scale: number | null, why = ""): void {
+    if (scale === null) return;
+    this.app.setScale(scale);
+    // Otherwise nothing says why a picture went soft, or sharp again.
+    console.info(`Adaptive resolution: render scale ×${String(scale)}${why}`);
+  }
 }

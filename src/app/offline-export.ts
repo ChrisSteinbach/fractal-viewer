@@ -1,6 +1,8 @@
 /**
- * The offline frame-exact timeline export's driver loop: step a
- * VIRTUAL clock through the timeline playback one exported frame at a time —
+ * Clips made frame by frame: the loop that both kinds go through, the
+ * timeline's (`timeline-clip.ts`) and a turn of the view
+ * (`motion-export.ts`), and {@link ClipMaker}, which is what they share around
+ * it. The loop steps a VIRTUAL clock one exported frame at a time —
  * `startMs + i * frameMs`, never `performance.now()` — settling each frame's
  * generation before it is rendered and encoded.
  *
@@ -27,11 +29,11 @@
  *
  * For frame `i` at virtual time `t = startMs + i * frameMs`:
  *
- * 1. `await stepFrame(t)` — main.ts sets the shared virtual clock and runs
- *    the animate loop's LOGIC phase (timeline player poll — which may launch
+ * 1. `await stepFrame(t)` — the shared virtual clock stands at `t`, and the
+ *    animate loop's LOGIC phase runs (timeline player poll — which may launch
  *    a leg or finish the run — morph sample, camera/4D tween advance), then
- *    awaits the cloud generator's `settle()` so the request that logic just
- *    issued has been delivered to the scene.
+ *    the cloud generator's `settle()` is awaited so the request that logic
+ *    just issued has been delivered to the scene.
  * 2. `running()` — checked immediately after, because the step itself is
  *    what learns the run ended (the player's `done` event, or a user stop
  *    that landed between frames). A frame stepped after the end is never
@@ -57,7 +59,10 @@
  *    skip a visually-identical dwell frame, but the encoder needs a painted
  *    canvas for every timestamp (and the paint and the encode must share
  *    one task — the WebGL drawing buffer is only guaranteed until the
- *    browser composites).
+ *    browser composites). `running()` is checked once more: a stop that
+ *    landed while the frame was being drawn has left the canvas empty, and
+ *    encoding it ended every clip stopped in Flame or Solid with a black
+ *    frame.
  * 5. `await encodeFrame(i)` — hands the canvas to the encoder and honors
  *    its backpressure before the clock is allowed to advance.
  *
@@ -73,19 +78,29 @@
  * The loop ends when the playback reports itself over (`running()` false —
  * the player's natural `done`, or any "user reached in" stop chokepoint) or
  * at `maxFrames` (the recorder's MAX_RECORDING_SECONDS cap, kept for
- * parity), whichever comes first; `capped` distinguishes the cut. The
- * caller owns everything after the loop — flushing the encoder, muxing,
- * downloading, and unwinding the virtual clock.
+ * parity), whichever comes first; `capped` distinguishes the cut. What comes
+ * after — flushing the encoder, muxing, downloading, and unwinding the
+ * virtual clock — is {@link ClipMaker}'s.
  *
- * ## What this module is not
+ * ## Tested without a browser
  *
- * No DOM, no WebCodecs, no Three.js, no clock of its own — every effect is
- * injected, so the loop's ordering rules (settle before render, encode
- * before advance, never capture a frame the run doesn't own) are unit-tested
- * without a browser, the same discipline as `drift.ts` / `timeline-player.ts`
- * one shape over: those are per-rAF-poll state machines, this is an async
- * loop that OWNS its frames, because frame-exactness is the point.
+ * Every effect is injected, WebCodecs and the scene included, so the ordering
+ * rules (settle before render, encode before advance, never capture a frame
+ * the run doesn't own) are unit-tested, the same discipline as `drift.ts` /
+ * `timeline-player.ts` one shape over: those are per-rAF-poll state machines,
+ * this is an async loop that OWNS its frames, because frame-exactness is the
+ * point.
  */
+import type { AppClock } from "./app-clock";
+import { SurfaceCaptureCostError } from "./capture-cost";
+import type { downloadBlob } from "./download";
+import { recordingFileName } from "./recorder";
+import type { RenderProgress } from "./render-progress";
+import type { Ui } from "./ui";
+import type {
+  createOfflineEncoder,
+  OfflineEncoderSession,
+} from "./video-encode";
 
 export interface OfflineExportDeps {
   /** Virtual clock reading of frame 0 — `performance.now()` at export
@@ -176,10 +191,245 @@ export async function runOfflineExport(
     }
     if (!deps.running()) break;
     await deps.renderFrame(nowMs);
+    if (!deps.running()) break;
     await deps.encodeFrame(frames);
     frames++;
     deps.onProgress(frames, deps.totalFrames);
     await deps.yieldToUi();
   }
   return { frames, capped: frames >= deps.maxFrames && deps.running() };
+}
+
+/** What a clip shows: the timeline, or a turn of the view. */
+export interface ClipSource extends Pick<
+  OfflineExportDeps,
+  | "maxFrames"
+  | "renderFrame"
+  | "renderParked"
+  | "running"
+  | "stepFrame"
+  | "totalFrames"
+> {
+  readonly fps: number;
+  /** How long it will be: the encoder shares out the file's size by that. */
+  readonly seconds: number;
+  /** Its size as a multiple of the screen's, if that can be chosen. */
+  readonly scale?: number;
+  /** Whether it is still wanted, now that the encoder is there. If not, it has
+   * said why. */
+  wanted(): boolean;
+  /** Its first frame is next. */
+  begin(): void;
+  /** End it here. What it has so far is saved. */
+  stop(): void;
+  /** Whether `frames` are all of it. */
+  complete(frames: number): boolean;
+  /** Nothing of it runs any more. */
+  end(): void;
+  /** Its button says how far it is, and with null what it always says. */
+  progress(text: string | null): void;
+  /** More about the frame that has just been drawn. */
+  detail?(): string | undefined;
+  /** For the toast: that all of it is saved, and that it was broken off. */
+  readonly saved: string;
+  readonly stopped: string;
+}
+
+export interface ClipMakerDeps {
+  readonly canvas: HTMLCanvasElement;
+  readonly clock: Pick<AppClock, "release" | "standAt">;
+  readonly renderProgress: Pick<RenderProgress, "next">;
+  readonly openEncoder: typeof createOfflineEncoder;
+  /** The canvas keeps its size from here on, and that is `scale` times the
+   * screen's. */
+  readonly holdSize: (scale: number | undefined) => void;
+  readonly releaseSize: () => void;
+  /** Put the picture into the middle of what can be seen of it, at once. A clip
+   * shows the whole canvas, whatever the panel does meanwhile. */
+  readonly center: () => void;
+  /** Whatever is still on its way arrives. It set out by the clip's time, which
+   * may be minutes from now. */
+  readonly arrive: () => void;
+  readonly page: Pick<Window, "addEventListener" | "removeEventListener">;
+  readonly ui: Pick<Ui, "flashToast" | "setClipExportStatus">;
+  readonly download: typeof downloadBlob;
+}
+
+/**
+ * What both kinds of clip share around the loop: an encoder for a canvas that
+ * keeps its size, the page's time standing at each frame, the panel saying how
+ * far it is, a file at the end even of a clip that was broken off, and
+ * everything back in real time afterwards.
+ */
+export class ClipMaker {
+  private source: ClipSource | null = null;
+  private last: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly app: ClipMakerDeps) {}
+
+  /** Whether a clip is being made. */
+  get making(): boolean {
+    return this.source !== null;
+  }
+
+  /** End the clip that is being made, whichever it is. */
+  stop(): void {
+    this.source?.stop();
+  }
+
+  /** Make a clip. Resolves when it is saved or has come to nothing, which has
+   * been said then. False if this browser cannot encode it. */
+  make(source: ClipSource): Promise<boolean> {
+    // One at a time: the one before may only just have been stopped, and still
+    // has the canvas and the clock until its file is written.
+    const made = this.last.then(() => this.attempt(source));
+    this.last = made;
+    return made;
+  }
+
+  private async attempt(source: ClipSource): Promise<boolean> {
+    const { canvas, holdSize, openEncoder, releaseSize, ui } = this.app;
+    try {
+      holdSize(source.scale);
+      const { width, height } = canvas;
+      const { fps, seconds } = source;
+      const encoder = await openEncoder({ width, height, fps, seconds });
+      if (!source.wanted()) encoder?.abort();
+      else if (encoder === null) return false;
+      else await this.film(source, encoder);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      ui.flashToast(`Export failed: ${message}`);
+      ui.setClipExportStatus({ phase: "failed", message });
+    } finally {
+      releaseSize();
+    }
+    return true;
+  }
+
+  private async film(
+    source: ClipSource,
+    encoder: OfflineEncoderSession,
+  ): Promise<void> {
+    const { arrive, canvas, center, clock, page, renderProgress } = this.app;
+    const start = performance.now();
+    // Not a timer: a tab in the background would be made to wait for each.
+    const { port1, port2 } = new MessageChannel();
+    // The encoder takes frames of one size only.
+    const onResize = () => source.stop();
+    page.addEventListener("resize", onResize);
+    // What moves already goes on from here, by the clip's time.
+    clock.standAt(start);
+    this.source = source;
+    try {
+      source.begin();
+      center();
+      this.report(source, start, 0);
+      let refused: string | null = null;
+      const { frames, capped } = await runOfflineExport({
+        startMs: start,
+        frameMs: 1000 / source.fps,
+        maxFrames: source.maxFrames,
+        totalFrames: source.totalFrames,
+        stepFrame: (now) => {
+          clock.standAt(now);
+          return source.stepFrame(now);
+        },
+        running: () => source.running(),
+        renderParked: () => source.renderParked(),
+        nextParkSignal: () => renderProgress.next(),
+        renderFrame: async (now) => {
+          try {
+            await source.renderFrame(now);
+          } catch (err) {
+            // It would take too long. That spoils none of those before it.
+            if (!(err instanceof SurfaceCaptureCostError)) throw err;
+            refused = err.message;
+            source.stop();
+          }
+        },
+        encodeFrame: (index) => encoder.encodeFrame(canvas, index),
+        onProgress: (done) => this.report(source, start, done),
+        yieldToUi: () =>
+          new Promise((resolve) => {
+            port1.onmessage = () => resolve();
+            port2.postMessage(undefined);
+          }),
+      });
+      const complete = source.complete(frames);
+      if (capped) source.stop();
+      await this.save(source, encoder, { complete, frames, refused });
+    } catch (err) {
+      encoder.abort();
+      source.stop();
+      throw err;
+    } finally {
+      page.removeEventListener("resize", onResize);
+      port1.close();
+      this.source = null;
+      source.end();
+      center();
+      clock.release();
+      arrive();
+      source.progress(null);
+    }
+  }
+
+  private report(source: ClipSource, start: number, done: number): void {
+    const { totalFrames: total } = source;
+    const begun = done > 0;
+    const detail = begun ? source.detail?.() : undefined;
+    const percent = `${String(Math.min(100, Math.round((done / total) * 100)))}%`;
+    source.progress(detail === undefined ? percent : `${percent} · ${detail}`);
+    this.app.ui.setClipExportStatus({
+      phase: "running",
+      done,
+      total,
+      leftMs: begun
+        ? ((performance.now() - start) / done) * (total - done)
+        : undefined,
+      detail,
+    });
+  }
+
+  private async save(
+    { saved, stopped }: ClipSource,
+    encoder: OfflineEncoderSession,
+    end: { complete: boolean; frames: number; refused: string | null },
+  ): Promise<void> {
+    const { download, ui } = this.app;
+    const { complete, frames, refused } = end;
+    if (frames === 0 && refused === null) {
+      encoder.abort();
+      ui.setClipExportStatus(null);
+      ui.flashToast(`${stopped} — no frame was finished`);
+      return;
+    }
+    const clip = await encoder.finish();
+    if (clip === null) {
+      const { error } = encoder;
+      ui.setClipExportStatus({
+        phase: "failed",
+        message: refused ?? error ?? "the export produced no data",
+      });
+      ui.flashToast(
+        refused ??
+          (error === null
+            ? "Export produced no data"
+            : `Export failed: ${error}`),
+      );
+      return;
+    }
+    const fileName = recordingFileName("video/mp4", Date.now());
+    download(clip, fileName);
+    ui.setClipExportStatus({
+      phase: "saved",
+      partial: !complete,
+      frames,
+      fileName,
+    });
+    ui.flashToast(
+      complete ? saved : `${stopped} — ${refused ?? "partial clip saved"}`,
+    );
+  }
 }

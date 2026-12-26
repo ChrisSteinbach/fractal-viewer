@@ -25,7 +25,7 @@ they say more.
   panel toggle in Flame renders nothing. A thumbnail of the frame already on
   screen (Glass, a finished Surface) keeps the part beside the panel. A
   frame-exact clip, motion or timeline, holds the inset lifted
-  (`panelInsetTarget`). A Surface save beside an
+  (`panel-inset.ts`). A Surface save beside an
   open panel traces another view than the live one, so the live picture steps
   aside whole and is back on the canvas in the task that painted the capture
   (`liftSurfaceComputeFrame`, `liftSettledSurface`): left there, the capture
@@ -244,20 +244,29 @@ they say more.
   order. Spotlight tours base maps one at a time. main.ts overlays a
   temporary showcase (By Transform color, guides visible, auto-orbit).
   Pure, tested, injected clock.
+- `panel-inset.ts` — how far the view gives way to the open panel on a wide
+  screen, and the glide there and back, as long on every computer. Nothing while
+  a frame-exact clip is made, which is a saved picture; it gets there and back
+  in one step (eased, it cost a dozen Surface previews of a view nobody asked to
+  see move). Pure, tested.
 - `exposure.ts` — `glowExposure`: density-adaptive brightness for the
   `"glow"` render style (not the flame tone-map). Pure, tested.
 - `resolution-governor.ts` — adaptive resolution: frame-time ladder (EMA +
   hysteresis) trades pixels for frame rate; a parked still restores to full
   after ~2s quiet (render-on-demand starves the sample stream).
-  Exports/flame stay unscaled. Session-only `adaptiveResolution` opt-out.
-  Bypassed in surface mode (render-tier.ts owns that cost). Pure, tested.
+  `AdaptiveResolution` puts it to work, in Points and Solid only: Flame, Surface
+  and Glass see to their own cost, and their finished pictures are for the whole
+  resolution. It rests while the canvas is recorded or made into a clip, whose
+  encoder takes one size only, and by the session-only `adaptiveResolution`
+  opt-out. Pure, tested.
 - `capture-cost.ts` — a capture's cost memory out of `scene.ts`
   (`solidCaptureMsPerPx`, `predictCaptureMs`), tested without WebGL. It
   decides only whether the solid Save-PNG skips the modal's grace period;
   a missing reading flashes the modal while an under-prediction costs one
   grace period, so the reading survives everything but the voxel grid and
   solid params (never the pose). The measured flash: its module doc; the
-  invalidation rule: `scene.ts`'s `solidCapturePxCostMs`.
+  invalidation rule: `scene.ts`'s `solidCapturePxCostMs`. Also
+  `SurfaceCaptureCostError`, a picture that WebGL will not draw in one go.
 - `export-progress.ts` — the Save-PNG progress modal's DOM-free policy:
   a run earns a blocking modal only past a slow `predictedMs`
   or `EXPORT_MODAL_GRACE_MS` (never-flash, `render-tier.ts`'s
@@ -500,64 +509,24 @@ they say more.
   (`RotorPair`); `slerpRotorPair` + `normalizeRotorPair`.
 - `recorder.ts` / `mp4-duration.ts` / `webm-duration.ts` — video capture:
   `MediaRecorder` -> MP4 (preferred) or WebM; binary patchers fix missing
-  duration metadata.
-- `offline-export.ts` / `video-encode.ts` / `mp4-mux.ts` — offline
-  frame-exact timeline export: steps playback on a VIRTUAL clock
-  (`app-clock.ts`), awaits `CloudGenerator.settle()` per frame for determinism.
-  The rate is the caller's: the timeline export reads its own session Clip
-  rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
-  encoder and the frame clock agree; clip timing is authored milliseconds,
-  so frame count = duration x fps and poses at equal times match across
-  rates. The duration is `timeline.ts`'s `timelineDurationMs`, which leaves
-  out the first step's morph: that step is entered by a CUT, so the clip's
-  first frame is the first keyframe in its own renderer (a render keyframe
-  parks until it converges and encodes the converged still), never a Points
-  morph from whatever the editor showed. One limit is accepted: a render keyframe whose timing is not a whole
-  number of frames can add up to one frame, so a Surface-keyframe timeline at
-  15 fps runs over its authored length, on every device alike.
+  duration metadata. `download.ts` saves every file the app makes.
+- `offline-export.ts` / `video-encode.ts` / `mp4-mux.ts` — clips made frame by
+  frame on a VIRTUAL clock (`app-clock.ts`). `ClipMaker` is what the two kinds
+  share, the timeline's (`timeline-clip.ts`) and a turn of the view
+  (`motion-export.ts`): it holds the canvas's size BEFORE it opens an encoder for
+  it, says on the button and the status card how far the clip is, saves what
+  there is of one that is broken off, and puts the size, the view and the time
+  back. ONE AT A TIME: the next waits until the file of the one before is
+  written. Before that rule a timeline's clip could begin while a stopped turn
+  still held the clock and the size. A FRAME THAT A STOP KEPT FROM BEING DRAWN IS
+  NO PART OF THE CLIP: every clip that was stopped in Flame or Solid, or by
+  leaving Surface, used to end with a black frame. A frame that WebGL refuses for
+  its cost ends the clip and spoils none before it. Tested.
   `video-encode.ts` = WebCodecs H.264 adapter, which first round-trips a
   half-dark, half-light test pattern through a throwaway encoder: a hook on
   `VideoEncoder` sees that frame, the clip never holds it (the
-  timeline-motion-block gate's opening row reads the file). `mp4-mux.ts` = dependency-free
-  faststart muxer (handles B-frame reordering). Render keyframes PARK the
-  clock while the render converges, then dwell the step's hold on the
-  converged still — authored clip length. A Surface entry deferred behind
-  the session door's adapter re-probe parks too (`SurfaceSession.opening`): the
-  mode still reads Points until the probe lands, and before this park
-  every frame of that wait was encoded against the held player clock.
-  The timeline-motion-block gate measured two or three such frames per
-  Surface entry on SwiftShader, where no adapter exists and every stale
-  door re-probes. Inside a continuous-motion
-  block (`timeline.ts`'s `motionLegKind`) every frame instead commits the
-  block's view (`block-view.ts`; in 4D the rotor, the slice and the orbit
-  camera together) plus the leg's `lerpSystem`/`flameLookMorph` sample
-  as ONE `setSystem` restart (pose staged in, reseeded to the entry
-  keyframe's flame seed) and awaits its convergence (`waitForFrameRestart`)
-  before encoding. The block's motion starts at its entry keyframe's
-  resume; an inside leg adopts the arriving document at launch and never
-  leaves Flame. A leg that changes dimension, tiling, balloon or mesh
-  assets dips through the backdrop instead (`leg-dip.ts`), re-entering the
-  render on its arrival behind the veil, and restarts the block's motion
-  at the dip's end. 4D entry normalization (w-support, colour bounds) stays the
-  entry keyframe's for the whole block, and a kaleidoscope change
-  crossfades through `lerpSymmetry`'s `blend` exactly as the Points morph
-  does (`setSystem` carries it; both GPU packers thin rotated copies through
-  `chaos-game.ts`'s shared `expandedSlotWeights`, the CPU oracle's table).
-  A SURFACE block runs the same clock inside the live session:
-  `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The
-  panel's verdicts are judged as the timeline or the scene changes, on
-  `surface-leg-verdict-client.ts`'s worker: a kept verdict (by line, compute
-  availability, the hatch and the two encoded keyframes) shows at once, the
-  rest one leg at a time, the live line before rows and rows before the
-  preset marks. A playing show or an offline export postpones them, since a
-  verdict's DE builds would compete with its frames. The live line re-judges
-  after the edit session's persist and on a render-mode change, keeping its
-  words while it does. The PRESET MARKS pass asks the live line's question
-  of every preset menu entry, only while Systems is open after a flagged
-  Surface keyframe: it authors each entry's arrival (`presetMenuArrival`) in
-  8 ms slices, marks the kept verdicts at once and queues the rest, and a
-  newer pass (a timeline change, a settled edit, the section toggling, a
-  compute availability change) supersedes it.
+  timeline-motion-block gate's opening row reads the file). `mp4-mux.ts` =
+  dependency-free faststart muxer (handles B-frame reordering).
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
   canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
   over as a buffer frame declaring that colour space; `mp4-mux.ts` writes
@@ -615,31 +584,87 @@ they say more.
   specks (largest error 57 either way) and pays the same half for
   nothing seen: no test tells the two encoders apart yet. The rows, the
   field clip's read-back and the Firefox findings: the probe's header.
-- `motion-export.ts` — the motion-clip export's pure plan: the session's
+- `timeline-clip.ts` — the timeline's clip, 3D and 4D: frame by frame, or filmed
+  as it plays where no encoder takes the canvas or a recording runs already. It
+  awaits `CloudGenerator.settle()` per frame for determinism.
+  The rate is the caller's: the timeline export reads its own session Clip
+  rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
+  encoder and the frame clock agree; clip timing is authored milliseconds,
+  so frame count = duration x fps and poses at equal times match across
+  rates. The duration is `timeline.ts`'s `timelineDurationMs`, which leaves
+  out the first step's morph: that step is entered by a CUT, so the clip's
+  first frame is the first keyframe in its own renderer (a render keyframe
+  parks until it converges and encodes the converged still), never a Points
+  morph from whatever the editor showed. One limit is accepted: a render keyframe whose timing is not a whole
+  number of frames can add up to one frame, so a Surface-keyframe timeline at
+  15 fps runs over its authored length, on every device alike.
+  Render keyframes PARK the clock while the render converges, then dwell the
+  step's hold on the converged still — authored clip length. A Surface entry
+  deferred behind the session door's adapter re-probe parks too
+  (`SurfaceSession.opening`): the mode still reads Points until the probe
+  lands, and before this park every frame of that wait was encoded against the
+  held player clock. The timeline-motion-block gate measured two or three such
+  frames per Surface entry on SwiftShader, where no adapter exists and every
+  stale door re-probes. Inside a continuous-motion block (`timeline.ts`'s
+  `motionLegKind`) every frame instead commits the block's view
+  (`block-view.ts`; in 4D the rotor, the slice and the orbit camera together)
+  plus the leg's `lerpSystem`/`flameLookMorph` sample as ONE `setSystem`
+  restart (pose staged in, reseeded to the entry keyframe's flame seed) and
+  awaits its convergence (`RenderProgress.redrawn`) before encoding. The
+  block's motion starts at its entry keyframe's resume; an inside leg adopts
+  the arriving document at launch and never leaves Flame. A leg that changes
+  dimension, tiling, balloon or mesh assets dips through the backdrop instead
+  (`leg-dip.ts`), re-entering the render on its arrival behind the veil, and
+  restarts the block's motion at the dip's end. 4D entry normalization
+  (w-support, colour bounds) stays the entry keyframe's for the whole block,
+  and a kaleidoscope change crossfades through `lerpSymmetry`'s `blend` exactly
+  as the Points morph does (`setSystem` carries it; both GPU packers thin
+  rotated copies through `chaos-game.ts`'s shared `expandedSlotWeights`, the
+  CPU oracle's table).
+  A SURFACE block runs the same clock inside the live session:
+  `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The
+  panel's verdicts are judged as the timeline or the scene changes, on
+  `surface-leg-verdict-client.ts`'s worker: a kept verdict (by line, compute
+  availability, the hatch and the two encoded keyframes) shows at once, the
+  rest one leg at a time, the live line before rows and rows before the
+  preset marks. A playing show or an offline export postpones them, since a
+  verdict's DE builds would compete with its frames. The live line re-judges
+  after the edit session's persist and on a render-mode change, keeping its
+  words while it does. The PRESET MARKS pass asks the live line's question
+  of every preset menu entry, only while Systems is open after a flagged
+  Surface keyframe: it authors each entry's arrival (`presetMenuArrival`) in
+  8 ms slices, marks the kept verdicts at once and queues the rest, and a
+  newer pass (a timeline change, a settled edit, the section toggling, a
+  compute availability change) supersedes it. Tested.
+- `motion-export.ts` — `MotionClip`, the session's
   automatic motion recorded frame-exactly (4D → tumble, flat → orbit;
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space
   camera), tumble commit the settled-edit path and ONE FULL VOXEL REBUILD
   per frame, the flame clip's cost class, waited off
   Solid's revisions). The flame/solid frame waits TWO PHASES (`restarted`
-  takes the picture back to unfinished, then its budget is met). Flame 3D
+  takes the picture back to unfinished, then its budget is met), and not at all
+  for a view that did not change, which starts nothing over. Flame 3D
   rides a `setProjection` worker command; `FourDView.step` is the
   tumble's UNconditional composition; pose edits/mode switches/gestures/
-  exports/resize stop it; offline frames freeze the solid turntable's
-  ambient advance. Length/rate are session sliders; Capture size rides
+  exports/resize stop it, also before its encoder is there; offline frames freeze
+  the solid turntable's
+  ambient advance. Record video waits until a stopped one has given back the
+  canvas's size (`giveWay`): the canvas once shrank under the running recorder.
+  Length/rate are session sliders; Capture size rides
   `scene.beginExportFrames`; `?motionfps=N` (gate-only) WINS over the
   rate slider. The WebGL arm's clip frames are synchronous drains the
   tier clock never sees; the unwind re-invalidates or the settled latch
-  sticks false. A clip or a Timeline with real light in it says how long it
-  will take before it is asked for (`realLightClipNote`), from the last finished
-  picture and what a clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`); while
-  it runs, every export says how much is left. Gate:
+  sticks false. Tested. Gate:
   `scripts/motion-export.verify.mjs` (surface legs
   need `--mode=x11::0`; `--surfacegl` = that arm alone). Its motion row
   judges the DECODED FILE's first and last frames, never the live canvas
   mid-record: canvas sampling raced fast clips on a fast GPU. With the panel
   open, the last frame must line up with a PNG saved straight after the clip,
-  and the pane must be back beside the panel. The run lifts the panel inset
-  and puts it back, each in one step.
+  and the pane must be back beside the panel.
+- `clip-notes.ts` — how long a clip or a Timeline with real light in it will
+  take, said before it is asked for: from the last finished picture, and what a
+  clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`). While it runs, every
+  export says how much is left. Pure, tested.
 - `isolation-handoff.ts` — the session-only sessionStorage bridge
   carrying `renderMode`, whether Surface still has to frame the object, and
   whether a link's view was still untouched, across the cross-origin-isolation

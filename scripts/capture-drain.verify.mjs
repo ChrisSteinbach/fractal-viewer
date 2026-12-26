@@ -86,7 +86,7 @@
  * served by the controlling worker, so the dance never arms again.
  *
  * DOWNLOAD SIGNAL. The primary "saved" signal is Playwright's `download`
- * event (triggerDownload's detached `<a download>` blob-URL click reliably
+ * event (download.ts's detached `<a download>` blob-URL click reliably
  * fires it under acceptDownloads:true). As a degraded backup — in case a
  * future environment ever fails to deliver that event under headless
  * SwiftShader — this script also recognizes the "Saved <W>x<H> PNG" toast

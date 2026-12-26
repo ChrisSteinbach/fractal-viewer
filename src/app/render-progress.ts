@@ -47,4 +47,18 @@ export class RenderProgress {
   next(): Promise<void> {
     return new Promise((resolve) => this.waiting.push(resolve));
   }
+
+  /** Wait for the picture in `mode`, which has just been told to start over.
+   * The last word on the one before can still be on its way from the worker, so
+   * "finished" counts only after it was not. False if `gone` says first that
+   * none will come. */
+  async redrawn(mode: SavedSceneMode, gone: () => boolean): Promise<boolean> {
+    for (const finished of [false, true]) {
+      while (this.finished(mode) !== finished) {
+        if (gone()) return false;
+        await this.next();
+      }
+    }
+    return true;
+  }
 }
