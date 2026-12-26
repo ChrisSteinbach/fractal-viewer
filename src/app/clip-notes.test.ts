@@ -117,7 +117,17 @@ describe("ClipNotes", () => {
   /** A picture of the canvas's size that took so long. */
   const picture = (wallMs: number, realLight = true) => ({
     height: 100,
-    realLight: realLight ? ({} as never) : undefined,
+    realLight: realLight
+      ? {
+          copyMs: 0,
+          viewMs: 0,
+          lightMs: 0,
+          worstMs: 0,
+          worstJob: "",
+          fixedMs: 0,
+          floorY: null,
+        }
+      : undefined,
     wallMs,
     width: 200,
   });
@@ -144,6 +154,38 @@ describe("ClipNotes", () => {
     notes.pictureDrawn(picture(1000));
     notes.sessionChanged();
     expect(app.motionNote).toBeNull();
+  });
+
+  it("an orbit reuses the expensive lighting of a room, a turn does not", () => {
+    const { app, notes } = setUp();
+    const still = picture(2928);
+    notes.pictureDrawn({
+      ...still,
+      realLight: {
+        ...still.realLight!,
+        copyMs: 194,
+        viewMs: 222,
+        lightMs: 2229,
+      },
+    });
+    expect(app.motionNote).toBe(realLightClipNote(240, 416));
+    app.motion = "tumble";
+    notes.refresh();
+    expect(app.motionNote).toBe(realLightClipNote(240, 1464));
+  });
+  it("keeps the ordinary orbit estimate when lighting costs little", () => {
+    const { app, notes } = setUp();
+    const still = picture(1140);
+    notes.pictureDrawn({
+      ...still,
+      realLight: {
+        ...still.realLight!,
+        copyMs: 192,
+        viewMs: 466,
+        lightMs: 144,
+      },
+    });
+    expect(app.motionNote).toBe(realLightClipNote(240, 342));
   });
 
   it("counts with another size of the canvas, and of the clip", () => {

@@ -80,7 +80,7 @@ export class ClipNotes {
   private lit: boolean[] = [];
   /** What the last picture in real light took per pixel, in ms. Null while
    * there is none of this Surface session. */
-  private pixelMs: number | null = null;
+  private pixelMs: { still: number; orbit: number } | null = null;
 
   constructor(private readonly app: ClipNotesDeps) {}
 
@@ -92,7 +92,18 @@ export class ClipNotes {
     >,
   ): void {
     const { height, realLight, wallMs, width } = picture;
-    this.pixelMs = realLight ? wallMs / (width * height) : null;
+    if (realLight) {
+      // In lamp-lit rooms the light can take most of the still. An orbit
+      // reuses it. Bound the ordinary estimate by the work outside lighting
+      // when the renderer has a breakdown (docs/surface-real-light.md).
+      const ordinary = wallMs * REAL_LIGHT_CLIP_SHARE.orbit;
+      const outside = realLight.copyMs + realLight.viewMs;
+      const pixels = width * height;
+      this.pixelMs = {
+        still: wallMs / pixels,
+        orbit: (outside > 0 ? Math.min(ordinary, outside) : ordinary) / pixels,
+      };
+    } else this.pixelMs = null;
     this.refresh();
   }
 
@@ -117,7 +128,16 @@ export class ClipNotes {
   refresh(): void {
     const { app, pixelMs } = this;
     const { height, width } = app.canvas;
-    const pictureMs = pixelMs === null ? null : pixelMs * width * height;
+    const turnMs =
+      pixelMs === null
+        ? null
+        : pixelMs.still * REAL_LIGHT_CLIP_SHARE.tumble * width * height;
+    const motionMs =
+      pixelMs === null
+        ? null
+        : app.motion() === "orbit"
+          ? pixelMs.orbit * width * height
+          : turnMs;
     const frames = app.realLight()
       ? realLightTimelineFrames(
           app.timeline.all(),
@@ -126,18 +146,10 @@ export class ClipNotes {
         )
       : 0;
     app.show(
-      pictureMs === null
+      motionMs === null
         ? null
-        : realLightClipNote(
-            app.motionClip.frames,
-            pictureMs * REAL_LIGHT_CLIP_SHARE[app.motion()] * app.scale() ** 2,
-          ),
-      frames === 0
-        ? null
-        : realLightClipNote(
-            frames,
-            pictureMs && pictureMs * REAL_LIGHT_CLIP_SHARE.tumble,
-          ),
+        : realLightClipNote(app.motionClip.frames, motionMs * app.scale() ** 2),
+      frames === 0 ? null : realLightClipNote(frames, turnMs),
     );
   }
 }
