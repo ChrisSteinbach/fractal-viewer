@@ -328,8 +328,8 @@ Each is stated in full, with its evidence, in the module entry named.
   `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
   `real-light` (+ `-reference`, `-cells-`, `-mist-`, `-lens-reference`).
-- `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (the thirteen
-  WGSL cores and the frozen params wire), `real-light-gpu`, `real-light-cells`,
+- `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (+ `-*` WGSL cores,
+  packers and frozen layouts), `real-light-gpu`, `real-light-cells`,
   `real-light-mist`, `real-light-lens`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,

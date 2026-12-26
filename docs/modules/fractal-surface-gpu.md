@@ -9,6 +9,37 @@ and measured records live in this file and the module's own header.
 Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
+## Where to make a change
+
+`surface-de-gpu.ts` re-exports the host API and assembles one kernel.
+The suffixes below all follow `surface-de-gpu-`.
+
+- `options` defines the kernel and run options. `settings` checks them and
+  resolves the features that can be used together. `variants` builds the
+  frontier, ray I/O and branch selection helpers.
+- `layout` holds the byte contract, sizes and result codes. `wire` checks and
+  writes optional tails. `pack`, `pack4` and `pack-subjects` write the
+  estimator uniforms and subject tables. `maps` writes both map layouts.
+  `shade` packs shade, material and optics inputs. `helpers` includes the
+  seed pass and shader fragments shared by several emitters.
+- `core` selects one distance function and its matching hit attribution.
+  `fold`, `affine`, `escape`, `menger`, `sphaira`, `sphere-inv` and their
+  `4` twins own those pairs. `bulb` uses the 3D triplex product.
+  `fold4-hit` and `affine4-hit` hold the longer 4D attribution sweeps.
+  `shared` includes the common lift and prologue. `condensation` emits
+  the root and recursive emitter branches.
+- `cover` wraps schedules and slabs. `lens-hit` and `hit` compose the
+  corresponding attribution queries. `lens` and `tiling` compose the
+  distance queries and Balloon inversion.
+- `shading` prepares material and light inputs. `visibility` builds solid
+  shadow queries. `transport` and `optics` emit dielectric helpers and
+  replay. `march` builds the primary march and hit library. `classic` emits
+  the default entry, which `entry` adapts for cinematic or Real light.
+  `header` emits the WGSL types and bindings. `assemble` combines these
+  pieces and selects the Glass field or complete Surface program.
+
+## Layout and measured decisions
+
 - `surface-de-gpu.ts` — WGSL fold-DE compute kernel, the app's compute
   surface path: mirrors `estimateDistance`'s refine=false fold path term
   for term (the estimator the fold GLSL marches) under the `flame-gpu.ts`
