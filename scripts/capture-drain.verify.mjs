@@ -94,7 +94,9 @@
  * ("...export skipped", "...export aborted", "Export cancelled",
  * "Couldn't encode the PNG") as their respective terminal signals.
  *
- * Usage: node scripts/capture-drain.verify.mjs [url]
+ * Usage: node scripts/capture-drain.verify.mjs [url] [--mode=x11::0]
+ * The optional real-driver mode runs the same 3D comparison at 1280x720
+ * on machines where the default SwiftShader settle exceeds the time budget.
  * (url defaults to https://localhost:4173. Build once with `npm run build`,
  * then `npm run preview` and leave it running; the preview server
  * deliberately serves no COOP/COEP of its own, which is what lets the
@@ -125,11 +127,16 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.resolve(__dirname, "..", ".playwright-mcp");
-const BASE = (process.argv[2] ?? "https://localhost:4173").replace(/\/+$/, "");
+const args = process.argv.slice(2);
+const BASE = (
+  args.find((arg) => !arg.startsWith("--")) ?? "https://localhost:4173"
+).replace(/\/+$/, "");
+const mode = args.find((arg) => arg.startsWith("--mode="))?.slice(7) ?? "sw";
 
 /** ?surfacegl forces the WebGL tracer (this harness is about the WebGL
  * strip drain, never the WebGPU compute path — the default preset is plain
@@ -450,18 +457,21 @@ async function main() {
   await mkOutDir();
   const env = { ...process.env };
   delete env.DISPLAY; // offscreen SwiftShader, not X11 GLX (see webgl-smoke.mjs)
-  const browser = await chromium.launch({
-    executablePath: chromium.executablePath(),
-    headless: false, // + --headless=new below — the combination that yields WebGL
-    env,
-    args: [
-      "--headless=new",
-      "--enable-unsafe-swiftshader",
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--no-sandbox",
-    ],
-  });
+  const browser =
+    mode === "sw"
+      ? await chromium.launch({
+          executablePath: chromium.executablePath(),
+          headless: false, // + --headless=new below — the combination that yields WebGL
+          env,
+          args: [
+            "--headless=new",
+            "--enable-unsafe-swiftshader",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--no-sandbox",
+          ],
+        })
+      : await launchSurfaceBrowser(mode);
 
   const pageErrors = [];
   const surfperfLines = [];

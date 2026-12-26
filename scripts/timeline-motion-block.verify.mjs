@@ -116,9 +116,9 @@
  * Its MODES: `--mode=sw` (the default) runs the Flame rows and both
  * Surface cases on headless SwiftShader, which has no WebGPU adapter, so
  * Surface traces on the WebGL arms (the 4D fragment tracer included), at
- * 160x100: every exported Surface frame is one full-quality trace, and at
- * 320x200 the balloon keyframe's first one passed the app's 60 s capture
- * spend ceiling, which aborts the export. With no adapter, every stale
+ * 160x100 in 3D and 128x80 in 4D. Full-quality balloon traces can hit the
+ * 60 s capture ceiling even at 160x100 in 4D. Keep the 75-frame test
+ * within budget on software. With no adapter, every stale
  * Surface door re-probes for one before entering, so this mode is where
  * the authored-length row catches an export that encodes during that
  * wait. `--mode=x11::0` (the Xwayland cookie exported, docs/gates.md)
@@ -198,7 +198,7 @@
  * THE CARVE ROWS (`SURFACE_CARVE_CASES`) export a leg between two Menger
  * carves with different twists: K1 the carve preset, K2 the same document
  * with its block's rotation and offset changed (and, in 4D, its XW turn),
- * opened as a `#v1=` link and zoomed out two wheel notches. They assert the
+ * opened as a `#v1=` link and zoomed out three wheel notches. They assert the
  * authored length, a decode that is a picture, no entry and no re-entry,
  * ONE session on the expected engine holding both holds and the leg, the
  * swap, blend, landing, pose and view rows above, and THE WINDING ROWS:
@@ -1685,11 +1685,11 @@ async function runSurfaceLinkCase(
   await booted();
   await enterSurface();
   if (carve !== null) {
-    // The entry's fit replaced the link's camera: zoom out again, two wheel
-    // notches, so the leg has a camera move to make.
+    // The entry's fit replaced the link's camera: zoom out again. Two wheel
+    // notches gave a ratio of 1.091 on WebGL, short of VIEW_MIN_RATIO.
     await fitted();
     await page.evaluate(() => {
-      for (let notch = 0; notch < 2; notch++) {
+      for (let notch = 0; notch < 3; notch++) {
         document.querySelector("canvas[role='application']").dispatchEvent(
           new WheelEvent("wheel", {
             deltaY: 400,
@@ -2388,7 +2388,9 @@ try {
           ignoreHTTPSErrors: true,
           viewport: real
             ? { width: 960, height: 540 }
-            : { width: 160, height: 100 },
+            : c.preset === "swirlPentatope"
+              ? { width: 128, height: 80 }
+              : { width: 160, height: 100 },
         });
         const sp = await context.newPage();
         sp.on("pageerror", (e) => pageErrors.push(e.message));
