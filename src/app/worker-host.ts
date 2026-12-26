@@ -4,7 +4,8 @@ import type { RenderProgress } from "./render-progress";
 import type { Guides } from "./guides";
 import type { FlameWorkerCommand } from "./flame-worker-core";
 
-import { setRenderMode, type AppState } from "./state";
+import type { SessionMode } from "./renderer-switch";
+import type { AppState } from "./state";
 import type { SceneSnapshot } from "./persist";
 import { type SavedSceneMode } from "./collection";
 import type { createThumbnails } from "./thumbnail-patch";
@@ -19,7 +20,8 @@ export interface WorkerSnapshot {
 }
 
 export interface SessionHost {
-  state: AppState;
+  readonly state: Readonly<AppState>;
+  readonly mode: SessionMode;
   refreshUi: () => void;
   guides: Pick<Guides, "refresh">;
   thumbnails: Pick<
@@ -32,7 +34,6 @@ export interface SessionHost {
     done: number,
     budget: number,
   ) => void;
-  trackAutoBackground: () => void;
 }
 
 export interface SampledHost extends SessionHost, WorkerSnapshot {
@@ -45,16 +46,8 @@ export interface SampledHost extends SessionHost, WorkerSnapshot {
 /** Exiting a stale worker must never change the current renderer. Release
  * the visible overlay only on a real departure. Even a hidden session owes
  * thumbnail cleanup and a wake for an export waiting on its last progress. */
-export function leaveSampledSession(
-  app: SessionHost,
-  mode: "solid" | "flame",
-  repaint: () => void,
-) {
-  if (app.state.renderMode === mode) {
-    app.state = setRenderMode(app.state, "points");
-    app.trackAutoBackground();
-    repaint();
-  }
+export function leaveSampledSession(app: SessionHost, repaint: () => void) {
+  if (app.mode.leave()) repaint();
   app.thumbnails.dropStale();
   app.guides.refresh();
   app.refreshUi();

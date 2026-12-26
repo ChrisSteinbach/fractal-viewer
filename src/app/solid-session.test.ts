@@ -1,9 +1,10 @@
+import { createRendererModes } from "./renderer-switch";
 import { createSolidSession, type SolidSessionDeps } from "./solid-session";
 import { initialState } from "./state";
 import { toSnapshot } from "./persist";
 import { FourDView } from "./four-d-view";
 function setup(nonFlat = true) {
-  const state = initialState(false);
+  let state = initialState(false);
   const worker = {
     postMessage: vi.fn(),
     terminate: vi.fn(),
@@ -21,8 +22,18 @@ function setup(nonFlat = true) {
     halfExtents: [1, 1, 1, 1],
     invWAmp: 1,
   } as ReturnType<SolidSessionDeps["fourDRenderSnapshot"]>;
+  const modes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground: vi.fn(),
+  });
   const app = {
-    state,
+    get state() {
+      return state;
+    },
+    mode: modes.solid,
     createWorker: vi.fn(() => worker),
     coarsePointer: () => false,
     deviceMemory: () => undefined,
@@ -45,7 +56,6 @@ function setup(nonFlat = true) {
     showRenderError: vi.fn(),
     guides: { refresh: vi.fn() },
     refreshUi: vi.fn(),
-    trackAutoBackground: vi.fn(),
     renderProgress: { changed: vi.fn(), restart: vi.fn() },
     thumbnails: { firstFrame: vi.fn(), dropStale: vi.fn() },
     noteRenderProgress: vi.fn(),

@@ -27,7 +27,7 @@ import {
 import { RenderSession } from "./render-session";
 
 import type { TimelineClip } from "./timeline-clip";
-import { setRenderMode, systemIsNonFlat } from "./state";
+import { systemIsNonFlat } from "./state";
 import type { Vec4 } from "../fractal/types";
 import {
   leaveSampledSession,
@@ -69,7 +69,6 @@ export function createSolidSession(app: SolidSessionDeps) {
     thumbnails,
     renderProgress,
     noteRenderProgress,
-    trackAutoBackground,
   } = app;
   // Transform Color edits re-enter Flame/Solid to rebuild only the consumed
   // palette lanes. These one-shot overrides keep the stochastic orbit fixed,
@@ -430,9 +429,8 @@ export function createSolidSession(app: SolidSessionDeps) {
       renderProgress.restart("solid");
     },
     activate: () => {
-      app.state = setRenderMode(app.state, "solid");
+      app.mode.activate();
       timelineClip.solidWorks();
-      trackAutoBackground(); // see the flame session's activate
       guides.refresh();
       refreshUi();
     },
@@ -449,7 +447,7 @@ export function createSolidSession(app: SolidSessionDeps) {
       retainSolidGeometryFrameOnNextEntry = false;
       activeSolidViewRevision = undefined;
       solidSeedOverride = null;
-      leaveSampledSession(app, "solid", () => {
+      leaveSampledSession(app, () => {
         scene.invalidate();
       });
     },

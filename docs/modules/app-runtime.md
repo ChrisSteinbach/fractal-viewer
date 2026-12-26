@@ -505,6 +505,11 @@ they say more.
   when the previous document still shows Points. A click on a running
   tracer leaves any pending restart alone. The target layout is installed
   between the old session’s exit and the new projection snapshot.
+  `RendererLayout` keeps the Points preference dormant while a renderer is
+  pending or active. `createRendererModes` owns the mode write and tracks
+  which controller can return to Points. A controller sees a read-only
+  document and its own mode operations. Its worker, flight or tracer serial
+  still rejects stale generations within that controller.
 - `render-session.ts` — `enter`/`exit`/`terminate` + first-frame-gate for
   Flame, Solid, Surface and Glass controllers. `renderMode` is session-only, never
   persisted. Entry detaches the old handle before termination. If startup

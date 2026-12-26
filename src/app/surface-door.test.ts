@@ -82,3 +82,15 @@ describe("the door of a Surface session", () => {
     expect(did).toEqual(["over"]);
   });
 });
+
+it("keeps the requested button during reprobe and clears it on cancellation or completion", async () => {
+  const { door, answer } = setUp(true);
+  door.enter({ ...PRESSED, mode: "glass" });
+  expect(door.pendingMode).toBe("glass");
+  door.supersede();
+  expect(door.pendingMode).toBeNull();
+  door.enter(PRESSED);
+  expect(door.pendingMode).toBe("surface");
+  await answer(true);
+  expect(door.pendingMode).toBeNull();
+});

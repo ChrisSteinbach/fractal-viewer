@@ -1,3 +1,4 @@
+import { createRendererModes } from "./renderer-switch";
 import { createGlassSession, type GlassSessionDeps } from "./glass-session";
 import { initialState } from "./state";
 import type { GlassCompute } from "./glass-compute";
@@ -9,8 +10,19 @@ function setup() {
     resolve = ok;
     reject = fail;
   });
+  let state = initialState(false);
+  const modes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground: vi.fn(),
+  });
   const app = {
-    state: initialState(false),
+    get state() {
+      return state;
+    },
+    mode: modes.glass,
     createDevice: () => pending,
     scene: { exitFlameSession: vi.fn(), invalidate: vi.fn() },
     ui: {

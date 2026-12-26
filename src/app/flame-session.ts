@@ -17,7 +17,6 @@ import type { Ui } from "./ui";
 import { RenderSession } from "./render-session";
 
 import type { resolveBalloonPalette } from "./state";
-import { setRenderMode } from "./state";
 import {
   leaveSampledSession,
   createWorkerHost,
@@ -77,7 +76,6 @@ export function createFlameSession(app: FlameSessionDeps) {
     thumbnails,
     renderProgress,
     noteRenderProgress,
-    trackAutoBackground,
   } = app;
   // Transform Color edits re-enter Flame/Solid to rebuild only the consumed
   // palette lanes. These one-shot overrides keep the stochastic orbit fixed,
@@ -479,11 +477,7 @@ export function createFlameSession(app: FlameSessionDeps) {
       renderProgress.restart("flame");
     },
     activate: () => {
-      app.state = setRenderMode(app.state, "flame");
-      // The "auto" backdrop follows the active render's palette, so every
-      // render-mode landing re-derives it — here and in the other sessions'
-      // activate/deactivate.
-      trackAutoBackground();
+      app.mode.activate();
       guides.refresh();
       refreshUi();
     },
@@ -495,7 +489,7 @@ export function createFlameSession(app: FlameSessionDeps) {
       flameRenderDims = null; // no session, no accumulation size.
       flameGpuFallbackHeldReason = null;
       retainFlameTilingDisclosureOnNextEntry = false;
-      leaveSampledSession(app, "flame", () => {
+      leaveSampledSession(app, () => {
         scene.invalidate();
         // An export-scale restart reuses the warm canvas. Only a genuine
         // departure releases the accumulator canvas and GPU texture.

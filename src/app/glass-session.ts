@@ -32,11 +32,7 @@ import type { createCanvasRecorder } from "./recorder";
 
 import type { PanelInset } from "./panel-inset";
 import type { AdaptiveResolution } from "./resolution-governor";
-import {
-  resolveFloorPaletteAlbedo,
-  setRenderMode,
-  systemIsNonFlat,
-} from "./state";
+import { resolveFloorPaletteAlbedo, systemIsNonFlat } from "./state";
 import type { AppState } from "./state";
 import type { Vec3 } from "../fractal/types";
 import type { CameraTween } from "./camera-tween";
@@ -70,6 +66,7 @@ interface GlassFlight {
 }
 
 export interface GlassSessionDeps extends SessionHost {
+  trackAutoBackground: () => void;
   ui: Pick<Ui, "flashToast" | "glass">;
   scene: Pick<
     FractalScene,
@@ -206,7 +203,7 @@ export function createGlassSession(app: GlassSessionDeps) {
       };
     },
     activate: () => {
-      app.state = setRenderMode(app.state, "glass");
+      app.mode.activate();
       if (surfaceSession.fitOwed) {
         const formula = glassView.formulaFor(app.state);
         if (formula) {
@@ -233,15 +230,12 @@ export function createGlassSession(app: GlassSessionDeps) {
       // Finish the preview from an ungoverned raster before Glass starts
       // applying its own moving resolution.
       adaptiveResolution.rest();
-      trackAutoBackground();
       guides.refresh();
       refreshUi();
       scene.invalidate();
     },
     deactivate: () => {
-      if (app.state.renderMode !== "glass") return;
-      app.state = setRenderMode(app.state, "points");
-      trackAutoBackground();
+      if (!app.mode.leave()) return;
       guides.refresh();
       refreshUi();
       scene.invalidate();

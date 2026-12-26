@@ -103,7 +103,11 @@ import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
 import { SurfaceMotionBlock } from "./surface-motion-block";
 import { SurfaceSession } from "./surface-session";
-import { createRendererSwitch } from "./renderer-switch";
+import {
+  createRendererModes,
+  createRendererSwitch,
+  RendererLayout,
+} from "./renderer-switch";
 import type { Opener } from "./surface-door";
 import { WebgpuAccess } from "./webgpu-access";
 import type {
@@ -163,10 +167,7 @@ import {
 } from "./isolation-handoff";
 import type { RealLightRefusal } from "./surface-lighting-controls";
 import { Ui } from "./ui";
-import type {
-  PointsAxisProjection,
-  PointsViewLayout,
-} from "./points-view-layout";
+import type { PointsAxisProjection } from "./points-view-layout";
 import {
   effectiveSurfaceSamples,
   parseSurfaceSamplesOverride,
@@ -229,7 +230,6 @@ import {
   setBackgroundCustom,
   setFogTint,
   setPositionAxisColors,
-  setRenderMode,
   setSchedule,
   setScheduleDepth,
   setDepthLift,
@@ -641,7 +641,7 @@ async function main(): Promise<void> {
   }
 
   function roundedGlassActive(): boolean {
-    return state.renderMode === "glass" && surfaceSession.mode !== "glass";
+    return state.renderMode === "glass" && !rendererModes.surface.active;
   }
 
   installColorPickerAnchor(document);
@@ -649,7 +649,9 @@ async function main(): Promise<void> {
   // Editing-workspace chrome, not document state: switching it never enters
   // undo, share links, scene files, or point generation. The preference stays
   // dormant through other renderers and resumes on return to Points.
-  let pointsViewLayout: PointsViewLayout = "single";
+  const layout = new RendererLayout((value) =>
+    scene.setPointsViewLayout(value),
+  );
   let pointsAxisProjection: PointsAxisProjection = "perspective";
   const surfaceSamplesOverride = parseSurfaceSamplesOverride(
     window.location.search,
@@ -781,6 +783,13 @@ async function main(): Promise<void> {
     },
     override: surfaceGridOverride,
   });
+  const rendererModes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground: () => trackAutoBackground(),
+  });
   const surfaceSession: SurfaceSession = new SurfaceSession({
     scene,
     ui,
@@ -805,8 +814,7 @@ async function main(): Promise<void> {
     refreshUi,
     onEntered: (mode) => {
       renderProgress.restart(mode);
-      state = setRenderMode(state, mode);
-      trackAutoBackground();
+      rendererModes.surface.activate(mode);
       refreshUi();
     },
     onRendererChanged: () => {
@@ -825,10 +833,7 @@ async function main(): Promise<void> {
       else renderProgress.changed();
     },
     onLeft: (replaced) => {
-      if (!replaced) {
-        state = setRenderMode(state, "points");
-        trackAutoBackground();
-      }
+      if (!replaced) rendererModes.surface.leave();
       thumbnails.dropStale();
       guides.refresh();
       refreshUi();
@@ -2674,7 +2679,6 @@ async function main(): Promise<void> {
     thumbnails,
     renderProgress,
     noteRenderProgress,
-    trackAutoBackground,
   };
   const sampledHost = {
     ...sessionHost,
@@ -2697,9 +2701,7 @@ async function main(): Promise<void> {
     get state() {
       return state;
     },
-    set state(next) {
-      state = next;
-    },
+    mode: rendererModes.flame,
     isolated: () => window.crossOriginIsolated,
     createWorker: () =>
       new Worker(new URL("./flame-worker.ts", import.meta.url), {
@@ -2717,9 +2719,7 @@ async function main(): Promise<void> {
     get state() {
       return state;
     },
-    set state(next) {
-      state = next;
-    },
+    mode: rendererModes.solid,
     createWorker: () =>
       new Worker(new URL("./voxel-worker.ts", import.meta.url), {
         type: "module",
@@ -2807,9 +2807,7 @@ async function main(): Promise<void> {
 
   /** The renderer on screen, or the one on its way there. */
   function rendererShown(): RenderMode {
-    return (
-      loadHints.mode ?? (surfaceSession.opening ? "surface" : state.renderMode)
-    );
+    return loadHints.mode ?? surfaceSession.pendingMode ?? state.renderMode;
   }
 
   const glass = createGlassSession({
@@ -2832,9 +2830,8 @@ async function main(): Promise<void> {
     get state() {
       return state;
     },
-    set state(next) {
-      state = next;
-    },
+    mode: rendererModes.glass,
+    trackAutoBackground,
     get liveBackgroundSource() {
       return backdrop.source;
     },
@@ -2876,8 +2873,7 @@ async function main(): Promise<void> {
       snapMorph();
       fourDTween.finish();
     },
-    pointsLayout: () => pointsViewLayout,
-    setLayout: (layout) => scene.setPointsViewLayout(layout),
+    layout,
     flame: { restart: flame.restart, exit: () => flameSession.exit() },
     solid: solidSession,
     glass: glassSession,
@@ -2940,16 +2936,14 @@ async function main(): Promise<void> {
 
   function refreshUi(): void {
     legForecasts.followRenderer();
-    ui.setPointsViewLayout(pointsViewLayout);
+    ui.setPointsViewLayout(layout.points);
     ui.setPointsAxisProjection(pointsAxisProjection);
     ui.setRealLightRefusal(realLightRefusal());
     clipNotes.refresh();
     ui.updateLabels(state);
     lightGuides.refresh();
     scene.setPointsAxisProjection(pointsAxisProjection);
-    scene.setPointsViewLayout(
-      state.renderMode === "points" ? pointsViewLayout : "single",
-    );
+    layout.show(surfaceSession.pendingMode ?? state.renderMode);
     syncContinuousZoomUi();
     ui.setPortableLinkSharingAvailable(
       !sceneHasCustomMeshes(currentDocument()),
@@ -4682,10 +4676,10 @@ async function main(): Promise<void> {
       if (openedLink.rendererChosen(mode)) editSession.flush();
       switchRenderMode(mode);
     },
-    onPointsViewLayout: (layout) => {
-      pointsViewLayout = layout;
-      ui.setPointsViewLayout(layout);
-      if (state.renderMode === "points") scene.setPointsViewLayout(layout);
+    onPointsViewLayout: (preferred) => {
+      layout.points = preferred;
+      ui.setPointsViewLayout(preferred);
+      layout.show(surfaceSession.pendingMode ?? state.renderMode);
       // Layout-specific help distinguishes the three fixed panes from
       // Current, and 4D copy discloses its panel-only transform editing.
       ui.updateLabels(state);

@@ -1,9 +1,62 @@
 import type { PointsViewLayout } from "./points-view-layout";
-import type { AppState, RenderMode } from "./state";
-import type { Opener } from "./surface-door";
+import { setRenderMode, type AppState, type RenderMode } from "./state";
+import type { Opener, SurfaceSessionMode } from "./surface-door";
 import type { SurfaceSession } from "./surface-session";
 import { subjectRenderModeRefusal } from "./surface-eligibility";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
+
+export interface SessionMode {
+  activate(): void;
+  leave(): boolean;
+}
+
+/** One writer for the committed button. A controller can release only its
+ * own activation. Rounded Glass and Surface can both light the Glass button,
+ * so the button alone cannot identify who is leaving. The sessions guard
+ * generations within each controller (worker, flight or tracer serial). */
+export function createRendererModes(app: {
+  state: () => AppState;
+  replace: (state: AppState) => void;
+  trackAutoBackground: () => void;
+}) {
+  type Owner = Exclude<RenderMode, "points">;
+  let current: Owner | null = null;
+  function commit(owner: Owner | null, mode: RenderMode) {
+    current = owner;
+    app.replace(setRenderMode(app.state(), mode));
+    app.trackAutoBackground();
+  }
+  function leave(owner: Owner) {
+    if (current !== owner) return false;
+    commit(null, "points");
+    return true;
+  }
+  function fixed(mode: "flame" | "solid" | "glass"): SessionMode {
+    return { activate: () => commit(mode, mode), leave: () => leave(mode) };
+  }
+  return {
+    flame: fixed("flame"),
+    solid: fixed("solid"),
+    glass: fixed("glass"),
+    surface: {
+      get active() {
+        return current === "surface";
+      },
+      activate: (mode: SurfaceSessionMode) => commit("surface", mode),
+      leave: () => leave("surface"),
+    },
+  };
+}
+
+/** Four belongs to the Points workspace. Even an entry awaiting an
+ * adapter needs the single projection until the request is cancelled. */
+export class RendererLayout {
+  points: PointsViewLayout = "single";
+  constructor(private readonly apply: (layout: PointsViewLayout) => void) {}
+  show(mode: RenderMode) {
+    this.apply(mode === "points" ? this.points : "single");
+  }
+}
 
 interface RendererSwitchDeps {
   state: () => Pick<
@@ -16,8 +69,7 @@ interface RendererSwitchDeps {
   stopClip: () => void;
   clearEdits: () => void;
   finishView: () => void;
-  pointsLayout: () => PointsViewLayout;
-  setLayout: (layout: PointsViewLayout) => void;
+  layout: RendererLayout;
   flame: { restart(): void; exit(): void };
   solid: { enter(): void; exit(): void };
   glass: { enter(): void; exit(): void };
@@ -40,7 +92,7 @@ export function createRendererSwitch(app: RendererSwitchDeps) {
       // still shows Points. A lit tracer may be awaiting a legitimate restart.
       if (target === "points" && surface.opening) {
         surface.supersede();
-        app.setLayout(app.pointsLayout());
+        app.layout.show("points");
       }
       return;
     }
@@ -52,6 +104,7 @@ export function createRendererSwitch(app: RendererSwitchDeps) {
         return;
       }
     }
+    const pending = surface.opening;
     surface.supersede();
     app.stopClip();
     const { sphereInversion, sphairahedron } = app.state();
@@ -61,6 +114,7 @@ export function createRendererSwitch(app: RendererSwitchDeps) {
       target,
     );
     if (reason !== null) {
+      if (pending) app.layout.show(app.state().renderMode);
       app.refuse(reason, opener);
       return;
     }
@@ -75,7 +129,7 @@ export function createRendererSwitch(app: RendererSwitchDeps) {
     else if (current === "glass") glass.exit();
 
     // Exit may restore Four. Flame reads its projection before activation.
-    app.setLayout(target === "points" ? app.pointsLayout() : "single");
+    app.layout.show(target);
     if (target === "flame") flame.restart();
     else if (target === "solid") solid.enter();
     else if (
