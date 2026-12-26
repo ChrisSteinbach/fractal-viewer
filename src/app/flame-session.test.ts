@@ -1,13 +1,24 @@
+import { createRendererModes } from "./renderer-switch";
 import { createFlameSession, type FlameSessionDeps } from "./flame-session";
 import { initialState } from "./state";
 import { toSnapshot } from "./persist";
 
 function setup(isolated = false) {
-  const state = initialState(false);
+  let state = initialState(false);
   const workers: Worker[] = [];
   let seed = 5;
+  const modes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground: vi.fn(),
+  });
   const app = {
-    state,
+    get state() {
+      return state;
+    },
+    mode: modes.flame,
     createWorker: vi.fn(() => {
       const worker = {
         postMessage: vi.fn(),
@@ -46,7 +57,6 @@ function setup(isolated = false) {
     showRenderError: vi.fn(),
     guides: { refresh: vi.fn() },
     refreshUi: vi.fn(),
-    trackAutoBackground: vi.fn(),
     renderProgress: { changed: vi.fn(), restart: vi.fn() },
     thumbnails: { firstFrame: vi.fn(), dropStale: vi.fn() },
     noteRenderProgress: vi.fn(),

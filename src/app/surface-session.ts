@@ -185,6 +185,10 @@ export class SurfaceSession {
     return this.door.waiting;
   }
 
+  get pendingMode(): SurfaceSessionMode | null {
+    return this.door.pendingMode;
+  }
+
   /** Start a session, in place of one that runs. Unless told otherwise it
    * belongs to the same button, and somebody pressed that or changed the
    * scene. */

@@ -248,6 +248,8 @@ they say more.
 - `surface-door.ts` — a session's way in. When no graphics card answered and
   that is a while ago, it asks once more before it enters, whatever the answer
   is. A newer entry or another choice of renderer supersedes one that waits.
+  The pending button distinguishes exact Glass from Surface, so a link
+  copied while the card answers still requests the intended mode.
 - `webgpu-access.ts` — whether this page may draw on WebGPU: for Surface (never
   after a card died or with `?surfacegl`, again when a card answers that did not
   before) and for Glass (whether a card answered). The retries are

@@ -41,28 +41,33 @@ export interface SurfaceDoorDeps {
 
 export class SurfaceDoor {
   private latest = 0;
-  private asking: number | null = null;
+  private asking: SurfaceSessionMode | null = null;
 
   constructor(private readonly app: SurfaceDoorDeps) {}
 
   /** An entry waits for the answer. The app still shows the renderer before
    * it. */
   get waiting(): boolean {
-    return this.asking === this.latest;
+    return this.asking !== null;
+  }
+
+  get pendingMode(): SurfaceSessionMode | null {
+    return this.asking;
   }
 
   enter(entry: SurfaceEntry): void {
     const { webgpu, renderMode, start, onWaitOver } = this.app;
     const turn = ++this.latest;
+    this.asking = null;
     if (!webgpu.worthAsking) {
       start(entry);
       return;
     }
     const from = renderMode();
-    this.asking = turn;
+    this.asking = entry.mode;
     void webgpu.askOnce().then((answers) => {
       try {
-        if (this.asking === turn) this.asking = null;
+        if (this.latest === turn) this.asking = null;
         if (turn !== this.latest || renderMode() !== from) return;
         webgpu.heard(answers);
         start(entry);
@@ -75,5 +80,6 @@ export class SurfaceDoor {
   /** Another renderer was chosen. */
   supersede(): void {
     this.latest++;
+    this.asking = null;
   }
 }

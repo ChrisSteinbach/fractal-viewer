@@ -1,16 +1,27 @@
-import { createRendererSwitch } from "./renderer-switch";
-import { initialState, setRenderMode, type RenderMode } from "./state";
+import {
+  createRendererModes,
+  createRendererSwitch,
+  RendererLayout,
+} from "./renderer-switch";
+import { initialState, type RenderMode } from "./state";
 import { presetLoadState } from "./preset-load";
 import { SurfaceDoor, type SurfaceEntry } from "./surface-door";
 
 function setup(mode: RenderMode = "points") {
-  let state = setRenderMode(initialState(false), mode);
+  let state = initialState(false);
+  const modes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground: vi.fn(),
+  });
+  if (mode === "surface") modes.surface.activate(mode);
+  else if (mode !== "points") modes[mode].activate();
   const events: string[] = [];
-  let owner: RenderMode = mode;
   let answer!: (answer: boolean) => void;
   const start = vi.fn(({ mode }: SurfaceEntry) => {
-    owner = "surface";
-    state = setRenderMode(state, mode);
+    modes.surface.activate(mode);
   });
   const door = new SurfaceDoor({
     webgpu: {
@@ -25,11 +36,12 @@ function setup(mode: RenderMode = "points") {
     start,
     onWaitOver: vi.fn(),
   });
-  function exit(renderer: RenderMode) {
+  function exit(renderer: Exclude<RenderMode, "points">) {
     events.push("exit " + renderer);
-    owner = "points";
-    state = setRenderMode(state, "points");
+    modes[renderer].leave();
   }
+  const layout = new RendererLayout((value) => events.push(value));
+  layout.points = "four";
   const deps = {
     state: () => state,
     glassRefusal: vi.fn((): string | null => null),
@@ -38,14 +50,13 @@ function setup(mode: RenderMode = "points") {
     stopClip: vi.fn(),
     clearEdits: vi.fn(),
     finishView: () => events.push("finish view"),
-    pointsLayout: () => "four" as const,
-    setLayout: (layout: string) => events.push(layout),
+    layout,
     flame: { restart: () => events.push("freeze"), exit: () => exit("flame") },
     solid: { enter: vi.fn(), exit: () => exit("solid") },
     glass: { enter: vi.fn(), exit: () => exit("glass") },
     surface: {
       get active() {
-        return owner === "surface";
+        return modes.surface.active;
       },
       get opening() {
         return door.waiting;
@@ -63,6 +74,7 @@ function setup(mode: RenderMode = "points") {
   };
   return {
     deps,
+    modes,
     start,
     events,
     request: createRendererSwitch(deps),
@@ -125,3 +137,42 @@ it.each(["glassPearls", "glassPearls4"] as const)(
     expect(events).toEqual(["finish view", "single", "exit surface", "four"]);
   },
 );
+
+it("a late rounded Glass release cannot close exact Glass, or the reverse", () => {
+  const { modes, deps } = setup("glass");
+  modes.surface.activate("glass");
+  expect(modes.glass.leave()).toBe(false);
+  expect(deps.state().renderMode).toBe("glass");
+  modes.glass.activate();
+  expect(modes.surface.leave()).toBe(false);
+  expect(deps.state().renderMode).toBe("glass");
+  expect(modes.glass.leave()).toBe(true);
+  expect(deps.state().renderMode).toBe("points");
+});
+
+it("a stale worker exit leaves the replacement and its background alone", () => {
+  let state = initialState(false);
+  const trackAutoBackground = vi.fn();
+  const modes = createRendererModes({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    trackAutoBackground,
+  });
+  modes.solid.activate();
+  modes.flame.activate();
+  expect(modes.solid.leave()).toBe(false);
+  expect(state.renderMode).toBe("flame");
+  expect(trackAutoBackground).toHaveBeenCalledTimes(2);
+});
+
+it("returns to Four when a refused worker request cancels a pending tracer", async () => {
+  const { request, exact, answer, start, events } = setup();
+  exact("glassPearls4");
+  request("glass");
+  request("solid");
+  await answer();
+  expect(start).not.toHaveBeenCalled();
+  expect(events.at(-1)).toBe("four");
+});

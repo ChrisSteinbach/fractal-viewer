@@ -1,4 +1,4 @@
-import { createRendererSwitch } from "./renderer-switch";
+import { createRendererSwitch, RendererLayout } from "./renderer-switch";
 import { SurfaceDoor } from "./surface-door";
 import { createSceneNavigation, type NavigationDeps } from "./scene-navigation";
 import { PendingLoadHints } from "./load-hints";
@@ -133,6 +133,8 @@ it.each(["sierpinski", "pentatope"] as const)(
       onWaitOver: vi.fn(),
     });
     const setLayout = vi.fn();
+    const layout = new RendererLayout(setLayout);
+    layout.points = "four";
     const switchRenderMode = createRendererSwitch({
       state: app.state,
       glassRefusal: () => null,
@@ -141,8 +143,7 @@ it.each(["sierpinski", "pentatope"] as const)(
       stopClip: vi.fn(),
       clearEdits: vi.fn(),
       finishView: vi.fn(),
-      pointsLayout: () => "four",
-      setLayout,
+      layout,
       flame: { restart: vi.fn(), exit: vi.fn() },
       solid: { enter: vi.fn(), exit: vi.fn() },
       glass: { enter: vi.fn(), exit: vi.fn() },
