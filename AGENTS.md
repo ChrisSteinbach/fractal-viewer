@@ -257,11 +257,12 @@ for `npm run lint`) and Stylelint + Prettier on staged `.css` files. Hooks are i
 
 ## Architecture
 
-The codebase deliberately separates the **pure fractal core** from the **rendering
-and UI**, so the interesting math is unit-tested without a browser:
+The **pure fractal core** stands apart from the **rendering and UI**, so the
+math is unit-tested without a browser:
 
 - **`src/fractal/`** — Dependency-free core. No Three.js, no DOM.
-- **`src/app/`** — Three.js + DOM glue. Vite root (`root: "src/app"`).
+- **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
+  (`root: "src/app"`).
   Three.js is confined to `scene.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts` and `surface-material-4d.ts`.
 
@@ -308,8 +309,10 @@ Each is stated in full, with its evidence, in the module entry named.
 - **THE SCENE DOCUMENT IS NOT THE BROWSER'S.** Per-browser preferences
   (`viewer-prefs.ts`) never ride the `#v1=` hash. Undo snapshots carry no
   camera or pose. A restore never rewrites the document it restored.
-- **THE BIG FILES MAY NOT GROW.** `main.ts`, `ui.ts` and `scene.ts` have a
-  limit (`scripts/source-size.test.ts`): new behavior gets a tested module.
+- **ONLY WIRING GOES WITHOUT UNIT TESTS.** What decides, remembers or times
+  something gets its own module, tested without a browser: logic that only a
+  browser can check is in the wrong place. How: end of `docs/architecture.md`.
+  No file may outgrow its limit (`scripts/source-size.test.ts`).
 - **A MEMO KEY MUST KEY EVERYTHING IT GUARDS.** `surface-force-frame-key.ts`
   keys every spec field that repaints a hit, and defaults each absent field
   to the packer's default.
@@ -379,9 +382,8 @@ alongside source as `*.test.ts`. DOM tests opt into jsdom with a
   `docs/test-suite-memory.md`).
 - **DAMP over DRY.** Inline setup so each test reads in isolation.
 - **One behavior per test.** Each failure should name the exact scenario.
-- **Pragmatic coverage.** Don't chase 100%. Every test should pay rent. The pure
-  core (`src/fractal/`) and pure app helpers (`orbit`, `state`) carry the tests;
-  the Three.js/DOM glue is verified by running the app.
+- **Pragmatic coverage.** Don't chase 100%. Every test should pay rent. Only
+  wiring is left to running the app.
 
 ## Issue Tracking
 

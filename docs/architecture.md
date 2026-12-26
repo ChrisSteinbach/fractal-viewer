@@ -1953,5 +1953,45 @@ the export was racing a first-frame gap, not a broken render.
 
 Putting the IFS math, color mapping, presets, RNG, orbit camera, and state
 reducers in pure modules means the parts worth testing are tested with fast,
-deterministic unit tests and no WebGL context. Three.js and the DOM — which need a
-real browser to mean anything — are kept thin and verified by running the app.
+deterministic unit tests and no WebGL context.
+
+The same holds inside `src/app/`. What needs a real browser to mean anything is
+how a picture looks, what a graphics card does and how the page feels: the gates
+(`docs/gates.md`) are for those. The app's own logic does not need one, so it
+does not wait for one.
+
+### What goes into a module of its own
+
+`main()` makes the parts of the app and connects them. It holds them, gives each
+what it needs and passes on what each reports. That is wiring, and running the
+app is enough to check it. As soon as a piece of code decides something,
+remembers something from one call to the next, or keeps time, it goes into a
+module in `src/app/`:
+
+- A class with private fields, or plain functions where there is nothing to
+  remember.
+- What it needs from the app is handed to it when it is made: named functions,
+  and of the big objects only the methods it calls (`Pick<FractalScene, …>`). So
+  a test can give it a scene, a clock and a worker of its own.
+- What it has to say comes out through functions it was given (`onFinished`,
+  `onLeft`). It never reaches back into `main()`.
+- Its tests stand beside it and run without a browser. Where one cannot be
+  written, the module still ties a decision to something that only a browser has:
+  take the two apart.
+
+`surface-session.ts`, `surface-motion-block.ts` and `evolution-lab.ts` are
+examples. A question to ask of every change to `main.ts`, `ui.ts` or `scene.ts`:
+which unit test fails if this is wrong?
+
+This was not a rule at first. The docs said that the browser side is "kept thin
+and verified by running the app". Nothing checked the first half, and the second
+let everything in `main()` go without tests. Three times parts of it were taken
+out, and each time it grew back, because nothing held the result: 1,506 lines on
+9 July 2026 and 7,569 on 16 August; 7,433 two days later and 10,919 on 31 August;
+16,545 on 24 December. No step was large: half of the commits that touched the
+file added twenty lines or less. But twenty lines are always easier to add where
+all the variables already are than to a module that first has to be given them.
+In the end a fault went live that a unit test would have shown: one kind of
+session left a variable behind, and scenes with placed lights stopped drawing
+after it (`surface-session-facts.ts` in `docs/modules/app-surface-compute.md`).
+`scripts/source-size.test.ts` holds the sizes now.

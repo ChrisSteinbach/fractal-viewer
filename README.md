@@ -105,7 +105,7 @@ src/
 │   ├── presets.ts       # default + named systems (Sierpinski, Menger, flakes…)
 │   ├── rng.ts           # seedable PRNG for reproducible output
 │   └── …                # flame/voxel/surface render math, 4D twins, morphs
-└── app/       # Three.js rendering + DOM glue
+└── app/       # The app: tested modules wired to Three.js and the DOM
     ├── scene.ts         # Three.js scene wrapper (point cloud, guides, fog)
     ├── orbit.ts         # spherical orbit-camera math (pure, tested)
     ├── state.ts         # app state + reducers (pure, tested)
