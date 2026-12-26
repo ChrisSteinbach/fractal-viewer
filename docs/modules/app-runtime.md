@@ -513,100 +513,21 @@ they say more.
   accumulation. A stop in mid-leg commits the arrival (`landMotionBlock`),
   whose document the leg adopted at launch; before it did, the flame went on
   converging the half-morphed system.
-  A SURFACE block runs the same clock in the live session, never a new
-  one. Every frame applies the block's view (the orbit camera, and in 4D
-  the rotor and slice pushed through `pushSurface4View`). On the same 150 ms live
-  throttle, and on every frame of an export (in `tickLogic`, so before
-  the frame's force frame), it swaps in the leg's sample
-  (`surfaceBlockLegSystem`) as `surface-block-frame.ts` builds it: through
-  `setSystem` on compute and `scene.retargetSurface*` on WebGL. The swap
-  carries the look (`surfaceLookMorph`) and the floor/balloon ball
-  (`surfaceLegPlacementBall`). A union-kind leg that adds or retires a map,
-  or folds at one end only, draws the SET PATH (`surfaceBlockLegPath`): an
-  arriving map grows out of a duplicate, each between-sample is shaded
-  from both keyframes' own palettes, and the walls of a neutral fold are
-  priced from the two end frames' origin bounds, built once and only when
-  a fold needs them. The launch admission is `surface-leg-verdict.ts`'s
-  `surfaceLegLaunch`, the one the Timeline panel's verdict runs, given
-  this session, its installed wire and its engine; its end frames come
-  from a small `SurfaceLegFrames`, so a leg's arrival is built once and
-  serves as the next leg's departure. The panel's verdicts are judged as
-  the timeline or the scene changes, on `surface-leg-verdict-client.ts`'s
-  worker: a kept verdict (by line, compute availability, the hatch and the
-  two encoded keyframes) shows at once, the rest one leg at a time, the
-  live line before rows and rows before the preset marks. A playing show
-  or an offline export postpones them, since a verdict's DE builds would
-  compete with its frames. The live line re-judges after the edit
-  session's persist and on a render-mode change, keeping its words while
-  it does. The PRESET MARKS pass asks the live line's question of every
-  preset menu entry, only while Systems is open after a flagged Surface
-  keyframe: it authors each entry's arrival (`presetMenuArrival`) in 8 ms
-  slices, marks the kept verdicts at once and queues the rest, and a
+  A SURFACE block runs the same clock inside the live session:
+  `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The
+  panel's verdicts are judged as the timeline or the scene changes, on
+  `surface-leg-verdict-client.ts`'s worker: a kept verdict (by line, compute
+  availability, the hatch and the two encoded keyframes) shows at once, the
+  rest one leg at a time, the live line before rows and rows before the
+  preset marks. A playing show or an offline export postpones them, since a
+  verdict's DE builds would compete with its frames. The live line re-judges
+  after the edit session's persist and on a render-mode change, keeping its
+  words while it does. The PRESET MARKS pass asks the live line's question
+  of every preset menu entry, only while Systems is open after a flagged
+  Surface keyframe: it authors each entry's arrival (`presetMenuArrival`) in
+  8 ms slices, marks the kept verdicts at once and queues the rest, and a
   newer pass (a timeline change, a settled edit, the section toggling, a
-  compute availability change) supersedes it. The leg's launch prices
-  the set path's program once
-  (`surfaceBlockPathProgramRefusal`: one between-sample, through the
-  compute renderer's `systemMismatch` or `scene.surfaceRetargetMismatch`,
-  the tracers' variant predicate). A fold appearing changes it, and that
-  leg ENTERS: it re-enters the session ONCE on the path's departure end
-  (`surfaceBlockLegEntryEnd`: the departure's maps carrying the fold at
-  its neutral walls, so the departure's set drawn by the path's program),
-  then swaps in place along the path. The entry builds from the document,
-  which already holds the arrival, so `surfaceEntrySystem` rides the
-  document for the entry's synchronous span (`withSurfaceEntrySystem`),
-  and every entry until the leg starts reads it, the compute fallback's
-  included. The block keeps running: its token moves to the entered
-  session at that session's first frame (`startEnteredSurfaceLeg`), where
-  the leg's clock starts, the block's motion clock is re-anchored past the
-  entry's hold (the pose holds at the entry instant through it), the
-  leg's t = 0 swap lands, and the schedule resumes with the leg's morph as
-  its lead (`TimelinePlayer.resume(leadMs)`). An export parks through the
-  hold, so the clip keeps its authored length. It enters only where
-  compute is available, so the entered session traces on compute: the
-  WebGL fold tracer draws the neutral walls far too slowly (MEASURED, RX
-  7900 XTX, 960x540: sierpinski's entry end settles in 51.5 s on WebGL
-  against the box-folded arrival's 2.5 s, and an export aborts at its
-  capture ceiling; compute 5.4 s against 2.2 s). Without compute the leg
-  plays classically, logged with that reason: an accepted limit. A map
-  fading from an opacity its keyframe never authored enters the same way
-  (the path writes the solid 1), on WebGL too: it has no such walls. A fold
-  retiring keeps the departure's program until the landing, which installs the fold-free arrival itself: the engine refuses
-  that one swap, and the mid-leg fallback re-enters on the arrival. The block starts on its entry keyframe's
-  FIRST FRAME rather than at its resume. That is the hold the session
-  door's adapter re-probe must leave standing (`surfaceEntryProbe`).
-  A leg the launch admission refuses DIPS THROUGH THE BACKDROP (logged;
-  `leg-dip.ts`, as Flame's does; the motion restarts at the dip's end):
-  tiling or glass at either end, a different shape trap,
-  `admitSurfaceBlockLeg`'s rules, or a session-kind or material-gate
-  change. An engine refusal mid-leg still re-enters the render on the
-  arrival directly, with no dip: it is rare, and the leg has already
-  morphed partway in Surface.
-  On compute a live swap goes ahead once the last one was drawn, no sooner
-  and no later (`surfaceBlockSwapUndrawn`): a swap cancels the frame in
-  flight, and previews that outlast WebGL's 150 ms throttle used to draw
-  nothing until the leg ended. MEASURED (RX 7900 XTX, 960x540, 3 s legs in
-  Real light): a step every 52 ms on the Menger sponge, where the throttle
-  held it at 164, and 80 ms on the 48 maps of the hyper-Menger, from 207
-  with the pattern pilot of `surface-block-frame.ts` gone as well.
-  A retarget drops the 3D distance grid; when playback stops with the
-  session still live on the WebGL 3D arm, the block requests a grid for
-  the system its last swap installed, under the scene's grid ticket (an
-  install or a later retarget voids it, so a stale build never lands).
-  MEASURED on an RX 7900 XTX, with auto-motion off so the camera holds:
-  the settled end of a block against a fresh entry of its arrival
-  keyframe is pixel-identical on compute (4D IFS, escape chain). On the
-  3D WebGL arm it was 0.35/255 mean while the block left the session
-  gridless, a residual confined to the attractor's micro-detail. With
-  the grid restored (2026-12-10, default preset, two flagged keyframes
-  played live to their end, grid pinned at 64 via `?surfacegridres`),
-  the end matches a same-view re-entry exactly (mean and max |dY| 0);
-  the same run without the restore reads 0.214/255 mean, 0.64% of
-  pixels off by more than 8 levels. `?surfacestate` publishes the
-  block (`motionBlock`: its pose, the last swap's blend and whether that
-  swap installed the document's own system; `motionBlockSwaps`;
-  `motionBlockEntries`, the legs that entered their path's program) and the
-  session token, which `scripts/timeline-motion-block.verify.mjs`'s
-  Surface rows read at every encode.
+  compute availability change) supersedes it.
   THE ENCODER NEVER SEES THE CANVAS: each frame is read back through a 2D
   canvas, converted to I420 BT.709 limited range (`rgbaToI420`) and handed
   over as a buffer frame declaring that colour space; `mp4-mux.ts` writes

@@ -22,14 +22,19 @@ import {
 import { rotatedW, rotorMatrix, wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
-import { AUTO_ORBIT_RATE, blockSegments, motionDistance } from "./block-motion";
+import {
+  AUTO_ORBIT_RATE,
+  blockSegments,
+  MOTION_BLOCK_LIVE_COMMIT_MS,
+  motionDistance,
+} from "./block-motion";
 import type { MotionSegment } from "./block-motion";
 import { BlockView } from "./block-view";
 import type { SavedBlockView } from "./block-view";
 import { flameLookMorph } from "../fractal/flame-look-morph";
 import type { FlameLook } from "../fractal/flame-look-morph";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
-import { canonicalJson, lerpSystem } from "../fractal/morph";
+import { lerpSystem } from "../fractal/morph";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
@@ -51,11 +56,7 @@ import {
   isLatticeTilingSpec,
 } from "../fractal/tiling";
 import { type ResolvedLatticePresentation } from "../fractal/lattice-march";
-import {
-  emitterOnlySurfaceBandRefusal,
-  type SurfaceBall,
-  type SurfaceDE,
-} from "../fractal/surface-de";
+import { emitterOnlySurfaceBandRefusal } from "../fractal/surface-de";
 import {
   resolveSolidTilingSession,
   type SolidTilingSessionResolution,
@@ -83,27 +84,7 @@ import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,
 } from "./swirl-radius-control";
-import {
-  buildSurfaceBlockFrame,
-  surfaceBlockComputeSystem,
-  surfaceBlockEntryBall,
-  surfaceBlockMaterialsRefusal,
-  surfaceBlockSessionOf,
-  type SurfaceBlockFrame,
-  type SurfaceBlockSession,
-} from "./surface-block-frame";
-import {
-  surfaceBlockLegEntryEnd,
-  surfaceBlockLegSystem,
-  surfaceLegPlacementBall,
-  surfaceLegPlacementCenter,
-} from "./surface-block-leg";
-import {
-  SurfaceLegFrames,
-  surfaceLegEndOf,
-  surfaceLegLaunch,
-  type SurfaceLegPathProgram,
-} from "./surface-leg-verdict";
+import { SurfaceLegFrames } from "./surface-leg-verdict";
 import {
   SURFACE_LEG_VERDICT_PRIORITY,
   SurfaceLegVerdictClient,
@@ -119,11 +100,6 @@ import { FocusPicker, type FocusView } from "./focus-picker";
 import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
 import { nextGlassPicture, nextGlassRung } from "./glass-schedule";
 import { FOCUS_HINTS } from "./surface-focus-controls";
-import {
-  surfaceLookMorph,
-  surfaceLookOf,
-  type SurfaceLook,
-} from "./surface-look-morph";
 import { SurfacePictures } from "./surface-picture";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import { drawsBlocksOf } from "./surface-session-facts";
@@ -172,6 +148,7 @@ import { AddressScenes } from "./address-scenes";
 import { PendingLoadHints, type HistoryStep } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
+import { SurfaceMotionBlock } from "./surface-motion-block";
 import { SurfaceSession } from "./surface-session";
 import type { Opener } from "./surface-door";
 import { WebgpuAccess } from "./webgpu-access";
@@ -471,7 +448,7 @@ import type {
   PendingThumbnailPatch,
   ThumbnailPatchStore,
 } from "./thumbnail-patch";
-import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
+import type { MorphSystem } from "../fractal/morph";
 import { createFrameCoalescer } from "./regen-scheduler";
 
 function showError(message: string): void {
@@ -1081,7 +1058,7 @@ async function main(): Promise<void> {
     recording: () => recorderActive,
     fadingIn: () => legDip !== null,
     viewMovedAside: () => sceneRightInset > 0,
-    swapDue: surfaceBlockSwapDue,
+    swapDue: () => surfaceMotion.swapDue,
     nextFrame: () => new Promise(requestAnimationFrame),
     onFinished: ({ realLight, wallMs, width, height }) => {
       if (surfaceSession.mode === "glass") noteRenderProgress("glass", 1, 1);
@@ -1123,7 +1100,7 @@ async function main(): Promise<void> {
     grid: surfaceGrid,
     createRenderer: (...ask) => SurfaceComputeRenderer.create(...ask),
     query: surfaceQuery,
-    doc: surfaceEntryDocument,
+    doc: () => surfaceMotion.entryDocument(),
     renderMode: () => state.renderMode,
     samples: effectiveSurfaceSettleSamples,
     fitCamera: (bounds) => {
@@ -1975,9 +1952,9 @@ async function main(): Promise<void> {
     if (done >= budget) {
       driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
       if (state.renderMode === mode) {
-        // A Surface block leg entering its path's program resumes the
-        // schedule itself, after its morph; no other signal may.
-        if (mode === "surface" && !startEnteredSurfaceLeg(nowMs())) {
+        // A Surface leg that waits for its session resumes the schedule
+        // itself, after its morph; no other signal may.
+        if (mode === "surface" && !surfaceMotion.sessionDrew(nowMs())) {
           notifyRenderSignal();
           return;
         }
@@ -2052,7 +2029,7 @@ async function main(): Promise<void> {
     onStopped: (notify) => {
       endLegDip();
       landMotionBlock();
-      landSurfaceMotionBlock();
+      surfaceMotion.land();
       endMotionBlock();
       timelinePlaybackMeshRelease?.();
       timelinePlaybackMeshRelease = null;
@@ -2167,10 +2144,6 @@ async function main(): Promise<void> {
    * convergence before it renders and encodes. */
   let motionBlockFrameAwait = false;
   let motionBlockLastLiveCommitMs = -Infinity;
-  /** Live playback commits a block frame at most this often: each commit
-   * restarts the accumulation, so a per-rAF commit would never show
-   * anything but the first chunk. */
-  const MOTION_BLOCK_LIVE_COMMIT_MS = 150;
   /** The look a block leg is blending through, read by the shared-mode
    * tonemap (presentSharedFrame) in place of the document's own settings;
    * null outside a blending leg. */
@@ -2246,11 +2219,7 @@ async function main(): Promise<void> {
     motionBlockFrameAwait = false;
     motionBlockLastLiveCommitMs = -Infinity;
     flameLookOverride = null;
-    surfaceMotionBlock = null;
-    surfaceMotionBlockLastSwapMs = -Infinity;
-    surfaceMotionBlockLastSwap = null;
-    surfaceMotionBlockWebglDe = null;
-    surfaceEntrySystem = null;
+    surfaceMotion.end();
   }
 
   /** Playback ended (stopped, or ran out) with a Flame leg in flight:
@@ -2269,41 +2238,6 @@ async function main(): Promise<void> {
         1,
       );
     }
-  }
-
-  /** Playback ended (stopped, or ran out): land the Surface block's leg on
-   * its arrival and restore the grid its retargets dropped. The caller
-   * ends the block next. */
-  function landSurfaceMotionBlock(): void {
-    finishSurfaceMotionLeg();
-    restoreSurfaceGridAfterBlock();
-  }
-
-  /**
-   * Playback stopped with a Surface block's session still live: if its last
-   * swap retargeted the WebGL 3D tracer, request the grid that retarget
-   * dropped, for the system now installed, so the settle and every later
-   * frame march gridded again. Compute has no grid, and 4D and the forward
-   * kinds carry none. Called after the stopped leg has landed
-   * (finishSurfaceMotionLeg) and before the block's state is cleared.
-   */
-  function restoreSurfaceGridAfterBlock(): void {
-    const block = surfaceMotionBlock;
-    const de = surfaceMotionBlockWebglDe;
-    if (block === null || de === null) return;
-    if (
-      state.renderMode !== "surface" ||
-      surfaceSession.serial !== block.sessionToken ||
-      surfaceFrames.compute.renderer !== null
-    ) {
-      return;
-    }
-    const { balloonEcho, balloonRadius } = state;
-    // A block admits no tiling (surfaceLegLaunch).
-    surfaceGrid.request(de, {
-      tiled: false,
-      balloon: balloonEcho ? balloonRadius : null,
-    });
   }
 
   /** The block's entry keyframe converged and the schedule resumed: start
@@ -2349,10 +2283,19 @@ async function main(): Promise<void> {
     return ids(next) === ids(state);
   }
 
-  /** An inside leg: adopt the arriving document now (a classic leg's own
-   * stance — the document jumps, the display morphs) and let the block's
-   * per-frame commit blend system, look and view across `morphMs`. No
-   * Points morph, no render exit, no hold. */
+  /** An inside leg begins: the document is the arrival's at once and the
+   * display morphs, as on a classic leg. */
+  function adoptBlockArrival(next: AppState, morphMs: number): void {
+    editSession.beginEdit("replace");
+    state = next;
+    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
+    dropStaleSelection();
+    startBackgroundMorph(morphMs);
+  }
+
+  /** An inside leg: adopt the arriving document and let the block's per-frame
+   * commit blend system, look and view across `morphMs`. No Points morph, no
+   * render exit, no hold. */
   function launchMotionBlockLeg(
     next: AppState,
     saved: SavedBlockView,
@@ -2360,21 +2303,14 @@ async function main(): Promise<void> {
   ): void {
     const block = motionBlock;
     if (block === null) return;
-    editSession.beginEdit("replace");
-    const from = currentMorphSystem();
-    const fromLook = flameLookOf(state);
-    const fromSchedule = state.schedule;
-    const fromDepthLift = state.depthLift;
-    state = next;
-    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-    dropStaleSelection();
-    startBackgroundMorph(morphMs);
+    const from = state;
+    adoptBlockArrival(next, morphMs);
     block.leg = {
-      from,
+      from: morphSystemOf(from),
       to: currentMorphSystem(),
-      look: flameLookMorph(fromLook, flameLookOf(state)),
-      fromSchedule,
-      fromDepthLift,
+      look: flameLookMorph(flameLookOf(from), flameLookOf(state)),
+      fromSchedule: from.schedule,
+      fromDepthLift: from.depthLift,
       startMs: nowMs(),
       ms: morphMs,
     };
@@ -2479,146 +2415,41 @@ async function main(): Promise<void> {
     motionBlockFrameAwait = true;
   }
 
-  // ── Continuous-motion Surface blocks ──────────────────────────────────
-  // The Flame blocks' Surface twin. The entry leg plays classically and
-  // holds until the Surface session's first frame; the motion clock then
-  // starts (the 3D orbit, or the 4D tumble pushed to the slice tracer) and
-  // runs through every hold, over the view easing from keyframe to keyframe
-  // (block-view.ts). Each inside leg morphs IN the live session:
-  // a swap builds the eased lerpSystem sample's frame the way the session's
-  // entry builds its own (surface-block-frame.ts), installs it in place
-  // (the compute renderer's setSystem beside the scene's placement-only
-  // retarget, or the WebGL tracers' retarget), glides the floor, balloon and
-  // focus ball between the endpoints' balls (surface-block-leg.ts) and
-  // blends the look (surface-look-morph.ts). Live playback swaps on the
-  // Flame blocks' throttle and lets the preview tier trace in between; the
-  // offline export swaps every frame, and its renderFrame forces the
-  // full-quality trace (the force-frame memo keys the swap's revision). A
-  // leg the admission refuses plays classically and restarts the motion at
-  // its arrival, and so does a frame an engine refuses mid-leg, by
-  // re-entering the session on the arrival.
-
-  interface ActiveSurfaceMotionBlock {
-    segments: MotionSegment[];
-    startMs: number;
-    /** The session the block swaps into: its serial at activation.
-     * Any re-entry ends the block. */
-    sessionToken: number;
-    view: BlockView;
-    /** What the session's entry fixed, or null when its kind cannot swap
-     * in place (the baked subject blocks): the motion still plays. */
-    session: SurfaceBlockSession | null;
-    /** The ball the session sits under between legs: the entry keyframe's,
-     * priced by the first leg, then each leg's arrival's. */
-    ball: SurfaceBall | null;
-    /** The in-flight inside leg, or null during a hold. */
-    leg: SurfaceMotionLeg | null;
-  }
-  interface SurfaceMotionLeg {
-    from: MorphSystem;
-    to: MorphSystem;
-    /** The set-admissible path the leg draws between the keyframes, or
-     * null for the classic one (surface-block-leg.ts). */
-    path: SetAdmissibleEnds | null;
-    /** What the leg draws at its start: `from` on a leg swapped into the
-     * live session, the path's entry end (surfaceBlockLegEntryEnd) on one
-     * that re-entered its session there. */
-    departure: MorphSystem;
-    /** Set while the leg waits for the session it entered to draw its
-     * first frame (the clock reading the entry began at); the leg's clock
-     * and the block's motion start there. Null on a swapped leg. */
-    entering: { sinceMs: number } | null;
-    fromBall: SurfaceBall;
-    toBall: SurfaceBall;
-    look: (t: number) => SurfaceLook;
-    /** The arriving keyframe's timeline index. */
-    arrival: number;
-    startMs: number;
-    ms: number;
-  }
-  /** An admitted inside leg: the balls it glides between, the path it
-   * draws, and, when the live session's program cannot draw that path, why
-   * (the leg then enters its session on the path's program). */
-  interface SurfaceMotionLegAdmission {
-    fromBall: SurfaceBall;
-    toBall: SurfaceBall;
-    path: SetAdmissibleEnds | null;
-    enter: string | null;
-  }
-  let surfaceMotionBlock: ActiveSurfaceMotionBlock | null = null;
-  /** The legs' keyframe frames: a leg's arrival is the next one's
-   * departure, so each keyframe of a block is built once. */
-  const surfaceLegEndFrames = new SurfaceLegFrames(4);
-  let surfaceMotionBlockLastSwapMs = -Infinity;
-  /** Accepted swaps over the page's life: the ?surfacestate probe's
-   * evidence that a leg morphed in place. */
-  let surfaceMotionBlockSwaps = 0;
-  /** The running block's last accepted swap: the blend it sampled and the
-   * system it installed, for the ?surfacestate probe's landing row (a leg's
-   * last swap samples blend 1 on the arrival document's own system). Reset
-   * when a block starts or ends. */
-  let surfaceMotionBlockLastSwap: {
-    blend: number;
-    system: MorphSystem;
-  } | null = null;
-  /** The 3D system the running block's last swap retargeted the WebGL
-   * tracer to, or null when that swap went elsewhere (compute, 4D, a
-   * forward kind) or none has happened: what
-   * {@link restoreSurfaceGridAfterBlock} builds the grid for. */
-  let surfaceMotionBlockWebglDe: SurfaceDE | null = null;
-  /** The ramps a leg last pushed, by identity: a look sample keeps an
-   * unchanged ramp's array, so only a blending ramp uploads per swap.
-   * Reset per leg (undefined = nothing pushed yet). */
-  let surfaceMotionBlockLUT: Float32Array | null | undefined;
-  let surfaceMotionBlockBalloonLUT: Float32Array | null | undefined;
-  /** Legs over the page's life that re-entered their session on the set
-   * path's program and then morphed in place: the ?surfacestate probe's
-   * evidence for a fold-appearing leg. */
-  let surfaceMotionBlockEntries = 0;
-  /** The system a Surface session entry draws in place of the document's,
-   * or null: an entering leg's departure (SurfaceMotionLeg.departure),
-   * while the document already holds the leg's arrival. Read by every
-   * entry until that leg's session draws its first frame, so a compute
-   * fallback re-entry still draws the departure; cleared there and
-   * whenever the block ends. */
-  let surfaceEntrySystem: MorphSystem | null = null;
-
-  /** The scene as a session that starts now draws it. */
-  function surfaceEntryDocument(): AppState {
-    if (surfaceEntrySystem === null) return state;
-    const { transforms, finalTransform, symmetry, ...rest } =
-      surfaceEntrySystem;
-    return {
-      ...state,
-      transforms,
-      finalTransform: finalTransform ?? undefined,
-      symmetry,
-      shapeTrap: rest.shapeTrap ?? undefined,
-      condensationDepthBand: rest.condensationDepthBand ?? undefined,
-    };
-  }
-
-  /** The block's entry keyframe drew its first Surface frame and the
-   * schedule resumed: start the motion clock from the view that keyframe
-   * glided to. */
+  /** The same for a Surface block, whose session has drawn. */
   function activateSurfaceMotionBlock(now: number): void {
-    const pending = pendingMotionBlock;
+    if (pendingMotionBlock === null) return;
+    const { first } = pendingMotionBlock;
     pendingMotionBlock = null;
-    if (pending === null) return;
-    const kind = surfaceSession.facts.blockKind;
-    surfaceMotionBlock = {
-      segments: blockSegments(timeline.all(), pending.first),
-      startMs: now,
-      sessionToken: surfaceSession.serial,
-      view: createBlockView(surfaceSession.facts.is4D),
-      session: kind === null ? null : surfaceBlockSessionOf(kind, state),
-      ball: null,
-      leg: null,
-    };
-    surfaceMotionBlockLastSwapMs = -Infinity;
-    surfaceMotionBlockLastSwap = null;
-    surfaceMotionBlockWebglDe = null;
+    surfaceMotion.start(timeline.all(), first, now);
   }
+
+  // Continuous motion in Surface, the Flame blocks' twin.
+  const surfaceMotion: SurfaceMotionBlock = new SurfaceMotionBlock({
+    doc: () => state,
+    now: nowMs,
+    webgpu,
+    session: surfaceSession,
+    compute: surfaceFrames.compute,
+    grid: surfaceGrid,
+    scene,
+    player: timelinePlayer,
+    everyFrame: () => offlineExport !== null,
+    adopt: adoptBlockArrival,
+    refreshUi,
+    createView: createBlockView,
+    glideView: glideBlockView,
+    advanceView: advanceBlockView,
+    pushSlice: pushSurface4View,
+    enter: (keepCamera) => {
+      syncSurfaceSettleSamples();
+      surfaceSession.enter({ keepCamera });
+    },
+    onEnd: endMotionBlock,
+    onRestart: (first) => {
+      endMotionBlock();
+      pendingMotionBlock = { first };
+    },
+  });
 
   // ── The dip: a block leg that cannot morph in place ─────────────────
   // leg-dip.ts owns the look and its clock: the departure's held frame
@@ -2697,483 +2528,6 @@ async function main(): Promise<void> {
     scene.setVeil(dip.clock.veil(now));
   }
 
-  /** Why the live session's program cannot draw `path`'s between-samples,
-   * or null: `surface-leg-verdict.ts`'s injected path check. They all share
-   * one map structure, so one frame answers for the leg: the WebGL tracer's
-   * variant predicate, or the compute renderer's `systemMismatch`, neither
-   * touching the session. A `program` refusal is one a session entered on
-   * the path's own program answers; an `estimator` one no session does. */
-  function surfaceBlockPathProgramRefusal(
-    session: SurfaceBlockSession,
-    from: MorphSystem,
-    to: MorphSystem,
-    path: SetAdmissibleEnds,
-  ): SurfaceLegPathProgram {
-    let frame: SurfaceBlockFrame;
-    try {
-      frame = buildSurfaceBlockFrame(
-        session,
-        surfaceBlockLegSystem(from, to, path, 0.5),
-      );
-    } catch (error) {
-      return {
-        estimator: error instanceof Error ? error.message : String(error),
-      };
-    }
-    const renderer = surfaceFrames.compute.renderer;
-    const built = frame.built;
-    const mismatch =
-      renderer !== null
-        ? renderer.systemMismatch(surfaceBlockComputeSystem(session, frame))
-        : built.kind === "ifs" || built.kind === "ifs4"
-          ? scene.surfaceRetargetMismatch(built)
-          : null;
-    return mismatch === null ? null : { program: mismatch };
-  }
-
-  /** The balls an inside leg into `next` glides between and the path it
-   * draws, or why the leg cannot morph in the live session: the launch
-   * admission `surface-leg-verdict.ts` owns, which the Timeline panel's
-   * verdict runs too, given this session, its installed wire and its
-   * engine. The engines' compiled-program check runs once, and only on a
-   * set path: a neutral fold added to a fold-free end changes the descent's
-   * program, which no retarget makes, so that leg ENTERS: it re-enters the
-   * session once on the path's departure end, which draws the departure's
-   * set by the path's program, and morphs in place from there. Otherwise it
-   * is not run here: it costs a frame build per sample, and an engine that
-   * refuses a frame mid-leg leaves its session untouched for the re-entry
-   * fallback. */
-  function admitSurfaceMotionLeg(
-    next: AppState,
-  ): SurfaceMotionLegAdmission | { refusal: string } {
-    const block = surfaceMotionBlock;
-    if (block === null || state.renderMode !== "surface") {
-      return { refusal: "no Surface block is running" };
-    }
-    if (surfaceSession.serial !== block.sessionToken) {
-      return { refusal: "the Surface session was re-entered" };
-    }
-    const from = state;
-    const launch = surfaceLegLaunch(from, next, {
-      computeAvailable: webgpu.available,
-      engine: () =>
-        surfaceFrames.compute.renderer === null ? "webgl" : "compute",
-      session: block.session,
-      // The last leg's arrival is this one's departure: one build.
-      endFrame: (session, end) =>
-        surfaceLegEndFrames.end(
-          session,
-          morphSystemOf(end === "departure" ? from : next),
-        ),
-      liveMaterials: () => scene.surfaceSessionMaterials,
-      pathProgram: (session, _departure, path) =>
-        surfaceBlockPathProgramRefusal(
-          session,
-          surfaceLegEndOf(from),
-          surfaceLegEndOf(next),
-          path,
-        ),
-    });
-    if (!launch.admitted) return { refusal: launch.refusal.reason };
-    // The departure: the ball the session sits under now. The first leg
-    // prices the entry keyframe's; later legs inherit the previous
-    // arrival's, in flight or landed.
-    const fromBall =
-      block.leg?.toBall ??
-      block.ball ??
-      surfaceBlockEntryBall(launch.departure.built);
-    return {
-      fromBall,
-      toBall: surfaceBlockEntryBall(launch.arrival.built),
-      path: launch.path,
-      enter: launch.enter,
-    };
-  }
-
-  /** An inside leg: adopt the arriving document now (the Flame blocks'
-   * stance) and let the block's swaps morph the session across `morphMs`,
-   * its view easing to the `saved` one. No Points morph. A swapped leg has
-   * no session entry and no hold; an entering one re-enters the session
-   * once on its departure end and holds the schedule until that session's
-   * first frame (startEnteredSurfaceLeg), the motion paused with it. */
-  function launchSurfaceBlockLeg(
-    next: AppState,
-    admitted: SurfaceMotionLegAdmission,
-    saved: SavedBlockView,
-    morphMs: number,
-    arrival: number,
-  ): void {
-    const block = surfaceMotionBlock;
-    if (block === null) return;
-    editSession.beginEdit("replace");
-    const from = currentMorphSystem();
-    const fromLook = surfaceLookOf(state, webgpu.available);
-    state = next;
-    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-    dropStaleSelection();
-    startBackgroundMorph(morphMs);
-    // A retarget drops the grid and refuses every build until the next
-    // install, so an entry build still in flight would only make the
-    // export's grid settle wait for a result that is thrown away.
-    surfaceGrid.cancel();
-    block.ball = admitted.fromBall;
-    const path = admitted.path;
-    const entering = admitted.enter !== null;
-    const now = nowMs();
-    const leg: SurfaceMotionLeg = {
-      from,
-      to: currentMorphSystem(),
-      path,
-      departure:
-        entering && path !== null ? surfaceBlockLegEntryEnd(from, path) : from,
-      entering: entering ? { sinceMs: now } : null,
-      fromBall: admitted.fromBall,
-      toBall: admitted.toBall,
-      look: surfaceLookMorph(fromLook, surfaceLookOf(state, webgpu.available), [
-        admitted.fromBall.center,
-        admitted.toBall.center,
-      ]),
-      arrival,
-      startMs: now,
-      ms: morphMs,
-    };
-    block.leg = leg;
-    glideBlockView(block.view, saved);
-    surfaceMotionBlockLUT = undefined;
-    surfaceMotionBlockBalloonLUT = undefined;
-    refreshUi();
-    if (!entering) return;
-    console.info(
-      `Timeline: continuous-motion Surface leg enters ${path === null ? "WebGPU" : "its path's program"}, then morphs in place (${admitted.enter ?? ""}).`,
-    );
-    surfaceEntrySystem = leg.departure;
-    timelinePlayer.hold();
-    syncSurfaceSettleSamples();
-    // The block's motion owns the view.
-    surfaceSession.enter({ keepCamera: true });
-  }
-
-  /**
-   * The session an entering leg re-entered drew its first frame: move the
-   * block onto that session, re-anchor the block's motion over the entry's
-   * hold, start the leg's clock, and resume the schedule after the leg's
-   * morph. The leg's first swap lands here, before the frame presents:
-   * the entry drew the document's look, which is the arrival's, and the
-   * slot palette of the path's own map count. That frame is the leg's
-   * first (an export encodes it without another tick), so its swap is the
-   * leg's t = 0 one. Returns false when the signal is not that session's
-   * (the replaced session's late completion), or when that swap refused
-   * and re-entered on the arrival: the caller must not resume then.
-   */
-  function startEnteredSurfaceLeg(now: number): boolean {
-    const block = surfaceMotionBlock;
-    const leg = block?.leg ?? null;
-    if (block === null || leg === null || leg.entering === null) return true;
-    if (
-      surfaceSession.serial === block.sessionToken ||
-      !surfaceSession.hasFirstFrame
-    ) {
-      return false;
-    }
-    block.startMs += now - leg.entering.sinceMs;
-    leg.entering = null;
-    leg.startMs = now;
-    surfaceEntrySystem = null;
-    block.sessionToken = surfaceSession.serial;
-    const kind = surfaceSession.facts.blockKind;
-    block.session = kind === null ? null : surfaceBlockSessionOf(kind, state);
-    timelinePlayer.resume(leg.ms);
-    surfaceMotionBlockLastSwapMs = now;
-    const refused = swapSurfaceBlockFrame(block, leg, 0);
-    if (refused !== null) {
-      reenterSurfaceMotionLeg(leg, refused);
-      return false;
-    }
-    surfaceMotionBlockEntries++;
-    return true;
-  }
-
-  /** Push one look sample through the setters the session's entry and the
-   * panel's effects use. A ramp uploads only when its array changed. */
-  function applySurfaceBlockLook(look: SurfaceLook): void {
-    scene.setSurfaceParams(look.surface);
-    // After the rig, whose own field cannot say a curve is half faded in.
-    scene.setSurfaceExposure(look.exposure);
-    scene.setSurfaceRealLightShare(look.realLight, look.ordinaryBlur);
-    if (look.colorLUT !== null && look.colorLUT !== surfaceMotionBlockLUT) {
-      surfaceMotionBlockLUT = look.colorLUT;
-      scene.setSurfaceColorLUT(look.colorLUT);
-    }
-    scene.setFogDensity(look.fogDensity);
-    scene.setFogTint(look.fogTint, look.fogTintStrength);
-    scene.setSurfaceBalloonRadius(look.balloonRadius);
-    scene.setBalloonTint(look.balloonTint, look.balloonTintStrength);
-    // The balloon's own ramp, pushed only where the balloon is on: the
-    // restore's rule (syncBalloonPaletteToScene).
-    if (state.balloonEcho && look.balloonLUT !== surfaceMotionBlockBalloonLUT) {
-      surfaceMotionBlockBalloonLUT = look.balloonLUT;
-      scene.setBalloonPalette(look.balloonLUT);
-    }
-  }
-
-  /** The WebGL tracers' in-place retarget for a frame. */
-  function retargetSurfaceBlockWebgl(
-    session: SurfaceBlockSession,
-    frame: SurfaceBlockFrame,
-  ): string | null {
-    const built = frame.built;
-    switch (built.kind) {
-      case "ifs":
-        return scene.retargetSurfaceSystem(
-          built.de,
-          frame.colors,
-          frame.trapIndices,
-        );
-      case "ifs4":
-        return scene.retargetSurfaceSystem4(
-          built.de,
-          frame.colors,
-          frame.trapIndices,
-        );
-      case "escape":
-        return scene.retargetEscapeSystem(
-          built.de,
-          frame.colors[0],
-          session.shapeTrap,
-        );
-      case "bulb":
-        return scene.retargetBulbSystem(
-          built.de,
-          frame.colors[0],
-          session.shapeTrap,
-        );
-      case "menger":
-        return scene.retargetMengerSystem(built.de, frame.colors[0]);
-      case "escape4":
-        return "the 4D escape chain has no WebGL tracer";
-      case "menger4":
-        return "the 4D Menger carve has no WebGL tracer";
-    }
-  }
-
-  /**
-   * Swap the leg's frame at eased `t` into the live session: the blended
-   * system, its slot wire, the leg's placement and the look. Returns why an
-   * engine refused it, or null. A refusal leaves the session on the
-   * previous frame (both engines refuse before they write).
-   */
-  function swapSurfaceBlockFrame(
-    block: ActiveSurfaceMotionBlock,
-    leg: SurfaceMotionLeg,
-    t: number,
-  ): string | null {
-    const session = block.session;
-    if (session === null) {
-      return "the live session cannot swap its system in place";
-    }
-    let system: MorphSystem;
-    let frame: SurfaceBlockFrame;
-    try {
-      const path = leg.path;
-      system = surfaceBlockLegSystem(leg.departure, leg.to, path, t);
-      // The ends are the keyframes' own systems, shaded as their own; a
-      // set path's between-samples blend the two palettes per slot, and so
-      // does an entered leg's start, the path's own system wearing the
-      // departure's palette.
-      const shadeBlend =
-        path !== null && t < 1 && (t > 0 || leg.departure !== leg.from);
-      frame = buildSurfaceBlockFrame(
-        session,
-        system,
-        session.kind === "ifs"
-          ? surfaceLegPlacementCenter(leg.fromBall, leg.toBall, t)
-          : null,
-        shadeBlend && path !== null
-          ? { from: leg.from, to: leg.to, path, t: Math.max(0, t) }
-          : null,
-      );
-    } catch (error) {
-      return `the estimator refused a frame (${error instanceof Error ? error.message : String(error)})`;
-    }
-    const gates = surfaceBlockMaterialsRefusal(
-      scene.surfaceSessionMaterials,
-      frame.materials,
-    );
-    if (gates !== null) return gates;
-    const renderer = surfaceFrames.compute.renderer;
-    const refused =
-      renderer !== null
-        ? (renderer.setSystem(surfaceBlockComputeSystem(session, frame)) ??
-          scene.retargetSurfaceComputeSystem(frame.built))
-        : retargetSurfaceBlockWebgl(session, frame);
-    if (refused !== null) return refused;
-    scene.setSurfaceMaterials(frame.materials);
-    scene.setSurfaceLegPlacement(
-      surfaceLegPlacementBall(leg.fromBall, leg.toBall, frame.ball, t),
-    );
-    applySurfaceBlockLook(leg.look(t));
-    surfaceMotionBlockSwaps++;
-    surfaceMotionBlockLastSwap = { blend: t, system };
-    surfaceMotionBlockWebglDe =
-      renderer === null && frame.built.kind === "ifs" ? frame.built.de : null;
-    return null;
-  }
-
-  /** Place the block's view at `now`, its leg's glide at eased `t`. A leg
-   * still entering its session holds the block's motion at the instant the
-   * entry began. */
-  function advanceSurfaceBlockView(
-    block: ActiveSurfaceMotionBlock,
-    now: number,
-    t: number,
-  ): void {
-    advanceBlockView(
-      block.view,
-      motionDistance(
-        block.segments,
-        (block.leg?.entering?.sinceMs ?? now) - block.startMs,
-      ),
-      t,
-    );
-    // Pushed here, not left to tickRender: the export's compute force
-    // frame assembles its spec before tickRender runs.
-    if (surfaceSession.facts.is4D) pushSurface4View();
-  }
-
-  /** An engine refused a frame mid-leg: land the arrival's look and saved
-   * view, re-enter the session on the arrival the document already holds,
-   * and restart the block's motion from there once its first frame draws. */
-  function reenterSurfaceMotionLeg(leg: SurfaceMotionLeg, why: string): void {
-    console.info(
-      `Timeline: continuous-motion Surface leg re-enters the render mid-leg (${why}).`,
-    );
-    applySurfaceBlockLook(leg.look(1));
-    if (surfaceMotionBlock !== null) {
-      advanceSurfaceBlockView(surfaceMotionBlock, nowMs(), 1);
-    }
-    endMotionBlock();
-    pendingMotionBlock = { first: leg.arrival };
-    timelinePlayer.hold();
-    syncSurfaceSettleSamples();
-    surfaceSession.enter();
-  }
-
-  /** The block is ending with a leg in flight (a stop, or the run's end
-   * landing before the leg's last swap): install the arrival the document
-   * already holds and land on its saved view, so the frame left on screen
-   * is the document's. */
-  function finishSurfaceMotionLeg(): void {
-    const block = surfaceMotionBlock;
-    const leg = block?.leg ?? null;
-    if (block === null || leg === null) return;
-    advanceSurfaceBlockView(block, nowMs(), 1);
-    block.leg = null;
-    if (leg.entering !== null) {
-      // Every re-entry below installs afresh and requests its own grid.
-      surfaceMotionBlockWebglDe = null;
-      // Its session is entering on the departure: enter the arrival the
-      // document holds instead.
-      surfaceEntrySystem = null;
-      if (state.renderMode !== "surface") return;
-      console.info(
-        "Timeline: the stopped Surface leg re-enters the render on its arrival (its entry had not drawn).",
-      );
-      syncSurfaceSettleSamples();
-      surfaceSession.enter();
-      return;
-    }
-    if (
-      state.renderMode !== "surface" ||
-      surfaceSession.serial !== block.sessionToken
-    ) {
-      return;
-    }
-    const refused = swapSurfaceBlockFrame(block, leg, 1);
-    if (refused === null) return;
-    surfaceMotionBlockWebglDe = null;
-    console.info(
-      `Timeline: the stopped Surface leg re-enters the render on its arrival (${refused}).`,
-    );
-    applySurfaceBlockLook(leg.look(1));
-    syncSurfaceSettleSamples();
-    surfaceSession.enter();
-  }
-
-  /** Whether the system the block last swapped in is still to be shown. A
-   * swap cancels the frame in flight, so on a device whose previews outlast
-   * the live throttle (faded maps take several passes each) swapping on the
-   * clock alone drew nothing for a whole leg. A compute preview of it ends the
-   * wait early, as quick as real light's are. */
-  function surfaceBlockSwapUndrawn(now: number): boolean {
-    const { compute } = surfaceFrames;
-    if (compute.showsTarget) return false;
-    return (
-      now - surfaceMotionBlockLastSwapMs < MOTION_BLOCK_LIVE_COMMIT_MS ||
-      (compute.renderer !== null && compute.previewInFlight)
-    );
-  }
-
-  /** Whether the next tick swaps in another step of a live leg. A preview
-   * begun now would be thrown away, and in real light the kept light with it. */
-  function surfaceBlockSwapDue(): boolean {
-    return (
-      surfaceMotionBlock?.leg?.entering === null &&
-      offlineExport === null &&
-      surfaceFrames.compute.showsTarget
-    );
-  }
-
-  /**
-   * One Surface block frame, polled from tickLogic: the motion clock's view
-   * every frame, and the leg's swap once the last is shown (every frame in
-   * the offline export, whose renderFrame then forces the full trace).
-   */
-  function tickSurfaceMotionBlock(now: number): void {
-    const block = surfaceMotionBlock;
-    if (block === null) return;
-    if (!timelinePlayer.active) {
-      landSurfaceMotionBlock();
-      endMotionBlock();
-      return;
-    }
-    // An entering leg's session token moves under it by design; its motion
-    // holds at the entry's instant until the entered session's first frame
-    // (startEnteredSurfaceLeg), which re-anchors the clock past the hold.
-    const entering = block.leg?.entering ?? null;
-    if (
-      state.renderMode !== "surface" ||
-      (entering === null && surfaceSession.serial !== block.sessionToken)
-    ) {
-      // The session went away under the block. A leg in flight had already
-      // adopted its arrival's document: leave that keyframe's view on it.
-      if (block.leg !== null) advanceSurfaceBlockView(block, now, 1);
-      endMotionBlock();
-      return;
-    }
-    const leg = block.leg;
-    const t =
-      leg === null || entering !== null
-        ? 0
-        : leg.ms > 0
-          ? (now - leg.startMs) / leg.ms
-          : 1;
-    advanceSurfaceBlockView(block, now, smoothstep(t));
-    if (leg === null || entering !== null) return;
-    const legDone = t >= 1;
-    if (offlineExport === null && !legDone && surfaceBlockSwapUndrawn(now))
-      return;
-    surfaceMotionBlockLastSwapMs = now;
-    const refused = swapSurfaceBlockFrame(block, leg, smoothstep(t));
-    if (refused !== null) {
-      reenterSurfaceMotionLeg(leg, refused);
-      return;
-    }
-    if (legDone) {
-      block.ball = leg.toBall;
-      block.leg = null;
-    }
-  }
-
   function launchTimelineLeg(index: number): boolean {
     const steps = timeline.all();
     const step = steps[index];
@@ -3193,15 +2547,16 @@ async function main(): Promise<void> {
       // A block is one render mode's run, so the arriving step's mode says
       // which player the leg belongs to.
       if (step.mode === "surface") {
-        const admitted = admitSurfaceMotionLeg(next);
-        if (!("refusal" in admitted)) {
-          launchSurfaceBlockLeg(next, admitted, saved, step.morphMs, index);
-          return true;
-        }
-        // Not drawable in place (see admitSurfaceMotionLeg): dip through
-        // the backdrop and restart the block's motion from its arrival.
+        const refusal = surfaceMotion.launch(next, {
+          saved,
+          ms: step.morphMs,
+          index,
+        });
+        if (refusal === null) return true;
+        // It cannot morph: dip through the backdrop and restart the block's
+        // motion from its arrival.
         console.info(
-          `Timeline: continuous-motion Surface leg dips through the backdrop and re-enters the render (${admitted.refusal}).`,
+          `Timeline: continuous-motion Surface leg dips through the backdrop and re-enters the render (${refusal}).`,
         );
       } else if (canMorphInBlock(next)) {
         launchMotionBlockLeg(next, saved, step.morphMs);
@@ -3261,7 +2616,7 @@ async function main(): Promise<void> {
   function finishTimelinePlayback(): void {
     endLegDip();
     landMotionBlock();
-    landSurfaceMotionBlock();
+    surfaceMotion.land();
     endMotionBlock();
     timelinePlaybackMeshRelease?.();
     timelinePlaybackMeshRelease = null;
@@ -4724,7 +4079,7 @@ async function main(): Promise<void> {
     openedLink.letGo();
     fourDTween.cancel();
     motionBlock?.view.releaseFourD();
-    surfaceMotionBlock?.view.releaseFourD();
+    surfaceMotion.releaseFourD();
     loadHints.clearPose();
   }
 
@@ -5688,7 +5043,7 @@ async function main(): Promise<void> {
   // to.
   const cancelTween = (): void => {
     cameraTween.cancel();
-    surfaceMotionBlock?.view.releaseCamera();
+    surfaceMotion.releaseCamera();
   };
   const cancelTweenOptions: AddEventListenerOptions = {
     capture: true,
@@ -12053,7 +11408,7 @@ async function main(): Promise<void> {
       }
     }
     tickMotionBlock(now);
-    tickSurfaceMotionBlock(now);
+    surfaceMotion.tick(now);
     // The balloon's "Inflate" replay: while a sweep is running, ease its
     // radius from MIN_BALLOON_RADIUS up to the rest target over
     // BALLOON_SWEEP_MS. Lives HERE rather than in tickRender because it keys
@@ -12594,40 +11949,27 @@ async function main(): Promise<void> {
         // continuous-motion block running in it: a block leg that morphs in
         // place adds swaps without moving the session.
         session: surfaceSession.serial,
-        motionBlock:
-          surfaceMotionBlock === null
-            ? null
-            : {
-                session: surfaceMotionBlock.sessionToken,
-                swappable: surfaceMotionBlock.session !== null,
-                leg: surfaceMotionBlock.leg !== null,
-                pose:
-                  surfaceMotionBlock.view.baseRotor !== null
-                    ? [...fourDView.pose().pair.p, ...fourDView.pose().pair.q]
-                    : [orbit.spherical.theta],
-                camera: {
-                  target: [...orbit.target],
-                  radius: orbit.spherical.radius,
-                  phi: orbit.spherical.phi,
-                  fov: orbit.fov,
-                  roll: orbit.roll,
-                },
-                sliceW: surfaceSession.facts.is4D ? scene.surfaceSliceW : null,
-                blend: surfaceMotionBlockLastSwap?.blend ?? null,
-                onDocument:
-                  surfaceMotionBlockLastSwap === null
-                    ? null
-                    : canonicalJson(surfaceMotionBlockLastSwap.system) ===
-                      canonicalJson(morphSystemOf(state)),
-                maps:
-                  surfaceMotionBlockLastSwap?.system.transforms.filter(
-                    (t) => (t.weight ?? 1) > 0,
-                  ).length ?? null,
-                carve: surfaceMotionBlockLastSwap?.system.mengerTwist ?? null,
+        motionBlock: (() => {
+          const block = surfaceMotion.report();
+          const { p, q } = fourDView.pose().pair;
+          return (
+            block && {
+              ...block,
+              pose: block.fourD ? [...p, ...q] : [orbit.spherical.theta],
+              camera: {
+                target: [...orbit.target],
+                radius: orbit.spherical.radius,
+                phi: orbit.spherical.phi,
+                fov: orbit.fov,
+                roll: orbit.roll,
               },
-        motionBlockSwaps: surfaceMotionBlockSwaps,
+              sliceW: surfaceSession.facts.is4D ? scene.surfaceSliceW : null,
+            }
+          );
+        })(),
+        motionBlockSwaps: surfaceMotion.swaps,
         realLight: inSurface ? scene.surfaceRealLightShown : 0,
-        motionBlockEntries: surfaceMotionBlockEntries,
+        motionBlockEntries: surfaceMotion.entries,
         // The veil a dipping leg lays over the canvas (leg-dip.ts), as the
         // next paint draws it, or null.
         veil: scene.veilShown,
