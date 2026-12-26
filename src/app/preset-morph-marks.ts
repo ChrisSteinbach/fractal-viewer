@@ -6,13 +6,13 @@
  * surface-morph-path sheet judges, about one in ten morphs in place
  * (`docs/harness-sheets.md`).
  *
- * Each entry is judged by the Timeline's live-line verdict (`main.ts`,
- * `surface-leg-verdict.ts`: the block player's own launch admission) on
+ * Each entry is judged by the Timeline's live-line verdict
+ * (`surface-leg-verdict.ts`: the block player's own launch admission) on
  * the document its load would author, {@link presetMenuArrival}: a
  * preset's is `presetLoadState`'s, the load's own reducer; a Lit
- * interiors starter uses its saved scene,
- * applied as a scene load applies one. This module owns that mapping and
- * the marks' words; `main.ts` schedules the judging and `ui.ts` shows it.
+ * interiors starter uses its saved scene, applied as a scene load applies
+ * one. This module owns that mapping and the marks' words;
+ * `leg-forecasts.ts` has them judged and `ui.ts` shows them.
  */
 import { PRESET_NAMES } from "../fractal/presets";
 import type { Preset } from "../fractal/presets";

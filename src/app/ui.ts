@@ -8824,11 +8824,10 @@ export class Ui {
 
   /**
    * Show each inside Surface leg's verdict on its arriving row, by step id
-   * (main.ts's forecasts, `surface-leg-verdict.ts`): whether it morphs in
-   * Surface or fades out and in through the backdrop, and why. A row absent
-   * from `verdicts`
-   * shows none: not an inside Surface leg, or not judged yet. Kept for the
-   * rows {@link renderTimeline} rebuilds.
+   * (leg-forecasts.ts): whether it morphs in Surface or fades out and in
+   * through the backdrop, and why. A row absent from `verdicts` shows none:
+   * not an inside Surface leg, or not judged yet. Kept for the rows
+   * {@link renderTimeline} rebuilds.
    */
   setTimelineLegVerdicts(
     verdicts: ReadonlyMap<string, TimelineLegVerdict>,

@@ -93,6 +93,14 @@ they say more.
   “· morphs” to a marked entry's name, and `presetMorphHintCopy` words the
   hint under the menu (checking; none; one; a count), each within the
   16-word hint budget at any count.
+- `leg-forecasts.ts` — when the panel's words about a leg are judged, 3D and 4D:
+  the rows of the timeline, the line under Add keyframe and the preset menu's
+  marks (`surface-leg-verdict.ts` judges, `ui.ts` shows). It asks again after
+  each change that can alter an answer: the timeline, the scene at rest, the
+  renderer, and WebGPU coming or going, since the engine can decide how a leg
+  plays. What something newer has overtaken is dropped. A show or a clip needs
+  the computer, so everything waits for its end. The line keeps its last words
+  while new ones are on their way: a settled edit must not blank it.
 - `surface-lighting-starters.ts` — the ready-made scenes, the preset menu's
   first group: ten whole documents with camera, colors, light and, in 4D,
   the turn and the slice. All open in real light and carry `composedLook`. A
@@ -353,8 +361,8 @@ they say more.
   The undo row pins to the top of the scrolling panel: sticky in CSS, and
   `trackUndoRedoPin` sets `.pinned` from the row's position on each panel
   scroll, the one state CSS cannot see (record: `docs/panel-ia.md`).
-  The Timeline's leg verdicts are main.ts's to judge and ui.ts's only to
-  show: a row's line is keyed by its step id, so it survives the row
+  The Timeline's leg verdicts are judged elsewhere (`leg-forecasts.ts`) and only
+  shown here: a row's line is keyed by its step id, so it survives the row
   rebuild every timeline change makes, and the live line under Add
   keyframe is a polite live region whose text changes only with the
   verdict, so an edit that leaves the verdict alone announces nothing.
@@ -370,11 +378,11 @@ they say more.
   gallery load's path: one Undo brings back the scene being edited.
   Replace leaves the scene document alone and offers its own Undo toast.
   A Replace click hands keyboard focus to the rebuilt row's Replace.
-  The preset menu's marks are main.ts's to judge too: `setPresetMorphMarks`
+  So are the preset menu's marks: `setPresetMorphMarks`
   relabels the options it is given from their names as the HTML wrote
   them (whitespace collapsed), so clearing the marks restores every name
   exactly, and shows the hint the select is described by.
-  `presetSectionOpen` and `presetMenuValues` are what main.ts asks first:
+  `presetSectionOpen` and `presetMenuValues` are what is asked first:
   marks are judged only while Systems is open.
   A FOLD variation's weight row carries the lengths that fold actually
   reads nested under it (box limit for a box fold, the sphere pair for a
