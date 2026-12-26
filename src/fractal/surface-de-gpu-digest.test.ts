@@ -1,15 +1,10 @@
 /**
  * THE SHIPPED CORES' GENERATED WGSL, PINNED BY DIGEST.
  *
- * `surfaceDeKernelWgsl` is one generator whose every emitted text is a
- * function of `opts.core` through ternary chains and derived predicates.
- * Adding a core adds an arm to each chain, and the claim that the existing
- * values still emit the same text is exactly the kind of claim an argument
- * gets wrong by one missed site. So it is PINNED against the module as it
- * stood BEFORE the sphere-inversion cores existed: the fixture beside this
- * file records a SHA-256 digest of the generated source (or of the thrown
- * message, so a refusal is pinned too) for each core × three modes × the
- * option sweep below, and this test recomputes every one.
+ * Pin dispatch, shared predicates and emitted text for every core. The
+ * original eleven cores were recorded before sphere inversion shipped.
+ * Its two cores were recorded before moving the generators into separate
+ * modules. Each digest covers one generated source or refusal message.
  *
  * A failure here means an existing kernel's text moved. That is never an
  * incidental change: fix the generator, or — for a deliberate change to a
@@ -38,6 +33,8 @@ const CORES = [
   "menger4",
   "sphaira",
   "sphaira4",
+  "sphereInv",
+  "sphereInv4",
 ] as const;
 const MODES = ["eval", "march", "shade"] as const;
 
