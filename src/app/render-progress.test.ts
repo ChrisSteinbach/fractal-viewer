@@ -101,3 +101,55 @@ describe("waiting for a picture", () => {
     expect(heard.mock.calls).toEqual([[1], [2]]);
   });
 });
+
+describe("waiting for a picture that starts over", () => {
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+  function setUp() {
+    const progress = new RenderProgress();
+    const app = { gone: false, answer: null as boolean | null };
+    return {
+      app,
+      progress,
+      /** Something happens, and whoever waits has heard of it. */
+      after: async (what: () => void) => {
+        what();
+        progress.changed();
+        await settled();
+        return app.answer;
+      },
+      wait: () =>
+        void progress
+          .redrawn("flame", () => app.gone)
+          .then((answer) => (app.answer = answer)),
+    };
+  }
+
+  it("does not take the last word on the old one for the new one", async () => {
+    const { after, progress, wait } = setUp();
+    progress.report("flame", 100, 100);
+    wait();
+    expect(await after(() => progress.report("flame", 100, 100))).toBeNull();
+    expect(await after(() => progress.restart("flame"))).toBeNull();
+    expect(await after(() => progress.report("flame", 60, 100))).toBeNull();
+    expect(await after(() => progress.report("flame", 100, 100))).toBe(true);
+  });
+
+  it("is over with the next one where the old one never was finished", async () => {
+    const { after, progress, wait } = setUp();
+    progress.report("flame", 60, 100);
+    wait();
+    // It may start over more than once.
+    expect(await after(() => progress.restart("flame"))).toBeNull();
+    expect(await after(() => progress.report("flame", 100, 100))).toBe(true);
+  });
+
+  it("is over when none will come", async () => {
+    for (const drawn of [60, 100]) {
+      const { after, app, progress, wait } = setUp();
+      progress.report("flame", drawn, 100);
+      wait();
+      expect(await after(() => undefined)).toBeNull();
+      expect(await after(() => (app.gone = true))).toBe(false);
+    }
+  });
+});

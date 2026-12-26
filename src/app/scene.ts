@@ -80,7 +80,11 @@ import {
 } from "./points-look";
 import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
-import { predictCaptureMs, solidCaptureMsPerPx } from "./capture-cost";
+import {
+  predictCaptureMs,
+  solidCaptureMsPerPx,
+  SurfaceCaptureCostError,
+} from "./capture-cost";
 import {
   backgroundGradientsEqual,
   DEFAULT_BACKGROUND,
@@ -11314,18 +11318,6 @@ async function spinYieldToEventLoop(ms: number): Promise<void> {
     await yieldToEventLoop();
   } while (performance.now() < until);
 }
-
-/** Thrown by {@link FractalScene.renderSurface}'s full tier when a
- * frame's predicted or measured cost crosses the export ceilings
- * — the tab-freeze guard for the callers that really do freeze the tab:
- * offline export, which fails the run with it, and thumbnails, which fall
- * back to the explorer render. The message is user-presentable. The
- * interactive Save-PNG raises it no longer. */
-/** A synchronous full-tier Surface frame refused to deliver: it passed the
- * spend ceiling, or its WebGL context was lost mid-drain. Either way the
- * message is user-presentable and the frame has no picture; callers keep
- * the frames already made (offline export) or fall back (thumbnail). */
-export class SurfaceCaptureCostError extends Error {}
 
 /** "~Ns of GPU" / "~N min of GPU" / "~N hr of GPU" for
  * {@link SurfaceCaptureCostError} messages. The hours tier exists

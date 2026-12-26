@@ -363,11 +363,11 @@ Each is stated in full, with its evidence, in the module entry named.
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift`, `drift-policy`, `drift-playback`, `build-replay`, `exposure`,
-  `resolution-governor`, `capture-cost`, `export-progress`, `main`,
+  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
-  `rotor4`, `recorder`, `offline-export`, `motion-export`,
+  `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,
   `isolation-handoff`, `register-sw`, `sw/sw`.
 
 A module with no entry has only its own header comment. When you add a

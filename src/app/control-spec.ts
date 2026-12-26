@@ -2131,9 +2131,9 @@ export const SCALAR_CONTROLS: readonly ScalarControlSpec[] = [
   {
     // The adaptive-resolution governor's opt-out: like autoUpdate, a
     // session-only preference describing THIS device's headroom, not the
-    // scene, so it never enters the encoded document. No effect: main.ts's
-    // animate loop reads state.adaptiveResolution directly every frame
-    // (governResolution) — there is nothing to forward or re-render here.
+    // scene, so it never enters the encoded document. No effect: each frame
+    // asks for it (resolution-governor.ts's AdaptiveResolution) — there is
+    // nothing to forward or re-render here.
     kind: "checkbox",
     id: "adaptiveResolutionCheckbox",
     persisted: false,

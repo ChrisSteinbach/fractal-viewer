@@ -192,11 +192,7 @@ import {
 } from "./orbit";
 import { FOUR_D_SLICE_WIDTH } from "./points-look";
 import { pointsPicture } from "./points-picture";
-import {
-  type ExportImage,
-  FractalScene,
-  SurfaceCaptureCostError,
-} from "./scene";
+import { type ExportImage, FractalScene } from "./scene";
 import { attachInteractions } from "./interactions";
 import { registerServiceWorker } from "./register-sw";
 import {
@@ -274,34 +270,16 @@ import type { ViewPose } from "./history";
 import { OpenedLink } from "./opened-link";
 import { LruMap } from "./lru-map";
 import { RenderSession } from "./render-session";
-import {
-  createCanvasRecorder,
-  formatElapsed,
-  MAX_RECORDING_SECONDS,
-  recordingFileName,
-} from "./recorder";
-import { runOfflineExport } from "./offline-export";
-import {
-  MOTION_CLIP_DEFAULT_SECONDS,
-  MOTION_CLIP_MAX_FPS,
-  MOTION_CLIP_MIN_FPS,
-  MOTION_EXPORT_FPS,
-  motionClipFrameCount,
-  REAL_LIGHT_CLIP_SHARE,
-  realLightClipNote,
-  realLightTimelineFrames,
-  resolveMotionClip,
-  resolveMotionExportFps,
-  waitForFrameRestart,
-  type MotionKind,
-} from "./motion-export";
-import { sameProjection } from "./four-d-worker-view";
-import {
-  createOfflineEncoder,
-  offlineExportSupported,
-  type OfflineEncoderSession,
-} from "./video-encode";
-import { createResolutionGovernor } from "./resolution-governor";
+import { createCanvasRecorder, formatElapsed } from "./recorder";
+import { SurfaceCaptureCostError } from "./capture-cost";
+import { ClipNotes } from "./clip-notes";
+import { downloadBlob } from "./download";
+import { ClipMaker } from "./offline-export";
+import { fixedClipRate, MotionClip } from "./motion-export";
+import { PanelInset } from "./panel-inset";
+import { TimelineClip } from "./timeline-clip";
+import { createOfflineEncoder, offlineExportSupported } from "./video-encode";
+import { AdaptiveResolution } from "./resolution-governor";
 import {
   addTransform,
   appendXaosBlock,
@@ -520,23 +498,6 @@ async function copyToClipboard(text: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Hand a Blob to the browser as a named download: a temporary object URL
- * clicked through a detached `<a download>`. Shared by the PNG export and
- * the JSON scene/collection file exports. Revocation is delayed because
- * the download latches onto the blob URL asynchronously, and revoking
- * synchronously aborts it in some engines — 10s is comfortably past that
- * latch on any of them.
- */
-function triggerDownload(blob: Blob, filename: string): void {
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** True when the user asked the OS to minimize non-essential motion. Reused by
@@ -920,69 +881,42 @@ async function main(): Promise<void> {
     );
   }
 
-  // Whether a video capture is running: canvas capture streams only
-  // emit frames when the canvas actually paints, so the render-on-demand gate
-  // in animate() must keep rendering every frame while this is true — a
-  // static scene must still record as a video of that scene, not a stall.
-  let recorderActive = false;
-
-  // Whether the current timeline playback is an EXPORT run:
-  // onTimelineExport started the recorder alongside the playback, and
-  // whatever ends the playback — its natural finish, a stop-on-edit, the
-  // toggle — hands the recorder its stop so the clip finalizes and
-  // downloads. Cleared by the recorder's own lifecycle too (onStateChange
-  // false / onError below): a recording that ended on its own — the 120s
-  // cap, a hidden tab, a manual stop on the Record button, a failed start —
-  // degrades the run to a plain playback instead of later "stopping" a
-  // recorder that isn't running and toasting a clip that never saved.
-  let timelineExporting = false;
-
-  // ── Offline frame-exact export ──────────────────────────────────────
   const clock = new AppClock();
   const nowMs = clock.now;
   const renderProgress = new RenderProgress();
-  // Non-null while the offline export's driver owns the ticking (animate()
-  // stands aside). `completed` distinguishes a natural finish from a stop
-  // when the driver finalizes the clip — timelinePlayback's onFinished marks
-  // it, the driver reads it for the toast copy.
-  let offlineExport: { completed: boolean } | null = null;
-  // Guards onTimelineExport re-entry across startOfflineExport's async
-  // encoder probe (before the player is active) and doubles as the "the
-  // Export button is currently a cancel affordance" flag.
-  let offlineExportPending = false;
-  // The motion-clip export's live run (driveMotionExport below) — the
-  // offline-export machinery pointed at the session's automatic view motion
-  // (the 4D tumble or the 3D auto-orbit) instead of a timeline player.
-  // `pending` spans the encoder probe and the run, so a second Record click
-  // can't double-start; `stop` is the ONE channel every "user reached in"
-  // chokepoint calls — the run finalizes its partial clip and unwinds, the
-  // same contract the timeline export's stop policy gives every chokepoint.
-  let motionExportPending = false;
-  let motionExportStop: (() => void) | null = null;
-  /** Stop a running motion clip if one is live; a no-op otherwise. */
-  function stopMotionExportIfRunning(): void {
-    motionExportStop?.();
+  const adaptiveResolution = new AdaptiveResolution({
+    on: () => state.adaptiveResolution,
+    filmed: canvasFilmed,
+    mode: () => state.renderMode,
+    setScale: (scale) => scene.setResolutionScale(scale),
+  });
+  const clips = new ClipMaker({
+    canvas: scene.canvas,
+    clock,
+    renderProgress,
+    openEncoder: createOfflineEncoder,
+    holdSize: (scale) => {
+      adaptiveResolution.rest();
+      if (scale !== undefined) scene.beginExportFrames(scale);
+    },
+    releaseSize: () => scene.endExportFrames(),
+    center: () => panelInset.snap(),
+    arrive: () => {
+      cameraTween.finish();
+      fourDTween.finish();
+      snapMorph();
+    },
+    page: window,
+    ui,
+    download: downloadBlob,
+  });
+  /** Whether the canvas is being recorded, or made into a clip. */
+  function canvasFilmed(): boolean {
+    return recorder.recording || timelineClip.busy || motionClip.busy;
   }
 
-  // Adaptive resolution: a pure frame-time governor decides when
-  // sustained slow frames should trade pixels for frame rate (and when the
-  // device has earned them back); animate() feeds it the dt between
-  // consecutively rendered frames via governResolution below.
-  const resolutionGovernor = createResolutionGovernor();
-  // Timestamp of the last frame the governor sampled; null whenever the
-  // chain of consecutively rendered frames breaks (a skipped frame, a mode
-  // where sampling is off), so a gap never reads as one huge dt.
-  let lastGovernedFrameMs: number | null = null;
-  // Timestamp of the last RENDERED frame, independent of the sample chain
-  // above: render-on-demand means a parked still produces no more
-  // frames to sample at all, so this is what governResolution measures quiet
-  // time against for the idle-restore path below. Unlike lastGovernedFrameMs
-  // it survives across the idle frames in between — reset only when a
-  // restore actually fires or governing stops.
-  let lastRenderedFrameAtMs: number | null = null;
   // Surface's pictures: a quick one while the view moves, the finished one once
-  // it rests. That sees to what they cost, so the resolution governor only
-  // restores there (see governResolution).
+  // it rests. That sees to what they cost.
   const surfaceFrames: SurfaceFrames = new SurfaceFrames({
     scene,
     ui,
@@ -991,15 +925,14 @@ async function main(): Promise<void> {
     inGlass: () => surfaceSession.mode === "glass",
     hasFirstFrame: () => surfaceSession.hasFirstFrame,
     samples: effectiveSurfaceSettleSamples,
-    recording: () => recorderActive,
+    recording: () => recorder.recording,
     fadingIn: () => timelinePlayback.dips,
-    viewMovedAside: () => sceneRightInset > 0,
+    viewMovedAside: () => panelInset.px > 0,
     swapDue: () => surfaceMotion.swapDue,
     nextFrame: () => new Promise(requestAnimationFrame),
-    onFinished: ({ realLight, wallMs, width, height }) => {
+    onFinished: (picture) => {
       if (surfaceSession.mode === "glass") noteRenderProgress("glass", 1, 1);
-      realLightPixelMs = realLight ? wallMs / (width * height) : null;
-      syncClipNotes();
+      clipNotes.pictureDrawn(picture);
     },
     onBroken: () => surfaceSession.enterWithoutWebgpu("failed"),
     showError: showRenderError,
@@ -1057,10 +990,7 @@ async function main(): Promise<void> {
       refreshUi();
     },
     onRendererChanged: () => {
-      if (surfaceFrames.compute.renderer === null) {
-        realLightPixelMs = null;
-        syncClipNotes();
-      }
+      if (surfaceFrames.compute.renderer === null) clipNotes.sessionChanged();
       updateSoftwareRendererNote();
     },
     onReady: () => {
@@ -1089,23 +1019,17 @@ async function main(): Promise<void> {
   });
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {
-      recorderActive = recording;
       // Before any frame after captureStream() can paint.
       lightGuides.followClip();
       ui.setRecordingState(recording ? formatElapsed(0) : null);
-      // A finalized clip ends an export run's recording half however it
-      // stopped — see timelineExporting's doc.
-      if (!recording) timelineExporting = false;
+      if (!recording) timelineClip.recordingEnded();
     },
     onTick: (seconds) => {
       ui.setRecordingState(formatElapsed(seconds));
     },
     onError: (message) => {
       console.error(`Video recording: ${message}`);
-      // An export run whose recording failed (or never started) keeps
-      // playing as a plain run — the flag clears so its finish doesn't
-      // claim a clip was saved.
-      timelineExporting = false;
+      timelineClip.recordingEnded();
     },
   });
 
@@ -1303,9 +1227,7 @@ async function main(): Promise<void> {
   function publishSampledSolidStatus(next: SampledSolidStatus): void {
     sampledSolidStatus = next;
     ui.setSampledSolidStatus(next);
-    if (offlineExportPending && state.renderMode === "solid") {
-      ui.setTimelineExportProgress(`waiting · ${sampledSolidStatusText(next)}`);
-    }
+    timelineClip.solidWorks();
   }
 
   // The session-owned live 4D VIEW state: the accumulated rotor (tumble ticks and
@@ -1431,11 +1353,7 @@ async function main(): Promise<void> {
       scene,
       doc: () => state,
       editorOpen: () => ui.surfaceLightingEditorOpen(),
-      clipRuns: () =>
-        recorderActive ||
-        offlineExportPending ||
-        motionExportPending ||
-        motionExportStop !== null,
+      clipRuns: canvasFilmed,
       escapeRadius: () =>
         surfaceActive() ? surfaceSession.facts.forwardRadius : null,
       cloudBounds: attractorFramingBounds,
@@ -1448,34 +1366,21 @@ async function main(): Promise<void> {
   let linkRenderer = viewerPrefs.linkRenderer === true;
   ui.setLinkRendererToggle(linkRenderer);
 
-  // Shared frame clock for automatic motion (4D tumble and 3D auto-orbit).
-  // Points advances either mechanism; flat Solid advances its live camera
-  // orbit too. Frozen/parked render branches skip it, and the clamp absorbs
-  // their gap on exit so nothing jumps.
-  let lastMotionTickMs = performance.now();
-
-  // On desktop the 300px control panel overlays the canvas's right
-  // edge, so the projection is aimed at the UNCOVERED region instead
-  // (scene.setRightInset) — every auto-fit (preset glide, Surprise Me, morph
-  // chase) then frames the attractor clear of the panel rather than half
-  // under it. The target is re-derived each frame in animate() (panel state,
-  // breakpoint, and resizes all fold into one comparison) and eased so a
-  // panel toggle glides rather than snaps; reduced motion snaps. Measured
-  // once: the panel's width is fixed CSS; remeasuring per frame would force
-  // layout. Lifted while a frame-exact clip is made: it is a saved picture, so
-  // it is centered in the whole frame like every other, whatever the panel
-  // does meanwhile.
+  // The time between frames for motion that goes on by itself: the 4D tumble,
+  // and the camera's circle around a flat scene.
+  const motionGap = clock.gap();
+  // Measured once: the panel's width is fixed CSS, and asking for it with every
+  // frame would force a layout.
   const panelWidthPx = document.getElementById("panel")?.offsetWidth ?? 300;
-  const panelInsetTarget = (): number =>
-    state.panelOpen &&
-    window.innerWidth > MOBILE_BREAKPOINT &&
-    motionExportStop === null &&
-    offlineExport === null
-      ? panelWidthPx
-      : 0;
-  let sceneRightInset = panelInsetTarget();
-  let lastInsetTickMs = performance.now();
-  scene.setRightInset(sceneRightInset);
+  const panelInset = new PanelInset({
+    covered: () =>
+      state.panelOpen && window.innerWidth > MOBILE_BREAKPOINT && !clips.making
+        ? panelWidthPx
+        : 0,
+    gap: clock.gap(),
+    reducedMotion: prefersReducedMotion,
+    show: (px) => scene.setRightInset(px),
+  });
 
   // The "Watch it build" replay: reveals the displayed cloud in
   // chaos-game generation order — the buffers arrive in exactly the order
@@ -1821,7 +1726,7 @@ async function main(): Promise<void> {
     cloudIs4D: () => viewIs4D,
     scene,
     views: blockViews,
-    everyFrame: () => offlineExport !== null,
+    everyFrame: () => timelineClip.drives,
     adopt: adoptBlockArrival,
     refreshUi,
     onEnd: () => timelinePlayback.endMotion(),
@@ -1835,7 +1740,7 @@ async function main(): Promise<void> {
     grid: surfaceGrid,
     scene,
     player: timelinePlayer,
-    everyFrame: () => offlineExport !== null,
+    everyFrame: () => timelineClip.drives,
     adopt: adoptBlockArrival,
     refreshUi,
     views: blockViews,
@@ -1854,7 +1759,7 @@ async function main(): Promise<void> {
     now: nowMs,
     reducedMotion: prefersReducedMotion,
     doc: () => state,
-    exporting: () => offlineExportPending,
+    exporting: () => timelineClip.busy,
     holdMeshes: preflightEncodedScenes,
     load: (scene, { fit, ms, seed }) => {
       editSession.beginEdit("replace");
@@ -1874,27 +1779,108 @@ async function main(): Promise<void> {
     },
     onFinished: () => {
       ui.setTimelineActive(false);
-      if (offlineExport !== null) {
-        offlineExport.completed = true;
-      } else if (timelineExporting) {
-        timelineExporting = false;
-        recorder.stop();
-        ui.flashToast("Timeline finished — saving clip");
-      } else {
-        ui.flashToast("Timeline finished");
-      }
+      timelineClip.showFinished();
     },
     onStopped: (notify) => {
       ui.setTimelineActive(false);
       if (notify) ui.flashToast("Timeline stopped");
-      if (offlineExport !== null) {
-        // It may wait for a picture, and saves what it has.
-        renderProgress.changed();
-      } else if (timelineExporting) {
-        timelineExporting = false;
-        recorder.stop();
-      }
+      timelineClip.showStopped();
     },
+  });
+
+  const timelineClip: TimelineClip = new TimelineClip({
+    clips,
+    playback: timelinePlayback,
+    player: timelinePlayer,
+    timeline,
+    recorder,
+    renderProgress,
+    flame: flameMotion,
+    ui,
+    canEncode: offlineExportSupported,
+    mode: () => state.renderMode,
+    surfaceOpening: () => surfaceSession.opening,
+    move: tickLogic,
+    cloudLanded: () => cloudGenerator.settle(),
+    applyCamera: () => scene.applyCamera(orbit),
+    settle: async (now) => {
+      await followFlameBackdropFrame();
+      // The grid comes from a worker in real time. With it a frame does not
+      // depend on how fast this computer is.
+      if (surfaceActive()) await surfaceGrid.settle();
+      if (roundedGlassActive()) await settleGlass(now);
+    },
+    draw: async (now) => {
+      // Before Surface's compute frame, which reads what was applied last: the
+      // camera that this frame moved, and the turn of a 4D leg. (tickRender
+      // turns it as well, by the same clock, to the same place.)
+      scene.applyCamera(orbit);
+      if (surfaceActive() && surfaceSession.facts.is4D && fourDTween.active) {
+        advanceFourDPose(0);
+        pushSurface4View();
+      }
+      if (surfaceActive() && surfaceFrames.compute.renderer)
+        await surfaceFrames.compute.drawClipFrame();
+      // The last thing: the canvas holds its picture for this task only.
+      tickRender(now, true);
+    },
+    solidStatus: () => sampledSolidStatusText(sampledSolidStatus),
+  });
+
+  const motionClip: MotionClip = new MotionClip({
+    clips,
+    renderProgress,
+    ui,
+    canEncode: offlineExportSupported,
+    fixedRate: fixedClipRate(
+      new URLSearchParams(window.location.search).get("motionfps"),
+    ),
+    mode: () => state.renderMode,
+    fourD: renderIs4D,
+    scale: () => state.exportScale,
+    timelineBusy: () => timelineClip.busy || timelinePlayer.active,
+    takeView: () => {
+      stopShows({ notify: true });
+      openedLink.letGo();
+    },
+    holdSurface: (held) => {
+      surfaceFrames.captureHeld = held;
+      // The view has moved without a picture on screen of where it is now.
+      if (!held) scene.invalidate();
+    },
+    grabbed: () => gestures.gestureActive(),
+    circle: circleCamera,
+    tumble: (seconds) => fourDView.step(seconds),
+    applyCamera: () => scene.applyCamera(orbit),
+    view: (kind) =>
+      kind === "tumble" ? fourDWorkerView() : scene.flameProjectionMatrix(),
+    sendView: (kind) => {
+      if (kind === "tumble") commitFourDWorkerView();
+      else
+        flameSession.post({
+          type: "setProjection",
+          projection: scene.flameProjectionMatrix(),
+        });
+    },
+    placeSlice: placeSurfaceSlice,
+    settle: followFlameBackdropFrame,
+    surfaceDrawn: () => surfaceSession.hasFirstFrame,
+    drawSurface: () => surfaceFrames.drawClipFrame(),
+    paint: (now) => tickRender(now, true),
+  });
+
+  const clipNotes = new ClipNotes({
+    canvas: scene.canvas,
+    timeline,
+    timelineClip,
+    motionClip,
+    motion: () => (renderIs4D() ? "tumble" : "orbit"),
+    scale: () => state.exportScale,
+    realLight: () => {
+      const refusal = realLightRefusal();
+      return refusal !== "webgpu" && refusal !== "failed";
+    },
+    show: (motion, timelineNote) => ui.setClipNotes(motion, timelineNote),
   });
 
   /** Draw the picture on screen once more and keep it, for a leg to fade out.
@@ -1916,795 +1902,27 @@ async function main(): Promise<void> {
     timelinePlayback.stop(opts);
   }
 
-  /** Play the timeline and film it as it plays. A recording that runs already
-   * becomes the show's, and ends with it. */
-  function recordTimeline(): void {
-    timelineExporting = true;
-    timelinePlayback.start();
-    if (!recorderActive) recorder.toggle();
-  }
-
-  /**
-   * The offline frame-exact export's entry: probe for a WebCodecs
-   * H.264 encoder sized to the canvas, then hand the run to
-   * {@link driveOfflineExport}. When no encodable config exists (Firefox
-   * without H.264 encode, an exotic canvas size), fall back to the realtime
-   * MediaRecorder capture — the offline path is an upgrade, never a
-   * gatekeeper. `offlineExportPending` spans the whole thing, including the
-   * async probe, so a second Export click can't double-start (the handler
-   * turns those clicks into the cancel affordance instead).
-   */
-  /** The ONE wording for an export-failure toast: the setup
-   * catch and the run catch both speak through it, so a rewording cannot
-   * make the same failure class report differently depending on where the
-   * encoder died — the session-error report keeps its own inline wording on
-   * purpose, carrying the session's message. */
-  function exportFailedToast(err: unknown): void {
-    const message = err instanceof Error ? err.message : String(err);
-    ui.flashToast(`Export failed: ${message}`);
-    ui.setClipExportStatus({ phase: "failed", message });
-  }
-
-  /** Download a finished frame-exact clip and leave the status card saying
-   * so — the bookend that outlasts the toast (index.html's comment). */
-  function saveExportedClip(
-    clip: Blob,
-    frames: number,
-    partial: boolean,
-  ): void {
-    const fileName = recordingFileName("video/mp4", Date.now());
-    triggerDownload(clip, fileName);
-    ui.setClipExportStatus({ phase: "saved", partial, frames, fileName });
-  }
-
-  /** The status card's "no clip" outcome: the encoder's reason, or none. */
-  function noClipStatus(error: string | null): void {
-    ui.setClipExportStatus({
-      phase: "failed",
-      message: error ?? "the export produced no data",
-    });
-  }
-
-  async function startOfflineExport(signature: string): Promise<void> {
-    offlineExportPending = true;
-    try {
-      // Pin the render resolution BEFORE reading the canvas size — the
-      // encoder's dimensions are fixed for the whole clip, and the adaptive
-      // governor must not resize the buffer under it (its own sampling is
-      // skipped for the run's forced renders; see tickRender).
-      resolutionGovernor.reset();
-      scene.setResolutionScale(1);
-      const fps = timelineExportFps;
-      const session = await createOfflineEncoder({
-        width: scene.canvas.width,
-        height: scene.canvas.height,
-        fps,
-        // The planned length sizes the rate's file budget; the driver's
-        // frame cap (driveOfflineExport) holds the clip to the same bound.
-        seconds: Math.min(
-          timelineDurationMs(timeline.all()) / 1000,
-          MAX_RECORDING_SECONDS,
-        ),
-      });
-      // The probe awaited: a raced show start (or a timeline emptied by
-      // edits) wins — abandon the export rather than double-starting a run,
-      // and SAY so — the silent abort read as a dead Export button. Above
-      // BOTH branches on purpose: the no-H.264 fallback below used to
-      // restart the raced run from leg 0 as a recorded export.
-      const timelineChanged = timelinePlayback.signature() !== signature;
-      if (timelinePlayer.active || timeline.size === 0 || timelineChanged) {
-        session?.abort();
-        ui.flashToast(
-          timelinePlayer.active
-            ? "Export abandoned — playback already started"
-            : timeline.size === 0
-              ? "Export abandoned — the timeline is empty"
-              : "Export abandoned — the timeline changed",
-        );
-        return;
-      }
-      if (session === null) {
-        ui.flashToast("Frame-exact export unavailable — recording live");
-        recordTimeline();
-        return;
-      }
-      await driveOfflineExport(session, fps);
-    } catch (err) {
-      // A rejecting encoder probe must land in a toast, not an unhandled
-      // rejection — onTimelineExport fire-and-forgets this promise.
-      // driveOfflineExport's own catch covers the run; this covers the
-      // setup.
-      exportFailedToast(err);
-    } finally {
-      offlineExportPending = false;
-      timelinePlayback.letGo();
-    }
-  }
-
-  /**
-   * One offline export run: flip the app onto the virtual clock, start the
-   * ordinary timeline playback, and let `offline-export.ts`'s driver loop
-   * step it one exported frame at a time — each frame's logic ticked at its
-   * exact virtual time, its generation settled, its render forced, its
-   * pixels encoded — until the player finishes, a stop reaches it (every
-   * existing chokepoint works unchanged: the driver just notices the player
-   * went inactive and finalizes the partial clip), or the recorder-parity
-   * frame cap cuts it. A render keyframe's leg parks the driver instead of
-   * holding the clip open: the leg's morph captures as points, the
-   * flame/solid session converges to its budget in real time with the
-   * virtual clock (and the frame counter) standing still, and the step's
-   * holdMs then dwells on the CONVERGED still — so the clip comes out the
-   * authored length, unlike the realtime capture, which honestly records
-   * however long convergence took. The `finally` unwinds the virtual clock:
-   * real time may be BEHIND it (a hold-heavy run exports faster than
-   * realtime), so anything still timed against it — pose glides, a
-   * mid-flight morph, the dt baselines — is snapped/reset rather than left
-   * to freeze until the wall clock catches up.
-   */
-  async function driveOfflineExport(
-    session: OfflineEncoderSession,
-    fps: number,
-  ): Promise<void> {
-    const frameMs = 1000 / fps;
-    const capFrames = MAX_RECORDING_SECONDS * fps;
-    const totalFrames = Math.max(
-      1,
-      Math.min(
-        Math.ceil(timelineDurationMs(timeline.all()) / frameMs),
-        capFrames,
-      ),
-    );
-    // t0 = real now, so tweens already in flight continue seamlessly onto
-    // the virtual clock; from here it advances by frame arithmetic only.
-    const t0 = performance.now();
-    clock.standAt(t0);
-    lastMotionTickMs = t0;
-    lastInsetTickMs = t0;
-    timelinePlayback.start();
-    offlineExport = { completed: false };
-    // The run holds the panel inset lifted from here on (panelInsetTarget).
-    // Snapped rather than eased across the clip's opening frames:
-    // deterministic framing from frame 0 (the realtime path glides instead —
-    // its clip honestly records whatever the screen did).
-    sceneRightInset = panelInsetTarget();
-    scene.setRightInset(sceneRightInset);
-    ui.setTimelineExportProgress("0%");
-    ui.setClipExportStatus({ phase: "running", done: 0, total: totalFrames });
-    // The panel just closed over the progress readout, so say the run is
-    // rolling — the finish/stop toast is the other bookend.
-    ui.flashToast("Exporting frame-exact clip…");
-    // The canvas size is the encoder's contract — a resize mid-run stops
-    // the show (recorder.ts parity) and the partial clip still saves.
-    const onResize = (): void => {
-      timelinePlayback.stop();
-    };
-    window.addEventListener("resize", onResize);
-    // MessageChannel, not setTimeout: timers are throttled in background
-    // tabs, and exporting from one is exactly this path's advantage over
-    // the realtime capture (which must stop when rAF stalls).
-    const yieldChannel = new MessageChannel();
-    try {
-      const run = await runOfflineExport({
-        startMs: t0,
-        frameMs,
-        maxFrames: capFrames,
-        totalFrames,
-        stepFrame: async (frameNowMs) => {
-          clock.standAt(frameNowMs);
-          tickLogic(frameNowMs);
-          await cloudGenerator.settle();
-          // A Flame still keeps the camera it was entered with.
-          if (state.renderMode !== "flame") scene.applyCamera(orbit);
-          await followFlameBackdropFrame();
-          // Frame-exactness for surface keyframes: the empty-space grid
-          // arrives on a REAL-time worker against this VIRTUAL clock, so
-          // whether a frame traces with or without it would otherwise depend
-          // on machine speed. Waiting out the build pins every exported
-          // surface frame to the same (grid-assisted, deterministically
-          // built) march.
-          if (surfaceActive()) await surfaceGrid.settle();
-          if (roundedGlassActive()) {
-            const flight = glassFlight;
-            if (flight) {
-              await flight.ready.catch(() => undefined);
-              await flight.drawing;
-              if (flight === glassFlight) {
-                tickGlass(frameNowMs, false, true);
-                await flight.drawing;
-              }
-            }
-          }
-          // A continuous-motion block frame: this step committed a new pose
-          // + system to the flame session; capture it converged.
-          if (flameMotion.tookStep()) {
-            await waitForFrameRestart(
-              () => renderProgress.finished("flame"),
-              () => renderProgress.next(),
-              () => !timelinePlayer.active || state.renderMode !== "flame",
-            );
-          }
-        },
-        running: () => timelinePlayer.active,
-        // Parked while a render keyframe converges: the player is
-        // holding (the leg held it at its launch) AND the leg's terminal
-        // cloud has entered its flame/solid session. During the leg's
-        // points-mode morph the hold is already on but the mode is still
-        // "points", so morph frames capture normally; the park engages on
-        // the frame whose settle landed the terminal cloud (its
-        // applyCloudResult consumed the mode hint into the session) and
-        // disengages when noteRenderProgress's budget-met resume drops
-        // `holding` — or, for a render that exits early, when its
-        // deactivate drops the mode back to "points".
-        //
-        // A Surface entry deferred behind the session door's adapter
-        // re-probe parks too: the hint is consumed and the entry is coming,
-        // but the mode still reads "points" until the probe lands. Without
-        // this, every frame the probe took was encoded as a Points frame
-        // against a held player clock, so the clip grew by however long
-        // the probe took in real time. Measured on SwiftShader, which has
-        // no adapter, so every stale door re-probes: two or three Points
-        // frames per Surface entry.
-        renderParked: () =>
-          timelinePlayer.holding &&
-          (state.renderMode !== "points" || surfaceSession.opening),
-        nextParkSignal: () => renderProgress.next(),
-        renderFrame: async (frameNowMs) => {
-          // The camera the step just advanced (a pose glide's per-frame
-          // position) is applied BEFORE the compute force frame assembles
-          // its spec — the spec reads the applied camera, so without this
-          // the trace would render the PREVIOUS frame's pose and the
-          // force-frame memo would then pin it for the whole dwell.
-          scene.applyCamera(orbit);
-          // The 4D pose likewise: tickRender's 4D Surface branch advances a
-          // timeline leg's pose glide and pushes the view, but it runs AFTER
-          // the compute force frame below, whose spec reads the pushed view,
-          // so a gliding leg exported each frame at the previous frame's
-          // rotor and slice. The glide samples by absolute time, so
-          // tickRender's own advance later this frame lands on the same pose.
-          if (
-            surfaceActive() &&
-            surfaceSession.facts.is4D &&
-            fourDTween.active
-          ) {
-            advanceFourDPose(0);
-            pushSurface4View();
-          }
-          // The compute surface path traces its full-quality frame on the
-          // GPU FIRST (memoized per view, so dwell frames skip it) — all
-          // task-crossing awaits happen here, and tickRender's force paint
-          // stays the final synchronous act before the encode (the
-          // drawing-buffer/composite rule in OfflineExportDeps).
-          if (surfaceActive() && surfaceFrames.compute.renderer) {
-            await surfaceFrames.compute.drawClipFrame();
-          }
-          tickRender(frameNowMs, true);
-        },
-        encodeFrame: (index) => session.encodeFrame(scene.canvas, index),
-        onProgress: (done, total) => {
-          ui.setTimelineExportProgress(
-            `${String(Math.min(100, Math.round((done / total) * 100)))}%${state.renderMode === "solid" ? ` · ${sampledSolidStatusText(sampledSolidStatus)}` : ""}`,
-          );
-          ui.setClipExportStatus({
-            phase: "running",
-            done,
-            total,
-            leftMs: ((performance.now() - t0) / done) * (total - done),
-            ...(state.renderMode === "solid"
-              ? { detail: sampledSolidStatusText(sampledSolidStatus) }
-              : {}),
-          });
-        },
-        yieldToUi: () =>
-          new Promise((resolve) => {
-            yieldChannel.port1.onmessage = (): void => {
-              resolve();
-            };
-            yieldChannel.port2.postMessage(undefined);
-          }),
-      });
-      // Cut at the cap with the playback still going: end the show — the
-      // pre-start toast already warned the end would be missing.
-      if (run.capped) timelinePlayback.stop();
-      const completed = offlineExport.completed;
-      const clip = await session.finish();
-      if (clip !== null) {
-        saveExportedClip(clip, run.frames, !completed);
-        ui.flashToast(
-          completed
-            ? "Timeline finished — clip saved"
-            : "Export stopped — partial clip saved",
-        );
-      } else {
-        noClipStatus(session.error);
-        ui.flashToast(
-          session.error !== null
-            ? `Export failed: ${session.error}`
-            : "Export produced no data",
-        );
-      }
-    } catch (err) {
-      // An encodeFrame rejection (encoder death mid-run) — discard the
-      // clip, recorder.ts's error stance.
-      session.abort();
-      timelinePlayback.stop();
-      exportFailedToast(err);
-    } finally {
-      window.removeEventListener("resize", onResize);
-      offlineExport = null;
-      clock.release();
-      // Unwind the virtual clock (see the doc comment): snap anything still
-      // timed against it and restart the dt chains from real time.
-      cameraTween.finish();
-      fourDTween.finish();
-      snapMorph();
-      const realNow = performance.now();
-      lastMotionTickMs = realNow;
-      lastInsetTickMs = realNow;
-      lastGovernedFrameMs = null;
-      ui.setTimelineExportProgress(null);
-    }
-  }
-
-  // ── Motion-clip export ────────────────────────────────────────────────
-  // The offline-export machinery pointed at the session's automatic view
-  // motion instead of a timeline player: each exported frame advances the
-  // 4D rotor tumble (a non-flat session) or the 3D auto-orbit turntable (a
-  // flat one) by one frame's dt, commits the pose to the active renderer,
-  // and encodes it only once that frame is FULLY converged — a complete
-  // flame accumulation at the new rotor/camera, a full-quality surface
-  // trace at the new pose. Not the realtime capture: its timing is whatever
-  // the event loop delivered, and a motion clip's whole point is that every
-  // frame is converged at its own pose, however slowly the machine needs to
-  // get there. The live views stay frozen exactly as the render modes'
-  // contracts keep them — the driver is the one writer of the pose while
-  // the clip runs, and every "user reached in" chokepoint stops the run
-  // (partial clip saved) rather than fighting it.
-
-  /** The one non-finite-safe handler input: the panel slider's own domain
-   * is [MIN, MAX], this re-resolves it against the bounds so a stale
-   * element value can't author an out-of-domain clip. Session-only state,
-   * like tumbleSpeed — never in the document. */
-  let motionClipDurationS = MOTION_CLIP_DEFAULT_SECONDS;
-  /** The motion clip's session frame rate — the rate slider's value, the
-   * same session-only pattern. A `?motionfps` override wins over it at
-   * clip time; the knob is what a user without the override records at. */
-  let motionClipFps = MOTION_EXPORT_FPS;
-  /** The frame-exact TIMELINE export's session frame rate — the Timeline
-   * section's own Clip rate slider, in the motion clip's bounds and units
-   * (motion-export.ts) but a separate value: the two exports' buttons sit
-   * in different sections of an exclusive-open accordion. Read ONCE per
-   * export (startOfflineExport), so the encoder and the frame clock agree
-   * even if the slider moves mid-run. Clip timing stays authored: a leg's
-   * morphMs/holdMs and the block motion clock are milliseconds, so the rate
-   * changes only how many frames sample the same clip. */
-  let timelineExportFps = MOTION_EXPORT_FPS;
-  // The camera projection the running orbit clip last posted — the
-  // setProjection commit's unchanged-pose guard (the tumble branch's
-  // commitKey guard, one family over). Plain number[] so
-  // four-d-worker-view.ts's exact comparison reads it directly.
-  let lastProjectionSnapshot: number[] | null = null;
-
-  /** The rate a motion clip started now is recorded at. */
-  function motionClipRate(): number {
-    return motionFpsOverride ?? motionClipFps;
-  }
-
-  function nonFlatOfActiveRenderSession(): boolean {
+  /** Whether what the renderer on screen draws is 4D. */
+  function renderIs4D(): boolean {
     if (surfaceActive()) return surfaceSession.facts.is4D;
     if (state.renderMode === "solid") return activeSolidNonFlat;
     return activeFlameNonFlat;
   }
 
-  /** The Capture section's "Record motion" button: start a frame-exact clip
-   * of the active render session's automatic motion, or stop the running
-   * one (the partial clip still saves) — the recorder's own button
-   * toggles the same way. */
-  async function startMotionExport(): Promise<void> {
-    // The running clip owns the button: the click is its stop affordance.
-    if (motionExportStop !== null) {
-      stopMotionExportIfRunning();
-      return;
-    }
-    if (motionExportPending) return; // probe in flight; the click can't double-start
-    // One offline export at a time — the timeline Export button refuses
-    // symmetrically while a motion clip runs (its handler checks the
-    // pending flag below).
-    if (offlineExportPending || timelinePlayer.active) {
-      ui.flashToast("Another export or playback is running");
-      return;
-    }
-    const plan = resolveMotionClip(
-      state.renderMode,
-      nonFlatOfActiveRenderSession(),
-    );
-    if (!plan.ok) {
-      ui.flashToast(plan.reason);
-      return;
-    }
-    if (!offlineExportSupported()) {
-      ui.flashToast("Frame-exact export unavailable in this browser");
-      return;
-    }
-    motionExportPending = true;
-    // The clip's rate is fixed for the whole run — the override wins over
-    // the session slider, and a drag mid-run cannot retune a running
-    // clip's clock (the encoder, the frame clock and the budget all read
-    // this one snapshot).
-    const fps = motionClipRate();
-    try {
-      // Pin the render resolution BEFORE reading the canvas size — the
-      // encoder's dimensions are fixed for the whole clip (the timeline
-      // export's own discipline; the adaptive governor must not resize the
-      // buffer under it). The Capture-size select raises the buffer to a
-      // still export's ratio for the whole run (scene.beginExportFrames),
-      // so the clip records at the same size Save PNG would capture — the
-      // canvas dims the encoder pins to are read AFTER that raise.
-      resolutionGovernor.reset();
-      scene.setResolutionScale(1);
-      scene.beginExportFrames(state.exportScale);
-      const session = await createOfflineEncoder({
-        width: scene.canvas.width,
-        height: scene.canvas.height,
-        fps,
-        // The authored length, as driveMotionExport caps it.
-        seconds: Math.min(motionClipDurationS, MAX_RECORDING_SECONDS),
-      });
-      if (motionExportStop !== null) {
-        // A stop raced the probe (a chokepoint or a second click) — don't
-        // start.
-        session?.abort();
-        return;
-      }
-      if (session === null) {
-        // No honest fallback exists: the realtime capture would record
-        // frames that are NOT converged (its timing is whatever the event
-        // loop delivered), which is exactly what a motion clip exists not
-        // to be. Refuse, never degrade.
-        ui.flashToast("No frame-exact encoder for this canvas size");
-        return;
-      }
-      await driveMotionExport(session, plan.kind, fps);
-    } catch (err) {
-      // The setup catch and the run catch both speak through the shared
-      // wording (driveOfflineExport's pattern).
-      exportFailedToast(err);
-    } finally {
-      motionExportPending = false;
-      // Restore the live buffer whether the clip ran, refused, or its
-      // encoder probe failed — the elevated ratio must not outlive the run.
-      scene.endExportFrames();
-    }
+  /** The camera goes around a flat scene for so many seconds. */
+  function circleCamera(seconds: number): void {
+    orbit.spherical.theta -= seconds * AUTO_ORBIT_RATE * autoOrbitSpeed;
   }
 
-  /**
-   * One motion-clip run: `offline-export.ts`'s driver loop with a different
-   * motion source. There is no park machinery — every frame's convergence is
-   * awaited inside `renderFrame` (flame and solid: the two-phase
-   * restart-then-budget wait; surface compute: the force-frame trace;
-   * surface WebGL: the synchronous full-tier strip drain inside the forced
-   * tick) — so `renderParked` is constant false and the virtual clock never
-   * holds. `stepFrame` advances the ONE automatic motion and commits it; the
-   * convergence await and the paint both happen in `renderFrame`, keeping
-   * the OfflineExportDeps contract's "paint is the final synchronous act"
-   * shape. The `finally` unwinds exactly what `driveOfflineExport`'s does:
-   * anything still timed against the virtual clock is snapped, and the dt
-   * chains restart from real time.
-   */
-  async function driveMotionExport(
-    session: OfflineEncoderSession,
-    kind: MotionKind,
-    fps: number,
-  ): Promise<void> {
-    const frameMs = 1000 / fps;
-    const capFrames = MAX_RECORDING_SECONDS * fps;
-    // The authored clip IS the loop's end: unlike the timeline export (whose
-    // natural finish comes from the player going inactive, so its maxFrames
-    // stays the recorder-parity cap), a motion clip's running() never goes
-    // false on its own — so the frame budget passed to the loop is the
-    // authored total (already capped), not the recorder cap, or the clip
-    // would run to the cap and the duration slider would only lie in the
-    // progress percentage.
-    const totalFrames = motionClipFrameCount(
-      motionClipDurationS,
-      fps,
-      capFrames,
-    );
-    const maxFrames = Math.max(1, totalFrames);
-    const clipMode = state.renderMode;
-    const flameMode = state.renderMode === "flame";
-    const solidMode = state.renderMode === "solid";
-    const surfaceMode = surfaceActive();
-    // The committed-pose guard: skip a frame whose motion advanced to
-    // exactly the last committed pose (a zero-advance edge — a paused
-    // tumble at a degenerate dt). Committing an identical pose would make
-    // the worker's own equality guard swallow the restart, and the
-    // completion wait would then hang on a `restarted` that never comes;
-    // the frame simply re-encodes the previous one's pixels. `frameAwait`
-    // is the renderFrame half of the same guard: only a frame that
-    // actually committed owes the completion wait.
-    let lastCommitted: string | null = null;
-    let frameAwait = false;
-    // t0 = real now, so any tween in flight continues seamlessly onto the
-    // virtual clock; from here it advances by frame arithmetic only.
-    const t0 = performance.now();
-    lastMotionTickMs = t0;
-    lastInsetTickMs = t0;
-    // The shows launch replace-loads mid-clip — a user reaching in of the
-    // same class as every chokepoint below.
-    stopShows({ notify: true });
-    // The clip turns the view itself, a link's too.
-    openedLink.letGo();
-    // The run owns the surface tracer's uniforms while it lives — the
-    // Save-PNG capture's own claim. The live tier loop stands aside (no
-    // preview races the driver's force frames), the pose push and the
-    // grid/composite handoffs are suppressed (the driver pushed the pose
-    // itself), and the flag self-heals at the unwind exactly as the
-    // capture's does.
-    const holdsSurfaceTracer = surfaceMode;
-    if (holdsSurfaceTracer) surfaceFrames.captureHeld = true;
-    lastProjectionSnapshot = null;
-    let running = true;
-    let stopWaiter: (() => void) | null = null;
-    const stopRun = (): void => {
-      running = false;
-      stopWaiter?.();
-      stopWaiter = null;
-    };
-    motionExportStop = stopRun;
-    // The run holds the panel inset lifted from here on (panelInsetTarget).
-    // Snapped rather than eased across the clip's opening frames
-    // (driveOfflineExport's framing-determinism rule).
-    sceneRightInset = panelInsetTarget();
-    scene.setRightInset(sceneRightInset);
-    // The wait's stop predicate doubles as the session-death guard: a
-    // worker error exits its session and drops the app back to Points
-    // WITHOUT passing a chokepoint (nothing stops the run), so the wait
-    // would otherwise park forever on a flag nothing will ever move again —
-    // the export-wait policy's own `renderMode() !== mode` check, applied
-    // here.
-    const stillOwned = () => !running || state.renderMode !== clipMode;
-    // A resize changes the canvas the encoder is pinned to — the realtime
-    // capture's own stop rule, kept for parity.
-    const onResize = (): void => stopRun();
-    window.addEventListener("resize", onResize);
-    ui.setRecordMotionState("0%");
-    ui.setClipExportStatus({ phase: "running", done: 0, total: totalFrames });
-    const yieldChannel = new MessageChannel();
-    try {
-      const run = await runOfflineExport({
-        startMs: t0,
-        frameMs,
-        maxFrames,
-        totalFrames,
-        stepFrame: async (frameNowMs) => {
-          clock.standAt(frameNowMs);
-          const dt = frameMs / 1000;
-          frameAwait = false;
-          // A hand on the scene wins: a pointer drag (camera or rotor)
-          // reaching in mid-clip stops the run — the clip records
-          // automatic motion, and the user's gesture is a different
-          // motion.
-          if (gestures.gestureActive()) {
-            stopRun();
-            return;
-          }
-          if (kind === "tumble") {
-            fourDView.step(dt);
-            if (flameMode) {
-              const view = fourDWorkerView();
-              const commitKey = JSON.stringify(view);
-              if (commitKey !== lastCommitted) {
-                lastCommitted = commitKey;
-                frameAwait = true;
-                flameSession.post({ type: "setFourDView", view });
-              }
-            } else if (solidMode) {
-              // The solid worker bakes the pose into its density volume, so
-              // the commit is the settled-edit path itself — its own dedup,
-              // revision bump, first-frame gate closure, status restart and
-              // post, exactly what a manual rotor edit does. One FULL VOXEL
-              // REBUILD per frame is the honest per-frame cost this clip
-              // signs up for (the flame tumble clip's own cost class); the
-              // completion wait below holds each frame until its rebuild's
-              // budget is met.
-              const view = fourDWorkerView();
-              const commitKey = JSON.stringify(view);
-              if (commitKey !== lastCommitted) {
-                lastCommitted = commitKey;
-                frameAwait = true;
-                commitFourDWorkerView();
-              }
-            } else {
-              const commitKey = JSON.stringify([
-                fourDView.matrix(),
-                liveSliceCenter(),
-                surfaceSession.facts.slabAvailable
-                  ? fourDView.sliceThickness
-                  : 0,
-              ]);
-              if (commitKey !== lastCommitted) {
-                lastCommitted = commitKey;
-                scene.setSurface4View(
-                  fourDView.matrix(),
-                  liveSliceCenter(),
-                  surfaceSession.facts.slabAvailable
-                    ? fourDView.sliceThickness
-                    : 0,
-                  fourDView.sliceAnchor,
-                );
-              }
-            }
-          } else {
-            // The 3D auto-orbit turntable: the explorer's own rates — the
-            // speed slider stays the motion's knob; the ambient on/off
-            // flags don't gate an explicitly requested clip.
-            orbit.spherical.theta -= dt * AUTO_ORBIT_RATE * autoOrbitSpeed;
-            scene.applyCamera(orbit);
-            if (flameMode) {
-              const projection = scene.flameProjectionMatrix();
-              if (
-                lastProjectionSnapshot === null ||
-                !sameProjection(lastProjectionSnapshot, projection)
-              ) {
-                lastProjectionSnapshot = projection;
-                frameAwait = true;
-                flameSession.post({ type: "setProjection", projection });
-              }
-            }
-            // Surface 3D and flat Solid: nothing to commit here — the
-            // surface camera lives in the force-frame spec, and the solid
-            // volume is world-space (its camera is a raymarcher uniform),
-            // both assembled per frame in renderFrame below.
-          }
-          await followFlameBackdropFrame();
-        },
-        running: () => running,
-        renderParked: () => false,
-        nextParkSignal: () => new Promise<void>(() => {}),
-        renderFrame: async (frameNowMs) => {
-          // The pose the step advanced is already committed; the camera is
-          // applied here so the surface spec assembles from THIS frame's
-          // projection (the same ordering fix the timeline export gets).
-          scene.applyCamera(orbit);
-          if (flameMode || solidMode) {
-            // The restart's accumulation must be complete before this
-            // frame paints: the two-phase wait (restart landed, then
-            // budget met) consumes the signal stream the progress events
-            // already feed — flame's own and solid's revision-filtered
-            // restarted/grid stream alike. A stopped run (or a session
-            // that died out from under the clip) resolves false, stops the
-            // run, and paints nothing more. A frame whose commit was
-            // skipped (the zero-advance edge) re-encodes the previous
-            // frame's pixels — no wait, or it would hang on a `restarted`
-            // that never comes.
-            if (frameAwait) {
-              const stopSignal = () =>
-                new Promise<void>((resolve) => {
-                  stopWaiter = resolve;
-                });
-              const done = await waitForFrameRestart(
-                () => renderProgress.finished(flameMode ? "flame" : "solid"),
-                () => Promise.race([renderProgress.next(), stopSignal()]),
-                stillOwned,
-              );
-              if (!done) {
-                stopRun();
-                return;
-              }
-            }
-            tickRender(frameNowMs, true);
-            return;
-          }
-          // Surface: the tracer claim this run holds suppresses
-          // tickRender's own tier/force branches, so the driver paints
-          // directly.
-          if (surfaceSession.hasFirstFrame) {
-            await surfaceFrames.drawClipFrame();
-          } else {
-            // The first-frame gap: the explorer view shows (the flag
-            // doesn't gate this branch in tickRender).
-            tickRender(frameNowMs, true);
-          }
-        },
-        encodeFrame: (index) => session.encodeFrame(scene.canvas, index),
-        onProgress: (done, total) => {
-          ui.setRecordMotionState(
-            `${String(Math.min(100, Math.round((done / total) * 100)))}%`,
-          );
-          ui.setClipExportStatus({
-            phase: "running",
-            done,
-            total,
-            leftMs: ((performance.now() - t0) / done) * (total - done),
-          });
-        },
-        yieldToUi: () =>
-          new Promise((resolve) => {
-            yieldChannel.port1.onmessage = (): void => {
-              resolve();
-            };
-            yieldChannel.port2.postMessage(undefined);
-          }),
-      });
-      const completed = running && run.frames >= totalFrames;
-      const clip = await session.finish();
-      if (clip !== null) {
-        saveExportedClip(clip, run.frames, !completed);
-        ui.flashToast(
-          completed
-            ? "Motion clip saved"
-            : "Recording stopped — partial clip saved",
-        );
-      } else {
-        noClipStatus(session.error);
-        ui.flashToast(
-          session.error !== null
-            ? `Export failed: ${session.error}`
-            : "Export produced no data",
-        );
-      }
-    } catch (err) {
-      // A WebGL surface force frame that priced past the export ceilings
-      // throws SurfaceCaptureCostError out of the loop: the frames so far
-      // are valid — finalize the partial clip instead of discarding it
-      // (the timeline export aborts here only because an encoder death
-      // corrupts the stream; a refused trace does not).
-      if (err instanceof SurfaceCaptureCostError) {
-        try {
-          const clip = await session.finish();
-          if (clip !== null) {
-            saveExportedClip(clip, session.frames, true);
-            ui.flashToast(`Recording stopped — ${err.message}`);
-          } else {
-            noClipStatus(err.message);
-            ui.flashToast(err.message);
-          }
-        } catch {
-          session.abort();
-          exportFailedToast(err);
-        }
-      } else {
-        // An encodeFrame rejection (encoder death mid-run) — discard the
-        // clip, the timeline export's error stance.
-        session.abort();
-        exportFailedToast(err);
-      }
-    } finally {
-      window.removeEventListener("resize", onResize);
-      motionExportStop = null;
-      running = false;
-      // Clear of the panel again, in one step: an eased return would be a
-      // dozen Surface previews of a view nobody asked to see move.
-      sceneRightInset = panelInsetTarget();
-      scene.setRightInset(sceneRightInset);
-      if (holdsSurfaceTracer) {
-        surfaceFrames.captureHeld = false;
-        // The clip's frames were forced renders at advancing poses, and
-        // the tracer claim suppressed the tier branches that would have
-        // recorded each invalidation — so after the unwind the tier clock
-        // has nothing to quiet from (the last forced render consumed
-        // needsRender; lastInvalidatedMs has been null since the
-        // pre-clip settle fired "full") and the pane never re-settles:
-        // measured on the real driver, the settled latch stuck false
-        // until the next user gesture. Mark the view dirty; the next
-        // tick re-arms preview/settle at the clip's final pose — the
-        // same recovery a gesture gets.
-        scene.invalidate();
-      }
-      lastProjectionSnapshot = null;
-      clock.release();
-      // Unwind the virtual clock (driveOfflineExport's own discipline):
-      // snap anything still timed against it and restart the dt chains
-      // from real time.
-      cameraTween.finish();
-      fourDTween.finish();
-      snapMorph();
-      const realNow = performance.now();
-      lastMotionTickMs = realNow;
-      lastInsetTickMs = realNow;
-      lastGovernedFrameMs = null;
-      ui.setRecordMotionState(null);
-    }
+  /** Glass has what it needs to draw this frame of a clip, and has drawn it. */
+  async function settleGlass(now: number): Promise<void> {
+    const flight = glassFlight;
+    if (!flight) return;
+    await flight.ready.catch(() => undefined);
+    await flight.drawing;
+    if (flight !== glassFlight) return;
+    tickGlass(now, false, true);
+    await flight.drawing;
   }
 
   // Reflect the timeline document in its panel section — rows, count, and
@@ -2721,58 +1939,7 @@ async function main(): Promise<void> {
       steps.some((step) => step.mode !== undefined) ? `${label}+` : label,
     );
     legForecasts.timelineChanged();
-    timelineLit = steps.map(
-      ({ mode, encoded }) =>
-        mode === "surface" &&
-        decodeScene(encoded)?.surface.realLight !== undefined,
-    );
-    syncClipNotes();
-  }
-
-  /** Which keyframes have real light. */
-  let timelineLit: boolean[] = [];
-  /** What a finished picture in real light took per pixel, in ms: the last one
-   * of this Surface session. */
-  let realLightPixelMs: number | null = null;
-
-  /** Say how long a clip in real light will take, before anyone asks for one.
-   * Other clips are drawn faster, or show their pace from the start. */
-  function syncClipNotes(): void {
-    const { width, height } = scene.canvas;
-    const pictureMs =
-      realLightPixelMs === null ? null : realLightPixelMs * width * height;
-    let motion: string | null = null;
-    if (pictureMs !== null) {
-      const kind = nonFlatOfActiveRenderSession() ? "tumble" : "orbit";
-      const frames = motionClipFrameCount(
-        motionClipDurationS,
-        motionClipRate(),
-        MAX_RECORDING_SECONDS * motionClipRate(),
-      );
-      motion = realLightClipNote(
-        frames,
-        pictureMs * REAL_LIGHT_CLIP_SHARE[kind] * state.exportScale ** 2,
-      );
-    }
-    // Where real light cannot be drawn its keyframes are in the ordinary one.
-    const refusal = realLightRefusal();
-    const frames =
-      refusal === "webgpu" || refusal === "failed"
-        ? 0
-        : realLightTimelineFrames(
-            timeline.all(),
-            timelineLit,
-            timelineExportFps,
-          );
-    ui.setClipNotes(
-      motion,
-      frames === 0
-        ? null
-        : realLightClipNote(
-            frames,
-            pictureMs && pictureMs * REAL_LIGHT_CLIP_SHARE.tumble,
-          ),
-    );
+    clipNotes.timelineChanged();
   }
 
   /** For legs that are judged on this page. */
@@ -2809,7 +1976,7 @@ async function main(): Promise<void> {
     encoded: () => encodeScene(currentDocument()),
     webgpu,
     computeForced: surfaceQuery.computeForced,
-    busy: () => timelinePlayer.active || offlineExportPending,
+    busy: () => timelinePlayer.active || timelineClip.busy,
     panel: ui,
   });
 
@@ -3087,7 +2254,7 @@ async function main(): Promise<void> {
     // The clip records automatic motion; a hand on the 4D view is a
     // different motion — stop the run (partial clip saved), the same
     // "user reached in" contract every chokepoint gives the exports.
-    stopMotionExportIfRunning();
+    motionClip.stop();
     openedLink.letGo();
     fourDTween.cancel();
     flameMotion.releaseFourD();
@@ -3361,7 +2528,7 @@ async function main(): Promise<void> {
               // device speed — exactly the nondeterminism the frame-exact
               // path exists to remove — and the driver awaits each
               // generation anyway, so there is no frame rate to protect.
-              offlineExport !== null ? "full" : state.morphDetail,
+              timelineClip.drives ? "full" : state.morphDetail,
             )
           : state.numPoints,
       seed: morph?.seed ?? rollSeed(),
@@ -5146,11 +4313,7 @@ async function main(): Promise<void> {
     },
     activate: () => {
       state = setRenderMode(state, "solid");
-      if (offlineExportPending) {
-        ui.setTimelineExportProgress(
-          `waiting · ${sampledSolidStatusText(sampledSolidStatus)}`,
-        );
-      }
+      timelineClip.solidWorks();
       trackAutoBackground(); // see the flame session's activate
       guides.refresh();
       refreshUi();
@@ -5189,23 +4352,6 @@ async function main(): Promise<void> {
     // late-thumbnail correction.
     onFirstFrame: () => applyPendingThumbnailPatches("solid"),
   });
-  // `?motionfps=N` — the motion-clip rate override the verification gate
-  // uses to record a 2-3 frame clip (see resolveMotionExportFps). The
-  // encoder probe and the driver's frame clock read the SAME value, so a
-  // gated clip's timing stays authored. GATE-ONLY and invisible: a clip's
-  // rate is otherwise the user's own session slider (motionClipFps below),
-  // and the override WINS over it — a gate must not depend on session
-  // state it cannot see. A garbage value behaves as absent (the knob):
-  // the NaN fallback marks the invalid branch, which Number.isFinite
-  // folds to null.
-  const motionFpsParam = new URLSearchParams(window.location.search).get(
-    "motionfps",
-  );
-  const motionFpsOverride = ((): number | null => {
-    if (motionFpsParam === null) return null;
-    const fps = resolveMotionExportFps(motionFpsParam, Number.NaN);
-    return Number.isFinite(fps) ? fps : null;
-  })();
   /** Settled once a graphics card has answered, or has not. */
   const bootProbe = webgpu.askAtStart();
 
@@ -5448,7 +4594,7 @@ async function main(): Promise<void> {
       );
       return;
     }
-    triggerDownload(
+    downloadBlob(
       image.blob,
       solidStatus
         ? `fractal-${sampledSolidFileTag(solidStatus)}-${Date.now()}.png`
@@ -5473,7 +4619,7 @@ async function main(): Promise<void> {
     // A Save-PNG capture would fight the motion clip for the tracer
     // (compute: the capture's cancel() kills the driver's in-flight force
     // frame) — the clip yields, partial clip saved, before the modal opens.
-    stopMotionExportIfRunning();
+    motionClip.stop();
     const captureMode = state.renderMode;
     const plan = planPngExport(scale);
     const run = exportProgress.begin({
@@ -5527,7 +4673,7 @@ async function main(): Promise<void> {
       }
       // Then for the background to be drawn for this view. A recorder is
       // filming the motion, so it is never paused for one.
-      backdropCaptureHold = !recorderActive;
+      backdropCaptureHold = !recorder.recording;
       await settleFlameBackdropView();
       const image = await plan.capture(run);
       // A cancelled capture resolves null on every arm, which is also how
@@ -5718,7 +4864,7 @@ async function main(): Promise<void> {
 
       // Finish the preview from an ungoverned raster before Glass starts
       // applying its own moving resolution.
-      governResolution(nowMs(), false);
+      adaptiveResolution.rest();
       trackAutoBackground();
       guides.refresh();
       refreshUi();
@@ -5770,7 +4916,7 @@ async function main(): Promise<void> {
     );
     if (!centered) {
       camera.shiftX =
-        -Math.min(0.5, sceneRightInset / Math.max(1, window.innerWidth)) / 2;
+        -Math.min(0.5, panelInset.px / Math.max(1, window.innerWidth)) / 2;
     }
     return camera;
   }
@@ -5827,7 +4973,7 @@ async function main(): Promise<void> {
     // Glass traces its own camera, but the backdrop is drawn from the
     // scene's, so the two must stay the same view.
     scene.applyCamera(orbit);
-    if (force || scene.needsRender || recorderActive) {
+    if (force || scene.needsRender || recorder.recording) {
       if (glassSession.hasFirstFrame) scene.renderGlass();
       else scene.render();
     }
@@ -6103,7 +5249,7 @@ async function main(): Promise<void> {
     surfaceSession.supersede();
     // A mode change ends the motion clip: its renderer session is the
     // clip's subject (every chokepoint finalizes the partial clip).
-    stopMotionExportIfRunning();
+    motionClip.stop();
     // Every door into a renderer funnels through here (the mode control,
     // load hints, shows), so the subject blocks' Flame/Solid refusals live
     // here once — the composite (the sphere-inversion family's, then the
@@ -6258,7 +5404,7 @@ async function main(): Promise<void> {
     ui.setPointsViewLayout(pointsViewLayout);
     ui.setPointsAxisProjection(pointsAxisProjection);
     ui.setRealLightRefusal(realLightRefusal());
-    syncClipNotes();
+    clipNotes.refresh();
     ui.updateLabels(state);
     lightGuides.refresh();
     scene.setPointsAxisProjection(pointsAxisProjection);
@@ -7809,7 +6955,7 @@ async function main(): Promise<void> {
       }
     },
     syncSolidTiling,
-    refreshClipNotes: syncClipNotes,
+    refreshClipNotes: () => clipNotes.refresh(),
     restartFlameRender: () => {
       flameGpuFallbackHeldReason = null;
       flameSession.enter();
@@ -8693,39 +7839,24 @@ async function main(): Promise<void> {
       balloonSweepStartMs = nowMs();
     },
     onRecordVideoToggle: () => {
-      // Two writers of the canvas can't overlap: the realtime capture
-      // would record the motion clip's mid-convergence frames — the exact
-      // frames the clip exists not to deliver — so the clip yields first.
-      stopMotionExportIfRunning();
-      recorder.toggle();
+      // That clip may be of another size, and the recorder films one size only.
+      void motionClip.giveWay().then(() => recorder.toggle());
     },
-    onRecordMotionToggle: () => {
-      void startMotionExport();
-    },
+    onRecordMotionToggle: () => void motionClip.toggle(),
     onMotionClipDurationInput: (seconds) => {
-      motionClipDurationS = seconds;
+      motionClip.seconds = seconds;
       ui.setMotionClipDuration(seconds);
-      syncClipNotes();
+      clipNotes.refresh();
     },
-    onMotionClipFpsInput: (rawFps) => {
-      // Clamp to the resolver's band: the slider's own domain is [1, 60],
-      // this re-resolves against it so a stale element value can't author
-      // an out-of-band clip (motionClipDurationS's pattern).
-      motionClipFps = Math.min(
-        MOTION_CLIP_MAX_FPS,
-        Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
-      );
-      ui.setMotionClipFps(motionClipFps);
-      syncClipNotes();
+    onMotionClipFpsInput: (rate) => {
+      motionClip.rate = rate;
+      ui.setMotionClipFps(motionClip.rate);
+      clipNotes.refresh();
     },
-    onTimelineExportFpsInput: (rawFps) => {
-      // The same band clamp as the motion clip's knob, one section over.
-      timelineExportFps = Math.min(
-        MOTION_CLIP_MAX_FPS,
-        Math.max(MOTION_CLIP_MIN_FPS, Math.round(rawFps)),
-      );
-      ui.setTimelineExportFps(timelineExportFps);
-      syncClipNotes();
+    onTimelineExportFpsInput: (rate) => {
+      timelineClip.rate = rate;
+      ui.setTimelineExportFps(timelineClip.rate);
+      clipNotes.refresh();
     },
     // Saved-scene collection. Save/copy act on the CURRENT document (the same
     // encodeScene(currentDocument()) the autosave uses — camera and non-flat
@@ -8784,51 +7915,9 @@ async function main(): Promise<void> {
       ui.flashToast("Keyframe added");
     },
     onTimelinePlayToggle: () => void timelinePlayback.toggle(),
-    // ⏺ Export clip: the same playback run with the recorder rolling —
-    // whatever ends the run also stops the recorder, so the clip downloads
-    // (see timelineExporting). If a manual recording is already running,
-    // adopt it rather than toggling it off — the run's end will finalize it
-    // exactly the same way. On the REALTIME path, render keyframes in the
-    // sequence make the clip run longer than the authored total — each one
-    // records its render converging for however long that takes on this
-    // device — so the cap warning below fires on what is then only a floor;
-    // the recorder's own cap still cuts an overlong run honestly. The offline
-    // path instead parks its clock through convergence, so there the authored
-    // total is exact.
     onTimelineExport: () => {
-      // A motion clip is the same offline-export machinery on a different
-      // motion source — one run at a time; the clip yields (partial clip
-      // saved) before the timeline one probes.
-      stopMotionExportIfRunning();
-      // While an offline export runs, the button is the cancel
-      // affordance: stop the show and the driver saves the partial clip.
-      // During the pre-playback probe gap the stop no-ops — the click just
-      // can't double-start (offlineExportPending gates below).
-      if (offlineExportPending) {
-        timelinePlayback.stop();
-        return;
-      }
-      void timelinePlayback.prepare().then((ready) => {
-        if (!ready) return;
-        const steps = timeline.all();
-        if (timelineDurationMs(steps) > MAX_RECORDING_SECONDS * 1000) {
-          ui.flashToast(
-            `Clips cap at ${formatElapsed(MAX_RECORDING_SECONDS)} — the end will be cut off`,
-          );
-        }
-        // Frame-exact offline export whenever WebCodecs can encode it — render
-        // keyframes included: their legs park the driver's virtual clock while
-        // the flame/solid render converges and capture only the converged still
-        // for the step's holdMs. A run started with a manual recording already
-        // rolling keeps the realtime MediaRecorder capture (it owns the canvas
-        // stream — adopt it, as before); so does a browser without an encodable
-        // H.264 config.
-        if (offlineExportSupported() && !recorderActive) {
-          void startOfflineExport(timelinePlayback.signature());
-          return;
-        }
-        recordTimeline();
-      });
+      motionClip.stop();
+      void timelineClip.toggle();
     },
     // A row's picture: load that keyframe into the editor to change it — the
     // gallery load's exact path (onLoadFromCollection), so the scene being
@@ -9015,7 +8104,7 @@ async function main(): Promise<void> {
         .then((assets) => {
           const text = encodeSceneFile(encoded, stamp, assets);
           assertPortableExportSize(text);
-          triggerDownload(
+          downloadBlob(
             new Blob([text], { type: "application/json" }),
             `fractal-scene-${stamp}.json`,
           );
@@ -9048,7 +8137,7 @@ async function main(): Promise<void> {
         `fractal-${stamp}`,
         scene.camera.aspect,
       );
-      triggerDownload(
+      downloadBlob(
         new Blob([xml], { type: "application/xml" }),
         `fractal-${stamp}.flame`,
       );
@@ -9069,7 +8158,7 @@ async function main(): Promise<void> {
         .then((assets) => {
           const text = encodeCollectionFile(scenes, stamp, assets);
           assertPortableExportSize(text);
-          triggerDownload(
+          downloadBlob(
             new Blob([text], { type: "application/json" }),
             `fractal-collection-${stamp}.json`,
           );
@@ -9101,7 +8190,7 @@ async function main(): Promise<void> {
         .then((assets) => {
           const text = encodeTimelineFile(steps, seed, stamp, assets);
           assertPortableExportSize(text);
-          triggerDownload(
+          downloadBlob(
             new Blob([text], { type: "application/json" }),
             `fractal-timeline-${stamp}.json`,
           );
@@ -9129,16 +8218,12 @@ async function main(): Promise<void> {
       // Recording pins 1x: a hi-res capture resizes the shared canvas
       // mid-stream, which MediaRecorder capture doesn't survive (the flame
       // branch never resizes, so it's exempt).
-      void savePng(recorderActive ? 1 : state.exportScale);
+      void savePng(recorder.recording ? 1 : state.exportScale);
     },
     onExportCancel: () => {
       exportProgress.requestCancel();
     },
-    onClipExportStop: () => {
-      // Whichever frame-exact export is running ends; its partial clip saves.
-      if (offlineExport !== null) timelinePlayback.stop();
-      else stopMotionExportIfRunning();
-    },
+    onClipExportStop: () => clips.stop(),
     onExportDeliverEarly: () => {
       exportProgress.requestDeliverEarly();
     },
@@ -9668,8 +8753,8 @@ async function main(): Promise<void> {
   editSession.syncUi();
   // The motion-clip controls' boot state: the length and rate readouts from
   // the (constant) session defaults, and the button's idle title.
-  ui.setMotionClipDuration(motionClipDurationS);
-  ui.setMotionClipFps(motionClipFps);
+  ui.setMotionClipDuration(motionClip.seconds);
+  ui.setMotionClipFps(motionClip.rate);
   ui.setRecordMotionState(null);
   ui.setCollectionCount(collection.size);
   refreshScheduleSavedScenes();
@@ -9755,84 +8840,11 @@ async function main(): Promise<void> {
   // happen in the worker (see flame-worker-core.ts) and arrive as "progress"
   // events (handleFlameEvent) — this loop just keeps redrawing whatever
   // image was most recently uploaded via scene.setFlameImage.
-  /**
-   * Per-frame adaptive-resolution bookkeeping. Feeds the governor the dt
-   * between consecutively RENDERED frames — a skipped frame breaks the
-   * chain instead of reading as one huge dt. Sampling pauses (and
-   * resolution snaps back to full) whenever the checkbox is off, a video
-   * capture is running (recordings are keepsakes — capture at full quality
-   * and let the frame rate be whatever it is), a flame render is showing (a
-   * frozen still exerts no per-frame GPU pressure worth reacting to, and
-   * SHOULD display at full resolution), or the surface render is active
-   * (the preview/settle tier owns its cost, and the settled still must
-   * display at full resolution; the ladder would fight the tier, and
-   * render-on-demand starves it of the step-up samples it needs to recover,
-   * parking stills blurry). The governed points/solid modes have their own
-   * version of that same starvation: interaction can stop with the scale
-   * stepped down, and render-on-demand then produces no more frames to
-   * sample at all — so the `!rendered` branch below tracks quiet time since
-   * the last rendered frame and calls resolutionGovernor.idleRestore to
-   * snap a parked still back to full once that quiet stretch runs long
-   * enough.
-   */
-  function governResolution(now: number, rendered: boolean): void {
-    if (
-      !state.adaptiveResolution ||
-      recorderActive ||
-      state.renderMode === "flame" ||
-      surfaceActive() ||
-      state.renderMode === "glass"
-    ) {
-      if (resolutionGovernor.scale !== 1) {
-        resolutionGovernor.reset();
-        scene.setResolutionScale(1);
-      }
-      lastGovernedFrameMs = null;
-      lastRenderedFrameAtMs = null;
-      return;
-    }
-    if (!rendered) {
-      lastGovernedFrameMs = null;
-      if (lastRenderedFrameAtMs !== null) {
-        const restored = resolutionGovernor.idleRestore(
-          now - lastRenderedFrameAtMs,
-        );
-        if (restored !== null) {
-          scene.setResolutionScale(1);
-          // Same quiet trace as the ladder step below, so a parked still
-          // snapping back to full is just as visible in a bug report.
-          console.info(
-            `Adaptive resolution: render scale ×${restored} (idle restore)`,
-          );
-          lastRenderedFrameAtMs = null;
-        }
-      }
-      return;
-    }
-    if (lastGovernedFrameMs !== null) {
-      const next = resolutionGovernor.sample(now - lastGovernedFrameMs);
-      if (next !== null) {
-        scene.setResolutionScale(next);
-        // A quiet trace for bug reports: a user describing "it went blurry"
-        // (or a dev wondering why it didn't) can read the ladder from the
-        // console without any UI surface existing for it.
-        console.info(`Adaptive resolution: render scale ×${next}`);
-      }
-    }
-    lastGovernedFrameMs = now;
-    lastRenderedFrameAtMs = now;
-  }
-
   function animate(): void {
     requestAnimationFrame(animate);
-    // While an offline export runs, its driver owns the ticking —
-    // stepping tickLogic/tickRender below on the VIRTUAL clock, one exported
-    // frame at a time, awaiting each frame's generation between the two.
-    // This loop running as well would double-tick every state machine
-    // against a second clock, so it stands aside entirely; it keeps
-    // scheduling itself, which is also how it resumes the moment the export
-    // ends.
-    if (offlineExport !== null) return;
+    // A clip of the timeline ticks the page itself, frame by frame, and waits
+    // for what each of them needs. The loop goes on when it is done.
+    if (timelineClip.drives) return;
     const now = nowMs();
     tickLogic(now);
     tickRender(now, false);
@@ -9856,22 +8868,9 @@ async function main(): Promise<void> {
     cameraTween.advance();
     if (orbit.fov !== cameraFovBeforeTween) syncContinuousZoomUi();
     if (openedLink.holdsView) openedLink.look(cameraPose());
-    // Ease the projection toward the panel-aware inset. A flame render's view
-    // is frozen, but the inset is no part of that view: it slides the finished
-    // picture (scene.renderFlame), so a panel toggle needs no new render.
-    // dt-aware like the motion tick below, so a background-tab catch-up frame
-    // can't snap it.
-    const insetTarget = panelInsetTarget();
-    if (sceneRightInset !== insetTarget) {
-      const dtInset = Math.min((now - lastInsetTickMs) / 1000, 0.1);
-      sceneRightInset =
-        prefersReducedMotion() || Math.abs(insetTarget - sceneRightInset) < 0.5
-          ? insetTarget
-          : sceneRightInset +
-            (insetTarget - sceneRightInset) * (1 - Math.exp(-10 * dtInset));
-      scene.setRightInset(sceneRightInset);
-    }
-    lastInsetTickMs = now;
+    // Flame's view stands still, but this is no part of it: it slides the
+    // finished picture (scene.renderFlame), so no new one is needed.
+    panelInset.tick(now);
     // The replace-load morph: while one is in flight, send this frame's
     // interpolated system as a generation request — the same once-per-frame
     // poll pattern as cameraTween/buildReplay. Deliberately NOT routed
@@ -10000,12 +8999,7 @@ async function main(): Promise<void> {
     // Realtime only: a clip export follows the view in its own step, BEFORE
     // this, and must not launch a new asynchronous job after that frame's
     // settle point. A capture holding the tracer has its background already.
-    if (
-      !force &&
-      offlineExport === null &&
-      motionExportStop === null &&
-      !surfaceFrames.captureHeld
-    ) {
+    if (!force && !clips.making && !surfaceFrames.captureHeld) {
       flameBackdropViewRefresh.tick(
         flameBackdropView(),
         flameBackdropRestOnly(),
@@ -10018,7 +9012,7 @@ async function main(): Promise<void> {
   function tickRenderModes(now: number, force: boolean): void {
     lightGuides.followClip();
     if (roundedGlassActive()) {
-      lastMotionTickMs = now;
+      motionGap.next(now);
       try {
         tickGlass(now, force);
       } catch (error) {
@@ -10032,31 +9026,26 @@ async function main(): Promise<void> {
       // preventing convergence. Non-flat Solid bakes the 4D rotor into its
       // worker snapshot and keeps that different mechanism parked.
       if (!viewIs4D) {
-        const dt = Math.min((now - lastMotionTickMs) / 1000, 0.1);
-        lastMotionTickMs = now;
-        // An offline driver's frames own the camera: the motion clip
-        // advances this same turntable itself in stepFrame (a live-loop tick
-        // interleaving its own advance would double the authored rate), and
-        // the timeline export parks on authored poses. The realtime
-        // recorder is NOT one of these — it exists to record this motion.
+        const dt = motionGap.next(now);
+        // The camera of a clip that is made frame by frame is the clip's own.
+        // The recorder films this motion.
         if (
           autoOrbitOn &&
-          motionExportStop === null &&
-          offlineExport === null &&
+          !clips.making &&
           !ui.mutationsOpen() &&
           !backdropCaptureHold &&
           !viewWaits() &&
           !gestures.gestureActive() &&
           !cameraTween.poseGliding
         ) {
-          orbit.spherical.theta -= dt * AUTO_ORBIT_RATE * autoOrbitSpeed;
+          circleCamera(dt);
         }
       }
       // Unlike the flame's frozen view, the volume is world-space: keep
       // applying the live orbit camera so the user can keep looking around
       // while accumulation converges.
       scene.applyCamera(orbit);
-      const renderedSolid = scene.needsRender || recorderActive || force;
+      const renderedSolid = scene.needsRender || recorder.recording || force;
       if (solidSession.hasFirstFrame) {
         if (renderedSolid) scene.renderSolid();
       } else {
@@ -10066,7 +9055,7 @@ async function main(): Promise<void> {
         scene.updateFog();
         if (renderedSolid) scene.render();
       }
-      if (!force) governResolution(now, renderedSolid);
+      if (!force) adaptiveResolution.frame(now, renderedSolid);
       return;
     }
     if (surfaceActive()) {
@@ -10081,11 +9070,9 @@ async function main(): Promise<void> {
       // live in-mode with zero per-control wiring (setSurface4View's
       // equality guard keeps render-on-demand honest). The early return
       // below skips the shared viewIs4D block, so this branch owns its own
-      // motion dt, exactly like that block's (clamped for the same
-      // backgrounded-tab reason).
+      // motion dt, exactly like that block's.
       if (surfaceSession.facts.is4D) {
-        const dt4 = Math.min((now - lastMotionTickMs) / 1000, 0.1);
-        lastMotionTickMs = now;
+        const dt4 = motionGap.next(now);
         // The ambient tumble PARKS in surface mode: every tick would
         // invalidate the frame, pinning the tier scheduler in preview so the
         // settle never arms — on non-trivial systems not even the preview
@@ -10119,12 +9106,9 @@ async function main(): Promise<void> {
         surfaceFrames.tick(now, force);
       } else {
         scene.updateFog();
-        if (scene.needsRender || recorderActive || force) scene.render();
+        if (scene.needsRender || recorder.recording || force) scene.render();
       }
-      // The preview/settle tier owns surface-mode cost, so the resolution
-      // ladder takes its flame-style restore path here (see
-      // governResolution) — the settled still displays at full resolution.
-      if (!force) governResolution(now, false);
+      if (!force) adaptiveResolution.frame(now, false);
       return;
     }
     if (state.renderMode === "flame") {
@@ -10136,24 +9120,19 @@ async function main(): Promise<void> {
       // keep showing the last flame image rather than flashing the
       // explorer between a restart and its first chunk.
       if (flameSession.hasFirstFrame || flameMotion.active) {
-        if (scene.needsRender || recorderActive || force) scene.renderFlame();
+        if (scene.needsRender || recorder.recording || force)
+          scene.renderFlame();
       } else {
-        if (scene.needsRender || recorderActive || force) scene.render();
+        if (scene.needsRender || recorder.recording || force) scene.render();
       }
-      // Flame mode takes governResolution's restore path (frozen stills
-      // display at full resolution); rendered is moot there.
-      if (!force) governResolution(now, false);
+      if (!force) adaptiveResolution.frame(now, false);
       return;
     }
     drift.pointsShown();
     timelinePlayback.pointsShown();
-    // One clamped dt for both kinds of automatic motion (4D tumble / 3D
-    // auto-orbit — mutually exclusive by viewIs4D). Clamp it: a backgrounded
-    // tab suspends RAF (and a render's early returns skip this path
-    // entirely), and an unclamped catch-up delta would violently snap the
-    // orientation on refocus/exit.
-    const dt = Math.min((now - lastMotionTickMs) / 1000, 0.1);
-    lastMotionTickMs = now;
+    // One for both kinds of automatic motion (4D tumble / 3D auto-orbit —
+    // mutually exclusive by viewIs4D).
+    const dt = motionGap.next(now);
     if (
       !viewIs4D &&
       autoOrbitOn &&
@@ -10172,14 +9151,14 @@ async function main(): Promise<void> {
       // freely with the auto-fit tween (radius/target) — but NOT with a
       // timeline leg's pose glide, the one camera motion that owns theta
       // itself, so it pauses for that too.
-      orbit.spherical.theta -= dt * AUTO_ORBIT_RATE * autoOrbitSpeed;
+      circleCamera(dt);
     }
     scene.applyCamera(orbit);
     scene.updateFog();
     if (viewIs4D) {
       // Advance the pose and push the rotor every 4D frame, paused or not —
       // 16 floats/frame is nothing and it keeps one code path.
-      // lastMotionTickMs (above) still advances while paused, so resuming
+      // motionGap (above) still advances while paused, so resuming
       // doesn't replay the gap as a jump. The point color re-derives
       // in-shader from the new rotation, so nothing else needs updating per
       // frame.
@@ -10266,9 +9245,9 @@ async function main(): Promise<void> {
     // where nothing moved skips the GPU entirely — the compositor keeps
     // showing the last painted frame. Recording forces painting: the canvas
     // capture stream emits frames only on paint.
-    const rendered = scene.needsRender || recorderActive || force;
+    const rendered = scene.needsRender || recorder.recording || force;
     if (rendered) scene.render();
-    if (!force) governResolution(now, rendered);
+    if (!force) adaptiveResolution.frame(now, rendered);
   }
   // Service-worker registration closes the boot, inside main rather than
   // at module scope: the isolation reload discards this page, so it is handed a
@@ -10475,7 +9454,7 @@ async function main(): Promise<void> {
                 ? {
                     ...strips,
                     scheduler: {
-                      offlineExport: offlineExport !== null,
+                      offlineExport: timelineClip.drives,
                       captureFlight: surfaceFrames.captureHeld,
                       needsRender: scene.needsRender,
                       previewPending: surfaceFrames.firstPreviewDue,
