@@ -177,11 +177,11 @@ export function motionClipFrameCount(
  * instead).
  *
  * WHY TWO PHASES: at the moment the driver commits frame i's pose, frame
- * i−1 is always complete (`renderComplete.flame`/`renderComplete.solid`
- * true) — and the worker's last pre-restart chunk can still be in flight,
- * reporting budget-met for the OLD accumulation AFTER the commit was posted
- * but BEFORE its `restarted` event lands. A single "wait until complete"
- * would consume that stale true. Phase 1 therefore waits for the restart to
+ * i−1 is always complete (`RenderProgress.finished` true) — and the
+ * worker's last pre-restart chunk can still be in flight, reporting
+ * budget-met for the OLD accumulation AFTER the commit was posted but BEFORE
+ * its `restarted` event lands. A single "wait until complete" would consume
+ * that stale true. Phase 1 therefore waits for the restart to
  * zero the flag (a `restarted` event is emitted unconditionally by both
  * workers' `startAccumulation`, so a commit that changed anything always
  * produces one); phase 2 then waits for the NEW accumulation's budget-met.

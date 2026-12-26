@@ -493,7 +493,7 @@ const FLAME_DIP_SEGMENT_S = 1;
  * refuse, and export it: K1 the default 3D preset and K2 the 4D pentatope,
  * both converged in Flame and flagged, every morph and hold
  * FLAME_DIP_SEGMENT_S. A Flame leg that changes dimension cannot morph in
- * the live session (canMorphInBlock), so it DIPS THROUGH THE BACKDROP
+ * the live session (flame-motion-block.ts), so it DIPS THROUGH THE BACKDROP
  * (leg-dip.ts) as a refused Surface leg does. The hooks record the
  * `?surfacestate` probe's mode and veil at every encode, and count the
  * flame worker's session starts.

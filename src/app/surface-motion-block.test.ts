@@ -141,10 +141,12 @@ function setUp(
       calls.push(["adopt", ms]);
       state = next;
     },
-    createView: (is4D) =>
-      new BlockView(orbit, is4D ? { view: fourD, support: () => 1 } : null),
-    glideView: (view, saved) => view.glideTo(saved),
-    advanceView: (view, distance, t) => void view.advance(distance, t),
+    views: {
+      create: (is4D) =>
+        new BlockView(orbit, is4D ? { view: fourD, support: () => 1 } : null),
+      glide: (view, saved) => view.glideTo(saved),
+      advance: (view, distance, t) => void view.advance(distance, t),
+    },
     pushSlice: () => void calls.push(["slice"]),
     enter: (keepCamera) => {
       session.serial++;

@@ -148,6 +148,12 @@ they say more.
   shaders' arithmetic is repeated by hand: a change to a Points shader in
   `scene.ts` belongs here too, and `scripts/evolution-lab.verify.mjs` compares
   tiles with the live canvas in 3D and 4D. Pure, tested.
+- `app-clock.ts` — the time that the timeline, the glides and the morphs run
+  by: real, or standing at the frame of a clip that is made one by one. Tested.
+- `render-progress.ts` — how far each renderer is with its picture, for the
+  export that waits and for its percent, and one call to whoever waits:
+  progress, a session's end, a playback's stop, an export's Cancel. A wake is
+  no answer: each waiter looks for itself and waits again. Pure, tested.
 - `drift.ts` — ambient "Drift" show: dwell/advance state machine (injected
   clock), fires Surprise-Me rolls or saved-scene legs. Can HOLD awaiting an
   external signal (render convergence). Session-only, stops on user edits.
@@ -171,10 +177,10 @@ they say more.
   azimuth glides like the rest. Both 4D ends are put on their WORLD slice
   plane (`FourDPose.sliceW`, or the fraction read on the block's cloud),
   which Surface measures from an anchor that sweeps between theirs, and
-  main.ts parks the scene's rotor on the base so that plane keeps meaning one
-  fraction while the tumble runs, as a hold's always did. No cloud lands
+  `block-views.ts` parks the scene's rotor on the base so that plane keeps
+  meaning one fraction while the tumble runs, as a hold's always did. No cloud lands
   inside a block, so a larger arrival's plane can lie past the entry cloud's
-  w-support: Surface reads it unclamped (`sliceOutgrewCloud`), Flame clamps
+  w-support: Surface reads it unclamped (`BlockViews.sliceOutgrewCloud`), Flame clamps
   it, its signed w being normalized to the entry keyframe for the whole
   block. The slab thickness is a fraction of that same support on both, an
   accepted limit. A hand on the camera, rotor or slice mid-glide takes over
@@ -184,6 +190,17 @@ they say more.
   leg's glides share. Pure, tested. MEASURED before it, on Menger Sponge to
   Twisted Sponge Burst (saved distances 2.8 and 11.5): the camera held 2.8
   and finished inside the arrival, in both renderers, 3D and 4D.
+- `block-views.ts` — that view put on screen for both players: the camera, the
+  zoom readout when the lens moves, and in 4D the turn and the slice's
+  readout when a leg lands. Tested.
+- `flame-motion-block.ts` — continuous motion in Flame, 3D and 4D, the twin of
+  `surface-motion-block.ts` (`app-surface-compute.md`): which leg can morph in
+  the running render (same dimension, tiling, balloon and mesh assets), and
+  the one command per step that hands it system, look and view with the seed
+  of the block's first picture. Live playback steps at most every 150 ms, an
+  export steps for every frame and waits for each. A stop in mid-leg steps to
+  the arrival, whose document the leg adopted at its launch; before it did,
+  the flame went on converging the half-morphed system. Pure, tested.
 - `leg-dip.ts` — how a continuous-motion block leg that cannot morph in
   place crosses (Surface or Flame, 3D and 4D): the OWNER'S CHOSEN LOOK,
   picked on 2026-12-21 from three sample clips of one export (Sierpinski
@@ -200,12 +217,9 @@ they say more.
   `finishVeilFrame` lays an opaque veil alone on a frame nothing painted.
   The still is copied off the drawing buffer right after re-presenting the
   departure in the same task (`captureVeilStill`; the renderer has no
-  `preserveDrawingBuffer`). `main.ts` cuts the leg behind the veil (the
-  document, backdrop and pose land at once), takes the arrival's render
-  completion (`noteRenderProgress`) as its readiness, resumes the player
-  with the rest of the dip as its lead, and starts the block's motion at
-  the dip's exact end, so an export keeps its authored length and its
-  motion clock. An export spends no WebGL full trace under an opaque veil,
+  `preserveDrawingBuffer`). `timeline-playback.ts` cuts the leg behind the
+  veil (the document, backdrop and pose land at once) and takes the arrival's
+  finished picture as its readiness. An export spends no WebGL full trace under an opaque veil,
   and under a fading one it re-presents the arrival's one finished trace
   (the arrival holds still until the dip ends), where every fade-in frame
   once traced again: MEASURED on SwiftShader's 4D tracer, about 36 s a
@@ -219,6 +233,12 @@ they say more.
 - `drift-policy.ts` — show stop/advance conductor: guarded `stop()` (no-op
   during own leg or while idle) + `advance(launchLeg)` with own-leg guard.
   `ConductableShow` surface shared by drift and timeline player. Pure, tested.
+- `drift-playback.ts` — the shows on top of those two, 3D and 4D: Drift, which
+  ends when a renderer opens, and the collection's, which waits there for the
+  picture. Saved scenes play in the renderer they were saved from. A scene
+  that cannot be read keeps the show from starting, and a change to the
+  collection ends it: its scenes were checked, and their meshes loaded, as
+  they were. Tested.
 - `build-replay.ts` — "Watch it build" replay: timing/phase state machine
   (hop -> accrete -> spotlight -> done) revealing the cloud in generation
   order. Spotlight tours base maps one at a time. main.ts overlays a
@@ -281,14 +301,12 @@ they say more.
   swapped for the explorer's — `scene.captureFrame` is reached by being in
   points mode and by nothing else, through one shared `planRenderWait` all
   three arms spread so no arm can restate (or misstate) the rule.
-  Flame's wait is not merely a startup gap — it waits for
-  `renderComplete.flame`, the accumulation MEETING ITS BUDGET (the
+  Flame's wait is not merely a startup gap — it waits for the
+  accumulation to MEET ITS BUDGET (`render-progress.ts`; the
   flame canvas IS the export, so a mid-accumulation PNG is a
   categorically coarser picture, not an early one). Solid and Surface
   wait only for their first frame — both produce the export at capture
   time by re-tracing.
-  `notifyRenderSignal` (was `notifyOfflinePark`) is the shared wake:
-  progress, a session's deactivate, a playback stop, an export's Cancel.
   THE FLAME WAIT HAS A SECOND EXIT: "Save now (rough)" beside Cancel,
   offered only where the wait is longest (the budget scales with
   export AREA, so 4x multiplies it by sixteen). FLAME ONLY — solid's
@@ -484,8 +502,8 @@ they say more.
   `MediaRecorder` -> MP4 (preferred) or WebM; binary patchers fix missing
   duration metadata.
 - `offline-export.ts` / `video-encode.ts` / `mp4-mux.ts` — offline
-  frame-exact timeline export: steps playback on a VIRTUAL clock (main.ts's
-  `nowMs()`), awaits `CloudGenerator.settle()` per frame for determinism.
+  frame-exact timeline export: steps playback on a VIRTUAL clock
+  (`app-clock.ts`), awaits `CloudGenerator.settle()` per frame for determinism.
   The rate is the caller's: the timeline export reads its own session Clip
   rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
   encoder and the frame clock agree; clip timing is authored milliseconds,
@@ -525,10 +543,6 @@ they say more.
   crossfades through `lerpSymmetry`'s `blend` exactly as the Points morph
   does (`setSystem` carries it; both GPU packers thin rotated copies through
   `chaos-game.ts`'s shared `expandedSlotWeights`, the CPU oracle's table).
-  Live playback commits at most every 150 ms and shows the partial
-  accumulation. A stop in mid-leg commits the arrival (`landMotionBlock`),
-  whose document the leg adopted at launch; before it did, the flame went on
-  converging the half-morphed system.
   A SURFACE block runs the same clock inside the live session:
   `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The
   panel's verdicts are judged as the timeline or the scene changes, on
@@ -606,8 +620,8 @@ they say more.
   Points refuses; Solid rides BOTH — flat orbit one paint (world-space
   camera), tumble commit the settled-edit path and ONE FULL VOXEL REBUILD
   per frame, the flame clip's cost class, waited off
-  `renderComplete.solid`'s revisions). The flame/solid frame waits TWO
-  PHASES (`restarted` zeroes `renderComplete`, then budget met). Flame 3D
+  Solid's revisions). The flame/solid frame waits TWO PHASES (`restarted`
+  takes the picture back to unfinished, then its budget is met). Flame 3D
   rides a `setProjection` worker command; `FourDView.step` is the
   tumble's UNconditional composition; pose edits/mode switches/gestures/
   exports/resize stop it; offline frames freeze the solid turntable's
