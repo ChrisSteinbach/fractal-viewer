@@ -228,6 +228,9 @@ they say more.
   engine, for the Surface button and for Glass's exact spheres: asks
   `surface-plan.ts`, puts the object into the scene, then waits for the WebGPU
   renderer or for the link of the WebGL program with the points still on screen.
+  `canDraw` unlocks frame scheduling, motion and captures, including clips
+  that hold the live loop. `hasFirstFrame` opens separately when a picture
+  can be reused. Only then can a saved thumbnail be corrected.
   Every start has its own number (`serial`), against which each late answer is
   checked: a renderer that comes for a session that is over is destroyed, a
   failure of one is ignored. Where WebGPU fails, at the start or later, it enters
@@ -263,7 +266,11 @@ they say more.
   whole of the WebGL side; the WebGPU side is `surface-compute-frames.ts`, one
   object it owns. `tick` is the Surface part of `tickRenderModes`; `main()`
   keeps what comes before it (camera, 4D pose, a parked grid, the repaint of a
-  new backdrop). New rules about when a picture is due go here, with a test.
+  new backdrop). The first reusable picture is a presented compute frame
+  (including a preview) or a completed WebGL mean. Repairing a thumbnail
+  during WebGL preview would synchronously retrace and interrupt the strips.
+  A lost context supplies no picture. The callback belongs to one session.
+  New rules about when a picture is due go here, with a test.
 - `surface-compute-frames.ts` — the order of a session's pictures on WebGPU,
   whose renderer draws one at a time and answers later: previews coalesce to
   the newest view, one that did not fit its 2 s is drawn again smaller, and at

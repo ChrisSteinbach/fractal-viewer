@@ -33,7 +33,7 @@ function setup(mode: RenderMode = "surface") {
     state: () => ({ renderMode: mode, exportScale: 2 as const }),
     scene,
     ui: { flashToast: vi.fn(), setSavePngBusy: vi.fn() },
-    surfaceSession: { mode: "surface" as const, hasFirstFrame: false },
+    surfaceSession: { mode: "surface" as const, canDraw: false },
     surfaceFrames: frames,
     renderProgress: { changed: vi.fn() },
     exportProgress: {

@@ -97,7 +97,7 @@ function setUp(
     unasked: false,
   });
   if ("refusal" in plan) throw new Error(plan.refusal);
-  const session = { facts: plan.facts, serial: 1, hasFirstFrame: true };
+  const session = { facts: plan.facts, serial: 1, canDraw: true };
   const compute = {
     renderer: gpu
       ? writeDown("gpu ", {
@@ -150,7 +150,7 @@ function setUp(
     pushSlice: () => void calls.push(["slice"]),
     enter: (keepCamera) => {
       session.serial++;
-      session.hasFirstFrame = false;
+      session.canDraw = false;
       started.push({ draws: motion.entryDocument(), keepCamera });
     },
   });
@@ -194,7 +194,7 @@ function setUp(
     /** The session that a leg has started draws its first picture. */
     draw(ms: number) {
       clock = ms;
-      session.hasFirstFrame = true;
+      session.canDraw = true;
       return motion.sessionDrew(ms);
     },
     /** The arguments of every call of one name. */
