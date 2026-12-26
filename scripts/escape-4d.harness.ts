@@ -1067,7 +1067,7 @@ describe("the 4D escape-time chain, measured before a preset ships", () => {
 
     console.log(
       `  ranked by hits at the ENTRY POSE — the fixed radius-${ESCAPE_TIME_RADIUS} ` +
-        `bailout ball buildEscapeDE4 pins and main.ts frames on\n` +
+        `bailout ball buildEscapeDE4 pins and a session frames on\n` +
         `  panels ${SIZE}px, ${ESCAPE_TIME_ITERATIONS} passes, step scale ` +
         `${ESCAPE_STEP_SCALE}; us/eval over that same ball at 40000 queries`,
     );

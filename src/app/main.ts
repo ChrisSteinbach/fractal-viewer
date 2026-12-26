@@ -11671,7 +11671,7 @@ async function main(): Promise<void> {
     // (the drift stance above). A Surface entry deferred behind the
     // session door's adapter re-probe has consumed the hint without
     // entering yet; its completion signal IS coming, so the hold stands
-    // until the probe lands (surfaceEntryProbe).
+    // until the answer comes (surface-door.ts).
     if (
       timelinePlayer.holding &&
       loadHints.mode === null &&

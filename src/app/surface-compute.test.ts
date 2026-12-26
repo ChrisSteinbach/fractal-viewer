@@ -4044,7 +4044,7 @@ describe("SurfaceComputeRenderer device loss", () => {
   it("reports a loss that PRECEDED the callback's registration", async () => {
     // `create()` spends seconds in pipeline compiles, which is exactly when a
     // flaky driver dies — so `device.lost` can already be resolved by the time
-    // main.ts gets the renderer back and assigns onLost. The loss is the
+    // the session gets the renderer back and assigns onLost. The loss is the
     // session's only cue to fall back to WebGL; dropping it leaves a renderer
     // whose every frame resolves null behind a permanently blank pane.
     const { renderer } = createHarness({ lostBeforeConstruction: true });

@@ -149,7 +149,7 @@ const EXTRA_QUERY = QUERY_FLAG ? QUERY_FLAG.split("=").slice(1).join("=") : "";
 // introduced `compute4Shaped = de.symmetry.order <= 1` — plain 4D (order
 // 1) preferring compute, kaleidoscope 4D (order > 1) going straight to
 // the fragment tracer as a "measured home, not a fallback" — and the
-// shade-sizer width fix REMOVED that split: main.ts now prefers the WebGPU
+// shade-sizer width fix REMOVED that split: the app now prefers the WebGPU
 // compute renderer for EVERY 4D session with an adapter, plain or
 // kaleidoscope alike, and the fragment 4D tracer is purely the FALLBACK
 // arm (`?surfacegl` / no adapter / device loss), exactly what the module

@@ -920,7 +920,7 @@ function shapeTrapRotationControl(
 
 /**
  * The surface tracer's color LUT for whichever `colorSource` needs
- * one — pure so `main.ts` (at session start) and this module's own
+ * one — pure so a starting session (surface-session.ts) and this module's own
  * `surfaceColorSource`/`surfacePalette` effects below can rebuild it without
  * touching Three.js. `null` for `"transform"`, which has no LUT at all: the
  * tracer reads each slot's own `uMapColor` instead (see

@@ -1855,7 +1855,7 @@ describe("hybrid chains: the escape-time family across its own boundary", () => 
       expect(esc.status, `${what}: escape`).toBe(escape);
       expect(bulb.status, `${what}: bulb`).toBe(bulbWant);
       // No row may be claimed twice: the three gates partition, and a shape
-      // admitted by two of them would mean main.ts's forward arm decides by
+      // admitted by two of them would mean the app's gate decides by
       // the ORDER it happens to read them in.
       expect(admits.length, `${what}: modes admitting it`).toBeLessThan(2);
     }

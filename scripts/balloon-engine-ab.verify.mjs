@@ -91,8 +91,8 @@
  * left as a reading. Both arms' percentage spans the WHOLE 8-pass job, so
  * they are the same quantity in kind:
  *
- *   compute  main.ts's onProgress takes `done/total` where pass 0 stretches
- *            its own ray tallies over `total * samples`
+ *   compute  surface-compute-frames.ts's onProgress takes `done/total` where
+ *            pass 0 stretches its own ray tallies over `total * samples`
  *            (`SurfaceComputeRenderer.runSamples`), and every later pass
  *            reports `taken * rays / (samples * rays)`. So it is RESOLVED
  *            RAYS over rays x 8 — fine-grained inside pass 0, then a
@@ -120,7 +120,7 @@
  * still overshot a whole pass the report says so and calls the figure an
  * upper bound.
  *
- * ONE MORE READING, free: main.ts logs `Surface compute settle WxH: Nms
+ * ONE MORE READING, free: the app logs `Surface compute settle WxH: Nms
  * wall, P passes, hit H / miss M / exhausted E` when a compute settle
  * COMPLETES. The script captures it per leg and prints it as the `device`
  * line — the renderer's own wall for the job being timed (it matched this
@@ -603,7 +603,7 @@ async function readPose(page) {
 const PREVIEW_ORIGIN_NOISE =
   /SSL certificate error|Service worker registration failed/;
 /**
- * main.ts's own settle breadcrumb, emitted once a compute settle COMPLETES:
+ * The app's own settle breadcrumb, emitted once a compute settle COMPLETES:
  * `Surface compute settle WxH: Nms wall, P passes, hit H / miss M /
  * exhausted E`. It is the device-side counterpart of this script's `trace`
  * column — the whole supersampled job's wall as the renderer measured it,
@@ -617,7 +617,7 @@ const PREVIEW_ORIGIN_NOISE =
 const COMPUTE_SETTLE_RE =
   /Surface compute settle (\d+)x(\d+): ([\d.]+)ms wall, (\d+) passes, hit (\d+) \/ miss (\d+) \/ exhausted (\d+)/;
 
-/** `#surfaceProgress`'s text, as main.ts writes it:
+/** `#surfaceProgress`'s text, as surface-progress.ts words it:
  * `"<Preview|Full detail> · <engine> <pct>%[ — <detail>]"`. */
 const ROW_RE = /^(Preview|Full detail) · (.+?) (\d+(?:\.\d+)?)%(?: — (.+))?$/;
 /** Both arms' supersampling disclosure — compute and WebGL emit

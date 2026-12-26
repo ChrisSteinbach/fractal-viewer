@@ -1945,7 +1945,7 @@ describe("the 4D escape-time presets", () => {
     expect(analyzeEscapeSystem4(transforms).status).toBe("eligible");
   });
 
-  // main.ts routes a system to the 4D half on this predicate, so a preset that
+  // The app routes a system to the 4D half on this predicate, so a preset that
   // reads flat here never reaches `escape-de-4d.ts` at all — it would take the
   // 3D path, where the gate refuses it, and land in no render mode.
   it("routes all three to the 4D branch", () => {

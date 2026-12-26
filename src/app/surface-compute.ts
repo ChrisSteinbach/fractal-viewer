@@ -1399,7 +1399,7 @@ export interface SurfaceComputeFrameOptions {
    * `total` are ray-work tallies from `surfaceComputeProgressDone`: a
    * ray's march half accrues CONTINUOUSLY with its consumed steps and
    * lands in full on going terminal; the shade half lands once its pixel
-   * is shaded. The render-backend disclosure hook: main.ts drives the
+   * is shaded. The render-backend disclosure hook: the app drives the
    * surface progress row from them, so a compute settle reports honest
    * coverage the way the WebGL strip path's `surfaceRenderProgress()`
    * does. `done` may be fractional. `light` is the partial picture's

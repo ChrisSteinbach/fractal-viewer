@@ -1003,7 +1003,7 @@ export interface AppState {
    * explorer-echo presence in the points render. In an eligible IFS session,
    * {@link balloonEcho} takes precedence while both are on: the two never
    * compile/pack together (`surface-de-gpu.ts`'s `groundPlane`+`balloon`
-   * exclusion), so `main.ts` resolves the IFS plane flag down to
+   * exclusion), so `surfaceBlockSessionOf` resolves the IFS plane flag down to
    * `state.groundPlane && !state.balloonEcho`. Forward-orbit Surface sessions
    * refuse Balloon and retain the independently authored Floor. The UI makes
    * that effective precedence explicit without clearing either flag.

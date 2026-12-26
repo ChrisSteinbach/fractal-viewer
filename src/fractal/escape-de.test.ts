@@ -1298,7 +1298,7 @@ describe("the escape-time CHAIN presets", () => {
       expect(f).toBeGreaterThan(0.01);
       expect(f).toBeLessThan(0.3);
     }
-    // main.ts frames a new escape session on the BAILOUT ball, the same ball
+    // A new escape session is framed on the BAILOUT ball, the same ball
     // for every system here, so ball fill is directly how much of the pane a
     // preset opens on — and foldChainBoulder's third link is the one that
     // buys presence. This is the assertion that would have caught the chain
@@ -1480,7 +1480,7 @@ describe("the cross-family gate", () => {
 
   it("stays DISJOINT from analyzeBulbSystem on a lone triplex power", () => {
     // Exactly one of the two gates admits it, and it is the bulb one —
-    // which is what lets main.ts's forward arm read them in sequence.
+    // which is what lets the app's gate read them in sequence.
     const lone = [powerMap(0, "bulb")];
     expect(analyzeBulbSystem(lone).status).toBe("eligible");
     expect(analyzeEscapeSystem(lone).status).toBe("ineligible");

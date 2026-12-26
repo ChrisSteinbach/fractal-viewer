@@ -148,8 +148,8 @@ they say more.
   SUPERSAMPLING rides the loop as `opts.samples`: N FRAMES at N sub-pixel
   offsets (`subPixelSample`), averaged in LINEAR light (averaging bytes
   is the edge-darkening bug) — N frames not N rays, so every per-ray
-  buffer/watchdog bound stays as measured. PROGRESSIVE; main.ts spends the persisted
-  `surface.antialiasSamples` choice (1/2/4/8/16, default 8) on the live
+  buffer/watchdog bound stays as measured. PROGRESSIVE; the persisted
+  `surface.antialiasSamples` choice (1/2/4/8/16, default 8) goes to the live
   SETTLE and Save-PNG, never a preview or offline VIDEO frame; the
   progress row discloses a trailing `antialiasing pass k/N`, silent
   through pass 1. `?surfacesamples=N` (1–64) is a page-load override
@@ -170,10 +170,10 @@ they say more.
   call `device.destroy()` twice. Same shape as `flame-gpu-backend.ts`
   (OPS there, frames here); pinned by `surface-compute.test.ts` over a
   fake device and by `scripts/surface-teardown.verify.mjs` on real
-  Firefox. A session that starts while the last one's preview loop in
-  `main.ts` still unwinds finds that loop taken, so the loop starts the
-  waiting one as it ends. Without that, 11 of 72 fast switches between
-  Surface and exact Glass showed nothing until the finished picture
+  Firefox. A session that starts while the last one's preview loop
+  (`surface-compute-frames.ts`) still unwinds finds that loop taken, so the loop
+  starts the waiting one as it ends. Without that, 11 of 72 fast switches
+  between Surface and exact Glass showed nothing until the finished picture
   (RX 7900 XTX, December 25, 2026).
   THE SESSION IS ONE PLAN, AND THE ONE LIVE RETARGET STAYS INSIDE IT.
   `surfaceComputeSessionPlan(system, settings, limits)` is the pure
@@ -732,7 +732,7 @@ they say more.
   driver down. Tested with a stand-in renderer.
 - `surface-picture-frame.ts` — what that renderer is asked for: every route's
   system and one frame of it, 3D and 4D, from the document alone. What
-  `main.ts` decides over a session's life (which ball is framed, how the clip
+  the app decides over a session's life (which ball is framed, how the clip
   shape is posed, where the slice lies, how deep to look) is decided here in
   one place out of the same parts: `surface-block-frame.ts`,
   `chamber-content.ts`, `balloonMarch`, `adaptiveSurfaceDetail`. The hit

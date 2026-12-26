@@ -187,7 +187,7 @@ through a set of shells is a set of surfaces, and no volume statistic can see
 one. (`scripts/hybrid-chain.harness.ts` section 6, arm (e).)
 
 The blank-frame signal fires off the FIRST completed settle's own hit count
-instead (main.ts's `surfaceBlankNotice`, off BOTH engines' —
+instead (`SurfaceSettle.land`, off BOTH engines' —
 the compute arm counts ray statuses, the WebGL strip arm counts the COVERAGE
 flag its tracer writes into alpha, which is invisible to the user, agrees with
 the compute arm on ground-plane pixels, and is free to read in the full-frame

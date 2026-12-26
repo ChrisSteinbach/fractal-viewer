@@ -1404,8 +1404,8 @@ export function foldChain(): Transform[] {
  * here was `Mandelbox 2 → box fold 1.6 → sphere fold 1.2`, whose silhouette
  * is a far more interesting object — a flat-topped urn with a rim and a
  * waist, no single fold map's shape at any weight. But `buildEscapeDE` pins
- * `boundingRadius` to the BAILOUT ball for every escape system, and main.ts
- * frames a new escape session on exactly that ball, so an object reaching
+ * `boundingRadius` to the BAILOUT ball for every escape system, and a new
+ * escape session is framed on exactly that ball, so an object reaching
  * only ~2.0 of a radius-4 ball opens as a speck a quarter of the pane wide
  * (measured: 2.8% ball fill, ~7% of pixels hit). This chain fills 7.8% and
  * reaches 3.96 — the same presence as {@link mandelboxClassic} — which is

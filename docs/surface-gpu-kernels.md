@@ -128,9 +128,9 @@ programs retain stage 2 unchanged. Nonzero estimator footprint is likewise
 refused until its depth cap accounts for the non-stationary B prefix (the app
 path uses zero).
 
-`main.ts` passes the schedule into analysis and both DE builders, then hands
-the built DE unchanged to either `surface-material*.ts` or
-`SurfaceComputeRenderer`. Engine preference does not change merely because B
+A session's plan (`surface-plan.ts`) passes the schedule into analysis and both
+DE builders, then hands the built DE unchanged to either `surface-material*.ts`
+or `SurfaceComputeRenderer`. Engine preference does not change merely because B
 exists: affine 3D remains naturally GLSL unless another compute preference is
 present, and 4D still prefers compute. A scheduled analysis refusal is
 terminal instead of falling through to a schedule-blind forward core.

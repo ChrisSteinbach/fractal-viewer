@@ -313,10 +313,10 @@ the cathedral starter, a 1920x1057 pane = 2,029,440 rays per settle frame,
 compute engine, 8 samples, camera parked. Firefox was not measured.
 
 THE PROGRESS ROW WAS MISREAD, BY A FACTOR OF EIGHT. Its percentage spans the
-whole supersampled job (`done / total` in `main.ts`, unchanged since the
-removal), so "9.5% at 5 min" meant about three-quarters of pass 1, not a
-tenth of it. Re-measured, the authored pass 1 took 501 s. The gap that
-justified the removal was therefore ~20–25x per settle, not ~190x.
+whole supersampled job (`done / total` in `surface-compute-frames.ts`,
+unchanged since the removal), so "9.5% at 5 min" meant about three-quarters of
+pass 1, not a tenth of it. Re-measured, the authored pass 1 took 501 s. The gap
+that justified the removal was therefore ~20–25x per settle, not ~190x.
 
 At the SHIPPED lit ceiling:
 

@@ -62,7 +62,7 @@ they say more.
   Every WebGL install makes its own tracer active BEFORE placing, because
   the balloon and floor applies dispatch on the active tracer: a 3D install
   that followed a 4D session once packed its floor onto the 4D material,
-  and only main.ts's later re-assertion hid it.
+  and only the session's later re-assertion hid it.
   It deliberately KEEPS the preview governor, the preview cost, the strip
   evidence chain and the fence backlog: consecutive block systems are as
   close as consecutive drag poses, and the invalidation it raises takes the

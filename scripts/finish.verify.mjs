@@ -6,12 +6,12 @@
  *
  * WHAT IT PROVES, and what it deliberately does not. On inverse IFS/lens
  * routes, `Transform.finish` (types.ts) rides the document into
- * `surface-slots.ts`'s gated slot list, which main.ts hands to
+ * `surface-slots.ts`'s gated slot list, which the session hands to
  * `surface-compute.ts`'s `create()` (the WGSL shade entry compiled with
  * `finish: true`, stride-3 shadeMaps) and to `surface-material.ts`'s
  * `SURFACE_FINISH` arm (the `uMapFinishA/B` uniforms over the same emitted
  * BRDF body). Forward escape routes instead take the head transform through
- * main.ts's `escapeSlotFinish()` and hand its one slot to the compute
+ * `surfaceForwardSlot()` and hand its one slot to the compute
  * renderer. A finish that decodes, packs and compiles but never reaches a
  * PIXEL — a uniform never uploaded, a stride the kernel does not read, a
  * define a recompose site dropped — is
@@ -142,11 +142,11 @@
  *
  * THE ENGINE IS SAMPLED AT CAPTURE TIME, NEVER AT A LEG'S FIRST POLL. A
  * compute-preferring session honestly reports engine="webgl" for its
- * opening polls: `surfaceComputeRenderer` (main.ts) stays null for the
- * whole async `SurfaceComputeRenderer.create()` (`beginSurfaceComputeGate`),
+ * opening polls: the session has no renderer for the whole async
+ * `SurfaceComputeRenderer.create()` (surface-session.ts's `awaitRenderer`),
  * and the WebGL tracer is what the pane shows while that device+pipeline
  * build is in flight, so `__surfaceState().engine` reads "webgl" until the
- * gate's `.then()` resolves and "compute" for the rest of the session. An
+ * renderer has come and "compute" for the rest of the session. An
  * earlier version of this script latched the FIRST non-null reading per
  * leg — so a compute arm that traced on WebGPU compute for its entire
  * settle still reported "ran engine=webgl, expected compute", because the
@@ -229,8 +229,8 @@
  * on both legs, even though the console showed
  * "Surface render: WebGPU compute tracer active" and the progress row
  * showed "WebGPU (software)" throughout — the leg had locked its verdict
- * onto its opening poll, taken while `surfaceComputeRenderer` was still
- * null mid-gate.
+ * onto its opening poll, taken while the renderer was still being
+ * created.
  *
  * MEASURED (the escape4 addition, `--scene=escape4 --stage=1 --mode=sw`,
  * 640x360): the fixture completed all eight passes before the stage-1
@@ -319,9 +319,8 @@ const STRUCTURAL_DELTA = 8;
 /** The asserted region: the middle CENTER_FRACTION of the canvas on each
  * axis (see the module doc for why not the whole canvas). */
 const CENTER_FRACTION = 0.7;
-/** The app's supersampling pass count (main.ts's
- * SURFACE_COMPUTE_SETTLE_SAMPLES / scene.ts's SURFACE_STRIP_SETTLE_SAMPLES,
- * the same number by design). Stage SETTLE_SAMPLES is the settled latch. */
+/** The app's supersampling pass count (the Quality slider's default, for both
+ * engines). Stage SETTLE_SAMPLES is the settled latch. */
 const SETTLE_SAMPLES = 8;
 /** After a stage boundary is observed, how long to let the new mean's
  * present land before the stability check: the strip arm re-presents on its
