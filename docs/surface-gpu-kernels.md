@@ -1,10 +1,18 @@
 # Surface GPU kernels (`src/fractal/surface-de-gpu.ts`)
 
-This is the full record behind CLAUDE.md's `surface-de-gpu.ts` bullet under
-`src/fractal/`. CLAUDE.md keeps the rules, the frozen offsets and a
-condensed description of each core; this document keeps the measured
-verdicts, the bench-leg/classifier design, and the historical
-(including refuted) narrative.
+See [the module index](modules/fractal-surface-gpu.md) for the emitters,
+parameter packers and frozen offsets. The public entry point and options
+remain in the same import. A single dispatch selects the distance and
+hit functions together so they cannot come from different families.
+
+The split was checked against the previous generator in all three modes.
+The original 957 digest cases stayed unchanged. The two sphere-inversion
+cores add 174 cases recorded from that same generator. A separate seeded
+comparison matched 7,543 shader strings and 11,957 refusals. Running the
+original and split implementations on the same calls from 19 test files
+also matched 3,110 kernel and seed results and 1,356 packing and map writes,
+including refusals. The digest suite and the per-family wire tests remain
+the repeatable checks.
 
 ## Overview
 
