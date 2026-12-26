@@ -465,10 +465,25 @@ paths find or miss, so walls look blotchy until the view rests.
 **Clips** are drawn from the same kind of cells, but nothing in them depends on
 how fast the computer is: 8 camera positions a pixel, 1,024 paths a cell, 64
 cells from top to bottom, 64 shadow rays. They take over no light from the
-pictures before them. The panel says how long a clip will take before it is
-asked for, from the last finished picture: a frame of a camera move is taken to
-need 0.3 of its time, and one of a turning shape 0.5. MEASURED on an RX 7900 XTX
-at 800 x 500, in ms:
+pictures before the clip. Within the clip, an orbit reuses lighting. The
+panel estimates a camera move at 30% of the last finished picture, capped at
+its measured copy plus view time when available. A turning shape still uses
+50%, as do timeline estimates that can include changes to the shape.
+
+On an RX 7900 XTX at 1280 × 720, a two-second clip at 10 fps took the following
+times per frame including export overhead. The cap helps where lamps dominate
+the still. It leaves the other estimates alone. All times are in milliseconds.
+
+| Scene               | Still | Copy | View | Light | Clip | Estimate |
+| ------------------- | ----: | ---: | ---: | ----: | ---: | -------: |
+| Menger Cathedral    |  2928 |  194 |  222 |  2229 |  426 |      416 |
+| Balloon Cavern      |  2084 |  197 |  296 |  1308 |  452 |      493 |
+| Porcelain Lace      |  1140 |  192 |  466 |   144 |  201 |      342 |
+| Metal Studio        |   991 |  140 |  255 |   351 |  141 |      297 |
+| Porcelain Bowl (4D) |  1398 |  194 |  563 |   346 |  480 |      699 |
+| Copper Stars (4D)   |  2825 |  192 |  842 |  1433 | 1409 |     1413 |
+
+Earlier measurements on an RX 7900 XTX at 800 x 500, in ms
 
 | All presets       | Quickest | A quarter within | Half within | Three quarters | Slowest |
 | ----------------- | -------: | ---------------: | ----------: | -------------: | ------: |
