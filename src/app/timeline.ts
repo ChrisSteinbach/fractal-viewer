@@ -519,7 +519,7 @@ export class TimelineStore {
    * `mode`, both timings, and its place in the sequence — exactly as it was.
    * `SceneCollection.setThumbnail`'s twin, for the same reason: a
    * 📍 Add keyframe taken during a flame/solid/surface render's first-frame
-   * gap files a POINT-CLOUD picture under that render's tag, and main.ts
+   * gap files a POINT-CLOUD picture under that render's tag, and thumbnail-patch.ts
    * re-photographs the step once the render's own first frame lands (see
    * `thumbnail-patch.ts` for the correction and its invalidation rule). A
    * correction addresses the step in place — re-adding it would append a

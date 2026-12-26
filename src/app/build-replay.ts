@@ -8,7 +8,7 @@
  * drawn. This module owns none of the drawing: like `camera-tween.ts`'s
  * `CameraTween` tracks a camera glide without touching Three.js, `BuildReplay`
  * just tracks which `N` ("revealed") and which phase of the story should be
- * showing at the current clock reading. main.ts/scene.ts (wired up
+ * showing at the current clock reading. build-showcase.ts/scene.ts (wired up
  * separately from this module) are expected to call {@link
  * BuildReplay.start} when the user opens the replay, poll {@link
  * BuildReplay.frame} once per animation frame to learn how many leading
@@ -43,7 +43,7 @@
  *     per step, clamped to [{@link SPOTLIGHT_STEP_MIN_MS}, {@link
  *     SPOTLIGHT_STEP_MAX_MS}] — small systems hit the ceiling and come in
  *     under the tour budget; big ones hold the floor per step (running a
- *     little over budget) rather than strobing. The wiring in main.ts (not
+ *     little over budget) rather than strobing. The wiring in build-showcase.ts (not
  *     this module — this module owns timing/phase only, no drawing) dims
  *     every other map's points (by {@link SPOTLIGHT_DIM}) and emphasizes
  *     the spotlighted map's guide box, so each map's landings are seen to
@@ -278,7 +278,7 @@ export class BuildReplay {
 
     if (elapsed < hopMs + accreteMs + spotlightMs) {
       // One base map at a time gets the spotlight (see the module doc for
-      // the rationale). The whole cloud stays revealed underneath — main.ts
+      // the rationale). The whole cloud stays revealed underneath — build-showcase.ts
       // dims the OTHER maps' colors rather than hiding points.
       const step = Math.min(
         spotlightSteps - 1,

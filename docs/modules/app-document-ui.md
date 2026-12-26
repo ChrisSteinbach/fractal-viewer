@@ -295,6 +295,11 @@ they say more.
   Because a keyframe's document can now change under its id,
   `setThumbnail(id, picture, holding)` patches only a step that still
   holds the document a late correction was taken of. Pure, tested.
+- `timeline-editor.ts` handles panel edits and captures the document,
+  camera, 4D pose, renderer and current thumbnail for Add and Replace.
+  A row gains Replace only after a successful load. Changes stop playback
+  before editing and refresh the duration, forecasts and clip notes together.
+  Late thumbnail corrections use `thumbnail-patch.ts`. Tested.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
   start, catch-up fires only LATEST due leg, but always the first leg first (a
   first keyframe without a hold used to be skipped). `hold()`/`resume()` suspend for

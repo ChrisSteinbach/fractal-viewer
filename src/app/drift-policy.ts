@@ -8,7 +8,7 @@
  *
  * `DriftShow` (drift.ts) is deliberately just a clock deadline — it knows
  * WHEN a leg is due, nothing about what a leg does or what ends the show.
- * A leg itself, on the other hand, is a real replace-load: main.ts's
+ * A leg itself, on the other hand, is a real replace-load: the
  * leg launchers flow through the exact same applyEdit / applyDecodedSnapshot
  * chokepoints that implement "any user edit stops the show" (the drift
  * show's stop-on-edit rule). Without a guard, every leg would stop the show it
@@ -28,12 +28,12 @@
  *   where an emptied collection's show kept polling forever, toggle lit,
  *   because its own stop call no-op'd.
  *
- * What this module is NOT: it decides neither WHAT a leg does (main.ts's
+ * What this module is NOT: it decides neither WHAT a leg does (the
  * leg launchers roll the surprise, play the next saved scene, or fire a
  * timeline keyframe) nor WHEN legs come due (the caller polls its show's
  * `frame` and calls {@link advance} on true), and it stays out of the
  * hold/resume choreography a collection show runs around converging renders
- * — main.ts drives `DriftShow.hold`/`resumeAfter` directly. Which app
+ * — drift-playback.ts drives `DriftShow.hold`/`resumeAfter` directly. Which app
  * actions count as "the user reached in" (and which of those toast) is
  * likewise the call sites' business; see the wiring in main.ts. Pure policy
  * over injected effects, like edit-session.ts.

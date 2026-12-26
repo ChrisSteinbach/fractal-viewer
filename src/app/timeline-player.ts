@@ -1,6 +1,6 @@
 /**
  * The timeline's playback clock: a pure state machine that tells
- * main.ts WHEN to launch each leg of a `timeline.ts` run — "leg i" meaning
+ * timeline-playback.ts WHEN to launch each leg of a `timeline.ts` run — "leg i" meaning
  * "start morphing into step i now" — and when the whole run has finished.
  * Where `drift.ts`'s `DriftShow` is the ambient, unending show, this is its
  * directed, FINITE counterpart: a `TimelineStore`'s steps, played back once
@@ -106,7 +106,7 @@
  *
  * No DOM, no Three.js, no timers of its own — like its siblings, it reads
  * no clock itself, only the injected `now`. It doesn't know what a leg DOES
- * (main.ts decides: pull the step's `encoded` scene, seed a `MorphTween`
+ * (timeline-playback.ts decides: pull the step's `encoded` scene, seed a `MorphTween`
  * via `timeline.ts`'s `legSeed`, maybe feed a video encoder) and has no
  * opinion on reduced motion — entirely the caller's policy, same stance as
  * `morph-tween.ts` and `drift.ts`.

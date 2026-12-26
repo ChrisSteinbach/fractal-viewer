@@ -1,7 +1,7 @@
 /**
  * The DIP: how a continuous-motion timeline leg that cannot morph in place
  * crosses from its departure to its arrival. Pure clock, no DOM or
- * Three.js. `main.ts` drives it and `scene.ts` paints what it says.
+ * Three.js. `timeline-playback.ts` drives it and `scene.ts` paints what it says.
  *
  * A Surface or Flame block leg the block player refuses (an admission
  * refusal: a mirror flip, a floor or balloon at one end only, a different

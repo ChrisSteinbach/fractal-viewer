@@ -43,7 +43,7 @@
  *
  * ## Held legs: dwells that end on a SIGNAL, not a clock
  *
- * The collection-sourced show (main.ts's gallery slideshow) can display each
+ * The collection-sourced show (drift-playback.ts's gallery slideshow) can display each
  * item as a converging flame/solid render, and "how long until this item is
  * worth departing from" is then not a duration this module could know — it's
  * "the render met its iteration budget". {@link DriftShow.hold} covers that:

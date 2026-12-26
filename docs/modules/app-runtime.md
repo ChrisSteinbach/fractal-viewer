@@ -241,9 +241,12 @@ they say more.
   they were. Tested.
 - `build-replay.ts` — "Watch it build" replay: timing/phase state machine
   (hop -> accrete -> spotlight -> done) revealing the cloud in generation
-  order. Spotlight tours base maps one at a time. main.ts overlays a
-  temporary showcase (By Transform color, guides visible, auto-orbit).
-  Pure, tested, injected clock.
+  order. Spotlight tours base maps one at a time. Pure, tested, injected clock.
+- `build-showcase.ts` owns the temporary colors, guides, panel and motion
+  during Watch it build. Restart keeps the first panel state. An edit or
+  the last caption restores the view that started the replay, including
+  any new motion choice. Reduced motion skips the automatic orbit or tumble.
+  Tested in 3D and 4D.
 - `panel-inset.ts` — how far the view gives way to the open panel on a wide
   screen, and the glide there and back, as long on every computer. Nothing while
   a frame-exact clip is made, which is a saved picture; it gets there and back
@@ -304,6 +307,11 @@ they say more.
   A renderer that does not open says why for as long as an Undo offer stands
   (`refuseRenderer`), and names the link when that is what asked: its visitor
   pressed nothing. In the browser: `scripts/shared-link.verify.mjs`.
+- `still-export.ts` owns Save PNG in 3D and 4D. A single save reserves
+  the button while a stopped motion clip finishes writing and releases the
+  canvas and Surface tracer. The tracer can draw during the first-frame wait.
+  A recorder keeps the view moving and pins the capture scale at 1×.
+  Tests cover this handoff, the mode choices and cleanup on failure.
   SAVE-PNG'S ARM IS THE RENDER MODE'S, FULL STOP: a render that has not
   produced its picture yet is WAITED for behind the export
   modal (`planPngExport`'s `awaitReady`, disclosed and cancellable), never
@@ -481,7 +489,7 @@ they say more.
   five call sites that could each forget one.
 - `thumbnail-patch.ts` — the pending late thumbnail corrections, pure
   and session-only. A ★ Save to collection or 📍 Add
-  keyframe taken during a flame or solid session's STARTUP GAP files an
+  keyframe taken during a renderer's STARTUP GAP files an
   entry tagged with that render mode carrying a POINT-CLOUD picture; the
   entry is right (it re-enters the tracer on load), only its picture
   disagrees with its glyph. A thumbnail must be INSTANT — blocking the
@@ -496,7 +504,9 @@ they say more.
   ride the encoded document, so a manual orbit or rotor/slice change
   invalidates too — the conservative direction. Flat Solid's live
   auto-orbit can invalidate such a correction exactly like a manual camera
-  turn; frozen Flame and parked Surface do not advance it.
+  turn. Frozen Flame and parked Surface do not advance it. The two stores
+  share one capture per first frame. Glass drawn by Surface reads Surface's
+  image and keeps the Glass tag. Tested with the timeline editor.
 - `four-d-view.ts` — the session-owned live 4D view container. `FourDPose`
   snapshots rotor + slice as Saved-view framing; auto-motion on/off is a
   browser preference and speed is session-only. During non-flat Flame/Solid,
@@ -663,7 +673,8 @@ they say more.
   and the pane must be back beside the panel.
 - `clip-notes.ts` — how long a clip or a Timeline with real light in it will
   take, said before it is asked for: from the last finished picture, and what a
-  clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`). While it runs, every
+  clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`). A camera move also
+  accounts for lighting it can reuse (`docs/surface-real-light.md`). Every
   export says how much is left. Pure, tested.
 - `isolation-handoff.ts` — the session-only sessionStorage bridge
   carrying `renderMode`, whether Surface still has to frame the object, and
