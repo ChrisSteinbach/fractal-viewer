@@ -568,7 +568,7 @@ export function voxelWorkerEventTransferBuffers(
  * One solid render's worker-side session: owns the voxel grid, the OOM
  * guard, and the throttled texture packing. One instance per worker; the
  * main thread gets a fresh session by terminating the worker and spinning up
- * a new one (see `main.ts`), so — like the flame session — there is no
+ * a new one (see `solid-session.ts`), so — like the flame session — there is no
  * `cancel` command: `Worker.terminate()` is the only thing that actually
  * stops an in-flight chunk.
  */

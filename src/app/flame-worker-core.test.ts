@@ -314,7 +314,7 @@ function sharedFrameEvents(
   return events.filter((e) => e.type === "sharedFrame");
 }
 
-/** Two real SAB-backed frame slots, exactly as main.ts allocates them (Node
+/** Two real SAB-backed frame slots, exactly as flame-session.ts allocates them (Node
  * exposes SharedArrayBuffer unconditionally — no isolation needed here). */
 function makeSharedFrames(
   width: number,
@@ -1157,7 +1157,7 @@ describe("flameAccumBudgetBuckets", () => {
 describe("FlameWorkerSession proactive supersample budget", () => {
   it("clamps against the start command's own budget when it carries one", () => {
     // Same 10x10 @ 3x geometry as the deps-budget test below, but the budget
-    // rides in the start command — the path main.ts actually uses.
+    // rides in the start command — the path flame-session.ts actually uses.
     // Without it, the built-in floor (millions of buckets) would clamp nothing.
     const { session, events, scheduler } = harness();
     session.handle(
@@ -2269,7 +2269,7 @@ describe("FlameWorkerSession shared-frame transport", () => {
     shared.scheduler.drain();
     const note = sharedFrameEvents(shared.events).at(-1)!;
 
-    // Reconstruct exactly what main.ts's presentSharedFrame does: a view
+    // Reconstruct exactly what flame-session.ts's presentSharedFrame does: a view
     // over the shared buckets plus the notified maxHits and hitMass,
     // tone-mapped with the same (start-command) params the transfer-mode
     // worker used.
@@ -2540,7 +2540,7 @@ describe("FlameWorkerSession GPU accumulation backend", () => {
     ]);
 
     // The signal precedes the CPU backend event, so the host has the reason
-    // in hand when the backend note arrives (main.ts's CPU-note annotation).
+    // in hand when the backend note arrives (flame-session.ts's CPU-note annotation).
     const firstBackend = events.findIndex((e) => e.type === "backend");
     const firstUnavailable = events.findIndex(
       (e) => e.type === "gpuUnavailable",

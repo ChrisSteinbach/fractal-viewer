@@ -18,7 +18,7 @@ they say more.
   (`AUTO_BACKGROUND_TUNING` pins the curve; legacy/no-gradient palettes
   keep dark), `state.ts`'s `activeScenePalette`/`resolveSceneBackground`
   pick the tracked palette per render mode (coarse on purpose), and
-  main.ts's `trackAutoBackground` re-derives on palette edits and
+  scene-backdrop.ts's `trackAutoBackground` re-derives on palette edits and
   render-mode landings — persisted as the MODE alone, never baked colors.
   `"flame"` selects a transient, low-budget 2D echo generated from the
   current system; only that mode id persists, never its bitmap, seed, blur,

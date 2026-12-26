@@ -1,29 +1,21 @@
+import { createSceneBackdrop } from "./scene-backdrop";
+import { createFlameSession } from "./flame-session";
+import { createSolidSession } from "./solid-session";
+import { createGlassSession } from "./glass-session";
+import { createWorkerHost } from "./worker-host";
+import { flameNotesSuffix } from "./scene-library";
 import { createSceneAssets } from "./scene-assets";
 import { createSceneLibrary } from "./scene-library";
 import { createSceneRestore } from "./scene-restore";
 import { createSceneNavigation } from "./scene-navigation";
-import {
-  GlassCompute,
-  glassQuality,
-  glassShapeKey,
-  type GlassPicture,
-  type GlassResult,
-} from "./glass-compute";
-import { glassGrid, type GlassPose } from "../fractal/glass";
-import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
-import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../fractal/glass-core";
-import {
-  GLASS_WEBGPU_REASON,
-  GlassView,
-  glassDocumentRefusal,
-  glassRaster,
-} from "./glass-view";
+import { GlassCompute } from "./glass-compute";
+import { glassCoreZoom } from "../fractal/glass-core";
 import {
   isFlatTransform,
   symmetryIsNonFlat,
   toTransform4,
 } from "../fractal/affine4";
-import { rotatedW, wSupport } from "./rotor4";
+import { wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AUTO_ORBIT_RATE } from "./block-motion";
@@ -37,11 +29,6 @@ import type { FloorPentagrid } from "../fractal/pentagrid-floor";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
-  fourDWorkerViewNeedsRebuild,
-  sameFourDWorkerView,
-  type FourDWorkerView,
-} from "./four-d-worker-view";
-import {
   buildColors,
   buildColors4,
   fourDColorNeedsAttribute,
@@ -49,16 +36,9 @@ import {
 } from "../fractal/color";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
-import {
-  isResolvedLatticeTiling,
-  isLatticeTilingSpec,
-} from "../fractal/tiling";
+import { isLatticeTilingSpec } from "../fractal/tiling";
 import { type ResolvedLatticePresentation } from "../fractal/lattice-march";
 import { emitterOnlySurfaceBandRefusal } from "../fractal/surface-de";
-import {
-  resolveSolidTilingSession,
-  type SolidTilingSessionResolution,
-} from "../fractal/solid-tiling-session";
 import {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
@@ -89,7 +69,6 @@ import {
 import { LegForecasts } from "./leg-forecasts";
 import { FocusPicker, type FocusView } from "./focus-picker";
 import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
-import { nextGlassPicture, nextGlassRung } from "./glass-schedule";
 import { FOCUS_HINTS } from "./surface-focus-controls";
 import { SurfacePictures } from "./surface-picture";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
@@ -115,25 +94,9 @@ import {
 } from "./transform-edit-effects";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
-import {
-  DEFAULT_FLAME_BALLOON_ECHO_WEIGHT,
-  DEFAULT_GAMMA_THRESHOLD,
-  tonemapFlame,
-  viewFlameHistogram,
-} from "../fractal/flame";
+import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
 import type { FlameBalloonEcho } from "../fractal/flame";
-import { flameAccumBudgetBuckets } from "./flame-worker-core";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
-import type { SharedFrameBuffers } from "./flame-worker-core";
-import {
-  FlameBackdropGenerator,
-  FlameBackdropViewRefresh,
-  type FlameBackdropImage,
-} from "./flame-backdrop-generator";
-import type { RenderSessionHandle } from "./render-session";
-import type { FlameTilingOutcome } from "./point-tiling-outcome";
-import { voxelAccumBudgetBytes } from "./voxel-worker-core";
-import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-core";
 import { CloudGenerator } from "./cloud-generator";
 import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
@@ -225,25 +188,12 @@ import {
   hydrateSceneCustomMeshes,
 } from "./custom-mesh-hydrator";
 import { createExportProgress } from "./export-progress";
-import {
-  createStillExport,
-  nextPaint,
-  type PngExportPlan,
-} from "./still-export";
+import { createStillExport, nextPaint } from "./still-export";
 import { createExportWait } from "./export-wait";
-import {
-  beginSampledSolidStatus,
-  endSampledSolidStatus,
-  progressSampledSolidStatus,
-  resolveSampledSolidResolution,
-  restartSampledSolidStatus,
-  sampledSolidStatusText,
-  type SampledSolidStatus,
-} from "./solid-render-status";
+import { sampledSolidStatusText } from "./solid-render-status";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { ViewPose } from "./history";
 import { OpenedLink } from "./opened-link";
-import { RenderSession } from "./render-session";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
 import { ClipNotes } from "./clip-notes";
@@ -264,9 +214,6 @@ import {
   MIN_BALLOON_RADIUS,
   removeTransform,
   resolveBalloonPalette,
-  resolveFloorPaletteAlbedo,
-  resolveFlameBackdropPalette,
-  resolveSceneBackground,
   selectTransform,
   setBalloonEcho,
   setBalloonRadius,
@@ -320,7 +267,7 @@ import {
   updateViewerPrefs,
 } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
-import { decodeFlameFile, encodeFlameFile } from "./flame-file";
+import { encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import { MorphBudget } from "./morph-budget";
 import type { Bounds, Transform, Vec3, Vec4 } from "../fractal/types";
@@ -331,12 +278,6 @@ import {
 } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { MorphTween, MORPH_TWEEN_MS, type MorphSample } from "./morph-tween";
-import {
-  BackgroundTween,
-  backgroundGradientsEqual,
-  resolveBackground,
-} from "./background";
-import type { BackgroundGradient } from "./background";
 import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
 import { createTimelineEditor } from "./timeline-editor";
 import { TimelinePlayer } from "./timeline-player";
@@ -376,12 +317,6 @@ function showUpdateBanner(acceptUpdate: () => void): void {
   dismiss.onclick = () => banner.classList.add("hidden");
   banner.classList.remove("hidden");
 }
-
-// User-facing note for a runtime accumulate failure, shared by the
-// flame and solid worker "error" handlers. Distinct from showRenderError's
-// default "try reloading" hint: a reload won't reliably fix a compute fault,
-// so this just states what happened rather than over-promising.
-const RENDER_ACCUMULATE_ERROR = "Render failed — returning to the explorer.";
 
 /**
  * Small dismissible notice (top-center, so it never overlaps the bottom-
@@ -708,20 +643,6 @@ async function main(): Promise<void> {
     return state.renderMode === "glass" && surfaceSession.mode !== "glass";
   }
 
-  let glassDoorState: AppState | undefined;
-  let glassDoorReason: string | null = null;
-
-  function refreshGlassEligibility(): string | null {
-    if (glassDoorState !== state) {
-      glassDoorState = state;
-      glassDoorReason = glassDocumentRefusal(state);
-    }
-    const exact = glassUsesExactSpheres(state.sphereInversion);
-    const available = webgpu.card && (!exact || webgpu.available);
-    const reason = available ? glassDoorReason : GLASS_WEBGPU_REASON;
-    ui.glass.setEligibility(reason);
-    return reason;
-  }
   installColorPickerAnchor(document);
   installColorPicker(document);
   // Editing-workspace chrome, not document state: switching it never enters
@@ -1083,48 +1004,6 @@ async function main(): Promise<void> {
     return loadHints.takeSeed() ?? Math.floor(Math.random() * 0xffffffff);
   }
 
-  // Transform Color edits re-enter Flame/Solid to rebuild only the consumed
-  // palette lanes. These one-shot overrides keep the stochastic orbit fixed,
-  // so a color comparison does not silently become a new sampled object.
-  let flameSeedOverride: number | null = null;
-  let solidSeedOverride: number | null = null;
-  let activeFlameSeed: number | null = null;
-  let activeSolidSeed: number | null = null;
-  let activeFlameNonFlat = false;
-  let activeSolidNonFlat = false;
-  /** The last settled 4D endpoint posted to the active Solid worker. Main
-   * keeps this tiny mirror so it can close the capture/display gate BEFORE a
-   * changed endpoint crosses the asynchronous worker boundary, while an
-   * unchanged commit remains a true no-op and cannot strand that gate shut. */
-  let activeSolidWorkerView: FourDWorkerView | null = null;
-  /** Geometry frame actually seeded into the active 4D Solid worker. A
-   * tiling-only replacement retains it when the new block is off/refused, so
-   * the visible rotor/slice cannot jump back to a stale canonical subset. */
-  let activeSolidGeometryFrame: {
-    center: Vec4;
-    halfExtents: Vec4;
-    boxCenter: Vec4;
-    invWAmp: number;
-    carrierRadius: number | null;
-  } | null = null;
-  let retainSolidGeometryFrameOnNextEntry = false;
-  /** Revision expected on generation-bearing events from the active Solid
-   * worker. Undefined is the entry view; settled endpoint posts increment it. */
-  let activeSolidViewRevision: number | undefined;
-  // Runtime-only sampled Solid identity/resolution/convergence. Every UI,
-  // capture, collection and timeline disclosure reads snapshots of this one
-  // model rather than rebuilding labels from worker events independently.
-  let sampledSolidStatus: SampledSolidStatus = beginSampledSolidStatus(
-    state.solid.resolution,
-    state.solid.iterations,
-  );
-
-  function publishSampledSolidStatus(next: SampledSolidStatus): void {
-    sampledSolidStatus = next;
-    ui.setSampledSolidStatus(next);
-    timelineClip.solidWorks();
-  }
-
   // The session-owned live 4D VIEW state: the accumulated rotor (tumble ticks and
   // Shift-drag/Shift-wheel deltas all compose into it), the tumble
   // pause/speed, and the soft w-slice. Reset to a fresh-visit baseline by
@@ -1310,105 +1189,35 @@ async function main(): Promise<void> {
   // requests is interpolated, sampled once per frame by animate()
   // (morph-tween.ts holds the timing/chaining; morph.ts the interpolation).
   const morphTween = new MorphTween();
-  // The backdrop's own replace-load crossfade — the fourth motion
-  // beside the system morph, camera glide and 4D rotor glide, armed by
-  // applyDecodedSnapshot's morph path and polled in tickLogic. Display-only,
-  // like the morph above: the document becomes the target immediately; only
-  // the scene's live backdrop interpolates.
-  const backgroundTween = new BackgroundTween();
-  // The backdrop currently ON SCREEN — the crossfade's `from` endpoint, so
-  // every push must go through pushBackground (the one owner) or the next
-  // leg's fade would start from a stale pair. Starts at the scene's own
-  // construction default (dark); boot syncs it to the restored document.
-  let liveBackground: BackgroundGradient = resolveBackground({ mode: "dark" });
-  let liveBackgroundSource: "gradient" | "flame" = "gradient";
-  // Whether the last refresh saw a sphere-inversion block, so a block's
-  // arrival or removal re-applies a flame backdrop exactly once
-  // (syncSphereInversionModes).
-  let backdropSphereInversionPresent = false;
-  // A replace-load involving the generated source holds whatever is already
-  // visible until the terminal cloud lands. The decorative worker is
-  // suspended for that whole interval, so morph intermediates never spend a
-  // million-iteration render or flash a source belonging to neither endpoint.
-  let backgroundMorphHeld = false;
-  function pushBackground(stops: BackgroundGradient): void {
-    liveBackground = stops;
-    liveBackgroundSource = "gradient";
-    // The shape always reads the CURRENT document's — a crossfade
-    // interpolates only the colors (background.ts's BackgroundTween doc), so
-    // the shape pops to the target's at the leg's first pushBackground call,
-    // exactly like every other caller.
-    scene.setBackground(stops, state.background.shape ?? "linear");
-    syncFloorPaletteTie();
-  }
-  /** The presentation floors' palette tie: push each floor's albedo — the
-   * CURRENT backdrop's palette derives it for that floor's neutral grey,
-   * and only while the floor's own `floorPaletteTie` intent is authored
-   * (resolveFloorPaletteAlbedo reads liveBackgroundSource, so a delivered
-   * Flame echo image ties to its own palette, an "auto" gradient to the
-   * active render's, everything else unties). Value-guarded in the scene,
-   * so calling it beside every push and re-derive costs nothing. */
-  function syncFloorPaletteTie(): void {
-    scene.setFloorPaletteAlbedo(
-      "solid",
-      resolveFloorPaletteAlbedo(state, liveBackgroundSource, "solid"),
-    );
-    scene.setFloorPaletteAlbedo(
-      "surface",
-      resolveFloorPaletteAlbedo(state, liveBackgroundSource, "surface"),
-    );
-  }
-  /** Snap the scene to the CURRENT document's backdrop, discarding any
-   * in-flight crossfade — control edits and non-morph loads land instantly.
-   * Resolves through resolveSceneBackground so `"auto"` derives from the
-   * active render's palette. */
-  function applyBackgroundNow(): void {
-    backgroundTween.cancel();
-    backgroundMorphHeld = false;
-    if (state.background.mode === "flame" && !state.sphereInversion) {
-      flameBackdropGenerator.resume();
-      // Keep a previously delivered flame image in place while its refresh is
-      // off-thread. The first entry has no image, so it shows the explicit dark
-      // placeholder until the worker lands.
-      if (liveBackgroundSource !== "flame") {
-        pushBackground(resolveSceneBackground(state));
-      }
-      requestFlameBackdrop();
-      return;
-    }
-    flameBackdropGenerator.suspend();
-    pushBackground(resolveSceneBackground(state));
-  }
-  /**
-   * The `"auto"` backdrop's live tracking: re-derive and push when
-   * the palette it follows may have moved — palette select edits, gradient
-   * editor drags, render-mode switches. A no-op for the static modes, and
-   * value-guarded so an edit to an INACTIVE render's palette (or one that
-   * resolves to the same stops) touches nothing. While a replace-load
-   * crossfade is in flight the tween owns the display — its final sample
-   * re-enters here (tickLogic), so a render-mode switch landing mid-fade
-   * still settles on the right derivation.
-   */
-  function trackAutoBackground(): void {
-    // The floor tie rides every re-derive BEFORE the mode early-returns —
-    // a palette edit under a delivered Flame image (the mode's own palette
-    // select, a custom-gradient drag), a render-mode switch under "auto",
-    // and the auto→static clears all move it, though none of them may reach
-    // a pushBackground below.
-    syncFloorPaletteTie();
-    if (state.background.mode === "flame") {
-      if (!backgroundTween.active() && !backgroundMorphHeld) {
-        requestFlameBackdrop();
-      }
-      return;
-    }
-    if (state.background.mode !== "auto") return;
-    if (backgroundTween.active()) return;
-    const target = resolveSceneBackground(state);
-    if (!backgroundGradientsEqual(liveBackground, target)) {
-      pushBackground(target);
-    }
-  }
+  const workerSnapshot = {
+    currentDocument,
+    customMeshWires,
+    fourDRenderSnapshot,
+  };
+  const backdrop = createSceneBackdrop({
+    scene,
+    fourDView,
+    morphTween,
+    liveSliceCenter,
+    prefersReducedMotion,
+    nowMs,
+    ...workerSnapshot,
+    get state() {
+      return state;
+    },
+    get viewIs4D() {
+      return viewIs4D;
+    },
+  });
+  const {
+    applyBackgroundNow,
+    trackAutoBackground,
+    requestFlameBackdrop,
+    finishBackgroundMorphHold,
+    startBackgroundMorph,
+    followFlameBackdropFrame,
+    settleFlameBackdropView,
+  } = backdrop;
   // The camera-fit flag the suppressed replace-load regenerate would have
   // carried, remembered for the morph's terminal sample (whose request is the
   // real replaced one). Overwritten — not OR-merged — by a chained restart:
@@ -1512,8 +1321,8 @@ async function main(): Promise<void> {
     doc: () => state,
     now: nowMs,
     session: {
-      seed: () => activeFlameSeed,
-      is4D: () => activeFlameNonFlat,
+      seed: () => flame.seed,
+      is4D: () => flame.nonFlat,
       post: (command) => flameSession.post(command),
       view4: fourDWorkerView,
     },
@@ -1624,7 +1433,7 @@ async function main(): Promise<void> {
       // The last thing: the canvas holds its picture for this task only.
       tickRender(now, true);
     },
-    solidStatus: () => sampledSolidStatusText(sampledSolidStatus),
+    solidStatus: () => sampledSolidStatusText(solid.status),
   });
 
   const motionClip: MotionClip = new MotionClip({
@@ -1705,24 +1514,13 @@ async function main(): Promise<void> {
   /** Whether what the renderer on screen draws is 4D. */
   function renderIs4D(): boolean {
     if (surfaceActive()) return surfaceSession.facts.is4D;
-    if (state.renderMode === "solid") return activeSolidNonFlat;
-    return activeFlameNonFlat;
+    if (state.renderMode === "solid") return solid.nonFlat;
+    return flame.nonFlat;
   }
 
   /** The camera goes around a flat scene for so many seconds. */
   function circleCamera(seconds: number): void {
     orbit.spherical.theta -= seconds * AUTO_ORBIT_RATE * autoOrbitSpeed;
-  }
-
-  /** Glass has what it needs to draw this frame of a clip, and has drawn it. */
-  async function settleGlass(now: number): Promise<void> {
-    const flight = glassFlight;
-    if (!flight) return;
-    await flight.ready.catch(() => undefined);
-    await flight.drawing;
-    if (flight !== glassFlight) return;
-    tickGlass(now, false, true);
-    await flight.drawing;
   }
 
   /** For legs that are judged on this page. */
@@ -1793,7 +1591,7 @@ async function main(): Promise<void> {
     thumbnails,
     encoded: () => encodeScene(currentDocument()),
     mode: () => state.renderMode,
-    solidStatus: () => sampledSolidStatus,
+    solidStatus: () => solid.status,
     stopShows,
     loadEncodedScene: (encoded) => loadEncodedScene(encoded),
     armMode: (mode) => loadHints.armMode(mode),
@@ -2416,9 +2214,9 @@ async function main(): Promise<void> {
     if (target !== null) {
       enterLoadedRenderMode(target, !request.fit, readyMade);
     }
-    if (backgroundMorphHeld && request.replaced) {
+    if (backdrop.held && request.replaced) {
       finishBackgroundMorphHold();
-    } else if (!backgroundMorphHeld && state.background.mode === "flame") {
+    } else if (!backdrop.held && state.background.mode === "flame") {
       // Ordinary geometry regeneration: the image follows the cloud only
       // after that cloud actually lands, never at slider-request time.
       requestFlameBackdrop();
@@ -2702,299 +2500,6 @@ async function main(): Promise<void> {
   scene.canvas.addEventListener("wheel", cancelTween, cancelTweenOptions);
   scene.canvas.addEventListener("touchstart", cancelTween, cancelTweenOptions);
 
-  // Flame render session: a dedicated Worker owns the supersampled
-  // accumulation, the OOM guard, the throttled downsample, and (in transfer
-  // mode) the tone-map (see flame-worker-core.ts) — this is thin glue that
-  // spins one up per render and forwards UI events as messages. When the page
-  // is cross-origin isolated (natively in dev via vite's server headers; in
-  // production via the COOP/COEP-injecting service worker in sw/sw.ts, since
-  // GitHub Pages cannot send those headers itself), the render upgrades to a
-  // SharedArrayBuffer transport: the worker downsamples into shared
-  // display-resolution buckets and THIS thread tone-maps a live view of them
-  // (see presentSharedFrame), so exposure/gamma/vibrancy changes land
-  // instantly with no worker round trip and nothing per-tick crosses but a
-  // few scalars. Without isolation it falls back to the postMessage transfer
-  // of a tone-mapped image. Either way the big oversampled accumulator never
-  // leaves the worker. The shared-transport session: the two SAB-backed frame
-  // slots this side allocated for the current render, plus which slot the
-  // worker most recently told us to read (and its two scalars — maxHits, an
-  // instrument, and hitMass, the sum of the slot's hits, which is the one
-  // tonemapFlame input that isn't in the shared arrays: the tone-map's mean
-  // deposited density normalizer). null whenever the
-  // current render runs in transfer mode (not isolated, or the slots failed
-  // to allocate).
-  interface FlameSharedSession {
-    frames: [SharedFrameBuffers, SharedFrameBuffers];
-    width: number;
-    height: number;
-    last: { slot: number; maxHits: number; hitMass: number } | null;
-  }
-  let flameShared: FlameSharedSession | null = null;
-  // What the CURRENT flame session actually accumulates at, i.e. what a
-  // Save-PNG from it will actually be. Not the same number as
-  // `scene.flameRenderSize(state.exportScale)`: `start` below shrinks that
-  // target until the histogram fits the accumulator memory budget, and it is
-  // the shrunken canvas the export composites. null between sessions.
-  let flameRenderDims: { width: number; height: number } | null = null;
-
-  // Why the CURRENT render's worker gave up on GPU (null while it hasn't):
-  // remembered from the `gpuUnavailable` event so the subsequent `backend`
-  // event's CPU note can say WHY it reads "CPU accumulation" — the absence of
-  // that why is what made field reports of this flakiness undiagnosable.
-  // Cleared by `clearNotes` on every fresh session start.
-  let flameGpuUnavailableReason: "no-webgpu" | "error" | null = null;
-  // A tiling edit replaces the worker, but it must not turn a device already
-  // proven unavailable into another expensive GPU probe. Generic Flame entry
-  // and non-tiling restarts retain the historical fresh-attempt behavior.
-  let flameGpuFallbackHeldReason: "no-webgpu" | "error" | null = null;
-  let activeFlameTilingOutcome: FlameTilingOutcome | undefined;
-  let flameTilingPending = false;
-  let retainFlameTilingDisclosureOnNextEntry = false;
-
-  // Allocate the two shared display-resolution frame slots, or null to fall
-  // back to transfer mode: when the page isn't cross-origin isolated the
-  // SharedArrayBuffer constructor isn't even exposed, and when it is, the
-  // slots (32 bytes per display pixel across both) can still lose to a
-  // memory-constrained device — a fallback, not a failure, either way.
-  function tryCreateFlameSharedSession(
-    width: number,
-    height: number,
-  ): FlameSharedSession | null {
-    if (!window.crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
-      return null;
-    const bytes = Float64Array.BYTES_PER_ELEMENT;
-    try {
-      const frame = (): SharedFrameBuffers => ({
-        hits: new Float64Array(new SharedArrayBuffer(width * height * bytes)),
-        sumRGB: new Float64Array(
-          new SharedArrayBuffer(width * height * 3 * bytes),
-        ),
-      });
-      return { frames: [frame(), frame()], width, height, last: null };
-    } catch {
-      return null;
-    }
-  }
-
-  // Tone-map the worker's most recent shared frame straight out of the live
-  // shared buckets and put it on screen. Runs on a "sharedFrame"
-  // notification AND directly from the exposure/gamma/vibrancy handlers —
-  // the shared transport's whole payoff: a tone-map slider re-renders
-  // immediately, even while the worker is deep inside an accumulate chunk.
-  // Reading the last-notified slot is safe mid-accumulation: the worker
-  // writes the OTHER slot next (double buffer), and the notification that
-  // flips slots is what re-points `last` here first.
-  function presentSharedFrame(): void {
-    if (!flameShared?.last) return;
-    const { frames, width, height, last } = flameShared;
-    const frame = frames[last.slot];
-    // A continuous-motion leg blends the tonemap with the system; the
-    // document already holds the arrival's settings.
-    const tonemapLook = flameMotion.look ?? state.flame;
-    const image = tonemapFlame(
-      viewFlameHistogram(
-        width,
-        height,
-        frame.hits,
-        frame.sumRGB,
-        last.maxHits,
-        last.hitMass,
-      ),
-      {
-        exposure: tonemapLook.exposure,
-        gamma: tonemapLook.gamma,
-        gammaThreshold: DEFAULT_GAMMA_THRESHOLD,
-        vibrancy: tonemapLook.vibrancy,
-        highlightPower: tonemapLook.highlightPower,
-      },
-    );
-    scene.setFlameImage(image, width, height);
-  }
-
-  function settleFlameTilingOutcome(): void {
-    if (!flameTilingPending) return;
-    flameTilingPending = false;
-    ui.setFlameTilingOutcome(activeFlameTilingOutcome, false);
-    ui.updateLabels(state);
-  }
-
-  function handleFlameEvent(event: FlameWorkerEvent): void {
-    switch (event.type) {
-      case "progress":
-        scene.setFlameImage(event.image, event.width, event.height);
-        ui.setFlameProgress(event.iterationsDone, event.iterationsBudget);
-        noteRenderProgress(
-          "flame",
-          event.iterationsDone,
-          event.iterationsBudget,
-        );
-        flameSession.markFirstFrame();
-        settleFlameTilingOutcome();
-        break;
-      case "sharedFrame":
-        // Shared-mode counterpart to "progress": the frame is already in
-        // the named shared slot; remember which one (plus its maxHits and
-        // hitMass) and tone-map it here. The guard is defensive — a
-        // sharedFrame can only arrive from a session this side started WITH
-        // shared frames.
-        if (flameShared) {
-          flameShared.last = {
-            slot: event.slot,
-            maxHits: event.maxHits,
-            hitMass: event.hitMass,
-          };
-          presentSharedFrame();
-          ui.setFlameProgress(event.iterationsDone, event.iterationsBudget);
-          noteRenderProgress(
-            "flame",
-            event.iterationsDone,
-            event.iterationsBudget,
-          );
-          flameSession.markFirstFrame();
-          settleFlameTilingOutcome();
-        }
-        break;
-      case "restarted":
-        // The worker just discarded its accumulation (a live palette/
-        // supersample/symmetry restart, or the OOM fallback) — zero the
-        // readout NOW instead of showing the stale pre-restart count until
-        // the first post-restart chunk reports, seconds away on CPU. No
-        // markFirstFrame: there is no frame yet.
-        ui.setFlameProgress(0, event.iterationsBudget);
-        noteRenderProgress("flame", 0, event.iterationsBudget);
-        flameSession.invalidateFirstFrame();
-        if (activeFlameTilingOutcome?.availability === "active") {
-          flameTilingPending = true;
-          ui.setFlameTilingOutcome(activeFlameTilingOutcome, true);
-          ui.updateLabels(state);
-        }
-        break;
-      case "supersampleNote":
-        ui.setFlameSupersampleNote(event.effective, event.requested);
-        break;
-      case "backend":
-        {
-          const fallbackReason =
-            flameGpuUnavailableReason ?? flameGpuFallbackHeldReason;
-          ui.setFlameBackendNote(
-            event.backend,
-            event.adapter,
-            // A CPU backend AFTER a gpuUnavailable is a fallback — say why,
-            // briefly. A CPU backend with no preceding gpuUnavailable is just
-            // a CPU render (GPU never attempted): no reason to show.
-            // Wording per the render-backend disclosure's legibility lesson:
-            // no API names inside negations — "WebGPU unavailable" was
-            // field-misread as a positive WebGPU indicator (the eye catches
-            // the API name, not the negation).
-            event.backend === "cpu" && fallbackReason !== null
-              ? fallbackReason === "no-webgpu"
-                ? "no GPU API in this browser"
-                : "GPU failed"
-              : event.cpuReason === "variation-lanes"
-                ? // This document only: a transform blends more variations
-                  // (or their parameters) than the GPU slot holds.
-                  "too many variations on one transform for GPU"
-                : undefined,
-            // Software adapters escalate the note to the warning tier
-            // — SwiftShader accumulation must not pass as the GPU.
-            event.software === true,
-          );
-        }
-        break;
-      case "gpuUnavailable":
-        // The worker's GPU recovery ladder is exhausted — it will fall back
-        // to CPU accumulation. Record the reason so the subsequent "backend"
-        // event's CPU note can say WHY. No escalation: the worker's CPU path
-        // is the correct, universal fallback.
-        flameGpuUnavailableReason = event.reason;
-        flameGpuFallbackHeldReason = event.reason;
-        break;
-      case "tilingOutcome":
-        activeFlameTilingOutcome = event.outcome;
-        flameTilingPending = event.outcome.availability === "active";
-        ui.setFlameTilingOutcome(event.outcome, flameTilingPending);
-        ui.updateLabels(state);
-        break;
-      case "estimating":
-        ui.setFlameEstimating();
-        break;
-      case "estimateProgress":
-        // Determinate work through the same readout/bar the iterations use;
-        // the following progress/sharedFrame event restores the iteration
-        // text (now at 100%) — see ui.setFlameEstimateProgress.
-        ui.setFlameEstimateProgress(event.done, event.total);
-        break;
-      case "error":
-        console.error(
-          "Flame render failed to accumulate; returning to explorer.",
-          event.message,
-        );
-        showRenderError(RENDER_ACCUMULATE_ERROR);
-        flameSession.exit();
-        break;
-    }
-  }
-
-  // The one worker-host lifecycle every worker this file constructs shares,
-  // so the detach-before-terminate discipline can't drift per site: attach
-  // the message/error handlers behind a live gate (onmessageerror only when
-  // the caller handles one), and a terminate that detaches them BEFORE
-  // worker.terminate().
-  function createWorkerHost<Command, Event>(
-    worker: Worker,
-    onEvent: (event: Event) => void,
-    onError: (event: ErrorEvent) => void,
-    onMessageError?: (event: MessageEvent) => void,
-  ): { post: (command: Command) => void; terminate: () => void } {
-    let live = true;
-    worker.onmessage = (event: MessageEvent<Event>) => {
-      if (live) onEvent(event.data);
-    };
-    worker.onerror = (event) => {
-      if (live) onError(event);
-    };
-    if (onMessageError) {
-      worker.onmessageerror = (event) => {
-        if (live) onMessageError(event);
-      };
-    }
-    return {
-      post: (command) => worker.postMessage(command),
-      terminate: () => {
-        // Detach the handlers BEFORE terminating so a message the worker
-        // already queued to this thread can't still reach a handler acting
-        // for a host that has been torn down (a stale "error" exiting a
-        // render session after re-entry; an already-queued reply reaching a
-        // generator that has moved on). A terminated worker posts nothing
-        // new; this closes the already-queued gap. The live gate is the
-        // second half: a handler reference captured by an event already
-        // dispatching stays inert.
-        live = false;
-        worker.onmessage = null;
-        worker.onerror = null;
-        worker.onmessageerror = null;
-        worker.terminate();
-      },
-    };
-  }
-
-  // Wraps the real flame Worker in a RenderSessionHandle so RenderSession's
-  // start/post/exit can drive it uniformly (same shape the solid worker uses).
-  function createFlameWorkerHost(): RenderSessionHandle<FlameWorkerCommand> {
-    const worker = new Worker(new URL("./flame-worker.ts", import.meta.url), {
-      type: "module",
-    });
-    return createWorkerHost<FlameWorkerCommand, FlameWorkerEvent>(
-      worker,
-      handleFlameEvent,
-      (e) => {
-        console.error("Flame worker crashed; returning to explorer.", e);
-        showRenderError();
-        flameSession.exit();
-      },
-    );
-  }
-
   // Snapshot the entry 4D view for a render worker: the current rotor + the
   // cloud's pivot/support amplitude, the slice window, and the
   // "legacy"-palette color dispatch inputs. The flame and voxel start
@@ -3099,45 +2604,10 @@ async function main(): Promise<void> {
    * an authored dimension change must not retarget or orphan an older worker. */
   function commitFourDWorkerView(): void {
     const view = fourDWorkerView();
-    if (activeFlameNonFlat) {
+    if (flame.nonFlat) {
       flameSession.post({ type: "setFourDView", view });
     }
-    if (
-      activeSolidNonFlat &&
-      (activeSolidWorkerView === null ||
-        !sameFourDWorkerView(activeSolidWorkerView, view))
-    ) {
-      const needsRebuild =
-        activeSolidWorkerView === null ||
-        fourDWorkerViewNeedsRebuild(
-          activeSolidWorkerView,
-          view,
-          state.solid.paletteId === "legacy" &&
-            !fourDColorNeedsAttribute(state.fourDColor),
-        );
-      activeSolidWorkerView = { ...view, rotor: [...view.rotor] };
-      if (needsRebuild) {
-        activeSolidViewRevision = (activeSolidViewRevision ?? 0) + 1;
-        // Close synchronously, not only when the worker's `restarted` reply
-        // returns: Save PNG can be pressed in that round-trip gap and must
-        // wait for this endpoint's atomic density/hierarchy pair. Color-only
-        // endpoints whose active path does not consume W-ramp remapping keep
-        // the current frame valid and deliberately do not close this gate.
-        solidSession.invalidateFirstFrame();
-        publishSampledSolidStatus(
-          restartSampledSolidStatus(sampledSolidStatus, state.solid.iterations),
-        );
-      }
-      solidSession.post({
-        type: "setFourDView",
-        view,
-        // An inert color-only endpoint stages over the current valid frame,
-        // so it deliberately retains that frame's revision. Advancing here
-        // would make an in-flight valid grid look stale without promising a
-        // replacement.
-        viewRevision: activeSolidViewRevision,
-      });
-    }
+    solid.commitView(view);
   }
 
   /**
@@ -3197,704 +2667,64 @@ async function main(): Promise<void> {
     scene.setBalloonPalette(palette ? buildPaletteLUT(palette) : null);
   }
 
-  /** The decorative backdrop's own persistent worker. It uses the existing
-   * flame protocol in transfer mode, but failures stay local: a backdrop is
-   * optional and never falls back to synchronous work on the UI thread. */
-  function createFlameBackdropWorker(
-    onEvent: (event: FlameWorkerEvent) => void,
-    onError: (error: unknown) => void,
-  ) {
-    if (typeof Worker === "undefined") return null;
-    const worker = new Worker(new URL("./flame-worker.ts", import.meta.url), {
-      type: "module",
-    });
-    return createWorkerHost<FlameWorkerCommand, FlameWorkerEvent>(
-      worker,
-      onEvent,
-      onError,
-      () =>
-        onError(new Error("Flame backdrop worker reply failed to deserialize")),
-    );
-  }
+  const sessionHost = {
+    refreshUi,
+    guides,
+    thumbnails,
+    renderProgress,
+    noteRenderProgress,
+    trackAutoBackground,
+  };
+  const sampledHost = {
+    ...sessionHost,
+    ...workerSnapshot,
+    nextRenderSeed,
+    showRenderError,
+    coarsePointer: () => window.matchMedia("(pointer: coarse)").matches,
+    deviceMemory: () =>
+      (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+  };
 
-  function applyFlameBackdropImage(image: FlameBackdropImage): void {
-    if (
-      state.background.mode !== "flame" ||
-      state.sphereInversion ||
-      state.sphairahedron ||
-      backgroundMorphHeld
-    ) {
-      return;
-    }
-    scene.setFlameBackdropImage(image);
-    // Only the newest request's image is ever delivered.
-    flameBackdropDeliveredView = flameBackdropViewRefresh.requestedView;
-    liveBackgroundSource = "flame";
-    // The tie follows the delivered image's own palette (the source flips
-    // gradient → flame exactly here; the placeholder push before it tied
-    // nothing).
-    syncFloorPaletteTie();
-  }
-
-  const flameBackdropGenerator = new FlameBackdropGenerator({
-    createWorker: createFlameBackdropWorker,
-    onImage: applyFlameBackdropImage,
-    onError: (error) => {
-      // Hold the last successful image (or the dark placeholder) and retry
-      // lazily on the next authored change. Decorative failure is not a mode
-      // failure and must not eject a full flame/solid/surface session.
-      console.warn(
-        "Flame backdrop generation failed; keeping prior source.",
-        error,
-      );
+  const flame = createFlameSession({
+    ui,
+    scene,
+    flameMotion,
+    flameBalloonEchoSnapshot,
+    flameBalloonPaletteSnapshot,
+    flamePerfEnabled,
+    ...sampledHost,
+    get state() {
+      return state;
     },
-  });
-
-  /** The view the delivered image was drawn for (`?backdropstate`). */
-  let flameBackdropDeliveredView: readonly number[] | null = null;
-
-  /** Everything about the VIEW the backdrop is drawn from: the camera, the
-   * canvas size and the 4D pose. Null while no backdrop should be drawn. The
-   * panel inset is deliberately absent: the scene places the one centered
-   * image for it. */
-  function flameBackdropView(): readonly number[] | null {
-    if (
-      state.background.mode !== "flame" ||
-      state.sphereInversion ||
-      state.sphairahedron ||
-      backgroundMorphHeld ||
-      morphTween.active
-    ) {
-      return null;
-    }
-    const { width, height } = scene.flameBackdropRenderSize();
-    const view = [...scene.flameProjectionMatrix(), width, height];
-    if (viewIs4D) {
-      view.push(...fourDView.matrix());
-      if (fourDView.sliceOn) view.push(liveSliceCenter());
-    }
-    return view;
-  }
-
-  /** Snapshot only authored/current scene inputs. All quality and transport
-   * knobs are fixed inside FlameBackdropGenerator's cheap CPU-only policy. */
-  function requestFlameBackdrop(): void {
-    const view = flameBackdropView();
-    if (view === null) return;
-    flameBackdropViewRefresh.noteRequested(view);
-    const { width, height } = scene.flameBackdropRenderSize();
-    const meshAssets = customMeshWires(currentDocument());
-    flameBackdropGenerator.request({
-      ...(meshAssets.length > 0 ? { meshAssets } : {}),
-      transforms: state.transforms,
-      finalTransform: state.finalTransform ?? null,
-      projection: scene.flameProjectionMatrix(),
-      width,
-      height,
-      // Fixed across refreshes: authored system/palette changes, not random
-      // noise, decide how the echo changes.
-      seed: 0x5f3759df,
-      palette: resolveFlameBackdropPalette(state),
-      order: state.symmetry.order,
-      plane: state.symmetry.plane,
-      twist: state.symmetry.twist ?? 0,
-      // The scheduled-hybrid post-word, snapshotted like the full flame
-      // session's start so the backdrop follows the same frozen plot order.
-      schedule: state.schedule ?? null,
-      // The depth lift, for the schedule's reason: the backdrop draws the
-      // same plotted object the full flame session does.
-      depthLift: state.depthLift ?? null,
-      // Raw authored block: the worker resolves its typed-array plan in its
-      // own realm before constructing the seeded stream. Absent preserves
-      // the historical backdrop command and lifecycle shape.
-      ...(state.tiling ? { tiling: state.tiling } : {}),
-      // Only the legality bit: the backdrop deliberately omits the echo
-      // payload itself while retaining finite tiling's ordinary image path.
-      ...(state.balloonEcho ? { balloonEchoEnabled: true } : {}),
-      fourD: fourDRenderSnapshot(),
-    });
-  }
-
-  /** Keeps the backdrop drawn for the live view, whatever moved it. Motion
-   * cannot call requestFlameBackdrop every frame: its trailing-edge debounce
-   * would never elapse. */
-  const flameBackdropViewRefresh = new FlameBackdropViewRefresh({
-    busy: () => flameBackdropGenerator.busy,
-    request: () => {
-      requestFlameBackdrop();
-      return flameBackdropGenerator.settle();
+    set state(next) {
+      state = next;
     },
-    now: nowMs,
-  });
-
-  /** Whether a new backdrop waits for the view to hold still. Solid's and
-   * plain Surface's compositors repaint one for free, so they follow a move
-   * as Points does. Glass and a lit Surface trace the image itself, so each
-   * one restarts their render; Flame and a 4D Solid bake their pose and take
-   * a new one only where a turn ends. */
-  function flameBackdropRestOnly(): boolean {
-    return (
-      state.renderMode === "glass" ||
-      state.renderMode === "flame" ||
-      (state.renderMode === "surface" &&
-        (state.surface.lighting !== undefined || scene.surfaceRealLight)) ||
-      (state.renderMode === "solid" && viewIs4D)
-    );
-  }
-
-  /** One clip-export step of the live loop's follower, on the virtual clock:
-   * a moving clip redraws its background at the same bounded cadence, and
-   * the frame waits for it. */
-  async function followFlameBackdropFrame(): Promise<void> {
-    if (state.background.mode !== "flame") return;
-    flameBackdropViewRefresh.tick(flameBackdropView());
-    await flameBackdropGenerator.settle();
-  }
-
-  /** Wait until the backdrop is drawn for the view on screen. */
-  async function settleFlameBackdropView(): Promise<void> {
-    const view = flameBackdropView();
-    if (view === null) return;
-    if (flameBackdropViewRefresh.isStale(view)) requestFlameBackdrop();
-    await flameBackdropGenerator.settle();
-  }
-
-  /** Release a replace-load hold only when its terminal cloud is actually on
-   * screen. A gradient target snaps then; a flame target starts one debounced
-   * render from the terminal system and keeps the held source until it lands. */
-  function finishBackgroundMorphHold(): void {
-    backgroundMorphHeld = false;
-    backgroundTween.cancel();
-    if (state.background.mode === "flame") {
-      flameBackdropGenerator.resume();
-      requestFlameBackdrop();
-    } else {
-      flameBackdropGenerator.suspend();
-      pushBackground(resolveSceneBackground(state));
-    }
-  }
-
-  // The flame render session: freeze the current camera and converge a flame
-  // render of it in a fresh dedicated Worker. Entered only from the Render
-  // button — never automatically — so the explorer stays the default,
-  // always-interactive experience; exited on Back, on a render error, or on
-  // an undo/redo. The enter/exit/terminate + first-frame-gate choreography is
-  // shared with the solid session below through RenderSession
-  // (render-session.ts); only the genuine flame specifics — the
-  // SharedArrayBuffer transport and the `start` payload — live in these
-  // injected deps. The defensive double-entry terminate lives in
-  // RenderSession.enter, so `start` only builds and kicks off.
-  const flameSession = new RenderSession<FlameWorkerCommand>({
-    start: () => {
-      // Phone/tablet-class devices: shared with the memory-budget computation
-      // below, so only read matchMedia once.
-      const coarse = window.matchMedia("(pointer: coarse)").matches;
-      // Device-aware memory budget for the supersampled accumulator.
-      // Computed here because its inputs — deviceMemory (Chromium-only,
-      // hence the cast; absent from TS's DOM lib) and pointer coarseness —
-      // are main-thread/window facilities a worker can't reliably read.
-      const maxAccumBuckets = flameAccumBudgetBuckets(
-        (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
-        coarse,
-      );
-
-      // The render target: the screen buffer × the Export-size multiple
-      // (scene clamps to its texture ceilings), then shrunk until the
-      // histogram fits the accumulation budget even at supersample 1 — the
-      // worker's own clampSupersampleToBudget can't go below 1×, and on a
-      // phone overshooting the budget kills the tab rather than throwing (see
-      // FLAME_ACCUM_FLOOR_BYTES). At 1× this is exactly the screen.
-      const base = scene.flameRenderSize();
-      let { width, height } = scene.flameRenderSize(state.exportScale);
-      const over = Math.sqrt((width * height) / maxAccumBuckets);
-      if (over > 1) {
-        width = Math.floor(width / over);
-        height = Math.floor(height / over);
-      }
-      // Scale the iteration budget with the export area so per-OUTPUT-PIXEL
-      // sample density — brightness and noise — matches the 1× render the
-      // budget slider was tuned against (see the worker command's
-      // iterationsBudgetScale doc). 1 exactly at 1×.
-      const iterationsBudgetScale = Math.max(
-        1,
-        (width * height) / (base.width * base.height),
-      );
-      const projection = scene.flameProjectionMatrix();
-      const fourD = fourDRenderSnapshot();
-      const seed = flameSeedOverride ?? nextRenderSeed();
-      flameSeedOverride = null;
-      activeFlameSeed = seed;
-      activeFlameNonFlat = fourD !== undefined;
-
-      // Post-clamp, so the export modal quotes the size that will actually
-      // save rather than the size that was asked for.
-      flameRenderDims = { width, height };
-      flameShared = tryCreateFlameSharedSession(width, height);
-      console.info(
-        flameShared
-          ? "Flame render: SharedArrayBuffer transport (cross-origin isolated)."
-          : "Flame render: postMessage-transfer transport.",
-      );
-      const host = createFlameWorkerHost();
-      const balloonPalette = flameBalloonPaletteSnapshot();
-      const meshAssets = customMeshWires(currentDocument());
-
-      // Post the `start` via the freshly-created host, NOT flameSession.post:
-      // RenderSession.enter only stores this returned handle afterwards, so
-      // flameSession.post can't reach the new session yet.
-      host.post({
-        type: "start",
-        ...(meshAssets.length > 0 ? { meshAssets } : {}),
-        transforms: state.transforms,
-        finalTransform: state.finalTransform ?? null,
-        projection,
-        width,
-        height,
-        // Rolled through the shared helper so a timeline render keyframe
-        // can pin it — see nextRenderSeed's doc.
-        seed,
-        requestedSupersample: state.flame.supersample,
-        maxAccumBuckets,
-        iterationsBudget: state.flame.iterations,
-        iterationsBudgetScale,
-        exposure: state.flame.exposure,
-        gamma: state.flame.gamma,
-        vibrancy: state.flame.vibrancy,
-        ...(state.flame.highlightPower !== undefined
-          ? { highlightPower: state.flame.highlightPower }
-          : {}),
-        estimatorRadius: state.flame.estimatorRadius,
-        estimatorMinimumRadius: state.flame.estimatorMinimumRadius,
-        estimatorCurve: state.flame.estimatorCurve,
-        palette: resolvePalette(state.flame.paletteId, state.customPalette),
-        balloonEcho: flameBalloonEchoSnapshot(),
-        ...(state.balloonEcho ? { balloonEchoEnabled: true } : {}),
-        // Optional by construction: omitted is the worker's exact inherit
-        // path. Only send a resolved independent gradient while the balloon
-        // is enabled, avoiding even a LUT build in an echo-off session.
-        ...(balloonPalette ? { balloonPalette } : {}),
-        order: state.symmetry.order,
-        plane: state.symmetry.plane,
-        twist: state.symmetry.twist ?? 0,
-        // The scheduled-hybrid post-word, snapshotted at entry like the
-        // transform set (document form for both dimensions — the worker's
-        // 4D prepare lifts it).
-        schedule: state.schedule ?? null,
-        // The depth lift, snapshotted at entry like the schedule; a nonzero
-        // w already routed this session 4D through systemIsNonFlat.
-        depthLift: state.depthLift ?? null,
-        // Raw document block: the worker resolves its typed-array plan in
-        // its own realm before constructing the seeded Flame stream. Absent
-        // preserves the historical worker command and lifecycle shape.
-        ...(state.tiling ? { tiling: state.tiling } : {}),
-        // SAB-backed views structured-clone by SHARING their buffers — the
-        // worker sees the same memory these frames wrap, nothing is copied.
-        sharedFrames: flameShared?.frames,
-        // Try GPU unless a tiling-only replacement worker is carrying a
-        // failure already learned by this live session. Both dimensions
-        // consume an active tiling plan through the ordinary GPU path.
-        gpuPreference: flameGpuFallbackHeldReason === null ? "auto" : "off",
-        // Per-chunk throughput instrumentation, off unless `?flameperf`
-        // asks.
-        instrument: flamePerfEnabled(),
-        // The entry 4D view, or undefined for the unchanged 3D path. Settled
-        // manual edits later arrive through setFourDView.
-        fourD,
-      });
-      return host;
-    },
-    clearNotes: () => {
-      ui.setFlameSupersampleNote(null); // clear any note from a previous render before the fresh session reports its own.
-      ui.setFlameBackendNote(null); // clear any note from a previous render before the fresh session reports its own.
-      flameGpuUnavailableReason = null; // a fresh session gets a fresh GPU verdict.
-      if (retainFlameTilingDisclosureOnNextEntry) {
-        flameTilingPending = true;
-        ui.setFlameTilingOutcome(undefined, true);
-        retainFlameTilingDisclosureOnNextEntry = false;
-      } else {
-        activeFlameTilingOutcome = undefined;
-        flameTilingPending = false;
-        ui.setFlameTilingOutcome(undefined, false);
-      }
-    },
-    resetProgress: () => {
-      ui.setFlameProgress(0, state.flame.iterations); // reset from a previous render's "100%" rather than leaving it stale until the first progress event.
-      renderProgress.restart("flame");
-    },
-    activate: () => {
-      state = setRenderMode(state, "flame");
-      // The "auto" backdrop follows the active render's palette, so every
-      // render-mode landing re-derives it — here and in the other sessions'
-      // activate/deactivate.
-      trackAutoBackground();
-      guides.refresh();
-      refreshUi();
-    },
-    deactivate: () => {
-      activeFlameSeed = null;
-      activeFlameNonFlat = false;
-      flameSeedOverride = null;
-      flameShared = null; // drop our half of the shared buffers; with the worker's half gone too, the SABs are collectable.
-      flameRenderDims = null; // no session, no accumulation size.
-      flameGpuFallbackHeldReason = null;
-      retainFlameTilingDisclosureOnNextEntry = false;
-      // Reset only the mode this session owns — the exact semantics the old
-      // per-mode boolean had (clearing flameActive could never touch
-      // solidActive), so an idempotent exit() while some OTHER mode is
-      // showing can't yank the app out of it via a blind write.
-      if (state.renderMode === "flame") {
-        state = setRenderMode(state, "points");
-        trackAutoBackground(); // the explorer's palette owns the backdrop again
-        // Force the explorer to repaint over the frozen flame image: flame
-        // and points share the one canvas, and returning to points is a
-        // visible change that goes through no scene mutator — so with
-        // auto-orbit off nothing else marks the frame dirty and
-        // render-on-demand would leave the stale flame frame on screen until
-        // the next camera move.
-        scene.invalidate();
-        // Release the export-scale accumulator canvas + GPU texture — the
-        // flame sibling of exitSurfaceComputeSession's release-on-exit, and
-        // the one chokepoint every LEAVE-THE-MODE exit passes through: a
-        // manual mode switch and the worker error paths both call exit(). An
-        // Export-size RESTART deliberately never gets here —
-        // restartFlameRender calls enter(), whose re-entry path terminates
-        // the old handle without running deactivate — so a restart keeps the
-        // warm canvas and repaints seamlessly, and only a genuine departure
-        // from flame mode pays the release.
-        scene.exitFlameSession();
-      }
-      // Whatever late thumbnail correction this render still owed is owed
-      // nothing now — the mode is over.
-      thumbnails.dropStale();
-      guides.refresh();
-      refreshUi();
-      // An offline export parked on this render: an early exit — worker
-      // error, Back — terminated the worker, so no further progress event
-      // will ever wake the driver; this is its signal to re-check (renderMode
-      // left flame) and fall back to capturing points.
-      renderProgress.changed();
-    },
-    // The flame's first image lands: any entry saved during the startup gap
-    // can now be re-photographed as the flame it was tagged with.
-    onFirstFrame: () => thumbnails.firstFrame("flame"),
-  });
-
-  // The solid voxel render's worker-event handler: "grid" is this session's
-  // first-frame signal (see RenderSession.hasFirstFrame), "error" falls back to
-  // the explorer. The session itself — its start payload + enter/exit — is the
-  // const solidSession below.
-  function handleSolidEvent(event: VoxelWorkerEvent): void {
-    switch (event.type) {
-      case "grid":
-        // A worker may finish an old chunk before it dequeues a newly posted
-        // 4D endpoint. Its queued payload remains atomically self-consistent,
-        // but it is not the endpoint main is waiting to display/capture.
-        if (event.viewRevision !== activeSolidViewRevision) break;
-        scene.setVoxelGrid(
-          event.texture,
-          event.size,
-          event.boundsMin,
-          event.boundsMax,
-          event.hierarchy.status === "present" ? event.hierarchy : null,
-          event.origin4 ?? null,
-        );
-        ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
-        publishSampledSolidStatus(
-          progressSampledSolidStatus(
-            sampledSolidStatus,
-            event.iterationsDone,
-            event.iterationsBudget,
-            event.size,
-          ),
-        );
-        noteRenderProgress(
-          "solid",
-          event.iterationsDone,
-          event.iterationsBudget,
-        );
-        solidSession.markFirstFrame();
-        break;
-      case "progress":
-        if (event.viewRevision !== activeSolidViewRevision) break;
-        // Counters-only label refresh (the displayed texture is already
-        // final) — e.g. the budget slider moved on a finished render.
-        publishSampledSolidStatus(
-          progressSampledSolidStatus(
-            sampledSolidStatus,
-            event.iterationsDone,
-            event.iterationsBudget,
-          ),
-        );
-        noteRenderProgress(
-          "solid",
-          event.iterationsDone,
-          event.iterationsBudget,
-        );
-        break;
-      case "restarted":
-        if (event.viewRevision !== activeSolidViewRevision) break;
-        // Same contract as the flame's "restarted" case: zero the readout
-        // the moment the worker discards its accumulation. Close the
-        // first-frame gate too: the scene may still HOLD the preceding
-        // density/hierarchy pair while this generation builds, but a capture
-        // (and the Solid display branch) must not mistake that stale pair for
-        // the settled rotor/slice/color/symmetry endpoint just requested.
-        // The next atomic grid event installs matching density + hierarchy
-        // and opens the gate again.
-        solidSession.invalidateFirstFrame();
-        publishSampledSolidStatus(
-          restartSampledSolidStatus(sampledSolidStatus, event.iterationsBudget),
-        );
-        noteRenderProgress("solid", 0, event.iterationsBudget);
-        break;
-      case "resolutionNote":
-        publishSampledSolidStatus(
-          resolveSampledSolidResolution(
-            sampledSolidStatus,
-            event.effective,
-            event.requested,
-          ),
-        );
-        break;
-      case "error":
-        publishSampledSolidStatus(
-          endSampledSolidStatus(sampledSolidStatus, "failed"),
-        );
-        console.error(
-          "Solid render failed to accumulate; returning to explorer.",
-          event.message,
-        );
-        showRenderError(
-          `${sampledSolidStatusText(sampledSolidStatus)} — returning to the explorer.`,
-        );
-        solidSession.exit();
-        break;
-    }
-  }
-
-  // Resolve Solid's dimension-specific application arm. Flat sessions install
-  // the live query fold over the canonical volume. 4D sessions ALWAYS clear
-  // material tiling: their raw images are baked before projection in the
-  // worker, and leaving a material block here would both draw the rejected
-  // post-projection object and suspend the valid max-density hierarchy.
-  function syncSolidTiling(): SolidTilingSessionResolution {
-    const resolution = resolveSolidTilingSession(
-      state.transforms,
-      state.finalTransform ?? null,
-      state.symmetry,
-      state.schedule ?? null,
-      state.tiling ?? null,
-      state.balloonEcho,
-      systemIsNonFlat(state),
-    );
-    scene.setVoxelTiling(
-      resolution.status === "active" &&
-        resolution.application === "material-live"
-        ? resolution.resolved
-        : null,
-      resolution.status === "active" &&
-        !isResolvedLatticeTiling(resolution.resolved)
-        ? resolution.originVisibleRadius
-        : null,
-    );
-    ui.setSolidTilingStatus(resolution);
-    return resolution;
-  }
-
-  // The solid voxel render session: accumulate a world-space density
-  // volume of the current system in a fresh worker. Its enter/exit/terminate +
-  // first-frame-gate choreography is shared with the flame session above
-  // through RenderSession (render-session.ts); its genuine difference is that
-  // the volume is world-space — so, unlike the frozen flame view, the camera
-  // stays LIVE while it converges (see animate()). Canvas guide targeting is
-  // gated independently of the panel's preserved transform selection. The
-  // defensive double-entry terminate lives in RenderSession.enter, so `start`
-  // only builds and kicks off.
-  const solidSession = new RenderSession<VoxelWorkerCommand>({
-    start: () => {
-      const tilingResolution = syncSolidTiling();
-      let fourD = fourDRenderSnapshot();
-      if (fourD) {
-        let geometry = {
-          center: [...fourD.center] as Vec4,
-          halfExtents: [...fourD.halfExtents] as Vec4,
-          boxCenter: [...(fourD.boxCenter ?? fourD.center)] as Vec4,
-          invWAmp: fourD.invWAmp,
-          carrierRadius: null as number | null,
-        };
-        if (
-          tilingResolution.status === "active" &&
-          tilingResolution.application === "worker-baked"
-        ) {
-          const radius = isResolvedLatticeTiling(tilingResolution.resolved)
-            ? tilingResolution.resolved.presentation.outerRadius
-            : tilingResolution.originVisibleRadius;
-          geometry = {
-            center: [0, 0, 0, 0],
-            halfExtents: [radius, radius, radius, radius],
-            boxCenter: [0, 0, 0, 0],
-            invWAmp: 1 / Math.max(radius, 1e-6),
-            carrierRadius: radius,
-          };
-        } else if (
-          retainSolidGeometryFrameOnNextEntry &&
-          activeSolidGeometryFrame !== null
-        ) {
-          geometry = {
-            center: [...activeSolidGeometryFrame.center],
-            halfExtents: [...activeSolidGeometryFrame.halfExtents],
-            boxCenter: [...activeSolidGeometryFrame.boxCenter],
-            invWAmp: activeSolidGeometryFrame.invWAmp,
-            carrierRadius: activeSolidGeometryFrame.carrierRadius,
-          };
-        }
-        fourD = {
-          ...fourD,
-          center: geometry.center,
-          halfExtents: geometry.halfExtents,
-          boxCenter: geometry.boxCenter,
-          invWAmp: geometry.invWAmp,
-          ...(geometry.carrierRadius === null
-            ? {}
-            : { entryCarrierRadius: geometry.carrierRadius }),
-        };
-        activeSolidGeometryFrame = geometry;
-      }
-      retainSolidGeometryFrameOnNextEntry = false;
-      const seed = solidSeedOverride ?? nextRenderSeed();
-      solidSeedOverride = null;
-      activeSolidSeed = seed;
-      activeSolidNonFlat = fourD !== undefined;
-      activeSolidWorkerView = fourD ? fourDWorkerView() : null;
-      activeSolidViewRevision = undefined;
-      const worker = new Worker(new URL("./voxel-worker.ts", import.meta.url), {
+    isolated: () => window.crossOriginIsolated,
+    createWorker: () =>
+      new Worker(new URL("./flame-worker.ts", import.meta.url), {
         type: "module",
-      });
-      const handle = createWorkerHost<VoxelWorkerCommand, VoxelWorkerEvent>(
-        worker,
-        handleSolidEvent,
-        (e) => {
-          publishSampledSolidStatus(
-            endSampledSolidStatus(sampledSolidStatus, "failed"),
-          );
-          console.error("Solid worker crashed; returning to explorer.", e);
-          showRenderError(
-            `${sampledSolidStatusText(sampledSolidStatus)} — returning to the explorer; try reloading.`,
-          );
-          solidSession.exit();
-        },
-      );
-
-      // Post the `start` via the fresh handle — typed, so the payload is
-      // checked — NOT solidSession.post: RenderSession.enter only stores this
-      // returned handle afterwards, so solidSession.post can't reach it yet.
-      const meshAssets = customMeshWires(currentDocument());
-      handle.post({
-        type: "start",
-        ...(meshAssets.length > 0 ? { meshAssets } : {}),
-        transforms: state.transforms,
-        finalTransform: state.finalTransform ?? null,
-        resolution: state.solid.resolution,
-        // The authored Color Mode selected through Points or Solid carries
-        // into the voxel colors; entry seeds it and atomic commands keep it live.
-        colorMode: state.colorMode,
-        // Seeded alongside colorMode so the solid render's baked-in
-        // LUT/position coloring matches the explorer's contrast.
-        colorGamma: state.colorGamma,
-        palette: resolvePalette(state.solid.paletteId, state.customPalette),
-        // The height/radius ramps' gradient palette, snapshotted at
-        // entry exactly like colorMode/colorGamma above — it only matters
-        // while `palette` is "legacy" (the colorMode-driven path), and the
-        // shared Color editor's atomic command keeps it current in-session.
-        rampPalette: resolvePalette(state.rampPaletteId, state.customPalette),
-        // Seeded at entry, then kept live by the atomic Color command.
-        positionAxisColors: state.positionAxisColors,
-        iterationsBudget: state.solid.iterations,
-        // Rolled through the shared helper so a timeline render keyframe
-        // can pin it — see nextRenderSeed's doc.
-        seed,
-        // Device-aware exact peak budget for the retained grid, packed
-        // texture, and matching hierarchy — the same two main-thread-only
-        // signals, for the same reasons, as flame's maxAccumBuckets above.
-        maxBytes: voxelAccumBudgetBytes(
-          (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
-          window.matchMedia("(pointer: coarse)").matches,
-        ),
-        order: state.symmetry.order,
-        plane: state.symmetry.plane,
-        twist: state.symmetry.twist ?? 0,
-        // The scheduled-hybrid post-word, snapshotted at entry like the
-        // transform set — the flame start's field, verbatim.
-        schedule: state.schedule ?? null,
-        // The depth lift, snapshotted at entry like the schedule; a nonzero
-        // w already routed this session 4D through systemIsNonFlat.
-        depthLift: state.depthLift ?? null,
-        // Raw document block: only a 4D worker consumes it, resolving its
-        // typed-array plan in-realm before constructing the seeded orbit.
-        // Flat Solid keeps today's material-only fold.
-        ...(state.tiling ? { tiling: state.tiling } : {}),
-        ...(state.balloonEcho ? { balloonEchoEnabled: true } : {}),
-        // The entry 4D view, or undefined for the unchanged 3D path. Settled
-        // manual edits later arrive through setFourDView.
-        fourD,
-      });
-      return handle;
-    },
-    clearNotes: () => {
-      // The fresh status model clears the previous memory fallback before the
-      // worker reports its effective grid.
-      // The arriving grid will replace this optimistic placeholder with its
-      // measured centre-density verdict. Do not carry a previous system's
-      // refusal through the first-frame gap.
-      ui.setSolidBalloonAvailable(true);
-    },
-    resetProgress: () => {
-      publishSampledSolidStatus(
-        beginSampledSolidStatus(state.solid.resolution, state.solid.iterations),
-      );
-      renderProgress.restart("solid");
-    },
-    activate: () => {
-      state = setRenderMode(state, "solid");
-      timelineClip.solidWorks();
-      trackAutoBackground(); // see the flame session's activate
-      guides.refresh();
-      refreshUi();
-    },
-    deactivate: () => {
-      if (sampledSolidStatus.phase === "active") {
-        publishSampledSolidStatus(
-          endSampledSolidStatus(sampledSolidStatus, "cancelled"),
-        );
-      }
-      activeSolidSeed = null;
-      activeSolidNonFlat = false;
-      activeSolidWorkerView = null;
-      activeSolidGeometryFrame = null;
-      retainSolidGeometryFrameOnNextEntry = false;
-      activeSolidViewRevision = undefined;
-      solidSeedOverride = null;
-      // Reset only the mode this session owns — see the flame session's
-      // deactivate for why this is not a blind write.
-      if (state.renderMode === "solid") {
-        state = setRenderMode(state, "points");
-        trackAutoBackground(); // see the flame session's deactivate
-        // Repaint the explorer over the last raymarched frame — see the flame
-        // session's deactivate; the solid volume shares the same one canvas
-        // and the same render-on-demand gate.
-        scene.invalidate();
-      }
-      thumbnails.dropStale(); // see the flame session's deactivate
-      guides.refresh();
-      refreshUi();
-      // A parked offline export's early-exit wake — see the flame
-      // session's deactivate.
-      renderProgress.changed();
-    },
-    // The first accumulated grid: the solid twin of the flame session's own
-    // late-thumbnail correction.
-    onFirstFrame: () => thumbnails.firstFrame("solid"),
+      }),
   });
+  const { flameSession } = flame;
+
+  const solid = createSolidSession({
+    ui,
+    scene,
+    fourDWorkerView,
+    timelineClip,
+    ...sampledHost,
+    get state() {
+      return state;
+    },
+    set state(next) {
+      state = next;
+    },
+    createWorker: () =>
+      new Worker(new URL("./voxel-worker.ts", import.meta.url), {
+        type: "module",
+      }),
+  });
+  const { solidSession, syncSolidTiling } = solid;
   /** Settled once a graphics card has answered, or has not. */
   const bootProbe = webgpu.askAtStart();
 
@@ -3955,13 +2785,13 @@ async function main(): Promise<void> {
     renderProgress,
     exportProgress,
     exportWait,
-    solidStatus: () => sampledSolidStatus,
+    solidStatus: () => solid.status,
     recording: () => recorder.recording,
     giveWay: () => motionClip.giveWay(),
     roundedGlassActive,
-    glassPngPlan,
+    glassPngPlan: (scale) => glass.glassPngPlan(scale),
     surfaceActive,
-    flameRenderDims: () => flameRenderDims,
+    flameRenderDims: () => flame.dimensions,
     settleFlameBackdropView,
     downloadBlob,
     nextPaint,
@@ -3981,458 +2811,43 @@ async function main(): Promise<void> {
     );
   }
 
-  // Glass shares the staged first-frame gate, with one owner of its GPU
-  // queue. Preview work finishes so a continuous drag always gets pictures.
-  // A stale full-detail render yields at the engine's next submission.
-  const glassView = new GlassView();
-  interface GlassFlight {
-    ready: Promise<GlassCompute>;
-    device?: GlassCompute;
-    drawing?: Promise<void>;
-    /** Save PNG or a click that picks what is sharp has the device. */
-    held: boolean;
-    input?: {
-      state: AppState;
-      view: string;
-      /** The scene in this view. */
-      key: string;
-      /** And with how many samples. */
-      goal: string;
-      picture: GlassPicture;
-    };
-    /** The `key` of the picture on screen and the samples it has, and its
-     * `goal` once it is there. */
-    shown: string;
-    shownSamples: number;
-    settled: string;
-    changedAt: number;
-    rung: number;
-    revision: number;
-    previewCount: number;
-    timing?: Omit<GlassResult, "pixels">;
-  }
-  let glassFlight: GlassFlight | undefined;
-
-  function failGlass(error: unknown): void {
-    console.error(error);
-    ui.flashToast(
-      error instanceof Error ? error.message : "Glass render failed.",
-    );
-    glassSession.exit();
-  }
-
-  const glassSession = new RenderSession<never>({
-    start: () => {
-      const flight: GlassFlight = {
-        ready: GlassCompute.create(),
-        held: false,
-        shown: "",
-        shownSamples: 0,
-        settled: "",
-        changedAt: 0,
-        rung: 1,
-        revision: 0,
-        previewCount: 0,
-      };
-      glassFlight = flight;
-      void flight.ready.then(
-        (device) => {
-          if (glassFlight !== flight) {
-            device.destroy();
-            return;
-          }
-          flight.device = device;
-          scene.invalidate();
-        },
-        (error: unknown) => {
-          if (glassFlight !== flight) return;
-          failGlass(error);
-          void webgpu.askForGlass();
-        },
-      );
-      return {
-        post: () => {},
-        terminate: () => {
-          glassFlight = undefined;
-          flight.device?.destroy();
-          scene.exitFlameSession();
-        },
-      };
+  const glass = createGlassSession({
+    ui,
+    scene,
+    webgpu,
+    fourDView,
+    orbit,
+    recorder,
+    surfaceFrames,
+    surfaceSession,
+    blockViews,
+    cameraTween,
+    adaptiveResolution,
+    fourDTween,
+    panelInset,
+    advanceFourDPose,
+    goOnWithoutPicture,
+    ...sessionHost,
+    get state() {
+      return state;
     },
-    activate: () => {
-      state = setRenderMode(state, "glass");
-      if (surfaceSession.fitOwed) {
-        const formula = glassView.formulaFor(state);
-        if (formula) {
-          const fit = glassGrid(formula.ball, glassPose(), state.glass);
-          const [x, y, z] = fit.center;
-          const radius = fit.bound;
-          surfaceSession.fitOwed = false;
-          cameraTween.fitToBounds(
-            {
-              minX: x - radius,
-              maxX: x + radius,
-              minY: y - radius,
-              maxY: y + radius,
-              minZ: z - radius,
-              maxZ: z + radius,
-              minR: 0,
-              maxR: radius,
-            },
-            { fov: scene.camera.fov, aspect: scene.camera.aspect },
-          );
-        }
-      }
-
-      // Finish the preview from an ungoverned raster before Glass starts
-      // applying its own moving resolution.
-      adaptiveResolution.rest();
-      trackAutoBackground();
-      guides.refresh();
-      refreshUi();
-      scene.invalidate();
+    set state(next) {
+      state = next;
     },
-    deactivate: () => {
-      if (state.renderMode !== "glass") return;
-      state = setRenderMode(state, "points");
-      trackAutoBackground();
-      guides.refresh();
-      refreshUi();
-      scene.invalidate();
-      goOnWithoutPicture();
+    get liveBackgroundSource() {
+      return backdrop.source;
     },
-    clearNotes: () => {
-      ui.glass.setProgress("");
-      ui.glass.setZoomLimited(false);
-    },
-    resetProgress: () => {
-      renderProgress.restart("glass");
-      ui.glass.setProgress("Preparing Glass…");
-    },
-    onFirstFrame: () => thumbnails.firstFrame("glass"),
+    createDevice: () => GlassCompute.create(),
+    innerWidth: () => window.innerWidth,
   });
-
-  function glassIsNonFlat(): boolean {
-    return glassView.formulaFor(state)?.fourD ?? systemIsNonFlat(state);
-  }
-
-  function glassPose(): GlassPose | null {
-    if (!glassIsNonFlat()) return null;
-    const rotor = fourDView.matrix();
-    const support = scene.fourDWSupport(rotor);
-    return {
-      rotor,
-      slice:
-        rotatedW(rotor, fourDView.sliceAnchor) +
-        fourDView.effectiveSliceCenter(support, !blockViews.sliceOutgrewCloud) *
-          support,
-    };
-  }
-
-  function glassCameraForView(centered: boolean) {
-    const camera = glassCamera(
-      orbit.position(),
-      orbit.target,
-      orbit.up(),
-      orbit.fov,
-    );
-    if (!centered) {
-      camera.shiftX =
-        -Math.min(0.5, panelInset.px / Math.max(1, window.innerWidth)) / 2;
-    }
-    return camera;
-  }
-
-  function glassPictureForView(
-    pose: GlassPose | null,
-    camera: GlassCamera,
-    width: number,
-    height: number,
-    software: boolean,
-    backgroundImage = scene.glassBackdropImage(),
-  ): GlassPicture {
-    const picture = glassView.picture(
-      state,
-      pose,
-      camera,
-      width,
-      height,
-      software,
-    );
-    if (picture.settings.surroundings === "scene") {
-      picture.frame.backgroundImage = backgroundImage;
-      const albedo = resolveFloorPaletteAlbedo(
-        state,
-        liveBackgroundSource,
-        "surface",
-      );
-      if (albedo) picture.frame.room.floorAlbedo = albedo;
-    }
-    return picture;
-  }
-
-  function tickGlass(
-    now: number,
-    force: boolean,
-    settleImmediately = false,
-  ): void {
-    const flight = glassFlight;
-    if (!flight) return;
-    if (glassDoorState !== state) {
-      const reason = refreshGlassEligibility();
-      if (reason) {
-        ui.flashToast(reason);
-        glassSession.exit();
-        return;
-      }
-      // The color source decides which palette an Auto backdrop follows.
-      if (state.background.mode === "auto") trackAutoBackground();
-    }
-    if (glassIsNonFlat()) {
-      if (fourDTween.active) advanceFourDPose(0);
-      scene.setRot4(fourDView.matrix());
-    }
-    // Glass traces its own camera, but the backdrop is drawn from the
-    // scene's, so the two must stay the same view.
-    scene.applyCamera(orbit);
-    if (force || scene.needsRender || recorder.recording) {
-      if (glassSession.hasFirstFrame) scene.renderGlass();
-      else scene.render();
-    }
-
-    const device = flight.device;
-    if (!device || flight.held) return;
-    const { width, height } = scene.canvas;
-    if (width === 0 || height === 0) return;
-    const pose = glassPose();
-    const camera = glassCameraForView(false);
-    const backgroundImage = scene.glassBackdropImage();
-    const view = JSON.stringify([
-      pose,
-      camera,
-      width,
-      height,
-      backgroundImage?.revision,
-    ]);
-    if (flight.input?.state !== state || flight.input.view !== view) {
-      const picture = glassPictureForView(
-        pose,
-        camera,
-        width,
-        height,
-        device.gpu.software,
-        backgroundImage,
-      );
-      const { backgroundImage: image, ...frameSettings } = picture.frame;
-      ui.glass.setZoomLimited(
-        !picture.formula &&
-          picture.settings.look === "sealed" &&
-          glassCoreZoom(picture.ball.extent, orbit.target, camera) >
-            GLASS_FOCUS_LIMIT,
-      );
-      const key = JSON.stringify([
-        glassShapeKey(picture),
-        frameSettings,
-        image?.revision,
-      ]);
-      const goal = JSON.stringify([key, picture.settings.samples]);
-      if (flight.input?.goal !== goal) {
-        flight.changedAt = now;
-        flight.revision++;
-        renderProgress.restart("glass");
-        if (flight.settled === goal) noteRenderProgress("glass", 1, 1);
-      }
-      flight.input = { state, view, picture, key, goal };
-    }
-    if (flight.drawing) return;
-    const { picture, key, goal } = flight.input;
-    const next = nextGlassPicture({
-      current: settleImmediately || flight.shown === key,
-      finished: flight.settled === goal,
-      restedMs: settleImmediately ? Infinity : now - flight.changedAt,
-      previews: surfaceFrames.previews,
-      started: glassSession.hasFirstFrame,
-    });
-    if (next === null) return;
-    const moving = next === "quick";
-
-    const rung = moving ? flight.rung : 0;
-    const size = glassRaster(
-      width,
-      height,
-      device.gpu.maxPixels,
-      device.gpu.software,
-      rung,
-    );
-    const render = {
-      ...picture,
-      frame: { ...picture.frame, ...size },
-      quality: glassQuality(
-        picture.formula?.fourD ?? picture.system.fourD,
-        device.gpu.software,
-        rung,
-        moving,
-      ),
-      preview: moving,
-    };
-    if (moving && picture.formula?.fourD) {
-      // A 4D turn fills the entire field. Keep that work at the moving
-      // rung while the stationary frame returns to the full 160³ grid.
-      render.quality.size = Math.min(96, render.quality.size);
-    }
-    const cancelled = () =>
-      glassFlight !== flight ||
-      flight.held ||
-      (!moving && flight.input?.goal !== goal);
-    const show = ({ pixels, width, height, samples }: GlassResult) => {
-      scene.setFlameImage(pixels, width, height);
-      scene.renderGlass();
-      flight.shown = key;
-      flight.shownSamples = samples;
-      glassSession.markFirstFrame();
-    };
-    const start = performance.now();
-    const label = device.gpu.software
-      ? "Glass · WebGPU (software)"
-      : "Glass · WebGPU";
-    if (moving) ui.glass.setProgress(`${label} · preview`);
-    flight.drawing = device
-      .render(render, {
-        samples: moving ? 1 : picture.settings.samples,
-        resume: !moving,
-        // An exported frame is only ever the finished picture, and grain that
-        // is gone does not come back when the samples start anew.
-        refined: (image) => {
-          const better =
-            flight.shown !== key || image.samples > flight.shownSamples;
-          if (better && !settleImmediately && !cancelled()) show(image);
-        },
-        cancelled,
-        progress: (done, total) => {
-          if (!moving && !cancelled())
-            ui.glass.setProgress(
-              `${label} · ${String(done)}/${String(total)} samples`,
-              done / total,
-            );
-        },
-      })
-      .then((image) => {
-        if (cancelled()) return;
-        show(image);
-        const { pixels: _, ...timing } = image;
-        flight.timing = { ...timing, totalMs: performance.now() - start };
-        flight.settled = moving ? "" : goal;
-        if (moving) {
-          flight.previewCount++;
-          if (flight.previewCount === 1) return;
-          flight.rung = nextGlassRung(rung, flight.timing.totalMs);
-        } else {
-          noteRenderProgress("glass", 1, 1);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled()) failGlass(error);
-      })
-      .finally(() => {
-        flight.drawing = undefined;
-      });
-  }
-
-  function glassPngPlan(scale: number): PngExportPlan {
-    const flight = glassFlight;
-    const { width, height } = scene.exportSize(scale);
-    // Freeze the scene, camera, slice and backdrop before the export modal
-    // starts yielding. Band coordinates remain in the full centered frame.
-    const picture = glassPictureForView(
-      glassPose(),
-      glassCameraForView(true),
-      width,
-      height,
-      false,
-    );
-    return {
-      detail: `${String(width)} × ${String(height)} · Glass`,
-      predictedMs: null,
-      cancellable: true,
-      holdsSurfaceTracer: false,
-      capture: async (run) => {
-        if (!flight || glassFlight !== flight || flight.held || run.cancelled)
-          return null;
-        flight.held = true;
-        try {
-          const device = await flight.ready;
-          await flight.drawing;
-          if (glassFlight !== flight || run.cancelled) return null;
-          // savePng has just waited for the background drawn for this view.
-          if (picture.settings.surroundings === "scene") {
-            picture.frame.backgroundImage = scene.centeredGlassBackdropImage();
-          }
-          picture.quality = glassQuality(
-            picture.formula?.fourD ?? picture.system.fourD,
-            device.gpu.software,
-          );
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) throw new Error("Glass export canvas unavailable");
-          await device.capture(
-            picture,
-            (band, y) => {
-              ctx.putImageData(
-                new ImageData(band.pixels, band.width, band.height),
-                0,
-                y,
-              );
-            },
-            {
-              samples: picture.settings.samples,
-              cancelled: () => run.cancelled || glassFlight !== flight,
-              progress: (done, total) => run.report(done / total),
-            },
-          );
-          const blob = await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve),
-          );
-          return blob ? { width, height, blob } : null;
-        } catch (error) {
-          if (run.cancelled || glassFlight !== flight) return null;
-          throw error;
-        } finally {
-          flight.held = false;
-        }
-      },
-    };
-  }
-
-  /** What rounded Glass shows at a click. A picture in progress gives way, and
-   * starts again. */
-  async function glassPlaceAt(
-    across: number,
-    up: number,
-  ): Promise<Vec3 | null | undefined> {
-    const flight = glassFlight;
-    if (!flight?.device || !flight.input || flight.held) return undefined;
-    const { picture } = flight.input;
-    const { width, height } = picture.frame;
-    const at = (share: number, pixels: number) =>
-      Math.min(Math.floor(share * pixels), pixels - 1);
-    flight.held = true;
-    try {
-      await flight.drawing;
-      if (glassFlight !== flight) return undefined;
-      const place = await flight.device.placeAt(picture, [
-        at(across, width),
-        at(1 - up, height),
-      ]);
-      return glassFlight === flight ? place : undefined;
-    } catch (error) {
-      if (glassFlight === flight) failGlass(error);
-      return undefined;
-    } finally {
-      flight.held = false;
-    }
-  }
+  const {
+    glassSession,
+    refreshGlassEligibility,
+    glassIsNonFlat,
+    glassPlaceAt,
+    tickGlass,
+    settleGlass,
+  } = glass;
 
   /** Say why a renderer does not open. Whoever opened a link pressed nothing,
    * so they are also told what asked. */
@@ -4517,8 +2932,7 @@ async function main(): Promise<void> {
       target === "points" ? pointsViewLayout : "single",
     );
     if (target === "flame") {
-      flameGpuFallbackHeldReason = null;
-      flameSession.enter();
+      flame.restart();
     } else if (target === "solid") solidSession.enter();
     else if (target === "surface")
       surfaceSession.enter({ mode: target, opener });
@@ -4549,7 +2963,7 @@ async function main(): Promise<void> {
         placeAt: (across, up) => surfaceFrames.placeAt(across, up),
       };
     const frame = roundedGlassActive()
-      ? glassFlight?.input?.picture.frame
+      ? glass.flight?.input?.picture.frame
       : undefined;
     if (!frame) return null;
     return {
@@ -4676,11 +3090,7 @@ async function main(): Promise<void> {
         }
       });
     }
-    const present = state.sphereInversion !== undefined;
-    if (present !== backdropSphereInversionPresent) {
-      backdropSphereInversionPresent = present;
-      if (state.background.mode === "flame") applyBackgroundNow();
-    }
+    backdrop.syncSphereInversion();
   }
 
   // The sphairahedron mode refusal, one subject over — the sphere-inversion
@@ -4838,9 +3248,9 @@ async function main(): Promise<void> {
       displayedNonFlat: viewIs4D,
       activeRenderNonFlat:
         state.renderMode === "flame"
-          ? activeFlameNonFlat
+          ? flame.nonFlat
           : state.renderMode === "solid"
-            ? activeSolidNonFlat
+            ? solid.nonFlat
             : false,
       pointSupportCurrent: pointSupportMatches(document),
       renderMode: state.renderMode,
@@ -4874,24 +3284,11 @@ async function main(): Promise<void> {
     switch (plan.active) {
       case "restart-flame":
         if (state.renderMode !== "flame") return;
-        if (
-          (plan.reuseActiveSeed || reuseGeometrySeed) &&
-          activeFlameSeed !== null
-        ) {
-          flameSeedOverride = activeFlameSeed;
-        }
-        flameGpuFallbackHeldReason = null;
-        flameSession.enter();
+        flame.restart(plan.reuseActiveSeed || reuseGeometrySeed);
         return;
       case "restart-solid":
         if (state.renderMode !== "solid") return;
-        if (
-          (plan.reuseActiveSeed || reuseGeometrySeed) &&
-          activeSolidSeed !== null
-        ) {
-          solidSeedOverride = activeSolidSeed;
-        }
-        solidSession.enter();
+        solid.restart(plan.reuseActiveSeed || reuseGeometrySeed);
         return;
       case "reenter-surface":
         if (!surfaceActive()) return;
@@ -4983,34 +3380,6 @@ async function main(): Promise<void> {
     }
   }
 
-  /** Move the backdrop to the just-replaced document's over a morph's
-   * duration: shared by a replace-load morph and a continuous-motion leg. */
-  function startBackgroundMorph(morphMs: number | undefined): void {
-    const target = resolveSceneBackground(state);
-    if (
-      backgroundMorphHeld ||
-      liveBackgroundSource === "flame" ||
-      state.background.mode === "flame"
-    ) {
-      backgroundTween.cancel();
-      backgroundMorphHeld = true;
-      flameBackdropGenerator.suspend();
-    } else if (
-      prefersReducedMotion() ||
-      (morphMs !== undefined && morphMs <= 0) ||
-      backgroundGradientsEqual(liveBackground, target)
-    ) {
-      applyBackgroundNow();
-    } else {
-      backgroundTween.start(
-        liveBackground,
-        target,
-        morphMs ?? MORPH_TWEEN_MS,
-        nowMs(),
-      );
-    }
-  }
-
   /**
    * Hand the document's whole look to the scene, whose materials keep the last
    * value pushed until its own control moves: the start-up, a loaded scene and
@@ -5074,8 +3443,8 @@ async function main(): Promise<void> {
     finishMorph: () => morphTween.finish(),
     restartSurface: () => controlEffects.restartSurfaceRender(),
     refreshGuides: () => guides.refresh(),
-    flameSeed: () => activeFlameSeed,
-    solidSeed: () => activeSolidSeed,
+    flameSeed: () => flame.seed,
+    solidSeed: () => solid.seed,
     pin: pinCustomMeshAssets,
     hydrate: (snap) => hydrateSceneCustomMeshes(snap, assetStore()),
     checkpoint: () => editSession.beginEdit("replace"),
@@ -5223,7 +3592,7 @@ async function main(): Promise<void> {
     timeline,
     timelinePlayback,
     timelineEditor,
-    importFlameText,
+
     loadEncodedScene,
     drift,
     collection,
@@ -5231,86 +3600,12 @@ async function main(): Promise<void> {
     thumbnails,
     loadHints,
     downloadBlob,
-    solidStatus: () => sampledSolidStatus,
+    solidStatus: () => solid.status,
     applyEmitter: (target, shape) =>
       applyDiscreteTransformEdit(() => {
         state = setTransformEmitter(state, target, shape);
       }),
   });
-
-  /**
-   * Try `text` as a flam3/Apophysis `.flame` file — the fallback
-   * branch of {@link importSceneFile} once the JSON envelope has been ruled
-   * out. Returns whether the text WAS a flame file, even an unusable one
-   * (the toast then says why nothing loaded and the caller must not fall
-   * through to the "not a recognized file" message).
-   *
-   * One flame loads exactly like an imported scene file ({@link
-   * loadEncodedScene}) and then arms the flame render for the arriving
-   * cloud — the mode the artifact was authored for, same as a collection
-   * entry tagged "flame" — re-armed AFTER the load, which clears any stale
-   * hint (a show's leg orders it the same way). A multi-flame file
-   * (an Apophysis batch) merges into the collection tagged mode "flame"
-   * instead, so nothing is silently dropped; thumbnails start blank exactly
-   * like a JSON backup entry whose thumbnail was stripped. Mapping
-   * compromises (dropped posts, unknown variations, …) surface as a toast
-   * suffix + the full list on the console — fidelity notes, not errors.
-   */
-  async function importFlameText(text: string): Promise<boolean> {
-    const flame = decodeFlameFile(text);
-    if (flame === null) return false;
-    if (flame.scenes.length === 0) {
-      ui.flashToast("No usable flames in that file");
-      return true;
-    }
-    const suffix = flameNotesSuffix("import", flame.warnings);
-    if (flame.scenes.length === 1) {
-      const { name, encoded } = flame.scenes[0];
-      // decodeFlameFile pre-validated the payload (same guard-not-trust
-      // shape as the JSON scene branch above).
-      if (await loadEncodedScene(encoded)) {
-        loadHints.armMode("flame");
-        ui.flashToast(`Imported "${name}"${suffix}`);
-      }
-      return true;
-    }
-    const now = Date.now();
-    drift.collectionChanges();
-    const added = collection.importScenes(
-      flame.scenes.map((scene, i) => ({
-        encoded: scene.encoded,
-        // Descending stamps keep the FILE's order in the newest-first
-        // gallery: the batch's first flame shows first.
-        createdAt: now - i,
-        mode: "flame",
-        thumbnail: "",
-      })),
-    );
-    if (added === 0) {
-      ui.flashToast("Nothing new to add from that file");
-      return true;
-    }
-    ui.setCollectionCount(collection.size);
-    refreshScheduleSavedScenes();
-    ui.openGallery(collection.all());
-    ui.flashToast(
-      (added === 1 ? "Imported 1 flame" : `Imported ${added} flames`) + suffix,
-    );
-    return true;
-  }
-
-  /** One terse toast suffix for the flame codec's fidelity warnings, with
-   * the full list on the console for the curious. */
-  function flameNotesSuffix(
-    direction: "import" | "export",
-    warnings: string[],
-  ): string {
-    if (warnings.length === 0) return "";
-    console.info(`[.flame ${direction}]`, warnings);
-    return warnings.length === 1
-      ? " (1 note — see console)"
-      : ` (${warnings.length} notes — see console)`;
-  }
 
   // Drag-and-drop import: dropping an exported .json anywhere on the page
   // feeds the same sink as "⬆ Import file". preventDefault runs for EVERY
@@ -5456,18 +3751,14 @@ async function main(): Promise<void> {
     activeRendererAcceptsSymmetryEdit: () => {
       const documentNonFlat = systemIsNonFlat(state);
       if (state.renderMode === "flame") {
-        return activeFlameNonFlat === documentNonFlat;
+        return flame.nonFlat === documentNonFlat;
       }
       if (state.renderMode === "solid") {
-        return activeSolidNonFlat === documentNonFlat;
+        return solid.nonFlat === documentNonFlat;
       }
       return true;
     },
-    presentSharedFlameFrame: () => {
-      if (!flameShared) return false;
-      presentSharedFrame();
-      return true;
-    },
+    presentSharedFlameFrame: flame.presentSharedFlameFrame,
     regenerateIfAutoUpdate: () => {
       markLandedPointCloudStale();
       if (state.autoUpdate) regenScheduler.schedule();
@@ -5496,33 +3787,11 @@ async function main(): Promise<void> {
     recolor,
     applyFourDColor,
     restartSolidRender: () => solidSession.enter(),
-    applySolidTilingEdit: () => {
-      if (state.renderMode !== "solid") return;
-      // Symmetry may have authored a dimensional transition while the active
-      // session deliberately keeps its entry worker/frame. A later tiling or
-      // Balloon edit cannot retarget that worker; keep the same adjacent
-      // re-entry contract until regenerated Points establishes the new view.
-      if (activeSolidNonFlat !== systemIsNonFlat(state)) return;
-      if (activeSolidNonFlat) {
-        if (activeSolidSeed !== null) solidSeedOverride = activeSolidSeed;
-        retainSolidGeometryFrameOnNextEntry = true;
-        solidSession.enter();
-      } else {
-        syncSolidTiling();
-      }
-    },
+    applySolidTilingEdit: solid.applySolidTilingEdit,
     syncSolidTiling,
     refreshClipNotes: () => clipNotes.refresh(),
-    restartFlameRender: () => {
-      flameGpuFallbackHeldReason = null;
-      flameSession.enter();
-    },
-    restartFlameTilingRender: () => {
-      if (state.renderMode !== "flame") return;
-      if (activeFlameSeed !== null) flameSeedOverride = activeFlameSeed;
-      retainFlameTilingDisclosureOnNextEntry = true;
-      flameSession.enter();
-    },
+    restartFlameRender: () => flame.restart(),
+    restartFlameTilingRender: flame.restartFlameTilingRender,
     setSurfaceLatticeScale: (cellScale) => {
       surfaceFrames.compute.renderer?.setLatticeScale(cellScale);
       scene.setSurfaceLatticeScale(cellScale);
@@ -5549,7 +3818,7 @@ async function main(): Promise<void> {
   };
   scene.onFlameImageLost = () => {
     // Glass lost its WebGPU device too and has to trace the picture again.
-    if (glassFlight) glassSession.enter();
+    if (glass.flight) glassSession.enter();
     // Flame's session still has it, as after a move of the exposure slider.
     else if (!controlEffects.presentSharedFlameFrame())
       flameSession.post({
@@ -6668,8 +4937,8 @@ async function main(): Promise<void> {
     onTransformCommit: commitTransformEdit,
     fourDView: () =>
       viewIs4D ||
-      activeFlameNonFlat ||
-      activeSolidNonFlat ||
+      flame.nonFlat ||
+      solid.nonFlat ||
       surfaceSession.facts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     touchTurnsFourD: () =>
@@ -6677,8 +4946,8 @@ async function main(): Promise<void> {
     onFourDRotate: ({ xw, yw, zw }) => {
       const acceptsRotor =
         state.renderMode === "points" ||
-        (state.renderMode === "flame" && activeFlameNonFlat) ||
-        (state.renderMode === "solid" && activeSolidNonFlat) ||
+        (state.renderMode === "flame" && flame.nonFlat) ||
+        (state.renderMode === "solid" && solid.nonFlat) ||
         (surfaceActive() && surfaceSession.facts.is4D) ||
         (roundedGlassActive() && glassIsNonFlat());
       if (!acceptsRotor) return;
@@ -6697,8 +4966,8 @@ async function main(): Promise<void> {
     // means something (wave-5 review finding).
     fourDSliceOn: () =>
       fourDView.sliceOn ||
-      activeFlameNonFlat ||
-      activeSolidNonFlat ||
+      flame.nonFlat ||
+      solid.nonFlat ||
       surfaceSession.facts.is4D ||
       (roundedGlassActive() && glassIsNonFlat()),
     // The [ / ] keys: the slice slider's own handler logic —
@@ -6727,8 +4996,8 @@ async function main(): Promise<void> {
         !surfaceActive() &&
         state.renderMode !== "glass" &&
         !(state.renderMode === "solid" && !viewIs4D) &&
-        !activeFlameNonFlat &&
-        !activeSolidNonFlat
+        !flame.nonFlat &&
+        !solid.nonFlat
       )
         return;
       if (openedLink.holdsView && autoMotionEnabled()) {
@@ -6951,19 +5220,7 @@ async function main(): Promise<void> {
     // idle there.
     const morphSample = morphTween.sample(now);
     if (morphSample) requestMorphSample(morphSample);
-    // The backdrop crossfade: same once-per-frame poll as the morph sample
-    // above, same clock (nowMs — so the offline export's virtual steps drive
-    // it deterministically). The terminal sample lands exactly on the target
-    // document's backdrop.
-    const backgroundSample = backgroundTween.sample(now);
-    if (backgroundSample) {
-      pushBackground(backgroundSample.gradient);
-      // An `"auto"` derivation can move while the crossfade flies — a
-      // render-mode switch landing mid-fade re-points the palette it tracks
-      // it tracks. trackAutoBackground skips while the tween is active, so
-      // the landing sample re-checks here and settles any drift.
-      if (backgroundSample.final) trackAutoBackground();
-    }
+    backdrop.tick(now);
     // The shows, after the morph: when the tab comes back from the background
     // both can be due at once, and the leg on its way must land before the next
     // one sets out.
@@ -7068,10 +5325,7 @@ async function main(): Promise<void> {
     // this, and must not launch a new asynchronous job after that frame's
     // settle point. A capture holding the tracer has its background already.
     if (!force && !clips.making && !surfaceFrames.captureHeld) {
-      flameBackdropViewRefresh.tick(
-        flameBackdropView(),
-        flameBackdropRestOnly(),
-      );
+      backdrop.followView();
     }
     // A dip's opaque veil changes every frame even when nothing traced.
     scene.finishVeilFrame();
@@ -7084,7 +5338,7 @@ async function main(): Promise<void> {
       try {
         tickGlass(now, force);
       } catch (error) {
-        failGlass(error);
+        glass.failGlass(error);
       }
       return;
     }
@@ -7303,11 +5557,11 @@ async function main(): Promise<void> {
   if (new URLSearchParams(window.location.search).has("backdropstate")) {
     Object.assign(window, {
       __backdropState: () => ({
-        busy: flameBackdropGenerator.busy,
-        shown: liveBackgroundSource === "flame",
+        busy: backdrop.busy,
+        shown: backdrop.source === "flame",
         fourD: viewIs4D,
-        view: flameBackdropView(),
-        delivered: flameBackdropDeliveredView,
+        view: backdrop.flameBackdropView(),
+        delivered: backdrop.delivered,
         ...scene.flameBackdropPlacement(),
       }),
     });
@@ -7316,7 +5570,7 @@ async function main(): Promise<void> {
   if (new URLSearchParams(window.location.search).has("glassstate")) {
     Object.assign(window, {
       __glassState: () => {
-        const flight = glassFlight;
+        const flight = glass.flight;
         return {
           mode: state.renderMode,
           firstFrame: glassSession.hasFirstFrame,

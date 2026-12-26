@@ -5,6 +5,8 @@ import { initialState } from "./state";
 import { encodeScene, toSnapshot } from "./persist";
 import { encodeSceneFile, encodeTimelineFile } from "./scene-file";
 import { beginSampledSolidStatus } from "./solid-render-status";
+import { decodeFlameFile } from "./flame-file";
+vi.mock("./flame-file", () => ({ decodeFlameFile: vi.fn(() => null) }));
 function setup() {
   const state = initialState(false);
   const storage = { getItem: () => null, setItem: vi.fn() };
@@ -25,7 +27,6 @@ function setup() {
     timeline: new TimelineStore({ storage }),
     timelinePlayback: { stop: vi.fn() },
     timelineEditor: { refresh: vi.fn() },
-    importFlameText: vi.fn(async () => false),
     loadEncodedScene: vi.fn(async () => true),
     drift: { collectionChanges: vi.fn(), playCollection: vi.fn() },
     collection: new SceneCollection({ storage }),
@@ -57,6 +58,7 @@ it("a file read cannot replace a scene edited while it was waiting", async () =>
 });
 it("an older read cannot reach the flame importer after a newer import", async () => {
   const { app, library } = setup();
+  vi.mocked(decodeFlameFile).mockClear();
   const slow = new File([], "old.flame");
   let finish = (text: string) => {
     void text;
@@ -74,7 +76,7 @@ it("an older read cannot reach the flame importer after a newer import", async (
   );
   finish("<flame/>");
   await pending;
-  expect(app.importFlameText).not.toHaveBeenCalled();
+  expect(decodeFlameFile).not.toHaveBeenCalled();
   expect(app.loadEncodedScene).toHaveBeenCalledOnce();
 });
 it("Undo after importing a timeline restores its old seed and stops playback again", async () => {
@@ -116,4 +118,35 @@ it("a damaged keyframe refuses a whole sequence before opening the asset store",
     ]),
   ).toBeNull();
   expect(app.assetStore).not.toHaveBeenCalled();
+});
+
+it("a single imported flame arms its renderer after the scene loads", async () => {
+  const { app, library } = setup();
+  const encoded = encodeScene(app.currentDocument());
+  vi.mocked(decodeFlameFile).mockReturnValueOnce({
+    scenes: [{ name: "first", encoded }],
+    warnings: [],
+  });
+  await library.importSceneFile(new File(["<flame/>"], "first.flame"));
+  expect(app.loadEncodedScene).toHaveBeenCalledWith(encoded);
+  expect(app.loadHints.armMode).toHaveBeenCalledWith("flame");
+});
+it("a batch of flames lands in the gallery in file order", async () => {
+  const { app, library, state } = setup();
+  const first = encodeScene(app.currentDocument());
+  state.pointSize += 1;
+  const second = encodeScene(app.currentDocument());
+  vi.mocked(decodeFlameFile).mockReturnValueOnce({
+    scenes: [
+      { name: "one", encoded: first },
+      { name: "two", encoded: second },
+    ],
+    warnings: [],
+  });
+  await library.importSceneFile(new File(["<flames/>"], "batch.flame"));
+  expect(app.loadEncodedScene).not.toHaveBeenCalled();
+  expect(app.collection.all().map((s) => [s.mode, s.encoded])).toEqual([
+    ["flame", first],
+    ["flame", second],
+  ]);
 });

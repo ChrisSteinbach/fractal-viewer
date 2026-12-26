@@ -1307,7 +1307,7 @@ class Cpu4DFlameBackend implements FlameAccumBackend {
  * instance per `start` — a supersample change restarts accumulation
  * in-place (see {@link startAccumulation}), it does not create a new session;
  * the main thread gets a fresh session by terminating the worker and
- * spinning up a new one (see `main.ts`'s flame `RenderSession`),
+ * spinning up a new one (see `flame-session.ts`),
  * so there is no `cancel` command here — an in-flight synchronous
  * `accumulateFlame` call can't be interrupted mid-call regardless (workers
  * are single-threaded JS too), and `Worker.terminate()` from the main thread
@@ -2287,7 +2287,7 @@ export class FlameWorkerSession {
     this.tonemapParams = { ...this.tonemapParams, [key]: value };
     // Transfer mode only, in practice: in shared mode the main thread owns
     // the tone-map and applies these params locally without ever sending a
-    // command (see main.ts) — if one arrives anyway, the redisplay below
+    // command (see flame-session.ts) — if one arrives anyway, the redisplay below
     // just re-notifies the current slot, which is harmless.
     //
     // While still accumulating, the next naturally-scheduled (throttled)

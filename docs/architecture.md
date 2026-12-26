@@ -632,7 +632,8 @@ below, needs neither.
 the worker lifecycle (`enter` / `exit` / a defensive `terminate`) and a
 **first-frame gate** — `main.ts`'s animation loop keeps drawing the ordinary
 explorer until the worker's first frame arrives, then swaps the canvas over, so
-entering a render never flashes empty. What differs stays in `main.ts`. The
+entering a render never flashes empty. `flame-session.ts` and
+`solid-session.ts` own their transport and worker events. The
 flame **freezes** the view: the 3D scene stops drawing and pointer gestures are
 blocked (the still belongs to one fixed camera), and once the first image lands
 the canvas shows only a full-screen flame quad. The solid keeps the **live**

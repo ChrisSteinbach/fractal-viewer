@@ -1074,7 +1074,7 @@ describe("VoxelWorkerSession memory guards", () => {
 
   it("clamps against the start command's own budget when it carries one", () => {
     // Same 64 -> 32 clamp as the deps-budget test above, but the budget
-    // rides in the start command — the path main.ts actually uses.
+    // rides in the start command — the path solid-session.ts actually uses.
     // Without it, the built-in floor (256^3 worth of voxels) would clamp
     // nothing at a mere 64^3 request.
     const { session, events, scheduler } = harness();
