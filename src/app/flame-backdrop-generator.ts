@@ -92,7 +92,7 @@ export interface FlameBackdropViewRefreshDeps {
   busy: () => boolean;
   /** Snapshot the latest view and resolve once that pipeline drains. */
   request: () => Promise<void>;
-  /** Same clock as the animation loop (main.ts uses nowMs). */
+  /** Same clock as the animation loop (`app-clock.ts`). */
   now: () => number;
   /** Test/tuning override; production uses the exported default below. */
   cooldownMs?: number;

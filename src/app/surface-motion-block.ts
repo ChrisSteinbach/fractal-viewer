@@ -31,6 +31,7 @@ import {
   type MotionSegment,
 } from "./block-motion";
 import type { BlockView, SavedBlockView } from "./block-view";
+import type { BlockViews } from "./block-views";
 import { smoothstep } from "./orbit";
 import type { FractalScene } from "./scene";
 import { morphSystemOf, type AppState } from "./state";
@@ -108,10 +109,7 @@ export interface SurfaceMotionBlockDeps {
   readonly adopt: (next: AppState, ms: number) => void;
   readonly refreshUi: () => void;
 
-  /** The view, which Flame's blocks move in the same way. */
-  readonly createView: (fourD: boolean) => BlockView;
-  readonly glideView: (view: BlockView, saved: SavedBlockView) => void;
-  readonly advanceView: (view: BlockView, distance: number, t: number) => void;
+  readonly views: Pick<BlockViews, "advance" | "create" | "glide">;
   /** Give the tracer the 4D view as it stands. */
   readonly pushSlice: () => void;
 
@@ -211,12 +209,12 @@ export class SurfaceMotionBlock {
   /** Keyframe `first` has been drawn and its hold begins. */
   start(steps: readonly TimelineStep[], first: number, now: number): void {
     this.end();
-    const { session, createView } = this.app;
+    const { session, views } = this.app;
     this.running = {
       segments: blockSegments(steps, first),
       startMs: now,
       serial: session.serial,
-      view: createView(session.facts.is4D),
+      view: views.create(session.facts.is4D),
       session: this.sessionNow(),
       leg: null,
     };
@@ -286,7 +284,7 @@ export class SurfaceMotionBlock {
     running.leg = leg;
     this.ramp = undefined;
     this.balloonRamp = undefined;
-    app.glideView(running.view, saved);
+    app.views.glide(running.view, saved);
     app.refreshUi();
     if (enter !== null) {
       console.info(
@@ -485,8 +483,8 @@ export class SurfaceMotionBlock {
   /** The view at `now`, eased `t` of the way through the leg's own. */
   private moveView(running: Running, now: number, t: number): void {
     const { segments, startMs, view, leg } = running;
-    const { advanceView, pushSlice, session } = this.app;
-    advanceView(
+    const { pushSlice, session, views } = this.app;
+    views.advance(
       view,
       motionDistance(segments, (leg?.waitingSince ?? now) - startMs),
       t,

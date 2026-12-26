@@ -1886,9 +1886,8 @@ export size just chosen. The fix routes all three arms through one shared
 future arm can offer a wait/rough-save action by copying a neighbour that
 forgot to wire it correctly.
 
-Flame's wait is not merely a startup gap: it waits for
-`renderComplete.flame`, the accumulation actually meeting its budget,
-because the flame canvas IS the export, and the worker's finishing chunk
+Flame's wait is not merely a startup gap: it waits for the accumulation
+actually meeting its budget, because the flame canvas IS the export, and the worker's finishing chunk
 re-filters the histogram adaptively where every progressive frame in
 between uses the fixed-radius filter — a mid-accumulation PNG is a
 categorically coarser picture, not merely an earlier one. Solid and Surface

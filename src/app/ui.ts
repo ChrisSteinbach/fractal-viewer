@@ -9296,7 +9296,7 @@ export class Ui {
         "Stop exporting — the partial clip still saves";
       // Mid-export neither button is stuck-disabled-unexplained: Export is
       // the run's own cancel affordance (forced enabled just above) and
-      // Play reads "■ Stop" the whole run (main.ts's startTimelinePlayback
+      // Play reads "■ Stop" the whole run (main.ts's timelinePlayback
       // sets timelineActive before the first setTimelineExportProgress
       // call, and nothing clears it before the last) — so its own
       // `!timelineActive && …` disabled check above is already false.

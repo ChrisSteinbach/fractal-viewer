@@ -10,8 +10,8 @@ import { RenderSession } from "./render-session";
 /**
  * The app's live signals as one mutable `world` plus a manual render-signal
  * park/wake pair — enough to drive `createExportWait` deterministically
- * with no sessions, no workers and no DOM. `signal()` mirrors main.ts's
- * `notifyRenderSignal` exactly (drain the waiter list, single generation),
+ * with no sessions, no workers and no DOM. `signal()` mirrors
+ * `RenderProgress.changed` (drain the waiter list, single generation),
  * and the SAME function is handed in as the `notifyRenderSignal` dep, the
  * way main.ts wires the early-save press's wake. `parked()` counts waits
  * currently sitting on `nextRenderSignal`.

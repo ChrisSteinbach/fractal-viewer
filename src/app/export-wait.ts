@@ -18,10 +18,9 @@
  * the sessions' first-frame gates, the app's current render mode, and the
  * render-signal park/wake pair — arrives through {@link ExportWaitDeps},
  * so the whole policy is unit-tested with stub runs and a manual render
- * signal: no sessions, no workers, no DOM. The dep surface models
- * main.ts's own vocabulary exactly (`renderComplete.flame`,
- * `RenderSession.hasFirstFrame`, `nextRenderSignal`/`notifyRenderSignal`),
- * so the wiring there is one closure per line.
+ * signal: no sessions, no workers, no DOM. They are `render-progress.ts`'s
+ * and `RenderSession.hasFirstFrame`, so the wiring in main.ts is one closure
+ * per line.
  */
 
 import type { ExportRun } from "./export-progress";
@@ -46,12 +45,12 @@ export const EXPORT_SAVE_EARLY_LABEL = "Save now (rough)";
  * wait policy stays pure and testable (the `export-progress.ts` /
  * `drift-policy.ts` pattern). Each member is one main.ts closure. */
 export interface ExportWaitDeps {
-  /** The flame accumulation has MET ITS BUDGET (`renderComplete.flame`) —
+  /** The flame accumulation has MET ITS BUDGET (`RenderProgress.finished`) —
    * the flame wait's target; see the doc on the readiness rule inside
    * {@link createExportWait} for why its first frame is not enough. */
   flameComplete: () => boolean;
   /** The flame accumulation's coverage fraction, 0..1
-   * (`renderCoverage.flame`) — the one real percent any of these waits
+   * (`RenderProgress.share`) — the one real percent any of these waits
    * has to disclose. */
   flameCoverage: () => number;
   /** The mode's session has produced its first frame
@@ -62,10 +61,10 @@ export interface ExportWaitDeps {
    * aborts the moment this stops matching its own mode. */
   renderMode: () => string;
   /** Resolve on the next render signal: progress landed, a session
-   * exited, a playback stopped, an export was cancelled (main.ts's
-   * `nextRenderSignal`). The wait parks on nothing else. */
+   * exited, a playback stopped, an export was cancelled
+   * (`RenderProgress.next`). The wait parks on nothing else. */
   nextRenderSignal: () => Promise<void>;
-  /** Fire the render signal NOW (main.ts's `notifyRenderSignal`) — the
+  /** Fire the render signal NOW (`RenderProgress.changed`) — the
    * early-save press's wake, since the next natural signal can be a whole
    * accumulation chunk away. `planRenderWait` hands this straight to the
    * modal's `onDeliver`, exactly as main.ts wired the free function. */

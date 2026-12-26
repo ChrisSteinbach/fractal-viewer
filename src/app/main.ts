@@ -19,22 +19,17 @@ import {
   symmetryIsNonFlat,
   toTransform4,
 } from "../fractal/affine4";
-import { rotatedW, rotorMatrix, wSupport } from "./rotor4";
+import { rotatedW, wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
-import {
-  AUTO_ORBIT_RATE,
-  blockSegments,
-  MOTION_BLOCK_LIVE_COMMIT_MS,
-  motionDistance,
-} from "./block-motion";
-import type { MotionSegment } from "./block-motion";
-import { BlockView } from "./block-view";
-import type { SavedBlockView } from "./block-view";
-import { flameLookMorph } from "../fractal/flame-look-morph";
-import type { FlameLook } from "../fractal/flame-look-morph";
+import { AUTO_ORBIT_RATE } from "./block-motion";
+import { AppClock } from "./app-clock";
+import { BlockViews } from "./block-views";
+import { DriftPlayback } from "./drift-playback";
+import { FlameMotionBlock } from "./flame-motion-block";
+import { RenderProgress } from "./render-progress";
+import { TimelinePlayback } from "./timeline-playback";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
-import { lerpSystem } from "../fractal/morph";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import {
@@ -193,7 +188,6 @@ import {
   OrbitCamera,
   clampCameraFov,
   normalizeRoll,
-  smoothstep,
   type CameraPose,
 } from "./orbit";
 import { FOUR_D_SLICE_WIDTH } from "./points-look";
@@ -409,17 +403,7 @@ import {
 } from "./background";
 import type { BackgroundGradient } from "./background";
 import {
-  DriftShow,
-  DRIFT_DWELL_MS,
-  DRIFT_MORPH_MS,
-  DRIFT_RENDER_LINGER_MS,
-} from "./drift";
-import { DriftPolicy } from "./drift-policy";
-import {
   inheritedMotionSpeed,
-  legSeed,
-  motionLegKind,
-  playbackTimings,
   replacedKeyframeCopy,
   surfaceMotionKeyframe,
   TIMELINE_CAP,
@@ -428,7 +412,6 @@ import {
   type TimelineStepContent,
 } from "./timeline";
 import { TimelinePlayer } from "./timeline-player";
-import { LegDip } from "./leg-dip";
 import {
   dropStaleThumbnailPatches,
   recordThumbnailPatch,
@@ -955,55 +938,18 @@ async function main(): Promise<void> {
   let timelineExporting = false;
 
   // ── Offline frame-exact export ──────────────────────────────────────
-  // While an offline export runs, the whole playback pipeline ticks on a
-  // VIRTUAL clock stepped by the export driver (offline-export.ts) instead
-  // of performance.now(): every clock consumer on the playback path — the
-  // timeline player, the camera/4D pose glides, the morph tween, the
-  // animate loop's dt bookkeeping — reads nowMs() so a hitch, a slow
-  // device, or a backgrounded tab can never change WHICH sample lands on
-  // which exported frame. Outside an export, nowMs() IS performance.now().
-  let virtualNowMs: number | null = null;
-  const nowMs = (): number => virtualNowMs ?? performance.now();
+  const clock = new AppClock();
+  const nowMs = clock.now;
+  const renderProgress = new RenderProgress();
   // Non-null while the offline export's driver owns the ticking (animate()
   // stands aside). `completed` distinguishes a natural finish from a stop
-  // when the driver finalizes the clip — finishTimelinePlayback marks it,
-  // the driver reads it for the toast copy.
+  // when the driver finalizes the clip — timelinePlayback's onFinished marks
+  // it, the driver reads it for the toast copy.
   let offlineExport: { completed: boolean } | null = null;
   // Guards onTimelineExport re-entry across startOfflineExport's async
   // encoder probe (before the player is active) and doubles as the "the
   // Export button is currently a cancel affordance" flag.
   let offlineExportPending = false;
-  // Wakes the offline export driver's render-keyframe park: non-null only
-  // while the driver awaits nextParkSignal with the virtual clock parked on a
-  // converging flame/solid still. Resolved on every signal that could end the
-  // park — render progress (noteRenderProgress, whose budget-met resume is
-  // what actually unparks), a render session exiting early (the deactivate
-  // deps), the playback stopping (the policy's onStopped) — and the driver
-  // re-checks its park condition and re-arms after each, so spurious wakes
-  // are harmless.
-  let offlineParkWaiter: (() => void) | null = null;
-  // The same signal's second consumer: a Save-PNG parked until the
-  // renderer it was pressed in IS the picture it will export. A list drained
-  // on every fire rather than the park's single slot, because these are
-  // ordinary awaits inside savePng rather than one driver's loop — and, like
-  // the park, each re-checks its own condition and re-arms, so a spurious
-  // wake costs one predicate evaluation.
-  let renderSignalWaiters: (() => void)[] = [];
-  /** Announce that some render's answer may have moved: progress landed, a
-   * session exited, a playback stopped, an export was cancelled. */
-  function notifyRenderSignal(): void {
-    offlineParkWaiter?.();
-    const waiters = renderSignalWaiters;
-    renderSignalWaiters = [];
-    for (const wake of waiters) wake();
-  }
-  /** Resolve on the next {@link notifyRenderSignal}. */
-  function nextRenderSignal(): Promise<void> {
-    return new Promise<void>((resolve) => {
-      renderSignalWaiters.push(resolve);
-    });
-  }
-
   // The motion-clip export's live run (driveMotionExport below) — the
   // offline-export machinery pointed at the session's automatic view motion
   // (the 4D tumble or the 3D auto-orbit) instead of a timeline player.
@@ -1046,7 +992,7 @@ async function main(): Promise<void> {
     hasFirstFrame: () => surfaceSession.hasFirstFrame,
     samples: effectiveSurfaceSettleSamples,
     recording: () => recorderActive,
-    fadingIn: () => legDip !== null,
+    fadingIn: () => timelinePlayback.dips,
     viewMovedAside: () => sceneRightInset > 0,
     swapDue: () => surfaceMotion.swapDue,
     nextFrame: () => new Promise(requestAnimationFrame),
@@ -1105,8 +1051,7 @@ async function main(): Promise<void> {
     showError: showRenderError,
     refreshUi,
     onEntered: (mode) => {
-      renderComplete[mode] = false;
-      renderCoverage[mode] = 0;
+      renderProgress.restart(mode);
       state = setRenderMode(state, mode);
       trackAutoBackground();
       refreshUi();
@@ -1127,7 +1072,7 @@ async function main(): Promise<void> {
       // Exact spheres have the Glass button's own progress, and are finished
       // with their finished picture.
       if (mode === "surface") noteRenderProgress(mode, 1, 1);
-      else notifyRenderSignal();
+      else renderProgress.changed();
     },
     onLeft: (replaced) => {
       if (!replaced) {
@@ -1138,9 +1083,9 @@ async function main(): Promise<void> {
       guides.refresh();
       refreshUi();
       // A show or an export may have waited for this session.
-      notifyRenderSignal();
+      renderProgress.changed();
     },
-    onWaitOver: notifyRenderSignal,
+    onWaitOver: () => renderProgress.changed(),
   });
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {
@@ -1384,17 +1329,20 @@ async function main(): Promise<void> {
   // after a camera pose glide. Arrival ORIENTATIONS stay pinned to the saved
   // poses either way — that is the deterministic half a persisted 4D pose
   // needs.
-  const fourDTween = new FourDTween(
-    fourDView,
-    // nowMs, not performance.now(): a timeline leg's rotor glide must step
-    // on the offline export's virtual clock.
-    nowMs,
-    prefersReducedMotion,
-  );
+  const fourDTween = new FourDTween(fourDView, nowMs, prefersReducedMotion);
+
+  // The camera's glides: onto a freshly generated attractor, and to the saved
+  // view of a keyframe. A whole-system load (a preset, Surprise Me) can leave
+  // the camera pointed at empty space or buried inside the new cloud, so its
+  // request carries `fit`, and applyCloudResult frames the cloud that lands.
+  // theta/phi stay: only the distance and the point being orbited move.
+  // Regenerate and geometry edits never do this: they would fight the user's
+  // own framing.
+  const cameraTween = new CameraTween(orbit, nowMs, prefersReducedMotion);
 
   // A loaded document's 4D pose rides loadHints above — the
   // render-mode-hint pattern applied to the VIEW: loadEncodedScene /
-  // restoreSnapshot / launchTimelineLeg arm it right after
+  // restoreSnapshot / a timeline leg arm it right after
   // applyDecodedSnapshot, and applyCloudResult applies it wherever the
   // fresh-visit 4D reset would otherwise fire (the first non-flat arrival of
   // a morphing load, and the terminal replaced arrival, which would
@@ -1779,660 +1727,105 @@ async function main(): Promise<void> {
   // fixed cap.
   const morphBudget = new MorphBudget();
 
-  // The ambient drift show: dwell on the current attractor, glide to a fresh
-  // Surprise-Me roll over DRIFT_MORPH_MS, dwell, repeat — the
-  // Electric-Sheep-on-a-TV use case. Drift itself is session-only and never
-  // persisted; unlike the browser-owned auto-motion choice, it is a show
-  // controller rather than a viewer preference. drift.ts owns the timing loop;
-  // drift-policy.ts the stop/advance conduct (driftPolicy below); this file
-  // the wiring: what a leg does (launchDriftLeg), the hold/resume
-  // choreography around renders, and the reduced-motion gate
-  // (syncMotionAvailability).
-  const driftShow = new DriftShow(() => performance.now());
-  // What a leg departs TOWARD: a fresh Surprise-Me roll ("random", the
-  // original show), or the next saved scene in the gallery's own order,
-  // looping ("collection" — see advanceCollectionLeg). Set by whichever
-  // affordance starts the show; meaningless (and untouched) while idle.
-  let driftSource: "random" | "collection" = "random";
-  let collectionPlaybackMeshRelease: (() => void) | null = null;
-  // The id of the collection entry the show most recently departed toward —
-  // SceneCollection.after's loop cursor. Null'd when a collection show
-  // starts, so every show plays from the gallery's front.
-  let driftLastPlayedId: string | null = null;
-  // The show's stop/advance conductor (drift-policy.ts): the own-leg guard
-  // that exempts a leg's own replace-load from the stop-on-edit rule, and the
-  // leg-boundary exits (reduced motion, a dried-up collection). Every "the
-  // user reached in" moment stops the show — applyEdit and the bespoke
-  // beginEdit handlers (any undoable edit), time travel and MANUAL gallery
-  // loads (applyDecodedSnapshot), starting a build replay, and the toggle
-  // itself; the shared chokepoints call stopShows, which routes the stop to
-  // this policy AND the timeline playback's (at most one show is ever
-  // active). Leaving the points view (switchRenderMode) stops a RANDOM show
-  // too, while a collection show survives it as a held slideshow (see
-  // switchRenderMode). Camera input deliberately never calls it — the camera
-  // is independent of the show, exactly like the auto-orbit's
-  // pause-while-dragging policy.
-  //
-  // `notify` flashes "Drift stopped" for an IMPLICIT stop — one caused by
-  // something else entirely (an edit, undo/redo, a manual gallery load,
-  // starting a build replay) where the drift toggle is usually buried inside
-  // a collapsed accordion section, so the show would otherwise die silently.
-  // Left off at the explicit drift-button toggle (the user is looking right
-  // at it), the reduced-motion sync, and a render-mode switch — see each call
-  // site for its own reasoning. The policy's guards mean it can never fire
-  // for a stop that didn't happen.
-  const driftPolicy = new DriftPolicy({
-    show: driftShow,
+  // The shows that go on by themselves: Drift, and the collection's.
+  const drift = new DriftPlayback({
     reducedMotion: prefersReducedMotion,
+    collection,
+    holdMeshes: preflightEncodedScenes,
+    rendering: () =>
+      state.renderMode !== "points" &&
+      !renderProgress.finished(state.renderMode),
+    roll: rollSurpriseSystem,
+    load: (scene, ms, mode) => {
+      editSession.beginEdit("replace");
+      applyDecodedSnapshot(scene, true, "morph", ms);
+      // After the load, which clears the one before's.
+      if (mode) loadHints.armMode(mode);
+    },
+    onStart: (source) => {
+      timelinePlayback.stop({ notify: true });
+      if (source === "random") switchRenderMode("points");
+      else ui.closeGallery();
+      ui.setDriftActive(true);
+      closePanelForShow();
+    },
     onStopped: (notify) => {
-      collectionPlaybackMeshRelease?.();
-      collectionPlaybackMeshRelease = null;
       ui.setDriftActive(false);
       if (notify) ui.flashToast("Drift stopped");
     },
   });
 
-  /** A collection show resolves the live gallery at every leg. Any semantic
-   * collection mutation must therefore stop it first, releasing the exact
-   * source set preflighted for that run before a new entry can join the
-   * sequence. Thumbnail-only patches are deliberately exempt. */
-  function stopCollectionPlaybackForMutation(): void {
-    if (driftSource === "collection") driftPolicy.stop({ notify: true });
+  /** A show has the stage: the panel makes room, and the picture glides back
+   * to the middle. */
+  function closePanelForShow(): void {
+    state = setPanelOpen(state, false);
+    ui.updateLabels(state);
   }
 
-  // One drift leg, passed to driftPolicy.advance at the poll site: press
-  // Surprise Me — or, for a collection show, load the next saved scene — on
-  // the show's behalf: the same "replace" undo checkpoint a manual press/load
-  // cuts (undo walks back through the show; history.ts's cap bounds it), the
-  // same camera auto-fit, but gliding the display morph over DRIFT_MORPH_MS
-  // instead of the snappier click-feedback default. A surprise roll always
-  // launches; a collection leg reports whether anything was left to play —
-  // false ends the show once the leg unwinds.
-  function launchDriftLeg(): boolean {
-    if (driftSource === "collection") return advanceCollectionLeg();
-    rollSurpriseSystem(DRIFT_MORPH_MS);
-    return true;
-  }
-
-  /**
-   * The next playable stop on the collection show's loop: walk
-   * `SceneCollection.after` from the last-departed id through gallery order
-   * (newest-first, wrapping), skipping entries that fail to decode — the
-   * collection is untrusted localStorage, and an ambient show should step
-   * past a corrupt save, not die on it. At most `size` hops, so a
-   * fully-corrupt collection terminates as null (like an empty one).
-   */
-  function nextCollectionScene(): {
-    id: string;
-    snap: SceneSnapshot;
-    mode?: SavedSceneMode;
-  } | null {
-    let cursor = driftLastPlayedId;
-    for (let hops = 0; hops < collection.size; hops++) {
-      const entry = collection.after(cursor);
-      if (!entry) return null;
-      const snap = decodeScene(entry.encoded);
-      if (snap) return { id: entry.id, snap, mode: entry.mode };
-      cursor = entry.id;
-    }
-    return null;
-  }
-
-  // One COLLECTION-sourced drift leg: a gallery load on the show's behalf —
-  // the same "replace" checkpoint + morphing applyDecodedSnapshot as
-  // loadEncodedScene, stretched over the drift glide. One deliberate
-  // difference from a manual load: the camera always auto-fits and CHASES the
-  // morph rather than snapping to the entry's saved pose — a hard pose cut
-  // every leg would break the ambience the show exists for. Returns whether a
-  // leg actually launched: an emptied-out (or fully corrupt) collection
-  // reports false, and DriftPolicy.advance ends the show at the leg boundary
-  // — like reduced motion does.
-  //
-  // Every entry plays in the mode it was SAVED from: a tagged entry re-enters
-  // its renderer when the terminal cloud lands (the preset-hint path,
-  // applyCloudResult) with the scene's own saved flame/solid settings; an
-  // untagged entry is a points save and plays as the classic morphing cloud —
-  // applyDecodedSnapshot already dropped the view to points, and no hint is
-  // armed. A manual mode switch mid-show is a look-around: it survives
-  // (switchRenderMode holds the show for the entering render), but the next
-  // leg reasserts its own entry's mode.
-  function advanceCollectionLeg(): boolean {
-    const next = nextCollectionScene();
-    // Nothing left to play: just report it. The stop belongs to
-    // DriftPolicy.advance, AFTER this leg unwinds — issued from in here it
-    // would be swallowed by the policy's own-leg guard, letting an emptied
-    // collection's show keep running forever.
-    if (!next) return false;
-    editSession.beginEdit("replace");
-    applyDecodedSnapshot(next.snap, true, "morph", DRIFT_MORPH_MS);
-    // Re-arm AFTER applyDecodedSnapshot, which clears the mode hint on
-    // every load (a restored document must not trigger a stale preset hint —
-    // this is not that: it's the show arming the entry's own display mode).
-    if (next.mode) loadHints.armMode(next.mode);
-    driftLastPlayedId = next.id;
-    return true;
-  }
-
-  // Whether each renderer's CURRENT session has met its iteration budget —
-  // maintained by noteRenderProgress below and reset by the sessions' own
-  // resetProgress deps (which run on every enter), so it can never describe a
-  // previous session. Read by onDriftCollection: a show started from INSIDE a
-  // converging render (the Collection section is reachable there from the
-  // render modes) must hold for that render's completion rather than
-  // dwell-and-yank it — and by the flame Save-PNG, which waits for the
-  // accumulation it is going to save.
-  const renderComplete = {
-    flame: false,
-    solid: false,
-    surface: false,
-    glass: false,
-  };
-  // The same (done, budget) pair as a 0..1 fraction, for the export modal's
-  // readout while a Save-PNG waits. Written and cleared in exactly the places
-  // renderComplete is, so the two can never describe different sessions.
-  const renderCoverage = { flame: 0, solid: 0, surface: 0, glass: 0 };
-
-  // A converging flame/solid render reported progress: record whether its
-  // budget is met (a budget raised on a finished render genuinely
-  // un-completes it — the worker resumes accumulating), and, when the
-  // collection show is HOLDING for this render (switchRenderMode held it on
-  // the way in), re-arm the next departure a beat out — "wait for the render
-  // to complete, then a second longer". resumeAfter acts only while holding,
-  // so ordinary renders, a stopped show, and an already-resumed one are all
-  // untouched by stray progress.
-  //
-  // A timeline playback holding on a render keyframe departs on the same
-  // signal — resume() re-arms the schedule with the step's own holdMs as the
-  // post-convergence dwell (timeline-player.ts's "Held legs"), and like
-  // resumeAfter it no-ops unless holding. The extra renderMode gate is
-  // because a timeline hold spans the leg's whole points-mode morph, not just
-  // the render (launchTimelineLeg holds at launch): a terminated session's
-  // trailing completion event arriving in that window — the exited render's
-  // worker posts from a task queue terminate() can't unsend — must not start
-  // the departure clock while the step's own render is still converging or
-  // yet to enter.
+  /** The renderer `mode` has drawn `done` of `budget`. */
   function noteRenderProgress(
     mode: SavedSceneMode,
     done: number,
     budget: number,
   ): void {
-    renderComplete[mode] = done >= budget;
-    renderCoverage[mode] = budget > 0 ? Math.min(1, done / budget) : 0;
+    renderProgress.report(mode, done, budget);
     if (done >= budget) {
-      driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
-      if (state.renderMode === mode) {
-        // A Surface leg that waits for its session resumes the schedule
-        // itself, after its morph; no other signal may.
-        if (mode === "surface" && !surfaceMotion.sessionDrew(nowMs())) {
-          notifyRenderSignal();
-          return;
-        }
-        const wasHolding = timelinePlayer.holding;
-        // A dipping leg's arrival is ready: its fade in plays first, and
-        // the hold starts when the dip ends (leg-dip.ts).
-        const dip = legDip !== null && legDip.mode === mode ? legDip : null;
-        if (dip !== null && wasHolding) {
-          const now = nowMs();
-          dip.clock.markReady(now);
-          timelinePlayer.resume(Math.max(0, (dip.clock.endMs() ?? now) - now));
-        } else {
-          timelinePlayer.resume();
-        }
-        // A continuous-motion block's entry keyframe just converged (a
-        // Surface session's: drew its first frame): its motion starts at the
-        // resume instant (the virtual clock's parked reading in an offline
-        // export), the hold's first moment. A dipped leg's hold starts at
-        // the dip's end, and its motion with it (tickLegDip).
-        if (
-          pendingMotionBlock !== null &&
-          wasHolding &&
-          !timelinePlayer.holding
-        ) {
-          if (dip !== null) dip.activate = true;
-          else if (mode === "flame") activateMotionBlock(nowMs());
-          else if (mode === "surface") activateSurfaceMotionBlock(nowMs());
-        }
-      }
+      drift.pictureFinished();
+      // One that has just been left can still have its last word on the way.
+      if (state.renderMode === mode) timelinePlayback.pictureFinished(mode);
     }
-    // An offline export parked on this render re-checks on every
-    // progress event: a budget-met resume above unparks it (the schedule is
-    // re-armed against the parked virtual clock), and a still-converging
-    // chunk repaints the canvas so the park is visible.
-    notifyRenderSignal();
+    renderProgress.changed();
   }
 
-  // ── Animation timeline ───────────────────────────────────────────────
-  // The drift show's DIRECTED counterpart: an authored, persistent sequence of
-  // keyframe steps — each a frozen scene document + thumbnail + its own
-  // morph/hold timing, and optionally the flame/solid mode it was captured
-  // from (timeline.ts) — played back as a chain of the same replace-load
-  // morphs a drift leg uses, and optionally recorded to a video clip
-  // (onTimelineExport). timeline-player.ts owns WHEN each leg fires (an
-  // absolute schedule, so a recorded clip keeps its authored length — with
-  // render keyframes excepted: their legs hold the schedule until the render
-  // converges, so a clip's length becomes content-dependent, the
-  // render-keyframe trade); launchTimelineLeg below owns what a leg does; and
-  // a second DriftPolicy instance conducts it with the exact same
-  // stop-on-edit / own-leg-guard semantics as the drift show. The two shows
-  // are mutually exclusive: each start stops the other, and stopShows() is
-  // the one helper every shared "user reached in" chokepoint calls.
+  /** The renderer has gone, or cannot be, and a show or an export may wait for
+   * its picture: they go on without it. */
+  function goOnWithoutPicture(): void {
+    timelinePlayer.resume();
+    drift.pictureFinished();
+    renderProgress.changed();
+  }
+
+  // ── The timeline ─────────────────────────────────────────────────────
   const timeline = new TimelineStore();
-  const timelinePlaybackSignature = (): string =>
-    JSON.stringify([
-      timeline.seed,
-      timeline.all().map(({ id, encoded, morphMs, holdMs, mode }) => ({
-        id,
-        encoded,
-        morphMs,
-        holdMs,
-        mode,
-      })),
-    ]);
-  // nowMs, not performance.now(): an offline export drives the same player
-  // on the virtual clock.
   const timelinePlayer = new TimelinePlayer(nowMs);
-  let timelinePlaybackMeshRelease: (() => void) | null = null;
-  const timelinePolicy = new DriftPolicy({
-    show: timelinePlayer,
-    reducedMotion: prefersReducedMotion,
-    onStopped: (notify) => {
-      endLegDip();
-      landMotionBlock();
-      surfaceMotion.land();
-      endMotionBlock();
-      timelinePlaybackMeshRelease?.();
-      timelinePlaybackMeshRelease = null;
-      ui.setTimelineActive(false);
-      if (notify) ui.flashToast("Timeline stopped");
-      // An OFFLINE export run needs nothing here beyond a park wake: its
-      // driver notices the player went inactive, finalizes the partial clip
-      // itself, and owns the toast. The wake matters when the stop lands
-      // mid-park — a driver awaiting a render signal that will never resume
-      // must still learn the run ended.
-      if (offlineExport !== null) {
-        notifyRenderSignal();
-        return;
-      }
-      // A stopped export run still finalizes its clip: everything recorded
-      // up to the stop downloads (an honest partial clip), rather than
-      // vanishing with the show.
-      if (timelineExporting) {
-        timelineExporting = false;
-        recorder.stop();
-      }
-    },
+
+  // Continuous motion: a run of keyframes that morph in their renderer.
+  const blockViews = new BlockViews({
+    orbit,
+    fourDView,
+    scene,
+    cameraTween,
+    fourDTween,
+    onZoom: syncContinuousZoomUi,
+    onFourDArrived: syncFourDSliceUi,
   });
 
-  // Every chokepoint where the user reaches in — applyEdit, time travel and
-  // manual gallery loads (applyDecodedSnapshot), the bespoke beginEdit
-  // handlers, starting a build replay — must end WHICHEVER show is running;
-  // at most one ever is, and each policy no-ops when its own show is idle
-  // (or mid-own-leg), so calling both is always safe. The drift/timeline
-  // toggles themselves deliberately do NOT use this: each stops its own
-  // show silently and the OTHER show with a toast (see the handlers).
-  function stopShows(opts?: { notify?: boolean }): void {
-    driftPolicy.stop(opts);
-    timelinePolicy.stop(opts);
-  }
-
-  /**
-   * One timeline playback leg: load step `index`'s frozen scene as a
-   * replace-load morphing over the step's own `morphMs` — the same
-   * "replace" undo checkpoint + morphing applyDecodedSnapshot path as a
-   * collection drift leg (advanceCollectionLeg), with two directed
-   * differences. The morph seed is pinned from the timeline's stored seed
-   * (timeline.ts's legSeed), so every playback run of the same timeline
-   * generates the same content stream — the deterministic half of the
-   * export. And the camera GLIDES to the step's saved pose over the same
-   * duration (CameraTween.glideToPose — the fit flag stays off so the
-   * arrival can't fight it): the author's framing IS the shot, where a
-   * drift leg deliberately auto-fits instead. A step saved without a pose
-   * falls back to exactly the drift leg's fit-and-chase. A step saved from
-   * a non-flat system additionally carries its persisted 4D view pose — the
-   * rotor orientation and w-slice the author framed — and the 4D view
-   * glides onto it the same way (FourDTween, rotor slerp + slice-center
-   * lerp over the leg's own duration); the pose is ALSO armed as the
-   * pending pose hint so the arrival that lands the replaced request
-   * re-applies it exactly, covering both a glide that finished a beat
-   * before the cloud landed and one a user gesture cancelled out from under
-   * the show. Steps resolve by index at leg time, which is why every
-   * timeline EDIT stops a running playback first (see the onTimeline*
-   * handlers). Returns false on a vanished or undecodable step (untrusted
-   * localStorage), ending the show at the leg boundary like a dried-up
-   * collection.
-   *
-   * A RENDER keyframe — a step tagged with the flame/solid mode it was
-   * captured from — additionally re-enters that renderer when the morph's
-   * terminal cloud lands (the mode hint, exactly advanceCollectionLeg's
-   * re-arm) and self-holds the player's schedule right here at launch: the
-   * next departure has no clock until this step's render meets its
-   * iteration budget (noteRenderProgress resumes it), with the step's own
-   * holdMs serving as the post-convergence dwell (timeline-player.ts's
-   * "Held legs"). Holding from launch rather than from the render's entry
-   * means no schedule deadline can slip through during the morph or the
-   * terminal request's in-flight gap — even a holdMs: 0 render step
-   * converges before departing. The render's accumulator seed is pinned
-   * too: the pending seed hint carries the leg's own legSeed draw into that
-   * session start, so the converged still — not just the morph into it — is
-   * identical run to run, residual noise included.
-   */
-  // ── Continuous-motion blocks ──────────────────────────────────────────
-  // A contiguous run of flagged Flame keyframes (timeline.ts's
-  // motionLegKind) plays with the automatic view motion running and the
-  // legs between them morphing IN FLAME: every frame commits the block's
-  // view (block-view.ts: the motion clock's orbit or tumble over a glide
-  // between the saved views) and the leg's interpolated system + look
-  // to the live flame session in place (the worker's setSystem), reseeded
-  // to the block's one seed so residual noise holds still. The offline
-  // export awaits each frame's convergence (motion-export's two-phase
-  // wait); live playback commits on a throttle and shows whatever has
-  // accumulated — the honest cheap preview.
-
-  /** The block's entry leg has launched; the block's motion starts once
-   * that keyframe's flame has converged and the schedule resumes. */
-  let pendingMotionBlock: { first: number } | null = null;
-  interface ActiveMotionBlock {
-    segments: MotionSegment[];
-    startMs: number;
-    nonFlat: boolean;
-    view: BlockView;
-    seed: number;
-    /** The in-flight inside leg, or null during a hold. */
-    leg: {
-      from: MorphSystem;
-      to: MorphSystem;
-      look: (t: number) => FlameLook;
-      fromSchedule: AppState["schedule"];
-      fromDepthLift: AppState["depthLift"];
-      startMs: number;
-      ms: number;
-    } | null;
-  }
-  let motionBlock: ActiveMotionBlock | null = null;
-  /** Set by a block frame's commit; the offline export awaits that frame's
-   * convergence before it renders and encodes. */
-  let motionBlockFrameAwait = false;
-  let motionBlockLastLiveCommitMs = -Infinity;
-  /** The look a block leg is blending through, read by the shared-mode
-   * tonemap (presentSharedFrame) in place of the document's own settings;
-   * null outside a blending leg. */
-  let flameLookOverride: FlameLook | null = null;
-
-  /** The flame look a document renders with — the worker `start`'s own
-   * palette/tonemap/estimator fields. */
-  function flameLookOf(s: AppState): FlameLook {
-    return {
-      palette: resolvePalette(s.flame.paletteId, s.customPalette),
-      exposure: s.flame.exposure,
-      gamma: s.flame.gamma,
-      vibrancy: s.flame.vibrancy,
-      ...(s.flame.highlightPower !== undefined
-        ? { highlightPower: s.flame.highlightPower }
-        : {}),
-      estimatorRadius: s.flame.estimatorRadius,
-      estimatorMinimumRadius: s.flame.estimatorMinimumRadius,
-      estimatorCurve: s.flame.estimatorCurve,
-    };
-  }
-
-  /** True from a 4D block's first glide until the next 4D cloud lands: the
-   * view may sit on a slice plane the landed cloud does not reach, its
-   * system being the block's entry keyframe's (see pushSurface4View). */
-  let sliceOutgrewCloud = false;
-
-  /** A starting block's view, at rest where its entry leg left it. */
-  function createBlockView(fourD: boolean): BlockView {
-    return new BlockView(
-      orbit,
-      fourD
-        ? {
-            view: fourDView,
-            support: (pair) => scene.fourDWSupport(rotorMatrix(pair)),
-          }
-        : null,
-    );
-  }
-
-  /** An inside leg starts: ease the block's view to the arriving
-   * keyframe's saved one. Any classic glide still running gives way. */
-  function glideBlockView(view: BlockView, saved: SavedBlockView): void {
-    cameraTween.cancel();
-    fourDTween.cancel();
-    view.glideTo(saved);
-    if (view.baseRotor !== null) sliceOutgrewCloud = true;
-  }
-
-  /** Place the block's view (BlockView.advance) and push what follows it
-   * to the scene: the camera, the zoom readout and its Surface detail
-   * depth when the lens moved, and in 4D the rotor the slice fraction is
-   * read against, which is the one WITHOUT the tumble, so a saved plane
-   * keeps meaning the same fraction while the tumble runs. */
-  function advanceBlockView(
-    view: BlockView,
-    distance: number,
-    t: number,
-  ): void {
-    const { fov, infiniteZoom } = orbit;
-    const landedFourD = view.advance(distance, t);
-    if (orbit.fov !== fov || orbit.infiniteZoom !== infiniteZoom) {
-      syncContinuousZoomUi();
-    }
-    if (view.baseRotor !== null) scene.setRot4(rotorMatrix(view.baseRotor));
-    scene.applyCamera(orbit);
-    if (landedFourD) syncFourDSliceUi();
-  }
-
-  function endMotionBlock(): void {
-    pendingMotionBlock = null;
-    motionBlock = null;
-    motionBlockFrameAwait = false;
-    motionBlockLastLiveCommitMs = -Infinity;
-    flameLookOverride = null;
-    surfaceMotion.end();
-  }
-
-  /** Playback ended (stopped, or ran out) with a Flame leg in flight:
-   * commit its arrival, system, look and saved view, so the flame left
-   * converging is the document's. The caller ends the block next. */
-  function landMotionBlock(): void {
-    const block = motionBlock;
-    if (block === null || block.leg === null) return;
-    const now = nowMs();
-    if (state.renderMode === "flame" && activeFlameNonFlat === block.nonFlat) {
-      commitMotionBlockFrame(block, now, 1);
-    } else {
-      advanceBlockView(
-        block.view,
-        motionDistance(block.segments, now - block.startMs),
-        1,
-      );
-    }
-  }
-
-  /** The block's entry keyframe converged and the schedule resumed: start
-   * the motion clock from the pose that keyframe glided to, reseeding every
-   * later frame to the seed its converged still was drawn with. */
-  function activateMotionBlock(now: number): void {
-    const pending = pendingMotionBlock;
-    pendingMotionBlock = null;
-    if (pending === null || activeFlameSeed === null) return;
-    motionBlock = {
-      segments: blockSegments(timeline.all(), pending.first),
-      startMs: now,
-      nonFlat: activeFlameNonFlat,
-      view: createBlockView(activeFlameNonFlat),
-      seed: activeFlameSeed,
-      leg: null,
-    };
-    motionBlockLastLiveCommitMs = -Infinity;
-  }
-
-  /**
-   * Whether the arriving document can morph inside the live flame session
-   * by setSystem alone: same dimension, tiling, mesh assets and balloon as
-   * the session was started with. Anything else re-enters the render — the
-   * leg plays classically and the block restarts its motion from there.
-   */
-  function canMorphInBlock(next: AppState): boolean {
-    // No first-frame check: every block commit restarts the accumulation
-    // and so clears it; the worker itself ignores setSystem without a
-    // session.
-    if (motionBlock === null || state.renderMode !== "flame") return false;
-    if (systemIsNonFlat(next) !== activeFlameNonFlat) return false;
-    if (viewIs4D !== activeFlameNonFlat) return false;
-    if (
-      JSON.stringify(next.tiling ?? null) !==
-      JSON.stringify(state.tiling ?? null)
-    ) {
-      return false;
-    }
-    if (next.balloonEcho !== state.balloonEcho) return false;
-    const ids = (s: AppState): string =>
-      JSON.stringify([...sceneCustomMeshIds(toSnapshot(s))].sort());
-    return ids(next) === ids(state);
-  }
-
-  /** An inside leg begins: the document is the arrival's at once and the
-   * display morphs, as on a classic leg. */
-  function adoptBlockArrival(next: AppState, morphMs: number): void {
+  /** A leg inside a block begins: the document is the arrival's at once. */
+  function adoptBlockArrival(next: AppState, ms: number): void {
     editSession.beginEdit("replace");
     state = next;
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
     dropStaleSelection();
-    startBackgroundMorph(morphMs);
+    startBackgroundMorph(ms);
   }
 
-  /** An inside leg: adopt the arriving document and let the block's per-frame
-   * commit blend system, look and view across `morphMs`. No Points morph, no
-   * render exit, no hold. */
-  function launchMotionBlockLeg(
-    next: AppState,
-    saved: SavedBlockView,
-    morphMs: number,
-  ): void {
-    const block = motionBlock;
-    if (block === null) return;
-    const from = state;
-    adoptBlockArrival(next, morphMs);
-    block.leg = {
-      from: morphSystemOf(from),
-      to: currentMorphSystem(),
-      look: flameLookMorph(flameLookOf(from), flameLookOf(state)),
-      fromSchedule: from.schedule,
-      fromDepthLift: from.depthLift,
-      startMs: nowMs(),
-      ms: morphMs,
-    };
-    glideBlockView(block.view, saved);
-    refreshUi();
-  }
-
-  /** One Flame block frame, polled from tickLogic: live playback throttles
-   * commits, the offline export commits every frame and awaits its
-   * convergence. */
-  function tickMotionBlock(now: number): void {
-    const block = motionBlock;
-    if (block === null) return;
-    if (
-      !timelinePlayer.active ||
-      state.renderMode !== "flame" ||
-      activeFlameNonFlat !== block.nonFlat
-    ) {
-      landMotionBlock();
-      endMotionBlock();
-      return;
-    }
-    const leg = block.leg;
-    const t = leg === null ? 0 : leg.ms > 0 ? (now - leg.startMs) / leg.ms : 1;
-    if (
-      offlineExport === null &&
-      t < 1 &&
-      now - motionBlockLastLiveCommitMs < MOTION_BLOCK_LIVE_COMMIT_MS
-    ) {
-      return;
-    }
-    motionBlockLastLiveCommitMs = now;
-    commitMotionBlockFrame(block, now, t);
-  }
-
-  /**
-   * One block frame: the block's view and, with a leg in flight at
-   * progress `t`, its interpolated system/look (1 lands it), committed to
-   * the flame session as an in-place restart.
-   */
-  function commitMotionBlockFrame(
-    block: ActiveMotionBlock,
-    now: number,
-    t: number,
-  ): void {
-    let system = currentMorphSystem();
-    let look = flameLookOf(state);
-    let schedule = state.schedule ?? null;
-    let depthLift = state.depthLift ?? null;
-    const eased = smoothstep(t);
-    const leg = block.leg;
-    if (leg !== null) {
-      system = lerpSystem(leg.from, leg.to, eased);
-      look = leg.look(eased);
-      if (eased < 0.5) {
-        schedule = leg.fromSchedule ?? null;
-        depthLift = leg.fromDepthLift ?? null;
-      }
-      if (t >= 1) block.leg = null;
-    }
-    flameLookOverride = block.leg !== null ? look : null;
-    // The view rides the SAME setSystem restart (one restart per frame, so
-    // no stale budget-met chunk from a separate view restart can satisfy
-    // the export's frame wait). A 4D frame moves both halves of it: the
-    // rotor and slice, and the orbit camera that looks at them.
-    advanceBlockView(
-      block.view,
-      motionDistance(block.segments, now - block.startMs),
-      eased,
-    );
-    flameSession.post({
-      type: "setSystem",
-      projection: scene.flameProjectionMatrix(),
-      ...(block.nonFlat ? { fourDView: fourDWorkerView() } : {}),
-      transforms: system.transforms,
-      finalTransform: system.finalTransform,
-      order: system.symmetry.order,
-      plane: system.symmetry.plane,
-      ...(system.symmetry.twist !== undefined
-        ? { twist: system.symmetry.twist }
-        : {}),
-      // A kaleidoscope change crossfades through the leg's blend (morph.ts's
-      // symmetry rule), exactly as the Points morph shows it.
-      ...(system.symmetry.blend !== undefined
-        ? { blend: system.symmetry.blend }
-        : {}),
-      schedule,
-      depthLift,
-      ...(block.nonFlat
-        ? {
-            fourD: {
-              transforms4: system.transforms.map(toTransform4),
-              finalTransform4: system.finalTransform
-                ? toTransform4(system.finalTransform)
-                : null,
-            },
-          }
-        : {}),
-      look,
-      seed: block.seed,
-    });
-    motionBlockFrameAwait = true;
-  }
-
-  /** The same for a Surface block, whose session has drawn. */
-  function activateSurfaceMotionBlock(now: number): void {
-    if (pendingMotionBlock === null) return;
-    const { first } = pendingMotionBlock;
-    pendingMotionBlock = null;
-    surfaceMotion.start(timeline.all(), first, now);
-  }
-
-  // Continuous motion in Surface, the Flame blocks' twin.
+  const flameMotion = new FlameMotionBlock({
+    doc: () => state,
+    now: nowMs,
+    session: {
+      seed: () => activeFlameSeed,
+      is4D: () => activeFlameNonFlat,
+      post: (command) => flameSession.post(command),
+      view4: fourDWorkerView,
+    },
+    cloudIs4D: () => viewIs4D,
+    scene,
+    views: blockViews,
+    everyFrame: () => offlineExport !== null,
+    adopt: adoptBlockArrival,
+    refreshUi,
+    onEnd: () => timelinePlayback.endMotion(),
+  });
   const surfaceMotion: SurfaceMotionBlock = new SurfaceMotionBlock({
     doc: () => state,
     now: nowMs,
@@ -2445,223 +1838,90 @@ async function main(): Promise<void> {
     everyFrame: () => offlineExport !== null,
     adopt: adoptBlockArrival,
     refreshUi,
-    createView: createBlockView,
-    glideView: glideBlockView,
-    advanceView: advanceBlockView,
+    views: blockViews,
     pushSlice: pushSurface4View,
     enter: (keepCamera) => {
       syncSurfaceSettleSamples();
       surfaceSession.enter({ keepCamera });
     },
-    onEnd: endMotionBlock,
-    onRestart: (first) => {
-      endMotionBlock();
-      pendingMotionBlock = { first };
+    onEnd: () => timelinePlayback.endMotion(),
+    onRestart: (index) => timelinePlayback.restartMotion(index),
+  });
+
+  const timelinePlayback: TimelinePlayback = new TimelinePlayback({
+    timeline,
+    player: timelinePlayer,
+    now: nowMs,
+    reducedMotion: prefersReducedMotion,
+    doc: () => state,
+    exporting: () => offlineExportPending,
+    holdMeshes: preflightEncodedScenes,
+    load: (scene, { fit, ms, seed }) => {
+      editSession.beginEdit("replace");
+      applyDecodedSnapshot(scene, fit, "morph", ms, seed);
+    },
+    hints: loadHints,
+    surfaceOpening: () => surfaceSession.opening,
+    cameraTween,
+    fourDTween,
+    flame: flameMotion,
+    surface: surfaceMotion,
+    veil: { holdStill: holdVeilStill, show: (veil) => scene.setVeil(veil) },
+    onStart: () => {
+      drift.stop({ notify: true });
+      ui.setTimelineActive(true);
+      closePanelForShow();
+    },
+    onFinished: () => {
+      ui.setTimelineActive(false);
+      if (offlineExport !== null) {
+        offlineExport.completed = true;
+      } else if (timelineExporting) {
+        timelineExporting = false;
+        recorder.stop();
+        ui.flashToast("Timeline finished — saving clip");
+      } else {
+        ui.flashToast("Timeline finished");
+      }
+    },
+    onStopped: (notify) => {
+      ui.setTimelineActive(false);
+      if (notify) ui.flashToast("Timeline stopped");
+      if (offlineExport !== null) {
+        // It may wait for a picture, and saves what it has.
+        renderProgress.changed();
+      } else if (timelineExporting) {
+        timelineExporting = false;
+        recorder.stop();
+      }
     },
   });
 
-  // ── The dip: a block leg that cannot morph in place ─────────────────
-  // leg-dip.ts owns the look and its clock: the departure's held frame
-  // fades to the backdrop, the arrival enters its render out of sight, and
-  // the backdrop fades away over it. scene.ts lays the veil over every
-  // canvas paint. The leg itself is a cut behind it (launchTimelineLeg);
-  // the arrival's readiness is its render's completion signal
-  // (noteRenderProgress), and the block's motion and hold start at the
-  // dip's end.
-
-  /** The dipping leg, or null: its clock, the render mode its arrival
-   * enters, and whether the arrival's block motion waits on its end. */
-  let legDip: {
-    clock: LegDip;
-    mode: "surface" | "flame";
-    activate: boolean;
-  } | null = null;
-
-  /** Present the departure's frame again and hold it as the dip's still,
-   * in this one task (scene.captureVeilStill). False when nothing of it
-   * has drawn yet: the dip then starts on the bare backdrop. */
-  function holdLegDipStill(): boolean {
-    let presented = false;
-    if (surfaceActive()) presented = scene.presentSurfaceComposite();
-    else if (state.renderMode === "flame" && flameSession.hasFirstFrame) {
+  /** Draw the picture on screen once more and keep it, for a leg to fade out.
+   * False if there is none yet. */
+  function holdVeilStill(): boolean {
+    let drawn = false;
+    if (surfaceActive()) {
+      drawn = scene.presentSurfaceComposite();
+    } else if (state.renderMode === "flame" && flameSession.hasFirstFrame) {
       scene.renderFlame();
-      presented = true;
+      drawn = true;
     }
-    return presented && scene.captureVeilStill();
+    return drawn && scene.captureVeilStill();
   }
 
-  function beginLegDip(mode: "surface" | "flame", ms: number): void {
-    endLegDip();
-    const held = holdLegDipStill();
-    const clock = new LegDip(nowMs(), ms);
-    legDip = { clock, mode, activate: false };
-    scene.setVeil(held ? clock.veil(clock.startMs) : { still: 0, alpha: 1 });
+  /** The user does something that a show would undo with its next leg. */
+  function stopShows(opts?: { notify?: boolean }): void {
+    drift.stop(opts);
+    timelinePlayback.stop(opts);
   }
 
-  function endLegDip(): void {
-    if (legDip === null) return;
-    legDip = null;
-    scene.setVeil(null);
-  }
-
-  /** One frame of a dip, polled from tickLogic before the timeline. */
-  function tickLegDip(now: number): void {
-    const dip = legDip;
-    if (dip === null) return;
-    if (!timelinePlayer.active) {
-      endLegDip();
-      return;
-    }
-    // The arrival's render went away before it was ready (Back, a session
-    // error): no signal is coming, so fade in over what is there. The
-    // hold-in-points resume in tickRender restarts the schedule.
-    if (
-      !dip.clock.ready &&
-      state.renderMode !== dip.mode &&
-      loadHints.mode === null &&
-      !surfaceSession.opening
-    ) {
-      dip.clock.markReady(now);
-    }
-    const end = dip.clock.endMs();
-    if (end !== null && now >= end) {
-      endLegDip();
-      // The hold's first moment, exactly: the export's motion clock must
-      // not depend on which frame noticed the end.
-      if (dip.activate && pendingMotionBlock !== null) {
-        if (dip.mode === "flame") activateMotionBlock(end);
-        else activateSurfaceMotionBlock(end);
-      }
-      return;
-    }
-    scene.setVeil(dip.clock.veil(now));
-  }
-
-  function launchTimelineLeg(index: number): boolean {
-    const steps = timeline.all();
-    const step = steps[index];
-    if (!step) return false;
-    const snap = decodeScene(step.encoded);
-    if (!snap) return false;
-    const motion = motionLegKind(steps, index);
-    // The playback's own timing for this leg, not the stored one: the first
-    // step is a CUT (zero here), so the clip opens on the keyframe itself
-    // instead of morphing in from whatever the editor held (timeline.ts's
-    // playbackTimings).
-    const legMs = playbackTimings(steps)[index].morphMs;
-    let dip = false;
-    if (motion === "inside") {
-      const next = fromSnapshot(snap, state);
-      const saved: SavedBlockView = { camera: snap.camera, fourD: snap.fourD };
-      // A block is one render mode's run, so the arriving step's mode says
-      // which player the leg belongs to.
-      if (step.mode === "surface") {
-        const refusal = surfaceMotion.launch(next, {
-          saved,
-          ms: step.morphMs,
-          index,
-        });
-        if (refusal === null) return true;
-        // It cannot morph: dip through the backdrop and restart the block's
-        // motion from its arrival.
-        console.info(
-          `Timeline: continuous-motion Surface leg dips through the backdrop and re-enters the render (${refusal}).`,
-        );
-      } else if (canMorphInBlock(next)) {
-        launchMotionBlockLeg(next, saved, step.morphMs);
-        return true;
-      } else {
-        // Not swappable in place (see canMorphInBlock): dip through the
-        // backdrop and restart the block's motion from its arrival.
-        console.info(
-          "Timeline: continuous-motion leg dips through the backdrop and re-enters the render (dimension, tiling, balloon or mesh assets changed).",
-        );
-      }
-      // The block's arrival re-enters its render behind the dip's veil, so
-      // the leg itself is a cut: the veil spends the leg's time instead.
-      dip = true;
-      beginLegDip(step.mode === "surface" ? "surface" : "flame", legMs);
-    }
-    endMotionBlock();
-    if (motion === "enter" || motion === "inside") {
-      pendingMotionBlock = { first: index };
-    }
-    editSession.beginEdit("replace");
-    const pose = snap.camera;
-    const seed = legSeed(timeline.seed, index);
-    // Zero (the first step's cut, or a dip's) lands the document, the
-    // background and both pose glides at once, under this leg's own seed.
-    const morphMs = dip ? 0 : legMs;
-    applyDecodedSnapshot(snap, pose === undefined, "morph", morphMs, seed);
-    if (pose) cameraTween.glideToPose(pose, morphMs);
-    // Armed AFTER applyDecodedSnapshot, which clears the pose hint on
-    // every load's behalf (the render-mode-hint pattern).
-    loadHints.armPose(snap.fourD ?? null);
-    if (snap.fourD) {
-      fourDTween.glideToPose(snap.fourD, morphMs);
-    }
-    if (step.mode) {
-      loadHints.armMode(step.mode);
-      // The render's accumulator seed is pinned to the same per-leg draw
-      // as the morph: distinct consumers (cloud-worker point
-      // correspondence vs flame/solid accumulation), so sharing the value
-      // is harmless, and one draw per leg keeps the determinism story
-      // simple. Consumed by the session start the arrival's mode-hint
-      // switch triggers (see nextRenderSeed).
-      loadHints.armSeed(seed);
-      timelinePlayer.hold();
-    }
-    return true;
-  }
-
-  /**
-   * A timeline run reached its natural end: the player has already
-   * deactivated itself (its `done` event is what got us here), so the
-   * policy's stop would no-op — un-light the toggle directly, and for an
-   * export run hand the recorder its stop so the clip finalizes and
-   * downloads. The toast tells the user WHY the motion just stopped: the
-   * panel closed when playback started, so nothing else on screen says so.
-   */
-  function finishTimelinePlayback(): void {
-    endLegDip();
-    landMotionBlock();
-    surfaceMotion.land();
-    endMotionBlock();
-    timelinePlaybackMeshRelease?.();
-    timelinePlaybackMeshRelease = null;
-    ui.setTimelineActive(false);
-    if (offlineExport !== null) {
-      // The offline export's natural end: the driver sees the player inactive
-      // after this step, finalizes the clip, and toasts — just record that
-      // the run COMPLETED (vs. was stopped) for its copy.
-      offlineExport.completed = true;
-    } else if (timelineExporting) {
-      timelineExporting = false;
-      recorder.stop();
-      ui.flashToast("Timeline finished — saving clip");
-    } else {
-      ui.flashToast("Timeline finished");
-    }
-  }
-
-  /**
-   * Arm a playback run over the timeline's current steps — shared by ▶ Play
-   * and ⏺ Export (which additionally starts the recorder; `exporting` tags
-   * the run so whatever ends it also stops the recorder). Starting the
-   * directed show ends the ambient one — with the toast, since the user is
-   * looking at the Timeline buttons, not the Drift toggle. Closes the panel
-   * like the drift toggle does: the show owns the stage — which also glides
-   * the desktop projection inset back to center clear of the panel, exactly
-   * what an exported clip should record. Callers guard emptiness/reduced
-   * motion; leg 0 fires on the next animate frame.
-   */
-  function startTimelinePlayback(exporting: boolean): void {
-    driftPolicy.stop({ notify: true });
-    timelineExporting = exporting;
-    timelinePlayer.start(playbackTimings(timeline.all()));
-    ui.setTimelineActive(true);
-    state = setPanelOpen(state, false);
-    ui.updateLabels(state);
+  /** Play the timeline and film it as it plays. A recording that runs already
+   * becomes the show's, and ends with it. */
+  function recordTimeline(): void {
+    timelineExporting = true;
+    timelinePlayback.start();
+    if (!recorderActive) recorder.toggle();
   }
 
   /**
@@ -2731,7 +1991,7 @@ async function main(): Promise<void> {
       // and SAY so — the silent abort read as a dead Export button. Above
       // BOTH branches on purpose: the no-H.264 fallback below used to
       // restart the raced run from leg 0 as a recorded export.
-      const timelineChanged = timelinePlaybackSignature() !== signature;
+      const timelineChanged = timelinePlayback.signature() !== signature;
       if (timelinePlayer.active || timeline.size === 0 || timelineChanged) {
         session?.abort();
         ui.flashToast(
@@ -2745,8 +2005,7 @@ async function main(): Promise<void> {
       }
       if (session === null) {
         ui.flashToast("Frame-exact export unavailable — recording live");
-        startTimelinePlayback(true);
-        if (!recorderActive) recorder.toggle();
+        recordTimeline();
         return;
       }
       await driveOfflineExport(session, fps);
@@ -2758,10 +2017,7 @@ async function main(): Promise<void> {
       exportFailedToast(err);
     } finally {
       offlineExportPending = false;
-      if (!timelinePlayer.active) {
-        timelinePlaybackMeshRelease?.();
-        timelinePlaybackMeshRelease = null;
-      }
+      timelinePlayback.letGo();
     }
   }
 
@@ -2801,10 +2057,10 @@ async function main(): Promise<void> {
     // t0 = real now, so tweens already in flight continue seamlessly onto
     // the virtual clock; from here it advances by frame arithmetic only.
     const t0 = performance.now();
-    virtualNowMs = t0;
+    clock.standAt(t0);
     lastMotionTickMs = t0;
     lastInsetTickMs = t0;
-    startTimelinePlayback(false);
+    timelinePlayback.start();
     offlineExport = { completed: false };
     // The run holds the panel inset lifted from here on (panelInsetTarget).
     // Snapped rather than eased across the clip's opening frames:
@@ -2820,7 +2076,7 @@ async function main(): Promise<void> {
     // The canvas size is the encoder's contract — a resize mid-run stops
     // the show (recorder.ts parity) and the partial clip still saves.
     const onResize = (): void => {
-      timelinePolicy.stop();
+      timelinePlayback.stop();
     };
     window.addEventListener("resize", onResize);
     // MessageChannel, not setTimeout: timers are throttled in background
@@ -2834,7 +2090,7 @@ async function main(): Promise<void> {
         maxFrames: capFrames,
         totalFrames,
         stepFrame: async (frameNowMs) => {
-          virtualNowMs = frameNowMs;
+          clock.standAt(frameNowMs);
           tickLogic(frameNowMs);
           await cloudGenerator.settle();
           // A Flame still keeps the camera it was entered with.
@@ -2860,18 +2116,17 @@ async function main(): Promise<void> {
           }
           // A continuous-motion block frame: this step committed a new pose
           // + system to the flame session; capture it converged.
-          if (motionBlockFrameAwait) {
-            motionBlockFrameAwait = false;
+          if (flameMotion.tookStep()) {
             await waitForFrameRestart(
-              () => renderComplete.flame,
-              nextRenderSignal,
+              () => renderProgress.finished("flame"),
+              () => renderProgress.next(),
               () => !timelinePlayer.active || state.renderMode !== "flame",
             );
           }
         },
         running: () => timelinePlayer.active,
         // Parked while a render keyframe converges: the player is
-        // holding (launchTimelineLeg held at launch) AND the leg's terminal
+        // holding (the leg held it at its launch) AND the leg's terminal
         // cloud has entered its flame/solid session. During the leg's
         // points-mode morph the hold is already on but the mode is still
         // "points", so morph frames capture normally; the park engages on
@@ -2892,10 +2147,7 @@ async function main(): Promise<void> {
         renderParked: () =>
           timelinePlayer.holding &&
           (state.renderMode !== "points" || surfaceSession.opening),
-        nextParkSignal: () =>
-          new Promise<void>((resolve) => {
-            offlineParkWaiter = resolve;
-          }),
+        nextParkSignal: () => renderProgress.next(),
         renderFrame: async (frameNowMs) => {
           // The camera the step just advanced (a pose glide's per-frame
           // position) is applied BEFORE the compute force frame assembles
@@ -2952,7 +2204,7 @@ async function main(): Promise<void> {
       });
       // Cut at the cap with the playback still going: end the show — the
       // pre-start toast already warned the end would be missing.
-      if (run.capped) timelinePolicy.stop();
+      if (run.capped) timelinePlayback.stop();
       const completed = offlineExport.completed;
       const clip = await session.finish();
       if (clip !== null) {
@@ -2974,16 +2226,12 @@ async function main(): Promise<void> {
       // An encodeFrame rejection (encoder death mid-run) — discard the
       // clip, recorder.ts's error stance.
       session.abort();
-      timelinePolicy.stop();
+      timelinePlayback.stop();
       exportFailedToast(err);
     } finally {
       window.removeEventListener("resize", onResize);
       offlineExport = null;
-      virtualNowMs = null;
-      // Hygiene: the run is over, so no park can be pending — drop the last
-      // (already-resolved) waiter rather than letting an ordinary render's
-      // progress keep poking it.
-      offlineParkWaiter = null;
+      clock.release();
       // Unwind the virtual clock (see the doc comment): snap anything still
       // timed against it and restart the dt chains from real time.
       cameraTween.finish();
@@ -3229,7 +2477,7 @@ async function main(): Promise<void> {
         maxFrames,
         totalFrames,
         stepFrame: async (frameNowMs) => {
-          virtualNowMs = frameNowMs;
+          clock.standAt(frameNowMs);
           const dt = frameMs / 1000;
           frameAwait = false;
           // A hand on the scene wins: a pointer drag (camera or rotor)
@@ -3335,10 +2583,8 @@ async function main(): Promise<void> {
                   stopWaiter = resolve;
                 });
               const done = await waitForFrameRestart(
-                flameMode
-                  ? () => renderComplete.flame
-                  : () => renderComplete.solid,
-                () => Promise.race([nextRenderSignal(), stopSignal()]),
+                () => renderProgress.finished(flameMode ? "flame" : "solid"),
+                () => Promise.race([renderProgress.next(), stopSignal()]),
                 stillOwned,
               );
               if (!done) {
@@ -3446,7 +2692,7 @@ async function main(): Promise<void> {
         scene.invalidate();
       }
       lastProjectionSnapshot = null;
-      virtualNowMs = null;
+      clock.release();
       // Unwind the virtual clock (driveOfflineExport's own discipline):
       // snap anything still timed against it and restart the dt chains
       // from real time.
@@ -3741,7 +2987,10 @@ async function main(): Promise<void> {
       fourDView.matrix(),
       // A block's leg can install a system larger than the cloud the slice
       // fraction is read against; the tracer takes the saved plane itself.
-      fourDView.effectiveSliceCenter(scene.fourDWSupport(), !sliceOutgrewCloud),
+      fourDView.effectiveSliceCenter(
+        scene.fourDWSupport(),
+        !blockViews.sliceOutgrewCloud,
+      ),
       // Sessions whose fold set breaks segment exactness clamp the slab
       // thickness to 0 (the row is hidden too).
       surfaceSession.facts.slabAvailable ? fourDView.sliceThickness : 0,
@@ -3841,7 +3090,7 @@ async function main(): Promise<void> {
     stopMotionExportIfRunning();
     openedLink.letGo();
     fourDTween.cancel();
-    motionBlock?.view.releaseFourD();
+    flameMotion.releaseFourD();
     surfaceMotion.releaseFourD();
     loadHints.clearPose();
   }
@@ -4204,7 +3453,7 @@ async function main(): Promise<void> {
       // the live rotor/projection. Color likewise lives in the shader (or is
       // rebaked just below), so the result carries no color buffer.
       fourDResult = result;
-      sliceOutgrewCloud = false;
+      blockViews.sliceOutgrewCloud = false;
       // Canonical recolor metadata can add 16 bytes per tiled point. The
       // opposite-dimensional cache is never displayed and a later dimension
       // flip arrives with its own replacement result, so release it here
@@ -4560,28 +3809,6 @@ async function main(): Promise<void> {
     return indices?.[cursor] ?? null;
   }
 
-  // Auto-fit the camera to a freshly-generated attractor: a whole-system
-  // replacement (preset load / Surprise Me) can leave the previous camera
-  // pointed at empty space or buried inside the new cloud, so glide
-  // target/radius to frame it instead of leaving first impressions to luck.
-  // theta/phi are left untouched — only the distance and the point being
-  // orbited move, so the fractal swaps in place and the camera glides to meet
-  // it. Never triggered by Regenerate or a geometry edit (those would fight
-  // the user's own framing) — the whole-system-load paths set the generation
-  // request's `fit` flag, and applyCloudResult calls fitCameraToAttractor
-  // when that result lands, so the glide frames the cloud actually going on
-  // screen. The glide itself — interpolation, reduced-motion snap, and the 4D
-  // framing box (fourDFramingBounds) — lives in camera-tween.ts; this file
-  // only decides WHICH bounds to frame and hands it the live camera
-  // fov/aspect.
-  const cameraTween = new CameraTween(
-    orbit,
-    // nowMs, not performance.now(): a timeline leg's pose glide must step
-    // on the offline export's virtual clock.
-    nowMs,
-    prefersReducedMotion,
-  );
-
   // The bounds a camera fit of the current view should frame: the 4D branch
   // synthesizes a rotation-invariant box (fourDFramingBounds — the framing
   // radius is a distance-from-pivot quantile, so one framing holds at every
@@ -4850,7 +4077,7 @@ async function main(): Promise<void> {
     const frame = frames[last.slot];
     // A continuous-motion leg blends the tonemap with the system; the
     // document already holds the arrival's settings.
-    const tonemapLook = flameLookOverride ?? state.flame;
+    const tonemapLook = flameMotion.look ?? state.flame;
     const image = tonemapFlame(
       viewFlameHistogram(
         width,
@@ -5582,8 +4809,7 @@ async function main(): Promise<void> {
     },
     resetProgress: () => {
       ui.setFlameProgress(0, state.flame.iterations); // reset from a previous render's "100%" rather than leaving it stale until the first progress event.
-      renderComplete.flame = false; // ...and the completion flag with it: this fresh session hasn't met any budget yet.
-      renderCoverage.flame = 0; // ...and its fraction form, so a waiting export reads 0% rather than the previous session's coverage.
+      renderProgress.restart("flame");
     },
     activate: () => {
       state = setRenderMode(state, "flame");
@@ -5636,7 +4862,7 @@ async function main(): Promise<void> {
       // error, Back — terminated the worker, so no further progress event
       // will ever wake the driver; this is its signal to re-check (renderMode
       // left flame) and fall back to capturing points.
-      notifyRenderSignal();
+      renderProgress.changed();
     },
     // The flame's first image lands: any entry saved during the startup gap
     // can now be re-photographed as the flame it was tagged with.
@@ -5916,8 +5142,7 @@ async function main(): Promise<void> {
       publishSampledSolidStatus(
         beginSampledSolidStatus(state.solid.resolution, state.solid.iterations),
       );
-      renderComplete.solid = false; // ...and the completion flag with it, like the flame session's resetProgress.
-      renderCoverage.solid = 0; // ...and its fraction form, likewise.
+      renderProgress.restart("solid");
     },
     activate: () => {
       state = setRenderMode(state, "solid");
@@ -5958,7 +5183,7 @@ async function main(): Promise<void> {
       refreshUi();
       // A parked offline export's early-exit wake — see the flame
       // session's deactivate.
-      notifyRenderSignal();
+      renderProgress.changed();
     },
     // The first accumulated grid: the solid twin of the flame session's own
     // late-thumbnail correction.
@@ -6072,8 +5297,8 @@ async function main(): Promise<void> {
   // cannot own; every dep is read at wait time, never captured here, so this
   // sits safely above the surfaceSession const it names.
   const exportWait = createExportWait({
-    flameComplete: () => renderComplete.flame,
-    flameCoverage: () => renderCoverage.flame,
+    flameComplete: () => renderProgress.finished("flame"),
+    flameCoverage: () => renderProgress.share("flame"),
     hasFirstFrame: (mode) =>
       mode === "flame"
         ? flameSession.hasFirstFrame
@@ -6081,8 +5306,8 @@ async function main(): Promise<void> {
           ? solidSession.hasFirstFrame
           : surfaceSession.hasFirstFrame,
     renderMode: () => state.renderMode,
-    nextRenderSignal,
-    notifyRenderSignal,
+    nextRenderSignal: () => renderProgress.next(),
+    notifyRenderSignal: () => renderProgress.changed(),
   });
 
   /**
@@ -6265,7 +5490,7 @@ async function main(): Promise<void> {
         // only other wake-ups are the render's own signals, and a solid grid
         // or a flame chunk can be seconds away — a Cancel must not have to
         // wait one out before it takes effect.
-        notifyRenderSignal();
+        renderProgress.changed();
       },
     });
     ui.setSavePngBusy(true);
@@ -6506,17 +5731,14 @@ async function main(): Promise<void> {
       guides.refresh();
       refreshUi();
       scene.invalidate();
-      timelinePlayer.resume();
-      driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
-      notifyRenderSignal();
+      goOnWithoutPicture();
     },
     clearNotes: () => {
       ui.glass.setProgress("");
       ui.glass.setZoomLimited(false);
     },
     resetProgress: () => {
-      renderComplete.glass = false;
-      renderCoverage.glass = 0;
+      renderProgress.restart("glass");
       ui.glass.setProgress("Preparing Glass…");
     },
     onFirstFrame: () => applyPendingThumbnailPatches("glass"),
@@ -6534,7 +5756,8 @@ async function main(): Promise<void> {
       rotor,
       slice:
         rotatedW(rotor, fourDView.sliceAnchor) +
-        fourDView.effectiveSliceCenter(support, !sliceOutgrewCloud) * support,
+        fourDView.effectiveSliceCenter(support, !blockViews.sliceOutgrewCloud) *
+          support,
     };
   }
 
@@ -6648,8 +5871,7 @@ async function main(): Promise<void> {
       if (flight.input?.goal !== goal) {
         flight.changedAt = now;
         flight.revision++;
-        renderComplete.glass = false;
-        renderCoverage.glass = 0;
+        renderProgress.restart("glass");
         if (flight.settled === goal) noteRenderProgress("glass", 1, 1);
       }
       flight.input = { state, view, picture, key, goal };
@@ -6901,40 +6123,9 @@ async function main(): Promise<void> {
     // render.
     if (target !== "points") {
       cancelReplay();
-      // The RANDOM drift show still ends here: its legs are rolled for the
-      // live explorer, so a flame/solid render stops it cleanly (a STOP, not
-      // a pause). A COLLECTION show instead survives as a slideshow — the
-      // render mode is how the show displays, not a reach into it — but HELD:
-      // the clock deadline is void while the entering render converges; the
-      // render's own completed-progress signal re-arms the departure
-      // (noteRenderProgress), so a leg can never yank a still that is
-      // mid-convergence. This runs for a manual switch AND for the show's own
-      // per-leg re-entry (the mode-hint consumption in applyCloudResult) —
-      // both want exactly this hold.
-      if (driftShow.active && driftSource === "collection") {
-        driftShow.hold();
-      } else {
-        // Silent: an explicit render-mode switch, not an edit reaching in
-        // from elsewhere — the user is looking right at the segmented control
-        // they just clicked.
-        driftPolicy.stop();
-      }
-      // Timeline playback survives this switch only while HELD: holding means
-      // a render keyframe owns the display — the entry arriving here is the
-      // show's own (the leg armed the mode hint and held the schedule at
-      // launch), or a manual mid-hold look-around, which survives for the
-      // same reason a collection show's does — the render mode is how the
-      // keyframe displays, not a reach into the show, and whichever render
-      // converges resumes the schedule (noteRenderProgress). During a points
-      // phase (a plain keyframe's morph or dwell — not holding), a manual
-      // switch away from the explorer still ends playback: there is no
-      // deterministic duration for the absolute schedule to hold across an
-      // uninvited render. A STOP like the random drift show's, and silent for
-      // the same reason as above. A leg's own applyDecodedSnapshot never
-      // reaches here: playback keeps renderMode at "points" between render
-      // keyframes, so its switch is the no-op early return.
-      if (!timelinePlayer.holding) timelinePolicy.stop();
-      // So does the morph: the flame/solid start commands snapshot the
+      drift.rendererOpens();
+      timelinePlayback.rendererOpens();
+      // The morph ends, too: the flame/solid start commands snapshot the
       // DOCUMENT's system, so snap the display to it — and animate() stops
       // polling the tween during a render, so an unsnapped morph would
       // otherwise resume, stale, on exit.
@@ -7004,9 +6195,7 @@ async function main(): Promise<void> {
       opener = { by: "link", tip: null };
     switchRenderMode(target, opener);
     if (target === "glass" && state.renderMode !== "glass") {
-      timelinePlayer.resume();
-      driftShow.resumeAfter(DRIFT_RENDER_LINGER_MS);
-      notifyRenderSignal();
+      goOnWithoutPicture();
     }
   }
 
@@ -8298,7 +7487,7 @@ async function main(): Promise<void> {
       // stops a running playback FIRST (a run resolves steps by index at
       // leg time — swapping the sequence under it would desynchronize the
       // show from what it's playing).
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       // Snapshot the outgoing timeline for the Undo toast below (the
       // gallery delete-toast pattern): replaceAll is a wholesale swap, and
       // the replaced sequence may hold the only copy of its scenes
@@ -8319,7 +7508,7 @@ async function main(): Promise<void> {
           // The undo is itself a timeline edit — same stop-first rule as
           // the import above (a replay of the imported sequence may
           // already be running by the time the toast is clicked).
-          timelinePolicy.stop({ notify: true });
+          timelinePlayback.stop({ notify: true });
           timeline.replaceAll(prevSteps, prevSeed);
           refreshTimelineUi();
         },
@@ -8330,7 +7519,7 @@ async function main(): Promise<void> {
       ui.flashToast("No usable scenes in that file");
       return;
     }
-    stopCollectionPlaybackForMutation();
+    drift.collectionChanges();
     const added = collection.importScenes(imported.scenes);
     if (added === 0) {
       // Every entry was either already saved or (rarely) too old to survive
@@ -8357,7 +7546,7 @@ async function main(): Promise<void> {
    * loadEncodedScene}) and then arms the flame render for the arriving
    * cloud — the mode the artifact was authored for, same as a collection
    * entry tagged "flame" — re-armed AFTER the load, which clears any stale
-   * hint (advanceCollectionLeg orders it the same way). A multi-flame file
+   * hint (a show's leg orders it the same way). A multi-flame file
    * (an Apophysis batch) merges into the collection tagged mode "flame"
    * instead, so nothing is silently dropped; thumbnails start blank exactly
    * like a JSON backup entry whose thumbnail was stripped. Mapping
@@ -8383,7 +7572,7 @@ async function main(): Promise<void> {
       return true;
     }
     const now = Date.now();
-    stopCollectionPlaybackForMutation();
+    drift.collectionChanges();
     const added = collection.importScenes(
       flame.scenes.map((scene, i) => ({
         encoded: scene.encoded,
@@ -8473,8 +7662,7 @@ async function main(): Promise<void> {
    *
    * Every edit through here also ends the ambient drift show — except the
    * show's own leg, which is this exact path with `morphMs` set to its
-   * slower glide (see driftPolicy's launchLeg and the own-leg guard in
-   * drift-policy.ts).
+   * slower glide (see the own-leg guard in drift-policy.ts).
    */
   function applyEdit(
     applyReducer: () => void,
@@ -8484,7 +7672,7 @@ async function main(): Promise<void> {
     clearPendingTransformEdits();
     // Notify: every ordinary document edit (add/remove transform,
     // preset load, Surprise Me, toggles) flows through here. The show's own
-    // roll (driftPolicy.advance → rollSurpriseSystem) takes this exact path
+    // roll (drift-playback.ts → rollSurpriseSystem) takes this exact path
     // too, but under the policy's own-leg guard the stop no-ops before the
     // toast — only a genuine user edit actually stops (and announces)
     // anything.
@@ -8872,7 +8060,7 @@ async function main(): Promise<void> {
     encoded = encodeScene(currentDocument()),
   ): void {
     const gapMode = thumbnailGapMode();
-    stopCollectionPlaybackForMutation();
+    drift.collectionChanges();
     const entry = collection.add(
       encoded,
       captureCurrentThumbnail(),
@@ -9188,36 +8376,10 @@ async function main(): Promise<void> {
     },
     // A manual press is a manual replace-load, so applyEdit (inside) also
     // ends a running drift show — the show's own legs take the same path
-    // with a longer morph (see driftPolicy's launchLeg).
+    // with a longer morph.
     onSurprise: () => rollSurpriseSystem(),
     ...evolutionLab.handlers,
-    // The ambient drift show's toggle. Session-only, never persisted; the
-    // button is disabled under reduced motion (syncMotionAvailability), and
-    // the guard here covers a preference flip that raced the disable.
-    // Starting the show closes the panel like "Watch it build" does — it's a
-    // lean-back display; the current attractor gets a full dwell before the
-    // first departure (drift.ts). Stopping keeps the display exactly where it
-    // is: a mid-glide morph finishes on its own (MorphTween has no cancel, by
-    // design).
-    onDriftToggle: () => {
-      if (driftShow.active) {
-        // Silent: the explicit drift-button toggle itself — the user is
-        // looking right at the button reverting, so no toast needed.
-        driftPolicy.stop();
-        return;
-      }
-      if (prefersReducedMotion()) return;
-      // Starting the ambient show ends a running timeline playback — with
-      // the toast: the user is looking at the Drift toggle, not the
-      // timeline's lit Play button.
-      timelinePolicy.stop({ notify: true });
-      switchRenderMode("points");
-      driftSource = "random";
-      driftShow.start();
-      ui.setDriftActive(true);
-      state = setPanelOpen(state, false);
-      ui.updateLabels(state);
-    },
+    onDriftToggle: () => drift.toggle(),
     // The generic scalar pipeline: view guard → undo checkpoint +
     // debounced save for document edits → the spec's own parse + reducer →
     // label sync → the spec's declared side effects. Per-control semantics
@@ -9407,10 +8569,8 @@ async function main(): Promise<void> {
       // A replay and the drift show can't share the stage: a drift leg's
       // regeneration would kill the replay a few seconds in. Notify:
       // "Watch it build" is its own action, not the drift control — the
-      // drift show ending is a side effect the user didn't ask for, same
-      // bucket as an edit reaching in from elsewhere (see the driftPolicy
-      // wiring's doc, which groups "starting a build replay" with
-      // applyEdit/time-travel/gallery-loads as "the user reached in").
+      // drift show ending is a side effect the user didn't ask for, as with an
+      // edit, a step back in time or a scene loaded.
       stopShows({ notify: true });
       // Snap any in-flight morph before replaying: the replay reveals the
       // displayed buffer, which should be the settled target, not a mid-morph
@@ -9584,69 +8744,17 @@ async function main(): Promise<void> {
     onOpenGallery: () => {
       ui.openGallery(collection.all());
     },
-    // The gallery modal's "▶ Drift collection": the same ambient show as
-    // onDriftToggle — same lean-back panel close, same full dwell on the
-    // current attractor before the first departure, same Stop-drifting toggle
-    // to end it — but its legs walk the saved collection in gallery order,
-    // looping (advanceCollectionLeg), instead of rolling surprises. Restarted
-    // shows play from the front again (the cursor resets). The button is
-    // disabled while the collection is empty or motion is reduced; the guard
-    // covers a click racing either change.
-    onDriftCollection: () => {
-      if (prefersReducedMotion() || collection.size === 0) return;
-      const entries = collection.all();
-      const signature = JSON.stringify(
-        entries.map((entry) => [entry.id, entry.encoded]),
-      );
-      void preflightEncodedScenes(entries.map((entry) => entry.encoded)).then(
-        (release) => {
-          if (
-            !release ||
-            prefersReducedMotion() ||
-            collection.size === 0 ||
-            JSON.stringify(
-              collection.all().map((entry) => [entry.id, entry.encoded]),
-            ) !== signature
-          ) {
-            release?.();
-            return;
-          }
-          // Same mutual exclusion as onDriftToggle: the slideshow ends a
-          // running timeline playback, with the toast.
-          timelinePolicy.stop({ notify: true });
-          collectionPlaybackMeshRelease?.();
-          collectionPlaybackMeshRelease = release;
-          driftSource = "collection";
-          driftLastPlayedId = null;
-          driftShow.start();
-          // Started from inside a CONVERGING flame/solid render (the gallery is
-          // reachable there in every render mode): hold the first departure for
-          // that render's completion — start()'s plain dwell would yank a still
-          // mid-convergence. A render that already met its budget sends no
-          // further progress, so it keeps the dwell instead (renderComplete).
-          if (
-            state.renderMode !== "points" &&
-            !renderComplete[state.renderMode]
-          ) {
-            driftShow.hold();
-          }
-          ui.setDriftActive(true);
-          ui.closeGallery();
-          state = setPanelOpen(state, false);
-          ui.updateLabels(state);
-        },
-      );
-    },
+    onDriftCollection: () => void drift.playCollection(),
     // Animation timeline. Authoring edits (add/remove/move/ retime) act on
     // the persistent TimelineStore and re-render the section — and each one
     // stops a running playback FIRST: the run captured its schedule at start
-    // and launchTimelineLeg resolves steps by index at leg time, so editing
+    // and resolves steps by index at leg time, so editing
     // under it would desynchronize the show from the sequence it's playing.
     // Those stops notify: mid-playback the panel is the user reaching in from
     // a control that isn't the lit Play toggle. While nothing is playing they
     // no-op, like every policy stop.
     onTimelineAddKeyframe: () => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       // A keyframe added from a flame/solid render is tagged with that mode
       // — the same capture rule as onSaveToCollection's: playback
       // re-enters the renderer and holds until it converges. And the same
@@ -9675,43 +8783,7 @@ async function main(): Promise<void> {
       refreshTimelineUi();
       ui.flashToast("Keyframe added");
     },
-    // ▶ Play / ■ Stop. The stop branch is silent: the explicit toggle itself,
-    // the user is looking right at it — mirroring onDriftToggle. The
-    // reduced-motion/empty guards cover a click racing the disabled-state
-    // sync, like the drift toggle's own guard.
-    onTimelinePlayToggle: () => {
-      if (timelinePlayer.active) {
-        timelinePolicy.stop();
-        return;
-      }
-      // An offline export owns the player for its whole pending span. Pre-run
-      // (the encoder-probe gap) a plain run started here would make
-      // startOfflineExport's raced-show guard abandon the export the user
-      // just asked for; post-run (the encode flush) it would start against a
-      // virtual clock nothing advances until the export's finally unwinds it.
-      // Either way the click loses to the export in flight — swallow it.
-      if (offlineExportPending) return;
-      if (prefersReducedMotion() || timeline.size === 0) return;
-      const signature = timelinePlaybackSignature();
-      void preflightEncodedScenes(
-        timeline.all().map((step) => step.encoded),
-      ).then((release) => {
-        if (
-          release &&
-          !offlineExportPending &&
-          !timelinePlayer.active &&
-          !prefersReducedMotion() &&
-          timeline.size > 0 &&
-          timelinePlaybackSignature() === signature
-        ) {
-          timelinePlaybackMeshRelease?.();
-          timelinePlaybackMeshRelease = release;
-          startTimelinePlayback(false);
-        } else {
-          release?.();
-        }
-      });
-    },
+    onTimelinePlayToggle: () => void timelinePlayback.toggle(),
     // ⏺ Export clip: the same playback run with the recorder rolling —
     // whatever ends the run also stops the recorder, so the clip downloads
     // (see timelineExporting). If a manual recording is already running,
@@ -9733,34 +8805,11 @@ async function main(): Promise<void> {
       // During the pre-playback probe gap the stop no-ops — the click just
       // can't double-start (offlineExportPending gates below).
       if (offlineExportPending) {
-        timelinePolicy.stop();
+        timelinePlayback.stop();
         return;
       }
-      if (
-        timelinePlayer.active ||
-        prefersReducedMotion() ||
-        timeline.size === 0
-      ) {
-        return;
-      }
-      const requestedSteps = timeline.all();
-      const signature = timelinePlaybackSignature();
-      void preflightEncodedScenes(
-        requestedSteps.map((step) => step.encoded),
-      ).then((release) => {
-        if (
-          !release ||
-          offlineExportPending ||
-          timelinePlayer.active ||
-          prefersReducedMotion() ||
-          timeline.size === 0 ||
-          timelinePlaybackSignature() !== signature
-        ) {
-          release?.();
-          return;
-        }
-        timelinePlaybackMeshRelease?.();
-        timelinePlaybackMeshRelease = release;
+      void timelinePlayback.prepare().then((ready) => {
+        if (!ready) return;
         const steps = timeline.all();
         if (timelineDurationMs(steps) > MAX_RECORDING_SECONDS * 1000) {
           ui.flashToast(
@@ -9775,11 +8824,10 @@ async function main(): Promise<void> {
         // stream — adopt it, as before); so does a browser without an encodable
         // H.264 config.
         if (offlineExportSupported() && !recorderActive) {
-          void startOfflineExport(signature);
+          void startOfflineExport(timelinePlayback.signature());
           return;
         }
-        startTimelinePlayback(true);
-        if (!recorderActive) recorder.toggle();
+        recordTimeline();
       });
     },
     // A row's picture: load that keyframe into the editor to change it — the
@@ -9814,7 +8862,7 @@ async function main(): Promise<void> {
     // The scene document is untouched, so there is no Undo step for it:
     // the toast's Undo hands the keyframe's old scene back instead.
     onTimelineReplaceStep: (id) => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       const at = timeline.all().findIndex((s) => s.id === id);
       if (at === -1) return; // removed between render and click.
       const { content, gapMode } = captureKeyframe();
@@ -9827,13 +8875,13 @@ async function main(): Promise<void> {
       ui.flashToast(replacedKeyframeCopy(at + 1, before, content.mode), {
         label: "Undo",
         onAction: () => {
-          timelinePolicy.stop({ notify: true });
+          timelinePlayback.stop({ notify: true });
           if (timeline.revertReplace(before)) refreshTimelineUi();
         },
       });
     },
     onTimelineRemoveStep: (id) => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       const steps = timeline.all();
       const at = steps.findIndex((s) => s.id === id);
       if (at === -1) return; // raced double-click — nothing to remove.
@@ -9853,17 +8901,17 @@ async function main(): Promise<void> {
       });
     },
     onTimelineMoveStep: (id, delta) => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       timeline.move(id, delta);
       refreshTimelineUi();
     },
     onTimelineStepTiming: (id, timing) => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       timeline.setTiming(id, timing);
       refreshTimelineUi();
     },
     onTimelineStepMotion: (id, enabled, speed) => {
-      timelinePolicy.stop({ notify: true });
+      timelinePlayback.stop({ notify: true });
       const steps = timeline.all();
       const index = steps.findIndex((s) => s.id === id);
       if (index === -1) return;
@@ -9895,7 +8943,7 @@ async function main(): Promise<void> {
       // point flashing an Undo for a delete that didn't actually happen.
       const entry = collection.all().find((s) => s.id === id);
       if (!entry) return;
-      stopCollectionPlaybackForMutation();
+      drift.collectionChanges();
       collection.remove(id);
       ui.setCollectionCount(collection.size);
       refreshScheduleSavedScenes();
@@ -9903,7 +8951,7 @@ async function main(): Promise<void> {
       ui.flashToast("Deleted from collection", {
         label: "Undo",
         onAction: () => {
-          stopCollectionPlaybackForMutation();
+          drift.collectionChanges();
           collection.restore(entry);
           ui.setCollectionCount(collection.size);
           refreshScheduleSavedScenes();
@@ -10088,7 +9136,7 @@ async function main(): Promise<void> {
     },
     onClipExportStop: () => {
       // Whichever frame-exact export is running ends; its partial clip saves.
-      if (offlineExport !== null) timelinePolicy.stop();
+      if (offlineExport !== null) timelinePlayback.stop();
       else stopMotionExportIfRunning();
     },
     onExportDeliverEarly: () => {
@@ -10849,42 +9897,11 @@ async function main(): Promise<void> {
       // the landing sample re-checks here and settles any drift.
       if (backgroundSample.final) trackAutoBackground();
     }
-    // The ambient drift show: when a departure comes due, launch the next
-    // leg — a Surprise-Me roll or the next saved scene (driftPolicy.advance).
-    // Polled AFTER the morph sample above on purpose: on a backgrounded
-    // tab's catch-up frame both come due at once, and the in-flight leg
-    // must land first (its terminal replaced/fit request just went out) —
-    // firing the new leg first would chain off the stale tween and swallow
-    // that landing. Between legs this is a single comparison (drift.ts), so
-    // a dwelling show costs no per-frame work. Polled above the render
-    // modes' early returns: a collection show runs THROUGH a
-    // flame/solid still — held while it converges, due again a beat after
-    // it completes — while a random show is stopped by switchRenderMode
-    // before those modes can even show.
-    if (driftShow.frame()) driftPolicy.advance(launchDriftLeg);
-    // The timeline playback: same conductor pattern as the drift show above
-    // (and the same after-the-morph-poll ordering rationale) — when a leg
-    // comes due, load that keyframe under the own-leg guard; when the run's
-    // schedule completes, finish the playback (un-light the toggle, stop an
-    // export run's recorder so the clip downloads). Also polled above the
-    // render modes' early returns on purpose: a run holding on a render
-    // keyframe lives THROUGH the flame/solid still, and its resumed departure
-    // must fire from inside that mode — the leg's own applyDecodedSnapshot is
-    // what exits back to points. At most one of the two shows is ever active,
-    // and between events this poll is one comparison (timeline-player.ts).
-    // A dipping leg first: its end starts the arrival's block motion, which
-    // must be running before a leg due at that same instant launches.
-    tickLegDip(now);
-    const timelineEvent = timelinePlayer.frame();
-    if (timelineEvent) {
-      if (timelineEvent.kind === "leg") {
-        timelinePolicy.advance(() => launchTimelineLeg(timelineEvent.index));
-      } else {
-        finishTimelinePlayback();
-      }
-    }
-    tickMotionBlock(now);
-    surfaceMotion.tick(now);
+    // The shows, after the morph: when the tab comes back from the background
+    // both can be due at once, and the leg on its way must land before the next
+    // one sets out.
+    drift.tick();
+    timelinePlayback.tick(now);
     // The balloon's "Inflate" replay: while a sweep is running, ease its
     // radius from MIN_BALLOON_RADIUS up to the rest target over
     // BALLOON_SWEEP_MS. Lives HERE rather than in tickRender because it keys
@@ -11118,7 +10135,7 @@ async function main(): Promise<void> {
       // A continuous-motion block restarts the accumulation every frame;
       // keep showing the last flame image rather than flashing the
       // explorer between a restart and its first chunk.
-      if (flameSession.hasFirstFrame || motionBlock !== null) {
+      if (flameSession.hasFirstFrame || flameMotion.active) {
         if (scene.needsRender || recorderActive || force) scene.renderFlame();
       } else {
         if (scene.needsRender || recorderActive || force) scene.render();
@@ -11128,33 +10145,8 @@ async function main(): Promise<void> {
       if (!force) governResolution(now, false);
       return;
     }
-    // A collection show left HOLDING in the points view means the render it
-    // was waiting on went away without completing — the user pressed Back, or
-    // the render errored out (both land here via the sessions' exits,
-    // whichever path they took). Resume it as the points show it now is, with
-    // a fresh dwell on whatever is on screen. One comparison per frame, and
-    // unreachable while the show is genuinely waiting — a hold is only ever
-    // taken together with a flame/solid mode, whose early returns sit above.
-    if (driftShow.holding) driftShow.resumeAfter(DRIFT_DWELL_MS);
-    // The timeline's twin, with one more condition: a timeline hold starts at
-    // the render keyframe's LAUNCH (launchTimelineLeg), so holding-in-points
-    // is also the leg's ordinary morph and the terminal request's in-flight
-    // gap — phases where the mode hint is still armed for the render this
-    // hold awaits. Only once it has been consumed (the render entered, then
-    // exited early: Back, or a worker error) does a points-mode hold mean the
-    // completion signal is never coming — resume, so the schedule dwells the
-    // step's own holdMs on the points cloud now showing and the show goes on
-    // (the drift stance above). A Surface entry deferred behind the
-    // session door's adapter re-probe has consumed the hint without
-    // entering yet; its completion signal IS coming, so the hold stands
-    // until the answer comes (surface-door.ts).
-    if (
-      timelinePlayer.holding &&
-      loadHints.mode === null &&
-      !surfaceSession.opening
-    ) {
-      timelinePlayer.resume();
-    }
+    drift.pointsShown();
+    timelinePlayback.pointsShown();
     // One clamped dt for both kinds of automatic motion (4D tumble / 3D
     // auto-orbit — mutually exclusive by viewIs4D). Clamp it: a backgrounded
     // tab suspends RAF (and a render's early returns skip this path

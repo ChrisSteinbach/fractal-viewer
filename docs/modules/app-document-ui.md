@@ -298,21 +298,26 @@ they say more.
 - `timeline-player.ts` — timeline playback clock: ABSOLUTE schedule against
   start, catch-up fires only LATEST due leg, but always the first leg first (a
   first keyframe without a hold used to be skipped). `hold()`/`resume()` suspend for
-  render keyframes (content-dependent realtime clip length). main.ts's
-  `launchTimelineLeg` wires the morph + camera pose glide + 4D rotor/slice
-  glide per leg (a zero-length morph lands at once under the leg's own seed:
-  `regenerateReplaced`'s cut branch, the background and both glides snap). A second `DriftPolicy` conducts it. Export = same run with
-  recorder rolling, or the offline path. Continuous-motion blocks: the
-  entry leg holds like any render keyframe (a Surface entry until its
-  session's first frame); inside legs never hold — `launchTimelineLeg`
-  routes them, by the arriving step's mode, to an in-place morph of the
-  running session (Flame's `setSystem`, or a Surface block swap) driven
-  per frame by `block-motion.ts`'s clock, under `block-view.ts`'s glide to
-  the arriving step's saved view (see `offline-export` in
-  `app-runtime.md`) — except a Surface leg that must ENTER its path's
-  program first, which holds until the entered session's first frame and
-  resumes with `resume(leadMs)`, its morph as the lead, so the morph and
-  then its hold keep their authored lengths. Pure, tested.
+  render keyframes (content-dependent realtime clip length). Pure, tested.
+- `timeline-playback.ts` — a run of the timeline, 3D and 4D, in every
+  renderer: what each leg does, what waits for a picture, and what the end of
+  a run lets go of. A second `DriftPolicy` conducts it. A leg is a load of the
+  keyframe's scene with the camera's and the 4D view's glides beside it (a
+  zero-length morph lands at once under the leg's own seed:
+  `regenerateReplaced`'s cut branch, the background and both glides snap). An
+  export is the same run with the recorder rolling, or the offline path.
+  Continuous-motion blocks: the entry leg holds like any render keyframe (a
+  Surface entry until its session's first frame); inside legs never hold: they
+  go, by the arriving step's mode, to an in-place morph of the running session
+  (`flame-motion-block.ts`, or `surface-motion-block.ts`) — except a Surface
+  leg that must ENTER its path's program first, which holds until the entered
+  session's first frame and resumes with `resume(leadMs)`, its morph as the
+  lead, so the morph and then its hold keep their authored lengths. An inside
+  leg that is refused dips (`leg-dip.ts`): its ready picture resumes the
+  schedule with the rest of the dip as the lead, and the motion starts at the
+  dip's exact end, whichever frame notices it, so a clip keeps its authored
+  length. A picture only counts while its renderer is on screen: one that was
+  just left can still have its last word on the way. Pure, tested.
 - `scene-file.ts` — JSON import/export: single-scene + collection backup +
   timeline backup sharing `{app, kind, version}` envelope. `decodeImportFile`
   is the never-throwing trust boundary (entries keep ORIGINAL encoded

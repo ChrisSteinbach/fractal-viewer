@@ -374,7 +374,7 @@ export interface BackgroundSample {
  * Same poll shape as `morph-tween.ts`: `start` arms it, `sample(now)`
  * returns the frame's gradient while active (`final: true` on the exact
  * target, then idle), `cancel` discards it. Times come from the caller's
- * clock — main.ts's `nowMs()`, so offline export's virtual clock drives it
+ * clock — `app-clock.ts`, so offline export's virtual time drives it
  * deterministically (the offline-export contract the other tweens honor).
  *
  * The SHAPE is deliberately NOT part of what this tween
