@@ -3,10 +3,11 @@ import { join } from "node:path";
 import ts from "typescript";
 
 /**
- * NO FILE OF THE APP MAY OUTGROW ITS LIMIT. Each new feature used to put its
- * state and its rules straight into the biggest files, where no test can reach:
- * from 1 September to 25 December 2026 `main.ts` went from 7,443 lines of code
- * to 11,595, `ui.ts` from 7,074 to 10,308 and `scene.ts` from 5,087 to 7,350.
+ * NO FILE OF THE APP OR OF THE FRACTAL CORE MAY OUTGROW ITS LIMIT. Each new
+ * feature used to put its state and its rules straight into the biggest files,
+ * where no test can reach: from 1 September to 25 December 2026 `main.ts` went
+ * from 7,443 lines of code to 11,595, `ui.ts` from 7,074 to 10,308 and
+ * `scene.ts` from 5,087 to 7,350.
  *
  * Any file may have ORDINARY lines of code. The ones that had more when this
  * began have a limit of their own: what they hold now and a little ROOM for
@@ -17,21 +18,43 @@ import ts from "typescript";
  *
  * Only lines that hold code count, so nobody has to delete a comment to fit.
  */
-const ORDINARY = 1_500;
+const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
   "src/app/control-spec.ts": 3_350,
+  "src/app/evolution-lab.ts": 1_150,
   "src/app/evolution-snapshot-validation.ts": 1_850,
   "src/app/flame-file.ts": 1_950,
+  "src/app/flame-gpu-backend.ts": 1_300,
   "src/app/flame-worker-core.ts": 2_100,
+  "src/app/glass-compute.ts": 1_100,
   "src/app/main.ts": 7_850,
   "src/app/persist.ts": 3_400,
+  "src/app/real-light-copy.ts": 1_300,
   "src/app/scene.ts": 7_400,
   "src/app/state.ts": 2_100,
   "src/app/surface-compute.ts": 5_900,
+  "src/app/surface-eligibility.ts": 1_450,
   "src/app/surface-material-4d.ts": 4_050,
   "src/app/surface-material.ts": 9_800,
   "src/app/ui.ts": 10_050,
   "src/app/voxel-material.ts": 2_000,
+  "src/fractal/chaos-game-4d.ts": 1_250,
+  "src/fractal/chaos-game.ts": 1_400,
+  "src/fractal/flame-gpu-4d.ts": 2_900,
+  "src/fractal/flame-gpu.ts": 4_150,
+  "src/fractal/flame.ts": 1_150,
+  "src/fractal/mesh-shapes.ts": 2_350,
+  "src/fractal/morph.ts": 2_250,
+  "src/fractal/mutate-system.ts": 2_050,
+  "src/fractal/point-tiling.ts": 1_400,
+  "src/fractal/presets.ts": 1_900,
+  "src/fractal/real-light-gpu.ts": 1_700,
+  "src/fractal/sphairahedron.ts": 1_550,
+  "src/fractal/surface-de-4d.ts": 5_800,
+  "src/fractal/surface-de-gpu.ts": 15_250,
+  "src/fractal/surface-de.ts": 4_650,
+  "src/fractal/variations.ts": 2_250,
+  "src/fractal/variations4.ts": 1_500,
 };
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;
@@ -42,11 +65,12 @@ const MAIN_SHARED_LETS = 103;
 const ROOT = join(import.meta.dirname, "..");
 /** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of
  * checks, and gets longer with each. */
-const APP_FILES = readdirSync(join(ROOT, "src/app"), {
-  encoding: "utf8",
-  recursive: true,
-})
-  .map((path) => `src/app/${path.replaceAll("\\", "/")}`)
+const FILES = ["src/app", "src/fractal"]
+  .flatMap((folder) =>
+    readdirSync(join(ROOT, folder), { encoding: "utf8", recursive: true }).map(
+      (path) => `${folder}/${path.replaceAll("\\", "/")}`,
+    ),
+  )
   .filter((path) => path.endsWith(".ts"))
   .filter((path) => !/\/gpu-bench\/|\.(test|fixture|d)\.ts$/.test(path));
 
@@ -117,7 +141,7 @@ describe("sharedLets", () => {
   });
 });
 
-describe("the size of the app's files", () => {
+describe("the size of the source files", () => {
   it.each(Object.entries(LIMITS))(
     "%s stays within its limit",
     (path, limit) => {
@@ -141,14 +165,14 @@ describe("the size of the app's files", () => {
   );
 
   it("no other file gets big", () => {
-    const big = APP_FILES.filter((path) => !(path in LIMITS))
+    const big = FILES.filter((path) => !(path in LIMITS))
       // Parsing takes time, and a short file cannot be too long.
       .filter((path) => read(path).split("\n").length > ORDINARY)
       .map((path) => ({ path, size: codeLines(read(path)) }))
       .filter(({ size }) => size > ORDINARY);
     expect(
       big,
-      `A file of the app may have ${String(ORDINARY)} lines of code. Take a part ` +
+      `A source file may have ${String(ORDINARY)} lines of code. Take a part ` +
         "out into a module of its own, with tests.",
     ).toEqual([]);
   });
