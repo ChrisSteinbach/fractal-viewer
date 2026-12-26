@@ -368,7 +368,8 @@ front (never the class prior, which would refuse every fold export sight
 unseen), and the drain refuses past `SURFACE_CAPTURE_PREDICT_CEILING_MS`
 (120s). The drain itself also aborts past `SURFACE_CAPTURE_SPEND_CEILING_MS`
 (60s) of real spend. Both throw `SurfaceCaptureCostError`: the offline
-exporter fails the run, and the thumbnail path falls back to the explorer
+exporter saves any frames already encoded and reports the refusal. With no
+frames it reports failure. The thumbnail path falls back to the explorer
 render.
 
 A motion clip's frame is priced from the last FULL frame: the picture on

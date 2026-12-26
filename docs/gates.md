@@ -333,9 +333,10 @@ restarting in a new session. Each case runs in a browser context of its own:
 a preset load keeps the saved document's balloon echo, so a shared page
 carried one case's balloon into the next. `--mode=sw` (the default) runs the
 Flame rows and, in a browser of their own, Surface 3D and 4D on the WebGL arms
-(SwiftShader has no WebGPU adapter) at 160x100: every exported Surface frame
-is one full-quality trace, and at 320x200 the balloon keyframe's first one
-passed the app's 60 s capture spend ceiling, which aborts the export. With no
+(SwiftShader has no WebGPU adapter) at 160x100 in 3D and 128x80 in 4D.
+The full-quality 4D balloon trace originally hit the 60 s capture ceiling at
+320x200. At 160x100 a run saved just 66 of 75 frames after the next trace
+took 62 s. The smaller viewport keeps the full clip and timing assertions. With no
 adapter every stale Surface door re-probes, so this mode is also where the
 authored-length row catches an export that encodes during that wait. A failed
 export ends the gate's wait at the app's status card, which the clip row then
