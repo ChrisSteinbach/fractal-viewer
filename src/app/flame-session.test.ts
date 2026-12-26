@@ -1,0 +1,115 @@
+import { createFlameSession, type FlameSessionDeps } from "./flame-session";
+import { initialState } from "./state";
+import { toSnapshot } from "./persist";
+
+function setup(isolated = false) {
+  const state = initialState(false);
+  const workers: Worker[] = [];
+  let seed = 5;
+  const app = {
+    state,
+    createWorker: () => {
+      const worker = {
+        postMessage: vi.fn(),
+        terminate: vi.fn(),
+      } as unknown as Worker;
+      workers.push(worker);
+      return worker;
+    },
+    isolated: () => isolated,
+    coarsePointer: () => false,
+    deviceMemory: () => undefined,
+    flamePerfEnabled: () => false,
+    flameMotion: { look: null },
+    flameBalloonEchoSnapshot: () => undefined,
+    flameBalloonPaletteSnapshot: () => undefined,
+    ui: {
+      setFlameBackendNote: vi.fn(),
+      setFlameEstimateProgress: vi.fn(),
+      setFlameEstimating: vi.fn(),
+      setFlameProgress: vi.fn(),
+      setFlameSupersampleNote: vi.fn(),
+      setFlameTilingOutcome: vi.fn(),
+      updateLabels: vi.fn(),
+    },
+    scene: {
+      flameProjectionMatrix: vi.fn(),
+      flameRenderSize: () => ({ width: 8, height: 4 }),
+      exitFlameSession: vi.fn(),
+      invalidate: vi.fn(),
+      setFlameImage: vi.fn(),
+    },
+    currentDocument: () => toSnapshot(state),
+    customMeshWires: () => [],
+    fourDRenderSnapshot: () => undefined,
+    nextRenderSeed: () => ++seed,
+    showRenderError: vi.fn(),
+    guides: { refresh: vi.fn() },
+    refreshUi: vi.fn(),
+    trackAutoBackground: vi.fn(),
+    renderProgress: { changed: vi.fn(), restart: vi.fn() },
+    thumbnails: { firstFrame: vi.fn(), dropStale: vi.fn() },
+    noteRenderProgress: vi.fn(),
+  } satisfies FlameSessionDeps;
+  const flame = createFlameSession(app);
+  flame.flameSession.enter();
+  return { app, flame, workers };
+}
+it("a palette restart reuses the active seed once and leaves the canvas warm", () => {
+  const { app, flame, workers } = setup();
+  flame.restart(true);
+  expect(workers[0].terminate).toHaveBeenCalledOnce();
+  expect(workers[1].postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: "start", seed: 6 }),
+  );
+  expect(app.scene.exitFlameSession).not.toHaveBeenCalled();
+  flame.restart();
+  expect(flame.seed).toBe(7);
+  flame.flameSession.exit();
+  expect(flame.dimensions).toBeNull();
+  expect(app.state.renderMode).toBe("points");
+  expect(app.scene.exitFlameSession).toHaveBeenCalledOnce();
+});
+it("a transferred frame opens capture and a restart immediately closes it", () => {
+  const { flame, workers, app } = setup();
+  workers[0].onmessage!(
+    new MessageEvent("message", {
+      data: {
+        type: "progress",
+        image: new Uint8Array(128),
+        width: 8,
+        height: 4,
+        iterationsDone: 20,
+        iterationsBudget: 40,
+      },
+    }),
+  );
+  expect(flame.flameSession.hasFirstFrame).toBe(true);
+  expect(app.thumbnails.firstFrame).toHaveBeenCalledWith("flame");
+  expect(flame.presentSharedFlameFrame()).toBe(false);
+  workers[0].onmessage!(
+    new MessageEvent("message", {
+      data: { type: "restarted", iterationsBudget: 40 },
+    }),
+  );
+  expect(flame.flameSession.hasFirstFrame).toBe(false);
+});
+it("a shared frame can be tone mapped again until its session ends", () => {
+  const { app, flame, workers } = setup(true);
+  workers[0].onmessage!(
+    new MessageEvent("message", {
+      data: {
+        type: "sharedFrame",
+        slot: 0,
+        maxHits: 1,
+        hitMass: 1,
+        iterationsDone: 1,
+        iterationsBudget: 10,
+      },
+    }),
+  );
+  expect(flame.presentSharedFlameFrame()).toBe(true);
+  expect(app.scene.setFlameImage).toHaveBeenCalledTimes(2);
+  flame.flameSession.exit();
+  expect(flame.presentSharedFlameFrame()).toBe(false);
+});

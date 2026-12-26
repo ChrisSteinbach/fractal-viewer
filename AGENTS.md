@@ -19,9 +19,7 @@ else lives in `docs/` or the owning executable harness**: per-module verdicts,
 measured numbers, measurement narratives, refuted hypotheses, the history of a
 correction. The rule or gate links to it.
 
-The reason is mechanical: every importing harness pays for this file in its
-launch context, and some sessions run on a window of under 200K tokens. CI
-guards the combined size of this file and its harness shims at 30,000 bytes.
+CI caps this file and its harness shims together at 30,000 bytes.
 **Do not grow it to fit a new finding.** The numbers go in the subsystem doc or
 reproducing harness. A module's verdicts go in its `docs/modules/` entry
 and its own header comment. Only a new cross-cutting rule comes back here, as
@@ -366,6 +364,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
   `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
+  `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,

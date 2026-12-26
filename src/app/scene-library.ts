@@ -1,3 +1,4 @@
+import { decodeFlameFile } from "./flame-file";
 /** Scene, collection and timeline files share one asset boundary. Validate
  * the complete bundle before opening anything and keep an import tied to
  * the document it started on across each asynchronous step. */
@@ -69,7 +70,7 @@ export interface LibraryDeps {
   timeline: TimelineStore;
   timelinePlayback: { stop: (opts: { notify: boolean }) => void };
   timelineEditor: { refresh: () => void };
-  importFlameText: (text: string) => Promise<boolean>;
+
   loadEncodedScene: (s: string) => Promise<boolean>;
   drift: Pick<DriftPlayback, "collectionChanges" | "playCollection">;
   collection: SceneCollection;
@@ -79,6 +80,19 @@ export interface LibraryDeps {
   loadHints: Pick<PendingLoadHints, "armMode">;
   downloadBlob: typeof downloadBlob;
 }
+/** One terse toast suffix for the flame codec's fidelity warnings, with
+ * the full list on the console for the curious. */
+export function flameNotesSuffix(
+  direction: "import" | "export",
+  warnings: string[],
+): string {
+  if (warnings.length === 0) return "";
+  console.info(`[.flame ${direction}]`, warnings);
+  return warnings.length === 1
+    ? " (1 note — see console)"
+    : ` (${warnings.length} notes — see console)`;
+}
+
 export function createSceneLibrary(app: LibraryDeps) {
   const {
     ui,
@@ -87,7 +101,7 @@ export function createSceneLibrary(app: LibraryDeps) {
     timeline,
     timelinePlayback,
     timelineEditor,
-    importFlameText,
+
     loadEncodedScene,
     drift,
     collection,
@@ -245,6 +259,67 @@ export function createSceneLibrary(app: LibraryDeps) {
     } finally {
       if (activeCustomMeshImport === job) activeCustomMeshImport = null;
     }
+  }
+
+  /**
+   * Try `text` as a flam3/Apophysis `.flame` file — the fallback
+   * branch of {@link importSceneFile} once the JSON envelope has been ruled
+   * out. Returns whether the text WAS a flame file, even an unusable one
+   * (the toast then says why nothing loaded and the caller must not fall
+   * through to the "not a recognized file" message).
+   *
+   * One flame loads exactly like an imported scene file ({@link
+   * loadEncodedScene}) and then arms the flame render for the arriving
+   * cloud — the mode the artifact was authored for, same as a collection
+   * entry tagged "flame" — re-armed AFTER the load, which clears any stale
+   * hint (a show's leg orders it the same way). A multi-flame file
+   * (an Apophysis batch) merges into the collection tagged mode "flame"
+   * instead, so nothing is silently dropped; thumbnails start blank exactly
+   * like a JSON backup entry whose thumbnail was stripped. Mapping
+   * compromises (dropped posts, unknown variations, …) surface as a toast
+   * suffix + the full list on the console — fidelity notes, not errors.
+   */
+  async function importFlameText(text: string): Promise<boolean> {
+    const flame = decodeFlameFile(text);
+    if (flame === null) return false;
+    if (flame.scenes.length === 0) {
+      ui.flashToast("No usable flames in that file");
+      return true;
+    }
+    const suffix = flameNotesSuffix("import", flame.warnings);
+    if (flame.scenes.length === 1) {
+      const { name, encoded } = flame.scenes[0];
+      // decodeFlameFile pre-validated the payload (same guard-not-trust
+      // shape as the JSON scene branch above).
+      if (await loadEncodedScene(encoded)) {
+        loadHints.armMode("flame");
+        ui.flashToast(`Imported "${name}"${suffix}`);
+      }
+      return true;
+    }
+    const now = Date.now();
+    drift.collectionChanges();
+    const added = collection.importScenes(
+      flame.scenes.map((scene, i) => ({
+        encoded: scene.encoded,
+        // Descending stamps keep the FILE's order in the newest-first
+        // gallery: the batch's first flame shows first.
+        createdAt: now - i,
+        mode: "flame",
+        thumbnail: "",
+      })),
+    );
+    if (added === 0) {
+      ui.flashToast("Nothing new to add from that file");
+      return true;
+    }
+    ui.setCollectionCount(collection.size);
+    refreshScheduleSavedScenes();
+    ui.openGallery(collection.all());
+    ui.flashToast(
+      (added === 1 ? "Imported 1 flame" : `Imported ${added} flames`) + suffix,
+    );
+    return true;
   }
 
   /**

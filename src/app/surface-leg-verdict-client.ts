@@ -37,7 +37,7 @@ import type {
 } from "./surface-leg-verdict-worker-core";
 
 /** The client's handle on the real worker. Implementations detach their
- * handlers before terminating (`main.ts`'s `createWorkerHost`). */
+ * handlers before terminating (`worker-host.ts`'s `createWorkerHost`). */
 export interface SurfaceLegVerdictWorkerHandle {
   post(request: SurfaceLegVerdictRequest): void;
   terminate(): void;

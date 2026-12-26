@@ -432,7 +432,7 @@ they say more.
   `glassOrbitFrame` (Surface's bound and walk depth). `glassPointColor`
   builds a map scene's source: Surface's per-map trap values
   (`surfaceTrapIndices`) and Color speed for the orbit sources.
-  `main.ts` owns the current session, moving preview, cancellable settle,
+  `glass-session.ts` owns the current session, moving preview, cancellable settle,
   and GPU capture. The 4D slice uses Surface's world plane and shared
   anchor. The thumbnail reads the last Glass image. A captured keyframe
   stores Glass on its workflow entry and arrives through Points.
@@ -441,7 +441,7 @@ they say more.
   through, from the settings that Surface reads. It also tells the panel how far
   off the sharp place is, and moves it. Tested.
 - `glass-schedule.ts` — which picture rounded Glass draws next, a quick one or the
-  finished one, and how coarse the next quick one is. Pure and tested; `main.ts`
+  finished one, and how coarse the next quick one is. Pure and tested. `glass-session.ts`
   asks it every frame. Exact glass has Surface's `render-tier.ts`.
 - `glass-source.ts` — shares Surface's subject precedence, formula CPU
   builders, GPU packers, bounds and color sources in both dimensions. A
@@ -481,6 +481,21 @@ they say more.
   only). Its non-flat session shares Flame's retained-geometry,
   restart-on-settled-`setFourDView` contract.
 - `voxel-material.ts` — GLSL3 raymarcher `ShaderMaterial` for voxel volume.
+- `worker-host.ts` — disconnects queued events before terminating a worker.
+  A departing Flame or Solid worker wakes a parked export, but only the
+  active mode may return to Points.
+- `flame-session.ts` — starts the 3D or 4D worker, owns its seed, backend
+  fallback, tiling disclosure and shared frame pair. A live tone edit reads
+  the last announced slot. With transferred images the worker does that job.
+- `solid-session.ts` — owns sampled progress, tiling and the retained entry
+  geometry. A changed 4D endpoint closes capture before the worker reply.
+  Only a grid with the expected revision opens it again.
+- `glass-session.ts` — owns the device from entry through its final draw.
+  Focus picking and saving PNG hold the device. An adapter that arrives
+  after exit is released without touching the next session.
+- `scene-backdrop.ts` — follows the active palette and view, keeps the floor
+  tied to the visible source and suspends the generator during morphs. The
+  4D view key includes the rotor and the active slice.
 - `render-session.ts` — `enter`/`exit`/`terminate` + first-frame-gate for
   Flame, Solid, Surface and Glass controllers. `renderMode` is session-only, never
   persisted. An optional `onFirstFrame` fires on the false→true

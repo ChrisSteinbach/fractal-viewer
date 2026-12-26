@@ -1,6 +1,6 @@
 /**
  * The enter / exit / terminate + first-frame-gate choreography shared by
- * main.ts's two render controllers — the flame render and the solid voxel
+ * the two worker controllers — the flame render and the solid voxel
  * render. Both are session-only overlays OF the explorer:
  * a Render click freezes (flame) or accumulates a world-space volume over
  * (solid) the current system in a fresh worker, and the app returns to the
@@ -30,8 +30,8 @@
 /**
  * A running render session, reduced to the two operations this controller
  * needs after the mode-specific `start` hands one back: forward a command to
- * it, and tear it down. main.ts's flame path wraps the flame Worker in one;
- * its solid path wraps the voxel Worker's `postMessage`/`terminate` in one.
+ * it, and tear it down. flame-session.ts wraps the flame Worker in one;
+ * solid-session.ts wraps the voxel Worker's `postMessage`/`terminate` in one.
  * `C` is the mode's worker command type (`FlameWorkerCommand` /
  * `VoxelWorkerCommand`).
  */
@@ -94,7 +94,7 @@ export interface RenderSessionDeps<C> {
    *
    * The moment the app's answer to "has this render produced its picture?"
    * flips, which is the moment anything that fell back to the explorer while
-   * it was `false` becomes correctable: main.ts patches the late
+   * it was `false` becomes correctable: thumbnail-patch.ts patches the late
    * thumbnails from here. Runs after the gate has flipped, so a handler
    * reading {@link RenderSession.hasFirstFrame} sees `true`.
    */
@@ -102,8 +102,8 @@ export interface RenderSessionDeps<C> {
 }
 
 /**
- * The enter/exit/terminate + first-frame-gate state machine shared by main.ts's
- * flame and solid render controllers. main.ts constructs one per mode with the
+ * The enter/exit/terminate + first-frame-gate state machine shared by the
+ * render controllers. Each controller constructs one per mode with the
  * mode's {@link RenderSessionDeps}, calls {@link enter}/{@link exit} from the
  * Render/Back buttons (and `exit` from the worker error handlers and
  * undo/redo), calls {@link markFirstFrame} from the session's first-frame
