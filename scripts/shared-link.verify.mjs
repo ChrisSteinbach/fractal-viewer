@@ -95,6 +95,15 @@ const MODE_RECORDER = () => {
   };
   look();
 };
+/** They are noted once per frame, and a busy graphics card can hold a frame back
+ * for longer than any pause here. So ask after the next one. */
+const modesShown = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => resolve(window.__modes)),
+      ),
+  );
 const NO_ADAPTER = () => {
   if (navigator.gpu) GPU.prototype.requestAdapter = async () => null;
 };
@@ -291,7 +300,7 @@ async function opensIn(browser, dim, scene, target) {
   assertView(opened, scene, where);
   assertScene(opened, scene, where);
   await page.waitForTimeout(500);
-  const modes = await page.evaluate(() => window.__modes);
+  const modes = await modesShown(page);
   // A page that starts fast is in its renderer by its first frame, so Points
   // need not be among them.
   assert.deepEqual(
@@ -324,11 +333,7 @@ async function opensInPoints(browser, dim, scene) {
     const { page, context } = await open(browser, asking(scene, openIn));
     await page.waitForTimeout(1_000);
     const where = `${dim}, a link that asks for ${openIn}`;
-    assert.deepEqual(
-      await page.evaluate(() => window.__modes),
-      ["points"],
-      where,
-    );
+    assert.deepEqual(await modesShown(page), ["points"], where);
     assert.deepEqual(await toastsOf(page), [], where);
     assertScene(await documentNow(page), scene, where);
     await context.close();
@@ -456,7 +461,7 @@ const FIRST_VISITS = {
         await until(page, "surface", () => true, `${dim}, reloaded`);
         await page.waitForTimeout(STILL_MS);
         assertView(await documentNow(page), scene, `${dim}, first visit`);
-        const modes = await page.evaluate(() => window.__modes);
+        const modes = await modesShown(page);
         assert.deepEqual(
           modes.filter((mode) => mode !== "points"),
           ["surface"],
