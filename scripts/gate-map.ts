@@ -65,6 +65,16 @@ export interface GateMapEntry {
 export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/main.ts",
   "src/app/scene.ts",
+  // Every gate boots a scene, restores its document and runs the frame loop.
+  "src/app/app-clock.ts",
+  "src/app/build-showcase.ts",
+  "src/app/panel-inset.ts",
+  "src/app/render-progress.ts",
+  "src/app/scene-assets.ts",
+  "src/app/scene-backdrop.ts",
+  "src/app/scene-navigation.ts",
+  "src/app/scene-restore.ts",
+  "src/app/surface-scene.ts",
   "src/app/state.ts",
   "src/app/persist.ts",
   "src/app/register-sw.ts",
@@ -98,6 +108,11 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/download.ts",
+      "src/app/flame-session.ts",
+      "src/app/glass-session.ts",
+      "src/app/still-export.ts",
+      "src/app/worker-host.ts",
       "src/app/glass-compute.ts",
       "src/app/glass-source.ts",
       "src/app/glass-view.ts",
@@ -125,6 +140,10 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/download.ts",
+      "src/app/glass-session.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/app/control-spec.ts",
       "src/app/glass-compute.ts",
       "src/app/glass-source.ts",
@@ -148,6 +167,14 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/download.ts",
+      "src/app/glass-session.ts",
+      "src/app/scene-library.ts",
+      "src/app/solid-session.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
+      "src/app/thumbnail-patch.ts",
+      "src/app/worker-host.ts",
       "src/app/state.ts",
       "src/app/persist.ts",
       "src/app/control-spec.ts",
@@ -170,7 +197,14 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "flame-backdrop-view",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/flame-backdrop-generator.ts", "src/app/scene.ts"],
+    modules: [
+      "src/app/download.ts",
+      "src/app/flame-session.ts",
+      "src/app/still-export.ts",
+      "src/app/worker-host.ts",
+      "src/app/flame-backdrop-generator.ts",
+      "src/app/scene.ts",
+    ],
   },
   {
     // What is left of the picture when the browser's graphics process dies:
@@ -179,6 +213,11 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/flame-session.ts",
+      "src/app/glass-session.ts",
+      "src/app/solid-session.ts",
+      "src/app/surface-scene*",
+      "src/app/worker-host.ts",
       "src/app/flame-worker-core.ts",
       "src/app/glass-compute.ts",
       "src/app/scene.ts",
@@ -190,6 +229,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -202,6 +242,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/fractal/surface-finish.ts",
@@ -215,6 +256,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/sphere-inversion.ts",
       "src/fractal/sphere-inversion-de.ts",
       "src/fractal/sphere-inversion-de-4d.ts",
@@ -229,6 +273,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/sphairahedron.ts",
       "src/fractal/sphairahedron-de.ts",
       "src/fractal/sphairahedron-de-4d.ts",
@@ -245,6 +290,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de-4d.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -256,6 +302,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/surface-de-4d.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -270,6 +319,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/presets.ts",
       "src/app/surface-compute.ts",
       "src/app/surface-eligibility.ts",
@@ -281,6 +331,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de-4d.ts",
       "src/fractal/surface-material-4d.ts",
       "src/app/surface-compute.ts",
@@ -293,6 +344,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -303,6 +355,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -314,6 +367,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
       "src/app/surface-compute.ts",
@@ -324,6 +378,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
       "src/app/ui.ts",
@@ -335,6 +390,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/chaos-game.ts",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -346,6 +402,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/chaos-game.ts",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -357,6 +414,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/chaos-game.ts",
       "src/fractal/shapes.ts",
       "src/fractal/surface-de.ts",
@@ -368,6 +426,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/balloon-de.ts",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -379,6 +438,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
       "src/app/ui.ts",
@@ -389,6 +451,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
       "src/app/capture-cost.ts",
@@ -400,6 +465,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/app/render-tier.ts",
       "src/app/strip-planner.ts",
       "src/app/surface-compute.ts",
@@ -411,6 +477,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/surface-scene*",
       "src/app/render-tier.ts",
       "src/app/strip-planner.ts",
       "src/app/viewer-prefs.ts",
@@ -421,6 +488,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/app/surface-material.ts",
       "src/app/surface-compute.ts",
       "src/app/ui.ts",
@@ -431,6 +499,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/app/surface-material.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -441,6 +510,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/light-guides.ts",
@@ -456,6 +526,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/surface-scene*",
       "src/app/camera-tween.ts",
       "src/app/orbit.ts",
       "src/app/load-hints.ts",
@@ -469,6 +540,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
       "src/app/ui.ts",
       "src/app/surface-compute.ts",
@@ -479,6 +551,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -492,6 +567,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/surface-exposure.ts",
       "src/fractal/surface-lighting.ts",
       "src/app/surface-compute.ts",
@@ -507,6 +585,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
       "src/fractal/block-de.ts",
       "src/fractal/real-light.ts",
       "src/fractal/real-light-gpu.ts",
@@ -534,6 +615,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/app/background.ts",
       "src/app/load-hints.ts",
       "src/app/preset-load.ts",
@@ -555,6 +637,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/scene-library.ts",
+      "src/app/surface-scene*",
+      "src/app/thumbnail-patch.ts",
       "src/app/collection.ts",
       "src/app/cloud-request.ts",
       "src/app/evolution-*",
@@ -592,6 +677,11 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/flame-session.ts",
+      "src/app/scene-library.ts",
+      "src/app/surface-scene*",
+      "src/app/thumbnail-patch.ts",
+      "src/app/worker-host.ts",
       "src/app/address-scenes.ts",
       "src/app/cloud-generator.ts",
       "src/app/collection.ts",
@@ -613,6 +703,13 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/flame-session.ts",
+      "src/app/glass-session.ts",
+      "src/app/scene-library.ts",
+      "src/app/solid-session.ts",
+      "src/app/surface-scene*",
+      "src/app/thumbnail-patch.ts",
+      "src/app/worker-host.ts",
       "src/app/address-scenes.ts",
       "src/app/four-d-view.ts",
       "src/app/isolation-handoff.ts",
@@ -631,6 +728,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de-gpu.ts",
       "src/fractal/finite-transport-work.ts",
       "src/app/surface-compute.ts",
@@ -641,6 +739,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
       "src/app/surface-material.ts",
@@ -651,6 +750,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-material.ts",
       "src/app/surface-compute.ts",
@@ -662,6 +762,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/tiling.ts",
       "src/fractal/tiling-de.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -673,6 +774,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-de-4d.ts",
       "src/fractal/tiling.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -685,6 +787,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/escape-de.ts",
       "src/fractal/escape-de-4d.ts",
       "src/fractal/bulb-de.ts",
@@ -720,6 +823,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/tiling.ts",
       "src/fractal/balloon-de.ts",
       "src/app/surface-compute.ts",
@@ -730,6 +834,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/tiling.ts",
       "src/fractal/lattice-march.ts",
       "src/app/surface-compute.ts",
@@ -741,6 +846,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/glass-session.ts",
+      "src/app/surface-scene*",
       "src/app/surface-optics-backend.ts",
       "src/fractal/sphere-inversion.ts",
       "src/fractal/surface-optics.ts",
@@ -766,6 +873,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/flame-session.ts",
+      "src/app/worker-host.ts",
       "src/fractal/flame.ts",
       "src/app/flame-worker-core.ts",
       "src/app/flame-gpu-backend.ts",
@@ -776,6 +885,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/flame-session.ts",
+      "src/app/worker-host.ts",
       "src/fractal/chaos-game.ts",
       "src/fractal/flame.ts",
       "src/fractal/point-tiling.ts",
@@ -787,6 +898,10 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/download.ts",
+      "src/app/flame-session.ts",
+      "src/app/still-export.ts",
+      "src/app/worker-host.ts",
       "src/app/capture-cost.ts",
       "src/app/export-progress.ts",
       "src/app/flame-worker-core.ts",
@@ -798,6 +913,20 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/block-views.ts",
+      "src/app/clip-notes.ts",
+      "src/app/download.ts",
+      "src/app/drift-playback.ts",
+      "src/app/flame-motion-block.ts",
+      "src/app/flame-session.ts",
+      "src/app/leg-forecasts.ts",
+      "src/app/solid-session.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
+      "src/app/timeline-clip.ts",
+      "src/app/timeline-editor.ts",
+      "src/app/timeline-playback.ts",
+      "src/app/worker-host.ts",
       "src/app/motion-export.ts",
       "src/app/four-d-view.ts",
       "src/app/four-d-worker-view.ts",
@@ -810,6 +939,20 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/block-views.ts",
+      "src/app/clip-notes.ts",
+      "src/app/download.ts",
+      "src/app/drift-playback.ts",
+      "src/app/flame-motion-block.ts",
+      "src/app/flame-session.ts",
+      "src/app/leg-forecasts.ts",
+      "src/app/scene-library.ts",
+      "src/app/surface-scene*",
+      "src/app/thumbnail-patch.ts",
+      "src/app/timeline-clip.ts",
+      "src/app/timeline-editor.ts",
+      "src/app/timeline-playback.ts",
+      "src/app/worker-host.ts",
       "src/app/timeline.ts",
       "src/app/timeline-player.ts",
       "src/app/block-motion.ts",
@@ -840,14 +983,24 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "flame-teardown",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/flame-gpu-backend.ts", "src/app/flame-worker-core.ts"],
+    modules: [
+      "src/app/flame-session.ts",
+      "src/app/worker-host.ts",
+      "src/app/flame-gpu-backend.ts",
+      "src/app/flame-worker-core.ts",
+    ],
   },
   // ---- Solid / glass family --------------------------------------------------
   {
     name: "solid-hierarchy",
     kind: "gate",
     cost: "full-render",
-    modules: ["src/fractal/voxel.ts", "src/app/voxel-worker-core.ts"],
+    modules: [
+      "src/app/solid-session.ts",
+      "src/app/worker-host.ts",
+      "src/fractal/voxel.ts",
+      "src/app/voxel-worker-core.ts",
+    ],
   },
   // ---- Balloon explorer family -------------------------------------------------
   {
@@ -855,6 +1008,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/balloon-de.ts",
       "src/app/surface-compute.ts",
       "src/app/surface-material.ts",
@@ -864,7 +1018,11 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "balloon-real-driver",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/fractal/balloon-de.ts", "src/app/surface-compute.ts"],
+    modules: [
+      "src/app/surface-scene*",
+      "src/fractal/balloon-de.ts",
+      "src/app/surface-compute.ts",
+    ],
   },
   {
     name: "explorer-balloon-4d",
@@ -910,6 +1068,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/app/surface-material.ts",
       "src/app/surface-slots.ts",
@@ -920,6 +1079,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/fractal/surface-de-gpu.ts",
       "src/app/surface-compute.ts",
@@ -930,6 +1090,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/app/ui.ts",
       "src/app/surface-slots.ts",
@@ -940,6 +1101,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/app/surface-compute.ts",
       "src/app/ui.ts",
@@ -950,13 +1112,25 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "capture-drain",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/strip-planner.ts", "src/app/capture-cost.ts"],
+    modules: [
+      "src/app/download.ts",
+      "src/app/still-export.ts",
+      "src/app/strip-planner.ts",
+      "src/app/capture-cost.ts",
+    ],
   },
   {
     name: "capture-export",
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/download.ts",
+      "src/app/flame-session.ts",
+      "src/app/glass-session.ts",
+      "src/app/solid-session.ts",
+      "src/app/still-export.ts",
+      "src/app/surface-scene*",
+      "src/app/worker-host.ts",
       "src/app/strip-planner.ts",
       "src/app/capture-cost.ts",
       "src/app/export-progress.ts",
@@ -1001,6 +1175,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/surface-scene*",
       "src/fractal/tiling.ts",
       "src/fractal/tiling-de.ts",
       "src/fractal/surface-de.ts",
@@ -1014,6 +1189,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/surface-scene*",
       "src/app/surface-compute.ts",
       "src/app/gpu-wait.ts",
       "src/fractal/surface-de-gpu.ts",
@@ -1023,7 +1199,11 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "surface-fence-cost",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/surface-compute.ts", "src/app/gpu-wait.ts"],
+    modules: [
+      "src/app/surface-scene*",
+      "src/app/surface-compute.ts",
+      "src/app/gpu-wait.ts",
+    ],
   },
   // ---- Harness sheets (84) ---------------------------------------------------------
   // The sheets' exercised modules ride their OWN import closures (every sheet
