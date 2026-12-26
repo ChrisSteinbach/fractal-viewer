@@ -1472,7 +1472,7 @@ beyond the extra live registers and renders today's frame value for value.
 
 Rotor + w-slice are LIVE per-frame view uniforms (`setSurfaceView4`), unlike
 flame/solid-4D's frozen snapshot. The slider is normalized rotated-w;
-`scene.ts`'s `setSurface4View` converts it to the tracer's world `uW0`
+`surface-scene-systems.ts`'s `setSurface4View` converts it to the tracer's world `uW0`
 through `wSupport`, so one slider position is one hyperplane across every
 mode. The 24-map cap matches 3D's — the per-map arrays ride a std140 uniform
 BLOCK (5,376 bytes with its current eight members, still within the guaranteed
@@ -1633,7 +1633,7 @@ not change pixels or shader variants.
 
 The tracers' output alpha is the COVERAGE flag — 1 where the frame drew
 something (hit, lit ground plane), 0 where it shows only its backdrop —
-counted by scene.ts's settle fold so the WebGL arm can answer the
+counted by surface-scene-settle.ts's settle fold so the WebGL arm can answer the
 blank-frame question the WebGPU arm answers from its per-ray status tally.
 It shipped on the claim that the channel was invisible ("blitted with
 NoBlending into a canvas created alpha:false").

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
+import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it } from "vitest";
-import { FractalScene } from "./scene";
+import type { FractalScene } from "./scene";
 
 function bareScene(): FractalScene {
-  return Object.create(FractalScene.prototype) as FractalScene;
+  return sceneWithSurface();
 }
 
 function stubCaptureFields(scene: FractalScene): void {
-  Reflect.set(scene, "surfaceComputeActive", false);
-  Reflect.set(scene, "surfaceCaptureFlight", false);
+  Reflect.set(scene["surface"], "surfaceComputeActive", false);
+  Reflect.set(scene["surface"], "surfaceCaptureFlight", false);
   Reflect.set(scene, "rightInsetPx", 0);
   Reflect.set(scene, "pointsViewLayout", "single");
   Reflect.set(scene, "surfaceLightGuidesVisible", false);
@@ -22,7 +23,7 @@ describe("FractalScene captureThumbnail surface arm", () => {
   it("re-presents the settled mean instead of re-tracing when the census is current", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
-    Reflect.set(scene, "surfaceSettledRayCensus", {
+    Reflect.set(scene["surface"], "surfaceSettledRayCensus", {
       rays: 4,
       covered: 4,
       miss: 0,
@@ -30,11 +31,11 @@ describe("FractalScene captureThumbnail surface arm", () => {
       exhaustedIndices: [],
     });
     let presented = 0;
-    Reflect.set(scene, "presentSettledSurface", () => {
+    Reflect.set(scene["surface"], "presentSettledSurface", () => {
       presented += 1;
     });
     let traced = 0;
-    Reflect.set(scene, "renderSurface", () => {
+    Reflect.set(scene["surface"], "renderSurface", () => {
       traced += 1;
     });
 
@@ -54,13 +55,13 @@ describe("FractalScene captureThumbnail surface arm", () => {
   it("falls through to the trace when the settled evidence is stale (census null)", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
-    Reflect.set(scene, "surfaceSettledRayCensus", null);
+    Reflect.set(scene["surface"], "surfaceSettledRayCensus", null);
     let presented = 0;
-    Reflect.set(scene, "presentSettledSurface", () => {
+    Reflect.set(scene["surface"], "presentSettledSurface", () => {
       presented += 1;
     });
     let traced = 0;
-    Reflect.set(scene, "renderSurface", () => {
+    Reflect.set(scene["surface"], "renderSurface", () => {
       traced += 1;
     });
 
@@ -76,8 +77,8 @@ describe("FractalScene captureThumbnail surface arm", () => {
   it("does not paint over a capture that owns the tracer", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
-    Reflect.set(scene, "surfaceCaptureFlight", true);
-    Reflect.set(scene, "surfaceSettledRayCensus", {
+    Reflect.set(scene["surface"], "surfaceCaptureFlight", true);
+    Reflect.set(scene["surface"], "surfaceSettledRayCensus", {
       rays: 4,
       covered: 4,
       miss: 0,
@@ -85,11 +86,11 @@ describe("FractalScene captureThumbnail surface arm", () => {
       exhaustedIndices: [],
     });
     let presented = 0;
-    Reflect.set(scene, "presentSettledSurface", () => {
+    Reflect.set(scene["surface"], "presentSettledSurface", () => {
       presented += 1;
     });
     let traced = 0;
-    Reflect.set(scene, "renderSurface", () => {
+    Reflect.set(scene["surface"], "renderSurface", () => {
       traced += 1;
     });
 

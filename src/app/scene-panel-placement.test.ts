@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** What an open panel moves, the picture on screen, and what it leaves alone:
  * every picture that is saved. */
+import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
-import { FractalScene } from "./scene";
+import type { FractalScene } from "./scene";
 import { createSurfaceBlitMaterial } from "./surface-material";
 
 const WIDTH = 1000;
@@ -10,7 +11,7 @@ const HEIGHT = 600;
 const PANEL = 300;
 
 function bareScene(fields: Record<string, unknown>): FractalScene {
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const camera = new THREE.PerspectiveCamera(50, WIDTH / HEIGHT, 0.1, 1000);
   camera.position.set(5, 4, 5);
   camera.lookAt(0, 0, 0);
@@ -26,7 +27,11 @@ function bareScene(fields: Record<string, unknown>): FractalScene {
     paintVeil: () => undefined,
   };
   for (const [name, value] of Object.entries({ ...defaults, ...fields })) {
-    Reflect.set(scene, name, value);
+    Reflect.set(
+      name in scene["surface"] ? scene["surface"] : scene,
+      name,
+      value,
+    );
   }
   return scene;
 }
@@ -258,7 +263,7 @@ describe("saving a finished Surface beside an open panel", () => {
       activeSurfaceMaterial: createSurfaceBlitMaterial(new THREE.Texture()),
       beginSurfaceSamples: () => undefined,
       beginSurfaceFullFrame: () => {
-        Reflect.set(made.scene, "surfaceSettledRayCensus", null);
+        Reflect.set(made.scene["surface"], "surfaceSettledRayCensus", null);
         return { job: {}, priorPxCostMs: null };
       },
       drainStripsAsync: () => Promise.resolve(outcome),

@@ -1,3 +1,4 @@
+import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { defaultTransforms, pentatope } from "../fractal/presets";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
@@ -10,7 +11,6 @@ import {
   surfaceOriginVisibleRadius,
 } from "../fractal/surface-de";
 import { resolveTiling } from "../fractal/tiling";
-import { FractalScene } from "./scene";
 import {
   createSurfaceMaterial,
   setSurfaceBalloon as packSurfaceBalloon,
@@ -54,21 +54,25 @@ describe("FractalScene Space tiling lifecycle", () => {
       }
       const source = installed.fragmentShader;
       const version = installed.version;
-      const scene = Object.create(FractalScene.prototype) as FractalScene;
-      Reflect.set(scene, "surfaceMaterial", material);
-      Reflect.set(scene, "surfaceMaterial4", material4);
-      Reflect.set(scene, "activeSurfaceMaterial", installed);
-      Reflect.set(scene, "surfaceQuad", { material: installed });
-      Reflect.set(scene, "surfaceBalloonOn", false);
-      Reflect.set(scene, "surfaceBalloonRMult", 1.6);
-      Reflect.set(scene, "surfaceGridHalfExtent", null);
-      Reflect.set(scene, "dropSurfaceGridTexture", vi.fn());
-      Reflect.set(scene, "applySurfaceGroundPlane", vi.fn());
-      Reflect.set(scene, "installSurfaceDepth", vi.fn());
-      Reflect.set(scene, "surfacePreviewGovernor", { reset: vi.fn() });
-      Reflect.set(scene, "surfaceRealPreviewGovernor", { reset: vi.fn() });
-      Reflect.set(scene, "stripEvidence", { reset: vi.fn() });
-      Reflect.set(scene, "flushStripBacklog", vi.fn());
+      const scene = sceneWithSurface();
+      Reflect.set(scene["surface"], "surfaceMaterial", material);
+      Reflect.set(scene["surface"], "surfaceMaterial4", material4);
+      Reflect.set(scene["surface"], "activeSurfaceMaterial", installed);
+      Reflect.set(scene["surface"], "surfaceQuad", { material: installed });
+      Reflect.set(scene["surface"], "surfaceBalloonOn", false);
+      Reflect.set(scene["surface"], "surfaceBalloonRMult", 1.6);
+      Reflect.set(scene["surface"], "surfaceGridHalfExtent", null);
+      Reflect.set(scene["surface"], "dropSurfaceGridTexture", vi.fn());
+      Reflect.set(scene["surface"], "applySurfaceGroundPlane", vi.fn());
+      Reflect.set(scene["surface"], "installSurfaceDepth", vi.fn());
+      Reflect.set(scene["surface"], "surfacePreviewGovernor", {
+        reset: vi.fn(),
+      });
+      Reflect.set(scene["surface"], "surfaceRealPreviewGovernor", {
+        reset: vi.fn(),
+      });
+      Reflect.set(scene["surface"], "stripEvidence", { reset: vi.fn() });
+      Reflect.set(scene["surface"], "flushStripBacklog", vi.fn());
       const finite = resolveTiling({ group: dimension === 3 ? "a3" : "a4" })!;
       if (dimension === 3)
         scene.enterSurfaceComputeSession(de, true, false, finite);
@@ -81,17 +85,17 @@ describe("FractalScene Space tiling lifecycle", () => {
       expect(installed.fragmentShader).toBe(source);
       expect(installed.version).toBe(version);
       const liveSpec = Reflect.get(
-        scene,
+        scene["surface"],
         "surfaceBalloonSpec",
       ) as () => unknown;
-      expect(liveSpec.call(scene)).toEqual({
+      expect(liveSpec.call(scene["surface"])).toEqual({
         ...buildBalloonFromBall({ center: [0, 0, 0], radius: oldRadius }, 1.2),
         far: BALLOON_FAR_CAP_RHO * oldRadius,
       });
 
       // The fallback re-entry installs real finite geometry before applying
       // the same stored intent, so its actual material must compile Balloon.
-      Reflect.set(scene, "surfaceComputeActive", false);
+      Reflect.set(scene["surface"], "surfaceComputeActive", false);
       if (dimension === 3) {
         scene.setSurfaceSystem(
           de,
@@ -129,17 +133,19 @@ describe("FractalScene Space tiling lifecycle", () => {
     });
     expect(material.defines.SURFACE_BALLOON).toBe(1);
 
-    const scene = Object.create(FractalScene.prototype) as FractalScene;
-    Reflect.set(scene, "surfaceMaterial", material);
-    Reflect.set(scene, "surfaceQuad", { material: null });
-    Reflect.set(scene, "dropSurfaceGridTexture", vi.fn());
-    Reflect.set(scene, "applySurfaceBalloon", vi.fn());
-    Reflect.set(scene, "applySurfaceGroundPlane", vi.fn());
-    Reflect.set(scene, "installSurfaceDepth", vi.fn());
-    Reflect.set(scene, "surfacePreviewGovernor", { reset: vi.fn() });
-    Reflect.set(scene, "surfaceRealPreviewGovernor", { reset: vi.fn() });
-    Reflect.set(scene, "stripEvidence", { reset: vi.fn() });
-    Reflect.set(scene, "flushStripBacklog", vi.fn());
+    const scene = sceneWithSurface();
+    Reflect.set(scene["surface"], "surfaceMaterial", material);
+    Reflect.set(scene["surface"], "surfaceQuad", { material: null });
+    Reflect.set(scene["surface"], "dropSurfaceGridTexture", vi.fn());
+    Reflect.set(scene["surface"], "applySurfaceBalloon", vi.fn());
+    Reflect.set(scene["surface"], "applySurfaceGroundPlane", vi.fn());
+    Reflect.set(scene["surface"], "installSurfaceDepth", vi.fn());
+    Reflect.set(scene["surface"], "surfacePreviewGovernor", { reset: vi.fn() });
+    Reflect.set(scene["surface"], "surfaceRealPreviewGovernor", {
+      reset: vi.fn(),
+    });
+    Reflect.set(scene["surface"], "stripEvidence", { reset: vi.fn() });
+    Reflect.set(scene["surface"], "flushStripBacklog", vi.fn());
 
     const shifted = defaultTransforms().map((t) => ({
       ...t,
@@ -176,15 +182,21 @@ describe("FractalScene Space tiling lifecycle", () => {
     expect(material.defines.SURFACE_BALLOON).toBe(0);
     expect(material.fragmentShader).toContain("surfaceTilingFold");
     expect(material.fragmentShader).toContain("tilingClipSdf");
-    expect(Reflect.get(scene, "activeSurfaceMaterial")).toBe(material);
+    expect(Reflect.get(scene["surface"], "activeSurfaceMaterial")).toBe(
+      material,
+    );
     const originBall = {
       center: [0, 0, 0],
       radius: surfaceOriginVisibleRadius(de),
     };
-    expect(Reflect.get(scene, "surfaceBalloonBall")).toEqual(originBall);
+    expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toEqual(
+      originBall,
+    );
     expect(originBall.radius).toBeGreaterThan(de.boundingRadius);
     scene.enterSurfaceComputeSession(de, true, false, tiling);
-    expect(Reflect.get(scene, "surfaceBalloonBall")).toEqual(originBall);
+    expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toEqual(
+      originBall,
+    );
     material.dispose();
   });
 });

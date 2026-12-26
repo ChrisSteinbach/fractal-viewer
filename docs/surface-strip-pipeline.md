@@ -22,7 +22,7 @@ cost of a single row.
 
 ## Seeding an unfinished frame
 
-`FractalScene.seedSurfaceTarget` fills uncovered color and layer attachments
+`SurfaceScene.seedSurfaceTarget` fills uncovered color and layer attachments
 before preview or settle strips arrive. Every active sampler must refer to
 a texture other than the destination attachment, even when a uniform flag
 disables the branch that reads it. The shared blit material originally kept
@@ -77,7 +77,7 @@ independent of what the running average says.
 
 The price starts at a class-pessimistic ms/px and RATCHETS UP as the job's
 own measurements reveal worse pixels. It also CHAINS across job re-arms via
-`scene.ts`, with evidence semantics:
+`surface-scene-preview.ts`, with evidence semantics:
 
 - A COMPLETED job's whole-frame observation REPLACES the floor in BOTH
   directions (a 10x tier-gap safety margin). Down matters as much as up:
@@ -127,7 +127,7 @@ trade rather than a bug.
 
 ## The pipelined pump and the sync tax
 
-`scene.ts`'s strip pump is PIPELINED — a measured A/B verdict. The reason:
+`surface-scene-pump.ts`'s strip pump is PIPELINED — a measured A/B verdict. The reason:
 every sync point on the Iris/ANGLE stack costs ~66-90ms REGARDLESS of the
 work behind it (`SURFACE_STRIP_SYNC_TAX_MS`). Main's 3.3s lens settle was
 roughly 50 strips times that tax, and an earlier branch's first

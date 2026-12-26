@@ -9,8 +9,11 @@ and measured records live in this file and the module's own header.
 Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
+- `scene-image.ts` snapshots a canvas as PNG and reports the actual dimensions.
 - `scene.ts` — Three.js wrapper (scene, camera, renderer, point cloud, guide
-  boxes, fog). Three.js confined to this file, `interactions.ts`,
+  boxes, fog). The private `SurfaceScene` owns the tracer, strip jobs, retained
+  pictures and capture state for both dimensions. See `app-surface-webgl.md`.
+  Three.js stays in this file, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
   Captures:
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export

@@ -20,11 +20,8 @@ measured numbers, measurement narratives, refuted hypotheses, the history of a
 correction. The rule or gate links to it.
 
 CI caps this file and its harness shims together at 30,000 bytes.
-**Do not grow it to fit a new finding.** The numbers go in the subsystem doc or
-reproducing harness. A module's verdicts go in its `docs/modules/` entry
-and its own header comment. Only a new cross-cutting rule comes back here, as
-one line. A bullet here that grows a table, a figure or a paragraph opening
-"MEASURED" belongs in a doc instead.
+Keep measurements in the subsystem doc or harness and verdicts in the module
+entry and header. Only new cross-cutting rules belong here, one line each.
 
 **Before changing a module, read its entry in `docs/modules/`** (the index
 under Architecture says which file) and its subsystem doc. Those entries carry
@@ -263,7 +260,7 @@ math is unit-tested without a browser:
 - **`src/fractal/`** — Dependency-free core. No Three.js, no DOM.
 - **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
   (`root: "src/app"`).
-  Three.js is confined to `scene.ts`, `interactions.ts`,
+  Three.js is confined to `scene.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts` and `surface-material-4d.ts`.
 
 Core algorithm: the chaos game on an IFS — repeatedly apply a randomly chosen
@@ -338,6 +335,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
+  `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-settle`, `-capture`),
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`),
@@ -358,7 +356,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
   `surface-lighting-starters`, `glass-panel`, `formula-panel`, `edit-hints`, `panel-applicability`.
-- `docs/modules/app-runtime.md` — `app-clock`, `render-progress`, `scene`, `guides`, `light-guides`, `orbit`, `camera-tween`,
+- `docs/modules/app-runtime.md` — `app-clock`, `render-progress`, `scene`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
