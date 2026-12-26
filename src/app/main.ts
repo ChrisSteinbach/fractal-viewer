@@ -72,11 +72,8 @@ import {
   surfaceLightingStarterTip,
 } from "./surface-lighting-starters";
 import { setSurfaceLighting, setSurfaceRealLight } from "./state";
-import {
-  deriveSphairaGuides,
-  specToScaffold,
-  type SubjectGuideSpec,
-} from "./subject-guides";
+import { Guides } from "./guides";
+import { LightGuides } from "./light-guides";
 import type { SurfaceRayCensus } from "./surface-ray-census";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
@@ -177,7 +174,6 @@ import { shortenUrl } from "./shorten-url";
 import {
   defaultFinalTransform,
   PRESET_RENDER_HINTS,
-  PRESET_SCAFFOLDS,
   PRESET_NAMES,
   PRESET_VIEWS,
   type PresetView,
@@ -196,7 +192,6 @@ import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
 import {
   BOOT_CAMERA_POSITION,
-  boundsCenter,
   DEFAULT_CAMERA_FOV,
   MAX_DEEP_ZOOM_SURFACE_DEPTH,
   OrbitCamera,
@@ -212,11 +207,7 @@ import {
   FractalScene,
   SurfaceCaptureCostError,
 } from "./scene";
-import {
-  attachInteractions,
-  canvasTransformGuidesEnabled,
-  canvasTransformTarget,
-} from "./interactions";
+import { attachInteractions } from "./interactions";
 import { registerServiceWorker } from "./register-sw";
 import {
   consumeIsolationHandoff,
@@ -409,7 +400,11 @@ import { decodeFlameFile, encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import { MorphBudget } from "./morph-budget";
 import type { Bounds, Transform, Vec3, Vec4 } from "../fractal/types";
-import { CameraTween, fourDFramingBounds } from "./camera-tween";
+import {
+  ballFramingBounds,
+  CameraTween,
+  fourDFramingBounds,
+} from "./camera-tween";
 import { BuildReplay, SPOTLIGHT_DIM } from "./build-replay";
 import { MorphTween, MORPH_TWEEN_MS, type MorphSample } from "./morph-tween";
 import {
@@ -1109,7 +1104,7 @@ async function main(): Promise<void> {
     },
     placeSlice: placeSurfaceSlice,
     sliceIsThick: () => fourDView.sliceThickness > 0,
-    refreshLightGuides: refreshSurfaceLightGuides,
+    refreshLightGuides: () => lightGuides.refresh(),
     refreshBalloonPalette: syncBalloonPaletteToScene,
     refuse: refuseRenderer,
     showError: showRenderError,
@@ -1129,7 +1124,7 @@ async function main(): Promise<void> {
       updateSoftwareRendererNote();
     },
     onReady: () => {
-      refreshGuides();
+      guides.refresh();
       refreshUi();
     },
     onFirstPicture: (mode) => {
@@ -1145,7 +1140,7 @@ async function main(): Promise<void> {
         trackAutoBackground();
       }
       dropStalePendingThumbnails();
-      refreshGuides();
+      guides.refresh();
       refreshUi();
       // A show or an export may have waited for this session.
       notifyRenderSignal();
@@ -1156,7 +1151,7 @@ async function main(): Promise<void> {
     onStateChange: (recording) => {
       recorderActive = recording;
       // Before any frame after captureStream() can paint.
-      syncLightGuideCapture();
+      lightGuides.followClip();
       ui.setRecordingState(recording ? formatElapsed(0) : null);
       // A finalized clip ends an export run's recording half however it
       // stopped — see timelineExporting's doc.
@@ -1483,9 +1478,33 @@ async function main(): Promise<void> {
   // Programmatic `checked` writes fire no change event, so this seed cannot
   // re-enter the handler (which would re-save the pref at boot).
   ui.setSurfacePreviewToggle(surfaceFrames.previews);
-  // Light guides over Surface and Solid renders: per browser, off until asked.
-  let lightMarkers = viewerPrefs.lightMarkers === true;
+  // Light markers over Surface and Solid renders: per browser, off until asked.
+  const lightMarkers = viewerPrefs.lightMarkers === true;
   ui.setLightMarkersToggle(lightMarkers);
+
+  const guides = new Guides({
+    scene,
+    doc: () => state,
+    fourD: () => viewIs4D,
+    buildWatched: () => replayShowcase !== null,
+  });
+  const lightGuides = new LightGuides(
+    {
+      scene,
+      doc: () => state,
+      editorOpen: () => ui.surfaceLightingEditorOpen(),
+      clipRuns: () =>
+        recorderActive ||
+        offlineExportPending ||
+        motionExportPending ||
+        motionExportStop !== null,
+      escapeRadius: () =>
+        surfaceActive() ? surfaceSession.facts.forwardRadius : null,
+      cloudBounds: attractorFramingBounds,
+      subjectBall: () => guides.subjectBall(),
+    },
+    lightMarkers,
+  );
 
   // Whether a copied link asks for the renderer on screen: per browser too.
   let linkRenderer = viewerPrefs.linkRenderer === true;
@@ -1559,8 +1578,8 @@ async function main(): Promise<void> {
   // once in endReplayDisplay, panelOpenBeforeReplay's lifecycle exactly.
   //
   // DISPLAY-LAYER ONLY, like the replay: AppState.colorMode/fourDColor/
-  // showGuides are never touched — recolor()/applyFourDColor()/
-  // refreshGuides() fold this flag into what they derive instead — so undo
+  // showGuides are never touched — recolor()/applyFourDColor()/guides.ts
+  // fold this flag into what they derive instead — so undo
   // snapshots, the debounced save, share links, and the pagehide flush can
   // never capture the temporary values, by construction. The motion flags
   // (autoOrbitOn / fourDView.tumbleOn) ARE session state, so their priors are
@@ -1615,7 +1634,7 @@ async function main(): Promise<void> {
           ui.setFourDTumbleActive(showcase.motionWasOn);
         } else autoOrbitOn = showcase.motionWasOn;
       }
-      refreshGuides();
+      guides.refresh();
       if (showcase.color || spotlightWasShowing) {
         if (showcase.fourD) applyFourDColor();
         else recolor();
@@ -4395,14 +4414,12 @@ async function main(): Promise<void> {
       // path (onTransformGeometry / onFinalTransformGeometry), where a
       // w-slider drag is a geometry edit that CAN flip flatness.
       ui.updateLabels(state);
-      refreshGuides();
+      guides.refresh();
     }
 
     // Decide what this flatness/replacement change resets (four-d-view.ts):
-    // a fresh visit to the 4D view, the mirrored fresh visit to the 3D
-    // auto-orbit, and/or clearing a leftover 4D scaffold. The three
-    // outcomes are mutually exclusive-ish (resetFourD needs nonFlat, the other
-    // two need !nonFlat), so they read as independent guards here.
+    // a fresh visit to the 4D view, or the mirrored fresh visit to the 3D
+    // auto-orbit.
     const transition = viewTransition(nonFlat, wasNonFlat, request.replaced);
     // The awaited load's pending pose, or null — null too for an arrival
     // still in flight from a PREVIOUS load, which must not apply (nor, via
@@ -4437,17 +4454,6 @@ async function main(): Promise<void> {
     // here rather than inside the nonFlat-gated branch above.
     loadHints.releasePose(request);
     if (transition.resetAutoOrbit) resetAutoOrbitView();
-    if (transition.clearScaffold) {
-      // scene.setFourDActive(false) (just above) restores the 3D material/
-      // fog/background, but does NOT touch the scaffold — a separate scene
-      // object that otherwise keeps tumbling over the 3D cloud forever.
-      scene.setFourDScaffold(null);
-      // The fall to flat also ends the preset scaffold's association (the
-      // document that carried it is gone) — refreshSubjectGuides below
-      // re-derives the subject arm for the new dimension.
-      presetScaffoldEdges = null;
-      scaffoldContent = "empty";
-    }
 
     if (result.fourD) {
       // 4D projection path: upload raw xyz + separate w; the shader applies
@@ -4535,11 +4541,6 @@ async function main(): Promise<void> {
     // A sphere-inversion sample refuses the echo the same way.
     scene.setLandedSphereInversionCloud(result.generationCount !== undefined);
     scene.setBalloonEchoEnabled(state.balloonEcho);
-    // The subject guides ride every Points arrival: a slider drag (or a
-    // morph's intermediates) deforms the block's construction live — the
-    // transform boxes' own per-tick rule, one subject over. The spec is
-    // derived ONCE here and shared with the fit branch below (an empty
-    // cloud frames the construction's own bound).
     if (result.pointTiling || state.tiling || pointTilingDisclosureWasStale) {
       ui.updateLabels(state);
     }
@@ -4562,33 +4563,27 @@ async function main(): Promise<void> {
     // own replaced landing, and the chase stands down while one waits: the
     // morph would otherwise follow the attractor toward a framing the
     // landing is about to replace.
-    // The subject guides ride every Points arrival: a slider drag (or a
-    // morph's intermediates) deforms the block's construction live — the
-    // transform boxes' own per-tick rule, one subject over. Derived ONCE
-    // here and shared with the fit branch below: an EMPTY cloud (the
-    // infinite families draw no points) frames the construction's own
-    // bound instead of a degenerate zero box at the origin.
-    const subjectSpec = state.sphairahedron
-      ? deriveSphairaGuides(state.sphairahedron)
-      : null;
-    refreshSubjectGuides(subjectSpec);
+    // A slider that shapes a construction moves its guides with every landing,
+    // and one that bends or repeats the cloud takes a polytope's wireframe away.
+    guides.refreshChanged();
     // The classic light's marker sits outside the cloud that just landed.
-    refreshSurfaceLightGuides();
+    lightGuides.refresh();
     // Whatever this arrival frames, a fit-intent landing leaves the camera on
     // the explorer's cloud (or a preset's view over it): a forward Surface
     // entry owes its own fit of the object (SurfaceSession.fitOwed).
     if (request.fit) surfaceSession.fitOwed = true;
     const presetView = loadHints.takeView(request);
+    const subjectBall = guides.subjectBall();
     if (presetView) {
       applyPresetView(presetView);
     } else if (request.fit && result.count > 0) {
       fitCameraToAttractor();
-    } else if (request.fit && subjectSpec) {
+    } else if (request.fit && subjectBall) {
       // An empty cloud (the sphaira families' infinite constructions) has
       // nothing to frame — the fit would park the camera on a degenerate
-      // zero box at the origin. The construction's own framing ball is the
-      // truth the guides draw; frame that instead.
-      fitCameraToGuideFrame(subjectSpec);
+      // zero box at the origin. The construction's own ball is the truth the
+      // guides draw; frame that instead.
+      fitCameraTo(ballFramingBounds(subjectBall));
     } else if (
       morphTween.active &&
       morphFinalFit &&
@@ -4864,43 +4859,13 @@ async function main(): Promise<void> {
   // exists.
   function fitCameraToAttractor(): void {
     const bounds = attractorFramingBounds();
-    if (!bounds) return;
+    if (bounds) fitCameraTo(bounds);
+  }
+
+  function fitCameraTo(bounds: Bounds): void {
     // A new whole-system frame starts from the ordinary lens even when the
     // Saved-view Continuous zoom mode remains armed. Fitting against a tiny
     // deep FOV would clamp at MAX_RADIUS and still crop the new attractor.
-    orbit.resetLens();
-    cameraTween.fitToBounds(bounds, {
-      fov: orbit.fov,
-      aspect: scene.camera.aspect,
-    });
-    syncContinuousZoomUi();
-  }
-
-  /**
-   * The empty-cloud landing's frame: the subject construction's own
-   * enclosing ball — the geometry the guides draw IS the object there
-   * (a REFUSED block still draws nothing, and the guides show the
-   * machinery instead; resolving infinite constructions now draw their
-   * limit sets by the sweep). The same fit the attractor's frame gets,
-   * aimed at the construction's bound; the 4D bound's projection sits
-   * inside its xyz sphere, so a 3D fit is sound there too.
-   */
-  function fitCameraToGuideFrame(spec: SubjectGuideSpec): void {
-    const { center, radius } = spec.frame;
-    const r = Math.max(radius, 1e-6);
-    const bounds = {
-      minX: center[0] - r,
-      maxX: center[0] + r,
-      minY: center[1] - r,
-      maxY: center[1] + r,
-      minZ: center[2] - r,
-      maxZ: center[2] + r,
-      // The radial pair is unused by the fit's own math (boundsCenter +
-      // fitRadius read the box), but an honest ball reads |p| from the
-      // origin, not a zero floor.
-      minR: Math.max(0, Math.hypot(center[0], center[1], center[2]) - r),
-      maxR: Math.hypot(center[0], center[1], center[2]) + r,
-    };
     orbit.resetLens();
     cameraTween.fitToBounds(bounds, {
       fov: orbit.fov,
@@ -5882,7 +5847,7 @@ async function main(): Promise<void> {
       // render-mode landing re-derives it — here and in the other sessions'
       // activate/deactivate.
       trackAutoBackground();
-      refreshGuides();
+      guides.refresh();
       refreshUi();
     },
     deactivate: () => {
@@ -5921,7 +5886,7 @@ async function main(): Promise<void> {
       // Whatever late thumbnail correction this render still owed is owed
       // nothing now — the mode is over.
       dropStalePendingThumbnails();
-      refreshGuides();
+      guides.refresh();
       refreshUi();
       // An offline export parked on this render: an early exit — worker
       // error, Back — terminated the worker, so no further progress event
@@ -6218,7 +6183,7 @@ async function main(): Promise<void> {
         );
       }
       trackAutoBackground(); // see the flame session's activate
-      refreshGuides();
+      guides.refresh();
       refreshUi();
     },
     deactivate: () => {
@@ -6245,7 +6210,7 @@ async function main(): Promise<void> {
         scene.invalidate();
       }
       dropStalePendingThumbnails(); // see the flame session's deactivate
-      refreshGuides();
+      guides.refresh();
       refreshUi();
       // A parked offline export's early-exit wake — see the flame
       // session's deactivate.
@@ -6786,7 +6751,7 @@ async function main(): Promise<void> {
       // applying its own moving resolution.
       governResolution(nowMs(), false);
       trackAutoBackground();
-      refreshGuides();
+      guides.refresh();
       refreshUi();
       scene.invalidate();
     },
@@ -6794,7 +6759,7 @@ async function main(): Promise<void> {
       if (state.renderMode !== "glass") return;
       state = setRenderMode(state, "points");
       trackAutoBackground();
-      refreshGuides();
+      guides.refresh();
       refreshUi();
       scene.invalidate();
       timelinePlayer.resume();
@@ -7301,161 +7266,6 @@ async function main(): Promise<void> {
     }
   }
 
-  /** A subject block — a sphere inversion, the Menger carve, a
-   * sphairahedron — replaces the transform system as the Points subject:
-   * under one, the transform boxes draw nothing meaningful and hit-test
-   * nothing. The ONE presence definition shared by the guides' visibility
-   * gate, the box hit-test, and the panel pipeline's refresh trigger (a
-   * discrete edit whose apply flips this must refresh the guides — the
-   * panel path runs no other call site that would). */
-  function subjectBlockPresent(s: AppState): boolean {
-    return !!(s.sphereInversion || s.mengerTwist || s.sphairahedron);
-  }
-
-  // Panel selection and canvas manipulation are separate: the shared editor
-  // keeps its target through every renderer, while only flat Points exposes a
-  // numbered guide box to highlight, hit-test, or drag. Final/camera selections
-  // still map to no box, as before.
-  function selectedBox(): number | null {
-    // A subject block replaces the transform system in Points, so no
-    // transform box is drawn to hit-test.
-    if (subjectBlockPresent(state)) return null;
-    return canvasTransformTarget(
-      state.renderMode,
-      viewIs4D,
-      state.selectedTransform,
-    );
-  }
-
-  // The guides' DISPLAYED visibility: the document's showGuides, or forced on
-  // while the replay showcase is armed — display-only, so the
-  // document's showGuides (and its checkbox) stays the user's own. The ONE
-  // formula refreshGuides pushes to every guide visual.
-  function guidesShown(): boolean {
-    return state.showGuides || replayShowcase !== null;
-  }
-
-  function refreshGuides(): void {
-    // The guides draw the transform system, which a subject block replaces
-    // as the Points subject (each family's cloud is its own sampler's
-    // output; the transforms render nothing under them).
-    const available =
-      canvasTransformGuidesEnabled(state.renderMode, viewIs4D) &&
-      !subjectBlockPresent(state);
-    // An empty list removes stale box geometry outside flat Points. Selection
-    // remains in AppState and the editor; only its canvas presentation rests.
-    scene.updateGuides(
-      available ? state.transforms : [],
-      selectedBox(),
-      guidesShown(),
-    );
-    // The grid, axes, the 4D scaffold and the subject guides follow the
-    // user's Show-guides control in the POINTS view — both the flat and the
-    // 4D projection. A repair, not a new behavior: the mode-gating work
-    // folded their visibility into the transform BOXES' flat-only gate,
-    // which silently hid the tumbling scaffold — and the grid — in the very
-    // 4D view the scaffold was built for (the original 4D mode followed the
-    // checkbox directly). The other render modes keep them off; their
-    // canvases are their own presentation.
-    scene.setGuidesVisible(
-      state.renderMode === "points" ? guidesShown() : false,
-    );
-    refreshSubjectGuides();
-  }
-
-  // The subject guides' block cache: the JSON the last derivation read —
-  // the guard that keeps a document edit from rebuilding unchanged geometry
-  // (refreshUi runs on every edit of ANY kind; the boxes rebuild
-  // unconditionally, but the subject spec costs a resolver run).
-  let subjectGuidesBlockJson: string | null = null;
-  // What the scaffold slot currently carries — the guard that keeps a
-  // per-arrival refresh from rebuilding unchanged geometry (the 4D Points
-  // view's arrivals can be per-drag-tick), and what the leave path reads to
-  // restore the loaded preset's own wireframe instead of leaving a hole.
-  let scaffoldContent: "subject" | "preset" | "empty" = "empty";
-  // The loaded preset's own tumbling wireframe (PRESET_SCAFFOLDS), kept
-  // here so the subject scaffold can yield the slot back to it.
-  let presetScaffoldEdges: [Vec4, Vec4][] | null = null;
-
-  /**
-   * Push the subject guides, both arms: the 3D spec (`updateSubjectGuides`
-   * — flat Points) and the 4D scaffold (`specToScaffold` →
-   * `setFourDScaffold`, whose per-tick re-pose rides the rotor). A view of
-   * the DOCUMENT's block, like the transform boxes are a view of the
-   * document's transforms — it updates on block edits (the compare-gated
-   * callers), mode and dimension changes (`refreshGuides`), and every
-   * Points arrival (a slider drag deforms the construction live, the
-   * boxes' own per-tick rule). `spec` may be pre-derived by the caller
-   * (the arrival shares its derivation with the fit branch); it is derived
-   * here when not handed one.
-   */
-  function refreshSubjectGuides(
-    spec: SubjectGuideSpec | null = state.sphairahedron
-      ? deriveSphairaGuides(state.sphairahedron)
-      : null,
-  ): void {
-    scene.updateSubjectGuides(
-      state.renderMode === "points" && !viewIs4D ? spec : null,
-      guidesShown(),
-    );
-    if (state.renderMode !== "points") return;
-    if (!viewIs4D) {
-      // The scaffold is a non-flat object; falling back to flat empties the
-      // slot (the arrival path's clear shares this branch).
-      if (scaffoldContent !== "empty") {
-        scene.setFourDScaffold(null);
-        scaffoldContent = "empty";
-      }
-      return;
-    }
-    if (spec && spec.dim === 4) {
-      // The subject's edges rebuild on every push — a J or modulus drag
-      // deforms the construction live, and this is the per-tick path (the
-      // boxes' own rule). The scaffold's per-tick rotor re-pose then takes
-      // over until the next push.
-      const scaffold = specToScaffold(spec);
-      scene.setFourDScaffold(scaffold.edges, scaffold.colors);
-      scaffoldContent = "subject";
-    } else if (scaffoldContent !== "empty") {
-      // The subject let go of the slot (block disabled, refused, or
-      // dimension-changed): the loaded preset's own wireframe shows again,
-      // or the slot empties when no preset carried one.
-      scene.setFourDScaffold(presetScaffoldEdges ?? [], undefined);
-      scaffoldContent = presetScaffoldEdges ? "preset" : "empty";
-    }
-  }
-
-  /** The block-JSON guard behind the edit-path callers: true when the
-   * sphaira block's content changed since the last derivation. */
-  function subjectGuidesStale(): boolean {
-    const json = JSON.stringify(state.sphairahedron ?? null);
-    if (json === subjectGuidesBlockJson) return false;
-    subjectGuidesBlockJson = json;
-    return true;
-  }
-
-  /** The ball the classic light's marker sits outside: the framing box of
-   * the cloud on screen, or the subject construction's own ball where that
-   * cloud is empty (the sphaira families' infinite constructions). */
-  function lightMarkerBall(): { center: Vec3; radius: number } {
-    // A forward Surface session's cloud is escape debris inside the object,
-    // so its own ball is the subject's bound.
-    if (surfaceActive() && surfaceSession.facts.forwardRadius !== null) {
-      return { center: [0, 0, 0], radius: surfaceSession.facts.forwardRadius };
-    }
-    const b = attractorFramingBounds();
-    const radius = b
-      ? 0.5 * Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ)
-      : 0;
-    if (b && radius > 1e-6) return { center: boundsCenter(b), radius };
-    const spec = state.sphairahedron
-      ? deriveSphairaGuides(state.sphairahedron)
-      : null;
-    if (!spec) return { center: [0, 0, 0], radius: 1 };
-    const { center, radius: frameRadius } = spec.frame;
-    return { center: [center[0], center[1], center[2]], radius: frameRadius };
-  }
-
   /** Make this place sharp, or the centre of the shape. */
   function editSurfaceFocus(focus: Vec3 | undefined): void {
     stopShows({ notify: true });
@@ -7510,33 +7320,6 @@ async function main(): Promise<void> {
     }
   }
 
-  function refreshSurfaceLightGuides(): void {
-    const mode = state.renderMode;
-    // Solid ignores placed lights: it always shades with its own angles.
-    const angles = mode === "solid" ? state.solid : state.surface;
-    scene.setSurfaceLightGuides(
-      mode === "solid" ? undefined : state.surface.lighting,
-      mode === "points"
-        ? ui.surfaceLightingEditorOpen()
-        : lightMarkers && (mode === "surface" || mode === "solid"),
-      {
-        azimuth: angles.lightAzimuth,
-        elevation: angles.lightElevation,
-        ...lightMarkerBall(),
-      },
-    );
-  }
-
-  /** Keep the guides out of any clip read from the canvas. */
-  function syncLightGuideCapture(): void {
-    scene.setLightGuidesSuppressed(
-      recorderActive ||
-        offlineExportPending ||
-        motionExportPending ||
-        motionExportStop !== null,
-    );
-  }
-
   function refreshUi(): void {
     if (state.renderMode !== timelineNextLegMode) {
       timelineNextLegMode = state.renderMode;
@@ -7547,7 +7330,7 @@ async function main(): Promise<void> {
     ui.setRealLightRefusal(realLightRefusal());
     syncClipNotes();
     ui.updateLabels(state);
-    refreshSurfaceLightGuides();
+    lightGuides.refresh();
     scene.setPointsAxisProjection(pointsAxisProjection);
     scene.setPointsViewLayout(
       state.renderMode === "points" ? pointsViewLayout : "single",
@@ -7585,7 +7368,7 @@ async function main(): Promise<void> {
     // A block edit that reached the document through anything but the panel
     // pipeline (an undo/redo step, a loaded link) still reshapes the subject
     // guides — the pipeline's own hook covers only onScalarControl.
-    if (subjectGuidesStale()) refreshSubjectGuides();
+    guides.refreshChanged();
     evolutionLab.reconcile();
   }
 
@@ -7921,7 +7704,7 @@ async function main(): Promise<void> {
     const document = transformEditSnapshot();
     const plan = transformEditPlan(previous, document);
     applyPointsTransformEffect(plan.points);
-    refreshGuides();
+    guides.refresh();
     refreshUi();
     applyActiveTransformEffect(plan, reuseGeometrySeed);
   }
@@ -8008,9 +7791,8 @@ async function main(): Promise<void> {
    * but {@link restoreSnapshot} re-arms the mode it left so undo/redo lands
    * back in the same renderer once the restored cloud arrives. View
    * state stays live except where the restored document invalidates it: the
-   * selection is clamped/cleared exactly like removeTransform does, and the
-   * preset scaffold is cleared (preset-load decoration, not document
-   * state). `refit` re-frames the camera when the load is a whole-system
+   * selection is clamped/cleared exactly like removeTransform does. `refit`
+   * re-frames the camera when the load is a whole-system
    * replacement — symmetric with how the camera moved when that replacement
    * was first applied; it rides the generation request so the fit happens
    * when the restored cloud actually arrives.
@@ -8109,12 +7891,6 @@ async function main(): Promise<void> {
       // like the system snap just above).
       applyBackgroundNow();
     }
-    scene.setFourDScaffold(null);
-    // A decoded document replaces everything the previous scaffold described
-    // — the preset association dies with it; the arrival below re-derives
-    // the subject arm for the decoded document's own block, if any.
-    presetScaffoldEdges = null;
-    scaffoldContent = "empty";
     pushDocumentLook();
     // No unconditional scene push for the restored ground plane here,
     // unlike the balloon/fog pairs in pushDocumentLook: it has no explorer-mode
@@ -8130,9 +7906,7 @@ async function main(): Promise<void> {
     ) {
       controlEffects.restartSurfaceRender();
     }
-    // Covers the grid/axes/scaffold too — refreshGuides pushes the whole
-    // guide-visibility derivation, not just the boxes.
-    refreshGuides();
+    guides.refresh();
     refreshUi();
   }
 
@@ -8940,7 +8714,7 @@ async function main(): Promise<void> {
    *
    * regenerate() is asynchronous: the new cloud — and with it the
    * `viewIs4D` flip, the fresh-visit resets, and the camera fit — lands in
-   * applyCloudResult when the generation completes. The refreshGuides()/
+   * applyCloudResult when the generation completes. The guides.refresh()/
    * refreshUi() here therefore render the CURRENT (pre-arrival) view, which
    * is correct — the old cloud is still on screen — and applyCloudResult
    * re-refreshes both when an arriving result flips flatness.
@@ -9001,7 +8775,7 @@ async function main(): Promise<void> {
     } else if (state.autoUpdate) {
       regenerate();
     }
-    refreshGuides();
+    guides.refresh();
     refreshUi();
   }
 
@@ -9038,16 +8812,6 @@ async function main(): Promise<void> {
       "always",
       morphMs,
     );
-    // A rolled system never carries a preset's tumbling scaffold (only the
-    // polytope presets do), but one from an earlier visit could still be
-    // showing — clear it unconditionally. (The camera auto-fit rides the
-    // generation request — see applyEdit.)
-    scene.setFourDScaffold(null);
-    // The rolled document ends the preset scaffold's association; the
-    // arrival below re-derives the subject arm (a rolled system carries no
-    // block, so the slot stays empty).
-    presetScaffoldEdges = null;
-    scaffoldContent = "empty";
   }
 
   // The one place control-spec.ts's declared effects meet the app's real
@@ -9534,21 +9298,6 @@ async function main(): Promise<void> {
         // the one definition the preset menu's morph marks judge too.
         state = presetLoadState(state, preset);
       }, "always");
-      // The tumbling scaffold (Show guides toggles it with the grid/axes) —
-      // the polytope presets carry one (see PRESET_SCAFFOLDS); every other
-      // preset (flat or non-flat) clears whatever the previous one left.
-      // (The camera auto-fit rides the generation request — see applyEdit.)
-      // The tumbling scaffold (Show guides toggles it with the grid/axes) —
-      // the polytope presets carry one (see PRESET_SCAFFOLDS); every other
-      // preset (flat or non-flat) clears whatever the previous one left.
-      // (The camera auto-fit rides the generation request — see applyEdit.)
-      // The slot's authority lives in refreshSubjectGuides: a subject
-      // block's own construction edges replace the preset's wireframe (the
-      // block IS the subject that wireframe illustrated), and the preset's
-      // shows again when the block leaves — so the preset's edges are
-      // remembered here and the sync decides.
-      presetScaffoldEdges = PRESET_SCAFFOLDS[preset]?.() ?? null;
-      refreshSubjectGuides();
       // A preset authored for a specific renderer (the Flame optgroup)
       // arms its render-mode hint AFTER applyEdit (which clears it); the
       // arriving cloud consumes it — see applyCloudResult — so the showcase
@@ -9779,22 +9528,10 @@ async function main(): Promise<void> {
       ui.updateLabels(state);
       spec.effect?.(state, controlEffects, previous);
       // The light angle rows move the classic light's marker.
-      refreshSurfaceLightGuides();
-      // A discrete edit whose apply flipped the subject-block presence
-      // (a sphere-inversion / Menger / sphairahedron block arriving or
-      // leaving) changes what the guides draw — the transform boxes are
-      // meaningless under a subject — so refresh them here. The panel
-      // pipeline runs no other refreshGuides call site (applyEdit's is the
-      // whole-system path), and presence flips only on the checkbox/select
-      // edits, never a slider tick, so this is cheap on the drag paths.
-      if (subjectBlockPresent(previous) !== subjectBlockPresent(state)) {
-        refreshGuides();
-      } else if (subjectGuidesStale()) {
-        // A same-presence sphaira edit (family, finite stance, a J or
-        // modulus commit) reshapes the subject guides' construction —
-        // refresh just them, not the boxes.
-        refreshSubjectGuides();
-      }
+      lightGuides.refresh();
+      // A construction that came, left or changed its form is drawn by the
+      // guides too. (applyEdit, which refreshes them all, is not on this path.)
+      guides.refreshChanged();
       // Threshold and the shared balloon toggle/radius can change the live
       // centre-density refusal without a new worker event.
       ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
@@ -9986,7 +9723,7 @@ async function main(): Promise<void> {
           }
         }
         replayShowcase = { color, motionWasOn, fourD };
-        refreshGuides();
+        guides.refresh();
         if (color) {
           if (fourD) applyFourDColor();
           else recolor();
@@ -10620,7 +10357,7 @@ async function main(): Promise<void> {
     onSelect: (index) => {
       clearPendingTransformEdits();
       state = selectTransform(state, index);
-      refreshGuides();
+      guides.refresh();
       refreshUi();
     },
     onTransformGeometry: (index, geometry) => {
@@ -10844,7 +10581,7 @@ async function main(): Promise<void> {
     onAutoOrbitSpeedInput: (value) => {
       autoOrbitSpeed = value;
     },
-    onSurfaceLightingGuides: refreshSurfaceLightGuides,
+    onSurfaceLightingGuides: () => lightGuides.refresh(),
     onPresetSectionToggle: () => schedulePresetMorphMarks(0),
     // Points authors the next Surface entry and updates its placement guides.
     // An active Surface rig edit owns a fresh convergence; presence also
@@ -10869,7 +10606,7 @@ async function main(): Promise<void> {
       }
       if (phase === "commit") editSession.flush();
       ui.updateLabels(state);
-      refreshSurfaceLightGuides();
+      lightGuides.refresh();
     },
     // Real light is what the finished picture is drawn with; the previews and
     // everything compiled for them stay. A session it moves to the other
@@ -10929,9 +10666,8 @@ async function main(): Promise<void> {
     // The surface preview tier under user control. Off abandons an active
     // preview and starts the full render; On invalidates the parked view.
     onLightMarkersToggle: (checked) => {
-      lightMarkers = checked;
       updateViewerPrefs({ lightMarkers: checked });
-      refreshSurfaceLightGuides();
+      lightGuides.setOverRenders(checked);
     },
     onLinkRendererToggle: (checked) => {
       linkRenderer = checked;
@@ -10949,7 +10685,7 @@ async function main(): Promise<void> {
   });
 
   const gestures = attachInteractions(scene, orbit, {
-    selectedTransform: selectedBox,
+    selectedTransform: () => guides.selectedBox(),
     frozen: () => state.renderMode === "flame",
     onTransformChange: (index, geometry) => {
       // A guide-box drag is a system edit (unlike a camera drag): it ends
@@ -11095,7 +10831,7 @@ async function main(): Promise<void> {
   // regeneration goes through the worker: the first paint should
   // include the cloud, not an empty backdrop for a worker round-trip — and
   // the inline delivery sets `viewIs4D` for a possibly-restored non-flat
-  // scene before the refreshGuides()/resetAutoOrbitView() reads just below,
+  // scene before the guides.refresh()/resetAutoOrbitView() reads just below,
   // which need it current, not defaulted to `false`.
   // Capped: the sync path exists for first paint, not for the full
   // density — see BOOT_SYNC_MAX_POINTS. bootParams is built ONCE so the
@@ -11139,7 +10875,7 @@ async function main(): Promise<void> {
   // checkbox sync) explicitly. A non-flat boot leaves it to the first
   // non-flat→flat transition, exactly like the tumble in the other direction.
   if (!viewIs4D) resetAutoOrbitView();
-  refreshGuides();
+  guides.refresh();
   refreshUi();
   editSession.syncUi();
   // The motion-clip controls' boot state: the length and rate readouts from
@@ -11523,7 +11259,7 @@ async function main(): Promise<void> {
   }
 
   function tickRenderModes(now: number, force: boolean): void {
-    syncLightGuideCapture();
+    lightGuides.followClip();
     if (roundedGlassActive()) {
       lastMotionTickMs = now;
       try {

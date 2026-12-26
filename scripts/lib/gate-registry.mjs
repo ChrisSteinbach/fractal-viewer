@@ -105,6 +105,11 @@ export const GATES = {
     modeFlag: "--mode",
     urlFlag: "--url",
   },
+  guides: {
+    script: "guides.verify.mjs",
+    modeFlag: "--mode",
+    urlFlag: "--url",
+  },
   "scene-restore": {
     script: "scene-restore.verify.mjs",
     modeFlag: "--mode",

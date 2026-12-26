@@ -709,15 +709,15 @@ white. FOR THE INFINITE FAMILIES THIS IS THE OBJECT ITSELF, not
 decoration: tetra333's limit set IS the plane y = 0 — its divide — so the
 drawn sheet is the limit set, exactly, where the point sampler keeps
 nothing; and an empty cloud's landing fit frames the construction's own
-bound (`fitCameraToGuideFrame`) instead of parking on the previous
+bound (`ballFramingBounds`) instead of parking on the previous
 framing, so the sphere-less tetra opens onto its machinery rather than
 the interior of where the finite sphere used to be. The 4D arm rides the
 existing scaffold (`setFourDScaffold`, re-posed per rotor tick by the CPU
 twin of the cloud's own vertex transform): the subject's edges own the
-slot in the 4D Points view — a block replaces the transforms a preset's
-polytope wireframe illustrated — and the preset's wireframe shows again
-when the block leaves; the slot's content guard keeps the per-arrival
-refresh from rebuilding unchanged geometry. THE VISIBILITY REPAIR the
+slot in the 4D Points view — a block replaces the maps that a polytope's
+wireframe illustrates — and the wireframe shows again when the block
+leaves; `guides.ts` hands the scene other lines only when they are other
+ones, so a landed cloud rebuilds no unchanged geometry. THE VISIBILITY REPAIR the
 feature forced: `setGuidesVisible` had been folded into the transform
 BOXES' flat-Points gate, which silently hid the tumbling scaffold — and
 the grid and axes — in the very 4D view the scaffold was built for (the

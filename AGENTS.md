@@ -191,54 +191,56 @@ READS AS QUIET.
 
 Requires **Node.js 22+** (.nvmrc pins 22; the compile target is ES2022).
 
-**Hand-run browser gates** (not npm scripts). Each one's invocation, what it
-gates and its record are in `docs/gates.md`. Run the one that covers what you
-touched; `npm run gate:affected` maps a diff onto them.
+**Hand-run browser gates** (not npm scripts), each `scripts/<name>.verify.mjs`.
+Each one's invocation, what it gates and its record are in `docs/gates.md`. Run
+the one that covers what you touched; `npm run gate:affected` maps a diff onto
+them.
 
-- `scripts/escape-family.verify.mjs` — escape-time presets from the menu:
-  entry, distinct objects, `PRESET_FINALS`, which engine.
-- `scripts/surface-4d-lift.verify.mjs`, `scripts/surface-slab-4d.verify.mjs`
-  — the 4D lifts and the nonlinear slab's reload/capture.
-- `scripts/explorer-balloon-4d.verify.mjs` — the 4D explorer balloon echo.
-- `scripts/sphere-inversion-family.verify.mjs` (+ `-glass`) — the
-  sphere-inversion presets, link reload, export, refusals.
-- `scripts/glass.verify.mjs`, `scripts/glass-controls.verify.mjs` — the rounded
-  skin and its own controls; the shared ones in every kind of Glass, 3D and 4D.
-- `scripts/panel-numeric-control.verify.mjs` — the panel's exact-numeric
-  companions under trusted touch.
-- `scripts/scene-floor.verify.mjs` — the one scene floor across Solid,
-  Surface and Glass: switching, Sealed, reload, saved floor pairs.
-- `scripts/flame-backdrop-view.verify.mjs` — the flame background
-  follows hand view moves, the panel and Save PNG, every mode, 3D and 4D.
-- `scripts/graphics-loss.verify.mjs` — the picture outlives the browser's
-  graphics process: backdrop, points, finished flame and glass, 3D and 4D.
-- `scripts/isolation-reload.verify.mjs` — the COOP/COEP first-visit reload.
-- `scripts/live-site.verify.mjs`, `scripts/live-4d-presets.verify.mjs` —
-  post-deploy checks of the live origin (also run by `deploy.yml`).
-- `scripts/surface-teardown.verify.mjs`, `scripts/flame-teardown.verify.mjs`
-  — WebGPU session teardown on real Firefox.
-- `scripts/flame-export.verify.mjs` — what a flame Save-PNG actually contains.
-- `scripts/cinematic-lighting.verify.mjs` — authored Surface lighting on both
-  engines; 4D WebGL on a real driver only with `--unsafe-4d-webgl`.
-- `scripts/surface-exposure.verify.mjs` — a lit scene's camera exposure
-  recolors without tracing; PNG, bands, clip and both engines agree, 3D and 4D.
-- `scripts/surface-real-light.verify.mjs` — Real light on, off, saved, moving,
-  in a clip and against exact light, 3D and 4D.
-- `scripts/ready-made-scenes.verify.mjs` — the menu's Real light scenes open as
-  authored, and the next preset starts clean, 3D and 4D.
-- `scripts/evolution-lab.verify.mjs` — the Evolve dialog's controls, and its
-  previews against the live view, 3D and 4D.
-- `scripts/scene-restore.verify.mjs` — Undo, Redo, the collection, a pasted link
-  and Back bring the right scene and view, 3D and 4D.
-- `scripts/shared-link.verify.mjs` — a link opens in the renderer it asks for
-  and holds its view, close-ups and a first visit included, 3D and 4D.
-- `scripts/surface-dof.verify.mjs` — Depth of Field in the ordinary light, and
-  picking what is sharp, 3D and 4D.
-- `scripts/surface-camera-keep.verify.mjs` — a forward Surface session keeps
-  the user's camera: zoom through a Points round trip, keyframe pose on playback.
-- `scripts/timeline-motion-block.verify.mjs` — continuous-motion timeline
-  blocks export as converged moving flames and in-place Surface swaps, 3D
-  and 4D.
+- `escape-family` — escape-time presets from the menu: entry, distinct objects,
+  `PRESET_FINALS`, which engine.
+- `surface-4d-lift`, `surface-slab-4d` — the 4D lifts and the nonlinear slab's
+  reload/capture.
+- `explorer-balloon-4d` — the 4D explorer balloon echo.
+- `sphere-inversion-family` (+ `-glass`) — the sphere-inversion presets, link
+  reload, export, refusals.
+- `glass`, `glass-controls` — the rounded skin and its own controls; the shared
+  ones in every kind of Glass, 3D and 4D.
+- `panel-numeric-control` — the panel's exact-numeric companions under trusted
+  touch.
+- `scene-floor` — the one scene floor across Solid, Surface and Glass:
+  switching, Sealed, reload, saved floor pairs.
+- `flame-backdrop-view` — the flame background follows hand view moves, the
+  panel and Save PNG, every mode, 3D and 4D.
+- `graphics-loss` — the picture outlives the browser's graphics process:
+  backdrop, points, finished flame and glass, 3D and 4D.
+- `isolation-reload` — the COOP/COEP first-visit reload.
+- `live-site`, `live-4d-presets` — post-deploy checks of the live origin (also
+  run by `deploy.yml`).
+- `surface-teardown`, `flame-teardown` — WebGPU session teardown on real
+  Firefox.
+- `flame-export` — what a flame Save-PNG actually contains.
+- `cinematic-lighting` — authored Surface lighting on both engines; 4D WebGL on
+  a real driver only with `--unsafe-4d-webgl`.
+- `surface-exposure` — a lit scene's camera exposure recolors without tracing;
+  PNG, bands, clip and both engines agree, 3D and 4D.
+- `surface-real-light` — Real light on, off, saved, moving, in a clip and
+  against exact light, 3D and 4D.
+- `ready-made-scenes` — the menu's Real light scenes open as authored, and the
+  next preset starts clean, 3D and 4D.
+- `evolution-lab` — the Evolve dialog's controls, and its previews against the
+  live view, 3D and 4D.
+- `guides` — the boxes and the 4D wireframes around the cloud in Points, and
+  what they stay through, 3D and 4D.
+- `scene-restore` — Undo, Redo, the collection, a pasted link and Back bring the
+  right scene and view, 3D and 4D.
+- `shared-link` — a link opens in the renderer it asks for and holds its view,
+  close-ups and a first visit included, 3D and 4D.
+- `surface-dof` — Depth of Field in the ordinary light, and picking what is
+  sharp, 3D and 4D.
+- `surface-camera-keep` — a forward Surface session keeps the user's camera:
+  zoom through a Points round trip, keyframe pose on playback.
+- `timeline-motion-block` — continuous-motion timeline blocks export as
+  converged moving flames and in-place Surface swaps, 3D and 4D.
 
 **Harness sheets** (`scripts/*.harness.ts`) are the executable measurement
 records. They share ONE CPU marcher (`scripts/de-preview.ts`, parallelised
@@ -321,7 +323,7 @@ Each is stated in full, with its evidence, in the module entry named.
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
   `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `morph`,
-  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `presets` (and its side tables), `project4`,
+  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets` (and its side tables), `project4`,
   `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
@@ -357,7 +359,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
   `surface-lighting-starters`, `glass-panel`, `formula-panel`, `edit-hints`, `panel-applicability`.
-- `docs/modules/app-runtime.md` — `scene`, `orbit`, `camera-tween`,
+- `docs/modules/app-runtime.md` — `scene`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
   `block-motion`, `block-view`, `leg-dip`, `drift`, `drift-policy`, `build-replay`, `exposure`,

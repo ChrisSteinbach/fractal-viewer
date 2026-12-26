@@ -2,7 +2,7 @@
  * The subject families' canvas guides' pure half — what a subject block
  * draws UNDER the Points cloud when Show-guides is on. The transform boxes
  * draw the IFS's maps as unit-cell wireframes; a subject block replaces the
- * transform system (`main.ts`'s `subjectBlockPresent`), so its guides draw
+ * transform system (`guides.ts`), so its guides draw
  * the replacement's OWN defining geometry: for the sphairahedron family the
  * resolved construction's fold faces — each face's inversion sphere or wall
  * plane is one generator of the group whose limit set the cloud samples —

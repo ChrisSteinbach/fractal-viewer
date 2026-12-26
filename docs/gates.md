@@ -246,6 +246,19 @@ dialog says why. Fifty seconds with `--mode=x11::0`. SwiftShader takes half as l
 Surface preview takes most of a minute, so only those of Points are compared and
 nothing morphs.
 
+The guides around the cloud in Points (built app): `npm run build && npm run
+preview &` then `node scripts/guides.verify.mjs`. It reads the line drawings of a
+frame off the WebGL calls. In 3D a box for each map, in 4D the wireframe of each
+of the five polytopes, for a sphairahedron the lines of its spheres, and nothing
+of the kind for other 4D presets. Both stay through a small edit, its Undo and
+Redo, another scene and its Undo, a visit to Flame and a link; Show guides
+switches them off and on with the grid; a kaleidoscope takes the wireframe away
+and its Undo brings it back. The cloud reaches the wireframe on all four sides of
+the picture and stays inside, as it comes and after turning it by hand in three
+dimensions and in the fourth. It fails on the build from before
+`src/app/guides.ts`, which drew no wireframe at all, and on one whose lines do not
+turn with the cloud. Six seconds with `--mode=x11::0`, eight on SwiftShader.
+
 What brings a scene back (built app): `npm run build && npm run preview &` then
 `node scripts/scene-restore.verify.mjs`. With automatic motion on, in 3D and 4D:
 Undo and Redo of an edit leave the camera, the 4D turn and slice and the speed

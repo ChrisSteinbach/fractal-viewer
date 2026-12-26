@@ -23,7 +23,7 @@ const LIMITS: Record<string, number> = {
   "src/app/evolution-snapshot-validation.ts": 1_850,
   "src/app/flame-file.ts": 1_950,
   "src/app/flame-worker-core.ts": 2_100,
-  "src/app/main.ts": 7_950,
+  "src/app/main.ts": 7_850,
   "src/app/persist.ts": 3_400,
   "src/app/scene.ts": 7_400,
   "src/app/state.ts": 2_100,
@@ -37,7 +37,7 @@ const LIMITS: Record<string, number> = {
 const ROOM = 300;
 /** The variables that all of `main()` can reassign: what makes a part of it
  * impossible to move or test on its own. */
-const MAIN_SHARED_LETS = 107;
+const MAIN_SHARED_LETS = 103;
 
 const ROOT = join(import.meta.dirname, "..");
 /** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of

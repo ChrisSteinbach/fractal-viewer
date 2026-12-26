@@ -443,6 +443,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/fractal/surface-lighting.ts",
       "src/fractal/surface-de-gpu.ts",
+      "src/app/light-guides.ts",
       "src/app/surface-compute.ts",
     ],
   },
@@ -564,6 +565,24 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/points-picture.ts",
       "src/app/surface-picture*",
       "src/fractal/mutate-system.ts",
+    ],
+  },
+  {
+    // The boxes and lines around the cloud in Points, and what they stay
+    // through (3D and 4D).
+    name: "guides",
+    kind: "gate",
+    cost: "lifecycle",
+    modules: [
+      "src/app/four-d-view.ts",
+      "src/app/guides.ts",
+      "src/app/history.ts",
+      "src/app/rotor4.ts",
+      "src/app/subject-guides.ts",
+      "src/fractal/polytopes.ts",
+      "src/fractal/presets.ts",
+      "src/fractal/project4.ts",
+      "src/fractal/sphairahedron.ts",
     ],
   },
   {

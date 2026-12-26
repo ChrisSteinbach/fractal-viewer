@@ -35,7 +35,6 @@ import {
   dodecahedronFlake,
   doubleRotation,
   duoprism,
-  duoprismWireframe,
   hybridChainCraters,
   hybridChainCube,
   hybridChainQuaternion,
@@ -68,12 +67,10 @@ import {
   nextId,
   octahedronFlake,
   pentatope,
-  pentatopeWireframe,
   PRESET_FINALS,
   PRESET_NAMES,
   PRESET_PALETTES,
   PRESET_RENDER_HINTS,
-  PRESET_SCAFFOLDS,
   PRESET_SCHEDULES,
   PRESET_SPHERE_INVERSIONS,
   PRESET_SYMMETRIES,
@@ -86,16 +83,13 @@ import {
   sierpinskiPyramid,
   sierpinskiTetrahedron,
   sixteenCellFlake,
-  sixteenCellWireframe,
   snowCrystal,
   spiral,
   starFoundry,
   swirlFlame,
   dyedSpiral,
   tesseract,
-  tesseractWireframe,
   twentyFourCellFlake,
-  twentyFourCellWireframe,
   twistedSponge4BurstLens,
   twistedSponge4Lens,
   twistedSponge4Maps,
@@ -1001,7 +995,6 @@ describe("Plain hyper-Menger", () => {
     expect(PRESET_RENDER_HINTS.hyperMenger).toBeUndefined();
     expect(PRESET_FINALS.hyperMenger?.() ?? null).toBeNull();
     expect(PRESET_VIEWS.hyperMenger).toBeUndefined();
-    expect(PRESET_SCAFFOLDS.hyperMenger).toBeUndefined();
     expect(PRESET_SYMMETRIES.hyperMenger).toBeUndefined();
     expect(PRESET_TILINGS.hyperMenger).toBeUndefined();
     expect(PRESET_TRAPS.hyperMenger).toBeUndefined();
@@ -1085,7 +1078,6 @@ describe("Surface swirl showcases", () => {
       // neither its shape nor its renderer hint inherits the showcase lens.
       expect(PRESET_FINALS[sibling]?.() ?? null).toBeNull();
       expect(PRESET_RENDER_HINTS[sibling]).toBeUndefined();
-      expect(PRESET_SCAFFOLDS[name]).toBeUndefined();
     });
   }
 });
@@ -1321,32 +1313,6 @@ describe("pentatope (unified 4D preset)", () => {
   });
 });
 
-describe("pentatopeWireframe (legibility scaffold)", () => {
-  it("has the 5-cell's ten edges, all of the regular simplex's edge length", () => {
-    const edges = pentatopeWireframe();
-    expect(edges).toHaveLength(10);
-    // Unit-circumradius regular 4-simplex edge: |a − b|² = 2 − 2·(a·b) = 2.5.
-    for (const [a, b] of edges) {
-      const d: Vec4 = [a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]];
-      expect(Math.sqrt(dot4(d, d))).toBeCloseTo(Math.sqrt(2.5), 12);
-    }
-  });
-
-  // Adapted for the unified factory: the wireframe's vertices must be
-  // exactly the LIFTED gasket's fixed points, not the native-Transform4
-  // pentatopeGasket's — the fixed point of a lifted map (scale ½) is
-  // 2 · position, INCLUDING the lifted w (position[3]).
-  it("uses exactly the lifted gasket's fixed points", () => {
-    const fixed = pentatope()
-      .map(toTransform4)
-      .map((m) => m.position.map((p) => p * 2).join());
-    for (const [a, b] of pentatopeWireframe()) {
-      expect(fixed).toContain(a.join());
-      expect(fixed).toContain(b.join());
-    }
-  });
-});
-
 describe("doubleRotation (unified 4D preset)", () => {
   it("lifts the Euler-z swirl and the zw w-rotation into one double rotation", () => {
     // Individual fields, not whole-object equality: the embed also writes the
@@ -1446,11 +1412,6 @@ function liftedFixedPoint(t: Transform, ratio: number): Vec4 {
   ];
 }
 
-function edgeLength(edge: [Vec4, Vec4]): number {
-  const [a, b] = edge;
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]);
-}
-
 describe("tesseract (4D preset)", () => {
   it("has sixteen ⅓-scale maps whose lifted fixed points are the 4-cube's corners", () => {
     const transforms = tesseract();
@@ -1491,14 +1452,6 @@ describe("tesseract (4D preset)", () => {
     }
     expect(result.radius).toBeLessThan(1.4);
   });
-
-  it("wireframe has the tesseract's 32 edges, all one coordinate-flip long", () => {
-    const edges = tesseractWireframe();
-    expect(edges).toHaveLength(32);
-    for (const edge of edges) {
-      expect(edgeLength(edge)).toBeCloseTo(1.3, 12);
-    }
-  });
 });
 
 describe("sixteenCellFlake (4D preset)", () => {
@@ -1527,16 +1480,6 @@ describe("sixteenCellFlake (4D preset)", () => {
     for (const extent of [maxX - minX, maxY - minY, maxZ - minZ, maxW - minW]) {
       expect(extent).toBeGreaterThan(2.3);
       expect(extent).toBeLessThanOrEqual(2.6 + 1e-6);
-    }
-  });
-
-  it("wireframe has the 16-cell's 24 edges (no antipodal pairs)", () => {
-    const edges = sixteenCellWireframe();
-    expect(edges).toHaveLength(24);
-    // Every edge joins vertices on DIFFERENT axes (√2·r); the four antipodal
-    // pairs (length 2r) are diagonals, not edges.
-    for (const edge of edges) {
-      expect(edgeLength(edge)).toBeCloseTo(1.3 * Math.SQRT2, 12);
     }
   });
 });
@@ -1571,16 +1514,6 @@ describe("twentyFourCellFlake (4D preset)", () => {
     }
     expect(result.radius).toBeLessThan(1.5);
   });
-
-  // The 24-cell's signature property: edge length EQUALS circumradius — no
-  // other regular 4-polytope has this.
-  it("wireframe has 96 edges, each exactly one circumradius long", () => {
-    const edges = twentyFourCellWireframe();
-    expect(edges).toHaveLength(96);
-    for (const edge of edges) {
-      expect(edgeLength(edge)).toBeCloseTo(1.4, 12);
-    }
-  });
 });
 
 describe("duoprism (4D preset)", () => {
@@ -1613,17 +1546,6 @@ describe("duoprism (4D preset)", () => {
     expect(maxY - minY).toBeGreaterThan(1.5);
     expect(maxW - minW).toBeGreaterThan(1.5);
     expect(result.radius).toBeLessThan(2);
-  });
-
-  it("wireframe has the duoprism's 18 edges, all one triangle-side long", () => {
-    const edges = duoprismWireframe();
-    expect(edges).toHaveLength(18);
-    // A triangle inscribed in a circle of radius r has side √3·r; cross-pairs
-    // (both triangles advance) sit at √6·r and must NOT appear.
-    const side = Math.sqrt(3) * (1.3 / Math.SQRT2);
-    for (const edge of edges) {
-      expect(edgeLength(edge)).toBeCloseTo(side, 9);
-    }
   });
 });
 
@@ -1675,22 +1597,6 @@ describe("hyperfern (4D preset)", () => {
     // Planar in z: nothing ever mixes z, so the seed's z decays to nothing.
     expect(maxZ - minZ).toBeLessThan(1e-9);
     expect(maxW - minW).toBeGreaterThan(0.2 * height); // genuinely curled
-  });
-});
-
-describe("PRESET_SCAFFOLDS", () => {
-  // main.ts shows a preset's wireframe by this lookup: exactly the polytope
-  // presets carry one (their maps' fixed points ARE the polytope vertices);
-  // dynamic 4D systems (doubleRotation, hyperfern) have no natural wireframe.
-  it("covers exactly the polytope presets", () => {
-    expect(Object.keys(PRESET_SCAFFOLDS).sort()).toEqual([
-      "duoprism",
-      "pentatope",
-      "pentatopePinwheel",
-      "sixteenCell",
-      "tesseract",
-      "twentyFourCell",
-    ]);
   });
 });
 
@@ -2012,13 +1918,12 @@ describe("the 4D escape-time presets", () => {
   // (`analyzeEscapeSystem4` refuses a final, and a `w`-plane wedge is a no-op
   // at even order — see PRESET_SYMMETRIES' doc), and no wireframe exists for a
   // set with no polytope behind it.
-  it("carries no scaffold, lens, palette or kaleidoscope", () => {
+  it("carries no lens, palette or kaleidoscope", () => {
     for (const name of [
       "mandelboxBrick",
       "mandelboxColumn",
       "hybridChainShells",
     ] as const) {
-      expect(PRESET_SCAFFOLDS[name]).toBeUndefined();
       expect(PRESET_FINALS[name]).toBeUndefined();
       expect(PRESET_PALETTES[name]).toBeUndefined();
       expect(PRESET_SYMMETRIES[name]).toBeUndefined();
@@ -2489,7 +2394,7 @@ describe("the 4D flame presets", () => {
     expect(PRESET_PALETTES.pentatopePinwheel).toBe("aurora");
   });
 
-  it("carries authored views with 4D poses, and the pinwheel the pentatope scaffold", () => {
+  it("carries authored views with 4D poses", () => {
     for (const name of [
       "hopfBloom",
       "juliaStrata",
@@ -2500,7 +2405,6 @@ describe("the 4D flame presets", () => {
       expect(view!.fourD, name).toBeDefined();
       expect(view!.fourD!.rotation.length, name).toBeGreaterThan(0);
     }
-    expect(PRESET_SCAFFOLDS.pentatopePinwheel).toBe(PRESET_SCAFFOLDS.pentatope);
     // The other tables stay clean: no schedule, trap or tiling.
     for (const name of [
       "hopfBloom",
@@ -2622,9 +2526,8 @@ describe("the second-wave 4D surface presets", () => {
     }
   });
 
-  it("carries no scaffold, lens, palette, trap or view", () => {
+  it("carries no lens, palette, trap or view", () => {
     for (const name of ["turnedShells", "brickRosette", "hyperkifs"] as const) {
-      expect(PRESET_SCAFFOLDS[name]).toBeUndefined();
       expect(PRESET_FINALS[name]).toBeUndefined();
       expect(PRESET_PALETTES[name]).toBeUndefined();
       expect(PRESET_TRAPS[name]).toBeUndefined();

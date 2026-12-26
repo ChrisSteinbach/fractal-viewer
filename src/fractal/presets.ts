@@ -3,6 +3,13 @@ import type { FlamePaletteId, PaletteSelection } from "./palette";
 import type { Rng } from "./rng";
 import type { GlassSettings } from "./glass";
 import type { MengerTwistAuthored } from "./menger-twist";
+import {
+  DUOPRISM,
+  PENTATOPE,
+  SIXTEEN_CELL,
+  TESSERACT,
+  TWENTY_FOUR_CELL,
+} from "./polytopes";
 import type { SphairahedronAuthored } from "./sphairahedron";
 import { GEAR_SHAPE, PEACE_SIGN_SHAPE, STAR_PRISM_SHAPE } from "./shapes";
 import type { SphereInversionAuthored } from "./sphere-inversion";
@@ -2026,24 +2033,6 @@ function evenTesseractCorners(): Vec4[] {
 }
 
 /**
- * Circumradius-1 vertices of the regular 4-simplex (5-cell / pentatope): an
- * alternated-cube tetrahedron sitting in the `w = −1/4` hyperplane plus the
- * apex on the `+w` axis. With `s = √5/4` each vertex is a unit vector and
- * every pair meets at the regular-simplex angle `arccos(−1/4)` (verified in
- * presets.test.ts).
- */
-function pentatopeVertices(): Vec4[] {
-  const s = Math.sqrt(5) / 4;
-  return [
-    [s, s, s, -1 / 4],
-    [s, -s, -s, -1 / 4],
-    [-s, s, -s, -1 / 4],
-    [-s, -s, s, -1 / 4],
-    [0, 0, 0, 1],
-  ];
-}
-
-/**
  * {@link flake}, one dimension up: each map contracts all of 4-space toward a
  * fixed point `v` by `ratio`, the fourth coordinate riding the `w` extension.
  * `position = v·(1 − ratio)` puts the fixed point of `x ↦ ratio·x + position`
@@ -2054,7 +2043,7 @@ function pentatopeVertices(): Vec4[] {
  * nothing pinned and nothing to go stale (the absent-means-derived convention
  * {@link pentatope} showcases).
  */
-function flake4(vertices: Vec4[], ratio: number): Transform[] {
+function flake4(vertices: readonly Vec4[], ratio: number): Transform[] {
   const k = 1 - ratio;
   return vertices.map((v, id): Transform => ({
     id,
@@ -2063,39 +2052,6 @@ function flake4(vertices: Vec4[], ratio: number): Transform[] {
     scale: [ratio, ratio, ratio],
     w: { position: v[3] * k },
   }));
-}
-
-/** 4D Euclidean distance between two vertices. */
-function dist4(a: Vec4, b: Vec4): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]);
-}
-
-/**
- * A polytope's edges as vertex pairs: every pair whose distance ties (within
- * floating-point tolerance) the MINIMAL pairwise distance. For every polytope
- * used here that minimum IS the edge length — and for the regular 4-simplex,
- * where all pairs are edges, all C(5,2) distances tie at the minimum, so the
- * same rule yields the complete graph. The next-nearest distance class in
- * each of these polytopes sits ≥ 25% above the edge length, so a relative
- * `1e-9` tolerance can never leak a diagonal in.
- */
-function wireframeEdges(vertices: Vec4[]): [Vec4, Vec4][] {
-  let min = Infinity;
-  for (let i = 0; i < vertices.length; i++) {
-    for (let j = i + 1; j < vertices.length; j++) {
-      min = Math.min(min, dist4(vertices[i], vertices[j]));
-    }
-  }
-  const edges: [Vec4, Vec4][] = [];
-  const limit = min * (1 + 1e-9);
-  for (let i = 0; i < vertices.length; i++) {
-    for (let j = i + 1; j < vertices.length; j++) {
-      if (dist4(vertices[i], vertices[j]) <= limit) {
-        edges.push([vertices[i], vertices[j]]);
-      }
-    }
-  }
-  return edges;
 }
 
 /**
@@ -2113,22 +2069,7 @@ function wireframeEdges(vertices: Vec4[]): [Vec4, Vec4][] {
  * map at `+1/2`, and `w.scale` stays absent (derived as exactly ½).
  */
 export function pentatope(): Transform[] {
-  return flake4(pentatopeVertices(), HALF);
-}
-
-/**
- * The 5-cell's wireframe scaffold: all C(5,2) = 10 edges of the regular
- * 4-simplex whose vertices anchor {@link pentatope}'s lifted maps (see
- * `affine4.ts`'s `toTransform4`: each map's fixed point is `2 · position`,
- * including the lifted `w`, which is exactly a {@link pentatopeVertices}
- * entry). Rendered as a projected, tumbling wireframe it is the legibility
- * cue for the 4D view — a rigid 4D rotation bends the PROJECTED edge lengths
- * and angles through changes no rigid 3D motion could produce, which is
- * exactly what makes classic rotating-tesseract renders read as 4D. See
- * {@link PRESET_SCAFFOLDS}.
- */
-export function pentatopeWireframe(): [Vec4, Vec4][] {
-  return wireframeEdges(pentatopeVertices());
+  return flake4(PENTATOPE.corners, HALF);
 }
 
 /**
@@ -2224,25 +2165,6 @@ export function woodGrain(): Transform[] {
   );
 }
 
-/** Half-side of the tesseract: vertices `(±h)⁴`, circumradius `2h = 1.3`. */
-const TESSERACT_HALF_SIDE = 0.65;
-
-/** The 16 vertices of the tesseract (4-cube): every sign choice of `(±h)⁴`. */
-function tesseractVertices(): Vec4[] {
-  const h = TESSERACT_HALF_SIDE;
-  const out: Vec4[] = [];
-  for (const x of [-h, h]) {
-    for (const y of [-h, h]) {
-      for (const z of [-h, h]) {
-        for (const w of [-h, h]) {
-          out.push([x, y, z, w]);
-        }
-      }
-    }
-  }
-  return out;
-}
-
 /**
  * Tesseract dust — sixteen maps at ratio ⅓ toward the corners of a 4-cube,
  * i.e. the four-fold Cartesian product of middle-third Cantor sets
@@ -2256,31 +2178,7 @@ function tesseractVertices(): Vec4[] {
  * the sixteen-corner shadow every rotating-tesseract render is famous for.
  */
 export function tesseract(): Transform[] {
-  return flake4(tesseractVertices(), 1 / 3);
-}
-
-/** The tesseract's 32 edges (pairs differing in exactly one coordinate) —
- * THE canonical 4D wireframe. See {@link PRESET_SCAFFOLDS}. */
-export function tesseractWireframe(): [Vec4, Vec4][] {
-  return wireframeEdges(tesseractVertices());
-}
-
-/** Circumradius of the 16-cell, matching {@link octahedronFlake}'s 1.3. */
-const SIXTEEN_CELL_R = 1.3;
-
-/** The 8 vertices of the 16-cell (4D cross-polytope): `±r` on each axis. */
-function sixteenCellVertices(): Vec4[] {
-  const r = SIXTEEN_CELL_R;
-  return [
-    [r, 0, 0, 0],
-    [-r, 0, 0, 0],
-    [0, r, 0, 0],
-    [0, -r, 0, 0],
-    [0, 0, r, 0],
-    [0, 0, -r, 0],
-    [0, 0, 0, r],
-    [0, 0, 0, -r],
-  ];
+  return flake4(TESSERACT.corners, 1 / 3);
 }
 
 /**
@@ -2294,36 +2192,7 @@ function sixteenCellVertices(): Vec4[] {
  * hiding in the fourth direction" demonstration in the menu.
  */
 export function sixteenCellFlake(): Transform[] {
-  return flake4(sixteenCellVertices(), 0.4);
-}
-
-/** The 16-cell's 24 edges (every vertex pair except the four antipodal
- * ones). See {@link PRESET_SCAFFOLDS}. */
-export function sixteenCellWireframe(): [Vec4, Vec4][] {
-  return wireframeEdges(sixteenCellVertices());
-}
-
-/** Circumradius of the 24-cell, matching {@link icosahedronFlake}'s reach. */
-const TWENTY_FOUR_CELL_R = 1.4;
-
-/** The 24 vertices of the 24-cell: all permutations of `(±1, ±1, 0, 0)`,
- * scaled from raw norm √2 to {@link TWENTY_FOUR_CELL_R}. */
-function twentyFourCellVertices(): Vec4[] {
-  const s = TWENTY_FOUR_CELL_R / Math.SQRT2;
-  const out: Vec4[] = [];
-  for (let i = 0; i < 4; i++) {
-    for (let j = i + 1; j < 4; j++) {
-      for (const si of [-1, 1]) {
-        for (const sj of [-1, 1]) {
-          const v: Vec4 = [0, 0, 0, 0];
-          v[i] = si * s;
-          v[j] = sj * s;
-          out.push(v);
-        }
-      }
-    }
-  }
-  return out;
+  return flake4(SIXTEEN_CELL.corners, 0.4);
 }
 
 /**
@@ -2333,41 +2202,12 @@ function twentyFourCellVertices(): Vec4[] {
  * its vertices the D₄ root system. Ratio 0.3 follows
  * {@link dodecahedronFlake}'s choice for a 20-map flake; dimension
  * `log 24 / log(1/0.3) ≈ 2.64`. Its edge length EQUALS its circumradius — a
- * property no other regular 4-polytope shares — which is why the 96-edge
- * scaffold reads as an unusually even, crystalline cage from every tumble
+ * property no other regular 4-polytope shares — which is why its 96-edge
+ * wireframe reads as an unusually even, crystalline cage from every tumble
  * angle.
  */
 export function twentyFourCellFlake(): Transform[] {
-  return flake4(twentyFourCellVertices(), 0.3);
-}
-
-/** The 24-cell's 96 edges (each vertex has eight nearest neighbours). See
- * {@link PRESET_SCAFFOLDS}. */
-export function twentyFourCellWireframe(): [Vec4, Vec4][] {
-  return wireframeEdges(twentyFourCellVertices());
-}
-
-/** 4D circumradius of the duoprism; each triangle's own circle is `R/√2`. */
-const DUOPRISM_R = 1.3;
-
-/** The 9 vertices of the 3×3 duoprism: the Cartesian product of a triangle
- * in the xy-plane with a triangle in the zw-plane. */
-function duoprismVertices(): Vec4[] {
-  const r = DUOPRISM_R / Math.SQRT2;
-  const out: Vec4[] = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * 2 * Math.PI;
-    for (let j = 0; j < 3; j++) {
-      const b = (j / 3) * 2 * Math.PI;
-      out.push([
-        r * Math.cos(a),
-        r * Math.sin(a),
-        r * Math.cos(b),
-        r * Math.sin(b),
-      ]);
-    }
-  }
-  return out;
+  return flake4(TWENTY_FOUR_CELL.corners, 0.3);
 }
 
 /**
@@ -2381,13 +2221,7 @@ function duoprismVertices(): Vec4[] {
  * independently. Ratio ⅓ gives dimension `log 9 / log 3 = 2`.
  */
 export function duoprism(): Transform[] {
-  return flake4(duoprismVertices(), 1 / 3);
-}
-
-/** The duoprism's 18 edges: each triangle's 3 edges, once per vertex of the
- * other triangle. See {@link PRESET_SCAFFOLDS}. */
-export function duoprismWireframe(): [Vec4, Vec4][] {
-  return wireframeEdges(duoprismVertices());
+  return flake4(DUOPRISM.corners, 1 / 3);
 }
 
 /**
@@ -3222,29 +3056,6 @@ const PRESETS = {
 export type Preset = keyof typeof PRESETS;
 
 /**
- * Legibility scaffolds a preset can carry — projected, tumbling wireframes
- * the 4D view renders alongside the cloud (see `scene.ts`'s
- * `setFourDScaffold`). Every {@link flake4} preset qualifies, because a flake
- * map's fixed point IS its polytope vertex (see {@link flake4}), so the
- * wireframe traces exactly the cloud's own anchor points; presets with no
- * natural wireframe — flat ones, `doubleRotation`, `hyperfern` — are simply
- * absent. Keyed by {@link Preset} (not a parallel enum) so `main.ts` can look
- * one up by the same name `presetTransforms` just used, with no second
- * mapping to keep in sync.
- */
-export const PRESET_SCAFFOLDS: Partial<Record<Preset, () => [Vec4, Vec4][]>> = {
-  pentatope: pentatopeWireframe,
-  sixteenCell: sixteenCellWireframe,
-  duoprism: duoprismWireframe,
-  tesseract: tesseractWireframe,
-  twentyFourCell: twentyFourCellWireframe,
-  // The pinwheel's transform system IS the pentatope's (its factory
-  // returns pentatope() verbatim), so the gasket's own wireframe is its
-  // legibility scaffold in the explorer.
-  pentatopePinwheel: pentatopeWireframe,
-};
-
-/**
  * The render mode a preset was authored to showcase, for presets
  * whose payoff lives in a specific renderer rather than the live point
  * cloud: {@link radiolarian} and {@link swirlFlame} are fractal-FLAME
@@ -3252,10 +3063,11 @@ export const PRESET_SCAFFOLDS: Partial<Record<Preset, () => [Vec4, Vec4][]>> = {
  * dull smudge of points but bloom in the flame's log-density exposure), so
  * loading one switches the app into that renderer instead of silently
  * under-delivering as a point cloud. Absent = the point-cloud explorer, the
- * ordinary case. Keyed by {@link Preset} exactly like
- * {@link PRESET_SCAFFOLDS}, and using plain string literals (not the app's
- * `RenderMode` type) so this module stays dependency-free; `main.ts`'s
- * preset handler consumes it when the freshly loaded system's cloud lands.
+ * ordinary case. Keyed by {@link Preset} (not a parallel enum) so `main.ts`
+ * can look one up by the same name `presetTransforms` just used, and using
+ * plain string literals (not the app's `RenderMode` type) so this module stays
+ * dependency-free; the preset handler consumes it when the freshly loaded
+ * system's cloud lands.
  */
 export const PRESET_RENDER_HINTS: Partial<
   Record<Preset, "flame" | "solid" | "surface" | "glass">
@@ -3415,8 +3227,8 @@ export const PRESET_RENDER_HINTS: Partial<
  * over a system that renders as something else entirely without it, so
  * shipping them as transform lists alone would ship the wrong picture.
  *
- * A third table beside {@link PRESET_SCAFFOLDS}/{@link
- * PRESET_RENDER_HINTS} for exactly their reason: `PRESETS` maps a name to
+ * A second table beside {@link PRESET_RENDER_HINTS} for exactly its reason:
+ * `PRESETS` maps a name to
  * `() => Transform[]`, and widening that signature would make every
  * preset declare a lens it does not have. Keyed by {@link Preset} so
  * `main.ts` looks one up by the name `presetTransforms` just used.

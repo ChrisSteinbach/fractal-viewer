@@ -23,7 +23,7 @@
  * whatever lens the session happened to have. Those candidates are still
  * built from shipped machinery — they are what a user authors in the panel —
  * but they ship as a scene document, or behind a side table in the
- * `PRESET_SCAFFOLDS`/`PRESET_RENDER_HINTS` idiom. The `doc` column says which
+ * `PRESET_FINALS`/`PRESET_RENDER_HINTS` idiom. The `doc` column says which
  * a candidate needs.
  *
  * WHAT THE SEARCH BEHIND THIS SHEET REJECTED (48 seeded random julia systems,

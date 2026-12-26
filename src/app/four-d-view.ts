@@ -74,8 +74,6 @@ export interface ViewTransition {
   resetFourD: boolean;
   /** Reset the 3D auto-orbit to its "fresh visit" baseline. */
   resetAutoOrbit: boolean;
-  /** Clear the tumbling 4D scaffold left over from the previous 4D view. */
-  clearScaffold: boolean;
 }
 
 /**
@@ -93,10 +91,6 @@ export function viewTransition(
   return {
     resetFourD: nonFlat && (replaced || !wasNonFlat),
     resetAutoOrbit: !nonFlat && (replaced || wasNonFlat),
-    // wasNonFlat alone already makes the outer `!nonFlat && (replaced ||
-    // wasNonFlat)` branch true, so this simplifies to `!nonFlat &&
-    // wasNonFlat` — `replaced` is redundant once `wasNonFlat` is known.
-    clearScaffold: !nonFlat && wasNonFlat,
   };
 }
 
