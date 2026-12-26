@@ -1,25 +1,37 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
 /**
- * THE THREE BIG FILES MAY NOT GROW. Each new feature used to put its state
- * and its rules straight into them, where no test can reach: from 1 September
- * to 25 December 2026 `main.ts` went from 7,443 lines of code to 11,595,
- * `ui.ts` from 7,074 to 10,308 and `scene.ts` from 5,087 to 7,350.
+ * NO FILE OF THE APP MAY OUTGROW ITS LIMIT. Each new feature used to put its
+ * state and its rules straight into the biggest files, where no test can reach:
+ * from 1 September to 25 December 2026 `main.ts` went from 7,443 lines of code
+ * to 11,595, `ui.ts` from 7,074 to 10,308 and `scene.ts` from 5,087 to 7,350.
  *
- * A limit is what the file holds now and a little ROOM for wiring. New
- * behaviour goes into a module of its own, which gets what it needs from the
- * app as arguments and is tested without a browser: `src/app/evolution-lab.ts`
- * and `src/app/surface-frames.ts`, which came out of `main.ts`, are the
- * pattern. When something moves out, its limit comes down with it.
+ * Any file may have ORDINARY lines of code. The ones that had more when this
+ * began have a limit of their own: what they hold now and a little ROOM for
+ * wiring. New behaviour goes into a module of its own, which gets what it needs
+ * from the app as arguments and is tested without a browser (the end of
+ * `docs/architecture.md` says how, and how it came to this). When something
+ * moves out of a big file, its limit comes down with it.
  *
  * Only lines that hold code count, so nobody has to delete a comment to fit.
  */
+const ORDINARY = 1_500;
 const LIMITS: Record<string, number> = {
+  "src/app/control-spec.ts": 3_350,
+  "src/app/evolution-snapshot-validation.ts": 1_850,
+  "src/app/flame-file.ts": 1_950,
+  "src/app/flame-worker-core.ts": 2_100,
   "src/app/main.ts": 7_950,
-  "src/app/ui.ts": 10_050,
+  "src/app/persist.ts": 3_400,
   "src/app/scene.ts": 7_400,
+  "src/app/state.ts": 2_100,
+  "src/app/surface-compute.ts": 5_900,
+  "src/app/surface-material-4d.ts": 4_050,
+  "src/app/surface-material.ts": 9_800,
+  "src/app/ui.ts": 10_050,
+  "src/app/voxel-material.ts": 2_000,
 };
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;
@@ -27,10 +39,20 @@ const ROOM = 300;
  * impossible to move or test on its own. */
 const MAIN_SHARED_LETS = 107;
 
+const ROOT = join(import.meta.dirname, "..");
+/** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of
+ * checks, and gets longer with each. */
+const APP_FILES = readdirSync(join(ROOT, "src/app"), {
+  encoding: "utf8",
+  recursive: true,
+})
+  .map((path) => `src/app/${path.replaceAll("\\", "/")}`)
+  .filter((path) => path.endsWith(".ts"))
+  .filter((path) => !/\/gpu-bench\/|\.(test|fixture|d)\.ts$/.test(path));
+
 const parse = (text: string) =>
   ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true);
-const read = (path: string) =>
-  readFileSync(join(import.meta.dirname, "..", path), "utf8");
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 /** The lines with code on them: not blank ones, and not comments. */
 function codeLines(text: string): number {
@@ -95,7 +117,7 @@ describe("sharedLets", () => {
   });
 });
 
-describe("the size of the big files", () => {
+describe("the size of the app's files", () => {
   it.each(Object.entries(LIMITS))(
     "%s stays within its limit",
     (path, limit) => {
@@ -104,16 +126,32 @@ describe("the size of the big files", () => {
         size,
         `${path} has ${String(size)} lines of code and may have ${String(limit)}. ` +
           "Put the new behaviour in a module of its own, with tests, and leave " +
-          "only its wiring here (this test's header names the pattern). " +
+          "only its wiring here (the end of docs/architecture.md says how). " +
           "Raising the limit is for the owner to decide.",
       ).toBeLessThanOrEqual(limit);
+      const next = Math.ceil((size + 50) / 50) * 50;
       expect(
         size,
-        `${path} has shrunk to ${String(size)} lines of code. Lower its limit ` +
-          `in this test to ${String(Math.ceil((size + 50) / 50) * 50)}, so that it stays small.`,
+        `${path} has shrunk to ${String(size)} lines of code. ` +
+          (next > ORDINARY
+            ? `Lower its limit in this test to ${String(next)}, so that it stays small.`
+            : "It needs no limit of its own any more: take it out of this test."),
       ).toBeGreaterThanOrEqual(limit - ROOM);
     },
   );
+
+  it("no other file gets big", () => {
+    const big = APP_FILES.filter((path) => !(path in LIMITS))
+      // Parsing takes time, and a short file cannot be too long.
+      .filter((path) => read(path).split("\n").length > ORDINARY)
+      .map((path) => ({ path, size: codeLines(read(path)) }))
+      .filter(({ size }) => size > ORDINARY);
+    expect(
+      big,
+      `A file of the app may have ${String(ORDINARY)} lines of code. Take a part ` +
+        "out into a module of its own, with tests.",
+    ).toEqual([]);
+  });
 
   it("main() gets no further variable that all of it can change", () => {
     const lets = sharedLets(read("src/app/main.ts"), "main");
