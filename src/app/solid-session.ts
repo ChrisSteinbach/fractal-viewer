@@ -32,6 +32,7 @@ import type { Vec4 } from "../fractal/types";
 import {
   leaveSampledSession,
   createWorkerHost,
+  postWorkerStart,
   type SampledHost,
 } from "./worker-host";
 
@@ -271,6 +272,16 @@ export function createSolidSession(app: SolidSessionDeps) {
     return resolution;
   }
 
+  function reportFailure(error: unknown) {
+    publishSampledSolidStatus(
+      endSampledSolidStatus(sampledSolidStatus, "failed"),
+    );
+    console.error("Solid worker failed.", error);
+    showRenderError(
+      `${sampledSolidStatusText(sampledSolidStatus)} — returning to the explorer. Try reloading.`,
+    );
+  }
+
   // The solid voxel render session: accumulate a world-space density
   // volume of the current system in a fresh worker. Its enter/exit/terminate +
   // first-frame-gate choreography is shared with the Flame session
@@ -337,27 +348,8 @@ export function createSolidSession(app: SolidSessionDeps) {
       activeSolidNonFlat = fourD !== undefined;
       activeSolidWorkerView = fourD ? fourDWorkerView() : null;
       activeSolidViewRevision = undefined;
-      const worker = createWorker();
-      const handle = createWorkerHost<VoxelWorkerCommand, VoxelWorkerEvent>(
-        worker,
-        handleSolidEvent,
-        (e) => {
-          publishSampledSolidStatus(
-            endSampledSolidStatus(sampledSolidStatus, "failed"),
-          );
-          console.error("Solid worker crashed; returning to explorer.", e);
-          showRenderError(
-            `${sampledSolidStatusText(sampledSolidStatus)} — returning to the explorer; try reloading.`,
-          );
-          solidSession.exit();
-        },
-      );
-
-      // Post the `start` via the fresh handle — typed, so the payload is
-      // checked — NOT solidSession.post: RenderSession.enter only stores this
-      // returned handle afterwards, so solidSession.post can't reach it yet.
       const meshAssets = customMeshWires(currentDocument());
-      handle.post({
+      const command: VoxelWorkerCommand = {
         type: "start",
         ...(meshAssets.length > 0 ? { meshAssets } : {}),
         transforms: app.state.transforms,
@@ -408,9 +400,18 @@ export function createSolidSession(app: SolidSessionDeps) {
         // The entry 4D view, or undefined for the unchanged 3D path. Settled
         // manual edits later arrive through setFourDView.
         fourD,
-      });
-      return handle;
+      };
+      const handle = createWorkerHost<VoxelWorkerCommand, VoxelWorkerEvent>(
+        createWorker(),
+        handleSolidEvent,
+        (error) => {
+          reportFailure(error);
+          solidSession.exit();
+        },
+      );
+      return postWorkerStart(handle, command);
     },
+    onStartError: reportFailure,
     clearNotes: () => {
       // The fresh status model clears the previous memory fallback before the
       // worker reports its effective grid.

@@ -57,6 +57,9 @@ export interface RenderSessionDeps<C> {
    * the new session yet.
    */
   start: () => RenderSessionHandle<C>;
+  /** Report a synchronous startup error before deactivation. Without a
+   * reporter the caller receives the original exception after cleanup. */
+  onStartError?: (error: unknown) => void;
   /**
    * Clear this mode's UI render notes (flame: supersample + backend; solid:
    * resolution) so a previous render's note can't linger and mislabel this one.
@@ -136,7 +139,7 @@ export class RenderSession<C> {
    * so the gate absorbs the repeats and
    * {@link RenderSessionDeps.onFirstFrame} sees only the transition. */
   markFirstFrame(): void {
-    if (this.firstFrame) return;
+    if (!this.handle || this.firstFrame) return;
     this.firstFrame = true;
     this.deps.onFirstFrame?.();
   }
@@ -173,11 +176,20 @@ export class RenderSession<C> {
    * starts the new session and flips the app into this mode.
    */
   enter(): void {
-    this.handle?.terminate();
+    this.release();
     this.deps.clearNotes();
     this.deps.resetProgress();
-    this.firstFrame = false;
-    this.handle = this.deps.start();
+    try {
+      this.handle = this.deps.start();
+    } catch (error) {
+      try {
+        if (!this.deps.onStartError) throw error;
+        this.deps.onStartError(error);
+      } finally {
+        this.deps.deactivate();
+      }
+      return;
+    }
     this.deps.activate();
   }
 
@@ -191,10 +203,15 @@ export class RenderSession<C> {
    * unconditionally.
    */
   exit(): void {
-    this.handle?.terminate();
-    this.handle = null;
-    this.firstFrame = false;
+    this.release();
     this.deps.clearNotes();
     this.deps.deactivate();
+  }
+
+  private release(): void {
+    const handle = this.handle;
+    this.handle = null;
+    this.firstFrame = false;
+    handle?.terminate();
   }
 }

@@ -23,7 +23,7 @@ function setup(nonFlat = true) {
   } as ReturnType<SolidSessionDeps["fourDRenderSnapshot"]>;
   const app = {
     state,
-    createWorker: () => worker,
+    createWorker: vi.fn(() => worker),
     coarsePointer: () => false,
     deviceMemory: () => undefined,
     ui: {
@@ -94,3 +94,31 @@ it("a flat tiling edit updates the material and keeps the worker", () => {
   expect(worker.terminate).not.toHaveBeenCalled();
   expect(solid.solidSession.hasFirstFrame).toBe(true);
 });
+
+it.each([false, true])(
+  "releases a worker whose initial post failed, non-flat %s",
+  (nonFlat) => {
+    const { app, solid, worker } = setup(nonFlat);
+    const terminate = vi.fn();
+    const badWorker = {
+      postMessage: () => {
+        throw new Error("cannot clone");
+      },
+      terminate,
+    } as unknown as Worker;
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      app.createWorker.mockReturnValueOnce(badWorker);
+      solid.restart(false);
+      expect(worker.terminate).toHaveBeenCalledOnce();
+      expect(terminate).toHaveBeenCalledOnce();
+      expect(solid.status.phase).toBe("failed");
+      expect(badWorker.onmessage).toBeNull();
+      expect(solid.solidSession.hasFirstFrame).toBe(false);
+      expect(app.state.renderMode).toBe("points");
+      expect(app.showRenderError).toHaveBeenCalledOnce();
+    } finally {
+      report.mockRestore();
+    }
+  },
+);

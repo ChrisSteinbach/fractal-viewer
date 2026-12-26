@@ -21,6 +21,7 @@ import { setRenderMode } from "./state";
 import {
   leaveSampledSession,
   createWorkerHost,
+  postWorkerStart,
   type SampledHost,
 } from "./worker-host";
 // User-facing note for a runtime accumulate failure, used by the
@@ -388,14 +389,10 @@ export function createFlameSession(app: FlameSessionDeps) {
           ? "Flame render: SharedArrayBuffer transport (cross-origin isolated)."
           : "Flame render: postMessage-transfer transport.",
       );
-      const host = createFlameWorkerHost();
       const balloonPalette = flameBalloonPaletteSnapshot();
       const meshAssets = customMeshWires(currentDocument());
 
-      // Post the `start` via the freshly-created host, NOT flameSession.post:
-      // RenderSession.enter only stores this returned handle afterwards, so
-      // flameSession.post can't reach the new session yet.
-      host.post({
+      const command: FlameWorkerCommand = {
         type: "start",
         ...(meshAssets.length > 0 ? { meshAssets } : {}),
         transforms: app.state.transforms,
@@ -456,8 +453,12 @@ export function createFlameSession(app: FlameSessionDeps) {
         // The entry 4D view, or undefined for the unchanged 3D path. Settled
         // manual edits later arrive through setFourDView.
         fourD,
-      });
-      return host;
+      };
+      return postWorkerStart(createFlameWorkerHost(), command);
+    },
+    onStartError: (error) => {
+      console.error("Could not start Flame.", error);
+      showRenderError();
     },
     clearNotes: () => {
       ui.setFlameSupersampleNote(null); // clear any note from a previous render before the fresh session reports its own.
