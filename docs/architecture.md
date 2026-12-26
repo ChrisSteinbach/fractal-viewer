@@ -594,20 +594,26 @@ user moves the thumb, whose nearest position is chosen in logarithmic space.
 This keeps persistence lossless while making equal slider travel mean equal
 multiplicative cost across all three renderers.
 
-Beyond the live point cloud, a converged system can be committed to one of
-three on-demand renders. Two of them — the flame still and the solid voxel
-render, this section's subject — accumulate their result from hundreds of
-millions of chaos-game iterations; the third, the surface distance
-estimator (below), needs no chaos-game accumulation and traces on demand. All three
-replay the identical chaos game (or, for the surface render, its analytic
-equivalent) — same transforms, variations, final-transform lens, symmetry —
-and present the result differently. The four renderers are one **render
-mode** axis: a session-only `renderMode: "points" | "flame" |
-"solid" | "surface"` in `AppState` (never part of the scene document — the app
-boots into the points explorer, and enters another renderer right after that
-only when a link asks for one), switched from a single segmented control at the
-top of the panel, so any pair of them is a direct switch, never a round-trip
-through the explorer. A preset can declare the mode it was authored to
+The five renderer buttons share one session-only `AppState.renderMode`.
+Points is the live explorer and the starting mode. Flame and Solid accumulate
+chaos-game samples in workers. Surface traces a distance estimate. Glass
+uses its own rounded renderer or the Surface tracer for exact spheres.
+Links, saved scenes and keyframes can request a mode separately from the
+scene document. The display can still show Points while a request is pending
+or while the active renderer is starting.
+
+| Event                | Authority and effect                                                                                                                                                                                                                               | Who depends on it                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Request              | `renderer-switch` checks Glass availability and subject restrictions. A refused switch keeps the active session.                                                                                                                                   | Panel, links, preset hints, playback and restore                                                |
+| Replace or cancel    | `scene-restore` and `scene-navigation` request Points even when Points is still active. The switch supersedes a pending `SurfaceDoor` turn. A click on a running renderer preserves its restart.                                                   | Undo, Redo, presets and late adapter replies                                                    |
+| Leave and prepare    | The switch lands the morph and 4D view, exits the previous owner, then installs single view before the next projection snapshot. Returning to Points restores its chosen layout.                                                                   | Four views, Flame camera, Solid grid and capture                                                |
+| Open and commit      | `SurfaceDoor` waits for any adapter retry before starting. `RenderSession.enter` takes the new handle and activates. Flame, Solid and rounded Glass commit in their controllers. Surface and exact Glass use the Surface entry callback in `main`. | Mode controls, automatic background, guides and progress                                        |
+| Ready                | Surface can drive frames after a WebGPU renderer arrives or the WebGL program links. It currently signals first picture here, before drawing.                                                                                                      | Frame scheduling can start here. Thumbnail repair needs the subsequent picture.                 |
+| First usable picture | Flame installs an image, Solid a current grid, and rounded Glass a frame. The first-frame gate fires once per generation. Surface needs this same distinction between readiness and presentation.                                                  | Collection and timeline saves made during startup need a matching late thumbnail.               |
+| Settle               | The worker budget, Glass flight or Surface frame pipeline determines completion. A preview can already be visible.                                                                                                                                 | Playback, PNG and clip export wait for the required progress and drain.                         |
+| Restart or failure   | A restart retires the handle and closes the gate. Failed worker startup releases partial resources and deactivates. Worker liveness, Glass flight identity and Surface serials reject stale events.                                                | The active owner returns to Points on fatal errors. A failed WebGPU Surface can retry on WebGL. |
+
+A preset can declare the mode it was authored to
 showcase (`PRESET_RENDER_HINTS` — the "Flame" optgroup's
 Radiolarian/Swirl/Dyed Spiral, and the "Escape-time" group's Mandelboxes,
 Mandelbulbs and cross-family Hybrid Chains),
@@ -628,8 +634,8 @@ gives a flame showcase the built-in palette it was chosen with. The flame and so
 never touch the main thread; the surface render, covered in its own section
 below, needs neither.
 
-`render-session.ts` factors out what the two modes share: a `RenderSession` owns
-the worker lifecycle (`enter` / `exit` / a defensive `terminate`) and a
+All four controllers use `RenderSession` for
+the handle lifecycle (`enter` / `exit` / a defensive `terminate`) and a
 **first-frame gate** — `main.ts`'s animation loop keeps drawing the ordinary
 explorer until the worker's first frame arrives, then swaps the canvas over, so
 entering a render never flashes empty. `flame-session.ts` and

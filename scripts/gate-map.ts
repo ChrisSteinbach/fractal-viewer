@@ -81,6 +81,7 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/render-backend.ts",
   "src/app/constants.ts",
   "src/app/render-session.ts",
+  "src/app/renderer-switch.ts",
   "src/app/interactions.ts",
   "src/app/sw/sw.ts",
   "src/app/index.html",

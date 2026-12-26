@@ -500,6 +500,11 @@ they say more.
 - `scene-backdrop.ts` — follows the active palette and view, keeps the floor
   tied to the visible source and suspends the generator during morphs. The
   4D view key includes the rotor and the active slice.
+- `renderer-switch.ts` — coordinates mode requests and routes exact sphere
+  Glass through Surface. Returning to Points cancels a pending entry even
+  when the previous document still shows Points. A click on a running
+  tracer leaves any pending restart alone. The target layout is installed
+  between the old session’s exit and the new projection snapshot.
 - `render-session.ts` — `enter`/`exit`/`terminate` + first-frame-gate for
   Flame, Solid, Surface and Glass controllers. `renderMode` is session-only, never
   persisted. Entry detaches the old handle before termination. If startup

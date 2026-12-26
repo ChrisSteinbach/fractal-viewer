@@ -1,3 +1,5 @@
+import { createRendererSwitch } from "./renderer-switch";
+import { SurfaceDoor } from "./surface-door";
 import { createSceneNavigation, type NavigationDeps } from "./scene-navigation";
 import { PendingLoadHints } from "./load-hints";
 import { OpenedLink } from "./opened-link";
@@ -110,3 +112,64 @@ it("including a renderer changes only the link", () => {
   );
   expect(app.savePreference).toHaveBeenCalledWith(true);
 });
+
+it.each(["sierpinski", "pentatope"] as const)(
+  "a %s preset cancels Surface during an adapter reprobe while Points is still active",
+  async (preset) => {
+    const { app } = setup();
+    let resolve!: (answers: boolean) => void;
+    const start = vi.fn();
+    const door = new SurfaceDoor({
+      webgpu: {
+        worthAsking: true,
+        askOnce: () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+        heard: vi.fn(),
+      },
+      renderMode: app.rendererShown,
+      start,
+      onWaitOver: vi.fn(),
+    });
+    const setLayout = vi.fn();
+    const switchRenderMode = createRendererSwitch({
+      state: app.state,
+      glassRefusal: () => null,
+      retryGlass: vi.fn(),
+      refuse: vi.fn(),
+      stopClip: vi.fn(),
+      clearEdits: vi.fn(),
+      finishView: vi.fn(),
+      pointsLayout: () => "four",
+      setLayout,
+      flame: { restart: vi.fn(), exit: vi.fn() },
+      solid: { enter: vi.fn(), exit: vi.fn() },
+      glass: { enter: vi.fn(), exit: vi.fn() },
+      surface: {
+        active: false,
+        get opening() {
+          return door.waiting;
+        },
+        supersede: () => door.supersede(),
+        enter: (entry) =>
+          door.enter({
+            mode: "surface",
+            opener: null,
+            keepCamera: false,
+            ...entry,
+          }),
+        exit: vi.fn(),
+      },
+    });
+    const navigation = createSceneNavigation({ ...app, switchRenderMode });
+    switchRenderMode("surface");
+    expect(door.waiting).toBe(true);
+    navigation.handlers.onPreset(preset);
+    expect(door.waiting).toBe(false);
+    resolve(true);
+    await Promise.resolve();
+    expect(start).not.toHaveBeenCalled();
+    expect(setLayout).toHaveBeenLastCalledWith("four");
+  },
+);
