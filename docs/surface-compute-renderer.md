@@ -1187,13 +1187,13 @@ its structure in its interior, where a silhouette statistic cannot see it,
 which is why the six-link row's coverage fell to the sphere's while its
 impulse rate rose ABOVE the single map's.
 
-`main.ts` spends the document's Surface **Antialiasing** choice on the live
-SETTLE and on Save-PNG. The Quality slider offers 1, 2, 4, 8, or 16 samples per
-pixel and defaults to 8. It never applies to a preview (cheap by definition)
-or an offline VIDEO force frame (the cost would multiply by the frame count).
-The progress row discloses later passes as a trailing `antialiasing pass k/N`,
-silent through pass 1. Changing the choice cancels and restarts the active
-refinement; it persists with the Surface render settings.
+The document's Surface **Antialiasing** choice goes to the live SETTLE and to
+Save-PNG (`surface-compute-frames.ts`). The Quality slider offers 1, 2, 4, 8, or
+16 samples per pixel and defaults to 8. It never applies to a preview (cheap by
+definition) or an offline VIDEO force frame (the cost would multiply by the
+frame count). The progress row discloses later passes as a trailing
+`antialiasing pass k/N`, silent through pass 1. Changing the choice cancels and
+restarts the active refinement; it persists with the Surface render settings.
 
 THE WEBGL STRIP ARM NOW DOES THE SAME THING, and by the same algorithm
 rather than a parallel one: it imports `subPixelSample` from here, averages

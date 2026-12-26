@@ -1083,7 +1083,7 @@ try {
     // at boot) — a 4D surface session is compute-preferred, and the probe's
     // own `engine` field is the app's answer, not a DOM guess. The read must
     // WAIT OUT the async create (an early read says "webgl" while
-    // surfaceComputeRenderer is still being assigned), so it polls for
+    // the renderer is still being created), so it polls for
     // "compute" specifically.
     const computeEngine = await waitFor(
       async () => {

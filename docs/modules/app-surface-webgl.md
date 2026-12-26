@@ -154,7 +154,7 @@ they say more.
   unbudgeted completion pass carried the same line across the WebGPU
   seam.
   THE COALESCING RULE: `renderSurface("preview")` ARMS a fresh job, so
-  main.ts's tick now COALESCES like the compute loop instead of
+  the tick (`surface-frames.ts`) COALESCES like the compute loop instead of
   re-arming per invalidation — while a job is in flight an invalidation
   STEPS it, latched in `scene.needsRender` so the next arm takes the
   freshest camera. Pose coherence is free (`armSurfacePreview` snapshots

@@ -1102,7 +1102,7 @@ export function analyzeEscapeSystem(
       if (clause) reasons.push(clause);
     } else if (!isFlatTransform(map)) {
       // ROUTING, not a refusal: `escape-de-4d.ts` renders exactly this
-      // shape, and main.ts reaches it first — a non-flat document never
+      // shape, and the app's gate asks it first — a non-flat document never
       // gets as far as this gate. The clause stays because
       // this module is 3D and must say so; the reason string is what a
       // caller sees if it asks anyway.
@@ -1112,7 +1112,7 @@ export function analyzeEscapeSystem(
         // Module doc's LONE POWER MAP paragraph: both of these already
         // have a home, and refusing them here is what keeps this gate
         // DISJOINT from `analyzeBulbSystem` rather than merely ordered
-        // before it — main.ts's forward arm reads the two in sequence.
+        // before it — the app's gate reads the two in sequence.
         reasons.push(
           v.type === "bulb"
             ? `${label} is a lone triplex power (the Mandelbulb render owns it)`

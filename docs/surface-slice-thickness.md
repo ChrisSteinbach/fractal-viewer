@@ -5,7 +5,7 @@
 The CPU oracle and the WebGPU compute kernels both answer slab queries for
 spherefold and Mandelbox systems (recursive maps and final lenses alike)
 with the **bounded midpoint cover** below, and the app routes the
-combination: `main.ts` sets the panel's thickness availability from
+combination: `surface-plan.ts` takes the panel's thickness availability from
 `slabSupported4`, and an untiled nonlinear 4D session compiles the cover
 kernel (`slabCover: true` in `surface-de-gpu.ts`) beside its h=0 point
 kernel. A FINITE reflection tiling composes through the wall split

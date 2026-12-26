@@ -65,8 +65,8 @@
  *               original purpose — verified for all four: without the
  *               flag every scenario here now creates WebGPU compute
  *               pipelines and links no fold-family GLSL program at all
- *               (`surfaceComputeEligible` in main.ts refuses to even
- *               upload the GLSL system); with it, every scenario links its
+ *               (`surfaceComputePreferred` keeps the session from even
+ *               uploading the GLSL system); with it, every scenario links its
  *               fold-family program with `LINK_STATUS` true on real Iris.
  *               `surfacegl&surfperf` adds strip-cost logging.
  */

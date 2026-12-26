@@ -1017,7 +1017,7 @@ function scheduleRecordCount(schedule: HybridSchedule | null): number {
  * unless an authored rig needs compute's separately scheduled surface and
  * mist visibility, or real light, which only compute draws. A live OPTICS
  * wire prefers compute the same way, but the session's derived materials
- * decide that, so `main.ts` checks it at its call site: the closed-solid
+ * decide that, so surface-plan.ts sees to it: the closed-solid
  * backend the routing admits on
  * condensation sessions is a compute capability (the GLSL fallback keeps
  * the lane for a hardware rasterizer, the software strip still strips it).

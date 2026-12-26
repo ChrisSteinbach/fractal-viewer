@@ -147,8 +147,8 @@ they say more.
   VOLUME AND MUST NOT BE READ AS "WILL IT RENDER": thin sets render
   coherent objects at zero measured volume (a slice through shells is a
   set of surfaces no volume statistic sees). The signal fires off the
-  FIRST completed settle's own hit count instead (main.ts's
-  `surfaceBlankNotice`, off BOTH engines'); the bar is
+  FIRST completed settle's own hit count instead
+  (`SurfaceSettle.land`, off BOTH engines'); the bar is
   `SURFACE_BLANK_HIT_FRACTION` (0.001) and NOT zero (the marcher accepts
   at `uAcceptPixelEps`). It reports, never refuses, and neither probe is
   wired into `analyzeEscapeSystem`/`buildEscapeDE`, which stay cheap.

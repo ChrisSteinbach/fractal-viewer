@@ -1393,11 +1393,11 @@ export class FractalScene {
   private surfaceGridResolution: number | null = null;
   /** Which installed system an empty-space grid may be built for: a 3D
    * install ({@link setSurfaceSystem}) and every in-place retarget
-   * ({@link retargetSurfaceSystem} and its twins) issue a new one. main.ts
-   * reads {@link surfaceGridTicket} when it requests a build and hands it
-   * back with the result; {@link setSurfaceGrid} refuses a build whose
-   * ticket is no longer current, because its floors bound an earlier
-   * system's DE and would skip straight through the live surface. */
+   * ({@link retargetSurfaceSystem} and its twins) issue a new one.
+   * surface-grid-requests.ts reads {@link surfaceGridTicket} when it requests
+   * a build and hands it back with the result; {@link setSurfaceGrid} refuses a
+   * build whose ticket is no longer current, because its floors bound an
+   * earlier system's DE and would skip straight through the live surface. */
   private surfaceGridEpoch = 0;
   /** The surface balloon: the DE ball of the INSTALLED surface system —
    * balloonBall(de) for IFS systems, the origin-centered bailout ball for
@@ -1440,7 +1440,7 @@ export class FractalScene {
   private surfaceFloorPaletteAlbedo: Vec3 | null = null;
   /** Normalized balloon radius (multiples of the raw ball radius —
    * buildBalloon's rMult). 1.6 mirrors {@link balloonEchoRadius}'s inert
-   * default; main.ts overwrites it before it can matter. */
+   * default; every session overwrites it before it can matter. */
   private surfaceBalloonRMult = 1.6;
   /** Lazily allocated 256x1 ramp for the surface tracer's palette/height/
    * radius color sources — dimensions never change, so one texture is
@@ -5533,7 +5533,7 @@ export class FractalScene {
    * What it does NOT reset is the point. The preview governor, the preview
    * cost estimate, the strip evidence chain and the fence backlog survive:
    * consecutive block systems are as close as consecutive drag poses, and
-   * the invalidation raised here takes main.ts's motion path — the settle
+   * the invalidation raised here takes the app's motion path — the settle
    * abandoned and its fences pooled, the preview superseded under the
    * evidence chain's superseded rule — so mid-motion strips price at the
    * class floor plus the partial ratchet exactly as a drag's do. An
@@ -5542,8 +5542,8 @@ export class FractalScene {
    * to stop.
    *
    * The empty-space grid is dropped, and a build requested before the
-   * retarget is refused ({@link surfaceGridTicket}). main.ts requests one
-   * for the retargeted system when the block ends.
+   * retarget is refused ({@link surfaceGridTicket}). surface-motion-block.ts
+   * requests one for the retargeted system when the block ends.
    *
    * Returns null when retargeted, else why not — the scene and the material
    * are then untouched.
@@ -6234,11 +6234,11 @@ export class FractalScene {
 
   /**
    * Upload a finished empty-space-skipping grid for the
-   * CURRENT 3D surface system — the async worker build main.ts kicked off
+   * CURRENT 3D surface system — the async worker build asked for
    * alongside {@link setSurfaceSystem}. Marks the frame dirty so the tier
    * loop re-previews and re-settles with the faster march; an in-flight
    * settle job keeps tracing gridless strips until that invalidation lands
-   * (the uniforms flip here, but main.ts's invalidate supersedes the job
+   * (the uniforms flip here, but the caller's invalidate supersedes the job
    * the same frame, so no mixed-grid seam survives to the screen).
    *
    * Returns whether the grid was installed: one whose `ticket` an install
@@ -7962,8 +7962,8 @@ export class FractalScene {
    */
   renderSurface(tier: RenderTier = "full"): void {
     // A yielding capture owns the target and the frozen full-tier
-    // uniforms. main.ts's tick already stands aside on
-    // {@link surfaceCaptureBusy}; leaving renderNeeded set means the
+    // uniforms. The app's tick already stands aside for it
+    // (`SurfaceFrames.captureHeld`); leaving renderNeeded set means the
     // invalidation this call carried is honoured once the capture lets go,
     // rather than being swallowed here.
     if (this.surfaceCaptureFlight) return;
@@ -8668,14 +8668,14 @@ export class FractalScene {
     this.surfacePreviewJob = null;
   }
 
-  /** Whether a preview job is mid-flight (main.ts steps it per frame and
+  /** Whether a preview job is mid-flight (surface-frames.ts steps it and
    * holds the settle job off until it completes). */
   get surfacePreviewActive(): boolean {
     return this.surfacePreviewJob !== null;
   }
 
-  /** Honest coverage of the in-flight surface trace, for main.ts's
-   * progress readout (the standing verdict: the mode never gives up on a
+  /** Honest coverage of the in-flight surface trace, for the panel's
+   * progress row (the standing verdict: the mode never gives up on a
    * frame — it reports progress and the USER decides whether the pose
    * is worth the wait). Traced-and-measured pixels over the job's
    * total: the preview job when one is mid-flight, else the settle
@@ -8844,7 +8844,7 @@ export class FractalScene {
    * Mesa/Iris under the 68KB fold program) reports link
    * failure only at first use, as an INVALID_OPERATION on the draw. A
    * 1x1 scissored trace into the preview target is one DE evaluation —
-   * microseconds — and `getError` after it is the verdict main.ts's gate
+   * microseconds — and `getError` after it is the verdict the session
    * needs to fail into the render-error path instead of presenting a
    * black canvas on a dying context.
    *
@@ -9213,8 +9213,8 @@ export class FractalScene {
   }
 
   /** The active settle ran against a LOST GL context, latched by
-   * {@link stepSurfaceSettle} and consumed once by main.ts's
-   * showRenderError disclosure. Nothing about that frame is publishable:
+   * {@link stepSurfaceSettle} and consumed once by surface-frames.ts,
+   * which discloses it. Nothing about that frame is publishable:
    * the target holds nothing the session drew, and a census read from it
    * would report an honest-looking 100% miss that is a lie. */
   private surfaceSettleContextLost = false;
@@ -9361,7 +9361,7 @@ export class FractalScene {
 
   /**
    * Start the ASYNC full-quality settle job: freeze the camera +
-   * full-tier quality uniforms (main.ts abandons the job on any
+   * full-tier quality uniforms (surface-frames.ts abandons the job on any
    * invalidation, so they cannot go stale mid-job), seed the settle target
    * with the parked preview stretched to full size — per-step progress
    * blits then show the preview sharpening strip by strip, never
@@ -9373,7 +9373,7 @@ export class FractalScene {
    * would read as a broken render (the preemption hang's review lesson).
    */
   beginSurfaceSettle(seed: "preview" | "hold" = "preview"): void {
-    // main.ts holds the settle off until the preview job completes; a
+    // surface-frames.ts holds the settle off until the preview is done; a
     // still-armed job here would resume later with THIS frame's full-tier
     // uniforms, so drop it defensively.
     this.abandonSurfacePreview();
@@ -9480,7 +9480,7 @@ export class FractalScene {
       // The context died under the settle: no census, no present, no
       // accumulator fold — the target holds nothing this session drew, and
       // a census read from it would publish a false 100% miss. Latched for
-      // main.ts's showRenderError disclosure; the settle sequence ends.
+      // surface-frames.ts to disclose; the settle sequence ends.
       this.surfaceSettleContextLost = true;
       return true;
     }
@@ -9585,13 +9585,13 @@ export class FractalScene {
     this.surfaceSettledRayCensus = null;
   }
 
-  /** Whether a settle job is mid-flight (main.ts steps it per frame). */
+  /** Whether a settle job is mid-flight (surface-frames.ts steps it). */
   get surfaceSettleActive(): boolean {
     return this.surfaceStripJob !== null;
   }
 
   /**
-   * Repaint the canvas from the COMPLETED settle target — main.ts's cheap
+   * Repaint the canvas from the COMPLETED settle target — the cheap
    * repaint for recorder frames of a parked, already-settled view (the
    * caller tracks validity; a re-trace would be seconds of GPU for an
    * identical image).
@@ -10294,10 +10294,10 @@ export class FractalScene {
    * another writer: the caller must fence the live tier off for the
    * duration ({@link surfaceCaptureBusy}), or a preview tick would clobber
    * the frozen full-tier uniforms and a settle would re-size the target
-   * being drained. main.ts's tick does exactly that — for the tracing arms,
-   * and for the two uniform writers that used to sit outside the
-   * guard: a live 4D view push, which would have split an exported frame
-   * across two hyperplanes, and a late grid upload.
+   * being drained. The app does exactly that — for the tracing arms
+   * (`SurfaceFrames.captureHeld`), and for the two uniform writers that used to
+   * sit outside the guard: a live 4D view push, which would have split an
+   * exported frame across two hyperplanes, and a late grid upload.
    *
    * The main thread never blocks on GPU work at all, so
    * responsiveness no longer bottoms out at one strip's cost (the planner
@@ -11053,7 +11053,7 @@ export class FractalScene {
   /**
    * Whether an async capture drain currently owns the surface
    * tracer. It yields to the event loop, so the rAF loop runs DURING a
-   * capture — main.ts's surface tick stands aside on this, which is what
+   * capture — `SurfaceFrames.captureHeld` holds the live tick off, which
    * keeps a preview from clobbering the frozen full-tier uniforms and a
    * settle from re-sizing the target being drained.
    */

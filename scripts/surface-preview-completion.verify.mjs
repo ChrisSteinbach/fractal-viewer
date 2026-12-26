@@ -34,7 +34,7 @@
  * below since these plain-Node scripts can't import .ts sources — see
  * mengerSpongeTransforms()) plus a mandelbox fold FINAL lens and a balloon
  * echo (R=1.6). The lens makes the session fold-shaped
- * (main.ts's surfaceComputeEligible: deHasFolds(de) || de.foldFinal !==
+ * (`surfaceComputePreferred`: deHasFolds(de) || de.foldFinal !==
  * null), which routes it onto the WebGPU compute renderer whenever an
  * adapter exists — and it is heavy enough that even the floor rung can miss
  * the 2s budget on a slow adapter. Every field was checked against the

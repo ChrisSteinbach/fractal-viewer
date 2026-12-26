@@ -879,7 +879,7 @@ describe("Ui finish editor", () => {
 
   describe("forward-orbit disclosure", () => {
     // An escape-time or Mandelbulb surface shades the WHOLE object with the
-    // first active transform's finish (main.ts's escapeSlotFinish, the
+    // first active transform's finish (surfaceForwardSlot, the
     // kernels' firstChoice 0). The gate's route kind reaches the panel with
     // every eligibility refresh, and the rows it would skip say so.
     const two: Transform[] = [plain, { ...plain, id: 1, position: [1, 0, 0] }];
@@ -1540,8 +1540,8 @@ describe("Ui pattern editor", () => {
 
   describe("forward-orbit disclosure", () => {
     // An escape-time or Mandelbulb surface shades AND patterns the WHOLE
-    // object with the first active transform's material (main.ts's
-    // escapeSlotMaterials, the kernels' firstChoice 0). The gate's route
+    // object with the first active transform's material
+    // (surfaceForwardSlot, the kernels' firstChoice 0). The gate's route
     // kind reaches the panel with every eligibility refresh, and the rows
     // it would skip say so — the Finish group's own disclosure, one feature
     // over.

@@ -140,7 +140,7 @@ export class StripCostEvidence {
     // during the entry glide, its relaxed floor let the PARKED monster
     // pose plan 2220px strips, and the first groups ran 16-22s. Evidence
     // relaxation lives exactly one completed-preview -> settle handoff
-    // (main.ts begins the settle only while the completing preview's
+    // (surface-frames.ts begins the settle only while the preview's
     // pose still stands); everything mid-motion prices at the class
     // floor plus the partial ratchet.
     if (outcome === "superseded") {

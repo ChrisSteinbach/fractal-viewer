@@ -494,7 +494,7 @@ found a job at 19% progress, and the next sample — 175ms later — was only
 ONE partial strip was ever presented, and the job that produced it
 re-armed away before it could finish.
 
-The fix: `main.ts`'s tick now COALESCES like the compute loop already did.
+The fix: the tick (`surface-frames.ts` today) COALESCES like the compute loop.
 While a job is in flight, an invalidation STEPS it instead of re-arming
 it, and stays latched in `scene.needsRender` so the next arm (once the job
 does complete or get superseded) takes the freshest camera. Pose coherence
@@ -920,7 +920,7 @@ The fix lives in the pump (`pumpStrips`): a lost context aborts the job at
 the top of the call — no further strips, no cost evidence (a dead context's
 timings are garbage in both directions), the job retired
 without publishing an observation. `stepSurfaceSettle` latches the loss,
-skips the census and the present, and main.ts discloses it through
+skips the census and the present, and `surface-frames.ts` discloses it through
 `showRenderError`; the census readback itself refuses a lost context;
 `drainStripsSync`/`drainStripsAsync` fail the capture ("context-lost"
 outcome, the export delivers nothing rather than an empty PNG). Measured on

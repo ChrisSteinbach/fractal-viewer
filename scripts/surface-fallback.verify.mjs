@@ -7,7 +7,7 @@
  * THE BUG. `SurfaceComputeRenderer.supported()` is false whenever
  * `navigator.gpu` is missing, so every surface session takes the WebGL
  * GLSL arm. That arm gates its first frame on an async shader compile
- * (`scene.compileSurfaceMaterial()`); when it resolves, main.ts fires one
+ * (`scene.compileSurfaceMaterial()`); when it resolves, the session fires one
  * `scene.invalidate()`. Pre-fix, that one-shot invalidation could be
  * consumed by some OTHER draw before the render-tier clock's own frame
  * read noticed it, and on this fallback path the camera-entry glide has

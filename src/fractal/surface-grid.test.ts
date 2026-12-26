@@ -575,7 +575,7 @@ describe("balloonClearsGridBox", () => {
     );
   });
 
-  it("answers for a real DE through buildBalloon and surfaceGridSpec — the pair main.ts hands it", () => {
+  it("answers for a real DE through buildBalloon and surfaceGridSpec — the pair a session's request hands it", () => {
     const de = buildSurfaceDE(anisotropicSierpinski(), null, {
       order: 1,
       plane: "xz",

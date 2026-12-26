@@ -192,7 +192,7 @@ Surface:
   scheduled document is exactly the shape that can exceed 24 records with no
   shipped preset doing so, which is what overturned the original out-of-scope
   rationale. Plain affine 3D otherwise PREFERS the WebGL arm, so the routing
-  seam (main.ts's `surfaceComputeEligible`) sends the over-cap systems to
+  seam (`surfaceComputePreferred`) sends the over-cap systems to
   compute explicitly — one clause past the shape tests, reading the
   eligibility gate's own record formula (`surfaceDescentRecordCount`).
 

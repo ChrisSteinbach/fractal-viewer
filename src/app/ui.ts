@@ -2367,7 +2367,7 @@ function patternSummary(t: Transform): string[] {
 
 /** The forward-orbit routes — the escape-time chain in either dimension and
  * the Mandelbulb — which shade the WHOLE object with ONE finish, the first
- * active transform's (main.ts's `escapeSlotFinish`, the kernels'
+ * active transform's (`surfaceForwardSlot`, the kernels'
  * `firstChoice` 0). Every other route shades each hit by the slot that
  * produced it, so every transform's finish reaches the frame. */
 function routeShadesHeadOnly(kind: SurfaceRouteKind | null): boolean {
@@ -2380,8 +2380,8 @@ const FINISH_REAL_LIGHT_NOTE =
 const PATTERN_APPLICABILITY_NOTE_ID = "patternApplicabilityNote";
 
 /** The HEAD transform of a forward-orbit session — the first with a
- * positive weight, clamped at 0 exactly as main.ts's `escapeSlotFinish` and
- * `escapeSlotColor` clamp it, so the panel disables the rows that session
+ * positive weight, clamped at 0 exactly as surface-slots.ts's
+ * `surfaceForwardSlot` clamps it, so the panel disables the rows that session
  * would ignore and no others. */
 function forwardHeadIndex(transforms: readonly Transform[]): number {
   return Math.max(
@@ -3933,7 +3933,7 @@ export class Ui {
    * walls need their own crossing enumeration). Either way the session
    * clamps the slab to 0. The thickness row stays VISIBLE and DISABLES
    * with the reason — a silently vanishing control reads as "impossible,
-   * no idea why". Session-scoped, set by main.ts's routing; true outside
+   * no idea why". Session-scoped, set by the session's plan; true outside
    * such sessions. */
   private fourDSlabAvailable = true;
   private fourDSlabRefusal:
@@ -3952,9 +3952,9 @@ export class Ui {
    * balloon is permanently inert for both — `"ifs"` for every ordinary IFS or
    * live 4D session, `null` outside a surface session (or before the routing
    * decision lands). Session-scoped like {@link fourDSlabAvailable}, set by
-   * main.ts's own routing at surfaceSession.start() and reset on session end —
+   * the session as it starts and reset as it ends —
    * NOT document-derived like {@link fourDSurfaceLive} above, since "would
-   * this document route to escape" needs the same analysis main.ts's routing
+   * this document route to escape" needs the same analysis the session's plan
    * already ran; read by updateLabels alongside fourDSurfaceLive to gate the
    * balloon rows.
    */
@@ -5925,11 +5925,11 @@ export class Ui {
   }
 
   /** Whether the live 4D surface session can take a slab at all (see
-   * {@link fourDSlabAvailable}) — main.ts derives it from the system's
+   * {@link fourDSlabAvailable}) — surface-plan.ts derives it from the system's
    * `slabSupported4` (a nonlinear fold set is answered by the bounded
    * midpoint cover, under a finite tiling through the split-plus-cover
-   * composition; only swirl/condensation/lattice refuse), and resets it
-   * true on session end. */
+   * composition; only swirl/condensation/lattice refuse), and the session
+   * resets it to true as it ends. */
   setFourDSlabAvailable(
     available: boolean,
     reason:
@@ -5952,8 +5952,8 @@ export class Ui {
   }
 
   /** Which shape the active surface session actually routed to (see
-   * {@link surfaceSessionKind}) — main.ts sets it once per
-   * surfaceSession.start() branch and resets it to `null` on session end,
+   * {@link surfaceSessionKind}) — the session sets it once as it starts
+   * and resets it to `null` as it ends,
    * mirroring {@link setFourDSlabAvailable}'s own routing-pushed pattern.
    * The checkbox already carries the last state reflected by updateLabels,
    * so the refusal can update immediately; the caller's established refreshUi
@@ -7126,7 +7126,7 @@ export class Ui {
     this.syncPointsViewLayout();
     this.syncEditHints(state, nonFlat);
     // A non-flat system in Surface mode is always the 4D tracer: the session
-    // routes on this same predicate (main.ts's systemPartsAreNonFlat branch),
+    // routes on this same predicate (surface-eligibility.ts asks it too),
     // ahead of the flat-only escape-time and fold/affine paths.
     // Exact glass runs that same session.
     this.fourDSurfaceLive =
@@ -9872,10 +9872,10 @@ export class Ui {
    * legibility lesson: the eye catches leading tokens.
    *
    * `skippable` shows the one-shot "Skip preview" button under the row —
-   * main.ts passes it exactly while a preview is grinding (the phase with a
-   * full render to skip TO): a WebGL preview strip job, or the compute path's
-   * unbudgeted completion pass. The button hides with the row, and settles
-   * never show it (there is nothing after a settle to skip to).
+   * surface-progress.ts sets it exactly while a preview is grinding (the phase
+   * with a full render to skip TO): a WebGL preview strip job, or the compute
+   * path's unbudgeted completion pass. The button hides with the row, and
+   * settles never show it (there is nothing after a settle to skip to).
    */
   setSurfaceProgress(
     progress: {
