@@ -56,7 +56,7 @@ function moved(doc: AppState, dx: number): AppState {
   };
 }
 
-/** The main.ts session door's choice for the fixtures: compute wherever
+/** The session's choice for the fixtures: compute wherever
  * the session runs on it, given availability. */
 function options(
   computeAvailable: boolean,

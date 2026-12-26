@@ -1,8 +1,8 @@
 /**
  * CONTINUOUS-MOTION SURFACE LEG VERDICT: what an inside Surface leg of a
  * timeline block does when it plays, decided by ONE launch admission for
- * the block player (`main.ts`) and the Timeline panel alike, so the panel
- * cannot promise a morph the player then refuses.
+ * the block player (`surface-motion-block.ts`) and the Timeline panel alike,
+ * so the panel cannot promise a morph the player then refuses.
  *
  * {@link surfaceLegLaunch} is the player's launch admission over two
  * documents: no tiling (the lattice camera is session-entry choreography),
@@ -127,7 +127,7 @@ export function isSurfaceLegFrame(
   return "built" in frame;
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 

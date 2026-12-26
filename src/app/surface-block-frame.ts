@@ -1,7 +1,7 @@
 /**
  * A CONTINUOUS-MOTION SURFACE BLOCK'S FRAME: what one in-place swap
  * installs, derived the way the session's entry derives its own. The block
- * player (main.ts) samples a leg through `surface-block-leg.ts`'s
+ * player (surface-motion-block.ts) samples a leg through `surface-block-leg.ts`'s
  * `surfaceBlockLegSystem`, and every sample needs what the entry built for
  * the departure: the DE, the shade wire (one color and orbit-trap
  * coordinate per slot), the material wire, the compute create-target, and
@@ -19,7 +19,7 @@
  * tiled leg in place and plays it classically, because the tiling's
  * resolution and the lattice camera are session-entry choreography.
  *
- * Main.ts's session entry builds its compute targets through
+ * surface-plan.ts builds a session's compute target through
  * {@link surfaceComputeSwapTarget} too, so the target a swap plans and the
  * one the session was created from come from one definition.
  *
@@ -100,9 +100,8 @@ export interface SurfaceBlockSessionDocument {
 }
 
 /**
- * The flags a session entered on this document resolves at entry.
- * flags resolve exactly as main.ts's entries resolve them. The chain twist
- * is not fixed here: each frame reads its own system's.
+ * The flags a session entered on this document resolves at entry. The chain
+ * twist is not fixed here: each frame reads its own system's.
  */
 export function surfaceBlockSessionOf(
   kind: SurfaceBlockKind,

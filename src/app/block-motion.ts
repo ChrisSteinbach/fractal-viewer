@@ -33,6 +33,11 @@ import type { TimelineStep } from "./timeline";
  */
 export const AUTO_ORBIT_RATE = 0.12;
 
+/** How often live playback puts another step of a leg into the render, at most.
+ * Each starts the picture over, so a step per frame of the page would never
+ * show more than a picture's first moment. */
+export const MOTION_BLOCK_LIVE_COMMIT_MS = 150;
+
 /** One stretch of a block's motion: `ms` long, speed moving linearly from
  * `fromSpeed` to `toSpeed` (equal for a hold). */
 export interface MotionSegment {

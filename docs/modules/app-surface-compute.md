@@ -383,7 +383,7 @@ they say more.
   path between. Measured (the sheet's ENTERED): 36 of 39 compute ifs legs
   and 6 of 8 compute ifs4 legs whose program refuses mid-path then hold
   one program; the player enters on
-  compute only (`docs/modules/app-runtime.md`, the block player). The
+  compute only (`surface-motion-block.ts`). The
   compiled-program check is INJECTED, because what a program is belongs
   to its engine (compute: the session plan shape and
   `surfaceComputeSessionShapeMismatch`; WebGL: the tracers' variant
@@ -434,8 +434,8 @@ they say more.
   ONE DEFINITION of the
   compute create-target for the seven swap kinds (`ifs`, `ifs4`, `escape`,
   `escape4`, `bulb`, `menger`, `menger4`): `surfaceComputeSwapTarget` builds a session's own
-  target too (the shape trap's half,
-  `surfaceComputeShapeTrapTarget`, moved here from main.ts), so a block
+  target too (the shape trap's half is
+  `surfaceComputeShapeTrapTarget`), so a block
   cannot plan a target the session was not created from. The session
   record (`surfaceBlockSessionOf`) is the session's own too:
   a descent's floor yields to its balloon, a forward orbit never
@@ -452,10 +452,9 @@ they say more.
   exact about the origin). `surfaceBlockMaterialsRefusal` names a change
   of the wire's compile gates (finish, pattern, optics), which every engine
   compiles in. A lane-only change swaps for free on both. The playback
-  that calls it (main.ts) refuses two more things before a leg launches:
-  any tiling, whose resolution and lattice camera are session-entry
-  choreography, and glass at either end, because the transport backend is
-  a per-geometry admission the session's entry makes. A SET-PATH frame
+  that calls it (`surface-motion-block.ts`) refuses tiling before a leg
+  launches: its resolution and the lattice camera are session-entry
+  choreography. A SET-PATH frame
   passes its `SurfaceBlockShadeBlend`: each keyframe resolves its palette
   over its OWN map count, which one lerped system cannot reproduce, so the
   frame shades each slot from the two keyframes' own colours and trap
@@ -466,25 +465,100 @@ they say more.
   ORIGIN (a 3D ball's centre distance plus its radius; a 4D ball is
   already origin-centred), which prices the set path's neutral fold
   walls.
+- `surface-motion-block.ts` — the player of a timeline's Surface block, 3D and
+  4D, on either engine: the clock of its motion, the legs that morph inside the
+  running session, and the ones that start it anew. Every frame it places the
+  block's view (the orbit camera, and in 4D the rotor and slice through
+  `pushSurface4View`). Between two keyframes it swaps in step after step of the
+  leg (`surfaceBlockLegSystem`) as `surface-block-frame.ts` builds it, through
+  `setSystem` on compute and `scene.retargetSurface*` on WebGL, and with it the
+  look (`surfaceLookMorph`) and the floor/balloon ball
+  (`surfaceLegPlacementBall`): in an export for every frame (in `tickLogic`, so
+  before the frame's force frame), live at the pace below. A union-kind leg
+  that adds or retires a map, or folds at one end only, draws the SET PATH
+  (`surfaceBlockLegPath`): an arriving map grows out of a duplicate, each
+  between-sample is shaded from both keyframes' own palettes, and the walls of a
+  neutral fold are priced from the two end frames' origin bounds, built once and
+  only when a fold needs them. Which leg can morph is `surfaceLegLaunch`'s
+  answer, the one the Timeline panel's verdict gives, asked with this session,
+  its installed wire and its engine; the end frames come from a small
+  `SurfaceLegFrames`, so a leg's arrival is built once and serves as the next
+  leg's departure. The document is the arrival's from the launch on. Before,
+  this was thirty functions and variables of `main()`; old and new played 3,000
+  random timelines the same.
+  ENTERING. The launch prices the set path's program once (one between-sample,
+  through the compute renderer's `systemMismatch` or
+  `scene.surfaceRetargetMismatch`, the tracers' variant predicate). A fold
+  appearing changes it, and that leg ENTERS: the session starts anew ONCE on the
+  path's departure end (`surfaceBlockLegEntryEnd`: the departure's maps carrying
+  the fold at its neutral walls, so the departure's set drawn by the path's
+  program), then swaps in place along the path. What a session draws that starts
+  now is therefore `entryDocument`'s answer, not the document's, until that leg
+  begins, the compute fallback's start included. The block keeps running: at the
+  new session's first frame (`sessionDrew`) it moves onto that session, the
+  leg's clock starts, the motion goes on from where it stood through the wait,
+  the leg's t = 0 swap lands, and the schedule resumes with the leg's morph as
+  its lead (`TimelinePlayer.resume(leadMs)`). An export parks through the
+  hold, so the clip keeps its authored length. It enters only where compute is
+  available, so the entered session traces on compute: the WebGL fold tracer
+  draws the neutral walls far too slowly (MEASURED, RX 7900 XTX, 960x540:
+  sierpinski's entry end settles in 51.5 s on WebGL against the box-folded
+  arrival's 2.5 s, and an export aborts at its capture ceiling; compute 5.4 s
+  against 2.2 s). Without compute the leg dips, logged with that reason: an
+  accepted limit. A map fading from an opacity its keyframe never authored
+  enters the same way (the path writes the solid 1), on WebGL too: it has no
+  such walls. A fold retiring keeps the departure's program until the landing,
+  which installs the fold-free arrival itself: the engine refuses that one swap,
+  and the mid-leg fallback starts anew on the arrival. The block itself starts on
+  its entry keyframe's FIRST FRAME rather than at its resume; the hold for that
+  outlasts the session door's question for a card (`SurfaceSession.opening`).
+  REFUSED. A leg that the launch refuses DIPS THROUGH THE BACKDROP (logged;
+  `leg-dip.ts`, as Flame's does; the motion restarts at the dip's end). An
+  engine refusal mid-leg still starts the session anew on the arrival directly,
+  with no dip: it is rare, and the leg has already morphed partway in Surface.
+  THE LIVE PACE. A swap cancels the picture in flight. So on compute one goes
+  ahead once the last was drawn, no sooner and no later; WebGL waits for that no
+  longer than 150 ms, Flame's throttle. Previews that outlast the throttle used
+  to draw nothing until the leg ended. MEASURED (RX 7900 XTX, 960x540, 3 s legs
+  in Real light): a step every 52 ms on the Menger sponge, where the throttle
+  held it at 164, and 80 ms on the 48 maps of the hyper-Menger, from 207 with the
+  pattern pilot of `surface-block-frame.ts` gone as well.
+  THE GRID. A retarget drops the 3D distance grid; when playback stops with the
+  session still live on the WebGL 3D arm, the block requests one for the system
+  its last swap installed, under the scene's grid ticket (an install or a later
+  retarget voids it, so a stale build never lands). MEASURED on an RX 7900 XTX,
+  with auto-motion off so the camera holds: the settled end of a block against a
+  fresh entry of its arrival keyframe is pixel-identical on compute (4D IFS,
+  escape chain). On the 3D WebGL arm it was 0.35/255 mean while the block left
+  the session gridless, a residual confined to the attractor's micro-detail. With
+  the grid restored (2026-12-10, default preset, two flagged keyframes played
+  live to their end, grid pinned at 64 via `?surfacegridres`), the end matches a
+  same-view re-entry exactly (mean and max |dY| 0); the same run without the
+  restore reads 0.214/255 mean, 0.64% of pixels off by more than 8 levels.
+  `?surfacestate` publishes the block (`motionBlock`: its pose, the last swap's
+  blend and whether that swap installed the document's own system;
+  `motionBlockSwaps`; `motionBlockEntries`, the legs that entered) and the
+  session's number, which `scripts/timeline-motion-block.verify.mjs`'s Surface
+  rows read at every encode.
 - `surface-leg-verdict.ts` — what an inside Surface leg does when it
   plays, decided ONCE for the block player and the Timeline panel, so the
   panel cannot promise a morph the player refuses. `surfaceLegLaunch` is
   the player's launch admission, in its order: no tiling, one shape trap,
   `surface-block-leg.ts`'s rules on the leg's path (the set path where it
   applies), a session that swaps in place on the path's route kind, both
-  end frames (an estimator refusal or authored glass), one material
+  end frames (an estimator refusal), one material
   wire's gates, and on a set path the program check (a change ENTERS on
   compute and refuses on WebGL). A leg into real light also ENTERS when WebGL
   draws its departure, since only WebGPU has that light. What only a live
   session knows is
-  INJECTED: main.ts passes its session, its installed wire and its
-  engine's check; the panel passes the same three made from the departure
+  INJECTED: `surface-motion-block.ts` passes its session, its installed wire
+  and its engine's check; the panel passes the same three made from the departure
   keyframe's own frame (`surfaceLegSessionOf`). Every refusal carries a
   `code` with the fields a reader needs to act on it; `reason` stays the
   console's sentence. `surfaceLegForecast` adds what the player meets
   after the launch, judged by each engine's own comparison
   (`surfaceLegProgramMismatch`): compute plans both frames under the
-  settings main.ts creates a glass-free session with
+  settings `surface-session.ts` creates a glass-free session with
   (`surfaceLegComputeSettings`) and the WebGPU default workgroup-storage
   limit, and compares the plan shapes `setSystem` compares; WebGL
   compares the tracers' system wants through the predicates their
