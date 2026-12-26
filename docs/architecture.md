@@ -536,7 +536,8 @@ stack) and `localStorage`, debounced so slider drags don't thrash. On load the
 hash wins over storage — a pasted link beats the last locally saved document.
 A hash that changes under the running page, by a link pasted into the tab or by
 Back and Forward, makes the browser load nothing: `address-scenes.ts` names the
-scene and `main.ts` loads it like one from the collection.
+scene. `scene-navigation.ts` requests the same undoable load from
+`scene-restore.ts` as the collection uses.
 
 `decodeScene` is the one place that ingests untrusted input (a URL someone
 pastes), so it is a strict, **never-throwing** boundary: it rejects an unknown
@@ -610,7 +611,7 @@ through the explorer. A preset can declare the mode it was authored to
 showcase (`PRESET_RENDER_HINTS` — the "Flame" optgroup's
 Radiolarian/Swirl/Dyed Spiral, and the "Escape-time" group's Mandelboxes,
 Mandelbulbs and cross-family Hybrid Chains),
-which `main.ts` applies when the freshly loaded system's cloud lands,
+which `scene-navigation.ts` applies when the new cloud lands,
 snapping the camera fit first so the flame's frozen projection frames the
 new attractor. Presets, Surprise Me, mutation picks, and random Drift are
 Workflow doors shared across modes, but replacement itself always exits an
