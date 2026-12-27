@@ -142,8 +142,8 @@ describe("FractalScene 3D Surface retarget", () => {
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
     scene.setSurfaceSystem(from, colors, traps);
-    Reflect.set(scene["surface"], "surfacePreviewPxCostMs", 0.02);
-    Reflect.set(scene["surface"], "surfaceFullPxCostMs", 0.5);
+    scene["surface"].costs.observePreview(0.02);
+    scene["surface"].costs.observeFull(0.5, 1);
     Reflect.set(scene, "renderNeeded", false);
     governor.reset.mockClear();
     evidence.reset.mockClear();
@@ -154,9 +154,9 @@ describe("FractalScene 3D Surface retarget", () => {
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
-    expect(Reflect.get(scene["surface"], "surfacePreviewPxCostMs")).toBe(0.02);
+    expect(scene["surface"].costs.previewMs).toBe(0.02);
     // The completed full frame priced a system that is gone.
-    expect(Reflect.get(scene["surface"], "surfaceFullPxCostMs")).toBeNull();
+    expect(scene["surface"].costs.fullMs).toBeNull();
     expect(scene.needsRender).toBe(true);
   });
 
@@ -495,7 +495,7 @@ describe("FractalScene compute Surface retarget", () => {
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
     scene.enterSurfaceComputeSession(from, false, true);
-    Reflect.set(scene["surface"], "surfacePreviewPxCostMs", 0.02);
+    scene["surface"].costs.observePreview(0.02);
     Reflect.set(scene, "renderNeeded", false);
     governor.reset.mockClear();
     evidence.reset.mockClear();
@@ -506,7 +506,7 @@ describe("FractalScene compute Surface retarget", () => {
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
-    expect(Reflect.get(scene["surface"], "surfacePreviewPxCostMs")).toBe(0.02);
+    expect(scene["surface"].costs.previewMs).toBe(0.02);
     expect(scene.needsRender).toBe(true);
   });
 

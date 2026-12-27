@@ -15,7 +15,6 @@ import {
   encodeExposedSurface,
   SURFACE_BYTE_TO_LIGHT,
   SURFACE_OUTPUT_GAMMA,
-  surfaceMeanLight,
 } from "../fractal/surface-exposure";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { subPixelSample } from "./surface-compute";
@@ -132,8 +131,8 @@ export function probeSurfaceProgram(this: SurfaceScene): boolean {
   // preview, still in flight, finished into this one pixel and stretched
   // it over the canvas. The retained image is gone for the same reason.
   this.abandonSurfacePreview();
-  if (this.surfacePresentation?.color === this.surfacePreviewTarget.texture)
-    this.surfacePresentation = null;
+  if (this.display.shown?.color === this.surfacePreviewTarget.texture)
+    this.display.forget();
   sizeTarget(this.surfacePreviewTarget, 1, 1);
   this.setSurfaceFrameUniforms("preview", 1, size.y);
   const target = this.surfacePreviewTarget;
@@ -162,7 +161,7 @@ export function probeSurfaceProgram(this: SurfaceScene): boolean {
 
 /**
  * Open a supersampling sequence over a `width` x `height` frame in
- * {@link surfaceSettleTarget} — the compute arm's supersampling shape
+ * {@link samples.target} — the compute arm's supersampling shape
  * said in strip vocabulary.
  *
  * `samples` PASSES, each a whole-frame strip job through the untouched
@@ -193,75 +192,14 @@ export function beginSurfaceSamples(
   const states = this.activeSurfaceOpacityStates;
   const requested = Math.max(1, Math.floor(samples));
   const total = surfaceOpacityPasses(states.length, requested);
-  this.surfaceSampleTotal = total;
-  this.surfaceSampleJittered = requested > 1;
-  this.surfaceSampleIndex = 0;
-  this.surfaceSampleTaken = 0;
-  this.installSurfaceOpacityState(states, 0);
-  this.surfaceSampleMeanReady = false;
-  this.surfaceSampleWidth = width;
-  this.surfaceSampleHeight = height;
-  if (total <= 1) {
-    // A single-pass caller has no use for either accumulation pair.
-    this.surfaceSampleLight = null;
-    this.surfaceSampleAccum = null;
-    this.surfaceSampleLayerAccum = null;
-    this.surfaceSampleCoc = null;
-    if (
-      this.surfacePresentation?.color === this.surfaceSampleTexture ||
-      this.surfacePresentation?.layer === this.surfaceSampleLayerTexture
-    ) {
-      this.surfacePresentation = null;
-    }
-    this.surfaceSampleTexture?.dispose();
-    this.surfaceSampleTexture = null;
-    this.surfaceSampleLayerTexture?.dispose();
-    this.surfaceSampleLayerTexture = null;
-    return;
-  }
-  const px = width * height;
-  if (this.surfaceSampleAccum?.length === px * 3) {
-    this.surfaceSampleAccum.fill(0);
-  } else {
-    this.surfaceSampleAccum = new Float32Array(px * 3);
-  }
-  if (this.surfaceSampleLayerAccum?.length === px * 3) {
-    this.surfaceSampleLayerAccum.fill(0);
-  } else {
-    this.surfaceSampleLayerAccum = new Float32Array(px * 3);
-  }
-  if (this.surfaceSampleCoc?.length === px) {
-    this.surfaceSampleCoc.fill(255);
-  } else {
-    this.surfaceSampleCoc = new Uint8Array(px);
-    this.surfaceSampleCoc.fill(255);
-  }
-  const tex = this.surfaceSampleTexture;
-  if (!tex || tex.image.width !== width || tex.image.height !== height) {
-    tex?.dispose();
-    const next = new THREE.DataTexture(new Uint8Array(px * 4), width, height);
-    // Linear + clamp like the targets it stands in for — a capture
-    // presents it at export ratio, and a live present at DPR.
-    next.minFilter = THREE.LinearFilter;
-    next.magFilter = THREE.LinearFilter;
-    next.wrapS = THREE.ClampToEdgeWrapping;
-    next.wrapT = THREE.ClampToEdgeWrapping;
-    this.surfaceSampleTexture = next;
-  }
-  const layerTex = this.surfaceSampleLayerTexture;
   if (
-    !layerTex ||
-    layerTex.image.width !== width ||
-    layerTex.image.height !== height
-  ) {
-    layerTex?.dispose();
-    const next = new THREE.DataTexture(new Uint8Array(px * 4), width, height);
-    next.minFilter = THREE.LinearFilter;
-    next.magFilter = THREE.LinearFilter;
-    next.wrapS = THREE.ClampToEdgeWrapping;
-    next.wrapT = THREE.ClampToEdgeWrapping;
-    this.surfaceSampleLayerTexture = next;
-  }
+    total <= 1 ||
+    width !== this.samples.width ||
+    height !== this.samples.height
+  )
+    this.forgetSamplePresentation();
+  this.samples.start(total, requested > 1, width, height);
+  this.installSurfaceOpacityState(states, 0);
 }
 
 /** Point the active tracer at the CURRENT pass's spot inside the pixel
@@ -295,16 +233,16 @@ export function armSurfaceSamplePass(
       this.surfaceComputeParams.lighting,
       {
         ...this.surfaceLightingFrameRuntime,
-        sampleIndex: this.surfaceSampleIndex,
+        sampleIndex: this.samples.index,
       },
     );
   }
   this.installSurfaceOpacityState(
     this.activeSurfaceOpacityStates,
-    this.surfaceSampleIndex,
+    this.samples.index,
   );
   const [sx, sy] = subPixelSample(
-    this.surfaceSampleJittered ? this.surfaceSampleIndex : 0,
+    this.samples.jittered ? this.samples.index : 0,
   );
   const dx = sx - 0.5;
   const dy = sy - 0.5;
@@ -326,7 +264,7 @@ export function armSurfaceSamplePass(
 }
 
 /**
- * Fold the completed pass sitting in {@link surfaceSettleTarget} into the
+ * Fold the completed pass sitting in {@link samples.target} into the
  * running linear-light sum.
  *
  * THE GAMMA DECODE HAPPENS HERE, on the way in, and the re-encode in
@@ -344,37 +282,27 @@ export function armSurfaceSamplePass(
  * cost model never sees it.
  */
 export function foldSurfaceSample(this: SurfaceScene): void {
-  const accum = this.surfaceSampleAccum;
-  const layerAccum = this.surfaceSampleLayerAccum;
-  const coc = this.surfaceSampleCoc;
-  const tex = this.surfaceSampleTexture;
-  const layerTex = this.surfaceSampleLayerTexture;
+  const accum = this.samples.accum;
+  const layerAccum = this.samples.layerAccum;
+  const coc = this.samples.coc;
+  const tex = this.samples.texture;
+  const layerTex = this.samples.layerTexture;
   if (!accum || !layerAccum || !coc || !tex || !layerTex) return;
-  const width = this.surfaceSampleWidth;
-  const height = this.surfaceSampleHeight;
+  const width = this.samples.width;
+  const height = this.samples.height;
   const states = this.activeSurfaceOpacityStates;
-  const state = states[this.surfaceSampleTaken % states.length];
+  const state = states[this.samples.taken % states.length];
   let buf = tex.image.data as Uint8Array;
   let layerBuf = layerTex.image.data as Uint8Array;
   if (states.length > 1) {
-    if (this.surfacePassReadback?.color.length !== buf.length) {
-      this.surfacePassReadback = {
-        color: new Uint8Array(buf.length),
-        layer: new Uint8Array(buf.length),
-      };
-    }
-    buf = this.surfacePassReadback.color;
-    layerBuf = this.surfacePassReadback.layer;
+    const readback = this.samples.passBytes(buf.length);
+    buf = readback.color;
+    layerBuf = readback.layer;
   }
   const t0 = SURFPERF ? performance.now() : 0;
-  const hdr = this.readSurfaceColor(
-    this.surfaceSettleTarget,
-    width,
-    height,
-    buf,
-  );
+  const hdr = this.readSurfaceColor(this.samples.target, width, height, buf);
   this.host.renderer.readRenderTargetPixels(
-    this.surfaceSettleTarget,
+    this.samples.target,
     0,
     0,
     width,
@@ -389,8 +317,8 @@ export function foldSurfaceSample(this: SurfaceScene): void {
   // frame the verifier and blank-frame question care about; passes 1..7
   // only anti-alias it. The decoder rejects any alpha outside the exact
   // miss/exhausted/covered vocabulary rather than guessing.
-  if (this.surfaceSampleTaken === 0) {
-    this.surfaceSettledRayCensus = decodeSurfaceRayCensus(buf, width, height);
+  if (this.samples.taken === 0) {
+    this.samples.recordCensus(decodeSurfaceRayCensus(buf, width, height));
   }
   for (let i = 0, p = 0, a = 0; i < px; i++, p += 4, a += 3) {
     for (let c = 0; c < 3; c++) {
@@ -408,7 +336,7 @@ export function foldSurfaceSample(this: SurfaceScene): void {
     if (state.leads && layerBuf[p] > 0)
       coc[i] = Math.min(coc[i], layerBuf[p + 3]);
   }
-  this.surfaceSampleTaken += 1;
+
   // The texture now holds THIS pass verbatim — which is already the
   // right image to re-present while pass 1 traces over the target
   // (encodeSurfaceSampleMean takes over from two passes on).
@@ -420,22 +348,17 @@ export function foldSurfaceSample(this: SurfaceScene): void {
   // like the mean, and never for a capture: at export scale a second float
   // copy may not fit, so a capture develops its bytes from the sum.
   if (
-    hdr &&
-    !this.surfaceCaptureFlight &&
-    this.surfaceSampleTaken % states.length === 0
-  ) {
-    this.surfaceSampleLight = surfaceMeanLight(
-      accum,
-      states.length / this.surfaceSampleTaken,
-      this.surfaceSampleLight,
-    );
-    this.surfaceLightStale = true;
-  }
+    this.samples.folded(
+      states.length,
+      hdr !== null && !this.surfaceCaptureFlight,
+    )
+  )
+    this.display.lightChanged();
   if (SURFPERF) {
     // The accumulator's whole overhead, the number the host-side-vs-float-
     // target choice was made on: readback + decode, once per PASS.
     console.log(
-      `[surfperf] sample fold ${String(this.surfaceSampleTaken)} ` +
+      `[surfperf] sample fold ${String(this.samples.taken)} ` +
         `${String(width)}x${String(height)} read=${(tRead - t0).toFixed(1)}ms` +
         ` decode=${(performance.now() - tRead).toFixed(1)}ms`,
     );
@@ -462,9 +385,7 @@ export function readSurfaceColor(
     );
     return null;
   }
-  if (this.surfaceHdrReadback?.length !== bytes.length)
-    this.surfaceHdrReadback = new Float32Array(bytes.length);
-  const hdr = this.surfaceHdrReadback;
+  const hdr = this.samples.hdrBytes(bytes.length);
   this.host.renderer.readRenderTargetPixels(target, 0, 0, width, height, hdr);
   for (let i = 0; i < bytes.length; i++)
     bytes[i] = Math.round(255 * Math.max(0, Math.min(1, hdr[i])));
@@ -490,14 +411,14 @@ export function measureSurfaceRayCensus(
     return;
   }
   const buf = new Uint8Array(px * 4);
-  this.readSurfaceColor(this.surfaceSettleTarget, width, height, buf);
-  this.surfaceSettledRayCensus = decodeSurfaceRayCensus(buf, width, height);
+  this.readSurfaceColor(this.samples.target, width, height, buf);
+  this.samples.recordCensus(decodeSurfaceRayCensus(buf, width, height));
 }
 
 /** Exact status census for the current completed settle pass, or null
  * while that pass is absent/in flight. */
 export function surfaceRayCensus(this: SurfaceScene): SurfaceRayCensus | null {
-  return this.surfaceSettledRayCensus;
+  return this.samples.census;
 }
 
 /** Read-and-clear {@link surfaceSettleContextLost}. */
@@ -517,7 +438,7 @@ export function takeSurfaceSettleContextLost(this: SurfaceScene): boolean {
  * document rendered.
  */
 export function surfaceCoveredFraction(this: SurfaceScene): number | null {
-  const census = this.surfaceSettledRayCensus;
+  const census = this.samples.census;
   return census && census.rays > 0 ? census.covered / census.rays : null;
 }
 
@@ -543,29 +464,29 @@ export function encodeSurfaceSampleMean(
   this: SurfaceScene,
   exposure: SurfaceExposure | null = null,
 ): void {
-  const accum = this.surfaceSampleAccum;
-  const layerAccum = this.surfaceSampleLayerAccum;
-  const coc = this.surfaceSampleCoc;
-  const tex = this.surfaceSampleTexture;
-  const layerTex = this.surfaceSampleLayerTexture;
+  const accum = this.samples.accum;
+  const layerAccum = this.samples.layerAccum;
+  const coc = this.samples.coc;
+  const tex = this.samples.texture;
+  const layerTex = this.samples.layerTexture;
   if (
     !accum ||
     !layerAccum ||
     !coc ||
     !tex ||
     !layerTex ||
-    this.surfaceSampleTaken < 2
+    this.samples.taken < 2
   ) {
     return;
   }
   // A faded system has a mean only at the end of a round, where the
   // weights summed so far come to the number of rounds.
   const states = this.activeSurfaceOpacityStates.length;
-  if (this.surfaceSampleTaken % states !== 0) return;
+  if (this.samples.taken % states !== 0) return;
   const buf = tex.image.data as Uint8Array;
   const layerBuf = layerTex.image.data as Uint8Array;
-  if (states > 1) buf.set(this.surfacePassReadback!.color);
-  const inv = states / this.surfaceSampleTaken;
+  if (states > 1) buf.set(this.samples.passReadback!.color);
+  const inv = states / this.samples.taken;
   const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
   if (exposure) encodeExposedSurface(accum, 3, inv, exposure, buf);
   for (let p = 0, a = 0, i = 0; p < buf.length; p += 4, a += 3, i++) {
@@ -602,18 +523,18 @@ export function presentSurfaceSampleImage(
   liveOverride: TraceBackgroundReference | null = null,
   depthOfFieldOverride?: boolean,
 ): boolean {
-  const tex = this.surfaceSampleTexture;
-  if (!tex || this.surfaceSampleTaken < 1 || this.surfaceFirstRoundOpen)
+  const tex = this.samples.texture;
+  if (!tex || this.samples.taken < 1 || this.surfaceFirstRoundOpen)
     return false;
   this.blitSurface(
     tex,
     target,
-    this.surfaceSampleLayerTexture,
-    this.surfaceSettleBackground,
+    this.samples.layerTexture,
+    this.samples.background,
     liveOverride,
     depthOfFieldOverride,
   );
-  this.surfaceSampleMeanReady = true;
+  this.samples.presented();
   return true;
 }
 
@@ -621,7 +542,7 @@ export function presentSurfaceSampleImage(
  * no honest image of it yet. Never true with nothing faded. */
 export function surfaceFirstRoundOpen(this: SurfaceScene): boolean {
   const states = this.activeSurfaceOpacityStates.length;
-  return states > 1 && this.surfaceSampleTaken < states;
+  return states > 1 && this.samples.taken < states;
 }
 
 /** The frames whose mean draws the live session's faded maps. */
@@ -667,12 +588,9 @@ export function beginSurfaceSettle(
   // uniforms, so drop it defensively.
   this.abandonSurfacePreview();
   const size = this.host.renderer.getDrawingBufferSize(DRAW_SIZE);
-  sizeTarget(this.surfaceSettleTarget, size.x, size.y);
-  this.surfaceSettleBackground = this.setSurfaceFrameUniforms(
-    "full",
-    size.y,
-    size.y,
-  );
+  sizeTarget(this.samples.target, size.x, size.y);
+  const background = this.setSurfaceFrameUniforms("full", size.y, size.y);
+  this.samples.prepare(background);
   // Seed for the rows the strips haven't traced yet. "preview" — the
   // normal choreography — upscales the completed preview of THIS pose.
   // "hold" (the previews-off pref) keeps the target's own stale pixels:
@@ -684,24 +602,21 @@ export function beginSurfaceSettle(
   if (seed === "preview") {
     this.blitSurface(
       this.surfacePreviewTarget.texture,
-      this.surfaceSettleTarget,
+      this.samples.target,
       this.surfacePreviewTarget.textures[1],
       this.surfacePreviewBackground,
     );
   } else {
     // With previews disabled there is no coherent same-pose layer to seed
     // from. Start uncovered so a mid-frame background edit remains exact.
-    this.seedSurfaceTarget(
-      this.surfaceSettleTarget,
-      this.surfaceSettleBackground,
-    );
+    this.seedSurfaceTarget(this.samples.target, background);
   }
   // Force the seed — and every frame still queued before it — to
   // COMPLETE before the probe strip runs, so the probe's measurement is
   // the probe alone, not leftover backlog. A 1x1 readback is the one
   // sync a driver cannot fake (see renderSurfaceStrips); on a healthy
   // device this is microseconds.
-  this.host.renderer.setRenderTarget(this.surfaceSettleTarget);
+  this.host.renderer.setRenderTarget(this.samples.target);
   const gl = this.host.renderer.getContext() as WebGL2RenderingContext;
   gl.readBuffer(gl.COLOR_ATTACHMENT1);
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC_PIXEL);
@@ -735,7 +650,7 @@ export function beginSurfaceSettle(
   // the compute engine this arm stands in for). Pass
   // 0 is armed exactly as it always was, below.
   this.beginSurfaceSamples(this.surfaceSettleSamples, size.x, size.y);
-  this.surfaceSettledRayCensus = null;
+  this.samples.recordCensus(null);
   this.surfaceStripJob = this.newStripJob(
     createStripPlanner(size.y, size.x, {
       priorMsPerPx: this.surfaceStripPriorMsPerPx(),
@@ -764,11 +679,13 @@ export function stepSurfaceSettle(this: SurfaceScene): boolean {
   if (!this.surfaceStripJob) return true;
   const result = this.renderSurfaceStrips(SURFACE_STRIP_QUEUE_MS);
   const action = settleAction(result, this);
+  if (action === "lost" || action === "advance") this.surfaceStripJob = null;
   if (action === "lost") {
     // The context died under the settle: no census, no present, no
     // accumulator fold — the target holds nothing this session drew, and
     // a census read from it would publish a false 100% miss. Latched for
     // surface-frames.ts to disclose; the settle sequence ends.
+    this.samples.recordCensus(null);
     this.surfaceSettleContextLost = true;
     return true;
   }
@@ -782,12 +699,12 @@ export function stepSurfaceSettle(this: SurfaceScene): boolean {
     // A faded system has nothing to show before its first round is whole:
     // the canvas keeps the blended preview.
     if (action === "present") {
-      if (this.surfaceSampleIndex === 0 || !this.presentSurfaceSampleImage()) {
+      if (this.samples.index === 0 || !this.presentSurfaceSampleImage()) {
         this.blitSurface(
-          this.surfaceSettleTarget.texture,
+          this.samples.target.texture,
           null,
-          this.surfaceSettleTarget.textures[1],
-          this.surfaceSettleBackground,
+          this.samples.target.textures[1],
+          this.samples.background,
         );
       }
     }
@@ -808,8 +725,8 @@ export function stepSurfaceSettle(this: SurfaceScene): boolean {
  * the target they are writing.
  */
 export function advanceSurfaceSettleSample(this: SurfaceScene): boolean {
-  const target = this.surfaceSettleTarget;
-  if (this.surfaceSampleTotal <= 1) {
+  const target = this.samples.target;
+  if (this.samples.total <= 1) {
     // `?surfacesamples=1` — no accumulator, so the status census has to
     // buy its own readback. One frame, once per settle, on a
     // debug path: the alternative is a blank-frame notice that silently
@@ -819,11 +736,11 @@ export function advanceSurfaceSettleSample(this: SurfaceScene): boolean {
       target.texture,
       null,
       target.textures[1],
-      this.surfaceSettleBackground,
+      this.samples.background,
     );
     return true;
   }
-  const first = this.surfaceSampleIndex === 0;
+  const first = this.samples.index === 0;
   this.foldSurfaceSample();
   this.encodeSurfaceSampleMean();
   if (
@@ -836,15 +753,14 @@ export function advanceSurfaceSettleSample(this: SurfaceScene): boolean {
       target.texture,
       null,
       target.textures[1],
-      this.surfaceSettleBackground,
+      this.samples.background,
     );
   }
-  this.surfaceSampleIndex += 1;
-  if (this.surfaceSampleIndex >= this.surfaceSampleTotal) return true;
+  if (this.samples.advance()) return true;
   if (SURFPERF) {
     console.log(
-      `[surfperf] settle sample ${String(this.surfaceSampleIndex)}/` +
-        `${String(this.surfaceSampleTotal)} armed`,
+      `[surfperf] settle sample ${String(this.samples.index)}/` +
+        `${String(this.samples.total)} armed`,
     );
   }
   this.surfaceStripJob = this.armSurfaceSamplePass(target.width, target.height);
@@ -863,8 +779,8 @@ export function abandonSurfaceSettle(this: SurfaceScene): void {
   // re-armed preview's strips execute behind these exact submissions.
   this.poolStripBacklog(this.surfaceStripJob);
   this.surfaceStripJob = null;
-  this.surfaceFullPxCostMs = null;
-  this.surfaceSettledRayCensus = null;
+  this.costs.invalidatePose();
+  this.samples.recordCensus(null);
 }
 
 /** Whether a settle job is mid-flight (surface-frames.ts steps it). */
@@ -883,11 +799,11 @@ export function presentSettledSurface(this: SurfaceScene): void {
   // left in the target — a re-present has to repaint what the
   // pane is already showing, or a recorder frame of a parked view would
   // be visibly noisier than the view it recorded.
-  if (this.surfaceSampleMeanReady && this.presentSurfaceSampleImage()) return;
+  if (this.samples.meanReady && this.presentSurfaceSampleImage()) return;
   this.blitSurface(
-    this.surfaceSettleTarget.texture,
+    this.samples.target.texture,
     null,
-    this.surfaceSettleTarget.textures[1],
-    this.surfaceSettleBackground,
+    this.samples.target.textures[1],
+    this.samples.background,
   );
 }

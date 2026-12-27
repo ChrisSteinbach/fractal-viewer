@@ -313,6 +313,35 @@ renders the collection thumbnail through the sync drain in 2.5s (main:
 `scripts/capture-export.verify.mjs` is the gate for this behavior;
 `scripts/capture-drain.verify.mjs` is the measurement harness beside it.
 
+## What a save can replace
+
+A centered save with the panel open has a different projection. WebGL
+temporarily swaps the entire sample sequence, including the target, traced
+backdrop, dimensions, opacity pass, jitter, light, mean and census. It can
+drop the live scratch arrays because the save retires the previous job.
+WebGPU swaps the uploaded picture only for synchronous delivery. Its
+color, sidecar, blur, light and outstanding exposure conversion move
+together. Both restore on exceptions, even if allocation fails before
+the first strip or upload fails before PNG encoding. With no inset the
+projection already matches and the saved picture can remain on screen.
+
+The preview and settle drivers alone arm and disarm their jobs. The pump
+reports completion and context loss, including a loss after the final
+submission. A lost settle cannot leave its slot armed or publish a census.
+The fenced backlog still spans both and the two capture drains. The
+preview cost is a system prior. The full cost belongs to one pose and a
+cancelled drain can restore its prior. A retarget retains only the former.
+
+At the start of this split 35 of 86 mutable fields on `SurfaceScene`
+received direct writes from two or more helper files. Afterward 7 of 57
+do. The source-size test counts assignments and increments to `this.field`
+in production `surface-scene-*` files. It excludes mutations inside arrays,
+textures and subordinate objects. The two installation paths still set the
+balloon, focus and ground balls, lighting bound, shape trap and trap activation
+for the one active system. Their inputs and refusal rules differ. The
+seventh field remembers a Real light device failure until compute session
+exit. None of these seven changes as a capture advances a pass.
+
 ## The thumbnail re-presents the settled mean (WebGL arm)
 
 Since the settle supersamples, the pane shows an N-pass mean while the
@@ -918,9 +947,10 @@ external Instance reference no longer exists` and the boot-time double
   fixture's march.
 
 The fix lives in the pump (`pumpStrips`): a lost context aborts the job at
-the top of the call — no further strips, no cost evidence (a dead context's
-timings are garbage in both directions), the job retired
-without publishing an observation. `stepSurfaceSettle` latches the loss,
+entry or after a batch, before the result can reach any caller. A
+synchronous pass can lose the context and reach its final strip in a
+single call. The owner retires the job once under its live or capture
+policy, without publishing a completed frame or its cost. `stepSurfaceSettle` latches the loss,
 skips the census and the present, and `surface-frames.ts` discloses it through
 `showRenderError`; the census readback itself refuses a lost context;
 `drainStripsSync`/`drainStripsAsync` fail the capture ("context-lost"

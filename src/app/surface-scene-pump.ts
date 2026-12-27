@@ -117,8 +117,7 @@ export function setSurfaceFrameUniforms(
     lighting,
     this.surfaceLightingFrameRuntime,
   );
-  this.surfaceLightingBackgroundTexture?.dispose();
-  this.surfaceLightingBackgroundTexture = null;
+  let backdrop: THREE.DataTexture | null = null;
   if (lighting && background.image) {
     const image = background.image;
     const texture = new THREE.DataTexture(
@@ -130,13 +129,11 @@ export function setSurfaceFrameUniforms(
     texture.magFilter = THREE.LinearFilter;
     texture.flipY = true;
     texture.needsUpdate = true;
-    this.surfaceLightingBackgroundTexture = texture;
+    backdrop = texture;
   }
-  u.uCinematicBackground.value =
-    this.surfaceLightingBackgroundTexture ?? this.host.backdropTexture;
-  u.uCinematicBackgroundOn.value = this.surfaceLightingBackgroundTexture
-    ? 1
-    : 0;
+  this.replaceLightingBackground(backdrop);
+  u.uCinematicBackground.value = backdrop ?? this.host.backdropTexture;
+  u.uCinematicBackgroundOn.value = backdrop ? 1 : 0;
   // Derived per frame, never cached: the clamp depends on BOTH the
   // active DE's own full depth and the live governor rung, and the two
   // change independently. A finer rung resolves smaller
@@ -196,7 +193,7 @@ export function setSurfaceFrameUniforms(
  * pumpStrips' doc for the regimes and why fences and readbacks bound
  * every submission where `gl.finish()` could not; the capture drains
  * pump the same way from their own loops, {@link drainStripsSync}).
- * Disarms the job when all pixels are traced.
+ * The caller disarms the settle slot after completion or context loss.
  */
 export function renderSurfaceStrips(
   this: SurfaceScene,
@@ -208,27 +205,19 @@ export function renderSurfaceStrips(
 } {
   const job = this.surfaceStripJob;
   if (!job) return { done: true, present: false, lost: false };
-  const result = this.pumpStrips(job, this.surfaceSettleTarget, queueBudgetMs);
-  // The pump's own gate aborts BEFORE the strips, but a sync-collapse
-  // job completes inside the single pump call that would have caught a
-  // mid-call loss — so the completion path re-checks before publishing
-  // anything (the census readback has its own guard; this keeps the
-  // disclosure latch in step with it).
-  const lost =
-    result.lost ||
-    (this.host.renderer.getContext() as WebGL2RenderingContext).isContextLost();
-  if (lost) {
-    return { ...result, lost: true };
+  const result = this.pumpStrips(job, this.samples.target, queueBudgetMs);
+  if (result.lost) {
+    this.retireStripJob(job, "superseded");
+    return result;
   }
-  const done = result.done;
-  if (done) {
+  if (result.done) {
     this.retireStripJob(job, "completed");
     // The completed settle's whole-frame cost is the capture
     // predictor's best evidence — same tier, same pose;
     // it dies with the pose in abandonSurfaceSettle.
-    this.surfaceFullPxCostMs = job.spentMs / Math.max(1, job.planner.totalPx);
+    this.costs.observeFull(job.spentMs, job.planner.totalPx);
     if (SURFPERF) {
-      const t = this.surfaceSettleTarget;
+      const t = this.samples.target;
       console.log(
         `[surfperf] settle complete ${t.width}x${t.height}` +
           ` spentMs=${job.spentMs.toFixed(1)}` +
@@ -237,7 +226,6 @@ export function renderSurfaceStrips(
           ` calls=${job.stat.calls} presents=${job.stat.presents}`,
       );
     }
-    this.surfaceStripJob = null;
   }
   return result;
 }
@@ -327,14 +315,7 @@ export function pumpStrips(
     // then presents and discloses. Abort instead; the caller owns the
     // user-facing disclosure, and this frame publishes no cost evidence
     // (a dead context's timings are garbage in both directions).
-    this.retireStripJob(job, "superseded");
-    if (this.surfaceStripJob === job) this.surfaceStripJob = null;
-    if (this.surfacePreviewJob === job) this.surfacePreviewJob = null;
-    if (diagnostic) {
-      diagnostic.lastExitReason = "context-lost";
-      diagnostic.lastPumpExitAt = performance.now();
-    }
-    return { done: true, present: false, lost: true };
+    return lostPump(job);
   }
   if (diagnostic) {
     diagnostic.lastPumpAt = performance.now();
@@ -355,6 +336,9 @@ export function pumpStrips(
   if (job.msPerPxEstimate === null && job.inFlight.length === 0) {
     const escaped = this.collapseStripsSync(job, target);
     if (!escaped) {
+      // A synchronous pass can finish inside one pump call. No next
+      // tick would catch a loss during its last draw or readback.
+      if (gl.isContextLost()) return lostPump(job);
       if (diagnostic) {
         diagnostic.lastExitReason = "sync-complete";
         diagnostic.lastPumpExitAt = performance.now();
@@ -509,12 +493,22 @@ export function pumpStrips(
     }
   }
   this.resetScissor(target);
+  if (gl.isContextLost()) return lostPump(job);
   if (diagnostic) diagnostic.lastPumpExitAt = performance.now();
   return {
     done: job.planner.done && job.inFlight.length === 0,
     present,
     lost: false,
   };
+}
+
+/** The owner retires the job once, with its own live or capture policy. */
+function lostPump({ diagnostic }: SurfaceStripJob) {
+  if (diagnostic) {
+    diagnostic.lastExitReason = "context-lost";
+    diagnostic.lastPumpExitAt = performance.now();
+  }
+  return { done: true, present: false, lost: true };
 }
 
 /**
@@ -694,7 +688,7 @@ export function drainStripsSync(
   const gl = this.host.renderer.getContext() as WebGL2RenderingContext;
   for (;;) {
     const pumped = this.pumpStrips(job, target, SURFACE_STRIP_QUEUE_MS);
-    if (pumped.lost || gl.isContextLost()) {
+    if (pumped.lost) {
       // The context died under the synchronous capture: the drain's
       // remaining queuefuls are no-ops and the target is empty. Fail the
       // capture as the spend-ceiling path does (the offline exporter fails

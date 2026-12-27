@@ -65,7 +65,7 @@ export function surfaceLightingStripCap(
 
 export function surfaceStripPriorMsPerPx(this: SurfaceScene): number | null {
   return (
-    this.surfacePreviewPxCostMs ??
+    this.costs.previewMs ??
     (this.surfaceComputeParams?.lighting
       ? this.surfaceLightingWorkFactor() *
         (this.surfaceDeFoldClass
@@ -199,7 +199,7 @@ export function armSurfacePreview(
   // pricing. Rung-invariant only approximately (finer rungs trace
   // deeper), but it only picks a pacing regime — both regimes are
   // correct.
-  let pxCostMs = this.surfacePreviewPxCostMs;
+  let pxCostMs = this.costs.previewMs;
   if (job) {
     this.surfacePreviewJob = null;
     this.retireStripJob(job, "superseded");
@@ -232,7 +232,7 @@ export function armSurfacePreview(
       // HIGH — smaller probes and queues, the safe direction — and the
       // next completed preview overwrites with its whole-frame number.
       pxCostMs = job.spentMs / tracedPx;
-      this.surfacePreviewPxCostMs = pxCostMs;
+      this.costs.observePreview(pxCostMs);
     }
   }
   // uPixelEps derives from the TARGET's height (shading probes match
@@ -436,6 +436,7 @@ export function stepSurfacePreviewPass(
     // stop here; the settle path owns the user-facing disclosure (see
     // stepSurfaceSettle).
     this.surfacePreviewJob = null;
+    this.retireStripJob(job, "superseded");
     return "done";
   }
   if (done) {
@@ -446,14 +447,15 @@ export function stepSurfacePreviewPass(
     // probe prediction (beginSurfaceSettle) so ITS first strip can
     // fence-pace instead of blocking for seconds on the devices this
     // matters for.
-    this.surfacePreviewPxCostMs = job.spentMs / Math.max(1, width * height);
+    const measured = job.spentMs / Math.max(1, width * height);
+    this.costs.observePreview(measured);
     this.surfacePreviewPassesMs += job.spentMs;
     if (this.surfacePreviewStates.length > 1 && !this.mixSurfacePreviewPass()) {
       this.surfacePreviewPass += 1;
       this.surfacePreviewJob = this.newSurfacePreviewJob(
         width,
         height,
-        this.surfacePreviewPxCostMs,
+        this.costs.previewMs,
       );
       return "next-pass";
     }
@@ -462,7 +464,7 @@ export function stepSurfacePreviewPass(
       console.log(
         `[surfperf] preview complete ${String(width)}x${String(height)}` +
           ` spentMs=${job.spentMs.toFixed(1)}` +
-          ` pxCost=${this.surfacePreviewPxCostMs.toFixed(4)}` +
+          ` pxCost=${measured.toFixed(4)}` +
           ` worstSeen=${job.planner.observedWorstMsPerPx.toFixed(3)}` +
           // The two-term cost model, so a field run can tell a
           // fixed-cost-dominated frame from an expensive one: an
@@ -540,15 +542,14 @@ export function surfaceRenderProgress(this: SurfaceScene): {
     // Coverage spans the WHOLE sequence, so the row's percentage stays
     // monotone across the passes instead of resetting to 0% eight times
     // (the compute arm's `done`/`total` convention).
-    const samples = this.surfaceSampleTotal;
+    const samples = this.samples.total;
     return {
       phase: "settle",
       fraction:
-        (this.surfaceSampleIndex + stripJobCoverage(settle)) /
-        Math.max(1, samples),
+        (this.samples.index + stripJobCoverage(settle)) / Math.max(1, samples),
       // Passes that only blend opacity states smooth no edges.
-      sample: this.surfaceSampleJittered
-        ? Math.min(samples, this.surfaceSampleIndex + 1)
+      sample: this.samples.jittered
+        ? Math.min(samples, this.samples.index + 1)
         : 1,
       samples,
     };
@@ -567,19 +568,15 @@ export function surfaceStripDiagnostics(
   const backlog = this.surfaceStripBacklog;
   return {
     nowMs,
-    sampleIndex: this.surfaceSampleIndex,
-    sampleTotal: this.surfaceSampleTotal,
+    sampleIndex: this.samples.index,
+    sampleTotal: this.samples.total,
     captureFlight: this.surfaceCaptureFlight,
     preview: stripJobSnapshot(
       this.surfacePreviewJob,
       this.surfacePreviewTarget,
       nowMs,
     ),
-    settle: stripJobSnapshot(
-      this.surfaceStripJob,
-      this.surfaceSettleTarget,
-      nowMs,
-    ),
+    settle: stripJobSnapshot(this.surfaceStripJob, this.samples.target, nowMs),
     backlog: backlog
       ? {
           count: backlog.entries.length,

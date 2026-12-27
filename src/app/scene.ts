@@ -284,7 +284,7 @@ export class FractalScene {
    * frame, never a re-trace: `renderNeeded` is the trace's dirty bit there. */
   private repaintOverlay(): void {
     if (this.surface.surfaceDisplayActive)
-      this.surface.surfaceCompositePending = true;
+      this.surface.display.requestRepaint();
     else this.renderNeeded = true;
   }
 

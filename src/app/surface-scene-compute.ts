@@ -90,7 +90,7 @@ export function enterSurfaceComputeSession(
   this.surfaceComputeGroundPlane = groundPlane;
   this.placeSurfaceComputeSystem(de, tiling);
   this.resetSurfaceComputePreviews(surfaceDescentCostWeight(de));
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   // A previous strip session's pooled fences must not linger into (or
   // past) a compute session — the strip machinery never arms here, so
   // nothing would ever adopt them.
@@ -138,7 +138,7 @@ export function enterSurfaceComputeForwardSession(
   this.surfaceComputeGroundPlane = groundPlane;
   this.placeSurfaceComputeForward(maxDepth, ballRadius);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -204,7 +204,7 @@ export function enterSurfaceCompute4Session(
   this.surfaceComputeGroundPlane = groundPlane;
   this.placeSurfaceComputeSystem4(de);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -234,7 +234,7 @@ export function enterSurfaceComputeEscape4Session(
   this.surfaceComputeGroundPlane = groundPlane;
   this.placeSurfaceComputeForward(ESCAPE_TIME_ITERATIONS, ballRadius);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -430,7 +430,7 @@ export function enterSurfaceComputeSphereInversionSession(
   this.surfaceComputeGroundPlane = groundPlane;
   this.installSurfaceDepth(depth, null);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -469,7 +469,7 @@ export function enterSurfaceComputeMengerSession(
   this.surfaceComputeGroundPlane = groundPlane;
   this.installSurfaceDepth(depth, null);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -516,7 +516,7 @@ export function enterSurfaceComputeSphairahedronSession(
   this.surfaceComputeGroundPlane = groundPlane;
   this.installSurfaceDepth(depth, null);
   this.resetSurfaceComputePreviews();
-  this.surfacePreviewPxCostMs = null;
+  this.costs.resetPreview();
   this.flushStripBacklog();
 }
 
@@ -547,16 +547,8 @@ export function exitSurfaceComputeSession(this: SurfaceScene): void {
   this.surfaceComputeBalloon = false;
   this.surfaceComputeRayCap = Number.POSITIVE_INFINITY;
   this.surfaceComputeFitNoted = false;
-  this.surfaceComputeTexture?.dispose();
-  this.surfaceComputeTexture = null;
-  this.surfaceComputeLayerTexture?.dispose();
-  this.surfaceComputeLayerTexture = null;
-  this.surfaceComputeBackground = null;
-  this.surfaceComputeMetadataInSourceAlpha = false;
-  this.surfaceComputeBlurOwed = 1;
-  this.surfaceComputeLight = null;
-  this.surfaceComputeBytesOwed = false;
-  this.releaseSurfaceLightTexture();
+  this.computePicture.dispose();
+  this.display.releaseLight();
 }
 
 export function surfaceComputeSessionActive(this: SurfaceScene): boolean {

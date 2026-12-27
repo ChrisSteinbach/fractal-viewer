@@ -55,7 +55,6 @@ import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
 import type { SurfaceDE } from "../fractal/surface-de";
 import {
-  boundSurfaceLight,
   resolveSurfaceExposure,
   surfaceExposuresEqual,
 } from "../fractal/surface-exposure";
@@ -125,8 +124,7 @@ export function setSurfaceSystem(
   // rung must absorb what is known up front (the same number marks the
   // fold class, in placeSurfaceSystem).
   this.surfacePreviewGovernor.reset(surfaceDescentCostWeight(de));
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.stripEvidence.reset();
   // A new DE is a new cost class: a predecessor system's pooled fences
   // must not seed this evidence chain (the fence pool declines
@@ -346,7 +344,7 @@ export function retargetedSurfaceSystem(this: SurfaceScene): void {
   this.host.renderNeeded = true;
   this.surfaceGridEpoch++;
   this.dropSurfaceGridTexture();
-  this.surfaceFullPxCostMs = null;
+  this.costs.invalidatePose();
 }
 
 /**
@@ -429,8 +427,7 @@ export function setEscapeSystem(
   // The escape loop is phone-cheap (~30 branchless folds per eval):
   // the plain anchor entry is right, and so is the legacy strip probe.
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.stripEvidence.reset();
   this.flushStripBacklog();
 }
@@ -468,8 +465,7 @@ export function setSphereInversionSystem(
   this.applySurfaceGroundPlane();
   this.installSurfaceDepth(tables.depth, null);
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.surfaceDeFoldClass = false;
   this.stripEvidence.reset();
   this.flushStripBacklog();
@@ -526,8 +522,7 @@ export function setBulbSystem(
   // against 1.04, bulb-de.ts's measured verdict), so the plain anchor
   // entry and the legacy strip probe are right here too.
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.stripEvidence.reset();
   this.flushStripBacklog();
 }
@@ -585,8 +580,7 @@ export function setMengerSystem(
   // Bounded work per eval (a carve chain, no orbit) — the plain anchor
   // entry and the legacy strip probe are right here too.
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.stripEvidence.reset();
   this.flushStripBacklog();
 }
@@ -635,8 +629,7 @@ export function setSphairahedronSystem(
   // Bounded work per eval (the pass-restart scan, the baked cap) — the
   // plain anchor entry and the legacy strip probe are right here too.
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.surfaceDeFoldClass = false;
   this.stripEvidence.reset();
   this.flushStripBacklog();
@@ -1005,8 +998,7 @@ export function setSurfaceSystem4(
   this.surfaceQuad.material = this.surfaceMaterial4;
   this.placeSurfaceSystem4(de);
   this.surfacePreviewGovernor.reset();
-  this.surfacePreviewPxCostMs = null;
-  this.surfaceFullPxCostMs = null;
+  this.costs.reset();
   this.stripEvidence.reset();
   this.flushStripBacklog();
 }
@@ -1136,7 +1128,7 @@ export function setSurfaceParams(
   }
   const lit = params.lighting !== undefined;
   fitSurfaceTarget(this.surfacePreviewTarget, lit);
-  fitSurfaceTarget(this.surfaceSettleTarget, lit);
+  fitSurfaceTarget(this.samples.target, lit);
   // Both tracers share the one SurfaceParams document — push to both so
   // whichever the next session activates is already current.
   for (const material of [this.surfaceMaterial, this.surfaceMaterial4]) {
@@ -1211,13 +1203,13 @@ export function setSurfaceDepthOfField(this: SurfaceScene, on: boolean): void {
   this.surfaceDepthOfField = on;
   if (this.surfaceDisplayActive && this.surfaceRealLightShown > 0)
     this.host.renderNeeded = true;
-  const presentation = this.surfacePresentation;
+  const presentation = this.display.shown;
   if (
     this.surfaceDisplayActive &&
     presentation !== null &&
     (presentation.layer !== null || presentation.metadataInSourceAlpha)
   ) {
-    this.surfaceCompositePending = true;
+    this.display.requestRepaint();
   }
 }
 
@@ -1232,9 +1224,9 @@ export function setSurfaceExposure(
   if (surfaceExposuresEqual(this.surfaceExposure, exposure)) return;
   this.surfaceExposure = exposure;
   if (!this.surfaceDisplayActive) return;
-  const shown = this.surfacePresentation;
+  const shown = this.display.shown;
   if (shown !== null && this.surfaceLightOf(shown.color) !== null) {
-    this.surfaceCompositePending = true;
+    this.display.requestRepaint();
   } else {
     this.host.renderNeeded = true;
   }
@@ -1253,51 +1245,9 @@ export function surfaceLightOf(
   this: SurfaceScene,
   picture: THREE.Texture,
 ): SurfaceLight | THREE.Texture | null {
-  if (picture === this.surfaceComputeTexture) return this.surfaceComputeLight;
-  if (picture === this.surfaceSampleTexture) return this.surfaceSampleLight;
+  if (picture === this.computePicture.texture) return this.computePicture.light;
+  if (picture === this.samples.texture) return this.samples.light;
   return picture.type === THREE.FloatType ? picture : null;
-}
-
-/** The GPU copy of `light`, uploaded only when its content changed. */
-export function uploadSurfaceLight(
-  this: SurfaceScene,
-  light: SurfaceLight,
-  width: number,
-  height: number,
-): THREE.DataTexture {
-  const type =
-    light instanceof Float32Array ? THREE.FloatType : THREE.HalfFloatType;
-  let tex = this.surfaceLightTexture;
-  if (
-    !tex ||
-    tex.type !== type ||
-    tex.image.width !== width ||
-    tex.image.height !== height
-  ) {
-    tex?.dispose();
-    tex = new THREE.DataTexture(light, width, height, THREE.RGBAFormat, type);
-    // Half floats filter linearly on every WebGL2 device, where 32-bit ones
-    // need an extension; previews stretch over the canvas like the bytes.
-    tex.internalFormat = "RGBA16F";
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    this.surfaceLightTexture = tex;
-    this.surfaceLightStale = true;
-  }
-  if (this.surfaceLightStale || tex.image.data !== light) {
-    if (light instanceof Float32Array) boundSurfaceLight(light);
-    tex.image.data = light;
-    tex.needsUpdate = true;
-    this.surfaceLightStale = false;
-  }
-  return tex;
-}
-
-export function releaseSurfaceLightTexture(this: SurfaceScene): void {
-  this.surfaceLightTexture?.dispose();
-  this.surfaceLightTexture = null;
 }
 
 export function setSurfaceSettleSamples(
