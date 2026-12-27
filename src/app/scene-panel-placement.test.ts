@@ -22,13 +22,16 @@ function bareScene(fields: Record<string, unknown>): FractalScene {
     rightInsetPx: 0,
     pointsViewLayout: "single",
     surfaceLightGuidesVisible: false,
-    backdropSource: null,
     renderNeeded: false,
     paintVeil: () => undefined,
   };
   for (const [name, value] of Object.entries({ ...defaults, ...fields })) {
     Reflect.set(
-      name in scene["surface"] ? scene["surface"] : scene,
+      /^(flame|backdrop|_backdrop)/.test(name)
+        ? scene["picture"]
+        : name in scene["surface"]
+          ? scene["surface"]
+          : scene,
       name,
       value,
     );
@@ -137,8 +140,8 @@ describe("a Collection thumbnail beside an open panel", () => {
     const scene = bareScene({
       renderer: { domElement: frame },
       flameCanvas: frame,
-      backdrop: { top: [0, 0, 0], bottom: [0, 0, 0] },
-      backdropShape: "linear",
+      _backdrop: { top: [0, 0, 0], bottom: [0, 0, 0] },
+      _backdropShape: "linear",
       ...fields,
     });
     scene.setRightInset(PANEL);
