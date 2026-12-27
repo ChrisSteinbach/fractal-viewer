@@ -22,7 +22,8 @@ import {
   type PresetView,
 } from "../fractal/presets";
 import { presetCameraPose, presetFourDPose } from "./preset-view";
-import { presetLoadState } from "./preset-load";
+import type { RandomSystem } from "../fractal/random-system";
+import { presetLoadState, rolledSystemState } from "./preset-load";
 export interface NavigationDeps {
   state: () => AppState;
   replace: (next: AppState) => void;
@@ -43,7 +44,8 @@ export interface NavigationDeps {
   goOnWithoutPicture: () => void;
   stopShows: (opts: { notify: boolean }) => void;
   editSession: Pick<EditSession, "flush" | "undo" | "redo">;
-  applyEdit: (fn: () => void, how: "always") => void;
+  random: () => RandomSystem;
+  applyEdit: (fn: () => void, how: "always", morphMs?: number) => void;
   loadSceneSnapshot: (scene: SceneSnapshot) => Promise<boolean>;
   copyToClipboard: (text: string) => Promise<boolean>;
   baseUrl: () => string;
@@ -209,12 +211,29 @@ export function createSceneNavigation(app: NavigationDeps) {
     });
   }
 
+  /** Surprise Me and Drift share a replacement checkpoint. Drift supplies
+   * the duration for its own leg, while manual replacement ends the show. */
+  function roll(morphMs?: number) {
+    switchRenderMode("points");
+    applyEdit(
+      () => app.replace(rolledSystemState(app.state(), app.random())),
+      "always",
+      morphMs,
+    );
+  }
+
   const handlers: Pick<
     UiHandlers,
-    "onCopyLink" | "onLinkRendererToggle" | "onPreset" | "onRedo" | "onUndo"
+    | "onCopyLink"
+    | "onLinkRendererToggle"
+    | "onPreset"
+    | "onSurprise"
+    | "onRedo"
+    | "onUndo"
   > = {
     onUndo: () => editSession.undo(),
     onRedo: () => editSession.redo(),
+    onSurprise: () => roll(),
     onPreset: (preset) => {
       switchRenderMode("points");
       applyEdit(() => {
@@ -253,6 +272,7 @@ export function createSceneNavigation(app: NavigationDeps) {
   };
   return {
     handlers,
+    roll,
     applyPresetView,
     enterLoadedRenderMode,
     follow,

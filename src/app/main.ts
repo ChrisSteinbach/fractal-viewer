@@ -129,7 +129,6 @@ import { glowExposure } from "./exposure";
 import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
 import { defaultFinalTransform } from "../fractal/presets";
-import { clearCompositionBlocks } from "./preset-load";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
 import {
@@ -198,7 +197,6 @@ import { AdaptiveResolution } from "./resolution-governor";
 import {
   addTransform,
   DEFAULT_BALLOON_RADIUS,
-  DEFAULT_SYMMETRY_TWIST,
   initialState,
   MIN_BALLOON_RADIUS,
   removeTransform,
@@ -216,11 +214,7 @@ import {
   setFogTint,
   setPositionAxisColors,
   setShapeTrap,
-  setSymmetryPlane,
-  setSymmetryOrder,
-  setSymmetryTwist,
   setSphairahedron,
-  setTransforms,
   setTransformEmitter,
   systemIsNonFlat,
   displayedIsNonFlat,
@@ -1224,7 +1218,7 @@ async function main(): Promise<void> {
     rendering: () =>
       state.renderMode !== "points" &&
       !renderProgress.finished(state.renderMode),
-    roll: rollSurpriseSystem,
+    roll: (ms) => navigation.roll(ms),
     load: (scene, ms, mode) => {
       editSession.beginEdit("replace");
       applyDecodedSnapshot({
@@ -3458,6 +3452,7 @@ async function main(): Promise<void> {
   window.addEventListener("pagehide", () => editSession.flush());
 
   const navigation = createSceneNavigation({
+    random: () => randomSystem(Math.random),
     state: () => state,
     replace: (next) => {
       state = next;
@@ -3585,7 +3580,7 @@ async function main(): Promise<void> {
     clearPendingTransformEdits();
     // Notify: every ordinary document edit (add/remove transform,
     // preset load, Surprise Me, toggles) flows through here. The show's own
-    // roll (drift-playback.ts → rollSurpriseSystem) takes this exact path
+    // roll (drift-playback.ts → navigation.roll) takes this exact path
     // too, but under the policy's own-leg guard the stop no-ops before the
     // toast — only a genuine user edit actually stops (and announces)
     // anything.
@@ -3618,41 +3613,6 @@ async function main(): Promise<void> {
     }
     guides.refresh();
     refreshUi();
-  }
-
-  /**
-   * Roll a fresh random system into the document — the shared body of the
-   * Surprise Me button and a drift leg: the same quality-gated roll
-   * (random-system.ts), the same "replace" undo checkpoint and camera
-   * auto-fit (via applyEdit "always"), differing only in `morphMs` — a
-   * drift leg glides at DRIFT_MORPH_MS where a button press keeps the
-   * snappier click-feedback default.
-   */
-  function rollSurpriseSystem(morphMs?: number): void {
-    switchRenderMode("points");
-    applyEdit(
-      () => {
-        const sys = randomSystem(Math.random);
-        // The roll's quality gate probed the bare system, so nothing left
-        // over from the previous one may ride into it. random-system rolls
-        // only a lens and a kaleidoscope, both installed below.
-        state = clearCompositionBlocks(setTransforms(state, sys.transforms));
-        state = setFinalTransform(state, sys.finalTransform);
-        // regenerate() (via applyEdit "always") reads state.symmetry for
-        // both the point cloud and the flame worker's restart payload, and
-        // refreshUi() syncs the slider/plane controls.
-        if (sys.symmetry) {
-          state = setSymmetryOrder(state, sys.symmetry.order);
-          state = setSymmetryPlane(state, sys.symmetry.plane);
-          state = setSymmetryTwist(
-            state,
-            sys.symmetry.twist ?? DEFAULT_SYMMETRY_TWIST,
-          );
-        }
-      },
-      "always",
-      morphMs,
-    );
   }
 
   // The one place control-spec.ts's declared effects meet the app's real
@@ -3933,10 +3893,6 @@ async function main(): Promise<void> {
       }, "auto");
     },
     ...xaos.handlers,
-    // A manual press is a manual replace-load, so applyEdit (inside) also
-    // ends a running drift show — the show's own legs take the same path
-    // with a longer morph.
-    onSurprise: () => rollSurpriseSystem(),
     ...evolutionLab.handlers,
     onDriftToggle: () => drift.toggle(),
     // The generic scalar pipeline: view guard → undo checkpoint +
