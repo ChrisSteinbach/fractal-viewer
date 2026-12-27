@@ -1002,6 +1002,24 @@ export function renderColorInputs(state: AppState): RenderColorInputs {
 /** Which cached Points color path an authored edit changes. Each method is a
  * cheap no-op outside its own dimension, so `"both"` safely handles the one
  * shared ramp selection. */
+/** Shared capabilities of the scalar and whole-value color controls. */
+export type ColorEffects = Pick<
+  ControlEffects,
+  | "postFlame"
+  | "postVoxel"
+  | "recolor"
+  | "applyFourDColor"
+  | "trackAutoBackground"
+  | "restartSurfaceRender"
+  | "restartFlameRender"
+  | "applyBackground"
+> & {
+  scene: Pick<
+    ControlSceneEffects,
+    "setBalloonPalette" | "setSurfaceColorLUT" | "setFogTint" | "setBalloonTint"
+  >;
+};
+
 type PointsColorEffect = "flat" | "fourD" | "both" | "none";
 
 /**
@@ -1009,12 +1027,12 @@ type PointsColorEffect = "flat" | "fourD" | "both" | "none";
  * cached Points color buffers current, atomically stages both workers (their
  * handlers own effective-legacy restart decisions), optionally refreshes the
  * Surface height/radius LUT, and preserves the ramp palette's backdrop link.
- * Bespoke axis/custom editors call this same function from main.ts so they
+ * Bespoke axis/custom editors call this same function from color-editor.ts so they
  * cannot drift from the table-driven scalar controls.
  */
 export function applyRenderColorInputEffects(
   state: AppState,
-  fx: ControlEffects,
+  fx: ColorEffects,
   options: {
     readonly points?: PointsColorEffect;
     readonly surfaceRamp?: boolean;
@@ -1045,7 +1063,7 @@ export function applyRenderColorInputEffects(
  * that override instead of causing a duplicate accumulation restart. */
 export function applyPrimaryCustomPaletteEffects(
   state: AppState,
-  fx: ControlEffects,
+  fx: ColorEffects,
 ): void {
   const palette = resolvePalette(CUSTOM_PALETTE_ID, state.customPalette);
   if (state.flame.paletteId === CUSTOM_PALETTE_ID)
@@ -1079,12 +1097,14 @@ export function applyPrimaryCustomPaletteEffects(
  * Points/Solid update live, Flame owns its accumulation restart inside the
  * worker command, and Surface re-enters its progressive session.
  *
- * Exported for the bespoke balloon Custom editor in main.ts, whose stop-list
+ * Exported for the bespoke balloon Custom editor in color-editor.ts, whose stop-list
  * callback uses the same effect as the one scalar palette select.
  */
 export function applyBalloonPaletteEffects(
   state: AppState,
-  fx: ControlEffects,
+  fx: ColorEffects,
+  // An exact Glass session also uses Surface. The editor knows which is live.
+  surfaceActive = state.renderMode === "surface",
 ): void {
   if (!state.balloonEcho) return;
 
@@ -1095,15 +1115,14 @@ export function applyBalloonPaletteEffects(
         ? { type: "setBalloonPalette" }
         : { type: "setBalloonPalette", palette },
     );
-  }
-  if (state.renderMode === "surface") fx.restartSurfaceRender();
+  } else if (surfaceActive) fx.restartSurfaceRender();
 }
 
 /** Install the document choice in the persistent Points/Solid/Surface scene.
  * Also used when enabling a palette authored while Balloon was off. */
 function applyBalloonPaletteToScene(
   state: AppState,
-  fx: ControlEffects,
+  fx: ColorEffects,
 ): ReturnType<typeof resolveBalloonPalette> {
   const palette = resolveBalloonPalette(state);
   fx.scene.setBalloonPalette(

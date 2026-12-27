@@ -1,3 +1,4 @@
+import { createColorEditor } from "./color-editor";
 import { createTransformEdits } from "./transform-edits";
 import { createMapEditor } from "./map-editor";
 import { createSceneBackdrop } from "./scene-backdrop";
@@ -122,11 +123,7 @@ import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
-import {
-  buildPaletteLUT,
-  CUSTOM_PALETTE_ID,
-  resolvePalette,
-} from "../fractal/palette";
+import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import { mulberry32 } from "../fractal/rng";
 import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
@@ -191,14 +188,8 @@ import {
   selectTransform,
   setBalloonEcho,
   setBalloonRadius,
-  setBalloonTint,
-  setBalloonCustomPalette,
-  setCustomPalette,
   setPanelOpen,
   setSurfaceFocus,
-  setBackgroundCustom,
-  setFogTint,
-  setPositionAxisColors,
   setShapeTrap,
   setSphairahedron,
   systemIsNonFlat,
@@ -207,11 +198,7 @@ import {
   RENDERER_NAMES,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
-import {
-  applyPrimaryCustomPaletteEffects,
-  applyRenderColorInputEffects,
-  applyScalarControl,
-} from "./control-spec";
+import { applyScalarControl } from "./control-spec";
 import type { ControlEffects } from "./control-spec";
 import {
   decodeScene,
@@ -3774,117 +3761,13 @@ async function main(): Promise<void> {
       // centre-density refusal without a new worker event.
       ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
     },
-    // The gradient editor is a bespoke widget like the transform
-    // sliders, not a table-driven scalar: its value is a whole ramp. Same
-    // pipeline shape as onScalarControl — undo checkpoint + debounced save,
-    // reducer, label sync, then the render-worker forward — except the
-    // forward goes to whichever render(s) currently select the custom
-    // palette (each post is a no-op while that worker is inactive). A drag
-    // on an Adjust slider or inside a color picker fires a burst of input
-    // events; beginEdit
-    // coalesces them into one undo step exactly like a slider drag, and the
-    // worker's setPalette restart re-accumulates the preview live. The live
-    // point cloud's height/radius ramps can select the custom gradient too
-    // — a recolor over the cached run, never a regenerate.
-    onCustomPalette: (ramp) => {
-      // Notify: a gradient-editor edit, same bucket as any other
-      // document edit.
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setCustomPalette(state, ramp);
-      ui.updateLabels(state);
-      applyPrimaryCustomPaletteEffects(state, controlEffects);
-    },
-    // Balloon Custom is an entirely separate authored slot. Its rendering
-    // effects mirror the shared selection: Points/Solid/Surface receive the
-    // balloon-only scene LUT, Flame restarts because echo RGB is baked into
-    // accumulation. Editing a dormant ramp or editing while Balloon is off
-    // changes only the document, doing no renderer work.
-    onBalloonCustomPalette: (ramp) => {
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setBalloonCustomPalette(state, ramp);
-      ui.updateLabels(state);
-      if (!state.balloonEcho || state.balloonPaletteId !== CUSTOM_PALETTE_ID) {
-        return;
-      }
-      syncBalloonPaletteToScene();
-      const palette = resolveBalloonPalette(state);
-      if (state.renderMode === "flame") {
-        flameSession.post({
-          type: "setBalloonPalette",
-          ...(palette ? { palette } : {}),
-        });
-      } else if (surfaceActive()) {
-        controlEffects.restartSurfaceRender();
-      }
-    },
-    // The axis-color pickers are a bespoke widget like the gradient
-    // editor: undo checkpoint + debounced save, reducer, label sync, then a
-    // recolor over the cached run — never a regenerate — plus the same atomic
-    // worker staging as every scalar Color control. Solid legacy coloring
-    // re-accumulates in place; Flame/4D and nonlegacy primary palettes retain
-    // the value dormantly without discarding work.
-    onPositionAxisColors: (colors) => {
-      // Notify: an axis-color-picker edit, same bucket as any other document
-      // edit.
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setPositionAxisColors(state, colors);
-      ui.updateLabels(state);
-      applyRenderColorInputEffects(state, controlEffects, {
-        points:
-          state.colorMode === "position" && state.fourDColor === "position"
-            ? "both"
-            : state.colorMode === "position"
-              ? "flat"
-              : state.fourDColor === "position"
-                ? "fourD"
-                : "none",
-      });
-    },
-    // Custom backdrop pickers: the same shape as the axis colors above — one
-    // undo checkpoint per drag burst (beginEdit coalesces), then an instant
-    // push to every renderer. No worker forward: the backdrop is composited
-    // scene-side in every mode.
-    onBackgroundCustom: (custom) => {
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setBackgroundCustom(state, custom);
-      ui.updateLabels(state);
-      applyBackgroundNow();
-    },
-    // Fog tint color: the color half of the atmosphere pair, the same shape
-    // as the backdrop pickers above — one undo checkpoint per drag burst,
-    // then an instant push to every renderer fog reaches. The strength half
-    // rides the table-driven onScalarControl pipeline instead
-    // (control-spec.ts's fogTintStrength entry).
-    onFogTint: (hex) => {
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setFogTint(state, hex);
-      ui.updateLabels(state);
-      scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
-    },
-    // Balloon tint color: the color half of the balloon tint pair, mirroring
-    // onFogTint just above exactly — one undo checkpoint per drag burst, then
-    // an instant push to every renderer Balloon reaches. The strength half
-    // rides the table-driven onScalarControl pipeline instead (control-spec's
-    // one shared balloon-tint entry).
-    onBalloonTint: (hex) => {
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setBalloonTint(state, hex);
-      ui.updateLabels(state);
-      scene.setBalloonTint(
-        hexToRgb01(state.balloonTint),
-        state.balloonTintStrength,
-      );
-      // Flame bakes the echo color into sumRGB, so the shared color picker
-      // must restart an active accumulation just like the Flame section's
-      // tint-strength slider. Points/Solid/Surface remain cheap live pushes.
-      if (state.renderMode === "flame") controlEffects.restartFlameRender();
-    },
+    ...createColorEditor({
+      ...documentEditor,
+      effects: controlEffects,
+      surfaceActive,
+      stopShows: () => stopShows({ notify: true }),
+      beginEdit: () => editSession.beginEdit(),
+    }),
     onRegenerate: () => regenerate(),
     onWatchBuild: showcase.watch,
     // "Inflate": animate the balloon's radius from a crumpled near-center

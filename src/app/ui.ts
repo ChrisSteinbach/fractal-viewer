@@ -1,3 +1,5 @@
+import { ColorPanel } from "./color-panel";
+import type { ColorHandlers } from "./color-editor";
 import {
   ShapeComposerPanel,
   AUTHORED_SHAPE_LABELS,
@@ -29,21 +31,9 @@ import {
   fourDColorModeUsesGamma,
   fourDColorModeUsesRampPalette,
   fourDColorNeedsAttribute,
-  LEGACY_POSITION_AXIS_COLORS,
   transformColors,
 } from "../fractal/color";
-import type { PositionAxisColors } from "../fractal/color";
-import {
-  CUSTOM_PALETTE_ID,
-  hexToRgb,
-  resolvePalette,
-  rgbToHex,
-} from "../fractal/palette";
-import type {
-  CustomPalette,
-  PaletteSelection,
-  RampPalette,
-} from "../fractal/palette";
+import type { PaletteSelection } from "../fractal/palette";
 import { VARIATION_TYPES } from "../fractal/types";
 import {
   buildVariationPicker,
@@ -184,11 +174,7 @@ import type {
   PointsAxisProjection,
   PointsViewLayout,
 } from "./points-view-layout";
-import { resolveBackground } from "./background";
-import { backgroundStopLabels } from "../fractal/background-shape";
-import type { BackgroundGradient } from "./background";
 import {
-  DEFAULT_FLAME_PALETTE,
   RENDER_MODES,
   RENDERER_NAMES,
   MAX_W_ANGLE,
@@ -199,7 +185,6 @@ import {
   MIN_W_POSITION,
   MIN_W_SCALE,
   MIN_W_SHEAR,
-  resolveBalloonPalette,
   displayedIsNonFlat,
   sceneFloorsDiffer,
 } from "./state";
@@ -248,7 +233,6 @@ import {
   type SurfaceSessionKind,
 } from "./panel-applicability";
 import { deriveLegend } from "./legend-spec";
-import { RampEditor } from "./ramp-editor";
 import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
 import {
   MOBILE_BREAKPOINT,
@@ -403,7 +387,8 @@ export type ClipExportStatus =
   | { phase: "saved"; partial: boolean; frames: number; fileName: string }
   | { phase: "failed"; message: string };
 
-export interface UiHandlers extends XaosHandlers, ScheduleHandlers {
+export interface UiHandlers
+  extends XaosHandlers, ScheduleHandlers, ColorHandlers {
   onAdd: () => void;
   /** Add and select a new transform carrying the chosen built-in shape. */
   onAddEmitter: (kind: BundledEmitterKind | "custom") => void;
@@ -752,36 +737,6 @@ export interface UiHandlers extends XaosHandlers, ScheduleHandlers {
    * crumpled ball out to its rest size, turning the echo on first if it
    * wasn't already. */
   onBalloonInflate: () => void;
-  /** The ramp editor changed the shared custom palette — `ramp` is the
-   * whole new ramp, ready for `setCustomPalette`. */
-  onCustomPalette: (ramp: RampPalette) => void;
-  /** The Balloon ramp editor changed its independent ramp. This must never
-   * route through {@link onCustomPalette}: the primary and balloon Custom
-   * slots are separate document content. */
-  onBalloonCustomPalette: (ramp: RampPalette) => void;
-  /** The position mode's axis-color pickers changed — `colors` is the full
-   * x/y/z triple as parsed from the three inputs; the Reset button sends the
-   * exact legacy identity (the reducer normalizes it to absent). */
-  onPositionAxisColors: (colors: PositionAxisColors) => void;
-  /** The custom backdrop's top/bottom pickers changed — `custom` is the
-   * full stop pair as parsed from the two inputs, ready for
-   * `setBackgroundCustom`. Only reachable while the Background select sits
-   * on Custom (the row is hidden otherwise). */
-  onBackgroundCustom: (custom: BackgroundGradient) => void;
-  /** The fog tint color picker changed — `hex` is the input's raw
-   * `#rrggbb` value, ready for `setFogTint` (the reducer, not this
-   * callback, is the validation boundary). The strength half of the pair
-   * is table-driven (see control-spec.ts's `fogTintStrength` entry); this
-   * callback only carries the bespoke color picker, like
-   * `onBackgroundCustom` above. */
-  onFogTint: (hex: string) => void;
-  /** A balloon tint color picker changed — `hex` is the input's raw
-   * `#rrggbb` value, ready for `setBalloonTint` (the reducer, not this
-   * callback, is the validation boundary). ONE handler serves the Points,
-   * Flame, Solid, and Surface pickers — one state field seen from four render modes,
-   * exactly like `onFogTint` above. The strength half of the pair is
-   * table-driven by each panel's scalar entry in control-spec.ts. */
-  onBalloonTint: (hex: string) => void;
 }
 
 /**
@@ -807,19 +762,6 @@ interface TransformButtonOptions {
 /** Axis labels for the three rows in every editor group. */
 const AXES = ["X", "Y", "Z"] as const;
 
-/** The rows that edit the shared `customPalette` slot (Balloon's own row is
- * separate). */
-const CUSTOM_PALETTE_EDITOR_KINDS = [
-  "background",
-  "flame",
-  "solid",
-  "solidRamp",
-  "surface",
-  "ramp",
-  "glassRamp",
-  "glassOrbit",
-] as const;
-type CustomPaletteEditorKind = (typeof CUSTOM_PALETTE_EDITOR_KINDS)[number];
 const SURFACE_FLOOR_BALLOON_REASON =
   "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
 /** The Floor section's per-view timing line (docs/panel-ia.md, Floor). */
@@ -3423,17 +3365,9 @@ export class Ui {
    * with balloonRadiusRow (state.balloonEcho) — see the row toggles in
    * updateLabels. */
   private readonly balloonTintRow: HTMLElement;
-  private readonly balloonTintColorInput: HTMLInputElement;
   private readonly colorGammaRow: HTMLElement;
   private readonly rampPaletteRow: HTMLElement;
-  private readonly positionColorsRow: HTMLElement;
   private readonly colorDimensionalRefusal: HTMLElement;
-  private readonly positionAxisInputs: {
-    x: HTMLInputElement;
-    y: HTMLInputElement;
-    z: HTMLInputElement;
-  };
-  private readonly positionColorsResetBtn: HTMLElement;
   /** Solid-local presentation of the authored color definition. The
    * dimensional selector always leads its renderer-owned Scene color section;
    * these references gate the dependent orbit/ramp/position branches. */
@@ -3441,14 +3375,7 @@ export class Ui {
   private readonly solidFourDColorRow: HTMLElement;
   private readonly solidOrbitPaletteRow: HTMLElement;
   private readonly solidRampPaletteRow: HTMLElement;
-  private readonly solidPositionColorsRow: HTMLElement;
   private readonly solidColorGammaRow: HTMLElement;
-  private readonly solidPositionAxisInputs: {
-    x: HTMLInputElement;
-    y: HTMLInputElement;
-    z: HTMLInputElement;
-  };
-  private readonly solidPositionColorsResetBtn: HTMLElement;
   /** The gradient-shape row is inert for the per-pixel flame backdrop and
    * hides while that image source is selected. Its authored state remains in
    * AppState and returns when a gradient mode is selected again. */
@@ -3456,28 +3383,11 @@ export class Ui {
   /** The generated Flame backdrop's own palette row. Unlike the gradient
    * shape, it shows only while the image-backed mode is selected. */
   private readonly backgroundFlamePaletteRow: HTMLElement;
-  private readonly backgroundCustomRow: HTMLElement;
-  private readonly backgroundInputs: {
-    top: HTMLInputElement;
-    bottom: HTMLInputElement;
-  };
-  /** The custom stops' name spans and wrapping labels — renamed and
-   * reordered by shape (backgroundStopLabels). */
-  private readonly backgroundStopInputs: HTMLElement;
-  private readonly backgroundStopNames: {
-    top: HTMLElement;
-    bottom: HTMLElement;
-  };
-  private readonly backgroundStopLabelEls: {
-    top: HTMLElement;
-    bottom: HTMLElement;
-  };
   /** The Fog/Tint pair stays visible as authored Look state. These references
    * let {@link syncFogRows} disable density and tint independently: a Points
    * Balloon consumes density even when the main cloud has no fog pass, but it
    * never consumes fog tint. The scalar sliders remain table-driven. */
   private readonly fogSlider: HTMLInputElement;
-  private readonly fogTintColorInput: HTMLInputElement;
   private readonly fogTintStrengthInput: HTMLInputElement;
   private readonly fogNote: HTMLElement;
   /** Space tiling is shared authored Scene / Look state. Its editor remains
@@ -3928,23 +3838,7 @@ export class Ui {
     }
   >();
 
-  /** The ramp editor rows shown under the background/flame/solid/
-   * solid-ramp/surface/ramp palette `<select>`s once set to Custom: the
-   * row's strip plus one {@link RampEditor}. All six read/write the SAME
-   * shared `AppState.customPalette` slot (see
-   * {@link syncCustomPaletteEditors}) — only which row is visible differs,
-   * keyed on that palette select's own paletteId (background/flame/solid/
-   * surface) or `rampPaletteId` (solid-ramp/ramp). */
-  private readonly customPaletteEditors: Record<
-    CustomPaletteEditorKind,
-    { row: HTMLElement; editor: RampEditor }
-  >;
-
-  /** The Balloon's one Custom editor, backed by its independent slot. */
-  private readonly balloonCustomPaletteEditor: {
-    row: HTMLElement;
-    editor: RampEditor;
-  };
+  private readonly colors: ColorPanel;
 
   /** Per-mode fallback for the accordion when the previously open section is
    * no longer applicable after a renderer switch. A still-visible open
@@ -4296,47 +4190,17 @@ export class Ui {
     this.balloonRadiusRow = this.byId("balloonRadiusRow");
     this.balloonInflateButton = this.byId("balloonInflateButton");
     this.balloonTintRow = this.byId("balloonTintRow");
-    this.balloonTintColorInput = this.byId("balloonTintColor");
     this.colorGammaRow = this.byId("colorGammaRow");
     this.rampPaletteRow = this.byId("rampPaletteRow");
-    this.positionColorsRow = this.byId("positionColorsRow");
     this.colorDimensionalRefusal = this.byId("colorDimensionalRefusal");
-    this.positionAxisInputs = {
-      x: this.byId("positionAxisX"),
-      y: this.byId("positionAxisY"),
-      z: this.byId("positionAxisZ"),
-    };
-    this.positionColorsResetBtn = this.byId("positionColorsReset");
     this.solidColorModeRow = this.byId("solidColorModeRow");
     this.solidFourDColorRow = this.byId("solidFourDColorRow");
     this.solidOrbitPaletteRow = this.byId("solidOrbitPaletteRow");
     this.solidRampPaletteRow = this.byId("solidRampPaletteRow");
-    this.solidPositionColorsRow = this.byId("solidPositionColorsRow");
     this.solidColorGammaRow = this.byId("solidColorGammaRow");
-    this.solidPositionAxisInputs = {
-      x: this.byId("solidPositionAxisX"),
-      y: this.byId("solidPositionAxisY"),
-      z: this.byId("solidPositionAxisZ"),
-    };
-    this.solidPositionColorsResetBtn = this.byId("solidPositionColorsReset");
     this.backgroundShapeRow = this.byId("backgroundShapeRow");
     this.backgroundFlamePaletteRow = this.byId("backgroundFlamePaletteRow");
-    this.backgroundCustomRow = this.byId("backgroundCustomRow");
-    this.backgroundInputs = {
-      top: this.byId("backgroundTop"),
-      bottom: this.byId("backgroundBottom"),
-    };
-    this.backgroundStopInputs = this.byId("backgroundStopInputs");
-    this.backgroundStopNames = {
-      top: this.byId("backgroundTopName"),
-      bottom: this.byId("backgroundBottomName"),
-    };
-    this.backgroundStopLabelEls = {
-      top: this.byId("backgroundTopLabel"),
-      bottom: this.byId("backgroundBottomLabel"),
-    };
     this.fogSlider = this.byId("fogSlider");
-    this.fogTintColorInput = this.byId("fogTintColor");
     this.fogTintStrengthInput = this.byId("fogTintStrength");
     this.fogNote = this.byId("fogNote");
     this.tilingControls = this.byId("tilingControls");
@@ -4419,7 +4283,7 @@ export class Ui {
         this.setScalarDisabled(id, disabled);
       },
       setRampDisabled: (kind, disabled) => {
-        this.customPaletteEditors[kind].editor.setDisabled(disabled);
+        this.colors.setRampDisabled(kind, disabled);
       },
     });
     this.formula = new FormulaPanel(doc, (id, disabled) => {
@@ -4774,20 +4638,7 @@ export class Ui {
       throw new Error("Missing #tilingClip option authored");
     }
     this.tilingAuthoredClipOption = tilingAuthoredClipOption;
-    this.customPaletteEditors = {
-      background: this.mountRampEditor("background"),
-      flame: this.mountRampEditor("flame"),
-      solid: this.mountRampEditor("solid"),
-      solidRamp: this.mountRampEditor("solidRamp"),
-      surface: this.mountRampEditor("surface"),
-      ramp: this.mountRampEditor("ramp", "colorTimingHint"),
-      glassRamp: this.mountRampEditor("glassRamp", "glassColorHint"),
-      glassOrbit: this.mountRampEditor("glassOrbit", "glassColorHint"),
-    };
-    this.balloonCustomPaletteEditor = this.mountRampEditor(
-      "balloon",
-      "balloonTimingHint balloonNote",
-    );
+    this.colors = new ColorPanel(doc, (id) => this.byId(id));
 
     // Panel accordion: the sections are exclusive-open <details
     // name="panel-section"> groups, so the browser owns which one is open
@@ -4997,31 +4848,6 @@ export class Ui {
     });
     control.setValue(options.value);
     return control;
-  }
-
-  /** Read the three axis-color pickers as a PositionAxisColors, or null if any
-   * fails to parse (can't happen for a real <input type="color">, whose
-   * value is always a well-formed `#rrggbb`). */
-  private readPositionAxisColors(inputs: {
-    readonly x: HTMLInputElement;
-    readonly y: HTMLInputElement;
-    readonly z: HTMLInputElement;
-  }): PositionAxisColors | null {
-    const x = hexToRgb(inputs.x.value);
-    const y = hexToRgb(inputs.y.value);
-    const z = hexToRgb(inputs.z.value);
-    if (!x || !y || !z) return null;
-    return { x, y, z };
-  }
-
-  /** Read the two backdrop pickers as a BackgroundGradient, or null if
-   * either fails to parse — the readPositionAxisColors contract, one row
-   * over. */
-  private readBackgroundCustom(): BackgroundGradient | null {
-    const top = hexToRgb(this.backgroundInputs.top.value);
-    const bottom = hexToRgb(this.backgroundInputs.bottom.value);
-    if (!top || !bottom) return null;
-    return { top, bottom };
   }
 
   surfaceLightingEditorOpen(): boolean {
@@ -5482,48 +5308,7 @@ export class Ui {
         this.fourDSliceRelColorToggle.checked,
       ),
     );
-    // Position axis colors: three pickers report as one triple — the app
-    // state is the triple, so a drag in any one picker re-reads all three,
-    // so the whole triple is reported together.
-    for (const { row, inputs, reset } of [
-      {
-        row: this.positionColorsRow,
-        inputs: this.positionAxisInputs,
-        reset: this.positionColorsResetBtn,
-      },
-      {
-        row: this.solidPositionColorsRow,
-        inputs: this.solidPositionAxisInputs,
-        reset: this.solidPositionColorsResetBtn,
-      },
-    ]) {
-      row.addEventListener("input", () => {
-        const colors = this.readPositionAxisColors(inputs);
-        if (colors) handlers.onPositionAxisColors(colors);
-      });
-      reset.addEventListener("click", () =>
-        handlers.onPositionAxisColors(LEGACY_POSITION_AXIS_COLORS),
-      );
-    }
-    // Custom backdrop stops: two pickers report as one pair — the app state
-    // is the pair, so a drag in either re-reads both, exactly like the
-    // position axis row just above.
-    this.backgroundCustomRow.addEventListener("input", () => {
-      const custom = this.readBackgroundCustom();
-      if (custom) handlers.onBackgroundCustom(custom);
-    });
-    // Fog tint color: bound to the single picker itself, not the row —
-    // unlike the pair above, there is no sibling input to jointly
-    // re-read, and the row also hosts the table-driven strength slider,
-    // whose own "input" events must not re-trigger this handler.
-    this.fogTintColorInput.addEventListener("input", () => {
-      handlers.onFogTint(this.fogTintColorInput.value);
-    });
-    // The shared Balloon row hosts a bespoke color picker beside the
-    // table-driven strength slider, so bind to the picker rather than the row.
-    this.balloonTintColorInput.addEventListener("input", () => {
-      handlers.onBalloonTint(this.balloonTintColorInput.value);
-    });
+    this.colors.bind(handlers);
   }
 
   /** Reflect a 4D slice state in the panel controls — how a restored
@@ -5801,7 +5586,7 @@ export class Ui {
     const balloonHorizon = points && state.balloonEcho;
 
     this.setScalarDisabled("fogSlider", !mainFog && !balloonHorizon);
-    this.fogTintColorInput.disabled = !mainFog;
+    this.colors.setFogDisabled(!mainFog);
     this.setScalarDisabled("fogTintStrength", !mainFog);
 
     let reason = "";
@@ -5872,7 +5657,7 @@ export class Ui {
       !refused && !heldLattice && !heldSphereInversion,
     );
 
-    this.balloonCustomPaletteEditor.editor.setDisabled(refused);
+    this.colors.setRampDisabled("balloon", refused);
   }
 
   /** The scene floor's one section (state.ts's SceneFloor). It shows among
@@ -6781,8 +6566,7 @@ export class Ui {
       }
       if (spec.label && label) label.textContent = spec.label.text(state);
     }
-    this.syncCustomPaletteEditors(state);
-    this.syncBalloonCustomPaletteEditor(state);
+    this.colors.syncRamps(state);
     this.surfaceLightingControls.sync(state, panelContext);
     this.applyMaterialDisclosure();
     const realLight = this.surfaceLightingControls.real;
@@ -7077,22 +6861,6 @@ export class Ui {
       "colorGammaSlider",
       nonFlat && !activeSurfaceRamp && !activeFourDGamma,
     );
-    // The axis pickers only mean anything for the position mode (and never
-    // while non-flat it stays visible-disabled to disclose the retained
-    // authored dependency rather than vanishing with its parent.
-    this.positionColorsRow.classList.toggle(
-      "hidden",
-      state.colorMode !== "position" &&
-        !(nonFlat && state.fourDColor === "position"),
-    );
-    const positionColorsActive = nonFlat
-      ? state.fourDColor === "position"
-      : state.colorMode === "position";
-    for (const input of Object.values(this.positionAxisInputs)) {
-      input.disabled = nonFlat && !positionColorsActive;
-    }
-    (this.positionColorsResetBtn as HTMLButtonElement).disabled =
-      nonFlat && !positionColorsActive;
     // Solid starts with the same dimensional selector as Points. Its one
     // additional Orbit palette option reveals the palette branch; ordinary
     // modes use the same ramp/position/contrast dependency gates as Points.
@@ -7119,27 +6887,7 @@ export class Ui {
       "hidden",
       !solidColorModeActive || !solidUsesGamma,
     );
-    const solidUsesPosition = nonFlat
-      ? state.fourDColor === "position"
-      : state.colorMode === "position";
-    this.solidPositionColorsRow.classList.toggle(
-      "hidden",
-      !solidColorModeActive || !solidUsesPosition,
-    );
-    // Sync the pickers to state — only write on change, like
-    // syncCustomPaletteEditors' recolor path, so a mid-drag picker isn't
-    // clobbered by its own input event's resulting state update.
-    const axes = state.positionAxisColors ?? LEGACY_POSITION_AXIS_COLORS;
-    for (const axis of ["x", "y", "z"] as const) {
-      const hex = rgbToHex(axes[axis]);
-      for (const inputs of [
-        this.positionAxisInputs,
-        this.solidPositionAxisInputs,
-      ]) {
-        const input = inputs[axis];
-        if (input.value !== hex) input.value = hex;
-      }
-    }
+    this.colors.syncPickers(state, nonFlat, solidColorModeActive);
     // The gradient shape has no meaning for the Flame backdrop's per-pixel
     // image. Hide the row while that mode is selected without clearing its
     // authored value — switching back restores the same shape.
@@ -7161,44 +6909,6 @@ export class Ui {
       this.scalarSelect("background").options,
     ).find((option) => option.value === "flame");
     if (flameOption) flameOption.disabled = blockPresent;
-    // The custom backdrop pickers: shown only while the Background select
-    // sits on Custom (therefore hidden for Flame too); synced to the resolved
-    // stops with the same only-write-on-change guard as the axis pickers above.
-    this.backgroundCustomRow.classList.toggle(
-      "hidden",
-      state.background.mode !== "custom",
-    );
-    // Radial puts `bottom` at the centre: name and order the stops in the
-    // shape's terms, moving nodes only when the order actually changes.
-    const stopLabels = backgroundStopLabels(state.background.shape ?? "linear");
-    for (const stop of ["top", "bottom"] as const) {
-      const name = this.backgroundStopNames[stop];
-      if (name.textContent !== stopLabels[stop]) {
-        name.textContent = stopLabels[stop];
-      }
-    }
-    const firstStop = this.backgroundStopLabelEls[stopLabels.order[0]];
-    if (this.backgroundStopInputs.firstElementChild !== firstStop) {
-      this.backgroundStopInputs.prepend(firstStop);
-    }
-    const backdrop = resolveBackground(state.background);
-    for (const stop of ["top", "bottom"] as const) {
-      const hex = rgbToHex(backdrop[stop]);
-      const input = this.backgroundInputs[stop];
-      if (input.value !== hex) input.value = hex;
-    }
-    // The fog tint picker: synced the same only-write-on-change way as the
-    // backdrop pickers just above — state already holds the hex string
-    // directly (no rgbToHex conversion needed), so a gallery load or undo
-    // moves the swatch instead of leaving it stale.
-    if (this.fogTintColorInput.value !== state.fogTint) {
-      this.fogTintColorInput.value = state.fogTint;
-    }
-    // The shared Balloon tint picker follows document loads and undo without
-    // mode-specific mirrors.
-    if (this.balloonTintColorInput.value !== state.balloonTint) {
-      this.balloonTintColorInput.value = state.balloonTint;
-    }
     // Accordion applicability/restore runs after every section-level gate
     // above. Close anything now hidden, even when applicability changed
     // without a mode switch; a hidden section must never remain open. On a
@@ -7382,91 +7092,6 @@ export class Ui {
     );
     // Last, after every owner above has synced its own availability.
     this.applySphereInversionDormancy();
-  }
-
-  /** Build one Custom palette row's {@link RampEditor} into its
-   * `…CustomPaletteEditor` mount. Every control is described by the row's
-   * scope disclosure plus `extraDescribedBy` (the section's timing hint).
-   * The Balloon instance reports through its own callback, never the
-   * shared one. */
-  private mountRampEditor(
-    kind: CustomPaletteEditorKind | "balloon",
-    extraDescribedBy = "",
-  ): { row: HTMLElement; editor: RampEditor } {
-    const p = `${kind}CustomPalette`;
-    const disclosure = this.byId(`${p}Disclosure`).id;
-    const balloon = kind === "balloon";
-    const editor = new RampEditor({
-      doc: this.doc,
-      mount: this.byId(`${p}Editor`),
-      strip: this.byId(`${p}Strip`),
-      idPrefix: p,
-      describedBy: balloon
-        ? `${extraDescribedBy} ${disclosure}`.trim()
-        : `${disclosure} ${extraDescribedBy}`.trim(),
-      labelPrefix: balloon ? "Balloon " : "",
-      onChange: (ramp) =>
-        balloon
-          ? this.handlers?.onBalloonCustomPalette(ramp)
-          : this.handlers?.onCustomPalette(ramp),
-    });
-    return { row: this.byId(`${p}Row`), editor };
-  }
-
-  /**
-   * Sync the background/flame/solid/solid-ramp/surface/ramp ramp editors to
-   * `state.customPalette`, called from {@link updateLabels} right after the
-   * table-driven scalar sync loop. The background editor shows only while
-   * the Flame backdrop owns a Custom palette; flame/solid rows show only
-   * while their OWN render's palette select is on {@link CUSTOM_PALETTE_ID};
-   * the surface and two ramp rows additionally sit INSIDE a gated container
-   * (`#surfacePaletteRow`, hidden unless the surface colorSource samples the
-   * user palette; `#rampPaletteRow`, the active Points/4D ramp-mode gate or
-   * an active Surface Height/Radius override), so {@link updateLabels}'
-   * container gating composes on top of the isCustom gating handled here.
-   * All six edit the same shared slot (see `state.ts`'s
-   * `AppState.customPalette`), so switching which one is "custom" never
-   * loses an in-progress edit.
-   */
-  private syncCustomPaletteEditors(state: AppState): void {
-    const paletteIdByKind: Record<CustomPaletteEditorKind, PaletteSelection> = {
-      background: state.background.flamePaletteId ?? DEFAULT_FLAME_PALETTE,
-      flame: state.flame.paletteId,
-      solid: state.solid.paletteId,
-      solidRamp: state.rampPaletteId,
-      surface: state.surface.paletteId,
-      ramp: state.rampPaletteId,
-      glassRamp: state.rampPaletteId,
-      glassOrbit: state.surface.paletteId,
-    };
-    for (const kind of CUSTOM_PALETTE_EDITOR_KINDS) {
-      const { row, editor } = this.customPaletteEditors[kind];
-      const isCustom =
-        paletteIdByKind[kind] === CUSTOM_PALETTE_ID &&
-        (kind !== "background" || state.background.mode === "flame");
-      row.classList.toggle("hidden", !isCustom);
-      if (!isCustom) continue;
-      // Safe: resolvePalette returns a CustomPalette or RampPalette (never a
-      // bare FlamePaletteId) when the selection is CUSTOM_PALETTE_ID.
-      editor.sync(
-        resolvePalette(CUSTOM_PALETTE_ID, state.customPalette) as
-          CustomPalette | RampPalette,
-      );
-    }
-  }
-
-  /**
-   * Sync the Balloon-only ramp editor. Its visibility follows only the
-   * shared palette selection — never `balloonEcho` — so a Custom look can be
-   * authored while the Balloon is off.
-   */
-  private syncBalloonCustomPaletteEditor(state: AppState): void {
-    const isCustom = state.balloonPaletteId === CUSTOM_PALETTE_ID;
-    const { row, editor } = this.balloonCustomPaletteEditor;
-    row.classList.toggle("hidden", !isCustom);
-    if (!isCustom) return;
-    // The selection check above excludes resolveBalloonPalette's null arm.
-    editor.sync(resolveBalloonPalette(state) as CustomPalette | RampPalette);
   }
 
   setPointCount(
