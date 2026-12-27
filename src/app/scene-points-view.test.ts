@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from "three";
+import { sceneWithSurface } from "./scene-surface.fixture";
 import { FractalScene } from "./scene";
 
 function fourViewScene(): {
@@ -25,7 +26,7 @@ function fourViewScene(): {
   }>;
   backdropQuad: { render: ReturnType<typeof vi.fn> };
 } {
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const domElement = document.createElement("canvas");
   const renderer = {
     setScissorTest: vi.fn(),

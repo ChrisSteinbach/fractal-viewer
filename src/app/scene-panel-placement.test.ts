@@ -21,7 +21,6 @@ function bareScene(fields: Record<string, unknown>): FractalScene {
     viewportHeight: HEIGHT,
     rightInsetPx: 0,
     pointsViewLayout: "single",
-    surfaceLightGuidesVisible: false,
     renderNeeded: false,
     paintVeil: () => undefined,
   };

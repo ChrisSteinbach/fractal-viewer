@@ -29,7 +29,7 @@ they say more.
 - `scene.ts` — Three.js wrapper (scene, camera, renderer, point cloud, guide
   boxes, fog). The private `SurfaceScene` owns the tracer, strip jobs, retained
   pictures and capture state for both dimensions. See `app-surface-webgl.md`.
-  Three.js stays in this file, `solid-scene.ts`, `picture-scene.ts`, `surface-scene*.ts`, `interactions.ts`,
+  Three.js stays in this file, `solid-scene.ts`, `picture-scene.ts`, `guide-scene.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
   Captures:
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export
@@ -108,6 +108,10 @@ they say more.
   it: the compute frame spec at assembly, and the tracers through the
   balloon and floor re-applies a placement itself makes. Pinned by
   `scene-surface-retarget.test.ts`, each guarantee mutation-checked.
+- `guide-scene.ts` owns the grid, axes, map boxes, subject guides, replay
+  highlights and the projected scaffold. Each scaffold reads the cloud's
+  center and rotor on a pose change. Light markers draw in a separate pass
+  and stay out of captures. Changing one reuses the traced Surface frame.
 - `guides.ts` — what Points draws around the cloud while Show guides is on: the
   grid and axes, a box for each map in the flat view, a sphairahedron's spheres
   and walls (`subject-guides.ts`), and the wireframe of a 4D polytope
