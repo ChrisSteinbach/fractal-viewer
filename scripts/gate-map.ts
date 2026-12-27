@@ -70,6 +70,8 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/build-showcase.ts",
   "src/app/points-cloud.ts",
   "src/app/points-generation.ts",
+  "src/app/live-camera.ts",
+  "src/app/live-view.ts",
   "src/app/panel-inset.ts",
   "src/app/render-progress.ts",
   "src/app/scene-assets.ts",

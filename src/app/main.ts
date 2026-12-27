@@ -1,3 +1,5 @@
+import { createLiveView } from "./live-view";
+import { createLiveCamera } from "./live-camera";
 import { createPointsGeneration, rollSeed } from "./points-generation";
 import { createPointsCloud } from "./points-cloud";
 import { createColorEditor } from "./color-editor";
@@ -16,11 +18,9 @@ import { createXaosEditor } from "./xaos-editor";
 import { createSceneNavigation } from "./scene-navigation";
 import { GlassCompute } from "./glass-compute";
 import { glassCoreZoom } from "../fractal/glass-core";
-import { symmetryIsNonFlat, toTransform4 } from "../fractal/affine4";
-import { wSupport } from "./rotor4";
+import { symmetryIsNonFlat } from "../fractal/affine4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
-import { AUTO_ORBIT_RATE } from "./block-motion";
 import { AppClock } from "./app-clock";
 import { BlockViews } from "./block-views";
 import { DriftPlayback } from "./drift-playback";
@@ -29,7 +29,6 @@ import { RenderProgress } from "./render-progress";
 import { TimelinePlayback } from "./timeline-playback";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
-import type { FourDPose } from "./four-d-view";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { isLatticeTilingSpec } from "../fractal/tiling";
@@ -78,7 +77,6 @@ import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
 import type { FlameBalloonEcho } from "../fractal/flame";
-import type { FlameWorkerCommand } from "./flame-worker-core";
 import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
@@ -107,20 +105,11 @@ import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
-import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
+import { buildPaletteLUT } from "../fractal/palette";
 import { mulberry32 } from "../fractal/rng";
 import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
-import {
-  BOOT_CAMERA_POSITION,
-  DEFAULT_CAMERA_FOV,
-  MAX_DEEP_ZOOM_SURFACE_DEPTH,
-  OrbitCamera,
-  clampCameraFov,
-  normalizeRoll,
-  type CameraPose,
-} from "./orbit";
-import { FOUR_D_SLICE_WIDTH } from "./points-look";
+import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
 import { pointsPicture } from "./points-picture";
 import { FractalScene } from "./scene";
 import { attachInteractions } from "./interactions";
@@ -191,15 +180,11 @@ import {
   toSnapshot,
 } from "./persist";
 import type { SceneSnapshot } from "./persist";
-import {
-  loadViewerPrefs,
-  resolveAutoMotion,
-  updateViewerPrefs,
-} from "./viewer-prefs";
+import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
 import { encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
-import type { Bounds, Transform, Vec3, Vec4 } from "../fractal/types";
+import type { Transform, Vec3 } from "../fractal/types";
 import { ballFramingBounds, CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
@@ -725,7 +710,7 @@ async function main(): Promise<void> {
       const { fov, aspect } = scene.camera;
       cameraTween.fitToBounds(bounds, { fov, aspect });
     },
-    placeSlice: placeSurfaceSlice,
+    placeSlice: () => placeSurfaceSlice(),
     sliceIsThick: () => fourDView.sliceThickness > 0,
     refreshLightGuides: () => lightGuides.refresh(),
     refreshBalloonPalette: syncBalloonPaletteToScene,
@@ -899,6 +884,24 @@ async function main(): Promise<void> {
   // Regenerate and geometry edits never do this: they would fight the user's
   // own framing.
   const cameraTween = new CameraTween(orbit, nowMs, prefersReducedMotion);
+  const camera = createLiveCamera({
+    orbit,
+    cameraTween,
+    aspect: () => scene.camera.aspect,
+    scene,
+    ui,
+    surfaceActive,
+    mode: () => state.renderMode,
+    attractorFramingBounds,
+    release: () => surfaceMotion.releaseCamera(),
+  });
+  const {
+    fitCameraToAttractor,
+    syncContinuousZoomUi,
+    cameraPose,
+    applyCameraPose,
+    cancelTween,
+  } = camera;
 
   // A loaded document's 4D pose rides loadHints above — the
   // render-mode-hint pattern applied to the VIEW: loadEncodedScene /
@@ -909,31 +912,11 @@ async function main(): Promise<void> {
   // otherwise stomp a just-restored pose back to the identity baseline),
   // releasing it once the awaited replaced request lands.
 
-  // The 3D auto-orbit: the camera-side sibling of the 4D tumble above — a
-  // slow turntable on the orbit camera's theta, so a flat system's cloud
-  // reads as 3D at a glance the way the tumble sells 4D. The running flag and
-  // speed are live state outside AppState/undo; the user's on/off choice is
-  // also written to the browser-owned autoMotion preference, while a
-  // CameraPose snapshot of the resulting framing rides a Saved view. Reset by
-  // resetAutoOrbitView() on a fresh visit to the 3D view. Unlike the tumble it
-  // shares its degree of freedom with the plain drag gesture, so animate()
-  // additionally pauses it while interactions reports a gesture in progress.
-  let autoOrbitOn = true;
-  let autoOrbitSpeed = 1;
   // Automatic motion waits the same way for a view a link brought.
   const openedLink = new OpenedLink(() => {
     ui.setMotionHeld(openedLink.holdsView);
     ui.updateLabels(state);
   });
-  // The ONE explicit automatic-view-motion choice. undefined = untouched, so both
-  // the flat camera turntable and non-flat rotor tumble follow the reduced-
-  // motion default; once chosen, the browser-owned preference survives every
-  // dimension switch and reload. FourDView owns only the current mechanism,
-  // not a second copy of this preference.
-  let autoMotionUserChoice: boolean | undefined;
-  const autoMotionEnabled = (): boolean =>
-    resolveAutoMotion(autoMotionUserChoice, prefersReducedMotion());
-
   // The balloon echo's "Inflate" replay: non-null while the radius sweep is
   // animating, holding the ms timestamp it started at (nowMs() — see
   // onBalloonInflate and the push in tickRender). Cleared on completion (t >=
@@ -942,26 +925,51 @@ async function main(): Promise<void> {
   // calls, which bypass that effect entirely.
   let balloonSweepStartMs: number | null = null;
 
-  // Restore the COMBINED auto-motion preference: a viewer who turned
-  // auto-orbit or 4D-tumble off keeps it off across RELOADS, not merely
-  // within the session (where the choice is already sticky). The one shared
-  // choice drives BOTH the 3D orbit and the 4D tumble here — before the boot
-  // cloud generation and boot resetAutoOrbitView() below read it. Stored
-  // SEPARATELY from the scene
-  // (viewer-prefs.ts, its own localStorage key), never in the share URL — a
-  // shared link must not carry the author's motion preference. Absent = never
-  // chosen = follow the reduced-motion default, exactly like the session-only
-  // undefined choice does. There is one live checkbox and one choice, while the two
-  // mechanism speeds remain independent session state.
   const viewerPrefs = loadViewerPrefs();
-  if (viewerPrefs.autoMotion !== undefined) {
-    autoMotionUserChoice = viewerPrefs.autoMotion;
-  }
-  ui.setAutoMotionToggle(autoMotionEnabled());
-  // The first 4D scene of a flat visit may bring its own view (a link, a saved
-  // scene). It lands without the fresh-visit reset, which would tell the tumble
-  // of the choice, and used to turn by itself with motion switched off.
-  fourDView.tumbleOn = autoMotionEnabled();
+  const liveView = createLiveView({
+    state: () => state,
+    ui,
+    scene,
+    orbit,
+    fourDView,
+    fourDTween,
+    preference: viewerPrefs.autoMotion,
+    prefersReducedMotion,
+    save: (checked) => updateViewerPrefs({ autoMotion: checked }),
+    showMotion: (checked) => showcase.motionChosen(checked),
+    letGo: () => openedLink.letGo(),
+    motionHeld: () => ui.mutationsOpen() || still.holdsBackdrop || viewWaits(),
+    stopClip: () => motionClip.stop(),
+    releaseFlame: () => flameMotion.releaseFourD(),
+    releaseSurface: () => surfaceMotion.releaseFourD(),
+    clearPose: () => loadHints.clearPose(),
+    captureHeld: () => surfaceFrames.captureHeld,
+    sliceOutgrewCloud: () => blockViews.sliceOutgrewCloud,
+    slabAvailable: () => surfaceSession.facts.slabAvailable,
+    projected: () => points.projected,
+    commitFlame: (view) => {
+      if (flame.nonFlat) flameSession.post({ type: "setFourDView", view });
+    },
+    commitSolid: (view) => solid.commitView(view),
+  });
+  const {
+    liveSliceCenter,
+    circleCamera,
+    resetFourDView,
+    resetAutoOrbitView,
+    applyFourDPose,
+    syncFourDSliceUi,
+    releaseFourDPoseControl,
+    applyAutoMotionToggle,
+    autoMotionEnabled,
+    pushSurface4View,
+    placeSurfaceSlice,
+    advanceFourDPose,
+    fourDPoseForDocument,
+    fourDRenderSnapshot,
+    fourDWorkerView,
+    commitFourDWorkerView,
+  } = liveView;
 
   // The surface preview tier under user control: `false` means invalidations
   // never trace the cheap preview — the pane freezes on its last frame while
@@ -1073,9 +1081,9 @@ async function main(): Promise<void> {
     cloud3: () => points.flat,
     cloud4: () => points.projected,
     tilingMatches: () => points.matchesAuthored,
-    orbitOn: () => autoOrbitOn,
+    orbitOn: () => liveView.orbitOn,
     orbit: (on) => {
-      autoOrbitOn = on;
+      liveView.orbitOn = on;
     },
     panel: (open) => {
       state = setPanelOpen(state, open);
@@ -1359,7 +1367,7 @@ async function main(): Promise<void> {
           projection: scene.flameProjectionMatrix(),
         });
     },
-    placeSlice: placeSurfaceSlice,
+    placeSlice: () => placeSurfaceSlice(),
     settle: followFlameBackdropFrame,
     surfaceDrawn: () => surfaceSession.canDraw,
     drawSurface: () => surfaceFrames.drawClipFrame(),
@@ -1404,11 +1412,6 @@ async function main(): Promise<void> {
     if (surfaceActive()) return surfaceSession.facts.is4D;
     if (state.renderMode === "solid") return solid.nonFlat;
     return flame.nonFlat;
-  }
-
-  /** The camera goes around a flat scene for so many seconds. */
-  function circleCamera(seconds: number): void {
-    orbit.spherical.theta -= seconds * AUTO_ORBIT_RATE * autoOrbitSpeed;
   }
 
   /** For legs that are judged on this page. */
@@ -1484,159 +1487,6 @@ async function main(): Promise<void> {
     loadEncodedScene: (encoded) => loadEncodedScene(encoded),
     armMode: (mode) => loadHints.armMode(mode),
   });
-
-  /** Push the live 4D view to the Surface slice tracer, unless a capture
-   * owns its uniforms (tickRender's 4D surface branch says why). */
-  function pushSurface4View(): void {
-    if (!surfaceFrames.captureHeld) placeSurfaceSlice();
-  }
-
-  /** The same for a session that starts, whose tracer no capture has yet. */
-  function placeSurfaceSlice(): void {
-    scene.setSurface4View(
-      fourDView.matrix(),
-      // A block's leg can install a system larger than the cloud the slice
-      // fraction is read against; the tracer takes the saved plane itself.
-      fourDView.effectiveSliceCenter(
-        scene.fourDWSupport(),
-        !blockViews.sliceOutgrewCloud,
-      ),
-      // Sessions whose fold set breaks segment exactness clamp the slab
-      // thickness to 0 (the row is hidden too).
-      surfaceSession.facts.slabAvailable ? fourDView.sliceThickness : 0,
-      fourDView.sliceAnchor,
-    );
-  }
-
-  /**
-   * The normalized slice centre every renderer actually draws at: the WORLD
-   * hyperplane the view carries, read against THIS session's cloud, or the
-   * stored normalized value when the view names no plane (see
-   * `FourDPose.sliceW`). The document keeps the sender's own fraction
-   * untouched — rewriting it would make a reloaded link copy a different
-   * document — so the plane lives here, on the display side of the line.
-   */
-  function liveSliceCenter(): number {
-    return fourDView.effectiveSliceCenter(scene.fourDWSupport());
-  }
-
-  // Push the current soft-slice view state to the scene shader. Shared by
-  // resetFourDView() and the three slice handlers that have a POINT-CLOUD
-  // meaning — on/center/relative-color — each of which mutates a fourDView
-  // slice field and then re-uploads the trio. The fourth, slab thickness
-  // deliberately does not come here: it is surface-tracer-only, and the
-  // cloud's slice has a fixed Gaussian width of its own.
-  function pushFourDSlice(): void {
-    scene.setFourDSlice(
-      fourDView.sliceOn,
-      liveSliceCenter(),
-      fourDView.sliceRelColor,
-    );
-  }
-
-  // Reset the 4D VIEW state to a "fresh visit" baseline (rotor to identity,
-  // tumble at default speed — running unless reduced motion or the user's
-  // sticky toggle choice says paused — slice off; the baseline itself, plus
-  // the paused-view rotor seeding, lives in FourDView.reset) and push it to
-  // the scene + UI. Now that "4D" is a property of the system rather than a
-  // mode, this fires from regenerate() on (a) a flat→non-flat transition and
-  // (b) a whole-system replacement (preset load / Surprise Me) that lands on
-  // a non-flat system — never on a subsequent edit to an already-4D system,
-  // so nudging a slider can't throw away an in-progress tumble/slice.
-  function resetFourDView(): void {
-    const motionOn = autoMotionEnabled();
-    fourDView.reset(motionOn);
-    ui.setAutoMotionToggle(motionOn);
-    pushFourDSlice();
-    ui.resetFourDSlice();
-    ui.resetFourDTumbleSpeed(fourDView.tumbleOn);
-    // The reset can PARK the tumble (reduced motion, or a sticky "off"
-    // choice), and the help box opens by naming the motion. The
-    // flatness flip that brings us here painted that box BEFORE the reset ran
-    // — against the outgoing view's flag — so it owes a repaint now.
-    ui.updateLabels(state);
-  }
-
-  // Restore a saved 4D view pose — resetFourDView's document-driven
-  // sibling, and the 4D mirror of applyCameraPose: rotor + slice snap to
-  // the pose, and the same scene/UI pushes the reset does keep the shader
-  // uniforms and the panel's slice controls in step. Tumble on/off/speed are
-  // deliberately untouched — they're not in the pose (on/off is a browser
-  // viewer preference; speed is session-only). The explicit setRot4 matters on the
-  // paths where animate()'s own per-4D-frame push hasn't run yet (boot's
-  // synchronous first paint).
-  function applyFourDPose(pose: FourDPose): void {
-    fourDTween.cancel();
-    fourDView.applyPose(pose);
-    pushFourDSlice();
-    scene.setRot4(fourDView.matrix());
-    syncFourDSliceUi();
-  }
-
-  // Reflect the live slice state in the panel controls — the sync side of
-  // ui.setFourDSlice, shared by applyFourDPose and the frame a pose glide
-  // lands on (see animate()'s 4D block).
-  function syncFourDSliceUi(): void {
-    ui.setFourDSlice(
-      fourDView.sliceOn,
-      // The panel shows the plane being DRAWN, not the sender's fraction.
-      liveSliceCenter(),
-      fourDView.sliceRelColor,
-      fourDView.sliceThickness,
-    );
-  }
-
-  // The user's hand landing on the 4D view (a Shift-drag/-wheel rotor
-  // gesture, a slice control) takes it back from the document: cancel an
-  // in-flight pose glide — its per-frame applyPose would overwrite the
-  // gesture on the very next frame — AND drop a pose still waiting for its
-  // cloud, which would otherwise re-stomp the gesture at arrival. The 4D
-  // sibling of cancelTween on a camera grab; deliberately does NOT stop a
-  // running show (neither does grabbing the camera).
-  function releaseFourDPoseControl(): void {
-    // The clip records automatic motion; a hand on the 4D view is a
-    // different motion — stop the run (partial clip saved), the same
-    // "user reached in" contract every chokepoint gives the exports.
-    motionClip.stop();
-    openedLink.letGo();
-    fourDTween.cancel();
-    flameMotion.releaseFourD();
-    surfaceMotion.releaseFourD();
-    loadHints.clearPose();
-  }
-
-  // The one auto-motion path: the panel checkbox and canvas Space key both
-  // land here, so camera orbit, rotor tumble, help wording, and the persisted
-  // preference cannot diverge across dimensions.
-  function applyAutoMotionToggle(checked: boolean): void {
-    openedLink.letGo();
-    autoMotionUserChoice = checked;
-    autoOrbitOn = checked;
-    fourDView.tumbleOn = checked;
-    showcase.motionChosen(checked);
-    // The canvas help box opens by naming the motion, so a pause has to reach
-    // it; ui.ts has already recorded the contextual flag on either input
-    // path, and this repaint updates the canvas wording.
-    ui.updateLabels(state);
-    updateViewerPrefs({ autoMotion: checked });
-  }
-
-  // The 3D sibling of resetFourDView(): return the auto-orbit to its "fresh
-  // visit" baseline — running (paused under reduced motion, still an explicit
-  // opt-in there) at default speed, except that a manual toggle is sticky —
-  // once the user has chosen, fresh visits keep their choice and only
-  // re-center the speed. Fires from regenerate() on the mirrored triggers —
-  // (a) a non-flat→flat transition and (b) a whole-system replacement that
-  // lands on a flat system — plus once at boot, so a paused or re-sped orbit
-  // survives ordinary edits exactly like the tumble does. No orientation to
-  // reset: theta IS the live camera, and yanking it would discard the user's
-  // framing.
-  function resetAutoOrbitView(): void {
-    autoOrbitOn = autoMotionEnabled();
-    ui.setAutoMotionToggle(autoOrbitOn);
-    autoOrbitSpeed = 1;
-    ui.resetAutoOrbitSpeed();
-  }
 
   // Land a finished generation on the scene — everything that happens once
   // the chaos game result is in hand. Runs on the worker's reply, or inline
@@ -1784,27 +1634,19 @@ async function main(): Promise<void> {
     // Whatever this arrival frames, a fit-intent landing leaves the camera on
     // the explorer's cloud (or a preset's view over it): a forward Surface
     // entry owes its own fit of the object (SurfaceSession.fitOwed).
-    if (request.fit) surfaceSession.fitOwed = true;
+    const held = gestures.gestureActive();
+    const fit = request.fit && !held;
+    if (fit) surfaceSession.fitOwed = true;
     const presetView = loadHints.takeView(request);
     const subjectBall = guides.subjectBall();
-    if (presetView) {
-      applyPresetView(presetView);
-    } else if (request.fit && result.count > 0) {
-      fitCameraToAttractor();
-    } else if (request.fit && subjectBall) {
-      // An empty cloud (the sphaira families' infinite constructions) has
-      // nothing to frame — the fit would park the camera on a degenerate
-      // zero box at the origin. The construction's own ball is the truth the
-      // guides draw; frame that instead.
-      fitCameraTo(ballFramingBounds(subjectBall));
-    } else if (
-      morphTween.active &&
-      generation.fitting &&
-      loadHints.view === null &&
-      !gestures.gestureActive()
-    ) {
-      trackCameraToAttractor();
-    }
+    camera.frameArrival({
+      held,
+      fit,
+      count: result.count,
+      preset: presetView ? () => applyPresetView(presetView) : null,
+      emptyBounds: subjectBall ? ballFramingBounds(subjectBall) : null,
+      track: morphTween.active && generation.fitting && loadHints.view === null,
+    });
 
     // A preset that declares a render-mode hint enters its renderer
     // HERE, when its whole-system replacement actually lands — not at click
@@ -1821,7 +1663,7 @@ async function main(): Promise<void> {
     const target = loadHints.takeMode(request);
     const readyMade = loadHints.takeReadyMade(request);
     if (target !== null) {
-      enterLoadedRenderMode(target, !request.fit, readyMade);
+      enterLoadedRenderMode(target, !fit, readyMade);
     }
     if (backdrop.held && request.replaced) {
       finishBackgroundMorphHold();
@@ -1830,123 +1672,6 @@ async function main(): Promise<void> {
       // after that cloud actually lands, never at slider-request time.
       requestFlameBackdrop();
     }
-  }
-
-  // Glide the camera to frame the current view's bounds. A no-op until a run
-  // exists.
-  function fitCameraToAttractor(): void {
-    const bounds = attractorFramingBounds();
-    if (bounds) fitCameraTo(bounds);
-  }
-
-  function fitCameraTo(bounds: Bounds): void {
-    // A new whole-system frame starts from the ordinary lens even when the
-    // Saved-view Continuous zoom mode remains armed. Fitting against a tiny
-    // deep FOV would clamp at MAX_RADIUS and still crop the new attractor.
-    orbit.resetLens();
-    cameraTween.fitToBounds(bounds, {
-      fov: orbit.fov,
-      aspect: scene.camera.aspect,
-    });
-    syncContinuousZoomUi();
-  }
-
-  // The fit's morph-time sibling: retarget the tracking chase at the current
-  // view's bounds, so the camera follows the morphing attractor frame by
-  // frame instead of letting it wander off-screen until the terminal fit
-  // yanks it back. Called per intermediate arrival — see applyCloudResult.
-  function trackCameraToAttractor(): void {
-    const bounds = attractorFramingBounds();
-    if (!bounds) return;
-    orbit.resetLens();
-    cameraTween.track(bounds, {
-      fov: orbit.fov,
-      aspect: scene.camera.aspect,
-    });
-    syncContinuousZoomUi();
-  }
-
-  function formatZoomMagnification(magnification: number): string {
-    if (magnification < 10) return magnification.toFixed(1);
-    return Math.round(magnification).toLocaleString();
-  }
-
-  let lastContinuousZoomLimit: "numeric" | "work" | null = null;
-
-  /** Keep the View disclosure and both Surface backends on the same zoom
-   * plan. Sampled renderers name their fixed-data limit rather than implying
-   * that optical magnification created new geometry. */
-  function syncContinuousZoomUi(announceLimit = false): void {
-    const magnification = orbit.infiniteZoom ? orbit.deepMagnification : 1;
-    const surfaceDetail = scene.setSurfaceZoomMagnification(magnification);
-    const zoom = `Zoom ${formatZoomMagnification(magnification)}×`;
-    let status = zoom;
-    if (surfaceActive()) {
-      status += ` · detail depth ${String(surfaceDetail.depth)}/${String(MAX_DEEP_ZOOM_SURFACE_DEPTH)}`;
-    } else if (state.renderMode === "points") {
-      status += " · existing point sample";
-    } else if (state.renderMode === "solid") {
-      status += " · existing voxel grid";
-    } else if (state.renderMode === "glass") {
-      status += " · existing Glass skin";
-    } else {
-      status += " · camera frozen";
-    }
-
-    const limit = orbit.deepZoomLimitReached
-      ? "numeric"
-      : surfaceActive() && surfaceDetail.capped
-        ? "work"
-        : null;
-    if (limit === "numeric") status += " · numeric limit";
-    else if (limit === "work") status += " · detail-work limit";
-    ui.setContinuousZoom(orbit.infiniteZoom, status);
-
-    if (announceLimit && limit !== null && limit !== lastContinuousZoomLimit) {
-      ui.flashToast(
-        limit === "numeric"
-          ? "Continuous zoom reached this renderer's numeric precision limit."
-          : "Surface detail reached its bounded depth limit; Reset view is available.",
-      );
-    }
-    lastContinuousZoomLimit = limit;
-  }
-
-  /**
-   * The live orbit pose as a persistable document field. Attached by {@link
-   * currentDocument} to every saved / shared / collection document — never
-   * to undo-history snapshots (see SceneSnapshot.camera's doc).
-   */
-  function cameraPose(): CameraPose {
-    return {
-      target: [orbit.target[0], orbit.target[1], orbit.target[2]],
-      radius: orbit.spherical.radius,
-      theta: orbit.spherical.theta,
-      phi: orbit.spherical.phi,
-      ...(orbit.fov !== DEFAULT_CAMERA_FOV ? { fov: orbit.fov } : {}),
-      ...(orbit.infiniteZoom ? { infiniteZoom: true } : {}),
-      ...(orbit.roll !== 0 ? { roll: orbit.roll } : {}),
-    };
-  }
-
-  /**
-   * Restore a persisted orbit pose — the mirror of {@link cameraPose}.
-   * Cancels any in-flight fit glide first: a restored pose IS the framing,
-   * so nothing should keep gliding somewhere else.
-   */
-  function applyCameraPose(pose: CameraPose): void {
-    cameraTween.cancel();
-    orbit.target[0] = pose.target[0];
-    orbit.target[1] = pose.target[1];
-    orbit.target[2] = pose.target[2];
-    orbit.spherical.radius = pose.radius;
-    orbit.spherical.theta = pose.theta;
-    orbit.spherical.phi = pose.phi;
-    orbit.roll = normalizeRoll(pose.roll ?? 0);
-    orbit.fov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
-    orbit.infiniteZoom =
-      pose.infiniteZoom === true || orbit.fov < DEFAULT_CAMERA_FOV;
-    syncContinuousZoomUi();
   }
 
   // Grabbing the camera mid-glide should feel like a normal orbit, not a
@@ -1959,10 +1684,6 @@ async function main(): Promise<void> {
   // A continuous-motion Surface leg's glide gives way the same way; a Flame
   // block's does not, since Flame's canvas takes no camera input to give way
   // to.
-  const cancelTween = (): void => {
-    cameraTween.cancel();
-    surfaceMotion.releaseCamera();
-  };
   const cancelTweenOptions: AddEventListenerOptions = {
     capture: true,
     passive: true,
@@ -1970,117 +1691,6 @@ async function main(): Promise<void> {
   scene.canvas.addEventListener("pointerdown", cancelTween, cancelTweenOptions);
   scene.canvas.addEventListener("wheel", cancelTween, cancelTweenOptions);
   scene.canvas.addEventListener("touchstart", cancelTween, cancelTweenOptions);
-
-  // Snapshot the entry 4D view for a render worker: the current rotor + the
-  // cloud's pivot/support amplitude, the slice window, and the
-  // "legacy"-palette color dispatch inputs. The flame and voxel start
-  // commands declare structurally identical `fourD` blocks, so the one
-  // snapshot feeds both. Undefined while the view is 3D — the workers then
-  // take their unchanged 3D paths. The tumble needs no explicit pause here:
-  // animate() early-returns past the whole 4D block while either render is
-  // active, so fourDView's automatic rotor stops advancing. Settled manual
-  // rotor/slice edits later replace only the mutable view half through
-  // setFourDView; each worker retains this entry geometry, centre and support.
-  function fourDRenderSnapshot():
-    | NonNullable<Extract<FlameWorkerCommand, { type: "start" }>["fourD"]>
-    | undefined {
-    if (!points.fourD || !points.projected) return undefined;
-    const rotor = fourDView.matrix();
-    // Tiling moves raw display images, while Height/Radius/Position belong to
-    // the canonical source. Keep those frames independent: active render
-    // workers replace the geometry frame with their certified carrier, but
-    // color normalization must never follow that pivot.
-    const colorSource =
-      points.projected.canonicalColorSource ?? points.projected;
-    const b = points.projected.bounds;
-    const halfExtents: Vec4 = [
-      (b.maxX - b.minX) / 2,
-      (b.maxY - b.minY) / 2,
-      (b.maxZ - b.minZ) / 2,
-      (b.maxW - b.minW) / 2,
-    ];
-    const colorBounds = colorSource.bounds;
-    const colorHalfExtents: Vec4 = [
-      (colorBounds.maxX - colorBounds.minX) / 2,
-      (colorBounds.maxY - colorBounds.minY) / 2,
-      (colorBounds.maxZ - colorBounds.minZ) / 2,
-      (colorBounds.maxW - colorBounds.minW) / 2,
-    ];
-    // Mirrors scene.ts's updateWAmp4 exactly (same support function, same
-    // 1e-6 degenerate-cloud floor) so the workers' normalized signed-w
-    // signal s can't drift from the shader's.
-    const invWAmp = 1 / Math.max(wSupport(rotor, halfExtents), 1e-6);
-    // The "radius" color mode's normalization: the same min→max 4D-distance
-    // range over the explorer's own cloud that buildColors4's radius branch
-    // bakes with, so the render's ramp matches the explorer's colors.
-    const { positions, w, center: colorCenter } = colorSource;
-    const { pivot: center, center: boxCenter, count } = points.projected;
-    let radiusMin = Infinity;
-    let radiusMax = 0;
-    for (let i = 0; i < count; i++) {
-      const dx = positions[i * 3] - colorCenter[0];
-      const dy = positions[i * 3 + 1] - colorCenter[1];
-      const dz = positions[i * 3 + 2] - colorCenter[2];
-      const dw = w[i] - colorCenter[3];
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz + dw * dw);
-      if (d < radiusMin) radiusMin = d;
-      if (d > radiusMax) radiusMax = d;
-    }
-    if (!Number.isFinite(radiusMin)) radiusMin = 0; // empty cloud (count 0).
-    return {
-      transforms4: state.transforms.map(toTransform4),
-      finalTransform4: state.finalTransform
-        ? toTransform4(state.finalTransform)
-        : null,
-      rotor,
-      center,
-      halfExtents,
-      boxCenter,
-      colorCenter,
-      colorHalfExtents,
-      invWAmp,
-      sliceOn: fourDView.sliceOn,
-      sliceCenter: liveSliceCenter(),
-      sliceWidth: FOUR_D_SLICE_WIDTH,
-      sliceRelativeColor: fourDView.sliceRelColor,
-      colorMode: state.fourDColor,
-      colorGamma: state.colorGamma,
-      positionAxisColors: state.positionAxisColors,
-      radiusMin,
-      radiusMax,
-      // Height/Radius ramp palette, resolved exactly like the explorer's own
-      // bake (applyFourDColor) so the render matches Points — snapshotted here
-      // like the other color inputs, then kept current by the shared Color
-      // editor's atomic worker command.
-      rampPalette: resolvePalette(state.rampPaletteId, state.customPalette),
-    };
-  }
-
-  /** The settled mutable half of the active 4D worker view. Each worker
-   * recomputes signed-W normalization from its own retained entry bounds. */
-  function fourDWorkerView(): Extract<
-    FlameWorkerCommand,
-    { type: "setFourDView" }
-  >["view"] {
-    return {
-      rotor: fourDView.matrix(),
-      sliceOn: fourDView.sliceOn,
-      sliceCenter: liveSliceCenter(),
-      sliceWidth: FOUR_D_SLICE_WIDTH,
-      sliceRelativeColor: fourDView.sliceRelColor,
-    };
-  }
-
-  /** Restart the active non-flat converging renderer at one settled manual
-   * endpoint. Route by the active session snapshot, not the current document:
-   * an authored dimension change must not retarget or orphan an older worker. */
-  function commitFourDWorkerView(): void {
-    const view = fourDWorkerView();
-    if (flame.nonFlat) {
-      flameSession.post({ type: "setFourDView", view });
-    }
-    solid.commitView(view);
-  }
 
   /**
    * Snapshot the one shared balloon's Flame payload. The sphere is the one
@@ -2739,24 +2349,6 @@ async function main(): Promise<void> {
           )
         : undefined,
     };
-  }
-
-  /**
-   * The live 4D pose, with the WORLD hyperplane it sits on filled in from
-   * the landed cloud's support when the view does not already carry one (a
-   * slider edit drops it, since the document may not claim a plane the user
-   * has moved off). Recording it does not move the slice — it names the
-   * plane the current normalized centre already resolves to — and a view
-   * whose plane is still known re-emits it VERBATIM, so a document survives
-   * a decode/encode round trip byte for byte rather than through
-   * `world / support * support`.
-   */
-  function fourDPoseForDocument(): FourDPose {
-    const support = scene.fourDWSupport();
-    if (fourDView.sliceW === undefined && support > 0) {
-      fourDView.retainSliceWorld(fourDView.sliceCenter * support);
-    }
-    return fourDView.pose();
   }
 
   /**
@@ -3476,65 +3068,8 @@ async function main(): Promise<void> {
       scene.setPointsAxisProjection(projection);
       ui.updateLabels(state);
     },
-    // Live slice state is owned by FourDView (like the tumble clock): it
-    // never touches AppState or persistence AS STATE — though a snapshot of
-    // it rides the saved document as part of the 4D pose (currentDocument) —
-    // so these write straight to fourDView and re-upload the slice trio to
-    // the scene (see pushFourDSlice). Each first cancels an in-flight pose
-    // glide and drops a pending pose (releaseFourDPoseControl): the glide
-    // re-applies its slice fields every frame, and the pending pose would
-    // re-stomp at arrival — the user's hand wins, same as a camera grab
-    // cancelling cameraTween.
-    onFourDSliceToggle: (checked) => {
-      releaseFourDPoseControl();
-      fourDView.sliceOn = checked;
-      pushFourDSlice();
-      commitFourDWorkerView();
-    },
-    onFourDSliceInput: (value) => {
-      releaseFourDPoseControl();
-      fourDView.sliceCenter = value;
-      pushFourDSlice();
-    },
-    onFourDSliceCommit: commitFourDWorkerView,
-    // Slab thickness is the one slice field with NO point-cloud meaning — the
-    // cloud's own slice is a fixed-width Gaussian — so it deliberately skips
-    // pushFourDSlice(). Its only consumer is the 4D surface tracer, which
-    // animate()'s per-frame setSurface4View push picks it up from on the very
-    // next frame.
-    onFourDSliceThicknessInput: (value) => {
-      releaseFourDPoseControl();
-      fourDView.sliceThickness = value;
-    },
-    onFourDSliceRelColorToggle: (checked) => {
-      releaseFourDPoseControl();
-      fourDView.sliceRelColor = checked;
-      pushFourDSlice();
-      commitFourDWorkerView();
-    },
-    // One browser-owned automatic-motion switch drives this tumble and the
-    // flat camera orbit. The two speed handlers remain contextual session
-    // state and neither belongs to the Saved-view FourDPose.
-    onFourDTumbleSpeedInput: (value) => {
-      fourDView.tumbleSpeed = value;
-    },
-    onAutoMotionToggle: applyAutoMotionToggle,
-    onContinuousZoomToggle: (checked) => {
-      cancelTween();
-      orbit.setInfiniteZoom(checked);
-      syncContinuousZoomUi();
-      scene.invalidate();
-    },
-    onContinuousZoomReset: () => {
-      cancelTween();
-      orbit.resetLens();
-      fitCameraToAttractor();
-      syncContinuousZoomUi();
-      scene.invalidate();
-    },
-    onAutoOrbitSpeedInput: (value) => {
-      autoOrbitSpeed = value;
-    },
+    ...liveView.handlers,
+    ...camera.handlers,
     onSurfaceLightingGuides: () => lightGuides.refresh(),
     onPresetSectionToggle: () => legForecasts.menuToggled(),
     // Points authors the next Surface entry and updates its placement guides.
@@ -3679,15 +3214,7 @@ async function main(): Promise<void> {
     // pose-control release, center write, push — plus the panel sync the
     // slider never needs (it IS the panel; a key nudge must reflect back
     // into it or the slider goes stale until the next reopen).
-    onFourDSliceNudge: (delta) => {
-      releaseFourDPoseControl();
-      fourDView.sliceCenter = Math.max(
-        -1,
-        Math.min(1, fourDView.sliceCenter + delta),
-      );
-      pushFourDSlice();
-      syncFourDSliceUi();
-    },
+    onFourDSliceNudge: liveView.nudge,
     // Space: the same toggle logic as the panel checkbox — never a bare
     // flag flip — with ui.setAutoMotionToggle standing in for the DOM-side
     // recording the checkbox change listener does before its handler fires
@@ -3992,34 +3519,6 @@ async function main(): Promise<void> {
    * frames (the export pinned the scale to 1, and "frame time" between
    * virtual steps measures nothing the ladder should react to).
    */
-  /**
-   * One step of automatic 4D pose motion. While a timeline leg's pose glide
-   * is in flight it owns the rotor — the tumble stands aside instead of
-   * composing on top and jittering the approach — and the slice uniforms
-   * follow the glide's per-frame center lerp; the tumble resumes on the
-   * frame after the glide lands (fourDView.tick is a no-op while paused). It
-   * also waits while the view on screen is on its way into a renderer
-   * (viewWaits).
-   * Shared by the explorer's 4D frame path and the 4D surface render's
-   * live-pose push — the two per-frame consumers of the pose, each pushing
-   * to its own shader afterwards.
-   */
-  function advanceFourDPose(dt: number): void {
-    if (fourDTween.active) {
-      fourDTween.advance();
-      pushFourDSlice();
-      // The frame the glide lands on: reflect the arrived slice in the
-      // panel controls. The per-frame lerp above deliberately skips the
-      // UI (the panel is closed during playback), but the LANDING must
-      // not leave it stale for when the panel reopens — the arrival-side
-      // sync (applyFourDPose via the pending pose hint) only covers legs
-      // whose cloud landed after the glide had already finished.
-      if (!fourDTween.active) syncFourDSliceUi();
-    } else if (!ui.mutationsOpen() && !still.holdsBackdrop && !viewWaits()) {
-      fourDView.tick(dt);
-    }
-  }
-
   function tickRender(now: number, force: boolean): void {
     if (focusPicker.waiting && focusView() === null) focusPicker.stop();
     tickRenderModes(now, force);
@@ -4056,7 +3555,7 @@ async function main(): Promise<void> {
         // The camera of a clip that is made frame by frame is the clip's own.
         // The recorder films this motion.
         if (
-          autoOrbitOn &&
+          liveView.orbitOn &&
           !clips.making &&
           !ui.mutationsOpen() &&
           !still.holdsBackdrop &&
@@ -4161,7 +3660,7 @@ async function main(): Promise<void> {
     const dt = motionGap.next(now);
     if (
       !points.fourD &&
-      autoOrbitOn &&
+      liveView.orbitOn &&
       !ui.mutationsOpen() &&
       !still.holdsBackdrop &&
       !viewWaits() &&
