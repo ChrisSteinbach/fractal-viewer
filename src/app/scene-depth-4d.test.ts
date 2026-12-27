@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { sceneWithSurface } from "./scene-surface.fixture";
-import { FOUR_D_FRAGMENT, FOUR_D_VERTEX, FractalScene } from "./scene";
+import { FOUR_D_FRAGMENT, FOUR_D_VERTEX, type FractalScene } from "./scene";
 import type { RenderStyle } from "./state";
 
 type TestUniform = { value: unknown };
@@ -27,17 +27,23 @@ function sceneWithoutRenderer(): {
   Reflect.set(scene, "scene", new THREE.Scene());
   Reflect.set(scene, "camera", camera);
   Reflect.set(scene, "renderer", { render: rendererRender });
-  Reflect.set(scene, "composer", { render: composerRender });
-  Reflect.set(scene, "fourDMaterial", { uniforms: fourDUniforms });
-  Reflect.set(scene, "dofMaterial", { uniforms: { uFocus: { value: -1 } } });
-  Reflect.set(scene, "glowMaterial", { opacity: 0.28 });
-  Reflect.set(scene, "pointGeometry", {
+  Reflect.set(scene["points"]["graphics"], "composer", {
+    render: composerRender,
+  });
+  Reflect.set(scene["points"]["graphics"], "fourDMaterial", {
+    uniforms: fourDUniforms,
+  });
+  Reflect.set(scene["points"]["graphics"], "dofMaterial", {
+    uniforms: { uFocus: { value: -1 } },
+  });
+  Reflect.set(scene["points"]["graphics"], "glowMaterial", { opacity: 0.28 });
+  Reflect.set(scene["points"]["graphics"], "pointGeometry", {
     boundingSphere: new THREE.Sphere(new THREE.Vector3(), 2),
   });
-  Reflect.set(scene, "fourDActive", true);
-  Reflect.set(scene, "renderStyle", "depthFade");
+  Reflect.set(scene["points"], "_fourDActive", true);
+  Reflect.set(scene["points"], "renderStyle", "depthFade");
   Reflect.set(scene, "renderNeeded", true);
-  Reflect.set(scene, "updateFourDFade", updateFourDFade);
+  Reflect.set(scene["points"], "updateFourDFade", updateFourDFade);
 
   return {
     scene,
@@ -62,22 +68,27 @@ describe("4D point depth styles", () => {
     "maps %s to the dedicated 4D material mode %i",
     (style, expected) => {
       const { scene, fourDUniforms } = sceneWithoutRenderer();
-      const material = Reflect.get(scene, "fourDMaterial");
-      Reflect.set(scene, "pointCloud", { material });
+      const material = Reflect.get(
+        scene["points"]["graphics"],
+        "fourDMaterial",
+      );
+      Reflect.set(scene["points"]["graphics"], "pointCloud", { material });
 
       scene.setRenderStyle(style);
 
       expect(fourDUniforms.uDepthStyle.value).toBe(expected);
-      expect(Reflect.get(scene, "pointCloud").material).toBe(material);
-      expect(Reflect.get(scene, "renderStyle")).toBe(style);
+      expect(
+        Reflect.get(scene["points"]["graphics"], "pointCloud").material,
+      ).toBe(material);
+      expect(Reflect.get(scene["points"], "renderStyle")).toBe(style);
     },
   );
 
   it("routes 4D glow through bloom while keeping the additive 4D material installed", () => {
     const { scene, rendererRender, composerRender, updateFourDFade } =
       sceneWithoutRenderer();
-    const material = Reflect.get(scene, "fourDMaterial");
-    Reflect.set(scene, "pointCloud", { material });
+    const material = Reflect.get(scene["points"]["graphics"], "fourDMaterial");
+    Reflect.set(scene["points"]["graphics"], "pointCloud", { material });
     scene.setRenderStyle("glow");
 
     scene.render();
@@ -85,7 +96,9 @@ describe("4D point depth styles", () => {
     expect(updateFourDFade).toHaveBeenCalledOnce();
     expect(composerRender).toHaveBeenCalledOnce();
     expect(rendererRender).not.toHaveBeenCalled();
-    expect(Reflect.get(scene, "pointCloud").material).toBe(material);
+    expect(
+      Reflect.get(scene["points"]["graphics"], "pointCloud").material,
+    ).toBe(material);
   });
 
   it("focuses 4D DOF on the projected cloud ball and renders without a depth pass", () => {
@@ -122,7 +135,9 @@ describe("4D point depth styles", () => {
     scene.setGlowExposure(1.75);
 
     expect(fourDUniforms.uGlowExposure.value).toBe(1.75);
-    expect(Reflect.get(scene, "glowMaterial").opacity).toBeCloseTo(0.49);
+    expect(
+      Reflect.get(scene["points"]["graphics"], "glowMaterial").opacity,
+    ).toBeCloseTo(0.49);
     expect(Reflect.get(scene, "renderNeeded")).toBe(true);
   });
 });

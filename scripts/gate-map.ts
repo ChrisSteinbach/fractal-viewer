@@ -221,6 +221,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/points-scene*",
       "src/app/guide-scene.ts",
       "src/app/picture-scene.ts",
       "src/app/flame-session.ts",
@@ -523,6 +524,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/points-scene*",
       "src/app/guide-scene.ts",
       "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
@@ -673,6 +675,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/points-scene*",
       "src/app/guide-scene.ts",
       "src/app/four-d-view.ts",
       "src/app/guides.ts",
@@ -1045,6 +1048,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/points-scene*",
       "src/fractal/balloon-de.ts",
       "src/fractal/project4.ts",
       "src/app/four-d-view.ts",

@@ -1,5 +1,8 @@
 /** Use the production Surface owner and live host getters without opening
  * a WebGL context. Each test supplies just its camera, renderer and targets. */
+import { PointsScene } from "./points-scene";
+import { PointsSceneViews } from "./points-scene-views";
+import type { PointsSceneMaterials } from "./points-scene-materials";
 import * as THREE from "three";
 import { PictureScene } from "./picture-scene";
 import { FractalScene } from "./scene";
@@ -20,6 +23,19 @@ export function installSolid(scene: FractalScene) {
   Reflect.set(picture, "_backdropImage", null);
   Reflect.set(scene, "picture", picture);
   if (!scene["scene"]) Reflect.set(scene, "scene", new THREE.Scene());
+  Reflect.set(
+    scene,
+    "points",
+    new PointsScene(
+      FractalScene["pointsHost"](scene),
+      {} as PointsSceneMaterials,
+    ),
+  );
+  Reflect.set(
+    scene,
+    "views",
+    new PointsSceneViews(FractalScene["viewsHost"](scene)),
+  );
   Reflect.set(scene, "guides", FractalScene["createGuides"](scene));
   const solid = FractalScene["createSolid"](scene);
   Reflect.set(scene, "solid", solid);

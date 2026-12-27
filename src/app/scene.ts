@@ -1,74 +1,32 @@
+import {
+  packSurfaceBalloonPalette,
+  packSurfaceBalloonTint,
+} from "./surface-material";
+import { PointsScene, type PointsHost } from "./points-scene";
+import { PointsSceneViews, type ViewHost } from "./points-scene-views";
 import { GuideScene } from "./guide-scene";
 import { PictureScene, type PictureHost } from "./picture-scene";
-import { repaintWhenEmptied } from "./scene-image";
 import { SolidScene } from "./solid-scene";
 import { SurfaceScene } from "./surface-scene";
 import { exportImageFrom, type ExportImage } from "./scene-image";
 import * as THREE from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import type { Balloon } from "../fractal/balloon-de";
-import {
-  W_RAMP_BRIGHTNESS_FLOOR,
-  W_RAMP_EXPONENT,
-  W_RAMP_GRAY,
-  W_SIDE_PALETTES,
-} from "../fractal/color";
-import {
-  projectedOrigin4,
-  sliceColorRemap,
-  SLICE_GHOST_FLOOR,
-} from "../fractal/project4";
 import { clamp } from "../fractal/vec";
-import type { Vec3, Vec4 } from "../fractal/types";
+import type { Vec3 } from "../fractal/types";
 import type { Mat4 } from "../fractal/flame";
 import { type PresentationFloorSpec } from "../fractal/presentation-floor";
 export type { ClassicLightGuideSpec } from "./guide-scene";
 export { SURFACE_CAPTURE_PREDICT_CEILING_MS } from "./surface-scene-job";
 
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
-import { wSupport } from "./rotor4";
-import { sliceMiddle } from "./four-d-view";
-import {
-  BALLOON_ECHO_DIM,
-  BALLOON_ECHO_POINT_SIZE,
-  balloonEcho,
-  BASE_POINT_SIZE,
-  BLOOM,
-  DISC_POINT_SIZE,
-  DOF_APERTURE,
-  DOF_MAX_BLUR,
-  DOF_POINT_SIZE,
-  EDL,
-  fogBand,
-  FOUR_D_BASE_INTENSITY,
-  FOUR_D_SLICE_WIDTH,
-  GLOW_BASE_OPACITY,
-  GLOW_POINT_SIZE,
-  pointsFogColor,
-} from "./points-look";
 import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
 import { SurfaceCaptureCostError } from "./capture-cost";
 import type { BackgroundGradient, BackgroundShape } from "./background";
-import type { RenderStyle, SolidParams } from "./state";
-import {
-  fourPointsViewports,
-  pointsViewportAt,
-  type PointsAxisProjection,
-  type PointsViewLayout,
-  type PointsViewportKind,
-  type PointsViewportRect,
-} from "./points-view-layout";
-import {
-  packSurfaceBalloonPalette,
-  packSurfaceBalloonTint,
-} from "./surface-material";
+import type { SolidParams } from "./state";
 import type { SurfaceGroundPlaneSpec } from "./surface-material";
-import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLight } from "../fractal/surface-exposure";
 import { unmaskedWebglRenderer } from "./render-backend";
 import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
@@ -78,496 +36,11 @@ import type { FlameBackdropImage } from "./flame-backdrop-generator";
 // instead of running Three.js's sRGB<->linear conversions.
 THREE.ColorManagement.enabled = false;
 
-// The "Watch it build" replay cursor: the bright spark pinned to the
-// newest revealed point. Sized well above every per-style point size so the
-// current chaos-game landing reads as THE point even over a dense cloud (or
-// against a translucent guide-box face).
-const REPLAY_CURSOR_SIZE = 0.14;
-/** A round sprite: opaque disc in the centre, feathered to nothing at the rim. */
-function discTexture(): THREE.Texture {
-  return sprite((ctx, c) => {
-    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.7, "rgba(255,255,255,1)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, c * 2, c * 2);
-  });
-}
-
-/** A soft sprite: bright core falling off to a wide, faint halo (for glow). */
-function glowTexture(): THREE.Texture {
-  return sprite((ctx, c) => {
-    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.25, "rgba(255,255,255,0.5)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, c * 2, c * 2);
-  });
-}
-
-function sprite(
-  draw: (ctx: CanvasRenderingContext2D, c: number) => void,
-): THREE.Texture {
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  const tex = new THREE.CanvasTexture(canvas);
-  const paint = (): void => {
-    if (ctx) draw(ctx, size / 2);
-    tex.needsUpdate = true;
-  };
-  paint();
-  repaintWhenEmptied(canvas, paint);
-  return tex;
-}
-
-// Out-of-focus points are spread wider and faded; in-focus points stay crisp.
-// A cheap circle-of-confusion stand-in for true bokeh that works on points.
-const DOF_VERTEX = /* glsl */ `
-  uniform float uSize;
-  uniform float uHalfHeight;
-  uniform float uOrthographic;
-  uniform float uParallelPointScale;
-  uniform float uFocus;
-  uniform float uAperture;
-  uniform float uMaxBlur;
-  attribute vec3 color;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    vColor = color;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    float dist = -mv.z;
-    float coc = min(uMaxBlur, 1.0 + uAperture * abs(dist - uFocus));
-    float pointScale = mix(uHalfHeight / dist, uParallelPointScale, uOrthographic);
-    gl_PointSize = uSize * pointScale * coc;
-    vAlpha = 1.0 / (coc * coc);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const DOF_FRAGMENT = /* glsl */ `
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    float r = length(2.0 * gl_PointCoord - 1.0);
-    float a = smoothstep(1.0, 0.25, r) * vAlpha;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(vColor, a);
-  }
-`;
-
-// 4D projection point shader. A 4D IFS cloud is rotated in 4D
-// about its own center, then orthographically projected to 3D (drop the rotated
-// w), and colored in-shader by that rotated w. Modeled on DOF_VERTEX's raw
-// ShaderMaterial pipeline (there is deliberately no onBeforeCompile in this
-// codebase). The color MUST live in the shader, not a CPU-baked `color` buffer:
-// it depends on the LIVE uRot4 uniform, so a baked buffer would go stale the
-// moment the rotation advances a frame.
-//
-// Two choices here exist to make the FOURTH dimension legible rather than
-// looking like one more 3D coordinate ramp:
-//
-// - A DIVERGING palette on the SIGNED rotated w — a cool side color on the −w
-//   side of our 3-space, a warm one on the +w side (uSideNeg/uSidePos, fed
-//   from color.ts's W_SIDE_PALETTES — blue/orange by default), dim
-//   desaturated gray near w = 0 — instead of the height/radius-style rainbow,
-//   which a still image cannot distinguish from the 3D "height" mode. Color
-//   answers "how far OUT of the visible hyperplane, and to which side".
-// - Additive translucency (see the material setup): an orthographic projection
-//   folds several w-layers onto the same xyz spot, and opaque depth-tested
-//   points would let the front layer win — hiding exactly the self-overlap
-//   that makes a projection read as 4D. Additive blending superposes the
-//   layers, and where −w and +w sheets cross, the cool + warm sides sum toward
-//   white: color mixtures that exist nowhere in the palette flag genuine 4D
-//   overlap.
-//
-// The baked 4D color modes ("by transform" / "by 4D radius", both
-// rotation-invariant) swap only WHERE the side color comes from: uUseAttrColor
-// selects a per-point `color` attribute (color.ts's buildColors4) over the
-// sign-picked pair. The gray-notch magnitude modulation below applies either
-// way, so the fourth dimension stays legible in brightness while hue carries
-// the structural information.
-//
-// The soft w-slice rides the same alpha path: a Gaussian opacity
-// window in the signed rotated w, swept by a slider — depth-of-field in the
-// fourth dimension. Points outside the slice keep a floor of visibility so the
-// full projection stays as ghost context around the vivid cross-section.
-//
-// Glow and depth-of-field stay inside this same material rather than swapping
-// to the flat Points materials. Glow changes the projected sprite's size/soft
-// radial envelope and then sends this additive HDR result through the existing
-// bloom composer. DOF computes its circle of confusion from the PROJECTED
-// point's camera-space depth and divides alpha by coc squared, so spreading a
-// point does not manufacture energy; all of its w-layers still superpose under
-// the one additive blend. Aerial haze and EDL intentionally have no shader
-// modes here: adding a non-black fog colour once per stacked layer blows out,
-// while one depth-buffer sample cannot represent several projected w-layers.
-//
-// The opt-in camera-depth fade rides it too: attenuating each point's
-// contribution with CAMERA distance is the one 3D depth style whose mechanism
-// survives additive blending — fading toward black IS attenuation, which
-// composes under addition, whereas fading toward any brighter fog color would
-// add that color once per stacked layer and blow out. It restores the
-// camera-z cue the projection otherwise lacks (Glow's optional bloom pass has
-// no depth representation of its own), which matters most in stills, where
-// motion parallax can't help. Off by default: brightness already encodes |w|,
-// with dim gray marking proximity to our 3-space, so the fade deliberately
-// trades some of that legibility for
-// camera depth. The near/far band re-brackets the projected cloud every
-// rendered frame (updateFourDFade), mirroring updateFog's band for the 3D
-// styles.
-// The 4D point transform/color/slice shared by the main projection and the
-// balloon echo. Keeping the dimensional-reduction step in ONE GLSL
-// block is the semantic guard: the echo inverts the exact projected point the
-// main cloud draws, with the same signed-w color and soft-slice weight, rather
-// than projecting a separately inverted 4D point.
-const FOUR_D_PROJECT_POINT_GLSL = /* glsl */ `
-  uniform mat4 uRot4;
-  uniform vec4 uCenter4;
-  uniform vec4 uBoxCenter4;
-  uniform float uInvWAmp4;
-  uniform float uIntensity;
-  uniform float uSliceOn;
-  uniform float uSliceCenter;
-  uniform float uSliceWidth;
-  uniform float uSliceColorShift;
-  uniform float uSliceColorInvScale;
-  uniform vec3 uSideNeg;
-  uniform vec3 uSidePos;
-  uniform float uUseAttrColor;
-  attribute float w;
-  attribute vec3 color;
-
-  void projectPoint4(
-    out vec3 projected,
-    out vec3 projectedColor,
-    out float slice
-  ) {
-    // Rotate about the cloud's 4D pivot so the projection tumbles in place,
-    // then project orthographically to 3D by dropping the rotated w.
-    vec4 v = vec4(position, w);
-    projected = (uRot4 * (v - uCenter4)).xyz + uCenter4.xyz;
-
-    // Signed rotated w, measured from the bounds box's own midpoint (the
-    // pivot ignores strays and can sit elsewhere, see project4.ts) and
-    // normalized by the LARGEST |rotated w| the cloud's 4D
-    // bounds box allows at THIS rotation (its support function in the
-    // rotated-w direction — recomputed CPU-side whenever the tumble advances,
-    // see updateWAmp4). Dividing by the rotation-INVARIANT 4D radius instead
-    // would never need updating, but anisotropic clouds (w-spread far below
-    // xyz-spread) would hug s = 0 at most tumble angles and wash out to
-    // gray; the support bound keeps the full diverging ramp in play at
-    // every angle. The clamp only swallows Float32 rounding dust — the
-    // support function bounds every stored point.
-    float s = clamp((uRot4 * (v - uBoxCenter4)).w * uInvWAmp4, -1.0, 1.0);
-
-    // Diverging palette: sign picks the side (or, for the baked attribute
-    // modes, uUseAttrColor swaps in the per-point attribute), magnitude drives
-    // saturation AND brightness (the 0.6 exponent lifts the mid-range, where
-    // heavy-tailed w-distributions still cluster even after the support
-    // normalization spreads the cloud over the full [-1, 1]). Near-zero w —
-    // the part of the cloud passing through our own 3-space — stays dim gray
-    // and recedes. (The side pair comes from color.ts's W_SIDE_PALETTES via
-    // uniforms; the ramp SHAPE constants — the exponent, gray notch, and
-    // brightness floor — are interpolated from color.ts's W_RAMP_* exports,
-    // so neither can drift from the CPU twin or the legend.)
-    // Optional slice-relative recolor: the w-ramp path evaluates the
-    // ramp at an affine remap of s — recentered on the slice window, see
-    // project4.ts's sliceColorRemap, whose (shift, invScale) these two
-    // uniforms carry (identity 0/1 when off, making sc == s exactly). The
-    // baked attribute modes keep the raw s: their hue is the
-    // attribute, and their gray-notch brightness stays faithful to the
-    // actual |w|. The slice WEIGHT below always uses the raw s — the remap
-    // changes color only.
-    float sc = mix(
-      clamp((s - uSliceColorShift) * uSliceColorInvScale, -1.0, 1.0),
-      s,
-      uUseAttrColor
-    );
-    float m = pow(abs(sc), ${W_RAMP_EXPONENT});
-    vec3 side = mix(sc < 0.0 ? uSideNeg : uSidePos, color, uUseAttrColor);
-    projectedColor = mix(vec3(${W_RAMP_GRAY}), side, m) * (${W_RAMP_BRIGHTNESS_FLOOR} + ${1 - W_RAMP_BRIGHTNESS_FLOOR} * m);
-
-    // Soft w-slice: a Gaussian window in s around uSliceCenter, with a floor so
-    // the rest of the projection stays visible as ghost context.
-    slice = 1.0;
-    if (uSliceOn > 0.5) {
-      float d = (s - uSliceCenter) / uSliceWidth;
-      slice = ${SLICE_GHOST_FLOOR} + ${1 - SLICE_GHOST_FLOOR} * exp(-0.5 * d * d);
-    }
-  }
-`;
-
-export const FOUR_D_VERTEX = /* glsl */ `
-  ${FOUR_D_PROJECT_POINT_GLSL}
-  uniform float uSize;
-  uniform float uGlowSize;
-  uniform float uHalfHeight;
-  uniform float uOrthographic;
-  uniform float uParallelPointScale;
-  uniform float uDepthStyle;
-  uniform float uGlowExposure;
-  uniform float uFocus;
-  uniform float uAperture;
-  uniform float uMaxBlur;
-  uniform float uFadeOn;
-  uniform float uFadeNear;
-  uniform float uFadeFar;
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    vec3 projected;
-    float slice;
-    projectPoint4(projected, vColor, slice);
-    vAlpha = uIntensity * slice;
-
-    // The exact modelView/projection/gl_PointSize pipeline DOF_VERTEX uses,
-    // minus its circle-of-confusion term: the same size-attenuation formula.
-    vec4 mv = modelViewMatrix * vec4(projected, 1.0);
-    float dist = -mv.z;
-
-    // Opt-in camera-depth fade (see the header comment): attenuate
-    // the contribution toward zero across the [uFadeNear, uFadeFar] band —
-    // fade-to-black is the additive-blending-safe analog of the 3D depthFade
-    // style's fog. smoothstep rather than fog's linear ramp so the band's
-    // edges land softly; the band brackets the cloud with the same margin.
-    if (uFadeOn > 0.5) vAlpha *= 1.0 - smoothstep(uFadeNear, uFadeFar, dist);
-
-    float pointSize = uSize;
-    if (uDepthStyle > 0.5 && uDepthStyle < 1.5) {
-      pointSize = uGlowSize;
-      vAlpha *= uGlowExposure;
-    } else if (uDepthStyle > 1.5) {
-      // Same camera-space circle of confusion as the flat DOF shader, after
-      // 4D rotation/projection. The alpha correction preserves one projected
-      // layer's integrated additive contribution as its sprite spreads.
-      float coc = min(uMaxBlur, 1.0 + uAperture * abs(dist - uFocus));
-      pointSize *= coc;
-      vAlpha /= coc * coc;
-    }
-
-    float pointScale = mix(uHalfHeight / dist, uParallelPointScale, uOrthographic);
-    gl_PointSize = pointSize * pointScale;
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-// Additive points (square in the plain mode, soft radial sprites for Glow/DOF):
-// with THREE.AdditiveBlending the source factor is the fragment's alpha, so
-// vAlpha scales each point's contribution and overlapping w-layers sum — no
-// sorting needed (addition commutes), hence depthWrite off.
-export const FOUR_D_FRAGMENT = /* glsl */ `
-  uniform float uDepthStyle;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    float a = vAlpha;
-    if (uDepthStyle > 0.5) {
-      float r = length(2.0 * gl_PointCoord - 1.0);
-      if (r > 1.0) discard;
-      if (uDepthStyle < 1.5) {
-        // GLSL twin of glowTexture's 1.0 -> 0.5 -> 0 radial stops. Keeping
-        // the softness in alpha preserves AdditiveBlending's layer sum.
-        float glow = r < 0.25
-          ? mix(1.0, 0.5, r / 0.25)
-          : mix(0.5, 0.0, (r - 0.25) / 0.75);
-        a *= glow;
-      } else {
-        // The flat DOF shader's circular sprite envelope; vAlpha already
-        // carries the circle-of-confusion energy correction from the vertex.
-        a *= smoothstep(1.0, 0.25, r);
-      }
-    }
-    if (a < 0.0001) discard;
-    gl_FragColor = vec4(vColor, a);
-  }
-`;
-
-// The balloon echo, the sphere-inverted "cave" twin of the explorer cloud. In
-// 3D each vertex inverts the shared position buffer directly. In 4D
-// projectPoint4 first produces the SAME rotor-posed, w-colored, soft-sliced
-// 3D point the main cloud draws, and the echo inverts that projected point:
-// PROJECT THEN INVERT. That preserves the feature's promise — an echo of
-// exactly what is on screen — rather than projecting a 4D inversion, which is
-// a different object.
-//
-// Both paths invert about the cloud's enclosing ball,
-// `I(p) = c + R²(p−c)/|p−c|²` (see fractal/balloon-de.ts's module doc for
-// the distance-bound math the render mirrors nothing of — this is a plain
-// per-vertex position remap, not a distance estimator). Point-size attenuation
-// is DOF_VERTEX's formula verbatim; blending is the additive, non-depth-writing
-// recipe fourDMaterial uses below, so overlapping echo points glow together
-// instead of z-fighting — appropriate for a cloud that is, by construction,
-// always "behind" (renderOrder -1) the main one.
-export const BALLOON_ECHO_VERTEX = /* glsl */ `
-  ${FOUR_D_PROJECT_POINT_GLSL}
-  uniform float uFourDActive;
-  uniform vec3 uEchoCenter;
-  uniform float uEchoR;
-  uniform float uEchoRho;
-  uniform float uEchoFloor2;
-  uniform float uEchoFadeStart;
-  uniform float uEchoFadeEnd;
-  uniform float uEchoDim;
-  // The independent balloon palette is echo-only. Inherit keeps this flag at
-  // zero and therefore leaves sourceColor on the exact path it followed before
-  // the palette existed. A non-inherit selection samples the shared 256-entry
-  // LUT at balloon-de.ts's renderer-neutral pre-inversion radius coordinate.
-  uniform float uEchoUsePalette;
-  uniform sampler2D uEchoPalette;
-  // Independent balloon color: the echo's own base-albedo tint —
-  // see the mix at vColor's assignment below. Default black at strength 0
-  // is the untinted identity.
-  uniform vec3 uEchoTint;
-  uniform float uEchoTintStrength;
-  uniform float uSize;
-  uniform float uHalfHeight;
-  uniform float uOrthographic;
-  uniform float uParallelPointScale;
-  varying vec3 vColor;
-  varying float vFade;
-  void main() {
-    // The flat path stays byte-for-expression identical to the original
-    // 3D-only echo. A live 4D view replaces only the inversion's
-    // source/color/weight with the main shader's shared projection result.
-    // uIntensity belongs in RGB rather than vFade: putting 0.055 in alpha
-    // would make the fragment's a < 0.01 discard erase the soft slice's
-    // 0.06 ghost floor completely.
-    vec3 source = position;
-    vec3 sourceColor = color;
-    float slice = 1.0;
-    float sourceIntensity = 1.0;
-    if (uFourDActive > 0.5) {
-      projectPoint4(source, sourceColor, slice);
-      sourceIntensity = uIntensity;
-    }
-
-    vec3 d = source - uEchoCenter;
-    if (uEchoUsePalette > 0.5) {
-      float paletteT = clamp(length(d) / uEchoRho, 0.0, 1.0);
-      // Match palette.ts/flame.ts's 256-bucket lookup exactly rather than
-      // letting texture filtering invent a renderer-specific interpolation.
-      float paletteIndex = min(floor(paletteT * 256.0), 255.0);
-      float paletteU = (paletteIndex + 0.5) / 256.0;
-      sourceColor = texture2D(uEchoPalette, vec2(paletteU, 0.5)).rgb;
-    }
-    float r2 = max(dot(d, d), uEchoFloor2);
-    vec3 inv = uEchoCenter + (uEchoR * uEchoR / r2) * d;
-
-    // Radial fade to nothing well before uEchoFadeEnd (the same
-    // BALLOON_FAR_CAP_RHO horizon the DE march caps rays at, see
-    // syncBalloonEchoUniforms): an unbounded inversion would otherwise
-    // scatter near-center points arbitrarily far away as R sweeps through
-    // them. vFade carries the fade into the fragment alpha; multiplying it
-    // into vColor too means a fully-faded point is cheap even before the
-    // fragment's own discard — additive blending contributes exactly zero.
-    float rr = length(inv - uEchoCenter);
-    float fade = 1.0 - smoothstep(uEchoFadeStart, uEchoFadeEnd, rr);
-
-    // The inversion's own local conformal magnification at the image,
-    // rr²/R²: the cave wall's copy of an arm is that arm magnified, so its
-    // points must scale with it or the resting shell (image area grows as
-    // the magnification squared) dissolves into unreadable dust. Clamped:
-    // shrunken images (early inflation's crumpled ball) keep a visible
-    // floor, and images racing toward the fade horizon can't become
-    // screen-filling monsters. Brightness divides by the same factor
-    // (floored at 1 — never brightened): a magnified copy spreads its
-    // light, and without the dilution the additive wall blows out to
-    // white where its enlarged points overlap.
-    float mag = clamp(rr * rr / (uEchoR * uEchoR), 0.35, 8.0);
-    // Independent balloon color: tint the echo's own base albedo
-    // toward uEchoTint before the dim/fade/magnification terms apply. This
-    // sits AFTER the 3D/4D branch above, on sourceColor both paths have
-    // already produced — uFourDActive is a uniform branch inside this ONE
-    // material rather than a second program, so this one edit serves both
-    // dimensions for free: no 4D-specific echo-tint code exists or is
-    // needed. uEchoTintStrength 0 (the default) makes
-    // mix(sourceColor, uEchoTint, 0.0) exactly sourceColor — today's frame
-    // byte for byte, in both dimensions.
-    vColor = mix(sourceColor, uEchoTint, uEchoTintStrength) *
-      (sourceIntensity * uEchoDim / max(mag, 1.0)) * fade;
-    // Slice once, in source alpha. Radial fade deliberately remains in both
-    // RGB and alpha, preserving the original echo horizon's soft fade squared.
-    vFade = fade * slice;
-
-    // DOF_VERTEX's size-attenuation formula, minus its circle-of-confusion
-    // term — the echo has no focal plane of its own — times the conformal
-    // magnification above.
-    vec4 mv = modelViewMatrix * vec4(inv, 1.0);
-    float dist = -mv.z;
-    float pointScale = mix(uHalfHeight / dist, uParallelPointScale, uOrthographic);
-    gl_PointSize = uSize * mag * pointScale;
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-// DOF_FRAGMENT's circular-sprite alpha shaping (a soft dot, not a hard
-// square point), with the vertex shader's radial fade multiplied in on top
-// of it.
-const BALLOON_ECHO_FRAGMENT = /* glsl */ `
-  varying vec3 vColor;
-  varying float vFade;
-  void main() {
-    float r = length(2.0 * gl_PointCoord - 1.0);
-    float a = smoothstep(1.0, 0.25, r) * vFade;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(vColor, a);
-  }
-`;
-
-// Eye-dome lighting: a screen-space pass that darkens each pixel in proportion
-// to how much its neighbours sit *in front* of it, carving silhouettes and
-// creases so the cloud reads as solid without any lights. (Potree's technique.)
-const EDL_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const EDL_FRAGMENT = /* glsl */ `
-  #include <packing>
-  uniform sampler2D tColor;
-  uniform sampler2D tDepth;
-  uniform vec2 uResolution;
-  uniform float uStrength;
-  uniform float uRadius;
-  uniform float uCap;
-  uniform float uFloor;
-  uniform float cameraNear;
-  uniform float cameraFar;
-  varying vec2 vUv;
-
-  float eyeDist(vec2 uv) {
-    float frag = texture2D(tDepth, uv).x;
-    return -perspectiveDepthToViewZ(frag, cameraNear, cameraFar);
-  }
-
-  void main() {
-    vec3 col = texture2D(tColor, vUv).rgb;
-    float d0 = eyeDist(vUv);
-    vec2 px = uRadius / uResolution;
-    vec2 offs[8];
-    offs[0] = vec2(1.0, 0.0); offs[1] = vec2(-1.0, 0.0);
-    offs[2] = vec2(0.0, 1.0); offs[3] = vec2(0.0, -1.0);
-    offs[4] = vec2(0.7, 0.7); offs[5] = vec2(-0.7, 0.7);
-    offs[6] = vec2(0.7, -0.7); offs[7] = vec2(-0.7, -0.7);
-    float sum = 0.0;
-    for (int i = 0; i < 8; i++) {
-      float di = eyeDist(vUv + offs[i] * px);
-      sum += min(uCap, max(0.0, (d0 - di) / d0));
-    }
-    float shade = clamp(exp(-uStrength * (sum / 8.0)), uFloor, 1.0);
-    gl_FragColor = vec4(col * shade, 1.0);
-  }
-`;
-
+export {
+  FOUR_D_VERTEX,
+  FOUR_D_FRAGMENT,
+  BALLOON_ECHO_VERTEX,
+} from "./points-scene-materials";
 /**
  * Hard cap on an export's drawing-buffer long side, on top of the
  * device's own `maxTextureSize`: the glow composer chain re-allocates
@@ -579,15 +52,7 @@ const EXPORT_MAX_LONG_SIDE = 8192;
 
 export type { ExportImage } from "./scene-image";
 
-/** One live Points pane resolved for a pointer gesture. The rectangle is in
- * browser-client CSS pixels, matching MouseEvent/Touch coordinates. */
-export interface PointsInteractionView {
-  kind: PointsViewportKind;
-  camera: THREE.Camera;
-  rect: Omit<PointsViewportRect, "kind" | "adjustable">;
-  adjustable: boolean;
-}
-
+export type { PointsInteractionView } from "./points-scene-views";
 /** One compute-export band. `layers` is Surface's retained background
  * sidecar; when present the scene composes it against the capture-frozen live
  * source before bands are assembled. */
@@ -598,133 +63,19 @@ export interface SurfaceComputeCaptureBand {
   light?: SurfaceLight;
 }
 
-/**
- * Thin wrapper around the Three.js scene graph: a point cloud, a reference grid
- * and axes, and one wireframe "guide" box per transform. This is the main home
- * for Three.js (interactions.ts also uses it for raycasting); everything else
- * works with plain numbers and the pure `fractal/` core.
- *
- * The point cloud can be drawn in several {@link RenderStyle}s — see
- * {@link setRenderStyle} — to compare ways of conveying depth.
- */
+/** Owns the live camera, renderer and capture overrides. Each drawing
+ * owner sees those same objects even while a save centers the projection.
+ * The application talks to this facade to coordinate the active renderer. */
 export class FractalScene {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
 
-  /** Fixed positive-axis cameras used only by the optional Points 2×2
-   * workspace. Both projection families stay allocated so toggling does not
-   * disturb a latched interaction; the existing public camera remains the
-   * adjustable perspective pane and is never temporarily re-posed. */
-  private readonly perspectiveAxisCameras: Record<
-    Exclude<PointsViewportKind, "current">,
-    THREE.PerspectiveCamera
-  >;
-  private readonly parallelAxisCameras: Record<
-    Exclude<PointsViewportKind, "current">,
-    THREE.OrthographicCamera
-  >;
-  private pointsAxisProjection: PointsAxisProjection = "perspective";
-  private pointsViewLayout: PointsViewLayout = "single";
+  private readonly points: PointsScene;
+  private readonly views: PointsSceneViews;
   private readonly pointsViewGrid: HTMLElement | null;
 
   private readonly guides: GuideScene;
-  private readonly pointGeometry: THREE.BufferGeometry;
-  private readonly pointCloud: THREE.Points;
-  // The "Watch it build" replay cursor: one bright sprite riding the
-  // newest revealed point (see setReplayCursor). Hidden whenever no replay is
-  // running.
-  private readonly replayCursor: THREE.Points;
-  // The balloon echo: a second Points object SHARING
-  // pointGeometry by reference (see BALLOON_ECHO_VERTEX's header) — setPoints
-  // replacing its attributes updates both clouds for free. Created once,
-  // toggled with `.visible` (see syncBalloonEchoVisibility), exactly like
-  // replayCursor above. `balloonEchoEnabled`/`balloonEchoRadius` are the raw
-  // checkbox/slider state the two public setters record; the derived
-  // uEcho* uniforms live on balloonEchoMaterial and are re-derived by
-  // syncBalloonEchoUniforms whenever either one — or the cloud's own
-  // enclosing ball — changes.
-  private readonly balloonEchoPoints: THREE.Points;
-  private balloonEchoEnabled = false;
-  /** Lazily allocated echo-only palette ramp. The primary cloud never binds
-   * this texture and continues to read pointGeometry's `color` attribute.
-   * Null is the explicit inherit state and allocates/uploads nothing. */
-  private balloonEchoPaletteTexture: THREE.DataTexture | null = null;
-  /** Shared selection gate for Points and both Surface engines. */
-  private balloonPaletteEnabled = false;
-  /** Independent compute upload revision; never aliases surfaceLUTVersion. */
-  private balloonPaletteLUTVersion = 0;
-  // THE ONE BALLOON SPHERE (fractal/balloon-ball.ts): Surface's own ball for
-  // the landed cloud's system, which Points, Flame and Solid all invert
-  // through. The upload hands over a source rather than a ball because the
-  // build is only worth paying for while an echo can draw: the worker bakes
-  // the ball when the request had the echo on, and switching it on later
-  // resolves it here, once. A 4D ball is centred on the 4D origin; see
-  // balloonSphere for where that sits on screen.
-  private balloonBallSource: (() => SurfaceBall | null) | null = null;
-  private balloonBall: SurfaceBall | null = null;
-  private balloonBallIs4D = false;
-  private landedPointTilingKind: "finite" | "lattice" | undefined;
-  /** Whether the landed cloud is a sphere-inversion boundary sample. Balloon
-   * is refused for that family (`surface-eligibility.ts`'s combination
-   * policy), so the echo stays hidden over it while the authored flag keeps
-   * the user's intent. */
-  private landedSphereInversionCloud = false;
-  // Normalized multiple of the cloud's enclosing-ball radius (see
-  // fractal/balloon-de.ts's buildBalloon). Mirrors state.ts's
-  // DEFAULT_BALLOON_RADIUS as a plain literal rather than an import — the
-  // balloon echo is off by default (this value is inert until
-  // setBalloonEchoEnabled(true)), and control-spec.ts's checkbox effect
-  // pushes the real slider value the moment it turns on.
-  private balloonEchoRadius = 1.6;
-  // Depth-fog density multiplier: scales the fog distance unit
-  // for this.fog (updateFog), the balloon echo's radial fade
-  // (syncBalloonEchoUniforms), and both surface tracers' uFogDensity — see
-  // setFogDensity. Mirrors state.ts's DEFAULT_FOG_DENSITY as a plain
-  // literal rather than an import, exactly like balloonEchoRadius above;
-  // main.ts pushes the real (possibly-restored) value at boot and on
-  // every snapshot load regardless, so this default only matters for the
-  // instant before that first push.
-  private fogDensity = 1;
-  // Fog tint: rgb01 color + 0..1 strength shifting what depth
-  // fog blends toward, applied AFTER the backdrop-derived midpoint
-  // (applyFogColor) and pushed to the three fog-bearing materials — see
-  // setFogTint. Mirrors state.ts's defaults as plain literals exactly
-  // like fogDensity above; strength 0 is the untinted identity.
-  private fogTint: [number, number, number] = [1, 1, 1];
-  private fogTintStrength = 0;
-  // Balloon tint: rgb01 color + 0..1 strength blended onto the
-  // shell's BASE ALBEDO — the explorer echo (BALLOON_ECHO_VERTEX's
-  // uEchoTint/uEchoTintStrength) AND both surface tracers
-  // (packSurfaceBalloonTint on surfaceMaterial/surfaceMaterial4) — ONE
-  // setting across all three, see setBalloonTint. Mirrors state.ts's
-  // defaults as plain literals exactly like fogTint above; strength 0 is
-  // the untinted identity in every arm and both dimensions.
-  private balloonTint: [number, number, number] = [0, 0, 0];
-  private balloonTintStrength = 0;
-  private renderStyle: RenderStyle = "depthFade";
-
-  // Per-style materials; the active one is swapped onto the single point cloud.
-  private readonly baseMaterial: THREE.PointsMaterial; // depthFade + aerial
-  private readonly discMaterial: THREE.PointsMaterial; // edl
-  private readonly glowMaterial: THREE.PointsMaterial; // glow
-  private readonly dofMaterial: THREE.ShaderMaterial; // dof
-  private readonly fourDMaterial: THREE.ShaderMaterial; // 4D projection
-  private readonly balloonEchoMaterial: THREE.ShaderMaterial; // balloon echo
-  // True while the 4D projection owns the point cloud, so setRenderStyle records
-  // the requested style without clobbering fourDMaterial (see setFourDActive).
-  private fourDActive = false;
-  // prettier-ignore
-  private fourDRot: number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  // Half-extents of the current 4D cloud's bounds box, the other input (with
-  // fourDRot) to the w-color amplitude — see updateWAmp4.
-  private fourDHalfExtents: Vec4 = [0, 0, 0, 0];
-  /** 4D distance between the tumble pivot and the midpoint of the box
-   * {@link fourDHalfExtents} describes: what a ball around the pivot needs on
-   * top of the box's own to cover the cloud at every tumble angle. */
-  private fourDPivotOffset = 0;
-
-  private readonly fog: THREE.Fog;
   private readonly picture: PictureScene;
   // The timeline dip's veil (leg-dip.ts): while a leg that cannot morph
   // plays, every canvas paint ends by laying the backdrop, with the
@@ -738,13 +89,6 @@ export class FractalScene {
   private readonly veilStillQuad: FullScreenQuad;
   /** A paint laid the veil since the last {@link finishVeilFrame}. */
   private veilPainted = false;
-
-  // Glow uses bloom post-processing; EDL renders to a depth target then shades.
-  private readonly composer: EffectComposer;
-  private readonly edlTarget: THREE.WebGLRenderTarget;
-  private readonly edlMaterial: THREE.ShaderMaterial;
-  private readonly edlResolution: THREE.Vector2;
-  private readonly edlQuad: FullScreenQuad;
 
   /** The canvas, which Glass shares, came back empty and needs its picture once
    * more. A copy kept for that would cost as much memory as the largest export. */
@@ -820,12 +164,6 @@ export class FractalScene {
         depthWrite: false,
       }),
     );
-    this.fog = new THREE.Fog(
-      new THREE.Color(...this.picture.meanColor()),
-      1,
-      10,
-    );
-    this.scene.fog = this.fog;
 
     this.camera = new THREE.PerspectiveCamera(
       DEFAULT_CAMERA_FOV,
@@ -835,22 +173,6 @@ export class FractalScene {
     );
     this.camera.position.set(5, 4, 5);
     this.camera.lookAt(0, 0, 0);
-    this.perspectiveAxisCameras = {
-      x: new THREE.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.1, 1000),
-      y: new THREE.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.1, 1000),
-      z: new THREE.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.1, 1000),
-    };
-    this.parallelAxisCameras = {
-      x: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000),
-      y: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000),
-      z: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000),
-    };
-    // Looking down +Y needs an up vector that is not parallel to the view
-    // direction. The sign makes the fixed Y pane read as a conventional top
-    // view, with -Z toward the top of the screen.
-    this.perspectiveAxisCameras.y.up.set(0, 0, -1);
-    this.parallelAxisCameras.y.up.set(0, 0, -1);
-
     // MSAA is a context-creation-time choice: on at low DPR where
     // aliasing shows, off at DPR >= 2 where the buffer already oversamples
     // and the samples would quadruple fill/memory. `?msaa=0|1` overrides for
@@ -884,259 +206,16 @@ export class FractalScene {
     // ring style.css draws on :focus-visible.
     this.renderer.domElement.tabIndex = 0;
     this.renderer.domElement.setAttribute("role", "application");
-    this.syncPointsCanvasLabel();
     // A restored WebGL context comes back with an undefined drawing buffer;
     // make sure the render-on-demand gate repaints it even if the
     // scene is otherwise static.
     this.renderer.domElement.addEventListener("webglcontextrestored", () => {
       this.invalidate();
     });
-    const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-
     this.guides = FractalScene.createGuides(this);
-    this.baseMaterial = new THREE.PointsMaterial({
-      size: BASE_POINT_SIZE,
-      vertexColors: true,
-      sizeAttenuation: true,
-      fog: true,
-    });
-    this.discMaterial = new THREE.PointsMaterial({
-      size: DISC_POINT_SIZE,
-      map: discTexture(),
-      alphaTest: 0.5,
-      vertexColors: true,
-      sizeAttenuation: true,
-      fog: false,
-    });
-    this.glowMaterial = new THREE.PointsMaterial({
-      // Additive: each point adds only a little, so colour survives in sparse
-      // regions and only genuinely dense overlaps build up to a hot, bloom-able
-      // core. Pitched so a lone point still reads as a saturated spark while
-      // overlaps push past 1.0 (HDR buffer) into the bloom — too much per-point
-      // alpha would blow the whole cloud out to white.
-      size: GLOW_POINT_SIZE,
-      map: glowTexture(),
-      transparent: true,
-      opacity: GLOW_BASE_OPACITY,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexColors: true,
-      sizeAttenuation: true,
-      fog: false,
-    });
-    this.dofMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uSize: { value: DOF_POINT_SIZE },
-        uHalfHeight: { value: buffer.y * 0.5 },
-        uOrthographic: { value: 0 },
-        uParallelPointScale: { value: 1 },
-        uFocus: { value: 9 },
-        uAperture: { value: DOF_APERTURE },
-        uMaxBlur: { value: DOF_MAX_BLUR },
-      },
-      vertexShader: DOF_VERTEX,
-      fragmentShader: DOF_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-    });
-    this.fourDMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uRot4: { value: new THREE.Matrix4() },
-        uCenter4: { value: new THREE.Vector4() },
-        uBoxCenter4: { value: new THREE.Vector4() },
-        uInvWAmp4: { value: 1 },
-        uSize: { value: DOF_POINT_SIZE },
-        uGlowSize: { value: GLOW_POINT_SIZE },
-        uHalfHeight: { value: buffer.y * 0.5 },
-        uOrthographic: { value: 0 },
-        uParallelPointScale: { value: 1 },
-        // 0 = plain projection, 1 = glow sprite + bloom, 2 = projected-depth
-        // DOF. Aerial and EDL deliberately resolve to 0; see FOUR_D_VERTEX.
-        uDepthStyle: { value: 0 },
-        uGlowExposure: { value: 1 },
-        uFocus: { value: 9 },
-        uAperture: { value: DOF_APERTURE },
-        uMaxBlur: { value: DOF_MAX_BLUR },
-        uIntensity: { value: FOUR_D_BASE_INTENSITY },
-        uSliceOn: { value: 0 },
-        uSliceCenter: { value: 0 },
-        uSliceWidth: { value: FOUR_D_SLICE_WIDTH },
-        uSliceColorShift: { value: 0 },
-        uSliceColorInvScale: { value: 1 },
-        uFadeOn: { value: 0 },
-        uFadeNear: { value: 1 },
-        uFadeFar: { value: 10 },
-        uSideNeg: {
-          value: new THREE.Vector3(...W_SIDE_PALETTES.wBlueOrange.neg),
-        },
-        uSidePos: {
-          value: new THREE.Vector3(...W_SIDE_PALETTES.wBlueOrange.pos),
-        },
-        uUseAttrColor: { value: 0 },
-      },
-      vertexShader: FOUR_D_VERTEX,
-      fragmentShader: FOUR_D_FRAGMENT,
-      // Additive, unsorted, no depth write — the glowMaterial recipe. See the
-      // FOUR_D_VERTEX comment: superposing w-layers instead of depth-testing
-      // them away is what makes the projection read as 4D.
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    // The balloon echo: uEchoCenter/uEchoR/uEchoFloor2/
-    // uEchoFadeStart/uEchoFadeEnd are all derived from the live cloud's
-    // enclosing ball — placeholder zeros until the first setPoints call
-    // (syncBalloonEchoUniforms) fills them in. Same additive, non-depth-
-    // writing recipe as fourDMaterial above, for the same reason: overlapping
-    // echo points should glow together, not depth-fight.
-    this.balloonEchoMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        // Alias the main 4D material's uniform OBJECTS, not merely their
-        // current values: rotor ticks, a fresh center/support, color
-        // changes, and slice sweeps then reach both shaders through the one
-        // existing write path and cannot drift a frame apart.
-        uRot4: this.fourDMaterial.uniforms.uRot4,
-        uCenter4: this.fourDMaterial.uniforms.uCenter4,
-        uBoxCenter4: this.fourDMaterial.uniforms.uBoxCenter4,
-        uInvWAmp4: this.fourDMaterial.uniforms.uInvWAmp4,
-        uIntensity: this.fourDMaterial.uniforms.uIntensity,
-        uSliceOn: this.fourDMaterial.uniforms.uSliceOn,
-        uSliceCenter: this.fourDMaterial.uniforms.uSliceCenter,
-        uSliceWidth: this.fourDMaterial.uniforms.uSliceWidth,
-        uSliceColorShift: this.fourDMaterial.uniforms.uSliceColorShift,
-        uSliceColorInvScale: this.fourDMaterial.uniforms.uSliceColorInvScale,
-        uSideNeg: this.fourDMaterial.uniforms.uSideNeg,
-        uSidePos: this.fourDMaterial.uniforms.uSidePos,
-        uUseAttrColor: this.fourDMaterial.uniforms.uUseAttrColor,
-        uFourDActive: { value: 0 },
-        uEchoCenter: { value: new THREE.Vector3() },
-        uEchoR: { value: 0 },
-        uEchoRho: { value: 1 },
-        uEchoFloor2: { value: 1e-8 },
-        uEchoFadeStart: { value: 0 },
-        uEchoFadeEnd: { value: 0 },
-        uEchoDim: { value: BALLOON_ECHO_DIM },
-        // Explicit inherit: no texture is allocated until a real independent
-        // palette arrives, and the shader retains sourceColor unchanged.
-        uEchoUsePalette: { value: 0 },
-        uEchoPalette: { value: null },
-        // Balloon tint: NOT aliased to fourDMaterial's uniforms
-        // above — every entry above IS an alias (the main cloud and its
-        // echo must track the same rotor/slice/color state), but tint is
-        // echo-only BY DEFINITION: the whole feature is the echo diverging
-        // from the main cloud's own color, so these stay this material's
-        // own uniform objects, written by setBalloonTint.
-        uEchoTint: { value: new THREE.Vector3() }, // DEFAULT_BALLOON_TINT is #000000
-        uEchoTintStrength: { value: 0 },
-        uSize: { value: BALLOON_ECHO_POINT_SIZE },
-        uHalfHeight: { value: buffer.y * 0.5 },
-        uOrthographic: { value: 0 },
-        uParallelPointScale: { value: 1 },
-      },
-      vertexShader: BALLOON_ECHO_VERTEX,
-      fragmentShader: BALLOON_ECHO_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    // setPoints deliberately deletes a stale 4D w buffer. The shared echo
-    // shader still declares `w`, so give its 3D branch the constant zero Three
-    // does not provide for custom attributes (it defaults only color/uv/uv1).
-    Object.assign(this.balloonEchoMaterial.defaultAttributeValues, { w: [0] });
-
-    this.pointGeometry = new THREE.BufferGeometry();
-    this.pointCloud = new THREE.Points(this.pointGeometry, this.baseMaterial);
-    this.scene.add(this.pointCloud);
-
-    // The balloon echo: SHARES pointGeometry by reference (its
-    // header comment) rather than cloning it, so a fresh setPoints upload —
-    // regen, morph tick, draw-range change — updates both clouds for free.
-    // frustumCulled off: inverted points can land far outside the shared
-    // geometry's own bounding sphere. renderOrder -1 draws it before (i.e.
-    // behind) the main cloud, which never writes depth for the styles that
-    // are themselves depthWrite:false, but DOES for the opaque ones
-    // (baseMaterial/discMaterial) — either way the echo, which never writes
-    // depth itself, can't occlude what draws after it.
-    this.balloonEchoPoints = new THREE.Points(
-      this.pointGeometry,
-      this.balloonEchoMaterial,
-    );
-    this.balloonEchoPoints.visible = false;
-    this.balloonEchoPoints.frustumCulled = false;
-    this.balloonEchoPoints.renderOrder = -1;
-    this.scene.add(this.balloonEchoPoints);
-
-    // One vertex at the object's origin; setReplayCursor moves the OBJECT to
-    // the highlighted point. No depth test (a landing inside a dense region
-    // must still read), no fog (stays bright at any camera distance), additive
-    // so it glows over whatever it lands on. frustumCulled off: a 1-point
-    // geometry's bounding sphere has radius 0 and would cull at the edge.
-    const cursorGeometry = new THREE.BufferGeometry();
-    cursorGeometry.setAttribute(
-      "position",
-      new THREE.BufferAttribute(new Float32Array(3), 3),
-    );
-    this.replayCursor = new THREE.Points(
-      cursorGeometry,
-      new THREE.PointsMaterial({
-        size: REPLAY_CURSOR_SIZE,
-        map: glowTexture(),
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-        blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
-        fog: false,
-      }),
-    );
-    this.replayCursor.visible = false;
-    this.replayCursor.frustumCulled = false;
-    this.replayCursor.renderOrder = 1;
-    this.scene.add(this.replayCursor);
-
-    // Bloom for the glow style. EffectComposer's default render target is
-    // half-float, letting dense, overlapping additive points exceed 1.0 so
-    // only true hot-spots bloom. Constructed WITHOUT an explicit target on
-    // purpose: handing one over pins the composer's internal pixel ratio to
-    // 1, after which the first resize() silently drops the whole glow chain
-    // to CSS resolution on hi-DPI displays. Sizing itself from the renderer
-    // keeps that bookkeeping right, and setResolutionScale keeps
-    // it in step with every adaptive ratio change from then on.
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(
-      new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        BLOOM.strength,
-        BLOOM.radius,
-        BLOOM.threshold,
-      ),
-    );
-
-    const depthTexture = new THREE.DepthTexture(buffer.x, buffer.y);
-    depthTexture.type = THREE.UnsignedIntType;
-    this.edlTarget = new THREE.WebGLRenderTarget(buffer.x, buffer.y, {
-      depthTexture,
-      depthBuffer: true,
-    });
-    this.edlResolution = new THREE.Vector2(buffer.x, buffer.y);
-    this.edlMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        tColor: { value: null },
-        tDepth: { value: null },
-        uResolution: { value: this.edlResolution },
-        uStrength: { value: EDL.strength },
-        uRadius: { value: EDL.radius },
-        uCap: { value: EDL.cap },
-        uFloor: { value: EDL.floor },
-        cameraNear: { value: this.camera.near },
-        cameraFar: { value: this.camera.far },
-      },
-      vertexShader: EDL_VERTEX,
-      fragmentShader: EDL_FRAGMENT,
-    });
-    this.edlQuad = new FullScreenQuad(this.edlMaterial);
-
+    this.points = new PointsScene(FractalScene.pointsHost(this));
+    this.views = new PointsSceneViews(FractalScene.viewsHost(this));
+    this.views.syncPointsCanvasLabel();
     this.solid = FractalScene.createSolid(this);
     this.surface = FractalScene.createSurface(this);
   }
@@ -1168,265 +247,24 @@ export class FractalScene {
     this.renderNeeded = true;
   }
 
-  /** Upload a freshly generated point cloud (interleaved xyz + rgb buffers). */
-  setPoints(
-    positions: Float32Array,
-    colors: Float32Array,
-    tilingOriginRadius?: number,
-    tilingKind?: "finite" | "lattice",
-    balloonSource: (() => SurfaceBall | null) | null = null,
-  ): void {
-    this.renderNeeded = true;
-    this.landedPointTilingKind = tilingKind;
-    this.pointGeometry.setAttribute(
-      "position",
-      new THREE.BufferAttribute(positions, 3),
-    );
-    this.pointGeometry.setAttribute(
-      "color",
-      new THREE.BufferAttribute(colors, 3),
-    );
-    // Drop any 4D `w` attribute left over from the projection view, so a stale
-    // (possibly shorter) w buffer never lingers on the 3D cloud.
-    this.pointGeometry.deleteAttribute("w");
-    // A fresh cloud always shows whole: clear any "Watch it build" prefix
-    // limit a replay left on the shared geometry. main.ts cancels
-    // the replay on arrival too — this keeps the upload self-consistent even
-    // if a future caller forgets.
-    this.setDrawCount(null);
-    this.setReplayCursor(null);
-    if (positions.length === 0) {
-      // A legal tiled request may deterministically produce no accepted
-      // images. Install that empty geometry as-is: Three's empty-position
-      // warning is not an error condition here, and no stale source ball may
-      // keep Balloon/Solid presentation alive over the vanished cloud.
-      this.pointGeometry.boundingSphere = new THREE.Sphere(
-        new THREE.Vector3(),
-        0,
-      );
-    } else {
-      this.pointGeometry.computeBoundingSphere();
-    }
-    const sphere = this.pointGeometry.boundingSphere;
-    this.balloonBallSource = positions.length > 0 ? balloonSource : null;
-    this.balloonBall = null;
-    this.balloonBallIs4D = false;
-    this.solid.landCloud(
-      positions.length > 0 && sphere
-        ? {
-            center: [sphere.center.x, sphere.center.y, sphere.center.z],
-            radius: sphere.radius,
-          }
-        : null,
-      tilingKind === "finite" ? tilingOriginRadius : undefined,
-    );
-    // The balloon echo's uEcho* uniforms are all derived from the balloon
-    // sphere, which just moved. Off, this is a no-op: enabling re-derives
-    // them before the echo becomes visible.
-    this.syncBalloonEchoUniforms();
-    this.syncBalloonEchoVisibility();
+  setPoints(...args: Parameters<PointsScene["setPoints"]>) {
+    return this.points.setPoints(...args);
   }
-
-  /**
-   * Upload a freshly generated 4D cloud: the projected-to-3D
-   * `xyz` positions plus the separate `w` coordinate the shader colors by, and
-   * the 4D `pivot` the shader rotates about and the bounds box
-   * (`halfExtents` around `boxCenter`) its signed-w signal is measured in.
-   * `radius` is the exact rotation-invariant ball around `boxCenter` the
-   * frustum-culling sphere is built from, while `originRadius` is Solid's
-   * exact full-cloud origin-relative ball. Any
-   * `color` attribute is dropped: it belonged to the previous cloud (possibly
-   * a different length),
-   * and main.ts re-points the color source — re-baking the attribute when the
-   * current 4D color mode needs one — via {@link setFourDColorSource} right
-   * after every upload.
-   */
-  setPoints4(
-    positions: Float32Array,
-    w: Float32Array,
-    pivot: Vec4,
-    radius: number,
-    originRadius: number,
-    halfExtents: Vec4,
-    boxCenter: Vec4,
-    tilingOriginRadius?: number,
-    tilingKind?: "finite" | "lattice",
-    balloonSource: (() => SurfaceBall | null) | null = null,
-  ): void {
-    this.renderNeeded = true;
-    this.landedPointTilingKind = tilingKind;
-    this.pointGeometry.setAttribute(
-      "position",
-      new THREE.BufferAttribute(positions, 3),
-    );
-    this.pointGeometry.setAttribute("w", new THREE.BufferAttribute(w, 1));
-    this.pointGeometry.deleteAttribute("color");
-    // Same replay-reset as setPoints: a fresh upload shows whole.
-    this.setDrawCount(null);
-    this.setReplayCursor(null);
-
-    const u = this.fourDMaterial.uniforms;
-    (u.uCenter4.value as THREE.Vector4).set(
-      pivot[0],
-      pivot[1],
-      pivot[2],
-      pivot[3],
-    );
-    (u.uBoxCenter4.value as THREE.Vector4).set(
-      boxCenter[0],
-      boxCenter[1],
-      boxCenter[2],
-      boxCenter[3],
-    );
-    this.fourDPivotOffset = Math.hypot(
-      pivot[0] - boxCenter[0],
-      pivot[1] - boxCenter[1],
-      pivot[2] - boxCenter[2],
-      pivot[3] - boxCenter[3],
-    );
-    this.fourDHalfExtents = halfExtents;
-    this.updateWAmp4();
-
-    // Set the bounding sphere MANUALLY rather than computeBoundingSphere(): the
-    // raw xyz attribute only bounds the un-rotated projection and underestimates
-    // where the shader moves points as the cloud tumbles. But a 4D ball around
-    // the pivot is rotation-invariant, and its orthographic projection always
-    // sits inside the SAME xyz sphere, so a sphere there bounds the projection
-    // at EVERY tumble angle — frustum culling stays correct throughout. The
-    // ball reaches every point once `radius`, measured from the box's midpoint,
-    // is widened by how far the pivot sits from it. (1.001 is a hair of slack
-    // against Float32 round.)
-    this.pointGeometry.boundingSphere = new THREE.Sphere(
-      new THREE.Vector3(pivot[0], pivot[1], pivot[2]),
-      (radius + this.fourDPivotOffset) * 1.001,
-    );
-
-    this.balloonBallSource = positions.length > 0 ? balloonSource : null;
-    this.balloonBall = null;
-    this.balloonBallIs4D = true;
-    this.solid.landCloud(
-      positions.length > 0 ? { center: [0, 0, 0], radius: originRadius } : null,
-      tilingKind === "finite" ? tilingOriginRadius : undefined,
-    );
-    this.syncBalloonEchoUniforms();
-    this.syncBalloonEchoVisibility();
-
-    // The scaffold turns about the same pivot, which a fresh generation may
-    // have moved — re-pose it.
-    this.guides.updateFourDScaffoldPositions();
+  setPoints4(...args: Parameters<PointsScene["setPoints4"]>) {
+    return this.points.setPoints4(...args);
   }
-
-  /**
-   * Replace only the per-point colors, leaving positions (and the bounding
-   * sphere) untouched. Lets a color-mode switch recolor the existing cloud
-   * without re-running the chaos game.
-   */
-  setColors(colors: Float32Array): void {
-    this.renderNeeded = true;
-    this.pointGeometry.setAttribute(
-      "color",
-      new THREE.BufferAttribute(colors, 3),
-    );
+  setColors(...args: Parameters<PointsScene["setColors"]>) {
+    return this.points.setColors(...args);
   }
-
-  /**
-   * Draw only the first `count` points of the cloud — the "Watch it build"
-   * replay. The buffers arrive in chaos-game generation order (one
-   * point per orbit step, for the 3D and 4D paths alike), so the growing
-   * prefix IS a faithful replay of how the attractor was drawn. `null`
-   * restores the full cloud. Positions, colors, and the bounding sphere are
-   * untouched: the full-cloud sphere is a superset of every prefix, so
-   * frustum culling stays correct throughout.
-   */
-  setDrawCount(count: number | null): void {
-    // Per-frame caller (the replay's done-linger repeats `null`): skip the
-    // dirty mark when the range is already what's asked for.
-    const target = count ?? Infinity;
-    if (this.pointGeometry.drawRange.count === target) return;
-    this.pointGeometry.setDrawRange(0, target);
-    this.renderNeeded = true;
+  setDrawCount(...args: Parameters<PointsScene["setDrawCount"]>) {
+    return this.points.setDrawCount(...args);
   }
-
-  /**
-   * Pin the replay cursor — a bright, depth-test-free spark — onto the cloud
-   * point at `index`, or hide it with `null`. In the 4D projection the stored
-   * xyz is the UN-rotated projection, so the cursor applies the same
-   * rotate-about-center the vertex shader does (the CPU twin in
-   * {@link updateFourDScaffoldPositions}); called once per frame during a
-   * replay, it rides the tumble exactly like the points themselves.
-   */
-  setReplayCursor(index: number | null): void {
-    const position = this.pointGeometry.getAttribute("position") as
-      THREE.BufferAttribute | undefined;
-    if (index === null || !position || index < 0 || index >= position.count) {
-      if (this.replayCursor.visible) {
-        this.replayCursor.visible = false;
-        this.renderNeeded = true;
-      }
-      return;
-    }
-    let x = position.getX(index);
-    let y = position.getY(index);
-    let z = position.getZ(index);
-    if (this.fourDActive) {
-      const wAttr = this.pointGeometry.getAttribute("w") as
-        THREE.BufferAttribute | undefined;
-      const w = wAttr ? wAttr.getX(index) : 0;
-      const m = this.fourDRot;
-      const c = this.fourDMaterial.uniforms.uCenter4.value as THREE.Vector4;
-      const dx = x - c.x;
-      const dy = y - c.y;
-      const dz = z - c.z;
-      const dw = w - c.w;
-      x = m[0] * dx + m[1] * dy + m[2] * dz + m[3] * dw + c.x;
-      y = m[4] * dx + m[5] * dy + m[6] * dz + m[7] * dw + c.y;
-      z = m[8] * dx + m[9] * dy + m[10] * dz + m[11] * dw + c.z;
-    }
-    // Per-frame caller: an idle replay (paused phase) re-pins the same spot —
-    // don't mark the frame dirty for it.
-    if (
-      this.replayCursor.visible &&
-      this.replayCursor.position.x === x &&
-      this.replayCursor.position.y === y &&
-      this.replayCursor.position.z === z
-    ) {
-      return;
-    }
-    this.replayCursor.position.set(x, y, z);
-    this.replayCursor.visible = true;
-    this.renderNeeded = true;
+  setReplayCursor(...args: Parameters<PointsScene["setReplayCursor"]>) {
+    return this.points.setReplayCursor(...args);
   }
-
-  /**
-   * Point the 4D shader's color at its source: either a diverging
-   * side-color pair (the "w depth" modes — pure shader work on the signed
-   * rotated w; see `color.ts`'s `W_SIDE_PALETTES`) or a baked per-point
-   * attribute (`buildColors4`'s rotation-invariant transform / 4D-radius
-   * modes). The gray-notch magnitude modulation applies either way — see
-   * FOUR_D_VERTEX. Passing sides drops any baked attribute so a stale buffer
-   * from a previous mode never lingers; the shader's `color` attribute then
-   * falls back to ShaderMaterial's default (white), which `uUseAttrColor = 0`
-   * multiplies out entirely.
-   */
-  setFourDColorSource(
-    source: { sides: { neg: Vec3; pos: Vec3 } } | { colors: Float32Array },
-  ): void {
-    this.renderNeeded = true;
-    const u = this.fourDMaterial.uniforms;
-    if ("sides" in source) {
-      (u.uSideNeg.value as THREE.Vector3).set(...source.sides.neg);
-      (u.uSidePos.value as THREE.Vector3).set(...source.sides.pos);
-      u.uUseAttrColor.value = 0;
-      this.pointGeometry.deleteAttribute("color");
-    } else {
-      this.pointGeometry.setAttribute(
-        "color",
-        new THREE.BufferAttribute(source.colors, 3),
-      );
-      u.uUseAttrColor.value = 1;
-    }
+  setFourDColorSource(...args: Parameters<PointsScene["setFourDColorSource"]>) {
+    return this.points.setFourDColorSource(...args);
   }
-
   updateGuides(...args: Parameters<GuideScene["updateGuides"]>) {
     return this.guides.updateGuides(...args);
   }
@@ -1513,56 +351,9 @@ export class FractalScene {
     }
   }
 
-  /**
-   * Select how the point cloud conveys depth. Swaps the point material and
-   * configures fog/background/post-processing for the chosen style.
-   */
-  setRenderStyle(style: RenderStyle): void {
-    this.renderNeeded = true;
-    this.renderStyle = style;
-    // The 4D projection never swaps away from its dedicated additive
-    // material. Only the two depth mechanisms whose representation survives
-    // stacked w-layers select shader modes; Aerial's coloured fog and EDL's
-    // single depth sample remain reasoned refusals and therefore resolve to
-    // the plain projected-points path.
-    this.fourDMaterial.uniforms.uDepthStyle.value =
-      style === "glow" ? 1 : style === "dof" ? 2 : 0;
-    // While the 4D projection owns the point cloud, record the requested style
-    // (so exiting 4D can restore it) and configure that material's shader mode,
-    // but don't overwrite fourDMaterial. The scene must not be corruptible
-    // even if a caller changes style while the 4D view is live.
-    if (this.fourDActive) return;
-    // The backdrop itself no longer varies by style: every style
-    // shows the one Background-control gradient (`this.picture.backdropTexture`,
-    // already installed as scene.background), and the fog color tracks its
-    // midpoint via setBackground. A style only picks its material and
-    // whether fog applies — "aerial" used to force the haze backdrop, and
-    // documents predating the persisted backdrop still get it, via
-    // persist.ts's decode migration rather than anything here.
-    switch (style) {
-      case "depthFade":
-        this.pointCloud.material = this.baseMaterial;
-        this.scene.fog = this.fog;
-        break;
-      case "aerial":
-        this.pointCloud.material = this.baseMaterial;
-        this.scene.fog = this.fog;
-        break;
-      case "glow":
-        this.pointCloud.material = this.glowMaterial;
-        this.scene.fog = null;
-        break;
-      case "dof":
-        this.pointCloud.material = this.dofMaterial;
-        this.scene.fog = null;
-        break;
-      case "edl":
-        this.pointCloud.material = this.discMaterial;
-        this.scene.fog = null;
-        break;
-    }
+  setRenderStyle(...args: Parameters<PointsScene["setRenderStyle"]>) {
+    return this.points.setRenderStyle(...args);
   }
-
   setBackground(
     stops: BackgroundGradient,
     shape: BackgroundShape = "linear",
@@ -1575,735 +366,87 @@ export class FractalScene {
   flameBackdropPlacement() {
     return this.picture.flameBackdropPlacement();
   }
-  /**
-   * Enter or exit the 4D projection view. Swaps the point cloud
-   * to fourDMaterial on entry; on exit, restores the current render style's
-   * material by re-running {@link setRenderStyle} (which owns the style→material
-   * mapping) rather than duplicating it here.
-   */
-  setFourDActive(active: boolean): void {
-    this.renderNeeded = true;
-    this.fourDActive = active;
-    this.syncPointsCanvasLabel();
-    // The echo remains visible across the dimensional flip. This uniform
-    // chooses direct 3D inversion or project-then-invert inside its one shader.
-    this.balloonEchoMaterial.uniforms.uFourDActive.value = active ? 1 : 0;
-    if (active) {
-      this.pointCloud.material = this.fourDMaterial;
-    } else {
-      // fourDActive is now false, so this restores the recorded style's
-      // material (and its fog/background) instead of being guarded out.
-      this.setRenderStyle(this.renderStyle);
-    }
+  setFourDActive(...args: Parameters<PointsScene["setFourDActive"]>) {
+    return this.points.setFourDActive(...args);
   }
-
-  /**
-   * Toggle the balloon echo: a second point cloud sharing the
-   * explorer's own geometry, sphere-inverted about its enclosing ball — see
-   * {@link syncBalloonEchoUniforms} and fractal/balloon-de.ts's module doc.
-   * Visible when `on` and finite/ordinary geometry has landed; the shader
-   * selects direct 3D inversion or 4D project-then-invert.
-   */
-  setBalloonEchoEnabled(on: boolean): void {
-    if (this.balloonEchoEnabled === on) return;
-    this.balloonEchoEnabled = on;
-    this.renderNeeded = true;
-    this.syncBalloonEchoUniforms();
-    this.solid.echoChanged();
-    this.syncBalloonEchoVisibility();
+  setBalloonEchoEnabled(
+    ...args: Parameters<PointsScene["setBalloonEchoEnabled"]>
+  ) {
+    return this.points.setBalloonEchoEnabled(...args);
   }
-
-  /** Mark whether the landed cloud is a sphere-inversion boundary sample,
-   * over which the Points echo stays hidden (the family refuses Balloon).
-   * Keyed on LANDED geometry, like the lattice gate, so a delayed result
-   * never shows an echo of a cloud that is not on screen. */
-  setLandedSphereInversionCloud(on: boolean): void {
-    if (this.landedSphereInversionCloud === on) return;
-    this.landedSphereInversionCloud = on;
-    this.syncBalloonEchoVisibility();
+  setLandedSphereInversionCloud(
+    ...args: Parameters<PointsScene["setLandedSphereInversionCloud"]>
+  ) {
+    return this.points.setLandedSphereInversionCloud(...args);
   }
-
-  /**
-   * Set the balloon echo's radius as a NORMALIZED multiple of the cloud's
-   * own enclosing-ball radius (`rMult = 1` touches the attractor's extent —
-   * see fractal/balloon-de.ts's `buildBalloon`, whose `rMult` carries the
-   * same meaning). Live per-frame-updatable: the "Inflate" replay
-   * (main.ts's `onBalloonInflate`) pushes it every tick of its sweep, and
-   * this equality guard is what keeps that render-on-demand-correct.
-   */
-  setBalloonEchoRadius(rMult: number): void {
-    if (this.balloonEchoRadius === rMult) return;
-    this.balloonEchoRadius = rMult;
-    this.renderNeeded = true;
-    this.syncBalloonEchoUniforms();
-    this.solid.echoChanged();
-    this.syncBalloonEchoVisibility();
+  setBalloonEchoRadius(
+    ...args: Parameters<PointsScene["setBalloonEchoRadius"]>
+  ) {
+    return this.points.setBalloonEchoRadius(...args);
   }
-
-  /**
-   * Set the Points echo's independent 256x3 palette LUT. `null` is explicit
-   * inherit: the echo keeps the main point's sourceColor exactly, including
-   * the shared 4D projection/color path. A real LUT is uploaded into one
-   * echo-only RGBA8 texture and sampled in the vertex shader before the
-   * existing tint/dim/fade/magnification operations. Nothing here mutates the
-   * shared geometry or its primary `color` attribute.
-   *
-   * The echo Points object is absent from rendering while disabled, and a
-   * palette edit in that state deliberately does not dirty the live frame.
-   * Enabling it later already marks the frame dirty through
-   * {@link setBalloonEchoEnabled}.
-   */
-  setBalloonPalette(lut: Float32Array | null): void {
-    const u = this.balloonEchoMaterial.uniforms;
-    if (lut === null) {
-      if (!this.balloonPaletteEnabled) return;
-      this.balloonPaletteEnabled = false;
-      u.uEchoUsePalette.value = 0;
-      packSurfaceBalloonPalette(this.surface.surfaceMaterial, null);
-      packSurfaceBalloonPalette(this.surface.surfaceMaterial4, null);
-      this.solid.palette(null);
-      if (this.balloonEchoEnabled || this.surface.surfaceBalloonOn) {
-        this.renderNeeded = true;
-      }
-      return;
-    }
-    if (lut.length !== 256 * 3) {
-      throw new RangeError(
-        `Balloon palette LUT must contain 768 channels; received ${lut.length}`,
-      );
-    }
-
-    if (!this.balloonEchoPaletteTexture) {
-      this.balloonEchoPaletteTexture = new THREE.DataTexture(
-        new Uint8Array(256 * 4),
-        256,
-        1,
-      );
-      // Lookups explicitly address texel centres after applying the shared
-      // floor(t*256) bucketing rule, so nearest filtering is the honest state.
-      this.balloonEchoPaletteTexture.minFilter = THREE.NearestFilter;
-      this.balloonEchoPaletteTexture.magFilter = THREE.NearestFilter;
-      this.balloonEchoPaletteTexture.wrapS = THREE.ClampToEdgeWrapping;
-      this.balloonEchoPaletteTexture.wrapT = THREE.ClampToEdgeWrapping;
-      u.uEchoPalette.value = this.balloonEchoPaletteTexture;
-    }
-
-    const data = this.balloonEchoPaletteTexture.image.data as Uint8Array;
-    let changed = false;
-    for (let i = 0; i < 256; i++) {
-      const o = i * 4;
-      const r = Math.round(clamp(lut[i * 3], 0, 1) * 255);
-      const g = Math.round(clamp(lut[i * 3 + 1], 0, 1) * 255);
-      const b = Math.round(clamp(lut[i * 3 + 2], 0, 1) * 255);
-      if (
-        data[o] !== r ||
-        data[o + 1] !== g ||
-        data[o + 2] !== b ||
-        data[o + 3] !== 255
-      ) {
-        data[o] = r;
-        data[o + 1] = g;
-        data[o + 2] = b;
-        data[o + 3] = 255;
-        changed = true;
-      }
-    }
-    if (changed) this.balloonEchoPaletteTexture.needsUpdate = true;
-    const enabling = !this.balloonPaletteEnabled;
-    this.balloonPaletteEnabled = true;
-    u.uEchoUsePalette.value = 1;
-    packSurfaceBalloonPalette(
-      this.surface.surfaceMaterial,
-      this.balloonEchoPaletteTexture,
-    );
-    packSurfaceBalloonPalette(
-      this.surface.surfaceMaterial4,
-      this.balloonEchoPaletteTexture,
-    );
-    this.solid.palette(this.balloonEchoPaletteTexture);
-    if (changed) this.balloonPaletteLUTVersion++;
-    if (
-      (changed || enabling) &&
-      (this.balloonEchoEnabled || this.surface.surfaceBalloonOn)
-    ) {
-      this.renderNeeded = true;
-    }
+  setBalloonPalette(...args: Parameters<PointsScene["setBalloonPalette"]>) {
+    return this.points.setBalloonPalette(...args);
   }
-
-  /**
-   * The balloon sphere as the landed cloud DISPLAYS it, or null when no echo
-   * can draw. A 4D ball is centred on the 4D origin, which the tumble's
-   * pivot about the cloud's centre carries to `projectedOrigin4`; a 3D ball
-   * is already in display space.
-   */
-  private balloonSphere(): SurfaceBall | null {
-    if (this.balloonBallSource) {
-      this.balloonBall = this.balloonBallSource();
-      this.balloonBallSource = null;
-    }
-    const ball = this.balloonBall;
-    if (!ball || !(ball.radius > 0)) return null;
-    if (!this.balloonBallIs4D) return ball;
-    const c = this.fourDMaterial.uniforms.uCenter4.value as THREE.Vector4;
-    return {
-      center: projectedOrigin4(this.fourDRot, [c.x, c.y, c.z, c.w]),
-      radius: ball.radius,
-    };
-  }
-
-  /**
-   * Re-derive every uEcho* uniform from {@link balloonEchoRadius} and the
-   * shared {@link balloonSphere}. A no-op while the echo is off or no sphere
-   * exists. Called from both upload paths, both balloon-echo setters and the
-   * 4D tumble, which carries the sphere's centre — cheap enough to re-run
-   * unconditionally rather than tracking which input changed.
-   */
-  private syncBalloonEchoUniforms(): void {
-    if (!this.balloonEchoEnabled) return;
-    const sphere = this.balloonSphere();
-    if (!sphere) return;
-    const echo = balloonEcho(sphere, this.balloonEchoRadius, this.fogDensity);
-    const u = this.balloonEchoMaterial.uniforms;
-    (u.uEchoCenter.value as THREE.Vector3).set(...echo.center);
-    u.uEchoR.value = echo.R;
-    // The echo's own palette divides a point's distance from the centre by
-    // this, as it was before the inversion. In 4D that point is
-    // projectPoint4's result, so both dimensions meet at the same formula in
-    // BALLOON_ECHO_VERTEX.
-    u.uEchoRho.value = echo.rho;
-    u.uEchoFloor2.value = echo.floor2;
-    u.uEchoFadeStart.value = echo.fadeStart;
-    u.uEchoFadeEnd.value = echo.fadeEnd;
-  }
-
   solidBalloonAvailable(): boolean {
     return this.solid.solidBalloonAvailable();
   }
 
-  /**
-   * Recompute {@link balloonEchoPoints}'s visibility from
-   * {@link balloonEchoEnabled}, equality-guarded like every other per-frame
-   * setter. Dimensionality changes the echo shader's source mapping,
-   * not whether the authored echo exists.
-   */
-  private syncBalloonEchoVisibility(): void {
-    const visible =
-      this.balloonEchoEnabled &&
-      this.landedPointTilingKind !== "lattice" &&
-      !this.landedSphereInversionCloud &&
-      this.balloonSphere() !== null;
-    if (this.balloonEchoPoints.visible === visible) return;
-    this.balloonEchoPoints.visible = visible;
-    this.renderNeeded = true;
+  setRot4(...args: Parameters<PointsScene["setRot4"]>) {
+    return this.points.setRot4(...args);
   }
-
-  /**
-   * Set the 4D rotation uniform. `m` is a row-major 16-entry
-   * array — the format affine4.ts's `rotationMatrix4` produces.
-   * `THREE.Matrix4.set()` takes its arguments in row-major order and stores them
-   * column-major internally (exactly the WebGL layout the shader's `mat4 uRot4`
-   * expects), so handing the row-major array straight to `set()` is the correct
-   * pairing.
-   */
-  setRot4(m: number[]): void {
-    // Per-frame caller (the 4D tumble tick): a paused tumble hands back the
-    // same matrix — don't mark the frame dirty for it.
-    const prev = this.fourDRot;
-    let changed = false;
-    for (let i = 0; i < 16; i++) {
-      if (prev[i] !== m[i]) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return;
-    this.renderNeeded = true;
-    const uRot4 = this.fourDMaterial.uniforms.uRot4.value as THREE.Matrix4;
-    // prettier-ignore
-    uRot4.set(
-      m[0],  m[1],  m[2],  m[3],
-      m[4],  m[5],  m[6],  m[7],
-      m[8],  m[9],  m[10], m[11],
-      m[12], m[13], m[14], m[15],
-    );
-    // The scaffold rides the exact same rotation, applied on the CPU (see the
-    // field comment). `rotationMatrix4` hands us a fresh array every call, so
-    // keeping the reference is safe.
-    this.fourDRot = m;
-    this.updateWAmp4();
-    this.guides.updateFourDScaffoldPositions();
-    this.syncBalloonEchoUniforms();
-  }
-
   setFourDScaffold(...args: Parameters<GuideScene["setFourDScaffold"]>) {
     return this.guides.setFourDScaffold(...args);
   }
-  /** Re-aim the w-color normalization at the current rotation: 1 / (the 4D
-   * bounds box's support in the rotated-w direction) — the exact max
-   * |rotated w| any stored point can reach at this tumble angle.
-   * Called on every rotation change and cloud upload; four |m_wi|*h_i terms,
-   * so the per-frame cost is noise next to the scaffold re-pose that shares
-   * the trigger. The 1e-6 floor covers empty or w-flat clouds, whose q.w is
-   * 0 anyway (s = 0, the palette's neutral gray). */
-  private updateWAmp4(): void {
-    this.fourDMaterial.uniforms.uInvWAmp4.value =
-      1 / Math.max(wSupport(this.fourDRot, this.fourDHalfExtents), 1e-6);
+  fourDSliceMiddle(...args: Parameters<PointsScene["fourDSliceMiddle"]>) {
+    return this.points.fourDSliceMiddle(...args);
   }
-
-  /** The landed 4D cloud's slice zero (`four-d-view.ts`'s `sliceMiddle`),
-   * read off the same box the cloud shader measures signed w in. A tiled
-   * cloud's box is the origin's own. `inUse` is the zero to keep if the cloud
-   * still agrees with it. */
-  fourDSliceMiddle(inUse?: Vec4): Vec4 {
-    const b = this.fourDMaterial.uniforms.uBoxCenter4.value as THREE.Vector4;
-    return sliceMiddle([b.x, b.y, b.z, b.w], this.fourDHalfExtents, inUse);
+  fourDWSupport(...args: Parameters<PointsScene["fourDWSupport"]>) {
+    return this.points.fourDWSupport(...args);
   }
-
-  /** The landed cloud's support in the rotated-w direction at the current
-   * rotor — the factor {@link setSurface4View} multiplies a normalized slice
-   * centre by to reach the tracer's world `uW0`. Exposed so main.ts can
-   * convert a document's WORLD hyperplane (`FourDPose.sliceW`) into this
-   * cloud's normalized reading and back, through the one definition both
-   * directions share. 0 before any 4D cloud has landed, which the caller
-   * reads as "no conversion available yet". `m` asks for another rotor's
-   * support on the same cloud. */
-  fourDWSupport(m: number[] = this.fourDRot): number {
-    return wSupport(m, this.fourDHalfExtents);
+  setFourDSlice(...args: Parameters<PointsScene["setFourDSlice"]>) {
+    return this.points.setFourDSlice(...args);
   }
-
-  /**
-   * Configure the soft w-slice: a Gaussian opacity window around
-   * `center` in SIGNED normalized rotated-w units (the [-1, 1] range the
-   * shader's diverging palette uses), with a fixed width and a visibility floor
-   * so the unsliced projection stays as ghost context. The normalization
-   * tracks the cloud's w-amplitude at the current rotation, so
-   * [-1, 1] always spans the occupied w-range — the slider has no dead zones
-   * on anisotropic clouds. A handful of uniform writes, so sweeping the
-   * slider costs nothing per frame.
-   *
-   * `relativeColor` recenters the w-ramp color modes' diverging
-   * palette on the slice window — `sliceColorRemap` owns the gate and the
-   * mapping (identity uniforms when the slice is off or the option unchosen),
-   * so the shader's remap can't drift from the flame/solid renders'.
-   */
-  setFourDSlice(on: boolean, center: number, relativeColor: boolean): void {
-    this.renderNeeded = true;
-    this.fourDMaterial.uniforms.uSliceOn.value = on ? 1 : 0;
-    this.fourDMaterial.uniforms.uSliceCenter.value = center;
-    const { shift, invScale } = sliceColorRemap({
-      sliceOn: on,
-      sliceRelativeColor: relativeColor,
-      sliceCenter: center,
-      sliceWidth: FOUR_D_SLICE_WIDTH,
-    });
-    this.fourDMaterial.uniforms.uSliceColorShift.value = shift;
-    this.fourDMaterial.uniforms.uSliceColorInvScale.value = invScale;
+  setFourDDepthFade(...args: Parameters<PointsScene["setFourDDepthFade"]>) {
+    return this.points.setFourDDepthFade(...args);
   }
-
-  /**
-   * Enable/disable the 4D projection's camera-depth fade: dim each
-   * point's additive contribution with camera distance — see FOUR_D_VERTEX's
-   * header for why fade-to-black is the only 3D depth style that survives
-   * additive blending. One uniform write; the near/far band itself follows
-   * the camera per rendered frame via {@link updateFourDFade}.
-   */
-  setFourDDepthFade(on: boolean): void {
-    this.renderNeeded = true;
-    this.fourDMaterial.uniforms.uFadeOn.value = on ? 1 : 0;
+  setPointSize(...args: Parameters<PointsScene["setPointSize"]>) {
+    return this.points.setPointSize(...args);
   }
-
-  /**
-   * Scale every render style's points by `multiplier` (1 = authored size).
-   * Applied to all materials at once so switching styles preserves the choice.
-   */
-  setPointSize(multiplier: number): void {
-    this.renderNeeded = true;
-    this.baseMaterial.size = BASE_POINT_SIZE * multiplier;
-    this.discMaterial.size = DISC_POINT_SIZE * multiplier;
-    this.glowMaterial.size = GLOW_POINT_SIZE * multiplier;
-    this.dofMaterial.uniforms.uSize.value = DOF_POINT_SIZE * multiplier;
-    this.fourDMaterial.uniforms.uSize.value = DOF_POINT_SIZE * multiplier;
-    this.fourDMaterial.uniforms.uGlowSize.value = GLOW_POINT_SIZE * multiplier;
+  setGlowExposure(...args: Parameters<PointsScene["setGlowExposure"]>) {
+    return this.points.setGlowExposure(...args);
   }
-
-  /**
-   * Scale the glow material's opacity by a density-adaptive exposure factor.
-   * Called per frame while the glow style is active; pass 1 to reset.
-   */
-  setGlowExposure(factor: number): void {
-    // Per-frame caller: static inputs produce the identical factor every
-    // frame — don't mark the frame dirty for it.
-    const opacity = GLOW_BASE_OPACITY * factor;
-    const uGlowExposure = this.fourDMaterial.uniforms.uGlowExposure;
-    if (
-      this.glowMaterial.opacity === opacity &&
-      uGlowExposure.value === factor
-    ) {
-      return;
-    }
-    this.glowMaterial.opacity = opacity;
-    uGlowExposure.value = factor;
-    this.renderNeeded = true;
+  setFogDensity(...args: Parameters<PointsScene["setFogDensity"]>) {
+    return this.points.setFogDensity(...args);
   }
-
-  /**
-   * Set the depth-fog density multiplier — see state.ts's
-   * `AppState.fogDensity` for what `0`/`1` mean. Pushes `uFogDensity` to
-   * both surface tracers and the solid render's voxel raymarcher (the
-   * {@link setSurfaceParams} push-to-both pattern: whichever the next
-   * session activates is already current), then re-derives the two OTHER
-   * fog-bearing renderers this one control reaches from the new value —
-   * the points explorer's own fog band ({@link updateFog}) and the
-   * balloon echo's radial fade ({@link syncBalloonEchoUniforms}).
-   */
-  setFogDensity(v: number): void {
-    if (this.fogDensity === v) return;
-    this.fogDensity = v;
-    this.solid.fogDensity(v);
-    this.renderNeeded = true;
-    for (const material of [
-      this.surface.surfaceMaterial,
-      this.surface.surfaceMaterial4,
-    ]) {
-      material.uniforms.uFogDensity.value = v;
-    }
-    this.updateFog();
-    this.syncBalloonEchoUniforms();
+  setFogTint(...args: Parameters<PointsScene["setFogTint"]>) {
+    return this.points.setFogTint(...args);
   }
-
-  /**
-   * Set the fog tint — `tint` an rgb01 tuple, `strength` its
-   * 0..1 blend weight; see state.ts's `AppState` fields for what they
-   * mean. Pushes `uFogTint`/`uFogTintStrength` to both surface tracers
-   * and the solid render's voxel raymarcher (the {@link setSurfaceParams}
-   * push-to-both pattern, exactly like {@link setFogDensity}), then
-   * re-derives the points explorer's fog color ({@link applyFogColor}) —
-   * the tint applies AFTER the backdrop-midpoint derivation, so changing
-   * background keeps the atmosphere setting meaningful. Strength 0 (the
-   * default) is the bit-exact identity in every renderer; the WebGPU
-   * compute path reads the stored pair at spec assembly instead.
-   */
-  setFogTint(tint: [number, number, number], strength: number): void {
-    if (
-      this.fogTintStrength === strength &&
-      this.fogTint[0] === tint[0] &&
-      this.fogTint[1] === tint[1] &&
-      this.fogTint[2] === tint[2]
-    ) {
-      return;
-    }
-    this.fogTint = [tint[0], tint[1], tint[2]];
-    this.fogTintStrength = strength;
-    this.solid.fogTint(tint, strength);
-    this.renderNeeded = true;
-    for (const material of [
-      this.surface.surfaceMaterial,
-      this.surface.surfaceMaterial4,
-    ]) {
-      const u = material.uniforms;
-      (u.uFogTint.value as THREE.Vector3).set(...tint);
-      u.uFogTintStrength.value = strength;
-    }
-    this.applyFogColor();
+  setBalloonTint(...args: Parameters<PointsScene["setBalloonTint"]>) {
+    return this.points.setBalloonTint(...args);
   }
-
-  /**
-   * Re-derive the points explorer's fog color: the backdrop midpoint
-   * (fogged points veil toward what's actually behind them),
-   * then the fog tint lerped on top — the tint applies AFTER
-   * the midpoint derivation, so changing background keeps the atmosphere
-   * setting meaningful. Strength 0 leaves the midpoint untouched.
-   */
-  private applyFogColor(): void {
-    const mean = this.picture.meanColor();
-    this.fog.color.setRGB(
-      ...pointsFogColor(mean, this.fogTint, this.fogTintStrength),
-    );
+  updateFog(...args: Parameters<PointsScene["updateFog"]>) {
+    return this.points.updateFog(...args);
   }
-
-  /**
-   * Set the balloon tint — `tint` an rgb01 tuple, `strength` its
-   * 0..1 blend weight; see state.ts's `AppState` fields for what they mean.
-   * ONE setter feeds every balloon renderer: the explorer echo
-   * (balloonEchoMaterial's uEchoTint/uEchoTintStrength) and the surface
-   * balloon (packSurfaceBalloonTint on BOTH surfaceMaterial and
-   * surfaceMaterial4) plus Solid's query-space volume arm
-   * (packVoxelBalloonTint), unconditionally — the uniform objects exist on
-   * every material regardless of which arm is compiled —
-   * the {@link setBalloonEchoRadius}/{@link setSurfaceBalloonRadius}
-   * "one balloon, two renderers" precedent applied to color instead of
-   * size. The compute path needs nothing beyond the field update +
-   * renderNeeded: frame specs re-derive the pair from these stored fields
-   * at every assembly, exactly {@link setSurfaceBalloonRadius}'s own
-   * live-pose discipline ("frame specs re-derive the balloon block from
-   * the stored rMult at every assembly"). Strength 0 (the default) is the
-   * bit-exact identity in every renderer and both dimensions.
-   */
-  setBalloonTint(tint: [number, number, number], strength: number): void {
-    if (
-      this.balloonTintStrength === strength &&
-      this.balloonTint[0] === tint[0] &&
-      this.balloonTint[1] === tint[1] &&
-      this.balloonTint[2] === tint[2]
-    ) {
-      return;
-    }
-    this.balloonTint = [tint[0], tint[1], tint[2]];
-    this.balloonTintStrength = strength;
-    this.renderNeeded = true;
-    const u = this.balloonEchoMaterial.uniforms;
-    (u.uEchoTint.value as THREE.Vector3).set(...tint);
-    u.uEchoTintStrength.value = strength;
-    packSurfaceBalloonTint(
-      this.surface.surfaceMaterial,
-      this.balloonTint,
-      strength,
-    );
-    packSurfaceBalloonTint(
-      this.surface.surfaceMaterial4,
-      this.balloonTint,
-      strength,
-    );
-    this.solid.tint(this.balloonTint, strength);
+  setPointsViewLayout(
+    ...args: Parameters<PointsSceneViews["setPointsViewLayout"]>
+  ) {
+    return this.views.setPointsViewLayout(...args);
   }
-
-  /**
-   * Tighten the fog band to bracket the point cloud at the current distance.
-   * No-op unless a depth-fading style (depthFade/aerial) is active.
-   */
-  updateFog(): void {
-    this.updateFogFor(this.camera);
+  setPointsAxisProjection(
+    ...args: Parameters<PointsSceneViews["setPointsAxisProjection"]>
+  ) {
+    return this.views.setPointsAxisProjection(...args);
   }
-
-  /** Camera-parameterized fog band used by each synchronized Points pane. */
-  private updateFogFor(camera: THREE.Camera): void {
-    const bounds = this.pointGeometry.boundingSphere;
-    const fog = this.scene.fog;
-    if (!bounds || bounds.radius === 0 || !(fog instanceof THREE.Fog)) return;
-
-    const { near, far } = fogBand(
-      camera.position.distanceTo(bounds.center),
-      bounds.radius,
-      this.fogDensity,
-    );
-    fog.near = near;
-    fog.far = far;
-  }
-
-  /**
-   * Re-bracket the camera-depth fade band around the projected 4D cloud — the
-   * 4D sibling of {@link updateFog}, sharing its margin and minimum band.
-   * Called from {@link render} on every 4D frame (the camera is final by
-   * then), so the band is already current whenever the toggle switches the
-   * fade on. The radius must be a 4D bounding ball's around uCenter4.xyz —
-   * the length of the halfExtents 4-vector plus the pivot's distance from
-   * that box's midpoint — because the stored xyz
-   * attribute only bounds the UN-rotated projection: once w-extent rotates
-   * into view the cloud projects wider, while the 4D ball bounds it at every
-   * tumble angle (the same argument as setPoints4's bounding-sphere comment).
-   */
-  private updateFourDFade(camera: THREE.Camera = this.camera): void {
-    const u = this.fourDMaterial.uniforms;
-    if (u.uFadeOn.value === 0) return;
-    const [hx, hy, hz, hw] = this.fourDHalfExtents;
-    const radius = Math.hypot(hx, hy, hz, hw) + this.fourDPivotOffset;
-    const c = u.uCenter4.value as THREE.Vector4;
-    const camDist = Math.hypot(
-      camera.position.x - c.x,
-      camera.position.y - c.y,
-      camera.position.z - c.z,
-    );
-    const { near, far } = fogBand(camDist, radius);
-    u.uFadeNear.value = near;
-    u.uFadeFar.value = far;
-  }
-
-  /**
-   * Switch the live Points workspace between its original single camera and
-   * the synchronized 2×2 placement workspace. This is display state only:
-   * no orbit, selection, guide, or point buffer is replaced.
-   */
-  setPointsViewLayout(layout: PointsViewLayout): void {
-    if (layout === this.pointsViewLayout) return;
-    this.pointsViewLayout = layout;
-    this.renderNeeded = true;
-    this.syncProjection();
-    this.syncPointsCanvasLabel();
-  }
-
-  /** Switch only the three fixed panes between perspective and parallel
-   * projection. Current remains the authored perspective camera. */
-  setPointsAxisProjection(projection: PointsAxisProjection): void {
-    if (projection === this.pointsAxisProjection) return;
-    this.pointsAxisProjection = projection;
-    this.renderNeeded = true;
-    this.syncAxisCameras();
-    this.syncPointsCanvasLabel();
-  }
-
-  /** Keep the focusable canvas's interaction contract dimensionally honest. */
-  private syncPointsCanvasLabel(): void {
-    this.canvas.setAttribute(
-      "aria-label",
-      this.pointsViewLayout === "four"
-        ? this.fourDActive
-          ? `Four-view 4D fractal workspace. Fixed X, Y, and Z axis views use ${this.pointsAxisProjection} projection and are followed by the adjustable perspective Current view. Edit transforms in the controls panel; only Current accepts view gestures. Camera keys control Current. Shift with arrows or Page Up and Page Down turns the fourth-dimension view, and the bracket keys move the w slice.`
-          : `Four-view fractal placement workspace. Fixed X, Y, and Z axis views use ${this.pointsAxisProjection} projection and are followed by the adjustable perspective Current view. Drag a selected transform in any view; camera keys and camera gestures control Current. Arrow keys orbit, plus and minus zoom, and Space pauses or resumes automatic motion.`
-        : "Fractal viewpoint. Arrow keys orbit, plus and minus zoom, Space pauses or resumes the automatic motion. In a 4D scene, Shift with arrows or Page Up and Page Down turns the fourth-dimension view, and the bracket keys move the w slice.",
-    );
-  }
-
-  /**
-   * Resolve a browser pointer to the camera and local rectangle that own the
-   * gesture. Axis cameras are synchronized here as well as at render time so
-   * a press can never race the first repaint after a layout/zoom change.
-   */
   pointsInteractionView(
-    clientX: number,
-    clientY: number,
-  ): PointsInteractionView | null {
-    const bounds = this.canvas.getBoundingClientRect();
-    if (this.pointsViewLayout === "single") {
-      return {
-        kind: "current",
-        camera: this.camera,
-        rect: {
-          left: bounds.left,
-          top: bounds.top,
-          width: bounds.width,
-          height: bounds.height,
-        },
-        adjustable: true,
-      };
-    }
-
-    const scaleX = bounds.width > 0 ? this.viewportWidth / bounds.width : 1;
-    const scaleY = bounds.height > 0 ? this.viewportHeight / bounds.height : 1;
-    const localX = (clientX - bounds.left) * scaleX;
-    const localY = (clientY - bounds.top) * scaleY;
-    const viewports = this.livePointsViewports();
-    const view = pointsViewportAt(viewports, localX, localY);
-    if (!view) return null;
-    return this.pointsInteractionViewForKind(view.kind, bounds, viewports);
+    ...args: Parameters<PointsSceneViews["pointsInteractionView"]>
+  ) {
+    return this.views.pointsInteractionView(...args);
   }
-
-  /** Re-resolve a latched pane after resize or the panel inset changes. */
   pointsInteractionViewForKind(
-    kind: PointsViewportKind,
-    bounds = this.canvas.getBoundingClientRect(),
-    viewports = this.livePointsViewports(),
-  ): PointsInteractionView | null {
-    if (this.pointsViewLayout === "single") {
-      if (kind !== "current") return null;
-      return {
-        kind,
-        camera: this.camera,
-        rect: {
-          left: bounds.left,
-          top: bounds.top,
-          width: bounds.width,
-          height: bounds.height,
-        },
-        adjustable: true,
-      };
-    }
-    const view = viewports.find((candidate) => candidate.kind === kind);
-    if (!view) return null;
-    this.syncAxisCameras(viewports);
-    const scaleX = bounds.width > 0 ? this.viewportWidth / bounds.width : 1;
-    const scaleY = bounds.height > 0 ? this.viewportHeight / bounds.height : 1;
-    const camera =
-      view.kind === "current" ? this.camera : this.axisCamera(view.kind);
-    return {
-      kind: view.kind,
-      camera,
-      rect: {
-        left: bounds.left + view.left / scaleX,
-        top: bounds.top + view.top / scaleY,
-        width: view.width / scaleX,
-        height: view.height / scaleY,
-      },
-      adjustable: view.adjustable,
-    };
+    ...args: Parameters<PointsSceneViews["pointsInteractionViewForKind"]>
+  ) {
+    return this.views.pointsInteractionViewForKind(...args);
   }
-
-  private livePointsViewports(): readonly PointsViewportRect[] {
-    return fourPointsViewports(
-      this.viewportWidth,
-      this.viewportHeight,
-      this.rightInsetPx,
-    );
-  }
-
-  private axisCamera(
-    kind: Exclude<PointsViewportKind, "current">,
-  ): THREE.PerspectiveCamera | THREE.OrthographicCamera {
-    return this.pointsAxisProjection === "parallel"
-      ? this.parallelAxisCameras[kind]
-      : this.perspectiveAxisCameras[kind];
-  }
-
-  private pointsCameraDistanceToTarget(camera: THREE.Camera): number {
-    const pose = this.lastCameraPose;
-    return Math.max(
-      Math.hypot(
-        camera.position.x - (pose?.[3] ?? 0),
-        camera.position.y - (pose?.[4] ?? 0),
-        camera.position.z - (pose?.[5] ?? 0),
-      ),
-      1e-6,
-    );
-  }
-
-  /** Keep fixed directions while sharing the live target, radius and target-
-   * plane framing. Parallel uses the Current lens at the target plane, so
-   * toggling projection changes convergence without a scale jump. */
-  private syncAxisCameras(viewports = this.livePointsViewports()): void {
-    const pose = this.lastCameraPose;
-    const target = new THREE.Vector3(
-      pose?.[3] ?? 0,
-      pose?.[4] ?? 0,
-      pose?.[5] ?? 0,
-    );
-    const radius = Math.max(this.camera.position.distanceTo(target), 1e-6);
-    const zoom = Math.max(this.camera.zoom, 1e-6);
-    const halfHeight =
-      (radius * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5))) /
-      zoom;
-    for (const kind of ["x", "y", "z"] as const) {
-      const viewport = viewports.find((view) => view.kind === kind);
-      const aspect = viewport
-        ? viewport.width / Math.max(viewport.height, 1)
-        : 1;
-      const perspective = this.perspectiveAxisCameras[kind];
-      perspective.fov = this.camera.fov;
-      perspective.near = this.camera.near;
-      perspective.far = this.camera.far;
-      perspective.aspect = aspect;
-      perspective.zoom = this.camera.zoom;
-      perspective.clearViewOffset();
-
-      const parallel = this.parallelAxisCameras[kind];
-      parallel.left = -halfHeight * aspect;
-      parallel.right = halfHeight * aspect;
-      parallel.top = halfHeight;
-      parallel.bottom = -halfHeight;
-      parallel.near = this.camera.near;
-      parallel.far = this.camera.far;
-      parallel.zoom = 1;
-
-      for (const camera of [perspective, parallel]) {
-        camera.position.copy(target);
-        if (kind === "x") camera.position.x += radius;
-        else if (kind === "y") camera.position.y += radius;
-        else camera.position.z += radius;
-        camera.lookAt(target);
-        camera.updateProjectionMatrix();
-        camera.updateMatrixWorld();
-      }
-    }
-  }
-
   /**
    * Reserve `px` of the right edge for the panel overlay — see
    * {@link rightInsetPx}. Values are clamped so at least half the viewport
@@ -2331,10 +474,10 @@ export class FractalScene {
     const width = this.viewportWidth;
     const height = this.viewportHeight;
     const visible = width - this.rightInsetPx;
-    if (this.pointsViewLayout === "four") {
-      const current = this.livePointsViewports().find(
-        (view) => view.kind === "current",
-      );
+    if (this.views.pointsViewLayout === "four") {
+      const current = this.views
+        .livePointsViewports()
+        .find((view) => view.kind === "current");
       this.camera.aspect = current
         ? current.width / Math.max(current.height, 1)
         : visible / height;
@@ -2367,7 +510,7 @@ export class FractalScene {
     // it. Same argument as the pose site.
     this.syncProjection();
     this.renderer.setSize(width, height);
-    this.composer.setSize(width, height);
+    this.points.resize(width, height);
     // Re-read the LIVE devicePixelRatio: browser zoom and a
     // monitor move change it and fire this resize, but three derives the
     // drawing buffer from its STORED ratio — without this the app renders
@@ -2381,23 +524,8 @@ export class FractalScene {
     if (ratio !== this.renderer.getPixelRatio()) {
       this.applyPixelRatio(ratio);
     } else {
-      this.syncBufferDependents();
+      this.points.syncBufferDependents();
     }
-  }
-
-  /**
-   * Re-derive everything sized from the PHYSICAL drawing buffer — the EDL
-   * target/resolution and the three shader-point half-height uniforms —
-   * after anything that changes that buffer: a viewport resize or an
-   * adaptive pixel-ratio change ({@link setResolutionScale}).
-   */
-  private syncBufferDependents(): void {
-    const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.edlTarget.setSize(buffer.x, buffer.y);
-    this.edlResolution.set(buffer.x, buffer.y);
-    this.dofMaterial.uniforms.uHalfHeight.value = buffer.y * 0.5;
-    this.fourDMaterial.uniforms.uHalfHeight.value = buffer.y * 0.5;
-    this.balloonEchoMaterial.uniforms.uHalfHeight.value = buffer.y * 0.5;
   }
 
   /**
@@ -2434,8 +562,8 @@ export class FractalScene {
   private applyPixelRatio(ratio: number): void {
     this.renderNeeded = true;
     this.renderer.setPixelRatio(ratio);
-    this.composer.setPixelRatio(ratio);
-    this.syncBufferDependents();
+    this.points.setPixelRatio(ratio);
+    this.points.syncBufferDependents();
   }
 
   /**
@@ -2521,134 +649,8 @@ export class FractalScene {
   }
 
   render(): void {
-    this.renderExplorer();
+    this.points.renderExplorer();
     this.paintVeil();
-  }
-
-  private renderExplorer(): void {
-    this.renderNeeded = false;
-    if (this.pointsViewLayout === "four") {
-      this.renderFourPointsViews();
-      return;
-    }
-    // The 4D projection always keeps its dedicated additive material. Glow
-    // adds the same bloom composer the flat glow uses after the material has
-    // drawn its soft HDR sprites; DOF derives focus and camera-depth blur in
-    // that material itself. Aerial and EDL intentionally fall through to a
-    // plain render: coloured haze is not additive-layer-safe, and an EDL
-    // depth target cannot retain several w-layers at one projected pixel.
-    // The independent camera-depth fade is also part of the 4D material.
-    if (this.fourDActive) {
-      this.updateFourDFade();
-      if (this.renderStyle === "glow") {
-        this.composer.render();
-      } else {
-        if (this.renderStyle === "dof") this.focusDof(true);
-        this.renderer.render(this.scene, this.camera);
-      }
-      this.guides.renderSurfaceLightGuides(this.camera, this.viewportHeight);
-      return;
-    }
-    switch (this.renderStyle) {
-      case "glow":
-        this.composer.render();
-        break;
-      case "dof":
-        this.focusDof(false);
-        this.renderer.render(this.scene, this.camera);
-        break;
-      case "edl":
-        this.renderEdl();
-        break;
-      default:
-        this.renderer.render(this.scene, this.camera);
-    }
-    this.guides.renderSurfaceLightGuides(this.camera, this.viewportHeight);
-  }
-
-  /**
-   * Render the shared scene graph through X/Y/Z fixed cameras and the normal
-   * user camera. Full-screen post-processors (Bloom and EDL) intentionally do
-   * not run here: their render targets and screen-space kernels span the
-   * whole canvas and would bleed across pane boundaries. Their underlying
-   * point materials remain active, yielding a stable placement preview; the
-   * unchanged single view and saved-image captures retain the authored full
-   * effect.
-   */
-  private renderFourPointsViews(): void {
-    const viewports = this.livePointsViewports();
-    this.syncAxisCameras(viewports);
-    const renderer = this.renderer;
-
-    // Paint the authored backdrop across the whole canvas first, including
-    // the strip beneath the translucent desktop panel. Each subsequent
-    // render clears only its own scissored cell with that same scene backdrop
-    // before drawing the one shared set of points/guides.
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, this.viewportWidth, this.viewportHeight);
-    this.picture.renderBackdrop();
-    renderer.setScissorTest(true);
-    const nativePointMaterials = [
-      this.baseMaterial,
-      this.discMaterial,
-      this.glowMaterial,
-      this.replayCursor.material as THREE.PointsMaterial,
-    ];
-    const nativePointSizes = nativePointMaterials.map(
-      (material) => material.size,
-    );
-    try {
-      for (const view of viewports) {
-        if (view.width <= 0 || view.height <= 0) continue;
-        const camera =
-          view.kind === "current" ? this.camera : this.axisCamera(view.kind);
-        const bottom = this.viewportHeight - view.top - view.height;
-        renderer.setViewport(view.left, bottom, view.width, view.height);
-        renderer.setScissor(view.left, bottom, view.width, view.height);
-        // Three's built-in perspective attenuation uses the full render
-        // target height, not the active viewport height. Counter-scale its
-        // authored CSS-pixel size so half-height panes match Single exactly.
-        // Orthographic projection skips Three's attenuation entirely, so its
-        // separate factor reproduces that same target-plane pixel size.
-        const pointScale =
-          camera instanceof THREE.OrthographicCamera
-            ? view.height / (2 * this.pointsCameraDistanceToTarget(camera))
-            : view.height / Math.max(this.viewportHeight, 1);
-        nativePointMaterials.forEach((material, index) => {
-          material.size = nativePointSizes[index] * pointScale;
-        });
-        this.preparePointsCamera(camera, view.height);
-        renderer.render(this.scene, camera);
-        this.guides.renderSurfaceLightGuides(camera, view.height);
-      }
-    } finally {
-      nativePointMaterials.forEach((material, index) => {
-        material.size = nativePointSizes[index];
-      });
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, this.viewportWidth, this.viewportHeight);
-      this.preparePointsCamera(this.camera, this.viewportHeight);
-    }
-  }
-
-  /** Push the camera-dependent shared fog/point uniforms before one pane. */
-  private preparePointsCamera(camera: THREE.Camera, cssHeight: number): void {
-    this.updateFogFor(camera);
-    if (this.fourDActive) this.updateFourDFade(camera);
-    if (this.renderStyle === "dof") this.focusDof(this.fourDActive, camera);
-    const halfHeight = cssHeight * this.renderer.getPixelRatio() * 0.5;
-    const orthographic = camera instanceof THREE.OrthographicCamera ? 1 : 0;
-    const parallelPointScale =
-      halfHeight / this.pointsCameraDistanceToTarget(camera);
-    for (const material of [
-      this.dofMaterial,
-      this.fourDMaterial,
-      this.balloonEchoMaterial,
-    ]) {
-      material.uniforms.uHalfHeight.value = halfHeight;
-      material.uniforms.uOrthographic.value = orthographic;
-      material.uniforms.uParallelPointScale.value = parallelPointScale;
-    }
   }
 
   /**
@@ -2688,25 +690,22 @@ export class FractalScene {
    */
   private withCenteredProjection<T>(readback: () => T, invalidate = true): T {
     const inset = this.rightInsetPx;
-    const layout = this.pointsViewLayout;
+    const layout = this.views.pointsViewLayout;
     const lightGuides = this.guides.lightMarkersVisible;
     if (inset === 0 && layout === "single" && !lightGuides) return readback();
     this.rightInsetPx = 0;
-    // Four-up is editing workspace chrome. Captures/thumbnails keep their
-    // established contract: the authored Current camera as one labeled-free
-    // image, never an HTML-label-free mosaic.
-    this.pointsViewLayout = "single";
-    return this.guides.withoutLightGuides(() => {
-      try {
-        this.syncProjection();
-        return readback();
-      } finally {
-        this.rightInsetPx = inset;
-        this.pointsViewLayout = layout;
-        this.syncProjection();
-        if (invalidate) this.renderNeeded = true;
-      }
-    }, false);
+    try {
+      return this.views.withSingleView(() =>
+        this.guides.withoutLightGuides(() => {
+          this.syncProjection();
+          return readback();
+        }, false),
+      );
+    } finally {
+      this.rightInsetPx = inset;
+      this.syncProjection();
+      if (invalidate) this.renderNeeded = true;
+    }
   }
 
   /**
@@ -2899,7 +898,7 @@ export class FractalScene {
    * worker boundary. `null` only before the first cloud has landed.
    */
   flameBalloon(radiusMultiple: number): Balloon | null {
-    const sphere = this.balloonSphere();
+    const sphere = this.points.balloonSphere();
     return sphere && buildBalloonFromBall(sphere, radiusMultiple);
   }
 
@@ -3143,29 +1142,104 @@ export class FractalScene {
     };
   }
 
-  /** Park either depth-of-field material's focal plane on the cloud centre. */
-  private focusDof(fourD: boolean, camera: THREE.Camera = this.camera): void {
-    const bounds = this.pointGeometry.boundingSphere;
-    const center = bounds ? bounds.center : ZERO;
-    const focus = camera.position.distanceTo(center);
-    const material = fourD ? this.fourDMaterial : this.dofMaterial;
-    material.uniforms.uFocus.value = focus;
+  private static pointsHost(scene: FractalScene): PointsHost {
+    return {
+      get scene() {
+        return scene.scene;
+      },
+      get camera() {
+        return scene.camera;
+      },
+      get renderer() {
+        return scene.renderer;
+      },
+      get viewportWidth() {
+        return scene.viewportWidth;
+      },
+      get viewportHeight() {
+        return scene.viewportHeight;
+      },
+      get views() {
+        return scene.views;
+      },
+      landCloud: (...args) => scene.solid.landCloud(...args),
+      echoChanged: () => scene.solid.echoChanged(),
+      // These edits describe one scene. Points owns the live values and
+      // the shared texture. Forward them to the installed tracer materials.
+      publishPalette(texture) {
+        packSurfaceBalloonPalette(scene.surface.surfaceMaterial, texture);
+        packSurfaceBalloonPalette(scene.surface.surfaceMaterial4, texture);
+        scene.solid.palette(texture);
+      },
+      publishBalloonTint(tint, strength) {
+        packSurfaceBalloonTint(scene.surface.surfaceMaterial, tint, strength);
+        packSurfaceBalloonTint(scene.surface.surfaceMaterial4, tint, strength);
+        scene.solid.tint(tint, strength);
+      },
+      publishFogTint(tint, strength) {
+        scene.solid.fogTint(tint, strength);
+        for (const material of [
+          scene.surface.surfaceMaterial,
+          scene.surface.surfaceMaterial4,
+        ]) {
+          const u = material.uniforms;
+          (u.uFogTint.value as THREE.Vector3).set(...tint);
+          u.uFogTintStrength.value = strength;
+        }
+      },
+      publishFogDensity(density) {
+        scene.solid.fogDensity(density);
+        for (const material of [
+          scene.surface.surfaceMaterial,
+          scene.surface.surfaceMaterial4,
+        ]) {
+          material.uniforms.uFogDensity.value = density;
+        }
+      },
+      get guides() {
+        return scene.guides;
+      },
+      get picture() {
+        return scene.picture;
+      },
+      get surfaceBalloonOn() {
+        return scene.surface.surfaceBalloonOn;
+      },
+      set renderNeeded(value: boolean) {
+        scene.renderNeeded = value;
+      },
+    };
   }
+  private static viewsHost(scene: FractalScene): ViewHost {
+    return {
+      get camera() {
+        return scene.camera;
+      },
+      get lastCameraPose() {
+        return scene.lastCameraPose;
+      },
+      get viewportWidth() {
+        return scene.viewportWidth;
+      },
+      get viewportHeight() {
+        return scene.viewportHeight;
+      },
+      get rightInsetPx() {
+        return scene.rightInsetPx;
+      },
+      get canvas() {
+        return scene.canvas;
+      },
+      set renderNeeded(value: boolean) {
+        scene.renderNeeded = value;
+      },
 
-  private renderEdl(): void {
-    this.renderer.setRenderTarget(this.edlTarget);
-    this.renderer.clear();
-    this.renderer.render(this.scene, this.camera);
-    this.renderer.setRenderTarget(null);
-
-    const u = this.edlMaterial.uniforms;
-    u.tColor.value = this.edlTarget.texture;
-    u.tDepth.value = this.edlTarget.depthTexture;
-    u.cameraNear.value = this.camera.near;
-    u.cameraFar.value = this.camera.far;
-    this.edlQuad.render(this.renderer);
+      get fourDActive() {
+        return scene.points.fourDActive;
+      },
+      syncProjection: () => scene.syncProjection(),
+    };
   }
-
   private static createGuides(scene: FractalScene): GuideScene {
     return new GuideScene({
       get scene() {
@@ -3175,10 +1249,10 @@ export class FractalScene {
         return scene.renderer;
       },
       get rotor() {
-        return scene.fourDRot;
+        return scene.points.fourDRot;
       },
       get center() {
-        return scene.fourDMaterial.uniforms.uCenter4.value as THREE.Vector4;
+        return scene.points.center;
       },
       invalidate() {
         scene.renderNeeded = true;
@@ -3208,7 +1282,7 @@ export class FractalScene {
       },
       backgroundChanged() {
         scene.surface.backgroundChanged();
-        scene.applyFogColor();
+        scene.points.applyFogColor();
       },
       paintVeil: () => scene.paintVeil(),
       invalidate: () => scene.invalidate(),
@@ -3228,15 +1302,15 @@ export class FractalScene {
           scene.renderNeeded = value;
         },
         get balloonEchoEnabled() {
-          return scene.balloonEchoEnabled;
+          return scene.points.balloonEchoEnabled;
         },
         get balloonEchoRadius() {
-          return scene.balloonEchoRadius;
+          return scene.points.balloonEchoRadius;
         },
         get balloonBallIs4D() {
-          return scene.balloonBallIs4D;
+          return scene.points.balloonBallIs4D;
         },
-        balloonSphere: () => scene.balloonSphere(),
+        balloonSphere: () => scene.points.balloonSphere(),
         overlay() {
           scene.guides.renderSurfaceLightGuides(
             scene.camera,
@@ -3263,31 +1337,31 @@ export class FractalScene {
         return scene.renderer;
       },
       get balloonPaletteEnabled() {
-        return scene.balloonPaletteEnabled;
+        return scene.points.balloonPaletteEnabled;
       },
       get balloonPaletteLUTVersion() {
-        return scene.balloonPaletteLUTVersion;
+        return scene.points.balloonPaletteLUTVersion;
       },
       get balloonEchoPaletteTexture() {
-        return scene.balloonEchoPaletteTexture;
+        return scene.points.balloonEchoPaletteTexture;
       },
       get balloonTint() {
-        return scene.balloonTint;
+        return scene.points.balloonTint;
       },
       get balloonTintStrength() {
-        return scene.balloonTintStrength;
+        return scene.points.balloonTintStrength;
       },
       get fourDHalfExtents() {
-        return scene.fourDHalfExtents;
+        return scene.points.fourDHalfExtents;
       },
       get fogTint() {
-        return scene.fogTint;
+        return scene.points.fogTint;
       },
       get fogTintStrength() {
-        return scene.fogTintStrength;
+        return scene.points.fogTintStrength;
       },
       get fogDensity() {
-        return scene.fogDensity;
+        return scene.points.fogDensity;
       },
       get renderNeeded() {
         return scene.renderNeeded;
@@ -3667,5 +1741,3 @@ export class FractalScene {
     return this.surface.surfaceCaptureBusy;
   }
 }
-
-const ZERO = new THREE.Vector3();

@@ -30,7 +30,7 @@ const LIMITS: Record<string, number> = {
   "src/app/main.ts": 2_950,
   "src/app/persist.ts": 3_400,
   "src/app/real-light-copy.ts": 1_300,
-  "src/app/scene.ts": 2_650,
+  "src/app/scene.ts": 1_350,
   "src/app/state.ts": 2_100,
   "src/app/surface-compute.ts": 5_900,
   "src/app/surface-eligibility.ts": 1_450,
