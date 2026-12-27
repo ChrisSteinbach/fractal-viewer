@@ -36,7 +36,9 @@ frame and the thick export. Fixtures, measured rows and history:
 `docs/4d-exploration.md`, `docs/surface-slice-thickness.md`.
 
 The 4D explorer balloon gate is self-contained:
-`node scripts/explorer-balloon-4d.verify.mjs`. It drives Pentatope through
+`node scripts/explorer-balloon-4d.verify.mjs --mode=sw`. It disables hardware
+acceleration and checks the WebGL renderer on a blank page before opening
+the app. Only SwiftShader qualifies. It drives Pentatope through
 Points, parks the tumble, enables the echo, reloads the app's own copied link,
 then compares real SwiftShader canvas frames with the restored echo on/off.
 That one path gates the non-flat controls, boot-time ball-uniform sync and the

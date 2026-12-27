@@ -246,6 +246,7 @@ function args(argv) {
   for (const raw of argv) {
     const match = raw.match(/^--([^=]+)(?:=(.*))?$/);
     if (!match) throw new Error(`Unknown argument: ${raw}`);
+    if (raw === "--mode=sw") continue; // Only the software leg exists.
     if (match[1] === "url" && match[2]) {
       out.url = match[2].replace(/\/+$/, "");
     } else if (match[1] === "timeout" && match[2]) {
@@ -606,6 +607,7 @@ async function main() {
       env,
       args: [
         "--headless=new",
+        "--disable-gpu",
         "--enable-unsafe-swiftshader",
         "--use-gl=angle",
         "--use-angle=swiftshader",
@@ -617,6 +619,18 @@ async function main() {
       viewport: VIEWPORT,
     });
     const page = await context.newPage();
+    // Fail closed on the blank page, before any application shaders link.
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
+    });
+    if (!/SwiftShader/i.test(renderer ?? "")) {
+      throw new Error(
+        `Expected SwiftShader before opening Points, got ${renderer}`,
+      );
+    }
+    console.log(`[explorer-balloon-4d] software renderer: ${renderer}`);
     page.on("pageerror", (error) => pageErrors.push(String(error)));
     page.on("console", (message) => {
       const text = message.text();
