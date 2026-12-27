@@ -546,11 +546,38 @@ Back and Forward, makes the browser load nothing: `address-scenes.ts` names the
 scene. `scene-navigation.ts` requests the same undoable load from
 `scene-restore.ts` as the collection uses.
 
-`decodeScene` is the one place that ingests untrusted input (a URL someone
-pastes), so it is a strict, **never-throwing** boundary: it rejects an unknown
-version, bad base64/JSON, the wrong transform shape, or an unknown color/depth
-enum, and clamps numeric ranges. Storage and location are injected, so the codec
-is unit-tested with no real browser.
+`scene-snapshot.ts` defines the document and projects the same authored
+fields in both directions. Restore reads each field explicitly. Spreading an
+incoming object over the previous state let genuinely omitted fields retain
+a previous lens or custom gradient. It could also overwrite a session choice
+when the object carried extra keys. The projection now checks every authored
+key against `AppState` at compile time. View poses stay with the view owner.
+
+The portable codec and crossover share the document type, the parameter
+ranges in `state.ts` and the vocabulary of each fractal family. They answer
+different questions. A portable import needs a usable scene. An exact parent
+must retain everything that contributed to its identity. Passing a parent
+through the codec could change its precision, ids or authored content.
+
+| Field                              | Editing and restore                                                              | Portable scene                                                                                 | Exact crossover parent                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Point count                        | `setNumPoints` applies editor limits                                             | `decodeScene` accepts finite numeric input and clamps to the portable range, including zero    | Requires an in-range number                                   |
+| Transform and optional W extension | `setTransforms` replaces the system, `setFinalTransform` sets or clears its lens | A flat map needs no W block. Invalid coordinates reject the scene. The decoder assigns map ids | Checks the supplied coordinates and requires distinct map ids |
+| System B                           | `setSchedule` strips maps to affine data                                         | A malformed schedule drops as a whole                                                          | A malformed schedule rejects the parent                       |
+| Custom palette                     | `setCustomPalette` keeps a dormant slot even when a built-in palette is active   | Only a valid payload enables Custom. A missing slot clears the old one                         | Validates the supplied palette before any mixing              |
+
+`scene-file.ts` verifies a scene with the never-throwing decoder and keeps
+the original encoded string. Unknown versions, invalid JSON, malformed
+transforms and unknown color modes or render styles reject the scene.
+Injected storage and location keep this boundary testable without a browser.
+
+`edit-session.ts` checkpoints the pre-edit
+`encodeScene(toSnapshot(state))`. History carries pose and any exact
+authority separately. Saving can attach the camera and 4D framing. Only a
+link can request a renderer with `openIn`, and the active mode stays in
+the session. Motion, preview, light markers and the link preference live in
+`viewer-prefs.ts`. The paired 3D and 4D fixtures in `scene-snapshot.test.ts`
+exercise legacy omissions, malformed blocks, invalid coordinates and undo.
 
 `collection.ts` layers a second, user-driven path over the same codec.
 Where `persist.ts` autosaves the single current scene, `collection.ts` keeps a

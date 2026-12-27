@@ -19,11 +19,11 @@ CI caps this file and its harness shims together at 30,000 bytes.
 Keep measurements in the subsystem doc or harness and verdicts in the module
 entry and header. Only new cross-cutting rules belong here, one line each.
 
-**Before changing a module, read its entry in `docs/modules/`** (the index
-under Architecture says which file) and its subsystem doc. Those entries carry
+**Before changing a module, read its entry in `docs/modules/`** (see the
+Architecture index) and its subsystem doc. Those entries carry
 the frozen layouts, refusals and measured verdicts that this file only names.
 
-Where things live:
+References:
 
 - `docs/modules/*.md` — one entry per module: what it owns, its invariants
   and settled verdicts, by subsystem.
@@ -344,7 +344,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state`,
-  `preset-load`, `preset-morph-marks`, `leg-forecasts`, `persist`, `opened-link`, `address-scenes`,
+  `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-lab`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `timeline-playback`, `timeline-editor`,

@@ -108,6 +108,14 @@ they say more.
   with its first picture and never over a refusal; `load-hints.ts` carries it to
   the landing. The record is "Ready-made scenes" in
   `docs/surface-real-light.md`.
+- `scene-snapshot.ts` — `SceneSnapshot` and the projection between an authored
+  scene and live `AppState`. One typed list covers every field except the two
+  saved poses. Restore reads only those fields, so a missing lens or dormant
+  palette clears the previous one and extra keys cannot change the session.
+  Save compacts Glass and preserves the historical distinction between an
+  omitted block and an own key set to `undefined` for exact Evolution digests.
+  The public imports through `persist.ts` still work. The field policies and
+  their tests are described in [Scene persistence](../architecture.md#scene-persistence).
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to
