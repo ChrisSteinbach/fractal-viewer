@@ -403,6 +403,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/composition-source.ts",
+      "src/app/schedule-editor.ts",
+      "src/app/schedule-panel.ts",
       "src/app/surface-scene*",
       "src/fractal/chaos-game.ts",
       "src/fractal/surface-de.ts",
@@ -1052,6 +1055,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/composition-source.ts",
+      "src/app/schedule-editor.ts",
+      "src/app/schedule-panel.ts",
       "src/app/xaos-editor.ts",
       "src/app/xaos-panel.ts",
       "src/app/ui.ts",

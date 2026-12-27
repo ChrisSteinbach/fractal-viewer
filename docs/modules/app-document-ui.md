@@ -384,6 +384,14 @@ they say more.
 - `edit-hints.ts` — the short line in each section, and in a map's editor, that
   says what a change does in the renderer that draws now. One table, pure and
   tested; `ui.ts` only writes it.
+- `composition-source.ts` — resolves the two pickers’ preset and saved
+  system keys against current data. Saved scenes are decoded on selection.
+- `schedule-editor.ts` — applies System B sources through the affine-only
+  reducer, preserves depth on replacement and discloses discarded geometry.
+  Depth and lift edits publish on input and settle on release, even when
+  zero removed the schedule. The automatic backdrop tracks both.
+- `schedule-panel.ts` — owns the System B and Depth lift controls. Restored
+  schedules show the installed map count because the source is transient.
 - `xaos-editor.ts` — validates edits before history opens. Each saved
   source holds only its incoming maps’ mesh pins through publication. A
   newer choice releases them immediately, and old replies cannot edit the
