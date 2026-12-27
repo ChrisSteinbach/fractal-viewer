@@ -1,3 +1,5 @@
+import { createTransformEdits } from "./transform-edits";
+import { createMapEditor } from "./map-editor";
 import { createSceneBackdrop } from "./scene-backdrop";
 import { createFlameSession } from "./flame-session";
 import { createSolidSession } from "./solid-session";
@@ -51,11 +53,6 @@ import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import type { SurfaceRayCensus } from "./surface-ray-census";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
-import {
-  analyzeFinalSwirlRadiusControl,
-  prepareFinalSwirlRadiusEdit,
-} from "./swirl-radius-control";
 import { SurfaceLegFrames } from "./surface-leg-verdict";
 import { SurfaceLegVerdictClient } from "./surface-leg-verdict-client";
 import {
@@ -73,7 +70,6 @@ import { drawsBlocksOf } from "./surface-session-facts";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
-import { probeVariationSurface } from "./variation-surface-probe";
 import {
   surfaceEligibilityOf,
   sphereInversionRenderModeRefusal,
@@ -82,11 +78,7 @@ import {
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
 import {
-  classifyTransformEdit,
   cloudShapeEdited,
-  planTransformEdit,
-  type PointsTransformEditEffect,
-  type TransformEditPlan,
   type TransformEditSnapshot,
 } from "./transform-edit-effects";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
@@ -128,7 +120,6 @@ import type {
 import { glowExposure } from "./exposure";
 import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
-import { defaultFinalTransform } from "../fractal/presets";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
 import {
@@ -165,8 +156,6 @@ import {
   parseSurfaceSamplesOverride,
 } from "./surface-sampling";
 import { parseSurfaceGridOverride } from "./surface-grid-pin";
-import { bundledEmitterShape } from "./bundled-shapes";
-import { defaultAuthoredShape } from "./authored-shape";
 import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
 import {
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
@@ -195,11 +184,9 @@ import { TimelineClip } from "./timeline-clip";
 import { createOfflineEncoder, offlineExportSupported } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import {
-  addTransform,
   DEFAULT_BALLOON_RADIUS,
   initialState,
   MIN_BALLOON_RADIUS,
-  removeTransform,
   resolveBalloonPalette,
   selectTransform,
   setBalloonEcho,
@@ -207,7 +194,6 @@ import {
   setBalloonTint,
   setBalloonCustomPalette,
   setCustomPalette,
-  setFinalTransform,
   setPanelOpen,
   setSurfaceFocus,
   setBackgroundCustom,
@@ -215,12 +201,10 @@ import {
   setPositionAxisColors,
   setShapeTrap,
   setSphairahedron,
-  setTransformEmitter,
   systemIsNonFlat,
   displayedIsNonFlat,
   morphSystemOf,
   RENDERER_NAMES,
-  updateTransform,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
 import {
@@ -2839,7 +2823,7 @@ async function main(): Promise<void> {
     },
     refuse: refuseRenderer,
     stopClip: () => motionClip.stop(),
-    clearEdits: clearPendingTransformEdits,
+    clearEdits: () => clearPendingTransformEdits(),
     finishView: () => {
       showcase.cancel();
       drift.rendererOpens();
@@ -3091,189 +3075,59 @@ async function main(): Promise<void> {
       eligibility.kind,
       eligibility.recovery ?? null,
     );
-    refreshFinalSwirlRadius();
+    maps.refreshFinalSwirlRadius();
     legForecasts.followEngine();
     return eligibility;
-  }
-
-  /** The radius belongs to the authored final, independently of Surface's
-   * active session. Recompute at the geometry/eligibility seam so Scale,
-   * Position, symmetry, schedule and undo all update the same readout. */
-  function refreshFinalSwirlRadius(): void {
-    const final = state.finalTransform;
-    if (
-      state.selectedTransform !== "final" ||
-      !final?.variations?.some((variation) => variation.type === "swirl")
-    ) {
-      ui.setFinalSwirlRadius(null);
-      return;
-    }
-    ui.setFinalSwirlRadius(
-      analyzeFinalSwirlRadiusControl(
-        state.transforms,
-        final,
-        state.symmetry,
-        state.schedule,
-      ),
-    );
-  }
-
-  type TransformEditTarget =
-    number | "final" | "schedule" | "xaos" | "depthLift";
-
-  // Range/canvas input is live document authoring, but an accumulating
-  // renderer only restarts once at the gesture boundary. Retain the first
-  // whole-system snapshot per target so edit->revert and 3D->4D->3D bursts
-  // truthfully collapse to no active-session work.
-  const pendingTransformEdits = new Map<
-    TransformEditTarget,
-    TransformEditSnapshot
-  >();
-
-  function transformEditSnapshot(): TransformEditSnapshot {
-    return {
-      transforms: state.transforms,
-      finalTransform: state.finalTransform ?? null,
-      symmetry: state.symmetry,
-      schedule: state.schedule ?? null,
-      depthLift: state.depthLift ?? null,
-    };
-  }
-
-  function pointSupportMatches(document: TransformEditSnapshot): boolean {
-    return (
-      landedPointSupport !== null &&
-      !classifyTransformEdit(landedPointSupport, document).geometry
-    );
-  }
-
-  function transformEditPlan(
-    previous: TransformEditSnapshot,
-    document: TransformEditSnapshot,
-    eligibility = currentSurfaceEligibility(),
-  ): TransformEditPlan {
-    return planTransformEdit(classifyTransformEdit(previous, document), {
-      document,
-      displayedNonFlat: viewIs4D,
-      activeRenderNonFlat:
-        state.renderMode === "flame"
-          ? flame.nonFlat
-          : state.renderMode === "solid"
-            ? solid.nonFlat
-            : false,
-      pointSupportCurrent: pointSupportMatches(document),
-      renderMode: state.renderMode,
-      autoUpdate: state.autoUpdate,
-      balloonEcho: state.balloonEcho,
-      colorMode: state.colorMode,
-      fourDColor: state.fourDColor,
-      flamePaletteId: state.flame.paletteId,
-      solidPaletteId: state.solid.paletteId,
-      surface: {
-        eligibility,
-        colorSource: state.surface.colorSource,
-        shapeTrapActive: state.shapeTrap !== undefined,
-      },
-      sphereInversionSubject: state.sphereInversion !== undefined,
-    });
-  }
-
-  function applyPointsTransformEffect(effect: PointsTransformEditEffect): void {
-    if (effect === "regenerate") {
-      markLandedPointCloudStale();
-      regenScheduler.schedule();
-    } else if (effect === "recolor-flat") recolor();
-    else if (effect === "recolor-4d") applyFourDColor();
-  }
-
-  function applyActiveTransformEffect(
-    plan: TransformEditPlan,
-    reuseGeometrySeed = false,
-  ): void {
-    switch (plan.active) {
-      case "restart-flame":
-        if (state.renderMode !== "flame") return;
-        flame.restart(plan.reuseActiveSeed || reuseGeometrySeed);
-        return;
-      case "restart-solid":
-        if (state.renderMode !== "solid") return;
-        solid.restart(plan.reuseActiveSeed || reuseGeometrySeed);
-        return;
-      case "reenter-surface":
-        if (!surfaceActive()) return;
-        surfaceSession.enter({ keepCamera: plan.preserveSurfaceView });
-        return;
-      case "none":
-      case "next-entry":
-        return;
-    }
-  }
-
-  function clearPendingTransformEdits(): void {
-    pendingTransformEdits.clear();
   }
 
   function pinCurrentCustomMeshes(): void {
     setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
   }
 
-  function applyTransformInput(
-    target: TransformEditTarget,
-    applyChange: () => void,
-    synchronize: () => void = () =>
-      ui.renderTransformList(
-        state.transforms,
-        state.selectedTransform,
-        state.finalTransform ?? null,
-      ),
-  ): void {
-    const previous = transformEditSnapshot();
-    if (!pendingTransformEdits.has(target)) {
-      pendingTransformEdits.set(target, previous);
-    }
-    stopShows({ notify: true });
-    editSession.beginEdit();
-    applyChange();
-    pinCurrentCustomMeshes();
-    synchronize();
-    const document = transformEditSnapshot();
-    const eligibility = refreshSurfaceEligibility();
-    applyPointsTransformEffect(
-      transformEditPlan(previous, document, eligibility).points,
-    );
-  }
-
-  function commitTransformEdit(target: TransformEditTarget): void {
-    const previous = pendingTransformEdits.get(target);
-    if (!previous) return;
-    // Delete before enter(): session activation refreshes the UI reentrantly.
-    pendingTransformEdits.delete(target);
-    const document = transformEditSnapshot();
-    applyActiveTransformEffect(
-      transformEditPlan(previous, document),
-      target === "schedule" || target === "xaos" || target === "depthLift",
-    );
-  }
-
-  function applyDiscreteTransformEdit(
-    applyReducer: () => void,
-    reuseGeometrySeed = false,
-  ): void {
-    clearPendingTransformEdits();
-    stopShows({ notify: true });
-    loadHints.clearAll();
-    snapMorph();
-    const previous = transformEditSnapshot();
-    editSession.beginEdit("tweak");
-    applyReducer();
-    pinCurrentCustomMeshes();
-    const document = transformEditSnapshot();
-    const plan = transformEditPlan(previous, document);
-    applyPointsTransformEffect(plan.points);
-    guides.refresh();
-    refreshUi();
-    applyActiveTransformEffect(plan, reuseGeometrySeed);
-  }
+  const edits = createTransformEdits({
+    state: () => state,
+    landed: () => landedPointSupport,
+    viewIs4D: () => viewIs4D,
+    flame,
+    solid,
+    surfaceActive,
+    reenterSurface: (keepCamera) => surfaceSession.enter({ keepCamera }),
+    currentSurfaceEligibility,
+    refreshSurfaceEligibility,
+    regenerate() {
+      markLandedPointCloudStale();
+      regenScheduler.schedule();
+    },
+    recolor,
+    applyFourDColor,
+    stopShows: () => stopShows({ notify: true }),
+    beginEdit: (kind) => editSession.beginEdit(kind),
+    finishReplacement() {
+      loadHints.clearAll();
+      snapMorph();
+    },
+    pinCurrentCustomMeshes,
+    refreshGuides: () => guides.refresh(),
+    refreshUi,
+    ui,
+  });
+  const { clearPendingTransformEdits, commitTransformEdit } = edits;
+  const documentEditor = {
+    state: () => state,
+    replace: (next: AppState) => {
+      state = next;
+    },
+    ui,
+    ...edits,
+  };
+  const maps = createMapEditor({
+    ...documentEditor,
+    surfaceEligibilityWith,
+    refreshGuides: () => guides.refresh(),
+    refreshUi,
+    setGuideGeometry: (index, geometry) =>
+      scene.setGuideGeometry(index, geometry),
+  });
 
   /** A just-replaced document may have fewer maps (or no final lens) than
    * the selection points at: clear a selection that no longer exists. */
@@ -3511,10 +3365,7 @@ async function main(): Promise<void> {
     loadHints,
     downloadBlob,
     solidStatus: () => solid.status,
-    applyEmitter: (target, shape) =>
-      applyDiscreteTransformEdit(() => {
-        state = setTransformEmitter(state, target, shape);
-      }),
+    applyEmitter: maps.applyEmitter,
   });
 
   // Drag-and-drop import: dropping an exported .json anywhere on the page
@@ -3704,14 +3555,7 @@ async function main(): Promise<void> {
 
   const composition = {
     ...compositionSources(() => collection.all()),
-    ui,
-    state: () => state,
-    replace: (next: AppState) => {
-      state = next;
-    },
-    applyDiscreteTransformEdit,
-    applyTransformInput,
-    commitTransformEdit,
+    ...documentEditor,
   };
   const xaos = createXaosEditor({
     ...composition,
@@ -3828,30 +3672,7 @@ async function main(): Promise<void> {
   };
 
   ui.bind({
-    onAdd: () => {
-      applyDiscreteTransformEdit(() => {
-        state = addTransform(state);
-      });
-    },
-    onAddEmitter: (kind) => {
-      applyDiscreteTransformEdit(() => {
-        state = addTransform(state);
-        const index = state.transforms.length - 1;
-        state = setTransformEmitter(
-          state,
-          index,
-          kind === "custom"
-            ? defaultAuthoredShape()
-            : bundledEmitterShape(kind),
-        );
-        state = selectTransform(state, index);
-      });
-    },
-    onRemove: () => {
-      applyDiscreteTransformEdit(() => {
-        state = removeTransform(state);
-      });
-    },
+    ...maps.handlers,
     ...navigation.handlers,
     ...schedule,
     // The sphairahedron J picker's authoring action: resolve the block,
@@ -4203,63 +4024,6 @@ async function main(): Promise<void> {
     onExportDeliverEarly: () => {
       exportProgress.requestDeliverEarly();
     },
-    onSelect: (index) => {
-      clearPendingTransformEdits();
-      state = selectTransform(state, index);
-      guides.refresh();
-      refreshUi();
-    },
-    onTransformGeometry: (index, geometry) => {
-      // A panel transform input: the settled planner owns regeneration and
-      // renderer work; this path adds only its own guide push.
-      applyTransformInput(index, () => {
-        state = updateTransform(state, index, geometry);
-        scene.setGuideGeometry(index, geometry);
-      });
-    },
-    onTransformCommit: commitTransformEdit,
-    // The picker's Surface badge: the button's own derivation
-    // (surfaceEligibilityWith), per candidate.
-    onProbeVariationSurface: (target, candidates, weight) =>
-      probeVariationSurface(
-        state.transforms,
-        state.finalTransform ?? null,
-        target,
-        candidates,
-        weight,
-        surfaceEligibilityWith,
-        // The one structured repair the picker may advertise: a swirl
-        // final's Radius fitted to the lens cap — the same edit the
-        // Radius row's Fit makes.
-        (transforms, trialFinal) => {
-          const edit = prepareFinalSwirlRadiusEdit(
-            transforms,
-            trialFinal,
-            SWIRL_LENS_MAX_RADIUS,
-            state.symmetry,
-            state.schedule,
-          );
-          return edit.ok ? edit.transform : null;
-        },
-      ),
-    onTransformEmitter: (index, kind) => {
-      applyDiscreteTransformEdit(() => {
-        state = setTransformEmitter(
-          state,
-          index,
-          kind === null
-            ? null
-            : kind === "custom"
-              ? defaultAuthoredShape()
-              : bundledEmitterShape(kind),
-        );
-      });
-    },
-    onTransformEmitterShape: (index, shape) => {
-      applyDiscreteTransformEdit(() => {
-        state = setTransformEmitter(state, index, shape);
-      });
-    },
     onShapeTrapShape: (shape) => {
       if (!state.shapeTrap) return;
       stopShows({ notify: true });
@@ -4269,66 +4033,6 @@ async function main(): Promise<void> {
       ui.updateLabels(state);
       scene.setSurfaceShapeTrap(state.shapeTrap ?? null);
       controlEffects.restartSurfaceRender();
-    },
-    onToggleFinalTransform: (checked) => {
-      applyDiscreteTransformEdit(() => {
-        if (checked) {
-          // Enable a default (identity, no-op) lens and jump straight to its
-          // editor so the next click can start shaping it.
-          state = setFinalTransform(
-            state,
-            state.finalTransform ?? defaultFinalTransform(),
-          );
-          state = selectTransform(state, "final");
-        } else {
-          state = setFinalTransform(state, null);
-          // Drop the selection if it was pointing at the now-removed lens.
-          if (state.selectedTransform === "final")
-            state = selectTransform(state, null);
-        }
-      });
-    },
-    onFinalTransformGeometry: (geometry) => {
-      // A panel-slider final-transform edit — the gate tracks lens edits too:
-      // a near-zero scale, a non-fold variation or a w block on the final all
-      // move the analyzers.
-      applyTransformInput("final", () => {
-        state = setFinalTransform(state, { id: 0, ...geometry });
-      });
-    },
-    onFinalSwirlRadius: (radius) => {
-      const final = state.finalTransform;
-      if (!final) return;
-      const edit = prepareFinalSwirlRadiusEdit(
-        state.transforms,
-        final,
-        radius,
-        state.symmetry,
-        state.schedule,
-      );
-      if (!edit.ok) {
-        ui.flashToast(edit.reason);
-        refreshFinalSwirlRadius();
-        return;
-      }
-      applyTransformInput(
-        "final",
-        () => {
-          state = setFinalTransform(state, edit.transform);
-        },
-        () => {
-          ui.renderTransformList(
-            state.transforms,
-            state.selectedTransform,
-            edit.transform,
-          );
-          ui.renderTransformEditor(
-            edit.transform,
-            "final",
-            state.transforms.length,
-          );
-        },
-      );
     },
     onTogglePanel: () => {
       // Opening the panel mid-replay is reaching back in: end the
@@ -4530,23 +4234,7 @@ async function main(): Promise<void> {
   const gestures = attachInteractions(scene, orbit, {
     selectedTransform: () => guides.selectedBox(),
     frozen: () => state.renderMode === "flame",
-    onTransformChange: (index, geometry) => {
-      // A guide-box drag is a system edit (unlike a camera drag): it ends
-      // the drift show like every other undoable edit, through the same
-      // planned input path as the panel sliders.
-      applyTransformInput(index, () => {
-        state = updateTransform(state, index, geometry);
-      });
-      // This path alone re-renders the panel editor so its numbers track
-      // the dragged box — safe here and ONLY here among the drag paths,
-      // because this gesture's pointer is on the canvas, not on a panel
-      // slider the rebuild would tear out from under it.
-      ui.renderTransformEditor(
-        state.transforms[index],
-        index,
-        state.transforms.length,
-      );
-    },
+    onTransformChange: maps.onTransformChange,
     onTransformCommit: commitTransformEdit,
     fourDView: () =>
       viewIs4D ||

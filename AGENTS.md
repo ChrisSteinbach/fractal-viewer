@@ -5,19 +5,15 @@ explorer. A set of affine transforms is rendered with the "chaos game" into a li
 Three.js point cloud. Built with TypeScript + Vite, packaged as a PWA, deployed to
 GitHub Pages. Reference docs in `docs/`.
 
-**This is the canonical project-rules file for every agent.** Anything true
-regardless of the harness lives here: invariants, refusals, frozen wire
-constants, commands, and where the verdict of every settled question lives.
-Harness-specific mechanics live in that harness's own file (`CLAUDE.md` imports
-this one); nothing load-bearing may live there alone.
+**This is the canonical project-rules file for every agent.** Keep all
+cross-harness rules here. Harness files contain only their own mechanics
+(`CLAUDE.md` imports this one).
 
-## What belongs here — rules here, records in `docs/`
+## Rules here, records in `docs/`
 
-**This file is the RULES**: invariants, refusals, frozen wire constants,
-which gate verifies what, and where each subsystem's record lives. **Everything
-else lives in `docs/` or the owning executable harness**: per-module verdicts,
-measured numbers, measurement narratives, refuted hypotheses, the history of a
-correction. The rule or gate links to it.
+Keep invariants, refusals, frozen wires, gates and links here. Put verdicts,
+figures, measurement narratives, refutations and corrections in `docs/` or
+the executable harness that owns them.
 
 CI caps this file and its harness shims together at 30,000 bytes.
 Keep measurements in the subsystem doc or harness and verdicts in the module
@@ -355,7 +351,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
-  `surface-lighting-starters`, `glass-panel`, `formula-panel`, `composition-source`, `schedule-editor`, `schedule-panel`, `xaos-editor`, `xaos-panel`, `edit-hints`, `panel-applicability`.
+  `surface-lighting-starters`, `glass-panel`, `formula-panel`, `transform-edits`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-editor`, `schedule-panel`, `xaos-editor`, `xaos-panel`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `app-clock`, `render-progress`, `scene`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
