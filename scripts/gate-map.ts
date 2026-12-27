@@ -68,6 +68,8 @@ export const APP_SPINE_MODULES: readonly string[] = [
   // Every gate boots a scene, restores its document and runs the frame loop.
   "src/app/app-clock.ts",
   "src/app/build-showcase.ts",
+  "src/app/points-cloud.ts",
+  "src/app/points-generation.ts",
   "src/app/panel-inset.ts",
   "src/app/render-progress.ts",
   "src/app/scene-assets.ts",

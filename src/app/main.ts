@@ -1,3 +1,5 @@
+import { createPointsGeneration, rollSeed } from "./points-generation";
+import { createPointsCloud } from "./points-cloud";
 import { createColorEditor } from "./color-editor";
 import { createTransformEdits } from "./transform-edits";
 import { createMapEditor } from "./map-editor";
@@ -28,12 +30,6 @@ import { TimelinePlayback } from "./timeline-playback";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
 import { FourDTween, FourDView, viewTransition } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
-import {
-  buildColors,
-  buildColors4,
-  fourDColorNeedsAttribute,
-  W_SIDE_PALETTES,
-} from "../fractal/color";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { isLatticeTilingSpec } from "../fractal/tiling";
@@ -78,16 +74,11 @@ import {
   subjectRenderModeRefusal,
   type SurfaceEligibilityResult,
 } from "./surface-eligibility";
-import {
-  cloudShapeEdited,
-  type TransformEditSnapshot,
-} from "./transform-edit-effects";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
 import type { FlameBalloonEcho } from "../fractal/flame";
 import type { FlameWorkerCommand } from "./flame-worker-core";
-import { CloudGenerator } from "./cloud-generator";
 import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
@@ -104,20 +95,13 @@ import type {
   SurfaceGridRequest,
   SurfaceGridResult,
 } from "./surface-grid-worker-core";
-import type { CloudParams } from "./cloud-generator";
-import { cloudIsNonFlat, documentCloudParams } from "./cloud-request";
+import { cloudIsNonFlat } from "./cloud-request";
 import {
-  cloudColorSlots,
   cloudHalfExtents4,
   cloudResultBalloonBall,
   generateCloud,
 } from "./cloud-worker-core";
-import type {
-  CloudRequest,
-  CloudResult,
-  CloudResult3D,
-  CloudResult4D,
-} from "./cloud-worker-core";
+import type { CloudRequest, CloudResult } from "./cloud-worker-core";
 import { glowExposure } from "./exposure";
 import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
@@ -155,7 +139,6 @@ import {
 import { parseSurfaceGridOverride } from "./surface-grid-pin";
 import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
 import {
-  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   pinCustomMeshAssets,
   setPinnedCustomMeshAssets,
 } from "../fractal/mesh-shapes";
@@ -194,7 +177,6 @@ import {
   setSphairahedron,
   systemIsNonFlat,
   displayedIsNonFlat,
-  morphSystemOf,
   RENDERER_NAMES,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
@@ -217,21 +199,13 @@ import {
 import { SceneCollection, type SavedSceneMode } from "./collection";
 import { encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
-import { MorphBudget } from "./morph-budget";
 import type { Bounds, Transform, Vec3, Vec4 } from "../fractal/types";
-import {
-  ballFramingBounds,
-  CameraTween,
-  fourDFramingBounds,
-} from "./camera-tween";
+import { ballFramingBounds, CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
-import { MorphTween, MORPH_TWEEN_MS, type MorphSample } from "./morph-tween";
 import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
 import { createTimelineEditor } from "./timeline-editor";
 import { TimelinePlayer } from "./timeline-player";
 import { createThumbnails } from "./thumbnail-patch";
-import type { MorphSystem } from "../fractal/morph";
-import { createFrameCoalescer } from "./regen-scheduler";
 
 function showError(message: string): void {
   const loading = document.getElementById("loading");
@@ -858,79 +832,18 @@ async function main(): Promise<void> {
     surfacePictures: new SurfacePictures(() => webgpu.available),
   });
 
-  // The most recently ARRIVED generation (cached by applyCloudResult), so
-  // a color-mode change can recolor the existing cloud (see `recolor`) instead
-  // of re-rolling the RNG and drawing a brand-new random sample of the
-  // attractor. While a generation is in flight this still holds the
-  // cloud actually on screen — exactly what its readers want. Typed as the
-  // WORKER result (not the bare chaos-game run) because the camera fit reads
-  // the worker-baked `frameBounds` off it.
-  let lastResult: CloudResult3D | null = null;
-
-  // Whether the DISPLAYED cloud is the 4D projection view — a DERIVED
-  // property of the system that produced it (see state.ts's systemIsNonFlat),
-  // not a mode the user enters/exits. Written only by applyCloudResult when a
-  // generation lands, so it always matches what is on screen — during the
-  // brief in-flight window after an edit flips flatness, the view (material,
-  // guides, gestures) deliberately stays with the old cloud until the new one
-  // arrives. animate()'s tumble tick, the interactions predicate, and
-  // guide-box suppression all read it.
-  let viewIs4D = false;
-
-  // The most recent 4D generation — mirrors `lastResult` for the 3D path,
-  // so a whole-system replacement (preset load / Surprise Me) can auto-frame
-  // the camera on it right after regenerate() lands a fresh run (see
-  // fitCameraToAttractor; the fit reads the worker-baked `frameRadius`).
-  // Null whenever the view isn't showing 4D.
-  let fourDResult: CloudResult4D | null = null;
-  // Whether the landed request still matches the authored tiling/refusal
-  // inputs. Auto-update-off edits deliberately leave the previous cloud on
-  // screen; the panel must then say that regeneration is pending rather than
-  // relabeling the old result as the newly authored one.
-  let landedPointTilingMatchesAuthored = true;
-
-  /** Mark the displayed cloud as older than the authored Points request.
-   * This happens at EDIT time, not only when a stale worker reply arrives:
-   * with Auto-update off there may be no newer request yet, and the panel
-   * still owes an immediate "use Regenerate" disclosure. Equality-guarded
-   * because morph frames and slider bursts can call it many times before
-   * one replacement lands. */
-  function markLandedPointCloudStale(): void {
-    if (!landedPointTilingMatchesAuthored) return;
-    landedPointTilingMatchesAuthored = false;
-    const result = viewIs4D ? fourDResult : lastResult;
-    if (result) {
-      ui.setPointCount(result.count, result.pointTiling, false);
-    }
-    ui.updateLabels(state);
-  }
-
-  /** Does this result describe the current authored point-generation
-   * request? Reference comparisons are intentional: AppState's document
-   * fields are immutable, and morph terminal samples return the target by
-   * reference. This catches an older in-flight result after transforms,
-   * final lens, schedule, symmetry, tiling, Balloon, or output budget moved
-   * ahead — not just the tiling block itself. */
-  function pointRequestMatchesAuthored(request: CloudRequest): boolean {
-    return (
-      request.transforms === state.transforms &&
-      request.finalTransform === (state.finalTransform ?? null) &&
-      request.schedule === (state.schedule ?? null) &&
-      request.symmetry === state.symmetry &&
-      (request.tiling ?? null) === (state.tiling ?? null) &&
-      (!(state.tiling && isLatticeTilingSpec(state.tiling)) ||
-        (request.balloonEcho ?? false) === state.balloonEcho) &&
-      request.numPoints === state.numPoints
-    );
-  }
-
-  // The exact transform support that produced the cloud currently on screen.
-  // A newer document may already be authored while its latest-wins request is
-  // queued or in flight; transform restart planning must compare against this
-  // landed snapshot, never against generator idleness or the live document.
-  let landedPointSupport: TransformEditSnapshot | null = null;
-  /** The request behind the cloud on screen. */
-  let landedRequest: CloudRequest | null = null;
+  const points = createPointsCloud({
+    state: () => state,
+    ui,
+    scene,
+    byTransform: () => showcase.byTransform,
+  });
+  const {
+    markLandedPointCloudStale,
+    recolor,
+    applyFourDColor,
+    attractorFramingBounds,
+  } = points;
 
   // The pending load hints (load-hints.ts, where the policy and its history
   // live): a preset/gallery/timeline load's render-mode hint, a timeline
@@ -942,7 +855,7 @@ async function main(): Promise<void> {
   // in-flight arrival from a superseded load can neither fire them early
   // nor discard them. The id read is deferred — cloudGenerator is
   // constructed below, and no arm can run before boot reaches it.
-  const loadHints = new PendingLoadHints(() => cloudGenerator.peekNextId());
+  const loadHints = new PendingLoadHints(() => generation.peekNextId());
 
   // The one seed roll both render-session starts share: a worker needs an
   // explicit numeric seed — a live Rng (like Math.random) can't cross
@@ -1070,7 +983,7 @@ async function main(): Promise<void> {
   const guides = new Guides({
     scene,
     doc: () => state,
-    fourD: () => viewIs4D,
+    fourD: () => points.fourD,
     buildWatched: () => showcase.active,
   });
   const lightGuides = new LightGuides(
@@ -1105,16 +1018,61 @@ async function main(): Promise<void> {
     show: (px) => scene.setRightInset(px),
   });
 
+  const generation = createPointsGeneration({
+    state: () => state,
+    nowMs,
+    prefersReducedMotion,
+    customMeshWires,
+    markStale: markLandedPointCloudStale,
+    offline: () => timelineClip.drives,
+    raf: (cb) => requestAnimationFrame(cb),
+    caf: (handle) => cancelAnimationFrame(handle),
+    onResult: applyCloudResult,
+    createWorker: (onResult, onError) => {
+      if (typeof Worker === "undefined") return null;
+      const worker = new Worker(new URL("./cloud-worker.ts", import.meta.url), {
+        type: "module",
+      });
+      return createWorkerHost<CloudRequest, CloudResult>(
+        worker,
+        onResult,
+        (e) => {
+          console.error(
+            "Point-cloud worker failed; falling back to main-thread generation.",
+            e,
+          );
+          onError();
+        },
+        // A reply that fails to deserialize (shouldn't happen for our own
+        // structured-clonable results) would otherwise strand the in-flight
+        // request forever — treat it like a crash.
+        () => {
+          console.error(
+            "Point-cloud worker reply failed to deserialize; falling back to main-thread generation.",
+          );
+          onError();
+        },
+      );
+    },
+    computeSync: generateCloud,
+  });
+  const {
+    snapMorph,
+    morphTween,
+    regenerate,
+    regenerateReplaced,
+    currentMorphSystem,
+  } = generation;
   const showcase = createBuildShowcase({
     now: () => performance.now(),
     state: () => state,
     scene,
     ui,
     fourDView,
-    fourD: () => viewIs4D,
-    cloud3: () => lastResult,
-    cloud4: () => fourDResult,
-    tilingMatches: () => landedPointTilingMatchesAuthored,
+    fourD: () => points.fourD,
+    cloud3: () => points.flat,
+    cloud4: () => points.projected,
+    tilingMatches: () => points.matchesAuthored,
     orbitOn: () => autoOrbitOn,
     orbit: (on) => {
       autoOrbitOn = on;
@@ -1131,15 +1089,6 @@ async function main(): Promise<void> {
     applyFourDColor,
     recolor,
   });
-  // The replace-load system morph: when a preset load / Surprise Me / gallery
-  // load replaces the system, the attractor tweens from the old shape to the
-  // new one instead of snapping — see regenerateReplaced. The morph is
-  // DISPLAY-ONLY session view state like the replay above: the document
-  // becomes the target immediately (one "replace" undo checkpoint, debounced
-  // save, URL hash all see only the target); only the stream of generation
-  // requests is interpolated, sampled once per frame by animate()
-  // (morph-tween.ts holds the timing/chaining; morph.ts the interpolation).
-  const morphTween = new MorphTween();
   const workerSnapshot = {
     currentDocument,
     customMeshWires,
@@ -1157,7 +1106,7 @@ async function main(): Promise<void> {
       return state;
     },
     get viewIs4D() {
-      return viewIs4D;
+      return points.fourD;
     },
   });
   const {
@@ -1169,18 +1118,6 @@ async function main(): Promise<void> {
     followFlameBackdropFrame,
     settleFlameBackdropView,
   } = backdrop;
-  // The camera-fit flag the suppressed replace-load regenerate would have
-  // carried, remembered for the morph's terminal sample (whose request is the
-  // real replaced one). Overwritten — not OR-merged — by a chained restart:
-  // the flag describes the CURRENT target's landing.
-  let morphFinalFit = false;
-  // The morph's adaptive intermediate point budget: every delivered
-  // generation's measured latency feeds it (see the cloudGenerator wiring),
-  // and cloudParams sizes morph intermediates from it, so the morph updates
-  // at ~frame rate on whatever device this is instead of stuttering behind a
-  // fixed cap.
-  const morphBudget = new MorphBudget();
-
   // The shows that go on by themselves: Drift, and the collection's.
   const drift = new DriftPlayback({
     reducedMotion: prefersReducedMotion,
@@ -1277,7 +1214,7 @@ async function main(): Promise<void> {
       post: (command) => flameSession.post(command),
       view4: fourDWorkerView,
     },
-    cloudIs4D: () => viewIs4D,
+    cloudIs4D: () => points.fourD,
     scene,
     views: blockViews,
     everyFrame: () => timelineClip.drives,
@@ -1361,7 +1298,7 @@ async function main(): Promise<void> {
     mode: () => state.renderMode,
     surfaceOpening: () => surfaceSession.opening,
     move: tickLogic,
-    cloudLanded: () => cloudGenerator.settle(),
+    cloudLanded: () => generation.settle(),
     applyCamera: () => scene.applyCamera(orbit),
     settle: async (now) => {
       await followFlameBackdropFrame();
@@ -1701,238 +1638,6 @@ async function main(): Promise<void> {
     ui.resetAutoOrbitSpeed();
   }
 
-  // Re-run the chaos game: the only path that changes point positions. Use
-  // this for geometry edits, add/remove, presets, and explicit regenerate —
-  // never for a mere palette change.
-  //
-  // Generation runs OFF the main thread: this snapshots the current state
-  // into a request and hands it to cloudGenerator (at most one in flight,
-  // latest wins — see cloud-generator.ts); everything that used to happen
-  // synchronously after the chaos game — the 4D/3D view flip, the "fresh
-  // visit" resets, the scene upload, the camera auto-fit — happens in
-  // applyCloudResult when the result lands. During a drag the UI/camera stay
-  // at full frame rate and the cloud is merely one generation behind, instead
-  // of the whole app stalling for a synchronous O(numPoints) run per frame
-  // (the residual problem at high point counts before the worker landed).
-  //
-  // Routes on the system's FLATNESS (see affine4.ts's systemIsFlat/
-  // isFlatTransform via state.ts's systemIsNonFlat): a flat system — no
-  // transform's `w` block in play, final transform included per its own
-  // enabled semantics — takes the untouched 3D path, bit-identical to before
-  // this system ever had a `w` extension; a non-flat one lifts every
-  // transform (and the final lens, if enabled) through toTransform4 — worker-
-  // side — and runs the 4D chaos game instead. `replaced` marks a WHOLE-SYSTEM
-  // replacement (preset load / Surprise Me / snapshot restore) as opposed to
-  // a mere geometry edit or an explicit Regenerate click, so a freshly loaded
-  // non-flat system always gets resetFourDView()'s "fresh visit" treatment
-  // even when the PREVIOUS system was already non-flat too (e.g. switching
-  // from the double-rotation spiral straight to the pentatope). `fit` asks
-  // the arrival handler to auto-frame the camera on the fresh result.
-  let subjectFitPending = false;
-
-  function regenerate(replaced = false, fit = false): void {
-    // A document-true generation declares any in-flight morph over:
-    // snap it — its terminal request goes out first, then this request
-    // supersedes it (parking in the generator's latest-wins slot, whose
-    // OR-merge keeps the terminal request's replaced/fit if they collapse).
-    // Covers the explicit Regenerate click, a slider/drag's coalesced run,
-    // and every other edit path that regenerates. No-op when no morph runs.
-    snapMorph();
-    // This request supersedes any coalesced run a drag/slider burst left
-    // queued for the next frame — drop it so it can't fire a redundant second
-    // request; the generator's own latest-wins slot handles anything already
-    // in flight. Harmlessly a no-op when nothing is pending, including when
-    // this call IS the coalesced run (the coalescer clears its handle before
-    // invoking us).
-    regenScheduler.cancel();
-    // A pending subject fit arms this request: a discrete subject-block edit
-    // replaced the cloud's subject wholesale, and the object the camera
-    // should frame is somewhere else — the fit rides whichever regenerate
-    // actually runs, so a superseding slider tick keeps the intent. Consumed
-    // here so it can never surprise a later, unrelated regeneration.
-    const fitIntent = fit || subjectFitPending;
-    subjectFitPending = false;
-    markLandedPointCloudStale();
-    cloudGenerator.request(cloudParams(replaced, fitIntent));
-  }
-
-  /**
-   * The whole-system-replacement regeneration: where a plain
-   * `regenerate(true, fit)` would snap the display to the freshly loaded
-   * system, this tweens it there — start (or chain-restart, see
-   * MorphTween.start) a morph from the pre-load system toward the
-   * document's new one, and let animate()'s per-frame poll stream the
-   * interpolated generation requests. `from` must be captured BEFORE the
-   * load mutated the document; `state` already IS the target here.
-   * `durationMs` is the morph's length — the click-feedback default unless
-   * a drift leg asks for its slower glide. Reduced motion opts out
-   * entirely: the current snap behavior IS the reduced-motion path (the
-   * `finish()` discard covers a morph left in flight when the OS preference
-   * flipped mid-tween — the plain replaced request supersedes it whole).
-   *
-   * `seed` pins the morph's generation seed: a timeline playback leg passes
-   * its deterministic per-leg seed (timeline.ts's legSeed) so every run of
-   * the same timeline generates the same content stream; omitted, a fresh
-   * random seed is rolled as ever. (A chained restart keeps the in-flight
-   * morph's seed regardless — see MorphTween.start — which is itself the
-   * timeline's own earlier leg seed during playback.)
-   */
-  function regenerateReplaced(
-    from: MorphSystem,
-    fit: boolean,
-    durationMs = MORPH_TWEEN_MS,
-    seed?: number,
-  ): void {
-    if (prefersReducedMotion()) {
-      morphTween.finish();
-      regenerate(true, fit);
-      return;
-    }
-    // Supersede any coalesced pending run, exactly like regenerate() does —
-    // the morph's own per-frame requests take over from here.
-    regenScheduler.cancel();
-    const target = currentMorphSystem();
-    if (durationMs <= 0) {
-      // A zero-length morph is a CUT (a timeline's first keyframe): send the
-      // terminal request the morph would have ended on, now, under the same
-      // pinned seed — not a tween whose first sample, taken on the very
-      // millisecond it started, divides zero by zero. Any morph already in
-      // flight is superseded whole: the document it was heading to is gone.
-      morphTween.finish();
-      morphFinalFit = fit;
-      requestMorphSample({
-        system: target,
-        seed: seed ?? rollSeed(),
-        final: true,
-      });
-      return;
-    }
-    const snapped = morphTween.start(
-      from,
-      target,
-      seed ?? rollSeed(),
-      // nowMs, not performance.now(): a timeline leg's morph must start on
-      // the offline export's virtual clock, and animate() samples it with the
-      // same clock.
-      nowMs(),
-      durationMs,
-      (live, next) => {
-        const ids = new Set([
-          ...sceneCustomMeshIds(morphSnapshot(live)),
-          ...sceneCustomMeshIds(morphSnapshot(next)),
-        ]);
-        return ids.size <= MAX_CUSTOM_MESH_RUNTIME_ASSETS;
-      },
-    );
-    // A rapidly chained A -> B -> C morph can otherwise retain the union of
-    // the live A/B intermediate and C, exceeding the explicit two-scene
-    // working set. Snap to B first, then continue B -> C under the same seed.
-    if (snapped) requestMorphSample(snapped);
-    morphFinalFit = fit;
-  }
-
-  /** Project a morph system through the same scene dependency collector used
-   * by cloudParams. The live target schedule remains in force during a
-   * morph, while the interpolated transforms/final/trap replace its authored
-   * endpoints. */
-  function morphSnapshot(system: MorphSystem): SceneSnapshot {
-    return {
-      ...toSnapshot(state),
-      transforms: system.transforms,
-      finalTransform: system.finalTransform ?? undefined,
-      shapeTrap: system.shapeTrap ?? undefined,
-      tiling: system.tiling ?? undefined,
-      sphairahedron: system.sphairahedron ?? undefined,
-    };
-  }
-
-  /** The attractor-shaping subset of the live document (morph.ts's
-   * MorphSystem) — a morph endpoint, and equally the system fields a plain
-   * generation request snapshots. */
-  function currentMorphSystem(): MorphSystem {
-    return morphSystemOf(state);
-  }
-
-  /** Roll a fresh 32-bit generation seed — a live Math.random can't cross
-   * postMessage, so every request carries an explicit one (see cloudParams). */
-  function rollSeed(): number {
-    return Math.floor(Math.random() * 0xffffffff);
-  }
-
-  // Send one morph sample as a generation request. Intermediates go out
-  // replaced:false / fit:false at a capped point count, so the fresh-visit
-  // view resets, the camera fit, and a preset's render-mode hint all fire
-  // exactly once — on the terminal sample's request, which is the REAL
-  // replaced request the suppressed load regenerate would have sent: full
-  // point count, `fit` as remembered from the load, and the SAME pinned seed
-  // as every intermediate, so the settled cloud is the flow's own endpoint
-  // rather than a fresh re-roll.
-  function requestMorphSample(sample: MorphSample): void {
-    markLandedPointCloudStale();
-    cloudGenerator.request(
-      cloudParams(sample.final, sample.final && morphFinalFit, sample),
-    );
-  }
-
-  // Snap any in-flight morph straight to its target by sending its terminal
-  // request immediately — the ONLY cancellation shape MorphTween supports
-  // (see morph-tween.ts's "No cancel()"). No-op when idle. Call sites mirror
-  // showcase.cancel's checklist: ordinary edits (applyEdit / regenerate),
-  // entering a flame/solid render, and starting a build replay — while a NEW
-  // replace-load deliberately does NOT snap (regenerateReplaced chain-restarts
-  // the tween instead) and undo/redo discards rather than snaps (see
-  // applyDecodedSnapshot).
-  function snapMorph(): void {
-    const sample = morphTween.finish();
-    if (sample) requestMorphSample(sample);
-  }
-
-  // Snapshot the current document into a generation request (see
-  // cloud-worker-core.ts's CloudRequest). The seed is rolled here — a live
-  // Math.random can't cross postMessage — which as a side effect makes each
-  // generation a reproducible pure function of its request, exactly like the
-  // flame/voxel renders' start commands.
-  //
-  // A morph sample overrides only the attractor-shaping fields and pins the
-  // seed; everything else — point count, color-bake inputs — derives from
-  // live state as usual. The 4D routing flag follows the SAMPLED system's own
-  // flatness, not the document's: mid-morph a flat↔4D pair takes the 4D path
-  // exactly while the interpolated maps carry live w blocks
-  // (cloud-request.ts's cloudIsNonFlat).
-  function cloudParams(
-    replaced: boolean,
-    fit: boolean,
-    morph?: MorphSample,
-  ): CloudParams {
-    const meshAssets = customMeshWires(
-      morph ? morphSnapshot(morph.system) : toSnapshot(state),
-    );
-    return {
-      ...documentCloudParams(state, morph?.system),
-      // Intermediates run at the adaptive budget — sized from measured
-      // generation latency so each frame's request fits in roughly one
-      // animation frame on this device (morph-budget.ts), scaled by the
-      // user's Morph Detail preference; the terminal sample and every
-      // non-morph request use the full count.
-      numPoints:
-        morph && !morph.final
-          ? morphBudget.budget(
-              state.numPoints,
-              // An offline export runs every intermediate at the scene's own
-              // count: the adaptive budget is sized from MEASURED
-              // device speed — exactly the nondeterminism the frame-exact
-              // path exists to remove — and the driver awaits each
-              // generation anyway, so there is no frame rate to protect.
-              timelineClip.drives ? "full" : state.morphDetail,
-            )
-          : state.numPoints,
-      seed: morph?.seed ?? rollSeed(),
-      replaced,
-      fit,
-      ...(meshAssets.length > 0 ? { meshAssets } : {}),
-    };
-  }
-
   // Land a finished generation on the scene — everything that happens once
   // the chaos game result is in hand. Runs on the worker's reply, or inline
   // for the boot/fallback synchronous paths, so every step keys off the
@@ -1941,23 +1646,12 @@ async function main(): Promise<void> {
   // the stale-color guard and applyFourDColor's mode dispatch, which
   // deliberately let an edit that landed mid-flight win.
   function applyCloudResult(result: CloudResult, request: CloudRequest): void {
-    const pointTilingDisclosureWasStale = !landedPointTilingMatchesAuthored;
-    // A landing generation replaces the buffers a replay was revealing —
-    // stop it and show the fresh cloud whole. (scene.setPoints* also clears
-    // the prefix defensively, but the caption/cursor/count are app state.)
     showcase.cancel();
-    const reshaped =
-      landedRequest !== null && cloudShapeEdited(landedRequest, request);
-    landedRequest = request;
-    landedPointSupport = {
-      transforms: request.transforms,
-      finalTransform: request.finalTransform,
-      symmetry: request.symmetry,
-      schedule: request.schedule,
-    };
+    const { wasNonFlat, reshaped, pointTilingDisclosureWasStale } = points.land(
+      request,
+      result,
+    );
     const nonFlat = result.fourD;
-    const wasNonFlat = viewIs4D;
-    viewIs4D = nonFlat;
     if (nonFlat !== wasNonFlat) {
       scene.setFourDActive(nonFlat);
       // Re-gate the panel and the guide boxes on the flip. The edit that
@@ -2014,13 +1708,7 @@ async function main(): Promise<void> {
       // 4D projection path: upload raw xyz + separate w; the shader applies
       // the live rotor/projection. Color likewise lives in the shader (or is
       // rebaked just below), so the result carries no color buffer.
-      fourDResult = result;
       blockViews.sliceOutgrewCloud = false;
-      // Canonical recolor metadata can add 16 bytes per tiled point. The
-      // opposite-dimensional cache is never displayed and a later dimension
-      // flip arrives with its own replacement result, so release it here
-      // instead of retaining two large provenance buffers at once.
-      lastResult = null;
       scene.setPoints4(
         result.positions,
         result.w,
@@ -2047,15 +1735,7 @@ async function main(): Promise<void> {
       // setPoints4 dropped the previous cloud's color attribute; re-point the
       // shader at the CURRENT mode's source (re-baking for the baked modes).
       applyFourDColor();
-      landedPointTilingMatchesAuthored = pointRequestMatchesAuthored(request);
-      ui.setPointCount(
-        result.count,
-        result.pointTiling,
-        landedPointTilingMatchesAuthored,
-      );
     } else {
-      lastResult = result;
-      fourDResult = null;
       scene.setPoints(
         result.positions,
         result.colors,
@@ -2065,31 +1745,9 @@ async function main(): Promise<void> {
           : undefined,
         () => cloudResultBalloonBall(request, result),
       );
-      // The colors were baked worker-side at REQUEST-time mode/contrast/ramp
-      // palette; if any changed while this generation was in flight, recolor
-      // the fresh cloud from live state (recolor() reads the just-cached
-      // lastResult) rather than flashing the stale palette. The rampPalette
-      // and positionAxisColors compares are by reference — faithful, because
-      // state updates are immutable (an edited gradient or axis-color triple
-      // is always a fresh object, and legacy is `undefined` on both sides
-      // when unset); a same-content re-resolution could only cause a
-      // redundant recolor, never a missed one.
-      if (
-        request.colorMode !== state.colorMode ||
-        request.colorGamma !== state.colorGamma ||
-        request.rampPalette !==
-          resolvePalette(state.rampPaletteId, state.customPalette) ||
-        request.positionAxisColors !== state.positionAxisColors
-      ) {
-        recolor();
-      }
-      landedPointTilingMatchesAuthored = pointRequestMatchesAuthored(request);
-      ui.setPointCount(
-        result.count,
-        result.pointTiling,
-        landedPointTilingMatchesAuthored,
-      );
+      points.refreshStaleColors(request);
     }
+    ui.setPointCount(result.count, result.pointTiling, points.matchesAuthored);
 
     // The scene gates lattice echoes against LANDED geometry, and the upload
     // above installs the finite origin ball before making its echo visible.
@@ -2141,7 +1799,7 @@ async function main(): Promise<void> {
       fitCameraTo(ballFramingBounds(subjectBall));
     } else if (
       morphTween.active &&
-      morphFinalFit &&
+      generation.fitting &&
       loadHints.view === null &&
       !gestures.gestureActive()
     ) {
@@ -2172,144 +1830,6 @@ async function main(): Promise<void> {
       // after that cloud actually lands, never at slider-request time.
       requestFlameBackdrop();
     }
-  }
-
-  // The off-main-thread generation pipeline: a dedicated Worker runs
-  // the chaos game (cloud-worker.ts around cloud-worker-core.ts's pure
-  // generateCloud) and posts back transferable buffers — zero-copy, no SAB
-  // needed since each result is consumed once (contrast the flame's live
-  // tone-map, which re-reads its shared frames). CloudGenerator holds the
-  // at-most-one-in-flight / latest-wins policy plus a permanent main-thread
-  // fallback through the same generateCloud if the worker can't load (e.g. a
-  // stale-deploy 404) or crashes — unlike the optional flame/solid overlays,
-  // the live cloud IS the app, so it must outlive its worker. Constructed
-  // eagerly so the worker script loads during boot and is warm by the first
-  // drag; boot itself generates synchronously (generateSync below) so the
-  // first paint still includes the cloud.
-  const cloudGenerator = new CloudGenerator({
-    createWorker: (onResult, onError) => {
-      if (typeof Worker === "undefined") return null;
-      const worker = new Worker(new URL("./cloud-worker.ts", import.meta.url), {
-        type: "module",
-      });
-      return createWorkerHost<CloudRequest, CloudResult>(
-        worker,
-        onResult,
-        (e) => {
-          console.error(
-            "Point-cloud worker failed; falling back to main-thread generation.",
-            e,
-          );
-          onError();
-        },
-        // A reply that fails to deserialize (shouldn't happen for our own
-        // structured-clonable results) would otherwise strand the in-flight
-        // request forever — treat it like a crash.
-        () => {
-          console.error(
-            "Point-cloud worker reply failed to deserialize; falling back to main-thread generation.",
-          );
-          onError();
-        },
-      );
-    },
-    computeSync: generateCloud,
-    onResult: (result, request, elapsedMs) => {
-      // Every generation calibrates the morph budget's per-point cost —
-      // ordinary edits and boot included, so the FIRST morph intermediate
-      // is already sized for this device (morph-budget.ts).
-      morphBudget.note(elapsedMs, request.numPoints);
-      applyCloudResult(result, request);
-    },
-  });
-
-  // Coalesce the high-frequency regenerate() triggers — a guide-box drag's
-  // pointermove and a panel slider's input both fire many times per frame —
-  // to at most ONE generation request per animation frame. With the worker
-  // pipeline this bounds request-building and postMessage traffic to frame
-  // rate — and, in the generator's main-thread fallback mode, it is again all
-  // that stops a single drag from running a whole chaos game on every input
-  // event. Only the drag/slider sites schedule() through here; every one-shot
-  // path still calls regenerate() directly (which cancels any pending frame
-  // it has just superseded).
-  const regenScheduler = createFrameCoalescer(
-    () => regenerate(),
-    (cb) => requestAnimationFrame(cb),
-    (handle) => cancelAnimationFrame(handle),
-  );
-
-  // Rebuild only the color buffer over the cached cloud and push it to the
-  // scene. Leaves positions (and thus the RNG) untouched, so switching color
-  // mode recolors the same shape instantly. No-op before the first generation.
-  function recolor(): void {
-    // In 4D the point color is owned by the 4D shader path (see
-    // applyFourDColor below), not colorMode's CPU buffer.
-    if (viewIs4D) return;
-    if (!lastResult) return;
-    const colors = buildColors(
-      lastResult,
-      cloudColorSlots(lastResult, state.transforms),
-      // The replay showcase presents by-transform coloring without ever
-      // writing the document — folded here, the one place the displayed 3D
-      // mode is derived.
-      showcase.byTransform ? "transform" : state.colorMode,
-      state.colorGamma,
-      resolvePalette(state.rampPaletteId, state.customPalette),
-      state.positionAxisColors,
-      lastResult.canonicalColorSource,
-    );
-    scene.setColors(colors);
-  }
-
-  // Point the 4D shader's color at the current fourDColor mode's source — the
-  // w-depth modes are pure shader work (a side-color uniform pair from
-  // W_SIDE_PALETTES), while the baked modes build a view-rotation-independent
-  // per-point attribute from the cached 4D result — the 4D sibling of
-  // recolor(), and like it never re-runs the chaos game. No-op before the
-  // first 4D generation.
-  function applyFourDColor(): void {
-    if (!viewIs4D || !fourDResult) return;
-    // The replay showcase's by-transform override — the 4D sibling of
-    // recolor()'s fold, same display-only rationale.
-    const mode = showcase.byTransform ? "transform" : state.fourDColor;
-    if (fourDColorNeedsAttribute(mode)) {
-      scene.setFourDColorSource({
-        // Height/Radius follow the shared ramp palette and contrast;
-        // Position follows the shared contrast and Axis Colors. Modes without
-        // those inputs ignore them.
-        colors: buildColors4(
-          fourDResult,
-          cloudColorSlots(fourDResult, state.transforms).length,
-          mode,
-          resolvePalette(state.rampPaletteId, state.customPalette),
-          cloudColorSlots(fourDResult, state.transforms).map(
-            (t) => t.colorIndex,
-          ),
-          state.colorGamma,
-          state.positionAxisColors,
-          fourDResult.canonicalColorSource,
-        ),
-      });
-    } else {
-      scene.setFourDColorSource({ sides: W_SIDE_PALETTES[mode] });
-    }
-  }
-
-  // The bounds a camera fit of the current view should frame: the 4D branch
-  // synthesizes a rotation-invariant box (fourDFramingBounds — the framing
-  // radius is a distance-from-pivot quantile, so one framing holds at every
-  // tumble angle); the 3D branch is the latest run's trimmed-quantile box.
-  // Both are the result's outlier-robust frame fields, NOT the raw
-  // min/max bounds — a nonlinear variation's sparse flung points used to
-  // inflate those until the attractor fit several times too small. Null
-  // until a run exists.
-  function attractorFramingBounds(): Bounds | null {
-    if (viewIs4D) {
-      return fourDResult
-        ? fourDFramingBounds(fourDResult.pivot, fourDResult.frameRadius)
-        : null;
-    }
-    return lastResult ? lastResult.frameBounds : null;
   }
 
   // Glide the camera to frame the current view's bounds. A no-op until a run
@@ -2464,14 +1984,15 @@ async function main(): Promise<void> {
   function fourDRenderSnapshot():
     | NonNullable<Extract<FlameWorkerCommand, { type: "start" }>["fourD"]>
     | undefined {
-    if (!viewIs4D || !fourDResult) return undefined;
+    if (!points.fourD || !points.projected) return undefined;
     const rotor = fourDView.matrix();
     // Tiling moves raw display images, while Height/Radius/Position belong to
     // the canonical source. Keep those frames independent: active render
     // workers replace the geometry frame with their certified carrier, but
     // color normalization must never follow that pivot.
-    const colorSource = fourDResult.canonicalColorSource ?? fourDResult;
-    const b = fourDResult.bounds;
+    const colorSource =
+      points.projected.canonicalColorSource ?? points.projected;
+    const b = points.projected.bounds;
     const halfExtents: Vec4 = [
       (b.maxX - b.minX) / 2,
       (b.maxY - b.minY) / 2,
@@ -2493,7 +2014,7 @@ async function main(): Promise<void> {
     // range over the explorer's own cloud that buildColors4's radius branch
     // bakes with, so the render's ramp matches the explorer's colors.
     const { positions, w, center: colorCenter } = colorSource;
-    const { pivot: center, center: boxCenter, count } = fourDResult;
+    const { pivot: center, center: boxCenter, count } = points.projected;
     let radiusMin = Infinity;
     let radiusMax = 0;
     for (let i = 0; i < count; i++) {
@@ -2576,7 +2097,7 @@ async function main(): Promise<void> {
       // the same retained entry dimension/symmetry as the worker, so the echo
       // payload keeps the authored radius/tint across that empty-cloud gap.
       const symmetry =
-        !viewIs4D && symmetryIsNonFlat(state.symmetry)
+        !points.fourD && symmetryIsNonFlat(state.symmetry)
           ? { order: 1, plane: state.symmetry.plane }
           : state.symmetry;
       const resolution = resolvePointTilingSession(
@@ -2586,7 +2107,7 @@ async function main(): Promise<void> {
         state.schedule ?? null,
         state.tiling,
         true,
-        viewIs4D,
+        points.fourD,
       );
       if (resolution.status === "active") {
         balloon = buildBalloonFromBall(
@@ -3073,8 +2594,8 @@ async function main(): Promise<void> {
 
   const edits = createTransformEdits({
     state: () => state,
-    landed: () => landedPointSupport,
-    viewIs4D: () => viewIs4D,
+    landed: () => points.support,
+    viewIs4D: () => points.fourD,
     flame,
     solid,
     surfaceActive,
@@ -3083,7 +2604,7 @@ async function main(): Promise<void> {
     refreshSurfaceEligibility,
     regenerate() {
       markLandedPointCloudStale();
-      regenScheduler.schedule();
+      generation.schedule();
     },
     recolor,
     applyFourDColor,
@@ -3180,7 +2701,7 @@ async function main(): Promise<void> {
     dropStaleSelection,
     regenerateReplaced,
     startBackgroundMorph,
-    regenerate,
+    regenerate: generation.restore,
     applyBackgroundNow,
     pushDocumentLook,
     surfaceActive,
@@ -3214,7 +2735,7 @@ async function main(): Promise<void> {
       camera: cameraPose(),
       fourD: cloudIsNonFlat(state)
         ? loadHints.poseForDocument(
-            viewIs4D ? fourDPoseForDocument() : undefined,
+            points.fourD ? fourDPoseForDocument() : undefined,
           )
         : undefined,
     };
@@ -3314,7 +2835,8 @@ async function main(): Promise<void> {
     applyEdit,
     loadSceneSnapshot,
     copyToClipboard,
-    bounds4: () => (viewIs4D && fourDResult ? fourDResult.bounds : null),
+    bounds4: () =>
+      points.fourD && points.projected ? points.projected.bounds : null,
     middle: () => scene.fourDSliceMiddle(),
     finishCamera: () => cameraTween.finish(),
     pushCamera: () => scene.applyCamera(orbit),
@@ -3388,7 +2910,7 @@ async function main(): Promise<void> {
    * themselves.
    *
    * regenerate() is asynchronous: the new cloud — and with it the
-   * `viewIs4D` flip, the fresh-visit resets, and the camera fit — lands in
+   * `points.fourD` flip, the fresh-visit resets, and the camera fit — lands in
    * applyCloudResult when the generation completes. The guides.refresh()/
    * refreshUi() here therefore render the CURRENT (pre-arrival) view, which
    * is correct — the old cloud is still on screen — and applyCloudResult
@@ -3474,7 +2996,7 @@ async function main(): Promise<void> {
     presentSharedFlameFrame: flame.presentSharedFlameFrame,
     regenerateIfAutoUpdate: () => {
       markLandedPointCloudStale();
-      if (state.autoUpdate) regenScheduler.schedule();
+      if (state.autoUpdate) generation.schedule();
     },
     regenerateSubjectFitIfAutoUpdate: () => {
       markLandedPointCloudStale();
@@ -3484,13 +3006,12 @@ async function main(): Promise<void> {
         // the landing fit frames it (the preset-load rule, one edit class
         // over). A J/moduli slider tick deliberately does NOT: the object
         // deforms in place and the fit would fight the authoring hand.
-        subjectFitPending = true;
-        regenScheduler.schedule();
+        generation.schedule(true);
       }
     },
     resumePointAutoUpdate: () => {
-      if (state.autoUpdate && !landedPointTilingMatchesAuthored) {
-        regenScheduler.schedule();
+      if (state.autoUpdate && !points.matchesAuthored) {
+        generation.schedule();
       }
     },
     syncPointBalloonEcho: (enabled) => {
@@ -3560,7 +3081,7 @@ async function main(): Promise<void> {
   // Every simple scalar control (slider/select/checkbox bound to one state
   // field) shares the one pipeline in onScalarControl below, driven by
   // control-spec.ts's SCALAR_CONTROLS table. Its `view` guard replaces the
-  // old per-handler viewIs4D checks — belt-and-braces for controls whose row
+  // old per-handler points.fourD checks — belt-and-braces for controls whose row
   // is hidden in the other view (color mode/contrast, depth style, the 4D
   // color/fade — symmetry left the guarded set once 4D gained its own
   // kaleidoscope, live in both views), so a stray event can't mutate a
@@ -3709,8 +3230,8 @@ async function main(): Promise<void> {
     // (worker forwards, restarts, live tone-maps) live on the SCALAR_CONTROLS
     // entries in control-spec.ts, next to the control they belong to.
     onScalarControl: (spec, raw, phase = "input", source = "range") => {
-      if (spec.view === "flat" && viewIs4D) return;
-      if (spec.view === "nonFlat" && !viewIs4D) return;
+      if (spec.view === "flat" && points.fourD) return;
+      if (spec.view === "nonFlat" && !points.fourD) return;
       // Commit-on-release: the drag's own "input" events already ran the
       // branch below for every intermediate value — each its own
       // undo-coalesced edit — so by the time the trailing "change" reports
@@ -4120,7 +3641,7 @@ async function main(): Promise<void> {
     onTransformChange: maps.onTransformChange,
     onTransformCommit: commitTransformEdit,
     fourDView: () =>
-      viewIs4D ||
+      points.fourD ||
       flame.nonFlat ||
       solid.nonFlat ||
       surfaceSession.facts.is4D ||
@@ -4179,7 +3700,7 @@ async function main(): Promise<void> {
         state.renderMode !== "points" &&
         !surfaceActive() &&
         state.renderMode !== "glass" &&
-        !(state.renderMode === "solid" && !viewIs4D) &&
+        !(state.renderMode === "solid" && !points.fourD) &&
         !flame.nonFlat &&
         !solid.nonFlat
       )
@@ -4244,16 +3765,16 @@ async function main(): Promise<void> {
   // Boot generation runs SYNCHRONOUSLY (generateSync) even though every later
   // regeneration goes through the worker: the first paint should
   // include the cloud, not an empty backdrop for a worker round-trip — and
-  // the inline delivery sets `viewIs4D` for a possibly-restored non-flat
+  // the inline delivery sets `points.fourD` for a possibly-restored non-flat
   // scene before the guides.refresh()/resetAutoOrbitView() reads just below,
   // which need it current, not defaulted to `false`.
   // Capped: the sync path exists for first paint, not for the full
   // density — see BOOT_SYNC_MAX_POINTS. bootParams is built ONCE so the
   // async upgrade below reuses the same seed — the PINNED boot seed, so a
   // pose-less document's auto-frame lands on the same camera every load.
-  const bootParams = { ...cloudParams(false, false), seed: BOOT_SEED };
+  const bootParams = generation.bootParams(BOOT_SEED);
   const bootCount = Math.min(bootParams.numPoints, BOOT_SYNC_MAX_POINTS);
-  cloudGenerator.generateSync({ ...bootParams, numPoints: bootCount });
+  generation.generateSync({ ...bootParams, numPoints: bootCount });
   // Restore the framing the restored scene was last seen with: a
   // reopened PWA / reloaded tab with a saved camera pose reapplies it
   // instead, so the cloud stays centred and the orbit pivots around it. Any
@@ -4277,7 +3798,7 @@ async function main(): Promise<void> {
   // UNRELATED replaced request comes first (a preset click minutes later).
   // A pose paired with a flat scene (hand-crafted document) is ignored,
   // matching currentDocument never writing one for a flat system.
-  if (saved?.fourD && viewIs4D) {
+  if (saved?.fourD && points.fourD) {
     applyFourDPose(saved.fourD);
   }
   // The capped boot cloud landed before the restored/auto-fit camera pose was
@@ -4288,7 +3809,7 @@ async function main(): Promise<void> {
   // so seed the auto-orbit baseline (incl. the reduced-motion pause and the
   // checkbox sync) explicitly. A non-flat boot leaves it to the first
   // non-flat→flat transition, exactly like the tumble in the other direction.
-  if (!viewIs4D) resetAutoOrbitView();
+  if (!points.fourD) resetAutoOrbitView();
   guides.refresh();
   refreshUi();
   editSession.syncUi();
@@ -4307,7 +3828,7 @@ async function main(): Promise<void> {
   // immediate user edit (latest-wins), whose own request carries the full
   // count anyway.
   if (bootCount < bootParams.numPoints) {
-    cloudGenerator.request(bootParams);
+    generation.request(bootParams);
   }
   // The cross-origin-isolation reload's handoff. On GitHub Pages a
   // first-ever visit necessarily loads non-isolated, and register-sw.ts
@@ -4402,8 +3923,7 @@ async function main(): Promise<void> {
     // ABOVE the render modes' early returns — harmlessly: switchRenderMode
     // snaps the tween on the way INTO a flame/solid render, so it is always
     // idle there.
-    const morphSample = morphTween.sample(now);
-    if (morphSample) requestMorphSample(morphSample);
+    generation.advance(now);
     backdrop.tick(now);
     // The shows, after the morph: when the tab comes back from the background
     // both can be due at once, and the leg on its way must land before the next
@@ -4531,7 +4051,7 @@ async function main(): Promise<void> {
       // voxel accumulation, so it remains live without restarting or
       // preventing convergence. Non-flat Solid bakes the 4D rotor into its
       // worker snapshot and keeps that different mechanism parked.
-      if (!viewIs4D) {
+      if (!points.fourD) {
         const dt = motionGap.next(now);
         // The camera of a clip that is made frame by frame is the clip's own.
         // The recorder films this motion.
@@ -4575,7 +4095,7 @@ async function main(): Promise<void> {
       // keeps slice-slider drags, rotor gestures, and timeline pose glides
       // live in-mode with zero per-control wiring (setSurface4View's
       // equality guard keeps render-on-demand honest). The early return
-      // below skips the shared viewIs4D block, so this branch owns its own
+      // below skips the shared points.fourD block, so this branch owns its own
       // motion dt, exactly like that block's.
       if (surfaceSession.facts.is4D) {
         const dt4 = motionGap.next(now);
@@ -4637,10 +4157,10 @@ async function main(): Promise<void> {
     drift.pointsShown();
     timelinePlayback.pointsShown();
     // One for both kinds of automatic motion (4D tumble / 3D auto-orbit —
-    // mutually exclusive by viewIs4D).
+    // mutually exclusive by points.fourD).
     const dt = motionGap.next(now);
     if (
-      !viewIs4D &&
+      !points.fourD &&
       autoOrbitOn &&
       !ui.mutationsOpen() &&
       !still.holdsBackdrop &&
@@ -4661,7 +4181,7 @@ async function main(): Promise<void> {
     }
     scene.applyCamera(orbit);
     scene.updateFog();
-    if (viewIs4D) {
+    if (points.fourD) {
       // Advance the pose and push the rotor every 4D frame, paused or not —
       // 16 floats/frame is nothing and it keeps one code path.
       // motionGap (above) still advances while paused, so resuming
@@ -4670,22 +4190,22 @@ async function main(): Promise<void> {
       // frame.
       advanceFourDPose(dt);
       scene.setRot4(fourDView.matrix());
-      if (state.renderStyle === "glow" && fourDResult) {
+      if (state.renderStyle === "glow" && points.projected) {
         // The 4D composer blooms the dedicated additive projection material,
         // so feed it the same density-adaptive exposure as flat Glow. Its
         // outlier-trimmed frameRadius is rotation-invariant under the view
         // rotor and is the 4D twin of the flat frameBounds radius below.
         scene.setGlowExposure(
           glowExposure(
-            fourDResult.count,
-            fourDResult.frameRadius,
+            points.projected.count,
+            points.projected.frameRadius,
             orbit.spherical.radius,
             (scene.camera.fov * Math.PI) / 180,
             scene.renderer.domElement.clientHeight,
           ) * state.glowBrightness,
         );
       }
-    } else if (state.renderStyle === "glow" && lastResult) {
+    } else if (state.renderStyle === "glow" && points.flat) {
       // Density-adaptive glow brightness: dim dense clouds, brighten sparse
       // ones. state.glowBrightness then layers the user's manual override on
       // top — auto-exposure only sees the *average* screen density, so local
@@ -4695,14 +4215,14 @@ async function main(): Promise<void> {
       // outlier-heavy system the raw box's flung stragglers inflate the
       // projected area, under-estimating density and blowing the glow out
       // toward white.
-      const b = lastResult.frameBounds;
+      const b = points.flat.frameBounds;
       const dx = b.maxX - b.minX;
       const dy = b.maxY - b.minY;
       const dz = b.maxZ - b.minZ;
       const boundsRadius = Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5;
       scene.setGlowExposure(
         glowExposure(
-          lastResult.count,
+          points.flat.count,
           boundsRadius,
           orbit.spherical.radius,
           (scene.camera.fov * Math.PI) / 180,
@@ -4743,7 +4263,7 @@ async function main(): Promise<void> {
       __backdropState: () => ({
         busy: backdrop.busy,
         shown: backdrop.source === "flame",
-        fourD: viewIs4D,
+        fourD: points.fourD,
         view: backdrop.flameBackdropView(),
         delivered: backdrop.delivered,
         ...scene.flameBackdropPlacement(),

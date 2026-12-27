@@ -353,7 +353,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
   `surface-lighting-starters`, `glass-panel`, `formula-panel`, `color-editor`, `color-panel`, `transform-edits`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-editor`, `schedule-panel`, `xaos-editor`, `xaos-panel`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `app-clock`, `render-progress`, `scene`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
-  `framing-bounds`, `morph-tween`, `morph-budget`, `points-picture`,
+  `framing-bounds`, `morph-tween`, `morph-budget`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
   `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`,
