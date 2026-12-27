@@ -81,7 +81,7 @@ it("a gradient replaces the generated image even when it uses the original stops
 it("restores a lost backdrop from the delivered pixels without another worker request", () => {
   const { picture, host } = setup();
   const before = picture.backdropImage;
-  const canvas = picture.backdropTexture.image as HTMLCanvasElement;
+  const canvas = picture.backdropTexture.image;
   canvas.dispatchEvent(new Event("contextrestored"));
   expect(picture.backdropImage?.revision).toBeGreaterThan(before!.revision);
   expect(picture.meanColor()).toEqual([0, 1, 0]);

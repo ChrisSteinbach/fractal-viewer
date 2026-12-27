@@ -80,7 +80,9 @@ function fourViewScene(): {
   Reflect.set(scene, "renderStyle", "depthFade");
   Reflect.set(scene, "pointGeometry", { boundingSphere: null });
   Reflect.set(scene, "picture", {
-    renderBackdrop: () => backdropQuad.render(renderer),
+    renderBackdrop: () => {
+      backdropQuad.render(renderer);
+    },
   });
   Reflect.set(scene, "baseMaterial", nativePointMaterials[0]);
   Reflect.set(scene, "discMaterial", nativePointMaterials[1]);

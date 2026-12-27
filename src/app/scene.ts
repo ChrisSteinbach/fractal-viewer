@@ -79,7 +79,6 @@ import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLight } from "../fractal/surface-exposure";
 import { unmaskedWebglRenderer } from "./render-backend";
 import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
-import { flameBackdropWindow } from "./flame-backdrop-generator";
 import type { FlameBackdropImage } from "./flame-backdrop-generator";
 
 // Authored point/guide colors are already sRGB, so render them verbatim
@@ -3355,7 +3354,7 @@ export class FractalScene {
    * pane's: Save PNG, the Collection and a motion clip keep the very image
    * this draws. The panel only slides it on screen ({@link renderFlame}).
    * The generated backdrop is drawn from the same matrix and placed the same
-   * way ({@link flameBackdropWindow}).
+   * way (`flameBackdropWindow`).
    *
    * `updateMatrixWorld` is called explicitly first so this is correct
    * regardless of whether a normal render has already happened this frame
