@@ -132,13 +132,24 @@ they say more.
   each stride, never every k-th point: a large Mandelbox map alternates sides
   per step and an even stride sees only one. Pure, tested.
 - `morph-tween.ts` — replace-load morph driver: per-frame `lerpSystem`
-  sampler with pinned seed; main.ts streams intermediates sized by
+  sampler with pinned seed. `points-generation.ts` streams intermediates sized by
   `morph-budget.ts`, sends real request on terminal sample. Configurable
   duration. Pure, tested.
 - `morph-budget.ts` — adaptive intermediate point budget: EMA of per-point
   cost sizes each intermediate to ~one frame's chaos game, clamped
   `[MIN, MAX]`. The session-owned Performance → Morph Detail select trades
   smoothness for density. Pure, tested.
+- `points-generation.ts` owns the requested system, seeds, coalesced edits,
+  fit intent and morph budget. A replacement or restore starts a document
+  in `cloud-generator.ts`: discard pending requests and fit flags and drain
+  any old worker reply without displaying it, even on fallback. Only requests
+  within one document coalesce. A mesh-budget snap to the prior endpoint is
+  an intermediate of the new morph and cannot consume the new preset hint.
+- `points-cloud.ts` owns the landed sample. Its request is the support
+  snapshot including Depth lift. Dimension, bounds and support change
+  together when the cloud lands. An edit with Auto-update off leaves the
+  old cloud visible and marks it stale. Live color inputs and the replay
+  override can still recolor that sample.
 - `points-picture.ts` — a small square Points picture of a scene that is not
   on screen, for the tiles of the Evolve dialog: the middle of the canvas it
   would open on, without the guides and grids over it. It asks for the live

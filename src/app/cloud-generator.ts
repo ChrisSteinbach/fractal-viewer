@@ -9,6 +9,8 @@
  * `pending` slot, and each newer request overwrites it (OR-merging the
  * `replaced`/`fit` delivery flags, so a superseded preset load's "fresh
  * visit" resets and camera fit survive into the request that actually runs).
+ * Only requests for the same document can inherit those flags. A document
+ * replacement retires both slots before its first sample is requested.
  * When the in-flight result lands, the pending request (if any) is posted
  * immediately, then the result is delivered. Combined with `main.ts`'s rAF
  * coalescer in front, a drag burst degrades gracefully: the cloud updates
@@ -145,6 +147,15 @@ export class CloudGenerator {
    */
   peekNextId(): number {
     return this.nextId;
+  }
+
+  /** A load (including Undo in place) owns its own camera and visit intent.
+   * Keep the worker busy until the outstanding reply drains, but discard its
+   * picture, any parked predecessor and their fit/replacement flags. */
+  beginDocument(): void {
+    this.staleBelowId = this.nextId;
+    this.pending = null;
+    this.flushSettled();
   }
 
   /** Request a generation of `params`. Latest-wins: see the module doc. */
@@ -308,7 +319,10 @@ export class CloudGenerator {
     // newer than inFlight.)
     const { inFlight, pending } = this;
     this.inFlight = null;
-    this.pending = inFlight;
+    // A worker failure cannot resurrect a retired picture or pass its fit
+    // to the current document through the fallback's coalescing slot.
+    this.pending =
+      inFlight && inFlight.id >= this.staleBelowId ? inFlight : null;
     if (pending !== null) this.park(pending);
     if (this.pending !== null) this.computePending();
     this.flushSettled();

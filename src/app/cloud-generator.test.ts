@@ -514,6 +514,43 @@ describe("CloudGenerator broken worker at construction", () => {
   });
 });
 
+describe("document changes while a Points request is pending", () => {
+  it("a load discards the parked replacement and drains a late reply without delivering it", () => {
+    const h = harness();
+    h.generator.request(params({ seed: 1 }));
+    h.generator.request(params({ seed: 2, replaced: true, fit: true }));
+    h.generator.beginDocument();
+    h.generator.request(params({ seed: 3 }));
+    h.deliverResult(fakeResult(1));
+    expect(h.delivered).toHaveLength(0);
+    expect(h.posted[1]).toMatchObject({ seed: 3, fit: false, replaced: false });
+    h.deliverResult(fakeResult(3));
+    expect(h.delivered.map((d) => d.request.seed)).toEqual([3]);
+  });
+  it("a worker crash after a load cannot restore the retired fit in fallback", () => {
+    const h = harness();
+    h.generator.request(params({ fit: true, replaced: true }));
+    h.generator.beginDocument();
+    h.generator.request(params({ seed: 2 }));
+    h.triggerError();
+    h.runDeferred();
+    expect(h.delivered).toHaveLength(1);
+    expect(h.delivered[0].request).toMatchObject({
+      seed: 2,
+      fit: false,
+      replaced: false,
+    });
+  });
+  it("settles an abandoned deferred fallback even before a new morph posts", async () => {
+    const h = harness("returns-null");
+    h.generator.request(params());
+    const settled = h.generator.settle();
+    h.generator.beginDocument();
+    await settled;
+    h.runDeferred();
+    expect(h.delivered).toHaveLength(0);
+  });
+});
 describe("CloudGenerator generateSync", () => {
   it("delivers immediately and supersedes an older in-flight worker result", () => {
     const h = harness();

@@ -410,12 +410,11 @@ property stronger than the rotation embed's: at `w = 0` every lifted function
 reproduces its 3D counterpart bit-for-bit (not just to rounding), so an embedded
 3D system's `w = 0` slice warps exactly like the native 3D path.
 
-`main.ts`'s `regenerate()` is where the two paths fork — though it
-only decides which path to REQUEST, not run it. It computes
-`systemIsNonFlat(state)` once per generation and stamps the result onto the
-request's `fourD` field (`cloudParams`), then hands the request to
-`cloudGenerator` (`cloud-generator.ts`) instead of calling the chaos game
-directly. A flat request takes the untouched `runChaosGame` path inside the
+`points-generation.ts` requests each sample. `cloud-request.ts` computes
+the sample's dimension, including Depth lift. `points-cloud.ts` keeps
+the displayed dimension, support, colors and framing bounds tied to the
+landed request while the next runs. Loading another document retires
+the old requests before the next morph can post. A flat request takes the untouched `runChaosGame` path inside the
 worker (or on the main thread, in the boot/fallback cases), byte-identical to
 before this feature existed; a non-flat one lifts every
 transform (and the enabled final transform, if any) through `toTransform4` —
